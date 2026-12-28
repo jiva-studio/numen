@@ -9,8 +9,8 @@ import { computed, ref, shallowRef, type Component } from 'vue'
 import { ActionSheet, SettingsGroup, SwitchRow, ValueRow } from '@numen/mobile-ui'
 import { formatValue, getSettingRows, readOption, readValue, type SettingRow } from '../../lib/settingRows'
 import type { DeclaringPlugin, SettingValue } from '@/entities/plugin-settings'
+import { t } from '@/shared/lib/t'
 import type { SectionGroup } from '../../lib/settings'
-import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -25,7 +25,7 @@ const emit = defineEmits<{ write: [name: string, value: SettingValue] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const drawn = computed(() =>
-  props.groups.map((group) => ({ title: group.title ?? '', rows: getSettingRows(group.settings, props.plugins) })),
+  props.groups.map((group) => ({ title: group.title ? t(group.title) : '', rows: getSettingRows(group.settings, props.plugins) })),
 )
 const rows = computed(() => drawn.value.flatMap((group) => group.rows))
 const values = computed(() =>
@@ -82,8 +82,8 @@ function getPreview(row: SettingRow | null): Component | null {
     :detail="sheetRow.detail"
     :items="sheetRow.options"
     :current="String(values[sheetRow.id])"
-    :cancel-label="WORDS.cancel"
-    :done-label="preview ? WORDS.done : ''"
+    :cancel-label="t('settings.cancel')"
+    :done-label="preview ? t('settings.done') : ''"
     @update:open="open = ''"
     @act="emit('write', sheetRow.id, readOption(sheetRow, $event))"
     @cancel="onCancel(sheetRow)"

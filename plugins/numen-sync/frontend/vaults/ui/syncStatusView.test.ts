@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import { createStatusSource, NO_TRANSFER } from '../../testing/vaultFixture'
-import { WORDS } from '../../words'
+import { t } from '../../lib/t'
 import { createSyncState } from '../model/sync'
 import { createSyncView } from './syncStatusView'
 
@@ -24,12 +24,12 @@ it('shows the state of the sync and sends the answer for paused deletions', asyn
   state.setResolveAction(resolve)
   const wrapper = mount(createSyncView(state), { attachTo: document.body })
 
-  expect(wrapper.get('.sync-badge__label').text()).toBe(WORDS.statusPaused)
+  expect(wrapper.get('.sync-badge__label').text()).toBe(t('status.paused'))
 
   await wrapper.get('.sync-indicator__trigger').trigger('click')
   await wrapper
     .findAll('button')
-    .find((one) => one.text() === WORDS.keepFiles)
+    .find((one) => one.text() === t('removeFiles.keep'))
     ?.trigger('click')
   await flushPromises()
 

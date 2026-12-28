@@ -10,7 +10,8 @@ import {
   type PresetWriteReply,
 } from '../fixtures/kind'
 import { getGoalFields } from '../lib/fields'
-import { WORDS as words } from '../lib/words'
+import { t } from '../../lib/t'
+import { formatReadError, formatWriteError } from '../lib/formatPreset'
 
 // A tab is the only holder of a preset. Any other holder reports settings
 // that were never set, and writes them into the file at the first control release.
@@ -39,7 +40,7 @@ describe('what the tab says it encountered as an error', () => {
   it('is the sentence of the error a read answers', async () => {
     const { state } = await openPresetTab({}, curve, () => ({ error: 'notFound' }))
 
-    expect(state.status.errorMessage.value).toBe(words.notRead('notFound'))
+    expect(state.status.errorMessage.value).toBe(formatReadError('notFound'))
   })
 
   it('is the sentence of the error a write answers', async () => {
@@ -53,7 +54,7 @@ describe('what the tab says it encountered as an error', () => {
     state.actions.flushPending()
     await flushPromises()
 
-    expect(state.status.errorMessage.value).toBe(words.notSaved('unreadable'))
+    expect(state.status.errorMessage.value).toBe(formatWriteError('unreadable'))
   })
 })
 
@@ -104,7 +105,7 @@ describe('what a tab still has unwritten for the file', () => {
     expect(await state.actions.close()).toBe(false)
     expect(await state.actions.close()).toBe(false)
 
-    expect(state.status.errorMessage.value).toBe(words.notSaved('notAPreset'))
+    expect(state.status.errorMessage.value).toBe(formatWriteError('notAPreset'))
     expect(state.status.hasUnsavedSettings.value).toBe(true)
     expect(state.settings.value.newADay).toBe(4)
 
@@ -142,14 +143,14 @@ describe('what a tab still has unwritten for the file', () => {
     isDown = true
     state.actions.updateSetting('newADay', 4)
     expect(await state.actions.close()).toBe(false)
-    expect(state.status.errorMessage.value).toBe(words.unwritten)
+    expect(state.status.errorMessage.value).toBe(t('preset.unwritten'))
 
     state.actions.takeFile()
 
     expect(state.settings.value.newADay).toBe(9)
     expect(state.status.hasUnsavedSettings.value).toBe(false)
     await flushPromises()
-    expect(state.status.errorMessage.value).toBe(words.unreachable)
+    expect(state.status.errorMessage.value).toBe(t('preset.unreachable'))
     expect(await state.actions.close()).toBe(true)
   })
 

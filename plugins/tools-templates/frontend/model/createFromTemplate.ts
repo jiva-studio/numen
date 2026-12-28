@@ -2,6 +2,7 @@ import type { PickerHost } from '@numen/plugin-sdk'
 import type { CreateNoteResponse } from '../api/templates'
 import type { TemplatesApi } from '../api/wire'
 import { getTitle } from '../lib/groupTemplates'
+import { t } from '../lib/t'
 import { collectFieldValues } from './collectFieldValues'
 
 /** What making a note from a template came to. */
@@ -33,10 +34,13 @@ export async function createFromTemplate(
   const { api, picker } = deps
   const asked = await api.listFields({ template, folder })
   if (!asked.ok) return createFailedOutcome(asked.error.message)
-  if (!picker) return createFailedOutcome('the window cannot ask the name of the note')
+  if (!picker) return createFailedOutcome(t('name.unavailable'))
   const title = getTitle(template)
   const askName = (value: string, refusal: string): Promise<string | undefined> =>
-    picker.promptText({ title: `${title} · Name${refusal ? ` · ${refusal}` : ''}`, value })
+    picker.promptText({
+      title: refusal ? t('name.refused', { title, refusal }) : t('name.question', { title }),
+      value,
+    })
 
   let name = await askName(asked.value.name, '')
   if (name === undefined) return { kind: 'cancelled' }

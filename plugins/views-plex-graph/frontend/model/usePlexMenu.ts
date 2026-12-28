@@ -3,14 +3,18 @@ import type { MenuItem } from '@numen/ui'
 import { useSlotMenu, type CommandTarget } from '@numen/plugin-sdk'
 import { CREATE_NOTE } from '../lib/commands'
 import type { createNodeIdMap } from '../lib/nodeIdMap'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import type { NoteType } from '../lib/noteGraph'
 import type { PlexTabDeps } from './plexDeps'
 import type { MenuRequest } from '../lib/plexRequests'
 import { createFailureReporter } from './createFailureReporter'
 
 /** The words of the rows the menu on a node writes itself. */
-const MENU_WORDS = { loadingText: words.loadingItems }
+const MENU_WORDS = {
+  get loadingText() {
+    return t('menu.loading')
+  },
+}
 
 /** What the menu on a node is over: where it was requested, and the note of the node. */
 interface NodeMenuTarget {

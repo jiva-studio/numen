@@ -15,7 +15,7 @@ import type { TextLink } from '@numen/plugin-sdk'
 import type { AgentTabDeps } from '../types'
 import type { SavedConversation, SavedModel } from '../lib/saved'
 import type { AgentChoice } from './agents'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 import { useAgentHistory } from './useAgentHistory'
 
 export type { AgentTabDeps } from '../types'
@@ -50,7 +50,7 @@ function createConversationLinkFollower(
     if (target.kind !== 'other') {
       press.preventDefault()
       if (target.kind === 'chat' && deps.openChat) deps.openChat(target)
-      else deps.reportChatError?.(WORDS.chatUnavailable)
+      else deps.reportChatError?.(t('chat.unavailable'))
       return
     }
     const here = parseLinkTarget(href)

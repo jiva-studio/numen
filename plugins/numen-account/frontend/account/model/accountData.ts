@@ -2,7 +2,7 @@ import { formatErrorMessage } from '@numen/plugin-sdk'
 import { onScopeDispose, ref } from 'vue'
 import type { AccountClient } from '../api/account'
 import type { SaveFile } from '../api/saveFile'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import { createPoller, GLOBAL_TIMER, type Timer } from '../../api/polling'
 
 const REFRESH_MS = 10_000
@@ -75,7 +75,7 @@ export function useAccountData(options: AccountDataOptions) {
     run(async () => {
       isExporting.value = true
       try {
-        await saveFile(words.exportFileName, await client.exportAccountData())
+        await saveFile(t('export.fileName'), await client.exportAccountData())
       } finally {
         isExporting.value = false
       }

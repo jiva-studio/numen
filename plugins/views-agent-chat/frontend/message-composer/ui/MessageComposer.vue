@@ -4,10 +4,10 @@ import { Textarea } from './textarea'
 import { Disc } from './disc'
 import { AgentModelSelector } from './model-selector'
 import { NO_CHOICES, type AgentModelOption } from '../model/options'
-import { COMPOSER_WORDS } from '../model/words'
+import { t } from '../../lib/t'
 import { ReasoningSelector } from './reasoning-selector'
 import { COMPOSER_STATES, getComposerState, keyIntent, getMessage } from '../model/state'
-import type { MessageComposerProps } from './MessageComposer.types'
+import type { ComposerWords, MessageComposerProps } from './MessageComposer.types'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<MessageComposerProps>(), {
@@ -42,7 +42,18 @@ defineExpose({ focus: (how?: Parameters<HTMLElement['focus']>[0]) => field.value
 /* --------------------------------- State ---------------------------------- */
 const field = useTemplateRef<InstanceType<typeof Textarea>>('field')
 
-const labels = computed(() => ({ ...COMPOSER_WORDS, ...props.words }))
+const labels = computed<ComposerWords>(() => ({
+  placeholder: t('composer.placeholder'),
+  send: t('composer.send'),
+  stop: t('composer.stop'),
+  reasoning: t('composer.reasoning'),
+  noAgent: t('composer.noAgent'),
+  noAgentMessage: t('composer.noAgentMessage'),
+  openSettings: t('composer.openSettings'),
+  loading: t('composer.loading'),
+  failed: t('composer.modelsFailed'),
+  ...props.words,
+}))
 const selection = computed(() => ({ ...NO_CHOICES, ...props.choices }))
 
 const state = computed(() => getComposerState(text.value, props.isAnswerPending))

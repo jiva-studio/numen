@@ -8,14 +8,6 @@ export type Grade = 'again' | 'hard' | 'good' | 'easy'
 /** The four, in the order they are offered and answered by number. */
 export const grades: readonly Grade[] = ['again', 'hard', 'good', 'easy']
 
-/** The label of each grade on the answer button. */
-export const GRADE_LABELS: Readonly<Record<Grade, string>> = {
-  again: 'Again',
-  hard: 'Hard',
-  good: 'Good',
-  easy: 'Easy',
-}
-
 /**
  * What each of them is called in this window's own words. Keyed by the schema,
  * so a rating added to it has to be given a word here before this compiles.

@@ -3,6 +3,7 @@
  */
 import { formatErrorMessage } from '@numen/plugin-sdk'
 import type { ApiError } from '@numen/plugin-sdk'
+import { t } from '../lib/t'
 
 /** A method that failed: the code of the API error and the text the backend gave. */
 export class ApiFailure extends Error {
@@ -26,15 +27,12 @@ const MESSAGE_CODES: ReadonlySet<string> = new Set([
 ])
 
 /** The text for each code when its message is not written for the user. */
-const CODE_WORDS: Readonly<Record<string, string>> = {
-  invalid_argument: 'invalid request',
-  not_found: 'not found',
-  failed_precondition: 'not possible right now',
-  unavailable: 'Numen is busy; try again',
+const CODE_TEXTS: Readonly<Record<string, Parameters<typeof t>[0]>> = {
+  invalid_argument: 'error.invalidRequest',
+  not_found: 'error.missing',
+  failed_precondition: 'error.notPossible',
+  unavailable: 'error.busy',
 }
-
-/** The text used when nothing more precise can be stated. */
-const UNEXPECTED = 'internal error'
 
 /** The words of a caught failure; the SDK words any failure that is not an API failure. */
 export const formatFailureMessage = (error: unknown): string => {
@@ -42,5 +40,5 @@ export const formatFailureMessage = (error: unknown): string => {
   if (error.code === CANCELED.code) return ''
   const message = error.message.trim()
   if (MESSAGE_CODES.has(error.code) && message) return message
-  return CODE_WORDS[error.code] ?? UNEXPECTED
+  return t(CODE_TEXTS[error.code] ?? 'error.internal')
 }

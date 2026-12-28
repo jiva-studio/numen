@@ -9,9 +9,9 @@ import { computed, ref, watch } from 'vue'
 import { NoticeCard } from '@numen/mobile-ui'
 import { usePluginStyles, type NoteTabState } from '@numen/plugin-host'
 import { Spinner, reportFailure, runInBackground } from '@numen/ui'
+import { t } from '@/shared/lib/t'
 import { findLinkChoices, findLinkTarget } from '../../lib/noteLinks'
 import { useEmptyNoteFocus } from '../../model/useEmptyNoteFocus'
-import { WORDS } from '../../words'
 import type { NotePageProps } from './NotePage.types'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -99,7 +99,7 @@ function onSave(): void {
       <NoticeCard
         v-else
         class="note-page__notice"
-        :title="WORDS.noEditor"
+        :title="t('home.noEditor')"
         :text="plugins.failure"
         data-testid="note-failure"
       />

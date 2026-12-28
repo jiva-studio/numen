@@ -6,6 +6,7 @@ import type { ConnectionHost, TabKindRegistration, VaultRelations } from '@numen
 import type { ReviewNotices, VaultCounts } from '../decks'
 import type { MountView } from '../session'
 import { useReview, type Review } from '../model/review'
+import { t } from '../lib/t'
 import ReviewTab from './ReviewTab.vue'
 
 /** The tab kind the review is rendered in. */
@@ -29,7 +30,6 @@ export function createReviewKind(deps: ReviewKindDeps): TabKindRegistration<Revi
   return {
     kind: REVIEW,
     component: ReviewTab,
-    title: 'Flashcards',
     placement: { pane: 'main', order: 0 },
     open: (vault, id) =>
       useReview({
@@ -45,7 +45,7 @@ export function createReviewKind(deps: ReviewKindDeps): TabKindRegistration<Revi
           page: document.documentElement.clientWidth,
         }),
       }),
-    getTitle: (state) => state.vaultCount.value?.identity.name ?? 'Flashcards',
+    getTitle: (state) => state.vaultCount.value?.identity.name ?? t('review.title'),
     onKeyPress: (state, event) => state.onKeyDown(event),
   }
 }

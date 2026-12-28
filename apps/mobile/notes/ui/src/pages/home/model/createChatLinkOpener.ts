@@ -1,11 +1,11 @@
 import type { Result } from '@numen/result'
 import type { VaultFile } from '@/entities/file'
 import {
-  CHAT_WORDS,
   readReplyDestination,
   type AgentScreenContext,
   type ChatTarget,
 } from '@/features/agent-chat'
+import { t } from '@/shared/lib/t'
 import type { NavigationStack } from '@/shared/model/navigationStack'
 import type { HomePage } from '../lib/home'
 
@@ -51,7 +51,7 @@ export function createChatLinkOpener(options: ChatLinkOptions) {
     if (target.kind === 'chat') return open(target)
     request++
     if (target.kind === 'file') options.openFile(target.path)
-    if (target.kind === 'invalid') options.onError(CHAT_WORDS.chatUnavailable)
+    if (target.kind === 'invalid') options.onError(t('chat.chatUnavailable'))
   }
 
   return { open, follow }

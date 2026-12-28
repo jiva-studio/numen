@@ -2,7 +2,7 @@ import { formatErrorMessage } from '@numen/plugin-sdk'
 import type { PluginRegistrations, PluginUi, PluginVault } from '@numen/plugin-sdk'
 import type { ReceivedSharesClient } from '../shares'
 import { EndSyncDialog, type VaultsClient } from '../vaults'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 
 interface UnsyncHost {
   readonly ui: Pick<PluginUi, 'notices' | 'dialogs'>
@@ -58,7 +58,7 @@ export const registerUnsync = (
           )
         } else if (vault?.state === 'received' && shareInboxClient !== undefined) {
           ask('leave', vault.name, () => shareInboxClient.leaveShare({ vaultId }))
-        } else host.ui.notices.show(words.notSyncedHere)
+        } else host.ui.notices.show(t('sync.notSynced'))
       } catch (failure) {
         show(failure)
       }

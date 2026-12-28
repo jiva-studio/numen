@@ -7,7 +7,7 @@ import { computed } from 'vue'
 import { BadgeCheck, ShieldAlert, ShieldCheck } from '@lucide/vue'
 import { Tooltip, useTooltip } from '@numen/ui'
 import type { PluginAuditStatus, PluginProvenance } from './plugins'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -24,8 +24,8 @@ const alertTip = useTooltip()
 const hasAlert = computed(() => Boolean(props.revocationReason) || props.auditStatus === 'fail')
 const alertTitle = computed(() =>
   props.revocationReason
-    ? words.pluginBadgeRevokedTitle(props.revocationReason)
-    : words.pluginBadgeAuditAlertTitle,
+    ? t('badge.revoked', { reason: props.revocationReason })
+    : t('badge.auditFailed'),
 )
 </script>
 
@@ -36,7 +36,7 @@ const alertTitle = computed(() =>
       class="plugin-marks__item plugin-marks__item--official"
       role="img"
       tabindex="0"
-      :aria-label="words.pluginBadgeOfficial"
+      :aria-label="t('badge.official')"
       :aria-describedby="officialTip.describedBy.value"
       @mouseenter="officialTip.open"
       @mouseleave="officialTip.close"
@@ -51,7 +51,7 @@ const alertTitle = computed(() =>
       :href="props.provenance.commitUrl"
       target="_blank"
       rel="noopener"
-      :aria-label="words.pluginBadgeVerified"
+      :aria-label="t('badge.verified')"
       :aria-describedby="verifiedTip.describedBy.value"
       @mouseenter="verifiedTip.open"
       @mouseleave="verifiedTip.close"
@@ -65,7 +65,7 @@ const alertTitle = computed(() =>
       class="plugin-marks__item plugin-marks__item--alert"
       role="img"
       tabindex="0"
-      :aria-label="words.pluginBadgeAuditAlert"
+      :aria-label="t('badge.alert')"
       :aria-describedby="alertTip.describedBy.value"
       @mouseenter="alertTip.open"
       @mouseleave="alertTip.close"
@@ -82,8 +82,8 @@ const alertTitle = computed(() =>
       :at="officialTip.at.value"
     >
       <span class="plugin-marks__tip">
-        <strong>{{ words.pluginBadgeOfficial }}</strong>
-        <span>{{ words.pluginBadgeOfficialTitle }}</span>
+        <strong>{{ t('badge.official') }}</strong>
+        <span>{{ t('badge.officialDetail') }}</span>
       </span>
     </Tooltip>
     <Tooltip
@@ -92,13 +92,13 @@ const alertTitle = computed(() =>
       :at="verifiedTip.at.value"
     >
       <span class="plugin-marks__tip">
-        <strong>{{ words.pluginBadgeVerified }}</strong>
-        <span>{{ words.pluginBadgeVerifiedTitle(props.provenance.commit) }}</span>
+        <strong>{{ t('badge.verified') }}</strong>
+        <span>{{ t('badge.verifiedDetail', { commit: props.provenance.commit.slice(0, 7) }) }}</span>
       </span>
     </Tooltip>
     <Tooltip v-if="alertTip.at.value && hasAlert" :id="alertTip.id" :at="alertTip.at.value">
       <span class="plugin-marks__tip">
-        <strong>{{ words.pluginBadgeAuditAlert }}</strong>
+        <strong>{{ t('badge.alert') }}</strong>
         <span>{{ alertTitle }}</span>
       </span>
     </Tooltip>

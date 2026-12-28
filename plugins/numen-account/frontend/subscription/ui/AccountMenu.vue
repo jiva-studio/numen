@@ -8,7 +8,7 @@ import { computed, ref, useTemplateRef } from 'vue'
 import { Download, Ellipsis, FileText, Unlink, Trash2 } from '@lucide/vue'
 import { CardAction, Menu, measureRect, type MenuItem, type Position } from '@numen/ui'
 import type { LegalDocument } from '@numen/plugin-sdk'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import { DANGER_ITEM, getLegalItems } from './planItems'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -33,18 +33,18 @@ const getTrigger = (): HTMLElement | null => {
 }
 
 const planActions = computed<readonly MenuItem[]>(() => [
-  ...(props.canUnlink === true ? [{ id: 'unlink', text: words.unlinkKey, group: 'plan' }] : []),
+  ...(props.canUnlink === true ? [{ id: 'unlink', text: t('key.unlink'), group: 'plan' }] : []),
 ])
 const accountActions = computed<readonly MenuItem[]>(() =>
   props.hasAccountActions === true
     ? [
         {
           id: 'export',
-          text: words.exportAccountData,
+          text: t('export.action'),
           group: 'safe',
           isDisabled: props.isExporting === true,
         },
-        { id: 'delete', text: words.deleteCloudData, group: 'danger', component: DANGER_ITEM },
+        { id: 'delete', text: t('cloudData.delete'), group: 'danger', component: DANGER_ITEM },
       ]
     : [],
 )
@@ -85,7 +85,7 @@ function onChoose(id: string): void {
     ref="trigger"
     is-primary
     is-icon-only
-    :label="words.moreActions"
+    :label="t('subscription.moreActions')"
     aria-haspopup="menu"
     :aria-expanded="anchor !== null"
     @click="onToggle"
@@ -98,7 +98,7 @@ function onChoose(id: string): void {
     :at="anchor.at"
     :asking="anchor.wide"
     :from="getTrigger()"
-    :name="words.moreActions"
+    :name="t('subscription.moreActions')"
     is-open
     trigger="keyboard"
     @choose="onChoose"

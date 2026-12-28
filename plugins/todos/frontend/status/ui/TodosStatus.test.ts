@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { createFakeApi, refuse, settle, SUMMARY, createTask } from '../../testing/fakeApi'
-import { taskDoneLabel, WORDS } from '../../words'
+import { t } from '../../lib/t'
 import type { Summary } from '../../types'
 import type { ShownGroups } from '../model/chip'
 import TodosStatus from './TodosStatus.vue'
@@ -399,7 +399,7 @@ describe('ticking a task in the todos popover', () => {
     expect(box.attributes('aria-disabled')).toBe('true')
     box.element.parentElement?.dispatchEvent(new MouseEvent('mouseenter'))
     await settle()
-    expect(document.body.textContent).toContain(WORDS.recurringNotTickable)
+    expect(document.body.textContent).toContain(t('task.recurring'))
     expect(fake.calls.setTaskDone).toEqual([])
     expect(boxOf(view, 'fix the tap').attributes('aria-disabled')).toBe('false')
   })
@@ -430,17 +430,15 @@ describe('ticking a task in the todos popover', () => {
     )
     await settle()
 
-    expect(document.body.textContent).toContain(WORDS.recurringNotTickable)
+    expect(document.body.textContent).toContain(t('task.recurring'))
   })
 
   it('labels each checkbox by its task', async () => {
     const { wrapper: view } = draw(SUMMARY)
     await openPopover(view)
 
-    expect(boxOf(view, 'fix the tap').attributes('aria-label')).toBe(taskDoneLabel('fix the tap'))
-    expect(boxOf(view, 'call the bank').attributes('aria-label')).toBe(
-      taskDoneLabel('call the bank'),
-    )
+    expect(boxOf(view, 'fix the tap').attributes('aria-label')).toBe('Done: fix the tap')
+    expect(boxOf(view, 'call the bank').attributes('aria-label')).toBe('Done: call the bank')
   })
 
   it('asks to show that the note changed when the backend refuses the tick, and reads the lists again', async () => {
@@ -455,7 +453,7 @@ describe('ticking a task in the todos popover', () => {
     await boxOf(view, 'call the bank').trigger('click')
     await settle()
 
-    expect(view.emitted('showError')).toEqual([[WORDS.changedNote]])
+    expect(view.emitted('showError')).toEqual([[t('error.noteChanged')]])
     expect(fake.calls.listTasks.length).toBe(readsBefore + 4)
     expect((boxOf(view, 'call the bank').element as HTMLInputElement).checked).toBe(false)
   })

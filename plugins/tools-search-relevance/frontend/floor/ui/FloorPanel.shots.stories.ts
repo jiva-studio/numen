@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, within } from 'storybook/test'
 import { Settings } from '@lucide/vue'
 import { createClient, STATE } from '../fixtures/client'
-import { WORDS } from '../lib/words'
+import { t } from '../../lib/t'
 import FloorPanel from './FloorPanel.vue'
 
 const meta = {
@@ -35,9 +35,9 @@ export const InTheWindow: Story = {
   }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText(WORDS.sourceCalibrated)).toBeVisible()
-    await userEvent.type(canvas.getByRole('textbox', { name: WORDS.probeLabel }), 'erasing a bit')
-    await userEvent.click(canvas.getByRole('button', { name: WORDS.probeButton }))
+    await expect(await canvas.findByText(t('source.calibrated'))).toBeVisible()
+    await userEvent.type(canvas.getByRole('textbox', { name: t('probe.label') }), 'erasing a bit')
+    await userEvent.click(canvas.getByRole('button', { name: t('probe.check') }))
     await expect(await canvas.findByRole('status')).toHaveTextContent('Best match 0.46')
   },
 }

@@ -13,7 +13,7 @@ import { AGENT, createAgentKind } from './model/kind'
 import { useAgentConversation } from './model/useAgentConversation'
 import { createSettingsOpener } from './model/settings'
 import { createAgentList, useAgentChoice } from './model/agents'
-import { WORDS } from './words'
+import { t } from './lib/t'
 import { createChatHistoryApi } from './api/history'
 import { readChatTarget } from './lib/chatTarget'
 import { createChatSearch } from './api/search'
@@ -24,7 +24,6 @@ export { AGENT, createAgentKind } from './model/kind'
 export { ConversationView }
 export { useAgentConversation } from './model/useAgentConversation'
 export * from './types'
-export { WORDS } from './words'
 
 /** The key of the setting of the rows the turns of the chat go through. */
 const AGENTS_SETTING = 'connections'
@@ -38,7 +37,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
   if (!connections || !relations) {
     throw new Error('an agent chat requires a window, its connections and the links of the vault')
   }
-  const agents = createAgentList(connections, WORDS)
+  const agents = createAgentList(connections)
   const reloadAgents = () =>
     runInBackground(agents.reload(), (error) =>
       host.ui.notices.show(formatErrorMessage(error), 'error'),
@@ -72,7 +71,6 @@ export function activate(plugin: PluginContext, host: HostServices): void {
       const choice = useAgentChoice(connections, agents)
       const conversation = useConversation({
         connections,
-        words: WORDS,
         conversation: deps.history?.chatId ?? `conversation:${crypto.randomUUID()}`,
         ...(deps.history
           ? {
@@ -95,7 +93,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
       if (values?.['group-id'] !== undefined) {
         const target = readChatTarget(values)
         if (!target || !agentKind.openChat) {
-          host.ui.notices.show(WORDS.chatUnavailable, 'error')
+          host.ui.notices.show(t('chat.unavailable'), 'error')
           return
         }
         await agentKind.openChat(target)

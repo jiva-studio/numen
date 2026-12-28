@@ -1,4 +1,6 @@
 import { asFailure, asValue, type Result, formatErrorMessage } from '@numen/plugin-sdk'
+import { t } from '../lib/t'
+
 export const BAR_COUNT = 32
 
 export interface Microphone {
@@ -11,24 +13,26 @@ export interface Microphone {
 
 interface CaptureEvents {
   complete(audio: Blob): Promise<void>
-  fail(message: string): void
+  fail(getMessage: () => string): void
 }
 
-export async function openMicrophone(events: CaptureEvents): Promise<Result<Microphone>> {
+export async function openMicrophone(
+  events: CaptureEvents,
+): Promise<Result<Microphone, () => string>> {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-    return asFailure('Microphone recording is unavailable in this window')
+    return asFailure(() => t('recorder.unavailable'))
   }
   let stream: MediaStream | undefined
   let context: AudioContext | undefined
   const release = () => {
     stream?.getTracks().forEach((track) => track.stop())
-    context?.close().catch((error: unknown) => events.fail(formatErrorMessage(error)))
+    context?.close().catch((error: unknown) => events.fail(() => formatErrorMessage(error)))
   }
   try {
     const mimeType = ['audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm;codecs=opus'].find((type) =>
       MediaRecorder.isTypeSupported(type),
     )
-    if (!mimeType) return asFailure('No supported audio recording format is available')
+    if (!mimeType) return asFailure(() => t('recorder.noFormat'))
     stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     const recorder = new MediaRecorder(stream, { mimeType })
     context = new AudioContext()
@@ -43,11 +47,11 @@ export async function openMicrophone(events: CaptureEvents): Promise<Result<Micr
     recorder.onerror = () => {
       recorder.onstop = null
       release()
-      events.fail('Microphone recording failed')
+      events.fail(() => t('recorder.failed'))
     }
     recorder.onstop = async () => {
       release()
-      if (!chunks.length) return events.fail('The microphone captured no audio')
+      if (!chunks.length) return events.fail(() => t('recorder.noAudio'))
       await events.complete(new Blob(chunks, { type: recorder.mimeType || mimeType }))
     }
     recorder.start(250)
@@ -67,6 +71,6 @@ export async function openMicrophone(events: CaptureEvents): Promise<Result<Micr
     })
   } catch (error) {
     release()
-    return asFailure(formatErrorMessage(error))
+    return asFailure(() => formatErrorMessage(error))
   }
 }

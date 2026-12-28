@@ -18,7 +18,7 @@ import { createTaskLine } from './model/freshTaskLine'
 import { useTaskFeed, type TaskFeed } from './model/useTaskFeed'
 import type { Filter, Task } from './types'
 import { TodosStatus, type ShownGroups } from './status'
-import { WORDS } from './words'
+import { t } from './lib/t'
 import { createTaskEditorExtension, TASKS_EXTENSION } from './editor'
 
 /** The id the manifest declares the title bar view under. */
@@ -71,7 +71,7 @@ async function readEditorLine(
   // an unreachable backend is the same as a refused read: reported below, the note still opens
   const tasks = await listCurrentTasks(api, today, target).catch((): null => null)
   if (tasks === null) {
-    showError(WORDS.taskNotRead)
+    showError(t('error.taskNotRead'))
     return undefined
   }
   const proseLine = createTaskLine(tasks, target)?.proseLine
@@ -112,7 +112,7 @@ function createTodosView(
             const line = await readEditorLine(api, workspace.window.getToday(), target, showError)
             workspace.files.open(target.path, line === undefined ? undefined : { line: line - 1 })
           } catch {
-            showError(WORDS.noteNotOpened)
+            showError(t('error.noteNotOpened'))
           }
         },
         onShowError: (message: string) => workspace.messages.showError(message),

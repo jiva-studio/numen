@@ -7,7 +7,7 @@
 import { IslandCard } from '@numen/ui'
 import type { ContributionSection } from './contributions'
 import PluginContributionRow from './PluginContributionRow.vue'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -20,7 +20,7 @@ const props = defineProps<{
   <IslandCard
     v-for="section in props.sections"
     :key="section.kind"
-    :title="words.contributionKinds[section.kind]"
+    :title="t(`contributions.${section.kind}`)"
   >
     <ul class="plugin-contributions">
       <PluginContributionRow

@@ -9,7 +9,7 @@ import RecordingTab from './RecordingTab.vue'
 import { CUES, TALK_URL, createPlayer, createRecordings, flush } from '../testing/fakes'
 import { createMediaPlayer } from '../model/mediaPlayer'
 import type { Recordings } from '../types'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 // The host loads the icon set lazily, so the test checks the name the tab passes to NamedIcon.
 vi.mock('@numen/ui', async (original) => ({
@@ -60,7 +60,7 @@ describe('a recording tab', () => {
     await flush()
 
     expect(tab.find('.recording__player').exists()).toBe(false)
-    expect(tab.find('.recording__note').text()).toBe(WORDS.unplayable)
+    expect(tab.find('.recording__note').text()).toBe(t('media.unplayable'))
     tab.unmount()
   })
 
@@ -73,11 +73,11 @@ describe('a recording tab', () => {
     await flush()
 
     expect(tab.find('.recording__note').exists()).toBe(false)
-    expect(tab.text()).not.toContain(WORDS.unplayable)
+    expect(tab.text()).not.toContain(t('media.unplayable'))
 
     answer({ mediaUrl: TALK_URL, mediaType: 'audio/mpeg', pageUrl: '' })
     await flush()
-    expect(tab.find('.recording__note').text()).toBe(WORDS.unplayable)
+    expect(tab.find('.recording__note').text()).toBe(t('media.unplayable'))
     tab.unmount()
   })
 
@@ -99,13 +99,13 @@ describe('a recording tab', () => {
     })
     await flush()
 
-    await tab.find(`button[aria-label="${WORDS.play}"]`).trigger('click')
+    await tab.find(`button[aria-label="${t('media.play')}"]`).trigger('click')
     answer()
     await flush()
 
     expect(play).toHaveBeenCalledOnce()
     expect(element.src).toBe(TALK_URL)
-    expect(tab.find(`button[aria-label="${WORDS.pause}"]`).exists()).toBe(true)
+    expect(tab.find(`button[aria-label="${t('media.pause')}"]`).exists()).toBe(true)
     tab.unmount()
   })
 
@@ -115,7 +115,7 @@ describe('a recording tab', () => {
     await flush()
 
     const ask = tab.find('.transcript__ask')
-    expect(ask.text()).toBe(WORDS.transcribe)
+    expect(ask.text()).toBe(t('media.transcribe'))
     await ask.trigger('click')
     await flush()
 
@@ -155,7 +155,7 @@ describe('a recording tab', () => {
     await flush()
 
     expect(tab.find('.transcript__ask').exists()).toBe(false)
-    expect(tab.find('.transcript__note').text()).toBe(WORDS.silence)
+    expect(tab.find('.transcript__note').text()).toBe(t('media.noTranscript'))
     tab.unmount()
   })
 

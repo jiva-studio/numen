@@ -8,7 +8,7 @@ import AgentTab from './AgentTab.vue'
 import { useConversation } from '../thread'
 import { useAgentConversation } from '../model/useAgentConversation'
 import { callTool, createAgentConnections, endTool, say, type FrameInit } from '../fixtures'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 const QUESTION = 'How many pear trees grow in the east orchard?'
 
@@ -25,7 +25,7 @@ const readDisc = (root: Element): string => {
   const buttons = [...root.querySelectorAll('.disc button')]
   return buttons
     .map((button) => {
-      const action = button.getAttribute('aria-label') === WORDS.stop ? 'stop' : 'send'
+      const action = button.getAttribute('aria-label') === t('chat.stopAgent') ? 'stop' : 'send'
       return `${action}:${button.hasAttribute('disabled') ? 'barred' : 'pressable'}`
     })
     .join('+')
@@ -60,7 +60,6 @@ const mountTab = (
   const state = useAgentConversation(
     useConversation({
       connections: host,
-      words: WORDS,
       conversation: 'conversation:orchard',
       paint: (draw) => draw(),
     }),

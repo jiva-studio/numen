@@ -11,7 +11,7 @@ import { formatAuditDate } from './audit'
 import PluginReleaseAudit from './PluginReleaseAudit.vue'
 import type { PluginAudit } from './plugins'
 import type { PluginRelease } from './report'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -37,7 +37,13 @@ function onExpand(): void {
 </script>
 
 <template>
-  <IslandCard :title="words.releaseTitle(props.release.version, props.isInstalled)">
+  <IslandCard
+    :title="
+      props.isInstalled
+        ? t('release.installed', { version: props.release.version })
+        : props.release.version
+    "
+  >
     <template #aside>
       <time :datetime="props.release.date">{{ formatAuditDate(props.release.date) }}</time>
     </template>
@@ -50,7 +56,7 @@ function onExpand(): void {
       :text="props.release.notes"
     />
     <button v-if="hiddenCount > 0" type="button" class="plugin-release__more" @click="onExpand">
-      {{ words.releaseMoreChanges(hiddenCount) }}
+      {{ t('release.moreChanges', { count: hiddenCount }) }}
     </button>
     <PluginReleaseAudit v-if="props.audit" :audit="props.audit" />
   </IslandCard>

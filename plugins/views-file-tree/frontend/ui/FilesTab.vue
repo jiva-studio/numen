@@ -10,7 +10,7 @@ import type { DropPosition, FilesTabState } from '../types'
 import { getRows } from '../lib/rows'
 import { getDragTypes, readDroppedData } from '../lib/drag'
 import { useFilesTabView } from '../model/useFilesTabView'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{ state: FilesTabState }>()
@@ -97,8 +97,8 @@ function onDismissMenu() {
       :rows="rows"
       :open="props.state.list.queries.openRows.value"
       :selected="props.state.list.state.selectedPaths.value"
-      :name="words.tree"
-      :get-count-text="words.dragging"
+      :name="t('files.tree')"
+      :get-count-text="(count) => t('files.dragged', { count })"
       :marking="dropTarget"
       @open="onOpenEntry"
       @close="onCloseEntry"
@@ -125,7 +125,7 @@ function onDismissMenu() {
       </template>
 
       <template #silence>
-        <template v-if="props.state.list.state.isLoaded.value">{{ words.empty }}</template>
+        <template v-if="props.state.list.state.isLoaded.value">{{ t('files.empty') }}</template>
       </template>
     </Tree>
 
@@ -133,7 +133,7 @@ function onDismissMenu() {
       v-if="props.state.menu.request.value"
       :items="items"
       :at="props.state.menu.request.value!.at"
-      :name="words.menu"
+      :name="t('menu.name')"
       is-open
       @choose="onChooseMenuItem"
       @dismiss="onDismissMenu"

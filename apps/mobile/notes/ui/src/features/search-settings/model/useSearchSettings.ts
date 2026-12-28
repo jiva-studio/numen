@@ -10,8 +10,8 @@ import {
 } from '@/entities/semantic-search'
 import { formatCallClause, formatError } from '@/shared/api/errors'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
+import { t } from '@/shared/lib/t'
 import { getIndexLines } from '../lib/indexState'
-import { WORDS } from '../words'
 import { useIndexState } from './useIndexState'
 
 function createSearchActions(api: SearchSettingsApi) {
@@ -83,7 +83,7 @@ export function useSearchSettings(
     try {
       const switched = await switchSearch(current, isOn)
       if (!switched.ok) {
-        reportFailed(isOn ? WORDS.notTurnedOn : WORDS.notTurnedOff, switched.error)
+        reportFailed(isOn ? t('semanticSearch.notTurnedOn') : t('semanticSearch.notTurnedOff'), switched.error)
         return
       }
       state.search.set({ ...current, isOn })
@@ -98,7 +98,7 @@ export function useSearchSettings(
     deleting.value = recipe
     try {
       const answer = await deleteRecipe(recipe)
-      if (!answer.ok) reportFailed(WORDS.notDeleted, answer.error)
+      if (!answer.ok) reportFailed(t('semanticSearch.notDeleted'), answer.error)
       await reloadIndexState()
     } finally {
       deleting.value = ''
@@ -116,7 +116,7 @@ export function useSearchSettings(
   const statusLines = computed(() => {
     const isUnavailable = !isLoading.value && !search.value && !problem.value
     return [
-      ...(isUnavailable ? [WORDS.unavailable] : []),
+      ...(isUnavailable ? [t('semanticSearch.unavailable')] : []),
       ...getIndexLines(index.value, isSearchOn()),
     ]
   })

@@ -11,8 +11,8 @@ import {
 import { llm } from '@numen/plugin-sdk/contracts'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients, SettingsClients } from '@/shared/api/clients'
+import { t } from '@/shared/lib/t'
 import type { IndexProgress, SemanticSearch, VectorRecipe } from '../lib/semanticSearch'
-import { WORDS } from '../words'
 
 /** The capability of the plugin of semantic search. */
 const SEARCH_SOURCE = 'search.source'
@@ -55,7 +55,7 @@ export function createSearchSettingsApi(
     /** Turns semantic search on through the connection to Numen Compute; the failure is the text the person reads. */
     turnOn: async (pluginId: string): Promise<Result<undefined, string>> => {
       const row = (await connectionCalls.listRows(SHELL, llm.OPERATION_EMBED)).at(0)
-      if (row === undefined) return asFailure(WORDS.notSignedIn)
+      if (row === undefined) return asFailure(t('semanticSearch.notSignedIn'))
       await write(pluginId, {
         enabled: true,
         source: 'connection',
@@ -94,7 +94,7 @@ export function createSearchSettingsApi(
     deleteRecipe: async (recipe: string): Promise<Result<undefined, string>> => {
       const answer = await recipes.delete(recipe)
       if (answer.ok) return asValue(undefined)
-      return asFailure(answer.error.error === 'inUse' ? WORDS.inUse : answer.error.message)
+      return asFailure(answer.error.error === 'inUse' ? t('semanticSearch.vectorsInUse') : answer.error.message)
     },
   }
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { asFailure, asValue } from '@numen/plugin-sdk'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 import { readChatTarget, type ChatOpening } from '../lib/chatTarget'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 import { createChatNavigator } from './chatNavigator'
 
 const chatId = 'a0bc98ef-5049-4a38-8ce4-67c774afa801'
@@ -101,7 +101,7 @@ describe('opening a saved chat', () => {
 
   it('rejects an unrelated chat or a missing message without switching tabs', async () => {
     const { navigator, opened } = createReader()
-    const failure = { ok: false, error: { code: 'not_found', message: WORDS.chatUnavailable } }
+    const failure = { ok: false, error: { code: 'not_found', message: t('chat.unavailable') } }
     expect(await navigator.open({ chatId: other })).toStrictEqual(failure)
     expect(await navigator.open({ chatId, messageId: chatId })).toStrictEqual(failure)
     expect(opened).toHaveLength(0)
@@ -114,7 +114,7 @@ describe('opening a saved chat', () => {
     )
     expect(await navigator.open({ chatId, messageId })).toStrictEqual({
       ok: false,
-      error: { code: 'not_found', message: WORDS.chatUnavailable },
+      error: { code: 'not_found', message: t('chat.unavailable') },
     })
   })
 

@@ -1,12 +1,13 @@
-import { ref } from 'vue'
+import { computed, ref, shallowRef, type Ref } from 'vue'
 import { formatErrorMessage } from '@numen/plugin-sdk'
 import type { SubscriptionClient, SubscriptionResponse } from '../api/subscription'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import { applyAnswer, isChosen, type SubscriptionAccount } from './subscriptionAccount'
 import { isServerAway } from '../../api/failure'
 
 function createPlanCatalog(client: SubscriptionClient, account: SubscriptionAccount) {
-  const problem = ref('')
+  const getProblem = shallowRef<() => string>(() => '')
+  const problem: Readonly<Ref<string>> = computed(() => getProblem.value())
   let version = 0
   let isAsked = false
 
@@ -14,7 +15,7 @@ function createPlanCatalog(client: SubscriptionClient, account: SubscriptionAcco
     version++
     isAsked = false
     account.plans.value = []
-    problem.value = ''
+    getProblem.value = () => ''
   }
 
   async function load(): Promise<void> {
@@ -24,11 +25,11 @@ function createPlanCatalog(client: SubscriptionClient, account: SubscriptionAcco
       if (loading !== version) return
       account.plans.value = plans
       isAsked = true
-      problem.value = account.plans.value.length === 0 ? words.noPlans : ''
+      getProblem.value = () => (plans.length === 0 ? t('plans.none') : '')
     } catch (failure) {
       if (loading !== version) return
       account.plans.value = []
-      problem.value = words.plansNotLoaded(formatErrorMessage(failure))
+      getProblem.value = () => t('plans.notLoaded', { reason: formatErrorMessage(failure) })
     }
   }
 

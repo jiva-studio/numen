@@ -28,7 +28,7 @@ import {
 import { browserViewport } from '@numen/ui'
 import { formatCount, getOverflowCounts } from '../lib/layout/relation'
 import { usePlexPointer } from '../gesture'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import { getFrameStyle } from './frameStyle'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -178,8 +178,11 @@ watch(
     </PlexView>
     <div v-if="overflow.length" class="plex-frame__overflow" role="status">
       <slot name="overflow" :overflow="overflow">
-        {{ overflow.map(([relation, count]) => formatCount(relation, count)).join(', ') }}
-        {{ words.notShown }}
+        {{
+          t('overflow.notShown', {
+            counts: overflow.map(([relation, count]) => formatCount(relation, count)).join(', '),
+          })
+        }}
       </slot>
     </div>
   </div>

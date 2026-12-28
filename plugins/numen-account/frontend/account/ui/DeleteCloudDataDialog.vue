@@ -5,7 +5,7 @@
  */
 import { ConfirmDialog } from '@numen/ui'
 import type { SubscriptionRole } from '../../types'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 defineProps<{ role?: SubscriptionRole | undefined }>()
@@ -19,18 +19,18 @@ const emit = defineEmits<{
 <template>
   <ConfirmDialog
     tone="danger"
-    :label="words.deleteQuestion"
-    :close-label="words.closeDialog"
-    :confirm-text="words.deleteConfirm"
-    :cancel-text="words.deleteCancel"
+    :label="t('cloudData.delete')"
+    :close-label="t('dialog.close')"
+    :confirm-text="t('cloudData.delete')"
+    :cancel-text="t('dialog.cancel')"
     @confirm="emit('confirm')"
     @cancel="emit('cancel')"
   >
     <div class="subscription__delete">
-      <p>{{ words.deleteWhen }}</p>
-      <p>{{ words.deleteLocal }}</p>
-      <p v-if="role === 'owner'">{{ words.deleteSubscription }}</p>
-      <p v-else-if="role === 'member'">{{ words.deleteMemberKey }}</p>
+      <p>{{ t('cloudData.deleteWhen') }}</p>
+      <p>{{ t('cloudData.deleteLocal') }}</p>
+      <p v-if="role === 'owner'">{{ t('cloudData.deleteSubscription') }}</p>
+      <p v-else-if="role === 'member'">{{ t('cloudData.deleteMemberKey') }}</p>
     </div>
   </ConfirmDialog>
 </template>

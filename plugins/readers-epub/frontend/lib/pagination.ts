@@ -1,7 +1,8 @@
 /**
  * Pagination, table of contents, and document lookup calculations.
  */
-import type { Book, BookWords, ContentsEntry, SpineDocument } from '../types'
+import type { Book, ContentsEntry, SpineDocument } from '../types'
+import { t } from './t'
 
 export function getPageNumber(pageBytes: number, pages: number, offset: number): number {
   // Stryker disable next-line EqualityOperator: Math.min with pages=0 clamps to 0 either way.
@@ -27,7 +28,7 @@ function getDocumentTitle(document: SpineDocument): string {
   return dot > 0 ? last.slice(0, dot) : last
 }
 
-export function getContents(book: Book, words: BookWords): readonly ContentsEntry[] {
+export function getContents(book: Book): readonly ContentsEntry[] {
   if (book.parts.length !== 0) {
     return book.parts.map((one) => ({
       title: one.title,
@@ -37,7 +38,9 @@ export function getContents(book: Book, words: BookWords): readonly ContentsEntr
   }
   if (book.printedPages.length !== 0) {
     return book.printedPages.map((one) => ({
-      title: `${words.page} ${one.label}`,
+      get title() {
+        return t('contents.printedPage', { label: one.label })
+      },
       at: one.offset,
       level: 0,
     }))

@@ -7,8 +7,8 @@ import { VAULT_SUMMARY, type MountedView as Mounted } from '@numen/plugin-host'
 import { Spinner } from '@numen/ui'
 import { WelcomePage } from '@numen/workbench'
 import type { Vault } from '@/entities/vault'
+import { t } from '@/shared/lib/t'
 import { VERSION } from '../lib/version'
-import { WORDS } from '../words'
 import MountedView from './MountedView.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -30,7 +30,7 @@ defineEmits<{ (event: 'open', vault: string): void }>()
   <WelcomePage
     name="flashcards"
     :vaults="vaults"
-    :heading="WORDS.vaults"
+    :heading="t('vaults.title')"
     :version="VERSION"
     @open="$emit('open', $event)"
   >
@@ -46,7 +46,7 @@ defineEmits<{ (event: 'open', vault: string): void }>()
     <template v-if="isListing" #waiting>
       <p class="vault-chooser__listing" role="status">
         <Spinner />
-        {{ WORDS.listing }}
+        {{ t('vaults.loading') }}
       </p>
     </template>
   </WelcomePage>

@@ -2,10 +2,9 @@ import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatCallClause, formatCodeClause } from '@/shared/api/errors'
 import { NumenCore, NO_APP, type NumenCorePlugin } from '@/shared/api/numenCore'
+import { t } from '@/shared/lib/t'
 import { createFindSources, createFindText } from './search'
 import { compareVaultFiles, createVaultFile, type FileApi, type VaultFile } from '../lib/file'
-
-const NOT_SHARED = 'Numen cannot pass this file to another app'
 
 async function changeDownload(
   call: () => Promise<{ readonly error: number; readonly detail: string }>,
@@ -56,7 +55,7 @@ export function createFileApi(
       } catch (why) {
         return (why as { code?: unknown } | null)?.code === NO_APP
           ? asValue(false)
-          : asFailure(NOT_SHARED)
+          : asFailure(t('file.notShared'))
       }
     },
     findText: createFindText(search),

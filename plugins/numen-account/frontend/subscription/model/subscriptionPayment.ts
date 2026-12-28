@@ -2,7 +2,7 @@ import { onScopeDispose, ref, watch } from 'vue'
 import { formatErrorMessage, type PluginIdentity } from '@numen/plugin-sdk'
 import { getFailureCode } from '../../api/failure'
 import { createPoller, GLOBAL_TIMER, type Timer } from '../../api/polling'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import type { SubscriptionClient } from '../api/subscription'
 import { subscriptionClient } from '../api/wire'
 import { createRequestIds, type RequestIds } from './requestIds'
@@ -33,7 +33,7 @@ function createPaymentPoller(
       afterMs: options.pollLimitMs,
       onReached: () => {
         session.waiting.value = false
-        session.problem.value = words.paymentNotSeen
+        session.problem.value = () => t('payment.notSeen')
       },
     },
   })
@@ -91,8 +91,12 @@ export function useSubscriptionPayment(
     if (!isCurrent()) return
     const opened = await openExternal(url)
     if (!isCurrent()) return
-    if (opened.ok) beginPaymentPoll()
-    else problem.value = words.pageNotOpened[opened.error.error]
+    if (opened.ok) {
+      beginPaymentPoll()
+      return
+    }
+    const { error } = opened.error
+    problem.value = () => t(`page.notOpened.${error}`)
   }
 
   async function startPurchase(offer: string): Promise<void> {

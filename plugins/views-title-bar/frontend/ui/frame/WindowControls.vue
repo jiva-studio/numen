@@ -6,14 +6,13 @@
  */
 import { Copy, Minus, Square, X } from '@lucide/vue'
 import { Tooltip, useTooltip } from '@numen/ui'
-import type { WindowControlsWords } from '../../lib/frame'
+import { t } from '../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
   defineProps<{
     look: 'windows' | 'mac'
     isMaximized?: boolean
-    words: WindowControlsWords
   }>(),
   { isMaximized: false },
 )
@@ -36,9 +35,9 @@ const tip = useTooltip()
       class="window-controls__button window-controls__button--minimize"
       data-control="minimize"
       tabindex="-1"
-      :aria-label="words.minimize"
+      :aria-label="t('window.minimize')"
       style="--wails-draggable: no-drag; --wails-non-client-region: minimize"
-      @mouseenter="tip.open($event, () => props.words.minimize)"
+      @mouseenter="tip.open($event, () => t('window.minimize'))"
       @mouseleave="tip.close"
       @click="emit('minimize-window')"
     >
@@ -50,10 +49,10 @@ const tip = useTooltip()
       data-control="toggle-maximize"
       tabindex="-1"
       :data-maximized="String(isMaximized)"
-      :aria-label="isMaximized ? words.restore : words.maximize"
+      :aria-label="isMaximized ? t('window.restore') : t('window.maximize')"
       style="--wails-draggable: no-drag; --wails-non-client-region: maximize"
       @mouseenter="
-        tip.open($event, () => (props.isMaximized ? props.words.restore : props.words.maximize))
+        tip.open($event, () => (props.isMaximized ? t('window.restore') : t('window.maximize')))
       "
       @mouseleave="tip.close"
       @click="emit('toggle-maximize-window')"
@@ -68,9 +67,9 @@ const tip = useTooltip()
       class="window-controls__button window-controls__button--close"
       data-control="close"
       tabindex="-1"
-      :aria-label="words.close"
+      :aria-label="t('window.close')"
       style="--wails-draggable: no-drag; --wails-non-client-region: close"
-      @mouseenter="tip.open($event, () => props.words.close)"
+      @mouseenter="tip.open($event, () => t('window.close'))"
       @mouseleave="tip.close"
       @click="emit('close-window')"
     >

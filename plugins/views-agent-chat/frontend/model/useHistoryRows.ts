@@ -1,9 +1,9 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { getCurrentDate, reportFailure, runInBackground } from '@numen/ui'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 import type { ChatHit, ChatTarget } from '../types'
-import type { TextRange } from '@numen/plugin-sdk'
+import type { Failure, TextRange } from '@numen/plugin-sdk'
 import type { useAgentHistory } from './useAgentHistory'
 
 type History = ReturnType<typeof useAgentHistory>
@@ -44,7 +44,7 @@ export function useHistoryRows(history: History) {
   const term = computed(() => query.value.trim())
   const hits = shallowRef<readonly ChatHit[]>([])
   const isPending = ref(false)
-  const error = ref('')
+  const error = shallowRef<Failure>()
   const { catalogue } = history
   const items = computed(() => {
     if (term.value) {
@@ -68,7 +68,7 @@ export function useHistoryRows(history: History) {
   watch([term, catalogue.rows], ([text], [previous], onCleanup) => {
     if (text !== previous) {
       hits.value = []
-      error.value = ''
+      error.value = undefined
       isPending.value = !!text
     }
     if (!text) return
@@ -78,7 +78,7 @@ export function useHistoryRows(history: History) {
       if (!isCurrent) return
       isPending.value = false
       hits.value = result.ok ? result.value : []
-      error.value = result.ok ? '' : result.error.message
+      error.value = result.ok ? undefined : result.error
     }
     const timer = setTimeout(() => runInBackground(readMatches(), reportFailure), 250)
     onCleanup(() => {
@@ -89,10 +89,10 @@ export function useHistoryRows(history: History) {
 
   const status = computed(() => {
     if (isPending.value || catalogue.isLoading.value) return ''
-    if (error.value) return error.value
+    if (error.value?.message) return error.value.message
     if (catalogue.error.value) return catalogue.error.value.message
     if (items.value.length) return ''
-    return term.value ? WORDS.noMatches : WORDS.noChats
+    return term.value ? t('history.noMatches') : t('history.noChats')
   })
   return { query, term, items, isPending, status }
 }

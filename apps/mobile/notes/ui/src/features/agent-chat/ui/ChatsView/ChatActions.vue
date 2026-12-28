@@ -5,14 +5,15 @@
  * its tap; Rename asks for the name in a sheet. `close` says the sheets of the chat are over, and `failure` that the
  * chat could not be renamed or deleted.
  */
+import { computed } from 'vue'
 import { Settings } from '@lucide/vue'
 import { ActionSheet, TextField, type SheetAction } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
+import { t } from '@/shared/lib/t'
 import type { ChatListRow } from '../../lib/chatList'
 import { useChatActions } from '../../model/useChatActions'
 import type { useChatArchive } from '../../model/useChatArchive'
-import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -26,15 +27,15 @@ const isOptionsOpen = defineModel<boolean>('optionsOpen', { default: false })
 const emit = defineEmits<{ close: []; settings: []; failure: [failure: ActionFailure] }>()
 
 /* --------------------------------- State ---------------------------------- */
-const sorts = [
-  { id: 'lastMessageAt', text: WORDS.byMessage },
-  { id: 'lastModifiedAt', text: WORDS.byChange },
-]
-const footActions = [{ id: 'settings', text: WORDS.chatSettings, icon: Settings }]
-const items: readonly SheetAction[] = [
-  { id: 'rename', text: WORDS.rename },
-  { id: 'delete', text: WORDS.deleteChat, tone: 'alarm' },
-]
+const sorts = computed(() => [
+  { id: 'lastMessageAt', text: t('chat.byMessage') },
+  { id: 'lastModifiedAt', text: t('chat.byChange') },
+])
+const footActions = computed(() => [{ id: 'settings', text: t('chat.chatSettings'), icon: Settings }])
+const items = computed<readonly SheetAction[]>(() => [
+  { id: 'rename', text: t('chat.rename') },
+  { id: 'delete', text: t('chat.deleteChat'), tone: 'alarm' },
+])
 const { isRenaming, title, deleteChat, rename } = useChatActions(
   () => props.row,
   () => props.archive.catalogue,
@@ -67,11 +68,11 @@ function onRename(): void {
 <template>
   <ActionSheet
     v-model:open="isOptionsOpen"
-    :title="WORDS.sort"
+    :title="t('chat.sort')"
     :items="sorts"
     :current="archive.catalogue.order.value.sort"
     :foot-actions="footActions"
-    :cancel-label="WORDS.cancel"
+    :cancel-label="t('chat.cancel')"
     @act="onSort"
     @foot="emit('settings')"
   />
@@ -80,7 +81,7 @@ function onRename(): void {
     open
     :title="row.title"
     :items="items"
-    :cancel-label="WORDS.cancel"
+    :cancel-label="t('chat.cancel')"
     @act="onAct"
     @cancel="emit('close')"
   />
@@ -89,11 +90,11 @@ function onRename(): void {
     open
     :title="row.title"
     :items="[]"
-    :cancel-label="WORDS.cancel"
-    :done-label="WORDS.rename"
+    :cancel-label="t('chat.cancel')"
+    :done-label="t('chat.rename')"
     @done="onRename"
     @cancel="emit('close')"
   >
-    <TextField v-model="title" :label="WORDS.rename" is-selected-on-focus @enter="onRename" />
+    <TextField v-model="title" :label="t('chat.rename')" is-selected-on-focus @enter="onRename" />
   </ActionSheet>
 </template>

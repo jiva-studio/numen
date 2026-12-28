@@ -6,7 +6,7 @@ import { computed } from 'vue'
 import { Tooltip, useTooltip } from '@numen/ui'
 import type { Stats } from '../types'
 import { getRows } from '../lib/rows'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -32,14 +32,14 @@ function onClose() {
 <template>
   <div class="index-popover">
     <div class="index-popover__header">
-      <span class="index-popover__title">{{ words.title }}</span>
+      <span class="index-popover__title">{{ t('stats.title') }}</span>
       <button
         type="button"
         class="index-popover__close-btn"
-        :aria-label="words.close"
-        @mouseenter="tip.open($event, words.close)"
+        :aria-label="t('stats.close')"
+        @mouseenter="tip.open($event, t('stats.close'))"
         @mouseleave="tip.close"
-        @focus="tip.open($event, words.close)"
+        @focus="tip.open($event, t('stats.close'))"
         @blur="tip.close"
         @click="onClose"
       >

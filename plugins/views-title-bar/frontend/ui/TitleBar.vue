@@ -11,7 +11,7 @@ import { SearchableListPopup } from '@numen/ui'
 import { SLOT, type SlotItem } from '@numen/plugin-sdk'
 import { CORNER_INSET, getControls, getControlsRoom } from '../lib/frame'
 import { getTitleParts } from '../lib/title'
-import { TITLE_BAR_WORDS } from '../lib/words'
+import { t } from '../lib/t'
 import { useVaultList } from '../model/useVaultList'
 import MacButtonsInset from './frame/MacButtonsInset.vue'
 import WindowControls from './frame/WindowControls.vue'
@@ -136,7 +136,6 @@ function onRunCommand(
       v-if="controls === 'mac'"
       look="mac"
       :is-maximized="isMaximized"
-      :words="TITLE_BAR_WORDS"
       @minimize-window="emit('minimize-window')"
       @toggle-maximize-window="emit('toggle-maximize-window')"
       @close-window="emit('close-window')"
@@ -147,7 +146,7 @@ function onRunCommand(
       class="title-bar__start"
       data-title-bar-start
       role="toolbar"
-      :aria-label="TITLE_BAR_WORDS.toolbar"
+      :aria-label="t('bar.name')"
       @keydown="onKeydown"
       @focusin="onFocusin"
     >
@@ -166,7 +165,7 @@ function onRunCommand(
         <TitleBarMenuButton
           v-if="fit.overflow.length > 0"
           :entries="overflow"
-          :label="TITLE_BAR_WORDS.more"
+          :label="t('bar.more')"
           :icon="Ellipsis"
           data-title-bar-more
           :list-items="listItems"
@@ -203,9 +202,9 @@ function onRunCommand(
       v-if="isListOpen"
       v-bind="popup"
       :words="{
-        label: TITLE_BAR_WORDS.switcher,
-        placeholder: TITLE_BAR_WORDS.search,
-        empty: TITLE_BAR_WORDS.nothing,
+        label: t('vaults.switch'),
+        placeholder: t('vaults.search'),
+        empty: t('vaults.none'),
       }"
       :from="trigger"
       @select="select"
@@ -220,7 +219,7 @@ function onRunCommand(
           {{ emojis.get(item.id) }}
         </span>
         <Cloud
-          v-else-if="item.group === TITLE_BAR_WORDS.cloud"
+          v-else-if="item.group === t('vaults.cloud')"
           class="title-bar__vault-icon"
           aria-hidden="true"
         />
@@ -241,7 +240,6 @@ function onRunCommand(
       v-if="controls === 'windows'"
       look="windows"
       :is-maximized="isMaximized"
-      :words="TITLE_BAR_WORDS"
       @minimize-window="emit('minimize-window')"
       @toggle-maximize-window="emit('toggle-maximize-window')"
       @close-window="emit('close-window')"

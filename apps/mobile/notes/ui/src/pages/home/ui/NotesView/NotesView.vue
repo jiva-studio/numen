@@ -13,9 +13,9 @@ import type { SearchScope, VaultFile } from '@/entities/file'
 import type { ChatTarget } from '@/features/agent-chat'
 import SearchGroups from '../SearchResults/SearchGroups.vue'
 import { NewNoteRow } from '@/features/note-create'
+import { t } from '@/shared/lib/t'
 import { findRecent, getItemMeta } from '../../lib/home'
 import { useSearchRows } from '../../model/useSearchRows'
-import { WORDS } from '../../words'
 import FileRow from '../FileRow/FileRow.vue'
 import type { NotesViewProps } from './NotesView.types'
 
@@ -34,7 +34,7 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const MARKS = { absent: WORDS.absentMeta, downloading: WORDS.downloading }
+const marks = computed(() => ({ absent: t('home.absentMeta'), downloading: t('home.downloading') }))
 const RECENT_COUNT = 4
 
 const { found, scope, scopes } = useSearchRows(props)
@@ -82,7 +82,7 @@ function onNewNote(): void {
 
 /* -------------------------------- Helpers --------------------------------- */
 function getMeta(file: VaultFile): string {
-  return getItemMeta(file, MARKS, file.path === props.downloading)
+  return getItemMeta(file, marks.value, file.path === props.downloading)
 }
 </script>
 
@@ -99,17 +99,17 @@ function getMeta(file: VaultFile): string {
   >
     <EmptyState
       v-if="isVaultEmpty"
-      :title="WORDS.emptyTitle"
-      :hint="WORDS.emptyHint"
-      :action-label="WORDS.emptyCreate"
+      :title="t('home.emptyTitle')"
+      :hint="t('home.emptyHint')"
+      :action-label="t('home.emptyCreate')"
       data-testid="notes-empty"
       @act="onNewNote"
     >
       <template #icon><Inbox /></template>
     </EmptyState>
-    <EmptyState v-else-if="isNoMatch" :title="WORDS.noMatch" data-testid="notes-no-match" />
-    <section v-if="recentFiles.length > 0" class="notes-view__section" :aria-label="WORDS.recent">
-      <h2 class="notes-view__heading">{{ WORDS.recent }}</h2>
+    <EmptyState v-else-if="isNoMatch" :title="t('home.noMatch')" data-testid="notes-no-match" />
+    <section v-if="recentFiles.length > 0" class="notes-view__section" :aria-label="t('home.recent')">
+      <h2 class="notes-view__heading">{{ t('home.recent') }}</h2>
       <FileRow
         v-for="file in recentFiles"
         :key="file.path"
@@ -123,10 +123,10 @@ function getMeta(file: VaultFile): string {
     <section
       v-if="found.length > 0 || showCreate"
       class="notes-view__section"
-      :aria-label="WORDS.notes"
+      :aria-label="t('home.notes')"
       data-testid="note-list"
     >
-      <h2 class="notes-view__heading">{{ WORDS.notes }}</h2>
+      <h2 class="notes-view__heading">{{ t('home.notes') }}</h2>
       <TransitionGroup
         name="search-row"
         tag="div"

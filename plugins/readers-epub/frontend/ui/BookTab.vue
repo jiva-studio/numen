@@ -7,7 +7,7 @@ import type { ReaderTabState } from '@numen/plugin-sdk'
 import { LoadingIndicator } from '@numen/ui'
 import BookContent from './BookContent.vue'
 import { BookListing } from './book-contents'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import { useBookReader, type Books } from '../model/useBookReader'
 import { useBookTab } from '../model/useBookTab'
 import { useBookPlace } from '../model/useBookPlace'
@@ -27,9 +27,7 @@ defineExpose({ getTabState: () => tabState })
 const targetPath = props.path ?? props.state?.path ?? ''
 
 const tabState = useBookTab(
-  props.books
-    ? useBookReader(props.books, targetPath, { words })
-    : useBookReader(targetPath, { words }),
+  props.books ? useBookReader(props.books, targetPath, {}) : useBookReader(targetPath, {}),
 )
 
 /* --------------------------------- State ---------------------------------- */
@@ -101,7 +99,7 @@ function onFollow(destPath: string) {
   <div :ref="onSetTabElement" class="book-tab" tabindex="-1" @keydown="onPageTurnKey">
     <!-- Until the book has been read, a blank page and a book with no text in
          it are drawn the same way. -->
-    <LoadingIndicator v-if="tabState.book.state.isLoading.value" :label="words.loading" />
+    <LoadingIndicator v-if="tabState.book.state.isLoading.value" :label="t('book.loading')" />
 
     <div v-else class="book-tab__reading">
       <BookListing

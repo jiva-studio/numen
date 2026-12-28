@@ -5,7 +5,7 @@
  */
 import { formatAuditDate } from './audit'
 import type { PluginAudit } from './plugins'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -16,7 +16,7 @@ const props = defineProps<{
 <template>
   <div class="plugin-release-audit">
     <span class="plugin-release-audit__label">
-      <span class="plugin-release-audit__text">{{ words.releaseAudit }}</span>
+      <span class="plugin-release-audit__text">{{ t('release.audit') }}</span>
       <span class="plugin-release-audit__note">
         <time :datetime="props.audit.auditedAt">
           {{ formatAuditDate(props.audit.auditedAt) }}
@@ -26,7 +26,12 @@ const props = defineProps<{
       </span>
     </span>
     <strong class="plugin-release-audit__result" :data-status="props.audit.status">
-      {{ words.releaseAuditResult(props.audit.status, props.audit.findings.length) }}
+      {{
+        t('release.auditResult', {
+          status: t(`audit.status.${props.audit.status}`),
+          count: props.audit.findings.length,
+        })
+      }}
     </strong>
   </div>
 </template>

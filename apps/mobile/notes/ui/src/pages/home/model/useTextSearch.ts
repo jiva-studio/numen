@@ -4,7 +4,7 @@ import type { Timer } from '@numen/mobile-ui'
 import { asValue } from '@numen/result'
 import type { FileApi, SearchScope, SourceHits, TextSearchMode } from '@/entities/file'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
-import { FAILURE_WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /** How long the typing pauses before the text is searched, in milliseconds. */
 const PAUSE = 250
@@ -93,7 +93,7 @@ export function useTextSearch({ search, query, scope, timer, onFailure }: TextSe
       if (controller.signal.aborted) return
       if (!answer.ok) {
         hasFailed = true
-        reportFailed(FAILURE_WORDS.searchFailed, answer.error)
+        reportFailed(t('home.searchFailed'), answer.error)
         return
       }
       hits = appendMatches(hits, answer.value, mode)

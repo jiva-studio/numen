@@ -15,9 +15,9 @@ import {
   useOfferRefresh,
   type OfferedPlan,
 } from '@/features/store-purchase'
+import { t } from '@/shared/lib/t'
 import { getSavingText } from '../../lib/saving'
 import type { SubscriptionState } from '../../model/useSubscription'
-import { WORDS } from '../../words'
 import PlansPlaceholder from './PlansPlaceholder.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -34,8 +34,8 @@ const awaitedCount = computed(
   () => props.sub.state.plans.value.filter((one) => one.googlePlay && one.isYearly === isYearly.value).length,
 )
 const periods = computed(() => [
-  { id: 'monthly', text: WORDS.monthly },
-  { id: 'yearly', text: WORDS.yearly, badge: getSavingText(plans.value) },
+  { id: 'monthly', text: t('settings.subscription.monthly') },
+  { id: 'yearly', text: t('settings.subscription.yearly'), badge: getSavingText(plans.value) },
 ])
 const period = computed({
   get: () => (isYearly.value ? 'yearly' : 'monthly'),
@@ -69,18 +69,18 @@ function isCurrent(plan: OfferedPlan): boolean {
     <SegmentedControl
       v-model="period"
       class="subscription-plans__period"
-      :label="WORDS.billingPeriod"
+      :label="t('settings.subscription.billingPeriod')"
       :segments="periods"
     />
     <PlansPlaceholder v-if="!offers" :count="awaitedCount" data-testid="plans-placeholder" />
-    <SettingsGroup v-else :title="isChange ? WORDS.changePlan : WORDS.choosePlan">
+    <SettingsGroup v-else :title="isChange ? t('settings.subscription.changePlan') : t('settings.subscription.choosePlan')">
       <ValueRow
         v-for="plan in shown"
         :key="plan.id"
         :title="plan.name"
-        :detail="isCurrent(plan) ? WORDS.currentPlan : WORDS.planDetail(plan.usageMultiple, plan.size)"
+        :detail="isCurrent(plan) ? t('settings.subscription.currentPlan') : t('settings.subscription.planDetail', { multiple: plan.usageMultiple, size: plan.size })"
         :value="plan.price"
-        :value-detail="plan.isYearly ? WORDS.perYear : WORDS.perMonth"
+        :value-detail="plan.isYearly ? t('settings.subscription.perYear') : t('settings.subscription.perMonth')"
         :is-static="isCurrent(plan)"
         :aria-disabled="isBusy || undefined"
         data-testid="plan"
@@ -93,11 +93,13 @@ function isCurrent(plan: OfferedPlan): boolean {
   <ActionSheet
     v-if="asked"
     open
-    :title="isChange ? WORDS.switchQuestion(askedName) : askedName"
-    :detail="WORDS.autoRenew(WORDS.pricePerPeriod(asked.price, asked.isYearly))"
+    :title="isChange ? t('settings.subscription.switchQuestion', { name: askedName }) : askedName"
+    :detail="
+      t('settings.subscription.autoRenew', { price: asked.price, period: asked.isYearly ? 'year' : 'month' })
+    "
     :items="[]"
-    :cancel-label="WORDS.cancel"
-    :done-label="isChange ? WORDS.switchTo(askedName) : WORDS.subscribe"
+    :cancel-label="t('settings.cancel')"
+    :done-label="isChange ? t('settings.subscription.switchTo', { name: askedName }) : t('settings.subscription.subscribe')"
     @done="onSubscribe"
     @update:open="asked = null"
   />

@@ -9,7 +9,7 @@ import {
   getValidity,
   type Validity,
 } from '../lib/subscriptionView'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import {
   isChosen,
   isInGooglePlay,
@@ -44,12 +44,14 @@ export function useSubscriptionSummary(
       isPurchaseBlocked &&
       status.value === 'ready' &&
       (phase.value === 'none' || !isChosen(account))
-    if (isBlocked) return { ...shown, text: words.noSubscriptionHereText }
+    if (isBlocked) return { ...shown, text: t('subscription.noneHere') }
     const isCanceled =
       status.value === 'ready' &&
       phase.value === 'active' &&
       account.billing.value.isCanceled === true
-    return isCanceled ? { ...shown, badge: words.wontRenew, tone: 'warning' as const } : shown
+    return isCanceled
+      ? { ...shown, badge: t('renewal.wontRenew'), tone: 'warning' as const }
+      : shown
   })
   const planLine = computed(() => {
     if (plan.value === '') return ''
@@ -87,10 +89,10 @@ export function useSubscriptionSummary(
 
   const billingLine = computed(() => {
     if (status.value !== 'ready') return ''
-    if (account.billing.value.role === 'member') return words.paidByKeyOwner
+    if (account.billing.value.role === 'member') return t('billing.keyOwner')
     const isRunning =
       phase.value === 'active' || phase.value === 'grace' || isPaymentFailed(account)
-    return isInGooglePlay(account) && isRunning ? words.managedInGooglePlay : ''
+    return isInGooglePlay(account) && isRunning ? t('billing.googlePlay') : ''
   })
 
   return { view, planLine, planRow, usage, usedPercent, isFull, validity, billingLine }

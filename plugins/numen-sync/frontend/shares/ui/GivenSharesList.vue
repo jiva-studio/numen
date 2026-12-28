@@ -4,7 +4,7 @@
  */
 import type { MenuItem } from '@numen/ui'
 import type { DeviceRow, GivenRow } from '../model/shares'
-import { SHARING_WORDS as words } from '../lib/sharingWords'
+import { t } from '../../lib/t'
 import GivenShareItem from './GivenShareItem.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -30,7 +30,7 @@ function onRemove(row: GivenRow, device: DeviceRow): void {
 </script>
 
 <template>
-  <ul class="sync-card__list" :aria-label="words.sharedByYou">
+  <ul class="sync-card__list" :aria-label="t('shares.given')">
     <li v-for="row in rows" :key="`${row.vaultId}/${row.folder}`">
       <GivenShareItem :row="row" :items="items" @stop="onStop" @remove="onRemove" />
     </li>

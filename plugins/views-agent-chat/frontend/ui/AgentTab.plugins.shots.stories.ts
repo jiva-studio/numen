@@ -9,7 +9,6 @@ import { createAgentList, useAgentChoice } from '../model/agents'
 import { useAgentConversation, type AgentTabState } from '../model/useAgentConversation'
 import type { Conversation } from '../thread'
 import type { AgentTabDeps, Turn } from '../types'
-import { WORDS } from '../words'
 
 const meta = {
   title: 'Screenshots/Desktop/Plugins/Agent Chat',
@@ -95,7 +94,7 @@ const createChoosingState =
           })),
       },
     )
-    const list = createAgentList(host, WORDS)
+    const list = createAgentList(host)
     list.reload().catch(() => undefined)
     const choice = useAgentChoice(host, list)
     const conversation: Conversation = {

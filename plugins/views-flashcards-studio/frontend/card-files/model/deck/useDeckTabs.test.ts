@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DeckTabState } from '../../../lib/tabs'
 import type { DeckProblem } from '../../../types'
-import { WORDS as words } from '../../../words'
+import { t } from '../../../lib/t'
 import { getCardName, openDeck, settle } from '../../fixtures/deckTab'
 import { DECK } from './kind'
 
@@ -135,7 +135,7 @@ describe('a deck whose file changes at every attempt to write it', () => {
     tab.actions.addCard('Animal', [{ field: 'Name', text: 'Vicuña' }], null)
     await decks.store.flushPending(tab.id)
 
-    expect(tab.data.errorMessage.value).toBe(words.notSaved)
+    expect(tab.data.errorMessage.value).toBe(t('file.notSaved'))
     expect(tab.data.deck.value.cards.map(getCardName)).toStrictEqual(['Llama', 'Alpaca', 'Vicuña'])
   })
 })
@@ -170,14 +170,14 @@ describe('a deck the vault rejected', () => {
   it('says which bound it is over, and draws no card', async () => {
     const { tab } = await openDeck({ error: 'deckTooLarge', bound: 8388608 })
 
-    expect(tab.data.errorMessage.value).toBe(words.tooLarge(8388608))
+    expect(tab.data.errorMessage.value).toBe(t('deck.tooLarge', { bytes: 8388608 }))
     expect(tab.data.deck.value.cards).toStrictEqual([])
   })
 
   it('says the note is not a deck where that is what it is', async () => {
     const { tab } = await openDeck({ error: 'notADeck' })
 
-    expect(tab.data.errorMessage.value).toBe(words.notADeck)
+    expect(tab.data.errorMessage.value).toBe(t('deck.notADeck'))
   })
 
   it('says nothing where the deck was read', async () => {

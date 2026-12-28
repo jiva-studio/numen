@@ -10,7 +10,6 @@ import type { ConnectionHost } from '@numen/plugin-sdk'
 import { acp } from '@numen/plugin-sdk/contracts'
 import type { Paint } from '@numen/ui'
 import { useConversation as baseUseConversation } from './conversation'
-import type { ConversationStrings } from './conversationStrings'
 import {
   callTool,
   createAgentConnections,
@@ -24,16 +23,6 @@ import {
   type FrameInit,
 } from '../../fixtures'
 
-const words: ConversationStrings = {
-  thinking: 'Thinking',
-  unreachable: 'Not reached',
-  nothing: 'Said nothing',
-  noAgentMessage: 'No agent here',
-  maxTokens: 'Too long',
-  maxTurnRequests: 'Too many requests',
-  refusal: 'Refused',
-}
-
 const now: Paint = (draw) => draw()
 
 /** What one conversation is called. Every question it sends carries it. */
@@ -42,7 +31,7 @@ const called = 'conversation:one'
 const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 const useConversation = (connections: ConnectionHost, paint: Paint = now) =>
-  baseUseConversation({ connections, words, conversation: called, paint })
+  baseUseConversation({ connections, conversation: called, paint })
 
 const open = (script: Parameters<typeof createAgentConnections>[0], paint?: Paint) => {
   const agent = createAgentConnections(script)
@@ -91,7 +80,6 @@ describe('the request', () => {
     const agent = createAgentConnections({ frames: [say('Done.')] })
     const conversation = baseUseConversation({
       connections: agent.host,
-      words,
       conversation: called,
       toolContext: { 'md.numen.views.flashcards.studio/deck': 'decks/Orchard.md' },
       vault: 'vault-orchard',
@@ -150,7 +138,7 @@ describe('an answer', () => {
     expect(getDrawnTurns(conversation)).toEqual([
       ['prompt', 'what is here?', undefined],
       ['doing', 'Search notes', 'settled'],
-      ['response', 'Said nothing', undefined],
+      ['response', 'The agent returned no answer.', undefined],
     ])
   })
 
@@ -163,9 +151,9 @@ describe('an answer', () => {
   })
 
   it.each([
-    [acp.StopReason.MAX_TOKENS, 'Too long'],
-    [acp.StopReason.MAX_TURN_REQUESTS, 'Too many requests'],
-    [acp.StopReason.REFUSAL, 'Refused'],
+    [acp.StopReason.MAX_TOKENS, 'The answer reached the length limit of the model.'],
+    [acp.StopReason.MAX_TURN_REQUESTS, 'The agent reached its limit of requests for one question.'],
+    [acp.StopReason.REFUSAL, 'The agent refused to answer.'],
   ])('keeps what arrived and says why the turn stopped short (%s)', async (reason, sentence) => {
     const { conversation } = open({ frames: [say('Half of it')], end: stopFor(reason) })
 
@@ -250,7 +238,7 @@ describe('a task that fails', () => {
 
   it.each([
     ['canceled', []],
-    ['noConnection', [['response', 'No agent here', 'failed']]],
+    ['noConnection', [['response', 'No agent is set up.', 'failed']]],
   ] as const)('keeps the answer so far when it ends as %s', async (error, turns) => {
     const { conversation } = open({ frames: [say('Partial')], end: failWith(error, '') })
 
@@ -269,7 +257,7 @@ describe('a task that fails', () => {
 
     expect(conversation.turns.value.at(-1)).toMatchObject({
       voice: 'response',
-      text: 'No agent here',
+      text: 'No agent is set up.',
       state: 'failed',
       offersSettings: true,
     })
@@ -287,7 +275,7 @@ describe('a task that fails', () => {
 
     expect(getDrawnTurns(conversation)).toEqual([
       ['prompt', 'what is here?', undefined],
-      ['response', 'Not reached', 'failed'],
+      ['response', 'Agent unreachable.', 'failed'],
     ])
     expect(conversation.isAnswerPending.value).toBe(false)
   })
@@ -309,7 +297,7 @@ describe('a task that fails', () => {
     expect(getDrawnTurns(conversation).slice(1)).toEqual([
       ['plan', '', 'settled'],
       ['response', 'Partial', undefined],
-      ['response', 'Not reached', 'failed'],
+      ['response', 'Agent unreachable.', 'failed'],
     ])
   })
 })

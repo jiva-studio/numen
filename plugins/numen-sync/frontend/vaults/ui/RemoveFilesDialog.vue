@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The question before the files whose removal paused the sync of a vault are removed. */
 import { ConfirmDialog } from '@numen/ui'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 
 defineProps<{ name: string }>()
 
@@ -14,11 +14,11 @@ const emit = defineEmits<{
 <template>
   <ConfirmDialog
     tone="danger"
-    :label="words.removeFilesQuestion(name)"
-    :text="words.removeFilesText"
-    :close-label="words.closeDialog"
-    :confirm-text="words.removeFiles"
-    :cancel-text="words.cancel"
+    :label="t('removeFiles.question', { name })"
+    :text="t('removeFiles.text')"
+    :close-label="t('dialog.close')"
+    :confirm-text="t('removeFiles.action')"
+    :cancel-text="t('dialog.cancel')"
     @confirm="emit('confirm')"
     @cancel="emit('cancel')"
   />

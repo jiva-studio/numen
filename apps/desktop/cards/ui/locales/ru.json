@@ -1,0 +1,20 @@
+{
+  "app.name": "numen",
+  "app.empty": "Нет представлений плагинов.",
+  "appearance.name": "Внешний вид",
+  "appearance.placeholder": "Выберите тему или режим",
+  "appearance.apply": "Применить",
+  "appearance.builtIn": "Встроенные",
+  "appearance.custom": "Свои",
+  "appearance.mode": "Режим",
+  "appearance.current": "Текущая",
+  "appearance.currentMode": "Текущий",
+  "appearance.pinned": "Тема сама задаёт светлый или тёмный режим",
+  "appearance.modes.system": "Как в системе",
+  "appearance.modes.light": "Светлый",
+  "appearance.modes.dark": "Тёмный",
+  "appearance.unlisted": "Не удалось получить список тем.",
+  "appearance.unreadable": "Не удалось прочитать тему.",
+  "vaults.title": "Хранилища",
+  "vaults.loading": "Загрузка хранилищ…"
+}

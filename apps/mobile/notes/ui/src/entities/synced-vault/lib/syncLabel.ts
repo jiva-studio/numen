@@ -1,17 +1,16 @@
-import { WORDS } from '../words'
+import { t, type TextKey } from '@/shared/lib/t'
 import type { PhoneVault, SyncPhase } from './syncedVault'
 
 const TIME = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
 
-const LABELS: Readonly<Record<SyncPhase, string>> = {
-  none: '',
-  notSyncing: WORDS.notSyncing,
-  waiting: WORDS.connecting,
-  updatingKey: WORDS.updatingKey,
-  paused: WORDS.paused,
-  conflict: WORDS.needsAttention,
-  syncing: WORDS.syncing,
-  synced: WORDS.synced,
+const LABELS: Readonly<Record<Exclude<SyncPhase, 'none'>, TextKey>> = {
+  notSyncing: 'sync.notSyncing',
+  waiting: 'sync.connecting',
+  updatingKey: 'sync.updatingKey',
+  paused: 'sync.paused',
+  conflict: 'sync.needsAttention',
+  syncing: 'sync.syncing',
+  synced: 'sync.synced',
 }
 
 /**
@@ -19,7 +18,8 @@ const LABELS: Readonly<Record<SyncPhase, string>> = {
  * a synced vault last finished, such as "Synced at 09:40".
  */
 export function getSyncLabel(vault: PhoneVault, isTimed = false): string {
+  if (vault.phase === 'none') return ''
   return isTimed && vault.phase === 'synced' && vault.lastSyncedAt !== ''
-    ? WORDS.syncedAt(TIME.format(new Date(vault.lastSyncedAt)))
-    : LABELS[vault.phase]
+    ? t('sync.syncedAt', { time: TIME.format(new Date(vault.lastSyncedAt)) })
+    : t(LABELS[vault.phase])
 }

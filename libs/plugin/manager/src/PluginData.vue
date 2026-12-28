@@ -6,7 +6,7 @@
 import { ref } from 'vue'
 import { Button } from '@numen/ui'
 import DetailRow from './DetailRow.vue'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
@@ -43,11 +43,11 @@ function onConfirm(): void {
     <div v-if="props.fileCount > 0" class="settings-card">
       <DetailRow
         :at="`data-${props.pluginId}`"
-        :name="words.pluginData"
-        :detail="words.pluginDataDetail(props.fileCount)"
+        :name="t('data.name')"
+        :detail="t('data.detail', { count: props.fileCount })"
       >
         <Button variant="danger" @click="onDelete">
-          {{ words.pluginDataDelete }}
+          {{ t('data.delete') }}
         </Button>
       </DetailRow>
     </div>
@@ -55,15 +55,15 @@ function onConfirm(): void {
       v-if="isAsking"
       class="plugin-data__asking"
       role="alert"
-      :aria-label="words.pluginDataDelete"
+      :aria-label="t('data.delete')"
     >
-      <span>{{ words.pluginDataAsking(props.pluginName, props.fileCount) }}</span>
+      <span>{{ t('data.question', { name: props.pluginName, count: props.fileCount }) }}</span>
       <span class="plugin-data__answers">
         <Button variant="danger" @click="onConfirm">
-          {{ words.pluginDataConfirm }}
+          {{ t('data.confirm') }}
         </Button>
         <Button variant="outline" @click="onKeep">
-          {{ words.pluginDataKeep }}
+          {{ t('data.keep') }}
         </Button>
       </span>
     </div>

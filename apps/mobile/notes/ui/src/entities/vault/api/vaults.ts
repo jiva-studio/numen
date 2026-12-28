@@ -6,15 +6,21 @@ import { NOTE_ERROR_CODE } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatCallClause, formatCodeClause, formatError, formatErrorCode } from '@/shared/api/errors'
+import { t, type TextKey } from '@/shared/lib/t'
 import type { SyncedVault, Vault, VaultApi } from '../lib/vault'
 
 type VaultClients = Pick<MobileClients, 'vault' | 'vaults' | 'remoteVaults'>
 
 /** Why a vault does not open, for the codes whose shared text is about a note. */
-const OPEN_CLAUSES: Readonly<Partial<Record<number, string>>> = {
-  [NOTE_ERROR_CODE.UNREADABLE]: 'the folder cannot be read',
-  [NOTE_ERROR_CODE.INVALID]: 'the folder cannot be a vault',
-  [NOTE_ERROR_CODE.NOT_FOUND]: 'it is not on this phone',
+const OPEN_CLAUSES: Readonly<Partial<Record<number, TextKey>>> = {
+  [NOTE_ERROR_CODE.UNREADABLE]: 'vaults.folderUnreadable',
+  [NOTE_ERROR_CODE.INVALID]: 'vaults.folderInvalid',
+  [NOTE_ERROR_CODE.NOT_FOUND]: 'vaults.missing',
+}
+
+function formatOpenClause(errorCode: number): string {
+  const key = OPEN_CLAUSES[errorCode]
+  return key ? t(key) : formatCodeClause(errorCode)
 }
 
 async function answer<T>(
@@ -64,7 +70,7 @@ export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
       if (!opened.ok) return opened
       const { error, detail } = opened.value
       if (!error) return asValue(undefined)
-      return asFailure(detail || (OPEN_CLAUSES[error] ?? formatCodeClause(error)))
+      return asFailure(detail || formatOpenClause(error))
     },
 
     async createVault(name) {

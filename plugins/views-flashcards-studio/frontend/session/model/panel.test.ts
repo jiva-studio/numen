@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import type { ConnectionHost } from '@numen/plugin-sdk'
 
 import { useAgentPanel } from './panel'
-import { WORDS as words } from '../lib/agentWords'
+import { t } from '../../lib/t'
 import type { ReviewCard } from '../lib/cards'
 
 const card = (
@@ -113,7 +113,7 @@ describe('the context of the conversation about a card', () => {
         'md.numen.views.flashcards.studio/template': 'Say it',
       },
       vault: 'vault-garden',
-      placeholder: words.ask,
+      placeholder: t('session.askAboutCard'),
     })
   })
 

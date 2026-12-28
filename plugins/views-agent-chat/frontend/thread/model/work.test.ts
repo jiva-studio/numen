@@ -8,10 +8,7 @@ const create = () => {
   const paths = new Map<string, string>()
   let next = 0
   const nextId = () => `call-${next++}`
-  const line = createWorkLine(
-    { put: sendTurn, drop, paths, waitWords: 'Working', createId: nextId },
-    'wait',
-  )
+  const line = createWorkLine({ put: sendTurn, drop, paths, createId: nextId }, 'wait')
   return { line, put: sendTurn, drop, paths }
 }
 
@@ -74,7 +71,7 @@ describe('the lines that say what the agent has in hand', () => {
     expect(sendTurn).toHaveBeenCalledExactlyOnceWith({
       id: 'wait',
       voice: 'doing',
-      text: 'Working',
+      text: 'Thinking',
       subject: '',
       state: 'arriving',
     })

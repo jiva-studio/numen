@@ -6,7 +6,7 @@
 import { computed } from 'vue'
 import { formatEntryProperties } from '../lib/format'
 import type { LogRow } from '../types'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import LogEntryDetails from './LogEntryDetails.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -44,13 +44,13 @@ function onToggle() {
       <span
         class="log-row__dot"
         :class="`log-row__dot--${row.entry.level}`"
-        :aria-label="row.entry.level"
+        :aria-label="t(`entry.level.${row.entry.level}`)"
       />
     </button>
 
     <div v-if="isExpanded" class="log-row__details">
       <p v-if="formattedProperties.length === 0" class="log-row__empty-props">
-        {{ words.noProperties }}
+        {{ t('entry.noProperties') }}
       </p>
       <LogEntryDetails v-else :properties="formattedProperties" />
     </div>

@@ -5,7 +5,7 @@
  */
 import { Button, Select } from '@numen/ui'
 import type { HistoryView } from '../model/history'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import HistoryTable from './HistoryTable.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -40,41 +40,41 @@ function onUndoChangeSet(changeSet: string) {
         class="history-tab__vault"
         :model-value="state.vaults.selected.value"
         :choices="state.vaults.choices.value"
-        :name="words.vault"
-        :search-name="words.searchVaults"
-        :empty-text="words.noChoices"
+        :name="t('filter.vault')"
+        :search-name="t('filter.searchVaults')"
+        :empty-text="t('filter.noChoices')"
         @update:model-value="state.vaults.select"
       />
       <Select
         class="history-tab__source"
         :model-value="state.filter.source.value"
         :choices="state.filter.choices.value"
-        :name="words.source"
-        :search-name="words.searchSources"
-        :empty-text="words.noChoices"
+        :name="t('filter.source')"
+        :search-name="t('filter.searchSources')"
+        :empty-text="t('filter.noChoices')"
         @update:model-value="state.filter.setSource"
       />
       <input
         type="search"
         class="history-tab__search"
         :value="state.filter.search.value"
-        :placeholder="words.searchPlaceholder"
-        :aria-label="words.searchLabel"
+        :placeholder="t('filter.placeholder')"
+        :aria-label="t('filter.search')"
         @input="onSearchInput"
       />
     </header>
 
     <p v-if="state.changes.phase.value === 'unavailable'" class="history-tab__notice">
-      {{ words.unavailable }}
+      {{ t('history.unavailable') }}
     </p>
     <p v-else-if="state.changes.phase.value === 'loading'" class="history-tab__notice">
-      {{ words.loading }}
+      {{ t('history.loading') }}
     </p>
     <p v-else-if="state.changes.phase.value === 'failed'" class="history-tab__notice" role="alert">
       {{ state.changes.failure.value }}
     </p>
     <p v-else-if="state.changes.items.value.length === 0" class="history-tab__notice">
-      {{ words.empty }}
+      {{ t('history.empty') }}
     </p>
     <div v-else class="history-tab__body">
       <HistoryTable
@@ -90,7 +90,7 @@ function onUndoChangeSet(changeSet: string) {
         size="small"
         @click="onLoadMore"
       >
-        {{ words.loadMore }}
+        {{ t('history.loadMore') }}
       </Button>
     </div>
   </div>

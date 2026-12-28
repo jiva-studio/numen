@@ -9,7 +9,6 @@ const WORDS = {
   half: 'Mode',
   current: 'Current',
   pinned: 'The theme sets light or dark itself',
-  modes: { system: 'System', light: 'Light', dark: 'Dark' },
 }
 
 const NUMEN: Theme = {
@@ -43,13 +42,13 @@ const STATE: AppearanceChoiceState = {
 }
 
 const getModes = (state: AppearanceChoiceState) =>
-  getAppearanceGroups(state, WORDS, '')
+  getAppearanceGroups(state, '')
     .flatMap((group) => group.items)
     .filter((one) => one.id.startsWith('mode:'))
 
 describe('the themes the palette offers', () => {
   it('stand in the shipped group, one group for each plugin under its name, and the own group', () => {
-    const groups = getAppearanceGroups(STATE, WORDS, '')
+    const groups = getAppearanceGroups(STATE, '')
 
     expect(groups.map((one) => [one.id, one.title])).toStrictEqual([
       ['shipping', WORDS.shipping],
@@ -66,7 +65,7 @@ describe('the themes the palette offers', () => {
   })
 
   it('mark the applied one and leave the others unmarked', () => {
-    const groups = getAppearanceGroups(STATE, WORDS, '')
+    const groups = getAppearanceGroups(STATE, '')
 
     expect(groups[0]?.items[0]?.detail).toBe(WORDS.current)
     expect(groups[0]?.items[0]?.actions).toStrictEqual([{ id: 'apply', text: WORDS.apply }])
@@ -74,7 +73,7 @@ describe('the themes the palette offers', () => {
   })
 
   it('are narrowed by the text typed, whatever its case or surrounding spaces', () => {
-    const titles = getAppearanceGroups(STATE, WORDS, '  NIG  ')
+    const titles = getAppearanceGroups(STATE, '  NIG  ')
       .flatMap((group) => group.items)
       .map((one) => one.title)
 

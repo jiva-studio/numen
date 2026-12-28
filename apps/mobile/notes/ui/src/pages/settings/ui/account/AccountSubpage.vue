@@ -9,8 +9,8 @@ import { computed } from 'vue'
 import { PageNote, TextArea, TextField } from '@numen/mobile-ui'
 import { RecoveryWordList } from '@/entities/identity'
 import { getWordCountNote } from '@/features/identity-restore'
+import { t } from '@/shared/lib/t'
 import type { SyncState } from '../../model/useSyncPage'
-import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ page: string; words: readonly string[]; sync: SyncState }>()
@@ -21,6 +21,10 @@ const restore = props.sync.restore
 const text = restore.text
 const restoreProblem = restore.problem
 const countNote = computed(() => getWordCountNote(text.value))
+const checkHint = computed(() => {
+  const [first = '', second = '', third = ''] = check.positions.value
+  return t('settings.identity.checkHint', { first, second, third })
+})
 const isWordsPage = computed(() => props.page === 'create' || props.page === 'words')
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -31,20 +35,20 @@ function onType(typed: string): void {
 
 <template>
   <template v-if="isWordsPage">
-    <PageNote is-intro>{{ WORDS.wordsHint }}</PageNote>
+    <PageNote is-intro>{{ t('settings.identity.wordsHint') }}</PageNote>
     <RecoveryWordList class="account-subpage__words" :words="words" data-testid="recovery-words" />
-    <PageNote align="title">{{ WORDS.nobodyRecovers }}</PageNote>
+    <PageNote align="title">{{ t('settings.identity.nobodyRecovers') }}</PageNote>
   </template>
 
   <template v-else-if="page === 'check'">
-    <PageNote is-intro>{{ WORDS.checkHint(check.positions.value) }}</PageNote>
+    <PageNote is-intro>{{ checkHint }}</PageNote>
     <div class="account-subpage__fields">
       <TextField
         v-for="position in check.positions.value"
         :key="position"
         :model-value="check.entered.value[position] ?? ''"
-        :label="WORDS.checkWord(position)"
-        :placeholder="WORDS.checkWord(position)"
+        :label="t('settings.identity.checkWord', { position })"
+        :placeholder="t('settings.identity.checkWord', { position })"
         :data-testid="`check-word-${position}`"
         @update:model-value="check.setEntered(position, $event)"
       />
@@ -52,11 +56,11 @@ function onType(typed: string): void {
   </template>
 
   <template v-else-if="page === 'restore'">
-    <PageNote is-intro>{{ WORDS.restoreHint }}</PageNote>
+    <PageNote is-intro>{{ t('settings.identity.restoreHint') }}</PageNote>
     <TextArea
       :model-value="text"
-      :label="WORDS.recoveryWords"
-      :placeholder="WORDS.recoveryWords"
+      :label="t('settings.identity.recoveryWords')"
+      :placeholder="t('settings.identity.recoveryWords')"
       data-testid="restore-words"
       @update:model-value="onType"
     />

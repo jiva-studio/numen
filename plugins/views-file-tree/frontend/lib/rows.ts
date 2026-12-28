@@ -6,18 +6,18 @@
  */
 import type { Row, RowStatus } from '@numen/ui'
 import type { ListingRow } from '../types'
-import { WORDS as words } from '../words'
+import { t } from './t'
 
 function getStatus(entry: ListingRow['entry']): RowStatus | null {
   if (entry.isDownloading) {
     const { downloadProgress } = entry
     return {
       kind: 'loading',
-      label: words.downloading,
+      label: t('file.downloading'),
       ...(downloadProgress === undefined ? {} : { progress: downloadProgress }),
     }
   }
-  if (entry.isAbsent) return { kind: 'cloud', label: words.absent }
+  if (entry.isAbsent) return { kind: 'cloud', label: t('file.absent') }
   return null
 }
 

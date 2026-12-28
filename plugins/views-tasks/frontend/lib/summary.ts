@@ -2,7 +2,7 @@
  * What the summary of the background tasks shows, and the order of the list.
  */
 import type { BackgroundTask } from '@numen/plugin-sdk'
-import { WORDS as words } from './words'
+import { t } from './t'
 
 /** The counts the summary shows. */
 export interface TaskSummary {
@@ -85,8 +85,11 @@ export function getStatusLabel(
   state: { readonly isActive: boolean; readonly done: number; readonly total: number },
   failedCount: number,
 ): string {
-  const failed = failedCount > 0 ? `${failedCount} ${words.failed}` : ''
-  if (!state.isActive) return failed || words.noneRunning
-  const progressText = `${state.done} ${words.of} ${state.total} ${words.tasksDone}`
-  return failed ? `${progressText}, ${failed}` : progressText
+  const { done, total } = state
+  if (!state.isActive) {
+    return failedCount > 0 ? t('status.failed', { count: failedCount }) : t('status.noneRunning')
+  }
+  return failedCount > 0
+    ? t('status.doneAndFailed', { done, total, failed: failedCount })
+    : t('status.done', { done, total })
 }

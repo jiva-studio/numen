@@ -1,0 +1,14 @@
+{
+  "update.title": "Доступно обновление",
+  "update.tooltip": "Доступно обновление: v{version}. У вас v{current}. Нажмите, чтобы скачать.",
+  "update.version": "v{version}",
+  "update.releasedOn": "Дата выпуска: {date}",
+  "update.close": "Закрыть окно обновления",
+  "update.download": "Скачать",
+  "update.releaseNotes": "Что нового",
+  "update.dismiss": "Скрыть",
+  "platform.windows": "Скачайте новую версию, чтобы обновить Numen.",
+  "platform.darwin": "Скачайте новую версию, чтобы обновить Numen.",
+  "platform.linux": "Скачайте новую версию или обновите Numen через менеджер пакетов.",
+  "channel.missingAddress": "Для канала Custom нужен адрес ленты выпусков. Укажите его в настройках Update Notifier."
+}

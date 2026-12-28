@@ -12,7 +12,8 @@
  */
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { Spinner } from '@numen/ui'
-import { PAGE_UNDRAWN, READER_WORDS, type Rect } from '../../lib/strip'
+import { t } from '../../../lib/t'
+import type { Rect } from '../../lib/strip'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
@@ -21,15 +22,11 @@ const props = withDefaults(
     picture?: string
     highlights?: readonly Rect[]
     otherHighlights?: readonly Rect[]
-    page?: string
-    undrawn?: string
   }>(),
   {
     picture: '',
     highlights: () => [],
     otherHighlights: () => [],
-    page: READER_WORDS.page,
-    undrawn: PAGE_UNDRAWN,
   },
 )
 
@@ -87,7 +84,7 @@ const getBoxStyle = (one: Rect) => ({
       v-if="isLoaded"
       class="reader__picture block size-full object-contain"
       :src="shownUrl"
-      :alt="`${page} ${at + 1}`"
+      :alt="t('page.name', { number: at + 1 })"
       draggable="false"
     />
     <img
@@ -101,7 +98,7 @@ const getBoxStyle = (one: Rect) => ({
     />
     <div v-if="!isLoaded" class="reader__spinner absolute inset-0 grid place-items-center">
       <span v-if="givenUp" class="px-inset text-small text-hushed text-center">
-        {{ undrawn }}
+        {{ t('page.failed') }}
       </span>
       <Spinner v-else class="text-hushed" />
     </div>

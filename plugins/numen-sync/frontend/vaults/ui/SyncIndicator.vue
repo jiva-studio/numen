@@ -11,7 +11,7 @@ import { Popover } from '@numen/ui'
 import type { DeletionsChoice } from '../api/vaults'
 import type { SyncState } from '../model/sync'
 import type { VaultRow as Row } from '../model/vaultRow'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import RemoveFilesDialog from './RemoveFilesDialog.vue'
 import SyncBadge from './SyncBadge.vue'
 import SyncIndicatorPopover from './SyncIndicatorPopover.vue'
@@ -53,7 +53,7 @@ function onKeep(row: Row): void {
       v-if="isShown"
       class="sync-indicator"
       trigger-class="sync-indicator__trigger"
-      :title="words.vaultsTitle"
+      :title="t('vaults.title')"
     >
       <template #trigger>
         <UnsyncedBadge v-if="unsynced !== null" />

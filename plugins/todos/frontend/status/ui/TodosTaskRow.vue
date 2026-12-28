@@ -3,7 +3,7 @@
  * One task row inside the todos popover.
  */
 import { getNoteTitle } from '../model/useTaskGroups'
-import { taskDoneLabel, WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import type { Task } from '../../types'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -31,7 +31,7 @@ function onOpen() {
 }
 
 function onTipOpen(event: Event) {
-  emit('tip-open', { event, text: props.isRecurring ? words.recurringNotTickable : '' })
+  emit('tip-open', { event, text: props.isRecurring ? t('task.recurring') : '' })
 }
 
 function onTipClose() {
@@ -51,7 +51,7 @@ function onTipClose() {
       <input
         type="checkbox"
         :aria-disabled="!isTickable"
-        :aria-label="taskDoneLabel(task.text)"
+        :aria-label="t('task.done', { text: task.text })"
         @click.prevent="onTick"
       />
     </span>

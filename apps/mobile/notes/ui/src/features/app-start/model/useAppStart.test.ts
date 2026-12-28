@@ -7,7 +7,6 @@ import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { useAppStart, type CoreWatch } from './useAppStart'
-import { WORDS } from '../words'
 
 const mounted: { unmount: () => void }[] = []
 
@@ -92,7 +91,7 @@ describe('useAppStart', () => {
     await flushPromises()
 
     expect(app.value.value).toBeNull()
-    expect(app.errorMessage.value).toBe(WORDS.noAnswer)
+    expect(app.errorMessage.value).toBe('Try again, or close the app and open it again.')
   })
 
   it('says the message a failure of the core carries', async () => {

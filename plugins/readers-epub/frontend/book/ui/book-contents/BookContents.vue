@@ -7,20 +7,19 @@
  */
 import { computed } from 'vue'
 import { SearchableList, type ListItem } from '@numen/ui'
-import { CONTENTS_WORDS, findLineAt, type ContentsWords } from './contents'
+import { findLineAt } from './contents'
 import type { ContentsEntry } from '../../../types'
+import { t } from '../../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
   defineProps<{
     entries?: readonly ContentsEntry[]
     at?: number
-    words?: ContentsWords
   }>(),
   {
     entries: () => [],
     at: 0,
-    words: () => CONTENTS_WORDS,
   },
 )
 
@@ -68,7 +67,11 @@ const getLevel = (id: string): number =>
   <SearchableList
     :items="items"
     :model-value="current"
-    :words="{ label: words.contents, placeholder: words.find, empty: words.nothing }"
+    :words="{
+      label: t('contents.name'),
+      placeholder: t('contents.find'),
+      empty: t('contents.empty'),
+    }"
     :max-rows="VISIBLE_LINES"
     @select="onSelect"
     @close="emit('close')"

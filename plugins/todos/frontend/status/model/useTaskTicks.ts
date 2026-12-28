@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import type { Task, TaskWriter } from '../../types'
 
 interface TaskTicks {
@@ -38,8 +38,8 @@ export function useTaskTicks(
         isDone: true,
         today: getToday(),
       })
-      if (!result.ok) showError(words.tickFailed)
-      else if (result.value.error !== '') showError(words.changedNote)
+      if (!result.ok) showError(t('error.tickFailed'))
+      else if (result.value.error !== '') showError(t('error.noteChanged'))
       await reload()
     } finally {
       pending.value = new Set([...pending.value].filter((one) => one !== key))

@@ -22,7 +22,7 @@ import {
   type TimeFormat,
 } from '../lib/changes'
 import type { HistoryItem, Choice } from '../types'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 /** How many changes one page holds. */
 export const PAGE_SIZE = 100
@@ -155,7 +155,7 @@ function createUndo(
         history.restoreChange(vaultId.value, id).then(async (answer) => {
           setResult(
             `change:${id}`,
-            answer.ok ? WORDS.restored : describeRestoreFailure(answer.error.error),
+            answer.ok ? t('undo.restored') : describeRestoreFailure(answer.error.error),
           )
           await reload()
         }),

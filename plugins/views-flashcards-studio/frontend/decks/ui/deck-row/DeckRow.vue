@@ -4,13 +4,12 @@
  * is learned, and the number of cards due today.
  */
 import { computed } from 'vue'
-import { Button, KeyCap, Skeleton } from '@numen/ui'
+import { Button, formatPercent, KeyCap, Skeleton } from '@numen/ui'
 import { DueCount } from '../due-count'
 
 import { getDeckName, getLetter } from '../../../lib/review'
 import { getLearnedShare, hasNothingToBegin, isSpent } from '../../lib/progress'
-import { LEARNED, STOPPED } from '../../lib/words'
-import { WORDS } from '../../lib/screenWords'
+import { t } from '../../../lib/t'
 import type { DeckCardsDue } from '../../lib/vault/types'
 import type { Preset } from '../../lib/types'
 
@@ -46,8 +45,8 @@ const isDone = computed(() => !!props.preset && !isSpent(props.preset) && props.
  * be begun, or the day had no cards of this deck.
  */
 const stoppedLabel = computed(() => {
-  if (props.preset && isSpent(props.preset)) return STOPPED.full
-  return hasNothingToBegin(props.deck, props.preset) ? STOPPED.noneToBegin : STOPPED.nothing
+  if (props.preset && isSpent(props.preset)) return t('decks.limitReached')
+  return hasNothingToBegin(props.deck, props.preset) ? t('decks.noNewCards') : t('decks.nothingDue')
 })
 
 /**
@@ -56,9 +55,9 @@ const stoppedLabel = computed(() => {
  * was not read has no rule to count by.
  */
 const share = computed(() => {
-  if (props.hasPresets && !props.preset) return LEARNED.unruled
+  if (props.hasPresets && !props.preset) return t('decks.noLearnedRule')
   const of = getLearnedShare(props.deck)
-  return of === null ? '' : LEARNED.share(of)
+  return of === null ? '' : t('decks.learned', { share: formatPercent(of) })
 })
 </script>
 
@@ -85,7 +84,7 @@ const share = computed(() => {
     <span v-if="paused" class="decks__stopped">{{ paused }}</span>
     <DueCount v-else-if="deck.due + deck.new > 0" :due="deck.due + deck.new" />
     <template v-else-if="deck.reviewCards > 0">
-      <span v-if="isDone" class="decks__met">{{ WORDS.doneToday }}</span>
+      <span v-if="isDone" class="decks__met">{{ t('decks.doneToday') }}</span>
       <span v-else class="decks__stopped">{{ stoppedLabel }}</span>
     </template>
   </Button>

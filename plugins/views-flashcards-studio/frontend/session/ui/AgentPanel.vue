@@ -8,7 +8,7 @@ import { inject, useTemplateRef } from 'vue'
 import { MOUNT_VIEW, mountEmptyView } from '../model/views'
 import { useMountedConversation } from '../model/mountedConversation'
 import type { AgentPanelState } from '../model/panel'
-import { WORDS } from '../lib/agentWords'
+import { t } from '../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ panel: AgentPanelState }>()
@@ -25,7 +25,7 @@ useMountedConversation({
 </script>
 
 <template>
-  <section ref="element" class="asking" :aria-label="WORDS.ask" />
+  <section ref="element" class="asking" :aria-label="t('session.askAboutCard')" />
 </template>
 
 <style scoped>

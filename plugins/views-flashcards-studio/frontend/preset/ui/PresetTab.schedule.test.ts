@@ -11,7 +11,8 @@ import { mount } from '@vue/test-utils'
 import PresetTab from './PresetTab.vue'
 import { NO_CURVE_POINT, type Curve } from '../../lib/presets'
 import { mountPresetTab, point, rows, createTab } from '../fixtures'
-import { WORDS as words } from '../lib/words'
+import { t } from '../../lib/t'
+import { formatStopReason } from '../lib/formatPreset'
 
 describe('a preset that schedules nothing', () => {
   const STOPPING = Object.values(StopReason).filter(
@@ -27,7 +28,7 @@ describe('a preset that schedules nothing', () => {
   }
 
   it('has a sentence of its own for each verdict there is', () => {
-    const transcriptText = STOPPING.map((one) => words.stopped(one))
+    const transcriptText = STOPPING.map((one) => formatStopReason(one))
     expect(transcriptText.filter((one) => one !== '')).toHaveLength(STOPPING.length)
     expect(new Set(transcriptText).size).toBe(STOPPING.length)
   })
@@ -35,7 +36,7 @@ describe('a preset that schedules nothing', () => {
   it('says why, in the words that verdict has', () => {
     for (const why of STOPPING) {
       expect(mountStoppedTab(why).get('[data-preset="stopped"]').text(), `${why}`).toBe(
-        words.stopped(why),
+        formatStopReason(why),
       )
     }
   })
@@ -58,7 +59,7 @@ describe('a goal with nothing to work on', () => {
 
   it('says no deck points here, and draws no curve and no figures of nothing', () => {
     const { tab } = mountPresetTab(nothing)
-    expect(tab.text()).toContain(words.unpointed)
+    expect(tab.text()).toContain(t('preset.unpointed'))
     expect(tab.findAll('[data-control="picture"][role="slider"]')).toHaveLength(0)
     expect(tab.text()).not.toContain('holds 0 cards')
   })
@@ -68,7 +69,7 @@ describe('a goal with nothing to work on', () => {
     expect(tab.findAll('[data-preset-row]')).toHaveLength(6)
     const minutes = tab
       .findAll('[data-preset-row]')
-      .find((one) => one.get('[data-preset="name"]').text() === words.fieldName('minutesADay'))
+      .find((one) => one.get('[data-preset="name"]').text() === t('preset.fields.minutesADay.name'))
     await minutes?.get('input').setValue('7')
     expect(recorded).toStrictEqual(['type minutesADay 7'])
   })
@@ -85,13 +86,13 @@ describe('the settings the chosen goal schedules by', () => {
       { goal: 'date', byDate: '2026-09-29' },
     )
     expect(rows(tab)).toStrictEqual([
-      words.fieldName('learned'),
-      words.fieldName('interval'),
-      words.fieldName('byDate'),
-      words.fieldName('load'),
-      words.fieldName('hasEvenLoad'),
+      t('preset.fields.learned.name'),
+      t('preset.fields.interval.name'),
+      t('preset.fields.byDate.name'),
+      t('preset.fields.load.name'),
+      t('preset.fields.hasEvenLoad.name'),
     ])
-    expect(rows(tab)).not.toContain(words.fieldName('backlog'))
+    expect(rows(tab)).not.toContain(t('preset.fields.backlog.name'))
     const day = tab.get('[data-preset="day"]')
     expect((day.element as HTMLInputElement).value).toBe('2026-09-29')
     // A day is chosen in one gesture, so choosing it is being done with it.

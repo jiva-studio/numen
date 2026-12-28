@@ -5,7 +5,7 @@
  */
 import { PLOT_HEIGHT, PLOT_WIDTH } from '../../../lib/plot'
 import type { Goal } from '../../../../lib/presets'
-import { WORDS as words } from '../../../lib/words'
+import { getAxisYName } from '../../../lib/formatPreset'
 import type { CurveSliderState } from '../useCurveSlider'
 import { CurveCallout } from './curve-callout'
 import { CurveChart } from './curve-chart'
@@ -30,7 +30,7 @@ const boxStyle = { aspectRatio: `${PLOT_WIDTH} / ${PLOT_HEIGHT}` }
   <div class="curve-slider__frame">
     <div class="curve-slider__axis">
       <p class="curve-slider__name curve-slider__name--y" data-control="name" data-axis="y">
-        {{ words.axisY(props.goal) }}
+        {{ getAxisYName(props.goal) }}
       </p>
     </div>
 

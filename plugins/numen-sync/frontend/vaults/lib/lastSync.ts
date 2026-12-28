@@ -1,4 +1,4 @@
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 
 const MS_PER_MINUTE = 60_000
 const MINUTES_PER_HOUR = 60
@@ -14,12 +14,12 @@ const dateFormat = new Intl.DateTimeFormat('en', {
 /** The time since a sync in plain words: minutes, hours, days, and a date from a week on. */
 export function formatLastSync(syncedAt: Date, now: Date): string {
   const minutes = Math.floor((now.getTime() - syncedAt.getTime()) / MS_PER_MINUTE)
-  if (minutes < 1) return words.justNow
-  if (minutes < MINUTES_PER_HOUR) return words.minutesAgo(minutes)
+  if (minutes < 1) return t('lastSync.justNow')
+  if (minutes < MINUTES_PER_HOUR) return t('lastSync.minutesAgo', { count: minutes })
   const hours = Math.floor(minutes / MINUTES_PER_HOUR)
-  if (hours < HOURS_PER_DAY) return words.hoursAgo(hours)
+  if (hours < HOURS_PER_DAY) return t('lastSync.hoursAgo', { count: hours })
   const days = Math.floor(hours / HOURS_PER_DAY)
-  if (days === 1) return words.yesterday
-  if (days < DAYS_PER_WEEK) return words.daysAgo(days)
+  if (days === 1) return t('lastSync.yesterday')
+  if (days < DAYS_PER_WEEK) return t('lastSync.daysAgo', { count: days })
   return dateFormat.format(syncedAt)
 }

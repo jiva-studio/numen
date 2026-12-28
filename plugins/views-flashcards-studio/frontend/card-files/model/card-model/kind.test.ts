@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { asFailure, asValue } from '@numen/plugin-sdk'
 import { createMockBufferHost, createMockTabWindow } from '@numen/plugin-sdk/testing'
 import { CARD_MODEL, createCardModelTabs } from './kind'
-import { WORDS as words } from '../../../words'
+import { t } from '../../../lib/t'
 import { CardModelTab } from '../../../editor'
 import type { ErrorCode, Cards, VaultTemplate, DeckProblem } from '../../../types'
 import type { CardModelTabState } from '../../../lib/tabs'
@@ -199,7 +199,7 @@ describe('a field renamed in a card model', () => {
     tab.fields.renameField('Height', 'Shoulder')
     await settle()
 
-    expect(messages).toContain(words.renamed(3, 2))
+    expect(messages).toContain(t('cardModel.renamed', { cards: 3, decks: 2 }))
   })
 
   it('writes nothing where nothing was touched', async () => {
@@ -229,7 +229,7 @@ describe('a card model the vault rejected', () => {
   it('says the note is not a card model where that is what it is', async () => {
     const { tab } = await open({ error: 'notACardModel' })
 
-    expect(tab.data.errorMessage.value).toBe(words.notACardModel)
+    expect(tab.data.errorMessage.value).toBe(t('cardModel.notACardModel'))
     expect(tab.data.cardModel.value.fields).toStrictEqual([])
   })
 
@@ -242,7 +242,7 @@ describe('a card model the vault rejected', () => {
   it('says the vault could not be reached, where the read reached nothing', async () => {
     const { tab } = await open({ isUnreachable: true })
 
-    expect(tab.data.errorMessage.value).toBe(words.unreachable)
+    expect(tab.data.errorMessage.value).toBe(t('file.unreachable'))
   })
 
   it('says the file could not be written, where that is what failed', async () => {
@@ -251,7 +251,7 @@ describe('a card model the vault rejected', () => {
     tab.fields.addField('Weight')
     await cardModels.store.flushPending(cardModels.store.getOpenIds()[0] ?? '')
 
-    expect(tab.data.errorMessage.value).toBe(words.notSaved)
+    expect(tab.data.errorMessage.value).toBe(t('file.notSaved'))
   })
 
   it('writes an edit made after a write that did not reach the vault', async () => {
@@ -525,7 +525,7 @@ describe('what the window asks of a card model tab', () => {
 
     await one.cardModels.kind.createFile?.('plants', 'Plant')
 
-    expect(createdItem).toHaveBeenCalledWith('Plant', 'plants', [words.newField])
+    expect(createdItem).toHaveBeenCalledWith('Plant', 'plants', [t('cardModel.newField')])
   })
 })
 

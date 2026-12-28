@@ -4,7 +4,6 @@
  * no result.
  */
 import { describe, expect, it } from 'vitest'
-import { WORDS } from '../../words'
 import {
   FAILED_LAST_RUN,
   FAILURE_REASON,
@@ -44,7 +43,7 @@ const RESULTS_FACT = { label: 'Results', value: '3', at: '' }
 describe('the state of the run', () => {
   it('says the results are being computed before the first run, with no facts', () => {
     for (const response of [NEVER_COMPUTED, { ...NEVER_COMPUTED, isRunning: true }]) {
-      expect(getResultsView(response, WORDS, LOCALE).status).toStrictEqual({
+      expect(getResultsView(response, LOCALE).status).toStrictEqual({
         state: 'running',
         label: 'Computing',
         facts: [],
@@ -56,7 +55,7 @@ describe('the state of the run', () => {
   })
 
   it('says the search is updating while it runs, with the time and the count of the results', () => {
-    const { status } = getResultsView(at(RUNNING), WORDS, LOCALE)
+    const { status } = getResultsView(at(RUNNING), LOCALE)
 
     expect(status.state).toBe('running')
     expect(status.label).toBe('Updating')
@@ -64,7 +63,7 @@ describe('the state of the run', () => {
   })
 
   it('says the search is stale when a run will replace its results', () => {
-    const { status } = getResultsView(at(STALE), WORDS, LOCALE)
+    const { status } = getResultsView(at(STALE), LOCALE)
 
     expect(status.state).toBe('stale')
     expect(status.label).toBe('Stale')
@@ -72,7 +71,7 @@ describe('the state of the run', () => {
   })
 
   it('says the results are up to date and names when they were computed', () => {
-    const { status } = getResultsView(at(HARBOR), WORDS, LOCALE)
+    const { status } = getResultsView(at(HARBOR), LOCALE)
 
     expect(status.state).toBe('fresh')
     expect(status.label).toBe('Up to date')
@@ -85,7 +84,6 @@ describe('the state of the run', () => {
     const good = '2026-11-14T09:30:00Z'
     const { status } = getResultsView(
       { ...FAILED_LAST_RUN, computedAt: good, failedAt: NOON },
-      WORDS,
       LOCALE,
     )
 
@@ -96,14 +94,14 @@ describe('the state of the run', () => {
   })
 
   it('says only that the last run failed when it is also stale', () => {
-    const { status } = getResultsView({ ...FAILED_LAST_RUN, isStale: true }, WORDS, LOCALE)
+    const { status } = getResultsView({ ...FAILED_LAST_RUN, isStale: true }, LOCALE)
 
     expect(status.state).toBe('failed')
     expect(status.label).toBe('Failed')
   })
 
   it('names the error of the failed last run while the next run is in progress', () => {
-    const { status } = getResultsView({ ...FAILED_LAST_RUN, isRunning: true }, WORDS, LOCALE)
+    const { status } = getResultsView({ ...FAILED_LAST_RUN, isRunning: true }, LOCALE)
 
     expect(status.state).toBe('running')
     expect(status.label).toBe('Updating')
@@ -114,7 +112,6 @@ describe('the state of the run', () => {
   it('names no failed run when a good run followed it', () => {
     const { status } = getResultsView(
       { ...FAILED_LAST_RUN, computedAt: '2026-11-15T12:00:00Z', failedAt: NOON },
-      WORDS,
       LOCALE,
     )
 
@@ -124,13 +121,12 @@ describe('the state of the run', () => {
   })
 
   it('keeps the results of the last good run when the last run failed', () => {
-    expect(getResultsView(FAILED_LAST_RUN, WORDS, LOCALE).items).toHaveLength(3)
+    expect(getResultsView(FAILED_LAST_RUN, LOCALE).items).toHaveLength(3)
   })
 
   it('reports a failed first run before any results were computed', () => {
     const { status } = getResultsView(
       { ...FAILED_LAST_RUN, computedAt: '', failedAt: NOON, results: [] },
-      WORDS,
       LOCALE,
     )
 
@@ -143,7 +139,6 @@ describe('the state of the run', () => {
   it('treats a failure at the same timestamp as the last good run as failed', () => {
     const { status } = getResultsView(
       { ...FAILED_LAST_RUN, computedAt: NOON, failedAt: NOON },
-      WORDS,
       LOCALE,
     )
 
@@ -152,7 +147,7 @@ describe('the state of the run', () => {
   })
 
   it('lists no error message when a failed run has an empty failure string', () => {
-    const { status } = getResultsView({ ...FAILED_LAST_RUN, failure: '' }, WORDS, LOCALE)
+    const { status } = getResultsView({ ...FAILED_LAST_RUN, failure: '' }, LOCALE)
 
     expect(status.state).toBe('failed')
     expect(status.errors).toStrictEqual([])
@@ -161,7 +156,7 @@ describe('the state of the run', () => {
 
 describe('the query of the note', () => {
   it('shows the title and the query as the note has them', () => {
-    const view = getResultsView(HARBOR, WORDS, LOCALE)
+    const view = getResultsView(HARBOR, LOCALE)
 
     expect(view.title).toBe('Harbor master: winter storms')
     expect(view.query).toBe(HARBOR.query)
@@ -170,13 +165,13 @@ describe('the query of the note', () => {
 
 describe('the problems and the warnings', () => {
   it('leaves the problems of the query out of the error of the run', () => {
-    const view = getResultsView(MISSPELLED, WORDS, LOCALE)
+    const view = getResultsView(MISSPELLED, LOCALE)
 
     expect(view.status.errors).toStrictEqual(['the query has problems'])
   })
 
   it('keeps the last good results while the query has problems', () => {
-    const view = getResultsView(MISSPELLED, WORDS, LOCALE)
+    const view = getResultsView(MISSPELLED, LOCALE)
 
     expect(view.items).toHaveLength(3)
     expect(view.status.state).toBe('failed')
@@ -186,7 +181,6 @@ describe('the problems and the warnings', () => {
     const busy = 'no reranking service answered: Local reranker: busy'
     const view = getResultsView(
       { ...MISSPELLED, failure: busy, errors: [{ line: 0, column: 0, message: busy }] },
-      WORDS,
       LOCALE,
     )
 
@@ -195,7 +189,7 @@ describe('the problems and the warnings', () => {
   })
 
   it('gives fresh results with a warning the warned state and the warning', () => {
-    const { status } = getResultsView(FUSED, WORDS, LOCALE)
+    const { status } = getResultsView(FUSED, LOCALE)
 
     expect(status.state).toBe('warned')
     expect(status.label).toBe('With warnings')
@@ -205,13 +199,13 @@ describe('the problems and the warnings', () => {
 
 describe('the results', () => {
   it('writes the place of each passage', () => {
-    const view = getResultsView(HARBOR, WORDS, LOCALE)
+    const view = getResultsView(HARBOR, LOCALE)
 
     expect(view.items.map((item) => item.place)).toStrictEqual(['Page 14', '', ''])
   })
 
   it('keeps the title and the text of each result in the order of the core', () => {
-    const view = getResultsView(HARBOR, WORDS, LOCALE)
+    const view = getResultsView(HARBOR, LOCALE)
 
     expect(view.items.map((item) => item.title)).toStrictEqual([
       '1911',
@@ -224,7 +218,7 @@ describe('the results', () => {
   })
 
   it('draws a whole file as a file row with its path and kind', () => {
-    const file = getResultsView(HARBOR, WORDS, LOCALE).items[2]
+    const file = getResultsView(HARBOR, LOCALE).items[2]
 
     expect(file).toMatchObject({
       isWholeFile: true,
@@ -237,7 +231,7 @@ describe('the results', () => {
   })
 
   it('hides the path of a passage titled as its file name', () => {
-    const view = getResultsView(HARBOR, WORDS, LOCALE)
+    const view = getResultsView(HARBOR, LOCALE)
 
     expect(view.items.slice(0, 2).map((item) => item.path)).toStrictEqual(['', ''])
   })
@@ -247,7 +241,6 @@ describe('the results', () => {
     if (!first) throw new Error('the fixture has no result')
     const view = getResultsView(
       { ...HARBOR, results: [{ ...first, title: 'Logbook of the harbor, 1911' }] },
-      WORDS,
       LOCALE,
     )
 
@@ -266,7 +259,6 @@ describe('the results', () => {
           { ...first, path: 'Harbor/.gitignore', title: '.gitignore' },
         ],
       },
-      WORDS,
       LOCALE,
     )
 
@@ -286,7 +278,6 @@ describe('the results', () => {
           { ...first, path: 'Logbooks/1911.pdf', title: 'Second entry' },
         ],
       },
-      WORDS,
       LOCALE,
     )
 
@@ -294,7 +285,7 @@ describe('the results', () => {
   })
 
   it('lists each file the results come from once, in the order of its first result', () => {
-    const view = getResultsView(HARBOR_TWO_LOGBOOK_PASSAGES, WORDS, LOCALE)
+    const view = getResultsView(HARBOR_TWO_LOGBOOK_PASSAGES, LOCALE)
 
     expect(view.sources.map((source) => source.path)).toStrictEqual([
       'Logbooks/1911.pdf',
@@ -304,20 +295,20 @@ describe('the results', () => {
   })
 
   it('says nothing matches when the run found no result', () => {
-    expect(getResultsView(NOTHING_FOUND, WORDS, LOCALE).emptyText).toBe('The query found nothing')
+    expect(getResultsView(NOTHING_FOUND, LOCALE).emptyText).toBe('The query found nothing')
   })
 
   it('says nothing about matches before the first run', () => {
-    expect(getResultsView(NEVER_COMPUTED, WORDS, LOCALE).emptyText).toBe('')
+    expect(getResultsView(NEVER_COMPUTED, LOCALE).emptyText).toBe('')
   })
 
   it('says nothing about matches when there are results', () => {
-    expect(getResultsView(HARBOR, WORDS, LOCALE).emptyText).toBe('')
+    expect(getResultsView(HARBOR, LOCALE).emptyText).toBe('')
   })
 })
 
 describe('the filter over the results', () => {
-  const { items } = getResultsView(HARBOR_TWO_LOGBOOK_PASSAGES, WORDS, LOCALE)
+  const { items } = getResultsView(HARBOR_TWO_LOGBOOK_PASSAGES, LOCALE)
   const titlesOf = (filter: string, hidden: readonly string[] = []): string[] =>
     filterItems(items, filter, new Set(hidden)).map((item) => `${item.title}@${item.index}`)
 
@@ -350,12 +341,12 @@ describe('the filter over the results', () => {
 })
 
 describe('the results the filter leaves out', () => {
-  const sources = getResultsView(HARBOR, WORDS, LOCALE).sources
+  const sources = getResultsView(HARBOR, LOCALE).sources
 
   it('says every source is hidden and offers to show them all', () => {
     const hidden = new Set(sources.map((source) => source.path))
 
-    expect(getFilterEmpty(sources, hidden, 'gale', WORDS)).toStrictEqual({
+    expect(getFilterEmpty(sources, hidden, 'gale')).toStrictEqual({
       reason: 'sources',
       text: 'All sources are hidden',
       actionText: 'Show all sources',
@@ -363,7 +354,7 @@ describe('the results the filter leaves out', () => {
   })
 
   it('names the filter text no result holds and offers to clear it', () => {
-    expect(getFilterEmpty(sources, new Set(), '  lighthouse ', WORDS)).toStrictEqual({
+    expect(getFilterEmpty(sources, new Set(), '  lighthouse ')).toStrictEqual({
       reason: 'filter',
       text: 'No result matches “lighthouse”',
       actionText: 'Clear filter',
@@ -374,7 +365,7 @@ describe('the results the filter leaves out', () => {
     const first = sources[0]
     if (!first) throw new Error('the fixture has no source')
 
-    expect(getFilterEmpty(sources, new Set([first.path]), 'lighthouse', WORDS)).toStrictEqual({
+    expect(getFilterEmpty(sources, new Set([first.path]), 'lighthouse')).toStrictEqual({
       reason: 'filter',
       text: 'No result matches “lighthouse”',
       actionText: 'Clear filter',

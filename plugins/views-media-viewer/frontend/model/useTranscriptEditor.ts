@@ -49,6 +49,10 @@ export function useTranscriptEditor(
     (isEditable) => view?.setEditable(isEditable),
   )
   watch(
+    () => source.label,
+    (label) => view?.setLabel(label),
+  )
+  watch(
     () => source.extensions,
     (extensions) => view?.setExtensions(extensions),
   )

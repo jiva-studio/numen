@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The table of changes, newest first, the changes of a change set under a row of the set. */
 import type { HistoryItem } from '../types'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import ChangeRow from './ChangeRow.vue'
 import ChangeSetRow from './ChangeSetRow.vue'
 
@@ -31,11 +31,11 @@ function onUndoChangeSet(changeSet: string) {
   <table class="history-table">
     <thead>
       <tr>
-        <th scope="col">{{ words.columnTime }}</th>
-        <th scope="col">{{ words.columnFile }}</th>
-        <th scope="col">{{ words.columnAction }}</th>
-        <th scope="col">{{ words.columnSource }}</th>
-        <th scope="col" :aria-label="words.undo"></th>
+        <th scope="col">{{ t('column.time') }}</th>
+        <th scope="col">{{ t('column.file') }}</th>
+        <th scope="col">{{ t('column.action') }}</th>
+        <th scope="col">{{ t('column.source') }}</th>
+        <th scope="col" :aria-label="t('undo.change')"></th>
       </tr>
     </thead>
     <tbody v-for="item in items" :key="item.key">

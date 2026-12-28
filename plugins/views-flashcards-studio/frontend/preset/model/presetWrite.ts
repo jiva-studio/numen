@@ -2,7 +2,8 @@ import { computed, ref, shallowReactive, type Ref } from 'vue'
 import type { MessageWriter } from '@numen/plugin-sdk'
 import type { Presets, Settings } from '../../lib/presets'
 import type { PresetReadResult } from '../../lib/presetResults'
-import { WORDS as words } from '../lib/words'
+import { t } from '../../lib/t'
+import { formatWriteError } from '../lib/formatPreset'
 
 /**
  * The pending write and the unwritten fields of one preset file. The saved settings are those last read
@@ -111,7 +112,7 @@ export const sendWrite = async (queue: WriteQueue, options: WriteOptions): Promi
     if (generation !== queue.unsaved.generation) return
     // The window states what failed; the error returned by the call adds nothing the user can act on.
     queue.status.hasFailedWrite.value = true
-    queue.status.errorMessage.value = words.unwritten
+    queue.status.errorMessage.value = t('preset.unwritten')
     return
   }
   if (generation !== queue.unsaved.generation) return
@@ -121,7 +122,7 @@ export const sendWrite = async (queue: WriteQueue, options: WriteOptions): Promi
       return
     }
     queue.status.hasFailedWrite.value = true
-    queue.status.errorMessage.value = words.notSaved(answer.error)
+    queue.status.errorMessage.value = formatWriteError(answer.error)
     writeMessage(queue.status.errorMessage.value, 'error')
     return
   }

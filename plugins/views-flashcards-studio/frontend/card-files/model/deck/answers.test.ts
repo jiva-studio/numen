@@ -3,7 +3,7 @@
  * kept across reads.
  */
 import { describe, expect, it } from 'vitest'
-import { WORDS } from '../../../words'
+import { t } from '../../../lib/t'
 import { createDeckAnswers } from './answers'
 import type { DeckProblem } from '../../../types'
 
@@ -52,7 +52,7 @@ describe('what is forgotten of a file', () => {
     answers.forgetFile('Animals.md')
 
     expect(answers.getProblems('Animals.md')).toStrictEqual([])
-    expect(answers.getErrorMessage('Animals.md', true)).toBe(WORDS.unreachable)
+    expect(answers.getErrorMessage('Animals.md', true)).toBe(t('file.unreachable'))
     expect(answers.getTitle('Animals.md')).toBe('Animals.md')
   })
 

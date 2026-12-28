@@ -1,6 +1,6 @@
 import { formatBytes } from '@numen/ui'
-import { WORDS } from '../words'
 import type { VectorRecipe } from '@/entities/semantic-search'
+import { t } from '@/shared/lib/t'
 import type { VectorRecipeRow } from './searchSettings'
 
 /** The rows of the recipes: the current one first, then in the order the core lists them. */
@@ -13,8 +13,8 @@ export function getRecipeRows(
     .sort((first, second) => Number(second.isCurrent) - Number(first.isCurrent))
     .map((one) => ({
       recipe: one.recipe,
-      name: one.name === '' ? WORDS.unnamed : one.name,
-      detail: WORDS.detail(width.format(one.width), formatBytes(one.size, locale)),
+      name: one.name === '' ? t('semanticSearch.unnamed') : one.name,
+      detail: t('semanticSearch.vectorDetail', { width: width.format(one.width), size: formatBytes(one.size, locale) }),
       isCurrent: one.isCurrent,
     }))
 }

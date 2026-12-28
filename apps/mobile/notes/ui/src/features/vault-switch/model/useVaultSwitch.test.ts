@@ -21,7 +21,6 @@ import {
 } from '@/shared/testing/vaultsWire'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { getVaultSections } from '../lib/sections'
-import { WORDS } from '../words'
 import { useVaultSwitch } from './useVaultSwitch'
 
 const IDENTITY = createWireIdentity()
@@ -91,7 +90,7 @@ describe('the list of the vaults', () => {
       vaults.listing.vaults.value,
       vaults.listing.synced.value.away,
       FIRST.id,
-      WORDS.vaults,
+      'Vaults',
     )
 
     expect(sections.map((section) => section.title)).toStrictEqual(['Vaults'])
@@ -216,7 +215,7 @@ describe('a vault that is chosen or made', () => {
       vaults.listing.vaults.value,
       vaults.listing.synced.value.away,
       FIRST.id,
-      WORDS.vaults,
+      'Vaults',
     )
 
     await vaults.choose(list?.choices.find((choice) => choice.isAway)?.id ?? '')

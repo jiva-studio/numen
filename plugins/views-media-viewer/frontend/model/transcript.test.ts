@@ -7,7 +7,7 @@ import { formatErrorMessage } from '@numen/plugin-sdk'
 import { useTranscript } from './transcript'
 import { CUES, TALK_URL, createPlayer, createRecordings, flush } from '../testing/fakes'
 import type { Cue } from '../types'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 const open = (setup = createRecordings(), idleMs = 1) => {
   const { player, seeks } = createPlayer()
@@ -70,7 +70,7 @@ describe('creating the text of a recording', () => {
     const { tab } = open(createRecordings([], true))
     await tab.content.firstRead
     expect(tab.options.isStartable.value).toBe(true)
-    expect(tab.content.note.value).toBe(WORDS.silence)
+    expect(tab.content.note.value).toBe(t('media.noTranscript'))
   })
 
   it('is not offered where no plugin creates the text of the file', async () => {
@@ -133,7 +133,7 @@ describe('a transcript still growing', () => {
     await tab.content.firstRead
     state.onWork?.(true)
     await flush()
-    expect(tab.content.note.value).toBe(WORDS.transcribing)
+    expect(tab.content.note.value).toBe(t('media.transcribing'))
   })
 
   it('is left alone where work ended that never began', async () => {

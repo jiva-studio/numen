@@ -21,6 +21,7 @@ export interface TranscriptViewOptions {
 export interface TranscriptView {
   setText(text: string): void
   setEditable(isEditable: boolean): void
+  setLabel(label: string): void
   setExtensions(extensions: Extension): void
   destroy(): void
 }
@@ -69,8 +70,12 @@ const createEditableExtension = (isEditable: boolean): Extension => [
   EditorState.readOnly.of(!isEditable),
 ]
 
+const createLabelExtension = (label: string): Extension =>
+  EditorView.contentAttributes.of({ 'aria-label': label })
+
 export function createTranscriptView(options: TranscriptViewOptions): TranscriptView {
   const editable = new Compartment()
+  const labelled = new Compartment()
   const added = new Compartment()
   // Text set from outside is not reported back as an edit.
   let isSetting = false
@@ -104,7 +109,7 @@ export function createTranscriptView(options: TranscriptViewOptions): Transcript
           ...historyKeymap,
         ]),
         theme,
-        EditorView.contentAttributes.of({ 'aria-label': options.label }),
+        labelled.of(createLabelExtension(options.label)),
         editable.of(createEditableExtension(options.isEditable)),
         added.of(options.extensions),
         EditorView.updateListener.of((update) => {
@@ -132,6 +137,8 @@ export function createTranscriptView(options: TranscriptViewOptions): Transcript
     setText,
     setEditable: (isEditable) =>
       view.dispatch({ effects: editable.reconfigure(createEditableExtension(isEditable)) }),
+    setLabel: (label) =>
+      view.dispatch({ effects: labelled.reconfigure(createLabelExtension(label)) }),
     setExtensions: (extensions) => view.dispatch({ effects: added.reconfigure(extensions) }),
     destroy: () => view.destroy(),
   }

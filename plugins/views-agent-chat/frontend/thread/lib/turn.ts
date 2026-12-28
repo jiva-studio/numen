@@ -3,6 +3,7 @@
  */
 
 import { groupDigits, type LinkPiece } from '@numen/ui'
+import { t } from '../../lib/t'
 import type { Turn, TurnState } from '../../types'
 import { VOICES, type VoiceDescriptor } from './voices'
 
@@ -40,4 +41,5 @@ export const placeTurns = (turns: readonly Turn[]): readonly PlacedTurn[] => tur
  * How much of a call has been written, in words. Grouped in thousands, because the numbers reach five
  * figures on one note.
  */
-export const writeCharCount = (count: number): string => `${groupDigits(count)} characters`
+export const writeCharCount = (count: number): string =>
+  t('chat.charCount', { count, digits: groupDigits(count) })

@@ -1,0 +1,11 @@
+{
+  "files.title": "Files",
+  "files.tree": "Vault files",
+  "files.empty": "No files in this vault",
+  "files.dragged": "{count, plural, one {# file} other {# files}}",
+  "files.notMoved": "Not moved, names already exist: {names}",
+  "file.absent": "Not on this device",
+  "file.downloading": "Downloading…",
+  "menu.name": "File actions",
+  "menu.loading": "Loading…"
+}

@@ -3,7 +3,7 @@
 import { computed } from 'vue'
 import { ConfirmDialog } from '@numen/ui'
 import { getOfferLine, getOfferName, type PlanOffer } from '../lib/subscriptionView'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -19,14 +19,14 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const facts = computed(() => [
-  { name: words.nowFact, text: props.currentLine },
-  { name: words.newPlanFact, text: getOfferLine(props.offer) },
+  { name: t('switch.now'), text: props.currentLine },
+  { name: t('switch.newPlan'), text: getOfferLine(props.offer) },
   ...(props.offer.isChargedNow === undefined
     ? []
     : [
         props.offer.isChargedNow
-          ? { name: words.chargedNowFact, text: words.chargedNowText }
-          : { name: words.nextInvoiceFact, text: words.nextInvoiceText },
+          ? { name: t('switch.chargedNow'), text: t('switch.chargedNowText') }
+          : { name: t('switch.nextInvoice'), text: t('switch.nextInvoiceText') },
       ]),
 ])
 const name = computed(() => getOfferName(props.offer))
@@ -34,10 +34,10 @@ const name = computed(() => getOfferName(props.offer))
 
 <template>
   <ConfirmDialog
-    :label="words.switchQuestion(name)"
-    :close-label="words.closeDialog"
-    :confirm-text="words.switchTo(name)"
-    :cancel-text="words.cancelSwitch"
+    :label="t('switch.question', { name })"
+    :close-label="t('dialog.close')"
+    :confirm-text="t('switch.confirm', { name })"
+    :cancel-text="t('dialog.cancel')"
     @confirm="emit('confirm')"
     @cancel="emit('cancel')"
   >

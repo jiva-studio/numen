@@ -11,6 +11,7 @@ import {
   type CompletionContext,
   type CompletionResult,
 } from '@codemirror/autocomplete'
+import { t } from './t'
 
 export interface WikilinkOption {
   readonly title: string
@@ -85,7 +86,7 @@ function createSource(options: WikilinkOptions) {
         .filter((h) => h.toLowerCase().includes(headingPrefix))
         .map((h) => ({
           label: noteTitle ? `${noteTitle}#${h}` : `#${h}`,
-          detail: 'heading',
+          detail: t('links.heading'),
           type: 'property',
           apply: (view, completion, from, to) => {
             const insertText = target.hasClosingBrackets

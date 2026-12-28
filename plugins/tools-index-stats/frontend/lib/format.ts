@@ -3,11 +3,13 @@
  * locale, sizes in the largest unit that keeps the figure above one, and the time of a change.
  */
 import type { Stats } from '../types'
-import { WORDS as words } from '../words'
 import { isPending } from './pending'
+import { t } from './t'
 
 /** The mark in front of the count in the title bar. */
 export const MARK = '⬡'
+
+export const NO_VALUE = '–'
 
 /** A whole number with the thousands separator of the locale; the locale of the window when none. */
 export function formatCount(value: number, locale?: string): string {
@@ -21,8 +23,11 @@ export function formatVectors(stats: Pick<Stats, 'vectors'>, locale?: string): s
 
 /** The tooltip and the accessible name of the item: the vectors, and that indexing runs. */
 export function formatSummary(stats: Pick<Stats, 'vectors' | 'waiting'>, locale?: string): string {
-  const vectors = `${formatCount(stats.vectors, locale)} ${words.vectorsUnit}`
-  return isPending(stats) ? `${vectors}, ${words.indexing}` : vectors
+  const count = stats.vectors
+  return t(isPending(stats) ? 'summary.indexing' : 'summary.vectors', {
+    count,
+    shown: formatCount(count, locale),
+  })
 }
 
 /** A rate with one decimal. */

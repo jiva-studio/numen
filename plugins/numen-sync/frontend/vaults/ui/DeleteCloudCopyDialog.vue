@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The question before the cloud copy of a vault that is not synced on this device is deleted. */
 import { ConfirmDialog } from '@numen/ui'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 
 defineProps<{ name: string }>()
 
@@ -14,11 +14,11 @@ const emit = defineEmits<{
 <template>
   <ConfirmDialog
     tone="danger"
-    :label="words.deleteCloudQuestion(name)"
-    :text="words.deleteCloudText"
-    :close-label="words.closeDialog"
-    :confirm-text="words.deleteCloudConfirm"
-    :cancel-text="words.cancel"
+    :label="t('deleteCopy.question', { name })"
+    :text="t('deleteCopy.text')"
+    :close-label="t('dialog.close')"
+    :confirm-text="t('deleteCopy.confirm')"
+    :cancel-text="t('dialog.cancel')"
     @confirm="emit('confirm')"
     @cancel="emit('cancel')"
   />

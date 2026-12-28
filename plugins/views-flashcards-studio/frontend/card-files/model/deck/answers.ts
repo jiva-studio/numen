@@ -1,4 +1,4 @@
-import { WORDS as words } from '../../../words'
+import { t } from '../../../lib/t'
 import { getFileName } from '@numen/plugin-sdk'
 import type { CardsFailure, ErrorCode, DeckProblem } from '../../../types'
 
@@ -13,18 +13,18 @@ export interface VaultAnswer {
 const NOTHING: VaultAnswer = { problems: [], reading: null, writing: null, bound: 0 }
 
 const findFailureReason = (errorCode: CardsFailure | null, linked: number): string | null => {
-  if (errorCode === 'deckTooLarge') return words.tooLarge(linked)
-  if (errorCode === 'notADeck') return words.notADeck
+  if (errorCode === 'deckTooLarge') return t('deck.tooLarge', { bytes: linked })
+  if (errorCode === 'notADeck') return t('deck.notADeck')
   return null
 }
 
 const formatErrorMessage = (answer: VaultAnswer, hasError: boolean): string => {
   if (!hasError) return ''
   if (answer.reading !== null)
-    return findFailureReason(answer.reading, answer.bound) ?? words.notRead
+    return findFailureReason(answer.reading, answer.bound) ?? t('file.notRead')
   if (answer.writing !== null)
-    return findFailureReason(answer.writing, answer.bound) ?? words.notSaved
-  return words.unreachable
+    return findFailureReason(answer.writing, answer.bound) ?? t('file.notSaved')
+  return t('file.unreachable')
 }
 
 function moveEntry<T>(map: Map<string, T>, from: string, to: string): void {
