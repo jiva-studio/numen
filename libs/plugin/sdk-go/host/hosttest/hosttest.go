@@ -34,7 +34,6 @@ type Vault struct {
 	locked     chan struct{}
 	unknown    bool
 	folder     *folder
-	trashed    []string
 	tb         testing.TB
 }
 

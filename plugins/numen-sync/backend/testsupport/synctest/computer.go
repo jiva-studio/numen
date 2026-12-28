@@ -38,7 +38,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/local"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/resolveconflict"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/rotatevaultkeys"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share/readshares"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/upload"
@@ -88,16 +87,15 @@ func (h Host) GetTransfers(id domain.VaultID) ports.Transfers {
 type Computer struct {
 	*stacktest.Session
 
-	Fake      *accounttest.Fake
-	Client    *account.Client
-	Health    *healthtest.Host
-	Vaults    *hosttest.Vault
-	Host      ports.Host
-	Notes     ports.NoteHost
-	Account   *accountadapter.Account
-	State     *stacktest.State
-	Folders   *folders.ReceivedFolders
-	LazyHeavy bool
+	Fake    *accounttest.Fake
+	Client  *account.Client
+	Health  *healthtest.Host
+	Vaults  *hosttest.Vault
+	Host    ports.Host
+	Notes   ports.NoteHost
+	Account *accountadapter.Account
+	State   *stacktest.State
+	Folders *folders.ReceivedFolders
 
 	healthEndpoint hostcall.Endpoint
 	downloadsOnce  sync.Once
@@ -189,7 +187,7 @@ func NewComputer(t *testing.T, server *stacktest.Server, clock *stacktest.Clock,
 	receivedRoot := t.TempDir()
 	c := &Computer{
 		Session: stacktest.NewSession(server, clock, signer{Account: identity, Fake: fake}), Fake: fake, Client: client, Health: healthHost, Vaults: root, Host: host, Notes: host,
-		State: nil, LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }),
+		State: nil, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }),
 		downloadsOnce: sync.Once{}, downloads: nil, retries: apply.NewRetries(nil),
 		Account:        identity,
 		healthEndpoint: healthEndpoint,
@@ -243,7 +241,7 @@ func (c *Computer) NewUploadFile() *upload.UploadFile {
 func (c *Computer) PullDeps() groups.Pulls {
 	return groups.Pulls{
 		Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{}, Crypto: c.Account, State: c.State, Unrestored: c.State, Clock: c.Clock, Health: c.NewHealth(), Retries: c.retries,
-		Guard: c.getDeletions().NewGuard(), Moves: c.getChanges().NewFindMoves(), Files: local.Source{Vaults: c.Host, IsLazyHeavy: c.LazyHeavy}, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI),
+		Guard: c.getDeletions().NewGuard(), Moves: c.getChanges().NewFindMoves(), Files: local.Source{Vaults: c.Host, IsLazyHeavy: false}, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI),
 		Openers: ports.Openers{Blobs: blobseal.New(), Metas: syncformat.New()}, Downloads: c.getDownloadFile(), Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}),
 	}
 }
@@ -303,18 +301,7 @@ func NewPendingComputer(t *testing.T, server *stacktest.Server, clock *stacktest
 // RemovalDelay is how long a removed file is watched before its removal is sent, in the passes of the tests.
 const RemovalDelay = time.Second
 
-func (c *Computer) Spy() *stacktest.SpyHost {
-	if spy, isSpy := c.Host.(*stacktest.SpyHost); isSpy {
-		return spy
-	}
-	spy := stacktest.NewSpyHost(c.Host, c.Notes)
-	c.Host = spy
-	return spy
-}
-
 func (c *Computer) RotateDeps() rotatevaultkeys.Deps { return c.SyncDeps().Keys.NewRotateDeps() }
-
-func (c *Computer) ShareDeps() share.Deps { return c.ShareSources().NewShareDeps() }
 
 func (c *Computer) ShareSources() groups.Shares {
 	return groups.Shares{

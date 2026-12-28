@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -104,7 +103,7 @@ func (v *Vault) listEntry(entry string) (files []string, isFolder bool, err erro
 }
 
 // RemoveFile moves a file, or a folder with everything under it, to the trash. The trash is the folder
-// ".trash" of the vault, and Trashed lists the paths of the trash.
+// ".trash" of the vault.
 func (v *Vault) RemoveFile(ctx context.Context, filePath string, baseline *domain.FileStat) (host.RemoveFileResult, error) {
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
@@ -128,16 +127,8 @@ func (v *Vault) RemoveFile(ctx context.Context, filePath string, baseline *domai
 		if err := v.moveFile(file, v.getTrashPath(file)); err != nil {
 			return host.RemoveFileResult{}, err
 		}
-		v.trashed = append(v.trashed, file)
 	}
 	return host.RemoveFileResult{Count: len(files)}, nil
-}
-
-// Trashed lists the paths the vault had before RemoveFile moved them to the trash, in the order of the removals.
-func (v *Vault) Trashed() []string {
-	v.world.mu.Lock()
-	defer v.world.mu.Unlock()
-	return slices.Clone(v.trashed)
 }
 
 func (v *Vault) getTrashPath(filePath string) string {
