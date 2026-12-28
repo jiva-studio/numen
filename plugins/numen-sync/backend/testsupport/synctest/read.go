@@ -21,8 +21,6 @@ const (
 	LinkFile  = "link.json"
 	FilesFile = "files.json"
 	FeedFile  = "feed.json"
-
-	catalogContext = "numen-sync/catalog/v1"
 )
 
 type FileRow struct {
