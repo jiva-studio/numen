@@ -11,7 +11,10 @@ import (
 )
 
 func TestGetCodeReturnsTheCodeOfTheTagOrOfItsLanguage(t *testing.T) {
-	for tag, want := range map[string]string{"ru": "ru", "pt-BR": "pt-BR", "ru-RU": "ru", "sr-Latn-RS": "sr"} {
+	for tag, want := range map[string]string{
+		"ru": "ru", "pt-BR": "pt-BR", "ru-RU": "ru", "sr-Latn-RS": "sr",
+		"nb": "no", "nb-NO": "no", "nn": "no", "zh-Hant": "zh-TW", "zh-Hant-TW": "zh-TW", "zh-Hans": "zh", "yue": "zh-HK", "yue-HK": "zh-HK",
+	} {
 		if got, err := speechlanguage.GetCode(tag); got != want || err != nil {
 			t.Errorf("GetCode(%q) = %q, %v, want %q", tag, got, err, want)
 		}

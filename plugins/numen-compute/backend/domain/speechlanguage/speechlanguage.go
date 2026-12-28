@@ -26,13 +26,20 @@ func ListCodes() []string {
 	}
 }
 
+func getOtherNames() map[string]string {
+	return map[string]string{"nb": "no", "nn": "no", "zh-Hant": "zh-TW", "yue": "zh-HK"}
+}
+
 // GetCode returns the code of the language of the tag: that of the tag itself, or else of the language without its
 // region and script. A language Deepgram does not have is ErrUnsupported.
 func GetCode(tag string) (string, error) {
-	codes := ListCodes()
+	codes, otherNames := ListCodes(), getOtherNames()
 	for one := tag; one != ""; {
 		if slices.Contains(codes, one) {
 			return one, nil
+		}
+		if code, isNamed := otherNames[one]; isNamed {
+			return code, nil
 		}
 		one = one[:max(strings.LastIndex(one, "-"), 0)]
 	}
