@@ -168,17 +168,6 @@ func NewSecondComputer(t *testing.T, server *stacktest.Server, clock *stacktest.
 	return c
 }
 
-// NewLinkedComputer makes a computer in the state an approved device link leaves: the chain of the account has the computer, and the
-// keys and their epoch are the ones from before. A test uses it when it counts epochs or rotations of its own; every other second
-// computer is a NewSecondComputer. It has a vault of the name and signs in.
-func NewLinkedComputer(t *testing.T, server *stacktest.Server, clock *stacktest.Clock, vault string, words []string) *Computer {
-	t.Helper()
-	c := NewComputer(t, server, clock, hosttest.New(vault))
-	c.Fake.StartRestore(words)
-	c.join(t)
-	return c
-}
-
 func (c *Computer) join(t *testing.T) {
 	t.Helper()
 	if _, err := restoretest.Complete(t.Context(), c.Client, c.Fake, c.Server.AccountURL, c.Server.NewHTTP(), c.Clock.Now); err != nil {

@@ -1,7 +1,6 @@
 package synctest
 
 import (
-	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"slices"
@@ -13,7 +12,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/hoststore"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/rotatevaultkeys"
 )
@@ -136,19 +134,6 @@ func (c *Computer) GetFileRow(t *testing.T, id domain.VaultID, path string) (Fil
 	return rows[at], true
 }
 
-func (c *Computer) OpenCatalogBody(t *testing.T, entry *syncv1.CatalogEntry) vaultlink.CatalogBody {
-	t.Helper()
-	opened, err := c.Client.OpenData(t.Context(), GetCatalogContext(entry), entry.GetEncBody())
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, err := syncformat.NewCatalogBodies().ParseCatalogBody(opened)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return body
-}
-
 func (c *Computer) WriteNote(id domain.VaultID, path, text string) {
 	c.Vaults.With(id).WriteFile(path, text)
 }
@@ -163,9 +148,4 @@ func (c *Computer) HasItem(text string) bool {
 
 func (c *Computer) HasItemKey(key string) bool {
 	return slices.ContainsFunc(c.Health.List(), func(item health.Item) bool { return item.Key == key })
-}
-
-func GetCatalogContext(entry *syncv1.CatalogEntry) []byte {
-	sealedFor := append([]byte(catalogContext), entry.GetVaultId()...)
-	return binary.BigEndian.AppendUint64(sealedFor, entry.GetVersion())
 }
