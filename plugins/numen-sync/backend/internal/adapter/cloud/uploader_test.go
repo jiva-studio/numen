@@ -710,6 +710,46 @@ func TestUploader_FinishAndAbortEvictOnlyTargetBlob(t *testing.T) {
 	}
 }
 
+func TestUploader_SendsAPartOfAnotherUploadWhileARequestForAddressesIsOpen(t *testing.T) {
+	t.Parallel()
+	entered, release := make(chan struct{}), make(chan struct{})
+	var baseURL string
+	rig := newUploaderTestRig(t, &blobStub{
+		onGetPartUrls: func(w http.ResponseWriter, req *syncv1.GetPartUrlsRequest) {
+			if req.GetBlobId()[0] == 1 {
+				close(entered)
+				<-release
+			}
+			raw, err := wiretest.EncodeMessage(&syncv1.GetPartUrlsResponse{Uploads: []*syncv1.PartUpload{{PartNumber: 1, Url: baseURL + "/storage/p", ExpiresAt: 0}}})
+			writeProtoBytes(t, w, raw, err)
+		},
+	}, nil)
+	baseURL = rig.url
+	send := func(blob byte) chan error {
+		sent := make(chan error, 1)
+		go func() {
+			sent <- rig.uploader.PutPart(t.Context(), transfer.Upload{Vault: []byte{1}, Blob: []byte{blob}, PartSize: 4, PartCount: 1}, 1, []byte("x"))
+		}()
+		return sent
+	}
+	first := send(1)
+	<-entered
+
+	select {
+	case err := <-send(2):
+		if err != nil {
+			t.Errorf("the part of the second upload: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("the part of the second upload waited for the addresses of the first")
+	}
+
+	close(release)
+	if err := <-first; err != nil {
+		t.Errorf("the part of the first upload: %v", err)
+	}
+}
+
 type failingReadCloser struct {
 	data []byte
 	err  error

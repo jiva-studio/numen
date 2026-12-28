@@ -1,4 +1,4 @@
-package synctest_test
+package stacktest_test
 
 import (
 	"bytes"
@@ -10,10 +10,9 @@ import (
 
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 )
 
-func newBucketComputer(t *testing.T) (*synctest.Computer, string, *atomic.Int32) {
+func newBucketClient(t *testing.T) (*http.Client, string, *atomic.Int32) {
 	t.Helper()
 	var puts atomic.Int32
 	bucket := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -26,12 +25,11 @@ func newBucketComputer(t *testing.T) (*synctest.Computer, string, *atomic.Int32)
 	backend := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	t.Cleanup(backend.Close)
 	server := stacktest.NewRealServer(t, &stacktest.Stack{URL: backend.URL, PaymentURL: "", BucketURL: bucket.URL, Roots: nil})
-	computer := synctest.NewPendingComputer(t, server, stacktest.NewClock(stacktest.GetStart()), "Test", stacktest.NewWords(t))
-	return computer, bucket.URL, &puts
+	return server.NewHTTP(), bucket.URL, &puts
 }
 
 func TestBlobEdge_RefusesAnUploadWithoutTheContentMD5OfItsBody(t *testing.T) {
-	computer, bucket, puts := newBucketComputer(t)
+	client, bucket, puts := newBucketClient(t)
 
 	for name, header := range map[string]string{"without Content-MD5": "", "with the Content-MD5 of another body": "1B2M2Y8AsgTpgAmY7PhCfg=="} {
 		request, err := http.NewRequestWithContext(t.Context(), http.MethodPut, bucket+"/blob", bytes.NewReader([]byte("sealed")))
@@ -41,7 +39,7 @@ func TestBlobEdge_RefusesAnUploadWithoutTheContentMD5OfItsBody(t *testing.T) {
 		if header != "" {
 			request.Header.Set("Content-MD5", header)
 		}
-		response, err := computer.NewHTTP().Do(request)
+		response, err := client.Do(request)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -58,12 +56,12 @@ func TestBlobEdge_RefusesAnUploadWithoutTheContentMD5OfItsBody(t *testing.T) {
 }
 
 func TestBlobEdge_PassesTheUploadsOfTheClientToTheBucket(t *testing.T) {
-	computer, bucket, puts := newBucketComputer(t)
+	client, bucket, puts := newBucketClient(t)
 
-	if err := syncclient.PutBlob(t.Context(), computer.NewHTTP(), bucket+"/blob", []byte("sealed")); err != nil {
+	if err := syncclient.PutBlob(t.Context(), client, bucket+"/blob", []byte("sealed")); err != nil {
 		t.Errorf("PutBlob: %v", err)
 	}
-	if err := syncclient.PutPart(t.Context(), computer.NewHTTP(), bucket+"/blob?partNumber=1", []byte("sealed part")); err != nil {
+	if err := syncclient.PutPart(t.Context(), client, bucket+"/blob?partNumber=1", []byte("sealed part")); err != nil {
 		t.Errorf("PutPart: %v", err)
 	}
 	if puts.Load() != 2 {
