@@ -34,9 +34,10 @@ type Requests struct {
 
 // Joins answers the methods about the links this computer pasted.
 type Joins struct {
-	read   *shareinvite.ReadLink
-	join   *shareinvite.Join
-	status *shareinvite.GetStatus
+	read     *shareinvite.ReadLink
+	join     *shareinvite.Join
+	status   *shareinvite.GetStatus
+	failures *errorwire.Failures
 }
 
 // New returns the methods over the three parts.
@@ -56,7 +57,7 @@ func NewRequests(list *shareinvite.ListRequests, approve *shareinvite.Approve, d
 
 // NewJoins returns the methods about the links this computer pasted.
 func NewJoins(read *shareinvite.ReadLink, join *shareinvite.Join, status *shareinvite.GetStatus) *Joins {
-	return &Joins{read: read, join: join, status: status}
+	return &Joins{read: read, join: join, status: status, failures: errorwire.NewFailures()}
 }
 
 func formatTime(at time.Time) string { return at.UTC().Format(time.RFC3339) }
@@ -128,7 +129,7 @@ func (s *Joins) AcceptShareInvitation(ctx context.Context, request api.AcceptSha
 }
 
 // GetShareInvitationStatus says how a request of this computer stands.
-func (s *Joins) GetShareInvitationStatus(_ context.Context, request api.GetShareInvitationStatusRequest) (api.GetShareInvitationStatusResponse, error) {
+func (s *Joins) GetShareInvitationStatus(ctx context.Context, request api.GetShareInvitationStatusRequest) (api.GetShareInvitationStatusResponse, error) {
 	status, err := s.status.Execute(request.RequestID)
 	if err != nil {
 		return api.GetShareInvitationStatusResponse{}, err
@@ -138,7 +139,7 @@ func (s *Joins) GetShareInvitationStatus(_ context.Context, request api.GetShare
 		ExpiresAt: formatTime(status.ExpiresAt), Error: "", Params: nil,
 	}
 	if status.Failure != nil {
-		failure := errorwire.GetFailure(status.Failure)
+		failure := s.failures.Describe(ctx, api.MethodAcceptShareInvitation, status.Failure)
 		answer.Error, answer.Params = failure.Message, failure.Params
 	}
 	return answer, nil

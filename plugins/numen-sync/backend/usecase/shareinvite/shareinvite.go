@@ -58,7 +58,6 @@ type Deps struct {
 	Server        string
 	IsSameAddress func(a, b string) bool
 	Choose        Chooser
-	Warn          func(message string, err error)
 }
 
 // Chooser records that the person chose Numen Sync on this device.

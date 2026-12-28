@@ -111,7 +111,6 @@ type Join struct {
 	clock     ports.Clock
 	random    io.Reader
 	receiving ports.InvitationReceiver
-	warn      func(message string, err error)
 	prepare   func(ctx context.Context, text, deviceName string) (*join, []byte, error)
 }
 
@@ -132,7 +131,7 @@ func NewJoin(deps Deps, hub *Hub) *Join {
 		links: deps.Links, clock: deps.Clock, identity: deps.Identity, device: deps.Device, random: deps.Random, choose: deps.Choose,
 		isServer: func(address string) bool { return deps.IsSameAddress(address, deps.Server) },
 	}
-	return &Join{hub: hub, links: deps.Links, relay: deps.Relay, clock: deps.Clock, random: deps.Random, receiving: deps.Receiving, warn: deps.Warn, prepare: start.prepare}
+	return &Join{hub: hub, links: deps.Links, relay: deps.Relay, clock: deps.Clock, random: deps.Random, receiving: deps.Receiving, prepare: start.prepare}
 }
 
 // Execute checks the link, sends the first message of the handshake and returns; the rest runs in the courier of the
@@ -321,11 +320,11 @@ func (u *Join) accept(ctx context.Context, mine *join, invitation string) {
 	if err == nil && owner != mine.invitation.Fingerprint {
 		err = domainshare.ErrLinkMismatch
 	}
-	if err == nil {
-		err = u.receiving.AcceptInvitation(ctx, invitation)
-	}
 	if err != nil {
-		u.warn("a shared folder could not be received", err)
+		finishJoin(u.hub, mine, PhaseFailed, err)
+		return
+	}
+	if err := u.receiving.AcceptInvitation(ctx, invitation); err != nil {
 		finishJoin(u.hub, mine, PhaseFailed, err)
 		return
 	}
