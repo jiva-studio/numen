@@ -87,16 +87,13 @@ func (f *refusingFiles) Create(context.Context, string, []byte) error { return f
 
 func TestSaveRecordingAnswersTheReasonOfAFailedSave(t *testing.T) {
 	req := readFixture[api.SaveRequest](t, "request")
-	path := readFixture[api.SaveResponse](t, "response").Path
 	tests := map[string]struct {
 		failure error
 		want    server.APIError
 	}{
 		"a read-only vault":  {host.ErrReadOnly, server.APIError{Code: server.CodeFailedPrecondition, Message: "error.readOnly", Params: nil}},
 		"a vault not listed": {host.ErrUnknownVault, server.APIError{Code: server.CodeNotFound, Message: "error.unknownVault", Params: nil}},
-		"another failure": {errors.New("disk full"), server.APIError{
-			Code: server.CodeInternal, Message: "error.notSaved", Params: map[string]string{"reason": "create " + path + ": disk full"},
-		}},
+		"another failure":    {errors.New("disk full"), server.APIError{Code: server.CodeInternal, Message: "error.notSaved", Params: nil}},
 	}
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {

@@ -4,6 +4,7 @@ package service
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -31,21 +32,22 @@ func saveRecording(ctx context.Context, recorder save.UseCase, req api.SaveReque
 		VaultID: req.VaultID, Folder: req.Folder, MediaType: req.MediaType, StartedAt: req.StartedAt, Content: req.Content,
 	})
 	if err != nil {
-		return api.SaveResponse{}, createSaveError(err)
+		return api.SaveResponse{}, createSaveError(ctx, err)
 	}
 	return api.SaveResponse{Path: path}, nil
 }
 
-func createSaveError(err error) *server.APIError {
+func createSaveError(ctx context.Context, err error) *server.APIError {
 	if errors.Is(err, host.ErrReadOnly) {
 		return server.NewAPIError(server.CodeFailedPrecondition, "error.readOnly")
 	}
 	if errors.Is(err, host.ErrUnknownVault) {
 		return server.NewAPIError(server.CodeNotFound, "error.unknownVault")
 	}
+	slog.WarnContext(ctx, "recording not saved", "error", err)
 	code := server.CodeInternal
 	if _, isInvalid := errors.AsType[save.InvalidError](err); isInvalid {
 		code = server.CodeInvalidArgument
 	}
-	return &server.APIError{Code: code, Message: "error.notSaved", Params: map[string]string{"reason": err.Error()}}
+	return server.NewAPIError(code, "error.notSaved")
 }
