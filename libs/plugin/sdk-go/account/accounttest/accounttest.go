@@ -41,7 +41,6 @@ type Fake struct {
 	created           int
 	pending           *pendingRestore
 	clock             interface{ Now() time.Time }
-	revokeAnswerers   []string
 }
 
 // SetClock makes the host read the time of the clock when it signs a revoke, instead of the machine clock.

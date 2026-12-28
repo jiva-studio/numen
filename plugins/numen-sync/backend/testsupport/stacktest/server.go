@@ -25,29 +25,27 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/writegate"
 )
 
-// Server is a proxy of the test in front of the real sync server and the real account server (the sign-in, the link relay, the chain and the subscription): a switch that makes them unreachable, a hook that loses one response, a hook that runs after a server answered, and the counters of the calls.
+// Server is a proxy of the test in front of the real sync server and the real account server (the sign-in, the link relay, the chain and the subscription): a switch that makes them unreachable, a hook that loses one response, and the counters of the calls.
 // URL is the public address of the real sync server and AccountURL the one of the real account server, which the computers dial and each server names as its own.
 type Server struct {
 	URL        string
 	AccountURL string
 	Stack      *Stack
 
-	routes       map[string]string
-	roots        []ed25519.PublicKey
-	calls        map[string]int
-	mu           sync.Mutex
-	isDown       bool
-	lostPath     string
-	hookPath     string
-	hookCallback func()
-	requests     int
-	seen         map[string]bool
-	ended        map[string]bool
-	streams      map[int]context.CancelFunc
-	channels     [][]byte
-	nextStream   int
-	bucketHost   string
-	blob         blobEdge
+	routes     map[string]string
+	roots      []ed25519.PublicKey
+	calls      map[string]int
+	mu         sync.Mutex
+	isDown     bool
+	lostPath   string
+	requests   int
+	seen       map[string]bool
+	ended      map[string]bool
+	streams    map[int]context.CancelFunc
+	channels   [][]byte
+	nextStream int
+	bucketHost string
+	blob       blobEdge
 }
 
 func (s *Server) SetDown(isDown bool) {
@@ -62,14 +60,6 @@ func (s *Server) LoseNextResponse(suffix string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.lostPath = suffix
-}
-
-// RunAfterNext runs the hook once the server has computed its answer to the next request whose path ends with the
-// suffix and before the caller gets it, as another computer does that acts between two calls of a pass.
-func (s *Server) RunAfterNext(suffix string, hook func()) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.hookPath, s.hookCallback = suffix, hook
 }
 
 // CountCalls returns how many requests for the path the server has taken, answered or not, for example
@@ -90,15 +80,13 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, backend http.Hand
 	r = s.takeToken(r)
 	r, closeStream := s.openStream(r)
 	defer closeStream()
-	isDown, isLost, hook := s.takeFaults(r.URL.Path)
+	isDown, isLost := s.takeFaults(r.URL.Path)
 	switch {
 	case isDown:
 		http.Error(w, "the server is down", http.StatusServiceUnavailable)
 	case isLost:
 		backend.ServeHTTP(httptest.NewRecorder(), r)
 		http.Error(w, "the response was lost", http.StatusServiceUnavailable)
-	case hook != nil:
-		s.serveHooked(w, r, backend, hook)
 	case strings.HasSuffix(r.URL.Path, accountv1connect.SignInServiceSignInProcedure):
 		s.serveSignIn(w, r, backend)
 	case strings.Contains(r.URL.Path, ".LinkService/"):
@@ -108,7 +96,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, backend http.Hand
 	}
 }
 
-func (s *Server) takeFaults(path string) (isDown, isLost bool, hook func()) {
+func (s *Server) takeFaults(path string) (isDown, isLost bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.calls[path]++
@@ -117,17 +105,7 @@ func (s *Server) takeFaults(path string) (isDown, isLost bool, hook func()) {
 	if isLost {
 		s.lostPath = ""
 	}
-	if s.hookPath != "" && strings.HasSuffix(path, s.hookPath) {
-		hook, s.hookPath, s.hookCallback = s.hookCallback, "", nil
-	}
-	return s.isDown, isLost, hook
-}
-
-func (s *Server) serveHooked(w http.ResponseWriter, r *http.Request, backend http.Handler, hook func()) {
-	recorded := httptest.NewRecorder()
-	backend.ServeHTTP(recorded, r)
-	hook()
-	replay(w, recorded)
+	return s.isDown, isLost
 }
 
 func (s *Server) serveSignIn(w http.ResponseWriter, r *http.Request, backend http.Handler) {
@@ -164,7 +142,7 @@ func replay(w http.ResponseWriter, recorded *httptest.ResponseRecorder) {
 func newServer() *Server {
 	return &Server{
 		URL: "", AccountURL: "", Stack: nil, routes: nil, roots: nil, calls: map[string]int{}, mu: sync.Mutex{}, isDown: false,
-		lostPath: "", hookPath: "", hookCallback: nil, requests: 0, seen: map[string]bool{}, ended: map[string]bool{}, streams: map[int]context.CancelFunc{},
+		lostPath: "", requests: 0, seen: map[string]bool{}, ended: map[string]bool{}, streams: map[int]context.CancelFunc{},
 		nextStream: 0, channels: nil, bucketHost: "",
 		blob: blobEdge{mu: sync.Mutex{}, downLimit: 0, hasDownLimit: false, log: nil},
 	}

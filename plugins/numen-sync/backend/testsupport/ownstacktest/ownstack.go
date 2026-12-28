@@ -89,14 +89,9 @@ func (o *Stack) CreateSnapshot(t *testing.T) Snapshot {
 // back to the state of the snapshot.
 func (o *Stack) RollBack(t *testing.T, snapshot Snapshot) {
 	t.Helper()
-	if err := o.TryRollBack(snapshot); err != nil {
+	if err := o.call(http.MethodPost, "/snapshots/"+snapshot.id+"/restore", nil, nil); err != nil {
 		t.Fatal(err)
 	}
-}
-
-// TryRollBack is RollBack for a caller that is not the goroutine of the test, such as a hook of the proxy.
-func (o *Stack) TryRollBack(snapshot Snapshot) error {
-	return o.call(http.MethodPost, "/snapshots/"+snapshot.id+"/restore", nil, nil)
 }
 
 // CreateRestoreEpoch makes the server sign and store a restore epoch, as the operator does after a restore, and returns its id.

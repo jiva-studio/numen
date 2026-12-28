@@ -59,19 +59,6 @@ func TestProxy_RunsTheBackendBeforeItLosesTheResponse(t *testing.T) {
 	}
 }
 
-func TestProxy_RunsTheHookOnceAfterTheBackendAnswered(t *testing.T) {
-	server, ran := newBackend(t)
-	var seen []int32
-	server.RunAfterNext("/a", func() { seen = append(seen, ran.Load()) })
-
-	getStatus(t, server.URL+"/a")
-	getStatus(t, server.URL+"/a")
-
-	if len(seen) != 1 || seen[0] != 1 {
-		t.Errorf("backend runs at each hook = %v, want one hook after the first run", seen)
-	}
-}
-
 func TestRealServer_ForwardsAResponseWhileItReadsTheRequest(t *testing.T) {
 	t.Run("WatchChanges", func(t *testing.T) {
 		checkResponseWhileReadingRequest(t, syncv1connect.WatchServiceWatchChangesProcedure)

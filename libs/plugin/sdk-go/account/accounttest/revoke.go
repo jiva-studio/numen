@@ -17,20 +17,11 @@ import (
 // fakeRevoke is the revoke the host waits to publish: the identity before it, so the plugin can have it signed again with boundaries, and
 // the identity after it, which the host takes once the server accepted the revoke or at once when the revoke is applied.
 type fakeRevoke struct {
-	before     fakeIdentity
-	after      fakeIdentity
-	isApplied  bool
-	device     []byte
-	at         time.Time
-	isAnswered bool
-}
-
-// SetRevokeAnswerers names the enabled plugins with the permission identity:revoke. With the plugin of the fake among them a
-// pending revoke waits for its answer. Without it a revoke is ready at once.
-func (f *Fake) SetRevokeAnswerers(pluginIDs ...string) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.revokeAnswerers = slices.Clone(pluginIDs)
+	before    fakeIdentity
+	after     fakeIdentity
+	isApplied bool
+	device    []byte
+	at        time.Time
 }
 
 // AdvanceEpoch makes the host revoke a device that never signed in: the chain of the host grows by that
@@ -68,7 +59,7 @@ func (f *Fake) RevokeDevice(deviceSignKey []byte) error {
 }
 
 func (f *Fake) revokeLocked(deviceSignKey []byte, now time.Time, isApplied bool) error {
-	pending := &fakeRevoke{before: *f.record, after: fakeIdentity{}, device: bytes.Clone(deviceSignKey), at: now, isApplied: isApplied, isAnswered: false}
+	pending := &fakeRevoke{before: *f.record, after: fakeIdentity{}, device: bytes.Clone(deviceSignKey), at: now, isApplied: isApplied}
 	if err := pending.sign(nil); err != nil {
 		return err
 	}
@@ -106,9 +97,8 @@ func (s *service) GetChainPublish(context.Context, *connect.Request[v1.GetChainP
 	if pending == nil {
 		return connect.NewResponse(&v1.GetChainPublishResponse{}), nil
 	}
-	isAnswerDue := !pending.isAnswered && slices.Contains(f.revokeAnswerers, f.pluginID)
 	return connect.NewResponse(&v1.GetChainPublishResponse{
-		IsPending: true, IsReady: !isAnswerDue, IsAnswerDue: isAnswerDue, Chain: pending.after.Chain.Bytes(), RevokedDeviceSignKey: pending.device,
+		IsPending: true, IsReady: true, Chain: pending.after.Chain.Bytes(), RevokedDeviceSignKey: pending.device,
 	}), nil
 }
 
@@ -130,7 +120,6 @@ func (s *service) PutRevokeBoundaries(
 	if err := pending.sign(boundaries); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	pending.isAnswered = true
 	f.setRevokeLocked(pending)
 	return connect.NewResponse(&v1.PutRevokeBoundariesResponse{Chain: pending.after.Chain.Bytes()}), nil
 }
