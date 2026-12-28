@@ -30,12 +30,13 @@ func TestOnlyTheContainerAssemblesChunking(t *testing.T) {
 func TestChunkAssemblyRule_RejectsPlantedViolations(t *testing.T) {
 	const (
 		chunking = "import \"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking\"\n\n"
+		renamed  = "import cut \"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking\"\n\n"
 		indexing = "import \"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing\"\n\n"
 	)
 	root := load.WriteTreeFixture(t, map[string]string{
 		"container/internal/vaultwiring/cut.go": "package vaultwiring\n\n" + chunking + "var cut = chunking.NewCutNotes(8)\n",
 		"usecase/note/sizes.go":                 "package note\n\n" + chunking + "var sizes = chunking.Sizes{Large: 8}\n\nvar legible = &chunking.Legibility{}\n",
-		"usecase/note/cut.go":                   "package note\n\nimport cut \"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking\"\n\nvar one = cut.CutNotes{}\n\nvar other = cut.NewCutNotes(8)\n",
+		"usecase/note/cut.go":                   "package note\n\n" + renamed + "var one = cut.CutNotes{}\n\nvar other = cut.NewCutNotes(8)\n",
 		"usecase/query/index.go":                "package query\n\n" + indexing + "var index = indexing.NewIndex(indexing.IndexDeps{})\n\nvar zero = indexing.Index{}\n",
 		"adapter/window/notes.go":               "package window\n\nfunc read(db interface{ Notes() int }) int { return db.Notes() }\n",
 		"usecase/note/passes.go":                "package note\n\n" + chunking + "func cut(sizes chunking.Sizes, cut chunking.CutNotes) int { return sizes.Large }\n",
