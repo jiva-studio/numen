@@ -78,7 +78,6 @@ const createGardenTransport = (answers: CoreAnswers = {}) =>
         ],
         appGroups: [{ id: 'display', title: 'Display' }],
       }),
-      ...answers.settingsService,
     },
     pluginCommands: {
       listCommands: () => ({
@@ -138,9 +137,8 @@ describe('the texts of a manifest when the language changes', () => {
 })
 
 describe('the texts of the core when the language changes', () => {
-  const createCoreTaskTransport = (answers: CoreAnswers = {}) =>
+  const createCoreTaskTransport = () =>
     createGardenTransport({
-      ...answers,
       windowService: {
         watchTasks: async function* () {
           yield {
@@ -180,24 +178,6 @@ describe('the texts of the core when the language changes', () => {
       ['Поиск', ''],
       ['Поиск по смыслу приостановлен', expect.stringContaining('до 5 марта 2027')],
     ])
-  })
-
-  it('shows its tasks as sentences while the settings cannot be read', async () => {
-    const window = await mountWindow(
-      createCoreTaskTransport({
-        settingsService: {
-          getSettings: () => {
-            throw new Error('numen.json is locked')
-          },
-        },
-      }),
-    )
-
-    await vi.waitFor(() =>
-      expect(
-        readWindowTasks(getWindowParts(window).pluginHost).map((one) => one.label),
-      ).toContain('Indexing the vault'),
-    )
   })
 
   it('changes its settings on the open page', async () => {

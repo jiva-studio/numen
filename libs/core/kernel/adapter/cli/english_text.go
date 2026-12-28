@@ -1,7 +1,7 @@
 package cli
 
 import (
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/locales"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/locales"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugincommand"
 )
 

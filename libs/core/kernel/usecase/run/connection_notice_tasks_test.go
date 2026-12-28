@@ -5,7 +5,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/locales"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/locales"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 )
 

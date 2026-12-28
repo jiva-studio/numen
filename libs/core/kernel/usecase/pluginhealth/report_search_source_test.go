@@ -7,7 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	pluginadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/locales"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/locales"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 )
 

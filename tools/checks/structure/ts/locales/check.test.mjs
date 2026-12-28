@@ -50,8 +50,8 @@ describe("the texts of a locales folder", () => {
 
   it("judges the manifest keys of the core against its settings", () => {
     const settings = "libs/core/kernel/adapter/settings/app.json";
-    const english = "libs/core/kernel/internal/locales/en.json";
-    const russian = "libs/core/kernel/internal/locales/ru.json";
+    const english = "libs/core/kernel/internal/adapterlib/locales/en.json";
+    const russian = "libs/core/kernel/internal/adapterlib/locales/ru.json";
     const declared = { settings: [{ key: "editor.softWrap", title: "Soft wrap" }] };
     const known = { "manifest.settings.editor.softWrap.title": "Переносить строки" };
     const unknown = { "manifest.settings.editor.hardWrap.title": "Разбивать строки" };

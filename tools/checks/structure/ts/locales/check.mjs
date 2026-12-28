@@ -29,7 +29,7 @@ function readParameters(text) {
 }
 
 /** The core has no manifest.json: the `manifest.` keys of its locales folder name the texts of its settings. */
-const CORE_LOCALES = "libs/core/kernel/internal/locales";
+const CORE_LOCALES = "libs/core/kernel/internal/adapterlib/locales";
 const CORE_SETTINGS = "libs/core/kernel/adapter/settings/app.json";
 
 function getManifestFile(file) {

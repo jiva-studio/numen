@@ -16,7 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/locales"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/locales"
 )
 
 // ConfigureTimeout bounds one Configure call to a plugin.

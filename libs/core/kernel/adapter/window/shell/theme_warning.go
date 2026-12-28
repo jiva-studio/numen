@@ -1,6 +1,6 @@
 package shell
 
-import "github.com/jiva-studio/numen/libs/core/kernel/internal/locales"
+import "github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/locales"
 
 // NewThemeWarning returns what gives notify each theme warning as an English sentence. An empty text, which
 // withdraws a warning, gives nothing.

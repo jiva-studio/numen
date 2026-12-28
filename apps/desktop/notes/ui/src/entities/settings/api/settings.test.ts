@@ -233,6 +233,8 @@ describe('a plugin whose last start failed', () => {
       detail: 'health.startTimedOut',
     })
 
+    request.getSettings.mockResolvedValue(answer({}))
+    await core.getSettings()
     const failure = await core.retryPlugin('sample.plugin')
 
     expect(processes.retryPlugin.mock.lastCall?.[0]).toMatchObject({ pluginId: 'sample.plugin' })

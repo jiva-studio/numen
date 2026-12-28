@@ -30,7 +30,7 @@ export default defineConfig({
         new URL('../../../../libs/core/client/src/index.ts', import.meta.url),
       ),
       '@numen/core-locales': fileURLToPath(
-        new URL('../../../../libs/core/kernel/internal/locales', import.meta.url),
+        new URL('../../../../libs/core/kernel/internal/adapterlib/locales', import.meta.url),
       ),
     },
   },
