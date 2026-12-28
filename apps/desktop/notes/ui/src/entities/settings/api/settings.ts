@@ -8,7 +8,9 @@ import {
   WIRE_ERROR_CODE,
   type PluginContributionKindValue,
 } from '@numen/core-client'
-import { setPluginLocales } from '@numen/plugin-host'
+import coreEnglish from '@numen/core-locales/en.json?raw'
+import coreRussian from '@numen/core-locales/ru.json?raw'
+import { getPluginText, setPluginLocales } from '@numen/plugin-host'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { createTranslator, getLanguage } from '@numen/ui'
 import type { WindowClients } from '@/shared/api/clients'
@@ -22,6 +24,12 @@ import type {
   PluginSettingInfo,
   SettingEdit,
 } from '../lib/configuration'
+
+/** The texts of the core, under no plugin. */
+const CORE_TEXTS = { id: '', locales: { en: coreEnglish, ru: coreRussian } }
+
+const setTexts = (plugins: Parameters<typeof setPluginLocales>[0]): void =>
+  setPluginLocales([...plugins, CORE_TEXTS], { createTranslator, getLanguage })
 
 const readOption = (one: { value: string; title: string; detail: string; when: string }) => ({
   value: one.value,
@@ -160,6 +168,9 @@ export const createSettingsApi = (
   pluginData: WindowClients['pluginData'],
   getOpeningVaultId: () => string,
 ) => {
+  // The core reports its tasks and failures before the settings are read, and also when they cannot be.
+  setTexts([])
+
   /**
    * The settings that changed, until the signal aborts: a write by this window, another window, a
    * plugin or the palette, and an edit of the file by hand. Each batch holds the settings that
@@ -178,7 +189,7 @@ export const createSettingsApi = (
     /** Every setting currently. */
     getSettings: async (): Promise<Configuration> => {
       const answer = await settingsService.getSettings({})
-      setPluginLocales(answer.plugins, { createTranslator, getLanguage })
+      setTexts(answer.plugins)
       return {
         written: answer.settingsJson,
         path: answer.path,
@@ -233,7 +244,9 @@ export const createSettingsApi = (
      */
     retryPlugin: async (pluginId: string): Promise<Result<null, string>> => {
       const { error, detail } = await pluginProcessService.retryPlugin({ pluginId })
-      return error === WIRE_ERROR_CODE.UNSPECIFIED ? asValue(null) : asFailure(detail)
+      return error === WIRE_ERROR_CODE.UNSPECIFIED
+        ? asValue(null)
+        : asFailure(getPluginText(pluginId, detail, {}))
     },
 
     /** How many files the folder of a plugin holds in the shown vault, `.numen/<plugin id>/`. */

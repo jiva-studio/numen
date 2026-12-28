@@ -65,7 +65,7 @@ func NewStartWindow(diag *Diagnostics, embedderError error, follow ModelFollow, 
 func (u StartWindow) Execute(ctx context.Context, first domain.Vault) {
 	if why := u.embedderError; why != nil {
 		u.diag.say("not embedding: %v\n", why)
-		u.diag.tasks.AddTask(work.Task{ID: work.MakingVectors, Title: "Indexing", Error: why.Error()})
+		u.diag.tasks.AddTask(work.Task{ID: work.MakingVectors, Title: "task.makeVectors", Error: why.Error()})
 	}
 	u.follow.start(ctx)
 	u.session.startVault(ctx, first, u.isRebuilding)

@@ -4,7 +4,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexskips"
 
 	"context"
-	"strings"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -215,7 +215,7 @@ func testAPauseOfTheSourceHoldsIndexingUntilItsTime(t *testing.T, openReading op
 
 	resumeTimer := s.timers.waitFor(t, 20*time.Minute)
 	paused := waitForTask(t, s.events, "the pause", func(task *work.Task) bool { return task != nil && task.Kind == work.KindNotice })
-	if paused.Error != "" || !strings.Contains(paused.Title+" "+paused.About, "paused") || !strings.Contains(paused.About, until.UTC().Format("2 January 2006")) {
+	if paused.Error != "" || paused.Title != "task.vectorsPaused" || paused.Params["until"] != strconv.FormatInt(until.UnixMilli(), 10) {
 		t.Errorf("the list shows %+v, want the search by meaning paused until %v", *paused, until)
 	}
 	asked := s.model.getCalls()
@@ -261,7 +261,7 @@ func testALongPauseIsTriedAgainWithinAnHour(t *testing.T, openReading openFunc) 
 		t.Fatal("the source was not asked again before its reset date")
 	}
 	paused := waitForTask(t, s.events, "the pause", func(task *work.Task) bool { return task != nil && task.Kind == work.KindNotice })
-	if !strings.Contains(paused.About, until.UTC().Format("2 January 2006")) {
+	if paused.Params["until"] != strconv.FormatInt(until.UnixMilli(), 10) {
 		t.Errorf("the list shows %+v, want the pause until %v", *paused, until)
 	}
 

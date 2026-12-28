@@ -112,7 +112,7 @@ func (u *Ensure) start(ctx context.Context, v domain.Vault) (underway bool, reas
 func (u *Ensure) run(ctx context.Context, read IndexVault, v domain.Vault, target bool) {
 	pos := work.Task{
 		ID:            "indexing\t" + string(v.ID),
-		Title:         "Indexing the vault",
+		Title:         "task.indexVault",
 		About:         v.Name,
 		IsUserStarted: !target,
 	}

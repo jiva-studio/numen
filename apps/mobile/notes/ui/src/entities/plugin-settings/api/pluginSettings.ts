@@ -2,12 +2,20 @@
  * The settings of the plugins the settings screen lists: each plugin with the declarations of its settings and the
  * value in force, and the write of one setting. The core of the phone answers only the settings the screen lists.
  */
+import coreEnglish from '@numen/core-locales/en.json?raw'
+import coreRussian from '@numen/core-locales/ru.json?raw'
 import { setPluginLocales } from '@numen/plugin-host'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { createTranslator, getLanguage } from '@numen/ui'
 import { formatCallClause, formatError } from '@/shared/api/errors'
 import type { SettingsClients } from '@/shared/api/clients'
 import type { DeclaredSetting, DeclaringPlugin, SettingValue } from '../lib/declaredSetting'
+
+/** The texts of the core, under no plugin. */
+const CORE_TEXTS = { id: '', locales: { en: coreEnglish, ru: coreRussian } }
+
+const setTexts = (plugins: Parameters<typeof setPluginLocales>[0]): void =>
+  setPluginLocales([...plugins, CORE_TEXTS], { createTranslator, getLanguage })
 
 type ServedSettings = Awaited<ReturnType<SettingsClients['settings']['getSettings']>>
 type ServedPlugin = NonNullable<ServedSettings['plugins']>[number]
@@ -49,6 +57,9 @@ const readPlugin = (served: ServedPlugin): DeclaringPlugin => ({
 })
 
 export function createPluginSettingsApi(clients: Pick<SettingsClients, 'settings'>): PluginSettingsApi {
+  // The core reports its tasks and failures before the settings are read, and also when they cannot be.
+  setTexts([])
+
   let latest = 0n
 
   /** Reads the settings; an answer older than one of the core already taken is read again. */
@@ -56,7 +67,7 @@ export function createPluginSettingsApi(clients: Pick<SettingsClients, 'settings
     let answer = await clients.settings.getSettings({})
     while (answer.version < latest) answer = await clients.settings.getSettings({})
     latest = answer.version
-    setPluginLocales(answer.plugins, { createTranslator, getLanguage })
+    setTexts(answer.plugins)
     return answer
   }
 

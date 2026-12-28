@@ -32,6 +32,6 @@ func (u *WriteAppearance) Execute(choice themedomain.Appearance) error {
 	}
 	u.scales.clear(choice)
 	// The theme choice is found, so a warning about the one that was missing is withdrawn.
-	u.warnings.WarnTheme("")
+	u.warnings.WarnTheme("", nil)
 	return nil
 }

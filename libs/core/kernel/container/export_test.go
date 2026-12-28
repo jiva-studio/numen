@@ -59,8 +59,8 @@ func DefaultSettings() settingsadapter.File {
 }
 
 // Themes returns the themes service the window offers.
-func (c TestInstallation) Themes(say func(string)) (*theme.Service, error) {
-	return settingswiring.CreateThemeService(c.buildSettingsWiring(), 0, 0, say)
+func (c TestInstallation) Themes(warn func(text string, params map[string]string)) (*theme.Service, error) {
+	return settingswiring.CreateThemeService(c.buildSettingsWiring(), 0, 0, warn)
 }
 
 // The methods below are the wiring the tests of this package reach from outside it.

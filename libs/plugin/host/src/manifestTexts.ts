@@ -63,12 +63,17 @@ export function setPluginLocales(
 export const getManifestText = (pluginId: string, key: string, english: string): string =>
   texts.value.get(pluginId)?.[key] ?? english
 
-/** The sentence of a key of the plugin's en.json in the current language; a text that is not a key is returned as it is. */
+/**
+ * The sentence of a key in the current language: of the plugin's en.json, else of the core's, whose texts are set under
+ * the empty id. A text that is not a key is returned as it is.
+ */
 export function getPluginText(
   pluginId: string,
   text: string,
   params: Readonly<Record<string, string>>,
 ): string {
-  const plugin = translators.value.get(pluginId)
-  return plugin && Object.hasOwn(plugin.en, text) ? plugin.translate(text, params) : text
+  const owner = [pluginId, '']
+    .map((id) => translators.value.get(id))
+    .find((one) => one && Object.hasOwn(one.en, text))
+  return owner ? owner.translate(text, params) : text
 }

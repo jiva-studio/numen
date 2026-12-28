@@ -230,7 +230,7 @@ describe('a plugin whose last start failed', () => {
     const core = getCore()
     processes.retryPlugin.mockResolvedValue({
       error: WIRE_ERROR_CODE.INTERNAL,
-      detail: 'Timed out while starting',
+      detail: 'health.startTimedOut',
     })
 
     const failure = await core.retryPlugin('sample.plugin')

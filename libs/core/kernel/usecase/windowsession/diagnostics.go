@@ -30,6 +30,6 @@ func NewDiagnostics(out io.Writer, tasks windowport.Tasks) *Diagnostics {
 
 func (d *Diagnostics) say(format string, a ...any) {
 	if _, err := fmt.Fprintf(d.out, format, a...); err != nil {
-		d.tasks.AddTask(work.Task{ID: writingDiagnostics, Title: "Writing diagnostics", Error: err.Error()})
+		d.tasks.AddTask(work.Task{ID: writingDiagnostics, Title: "task.writeDiagnostics", Error: err.Error()})
 	}
 }

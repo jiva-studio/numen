@@ -35,7 +35,7 @@ func TestIndexingAVaultIsReportedAsWork(t *testing.T) {
 	}
 	testsupport.WaitFor(t, func() bool {
 		for _, item := range api.Window.Tasks.List() {
-			if item.Title == "Indexing the vault" && item.About == "Sanskrit" && item.IsUserStarted {
+			if item.Title == "task.indexVault" && item.About == "Sanskrit" && item.IsUserStarted {
 				return true
 			}
 		}
@@ -144,7 +144,7 @@ func TestAnIndexingThatFailedStaysAsWorkWithWhy(t *testing.T) {
 	}
 	testsupport.WaitFor(t, func() bool {
 		for _, item := range api.Window.Tasks.List() {
-			if item.Title == "Indexing the vault" && item.Error == "the folder is not there" {
+			if item.Title == "task.indexVault" && item.Error == "the folder is not there" {
 				return true
 			}
 		}

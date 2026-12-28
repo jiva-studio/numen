@@ -11,7 +11,11 @@ import type { JsonValue } from '@/shared/api/json'
 import { t } from '@/shared/lib/t'
 import { createPluginSwitches, HOST_FIELD_ENABLED } from './pluginSwitches'
 import { createRemoteValues } from './remoteValues'
-import { createPluginsAccessor } from './translatedPlugins'
+import {
+  createAppAccessor,
+  createAppGroupsAccessor,
+  createPluginsAccessor,
+} from './translatedPlugins'
 import type {
   Configuration,
   PluginInfo,
@@ -74,10 +78,15 @@ const parseSettingsText = (text: string): JsonValue | undefined => {
   }
 }
 
-const createAppDeclared = () => ({
-  app: shallowRef<readonly PluginSettingInfo[]>([]),
-  appGroups: shallowRef<readonly PluginSettingGroupInfo[]>([]),
-})
+const createAppDeclared = () => {
+  const declaredApp = shallowRef<readonly PluginSettingInfo[]>([])
+  const declaredGroups = shallowRef<readonly PluginSettingGroupInfo[]>([])
+  return {
+    declaredApp,
+    app: computed(createAppAccessor(declaredApp)),
+    appGroups: computed(createAppGroupsAccessor(declaredGroups)),
+  }
+}
 
 const createSettingWrites = (
   requestWrite: (values: ReadonlyMap<string, SettingEdit>) => Promise<void>,
@@ -109,7 +118,7 @@ export function createSettingsStore(api: SettingsStoreApi, say: MessageWriter) {
   const path = ref('')
   const declaredPlugins = shallowRef<readonly PluginInfo[]>([])
   const plugins = computed(createPluginsAccessor(declaredPlugins))
-  const { app, appGroups } = createAppDeclared()
+  const { declaredApp, app, appGroups } = createAppDeclared()
 
   /** Whether a read has declared the settings and the file they stand in. */
   let hasDeclarations = false
@@ -123,7 +132,7 @@ export function createSettingsStore(api: SettingsStoreApi, say: MessageWriter) {
         return
       }
       target.value = file
-      const values = getValuesOfFile(file, app.value, declaredPlugins.value)
+      const values = getValuesOfFile(file, declaredApp.value, declaredPlugins.value)
       app.value = values.app
       plugins.value = values.plugins
     },

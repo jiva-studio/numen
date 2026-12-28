@@ -1,6 +1,11 @@
 package pluginhealth
 
-import "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+import (
+	"errors"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
+)
 
 // ReportSearchSource lists a failed read of the description of the search source as the search item of
 // the plugin behind the source.
@@ -21,12 +26,17 @@ func (u *ReportSearchSource) Execute(pluginID string, readErr error) {
 		return
 	}
 	text, detail := plugin.FitHealthText(readErr.Error())
+	var params map[string]string
+	if silent, isSilent := errors.AsType[*searchsource.SilentError](readErr); isSilent {
+		text, detail, params = "health.searchSourceSilent", "", map[string]string{"plugin": silent.PluginID}
+	}
 	u.items.Set(plugin.HealthItem{
 		PluginID: pluginID,
 		Key:      plugin.HealthKeySearch,
 		Severity: plugin.HealthError,
 		Text:     text,
 		Detail:   detail,
+		Params:   params,
 		Action: &plugin.HealthAction{
 			Command: plugin.AppCommandOpenSettings,
 			Values:  map[string]string{plugin.OpenSettingsPlugin: pluginID},

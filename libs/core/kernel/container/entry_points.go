@@ -140,11 +140,7 @@ func followShell(settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts,
 	} else {
 		api.ReportChangesFrom(ctx, changes)
 	}
-	service, themesErr := settingswiring.CreateThemeService(settingsDeps, 0, 0, func(response string) {
-		if response != "" {
-			notify("themes: " + response)
-		}
-	})
+	service, themesErr := settingswiring.CreateThemeService(settingsDeps, 0, 0, shell.NewThemeWarning(notify))
 	api.Themes = service
 	return themesErr
 }

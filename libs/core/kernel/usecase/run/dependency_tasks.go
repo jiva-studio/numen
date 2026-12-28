@@ -20,7 +20,7 @@ func NewDependencyTasks(tasks *Tasks) DependencyTasks {
 	return DependencyTasks{tasks: tasks}
 }
 
-// Execute sets the task of the dependency while it is being provisioned or failed, titled "Downloading" with the
+// Execute sets the task of the dependency while it is being provisioned or failed, titled as a download with the
 // readable name of the dependency below it, with cancel as the stop of its download, and removes it once the
 // dependency is ready or its download is canceled.
 func (u DependencyTasks) Execute(req manifest.DependencyRequirement, status plugindomain.DependencyStatus, cancel func()) {
@@ -30,7 +30,7 @@ func (u DependencyTasks) Execute(req manifest.DependencyRequirement, status plug
 		u.tasks.Remove(taskID)
 	case plugindomain.DependencyStateProvisioning, plugindomain.DependencyStateFailed:
 		u.tasks.Set(work.Task{
-			ID: taskID, Title: "Downloading", About: getDependencyName(req), Unit: work.Bytes,
+			ID: taskID, Title: "task.download", About: getDependencyName(req), Unit: work.Bytes,
 			Count: status.BytesDownloaded, Total: status.BytesTotal, Error: status.Error, IsUserStarted: false, Cancel: cancel,
 		})
 	}

@@ -265,8 +265,8 @@ func TestAPluginThatFailedToStartShowsTheLinesItWroteToStderr(t *testing.T) {
 	if got == nil {
 		t.Fatal("the failed start is not listed")
 	}
-	if got.Text != "Failed to start" {
-		t.Fatalf("reason = %q, want %q", got.Text, "Failed to start")
+	if got.Text != "health.startFailed" {
+		t.Fatalf("reason = %q, want %q", got.Text, "health.startFailed")
 	}
 	if !strings.HasPrefix(got.Detail, handshakeFailurePrefix) {
 		t.Fatalf("detail = %q, want it to start with the handshake error", got.Detail)

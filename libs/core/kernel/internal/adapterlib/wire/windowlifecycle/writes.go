@@ -3,7 +3,6 @@ package windowlifecycle
 import (
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
-	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
 // updatingIndex is the task ID for a file written to the vault that the index did not follow.
@@ -44,7 +43,7 @@ func (w *Writes) Open() { w.writing.in.Open() }
 func (w *Writes) ReportIndex(isOutdated bool, err error) {
 	switch {
 	case isOutdated:
-		w.window.AddTask(work.Task{ID: updatingIndex, Title: "Update index", Error: edit.ErrIndexOutdated.Error()})
+		w.window.AddTask(work.Task{ID: updatingIndex, Title: "task.updateIndex", Error: "task.updateIndex.outdated"})
 	case err == nil:
 		w.window.RemoveTask(updatingIndex)
 	}

@@ -21,14 +21,14 @@ func DefaultActivationPolicy() ActivationPolicy {
 	return ActivationPolicy{Timeout: 30 * time.Second}
 }
 
-// DescribeFailure returns a short UI label for why a plugin failed to start. The error itself is the detail.
+// DescribeFailure returns the key of the sentence that says why a plugin failed to start. The error itself is the detail.
 func DescribeFailure(cause error) string {
 	switch {
 	case errors.Is(cause, manifest.ErrUnsupportedProtocol):
-		return "Unsupported plugin protocol. Update the plugin or Numen"
+		return "health.protocolUnsupported"
 	case errors.Is(cause, transport.ErrHandshakeTimeout):
-		return "Timed out while starting"
+		return "health.startTimedOut"
 	default:
-		return "Failed to start"
+		return "health.startFailed"
 	}
 }

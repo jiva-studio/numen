@@ -92,13 +92,13 @@ func (a *broadcaster[T]) Subscribe() (<-chan T, func()) { return a.inner.Subscri
 const applyingTheme = "apply theme"
 
 // NewThemeWarning returns what records a theme warning as a task of tasks, and takes the task out for an
-// empty message, which says the theme the settings name is found now.
-func NewThemeWarning(tasks *run.Tasks) func(message string) {
-	return func(message string) {
-		if message == "" {
+// empty text, which says the theme the settings name is found now.
+func NewThemeWarning(tasks *run.Tasks) func(text string, params map[string]string) {
+	return func(text string, params map[string]string) {
+		if text == "" {
 			tasks.Remove(applyingTheme)
 			return
 		}
-		tasks.Set(work.Task{ID: applyingTheme, Title: "Apply theme", Error: message})
+		tasks.Set(work.Task{ID: applyingTheme, Title: "task.applyTheme", Error: text, Params: params})
 	}
 }

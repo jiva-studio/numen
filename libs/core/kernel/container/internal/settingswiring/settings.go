@@ -163,20 +163,20 @@ type appearanceWriter func(themedomain.Appearance) error
 
 func (w appearanceWriter) WriteAppearance(selected themedomain.Appearance) error { return w(selected) }
 
-type themeWarnings func(string)
+type themeWarnings func(text string, params map[string]string)
 
-func (w themeWarnings) WarnTheme(text string) {
+func (w themeWarnings) WarnTheme(text string, params map[string]string) {
 	if w != nil {
-		w(text)
+		w(text, params)
 	}
 }
 
-func CreateThemeService(c Parts, interfaceScale, textScale float64, say func(string)) (*theme.Service, error) {
+func CreateThemeService(c Parts, interfaceScale, textScale float64, warn func(text string, params map[string]string)) (*theme.Service, error) {
 	files, err := openThemeFiles(c)
 	sources := getThemeSources(c, files)
 	read := appearanceReader(settingsusecase.NewReadAppearance(newUncheckedReader(CreateSettingsStore(c))).Execute)
 	write := appearanceWriter(settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, OpenWriteSettings(c)).Execute)
-	warnings := themeWarnings(say)
+	warnings := themeWarnings(warn)
 	sizes := themeusecase.NewScales(interfaceScale, textScale)
 	declaration := c.SettingsFiles.GetDeclaration()
 	return theme.NewService(
