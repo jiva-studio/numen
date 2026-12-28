@@ -19,8 +19,8 @@ func GetEnglishText(text string, params map[string]string) string {
 	return text
 }
 
-// FindSentence returns the sentence of the key in the locale file, each {name} replaced by its param, and
-// whether the file has the key.
+// FindSentence replaces only plain {name} parameters: a plural, a select or a date stays as it is written in the
+// file. A file that is not valid JSON has no key.
 func FindSentence(file, key string, params map[string]string) (string, bool) {
 	var sentences map[string]string
 	if err := json.Unmarshal([]byte(file), &sentences); err != nil {

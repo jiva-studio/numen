@@ -20,7 +20,7 @@ func TestOnlyAnEndedContextOrATimeoutIsAFailureOfTheCaller(t *testing.T) {
 	}
 }
 
-func TestATimedOutConfigureSaysTheSecondsOfConfigureTimeout(t *testing.T) {
+func TestTheErrorOfATimedOutConfigureHasTheSecondsOfConfigureTimeout(t *testing.T) {
 	want := fmt.Sprintf("configure plugin %s: Did not take its settings within %d seconds", orchardPlugin, int(ConfigureTimeout.Seconds()))
 
 	late := newRefusedError(orchardPlugin, connect.NewError(connect.CodeDeadlineExceeded, errors.New("context deadline exceeded")), false)
