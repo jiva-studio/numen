@@ -54,31 +54,6 @@ func PutBlob(ctx context.Context, httpClient *http.Client, url string, body []by
 	return checkTransferStatus("upload a blob", response)
 }
 
-// GetBlob downloads the body from a presigned URL with one GET, with no bearer and no protocol version. It
-// refuses a body larger than syncprotocol.MaxBlobSize.
-func GetBlob(ctx context.Context, httpClient *http.Client, url string) (blob []byte, err error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, fmt.Errorf("prepare the download of a blob: %w", err)
-	}
-	response, err := withoutRedirects(httpClient).Do(request)
-	if err != nil {
-		return nil, fmt.Errorf("download a blob: %w", redactURL(err))
-	}
-	defer closeBody(response, &err)
-	if err := checkTransferStatus("download a blob", response); err != nil {
-		return nil, err
-	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, syncprotocol.MaxBlobSize+1))
-	if err != nil {
-		return nil, fmt.Errorf("download a blob: %w", redactURL(err))
-	}
-	if len(body) > syncprotocol.MaxBlobSize {
-		return nil, fmt.Errorf("download a blob: the body is larger than %d bytes", syncprotocol.MaxBlobSize)
-	}
-	return body, nil
-}
-
 func checkTransferStatus(operation string, response *http.Response) error {
 	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
 		return describeTransferError(operation, response)

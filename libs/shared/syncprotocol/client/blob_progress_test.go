@@ -137,14 +137,14 @@ func TestGetBlobRange_NoTotalTimeLimitsABodyThatKeepsArriving(t *testing.T) {
 	}
 }
 
-func TestGetBlob_ABodyThatStopsArrivingEndsAfterTheIdleTime(t *testing.T) {
+func TestGetBlobPart_ABodyThatStopsArrivingEndsAfterTheIdleTime(t *testing.T) {
 	t.Parallel()
 	address, stalled := serveByStep(t, 3, nil)
 	timers := &fakeTimers{}
 	client := syncclient.NewBlobHTTPClientWithTimers(address, idle, timers)
 	result := make(chan error, 1)
 	go func() {
-		_, err := syncclient.GetBlob(t.Context(), client, address+"/blob")
+		_, err := syncclient.GetBlobPart(t.Context(), client, address+"/blob", 0, 4*chunk)
 		result <- err
 	}()
 	<-stalled
@@ -254,7 +254,7 @@ func TestBlobClient_EndsAnUploadThatKeepsMovingPastTheDeadlineOfItsSize(t *testi
 	}
 }
 
-func TestPutBlob_AddsTheDrainTimeToTheIdleTimeout(t *testing.T) {
+func TestNewBlobHTTPClient_IdleTimeoutOfAnUploadIncludesDrainTime(t *testing.T) {
 	t.Parallel()
 	const drainTime = 2 * time.Second
 	for _, tc := range []struct {
