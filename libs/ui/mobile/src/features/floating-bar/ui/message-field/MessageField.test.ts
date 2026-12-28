@@ -451,9 +451,9 @@ describe('Clear', () => {
 
   it('drops the text once the field has shrunk', async () => {
     const { field } = await createWideField()
-    await field.get('.cleared-text').trigger('animationend')
+    await field.get('.cleared-text__still').trigger('animationend')
     expect(field.find('.cleared-text').exists()).toBe(true)
-    await field.get('.message-field__box').trigger('animationend')
+    await field.get('.cleared-text__box').trigger('animationend')
     expect(field.find('.cleared-text').exists()).toBe(false)
   })
 })

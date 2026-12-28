@@ -379,12 +379,14 @@ export const FadesTheNewWordsInView: Story = {
   },
 }
 
-/** The number of letters drawn before the first one that is not to be seen yet. */
+/** The number of letters drawn before the first one that still waits to appear. */
 function getVisibleLength(canvas: HTMLElement): number {
   const letters = [...canvas.querySelectorAll('.dictation-preview__line > span > span')]
-  const hidden = letters.findIndex((letter) => getComputedStyle(letter).opacity === '0')
+  const waiting = letters.findIndex((letter) =>
+    letter.getAnimations().some(({ effect }) => (effect?.getComputedTiming().progress ?? 1) === 0),
+  )
   return letters
-    .slice(0, hidden < 0 ? letters.length : hidden)
+    .slice(0, waiting < 0 ? letters.length : waiting)
     .reduce((length, { textContent }) => length + textContent.length, 0)
 }
 
@@ -463,13 +465,24 @@ export const ShrinksWhenItIsCleared: Story = {
   tags: ['behavior'],
   args: { isOpen: true, text: LONG_TEXT },
   play: async ({ canvasElement }) => {
-    const box = getBox(canvasElement)
-    const height = box.clientHeight
+    const height = getBox(canvasElement).clientHeight
     await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Clear' }))
     await expect(getField(canvasElement)).toHaveValue('')
-    await expect(box.clientHeight).toBeGreaterThan(height / 2)
-    await waitFor(() => expect(box.clientHeight).toBeLessThan(height / 2))
-    await waitFor(() => expect(canvasElement.querySelector('.cleared-text')).toBeNull())
+    const cleared = canvasElement.querySelector('.cleared-text__box')!
+    const fades = cleared.getAnimations({ subtree: true })
+    for (const fade of fades) fade.pause()
+    const heights = [0, 0.25, 0.5, 0.75, 1].map((part) => {
+      for (const fade of fades) {
+        fade.currentTime = part * Number(fade.effect!.getComputedTiming().duration)
+      }
+      const { clientY: top } = getPointerPosition(cleared, 0, 0)
+      return getPointerPosition(getBox(canvasElement), 0, 1).clientY - top
+    })
+    await expect(heights[0]).toBeCloseTo(height + 2, 0)
+    await expect(heights.at(-1)).toBeCloseTo(getBox(canvasElement).clientHeight + 2, 0)
+    await expect(heights).toEqual([...new Set(heights)].sort((one, other) => other - one))
+    for (const fade of fades) fade.play()
+    await waitFor(() => expect(cleared).not.toBeInTheDocument())
   },
 }
 
