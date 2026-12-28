@@ -47,7 +47,7 @@ export async function writeSeenAt(
 }
 
 /** Records on this phone that the person dismissed the joined device. */
-export async function writeDismissed(
+export async function writeDismissedDevice(
   { dismissed }: DevicesState,
   preferences: DevicePreferences,
   fingerprint: string,

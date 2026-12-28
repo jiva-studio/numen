@@ -4,7 +4,12 @@
  */
 import { computed } from 'vue'
 import { formatDay, getNow } from '@numen/ui'
-import { writeDismissed, writeSeenAt, type DevicesState, type PhoneDevice } from '@/entities/identity'
+import {
+  writeDismissedDevice,
+  writeSeenAt,
+  type DevicesState,
+  type PhoneDevice,
+} from '@/entities/identity'
 import type { Problem } from '@/features/problems'
 import type { DevicePreferences } from '@/shared/api/devicePreferences'
 import { t } from '@/shared/lib/t'
@@ -46,7 +51,7 @@ export function useJoinedDevices(state: DevicesState, preferences: DevicePrefere
   async function dismissJoined(id: string): Promise<void> {
     const device = devices.value.find((one) => id === getId(one))
     if (!device) return
-    await writeDismissed(state, preferences, device.fingerprint)
+    await writeDismissedDevice(state, preferences, device.fingerprint)
   }
 
   return { joined, markSeen, dismissJoined }
