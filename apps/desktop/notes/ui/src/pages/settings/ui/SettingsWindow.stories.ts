@@ -184,7 +184,7 @@ export const SettingsContributesOfAPlugin: Story = {
     if (!downloads) throw new Error('no group of downloads')
     await expect(within(downloads).getByText('onnxruntime 1.23.0')).toBeVisible()
     await expect(
-      within(downloads).getByText('Linux amd64 8.3 MB, macOS arm64 size unknown'),
+      within(downloads).getByText('Linux amd64 7.9 MB, macOS arm64 size unknown'),
     ).toBeVisible()
     const artifacts = within(panel)
       .getByRole('heading', { level: 3, name: 'Release artifacts' })

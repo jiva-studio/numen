@@ -22,7 +22,7 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const LABELS = { all: 'home.allSources', notes: 'home.notes', files: 'home.files', chats: 'home.chats' } as const
+const LABELS = { all: 'home.allSources', notes: 'home.notes', files: 'home.files', chats: 'chat.chats' } as const
 const segments = computed(() => props.scopes.map((id) => ({ id, text: t(LABELS[id]) })))
 const chats = computed(() =>
   props.scope === 'all' || props.scope === 'chats' ? props.groups?.chats : [],

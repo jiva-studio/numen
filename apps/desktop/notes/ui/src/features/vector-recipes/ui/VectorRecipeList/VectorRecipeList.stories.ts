@@ -33,7 +33,7 @@ export const SeveralRecipes: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(canvas.getByText('In use')).toBeVisible()
-    await expect(canvas.getByText('1,024 dimensions · 400.0 MB')).toBeVisible()
+    await expect(canvas.getByText('1,024 dimensions · 400 MB')).toBeVisible()
     await expect(canvas.getByText('Unnamed source')).toBeVisible()
     await userEvent.click(canvas.getByRole('button', { name: 'Delete the vectors of Wide model' }))
     await expect(onDelete).toHaveBeenCalledWith('wide')

@@ -130,7 +130,7 @@ describe('the downloads and the release artifacts of the Contributes tab', () =>
         rows: [
           {
             text: 'onnxruntime 1.23.0',
-            note: 'Linux amd64 8.3 MB, macOS arm64 size unknown, Windows 950 B',
+            note: 'Linux amd64 7.9 MB, macOS arm64 size unknown, Windows 950 B',
             code: '',
             keys: '',
           },

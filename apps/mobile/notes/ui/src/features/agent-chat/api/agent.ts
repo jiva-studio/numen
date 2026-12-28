@@ -104,7 +104,7 @@ async function getFailureLine(
   const last = failure.failures.at(-1)
   switch (last?.code) {
     case 'rateLimited':
-      return (await readLimitLine()) ?? t('chat.limitReached')
+      return (await readLimitLine()) ?? t('common.limitReached')
     case 'rejectedKey':
       return t('chat.notSignedIn')
     case 'paymentRequired':

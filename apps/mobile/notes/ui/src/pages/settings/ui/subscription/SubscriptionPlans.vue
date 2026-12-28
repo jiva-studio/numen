@@ -9,8 +9,7 @@
  */
 import { computed, shallowRef } from 'vue'
 import { ActionSheet, SegmentedControl, SettingsGroup, ValueRow } from '@numen/mobile-ui'
-import { reportFailure, runInBackground } from '@numen/ui'
-import { formatPlanSize } from '@/entities/subscription'
+import { formatBytes, reportFailure, runInBackground } from '@numen/ui'
 import {
   PurchaseNoticeCard,
   useOfferRefresh,
@@ -79,7 +78,7 @@ function isCurrent(plan: OfferedPlan): boolean {
         v-for="plan in shown"
         :key="plan.id"
         :title="plan.name"
-        :detail="isCurrent(plan) ? t('settings.subscription.currentPlan') : t('settings.subscription.planDetail', { multiple: plan.usageMultiple, size: formatPlanSize(plan.quotaBytes) })"
+        :detail="isCurrent(plan) ? t('settings.subscription.currentPlan') : t('settings.subscription.planDetail', { multiple: plan.usageMultiple, size: formatBytes(plan.quotaBytes) })"
         :value="plan.price"
         :value-detail="plan.isYearly ? t('settings.subscription.perYear') : t('settings.subscription.perMonth')"
         :is-static="isCurrent(plan)"
@@ -99,7 +98,7 @@ function isCurrent(plan: OfferedPlan): boolean {
       t('settings.subscription.autoRenew', { price: asked.price, period: asked.isYearly ? 'year' : 'month' })
     "
     :items="[]"
-    :cancel-label="t('settings.cancel')"
+    :cancel-label="t('common.cancel')"
     :done-label="isChange ? t('settings.subscription.switchTo', { name: askedName }) : t('settings.subscription.subscribe')"
     @done="onSubscribe"
     @update:open="asked = null"

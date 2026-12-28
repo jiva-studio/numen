@@ -4,14 +4,14 @@
  * The screen renders these rows and decides nothing, so a test can query what a
  * window on a vault, or on none, presents to the user.
  */
-import { getKeyChord } from '@numen/ui'
+import { formatBytes, getKeyChord } from '@numen/ui'
 import {
   getCommandKeyChord,
   type CloudVaultRow,
   type VaultRow,
   type WelcomeAction,
 } from '@numen/workbench'
-import { formatVaultSize, getCloudRowId, type CloudVault, type VaultList } from '@/entities/vault'
+import { getCloudRowId, type CloudVault, type VaultList } from '@/entities/vault'
 import { createRowKeys, COMMAND, COMMANDS_ROW } from '@/shared/model/command'
 import { t } from '@/shared/lib/t'
 
@@ -85,5 +85,5 @@ export const createCloudRows = (cloud: readonly CloudVault[]): readonly CloudVau
   cloud.map((one) => ({
     id: getCloudRowId(one.remoteId),
     name: one.name,
-    detail: formatVaultSize(one.sizeBytes),
+    detail: formatBytes(one.sizeBytes),
   }))

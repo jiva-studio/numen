@@ -55,10 +55,10 @@ export const FOOT_ACTIONS: Readonly<Partial<Record<string, readonly FootAction[]
     {
       id: 'new-vault',
       get label() {
-        return t('settings.sync.newVault')
+        return t('vaults.newVault')
       },
       get text() {
-        return t('settings.sync.newVault')
+        return t('vaults.newVault')
       },
       icon: markRaw(Plus),
     },
@@ -74,10 +74,10 @@ export const SCAN_AGAIN: readonly FootAction[] = [
   {
     id: 'scan-again',
     get label() {
-      return t('settings.tryAgain')
+      return t('common.tryAgain')
     },
     get text() {
-      return t('settings.tryAgain')
+      return t('common.tryAgain')
     },
     tone: 'positive',
   },

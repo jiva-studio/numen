@@ -52,8 +52,8 @@ describe('getRows', () => {
     expect(valueOf(BASE, 'kind-pdf')).toBe('7,000 chunks · 9 files')
     expect(valueOf(BASE, 'dimensions')).toBe('1,024 dimensions')
     expect(valueOf(BASE, 'speed')).toBe('18.5 per second')
-    expect(valueOf(BASE, 'database')).toBe('70.0 MB')
-    expect(valueOf(BASE, 'vector-size')).toBe('50.0 MB')
+    expect(valueOf(BASE, 'database')).toBe('70 MB')
+    expect(valueOf(BASE, 'vector-size')).toBe('50 MB')
   })
 
   it('hides a kind that holds no source and no chunk', () => {

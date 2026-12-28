@@ -27,7 +27,7 @@ export function useIdentityRestore(
       return undefined
     }
     if (started.value === 'invalidWords') {
-      problem.value = t('identityRestore.invalidWords')
+      problem.value = t('identity.failures.invalidWords')
       return undefined
     }
     const found = await api.getIdentity()

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  formatSize,
   getOfferLine,
   getOfferName,
   getPlanLine,
@@ -35,42 +34,6 @@ const BASIC = {
   period: 'month' as const,
 }
 const BASIC_YEARLY = { ...BASIC, id: 'basic-yearly', priceCents: 4800, period: 'year' as const }
-
-describe('formatSize', () => {
-  it('shows whole gibibytes as GB', () => {
-    expect(formatSize(10 * GIB)).toBe('10 GB')
-    expect(formatSize(250 * GIB)).toBe('250 GB')
-  })
-
-  it('shows one decimal for a part of a GB', () => {
-    expect(formatSize(1.5 * GIB)).toBe('1.5 GB')
-  })
-
-  it('shows 0 GB for no bytes', () => {
-    expect(formatSize(0)).toBe('0 GB')
-  })
-
-  it('shows exactly 1 GB as GB', () => {
-    expect(formatSize(GIB)).toBe('1 GB')
-  })
-
-  it('shows a size below 0.05 GB as MB', () => {
-    expect(formatSize(25 * 2 ** 20)).toBe('25 MB')
-    expect(formatSize(1.5 * 2 ** 20)).toBe('1.5 MB')
-  })
-
-  it('shows a size from 0.05 GB as GB', () => {
-    expect(formatSize(0.5 * GIB)).toBe('0.5 GB')
-  })
-
-  it('shows a size below 1 MB as KB', () => {
-    expect(formatSize(512 * 2 ** 10)).toBe('512 KB')
-  })
-
-  it('shows a size that rounds up to 1024 KB as 1 MB', () => {
-    expect(formatSize(2 ** 20 - 1)).toBe('1 MB')
-  })
-})
 
 describe('getPlanLine', () => {
   it('leaves out Numen in front of the name', () => {

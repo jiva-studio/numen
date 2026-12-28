@@ -174,7 +174,7 @@ function hasContent(one: Section): boolean {
     <template #chrome>
       <PageFoot
         v-if="!boughtPlan"
-        :back-label="t('settings.back')"
+        :back-label="t('common.back')"
         :actions="footActions"
         @back="stack.back"
         @act="onFootAct"

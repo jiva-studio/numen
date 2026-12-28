@@ -35,7 +35,7 @@ const SEED = 7
     <FloatingButton
       class="subscription-thanks__button"
       tone="accent"
-      :text="t('thanks.done')"
+      :text="t('common.done')"
       @click="emit('close')"
     />
     <ConfettiLayer :flight="FLIGHT" :seed="SEED" />

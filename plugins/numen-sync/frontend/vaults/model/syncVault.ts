@@ -1,6 +1,6 @@
 import type { SelectOptionOptions } from '@numen/plugin-sdk'
+import { formatBytes } from '@numen/ui'
 import type { RemoteVault, VaultsClient } from '../api/vaults'
-import { formatCloudSize } from '../lib/cloudSize'
 import { t } from '../../lib/t'
 
 export const SEND_AS_NEW = 'send'
@@ -68,7 +68,7 @@ export const getSyncChoice = (
     ...cloud.map((one) => ({
       value: one.remoteId,
       get title() {
-        return t('sync.useCloudVault', { name: one.name, size: formatCloudSize(one.sizeBytes) })
+        return t('sync.useCloudVault', { name: one.name, size: formatBytes(one.sizeBytes) })
       },
       icon: 'cloud-download',
     })),

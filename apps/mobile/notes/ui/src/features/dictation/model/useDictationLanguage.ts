@@ -35,7 +35,7 @@ export function useDictationLanguage(preferences: DevicePreferences = createDevi
       error.value = ''
       return asValue(undefined)
     } catch {
-      return asFailure(t('dictation.languageNotStored'))
+      return asFailure(t('common.notStored'))
     } finally {
       isBusy.value = false
     }

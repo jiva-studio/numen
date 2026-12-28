@@ -21,12 +21,12 @@ function onEdit(): void {
 </script>
 
 <template>
-  <FloatingButton :label="t('home.back')" data-testid="back" @click="onBack">
+  <FloatingButton :label="t('common.back')" data-testid="back" @click="onBack">
     <ChevronLeft :size="22" aria-hidden="true" />
   </FloatingButton>
   <FloatingButton
     v-if="isNote"
-    :label="isEditing ? t('home.done') : t('home.edit')"
+    :label="isEditing ? t('common.done') : t('home.edit')"
     data-testid="edit"
     @click="onEdit"
   >

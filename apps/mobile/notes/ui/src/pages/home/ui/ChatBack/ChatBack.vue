@@ -8,7 +8,7 @@ import { t } from '@/shared/lib/t'
   <button
     type="button"
     class="chat-back field-back-numen"
-    :aria-label="t('home.back')"
+    :aria-label="t('common.back')"
     data-testid="back"
   >
     <ChevronLeft :size="22" aria-hidden="true" />

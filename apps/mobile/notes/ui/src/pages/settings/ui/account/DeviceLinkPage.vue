@@ -87,7 +87,7 @@ function onScanned(text: string): void {
       :open="phase === 'confirmAccount'"
       :title="t('deviceLink.joinQuestion', { account: shown?.accountFingerprint ?? '' })"
       :items="[]"
-      :cancel-label="t('settings.cancel')"
+      :cancel-label="t('common.cancel')"
       :done-label="t('deviceLink.join')"
       @done="onAnswer(true)"
       @cancel="onAnswer(false)"

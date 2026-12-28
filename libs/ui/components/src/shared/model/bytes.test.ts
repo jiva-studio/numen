@@ -10,9 +10,14 @@ describe('formatBytes', () => {
   it('uses the largest unit that keeps the figure at one or more', () => {
     expect(formatBytes(0)).toBe('0 B')
     expect(formatBytes(1023)).toBe('1,023 B')
-    expect(formatBytes(1024)).toBe('1.0 KB')
-    expect(formatBytes(73400320)).toBe('70.0 MB')
-    expect(formatBytes(5 * 1024 ** 3)).toBe('5.0 GB')
+    expect(formatBytes(1024)).toBe('1 KB')
+    expect(formatBytes(73400320)).toBe('70 MB')
+    expect(formatBytes(5 * 1024 ** 3)).toBe('5 GB')
+    expect(formatBytes(1.5 * 1024 ** 3)).toBe('1.5 GB')
+  })
+
+  it('writes a figure that rounds up to 1024 in the next unit', () => {
+    expect(formatBytes(1024 ** 2 - 1)).toBe('1 MB')
   })
 
   it('is written in Russian', () => {

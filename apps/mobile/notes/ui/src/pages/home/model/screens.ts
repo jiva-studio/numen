@@ -36,7 +36,7 @@ export const VIEWS = [
   {
     id: 'chats',
     get label() {
-      return t('home.chats')
+      return t('chat.chats')
     },
     icon: MessagesSquare,
   },

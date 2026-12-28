@@ -101,7 +101,7 @@ export function useRecoveryWords(
     if (isBusy.value) return false
     const answers = check.readRightAnswers(shown.value)
     if (answers === undefined) {
-      notice.value = { text: t('recoveryWords.wrongWords'), isProblem: true }
+      notice.value = { text: t('identity.failures.invalidWords'), isProblem: true }
       return false
     }
     isBusy.value = true

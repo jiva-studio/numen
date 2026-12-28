@@ -1,4 +1,5 @@
-import { formatPlanSize, type SubscriptionPlan } from '@/entities/subscription'
+import { formatBytes } from '@numen/ui'
+import type { SubscriptionPlan } from '@/entities/subscription'
 import { t } from '@/shared/lib/t'
 
 /** The plan the thanks name, and what it gives. */
@@ -20,7 +21,7 @@ export function getPlanNotes(plan: BoughtPlan): readonly PlanNote[] {
     { id: 'devices', text: t('thanks.allDevices'), relation: 'parent', x: 64, y: 6 },
     { id: 'agent', text: t('thanks.numenAgent'), relation: 'jump', x: 20, y: 23 },
     { id: 'dictation', text: t('thanks.dictation'), relation: 'sibling', x: 82, y: 73 },
-    { id: 'storage', text: formatPlanSize(plan.quotaBytes), relation: 'child', x: hasUsage ? 20 : 45, y: 81 },
+    { id: 'storage', text: formatBytes(plan.quotaBytes), relation: 'child', x: hasUsage ? 20 : 45, y: 81 },
     ...(hasUsage
       ? [{ id: 'usage', text: t('thanks.usage', { multiple: plan.usageMultiple }), relation: 'child', x: 51, y: 95 } as const]
       : []),

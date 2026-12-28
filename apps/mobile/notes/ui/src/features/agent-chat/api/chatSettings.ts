@@ -3,9 +3,9 @@ import { asFailure, asValue, type Result } from '@numen/result'
 import type { Vault, VaultApi } from '@/entities/vault'
 import type { SettingsClients } from '@/shared/api/clients'
 import { formatCallClause } from '@/shared/api/errors'
+import { getFailureText } from '@/shared/api/getFailureText'
 import type { PluginCaller } from '@/shared/api/pluginService'
 import { createChatHistoryApi } from './history'
-import { translateFailure } from './translateFailure'
 
 const PAGE_SIZE = 100
 
@@ -29,7 +29,8 @@ export function createChatSettingsApi({ plugins, service, vaults, data }: ChatSe
   const retention = chathistory.createRetentionClient({
     async call(method, request) {
       const answer = await plugins.call(service, method, request)
-      return answer.ok ? answer : asFailure(translateFailure(service, answer.error))
+      if (answer.ok) return answer
+      return asFailure({ code: answer.error.code, message: getFailureText(service, answer.error) })
     },
   })
 

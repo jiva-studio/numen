@@ -33,7 +33,7 @@ export function useTabTransition(preferences: DevicePreferences = createDevicePr
       error.value = ''
       return asValue(undefined)
     } catch {
-      return asFailure(t('tabTransition.notStored'))
+      return asFailure(t('common.notStored'))
     } finally {
       isBusy.value = false
     }

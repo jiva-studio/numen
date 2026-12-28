@@ -1,6 +1,6 @@
+import { formatBytes } from '@numen/ui'
 import { computed, ref, type Ref } from 'vue'
 import {
-  formatSize,
   getEndedPlanLine,
   getPlanLine,
   getSubscriptionView,
@@ -55,7 +55,7 @@ export function useSubscriptionSummary(
   })
   const planLine = computed(() => {
     if (plan.value === '') return ''
-    if (knownPlan.value === undefined) return formatSize(quotaBytes.value)
+    if (knownPlan.value === undefined) return formatBytes(quotaBytes.value)
     return getPlanLine(
       { ...knownPlan.value, quotaBytes: quotaBytes.value },
       isInGooglePlay(account),

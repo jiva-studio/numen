@@ -17,7 +17,7 @@ const emit = defineEmits<{ scanned: [text: string] }>()
 const scannerWords = computed(() => ({
   starting: t('deviceLink.cameraStarting'),
   cameraName: t('deviceLink.cameraName'),
-  rejectedCode: t('deviceLink.rejectedCode'),
+  rejectedCode: t('identity.failures.linkTextInvalid'),
   camera: {
     denied: t('deviceLink.cameraDenied'),
     missing: t('deviceLink.cameraMissing'),

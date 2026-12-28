@@ -183,7 +183,7 @@ describe('the command "Sync this vault"', () => {
       title: 'Sync “Work”',
       options: [
         { value: 'aa11', title: 'Use “Work” from the cloud (2 KB)', icon: 'cloud-download' },
-        { value: 'bb22', title: 'Use “Journal” from the cloud (0 MB)', icon: 'cloud-download' },
+        { value: 'bb22', title: 'Use “Journal” from the cloud (0 B)', icon: 'cloud-download' },
         { value: 'send', title: 'Send as a new vault', icon: 'cloud-upload' },
       ],
     })

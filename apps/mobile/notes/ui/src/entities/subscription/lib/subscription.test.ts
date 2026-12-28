@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLanguage } from '@numen/ui'
-import { formatPlanSize, formatSubscriptionDate, readChoice, readPlans, readSubscription, type ServedSubscription } from './subscription'
+import { formatSubscriptionDate, readChoice, readPlans, readSubscription, type ServedSubscription } from './subscription'
 
 const GB = 2 ** 30
 
@@ -20,18 +20,16 @@ afterEach(() => {
   setLanguage('en')
 })
 
-describe('the date and the size of a subscription', () => {
-  it('are written in the language of the application', () => {
+describe('the date of a subscription', () => {
+  it('is written in the language of the application', () => {
     expect(formatSubscriptionDate('2027-03-12T12:00:00Z')).toBe('12/03/2027')
-    expect(formatPlanSize(12.4 * GB)).toBe('12.4 GB')
 
     setLanguage('ru')
 
     expect(formatSubscriptionDate('2027-03-12T12:00:00Z')).toBe('12.03.2027')
-    expect(formatPlanSize(12.4 * GB)).toBe('12,4 ГБ')
   })
 
-  it('leave out a date that was not read', () => {
+  it('is left out when it was not read', () => {
     expect(formatSubscriptionDate('')).toBe('')
   })
 })

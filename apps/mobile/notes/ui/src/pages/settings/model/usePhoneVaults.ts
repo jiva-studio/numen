@@ -82,7 +82,7 @@ export function usePhoneVaults(
   async function create(name: string): Promise<void> {
     const made = await apis.vaults.createVault(name)
     if (made.ok) await connectVault(made.value)
-    else reportFailed(t('settings.sync.vaultNotCreated'), made.error)
+    else reportFailed(t('vaults.notCreated'), made.error)
   }
 
   async function removeFromPhone(vault: PhoneVaultRow): Promise<void> {

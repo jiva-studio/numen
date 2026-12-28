@@ -1,4 +1,4 @@
-import { getLanguage } from '@numen/ui'
+import { formatBytes, getLanguage } from '@numen/ui'
 import { t } from '../../lib/t'
 
 export type SubscriptionPhase = 'none' | 'active' | 'grace' | 'readOnly' | 'deleted'
@@ -183,29 +183,9 @@ export interface PlanSize {
   readonly period: BillingPeriod
 }
 
-const BYTES_IN_KB = 2 ** 10
-const BYTES_IN_MB = 2 ** 20
-const KB_IN_MB = BYTES_IN_MB / BYTES_IN_KB
-const BYTES_IN_GB = 2 ** 30
-const MIN_BYTES_IN_GB = 0.05 * BYTES_IN_GB
 const CENTS_IN_UNIT = 100
 const MONTHS_IN_YEAR = 12
 const CURRENCY_SYMBOLS: Readonly<Record<string, string>> = { USD: '$', EUR: '€', GBP: '£' }
-
-const roundFigure = (bytes: number, unit: number): number => Number((bytes / unit).toFixed(1))
-
-/**
- * The size in GB, where 1 GB is 2^30 bytes, such as "10 GB" or "1.5 GB"; below 0.05 GB it is in MB, such as
- * "25 MB", and below 1 MB in KB.
- */
-export function formatSize(bytes: number): string {
-  const kilobytes = roundFigure(bytes, BYTES_IN_KB)
-  if (bytes > 0 && kilobytes < KB_IN_MB) return t('size.kilobytes', { size: kilobytes })
-  if (bytes > 0 && bytes < MIN_BYTES_IN_GB) {
-    return t('size.megabytes', { size: roundFigure(bytes, BYTES_IN_MB) })
-  }
-  return t('size.gigabytes', { size: roundFigure(bytes, BYTES_IN_GB) })
-}
 
 function formatPrice(cents: number, currency: string): string {
   if (cents === 0) return ''
@@ -234,7 +214,7 @@ export function getPlanOffer(plan: PlanSize): PlanOffer {
     id: plan.id,
     period: plan.period,
     name: getPlanTitle(plan.name),
-    size: formatSize(plan.quotaBytes),
+    size: formatBytes(plan.quotaBytes),
     price: formatPrice(getMonthCents(plan), plan.currency),
     periodPrice: formatPrice(plan.priceCents, plan.currency),
   }
@@ -276,7 +256,7 @@ export function getSavingText(plans: readonly PlanSize[]): string {
 
 /** The space in use against the quota, such as "2 GB of 100 GB". It may be above the quota. */
 export function getUsageText(usedBytes: number, quotaBytes: number): string {
-  return t('storage.usage', { used: formatSize(usedBytes), total: formatSize(quotaBytes) })
+  return t('storage.usage', { used: formatBytes(usedBytes), total: formatBytes(quotaBytes) })
 }
 
 /** The share of the quota in use as a whole percent from 0 to 100; 100 where the space in use is above the quota. */

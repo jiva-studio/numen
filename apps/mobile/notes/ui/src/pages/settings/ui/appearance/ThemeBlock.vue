@@ -46,7 +46,7 @@ function onChoose(id: string): void {
     :title="t('settings.appearance.darkMode')"
     :items="items"
     :current="mode"
-    :cancel-label="t('settings.cancel')"
+    :cancel-label="t('common.cancel')"
     @act="onChoose"
   />
 </template>

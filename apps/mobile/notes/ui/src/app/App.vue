@@ -166,7 +166,7 @@ function getLevel(): number {
       v-else-if="startError"
       :title="t('appStart.notStarted')"
       :text="startError"
-      :action-label="t('appStart.tryAgain')"
+      :action-label="t('common.tryAgain')"
       :is-busy="isStarting"
       data-testid="error"
       @act="retry"

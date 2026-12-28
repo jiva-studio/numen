@@ -6,9 +6,9 @@
  * Nothing here makes decisions or calls the application: `palette.ts` holds the
  * steps and does that.
  */
-import { splitLeadingEmoji } from '@numen/ui'
+import { formatBytes, splitLeadingEmoji } from '@numen/ui'
 import type { PaletteGroup, PaletteItem } from '@numen/workbench'
-import { formatVaultSize, getCloudRowId, type CloudVault, type Vault } from '@/entities/vault'
+import { getCloudRowId, type CloudVault, type Vault } from '@/entities/vault'
 import { getPrompt, type PendingStep } from '../../lib/step/step'
 import type { StepRow } from '../../types'
 import { t } from '@/shared/lib/t'
@@ -294,7 +294,7 @@ function createCloudGroup(
     .map((one) => ({
       id: getCloudRowId(one.remoteId),
       title: one.name,
-      detail: formatVaultSize(one.sizeBytes),
+      detail: formatBytes(one.sizeBytes),
       actions: [{ id: step.command.id, text: step.command.text }],
     }))
   return items.length === 0 ? null : { id: 'cloud', title: t('palette.cloudGroup'), items }

@@ -27,7 +27,7 @@ async function getFailureLine(
   if (failure.error === 'noConnection') return t('dictation.noConnection')
   switch (failure.failures.at(-1)?.code) {
     case 'rateLimited':
-      return (await readLimitLine()) ?? t('dictation.limitReached')
+      return (await readLimitLine()) ?? t('common.limitReached')
     case 'rejectedKey':
     case 'paymentRequired':
     case 'unavailable':

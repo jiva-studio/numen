@@ -67,7 +67,7 @@ function onDelete(): void {
     :detail="t('settings.chats.allVaults')"
     :items="periods"
     :current="choice"
-    :cancel-label="t('settings.cancel')"
+    :cancel-label="t('common.cancel')"
     @act="onChoose"
   />
   <ActionSheet
@@ -78,7 +78,7 @@ function onDelete(): void {
     :items="[]"
     :done-label="t('settings.chats.apply')"
     done-tone="alarm"
-    :cancel-label="t('settings.cancel')"
+    :cancel-label="t('common.cancel')"
     @cancel="onKeepPeriod"
     @done="onApply"
   />
@@ -88,9 +88,9 @@ function onDelete(): void {
     :title="t('settings.chats.deleteData')"
     :detail="t('settings.chats.deleteQuestion', { name: asked.vault.name, count: asked.count })"
     :items="[]"
-    :done-label="t('settings.delete')"
+    :done-label="t('common.delete')"
     done-tone="alarm"
-    :cancel-label="t('settings.cancel')"
+    :cancel-label="t('common.cancel')"
     @cancel="onKeepChats"
     @done="onDelete"
   />

@@ -85,7 +85,7 @@ function onCreate(): void {
       <NewNoteRow class="search-create" :title="newTitle" @create="onCreate" />
     </div>
     <p v-if="!isSearchPending && !hasRows && !showCreate" class="search-results__none">
-      {{ t('home.noMatch') }}
+      {{ t('common.noMatches') }}
     </p>
   </SearchGroups>
 </template>

@@ -20,7 +20,7 @@ const props = defineProps<{ sync: SyncState; vaults: PhoneVaults; hasNoIdentity:
 /* --------------------------------- State ---------------------------------- */
 const phoneAsked = shallowRef<PhoneVaultRow | null>(null)
 const cloudAsked = shallowRef<RemoteVault | null>(null)
-const newName = ref(t('settings.sync.vaultName'))
+const newName = ref(t('vaults.newVaultName'))
 const { isNaming } = props.vaults
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -41,7 +41,7 @@ function onCloudDone(vault: RemoteVault): void {
 }
 
 function onNaming(isOpen: boolean): void {
-  if (isOpen) newName.value = t('settings.sync.vaultName')
+  if (isOpen) newName.value = t('vaults.newVaultName')
   isNaming.value = isOpen
 }
 
@@ -71,7 +71,7 @@ function onCreate(): void {
         v-for="vault in vaults.cloud.value"
         :key="vault.remoteId"
         :title="vault.name"
-        :detail="t('settings.sync.notOnPhone')"
+        :detail="t('vaults.notOnPhone')"
         data-testid="remote-vault"
         :data-vault-name="vault.name"
         @open="cloudAsked = vault"
@@ -86,8 +86,8 @@ function onCreate(): void {
     :title="phoneAsked.name"
     :detail="phoneAsked.detail"
     :items="[]"
-    :cancel-label="t('settings.cancel')"
-    :done-label="phoneAsked.isSynced ? t('settings.sync.removeFromPhone') : t('settings.sync.turnOnSync')"
+    :cancel-label="t('common.cancel')"
+    :done-label="phoneAsked.isSynced ? t('settings.sync.removeFromPhone') : t('vaults.turnOnSync')"
     :done-tone="phoneAsked.isSynced ? 'alarm' : undefined"
     @update:open="phoneAsked = null"
     @done="onPhoneDone(phoneAsked)"
@@ -96,18 +96,18 @@ function onCreate(): void {
     v-if="cloudAsked"
     open
     :title="cloudAsked.name"
-    :detail="t('settings.sync.notOnPhone')"
+    :detail="t('vaults.notOnPhone')"
     :items="[]"
-    :cancel-label="t('settings.cancel')"
-    :done-label="t('settings.sync.turnOnSync')"
+    :cancel-label="t('common.cancel')"
+    :done-label="t('vaults.turnOnSync')"
     @update:open="cloudAsked = null"
     @done="onCloudDone(cloudAsked)"
   />
   <ActionSheet
     :open="isNaming"
-    :title="t('settings.sync.newVault')"
+    :title="t('vaults.newVault')"
     :items="[]"
-    :cancel-label="t('settings.cancel')"
+    :cancel-label="t('common.cancel')"
     :done-label="t('settings.create')"
     @update:open="onNaming"
     @done="onCreate"

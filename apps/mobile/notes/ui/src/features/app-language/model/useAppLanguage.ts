@@ -35,7 +35,7 @@ export function useAppLanguage(preferences: DevicePreferences = createDevicePref
       error.value = ''
       return asValue(undefined)
     } catch {
-      return asFailure(t('appLanguage.notStored'))
+      return asFailure(t('common.notStored'))
     } finally {
       isBusy.value = false
     }

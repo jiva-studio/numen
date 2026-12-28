@@ -107,7 +107,7 @@ function getMeta(file: VaultFile): string {
     >
       <template #icon><Inbox /></template>
     </EmptyState>
-    <EmptyState v-else-if="isNoMatch" :title="t('home.noMatch')" data-testid="notes-no-match" />
+    <EmptyState v-else-if="isNoMatch" :title="t('common.noMatches')" data-testid="notes-no-match" />
     <section v-if="recentFiles.length > 0" class="notes-view__section" :aria-label="t('home.recent')">
       <h2 class="notes-view__heading">{{ t('home.recent') }}</h2>
       <FileRow

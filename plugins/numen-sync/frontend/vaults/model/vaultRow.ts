@@ -1,5 +1,5 @@
+import { formatBytes } from '@numen/ui'
 import type { PausedDeletions, RemoteVault, SyncPhase, Vault } from '../api/vaults'
-import { formatCloudSize } from '../lib/cloudSize'
 import { formatLastSync } from '../lib/lastSync'
 import { t } from '../../lib/t'
 
@@ -38,8 +38,7 @@ const getPausedQualifier = (paused: PausedDeletions | null | undefined): string 
     : t('vaults.removedHere', files)
 }
 
-const getSizeFact = (bytes: number): string =>
-  t('vaults.sizeInCloud', { size: formatCloudSize(bytes) })
+const getSizeFact = (bytes: number): string => t('vaults.sizeInCloud', { size: formatBytes(bytes) })
 
 const getCloudFacts = (cloud: readonly RemoteVault[], vault: Vault): readonly string[] => {
   const one = cloud.find((each) => each.remoteId === vault.remoteId)
@@ -100,8 +99,8 @@ const getTransferDetail = (vault: Vault): RowDetail => {
   const total = getDownloadTotal(vault)
   return {
     qualifier: t('vaults.progress', {
-      synced: formatCloudSize(synced),
-      total: formatCloudSize(total),
+      synced: formatBytes(synced),
+      total: formatBytes(total),
     }),
     facts: [],
     isTransferring: true,

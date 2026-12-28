@@ -17,7 +17,7 @@ describe('getRecipeRows', () => {
       { recipe: 'a', name: 'Alpha model', width: 1024, size: 419_430_400, isCurrent: false },
     ])
 
-    expect(row?.detail).toBe('1,024 dimensions · 400.0 MB')
+    expect(row?.detail).toBe('1,024 dimensions · 400 MB')
   })
 
   it('names a recipe kept before names were recorded', () => {

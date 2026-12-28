@@ -219,7 +219,7 @@ function onWrite(name: string, value: SettingValue): void {
     :title="t('settings.appearance.language')"
     :items="appLanguages"
     :current="appLanguage.choice.value"
-    :cancel-label="t('settings.cancel')"
+    :cancel-label="t('common.cancel')"
     @act="onChooseAppLanguage"
   />
   <ActionSheet
@@ -228,7 +228,7 @@ function onWrite(name: string, value: SettingValue): void {
     :detail="t('settings.appearance.tabTransitionDetail')"
     :items="transitions"
     :current="tabTransition.isSimple.value ? 'simple' : 'standard'"
-    :cancel-label="t('settings.cancel')"
+    :cancel-label="t('common.cancel')"
     @act="onChooseTransition"
   />
 </template>

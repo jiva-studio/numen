@@ -17,7 +17,7 @@ const emit = defineEmits<{ close: [] }>()
     :title="t(`purchase.${notice.reason}.title`)"
     :detail="notice.message || t(`purchase.${notice.reason}.text`)"
     :items="[]"
-    :cancel-label="t('purchase.ok')"
+    :cancel-label="t('common.ok')"
     @update:open="emit('close')"
   />
 </template>

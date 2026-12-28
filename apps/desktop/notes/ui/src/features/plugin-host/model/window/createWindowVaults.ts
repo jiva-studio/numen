@@ -1,7 +1,8 @@
 import { computed, watch, type Ref } from 'vue'
 import type { VaultsHost, VaultsState } from '@numen/plugin-host'
+import { formatBytes } from '@numen/ui'
 import type { VaultRef } from '@/shared/model/command'
-import { formatVaultSize, getCloudRowId, type CloudVault, type VaultList } from '@/entities/vault'
+import { getCloudRowId, type CloudVault, type VaultList } from '@/entities/vault'
 
 interface WindowVaultsDeps {
   readonly vaultList: Readonly<Ref<VaultList>>
@@ -17,7 +18,7 @@ export function createWindowVaults(deps: WindowVaultsDeps): VaultsHost {
     const cloud = (deps.cloud?.value ?? []).map((one) => ({
       id: getCloudRowId(one.remoteId),
       name: one.name,
-      detail: formatVaultSize(one.sizeBytes),
+      detail: formatBytes(one.sizeBytes),
     }))
     return {
       vaults: listed.map(({ id, name }) => ({ id, name })),

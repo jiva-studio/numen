@@ -79,7 +79,7 @@ const answerStep = computed(() => {
 })
 const answerButtons = computed(() => {
   const buttons = getActionButtons(props.answer?.actions ?? [])
-  return buttons.length > 0 ? [...buttons, { id: 'ok', text: t('chat.ok'), isMain: true }] : []
+  return buttons.length > 0 ? [...buttons, { id: 'ok', text: t('common.ok'), isMain: true }] : []
 })
 const answerLinks = computed(() => getReplyLinkPieces(props.answer?.text ?? '', props.files))
 

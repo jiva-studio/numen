@@ -7,7 +7,6 @@ export { useVaults } from './model/useVaults'
 export { isVaultSwapped, readShownVault, useShownVault } from './model/useShownVault'
 export {
   findCloudRemoteId,
-  formatVaultSize,
   getCloudRowId,
   type CloudVault,
 } from './lib/cloudVault'

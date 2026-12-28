@@ -72,7 +72,7 @@ function onRename(): void {
     :items="sorts"
     :current="archive.catalogue.order.value.sort"
     :foot-actions="footActions"
-    :cancel-label="t('chat.cancel')"
+    :cancel-label="t('common.cancel')"
     @act="onSort"
     @foot="emit('settings')"
   />
@@ -81,7 +81,7 @@ function onRename(): void {
     open
     :title="row.title"
     :items="items"
-    :cancel-label="t('chat.cancel')"
+    :cancel-label="t('common.cancel')"
     @act="onAct"
     @cancel="emit('close')"
   />
@@ -90,7 +90,7 @@ function onRename(): void {
     open
     :title="row.title"
     :items="[]"
-    :cancel-label="t('chat.cancel')"
+    :cancel-label="t('common.cancel')"
     :done-label="t('chat.rename')"
     @done="onRename"
     @cancel="emit('close')"

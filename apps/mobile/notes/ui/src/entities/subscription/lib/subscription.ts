@@ -3,7 +3,6 @@
  * the state of the subscription with its date.
  */
 import { getDateLocale } from '@numen/ui'
-import { t } from '@/shared/lib/t'
 
 /**
  * A plan Numen Account sells, for one period: its id, its name, its storage, and its usage as a multiple of the
@@ -86,17 +85,7 @@ export interface ServedSubscription {
   readonly isPaymentFailed?: boolean | undefined
 }
 
-const BYTES_IN_GB = 2 ** 30
-const BYTES_IN_MB = 2 ** 20
 const SELLER_PREFIX = /^Numen /
-
-/** A size in GB, where 1 GB is 2^30 bytes, and in MB below 0.05 GB. */
-export function formatPlanSize(bytes: number): string {
-  if (bytes > 0 && bytes < 0.05 * BYTES_IN_GB) {
-    return t('subscription.megabytes', { size: Number((bytes / BYTES_IN_MB).toFixed(1)) })
-  }
-  return t('subscription.gigabytes', { size: Number((bytes / BYTES_IN_GB).toFixed(1)) })
-}
 
 /** A time as "12/03/2027", empty for a time not read. */
 export function formatSubscriptionDate(time: string): string {

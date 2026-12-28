@@ -93,7 +93,7 @@ function onMenu(row: ChatListRow): void {
       <EmptyState
         class="chats-view__note"
         v-if="term && !pending && !failure && !rows.length"
-        :title="t('chat.noMatches')"
+        :title="t('common.noMatches')"
       />
       <button
         v-for="chat in term ? [] : chats"

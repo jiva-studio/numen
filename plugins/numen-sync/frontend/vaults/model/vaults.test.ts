@@ -432,7 +432,7 @@ describe('useVaults', () => {
     await model.actions.load()
 
     expect(model.state.rows.value.map((row) => [row.name, row.facts])).toStrictEqual([
-      ['Test', ['0 MB in the cloud']],
+      ['Test', ['0 B in the cloud']],
       ['Work', ['3.5 MB in the cloud']],
     ])
     expect(model.state.rows.value.map((row) => row.isSynced)).toStrictEqual([true, false])

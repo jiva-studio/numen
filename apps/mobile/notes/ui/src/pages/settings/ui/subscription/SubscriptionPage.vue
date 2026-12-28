@@ -17,8 +17,8 @@
  */
 import { computed, ref } from 'vue'
 import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
-import { reportFailure, runInBackground } from '@numen/ui'
-import { formatPlanSize, formatSubscriptionDate } from '@/entities/subscription'
+import { formatBytes, reportFailure, runInBackground } from '@numen/ui'
+import { formatSubscriptionDate } from '@/entities/subscription'
 import { useUsage, type UsageApi } from '@/entities/usage'
 import { isStoreUnavailable, RestoreNoticeSheet } from '@/features/store-purchase'
 import { t } from '@/shared/lib/t'
@@ -61,8 +61,8 @@ const restoreDetail = computed(() =>
 const date = computed(() => formatSubscriptionDate(current.value?.date ?? ''))
 const storage = computed(() =>
   t('subscription.storage', {
-    used: formatPlanSize(current.value?.usedBytes ?? 0),
-    total: formatPlanSize(current.value?.quotaBytes ?? 0),
+    used: formatBytes(current.value?.usedBytes ?? 0),
+    total: formatBytes(current.value?.quotaBytes ?? 0),
   }),
 )
 const cancelText = computed(() => {
