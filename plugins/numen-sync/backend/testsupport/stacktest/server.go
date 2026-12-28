@@ -181,18 +181,6 @@ func (s *Server) EndSessions() {
 	}
 }
 
-func (s *Server) EndStreams() {
-	s.mu.Lock()
-	cancels := make([]context.CancelFunc, 0, len(s.streams))
-	for _, cancel := range s.streams {
-		cancels = append(cancels, cancel)
-	}
-	s.mu.Unlock()
-	for _, cancel := range cancels {
-		cancel()
-	}
-}
-
 func (s *Server) CountStreams() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()

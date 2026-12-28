@@ -10,6 +10,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/rotatevaultkeys"
 )
 
+const vault = "Test"
+
 func TestExecute_RotatesTheKeyOfAVaultThatAComputerRevokedWithTheCatalogBoundaryMade(t *testing.T) {
 	t.Parallel()
 	clock := stacktest.NewClock(stacktest.GetStart())

@@ -471,8 +471,3 @@ func (c *Computer) ShareSources() groups.Shares {
 }
 
 func (c *Computer) ReceiveDeps() receive.Deps { return c.SyncDeps().ReceivedShares.NewReceiveDeps() }
-
-func (c *Computer) ClearRoots() {
-	c.Roots = nil
-	c.Cloud = c.NewCloud(c.Server.URL, c.SignIn)
-}
