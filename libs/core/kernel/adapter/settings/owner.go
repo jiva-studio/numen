@@ -119,9 +119,7 @@ func (f *File) dropInvalidApp(declared settingsdomain.Declarations, registries s
 		}
 		fallback := getFallback(one, registries)
 		if value == one.Default {
-			if fallback != one.Default {
-				f.Sections.reset(one.Key, fallback)
-			}
+			f.resetToFallback(one, fallback)
 			continue
 		}
 		if err := settingsdomain.CheckValue(declared, registries, path, value); err != nil {
@@ -130,11 +128,15 @@ func (f *File) dropInvalidApp(declared settingsdomain.Declarations, registries s
 				f.AddNotice(fmt.Sprintf("numen.json: %v; the value is ignored", err))
 				continue
 			}
-			if fallback != one.Default {
-				f.Sections.reset(one.Key, fallback)
-			}
+			f.resetToFallback(one, fallback)
 			f.AddNotice(fmt.Sprintf("numen.json: %v; the default %v applies", err, fallback))
 		}
+	}
+}
+
+func (f *File) resetToFallback(declared manifest.Setting, fallback any) {
+	if fallback != declared.Default {
+		f.Sections.reset(declared.Key, fallback)
 	}
 }
 

@@ -87,18 +87,22 @@ func (h *Handler) RunPluginCommand(
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, connect.NewError(connect.CodeCanceled, ctxErr)
 		}
-		response := &v1.RunPluginCommandResponse{Error: getErrorCode(err), Message: getMessage(err)}
-		if failed, isFailed := errors.AsType[*plugin.CommandFailedError](err); isFailed {
-			response.Params, response.PluginId = failed.Params, failed.PluginID
-		}
-		if refused, isRefused := errors.AsType[*plugin.CommandUnavailableError](err); isRefused {
-			response.PluginId = refused.PluginID
-		}
-		return connect.NewResponse(response), nil
+		return connect.NewResponse(newFailedResponse(err)), nil
 	}
 	return connect.NewResponse(&v1.RunPluginCommandResponse{
 		Message: result.Message, Params: result.Params, OpenedPath: result.OpenedPath, PluginId: result.PluginID,
 	}), nil
+}
+
+func newFailedResponse(err error) *v1.RunPluginCommandResponse {
+	response := &v1.RunPluginCommandResponse{Error: getErrorCode(err), Message: getMessage(err)}
+	if failed, isFailed := errors.AsType[*plugin.CommandFailedError](err); isFailed {
+		response.Params, response.PluginId = failed.Params, failed.PluginID
+	}
+	if refused, isRefused := errors.AsType[*plugin.CommandUnavailableError](err); isRefused {
+		response.PluginId = refused.PluginID
+	}
+	return response
 }
 
 func getMessage(err error) string {
