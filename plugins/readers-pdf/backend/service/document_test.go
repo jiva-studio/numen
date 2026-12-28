@@ -6,9 +6,11 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/api"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/testsupport"
+	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/usecase/document"
 )
 
 func TestAFailureToReadTheFileHasItsCode(t *testing.T) {
@@ -20,7 +22,7 @@ func TestAFailureToReadTheFileHasItsCode(t *testing.T) {
 	} {
 		space := testsupport.NewSpace("vault")
 		space.Vault.SetError("Read", failure)
-		documents := NewDocumentServer(newReader(t, testsupport.NewSpaces(space)))
+		documents := NewDocumentServer(newReader(t, testsupport.NewSpaces(space)), func(string, error) {})
 
 		_, err := documents.GetDocument(t.Context(), api.GetDocumentRequest{Path: "books/tiny.pdf"})
 
@@ -33,7 +35,7 @@ func TestAFailureToReadTheFileHasItsCode(t *testing.T) {
 func TestGetHighlightsOfAFileOutsideTheVaultIsDenied(t *testing.T) {
 	space := newTinySpace(t, "vault")
 	space.Vault.SetError("StatFile", host.ErrOutside)
-	documents := NewDocumentServer(newReader(t, testsupport.NewSpaces(space)))
+	documents := NewDocumentServer(newReader(t, testsupport.NewSpaces(space)), func(string, error) {})
 
 	_, err := documents.GetHighlights(t.Context(), api.GetHighlightsRequest{Path: "../tiny.pdf", Ranges: []api.Range{{Start: 0, End: 5}}})
 
@@ -45,7 +47,7 @@ func TestGetHighlightsOfAFileOutsideTheVaultIsDenied(t *testing.T) {
 func TestGetDocumentOfAFileThatIsNoPDFFailsItsPrecondition(t *testing.T) {
 	space := testsupport.NewSpace("vault")
 	space.Vault.SetFile("broken.pdf", []byte("%PDF-1.4 dummy"))
-	documents := NewDocumentServer(newReader(t, testsupport.NewSpaces(space)))
+	documents := NewDocumentServer(newReader(t, testsupport.NewSpaces(space)), func(string, error) {})
 
 	_, err := documents.GetDocument(t.Context(), api.GetDocumentRequest{Path: "broken.pdf"})
 
@@ -54,8 +56,29 @@ func TestGetDocumentOfAFileThatIsNoPDFFailsItsPrecondition(t *testing.T) {
 	}
 }
 
+func TestGetDocumentReportsTheCauseOfAFileThatDoesNotOpen(t *testing.T) {
+	space := newTinySpace(t, "vault")
+	cause := errors.New("no worker")
+	reader := document.NewReader(
+		func(domain.VaultID) host.FileReader { return space.Vault },
+		func(domain.VaultID) document.LiveTexts { return space.Texts },
+		func([]byte) (document.PageScan, error) { return nil, cause },
+	)
+	var report error
+	documents := NewDocumentServer(reader, func(_ string, err error) { report = err })
+
+	_, err := documents.GetDocument(t.Context(), api.GetDocumentRequest{Path: "tiny.pdf"})
+
+	if failure, isAPIError := errors.AsType[*server.APIError](err); !isAPIError || failure.Code != server.CodeFailedPrecondition || failure.Message != "error.openFailed" {
+		t.Errorf("GetDocument = %v, want failed_precondition and error.openFailed", err)
+	}
+	if !errors.Is(report, cause) {
+		t.Errorf("the report is %v, want %v", report, cause)
+	}
+}
+
 func TestDocumentServerEmptyPath(t *testing.T) {
-	documents := NewDocumentServer(newReader(t, testsupport.NewSpaces(testsupport.NewSpace("vault"))))
+	documents := NewDocumentServer(newReader(t, testsupport.NewSpaces(testsupport.NewSpace("vault"))), func(string, error) {})
 	ctx := t.Context()
 
 	if _, err := documents.GetDocument(ctx, api.GetDocumentRequest{Path: ""}); codeOf(err) != server.CodeInvalidArgument || !strings.Contains(err.Error(), "error.pathRequired") {
@@ -68,7 +91,7 @@ func TestDocumentServerEmptyPath(t *testing.T) {
 
 func TestGetDocumentReturnsTheStatOfTheFileAsItIsNow(t *testing.T) {
 	space := testsupport.NewSpace("vault")
-	documents := NewDocumentServer(newReader(t, testsupport.NewSpaces(space)))
+	documents := NewDocumentServer(newReader(t, testsupport.NewSpaces(space)), func(string, error) {})
 	for _, name := range []string{"tiny.pdf", "labels.pdf"} {
 		space.Vault.SetFile("books/book.pdf", testsupport.ReadFixture(t, name))
 		stat, err := space.Vault.StatFile(t.Context(), "books/book.pdf")

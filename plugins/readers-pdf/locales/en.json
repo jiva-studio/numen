@@ -15,6 +15,7 @@
   "error.pathRequired": "path required",
   "error.encrypted": "This PDF is encrypted.",
   "error.notPDF": "This file does not open as a PDF.",
+  "error.openFailed": "This PDF could not be opened.",
   "plugin.description": "PDF document reader with highlights and passage links",
   "plugin.feature": "PDF documents",
   "command.file.createText": "Extract text layer",

@@ -11,6 +11,8 @@
   "platform.darwin": "Download the new version to update Numen.",
   "platform.linux": "Download the new version, or update through your package manager.",
   "channel.missingAddress": "The Custom channel needs a release feed address. Set it in the settings of Update Notifier.",
+  "page.notOpened.notWebAddress": "The page has an address the browser cannot open.",
+  "page.notOpened.permissionDenied": "Update Notifier may not open the browser.",
   "plugin.description": "Notifies when a newer build of Numen is published",
   "command.updates.check": "Check for updates",
   "view.update": "Update notice",
