@@ -7,6 +7,7 @@ import type {
 } from '../api/invitations'
 import { getErrorMessage } from '../../api/failure'
 import { createPoller, GLOBAL_TIMER, type Timer } from '../../api/polling'
+import { getErrorText } from '../../lib/t'
 
 const REFRESH_MS = 1000
 
@@ -59,7 +60,7 @@ export function createAcceptanceView(options: AcceptanceViewOptions) {
   function take(status: RequestStatus): void {
     phase.value = status.phase
     code.value = status.code ?? ''
-    reason.value = status.error ?? ''
+    reason.value = getErrorText({ ...status, message: status.error ?? '' })
   }
 
   async function follow(requestId: string): Promise<void> {

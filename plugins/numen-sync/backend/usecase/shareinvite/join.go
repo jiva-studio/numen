@@ -111,6 +111,7 @@ type Join struct {
 	clock     ports.Clock
 	random    io.Reader
 	receiving ports.InvitationReceiver
+	warn      func(message string, err error)
 	prepare   func(ctx context.Context, text, deviceName string) (*join, []byte, error)
 }
 
@@ -125,13 +126,13 @@ type joinStart struct {
 	choose   Chooser
 }
 
-// NewJoin returns the use case over the dependencies and the hub.
-func NewJoin(deps Deps, hub *Hub) *Join {
+// NewJoin returns the use case over the dependencies and the hub. It gives warn the error of a request that failed.
+func NewJoin(deps Deps, hub *Hub, warn func(message string, err error)) *Join {
 	start := joinStart{
 		links: deps.Links, clock: deps.Clock, identity: deps.Identity, device: deps.Device, random: deps.Random, choose: deps.Choose,
 		isServer: func(address string) bool { return deps.IsSameAddress(address, deps.Server) },
 	}
-	return &Join{hub: hub, links: deps.Links, relay: deps.Relay, clock: deps.Clock, random: deps.Random, receiving: deps.Receiving, prepare: start.prepare}
+	return &Join{hub: hub, links: deps.Links, relay: deps.Relay, clock: deps.Clock, random: deps.Random, receiving: deps.Receiving, warn: warn, prepare: start.prepare}
 }
 
 // Execute checks the link, sends the first message of the handshake and returns; the rest runs in the courier of the
@@ -195,7 +196,7 @@ type Status struct {
 	Folder           string
 	OwnerFingerprint string
 	ExpiresAt        time.Time
-	Error            string
+	Failure          error
 }
 
 // GetStatus reads a request of this computer.
@@ -220,13 +221,9 @@ func (u *GetStatus) Execute(id string) (Status, error) {
 	if !mine.hasFinished && u.clock.Now().After(mine.invitation.ExpiresAt) {
 		phase = PhaseExpired
 	}
-	text := ""
-	if mine.failure != nil {
-		text = mine.failure.Error()
-	}
 	return Status{
 		Phase: phase, Code: mine.code, Folder: mine.invitation.Folder, OwnerFingerprint: mine.invitation.Fingerprint,
-		ExpiresAt: mine.invitation.ExpiresAt, Error: text,
+		ExpiresAt: mine.invitation.ExpiresAt, Failure: mine.failure,
 	}, nil
 }
 
@@ -324,11 +321,11 @@ func (u *Join) accept(ctx context.Context, mine *join, invitation string) {
 	if err == nil && owner != mine.invitation.Fingerprint {
 		err = domainshare.ErrLinkMismatch
 	}
-	if err != nil {
-		finishJoin(u.hub, mine, PhaseFailed, err)
-		return
+	if err == nil {
+		err = u.receiving.AcceptInvitation(ctx, invitation)
 	}
-	if err := u.receiving.AcceptInvitation(ctx, invitation); err != nil {
+	if err != nil {
+		u.warn("a shared folder could not be received", err)
 		finishJoin(u.hub, mine, PhaseFailed, err)
 		return
 	}

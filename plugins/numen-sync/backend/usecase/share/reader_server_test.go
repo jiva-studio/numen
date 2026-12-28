@@ -191,8 +191,8 @@ func TestAddReader_NamesTheMostReadersWhenTheServerRefusesAFullFolder(t *testing
 
 	_, err := usecase.NewAddReader(o.deps).Execute(t.Context(), o.newReader(t).getInput(t, "Bo"))
 
-	if _, text := errorwire.NewFailures().Describe(t.Context(), "add-reader", err); !errors.Is(err, domainshare.ErrShareFull) || text != "The folder has the most readers (10,000)" {
-		t.Errorf("error = %v, text = %q, want ErrShareFull and its text", err, text)
+	if failure := errorwire.NewFailures().Describe(t.Context(), "add-reader", err); !errors.Is(err, domainshare.ErrShareFull) || failure.Message != "error.shareFull" {
+		t.Errorf("error = %v, key = %q, want ErrShareFull and its key", err, failure.Message)
 	}
 }
 

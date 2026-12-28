@@ -129,6 +129,7 @@ type GetShareInvitationStatusRequest struct {
 }
 
 // GetShareInvitationStatusResponse is how a request stands. Code is set from the phase waiting on.
+// Error is the key of why the request failed, and Params the values of its parameters.
 type GetShareInvitationStatusResponse struct {
 	Phase            ShareRequestPhase `json:"phase"`
 	Code             string            `json:"code,omitempty"`
@@ -136,4 +137,5 @@ type GetShareInvitationStatusResponse struct {
 	OwnerFingerprint string            `json:"ownerFingerprint"`
 	ExpiresAt        string            `json:"expiresAt"`
 	Error            string            `json:"error,omitempty"`
+	Params           map[string]string `json:"params,omitempty"`
 }

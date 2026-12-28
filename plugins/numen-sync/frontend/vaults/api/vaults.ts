@@ -6,7 +6,7 @@
 import { ReportedError, type Api, type ApiError } from '@numen/plugin-sdk'
 
 import { read } from '../../api/call'
-import type { t } from '../../lib/t'
+import { getErrorText, type t } from '../../lib/t'
 
 type TextKey = Parameters<typeof t>[0]
 
@@ -149,7 +149,7 @@ const NOT_CHOSEN: GetStatusResponse = { ...NO_IDENTITY, hasIdentity: true }
 
 const NO_VAULTS: ListVaultsResponse = { vaults: [] }
 
-const createFailure = (error: ApiError): Error => new ReportedError(error.message)
+const createFailure = (error: ApiError): Error => new ReportedError(getErrorText(error))
 
 export function createVaultsClient(api: Api): VaultsClient {
   async function call<Req, Res>(method: string, request: Req): Promise<Res> {

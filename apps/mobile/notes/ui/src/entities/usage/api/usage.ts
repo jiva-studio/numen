@@ -2,6 +2,7 @@
 import type { Ref } from 'vue'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
+import { getFailureText } from '@/shared/api/getFailureText'
 import type { PluginCaller } from '@/shared/api/pluginService'
 import { isScreenShown } from '@/shared/api/screen'
 import { t } from '@/shared/lib/t'
@@ -52,7 +53,7 @@ export function createUsageApi(
 
   async function callGetUsage(): Promise<Result<Usage, string>> {
     const answer = await plugins.call<Record<string, never>, Usage>(service, 'GetUsage', {})
-    if (!answer.ok) return asFailure(answer.error.message)
+    if (!answer.ok) return asFailure(getFailureText(service, answer.error))
     return hasResetDay(answer.value)
       ? asValue(answer.value)
       : asFailure(t('usage.missing'))

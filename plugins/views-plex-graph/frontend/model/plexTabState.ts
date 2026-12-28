@@ -70,6 +70,7 @@ export interface PlexLinkInspectorState {
   readonly linkInspector: Ref<LinkInspectorRequest | null>
   openLinkInspector(pair: string, position: { x: number; y: number }): Promise<void>
   dismissLinkInspector(): void
+  dismissOutdatedLinkInspector(): void
   saveLinkInspector(connection: NoteConnection): Promise<void>
   removeLinkInspector(): Promise<void>
 }

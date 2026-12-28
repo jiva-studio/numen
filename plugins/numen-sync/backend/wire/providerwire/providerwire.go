@@ -3,8 +3,10 @@ package providerwire
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"math"
+	"strings"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/fileprovider"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -12,39 +14,62 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/rpcerror"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/vaultprovider"
+	numensync "github.com/jiva-studio/numen/plugins/numen-sync"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 	sessiondomain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 )
 
 // NewDropError returns the file-provider failure for a DropDownload error, described by describe.
 func NewDropError(
-	ctx context.Context, err error, describe func(context.Context, string, error) (server.ErrorCode, string),
+	ctx context.Context, err error, describe func(context.Context, string, error) *server.APIError,
 ) error {
 	if err == nil {
 		return nil
 	}
-	code, text := describe(ctx, api.MethodDropDownload, err)
+	failure := describe(ctx, api.MethodDropDownload, err)
+	text := getEnglishText(failure)
 	switch {
 	case errors.Is(err, host.ErrChanged):
 		return fileprovider.NewDropError(fileprovider.CodeChanged, text)
-	case errors.Is(err, host.ErrNotExist), code == server.CodeNotFound:
+	case errors.Is(err, host.ErrNotExist), failure.Code == server.CodeNotFound:
 		return fileprovider.NewDropError(fileprovider.CodeNotFound, text)
-	case code == server.CodeUnavailable:
+	case failure.Code == server.CodeUnavailable:
 		return fileprovider.NewDropError(fileprovider.CodeUnavailable, text)
-	case code == server.CodeFailedPrecondition:
+	case failure.Code == server.CodeFailedPrecondition:
 		return fileprovider.NewDropError(fileprovider.CodeFailed, text)
 	default:
-		return NewError(server.NewAPIError(code, text))
+		return NewError(failure)
 	}
 }
 
-// NewError returns the failure the core reads for the error of a backend method.
+// NewError returns the failure the core reads for the error of a backend method. A provider answers the core with one
+// English text, not with a key.
 func NewError(err error) error {
 	failure, ok := errors.AsType[*server.APIError](err)
 	if !ok {
 		return err
 	}
-	return rpcerror.New(getRPCCode(failure.Code), errors.New(failure.Message))
+	return rpcerror.New(getRPCCode(failure.Code), errors.New(getEnglishText(failure)))
+}
+
+func getEnglishText(failure *server.APIError) string {
+	file, err := numensync.Files.ReadFile("locales/en.json")
+	if err != nil {
+		return failure.Message
+	}
+	var texts map[string]string
+	if err := json.Unmarshal(file, &texts); err != nil {
+		return failure.Message
+	}
+	text, isKey := texts[failure.Message]
+	if !isKey {
+		return failure.Message
+	}
+	pairs := make([]string, 0, 2*len(failure.Params))
+	for name, value := range failure.Params {
+		pairs = append(pairs, "{"+name+"}", value)
+	}
+	return strings.NewReplacer(pairs...).Replace(text)
 }
 
 func getRPCCode(code server.ErrorCode) rpcerror.Code {
@@ -78,7 +103,7 @@ func GetListFailure(err error) error {
 		return nil
 	}
 	if failure, ok := errors.AsType[*server.APIError](err); ok {
-		return rpcerror.New(rpcerror.FailedPrecondition, errors.New(failure.Message))
+		return rpcerror.New(rpcerror.FailedPrecondition, errors.New(getEnglishText(failure)))
 	}
 	return rpcerror.New(rpcerror.FailedPrecondition, err)
 }

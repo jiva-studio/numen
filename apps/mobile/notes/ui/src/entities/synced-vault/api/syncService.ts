@@ -3,6 +3,7 @@
  * phone to one of them or as a new one, and the status of the sync.
  */
 import { asFailure, asValue, type Result } from '@numen/result'
+import { getFailureText } from '@/shared/api/getFailureText'
 import type { PluginCaller } from '@/shared/api/pluginService'
 import type { ConnectRequest, RemoteVault, SyncStatus } from '../lib/syncedVault'
 import { getConnectProblem } from '../lib/connectProblem'
@@ -29,7 +30,7 @@ export function createSyncApi(
       const answer = await plugins.call<object, unknown>(service, 'ListRemoteVaults', {})
       return answer.ok
         ? asValue(readRemoteVaults(answer.value))
-        : asFailure(getListingProblem(answer.error.message))
+        : asFailure(getListingProblem(getFailureText(service, answer.error)))
     },
 
     async getConnectPreview(vaultId, remoteId) {
@@ -39,19 +40,20 @@ export function createSyncApi(
       })
       return answer.ok
         ? asValue(readDifferCount(answer.value))
-        : asFailure(getConnectProblem(answer.error.message))
+        : asFailure(getConnectProblem(getFailureText(service, answer.error)))
     },
 
     async connectVault(request) {
       const answer = await plugins.call<ConnectRequest, unknown>(service, 'ConnectVault', request)
-      return answer.ok ? asValue(undefined) : asFailure(answer.error.message)
+      return answer.ok ? asValue(undefined) : asFailure(getFailureText(service, answer.error))
     },
 
     async *watchStatus(signal) {
       const stream = plugins.stream<object, unknown>(service, 'WatchStatus', {}, signal)
       for (;;) {
         const next = await stream.next()
-        if (next.done === true) return next.value === null ? null : next.value.message
+        if (next.done === true)
+          return next.value === null ? null : getFailureText(service, next.value)
         yield readStatusChange(next.value, getVaultId())
       }
     },

@@ -1,7 +1,9 @@
 /**
  * What the phone asks of the Numen Sync plugin and what it makes of the answers.
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { setPluginLocales } from '@numen/plugin-host'
+import { createTranslator, getLanguage } from '@numen/ui'
 import { createSyncApi } from '@/entities/synced-vault'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import { createPluginFetch, PluginRefusal, waitForStream } from '@/shared/testing/pluginFetch'
@@ -27,6 +29,10 @@ function createApi(answers: Parameters<typeof createPluginFetch>[0] = {}) {
     ),
   }
 }
+
+afterEach(() => {
+  setPluginLocales([], { createTranslator, getLanguage })
+})
 
 describe('createSyncApi.listRemoteVaults', () => {
   it('lists the synced vaults of the account', async () => {
@@ -97,6 +103,21 @@ describe('createSyncApi.getConnectPreview and connectVault', () => {
       value: undefined,
     })
     expect(plugin.requests[0]?.body).toStrictEqual({ vaultId: PHONE_VAULT_ID, mode: 'new' })
+  })
+
+  it('returns the sentence of the plugin for the key of a failure', async () => {
+    setPluginLocales(
+      [{ id: SYNC_SERVICE, locales: { en: '{"error.gone": "The folder of {name} is gone"}' } }],
+      { createTranslator, getLanguage },
+    )
+    const { api } = createApi({
+      ConnectVault: new PluginRefusal('failed_precondition', 'error.gone', 412, { name: 'Work' }),
+    })
+
+    expect(await api.connectVault({ vaultId: PHONE_VAULT_ID, mode: 'new' })).toStrictEqual({
+      ok: false,
+      error: 'The folder of Work is gone',
+    })
   })
 
   it('returns the reason alone when the vault was not connected', async () => {

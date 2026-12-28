@@ -102,7 +102,7 @@ describe('the menu of a tab', () => {
     expect(empty.went).toStrictEqual(['Untitled note 1.md'])
   })
 
-  it('closes the quick link and the link inspector when it is dismissed', async () => {
+  it('closes the quick link and an outdated link inspector when it is dismissed', async () => {
     const one = openTab('Root.md', ['Child.md'])
     const at = { x: 10, y: 10 }
     one.state.quickLink.openQuickLink({ from: one.findNode('Root.md'), relation: 'child', at })

@@ -1,9 +1,11 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
+import { asValue } from '@numen/plugin-sdk'
 import PlexGraphView from './PlexGraphView.vue'
+import PlexLinkInspectorPopover from './PlexLinkInspectorPopover.vue'
 import PlexQuickLinkPopover from './PlexQuickLinkPopover.vue'
-import { settle, viewOn } from '../fixtures'
+import { createLine, settle, viewOn, type RelatedNoteInput } from '../fixtures'
 import { createHost } from '../fixtures/host'
 import { createPlexKind } from '../model/kind'
 import { LONG_PRESS_DELAY } from '../plex/model/interaction/longPress'
@@ -79,5 +81,33 @@ describe('a line drawn by a finger on the phone', () => {
     expect(tab.find(`[role="dialog"][aria-label="${t('quickLink.name')}"]`).exists()).toBe(true)
     expect(tab.getComponent(PlexQuickLinkPopover).props('at')).toStrictEqual({ x: 640, y: 40 })
     expect(state.menu.request.value).toBeNull()
+  })
+})
+
+describe('the link inspector over a picture that changes', () => {
+  it('stays open while its connection is drawn as it was opened, and closes once it is not', async () => {
+    const { host } = createHost({ opening: 'Ontology.md' })
+    const getNoteConnection = async () => asValue(createLine('Ontology.md', { path: 'Axiom.md' }))
+    const { kind } = createPlexKind(
+      { ...host, relations: { ...host.relations, getNoteConnection } },
+      () => viewOn('Ontology.md', ['Axiom.md']).view,
+      PlexGraphView,
+    )
+    const state = kind.open!('Ontology.md', 'plex:1')
+    const tab = mount(PlexGraphView, { props: { state }, attachTo: document.body })
+    await settle()
+    const show = async (...related: RelatedNoteInput[]) => {
+      state.canvas.view.noteGraph.value = viewOn('Ontology.md', related).view.noteGraph.value
+      await settle()
+    }
+    const [line] = state.canvas.picture.value!.edges
+    await state.inspector.openLinkInspector(`${line!.from} ${line!.to}`, { x: 10, y: 10 })
+    await settle()
+
+    await show('Axiom.md', 'Category.md')
+    expect(tab.findComponent(PlexLinkInspectorPopover).exists()).toBe(true)
+
+    await show({ path: 'Axiom.md', label: 'follows from' }, 'Category.md')
+    expect(tab.findComponent(PlexLinkInspectorPopover).exists()).toBe(false)
   })
 })

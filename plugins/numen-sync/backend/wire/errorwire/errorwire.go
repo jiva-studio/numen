@@ -1,5 +1,6 @@
-// Package errorwire turns the errors of the methods into the codes and texts the frontend reads. The person reads a
-// plain sentence only: an error that is not in the tables gets one generic sentence, and its chain goes to the log.
+// Package errorwire turns the errors of the methods into the codes and the keys of the sentences the frontend reads. The
+// person reads a plain sentence only: an error that is not in the table gets the key of one generic sentence, and its
+// chain goes to the log.
 package errorwire
 
 import (
@@ -10,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
@@ -22,206 +22,173 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/fetchfile"
 )
 
-// GenericText is what the person reads for a failure that has no entry in the tables.
-const GenericText = "Something went wrong in sync. Try again; if it fails again, look at the log of the plugin."
-
-const (
-	textUnreachable = "Can't connect right now. Check your internet connection and try again."
-	textNoPlan      = "Your plan does not allow syncing: choose a plan."
-	textStalled     = "The sync server stopped sending. Try again."
-	textStorageFull = "The cloud storage is full: changes stay on this computer. Free some space or choose a bigger plan."
-	textSignIn      = "The server did not accept the sign-in of this computer. Try again later."
-	textUpdate      = "The sync server needs a newer version of Numen. Update Numen."
-)
-
 const (
 	keyGeneric = "error.unknown"
 	keyStalled = "error.stalled"
 	keyNoPlan  = "error.noPlan"
 )
 
-// Describe returns the code and the plain text of the failure of an operation. It writes the full error to the log
-// when the failure has no plain text of its own.
-func (f *Failures) Describe(ctx context.Context, operation string, err error) (server.ErrorCode, string) {
-	text, isKnown := findText(err)
-	if !isKnown {
-		if f.isNew(operation, err) {
-			slog.WarnContext(ctx, "a method of Numen Sync failed", "operation", operation, "error", err)
-		}
-		text = GenericText
+// Describe returns the failure of an operation as the frontend reads it: the code, and the key and the params of its
+// sentence. It writes the full error to the log when the failure is not a known one.
+func (f *Failures) Describe(ctx context.Context, operation string, err error) *server.APIError {
+	failure, isKnown := findFailure(err)
+	if !isKnown && f.isNew(operation, err) {
+		slog.WarnContext(ctx, "a method of Numen Sync failed", "operation", operation, "error", err)
 	}
-	return GetCode(err), text
+	return failure
 }
 
 // GetDetail returns the key of what the health item of a failed pass says about the failure, and its params: the wait
-// before the next pass where the server limits the calls, else the key of its entry of the tables, or keyGeneric. A known
-// failure with no key is answered with its plain text.
+// before the next pass where the server limits the calls, else the sentence a method answers.
 func GetDetail(err error) (detail string, params map[string]string) {
 	if limited, isLimited := errors.AsType[sessiondomain.RateLimitedError](err); isLimited {
 		return "health.serverBusyWait", map[string]string{"minutes": strconv.Itoa(sessiondomain.GetBusyMinutes(limited.RetryAfter))}
 	}
-	key, params := findKey(err)
-	if key != "" {
-		return key, params
-	}
-	if text, isKnown := findText(err); isKnown {
-		return text, nil
-	}
-	return keyGeneric, nil
+	failure := GetFailure(err)
+	return failure.Message, failure.Params
 }
 
-func findKey(err error) (key string, params map[string]string) {
-	var missing vaultlink.FolderMissingError
-	var quota transfer.QuotaExceededError
-	var restricted transfer.AccountRestrictedError
-	switch {
-	case errors.As(err, &missing):
-		return "error.folderMissing", map[string]string{"name": missing.Name, "path": missing.Path}
-	case errors.As(err, &quota):
-		return "error.storageFull", nil
-	case errors.As(err, &restricted) && restricted.ReasonCode != "":
-		return "error.accountRestrictedReason", map[string]string{"reason": restricted.ReasonCode}
-	case errors.As(err, &restricted):
-		return "error.accountRestricted", nil
-	case errors.As(err, new(sessiondomain.DeviceRevokedError)):
-		return "error.deviceRemoved", nil
+// GetFailure returns the failure as Describe does, and writes nothing to the log.
+func GetFailure(err error) *server.APIError {
+	failure, _ := findFailure(err)
+	return failure
+}
+
+func findFailure(err error) (failure *server.APIError, isKnown bool) {
+	if failure := findFailureWithParams(err); failure != nil {
+		return failure, true
+	}
+	if errors.As(err, new(sessiondomain.DeviceRevokedError)) {
+		return server.NewAPIError(server.CodeInternal, "error.deviceRemoved"), true
 	}
 	for _, one := range getEntries() {
 		if errors.Is(err, one.target) {
-			return one.key, nil
+			return server.NewAPIError(one.code, one.key), true
 		}
 	}
-	return getRefusalKeys()[findRefusal(err)], nil
+	return server.NewAPIError(server.CodeInternal, keyGeneric), false
 }
 
-func getRefusalKeys() map[error]string {
-	return map[error]string{
-		share.ErrDamagedLog: "error.shareLogDamaged", share.ErrRolledBack: "error.shareWentBack", share.ErrShareLogFull: "error.shareLogFull",
-	}
-}
-
-func findText(err error) (string, bool) {
+func findFailureWithParams(err error) *server.APIError {
 	var nesting share.NestingError
 	var missing vaultlink.FolderMissingError
-	var quota transfer.QuotaExceededError
 	var restricted transfer.AccountRestrictedError
+	failure := server.NewAPIError(server.CodeFailedPrecondition, "")
 	switch {
 	case errors.As(err, &nesting):
-		return convertFirstToUpper(nesting.Error()), true
+		failure.Message, failure.Params = getNestingKey(nesting), map[string]string{"folder": nesting.Folder, "shared": nesting.Shared}
 	case errors.As(err, &missing):
-		return "The folder of the vault «" + missing.Name + "» is missing: " + missing.Path + ". Remove the vault from the list or restore the folder.", true
-	case errors.As(err, &quota):
-		return textStorageFull, true
+		failure.Message, failure.Params = "error.folderMissing", map[string]string{"name": missing.Name, "path": missing.Path}
+	case errors.As(err, new(transfer.QuotaExceededError)):
+		failure.Message = "error.storageFull"
+	case errors.As(err, &restricted) && restricted.ReasonCode != "":
+		failure.Message, failure.Params = "error.accountRestrictedReason", map[string]string{"reason": restricted.ReasonCode}
 	case errors.As(err, &restricted):
-		return subscription.GetRestrictedText(restricted.ReasonCode), true
-	case errors.As(err, new(sessiondomain.DeviceRevokedError)):
-		return "This computer was removed from the identity. Sign in again in the settings.", true
+		failure.Message = "error.accountRestricted"
+	default:
+		return nil
 	}
-	for _, one := range getEntries() {
-		if errors.Is(err, one.target) {
-			return one.text, true
-		}
-	}
-	if refusal := findRefusal(err); refusal != nil {
-		return convertFirstToUpper(refusal.Error()), true
-	}
-	return "", false
+	return failure
 }
 
-// GetCode returns the code of the error an API method reports.
-func GetCode(err error) server.ErrorCode {
-	var quota transfer.QuotaExceededError
-	var missing vaultlink.FolderMissingError
-	if errors.As(err, &quota) || errors.As(err, &missing) || errors.As(err, new(transfer.AccountRestrictedError)) {
-		return server.CodeFailedPrecondition
+func getNestingKey(nesting share.NestingError) string {
+	isVault := nesting.Folder == ""
+	switch {
+	case errors.Is(nesting.Kind, share.ErrHoldsShare) && isVault:
+		return "error.vaultHoldsShare"
+	case errors.Is(nesting.Kind, share.ErrHoldsShare):
+		return "error.folderHoldsShare"
+	case isVault:
+		return "error.vaultSharedAlready"
+	case strings.EqualFold(nesting.Folder, nesting.Shared):
+		return "error.folderSharedAlready"
+	case nesting.Shared == "":
+		return "error.folderInSharedVault"
+	default:
+		return "error.folderInSharedFolder"
 	}
-	for _, one := range getEntries() {
-		if errors.Is(err, one.target) {
-			return one.code
-		}
-	}
-	if findRefusal(err) != nil {
-		return server.CodeFailedPrecondition
-	}
-	return server.CodeInternal
 }
 
-func findRefusal(err error) error {
-	for _, refusal := range getRefusals() {
-		if errors.Is(err, refusal) {
-			return refusal
-		}
-	}
-	return nil
-}
-
-func convertFirstToUpper(text string) string {
-	_, size := utf8.DecodeRuneInString(text)
-	return strings.ToUpper(text[:size]) + text[size:]
-}
-
-// entry is a known failure: its code and plain text for a method, and its key for a health item, empty for a failure that
-// no pass has.
+// entry is a known failure: its code, and the key of its sentence in the locale files.
 type entry struct {
 	target error
 	code   server.ErrorCode
-	text   string
 	key    string
 }
 
 func getEntries() []entry {
-	return []entry{
-		{sessiondomain.ErrUnreachable, server.CodeUnavailable, textUnreachable, "error.unreachable"},
-		{transfer.ErrUploadReservationsFull, server.CodeUnavailable, "Too many uploads are unfinished. Try again later.", "health.uploadsUnfinished"},
-		{transfer.ErrTransferStalled, server.CodeUnavailable, textStalled, keyStalled},
-		{io.ErrUnexpectedEOF, server.CodeUnavailable, textStalled, keyStalled},
-		{context.Canceled, server.CodeUnavailable, "The transfer was canceled.", "error.transferCanceled"},
-		{context.DeadlineExceeded, server.CodeUnavailable, textStalled, keyStalled},
-		{sessiondomain.ErrNoServer, server.CodeUnavailable, "No sync server is set. Enter the server address in the settings.", "error.noServer"},
-		{
-			sessiondomain.ErrInsecureAddress, server.CodeInvalidArgument,
-			"The server address must start with https://, or be an http address on this computer. Check the server address in the settings.", "error.insecureAddress",
-		},
-		{subscription.ErrAlreadySubscribed, server.CodeAlreadyExists, "The account has a subscription already.", ""},
-		{subscription.ErrSamePlan, server.CodeAlreadyExists, "The account has this plan already.", ""},
-		{subscription.ErrUnknownPlan, server.CodeInvalidArgument, "The server does not sell this plan. Choose another plan.", ""},
-		{share.ErrBadCode, server.CodeInvalidArgument, "This is not a reader code or an invitation.", ""},
-		{share.ErrLinkExpired, server.CodeFailedPrecondition, "The link stopped working.", ""},
-		{share.ErrUnknownShare, server.CodeNotFound, "This share does not exist or is not meant for you.", "error.unknownShare"},
-		{fetchfile.ErrBlobMissing, server.CodeNotFound, "The sync server does not hold this file any more.", "error.fileNotHeld"},
-		{host.ErrNotExist, server.CodeNotFound, "A file or a folder of the vault is gone. Check that the folder of the vault is there.", "error.fileGone"},
-		{host.ErrInvalidRange, server.CodeInvalidArgument, GenericText, keyGeneric},
-		{host.ErrChanged, server.CodeFailedPrecondition, "The file changed while it was read. Try again.", "error.fileChanged"},
-		{fetchfile.ErrHeadChanged, server.CodeFailedPrecondition, "The file changed while it was fetched. Try again.", ""},
-		{fetchfile.ErrNotAbsent, server.CodeFailedPrecondition, "This file is on this computer already.", ""},
-		{fetchfile.ErrNoRecord, server.CodeFailedPrecondition, "This file is not on the sync server for this vault.", ""},
-		{sessiondomain.ErrNoIdentity, server.CodeFailedPrecondition, "Sync is not set up on this computer. Create an identity or restore one in the settings.", "error.noIdentity"},
-		{sessiondomain.ErrKeyStore, server.CodeFailedPrecondition, "Could not read this device's identity. Check the system keychain.", "health.keyStoreFailed"},
-		{sessiondomain.ErrSyncNotChosen, server.CodeFailedPrecondition, "Numen Sync is not chosen on this computer. Choose a plan in Identity and licenses.", "error.syncNotChosen"},
-		{subscription.ErrBillingUnavailable, server.CodeFailedPrecondition, "This sync server does not sell subscriptions.", "error.noSubscriptions"},
-		{subscription.ErrNoActiveSubscription, server.CodeFailedPrecondition, textNoPlan, keyNoPlan},
-		{transfer.ErrWriteNotAllowed, server.CodeFailedPrecondition, textNoPlan, keyNoPlan},
-		{sessiondomain.ErrAccountDeleted, server.CodeFailedPrecondition, "The account was deleted. The notes stay on this computer.", "error.accountDeleted"},
-		{sessiondomain.ErrUnauthenticated, server.CodeFailedPrecondition, textSignIn, "error.signInRefused"},
-		{sessiondomain.ErrUpdateRequired, server.CodeFailedPrecondition, textUpdate, "error.updateRequired"},
-		{sessiondomain.ErrRateLimited, server.CodeUnavailable, "The sync server is busy. Try again in a minute.", "error.serverBusy"},
-		{vaultlink.ErrUnsent, server.CodeFailedPrecondition, "Changes of this vault have not reached the cloud yet. Try again once it is synced.", ""},
-		{transfer.ErrUnreadable, server.CodeFailedPrecondition, "A file of this vault could not be read, so it may not be in the cloud. Try again once it can be read.", ""},
-		{vaultlink.ErrNoVault, server.CodeNotFound, "The sync server has no such vault. Choose the vault again.", "error.noVault"},
-		{vaultlink.ErrNoVaults, server.CodeFailedPrecondition, "There is no vault with a folder to sync. Add a vault, or restore the folder of one.", "error.noVaults"},
-		{vaultlink.ErrInvalidCatalog, server.CodeFailedPrecondition, "The list of synced vaults on the sync server did not pass its check.", "error.invalidCatalog"},
-	}
+	return append([]entry{
+		{sessiondomain.ErrUnreachable, server.CodeUnavailable, "error.unreachable"},
+		{transfer.ErrUploadReservationsFull, server.CodeUnavailable, "health.uploadsUnfinished"},
+		{transfer.ErrTransferStalled, server.CodeUnavailable, keyStalled},
+		{io.ErrUnexpectedEOF, server.CodeUnavailable, keyStalled},
+		{context.Canceled, server.CodeUnavailable, "error.transferCanceled"},
+		{context.DeadlineExceeded, server.CodeUnavailable, keyStalled},
+		{sessiondomain.ErrNoServer, server.CodeUnavailable, "error.noServer"},
+		{sessiondomain.ErrInsecureAddress, server.CodeInvalidArgument, "error.insecureAddress"},
+		{subscription.ErrAlreadySubscribed, server.CodeAlreadyExists, "error.alreadySubscribed"},
+		{subscription.ErrSamePlan, server.CodeAlreadyExists, "error.samePlan"},
+		{subscription.ErrUnknownPlan, server.CodeInvalidArgument, "error.unknownPlan"},
+		{fetchfile.ErrBlobMissing, server.CodeNotFound, "error.fileNotHeld"},
+		{host.ErrNotExist, server.CodeNotFound, "error.fileGone"},
+		{host.ErrInvalidRange, server.CodeInvalidArgument, keyGeneric},
+		{host.ErrChanged, server.CodeFailedPrecondition, "error.fileChanged"},
+		{fetchfile.ErrHeadChanged, server.CodeFailedPrecondition, "error.fileChangedInCloud"},
+		{fetchfile.ErrNotAbsent, server.CodeFailedPrecondition, "error.fileOnDevice"},
+		{fetchfile.ErrNoRecord, server.CodeFailedPrecondition, "error.fileNotInCloud"},
+		{sessiondomain.ErrNoIdentity, server.CodeFailedPrecondition, "error.noIdentity"},
+		{sessiondomain.ErrKeyStore, server.CodeFailedPrecondition, "health.keyStoreFailed"},
+		{sessiondomain.ErrSyncNotChosen, server.CodeFailedPrecondition, "error.syncNotChosen"},
+		{subscription.ErrBillingUnavailable, server.CodeFailedPrecondition, "error.noSubscriptions"},
+		{subscription.ErrNoActiveSubscription, server.CodeFailedPrecondition, keyNoPlan},
+		{transfer.ErrWriteNotAllowed, server.CodeFailedPrecondition, keyNoPlan},
+		{sessiondomain.ErrAccountDeleted, server.CodeFailedPrecondition, "error.accountDeleted"},
+		{sessiondomain.ErrUnauthenticated, server.CodeFailedPrecondition, "error.signInRefused"},
+		{sessiondomain.ErrUpdateRequired, server.CodeFailedPrecondition, "error.updateRequired"},
+		{sessiondomain.ErrRateLimited, server.CodeUnavailable, "error.serverBusy"},
+		{vaultlink.ErrUnsent, server.CodeFailedPrecondition, "error.unsentChanges"},
+		{transfer.ErrUnreadable, server.CodeFailedPrecondition, "error.fileNotRead"},
+		{vaultlink.ErrNoVault, server.CodeNotFound, "error.noVault"},
+		{vaultlink.ErrNoVaults, server.CodeFailedPrecondition, "error.noVaults"},
+		{vaultlink.ErrInvalidCatalog, server.CodeFailedPrecondition, "error.invalidCatalog"},
+	}, getShareEntries()...)
 }
 
-func getRefusals() []error {
-	return []error{
-		share.ErrInsideShare, share.ErrHoldsShare, share.ErrNotConnected, share.ErrReceivedVault,
-		share.ErrReceivedNotSynced, share.ErrOwnIdentity, share.ErrAlreadyReader, share.ErrChangedIdentity, share.ErrReaderNotAdded,
-		share.ErrNotForThisAccount, share.ErrAlreadyReceived, share.ErrOwnerChanged, share.ErrEnded, share.ErrDamagedLog, share.ErrNotReady,
-		share.ErrReceivedStop, share.ErrNotReceived, share.ErrNotLeft,
-		share.ErrUnknownReader, share.ErrNotShared, share.ErrRolledBack, share.ErrBadLink, share.ErrLinkOtherServer,
-		share.ErrLinkUsed, share.ErrUnknownRequest, share.ErrFingerprintNotConfirmed, share.ErrLinkDeclined, share.ErrLinkMismatch, share.ErrApprovalSending,
-		share.ErrShareFull, share.ErrShareLogFull, share.ErrLabelTooLong,
+func getShareEntries() []entry {
+	return []entry{
+		{share.ErrBadCode, server.CodeInvalidArgument, "error.badCode"},
+		{share.ErrLinkExpired, server.CodeFailedPrecondition, "error.linkExpired"},
+		{share.ErrUnknownShare, server.CodeNotFound, "error.unknownShare"},
+		{share.ErrNotConnected, server.CodeFailedPrecondition, "error.vaultNotSynced"},
+		{share.ErrReceivedVault, server.CodeFailedPrecondition, "error.receivedVaultNotShared"},
+		{share.ErrReceivedNotSynced, server.CodeFailedPrecondition, "error.receivedVaultNotSynced"},
+		{share.ErrOwnIdentity, server.CodeFailedPrecondition, "error.ownIdentity"},
+		{share.ErrAlreadyReader, server.CodeFailedPrecondition, "error.alreadyReader"},
+		{share.ErrChangedIdentity, server.CodeFailedPrecondition, "error.readerIdentityChanged"},
+		{share.ErrReaderNotAdded, server.CodeFailedPrecondition, "error.readerNotAdded"},
+		{share.ErrNotForThisAccount, server.CodeFailedPrecondition, "error.invitationForAnother"},
+		{share.ErrAlreadyReceived, server.CodeFailedPrecondition, "error.shareAlreadyReceived"},
+		{share.ErrOwnerChanged, server.CodeFailedPrecondition, "error.ownerIdentityChanged"},
+		{share.ErrEnded, server.CodeFailedPrecondition, "health.shareEnded"},
+		{share.ErrDamagedLog, server.CodeFailedPrecondition, "error.shareLogDamaged"},
+		{share.ErrNotReady, server.CodeFailedPrecondition, "error.shareNotReady"},
+		{share.ErrReceivedStop, server.CodeFailedPrecondition, "error.receivedFolderNotStopped"},
+		{share.ErrNotReceived, server.CodeFailedPrecondition, "error.folderNotReceived"},
+		{share.ErrNotLeft, server.CodeFailedPrecondition, "error.folderNotLeft"},
+		{share.ErrUnknownReader, server.CodeFailedPrecondition, "error.unknownReader"},
+		{share.ErrNotShared, server.CodeFailedPrecondition, "error.folderNotShared"},
+		{share.ErrRolledBack, server.CodeFailedPrecondition, "error.shareWentBack"},
+		{share.ErrBadLink, server.CodeFailedPrecondition, "error.badLink"},
+		{share.ErrLinkOtherServer, server.CodeFailedPrecondition, "error.linkOtherServer"},
+		{share.ErrLinkUsed, server.CodeFailedPrecondition, "accept.used"},
+		{share.ErrUnknownRequest, server.CodeFailedPrecondition, "error.unknownRequest"},
+		{share.ErrFingerprintNotConfirmed, server.CodeFailedPrecondition, "error.fingerprintNotConfirmed"},
+		{share.ErrLinkDeclined, server.CodeFailedPrecondition, "accept.declined"},
+		{share.ErrLinkMismatch, server.CodeFailedPrecondition, "error.linkMismatch"},
+		{share.ErrApprovalSending, server.CodeFailedPrecondition, "error.invitationSending"},
+		{share.ErrShareFull, server.CodeFailedPrecondition, "error.shareFull"},
+		{share.ErrShareLogFull, server.CodeFailedPrecondition, "error.shareLogFull"},
+		{share.ErrLabelTooLong, server.CodeFailedPrecondition, "error.labelTooLong"},
 	}
 }
 

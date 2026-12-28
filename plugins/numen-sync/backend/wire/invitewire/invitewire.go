@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/shareinvite"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/errorwire"
 )
 
 // Invites answers the methods about sharing a folder by a link, as the three parts below.
@@ -132,8 +133,13 @@ func (s *Joins) GetShareInvitationStatus(_ context.Context, request api.GetShare
 	if err != nil {
 		return api.GetShareInvitationStatusResponse{}, err
 	}
-	return api.GetShareInvitationStatusResponse{
+	answer := api.GetShareInvitationStatusResponse{
 		Phase: api.ShareRequestPhase(status.Phase), Code: status.Code, Folder: status.Folder, OwnerFingerprint: status.OwnerFingerprint,
-		ExpiresAt: formatTime(status.ExpiresAt), Error: status.Error,
-	}, nil
+		ExpiresAt: formatTime(status.ExpiresAt), Error: "", Params: nil,
+	}
+	if status.Failure != nil {
+		failure := errorwire.GetFailure(status.Failure)
+		answer.Error, answer.Params = failure.Message, failure.Params
+	}
+	return answer, nil
 }

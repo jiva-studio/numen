@@ -12,5 +12,7 @@
   "error.sessionRefused": "the server refused the session of this device",
   "error.serverUnreachable": "the server could not be reached",
   "error.updateRequired": "the server needs another version of Numen",
-  "error.insecureAddress": "the server address must be https, or http on this computer"
+  "error.insecureAddress": "the server address must be https, or http on this computer",
+  "usage.noIdentity": "This device has no identity.",
+  "usage.notRead": "The used allowance could not be read."
 }

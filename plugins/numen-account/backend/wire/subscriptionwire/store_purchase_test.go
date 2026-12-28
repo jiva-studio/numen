@@ -216,7 +216,7 @@ func TestPrepareStorePurchase_ReturnsEachServerError(t *testing.T) {
 			t.Errorf("%s: PrepareStorePurchase = %+v, %v; want a failure and no id", name, got, err)
 			continue
 		}
-		if code, _ := errorwire.NewFailures().Describe(t.Context(), api.MethodPrepareStorePurchase, err); code != one.want {
+		if code := errorwire.NewFailures().Describe(t.Context(), api.MethodPrepareStorePurchase, err).Code; code != one.want {
 			t.Errorf("%s: the call fails with %q for %v, want %q", name, code, err, one.want)
 		}
 	}
