@@ -7,6 +7,7 @@ import {
   isSharedCommand,
   SHARED_COMMANDS,
   getCommandOwner,
+  getPluginText,
   type DeclaredSlotEntry,
   type HandlerDeclaration,
   type PluginPaletteCommand,
@@ -132,7 +133,7 @@ export function createSlotCommandFinder(
       )
     const icon = findIcon(command)
     return isPossible
-      ? { title: shared.title, ...(icon ? { icon } : {}), hasItems: true }
+      ? { title: getPluginText('', shared.title, {}), ...(icon ? { icon } : {}), hasItems: true }
       : undefined
   }
 

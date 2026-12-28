@@ -184,7 +184,7 @@ describe('the buttons of the title bar while no vault is open', () => {
       title: expect.any(String),
     })
     expect(findSlotCommand('app:file.createText', undefined)).toMatchObject({
-      title: 'Create text',
+      title: 'command.file.createText',
       hasItems: true,
     })
 

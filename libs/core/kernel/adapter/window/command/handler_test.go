@@ -131,11 +131,11 @@ func TestRunPluginCommand_ReturnsMessageAndErrorCode(t *testing.T) {
 		},
 		"a plugin that cannot start": {
 			pluginCommands{err: &plugin.UnavailableError{PluginID: "org.example.sample", Reason: plugin.Failed}}, valid,
-			v1.ErrorCode_ERROR_CODE_UNAVAILABLE, "plugin org.example.sample failed to start",
+			v1.ErrorCode_ERROR_CODE_UNAVAILABLE, "command.failed.unavailable",
 		},
 		"a failure the core does not name": {
 			pluginCommands{err: errors.New("open /home/user/key: denied")}, valid,
-			v1.ErrorCode_ERROR_CODE_INTERNAL, "the command failed",
+			v1.ErrorCode_ERROR_CODE_INTERNAL, "command.failed",
 		},
 	}
 	for name, one := range cases {
@@ -164,8 +164,9 @@ func TestRunPluginCommand_SendsTheParamsOfTheMessage(t *testing.T) {
 	}
 	params := map[string]string{"file": "a.md"}
 	for name, commands := range map[string]pluginCommands{
-		"a command that ran":    {result: plugin.CommandResult{Message: "sample.created", Params: params}},
-		"a command that failed": {err: &plugin.CommandFailedError{Message: "sample.locked", Params: params}},
+		"a command that ran":          {result: plugin.CommandResult{Message: "sample.created", Params: params}},
+		"a command that failed":       {err: &plugin.CommandFailedError{Message: "sample.locked", Params: params}},
+		"a command that cannot start": {err: &plugin.CommandUnavailableError{Message: "sample.noModel", Params: params}},
 	} {
 		if res := run(t, commands, request); !maps.Equal(res.GetParams(), params) {
 			t.Errorf("%s answered %v, want the params %v", name, res, params)

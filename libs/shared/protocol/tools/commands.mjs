@@ -141,12 +141,11 @@ const ts = [
   '',
 ].join('\n')
 
-/** The Go name of a shared command, from its title: CreateText for Create text. */
-const getGoName = (one) =>
-  one.title
-    .split(' ')
-    .map((word) => word[0].toUpperCase() + word.slice(1))
-    .join('')
+/** The Go name of a shared command, from its id: CreateText for app:file.createText. */
+const getGoName = (one) => {
+  const name = one.id.split('.').at(-1)
+  return name[0].toUpperCase() + name.slice(1)
+}
 
 const sdk = [
   `// ${HEADER}`,

@@ -255,16 +255,18 @@ const getTextKinds = (textKinds = []) =>
 
 const getThemes = (themes = []) => themes.map((one) => ({ id: one.id, name: one.name ?? one.id }))
 
-const SHARED_COMMANDS = JSON.parse(
-  readFileSync(new URL('../../libs/shared/protocol/commands.json', import.meta.url), 'utf8'),
-).commands
+const readJson = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
+
+const SHARED_COMMANDS = readJson('../../libs/shared/protocol/commands.json').commands
+
+const CORE_TEXTS = readJson('../../libs/core/kernel/internal/adapterlib/locales/en.json')
 
 const getCommandTitle = (id, commands, handlers) => {
   if (id === undefined) return undefined
   return (
     commands.find((one) => one.id === id)?.title ??
     handlers.find((one) => one.command === id)?.title ??
-    SHARED_COMMANDS.find((one) => one.id === id)?.title
+    CORE_TEXTS[SHARED_COMMANDS.find((one) => one.id === id)?.title]
   )
 }
 

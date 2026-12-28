@@ -47,7 +47,7 @@ func mountCommand(w *windowwiring.Routes, install pluginInstall, exec *PluginExe
 		versions = menu
 	}
 	commands := newPluginCommands(settingswiring.GetWhenConfig(settingsDeps, exec.Runtime.Listing), vaultDeps, exec, versions)
-	handler := command.NewHandler(&w.Session.Runtime, commands.Listing, commands.RunCommand, commands.ListItems)
+	handler := command.NewHandler(&w.Session.Runtime, commands.Listing, commands.RunCommand, commands.ListItems, settingsDeps.HandleError)
 	w.Installation.Mount(editor.NewRoute(command.NewRoute(w.Page.Gate.CountQuestions(), handler)))
 	w.Installation.Mount(editor.NewRoute(command.NewContributionRoute(w.Page.Gate.CountQuestions(), handler)))
 	w.Installation.Mount(editor.NewRoute(command.NewVersionRoute(w.Page.Gate.CountQuestions(), handler)))

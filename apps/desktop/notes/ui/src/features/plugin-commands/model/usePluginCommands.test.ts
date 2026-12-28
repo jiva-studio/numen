@@ -258,7 +258,12 @@ describe('a shared command in the palette', () => {
     )
 
     expect(handled.getPaletteEntries()).toMatchObject([
-      { id: 'app:file.createText', text: 'Create text', input: 'items', group: 'note' },
+      {
+        id: 'app:file.createText',
+        text: 'command.file.createText',
+        input: 'items',
+        group: 'note',
+      },
     ])
     expect(unhandled.getPaletteEntries()).toStrictEqual([])
   })
