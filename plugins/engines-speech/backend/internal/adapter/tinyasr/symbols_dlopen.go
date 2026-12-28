@@ -1,4 +1,4 @@
-//go:build !numen_speech_static && !windows
+//go:build !numen_speech_static && !windows && (!android || cgo)
 
 package tinyasr
 

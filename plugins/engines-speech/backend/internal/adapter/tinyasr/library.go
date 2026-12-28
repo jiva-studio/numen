@@ -8,8 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"unsafe"
-
-	"github.com/ebitengine/purego"
 )
 
 // ErrPanicked is a call the recognizer panicked in. The recognition it was made on accepts no other call.
@@ -64,7 +62,7 @@ func Load(path string) (*Library, error) {
 		if err != nil {
 			return nil, fmt.Errorf("find %s in the speech library: %w", name, err)
 		}
-		purego.RegisterFunc(function, address)
+		registerFunction(function, address)
 	}
 	return &library, nil
 }

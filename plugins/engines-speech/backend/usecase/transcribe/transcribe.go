@@ -64,6 +64,8 @@ type Runs interface {
 	IsRunning(vault domain.VaultID, path string) bool
 	// CancelOnClose derives from ctx a context that the end of the plugin also cancels.
 	CancelOnClose(ctx context.Context) (context.Context, context.CancelFunc)
+	// Close refuses every later claim, cancels the runs under way and waits for them.
+	Close()
 }
 
 // Requests keeps the transcriptions people asked for until they end.
@@ -104,6 +106,9 @@ type Transcriber struct {
 
 // New returns the starts over the dependencies.
 func New(deps Deps) *Transcriber { return &Transcriber{deps: deps} }
+
+// Close cancels the runs under way and waits for them.
+func (t *Transcriber) Close() { t.deps.Runs.Close() }
 
 // IsRunning reports whether a run transcribes the recording of the vault.
 func (t *Transcriber) IsRunning(vault domain.VaultID, path string) bool {

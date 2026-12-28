@@ -106,17 +106,16 @@ type services struct {
 	models      *model.Holder
 	provider    *provider
 	transcriber *transcribe.Transcriber
-	runs        *runs.Registry
 	auto        *feed.Automatic
 	resume      *transcribe.ShownVaultResume
 }
 
 func build(engine model.Engine, clients hostClients) *services {
 	settings, dictations := &hostsettings.Store{}, &priority.Dictations{}
-	time := clock.System{}
+	time, registry := clock.System{}, runs.New()
 	models := model.NewHolder(engine, model.NewFiles(clients.fetchFile, time), time, clients.report)
 	built := &services{
-		settings: settings, models: models, transcriber: nil, runs: runs.New(), auto: nil, resume: nil,
+		settings: settings, models: models, transcriber: nil, auto: nil, resume: nil,
 		provider: &provider{
 			dictate: dictate.New(models, clients.audio, dictations), isAvailable: engine.IsAvailable,
 			getLanguage: settings.GetLanguage, report: clients.report,
@@ -129,10 +128,10 @@ func build(engine model.Engine, clients hostClients) *services {
 			return recognize.Vault{Folder: clients.getStore(id), Texts: clients.getTexts(id)}
 		},
 		Queue: clients.queue, Format: transcriptjson.Codec{}, Models: models, OpenRecording: openRecording, Tasks: tasks,
-		WaitForDictations: dictations.WaitForDictations, LockContent: built.runs.LockContent,
+		WaitForDictations: dictations.WaitForDictations, LockContent: registry.LockContent,
 	})
 	built.transcriber = transcribe.New(transcribe.Deps{
-		Files: clients.files, GetTexts: clients.getTexts, Tasks: tasks, Runs: built.runs,
+		Files: clients.files, GetTexts: clients.getTexts, Tasks: tasks, Runs: registry,
 		Requests:   requests.New(clients.getStore, transcriptjson.Codec{}, clients.report),
 		CheckModel: models.Check,
 		CheckSound: func(raw []byte) error {
@@ -191,7 +190,7 @@ func (b *services) mount(s *server.Server) error {
 func (b *services) close() {
 	b.auto.Close()
 	b.resume.Wait()
-	b.runs.Close()
+	b.transcriber.Close()
 	b.models.Close()
 }
 
