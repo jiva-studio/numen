@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/ownstacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/commit"
 )
@@ -148,6 +149,29 @@ func TestCommitRevisions_CommitsAnEditOverTheRemovalOfItsFile(t *testing.T) {
 	}
 	if revision := stored[0].GetRevision(); !bytes.Equal(revision.GetParentRev(), removal.RevID) {
 		t.Errorf("parent = %x, want the removal %x", revision.GetParentRev(), removal.RevID)
+	}
+}
+
+func TestCommitRevisions_NamesNoHeadForAFileWhoseRemovalTheServerForgot(t *testing.T) {
+	own := ownstacktest.Get(t)
+	s := newSetup(t)
+	first := s.run(t, transfer.File{Path: "Plan.md", Content: []byte("tea")})[0]
+	s.remove(t, first.Record)
+	own.ForgetRemovals(t)
+
+	refused := s.run(t, transfer.File{
+		FileID: first.FileID, ParentRev: first.RevID, ParentVersion: first.Record.Version, Path: "Plan.md", Content: []byte("coffee"),
+	})[0]
+	accepted := s.run(t, transfer.File{Path: "Plan.md", Content: []byte("coffee")})[0]
+
+	if refused.Status != transfer.ParentMismatch || refused.Head != nil {
+		t.Errorf("outcome of the edit = %+v, want ParentMismatch with no head", refused)
+	}
+	if accepted.Status != transfer.Committed || bytes.Equal(accepted.FileID, first.FileID) {
+		t.Errorf("outcome of the new file = %+v, want committed with another file id", accepted)
+	}
+	if stored := s.read(t); len(stored) != 1 || !bytes.Equal(stored[0].GetRevId(), accepted.RevID) {
+		t.Errorf("heads = %v, want only the new file", stored)
 	}
 }
 

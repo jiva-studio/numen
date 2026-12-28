@@ -19,20 +19,11 @@ import (
 )
 
 const (
-	// LinkFile, FilesFile and FeedFile are the files of the store folder of the plugin in each vault.
-	LinkFile  = "link.json"
-	FilesFile = "files.json"
-	FeedFile  = "feed.json"
+	// LinkFile is the file of the link in the store folder of the plugin in each vault.
+	LinkFile = "link.json"
 
 	catalogContext = "numen-sync/catalog/v1"
 )
-
-type FileRow struct {
-	FileID   json.RawMessage `json:"fileId"`
-	Path     string          `json:"path"`
-	BaseHash string          `json:"baseHash"`
-	HeadRev  json.RawMessage `json:"headRev"`
-}
 
 func (c *Computer) Connect(t *testing.T, id domain.VaultID) {
 	t.Helper()
@@ -103,27 +94,6 @@ func (c *Computer) RotateVaultKeys(t *testing.T) {
 	if _, err := rotatevaultkeys.NewRotateVaultKeys(c.RotateDeps()).Execute(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func (c *Computer) ReadFileRows(t *testing.T, id domain.VaultID) []FileRow {
-	t.Helper()
-	var parsed struct {
-		Files []FileRow `json:"files"`
-	}
-	if err := json.Unmarshal(c.ReadStoreFile(t, id, FilesFile), &parsed); err != nil {
-		t.Fatal(err)
-	}
-	return parsed.Files
-}
-
-func (c *Computer) GetFileRow(t *testing.T, id domain.VaultID, path string) (FileRow, bool) {
-	t.Helper()
-	rows := c.ReadFileRows(t, id)
-	at := slices.IndexFunc(rows, func(row FileRow) bool { return row.Path == path })
-	if at < 0 {
-		return FileRow{}, false
-	}
-	return rows[at], true
 }
 
 func (c *Computer) OpenCatalogBody(t *testing.T, entry *syncv1.CatalogEntry) vaultlink.CatalogBody {
