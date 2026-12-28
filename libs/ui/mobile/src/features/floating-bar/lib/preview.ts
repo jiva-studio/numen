@@ -1,9 +1,10 @@
 import type { TypedWord } from './typing'
 
-/** A letter that fades in after `delay` milliseconds, or a text that is there and has no delay. */
+/** A letter that fades in `delay` milliseconds after `createdAt`, or a text that is there and has no delay. */
 export interface PreviewLetter {
   readonly id: number
   readonly text: string
+  readonly createdAt: number
   readonly delay: number | undefined
 }
 
@@ -36,6 +37,7 @@ export function getPreviewParts(
     const letters = word.letters.map(({ id, text: letter, createdAt, startAt }) => ({
       id,
       text: letter,
+      createdAt,
       delay: Number.isFinite(startAt) ? startAt - createdAt : undefined,
     }))
     parts.push({
@@ -50,5 +52,5 @@ export function getPreviewParts(
 }
 
 function createStill(text: string): PreviewLetter {
-  return { id: 0, text, delay: undefined }
+  return { id: 0, text, createdAt: 0, delay: undefined }
 }
