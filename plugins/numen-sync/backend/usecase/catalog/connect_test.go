@@ -350,12 +350,16 @@ func newConnectFixture(t *testing.T) *connectFixture {
 
 func (f *connectFixture) addCatalogVault(t *testing.T, remoteID []byte, name string, removed bool) {
 	t.Helper()
-	body := vaultlink.CatalogBody{
+	f.addCatalogBody(t, remoteID, vaultlink.CatalogBody{
 		LocalID: "origin",
 		Name:    name,
 		Key:     bytes.Repeat([]byte{0x33}, keySize),
 		Removed: removed,
-	}
+	})
+}
+
+func (f *connectFixture) addCatalogBody(t *testing.T, remoteID []byte, body vaultlink.CatalogBody) {
+	t.Helper()
 	plain, err := syncformat.NewCatalogBodies().EncodeCatalogBody(body)
 	if err != nil {
 		t.Fatal(err)
@@ -455,6 +459,19 @@ func TestConnectVaultModeExistingSuccessAndErrors(t *testing.T) {
 		}
 		if want := append([]byte("sealed:"), bytes.Repeat([]byte{0x33}, keySize)...); !bytes.Equal(f.links.savedLink.SealedKey, want) {
 			t.Errorf("sealed key = %q, want the sealed key of the vault in the catalog", f.links.savedLink.SealedKey)
+		}
+	})
+
+	t.Run("keeps the key of each epoch of the vault", func(t *testing.T) {
+		f := newConnectFixture(t)
+		first, second := bytes.Repeat([]byte{0x11}, keySize), bytes.Repeat([]byte{0x22}, keySize)
+		f.addCatalogBody(t, remoteID, vaultlink.CatalogBody{LocalID: "remote", Name: "Cloud Notes", Key: first, Keys: []vaultlink.VaultKey{{Epoch: 0, Key: first}, {Epoch: 1, Key: second}}})
+
+		if err := f.uc.ExecuteHeld(t.Context(), ConnectInput{VaultID: "v1", Mode: ModeExisting, RemoteID: remoteHex}); err != nil {
+			t.Fatalf("ExecuteHeld() err = %v", err)
+		}
+		if later := f.links.savedLink.LaterKeys; len(later) != 1 || later[0].Epoch != 1 {
+			t.Errorf("later keys = %+v, want the key of epoch 1", later)
 		}
 	})
 

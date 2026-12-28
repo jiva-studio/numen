@@ -110,6 +110,14 @@ func (s *restoredServer) Report(ctx context.Context, item health.Item) error {
 	return nil
 }
 
+func (s *restoredServer) Clear(ctx context.Context, key string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	delete(s.warnings, key)
+	return nil
+}
+
 func (s *restoredServer) ForgetVault(ctx context.Context, _ domain.VaultID) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -144,6 +152,26 @@ func newRestoredPrepare(server *restoredServer) *Prepare {
 		Keys: keyServerKeys{server: server.keyServer}, RecoverVault: keyServerVault{server: server.keyServer}, Forget: server,
 		Register: restoredRegistrar{server: server}, Settle: server, Health: server, Unrestored: noUnrestored{},
 	})
+}
+
+func TestPrepare_ClearsTheWarningsOfARestoreOnceTheServerIsBack(t *testing.T) {
+	t.Parallel()
+	for name, results := range map[string][]restore.PullResult{
+		"the server is where it was": {{Verdict: restore.Same}},
+		"the restore is announced":   {{Verdict: restore.Changed, EpochID: []byte(restoreID)}, {Verdict: restore.Same}},
+	} {
+		server := newRestoredServer([]byte(restoreID), nil)
+		server.results = results
+		for _, key := range []string{keyWentBack, keyEpochUntrusted, keyDiverged} {
+			server.warnings[healthkey.Create(key, "vault")] = "a warning of an earlier pass"
+		}
+
+		_, isReady, err := newRestoredPrepare(server).Execute(t.Context(), ports.PullInput{VaultID: "vault"})
+
+		if err != nil || !isReady || len(server.warnings) != 0 {
+			t.Errorf("%s: prepare = ready %v, %v, warnings %v; want the pass to go on with no warning", name, isReady, err, server.warnings)
+		}
+	}
 }
 
 func TestPrepare_StopsWithAWarningAtARestoreTheAnnouncementDoesNotConfirm(t *testing.T) {

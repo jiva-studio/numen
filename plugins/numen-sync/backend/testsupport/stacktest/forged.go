@@ -30,17 +30,3 @@ func (f ForgedSignatures) GetChanges(ctx context.Context, vaultID []byte, sinceS
 	}
 	return response, nil
 }
-
-type EpochClaim struct {
-	Revisions
-	ID []byte
-}
-
-func (e EpochClaim) GetChanges(ctx context.Context, vaultID []byte, sinceSeq uint64, limit uint32) (*syncv1.GetChangesResponse, error) {
-	response, err := e.Revisions.GetChanges(ctx, vaultID, sinceSeq, limit)
-	if err != nil {
-		return nil, err
-	}
-	response.RestoreEpochId = e.ID
-	return response, nil
-}
