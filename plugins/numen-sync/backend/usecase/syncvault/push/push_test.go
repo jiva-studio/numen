@@ -147,6 +147,30 @@ func TestPush_JoinsTheErrorOfAMoveWithTheErrorOfTheRecords(t *testing.T) {
 	}
 }
 
+func TestPush_WritesTheRecordsWithoutARemovedFileWhenTheCommitAfterItFails(t *testing.T) {
+	f := newFixture(t)
+	report := transfer.FileRecord{FileID: []byte{1}, Path: "Report.pdf", BaseHash: "h1"}
+	plan := transfer.FileRecord{FileID: []byte{2}, Path: "Plan.md", BaseHash: "h2"}
+	f.state.Records = []transfer.FileRecord{report, plan}
+	f.detect.Scan.Removals = []transfer.FileRecord{report}
+	f.remove.Outcomes = []ports.CommitOutcome{{FileID: report.FileID, Path: report.Path, Status: transfer.Committed, Record: report}}
+	f.scan.Changes = []transfer.Change{{Path: "New.md", Size: 3}}
+	f.addSmallFile("New.md", []byte("new"))
+	unavailable := errors.New("the server is unavailable")
+	f.commit.Err = unavailable
+
+	if _, err := f.use.push(t.Context(), f.p); !errors.Is(err, unavailable) {
+		t.Fatalf("push() err = %v, want %v", err, unavailable)
+	}
+
+	if sent := f.remove.Inputs; len(sent) != 1 || len(sent[0].Records) != 1 || sent[0].Records[0].Path != "Report.pdf" {
+		t.Errorf("removals sent = %+v, want Report.pdf", sent)
+	}
+	if got := f.state.Records; len(got) != 1 || got[0].Path != "Plan.md" {
+		t.Errorf("records = %+v, want only Plan.md", got)
+	}
+}
+
 func TestPassHelpersHasWorkWithoutMovedSetRecord(t *testing.T) {
 	if hasWork(nil, nil, nil) {
 		t.Errorf("hasWork(empty) = true, want false")
