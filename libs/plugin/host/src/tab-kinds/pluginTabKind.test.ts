@@ -16,6 +16,8 @@ import { createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
 
 const styles = createPluginStyles()
 
+const host = { styles, getKindTitle: () => 'Held' }
+
 interface Held {
   readonly at: string
   readonly id: string
@@ -36,7 +38,6 @@ const declare = (
   const registration: any = {
     kind: 'member',
     component: Pane,
-    title: 'Held',
     open: (folderPath: string, id: string): Held => ({ at: folderPath, id, title: '' }),
     ...overrides,
   }
@@ -52,7 +53,7 @@ const Broken = defineComponent({
 })
 
 const createDeclaredPane = (pluginId: string, component: unknown) =>
-  createDeclaredTabKind(pluginId, declare({ component: component as never }), styles).pane
+  createDeclaredTabKind(pluginId, declare({ component: component as never }), host).pane
 
 describe('a registration that says what its tabs hold', () => {
   it('is distinguished from one that holds a note', () => {
@@ -61,7 +62,7 @@ describe('a registration that says what its tabs hold', () => {
   })
 
   it('opens its tabs itself, under the identity the window gives them', () => {
-    const kind = createDeclaredTabKind('md.numen.sample', declare(), styles)
+    const kind = createDeclaredTabKind('md.numen.sample', declare(), host)
 
     expect(kind.open('Graph.md', 'target: 1')).toEqual({
       at: 'Graph.md',
@@ -72,12 +73,11 @@ describe('a registration that says what its tabs hold', () => {
     expect(kind.pluginId).toBe('md.numen.sample')
   })
 
-  it('is called what it calls a tab, and its title where it calls it nothing', () => {
+  it('is called what it calls a tab, else the title of the kind, else the kind', () => {
     const getTitle = (state: Held) => state.title
-    const named = createDeclaredTabKind('p', declare({ getTitle }), styles)
-    const plainKind = createDeclaredTabKind('p', declare(), styles)
-    const { title: _title, ...untitled } = declare()
-    const bareKind = createDeclaredTabKind('p', untitled, styles)
+    const named = createDeclaredTabKind('p', declare({ getTitle }), host)
+    const plainKind = createDeclaredTabKind('p', declare(), host)
+    const bareKind = createDeclaredTabKind('p', declare(), { ...host, getKindTitle: () => '' })
 
     expect(named.getTitle?.({ at: '', id: '', title: 'Focus' })).toBe('Focus')
     expect(plainKind.getTitle?.({ at: '', id: '', title: 'Focus' })).toBe('Held')
@@ -92,7 +92,7 @@ describe('a registration that says what its tabs hold', () => {
     const kind = createDeclaredTabKind(
       'p',
       declare({ navigate, getAddress, receiveText, isTool: true, placement }),
-      styles,
+      host,
     )
 
     expect(kind.address?.navigate).toBe(navigate)

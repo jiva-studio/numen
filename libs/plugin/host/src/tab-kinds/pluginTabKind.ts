@@ -106,20 +106,26 @@ function createDeclaredPane(
   })
 }
 
+/** What a kind declared whole takes of its host: the stylesheets of its pane, and the title of the kind. */
+interface DeclaredKindHost {
+  readonly styles: PluginStyles
+  readonly getKindTitle: () => string
+}
+
 /** The kind a plugin declared whole, as the window keeps it. */
 export function createDeclaredTabKind(
   pluginId: string,
   registration: DeclaredTabKindRegistration,
-  styles: PluginStyles,
+  { styles, getKindTitle }: DeclaredKindHost,
 ): AnyTabKind {
-  const { kind, title, getTitle } = registration
+  const { kind, getTitle } = registration
   const declared = pickDeclaredParts(registration)
   return {
     kind,
     pluginId,
     open: (targetPath, id, saved) => registration.open(targetPath, id, saved),
     pane: createDeclaredPane(pluginId, registration.component, styles),
-    getTitle: (state) => getTitle?.(state) ?? title ?? kind,
+    getTitle: (state) => getTitle?.(state) ?? (getKindTitle() || kind),
     display: declared.display,
     events: declared.events,
     address: declared.address,

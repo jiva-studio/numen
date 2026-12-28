@@ -1,5 +1,4 @@
 {
-  "editor.title": "Text Editor",
   "editor.name": "Text",
   "conflict.gone": "Saving paused: the file was removed from the vault. Your text is kept.",
   "conflict.makeAgain": "Recreate it",

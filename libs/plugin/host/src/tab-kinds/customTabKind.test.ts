@@ -30,13 +30,13 @@ const createReaderTabKind = (
   pluginId: string,
   registration: Parameters<typeof createReaderKindOver>[1],
   extensions: readonly string[] = [],
-) => createReaderKindOver(pluginId, registration, { styles, extensions })
+) => createReaderKindOver(pluginId, registration, { styles, extensions, getKindTitle: () => '' })
 
 const createCustomTabKind = (
   pluginId: string,
   registration: Parameters<typeof createKindOver>[1],
   deps?: Partial<Parameters<typeof createKindOver>[2]>,
-) => createKindOver(pluginId, registration, { ...NO_HOST, styles, ...deps })
+) => createKindOver(pluginId, registration, { ...NO_HOST, styles, getKindTitle: () => '', ...deps })
 
 const createPluginPaneWrapper = (pluginId: string, component: TabKindRegistration['component']) =>
   createCustomTabKind(pluginId, pickCustomTabParts({ kind: 'test.kind', component })).pane
@@ -139,7 +139,6 @@ describe('createReaderTabKind', () => {
     const readerKind = createReaderTabKind('md.numen.readers.epub', {
       id: 'reader-epub',
       component: STUB_COMPONENT,
-      title: 'EPUB Reader',
     })
 
     const openState = readerKind.open('books/alice.epub', 'tab') as {
@@ -180,7 +179,7 @@ describe('createReaderTabKind', () => {
   it('accepts the files of the extensions the reader declares, and no other', () => {
     const readerKind = createReaderTabKind(
       'md.example.reader',
-      { id: 'reader-pdf', component: STUB_COMPONENT, title: 'PDF Reader' },
+      { id: 'reader-pdf', component: STUB_COMPONENT },
       ['.pdf', 'djvu'],
     )
     const canShow = readerKind.address?.canShow
@@ -197,7 +196,6 @@ const openReader = () => {
   const kind = createReaderTabKind('numen.test', {
     id: 'text',
     component: STUB_COMPONENT,
-    title: 'Text',
   })
   const state = kind.open('lists/todo.txt', 'tab') as ReaderTabState
   return { kind, state }
@@ -307,7 +305,6 @@ describe('createCustomTabKind', () => {
     const customKind = createFlatCustomTabKind('md.numen.notes', {
       kind: 'note',
       component: STUB_COMPONENT,
-      title: 'Markdown Note',
     })
 
     const openState = customKind.open('notes/ideas.md', 'tab') as {
@@ -352,7 +349,6 @@ describe('createCustomTabKind', () => {
       {
         kind: 'note',
         component: STUB_COMPONENT,
-        title: 'Markdown Note',
       },
       {
         target: 'desktop.notes',
@@ -385,7 +381,7 @@ describe('createCustomTabKind', () => {
 })
 
 describe('createCustomTabKind (loading)', () => {
-  const registration = { kind: 'note', component: STUB_COMPONENT, title: 'Markdown Note' }
+  const registration = { kind: 'note', component: STUB_COMPONENT }
   const createHost = (readNote?: (path: string) => Promise<string | undefined>) => ({
     target: 'desktop.notes',
     registerKind: () => vi.fn(),
@@ -433,7 +429,7 @@ describe('createCustomTabKind (failed writes)', () => {
   const open = (writeNote: (path: string, body: string) => Promise<void>) =>
     createFlatCustomTabKind(
       'md.numen.notes',
-      { kind: 'note', component: STUB_COMPONENT, title: 'Markdown Note' },
+      { kind: 'note', component: STUB_COMPONENT },
       host(writeNote),
     ).open('notes/test.md', 'tab') as {
       errorMessage: { value: string }

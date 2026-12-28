@@ -14,7 +14,6 @@ import {
   type ReaderTabState,
 } from '@numen/plugin-sdk'
 import { TextEditor, type TextEditorDeps } from './editor'
-import { t } from './lib/t'
 
 const READER = 'text'
 
@@ -43,9 +42,6 @@ export function activate(plugin: PluginContext, host: HostServices): void {
       buffers: host.vault.buffers,
       settings,
     }),
-    get title() {
-      return t('editor.title')
-    },
     icon: createNamedIcon('file-type'),
   })
 }

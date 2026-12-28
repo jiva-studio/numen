@@ -5,7 +5,6 @@
 import { onScopeDispose } from 'vue'
 import { ScrollText } from '@lucide/vue'
 import { definePlugin, type HostServices, type PluginContext } from '@numen/plugin-sdk'
-import { t } from './lib/t'
 import { createLogsView, type LogsView } from './model/logs'
 import LogsTab from './ui/LogsTab.vue'
 import './styles.css'
@@ -19,9 +18,6 @@ export const OPEN_LOGS_COMMAND = 'logs.open'
 export function activate(plugin: PluginContext, host: HostServices): void {
   plugin.register.addTabKind<LogsView>({
     kind: LOGS_KIND,
-    get title() {
-      return t('logs.title')
-    },
     icon: ScrollText,
     component: LogsTab,
     isTool: true,

@@ -1,5 +1,4 @@
 {
-  "files.title": "Files",
   "files.tree": "Vault files",
   "files.empty": "No files in this vault",
   "files.dragged": "{count, plural, one {# file} other {# files}}",

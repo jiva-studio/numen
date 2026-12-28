@@ -177,7 +177,7 @@ describe('createShellHost', () => {
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
 
     context.plugin.register
-      .addReader?.({ id: 'document', title: 'Document', component: {} })
+      .addReader?.({ id: 'document', component: {} })
       .dispose()
     context.plugin.register.addCommand?.({ id: 'open' } as never).dispose()
     context.plugin.register.addSettingsView?.({ id: 'floor', component: {} }).dispose()

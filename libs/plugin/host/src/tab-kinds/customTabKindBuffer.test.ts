@@ -20,7 +20,7 @@ const createCustomTabKind = (
   pluginId: string,
   registration: Parameters<typeof createKindOver>[1],
   deps?: Partial<Parameters<typeof createKindOver>[2]>,
-) => createKindOver(pluginId, registration, { ...NO_HOST, styles, ...deps })
+) => createKindOver(pluginId, registration, { ...NO_HOST, styles, getKindTitle: () => '', ...deps })
 
 /** The deps of a custom tab kind written flat, with the context of its plugin and whether it edits notes. */
 type FlatTabKindDeps = TestHostDeps & {
@@ -130,7 +130,7 @@ describe('createBufferedNoteState', () => {
 
     const customKind = createFlatCustomTabKind(
       'md.numen.notes',
-      { kind: 'note', component: STUB_COMPONENT, title: 'Note' },
+      { kind: 'note', component: STUB_COMPONENT },
       {
         target: 'desktop.notes',
         registerKind: () => vi.fn(),

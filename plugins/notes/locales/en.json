@@ -1,5 +1,4 @@
 {
-  "note.title": "Note",
   "conflict.gone": "Saving paused: the note was removed from the vault. Your text is kept.",
   "conflict.makeAgain": "Recreate it",
   "conflict.take": "Use disk version",
