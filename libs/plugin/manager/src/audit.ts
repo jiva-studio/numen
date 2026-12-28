@@ -1,6 +1,6 @@
 /** What the Code audit tab of a plugin page shows, read from the audits the registry publishes. */
 import type { PluginAudit, PluginAuditFinding, PluginAuditSeverity } from './plugins'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /** The findings of one rule and one text, shown once whatever files and lines they were found in. */
 export interface PluginAuditFindingGroup {
@@ -112,15 +112,14 @@ const formatAuditCommit = (commit: string): string => commit.slice(0, SHORT_COMM
 export const getAuditFacts = (view: PluginAuditView): readonly PluginAuditFact[] => {
   const { shown, readShare } = view
   if (!shown) return []
-  const labels = words.auditFactLabels
   const facts: readonly PluginAuditFact[] = [
-    { label: labels.version, value: shown.version, isCode: false },
-    { label: labels.auditedAt, value: formatAuditDate(shown.auditedAt), isCode: false },
-    { label: labels.commit, value: formatAuditCommit(shown.commit), isCode: true },
-    { label: labels.reviewer, value: shown.reviewer, isCode: false },
+    { label: t('audit.fact.version'), value: shown.version, isCode: false },
+    { label: t('audit.fact.auditedAt'), value: formatAuditDate(shown.auditedAt), isCode: false },
+    { label: t('audit.fact.commit'), value: formatAuditCommit(shown.commit), isCode: true },
+    { label: t('audit.fact.reviewer'), value: shown.reviewer, isCode: false },
     {
-      label: labels.readShare,
-      value: readShare === null ? '' : words.auditReadShare(readShare),
+      label: t('audit.fact.readShare'),
+      value: readShare === null ? '' : `${readShare}%`,
       isCode: false,
     },
   ]

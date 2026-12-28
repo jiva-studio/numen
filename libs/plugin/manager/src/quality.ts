@@ -1,7 +1,7 @@
 /** What the Quality tab of a plugin page shows, read from the report the registry publishes. */
 import type { PluginProvenance } from './plugins'
 import type { PluginCheck, PluginDependency, PluginQuality, PluginReport } from './report'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /** One row of the tests of a plugin: what it measures and its value, blank where the registry has none. */
 export interface PluginTestRow {
@@ -35,21 +35,42 @@ const formatCount = (count: number): string => (count > 0 ? String(count) : '')
 export const getTestRows = (quality: PluginQuality): readonly PluginTestRow[] => {
   const whole = quality.targets.find((one) => one.kind === 'all')
   return [
-    { name: words.testRows.tests, value: formatCount(quality.goTests + quality.typescriptTests) },
-    { name: words.testRows.mutationScore, value: formatPercent(whole?.mutationScore) },
-    { name: words.testRows.coverage, value: formatPercent(whole?.coverage) },
-    { name: words.testRows.stories, value: formatCount(quality.stories) },
+    { name: t('tests.count'), value: formatCount(quality.goTests + quality.typescriptTests) },
+    { name: t('tests.mutationScore'), value: formatPercent(whole?.mutationScore) },
+    { name: t('tests.coverage'), value: formatPercent(whole?.coverage) },
+    { name: t('tests.stories'), value: formatCount(quality.stories) },
   ]
 }
+
+const ECOSYSTEMS: Readonly<Record<string, string>> = { go: 'Go', npm: 'npm' }
 
 /** The note under a dependency: its ecosystem, its version and its license. */
 export const getDependencyNote = (dependency: PluginDependency): string =>
   [
-    words.ecosystems[dependency.ecosystem] ?? dependency.ecosystem,
+    ECOSYSTEMS[dependency.ecosystem] ?? dependency.ecosystem,
     dependency.version,
-    dependency.license || words.licenseUnknown,
+    dependency.license || t('dependencies.licenseUnknown'),
   ].join(' · ')
 
+const CHECKS = [
+  'manifest',
+  'license',
+  'readme',
+  'screenshots',
+  'permissions',
+  'artifacts',
+  'attestation',
+  'audit',
+  'vulnerabilities',
+  'tests',
+  'mutation',
+  'stories',
+  'manual',
+  'network',
+] as const
+
 /** The name of a check the registry runs; a check this window does not know is its id. */
-export const getCheckName = (id: string): string =>
-  new Map<string, string>(Object.entries(words.checkNames)).get(id) ?? id
+export const getCheckName = (id: string): string => {
+  const check = CHECKS.find((one) => one === id)
+  return check === undefined ? id : t(`checks.name.${check}`)
+}

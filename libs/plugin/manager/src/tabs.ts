@@ -1,8 +1,19 @@
 /** The tabs of a plugin page and the moves between them by the keyboard. */
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
-/** A tab the page has of its own. */
-type BuiltInPluginTabId = keyof typeof words.pluginTabs
+/** The tabs the page has of its own, in their order. */
+const BUILT_IN_TABS = [
+  'settings',
+  'slots',
+  'about',
+  'contributions',
+  'quality',
+  'audit',
+  'data',
+  'versions',
+] as const
+
+type BuiltInPluginTabId = (typeof BUILT_IN_TABS)[number]
 
 /** A tab of a plugin page: a built-in one or the id of a tab the plugin contributes. */
 export type PluginTabId = string
@@ -26,8 +37,6 @@ export const getTabElementId = (base: string, id: PluginTabId): string => `${bas
 export const getPanelElementId = (base: string, id: PluginTabId): string => `${base}-panel-${id}`
 
 const STEPS: Readonly<Record<string, number>> = { ArrowRight: 1, ArrowLeft: -1 }
-
-const isTabId = (id: string): id is BuiltInPluginTabId => id in words.pluginTabs
 
 /** What decides which tabs a plugin page has. */
 export interface PluginTabsFacts {
@@ -56,9 +65,10 @@ const isShown = (id: BuiltInPluginTabId, facts: PluginTabsFacts): boolean => {
  */
 export const getPluginTabs = (facts: PluginTabsFacts): readonly PluginTab[] => {
   const contributed = (facts.contributed ?? []).map((one) => ({ id: one.id, text: one.title }))
-  const own = Object.entries(words.pluginTabs).flatMap(([id, text]) =>
-    isTabId(id) && isShown(id, facts) ? [{ id, text }] : [],
-  )
+  const own = BUILT_IN_TABS.filter((id) => isShown(id, facts)).map((id) => ({
+    id,
+    text: t(`tabs.${id}`),
+  }))
   const at = own[0]?.id === 'settings' ? 1 : 0
   return [...own.slice(0, at), ...contributed, ...own.slice(at)]
 }

@@ -6,7 +6,7 @@ import { computed, onMounted, onUnmounted, ref, type Ref } from 'vue'
 import { runInBackground } from '@numen/ui'
 import type { Mode, Theme } from '@numen/workbench'
 import { formatError } from '@/shared/api/errors'
-import { getAppearanceGroups, readAppearancePick, type AppearanceChoiceWords } from '../lib/choices'
+import { getAppearanceGroups, readAppearancePick } from '../lib/choices'
 
 /**
  * What the appearance palette works with. writeChoice resolves to why a choice was not written, empty where
@@ -21,7 +21,6 @@ interface AppearancePaletteDeps {
     }
     show(theme: string, mode: Mode): Promise<void>
   }
-  readonly words: AppearanceChoiceWords
   readonly getPluginName: (pluginId: string) => string
   readonly writeChoice: (theme: string, mode: Mode) => Promise<string>
   readonly onOpen: () => Promise<void>
@@ -36,7 +35,7 @@ const isToggleChord = (event: KeyboardEvent): boolean =>
   event.key.toLowerCase() === 'p'
 
 export function useAppearancePalette(deps: AppearancePaletteDeps) {
-  const { appearance, words, getPluginName, write } = deps
+  const { appearance, getPluginName, write } = deps
   const { state } = appearance
   const isOpen = ref(false)
   const query = ref('')
@@ -48,7 +47,6 @@ export function useAppearancePalette(deps: AppearancePaletteDeps) {
         mode: state.mode.value,
         getPluginName,
       },
-      words,
       query.value,
     ),
   )

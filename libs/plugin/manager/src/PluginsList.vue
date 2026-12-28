@@ -13,7 +13,7 @@ import { getFilteredPluginItems, parsePluginQuery, type PluginFilterContext } fr
 import type { PluginHealth } from './pluginInfo'
 import type { ManagedPlugin } from './plugins'
 import { getStartItem, getWorstItem } from './state'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
@@ -44,14 +44,7 @@ const troubledPlugins = computed(() =>
   }),
 )
 const paidProducts = computed(() => props.paidProducts ?? [])
-const PAGES = [
-  { page: 'system', name: words.systemSettings, detail: words.systemSettingsDetail },
-  { page: 'appearance', name: words.appearanceSettings, detail: words.appearanceSettingsDetail },
-  { page: 'editor', name: words.editorSettings, detail: words.editorSettingsDetail },
-  { page: 'search', name: words.searchSettings, detail: words.searchSettingsDetail },
-  { page: 'connections', name: words.connections, detail: words.connectionsDetail },
-  { page: 'identity', name: words.identityAndLicenses, detail: words.identityAndLicensesDetail },
-]
+const PAGES = ['system', 'appearance', 'editor', 'search', 'connections', 'identity'] as const
 
 /* -------------------------------- Handlers -------------------------------- */
 function onSelectPlugin(pluginId: string): void {
@@ -92,20 +85,20 @@ function getReasonId(pluginId: string): string {
       <ChevronRight class="plugins-list__chevron" :size="16" aria-hidden="true" />
     </button>
 
-    <IslandCard v-if="searchQuery === ''" :title="words.application">
+    <IslandCard v-if="searchQuery === ''" :title="t('list.application')">
       <div class="plugins-list__rows">
         <NavigationRow
           v-for="page in PAGES"
-          :key="page.page"
-          :name="page.name"
-          :detail="page.detail"
-          :marks="page.page === 'identity' ? paidProducts : []"
-          @select="onSelectPlugin(page.page)"
+          :key="page"
+          :name="t(`pages.${page}.name`)"
+          :detail="t(`pages.${page}.detail`)"
+          :marks="page === 'identity' ? paidProducts : []"
+          @select="onSelectPlugin(page)"
         />
       </div>
     </IslandCard>
 
-    <IslandCard v-if="filteredPlugins.length > 0" :title="words.plugins">
+    <IslandCard v-if="filteredPlugins.length > 0" :title="t('list.plugins')">
       <div class="plugins-list__rows">
         <PluginRow
           v-for="item in filteredPlugins"
@@ -119,12 +112,12 @@ function getReasonId(pluginId: string): string {
       </div>
     </IslandCard>
 
-    <p v-if="props.plugins.length === 0" class="plugins-list__empty">{{ words.noPlugins }}</p>
+    <p v-if="props.plugins.length === 0" class="plugins-list__empty">{{ t('list.empty') }}</p>
     <div v-else-if="filteredPlugins.length === 0" class="settings-card">
       <EmptyBlock
         :icon="Search"
-        :title="words.noPluginsMatch(searchQuery)"
-        :text="words.noPluginsHint"
+        :title="t('list.noMatch', { query: searchQuery })"
+        :text="t('list.noMatchHint')"
       />
     </div>
   </div>

@@ -5,7 +5,7 @@ import type { Component } from 'vue'
 import type { PluginAuditFindingGroup } from './audit'
 import PluginAuditText from './PluginAuditText.vue'
 import type { PluginAuditSeverity } from './plugins'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -25,7 +25,7 @@ const SEVERITY_ICONS: Readonly<Record<PluginAuditSeverity, Component>> = {
     <span
       class="plugin-audit-finding__icon"
       role="img"
-      :aria-label="words.auditSeverity[props.group.severity]"
+      :aria-label="t(`audit.severity.${props.group.severity}`)"
     >
       <component :is="SEVERITY_ICONS[props.group.severity]" :size="16" aria-hidden="true" />
     </span>

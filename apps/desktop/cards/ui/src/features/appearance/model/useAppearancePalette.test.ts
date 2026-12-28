@@ -7,16 +7,6 @@ import { useAppearancePalette } from './useAppearancePalette'
 
 type AppearancePaletteDeps = Parameters<typeof useAppearancePalette>[0]
 
-const WORDS = {
-  apply: 'Apply',
-  shipping: 'Built-in',
-  owned: 'Custom',
-  half: 'Mode',
-  current: 'Current',
-  pinned: 'The theme sets light or dark itself',
-  modes: { system: 'System', light: 'Light', dark: 'Dark' },
-}
-
 const SEA: Theme = { name: 'mine:sea', title: 'sea', origin: 'mine', pluginId: '', isPinned: false }
 
 const createPalette = (reason = '') => {
@@ -37,7 +27,6 @@ const createPalette = (reason = '') => {
         shown.push([theme, mode])
       },
     },
-    words: WORDS,
     getPluginName: (id: string) => id,
     writeChoice: vi.fn(async () => reason),
     onOpen: vi.fn(async () => undefined),
