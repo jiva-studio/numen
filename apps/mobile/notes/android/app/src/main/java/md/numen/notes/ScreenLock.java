@@ -32,9 +32,6 @@ final class ScreenLock {
         void fail(String reason);
     }
 
-    static final String TITLE = "Recovery words";
-    static final String DESCRIPTION = "Unlock to use the recovery words of your identity";
-
     private ScreenLock() {}
 
     /** Whether the phone has a screen lock to ask for. */
@@ -45,10 +42,10 @@ final class ScreenLock {
 
     /** Asks for the screen lock with the system prompt of API 30 and later. */
     @TargetApi(Build.VERSION_CODES.R)
-    static void ask(Activity activity, Executor executor, Answer answer) {
+    static void ask(Activity activity, String title, String description, Executor executor, Answer answer) {
         BiometricPrompt prompt = new BiometricPrompt.Builder(activity)
-                .setTitle(TITLE)
-                .setDescription(DESCRIPTION)
+                .setTitle(title)
+                .setDescription(description)
                 .setAllowedAuthenticators(
                         BiometricManager.Authenticators.BIOMETRIC_STRONG
                                 | BiometricManager.Authenticators.DEVICE_CREDENTIAL)
@@ -94,8 +91,8 @@ final class ScreenLock {
 
     /** The screen that asks for the PIN, pattern or password before API 30, or null on a phone with no screen lock. */
     @SuppressWarnings("deprecation")
-    static Intent createConfirmIntent(Context context) {
+    static Intent createConfirmIntent(Context context, String title, String description) {
         KeyguardManager keyguard = (KeyguardManager) context.getSystemService(Context.KEYGUARD_SERVICE);
-        return keyguard == null ? null : keyguard.createConfirmDeviceCredentialIntent(TITLE, DESCRIPTION);
+        return keyguard == null ? null : keyguard.createConfirmDeviceCredentialIntent(title, description);
     }
 }

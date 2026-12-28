@@ -346,6 +346,16 @@ describe('dictating into the phone message', () => {
     expect(field.message.value).toBe('Buy ')
   })
 
+  it('says that the microphone could not be used when the phone does not open it', async () => {
+    const capture = createCapture()
+    capture.openAudio.mockRejectedValue(new Error('The app is not on screen.'))
+    const field = createField({}, capture)
+    field.record('start')
+    await flushPromises()
+
+    expect(field.error.value).toBe('Could not use the microphone.')
+  })
+
   it('says that dictation could not start when Numen Compute refuses the session', async () => {
     const field = createField({
       connectionCalls: {
@@ -502,11 +512,11 @@ describe('a running dictation', () => {
     await flushPromises()
     field.sendLevel(0.6)
 
-    field.capture.send('microphoneError', { sourceId: SOURCE, message: 'The microphone is gone.' })
+    field.capture.send('microphoneError', { sourceId: SOURCE })
     await flushPromises()
     expect(field.isRecording.value).toBe(false)
     expect(field.level.value).toBe(0)
-    expect(field.error.value).toBe('The microphone is gone.')
+    expect(field.error.value).toBe('Could not use the microphone.')
     expect(field.message.value).toBe('Buy tomatoes')
     expect(field.capture.closeAudio).toHaveBeenCalledExactlyOnceWith({
       sourceId: SOURCE,

@@ -2,8 +2,9 @@
  * What the phone asks of its native half before it shows the recovery words, and the reason it shows when the phone
  * rejects the call. The native half is the NumenCore plugin of Capacitor.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as Capacitor from '@capacitor/core'
+import { setLanguage } from '@numen/ui'
 import { SCREEN_LOCK_CANCELED } from './numenCore'
 import { createRecoveryWordsApi } from './recoveryWords'
 
@@ -20,6 +21,8 @@ beforeEach(() => {
   numenCore.checkScreenLock.mockReset().mockResolvedValue(undefined)
 })
 
+afterEach(() => setLanguage('en'))
+
 describe('createRecoveryWordsApi', () => {
   it('asks the phone for its screen lock', async () => {
     expect(await createRecoveryWordsApi().checkScreenLock()).toStrictEqual({ ok: true, value: true })
@@ -33,37 +36,16 @@ describe('createRecoveryWordsApi', () => {
     expect(await createRecoveryWordsApi().checkScreenLock()).toStrictEqual({ ok: true, value: false })
   })
 
-  it('returns the text of a failure with another code', async () => {
-    const rejection = Object.assign(new Error('Authentication canceled'), { code: 'other' })
-    numenCore.checkScreenLock.mockRejectedValue(rejection)
+  it('gives the phone and the person the texts of the window in Russian', async () => {
+    setLanguage('ru')
+    numenCore.checkScreenLock.mockRejectedValue(new Error('Too many attempts'))
 
-    expect(await createRecoveryWordsApi().checkScreenLock()).toStrictEqual({ ok: false, error: 'Authentication canceled' })
-  })
+    const checked = await createRecoveryWordsApi().checkScreenLock()
 
-  it('shows the text of the phone without the spaces around it', async () => {
-    numenCore.checkScreenLock.mockRejectedValue(new Error('  the screen lock did not pass\n'))
-
-    expect(await createRecoveryWordsApi().checkScreenLock()).toStrictEqual({
-      ok: false,
-      error: 'the screen lock did not pass',
+    expect(numenCore.checkScreenLock).toHaveBeenCalledWith({
+      title: 'Слова восстановления',
+      description: 'Разблокируйте, чтобы использовать слова восстановления своей идентичности',
     })
-  })
-
-  it('shows a reason when the phone gives an empty text', async () => {
-    numenCore.checkScreenLock.mockRejectedValue(new Error('  '))
-
-    const checked = await createRecoveryWordsApi().checkScreenLock()
-
-    expect(checked.ok).toBe(false)
-    expect(checked.ok ? '' : checked.error.trim()).not.toBe('')
-  })
-
-  it('shows a reason when the phone rejects the call with no error', async () => {
-    numenCore.checkScreenLock.mockRejectedValue('denied')
-
-    const checked = await createRecoveryWordsApi().checkScreenLock()
-
-    expect(checked.ok).toBe(false)
-    expect(checked.ok ? '' : checked.error.trim()).not.toBe('')
+    expect(checked).toStrictEqual({ ok: false, error: 'блокировка экрана не снята' })
   })
 })

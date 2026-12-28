@@ -58,15 +58,15 @@ export function createDictationApi(
         ) {
           return asFailure(t('dictation.microphoneDenied'))
         }
-        return asFailure(formatError(error) || t('dictation.microphoneFailed'))
+        return asFailure(t('dictation.microphoneFailed'))
       }
     },
     async close(sourceId: string, shouldDiscard: boolean) {
       try {
         await capture.closeAudio({ sourceId, shouldDiscard })
         return asValue(null)
-      } catch (error) {
-        return asFailure(formatError(error) || t('dictation.microphoneFailed'))
+      } catch {
+        return asFailure(t('dictation.microphoneFailed'))
       }
     },
     async follow(
@@ -102,7 +102,7 @@ export function createDictationApi(
         return asFailure(formatError(error) || t('dictation.notStarted'))
       }
     },
-    watchMicrophone: (onError: (event: { sourceId: string; message: string }) => void) =>
+    watchMicrophone: (onError: (event: { sourceId: string }) => void) =>
       capture.addListener('microphoneError', onError),
     watchLevel: (onLevel: (event: { sourceId: string; level: number }) => void) =>
       capture.addListener('microphoneLevel', onLevel),
