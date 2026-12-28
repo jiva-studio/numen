@@ -58,10 +58,10 @@ func TestDocumentServerEmptyPath(t *testing.T) {
 	documents := NewDocumentServer(newReader(t, testsupport.NewSpaces(testsupport.NewSpace("vault"))))
 	ctx := t.Context()
 
-	if _, err := documents.GetDocument(ctx, api.GetDocumentRequest{Path: ""}); codeOf(err) != server.CodeInvalidArgument || !strings.Contains(err.Error(), "path required") {
+	if _, err := documents.GetDocument(ctx, api.GetDocumentRequest{Path: ""}); codeOf(err) != server.CodeInvalidArgument || !strings.Contains(err.Error(), "error.pathRequired") {
 		t.Errorf("GetDocument with empty path = %v, want the path required", err)
 	}
-	if _, err := documents.GetHighlights(ctx, api.GetHighlightsRequest{Path: ""}); codeOf(err) != server.CodeInvalidArgument || !strings.Contains(err.Error(), "path required") {
+	if _, err := documents.GetHighlights(ctx, api.GetHighlightsRequest{Path: ""}); codeOf(err) != server.CodeInvalidArgument || !strings.Contains(err.Error(), "error.pathRequired") {
 		t.Errorf("GetHighlights with empty path = %v, want the path required", err)
 	}
 }

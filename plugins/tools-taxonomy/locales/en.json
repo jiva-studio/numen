@@ -2,5 +2,6 @@
   "tags.title": "Tags",
   "tags.placeholder": "Tag",
   "tags.create": "Create {name}",
+  "error.noVault": "the request names no vault",
   "tags.noteCount": "{count, plural, one {# note} other {# notes}}"
 }

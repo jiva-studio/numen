@@ -131,6 +131,7 @@ In anything pure — `domain/`, the model and arithmetic modules beside a compon
 A concept is named with the standard term of its field.
 
 - **A component carries no literal text.** A text node with a letter, and a static `aria-label`, `aria-placeholder`, `aria-roledescription`, `aria-valuetext`, `title`, `label`, `placeholder` or `alt` with a letter, fail in every `.vue` file of a window, a library and a plugin; the text comes from the words of the slice or from a slot (`numen/no-literal-text`, tested in `tools/lint-layers/literalText.test.mjs`).
+- **Go sends a key, not a sentence.** A text for a person in a type with `Params` is a key of the locale files of its owner; an English sentence written into it fails (check `go/literal-text`).
 
 ## 7. Everything exists because a decision requires it
 

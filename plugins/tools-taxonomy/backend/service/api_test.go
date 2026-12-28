@@ -163,7 +163,7 @@ func TestAPIMissingVaultHeader(t *testing.T) {
 
 	for _, method := range []string{api.MethodGetTagMap, api.MethodGetTags, api.MethodSetTags} {
 		status, body := postWithVault(t, web, method, "", "{}")
-		if status == http.StatusOK || !strings.Contains(string(body), "the request names no vault") {
+		if status == http.StatusOK || !strings.Contains(string(body), "error.noVault") {
 			t.Errorf("%s without vault = %d %s, want error naming no vault", method, status, body)
 		}
 	}

@@ -32,5 +32,6 @@
   "probe.empty": "The vault has no indexed passages yet.",
   "probe.above": "Best match {similarity} — above the threshold (passes)",
   "probe.below": "Best match {similarity} — below the threshold",
+  "error.notReady": "the plugin is not ready",
   "task.calibrate": "Calibrating the search"
 }

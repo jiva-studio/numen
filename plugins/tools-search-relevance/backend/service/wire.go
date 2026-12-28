@@ -13,7 +13,7 @@ import (
 )
 
 // errNotMounted is a call that reached the service before it was mounted.
-var errNotMounted = server.NewAPIError(server.CodeUnavailable, "the plugin is not ready")
+var errNotMounted = server.NewAPIError(server.CodeUnavailable, "error.notReady")
 
 func convertError(err error) error {
 	switch {

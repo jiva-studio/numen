@@ -20,6 +20,7 @@ import (
 	interfacesize "github.com/jiva-studio/numen/tools/checks/structure/go/interface-size"
 	jsonkeys "github.com/jiva-studio/numen/tools/checks/structure/go/json-keys"
 	lintconfig "github.com/jiva-studio/numen/tools/checks/structure/go/lint-config"
+	literaltext "github.com/jiva-studio/numen/tools/checks/structure/go/literal-text"
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
 	mutableusecase "github.com/jiva-studio/numen/tools/checks/structure/go/mutable-use-case"
 	portcalls "github.com/jiva-studio/numen/tools/checks/structure/go/port-calls"
@@ -58,6 +59,7 @@ func listRules() []rule {
 		{"interface-size", newStart(interfacesize.Check)},
 		{"json-keys", newStart(jsonkeys.Check)},
 		{"lint-config", newStart(lintconfig.Check)},
+		{"literal-text", newStart(literaltext.Check)},
 		{"mutable-use-case", newStart(mutableusecase.Check)},
 		{"port-calls", newStart(portcalls.Check)},
 		{"port-shape", newStart(portshape.Check)},

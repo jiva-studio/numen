@@ -33,7 +33,7 @@ func (s *DocumentServer) Mount(service *server.API) error {
 // GetDocument returns the size of each page of the PDF and the stat of the file it read.
 func (s *DocumentServer) GetDocument(ctx context.Context, req api.GetDocumentRequest) (api.GetDocumentResponse, error) {
 	if req.Path == "" {
-		return api.GetDocumentResponse{}, server.NewAPIError(server.CodeInvalidArgument, "path required")
+		return api.GetDocumentResponse{}, server.NewAPIError(server.CodeInvalidArgument, "error.pathRequired")
 	}
 	pages, stat, err := s.reader.GetPages(ctx, host.GetRequestVault(server.GetHeader(ctx)), req.Path)
 	if err != nil {
@@ -49,7 +49,7 @@ func (s *DocumentServer) GetDocument(ctx context.Context, req api.GetDocumentReq
 // GetHighlights places each range of the file's live text version on the pages.
 func (s *DocumentServer) GetHighlights(ctx context.Context, req api.GetHighlightsRequest) (api.GetHighlightsResponse, error) {
 	if req.Path == "" {
-		return api.GetHighlightsResponse{}, server.NewAPIError(server.CodeInvalidArgument, "path required")
+		return api.GetHighlightsResponse{}, server.NewAPIError(server.CodeInvalidArgument, "error.pathRequired")
 	}
 	ranges := make([]domain.ByteRange, 0, len(req.Ranges))
 	for _, one := range req.Ranges {
