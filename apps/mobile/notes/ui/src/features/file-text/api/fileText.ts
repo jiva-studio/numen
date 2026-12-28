@@ -9,7 +9,7 @@ const CREATE_TEXT = 'app:file.createText'
 const PARTIAL_EXTENSION = '.partial.jsonl'
 
 /** A transcript as far as it is written. */
-export interface Transcript {
+interface Transcript {
   readonly text: string
   readonly isWhole: boolean
 }

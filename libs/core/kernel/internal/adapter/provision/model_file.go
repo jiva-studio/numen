@@ -79,7 +79,7 @@ func isPackedModel(req manifest.DependencyRequirement, name string) bool {
 var errBadPacking = errors.New("the packed model cannot be read")
 
 func (p *FileProvisioner) unpackModel(ctx context.Context, packed string) (string, error) {
-	model, err := p.writeUnpacked(ctx, packed)
+	model, err := p.writeUnpackedModel(ctx, packed)
 	if err == nil || errors.Is(err, errBadPacking) {
 		return model, errors.Join(err, os.Remove(packed))
 	}
@@ -87,7 +87,7 @@ func (p *FileProvisioner) unpackModel(ctx context.Context, packed string) (strin
 	return "", errors.Join(err, os.Rename(packed, filepath.Join(filepath.Dir(packed), tempPrefix+uuid.NewString())))
 }
 
-func (p *FileProvisioner) writeUnpacked(ctx context.Context, packed string) (_ string, err error) {
+func (p *FileProvisioner) writeUnpackedModel(ctx context.Context, packed string) (_ string, err error) {
 	file, err := os.Open(packed)
 	if err != nil {
 		return "", err

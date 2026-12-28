@@ -69,7 +69,6 @@ func Load(path string) (*Library, error) {
 	return &library, nil
 }
 
-// run makes one call and returns the text it left.
 func (l *Library) run(call func(text *unsafe.Pointer) int32) (string, error) {
 	var left unsafe.Pointer
 	status := call(&left)

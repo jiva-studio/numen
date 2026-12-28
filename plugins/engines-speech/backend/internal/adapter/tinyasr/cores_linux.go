@@ -9,8 +9,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// listFastCores returns the cores whose capacity is close to that of the fastest one, none where the system does not
-// tell the capacities.
 func listFastCores() []int {
 	var capacities []int
 	for core := 0; ; core++ {
@@ -27,7 +25,6 @@ func listFastCores() []int {
 	return selectFastCores(capacities)
 }
 
-// bindToFastCores binds the calling thread and returns what gives it its earlier cores back.
 func bindToFastCores() (unbind func()) {
 	var set, earlier unix.CPUSet
 	for _, core := range listFastCores() {
@@ -37,7 +34,12 @@ func bindToFastCores() (unbind func()) {
 	if set.Count() == 0 || unix.SchedGetaffinity(0, &earlier) != nil || unix.SchedSetaffinity(0, &set) != nil {
 		return func() {}
 	}
-	return func() { _ = unix.SchedSetaffinity(0, &earlier) }
+	return func() {
+		// The thread runs on the cores it has where the system refuses.
+		if err := unix.SchedSetaffinity(0, &earlier); err != nil {
+			return
+		}
+	}
 }
 
 func countFastCores() int { return len(listFastCores()) }

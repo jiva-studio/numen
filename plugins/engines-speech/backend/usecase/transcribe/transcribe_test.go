@@ -4,12 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -57,6 +57,7 @@ func (s *shelf) Use(context.Context, language.Language) (ports.Recognizer, func(
 	return s.recognizer, func() {}, nil
 }
 
+// scene is the plugin over one vault. onOpen, which may be nil, is called with each recording that is opened.
 type scene struct {
 	*transcribe.Transcriber
 	runs       *runs.Registry
@@ -67,8 +68,7 @@ type scene struct {
 	files      *countedFiles
 	tag        string
 	ended      chan string
-	// onOpen, which may be nil, is called with each recording that is opened.
-	onOpen func()
+	onOpen     func()
 
 	mu       sync.Mutex
 	reported []error
@@ -85,7 +85,6 @@ func newScene(t *testing.T) *scene {
 	return s
 }
 
-// restart is another process of the plugin over the same vault.
 func (s *scene) restart(t *testing.T) {
 	t.Helper()
 	spaces := testsupport.NewSpaces(s.space)
@@ -144,7 +143,10 @@ func (f *countedFiles) ReadFile(ctx context.Context, vault domain.VaultID, path 
 	f.most.Store(max(f.most.Load(), f.open.Add(1)))
 	defer f.count.Add(1)
 	defer f.open.Add(-1)
-	time.Sleep(time.Millisecond)
+	// A read lasts long enough for the other runs to come.
+	for range 1000 {
+		runtime.Gosched()
+	}
 	return f.Spaces.ReadFile(ctx, vault, path)
 }
 
@@ -163,8 +165,7 @@ func (s *scene) transcribe(t *testing.T) {
 }
 
 func (s *scene) getKey(tag string) string {
-	raw, _, _ := s.space.Vault.Read(context.Background(), heron) //nolint:errcheck // the file is there
-	return domain.HashContent(raw) + "-" + tag
+	return domain.HashContent([]byte(s.space.Vault.GetContent(heron))) + "-" + tag
 }
 
 func (s *scene) getText(name string) string {
@@ -179,7 +180,7 @@ func (s *scene) getText(name string) string {
 
 const wholeText = "second 1, second 2, second 3, second 4, second 5, second 6, second 7, second 8, second 9, second 10"
 
-func TestARecordingBecomesATranscriptThatGrowsWhileItIsWritten(t *testing.T) {
+func TestARecordingBecomesATranscriptThatGrowsDuringTheRun(t *testing.T) {
 	s := newScene(t)
 
 	s.transcribe(t)
@@ -326,7 +327,7 @@ func TestARecordingWaitsBetweenPiecesWhileADictationRuns(t *testing.T) {
 	}
 }
 
-func TestARunGivesItsTurnToWaitingWorkAfterEachBatch(t *testing.T) {
+func TestARunReleasesItsTurnToWaitingWorkAfterEachBatch(t *testing.T) {
 	s := newScene(t)
 	s.queue.SetContended()
 
@@ -369,7 +370,7 @@ func TestAResumedRunSkipsARecordingWithATranscriptOfAnotherPlugin(t *testing.T) 
 }
 
 func TestTheRecordingsOfAVaultAreReadOneAtATime(t *testing.T) {
-	const recordings = 8
+	const recordings = uint32(8)
 	s := newScene(t)
 	release := s.queue.Hold()
 	for i := range recordings {
@@ -379,8 +380,8 @@ func TestTheRecordingsOfAVaultAreReadOneAtATime(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for s.files.count.Load() < recordings {
-		time.Sleep(time.Millisecond)
+	for s.files.count.Load() < int32(recordings) {
+		runtime.Gosched()
 	}
 	if most := s.files.most.Load(); most != 1 {
 		t.Errorf("%d recordings were read at once", most)
@@ -391,7 +392,6 @@ func TestTheRecordingsOfAVaultAreReadOneAtATime(t *testing.T) {
 	}
 }
 
-// readPastTheEnd panics as a decoder does on a damaged file.
 func readPastTheEnd(piece int) error {
 	errs := make([]error, piece)
 	return errs[piece]
@@ -498,7 +498,7 @@ func TestASecondRequestForARunningRecordingIsRefused(t *testing.T) {
 	<-s.ended
 }
 
-func TestARequestForAFileThatIsGoneEndsWhenItIsResumed(t *testing.T) {
+func TestARequestForAMissingFileEndsWithItsResume(t *testing.T) {
 	s := newScene(t)
 	s.space.Folder.SetFile("requests.json", `{"requests":[{"path":"birds/gone.wav","language":"ru"}]}`)
 	if err := s.Resume(t.Context(), lectures); err != nil {

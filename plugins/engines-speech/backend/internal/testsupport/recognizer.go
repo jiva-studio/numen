@@ -8,19 +8,17 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/ports"
 )
 
-// Recognizer stands for the native library. It hears one piece in each whole second of a recording, "second 3" for the
-// third counted from where the recognition started, and one phrase in each push of a dictation.
+// Recognizer stands for the native library. It returns one piece for each whole second of a recording, "second 3" for
+// the third counted from where the recognition started, and the Phrases push by push for a dictation, the last for its
+// end. OnPiece is called before each piece with its number, from 1. Err fails every push of a dictation.
 type Recognizer struct {
 	mu       sync.Mutex
 	opened   []string
 	isClosed bool
 	open     int
-	// OnPiece, when set, is called before each piece of a recording with its number, from 1.
-	OnPiece func(number int) error
-	// Phrases are what a dictation returns push by push, the last for its end.
-	Phrases [][]speech.Phrase
-	// Err fails every push of a dictation.
-	Err error
+	OnPiece  func(number int) error
+	Phrases  [][]speech.Phrase
+	Err      error
 }
 
 // ListOpened returns the kind and the code of each recognition opened, as in "file ru".

@@ -2,8 +2,8 @@ package service
 
 import (
 	"context"
-	"encoding/binary"
 	"errors"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -75,7 +75,7 @@ func newWorld(t *testing.T) *world {
 func (w *world) say(id, format string, samples ...int16) {
 	w.audio.OpenSession(id, format)
 	for _, sample := range samples {
-		w.audio.WriteAudio(id, binary.LittleEndian.AppendUint16(nil, uint16(sample))) //nolint:gosec // the bits of the sample
+		w.audio.WriteAudio(id, testsupport.AppendSample(nil, sample))
 	}
 	w.audio.CloseSession(id)
 }
@@ -126,7 +126,7 @@ func TestTheLanguageOfTheRequestGoesBeforeThatOfTheApplication(t *testing.T) {
 	}
 }
 
-func TestADictationThatCannotRunHereGoesToTheNextConnectionAndLeavesItsSoundUnread(t *testing.T) {
+func TestADictationThatCannotRunHereGoesToTheNextConnectionWithItsSoundUnread(t *testing.T) {
 	for name, one := range map[string]struct {
 		set    func(*world) *contract.DictateRequest
 		reason connection.Reason
@@ -191,7 +191,7 @@ func (w *world) setFeed(paths ...string) {
 
 func (w *world) waitForRuns() {
 	for w.transcriber.IsRunning(lectures, heron) {
-		time.Sleep(time.Millisecond)
+		runtime.Gosched()
 	}
 }
 
@@ -231,7 +231,8 @@ func TestAnEventResumesWhatAPersonAskedForWithTheAutomaticTranscriptionOff(t *te
 func TestWhatAPersonAskedForGoesOnWithTheNextStartOfThePlugin(t *testing.T) {
 	w := newWorld(t)
 	w.space.Folder.SetFile("requests.json", `{"requests":[{"path":"birds/heron.wav","language":"ru"}]}`)
-	w.resumeShownVault(t.Context())
+	w.resume.Start(t.Context())
+	w.resume.Wait()
 	w.waitForRuns()
 	if !w.hasTranscript() {
 		t.Errorf("the folder keeps %v", w.space.Folder.ListNames())

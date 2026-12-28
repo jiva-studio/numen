@@ -1,11 +1,36 @@
 package tinyasr
 
 import (
+	"runtime"
+	"slices"
 	"testing"
-	"time"
 
 	"golang.org/x/sys/unix"
 )
+
+func areUsedAgain(ids []int) bool {
+	const attempts, atOnce = 100, 64
+	var used []int
+	for range attempts {
+		running, release := make(chan int, atOnce), make(chan struct{})
+		for range atOnce {
+			go func() {
+				runtime.LockOSThread()
+				defer runtime.UnlockOSThread()
+				running <- unix.Gettid()
+				<-release
+			}()
+		}
+		for range atOnce {
+			used = append(used, <-running)
+		}
+		close(release)
+		if !slices.ContainsFunc(ids, func(id int) bool { return !slices.Contains(used, id) }) {
+			return true
+		}
+	}
+	return false
+}
 
 func TestTheThreadsOfRecognitionsStayAndGetTheirCoresBack(t *testing.T) {
 	var before, after unix.CPUSet
@@ -22,9 +47,9 @@ func TestTheThreadsOfRecognitionsStayAndGetTheirCoresBack(t *testing.T) {
 		one.stop()
 	}
 
-	// A thread that ends does so within a moment of the stop.
-	time.Sleep(200 * time.Millisecond)
-
+	if !areUsedAgain(ids) {
+		t.Fatalf("no later work ran on all of the threads %v", ids)
+	}
 	for _, id := range ids {
 		if err := unix.SchedGetaffinity(id, &after); err != nil {
 			t.Errorf("a thread ended with its recognition: %v", err)

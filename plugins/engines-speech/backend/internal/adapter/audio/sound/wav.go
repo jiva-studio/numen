@@ -129,7 +129,7 @@ func (f wavFormat) readSample(raw []byte) float32 {
 	case f.bits == 16:
 		return readInt16(raw)
 	case f.bits == 24:
-		return float32(int(raw[0])|int(raw[1])<<8|int(int8(raw[2]))<<16) / (1 << 23) //nolint:gosec // the sign is in the high byte
+		return float32(readSigned(raw[:3])) / (1 << 23)
 	}
-	return float32(int32(binary.LittleEndian.Uint32(raw))) / (1 << 31) //nolint:gosec // the sample has a sign
+	return float32(readSigned(raw[:4])) / (1 << 31)
 }

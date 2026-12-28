@@ -26,8 +26,6 @@ type work struct {
 	length   int
 }
 
-// settleFailure reports whether the run is skipped because an earlier one failed on the same bytes. A person who asks
-// again starts the recording anew.
 func (w *work) settleFailure(ctx context.Context) (bool, error) {
 	switch w.job.Origin {
 	case ports.ByPerson:
@@ -39,8 +37,6 @@ func (w *work) settleFailure(ctx context.Context) (bool, error) {
 	return w.store.hasFailed(ctx)
 }
 
-// hasTranscript reports whether the recording has a whole transcript of any plugin. A run a person just asked for is
-// made anyway.
 func (w *work) hasTranscript(ctx context.Context) (bool, error) {
 	if w.job.Origin == ports.ByPerson {
 		return false, nil

@@ -7,17 +7,15 @@ import "math"
 const sincWidth = 16
 
 // Stream converts one sound. Each output sample is the value of the input at its moment, limited to the band of the
-// lower of the two rates.
+// lower of the two rates. The output sample n is at the input sample n*step/phases, and input starts at the input
+// sample first.
 type Stream struct {
-	// The output sample n is at the input sample n*step/phases.
 	phases, step int
-	// weights are the taps of each phase, reach before the moment and reach after it.
-	weights [][]float32
-	reach   int
-	// input starts at the input sample first; next is the output sample that comes next.
-	input       []float32
-	first, next int
-	added       int
+	weights      [][]float32
+	reach        int
+	input        []float32
+	first, next  int
+	added        int
 }
 
 // NewStream returns the conversion from one rate to the other. Both are above zero.
@@ -56,8 +54,6 @@ func (s *Stream) Finish() []float32 {
 	return s.convert(s.added * s.phases / s.step)
 }
 
-// convert returns the output samples before end whose taps are all in the input, and drops the input no later sample
-// reads.
 func (s *Stream) convert(end int) []float32 {
 	var out []float32
 	for ; s.next < end; s.next++ {

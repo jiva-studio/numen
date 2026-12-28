@@ -79,7 +79,6 @@ func List() []Language {
 	})
 }
 
-// listOtherTags returns the tags other programs give languages of List.
 func listOtherTags() []Language {
 	return readTable([][2]string{
 		{"ku.tzf", "ku=ku-Kurmanji"},
@@ -89,8 +88,6 @@ func listOtherTags() []Language {
 	})
 }
 
-// readTable reads rows of a model and its languages: each a tag, and after an equals sign the code of the model where
-// that is not the tag.
 func readTable(rows [][2]string) []Language {
 	var languages []Language
 	for _, row := range rows {

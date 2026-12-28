@@ -25,7 +25,7 @@ func New(queue host.Queue, report func(what string, err error)) Tasks {
 	return Tasks{queue: queue, report: report}
 }
 
-// Start shows a job that begins, and fails where the host does not take it.
+// Start shows a job that begins, and fails when the host rejects it.
 func (t Tasks) Start(ctx context.Context, job ports.Job) error {
 	return t.queue.ReportTask(ctx, newTask(job, titleTranscribing))
 }
@@ -47,7 +47,6 @@ func (t Tasks) ShowProgress(ctx context.Context, job ports.Job, reached, length 
 	t.show(ctx, task)
 }
 
-// Fail keeps the task of the job with the reason it failed.
 func (t Tasks) Fail(ctx context.Context, job ports.Job, reason error) {
 	task := newTask(job, titleTranscribing)
 	task.FailureReason = reason.Error()

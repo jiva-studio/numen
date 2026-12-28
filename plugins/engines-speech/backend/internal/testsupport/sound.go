@@ -6,24 +6,32 @@ import (
 )
 
 // EncodeWAV returns a WAV file of one channel of 16 bits with a tone of the length.
-func EncodeWAV(rate, millis int) string {
+func EncodeWAV(rate, millis uint32) string {
 	count := rate * millis / 1000
-	body := make([]byte, 0, 2*count)
-	for i := range count {
-		value := int16(8000 * math.Sin(2*math.Pi*440*float64(i)/float64(rate)))
-		body = binary.LittleEndian.AppendUint16(body, uint16(value)) //nolint:gosec // the bits of the sample
-	}
+	size := 2 * count
 	out := []byte("RIFF")
-	out = binary.LittleEndian.AppendUint32(out, uint32(36+len(body))) //nolint:gosec // a short sound
+	out = binary.LittleEndian.AppendUint32(out, 36+size)
 	out = append(out, "WAVEfmt "...)
 	out = binary.LittleEndian.AppendUint32(out, 16)
 	out = binary.LittleEndian.AppendUint16(out, 1)
 	out = binary.LittleEndian.AppendUint16(out, 1)
-	out = binary.LittleEndian.AppendUint32(out, uint32(rate))   //nolint:gosec // a sampling rate
-	out = binary.LittleEndian.AppendUint32(out, uint32(2*rate)) //nolint:gosec // a sampling rate
+	out = binary.LittleEndian.AppendUint32(out, rate)
+	out = binary.LittleEndian.AppendUint32(out, 2*rate)
 	out = binary.LittleEndian.AppendUint16(out, 2)
 	out = binary.LittleEndian.AppendUint16(out, 16)
 	out = append(out, "data"...)
-	out = binary.LittleEndian.AppendUint32(out, uint32(len(body))) //nolint:gosec // a short sound
-	return string(append(out, body...))
+	out = binary.LittleEndian.AppendUint32(out, size)
+	for i := range count {
+		out = AppendSample(out, int16(8000*math.Sin(2*math.Pi*440*float64(i)/float64(rate))))
+	}
+	return string(out)
+}
+
+// AppendSample appends a sample of 16 bits, the low byte first.
+func AppendSample(to []byte, sample int16) []byte {
+	bits := int(sample)
+	if bits < 0 {
+		bits += 1 << 16
+	}
+	return append(to, byte(bits&0xFF), byte(bits>>8&0xFF))
 }

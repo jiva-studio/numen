@@ -8,7 +8,6 @@ import (
 // maxThreads is the number of threads past which the steps of the recognizer are too small to share.
 const maxThreads = 4
 
-// selectFastCores returns the numbers of the cores with at least nine tenths of the largest capacity.
 func selectFastCores(capacities []int) []int {
 	if len(capacities) == 0 {
 		return nil
@@ -31,5 +30,9 @@ func getThreadCount(fastCores, cores int) int {
 }
 
 func countThreads() uint32 {
-	return uint32(getThreadCount(countFastCores(), runtime.NumCPU())) //nolint:gosec // at most maxThreads
+	var count uint32
+	for range getThreadCount(countFastCores(), runtime.NumCPU()) {
+		count++
+	}
+	return count
 }

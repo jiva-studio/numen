@@ -81,25 +81,20 @@ type Tasks interface {
 	Finish(ctx context.Context, job ports.Job)
 }
 
-// Deps are what the starts need.
+// Deps are what the starts need. CheckSound returns an error for a file whose sound cannot be read. NotifyRunEnd is
+// called in the goroutine of each run after another run can claim the recording.
 type Deps struct {
-	Files    Files
-	GetTexts func(domain.VaultID) host.TextVersions
-	Tasks    Tasks
-	Runs     Runs
-	Requests Requests
-	// CheckModel returns nil where the model of the language can be opened now.
-	CheckModel func(ctx context.Context, spoken language.Language) error
-	// CheckSound returns an error for a file whose sound cannot be read.
-	CheckSound func(raw []byte) error
-	// GetLanguage returns the tag of the language of the speech.
-	GetLanguage func() string
-	// Transcribe runs a job to its end.
-	Transcribe func(ctx context.Context, job ports.Job) error
-	// NotifyRunEnd is called in the goroutine of each run after another run can claim the recording.
+	Files        Files
+	GetTexts     func(domain.VaultID) host.TextVersions
+	Tasks        Tasks
+	Runs         Runs
+	Requests     Requests
+	CheckModel   func(ctx context.Context, spoken language.Language) error
+	CheckSound   func(raw []byte) error
+	GetLanguage  func() string
+	Transcribe   func(ctx context.Context, job ports.Job) error
 	NotifyRunEnd func(ctx context.Context, vault domain.VaultID, path string)
-	// Report receives the failures of the background work.
-	Report func(what string, err error)
+	Report       func(what string, err error)
 }
 
 // Transcriber starts the transcriptions and settles them when they end.
@@ -230,7 +225,6 @@ func (t *Transcriber) checkRecording(ctx context.Context, vault domain.VaultID, 
 	return spoken, nil
 }
 
-// start begins the run of the job. retry, which may be nil, is called where the run ends with nothing decided.
 func (t *Transcriber) start(ctx context.Context, job ports.Job, retry func()) (State, error) {
 	runs := t.deps.Runs
 	isClaimed, err := runs.Claim(job.Vault, job.Path)
@@ -261,9 +255,9 @@ func (t *Transcriber) start(ctx context.Context, job ports.Job, retry func()) (S
 	return StateStarted, nil
 }
 
-// catchPanic returns a panic of run as an error. A damaged recording can make a decoder panic, and on the phone the
-// plugin runs in the application, which would end at each start that resumes the recording.
 func catchPanic(run func() error) (err error) {
+	// A damaged recording can make a decoder panic. On the phone the plugin runs in the application, which would end at
+	// each start that resumes the recording.
 	defer func() {
 		if cause := recover(); cause != nil {
 			err = fmt.Errorf("%w: %v", errPanicked, cause)
@@ -272,13 +266,12 @@ func catchPanic(run func() error) (err error) {
 	return run()
 }
 
-// settle ends the task and the request of a run. A run that was canceled, or whose model could not be downloaded, is
-// started again later.
 func (t *Transcriber) settle(ctx context.Context, job ports.Job, retry func(), err error) {
 	isCanceled := errors.Is(err, context.Canceled)
 	if err != nil && !isCanceled {
 		t.deps.Report("transcribe "+job.Path, err)
 	}
+	// A run that is not decided starts again later.
 	isDecided := !isCanceled && !errors.Is(err, ports.ErrNoModel)
 	isAutomatic := job.Origin == ports.Automatic
 	if !isAutomatic && isDecided {

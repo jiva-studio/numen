@@ -29,6 +29,12 @@ func (v *Vault) SetFile(path, content string) {
 	v.files[path] = content
 }
 
+func (v *Vault) GetContent(path string) string {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.files[path]
+}
+
 // ListReads returns the paths read, in order.
 func (v *Vault) ListReads() []string {
 	v.mu.Lock()

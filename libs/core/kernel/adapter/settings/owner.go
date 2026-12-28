@@ -140,7 +140,6 @@ func (f *File) resetToFallback(declared manifest.Setting, fallback any) {
 	}
 }
 
-// getFallback returns the default of the setting, or the first option where the default is no option of its registry.
 func getFallback(declared manifest.Setting, registries settingsdomain.Registries) any {
 	fallback, isText := declared.Default.(string)
 	if !isText || declared.OptionsFrom == "" || registries == nil {

@@ -42,6 +42,15 @@ func (e *Engine) Open(recognizer, detector string) (ports.Recognizer, error) {
 	return model, nil
 }
 
+// FindLibraryPath returns the path of the library of the running program.
+func FindLibraryPath() (string, error) {
+	program, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	return GetLibraryPath(program), nil
+}
+
 // GetLibraryPath returns where the archive of the plugin holds the library: beside the folder of the program.
 func GetLibraryPath(program string) string {
 	name := map[string]string{"windows": "numen_speech.dll", "darwin": "libnumen_speech.dylib"}[runtime.GOOS]

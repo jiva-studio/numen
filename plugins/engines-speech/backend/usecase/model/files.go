@@ -101,11 +101,10 @@ func (f *Files) startFetches(ctx context.Context, ids []string) []*fetch {
 	return running
 }
 
-// startFetch asks the host for the file unless a call for it runs. The call goes on after ctx ends, until Close. The host knows whether the file is still there, so
-// the path of an earlier call is not kept.
 func (f *Files) startFetch(ctx context.Context, id string) *fetch {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	// The host knows whether a file is still there, so the path of an earlier call is not kept.
 	if one, isRunning := f.fetches[id]; isRunning {
 		return one
 	}

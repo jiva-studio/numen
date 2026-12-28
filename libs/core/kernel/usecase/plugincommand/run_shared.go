@@ -14,10 +14,9 @@ func (u RunCommand) runAnyHandler(ctx context.Context, v domain.Vault, call plug
 	return u.runHandlers(ctx, v, call, map[string]bool{}, nil)
 }
 
-// runOtherHandlers runs the call in the plugins but the one it names, which answered unavailable. An item of that plugin
-// means nothing to them.
 func (u RunCommand) runOtherHandlers(ctx context.Context, v domain.Vault, call plugin.CommandCall, unavailable error) (plugin.CommandResult, error) {
 	tried := map[string]bool{call.PluginID: true}
+	// An item of the named plugin means nothing to the others.
 	call.ItemID = ""
 	return u.runHandlers(ctx, v, call, tried, unavailable)
 }

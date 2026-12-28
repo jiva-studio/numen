@@ -119,7 +119,7 @@ func TestAFailedUnpackingStoresNoModel(t *testing.T) {
 	}
 }
 
-func TestADownloadedModelThatCannotBeWrittenUnpackedIsNotDownloadedAgain(t *testing.T) {
+func TestADownloadedModelThatCannotBeUnpackedIsNotDownloadedAgain(t *testing.T) {
 	packed := packModel(t, getEncoderBytes())
 	var ranges []string
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

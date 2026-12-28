@@ -16,25 +16,24 @@ import (
 
 var errChanged = errors.New("the recording changed while it waited for its turn")
 
-// Deps are what a transcription needs.
+// Deps are what a transcription needs. LockContent waits until no other run writes the transcript of the key in the
+// vault.
 type Deps struct {
-	Files         Files
-	GetVault      func(domain.VaultID) Vault
-	Queue         host.Queue
-	Format        Format
-	Models        Models
-	OpenRecording OpenRecording
-	Tasks         Tasks
-	// WaitForDictations returns once no dictation runs.
+	Files             Files
+	GetVault          func(domain.VaultID) Vault
+	Queue             host.Queue
+	Format            Format
+	Models            Models
+	OpenRecording     OpenRecording
+	Tasks             Tasks
 	WaitForDictations func(ctx context.Context) error
-	// LockContent waits until no other run writes the transcript of the key in the vault.
-	LockContent func(ctx context.Context, vault domain.VaultID, key string, notifyWaiting func()) (unlock func(), err error)
+	LockContent       func(ctx context.Context, vault domain.VaultID, key string, notifyWaiting func()) (unlock func(), err error)
 }
 
-// Recognition runs the transcriptions, one at a time through the queue of the host.
+// Recognition runs the transcriptions, one at a time through the queue of the host. A vault can start thousands of runs
+// at once, so reading holds the one turn to read a recording for its hash.
 type Recognition struct {
-	deps Deps
-	// reading holds the one turn to read a recording for its hash: a vault can start thousands of runs at once.
+	deps    Deps
 	reading chan struct{}
 }
 
@@ -70,7 +69,6 @@ func (r *Recognition) Transcribe(ctx context.Context, job ports.Job) error {
 	return r.transcribeInTurn(ctx, w)
 }
 
-// readHash returns the hash of the recording and keeps none of its bytes: the run may wait for hours.
 func (r *Recognition) readHash(ctx context.Context, job ports.Job) (string, error) {
 	select {
 	case r.reading <- struct{}{}:
@@ -139,12 +137,12 @@ func (r *Recognition) recognize(ctx context.Context, w *work, model ports.Recogn
 	defer func() { err = errors.Join(err, file.Close()) }()
 	w.length = recording.GetDuration()
 	w.tasks.ShowProgress(ctx, w.job, from, w.length)
-	hearing := &hearing{
+	run := &recordingRun{
 		path: w.job.Path, file: file, start: from, cues: nil, reached: from, count: 0,
 		waitForDictations: r.deps.WaitForDictations, storeBatch: w.storeBatch,
 		yieldTurn: func(ctx context.Context) error { return r.yieldTurn(ctx, w) },
 	}
-	return hearing.hear(ctx, recording)
+	return run.recognize(ctx, recording)
 }
 
 func (r *Recognition) takeTurn(ctx context.Context, w *work) error {
@@ -158,7 +156,6 @@ func (r *Recognition) takeTurn(ctx context.Context, w *work) error {
 	return nil
 }
 
-// yieldTurn lets the work that waits for the queue run first.
 func (r *Recognition) yieldTurn(ctx context.Context, w *work) error {
 	select {
 	case <-w.turn.WatchWaiting():

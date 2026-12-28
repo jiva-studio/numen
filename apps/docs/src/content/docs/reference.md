@@ -226,6 +226,14 @@ The settings of the plugin Document OCR.
 | `dpi` | text | resolution a page is rendered at before recognition. One of `150`, `200`, `300`, `400`, `600`. |
 | `recognizeAutomatically` | yes or no | recognize every PDF and image in the vault that has no text. |
 
+### `md.numen.engines.speech`
+
+The settings of the plugin Speech Recognition.
+
+| | | |
+| --- | --- | --- |
+| `transcribeAutomatically` | yes or no | transcribe every recording in the vault that has no transcript, while Speech recognition is set to On this device. |
+
 ### `md.numen.engines.transcription`
 
 The settings of the plugin Audio Transcription.

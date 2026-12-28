@@ -72,7 +72,6 @@ func (t transcripts) updateState(ctx context.Context, change func(*transcript.St
 	return t.writeState(ctx, changed)
 }
 
-// readProgress returns the millisecond the partial transcript reaches, and cuts it to the bytes the state counts.
 func (t transcripts) readProgress(ctx context.Context) (int, error) {
 	state, err := t.readState(ctx)
 	if err != nil {

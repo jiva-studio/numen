@@ -13,7 +13,7 @@ import (
 // ErrNoLibrary is a computer the plugin has no speech library for.
 var ErrNoLibrary = errors.New("the speech library is not on this device")
 
-// idleTime is how long a model nobody uses stays open.
+// idleTime is how long a model stays open after its last use.
 const idleTime = 2 * time.Minute
 
 // Engine opens the models.
@@ -136,10 +136,10 @@ func (h *Holder) endUse(model *openModel) {
 		h.closeModel(model)
 		return
 	}
-	model.stopIdle = h.clock.Schedule(idleTime, func() { h.closeIdle(model) })
+	model.stopIdle = h.clock.Schedule(idleTime, func() { h.closeIdleModel(model) })
 }
 
-func (h *Holder) closeIdle(model *openModel) {
+func (h *Holder) closeIdleModel(model *openModel) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.current == model && model.uses == 0 {
@@ -147,7 +147,6 @@ func (h *Holder) closeIdle(model *openModel) {
 	}
 }
 
-// retireLocked closes the current model, or has the end of its last use close it.
 func (h *Holder) retireLocked() {
 	model := h.current
 	if model == nil {
