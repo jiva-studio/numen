@@ -2,6 +2,7 @@ package settings
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -97,14 +98,14 @@ func (c Check) DropInvalid(f *File) {
 			if slices.Contains(otherTargets, id) {
 				continue
 			}
-			f.AddNotice(fmt.Sprintf("numen.json: no installed plugin %s; its settings are ignored", id))
+			f.AddNotice("settings.pluginMissing", map[string]string{paramOwner: id})
 			continue
 		}
 		f.dropInvalidRows(id, settings, registries)
 		for _, key := range slices.Sorted(maps.Keys(f.Plugins[id])) {
 			if err := settingsdomain.CheckValue(declared, registries, []string{id, key}, f.Plugins[id][key]); err != nil {
 				delete(f.Plugins[id], key)
-				f.AddNotice(fmt.Sprintf("numen.json: %v; the value is ignored", err))
+				f.addValueNotice(id+"."+key, err)
 			}
 		}
 	}
@@ -124,12 +125,15 @@ func (f *File) dropInvalidApp(declared settingsdomain.Declarations, registries s
 		}
 		if err := settingsdomain.CheckValue(declared, registries, path, value); err != nil {
 			f.resetApp(one)
-			if one.Default == nil {
-				f.AddNotice(fmt.Sprintf("numen.json: %v; the value is ignored", err))
+			f.resetToFallback(one, fallback)
+			option, isOption := errors.AsType[*settingsdomain.OptionError](err)
+			if !isOption || one.Default == nil {
+				f.addValueNotice(strings.Join(path, "."), err)
 				continue
 			}
-			f.resetToFallback(one, fallback)
-			f.AddNotice(fmt.Sprintf("numen.json: %v; the default %v applies", err, fallback))
+			f.AddNotice("settings.defaultApplied", map[string]string{
+				paramPath: strings.Join(path, "."), paramValue: option.Value, "registry": option.Registry, "default": fmt.Sprint(fallback),
+			})
 		}
 	}
 }

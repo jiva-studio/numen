@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/broadcast"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/locales"
 )
 
 // ErrShut is returned for a request to a window that has been shut; the window answers no further requests.
@@ -242,7 +243,7 @@ func describeCaller(caller plugindomain.Caller, ok bool) string {
 	if caller.PluginID != "" {
 		return caller.PluginID
 	}
-	return caller.Who
+	return locales.GetEnglishText(caller.Who, nil)
 }
 
 // sourceRPC is the source of the log entries that record the calls a window makes.

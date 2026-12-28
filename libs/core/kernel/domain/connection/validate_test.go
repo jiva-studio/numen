@@ -33,11 +33,11 @@ func TestFilterValidRejectsEachInvalidConnectionWithItsReason(t *testing.T) {
 		t.Errorf("kept = %+v, want the first connection only", kept)
 	}
 	want := []connection.Rejection{
-		{ID: "c0000000a", Reason: "the id is used twice"},
-		{ID: "c0000000b", Reason: "the name is used twice"},
-		{ID: "bad", Reason: "the id has the wrong shape"},
-		{ID: "c0000000c", Reason: "the type has the wrong shape"},
-		{ID: "c0000000d", Reason: "the revision is below 1"},
+		{ID: "c0000000a", Reason: "settings.connectionIgnored.repeatedId"},
+		{ID: "c0000000b", Reason: "settings.connectionIgnored.repeatedName"},
+		{ID: "bad", Reason: "settings.connectionIgnored.invalidId"},
+		{ID: "c0000000c", Reason: "settings.connectionIgnored.invalidType"},
+		{ID: "c0000000d", Reason: "settings.connectionIgnored.invalidRevision"},
 	}
 	if !reflect.DeepEqual(rejections, want) {
 		t.Errorf("rejections = %+v, want %+v", rejections, want)

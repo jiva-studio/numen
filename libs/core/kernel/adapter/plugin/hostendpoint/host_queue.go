@@ -55,7 +55,7 @@ func (e *queueEndpoint) EnqueueWork(
 		return err
 	}
 	pluginID := caller.pluginID
-	holder := plugin.Holder{PluginID: pluginID, Why: "wait for a turn in the work queue"}
+	holder := plugin.Holder{PluginID: pluginID, Why: "lease.waitForTurn"}
 	if e.endpoint.callers.Activation.AcquireOwn(pluginID, caller.token, holder) {
 		defer e.endpoint.callers.Activation.ReleaseOwn(pluginID, caller.token, holder)
 	}

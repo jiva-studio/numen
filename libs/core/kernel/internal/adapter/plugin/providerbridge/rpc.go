@@ -13,6 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 )
@@ -40,7 +41,7 @@ func (s *Source) OpenProvider(ctx context.Context, pluginID string) (connectionp
 	if s.isQuestion {
 		open = bridge.OpenForQuestion[numenv1connect.ProviderServiceClient]
 	}
-	client, lease, err := open(ctx, s.host, pluginID, "call provider", numenv1connect.NewProviderServiceClient)
+	client, lease, err := open(ctx, s.host, pluginID, plugin.Purpose{Text: "lease.callProvider"}, numenv1connect.NewProviderServiceClient)
 	if err != nil {
 		return nil, nil, err
 	}

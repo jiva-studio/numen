@@ -12,6 +12,7 @@ import (
 	"syscall"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/platform"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/plugincli"
@@ -65,7 +66,7 @@ func run() (code int) {
 		return 1
 	}
 	cfg = cfg.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)
-	for _, notice := range applied.Notices {
+	for _, notice := range settings.ListNoticeTexts(applied.Notices) {
 		fmt.Fprintln(os.Stderr, "numen: warning:", notice)
 	}
 	return cli.Execute(ctx, os.Stdout, os.Stderr, os.Args[1:], makeDeps(cfg, services))

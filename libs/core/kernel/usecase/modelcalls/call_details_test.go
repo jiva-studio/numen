@@ -3,6 +3,7 @@ package modelcalls_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"sync"
 	"testing"
@@ -29,7 +30,7 @@ func (s *setup) getConnections() modelcalls.Connections {
 type purposes struct {
 	source connectionport.ProviderSource
 	mu     sync.Mutex
-	list   []string
+	list   []plugindomain.Purpose
 }
 
 func (p *purposes) OpenProvider(ctx context.Context, pluginID string) (connectionport.Provider, func(), error) {
@@ -40,7 +41,7 @@ func (p *purposes) OpenProvider(ctx context.Context, pluginID string) (connectio
 	return purposeProvider{Provider: provider, purposes: p}, release, nil
 }
 
-func (p *purposes) getList() []string {
+func (p *purposes) getList() []plugindomain.Purpose {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return slices.Clone(p.list)
@@ -54,8 +55,9 @@ type purposeProvider struct {
 func (p purposeProvider) Call(
 	ctx context.Context, operation string, call modelcalldomain.ProviderCall, payload []byte, send modelcalldomain.Send,
 ) ([]byte, error) {
+	holder := plugindomain.GetHolder(ctx, plugindomain.Purpose{Text: "unnamed"})
 	p.purposes.mu.Lock()
-	p.purposes.list = append(p.purposes.list, plugindomain.GetHolder(ctx, "unnamed").Why)
+	p.purposes.list = append(p.purposes.list, plugindomain.Purpose{Text: holder.Why, Params: holder.Params})
 	p.purposes.mu.Unlock()
 	return p.Provider.Call(ctx, operation, call, payload, send)
 }
@@ -73,7 +75,8 @@ func TestTheProviderIsCalledForTheOperationWithTheConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got, want := recorded.getList(), []string{"llm.complete with First"}; !slices.Equal(got, want) {
+	want := []plugindomain.Purpose{{Text: "lease.useConnection", Params: map[string]string{"operation": "llm.complete", "name": "First"}}}
+	if got := recorded.getList(); !reflect.DeepEqual(got, want) {
 		t.Errorf("purposes = %q, want %q", got, want)
 	}
 }
@@ -89,7 +92,8 @@ func TestTheProviderIsCalledForTheTitleOfTheOperation(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got, want := recorded.getList(), []string{"Complete text with First"}; !slices.Equal(got, want) {
+	want := []plugindomain.Purpose{{Text: "lease.useConnection", Params: map[string]string{"operation": "Complete text", "name": "First"}}}
+	if got := recorded.getList(); !reflect.DeepEqual(got, want) {
 		t.Errorf("purposes = %q, want %q", got, want)
 	}
 }

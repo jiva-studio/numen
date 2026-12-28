@@ -343,7 +343,7 @@ func TestACallForAConnectionLeasesThePluginOfTheToolForTheConnection(t *testing.
 
 	host.mu.Lock()
 	defer host.mu.Unlock()
-	want := []plugin.Holder{{PluginID: callerPlugin, ConnectionID: "conn-keeper", Why: "call tool tree_count"}}
+	want := []plugin.Holder{{PluginID: callerPlugin, ConnectionID: "conn-keeper", Why: "lease.callTool", Params: map[string]string{"tool": "tree_count"}}}
 	if !reflect.DeepEqual(host.holders, want) {
 		t.Errorf("the call held the plugin for %+v, want %+v", host.holders, want)
 	}

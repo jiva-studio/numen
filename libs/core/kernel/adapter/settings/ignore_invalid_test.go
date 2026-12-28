@@ -7,10 +7,11 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
-func hasNotice(notices []string, words ...string) bool {
-	for _, notice := range notices {
+func hasNotice(notices []settingsdomain.Notice, words ...string) bool {
+	for _, notice := range settings.ListNoticeTexts(notices) {
 		found := true
 		for _, word := range words {
 			found = found && strings.Contains(notice, word)
@@ -78,6 +79,10 @@ func TestInvalidValue_IsIgnoredWithNoticeAndKeepsValidValues(t *testing.T) {
 			`"md.numen.sample.speech.model": "huge" is not one of the options; the value is ignored`,
 			map[string]any{speech + "/model": nil},
 		},
+		`{"md.numen.sample.speech":{"discover":{"model":true}}}`: {
+			`"md.numen.sample.speech.discover": model: no such setting that discovers connections; the value is ignored`,
+			map[string]any{speech + "/discover": nil},
+		},
 		`{"md.numen.sample.speech":{"temperature":5}}`: {
 			`"md.numen.sample.speech.temperature": 5 is out of range 0..2; the value is ignored`,
 			map[string]any{speech + "/temperature": nil},
@@ -88,8 +93,8 @@ func TestInvalidValue_IsIgnoredWithNoticeAndKeepsValidValues(t *testing.T) {
 			t.Fatalf("%s: the file was refused: %v", body, err)
 		}
 		settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
-		if want := []string{"numen.json: " + one.notice}; !slices.Equal(cfg.Header.Notices, want) {
-			t.Errorf("%s: the notices are %q, want %q", body, cfg.Header.Notices, want)
+		if got, want := settings.ListNoticeTexts(cfg.Header.Notices), []string{"numen.json: " + one.notice}; !slices.Equal(got, want) {
+			t.Errorf("%s: the notices are %q, want %q", body, got, want)
 		}
 		for path, want := range one.inForce {
 			got, found := settings.NewValues(&cfg).GetValue(strings.Split(path, "/")...)
@@ -142,7 +147,7 @@ func TestAnEditorValueOutsideItsBoundsIsReadAndIgnoredWithANoticeThatNamesTheBou
 		if err != nil {
 			t.Fatalf("%s: the file was refused: %v", body, err)
 		}
-		if len(cfg.Header.Notices) != 1 || strings.Contains(cfg.Header.Notices[0], "no such setting") || !strings.Contains(cfg.Header.Notices[0], "editor.") {
+		if len(cfg.Header.Notices) != 1 || hasNotice(cfg.Header.Notices, "no such setting") || !hasNotice(cfg.Header.Notices, "editor.") {
 			t.Errorf("%s: the notices are %q, want one about the value out of range", body, cfg.Header.Notices)
 		}
 	}

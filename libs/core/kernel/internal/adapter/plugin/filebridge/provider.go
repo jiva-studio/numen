@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 )
@@ -35,7 +36,7 @@ func NewProvider(activator bridge.Activator, plugins CapabilityResolver) *Provid
 
 // FetchFile asks the plugin to fill the absent file at path of the vault.
 func (p *Provider) FetchFile(ctx context.Context, v domain.Vault, path string) error {
-	return call(ctx, p, "fetch file", func(client numenv1connect.FileProviderServiceClient) error {
+	return call(ctx, p, "lease.fetchFile", func(client numenv1connect.FileProviderServiceClient) error {
 		_, err := client.FetchFile(ctx, connect.NewRequest(&v1.FileProviderServiceFetchFileRequest{VaultId: string(v.ID), Path: path}))
 		return err
 	})
@@ -43,7 +44,7 @@ func (p *Provider) FetchFile(ctx context.Context, v domain.Vault, path string) e
 
 // DropDownload asks the plugin to remove the download of the file at path of the vault.
 func (p *Provider) DropDownload(ctx context.Context, v domain.Vault, path string) error {
-	return call(ctx, p, "drop download", func(client numenv1connect.FileProviderServiceClient) error {
+	return call(ctx, p, "lease.dropDownload", func(client numenv1connect.FileProviderServiceClient) error {
 		answer, err := client.DropDownload(ctx, connect.NewRequest(&v1.FileProviderServiceDropDownloadRequest{VaultId: string(v.ID), Path: path}))
 		if err != nil {
 			return err
@@ -82,7 +83,7 @@ func readDropError(code v1.ErrorCode, detail string) error {
 // GetDownloadProgress asks the plugin how far the download of the file at path has come.
 func (p *Provider) GetDownloadProgress(ctx context.Context, v domain.Vault, path string) (vaultdomain.DownloadProgress, error) {
 	var progress vaultdomain.DownloadProgress
-	err := call(ctx, p, "get fetch progress", func(client numenv1connect.FileProviderServiceClient) error {
+	err := call(ctx, p, "lease.getFetchProgress", func(client numenv1connect.FileProviderServiceClient) error {
 		answer, err := client.GetDownloadProgress(ctx, connect.NewRequest(&v1.FileProviderServiceGetDownloadProgressRequest{VaultId: string(v.ID), Path: path}))
 		if err != nil {
 			return err
@@ -98,7 +99,7 @@ func call(ctx context.Context, p *Provider, why string, run func(numenv1connect.
 	if err != nil {
 		return err
 	}
-	client, lease, err := bridge.Open(ctx, p.activator, found.Manifest.ID, why, numenv1connect.NewFileProviderServiceClient)
+	client, lease, err := bridge.Open(ctx, p.activator, found.Manifest.ID, plugin.Purpose{Text: why}, numenv1connect.NewFileProviderServiceClient)
 	if err != nil {
 		return err
 	}

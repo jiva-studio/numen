@@ -65,9 +65,6 @@ func (f *File) GetVersion() *int { return &f.Header.Version }
 // GetAppearance returns a pointer to the appearance section.
 func (f *File) GetAppearance() *Appearance { return &f.Appearance }
 
-// AddNotice records one line about the file's contents, shown to the user.
-func (f *File) AddNotice(notice string) { f.Header.Notices = append(f.Header.Notices, notice) }
-
 // Sync is whether a note's title and its filename are kept as one name.
 func (f *File) Sync() bool { return f.Titles.Sync() }
 
@@ -162,7 +159,7 @@ func (f *File) UnmarshalJSON(raw []byte) error {
 func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) {
 	app, isObject := decodeObject(raw)
 	if !isObject {
-		f.AddNotice(fmt.Sprintf("numen.json: %s is not a JSON object; its settings are ignored", settings.AppOwner))
+		f.AddNotice("settings.ownerNotObject", map[string]string{paramOwner: settings.AppOwner})
 		return false, nil
 	}
 	declaration, valid := f.getDeclaration(), map[string]any{}
@@ -173,14 +170,15 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 			continue
 		}
 		if err := settings.CheckDeclared(declared, nil, value); err != nil {
-			f.AddNotice(fmt.Sprintf("numen.json: %q: %v; the value is ignored", settings.AppOwner+"."+declared.Key, err))
+			label := settings.AppOwner + "." + declared.Key
+			f.addValueNotice(label, fmt.Errorf("%q: %w", label, err))
 			continue
 		}
 		storePath(valid, path, value)
 		hasInterfaceScale = hasInterfaceScale || declared.Key == keyInterfaceScale
 	}
 	for _, path := range listUndeclaredKeys(declaration.manifest.Settings, app) {
-		f.AddNotice(fmt.Sprintf("numen.json: %q: no such setting; the value is ignored", settings.AppOwner+"."+path))
+		f.addValueNotice(settings.AppOwner+"."+path, settings.ErrUndeclared)
 	}
 	content, err := json.Marshal(valid)
 	if err != nil {
@@ -210,12 +208,12 @@ func decodeObject(raw json.RawMessage) (map[string]any, bool) {
 
 func (f *File) readPlugin(id string, raw json.RawMessage) {
 	if !manifest.IsValidID(id) {
-		f.AddNotice(fmt.Sprintf("numen.json: %s is not a valid plugin id; its settings are ignored", id))
+		f.AddNotice("settings.invalidPluginId", map[string]string{paramOwner: id})
 		return
 	}
 	values, isObject := decodeObject(raw)
 	if !isObject || values == nil {
-		f.AddNotice(fmt.Sprintf("numen.json: %s is not a JSON object; its settings are ignored", id))
+		f.AddNotice("settings.ownerNotObject", map[string]string{paramOwner: id})
 		return
 	}
 	if f.Plugins == nil {

@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 )
@@ -37,7 +38,7 @@ func NewProvider(activator bridge.Activator, plugins CapabilityResolver) *Provid
 // vaultdomain.RemoteListRefusedError with its reason.
 func (p *Provider) ListRemoteVaults(ctx context.Context) ([]vaultdomain.RemoteVault, error) {
 	var listed []vaultdomain.RemoteVault
-	err := call(ctx, p, "list remote vaults", func(client numenv1connect.VaultProviderServiceClient) error {
+	err := call(ctx, p, "lease.listRemoteVaults", func(client numenv1connect.VaultProviderServiceClient) error {
 		answer, err := client.ListRemoteVaults(ctx, connect.NewRequest(&v1.ListRemoteVaultsRequest{}))
 		if failure, ok := errors.AsType[*connect.Error](err); ok && failure.Code() == connect.CodeFailedPrecondition {
 			return vaultdomain.RemoteListRefusedError{Reason: failure.Message()}
@@ -57,7 +58,7 @@ func (p *Provider) ListRemoteVaults(ctx context.Context) ([]vaultdomain.RemoteVa
 
 // ConnectRemoteVault asks the plugin to connect the remote vault to the vault of this device.
 func (p *Provider) ConnectRemoteVault(ctx context.Context, remoteID string, vaultID domain.VaultID) error {
-	return call(ctx, p, "connect remote vault", func(client numenv1connect.VaultProviderServiceClient) error {
+	return call(ctx, p, "lease.connectRemoteVault", func(client numenv1connect.VaultProviderServiceClient) error {
 		_, err := client.ConnectRemoteVault(ctx, connect.NewRequest(&v1.ConnectRemoteVaultRequest{RemoteId: remoteID, VaultId: string(vaultID)}))
 		return err
 	})
@@ -68,7 +69,7 @@ func call(ctx context.Context, p *Provider, why string, run func(numenv1connect.
 	if err != nil {
 		return err
 	}
-	client, lease, err := bridge.Open(ctx, p.activator, found.Manifest.ID, why, numenv1connect.NewVaultProviderServiceClient)
+	client, lease, err := bridge.Open(ctx, p.activator, found.Manifest.ID, plugin.Purpose{Text: why}, numenv1connect.NewVaultProviderServiceClient)
 	if err != nil {
 		return err
 	}
@@ -78,7 +79,7 @@ func call(ctx context.Context, p *Provider, why string, run func(numenv1connect.
 
 // DisconnectRemoteVault asks the plugin to disconnect the vault of this device from its remote vault.
 func (p *Provider) DisconnectRemoteVault(ctx context.Context, vaultID domain.VaultID) error {
-	return call(ctx, p, "disconnect remote vault", func(client numenv1connect.VaultProviderServiceClient) error {
+	return call(ctx, p, "lease.disconnectRemoteVault", func(client numenv1connect.VaultProviderServiceClient) error {
 		_, err := client.DisconnectRemoteVault(ctx, connect.NewRequest(&v1.DisconnectRemoteVaultRequest{VaultId: string(vaultID)}))
 		return err
 	})

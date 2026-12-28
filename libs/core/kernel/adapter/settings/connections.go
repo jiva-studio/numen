@@ -10,6 +10,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strconv"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 )
@@ -36,13 +37,13 @@ func (f *File) readConnections(raw json.RawMessage) {
 	}
 	var entries []json.RawMessage
 	if err := json.Unmarshal(raw, &entries); err != nil {
-		f.AddNotice(fmt.Sprintf("numen.json: %s is not a list; its connections are ignored", keyConnections))
+		f.AddNotice("settings.connectionsNotList", nil)
 		return
 	}
 	for index, one := range entries {
 		var entry connectionEntry
 		if err := json.Unmarshal(one, &entry); err != nil {
-			f.AddNotice(fmt.Sprintf("numen.json: %s[%d] has the wrong shape; the connection is ignored", keyConnections, index))
+			f.AddNotice("settings.connectionIgnored", map[string]string{"index": strconv.Itoa(index)})
 			continue
 		}
 		f.Connections = append(f.Connections, newConnection(entry))
@@ -78,7 +79,7 @@ func newConnectionEntries(connections []connection.Connection) []connectionEntry
 func (f *File) dropInvalidConnections() {
 	kept, rejections := connection.FilterValid(f.Connections)
 	for _, one := range rejections {
-		f.AddNotice(fmt.Sprintf("numen.json: connection %q: %s; the connection is ignored", one.ID, one.Reason))
+		f.AddNotice(one.Reason, map[string]string{"id": one.ID})
 	}
 	f.Connections = kept
 }

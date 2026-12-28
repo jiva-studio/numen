@@ -8,25 +8,31 @@ import (
 	"unicode"
 )
 
-// The parts of Numen that hold leases on plugins, as a person reads them.
+// The parts of Numen that hold leases on plugins: the name of the product, and keys of the locale files of the core.
 const (
 	WhoNumen       = "Numen"
-	WhoWindow      = "Window"
-	WhoIndexing    = "Indexing"
-	WhoEvents      = "Events"
-	WhoDetection   = "Connection detection"
-	WhoListeners   = "Listeners"
-	WhoSearch      = "Search"
-	WhoSettings    = "Settings"
-	WhoConnections = "Connections"
-	WhoPluginStart = "Plugin start"
-	WhoPersistent  = "Persistent"
+	WhoWindow      = "holder.window"
+	WhoIndexing    = "holder.indexing"
+	WhoEvents      = "holder.events"
+	WhoDetection   = "holder.detection"
+	WhoListeners   = "holder.listeners"
+	WhoSearch      = "holder.search"
+	WhoSettings    = "holder.settings"
+	WhoConnections = "holder.connections"
+	WhoPersistent  = "holder.persistent"
 )
+
+// Purpose is what a lease is held for: Text is a key of the locale files of the core with the values of its
+// parameters, or a text that is shown as it is.
+type Purpose struct {
+	Text   string
+	Params map[string]string
+}
 
 // Holder is who holds a lease on a plugin process and why. Who names a part of Numen. PluginID and
 // ConnectionID name a plugin or a connection that asked, by id; the list of processes shows their names
 // in place of Who. Params are the values of the parameters of Why, where it is a key of the locale files of
-// the plugin that runs.
+// the core or of the plugin that runs.
 type Holder struct {
 	Who          string
 	PluginID     string
@@ -84,7 +90,7 @@ func WithBackground(ctx context.Context, who string) context.Context {
 
 // WithPurpose returns a context whose leases are held for the purpose, in place of the reason the
 // adapter that takes the lease gives.
-func WithPurpose(ctx context.Context, purpose string) context.Context {
+func WithPurpose(ctx context.Context, purpose Purpose) context.Context {
 	return context.WithValue(ctx, purposeKey{}, purpose)
 }
 
@@ -96,13 +102,13 @@ func GetCaller(ctx context.Context) (Caller, bool) {
 
 // GetHolder returns the holder of a lease taken under ctx: the caller of ctx, Numen where there is
 // none, and the purpose of ctx where there is one, why otherwise.
-func GetHolder(ctx context.Context, why string) Holder {
-	holder := Holder{Who: WhoNumen, Why: why}
+func GetHolder(ctx context.Context, why Purpose) Holder {
+	holder := Holder{Who: WhoNumen, Why: why.Text, Params: why.Params}
 	if caller, ok := GetCaller(ctx); ok {
 		holder.Who, holder.PluginID, holder.ConnectionID = caller.Who, caller.PluginID, caller.ConnectionID
 	}
-	if purpose, ok := ctx.Value(purposeKey{}).(string); ok && purpose != "" {
-		holder.Why = purpose
+	if purpose, ok := ctx.Value(purposeKey{}).(Purpose); ok {
+		holder.Why, holder.Params = purpose.Text, purpose.Params
 	}
 	return holder
 }

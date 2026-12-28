@@ -7,7 +7,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
-// Rejection is a stored connection that is left out of force, and why.
+// Rejection is a stored connection that is left out of force, and why. Reason is the key of a
+// sentence of the core.
 type Rejection struct {
 	ID     string
 	Reason string
@@ -37,17 +38,17 @@ func FilterValid(list []Connection) ([]Connection, []Rejection) {
 func findIssue(one Connection, seenIDs, seenNames map[string]bool) string {
 	switch {
 	case !IsValidID(one.ID):
-		return "the id has the wrong shape"
+		return "settings.connectionIgnored.invalidId"
 	case seenIDs[one.ID]:
-		return "the id is used twice"
+		return "settings.connectionIgnored.repeatedId"
 	case !IsValidName(one.Name):
-		return "the name has the wrong shape"
+		return "settings.connectionIgnored.invalidName"
 	case seenNames[strings.ToLower(one.Name)]:
-		return "the name is used twice"
+		return "settings.connectionIgnored.repeatedName"
 	case !isValidTypeID(one.TypeID):
-		return "the type has the wrong shape"
+		return "settings.connectionIgnored.invalidType"
 	case one.Revision < 1:
-		return "the revision is below 1"
+		return "settings.connectionIgnored.invalidRevision"
 	}
 	return ""
 }

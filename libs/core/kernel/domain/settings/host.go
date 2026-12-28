@@ -7,5 +7,5 @@ type HostSettings struct {
 	Profile   string
 	Device    string
 	Providers ProviderSettings
-	Notices   []string
+	Notices   []Notice
 }

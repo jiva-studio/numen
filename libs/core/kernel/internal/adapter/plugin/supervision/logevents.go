@@ -42,7 +42,8 @@ func ReportPluginFailure(record func(domainlogs.Entry)) func(plugin.Failure) {
 // RecordPluginStart records that the plugin started, who started it and why, and how long the start took.
 func RecordPluginStart(record func(domainlogs.Entry), pluginID string, starter plugin.Holder, took time.Duration) {
 	properties := map[string]string{
-		pluginProperty: strconv.Quote(pluginID), "requester": strconv.Quote(starter.Who), "reason": strconv.Quote(starter.Why),
+		pluginProperty: strconv.Quote(pluginID), "requester": strconv.Quote(locales.GetEnglishText(starter.Who, nil)),
+		"reason":         strconv.Quote(locales.GetEnglishText(starter.Why, starter.Params)),
 		durationProperty: formatMilliseconds(took),
 	}
 	if starter.PluginID != "" {

@@ -3,10 +3,11 @@ package settings_test
 import (
 	"math"
 	"path/filepath"
-	"slices"
+	"reflect"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
 func TestSyncTitleAndFilename_IsOnUnlessTheFileTurnsItOff(t *testing.T) {
@@ -56,9 +57,10 @@ func TestWriteJSON_ReturnsNoContentForAScaleThatIsNoNumber(t *testing.T) {
 func TestAddNotice_KeepsTheEarlierNotices(t *testing.T) {
 	t.Parallel()
 	var target settings.File
-	target.AddNotice("first")
-	target.AddNotice("second")
-	if !slices.Equal(target.Header.Notices, []string{"first", "second"}) {
+	target.AddNotice("first", nil)
+	target.AddNotice("second", map[string]string{"path": "app"})
+	want := []settingsdomain.Notice{{Text: "first"}, {Text: "second", Params: map[string]string{"path": "app"}}}
+	if !reflect.DeepEqual(target.Header.Notices, want) {
 		t.Errorf("the notices are %v", target.Header.Notices)
 	}
 }
