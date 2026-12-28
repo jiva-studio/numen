@@ -1,3 +1,4 @@
+import { getLanguage } from '@numen/ui'
 import { t } from '../../lib/t'
 
 export type SubscriptionPhase = 'none' | 'active' | 'grace' | 'readOnly' | 'deleted'
@@ -64,15 +65,14 @@ interface SubscriptionSnapshot {
   readonly failure?: string | undefined
 }
 
-const LONG_DATE = new Intl.DateTimeFormat('en-US', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-})
-
 function formatDate(time: string): string {
   const at = Date.parse(time)
-  return Number.isNaN(at) ? '' : LONG_DATE.format(at)
+  if (Number.isNaN(at)) return ''
+  return new Intl.DateTimeFormat(getLanguage(), {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(at)
 }
 
 const getGraceText = (snapshot: SubscriptionSnapshot): string => {
@@ -210,7 +210,10 @@ export function formatSize(bytes: number): string {
 function formatPrice(cents: number, currency: string): string {
   if (cents === 0) return ''
   const units = cents / CENTS_IN_UNIT
-  const amount = Number.isInteger(units) ? String(units) : units.toFixed(2)
+  const amount = new Intl.NumberFormat(getLanguage(), {
+    minimumFractionDigits: Number.isInteger(units) ? 0 : 2,
+    useGrouping: false,
+  }).format(units)
   const symbol = CURRENCY_SYMBOLS[currency]
   return symbol === undefined ? `${amount} ${currency}` : `${symbol}${amount}`
 }

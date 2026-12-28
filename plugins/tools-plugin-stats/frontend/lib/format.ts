@@ -31,13 +31,13 @@ export function formatDuration(ms: number): string {
   return t('duration.days', { days: Math.floor(total / DAY), hours: pad(hours) })
 }
 
-/** A whole number with the thousands separator of the locale; the locale of the window when none. */
-export function formatCount(value: number, locale?: string): string {
+/** A whole number with the thousands separator of the locale. */
+export function formatCount(value: number, locale: string): string {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value)
 }
 
 /** The tooltip and the accessible name of the title bar item: how many plugins run. */
-export function formatSummary(count: number, locale?: string): string {
+export function formatSummary(count: number, locale: string): string {
   if (count === 0) return t('plugins.none')
   return t('plugins.count', { count, shown: formatCount(count, locale) })
 }

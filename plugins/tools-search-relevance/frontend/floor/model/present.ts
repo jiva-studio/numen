@@ -1,14 +1,18 @@
 /**
  * Pure projections of a floor state into the words and numbers the panel draws.
  */
+import { getLanguage } from '@numen/ui'
 import { t } from '../../lib/t'
 import { SLIDER_MAX, SLIDER_MIN } from '../lib/slider'
 import { FLOOR_SOURCE } from './codes'
 import type { FloorSource } from '../api/relevance'
 import type { FloorCalibration, FloorState } from './types'
 import { formatCalibrationSummary } from './calibrationSummary'
+
 export function formatFloor(value: number): string {
-  return value.toFixed(2)
+  return new Intl.NumberFormat(getLanguage(), { minimumFractionDigits: 2 }).format(
+    Number(value.toFixed(2)),
+  )
 }
 
 export function getSourceLabel(source: FloorSource): string {

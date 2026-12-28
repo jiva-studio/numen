@@ -4,7 +4,7 @@
  */
 import { defineComponent, h } from 'vue'
 import { definePlugin, type HostServices, type PluginContext } from '@numen/plugin-sdk'
-import { getMonotonicNow } from '@numen/ui'
+import { getLanguage, getMonotonicNow } from '@numen/ui'
 import {
   createRunningPlugins,
   type MonotonicClock,
@@ -40,7 +40,7 @@ export function createStatusView(model: RunningPlugins) {
         processes: model.processes.value,
         phase: model.phase.value,
         now: model.now.value,
-        locale: undefined,
+        locale: getLanguage(),
       }),
   })
 }

@@ -6,7 +6,7 @@
  */
 import { computed, ref } from 'vue'
 import type { Result } from '@numen/result'
-import { formatDay, getNow } from '@numen/ui'
+import { formatDay, getDateLocale, getNow } from '@numen/ui'
 import {
   createDevicesState,
   readSeenAt,
@@ -34,7 +34,7 @@ function getDetail(device: PhoneDevice, now: number): string {
   if (device.isRevoked) return t('settings.devices.removed')
   if (device.removal === 'failed') return t('settings.devices.removalFailed', { reason: device.removalDetail })
   if (device.removal !== 'none') return t('settings.devices.removing')
-  return t('settings.devices.linked', { date: formatDay(device.addedAt, now) })
+  return t('settings.devices.linked', { date: formatDay(device.addedAt, now, getDateLocale()) })
 }
 
 export function useDevices(
@@ -70,7 +70,7 @@ export function useDevices(
       : listJoinedDevices(devices.value, seenAt.value, getNow()).map((device) =>
           t(device.isAddedWithWords ? 'settings.devices.joinedWithWords' : 'settings.devices.joined', {
             name: device.name,
-            date: formatDay(device.addedAt, getNow()),
+            date: formatDay(device.addedAt, getNow(), getDateLocale()),
           }),
         ),
   )

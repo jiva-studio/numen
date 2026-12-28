@@ -1,7 +1,7 @@
 /** The one list of what does not work on the phone, the worst first, each event once, also when two plugins report it. */
 import type { PhoneIdentity } from '@/entities/identity'
 import type { HealthLine } from '@/entities/plugin-health'
-import type { Subscription } from '@/entities/subscription'
+import { formatSubscriptionDate, type Subscription } from '@/entities/subscription'
 import { t } from '@/shared/lib/t'
 
 /**
@@ -103,7 +103,7 @@ function getSubscriptionProblems(subscription: Subscription | null | undefined):
     ...place,
   }
   if (subscription?.state === 'paymentFailed') {
-    return [{ ...payment, detail: t('problems.paymentFailedText', { date: subscription.date }) }]
+    return [{ ...payment, detail: t('problems.paymentFailedText', { date: formatSubscriptionDate(subscription.date) }) }]
   }
   if (subscription?.state === 'onHold') {
     return [{ ...payment, detail: t('problems.onHoldText') }]
@@ -113,7 +113,7 @@ function getSubscriptionProblems(subscription: Subscription | null | undefined):
       {
         id: 'subscription/ended',
         title: t('problems.subscriptionEnded'),
-        detail: t('problems.subscriptionEndedText', { date: subscription.date }),
+        detail: t('problems.subscriptionEndedText', { date: formatSubscriptionDate(subscription.date) }),
         reason: t('problems.subscriptionEndedReason'),
         ...place,
       },

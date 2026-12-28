@@ -8,6 +8,7 @@
 import { computed, watch } from 'vue'
 import { PageFoot, PageStack, SettingsPage } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
+import { formatSubscriptionDate } from '@/entities/subscription'
 import { SubscriptionThanks } from '@/features/subscription-thanks'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
@@ -123,7 +124,7 @@ function hasContent(one: Section): boolean {
     <SubscriptionThanks
       v-if="boughtPlan"
       :plan="boughtPlan"
-      :date="subscription.state.subscription.value?.date ?? ''"
+      :date="formatSubscriptionDate(subscription.state.subscription.value?.date ?? '')"
       @close="stack.back"
     />
     <SettingsPage v-else :heading="title">

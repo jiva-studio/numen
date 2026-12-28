@@ -1,4 +1,5 @@
 /** The sections of the Contributes tab of a plugin page, read from what the plugin declares. */
+import { getLanguage } from '@numen/ui'
 import type {
   PluginContribution,
   PluginContributionItem,
@@ -116,15 +117,21 @@ const getPlatformName = (platform: string): string => {
   return arch ? `${name} ${arch}` : name
 }
 
+const SIZE_UNITS = ['bytes', 'kilobytes', 'megabytes', 'gigabytes'] as const
+
 const formatSize = (bytes: number): string => {
-  const units = ['B', 'KB', 'MB', 'GB']
   let value = bytes
   let unit = 0
-  while (value >= 1000 && unit < units.length - 1) {
+  while (value >= 1000 && unit < SIZE_UNITS.length - 1) {
     value /= 1000
     unit += 1
   }
-  return `${unit === 0 ? value : value.toFixed(value < 9.95 ? 1 : 0)} ${units[unit] ?? ''}`
+  const digits = unit > 0 && value < 9.95 ? 1 : 0
+  const size = new Intl.NumberFormat(getLanguage(), {
+    minimumFractionDigits: digits,
+    useGrouping: false,
+  }).format(Number(value.toFixed(digits)))
+  return t(`downloads.size.${SIZE_UNITS[unit] ?? 'bytes'}`, { size })
 }
 
 const listDownloadRows = (report: PluginReport): ContributionRow[] =>

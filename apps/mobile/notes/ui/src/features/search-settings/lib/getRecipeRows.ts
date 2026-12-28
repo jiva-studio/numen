@@ -1,4 +1,4 @@
-import { formatBytes } from '@numen/ui'
+import { formatBytes, getLanguage } from '@numen/ui'
 import type { VectorRecipe } from '@/entities/semantic-search'
 import { t } from '@/shared/lib/t'
 import type { VectorRecipeRow } from './searchSettings'
@@ -6,7 +6,7 @@ import type { VectorRecipeRow } from './searchSettings'
 /** The rows of the recipes: the current one first, then in the order the core lists them. */
 export function getRecipeRows(
   recipes: readonly VectorRecipe[],
-  locale?: string,
+  locale: string = getLanguage(),
 ): readonly VectorRecipeRow[] {
   const width = new Intl.NumberFormat(locale)
   return [...recipes]

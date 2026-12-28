@@ -21,7 +21,7 @@ const row = (
   extra: Partial<Pick<Row, 'hint' | 'isNested'>> = {},
 ): Row => ({ id, label, value, hint: extra.hint ?? '', isNested: extra.isNested ?? false })
 
-function getKindRow(one: KindCount, locale?: string): Row[] {
+function getKindRow(one: KindCount, locale: string): Row[] {
   if (one.sources <= 0 && one.chunks <= 0) return []
   const value = t('row.kindCount', {
     chunkCount: one.chunks,
@@ -32,7 +32,7 @@ function getKindRow(one: KindCount, locale?: string): Row[] {
   return [row(`kind-${one.kind}`, t(`kind.${one.kind}`), value, { isNested: true })]
 }
 
-function getActivityRows(stats: Stats, locale?: string): Row[] {
+function getActivityRows(stats: Stats, locale: string): Row[] {
   const rows: Row[] = []
   if (stats.waiting > 0) {
     const value =
@@ -49,7 +49,7 @@ function getActivityRows(stats: Stats, locale?: string): Row[] {
 }
 
 /** Every row of the popover, in the order they are shown. */
-export function getRows(stats: Stats, locale?: string): Row[] {
+export function getRows(stats: Stats, locale: string): Row[] {
   return [
     row('vectors', t('row.vectors'), formatCount(stats.vectors, locale), {
       hint: t('row.vectorsHint'),

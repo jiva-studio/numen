@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { getPlanNotes } from './planNotes'
 
 const listTexts = (usageMultiple: number): string[] =>
-  getPlanNotes({ name: 'Plus', size: '20 GB', usageMultiple }).map((note) => note.text)
+  getPlanNotes({ name: 'Plus', quotaBytes: 20 * 2 ** 30, usageMultiple }).map((note) => note.text)
 
 describe('getPlanNotes', () => {
   it('lists what the plan gives with its storage and its usage', () => {

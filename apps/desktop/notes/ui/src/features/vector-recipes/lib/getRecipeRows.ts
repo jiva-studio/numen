@@ -1,11 +1,11 @@
-import { formatBytes } from '@numen/ui'
+import { formatBytes, getLanguage } from '@numen/ui'
 import { t } from '@/shared/lib/t'
 import type { VectorRecipe, VectorRecipeRow } from './types'
 
 /** The rows of the recipes: the current one first, then by name. */
 export function getRecipeRows(
   recipes: readonly VectorRecipe[],
-  locale?: string,
+  locale: string = getLanguage(),
 ): readonly VectorRecipeRow[] {
   const width = new Intl.NumberFormat(locale)
   return [...recipes]

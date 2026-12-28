@@ -1,4 +1,5 @@
 /** What the Code audit tab of a plugin page shows, read from the audits the registry publishes. */
+import { getLanguage } from '@numen/ui'
 import type { PluginAudit, PluginAuditFinding, PluginAuditSeverity } from './plugins'
 import { t } from './t'
 
@@ -88,17 +89,16 @@ export const splitAuditText = (text: string): readonly AuditTextPiece[] =>
     .map((piece, index) => ({ text: piece, isCode: index % 2 === 1 }))
     .filter((piece) => piece.text !== '')
 
-const DATE_FORMAT = new Intl.DateTimeFormat('en', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-})
-
 /** The day of an ISO 8601 time, like `Dec 5, 2026`; empty for an empty or unreadable time. */
 export const formatAuditDate = (iso: string): string => {
   const time = iso ? new Date(iso) : null
-  return time && !Number.isNaN(time.getTime()) ? DATE_FORMAT.format(time) : ''
+  if (!time || Number.isNaN(time.getTime())) return ''
+  return new Intl.DateTimeFormat(getLanguage(), {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(time)
 }
 
 const SHORT_COMMIT_LENGTH = 7

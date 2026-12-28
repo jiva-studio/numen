@@ -3,7 +3,7 @@
  * joined the identity since the list was last on the screen, which leaving it records in the storage of this window.
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { formatDay, getNow, runInBackground } from '@numen/ui'
+import { formatDay, getDateLocale, getNow, runInBackground } from '@numen/ui'
 import type { DeviceInfo } from '@/entities/identity'
 import { getLatestLink, listJoinedDevices } from '../lib/joined'
 import { t } from '@/shared/lib/t'
@@ -21,7 +21,7 @@ export function useDevices(getCalls: () => DeviceCalls, now: () => number = getN
     listJoinedDevices(getCalls().list.value, seenAt, now()).map((device) =>
       t(device.isAddedWithWords ? 'devices.joinedWithWords' : 'devices.joined', {
         name: device.name,
-        date: formatDay(device.addedAt, now()),
+        date: formatDay(device.addedAt, now(), getDateLocale()),
       }),
     ),
   )

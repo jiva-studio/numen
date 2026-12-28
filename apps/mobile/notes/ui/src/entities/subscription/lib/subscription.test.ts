@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { readChoice, readPlans, readSubscription, type ServedSubscription } from './subscription'
+import { afterEach, describe, expect, it } from 'vitest'
+import { setLanguage } from '@numen/ui'
+import { formatPlanSize, formatSubscriptionDate, readChoice, readPlans, readSubscription, type ServedSubscription } from './subscription'
 
 const GB = 2 ** 30
 
@@ -15,16 +16,36 @@ const served = (overrides: Partial<ServedSubscription>): ServedSubscription => (
   ...overrides,
 })
 
+afterEach(() => {
+  setLanguage('en')
+})
+
+describe('the date and the size of a subscription', () => {
+  it('are written in the language of the application', () => {
+    expect(formatSubscriptionDate('2027-03-12T12:00:00Z')).toBe('12/03/2027')
+    expect(formatPlanSize(12.4 * GB)).toBe('12.4 GB')
+
+    setLanguage('ru')
+
+    expect(formatSubscriptionDate('2027-03-12T12:00:00Z')).toBe('12.03.2027')
+    expect(formatPlanSize(12.4 * GB)).toBe('12,4 ГБ')
+  })
+
+  it('leave out a date that was not read', () => {
+    expect(formatSubscriptionDate('')).toBe('')
+  })
+})
+
 describe('readPlans', () => {
-  it('reads the name without Numen in front, the size, the usage and the period of each plan', () => {
+  it('reads the name without Numen in front, the storage, the usage and the period of each plan', () => {
     const plans = readPlans([
       { id: 'plus-month', name: 'Numen Plus', quotaBytes: 100 * GB, priceCents: 500, currency: 'USD', period: 'month', usageMultiple: 5 },
       { id: 'plus-year', name: 'Plus', quotaBytes: 100 * GB, priceCents: 4850, currency: 'CHF', period: 'year' },
     ])
 
-    expect(plans.map((one) => [one.name, one.size, one.usageMultiple, one.isYearly])).toEqual([
-      ['Plus', '100 GB', 5, false],
-      ['Plus', '100 GB', 0, true],
+    expect(plans.map((one) => [one.name, one.quotaBytes, one.usageMultiple, one.isYearly])).toEqual([
+      ['Plus', 100 * GB, 5, false],
+      ['Plus', 100 * GB, 0, true],
     ])
   })
 
@@ -47,8 +68,9 @@ describe('readSubscription', () => {
   it('reads an active subscription with the date it renews and the space used', () => {
     expect(readSubscription(served({}))).toEqual({
       planId: 'plus-year',
-      date: '12/03/2027',
-      storage: '12.4 GB of 100 GB',
+      date: '2027-03-12T00:00:00Z',
+      usedBytes: 12.4 * GB,
+      quotaBytes: 100 * GB,
       state: 'active',
       store: '',
     })
@@ -57,16 +79,16 @@ describe('readSubscription', () => {
   it('reads a cancelled, an unpaid and an expired subscription with the date that matters to each', () => {
     expect(readSubscription(served({ isCanceled: true }))).toMatchObject({
       state: 'cancelled',
-      date: '12/03/2027',
+      date: '2027-03-12T00:00:00Z',
     })
-    expect(readSubscription(served({ phase: 'grace' }))).toMatchObject({ state: 'paymentFailed', date: '04/01/2027' })
-    expect(readSubscription(served({ phase: 'readOnly' }))).toMatchObject({ state: 'expired', date: '12/04/2027' })
+    expect(readSubscription(served({ phase: 'grace' }))).toMatchObject({ state: 'paymentFailed', date: '2027-01-04T00:00:00Z' })
+    expect(readSubscription(served({ phase: 'readOnly' }))).toMatchObject({ state: 'expired', date: '2027-04-12T00:00:00Z' })
   })
 
   it('reads a failed payment after the grace as on hold, with the date the vaults are deleted', () => {
     expect(readSubscription(served({ phase: 'readOnly', isPaymentFailed: true }))).toMatchObject({
       state: 'onHold',
-      date: '12/04/2027',
+      date: '2027-04-12T00:00:00Z',
     })
     expect(readSubscription(served({ phase: 'readOnly', isPaymentFailed: false }))).toMatchObject({ state: 'expired' })
     expect(readSubscription(served({ phase: 'grace', isPaymentFailed: true }))).toMatchObject({ state: 'paymentFailed' })

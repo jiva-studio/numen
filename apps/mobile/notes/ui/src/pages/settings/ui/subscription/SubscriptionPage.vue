@@ -18,6 +18,7 @@
 import { computed, ref } from 'vue'
 import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
+import { formatPlanSize, formatSubscriptionDate } from '@/entities/subscription'
 import { useUsage, type UsageApi } from '@/entities/usage'
 import { isStoreUnavailable, RestoreNoticeSheet } from '@/features/store-purchase'
 import { t } from '@/shared/lib/t'
@@ -57,9 +58,18 @@ const isRestoreShown = computed(() => isBuying.value && !(notice.value && isStor
 const restoreDetail = computed(() =>
   isPaidForOtherIdentity.value ? t('settings.subscription.moveDetail') : t('settings.subscription.restorePurchasesDetail'),
 )
+const date = computed(() => formatSubscriptionDate(current.value?.date ?? ''))
+const storage = computed(() =>
+  t('subscription.storage', {
+    used: formatPlanSize(current.value?.usedBytes ?? 0),
+    total: formatPlanSize(current.value?.quotaBytes ?? 0),
+  }),
+)
 const cancelText = computed(() => {
-  const date = current.value?.state === 'onHold' ? '' : current.value?.date
-  return date ? t('settings.subscription.cancelText', { date }) : t('settings.subscription.cancelTextOnHold')
+  const isDated = current.value?.state !== 'onHold' && date.value !== ''
+  return isDated
+    ? t('settings.subscription.cancelText', { date: date.value })
+    : t('settings.subscription.cancelTextOnHold')
 })
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -88,10 +98,10 @@ function onManage(): void {
       v-if="!isPaymentFailed"
       :title="current.state === 'cancelled' ? t('settings.subscription.ends') : t('settings.subscription.renews')"
       :detail="current.state === 'cancelled' ? t('settings.subscription.wontRenew') : ''"
-      :value="current.date"
+      :value="date"
       is-static
     />
-    <ValueRow :title="t('settings.subscription.storage')" :value="current.storage" is-static />
+    <ValueRow :title="t('settings.subscription.storage')" :value="storage" is-static />
   </SettingsGroup>
 
   <UsageCard v-if="used || !sub.hasNoIdentity.value" :usage="used" />

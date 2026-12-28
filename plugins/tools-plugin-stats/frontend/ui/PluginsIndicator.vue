@@ -16,7 +16,7 @@ const props = defineProps<{
   processes: readonly PluginProcess[]
   phase: Phase
   now: number
-  locale?: string | undefined
+  locale: string
 }>()
 
 /* --------------------------------- State ---------------------------------- */

@@ -30,9 +30,13 @@ const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
 const hasTexts = (value: Readonly<Record<string, unknown>>, keys: readonly string[]): boolean =>
   keys.every((key) => typeof value[key] === 'string')
 
+const hasNumbers = (value: Readonly<Record<string, unknown>>, keys: readonly string[]): boolean =>
+  keys.every((key) => typeof value[key] === 'number')
+
 const isSubscription = (value: unknown): value is Subscription =>
   isObject(value) &&
-  hasTexts(value, ['planId', 'date', 'storage', 'store']) &&
+  hasTexts(value, ['planId', 'date', 'store']) &&
+  hasNumbers(value, ['usedBytes', 'quotaBytes']) &&
   STATES.includes(value['state'])
 
 const isChoice = (value: unknown): value is AccountChoice =>
@@ -43,8 +47,8 @@ const isGooglePlayProduct = (value: unknown): value is SubscriptionPlan['googleP
 
 const isPlan = (value: unknown): value is SubscriptionPlan =>
   isObject(value) &&
-  hasTexts(value, ['id', 'name', 'size']) &&
-  ['quotaBytes', 'usageMultiple'].every((key) => typeof value[key] === 'number') &&
+  hasTexts(value, ['id', 'name']) &&
+  hasNumbers(value, ['quotaBytes', 'usageMultiple']) &&
   typeof value['isYearly'] === 'boolean' &&
   isGooglePlayProduct(value['googlePlay'])
 

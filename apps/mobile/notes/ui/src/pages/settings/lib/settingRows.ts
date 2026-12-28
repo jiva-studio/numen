@@ -7,6 +7,7 @@
  * description in the manifest; a listed setting with neither is an error in `sections.json` too.
  */
 import { getManifestText, getSettingKey, getSettingOptionKey } from '@numen/plugin-host'
+import { getLanguage } from '@numen/ui'
 import type { DeclaredSetting, DeclaringPlugin, SettingValue } from '@/entities/plugin-settings'
 import { t, type TextKey } from '@/shared/lib/t'
 import type { ListedOption, ListedSetting, SettingEditor, SettingUnit } from './settings'
@@ -123,7 +124,7 @@ function getOption(option: ListedOption, unit?: SettingUnit): RowOption {
 function formatNumber(value: number, unit?: SettingUnit): string {
   if (unit === 's') return formatSeconds(value)
   if (unit) return t(`settings.units.${unit}`, { count: value })
-  return value.toLocaleString('en', { maximumFractionDigits: 2 })
+  return value.toLocaleString(getLanguage(), { maximumFractionDigits: 2 })
 }
 
 function formatSeconds(seconds: number): string {

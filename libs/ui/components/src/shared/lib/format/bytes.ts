@@ -11,7 +11,7 @@ function getUnit(bytes: number): number {
   return unit
 }
 
-function formatFigure(bytes: number, unit: number, digits: number, locale?: string): string {
+function formatFigure(bytes: number, unit: number, digits: number, locale: string): string {
   return new Intl.NumberFormat(locale, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
@@ -19,13 +19,13 @@ function formatFigure(bytes: number, unit: number, digits: number, locale?: stri
 }
 
 /** A size in bytes in the largest unit that keeps the figure at one or more, with one decimal. */
-export function formatBytes(bytes: number, locale?: string): string {
+export function formatBytes(bytes: number, locale: string): string {
   const unit = getUnit(bytes)
   return `${formatFigure(bytes, unit, unit === 0 ? 0 : 1, locale)} ${BYTE_UNITS[unit]}`
 }
 
 /** A part of a size, such as "12 of 41 MB": both figures in the unit of the whole, with up to one decimal. */
-export function formatBytesOf(done: number, total: number, locale?: string): string {
+export function formatBytesOf(done: number, total: number, locale: string): string {
   const unit = getUnit(total)
   const digits = unit === 0 ? 0 : 1
   const trim = (bytes: number): string =>

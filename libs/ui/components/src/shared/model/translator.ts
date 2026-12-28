@@ -13,6 +13,11 @@ export function getLanguage(): string {
   return language.value
 }
 
+/** The locale of a date: English puts the day before the month. */
+export function getDateLocale(): string {
+  return language.value === 'en' ? 'en-GB' : language.value
+}
+
 export function createTranslator<Key extends string>(files: {
   readonly en: Texts<Key>
   readonly [language: string]: NoInfer<Texts<Key>>

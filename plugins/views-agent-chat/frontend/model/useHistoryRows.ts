@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef, watch } from 'vue'
-import { getCurrentDate, reportFailure, runInBackground } from '@numen/ui'
+import { getCurrentDate, getDateLocale, reportFailure, runInBackground } from '@numen/ui'
 import { t } from '../lib/t'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 import type { ChatHit, ChatTarget } from '../types'
@@ -7,25 +7,21 @@ import type { Failure, TextRange } from '@numen/plugin-sdk'
 import type { useAgentHistory } from './useAgentHistory'
 
 type History = ReturnType<typeof useAgentHistory>
-const date = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-})
-const dated = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-})
-const time = new Intl.DateTimeFormat('en-GB', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
 
 function formatChatDate(instant: string) {
   const message = new Date(instant)
-  const calendar = message.getFullYear() === getCurrentDate().getFullYear() ? date : dated
-  return calendar.format(message) + ' · ' + time.format(message)
+  const isThisYear = message.getFullYear() === getCurrentDate().getFullYear()
+  const date = new Intl.DateTimeFormat(getDateLocale(), {
+    day: 'numeric',
+    month: 'short',
+    ...(isThisYear ? {} : { year: 'numeric' }),
+  })
+  const time = new Intl.DateTimeFormat(getDateLocale(), {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+  return date.format(message) + ' · ' + time.format(message)
 }
 
 function getExcerpt(text: string, query: string, range?: TextRange) {
