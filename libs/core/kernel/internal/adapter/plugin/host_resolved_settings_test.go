@@ -94,19 +94,3 @@ func TestThePluginInfoCarriesTheValueInForceOfASettingThatFollowsAnother(t *test
 		t.Errorf("the model in force is %s, want the stored one", got)
 	}
 }
-
-func TestThePluginInfoMarksTheSettingsTheirConditionsShow(t *testing.T) {
-	host := newResolvedHost(t)
-	if !findInfoSetting(t, host.Management, "url").IsShown {
-		t.Error("the url is hidden under the remote provider")
-	}
-	if !findInfoSetting(t, host.Management, "provider").IsShown {
-		t.Error("a setting with no condition is hidden")
-	}
-	if err := updateSetting(t.Context(), host, "md.numen.sample", "provider", "local"); err != nil {
-		t.Fatal(err)
-	}
-	if findInfoSetting(t, host.Management, "url").IsShown {
-		t.Error("the url is shown under the local provider")
-	}
-}

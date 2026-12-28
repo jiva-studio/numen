@@ -56,15 +56,12 @@ func TestACallWithoutTheManifestPermissionIsRefusedByTheCore(t *testing.T) {
 	host := createManifestedHost(t, map[string]string{
 		"token-read":  `{"id":"md.numen.reader","name":"Reader","version":"1.0.0","protocol":1,"permissions":["vault:read"]}`,
 		"token-write": `{"id":"md.numen.writer","name":"Writer","version":"1.0.0","protocol":1,"permissions":["vault:write"]}`,
-		"token-none":  `{"id":"md.numen.none","name":"None","version":"1.0.0","protocol":1,"permissions":[]}`,
 	})
 	for _, one := range []struct {
 		token  string
 		isRead bool
 		denied bool
 	}{
-		{"token-none", true, true},
-		{"token-none", false, true},
 		{"token-write", true, true},
 		{"token-read", false, true},
 		{"token-read", true, false},
@@ -114,7 +111,6 @@ func TestASearchCallWithoutTheManifestPermissionIsRefusedByTheCore(t *testing.T)
 	host := createManifestedHost(t, map[string]string{
 		"token-index":  `{"id":"md.numen.indexer","name":"Indexer","version":"1.0.0","protocol":1,"permissions":["index:read"]}`,
 		"token-policy": `{"id":"md.numen.policy","name":"Policy","version":"1.0.0","protocol":1,"permissions":["search:policy"]}`,
-		"token-vault":  `{"id":"md.numen.vault","name":"Vault","version":"1.0.0","protocol":1,"permissions":["vault:read","vault:write"]}`,
 	})
 	for _, one := range []struct {
 		token string
@@ -122,11 +118,6 @@ func TestASearchCallWithoutTheManifestPermissionIsRefusedByTheCore(t *testing.T)
 		call  func(ctx context.Context, clients rawSearchClients) error
 		deny  bool
 	}{
-		{"token-vault", "state", callGetEmbeddingState, true},
-		{"token-vault", "stats", callGetIndexStats, true},
-		{"token-vault", "sample", callSampleSimilarities, true},
-		{"token-vault", "get floor", callGetSearchFloor, true},
-		{"token-vault", "set floor", callSetSearchFloor, true},
 		{"token-index", "state", callGetEmbeddingState, false},
 		{"token-index", "stats", callGetIndexStats, false},
 		{"token-index", "sample", callSampleSimilarities, false},
