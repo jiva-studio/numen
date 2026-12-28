@@ -121,6 +121,36 @@ func TestCommitRemovals_CommitsATombstoneWithNoBlobAndNoMetadata(t *testing.T) {
 	}
 }
 
+func TestCommitRevisions_CommitsAnEditOverTheRemovalOfItsFile(t *testing.T) {
+	s := newSetup(t)
+	first := s.run(t, transfer.File{Path: "Plan.md", Content: []byte("tea")})[0]
+	removal := s.remove(t, first.Record)[0]
+	edit := transfer.File{FileID: first.FileID, ParentRev: first.RevID, ParentVersion: first.Record.Version, Path: "Plan.md", Content: []byte("coffee")}
+
+	refused := s.run(t, edit)[0]
+
+	if refused.Status != transfer.ParentMismatch || refused.Head == nil {
+		t.Fatalf("outcome of the edit over the old head = %+v, want ParentMismatch with a head", refused)
+	}
+	if !bytes.Equal(refused.Head.ID, removal.RevID) || !refused.Head.Revision.IsDeleted {
+		t.Fatalf("head = %x, deleted %v; want the removal %x", refused.Head.ID, refused.Head.Revision.IsDeleted, removal.RevID)
+	}
+
+	edit.ParentRev, edit.ParentVersion = refused.Head.ID, refused.Head.Revision.FileVersion
+	accepted := s.run(t, edit)[0]
+
+	if accepted.Status != transfer.Committed || !bytes.Equal(accepted.FileID, first.FileID) {
+		t.Fatalf("outcome of the edit over the removal = %+v, want committed as the same file", accepted)
+	}
+	stored := s.read(t)
+	if len(stored) != 1 || stored[0].GetRevision().GetDeleted() || !bytes.Equal(stored[0].GetRevId(), accepted.RevID) {
+		t.Fatalf("heads = %v, want the edit as the one live head", stored)
+	}
+	if revision := stored[0].GetRevision(); !bytes.Equal(revision.GetParentRev(), removal.RevID) {
+		t.Errorf("parent = %x, want the removal %x", revision.GetParentRev(), removal.RevID)
+	}
+}
+
 func (s *setup) runBig(t *testing.T, file transfer.File) []ports.CommitOutcome {
 	t.Helper()
 	outcomes, err := commit.NewCommitRevisions(s.getDeps()).Execute(t.Context(), ports.CommitInput{VaultID: vaultID, Vault: s.vault, Files: []transfer.File{file}})

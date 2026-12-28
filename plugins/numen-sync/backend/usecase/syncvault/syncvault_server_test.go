@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
+	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
@@ -76,6 +78,34 @@ func wantNote(t *testing.T, c *synctest.Computer, id domain.VaultID, path, text 
 	}
 }
 
+func (p *pair) heads(t *testing.T) []*syncv1.StoredRevision {
+	t.Helper()
+	return p.a.ReadChanges(t, p.a.GetRemoteID(t, source))
+}
+
+func (p *pair) getLiveHeads(t *testing.T) []*syncv1.StoredRevision {
+	t.Helper()
+	return slices.DeleteFunc(p.heads(t), func(one *syncv1.StoredRevision) bool { return one.GetRevision().GetDeleted() })
+}
+
+func (p *pair) countCalls(procedure string) int { return p.server.CountCalls(procedure) }
+
+func (p *pair) afterDelay() { p.a.Clock.Advance(synctest.RemovalDelay) }
+
+func (p *pair) writeMany(t *testing.T, count int) {
+	t.Helper()
+	for i := range count {
+		p.a.WriteNote(source, fmt.Sprintf("Papers/File %d.pdf", i+1), fmt.Sprintf("file %d", i+1))
+	}
+}
+
+func wantNoFile(t *testing.T, c *synctest.Computer, id domain.VaultID, path string) {
+	t.Helper()
+	if got, ok := c.ReadNote(id, path); ok {
+		t.Errorf("file %s of %s = %q, want none", path, id, got)
+	}
+}
+
 func TestSyncVault_ABrandNewNoteAppearsOnTheSecondComputer(t *testing.T) {
 	p := newPair(t)
 	p.a.WriteNote(source, "Shopping list.md", "milk")
@@ -106,7 +136,7 @@ func TestSyncVault_AChangedNoteChangesOnTheSecondComputer(t *testing.T) {
 	if len(head) != 1 || !bytes.Equal(head[0].GetRevision().GetParentRev(), first.GetRevId()) {
 		t.Errorf("head = %v, want one revision that has the first revision as its parent", head)
 	}
-	if _, ok := p.b.ReadNote(target, getListCopy()); ok {
+	if _, ok := p.b.ReadNote(target, stacktest.GetConflictCopy("Shopping list", 1)); ok {
 		t.Error("a conflict copy was made of a note changed on one computer only")
 	}
 }

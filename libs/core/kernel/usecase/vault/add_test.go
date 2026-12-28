@@ -272,6 +272,13 @@ func TestACopyOfAVaultIsRefusedAndAMoveIsFollowed(t *testing.T) {
 	if v.ID != first.ID {
 		t.Errorf("the moved folder is %s, want %s", v.ID, first.ID)
 	}
+	recognized, recognizedErr = registry.List()
+	if recognizedErr != nil {
+		t.Fatal(recognizedErr)
+	}
+	if len(recognized) != 1 || recognized[0].Path != v.Path || v.Path == first.Path {
+		t.Errorf("the list holds %v, want the vault at its new place only", recognized)
+	}
 }
 
 func TestAnOldLocationThatCannotBeReadStopsTheAdd(t *testing.T) {

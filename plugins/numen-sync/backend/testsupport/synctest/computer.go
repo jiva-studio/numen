@@ -34,7 +34,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog/cataloglog"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/commit"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/download"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/listheads"
@@ -361,10 +360,6 @@ func (c *Computer) Spy() *stacktest.SpyHost {
 
 func (c *Computer) DetectDeps() localchanges.DetectDeps {
 	return localchanges.DetectDeps{Host: c.Host, State: c.State, Clock: c.Clock, Delay: func() time.Duration { return RemovalDelay }, Settle: nil}
-}
-
-func (c *Computer) DeleteDeps() deletions.Deps {
-	return deletions.Deps{Pending: c.State, Health: c.NewHealth(), Clock: c.Clock, Vaults: c.Host}
 }
 
 func (c *Computer) PreviewDeps() preview.Deps {

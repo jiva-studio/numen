@@ -17,12 +17,6 @@ type PlaceCall struct {
 	Baseline *domain.FileStat
 }
 
-type MoveCall struct {
-	From     string
-	To       string
-	Baseline *domain.FileStat
-}
-
 type RemoveCall struct {
 	Path     string
 	Baseline *domain.FileStat
@@ -37,7 +31,6 @@ type SpyHost struct {
 	mu            sync.Mutex
 	sources       map[string]*Source
 	places        []PlaceCall
-	moves         []MoveCall
 	removes       []RemoveCall
 	maxRead       int64
 	readCalls     int
@@ -45,7 +38,7 @@ type SpyHost struct {
 }
 
 func NewSpyHost(inner ports.Host, notes ports.NoteHost) *SpyHost {
-	return &SpyHost{inner: inner, notes: notes, mu: sync.Mutex{}, sources: map[string]*Source{}, places: nil, moves: nil, removes: nil, maxRead: 0, readCalls: 0, placeCallback: nil}
+	return &SpyHost{inner: inner, notes: notes, mu: sync.Mutex{}, sources: map[string]*Source{}, places: nil, removes: nil, maxRead: 0, readCalls: 0, placeCallback: nil}
 }
 
 func (h *SpyHost) Serve(source *Source) {
@@ -58,12 +51,6 @@ func (h *SpyHost) GetPlaces() []PlaceCall {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return slices.Clone(h.places)
-}
-
-func (h *SpyHost) GetMoves() []MoveCall {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return slices.Clone(h.moves)
 }
 
 func (h *SpyHost) GetRemoves() []RemoveCall {
@@ -118,9 +105,6 @@ func (t *spyTransfers) ReadBytes(ctx context.Context, path string, start, length
 }
 
 func (t *spyTransfers) MoveFile(ctx context.Context, from, to string, baseline *domain.FileStat) (host.MoveFileResult, error) {
-	t.spy.mu.Lock()
-	t.spy.moves = append(t.spy.moves, MoveCall{From: from, To: to, Baseline: baseline})
-	t.spy.mu.Unlock()
 	return t.spy.inner.GetTransfers(t.id).MoveFile(ctx, from, to, baseline)
 }
 
