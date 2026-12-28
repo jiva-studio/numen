@@ -95,7 +95,7 @@ func openPages(workers *pdfium.Workers) document.OpenPages {
 func mount(
 	s *server.Server, reader *document.Reader, writer *extract.Writer, follower *extract.Follower, report func(what string, err error),
 ) error {
-	if err := NewDocumentServer(reader).Mount(s.NewAPI(api.Service)); err != nil {
+	if err := NewDocumentServer(reader, report).Mount(s.NewAPI(api.Service)); err != nil {
 		return err
 	}
 	s.RegisterRoute(pagesPattern, NewPageServer(reader, report))
