@@ -3,7 +3,7 @@
   "isSyncChosen": true,
   "isReachable": true,
   "stopReason": "health.vaultSyncPaused",
-  "stopReasonParams": {
+  "params": {
     "vault": "Recipes",
     "count": "6",
     "total": "10"

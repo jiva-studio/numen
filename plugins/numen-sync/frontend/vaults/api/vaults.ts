@@ -94,7 +94,7 @@ interface DeleteCloudVaultRequest {
 
 /**
  * isReachable is false while isSyncChosen is false: the server is not asked before the person chooses Numen Sync.
- * stopReason is the key of the text of the error that stops the sync, empty while none does, and stopReasonParams the
+ * stopReason is the key of the text of the error that stops the sync, empty while none does, and params the
  * values of its parameters.
  */
 interface GetStatusResponse {
@@ -102,7 +102,7 @@ interface GetStatusResponse {
   readonly isSyncChosen: boolean
   readonly isReachable: boolean
   readonly stopReason: TextKey | ''
-  readonly stopReasonParams?: Readonly<Record<string, string>>
+  readonly params?: Readonly<Record<string, string>>
   readonly subscriptionChanges: number
   readonly catalogChanges: number
 }

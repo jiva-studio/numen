@@ -178,7 +178,10 @@ func getEntries() []entry {
 		{context.Canceled, server.CodeUnavailable, "The transfer was canceled.", "error.transferCanceled"},
 		{context.DeadlineExceeded, server.CodeUnavailable, textStalled, keyStalled},
 		{sessiondomain.ErrNoServer, server.CodeUnavailable, "No sync server is set. Enter the server address in the settings.", "error.noServer"},
-		{sessiondomain.ErrInsecureAddress, server.CodeInvalidArgument, "The server address must start with https://, or be an http address on this computer. Check the server address in the settings.", "error.insecureAddress"},
+		{
+			sessiondomain.ErrInsecureAddress, server.CodeInvalidArgument,
+			"The server address must start with https://, or be an http address on this computer. Check the server address in the settings.", "error.insecureAddress",
+		},
 		{subscription.ErrAlreadySubscribed, server.CodeAlreadyExists, "The account has a subscription already.", ""},
 		{subscription.ErrSamePlan, server.CodeAlreadyExists, "The account has this plan already.", ""},
 		{subscription.ErrUnknownPlan, server.CodeInvalidArgument, "The server does not sell this plan. Choose another plan.", ""},

@@ -152,7 +152,7 @@ type GetStatusRequest struct{}
 
 // GetStatusResponse holds whether this device has an identity, whether the person chose Numen Sync on it, whether the server
 // answers. IsReachable is false while IsSyncChosen is false: the server is not asked then. StopReason is the text of the
-// error that stops the sync, as a key of the locale files, empty while none does, and StopReasonParams the values of its
+// error that stops the sync, as a key of the locale files, empty while none does, and Params the values of its
 // parameters.
 // SubscriptionChanges and CatalogChanges count the hinted changes since the backend started.
 type GetStatusResponse struct {
@@ -160,7 +160,7 @@ type GetStatusResponse struct {
 	IsSyncChosen        bool              `json:"isSyncChosen"`
 	IsReachable         bool              `json:"isReachable"`
 	StopReason          string            `json:"stopReason"`
-	StopReasonParams    map[string]string `json:"stopReasonParams,omitempty"`
+	Params              map[string]string `json:"params,omitempty"`
 	SubscriptionChanges uint64            `json:"subscriptionChanges"`
 	CatalogChanges      uint64            `json:"catalogChanges"`
 }

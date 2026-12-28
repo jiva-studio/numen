@@ -241,7 +241,7 @@ describe('the fixtures of the vaults service', () => {
       isSyncChosen: true,
       isReachable: true,
       stopReason: 'health.vaultSyncPaused',
-      stopReasonParams: { vault: 'Recipes', count: '6', total: '10' },
+      params: { vault: 'Recipes', count: '6', total: '10' },
       subscriptionChanges: 2,
       catalogChanges: 1,
     }

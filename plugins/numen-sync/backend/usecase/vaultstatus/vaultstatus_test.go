@@ -109,7 +109,7 @@ func TestGetStatus_TellsTheErrorThatStopsTheSyncOnlyOnceItIsChosen(t *testing.T)
 	}
 
 	choice.isChosen = true
-	if got, err := use.Execute(t.Context()); err != nil || got.StopReason != "health.rejected" || got.StopReasonParams["count"] != "2" {
+	if got, err := use.Execute(t.Context()); err != nil || got.StopReason != "health.rejected" || got.Params["count"] != "2" {
 		t.Errorf("chosen = (%+v, %v), want the error text and its params", got, err)
 	}
 }

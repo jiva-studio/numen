@@ -51,7 +51,7 @@ export function createSyncState(store: Pick<StatusStore, 'change'>): SyncState {
     phase: computed(() => store.change.value?.phase ?? 'none'),
     reason: computed(() => {
       const status = store.change.value?.status
-      return status?.stopReason ? t(status.stopReason, { ...status.stopReasonParams }) : ''
+      return status?.stopReason ? t(status.stopReason, { ...status.params }) : ''
     }),
     rows,
     currentVault: {

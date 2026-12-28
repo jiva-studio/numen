@@ -28,8 +28,6 @@ func observeSource(ctx context.Context, reporter *sourcehealth.Reporter, err err
 	}
 }
 
-// getHealthText returns the key of what the health item says about the failure, and its params. A failure with no key is
-// said in its own words.
 func getHealthText(err error) (text string, params map[string]string) {
 	if errors.Is(err, ports.ErrNoConnection) {
 		return "health.noConnection", nil

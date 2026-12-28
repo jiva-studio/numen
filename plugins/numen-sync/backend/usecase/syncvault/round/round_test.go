@@ -239,7 +239,8 @@ func TestRoundFinishVault(t *testing.T) {
 			t.Fatalf("finishVault() = (%+v, %v), want failed", outcome, err)
 		}
 		item := f.health.Reported[0]
-		if item.Key != keyFailed || item.Text != "health.vaultSyncFailed" || item.Params["vault"] != strings.Repeat("a", maxName) || len([]rune(item.Detail)) != maxDetail || item.Severity != health.Warning {
+		if item.Key != keyFailed || item.Text != "health.vaultSyncFailed" || item.Params["vault"] != strings.Repeat("a", maxName) ||
+			len([]rune(item.Detail)) != maxDetail || item.Severity != health.Warning {
 			t.Fatalf("item = %+v (detail runes=%d)", item, len([]rune(item.Detail)))
 		}
 	})
@@ -280,8 +281,8 @@ func TestRoundListVaultsAndPassVault(t *testing.T) {
 		if !outcome.IsFailed || err != nil {
 			t.Fatalf("PassVault() = (%+v, %v), want failed", outcome, err)
 		}
-		if len(f.health.Reported) != 1 || !strings.Contains(f.health.Reported[0].Text, "Journal") {
-			t.Fatalf("reported = %+v, want Journal in text", f.health.Reported)
+		if len(f.health.Reported) != 1 || f.health.Reported[0].Params["vault"] != "Journal" {
+			t.Fatalf("reported = %+v, want the failure of Journal", f.health.Reported)
 		}
 	})
 

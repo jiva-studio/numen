@@ -54,7 +54,7 @@ func NewGetStatus(deps Deps) *GetStatus { return &GetStatus{deps: deps} }
 func (u *GetStatus) Execute(ctx context.Context) (syncphase.Device, error) {
 	_, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if errors.Is(err, session.ErrNoIdentity) {
-		return syncphase.Device{HasIdentity: false, IsChosen: false, IsReachable: false, StopReason: "", StopReasonParams: nil, SubscriptionChanges: 0, CatalogChanges: 0}, nil
+		return syncphase.Device{HasIdentity: false, IsChosen: false, IsReachable: false, StopReason: "", Params: nil, SubscriptionChanges: 0, CatalogChanges: 0}, nil
 	}
 	if err != nil {
 		return syncphase.Device{}, err
@@ -70,7 +70,7 @@ func (u *GetStatus) Execute(ctx context.Context) (syncphase.Device, error) {
 		text, params = u.deps.Errors.GetError()
 	}
 	status := syncphase.Device{
-		HasIdentity: true, IsChosen: isChosen, IsReachable: reachable, StopReason: text, StopReasonParams: params,
+		HasIdentity: true, IsChosen: isChosen, IsReachable: reachable, StopReason: text, Params: params,
 		SubscriptionChanges: 0, CatalogChanges: 0,
 	}
 	if u.deps.Subscription != nil {

@@ -74,7 +74,10 @@ func TestClearVaultClearsOnlyTheErrorsOfThatVault(t *testing.T) {
 	if err := reports.Report(ctx, health.Item{Key: healthkey.Create("storage-full", string(recipes)), Severity: health.Error, Text: "Cloud storage is full"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := reports.Report(ctx, health.Item{Key: healthkey.Create("storage-rejected", string(journal)), Severity: health.Error, Text: "health.rejected", Params: map[string]string{"count": "2"}}); err != nil {
+	rejected := health.Item{
+		Key: healthkey.Create("storage-rejected", string(journal)), Severity: health.Error, Text: "health.rejected", Params: map[string]string{"count": "2"},
+	}
+	if err := reports.Report(ctx, rejected); err != nil {
 		t.Fatal(err)
 	}
 

@@ -61,7 +61,7 @@ describe('createSyncState', () => {
     const { state } = setup(
       createStatus({
         stopReason: 'health.vaultSyncPaused',
-        stopReasonParams: { vault: 'Recipes', count: '6', total: '10' },
+        params: { vault: 'Recipes', count: '6', total: '10' },
       }),
       [createVault({ phase: 'notSyncing' })],
       'notSyncing',
