@@ -6,6 +6,7 @@
   "notPossibleNow": "not possible right now",
   "notSupportedByBuild": "not supported by this build",
   "busy": "Numen is busy; try again",
+  "vaultUnreachable": "vault unreachable",
   "internalError": "internal error",
   "noteUnreadable": "note unreadable",
   "noteNotInVault": "note not in the vault",

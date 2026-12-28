@@ -1,6 +1,6 @@
 /** The message text for each error code a command can return. */
 import { ErrorCode as ProtoErrorCode } from '@numen/protocol'
-import { type ErrorCode, formatErrorCodeMessage } from '@numen/result'
+import { type ErrorCode, formatErrorCodeMessage, getUnreachableMessage } from '@numen/result'
 import type { RelationError } from '../workspace'
 
 /** The error code of the schema each of the window's codes is worded by. */
@@ -16,11 +16,8 @@ const PROTO_BY_CODE: Record<Exclude<ErrorCode, 'unreachable'>, ProtoErrorCode> =
   readOnly: ProtoErrorCode.READ_ONLY,
 }
 
-/** The message shown when the vault did not respond at all. */
-const UNREACHABLE = 'vault unreachable'
-
 const getErrorWords = (code: ErrorCode): string =>
-  code === 'unreachable' ? UNREACHABLE : formatErrorCodeMessage(PROTO_BY_CODE[code])
+  code === 'unreachable' ? getUnreachableMessage() : formatErrorCodeMessage(PROTO_BY_CODE[code])
 
 /** The message for a relationship operation that did not land. */
 export const getRelationErrorWords = (error: RelationError): string => {

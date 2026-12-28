@@ -3,6 +3,7 @@ export type { ErrorCode } from './errorCode'
 export {
   formatErrorCodeMessage,
   formatErrorMessage,
+  getUnreachableMessage,
   isGenericMessage,
   ReportedError,
 } from './error'
