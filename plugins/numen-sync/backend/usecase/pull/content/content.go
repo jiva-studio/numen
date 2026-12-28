@@ -97,7 +97,7 @@ func (a *Applier) Apply(ctx context.Context, stored *note.StoredRevision, meta n
 		return a.parts.Writer.Download(ctx, stored, meta, local)
 	case note.Conflict:
 	}
-	return a.parts.Writer.Resolve(ctx, stored, meta, local)
+	return a.parts.Writer.Download(ctx, stored, meta, local)
 }
 
 func (a *Applier) readLocal(ctx context.Context, meta note.Meta, record transfer.FileRecord, isKnown bool) (transfer.FileRecord, transfer.LocalFile, error) {

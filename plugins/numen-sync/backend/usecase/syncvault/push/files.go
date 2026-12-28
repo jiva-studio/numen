@@ -115,8 +115,8 @@ func getEditsOverRemovals(read []transfer.File, outcomes []ports.CommitOutcome) 
 		switch {
 		case outcome.Head == nil && len(file.ParentRev) > 0:
 			replaced = file.FileID
-			file.FileID, file.ParentRev, file.ParentVersion = nil, nil, 0
-		case isRemoved(outcome):
+			file.ParentRev, file.ParentVersion = nil, 0
+		case isRemoved(outcome) && file.Path == "":
 			file.ParentRev, file.ParentVersion = outcome.Head.ID, outcome.Head.Revision.FileVersion
 		default:
 			continue
