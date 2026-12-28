@@ -121,7 +121,7 @@ func TestLoop_WaitsAsLongAsTheServerNamed(t *testing.T) {
 
 func TestLoop_StartsNoTryAtOrAfterTheLimitOfTheCall(t *testing.T) {
 	t.Parallel()
-	now := time.Now()
+	now := time.Date(2100, 1, 1, 0, 0, 0, 0, time.UTC)
 	for _, tc := range []struct {
 		name  string
 		limit time.Duration
