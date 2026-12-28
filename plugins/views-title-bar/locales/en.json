@@ -10,5 +10,22 @@
   "vaults.search": "Search vaults",
   "vaults.none": "No vault found",
   "vaults.create": "Create vault",
-  "vaults.cloud": "Cloud"
+  "vaults.cloud": "Cloud",
+  "plugin.description": "Draws the bar at the top of each window: the commands, the vault and the window buttons",
+  "slot.titleBar.commands": "Actions",
+  "slot.titleBar.status": "Status views",
+  "setting.buttons": "Window buttons",
+  "setting.buttons.description": "Side of the bar the window buttons are drawn on",
+  "setting.buttons.details": "Where the bar draws the window buttons. macOS always draws them on the left.",
+  "setting.buttons.mac": "Left",
+  "setting.buttons.mac.detail": "Round buttons at the left, as on macOS.",
+  "setting.buttons.windows": "Right",
+  "setting.buttons.windows.detail": "Square buttons at the right, as on Windows.",
+  "setting.buttons.none": "None",
+  "setting.buttons.none.detail": "The bar draws no window buttons.",
+  "setting.hideInFullscreen": "Hide in full screen",
+  "setting.hideInFullscreen.description": "Hide the bar while the window is full screen",
+  "setting.slots": "Slots",
+  "setting.slots.description": "Order and visibility of what plugins place here",
+  "setting.slots.details": "Choose which entries of each slot are shown, and in what order."
 }

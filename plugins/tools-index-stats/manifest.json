@@ -3,7 +3,7 @@
   "name": "Index stats",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Shows in the title bar how many vectors the search index holds",
+  "description": "plugin.description",
   "targets": ["desktop.notes"],
   "contributes": {
     "category": "tools",
@@ -12,7 +12,7 @@
       {
         "slot": "titleBar.status",
         "view": "stats",
-        "title": "Index statistics",
+        "title": "view.stats",
         "order": 10,
         "when": "window.isVaultOpen"
       }

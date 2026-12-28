@@ -1,0 +1,7 @@
+{
+  "plugin.description": "The headings of a note, listed under its node in the plex while the pointer rests on it",
+  "plugin.feature": "plex headings dropdown",
+  "view.headings": "Headings list",
+  "setting.headingLimit": "Headings per note",
+  "setting.headingLimit.description": "Most headings shown under a node"
+}

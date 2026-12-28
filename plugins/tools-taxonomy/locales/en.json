@@ -2,5 +2,12 @@
   "tags.title": "Tags",
   "tags.placeholder": "Tag",
   "tags.create": "Create {name}",
-  "tags.noteCount": "{count, plural, one {# note} other {# notes}}"
+  "tags.noteCount": "{count, plural, one {# note} other {# notes}}",
+  "plugin.description": "Reads and sets the tags of notes in their frontmatter, finds notes by tag in queries and lists the tags for agents",
+  "command.tags.set": "Set tags",
+  "command.tags.delete": "Delete tag",
+  "command.tags.delete.keeps": "Keep the tag",
+  "command.tags.delete.retainedNotice": "No note changes",
+  "command.tags.delete.action": "Delete the tag",
+  "command.tags.delete.detail": "Removed from"
 }

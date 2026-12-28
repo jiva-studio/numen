@@ -3,20 +3,20 @@
   "name": "EPUB Book Reader",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "EPUB book reader with highlights and passage links",
+  "description": "plugin.description",
   "capabilities": [],
   "targets": ["desktop.notes"],
   "activationEvents": [{ "event": "onFilesChanged:application/epub+zip" }],
   "contributes": {
-    "textKinds": [{ "kind": "book-text", "title": "Book text" }],
+    "textKinds": [{ "kind": "book-text", "title": "text.bookText" }],
     "tabKinds": [
       {
         "kind": "reader:reader-epub",
-        "title": "EPUB Reader",
+        "title": "tab.readerEpub",
         "icon": "book-open"
       }
     ],
-    "feature": "EPUB books",
+    "feature": "plugin.feature",
     "category": "readers",
     "readers": [
       {
@@ -36,7 +36,7 @@
     "handlers": [
       {
         "command": "app:file.createText",
-        "title": "Extract text",
+        "title": "command.file.createText",
         "when": "target.contentType == 'application/epub+zip'"
       }
     ]

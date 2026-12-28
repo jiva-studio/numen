@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CATALOG_STATE } from '@numen/core-client'
 import { createLostConnection, createMockCatalogEntry } from '@numen/core-client/testing'
 import { setPluginLocales } from '@numen/plugin-host'
-import { createTranslator, getLanguage, setLanguage } from '@numen/ui'
+import { createTranslator, setLanguage } from '@numen/ui'
 import { createAnsweredApi, createAnsweredClients } from '@/testing/coreAnswers'
 import { createCatalogReader } from './catalog'
 import { createHealthApi } from './health'
@@ -202,7 +202,7 @@ describe('the entries of the catalog', () => {
 describe('createHealthApi and createProcessHost', () => {
   afterEach(() => {
     setLanguage('en')
-    setPluginLocales([], { createTranslator, getLanguage })
+    setPluginLocales([], createTranslator)
   })
 
   it('reports and clears plugin health items', async () => {
@@ -267,7 +267,7 @@ describe('createHealthApi and createProcessHost', () => {
           },
         },
       ],
-      { createTranslator, getLanguage },
+      createTranslator,
     )
     setLanguage('ru')
     const host = createProcessHost(
@@ -307,7 +307,7 @@ describe('createHealthApi and createProcessHost', () => {
           },
         },
       ],
-      { createTranslator, getLanguage },
+      createTranslator,
     )
     const host = createProcessHost(
       createAnsweredClients({
@@ -342,7 +342,7 @@ describe('createHealthApi and createProcessHost', () => {
           },
         },
       ],
-      { createTranslator, getLanguage },
+      createTranslator,
     )
     setLanguage('ru')
     const host = createProcessHost(

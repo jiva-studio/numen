@@ -34,4 +34,5 @@ type Info struct {
 	IsOffByDefault bool
 	Compute        *manifest.Compute
 	Locales        map[string]string
+	EnglishTexts   manifest.EnglishTexts
 }

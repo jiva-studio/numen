@@ -2,9 +2,9 @@
  * The plugins' tasks from the window's task list, as a plugin watches them.
  */
 import { watch, type Ref } from 'vue'
-import { MANIFEST_NAME_KEY, type CoreTask } from '@numen/core-client'
+import type { CoreTask } from '@numen/core-client'
 import type { PluginTaskStatus, TaskHost } from '@numen/plugin-sdk'
-import { getManifestText, getPluginText } from './manifestTexts'
+import { getPluginText } from './manifestTexts'
 
 /** One piece of work in the window's task list, as the window reports it. */
 type WindowTask = Pick<CoreTask, 'id' | 'label' | 'about' | 'error' | 'params'> & {
@@ -15,11 +15,7 @@ type WindowTask = Pick<CoreTask, 'id' | 'label' | 'about' | 'error' | 'params'> 
 const toStatus = (task: WindowTask): PluginTaskStatus => ({
   id: task.id,
   pluginId: task.source.pluginId,
-  pluginName: getManifestText(
-    task.source.pluginId,
-    MANIFEST_NAME_KEY,
-    task.source.pluginName,
-  ),
+  pluginName: task.source.pluginName,
   title: getPluginText(task.source.pluginId, task.label, task.params),
   about: getPluginText(task.source.pluginId, task.about, task.params),
   done: task.progress.completedCount,

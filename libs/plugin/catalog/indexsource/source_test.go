@@ -94,6 +94,31 @@ func TestWithoutAnIndexTheManifestsOfTheFallbackFoldersAreRead(t *testing.T) {
 	}
 }
 
+func TestFallbackFolder_ListsTheEnglishTexts(t *testing.T) {
+	folder := filepath.Join(t.TempDir(), "garden")
+	if err := os.MkdirAll(filepath.Join(folder, "locales"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range map[string]string{
+		"manifest.json": `{"id": "org.example.garden", "name": "Garden", "version": "1.0.0", "targets": ["desktop.notes"],
+			"description": "plugin.description", "frontend": {},
+			"contributes": {"feature": "plugin.feature", "category": "views", "tabKinds": [{"kind": "beds", "title": "tab.beds"}],
+				"textKinds": [{"kind": "harvest", "title": "text.harvest"}]}}`,
+		"locales/en.json": `{"plugin.description": "Plans the beds", "plugin.feature": "garden plans", "tab.beds": "Beds", "text.harvest": "Harvest"}`,
+	} {
+		if err := os.WriteFile(filepath.Join(folder, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	entry, err := indexsource.New(nil, []string{filepath.Dir(folder)}).Get(t.Context(), "org.example.garden")
+
+	if err != nil || entry.Description != "Plans the beds" || entry.Contributes.Feature != "garden plans" ||
+		entry.Contributes.TabKinds[0].Title != "Beds" || entry.Contributes.TextKinds[0].Title != "Harvest" {
+		t.Errorf("entry = %+v, %v; want the English texts", entry, err)
+	}
+}
+
 func TestWithNeitherAnIndexNorFoldersNothingIsListed(t *testing.T) {
 	listed, err := indexsource.New([]string{filepath.Join(t.TempDir(), indexsource.FileName)}, nil).List(t.Context())
 

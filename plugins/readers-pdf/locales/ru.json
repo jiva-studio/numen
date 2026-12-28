@@ -14,11 +14,11 @@
   "error.fileNotOnDevice": "Этого файла нет на этом устройстве.",
   "error.encrypted": "Этот PDF зашифрован.",
   "error.notPDF": "Этот файл не открывается как PDF.",
-  "manifest.description": "Просмотр документов PDF с выделениями и ссылками на фрагменты",
-  "manifest.feature": "Документы PDF",
-  "manifest.handlers.app:file.createText.title": "Извлечь текстовый слой",
-  "manifest.tabKinds.reader:reader-pdf.title": "Просмотр PDF",
-  "manifest.textKinds.page-text.title": "Текстовый слой",
-  "manifest.settings.defaultZoom.title": "Масштаб по умолчанию",
-  "manifest.settings.defaultZoom.description": "Масштаб, с которым открывается PDF"
+  "plugin.description": "Просмотр документов PDF с выделениями и ссылками на фрагменты",
+  "plugin.feature": "Документы PDF",
+  "command.file.createText": "Извлечь текстовый слой",
+  "tab.readerPdf": "Просмотр PDF",
+  "text.pageText": "Текстовый слой",
+  "setting.defaultZoom": "Масштаб по умолчанию",
+  "setting.defaultZoom.description": "Масштаб, с которым открывается PDF"
 }

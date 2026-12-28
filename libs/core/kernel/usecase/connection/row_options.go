@@ -324,5 +324,5 @@ func (o *Options) describeOperation(operation string) string {
 	if o.deps.Titles == nil {
 		return operation
 	}
-	return connection.GetOperationTitle(o.deps.Titles.ListOperationTitles(), operation)
+	return o.deps.Titles.GetEnglishOperationTitle(operation)
 }

@@ -2,6 +2,7 @@ package transcription
 
 import (
 	"encoding/json"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -28,6 +29,19 @@ func readFormatsManifest(t *testing.T) formatsManifest {
 	return manifest
 }
 
+func readEnglishTexts(t *testing.T) map[string]string {
+	t.Helper()
+	content, err := os.ReadFile("locales/en.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var texts map[string]string
+	if err := json.Unmarshal(content, &texts); err != nil {
+		t.Fatal(err)
+	}
+	return texts
+}
+
 // Transcribe is offered on a file of exactly the types the decoder reads.
 func TestManifestOffersTranscribeOnTheTypesTheDecoderReads(t *testing.T) {
 	manifest := readFormatsManifest(t)
@@ -48,10 +62,10 @@ func TestManifestOffersTranscribeOnTheTypesTheDecoderReads(t *testing.T) {
 }
 
 func TestManifestDescriptionNamesTheFormatsTheDecoderReads(t *testing.T) {
-	manifest := readFormatsManifest(t)
+	description := readEnglishTexts(t)[readFormatsManifest(t).Description]
 	for _, format := range recording.ListFormats() {
-		if !strings.Contains(manifest.Description, format.Name) {
-			t.Errorf("the description %q does not name %s", manifest.Description, format.Name)
+		if !strings.Contains(description, format.Name) {
+			t.Errorf("the description %q does not name %s", description, format.Name)
 		}
 	}
 }

@@ -9,11 +9,12 @@ import (
 // FileName is the name of the manifest file in the folder of a plugin.
 const FileName = "manifest.json"
 
-// DiscoveredPlugin is a validated plugin located on disk.
+// DiscoveredPlugin is a validated plugin located on disk. Locales is the content of each locale file, by its language.
 type DiscoveredPlugin struct {
-	Dir      string
-	Manifest Manifest
-	Locales  map[string]string
+	Dir          string
+	Manifest     Manifest
+	Locales      map[string]string
+	EnglishTexts EnglishTexts
 }
 
 // FilterByTarget returns only plugins that can run in the target workspace.

@@ -4,8 +4,9 @@
  * stood in for.
  */
 import { shallowRef, type Ref } from 'vue'
-import { createRelations } from '@numen/plugin-host'
+import { createRelations, setPluginLocales } from '@numen/plugin-host'
 import { asValue } from '@numen/result'
+import { createTranslator } from '@numen/ui'
 import { createNoteApi, createOpeningPathReader, createPhoneVaultNotes } from '@/entities/note'
 import { createPluginSettingValues } from '@/entities/plugin-settings'
 import { createNoteCommands } from '@/features/note-create'
@@ -16,7 +17,7 @@ import { createPhonePluginHost } from '@/app/plugins/createPhonePluginHost'
 import { createPhoneWorkspace } from '@/app/plugins/createPhoneWorkspace'
 import { startPhonePlugins } from '@/app/plugins/startPhonePlugins'
 import type { Entry } from './entries'
-import { PLUGIN_FILES, PLUGIN_IDS } from './pluginFiles'
+import { PLUGIN_FILES, PLUGIN_IDS, PLUGIN_LOCALES } from './pluginFiles'
 import { createStoryWire } from './taxonomy'
 
 /**
@@ -34,6 +35,7 @@ interface PlexDeps {
 
 /** Starts the plugins of `ids`, all by default, on the phone's plugin host and returns the host, the failure a plugin reported last and their settings. */
 export async function startPlex(deps: PlexDeps, ids: readonly string[] = PLUGIN_IDS) {
+  setPluginLocales(PLUGIN_LOCALES, createTranslator)
   const failure = shallowRef<ActionFailure | null>(null)
   const pluginFailures = createPluginFailureReporter((next) => {
     failure.value = next

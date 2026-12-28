@@ -1,0 +1,11 @@
+{
+  "plugin.description": "External AI assistants via the Agent Client Protocol, such as Gemini CLI, OpenCode and Goose",
+  "connection.acp": "ACP agent",
+  "connection.program": "Program",
+  "connection.parallelRequests": "Parallel requests",
+  "connection.model": "Model",
+  "connection.reasoning": "Reasoning",
+  "operation.acp.task": "run agent tasks",
+  "setting.requestTimeout": "Request timeout",
+  "setting.requestTimeout.description": "Seconds to wait for an answer or a new session; empty waits 120"
+}

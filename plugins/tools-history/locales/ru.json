@@ -37,8 +37,8 @@
   "undoFailure.notFound": "Не отменено: файла больше нет.",
   "undoFailure.alreadyExists": "Не отменено: на его месте другой файл.",
   "undoFailure.permissionDenied": "Не отменено: плагину не разрешено менять файлы.",
-  "manifest.description": "Изменения файлов хранилища, сделанные вами, агентами и плагинами, с возможностью отмены",
-  "manifest.feature": "история хранилища",
-  "manifest.commands.history.open.title": "Открыть историю",
-  "manifest.tabKinds.history.title": "История"
+  "plugin.description": "Изменения файлов хранилища, сделанные вами, агентами и плагинами, с возможностью отмены",
+  "plugin.feature": "история хранилища",
+  "command.history.open": "Открыть историю",
+  "tab.history": "История"
 }

@@ -943,6 +943,32 @@ test('an external quality file that names another plugin is neither shown nor pu
   })
 })
 
+test('the entry of an external plugin holds the English sentence of its description', async () => {
+  await withOutput(async (outDir) => {
+    const routes = createRelease()
+    const folder = `https://raw.githubusercontent.com/${REPO}/v2.0.0`
+    const released = JSON.parse(routes[`${folder}/manifest.json`].text)
+    routes[`${folder}/manifest.json`] = {
+      text: JSON.stringify({ ...released, description: 'plugin.description' }),
+    }
+    routes[`${folder}/locales/en.json`] = {
+      text: JSON.stringify({ 'plugin.description': 'Counts words' }),
+    }
+
+    const entry = await collectExternal(SOURCE, {
+      github: createGitHub({ fetcher: createFetcher(routes, []) }),
+      previousById: new Map(),
+      knownSizes: new Map(),
+      getSize: async () => null,
+      outDir,
+      qualityOutDir: join(outDir, 'quality'),
+      verifiers: VERIFIERS,
+    })
+
+    assert.equal(entry.description, 'Counts words')
+  })
+})
+
 test('an external plugin whose manifest says isPublic false is left out of the registry', async () => {
   await withOutput(async (outDir) => {
     const routes = createRelease()

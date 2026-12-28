@@ -57,7 +57,7 @@ describe('the manifest', () => {
       {
         slot: 'titleBar.status',
         view: TASKS_VIEW,
-        title: 'Background tasks',
+        title: 'tasks.title',
         order: 20,
         when: 'window.isVaultOpen',
       },

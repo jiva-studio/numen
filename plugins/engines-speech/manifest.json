@@ -3,7 +3,7 @@
   "name": "Speech Recognition",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Dictation and transcription of WAV, MP3, FLAC and M4A recordings on this device",
+  "description": "plugin.description",
   "capabilities": ["tools"],
   "targets": ["desktop.notes", "mobile.notes"],
   "activationEvents": [
@@ -28,7 +28,7 @@
     "textKinds": [
       {
         "kind": "transcript",
-        "title": "Transcript"
+        "title": "text.transcript"
       }
     ],
     "category": "engines",
@@ -44,21 +44,21 @@
     "handlers": [
       {
         "command": "app:file.createText",
-        "title": "Transcribe",
+        "title": "command.file.createText",
         "when": "target.contentType in ['audio/vnd.wave', 'audio/mpeg', 'audio/flac', 'audio/mp4']"
       }
     ],
     "operations": [
       {
         "name": "speech.dictate",
-        "title": "dictate speech"
+        "title": "operation.speech.dictate"
       }
     ],
     "connectionTypes": [
       {
         "id": "tinyasr",
-        "title": "On this device",
-        "description": "Speech recognition on this device.",
+        "title": "connection.tinyasr",
+        "description": "connection.tinyasr.description",
         "operations": ["speech.dictate", "connections.detected"],
         "languages": [
           "af",
@@ -678,9 +678,9 @@
     {
       "key": "transcribeAutomatically",
       "type": "boolean",
-      "title": "Transcribe automatically",
-      "description": "Transcribe every recording that has no transcript",
-      "details": "Transcribe every recording in the vault that has no transcript, while Speech recognition is set to On this device.",
+      "title": "setting.transcribeAutomatically",
+      "description": "setting.transcribeAutomatically.description",
+      "details": "setting.transcribeAutomatically.details",
       "default": false
     }
   ],

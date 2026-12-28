@@ -1,11 +1,11 @@
 {
-  "manifest.description": "Встроенный ИИ-ассистент, который отвечает через подключение к OpenRouter, OpenAI или серверу, совместимому с OpenAI",
-  "manifest.connectionTypes.numen.title": "Агент Numen",
-  "manifest.connectionTypes.numen.fields.parallelRequests.title": "Параллельные запросы",
-  "manifest.connectionTypes.numen.rowFields.model.title": "Модель",
-  "manifest.operations.acp.task.title": "выполнение задач агента",
-  "manifest.settings.temperature.title": "Температура",
-  "manifest.settings.temperature.description": "Чем ниже, тем стабильнее ответы; чем выше, тем они разнообразнее",
-  "manifest.settings.maxSteps.title": "Максимум шагов",
-  "manifest.settings.maxSteps.description": "Сколько запросов к модели может сделать одна задача"
+  "plugin.description": "Встроенный ИИ-ассистент, который отвечает через подключение к OpenRouter, OpenAI или серверу, совместимому с OpenAI",
+  "connection.numen": "Агент Numen",
+  "connection.parallelRequests": "Параллельные запросы",
+  "connection.model": "Модель",
+  "operation.acp.task": "выполнение задач агента",
+  "setting.temperature": "Температура",
+  "setting.temperature.description": "Чем ниже, тем стабильнее ответы; чем выше, тем они разнообразнее",
+  "setting.maxSteps": "Максимум шагов",
+  "setting.maxSteps.description": "Сколько запросов к модели может сделать одна задача"
 }

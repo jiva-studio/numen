@@ -3,13 +3,12 @@
  */
 import { watch } from 'vue'
 import {
-  MANIFEST_NAME_KEY,
   createStreamReader,
   createProcessClient,
   type LeaseHolder,
   type PluginProcessList,
 } from '@numen/core-client'
-import { getManifestText, getPluginText, type ProcessHost } from '@numen/plugin-host'
+import { getPluginText, type ProcessHost } from '@numen/plugin-host'
 import { getLanguage, runInBackground } from '@numen/ui'
 import type { WindowClients } from '@/shared/api/clients'
 
@@ -35,7 +34,6 @@ export const createProcessHost = (
         handler(
           latest.processes.map((one) => ({
             ...one,
-            pluginName: getManifestText(one.pluginId, MANIFEST_NAME_KEY, one.pluginName),
             healthText: getPluginText(one.pluginId, one.healthText, one.params),
             startedBy: translateHolder(one.pluginId, one.startedBy),
             holders: one.holders.map((holder) => translateHolder(one.pluginId, holder)),

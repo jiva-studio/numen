@@ -37,9 +37,10 @@ type sharedCommand struct {
 func (c sharedCommand) Name() string { return c.handlers[0].Command.ID }
 
 func (c sharedCommand) Synopsis() string {
-	lines := []string{"  numen " + getSharedCommandSynopsis(c.getPlugins().List, c.handlers)}
+	list := c.getPlugins().List
+	lines := []string{"  numen " + getSharedCommandSynopsis(list, c.handlers)}
 	for _, one := range c.handlers {
-		lines = append(lines, fmt.Sprintf("      %s (%s)", one.Command.Title, one.PluginID))
+		lines = append(lines, fmt.Sprintf("      %s (%s)", getEnglishText(list, one.PluginID, one.Command.Title, nil), one.PluginID))
 	}
 	return strings.Join(lines, "\n")
 }

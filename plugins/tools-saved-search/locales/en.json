@@ -38,5 +38,15 @@
   "error.noVault": "the window shows no vault",
   "error.noNote": "there is no note at {path}",
   "error.notASavedSearch": "{path} is not a saved search",
-  "error.noteChanged": "the note changed while it was updated; try again"
+  "error.noteChanged": "the note changed while it was updated; try again",
+  "plugin.description": "Saved searches: notes that keep a query of the search language and its results",
+  "command.search.create": "Create saved search",
+  "field.title": "Title",
+  "tab.savedSearch": "Saved Search",
+  "setting.refreshMinutes": "Refresh delay",
+  "setting.refreshMinutes.description": "Minutes between runs of a saved search after the index changes",
+  "setting.refreshMinutes.details": "Minutes a saved search whose tab is closed waits after its last run before an index change runs it again; 0 runs it at once. A saved search whose tab is open, and a change of its query, run at once.",
+  "setting.defaultFolder": "Folder of new saved searches",
+  "setting.defaultFolder.description": "Folder an agent creates a saved search in when it names none",
+  "setting.defaultFolder.details": "Folder of the vault, relative to the vault folder, that saved_search_create puts a note in when the agent names no folder; empty is the vault folder."
 }

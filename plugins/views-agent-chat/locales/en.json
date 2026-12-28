@@ -52,5 +52,14 @@
   "error.unknownVault": "the vault is not on the list",
   "error.catalogDamaged": "the chat catalog is missing or damaged",
   "error.chatChanged": "chat changed",
-  "error.archiveUnavailable": "the chat archive could not be read or saved"
+  "error.archiveUnavailable": "the chat archive could not be read or saved",
+  "plugin.description": "Interactive chat tab for working with AI assistants",
+  "plugin.feature": "agent chat",
+  "command.chat.open": "Open agent chat",
+  "command.chat.open.plugin": "Source plugin",
+  "command.chat.open.collection": "Collection",
+  "command.chat.open.groupId": "Conversation",
+  "command.chat.open.sourceId": "Message",
+  "command.note.ask": "Ask agent about note",
+  "setting.connections": "Agents"
 }

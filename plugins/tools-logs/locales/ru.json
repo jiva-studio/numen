@@ -14,8 +14,8 @@
   "entry.level.warning": "предупреждение",
   "entry.level.error": "ошибка",
   "entry.noProperties": "Нет свойств",
-  "manifest.description": "Журнал приложения с фильтром по уровню, поиском, форматированием SQL-запросов и просмотром свойств в JSON",
-  "manifest.feature": "журнал приложения",
-  "manifest.commands.logs.open.title": "Открыть журнал",
-  "manifest.tabKinds.logs.title": "Журнал"
+  "plugin.description": "Журнал приложения с фильтром по уровню, поиском, форматированием SQL-запросов и просмотром свойств в JSON",
+  "plugin.feature": "журнал приложения",
+  "command.logs.open": "Открыть журнал",
+  "tab.logs": "Журнал"
 }

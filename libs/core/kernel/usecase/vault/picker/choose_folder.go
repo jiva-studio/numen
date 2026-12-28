@@ -8,6 +8,13 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 )
 
+// PickedFolder is the folder the user chose. IsChosen is false when the user closed
+// the dialog without choosing.
+type PickedFolder struct {
+	Path     string
+	IsChosen bool
+}
+
 // ChooseFolder shows this machine's folder dialog with the given title and
 // starting folder.
 type ChooseFolder struct {
@@ -26,12 +33,6 @@ func (u ChooseFolder) Execute(ctx context.Context, title, startingAt string) (Pi
 		return PickedFolder{}, err
 	}
 	return PickedFolder{Path: selected, IsChosen: isChosen}, nil
-}
-
-// GetPickFolder returns the use case that shows the same dialog with the title
-// used when adding a vault.
-func (u ChooseFolder) GetPickFolder() PickFolder {
-	return NewPickFolder(u.dialog)
 }
 
 // IsFolderDialogUnavailable reports whether an error means the dialog cannot be

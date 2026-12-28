@@ -1,0 +1,8 @@
+{
+  "plugin.description": "Connects external AI apps to your open vault",
+  "setting.port": "Port",
+  "setting.port.description": "Port on 127.0.0.1 MCP clients connect to, at /mcp",
+  "setting.token": "Token",
+  "setting.token.description": "Bearer token MCP clients send; made on first start",
+  "setting.token.details": "The bearer token MCP clients send with each request. The plugin makes one on its first start. An empty token rejects every request."
+}

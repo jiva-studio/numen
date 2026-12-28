@@ -1220,6 +1220,9 @@ jobs:
             mv "$RUNNER_TEMP/$2" "$APP/Contents/MacOS/$2"
             cp "apps/desktop/build/darwin/$3" "$APP/Contents/Info.plist"
             cp "apps/desktop/build/darwin/$4" "$APP/Contents/Resources/$4"
+            if [ -d "apps/desktop/build/darwin/$2" ]; then
+              cp -R "apps/desktop/build/darwin/$2/"*.lproj "$APP/Contents/Resources/"
+            fi
             if [ -d "$RUNNER_TEMP/plugins" ]; then
               mkdir -p "$APP/Contents/Resources/plugins"
               for p in "$RUNNER_TEMP/plugins/"*; do

@@ -3,13 +3,13 @@
   "task.waitForModel": "Ожидание модели распознавания речи",
   "command.transcribe": "Расшифровка {path}",
   "error.alreadyTranscribing": "{path}: запись уже расшифровывается",
-  "manifest.description": "Диктовка и расшифровка записей WAV, MP3, FLAC и M4A на этом устройстве",
-  "manifest.handlers.app:file.createText.title": "Расшифровать",
-  "manifest.textKinds.transcript.title": "Расшифровка",
-  "manifest.connectionTypes.tinyasr.title": "На этом устройстве",
-  "manifest.connectionTypes.tinyasr.description": "Распознавание речи на этом устройстве.",
-  "manifest.operations.speech.dictate.title": "диктовка",
-  "manifest.settings.transcribeAutomatically.title": "Расшифровывать автоматически",
-  "manifest.settings.transcribeAutomatically.description": "Расшифровывать все записи, у которых нет расшифровки",
-  "manifest.settings.transcribeAutomatically.details": "Расшифровывать все записи в хранилище, у которых нет расшифровки, пока для распознавания речи выбрано «На этом устройстве»."
+  "plugin.description": "Диктовка и расшифровка записей WAV, MP3, FLAC и M4A на этом устройстве",
+  "command.file.createText": "Расшифровать",
+  "text.transcript": "Расшифровка",
+  "connection.tinyasr": "На этом устройстве",
+  "connection.tinyasr.description": "Распознавание речи на этом устройстве.",
+  "operation.speech.dictate": "диктовка",
+  "setting.transcribeAutomatically": "Расшифровывать автоматически",
+  "setting.transcribeAutomatically.description": "Расшифровывать все записи, у которых нет расшифровки",
+  "setting.transcribeAutomatically.details": "Расшифровывать все записи в хранилище, у которых нет расшифровки, пока для распознавания речи выбрано «На этом устройстве»."
 }

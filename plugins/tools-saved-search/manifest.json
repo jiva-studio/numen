@@ -3,7 +3,7 @@
   "name": "Saved Search",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Saved searches: notes that keep a query of the search language and its results",
+  "description": "plugin.description",
   "capabilities": ["tools"],
   "targets": ["desktop.notes"],
   "contributes": {
@@ -17,10 +17,12 @@
     "commands": [
       {
         "id": "search.create",
-        "title": "Create saved search",
+        "title": "command.search.create",
         "icon": "search",
         "when": "window.isVaultOpen",
-        "arguments": [{ "name": "title", "title": "Title", "type": "string", "required": true }]
+        "arguments": [
+          { "name": "title", "title": "field.title", "type": "string", "required": true }
+        ]
       }
     ],
     "slots": [
@@ -35,7 +37,7 @@
     "tabKinds": [
       {
         "kind": "saved-search",
-        "title": "Saved Search",
+        "title": "tab.savedSearch",
         "icon": "search",
         "when": "target.noteType == 'search'"
       }
@@ -48,9 +50,9 @@
     {
       "key": "refreshMinutes",
       "type": "number",
-      "title": "Refresh delay",
-      "description": "Minutes between runs of a saved search after the index changes",
-      "details": "Minutes a saved search whose tab is closed waits after its last run before an index change runs it again; 0 runs it at once. A saved search whose tab is open, and a change of its query, run at once.",
+      "title": "setting.refreshMinutes",
+      "description": "setting.refreshMinutes.description",
+      "details": "setting.refreshMinutes.details",
       "default": 10,
       "min": 0,
       "step": 1
@@ -58,9 +60,9 @@
     {
       "key": "defaultFolder",
       "type": "string",
-      "title": "Folder of new saved searches",
-      "description": "Folder an agent creates a saved search in when it names none",
-      "details": "Folder of the vault, relative to the vault folder, that saved_search_create puts a note in when the agent names no folder; empty is the vault folder.",
+      "title": "setting.defaultFolder",
+      "description": "setting.defaultFolder.description",
+      "details": "setting.defaultFolder.details",
       "default": ""
     }
   ],

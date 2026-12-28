@@ -73,7 +73,7 @@ func TestGetSettingsReturnsTheLocaleFilesOfEachPlugin(t *testing.T) {
 		"en": "{\n  \"beds.title\": \"Beds\"\n}\n",
 		"ru": "{\n  \"beds.title\": \"Грядки\"\n}\n",
 	}
-	disabled := map[string]string{"ru": `{"manifest.description": "Сад"}`}
+	disabled := map[string]string{"ru": `{"plugin.description": "Сад"}`}
 	root := t.TempDir()
 	writeLocalePlugin(t, root, "enabled", "org.example.enabled", enabled)
 	writeLocalePlugin(t, root, "disabled", "org.example.disabled", disabled)

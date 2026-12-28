@@ -7,7 +7,7 @@
  * row has a second line: the one `sections.json` gives, else the description in the manifest; a listed setting with
  * neither is an error in `sections.json` too.
  */
-import { getManifestText, getSettingKey, getSettingOptionKey } from '@numen/plugin-host'
+import { getPluginText } from '@numen/plugin-host'
 import { getLanguage } from '@numen/ui'
 import type { DeclaredSetting, DeclaringPlugin, SettingValue } from '@/entities/plugin-settings'
 import { isTextKey, t, type TextKey } from '@/shared/lib/t'
@@ -80,14 +80,15 @@ function findSetting(
 }
 
 function translateSetting(pluginId: string, setting: DeclaredSetting): DeclaredSetting {
-  const { key, title, description = '', options } = setting
+  const { title, description = '', options, optionsFrom } = setting
+  const isProvider = optionsFrom?.startsWith('providers:') ?? false
   return {
     ...setting,
-    title: getManifestText(pluginId, getSettingKey(key, 'title'), title),
-    description: getManifestText(pluginId, getSettingKey(key, 'description'), description),
+    title: getPluginText(pluginId, title, {}),
+    description: getPluginText(pluginId, description, {}),
     options: options?.map((one) => ({
       ...one,
-      title: getManifestText(pluginId, getSettingOptionKey(key, one.value, 'title'), one.title ?? one.value),
+      title: getPluginText(isProvider ? one.value : pluginId, one.title ?? one.value, {}),
     })) ?? null,
   }
 }

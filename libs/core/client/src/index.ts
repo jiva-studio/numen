@@ -71,29 +71,6 @@ export {
 } from './catalog'
 export { type Manifest, parseManifest } from './manifest'
 export {
-  MANIFEST_DESCRIPTION_KEY,
-  MANIFEST_FEATURE_KEY,
-  MANIFEST_NAME_KEY,
-  getCommandAnswerKey,
-  getCommandArgumentTitleKey,
-  getCommandTitleKey,
-  getConnectionFieldKey,
-  getConnectionTypeKey,
-  getEditorExtensionTitleKey,
-  getHandlerTitleKey,
-  getOperationTitleKey,
-  getSettingGroupTitleKey,
-  getSettingKey,
-  getSettingOptionKey,
-  getSettingsTabTitleKey,
-  getSettingsViewTitleKey,
-  getSlotPointTitleKey,
-  getSlotTitleKey,
-  getTabKindTitleKey,
-  getTextKindTitleKey,
-  listManifestTextKeys,
-} from './manifestTextKeys'
-export {
   resolveTextLinks,
   type ResolvedTextLink,
   type TextLinkRequest,

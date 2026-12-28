@@ -114,9 +114,9 @@ func (u List) Find(id string) (plugin.CommandEntry, bool) {
 	return plugin.CommandEntry{}, false
 }
 
-// GetLocales returns the content of each locale file of the plugin of the id, by its language.
-func (u List) GetLocales(pluginID string) map[string]string {
-	return u.commands.GetParts(pluginID).Locales
+// GetEnglishTexts is empty for a plugin without locales/en.json.
+func (u List) GetEnglishTexts(pluginID string) manifest.EnglishTexts {
+	return u.commands.GetParts(pluginID).EnglishTexts
 }
 
 // HasTargetVariable reports whether the condition of the command names the target it runs over, so a

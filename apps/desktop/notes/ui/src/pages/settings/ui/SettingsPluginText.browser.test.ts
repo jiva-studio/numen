@@ -4,7 +4,7 @@
  * and the report of the registry are invented.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, h, nextTick, ref } from 'vue'
+import { computed, createApp, h, nextTick, ref } from 'vue'
 import { commands, userEvent } from 'vitest/browser'
 import { asValue } from '@numen/result'
 import '@numen/ui/styles.css'
@@ -13,7 +13,12 @@ import { createMockAudit, createMockReport } from '@numen/plugin-manager/testing
 import SettingsTab from './SettingsTab.vue'
 import type { PluginInfo } from '@/entities/settings'
 import { createInstallation, createSettingsState } from '@/testing/settings/installation'
-import { SHIPPED_PLUGINS, SHIPPED_READMES } from '@/testing/settings/shippedPlugins'
+import {
+  SHIPPED_CATALOG,
+  SHIPPED_PLUGINS,
+  SHIPPED_READMES,
+  setShippedLocales,
+} from '@/testing/settings/shippedPlugins'
 
 const PLEX = 'md.numen.views.plex.graph'
 
@@ -35,7 +40,7 @@ const CONTROLS =
 
 const BLOCKS = 'p, li, dt, dd, h1, h2, h3, h4, h5, h6, pre, blockquote, td, th, div'
 
-const AUDIT = createMockAudit(SHIPPED_PLUGINS.find((one) => one.id === PLEX)?.version ?? '1.0.0', {
+const AUDIT = createMockAudit(SHIPPED_CATALOG.find((one) => one.id === PLEX)?.version ?? '1.0.0', {
   status: 'warn',
   summary: 'Draws the notes of the vault and opens no `network` connection.',
   findings: [
@@ -71,8 +76,9 @@ const showSettings = (plugin: PluginInfo): PluginInfo => ({
 })
 
 async function draw(pluginId: string): Promise<HTMLElement> {
+  setShippedLocales()
   const installation = createInstallation({
-    plugins: ref(SHIPPED_PLUGINS.map(showSettings)),
+    plugins: computed(() => SHIPPED_PLUGINS.value.map(showSettings)),
     getReadme: (id) => Promise.resolve(SHIPPED_READMES[id] ?? ''),
     getAudits: () => Promise.resolve(asValue([AUDIT])),
     getReport: () => Promise.resolve(asValue(createMockReport())),

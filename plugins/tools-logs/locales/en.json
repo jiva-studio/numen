@@ -13,5 +13,9 @@
   "entry.level.info": "info",
   "entry.level.warning": "warning",
   "entry.level.error": "error",
-  "entry.noProperties": "No properties"
+  "entry.noProperties": "No properties",
+  "plugin.description": "Structured application log viewer with level filtering, search, formatted SQL queries and JSON property inspection",
+  "plugin.feature": "application logs",
+  "command.logs.open": "Open logs",
+  "tab.logs": "Logs"
 }

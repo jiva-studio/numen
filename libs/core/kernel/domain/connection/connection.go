@@ -36,6 +36,7 @@ type Type struct {
 	PluginVersion string
 	IsAvailable   bool
 	Declaration   manifest.ConnectionType
+	EnglishTexts  manifest.EnglishTexts
 }
 
 // GetID returns the id of the type: the plugin id, a slash and the id the plugin gives the type.

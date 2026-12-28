@@ -500,6 +500,8 @@ type noTitles struct{}
 
 func (noTitles) ListOperationTitles() []manifest.Operation { return nil }
 
+func (noTitles) GetEnglishOperationTitle(operation string) string { return operation }
+
 // AddReranker creates a connection of the type reranker of the first plugin, which serves llm.rerank only,
 // runs one call at a time and whose calls go to the address.
 func (w *World) AddReranker(t *testing.T, name, address string) Entry {

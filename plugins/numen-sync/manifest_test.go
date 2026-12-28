@@ -67,8 +67,8 @@ func TestManifestDownloadsBigFilesOnDemandByDefault(t *testing.T) {
 		if setting.Key != "downloadOnDemand" {
 			continue
 		}
-		if setting.Type != "boolean" || setting.Default != true || setting.Title != "Keep big files in the cloud" {
-			t.Errorf("setting = %+v, want a boolean titled for big files, on by default", setting)
+		if setting.Type != "boolean" || setting.Default != true || setting.Title != "setting.downloadOnDemand" {
+			t.Errorf("setting = %+v, want a boolean titled setting.downloadOnDemand, on by default", setting)
 		}
 		return
 	}

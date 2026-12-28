@@ -3,14 +3,14 @@
   "name": "Plex Headings Dropdown",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "The headings of a note, listed under its node in the plex while the pointer rests on it",
+  "description": "plugin.description",
   "capabilities": [],
   "targets": ["desktop.notes"],
   "contributes": {
-    "feature": "plex headings dropdown",
+    "feature": "plugin.feature",
     "category": "views",
     "icon": "list-collapse",
-    "slots": [{ "slot": "plexGraph.node", "view": "headings", "title": "Headings list" }]
+    "slots": [{ "slot": "plexGraph.node", "view": "headings", "title": "view.headings" }]
   },
   "permissions": ["vault:read"],
   "isOffByDefault": true,
@@ -18,8 +18,8 @@
     {
       "key": "headingLimit",
       "type": "range",
-      "title": "Headings per note",
-      "description": "Most headings shown under a node",
+      "title": "setting.headingLimit",
+      "description": "setting.headingLimit.description",
       "default": 6,
       "min": 1,
       "max": 12,

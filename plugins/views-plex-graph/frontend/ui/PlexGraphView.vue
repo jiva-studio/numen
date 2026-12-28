@@ -149,7 +149,7 @@ function onDismissLinkInspector() {
       <p class="plex__empty-hint">{{ t('empty.hint') }}</p>
       <button type="button" class="plex__empty-create" @click="onCreateFirstNote">
         <Plus class="plex__icon" aria-hidden="true" />
-        {{ t('empty.create') }}
+        {{ t('command.note.create') }}
       </button>
     </div>
 

@@ -1,5 +1,8 @@
 {
   "navigation.name": "Navigation",
   "navigation.back": "Back",
-  "navigation.forward": "Forward"
+  "navigation.forward": "Forward",
+  "plugin.description": "Back and Forward buttons for the nodes visited in a plex",
+  "plugin.feature": "plex navigation",
+  "view.navigation": "Back and forward"
 }

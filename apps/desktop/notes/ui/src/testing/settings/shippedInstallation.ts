@@ -8,7 +8,12 @@ import type { PluginHealthItem } from '@/entities/plugin'
 import type { PluginInfo, SettingEdit } from '@/entities/settings'
 import type { JsonValue } from '@/shared/api/json'
 import { createInstallation } from './installation'
-import { SHIPPED_CATALOG, SHIPPED_PLUGINS, SHIPPED_READMES } from './shippedPlugins'
+import {
+  SHIPPED_CATALOG,
+  SHIPPED_PLUGINS,
+  SHIPPED_READMES,
+  setShippedLocales,
+} from './shippedPlugins'
 
 type Installation = ReturnType<typeof createInstallation>
 
@@ -90,12 +95,13 @@ const SLOT_PLACES = new Map([['fileTree.context', 'File Tree Explorer › Row me
 export const createShippedInstallation = (
   getAudits: Installation['plugin']['getAudits'] = () => Promise.resolve(asValue([])),
   getReport?: Installation['plugin']['getReport'],
-): Installation =>
-  createInstallation({
+): Installation => {
+  setShippedLocales()
+  return createInstallation({
     getSetting: readValue,
     write: writeValues,
     app: APP_SETTINGS,
-    plugins: computed<readonly PluginInfo[]>(() => SHIPPED_PLUGINS.map(withShownSettings)),
+    plugins: computed<readonly PluginInfo[]>(() => SHIPPED_PLUGINS.value.map(withShownSettings)),
     catalog: ref(SHIPPED_CATALOG),
     getAudits,
     ...(getReport ? { getReport } : {}),
@@ -104,3 +110,4 @@ export const createShippedInstallation = (
     getPluginData: () => Promise.resolve(42),
     items: ref(HEALTH),
   })
+}

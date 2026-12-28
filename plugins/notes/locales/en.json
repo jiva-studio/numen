@@ -6,5 +6,9 @@
   "editor.placeholder": "Write",
   "editor.name": "Editor",
   "editor.keys": "Tab indents. Press Escape, then Tab, to leave the editor.",
-  "links.heading": "heading"
+  "links.heading": "heading",
+  "plugin.description": "Markdown note editor with live formatting and wikilinks",
+  "plugin.feature": "Markdown notes",
+  "command.note.create": "Create note",
+  "tab.note": "Note"
 }

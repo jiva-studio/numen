@@ -3,14 +3,14 @@ import { createStreamReader } from '@numen/core-client'
 import coreEnglish from '@numen/core-locales/en.json?raw'
 import coreRussian from '@numen/core-locales/ru.json?raw'
 import { setPluginLocales, type SlotLayout } from '@numen/plugin-host'
-import { applyLanguageChoice, createTranslator, getLanguage } from '@numen/ui'
+import { applyLanguageChoice, createTranslator } from '@numen/ui'
 import type { WindowClients } from '@/shared/api/clients'
 
 /** The texts of the core, under no plugin. */
 const CORE_TEXTS = { id: '', locales: { en: coreEnglish, ru: coreRussian } }
 
 const setTexts = (plugins: Parameters<typeof setPluginLocales>[0]): void =>
-  setPluginLocales([...plugins, CORE_TEXTS], { createTranslator, getLanguage })
+  setPluginLocales([...plugins, CORE_TEXTS], createTranslator)
 
 type SettingsService = WindowClients['settingsService']
 

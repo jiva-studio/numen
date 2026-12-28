@@ -40,7 +40,7 @@ func (u *Create) Execute(ctx context.Context, request CreateRequest) (Entry, err
 	if err := connection.CheckSecretKeys(declared.Declaration, request.Secrets); err != nil {
 		return Entry{}, err
 	}
-	if err := connection.CheckRequiredFields(declared.Declaration, fields, request.Secrets); err != nil {
+	if err := connection.CheckRequiredFields(declared, fields, request.Secrets); err != nil {
 		return Entry{}, err
 	}
 	name, err := connection.NormalizeName(request.Name)
@@ -60,7 +60,7 @@ func (u *Create) Execute(ctx context.Context, request CreateRequest) (Entry, err
 		return Entry{}, err
 	}
 	if name == "" {
-		name = makeName(known, declared.Declaration.Title)
+		name = makeName(known, declared.EnglishTexts.GetText(declared.Declaration.Title))
 	}
 	created := connection.Connection{
 		ID: id, TypeID: request.TypeID, Name: name, Revision: 1, Fields: fields,

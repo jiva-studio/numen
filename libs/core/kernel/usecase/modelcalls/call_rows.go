@@ -335,5 +335,5 @@ func (c *Calls) describeOperation(operation string) string {
 	if c.titles == nil {
 		return operation
 	}
-	return connection.GetOperationTitle(c.titles.ListOperationTitles(), operation)
+	return c.titles.GetEnglishOperationTitle(operation)
 }

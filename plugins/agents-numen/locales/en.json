@@ -1,0 +1,11 @@
+{
+  "plugin.description": "Built-in AI assistant that chats through a connection to OpenRouter, OpenAI or an OpenAI-compatible server",
+  "connection.numen": "Numen agent",
+  "connection.parallelRequests": "Parallel requests",
+  "connection.model": "Model",
+  "operation.acp.task": "run agent tasks",
+  "setting.temperature": "Temperature",
+  "setting.temperature.description": "Lower is steadier, higher is more varied",
+  "setting.maxSteps": "Max Steps",
+  "setting.maxSteps.description": "Most model requests one task may make"
+}

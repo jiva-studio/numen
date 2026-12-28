@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setPluginLocales, type WorkTask } from '@numen/plugin-host'
-import { createTranslator, getLanguage, setLanguage } from '@numen/ui'
+import { createTranslator, setLanguage } from '@numen/ui'
 import { createNoticeQueue } from '@numen/workbench'
 import { formatError } from '@/shared/api/errors'
 import type { TaskApi } from '../api/tasks'
@@ -69,7 +69,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   setLanguage('en')
-  setPluginLocales([], { createTranslator, getLanguage })
+  setPluginLocales([], createTranslator)
 })
 
 describe('useWindowTasks', () => {
@@ -91,7 +91,7 @@ describe('useWindowTasks', () => {
           locales: { en: '{"task.read": "Reading {file}"}', ru: '{"task.read": "Чтение: {file}"}' },
         },
       ],
-      { createTranslator, getLanguage },
+      createTranslator,
     )
     const { listTasks } = mountTasks(
       createTaskApi([

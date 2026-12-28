@@ -52,6 +52,27 @@ test('a manifest is read as the schema message and as the document', () => {
   assert.deepEqual(document, valid)
 })
 
+test('a manifest is read with the English sentences of the locales folder beside it', () => {
+  withPlugins(
+    (root) => {
+      const contributes = { ...valid.contributes, tabKinds: [{ kind: 'sample', title: 'tab.sample' }] }
+      writePlugin(root, 'sample', JSON.stringify({ ...valid, description: 'plugin.description', contributes }))
+      mkdirSync(join(root, 'sample', 'locales'))
+      writeFileSync(
+        join(root, 'sample', 'locales', 'en.json'),
+        JSON.stringify({ 'plugin.description': 'Shows samples', 'tab.sample': 'Sample' }),
+      )
+    },
+    (root) => {
+      const [{ manifest, document }] = readPluginManifests(root)
+
+      assert.equal(manifest.description, 'Shows samples')
+      assert.equal(manifest.contributes.tabKinds[0].title, 'Sample')
+      assert.equal(document.description, 'Shows samples')
+    },
+  )
+})
+
 test('a key the schema does not name is left out of the message and warned about', () => {
   const { manifest, warnings } = parseManifest(
     JSON.stringify({ ...valid, futureField: { nested: true } }),

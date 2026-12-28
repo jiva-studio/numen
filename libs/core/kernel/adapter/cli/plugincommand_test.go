@@ -19,7 +19,7 @@ type pluginCommands struct {
 	entries  []plugin.CommandEntry
 	handlers []plugin.CommandEntry
 	calls    []plugin.CommandCall
-	locales  map[string]map[string]string
+	english  map[string]manifest.EnglishTexts
 	answer   func(call plugin.CommandCall) (plugin.CommandResult, error)
 }
 
@@ -32,7 +32,7 @@ func (p *pluginCommands) ListHandlers() []plugin.CommandEntry { return p.handler
 func (p *pluginCommands) ListCommands() []plugin.CommandEntry { return p.entries }
 
 func (p *pluginCommands) GetParts(pluginID string) plugin.Parts {
-	return plugin.Parts{HasBackend: true, Locales: p.locales[pluginID]}
+	return plugin.Parts{HasBackend: true, EnglishTexts: p.english[pluginID]}
 }
 
 func (p *pluginCommands) RunCommand(_ context.Context, call plugin.CommandCall) (plugin.CommandResult, error) {
@@ -94,9 +94,8 @@ func TestPluginCommand_DeclaredCommandRunsWithArgumentFlags(t *testing.T) {
 }
 
 func TestPluginCommand_PrintsTheEnglishSentenceOfAKey(t *testing.T) {
-	english := map[string]string{
-		"en": `{"sample.created": "Created {title} in {folder}", "sample.locked": "The folder {folder} is locked"}`,
-		"ru": `{"sample.created": "Создано: {title}, папка {folder}", "sample.locked": "Папка {folder} закрыта"}`,
+	english := manifest.EnglishTexts{
+		"sample.created": "Created {title} in {folder}", "sample.locked": "The folder {folder} is locked",
 	}
 	params := map[string]string{"title": "Verbs", "folder": "samples"}
 	for name, one := range map[string]struct {
@@ -108,7 +107,7 @@ func TestPluginCommand_PrintsTheEnglishSentenceOfAKey(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			deps, declared, _ := createPluginCommandDeps()
-			declared.locales = map[string]map[string]string{"org.example.sample": english}
+			declared.english = map[string]manifest.EnglishTexts{"org.example.sample": english}
 			declared.answer = func(plugin.CommandCall) (plugin.CommandResult, error) {
 				return plugin.CommandResult{Message: one.message, Params: params, OpenedPath: "samples/Verbs.md"}, nil
 			}
@@ -129,7 +128,7 @@ func TestPluginCommand_PrintsTheEnglishSentenceOfAKey(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			deps, declared, _ := createPluginCommandDeps()
-			declared.locales = map[string]map[string]string{"org.example.sample": english}
+			declared.english = map[string]manifest.EnglishTexts{"org.example.sample": english}
 			declared.answer = func(plugin.CommandCall) (plugin.CommandResult, error) {
 				return plugin.CommandResult{}, &plugin.CommandFailedError{Message: one.message, Params: params}
 			}

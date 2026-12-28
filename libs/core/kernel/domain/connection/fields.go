@@ -165,27 +165,27 @@ func NormalizeName(name string) (string, error) {
 }
 
 // CheckRequiredFields verifies that every non-fixed required field and secret has a value.
-func CheckRequiredFields(declared manifest.ConnectionType, fields map[string]any, secrets map[string]string) error {
-	for _, field := range declared.Fields {
+func CheckRequiredFields(declared Type, fields map[string]any, secrets map[string]string) error {
+	for _, field := range declared.Declaration.Fields {
 		if !field.IsRequired || field.FixedValue != nil {
 			continue
 		}
 		if field.Type == manifest.ConnectionFieldSecret {
 			if secrets[field.Key] == "" {
-				return newInvalidFieldError("%s is required", describeField(field))
+				return newInvalidFieldError("%s is required", declared.describeField(field))
 			}
 			continue
 		}
 		if _, isSet := fields[field.Key]; !isSet {
-			return newInvalidFieldError("%s is required", describeField(field))
+			return newInvalidFieldError("%s is required", declared.describeField(field))
 		}
 	}
 	return nil
 }
 
-func describeField(field manifest.ConnectionField) string {
+func (t Type) describeField(field manifest.ConnectionField) string {
 	if field.Title != "" {
-		return fmt.Sprintf("%q", field.Title)
+		return fmt.Sprintf("%q", t.EnglishTexts.GetText(field.Title))
 	}
 	return fmt.Sprintf("%q", field.Key)
 }

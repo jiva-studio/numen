@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setPluginLocales } from '@numen/plugin-host'
-import { createTranslator, getLanguage } from '@numen/ui'
+import { createTranslator } from '@numen/ui'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import { createPluginFetch, PluginRefusal, waitForStream } from '@/shared/testing/pluginFetch'
 import { createChatHistoryApi } from './history'
@@ -73,7 +73,7 @@ function createHistory(answers: Readonly<Record<string, unknown>>, getVaultId = 
   return { plugin, history: createChatHistoryApi(caller, service, getVaultId) }
 }
 
-afterEach(() => setPluginLocales([], { createTranslator, getLanguage }))
+afterEach(() => setPluginLocales([], createTranslator))
 
 describe('chat history', () => {
   it('reads only metadata and sends the opaque cursor with the same sort on the next call', async () => {
@@ -118,7 +118,7 @@ describe('chat history', () => {
   it('translates the message of a failed call and of a failed watch', async () => {
     setPluginLocales(
       [{ id: service, locales: { en: '{"error.chatChanged": "chat {name} changed"}' } }],
-      { createTranslator, getLanguage },
+      createTranslator,
     )
     const refusal = new PluginRefusal('failed_precondition', 'error.chatChanged', 412, {
       name: 'Draft',

@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { readEnglishTexts, translateDocument } from '../../../shared/manifestTexts.mjs'
 import { applyAutoFixes } from './autofix.mjs'
 import {
   findFunctionNames,
@@ -45,12 +46,12 @@ function removeLineComment(line) {
   return start === -1 ? line : line.slice(0, start)
 }
 
-/** Checks the strings a person reads in one manifest.json: titles, descriptions, details and labels. */
-function scanManifest(content, relPath, ctx) {
+/** Checks the English strings a person reads in one manifest.json: titles, descriptions, details and labels. */
+function scanManifest(filePath, content, relPath, ctx) {
   if (!ctx.shouldCheckCategory('ui-strings')) return
   let manifest
   try {
-    manifest = JSON.parse(content)
+    manifest = translateDocument(JSON.parse(content), readEnglishTexts(path.dirname(filePath)))
   } catch {
     return
   }
@@ -125,7 +126,7 @@ export function scanFile(filePath, ctx) {
   const contractLines =
     isTs && /\bimplements\b/.test(content) ? getContractMemberLines(filePath) : new Set()
   if (isManifest) {
-    scanManifest(content, relPath, ctx)
+    scanManifest(filePath, content, relPath, ctx)
     return
   }
 

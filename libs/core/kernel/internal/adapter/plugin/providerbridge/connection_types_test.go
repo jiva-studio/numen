@@ -133,6 +133,20 @@ func TestTheRegistryListsTheFirstTitleOfEachOperation(t *testing.T) {
 	}
 }
 
+func TestTheRegistryReturnsTheEnglishTitleOfAnOperation(t *testing.T) {
+	plugin := titling("md.numen.connections.llm", manifest.Operation{Name: "llm.complete", Title: "operation.complete"})
+	plugin.EnglishTexts = manifest.EnglishTexts{"operation.complete": "complete text"}
+	registry := newConnectionTypes(fakeConnectionHost{
+		plugins: []manifest.DiscoveredPlugin{plugin}, enabled: map[string]bool{plugin.Manifest.ID: true},
+	})
+
+	for operation, want := range map[string]string{"llm.complete": "complete text", "llm.chat": "llm.chat"} {
+		if got := registry.GetEnglishOperationTitle(operation); got != want {
+			t.Errorf("the title of %s = %q, want %q", operation, got, want)
+		}
+	}
+}
+
 func TestATypeCarriesTheVersionOfTheCodeOfItsPlugin(t *testing.T) {
 	types := newConnectionTypes(fakeConnectionHost{
 		plugins: []manifest.DiscoveredPlugin{connectionProvider("md.numen.connections.llm", "LLM connections", "openai")},

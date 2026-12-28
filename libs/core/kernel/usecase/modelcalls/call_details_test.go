@@ -11,7 +11,6 @@ import (
 	connectiondomain "github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	modelcalldomain "github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls"
@@ -62,9 +61,9 @@ func (p purposeProvider) Call(
 	return p.Provider.Call(ctx, operation, call, payload, send)
 }
 
-type operationTitles []manifest.Operation
+type operationTitles map[string]string
 
-func (t operationTitles) ListOperationTitles() []manifest.Operation { return t }
+func (t operationTitles) GetEnglishOperationTitle(operation string) string { return t[operation] }
 
 func TestTheProviderIsCalledForTheOperationWithTheConnection(t *testing.T) {
 	s := newSetup(t, modelcalltest.CompleteOperation)
@@ -85,7 +84,7 @@ func TestTheProviderIsCalledForTheTitleOfTheOperation(t *testing.T) {
 	s := newSetup(t, modelcalltest.CompleteOperation)
 	recorded := &purposes{source: s.world.Source}
 	connections := s.getConnections()
-	connections.Titles = operationTitles{{Name: modelcalltest.CompleteOperation, Title: "Complete text"}}
+	connections.Titles = operationTitles{modelcalltest.CompleteOperation: "Complete text"}
 	s.calls = newCalls(s.world, connections, recorded)
 
 	if _, err := s.complete(t); err != nil {

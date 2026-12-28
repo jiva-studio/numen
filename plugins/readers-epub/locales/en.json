@@ -11,5 +11,10 @@
   "contents.printedPage": "Page {label}",
   "task.readText": "Reading the text of {file}",
   "command.extractText": "Extracting the text of {file}",
-  "error.fileNotOnDevice": "This file is not on this device."
+  "error.fileNotOnDevice": "This file is not on this device.",
+  "plugin.description": "EPUB book reader with highlights and passage links",
+  "plugin.feature": "EPUB books",
+  "command.file.createText": "Extract text",
+  "tab.readerEpub": "EPUB Reader",
+  "text.bookText": "Book text"
 }

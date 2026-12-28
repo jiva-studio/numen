@@ -3,7 +3,7 @@
   "name": "Media Importer",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Saves web articles and downloads online videos for offline playback",
+  "description": "plugin.description",
   "capabilities": ["tools"],
   "targets": ["desktop.notes"],
   "activationEvents": [
@@ -16,11 +16,11 @@
     "textKinds": [
       {
         "kind": "article",
-        "title": "Article"
+        "title": "text.article"
       },
       {
         "kind": "captions",
-        "title": "Captions"
+        "title": "text.captions"
       }
     ],
     "dropHandlers": [
@@ -28,7 +28,7 @@
         "types": ["text/uri-list"]
       }
     ],
-    "feature": "media links",
+    "feature": "plugin.feature",
     "category": "tools",
     "noteTypes": [
       {
@@ -59,12 +59,12 @@
     "commands": [
       {
         "id": "link.import",
-        "title": "Import link",
+        "title": "command.link.import",
         "icon": "link",
         "arguments": [
           {
             "name": "address",
-            "title": "Web address",
+            "title": "command.link.import.address",
             "type": "string",
             "required": true
           }
@@ -72,13 +72,13 @@
       },
       {
         "id": "link.downloadMedia",
-        "title": "Download media",
+        "title": "command.link.downloadMedia",
         "icon": "download",
         "when": "target.noteType == 'link'"
       },
       {
         "id": "link.deleteMedia",
-        "title": "Delete media",
+        "title": "command.link.deleteMedia",
         "icon": "trash-2",
         "when": "target.noteType == 'link' && has(target.properties.media) && target.properties.media != ''"
       }
@@ -86,7 +86,7 @@
     "handlers": [
       {
         "command": "app:file.createText",
-        "title": "Download captions",
+        "title": "command.file.createText",
         "when": "target.noteType == 'link'"
       }
     ]
@@ -98,55 +98,55 @@
   },
   "frontend": {},
   "settingGroups": [
-    { "id": "tools", "title": "Tools" },
-    { "id": "captions", "title": "Captions" }
+    { "id": "tools", "title": "group.tools" },
+    { "id": "captions", "title": "text.captions" }
   ],
   "settings": [
     {
       "key": "ytDlp",
       "group": "tools",
       "type": "string",
-      "title": "yt-dlp",
-      "description": "Path to the yt-dlp program",
+      "title": "setting.ytDlp",
+      "description": "setting.ytDlp.description",
       "default": ""
     },
     {
       "key": "ffmpeg",
       "group": "tools",
       "type": "string",
-      "title": "ffmpeg",
-      "description": "Path to the ffmpeg program",
+      "title": "setting.ffmpeg",
+      "description": "setting.ffmpeg.description",
       "default": ""
     },
     {
       "key": "captions",
       "group": "captions",
       "type": "string",
-      "title": "Caption languages",
-      "description": "Preferred caption languages, comma-separated",
+      "title": "setting.captions",
+      "description": "setting.captions.description",
       "default": ""
     },
     {
       "key": "automaticCaptions",
       "group": "captions",
       "type": "boolean",
-      "title": "Automatic captions",
-      "description": "Use auto-generated captions when a site has no others",
+      "title": "setting.automaticCaptions",
+      "description": "setting.automaticCaptions.description",
       "default": true
     },
     {
       "key": "downloadCaptionsAutomatically",
       "group": "captions",
       "type": "boolean",
-      "title": "Download captions automatically",
-      "description": "Download captions or the article of link notes without them",
+      "title": "setting.downloadCaptionsAutomatically",
+      "description": "setting.downloadCaptionsAutomatically.description",
       "default": false
     },
     {
       "key": "copyMaxSizeMb",
       "type": "number",
-      "title": "Maximum download size",
-      "description": "Largest video to download, in MB; 0 for no limit",
+      "title": "setting.copyMaxSizeMb",
+      "description": "setting.copyMaxSizeMb.description",
       "default": 500,
       "min": 0,
       "max": 100000,
