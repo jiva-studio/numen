@@ -76,11 +76,6 @@ func (c *Clock) Set(now time.Time) {
 	c.now = now
 }
 
-func (c *Clock) AwaitWait(tb testing.TB) time.Duration {
-	tb.Helper()
-	return c.AwaitWaitWithin(tb, 5*time.Second)
-}
-
 func (c *Clock) AwaitWaitWithin(tb testing.TB, limit time.Duration) time.Duration {
 	tb.Helper()
 	select {

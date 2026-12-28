@@ -118,7 +118,6 @@ type Computer struct {
 	Folders   *folders.ReceivedFolders
 	LazyHeavy bool
 
-	subscriptions  ports.Subscriptions
 	network        *stacktest.Link
 	healthEndpoint hostcall.Endpoint
 	token          atomic.Value
@@ -223,7 +222,7 @@ func NewComputer(t *testing.T, server *stacktest.Server, clock *stacktest.Clock,
 		Clock: clock, Server: server, Fake: fake, Client: client, Health: healthHost, Vaults: root, Host: host, Notes: host,
 		Cloud: nil, Roots: server.GetRoots(), State: nil,
 		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{}, signIns: signin.NewCount(),
-		network: network, downloadsOnce: sync.Once{}, downloads: nil, retries: apply.NewRetries(nil), subscriptions: nil,
+		network: network, downloadsOnce: sync.Once{}, downloads: nil, retries: apply.NewRetries(nil),
 		Account:        accountadapter.New(client),
 		Sessions:       serveradapter.New(serveradapter.Config{Address: server.AccountURL, HTTP: web, Now: clock.Now}),
 		healthEndpoint: healthEndpoint,
@@ -279,10 +278,6 @@ func (c *Computer) NewHTTP() *http.Client { return &http.Client{Transport: c.net
 func (c *Computer) NewHealth() *health.Client { return health.NewClient(c.healthEndpoint) }
 
 func (c *Computer) CatalogDeps() catalog.Deps { return c.SyncDeps().Catalogs.NewCatalogDeps() }
-
-func (c *Computer) LocalChangesDeps() localchanges.Deps {
-	return localchanges.Deps{Host: c.Host, State: c.State, Clock: c.Clock, Settle: nil}
-}
 
 func (c *Computer) WireDeps() assembly.PassDeps {
 	revisions := cloud.NewRevisions(c.Cloud)
@@ -360,7 +355,10 @@ func (c *Computer) SyncDeps() assembly.Deps {
 			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.New(), Metas: syncformat.New()}, Logs: syncformat.New()}, Crypto: c.Account, Box: c.Account,
 			Identity: c.Account, Host: c.Host, Notes: c.Notes, State: c.State, Statuses: c.State, Vaults: c.Vaults, Folders: c.Folders, Clock: c.Clock, Locker: c.State,
 		},
-		Subscription: groups.Subscription{Subscriptions: c.getSubscriptions(), Identity: c.Account, Health: c.NewHealth(), Creator: c.Account, AccountPluginID: accountprotocol.AccountPluginID},
+		Subscription: groups.Subscription{
+			Subscriptions: cloud.NewSubscriptionAccess(c.Cloud), Identity: c.Account, Health: c.NewHealth(),
+			Creator: c.Account, AccountPluginID: accountprotocol.AccountPluginID,
+		},
 		Recovery: groups.Recovery{
 			Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud.BlobAPI),
 			Unrestored: c.State, Chain: c.Cloud, Identity: c.Account, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(), Crypto: c.Account, Host: c.Host,
@@ -395,7 +393,7 @@ func NewPendingComputer(t *testing.T, server *stacktest.Server, clock *stacktest
 func (c *Computer) RoundDeps() round.Deps {
 	return round.Deps{
 		Pass: c.NewSyncVault(), Host: c.Host, Links: c.State, Health: besthealth.New(c.NewHealth(), func(string, error) {}),
-		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: c.getSubscriptions(), Health: c.NewHealth(), AccountPluginID: accountprotocol.AccountPluginID}),
+		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: cloud.NewSubscriptionAccess(c.Cloud), Health: c.NewHealth(), AccountPluginID: accountprotocol.AccountPluginID}),
 		Describe: errorwire.GetText, Report: func(context.Context, domain.VaultID, error) {}, Contact: nil,
 	}
 }

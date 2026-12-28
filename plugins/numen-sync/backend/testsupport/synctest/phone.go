@@ -17,8 +17,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/dropdownload"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/fetchfile"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/finalpass"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/lifecycle"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault"
 )
 
 // NewPhone makes a computer that is a phone: it restores the identity of the words, joins the account, signs in
@@ -42,26 +40,9 @@ func (c *Computer) DropDeps() dropdownload.Deps {
 	return dropdownload.Deps{Host: c.Host, State: c.State}
 }
 
-// GetLifecycleDeps are the dependencies of the lifecycle: the loop over the vaults at the interval, and the loop of hints
-// the test gives.
-func (c *Computer) GetLifecycleDeps(interval time.Duration, hints lifecycle.Loop, wakes syncvault.Wakes) lifecycle.Deps {
-	loops := map[string]lifecycle.Loop{"sync": syncRunner{c: c, interval: interval, wakes: wakes}, "hints": hints}
-	return lifecycle.Deps{Loops: loops, FinalPass: c.NewFinalPass(c.NewSyncVault()), IsUnreachable: cloud.IsUnreachable, Report: nil}
-}
-
 // NewFinalPass returns the final pass of the lifecycle over pass.
 func (c *Computer) NewFinalPass(pass finalpass.Pass) *finalpass.FinalPass {
 	return finalpass.NewFinalPass(finalpass.Deps{Pass: pass, Host: c.Host, State: c.State, Clock: c.Clock, IsUnreachable: cloud.IsUnreachable})
-}
-
-type syncRunner struct {
-	c        *Computer
-	interval time.Duration
-	wakes    syncvault.Wakes
-}
-
-func (r syncRunner) Execute(ctx context.Context) error {
-	return syncvault.NewRunSync(r.c.RunDeps(r.interval, r.wakes)).Execute(ctx)
 }
 
 func (c *Computer) WriteFileOfSize(id domain.VaultID, path string, size int) string {
