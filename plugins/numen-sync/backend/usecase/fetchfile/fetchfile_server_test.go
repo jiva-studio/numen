@@ -25,7 +25,7 @@ import (
 
 const (
 	vaultID   domain.VaultID = "Test"
-	guidePath                = "Books/Guide.pdf"
+	guidePath string         = "Books/Guide.pdf"
 )
 
 // absentHost is a host whose vault lists one file that is not downloaded.
