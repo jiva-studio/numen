@@ -1,0 +1,689 @@
+[
+ {
+  "id": "a1",
+  "rule": "an alias moves to its new name",
+  "file": "backend/usecase/pull/adopt/adopt.go",
+  "find": "if isEquivalent {\n\t\tlocalPath",
+  "put": "if isEquivalent && target == \"\" {\n\t\tlocalPath",
+  "pkgs": [
+   "./backend/usecase/pull/adopt"
+  ]
+ },
+ {
+  "id": "a2",
+  "rule": "the separate old file is removed",
+  "file": "backend/usecase/pull/adopt/adopt.go",
+  "find": "return target, a.removeFileAtBaseline(ctx, previous.Path, stat)",
+  "put": "return target, nil",
+  "pkgs": [
+   "./backend/usecase/pull/adopt"
+  ]
+ },
+ {
+  "id": "a3",
+  "rule": "the folder of the vault keeps its spelling",
+  "file": "backend/usecase/pull/adopt/adopt.go",
+  "find": "return path.Join(path.Dir(from), path.Base(to)), nil",
+  "put": "return path.Join(path.Dir(to), path.Base(to)), nil",
+  "pkgs": [
+   "./backend/usecase/pull/adopt"
+  ]
+ },
+ {
+  "id": "a4",
+  "rule": "a claimed file stays",
+  "file": "backend/usecase/pull/adopt/adopt.go",
+  "find": "if isClaimed || err != nil {",
+  "put": "_ = isClaimed\n\tif err != nil {",
+  "pkgs": [
+   "./backend/usecase/pull/adopt"
+  ]
+ },
+ {
+  "id": "a5",
+  "rule": "an edit after the write keeps the old name",
+  "file": "backend/usecase/pull/adopt/adopt.go",
+  "find": "case errors.Is(err, host.ErrStale):\n\t\treturn from, nil",
+  "put": "case errors.Is(err, host.ErrStale):\n\t\treturn to, nil",
+  "pkgs": [
+   "./backend/usecase/pull/adopt"
+  ]
+ },
+ {
+  "id": "a6",
+  "rule": "the alias moves over what it read",
+  "file": "backend/usecase/pull/adopt/adopt.go",
+  "find": "a.files.Move(ctx, from, to, &baseline)",
+  "put": "a.files.Move(ctx, from, to, nil)",
+  "pkgs": [
+   "./backend/usecase/pull/adopt"
+  ]
+ },
+ {
+  "id": "a7",
+  "rule": "a new name that is free removes the old file",
+  "file": "backend/usecase/pull/adopt/adopt.go",
+  "find": "case errors.Is(err, host.ErrAlreadyExists), errors.Is(err, host.ErrNotExist):\n\t\treturn \"\", nil",
+  "put": "case errors.Is(err, host.ErrAlreadyExists), errors.Is(err, host.ErrNotExist):\n\t\treturn to, nil",
+  "pkgs": [
+   "./backend/usecase/pull/adopt"
+  ]
+ },
+ {
+  "id": "a8",
+  "rule": "an edited old file stays",
+  "file": "backend/usecase/pull/adopt/adopt.go",
+  "find": "if hash != previous.BaseHash {",
+  "put": "if hash != previous.BaseHash && hash == \"\" {",
+  "pkgs": [
+   "./backend/usecase/pull/adopt"
+  ]
+ },
+ {
+  "id": "c1",
+  "rule": "a settled note does not hold the position",
+  "file": "backend/usecase/pull/write/write.go",
+  "find": "w.parts.Progress.AddResolved(local.Path)",
+  "put": "w.parts.Progress.AddResolved(local.Path)\n\t\tw.parts.Progress.Hold(stored.Seq)",
+  "pkgs": [
+   "./backend/usecase/pull/write"
+  ]
+ },
+ {
+  "id": "c2",
+  "rule": "the copy has no record",
+  "file": "backend/usecase/pull/write/write.go",
+  "find": "w.parts.Progress.AddResolved(local.Path)",
+  "put": "w.parts.Progress.AddResolved(local.Path)\n\t\tcopied := record\n\t\tcopied.FileID, copied.Path = []byte(\"copy\"), outcome.Copy\n\t\tw.parts.Table.Set(copied)",
+  "pkgs": [
+   "./backend/usecase/pull/write"
+  ]
+ },
+ {
+  "id": "c3",
+  "rule": "a settled note has the head in its record",
+  "file": "backend/usecase/pull/write/write.go",
+  "find": "if err := w.parts.Adopter.SetRecord(ctx, record, previous, isKnown); err != nil {\n\t\treturn errors.Join(err, w.deps.Downloads.Forget(ctx, w.parts.Vault, stored.Revision.FileID))",
+  "put": "if err := w.parts.Adopter.SetRecord(ctx, previous, record, false); err != nil {\n\t\treturn errors.Join(err, w.deps.Downloads.Forget(ctx, w.parts.Vault, stored.Revision.FileID))",
+  "pkgs": [
+   "./backend/usecase/pull/write"
+  ]
+ },
+ {
+  "id": "c4",
+  "rule": "a moved note keeps its edit",
+  "file": "backend/usecase/pull/content/content.go",
+  "find": "if isKnown && record.Path != meta.Path && transfer.IsMetadataOnly(record, stored.Revision.BlobID, meta.Hash) {",
+  "put": "if isKnown && record.Path != meta.Path && record.Path == \"\" {",
+  "pkgs": [
+   "./backend/usecase/pull/content"
+  ]
+ },
+ {
+  "id": "f1",
+  "rule": "a free path has no baseline",
+  "file": "backend/usecase/pull/write/write.go",
+  "find": "if local.Hash != \"\" {\n\t\tbaseline",
+  "put": "if local.Path != \"\" {\n\t\tbaseline",
+  "pkgs": [
+   "./backend/usecase/pull/write"
+  ]
+ },
+ {
+  "id": "f2",
+  "rule": "a present file has a baseline",
+  "file": "backend/usecase/pull/write/write.go",
+  "find": "if local.Hash != \"\" {\n\t\tbaseline",
+  "put": "if local.Hash != \"\" && local.Path == \"\" {\n\t\tbaseline",
+  "pkgs": [
+   "./backend/usecase/pull/write"
+  ]
+ },
+ {
+  "id": "f3",
+  "rule": "a damaged file holds the position",
+  "file": "backend/usecase/pull/write/write.go",
+  "find": "w.parts.Progress.Hold(stored.Seq)\n\t\treturn errors.Join",
+  "put": "return errors.Join",
+  "pkgs": [
+   "./backend/usecase/pull/write"
+  ]
+ },
+ {
+  "id": "f3b",
+  "rule": "a damaged file leaves nothing staged",
+  "file": "backend/usecase/pull/write/write.go",
+  "find": "return errors.Join(w.deps.Downloads.Discard(ctx, w.parts.Vault, rev.FileID), w.deps.Health.Report(",
+  "put": "return errors.Join(w.deps.Health.Report(",
+  "pkgs": [
+   "./backend/usecase/pull/write"
+  ]
+ },
+ {
+  "id": "f3c",
+  "rule": "a damaged blob is an integrity error",
+  "file": "backend/usecase/pull/fetch/fetch.go",
+  "find": "if errors.Is(err, note.ErrCorruptBlob) && meta.Kind != note.KindMarkdown {",
+  "put": "if errors.Is(err, note.ErrCorruptBlob) && meta.Kind == \"\" {",
+  "pkgs": [
+   "./backend/usecase/pull/fetch"
+  ]
+ },
+ {
+  "id": "f4",
+  "rule": "a removal uses the stat it read",
+  "file": "backend/usecase/pull/removal/removal.go",
+  "find": "transfer.GetBaseline(one.stat, one.isListed)",
+  "put": "transfer.GetBaseline(one.stat, true || one.isListed)",
+  "pkgs": [
+   "./backend/usecase/pull/removal"
+  ]
+ },
+ {
+  "id": "f5",
+  "rule": "an edited file stays after a removal",
+  "file": "backend/usecase/pull/removal/removal.go",
+  "find": "case hash != record.BaseHash:",
+  "put": "case hash != record.BaseHash && hash == \"\":",
+  "pkgs": [
+   "./backend/usecase/pull/removal"
+  ]
+ },
+ {
+  "id": "f5b",
+  "rule": "an edited file points at the removal",
+  "file": "backend/usecase/pull/removal/removal.go",
+  "find": "record.HeadRev, record.Version = stored.ID, version",
+  "put": "record.Version = version",
+  "pkgs": [
+   "./backend/usecase/pull/removal"
+  ]
+ },
+ {
+  "id": "f6",
+  "rule": "a missing file loses its record",
+  "file": "backend/usecase/pull/removal/removal.go",
+  "find": "case hash == \"\" || isNotAFile:",
+  "put": "case isNotAFile:",
+  "pkgs": [
+   "./backend/usecase/pull/removal",
+   "./backend/usecase/pull/apply"
+  ]
+ },
+ {
+  "id": "f7",
+  "rule": "a removal of an unknown file is retired",
+  "file": "backend/usecase/pull/removal/removal.go",
+  "find": "if version > q.link.GetFloor(stored.Revision.FileID) {",
+  "put": "if version < q.link.GetFloor(stored.Revision.FileID) {",
+  "pkgs": [
+   "./backend/usecase/pull/apply"
+  ]
+ },
+ {
+  "id": "f8",
+  "rule": "the old record stays until the file is written",
+  "file": "backend/usecase/pull/write/write.go",
+  "find": "if err := body(ctx, local.Path, baseline); err != nil {",
+  "put": "if w.parts.Table.Set(record); rev == nil {\n\t\treturn nil\n\t}\n\tif err := body(ctx, local.Path, baseline); err != nil {",
+  "pkgs": [
+   "./backend/usecase/pull/write"
+  ]
+ },
+ {
+  "id": "f9",
+  "rule": "an unverified revision counts once",
+  "file": "backend/usecase/pull/folder/folder.go",
+  "find": "if checkErr != nil {",
+  "put": "if checkErr != nil {\n\t\t\tm.parts.Progress.AddUnverified()",
+  "pkgs": [
+   "./backend/usecase/pull/folder",
+   "./backend/usecase/pull/apply"
+  ]
+ },
+ {
+  "id": "f10",
+  "rule": "a big file is staged",
+  "file": "backend/usecase/pull/fetch/fetch.go",
+  "find": "if meta.Size <= note.SmallFileLimit {",
+  "put": "if meta.Size <= note.SmallFileLimit*2 {",
+  "pkgs": [
+   "./backend/usecase/pull/fetch"
+  ]
+ },
+ {
+  "id": "f10b",
+  "rule": "a failed download is not placed",
+  "file": "backend/usecase/pull/fetch/fetch.go",
+  "find": "name, err := f.deps.Downloads.Execute(ctx, in)\n\tif err != nil {",
+  "put": "name, err := f.deps.Downloads.Execute(ctx, in)\n\tif err != nil && in.Size < 0 {",
+  "pkgs": [
+   "./backend/usecase/pull/fetch"
+  ]
+ },
+ {
+  "id": "f11",
+  "rule": "a moved and changed file leaves its old path",
+  "file": "backend/usecase/pull/adopt/adopt.go",
+  "find": "(previous.BaseHash != record.BaseHash || !bytes.Equal(previous.BlobID, record.BlobID)) {",
+  "put": "previous.BaseHash == \"\" {",
+  "pkgs": [
+   "./backend/usecase/pull/adopt"
+  ]
+ },
+ {
+  "id": "l1",
+  "rule": "no cap of the floors",
+  "file": "backend/domain/vaultlink/vaultlink.go",
+  "find": "l.Retired = append(l.Retired, one)\n}\n\n// FloorRetention",
+  "put": "l.Retired = append(l.Retired, one)\n\tl.Retired = l.Retired[max(0, len(l.Retired)-10000):]\n}\n\n// FloorRetention",
+  "pkgs": [
+   "./backend/domain/vaultlink"
+  ]
+ },
+ {
+  "id": "l2",
+  "rule": "the floor stays for the retention",
+  "file": "backend/domain/vaultlink/vaultlink.go",
+  "find": "l.Retired = slices.DeleteFunc(l.Retired, func(one RetiredFile) bool { return one.RemovedAt < limit })",
+  "put": "l.Retired = slices.DeleteFunc(l.Retired, func(one RetiredFile) bool { return one.RemovedAt < limit+3600 })",
+  "pkgs": [
+   "./backend/domain/vaultlink"
+  ]
+ },
+ {
+  "id": "l3",
+  "rule": "old floors are dropped",
+  "file": "backend/usecase/pull/run.go",
+  "find": "fresh.PruneFloors(r.clock.Now())\n",
+  "put": "",
+  "pkgs": [
+   "./backend/usecase/pull"
+  ]
+ },
+ {
+  "id": "l4",
+  "rule": "an old revision of a removed file is refused",
+  "file": "backend/usecase/pull/rollback/rollback.go",
+  "find": "return rev.FileVersion <= floor\n",
+  "put": "return rev.FileVersion <= floor && d == nil\n",
+  "pkgs": [
+   "./backend/usecase/pull/apply"
+  ]
+ },
+ {
+  "id": "g1",
+  "rule": "the highest head is saved",
+  "file": "backend/usecase/pull/page/page.go",
+  "find": "fresh.HighSeq = max(fresh.HighSeq, head)",
+  "put": "fresh.HighSeq = max(fresh.HighSeq, 0*head)",
+  "pkgs": [
+   "./backend/usecase/pull"
+  ]
+ },
+ {
+  "id": "g2",
+  "rule": "a higher head is the same server",
+  "file": "backend/domain/restore/restore.go",
+  "find": "case look.HeadSeq < max(memory.Cursor, memory.HighSeq):",
+  "put": "case look.HeadSeq != max(memory.Cursor, memory.HighSeq):",
+  "pkgs": [
+   "./backend/domain/restore"
+  ]
+ },
+ {
+  "id": "g3",
+  "rule": "the highest head never goes down",
+  "file": "backend/usecase/pull/page/page.go",
+  "find": "fresh.HighSeq = max(fresh.HighSeq, head)",
+  "put": "fresh.HighSeq = head",
+  "pkgs": [
+   "./backend/usecase/pull/page"
+  ]
+ },
+ {
+  "id": "g4",
+  "rule": "a head below the highest is an older server",
+  "file": "backend/domain/restore/restore.go",
+  "find": "max(memory.Cursor, memory.HighSeq)",
+  "put": "memory.Cursor",
+  "pkgs": [
+   "./backend/domain/restore",
+   "./backend/usecase/pull"
+  ]
+ },
+ {
+  "id": "j1",
+  "rule": "the next version is no jump",
+  "file": "backend/usecase/pull/rollback/rollback.go",
+  "find": "rev.FileVersion-floor > maxVersionStep",
+  "put": "rev.FileVersion-floor > 0",
+  "pkgs": [
+   "./backend/usecase/pull/apply"
+  ]
+ },
+ {
+  "id": "j2",
+  "rule": "the next version is no rollback",
+  "file": "backend/usecase/pull/rollback/rollback.go",
+  "find": "return rev.FileVersion <= floor\n",
+  "put": "return rev.FileVersion <= floor+1\n",
+  "pkgs": [
+   "./backend/usecase/pull/apply"
+  ]
+ },
+ {
+  "id": "n1",
+  "rule": "a note is downloaded at once",
+  "file": "backend/domain/layer/layer.go",
+  "find": "if ext == \".md\" {",
+  "put": "if ext == \".md\" && size <= AtOnceImageLimit {",
+  "pkgs": [
+   "./backend/domain/layer"
+  ]
+ },
+ {
+  "id": "n2",
+  "rule": "the limit of an image",
+  "file": "backend/domain/layer/layer.go",
+  "find": "size <= AtOnceImageLimit",
+  "put": "size < AtOnceImageLimit",
+  "pkgs": [
+   "./backend/domain/layer"
+  ]
+ },
+ {
+  "id": "n3",
+  "rule": "an image over the limit is on tap",
+  "file": "backend/domain/layer/layer.go",
+  "find": "size <= AtOnceImageLimit",
+  "put": "size <= AtOnceImageLimit+1",
+  "pkgs": [
+   "./backend/domain/layer"
+  ]
+ },
+ {
+  "id": "n4",
+  "rule": "a computer downloads each file",
+  "file": "backend/usecase/pull/local/local.go",
+  "find": "if !f.isLazyHeavy {",
+  "put": "if !f.isLazyHeavy && meta.Path == \"\" {",
+  "pkgs": [
+   "./backend/usecase/pull/content",
+   "./backend/usecase/pull/local"
+  ]
+ },
+ {
+  "id": "n5",
+  "rule": "a listed file stays listed",
+  "file": "backend/usecase/pull/local/local.go",
+  "find": "if isListed {\n\t\treturn true\n\t}",
+  "put": "if isListed && meta.Path == \"\" {\n\t\treturn true\n\t}",
+  "pkgs": [
+   "./backend/usecase/pull/content"
+  ]
+ },
+ {
+  "id": "n6",
+  "rule": "a heavy file is listed on a phone",
+  "file": "backend/usecase/pull/local/local.go",
+  "find": "return layer.ClassifyLayer(meta.Path, meta.Size) == layer.OnTap",
+  "put": "return layer.ClassifyLayer(meta.Path, meta.Size) == 0",
+  "pkgs": [
+   "./backend/usecase/pull/content"
+  ]
+ },
+ {
+  "id": "n7",
+  "rule": "a known head changes no file",
+  "file": "backend/usecase/pull/rollback/rollback.go",
+  "find": "if bytes.Equal(record.HeadRev, stored.ID) {\n\t\treturn true",
+  "put": "if bytes.Equal(record.HeadRev, stored.ID) {\n\t\treturn false",
+  "pkgs": [
+   "./backend/usecase/pull/apply"
+  ]
+ },
+ {
+  "id": "p1",
+  "rule": "the record has the head",
+  "file": "backend/usecase/pull/adopt/adopt.go",
+  "find": "HeadRev: stored.ID, Size: meta.Size",
+  "put": "HeadRev: nil, Size: meta.Size",
+  "pkgs": [
+   "./backend/usecase/pull/adopt",
+   "./backend/usecase/pull/write"
+  ]
+ },
+ {
+  "id": "p2",
+  "rule": "the author is trusted",
+  "file": "backend/domain/note/stored_revision.go",
+  "find": "verify(proof.author, proof.signature, message) && isTrusted(proof.author)",
+  "put": "verify(proof.author, proof.signature, message) && isTrusted != nil",
+  "pkgs": [
+   "./backend/usecase/pull/verify"
+  ]
+ },
+ {
+  "id": "p3",
+  "rule": "the pull goes on from its position",
+  "file": "backend/usecase/pull/run.go",
+  "find": "since := r.link.ServerSeq",
+  "put": "since := r.link.ServerSeq * 0",
+  "pkgs": [
+   "./backend/usecase/pull"
+  ]
+ },
+ {
+  "id": "p4",
+  "rule": "no epoch is no restore",
+  "file": "backend/domain/restore/restore.go",
+  "find": "case len(look.EpochID) > 0 && !bytes.Equal(memory.EpochID, look.EpochID):",
+  "put": "case len(look.EpochID) == 0 || !bytes.Equal(memory.EpochID, look.EpochID):",
+  "pkgs": [
+   "./backend/domain/restore"
+  ]
+ },
+ {
+  "id": "p5",
+  "rule": "metadata of another key holds the position",
+  "file": "backend/usecase/pull/apply/apply.go",
+  "find": " || errors.Is(err, note.ErrCannotOpenMeta) {",
+  "put": " {",
+  "pkgs": [
+   "./backend/usecase/pull/apply"
+  ]
+ },
+ {
+  "id": "p6",
+  "rule": "an empty pull writes nothing",
+  "file": "backend/usecase/pull/run.go",
+  "find": "if len(current.Changes) == 0 && current.NextSeq == since",
+  "put": "if len(current.Changes) < 0 && current.NextSeq == since",
+  "pkgs": [
+   "./backend/usecase/pull"
+  ]
+ },
+ {
+  "id": "p7",
+  "rule": "the text of the old base stays after a stale write",
+  "file": "backend/usecase/pull/write/write.go",
+  "find": "case errors.Is(err, host.ErrStale), errors.Is(err, host.ErrAlreadyExists):",
+  "put": "case errors.Is(err, host.ErrAlreadyExists):",
+  "pkgs": [
+   "./backend/usecase/pull/write"
+  ]
+ },
+ {
+  "id": "r1",
+  "rule": "the files a listing lacks stay",
+  "file": "backend/usecase/pull/run.go",
+  "find": "r.records.Remove(record.FileID)\n",
+  "put": "stored := &note.StoredRevision{Seq: 1, ID: []byte{1}, Revision: &note.Revision{FileID: record.FileID, IsDeleted: true, FileVersion: record.Version + 1}}\n\t\t\tif queue, isQueue := r.parts.Removals.(interface {\n\t\t\t\tApply(context.Context, *note.StoredRevision, transfer.FileRecord, bool) error\n\t\t\t}); isQueue {\n\t\t\t\t_ = queue.Apply(context.Background(), stored, record, true)\n\t\t\t}\n",
+  "pkgs": [
+   "./backend/usecase/pull"
+  ]
+ },
+ {
+  "id": "r2",
+  "rule": "a listed file keeps its record",
+  "file": "backend/usecase/pull/run.go",
+  "find": "if !present[string(record.FileID)] {",
+  "put": "if !present[string(record.FileID)] || len(present) > 0 {",
+  "pkgs": [
+   "./backend/usecase/pull"
+  ]
+ },
+ {
+  "id": "r3",
+  "rule": "a file the listing lacks loses its record",
+  "file": "backend/usecase/pull/run.go",
+  "find": "r.records.Remove(record.FileID)\n",
+  "put": "",
+  "pkgs": [
+   "./backend/usecase/pull"
+  ]
+ },
+ {
+  "id": "r4",
+  "rule": "a file the listing lacks keeps its floor",
+  "file": "backend/usecase/pull/run.go",
+  "find": "r.link.MergeRetired([]vaultlink.RetiredFile{vaultlink.CreateRetiredFile(record.FileID, record.Version, r.clock.Now())})\n",
+  "put": "_ = vaultlink.RetiredFile{}\n",
+  "pkgs": [
+   "./backend/usecase/pull"
+  ]
+ },
+ {
+  "id": "r5",
+  "rule": "an unverified head counts as listed",
+  "file": "backend/usecase/pull/run.go",
+  "find": "present[string(stored.GetFileID())] = true",
+  "put": "if _, isKnown := r.records.Get(stored.GetFileID()); !isKnown || stored.GetFileID() == nil {\n\t\t\tpresent[string(stored.GetFileID())] = true\n\t\t}",
+  "pkgs": [
+   "./backend/usecase/pull"
+  ]
+ },
+ {
+  "id": "r6",
+  "rule": "a file without a record is new",
+  "file": "backend/usecase/localchanges/localchanges.go",
+  "find": "if stat.Hash == in.Bases[path] {",
+  "put": "if stat.Hash == in.Bases[path] || in.Bases[path] == \"\" {",
+  "pkgs": [
+   "./backend/usecase/localchanges"
+  ]
+ },
+ {
+  "id": "r7",
+  "rule": "a listing that changed starts again",
+  "file": "backend/usecase/pull/run.go",
+  "find": "if current.IsReset && current.HeadSeq > firstHead {",
+  "put": "if current.IsReset && current.HeadSeq > firstHead && since == 0 {",
+  "pkgs": [
+   "./backend/usecase/pull"
+  ]
+ },
+ {
+  "id": "r8",
+  "rule": "a new epoch stops the listing",
+  "file": "backend/usecase/pull/run.go",
+  "find": "if err != nil || !r.progress.IsSame() {",
+  "put": "if err != nil {",
+  "pkgs": [
+   "./backend/usecase/pull"
+  ]
+ },
+ {
+  "id": "r9",
+  "rule": "a new epoch stops the pull",
+  "file": "backend/usecase/pull/run.go",
+  "find": "if !r.progress.IsSame() {\n\t\t\treturn nil\n\t\t}",
+  "put": "if !r.progress.IsSame() && since > 1<<40 {\n\t\t\treturn nil\n\t\t}",
+  "pkgs": [
+   "./backend/usecase/pull"
+  ]
+ },
+ {
+  "id": "r10",
+  "rule": "a refused file is named",
+  "file": "backend/usecase/pull/apply/apply.go",
+  "find": "a.parts.Report.AddUnsaved(path)",
+  "put": "_ = path",
+  "pkgs": [
+   "./backend/usecase/pull/apply"
+  ]
+ },
+ {
+  "id": "r11",
+  "rule": "the unsaved item is cleared",
+  "file": "backend/usecase/pull/report/report.go",
+  "find": "if len(r.unsaved) == 0 {\n\t\treturn r.health.Clear(ctx, key)",
+  "put": "if len(r.unsaved) == 0 {\n\t\treturn nil",
+  "pkgs": [
+   "./backend/usecase/pull",
+   "./backend/usecase/pull/report"
+  ]
+ },
+ {
+  "id": "r12",
+  "rule": "a file is tried again after its wait",
+  "file": "backend/usecase/pull/apply/apply.go",
+  "find": "return a.parts.Retries.IsWaiting(a.parts.Vault, stored.Revision.FileID, stored.ID, a.parts.Clock.Now())",
+  "put": "return a.parts.Retries.IsWaiting(a.parts.Vault, stored.Revision.FileID, stored.ID, a.parts.Clock.Now().AddDate(-1, 0, 0))",
+  "pkgs": [
+   "./backend/usecase/pull/apply"
+  ]
+ },
+ {
+  "id": "r13",
+  "rule": "a damaged blob does not stop the pull",
+  "file": "backend/usecase/pull/apply/apply.go",
+  "find": "if !note.IsBlobFailure(err) {\n\t\t\treturn err",
+  "put": "if err != nil {\n\t\t\treturn err",
+  "pkgs": [
+   "./backend/usecase/pull/apply"
+  ]
+ },
+ {
+  "id": "v1",
+  "rule": "a restored note drops its removal",
+  "file": "backend/usecase/pull/apply/apply.go",
+  "find": "a.parts.Removals.Forget(rev.FileID)\n",
+  "put": "",
+  "pkgs": [
+   "./backend/usecase/pull"
+  ]
+ },
+ {
+  "id": "o1",
+  "rule": "a removal of another vault is refused",
+  "file": "backend/domain/note/stored_revision.go",
+  "find": "if !bytes.Equal(rev.VaultID, vaultID) || format.CheckRevision(rev) != nil {",
+  "put": "if len(vaultID) == 0 || format.CheckRevision(rev) != nil {",
+  "pkgs": [
+   "./backend/usecase/pull/verify"
+  ]
+ },
+ {
+  "id": "s1",
+  "rule": "the pull checks each page",
+  "file": "backend/usecase/pull/run.go",
+  "find": "if err := r.parts.Pages.CheckNext(pages, since, current); err != nil {\n\t\t\treturn err\n",
+  "put": "if err := r.parts.Pages.CheckNext(pages, since, current); err != nil && pages > 3 {\n\t\t\treturn err\n",
+  "pkgs": [
+   "./backend/usecase/pull"
+  ]
+ },
+ {
+  "id": "s2",
+  "rule": "a page that does not advance is stuck",
+  "file": "backend/../../../libs/shared/syncprotocol/errors.go",
+  "find": "if next <= since {",
+  "put": "if next < since {",
+  "pkgs": [
+   "./backend/internal/adapter/cloud",
+   "./backend/usecase/receive/sharepull"
+  ]
+ }
+]
