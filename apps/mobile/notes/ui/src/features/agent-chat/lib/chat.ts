@@ -1,6 +1,6 @@
 import { asValue, type Result } from '@numen/result'
 import type { acp } from '@numen/plugin-sdk/contracts'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 import type { ChatSearch } from './chatList'
 
 /** A note a reply changed, by the path it has now, or deleted, by the path it had. */
@@ -49,15 +49,13 @@ export const getNoteName = (path: string): string =>
   (path.split('/').at(-1) ?? path).replace(/\.md$/, '')
 
 /** Formats what an undo did: the names of the notes it undid, then the names of those it kept. */
-export function getUndoneText(result: Undone, words: { undone: string; kept: string }): string {
+export function getUndoneText(result: Undone): string {
   const list = (paths: readonly string[]) => paths.map(getNoteName).join(', ')
   const lines = [
-    result.undone.length > 0 || result.kept.length === 0
-      ? [words.undone, list(result.undone)].filter(Boolean).join(': ')
-      : '',
-    result.kept.length > 0 ? `${words.kept}: ${list(result.kept)}` : '',
+    result.undone.length > 0 ? t('chat.undoneNotes', { notes: list(result.undone) }) : '',
+    result.kept.length > 0 ? t('chat.keptNotes', { notes: list(result.kept) }) : '',
   ]
-  return lines.filter(Boolean).join('. ')
+  return lines.filter(Boolean).join('. ') || t('chat.undone')
 }
 
 /** How the undo of a reply went: `note` says it once it ended, and `isOffered` whether it can be asked for again. */
@@ -175,10 +173,10 @@ const splitChanges = (changes: readonly TurnChange[] = []) => ({
 export function getReplyLine({ text, changes, run }: Reply): string {
   if (text) return text
   const { deleted, kept } = splitChanges(changes)
-  const formatNames = (word: string, notes: readonly TurnChange[]): string =>
-    notes.length > 0 ? `${word}: ${notes.map(({ path }) => getNoteName(path)).join(', ')}` : ''
-  const names = [formatNames(WORDS.deleted, deleted), formatNames(WORDS.changed, kept)]
-  return names.filter(Boolean).join('. ') || (run ? WORDS.changed : '')
+  const formatNames = (key: 'chat.deletedNotes' | 'chat.changedNotes', notes: readonly TurnChange[]): string =>
+    notes.length > 0 ? t(key, { notes: notes.map(({ path }) => getNoteName(path)).join(', ') }) : ''
+  const names = [formatNames('chat.deletedNotes', deleted), formatNames('chat.changedNotes', kept)]
+  return names.filter(Boolean).join('. ') || (run ? t('chat.changed') : '')
 }
 
 function getChatTitle(text: string): string {

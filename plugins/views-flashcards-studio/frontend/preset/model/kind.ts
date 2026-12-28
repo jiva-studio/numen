@@ -3,7 +3,7 @@
  */
 import { shallowRef, type Component } from 'vue'
 import { Gauge } from '@lucide/vue'
-import { ERRORS } from '../../lib/wire/errors'
+import { getErrorWords } from '../../lib/wire/errors'
 import {
   getFileName,
   UnsavedBuffersError,
@@ -14,7 +14,7 @@ import {
   type TabKindRegistration,
 } from '@numen/plugin-sdk'
 import { NO_BOUNDS, type Presets, type SettingsBounds } from '../../lib/presets'
-import { WORDS as words } from '../lib/words'
+import { t } from '../../lib/t'
 import {
   createOpenPreset,
   createFailureReporter,
@@ -80,7 +80,7 @@ function createPresetKind(deps: KindDeps): { kind: TabKindRegistration<PresetTab
   const { context, open, states, flush, component } = deps
   const { titles, bounds, core, getToday: today } = context
   const getTitle = (path: string): string =>
-    titles.get(path) || getFileName(path) || words.newPreset
+    titles.get(path) || getFileName(path) || t('preset.name')
 
   const kind: TabKindRegistration<PresetTabState> = {
     kind: PRESET,
@@ -138,7 +138,7 @@ export function usePresetTab(deps: PresetTabDeps) {
   }
 
   const getTitle = (path: string): string =>
-    titles.get(path) || getFileName(path) || words.newPreset
+    titles.get(path) || getFileName(path) || t('preset.name')
 
   const readOne = (one: OpenPreset) => readPreset(one, { core, bounds, titles, today: today() })
 
@@ -182,9 +182,9 @@ export function usePresetTab(deps: PresetTabDeps) {
   const findPreset = async (note: CommandNote): Promise<PresetPlace> => {
     if (note.type !== DECK_TYPE) return { ok: true, at: note.path }
     const answer = await core.getDeckPreset(note.path)
-    if (!answer.ok) return { ok: false, text: ERRORS[answer.error], severity: 'error' }
+    if (!answer.ok) return { ok: false, text: getErrorWords(answer.error), severity: 'error' }
     const readItem = answer.value.preset
-    if (!readItem?.path) return { ok: false, text: words.noPreset, severity: 'warning' }
+    if (!readItem?.path) return { ok: false, text: t('preset.noPreset'), severity: 'warning' }
     if (readItem.title) titles.set(readItem.path, readItem.title)
     return { ok: true, at: readItem.path }
   }

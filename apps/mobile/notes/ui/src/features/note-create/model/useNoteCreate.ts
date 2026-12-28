@@ -4,8 +4,8 @@ import type { VaultFile } from '@/entities/file'
 import type { NoteApi, NoteLink, NoteRole } from '@/entities/note'
 import { formatCallClause } from '@/shared/api/errors'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
+import { t } from '@/shared/lib/t'
 import { getNewTitle } from '../lib/newTitle'
-import { WORDS } from '../words'
 
 /** What making a note reads and whom it tells. */
 interface NoteCreateDeps {
@@ -45,9 +45,9 @@ export function useNoteCreate(deps: NoteCreateDeps) {
         ? await deps.notes.createRelatedNote(link.from, link.role, name)
         : await deps.notes.createNote(name)
       if (made.ok) deps.onCreated(made.value, isToFocus)
-      else reportFailed(WORDS.notCreated(name), made.error)
+      else reportFailed(t('noteCreate.notCreated', { title: name }), made.error)
     } catch (why) {
-      reportFailed(WORDS.notCreated(name), formatCallClause(why))
+      reportFailed(t('noteCreate.notCreated', { title: name }), formatCallClause(why))
     }
   }
 

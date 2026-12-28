@@ -4,7 +4,8 @@ import { StopReason } from '../../lib/stop'
 import { DEFAULT_SETTINGS, formatSettings } from '../../lib/wire/settings'
 import type { SettingsMessage } from '../../lib/wire/settings'
 
-import { readDeckPreset, PRESET_UNREADABLE_MESSAGE } from './presets'
+import { t } from '../../lib/t'
+import { readDeckPreset } from './presets'
 import type { PresetsClient } from './presets'
 import { ErrorCode } from '../../lib/wire/notes'
 
@@ -50,6 +51,6 @@ describe('the preset one deck is scheduled by', () => {
   it('fails as unread where no preset and no error came', async () => {
     const one = await readDeckPreset(answering({}), '01A', 'decks/Words.md')
 
-    expect(one).toMatchObject({ ok: false, error: PRESET_UNREADABLE_MESSAGE })
+    expect(one).toMatchObject({ ok: false, error: t('decks.presetUnreadable') })
   })
 })

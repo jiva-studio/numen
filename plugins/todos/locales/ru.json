@@ -1,0 +1,15 @@
+{
+  "groups.overdue": "Просрочены",
+  "groups.today": "Сегодня",
+  "groups.nextSevenDays": "Ближайшие 7 дней",
+  "groups.none": "Без даты",
+  "status.title": "Задачи к сроку",
+  "status.count": "Задачи к сроку: {count}",
+  "task.done": "Выполнено: {text}",
+  "task.name": "Задача",
+  "task.recurring": "Повторяющиеся задачи пока нельзя отметить здесь",
+  "error.noteChanged": "Заметка изменилась. Откройте её, чтобы отметить задачу.",
+  "error.taskNotRead": "Не удалось перечитать заметку. Она откроется без перехода к строке задачи.",
+  "error.noteNotOpened": "Не удалось открыть заметку.",
+  "error.tickFailed": "Не удалось отметить задачу"
+}

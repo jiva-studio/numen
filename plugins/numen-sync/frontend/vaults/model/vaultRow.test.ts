@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RemoteVault, Vault } from '../api/vaults'
 import { NO_TRANSFER } from '../../testing/vaultFixture'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import { getCloudRow, getVaultRows, type VaultRow } from './vaultRow'
 
 const NOW = new Date('2026-11-23T12:00:00Z')
@@ -102,7 +102,7 @@ describe('the row of a synced vault', () => {
 
     expect(getRow(vault, NOW, [])).toMatchObject({
       tone: 'alarm',
-      qualifier: words.stateUnreadable,
+      qualifier: t('vaults.stateUnreadable'),
       facts: ['read the link: disk I/O error'],
     })
   })

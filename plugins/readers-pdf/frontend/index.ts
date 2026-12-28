@@ -6,10 +6,10 @@ import { definePlugin, type PluginContext } from '@numen/plugin-sdk'
 import DocumentTab from './ui/DocumentTab.vue'
 import { createPDFReaderPreferences } from './model/preferences'
 import { withPreferences } from './ui/withPreferences'
+import { t } from './lib/t'
 
 export { DocumentTab }
 export * from './types'
-export * from './words'
 export { documents } from './api/wire'
 export { useDocumentReader } from './model/useDocumentReader'
 export { useDocumentTab } from './model/useDocumentTab'
@@ -20,7 +20,9 @@ export function activate(plugin: PluginContext): void {
   plugin.register.addReader({
     id: 'reader-pdf',
     component: withPreferences(DocumentTab, preferences),
-    title: 'PDF Reader',
+    get title() {
+      return t('reader.title')
+    },
     icon: FileText,
   })
 }

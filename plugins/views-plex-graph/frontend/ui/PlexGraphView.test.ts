@@ -7,7 +7,7 @@ import { settle, viewOn } from '../fixtures'
 import { createHost } from '../fixtures/host'
 import { createPlexKind } from '../model/kind'
 import { LONG_PRESS_DELAY } from '../plex/model/interaction/longPress'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 
 function stubDrawing(svg: SVGSVGElement) {
   const inverse = { a: 1, b: 0, c: 0, d: 1, e: -600, f: -400 }
@@ -76,7 +76,7 @@ describe('a line drawn by a finger on the phone', () => {
     svg.dispatchEvent(touch('pointerup', 640, 40))
     await nextTick()
 
-    expect(tab.find(`[role="dialog"][aria-label="${words.newThought}"]`).exists()).toBe(true)
+    expect(tab.find(`[role="dialog"][aria-label="${t('quickLink.name')}"]`).exists()).toBe(true)
     expect(tab.getComponent(PlexQuickLinkPopover).props('at')).toStrictEqual({ x: 640, y: 40 })
     expect(state.menu.request.value).toBeNull()
   })

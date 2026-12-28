@@ -6,7 +6,7 @@
  */
 import { computed, onBeforeUnmount, ref, useTemplateRef, type Component } from 'vue'
 import { Menu, Tooltip, measureRect, useTooltip, type MenuTrigger } from '@numen/ui'
-import { TITLE_BAR_WORDS } from '../lib/words'
+import { t } from '../lib/t'
 import { BAR, useBarSlotMenu } from '../model/useBarSlotMenu'
 import type { TitleBarMenuButtonProps } from './TitleBarMenuButton.types'
 
@@ -34,7 +34,11 @@ const width = ref(0)
 const slotMenu = useBarSlotMenu({
   getListItems: () => props.listItems,
   getReportError: () => props.reportError,
-  words: TITLE_BAR_WORDS,
+  words: {
+    get loadingText() {
+      return t('bar.loading')
+    },
+  },
 })
 const rows = computed(() => {
   const items = slotMenu.menu.value?.items ?? []

@@ -28,13 +28,13 @@ export function createRecordingSaver() {
     if (!isClosed()) await tab.open(savedPath)
   }
 
-  /** Saves the audio once and opens it; gives the words of what went wrong, or an empty text. */
-  async function save(isClosed: () => boolean): Promise<string> {
+  /** Saves the audio once and opens it; returns a function that gives the words of what went wrong, or an empty text. */
+  async function save(isClosed: () => boolean): Promise<() => string> {
     try {
       await write(isClosed)
-      return ''
+      return () => ''
     } catch (error) {
-      return formatErrorMessage(error)
+      return () => formatErrorMessage(error)
     }
   }
 

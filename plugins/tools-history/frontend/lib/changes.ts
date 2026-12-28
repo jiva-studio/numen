@@ -4,13 +4,12 @@
  */
 import type {
   HistoryChange,
-  HistoryKind,
   HistorySource,
   RestoreErrorCode,
   UndoChangeSetOutcome,
 } from '@numen/plugin-sdk'
 import type { ChangeRow, HistoryItem, Choice } from '../types'
-import { WORDS } from '../words'
+import { t } from './t'
 
 /** How the times of the rows are written: the locale and the time zone, the machine's when absent. */
 export interface TimeFormat {
@@ -18,18 +17,11 @@ export interface TimeFormat {
   readonly timeZone?: string
 }
 
-const ACTIONS: Readonly<Record<HistoryKind, string>> = {
-  write: WORDS.actionWrite,
-  create: WORDS.actionCreate,
-  move: WORDS.actionMove,
-  remove: WORDS.actionRemove,
-}
-
 const PLUGIN_PREFIX = 'plugin:'
 
 const getSourceText = (change: HistoryChange): string => {
-  if (change.changeSet !== '' && change.revertsChangeSet === '') return WORDS.sourceAgent
-  if (change.caller === '') return WORDS.sourceYou
+  if (change.changeSet !== '' && change.revertsChangeSet === '') return t('source.agent')
+  if (change.caller === '') return t('source.you')
   return change.callerName === '' ? change.caller : change.callerName
 }
 
@@ -45,7 +37,7 @@ const createChangeRow = (change: HistoryChange, format: TimeFormat): ChangeRow =
   timeText: formatTime(change.time, format),
   path: change.path,
   pathBefore: change.pathBefore === change.path ? '' : change.pathBefore,
-  actionText: ACTIONS[change.kind],
+  actionText: t(`action.${change.kind}`),
   sourceText: getSourceText(change),
 })
 
@@ -89,10 +81,10 @@ export const groupChanges = (
  * named in `plugins` by its id and name.
  */
 export const listSourceChoices = (plugins: ReadonlyMap<string, string>): readonly Choice[] => [
-  { id: 'all', text: WORDS.sourceAll },
-  { id: 'person', text: WORDS.sourceYou },
-  { id: 'agent', text: WORDS.sourceAgent },
-  { id: 'plugin', text: WORDS.sourcePlugins },
+  { id: 'all', text: t('source.all') },
+  { id: 'person', text: t('source.you') },
+  { id: 'agent', text: t('source.agent') },
+  { id: 'plugin', text: t('source.plugins') },
   ...[...plugins].map(([id, name]) => ({ id: `${PLUGIN_PREFIX}${id}`, text: name })),
 ]
 
@@ -120,22 +112,14 @@ export const parseSourceChoice = (
   return { source: 'all', caller: '' }
 }
 
-const RESTORE_FAILURES: Readonly<Record<RestoreErrorCode, string>> = {
-  changedSince: WORDS.changedSince,
-  contentNotKept: WORDS.contentNotKept,
-  notFound: WORDS.notFound,
-  alreadyExists: WORDS.alreadyExists,
-  permissionDenied: WORDS.permissionDenied,
-}
-
 /** Why a change was not undone, in words. */
-export const describeRestoreFailure = (code: RestoreErrorCode): string => RESTORE_FAILURES[code]
+export const describeRestoreFailure = (code: RestoreErrorCode): string => t(`undoFailure.${code}`)
 
 /** What an undo of a change set did, in words: the files undone, then the files kept. */
 export const describeSetOutcome = (outcome: UndoChangeSetOutcome): string => {
-  const parts = [
-    ...(outcome.undone.length > 0 ? [WORDS.setUndone(outcome.undone)] : []),
-    ...(outcome.kept.length > 0 ? [WORDS.setKept(outcome.kept)] : []),
-  ]
-  return parts.length === 0 ? WORDS.setNothing : parts.join('. ')
+  const undone = outcome.undone.join(', ')
+  const kept = outcome.kept.join(', ')
+  if (undone !== '' && kept !== '') return t('undo.setUndoneAndKept', { undone, kept })
+  if (undone !== '') return t('undo.setUndone', { undone })
+  return kept === '' ? t('undo.setNothing') : t('undo.setKept', { kept })
 }

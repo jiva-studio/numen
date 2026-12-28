@@ -10,7 +10,15 @@ import { mount } from '@vue/test-utils'
 import PresetTab from './PresetTab.vue'
 import { NO_CURVE_POINT, type Point } from '../../lib/presets'
 import { mountPresetTab, point, createTab } from '../fixtures'
-import { WORDS as words } from '../lib/words'
+import { t } from '../../lib/t'
+import {
+  formatGoalCost,
+  formatGoalValue,
+  formatKnobValue,
+  getAxisXName,
+  getAxisYName,
+  getMarkName,
+} from '../lib/formatPreset'
 
 describe('the one slider', () => {
   it('is the curve itself, and one stop on the way round the screen', () => {
@@ -20,7 +28,7 @@ describe('the one slider', () => {
     expect(control.attributes('aria-valuemin')).toBe('0')
     expect(control.attributes('aria-valuemax')).toBe('30')
     expect(control.attributes('aria-valuenow')).toBe('20')
-    expect(control.attributes('aria-valuetext')).toBe(words.value('minutes', 20, ''))
+    expect(control.attributes('aria-valuetext')).toBe(formatKnobValue('minutes', 20, ''))
   })
 
   it('walks the grid a place at a time, and writes once the key is release', async () => {
@@ -33,9 +41,9 @@ describe('the one slider', () => {
 
   it('offers the three goals by the value each steers, under a label saying so', () => {
     const { tab } = mountPresetTab()
-    expect(tab.get('[data-preset="label"]').text()).toBe(words.goal)
+    expect(tab.get('[data-preset="label"]').text()).toBe(t('preset.goal'))
     for (const goal of ['minutes', 'retention', 'date'] as const) {
-      expect(tab.text()).toContain(words.goalName(goal))
+      expect(tab.text()).toContain(t(`preset.goals.${goal}`))
     }
   })
 
@@ -44,7 +52,7 @@ describe('the one slider', () => {
   it('names the mark that needs a name, and leaves the knob unnamed', () => {
     const { tab } = mountPresetTab()
     const names = tab.findAll('[data-control="label"]').map((one) => one.text())
-    expect(names).toStrictEqual([words.markName('minutes')])
+    expect(names).toStrictEqual([getMarkName('minutes')])
     expect(tab.text()).not.toContain('you are here')
     expect(tab.get('svg').find('text').exists()).toBe(false)
   })
@@ -106,7 +114,7 @@ describe('the one slider', () => {
     ])
     // The knob's value stays on its own line below the plot.
     expect(tab.get('[data-control="number"][data-at-knob]').text()).toBe(
-      words.formatGoalValue('minutes', 20),
+      formatGoalValue('minutes', 20),
     )
     // The tail is on the knob, so the numbers belong to the knob position and not
     // to the plot as a whole.
@@ -141,12 +149,12 @@ describe('the one slider', () => {
     const first = () => tab.findAll('[data-control="bought"]')[0]?.text()
     expect(first()).toBe('23 minutes a day')
     expect(tab.get('[data-control="number"][data-at-knob]').text()).toBe(
-      words.formatGoalValue('minutes', 23),
+      formatGoalValue('minutes', 23),
     )
     await tab.get('[data-control="picture"][role="slider"]').trigger('keydown', { key: 'End' })
     expect(first()).toBe('30 minutes a day')
     expect(tab.get('[data-control="number"][data-at-knob]').text()).toBe(
-      words.formatGoalValue('minutes', 30),
+      formatGoalValue('minutes', 30),
     )
   })
 
@@ -208,7 +216,7 @@ describe('the one slider', () => {
       const { tab } = mountPresetTab({ goal, suggested: NO_CURVE_POINT }, { goal })
       expect(tab.findAll('[data-control="suggested"]')).toHaveLength(0)
       expect(tab.findAll('[data-control="label"]')).toHaveLength(0)
-      expect(tab.text()).not.toContain(words.markName(goal))
+      expect(tab.text()).not.toContain(getMarkName(goal))
     }
     // The knob and its number are present in either case.
     expect(
@@ -270,7 +278,7 @@ describe('what a day cannot reach', () => {
 describe('what the control remains at', () => {
   it('is read out in the units of its goal, with what it buys over the knob', () => {
     const { tab } = mountPresetTab()
-    expect(tab.text()).toContain(words.value('minutes', 20, ''))
+    expect(tab.text()).toContain(formatKnobValue('minutes', 20, ''))
     expect(tab.findAll('[data-control="bought"]').map((one) => one.text())).toContain(
       '80 cards a session',
     )
@@ -282,12 +290,12 @@ describe('what the control remains at', () => {
     const { tab } = mountPresetTab()
     const foot = tab.findAll('[data-control="foot"]')[0]
     expect(foot?.get('[data-control="number"][data-at-knob]').text()).toBe(
-      words.formatGoalValue('minutes', 20),
+      formatGoalValue('minutes', 20),
     )
-    expect(foot?.get('[data-control="name"][data-axis="x"]').text()).toBe(words.axisX('minutes'))
+    expect(foot?.get('[data-control="name"][data-axis="x"]').text()).toBe(getAxisXName('minutes'))
     // Only the axis is below the plot; what a position buys is stated in the bubble
     // over the knob.
-    expect(foot?.text()).not.toContain(words.value('minutes', 20, ''))
+    expect(foot?.text()).not.toContain(formatKnobValue('minutes', 20, ''))
   })
 
   // A point read as zero draws a screen of zeroes, which reads as a broken one.
@@ -302,9 +310,9 @@ describe('what the control remains at', () => {
   // the session presents, new and returning.
   it('names the height, the bubble and the axis in cards of a session', () => {
     const { tab } = mountPresetTab()
-    expect(tab.get('[data-control="name"][data-axis="y"]').text()).toBe(words.axisY('minutes'))
+    expect(tab.get('[data-control="name"][data-axis="y"]').text()).toBe(getAxisYName('minutes'))
     expect(tab.get('[data-control="name"][data-axis="y"]').text()).toContain('session')
-    expect(tab.text()).toContain(words.formatGoalCost('minutes', 120))
+    expect(tab.text()).toContain(formatGoalCost('minutes', 120))
     expect(tab.findAll('[data-control="bought"]').map((one) => one.text())).toContain(
       '80 cards a session',
     )
@@ -314,7 +322,7 @@ describe('what the control remains at', () => {
   // tile, axis number or readout is drawn.
   it('draws no figure at all until the answer lands', () => {
     const { tab } = mountPresetTab({ isHonest: false })
-    expect(tab.get('[data-control="waiting"]').text()).toContain(words.waiting)
+    expect(tab.get('[data-control="waiting"]').text()).toContain(t('preset.waiting'))
     expect(tab.findAll('[data-control="tile"]')).toHaveLength(0)
     expect(tab.findAll('[data-control="number"]')).toHaveLength(0)
     expect(tab.get('[data-control="ends"]').text()).toBe('')
@@ -348,7 +356,7 @@ describe('what the control remains at', () => {
       ['45', 'overdue'],
       ['30', 'new'],
     ])
-    expect(tab.get('[data-control="waiting"]').text()).toContain(words.waiting)
+    expect(tab.get('[data-control="waiting"]').text()).toContain(t('preset.waiting'))
   })
 
   // A line drawn before the answer has to move when it lands, and a picture
@@ -356,7 +364,7 @@ describe('what the control remains at', () => {
   it('draws no line and no control while the curve is being worked out', () => {
     const { tab } = mountPresetTab({ isHonest: false })
     expect(tab.findAll('[data-control="waiting"]')).toHaveLength(1)
-    expect(tab.text()).toContain(words.waiting)
+    expect(tab.text()).toContain(t('preset.waiting'))
     expect(tab.findAll('[data-control="picture"], [data-backlog="picture"]')).toHaveLength(0)
     expect(tab.findAll('[data-control="picture"][role="slider"]')).toHaveLength(0)
     expect(tab.findAll('[data-control="number"]')).toHaveLength(0)
@@ -367,14 +375,14 @@ describe('what the control remains at', () => {
   it('says nothing of indexing the vault where no answer is coming', () => {
     const { tab } = mountPresetTab({ isHonest: false }, {}, { isWaiting: false })
     expect(tab.findAll('[data-control="waiting"]')).toHaveLength(0)
-    expect(tab.text()).not.toContain(words.waiting)
+    expect(tab.text()).not.toContain(t('preset.waiting'))
     expect(tab.findAll('[data-control="picture"][role="slider"]')).toHaveLength(0)
   })
 
   it('draws the picture and nothing waiting once the answer has landed', () => {
     const { tab } = mountPresetTab()
     expect(tab.findAll('[data-control="waiting"]')).toHaveLength(0)
-    expect(tab.text()).not.toContain(words.waiting)
+    expect(tab.text()).not.toContain(t('preset.waiting'))
     expect(tab.findAll('[data-control="picture"][role="slider"]')).toHaveLength(1)
   })
 
@@ -392,15 +400,15 @@ describe('what the control remains at', () => {
   it('names both axes where each axis is, under every goal', () => {
     for (const goal of ['minutes', 'retention', 'date'] as const) {
       const { tab } = mountPresetTab({ goal }, { goal })
-      expect(tab.get('[data-control="name"][data-axis="y"]').text()).toBe(words.axisY(goal))
-      expect(tab.get('[data-control="name"][data-axis="x"]').text()).toBe(words.axisX(goal))
+      expect(tab.get('[data-control="name"][data-axis="y"]').text()).toBe(getAxisYName(goal))
+      expect(tab.get('[data-control="name"][data-axis="x"]').text()).toBe(getAxisXName(goal))
     }
-    expect(words.axisY('minutes')).toBe('Cards in a session')
-    expect(words.axisX('minutes')).toBe('Minutes per day')
-    expect(words.axisY('retention')).toBe('Minutes per day')
-    expect(words.axisX('retention')).toBe('Retention')
-    expect(words.axisY('date')).toBe('Minutes per day')
-    expect(words.axisX('date')).toBe('Days from today')
+    expect(getAxisYName('minutes')).toBe('Cards in a session')
+    expect(getAxisXName('minutes')).toBe('Minutes per day')
+    expect(getAxisYName('retention')).toBe('Minutes per day')
+    expect(getAxisXName('retention')).toBe('Retention')
+    expect(getAxisYName('date')).toBe('Minutes per day')
+    expect(getAxisXName('date')).toBe('Days from today')
   })
 
   // The words state which direction is better and the numbers state how much, so
@@ -410,7 +418,7 @@ describe('what the control remains at', () => {
       .tab.findAll('[data-control="number"]')
       .map((one) => one.text())
     // The extent of the fixture runs from no cards a day to a hundred and twenty.
-    expect(numbers).toContain(words.formatGoalCost('minutes', 120))
+    expect(numbers).toContain(formatGoalCost('minutes', 120))
   })
 
   // The knob's value is on its own line, so a knob at either end does not overlap
@@ -436,8 +444,8 @@ describe('what the control remains at', () => {
 
   it('carries the value at either end of the range, and no words alongside them', () => {
     const ends = mountPresetTab().tab.get('[data-control="ends"]').text()
-    expect(ends).toContain(words.formatGoalValue('minutes', 0))
-    expect(ends).toContain(words.formatGoalValue('minutes', 30))
+    expect(ends).toContain(formatGoalValue('minutes', 0))
+    expect(ends).toContain(formatGoalValue('minutes', 30))
     expect(ends).not.toContain('·')
   })
 
@@ -450,17 +458,17 @@ describe('what the control remains at', () => {
         ?.findAll('span')
         .map((one) => one.text())
     await tab.get('[data-control="picture"][role="slider"]').trigger('keydown', { key: 'Home' })
-    expect(endTexts()).toStrictEqual(['', words.formatGoalValue('minutes', 30)])
+    expect(endTexts()).toStrictEqual(['', formatGoalValue('minutes', 30)])
     await tab.get('[data-control="picture"][role="slider"]').trigger('keydown', { key: 'End' })
-    expect(endTexts()).toStrictEqual([words.formatGoalValue('minutes', 0), ''])
+    expect(endTexts()).toStrictEqual([formatGoalValue('minutes', 0), ''])
   })
 
   it('carries the value at the knob, and it follows the knob', async () => {
     const { tab } = mountPresetTab()
     const getKnobNumber = () => tab.get('[data-control="number"][data-at-knob]')
-    expect(getKnobNumber().text()).toBe(words.formatGoalValue('minutes', 20))
+    expect(getKnobNumber().text()).toBe(formatGoalValue('minutes', 20))
     await tab.get('[data-control="picture"][role="slider"]').trigger('keydown', { key: 'End' })
-    expect(getKnobNumber().text()).toBe(words.formatGoalValue('minutes', 30))
+    expect(getKnobNumber().text()).toBe(formatGoalValue('minutes', 30))
   })
 })
 

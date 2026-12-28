@@ -1,0 +1,14 @@
+{
+  "bar.name": "Title bar",
+  "bar.more": "More commands",
+  "bar.loading": "Loading…",
+  "window.minimize": "Minimize",
+  "window.maximize": "Maximize",
+  "window.restore": "Restore",
+  "window.close": "Close",
+  "vaults.switch": "Switch vault",
+  "vaults.search": "Search vaults",
+  "vaults.none": "No vault found",
+  "vaults.create": "Create vault",
+  "vaults.cloud": "Cloud"
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { asFailure, asValue, type Result } from '@numen/result'
-import { CHAT_WORDS, type ChatTarget } from '@/features/agent-chat'
+import type { ChatTarget } from '@/features/agent-chat'
 import { createChatLinkOpener } from './createChatLinkOpener'
 import { useNavigationStack } from './useNavigationStack'
 
@@ -61,11 +61,11 @@ describe('chat links', () => {
 
   it('reports invalid and missing targets without opening a file or changing the page', async () => {
     const { links, stack, errors, files } = createLinks(() =>
-      Promise.resolve(asFailure(CHAT_WORDS.chatUnavailable)),
+      Promise.resolve(asFailure('This chat or message is unavailable.')),
     )
     await links.follow('numen://chat/missing', [])
     await links.follow(`${address}/${messageId}`, [])
-    expect(errors).toEqual([CHAT_WORDS.chatUnavailable, CHAT_WORDS.chatUnavailable])
+    expect(errors).toEqual(['This chat or message is unavailable.', 'This chat or message is unavailable.'])
     expect(stack.top.value).toBeNull()
     expect(files).toEqual([])
   })

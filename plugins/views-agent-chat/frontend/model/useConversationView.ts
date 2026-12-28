@@ -8,15 +8,14 @@ import type { Paint } from '@numen/ui'
 import type { conversationview } from '@numen/plugin-sdk/contracts'
 import { useConversation } from '../thread'
 import { createAgentList, useAgentChoice } from './agents'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 export function useConversationView(context: conversationview.Context, paint?: Paint) {
-  const list = createAgentList(context.connections, WORDS)
+  const list = createAgentList(context.connections)
   const agents = useAgentChoice(context.connections, list)
   const conversation = useConversation({
     connections: context.connections,
     getPreferredRow: agents.getPreferredRow,
-    words: WORDS,
     conversation: `conversation:${crypto.randomUUID()}`,
     toolContext: context.toolContext,
     vault: context.vault,
@@ -50,7 +49,9 @@ export function useConversationView(context: conversationview.Context, paint?: P
     question,
     turns: conversation.turns,
     isAnswerPending: conversation.isAnswerPending,
-    placeholder: context.placeholder ?? WORDS.ask,
+    get placeholder() {
+      return context.placeholder ?? t('chat.ask')
+    },
     setQuestion,
     send,
     stop: conversation.stop,

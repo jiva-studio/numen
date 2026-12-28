@@ -4,7 +4,7 @@
  */
 import { Button } from '@numen/ui'
 import type { VaultRow as Row } from '../model/vaultRow'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import VaultRow from './VaultRow.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -40,10 +40,10 @@ function onKeep(): void {
   >
     <template v-if="row.canResolve" #actions>
       <Button variant="outline" size="small" @click="onAskRemove">
-        {{ words.removeFiles }}
+        {{ t('removeFiles.action') }}
       </Button>
       <Button variant="ghost" size="small" @click="onKeep">
-        {{ words.keepFiles }}
+        {{ t('removeFiles.keep') }}
       </Button>
     </template>
   </VaultRow>

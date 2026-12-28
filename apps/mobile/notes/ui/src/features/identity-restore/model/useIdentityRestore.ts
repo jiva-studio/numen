@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import { parseRecoveryWords, type IdentityApi, type PhoneIdentity } from '@/entities/identity'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /** The number of recovery words. */
 const WORD_COUNT = 12
@@ -23,16 +23,16 @@ export function useIdentityRestore(
   async function restoreWords(words: readonly string[]): Promise<PhoneIdentity | undefined> {
     const started = await api.startRestore(words)
     if (!started.ok) {
-      reportFailed(WORDS.notRestored, started.error)
+      reportFailed(t('identityRestore.notRestored'), started.error)
       return undefined
     }
     if (started.value === 'invalidWords') {
-      problem.value = WORDS.invalidWords
+      problem.value = t('identityRestore.invalidWords')
       return undefined
     }
     const found = await api.getIdentity()
     if (!found.ok) {
-      reportFailed(WORDS.notRead, found.error)
+      reportFailed(t('identityRestore.notRead'), found.error)
       return undefined
     }
     if (found.value !== undefined) text.value = ''

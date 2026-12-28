@@ -2,7 +2,8 @@
 import { formatPercent } from '@numen/ui'
 
 import { getSpentShare } from './progress'
-import { getGoalWords, getLeftWords } from './words'
+import { t } from '../../lib/t'
+import { getGoalWords, getLeftWords } from './formatPreset'
 import type { Preset } from './types'
 
 /** One preset's tile: its goal, and how far through the day it is. */
@@ -28,7 +29,7 @@ export const getTiles = (presets: readonly Preset[], today: string): Tile[] =>
       one,
       goal: one.paused || (one.settings ? getGoalWords(one.settings, today) : ''),
       wrong: one.wrong,
-      says: isOver ? 'over budget' : formatPercent(isDone),
+      says: isOver ? t('decks.overBudget') : formatPercent(isDone),
       left: one.paused ? '' : getLeftWords(one),
       isOver,
       canOpen: !one.paused && one.cards > 0,

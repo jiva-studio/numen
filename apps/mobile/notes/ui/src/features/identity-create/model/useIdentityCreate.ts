@@ -1,7 +1,7 @@
 import { ref, shallowRef } from 'vue'
 import type { IdentityApi, PhoneIdentity } from '@/entities/identity'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /**
  * A new identity: the core makes 12 recovery words, the person writes them down, and `finish` creates the identity
@@ -21,7 +21,7 @@ export function useIdentityCreate(
   async function start(): Promise<boolean> {
     const made = await api.generateWords()
     words.value = made.ok ? made.value : []
-    if (!made.ok) reportFailed(WORDS.notCreated, made.error)
+    if (!made.ok) reportFailed(t('identity.notCreated'), made.error)
     return made.ok
   }
 
@@ -33,7 +33,7 @@ export function useIdentityCreate(
     try {
       const made = await api.createIdentity(words.value)
       if (!made.ok) {
-        reportFailed(WORDS.notCreated, made.error)
+        reportFailed(t('identity.notCreated'), made.error)
         return undefined
       }
       created = made.value

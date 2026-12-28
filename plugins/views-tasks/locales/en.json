@@ -1,0 +1,15 @@
+{
+  "status.idle": "Idle",
+  "status.progress": "{done} of {total}",
+  "status.noneRunning": "No tasks running",
+  "status.failed": "{count} failed",
+  "status.done": "{done} of {total} tasks done",
+  "status.doneAndFailed": "{done} of {total} tasks done, {failed} failed",
+  "tasks.title": "Background tasks",
+  "tasks.empty": "No active background tasks",
+  "tasks.close": "Close",
+  "task.cancel": "Cancel task",
+  "task.cancelling": "Cancelling",
+  "task.retry": "Retry task",
+  "task.dismiss": "Dismiss"
+}

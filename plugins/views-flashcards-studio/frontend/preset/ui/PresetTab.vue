@@ -4,7 +4,7 @@
  */
 import PresetSettings from './preset-settings/PresetSettings.vue'
 import { PresetGoal } from './preset-goal'
-import { WORDS as words } from '../lib/words'
+import { t } from '../../lib/t'
 import type { PresetTabState } from '../model/types'
 
 // --- Props & Emits ---
@@ -33,7 +33,7 @@ function onTake() {
     <p v-if="errorMessage" role="alert" class="preset__warning preset__answering">
       {{ errorMessage }}
       <button type="button" class="answer" @click="onRefresh">
-        {{ words.reads }}
+        {{ t('preset.reload') }}
       </button>
       <button
         v-if="hasUnsavedSettings && !hasExternalChange"
@@ -41,24 +41,24 @@ function onTake() {
         class="answer"
         @click="onTake"
       >
-        {{ words.take }}
+        {{ t('file.takeDisk') }}
       </button>
     </p>
 
     <p v-if="hasExternalChange" role="status" class="preset__warning preset__answering">
-      {{ words.changed }}
+      {{ t('preset.changed') }}
       <button type="button" class="answer" @click="onRefresh">
-        {{ words.reads }}
+        {{ t('preset.reload') }}
       </button>
       <button v-if="hasUnsavedSettings" type="button" class="answer" @click="onTake">
-        {{ words.take }}
+        {{ t('file.takeDisk') }}
       </button>
     </p>
 
     <ul
       v-if="problems.length"
       class="preset__warning preset__problems"
-      :aria-label="words.problems"
+      :aria-label="t('preset.problems')"
     >
       <li v-for="(text, at) in problems" :key="at">{{ text }}</li>
     </ul>

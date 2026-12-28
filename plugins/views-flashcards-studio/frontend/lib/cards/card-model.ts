@@ -4,6 +4,7 @@
  * means is the caller's. No DOM, no measurement, no clock.
  */
 
+import { t } from '../t'
 import type { FieldValue } from './card'
 import { renderPreview, getUndeclaredSlots } from './fill'
 import {
@@ -47,33 +48,63 @@ export interface CardModelWords {
   readonly wrong: string
 }
 
-export const CARD_MODEL_NAME = 'Card model'
-
 export const CARD_MODEL_WORDS: CardModelWords = {
-  fields: 'Fields',
-  templates: 'Templates',
-  front: 'Front',
-  back: 'Back',
-  preview: 'Preview',
-  addField: 'Add a field',
-  addTemplate: 'Add a template',
-  remove: 'Remove',
-  drag: 'Reorder',
-  insert: 'Insert',
-  noFields: 'No fields yet',
-  noTemplates: 'No templates yet',
-  fieldStem: 'Field',
-  templateStem: 'Template',
-  pinned: 'The first field names every card, and stays first',
-  describeStray: (fields) => `Not a field: ${fields.join(', ')}`,
+  get fields() {
+    return t('cardModel.fields')
+  },
+  get templates() {
+    return t('cardModel.templates')
+  },
+  get front() {
+    return t('cardModel.front')
+  },
+  get back() {
+    return t('cardModel.back')
+  },
+  get preview() {
+    return t('cardModel.preview')
+  },
+  get addField() {
+    return t('cardModel.addField')
+  },
+  get addTemplate() {
+    return t('cardModel.addTemplate')
+  },
+  get remove() {
+    return t('card.remove')
+  },
+  get drag() {
+    return t('card.drag')
+  },
+  get insert() {
+    return t('cardModel.insert')
+  },
+  get noFields() {
+    return t('cardModel.noFields')
+  },
+  get noTemplates() {
+    return t('cardModel.noTemplates')
+  },
+  get fieldStem() {
+    return t('cardModel.fieldStem')
+  },
+  get templateStem() {
+    return t('cardModel.templateStem')
+  },
+  get pinned() {
+    return t('cardModel.pinned')
+  },
+  describeStray: (fields) => t('cardModel.stray', { fields: fields.join(', ') }),
   describeObjection: (objection) => {
-    if (objection === 'blank') return 'A field needs a name'
-    if (objection === 'taken') return 'That name is taken'
-    return 'A name cannot hold a brace'
+    if (objection === 'blank') return t('cardModel.fieldBlank')
+    if (objection === 'taken') return t('cardModel.nameTaken')
+    return t('cardModel.nameBraced')
   },
   describeTemplateObjection: (objection) =>
-    objection === 'blank' ? 'A template needs a name' : 'That name is taken',
-  wrong: 'What is wrong',
+    objection === 'blank' ? t('cardModel.templateBlank') : t('cardModel.nameTaken'),
+  get wrong() {
+    return t('card.wrong')
+  },
 }
 
 /**

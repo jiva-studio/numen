@@ -1,7 +1,7 @@
 import { shallowRef } from 'vue'
 import type { ChatSettingsApi, VaultChats } from '@/features/agent-chat'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /** The deletion of the chats of the open vault: `asked` is what the person confirms. A failure goes to `onFailure`. */
 export function useChatDeletion(api: ChatSettingsApi, onFailure: (failure: ActionFailure) => void) {
@@ -23,7 +23,7 @@ export function useChatDeletion(api: ChatSettingsApi, onFailure: (failure: Actio
     run(async () => {
       const counted = await api.countVaultChats()
       if (counted.ok) asked.value = counted.value
-      else reportFailed(WORDS.chatsNotDeleted, counted.error)
+      else reportFailed(t('settings.chats.notDeleted'), counted.error)
     })
 
   async function remove(): Promise<void> {
@@ -32,7 +32,7 @@ export function useChatDeletion(api: ChatSettingsApi, onFailure: (failure: Actio
     if (!confirmed) return
     await run(async () => {
       const removed = await api.deleteVaultChats(confirmed.vault.id)
-      if (!removed.ok) reportFailed(WORDS.chatsNotDeleted, removed.error)
+      if (!removed.ok) reportFailed(t('settings.chats.notDeleted'), removed.error)
     })
   }
 

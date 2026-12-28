@@ -19,7 +19,8 @@ vi.mock('../reader', () => ({
   }),
 }))
 
-vi.mock('@numen/ui', () => ({
+vi.mock('@numen/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@numen/ui')>()),
   LoadingIndicator: () => h('span'),
 }))
 

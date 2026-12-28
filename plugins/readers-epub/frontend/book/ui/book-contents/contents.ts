@@ -20,16 +20,3 @@ export function findLineAt(entries: readonly ContentsEntry[], pos: number): numb
   }
   return found
 }
-
-/** The words a book's contents is read with. */
-export interface ContentsWords {
-  readonly contents: string
-  readonly find: string
-  readonly nothing: string
-}
-
-export const CONTENTS_WORDS: ContentsWords = {
-  contents: 'Contents',
-  find: 'Find in contents',
-  nothing: 'No table of contents.',
-}

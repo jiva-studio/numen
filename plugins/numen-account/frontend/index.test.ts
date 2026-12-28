@@ -8,7 +8,7 @@ import {
 } from '@numen/plugin-sdk/testing'
 import { BackupGateDialog } from './identity'
 import { activate, SUBSCRIPTION_VIEW } from './index'
-import { WORDS } from './words'
+import { t } from './lib/t'
 
 const CHECKOUT_URL = 'https://pay.example/checkout/abc'
 
@@ -186,7 +186,7 @@ describe('the Numen Account plugin frontend', () => {
   it('shows that this device has no identity and offers no button', async () => {
     const { context, wrapper } = await mountCard({ hasIdentity: false })
 
-    expect(wrapper.text()).toContain(WORDS.noIdentity)
+    expect(wrapper.text()).toContain(t('identity.none'))
     expect(wrapper.findAll('button').map((one) => one.text())).not.toContain('Create identity')
     wrapper.unmount()
     context.dispose()

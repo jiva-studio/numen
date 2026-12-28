@@ -1,4 +1,4 @@
-import { getCurrentScope, onScopeDispose, reactive, ref } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, reactive, ref, shallowRef } from 'vue'
 import type {
   FolderSharesClient,
   ReceivedShare,
@@ -6,9 +6,8 @@ import type {
   ReceivedState,
   SharedFolder,
 } from '../api/shares'
-import { SHARING_WORDS } from '../lib/sharingWords'
-import { WORDS } from '../../words'
-import { getShortFingerprint } from '../lib/fingerprint'
+import { t } from '../../lib/t'
+import { getDeviceLabel, getShortFingerprint } from '../lib/fingerprint'
 import { createPoller, GLOBAL_TIMER, type Timer } from '../../api/polling'
 import { getFailureCode } from '../../api/failure'
 import { REQUIREMENT_UNMET } from '../../api/call'
@@ -37,12 +36,6 @@ export interface GivenRow {
   readonly devices: readonly DeviceRow[]
 }
 
-const RECEIVED_LABELS: Record<ReceivedState, 'receiving' | 'receivedReady' | 'receivedEnded'> = {
-  receiving: 'receiving',
-  ready: 'receivedReady',
-  ended: 'receivedEnded',
-}
-
 const RECEIVED_TONES: Record<ReceivedState, ReceivedRow['tone']> = {
   receiving: 'warning',
   ready: 'ok',
@@ -53,7 +46,9 @@ const getReceivedRow = (share: ReceivedShare): ReceivedRow => ({
   vaultId: share.vaultId,
   name: share.name,
   ownerShort: getShortFingerprint(share.ownerFingerprint),
-  stateLabel: SHARING_WORDS[RECEIVED_LABELS[share.state]],
+  get stateLabel() {
+    return t(`shares.state.${share.state}`)
+  },
   tone: RECEIVED_TONES[share.state],
 })
 
@@ -65,7 +60,9 @@ const getGivenRow = (share: SharedFolder): GivenRow => ({
     .filter((one) => one.state === 'active')
     .map((one) => ({
       fingerprint: one.fingerprint,
-      name: SHARING_WORDS.deviceLabel(one.label, getShortFingerprint(one.fingerprint)),
+      get name() {
+        return getDeviceLabel(one.label, one.fingerprint)
+      },
     })),
 })
 
@@ -76,10 +73,21 @@ export interface LoadFailure {
 
 const getLoadFailure = (failure: unknown): LoadFailure => {
   if (getFailureCode(failure) === REQUIREMENT_UNMET) {
-    return { kind: 'noIdentity', text: WORDS.noIdentity }
+    return {
+      kind: 'noIdentity',
+      get text() {
+        return t('identity.none')
+      },
+    }
   }
-  if (isServerAway(failure))
-    return { kind: 'unreachable', text: SHARING_WORDS.sharedServerUnreachable }
+  if (isServerAway(failure)) {
+    return {
+      kind: 'unreachable',
+      get text() {
+        return t('shares.serverUnreachable')
+      },
+    }
+  }
   return { kind: 'other', text: getErrorMessage(failure) }
 }
 
@@ -130,7 +138,8 @@ export function createSharesView(options: SharesViewOptions) {
   const { given, received } = options
   const gives = ref<readonly GivenRow[]>([])
   const receives = ref<readonly ReceivedRow[]>([])
-  const error = ref('')
+  const getError = shallowRef<() => string>(() => '')
+  const error = computed(() => getError.value())
   const loadFailure = ref<LoadFailure | null>(null)
   const refreshMs = options.refreshMs ?? REFRESH_MS
   let failedReads = 0
@@ -145,9 +154,8 @@ export function createSharesView(options: SharesViewOptions) {
   let latest = 0
 
   function fail(failure: unknown): void {
-    error.value = isServerAway(failure)
-      ? SHARING_WORDS.sharedServerUnreachable
-      : getErrorMessage(failure)
+    getError.value = () =>
+      isServerAway(failure) ? t('shares.serverUnreachable') : getErrorMessage(failure)
   }
 
   async function load(): Promise<void> {
@@ -157,7 +165,7 @@ export function createSharesView(options: SharesViewOptions) {
       if (turn !== latest) return
       gives.value = shared.map(getGivenRow)
       receives.value = taken.map(getReceivedRow)
-      error.value = ''
+      getError.value = () => ''
       loadFailure.value = null
       failedReads = 0
       const isBusy =

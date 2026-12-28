@@ -1,6 +1,7 @@
 import { BookOpen } from '@lucide/vue'
 import { definePlugin, type PluginContext } from '@numen/plugin-sdk'
 import BookTab from './ui/BookTab.vue'
+import { t } from './lib/t'
 
 export { BookTab }
 
@@ -9,7 +10,9 @@ export default definePlugin({
     plugin.register.addReader({
       id: 'reader-epub',
       component: BookTab,
-      title: 'EPUB Reader',
+      get title() {
+        return t('reader.title')
+      },
       icon: BookOpen,
     })
   },

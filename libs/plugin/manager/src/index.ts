@@ -74,4 +74,3 @@ export {
   type PluginState,
 } from './state'
 export { getReadmeText } from './readme'
-export { PLUGIN_WORDS } from './words'

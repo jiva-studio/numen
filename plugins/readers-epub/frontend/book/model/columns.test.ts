@@ -8,7 +8,6 @@ import { defineComponent, shallowRef } from 'vue'
 
 import { useBookColumns } from './columns'
 import { GAP } from '../lib/spread'
-import { BOOK_WORDS } from '../lib/words'
 import type { SettledBookProps } from '../lib/props'
 
 const props = (textSize: number): SettledBookProps => ({
@@ -22,7 +21,6 @@ const props = (textSize: number): SettledBookProps => ({
   otherHighlights: [],
   textSize,
   chapter: '',
-  words: BOOK_WORDS,
 })
 
 const createArea = (width: number, height: number): HTMLElement => {

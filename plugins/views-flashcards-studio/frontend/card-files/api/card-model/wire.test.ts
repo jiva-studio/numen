@@ -7,8 +7,8 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { asFailure, asValue } from '@numen/plugin-sdk'
-import { WORDS as words } from '../../../words'
-import { ERRORS } from '../../../lib/wire/errors'
+import { t } from '../../../lib/t'
+import { getErrorWords } from '../../../lib/wire/errors'
 import { NOTHING } from './answer'
 import { createCardModelState, createCardModelWire } from './wire'
 import type { Cards, DeckProblem, VaultCardModel } from '../../../types'
@@ -189,7 +189,7 @@ describe('what is shown for a fault', () => {
   it('says the vault was out of reach where neither a read nor a write failed', () => {
     const { state } = createWire(vault())
 
-    expect(state.getErrorMessage('Word.md', 'unreadable')).toBe(words.unreachable)
+    expect(state.getErrorMessage('Word.md', 'unreadable')).toBe(t('file.unreachable'))
   })
 
   it('says the note is no card model where the read failed for that', async () => {
@@ -199,7 +199,7 @@ describe('what is shown for a fault', () => {
 
     await wire.read('Notes.md')
 
-    expect(state.getErrorMessage('Notes.md', 'notACardModel')).toBe(words.notACardModel)
+    expect(state.getErrorMessage('Notes.md', 'notACardModel')).toBe(t('cardModel.notACardModel'))
   })
 
   it('says the file could not be read where the read failed for anything else', async () => {
@@ -209,7 +209,7 @@ describe('what is shown for a fault', () => {
 
     await wire.read('Notes.md')
 
-    expect(state.getErrorMessage('Notes.md', 'notFound')).toBe(words.notRead)
+    expect(state.getErrorMessage('Notes.md', 'notFound')).toBe(t('file.notRead'))
   })
 
   it('says the file was not saved where the write failed for anything else', async () => {
@@ -219,7 +219,7 @@ describe('what is shown for a fault', () => {
 
     await wire.write('Word.md', '')
 
-    expect(state.getErrorMessage('Word.md', 'unreadable')).toBe(words.notSaved)
+    expect(state.getErrorMessage('Word.md', 'unreadable')).toBe(t('file.notSaved'))
   })
 
   it('says the note is no card model where the write failed for that', async () => {
@@ -229,7 +229,7 @@ describe('what is shown for a fault', () => {
 
     await wire.write('Notes.md', '')
 
-    expect(state.getErrorMessage('Notes.md', 'notACardModel')).toBe(words.notACardModel)
+    expect(state.getErrorMessage('Notes.md', 'notACardModel')).toBe(t('cardModel.notACardModel'))
   })
 })
 
@@ -279,8 +279,8 @@ describe('renaming a field', () => {
     await wire.renameField('Word.md', { from: 'Front', to: 'Template' }, changed)
 
     expect(messages).toEqual([
-      { text: words.renamed(3, 1), how: undefined },
-      { text: words.notWritten(['Old.md']), how: 'error' },
+      { text: t('cardModel.renamed', { cards: 3, decks: 1 }), how: undefined },
+      { text: t('cardModel.notWritten', { paths: 'Old.md' }), how: 'error' },
     ])
     expect(changed).toHaveBeenCalledWith(['Word.md'])
   })
@@ -303,7 +303,7 @@ describe('renaming a field', () => {
 
     await wire.renameField('Word.md', { from: 'Front', to: 'Template' }, changed)
 
-    expect(messages).toEqual([{ text: ERRORS['unreadable'], how: 'error' }])
+    expect(messages).toEqual([{ text: getErrorWords('unreadable'), how: 'error' }])
     expect(changed).not.toHaveBeenCalled()
   })
 
@@ -315,7 +315,7 @@ describe('renaming a field', () => {
 
     await wire.renameField('Word.md', { from: 'Front', to: 'Template' }, changed)
 
-    expect(messages).toEqual([{ text: words.notRenamed, how: 'error' }])
+    expect(messages).toEqual([{ text: t('cardModel.notRenamed'), how: 'error' }])
     expect(changed).toHaveBeenCalledWith(['Word.md'])
   })
 

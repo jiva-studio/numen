@@ -3,7 +3,7 @@
  * The controls over the text, standing together at the end of the media strip.
  */
 import { LocateFixed } from '@lucide/vue'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
@@ -27,7 +27,7 @@ function onToggleFollow() {
       v-if="props.isTimed"
       type="button"
       class="media__follow"
-      :aria-label="words.follow"
+      :aria-label="t('media.follow')"
       :aria-pressed="props.isFollowing ? 'true' : 'false'"
       @click="onToggleFollow"
     >

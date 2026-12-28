@@ -15,7 +15,6 @@ import { acp } from '@numen/plugin-sdk/contracts'
 import { createAgentClients } from '@/shared/api/clients'
 import { formatErrorCode } from '@/shared/api/errors'
 import type { AgentScreenContext, LiveTurn } from '../lib/chat'
-import { WORDS } from '../words'
 import { createAgentApi } from './agent'
 
 type CallRequest = Parameters<NonNullable<NonNullable<CoreAnswers['connectionCalls']>['call']>>[0]
@@ -381,7 +380,7 @@ describe('the agent of the core', () => {
 
     const undone = await agent.undo('garden', 'run-seeds')
 
-    expect(undone).toStrictEqual({ ok: false, error: WORDS.undoFailed })
+    expect(undone).toStrictEqual({ ok: false, error: 'The changes could not be undone' })
   })
 
   it('answers with no change when the call that would change a note failed', async () => {

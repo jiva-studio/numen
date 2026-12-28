@@ -4,8 +4,7 @@
  */
 import type { MenuItem } from '@numen/ui'
 import type { ReceivedRow } from '../model/shares'
-import { SHARING_WORDS } from '../lib/sharingWords'
-import { WORDS } from '../../words'
+import { t } from '../../lib/t'
 import ShareRowMenu from './ShareRowMenu.vue'
 import SyncRow from './SyncRow.vue'
 import SyncStatus from './SyncStatus.vue'
@@ -21,9 +20,6 @@ const emit = defineEmits<{
   (event: 'leave', row: ReceivedRow): void
 }>()
 
-/* --------------------------------- State ---------------------------------- */
-const words = { ...WORDS, ...SHARING_WORDS }
-
 /* -------------------------------- Handlers -------------------------------- */
 function onLeave(row: ReceivedRow): void {
   emit('leave', row)
@@ -31,14 +27,18 @@ function onLeave(row: ReceivedRow): void {
 </script>
 
 <template>
-  <ul class="sync-card__list" :aria-label="words.sharedWithYou">
+  <ul class="sync-card__list" :aria-label="t('shares.received')">
     <SyncRow v-for="row in rows" :key="row.vaultId" :name="row.name">
       <SyncStatus :text="row.stateLabel" :tone="row.tone" />
       <span class="sync-row__detail">
-        {{ words.readOnly }} · {{ words.fromOwner(row.ownerShort) }}
+        {{ t('shares.readOnly') }} · {{ t('shares.owner', { fingerprint: row.ownerShort }) }}
       </span>
       <template #actions>
-        <ShareRowMenu :label="words.rowActions(row.name)" :items="items" @choose="onLeave(row)" />
+        <ShareRowMenu
+          :label="t('vaults.rowActions', { name: row.name })"
+          :items="items"
+          @choose="onLeave(row)"
+        />
       </template>
     </SyncRow>
   </ul>

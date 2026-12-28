@@ -20,7 +20,7 @@ import { RotateCw, X } from '@lucide/vue'
 import { Button, Tooltip, useTooltip } from '@numen/ui'
 import type { BackgroundTask } from '@numen/plugin-sdk'
 import { getProgress, getTaskSubtext } from '../lib/summary'
-import { WORDS as words } from '../lib/words'
+import { t } from '../lib/t'
 import CircularProgress from './CircularProgress.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -142,10 +142,12 @@ function onRunAction() {
         size="icon-small"
         class="task-item__btn"
         :disabled="isCancelling"
-        :aria-label="isCancelling ? words.cancelling : words.cancel"
-        @mouseenter="tip.open($event, () => (isCancelling ? words.cancelling : words.cancel))"
+        :aria-label="isCancelling ? t('task.cancelling') : t('task.cancel')"
+        @mouseenter="
+          tip.open($event, () => (isCancelling ? t('task.cancelling') : t('task.cancel')))
+        "
         @mouseleave="tip.close"
-        @focus="tip.open($event, () => (isCancelling ? words.cancelling : words.cancel))"
+        @focus="tip.open($event, () => (isCancelling ? t('task.cancelling') : t('task.cancel')))"
         @blur="tip.close"
         @click.stop="onCancel"
       >
@@ -157,10 +159,10 @@ function onRunAction() {
         variant="ghost"
         size="icon-small"
         class="task-item__btn"
-        :aria-label="words.retry"
-        @mouseenter="tip.open($event, words.retry)"
+        :aria-label="t('task.retry')"
+        @mouseenter="tip.open($event, t('task.retry'))"
         @mouseleave="tip.close"
-        @focus="tip.open($event, words.retry)"
+        @focus="tip.open($event, t('task.retry'))"
         @blur="tip.close"
         @click.stop="onRetry"
       >
@@ -173,10 +175,10 @@ function onRunAction() {
         size="icon-small"
         class="task-item__btn"
         :class="{ 'task-item__btn--visible': isDismissShown }"
-        :aria-label="words.dismiss"
-        @mouseenter="tip.open($event, words.dismiss)"
+        :aria-label="t('task.dismiss')"
+        @mouseenter="tip.open($event, t('task.dismiss'))"
         @mouseleave="tip.close"
-        @focus="tip.open($event, words.dismiss)"
+        @focus="tip.open($event, t('task.dismiss'))"
         @blur="tip.close"
         @click.stop="onDismiss"
       >

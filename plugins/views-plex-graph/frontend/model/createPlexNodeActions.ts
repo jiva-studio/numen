@@ -1,7 +1,7 @@
 import { getRelationErrorWords } from '@numen/plugin-sdk'
 import { findRole } from '../lib/roles'
 import type { createNodeIdMap } from '../lib/nodeIdMap'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import type { PathRename } from '../lib/noteGraph'
 import type { PlexTabDeps } from './plexDeps'
 import type { PlexDestination, PlexRelation } from '../lib/plexGraph'
@@ -57,7 +57,8 @@ export function createPlexNodeActions(options: {
       else notJoined.push(getName(path))
     }
 
-    if (notJoined.length > 0) deps.window.showMessage(`${words.notJoined} ${notJoined.join(', ')}`)
+    if (notJoined.length > 0)
+      deps.window.showMessage(t('plex.notJoined', { names: notJoined.join(', ') }))
     if (hasJoinedAny) await view.go(here)
   }
 

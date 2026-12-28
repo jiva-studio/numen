@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, waitFor, within } from 'storybook/test'
 import { renderRecording, SAID, SPOKEN } from '../fixtures/recording'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 const meta: Meta = {
   title: 'Screenshots/Desktop/Manual/Recording',
@@ -44,7 +44,7 @@ export const NoTranscript: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await waitFor(() =>
-      expect(canvas.getByRole('button', { name: WORDS.transcribe })).toBeVisible(),
+      expect(canvas.getByRole('button', { name: t('media.transcribe') })).toBeVisible(),
     )
   },
 }

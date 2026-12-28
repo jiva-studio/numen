@@ -2,13 +2,18 @@ import { asFailure, asValue, type Result } from '@numen/plugin-sdk'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 import { getChatOpening, type ChatOpening } from '../lib/chatTarget'
 import type { ChatTarget } from '../types'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 type History = Pick<chathistory.ChatHistoryApi, 'getMessages'>
 type ShowPage = (opening: ChatOpening, isCurrent: () => boolean) => Promise<void>
 type Navigation = Result<undefined, chathistory.HistoryError>
 
-const unavailable = { code: 'not_found', message: WORDS.chatUnavailable }
+const unavailable = {
+  code: 'not_found',
+  get message() {
+    return t('chat.unavailable')
+  },
+}
 
 /** The catalogue, a citation and a search hit all open through the vault's history reader. */
 export function createChatNavigator(history: History, showPage: ShowPage) {

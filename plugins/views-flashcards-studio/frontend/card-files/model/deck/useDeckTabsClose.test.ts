@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DeckTabState } from '../../../lib/tabs'
-import { WORDS as words } from '../../../words'
+import { t } from '../../../lib/t'
 import { CARDS, openDeck, settle } from '../../fixtures/deckTab'
 import { DECK } from './kind'
 
@@ -171,7 +171,7 @@ describe('a deck tab closed', () => {
     const one = await openDeck({ notScheduled: 'unreadable' })
     one.tab.schedule.setSchedule('Sanskrit.md')
     await settle()
-    expect(one.tab.schedule.scheduled.value.errorMessage).toBe(words.notScheduled)
+    expect(one.tab.schedule.scheduled.value.errorMessage).toBe(t('deck.notScheduled'))
     await one.windowTabs.requestClose(one.id)
 
     const again = await one.windowTabs.openTab(DECK, 'Animals.md')

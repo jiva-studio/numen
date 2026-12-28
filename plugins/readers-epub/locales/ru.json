@@ -1,0 +1,13 @@
+{
+  "reader.title": "Просмотр EPUB",
+  "book.loading": "Загрузка…",
+  "book.pages": "Страницы",
+  "book.position": "{page} из {pages}",
+  "book.left": "{count, plural, one {До конца главы {count} страница} few {До конца главы {count} страницы} many {До конца главы {count} страниц} other {До конца главы {count} страницы}}",
+  "contents.name": "Содержание",
+  "contents.show": "Показать содержание",
+  "contents.hide": "Скрыть содержание",
+  "contents.find": "Найти в содержании",
+  "contents.empty": "Содержания нет.",
+  "contents.printedPage": "Страница {label}"
+}

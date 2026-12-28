@@ -13,7 +13,7 @@ import {
 } from '@numen/plugin-sdk'
 import { getMarkOf } from '../../../lib/buffer/state'
 import { openNotes } from '../buffer/notes'
-import { WORDS as words } from '../../../words'
+import { t } from '../../../lib/t'
 import {
   createCardModelState,
   createCardModelWire,
@@ -123,7 +123,7 @@ function createCardModelKindDefinition(deps: {
     onDestroy: () => undefined,
     isAsking: (one) => store.isHoldingText(one.id),
     flushPending: (one) => store.flushPending(one.id),
-    createFile: (folder, name) => cards.createCardModel(name, folder, [words.newField]),
+    createFile: (folder, name) => cards.createCardModel(name, folder, [t('cardModel.newField')]),
   }
   return { kind }
 }

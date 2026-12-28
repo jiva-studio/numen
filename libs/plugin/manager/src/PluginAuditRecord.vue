@@ -2,7 +2,7 @@
 /** The audit of an earlier version as a row: its version, its day and commit under it, and its result at the right. */
 import { getAuditRecordNote } from './audit'
 import type { PluginAudit } from './plugins'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -13,11 +13,13 @@ const props = defineProps<{
 <template>
   <li class="plugin-audit-record">
     <span class="plugin-audit-record__label">
-      <span class="plugin-audit-record__text">{{ words.pluginVersion(props.audit.version) }}</span>
+      <span class="plugin-audit-record__text">
+        {{ t('plugin.version', { version: props.audit.version }) }}
+      </span>
       <span class="plugin-audit-record__note">{{ getAuditRecordNote(props.audit) }}</span>
     </span>
     <strong class="plugin-audit-status" :data-status="props.audit.status">
-      {{ words.auditStatus[props.audit.status] }}
+      {{ t(`audit.status.${props.audit.status}`) }}
     </strong>
   </li>
 </template>

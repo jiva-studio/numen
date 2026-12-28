@@ -5,8 +5,8 @@ import { speech } from '@numen/plugin-sdk/contracts'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatError } from '@/shared/api/errors'
 import type { NumenCorePlugin } from '@/shared/api/numenCore'
+import { t } from '@/shared/lib/t'
 import type { DictationLanguage } from '../lib/language'
-import { WORDS } from '../words'
 
 const SHELL = 'app'
 const MICROPHONE_DENIED = 'microphone-denied'
@@ -24,16 +24,16 @@ async function getFailureLine(
   failure: ConnectionCallFailure,
   readLimitLine: ReadLimitLine,
 ): Promise<string> {
-  if (failure.error === 'noConnection') return WORDS.noConnection
+  if (failure.error === 'noConnection') return t('dictation.noConnection')
   switch (failure.failures.at(-1)?.code) {
     case 'rateLimited':
-      return (await readLimitLine()) ?? WORDS.limitReached
+      return (await readLimitLine()) ?? t('dictation.limitReached')
     case 'rejectedKey':
     case 'paymentRequired':
     case 'unavailable':
-      return WORDS.notStarted
+      return t('dictation.notStarted')
     default:
-      return failure.message || WORDS.notStarted
+      return failure.message || t('dictation.notStarted')
   }
 }
 
@@ -56,9 +56,9 @@ export function createDictationApi(
           'code' in error &&
           error.code === MICROPHONE_DENIED
         ) {
-          return asFailure(WORDS.microphoneDenied)
+          return asFailure(t('dictation.microphoneDenied'))
         }
-        return asFailure(formatError(error) || WORDS.microphoneFailed)
+        return asFailure(formatError(error) || t('dictation.microphoneFailed'))
       }
     },
     async close(sourceId: string, shouldDiscard: boolean) {
@@ -66,7 +66,7 @@ export function createDictationApi(
         await capture.closeAudio({ sourceId, shouldDiscard })
         return asValue(null)
       } catch (error) {
-        return asFailure(formatError(error) || WORDS.microphoneFailed)
+        return asFailure(formatError(error) || t('dictation.microphoneFailed'))
       }
     },
     async follow(
@@ -99,7 +99,7 @@ export function createDictationApi(
           onFrame({ text, isFinal })
         }
       } catch (error) {
-        return asFailure(formatError(error) || WORDS.notStarted)
+        return asFailure(formatError(error) || t('dictation.notStarted'))
       }
     },
     watchMicrophone: (onError: (event: { sourceId: string; message: string }) => void) =>

@@ -2,7 +2,7 @@
 import type { PhoneIdentity } from '@/entities/identity'
 import type { HealthLine } from '@/entities/plugin-health'
 import type { Subscription } from '@/entities/subscription'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /**
  * What does not work: its title, a quieter text with the reason and what to do, the reason alone in one line for a
@@ -71,9 +71,9 @@ function getSyncProblems(text: string): readonly Problem[] {
   return [
     {
       id: 'sync/problem',
-      title: WORDS.syncProblem,
+      title: t('problems.syncProblem'),
       detail: text,
-      reason: WORDS.syncProblemReason,
+      reason: t('problems.syncProblemReason'),
       tone: 'alarm',
       section: 'sync',
     },
@@ -85,8 +85,8 @@ function getBackupProblems(identity: PhoneIdentity | null | undefined): readonly
   return [
     {
       id: 'identity/backup',
-      title: WORDS.backupTitle,
-      detail: WORDS.backupText,
+      title: t('problems.backupTitle'),
+      detail: t('problems.backupText'),
       tone: 'caution',
       section: 'account',
       page: 'words',
@@ -98,23 +98,23 @@ function getSubscriptionProblems(subscription: Subscription | null | undefined):
   const place = { tone: 'alarm', section: 'subscription' } as const
   const payment = {
     id: 'subscription/payment',
-    title: WORDS.paymentFailed,
-    reason: WORDS.paymentFailedReason,
+    title: t('problems.paymentFailed'),
+    reason: t('problems.paymentFailedReason'),
     ...place,
   }
   if (subscription?.state === 'paymentFailed') {
-    return [{ ...payment, detail: WORDS.paymentFailedText(subscription.date) }]
+    return [{ ...payment, detail: t('problems.paymentFailedText', { date: subscription.date }) }]
   }
   if (subscription?.state === 'onHold') {
-    return [{ ...payment, detail: WORDS.onHoldText }]
+    return [{ ...payment, detail: t('problems.onHoldText') }]
   }
   if (subscription?.state === 'expired') {
     return [
       {
         id: 'subscription/ended',
-        title: WORDS.subscriptionEnded,
-        detail: WORDS.subscriptionEndedText(subscription.date),
-        reason: WORDS.subscriptionEndedReason,
+        title: t('problems.subscriptionEnded'),
+        detail: t('problems.subscriptionEndedText', { date: subscription.date }),
+        reason: t('problems.subscriptionEndedReason'),
         ...place,
       },
     ]

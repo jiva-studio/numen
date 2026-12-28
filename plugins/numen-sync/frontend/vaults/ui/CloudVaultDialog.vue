@@ -7,7 +7,7 @@ import { computed, ref, useId } from 'vue'
 import { Button, Dialog, Select } from '@numen/ui'
 import type { RemoteVault, Vault } from '../api/vaults'
 import { getChoice } from '../lib/choice'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -70,9 +70,9 @@ function onSecondary(): void {
 <template>
   <Dialog
     is-form
-    :label="words.getFromCloud"
-    :close-label="words.closeDialog"
-    :hint="isAsking ? '' : words.getFromCloudText"
+    :label="t('cloud.title')"
+    :close-label="t('dialog.close')"
+    :hint="isAsking ? '' : t('cloud.text')"
     :step="isAsking ? 'ask' : 'choose'"
     @submit="onSubmit"
     @cancel="emit('cancel')"
@@ -80,40 +80,40 @@ function onSecondary(): void {
     <p v-if="isAsking" class="sync-dialog__text" role="status">{{ question }}</p>
     <template v-else>
       <div class="sync-field">
-        <span :id="cloudLabelId" class="sync-field__label">{{ words.cloudVault }}</span>
+        <span :id="cloudLabelId" class="sync-field__label">{{ t('cloud.cloudVault') }}</span>
         <Select
           v-model="remoteId"
           :choices="cloudChoices"
-          :name="words.cloudVault"
-          :search-name="words.cloudVault"
-          :empty-text="words.selectEmpty"
+          :name="t('cloud.cloudVault')"
+          :search-name="t('cloud.cloudVault')"
+          :empty-text="t('cloud.noChoices')"
           :aria-labelledby="cloudLabelId"
           is-searchable
         />
       </div>
       <div class="sync-field">
-        <span :id="deviceLabelId" class="sync-field__label">{{ words.deviceVault }}</span>
+        <span :id="deviceLabelId" class="sync-field__label">{{ t('cloud.deviceVault') }}</span>
         <Select
           v-model="vaultId"
           :choices="deviceChoices"
-          :name="words.deviceVault"
-          :search-name="words.deviceVault"
-          :empty-text="words.selectEmpty"
+          :name="t('cloud.deviceVault')"
+          :search-name="t('cloud.deviceVault')"
+          :empty-text="t('cloud.noChoices')"
           :aria-labelledby="deviceLabelId"
           :is-disabled="freeVaults.length === 0"
           is-searchable
         />
       </div>
       <p v-if="freeVaults.length === 0" class="sync-dialog__text" role="status">
-        {{ words.noDeviceVault }}
+        {{ t('cloud.noDeviceVault') }}
       </p>
     </template>
     <p v-if="problem" class="sync-dialog__text sync-dialog__text--alarm" role="alert">
       {{ problem }}
     </p>
     <template #actions>
-      <Button type="button" variant="ghost" @click="onSecondary">{{ words.cancel }}</Button>
-      <Button type="submit" :disabled="!isAsking && !canChoose">{{ words.getVault }}</Button>
+      <Button type="button" variant="ghost" @click="onSecondary">{{ t('dialog.cancel') }}</Button>
+      <Button type="submit" :disabled="!isAsking && !canChoose">{{ t('cloud.get') }}</Button>
     </template>
   </Dialog>
 </template>

@@ -33,15 +33,15 @@ const recallRate = computed(() => {
     <p class="day-summary__day" data-day-detail="day">{{ words.names(day.day) }}</p>
 
     <p v-if="day.isAhead" class="day-summary__count" data-day-detail="count">
-      {{ day.did > 0 ? `${day.did} ${words.toCome}` : words.nothing }}
+      {{ day.did > 0 ? words.toCome(day.did) : words.nothing }}
     </p>
     <template v-else>
       <p class="day-summary__count" data-day-detail="count">
-        {{ day.did > 0 ? `${day.did} ${words.reviewed}` : words.nothing }}
+        {{ day.did > 0 ? words.reviewed(day.did) : words.nothing }}
       </p>
       <FourAnswers :day="day" :words="words" />
       <p v-if="recallRate" class="day-summary__recall-rate" data-day-detail="recall-rate">
-        {{ recallRate }} {{ words.recalled }}
+        {{ words.recalled(recallRate) }}
       </p>
     </template>
   </div>

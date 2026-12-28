@@ -8,10 +8,10 @@ import { computed } from 'vue'
 import { Prose } from '@numen/ui'
 import { MessageBubble, ReplyText } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
+import { t } from '@/shared/lib/t'
 import { getActionButtons } from '../../lib/actionButtons'
 import { getNoteName, getReplyActions, getReplyChanges, type ChatTurn } from '../../lib/chat'
 import { getReplyLinkPieces, isExternalReplyLink, readReplyDestination } from '../../lib/replyLinks'
-import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ turn: ChatTurn; files: readonly VaultFile[]; isArriving?: boolean }>()
@@ -29,6 +29,10 @@ const changes = computed(() =>
     isDeleted,
   })),
 )
+const changeWords = computed(() => ({
+  deleted: t('chat.deleted'),
+  getMore: (count: number) => t('chat.getMore', { count }),
+}))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onFollow(href: string, event: MouseEvent): void {
@@ -58,7 +62,7 @@ function getTitle(path: string): string {
   <ReplyText
     v-else
     :changes="changes"
-    :change-words="WORDS"
+    :change-words="changeWords"
     :note="turn.undo?.note ?? ''"
     :actions="buttons"
     @open="onOpen"

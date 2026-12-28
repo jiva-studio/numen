@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import type { VaultCardsDue } from '../vault/types'
 import { getVaultSummary } from './summary'
-import { VAULTS_WORDS } from './words'
+import { t } from '../../../lib/t'
 
 const vault = (overrides: Partial<VaultCardsDue> = {}): VaultCardsDue => ({
   identity: { vault: '01A', name: 'Roots', path: '/vaults/Roots' },
@@ -20,40 +20,39 @@ const vault = (overrides: Partial<VaultCardsDue> = {}): VaultCardsDue => ({
 
 describe('how many cards a vault has waiting', () => {
   it('is what is due and what is new, together', () => {
-    expect(getVaultSummary(vault(), VAULTS_WORDS)).toStrictEqual({ kind: 'due', due: 5 })
+    expect(getVaultSummary(vault())).toStrictEqual({ kind: 'due', due: 5 })
   })
 
   it('is nought for a vault counted at nothing', () => {
-    expect(
-      getVaultSummary(vault({ totals: { reviewCards: 0, due: 0, new: 0 } }), VAULTS_WORDS),
-    ).toStrictEqual({
+    expect(getVaultSummary(vault({ totals: { reviewCards: 0, due: 0, new: 0 } }))).toStrictEqual({
       kind: 'due',
       due: 0,
     })
   })
 
   it('is on its way for a vault not counted yet', () => {
-    expect(getVaultSummary(vault({ isCounted: false }), VAULTS_WORDS)).toStrictEqual({
+    expect(getVaultSummary(vault({ isCounted: false }))).toStrictEqual({
       kind: 'due',
       due: null,
     })
   })
 
   it('is on its way for a vault the count has not named yet', () => {
-    expect(getVaultSummary(null, VAULTS_WORDS)).toStrictEqual({ kind: 'due', due: null })
+    expect(getVaultSummary(null)).toStrictEqual({ kind: 'due', due: null })
   })
 })
 
 describe('a vault with no number to show', () => {
   it('says it is being read, in the summary own words', () => {
-    expect(
-      getVaultSummary(vault({ isCounted: false, isIndexing: true }), VAULTS_WORDS),
-    ).toStrictEqual({ kind: 'detail', text: VAULTS_WORDS.indexing })
+    expect(getVaultSummary(vault({ isCounted: false, isIndexing: true }))).toStrictEqual({
+      kind: 'detail',
+      text: t('review.indexing'),
+    })
   })
 
   it('says why it could not be read, in the core words', () => {
     expect(
-      getVaultSummary(vault({ isCounted: false, unread: 'the folder has gone' }), VAULTS_WORDS),
+      getVaultSummary(vault({ isCounted: false, unread: 'the folder has gone' })),
     ).toStrictEqual({ kind: 'detail', text: 'the folder has gone' })
   })
 })

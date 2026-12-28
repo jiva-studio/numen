@@ -1,4 +1,4 @@
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 
 export type SubscriptionPhase = 'none' | 'active' | 'grace' | 'readOnly' | 'deleted'
 
@@ -76,17 +76,17 @@ function formatDate(time: string): string {
 }
 
 const getGraceText = (snapshot: SubscriptionSnapshot): string => {
-  const writesEnd = formatDate(snapshot.dates.writesEnd)
+  const date = formatDate(snapshot.dates.writesEnd)
   return snapshot.isInGooglePlay === true
-    ? words.googlePlayPaymentFailedText(writesEnd)
-    : words.paymentFailedText(writesEnd)
+    ? t('payment.failedGooglePlay', { date })
+    : t('payment.failed', { date })
 }
 
 const getReadOnlyText = (snapshot: SubscriptionSnapshot): string => {
-  const deleteAt = formatDate(snapshot.dates.deleteAt)
+  const date = formatDate(snapshot.dates.deleteAt)
   return snapshot.isPaymentFailed === true
-    ? words.readOnlyPaymentFailedText(deleteAt)
-    : words.readOnlyText(deleteAt)
+    ? t('payment.failedReadOnly', { date })
+    : t('payment.readOnly', { date })
 }
 
 const getPhaseView = (
@@ -95,7 +95,7 @@ const getPhaseView = (
 ): SubscriptionView => {
   switch (phase) {
     case 'none':
-      return { badge: '', text: words.noSubscriptionText, tone: 'neutral' }
+      return { badge: '', text: t('subscription.none'), tone: 'neutral' }
     case 'active':
       return { badge: '', text: '', tone: 'positive' }
     case 'grace':
@@ -103,7 +103,7 @@ const getPhaseView = (
     case 'readOnly':
       return { badge: '', text: getReadOnlyText(snapshot), tone: 'warning' }
     case 'deleted':
-      return { badge: '', text: words.deletedText, tone: 'warning' }
+      return { badge: '', text: t('subscription.deleted'), tone: 'warning' }
   }
 }
 
@@ -112,23 +112,25 @@ const getPhaseView = (
  * state; the summary adds the badge of a subscription that does not renew.
  */
 export function getSubscriptionView(snapshot: SubscriptionSnapshot): SubscriptionView {
+  const reason = snapshot.failure ?? ''
   switch (snapshot.status) {
     case 'loading':
-      return { badge: '', text: words.subscriptionLoading, tone: 'neutral' }
+      return { badge: '', text: t('subscription.loading'), tone: 'neutral' }
     case 'unreachable':
       return {
         badge: '',
-        text: words.serverAway,
+        text: t('server.away'),
         tone: 'warning',
       }
     case 'failed':
       return {
         badge: '',
-        text: words.subscriptionNotRead(snapshot.failure ?? ''),
+        text:
+          reason === '' ? t('subscription.notRead') : t('subscription.notReadReason', { reason }),
         tone: 'warning',
       }
     case 'noIdentity':
-      return { badge: '', text: words.noIdentityText, tone: 'neutral' }
+      return { badge: '', text: t('subscription.noIdentity'), tone: 'neutral' }
     case 'ready':
       return snapshot.phase === ''
         ? { badge: '', text: '', tone: 'neutral' }
@@ -155,14 +157,18 @@ export interface Renewal {
  */
 export function getValidity(dates: SubscriptionDates, renewal: Renewal): Validity {
   const date = formatDate(dates.periodEnd)
-  if (renewal.isKeyMember === true) return { label: words.activeUntil, date }
-  if (renewal.isCanceled === true) return { label: words.ends, date: words.endsDate(date) }
-  return { label: words.renews, date }
+  if (renewal.isKeyMember === true) return { label: t('renewal.activeUntil'), date }
+  if (renewal.isCanceled === true) {
+    return { label: t('renewal.ends'), date: t('renewal.endsDate', { date }) }
+  }
+  return { label: t('renewal.renews'), date }
 }
 
 /** The plan row of an ended subscription, such as "Max, $20 / month, billed yearly — ended December 10, 2026". */
-export const getEndedPlanLine = (line: string, dates: SubscriptionDates): string =>
-  words.endedPlan(line, formatDate(dates.periodEnd))
+export const getEndedPlanLine = (plan: string, dates: SubscriptionDates): string => {
+  const date = formatDate(dates.periodEnd)
+  return date === '' ? t('plan.ended', { plan }) : t('plan.endedOn', { plan, date })
+}
 
 /** A plan to show, as the server lists it; the price is for its period. */
 export interface PlanSize {
@@ -186,18 +192,19 @@ const CENTS_IN_UNIT = 100
 const MONTHS_IN_YEAR = 12
 const CURRENCY_SYMBOLS: Readonly<Record<string, string>> = { USD: '$', EUR: '€', GBP: '£' }
 
-const formatFigure = (bytes: number, unit: number): string =>
-  String(Number((bytes / unit).toFixed(1)))
+const roundFigure = (bytes: number, unit: number): number => Number((bytes / unit).toFixed(1))
 
 /**
  * The size in GB, where 1 GB is 2^30 bytes, such as "10 GB" or "1.5 GB"; below 0.05 GB it is in MB, such as
  * "25 MB", and below 1 MB in KB.
  */
 export function formatSize(bytes: number): string {
-  const kilobytes = Number((bytes / BYTES_IN_KB).toFixed(1))
-  if (bytes > 0 && kilobytes < KB_IN_MB) return `${formatFigure(bytes, BYTES_IN_KB)} KB`
-  if (bytes > 0 && bytes < MIN_BYTES_IN_GB) return `${formatFigure(bytes, BYTES_IN_MB)} MB`
-  return `${Number((bytes / BYTES_IN_GB).toFixed(1))} GB`
+  const kilobytes = roundFigure(bytes, BYTES_IN_KB)
+  if (bytes > 0 && kilobytes < KB_IN_MB) return t('size.kilobytes', { size: kilobytes })
+  if (bytes > 0 && bytes < MIN_BYTES_IN_GB) {
+    return t('size.megabytes', { size: roundFigure(bytes, BYTES_IN_MB) })
+  }
+  return t('size.gigabytes', { size: roundFigure(bytes, BYTES_IN_GB) })
 }
 
 function formatPrice(cents: number, currency: string): string {
@@ -239,8 +246,9 @@ export function getPlanLine(plan: PlanSize, isInGooglePlay = false): string {
   const price = formatPrice(getMonthCents(plan), plan.currency)
   const name = getPlanTitle(plan.name)
   if (price === '') return name
-  const billed = plan.period === 'year' ? words.billedYearly : words.billedMonthly
-  return (isInGooglePlay ? [name, billed] : [name, words.pricePerMonth(price), billed]).join(', ')
+  const billed = plan.period === 'year' ? t('plan.billedYearly') : t('plan.billedMonthly')
+  const cost = t('plan.pricePerMonth', { price })
+  return (isInGooglePlay ? [name, billed] : [name, cost, billed]).join(', ')
 }
 
 /**
@@ -258,12 +266,14 @@ export function getSavingText(plans: readonly PlanSize[]): string {
   const least = Math.min(...shares)
   const most = Math.max(...shares)
   if (shares.length === 0 || least <= 0) return ''
-  return least === most ? words.saveShare(most) : words.saveUpToShare(most)
+  return least === most
+    ? t('period.save', { percent: most })
+    : t('period.saveUpTo', { percent: most })
 }
 
 /** The space in use against the quota, such as "2 GB of 100 GB". It may be above the quota. */
 export function getUsageText(usedBytes: number, quotaBytes: number): string {
-  return `${formatSize(usedBytes)} of ${formatSize(quotaBytes)}`
+  return t('storage.usage', { used: formatSize(usedBytes), total: formatSize(quotaBytes) })
 }
 
 /** The share of the quota in use as a whole percent from 0 to 100; 100 where the space in use is above the quota. */
@@ -275,7 +285,7 @@ export function getUsagePercent(usedBytes: number, quotaBytes: number): number {
 /** What a yearly plan charges for its year, such as "billed $96 yearly"; empty for a monthly plan or no price. */
 export function getBilledText(offer: PlanOffer): string {
   return offer.period === 'year' && offer.periodPrice !== ''
-    ? words.billedYearlyPrice(offer.periodPrice)
+    ? t('plan.billedYearlyPrice', { price: offer.periodPrice })
     : ''
 }
 
@@ -286,7 +296,7 @@ export function getBilledText(offer: PlanOffer): string {
 export function getOfferLine(offer: PlanOffer): string {
   return [
     offer.name,
-    offer.price === '' ? '' : words.pricePerMonth(offer.price),
+    offer.price === '' ? '' : t('plan.pricePerMonth', { price: offer.price }),
     getBilledText(offer),
   ]
     .filter((part) => part !== '')
@@ -294,8 +304,8 @@ export function getOfferLine(offer: PlanOffer): string {
 }
 
 /** The plan by its name and its period, such as "Plus yearly". */
-export const getOfferName = (offer: PlanOffer): string =>
-  words.planName(offer.name, offer.period === 'year')
+export const getOfferName = ({ name, period }: PlanOffer): string =>
+  period === 'year' ? t('plan.nameYearly', { name }) : t('plan.nameMonthly', { name })
 
 /** Whether the plans are sold by the month and by the year, so the person chooses the period. */
 export const hasBothPeriods = (offers: readonly PlanOffer[]): boolean =>

@@ -3,6 +3,7 @@
  * Popover body listing the grouped todo sections.
  */
 import { Tooltip, useTooltip } from '@numen/ui'
+import { t } from '../../lib/t'
 import type { TaskGroup } from '../model/useTaskGroups'
 import type { Task } from '../../types'
 import TodosTaskRow from './TodosTaskRow.vue'
@@ -45,7 +46,7 @@ function onTipClose() {
   <div class="todos-status__popover">
     <section v-for="group in groups" :key="group.key" class="todos-status__group">
       <h3 class="todos-status__heading">
-        {{ group.label }}
+        {{ t(`groups.${group.key}`) }}
         <span class="todos-status__total">{{ group.total }}</span>
       </h3>
       <ul class="todos-status__list">

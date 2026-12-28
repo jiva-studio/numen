@@ -1,0 +1,11 @@
+{
+  "files.title": "Файлы",
+  "files.tree": "Файлы хранилища",
+  "files.empty": "В этом хранилище нет файлов",
+  "files.dragged": "{count, plural, one {# файл} few {# файла} many {# файлов} other {# файла}}",
+  "files.notMoved": "Не перемещены, такие имена уже есть: {names}",
+  "file.absent": "Нет на этом устройстве",
+  "file.downloading": "Загружается…",
+  "menu.name": "Действия с файлом",
+  "menu.loading": "Загрузка…"
+}

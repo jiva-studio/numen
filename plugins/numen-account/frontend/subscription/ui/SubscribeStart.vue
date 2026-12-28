@@ -10,7 +10,7 @@ import { ref } from 'vue'
 import { CloudSync } from '@lucide/vue'
 import { EmptyBlock } from '@numen/ui'
 import { START_PICK, type PlanOffer, type PlanPick } from '../lib/subscriptionView'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import BuyPlanDialog from './BuyPlanDialog.vue'
 import LinkKeyDialog from './LinkKeyDialog.vue'
 import type { SubscribeStartProps } from './SubscribeStart.types'
@@ -43,11 +43,11 @@ function onBuy(offer: PlanOffer): void {
 </script>
 
 <template>
-  <EmptyBlock :icon="CloudSync" :title="words.startTitle" :text="words.startText">
+  <EmptyBlock :icon="CloudSync" :title="t('start.title')" :text="t('start.text')">
     <div class="sync-start">
       <div class="sync-start__links">
         <button v-if="canChoosePlan" type="button" class="sync-start__link" @click="onOpenPlans">
-          {{ words.choosePlanTitle }}
+          {{ t('plans.choose') }}
         </button>
         <span v-if="canChoosePlan && canLinkKey" class="sync-start__dot" aria-hidden="true">·</span>
         <button
@@ -56,7 +56,7 @@ function onBuy(offer: PlanOffer): void {
           class="sync-start__link"
           @click="isLinkingKey = true"
         >
-          {{ words.haveKey }}
+          {{ t('key.have') }}
         </button>
       </div>
       <p

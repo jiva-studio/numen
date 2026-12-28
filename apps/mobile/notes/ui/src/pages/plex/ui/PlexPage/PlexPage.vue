@@ -7,8 +7,8 @@
 import { NoticeCard } from '@numen/mobile-ui'
 import type { AnyTabKind } from '@numen/plugin-host'
 import { Spinner } from '@numen/ui'
+import { t } from '@/shared/lib/t'
 import { usePluginTab } from '../../model/usePluginTab'
-import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
@@ -39,7 +39,7 @@ const { state } = usePluginTab(
     <NoticeCard
       v-else
       class="plex__notice"
-      :title="WORDS.empty"
+      :title="t('plex.notLoaded')"
       :text="failure"
       data-testid="plex-empty"
     />

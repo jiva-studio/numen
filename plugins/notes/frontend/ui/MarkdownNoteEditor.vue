@@ -7,7 +7,7 @@ import { Editor } from '../editor'
 import type { EditorHandle } from '@numen/plugin-sdk'
 import { getEditorExtensions, useMarkdownDocument } from '../model/useMarkdownDocument'
 import { Button } from '@numen/ui'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 import type { MarkdownNoteEditorProps } from './MarkdownNoteEditor.types'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -97,14 +97,19 @@ function onOpen(url: string) {
 <template>
   <div class="markdown-note-editor note">
     <div v-if="fileConflict" class="caution" role="alert">
-      <span class="caution__text">{{ WORDS[fileConflict] }}</span>
-      <Button size="small" @click="onKeep">{{ WORDS.makeAgain }}</Button>
-      <Button v-if="hasUnsavedText" size="small" @click="onTake">{{ WORDS.take }}</Button>
+      <span class="caution__text">{{ t('conflict.gone') }}</span>
+      <Button size="small" @click="onKeep">{{ t('conflict.makeAgain') }}</Button>
+      <Button v-if="hasUnsavedText" size="small" @click="onTake">{{ t('conflict.take') }}</Button>
     </div>
     <div v-else-if="displayErrorMessage && !isDismissed" class="caution" role="alert">
       <span class="caution__text">{{ displayErrorMessage }}</span>
-      <Button v-if="hasUnsavedText" size="small" @click="onTake">{{ WORDS.take }}</Button>
-      <button type="button" class="caution__dismiss" :aria-label="WORDS.dismiss" @click="onDismiss">
+      <Button v-if="hasUnsavedText" size="small" @click="onTake">{{ t('conflict.take') }}</Button>
+      <button
+        type="button"
+        class="caution__dismiss"
+        :aria-label="t('banner.dismiss')"
+        @click="onDismiss"
+      >
         &times;
       </button>
     </div>

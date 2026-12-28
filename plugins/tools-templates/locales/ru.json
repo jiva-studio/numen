@@ -1,0 +1,6 @@
+{
+  "name.question": "{title} · Название",
+  "name.refused": "{title} · Название · {refusal}",
+  "name.unavailable": "окно не может запросить название заметки",
+  "list.failed": "не удалось прочитать папку «{folder}»: {reason}"
+}

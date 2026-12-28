@@ -1,7 +1,8 @@
 /** The names of the notes related to a note: which of them a side draws, in which order, and how many. */
 import type { NoteGraph } from '@numen/plugin-sdk'
 import type { NameRelation, NamesSide, RelatedName } from '../types'
-import { WORDS } from '../words'
+import { getNameLabel } from './nameLabel'
+import { t } from './t'
 
 /** The relations a side names, in the order its names stand in. A sibling is never a name. */
 const RELATIONS: Readonly<Record<NamesSide, readonly NameRelation[]>> = {
@@ -19,7 +20,7 @@ export function listNames(
   limit: number,
   isHidden: (path: string) => boolean = () => false,
 ): RelatedName[] {
-  const owner = noteGraph.focus.title || WORDS.untitled
+  const owner = noteGraph.focus.title || t('note.untitled')
   const own = noteGraph.related.filter((item) => !item.relatedTo && !isHidden(item.path))
   const named = new Set<string>()
   return RELATIONS[side]
@@ -37,6 +38,6 @@ export function listNames(
       title: item.title,
       relation,
       ...(item.direction ? { direction: item.direction } : {}),
-      label: WORDS.nameLabel(item.title || WORDS.untitled, owner, relation, item.direction),
+      label: getNameLabel(item.title || t('note.untitled'), owner, relation, item.direction),
     }))
 }

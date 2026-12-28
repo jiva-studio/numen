@@ -1,7 +1,7 @@
 import type { SelectOptionOptions } from '@numen/plugin-sdk'
 import type { RemoteVault, VaultsClient } from '../api/vaults'
 import { formatCloudSize } from '../lib/cloudSize'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 
 export const SEND_AS_NEW = 'send'
 
@@ -61,13 +61,23 @@ export const getSyncChoice = (
   name: string,
   cloud: readonly RemoteVault[],
 ): SelectOptionOptions => ({
-  title: words.syncVaultTitle(name),
+  get title() {
+    return t('sync.title', { name })
+  },
   options: [
     ...cloud.map((one) => ({
       value: one.remoteId,
-      title: words.useCloudVault(one.name, formatCloudSize(one.sizeBytes)),
+      get title() {
+        return t('sync.useCloudVault', { name: one.name, size: formatCloudSize(one.sizeBytes) })
+      },
       icon: 'cloud-download',
     })),
-    { value: SEND_AS_NEW, title: words.sendAsNew, icon: 'cloud-upload' },
+    {
+      value: SEND_AS_NEW,
+      get title() {
+        return t('sync.sendAsNew')
+      },
+      icon: 'cloud-upload',
+    },
   ],
 })

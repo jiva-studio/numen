@@ -18,7 +18,7 @@ import { useAgentConversation, type AgentTabState } from './useAgentConversation
 import { useConversation } from '../thread'
 import AgentTab from '../ui/AgentTab.vue'
 import { createAgentConnections, createHost, failWith, say, type AgentListing } from '../fixtures'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 const FIELDS = [
   { key: 'model', title: 'Model', optionsFrom: 'llm.models', isRequired: false },
@@ -72,12 +72,11 @@ const createChat = async (
       return listOptions(connectionId, field, options)
     },
   })
-  const list = createAgentList(connections.host, WORDS)
+  const list = createAgentList(connections.host)
   await list.reload()
   const choice = useAgentChoice(connections.host, list)
   const conversation = useConversation({
     connections: connections.host,
-    words: WORDS,
     conversation: 'conversation:orchard',
     paint: (draw) => draw(),
     getPreferredRow: choice.getPreferredRow,
@@ -150,7 +149,7 @@ describe('the agents a chat offers', () => {
             : [],
       },
     )
-    const list = createAgentList(host, WORDS)
+    const list = createAgentList(host)
     const listing = list.reload()
     const choice = useAgentChoice(host, list)
     await vi.waitFor(() => expect(answers.size).toBe(2))
@@ -178,7 +177,7 @@ describe('the agents a chat offers', () => {
     const current = row('c-orchard', 'Orchard agent', { model: 'pear-large' })
     const { host } = createAgentConnections({ frames: [] }, { rows: [current], listOptions })
     const connections = { ...host, listRows: async () => [{ ...current }] }
-    const list = createAgentList(connections, WORDS)
+    const list = createAgentList(connections)
     await list.reload()
     const choice = useAgentChoice(connections, list)
     const wrapper = mount(() =>
@@ -226,7 +225,7 @@ describe('the agents a chat offers', () => {
       },
     )
     const connections = { ...host, listRows: async () => [{ ...current }] }
-    const list = createAgentList(connections, WORDS)
+    const list = createAgentList(connections)
     await list.reload()
     const choice = useAgentChoice(connections, list)
     try {
@@ -262,7 +261,7 @@ describe('the agents a chat offers', () => {
         },
       },
     )
-    const list = createAgentList(host, WORDS)
+    const list = createAgentList(host)
     const choice = useAgentChoice(host, list)
     await choice.listChoices()
 
@@ -287,7 +286,7 @@ describe('the agents a chat offers', () => {
     const { choice } = await createChat([row('c-orchard', 'Orchard agent')])
 
     expect(readOptions(choice)).toStrictEqual([
-      `Orchard agent · ${WORDS.defaultModel}`,
+      `Orchard agent · ${t('composer.defaultModel')}`,
       'Orchard agent · Pear Large',
       'Orchard agent · Pear Small',
     ])
@@ -313,7 +312,7 @@ describe('the agents a chat offers', () => {
 
     expect(readOptions(choice)).toStrictEqual([
       'Lantern agent · Meadow / Clover',
-      `Orchard agent · ${WORDS.defaultModel}`,
+      `Orchard agent · ${t('composer.defaultModel')}`,
       'Orchard agent · Pear Large',
       'Orchard agent · Pear Small',
     ])
@@ -343,7 +342,7 @@ describe('the agents a chat offers', () => {
 
   it('are not offered by connections that list no rows', async () => {
     const { host } = createAgentConnections({ frames: [] })
-    const list = createAgentList(host, WORDS)
+    const list = createAgentList(host)
     await list.reload()
     const choice = useAgentChoice(host, list)
 
@@ -417,7 +416,7 @@ describe('the turns of a conversation', () => {
         listOptions,
       },
     )
-    const list = createAgentList(host, WORDS)
+    const list = createAgentList(host)
     await list.reload()
     const first = useAgentChoice(host, list)
     await first.listChoices()
@@ -427,7 +426,6 @@ describe('the turns of a conversation', () => {
     const second = useAgentChoice(host, list)
     const conversation = useConversation({
       connections: host,
-      words: WORDS,
       conversation: 'conversation:meadow',
       paint: (draw) => draw(),
       getPreferredRow: second.getPreferredRow,
@@ -498,14 +496,13 @@ const startWindow = (rows: readonly ConnectionRow[], models = listOptions) => {
     { frames: [say('Twelve.')] },
     { rows, listOptions: models },
   )
-  const list = createAgentList(host, WORDS)
+  const list = createAgentList(host)
   const chats = createAgentKind(
     createHost().host,
     (deps) => {
       const choice = useAgentChoice(host, list)
       const conversation = useConversation({
         connections: host,
-        words: WORDS,
         conversation: `conversation:${calls.length}`,
         paint: (draw) => draw(),
         getPreferredRow: choice.getPreferredRow,
@@ -669,7 +666,7 @@ describe('a model listing that fails', () => {
         },
       },
     )
-    const list = createAgentList(host, WORDS)
+    const list = createAgentList(host)
     const choice = useAgentChoice(host, list)
     await choice.listChoices()
     expect(choice.offered.failedAgentIds.value).toStrictEqual(['c-meadow'])
@@ -699,7 +696,7 @@ describe('a model listing that fails', () => {
           modelResolvers.push(resolve)
         }),
     }
-    const list = createAgentList(host, WORDS)
+    const list = createAgentList(host)
     const choice = useAgentChoice(host, list)
 
     const initial = list.reload()
@@ -730,7 +727,7 @@ describe('a model listing that fails', () => {
         }),
       listRowOptions: () => Promise.resolve([]),
     }
-    const list = createAgentList(host, WORDS)
+    const list = createAgentList(host)
     const choice = useAgentChoice(host, list)
 
     const first = list.reload()

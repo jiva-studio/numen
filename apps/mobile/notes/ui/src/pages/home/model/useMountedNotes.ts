@@ -1,10 +1,9 @@
 import { onBeforeUnmount } from 'vue'
 import { asFailure } from '@numen/result'
 import type { NoteApi } from '@/entities/note'
+import { t } from '@/shared/lib/t'
 
 type NoteText = Pick<NoteApi, 'readNote' | 'writeNote'>
-
-const UNMOUNTED_ERROR = 'The vault of the note is no longer open.'
 
 /**
  * The reads and writes of `notes` while the screen of the vault is mounted. After that each call fails without
@@ -16,8 +15,8 @@ export function useMountedNotes(notes: NoteText): NoteText {
     isMounted = false
   })
   return {
-    readNote: async (path) => (isMounted ? notes.readNote(path) : asFailure(UNMOUNTED_ERROR)),
+    readNote: async (path) => (isMounted ? notes.readNote(path) : asFailure(t('note.vaultClosed'))),
     writeNote: async (path, prose, baseline) =>
-      isMounted ? notes.writeNote(path, prose, baseline) : asFailure(UNMOUNTED_ERROR),
+      isMounted ? notes.writeNote(path, prose, baseline) : asFailure(t('note.vaultClosed')),
   }
 }

@@ -6,13 +6,14 @@ import type {
   PluginInfo,
 } from './pluginInfo'
 import type { PluginReport } from './report'
-import { describePermission, describeSlot, PLUGIN_WORDS as words } from './words'
+import { describePermission } from './describePermission'
+import { t } from './t'
 
 /**
  * A section of the Contributes tab: a section of the manifest, the settings the plugin declares, or
  * the downloads and release artifacts the registry lists.
  */
-export type ContributionSectionKind =
+type ContributionSectionKind =
   PluginContributionKind | 'settings' | 'downloads' | 'artifacts'
 
 /**
@@ -32,6 +33,24 @@ export interface ContributionRow {
 export interface ContributionSection {
   readonly kind: ContributionSectionKind
   readonly rows: readonly ContributionRow[]
+}
+
+// The places of a window its slots put their entries in, as the Contributions tab of the site names them.
+const SLOT_PLACES = [
+  'titleBar',
+  'statusBar',
+  'titleBar.commands',
+  'titleBar.status',
+  'statusBar.left',
+  'statusBar.right',
+  'tabStrip.context',
+  'palette.searchResult',
+  'palette.note',
+] as const
+
+const describeSlot = (slot: string): string => {
+  const place = SLOT_PLACES.find((one) => one === slot)
+  return place === undefined ? slot : t(`slot.${place}`)
 }
 
 const listSlotRows = (
@@ -88,12 +107,12 @@ const PLATFORM_NAMES = new Map([
   ['darwin', 'macOS'],
   ['windows', 'Windows'],
   ['linux', 'Linux'],
-  ['any', 'Any platform'],
 ])
 
 const getPlatformName = (platform: string): string => {
   const [system = platform, arch] = platform.split('/')
-  const name = PLATFORM_NAMES.get(system) ?? system
+  const name =
+    system === 'any' ? t('downloads.anyPlatform') : (PLATFORM_NAMES.get(system) ?? system)
   return arch ? `${name} ${arch}` : name
 }
 
@@ -115,7 +134,7 @@ const listDownloadRows = (report: PluginReport): ContributionRow[] =>
       .map((file) =>
         [
           getPlatformName(file.platform),
-          file.size === null ? words.sizeUnknown : formatSize(file.size),
+          file.size === null ? t('downloads.sizeUnknown') : formatSize(file.size),
         ].join(' '),
       )
       .join(', '),

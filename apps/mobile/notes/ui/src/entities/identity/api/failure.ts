@@ -2,28 +2,37 @@
 import type { IdentityFailure } from '@numen/core-client'
 import { asFailure, type Result } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
-import { WORDS } from '../words'
+import { t, type TextKey } from '@/shared/lib/t'
 
-const FAILURE_TEXTS: Readonly<Partial<Record<IdentityFailure['error'], string>>> = {
-  invalidWords: WORDS.invalidWords,
-  identityExists: WORDS.identityExists,
-  keyStoreFailed: WORDS.keyStoreFailed,
-  noKeptWords: WORDS.noKeptWords,
-  linkTextInvalid: WORDS.linkTextInvalid,
-  linkActive: WORDS.linkActive,
-  lastDevice: WORDS.lastDevice,
-  revokeRaced: WORDS.revokeRaced,
-  notAllowedThisDevice: WORDS.notAllowedThisDevice,
+const FAILURE_TEXTS: Readonly<Partial<Record<IdentityFailure['error'], TextKey>>> = {
+  invalidWords: 'identity.failures.invalidWords',
+  identityExists: 'identity.failures.identityExists',
+  keyStoreFailed: 'identity.failures.keyStoreFailed',
+  noKeptWords: 'identity.failures.noKeptWords',
+  linkTextInvalid: 'identity.failures.linkTextInvalid',
+  linkActive: 'identity.failures.linkActive',
+  lastDevice: 'identity.failures.lastDevice',
+  revokeRaced: 'identity.failures.revokeRaced',
+  notAllowedThisDevice: 'identity.failures.notAllowedThisDevice',
 }
 
-const FAILURE_CLAUSES: Readonly<Partial<Record<IdentityFailure['error'], string>>> = WORDS.clauses
+const FAILURE_CLAUSES: Readonly<Partial<Record<IdentityFailure['error'], TextKey>>> = {
+  keyStoreFailed: 'identity.clauses.keyStoreFailed',
+  lastDevice: 'identity.clauses.lastDevice',
+  revokeRaced: 'identity.clauses.revokeRaced',
+  unknownDevice: 'identity.clauses.unknownDevice',
+}
 
-export const describeFailure = (failure: IdentityFailure): string =>
-  FAILURE_TEXTS[failure.error] ?? failure.message
+export function describeFailure(failure: IdentityFailure): string {
+  const key = FAILURE_TEXTS[failure.error]
+  return key ? t(key) : failure.message
+}
 
 /** Why an action was refused, short enough to stand under the title of a failed action. */
-export const formatFailureClause = (failure: IdentityFailure): string =>
-  FAILURE_CLAUSES[failure.error] ?? describeFailure(failure)
+export function formatFailureClause(failure: IdentityFailure): string {
+  const key = FAILURE_CLAUSES[failure.error]
+  return key ? t(key) : describeFailure(failure)
+}
 
 export async function runCall<T>(
   call: () => Promise<Result<T, string>>,

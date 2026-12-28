@@ -7,7 +7,7 @@ import { computed, useId } from 'vue'
 import { ArrowLeft, ArrowRight, Minus, Trash2 } from '@lucide/vue'
 import { Tooltip, useTooltip } from '@numen/ui'
 import type { LinkDirection } from '../model/connectionDraft'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
@@ -28,12 +28,15 @@ const emit = defineEmits<{
 const tip = useTooltip()
 const labelFieldId = useId()
 const directionWords = computed(() => {
-  const getDirectionName = (direction: LinkDirection) =>
-    words.direction[direction](props.firstTitle, props.secondTitle)
-  return words.directionButton(
-    getDirectionName(props.direction),
-    getDirectionName(props.nextDirection),
-  )
+  const getDirectionName = (direction: LinkDirection) => {
+    if (direction === 'none') return t('direction.none')
+    const title = direction === 'forward' ? props.secondTitle : props.firstTitle
+    return t('direction.arrow', { title })
+  }
+  return t('direction.button', {
+    now: getDirectionName(props.direction),
+    next: getDirectionName(props.nextDirection),
+  })
 })
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -78,13 +81,13 @@ function onInputKeyDown(event: KeyboardEvent) {
       <Minus v-else class="plex-link-row__icon plex-link-popover__icon" />
     </button>
 
-    <label :for="labelFieldId" class="sr-only">{{ words.linkDescription }}</label>
+    <label :for="labelFieldId" class="sr-only">{{ t('link.description') }}</label>
     <input
       :id="labelFieldId"
       :value="props.label"
       type="text"
       class="plex-link-row__input plex-link-popover__input"
-      :placeholder="words.linkDescriptionPlaceholder"
+      :placeholder="t('link.descriptionPlaceholder')"
       @input="onInput"
       @keydown="onInputKeyDown"
     />
@@ -92,10 +95,10 @@ function onInputKeyDown(event: KeyboardEvent) {
     <button
       type="button"
       class="plex-link-row__delete-btn plex-link-popover__delete-btn"
-      :aria-label="words.removeLink"
-      @mouseenter="tip.open($event, words.removeLink)"
+      :aria-label="t('link.remove')"
+      @mouseenter="tip.open($event, t('link.remove'))"
       @mouseleave="tip.close"
-      @focus="tip.open($event, words.removeLink)"
+      @focus="tip.open($event, t('link.remove'))"
       @blur="tip.close"
       @click="emit('remove')"
     >

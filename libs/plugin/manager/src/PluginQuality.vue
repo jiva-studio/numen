@@ -12,7 +12,7 @@ import PluginTestTable from './PluginTestTable.vue'
 import type { PluginProvenance } from './plugins'
 import { getBuildProvenance, getDependencyNote, getTestRows } from './quality'
 import type { PluginReport } from './report'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -27,7 +27,7 @@ const vulnerabilities = computed(() => props.report.dependencies?.vulnerabilitie
 </script>
 
 <template>
-  <IslandCard v-if="props.report.checks.length > 0" :title="words.checks">
+  <IslandCard v-if="props.report.checks.length > 0" :title="t('checks.title')">
     <ul class="plugin-quality__rows">
       <PluginCheckRow
         v-for="check in props.report.checks"
@@ -38,14 +38,14 @@ const vulnerabilities = computed(() => props.report.dependencies?.vulnerabilitie
     </ul>
   </IslandCard>
 
-  <IslandCard v-if="props.report.quality" :title="words.tests">
+  <IslandCard v-if="props.report.quality" :title="t('tests.title')">
     <template v-if="props.report.quality.isReportedByAuthor" #aside>
-      {{ words.testsByAuthor }}
+      {{ t('tests.byAuthor') }}
     </template>
     <PluginTestTable :rows="testRows" />
   </IslandCard>
 
-  <IslandCard v-if="dependencies" :title="words.dependencies">
+  <IslandCard v-if="dependencies" :title="t('dependencies.title')">
     <ul class="plugin-quality__rows">
       <li
         v-for="one in dependencies.packages"
@@ -58,7 +58,7 @@ const vulnerabilities = computed(() => props.report.dependencies?.vulnerabilitie
     </ul>
   </IslandCard>
 
-  <IslandCard v-if="vulnerabilities.length > 0" :title="words.vulnerabilities">
+  <IslandCard v-if="vulnerabilities.length > 0" :title="t('vulnerabilities.title')">
     <ul class="plugin-quality__rows">
       <li
         v-for="one in vulnerabilities"

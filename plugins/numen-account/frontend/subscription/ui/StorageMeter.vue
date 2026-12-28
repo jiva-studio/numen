@@ -2,7 +2,7 @@
 /**
  * Storage usage progress bar and formatted usage text.
  */
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{
@@ -17,7 +17,7 @@ defineProps<{
     <div
       role="progressbar"
       class="subscription__meter-bar"
-      :aria-label="words.usagePercentName"
+      :aria-label="t('storage.used')"
       aria-valuemin="0"
       aria-valuemax="100"
       :aria-valuenow="usedPercent"

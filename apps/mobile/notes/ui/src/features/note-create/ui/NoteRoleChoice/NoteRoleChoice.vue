@@ -3,11 +3,11 @@
  * A card above the bar that asks what the new note called `title` is to the note in focus: its parent, its child or
  * a jump, emitted as `choose`. The first choice takes the focus once the card is drawn.
  */
-import { onMounted, useTemplateRef } from 'vue'
+import { computed, onMounted, useTemplateRef } from 'vue'
 import { ArrowDown, ArrowLeft, ArrowUp } from '@lucide/vue'
 import { ListRow } from '@numen/mobile-ui'
 import type { NoteRole } from '@/entities/note'
-import { WORDS } from '../../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{ title: string }>()
@@ -16,11 +16,14 @@ defineProps<{ title: string }>()
 const emit = defineEmits<{ choose: [role: NoteRole] }>()
 
 /* --------------------------------- State ---------------------------------- */
-const ROLES = [
-  { role: 'parent', icon: ArrowUp, label: WORDS.asParent },
-  { role: 'child', icon: ArrowDown, label: WORDS.asChild },
-  { role: 'jump', icon: ArrowLeft, label: WORDS.asJump },
-] as const
+const roles = computed(
+  () =>
+    [
+      { role: 'parent', icon: ArrowUp, label: t('noteCreate.asParent') },
+      { role: 'child', icon: ArrowDown, label: t('noteCreate.asChild') },
+      { role: 'jump', icon: ArrowLeft, label: t('noteCreate.asJump') },
+    ] as const,
+)
 
 const card = useTemplateRef<HTMLElement>('card')
 
@@ -39,10 +42,10 @@ function onChoose(role: NoteRole): void {
   <section
     ref="card"
     class="note-role-choice card-numen"
-    :aria-label="`${WORDS.newNote} “${title}”`"
+    :aria-label="t('noteCreate.newNote', { title })"
   >
     <ListRow
-      v-for="one in ROLES"
+      v-for="one in roles"
       :key="one.role"
       :title="one.label"
       :icon="one.icon"

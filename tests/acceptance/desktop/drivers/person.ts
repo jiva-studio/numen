@@ -7,6 +7,7 @@
 import type { Page, ViewportSize } from 'playwright/test'
 import { AgentDriver } from './agent.js'
 import { ApplicationDriver } from './application.js'
+import { type ApplicationLog, Applications } from './applications.js'
 import { CommandDriver } from './command.js'
 import { ConnectionsDriver } from './connections.js'
 import { DeckDriver } from './deck.js'
@@ -74,9 +75,11 @@ export class Person {
   readonly sharing: SharingDriver
   readonly notices: NoticeDriver
   readonly scenario: Scenario
+  private readonly applications = new Applications()
 
   constructor(page: Page, viewport: ViewportSize | null, recording?: Recording, isLive = false) {
     this.scenario = new Scenario(page, viewport, recording, isLive)
+    this.applications.add('server', this.scenario)
     this.application = new ApplicationDriver(this.scenario)
     this.tab = new TabDriver(this.scenario)
     this.note = new NoteDriver(this.scenario)
@@ -107,7 +110,7 @@ export class Person {
     this.accounts = new AccountDriver(this.scenario, this.settings, this.identity)
     this.sync = new SyncDriver(this.scenario, this.identity)
     this.syncVaults = new SyncVaultsDriver(this.scenario, this.settings, this.application)
-    this.readers = new SharedReaderDriver({ first: this.scenario, viewport, sync: this.sync })
+    this.readers = new SharedReaderDriver({ first: this.scenario, viewport, sync: this.sync, applications: this.applications })
     this.sharing = new SharingDriver(this.scenario, new ShareDriver(this.scenario, this.fileTree, this.application, this.settings), this.readers, this.identity)
     this.computers = new ComputerDriver(this.scenario, viewport, {
       identity: this.identity,
@@ -115,6 +118,7 @@ export class Person {
       sync: this.sync,
       vaults: this.syncVaults,
       devices: new DevicesDriver(this.scenario, this.settings),
+      applications: this.applications,
     })
     this.notices = new NoticeDriver(this.computers, this.sharing, this.readers)
     this.files = new SyncedFilesDriver(this.computers, this.sync)
@@ -127,12 +131,9 @@ export class Person {
     if (this.scenario.isOpen && settings.some((one) => one.name === 'latest release')) await this.window.askFeedAgain()
   }
 
-  /** Returns the log of the application of the person and, after it, the logs of the other computers. */
-  readServerLog(): string | undefined {
-    const others = this.computers.readLogs()
-    const own = this.scenario.readServerLog()
-    if (others === '') return own
-    return `${own ?? ''}\n${others}`
+  /** Returns the logs of every application the scenario started. */
+  readServerLogs(): ApplicationLog[] {
+    return this.applications.readLogs()
   }
 
   /** Leaves the vault as the scenario found it; a scenario with a world of its own removes the world and its server. */

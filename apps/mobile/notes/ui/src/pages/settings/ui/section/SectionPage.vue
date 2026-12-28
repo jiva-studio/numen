@@ -17,10 +17,10 @@ import type { SettingValue } from '@/entities/plugin-settings'
 import { DICTATION_LANGUAGES } from '@/features/dictation'
 import { SearchSettings } from '@/features/search-settings'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
+import { t } from '@/shared/lib/t'
 import type { SettingsApis } from '../../model/settingsApis'
 import type { SettingsScreenState } from '../../model/useSettingsScreen'
 import type { Section } from '../../lib/settings'
-import { WORDS } from '../../words'
 import AccountPage from '../account/AccountPage.vue'
 import ThemeBlock from '../appearance/ThemeBlock.vue'
 import SubscriptionPage from '../subscription/SubscriptionPage.vue'
@@ -58,14 +58,14 @@ const shownProblems = computed(() =>
   problems.shown.value.filter((one) => one.section === props.section.id),
 )
 const hasNoIdentity = computed(() => props.apis.state.identity.current.value === null)
-const languages = [
-  { id: 'auto', text: WORDS.automatic },
-  ...DICTATION_LANGUAGES.map(([id, text]) => ({ id, text })),
-]
-const transitions = [
-  { id: 'standard', text: WORDS.standard },
-  { id: 'simple', text: WORDS.simple },
-]
+const languages = computed(() => [
+  { id: 'auto', text: t('settings.automatic') },
+  ...DICTATION_LANGUAGES.map((id) => ({ id, text: t(`dictation.languages.${id}`) })),
+])
+const transitions = computed(() => [
+  { id: 'standard', text: t('settings.appearance.standard') },
+  { id: 'simple', text: t('settings.appearance.simple') },
+])
 
 /* -------------------------------- Handlers -------------------------------- */
 function onLeaveAccount(): void {
@@ -92,7 +92,7 @@ function onWrite(name: string, value: SettingValue): void {
     class="section-page__problem"
     :item="problem"
     :detail="problem.detail"
-    :close-label="WORDS.dismiss"
+    :close-label="t('settings.dismiss')"
     :is-static="!problem.page"
     @open="emit('open-problem', problem.id)"
     @dismiss="problems.dismiss(problem.id)"
@@ -134,9 +134,9 @@ function onWrite(name: string, value: SettingValue): void {
     <template v-else-if="block === 'tabTransition'">
       <SettingsGroup>
         <ValueRow
-          :title="WORDS.tabTransition"
-          :detail="WORDS.tabTransitionDetail"
-          :value="tabTransition.isSimple.value ? WORDS.simple : WORDS.standard"
+          :title="t('settings.appearance.tabTransition')"
+          :detail="t('settings.appearance.tabTransitionDetail')"
+          :value="tabTransition.isSimple.value ? t('settings.appearance.simple') : t('settings.appearance.standard')"
           data-testid="tab-transition"
           @open="isTransitionOpen = true"
         />
@@ -161,7 +161,7 @@ function onWrite(name: string, value: SettingValue): void {
     <template v-else-if="block === 'dictationLanguage'">
       <SearchableChoices
         :model-value="language.language.value"
-        :label="WORDS.findLanguage"
+        :label="t('settings.dictation.findLanguage')"
         :items="languages"
         data-testid="dictation-settings"
         @update:model-value="onChooseLanguage"
@@ -190,11 +190,11 @@ function onWrite(name: string, value: SettingValue): void {
 
   <ActionSheet
     v-model:open="isTransitionOpen"
-    :title="WORDS.tabTransition"
-    :detail="WORDS.tabTransitionDetail"
+    :title="t('settings.appearance.tabTransition')"
+    :detail="t('settings.appearance.tabTransitionDetail')"
     :items="transitions"
     :current="tabTransition.isSimple.value ? 'simple' : 'standard'"
-    :cancel-label="WORDS.cancel"
+    :cancel-label="t('settings.cancel')"
     @act="onChooseTransition"
   />
 </template>

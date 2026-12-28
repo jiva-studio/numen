@@ -12,7 +12,14 @@ import {
   type Mark,
 } from '../../lib/label'
 import { getBacklogRun } from '../../lib/plot'
-import { WORDS as words } from '../../lib/words'
+import {
+  formatBuys,
+  formatGoalCost,
+  formatGoalValue,
+  formatLearnedCounts,
+  formatMaterial,
+  getMarkName,
+} from '../../lib/formatPreset'
 
 interface CalloutOptions {
   curve: Curve
@@ -26,7 +33,7 @@ function createCalloutData(options: CalloutOptions) {
   const point = curve.at[place]
   if (!curve.isHonest || !position || !point) return null
   const backlog = getBacklogRun(curve, place)
-  const lines = words.buys(curve.goal, {
+  const lines = formatBuys(curve.goal, {
     value,
     reviews: point.reviews,
     minutes: point.minutes,
@@ -46,7 +53,7 @@ function createMarks(goal: Goal, knob: Position | null, suggested: Position | nu
     out.push({
       key: 'suggested',
       at: suggested,
-      text: words.markName(goal),
+      text: getMarkName(goal),
     })
   }
   return out
@@ -58,12 +65,12 @@ function useCurveBounds(
   lastIndex: ComputedRef<number>,
 ) {
   const atLeast = computed(() =>
-    props.place === 0 ? '' : words.formatGoalValue(props.curve.goal, grid.value[0] ?? 0),
+    props.place === 0 ? '' : formatGoalValue(props.curve.goal, grid.value[0] ?? 0),
   )
   const atMost = computed(() =>
     props.place === lastIndex.value
       ? ''
-      : words.formatGoalValue(props.curve.goal, grid.value[lastIndex.value] ?? 0),
+      : formatGoalValue(props.curve.goal, grid.value[lastIndex.value] ?? 0),
   )
   const least = computed(() => grid.value[0] ?? 0)
   const most = computed(() => grid.value[lastIndex.value] ?? 0)
@@ -101,16 +108,16 @@ export function useCurveAnnotations(
         // Stryker disable next-line LogicalOperator: Null coalescing preserves box bounding rect when present.
         calloutBox: callout.value?.box ?? null,
       },
-      (value: number) => words.formatGoalCost(props.curve.goal, value),
+      (value: number) => formatGoalCost(props.curve.goal, value),
     ),
   )
 
   const knobStyle = computed(() => getKnobValueStyle(plot.knob.value))
-  const atKnob = computed(() => words.formatGoalValue(props.curve.goal, plot.pinnedValue.value))
-  const counts = computed(() => (props.material ? words.material(props.material) : []))
+  const atKnob = computed(() => formatGoalValue(props.curve.goal, plot.pinnedValue.value))
+  const counts = computed(() => (props.material ? formatMaterial(props.material) : []))
   const learning = computed(() => {
     const point = props.curve.at[props.place]
-    return point ? words.learning(point.learns, point.learned, props.curve.cards) : []
+    return point ? formatLearnedCounts(point.learns, point.learned, props.curve.cards) : []
   })
 
   const grid = computed(() => props.curve.grid)

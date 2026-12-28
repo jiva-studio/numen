@@ -2,10 +2,12 @@
  * How the times of a running plugin are written for a person: a duration in its two largest units,
  * and the count of running plugins.
  */
-import { WORDS as words } from '../words'
+import { t } from './t'
 
 /** The mark in front of the count in the title bar. */
 export const MARK = '◈'
+
+export const NO_VALUE = '–'
 
 const SECOND = 1_000
 const MINUTE = 60 * SECOND
@@ -20,12 +22,13 @@ const pad = (value: number) => String(value).padStart(2, '0')
  */
 export function formatDuration(ms: number): string {
   const total = Math.max(0, Math.floor(ms / SECOND)) * SECOND
-  if (total < MINUTE) return `${total / SECOND}s`
-  if (total < HOUR)
-    return `${Math.floor(total / MINUTE)}m ${pad(Math.floor((total % MINUTE) / SECOND))}s`
-  if (total < DAY)
-    return `${Math.floor(total / HOUR)}h ${pad(Math.floor((total % HOUR) / MINUTE))}m`
-  return `${Math.floor(total / DAY)}d ${pad(Math.floor((total % DAY) / HOUR))}h`
+  const seconds = Math.floor((total % MINUTE) / SECOND)
+  const minutes = Math.floor((total % HOUR) / MINUTE)
+  const hours = Math.floor((total % DAY) / HOUR)
+  if (total < MINUTE) return t('duration.seconds', { seconds })
+  if (total < HOUR) return t('duration.minutes', { minutes, seconds: pad(seconds) })
+  if (total < DAY) return t('duration.hours', { hours, minutes: pad(minutes) })
+  return t('duration.days', { days: Math.floor(total / DAY), hours: pad(hours) })
 }
 
 /** A whole number with the thousands separator of the locale; the locale of the window when none. */
@@ -35,6 +38,6 @@ export function formatCount(value: number, locale?: string): string {
 
 /** The tooltip and the accessible name of the title bar item: how many plugins run. */
 export function formatSummary(count: number, locale?: string): string {
-  if (count === 0) return words.none
-  return `${formatCount(count, locale)} ${count === 1 ? words.pluginRunning : words.pluginsRunning}`
+  if (count === 0) return t('plugins.none')
+  return t('plugins.count', { count, shown: formatCount(count, locale) })
 }

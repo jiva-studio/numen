@@ -116,10 +116,7 @@ describe('openMicrophone', () => {
 
     const result = await openMicrophone({ complete: vi.fn(), fail: vi.fn() })
 
-    expect(result).toStrictEqual({
-      ok: false,
-      error: 'Microphone recording is unavailable in this window',
-    })
+    expect(!result.ok && result.error()).toBe('Microphone recording is unavailable in this window')
   })
 
   it('fails when MediaRecorder is unavailable', async () => {
@@ -128,10 +125,7 @@ describe('openMicrophone', () => {
 
     const result = await openMicrophone({ complete: vi.fn(), fail: vi.fn() })
 
-    expect(result).toStrictEqual({
-      ok: false,
-      error: 'Microphone recording is unavailable in this window',
-    })
+    expect(!result.ok && result.error()).toBe('Microphone recording is unavailable in this window')
   })
 
   it('fails without requesting media when no recording format is supported', async () => {
@@ -139,10 +133,7 @@ describe('openMicrophone', () => {
 
     const result = await openMicrophone({ complete: vi.fn(), fail: vi.fn() })
 
-    expect(result).toStrictEqual({
-      ok: false,
-      error: 'No supported audio recording format is available',
-    })
+    expect(!result.ok && result.error()).toBe('No supported audio recording format is available')
     expect(env.getUserMedia).not.toHaveBeenCalled()
   })
 
@@ -238,7 +229,7 @@ describe('openMicrophone', () => {
     await env.getRecorder().onstop?.()
 
     expect(complete).not.toHaveBeenCalled()
-    expect(fail).toHaveBeenCalledWith('The microphone captured no audio')
+    expect(fail.mock.lastCall?.[0]()).toBe('The microphone captured no audio')
   })
 
   it('releases resources and fails on recorder error without invoking onstop', async () => {
@@ -253,7 +244,7 @@ describe('openMicrophone', () => {
     expect(env.getRecorder().onstop).toBeNull()
     expect(env.stopTrack).toHaveBeenCalledOnce()
     expect(env.closeContext).toHaveBeenCalledOnce()
-    expect(fail).toHaveBeenCalledWith('Microphone recording failed')
+    expect(fail.mock.lastCall?.[0]()).toBe('Microphone recording failed')
     expect(complete).not.toHaveBeenCalled()
   })
 
@@ -297,7 +288,7 @@ describe('openMicrophone', () => {
     await Promise.resolve()
     await Promise.resolve()
 
-    expect(fail).toHaveBeenCalledWith('Numen is not responding; retrying')
+    expect(fail.mock.lastCall?.[0]()).toBe('Numen is not responding; retrying')
     expect(env.closeContext).toHaveBeenCalledOnce()
   })
 
@@ -306,7 +297,7 @@ describe('openMicrophone', () => {
 
     const result = await openMicrophone({ complete: vi.fn(), fail: vi.fn() })
 
-    expect(result).toStrictEqual({ ok: false, error: 'Numen is not responding; retrying' })
+    expect(!result.ok && result.error()).toBe('Numen is not responding; retrying')
   })
 
   it('releases the stream when MediaRecorder construction throws before AudioContext exists', async () => {
@@ -314,7 +305,7 @@ describe('openMicrophone', () => {
 
     const result = await openMicrophone({ complete: vi.fn(), fail: vi.fn() })
 
-    expect(result).toStrictEqual({ ok: false, error: 'Numen is not responding; retrying' })
+    expect(!result.ok && result.error()).toBe('Numen is not responding; retrying')
     expect(env.stopTrack).toHaveBeenCalledOnce()
   })
 })

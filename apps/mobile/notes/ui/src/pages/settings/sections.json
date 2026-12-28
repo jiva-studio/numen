@@ -2,36 +2,36 @@
   "sections": [
     {
       "id": "account",
-      "title": "Account",
-      "detail": "Your identity",
+      "title": "settings.sections.account.title",
+      "detail": "settings.sections.account.detail",
       "blocks": ["account"]
     },
     {
       "id": "subscription",
-      "title": "Subscription",
-      "detail": "Your plan",
+      "title": "settings.sections.subscription.title",
+      "detail": "settings.sections.subscription.detail",
       "blocks": ["subscription"]
     },
     {
       "id": "appearance",
-      "title": "Appearance",
-      "detail": "Theme and tab transition",
+      "title": "settings.sections.appearance.title",
+      "detail": "settings.sections.appearance.detail",
       "blocks": ["theme", "tabTransition"]
     },
     {
       "id": "plex",
-      "title": "Plex",
-      "detail": "How the graph shows notes",
+      "title": "settings.sections.plex.title",
+      "detail": "settings.sections.plex.detail",
       "groups": [
         {
           "settings": [
             {
               "setting": "md.numen.views.plex.graph/references",
               "options": [
-                { "value": "off", "title": "Off", "detail": "No linked notes" },
-                { "value": "outgoing", "title": "Outgoing", "detail": "Notes this note links to" },
-                { "value": "incoming", "title": "Incoming", "detail": "Notes that link to this note" },
-                { "value": "both", "title": "Both", "detail": "Both directions" }
+                { "value": "off", "title": "settings.plex.references.off.title", "detail": "settings.plex.references.off.detail" },
+                { "value": "outgoing", "title": "settings.plex.references.outgoing.title", "detail": "settings.plex.references.outgoing.detail" },
+                { "value": "incoming", "title": "settings.plex.references.incoming.title", "detail": "settings.plex.references.incoming.detail" },
+                { "value": "both", "title": "settings.plex.references.both.title", "detail": "settings.plex.references.both.detail" }
               ]
             },
             { "setting": "md.numen.views.plex.graph/activateCreated" },
@@ -41,8 +41,8 @@
               "editor": "options",
               "preview": "plex",
               "options": [
-                { "value": true, "title": "On" },
-                { "value": false, "title": "Off" }
+                { "value": true, "title": "settings.plex.pills.on" },
+                { "value": false, "title": "settings.plex.pills.off" }
               ]
             },
             { "setting": "md.numen.views.plex.graph/alignToGrid" },
@@ -50,20 +50,20 @@
               "setting": "md.numen.views.plex.graph/lineThickness",
               "preview": "plex",
               "options": [
-                { "value": 1, "title": "Thin" },
-                { "value": 2, "title": "Medium" },
-                { "value": 3, "title": "Thick" },
-                { "value": 4, "title": "Heavy" }
+                { "value": 1, "title": "settings.plex.lineThickness.thin" },
+                { "value": 2, "title": "settings.plex.lineThickness.medium" },
+                { "value": 3, "title": "settings.plex.lineThickness.thick" },
+                { "value": 4, "title": "settings.plex.lineThickness.heavy" }
               ]
             },
             {
               "setting": "md.numen.views.plex.graph/animationLength",
               "preview": "plex",
               "options": [
-                { "value": 0, "title": "Off" },
-                { "value": 200, "title": "Fast" },
-                { "value": 420, "title": "Normal" },
-                { "value": 800, "title": "Slow" }
+                { "value": 0, "title": "settings.plex.animation.off" },
+                { "value": 200, "title": "settings.plex.animation.fast" },
+                { "value": 420, "title": "settings.plex.animation.normal" },
+                { "value": 800, "title": "settings.plex.animation.slow" }
               ]
             }
           ]
@@ -72,8 +72,8 @@
     },
     {
       "id": "sync",
-      "title": "Sync",
-      "detail": "Vaults in the cloud",
+      "title": "settings.sections.sync.title",
+      "detail": "settings.sections.sync.detail",
       "blocks": ["sync"],
       "groups": [
         {
@@ -97,24 +97,24 @@
     },
     {
       "id": "search",
-      "title": "Search",
-      "detail": "Finding notes by meaning",
+      "title": "settings.sections.search.title",
+      "detail": "settings.sections.search.detail",
       "blocks": ["search"],
       "groups": [
         {
           "settings": [
             {
               "setting": "md.numen.engines.embeddings/minChunkLength",
-              "title": "Smallest piece",
-              "detail": "Shorter text is not indexed by meaning",
+              "title": "settings.search.minChunkLength.title",
+              "detail": "settings.search.minChunkLength.detail",
               "unit": "characters",
               "editor": "options",
               "options": [20, 40, 80, 160]
             },
             {
               "setting": "md.numen.engines.embeddings/chunkTokens",
-              "title": "Chunk size",
-              "detail": "The longest piece of a note with one vector",
+              "title": "settings.search.chunkTokens.title",
+              "detail": "settings.search.chunkTokens.detail",
               "unit": "tokens",
               "editor": "options",
               "options": [128, 256, 512, 1024]
@@ -125,8 +125,8 @@
     },
     {
       "id": "chat-history",
-      "title": "Chats",
-      "detail": "Indexing and history",
+      "title": "settings.sections.chats.title",
+      "detail": "settings.sections.chats.detail",
       "groups": [
         {
           "settings": [
@@ -138,8 +138,8 @@
     },
     {
       "id": "agent",
-      "title": "Numen Agent",
-      "detail": "How the agent answers",
+      "title": "settings.sections.agent.title",
+      "detail": "settings.sections.agent.detail",
       "groups": [
         {
           "settings": [
@@ -155,8 +155,8 @@
     },
     {
       "id": "dictation",
-      "title": "Dictation",
-      "detail": "The language you speak",
+      "title": "settings.sections.dictation.title",
+      "detail": "settings.sections.dictation.detail",
       "blocks": ["dictationLanguage"]
     }
   ]

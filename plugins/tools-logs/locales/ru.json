@@ -1,0 +1,18 @@
+{
+  "logs.title": "Журнал",
+  "logs.empty": "Нет записей, подходящих под фильтр.",
+  "logs.loading": "Загрузка записей…",
+  "logs.unavailable": "Журнал приложения недоступен в этом окне.",
+  "filter.levels": "Показывать уровни",
+  "filter.placeholder": "Фильтр по сообщению…",
+  "filter.search": "Поиск по сообщениям",
+  "level.debug": "Отладка",
+  "level.info": "Информация",
+  "level.warning": "Предупреждения",
+  "level.error": "Ошибки",
+  "entry.level.debug": "отладка",
+  "entry.level.info": "информация",
+  "entry.level.warning": "предупреждение",
+  "entry.level.error": "ошибка",
+  "entry.noProperties": "Нет свойств"
+}

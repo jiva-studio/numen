@@ -8,20 +8,17 @@
 import { computed, ref } from 'vue'
 import { Pause, Play } from '@lucide/vue'
 import { formatClock } from '../lib/duration'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = withDefaults(
-  defineProps<{
-    at: number
-    length: number
-    isPlaying: boolean
-    label?: string
-    play?: string
-    pause?: string
-  }>(),
-  { label: words.recording, play: words.play, pause: words.pause },
-)
+const props = defineProps<{
+  at: number
+  length: number
+  isPlaying: boolean
+  label?: string
+  play?: string
+  pause?: string
+}>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
@@ -31,6 +28,10 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
+const action = computed(() =>
+  props.isPlaying ? (props.pause ?? t('media.pause')) : (props.play ?? t('media.play')),
+)
+
 /** The duration is at least the furthest position reached. */
 const runs = computed(() => Math.max(props.length, props.at, 0))
 
@@ -55,11 +56,11 @@ function onSeekChange() {
 </script>
 
 <template>
-  <div class="player" role="group" :aria-label="props.label">
+  <div class="player" role="group" :aria-label="props.label ?? t('media.theRecording')">
     <button
       type="button"
       class="player__sound"
-      :aria-label="props.isPlaying ? props.pause : props.play"
+      :aria-label="action"
       :aria-pressed="props.isPlaying ? 'true' : 'false'"
       @click="props.isPlaying ? emit('pause') : emit('play')"
     >
@@ -77,7 +78,7 @@ function onSeekChange() {
       :disabled="runs === 0"
       step="1000"
       :value="position"
-      :aria-label="props.label"
+      :aria-label="props.label ?? t('media.theRecording')"
       :aria-valuetext="formatClock(position)"
       @input="onSeekInput"
       @change="onSeekChange"

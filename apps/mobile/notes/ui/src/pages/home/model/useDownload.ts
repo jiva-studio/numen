@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { getFileTitle, type FileApi } from '@/entities/file'
 import { formatCallClause } from '@/shared/api/errors'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
-import { FAILURE_WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /**
  * Downloads a file that is not on the phone before it opens, and removes the download of one. One download runs at
@@ -21,10 +21,10 @@ export function useDownload(
     downloading.value = path
     try {
       const answer = await api.fetchFile(path)
-      if (!answer.ok) reportFailed(FAILURE_WORDS.notDownloaded(getFileTitle(path)), answer.error)
+      if (!answer.ok) reportFailed(t('home.notDownloaded', { title: getFileTitle(path) }), answer.error)
       return answer.ok
     } catch (why) {
-      reportFailed(FAILURE_WORDS.notDownloaded(getFileTitle(path)), formatCallClause(why))
+      reportFailed(t('home.notDownloaded', { title: getFileTitle(path) }), formatCallClause(why))
       return false
     } finally {
       downloading.value = ''
@@ -35,10 +35,10 @@ export function useDownload(
   async function drop(path: string): Promise<boolean> {
     try {
       const answer = await api.dropDownload(path)
-      if (!answer.ok) reportFailed(FAILURE_WORDS.downloadNotRemoved(getFileTitle(path)), answer.error)
+      if (!answer.ok) reportFailed(t('home.downloadNotRemoved', { title: getFileTitle(path) }), answer.error)
       return answer.ok
     } catch (why) {
-      reportFailed(FAILURE_WORDS.downloadNotRemoved(getFileTitle(path)), formatCallClause(why))
+      reportFailed(t('home.downloadNotRemoved', { title: getFileTitle(path) }), formatCallClause(why))
       return false
     }
   }

@@ -16,7 +16,6 @@ import {
   createScriptedIdentityRpc,
   type IdentityAnswer,
 } from '@/shared/testing/identityWire'
-import { WORDS } from '../words'
 import { useDeviceLink } from './useDeviceLink'
 
 const settle = async (): Promise<void> => {
@@ -129,7 +128,7 @@ describe('useDeviceLink on the phone that has the identity', () => {
 
     expect(decideLink.mock.calls.map(([sent]) => sent.approve)).toStrictEqual([false])
     expect(link.link.value?.phase).toBe('failed')
-    expect(link.problem.value).toBe(WORDS.reason('declined'))
+    expect(link.problem.value).toBe('The new device was declined.')
   })
 
   it('cancels the link and says the account server is unavailable when the channel does not come in 15 seconds', async () => {
@@ -140,7 +139,7 @@ describe('useDeviceLink on the phone that has the identity', () => {
     expect(cancelLink).not.toHaveBeenCalled()
     await reads.read()
 
-    expect(link.problem.value).toBe(WORDS.stalled)
+    expect(link.problem.value).toBe('The account server is unavailable. Try again later.')
     expect(link.link.value).toBeUndefined()
     expect(cancelLink).toHaveBeenCalledTimes(1)
   })

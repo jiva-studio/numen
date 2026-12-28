@@ -10,7 +10,7 @@
 import { useBacklogPlot } from '../../../model/useBacklogPlot'
 import { BACKLOG_PLOT_HEIGHT, PLOT_WIDTH } from '../../../lib/plot'
 import type { Curve } from '../../../../lib/presets'
-import { WORDS as words } from '../../../lib/words'
+import { t } from '../../../../lib/t'
 import { BacklogChart } from './backlog-chart'
 import '../curve-slider.css'
 
@@ -30,7 +30,7 @@ const boxStyle = { aspectRatio: `${PLOT_WIDTH} / ${BACKLOG_PLOT_HEIGHT}` }
   <div class="curve-slider__frame">
     <div class="curve-slider__axis">
       <p class="curve-slider__name curve-slider__name--y" data-control="name" data-axis="y">
-        {{ words.backlogY }}
+        {{ t('preset.cardsOverdue') }}
       </p>
     </div>
 
@@ -58,7 +58,7 @@ const boxStyle = { aspectRatio: `${PLOT_WIDTH} / ${BACKLOG_PLOT_HEIGHT}` }
     </p>
 
     <p class="curve-slider__name curve-slider__name--x" data-control="name" data-axis="x">
-      {{ words.backlogX }}
+      {{ t('preset.daysFromToday') }}
     </p>
   </div>
 </template>

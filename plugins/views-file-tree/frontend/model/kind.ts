@@ -9,7 +9,7 @@ import type { TabKindRegistration, VaultChangeEvent } from '@numen/plugin-sdk'
 import { useFilesTab } from './useFilesTab'
 import { ROOT } from './useFileTree'
 import { createFilesTabDeps, type FileTreeHost } from './tabDeps'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import type { FilesTabState, FileTree } from '../types'
 
 /** The word the files tab is filed under, and its identity: one to a window. */
@@ -30,7 +30,9 @@ export function createFilesKind(
   const kind: TabKindRegistration<FilesTabState> = {
     kind: FILES,
     component,
-    title: words.files,
+    get title() {
+      return t('files.title')
+    },
     icon: FolderTree,
     isTool: true,
     placement: { pane: 'aside', order: 1 },
@@ -53,7 +55,7 @@ export function createFilesKind(
       )
       return state
     },
-    getTitle: () => words.files,
+    getTitle: () => t('files.title'),
     onClose: (state, id) => {
       state.rowEnd.stop()
       state.list.close()

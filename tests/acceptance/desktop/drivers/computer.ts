@@ -4,6 +4,7 @@
  */
 import { expect, type ViewportSize } from 'playwright/test'
 import { ApplicationDriver } from './application.js'
+import type { Applications } from './applications.js'
 import { TabStrip } from './components/TabStrip.js'
 import { isConflictCopy } from './conflict-copies.js'
 import { DevicesDriver } from './devices.js'
@@ -49,6 +50,7 @@ interface FirstComputer {
   readonly sync: SyncDriver
   readonly vaults: SyncVaultsDriver
   readonly devices: DevicesDriver
+  readonly applications: Applications
 }
 
 interface SecondComputer {
@@ -88,7 +90,7 @@ export class ComputerDriver {
   }
 
   private async ensureSecond(): Promise<SecondComputer> {
-    this.second ??= await this.startComputer(SECOND_VAULT, this.getGivenComputer('second'))
+    this.second ??= await this.startComputer('second computer', SECOND_VAULT, this.getGivenComputer('second'))
     return this.second
   }
 
@@ -102,8 +104,9 @@ export class ComputerDriver {
     identity.give('first', await sync.makeAccount(plan))
   }
 
-  private async startComputer(vault: string, identity?: IdentityComputer): Promise<SecondComputer> {
+  private async startComputer(name: string, vault: string, identity?: IdentityComputer): Promise<SecondComputer> {
     const scenario = new Scenario(this.first.page, this.viewport)
+    this.owner.applications.add(name, scenario)
     scenario.createVault(vault)
     this.owner.sync.setPlugin(scenario)
     const application = new ApplicationDriver(scenario)
@@ -136,7 +139,7 @@ export class ComputerDriver {
    * as a person does: a restore that finds the identity on the server chooses Numen Sync, which keys given at the start do not.
    */
   async restoreIdentity(): Promise<void> {
-    this.second ??= await this.startComputer(SECOND_VAULT)
+    this.second ??= await this.startComputer('second computer', SECOND_VAULT)
     await this.restoreWords(this.second)
   }
 
@@ -160,7 +163,7 @@ export class ComputerDriver {
   }
 
   private async startChecker(synced: string): Promise<SecondComputer> {
-    const started = await this.startComputer(CHECK_VAULT, this.getGivenComputer('third'))
+    const started = await this.startComputer('checker', CHECK_VAULT, this.getGivenComputer('third'))
     await this.restoreWords(started)
     await started.vaults.connectExisting(CHECK_VAULT, synced)
     return started
@@ -426,19 +429,6 @@ export class ComputerDriver {
 
   async expectNotConnected(computer: ComputerName, vault: string): Promise<void> {
     await this.getVaults(computer).expectNotConnected(vault)
-  }
-
-  /** Returns the logs of the applications of the second computer and of the checker, each under its name. */
-  readLogs(): string {
-    const logs = [
-      ['second computer', this.second],
-      ['checker', this.checker],
-    ] as const
-    return logs
-      .map(([name, computer]) => [name, computer?.scenario.readServerLog()] as const)
-      .filter(([, log]) => log !== undefined)
-      .map(([name, log]) => `=== ${name}\n${log}`)
-      .join('\n')
   }
 
   /** Ends the second computer: its window, its application and its folders. */

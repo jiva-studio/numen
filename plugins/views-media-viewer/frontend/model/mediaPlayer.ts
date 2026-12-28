@@ -6,8 +6,8 @@
  * One recording plays at a time: starting a recording replaces the one playing.
  */
 import { doc } from '@numen/ui'
-import { readonly, ref, type Ref } from 'vue'
-import { WORDS } from '../words'
+import { computed, readonly, ref, type Ref } from 'vue'
+import { t } from '../lib/t'
 import type { MediaFactory } from './mediaFactory'
 
 // The codes a MediaError carries, under the names the standard gives them. A
@@ -19,12 +19,14 @@ const MEDIA_ERR_SRC_NOT_SUPPORTED = 4
 /** The readyState at which the element has read the metadata. */
 const HAVE_METADATA = 1
 
-/** Display text for each media error code. */
-const FAILED: Record<number, string> = {
-  [MEDIA_ERR_ABORTED]: WORDS.stopped,
-  [MEDIA_ERR_NETWORK]: WORDS.unreached,
-  [MEDIA_ERR_DECODE]: WORDS.undecoded,
-  [MEDIA_ERR_SRC_NOT_SUPPORTED]: WORDS.unwanted,
+type TextKey = Parameters<typeof t>[0]
+
+/** The key of the text for each media error code. */
+const FAILED: Record<number, TextKey> = {
+  [MEDIA_ERR_ABORTED]: 'media.loadingStopped',
+  [MEDIA_ERR_NETWORK]: 'media.unreadable',
+  [MEDIA_ERR_DECODE]: 'media.formatUnsupported',
+  [MEDIA_ERR_SRC_NOT_SUPPORTED]: 'media.typeUnsupported',
 }
 
 /** The events after which the element may know a length it did not know before, besides play, timeupdate and seeked. */
@@ -143,7 +145,7 @@ function bindAudioListeners(
     position: Ref<number>
     duration: Ref<number>
     isPlaying: Ref<boolean>
-    error: Ref<string>
+    failure: Ref<TextKey | ''>
   },
 ) {
   audio.preload = 'metadata'
@@ -165,7 +167,7 @@ function bindAudioListeners(
     state.isPlaying.value = false
   })
   audio.addEventListener('error', () => {
-    state.error.value = FAILED[audio.error?.code ?? 0] ?? WORDS.unreadable
+    state.failure.value = FAILED[audio.error?.code ?? 0] ?? 'media.playFailed'
   })
 }
 
@@ -225,7 +227,7 @@ export function createMediaPlayer(create: MediaFactory = createVideoElement): Pl
   const position = ref(0)
   const duration = ref(0)
   const isPlaying = ref(false)
-  const error = ref('')
+  const failure = ref<TextKey | ''>('')
 
   let element: HTMLMediaElement | null = null
   /** The hidden holder the element is kept in while no tab shows it, made when first needed. */
@@ -246,11 +248,11 @@ export function createMediaPlayer(create: MediaFactory = createVideoElement): Pl
       audio = create()
     } catch {
       // An element that cannot be created plays nothing and sets an error.
-      error.value = WORDS.unreadable
+      failure.value = 'media.playFailed'
       return null
     }
     element = audio
-    bindAudioListeners(audio, { position, duration, isPlaying, error })
+    bindAudioListeners(audio, { position, duration, isPlaying, failure })
     return audio
   }
 
@@ -264,7 +266,7 @@ export function createMediaPlayer(create: MediaFactory = createVideoElement): Pl
     position.value = 0
     duration.value = 0
     isPlaying.value = false
-    error.value = ''
+    failure.value = ''
     return audio
   }
 
@@ -274,7 +276,7 @@ export function createMediaPlayer(create: MediaFactory = createVideoElement): Pl
       position: readonly(position),
       duration: readonly(duration),
       isPlaying: readonly(isPlaying),
-      error: readonly(error),
+      error: computed(() => failure.value && t(failure.value)),
     },
 
     load: (url) => {
@@ -290,7 +292,7 @@ export function createMediaPlayer(create: MediaFactory = createVideoElement): Pl
         // rejection is a play request with no effect and fires no `error` event, so the
         // error is set here.
         if ((thrown as { name?: string } | null)?.name === 'AbortError') return
-        if (error.value === '') error.value = WORDS.unreadable
+        if (failure.value === '') failure.value = 'media.playFailed'
       })
     },
 

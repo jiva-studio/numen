@@ -15,7 +15,7 @@ import { createChapter, type Chapter } from '../book/fixtures/book'
 import { countBytes } from '../book/lib/bytes'
 import { HIGHLIGHT } from '../book/model/highlight'
 import type { useBookTab } from '../model/useBookTab'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import type { Book, Books, TextRange } from '../types'
 
 type BookTabState = ReturnType<typeof useBookTab>
@@ -249,9 +249,9 @@ export const PlaceSavedAfterTheFocusMoves: Story = {
 const openContents = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement)
   await userEvent.click(
-    await canvas.findByRole('button', { name: words.showContents }, { timeout: LAYOUT_TIMEOUT }),
+    await canvas.findByRole('button', { name: t('contents.show') }, { timeout: LAYOUT_TIMEOUT }),
   )
-  return await canvas.findByRole('group', { name: words.contents })
+  return await canvas.findByRole('group', { name: t('contents.name') })
 }
 
 const findHeading = (canvasElement: HTMLElement, name: string) =>
@@ -276,13 +276,14 @@ export const ContentsShownAndHiddenWithEscape: Story = {
       frames[0]!.querySelector(':scope > input[role="combobox"]:first-child'),
     ).not.toBeNull()
     await expect(getOptionTexts(contents)).toHaveLength(BOOK.parts.length)
-    await expect(canvas.getByRole('button', { name: words.hideContents })).toBeVisible()
+    await expect(canvas.getByRole('button', { name: t('contents.hide') })).toBeVisible()
 
     await userEvent.keyboard('{Escape}')
     await waitFor(
-      async () => await expect(canvas.queryByRole('group', { name: words.contents })).toBeNull(),
+      async () =>
+        await expect(canvas.queryByRole('group', { name: t('contents.name') })).toBeNull(),
     )
-    await expect(canvas.getByRole('button', { name: words.showContents })).toBeVisible()
+    await expect(canvas.getByRole('button', { name: t('contents.show') })).toBeVisible()
   },
 }
 
@@ -298,7 +299,8 @@ export const ChapterChosenInTheContents: Story = {
     await userEvent.click(within(contents).getAllByRole('option').at(-1)!)
 
     await waitFor(
-      async () => await expect(canvas.queryByRole('group', { name: words.contents })).toBeNull(),
+      async () =>
+        await expect(canvas.queryByRole('group', { name: t('contents.name') })).toBeNull(),
     )
     await findHeading(canvasElement, THIRD_HEADING)
   },
@@ -312,14 +314,18 @@ export const ChapterFoundByWordsTyped: Story = {
     const canvas = within(canvasElement)
     const contents = await openContents(canvasElement)
 
-    await userEvent.type(within(contents).getByRole('combobox', { name: words.find }), 'crossing')
+    await userEvent.type(
+      within(contents).getByRole('combobox', { name: t('contents.find') }),
+      'crossing',
+    )
     await waitFor(
       async () => await expect(getOptionTexts(contents)).toStrictEqual(['Dvitīya: the crossing']),
     )
     await userEvent.keyboard('{Enter}')
 
     await waitFor(
-      async () => await expect(canvas.queryByRole('group', { name: words.contents })).toBeNull(),
+      async () =>
+        await expect(canvas.queryByRole('group', { name: t('contents.name') })).toBeNull(),
     )
     await findHeading(canvasElement, 'Dvitīya: the crossing')
   },

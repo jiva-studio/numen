@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { DeckTabState } from '../../../lib/tabs'
 import type { DeckProblem } from '../../../types'
-import { WORDS as words } from '../../../words'
+import { t } from '../../../lib/t'
 import { CARDS, getCardName, openDeck, settle } from '../../fixtures/deckTab'
 import { DECK } from './kind'
 
@@ -302,7 +302,7 @@ describe('a deck the vault could not be reached for', () => {
   it('says the vault could not be reached, where the read reached nothing', async () => {
     const { tab } = await openDeck({ isUnreachable: true })
 
-    expect(tab.data.errorMessage.value).toBe(words.unreachable)
+    expect(tab.data.errorMessage.value).toBe(t('file.unreachable'))
   })
 
   it('says the file could not be written, where that is what failed', async () => {
@@ -311,6 +311,6 @@ describe('a deck the vault could not be reached for', () => {
     tab.actions.addCard('Animal', [{ field: 'Name', text: 'Vicuña' }], null)
     await decks.store.flushPending(decks.store.getOpenIds()[0] ?? '')
 
-    expect(tab.data.errorMessage.value).toBe(words.notSaved)
+    expect(tab.data.errorMessage.value).toBe(t('file.notSaved'))
   })
 })

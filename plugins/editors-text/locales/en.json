@@ -1,0 +1,18 @@
+{
+  "editor.title": "Text Editor",
+  "editor.name": "Text",
+  "conflict.gone": "Saving paused: the file was removed from the vault. Your text is kept.",
+  "conflict.makeAgain": "Recreate it",
+  "conflict.take": "Use disk version",
+  "failure.notFound": "The file is not in the vault.",
+  "failure.notANote": "This file cannot be opened as text.",
+  "failure.notText": "This file is not a text file.",
+  "failure.tooLarge": "This file is too large for the editor.",
+  "failure.bodyUnwritable": "The text was not saved.",
+  "failure.unreadable": "The file could not be read.",
+  "failure.alreadyExists": "The text was not saved: a file is in the way of its folder.",
+  "failure.invalidName": "The text was not saved: the name of the file is not allowed.",
+  "failure.unreachable": "Numen is not responding; the text was not saved.",
+  "failure.readOnly": "This vault is read only; the text was not saved.",
+  "failure.changed": "Saving paused: the file changed on disk."
+}

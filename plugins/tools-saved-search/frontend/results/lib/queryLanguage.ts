@@ -7,7 +7,7 @@ import { HighlightStyle, StreamLanguage, type StringStream } from '@codemirror/l
 import type { Diagnostic } from '@codemirror/lint'
 import type { Text } from '@codemirror/state'
 import { tags as t } from '@lezer/highlight'
-import { WORDS as words } from '../../words'
+import { t as translate } from '../../lib/t'
 
 /**
  * A function, a variable or a stage of the catalog, or a method of a text; kind is "function",
@@ -126,10 +126,15 @@ export interface QueryCompletion extends Completion {
   readonly entry: QueryFunction
 }
 
-const TEXT_METHODS: readonly QueryFunction[] = words.textMethods.map((method) => ({
-  ...method,
-  kind: 'method',
-}))
+const listTextMethods = (): readonly QueryFunction[] => [
+  {
+    name: 'startsWith',
+    kind: 'method',
+    summary: translate('query.startsWith'),
+    description: translate('query.startsWithHint'),
+    example: 'path.startsWith("books/")',
+  },
+]
 
 const getDotEntries = (
   functions: readonly QueryFunction[],
@@ -137,7 +142,7 @@ const getDotEntries = (
 ): readonly QueryFunction[] => {
   const name = /([A-Za-z_]\w*)\s*$/.exec(before)?.[1]
   const isAfterVariable = functions.some((fn) => fn.kind === 'variable' && fn.name === name)
-  if (isAfterVariable || /["']\s*$/.test(before)) return TEXT_METHODS
+  if (isAfterVariable || /["']\s*$/.test(before)) return listTextMethods()
   return functions.filter((fn) => fn.kind === 'stage')
 }
 

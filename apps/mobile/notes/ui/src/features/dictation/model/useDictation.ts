@@ -1,8 +1,8 @@
 import { computed, onScopeDispose, ref, shallowRef, type Ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
+import { t } from '@/shared/lib/t'
 import type { DictationApi } from '../api/dictation'
 import type { DictationLanguage } from '../lib/language'
-import { WORDS } from '../words'
 import {
   applyRecordingFrame,
   createRecordingSession,
@@ -42,7 +42,7 @@ export function useDictation(
 
   function fail(session: RecordingSession, reason: string): void {
     if (active !== session) {
-      if (latest === session && reason === WORDS.microphoneDenied) error.value = reason
+      if (latest === session && reason === t('dictation.microphoneDenied')) error.value = reason
       return
     }
     session.interim = ''
@@ -91,7 +91,7 @@ export function useDictation(
   const level = useMicrophone(getApi, {
     isRecording,
     getSourceId: () => active?.sourceId,
-    onError: (reason) => active && fail(active, reason || WORDS.microphoneFailed),
+    onError: (reason) => active && fail(active, reason || t('dictation.microphoneFailed')),
   })
   onScopeDispose(() => {
     latest = undefined

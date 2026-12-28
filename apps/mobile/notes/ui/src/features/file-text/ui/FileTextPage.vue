@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { t } from '@/shared/lib/t'
 import type { FileTextState } from '../model/useFileText'
-import { WORDS } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{
@@ -16,14 +16,14 @@ const emit = defineEmits<{ transcribe: [] }>()
   <article class="file-text-page" data-testid="file-text-page">
     <h1 class="file-text-page__title">{{ title }}</h1>
     <p v-if="state.kind === 'text'" class="file-text-page__prose">
-      {{ state.text || WORDS.noSpeech }}
+      {{ state.text || t('fileText.noSpeech') }}
     </p>
-    <p v-else-if="state.kind === 'loading'" role="status">{{ WORDS.loading }}</p>
-    <p v-else-if="state.kind === 'pending'" role="status">{{ WORDS.pending }}</p>
+    <p v-else-if="state.kind === 'loading'" role="status">{{ t('fileText.loading') }}</p>
+    <p v-else-if="state.kind === 'pending'" role="status">{{ t('fileText.pending') }}</p>
     <template v-else>
       <p v-if="state.kind === 'error'" role="alert">{{ state.message }}</p>
       <button class="file-text-page__action" type="button" @click="emit('transcribe')">
-        {{ WORDS.transcribe }}
+        {{ t('fileText.transcribe') }}
       </button>
     </template>
   </article>

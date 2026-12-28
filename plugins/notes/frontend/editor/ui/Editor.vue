@@ -8,7 +8,7 @@
  * markup characters are shown.
  */
 import { useId, useTemplateRef } from 'vue'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import { useEditor } from '../model/editor'
 import type { EditorProps } from './Editor.types'
 
@@ -16,9 +16,7 @@ import type { EditorProps } from './Editor.types'
 const props = withDefaults(defineProps<EditorProps>(), {
   isLive: true,
   isReadonly: false,
-  placeholder: words.editorPlaceholder,
-  name: words.editorName,
-  keys: words.editorKeys,
+  placeholder: () => t('editor.placeholder'),
   change: null,
   extensions: () => [],
   isSoftWrap: true,
@@ -76,7 +74,7 @@ const editor = useEditor({
   <div ref="host" class="editor numen text-ink h-full min-h-0 overflow-auto font-sans text-base">
     <!-- Read out as the keyboard arrives, which is the one moment a person
          needs to know how to get away again. -->
-    <span :id="keysId" class="sr-only">{{ keys }}</span>
+    <span :id="keysId" class="sr-only">{{ keys ?? t('editor.keys') }}</span>
   </div>
 </template>
 

@@ -5,7 +5,7 @@
 import { useTemplateRef } from 'vue'
 import { Search, X } from '@lucide/vue'
 import { Tooltip, useTooltip } from '@numen/ui'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const query = defineModel<string>({ default: '' })
@@ -28,16 +28,16 @@ function onClear(): void {
       ref="input"
       v-model="query"
       type="search"
-      :placeholder="words.searchPlugins"
+      :placeholder="t('search.placeholder')"
       class="plugin-search__input"
-      :aria-label="words.searchPluginsLabel"
+      :aria-label="t('search.label')"
       @keydown.esc="onClear"
     />
     <button
       v-if="query !== ''"
       type="button"
       class="plugin-search__clear"
-      :aria-label="words.clearSearch"
+      :aria-label="t('search.clear')"
       :aria-describedby="clearTip.describedBy.value"
       @mouseenter="clearTip.open"
       @mouseleave="clearTip.close"
@@ -49,7 +49,7 @@ function onClear(): void {
     </button>
     <Teleport to="body">
       <Tooltip v-if="clearTip.at.value && query !== ''" :id="clearTip.id" :at="clearTip.at.value">
-        {{ words.clearSearch }}
+        {{ t('search.clear') }}
       </Tooltip>
     </Teleport>
   </span>

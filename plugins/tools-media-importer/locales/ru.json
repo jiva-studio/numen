@@ -1,0 +1,8 @@
+{
+  "media.video": "Видео",
+  "media.audio": "Аудио",
+  "error.unreadable": "Не удалось прочитать ссылку",
+  "error.notALink": "В этой заметке нет веб-адреса",
+  "error.notCreated": "Не удалось создать заметку для: {links}",
+  "error.noVault": "Нет открытого хранилища"
+}

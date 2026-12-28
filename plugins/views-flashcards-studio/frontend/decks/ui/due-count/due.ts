@@ -1,3 +1,5 @@
+import { t } from '../../../lib/t'
+
 /**
  * The words the pill saying how many cards are due is drawn with. No DOM, no
  * measurement, no clock.
@@ -10,6 +12,8 @@ export interface DueWords {
 }
 
 export const DUE_WORDS: DueWords = {
-  formatDue: (due) => `${due} to review`,
-  counting: 'still being counted',
+  formatDue: (due) => t('decks.due', { due }),
+  get counting() {
+    return t('decks.counting')
+  },
 }

@@ -7,7 +7,7 @@ import {
   createMockPluginContext,
 } from '@numen/plugin-sdk/testing'
 import { activate, SYNC_VIEW } from './index'
-import { WORDS } from './words'
+import { t } from './lib/t'
 import { NO_TRANSFER } from './testing/vaultFixture'
 
 interface Server {
@@ -142,7 +142,7 @@ describe('the sync plugin frontend', () => {
 
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(wrapper.find('.sync-badge__label').text()).toBe(WORDS.syncedLabel)
+    expect(wrapper.find('.sync-badge__label').text()).toBe(t('badge.synced'))
   })
 
   it('shows nothing in the title bar when the device has no identity', async () => {
@@ -173,7 +173,7 @@ describe('the sync plugin frontend', () => {
     server.hasIdentity = false
     await vi.advanceTimersByTimeAsync(60_000)
 
-    expect(wrapper.find('.sync-badge__label').text()).toBe(WORDS.syncedLabel)
+    expect(wrapper.find('.sync-badge__label').text()).toBe(t('badge.synced'))
   })
 })
 
@@ -193,7 +193,7 @@ describe('the title bar while the window shows a vault that does not sync', () =
     const { context, wrapper } = setupWithVault({ hasIdentity: true })
     await vi.advanceTimersByTimeAsync(0)
 
-    expect(wrapper.get('.sync-indicator__trigger').text()).toBe(WORDS.notSyncing)
+    expect(wrapper.get('.sync-indicator__trigger').text()).toBe(t('status.notSyncing'))
     expect(wrapper.find('.sync-badge').exists()).toBe(false)
     context.dispose()
   })
@@ -210,7 +210,7 @@ describe('the title bar while the window shows a vault that does not sync', () =
 
     expect(server.connected).toStrictEqual([NOTES.id])
     expect(wrapper.find('.unsynced-vault').exists()).toBe(false)
-    expect(wrapper.get('.sync-badge__label').text()).toBe(WORDS.syncedLabel)
+    expect(wrapper.get('.sync-badge__label').text()).toBe(t('badge.synced'))
     context.dispose()
   })
 
@@ -234,7 +234,7 @@ describe('the title bar while the window shows a vault that does not sync', () =
     ])
     expect(server.connected).toBeUndefined()
     expect(notices.getShown()).toStrictEqual([])
-    expect(wrapper.get('.sync-indicator__trigger').text()).toBe(WORDS.notSyncing)
+    expect(wrapper.get('.sync-indicator__trigger').text()).toBe(t('status.notSyncing'))
     context.dispose()
   })
 
@@ -275,7 +275,7 @@ describe('the Sync tab of the plugin settings on a device with no identity', () 
   it('says so in the card shares and opens the page "Identity and licenses" from its button', async () => {
     const { context, host, wrapper } = await mountCard('shares')
 
-    expect(wrapper.get('.empty-block__title').text()).toBe(WORDS.noIdentity)
+    expect(wrapper.get('.empty-block__title').text()).toBe(t('identity.none'))
     const button = wrapper.findAll('button').find((one) => one.text() === 'Create identity')
     await button?.trigger('click')
 

@@ -4,7 +4,7 @@ import type { PlayBillingFailure } from '../api/playBilling'
  * Why a purchase or a restore gave no subscription: a failure of Google Play, a call Numen Account did not complete, a
  * paid purchase that waits for the account server, or a Google account without a subscription to restore.
  */
-export type PurchaseNoticeReason =
+type PurchaseNoticeReason =
   PlayBillingFailure | 'serverFailed' | 'unconfirmed' | 'noSubscriptionFound'
 
 /** `message` is the text of Numen Account, given with `serverFailed`. */

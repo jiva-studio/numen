@@ -1,0 +1,15 @@
+{
+  "status.idle": "Нет задач",
+  "status.progress": "{done} из {total}",
+  "status.noneRunning": "Нет выполняющихся задач",
+  "status.failed": "{count, plural, one {# задача с ошибкой} few {# задачи с ошибкой} many {# задач с ошибкой} other {# задачи с ошибкой}}",
+  "status.done": "Выполнено задач: {done} из {total}",
+  "status.doneAndFailed": "Выполнено задач: {done} из {total}, с ошибкой: {failed}",
+  "tasks.title": "Фоновые задачи",
+  "tasks.empty": "Нет активных фоновых задач",
+  "tasks.close": "Закрыть",
+  "task.cancel": "Отменить задачу",
+  "task.cancelling": "Отменяется",
+  "task.retry": "Повторить задачу",
+  "task.dismiss": "Скрыть"
+}

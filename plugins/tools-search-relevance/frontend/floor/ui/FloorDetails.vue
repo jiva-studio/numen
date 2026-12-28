@@ -9,7 +9,8 @@ import type { FloorState } from '../model/types'
 import { formatFloor, formatNoise, getCalibrationNote, getSourceLabel } from '../model/present'
 import FloorHistogram from './FloorHistogram.vue'
 import FloorProbe from './FloorProbe.vue'
-import { SLIDER_MAX, SLIDER_MIN, SLIDER_STEP, WORDS } from '../lib/words'
+import { t } from '../../lib/t'
+import { SLIDER_MAX, SLIDER_MIN, SLIDER_STEP } from '../lib/slider'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -23,10 +24,10 @@ const { actionError, isCalibrating } = props.floor.progress
 const { probeResult, probeError, isProbing } = props.floor.probing
 const { calibrate, setMode, setManualFloor, probe, reportFailure } = props.floor.actions
 
-const choices = [
-  { id: 'auto', text: WORDS.modeAuto },
-  { id: 'manual', text: WORDS.modeManual },
-]
+const choices = computed(() => [
+  { id: 'auto', text: t('mode.auto') },
+  { id: 'manual', text: t('mode.manual') },
+])
 const mode = computed(() => (isManual.value ? 'manual' : 'auto'))
 const shownFloor = computed(() => formatFloor(props.state.floor))
 const sourceLabel = computed(() => getSourceLabel(props.state.source))
@@ -59,7 +60,7 @@ function onCheck(query: string): void {
 <template>
   <div class="flex flex-col gap-3">
     <div class="flex items-center justify-between gap-3">
-      <span id="floor-mode-label" class="text-ink text-base">{{ WORDS.modeLabel }}</span>
+      <span id="floor-mode-label" class="text-ink text-base">{{ t('mode.label') }}</span>
       <SegmentedControl
         :model-value="mode"
         :choices="choices"
@@ -70,7 +71,7 @@ function onCheck(query: string): void {
     </div>
 
     <div class="flex items-center justify-between gap-3">
-      <span class="text-ink text-base">{{ WORDS.thresholdLabel }}</span>
+      <span class="text-ink text-base">{{ t('threshold.label') }}</span>
       <span class="flex items-center gap-3">
         <span class="text-ink text-base tabular-nums" data-testid="floor-value">
           {{ shownFloor }}
@@ -81,19 +82,19 @@ function onCheck(query: string): void {
           data-testid="floor-recalculate"
           @click="onRecalculate"
         >
-          {{ isCalibrating ? WORDS.recalculating : WORDS.recalculate }}
+          {{ isCalibrating ? t('threshold.recalculating') : t('threshold.recalculate') }}
         </Button>
       </span>
     </div>
 
     <div class="flex items-center justify-between gap-3">
-      <span class="text-ink text-base">{{ WORDS.sourceLabel }}</span>
+      <span class="text-ink text-base">{{ t('source.label') }}</span>
       <span class="text-hushed text-base" data-testid="floor-source">{{ sourceLabel }}</span>
     </div>
 
     <div class="flex flex-col gap-1">
       <div class="flex items-center justify-between gap-3">
-        <span class="text-ink text-base">{{ WORDS.noiseLabel }}</span>
+        <span class="text-ink text-base">{{ t('noise.label') }}</span>
         <span
           v-if="state.calibration !== undefined"
           class="text-hushed text-small"
@@ -102,7 +103,7 @@ function onCheck(query: string): void {
           {{ formatNoise(state.calibration) }}
         </span>
         <span v-else class="text-hushed text-small" data-testid="floor-noise">
-          {{ WORDS.noiseNone }}
+          {{ t('noise.none') }}
         </span>
       </div>
       <FloorHistogram
@@ -120,7 +121,7 @@ function onCheck(query: string): void {
           :min="SLIDER_MIN"
           :max="SLIDER_MAX"
           :step="SLIDER_STEP"
-          :aria-label="WORDS.sliderLabel"
+          :aria-label="t('threshold.slider')"
           @update:model-value="onChangeSlider"
         />
         <span
@@ -130,7 +131,7 @@ function onCheck(query: string): void {
           data-testid="floor-automatic-marker"
         />
       </div>
-      <p class="text-small text-hushed">{{ WORDS.sliderHint }}</p>
+      <p class="text-small text-hushed">{{ t('threshold.sliderHint') }}</p>
     </div>
 
     <p
@@ -139,11 +140,11 @@ function onCheck(query: string): void {
       role="alert"
       data-testid="floor-action-error"
     >
-      {{ WORDS.actionFailed }} {{ actionError }}
+      {{ t('panel.actionFailed') }} {{ actionError }}
     </p>
 
     <div class="flex flex-col gap-1">
-      <span class="text-ink text-base">{{ WORDS.probeLabel }}</span>
+      <span class="text-ink text-base">{{ t('probe.label') }}</span>
       <FloorProbe :result="probeResult" :error="probeError" :is-busy="isProbing" @check="onCheck" />
     </div>
   </div>

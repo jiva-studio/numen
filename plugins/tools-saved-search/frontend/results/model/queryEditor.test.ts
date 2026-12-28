@@ -5,7 +5,7 @@ import { startCompletion } from '@codemirror/autocomplete'
 import { diagnosticCount } from '@codemirror/lint'
 import { Transaction } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-import { WORDS } from '../../words'
+import { t } from '../../lib/t'
 import { FUNCTIONS } from '../fixtures/responses'
 import type { QueryFunction, QueryProblem } from '../lib/queryLanguage'
 import QueryEditor from '../ui/QueryEditor.vue'
@@ -112,7 +112,7 @@ describe('the caret of the query editor', () => {
     const view = open('words("gale")')
 
     expect(document.activeElement).toBe(view.contentDOM)
-    expect(view.contentDOM.getAttribute('aria-label')).toBe(WORDS.queryField)
+    expect(view.contentDOM.getAttribute('aria-label')).toBe(t('query.name'))
   })
 })
 

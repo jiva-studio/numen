@@ -25,8 +25,10 @@ describe('media-viewer plugin', () => {
       kind: 'recording',
       open: expect.any(Function),
       component: MediaRecordingTab,
-      title: 'Record Audio',
+      getTitle: expect.any(Function),
     })
+    const [recorder] = context.getRegisteredTabKinds()
+    expect(recorder?.getTitle?.({})).toBe('Record Audio')
   })
 
   it('registers the tab kind a note with media opens in, titled by the note', () => {

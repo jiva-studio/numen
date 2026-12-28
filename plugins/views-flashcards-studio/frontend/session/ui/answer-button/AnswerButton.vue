@@ -5,7 +5,7 @@
  */
 import { Button, KeyCap } from '@numen/ui'
 
-import { GRADE_LABELS } from '../../../lib/review'
+import { t } from '../../../lib/t'
 import { getTimeAhead } from '../../lib/cards'
 import type { Grade } from '../../../lib/review'
 import type { Intervals } from '../../lib/cards'
@@ -26,7 +26,7 @@ defineEmits<{
 <template>
   <Button variant="outline" @click="$emit('answer')">
     <KeyCap :keys="{ icons: [], letter: String(shortcutNumber) }" />
-    {{ GRADE_LABELS[how] }}
+    {{ t(`grade.${how}`) }}
     <!-- What the answer does to the card, said where the answer is chosen: a
          person picking between the four is picking between these. It is read off
          the screen and not out of the button's own name, which is the word a

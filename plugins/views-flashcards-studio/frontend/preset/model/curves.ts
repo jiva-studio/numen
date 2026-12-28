@@ -5,7 +5,7 @@ import type { Curve, Presets, Settings, SettingsBounds } from '../../lib/presets
 import { getKnobPosition, isSameGrid } from '../lib/curveGrid'
 import { getShapeKey } from '../lib/fields'
 import { estimateCurve } from '../lib/sketch'
-import { WORDS as words } from '../lib/words'
+import { t } from '../../lib/t'
 import { applyCurveAnswer, type CurveState } from './curveState'
 
 export interface CurveContext {
@@ -42,7 +42,7 @@ const fetchCurve = async (state: CurveState, context: CurveContext): Promise<voi
   } catch {
     // The window states what failed; the error returned by the call adds nothing the user can act on.
     if (!mine.isCurrent) return
-    setErrorMessage(words.noCurve)
+    setErrorMessage(t('preset.noCurve'))
     state.current.isWaiting.value = false
     return
   }

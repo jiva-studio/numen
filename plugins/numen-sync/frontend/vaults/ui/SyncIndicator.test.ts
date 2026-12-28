@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { shallowRef } from 'vue'
 import type { StatusChange, SyncPhase, Vault } from '../api/vaults'
 import { createSyncState } from '../model/sync'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import SyncIndicator from './SyncIndicator.vue'
 import { createStatusSource, NO_TRANSFER } from '../../testing/vaultFixture'
 
@@ -41,7 +41,7 @@ describe('SyncIndicator', () => {
       'syncing',
     )
 
-    expect(wrapper.get('.sync-badge__label').text()).toBe(words.syncingLabel)
+    expect(wrapper.get('.sync-badge__label').text()).toBe(t('badge.syncing'))
     expect(wrapper.text()).not.toContain('%')
   })
 
@@ -75,8 +75,8 @@ describe('SyncIndicator', () => {
     await wrapper.find('.sync-indicator__trigger').trigger('click')
 
     const header = wrapper.get('.sync-indicator__header')
-    expect(header.get('.sync-indicator__title').text()).toBe(words.vaultsTitle)
-    expect(header.get('button').attributes('aria-label')).toBe(words.close)
+    expect(header.get('.sync-indicator__title').text()).toBe(t('vaults.title'))
+    expect(header.get('button').attributes('aria-label')).toBe(t('vaults.close'))
   })
 
   it('shows the close word as a tooltip on hover', async () => {
@@ -85,7 +85,7 @@ describe('SyncIndicator', () => {
 
     await wrapper.get('.sync-indicator__close-btn').trigger('mouseenter')
 
-    expect(document.body.textContent).toContain(words.close)
+    expect(document.body.textContent).toContain(t('vaults.close'))
     wrapper.unmount()
   })
 
@@ -102,7 +102,7 @@ describe('SyncIndicator', () => {
     const { wrapper } = await render([])
     await wrapper.find('.sync-indicator__trigger').trigger('click')
 
-    expect(wrapper.get('.sync-indicator__body').text()).toBe(words.noVaultsTitle)
+    expect(wrapper.get('.sync-indicator__body').text()).toBe(t('vaults.none'))
   })
 })
 
@@ -139,7 +139,7 @@ describe('SyncIndicator while the window shows a vault that does not sync', () =
   it('says Not syncing in place of the badge', async () => {
     const { wrapper } = await renderWithVault([createVault({ id: 'work', name: 'Work' })])
 
-    expect(wrapper.get('.sync-indicator__trigger').text()).toBe(words.notSyncing)
+    expect(wrapper.get('.sync-indicator__trigger').text()).toBe(t('status.notSyncing'))
     expect(wrapper.find('.sync-badge').exists()).toBe(false)
   })
 
@@ -194,7 +194,7 @@ describe('SyncIndicator with removals that wait for an answer', () => {
   it('keeps the files of the vault when the person chooses Keep the files', async () => {
     const wrapper = await openPopover()
 
-    findButton(words.keepFiles)?.click()
+    findButton(t('removeFiles.keep'))?.click()
     await flushPromises()
 
     expect(wrapper.emitted('resolve')).toEqual([['a', 'p1', 'keep']])
@@ -203,13 +203,13 @@ describe('SyncIndicator with removals that wait for an answer', () => {
   it('removes the files only after the person confirms the question', async () => {
     const wrapper = await openPopover()
 
-    findButton(words.removeFiles)?.click()
+    findButton(t('removeFiles.action'))?.click()
     await flushPromises()
     expect(wrapper.emitted('resolve')).toBeUndefined()
-    expect(document.body.textContent).toContain(words.removeFilesQuestion('Papers'))
+    expect(document.body.textContent).toContain(t('removeFiles.question', { name: 'Papers' }))
 
     const confirm = [...document.body.querySelectorAll('[role="alertdialog"] button')].find(
-      (one) => one.textContent?.trim() === words.removeFiles,
+      (one) => one.textContent?.trim() === t('removeFiles.action'),
     ) as HTMLButtonElement | undefined
     confirm?.click()
     await flushPromises()

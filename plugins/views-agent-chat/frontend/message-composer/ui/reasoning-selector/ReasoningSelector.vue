@@ -5,7 +5,7 @@ import { Menu, type MenuItem, measureRect } from '@numen/ui'
 import type { Position } from '@numen/ui'
 
 import type { ReasoningLevelOption } from '../../model/options'
-import { COMPOSER_WORDS } from '../../model/words'
+import { t } from '../../../lib/t'
 
 const props = withDefaults(
   defineProps<{
@@ -17,7 +17,6 @@ const props = withDefaults(
   {
     levels: () => [],
     selectedId: '',
-    name: COMPOSER_WORDS.reasoning,
     isDisabled: false,
   },
 )
@@ -34,8 +33,10 @@ const isOpen = ref(false)
 const trigger = useTemplateRef<HTMLButtonElement>('trigger')
 const menuPosition = ref<Position>({ x: 0, y: 0 })
 
+const heading = computed(() => props.name ?? t('composer.reasoning'))
+
 const label = computed(
-  () => props.levels.find((one) => one.id === props.selectedId)?.title ?? props.name,
+  () => props.levels.find((one) => one.id === props.selectedId)?.title ?? heading.value,
 )
 
 const menuItems = computed<MenuItem[]>(() =>
@@ -73,7 +74,7 @@ function onDismiss() {
       ref="trigger"
       type="button"
       class="reasoning-selector__pill bg-bubble text-ink hover:bg-surface rounded-pill inline-flex h-7 max-w-full min-w-0 cursor-pointer items-center gap-1.5 px-2.5 text-base font-medium transition-colors disabled:pointer-events-none disabled:opacity-50"
-      :aria-label="name"
+      :aria-label="heading"
       :disabled="isDisabled || levels.length === 0"
       @click="onToggle"
     >
@@ -97,7 +98,7 @@ function onDismiss() {
       :at="menuPosition"
       :current="selectedId"
       :from="trigger"
-      :name="name"
+      :name="heading"
       @choose="onChoose"
       @dismiss="onDismiss"
     />

@@ -2,7 +2,7 @@
 /** The buttons of a page open over the views, in the floating bar: Back, and for a note Edit or Done. */
 import { Check, ChevronLeft, Pencil } from '@lucide/vue'
 import { FloatingButton } from '@numen/mobile-ui'
-import { WORDS } from '../../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{ isNote: boolean; isEditing: boolean }>()
@@ -21,12 +21,12 @@ function onEdit(): void {
 </script>
 
 <template>
-  <FloatingButton :label="WORDS.back" data-testid="back" @click="onBack">
+  <FloatingButton :label="t('home.back')" data-testid="back" @click="onBack">
     <ChevronLeft :size="22" aria-hidden="true" />
   </FloatingButton>
   <FloatingButton
     v-if="isNote"
-    :label="isEditing ? WORDS.done : WORDS.edit"
+    :label="isEditing ? t('home.done') : t('home.edit')"
     data-testid="edit"
     @click="onEdit"
   >

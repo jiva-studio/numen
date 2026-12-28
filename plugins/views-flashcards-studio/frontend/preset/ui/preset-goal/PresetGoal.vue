@@ -9,7 +9,8 @@ import { SegmentedControl } from '@numen/ui'
 import CurveSlider from '../curve-slider/CurveSlider.vue'
 import { GOALS, type Goal } from '../../../lib/presets'
 import { getIdleReason, getKnobValue } from '../../lib/curve'
-import { getEmptyGoalExplanation, WORDS as words } from '../../lib/words'
+import { t } from '../../../lib/t'
+import { formatKnobValue, formatStopReason, getEmptyGoalExplanation } from '../../lib/formatPreset'
 import type { PresetTabState } from '../../model/types'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -31,16 +32,16 @@ const emptyGoalExplanation = computed(() =>
 )
 
 /** The three goals, as the switch above the curve offers them. */
-const goals = computed(() => GOALS.map((one) => ({ id: one, text: words.goalName(one) })))
+const goals = computed(() => GOALS.map((one) => ({ id: one, text: t(`preset.goals.${one}`) })))
 
 const day = computed(() => curve.value.days[place.value] ?? settings.value.byDate)
 
 const targetValueText = computed(() =>
-  words.value(curve.value.goal, getKnobValue(curve.value, place.value), day.value),
+  formatKnobValue(curve.value.goal, getKnobValue(curve.value, place.value), day.value),
 )
 
 /** Why the preset schedules nothing, and empty while it schedules something. */
-const stoppedMessage = computed(() => words.stopped(stoppedAt.value))
+const stoppedMessage = computed(() => formatStopReason(stoppedAt.value))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onSelectGoal(one: string) {
@@ -57,8 +58,8 @@ function onSliderCommit() {
 </script>
 
 <template>
-  <section class="preset__goal" :aria-label="words.goal">
-    <p class="preset__label" data-preset="label">{{ words.goal }}</p>
+  <section class="preset__goal" :aria-label="t('preset.goal')">
+    <p class="preset__label" data-preset="label">{{ t('preset.goal') }}</p>
 
     <SegmentedControl
       :model-value="settings.goal"

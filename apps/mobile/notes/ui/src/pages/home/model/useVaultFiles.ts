@@ -5,7 +5,7 @@ import type { FileApi, VaultFile } from '@/entities/file'
 import { useVaultChanges, type WatchVaultChanges } from '@/entities/vault'
 import { formatCallClause } from '@/shared/api/errors'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
-import { FAILURE_WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /**
  * The files of the vault, listed on mount and again on every change of the vault, which is then passed to `onChange`.
@@ -29,7 +29,7 @@ export function useVaultFiles(
       const listed = await api.listVaultFiles()
       if (mine === latestList) files.value = listed
     } catch (why) {
-      if (mine === latestList) reportFailed(FAILURE_WORDS.filesNotListed, formatCallClause(why))
+      if (mine === latestList) reportFailed(t('home.filesNotListed'), formatCallClause(why))
     } finally {
       if (mine === latestList) isLoading.value = false
     }

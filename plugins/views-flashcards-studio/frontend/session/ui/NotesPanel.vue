@@ -8,7 +8,7 @@ import { useTemplateRef } from 'vue'
 import { Prose } from '@numen/ui'
 
 import { NoteHead } from './note-head'
-import { WORDS as words } from '../lib/notesWords'
+import { t } from '../../lib/t'
 import { getNoteKey, type NotesPanelState } from '../model/notes'
 import { useNotesScroll } from '../model/useNotesScroll'
 
@@ -25,13 +25,13 @@ const { registerNoteElement, scrollPage } = useNotesScroll(props.panel, column)
 </script>
 
 <template>
-  <section class="reading" :aria-label="words.reading">
+  <section class="reading" :aria-label="t('notes.title')">
     <div ref="column" class="reading__column">
       <p
         v-if="!props.panel.content.notes.value.length && !props.panel.content.isWorking.value"
         class="reading__quiet"
       >
-        {{ words.nothing }}
+        {{ t('notes.nothing') }}
       </p>
 
       <article
@@ -42,8 +42,8 @@ const { registerNoteElement, scrollPage } = useNotesScroll(props.panel, column)
       >
         <NoteHead :note="one" />
 
-        <p v-if="!one.path" class="reading__quiet">{{ words.dangling }}</p>
-        <p v-else-if="one.isAmbiguous" class="reading__quiet">{{ words.ambiguous }}</p>
+        <p v-if="!one.path" class="reading__quiet">{{ t('notes.dangling') }}</p>
+        <p v-else-if="one.isAmbiguous" class="reading__quiet">{{ t('notes.ambiguous') }}</p>
         <p v-if="one.error" class="reading__quiet">{{ one.error }}</p>
 
         <!-- A link in what is read leads nowhere: this window has one page. -->
@@ -56,7 +56,7 @@ const { registerNoteElement, scrollPage } = useNotesScroll(props.panel, column)
       </article>
 
       <p v-if="props.panel.content.unread.value" class="reading__quiet">
-        {{ words.named(props.panel.content.unread.value) }}
+        {{ t('notes.more', { count: props.panel.content.unread.value }) }}
       </p>
     </div>
   </section>

@@ -5,7 +5,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, within } from 'storybook/test'
 import { createClient, STATE } from '../fixtures/client'
-import { WORDS } from '../lib/words'
+import { t } from '../../lib/t'
 import FloorPanel from './FloorPanel.vue'
 
 const meta = {
@@ -31,9 +31,9 @@ type Story = StoryObj<typeof meta>
 export const ChecksAQuery: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText(WORDS.sourceCalibrated)).toBeVisible()
-    await userEvent.type(canvas.getByRole('textbox', { name: WORDS.probeLabel }), 'raised beds')
-    await userEvent.click(canvas.getByRole('button', { name: WORDS.probeButton }))
+    await expect(await canvas.findByText(t('source.calibrated'))).toBeVisible()
+    await userEvent.type(canvas.getByRole('textbox', { name: t('probe.label') }), 'raised beds')
+    await userEvent.click(canvas.getByRole('button', { name: t('probe.check') }))
     await expect(await canvas.findByRole('status')).toHaveTextContent('Best match 0.46')
   },
 }
@@ -42,7 +42,7 @@ export const ChecksAQuery: Story = {
 export const SetByHand: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(await canvas.findByRole('radio', { name: WORDS.modeManual }))
-    await expect(await canvas.findByText(WORDS.sliderHint)).toBeVisible()
+    await userEvent.click(await canvas.findByRole('radio', { name: t('mode.manual') }))
+    await expect(await canvas.findByText(t('threshold.sliderHint'))).toBeVisible()
   },
 }
