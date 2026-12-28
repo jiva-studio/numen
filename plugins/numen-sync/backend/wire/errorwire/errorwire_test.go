@@ -165,10 +165,11 @@ func TestDescribe_LogsTheSameFailureOfAnOperationOnce(t *testing.T) {
 	failure := errors.New("the identity of this device could not be read")
 	failures := NewFailures()
 
-	failures.Describe(t.Context(), "get-status-once", failure)
-	failures.Describe(t.Context(), "get-status-once", failure)
-	failures.Describe(t.Context(), "get-status-once", failure)
-	failures.Describe(t.Context(), "get-status-once", errors.New("another failure"))
+	for _, err := range []error{failure, failure, failure, errors.New("another failure")} {
+		if got := failures.Describe(t.Context(), "get-status-once", err); got.Message != keyGeneric {
+			t.Errorf("Describe(%v) = %+v, want the generic key", err, got)
+		}
+	}
 
 	if lines := strings.Count(logged.String(), "level=WARN"); lines != 2 {
 		t.Errorf("logged %d warnings, want 2: one for each distinct failure\n%s", lines, logged.String())

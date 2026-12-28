@@ -42,7 +42,8 @@ func NewDropError(
 	}
 }
 
-// NewError returns the failure the core reads for the error of a backend method.
+// NewError returns the failure the core reads for the error of a backend method. A provider answers the core with one
+// English text, not with a key.
 func NewError(err error) error {
 	failure, ok := errors.AsType[*server.APIError](err)
 	if !ok {
@@ -51,7 +52,6 @@ func NewError(err error) error {
 	return rpcerror.New(getRPCCode(failure.Code), errors.New(getEnglishText(failure)))
 }
 
-// getEnglishText returns the English sentence of the failure: a provider answers the core with one text, not with a key.
 func getEnglishText(failure *server.APIError) string {
 	file, err := numensync.Files.ReadFile("locales/en.json")
 	if err != nil {
