@@ -11,7 +11,7 @@ defineProps<{ card: 'plan' | 'actions' }>()
 </script>
 
 <template>
-  <SettingsGroup v-if="card === 'plan'" :title="'\u00a0'" aria-hidden="true">
+  <SettingsGroup v-if="card === 'plan'" title="&nbsp;" aria-hidden="true">
     <SkeletonRow name-width="2.5rem" value-width="5.5rem" />
     <SkeletonRow name-width="4rem" value-width="7rem" />
     <SkeletonRow name-width="4.5rem" value-width="6rem" />

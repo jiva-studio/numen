@@ -32,6 +32,8 @@ const REASONS: Readonly<Record<LinkReason, TextKey>> = {
   invalid: 'deviceLink.reasons.failed',
 }
 
+const getReasonText = (reason: LinkReason | undefined): string => t(REASONS[reason ?? 'invalid'])
+
 /** What the reads of one link use and change. */
 interface LinkReads {
   readonly api: LinkApi
@@ -64,7 +66,7 @@ async function readUntilEnded(reads: LinkReads, signal: AbortSignal): Promise<vo
     await api.cancel()
     return
   }
-  if (link.value?.phase === 'failed') problem.value = t(REASONS[link.value.reason ?? 'invalid'])
+  if (link.value?.phase === 'failed') problem.value = getReasonText(link.value.reason)
 }
 
 /**

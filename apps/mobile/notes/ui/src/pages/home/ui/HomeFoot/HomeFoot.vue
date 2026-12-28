@@ -21,6 +21,7 @@ import {
 } from '@/features/agent-chat'
 import { NoteRoleChoice } from '@/features/note-create'
 import { t } from '@/shared/lib/t'
+import { getBarWords } from '../../lib/barWords'
 import { VIEWS } from '../../model/screens'
 import ChatBack from '../ChatBack/ChatBack.vue'
 import PageButtons from '../PageButtons/PageButtons.vue'
@@ -59,25 +60,7 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const { viewport } = useWholeViewport(useTemplateRef<HTMLElement>('foot'))
 const isComposing = ref(false)
-const words = computed(() => {
-  const search = t('home.search', { vault: props.vault.name })
-  return {
-    views: t('home.views'),
-    search,
-    closeSearch: t('home.closeSearch'),
-    searchPlaceholder: search,
-    message: {
-      fieldLabel: t('home.message.field'),
-      placeholder: props.page.kind === 'chat' ? t('chat.continueChat') : t('home.message.ask'),
-      listening: t('home.message.listening'),
-      openLabel: t('home.message.ask'),
-      sendLabel: t('home.message.send'),
-      talkLabel: t('home.message.startDictation'),
-      stopLabel: t('home.message.stopDictation'),
-      clearLabel: t('home.message.clear'),
-    },
-  }
-})
+const words = computed(() => getBarWords(props.vault.name, props.page.kind === 'chat'))
 const avatar = computed(() => ({
   ...getVaultAvatar(props.vault.id, props.vault.name),
   label: t('home.switchVault', { vault: props.vault.name }),
