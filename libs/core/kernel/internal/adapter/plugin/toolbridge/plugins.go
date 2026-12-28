@@ -93,7 +93,8 @@ func (p plugins) listPluginTools(ctx context.Context, pluginID string) (listing 
 }
 
 func (p plugins) callTool(ctx context.Context, one tool, call *v1.CallToolRequest) (response *v1.CallToolResponse, err error) {
-	client, lease, err := bridge.Open(ctx, p.activator, one.pluginID, plugin.Purpose{Text: "lease.callTool", Params: map[string]string{"tool": one.spec.GetName()}}, numenv1connect.NewPluginToolServiceClient)
+	purpose := plugin.Purpose{Text: "lease.callTool", Params: map[string]string{"tool": one.spec.GetName()}}
+	client, lease, err := bridge.Open(ctx, p.activator, one.pluginID, purpose, numenv1connect.NewPluginToolServiceClient)
 	if err != nil {
 		return nil, err
 	}

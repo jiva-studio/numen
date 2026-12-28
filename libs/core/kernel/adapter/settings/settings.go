@@ -126,7 +126,7 @@ func (f *Files) createDefaults(path string, into Document) error {
 	case errors.Is(err, errWrittenMeanwhile):
 		appearance.InterfaceScale = was
 	case err != nil && !isUnwritable(err):
-		into.AddNotice("settings.defaultsNotSaved", map[string]string{"path": path, "reason": err.Error()})
+		into.AddNotice("settings.defaultsNotSaved", map[string]string{paramPath: path, "reason": err.Error()})
 	}
 	return err
 }

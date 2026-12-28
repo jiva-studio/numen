@@ -13,7 +13,7 @@ func TestTheNoticesOfTheSettingsReachTheWindowAsNoticesAndNotAsFailedTasks(t *te
 	notice := settings.Notice{Text: "settings.pluginMissing", Params: map[string]string{"owner": "md.numen.proofreading"}}
 	state := newTestWindow(run.NewTasks(), nil, nil)
 
-	NewInstallation(state.PageAccess, Lifecycle{}, nil, nil).Report([]settings.Notice{notice})
+	NewInstallation(state.PageAccess, Lifecycle{}, nil, nil).Report(0, notice)
 
 	tasks := state.Window.Tasks.List()
 	if len(tasks) != 1 || tasks[0].About != notice.Text || !maps.Equal(tasks[0].Params, notice.Params) {

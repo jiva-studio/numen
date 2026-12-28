@@ -159,7 +159,7 @@ func (f *File) UnmarshalJSON(raw []byte) error {
 func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) {
 	app, isObject := decodeObject(raw)
 	if !isObject {
-		f.AddNotice("settings.ownerNotObject", map[string]string{"owner": settings.AppOwner})
+		f.AddNotice("settings.ownerNotObject", map[string]string{paramOwner: settings.AppOwner})
 		return false, nil
 	}
 	declaration, valid := f.getDeclaration(), map[string]any{}
@@ -208,12 +208,12 @@ func decodeObject(raw json.RawMessage) (map[string]any, bool) {
 
 func (f *File) readPlugin(id string, raw json.RawMessage) {
 	if !manifest.IsValidID(id) {
-		f.AddNotice("settings.invalidPluginId", map[string]string{"owner": id})
+		f.AddNotice("settings.invalidPluginId", map[string]string{paramOwner: id})
 		return
 	}
 	values, isObject := decodeObject(raw)
 	if !isObject || values == nil {
-		f.AddNotice("settings.ownerNotObject", map[string]string{"owner": id})
+		f.AddNotice("settings.ownerNotObject", map[string]string{paramOwner: id})
 		return
 	}
 	if f.Plugins == nil {

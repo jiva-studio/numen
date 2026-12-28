@@ -59,7 +59,7 @@ func installationIn(t *testing.T, target, content string) (container.TestInstall
 
 func countNotices(notices []settings.Notice, words ...string) int {
 	count := 0
-	for _, notice := range container.ListNoticeTexts(notices) {
+	for _, notice := range settingsadapter.ListNoticeTexts(notices) {
 		found := true
 		for _, word := range words {
 			found = found && strings.Contains(notice, word)

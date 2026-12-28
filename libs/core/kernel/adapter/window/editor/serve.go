@@ -199,17 +199,15 @@ const (
 	readingTheFloor = "read search floor"
 )
 
-// Report records the notices of the settings file as tasks that are notices, not failures.
-func (o *Installation) Report(notices []settings.Notice) {
-	for item, one := range notices {
-		o.pages.window.Window.AddTask(work.Task{
-			ID:     fmt.Sprintf("%s %d", readingTheSettings, item),
-			Title:  "task.readSettings",
-			About:  one.Text,
-			Params: one.Params,
-			Kind:   work.KindNotice,
-		})
-	}
+// Report records the notice of the settings file at the position index as a task that is a notice, not a failure.
+func (o *Installation) Report(index int, notice settings.Notice) {
+	o.pages.window.Window.AddTask(work.Task{
+		ID:     fmt.Sprintf("%s %d", readingTheSettings, index),
+		Title:  "task.readSettings",
+		About:  notice.Text,
+		Params: notice.Params,
+		Kind:   work.KindNotice,
+	})
 }
 
 // ImportFiles copies files dropped onto the window into a folder of the vault; the

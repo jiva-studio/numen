@@ -8,19 +8,10 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/locales"
 )
 
-func listNoticeTexts(notices []settingsdomain.Notice) []string {
-	texts := make([]string, 0, len(notices))
-	for _, notice := range notices {
-		texts = append(texts, locales.GetEnglishText(notice.Text, notice.Params))
-	}
-	return texts
-}
-
 func hasNotice(notices []settingsdomain.Notice, words ...string) bool {
-	for _, notice := range listNoticeTexts(notices) {
+	for _, notice := range settings.ListNoticeTexts(notices) {
 		found := true
 		for _, word := range words {
 			found = found && strings.Contains(notice, word)
@@ -102,7 +93,7 @@ func TestInvalidValue_IsIgnoredWithNoticeAndKeepsValidValues(t *testing.T) {
 			t.Fatalf("%s: the file was refused: %v", body, err)
 		}
 		settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
-		if got, want := listNoticeTexts(cfg.Header.Notices), []string{"numen.json: " + one.notice}; !slices.Equal(got, want) {
+		if got, want := settings.ListNoticeTexts(cfg.Header.Notices), []string{"numen.json: " + one.notice}; !slices.Equal(got, want) {
 			t.Errorf("%s: the notices are %q, want %q", body, got, want)
 		}
 		for path, want := range one.inForce {

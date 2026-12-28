@@ -5,9 +5,14 @@ import (
 	"strconv"
 
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/locales"
 )
 
-const valueIgnored = "settings.valueIgnored"
+const (
+	valueIgnored = "settings.valueIgnored"
+	paramOwner   = "owner"
+	paramPath    = "path"
+)
 
 // AddNotice records one line about the file's contents, shown to the user: text is the key of a sentence of the core
 // and params are its values.
@@ -15,17 +20,26 @@ func (f *File) AddNotice(text string, params map[string]string) {
 	f.Header.Notices = append(f.Header.Notices, settingsdomain.Notice{Text: text, Params: params})
 }
 
+// ListNoticeTexts returns the English sentences of the notices, for the terminal and the log.
+func ListNoticeTexts(notices []settingsdomain.Notice) []string {
+	texts := make([]string, 0, len(notices))
+	for _, notice := range notices {
+		texts = append(texts, locales.GetEnglishText(notice.Text, notice.Params))
+	}
+	return texts
+}
+
 func (f *File) addValueNotice(path string, err error) {
 	if outside, isOutside := errors.AsType[*settingsdomain.RangeError](err); isOutside {
-		f.AddNotice("settings.valueIgnored.outOfRange", map[string]string{"path": path, "value": outside.Number, "min": outside.Min, "max": outside.Max})
+		f.AddNotice("settings.valueIgnored.outOfRange", map[string]string{paramPath: path, "value": outside.Number, "min": outside.Min, "max": outside.Max})
 		return
 	}
 	if option, isOption := errors.AsType[*settingsdomain.OptionError](err); isOption {
-		f.AddNotice(getOptionText(option), map[string]string{"path": path, "value": option.Value, "registry": option.Registry})
+		f.AddNotice(getOptionText(option), map[string]string{paramPath: path, "value": option.Value, "registry": option.Registry})
 		return
 	}
 	if text := getValueText(err); text != valueIgnored {
-		f.AddNotice(text, map[string]string{"path": path})
+		f.AddNotice(text, map[string]string{paramPath: path})
 		return
 	}
 	f.AddNotice(valueIgnored, map[string]string{"reason": err.Error()})
@@ -57,7 +71,7 @@ func getValueText(err error) string {
 }
 
 func (f *File) addRowNotice(path string, issue settingsdomain.RowIssue) {
-	params := map[string]string{"path": path, "row": strconv.Itoa(issue.Index)}
+	params := map[string]string{paramPath: path, "row": strconv.Itoa(issue.Index)}
 	limit, isBeyondMax := errors.AsType[*settingsdomain.RangeError](issue.Reason)
 	option, isUnknown := errors.AsType[*settingsdomain.OptionError](issue.Reason)
 	switch {

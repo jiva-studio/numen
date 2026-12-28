@@ -9,7 +9,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	machineadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/machine"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/locales"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
@@ -38,18 +37,9 @@ func (c Config) WithAppliedSettings(exec *PluginExecution, prefs *PluginPreferen
 // LogSettingNotices writes the notices of the applied settings to the log beside the index.
 func LogSettingNotices(c Config, res *Resources, notices []settingsdomain.Notice) {
 	record := NewErrorLog(c, res, "Read settings")
-	for _, notice := range ListNoticeTexts(notices) {
+	for _, notice := range settingsadapter.ListNoticeTexts(notices) {
 		record(errors.New(notice))
 	}
-}
-
-// ListNoticeTexts returns the English sentences of the notices, for the terminal and the log.
-func ListNoticeTexts(notices []settingsdomain.Notice) []string {
-	texts := make([]string, 0, len(notices))
-	for _, notice := range notices {
-		texts = append(texts, locales.GetEnglishText(notice.Text, notice.Params))
-	}
-	return texts
 }
 
 // OpenStopFollowingSettings returns the use case that ends the delivery of setting changes to the plugin host of prefs.
