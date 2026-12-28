@@ -190,7 +190,6 @@ func TestExecute_SendWholeSuccessAndErrors(t *testing.T) {
 	})
 }
 
-// makeBigFile returns the bytes and the stat of a file of 250 bytes, which newBigRun sends in parts of 100, 100 and 50.
 func makeBigFile() ([]byte, domain.FileStat) {
 	stored := make([]byte, 250)
 	for i := range stored {
