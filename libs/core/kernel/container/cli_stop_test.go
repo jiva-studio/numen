@@ -15,7 +15,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -28,10 +27,11 @@ var errNoteNotIndexed = errors.New("the index does not hold the note")
 // indexReader is a plugin that reads a note from the index of the vault on each event it is delivered.
 type indexReader struct {
 	numenv1connect.UnimplementedPluginEventServiceHandler
-	host  *pluginhost.Host
-	mu    sync.Mutex
-	token string
-	reads []error
+	host       *pluginhost.Host
+	mu         sync.Mutex
+	token      string
+	reads      []error
+	readSignal chan struct{}
 }
 
 func (p *indexReader) setToken(token string) {
@@ -47,6 +47,10 @@ func (p *indexReader) DeliverEvent(
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.reads = append(p.reads, err)
+	select {
+	case p.readSignal <- struct{}{}:
+	default:
+	}
 	return connect.NewResponse(&v1.DeliverEventResponse{}), nil
 }
 
@@ -89,7 +93,7 @@ type cliOrchard struct {
 
 func openCLIOrchard(t *testing.T) cliOrchard {
 	t.Helper()
-	plugin := &indexReader{}
+	plugin := &indexReader{readSignal: make(chan struct{}, 1)}
 	pluginDir, port := serveOutlinePlugin(t, plugin)
 	plugin.host = openOutlineHost(t, pluginDir, port, &applicationLog{}, plugin.setToken)
 	return registerCLIOrchard(t, plugin)
@@ -144,7 +148,12 @@ func TestServeDeliversTheLastEventsToThePluginsWhileTheIndexIsOpen(t *testing.T)
 	defer stop()
 	done := make(chan error, 1)
 	go func() { done <- o.run(ctx, io.Discard, "serve", "orchard") }()
-	wiretest.WaitUntil(t, "the first indexing to reach the plugin", func() bool { return len(o.plugin.takeReads()) > 0 })
+	select {
+	case <-o.plugin.readSignal:
+	case err := <-done:
+		t.Fatalf("serve ended before the first indexing reached the plugin: %v", err)
+	}
+	o.plugin.takeReads()
 
 	o.emitFilesChanged()
 	stop()

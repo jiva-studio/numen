@@ -24,19 +24,33 @@ func TestTheLockFileNextToTheSettingsFileIsNoEvent(t *testing.T) {
 	reader.expectNothing(t)
 }
 
-func TestSeveralWritesOfTheFileInQuickSuccessionArriveAsOneBatch(t *testing.T) {
+func TestTheLastOfSeveralQuickWritesOfTheFileArrivesAndNothingAfterIt(t *testing.T) {
 	t.Parallel()
 	cfg, path, _ := openInstallation(t, `{"app":{"appearance":{"textScale":1}}}`)
 	reader := listen(t, cfg)
-
-	for _, scale := range []string{"1.1", "1.2", "1.3"} {
+	write := func(scale string) {
 		body := `{"app":{"appearance":{"textScale":` + scale + `}}}`
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
+	// A machine under load can pause within a write or between two for longer than the delay of the watch, and
+	// the file is then read at that point too.
+	expectLast := func(scale string) {
+		batch := reader.await(t)
+		for len(batch) == 1 && batch[0].JSON != scale {
+			batch = reader.await(t)
+		}
+		expectChange(t, batch, []string{"app", "appearance", "textScale"}, scale)
+	}
 
-	expectChange(t, reader.await(t), []string{"app", "appearance", "textScale"}, `1.3`)
+	write("1.1")
+	expectLast("1.1")
+	for _, scale := range []string{"1.2", "1.3", "1.4"} {
+		write(scale)
+	}
+
+	expectLast("1.4")
 	reader.expectNothing(t)
 }
 

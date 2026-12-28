@@ -31,10 +31,10 @@ func checkRows(declared manifest.Setting, registries Registries, value any) erro
 	if declared.Max != nil && float64(len(list)) > *declared.Max {
 		return fmt.Errorf("%d rows are %w 0..%v", len(list), ErrOutOfRange, *declared.Max)
 	}
-	connectionIDs, isKnown := listConnectionIDs(registries)
+	known, isListed := readKnownConnections(registries)
 	pairs := map[rowIdentity]bool{}
 	for index, row := range list {
-		identity, err := readRow(row, connectionIDs, isKnown)
+		identity, err := readRow(row, known, isListed)
 		if err != nil {
 			return fmt.Errorf("row %d: %w", index+1, err)
 		}
@@ -50,12 +50,12 @@ func checkRows(declared manifest.Setting, registries Registries, value any) erro
 // each other row: a row CheckValue refuses, a row whose connection and options are in a row before, and
 // each row beyond max.
 func FilterRows(declared manifest.Setting, registries Registries, list []any) ([]any, []RowIssue) {
-	connectionIDs, isKnown := listConnectionIDs(registries)
+	known, isListed := readKnownConnections(registries)
 	remainder := make([]any, 0, len(list))
 	var issues []RowIssue
 	pairs := map[rowIdentity]bool{}
 	for index, row := range list {
-		identity, err := readRow(row, connectionIDs, isKnown)
+		identity, err := readRow(row, known, isListed)
 		reason := ""
 		switch {
 		case err != nil:
@@ -75,27 +75,37 @@ func FilterRows(declared manifest.Setting, registries Registries, list []any) ([
 	return remainder, issues
 }
 
-func listConnectionIDs(registries Registries) (map[string]bool, bool) {
-	if registries == nil {
-		return nil, false
+// knownConnections is what a row may name: a connection of ids, or a connection detected for a type of
+// pendingTypes or by a plugin of otherTargets, which this application cannot list.
+type knownConnections struct{ ids, pendingTypes, otherTargets []string }
+
+func (k knownConnections) has(id string) bool {
+	if slices.Contains(k.ids, id) {
+		return true
 	}
-	ids, isFound := registries(RegistryConnections)
+	typeID, _, isDetected := connection.SplitDetectedID(id)
+	if !isDetected {
+		return false
+	}
+	pluginID, _, _ := manifest.SplitConnectionTypeID(typeID)
+	return slices.Contains(k.pendingTypes, typeID) || slices.Contains(k.otherTargets, pluginID)
+}
+
+func readKnownConnections(registries Registries) (knownConnections, bool) {
+	if registries == nil {
+		return knownConnections{}, false
+	}
+	stored, isFound := registries(RegistryConnections)
 	if !isFound {
-		return nil, false
+		return knownConnections{}, false
 	}
 	detected, _ := registries(RegistryDetectedConnections)
 	pending, _ := registries(RegistryPendingDetections)
-	connectionIDs := make(map[string]bool, len(ids)+len(detected))
-	for _, id := range slices.Concat(ids, detected) {
-		connectionIDs[id] = true
-	}
-	for _, typeID := range pending {
-		connectionIDs[typeID+pendingSuffix] = true
-	}
-	return connectionIDs, true
+	otherTargets, _ := registries(RegistryPluginsOfOtherTargets)
+	return knownConnections{ids: slices.Concat(stored, detected), pendingTypes: pending, otherTargets: otherTargets}, true
 }
 
-func readRow(row any, connectionIDs map[string]bool, isKnown bool) (rowIdentity, error) {
+func readRow(row any, known knownConnections, isListed bool) (rowIdentity, error) {
 	object, isObject := row.(map[string]any)
 	if !isObject {
 		return rowIdentity{}, fmt.Errorf("%w: expected an object", ErrWrongType)
@@ -115,7 +125,7 @@ func readRow(row any, connectionIDs map[string]bool, isKnown bool) (rowIdentity,
 		}
 		fmt.Fprintf(&options, "%q=%q;", key, text)
 	}
-	if isKnown && !isKnownConnection(connectionIDs, connectionID) {
+	if isListed && !known.has(connectionID) {
 		return rowIdentity{}, fmt.Errorf("%q is %w the connections", connectionID, ErrNotAnOption)
 	}
 	return rowIdentity{connection: connectionID, options: options.String()}, nil
@@ -159,15 +169,4 @@ func checkDiscover(settings []manifest.Setting, value any) error {
 		}
 	}
 	return nil
-}
-
-// pendingSuffix marks, in the set of known connections, a type whose detected connections are not known yet.
-const pendingSuffix = "\x00pending"
-
-func isKnownConnection(connectionIDs map[string]bool, id string) bool {
-	if connectionIDs[id] {
-		return true
-	}
-	typeID, _, isDetected := connection.SplitDetectedID(id)
-	return isDetected && connectionIDs[typeID+pendingSuffix]
 }

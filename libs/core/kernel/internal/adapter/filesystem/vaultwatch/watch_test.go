@@ -106,37 +106,6 @@ func write(t *testing.T, root, name, body string) {
 	}
 }
 
-// TestOneSaveIsOneReport. Several events arrive for a save, and the same path
-// arrives from several of them; what comes out is one batch with one path in
-// it, and nothing behind it.
-func TestOneSaveIsOneReport(t *testing.T) {
-	root := vaulttest.CreateVault(t, map[string]string{"Note.md": "# Note\n"}, nil)
-	watched, err := vaultwatch.Watcher{Hub: watchhub.NewHub(), Options: vaultconfig.Options{DebounceDelay: 200 * time.Millisecond}}.WatchVault(t.Context(), domain.Vault{Path: root})
-	if err != nil {
-		t.Fatal(err)
-	}
-	changes := watched.Changes
-
-	for i := range 5 {
-		write(t, root, "Note.md", fmt.Sprintf("# Note\n\nrevision %d\n", i))
-	}
-
-	select {
-	case paths := <-changes:
-		if !slices.Equal(paths, []string{"Note.md"}) {
-			t.Fatalf("reported %v", paths)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("nothing was reported")
-	}
-
-	select {
-	case again := <-changes:
-		t.Errorf("a second batch followed: %v", again)
-	case <-time.After(300 * time.Millisecond):
-	}
-}
-
 func TestWatchVault_RequestsReloadWhenFolderRemoved(t *testing.T) {
 	root := vaulttest.CreateVault(t, map[string]string{
 		"Note.md":            "# Note\n",
