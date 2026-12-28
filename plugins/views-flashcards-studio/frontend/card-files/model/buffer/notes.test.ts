@@ -547,7 +547,7 @@ describe('a tab closed with edits', () => {
     expect(file.text).toBe('initial')
   })
 
-  it('writes the edits that wait for a pause before it goes', async () => {
+  it('writes the pending edits before the tab closes', async () => {
     const { file, store } = await openFile()
     store.setBody('tab-1', 'my text')
 
@@ -592,7 +592,7 @@ describe('a tab closed with edits', () => {
     expect(getTab()).toMatchObject({ state: 'error', error: 'unreachable', body: 'my text' })
   })
 
-  it('goes after an error that no edit can fix', async () => {
+  it('closes after an error that no edit can fix', async () => {
     const { file, store } = await openFile()
     file.failure = 'notADeck'
     store.setBody('tab-1', 'my text')
@@ -602,7 +602,7 @@ describe('a tab closed with edits', () => {
 })
 
 describe('a tab closed without edits', () => {
-  it('goes at once and writes nothing', async () => {
+  it('closes at once and writes nothing', async () => {
     const { file, store } = await openFile()
 
     expect(await store.close('tab-1')).toBe(true)
@@ -611,7 +611,7 @@ describe('a tab closed without edits', () => {
     expect(store.getOpenIds()).toStrictEqual([])
   })
 
-  it('goes where its file could not be read', async () => {
+  it('closes when its file could not be read', async () => {
     const { file, notes } = createFile('initial')
     file.isReachable = false
     const store = openNotes(notes)

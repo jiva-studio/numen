@@ -111,7 +111,7 @@ describe('a deck tab closed', () => {
     expect(one.tab.data.note.value.body).toContain('Vicuña')
   })
 
-  it('writes its edits before it goes', async () => {
+  it('writes its edits before the tab closes', async () => {
     const one = await openDeck()
     one.tab.actions.writeCardField('k7m2xq9fzp', 'Name', 1, 'Vicuña')
 
@@ -122,7 +122,7 @@ describe('a deck tab closed', () => {
     expect(one.windowTabs.each(DECK)).toHaveLength(0)
   })
 
-  it('goes with its unwritten edits when the window closes the tab of a removed file', async () => {
+  it('closes with its unwritten edits when the window closes the tab of a removed file', async () => {
     const one = await openDeck({ wrote: 'deckTooLarge' })
     one.tab.actions.writeCardField('k7m2xq9fzp', 'Name', 1, 'Vicuña')
     await one.decks.kind.flushPending?.(one.tab)

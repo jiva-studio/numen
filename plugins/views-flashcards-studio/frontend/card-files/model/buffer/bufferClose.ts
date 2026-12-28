@@ -39,7 +39,7 @@ export function createBufferClose(
     return isUnwritten(tab) ? writeAndRelease(tab) : release(tab)
   }
 
-  /** Answers whether the tab is closed. A close during another close of the tab gets the answer of that one. */
+  /** Closes a tab and returns whether it closed. A second call during a close returns the result of the first one. */
   async function close(id: string): Promise<boolean> {
     const running = closing.get(id)
     if (running) return running

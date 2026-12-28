@@ -556,7 +556,7 @@ describe('a card model tab closed', () => {
     expect(one.tab.data.cardModel.value.fields).toContain('Weight')
   })
 
-  it('writes its edits before it goes', async () => {
+  it('writes its edits before the tab closes', async () => {
     const one = await open()
     one.tab.fields.addField('Weight')
 
