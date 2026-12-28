@@ -32,7 +32,6 @@ export function findLocaleFaults(files) {
   for (const [file, texts] of locales) {
     const english = locales.get(path.posix.join(path.posix.dirname(file), "en.json")) ?? {};
     for (const key of Object.keys({ ...english, ...texts })) {
-      if (key.startsWith("manifest.")) continue;
       const addFinding = (fault) => findings.push({ file, line: 1, symbol: `${key} ${fault}` });
       if (!(key in texts)) addFinding("is missing");
       else if (!(key in english)) addFinding("is not in en.json");
