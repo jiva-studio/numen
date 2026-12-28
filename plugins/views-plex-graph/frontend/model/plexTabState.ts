@@ -37,6 +37,8 @@ export interface PlexMenuState {
   /** The icon a node is drawn with, and nothing for an ordinary note. */
   getNodeIcon(node: string): Component | null
   openMenu(request: MenuRequest): void
+  close(): void
+  /** Closes the menu and what else is open over the plex. */
   dismiss(): void
   chooseMenuItem(id: string): void
   /** Creates a note in the vault root and shows it. */
@@ -70,6 +72,7 @@ export interface PlexLinkInspectorState {
   readonly linkInspector: Ref<LinkInspectorRequest | null>
   openLinkInspector(pair: string, position: { x: number; y: number }): Promise<void>
   dismissLinkInspector(): void
+  dismissOutdatedLinkInspector(): void
   saveLinkInspector(connection: NoteConnection): Promise<void>
   removeLinkInspector(): Promise<void>
 }
