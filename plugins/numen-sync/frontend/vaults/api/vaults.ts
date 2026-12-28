@@ -6,9 +6,7 @@
 import { ReportedError, type Api, type ApiError } from '@numen/plugin-sdk'
 
 import { read } from '../../api/call'
-import { getErrorText, type t } from '../../lib/t'
-
-type TextKey = Parameters<typeof t>[0]
+import { getErrorText } from '../../lib/t'
 
 type VaultState = 'notConnected' | 'connected' | 'copy' | 'received'
 
@@ -101,7 +99,7 @@ interface GetStatusResponse {
   readonly hasIdentity: boolean
   readonly isSyncChosen: boolean
   readonly isReachable: boolean
-  readonly stopReason: TextKey | ''
+  readonly stopReason: string
   readonly params?: Readonly<Record<string, string>>
   readonly subscriptionChanges: number
   readonly catalogChanges: number

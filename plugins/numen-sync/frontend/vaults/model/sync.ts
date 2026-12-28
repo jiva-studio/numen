@@ -2,7 +2,7 @@ import { computed, shallowRef, type Ref } from 'vue'
 import type { VaultSummary } from '@numen/plugin-sdk'
 import { getCurrentDate } from '@numen/ui'
 import type { DeletionsChoice, SyncPhase } from '../api/vaults'
-import { t } from '../../lib/t'
+import { getErrorText } from '../../lib/t'
 import type { StatusStore } from './statusStore'
 import { getVaultRows, type VaultRow } from './vaultRow'
 
@@ -51,7 +51,7 @@ export function createSyncState(store: Pick<StatusStore, 'change'>): SyncState {
     phase: computed(() => store.change.value?.phase ?? 'none'),
     reason: computed(() => {
       const status = store.change.value?.status
-      return status?.stopReason ? t(status.stopReason, { ...status.params }) : ''
+      return status ? getErrorText({ ...status, message: status.stopReason }) : ''
     }),
     rows,
     currentVault: {
