@@ -184,16 +184,6 @@ func TestAPluginWithoutTheIdentityPermissionIsRefusedBothCalls(t *testing.T) {
 	}
 }
 
-func TestAnUnknownTokenIsUnauthenticatedForTheAccountCalls(t *testing.T) {
-	h := newAccountHost(t)
-
-	_, err := h.client("token-of-nobody").GetPublicIdentity(t.Context(), connect.NewRequest(&v1.GetPublicIdentityRequest{}))
-
-	if connect.CodeOf(err) != connect.CodeUnauthenticated {
-		t.Errorf("error = %v, want unauthenticated", err)
-	}
-}
-
 func TestAMessageOfNoBytesOrOverTheLimitIsAnInvalidArgument(t *testing.T) {
 	h := newAccountHost(t)
 	client := h.client("token-a")

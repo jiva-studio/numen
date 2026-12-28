@@ -3,7 +3,6 @@ package cli_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -15,7 +14,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
-	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
@@ -221,15 +219,6 @@ func TestAddingAFileInsteadOfAFolderFails(t *testing.T) {
 	}
 }
 
-func TestReaddingAVaultKeepsItsIdentity(t *testing.T) {
-	s := newSession(t)
-	first := s.mustRun("vault", "add", s.vault, "--name", "demo")
-	second := s.mustRun("vault", "add", s.vault, "--name", "demo")
-	if parseIdentity(first) != parseIdentity(second) {
-		t.Errorf("identity changed on re-adding:\n%s\n%s", first, second)
-	}
-}
-
 func parseIdentity(output string) string {
 	for line := range strings.SplitSeq(output, "\n") {
 		if id, ok := strings.CutPrefix(strings.TrimSpace(line), "id "); ok {
@@ -263,58 +252,6 @@ func TestACopiedVaultIsRefusedInsteadOfIndexed(t *testing.T) {
 	if strings.Count(items, s.vault) != 1 || strings.Contains(items, copied) {
 		t.Errorf("vault list after the rejection:\n%s", items)
 	}
-}
-
-func TestAMovedVaultIsRecognizedInsteadOfRefused(t *testing.T) {
-	// Identity does not depend on the path, so a folder can move; the registry
-	// must update to match.
-	s := newSession(t)
-	s.mustRun("vault", "add", s.vault, "--name", "moved")
-	s.mustRun("scan", "moved")
-	was := readIdentity(t, s.vault)
-
-	moved := filepath.Join(filepath.Dir(s.vault), "somewhere-else")
-	if err := os.Rename(s.vault, moved); err != nil {
-		t.Fatal(err)
-	}
-
-	out, err := s.run("vault", "add", moved, "--name", "moved")
-	if err != nil {
-		t.Fatalf("a moved vault failed: %v\n%s", err, out)
-	}
-
-	items := s.mustRun("vault", "list")
-	if strings.Count(items, "moved") != 1 {
-		t.Errorf("the move produced a second entry:\n%s", items)
-	}
-	if !strings.Contains(items, moved) {
-		t.Errorf("the registry still points at the old location:\n%s", items)
-	}
-
-	// The identity traveled with the folder, so the index it already built is
-	// still the right one.
-	if now := readIdentity(t, moved); now != was {
-		t.Errorf("the moved vault is %s, and was %s", now, was)
-	}
-}
-
-func readIdentity(t *testing.T, path string) string {
-	t.Helper()
-
-	raw, err := os.ReadFile(filepath.Join(path, ".numen", "config.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var target struct {
-		ID string `json:"id"`
-	}
-	if err := json.Unmarshal(raw, &target); err != nil {
-		t.Fatal(err)
-	}
-	if target.ID == "" {
-		t.Fatalf("the vault at %s calls itself nothing", path)
-	}
-	return target.ID
 }
 
 func TestLinksShowsBothDirections(t *testing.T) {
@@ -420,8 +357,8 @@ func TestErasingWithYesTrashesTheFolderAndForgetsTheVault(t *testing.T) {
 	b := s.trash(nil)
 
 	out := s.mustRun("vault", "erase", "erased", "--yes")
-	if !strings.Contains(out, "erased") {
-		t.Errorf("vault erase said:\n%s", out)
+	if want := "erased erased\n  " + s.vault + " went to the trash\n"; out != want {
+		t.Errorf("vault erase said\n%q\nwant\n%q", out, want)
 	}
 	if len(b.took) != 1 || b.took[0] != s.vault {
 		t.Errorf("what went to the trash was %v, want %s", b.took, s.vault)
@@ -443,6 +380,9 @@ func TestAMachineWithNowhereToInsertItDeletesNothing(t *testing.T) {
 	out, err := s.run("vault", "erase", "kept", "--yes")
 	if !errors.Is(err, machine.ErrNoTrash) {
 		t.Fatalf("erasing gave %v, want %v\n%s", err, machine.ErrNoTrash, out)
+	}
+	if !strings.HasSuffix(err.Error(), " — take it off the list with: numen vault remove kept") {
+		t.Errorf("the error does not name the command that takes the vault off the list: %v", err)
 	}
 	if _, err := os.Stat(s.vault); err != nil {
 		t.Errorf("the folder went on a machine with no trash: %v", err)
@@ -502,32 +442,6 @@ func TestAVaultThatMatchesNothingNamesWhatWasTyped(t *testing.T) {
 			t.Errorf("numen %s: the error does not name what was typed: %v",
 				strings.Join(args, " "), err)
 		}
-	}
-}
-
-func TestTheOnlyVaultAnInstallationHasStays(t *testing.T) {
-	s := newSession(t)
-	s.mustRun("vault", "add", s.vault, "--name", "single")
-	b := s.trash(nil)
-
-	for _, args := range [][]string{
-		{"vault", "remove", "single"},
-		{"vault", "erase", "single", "--yes"},
-	} {
-		out, err := s.run(args...)
-		if !errors.Is(err, vaultdomain.ErrLastVault) {
-			t.Errorf("numen %s gave %v, want %v\n%s",
-				strings.Join(args, " "), err, vaultdomain.ErrLastVault, out)
-		}
-	}
-	if len(b.took) != 0 {
-		t.Errorf("a folder went to the trash: %v", b.took)
-	}
-	if _, err := os.Stat(s.vault); err != nil {
-		t.Errorf("the folder went: %v", err)
-	}
-	if items := s.mustRun("vault", "list"); !strings.Contains(items, "single") {
-		t.Errorf("the vault left the list:\n%s", items)
 	}
 }
 

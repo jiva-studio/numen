@@ -394,7 +394,8 @@ func TestBatchExecuteCommitsMultipleFilesAndRecordsMetadata(t *testing.T) {
 		t.Errorf("outcome[0] = %+v", outcomes[0])
 	}
 	rec0 := outcomes[0].Record
-	if !bytes.Equal(rec0.HeadRev, []byte{0x90, 1}) || !bytes.Equal(rec0.BlobID, []byte{1, 0xbb}) || !bytes.Equal(rec0.BlobHash, sum0[:]) || rec0.BlobSize != uint64(len(wantBlob0)) || rec0.Version != 1 {
+	if rec0.BaseHash != meta0.Hash || !bytes.Equal(rec0.HeadRev, []byte{0x90, 1}) || !bytes.Equal(rec0.BlobID, []byte{1, 0xbb}) ||
+		!bytes.Equal(rec0.BlobHash, sum0[:]) || rec0.BlobSize != uint64(len(wantBlob0)) || rec0.Version != 1 {
 		t.Errorf("record[0] = %+v", rec0)
 	}
 	if outcomes[1].Record.Version != 5 || outcomes[1].Record.Kind != note.KindBinary {

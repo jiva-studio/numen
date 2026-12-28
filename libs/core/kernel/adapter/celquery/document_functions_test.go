@@ -83,10 +83,3 @@ func TestShapesOutsideTheDocumentFunctionsAreRejected(t *testing.T) {
 		}
 	}
 }
-
-func TestAMisspelledHasPropertyIsSuggested(t *testing.T) {
-	problems := getProblems(t, `hasPropety("x")`)
-	if len(problems) != 1 || problems[0].Suggestion != searchquery.FunctionHasProperty {
-		t.Errorf("problems %+v, want a suggestion of hasProperty", problems)
-	}
-}

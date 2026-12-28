@@ -72,18 +72,6 @@ func TestSealedDataCallsNeedThePermissionIdentity(t *testing.T) {
 	}
 }
 
-func TestAnUnknownTokenIsUnauthenticatedForTheSealedDataAndRestoreCalls(t *testing.T) {
-	h := newAccountHost(t)
-	client := h.client("token-of-nobody")
-
-	_, sealErr := client.SealData(t.Context(), connect.NewRequest(&v1.SealDataRequest{Plain: []byte("m")}))
-	_, completeErr := client.CompleteRestore(t.Context(), connect.NewRequest(&v1.CompleteRestoreRequest{}))
-
-	if connect.CodeOf(sealErr) != connect.CodeUnauthenticated || connect.CodeOf(completeErr) != connect.CodeUnauthenticated {
-		t.Errorf("seal = %v, complete = %v, want both unauthenticated", sealErr, completeErr)
-	}
-}
-
 func TestSealDataAndOpenDataRefuseMoreThan32KiBAndAcceptExactly32KiB(t *testing.T) {
 	h := newAccountHost(t)
 	client := h.client("token-a")

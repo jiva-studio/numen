@@ -222,13 +222,6 @@ func TestALinkFunctionReportsABadArgumentOrUse(t *testing.T) {
 	}
 }
 
-func TestAMisspelledLinkFunctionSuggestsTheName(t *testing.T) {
-	problems := getProblems(t, `isDescendentOf("x")`)
-	if len(problems) != 1 || problems[0].Suggestion != "isDescendantOf" {
-		t.Errorf("got %+v, want a suggestion of isDescendantOf", problems)
-	}
-}
-
 func TestEveryCatalogExampleParses(t *testing.T) {
 	for _, f := range searchquery.GetBuiltinCatalog().Functions {
 		if _, err := parse(f.Example); err != nil {

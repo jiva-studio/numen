@@ -34,9 +34,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog/cataloglog"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/commit"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/download"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/localchanges"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/apply"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/local"
@@ -163,17 +161,6 @@ func NewSecondComputer(t *testing.T, server *stacktest.Server, clock *stacktest.
 			t.Fatal(err)
 		}
 	}
-	return c
-}
-
-// NewLinkedComputer makes a computer in the state an approved device link leaves: the chain of the account has the computer, and the
-// keys and their epoch are the ones from before. A test uses it when it counts epochs or rotations of its own; every other second
-// computer is a NewSecondComputer. It has a vault of the name and signs in.
-func NewLinkedComputer(t *testing.T, server *stacktest.Server, clock *stacktest.Clock, vault string, words []string) *Computer {
-	t.Helper()
-	c := NewComputer(t, server, clock, hosttest.New(vault))
-	c.Fake.StartRestore(words)
-	c.join(t)
 	return c
 }
 
@@ -360,15 +347,7 @@ func (c *Computer) DetectDeps() localchanges.DetectDeps {
 	return localchanges.DetectDeps{Host: c.Host, State: c.State, Clock: c.Clock, Delay: func() time.Duration { return RemovalDelay }, Settle: nil}
 }
 
-func (c *Computer) DeleteDeps() deletions.Deps {
-	return deletions.Deps{Pending: c.State, Health: c.NewHealth(), Clock: c.Clock, Vaults: c.Host}
-}
-
 func (c *Computer) RotateDeps() rotatevaultkeys.Deps { return c.SyncDeps().Keys.NewRotateDeps() }
-
-func (c *Computer) EndorseDeps() endorse.Deps {
-	return c.SyncDeps().Keys.NewEndorseDeps(readshares.NewReadShares(c.ShareSources().Read))
-}
 
 func (c *Computer) ShareDeps() share.Deps { return c.ShareSources().NewShareDeps() }
 

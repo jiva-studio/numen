@@ -138,6 +138,26 @@ func TestExecute_ReadsEveryPageAndSavesThePosition(t *testing.T) {
 	}
 }
 
+func TestExecute_WritesTheRecordOfANotePulledBeforeAFailure(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	list, meta := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "Shopping list.md", []byte("milk"))
+	plan, _ := w.MakeRevision(t, 2, pulltest.MakeFileID(2), 1, "Plan.md", []byte("tea"))
+	w.Revisions.Pages = []note.RevisionPage{{Changes: []*note.StoredRevision{list, plan}, NextSeq: 2, HeadSeq: 2}}
+	errDisk := errors.New("the disk cannot be read")
+	w.Files.StatErr["Plan.md"] = errDisk
+
+	if _, err := execute(t, w); !errors.Is(err, errDisk) {
+		t.Fatalf("Execute() err = %v, want %v", err, errDisk)
+	}
+
+	if got := w.State.Records; len(got) != 1 || got[0].BaseHash != meta.Hash {
+		t.Errorf("records = %+v, want Shopping list.md with its text as the base", got)
+	}
+	if w.State.Link.ServerSeq != 0 {
+		t.Errorf("ServerSeq = %d, want 0: the next pull reads the page again", w.State.Link.ServerSeq)
+	}
+}
+
 func TestExecute_StopsWhenThePageCheckFails(t *testing.T) {
 	w := pulltest.NewWorld(t)
 	w.Revisions.Pages = []note.RevisionPage{{NextSeq: 0, HasMore: true, HeadSeq: 10}}
@@ -204,6 +224,30 @@ func TestExecute_ReadsTheWholeLogAfterAResetAndForgetsTheFilesItLacks(t *testing
 	}
 	if w.State.UpdateLinkCalls != 2 {
 		t.Errorf("link updates = %d, want 2: the highest position, then the position after the whole log", w.State.UpdateLinkCalls)
+	}
+}
+
+func TestExecute_KeepsTheRecordsWhenTheServerIsRestoredBetweenTwoPagesOfTheListing(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.State.Link.ServerSeq, w.State.Link.HighSeq, w.State.Link.RestoreEpochID = 2, 2, []byte("epoch-1")
+	first, _ := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "one.md", []byte("one"))
+	w.State.Records = []transfer.FileRecord{
+		{FileID: pulltest.MakeFileID(1), Path: "one.md", BaseHash: "h1", HeadRev: first.ID, Version: 1},
+		{FileID: pulltest.MakeFileID(2), Path: "two.md", BaseHash: "h2", Version: 1},
+	}
+	w.Revisions.Pages = []note.RevisionPage{
+		{IsReset: true, HeadSeq: 5, RestoreEpochID: []byte("epoch-1")},
+		{Changes: []*note.StoredRevision{first}, HeadSeq: 5, NextSeq: 1, HasMore: true, RestoreEpochID: []byte("epoch-1")},
+		{HeadSeq: 5, NextSeq: 5, RestoreEpochID: []byte("epoch-2")},
+	}
+
+	res, err := execute(t, w)
+
+	if err != nil || res.Verdict != restore.Changed || !bytes.Equal(res.EpochID, []byte("epoch-2")) {
+		t.Fatalf("Execute() = (%v, %q, %v), want (Changed, epoch-2, nil)", res.Verdict, res.EpochID, err)
+	}
+	if len(w.State.Records) != 2 || w.State.Link.ServerSeq != 2 {
+		t.Errorf("records = %d, ServerSeq = %d, want both records and the position 2 for the recovery", len(w.State.Records), w.State.Link.ServerSeq)
 	}
 }
 

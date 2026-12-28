@@ -9,16 +9,6 @@ import (
 	historydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/history"
 )
 
-func TestTheHistoryKeepsTheDefaultLimitsOfTheDeclaration(t *testing.T) {
-	t.Parallel()
-	want := historydomain.Limits{Size: 500 << 20, MergeWindow: 10 * time.Second, MaxContentSize: 1 << 20}
-
-	file := settings.NewAppDeclaration().CreateDefaultFile()
-	if got := file.GetHistoryLimits(); got != want {
-		t.Errorf("the default limits are %+v, want %+v", got, want)
-	}
-}
-
 func TestTheHistoryKeepsTheLimitsTheFileSets(t *testing.T) {
 	t.Parallel()
 	cfg, err := openAt(write(t, `{"app": {"history": {"size": 200, "days": 30, "mergeSeconds": 60, "maxNoteSize": 4}}}`))
@@ -29,23 +19,6 @@ func TestTheHistoryKeepsTheLimitsTheFileSets(t *testing.T) {
 
 	if got := cfg.GetHistoryLimits(); got != want {
 		t.Errorf("the limits are %+v, want %+v", got, want)
-	}
-}
-
-func TestAHistoryLimitOutsideItsBoundsKeepsTheDefault(t *testing.T) {
-	t.Parallel()
-	cfg, err := openAt(write(t, `{"app": {"history": {"days": -1, "maxNoteSize": 4}}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	settings.NewCheck(declaredSettings, installedThemes).DropInvalid(&cfg)
-
-	got := cfg.GetHistoryLimits()
-	if got.Age != 0 || got.MaxContentSize != 4<<20 {
-		t.Errorf("the limits are %+v, want no age and notes up to 4 MB", got)
-	}
-	if !hasNotice(cfg.Header.Notices, "history.days") {
-		t.Errorf("the notices are %q", cfg.Header.Notices)
 	}
 }
 

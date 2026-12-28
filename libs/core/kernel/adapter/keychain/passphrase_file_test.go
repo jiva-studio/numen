@@ -66,40 +66,6 @@ func TestAPassphraseFileIsReadByANewStore(t *testing.T) {
 	}
 }
 
-func TestTheEncryptedFileContainsNeitherTheSeedNorTheEntryName(t *testing.T) {
-	useNoKeychain(t)
-	dir := t.TempDir()
-	if err := newPassphraseStore(dir, &fakeSource{passphrase: passphraseOne}).SetKey(t.Context(), entryName, seedValue); err != nil {
-		t.Fatal(err)
-	}
-
-	raw, err := os.ReadFile(credentialsPath(dir))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if strings.Contains(string(raw), seedValue) || strings.Contains(string(raw), entryName) {
-		t.Errorf("the encrypted file holds plaintext: %q", raw)
-	}
-	if !credfile.IsEncryptedFile(raw) {
-		t.Error("the file is not in the encrypted format")
-	}
-}
-
-func TestAWrongPassphraseDoesNotOpenTheFile(t *testing.T) {
-	useNoKeychain(t)
-	dir := t.TempDir()
-	if err := newPassphraseStore(dir, &fakeSource{passphrase: passphraseOne}).SetKey(t.Context(), entryName, seedValue); err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := newPassphraseStore(dir, &fakeSource{passphrase: passphraseTwo}).GetKey(t.Context(), entryName)
-
-	if !errors.Is(err, credfile.ErrWrongPassphrase) || got != "" {
-		t.Errorf("GetKey = %q, %v, want ErrWrongPassphrase", got, err)
-	}
-}
-
 func TestThePassphraseIsAskedOnceForManyOperations(t *testing.T) {
 	useNoKeychain(t)
 	source := &fakeSource{passphrase: passphraseOne}

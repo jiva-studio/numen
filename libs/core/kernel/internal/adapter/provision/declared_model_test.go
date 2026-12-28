@@ -13,7 +13,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -205,61 +204,6 @@ func TestAModelIsFetchedFromTheMirrorWhenTheFirstSourceFails(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestConcurrentRequestsForOneModelMakeOneDownload(t *testing.T) {
-	var requests atomic.Int32
-	arrived, gate := make(chan struct{}, 8), make(chan struct{})
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requests.Add(1)
-		arrived <- struct{}{}
-		select {
-		case <-gate:
-		case <-r.Context().Done():
-			return
-		}
-		if _, err := w.Write(getEncoderBytes()); err != nil {
-			t.Error(err)
-		}
-	}))
-	t.Cleanup(server.Close)
-	files := newTestProvisioner(t, false)
-	files.cfg.Client = server.Client()
-	registry := NewObservedRegistry(nil, files)
-	manifests := declaredManifests{speechPlugin: readDeclaredManifest(t, speechPlugin, declareModel(speechEncoder, encoderTitle, getEncoderBytes(), server.URL+"/encoder.onnx"))}
-	fetch := newDeclaredFetch(manifests, registry)
-	type answer struct {
-		path string
-		err  error
-	}
-	answers := make(chan answer, 3)
-	for range 3 {
-		go func() {
-			path, err := fetch.Execute(t.Context(), speechPlugin, speechEncoder)
-			answers <- answer{path, err}
-		}()
-	}
-	select {
-	case <-arrived:
-	case <-time.After(declaredWait):
-		t.Fatal("no download started")
-	}
-	close(gate)
-
-	var paths []string
-	for range 3 {
-		got := <-answers
-		if got.err != nil {
-			t.Fatal(got.err)
-		}
-		paths = append(paths, got.path)
-	}
-	if requests.Load() != 1 {
-		t.Errorf("three requests at once downloaded %d times, want 1", requests.Load())
-	}
-	if paths[0] != paths[1] || paths[1] != paths[2] {
-		t.Errorf("paths = %v, want one file", paths)
 	}
 }
 

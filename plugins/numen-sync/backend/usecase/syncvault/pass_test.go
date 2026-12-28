@@ -58,6 +58,9 @@ func TestPassRunStopsOnSweepAndPauseAndPullErrors(t *testing.T) {
 		if len(f.pull.Calls) != 0 {
 			t.Errorf("pull calls = %d, want 0", len(f.pull.Calls))
 		}
+		if f.sweep.Calls != 1 {
+			t.Errorf("sweeps = %d, want one before the pause ends the pass", f.sweep.Calls)
+		}
 	})
 
 	t.Run("pause check error stops pass", func(t *testing.T) {

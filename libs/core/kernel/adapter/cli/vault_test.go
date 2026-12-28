@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/indexport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
@@ -264,20 +263,6 @@ type refusingToForget struct{ indexport.VaultRepository }
 
 func (refusingToForget) Unregister(context.Context, domain.VaultID) error { return errRefused }
 
-func TestErasingReturnsWhereTheFolderWent(t *testing.T) {
-	isolate(t)
-	s := newSession(t)
-	s.mustRun("vault", "add", s.vault, "--name", "erased")
-	s.addVault("other")
-	s.trash(nil)
-
-	out := s.mustRun("vault", "erase", "erased", "--yes")
-	want := "erased erased\n  " + s.vault + " went to the trash\n"
-	if out != want {
-		t.Errorf("vault erase said\n%q\nwant\n%q", out, want)
-	}
-}
-
 func TestErasingAVaultWhoseFolderIsMissingReturnsThereWasNothing(t *testing.T) {
 	isolate(t)
 	s := newSession(t)
@@ -295,18 +280,5 @@ func TestErasingAVaultWhoseFolderIsMissingReturnsThereWasNothing(t *testing.T) {
 	}
 	if len(b.took) != 0 {
 		t.Errorf("a folder went to the trash: %v", b.took)
-	}
-}
-
-func TestAMachineWithNowhereToInsertItReturnsHowToForgetTheVault(t *testing.T) {
-	isolate(t)
-	s := newSession(t)
-	s.mustRun("vault", "add", s.vault, "--name", "kept")
-	s.addVault("other")
-	s.trash(machine.ErrNoTrash)
-
-	_, err := s.run("vault", "erase", "kept", "--yes")
-	if err == nil || !strings.HasSuffix(err.Error(), " — take it off the list with: numen vault remove kept") {
-		t.Errorf("erasing answered %v", err)
 	}
 }
