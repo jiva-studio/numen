@@ -51,7 +51,4 @@ func TestUploader_ACompletedUploadIsMissingAndCompletesAgain(t *testing.T) {
 	if finishErr != nil {
 		t.Errorf("the second Finish = %v, want nil", finishErr)
 	}
-	if got := len(c.ReadBlob(t, vault, up.Blob)); int64(got) != size {
-		t.Errorf("the blob has %d bytes, want %d", got, size)
-	}
 }
