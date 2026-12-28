@@ -1081,7 +1081,7 @@ func TestSettleClashKeepsPathTakenIfTheHeadHasNoRevision(t *testing.T) {
 	}
 }
 
-func TestPutAll_UploadsEightBodiesAtOnce(t *testing.T) {
+func TestUploadBodies_SendsEightAtOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var started atomic.Int32
 		release := make(chan struct{})
