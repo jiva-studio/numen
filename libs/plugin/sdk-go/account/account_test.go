@@ -110,7 +110,7 @@ func TestOpenSealedBox_SendsTheContextAndTheBoxAndReturnsTheData(t *testing.T) {
 	}
 }
 
-func TestClient_SendsNothingOutsideTheSizesTheHostTakes(t *testing.T) {
+func TestClient_SendsNothingOutsideTheSizesTheHostAccepts(t *testing.T) {
 	type sizes struct {
 		send     func(ctx context.Context, client *account.Client, data []byte) error
 		accepted []int

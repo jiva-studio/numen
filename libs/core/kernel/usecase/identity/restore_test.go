@@ -513,6 +513,31 @@ func TestCompleteRestore_ClearsTheJoinAfterTheIdentityWasDeleted(t *testing.T) {
 	}
 }
 
+func TestCompleteRestore_KeepsTheRestoreThatReplacedTheOneItRead(t *testing.T) {
+	t.Parallel()
+	k := newRestoreKit(t, "Phone")
+	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
+		t.Fatal(err)
+	}
+	completeFirst := k.complete.PrepareExecute(t.Context(), nil)
+	if err := identity.NewDeleteIdentity(k.deps).Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := k.start.Execute(t.Context(), getOtherWords(), "", true); err != nil {
+		t.Fatal(err)
+	}
+
+	err := completeFirst()
+
+	if !errors.Is(err, identitydomain.ErrNoPendingRestore) {
+		t.Errorf("error = %v, want ErrNoPendingRestore", err)
+	}
+	pending, err := k.pending.Execute(t.Context())
+	if err != nil || !pending.IsPending || !bytes.Equal(pending.RootSignKey, k.getRootSignKey(t, getOtherWords())) {
+		t.Errorf("pending = %+v, %v, want the second restore still pending", pending, err)
+	}
+}
+
 func TestCompleteRestore_ClearsThePendingRestoreSoThatSigningIsRefusedAgain(t *testing.T) {
 	t.Parallel()
 	k := newRestoreKit(t, "Phone")

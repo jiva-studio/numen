@@ -12,7 +12,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 )
 
-// dialHost returns the client of a host that answers the procedure alone, with the response, and stores the request in received.
 func dialHost[Req, Res any](t *testing.T, procedure string, response *Res, received **Req) *account.Client {
 	t.Helper()
 	return dialHandler(t, procedure, connect.NewUnaryHandler(procedure, func(_ context.Context, request *connect.Request[Req]) (*connect.Response[Res], error) {

@@ -143,6 +143,22 @@ func TestGetPublicIdentity_ReportsTheSignedChainThatContainsTheDeviceKey(t *test
 	}
 }
 
+func TestGetPublicIdentity_ReportsTheKeyEpochAndTheLengthOfARotatedChain(t *testing.T) {
+	t.Parallel()
+	device := newStoredDevice("Laptop", testsupport.NewClockAt(getNow()))
+	device.createAccount(t)
+	rotated := rotateWithRecoveryWords(t, device.readChain(t))
+	if err := device.chains.Write(t.Context(), rotated.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+
+	public, err := identity.NewGetPublicIdentity(device.deps).Execute(t.Context())
+
+	if err != nil || public.KeyEpoch != 1 || public.ChainLength != rotated.Len() || public.IsRevoked {
+		t.Errorf("public identity = %+v, %v, want key epoch 1, a chain of %d entries and no revoke", public, err, rotated.Len())
+	}
+}
+
 func TestGetPublicIdentity_ReportsNoIdentityAKeyStoreFailureAndABrokenRecord(t *testing.T) {
 	t.Parallel()
 	none := newAccountKit(t, false)

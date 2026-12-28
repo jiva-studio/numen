@@ -52,7 +52,7 @@ func TestSetLinkChannel_SendsTheChannel(t *testing.T) {
 	}
 }
 
-func TestPutLinkInbound_SendsTheBlob(t *testing.T) {
+func TestClient_SendsTheInboundBlobOfTheLink(t *testing.T) {
 	var received *v1.PutLinkInboundRequest
 	client := dialHost(t, numenv1connect.HostAccountServicePutLinkInboundProcedure, &v1.PutLinkInboundResponse{}, &received)
 
@@ -70,6 +70,7 @@ func TestGetChainPublish_ReturnsEveryFieldOfTheResponse(t *testing.T) {
 		v1.RevokeProgress_REVOKE_PROGRESS_HELD:           account.RevokeHeld,
 		v1.RevokeProgress_REVOKE_PROGRESS_BOUNDARY_STALE: account.RevokeBoundaryStale,
 		v1.RevokeProgress_REVOKE_PROGRESS_FAILED:         account.RevokeFailed,
+		v1.RevokeProgress(99):                            0,
 	} {
 		var received *v1.GetChainPublishRequest
 		client := dialHost(t, numenv1connect.HostAccountServiceGetChainPublishProcedure, &v1.GetChainPublishResponse{
@@ -89,7 +90,7 @@ func TestGetChainPublish_ReturnsEveryFieldOfTheResponse(t *testing.T) {
 	}
 }
 
-func TestPutChainPublished_SendsTheAnswerOfTheServer(t *testing.T) {
+func TestClient_SendsTheAnswerOfTheServerToAPublishedChain(t *testing.T) {
 	for _, isAccepted := range []bool{true, false} {
 		var received *v1.PutChainPublishedRequest
 		client := dialHost(t, numenv1connect.HostAccountServicePutChainPublishedProcedure, &v1.PutChainPublishedResponse{}, &received)
@@ -113,7 +114,7 @@ func TestAdoptChain_SendsTheChain(t *testing.T) {
 	}
 }
 
-func TestPutRevokeBoundaries_SendsTheBoundariesAndReturnsTheChainToPublish(t *testing.T) {
+func TestClient_SendsTheBoundariesOfARevokeAndReturnsTheChainToPublish(t *testing.T) {
 	var received *v1.PutRevokeBoundariesRequest
 	client := dialHost(t, numenv1connect.HostAccountServicePutRevokeBoundariesProcedure, &v1.PutRevokeBoundariesResponse{Chain: []byte("chain")}, &received)
 	share := account.LogPosition{Log: []byte("share"), Version: 2, Hash: [32]byte{2}}
@@ -144,7 +145,7 @@ func TestDeclineRevoke_SendsADeclineWithoutBoundaries(t *testing.T) {
 	}
 }
 
-func TestPutRevokeProgress_SendsTheProgressAndTheDetail(t *testing.T) {
+func TestClient_SendsTheProgressOfARevokeAndTheDetail(t *testing.T) {
 	for progress, want := range map[account.RevokeProgress]v1.RevokeProgress{
 		0:                           v1.RevokeProgress_REVOKE_PROGRESS_UNSPECIFIED,
 		account.RevokeSignedOut:     v1.RevokeProgress_REVOKE_PROGRESS_SIGNED_OUT,
@@ -163,7 +164,7 @@ func TestPutRevokeProgress_SendsTheProgressAndTheDetail(t *testing.T) {
 	}
 }
 
-func TestPutChainStale_SendsTheLength(t *testing.T) {
+func TestClient_SendsTheLengthOfTheChainOfTheServer(t *testing.T) {
 	var received *v1.PutChainStaleRequest
 	client := dialHost(t, numenv1connect.HostAccountServicePutChainStaleProcedure, &v1.PutChainStaleResponse{}, &received)
 
