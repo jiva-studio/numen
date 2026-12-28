@@ -5,14 +5,14 @@
  * word. The README is invented.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, h, nextTick, ref } from 'vue'
+import { computed, createApp, h, nextTick, ref } from 'vue'
 import { userEvent } from 'vitest/browser'
 import '@numen/ui/styles.css'
 import '@numen/plugin-manager'
 import SettingsTab from './SettingsTab.vue'
 import type { PluginInfo } from '@/entities/settings'
 import { createInstallation, createSettingsState } from '@/testing/settings/installation'
-import { SHIPPED_PLUGINS } from '@/testing/settings/shippedPlugins'
+import { SHIPPED_PLUGINS, setShippedLocales } from '@/testing/settings/shippedPlugins'
 
 const README = [
   '# Plex Graph',
@@ -45,8 +45,9 @@ const showSettings = (plugin: PluginInfo): PluginInfo => ({
 })
 
 async function draw(): Promise<HTMLElement> {
+  setShippedLocales()
   const installation = createInstallation({
-    plugins: ref(SHIPPED_PLUGINS.map(showSettings)),
+    plugins: computed(() => SHIPPED_PLUGINS.value.map(showSettings)),
     getReadme: () => Promise.resolve(README),
   })
   const host = document.createElement('div')

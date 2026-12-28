@@ -10,13 +10,13 @@ const MANIFESTS = import.meta.glob<{ readonly id: string }>(
   ],
   { eager: true, import: 'default' },
 )
-const ENGLISH = import.meta.glob<Readonly<Record<string, string>>>(
+const LOCALES = import.meta.glob<string>(
   [
-    '../../../../../../../../plugins/views-plex-graph/locales/en.json',
-    '../../../../../../../../plugins/tools-taxonomy/locales/en.json',
-    '../../../../../../../../plugins/notes/locales/en.json',
+    '../../../../../../../../plugins/views-plex-graph/locales/*.json',
+    '../../../../../../../../plugins/tools-taxonomy/locales/*.json',
+    '../../../../../../../../plugins/notes/locales/*.json',
   ],
-  { eager: true, import: 'default' },
+  { eager: true, query: '?raw', import: 'default' },
 )
 const MODULES = import.meta.glob<object>([
   '../../../../../../../../plugins/views-plex-graph/frontend/index.ts',
@@ -27,28 +27,29 @@ const MODULES = import.meta.glob<object>([
 /** The id of the plugin Notes, which draws a note. */
 export const NOTES_PLUGIN = 'md.numen.notes'
 
-const translateManifest = (
-  manifest: { readonly id: string },
-  english: Readonly<Record<string, string>> = {},
-) =>
-  JSON.parse(JSON.stringify(manifest), (_field, value: unknown) =>
-    typeof value === 'string' ? (english[value] ?? value) : value,
-  ) as { readonly id: string }
-
 /** The manifest and the module of each plugin, by the id of its manifest. */
 const PLUGINS = new Map(
   Object.entries(MANIFESTS).map(([path, manifest]) => {
     const folder = path.slice(0, -'manifest.json'.length)
     const load = Object.entries(MODULES).find(([one]) => one === `${folder}frontend/index.ts`)?.[1]
     if (!load) throw new Error(`${folder} has no frontend/index.ts`)
-    return [
-      manifest.id,
-      { manifest: translateManifest(manifest, ENGLISH[`${folder}locales/en.json`]), load },
-    ] as const
+    return [manifest.id, { manifest, load }] as const
   }),
 )
 
 export const PLUGIN_IDS: readonly string[] = [...PLUGINS.keys()]
+
+/** The locale files of each plugin by language, as the core sends them with the settings. */
+export const PLUGIN_LOCALES = Object.entries(MANIFESTS).map(([path, { id }]) => {
+  const folder = `${path.slice(0, -'manifest.json'.length)}locales/`
+  const files = Object.entries(LOCALES).filter(([file]) => file.startsWith(folder))
+  return {
+    id,
+    locales: Object.fromEntries(
+      files.map(([file, text]) => [file.slice(folder.length, -'.json'.length), text]),
+    ),
+  }
+})
 
 const findPlugin = (url: string) => [...PLUGINS].find(([id]) => url.includes(`/${id}/`))?.[1]
 
