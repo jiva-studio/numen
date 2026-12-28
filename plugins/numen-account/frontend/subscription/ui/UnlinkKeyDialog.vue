@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The question before the license key is unlinked from the identity. */
 import { ConfirmDialog } from '@numen/ui'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 
 const emit = defineEmits<{
   (event: 'confirm'): void
@@ -12,14 +12,14 @@ const emit = defineEmits<{
 <template>
   <ConfirmDialog
     tone="danger"
-    :label="words.unlinkKeyQuestion"
-    :close-label="words.closeDialog"
-    :confirm-text="words.unlinkKey"
-    :cancel-text="words.cancel"
+    :label="t('key.unlinkQuestion')"
+    :close-label="t('dialog.close')"
+    :confirm-text="t('key.unlink')"
+    :cancel-text="t('dialog.cancel')"
     @confirm="emit('confirm')"
     @cancel="emit('cancel')"
   >
-    <p class="sync-dialog__text">{{ words.unlinkKeyText }}</p>
-    <p class="sync-dialog__text sync-dialog__text--hushed">{{ words.unlinkKeyStays }}</p>
+    <p class="sync-dialog__text">{{ t('key.unlinkText') }}</p>
+    <p class="sync-dialog__text sync-dialog__text--hushed">{{ t('key.unlinkStays') }}</p>
   </ConfirmDialog>
 </template>

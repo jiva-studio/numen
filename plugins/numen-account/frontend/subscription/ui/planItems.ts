@@ -1,13 +1,13 @@
 import { defineComponent, h, markRaw } from 'vue'
 import type { MenuItem } from '@numen/ui'
 import type { LegalDocument } from '@numen/plugin-sdk'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 
 /** The item that deletes the cloud data, marked as dangerous. */
 export const DANGER_ITEM = markRaw(
   defineComponent({
     name: 'DeleteCloudDataItem',
-    setup: () => () => h('span', { class: 'subscription__danger' }, words.deleteCloudData),
+    setup: () => () => h('span', { class: 'subscription__danger' }, t('cloudData.delete')),
   }),
 )
 

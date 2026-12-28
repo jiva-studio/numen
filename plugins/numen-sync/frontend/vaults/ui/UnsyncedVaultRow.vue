@@ -2,7 +2,7 @@
 /**
  * Clickable row offering to start syncing the current unsynced vault.
  */
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import VaultSquare from './VaultSquare.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -27,7 +27,7 @@ function onSync(): void {
       <VaultSquare kind="off" status="" />
       <span class="vault-row__label">
         <span class="vault-row__name">{{ name }}</span>
-        <span class="vault-row__line">{{ words.startSyncingHint }}</span>
+        <span class="vault-row__line">{{ t('sync.startHint') }}</span>
       </span>
     </button>
   </li>

@@ -5,7 +5,7 @@
  */
 import { useId } from 'vue'
 import { Button, Dialog } from '@numen/ui'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 withDefaults(defineProps<{ problem?: string }>(), { problem: '' })
@@ -26,26 +26,26 @@ const textId = useId()
     v-if="problem !== ''"
     role="alertdialog"
     :label="problem"
-    :close-label="words.closeDialog"
+    :close-label="t('dialog.close')"
     @cancel="emit('cancel')"
   >
     <template #actions>
-      <Button variant="ghost" @click="emit('cancel')">{{ words.cancel }}</Button>
-      <Button variant="solid" @click="emit('identity')">{{ words.openIdentity }}</Button>
+      <Button variant="ghost" @click="emit('cancel')">{{ t('dialog.cancel') }}</Button>
+      <Button variant="solid" @click="emit('identity')">{{ t('backup.openIdentity') }}</Button>
     </template>
   </Dialog>
   <Dialog
     v-else
-    :label="words.backupFirstTitle"
-    :close-label="words.closeDialog"
+    :label="t('backup.title')"
+    :close-label="t('dialog.close')"
     :described-by="textId"
     @cancel="emit('cancel')"
   >
-    <p :id="textId" class="sync-dialog__text">{{ words.backupFirstText }}</p>
+    <p :id="textId" class="sync-dialog__text">{{ t('backup.text') }}</p>
     <template #actions>
-      <Button variant="ghost" @click="emit('cancel')">{{ words.cancel }}</Button>
-      <Button variant="outline" @click="emit('kit')">{{ words.backupDownloadKit }}</Button>
-      <Button variant="solid" @click="emit('words')">{{ words.backupCheckWords }}</Button>
+      <Button variant="ghost" @click="emit('cancel')">{{ t('dialog.cancel') }}</Button>
+      <Button variant="outline" @click="emit('kit')">{{ t('backup.downloadKit') }}</Button>
+      <Button variant="solid" @click="emit('words')">{{ t('backup.checkWords') }}</Button>
     </template>
   </Dialog>
 </template>

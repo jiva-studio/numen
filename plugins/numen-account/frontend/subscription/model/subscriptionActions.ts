@@ -1,4 +1,4 @@
-import { ref, type Ref } from 'vue'
+import { computed, ref, shallowRef, type Ref } from 'vue'
 import { formatErrorMessage, type PluginIdentity } from '@numen/plugin-sdk'
 import { getFailureCode } from '../../api/failure'
 import type {
@@ -6,7 +6,7 @@ import type {
   SubscriptionClient,
   SubscriptionResponse,
 } from '../api/subscription'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import type { SubscriptionAccount } from './subscriptionAccount'
 import type { RequestIds } from './requestIds'
 import type { SubscriptionReader } from './subscriptionReader'
@@ -57,12 +57,18 @@ function createAccountCall(
 }
 
 /**
- * What the person does to the subscription; `problem` holds what the last action could not do, and `isChanging` is
- * true while a change of the plan waits for the server.
+ * What the person does to the subscription; `problem` holds what the last action could not do, a function where the
+ * text follows the language, and `isChanging` is true while a change of the plan waits for the server.
  */
 export function createSubscriptionActions(options: SubscriptionActionsOptions) {
   const { client, reader, requestIds, openExternal } = options
-  const problem = ref('')
+  const shownProblem = shallowRef<string | (() => string)>('')
+  const problem: Ref<string, string | (() => string)> = computed({
+    get: () => (typeof shownProblem.value === 'string' ? shownProblem.value : shownProblem.value()),
+    set: (next) => {
+      shownProblem.value = next
+    },
+  })
   const isChanging = ref(false)
   const accountCall = createAccountCall(options, problem, () => isChanging.value)
   const isUnlinking = accountCall.isRunning
@@ -91,7 +97,10 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
     problem.value = ''
     try {
       const opened = await openExternal(await getUrl())
-      if (!opened.ok) problem.value = words.pageNotOpened[opened.error.error]
+      if (!opened.ok) {
+        const { error } = opened.error
+        problem.value = () => t(`page.notOpened.${error}`)
+      }
     } catch (failure) {
       problem.value = formatErrorMessage(failure)
     }

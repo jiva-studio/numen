@@ -14,7 +14,7 @@ import { CardAction, EmptyBlock, IslandCard } from '@numen/ui'
 import { getOfferLine, START_PICK, type PlanOffer, type PlanPick } from '../lib/subscriptionView'
 import { runAfterBackup, useSubscription } from '../model/subscription'
 import { isPaymentFailed } from '../model/subscriptionAccount'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import AccountActions from './AccountActions.vue'
 import BuyPlanDialog from './BuyPlanDialog.vue'
 import LinkKeyDialog from './LinkKeyDialog.vue'
@@ -141,12 +141,12 @@ function onOpenPage(url: string): void {
 <template>
   <IslandCard
     class="subscription"
-    :title="words.subscriptionTitle"
-    :aria-label="words.subscriptionTitle"
+    :title="t('subscription.title')"
+    :aria-label="t('subscription.title')"
   >
     <template #aside>
       <span v-if="isDeleted" class="subscription__badge subscription__badge--warning">
-        {{ words.cloudDataDeletedBadge }}
+        {{ t('cloudData.deletedBadge') }}
       </span>
       <span
         v-else-if="view.badge !== ''"
@@ -158,7 +158,7 @@ function onOpenPage(url: string): void {
       <CardAction
         v-if="!isDeleted && hasSettingsAction"
         is-primary
-        :label="words.openSettings"
+        :label="t('server.openSettings')"
         @click="props.openSettings?.()"
       >
         <Settings :size="14" aria-hidden="true" />
@@ -189,16 +189,16 @@ function onOpenPage(url: string): void {
       </AccountActions>
     </template>
     <div v-if="isDeleted" class="subscription__content">
-      <p class="subscription__text">{{ words.cloudDataDeletedText }}</p>
+      <p class="subscription__text">{{ t('cloudData.deleted') }}</p>
     </div>
     <div v-else class="subscription__content" :inert="isBusy || undefined" :aria-busy="isBusy">
-      <p v-if="isFull" class="subscription__full">{{ words.cloudFull }}</p>
+      <p v-if="isFull" class="subscription__full">{{ t('storage.full') }}</p>
       <EmptyBlock v-if="status === 'unreachable'" :icon="ServerOff" :title="view.text" />
       <EmptyBlock v-else-if="status === 'failed'" :icon="TriangleAlert" :title="view.text" />
       <EmptyBlock
         v-else-if="status === 'noIdentity'"
         :icon="UserRound"
-        :title="words.noIdentity"
+        :title="t('identity.none')"
         :text="view.text"
       />
       <SubscribeStart
@@ -248,7 +248,7 @@ function onOpenPage(url: string): void {
       v-model:pick="planPick"
       :offers="[]"
       :saving="saving"
-      :problem="plansProblem === '' ? words.serverAway : plansProblem"
+      :problem="plansProblem === '' ? t('server.away') : plansProblem"
       @cancel="isChoosingPlan = false"
     />
     <BuyPlanDialog

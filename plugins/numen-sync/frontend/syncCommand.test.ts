@@ -12,7 +12,7 @@ import { activate, SYNC_COMMAND } from './index'
 import { BackupGateDialog } from './identity'
 import { ConfirmDialog } from '@numen/ui'
 import { flushPromises } from '@vue/test-utils'
-import { WORDS } from './words'
+import { t } from './lib/t'
 
 interface Server {
   readonly cloud: { remoteId: string; name: string; isConnected: boolean; sizeBytes: number }[]
@@ -241,7 +241,7 @@ describe('the cloud copy chosen in "Sync this vault"', () => {
     const question = dialogs.getOpened().at(-1)
     expect(question?.component).toBe(ConfirmDialog)
     expect(question?.props).toMatchObject({
-      text: WORDS.notesDiffer(2),
+      text: t('sync.notesDiffer', { count: 2 }),
       confirmText: 'Use the cloud copy',
     })
     expect(isConnected()).toBe(false)

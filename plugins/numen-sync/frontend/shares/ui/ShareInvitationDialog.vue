@@ -7,17 +7,15 @@ import { computed, ref, watch } from 'vue'
 import { Copy } from '@lucide/vue'
 import { Button, Dialog, Spinner } from '@numen/ui'
 import { getCodeText } from '../lib/code'
-import { getShortFingerprint } from '../lib/fingerprint'
+import { getDeviceLabel } from '../lib/fingerprint'
 import type { InvitationView } from '../model/invitation'
-import { SHARING_WORDS } from '../lib/sharingWords'
-import { WORDS } from '../../words'
+import { t } from '../../lib/t'
 import SharePeopleList from './SharePeopleList.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ state: InvitationView }>()
 
 /* --------------------------------- State ---------------------------------- */
-const words = { ...WORDS, ...SHARING_WORDS }
 const folderName = computed(() => props.state.name)
 const isAsking = computed(() => props.state.request !== undefined)
 const isWaiting = computed(() => props.state.isLinkAlive && !isAsking.value)
@@ -32,8 +30,6 @@ watch(
     isConfirmed.value = false
   },
 )
-const getDevice = (name: string, fingerprint: string): string =>
-  words.deviceLabel(name, getShortFingerprint(fingerprint))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onCopy(): void {
@@ -55,14 +51,14 @@ function onDecline(): void {
 
 <template>
   <Dialog
-    :label="words.shareDialogTitle"
-    :close-label="words.closeDialog"
+    :label="t('share.title')"
+    :close-label="t('dialog.close')"
     :step="step"
     @cancel="state.close"
   >
     <p v-if="state.isStarting" class="sync-dialog__text" role="status">
       <Spinner class="sync-dialog__spinner" />
-      {{ words.preparing }}
+      {{ t('share.preparing') }}
     </p>
     <div v-if="state.isLinkAlive" class="share-result">
       <textarea
@@ -70,40 +66,42 @@ function onDecline(): void {
         readonly
         rows="3"
         :value="state.link"
-        :aria-label="words.shareLinkField"
+        :aria-label="t('share.link')"
       />
       <p class="sync-dialog__text sync-dialog__text--hushed">
-        {{ words.validUntil(state.getTimeLeft()) }}
+        {{ t('share.validUntil', { time: state.getTimeLeft() }) }}
       </p>
     </div>
     <p v-if="isWaiting" class="sync-dialog__text" role="status">
       <Spinner class="sync-dialog__spinner" />
-      {{ words.waitingForPerson }}
+      {{ t('share.waiting') }}
     </p>
     <div v-if="state.request" class="share-result" role="alert">
-      <h3 class="share-people__title">{{ words.joinRequest }}</h3>
+      <h3 class="share-people__title">{{ t('share.request') }}</h3>
       <p class="sync-dialog__text">
         {{
-          words.wantsToJoin(
-            getDevice(state.request.deviceName, state.request.fingerprint),
-            folderName,
-          )
+          t('share.wantsToJoin', {
+            device: getDeviceLabel(state.request.deviceName, state.request.fingerprint),
+            folder: folderName,
+          })
         }}
-        {{ words.confirmationCode(getCodeText(state.request.code)) }}
+        {{ t('share.code', { code: getCodeText(state.request.code) }) }}
       </p>
-      <p class="sync-dialog__text">{{ words.requestFingerprint(state.request.fingerprint) }}</p>
-      <p class="sync-dialog__text sync-dialog__text--hushed">{{ words.fingerprintNote }}</p>
+      <p class="sync-dialog__text">
+        {{ t('share.fingerprint', { fingerprint: state.request.fingerprint }) }}
+      </p>
+      <p class="sync-dialog__text sync-dialog__text--hushed">{{ t('share.fingerprintNote') }}</p>
       <label class="sync-dialog__text">
         <input v-model="isConfirmed" type="checkbox" />
-        {{ words.fingerprintConfirm }}
+        {{ t('share.fingerprintConfirm') }}
       </label>
-      <p class="sync-dialog__text sync-dialog__text--hushed">{{ words.readOnlyHint }}</p>
+      <p class="sync-dialog__text sync-dialog__text--hushed">{{ t('share.readOnlyHint') }}</p>
     </div>
     <p v-if="state.error !== ''" class="sync-dialog__text sync-dialog__text--alarm" role="alert">
       {{ state.error }}
     </p>
-    <section v-if="state.people.length > 0" class="share-people" :aria-label="words.peopleTitle">
-      <h3 class="share-people__title">{{ words.peopleTitle }}</h3>
+    <section v-if="state.people.length > 0" class="share-people" :aria-label="t('share.people')">
+      <h3 class="share-people__title">{{ t('share.people') }}</h3>
       <SharePeopleList
         :people="state.people"
         :is-busy="state.isBusy"
@@ -112,10 +110,10 @@ function onDecline(): void {
     </section>
     <template #actions>
       <Button v-if="isAsking" variant="ghost" :disabled="state.isBusy" @click="onDecline">
-        {{ words.decline }}
+        {{ t('share.decline') }}
       </Button>
       <Button v-if="isAsking" :disabled="state.isBusy || !isConfirmed" @click="onAllow">
-        {{ words.approve }}
+        {{ t('share.approve') }}
       </Button>
       <Button
         v-if="!isAsking && state.isLinkAlive"
@@ -123,13 +121,13 @@ function onDecline(): void {
         :disabled="state.isBusy"
         @click="onRevoke"
       >
-        {{ words.revoke }}
+        {{ t('share.revoke') }}
       </Button>
       <Button v-if="!isAsking && state.isLinkAlive" variant="outline" @click="onCopy">
         <Copy :size="14" aria-hidden="true" />
-        {{ words.copyLinkButton }}
+        {{ t('share.copyLink') }}
       </Button>
-      <Button v-if="!isAsking" @click="state.close">{{ words.done }}</Button>
+      <Button v-if="!isAsking" @click="state.close">{{ t('share.done') }}</Button>
     </template>
   </Dialog>
 </template>

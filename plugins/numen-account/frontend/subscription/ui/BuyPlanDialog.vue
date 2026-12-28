@@ -18,7 +18,7 @@ import {
   type PlanOffer,
   type PlanPick,
 } from '../lib/subscriptionView'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import PlanIncludedList from './PlanIncludedList.vue'
 import PlanTile from './PlanTile.vue'
 
@@ -64,12 +64,12 @@ function onBuy(): void {
 
 <template>
   <Dialog
-    :label="words.choosePlanTitle"
-    :close-label="words.closeDialog"
+    :label="t('plans.choose')"
+    :close-label="t('dialog.close')"
     size="xl"
     @cancel="emit('cancel')"
   >
-    <div v-if="hasSwitch" class="plan-period" role="radiogroup" :aria-label="words.billingPeriod">
+    <div v-if="hasSwitch" class="plan-period" role="radiogroup" :aria-label="t('period.title')">
       <button
         type="button"
         role="radio"
@@ -77,7 +77,7 @@ function onBuy(): void {
         :aria-checked="period === 'month'"
         @click="period = 'month'"
       >
-        {{ words.monthly }}
+        {{ t('period.monthly') }}
       </button>
       <button
         type="button"
@@ -86,13 +86,13 @@ function onBuy(): void {
         :aria-checked="period === 'year'"
         @click="period = 'year'"
       >
-        {{ words.yearly }}
+        {{ t('period.yearly') }}
         <span v-if="saving !== ''" class="plan-period__save">{{ saving }}</span>
       </button>
     </div>
     <p v-if="offers.length === 0 && hasProblem" role="alert" class="plan-note">{{ problem }}</p>
-    <p v-else-if="offers.length === 0" role="status" class="plan-note">{{ words.plansLoading }}</p>
-    <div class="plan-tiles" role="radiogroup" :aria-label="words.planRow">
+    <p v-else-if="offers.length === 0" role="status" class="plan-note">{{ t('plans.loading') }}</p>
+    <div class="plan-tiles" role="radiogroup" :aria-label="t('plan.title')">
       <PlanTile
         v-for="offer in shown"
         :key="offer.id"
@@ -109,7 +109,7 @@ function onBuy(): void {
     <template #actions>
       <span class="plan-summary">{{ picked === undefined ? '' : getOfferLine(picked) }}</span>
       <Button class="plan-buy" :disabled="picked === undefined" @click="onBuy">
-        {{ currentId === undefined ? words.subscribe : words.changePlan }}
+        {{ currentId === undefined ? t('plans.subscribe') : t('plan.change') }}
       </Button>
     </template>
   </Dialog>

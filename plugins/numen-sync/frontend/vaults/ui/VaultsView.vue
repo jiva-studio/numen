@@ -10,7 +10,7 @@ import { Button, EmptyBlock, getCurrentDate, IslandCard, type MenuItem } from '@
 import { getErrorMessage } from '../../api/failure'
 import type { VaultRow as CloudRow } from '../model/vaultRow'
 import { useVaults } from '../model/vaults'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import DeleteCloudCopyDialog from './DeleteCloudCopyDialog.vue'
 import EndSyncDialog from './EndSyncDialog.vue'
 import RemoveFilesDialog from './RemoveFilesDialog.vue'
@@ -51,11 +51,13 @@ const {
   cancelDelete,
   confirmDelete,
 } = model.actions
-const STOP_ITEMS: readonly MenuItem[] = [{ id: 'stop', text: words.stopSyncing, group: 'danger' }]
-const DELETE_ITEM: MenuItem = { id: 'delete', text: words.deleteCloudItem, group: 'danger' }
-const SYNC_ITEM: MenuItem = { id: 'sync', text: words.syncToDevice }
-const CLOUD_ITEMS: readonly MenuItem[] =
-  props.getVault === undefined ? [DELETE_ITEM] : [SYNC_ITEM, DELETE_ITEM]
+const stopItems = computed<readonly MenuItem[]>(() => [
+  { id: 'stop', text: t('stop.action'), group: 'danger' },
+])
+const cloudItems = computed<readonly MenuItem[]>(() => [
+  ...(props.getVault === undefined ? [] : [{ id: 'sync', text: t('cloud.syncToDevice') }]),
+  { id: 'delete', text: t('deleteCopy.action'), group: 'danger' },
+])
 const pendingRemoval = ref<{ id: string; pauseId: string; name: string } | null>(null)
 const problem = computed(() => (status.value === 'error' ? '' : error.value || cloudProblem.value))
 
@@ -116,8 +118,8 @@ function report(failure: unknown): void {
   <IslandCard
     v-if="hasIdentity"
     class="sync-card"
-    :title="words.vaultsTitle"
-    :aria-label="words.vaultsTitle"
+    :title="t('vaults.title')"
+    :aria-label="t('vaults.title')"
   >
     <ul v-if="status === 'loading'" class="sync-card__list" aria-busy="true">
       <VaultRowSkeleton v-for="index in skeletonRows" :key="index" />
@@ -126,35 +128,35 @@ function report(failure: unknown): void {
       v-else-if="status === 'error'"
       role="alert"
       :icon="TriangleAlert"
-      :title="words.loadFailedTitle"
-      :text="error === '' ? words.loadFailed : error"
+      :title="t('vaults.loadFailedTitle')"
+      :text="error === '' ? t('vaults.loadFailed') : error"
     >
-      <Button variant="ghost" size="small" @click="onRetry">{{ words.tryAgain }}</Button>
+      <Button variant="ghost" size="small" @click="onRetry">{{ t('vaults.tryAgain') }}</Button>
     </EmptyBlock>
     <EmptyBlock
       v-else-if="!hasLocalVault"
       :icon="FolderPlus"
-      :title="words.noLocalVaultTitle"
-      :text="words.noLocalVaultText"
+      :title="t('vaults.noLocal')"
+      :text="t('vaults.noLocalText')"
     >
       <Button v-if="createVault !== undefined" size="small" @click="createVault">
-        {{ words.createVault }}
+        {{ t('vaults.create') }}
       </Button>
     </EmptyBlock>
     <EmptyBlock v-else-if="problem !== ''" role="alert" :icon="TriangleAlert" :title="problem">
-      <Button variant="ghost" size="small" @click="onRetry">{{ words.tryAgain }}</Button>
+      <Button variant="ghost" size="small" @click="onRetry">{{ t('vaults.tryAgain') }}</Button>
     </EmptyBlock>
     <EmptyBlock
       v-else-if="rows.length === 0"
       :icon="Cloud"
-      :title="words.noVaultsTitle"
-      :text="words.noVaultsText"
+      :title="t('vaults.none')"
+      :text="t('vaults.noneText')"
     />
     <VaultsList
       v-else
       :rows="rows"
-      :stop-items="STOP_ITEMS"
-      :cloud-items="CLOUD_ITEMS"
+      :stop-items="stopItems"
+      :cloud-items="cloudItems"
       @ask-remove="onAskRemove"
       @keep="(vaultId, pauseId) => onResolve(vaultId, pauseId, 'keep')"
       @ask-stop="askStop"

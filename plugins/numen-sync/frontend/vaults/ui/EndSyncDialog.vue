@@ -5,7 +5,7 @@
  */
 import { onMounted, useId, useTemplateRef } from 'vue'
 import { Button, ConfirmDialog, Dialog } from '@numen/ui'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 withDefaults(defineProps<{ kind: 'stop' | 'leave'; name?: string }>(), { name: '' })
@@ -30,27 +30,27 @@ onMounted(() => {
   <Dialog
     v-if="kind === 'stop'"
     role="alertdialog"
-    :label="words.stopSyncingQuestion(name)"
-    :close-label="words.closeDialog"
+    :label="t('stop.question', { name })"
+    :close-label="t('dialog.close')"
     :described-by="textId"
     @cancel="emit('cancel')"
   >
-    <p :id="textId" class="sync-dialog__text">{{ words.stopSyncingText }}</p>
+    <p :id="textId" class="sync-dialog__text">{{ t('stop.text') }}</p>
     <template #actions>
       <Button class="sync-dialog__leading" variant="danger" @click="emit('confirm', true)">
-        {{ words.deleteCloudCopy }}
+        {{ t('stop.deleteCloudCopy') }}
       </Button>
-      <Button ref="cancel" variant="ghost" @click="emit('cancel')">{{ words.cancel }}</Button>
-      <Button variant="solid" @click="emit('confirm', false)">{{ words.keepCloudCopy }}</Button>
+      <Button ref="cancel" variant="ghost" @click="emit('cancel')">{{ t('dialog.cancel') }}</Button>
+      <Button variant="solid" @click="emit('confirm', false)">{{ t('stop.keepCloudCopy') }}</Button>
     </template>
   </Dialog>
   <ConfirmDialog
     v-else
-    :label="words.leaveTitle"
-    :close-label="words.closeDialog"
-    :text="words.leaveText"
-    :confirm-text="words.leaveShare"
-    :cancel-text="words.cancel"
+    :label="t('leave.title')"
+    :close-label="t('dialog.close')"
+    :text="t('leave.text')"
+    :confirm-text="t('leave.action')"
+    :cancel-text="t('dialog.cancel')"
     @confirm="emit('confirm', false)"
     @cancel="emit('cancel')"
   />
