@@ -35,17 +35,6 @@ type Document interface {
 	AddNotice(reply string)
 }
 
-// Titles is whether a note's title and its filename are kept in sync.
-type Titles struct {
-	SyncTitleAndFilename *bool `json:"syncTitleAndFilename"`
-}
-
-// Sync is whether a note's title and its filename are kept as one name. A
-// section naming nothing keeps them one name.
-func (n Titles) Sync() bool {
-	return n.SyncTitleAndFilename == nil || *n.SyncTitleAndFilename
-}
-
 // DefaultVersion is the shape a file this build writes is written at.
 const DefaultVersion = 1
 
@@ -57,11 +46,6 @@ func (d *AppDeclaration) createAppearance() Appearance {
 		Language:       d.getString(keyLanguage),
 		Theme:          d.getString(keyTheme),
 	}
-}
-
-func (d *AppDeclaration) createTitles() Titles {
-	isOn := d.getBool(keySyncNaming)
-	return Titles{SyncTitleAndFilename: &isOn}
 }
 
 func (d *AppDeclaration) createPerformance() Performance {

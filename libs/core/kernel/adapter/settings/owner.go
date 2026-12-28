@@ -137,8 +137,6 @@ func (f *File) resetApp(declared manifest.Setting) {
 		f.Appearance.InterfaceScale = declaration.getNumber(keyInterfaceScale)
 	case keyTextScale:
 		f.Appearance.TextScale = declaration.getNumber(keyTextScale)
-	case keySyncNaming:
-		f.Titles = declaration.createTitles()
 	case keyProfile:
 		f.Performance.Profile = declaration.getString(keyProfile)
 	case keyDevice:

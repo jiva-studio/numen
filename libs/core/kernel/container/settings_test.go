@@ -73,7 +73,7 @@ func TestSettingsSavedTogetherAllArrive(t *testing.T) {
 		t.Fatal(err)
 	}
 	if target.Appearance.Mode != "dark" || target.Sync() {
-		t.Errorf("the settings read %+v and %+v", target.Appearance, target.Titles)
+		t.Errorf("the settings read %+v and %+v", target.Appearance, target.Sections)
 	}
 }
 

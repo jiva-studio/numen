@@ -19,7 +19,6 @@ import (
 type File struct {
 	Header      settings.Header
 	Appearance  Appearance `json:"appearance"`
-	Titles      Titles     `json:"naming"`
 	Sections    Sections
 	Performance Performance `json:"performance"`
 	Search      Search      `json:"search"`
@@ -33,7 +32,6 @@ type File struct {
 // appObject is the object of the owner app as the file lays it out, without the listed sections.
 type appObject struct {
 	Appearance  Appearance       `json:"appearance"`
-	Titles      Titles           `json:"naming"`
 	Performance Performance      `json:"performance"`
 	Compute     Compute          `json:"compute"`
 	Search      *Search          `json:"search"`
@@ -47,7 +45,6 @@ type appObject struct {
 // file leaves out keeps the value it had.
 type appSections struct {
 	Appearance  *Appearance      `json:"appearance"`
-	Titles      *Titles          `json:"naming"`
 	Performance *Performance     `json:"performance"`
 	Compute     *Compute         `json:"compute"`
 	Search      *Search          `json:"search"`
@@ -69,7 +66,10 @@ func (f *File) GetAppearance() *Appearance { return &f.Appearance }
 func (f *File) AddNotice(notice string) { f.Header.Notices = append(f.Header.Notices, notice) }
 
 // Sync is whether a note's title and its filename are kept as one name.
-func (f *File) Sync() bool { return f.Titles.Sync() }
+func (f *File) Sync() bool {
+	isOn, isBool := f.Sections[namingSection]["syncTitleAndFilename"].(bool)
+	return !isBool || isOn
+}
 
 func (f *File) WriteJSON() (string, error) {
 	content, err := json.Marshal(f)
@@ -90,7 +90,7 @@ func (f *File) MarshalJSON() ([]byte, error) {
 	}{
 		{keyVersion, f.Header.Version},
 		{settings.AppOwner, appValue{object: appObject{
-			f.Appearance, f.Titles, f.Performance, Compute{f.Texts[keyDevice]}, &f.Search,
+			f.Appearance, f.Performance, Compute{f.Texts[keyDevice]}, &f.Search,
 			&LoggingSettings{f.Texts[keyLogLevel]}, &Keys{f.Texts[keyCredentialsFile]}, &Vaults{f.Texts[keyVaultsFolder]}, newLaunch(f.Texts),
 		}, sections: f.Sections}},
 	}
@@ -188,7 +188,7 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 	}
 	logging, keys, vaults := LoggingSettings{f.Texts[keyLogLevel]}, Keys{f.Texts[keyCredentialsFile]}, Vaults{f.Texts[keyVaultsFolder]}
 	compute, launch := Compute{f.Texts[keyDevice]}, launchSection{Rules: json.RawMessage(f.Texts[keyLaunchRules])}
-	sections := appSections{&f.Appearance, &f.Titles, &f.Performance, &compute, &f.Search, &logging, &keys, &vaults, &launch}
+	sections := appSections{&f.Appearance, &f.Performance, &compute, &f.Search, &logging, &keys, &vaults, &launch}
 	err = json.Unmarshal(content, &sections)
 	f.Sections.merge(valid)
 	f.Texts = Texts{
@@ -290,7 +290,6 @@ func (d *AppDeclaration) CreateDefaultFile() File {
 	return File{
 		Header:      settings.Header{Version: DefaultVersion},
 		Appearance:  d.createAppearance(),
-		Titles:      d.createTitles(),
 		Sections:    d.createSections(),
 		Performance: d.createPerformance(),
 		Search:      d.createSearch(),

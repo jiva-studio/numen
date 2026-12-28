@@ -109,7 +109,7 @@ describe('the layout of the slots a plugin draws', () => {
     expect(layouts.getSlotLayout(BAR)).toStrictEqual({ 'bar.buttons': BUTTONS })
   })
 
-  it('comes with the language of the window, which changes as soon as the settings do', async () => {
+  it('sets the language of the window again when the settings change', async () => {
     let language = 'ru'
     let change: () => void = () => undefined
     mountLayouts(
