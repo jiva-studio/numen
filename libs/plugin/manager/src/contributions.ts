@@ -13,7 +13,7 @@ import { t } from './t'
  * A section of the Contributes tab: a section of the manifest, the settings the plugin declares, or
  * the downloads and release artifacts the registry lists.
  */
-export type ContributionSectionKind =
+type ContributionSectionKind =
   PluginContributionKind | 'settings' | 'downloads' | 'artifacts'
 
 /**
@@ -48,7 +48,6 @@ const SLOT_PLACES = [
   'palette.note',
 ] as const
 
-/** The place of a window a slot of the window is, in words; any other slot is its id. */
 const describeSlot = (slot: string): string => {
   const place = SLOT_PLACES.find((one) => one === slot)
   return place === undefined ? slot : t(`slot.${place}`)
