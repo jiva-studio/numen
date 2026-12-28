@@ -4,7 +4,7 @@
 # ANDROID_NDK_HOME.
 set -euo pipefail
 cd "$(dirname "$0")"
-[ -d upstream ] || ./fetch-upstream.sh
+if ! cat tinyasr.pin patches/*.patch | cmp -s - upstream/.fetched; then ./fetch-upstream.sh; fi
 
 { read -r repository; read -r commit; } < tinyasr.pin
 

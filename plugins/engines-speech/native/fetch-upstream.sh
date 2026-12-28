@@ -13,3 +13,4 @@ git -C upstream -c advice.detachedHead=false checkout -q FETCH_HEAD
 for patch in patches/*.patch; do
 	git -C upstream apply --whitespace=nowarn "../$patch"
 done
+cat tinyasr.pin patches/*.patch > upstream/.fetched
