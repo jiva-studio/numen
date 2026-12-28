@@ -24,10 +24,6 @@ function formatVaultClause(errorCode: number): string {
   return key ? t(key) : formatCodeClause(errorCode)
 }
 
-/**
- * Why a call of the remote vaults failed. UNAVAILABLE stands for every refusal of the provider, so its reason is
- * shown.
- */
 function formatRemoteFailure({ error, message, code }: RemoteVaultFailure): string {
   if (code === NOTE_ERROR_CODE.UNAVAILABLE) return message
   if (code === undefined && error === 'failed') return message
@@ -49,6 +45,10 @@ async function answer<T>(
   }
 }
 
+/**
+ * The calls of the vaults over `clients`. The provider of the synced vaults answers UNAVAILABLE for every refusal, so its
+ * own words are given.
+ */
 export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
   const vaultsFolder = `${dir.replace(/\/+$/, '')}/vaults`
   async function suggestPath(name: string): Promise<Result<string, string>> {

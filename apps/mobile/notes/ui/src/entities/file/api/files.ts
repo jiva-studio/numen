@@ -8,7 +8,6 @@ import { t } from '@/shared/lib/t'
 import { createFindSources, createFindText } from './search'
 import { compareVaultFiles, createVaultFile, type FileApi, type VaultFile } from '../lib/file'
 
-/** UNAVAILABLE stands for every refusal of the provider, so its reason is shown. */
 async function changeDownload(
   call: () => Promise<{ readonly error: number; readonly detail: string }>,
 ): Promise<Result<null>> {
@@ -28,7 +27,8 @@ async function changeDownload(
 /**
  * The calls of the file service, and the search of the text of the files, over `clients`, in the window's own types. A
  * file opens in another app of the phone through `phone`, at its path under the folder of the open vault. The chats the
- * search finds are those of the plugin `chatHistory`.
+ * search finds are those of the plugin `chatHistory`. A provider that refuses a file answers UNAVAILABLE for
+ * every reason, so its own words are given.
  */
 export function createFileApi(
   { files, search, vault }: Pick<MobileClients, 'files' | 'search' | 'vault'>,
