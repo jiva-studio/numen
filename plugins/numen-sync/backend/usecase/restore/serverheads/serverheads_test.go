@@ -19,10 +19,12 @@ import (
 type vaultPages struct {
 	receivetest.Revisions
 	vaultIDs [][]byte
+	limits   []uint32
 }
 
 func (p *vaultPages) GetPage(ctx context.Context, vaultID []byte, since uint64, limit uint32) (note.RevisionPage, error) {
 	p.vaultIDs = append(p.vaultIDs, vaultID)
+	p.limits = append(p.limits, limit)
 	return p.Revisions.GetPage(ctx, vaultID, since, limit)
 }
 
@@ -113,6 +115,35 @@ func TestListVaultHeads_ReadsEveryPageAndReturnsTheLiveFilesByPath(t *testing.T)
 	}
 	if !reflect.DeepEqual(f.pages.vaultIDs, [][]byte{f.vault.ID, f.vault.ID}) {
 		t.Errorf("the pages were read of %x, want of the vault %x", f.pages.vaultIDs, f.vault.ID)
+	}
+	if !slices.Equal(f.pages.limits, []uint32{0, 0}) {
+		t.Errorf("the limits of the pages are %v, want 0 for the size the server chooses", f.pages.limits)
+	}
+}
+
+func TestListVaultHeads_SortsTheFilesByPath(t *testing.T) {
+	t.Parallel()
+	f := newHeadsFixture(t)
+	want := []string{"Bread.md", "Eggs.md", "Milk.md", "Salt.md", "Soup.md", "Tea.md"}
+	page := note.RevisionPage{NextSeq: 6}
+	var file byte
+	for _, path := range want {
+		file++
+		page.Changes = append(page.Changes, f.storeNote(t, file, path, createFileKey(), func(*note.Revision) {}))
+	}
+	f.pages.Pages = []note.RevisionPage{page}
+
+	heads, err := f.newListVaultHeads().Execute(t.Context(), f.vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	paths := make([]string, 0, len(heads))
+	for _, head := range heads {
+		paths = append(paths, head.Path)
+	}
+	if !slices.Equal(paths, want) {
+		t.Errorf("paths = %v, want %v", paths, want)
 	}
 }
 
