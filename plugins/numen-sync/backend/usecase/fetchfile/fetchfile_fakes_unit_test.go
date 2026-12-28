@@ -5,25 +5,22 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"io"
 	"slices"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/receivetest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/fetchfile/fill"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/fetchfile/head"
 )
@@ -38,118 +35,16 @@ var (
 	errFakeDelete    = errors.New("fake delete failure")
 )
 
-type fakeFetchAccount struct {
-	device identity.DeviceKey
-	chain  identity.Chain
-}
-
-func newFakeFetchAccount(t *testing.T) fakeFetchAccount {
-	t.Helper()
-	words, err := identity.NewRecoveryWords(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	root, err := words.DeriveRecoveryKey()
-	if err != nil {
-		t.Fatal(err)
-	}
-	keys, err := identity.NewAccountKeys(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	device, err := identity.NewDeviceKey(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	at := time.Date(2026, time.November, 23, 12, 0, 0, 0, time.UTC)
-	chain, err := identity.NewChain(root, keys, at)
-	if err != nil {
-		t.Fatal(err)
-	}
-	chain, err = chain.AppendDevice(root, device.Public(), "laptop", at)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return fakeFetchAccount{device: device, chain: chain}
-}
-
-func fakeFetchSign(key, msg []byte) []byte {
-	h1 := sha256.Sum256(bytes.Join([][]byte{key, msg}, []byte{0}))
-	h2 := sha256.Sum256(bytes.Join([][]byte{msg, key}, []byte{1}))
-	return append(h1[:], h2[:]...)
-}
-
-type fakeRevFormat struct {
-	mu          sync.Mutex
-	checkRevErr error
-	checkPages  []int
-	checkSinces []uint64
-	checkNexts  []uint64
-}
-
-func (f *fakeRevFormat) CheckRevision(rev *note.Revision) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.checkRevErr != nil {
-		return f.checkRevErr
-	}
-	if rev == nil {
-		return errors.New("nil revision")
-	}
-	return nil
-}
-
-func (f *fakeRevFormat) GetRevisionID(rev *note.Revision) [32]byte {
-	msg := f.GetRevisionMessage(rev)
-	return sha256.Sum256(append(msg, rev.AuthorKey...))
-}
-
-func (f *fakeRevFormat) GetRevisionMessage(rev *note.Revision) []byte {
-	var buf []byte
-	buf = append(buf, rev.VaultID...)
-	buf = append(buf, rev.FileID...)
-	buf = append(buf, rev.BlobID...)
-	buf = append(buf, rev.BlobHash...)
-	buf = append(buf, rev.EncryptedMeta...)
-	buf = append(buf, rev.ShareRootID...)
-	buf = binary.BigEndian.AppendUint32(buf, rev.Epoch)
-	buf = binary.BigEndian.AppendUint64(buf, rev.BlobSize)
-	buf = binary.BigEndian.AppendUint64(buf, rev.FileVersion)
-	return buf
-}
-
-func (f *fakeRevFormat) CheckPage(pages int, since, next uint64, hasMore bool) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.checkPages = append(f.checkPages, pages)
-	f.checkSinces = append(f.checkSinces, since)
-	f.checkNexts = append(f.checkNexts, next)
-	if hasMore && next <= since {
-		return note.ErrPageStuck
-	}
-	return nil
-}
-
-func (f *fakeRevFormat) VerifySignature(key, signature, message []byte) bool {
-	return len(signature) == 64 && bytes.Equal(signature, fakeFetchSign(key, message))
-}
-
 type fakeRevisions struct {
-	mu         sync.Mutex
-	pages      []note.RevisionPage
-	err        error
-	calls      int
-	sinceCalls []uint64
+	mu    sync.Mutex
+	pages []note.RevisionPage
+	calls int
 }
 
 func (f *fakeRevisions) GetPage(ctx context.Context, _ []byte, since uint64, _ uint32) (note.RevisionPage, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls++
-	f.sinceCalls = append(f.sinceCalls, since)
-	if f.err != nil {
-		return note.RevisionPage{}, f.err
-	}
 	if since == 0 && len(f.pages) > 0 {
 		return f.pages[0], nil
 	}
@@ -519,50 +414,8 @@ func (f *fakeStager) Hold(_ domain.VaultID, name string) func() {
 	}
 }
 
-type fakeSharesReader struct {
-	roots []share.Root
-	err   error
-}
-
-func (f *fakeSharesReader) Execute(ctx context.Context, _ domain.VaultID) ([]share.Root, error) {
-	if f.err != nil {
-		return nil, f.err
-	}
-	return f.roots, nil
-}
-
-type fakeFetchIdentity struct {
-	pub session.Identity
-	err error
-}
-
-func (f *fakeFetchIdentity) GetPublicIdentity(ctx context.Context) (session.Identity, error) {
-	if f.err != nil {
-		return session.Identity{}, f.err
-	}
-	return f.pub, nil
-}
-
-func (f *fakeFetchIdentity) SignAsDevice(ctx context.Context, _ []byte) ([]byte, error) {
-	return nil, nil
-}
-
-type fakeChain struct {
-	chain []byte
-	err   error
-}
-
-func (f *fakeChain) GetAccountChain(ctx context.Context) ([]byte, error) {
-	if f.err != nil {
-		return nil, f.err
-	}
-	return slices.Clone(f.chain), nil
-}
-
-func (f *fakeChain) SendAccountChain(ctx context.Context) error { return nil }
-
 type fetchHarness struct {
-	account   fakeFetchAccount
+	device    []byte
 	remoteID  []byte
 	vaultKey  [32]byte
 	fileID    []byte
@@ -570,7 +423,7 @@ type fetchHarness struct {
 	fileKey   [32]byte
 	stager    *fakeStager
 	revisions *fakeRevisions
-	format    *fakeRevFormat
+	format    *receivetest.RevisionFormat
 	opener    *fakeOpener
 	blobs     *fakeBlobs
 	crypto    *fakeFetchCrypto
@@ -578,9 +431,6 @@ type fetchHarness struct {
 	absent    *fakeAbsent
 	files     *fakeFetchFiles
 	state     *fakeState
-	shares    *fakeSharesReader
-	identity  *fakeFetchIdentity
-	chain     *fakeChain
 	deps      fetchDeps
 	uc        *FetchFile
 }
@@ -595,19 +445,19 @@ type fetchDeps struct {
 	Crypto    ports.Crypto
 	Host      ports.Host
 	State     fill.State
-	Shares    head.SharesReader
 	Identity  ports.Identity
 	Chain     ports.Chain
 }
 
 func newFetchFile(d fetchDeps) *FetchFile {
-	read := head.NewReadHead(head.Deps{Revisions: d.Revisions, Format: d.Format, Metas: syncformat.New(), Shares: d.Shares, Identity: d.Identity, Chain: d.Chain})
+	read := head.NewReadHead(head.Deps{Revisions: d.Revisions, Format: d.Format, Metas: syncformat.New(), Shares: nil, Identity: d.Identity, Chain: d.Chain})
 	return NewFetchFile(Deps{Fill: fill.NewFill(fill.Deps{Stage: d.Stage, Opener: d.Opener, Blobs: d.Blobs, Crypto: d.Crypto, Host: d.Host, State: d.State, Head: read})})
 }
 
 func newFetchHarness(t *testing.T, path string, plain []byte) *fetchHarness {
 	t.Helper()
-	acc := newFakeFetchAccount(t)
+	person := receivetest.NewPerson(t)
+	device := person.Device.Public().Sign
 	remoteID := bytes.Repeat([]byte{0x33}, 16)
 	fileID := bytes.Repeat([]byte{0x44}, 16)
 	blobID := bytes.Repeat([]byte{0x55}, 16)
@@ -632,18 +482,15 @@ func newFetchHarness(t *testing.T, path string, plain []byte) *fetchHarness {
 		},
 		records: []transfer.FileRecord{{FileID: fileID, Path: path}},
 	}
-	format := &fakeRevFormat{}
+	format := &receivetest.RevisionFormat{}
 	revisions := &fakeRevisions{}
 	blobs := &fakeBlobs{data: map[string][]byte{hex.EncodeToString(blobID): slices.Clone(plain)}}
 	opener := &fakeOpener{}
 	crypto := &fakeFetchCrypto{}
 	stager := &fakeStager{stagedName: note.GetStoredName(fileID)}
-	shares := &fakeSharesReader{}
-	ident := &fakeFetchIdentity{pub: session.Identity{DeviceSignKey: acc.device.Public().Sign, Chain: acc.chain.Bytes()}}
-	chain := &fakeChain{chain: acc.chain.Bytes()}
 
 	h := &fetchHarness{
-		account:   acc,
+		device:    device,
 		remoteID:  remoteID,
 		vaultKey:  vaultKey,
 		fileID:    fileID,
@@ -659,9 +506,6 @@ func newFetchHarness(t *testing.T, path string, plain []byte) *fetchHarness {
 		absent:    absent,
 		files:     files,
 		state:     state,
-		shares:    shares,
-		identity:  ident,
-		chain:     chain,
 	}
 	rev := h.makeStoredRevision(t, 1, fileID, blobID, path, plain, uint64(len(plain)), 0, vaultKey)
 	revisions.pages = []note.RevisionPage{{Changes: []*note.StoredRevision{rev}, NextSeq: 1, HasMore: false}}
@@ -674,9 +518,8 @@ func newFetchHarness(t *testing.T, path string, plain []byte) *fetchHarness {
 		Crypto:    crypto,
 		Host:      &fakeFetchHost{files: files, absent: absent, store: store},
 		State:     state,
-		Shares:    shares,
-		Identity:  ident,
-		Chain:     chain,
+		Identity:  &receivetest.Identity{Pub: session.Identity{DeviceSignKey: device, Chain: person.Chain.Bytes()}},
+		Chain:     &receivetest.Chain{Bytes: person.Chain.Bytes()},
 	}
 	h.uc = newFetchFile(h.deps)
 	return h
@@ -698,10 +541,8 @@ func (h *fetchHarness) makeStoredRevision(t *testing.T, seq uint64, fileID, blob
 		BlobSize:      blobSize,
 		EncryptedMeta: encMeta,
 		Epoch:         epoch,
-		AuthorKey:     h.account.device.Public().Sign,
+		AuthorKey:     h.device,
 		FileVersion:   1,
 	}
-	rev.Signature = fakeFetchSign(rev.AuthorKey, h.format.GetRevisionMessage(rev))
-	id := h.format.GetRevisionID(rev)
-	return &note.StoredRevision{Revision: rev, ID: id[:], Seq: seq}
+	return h.format.Store(rev, seq)
 }

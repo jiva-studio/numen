@@ -3,6 +3,7 @@ package container_test
 import (
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -36,5 +37,59 @@ func TestOpenIndexOpensTheNamedDatabase(t *testing.T) {
 	defer testsupport.Close(t, db)
 	if db.File != path {
 		t.Errorf("opened %q, want %q", db.File, path)
+	}
+}
+
+// An index path below a plain file has no folder to be kept in.
+func TestAnIndexPathBelowAFileCannotBeOpened(t *testing.T) {
+	isolate(t)
+	dir := t.TempDir()
+	file := filepath.Join(dir, "plain")
+	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	db, err := container.OpenIndex(container.Config{
+		Paths: container.Paths{IndexPath: filepath.Join(file, "index.db")},
+	}, container.NewResources(), t.Context())
+	if err == nil {
+		testsupport.Close(t, db)
+		t.Fatal("an index was opened below a file")
+	}
+	if db != nil {
+		t.Error("an index came back with the error")
+	}
+}
+
+// A folder is not an index, and opening one returns an error.
+func TestAFolderCannotBeOpenedAsAnIndex(t *testing.T) {
+	isolate(t)
+	db, err := container.OpenIndex(container.Config{
+		Paths: container.Paths{IndexPath: t.TempDir()},
+	}, container.NewResources(), t.Context())
+	if err == nil {
+		testsupport.Close(t, db)
+		t.Fatal("a folder was opened as an index")
+	}
+	if db != nil {
+		t.Error("an index came back with the error")
+	}
+}
+
+func TestWatchingAnIndexWithNoFolderReturnsSo(t *testing.T) {
+	isolate(t)
+	file := filepath.Join(t.TempDir(), "plain")
+	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	moves, err := container.Moves(container.NewTestInstallation(container.Config{
+		Paths: container.Paths{IndexPath: filepath.Join(file, "index.db")},
+	}, nil), t.Context())
+	if err == nil {
+		t.Error("an index below a file was watched")
+	}
+	if moves != nil {
+		t.Error("a channel came back with the error")
 	}
 }

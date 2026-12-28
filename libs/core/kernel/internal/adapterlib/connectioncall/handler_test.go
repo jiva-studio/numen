@@ -3,6 +3,7 @@ package connectioncall_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -203,23 +204,64 @@ func TestCallForwardsPreferredRow(t *testing.T) {
 	})
 }
 
+func TestCallForwardsPriority(t *testing.T) {
+	for wire, want := range map[v1.Priority]modelcall.Priority{
+		v1.Priority_PRIORITY_INTERACTIVE: modelcall.PriorityInteractive,
+		v1.Priority_PRIORITY_BACKGROUND:  modelcall.PriorityBackground,
+		v1.Priority_PRIORITY_UNSPECIFIED: modelcall.PriorityBackground,
+	} {
+		calls := &fakeCalls{}
+
+		_, err := invokeCall(t, createClient(t, calls, nil, nil), connect.NewRequest(&v1.ConnectionCallServiceCallRequest{
+			PluginId: "md.numen.views.agent.chat", Operation: "llm.embed", Priority: wire,
+		}))
+
+		if err != nil || calls.request.Priority != want {
+			t.Errorf("the priority of %v = %v, %v, want %v", wire, calls.request.Priority, err, want)
+		}
+	}
+}
+
 func TestCallEndsWithFailureFrameForServedErrors(t *testing.T) {
+	allFailed := &connection.AllFailedError{Failures: []connection.Failure{
+		{ConnectionName: "OpenRouter", Reason: "payment required"}, {ConnectionName: "Ollama", Reason: "unavailable"},
+	}}
 	for name, tc := range map[string]struct {
-		calls connectioncall.Calls
-		code  v1.ErrorCode
+		calls  connectioncall.Calls
+		code   v1.ErrorCode
+		frames []string
+		detail string
+		failed []string
 	}{
-		"nil calls": {nil, v1.ErrorCode_ERROR_CODE_NO_CONNECTION},
-		"no row":    {&fakeCalls{err: connection.ErrNoConnection}, v1.ErrorCode_ERROR_CODE_NO_CONNECTION},
-		"every row": {&fakeCalls{err: &connection.AllFailedError{Failures: []connection.Failure{{ConnectionName: "Ollama", Reason: "unavailable"}}}}, v1.ErrorCode_ERROR_CODE_ALL_FAILED},
-		"stopped":   {&fakeCalls{err: &connection.StoppedError{ConnectionName: "OpenRouter", Reason: "invalid request"}}, v1.ErrorCode_ERROR_CODE_STOPPED},
+		"nil calls": {calls: nil, code: v1.ErrorCode_ERROR_CODE_NO_CONNECTION},
+		"no row":    {calls: &fakeCalls{err: connection.ErrNoConnection}, code: v1.ErrorCode_ERROR_CODE_NO_CONNECTION},
+		"every row": {
+			calls: &fakeCalls{err: fmt.Errorf("embed: %w", allFailed)}, code: v1.ErrorCode_ERROR_CODE_ALL_FAILED,
+			detail: "OpenRouter: payment required; Ollama: unavailable", failed: []string{"OpenRouter: payment required", "Ollama: unavailable"},
+		},
+		"every row, one of them during its answer": {
+			calls: &fakeCalls{frames: []string{"partial"}, err: allFailed}, code: v1.ErrorCode_ERROR_CODE_ALL_FAILED, frames: []string{"partial"},
+			detail: "OpenRouter: payment required; Ollama: unavailable", failed: []string{"OpenRouter: payment required", "Ollama: unavailable"},
+		},
+		"stopped": {
+			calls: &fakeCalls{err: &connection.StoppedError{ConnectionName: "OpenRouter", Reason: "invalid request"}}, code: v1.ErrorCode_ERROR_CODE_STOPPED,
+			detail: "OpenRouter: invalid request", failed: []string{"OpenRouter: invalid request"},
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got, err := invokeCall(t, createClient(t, tc.calls, nil, nil), connect.NewRequest(&v1.ConnectionCallServiceCallRequest{
 				PluginId: "md.numen.views.agent.chat", Operation: "llm.complete",
 			}))
 
-			if err != nil || got.isDone || got.failure.GetError() != tc.code {
-				t.Errorf("Call = %+v, %v, want %v", got, err, tc.code)
+			if err != nil || got.isDone || got.failure.GetError() != tc.code || got.failure.GetDetail() != tc.detail || !slices.Equal(got.frames, tc.frames) {
+				t.Errorf("Call = %+v, %v, want %v after the frames %q", got, err, tc.code, tc.frames)
+			}
+			var failed []string
+			for _, one := range got.failure.GetFailures() {
+				failed = append(failed, one.GetConnectionName()+": "+one.GetReason())
+			}
+			if !slices.Equal(failed, tc.failed) {
+				t.Errorf("the failed connections are %q, want %q", failed, tc.failed)
 			}
 		})
 	}

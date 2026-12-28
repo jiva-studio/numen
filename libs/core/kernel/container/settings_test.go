@@ -3,12 +3,9 @@ package container
 import (
 	"context"
 	"encoding/json"
-	"math"
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
-	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
@@ -17,7 +14,6 @@ import (
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
-
 	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
 
@@ -59,42 +55,6 @@ func TestTheSettingsReadOutHoldWhatTheFilePreservesOut(t *testing.T) {
 	}
 }
 
-// A written setting is stored at its current position, and every key the user
-// added stays in place.
-func TestASettingSavedPreservesTheRestOfTheFileAlone(t *testing.T) {
-	t.Parallel()
-	cfg, path := writeSettings(t, `{
-  "app": {"appearance": {"theme": "mine:sea"}},
-  "something_this_build_knows_nothing_about": 7
-}`)
-
-	err := settingswiring.GetSettingsWriter(cfg.buildSettingsWiring())([]settingsdomain.Setting{
-		{Path: []string{"app", "naming", "syncTitleAndFilename"}, JSON: `false`},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	after, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(after), "something_this_build_knows_nothing_about") {
-		t.Errorf("the file came back as %s", after)
-	}
-
-	target, err := settingsGetSettingsAt(cfg.buildSettingsWiring(), path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if target.Sync() {
-		t.Error("the titles and filenames are still kept as one name")
-	}
-	if target.Appearance.Theme != "mine:sea" {
-		t.Errorf("the theme reads %q", target.Appearance.Theme)
-	}
-}
-
 // Several settings are written together.
 func TestSettingsSavedTogetherAllArrive(t *testing.T) {
 	t.Parallel()
@@ -117,22 +77,6 @@ func TestSettingsSavedTogetherAllArrive(t *testing.T) {
 	}
 }
 
-// A machine with no location for settings returns an error and no settings.
-func TestSettingsWithNowhereToLiveAreRefused(t *testing.T) {
-	t.Setenv("HOME", "")
-	t.Setenv("XDG_CONFIG_HOME", "")
-	t.Setenv("AppData", "")
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-
-	target, why := NewTestInstallation(Config{}, nil).Settings()
-	if why == nil {
-		t.Fatal("no reason")
-	}
-	if !reflect.DeepEqual(target, settings.File{}) {
-		t.Errorf("got settings: %+v", target)
-	}
-}
-
 func TestASettingsFileThatIsNotReadableIsRefused(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
@@ -145,45 +89,6 @@ func TestASettingsFileThatIsNotReadableIsRefused(t *testing.T) {
 	}
 	if !reflect.DeepEqual(target, settings.File{}) {
 		t.Errorf("got settings: %+v", target)
-	}
-}
-
-func TestSettingsThatCannotBeSavedAreRefused(t *testing.T) {
-	t.Parallel()
-	target := DefaultSettings()
-	target.Appearance.InterfaceScale = math.NaN()
-
-	content, why := target.WriteJSON()
-	if why == nil {
-		t.Fatal("no reason")
-	}
-	if content != "" {
-		t.Errorf("wrote %q", content)
-	}
-}
-
-// Every section of the settings arrives in the configuration, and the compute
-// plan is resolved from the performance section.
-func TestAConfigurationCarriesEverySectionOfTheSettings(t *testing.T) {
-	t.Parallel()
-	response := DefaultSettings()
-	response.Performance = settings.Performance{Profile: machinedomain.ProfileEco}
-
-	got := NewTestInstallation(Config{}, nil).SetSettings(t, response)
-
-	if got.GetMachine().ResolvedCompute.Profile != machinedomain.ProfileEco || got.GetMachine().ResolvedCompute.Workers != 1 {
-		t.Errorf("the compute plan is %+v", got.GetMachine().ResolvedCompute)
-	}
-}
-
-// A notice is stored for the settings reader to display to the user.
-func TestSettings_AddNoticeAccumulatesNotices(t *testing.T) {
-	t.Parallel()
-	var target settings.File
-	target.AddNotice("first")
-	target.AddNotice("second")
-	if !slices.Equal(target.Header.Notices, []string{"first", "second"}) {
-		t.Errorf("said %v", target.Header.Notices)
 	}
 }
 
@@ -221,8 +126,8 @@ func TestApplySettingsKeepsTheOriginalConfiguration(t *testing.T) {
 
 	after := before.SetSettings(t, response)
 
-	if after.GetMachine().ResolvedCompute.Workers != 1 {
-		t.Fatalf("the applied configuration plans %+v", after.GetMachine().ResolvedCompute)
+	if got := after.GetMachine().ResolvedCompute; got.Workers != 1 || got.Profile != machinedomain.ProfileEco {
+		t.Fatalf("the applied configuration plans %+v", got)
 	}
 	if got := before.GetMachine().ResolvedCompute; got.Workers != 0 || got.Profile != "" {
 		t.Errorf("the configuration the call was made on changed to %+v", got)

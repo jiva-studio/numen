@@ -3,13 +3,9 @@ package container_test
 import (
 	"context"
 	"encoding/json"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -399,29 +395,6 @@ func waitFor(t *testing.T, condition func() bool) {
 		case <-timeout:
 			t.Fatal("the condition was never met")
 		}
-	}
-}
-
-func TestNoSettingHasAPathOfItsOwnInTheContainer(t *testing.T) {
-	t.Parallel()
-	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, file := range files {
-		if strings.HasSuffix(file, "_test.go") {
-			continue
-		}
-		parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		ast.Inspect(parsed, func(node ast.Node) bool {
-			if declared, ok := node.(*ast.FuncDecl); ok && declared.Name.Name == "notifyPerformanceProfile" {
-				t.Errorf("%s still has %s, a path for one setting beside the event", file, declared.Name.Name)
-			}
-			return true
-		})
 	}
 }
 

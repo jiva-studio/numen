@@ -27,7 +27,8 @@ func (r *RunningProcesses) ListProcesses() []plugindomain.Process {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	processes := make([]plugindomain.Process, 0, len(s.byPlugin))
-	for id, sup := range s.byPlugin {
+	for id, registered := range s.byPlugin {
+		sup := registered.sup
 		usage, isRunning := sup.GetUsage()
 		if !isRunning {
 			continue
@@ -38,7 +39,7 @@ func (r *RunningProcesses) ListProcesses() []plugindomain.Process {
 			StartedBy: usage.StartedBy, Holders: usage.Holders,
 		}
 		if run := s.runs[id]; run != nil {
-			process.Details = slices.Clone(run.details)
+			process.Details = slices.Clone(run.details.rows)
 		}
 		switch {
 		case usage.IsIdle && usage.IsUsed:
@@ -69,22 +70,33 @@ func (r *RunningProcesses) WatchProcesses(ctx context.Context) <-chan struct{} {
 	return watcher
 }
 
-// A delayed report from a previous process or an older report cannot replace the current snapshot.
+// A delayed report from a previous process or an older report cannot replace the current snapshot. A process that
+// reports while it starts is listed with its details once it runs.
 func (r *RunningProcesses) SetDetails(pluginID, token string, revision uint64, rows []plugindomain.ProcessDetail) bool {
 	s := r.sups
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	run := s.runs[pluginID]
-	if run == nil || !localendpoint.IsTokenEqual(run.endpoint.Token, token) {
+	details := getDetailsLocked(s, pluginID, token)
+	if details == nil {
 		return false
 	}
-	if revision <= run.detailRevision {
+	if revision <= details.revision {
 		return true
 	}
-	run.detailRevision = revision
-	if !slices.Equal(run.details, rows) {
-		run.details = slices.Clone(rows)
+	details.revision = revision
+	if !slices.Equal(details.rows, rows) {
+		details.rows = slices.Clone(rows)
 		notifyLocked(s)
 	}
 	return true
+}
+
+func getDetailsLocked(s *Supervisors, pluginID, token string) *processDetails {
+	if run := s.runs[pluginID]; run != nil && localendpoint.IsTokenEqual(run.endpoint.Token, token) {
+		return &run.details
+	}
+	if start := findPluginStartLocked(s, pluginID, token); start != nil {
+		return &start.details
+	}
+	return nil
 }

@@ -118,3 +118,10 @@ func readNote(t *testing.T, c *core, path string) string {
 	}
 	return string(raw)
 }
+
+func (c *core) writeFile(t *testing.T, path, text string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(c.vault, path), []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}

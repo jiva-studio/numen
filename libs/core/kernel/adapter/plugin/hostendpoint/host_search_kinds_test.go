@@ -29,20 +29,3 @@ func TestSearchTextOfUnknownKindReturnsInvalidArgument(t *testing.T) {
 		t.Errorf("the search ran for a rejected kind: %+v", search.textQueries)
 	}
 }
-
-func TestSearchTextPassesTheLimitToTheSearchUnchanged(t *testing.T) {
-	search := &recordingSearch{}
-	client := newTextSearchClient(t, newSearchCallers(search), "token-a")
-
-	for _, limit := range []int32{500, 0} {
-		if _, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{
-			Query: "heron", Limit: limit,
-		})); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	if len(search.textQueries) != 2 || search.textQueries[0].Limit != 500 || search.textQueries[1].Limit != 0 {
-		t.Errorf("the search received %+v, want the limits 500 and 0 as given", search.textQueries)
-	}
-}

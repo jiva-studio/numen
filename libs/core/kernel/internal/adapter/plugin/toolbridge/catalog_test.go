@@ -29,14 +29,15 @@ const (
 	callerPlugin  = "md.test.caller"
 )
 
-// toolPlugin answers ListTools with its tools and every call with the tool's name. onList, when set, runs
-// while ListTools answers.
+// toolPlugin answers ListTools with its tools, or with listErr when it is set, and every call with the tool's name.
+// onList, when set, runs while ListTools answers.
 type toolPlugin struct {
 	numenv1connect.UnimplementedPluginToolServiceHandler
-	mu     sync.Mutex
-	tools  []*v1.PluginTool
-	onList func()
-	onCall func()
+	mu      sync.Mutex
+	tools   []*v1.PluginTool
+	listErr error
+	onList  func()
+	onCall  func()
 }
 
 func (p *toolPlugin) ListTools(
@@ -47,6 +48,9 @@ func (p *toolPlugin) ListTools(
 	p.mu.Unlock()
 	if onList != nil {
 		onList()
+	}
+	if p.listErr != nil {
+		return nil, connect.NewError(connect.CodeInternal, p.listErr)
 	}
 	return connect.NewResponse(&v1.ListToolsResponse{Tools: tools}), nil
 }
