@@ -14,9 +14,8 @@ export interface TextLook {
   }
 }
 
-/** The look of a text that was cleared, its distance from the lower edge of the box, and the height the box had. */
+/** The look of a text that was cleared, and the height the box of its field had. */
 export interface ClearedText extends TextLook {
-  readonly bottom: number
   readonly boxHeight: number
 }
 
@@ -31,8 +30,7 @@ export function useClearedText(
     const box = getBox()
     const look = getLook()
     if (!box || !look) return
-    const bottom = box.clientHeight - look.place.top - look.place.height
-    cleared.value = { ...look, bottom, boxHeight: box.offsetHeight }
+    cleared.value = { ...look, boxHeight: box.offsetHeight }
   }
 
   function dropText(): void {

@@ -145,14 +145,13 @@ function isOnGrip({ target }: PointerEvent): boolean {
         'message-field__box--led': $slots.lead,
         'message-field__box--cleared': cleared,
       }"
-      :style="{ marginInlineStart: startInset, '--cleared-height': `${cleared?.boxHeight ?? 0}px` }"
+      :style="{ marginInlineStart: startInset }"
       :inert="!state.isOpen || undefined"
       @pointerdown="onDragStart"
-      @animationend.self="dropText"
     >
       <div v-if="$slots.lead" class="message-field__lead"><slot name="lead" /></div>
       <span v-if="isWide && !isPinned" class="message-field__grip" />
-      <ClearedText v-if="cleared" :cleared="cleared" />
+      <ClearedText v-if="cleared" :cleared="cleared" @shrunk="dropText" />
       <MessageText
         ref="messageText"
         v-model="text"
@@ -272,14 +271,9 @@ function isOnGrip({ target }: PointerEvent): boolean {
   pointer-events: auto;
 }
 
-.message-field__box--cleared {
-  animation: numen-field-cleared var(--numen-motion) ease;
-}
-
-@keyframes numen-field-cleared {
-  from {
-    min-block-size: var(--cleared-height);
-  }
+/* The cleared box stands higher than the box of one line under it. */
+.message-field--open .message-field__box--cleared {
+  clip-path: none;
 }
 
 /* The buttons stand in a row of their own under a text of several lines. */
@@ -397,11 +391,6 @@ function isOnGrip({ target }: PointerEvent): boolean {
   .message-field__more,
   .message-field__agent {
     transition: none;
-  }
-
-  /* An animation of no length still ends, which drops the cleared text. */
-  .message-field__box--cleared {
-    animation-duration: 0s;
   }
 }
 </style>
