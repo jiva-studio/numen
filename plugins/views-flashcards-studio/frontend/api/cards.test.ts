@@ -219,6 +219,16 @@ describe('writing a deck', () => {
     })
   })
 
+  it('sends back the text hash the file was read with', async () => {
+    const at = { ...stampedAt, textHash: 'cd' }
+    replyWith({ at, bound: 400 })
+
+    expect(await cards.writeDeck('Deck.md', deck, '12:7:ab:cd 34 Deck.md')).toEqual(
+      asValue({ at: '12:7:ab:cd 34 Deck.md' }),
+    )
+    expect(requests[0]?.baseline).toEqual(at)
+  })
+
   it('names no file where the window read none', async () => {
     replyWith({})
 

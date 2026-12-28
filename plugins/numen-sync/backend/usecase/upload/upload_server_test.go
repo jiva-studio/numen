@@ -16,7 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/upload"
 )
 
@@ -27,26 +27,19 @@ const (
 )
 
 type world struct {
-	c      *synctest.Computer
-	server *stacktest.Server
-	spy    *stacktest.SpyHost
-	remote []byte
-	use    *upload.UploadFile
+	c     *stacktest.Session
+	spy   *stacktest.SpyHost
+	state *stacktest.State
+	vault transfer.Vault
+	use   *upload.UploadFile
 }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	clock := stacktest.NewClock(stacktest.GetStart())
-	server := stacktest.NewServer(t, clock)
-	c := synctest.NewFirstComputer(t, server, clock, string(vaultID), stacktest.NewWords(t))
-	c.Connect(t, vaultID)
-	spy := c.Spy()
-	wired := c.WireDeps()
-	use := upload.NewUploadFile(upload.Deps{
-		Uploads: wired.Uploads.Uploads, Cipher: wired.Uploads.Encoder, Entries: c.State, Crypto: c.Account, Host: c.Host, Random: rand.Reader, Digests: wired.Uploads.Digests,
-		Sent: c.State,
-	})
-	return &world{c: c, server: server, spy: spy, remote: c.GetRemoteID(t, vaultID), use: use}
+	c := stacktest.StartSession(t, stacktest.DefaultPlan)
+	spy := stacktest.NewSpyHost(storetest.NewHost(vaultID), nil)
+	state := c.NewState(spy)
+	return &world{c: c, spy: spy, state: state, vault: c.CreateVault(t), use: c.NewUploads(spy, state).NewUploadFile()}
 }
 
 func newFileID(t *testing.T) []byte {
@@ -59,22 +52,12 @@ func newFileID(t *testing.T) []byte {
 }
 
 func (w *world) input(path string, stat domain.FileStat, fileID []byte) transfer.UploadInput {
-	return transfer.UploadInput{Vault: vaultID, RemoteID: w.remote, Path: path, Stat: stat, FileID: fileID, ParentRev: nil}
-}
-
-func (w *world) writeFile(t *testing.T, path string, content []byte) domain.FileStat {
-	t.Helper()
-	w.c.WriteNote(vaultID, path, string(content))
-	stat, err := w.c.Vaults.With(vaultID).StatFile(t.Context(), path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return stat
+	return transfer.UploadInput{Vault: vaultID, RemoteID: w.vault.ID, Path: path, Stat: stat, FileID: fileID, ParentRev: nil}
 }
 
 func (w *world) readEntries(t *testing.T) []transfer.UploadEntry {
 	t.Helper()
-	entries, err := w.c.State.ReadUploads(t.Context(), vaultID)
+	entries, err := w.state.ReadUploads(t.Context(), vaultID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +67,7 @@ func (w *world) readEntries(t *testing.T) []transfer.UploadEntry {
 func (w *world) putParts(t *testing.T) []stacktest.PartLogEntry {
 	t.Helper()
 	var parts []stacktest.PartLogEntry
-	for _, one := range w.server.GetPartLog(t) {
+	for _, one := range w.c.Server.GetPartLog(t) {
 		if one.Direction == "put" {
 			parts = append(parts, one)
 		}
@@ -122,24 +105,20 @@ func getStoredHash(t *testing.T, source *stacktest.Source, key [32]byte, fileID,
 	return [32]byte(hasher.Sum(nil))
 }
 
-func (w *world) newSource(path string, seed uint64) *stacktest.Source {
-	source := stacktest.NewSource(path, bigSize, seed, stacktest.GetStart().Add(-time.Hour))
+func (w *world) newSource(path string, size int64, seed uint64) *stacktest.Source {
+	source := stacktest.NewSource(path, size, seed, stacktest.GetStart().Add(-time.Hour))
 	w.spy.Serve(source)
 	return source
 }
 
-func (w *world) countCalls(procedure string) int { return w.server.CountCalls(procedure) }
+func (w *world) countCalls(procedure string) int { return w.c.Server.CountCalls(procedure) }
 
 func TestUploadFile_SendsASmallFileInOneBodyThatOpensToTheFile(t *testing.T) {
 	w := newWorld(t)
-	content := make([]byte, 100_000)
-	if _, err := rand.Read(content); err != nil {
-		t.Fatal(err)
-	}
-	stat := w.writeFile(t, "Papers/Report.pdf", content)
+	source := w.newSource("Papers/Report.pdf", 100_000, 2)
 	fileID := newFileID(t)
 
-	result, err := w.use.Execute(t.Context(), w.input("Papers/Report.pdf", stat, fileID))
+	result, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID))
 
 	if err != nil {
 		t.Fatal(err)
@@ -158,19 +137,19 @@ func TestUploadFile_SendsASmallFileInOneBodyThatOpensToTheFile(t *testing.T) {
 	}
 	if blob := w.readUploadedBody(t); sha256.Sum256(blob) != result.BlobHash || uint64(len(blob)) != result.BlobSize {
 		t.Error("the blob on the server is not the one the result names")
-	} else if plain, err := blobcipher.NewCodec().Open(result.Key, [16]byte(fileID), blob); err != nil || !bytes.Equal(plain, content) {
+	} else if plain, err := blobcipher.NewCodec().Open(result.Key, [16]byte(fileID), blob); err != nil || !bytes.Equal(plain, source.GetBytes(0, source.GetStat().Size)) {
 		t.Errorf("the blob opens to %d bytes (%v), want the file", len(plain), err)
 	}
 }
 
 func (w *world) readUploadedBody(t *testing.T) []byte {
 	t.Helper()
-	return w.server.ReadLastUploaded(t)
+	return w.c.Server.ReadLastUploaded(t)
 }
 
 func TestUploadFile_SendsABigFileInPartsOfSixteenMiBAndKeepsItsKeySealed(t *testing.T) {
 	w := newWorld(t)
-	source := w.newSource("Videos/Trip.bin", 1)
+	source := w.newSource("Videos/Trip.bin", bigSize, 1)
 	fileID := newFileID(t)
 
 	result, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID))
@@ -223,11 +202,11 @@ func countEach(parts []stacktest.PartLogEntry) map[uint32]int {
 
 func (w *world) breakAtPart(t *testing.T, source *stacktest.Source, fileID []byte, part int) transfer.UploadEntry {
 	t.Helper()
-	w.c.GetWrites().RefuseUploadOfPart(part)
+	w.c.Network.GetWrites().RefuseUploadOfPart(part)
 	if _, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID)); err == nil {
 		t.Fatalf("the upload went through a bucket that refuses part %d", part)
 	}
-	w.c.GetWrites().RefuseUploadOfPart(0)
+	w.c.Network.GetWrites().RefuseUploadOfPart(0)
 	kept := w.readEntries(t)
 	if len(kept) != 1 {
 		t.Fatalf("entries after the break = %+v, want the one upload", kept)
@@ -237,7 +216,7 @@ func (w *world) breakAtPart(t *testing.T, source *stacktest.Source, fileID []byt
 
 func TestUploadFile_ContinuesAfterABreakAndSendsNoPartTwice(t *testing.T) {
 	w := newWorld(t)
-	source := w.newSource("Videos/Trip.bin", 4)
+	source := w.newSource("Videos/Trip.bin", bigSize, 4)
 	fileID := newFileID(t)
 	kept := w.breakAtPart(t, source, fileID, 3)
 	if kept.PartsDone != 2 {

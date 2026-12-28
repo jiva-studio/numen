@@ -9,7 +9,6 @@ import (
 	pathpkg "path"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
@@ -19,7 +18,7 @@ const (
 	maxCopyNumber   = 100
 )
 
-// Files creates and reads the copies. Create returns vault.ErrAlreadyExists for a path that holds a file.
+// Files creates and reads the copies. Create returns edit.ErrStale for a path that holds a file.
 type Files struct {
 	Create func(ctx context.Context, path string, content []byte) error
 	Read   func(ctx context.Context, path string) ([]byte, error)
@@ -36,10 +35,10 @@ func Keep(ctx context.Context, files Files, path string, day time.Time, content 
 		// The folder keeps the spelling it has on disk, which can be in another normal form than the name.
 		copyPath := pathpkg.Join(pathpkg.Dir(path), pathpkg.Base(named))
 		err := files.Create(ctx, copyPath, content)
-		if errors.Is(err, vault.ErrAlreadyExists) && !files.isHeldAt(ctx, copyPath, content) {
+		if errors.Is(err, edit.ErrStale) && !files.isHeldAt(ctx, copyPath, content) {
 			continue
 		}
-		if err != nil && !errors.Is(err, vault.ErrAlreadyExists) {
+		if err != nil && !errors.Is(err, edit.ErrStale) {
 			return "", fmt.Errorf("keep the other version of %s: %w", path, err)
 		}
 		return copyPath, nil

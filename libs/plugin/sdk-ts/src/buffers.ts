@@ -38,11 +38,9 @@ export interface FileBuffers {
 
 // BufferHost carries what a window does with the files its tabs hold open, when it quits.
 export interface BufferHost {
-  // The unwritten buffer contents are written when the window quits, and a file that changed on disk under
-  // a buffer is reported to the user before the window closes.
+  // The unwritten buffer contents are written when the window quits, and text that stays unwritten is
+  // shown to the person before the window closes.
   track(buffers: FileBuffers): Disposable
   // Work the window finishes before it quits.
   addFlushHandler(handler: () => Promise<void>): Disposable
 }
-
-export type FileConflict = 'gone' | 'stale' | null

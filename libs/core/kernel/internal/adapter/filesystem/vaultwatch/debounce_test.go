@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -218,4 +219,54 @@ func TestAFileAddedWhileAFolderIsPlacedIsReported(t *testing.T) {
 			t.Fatal("a file written while the folder was placed was never reported")
 		}
 	}
+}
+
+// TestOneSaveIsOneReport. Several events arrive for a save, and the same path
+// arrives from several of them; what comes out is one batch with one path in
+// it, and nothing behind it.
+func TestOneSaveIsOneReport(t *testing.T) {
+	// The clock of the bubble moves only once every goroutine of it waits, so the events of the save are inside
+	// the hold on a machine of any load.
+	synctest.Test(t, func(t *testing.T) {
+		root, reader := makeVaultOfNotes(t, 1)
+		ctx, stop := context.WithCancel(t.Context())
+		defer stop()
+
+		raw := make(chan notify.EventInfo, 4)
+		queue := newQueue(64)
+		go forwardEvents(ctx, raw, queue)
+
+		changes := make(chan []string)
+		missing := make(chan struct{}, 1)
+		go debounce(ctx, shapeOf(t, reader), vaultconfig.Options{DebounceDelay: 200 * time.Millisecond}, queue, changes, missing)
+
+		// The clock of the bubble stops when the test returns, so the test waits for the last event.
+		var saving sync.WaitGroup
+		saving.Go(func() {
+			for range 5 {
+				feed(t, raw, root, 0, 1)
+				time.Sleep(20 * time.Millisecond)
+			}
+		})
+		defer saving.Wait()
+
+		select {
+		case paths := <-changes:
+			if !slices.Equal(paths, []string{"Note0.md"}) {
+				t.Fatalf("reported %v", paths)
+			}
+		case <-missing:
+			t.Fatal("nothing was dropped and the whole vault was read again")
+		case <-time.After(5 * time.Second):
+			t.Fatal("nothing was reported")
+		}
+
+		select {
+		case again := <-changes:
+			t.Errorf("a second batch followed: %v", again)
+		case <-missing:
+			t.Error("nothing was dropped and the whole vault was read again")
+		case <-time.After(5 * time.Second):
+		}
+	})
 }

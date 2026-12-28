@@ -111,44 +111,58 @@ describe('a card written in a deck', () => {
   })
 })
 
-describe('a deck whose file moved past what was read', () => {
-  it('is stale once the write arrives back saying the file changed', async () => {
-    const { decks, tab } = await openDeck({ isChanged: true })
+describe('a deck whose file was removed', () => {
+  it('keeps the edits in the tab, and creates the file again only when the person asks', async () => {
+    const { decks, tab, observed } = await openDeck({ isRemoved: true })
 
     tab.actions.addCard('Animal', [{ field: 'Name', text: 'Vicuña' }], null)
-    await decks.store.flush()
+    await decks.store.flushPending(tab.id)
+    expect(tab.data.note.value.state).toBe('gone')
+    expect(tab.data.errorMessage.value).toBe('')
 
-    expect(tab.data.note.value.state).toBe('stale')
-  })
-
-  it('keeps what the person wrote when they say so, over whatever the file holds', async () => {
-    const {
-      decks,
-      tab,
-      written: savedFiles,
-      observed: observedRanks,
-    } = await openDeck({ isChanged: true })
-
-    tab.actions.addCard('Animal', [{ field: 'Name', text: 'Vicuña' }], null)
-    await decks.store.flush()
     tab.file.keepMine()
     await settle()
 
-    expect(savedFiles).toHaveLength(2)
-    expect(observedRanks[1]).toBeNull()
+    expect(observed).toStrictEqual(['read 1', null])
+    expect(tab.data.note.value.state).toBe('clean')
   })
+})
 
-  it('reads the file again when the person accepts its contents', async () => {
-    const { decks, tab, getReadCount } = await openDeck({ isChanged: true })
+describe('a deck whose file changes at every attempt to write it', () => {
+  it('says the file is not saved, and keeps the edits', async () => {
+    const { decks, tab } = await openDeck({ isChanging: true })
 
     tab.actions.addCard('Animal', [{ field: 'Name', text: 'Vicuña' }], null)
-    await decks.store.flush()
-    tab.file.takeFile()
-    await settle()
+    await decks.store.flushPending(tab.id)
 
-    expect(getReadCount()).toBe(2)
-    expect(tab.data.note.value.state).toBe('clean')
-    expect(tab.data.deck.value.cards.map(getCardName)).toStrictEqual(['Llama', 'Alpaca'])
+    expect(tab.data.errorMessage.value).toBe(words.notSaved)
+    expect(tab.data.deck.value.cards.map(getCardName)).toStrictEqual(['Llama', 'Alpaca', 'Vicuña'])
+  })
+})
+
+describe('a deck whose write got no answer', () => {
+  it('is written over the version that write made, though the vault named the new card', async () => {
+    const { core, decks, tab, setCards, observed } = await openDeck()
+    const { writeDeck } = core
+    core.writeDeck = async (path, deck, presented) => {
+      await writeDeck(path, deck, presented)
+      setCards(
+        deck.cards.map((card) => ({
+          ...card,
+          cardId: card.cardId || 'w9s5jd2b1k',
+          cardModelPath: 'Animal.md',
+        })),
+      )
+      core.writeDeck = writeDeck
+      throw new Error('no answer')
+    }
+    tab.actions.addCard('Animal', [{ field: 'Name', text: 'Vicuña' }], null)
+    await decks.store.flushPending(tab.id)
+
+    tab.actions.writeCardField('k7m2xq9fzp', 'Name', 1, 'Guanaco')
+    await decks.store.flushPending(tab.id)
+
+    expect(observed).toStrictEqual(['read 1', 'read 2'])
   })
 })
 

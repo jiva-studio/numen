@@ -57,12 +57,16 @@ export const CARDS: readonly VaultCard[] = [
 
 export const getCardName = (card: Pick<VaultCard, 'values'>) => card.values[0]?.text || '—'
 
-/** What the fake vault answers with. Left out, it answers with one deck of two cards. */
+/**
+ * What the fake vault answers with. Left out, it answers with one deck of two cards. A removed file is
+ * gone after its first read, and a changing file changes at every attempt to write it.
+ */
 interface VaultAnswers {
   error?: ErrorCode | 'changed'
   problems?: readonly DeckProblem[]
   bound?: number
-  isChanged?: boolean
+  isRemoved?: boolean
+  isChanging?: boolean
   cards?: readonly VaultCard[]
   sections?: readonly { name: string; preamble: string }[]
   isUnreachable?: boolean
@@ -89,6 +93,7 @@ const createVault = (answers: VaultAnswers) => {
     renameField: async () => asValue({ decks: [], cards: 0, notWritten: [], at: '' }),
     readDeck: async (path) => {
       reads += 1
+      if (answers.isRemoved && reads > 1) return asFailure({ code: 'notFound' as const, bound: 0 })
       if (answers.isUnreachable) throw new Error('out of reach')
       if (answers.error) {
         return asFailure({ code: answers.error, bound: answers.bound ?? 0 })
@@ -111,7 +116,9 @@ const createVault = (answers: VaultAnswers) => {
       wrote.push(deck)
       observed.push(presented)
       if (answers.wrote) return asFailure({ code: answers.wrote, bound: 0 })
-      if (answers.isChanged) return asFailure({ code: 'changed' as const, bound: 0 })
+      if (answers.isRemoved && presented !== null)
+        return asFailure({ code: 'notFound' as const, bound: 0 })
+      if (answers.isChanging) return asFailure({ code: 'changed' as const, bound: 0 })
       cards = deck.cards
       return asValue({ at: 'written' })
     },

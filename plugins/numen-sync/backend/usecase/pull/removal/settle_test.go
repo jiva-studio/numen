@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/pulltest"
@@ -46,5 +47,24 @@ func TestSettle_RetiresARemovedNoteAtTheVersionOfItsRemoval(t *testing.T) {
 	}
 	if got := n.world.Link.GetFloor(n.record.FileID); got != 2 {
 		t.Errorf("floor = %d, want 2, so an older revision does not bring the note back", got)
+	}
+}
+
+func TestSettle_RemovesAFileListedWithoutItsContentWithNoBaseline(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	record := transfer.FileRecord{FileID: pulltest.MakeFileID(1), Path: "Books/Guide.pdf", BaseHash: "h1", HeadRev: []byte{1}, Version: 1}
+	w.SetRecords(record)
+	w.Files.StatErr[record.Path] = host.ErrFileAbsent
+	w.Absent.Listed = []host.AbsentFile{{Path: record.Path, Hash: record.BaseHash}}
+	if err := w.Removals.Apply(t.Context(), w.MakeRemoval(9, record.FileID, 2), record, true); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := w.Removals.Settle(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if removals := w.Transfers.Removals; len(removals) != 1 || removals[0].Path != record.Path || removals[0].Baseline != nil {
+		t.Errorf("removals = %+v, want %s without a baseline, as the vault has no content of it", removals, record.Path)
 	}
 }

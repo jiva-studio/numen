@@ -90,6 +90,28 @@ func (s *Store) Write(ctx context.Context, name string, content []byte) error {
 	return nil
 }
 
+func (s *Store) Append(ctx context.Context, name string, content []byte) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if s.WriteErr != nil {
+		return s.WriteErr
+	}
+	s.Files[name] = append(s.Files[name], content...)
+	return nil
+}
+
+func (s *Store) List(ctx context.Context) ([]host.StoreFile, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	files := make([]host.StoreFile, 0, len(s.Files))
+	for name, content := range s.Files {
+		files = append(files, host.StoreFile{Name: name, Size: int64(len(content))})
+	}
+	return files, s.ReadErr
+}
+
 func (s *Store) Delete(ctx context.Context, name string) error {
 	if err := ctx.Err(); err != nil {
 		return err

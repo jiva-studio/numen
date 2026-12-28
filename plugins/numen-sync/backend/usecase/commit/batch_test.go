@@ -11,7 +11,9 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
@@ -1100,4 +1102,29 @@ func TestSettleClashKeepsPathTakenIfTheHeadHasNoRevision(t *testing.T) {
 	if outcome.Status != transfer.PathTaken {
 		t.Errorf("status = %v, want PathTaken", outcome.Status)
 	}
+}
+
+func TestBatchUpload_SendsEightBodiesAtOnce(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var started atomic.Int32
+		release := make(chan struct{})
+		ended := make(chan error, 1)
+		go func() {
+			_, err := putAll(t.Context(), 10, func(context.Context, int) error {
+				started.Add(1)
+				<-release
+				return nil
+			})
+			ended <- err
+		}()
+
+		synctest.Wait()
+		if got := started.Load(); got != 8 {
+			t.Errorf("bodies on their way = %d, want 8 of 10", got)
+		}
+		close(release)
+		if err := <-ended; err != nil || started.Load() != 10 {
+			t.Errorf("sent %d bodies with the error %v, want all 10", started.Load(), err)
+		}
+	})
 }

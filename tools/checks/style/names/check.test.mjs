@@ -89,6 +89,22 @@ describe('strings a person reads', () => {
   it('flags a words file entry', () => {
     assertFlagged('l/sampleWords.ts', "export const words = {\n  theme: 'Wearing a theme',\n}\n", 'ui-words|uiWords')
   })
+  it('flags a words file entry that opens with a pronoun', () => {
+    const texts = [
+      'These are not saved.',
+      'Those were removed.',
+      "Those weren't removed.",
+      'That did not work.',
+      "That's not a vault.",
+      'Nothing is saved.',
+    ]
+    for (const [index, text] of texts.entries()) {
+      assertFlagged(`opener-${index}/sampleWords.ts`, `export const words = {\n  text: "${text}",\n}\n`, 'uiWords')
+    }
+  })
+  it('accepts a words file entry that opens with these and a noun', () => {
+    assertClean('opener-noun/sampleWords.ts', "export const words = {\n  going: 'These notes are not saved.',\n}\n")
+  })
   it('flags a manifest title, description and detail', () => {
     for (const key of ['title', 'description', 'detail']) {
       assertFlagged(`m-${key}/manifest.json`, JSON.stringify({ settings: [{ [key]: 'Wears the theme' }] }), 'uiStrings')

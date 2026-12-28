@@ -20,6 +20,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog/cataloglog"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/commit"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/signin"
 )
@@ -161,6 +162,19 @@ func (s *Session) NewUploads(host ports.Host, state *State) groups.Uploads {
 		Uploader: s.Cloud, Encoder: blobseal.New(), Uploads: cloud.NewUploader(s.Cloud.BlobAPI, s.Clock.Now), Entries: state, Digests: digest.Sha256{},
 		Revisions: cloud.NewRevisions(s.Cloud), RevisionFormat: cloud.RevisionFormat{}, Identity: s.Identity, Crypto: s.Identity, Metas: syncformat.New(),
 		Host: host, Random: rand.Reader, Clock: s.Clock, Sent: state,
+	}
+}
+
+// NewCatalogs returns what the use cases of the catalog work with, over the vaults and the store of the host the test gives. The chain of the device is the one the test
+// gave it: the core adopts none.
+func (s *Session) NewCatalogs(host ports.Host, state *State, health ports.Health) groups.Catalogs {
+	remote := cloud.NewCatalog(s.Cloud, s.Cloud)
+	return groups.Catalogs{
+		Log: cataloglog.Deps{
+			Catalog: remote, Format: cloud.CatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: s.Cloud, Crypto: s.Identity, Identity: s.Identity,
+			Journals: state, Core: nil,
+		},
+		Host: host, Links: state, Cloud: remote, Challenges: s.Sessions, Forget: state, Health: health, Random: rand.Reader, Locker: state, Vaults: nil, Errors: nil,
 	}
 }
 
