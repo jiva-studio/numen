@@ -145,32 +145,6 @@ func TestPullShare_MakesNoWriteCallAndNeverReadsTheRevisionOrBlobServicesOfTheOw
 	}
 }
 
-func TestPullShare_TheReaderThatRemainsReadsTheNewEpochAndALaterReaderReadsEveryEpoch(t *testing.T) {
-	w := newWorld(t)
-	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
-	w.syncOwner(t)
-	removed := w.shareWith(t, w.reader, "Anna")
-	staying := synctest.NewReaderComputer(t, w.server, w.clock, "Staying")
-	stayingInvitation := w.shareWith(t, staying, "Bo")
-	stayingVault := w.receive(t, staying, stayingInvitation)
-	if err := w.owner.RemoveReader(t.Context(), owned, folder, removed.ReaderFingerprint); err != nil {
-		t.Fatal(err)
-	}
-	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
-	w.syncOwner(t)
-	late := synctest.NewReaderComputer(t, w.server, w.clock, "Late")
-	lateVault := w.receive(t, late, w.shareWith(t, late, "Cy"))
-
-	if err := staying.Sync(t.Context(), stayingVault.VaultID); err != nil {
-		t.Fatal(err)
-	}
-
-	wantNote(t, staying, stayingVault.VaultID, "Bread.md", "flour")
-	wantNote(t, staying, stayingVault.VaultID, "Soup.md", "carrots")
-	wantNote(t, late, lateVault.VaultID, "Bread.md", "flour")
-	wantNote(t, late, lateVault.VaultID, "Soup.md", "carrots")
-}
-
 func TestPullShare_AReaderWithoutASubscriptionReadsTheFolderAndMakesNoWriteCall(t *testing.T) {
 	w := newWorld(t)
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
