@@ -1,6 +1,5 @@
 /*
  * PaperColor palette in two halves.
- * Accents are lightened or darkened until text colours reach a 4.5:1 contrast on the surface and the raised fill.
  */
 :root {
   --numen-surface: light-dark(#eeeeee, #1c1c1c);

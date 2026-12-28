@@ -1,7 +1,6 @@
 /*
  * VS Code palette in two halves.
  * Dark+ and Light+.
- * Accents are lightened or darkened until text colours reach a 4.5:1 contrast on the surface and the raised fill.
  */
 :root {
   --numen-surface: light-dark(#ffffff, #1e1e1e);

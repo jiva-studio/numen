@@ -1,7 +1,6 @@
 /*
  * Melange palette in two halves.
  * Melange dark and light.
- * Accents are lightened or darkened until text colours reach a 4.5:1 contrast on the surface and the raised fill.
  */
 :root {
   --numen-surface: light-dark(#f1f1f1, #292522);
