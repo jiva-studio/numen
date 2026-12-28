@@ -8,6 +8,7 @@ import {
   ListLicensesResponseSchema,
   WatchLicensesResponseSchema,
 } from '@numen/protocol'
+import { formatErrorCodeMessage } from '@numen/result'
 import { createLicenseClient, type LicenseRpc } from './licenses'
 
 const createRpc = (overrides: Partial<LicenseRpc> = {}): LicenseRpc => ({
@@ -161,7 +162,7 @@ describe('createLicenseClient', () => {
       const answer = await client.activate('numen.sync', 'BAD')
       expect(answer).toStrictEqual({
         ok: false,
-        error: { error: expected, message: 'refused' },
+        error: { error: expected, message: formatErrorCodeMessage(code) },
       })
     }
   })
@@ -193,7 +194,7 @@ describe('createLicenseClient', () => {
 
     expect(await client.activate('numen.sync', 'KEY')).toStrictEqual({
       ok: false,
-      error: { error: 'failed', message: 'unexpected' },
+      error: { error: 'failed', message: 'internal error' },
     })
   })
 })

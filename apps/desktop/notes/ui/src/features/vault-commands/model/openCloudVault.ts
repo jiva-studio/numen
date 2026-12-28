@@ -42,7 +42,7 @@ const askPlace = async (vault: CloudVault, first: string, deps: CloudOpenDeps): 
   }
 }
 
-/** Gets `vault` from the cloud and shows it; a refusal is written as the sentence the core gave. */
+/** Gets `vault` from the cloud and shows it; a refusal is written as the text of its code. */
 export const openCloudVault = async (vault: CloudVault, deps: CloudOpenDeps): Promise<void> => {
   const suggested = await deps.remote.suggestPath(vault.name)
   if (!suggested.ok) return deps.writeMessage(suggested.error || t('vault.downloadFailed'), 'error')

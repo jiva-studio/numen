@@ -282,19 +282,16 @@ const readErrorCode = (code: ProtoErrorCode): ConnectionErrorCode | undefined =>
   }
 }
 
-const readFailure = (code: ProtoErrorCode, detail: string): ConnectionFailure | undefined => {
+const readFailure = (code: ProtoErrorCode): ConnectionFailure | undefined => {
   const error = readErrorCode(code)
-  return error === undefined
-    ? undefined
-    : { error, message: detail || formatErrorCodeMessage(code) }
+  return error === undefined ? undefined : { error, message: formatErrorCodeMessage(code) }
 }
 
 const readAnswer = (answer: {
   error: ProtoErrorCode
-  detail: string
   connection?: ProviderConnection | undefined
 }): Result<ConnectionInfo, ConnectionFailure> => {
-  const failure = readFailure(answer.error, answer.detail)
+  const failure = readFailure(answer.error)
   if (failure) return asFailure(failure)
   if (answer.connection === undefined) {
     return asFailure({ error: 'notFound', message: 'The core returned no connection.' })
@@ -333,7 +330,7 @@ export const createConnectionClient = (rpc: ConnectionRpc): ConnectionClient => 
     ),
   delete: async (id) => {
     const answer = await rpc.deleteProviderConnection({ id })
-    const failure = readFailure(answer.error, answer.detail)
+    const failure = readFailure(answer.error)
     return failure ? asFailure(failure) : asValue(undefined)
   },
   listRowOptions: async (request) => {
@@ -343,7 +340,7 @@ export const createConnectionClient = (rpc: ConnectionRpc): ConnectionClient => 
       options: { ...request.options },
       operations: [...request.operations],
     })
-    const failure = readFailure(answer.error, answer.detail)
+    const failure = readFailure(answer.error)
     if (failure) return asFailure(failure)
     return asValue({
       options: answer.options.map((one) => ({

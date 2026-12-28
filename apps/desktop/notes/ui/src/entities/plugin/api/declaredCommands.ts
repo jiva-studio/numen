@@ -22,6 +22,7 @@ import {
   type HandlerDeclaration,
   type WhenReader,
 } from '@numen/plugin-host'
+import { getMessage } from '@numen/result'
 import type { WindowClients } from '@/shared/api/clients'
 import { getRunPath } from '../lib/commandRun'
 
@@ -236,6 +237,15 @@ const readOutcome = (answer: {
     : { ok: false, error: answer.message, ...source }
 }
 
+const describeListFailure = (
+  pluginId: string,
+  { error, message }: { readonly error: CommandErrorValue; readonly message: string },
+): string => {
+  const text = getPluginText(pluginId, message, {})
+  if (text !== message) return text
+  return getMessage(error === WIRE_ERROR_CODE.UNAVAILABLE ? 'serviceUnavailable' : 'internalError')
+}
+
 const readItemList = (
   request: ItemListRequest,
   answer: {
@@ -262,7 +272,7 @@ const readItemList = (
             ...(item.detail ? { detail: item.detail } : {}),
           })),
         }
-      : { ok: false, error: answer.message },
+      : { ok: false, error: describeListFailure(request.pluginId, answer) },
 })
 
 /**

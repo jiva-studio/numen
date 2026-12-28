@@ -1,7 +1,5 @@
 import { t } from '@/shared/lib/t'
 
-const toUpperFirst = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
-
 /** What the connection store reports when the core refuses a change. */
 export const describeFailure = (failure: {
   readonly error: string
@@ -11,9 +9,7 @@ export const describeFailure = (failure: {
     case 'nameTaken':
       return t('connections.nameTaken')
     case 'invalidField':
-      return failure.message === ''
-        ? t('connections.invalidField')
-        : `${toUpperFirst(failure.message)}.`
+      return t('connections.invalidField')
     case 'typeUnavailable':
       return t('connections.noSuchType')
     case 'keyStoreFailed':

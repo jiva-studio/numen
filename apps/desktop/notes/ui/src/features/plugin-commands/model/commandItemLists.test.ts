@@ -114,7 +114,10 @@ describe('the item lists of the commands of one menu', () => {
 
     await expect(
       lists.listItems({ pluginId: PROOFREAD.pluginId, id: 'ink.gone' }, SCAN),
-    ).rejects.toThrow('no enabled plugin declares that command')
+    ).rejects.toMatchObject({
+      name: 'ReportedError',
+      message: 'no enabled plugin declares that command',
+    })
     await expect(
       lists.listItems({ pluginId: PROOFREAD.pluginId, id: 'ink.missing' }, SCAN),
     ).rejects.toThrow('no list of the items of ink.missing')

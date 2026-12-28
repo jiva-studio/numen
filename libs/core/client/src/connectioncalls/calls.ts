@@ -63,7 +63,7 @@ export interface ConnectionCallRequest {
 export type ConnectionCallFailureCode =
   'unavailable' | 'rejectedKey' | 'paymentRequired' | 'rateLimited' | 'invalidRequest'
 
-/** One row of a plugin that did not answer: `reason` is the words the person reads, `code` the reason, `retryAfterMs` when to ask again. */
+/** One row of a plugin that did not answer: `code` is why, `reason` the technical text of it, `retryAfterMs` when to ask again. */
 export interface ConnectionCallRowFailure {
   readonly connectionName: string
   readonly reason: string
@@ -74,7 +74,7 @@ export interface ConnectionCallRowFailure {
 /** Why no row answered a call. */
 export type ConnectionCallErrorCode = 'noConnection' | 'allFailed' | 'stopped'
 
-/** A served refusal of a call, with the reason the core gives and the rows that failed. */
+/** A served refusal of a call: `message` is the text of its code, and `failures` are the rows that failed. */
 export interface ConnectionCallFailure extends Failure<ConnectionCallErrorCode> {
   readonly failures: readonly ConnectionCallRowFailure[]
 }
@@ -161,7 +161,7 @@ const readFailureCode = (code: FailureReason): ConnectionCallFailureCode => {
 
 const readFailure = (failure: CallFailure): ConnectionCallFailure => ({
   error: readErrorCode(failure.error),
-  message: failure.detail,
+  message: formatErrorCodeMessage(failure.error),
   failures: failure.failures.map((one) => ({
     connectionName: one.connectionName,
     reason: one.reason,
@@ -251,7 +251,10 @@ export const createConnectionCallClient = (rpc: ConnectionCallRpc): ConnectionCa
   listRowOptions: async (request) => {
     const answer = await rpc.listRowOptions({ ...request, options: { ...request.options } })
     if (answer.error !== ErrorCode.UNSPECIFIED) {
-      throw new ReportedError(answer.detail || formatErrorCodeMessage(answer.error))
+      const isNotARow = answer.error === ErrorCode.NOT_FOUND
+      throw new ReportedError(
+        formatErrorCodeMessage(isNotARow ? ErrorCode.NO_CONNECTION : answer.error),
+      )
     }
     return answer.options.map(({ value, title, group }) => ({ value, title, group }))
   },

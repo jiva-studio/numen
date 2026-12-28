@@ -15,7 +15,7 @@ export const describeFailure = (failure: LicenseFailure): string => {
     case 'productMismatch':
       return t('licenses.productMismatch')
     case 'providerUnavailable':
-      return failure.message === '' ? t('licenses.serverUnavailable') : failure.message
+      return t('licenses.serverUnavailable')
     case 'keyStoreFailed':
       return t('licenses.keyStoreFailed')
     case 'notFound':

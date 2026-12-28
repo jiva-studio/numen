@@ -10,7 +10,8 @@ import type {
   IdentityClient,
   LinkClient,
 } from '@numen/core-client'
-import type { Result } from '@numen/result'
+import { ReportedError, type Result } from '@numen/result'
+import { describeFailure } from '../lib/describeFailure'
 import type {
   IdentityFailure,
   IdentityInfo,
@@ -24,7 +25,7 @@ const createAccountApi = (identity: AccountClient) => ({
   /** The identity of this device, or undefined when it has none. */
   getIdentity: async (): Promise<IdentityInfo | undefined> => {
     const found = await identity.get()
-    if (!found.ok) throw new Error(found.error.message)
+    if (!found.ok) throw new ReportedError(describeFailure(found.error))
     return found.value === undefined ? undefined : { ...found.value }
   },
 

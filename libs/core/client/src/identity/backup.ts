@@ -23,7 +23,7 @@ export interface BackupClient {
 
 const readWordsFailure = (answer: Refusal): IdentityFailure | undefined =>
   answer.error === ProtoErrorCode.NOT_FOUND
-    ? { error: 'noKeptWords', message: answer.detail || formatErrorCodeMessage(answer.error) }
+    ? { error: 'noKeptWords', message: formatErrorCodeMessage(answer.error) }
     : readFailure(answer)
 
 export const createBackupClient = (rpc: BackupRpc): BackupClient => ({

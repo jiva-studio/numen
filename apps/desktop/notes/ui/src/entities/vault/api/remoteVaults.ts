@@ -1,10 +1,13 @@
 /**
  * The vaults kept in the cloud, in the shape the window requests them.
  */
-import type { Result } from '@numen/result'
+import type { RemoteVaultFailure } from '@numen/core-client'
+import { formatErrorCodeMessage, type Result } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
 import type { WindowClients } from '@/shared/api/clients'
+import { t } from '@/shared/lib/t'
 import type { CloudVault, VaultPlace } from '../lib/cloudVault'
+import { VAULT_ERROR_CODES } from './vaults'
 
 /** What the window asks of the cloud vaults. A failure carries the sentence the person reads. */
 export interface RemoteVaults {
@@ -17,12 +20,21 @@ export interface RemoteVaults {
 
 interface Failed {
   readonly ok: false
-  readonly error: { readonly message: string }
+  readonly error: RemoteVaultFailure
 }
 
 const NOT_LISTED: Result<readonly CloudVault[]> = { ok: true, value: [] }
 
-const asFailed = (failure: Failed): Result<never> => ({ ok: false, error: failure.error.message })
+const describeFailure = ({ code, message }: RemoteVaultFailure): string => {
+  if (code === undefined) return message
+  const error = VAULT_ERROR_CODES[code]
+  return error ? t(`vaultErrors.${error}`) : formatErrorCodeMessage(code)
+}
+
+const asFailed = ({ error }: Failed): Result<never> => ({
+  ok: false,
+  error: describeFailure(error),
+})
 
 const guard = async <T>(call: () => Promise<Result<T>>): Promise<Result<T>> => {
   try {

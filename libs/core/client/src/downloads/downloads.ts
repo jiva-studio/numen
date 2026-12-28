@@ -9,6 +9,7 @@ import {
   asValue,
   formatErrorCodeMessage,
   formatErrorMessage,
+  getMessage,
   type Result,
 } from '@numen/result'
 
@@ -43,13 +44,13 @@ export interface DownloadClient {
 
 const readDownloadAnswer = (answer: {
   readonly error?: ProtoErrorCode | undefined
-  readonly detail?: string | undefined
   readonly unmetRequirement?: string | undefined
 }): Result<null, DownloadFailure> => {
   const code = answer.error ?? ProtoErrorCode.UNSPECIFIED
   if (code !== ProtoErrorCode.UNSPECIFIED) {
     return asFailure({
-      message: answer.detail || formatErrorCodeMessage(code),
+      message:
+        code === ProtoErrorCode.NOT_FOUND ? getMessage('notFound') : formatErrorCodeMessage(code),
       unmetRequirement: answer.unmetRequirement ?? '',
     })
   }

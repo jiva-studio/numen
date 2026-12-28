@@ -11,6 +11,7 @@ import {
   Priority,
   type ConnectionCallServiceCallResponse,
 } from '@numen/protocol'
+import { formatErrorCodeMessage } from '@numen/result'
 import { createConnectionCallClient, type ConnectionCallRpc } from './calls'
 
 type Frame = ConnectionCallServiceCallResponse['frame']
@@ -182,7 +183,7 @@ describe('createConnectionCallClient', () => {
         ok: false,
         error: {
           error: expected,
-          message: 'Ollama: unavailable',
+          message: formatErrorCodeMessage(code),
           failures: [{ connectionName: 'Ollama', reason: 'unavailable', code: 'unavailable' }],
         },
       })
@@ -348,7 +349,7 @@ describe('createConnectionCallClient', () => {
     expect(options).toStrictEqual([{ value: 'high', title: 'High', group: '' }])
   })
 
-  it('throws the detail when ListRowOptions returns an error code', async () => {
+  it('says that no connection is available when ListRowOptions finds no row', async () => {
     const rpc: ConnectionCallRpc = {
       ...NO_LISTS,
       call: () => streamOf(),
@@ -369,6 +370,6 @@ describe('createConnectionCallClient', () => {
         field: 'model',
         options: {},
       }),
-    ).rejects.toThrow('not among the rows')
+    ).rejects.toThrow('no connection available')
   })
 })

@@ -10,6 +10,7 @@ import {
   ErrorCode as ProtoErrorCode,
   UpdateProviderConnectionResponseSchema,
 } from '@numen/protocol'
+import { formatErrorCodeMessage } from '@numen/result'
 import { createConnectionClient, type ConnectionRpc } from './connections'
 
 const value = (json: JsonValue) => fromJson(ValueSchema, json)
@@ -355,7 +356,7 @@ describe('createConnectionClient', () => {
     })
   })
 
-  it('reads each served error code as a failure with its detail', async () => {
+  it('reads each served error code as a failure with the text of the code', async () => {
     const codes: Array<[ProtoErrorCode, string]> = [
       [ProtoErrorCode.NOT_FOUND, 'notFound'],
       [ProtoErrorCode.ALREADY_EXISTS, 'nameTaken'],
@@ -382,7 +383,10 @@ describe('createConnectionClient', () => {
         secrets: {},
       })
 
-      expect(answer).toStrictEqual({ ok: false, error: { error: expected, message: 'why' } })
+      expect(answer).toStrictEqual({
+        ok: false,
+        error: { error: expected, message: formatErrorCodeMessage(code) },
+      })
     }
   })
 
@@ -404,7 +408,7 @@ describe('createConnectionClient', () => {
 
     expect(await client.delete('c00000009')).toStrictEqual({
       ok: false,
-      error: { error: 'notFound', message: 'gone' },
+      error: { error: 'notFound', message: formatErrorCodeMessage(ProtoErrorCode.NOT_FOUND) },
     })
     expect(deletedIds).toStrictEqual(['c00000009'])
     expect(await createConnectionClient(createRpc()).delete('c00000001')).toStrictEqual({
@@ -506,7 +510,7 @@ describe('createConnectionClient', () => {
       }),
     ).toStrictEqual({
       ok: false,
-      error: { error: 'providerUnavailable', message: 'key rejected' },
+      error: { error: 'providerUnavailable', message: 'service unavailable' },
     })
   })
 
@@ -534,7 +538,7 @@ describe('createConnectionClient', () => {
           ),
       }),
     )
-    const expected = { ok: false, error: { error: 'failed', message: 'unexpected' } }
+    const expected = { ok: false, error: { error: 'failed', message: 'internal error' } }
 
     expect(
       await client.create({ typeId: 'a.b/x', name: '', fields: {}, secrets: {} }),

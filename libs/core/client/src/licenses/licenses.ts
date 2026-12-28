@@ -147,12 +147,11 @@ const readErrorCode = (code: ProtoErrorCode): LicenseErrorCode | undefined => {
 
 const readAnswer = (answer: {
   error: ProtoErrorCode
-  detail: string
   license?: ProtoLicenseInfo | undefined
 }): Result<LicenseInfo, LicenseFailure> => {
   const error = readErrorCode(answer.error)
   if (error !== undefined) {
-    return asFailure({ error, message: answer.detail || formatErrorCodeMessage(answer.error) })
+    return asFailure({ error, message: formatErrorCodeMessage(answer.error) })
   }
   if (answer.license === undefined) {
     return asFailure({ error: 'notFound', message: 'The core returned no license.' })

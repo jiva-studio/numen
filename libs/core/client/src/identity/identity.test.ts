@@ -25,6 +25,7 @@ import {
   StartRestoreResponseSchema,
   WatchIdentityResponseSchema,
 } from '@numen/protocol'
+import { formatErrorCodeMessage } from '@numen/result'
 import { createIdentityRpc } from '../clients'
 import { createCoreTransport, type CoreAnswers } from '../testing'
 import { createIdentityClient, type IdentityInfo } from './identity'
@@ -87,7 +88,7 @@ describe('createIdentityClient', () => {
     })
     expect(await client.account.get()).toStrictEqual({
       ok: false,
-      error: { error: 'chainOutdated', message: 'the server holds no chain' },
+      error: { error: 'chainOutdated', message: formatErrorCodeMessage(ErrorCode.CHAIN_OUTDATED) },
     })
   })
 
@@ -101,7 +102,7 @@ describe('createIdentityClient', () => {
     })
     expect(await client.account.get()).toStrictEqual({
       ok: false,
-      error: { error: 'keyStoreFailed', message: 'keychain locked' },
+      error: { error: 'keyStoreFailed', message: 'key store failed' },
     })
   })
 
@@ -143,7 +144,7 @@ describe('createIdentityClient', () => {
       })
       expect(await client.account.create(WORDS)).toStrictEqual({
         ok: false,
-        error: { error: expected, message: 'refused' },
+        error: { error: expected, message: formatErrorCodeMessage(code) },
       })
     }
   })
@@ -196,7 +197,7 @@ describe('createIdentityClient', () => {
       })
       expect(await client.account.startRestore(WORDS, true)).toStrictEqual({
         ok: false,
-        error: { error: expected, message: 'refused' },
+        error: { error: expected, message: formatErrorCodeMessage(code) },
       })
     }
   })
@@ -227,7 +228,7 @@ describe('createIdentityClient', () => {
       listDevices: () =>
         create(ListDevicesResponseSchema, { error: unknownCode, detail: 'unexpected' }),
     })
-    const expected = { ok: false, error: { error: 'failed', message: 'unexpected' } }
+    const expected = { ok: false, error: { error: 'failed', message: 'internal error' } }
 
     expect(await client.account.get()).toStrictEqual(expected)
     expect(await client.account.create(WORDS)).toStrictEqual(expected)
@@ -293,7 +294,7 @@ describe('createIdentityClient recovery kit', () => {
       })
       expect(await client.account.saveKit({ words: WORDS })).toStrictEqual({
         ok: false,
-        error: { error: expected, message: 'refused' },
+        error: { error: expected, message: formatErrorCodeMessage(code) },
       })
     }
   })
@@ -316,7 +317,7 @@ describe('createIdentityClient recovery kit', () => {
     expect(isConfirmed).toBe(true)
   })
 
-  it('reads a refused restore from sheets as a failure with the detail', async () => {
+  it('reads a refused restore from sheets as a failure with the text of the code', async () => {
     const client = createClient({
       startRestoreFromKit: () =>
         create(StartRestoreFromKitResponseSchema, {
@@ -326,7 +327,7 @@ describe('createIdentityClient recovery kit', () => {
     })
     expect(await client.account.startRestoreFromKit([SHEET_ONE], true)).toStrictEqual({
       ok: false,
-      error: { error: 'notEnoughSheets', message: 'two sheets are needed' },
+      error: { error: 'notEnoughSheets', message: 'more sheets are needed' },
     })
   })
 })
@@ -393,7 +394,10 @@ describe('createIdentityClient link', () => {
       cancelLink: () =>
         create(CancelLinkResponseSchema, { error: ErrorCode.NO_LINK, detail: 'none' }),
     })
-    const noLink = { ok: false, error: { error: 'noLink', message: 'none' } }
+    const noLink = {
+      ok: false,
+      error: { error: 'noLink', message: 'there is no link in progress' },
+    }
     expect(await client.link.getLink()).toStrictEqual(noLink)
     expect(await client.link.decideLink(true)).toStrictEqual(noLink)
     expect(await client.link.confirmJoin(true)).toStrictEqual(noLink)
@@ -496,7 +500,7 @@ describe('createIdentityClient link', () => {
       })
       expect(await client.devices.revokeDevice('B')).toStrictEqual({
         ok: false,
-        error: { error: expected, message: 'refused' },
+        error: { error: expected, message: formatErrorCodeMessage(code) },
       })
       expect(sent).toBe('B')
     }
@@ -529,7 +533,7 @@ describe('createIdentityClient backup', () => {
       })
       expect(await refusing.backup.getWords()).toStrictEqual({
         ok: false,
-        error: { error, message: 'no' },
+        error: { error, message: formatErrorCodeMessage(code) },
       })
     }
   })
@@ -552,7 +556,7 @@ describe('createIdentityClient backup', () => {
     ]
     expect(await client.backup.confirmWords(answers)).toStrictEqual({
       ok: false,
-      error: { error: 'invalidWords', message: 'word 7' },
+      error: { error: 'invalidWords', message: formatErrorCodeMessage(ErrorCode.INVALID_WORDS) },
     })
     expect(sent).toMatchObject(answers)
   })
@@ -564,7 +568,7 @@ describe('createIdentityClient backup', () => {
     })
     expect(await client.backup.confirmWords([])).toStrictEqual({
       ok: false,
-      error: { error: 'noKeptWords', message: 'no' },
+      error: { error: 'noKeptWords', message: formatErrorCodeMessage(ErrorCode.NOT_FOUND) },
     })
   })
 

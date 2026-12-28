@@ -115,7 +115,6 @@
   "devices.linkedOn": "Linked {date}",
   "devices.notThis": "This device cannot revoke itself.",
   "devices.removalFailed": "The device was not removed.",
-  "devices.removalFailedReason": "The device was not removed: {reason}",
   "devices.removalHeld": "To remove this device, turn on Numen Sync here, or remove it from a device where Numen Sync is on",
   "devices.removalNeedsAccount": "Removing a device needs Numen Account",
   "devices.remove": "Remove",

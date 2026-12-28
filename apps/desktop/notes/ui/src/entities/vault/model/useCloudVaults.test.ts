@@ -1,3 +1,4 @@
+import { WIRE_ERROR_CODE } from '@numen/core-client'
 import { describe, expect, it, vi } from 'vitest'
 import type { WindowClients } from '@/shared/api/clients'
 import { createRemoteVaults } from '../api/remoteVaults'
@@ -26,6 +27,24 @@ describe('createRemoteVaults', () => {
     expect(await remote.list()).toStrictEqual({
       ok: false,
       error: 'This device was removed from the account.',
+    })
+  })
+
+  it.each([
+    [WIRE_ERROR_CODE.VAULT_OVERLAPS, 'folder is inside a vault already added, or contains one'],
+    [WIRE_ERROR_CODE.UNAVAILABLE, 'service unavailable'],
+  ])('answers a refused opening with the text of the code %s', async (code, text) => {
+    const client = {
+      ...createClient(async () => ({ ok: true, value: [] })),
+      openRemoteVault: vi.fn<RemoteVaultClient['openRemoteVault']>(async () => ({
+        ok: false,
+        error: { error: 'failed', message: 'the core refused the path', code },
+      })),
+    }
+
+    expect(await createRemoteVaults(client).open('r-1', '/vaults/Sea')).toStrictEqual({
+      ok: false,
+      error: text,
     })
   })
 

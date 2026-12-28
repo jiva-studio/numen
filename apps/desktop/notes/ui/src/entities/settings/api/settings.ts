@@ -10,7 +10,7 @@ import {
 } from '@numen/core-client'
 import coreEnglish from '@numen/core-locales/en.json?raw'
 import { getPluginText, setPluginLocales } from '@numen/plugin-host'
-import { asFailure, asValue, type Result } from '@numen/result'
+import { asFailure, asValue, ReportedError, type Result } from '@numen/result'
 import { createTranslator } from '@numen/ui'
 import type { WindowClients } from '@/shared/api/clients'
 import type { JsonValue } from '@/shared/api/json'
@@ -268,7 +268,7 @@ export const createSettingsApi = (
      */
     deletePluginData: async (pluginId: string): Promise<void> => {
       const vaultId = getOpeningVaultId()
-      if (!vaultId) throw new Error(t('settings.noVault'))
+      if (!vaultId) throw new ReportedError(t('settings.noVault'))
       await pluginData.deletePluginData({ pluginId }, { headers: { 'Numen-Vault': vaultId } })
     },
   }

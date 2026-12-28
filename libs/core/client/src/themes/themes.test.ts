@@ -119,7 +119,7 @@ describe('a choice written', () => {
 
     expect(answer).toStrictEqual({
       ok: false,
-      error: { error: 'notWritten', message: 'the file is read-only' },
+      error: { error: 'notWritten', message: 'internal error' },
     })
     expect(request.writeAppearance.mock.calls[0]?.[0]).toMatchObject({
       name: 'mine:sea',

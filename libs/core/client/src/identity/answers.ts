@@ -78,14 +78,11 @@ const readErrorCode = (code: ProtoErrorCode): IdentityErrorCode | undefined => {
 
 export interface Refusal {
   error: ProtoErrorCode
-  detail: string
 }
 
 export const readFailure = (answer: Refusal): IdentityFailure | undefined => {
   const error = readErrorCode(answer.error)
-  return error === undefined
-    ? undefined
-    : { error, message: answer.detail || formatErrorCodeMessage(answer.error) }
+  return error === undefined ? undefined : { error, message: formatErrorCodeMessage(answer.error) }
 }
 
 export const readAnswer = <T, U>(

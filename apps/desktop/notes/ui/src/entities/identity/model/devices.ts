@@ -36,12 +36,8 @@ export function createDeviceStore(
     const key = failed.map((device) => `${device.fingerprint} ${device.removalDetail}`).join('\n')
     if (key === reported) return
     reported = key
-    const last = failed.at(-1)
-    if (last === undefined) return notifyRemoval('')
-    const reason = last.removalDetail
-    const text =
-      reason === '' ? t('devices.removalFailed') : t('devices.removalFailedReason', { reason })
-    notifyRemoval(text, 'error')
+    if (failed.length === 0) return notifyRemoval('')
+    notifyRemoval(t('devices.removalFailed'), 'error')
   }
 
   const load = async (): Promise<void> => {

@@ -4,6 +4,7 @@
  * of the file requested with them. Every menu open reads its lists again.
  */
 import type { CommandItem } from '@numen/plugin-host'
+import { ReportedError } from '@numen/result'
 import type { ItemListAnswer, ItemListRequest } from '@/entities/plugin'
 import type { FileKind } from '@/shared/model/fileTypes'
 
@@ -82,7 +83,7 @@ export function createCommandItemLists(deps: CommandItemListsDeps) {
       (each) => each.pluginId === command.pluginId && each.command === command.id,
     )
     if (!answer) throw new Error(`no list of the items of ${command.id}`)
-    if (!answer.result.ok) throw new Error(answer.result.error)
+    if (!answer.result.ok) throw new ReportedError(answer.result.error)
     return answer.hasDefaultItem ? undefined : answer.result.value
   }
 

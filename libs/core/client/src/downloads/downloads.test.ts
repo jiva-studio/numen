@@ -54,7 +54,7 @@ describe('getDownloadProgress', () => {
     })
   })
 
-  it('returns the message of a failed call', async () => {
+  it('returns the text of the code of a failed call', async () => {
     const client = createDownloadClient({
       ...NO_DOWNLOADS,
       getDownloadProgress: () =>
@@ -63,7 +63,7 @@ describe('getDownloadProgress', () => {
 
     const result = await client.getDownloadProgress('a.pdf')
 
-    expect(result).toStrictEqual({ ok: false, error: 'No vault is open' })
+    expect(result).toStrictEqual({ ok: false, error: 'not possible right now' })
   })
 
   it('hides raw transport text on an internal failure', async () => {
@@ -80,7 +80,7 @@ describe('getDownloadProgress', () => {
 })
 
 describe('fetchFile and dropDownload', () => {
-  it('reads the unmet requirement and detail from a FetchFile error response', async () => {
+  it('reads the unmet requirement from a FetchFile error response', async () => {
     const files = createFileRpc(
       createCoreTransport({
         files: {
@@ -99,13 +99,13 @@ describe('fetchFile and dropDownload', () => {
     expect(result).toStrictEqual({
       ok: false,
       error: {
-        message: 'plugin md.numen.sync is not started: it requires identity',
+        message: 'service unavailable',
         unmetRequirement: 'identity',
       },
     })
   })
 
-  it('reads the detail from a DropDownload error response', async () => {
+  it('reads a DropDownload error response as the text of its code', async () => {
     const client = createDownloadClient({
       ...NO_DOWNLOADS,
       dropDownload: () =>
@@ -122,7 +122,7 @@ describe('fetchFile and dropDownload', () => {
     expect(result).toStrictEqual({
       ok: false,
       error: {
-        message: 'The file has changes that are not sent',
+        message: 'service unavailable',
         unmetRequirement: '',
       },
     })
@@ -144,7 +144,7 @@ describe('fetchFile and dropDownload', () => {
     expect(await client.fetchFile('a.pdf')).toStrictEqual({
       ok: false,
       error: {
-        message: 'The download was interrupted. Try again.',
+        message: 'Numen is busy; try again',
         unmetRequirement: '',
       },
     })

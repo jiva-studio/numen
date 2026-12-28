@@ -13,7 +13,8 @@ interface VaultWire {
   readonly managedBy?: string | undefined
 }
 
-const unvaulted: Partial<Record<WireErrorCodeValue, VaultErrorCode>> = {
+/** The errors of a vault by the code the core answers. */
+export const VAULT_ERROR_CODES: Partial<Record<WireErrorCodeValue, VaultErrorCode>> = {
   [WIRE_ERROR_CODE.UNREADABLE]: 'unreadable',
   [WIRE_ERROR_CODE.VAULT_COPY]: 'copy',
   [WIRE_ERROR_CODE.VAULT_OVERLAPS]: 'overlaps',
@@ -30,7 +31,7 @@ const getVaultError = (from: {
 }): VaultErrorCode | null =>
   from.error === undefined || from.error === WIRE_ERROR_CODE.UNSPECIFIED
     ? null
-    : (unvaulted[from.error] ?? 'unreadable')
+    : (VAULT_ERROR_CODES[from.error] ?? 'unreadable')
 
 const mapVault = (one: VaultWire): Vault => ({
   id: one.id,

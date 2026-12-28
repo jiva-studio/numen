@@ -77,17 +77,13 @@ describe('a fault', () => {
     expect(message).not.toContain('sql')
   })
 
-  it('says the sentence the application wrote, where it wrote one', () => {
-    const message = formatErrorMessage(
-      new ConnectError('  request error  ', Code.FailedPrecondition),
-    )
-    expect(message).toBe('request error')
-  })
-
-  it('falls back on the code where the application sent no sentence', () => {
-    expect(formatErrorMessage(new ConnectError('   ', Code.Unavailable))).toBe(
-      'Numen is busy; try again',
-    )
+  it.each([
+    [Code.InvalidArgument, 'invalid request'],
+    [Code.FailedPrecondition, 'not possible right now'],
+    [Code.Unavailable, 'Numen is busy; try again'],
+    [Code.Unimplemented, 'not supported by this build'],
+  ])('shows the text of the code %s and not the sentence written in Go', (code, text) => {
+    expect(formatErrorMessage(new ConnectError('the vault is closing', code))).toBe(text)
   })
 
   it('says nothing the file it could not find is called', () => {
@@ -195,13 +191,13 @@ describe('a fault', () => {
 })
 
 describe('a fault from another copy of the transport', () => {
-  it('is read by its code and its own message', () => {
+  it('is read by its code', () => {
     const fault = Object.assign(new Error('[unavailable] the vault is closing'), {
       name: 'ConnectError',
       code: Code.Unavailable,
       rawMessage: 'the vault is closing',
     })
-    expect(formatErrorMessage(fault)).toBe('the vault is closing')
+    expect(formatErrorMessage(fault)).toBe('Numen is busy; try again')
   })
 
   it('falls back to the generic text when code is not a number', () => {
@@ -209,15 +205,6 @@ describe('a fault from another copy of the transport', () => {
       name: 'ConnectError',
       code: '5',
       rawMessage: 'the vault is closing',
-    }
-    expect(formatErrorMessage(fault)).toBe('Numen is not responding; retrying')
-  })
-
-  it('falls back to the generic text when rawMessage is not a string', () => {
-    const fault = {
-      name: 'ConnectError',
-      code: Code.Unavailable,
-      rawMessage: 42,
     }
     expect(formatErrorMessage(fault)).toBe('Numen is not responding; retrying')
   })

@@ -55,21 +55,6 @@ const TROUBLE: Readonly<Partial<Record<number, MessageKey>>> = {
   [STATUS.Unauthenticated]: UNEXPECTED,
 }
 
-/**
- * The codes the application raises only with a message of its own.
- *
- * Their messages are written for display and read as a clause: a vault that is
- * closing, a recording held by a run, a setting that is not valid JSON and the
- * byte where parsing stops. Not found is excluded because half of its messages
- * are `fs.ErrNotExist` with a path and a stat call prefixed.
- */
-const CARRIES: ReadonlySet<number> = new Set([
-  STATUS.InvalidArgument,
-  STATUS.FailedPrecondition,
-  STATUS.Unavailable,
-  STATUS.Unimplemented,
-])
-
 /** The name of a connection fault. */
 const CONNECT_ERROR = 'ConnectError'
 
@@ -85,18 +70,12 @@ const hasName = (error: unknown, name: string): error is { readonly name: string
 const isReportedError = (error: unknown): error is { readonly message: string } =>
   hasName(error, REPORTED) && 'message' in error && typeof error.message === 'string'
 
-const isConnectFault = (
-  error: unknown,
-): error is { readonly code: number; readonly rawMessage: string } =>
-  hasName(error, CONNECT_ERROR) &&
-  'code' in error &&
-  typeof error.code === 'number' &&
-  'rawMessage' in error &&
-  typeof error.rawMessage === 'string'
+const isConnectFault = (error: unknown): error is { readonly code: number } =>
+  hasName(error, CONNECT_ERROR) && 'code' in error && typeof error.code === 'number'
 
-const getStatus = (error: unknown): { code: number; rawMessage: string } => {
-  if (isConnectFault(error)) return error
-  return { code: hasName(error, ABORT_ERROR) ? STATUS.Canceled : STATUS.Unknown, rawMessage: '' }
+const getStatus = (error: unknown): number => {
+  if (isConnectFault(error)) return error.code
+  return hasName(error, ABORT_ERROR) ? STATUS.Canceled : STATUS.Unknown
 }
 
 /**
@@ -117,10 +96,8 @@ export class ReportedError extends Error {
 export const formatErrorMessage = (error: unknown): string => {
   const reported = isReportedError(error) ? error.message.trim() : ''
   if (reported) return reported
-  const { code, rawMessage } = getStatus(error)
-  if (code === STATUS.Canceled) return ''
-  const carried = CARRIES.has(code) ? rawMessage.trim() : ''
-  return carried || getMessage(TROUBLE[code] ?? UNEXPECTED)
+  const code = getStatus(error)
+  return code === STATUS.Canceled ? '' : getMessage(TROUBLE[code] ?? UNEXPECTED)
 }
 
 /** The messages that say only that a call failed, and not why. */

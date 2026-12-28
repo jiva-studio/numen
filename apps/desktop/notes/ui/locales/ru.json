@@ -115,7 +115,6 @@
   "devices.linkedOn": "Привязано {date}",
   "devices.notThis": "Устройство не может отозвать само себя.",
   "devices.removalFailed": "Устройство не удалено.",
-  "devices.removalFailedReason": "Устройство не удалено: {reason}",
   "devices.removalHeld": "Чтобы удалить это устройство, включите Numen Sync здесь или удалите его с устройства, где Numen Sync включён",
   "devices.removalNeedsAccount": "Для удаления устройства нужен Numen Account",
   "devices.remove": "Удалить",

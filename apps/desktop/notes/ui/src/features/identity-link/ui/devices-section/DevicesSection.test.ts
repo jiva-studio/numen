@@ -176,7 +176,7 @@ describe('the devices section', () => {
       revokeDevice,
       listDevices: () => Promise.resolve({ ok: true, value: listed }),
     })
-    expect(notifyRemoval.mock.calls).toEqual([['The device was not removed: offline', 'error']])
+    expect(notifyRemoval.mock.calls).toEqual([['The device was not removed.', 'error']])
     await openMenu(1)
     await click(findMenuItem(/^Remove$/))
     await click(findButton(/^Remove$/))

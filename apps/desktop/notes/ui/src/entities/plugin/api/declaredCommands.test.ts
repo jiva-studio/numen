@@ -440,7 +440,7 @@ describe('the items of a command', () => {
       {
         pluginId: 'md.numen.pages',
         command: 'convert',
-        result: { ok: false, error: 'talks/a.mp3 is not in the vault' },
+        result: { ok: false, error: 'internal error' },
       },
     ])
     expect(request.listCommandItems.mock.lastCall?.[0]).toMatchObject({
@@ -633,7 +633,7 @@ describe('the commands the application serves itself', () => {
       {
         pluginId: '',
         command: 'app:version.delete',
-        result: { ok: false, error: 'talks/a.mp3 is not in the vault' },
+        result: { ok: false, error: 'internal error' },
       },
     ])
     expect(request.listCommandItems).not.toHaveBeenCalled()
