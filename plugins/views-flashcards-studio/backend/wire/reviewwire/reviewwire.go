@@ -4,7 +4,9 @@ package reviewwire
 
 import (
 	"cmp"
+	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -298,6 +300,9 @@ func NewVaultsResponse(vaults []domain.Vault, day string) *api.WatchCardsDueResp
 
 // NewCountedResponse is the count of one vault as the stream of counts sends it. The title gives
 // the name of a preset by its path.
-func NewCountedResponse(counted vaultcount.Result, title func(path string) string) *api.WatchCardsDueResponse {
+func NewCountedResponse(ctx context.Context, counted vaultcount.Result, title func(path string) string) *api.WatchCardsDueResponse {
+	if counted.Failure != nil && ctx.Err() == nil {
+		slog.WarnContext(ctx, "count the cards of the vault", "vault", counted.Vault.ID, "error", counted.Failure)
+	}
 	return &api.WatchCardsDueResponse{Vaults: nil, Day: "", Counted: NewVaultCardsDue(counted, title)}
 }
