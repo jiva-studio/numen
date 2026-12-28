@@ -107,7 +107,7 @@ func readSettingsWithNotesPlugin(t *testing.T, target string) settingsadapter.Fi
 	return stored
 }
 
-func TestARowOfAConnectionOfAnInstalledPluginIsKeptInEveryApplication(t *testing.T) {
+func TestReadAcceptsARowOfADetectedConnectionOfAPluginOfAnotherTarget(t *testing.T) {
 	t.Parallel()
 	for _, target := range []string{"desktop.notes", "desktop.cards"} {
 		t.Run(target, func(t *testing.T) {
