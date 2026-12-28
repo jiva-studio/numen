@@ -20,7 +20,7 @@ func NewConnectionNoticeTasks(tasks *Tasks) ConnectionNoticeTasks {
 // Execute adds a notice for the connection set aside and its reason to the list of tasks.
 func (u ConnectionNoticeTasks) Execute(setAside connection.SetAside) {
 	u.tasks.Set(work.Task{
-		ID:     fmt.Sprintf("connection set aside %s %s", setAside.ConnectionID, setAside.Reason),
+		ID:     fmt.Sprintf("connection-set-aside %s %s", setAside.ConnectionID, setAside.Reason),
 		Title:  "task.connectionAnswered",
 		About:  getSetAsideText(setAside.Reason),
 		Params: map[string]string{"name": setAside.ConnectionName, "next": setAside.NextName},

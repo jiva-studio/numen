@@ -21,10 +21,6 @@ const paramsField = "Params"
 // model starts its words with a capital letter.
 var sentence = regexp.MustCompile(` \p{Ll}`)
 
-func isTextName(name string) bool {
-	return slices.Contains([]string{"message", "title", "text", "detail", "label", "about", "reason"}, strings.ToLower(name))
-}
-
 func getKeyedStruct(t types.Type) *types.Struct {
 	if t == nil {
 		return nil
@@ -70,8 +66,17 @@ func isFormatCall(info *types.Info, call *ast.CallExpr) bool {
 }
 
 type textValue struct {
-	name  string
-	value ast.Expr
+	target *types.Var
+	value  ast.Expr
+}
+
+func (v textValue) isString() bool {
+	return v.target != nil && types.Identical(v.target.Type(), types.Typ[types.String])
+}
+
+func getField(info *types.Info, name *ast.Ident) *types.Var {
+	field, _ := info.Uses[name].(*types.Var)
+	return field
 }
 
 func listLiteralTexts(info *types.Info, literal *ast.CompositeLit) []textValue {
@@ -81,13 +86,14 @@ func listLiteralTexts(info *types.Info, literal *ast.CompositeLit) []textValue {
 	}
 	var values []textValue
 	for i, element := range literal.Elts {
-		if pair, ok := element.(*ast.KeyValueExpr); ok {
-			if key, ok := pair.Key.(*ast.Ident); ok {
-				values = append(values, textValue{name: key.Name, value: pair.Value})
-			}
+		pair, isPair := element.(*ast.KeyValueExpr)
+		if !isPair {
+			values = append(values, textValue{target: structure.Field(i), value: element})
 			continue
 		}
-		values = append(values, textValue{name: structure.Field(i).Name(), value: element})
+		if key, ok := pair.Key.(*ast.Ident); ok {
+			values = append(values, textValue{target: getField(info, key), value: pair.Value})
+		}
 	}
 	return values
 }
@@ -100,7 +106,7 @@ func listAssignedTexts(info *types.Info, assign *ast.AssignStmt) []textValue {
 	for i, target := range assign.Lhs {
 		selector, ok := target.(*ast.SelectorExpr)
 		if ok && getKeyedStruct(info.TypeOf(selector.X)) != nil {
-			values = append(values, textValue{name: selector.Sel.Name, value: assign.Rhs[i]})
+			values = append(values, textValue{target: getField(info, selector.Sel), value: assign.Rhs[i]})
 		}
 	}
 	return values
@@ -114,7 +120,7 @@ func listArgumentTexts(info *types.Info, call *ast.CallExpr) []textValue {
 	var values []textValue
 	for i, arg := range call.Args {
 		if i < signature.Params().Len() {
-			values = append(values, textValue{name: signature.Params().At(i).Name(), value: arg})
+			values = append(values, textValue{target: signature.Params().At(i), value: arg})
 		}
 	}
 	return values
@@ -141,7 +147,7 @@ func listTexts(info *types.Info, node ast.Node) []textValue {
 	case *ast.CallExpr:
 		values = listArgumentTexts(info, node)
 	}
-	return slices.DeleteFunc(values, func(one textValue) bool { return !isTextName(one.name) })
+	return slices.DeleteFunc(values, func(one textValue) bool { return !one.isString() })
 }
 
 func getFileLiteralTexts(pkg *packages.Package, file *ast.File) (found []load.Finding, checked int) {
@@ -149,7 +155,7 @@ func getFileLiteralTexts(pkg *packages.Package, file *ast.File) (found []load.Fi
 		for _, one := range listTexts(pkg.TypesInfo, node) {
 			checked++
 			if isSentence(pkg.TypesInfo, one.value) {
-				found = append(found, load.NewFinding(pkg.Fset, one.value.Pos(), one.name))
+				found = append(found, load.NewFinding(pkg.Fset, one.value.Pos(), one.target.Name()))
 			}
 		}
 		return true
@@ -174,7 +180,7 @@ func getLiteralTexts(pkgs []*packages.Package) (found []load.Finding, checked in
 	return slices.Compact(load.SortFindings(found)), checked
 }
 
-// Check fails on an English sentence written into a text of a type with Params: such a text is a key of the locale
+// Check fails on an English sentence written into a string of a type with Params: such a text is a key of the locale
 // files of its owner.
 func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
@@ -187,6 +193,6 @@ func Check(t *testing.T, workspace load.WorkspacePackages) {
 		t.Errorf("%s writes a sentence into %s; send a key of the locale files, with the values in Params", one.Position, one.Name)
 	}
 	if checked == 0 {
-		t.Fatal("no text of a type with Params found: the rule is checked against nothing")
+		t.Fatal("no string of a type with Params found: the rule is checked against nothing")
 	}
 }

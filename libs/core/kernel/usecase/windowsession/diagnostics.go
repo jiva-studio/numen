@@ -10,7 +10,7 @@ import (
 
 // writingDiagnostics is the entry in the list of what is being done for a diagnostic line that could
 // not be written.
-const writingDiagnostics = "writing diagnostics"
+const writingDiagnostics = "writing-diagnostics"
 
 // Diagnostics writes the lines the window says about itself. A line that cannot be written becomes a
 // task, so it is not lost.

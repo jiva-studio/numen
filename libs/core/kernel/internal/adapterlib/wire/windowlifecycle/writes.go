@@ -6,7 +6,7 @@ import (
 )
 
 // updatingIndex is the task ID for a file written to the vault that the index did not follow.
-const updatingIndex = "update index"
+const updatingIndex = "update-index"
 
 // Writes tracks the operations the window waits for on close and reports failures to update the index.
 type Writes struct {

@@ -67,10 +67,10 @@ func TestADropShowsItsTaskWhileItRunsAndPublishesWhatArrivedInTheFolder(t *testi
 	scene.importFiles.Execute(t.Context(), v, "", []string{"content://held/2", "content://held/1"})
 
 	added := scene.tasks.added
-	if len(added) != 1 || added[0].ID != "import files " || added[0].Title != "task.importFiles" || added[0].Error != "" {
+	if len(added) != 1 || added[0].ID != "import-files " || added[0].Title != "task.importFiles" || added[0].Error != "" {
 		t.Errorf("the tasks added are %+v, want the import shown once", added)
 	}
-	if !slices.Equal(scene.tasks.removed, []string{"import files "}) {
+	if !slices.Equal(scene.tasks.removed, []string{"import-files "}) {
 		t.Errorf("the tasks removed are %v, want the import taken away", scene.tasks.removed)
 	}
 	want := []string{"Cover.png", "scans"}
@@ -130,7 +130,7 @@ func TestAFailedDropShowsTheErrorOnItsTask(t *testing.T) {
 
 	scene.importFiles.Execute(t.Context(), v, "scans", []string{"content://held/3"})
 
-	if len(scene.tasks.added) != 2 || scene.tasks.added[1].Error != "the vault cannot be written" || scene.tasks.added[1].ID != "import files scans" {
+	if len(scene.tasks.added) != 2 || scene.tasks.added[1].Error != "the vault cannot be written" || scene.tasks.added[1].ID != "import-files scans" {
 		t.Errorf("the tasks added are %+v, want the task again with the reason", scene.tasks.added)
 	}
 	if len(scene.tasks.removed) != 0 || len(scene.changes.published) != 0 {

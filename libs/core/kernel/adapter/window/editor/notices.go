@@ -89,7 +89,7 @@ func (a *broadcaster[T]) Publish(what T) { a.inner.Publish(what) }
 func (a *broadcaster[T]) Subscribe() (<-chan T, func()) { return a.inner.Subscribe() }
 
 // applyingTheme is the task ID for a theme the settings name that the catalog does not have.
-const applyingTheme = "apply theme"
+const applyingTheme = "apply-theme"
 
 // NewThemeWarning returns what records a theme warning as a task of tasks, and takes the task out for an
 // empty text, which says the theme the settings name is found now.
