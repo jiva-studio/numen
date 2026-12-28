@@ -398,7 +398,7 @@ describe('a file a plugin opens through the window', () => {
     return { context, buffers, openBuffer, buffer }
   }
 
-  it('is openBuffer in the name of the plugin', () => {
+  it('opens the file in the name of the plugin', () => {
     const { buffers } = openFile()
 
     expect(buffers.open).toHaveBeenCalledExactlyOnceWith(
