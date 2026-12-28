@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Builds the library for the targets named as Go names them, such as linux_amd64, into library/ of the plugin: a shared
-# library for a computer, a static one for Android. Android needs ANDROID_NDK_HOME.
+# Builds the library for the targets named as Go names them, such as linux_amd64, into library/ of the plugin, with the
+# license and a link to the source: a shared library for a computer, a static one for Android, which needs
+# ANDROID_NDK_HOME.
 set -euo pipefail
 cd "$(dirname "$0")"
 [ -d upstream ] || ./fetch-upstream.sh
+
+{ read -r repository; read -r commit; } < tinyasr.pin
 
 for target in "$@"; do
 	kind=cdylib
@@ -26,4 +29,10 @@ for target in "$@"; do
 	cargo rustc --locked --release --lib --target "$triple" --crate-type "$kind"
 	mkdir -p "../library/$target"
 	cp "target/$triple/release/$file" "../library/$target/$file"
+	cp upstream/LICENSE "../library/$target/LICENSE.txt"
+	cat > "../library/$target/SOURCE.txt" <<-TEXT
+		$file is under the GNU General Public License, version 3, in LICENSE.txt. Its source:
+		TinyASR: $repository/tree/$commit
+		The wrapper and the patches: https://github.com/jiva-studio/numen/tree/$(git rev-parse HEAD)/plugins/engines-speech/native
+	TEXT
 done

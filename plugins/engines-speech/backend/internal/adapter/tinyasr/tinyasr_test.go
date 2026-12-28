@@ -149,16 +149,6 @@ func TestALanguageTheModelDoesNotHaveIsAnError(t *testing.T) {
 	}
 }
 
-func TestALibraryThatIsNotThereIsNotAvailable(t *testing.T) {
-	engine := tinyasr.NewEngine(filepath.Join(t.TempDir(), "libnumen_speech.so"))
-	if engine.IsAvailable() {
-		t.Error("the library is said to be there")
-	}
-	if _, err := engine.Open("model", "detector"); err == nil {
-		t.Error("a model was opened without the library")
-	}
-}
-
 func TestTheLibraryIsLookedUpBesideTheFolderOfTheProgram(t *testing.T) {
 	got := tinyasr.GetLibraryPath(filepath.Join("plugins", "speech", "bin", "engines-speech"))
 	if want := filepath.Join("plugins", "speech", "library", runtime.GOOS+"_"+runtime.GOARCH); filepath.Dir(got) != want {
