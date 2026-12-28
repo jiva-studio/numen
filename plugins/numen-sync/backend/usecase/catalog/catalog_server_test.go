@@ -81,7 +81,6 @@ func (m *member) listRemote(t *testing.T) []vaultlink.RemoteVault {
 	return vaults
 }
 
-// commitNote commits a note to the connected vault under a key of the test, as the server reads no key.
 func (m *member) commitNote(t *testing.T) {
 	t.Helper()
 	id, err := hex.DecodeString(m.readRemoteID(t))
@@ -155,7 +154,6 @@ func TestDeleteCloudVault_DeletesTheVaultAndItsBytesOnTheServer(t *testing.T) {
 	}
 }
 
-// newMemberAfterRevoke returns the device that stays after the device that made the vault was revoked with the head of the catalog as its boundary.
 func newMemberAfterRevoke(t *testing.T) *member {
 	t.Helper()
 	clock := stacktest.NewClock(stacktest.GetStart())
