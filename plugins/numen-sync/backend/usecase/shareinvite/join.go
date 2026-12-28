@@ -111,6 +111,7 @@ type Join struct {
 	clock     ports.Clock
 	random    io.Reader
 	receiving ports.InvitationReceiver
+	warn      func(message string, err error)
 	prepare   func(ctx context.Context, text, deviceName string) (*join, []byte, error)
 }
 
@@ -125,13 +126,13 @@ type joinStart struct {
 	choose   Chooser
 }
 
-// NewJoin returns the use case over the dependencies and the hub.
-func NewJoin(deps Deps, hub *Hub) *Join {
+// NewJoin returns the use case over the dependencies and the hub. It gives warn the error of a request that failed.
+func NewJoin(deps Deps, hub *Hub, warn func(message string, err error)) *Join {
 	start := joinStart{
 		links: deps.Links, clock: deps.Clock, identity: deps.Identity, device: deps.Device, random: deps.Random, choose: deps.Choose,
 		isServer: func(address string) bool { return deps.IsSameAddress(address, deps.Server) },
 	}
-	return &Join{hub: hub, links: deps.Links, relay: deps.Relay, clock: deps.Clock, random: deps.Random, receiving: deps.Receiving, prepare: start.prepare}
+	return &Join{hub: hub, links: deps.Links, relay: deps.Relay, clock: deps.Clock, random: deps.Random, receiving: deps.Receiving, warn: warn, prepare: start.prepare}
 }
 
 // Execute checks the link, sends the first message of the handshake and returns; the rest runs in the courier of the
@@ -324,7 +325,7 @@ func (u *Join) accept(ctx context.Context, mine *join, invitation string) {
 		err = u.receiving.AcceptInvitation(ctx, invitation)
 	}
 	if err != nil {
-		u.hub.warn("a shared folder could not be received", err)
+		u.warn("a shared folder could not be received", err)
 		finishJoin(u.hub, mine, PhaseFailed, err)
 		return
 	}

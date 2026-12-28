@@ -72,12 +72,11 @@ type Hub struct {
 	offers map[string]*offer
 	joins  map[string]*join
 	tasks  chan func(context.Context)
-	warn   func(message string, err error)
 }
 
-// NewHub returns a hub with no link and no request. A request to join that fails gives warn its error.
-func NewHub(warn func(message string, err error)) *Hub {
-	return &Hub{mu: sync.Mutex{}, offers: map[string]*offer{}, joins: map[string]*join{}, tasks: make(chan func(context.Context), taskBuffer), warn: warn}
+// NewHub returns a hub with no link and no request.
+func NewHub() *Hub {
+	return &Hub{mu: sync.Mutex{}, offers: map[string]*offer{}, joins: map[string]*join{}, tasks: make(chan func(context.Context), taskBuffer)}
 }
 
 func (h *Hub) add(ctx context.Context, task func(context.Context)) error {

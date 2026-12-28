@@ -231,11 +231,11 @@ func (r *runtime) start(ctx context.Context, addresses loops.Addresses) (*Backen
 		"sync": loop, "watch": push,
 	}
 	if assembly.IsSharingBuilt {
-		hub, invites := shareinvite.NewHub(logging.Warn), shareinvite.Deps{Relay: cloud.NewRelay(addresses.SignIn, newHTTPClient()), Health: p.reports, Clock: p.clock, Identity: p.identity,
+		hub, invites := shareinvite.NewHub(), shareinvite.Deps{Relay: cloud.NewRelay(addresses.SignIn, newHTTPClient()), Health: p.reports, Clock: p.clock, Identity: p.identity,
 			Device: device.Host{}, Sharing: sharewire.NewFolderSharer(deps.Shares.NewSharerUses()), Receiving: sharewire.NewInvitationReceiver(deps.ReceivedShares.NewReceiverUses()),
 			Links: syncformat.New(), Random: deps.Shares.Read.Random, Server: address, IsSameAddress: cloud.IsSameAddress, Choose: choose}
 		backend.Invites = invitewire.New(invitewire.NewLinks(assembly.NewLinkUses(invites, hub)), invitewire.NewRequests(assembly.NewRequestUses(invites, hub)),
-			invitewire.NewJoins(assembly.NewJoinUses(invites, hub)))
+			invitewire.NewJoins(assembly.NewJoinUses(invites, hub, logging.Warn)))
 		flows["share-invite"] = shareinvite.NewCourier(hub).Execute
 	}
 	life := assembly.NewLifecycle(finalpass.Deps{Pass: pass, Host: p.vaults, State: s.links, Clock: p.clock, IsUnreachable: cloud.IsUnreachable}, syncLoops, logging.ReportLoopEnd)

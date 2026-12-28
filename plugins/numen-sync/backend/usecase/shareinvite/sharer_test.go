@@ -321,7 +321,7 @@ func newUnitEnv(person unitPerson) *unitEnv {
 	dev := &unitDevice{name: "Workstation"}
 	sharing := &unitFolderSharer{vaultName: "My Vault"}
 	recv := &unitReceiver{}
-	hub := NewHub(func(string, error) {})
+	hub := NewHub()
 	deps := Deps{
 		Relay:         rel,
 		Health:        hlth,
@@ -340,6 +340,8 @@ func newUnitEnv(person unitPerson) *unitEnv {
 		device: dev, sharing: sharing, receiver: recv, hub: hub, deps: deps,
 	}
 }
+
+func ignoreWarning(string, error) {}
 
 func TestWatchOfferStopsOnExitConditions(t *testing.T) {
 	t.Parallel()
@@ -707,7 +709,7 @@ func TestJoin_Watch_RelayFailsInARow_WaitsLongerEachTime(t *testing.T) {
 	failRelayAndStopAtFourthWait(env)
 	mine := &join{id: bytes.Repeat([]byte{8}, idSize), invitation: domainshare.LinkInvitation{ExpiresAt: env.clock.now.Add(time.Hour)}, phase: PhaseConnecting}
 
-	NewJoin(env.deps, env.hub).watch(t.Context(), mine)
+	NewJoin(env.deps, env.hub, ignoreWarning).watch(t.Context(), mine)
 
 	checkWaitsGrow(t, env.clock.waits)
 }

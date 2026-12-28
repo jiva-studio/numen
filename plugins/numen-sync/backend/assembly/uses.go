@@ -47,8 +47,10 @@ func NewRequestUses(deps shareinvite.Deps, hub *shareinvite.Hub) (*shareinvite.L
 	return shareinvite.NewListRequests(hub), shareinvite.NewApprove(deps, hub), shareinvite.NewDecline(deps, hub)
 }
 
-func NewJoinUses(deps shareinvite.Deps, hub *shareinvite.Hub) (*shareinvite.ReadLink, *shareinvite.Join, *shareinvite.GetStatus) {
-	return shareinvite.NewReadLink(deps), shareinvite.NewJoin(deps, hub), shareinvite.NewGetStatus(deps, hub)
+func NewJoinUses(
+	deps shareinvite.Deps, hub *shareinvite.Hub, warn func(message string, err error),
+) (*shareinvite.ReadLink, *shareinvite.Join, *shareinvite.GetStatus) {
+	return shareinvite.NewReadLink(deps), shareinvite.NewJoin(deps, hub, warn), shareinvite.NewGetStatus(deps, hub)
 }
 
 // NewLifecycle returns the owner of the loops of the sync, whose final pass passes over the vaults of final.
