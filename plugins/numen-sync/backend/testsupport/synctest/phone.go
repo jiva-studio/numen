@@ -3,8 +3,6 @@ package synctest
 import (
 	"context"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/dropdownload"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/fetchfile"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/finalpass"
@@ -24,7 +23,7 @@ import (
 
 // NewPhone makes a computer that is a phone: it restores the identity of the words, joins the account, signs in
 // and lists the files that are downloaded on tap instead of downloading them. The others are those of NewSecondComputer.
-func NewPhone(t *testing.T, server *Server, clock *Clock, vault string, words []string, others ...*Computer) *Computer {
+func NewPhone(t *testing.T, server *stacktest.Server, clock *stacktest.Clock, vault string, words []string, others ...*Computer) *Computer {
 	t.Helper()
 	phone := NewSecondComputer(t, server, clock, vault, words, others...)
 	phone.LazyHeavy = true
@@ -99,8 +98,8 @@ const (
 // PhoneWorld is one account on a server with a computer and a phone, the phone connected to the synced vault of
 // the computer, as the background of the phone features has it.
 type PhoneWorld struct {
-	Server   *Server
-	Clock    *Clock
+	Server   *stacktest.Server
+	Clock    *stacktest.Clock
 	Computer *Computer
 	Phone    *Computer
 	fetch    *fetchfile.FetchFile
@@ -108,9 +107,9 @@ type PhoneWorld struct {
 
 func NewPhoneWorld(t *testing.T) *PhoneWorld {
 	t.Helper()
-	clock := NewClock(GetStart())
-	server := NewServer(t, clock)
-	words := NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
 	computer := NewFirstComputer(t, server, clock, ComputerVault, words)
 	computer.Connect(t, ComputerVault)
 	phone := NewPhone(t, server, clock, PhoneVault, words, computer)
@@ -149,33 +148,4 @@ func (w *PhoneWorld) WriteGuide(t *testing.T, path string) string {
 	w.SyncComputer(t)
 	w.SyncPhone(t)
 	return content
-}
-
-// Stream is the stream of hints of the server, the network edge of a phone: it counts the streams that are open
-// and lets a test send a hint down them.
-type Stream struct {
-	open  atomic.Int32
-	mu    sync.Mutex
-	hints []func(domain.VaultID)
-}
-
-func (s *Stream) Watch(ctx context.Context, changed func(domain.VaultID)) error {
-	s.open.Add(1)
-	defer s.open.Add(-1)
-	s.mu.Lock()
-	s.hints = append(s.hints, changed)
-	s.mu.Unlock()
-	<-ctx.Done()
-	return ctx.Err()
-}
-
-func (s *Stream) CountOpen() int { return int(s.open.Load()) }
-
-func (s *Stream) SendHint(id domain.VaultID) {
-	s.mu.Lock()
-	calls := append([]func(domain.VaultID){}, s.hints...)
-	s.mu.Unlock()
-	for _, call := range calls {
-		call(id)
-	}
 }

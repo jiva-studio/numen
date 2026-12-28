@@ -11,22 +11,23 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
 )
 
 type world struct {
-	server *synctest.Server
-	clock  *synctest.Clock
+	server *stacktest.Server
+	clock  *stacktest.Clock
 	words  []string
 	first  *synctest.Computer
 }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	words := synctest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
 	return &world{server: server, clock: clock, words: words, first: synctest.NewFirstComputer(t, server, clock, "Test", words)}
 }
 
@@ -86,7 +87,7 @@ func TestConnectVault_SealsTheBodyForTheKeysOfTheAccountOnly(t *testing.T) {
 	w := newWorld(t)
 	w.first.Connect(t, "Test")
 	entry := w.first.ReadCatalog(t)[0]
-	stranger := synctest.NewFirstComputer(t, w.server, w.clock, "Other", synctest.NewWords(t))
+	stranger := synctest.NewFirstComputer(t, w.server, w.clock, "Other", stacktest.NewWords(t))
 
 	_, err := stranger.Client.OpenData(t.Context(), synctest.GetCatalogContext(entry), entry.GetEncBody())
 

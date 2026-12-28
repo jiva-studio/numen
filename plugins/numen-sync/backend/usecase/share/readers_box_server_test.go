@@ -8,12 +8,13 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/chaintest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 )
 
 func TestAcceptInvitation_AReaderRestoredFromTheWordsOpensTheSealOfItsEarlierBox(t *testing.T) {
 	w := newWorld(t)
-	words := synctest.NewWords(t)
+	words := stacktest.NewWords(t)
 	reader := synctest.NewFirstComputer(t, w.server, w.clock, "Reader", words)
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
 	w.syncOwner(t)
@@ -60,7 +61,7 @@ func readRoot(t *testing.T, c *synctest.Computer) []byte {
 
 func TestRemoveReader_SealsTheNextKeyToTheBoxOfAReaderThatRevokedADeviceAndNotToTheRevokedOne(t *testing.T) {
 	w := newWorld(t)
-	words := synctest.NewWords(t)
+	words := stacktest.NewWords(t)
 	laptop := synctest.NewFirstComputer(t, w.server, w.clock, "Laptop", words)
 	phone := synctest.NewSecondComputer(t, w.server, w.clock, "Phone", words, laptop)
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")

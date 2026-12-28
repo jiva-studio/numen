@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/rotatevaultkeys"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/settingswire"
@@ -44,11 +45,11 @@ func newHostOfOneVault(t *testing.T) hostcall.Endpoint {
 	return hostcall.Endpoint{BaseURL: served.URL, Token: "token"}
 }
 
-func newSyncedVaultOfANewEpoch(t *testing.T) (*synctest.Server, *synctest.Computer) {
+func newSyncedVaultOfANewEpoch(t *testing.T) (*stacktest.Server, *synctest.Computer) {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	words := synctest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
 	first := synctest.NewFirstComputer(t, server, clock, "Test", words)
 	first.Connect(t, "Test")
 	first.WriteNote("Test", "Shopping list.md", "milk")
@@ -66,7 +67,7 @@ func newSyncedVaultOfANewEpoch(t *testing.T) (*synctest.Server, *synctest.Comput
 func TestRuntime_GetAVaultFromTheCloudListsTheVaultsAfterAnotherComputerMovedTheKeysToANewEpoch(t *testing.T) {
 	server, first := newSyncedVaultOfANewEpoch(t)
 	_, backend := newComputerOf(t, first.Fake, newHostOfOneVault(t)).startWith(t, map[string]string{
-		settingswire.SettingServer: server.URL, settingswire.SettingSignInServer: server.AccountURL, settingswire.SettingEpochRoot: os.Getenv(synctest.EnvRootKey),
+		settingswire.SettingServer: server.URL, settingswire.SettingSignInServer: server.AccountURL, settingswire.SettingEpochRoot: os.Getenv(stacktest.EnvRootKey),
 	})
 	var listed api.ListRemoteVaultsResponse
 	var err error

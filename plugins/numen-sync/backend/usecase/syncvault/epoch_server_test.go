@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/rotatevaultkeys"
 )
@@ -75,9 +76,9 @@ func keyOf(t *testing.T, keys []vaultlink.VaultKey, epoch uint32) [32]byte {
 }
 
 func TestSyncVault_ADeviceLinkedAfterTheNewEpochReadsTheNotesOfBothPeriods(t *testing.T) {
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	words := synctest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
 	first := synctest.NewFirstComputer(t, server, clock, string(source), words)
 	first.Connect(t, source)
 	first.WriteNote(source, "Eggs.md", "eggs")
@@ -99,9 +100,9 @@ func TestSyncVault_ADeviceLinkedAfterTheNewEpochReadsTheNotesOfBothPeriods(t *te
 }
 
 func TestSyncVault_SendsANoteAddedRightAfterAnotherComputerRestoredTheIdentity(t *testing.T) {
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	words := synctest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
 	first := synctest.NewFirstComputer(t, server, clock, string(source), words)
 	first.Connect(t, source)
 	sync(t, first, source)

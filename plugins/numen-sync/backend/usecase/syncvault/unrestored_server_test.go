@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/ownstacktest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 )
 
@@ -19,7 +20,7 @@ const (
 )
 
 type restoredPhone struct {
-	phoneClock *synctest.Clock
+	phoneClock *stacktest.Clock
 	a          *synctest.Computer
 	phone      *synctest.Computer
 }
@@ -27,10 +28,10 @@ type restoredPhone struct {
 func newRestoredPhone(t *testing.T, paths ...string) *restoredPhone {
 	t.Helper()
 	own := ownstacktest.Get(t)
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	phoneClock := synctest.NewClock(synctest.GetNow())
-	words := synctest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	phoneClock := stacktest.NewClock(stacktest.GetNow())
+	words := stacktest.NewWords(t)
 	a := synctest.NewFirstComputer(t, server, clock, string(source), words)
 	a.Connect(t, source)
 	phone := synctest.NewPhone(t, server, phoneClock, string(phoneVault), words, a)
@@ -50,7 +51,7 @@ func newRestoredPhone(t *testing.T, paths ...string) *restoredPhone {
 	own.RollBack(t, kept)
 	own.CreateRestoreEpoch(t)
 	// The rollback ends the session of the phone, and the server refuses a sign-in challenge more than 120 s from its clock.
-	phoneClock.Advance(synctest.GetNow().Sub(phoneClock.Now()))
+	phoneClock.Advance(stacktest.GetNow().Sub(phoneClock.Now()))
 	return &restoredPhone{phoneClock: phoneClock, a: a, phone: phone}
 }
 

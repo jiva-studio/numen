@@ -10,6 +10,7 @@ import (
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	usecase "github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
 )
@@ -27,13 +28,13 @@ type readerRevokeWorld struct {
 
 func newReaderRevokeWorld(t *testing.T) *readerRevokeWorld {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	ownerWords := synctest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	ownerWords := stacktest.NewWords(t)
 	owner := synctest.NewFirstComputer(t, server, clock, string(owned), ownerWords)
 	owner.Connect(t, owned)
 	w := &world{server: server, clock: clock, owner: owner, reader: synctest.NewReaderComputer(t, server, clock, "Reader")}
-	words := synctest.NewWords(t)
+	words := stacktest.NewWords(t)
 	laptop := synctest.NewFirstComputer(t, w.server, w.clock, "Laptop", words)
 	phone := synctest.NewSecondComputer(t, w.server, w.clock, "Phone", words, laptop)
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
@@ -160,7 +161,7 @@ func (unreachableChains) GetReaderChains(context.Context, []byte, [][]byte) (dom
 
 // racingCommits is a server at which, once, another computer of the owner changes the share just before the notes arrive.
 type racingCommits struct {
-	synctest.Revisions
+	stacktest.Revisions
 	rival  func()
 	isDone bool
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/relay"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/shareinvite"
 )
@@ -20,17 +21,17 @@ const (
 )
 
 type world struct {
-	clock  *synctest.Clock
-	server *synctest.Server
+	clock  *stacktest.Clock
+	server *stacktest.Server
 	owner  *synctest.Computer
 	sharer synctest.Invites
 }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	owner := synctest.NewFirstComputer(t, server, clock, string(owned), synctest.NewWords(t))
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	owner := synctest.NewFirstComputer(t, server, clock, string(owned), stacktest.NewWords(t))
 	owner.Connect(t, owned)
 	owner.WriteNote(owned, "Food/Soup.md", "carrots")
 	if err := owner.Sync(t.Context(), owned); err != nil {
@@ -66,7 +67,7 @@ func join(t *testing.T, deps synctest.Invites, link, device string) string {
 func waitPhase(t *testing.T, deps synctest.Invites, id string, want shareinvite.Phase) shareinvite.Status {
 	t.Helper()
 	var status shareinvite.Status
-	synctest.AwaitCondition(t, "the request to be "+string(want), func() bool {
+	stacktest.AwaitCondition(t, "the request to be "+string(want), func() bool {
 		var err error
 		status, err = shareinvite.NewGetStatus(deps.Deps, deps.Hub).Execute(id)
 		return err == nil && status.Phase == want
@@ -77,7 +78,7 @@ func waitPhase(t *testing.T, deps synctest.Invites, id string, want shareinvite.
 func (w *world) waitRequest(t *testing.T, count int) []shareinvite.Request {
 	t.Helper()
 	var requests []shareinvite.Request
-	synctest.AwaitCondition(t, "the requests to arrive", func() bool {
+	stacktest.AwaitCondition(t, "the requests to arrive", func() bool {
 		requests = shareinvite.NewListRequests(w.sharer.Hub).Execute(t.Context())
 		return len(requests) == count
 	})

@@ -14,15 +14,16 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/fetchfile/fill"
 )
 
 const guidePath = "Books/Guide.pdf"
 
-func getRanges(t *testing.T, w *synctest.PhoneWorld) []synctest.PartLogEntry {
+func getRanges(t *testing.T, w *synctest.PhoneWorld) []stacktest.PartLogEntry {
 	t.Helper()
-	var ranges []synctest.PartLogEntry
+	var ranges []stacktest.PartLogEntry
 	for _, one := range w.Server.GetPartLog(t) {
 		if one.Direction == "get-range" {
 			ranges = append(ranges, one)
@@ -158,7 +159,7 @@ func TestFetchFile_BlobOfTheRecordMissing_RefusesAHeadOfTheServerWithABadSignatu
 	w := synctest.NewPhoneWorld(t)
 	w.WriteGuide(t, guidePath)
 	deps := w.Phone.FetchDeps()
-	deps.Revisions = cloud.NewRevisions(synctest.ForgedSignatures{Revisions: w.Phone.Cloud})
+	deps.Revisions = cloud.NewRevisions(stacktest.ForgedSignatures{Revisions: w.Phone.Cloud})
 	deps.Blobs = &goneBlobs{BlobReader: deps.Blobs, mu: sync.Mutex{}, gone: 1}
 
 	err := deps.NewFetchFile().Execute(t.Context(), synctest.PhoneVault, guidePath)

@@ -17,21 +17,22 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/slowwatchtest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/ownstacktest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 )
 
-func newWorld(t *testing.T) (*synctest.Computer, *synctest.Server) {
+func newWorld(t *testing.T) (*synctest.Computer, *stacktest.Server) {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	return synctest.NewFirstComputer(t, server, clock, "Test", synctest.NewWords(t)), server
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	return synctest.NewFirstComputer(t, server, clock, "Test", stacktest.NewWords(t)), server
 }
 
 func newTinyWorld(t *testing.T) *synctest.Computer {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	return synctest.NewFirstComputerOnPlan(t, server, clock, "Test", synctest.NewWords(t), "prod_tiny")
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	return synctest.NewFirstComputerOnPlan(t, server, clock, "Test", stacktest.NewWords(t), "prod_tiny")
 }
 
 func newVaultID(t *testing.T) []byte {
@@ -43,11 +44,11 @@ func newVaultID(t *testing.T) []byte {
 	return id
 }
 
-func newCloud(c *synctest.Computer, token string, refresh func(context.Context) error) *synctest.Cloud {
-	return synctest.NewCloudFor(cloud.Config{
+func newCloud(c *synctest.Computer, token string, refresh func(context.Context) error) *stacktest.Cloud {
+	return stacktest.NewCloudFor(cloud.Config{
 		Address: c.Server.URL, SignInAddress: c.Server.AccountURL, HTTP: c.NewHTTP(), Token: func() string { return token },
 		Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) }, Roots: c.Roots,
-		Now: c.Clock.Now, Clock: c.Clock, Jitter: synctest.NewJitter(0),
+		Now: c.Clock.Now, Clock: c.Clock, Jitter: stacktest.NewJitter(0),
 	})
 }
 
@@ -201,9 +202,9 @@ func TestCloud_ReadsNoChangesOfANewVaultAndRejectsAnInvalidRevision(t *testing.T
 func TestCloud_WatchKeepsAStreamAliveLongerThanTheTimeoutOfTheRequestClient(t *testing.T) {
 	served := httptest.NewServer(slowwatchtest.NewHandler(500 * time.Millisecond))
 	t.Cleanup(served.Close)
-	hints := synctest.NewCloudFor(cloud.Config{
+	hints := stacktest.NewCloudFor(cloud.Config{
 		Address: served.URL, SignInAddress: served.URL, HTTP: &http.Client{Timeout: 100 * time.Millisecond}, Stream: &http.Client{},
-		Token: func() string { return "t" }, Refresh: nil, Now: synctest.NewClock(synctest.GetStart()).Now,
+		Token: func() string { return "t" }, Refresh: nil, Now: stacktest.NewClock(stacktest.GetStart()).Now,
 	})
 	watch, err := hints.Watch(t.Context())
 	if err != nil {

@@ -10,6 +10,7 @@ import (
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/report"
 )
@@ -96,7 +97,7 @@ func TestSyncVault_AppliesTheFileAnotherComputerSendsOnTopOfAnOlderServerHead(t 
 
 // servingOnce answers the first change request with the page it was given and every other one as the server does.
 type servingOnce struct {
-	synctest.Revisions
+	stacktest.Revisions
 	page   *syncv1.GetChangesResponse
 	isUsed bool
 }

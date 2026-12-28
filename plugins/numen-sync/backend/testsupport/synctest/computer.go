@@ -1,3 +1,5 @@
+// Package synctest makes the computers of a person for the tests of Numen Sync: each holds an identity, vaults and a
+// health host, and runs the adapters and the use cases of the plugin over the servers of stacktest.
 package synctest
 
 import (
@@ -33,6 +35,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/vaultnames"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/restoretest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog/cataloglog"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/commit"
@@ -100,24 +103,24 @@ func (h Host) GetTransfers(id domain.VaultID) ports.Transfers {
 // Computer is one computer of the person: an identity held by a host, a health host, vaults, a clock and the
 // adapters of the plugin over them, signed in to the server.
 type Computer struct {
-	Clock     *Clock
-	Server    *Server
+	Clock     *stacktest.Clock
+	Server    *stacktest.Server
 	Fake      *accounttest.Fake
 	Client    *account.Client
 	Health    *healthtest.Host
 	Vaults    *hosttest.Vault
 	Host      ports.Host
 	Notes     ports.NoteHost
-	Cloud     *Cloud
+	Cloud     *stacktest.Cloud
 	Roots     []ed25519.PublicKey
 	Account   *accountadapter.Account
 	Sessions  *serveradapter.Server
-	State     *State
+	State     *stacktest.State
 	Folders   *folders.ReceivedFolders
 	LazyHeavy bool
 
 	subscriptions  ports.Subscriptions
-	network        *link
+	network        *stacktest.Link
 	healthEndpoint hostcall.Endpoint
 	token          atomic.Value
 	signIns        *signin.Count
@@ -126,29 +129,24 @@ type Computer struct {
 	retries        *apply.Retries
 }
 
-func NewWords(t *testing.T) []string {
-	t.Helper()
-	return NewWordsFor(t, NewLabel(t))
-}
-
 // DefaultPlan is the plan a first computer buys, the cheapest of the payment stand-in.
 const DefaultPlan = "prod_basic"
 
 // NewFirstComputer makes a computer whose identity is the one the words recover, with a vault of the name, signs it in and
 // buys the default plan: the account does not exist on the server before this call.
-func NewFirstComputer(t *testing.T, server *Server, clock *Clock, vault string, words []string) *Computer {
+func NewFirstComputer(t *testing.T, server *stacktest.Server, clock *stacktest.Clock, vault string, words []string) *Computer {
 	t.Helper()
 	return NewFirstComputerOnPlan(t, server, clock, vault, words, DefaultPlan)
 }
 
-func NewFirstComputerOnPlan(t *testing.T, server *Server, clock *Clock, vault string, words []string, plan string) *Computer {
+func NewFirstComputerOnPlan(t *testing.T, server *stacktest.Server, clock *stacktest.Clock, vault string, words []string, plan string) *Computer {
 	t.Helper()
 	c := NewUnsubscribedComputer(t, server, clock, vault, words)
 	c.Subscribe(t, server.Stack, plan)
 	return c
 }
 
-func NewUnsubscribedComputer(t *testing.T, server *Server, clock *Clock, vault string, words []string) *Computer {
+func NewUnsubscribedComputer(t *testing.T, server *stacktest.Server, clock *stacktest.Clock, vault string, words []string) *Computer {
 	t.Helper()
 	c := NewComputer(t, server, clock, hosttest.New(vault))
 	c.Fake.StartRestore(words)
@@ -165,7 +163,7 @@ func NewUnsubscribedComputer(t *testing.T, server *Server, clock *Clock, vault s
 // and the keys move to a new epoch. It has a vault of the name and signs in, and then the others, the computers of the account that are
 // online, adopt the chain, as Numen Account makes them do. A computer that is not among the others still holds the chain and the keys of
 // before the restore.
-func NewSecondComputer(t *testing.T, server *Server, clock *Clock, vault string, words []string, others ...*Computer) *Computer {
+func NewSecondComputer(t *testing.T, server *stacktest.Server, clock *stacktest.Clock, vault string, words []string, others ...*Computer) *Computer {
 	t.Helper()
 	c := NewPendingComputer(t, server, clock, vault, words)
 	c.join(t)
@@ -184,7 +182,7 @@ func NewSecondComputer(t *testing.T, server *Server, clock *Clock, vault string,
 // NewLinkedComputer makes a computer in the state an approved device link leaves: the chain of the account has the computer, and the
 // keys and their epoch are the ones from before. A test uses it when it counts epochs or rotations of its own; every other second
 // computer is a NewSecondComputer. It has a vault of the name and signs in.
-func NewLinkedComputer(t *testing.T, server *Server, clock *Clock, vault string, words []string) *Computer {
+func NewLinkedComputer(t *testing.T, server *stacktest.Server, clock *stacktest.Clock, vault string, words []string) *Computer {
 	t.Helper()
 	c := NewComputer(t, server, clock, hosttest.New(vault))
 	c.Fake.StartRestore(words)
@@ -203,7 +201,7 @@ func (c *Computer) join(t *testing.T) {
 }
 
 // NewComputer makes a computer over the vault the test made, in memory or on disk, that holds no identity.
-func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vault) *Computer {
+func NewComputer(t *testing.T, server *stacktest.Server, clock *stacktest.Clock, root *hosttest.Vault) *Computer {
 	t.Helper()
 	fake := accounttest.NewFake(t, accountprotocol.SignInPluginID)
 	fake.SetClock(clock)
@@ -219,19 +217,19 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 	}
 	client := account.NewClient(accountEndpoint)
 	host := Host{Root: root, Names: vaultnames.New()}
-	network := server.newLink()
+	network := server.NewLink()
 	web := &http.Client{Transport: network}
 	receivedRoot := t.TempDir()
 	c := &Computer{
 		Clock: clock, Server: server, Fake: fake, Client: client, Health: healthHost, Vaults: root, Host: host, Notes: host,
-		Cloud: nil, Roots: server.getRoots(), State: nil,
+		Cloud: nil, Roots: server.GetRoots(), State: nil,
 		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{}, signIns: signin.NewCount(),
 		network: network, downloadsOnce: sync.Once{}, downloads: nil, retries: apply.NewRetries(nil), subscriptions: nil,
 		Account:        accountadapter.New(client),
 		Sessions:       serveradapter.New(serveradapter.Config{Address: server.AccountURL, HTTP: web, Now: clock.Now}),
 		healthEndpoint: healthEndpoint,
 	}
-	c.State = NewState(hoststore.New(c.Host).WithServer(server.URL))
+	c.State = stacktest.NewState(hoststore.New(c.Host).WithServer(server.URL))
 	c.token.Store("")
 	c.Cloud = c.NewCloud(server.URL, c.SignIn)
 	return c
@@ -387,7 +385,7 @@ func (c *Computer) Sync(ctx context.Context, id domain.VaultID) error {
 
 // NewPendingComputer makes a computer whose host restored the identity of the words and waits for its join, not signed
 // in, as a second computer is before the plugin joins the account.
-func NewPendingComputer(t *testing.T, server *Server, clock *Clock, vault string, words []string) *Computer {
+func NewPendingComputer(t *testing.T, server *stacktest.Server, clock *stacktest.Clock, vault string, words []string) *Computer {
 	t.Helper()
 	c := NewComputer(t, server, clock, hosttest.New(vault))
 	c.Fake.StartRestoreAsCore(words)
@@ -406,7 +404,7 @@ func (c *Computer) RoundDeps() round.Deps {
 // RunDeps returns what the sync loop of the computer needs, with its rounds over RoundDeps and the stream of hints closed.
 func (c *Computer) RunDeps(interval time.Duration, wakes syncvault.Wakes) syncvault.RunDeps {
 	return syncvault.RunDeps{
-		Round: round.NewRound(c.RoundDeps()), Clock: c.Clock, Jitter: NewJitter(1), Interval: func() time.Duration { return interval }, Wakes: wakes,
+		Round: round.NewRound(c.RoundDeps()), Clock: c.Clock, Jitter: stacktest.NewJitter(1), Interval: func() time.Duration { return interval }, Wakes: wakes,
 		Work: c.WireDeps().Changes.NewReadChanges(), Links: c.State, Stream: cloud.NewSnapshot(c.Clock.Now), SignIns: c.signIns,
 	}
 }
@@ -414,11 +412,11 @@ func (c *Computer) RunDeps(interval time.Duration, wakes syncvault.Wakes) syncva
 // RemovalDelay is how long a removed file is watched before its removal is sent, in the passes of the tests.
 const RemovalDelay = time.Second
 
-func (c *Computer) Spy() *SpyHost {
-	if spy, isSpy := c.Host.(*SpyHost); isSpy {
+func (c *Computer) Spy() *stacktest.SpyHost {
+	if spy, isSpy := c.Host.(*stacktest.SpyHost); isSpy {
 		return spy
 	}
-	spy := NewSpyHost(c.Host, c.Notes)
+	spy := stacktest.NewSpyHost(c.Host, c.Notes)
 	c.Host = spy
 	return spy
 }
@@ -445,10 +443,11 @@ func (c *Computer) RestoreDeps() restore.VaultDeps {
 
 // NewCloud returns the cloud adapter of this computer over the address, with the stream client that has no
 // timeout, both over the network link of this computer, and refresh as the way to sign in again.
-func (c *Computer) NewCloud(address string, refresh func(context.Context) error) *Cloud {
-	return NewCloudFor(cloud.Config{
+func (c *Computer) NewCloud(address string, refresh func(context.Context) error) *stacktest.Cloud {
+	return stacktest.NewCloudFor(cloud.Config{
 		Address: address, SignInAddress: c.Server.AccountURL, HTTP: &http.Client{Transport: c.network}, Stream: &http.Client{Transport: c.network}, Token: c.GetToken, Roots: c.Roots, Now: c.Clock.Now,
-		Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) }, Storage: nil, StorageTimeout: 0, Serials: nil, Clock: instantClock{Clock: c.Clock}, Jitter: NewJitter(0),
+		Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) }, Storage: nil, StorageTimeout: 0, Serials: nil,
+		Clock: stacktest.InstantClock{Clock: c.Clock}, Jitter: stacktest.NewJitter(0),
 	})
 }
 

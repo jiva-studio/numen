@@ -14,7 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 )
 
 type watchStreamWriter struct {
@@ -71,7 +71,7 @@ func (s *watchStreamWriter) writeFrame(flags byte, payload []byte) error {
 	return nil
 }
 
-func newFakeWatchCloud(t *testing.T, fn func(context.Context, *watchStreamWriter) string) *synctest.Cloud {
+func newFakeWatchCloud(t *testing.T, fn func(context.Context, *watchStreamWriter) string) *stacktest.Cloud {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.HandleFunc(syncv1connect.WatchServiceWatchChangesProcedure, func(w http.ResponseWriter, r *http.Request) {
@@ -90,12 +90,12 @@ func newFakeWatchCloud(t *testing.T, fn func(context.Context, *watchStreamWriter
 	})
 	served := httptest.NewServer(mux)
 	t.Cleanup(served.Close)
-	return synctest.NewCloudFor(cloud.Config{
+	return stacktest.NewCloudFor(cloud.Config{
 		Address: served.URL, SignInAddress: served.URL,
 		HTTP:   &http.Client{},
 		Stream: &http.Client{},
 		Token:  func() string { return "tok" },
-		Now:    synctest.NewClock(synctest.GetStart()).Now,
+		Now:    stacktest.NewClock(stacktest.GetStart()).Now,
 	})
 }
 

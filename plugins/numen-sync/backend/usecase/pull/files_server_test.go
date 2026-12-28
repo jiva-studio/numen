@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/commit"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/download"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/write"
@@ -110,7 +110,7 @@ func TestPullChanges_ReplacesAFileThatEqualsItsBaseWithABaselineOfWhatItSaw(t *t
 func TestPullChanges_RaisesTheIntegrityItemAndStopsThePositionBeforeTheFileWhenTheHostFindsAnotherHash(t *testing.T) {
 	p := newPair(t)
 	spy := p.b.Spy()
-	spy.RunBeforePlace(func(call synctest.PlaceCall) {
+	spy.RunBeforePlace(func(call stacktest.PlaceCall) {
 		p.b.Vaults.Store().With(target).WriteFile(call.Name, []byte("tampered"))
 	})
 	p.push(t, pdf, pdfText, nil)
@@ -230,7 +230,7 @@ func TestPullChanges_KeepsTheOldPathUntilItPlacesARenamedAndChangedFile(t *testi
 	moved := p.move(t, transfer.Move{Record: first.Record, To: "Papers/Old report.pdf"})[0]
 	p.push(t, "Papers/Old report.pdf", pdfText+" edited", &moved)
 	spy := p.b.Spy()
-	spy.RunBeforePlace(func(call synctest.PlaceCall) {
+	spy.RunBeforePlace(func(call stacktest.PlaceCall) {
 		p.b.Vaults.Store().With(target).WriteFile(call.Name, []byte("tampered"))
 	})
 
@@ -294,7 +294,7 @@ func (b watchedBody) Read(p []byte) (int, error) {
 func TestPullChanges_PlacesABigFileOnceAndShowsNoFileAtItsPathUntilItIsWhole(t *testing.T) {
 	p := newPair(t)
 	spy := p.b.Spy()
-	trip := synctest.NewSource("Videos/Trip.bin", bigSize, 1, synctest.GetStart().Add(-time.Hour))
+	trip := stacktest.NewSource("Videos/Trip.bin", bigSize, 1, stacktest.GetStart().Add(-time.Hour))
 	p.a.Spy().Serve(trip)
 	stat := trip.GetStat()
 	outcomes, err := commit.NewCommitRevisions(p.a.CommitDeps()).Execute(t.Context(), ports.CommitInput{

@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/rotatevaultkeys"
 	usecase "github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
@@ -22,17 +23,17 @@ const (
 )
 
 type world struct {
-	server *synctest.Server
-	clock  *synctest.Clock
+	server *stacktest.Server
+	clock  *stacktest.Clock
 	owner  *synctest.Computer
 	reader *synctest.Computer
 }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	owner := synctest.NewFirstComputer(t, server, clock, string(owned), synctest.NewWords(t))
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	owner := synctest.NewFirstComputer(t, server, clock, string(owned), stacktest.NewWords(t))
 	owner.Connect(t, owned)
 	reader := synctest.NewReaderComputer(t, server, clock, "Reader")
 	return &world{server: server, clock: clock, owner: owner, reader: reader}
@@ -147,9 +148,9 @@ func TestCreateShare_HidesThePathAboveTheFolderFromTheServer(t *testing.T) {
 }
 
 func TestCreateShare_RejectsFolderContainingSharedFolderOnSecondComputer(t *testing.T) {
-	words := synctest.NewWords(t)
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
 	first := synctest.NewFirstComputer(t, server, clock, string(owned), words)
 	first.Connect(t, owned)
 	second := synctest.NewSecondComputer(t, server, clock, "Copy", words, first)
@@ -327,7 +328,7 @@ func TestCreateShare_SignsNoRewrapOfARevisionWithABadSignature(t *testing.T) {
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
 	w.syncOwner(t)
 	sources := w.owner.ShareSources()
-	sources.Revisions = cloud.NewRevisions(synctest.ForgedSignatures{Revisions: w.owner.Cloud})
+	sources.Revisions = cloud.NewRevisions(stacktest.ForgedSignatures{Revisions: w.owner.Cloud})
 
 	if err := usecase.NewCreateShare(sources.NewShareDeps()).Execute(t.Context(), owned, folder); err != nil {
 		t.Fatal(err)

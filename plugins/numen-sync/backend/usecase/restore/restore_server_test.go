@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/ownstacktest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	usecase "github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/restore"
 )
@@ -27,17 +28,17 @@ const (
 
 type pair struct {
 	own    *ownstacktest.Stack
-	server *synctest.Server
+	server *stacktest.Server
 	a      *synctest.Computer
 	words  []string
-	clock  *synctest.Clock
+	clock  *stacktest.Clock
 }
 
 func newFirst(t *testing.T) *pair {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	words := synctest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
 	return &pair{server: server, a: synctest.NewFirstComputer(t, server, clock, source, words), words: words, clock: clock}
 }
 

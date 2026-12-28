@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 )
 
@@ -24,8 +25,8 @@ func newBucketComputer(t *testing.T) (*synctest.Computer, string, *atomic.Int32)
 	t.Cleanup(bucket.Close)
 	backend := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	t.Cleanup(backend.Close)
-	server := synctest.NewRealServer(t, &synctest.Stack{URL: backend.URL, PaymentURL: "", BucketURL: bucket.URL, Roots: nil})
-	computer := synctest.NewPendingComputer(t, server, synctest.NewClock(synctest.GetStart()), "Test", synctest.NewWords(t))
+	server := stacktest.NewRealServer(t, &stacktest.Stack{URL: backend.URL, PaymentURL: "", BucketURL: bucket.URL, Roots: nil})
+	computer := synctest.NewPendingComputer(t, server, stacktest.NewClock(stacktest.GetStart()), "Test", stacktest.NewWords(t))
 	return computer, bucket.URL, &puts
 }
 

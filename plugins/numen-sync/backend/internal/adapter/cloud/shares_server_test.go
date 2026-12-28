@@ -7,12 +7,13 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 )
 
 func newRealComputer(t *testing.T) *synctest.Computer {
 	t.Helper()
-	server, clock, words := synctest.NewRealWorld(t)
+	server, clock, words := stacktest.NewRealWorld(t)
 	return synctest.NewFirstComputer(t, server, clock, "Test", words)
 }
 

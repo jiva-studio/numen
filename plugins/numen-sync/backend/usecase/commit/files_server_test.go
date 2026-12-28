@@ -14,7 +14,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/commit"
 )
 
@@ -73,7 +73,7 @@ func TestCommitMoves_CommitsAMetadataOnlyRevisionThatNamesTheBlobOfTheHead(t *te
 	if !identity.VerifyForPlugin(revision.GetAuthorDeviceSignKey(), accountprotocol.SignInPluginID, syncprotocol.GetRevisionMessage(revision), [64]byte(revision.GetSignature())) {
 		t.Error("the signature of the revision of the move does not verify")
 	}
-	oldMeta, newMeta := synctest.OpenMeta(t, s.vault.Key, before), synctest.OpenMeta(t, s.vault.Key, revision)
+	oldMeta, newMeta := stacktest.OpenMeta(t, s.vault.Key, before), stacktest.OpenMeta(t, s.vault.Key, revision)
 	if newMeta.Path != "Papers/Old report.pdf" || newMeta.Hash != oldMeta.Hash || newMeta.Size != oldMeta.Size || !bytes.Equal(newMeta.Key, oldMeta.Key) || newMeta.Kind != "binary" {
 		t.Errorf("meta = %+v, want the new path with the hash, the size, the kind and the key of the head", newMeta)
 	}
@@ -133,7 +133,7 @@ func (s *setup) runBig(t *testing.T, file transfer.File) []ports.CommitOutcome {
 
 func TestCommitRevisions_SendsABigFileInPartsAndForgetsItsUploadOnceCommitted(t *testing.T) {
 	s := newSetup(t)
-	source := synctest.NewSource("Videos/Trip.bin", bigSize, 1, synctest.GetStart().Add(-time.Hour))
+	source := stacktest.NewSource("Videos/Trip.bin", bigSize, 1, stacktest.GetStart().Add(-time.Hour))
 	s.c.Spy().Serve(source)
 	stat := source.GetStat()
 
@@ -146,7 +146,7 @@ func TestCommitRevisions_SendsABigFileInPartsAndForgetsItsUploadOnceCommitted(t 
 		t.Errorf("multipart reservations = %d, want 1", got)
 	}
 	revision := s.read(t)[0].GetRevision()
-	meta := synctest.OpenMeta(t, s.vault.Key, revision)
+	meta := stacktest.OpenMeta(t, s.vault.Key, revision)
 	if meta.Hash != stat.Hash || meta.Size != bigSize || revision.GetBlobSize() != outcomes[0].Record.BlobSize || revision.GetBlobSize() <= 64<<20 {
 		t.Errorf("meta = %+v, blob size %d; want the hash and the size of the file and a stored size above 64 MiB", meta, revision.GetBlobSize())
 	}
@@ -158,7 +158,7 @@ func TestCommitRevisions_SendsABigFileInPartsAndForgetsItsUploadOnceCommitted(t 
 func TestCommitRevisions_KeepsTheUploadOfABigFileWhenTheServerRefusesItsParent(t *testing.T) {
 	s := newSetup(t)
 	first := s.run(t, transfer.File{Path: "Videos/Trip.bin", Content: []byte("small")})[0]
-	source := synctest.NewSource("Videos/Trip.bin", bigSize, 2, synctest.GetStart().Add(-time.Hour))
+	source := stacktest.NewSource("Videos/Trip.bin", bigSize, 2, stacktest.GetStart().Add(-time.Hour))
 	s.c.Spy().Serve(source)
 	stat := source.GetStat()
 	wrong := make([]byte, 32)
@@ -179,7 +179,7 @@ func TestCommitRevisions_KeepsTheUploadOfABigFileWhenTheServerRefusesItsParent(t
 
 func TestCommitRevisions_ReportsAFileThatIsTooLargeForTheServerAndContinues(t *testing.T) {
 	s := newSetup(t)
-	huge := domain.FileStat{Path: "Videos/Huge.bin", Size: syncprotocol.MaxMultipartSize + 1, ModTime: synctest.GetStart(), Hash: "not read"}
+	huge := domain.FileStat{Path: "Videos/Huge.bin", Size: syncprotocol.MaxMultipartSize + 1, ModTime: stacktest.GetStart(), Hash: "not read"}
 
 	outcomes := s.runBig(t, transfer.File{Path: "Videos/Huge.bin", ModifiedAt: 1, Stat: &huge})
 

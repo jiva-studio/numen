@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/lifecycle"
 )
@@ -21,7 +22,7 @@ const (
 	listPath  = "Shopping list.md"
 )
 
-func newLifecycle(w *synctest.PhoneWorld, s *synctest.Stream) *lifecycle.Lifecycle {
+func newLifecycle(w *synctest.PhoneWorld, s *stacktest.Stream) *lifecycle.Lifecycle {
 	return lifecycle.NewLifecycle(w.Phone.GetLifecycleDeps(30*time.Second, hintLoop{stream: s, pass: w.Phone.NewSyncVault()}, w.Phone.NewWakes()))
 }
 
@@ -121,20 +122,20 @@ func TestDeletingAnAbsentFileOnThePhoneRemovesItFromTheVault(t *testing.T) {
 
 func TestANoteCreatedOnTheComputerArrivesWhileTheApplicationIsOpenOnThePhone(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
-	s := &synctest.Stream{}
+	s := &stacktest.Stream{}
 	life := newLifecycle(w, s)
 	if err := life.Resume(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	suspendAfter(t, life)
-	synctest.WaitUntil(t, "an open stream", func() bool { return s.CountOpen() == 1 })
+	stacktest.WaitUntil(t, "an open stream", func() bool { return s.CountOpen() == 1 })
 	w.Computer.WriteNote(synctest.ComputerVault, listPath, "milk")
 	w.Clock.Advance(time.Minute)
 	w.SyncComputer(t)
 
 	s.SendHint(synctest.PhoneVault)
 
-	synctest.WaitUntil(t, "the note on the phone", func() bool { return hasPhoneNote(w, listPath, "milk") })
+	stacktest.WaitUntil(t, "the note on the phone", func() bool { return hasPhoneNote(w, listPath, "milk") })
 }
 
 func TestANoteCreatedWithoutTheNetworkIsSentLater(t *testing.T) {
@@ -157,7 +158,7 @@ func TestANoteCreatedWithoutTheNetworkIsSentLater(t *testing.T) {
 
 // hintLoop reads the stream of the test and passes over each vault a hint names.
 type hintLoop struct {
-	stream *synctest.Stream
+	stream *stacktest.Stream
 	pass   interface {
 		Execute(ctx context.Context, id domain.VaultID) error
 	}

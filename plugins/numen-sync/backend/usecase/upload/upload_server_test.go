@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/blobcipher"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/upload"
 )
@@ -29,17 +30,17 @@ const (
 
 type world struct {
 	c      *synctest.Computer
-	server *synctest.Server
-	spy    *synctest.SpyHost
+	server *stacktest.Server
+	spy    *stacktest.SpyHost
 	remote []byte
 	use    *upload.UploadFile
 }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	c := synctest.NewFirstComputer(t, server, clock, string(vaultID), synctest.NewWords(t))
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	c := synctest.NewFirstComputer(t, server, clock, string(vaultID), stacktest.NewWords(t))
 	c.Connect(t, vaultID)
 	spy := c.Spy()
 	wired := c.WireDeps()
@@ -82,9 +83,9 @@ func (w *world) readEntries(t *testing.T) []transfer.UploadEntry {
 	return entries
 }
 
-func (w *world) putParts(t *testing.T) []synctest.PartLogEntry {
+func (w *world) putParts(t *testing.T) []stacktest.PartLogEntry {
 	t.Helper()
-	var parts []synctest.PartLogEntry
+	var parts []stacktest.PartLogEntry
 	for _, one := range w.server.GetPartLog(t) {
 		if one.Direction == "put" {
 			parts = append(parts, one)
@@ -94,7 +95,7 @@ func (w *world) putParts(t *testing.T) []synctest.PartLogEntry {
 }
 
 // sourceAt reads a source as the sealer reads a plain file.
-type sourceAt struct{ source *synctest.Source }
+type sourceAt struct{ source *stacktest.Source }
 
 func (s sourceAt) ReadAt(p []byte, off int64) (int, error) {
 	got := s.source.GetBytes(off, int64(len(p)))
@@ -105,7 +106,7 @@ func (s sourceAt) ReadAt(p []byte, off int64) (int, error) {
 	return len(got), nil
 }
 
-func getStoredHash(t *testing.T, source *synctest.Source, key [32]byte, fileID, salt []byte) [32]byte {
+func getStoredHash(t *testing.T, source *stacktest.Source, key [32]byte, fileID, salt []byte) [32]byte {
 	t.Helper()
 	sealer, err := blobcipher.NewSealer(key, [16]byte(fileID), [16]byte(salt), source.GetStat().Size)
 	if err != nil {
@@ -123,8 +124,8 @@ func getStoredHash(t *testing.T, source *synctest.Source, key [32]byte, fileID, 
 	return [32]byte(hasher.Sum(nil))
 }
 
-func (w *world) newSource(path string, seed uint64) *synctest.Source {
-	source := synctest.NewSource(path, bigSize, seed, synctest.GetStart().Add(-time.Hour))
+func (w *world) newSource(path string, seed uint64) *stacktest.Source {
+	source := stacktest.NewSource(path, bigSize, seed, stacktest.GetStart().Add(-time.Hour))
 	w.spy.Serve(source)
 	return source
 }
@@ -241,7 +242,7 @@ func TestUploadFile_KeepsNoPlainKeyInTheStateOfAnUpload(t *testing.T) {
 	}
 }
 
-func countEach(parts []synctest.PartLogEntry) map[uint32]int {
+func countEach(parts []stacktest.PartLogEntry) map[uint32]int {
 	seen := map[uint32]int{}
 	for _, part := range parts {
 		seen[part.Part]++
@@ -249,7 +250,7 @@ func countEach(parts []synctest.PartLogEntry) map[uint32]int {
 	return seen
 }
 
-func (w *world) breakAtPart(t *testing.T, source *synctest.Source, fileID []byte, part int) transfer.UploadEntry {
+func (w *world) breakAtPart(t *testing.T, source *stacktest.Source, fileID []byte, part int) transfer.UploadEntry {
 	t.Helper()
 	w.c.GetWrites().RefuseUploadOfPart(part)
 	if _, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID)); err == nil {

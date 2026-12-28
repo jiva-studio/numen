@@ -1,4 +1,4 @@
-package synctest
+package stacktest
 
 import (
 	"context"
@@ -28,5 +28,19 @@ func (f ForgedSignatures) GetChanges(ctx context.Context, vaultID []byte, sinceS
 			signature[0] ^= 0xff
 		}
 	}
+	return response, nil
+}
+
+type EpochClaim struct {
+	Revisions
+	ID []byte
+}
+
+func (e EpochClaim) GetChanges(ctx context.Context, vaultID []byte, sinceSeq uint64, limit uint32) (*syncv1.GetChangesResponse, error) {
+	response, err := e.Revisions.GetChanges(ctx, vaultID, sinceSeq, limit)
+	if err != nil {
+		return nil, err
+	}
+	response.RestoreEpochId = e.ID
 	return response, nil
 }

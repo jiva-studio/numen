@@ -1,27 +1,18 @@
 package synctest_test
 
 import (
-	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 )
 
-func TestNewWordsFor_ReturnsTheSameWordsForTheSameLabel(t *testing.T) {
-	same := slices.Equal(synctest.NewWordsFor(t, "one"), synctest.NewWordsFor(t, "one"))
-	other := slices.Equal(synctest.NewWordsFor(t, "one"), synctest.NewWordsFor(t, "two"))
-
-	if !same || other {
-		t.Errorf("same label gives same words = %v, other label gives same words = %v; want true and false", same, other)
-	}
-}
-
 func TestSeedAccount_JoinsTheSecondAndTheThirdComputerToTheAccountOfTheFirst(t *testing.T) {
-	stack := synctest.GetStack(t)
-	server := synctest.NewRealServer(t, stack)
+	stack := stacktest.GetStack(t)
+	server := stacktest.NewRealServer(t, stack)
 
-	account := synctest.SeedAccount(t, server, synctest.NewClock(synctest.GetNow()), synctest.NewLabel(t))
+	account := synctest.SeedAccount(t, server, stacktest.NewClock(stacktest.GetNow()), stacktest.NewLabel(t))
 
 	first := account.First.Fake.Public()
 	for name, computer := range map[string]*synctest.Computer{"second": account.Second, "third": account.Third} {
@@ -35,10 +26,10 @@ func TestSeedAccount_JoinsTheSecondAndTheThirdComputerToTheAccountOfTheFirst(t *
 }
 
 func TestSubscribe_LetsTheAccountPushAFileThatTheOtherComputerReceives(t *testing.T) {
-	stack := synctest.GetStack(t)
-	server := synctest.NewRealServer(t, stack)
-	clock := synctest.NewClock(synctest.GetNow())
-	words := synctest.NewWords(t)
+	stack := stacktest.GetStack(t)
+	server := stacktest.NewRealServer(t, stack)
+	clock := stacktest.NewClock(stacktest.GetNow())
+	words := stacktest.NewWords(t)
 	first := synctest.NewUnsubscribedComputer(t, server, clock, string(synctest.FirstVault), words)
 	second := synctest.NewSecondComputer(t, server, clock, string(synctest.SecondVault), words, first)
 	first.Subscribe(t, stack, "prod_basic")

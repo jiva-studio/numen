@@ -1,4 +1,4 @@
-package synctest_test
+package stacktest_test
 
 import (
 	"context"
@@ -10,10 +10,10 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 )
 
-func newBackend(t *testing.T) (*synctest.Server, *atomic.Int32) {
+func newBackend(t *testing.T) (*stacktest.Server, *atomic.Int32) {
 	t.Helper()
 	var ran atomic.Int32
 	backend := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -22,7 +22,7 @@ func newBackend(t *testing.T) (*synctest.Server, *atomic.Int32) {
 			t.Error(err)
 		}
 	})
-	return synctest.NewProxy(t, backend), &ran
+	return stacktest.NewProxy(t, backend), &ran
 }
 
 func TestProxy_CountsTheCallsOfEachPath(t *testing.T) {
@@ -72,29 +72,6 @@ func TestProxy_RunsTheHookOnceAfterTheBackendAnswered(t *testing.T) {
 	}
 }
 
-func TestProxy_SendsTheRequestForThePublicAddressToItself(t *testing.T) {
-	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }))
-	t.Cleanup(backend.Close)
-	server := synctest.NewRealServer(t, &synctest.Stack{URL: backend.URL, PaymentURL: "", BucketURL: "", Roots: nil})
-
-	computer := synctest.NewPendingComputer(t, server, synctest.NewClock(synctest.GetStart()), "Test", synctest.NewWords(t))
-	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, backend.URL+"/a", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	response, err := computer.NewHTTP().Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := response.Body.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	if response.StatusCode != http.StatusAccepted || server.CountCalls("/a") != 1 {
-		t.Errorf("status = %d, calls counted by the proxy = %d; want 202 and 1", response.StatusCode, server.CountCalls("/a"))
-	}
-}
-
 func TestRealServer_ForwardsAResponseWhileItReadsTheRequest(t *testing.T) {
 	t.Run("WatchChanges", func(t *testing.T) {
 		checkResponseWhileReadingRequest(t, syncv1connect.WatchServiceWatchChangesProcedure)
@@ -127,7 +104,7 @@ func checkResponseWhileReadingRequest(t *testing.T, path string) {
 		}
 	}))
 	t.Cleanup(backend.Close)
-	server := synctest.NewRealServer(t, &synctest.Stack{URL: backend.URL, PaymentURL: "", BucketURL: "", Roots: nil})
+	server := stacktest.NewRealServer(t, &stacktest.Stack{URL: backend.URL, PaymentURL: "", BucketURL: "", Roots: nil})
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
 	request, writer := io.Pipe()

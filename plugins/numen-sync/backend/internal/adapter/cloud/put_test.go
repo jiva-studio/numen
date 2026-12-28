@@ -12,7 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 )
 
 // bucket is a stand-in for the S3 storage behind the presigned URLs: it answers each PUT with the next status of its
@@ -74,7 +74,7 @@ func (c *stepClock) Wait(ctx context.Context, d time.Duration) error {
 // storageCloud is a cloud over a storage that answers with the statuses of a test: the cloud, the storage, the clock
 // that records the waits and the address of the blob.
 type storageCloud struct {
-	cloud   *synctest.Cloud
+	cloud   *stacktest.Cloud
 	storage *bucket
 	clock   *stepClock
 	url     string
@@ -85,8 +85,8 @@ func newStorageCloud(t *testing.T, statuses ...int) storageCloud {
 	storage := &bucket{t: t, statuses: statuses}
 	server := httptest.NewServer(storage)
 	t.Cleanup(server.Close)
-	clock := &stepClock{now: synctest.GetStart()}
-	c := synctest.NewCloudFor(cloud.Config{Address: server.URL, SignInAddress: server.URL, StorageTimeout: time.Minute, Now: clock.Now, Clock: clock, Jitter: synctest.NewJitter(1)})
+	clock := &stepClock{now: stacktest.GetStart()}
+	c := stacktest.NewCloudFor(cloud.Config{Address: server.URL, SignInAddress: server.URL, StorageTimeout: time.Minute, Now: clock.Now, Clock: clock, Jitter: stacktest.NewJitter(1)})
 	return storageCloud{cloud: c, storage: storage, clock: clock, url: server.URL + "/blob"}
 }
 

@@ -5,13 +5,13 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/report"
 )
 
 const list = "Shopping list.md"
 
-func getListCopy() string { return synctest.GetConflictCopy("Shopping list", 1) }
+func getListCopy() string { return stacktest.GetConflictCopy("Shopping list", 1) }
 
 func (p *pair) conflict(t *testing.T, path, first, second string) {
 	t.Helper()
@@ -123,13 +123,13 @@ func TestSyncVault_ASecondConflictKeepsTheFirstCopyAndCreatesAnotherWithANumber(
 
 	wantNote(t, p.b, target, list, "rice")
 	wantNote(t, p.b, target, getListCopy(), "eggs")
-	wantNote(t, p.b, target, synctest.GetConflictCopy("Shopping list", 2), "tea")
+	wantNote(t, p.b, target, stacktest.GetConflictCopy("Shopping list", 2), "tea")
 }
 
 func TestSyncVault_AFileChangedOnTwoComputersKeepsTheHeadAndTheOtherBytesInACopyOnBoth(t *testing.T) {
 	p := newPair(t)
 	p.conflict(t, pdf, pdfText+" there", pdfText+" here")
-	copyPath := "Papers/Report (conflict " + synctest.GetNow().Format(time.DateOnly) + ").pdf"
+	copyPath := "Papers/Report (conflict " + stacktest.GetNow().Format(time.DateOnly) + ").pdf"
 
 	sync(t, p.b, target)
 	sync(t, p.a, source)
@@ -153,7 +153,7 @@ func TestSyncVault_ANoteMadeOnBothComputersWithTheSameTextAtOnePathIsOneNote(t *
 	sync(t, p.a, source)
 
 	wantNote(t, p.b, target, "Daily/Monday.md", "tea")
-	if _, ok := p.b.ReadNote(target, synctest.GetConflictCopy("Daily/Monday", 1)); ok || len(p.heads(t)) != 1 {
+	if _, ok := p.b.ReadNote(target, stacktest.GetConflictCopy("Daily/Monday", 1)); ok || len(p.heads(t)) != 1 {
 		t.Errorf("copy there: %v with %d files on the server, want one note and no copy", ok, len(p.heads(t)))
 	}
 }
@@ -177,7 +177,7 @@ func TestSyncVault_ANoteMadeOnBothComputersWithOtherTextAtOnePathKeepsTheHeadAnd
 		if text, _ := c.got("Daily/Monday.md"); text != "tea" {
 			t.Errorf("note of the %s = %q, want the head tea", c.name, text)
 		}
-		if text, ok := c.got(synctest.GetConflictCopy("Daily/Monday", 1)); !ok || text != "rice" {
+		if text, ok := c.got(stacktest.GetConflictCopy("Daily/Monday", 1)); !ok || text != "rice" {
 			t.Errorf("copy of the %s = %q (there: %v), want rice", c.name, text, ok)
 		}
 	}
@@ -194,7 +194,7 @@ func TestSyncVault_ANoteWithAPathUsedBetweenThePullAndThePushIsSettledWithACopy(
 	sync(t, p.b, target)
 
 	wantNote(t, p.b, target, "Daily/Monday.md", "tea")
-	wantNote(t, p.b, target, synctest.GetConflictCopy("Daily/Monday", 1), "rice")
+	wantNote(t, p.b, target, stacktest.GetConflictCopy("Daily/Monday", 1), "rice")
 }
 
 func TestSyncVault_ANameThatMatchesAnotherNameInCaseOnlyIsNotSyncedAndRaisesAWarning(t *testing.T) {

@@ -16,7 +16,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/assembly/groups"
 	accountadapter "github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/account"
 	serveradapter "github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/server"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/signin"
@@ -30,7 +30,7 @@ type setup struct {
 type kit struct {
 	clock    *manualClock
 	identity *accounttest.Fake
-	server   *synctest.Server
+	server   *stacktest.Server
 	keep     *session.Keep
 	signIn   *signin.SignIn
 	health   *healthtest.Host
@@ -38,8 +38,8 @@ type kit struct {
 
 func newKit(t *testing.T, s setup) *kit {
 	t.Helper()
-	k := &kit{clock: newManualClock(synctest.GetNow().Add(-s.serverSkew))}
-	k.server = synctest.NewServer(t, synctest.NewClock(synctest.GetNow()))
+	k := &kit{clock: newManualClock(stacktest.GetNow().Add(-s.serverSkew))}
+	k.server = stacktest.NewServer(t, stacktest.NewClock(stacktest.GetNow()))
 	address := k.server.AccountURL
 	if s.isOtherName {
 		address = strings.Replace(address, "127.0.0.1", "localhost", 1)
@@ -59,7 +59,7 @@ func newKit(t *testing.T, s setup) *kit {
 		Server:   serveradapter.New(serveradapter.Config{Address: address, HTTP: k.server.NewHTTP(), Now: k.clock.Now}),
 		Health:   health.NewClient(healthEndpoint),
 		Clock:    k.clock,
-		Jitter:   synctest.NewJitter(1),
+		Jitter:   stacktest.NewJitter(1),
 		Report:   func(context.Context, error) {},
 	}
 	keep, signIn, _ := signIns.NewChoosingKeep(contact.New(), chosenSync{})

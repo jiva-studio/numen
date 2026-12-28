@@ -1,4 +1,4 @@
-package synctest
+package stacktest
 
 import (
 	"crypto/ed25519"
@@ -104,7 +104,7 @@ func serveProxy(t *testing.T, s *Server, backend http.Handler) string {
 	return served.URL
 }
 
-func (s *Server) getRoots() []ed25519.PublicKey { return s.roots }
+func (s *Server) GetRoots() []ed25519.PublicKey { return s.roots }
 
 // NewServer puts the proxy in front of the real sync server of the stack, which the test skips without, and sets the clock to the time of the machine, as the
 // server reads it.

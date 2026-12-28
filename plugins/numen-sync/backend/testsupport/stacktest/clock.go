@@ -1,7 +1,7 @@
-// Package synctest is the world the tests of Numen Sync run in: a sync server in memory behind a switch,
-// computers that each hold an identity, vaults and a health host, and the clock they share. It wires the
-// real adapters and use cases of the plugin over the real fake server and the test hosts of the SDK.
-package synctest
+// Package stacktest holds the parts of the tests of Numen Sync that need no host and no computer: the sync server and
+// the account server of the test stack behind a proxy, the network link and the clock of a test, recovery words, and
+// files made from a seed.
+package stacktest
 
 import (
 	"context"
@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 )
+
+const eventuallyLimit = 10 * time.Second
 
 type Clock struct {
 	mu      sync.Mutex
@@ -102,8 +104,21 @@ func WaitUntil(tb testing.TB, what string, condition func() bool) {
 	}
 }
 
-// instantClock reads the time of the shared clock and ends each wait at once, for the retries of an upload, whose
-// waits no test steps through.
-type instantClock struct{ *Clock }
+func AwaitCondition(t *testing.T, what string, condition func() bool) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), eventuallyLimit)
+	defer cancel()
+	for !condition() {
+		select {
+		case <-ctx.Done():
+			t.Fatalf("waited for %s and it did not happen", what)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+}
 
-func (instantClock) Wait(ctx context.Context, _ time.Duration) error { return ctx.Err() }
+// InstantClock reads the time of the shared clock and ends each wait at once, for the retries of an upload, whose
+// waits no test steps through.
+type InstantClock struct{ *Clock }
+
+func (InstantClock) Wait(ctx context.Context, _ time.Duration) error { return ctx.Err() }

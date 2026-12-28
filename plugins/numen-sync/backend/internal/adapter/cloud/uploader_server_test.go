@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 )
 
@@ -24,7 +25,7 @@ func startMultipart(t *testing.T, _ *synctest.Computer, uploader *cloud.Uploader
 // over its blob API and the id of the vault.
 type multipartWorld struct {
 	computer *synctest.Computer
-	server   *synctest.Server
+	server   *stacktest.Server
 	uploader *cloud.Uploader
 	vault    []byte
 }

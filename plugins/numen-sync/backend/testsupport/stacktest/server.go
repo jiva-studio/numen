@@ -1,4 +1,4 @@
-package synctest
+package stacktest
 
 import (
 	"bytes"
@@ -236,11 +236,11 @@ func (s *Server) openStream(r *http.Request) (*http.Request, func()) {
 }
 
 func (s *Server) NewHTTP() *http.Client {
-	return &http.Client{Transport: s.newLink()}
+	return &http.Client{Transport: s.NewLink()}
 }
 
-func (s *Server) newLink() *link {
-	return &link{isOffline: atomic.Bool{}, routes: s.routes, server: s, writes: writegate.New()}
+func (s *Server) NewLink() *Link {
+	return &Link{isOffline: atomic.Bool{}, routes: s.routes, server: s, writes: writegate.New()}
 }
 
 func (s *Server) ReadSession(t *testing.T, token string) (string, bool) {
@@ -269,12 +269,6 @@ func (s *Server) ReadSession(t *testing.T, token string) (string, bool) {
 		t.Fatal(err)
 	}
 	return live.AccountFingerprint, true
-}
-
-func (c *Computer) HasSession(t *testing.T) bool {
-	t.Helper()
-	_, isLive := c.Server.ReadSession(t, c.GetToken())
-	return isLive
 }
 
 func unzipBody(recorded *httptest.ResponseRecorder) []byte {

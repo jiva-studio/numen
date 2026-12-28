@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/ownstacktest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	usecase "github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/errorwire"
@@ -214,9 +215,9 @@ func TestRemoveReader_RemovesAReaderWhoseAccountIsDeleted(t *testing.T) {
 }
 
 func TestGetShare_ASecondComputerOfTheOwnerListsEveryReaderAndRemovesOne(t *testing.T) {
-	words := synctest.NewWords(t)
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
 	first := synctest.NewFirstComputer(t, server, clock, string(owned), words)
 	first.Connect(t, owned)
 	if err := first.CreateShare(t.Context(), owned, folder); err != nil {

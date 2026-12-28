@@ -6,6 +6,7 @@ import (
 
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 )
 
@@ -18,9 +19,9 @@ type ownerRevokeWorld struct {
 
 func newOwnerRevokeWorld(t *testing.T) *ownerRevokeWorld {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	ownerWords := synctest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	ownerWords := stacktest.NewWords(t)
 	owner := synctest.NewFirstComputer(t, server, clock, string(owned), ownerWords)
 	owner.Connect(t, owned)
 	w := &world{server: server, clock: clock, owner: owner, reader: synctest.NewReaderComputer(t, server, clock, "Bo")}

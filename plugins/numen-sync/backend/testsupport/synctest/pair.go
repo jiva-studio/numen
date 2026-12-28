@@ -5,6 +5,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 )
 
 const (
@@ -15,8 +16,8 @@ const (
 )
 
 type Pair struct {
-	Server *Server
-	Clock  *Clock
+	Server *stacktest.Server
+	Clock  *stacktest.Clock
 	A      *Computer
 	B      *Computer
 }
@@ -25,9 +26,9 @@ type Pair struct {
 // first, which has a key of the epoch the second computer made when it joined.
 func NewPair(t *testing.T) *Pair {
 	t.Helper()
-	clock := NewClock(GetStart())
-	server := NewServer(t, clock)
-	words := NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
 	a := NewFirstComputer(t, server, clock, string(FirstVault), words)
 	a.Connect(t, FirstVault)
 	b := NewSecondComputer(t, server, clock, string(SecondVault), words, a)

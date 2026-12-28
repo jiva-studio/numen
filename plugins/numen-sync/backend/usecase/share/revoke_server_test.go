@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/boundarytest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/receive"
 )
@@ -20,8 +21,8 @@ const copied domain.VaultID = "Copy"
 // revokeWorld is a share of the folder that the first computer made, and a second computer of the same account that revoked the first
 // with the boundaries of the catalog and of the share log.
 type revokeWorld struct {
-	server *synctest.Server
-	clock  *synctest.Clock
+	server *stacktest.Server
+	clock  *stacktest.Clock
 	first  *synctest.Computer
 	second *synctest.Computer
 }
@@ -33,9 +34,9 @@ func newRevokeWorld(t *testing.T) *revokeWorld {
 
 func newRevokeWorldAt(t *testing.T, boundaryAhead uint64) *revokeWorld {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	words := synctest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
 	first := synctest.NewFirstComputer(t, server, clock, string(owned), words)
 	first.Connect(t, owned)
 	if err := first.CreateShare(t.Context(), owned, folder); err != nil {

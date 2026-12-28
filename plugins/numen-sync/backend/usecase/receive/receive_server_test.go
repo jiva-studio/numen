@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 )
 
@@ -19,17 +20,17 @@ const (
 )
 
 type world struct {
-	server *synctest.Server
-	clock  *synctest.Clock
+	server *stacktest.Server
+	clock  *stacktest.Clock
 	owner  *synctest.Computer
 	reader *synctest.Computer
 }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	owner := synctest.NewFirstComputer(t, server, clock, string(owned), synctest.NewWords(t))
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	owner := synctest.NewFirstComputer(t, server, clock, string(owned), stacktest.NewWords(t))
 	owner.Connect(t, owned)
 	reader := synctest.NewReaderComputer(t, server, clock, "Reader")
 	return &world{server: server, clock: clock, owner: owner, reader: reader}
@@ -136,7 +137,7 @@ func TestAcceptInvitation_RecordsTheReceivedKindAndThePinnedOwnerInTheLink(t *te
 
 func TestAcceptInvitation_NumbersTheFolderOfASecondShareWithTheSameName(t *testing.T) {
 	w := newWorld(t)
-	other := synctest.NewFirstComputer(t, w.server, w.clock, "Other", synctest.NewWords(t))
+	other := synctest.NewFirstComputer(t, w.server, w.clock, "Other", stacktest.NewWords(t))
 	other.Connect(t, "Other")
 	if err := other.CreateShare(t.Context(), "Other", folder); err != nil {
 		t.Fatal(err)

@@ -9,6 +9,7 @@ import (
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/chaintest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/rotatevaultkeys"
 )
@@ -22,8 +23,8 @@ const (
 
 // account is a person with a laptop and a phone that share one synced vault, where the phone wrote the shopping list.
 type account struct {
-	server *synctest.Server
-	clock  *synctest.Clock
+	server *stacktest.Server
+	clock  *stacktest.Clock
 	words  []string
 	laptop *synctest.Computer
 	phone  *synctest.Computer
@@ -31,9 +32,9 @@ type account struct {
 
 func newAccount(t *testing.T) *account {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	words := synctest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
 	a := &account{server: server, clock: clock, words: words}
 	a.laptop = synctest.NewFirstComputer(t, server, clock, string(laptop), words)
 	a.laptop.Connect(t, laptop)
@@ -207,7 +208,7 @@ func (a *account) readHeads(t *testing.T, remote []byte) map[string]*syncv1.Revi
 			heads[string(revision.GetFileId())] = revision
 			continue
 		}
-		heads[synctest.OpenMeta(t, a.laptop.GetKeyOf(t, laptop, revision), revision).Path] = revision
+		heads[stacktest.OpenMeta(t, a.laptop.GetKeyOf(t, laptop, revision), revision).Path] = revision
 	}
 	return heads
 }

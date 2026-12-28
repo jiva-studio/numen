@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/ownstacktest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
 )
@@ -34,7 +35,7 @@ func readServerNotes(t *testing.T, p *pair) map[string]string {
 			continue
 		}
 		key := p.a.GetKeyOf(t, source, head.GetRevision())
-		path := synctest.OpenMeta(t, key, head.GetRevision()).Path
+		path := stacktest.OpenMeta(t, key, head.GetRevision()).Path
 		notes[path] = string(p.a.OpenBlob(t, key, head.GetRevision()))
 	}
 	return notes
@@ -222,9 +223,9 @@ func TestSyncVault_ListsTheVaultConnectedAfterTheBackupAgain(t *testing.T) {
 
 func TestSyncVault_SendsTheChainOfDevicesTheRestoredServerLost(t *testing.T) {
 	stack := ownstacktest.Get(t)
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	words := synctest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
 	a := synctest.NewFirstComputer(t, server, clock, string(source), words)
 	a.Connect(t, source)
 	p := &pair{own: stack, server: server, a: a}

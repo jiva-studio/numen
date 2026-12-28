@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
@@ -48,9 +49,9 @@ type ShareState struct {
 
 // NewReaderComputer makes a computer with a new identity of its own, signed in to the server, with a vault of the
 // name. Its account holds no subscription.
-func NewReaderComputer(t *testing.T, server *Server, clock *Clock, vault string) *Computer {
+func NewReaderComputer(t *testing.T, server *stacktest.Server, clock *stacktest.Clock, vault string) *Computer {
 	t.Helper()
-	return NewUnsubscribedComputer(t, server, clock, vault, NewWords(t))
+	return NewUnsubscribedComputer(t, server, clock, vault, stacktest.NewWords(t))
 }
 
 func (c *Computer) GetReaderCode(ctx context.Context) (ReaderCode, error) {

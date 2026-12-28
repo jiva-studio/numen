@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/resolveconflict"
 )
 
@@ -27,7 +27,7 @@ const (
 // case holds is what a test measures. It reads the live heap at every write.
 type streamingHost struct {
 	ports.Host
-	source *synctest.Source
+	source *stacktest.Source
 
 	mu      sync.Mutex
 	staged  map[string]hash.Hash
@@ -37,7 +37,7 @@ type streamingHost struct {
 	peak    uint64
 }
 
-func newStreamingHost(source *synctest.Source) *streamingHost {
+func newStreamingHost(source *stacktest.Source) *streamingHost {
 	return &streamingHost{
 		Host: nil, source: source, mu: sync.Mutex{},
 		staged: map[string]hash.Hash{}, placed: map[string]string{}, reads: 0, maxRead: 0, peak: 0,
@@ -71,7 +71,7 @@ func (f streamingFiles) StatFile(_ context.Context, path string) (domain.FileSta
 		return f.host.source.GetStat(), nil
 	}
 	if sum, isPlaced := f.host.placed[path]; isPlaced {
-		return domain.FileStat{Path: path, Kind: "", Size: videoSize, ModTime: synctest.GetStart(), FileID: 0, Hash: sum, Version: 0}, nil
+		return domain.FileStat{Path: path, Kind: "", Size: videoSize, ModTime: stacktest.GetStart(), FileID: 0, Hash: sum, Version: 0}, nil
 	}
 	return domain.FileStat{}, host.ErrNotExist
 }
@@ -144,7 +144,7 @@ func (h *streamingHost) getStagedCount() int {
 	return len(h.staged)
 }
 
-func newVideoInput(source *synctest.Source, replaced *int) ports.ConflictInput {
+func newVideoInput(source *stacktest.Source, replaced *int) ports.ConflictInput {
 	stat := source.GetStat()
 	return ports.ConflictInput{
 		Vault: vaultID, Path: video, Local: ports.FileSide{Hash: stat.Hash, Stat: stat},
@@ -152,12 +152,12 @@ func newVideoInput(source *synctest.Source, replaced *int) ports.ConflictInput {
 			*replaced++
 			return nil
 		}},
-		Day: synctest.GetStart(),
+		Day: stacktest.GetStart(),
 	}
 }
 
 func TestResolve_KeepsALargeLocalFileInACopyInBoundedMemory(t *testing.T) {
-	source := synctest.NewSource(video, videoSize, 1, synctest.GetStart())
+	source := stacktest.NewSource(video, videoSize, 1, stacktest.GetStart())
 	h := newStreamingHost(source)
 	res := resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: h})
 	var replaced int
@@ -185,9 +185,9 @@ func TestResolve_KeepsALargeLocalFileInACopyInBoundedMemory(t *testing.T) {
 }
 
 func TestResolve_KeepsTheConflictWhenTheLocalFileChangesWhileItIsCopied(t *testing.T) {
-	source := synctest.NewSource(video, videoSize, 1, synctest.GetStart())
+	source := stacktest.NewSource(video, videoSize, 1, stacktest.GetStart())
 	h := newStreamingHost(source)
-	changed := synctest.NewSource(video, videoSize, 2, synctest.GetStart())
+	changed := stacktest.NewSource(video, videoSize, 2, stacktest.GetStart())
 	res := resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: changedAfterFirstRead{streamingHost: h, changed: changed}})
 	var replaced int
 
@@ -207,7 +207,7 @@ func TestResolve_KeepsTheConflictWhenTheLocalFileChangesWhileItIsCopied(t *testi
 // changedAfterFirstRead serves the file as it was for the first range and as another file after it.
 type changedAfterFirstRead struct {
 	*streamingHost
-	changed *synctest.Source
+	changed *stacktest.Source
 }
 
 func (c changedAfterFirstRead) GetTransfers(id domain.VaultID) ports.Transfers {
@@ -217,7 +217,7 @@ func (c changedAfterFirstRead) GetTransfers(id domain.VaultID) ports.Transfers {
 type changedTransfers struct {
 	ports.Transfers
 	host    *streamingHost
-	changed *synctest.Source
+	changed *stacktest.Source
 }
 
 func (t changedTransfers) ReadBytes(ctx context.Context, path string, start, length int64) (host.ByteRange, error) {

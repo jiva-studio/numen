@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/watchchanges"
 )
@@ -23,16 +24,16 @@ const (
 )
 
 type world struct {
-	server *synctest.Server
+	server *stacktest.Server
 	a, b   *synctest.Computer
 	wakes  *wakeLog
 }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	words := synctest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
 	a := synctest.NewFirstComputer(t, server, clock, string(source), words)
 	a.Connect(t, source)
 	b := synctest.NewSecondComputer(t, server, clock, string(target), words, a)
@@ -63,7 +64,7 @@ func (w *world) countOpenings() int {
 
 func (w *world) awaitStream(t *testing.T) {
 	t.Helper()
-	synctest.WaitUntil(t, "an open stream", func() bool { return w.streams() == 1 })
+	stacktest.WaitUntil(t, "an open stream", func() bool { return w.streams() == 1 })
 }
 
 func (w *world) commitOnA(t *testing.T, text string) {
@@ -74,7 +75,7 @@ func (w *world) commitOnA(t *testing.T, text string) {
 	}
 }
 
-func awaitWaitOf(t *testing.T, c *synctest.Clock, want time.Duration) {
+func awaitWaitOf(t *testing.T, c *stacktest.Clock, want time.Duration) {
 	t.Helper()
 	for {
 		if got := c.AwaitWaitWithin(t, 30*time.Second); got == want {
@@ -90,7 +91,7 @@ func TestWatchChanges_ACommitOfTheFirstComputerWakesTheVaultOfTheSecond(t *testi
 
 	w.commitOnA(t, "milk")
 
-	synctest.WaitUntil(t, "the wake of the vault", func() bool { return w.wakes.Count(target) >= 1 })
+	stacktest.WaitUntil(t, "the wake of the vault", func() bool { return w.wakes.Count(target) >= 1 })
 }
 
 func TestWatchChanges_WakesAfterTheReopenForACommitMadeWhileTheStreamWasDown(t *testing.T) {
@@ -106,8 +107,8 @@ func TestWatchChanges_WakesAfterTheReopenForACommitMadeWhileTheStreamWasDown(t *
 
 	w.b.Clock.Advance(retryWait)
 
-	synctest.WaitUntil(t, "the second open", func() bool { return w.countOpenings() == 2 })
-	synctest.WaitUntil(t, "the wake of the catch-up", func() bool { return w.wakes.Count(target) >= 1 })
+	stacktest.WaitUntil(t, "the second open", func() bool { return w.countOpenings() == 2 })
+	stacktest.WaitUntil(t, "the wake of the catch-up", func() bool { return w.wakes.Count(target) >= 1 })
 }
 
 func TestWatchChanges_SignsInOnceAndOpensAgainWhenTheOpenIsRefusedForWantOfASession(t *testing.T) {
@@ -122,7 +123,7 @@ func TestWatchChanges_SignsInOnceAndOpensAgainWhenTheOpenIsRefusedForWantOfASess
 	start(t, w.b, hints, w.wakes)
 
 	// The server counts the refused open as a stream until it answers, so the test waits for the sign-in too.
-	synctest.WaitUntil(t, "a stream opened after the sign-in", func() bool { return refreshes.Load() > 0 && w.streams() == 1 })
+	stacktest.WaitUntil(t, "a stream opened after the sign-in", func() bool { return refreshes.Load() > 0 && w.streams() == 1 })
 	if got := refreshes.Load(); got != 1 {
 		t.Errorf("sign-ins = %d, want 1", got)
 	}

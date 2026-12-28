@@ -15,6 +15,7 @@ import (
 	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/accountsession"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 )
 
 const (
@@ -26,7 +27,7 @@ const (
 
 // Subscribe buys the plan for the account of this computer through the payment stand-in of the stack, as a person does: the computer creates a checkout under a session of Numen Account, the
 // control API of the stand-in pays it and the server takes the signed webhook. It returns when the server reports the subscription as active.
-func (c *Computer) Subscribe(t *testing.T, stack *Stack, plan string) {
+func (c *Computer) Subscribe(t *testing.T, stack *stacktest.Stack, plan string) {
 	t.Helper()
 	c.subscribeEnding(t, stack, plan, c.Clock.Now().Add(subscribePeriod), accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE)
 }
@@ -51,10 +52,10 @@ func (c *Computer) SetPhase(t *testing.T, phase string) {
 	}
 }
 
-func (c *Computer) subscribeEnding(t *testing.T, stack *Stack, plan string, periodEnd time.Time, want accountv1.SubscriptionPhase) {
+func (c *Computer) subscribeEnding(t *testing.T, stack *stacktest.Stack, plan string, periodEnd time.Time, want accountv1.SubscriptionPhase) {
 	t.Helper()
 	if stack.PaymentURL == "" {
-		t.Fatalf("no payment stand-in: set %s to the control API of the stack", EnvPaymentURL)
+		t.Fatalf("no payment stand-in: set %s to the control API of the stack", stacktest.EnvPaymentURL)
 	}
 	token, err := accountsession.SignIn(t.Context(), c.Account, c.Fake, c.Server.AccountURL, c.NewHTTP(), c.Clock.Now)
 	if err != nil {
@@ -67,7 +68,7 @@ func (c *Computer) subscribeEnding(t *testing.T, stack *Stack, plan string, peri
 	}
 	CompleteCheckout(t, stack, address, periodEnd)
 
-	deadline := GetNow().Add(subscribeTimeout)
+	deadline := stacktest.GetNow().Add(subscribeTimeout)
 	ticker := time.NewTicker(subscribePoll)
 	defer ticker.Stop()
 	for ; ; <-ticker.C {
@@ -75,13 +76,13 @@ func (c *Computer) subscribeEnding(t *testing.T, stack *Stack, plan string, peri
 		if err == nil && got.Phase == want && got.PlanID == plan {
 			return
 		}
-		if GetNow().After(deadline) || t.Context().Err() != nil {
+		if stacktest.GetNow().After(deadline) || t.Context().Err() != nil {
 			t.Fatalf("the subscription to %s is not in the phase %v after %s: phase %v, error %v", plan, want, subscribeTimeout, got.Phase, err)
 		}
 	}
 }
 
-func CompleteCheckout(t *testing.T, stack *Stack, address string, periodEnd time.Time) {
+func CompleteCheckout(t *testing.T, stack *stacktest.Stack, address string, periodEnd time.Time) {
 	t.Helper()
 	parsed, err := url.Parse(address)
 	if err != nil || parsed.Path != "/pay" || parsed.Query().Get("_ptxn") == "" {
@@ -119,9 +120,9 @@ func createCheckout(t *testing.T, client *accountclient.SubscriptionClient, plan
 	t.Helper()
 	ticker := time.NewTicker(subscribePoll)
 	defer ticker.Stop()
-	for deadline, action := GetNow().Add(subscribeTimeout), rand.Text(); ; <-ticker.C {
+	for deadline, action := stacktest.GetNow().Add(subscribeTimeout), rand.Text(); ; <-ticker.C {
 		address, err := client.CreateCheckout(t.Context(), plan, action)
-		if !wiretest.IsResourceExhausted(err) || GetNow().After(deadline) || t.Context().Err() != nil {
+		if !wiretest.IsResourceExhausted(err) || stacktest.GetNow().After(deadline) || t.Context().Err() != nil {
 			return address, err
 		}
 	}

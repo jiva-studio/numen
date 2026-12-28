@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/device"
@@ -15,8 +14,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/invitewire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/sharewire"
 )
-
-const eventuallyLimit = 10 * time.Second
 
 // Invites are the dependencies of the use cases of sharing a folder by a link, over the relay of the server of this
 // computer, and the hub they share, so a link made through one set of use cases is found by the others.
@@ -61,17 +58,4 @@ func (c *Computer) NewInvites(t *testing.T) *invitewire.Invites {
 		invitewire.NewRequests(shareinvite.NewListRequests(hub), shareinvite.NewApprove(deps, hub), shareinvite.NewDecline(deps, hub)),
 		invitewire.NewJoins(shareinvite.NewReadLink(deps), shareinvite.NewJoin(deps, hub), shareinvite.NewGetStatus(deps, hub)),
 	)
-}
-
-func AwaitCondition(t *testing.T, what string, condition func() bool) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), eventuallyLimit)
-	defer cancel()
-	for !condition() {
-		select {
-		case <-ctx.Done():
-			t.Fatalf("waited for %s and it did not happen", what)
-		case <-time.After(10 * time.Millisecond):
-		}
-	}
 }

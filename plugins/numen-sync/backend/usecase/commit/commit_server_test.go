@@ -16,13 +16,14 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/commit"
 )
 
 type setup struct {
 	c      *synctest.Computer
-	server *synctest.Server
+	server *stacktest.Server
 	vault  transfer.Vault
 }
 
@@ -33,9 +34,9 @@ func newSetup(t *testing.T) *setup {
 
 func newSetupOnPlan(t *testing.T, plan string) *setup {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	c := synctest.NewFirstComputerOnPlan(t, server, clock, "Test", synctest.NewWords(t), plan)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	c := synctest.NewFirstComputerOnPlan(t, server, clock, "Test", stacktest.NewWords(t), plan)
 	c.Connect(t, "Test")
 	return &setup{c: c, server: server, vault: c.GetVault(t, "Test")}
 }
@@ -85,7 +86,7 @@ func TestCommitRevisions_CommitsANewNoteAndThenItsChangeAsSignedRevisions(t *tes
 	if !bytes.Equal(revision.GetPathHash(), note.HashPath(s.vault.Key, "Shopping list.md")) {
 		t.Error("the path hash is not the keyed hash of the path")
 	}
-	meta := synctest.OpenMeta(t, s.vault.Key, revision)
+	meta := stacktest.OpenMeta(t, s.vault.Key, revision)
 	if meta.Path != "Shopping list.md" || meta.Size != 4 || meta.MTime != 1_700_000_005_000_000_000 || meta.Hash != note.Hash([]byte("milk")) ||
 		meta.Kind != "markdown" || len(meta.Key) != 32 {
 		t.Errorf("meta = %+v, want the path, the plain size 4, the time, the hash, the kind markdown and a key of 32 bytes", meta)
@@ -155,7 +156,7 @@ func TestCommitRevisions_ReturnsTheQuotaTheServerRefusesOn(t *testing.T) {
 	s := newSetupOnPlan(t, "prod_tiny")
 
 	_, err := commit.NewCommitRevisions(s.c.CommitDeps()).Execute(t.Context(),
-		ports.CommitInput{Vault: s.vault, Files: []transfer.File{{Path: "Shopping list.md", Content: []byte(synctest.NewRandomText(t, 2<<20))}}})
+		ports.CommitInput{Vault: s.vault, Files: []transfer.File{{Path: "Shopping list.md", Content: []byte(stacktest.NewRandomText(t, 2<<20))}}})
 
 	var quota syncprotocol.QuotaExceededError
 	if !errors.As(err, &quota) || quota.Limit != 1<<20 {

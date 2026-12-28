@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/assembly/groups"
 	domain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/contact"
@@ -18,16 +19,16 @@ import (
 
 // devicePair is an account of two computers on a server.
 type devicePair struct {
-	server *synctest.Server
+	server *stacktest.Server
 	first  *synctest.Computer
 	second *synctest.Computer
 }
 
 func newDevicePair(t *testing.T) *devicePair {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	words := synctest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
 	first := synctest.NewFirstComputer(t, server, clock, "Test", words)
 	second := synctest.NewSecondComputer(t, server, clock, "Copy", words, first)
 	return &devicePair{server: server, first: first, second: second}
@@ -54,7 +55,7 @@ func (p *devicePair) startKeep(t *testing.T) (*session.Keep, *signin.SignIn) {
 	t.Helper()
 	signIns := groups.Session{
 		Identity: p.second.Account, Server: p.second.Sessions, Health: p.second.NewHealth(), Clock: p.second.Clock, Chains: p.second.Client,
-		Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {},
+		Jitter: stacktest.NewJitter(1), Report: func(context.Context, error) {},
 	}
 	keep, signIn, _ := signIns.NewChoosingKeep(contact.New(), chosenSync{})
 	ctx, cancel := context.WithCancel(t.Context())

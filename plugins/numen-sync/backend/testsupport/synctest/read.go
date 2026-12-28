@@ -195,3 +195,9 @@ func GetCatalogContext(entry *syncv1.CatalogEntry) []byte {
 	sealedFor := append([]byte(catalogContext), entry.GetVaultId()...)
 	return binary.BigEndian.AppendUint64(sealedFor, entry.GetVersion())
 }
+
+func (c *Computer) HasSession(t *testing.T) bool {
+	t.Helper()
+	_, isLive := c.Server.ReadSession(t, c.GetToken())
+	return isLive
+}

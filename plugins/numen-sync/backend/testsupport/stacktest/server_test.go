@@ -1,4 +1,4 @@
-package synctest_test
+package stacktest_test
 
 import (
 	"net/http"

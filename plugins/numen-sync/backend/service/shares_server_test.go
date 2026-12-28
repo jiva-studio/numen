@@ -5,13 +5,14 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/service"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 )
 
 func TestSharing_AFolderReachesAReaderByALinkThroughTheMethodsOfTheView(t *testing.T) {
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	owner := synctest.NewFirstComputer(t, server, clock, "Test", synctest.NewWords(t))
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	owner := synctest.NewFirstComputer(t, server, clock, "Test", stacktest.NewWords(t))
 	owner.Connect(t, "Test")
 	owner.WriteNote("Test", "Food/Soup.md", "carrots")
 	if err := owner.Sync(t.Context(), "Test"); err != nil {
@@ -35,12 +36,12 @@ func TestSharing_AFolderReachesAReaderByALinkThroughTheMethodsOfTheView(t *testi
 		t.Fatal(err)
 	}
 	var status api.GetShareInvitationStatusResponse
-	synctest.AwaitCondition(t, "the code on the reader", func() bool {
+	stacktest.AwaitCondition(t, "the code on the reader", func() bool {
 		status, err = readerSide.Invites.GetShareInvitationStatus(ctx, api.GetShareInvitationStatusRequest{RequestID: sent.RequestID})
 		return err == nil && status.Phase == api.ShareRequestWaiting
 	})
 	var requests api.ListShareRequestsResponse
-	synctest.AwaitCondition(t, "the request on the owner", func() bool {
+	stacktest.AwaitCondition(t, "the request on the owner", func() bool {
 		requests, err = ownerSide.Invites.ListShareRequests(ctx, api.ListShareRequestsRequest{})
 		return err == nil && len(requests.Requests) == 1
 	})
@@ -52,7 +53,7 @@ func TestSharing_AFolderReachesAReaderByALinkThroughTheMethodsOfTheView(t *testi
 		t.Fatal(err)
 	}
 
-	synctest.AwaitCondition(t, "the folder on the reader", func() bool {
+	stacktest.AwaitCondition(t, "the folder on the reader", func() bool {
 		status, err = readerSide.Invites.GetShareInvitationStatus(ctx, api.GetShareInvitationStatusRequest{RequestID: sent.RequestID})
 		return err == nil && status.Phase == api.ShareRequestReceived
 	})

@@ -1,4 +1,4 @@
-package synctest
+package stacktest
 
 import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"

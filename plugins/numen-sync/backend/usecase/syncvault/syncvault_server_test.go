@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/ownstacktest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
 )
@@ -25,7 +26,7 @@ const (
 
 type pair struct {
 	own    *ownstacktest.Stack
-	server *synctest.Server
+	server *stacktest.Server
 	a, b   *synctest.Computer
 }
 
@@ -58,11 +59,11 @@ func newLinkedPair(t *testing.T) *pair {
 	return p
 }
 
-func newFirstOfPair(t *testing.T, plan string) (*pair, *synctest.Clock, []string) {
+func newFirstOfPair(t *testing.T, plan string) (*pair, *stacktest.Clock, []string) {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	words := synctest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
 	a := synctest.NewFirstComputerOnPlan(t, server, clock, string(source), words, plan)
 	a.Connect(t, source)
 	return &pair{server: server, a: a}, clock, words
@@ -141,9 +142,9 @@ func TestSyncVault_ANoteFromTheSecondComputerAppearsOnTheFirst(t *testing.T) {
 }
 
 func TestSyncVault_UploadsTheNotesThatWereThereBeforeTheVaultWasConnected(t *testing.T) {
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	words := synctest.NewWords(t)
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
+	words := stacktest.NewWords(t)
 	a := synctest.NewFirstComputer(t, server, clock, string(source), words)
 	a.WriteNote(source, "Shopping list.md", "milk")
 	a.WriteNote(source, "Plan.md", "tea")
@@ -248,7 +249,7 @@ func TestSyncVault_ConvergesAfterTheResponseOfACommitIsLost(t *testing.T) {
 
 func TestSyncVault_WarnsThatTheCloudStorageIsFullAndUploadsNothing(t *testing.T) {
 	p := newPairOnPlan(t, "prod_tiny")
-	text := synctest.NewRandomText(t, 2<<20)
+	text := stacktest.NewRandomText(t, 2<<20)
 	p.a.WriteNote(source, "Shopping list.md", text)
 
 	sync(t, p.a, source)
@@ -299,7 +300,7 @@ func TestSyncVault_KeepsOneHeadForANoteChangedInManyPasses(t *testing.T) {
 
 func TestSyncVault_APassOverAnotherVaultKeepsTheWarningAboutFullStorage(t *testing.T) {
 	p := newPairOnPlan(t, "prod_tiny")
-	p.a.WriteNote(source, "Shopping list.md", synctest.NewRandomText(t, 2<<20))
+	p.a.WriteNote(source, "Shopping list.md", stacktest.NewRandomText(t, 2<<20))
 	p.a.AddVault(t, "Plain")
 	p.a.Connect(t, "Plain")
 	sync(t, p.a, source)
