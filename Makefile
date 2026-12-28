@@ -240,7 +240,7 @@ lib_core_build: ## build core Go library
 lib_core_compile: lib_core_build
 
 .PHONY: lib_core_test
-lib_core_test: plugins_index ## run core tests (GO_RACE=1 adds the race detector, which CI turns on)
+lib_core_test: ## run core tests (GO_RACE=1 adds the race detector, which CI turns on)
 	cd $(CORE) && go test ./... $(GO_TEST_FLAGS)
 
 .PHONY: lib_core_lint
