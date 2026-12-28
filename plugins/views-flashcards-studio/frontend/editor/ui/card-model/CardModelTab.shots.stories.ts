@@ -21,14 +21,14 @@ const WORD = { name: 'Word', fields: ['Word', 'Reading', 'Meaning', 'In a senten
 const CARD_MODEL_STATE: CardModelTabState = {
   id: 'Sanskrit/Word.md',
   data: {
-    note: computed(() => ({
+    buffer: computed(() => ({
       path: 'Sanskrit/Word.md',
-      body: '',
-      state: 'clean',
+      status: 'clean',
       error: null,
-      isRead: true,
       hasUnsavedText: false,
     })),
+    isRead: computed(() => true),
+    title: computed(() => 'Word'),
     cardModel: computed(() => ({
       fields: WORD.fields,
       preamble: '',
@@ -69,8 +69,10 @@ const CARD_MODEL_STATE: CardModelTabState = {
   file: {
     keepMine: fn(),
     takeFile: fn(),
+    flush: fn(async () => undefined),
     close: fn(async () => true),
     discard: fn(),
+    setChanging: fn(),
   },
 }
 

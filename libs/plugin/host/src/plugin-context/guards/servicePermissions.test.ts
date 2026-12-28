@@ -134,16 +134,9 @@ function pick(services: unknown, path: readonly string[]): { target: unknown; ke
   return { target, key: path[path.length - 1] ?? '' }
 }
 
-/** The arguments of a member whose wrapper in the context reads them; every other member takes two paths. */
-const ARGUMENTS: Readonly<Record<string, readonly unknown[]>> = {
-  'vault.buffers.track': [{ flush: async () => undefined }],
-}
-
 function call(services: HostServices, path: readonly string[]): unknown {
   const { target, key } = pick(services, path)
-  return (target as Record<string, (...args: unknown[]) => unknown>)[key]?.(
-    ...(ARGUMENTS[path.join('.')] ?? ['a.md', 'b.md']),
-  )
+  return (target as Record<string, (...args: unknown[]) => unknown>)[key]?.('a.md', 'b.md')
 }
 
 const SERVICE_RULE_MAP: Record<string, unknown> = SERVICE_RULES
@@ -257,19 +250,18 @@ describe('the services of a plugin context', () => {
   })
 
   it('check a member a host service defines as a getter', async () => {
-    const track = vi.fn()
-    const buffers: any = { addFlushHandler: vi.fn() }
-    Object.defineProperty(buffers, 'track', { get: () => track })
+    const addFlushHandler = vi.fn()
+    const buffers: any = { open: vi.fn() }
+    Object.defineProperty(buffers, 'addFlushHandler', { get: () => addFlushHandler })
     const host = createHost(createFakes(), {
       vault: { getBuffers: () => buffers },
     })
     const context = createPluginParts('md.numen.sample', host, MANIFEST(['vault:read']))
-    const emptyBuffer: any = {}
 
-    expect(() => context.host.vault.buffers?.track(emptyBuffer)).toThrowError(
-      'lacks required permission "vault:write" for buffers.track',
+    expect(() => context.host.vault.buffers?.addFlushHandler(vi.fn())).toThrowError(
+      'lacks required permission "vault:write" for buffers.addFlushHandler',
     )
-    expect(track).not.toHaveBeenCalled()
+    expect(addFlushHandler).not.toHaveBeenCalled()
   })
 
   it('check a service the window offers after the context was made', () => {
@@ -316,7 +308,7 @@ describe('the services of a plugin context', () => {
   })
 
   it('takes the async flag of a rule from the type of the member', () => {
-    type SyncRule = typeof SERVICE_RULES.vault.buffers.track
+    type SyncRule = typeof SERVICE_RULES.vault.buffers.addFlushHandler
     type AsyncRule = typeof SERVICE_RULES.vault.notes.read
     type Fits<Rule, Member> = [Rule] extends [RulesOf<Member>[keyof Member]] ? true : false
 

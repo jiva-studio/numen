@@ -21,8 +21,8 @@ const DECK: BufferDeck = { preamble: '', cards: [card('a'), card('b')], sections
 
 describe('a card moved', () => {
   it('is stored as the deck with the card moved to where it was dropped', () => {
-    const updateDeck = vi.fn<(id: string, deck: BufferDeck) => void>()
-    const actions = createDeckTabActions('tab', {
+    const updateDeck = vi.fn<(deck: BufferDeck) => void>()
+    const actions = createDeckTabActions({
       getDeck: () => DECK,
       updateDeck,
       getCardModelChoices: () => [],
@@ -30,19 +30,19 @@ describe('a card moved', () => {
 
     actions.moveCard('a', null)
 
-    expect(updateDeck).toHaveBeenCalledWith('tab', dropCard(DECK, 'a', null))
-    expect(updateDeck.mock.calls[0]?.[1].cards.map((one) => one.id)).toStrictEqual(['b', 'a'])
+    expect(updateDeck).toHaveBeenCalledWith(dropCard(DECK, 'a', null))
+    expect(updateDeck.mock.calls[0]?.[0].cards.map((one) => one.id)).toStrictEqual(['b', 'a'])
   })
 })
 
 describe('a value written', () => {
   it('is stored in the one the index names, among the values of one field', () => {
-    const updateDeck = vi.fn<(id: string, deck: BufferDeck) => void>()
+    const updateDeck = vi.fn<(deck: BufferDeck) => void>()
     const values = [
       { field: 'Name', text: 'Llama' },
       { field: 'Name', text: 'Lama glama' },
     ]
-    const actions = createDeckTabActions('tab', {
+    const actions = createDeckTabActions({
       getDeck: () => ({ ...DECK, cards: [{ ...card('a'), values }] }),
       updateDeck,
       getCardModelChoices: () => [],
@@ -50,7 +50,7 @@ describe('a value written', () => {
 
     actions.writeCardField('a', 'Name', 2, 'Vicuña')
 
-    expect(updateDeck.mock.calls[0]?.[1].cards[0]?.values.map((one) => one.text)).toStrictEqual([
+    expect(updateDeck.mock.calls[0]?.[0].cards[0]?.values.map((one) => one.text)).toStrictEqual([
       'Llama',
       'Vicuña',
     ])

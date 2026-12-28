@@ -31,3 +31,12 @@ export const parseFingerprint = (fingerprint: string): FileStat => {
     ...(textHash ? { textHash } : {}),
   }
 }
+
+const getTextHash = (fingerprint: string): string | undefined =>
+  fingerprint.split(' ')[0]?.split(':')[3]
+
+/** Whether two versions of a deck or a card model have one text, whatever their properties are. */
+export const isSameTextVersion = (one: string, other: string): boolean => {
+  const hash = getTextHash(one)
+  return one === other || (hash !== undefined && hash === getTextHash(other))
+}

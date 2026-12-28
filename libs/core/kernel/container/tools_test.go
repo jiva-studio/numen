@@ -63,7 +63,15 @@ type toolPlugin struct {
 func (p *toolPlugin) ListTools(
 	context.Context, *connect.Request[v1.ListToolsRequest],
 ) (*connect.Response[v1.ListToolsResponse], error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	return connect.NewResponse(&v1.ListToolsResponse{Tools: p.tools}), nil
+}
+
+func (p *toolPlugin) setTools(tools ...*v1.PluginTool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.tools = tools
 }
 
 func (p *toolPlugin) CallTool(
@@ -98,6 +106,13 @@ type testPlugin struct {
 }
 
 func hostOver(t *testing.T, plugins ...testPlugin) *pluginhost.Host {
+	t.Helper()
+	return serveOn(t, plugins, func(dir string) *pluginhost.Host {
+		return pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", dir)
+	})
+}
+
+func serveOn(t *testing.T, plugins []testPlugin, open func(dir string) *pluginhost.Host) *pluginhost.Host {
 	t.Helper()
 	tmp := t.TempDir()
 	ports := map[string]int{}
@@ -135,7 +150,7 @@ func hostOver(t *testing.T, plugins ...testPlugin) *pluginhost.Host {
 		ports[one.id] = addr.Port
 	}
 
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
+	host := open(tmp)
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}

@@ -56,6 +56,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     writeMessage: workspace.messages.getWriter('preset'),
     getToday: () => workspace.window.getToday(),
   })
+  host.events.onVaultChange(() => decks.refresh())
   plugin.register.addTabKind(decks.kind)
   plugin.register.addTabKind(cardModels.kind)
   plugin.register.addTabKind(schedules.kind)

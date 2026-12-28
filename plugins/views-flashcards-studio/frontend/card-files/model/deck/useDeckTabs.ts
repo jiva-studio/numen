@@ -1,37 +1,22 @@
 /**
- * Window registration and tab state for flashcard deck tabs.
+ * The tabs of the decks: a deck edited as a grid of cards.
  */
 import { computed, type Component } from 'vue'
-import {
-  asFailure,
-  asValue,
-  formatErrorMessage,
-  type BufferHost,
-  type MessageWriter,
-  type PathRename,
-} from '@numen/plugin-sdk'
-import { openNotes } from '../buffer/notes'
-import { generateId } from '../../../api/identity'
-import { getFailureCode } from '../../../lib/failures'
+import { Layers } from '@lucide/vue'
+import { formatErrorMessage, type BufferHost, type MessageWriter } from '@numen/plugin-sdk'
 import type { Presets } from '../../../lib/presets'
-import { createDeckAnswers } from './answers'
-import { createDeckReader } from './reader'
-import { useDeckScheduleSync } from './useDeckScheduleSync'
-import { createDeckTabActions } from './deckTabActions'
-import { createDeckKind } from './kind'
-import {
-  createDeckSections,
-  serializeBufferDeckToString,
-  serializeBufferCardsToVaultCards,
-  deserializeBufferDeckFromString,
-  deserializeVaultDeck,
-  createDeckCards,
-  serializeBufferSectionsToVaultSections,
-  isDeckWritten,
-  type BufferDeck,
-} from '../../lib/deck/deck'
-import type { Cards } from '../../../types'
 import type { DeckTabState } from '../../../lib/tabs'
+import type { Cards } from '../../../types'
+import { createDeckCards, createDeckSections, type BufferDeck } from '../../lib/deck/deck'
+import { openCardFile, type CardFile } from '../file/cardFile'
+import { createCardFileKind } from '../file/cardFileKind'
+import { createDeckFormat } from './deckFormat'
+import { createDeckSchedule } from './deckSchedule'
+import { createDeckTabActions } from './deckTabActions'
+import { useDeckLists, type DeckLists } from './useDeckLists'
+
+/** The word deck tabs are filed under. */
+export const DECK = 'deck'
 
 /** What the deck tabs of a window are made from. */
 export interface DeckTabsOptions {
@@ -40,196 +25,81 @@ export interface DeckTabsOptions {
   readonly component: Component
 }
 
+interface DeckTabDeps {
+  readonly file: CardFile<BufferDeck>
+  readonly presets: Presets
+  readonly lists: DeckLists
+  readonly reportFailure: (error: unknown) => void
+}
+
+function createDeckTabState(id: string, deps: DeckTabDeps): DeckTabState {
+  const { file, presets, lists, reportFailure } = deps
+  const { buffer, isRead, title, content: deck, marks, errorMessage } = file.data
+  const { scheduled, refresh, scheduleDeck } = createDeckSchedule(presets, {
+    version: file.version,
+    getPath: () => buffer.value.path,
+    flush: file.actions.flush,
+  })
+
+  return {
+    id,
+    data: {
+      buffer,
+      isRead,
+      title,
+      deck,
+      deckCards: computed(() => createDeckCards(deck.value, lists.summaries.value)),
+      sections: computed(() => createDeckSections(deck.value)),
+      cardModels: lists.cardModels,
+      marks,
+      errorMessage,
+    },
+    schedule: {
+      scheduled,
+      choices: lists.choices,
+      setSchedule: (preset) => {
+        scheduleDeck(preset).catch(reportFailure)
+      },
+      refresh,
+    },
+    actions: createDeckTabActions({
+      getDeck: () => deck.value,
+      updateDeck: file.edit,
+      getCardModelChoices: () => lists.summaries.value,
+    }),
+    file: file.actions,
+  }
+}
+
 export function useDeckTabs(cards: Cards, presets: Presets, options: DeckTabsOptions) {
   // Messages are dropped when the caller supplies no writer.
   const { buffers, writeMessage = () => undefined, component } = options
   const reportFailure = (error: unknown): void => writeMessage(formatErrorMessage(error), 'error')
-  const vaultAnswers = createDeckAnswers()
-  const store = openNotes(createDeckNotePort(cards, vaultAnswers))
-  buffers.track(store)
-  const readItem = createDeckReader(store, vaultAnswers.getProblems)
-  const wiring = useDeckScheduleSync(cards, presets, store)
-  const { createDeckTabState } = createDeckTabFactory({
-    store,
-    read: readItem,
-    vaultAnswers,
-    wiring,
-    reportFailure,
-  })
+  const lists = useDeckLists(cards, presets)
+  const format = createDeckFormat(cards)
 
-  const { kind } = createDeckKind({
-    store,
-    vaultAnswers,
-    createDeck: cards.createDeck,
-    lists: {
-      listCardModels: wiring.listCardModels,
-      listPresets: wiring.scheduled.listing.listPresets,
-      listCardModelsAgain: wiring.listCardModelsAgain,
-      listPresetsAgain: wiring.scheduled.listing.listPresetsAgain,
-      refreshDeckPreset: wiring.scheduled.refreshDeckPreset,
-    },
-    reportFailure,
-    createDeckTabState,
+  const { kind, getOpenTabs } = createCardFileKind<DeckTabState>({
+    kind: DECK,
+    icon: Layers,
     component,
+    openTab: (path, id) => {
+      const file = openCardFile(path, { buffers, format })
+      const tab = createDeckTabState(id, { file, presets, lists, reportFailure })
+      Promise.all([lists.list(), tab.schedule.refresh()]).catch(reportFailure)
+      return tab
+    },
+    onShow: () => {
+      lists.listAgain().catch(reportFailure)
+    },
+    createFile: (folder, name) => cards.createDeck(name, folder),
   })
 
-  const applyPathChanges = (
-    paths: readonly string[],
-    // Stryker disable next-line ArrayDeclaration: an entry that is not a rename names no file, and every walk over renames skips it.
-    renames: readonly PathRename[] = [],
-  ): void => {
-    for (const rename of renames) vaultAnswers.moveFile(rename.from, rename.to)
-    store.applyPathChanges(paths, renames)
-    wiring.applyPathChanges(paths, renames)
+  /** Reads again what the open decks show of the other files of the vault: the card models and the presets. */
+  const refresh = async (): Promise<void> => {
+    const tabs = getOpenTabs()
+    if (tabs.length === 0) return
+    await Promise.all([lists.list(), ...tabs.map((tab) => tab.schedule.refresh())])
   }
 
-  return {
-    kind,
-    createDeckTabState,
-    applyPathChanges,
-    listCardModels: wiring.listCardModels,
-    getTitle: vaultAnswers.getTitle,
-    store,
-  }
-}
-
-function createDeckNotePort(
-  cards: Cards,
-  vaultAnswers: ReturnType<typeof createDeckAnswers>,
-): Parameters<typeof openNotes>[0] {
-  return {
-    read: async (path) => {
-      const answer = await cards.readDeck(path)
-      if (!answer.ok) {
-        const code = getFailureCode(answer.error.code)
-        vaultAnswers.recordRead(path, {
-          problems: [],
-          error: code,
-          bound: answer.error.bound,
-          title: null,
-        })
-        return asFailure(code ?? 'notADeck')
-      }
-      const readItem = answer.value.deck
-      vaultAnswers.recordRead(path, {
-        problems: readItem.problems,
-        error: null,
-        bound: 0,
-        title: readItem.title,
-      })
-      return asValue({
-        body: serializeBufferDeckToString(deserializeVaultDeck(readItem, generateId)),
-        at: answer.value.at,
-      })
-    },
-    write: async (path, body, observed) => {
-      const deck = deserializeBufferDeckFromString(body)
-      const answer = await cards.writeDeck(
-        path,
-        {
-          preamble: deck.preamble,
-          cards: serializeBufferCardsToVaultCards(deck),
-          sections: serializeBufferSectionsToVaultSections(deck),
-          tail: deck.tail,
-        },
-        observed?.stat ?? null,
-      )
-      vaultAnswers.recordWrite(path, {
-        error: answer.ok ? null : answer.error.code,
-        bound: answer.ok ? 0 : answer.error.bound,
-      })
-      if (!answer.ok) return asFailure(answer.error.code)
-      return asValue({ body: '', at: answer.value.at })
-    },
-    isSameText: (read, sent) =>
-      isDeckWritten(deserializeBufferDeckFromString(read), deserializeBufferDeckFromString(sent)),
-  }
-}
-
-interface DeckTabStateFactoryDeps {
-  store: ReturnType<typeof openNotes>
-  read: ReturnType<typeof createDeckReader>
-  vaultAnswers: ReturnType<typeof createDeckAnswers>
-  wiring: ReturnType<typeof useDeckScheduleSync>
-  reportFailure: (error: unknown) => void
-}
-
-function createDeckTabFactory(deps: DeckTabStateFactoryDeps) {
-  const { store, read, vaultAnswers, wiring, reportFailure } = deps
-  const { getDeck, getMarks } = read
-  const { summaries, cardModels, scheduled } = wiring
-  const { listing, scheduleDeck, getDeckPreset } = scheduled
-  const { choices } = listing
-
-  const updateDeckState = (id: string, deck: BufferDeck): void => {
-    const body = serializeBufferDeckToString(deck)
-    read.setParsed(id, body, deck)
-    store.setBody(id, body)
-  }
-
-  const forgetPath = (path: string): void => {
-    if (store.getOpenIds().some((one) => store.getPath(one) === path)) return
-    vaultAnswers.forgetFile(path)
-    scheduled.forgetFile(path)
-  }
-
-  const createFileActions = (id: string): DeckTabState['file'] => {
-    const forget = (path: string): void => {
-      read.forgetTab(id)
-      scheduled.forgetTab(id)
-      forgetPath(path)
-    }
-    return {
-      keepMine: () => {
-        store.keep(id).catch(reportFailure)
-      },
-      takeFile: () => store.take(id),
-      close: async () => {
-        const path = store.getPath(id)
-        const isClosed = await store.close(id)
-        if (isClosed) forget(path)
-        return isClosed
-      },
-      discard: () => {
-        const path = store.getPath(id)
-        store.discard(id)
-        forget(path)
-      },
-    }
-  }
-
-  const createDeckTabState = (id: string): DeckTabState => {
-    const deck = computed(() => getDeck(id))
-    const actions = createDeckTabActions(id, {
-      getDeck,
-      updateDeck: updateDeckState,
-      getCardModelChoices: () => summaries.value,
-    })
-
-    return {
-      id,
-      data: {
-        note: computed(() => store.getOpenNote(id)),
-        deck,
-        deckCards: computed(() => createDeckCards(deck.value, summaries.value)),
-        sections: computed(() => createDeckSections(deck.value)),
-        cardModels,
-        marks: computed(() => getMarks(id)),
-        errorMessage: computed(() =>
-          vaultAnswers.getErrorMessage(store.getPath(id), store.getOpenNote(id).error !== null),
-        ),
-      },
-      schedule: {
-        scheduled: computed(() => getDeckPreset(id)),
-        choices,
-        setSchedule: (preset) => {
-          scheduleDeck(id, preset).catch(reportFailure)
-        },
-      },
-      actions,
-      file: createFileActions(id),
-    }
-  }
-
-  return { createDeckTabState, updateDeckState, forgetPath }
+  return { kind, refresh }
 }

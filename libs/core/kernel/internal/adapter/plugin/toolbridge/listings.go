@@ -22,6 +22,12 @@ type ConfigRevisions interface {
 	GetPluginConfigRevision(pluginID string) string
 }
 
+// IdentityChanges tells when the identity of the device may have changed. The listener is called while a lock of the
+// identity is held, so it returns at once and calls no identity use case.
+type IdentityChanges interface {
+	OnChange(listener func())
+}
+
 // listingFile is the on-disk shape of the tools a plugin listed under one key.
 type listingFile struct {
 	Key     string          `json:"key"`
@@ -35,11 +41,13 @@ type toolList struct {
 }
 
 // Listings is where the catalog keeps the tool listings and what it keys them by: the configuration revision of each
-// plugin and the revision of the catalog of search functions the tool descriptions name.
+// plugin and the revision of the catalog of search functions the tool descriptions name. Every listing
+// is dropped when Identity, unless it is nil, tells a change, because a plugin may list its tools by the identity.
 type Listings struct {
 	Configs  ConfigRevisions
 	Files    ListingFiles
 	Revision func() string
+	Identity IdentityChanges
 }
 
 // listingCache keeps the ListTools answer of every plugin by plugin id, the revision of the plugin's configuration

@@ -3,16 +3,11 @@
  */
 import type { Recomputed } from './recomputed'
 import type { Half } from '../cards'
-import type { OpenNote } from '../buffer/types'
-import type { Marks } from '../marks'
 import type { BufferCardModel } from './cardModel'
-import type { TabFileActions } from './tabFile'
+import type { TabFileActions, TabFileData } from './tabFile'
 
-interface CardModelDataState {
-  readonly note: Recomputed<OpenNote>
+interface CardModelDataState extends TabFileData {
   readonly cardModel: Recomputed<BufferCardModel>
-  readonly marks: Recomputed<Marks>
-  readonly errorMessage: Recomputed<string>
 }
 
 interface CardModelFieldActions {

@@ -11,11 +11,12 @@ export {
   serializeBufferSectionsToVaultSections,
 } from './serialize'
 export {
-  applyReadHeadings,
-  applyScreenIds,
+  applyReadDeck,
+  applyVaultAdditions,
+  fillCardIds,
+  hasUnnamedCards,
   createDeckCards,
   findCardModelPath,
-  areDecksEqual,
   isDeckWritten,
   areCardModelChoicesEqual,
   createDeckSections,

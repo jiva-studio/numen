@@ -11,6 +11,7 @@ import {
 import { DeckEditor } from '../cards/deck-editor'
 import FileStatePrompt from '../FileStatePrompt.vue'
 import DeckScheduleBar from './DeckScheduleBar.vue'
+import { useUnfinishedChange } from '../../model/cards/useUnfinishedChange'
 import { t } from '../../../lib/t'
 import type { DeckTabState } from '../../../lib/tabs'
 
@@ -25,6 +26,9 @@ const validationErrors = computed(() => ({
   at: data.marks.value.at,
   ['under']: data.marks.value.bySection,
 }))
+
+/* --------------------------------- Hooks ---------------------------------- */
+const changeListeners = useUnfinishedChange(props.state.file.setChanging)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onChooseSchedule(path: string) {
@@ -79,8 +83,8 @@ function buildBlankCard(cardModel: string) {
   <div class="deck-tab">
     <FileStatePrompt
       :error-message="data.errorMessage.value"
-      :is-gone="data.note.value.state === 'gone'"
-      :has-unsaved-text="data.note.value.hasUnsavedText"
+      :is-gone="data.buffer.value.status === 'gone'"
+      :has-unsaved-text="data.buffer.value.hasUnsavedText"
       @keep="onKeep"
       @take="onTake"
     />
@@ -96,7 +100,7 @@ function buildBlankCard(cardModel: string) {
     />
 
     <!-- The editor takes no input until the file is read. -->
-    <fieldset class="deck-tab__body" :disabled="!data.note.value.isRead">
+    <fieldset class="deck-tab__body" :disabled="!data.isRead.value" v-on="changeListeners">
       <DeckEditor
         class="deck-tab__grid"
         :cards="data.deckCards.value"

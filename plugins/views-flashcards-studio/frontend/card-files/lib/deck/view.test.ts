@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { BufferCard, BufferDeck } from '../../../lib/tabs'
-import { applyReadHeadings, applyScreenIds, areDecksEqual, areCardModelChoicesEqual } from './view'
+import { applyReadDeck, areCardModelChoicesEqual, isDeckWritten } from './view'
 import type { CardModelSummary } from '../../../types'
 
 const card = (overrides: Partial<BufferCard> = {}): BufferCard => ({
@@ -47,7 +47,7 @@ describe('whether two decks read the same', () => {
     const one = deck({ sections: [section()] })
     const other = deck({ sections: [section({ name: 'Birds' })] })
 
-    expect(areDecksEqual(one, other)).toBe(false)
+    expect(isDeckWritten(one, other)).toBe(false)
   })
 })
 
@@ -55,26 +55,16 @@ describe('the deck on screen under the headings the file carries', () => {
   it('is the deck on screen itself where every heading already matches', () => {
     const screen = deck({ cards: [card()] })
 
-    expect(applyReadHeadings(screen, deck({ cards: [card({ id: 'other' })] }))).toBe(screen)
+    expect(applyReadDeck(screen, deck({ cards: [card({ id: 'other' })] }))).toBe(screen)
   })
 
   it('takes each heading from the card read at the same place', () => {
     const screen = deck({ cards: [card(), card({ id: 'second', heading: 'Alpaca' })] })
     const readItem = deck({ cards: [card({ heading: 'about 45"' }), card({ heading: 'Alpaca' })] })
 
-    expect(applyReadHeadings(screen, readItem).cards.map((one) => one.heading)).toStrictEqual([
+    expect(applyReadDeck(screen, readItem).cards.map((one) => one.heading)).toStrictEqual([
       'about 45"',
       'Alpaca',
-    ])
-  })
-
-  it('gives a card the file does not carry yet an empty heading', () => {
-    const screen = deck({ cards: [card(), card({ id: 'second' })] })
-    const readItem = deck({ cards: [card()] })
-
-    expect(applyReadHeadings(screen, readItem).cards.map((one) => one.heading)).toStrictEqual([
-      'Llama',
-      '',
     ])
   })
 })
@@ -84,7 +74,7 @@ describe('a reading under the identities the window drew it by', () => {
     const screen = deck({ sections: [section()] })
     const readItem = deck({ sections: [section({ id: 'read-section' })] })
 
-    expect(applyScreenIds(screen, readItem).sections.map((one) => one.id)).toStrictEqual([
+    expect(applyReadDeck(screen, readItem).sections.map((one) => one.id)).toStrictEqual([
       'screen-section',
     ])
   })
@@ -93,7 +83,7 @@ describe('a reading under the identities the window drew it by', () => {
     const screen = deck({ sections: [section()] })
     const readItem = deck({ sections: [section({ id: 'read-section', name: 'Birds' })] })
 
-    expect(applyScreenIds(screen, readItem).sections.map((one) => one.id)).toStrictEqual([
+    expect(applyReadDeck(screen, readItem).sections.map((one) => one.id)).toStrictEqual([
       'read-section',
     ])
   })
@@ -102,7 +92,7 @@ describe('a reading under the identities the window drew it by', () => {
     const screen = deck({ sections: [section()] })
     const readItem = deck({ sections: [section({ id: 'read-section', preamble: 'warm blood\n' })] })
 
-    expect(applyScreenIds(screen, readItem).sections.map((one) => one.id)).toStrictEqual([
+    expect(applyReadDeck(screen, readItem).sections.map((one) => one.id)).toStrictEqual([
       'read-section',
     ])
   })
@@ -113,7 +103,7 @@ describe('a reading under the identities the window drew it by', () => {
       sections: [section({ id: 'read-1' }), section({ id: 'read-2', name: 'Birds' })],
     })
 
-    expect(applyScreenIds(screen, readItem).sections.map((one) => one.id)).toStrictEqual([
+    expect(applyReadDeck(screen, readItem).sections.map((one) => one.id)).toStrictEqual([
       'read-1',
       'read-2',
     ])
@@ -126,7 +116,7 @@ describe('a reading under the identities the window drew it by', () => {
       cards: [card({ section: 'r2' }), card({ id: 'loose', section: null })],
     })
 
-    expect(applyScreenIds(screen, readItem).cards.map((one) => one.section)).toStrictEqual([
+    expect(applyReadDeck(screen, readItem).cards.map((one) => one.section)).toStrictEqual([
       's2',
       null,
     ])
@@ -138,13 +128,13 @@ describe('a reading under the identities the window drew it by', () => {
       cards: [card({ section: 'ghost' })],
     })
 
-    expect(applyScreenIds(deck(), readItem).cards[0]?.section).toBeNull()
+    expect(applyReadDeck(deck(), readItem).cards[0]?.section).toBeNull()
   })
 
   it('keeps the identity of a card the window wrote, read back under its new card id', () => {
     const { screen, read } = data()
 
-    expect(applyScreenIds(screen, read).cards[0]?.id).toBe('screen-card')
+    expect(applyReadDeck(screen, read).cards[0]?.id).toBe('screen-card')
   })
 
   it('keeps the identity of a card the window wrote into a section', () => {
@@ -154,7 +144,7 @@ describe('a reading under the identities the window drew it by', () => {
       cards: [card({ id: 'k7m2xq9fzp', cardId: 'k7m2xq9fzp', section: 'r1' })],
     })
 
-    expect(applyScreenIds(screen, readItem).cards[0]).toMatchObject({
+    expect(applyReadDeck(screen, readItem).cards[0]).toMatchObject({
       id: 'screen-card',
       section: 'screen-section',
     })
@@ -167,7 +157,7 @@ describe('a reading under the identities the window drew it by', () => {
   ])('takes the identity read for a card whose %s changed', (_what, override) => {
     const { screen, read } = data(override)
 
-    expect(applyScreenIds(screen, read).cards[0]?.id).toBe('k7m2xq9fzp')
+    expect(applyReadDeck(screen, read).cards[0]?.id).toBe('k7m2xq9fzp')
   })
 
   it('takes the identity read for a card that moved into a section', () => {
@@ -178,7 +168,7 @@ describe('a reading under the identities the window drew it by', () => {
     })
 
     expect(
-      applyScreenIds({ ...screen, cards: [card({ section: null })] }, readItem).cards[0]?.id,
+      applyReadDeck({ ...screen, cards: [card({ section: null })] }, readItem).cards[0]?.id,
     ).toBe('k7m2xq9fzp')
   })
 
@@ -186,21 +176,21 @@ describe('a reading under the identities the window drew it by', () => {
     const { screen, read } = data()
     const more = { ...read, cards: [...read.cards, card({ id: 'second', cardId: 'second' })] }
 
-    expect(applyScreenIds(screen, more).cards[0]?.id).toBe('k7m2xq9fzp')
+    expect(applyReadDeck(screen, more).cards[0]?.id).toBe('k7m2xq9fzp')
   })
 
   it('takes the identity read for a card the screen already knew by a card id', () => {
     const screen = deck({ cards: [card({ id: 'old-mark', cardId: 'old-mark' })] })
     const { read } = data()
 
-    expect(applyScreenIds(screen, read).cards[0]?.id).toBe('k7m2xq9fzp')
+    expect(applyReadDeck(screen, read).cards[0]?.id).toBe('k7m2xq9fzp')
   })
 
   it('takes the identity read for a card the file still carries no card id for', () => {
     const { screen } = data()
-    const readItem = deck({ cards: [card({ id: 'minted' })] })
+    const readItem = deck({ cards: [card({ id: 'minted' })], tail: '\n' })
 
-    expect(applyScreenIds(screen, readItem).cards[0]?.id).toBe('minted')
+    expect(applyReadDeck(screen, readItem).cards[0]?.id).toBe('minted')
   })
 })
 
