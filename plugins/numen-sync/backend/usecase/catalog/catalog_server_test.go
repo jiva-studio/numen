@@ -3,7 +3,6 @@ package catalog_test
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"encoding/hex"
 	"testing"
 
@@ -14,15 +13,12 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/assembly/groups"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog/cataloglog"
 )
 
 const connected domain.VaultID = "Test"
@@ -47,13 +43,8 @@ func newMember(t *testing.T, server *stacktest.Server, clock *stacktest.Clock, d
 		t.Fatal(err)
 	}
 	host := storetest.NewHost(connected)
-	state, remote := c.NewState(host), cloud.NewCatalog(c.Cloud, c.Cloud)
-	return &member{c: c, device: device, host: host, state: state, deps: groups.Catalogs{
-		Log: cataloglog.Deps{
-			Catalog: remote, Format: cloud.CatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: c.Cloud, Crypto: device, Identity: device, Journals: state, Core: nil,
-		},
-		Host: host, Links: state, Cloud: remote, Challenges: c.Sessions, Forget: state, Health: health.NewClient(endpoint), Random: rand.Reader, Locker: state,
-	}.NewCatalogDeps()}
+	state := c.NewState(host)
+	return &member{c: c, device: device, host: host, state: state, deps: c.NewCatalogs(host, state, health.NewClient(endpoint)).NewCatalogDeps()}
 }
 
 func newSubscribedMember(t *testing.T) *member {
