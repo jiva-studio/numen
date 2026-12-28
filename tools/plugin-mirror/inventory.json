@@ -2,6 +2,70 @@
   "version": 1,
   "assets": [
     {
+      "id": "am.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/am.tzf.gz"
+      ],
+      "sha256": "51a75b6df8bdc1b1d220015c5a9849499dfe63b8e1c59b7e9d4fa5777f6bb827",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "am.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/am.tzf.gz"
+    },
+    {
+      "id": "ar.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/ar.tzf.gz"
+      ],
+      "sha256": "5fe1ead077de58c3ad899b9ca8f25bf64797872ca8f8a380d41a8ed927e8cbb4",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "ar.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/ar.tzf.gz"
+    },
+    {
+      "id": "be.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/be.tzf.gz"
+      ],
+      "sha256": "550c75a2e67f7d9a8f9a294a30d174ea3d4e6823035ce7905581f034c406f744",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "be.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/be.tzf.gz"
+    },
+    {
+      "id": "bg-sr-hr-bs-sl-mk.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/bg-sr-hr-bs-sl-mk.tzf.gz"
+      ],
+      "sha256": "633afa5ce0d5f8395bf340c40d74135e8c688e9039d7a29b2f3793ceb1fe55a9",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "bg-sr-hr-bs-sl-mk.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/bg-sr-hr-bs-sl-mk.tzf.gz"
+    },
+    {
       "id": "bge-m3-graph",
       "kind": "model",
       "version": "4de13258303883538bd53b696b452bf8099f0858",
@@ -66,6 +130,22 @@
       "path": "bge-reranker-v2-m3-tokenizer/6f5ff65298512715a1e669753bc754d2bc8f367b/any/tokenizer.json"
     },
     {
+      "id": "bn.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/bn.tzf.gz"
+      ],
+      "sha256": "acf676cdf33b97072f83224a5af7af105f1a4d86d7e448b6a4afc5d387cba791",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "bn.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/bn.tzf.gz"
+    },
+    {
       "id": "e5-small-graph",
       "kind": "model",
       "version": "761b726dd34fb83930e26aab4e9ac3899aa1fa78",
@@ -96,6 +176,102 @@
         "engines-embeddings"
       ],
       "path": "e5-small-tokenizer/761b726dd34fb83930e26aab4e9ac3899aa1fa78/any/tokenizer.json"
+    },
+    {
+      "id": "el.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/el.tzf.gz"
+      ],
+      "sha256": "d3f8672c1908d2bcc34c92ee33b32ea89deea0c0e94559b923d5b4a7f3cc2361",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "el.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/el.tzf.gz"
+    },
+    {
+      "id": "en-es-it-pt.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/en-es-it-pt.tzf.gz"
+      ],
+      "sha256": "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "en-es-it-pt.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/en-es-it-pt.tzf.gz"
+    },
+    {
+      "id": "en-fa.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/en-fa.tzf.gz"
+      ],
+      "sha256": "026ec5da9f9eede7619f2c18e1fe2766a389dd6368f998572d2edc7cb9e36411",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "en-fa.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/en-fa.tzf.gz"
+    },
+    {
+      "id": "en-km.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/en-km.tzf.gz"
+      ],
+      "sha256": "3c967ecf85208ef859f8610084df306b844f01a82f072aeda1413f960774d590",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "en-km.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/en-km.tzf.gz"
+    },
+    {
+      "id": "en-ru-uk.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/en-ru-uk.tzf.gz"
+      ],
+      "sha256": "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "en-ru-uk.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/en-ru-uk.tzf.gz"
+    },
+    {
+      "id": "fa.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/fa.tzf.gz"
+      ],
+      "sha256": "aaec798b1752cac92070a21f76ade1eb5773d118990345006f92891978a81514",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "fa.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/fa.tzf.gz"
     },
     {
       "id": "ffmpeg",
@@ -178,6 +354,22 @@
       "path": "ffmpeg/6.1.1/windows-amd64/ffmpeg-win32-x64"
     },
     {
+      "id": "fr-de.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/fr-de.tzf.gz"
+      ],
+      "sha256": "bad824503ae2250abab9004e36e863746e540209e01200a2294314e185a6b226",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "fr-de.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/fr-de.tzf.gz"
+    },
+    {
       "id": "gte-reranker-graph",
       "kind": "model",
       "version": "ee64367e35a2db0da46bb6497e13a18f8bd585cb",
@@ -208,6 +400,22 @@
         "engines-reranking"
       ],
       "path": "gte-reranker-tokenizer/ee64367e35a2db0da46bb6497e13a18f8bd585cb/any/tokenizer.json"
+    },
+    {
+      "id": "gu-bn-pa-si-or-as.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/gu-bn-pa-si-or-as.tzf.gz"
+      ],
+      "sha256": "5199fb8981ed019731d7baa1b078043607814b9c10ee76f0ef741a4583d9c83d",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "gu-bn-pa-si-or-as.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/gu-bn-pa-si-or-as.tzf.gz"
     },
     {
       "id": "harrier-270m-graph-data",
@@ -256,6 +464,214 @@
         "engines-embeddings"
       ],
       "path": "harrier-270m-tokenizer/d59c919d0159aea2c19ed7d04288fcdd048d0f9c/any/tokenizer.json"
+    },
+    {
+      "id": "he.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/he.tzf.gz"
+      ],
+      "sha256": "dcda824d137c690816796803af6dfccaab82beb3a1d9387e446803b12aa2d365",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "he.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/he.tzf.gz"
+    },
+    {
+      "id": "hi-mr-ur.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/hi-mr-ur.tzf.gz"
+      ],
+      "sha256": "5f537351717b1770462a9d5b5c073e02a8f861b7610afcf517f7b7127cff3840",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "hi-mr-ur.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/hi-mr-ur.tzf.gz"
+    },
+    {
+      "id": "hu-fi-et.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/hu-fi-et.tzf.gz"
+      ],
+      "sha256": "1a9748a89206e1dd0d34111d36e9c26e6ce81118da9258287601adcaaebca353",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "hu-fi-et.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/hu-fi-et.tzf.gz"
+    },
+    {
+      "id": "id-ms.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/id-ms.tzf.gz"
+      ],
+      "sha256": "6182c427226c7ac59e92690fb86cde8414eba8ecb41af1d048bfb19d0e552756",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "id-ms.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/id-ms.tzf.gz"
+    },
+    {
+      "id": "ja.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/ja.tzf.gz"
+      ],
+      "sha256": "a45ae9ceefd835f445129186d305162ee40a2c7603b2c8bd762e4a51cbb303d7",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "ja.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/ja.tzf.gz"
+    },
+    {
+      "id": "ka-hy.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/ka-hy.tzf.gz"
+      ],
+      "sha256": "28977ea8f4dae34968e1bc8f717dc8c34773fdbad97e5991c4fa369e22e5d73b",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "ka-hy.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/ka-hy.tzf.gz"
+    },
+    {
+      "id": "kk-ky.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/kk-ky.tzf.gz"
+      ],
+      "sha256": "8cebf29c2f128fbbeed46a93681f47303dc80d0418a723671ba56fe2c2da1f06",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "kk-ky.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/kk-ky.tzf.gz"
+    },
+    {
+      "id": "ko.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/ko.tzf.gz"
+      ],
+      "sha256": "90628502ceb88b0d06f7d47a0d01f2a2c5be7ff5df940050c8a58837396a24f0",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "ko.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/ko.tzf.gz"
+    },
+    {
+      "id": "ku.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/ku.tzf.gz"
+      ],
+      "sha256": "9036cad19914bbdef6e57e75632c397bfea8a38fa2c247ac07098deb73e4b04a",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "ku.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/ku.tzf.gz"
+    },
+    {
+      "id": "lt-lv.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/lt-lv.tzf.gz"
+      ],
+      "sha256": "908d833e27a77289c20ff114b9567e45836d33eb7b79af037df649906b7d6991",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "lt-lv.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/lt-lv.tzf.gz"
+    },
+    {
+      "id": "mn.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/mn.tzf.gz"
+      ],
+      "sha256": "4ad0c074a4996f2e7de27a96504b5967fb53dc218b1c701c7c7b34d87f50f295",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "mn.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/mn.tzf.gz"
+    },
+    {
+      "id": "my.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/my.tzf.gz"
+      ],
+      "sha256": "d0deec7b8c745e5f66424c3b98e745d300b0c5f881372a040216dfcbdffda7ce",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "my.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/my.tzf.gz"
+    },
+    {
+      "id": "nl-sv-no-da-is-af.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/nl-sv-no-da-is-af.tzf.gz"
+      ],
+      "sha256": "f3953e13b986071c11fc333ae6d9ca973fc0a67e9364fb5203e4ac7082e8d234",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "nl-sv-no-da-is-af.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/nl-sv-no-da-is-af.tzf.gz"
     },
     {
       "id": "onnxruntime",
@@ -486,6 +902,22 @@
       "path": "parakeet-v3-tokens/2bda32ec70b097a55adaa07d9a7173915b43cc78/any/tokens.txt"
     },
     {
+      "id": "pl-cs-sk.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/pl-cs-sk.tzf.gz"
+      ],
+      "sha256": "571550b959e5214de3d8426db75cf108eda63bb532795200c32f0838fbb91849",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "pl-cs-sk.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/pl-cs-sk.tzf.gz"
+    },
+    {
       "id": "pp-doclayout",
       "kind": "model",
       "version": "46bbdf188bb0a772c08aed74882ce7e51a8f1ea6",
@@ -630,6 +1062,38 @@
       "path": "rec-pp-ocrv6-tiny/4e9666f0fbf5fac850d30e530bf0a2e0d886aa78/any/PP-OCRv6_rec_tiny.onnx"
     },
     {
+      "id": "ro-sq.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/ro-sq.tzf.gz"
+      ],
+      "sha256": "3ded1e7a2330cf38ebabbf1521d90f91ab6f3c32fbf01be009910fc190546d91",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "ro-sq.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/ro-sq.tzf.gz"
+    },
+    {
+      "id": "silero_vad.onnx",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/silero_vad.onnx.gz"
+      ],
+      "sha256": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "silero_vad.onnx/39021c5372df3d311c9968583c60331e03ab097b/any/silero_vad.onnx.gz"
+    },
+    {
       "id": "silero-vad",
       "kind": "model",
       "version": "e71cae966052b992a7eca6b17738916ce0eca4ec",
@@ -644,6 +1108,134 @@
         "engines-transcription"
       ],
       "path": "silero-vad/e71cae966052b992a7eca6b17738916ce0eca4ec/any/model.onnx"
+    },
+    {
+      "id": "ta-te-kn-ml.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/ta-te-kn-ml.tzf.gz"
+      ],
+      "sha256": "650a602c38c3472f0edc7aed79419fa059dc1b8887dc2e49e2333503add04853",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "ta-te-kn-ml.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/ta-te-kn-ml.tzf.gz"
+    },
+    {
+      "id": "tg.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/tg.tzf.gz"
+      ],
+      "sha256": "33eaf337b15c98673606e8865be06aa5847c329aed16fd623ac80cdf46592785",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "tg.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/tg.tzf.gz"
+    },
+    {
+      "id": "th-lo.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/th-lo.tzf.gz"
+      ],
+      "sha256": "eb8454822468b5d6b84846cd51ad92b1714278d435cefb818f8b43de68916e5c",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "th-lo.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/th-lo.tzf.gz"
+    },
+    {
+      "id": "tk.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/tk.tzf.gz"
+      ],
+      "sha256": "17c8a03f92f6a80f3d20536fea81b685b8fe801f7b2226c767cf0f27fb27c967",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "tk.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/tk.tzf.gz"
+    },
+    {
+      "id": "tr-az.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/tr-az.tzf.gz"
+      ],
+      "sha256": "84120b4649fa4d0d44888ef149d03cac9e4cdfd895d3dd17739f07cc63c85f67",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "tr-az.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/tr-az.tzf.gz"
+    },
+    {
+      "id": "tt-ba.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/tt-ba.tzf.gz"
+      ],
+      "sha256": "ef115fb5378a2dfed47504c39383fb64a57561fdc417044e1732a2959b7feb7c",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "tt-ba.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/tt-ba.tzf.gz"
+    },
+    {
+      "id": "uz.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/uz.tzf.gz"
+      ],
+      "sha256": "525696fb30a35ca5adb5615faec55553f451b9c2aa5401b33fa15bec2ae833b6",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "uz.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/uz.tzf.gz"
+    },
+    {
+      "id": "vi.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/vi.tzf.gz"
+      ],
+      "sha256": "3181dd5e2382c447fb09e204b90dd43f5cf93d44dab32ee20bb2b162cee139bb",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "vi.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/vi.tzf.gz"
     },
     {
       "id": "yt-dlp",
@@ -740,6 +1332,38 @@
         "tools-media-importer"
       ],
       "path": "yt-dlp/2026.10.26/windows-arm64/yt-dlp_arm64.exe"
+    },
+    {
+      "id": "yue.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/yue.tzf.gz"
+      ],
+      "sha256": "8e7cce5aed5c546930259bb7f0eb5073b72194c2a403775b5b30e00c32fec29e",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "yue.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/yue.tzf.gz"
+    },
+    {
+      "id": "zh.tzf",
+      "kind": "model",
+      "version": "39021c5372df3d311c9968583c60331e03ab097b",
+      "platform": "any",
+      "urls": [
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/models/zh.tzf.gz"
+      ],
+      "sha256": "5c381dab6ed388ac485c957835e3fe0d67edaebf00c98163b0666dabab478eea",
+      "member": "",
+      "memberSha256": "",
+      "consumers": [
+        "engines-speech"
+      ],
+      "path": "zh.tzf/39021c5372df3d311c9968583c60331e03ab097b/any/zh.tzf.gz"
     }
   ]
 }

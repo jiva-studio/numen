@@ -152,6 +152,11 @@ jobs:
           cache-key: ${{ steps.go.outputs.cache-key }}
           trim: ${{ job.status == 'success' && steps.plugins.outputs.every == 'true' }}
 
+  speech-library:
+    name: Speech library
+    if: contains(inputs.plugin_dirs, 'plugins/engines-speech')
+    uses: ./.github/workflows/engines-speech-library.yml
+
   # The tests of tests/plugins: `numen serve` with real plugin binaries, without a window. They also run for a change
   # to the core, which selects no plugin for the jobs above.
   plugins-core:

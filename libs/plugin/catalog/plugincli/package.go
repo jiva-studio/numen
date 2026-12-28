@@ -15,7 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 )
 
-// BuildPackage bundles the files a plugin ships (manifest.json, README.md, screenshots, bin, dist and the
+// BuildPackage bundles the files a plugin ships (manifest.json, README.md, screenshots, bin, library, dist and the
 // theme stylesheets the manifest declares) into a distributable zip archive.
 func BuildPackage(targetPath, outArchive string, stdout io.Writer) (string, error) {
 	manifestPath, pluginDir, err := resolveManifestPath(targetPath)

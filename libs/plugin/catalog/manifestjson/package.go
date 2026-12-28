@@ -21,7 +21,7 @@ func listPackageIssues(m manifest.Manifest, dir string) []string {
 // the stylesheets of its themes. The README.md and the screenshots are there because the About page of an
 // installed plugin shows them.
 func ListShippedPaths() []string {
-	return []string{manifest.FileName, "README.md", "screenshots", "bin", "dist"}
+	return []string{manifest.FileName, "README.md", "screenshots", "bin", "library", "dist"}
 }
 
 func listThemeFileIssues(themes []manifest.Theme, dir string) []string {

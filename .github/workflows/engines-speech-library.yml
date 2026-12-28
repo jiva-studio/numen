@@ -1,0 +1,83 @@
+name: Speech library
+
+# The native library of the plugin engines-speech, built from the TinyASR commit and the Rust toolchain that
+# plugins/engines-speech/native pins, as the artifacts speech-library-*. plugin-build.yml packs
+# the libraries of the computers into the archives of the plugin.
+on:
+  workflow_call: {}
+  push:
+    branches: [feat/local-speech-plugin]
+
+permissions:
+  contents: read
+
+jobs:
+  library:
+    name: Speech Library (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux amd64, runner: ubuntu-24.04, targets: linux_amd64, is_tested: true }
+          - { name: Linux arm64, runner: ubuntu-24.04-arm, targets: linux_arm64, is_tested: true }
+          - { name: macOS, runner: macos-15, targets: darwin_arm64 darwin_amd64, is_tested: true }
+          - { name: Windows, runner: windows-2025, targets: windows_amd64 windows_arm64, is_tested: true }
+          - { name: Android, runner: ubuntu-24.04, targets: android_arm64 android_amd64, is_tested: false }
+    env:
+      NDK_VERSION: 28.2.13676358
+      MACOSX_DEPLOYMENT_TARGET: '12.0'
+      TARGETS: ${{ matrix.targets }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: plugins/engines-speech/native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the Android NDK
+        if: matrix.name == 'Android'
+        run: |
+          set -euo pipefail
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Build the library
+        run: |
+          set -euo pipefail
+          read -r -a targets <<< "$TARGETS"
+          ./build.sh "${targets[@]}"
+
+      - if: matrix.is_tested
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: plugins/engines-speech/go.mod
+          cache: false
+
+      - name: Test the library and its Go binding
+        if: matrix.is_tested
+        env:
+          NUMEN_SPEECH_NATIVE_REQUIRED: '1'
+        run: |
+          set -euo pipefail
+          ./fetch-models.sh
+          cargo test --release --locked -- --include-ignored
+          cargo rustc --release --locked --lib --crate-type cdylib --features test-panic --target-dir target/panic
+          case "$RUNNER_OS" in
+            Windows) library=numen_speech.dll ;;
+            macOS) library=libnumen_speech.dylib ;;
+            *) library=libnumen_speech.so ;;
+          esac
+          export NUMEN_SPEECH_PANIC_LIBRARY="$PWD/target/panic/release/$library"
+          if [ "$RUNNER_OS" = Windows ]; then NUMEN_SPEECH_PANIC_LIBRARY=$(cygpath -w "$NUMEN_SPEECH_PANIC_LIBRARY"); fi
+          cd .. && go test ./backend/internal/adapter/tinyasr/...
+
+      - name: Upload the libraries
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: speech-library-${{ matrix.name }}
+          path: plugins/engines-speech/library
+          if-no-files-found: error
