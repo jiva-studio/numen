@@ -71,7 +71,7 @@ func (b *Blobs) LocateBlobs(ctx context.Context, vault []byte, blobs [][]byte) {
 		_, isKept := b.blobs.urls.getURL(vault, blob, now)
 		return isKept
 	})
-	for batch := range slices.Chunk(missing, syncprotocol.MaxBlobURLs) {
+	for batch := range slices.Chunk(missing, syncprotocol.MaxBlobURLs/2) {
 		downloads, err := b.blobs.GetBlobUrls(ctx, vault, batch)
 		if gone, isGone := errors.AsType[syncprotocol.BlobMissingError](err); isGone {
 			downloads, err = b.blobs.GetBlobUrls(ctx, vault, slices.DeleteFunc(slices.Clone(batch), func(blob []byte) bool {

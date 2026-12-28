@@ -14,7 +14,7 @@ const (
 	BigFileLimit       = 64 << 20
 	MassDeleteRatio    = 30
 	MassDeleteMinFiles = 5
-	BatchFiles         = 100
+	BatchFiles         = 150
 	MaxBatchRevisions  = 5000
 
 	maxPathBytes = 1000

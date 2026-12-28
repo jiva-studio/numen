@@ -33,7 +33,7 @@ func (r *Revisions) GetPage(ctx context.Context, vaultID []byte, since uint64, l
 	}
 	return note.RevisionPage{
 		Changes: convertStored(page.GetChanges()), NextSeq: page.GetNextSeq(), HasMore: page.GetHasMore(),
-		HeadSeq: page.GetHeadSeq(), IsReset: page.GetReset_(), RestoreEpochID: page.GetRestoreEpochId(),
+		HeadSeq: page.GetHeadSeq(), IsReset: false, RestoreEpochID: nil,
 	}, nil
 }
 
@@ -68,7 +68,7 @@ func convertStored(entries []*syncv1.StoredRevision) []*note.StoredRevision {
 
 func convertStoredRevision(entry *syncv1.StoredRevision) *note.StoredRevision {
 	if entry == nil {
-		return nil
+		return &note.StoredRevision{}
 	}
 	return &note.StoredRevision{Revision: convertRevision(entry.GetRevision()), ID: entry.GetRevId(), Seq: entry.GetSeq()}
 }
