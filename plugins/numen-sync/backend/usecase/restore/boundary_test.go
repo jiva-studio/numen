@@ -13,7 +13,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/trust"
 )
 
-// newRevokedPhoneFixture returns the recovery of a laptop whose cache holds two entries of the phone the account revoked at the boundary.
 func newRevokedPhoneFixture(t *testing.T, boundary uint64) *recoverFixture {
 	t.Helper()
 	words, err := identity.NewRecoveryWords(rand.Reader)
