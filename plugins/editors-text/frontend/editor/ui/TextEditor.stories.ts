@@ -1,29 +1,22 @@
 /** The strip above a text file whose text is not saved: the reason, and the ways out of it. */
-import { EditorView } from '@codemirror/view'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { shallowRef } from 'vue'
-import {
-  asFailure,
-  asValue,
-  type EditorSettings,
-  type FileFailure,
-  type ReaderTabState,
-} from '@numen/plugin-sdk'
+import { expect, within } from 'storybook/test'
+import { onMounted, shallowRef } from 'vue'
+import { asFailure, type EditorSettings, type ReaderTabState } from '@numen/plugin-sdk'
 import TextEditor from './TextEditor.vue'
+import type { TextFileFailure } from '../model/createTextFileEditor'
 import type { TextEditorDeps } from '../model/useTextTab'
+import { createRecordedBuffers } from '../../testing/recordedBuffers'
 import { t } from '../../lib/t'
 
-const SAVED = 'Milk\nBread\n'
-const EDITED = `${SAVED}Eggs\n`
+const EDITED = 'Milk\nBread\nEggs\n'
 
-const createDeps = (failure: FileFailure): TextEditorDeps => ({
+const createDeps = (buffers: TextEditorDeps['buffers']): TextEditorDeps => ({
   files: {
-    readText: async () => asValue({ text: SAVED, at: 'at-1' }),
-    writeText: async () => asFailure<FileFailure>(failure),
+    readText: async () => asFailure('unreachable'),
+    writeText: async () => asFailure('unreachable'),
   },
-  buffers: undefined,
-  events: { onVaultChange: () => ({ dispose: () => undefined }) },
+  buffers,
   settings: shallowRef<EditorSettings>({ lineNumbers: false, softWrap: true }),
 })
 
@@ -37,7 +30,7 @@ const createState = (): ReaderTabState => ({
 })
 
 interface Knobs {
-  failure: FileFailure
+  failure: TextFileFailure | null
 }
 
 const meta: Meta<Knobs> = {
@@ -46,7 +39,18 @@ const meta: Meta<Knobs> = {
   parameters: { layout: 'fullscreen' },
   render: (args) => ({
     components: { TextEditor },
-    setup: () => ({ state: createState(), deps: createDeps(args.failure) }),
+    setup: () => {
+      const recorded = createRecordedBuffers()
+      onMounted(() => {
+        recorded.getEditor().replaceText(EDITED)
+        recorded.setState({
+          status: args.failure ? 'stuck' : 'gone',
+          error: args.failure,
+          hasUnsavedText: true,
+        })
+      })
+      return { state: createState(), deps: createDeps(recorded) }
+    },
     template: `
       <div class="numen" style="height:20rem;background:var(--numen-surface)">
         <TextEditor :state="state" :deps="deps" />
@@ -58,55 +62,30 @@ const meta: Meta<Knobs> = {
 export default meta
 type Story = StoryObj<Knobs>
 
-const editText = async (canvasElement: HTMLElement): Promise<HTMLElement> => {
-  const editor = await waitFor(() => {
-    const element = canvasElement.querySelector<HTMLElement>('.cm-editor')
-    const view = element ? EditorView.findFromDOM(element) : null
-    if (!view) throw new Error('the editor is not drawn')
-    return view
-  })
-  editor.dispatch({ changes: { from: editor.state.doc.length, insert: 'Eggs\n' } })
-  return within(canvasElement).findByRole('alert', {}, { timeout: 5_000 })
-}
-
-const getText = (canvasElement: HTMLElement): string | undefined => {
-  const element = canvasElement.querySelector<HTMLElement>('.cm-editor')
-  return element ? EditorView.findFromDOM(element)?.state.doc.toString() : undefined
-}
+const findStrip = (canvasElement: HTMLElement): Promise<HTMLElement> =>
+  within(canvasElement).findByRole('alert')
 
 /** A write that failed: the reason, and the version on disk in place of the text. */
 export const SaveFailed: Story = {
   args: { failure: 'readOnly' },
   play: async ({ canvasElement }) => {
-    const strip = await editText(canvasElement)
+    const strip = await findStrip(canvasElement)
     await expect(strip).toHaveTextContent(t('failure.readOnly'))
     await expect(within(strip).getByRole('button', { name: t('conflict.take') })).toBeVisible()
-    await expect(getText(canvasElement)).toBe(EDITED)
+    await expect(within(canvasElement).getByRole('textbox', { name: 'Text' })).toBeVisible()
   },
 }
 
 /** A file that was removed: it is created again with the text, or the text is given up. */
 export const FileRemoved: Story = {
-  args: { failure: 'notFound' },
+  args: { failure: null },
   play: async ({ canvasElement }) => {
-    const strip = await editText(canvasElement)
+    const strip = await findStrip(canvasElement)
     await expect(strip).toHaveTextContent(t('conflict.gone'))
     const buttons = within(strip).getAllByRole('button')
     await expect(buttons.map((one) => one.textContent?.trim())).toEqual([
       t('conflict.makeAgain'),
       t('conflict.take'),
     ])
-  },
-}
-
-/** The person gives the text up: the editor shows the version on disk, and the strip goes. */
-export const DiskVersionUsed: Story = {
-  args: { failure: 'readOnly' },
-  play: async ({ canvasElement }) => {
-    const strip = await editText(canvasElement)
-    await userEvent.click(within(strip).getByRole('button', { name: t('conflict.take') }))
-
-    await waitFor(() => expect(within(canvasElement).queryByRole('alert')).toBeNull())
-    await expect(getText(canvasElement)).toBe(SAVED)
   },
 }

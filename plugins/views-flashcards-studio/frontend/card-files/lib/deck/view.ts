@@ -2,7 +2,7 @@
  * UI representation mappings and comparisons for decks and card models.
  */
 import type { DeckCard, DeckSection, CardModel } from '../../../lib/cards'
-import type { BufferDeck } from '../../../lib/tabs'
+import type { BufferCard, BufferDeck } from '../../../lib/tabs'
 import {
   serializeBufferCardsToVaultCards,
   serializeBufferSectionsToVaultSections,
@@ -47,10 +47,7 @@ export const createCardModelChoices = (
 const getWrittenCards = (deck: BufferDeck): readonly Omit<VaultCard, 'heading'>[] =>
   serializeBufferCardsToVaultCards(deck).map(({ heading: _heading, ...card }) => card)
 
-/**
- * Whether two decks read the same.
- */
-export const areDecksEqual = (one: BufferDeck, other: BufferDeck): boolean =>
+const areDecksEqual = (one: BufferDeck, other: BufferDeck): boolean =>
   one.preamble === other.preamble &&
   one.tail === other.tail &&
   JSON.stringify(serializeBufferSectionsToVaultSections(one)) ===
@@ -71,10 +68,46 @@ export const isDeckWritten = (read: BufferDeck, sent: BufferDeck): boolean =>
     })),
   })
 
+/** Whether the vault still has to give a card id to a card of the deck. */
+export const hasUnnamedCards = (deck: BufferDeck): boolean =>
+  deck.cards.some((card) => card.cardId === '')
+
+/** The deck, each card without a card id under the one the same card has in `known`. */
+export const fillCardIds = (deck: BufferDeck, known: BufferDeck): BufferDeck => {
+  if (!hasUnnamedCards(deck)) return deck
+  const cardIds = new Map(known.cards.map((card) => [card.id, card.cardId]))
+  return {
+    ...deck,
+    cards: deck.cards.map((card) =>
+      card.cardId === '' ? { ...card, cardId: cardIds.get(card.id) ?? '' } : card,
+    ),
+  }
+}
+
 /**
- * The deck on screen under the headings the file now carries.
+ * The deck sent, with what the vault added to it in the file: the card ids, the headings and where the
+ * card models are filed. A value that has a heading of its own is another card in the file.
  */
-export const applyReadHeadings = (screen: BufferDeck, readItem: BufferDeck): BufferDeck => {
+export const applyVaultAdditions = (sent: BufferDeck, readItem: BufferDeck): BufferDeck => {
+  if (sent.cards.length !== readItem.cards.length) return applyReadDeck(sent, readItem)
+  return {
+    ...sent,
+    cards: sent.cards.map((card, index) => ({
+      ...card,
+      cardId: card.cardId || (readItem.cards[index]?.cardId ?? ''),
+      heading: readItem.cards[index]?.heading ?? '',
+      cardModelPath: readItem.cards[index]?.cardModelPath ?? '',
+    })),
+  }
+}
+
+const getScreenIdsByCardId = (screen: BufferDeck): ReadonlyMap<string, string | null> => {
+  const ids = new Map<string, string | null>([['', null]])
+  for (const { id, cardId } of screen.cards) ids.set(cardId, ids.has(cardId) ? null : id)
+  return ids
+}
+
+const applyReadHeadings = (screen: BufferDeck, readItem: BufferDeck): BufferDeck => {
   const getHeading = (pos: number): string => readItem.cards[pos]?.heading ?? ''
   if (screen.cards.every((card, index) => card.heading === getHeading(index))) return screen
   return {
@@ -83,10 +116,7 @@ export const applyReadHeadings = (screen: BufferDeck, readItem: BufferDeck): Buf
   }
 }
 
-/**
- * A reading of a deck under the identities the window already drew it by.
- */
-export const applyScreenIds = (screen: BufferDeck, readItem: BufferDeck): BufferDeck => {
+const applyScreenIds = (screen: BufferDeck, readItem: BufferDeck): BufferDeck => {
   // Stryker disable next-line ConditionalExpression: findIndex for null id yields -1 either way.
   const findSeat = (deck: BufferDeck, section: string | null): number =>
     section === null ? -1 : deck.sections.findIndex((each) => each.id === section)
@@ -107,8 +137,14 @@ export const applyScreenIds = (screen: BufferDeck, readItem: BufferDeck): Buffer
 
   const alongside = screen.cards.length === readItem.cards.length
 
+  const screenIds = getScreenIdsByCardId(screen)
+  const getDrawnId = ({ id, cardId }: BufferCard): string | null | undefined =>
+    id === cardId ? screenIds.get(cardId) : null
+
   const cards = readItem.cards.map((card, index) => {
     const withSection = { ...card, section: getSectionId(card.section) }
+    const drawnId = getDrawnId(card)
+    if (drawnId) return { ...withSection, id: drawnId }
     const was = screen.cards[index]
     if (!alongside || !was || was.cardId !== '' || card.cardId === '') return withSection
     const same =
@@ -121,6 +157,12 @@ export const applyScreenIds = (screen: BufferDeck, readItem: BufferDeck): Buffer
 
   return { ...readItem, sections, cards }
 }
+
+/** The deck read, under the identities on screen: the deck on screen itself where both read the same. */
+export const applyReadDeck = (screen: BufferDeck, readItem: BufferDeck): BufferDeck =>
+  areDecksEqual(screen, readItem)
+    ? applyReadHeadings(screen, readItem)
+    : applyScreenIds(screen, readItem)
 
 /**
  * Whether two listings name the same card models, in the same order and with the

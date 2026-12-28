@@ -257,7 +257,7 @@ describe('a tab kind component', () => {
     const openExternal = vi.fn(async () => undefined)
     const relations = { roles: ['child'] }
     const files = { list: vi.fn() }
-    const buffers = { track: vi.fn() }
+    const buffers = { addFlushHandler: vi.fn() }
     const texts = { readLiveText: vi.fn(), createEdit: vi.fn() }
     const onError = vi.fn()
 

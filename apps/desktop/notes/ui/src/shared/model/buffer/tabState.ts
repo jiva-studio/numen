@@ -17,7 +17,7 @@ export const RETRYABLE_ERRORS: readonly string[] = [
 /**
  * What a tab holds. `editorText` is the text the editor last answered, and `isEdited` tells that
  * the person has changed it since. A text sent to the core with no answer is unanswered until it is
- * known whether the core wrote it.
+ * known whether the core wrote it. A file that changed during a write is read after the write.
  */
 export interface Tab {
   readonly path: string
@@ -28,6 +28,7 @@ export interface Tab {
   readonly pendingWrite: string | null
   readonly unansweredText: string | null
   readonly hasPendingWrite: boolean
+  readonly hasPendingRead: boolean
   readonly isDeleted: boolean
   readonly since: number | null
   readonly reading: number
@@ -123,6 +124,7 @@ export const openTab = (path: string): Transition => ({
     pendingWrite: null,
     unansweredText: null,
     hasPendingWrite: false,
+    hasPendingRead: false,
     isDeleted: false,
     since: null,
     reading: 1,

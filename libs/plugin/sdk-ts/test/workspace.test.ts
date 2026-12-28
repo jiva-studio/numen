@@ -40,4 +40,11 @@ describe('a vault path taken apart', () => {
     expect(getRenamedPath(renames, 'a.md')).toBe('b.md')
     expect(getRenamedPath(renames, 'c.md')).toBe('')
   })
+
+  it('gives the new path of a file in a renamed folder only', () => {
+    const renames = [{ from: 'lists', to: 'archive/lists' }]
+
+    expect(getRenamedPath(renames, 'lists/old/todo.txt')).toBe('archive/lists/old/todo.txt')
+    expect(getRenamedPath(renames, 'lists.txt')).toBe('')
+  })
 })

@@ -288,7 +288,7 @@ await test('a change to a scenario or its steps selects the acceptance scenarios
 
 await test('a change to the flashcards plugin or its tests starts the flashcards job', () => {
   const scope = getScope(['plugins/views-flashcards-studio/frontend/index.ts'])
-  assert.equal(scope, 'flashcards acceptance')
+  assert.equal(scope, 'flashcards views.flashcards.studio acceptance')
   assert.ok(getPlan(scope).includes('flashcards=true'))
   assert.equal(getScope(['tests/e2e/desktop/flashcards/review.spec.ts']), 'flashcards')
 })

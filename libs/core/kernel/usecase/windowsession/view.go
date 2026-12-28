@@ -36,7 +36,7 @@ func (v View) FocusPlace(_ context.Context, pos domain.Place) error {
 	return nil
 }
 
-// ShowMove tells the clients that a note moved.
+// ShowMove tells the clients that a note, a file or a folder moved.
 func (v View) ShowMove(_ context.Context, went domain.Move) error {
 	v.changes.Publish(window.Change{Renamed: []domain.Move{went}})
 	return nil

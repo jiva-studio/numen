@@ -2,18 +2,25 @@
 import { StopReason } from '../../lib/stop'
 import { asFailure, asValue } from '@numen/plugin-sdk'
 import { DEFAULTS, NO_BOUNDS, NO_CURVE_POINT, type Preset, type Presets } from '../../lib/presets'
-import { createMockBufferHost, createMockTabWindow } from '@numen/plugin-sdk/testing'
-import { DECK } from '../model/deck/kind'
-import { useDeckTabs } from '../model/deck/useDeckTabs'
+import { createMockTabWindow } from '@numen/plugin-sdk/testing'
+import { DECK, useDeckTabs } from '../model/deck/useDeckTabs'
+import { createBufferRecorder, loadFile } from '../../fixtures/bufferRecorder'
 import { DeckTab } from '../../editor'
-import type { ErrorCode, Cards, VaultCard, DeckProblem } from '../../types'
+import type {
+  Cards,
+  CardsFailure,
+  DeckProblem,
+  ErrorCode,
+  VaultCard,
+  VaultSection,
+} from '../../types'
 import type { DeckTabState } from '../../lib/tabs'
 
 const createDeckWindow = (cards: Cards, presets: Presets) => {
   const windowTabs = createMockTabWindow()
-  const buffers = createMockBufferHost()
+  const buffers = createBufferRecorder()
   const decks = useDeckTabs(cards, presets, {
-    buffers,
+    buffers: buffers.host,
     component: DeckTab,
   })
   windowTabs.register(decks.kind)
@@ -56,31 +63,38 @@ export const CARDS: readonly VaultCard[] = [
 
 export const getCardName = (card: Pick<VaultCard, 'values'>) => card.values[0]?.text || '—'
 
-/**
- * What the fake vault answers with. Left out, it answers with one deck of two cards. A removed file is
- * gone after its first read, and a changing file changes at every attempt to write it.
- */
+/** What the fake vault answers with. Left out, it answers with one deck of two cards. A test changes them as it goes. */
 interface VaultAnswers {
-  error?: ErrorCode | 'changed'
+  error?: ErrorCode
   problems?: readonly DeckProblem[]
   bound?: number
-  isRemoved?: boolean
-  isChanging?: boolean
   cards?: readonly VaultCard[]
   sections?: readonly { name: string; preamble: string }[]
   isUnreachable?: boolean
-  wrote?: ErrorCode
+  wrote?: CardsFailure
   by?: string
   notScheduled?: ErrorCode
 }
+
+/** The card id the fake vault gives the card at a place. */
+export const getGivenCardId = (index: number): string => `given00000${index}`
+
+const makeCardWhole = (card: VaultCard, index: number): VaultCard => ({
+  ...card,
+  cardId: card.cardId || getGivenCardId(index),
+  heading: card.values[0]?.text.trim() ?? '',
+  cardModelPath: 'Animal.md',
+  values: card.values.map(({ field, text }) => ({ field, text: text.trimEnd() })),
+})
 
 const createVault = (answers: VaultAnswers) => {
   const content: string[] = []
   /** Each deck as written to the vault, to check what a card carries. */
   const wrote: Parameters<Cards['writeDeck']>[1][] = []
   const observed: (string | null)[] = []
-  let reads = 0
+  let version = 1
   let cards: readonly VaultCard[] = answers.cards ?? CARDS
+  let sections: readonly VaultSection[] = answers.sections ?? []
 
   const core: Cards = {
     cardModels: async () => ({
@@ -91,8 +105,6 @@ const createVault = (answers: VaultAnswers) => {
     createCardModel: async (title) => ({ ok: true, value: { path: `${title}.md` } }),
     renameField: async () => asValue({ decks: [], cards: 0, notWritten: [], at: '' }),
     readDeck: async (path) => {
-      reads += 1
-      if (answers.isRemoved && reads > 1) return asFailure({ code: 'notFound' as const, bound: 0 })
       if (answers.isUnreachable) throw new Error('out of reach')
       if (answers.error) {
         return asFailure({ code: answers.error, bound: answers.bound ?? 0 })
@@ -103,23 +115,22 @@ const createVault = (answers: VaultAnswers) => {
           title: 'Animals',
           preamble: '',
           cards,
-          sections: answers.sections ?? [],
+          sections,
           tail: '',
           problems: answers.problems ?? [],
         },
-        at: `read ${reads}`,
+        at: `version ${version}`,
       })
     },
     writeDeck: async (path, deck, presented) => {
       content.push(`${path} ${deck.cards.map(getCardName).join(', ') || '—'}`)
       wrote.push(deck)
       observed.push(presented)
-      if (answers.wrote) return asFailure({ code: answers.wrote, bound: 0 })
-      if (answers.isRemoved && presented !== null)
-        return asFailure({ code: 'notFound' as const, bound: 0 })
-      if (answers.isChanging) return asFailure({ code: 'changed' as const, bound: 0 })
-      cards = deck.cards
-      return asValue({ at: 'written' })
+      if (answers.wrote) return asFailure({ code: answers.wrote, bound: answers.bound ?? 0 })
+      version += 1
+      cards = deck.cards.map(makeCardWhole)
+      sections = deck.sections
+      return asValue({ at: `version ${version}` })
     },
     readCardModel: async () => asFailure('notFound' as const),
     writeCardModel: async () => asValue({ at: '' }),
@@ -185,19 +196,28 @@ const createVault = (answers: VaultAnswers) => {
     written: content,
     wrote: () => wrote,
     observed,
-    getReadCount: () => reads,
     /** The file written from somewhere else, which the next read answers with. */
     setCards: (next: readonly VaultCard[]) => {
+      version += 1
       cards = next
     },
   }
 }
 
-export const openDeck = async (answers: VaultAnswers = {}, path = 'Animals.md') => {
+/** A deck open in a tab whose file is not read yet. */
+export const openUnreadDeck = async (answers: VaultAnswers = {}, path = 'Animals.md') => {
   const one = createVault(answers)
   const { windowTabs, buffers, decks } = createDeckWindow(one.core, one.presets)
   const id = await windowTabs.openTab(DECK, path)
   await settle()
   const tab = windowTabs.getTabState<DeckTabState>(id) as DeckTabState
-  return { ...one, windowTabs, buffers, decks, id, tab }
+  return { ...one, windowTabs, buffers, buffer: buffers.getLast(), decks, id, tab }
+}
+
+/** A deck open in a tab that shows its file. */
+export const openDeck = async (answers: VaultAnswers = {}, path = 'Animals.md') => {
+  const one = await openUnreadDeck(answers, path)
+  await loadFile(one.buffer)
+  one.buffer.setState({ status: 'clean' })
+  return one
 }

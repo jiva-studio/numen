@@ -4,7 +4,7 @@
   "conflict.gone": "Saving paused: the file was removed from the vault. Your text is kept.",
   "conflict.makeAgain": "Recreate it",
   "conflict.take": "Use disk version",
-  "failure.notFound": "The file is not in the vault.",
+  "failure.missing": "The file is not in the vault.",
   "failure.notANote": "This file cannot be opened as text.",
   "failure.notText": "This file is not a text file.",
   "failure.tooLarge": "This file is too large for the editor.",
