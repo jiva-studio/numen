@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/shared/protocol"
 )
 
@@ -70,5 +71,16 @@ func TestHostSafeMode(t *testing.T) {
 	}
 	if len(activated) != 0 {
 		t.Fatalf("expected 0 activations in safe mode, got %d", len(activated))
+	}
+}
+
+func TestEnteringSafeModeStopsRunningPlugins(t *testing.T) {
+	host, exited := newRunningHost(t)
+
+	host.Management.Teardown.SetSafeMode(true)
+
+	waitForProcessExit(t, exited)
+	if state := supervisorOf(host.Management, "org.example.sample").GetState(); state != lifecycle.StateDormant {
+		t.Fatalf("expected StateDormant, got %v", state)
 	}
 }

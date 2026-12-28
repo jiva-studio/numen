@@ -51,10 +51,6 @@ func readError(err error) error {
 		return session.ErrNoIdentity
 	case errors.Is(err, sdk.ErrCannotOpen):
 		return session.ErrCannotOpen
-	case errors.Is(err, sdk.ErrNoPendingRestore):
-		return session.ErrNoPendingRestore
-	case errors.Is(err, sdk.ErrInvalidChain):
-		return session.ErrInvalidChain
 	case errors.Is(err, sdk.ErrKeyStore):
 		return session.ErrKeyStore
 	}
@@ -71,26 +67,6 @@ func (a *Account) SealData(ctx context.Context, dataContext, plain []byte) ([]by
 func (a *Account) OpenData(ctx context.Context, dataContext, sealed []byte) ([]byte, error) {
 	plain, err := a.client.OpenData(ctx, dataContext, sealed)
 	return plain, readError(err)
-}
-
-// GetPendingRestore returns the restore that waits for an account chain.
-func (a *Account) GetPendingRestore(ctx context.Context) (session.PendingRestore, error) {
-	pending, err := a.client.GetPendingRestore(ctx)
-	if err != nil {
-		return session.PendingRestore{}, readError(err)
-	}
-	return session.PendingRestore{IsPending: pending.IsPending, RootSignKey: pending.RootSignKey, DeviceSignKey: pending.DeviceSignKey}, nil
-}
-
-// SignAsRecovery signs the message with the recovery key of the pending restore.
-func (a *Account) SignAsRecovery(ctx context.Context, message []byte) ([]byte, error) {
-	signature, err := a.client.SignAsRecovery(ctx, message)
-	return signature, readError(err)
-}
-
-// CompleteRestore joins the restored identity to the chain, or keeps its own chain with none.
-func (a *Account) CompleteRestore(ctx context.Context, chain []byte) error {
-	return readError(a.client.CompleteRestore(ctx, chain))
 }
 
 // OpenBox opens what was sealed to the account box key of this device for this plugin and the context, or fails with

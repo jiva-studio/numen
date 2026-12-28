@@ -16,7 +16,13 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-const ocrPlugin = "md.numen.engines.ocr"
+const (
+	scansPlugin   = "org.example.scans"
+	scansManifest = `{"id": "org.example.scans", "name": "Scans", "version": "1.0.0", "protocol": 1, "targets": ["desktop.notes"],
+		"activationEvents": [{"event": "onFilesChanged:application/pdf", "when": "config.org.example.scans.recognizeAutomatically == true"}],
+		"settings": [{"key": "recognizeAutomatically", "type": "boolean", "title": "Recognize automatically", "default": false}],
+		"backend": {"entrypoint": "bin/scans"}}`
+)
 
 type launchRecorder struct {
 	mu       sync.Mutex
@@ -36,17 +42,13 @@ func (r *launchRecorder) listLaunchedPlugins() []string {
 	return slices.Clone(r.launched)
 }
 
-func openOCRInstallation(t *testing.T, settings string) (container.TestInstallation, *pluginhost.Host, *launchRecorder) {
+func openScansInstallation(t *testing.T, settings string) (container.TestInstallation, *pluginhost.Host, *launchRecorder) {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "plugins", "engines-ocr", "manifest.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, "engines-ocr"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, "scans"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, "engines-ocr", "manifest.json"), raw, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "scans", "manifest.json"), []byte(scansManifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(t.TempDir(), "numen.json")
@@ -72,9 +74,9 @@ func addPDF(t *testing.T, host *pluginhost.Host) error {
 	return host.Management.Events.GetEventBus().Flush(t.Context())
 }
 
-func TestTheStoredRecognizeAutomaticallyDecidesWhetherAPDFStartsOCR(t *testing.T) {
+func TestTheStoredRecognizeAutomaticallyDecidesWhetherAPDFStartsThePlugin(t *testing.T) {
 	t.Parallel()
-	cfg, host, recorder := openOCRInstallation(t, `{"`+ocrPlugin+`":{"recognizeAutomatically":false}}`)
+	cfg, host, recorder := openScansInstallation(t, `{"`+scansPlugin+`":{"recognizeAutomatically":false}}`)
 
 	if err := addPDF(t, host); err != nil {
 		t.Fatalf("a pdf added while Recognize automatically is off: %v", err)
@@ -83,12 +85,12 @@ func TestTheStoredRecognizeAutomaticallyDecidesWhetherAPDFStartsOCR(t *testing.T
 		t.Fatalf("started %v while Recognize automatically is off, want nothing", got)
 	}
 
-	if err := cfg.Preferences.ApplySetting(t.Context(), ocrPlugin, "recognizeAutomatically", true); err != nil {
+	if err := cfg.Preferences.ApplySetting(t.Context(), scansPlugin, "recognizeAutomatically", true); err != nil {
 		t.Fatal(err)
 	}
 	err := addPDF(t, host)
 
-	if got := recorder.listLaunchedPlugins(); !slices.Equal(got, []string{ocrPlugin}) {
-		t.Errorf("started %v after Recognize automatically was switched on (delivery: %v), want [%s]", got, err, ocrPlugin)
+	if got := recorder.listLaunchedPlugins(); !slices.Equal(got, []string{scansPlugin}) {
+		t.Errorf("started %v after Recognize automatically was switched on (delivery: %v), want [%s]", got, err, scansPlugin)
 	}
 }

@@ -52,8 +52,11 @@ func TestListNamedPaths_ReturnsEveryNoteOfTheName(t *testing.T) {
 	for name, q := range openSeededQueries(t) {
 		t.Run(name, func(t *testing.T) {
 			named, err := q.ListNamedPaths(t.Context(), vaultOne, "dup")
-			if err != nil || len(named) != 2 {
+			if err != nil || !slices.Equal(named, []string{"a/dup.md", "b/dup.md"}) {
 				t.Fatalf("ListNamedPaths(dup) = %v, %v", named, err)
+			}
+			if named, err := q.ListNamedPaths(t.Context(), vaultOne, "ghost"); err != nil || len(named) != 0 {
+				t.Fatalf("ListNamedPaths(ghost) = %v, %v", named, err)
 			}
 			if named, err := q.ListNamedPaths(t.Context(), unknownVault, "dup"); err != nil || len(named) != 0 {
 				t.Fatalf("ListNamedPaths(unknown) = %v, %v", named, err)
@@ -200,17 +203,29 @@ func TestGetHeadings_OrdersByLineWithLevels(t *testing.T) {
 	}
 }
 
-func TestGetOpeningNote_ReturnsANoteOfTheVault(t *testing.T) {
+func TestGetOpeningNote_ReturnsTheFirstNoteOfTheVault(t *testing.T) {
+	want := map[domain.VaultID]domain.NoteRef{
+		vaultOne: {Path: "alpha.md", Title: "Alpha Guide", ID: "note-alpha"},
+		vaultTwo: {Path: "other.md", Title: "Other Vault Note", ID: "note-other-vault"},
+	}
 	for name, q := range openSeededQueries(t) {
 		t.Run(name, func(t *testing.T) {
-			ref, found, err := q.GetOpeningNote(t.Context(), vaultOne)
-			if err != nil || !found || ref.Path == "" {
-				t.Fatalf("GetOpeningNote = %+v, %v, %v", ref, found, err)
+			for vault, first := range want {
+				ref, found, err := q.GetOpeningNote(t.Context(), vault)
+				if err != nil || !found || ref != first {
+					t.Fatalf("GetOpeningNote(%s) = %+v, %v, %v; want %+v", vault, ref, found, err, first)
+				}
 			}
 			if _, found, err := q.GetOpeningNote(t.Context(), unknownVault); err != nil || found {
 				t.Fatalf("GetOpeningNote(unknown) = %v, %v", found, err)
 			}
 		})
+	}
+}
+
+func TestGetOpeningNote_FindsNothingInAnEmptyVault(t *testing.T) {
+	if ref, found, err := note.NewQueries(openNoteDB(t)).GetOpeningNote(t.Context(), vaultOne); err != nil || found {
+		t.Errorf("GetOpeningNote = %+v, %v, %v", ref, found, err)
 	}
 }
 

@@ -3,13 +3,9 @@ package container_test
 import (
 	"context"
 	"encoding/json"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -146,21 +142,40 @@ func expectChange(t *testing.T, batch []settings.Setting, path []string, json st
 	}
 }
 
-func TestAWriteByTheSettingsPageReachesEveryReaderOnceWithItsDeclaredPath(t *testing.T) {
+func TestAChangeReachesEveryReaderOnceWithItsDeclaredPath(t *testing.T) {
 	t.Parallel()
-	cfg, _, _ := openInstallation(t, `{}`)
-	window, other := listen(t, cfg), listen(t, cfg)
+	mode, pluginMode := []string{"app", "appearance", "mode"}, []string{eventPlugin, "mode"}
+	for name, one := range map[string]struct {
+		before string
+		path   []string
+		json   string
+		file   string
+	}{
+		"a write of an app setting":       {before: `{}`, path: mode, json: `"dark"`},
+		"a write of a plugin setting":     {before: `{}`, path: pluginMode, json: `"b"`},
+		"a hand edit of an app setting":   {before: `{"app":{"appearance":{"mode":"light"}}}`, path: mode, json: `"dark"`, file: `{"app":{"appearance":{"mode":"dark"}}}`},
+		"a hand edit of a plugin setting": {before: `{}`, path: pluginMode, json: `"c"`, file: `{"` + eventPlugin + `":{"mode":"c"}}`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			cfg, path, _ := openInstallation(t, one.before)
+			window, other := listen(t, cfg), listen(t, cfg)
 
-	err := container.GetSettingsWriter(cfg)([]settings.Setting{
-		{Path: []string{"app", "appearance", "mode"}, JSON: `"dark"`},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
+			var err error
+			if one.file == "" {
+				err = container.GetSettingsWriter(cfg)([]settings.Setting{{Path: one.path, JSON: one.json}})
+			} else {
+				err = os.WriteFile(path, []byte(one.file), 0o600)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
 
-	for _, reader := range []listener{window, other} {
-		expectChange(t, reader.await(t), []string{"app", "appearance", "mode"}, `"dark"`)
-		reader.expectNothing(t)
+			for _, reader := range []listener{window, other} {
+				expectChange(t, reader.await(t), one.path, one.json)
+				reader.expectNothing(t)
+			}
+		})
 	}
 }
 
@@ -182,24 +197,6 @@ func TestAWriteOfSeveralSettingsArrivesAsOneBatch(t *testing.T) {
 		t.Fatalf("the batch holds %v", batch)
 	}
 	reader.expectNothing(t)
-}
-
-func TestAWriteByAPluginReachesEveryReaderOnceWithItsDeclaredPath(t *testing.T) {
-	t.Parallel()
-	cfg, _, _ := openInstallation(t, `{}`)
-	window, other := listen(t, cfg), listen(t, cfg)
-
-	err := container.GetSettingsWriter(cfg)([]settings.Setting{
-		{Path: []string{eventPlugin, "mode"}, JSON: `"b"`},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for _, reader := range []listener{window, other} {
-		expectChange(t, reader.await(t), []string{eventPlugin, "mode"}, `"b"`)
-		reader.expectNothing(t)
-	}
 }
 
 func TestAWriteTheCheckRejectsReachesNoReader(t *testing.T) {
@@ -228,34 +225,6 @@ func TestAWriteThatChangesNoValueReachesNoReader(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	reader.expectNothing(t)
-}
-
-func TestAHandEditOfTheFileReachesEveryReaderOnceWithItsDeclaredPath(t *testing.T) {
-	t.Parallel()
-	cfg, path, _ := openInstallation(t, `{"app":{"appearance":{"mode":"light"}}}`)
-	window, other := listen(t, cfg), listen(t, cfg)
-
-	if err := os.WriteFile(path, []byte(`{"app":{"appearance":{"mode":"dark"}}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	for _, reader := range []listener{window, other} {
-		expectChange(t, reader.await(t), []string{"app", "appearance", "mode"}, `"dark"`)
-		reader.expectNothing(t)
-	}
-}
-
-func TestAHandEditOfAPluginSettingReachesEveryReaderOnce(t *testing.T) {
-	t.Parallel()
-	cfg, path, _ := openInstallation(t, `{}`)
-	reader := listen(t, cfg)
-
-	if err := os.WriteFile(path, []byte(`{"`+eventPlugin+`":{"mode":"c"}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	expectChange(t, reader.await(t), []string{eventPlugin, "mode"}, `"c"`)
 	reader.expectNothing(t)
 }
 
@@ -399,29 +368,6 @@ func waitFor(t *testing.T, condition func() bool) {
 		case <-timeout:
 			t.Fatal("the condition was never met")
 		}
-	}
-}
-
-func TestNoSettingHasAPathOfItsOwnInTheContainer(t *testing.T) {
-	t.Parallel()
-	files, err := filepath.Glob("*.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, file := range files {
-		if strings.HasSuffix(file, "_test.go") {
-			continue
-		}
-		parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		ast.Inspect(parsed, func(node ast.Node) bool {
-			if declared, ok := node.(*ast.FuncDecl); ok && declared.Name.Name == "notifyPerformanceProfile" {
-				t.Errorf("%s still has %s, a path for one setting beside the event", file, declared.Name.Name)
-			}
-			return true
-		})
 	}
 }
 

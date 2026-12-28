@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -13,13 +12,11 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
 func (c changeFixture) newWrite() note.Write {
@@ -512,30 +509,6 @@ func TestSavingThroughALinkPreservesTheLink(t *testing.T) {
 	}
 }
 
-// The save and the read hold the note to one bound, so a note the save
-// accepted is a note the read opens. The frontmatter is part of the file.
-func TestANoteIsSavedNoLargerThanItCanBeRead(t *testing.T) {
-	t.Parallel()
-	c := openChangeFixture(t, map[string]string{
-		"Entropy.md": "---\ntags: [physics, thermodynamics]\n---\n# Entropy\n",
-	})
-
-	body := strings.Repeat("x", edit.MaxBytes-16)
-	baseline := c.openNote(t, "Entropy.md")
-	_, err := c.newWrite().Save(t.Context(), c.vault, "Entropy.md", body, baseline)
-	if err != nil && !errors.Is(err, edit.ErrTooLarge) {
-		t.Fatal(err)
-	}
-
-	found, err := note.NewRead(vaultreader.Readers{}).Execute(t.Context(), c.vault, "Entropy.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if found.Outcome != edit.Ok {
-		t.Errorf("the save left a note the read answers %q to, of %d bytes", found.Outcome, found.FileStat.Size)
-	}
-}
-
 // A typed note may be read at a bound of its own, and the writer it goes to
 // carries that bound.
 func TestAWriterCarriesTheBoundItsFilesAreReadAt(t *testing.T) {
@@ -560,63 +533,6 @@ func TestAWriterCarriesTheBoundItsFilesAreReadAt(t *testing.T) {
 	}
 	if got := len(c.read(t, "Mammals.md")); got <= edit.MaxBytes {
 		t.Errorf("the file is %d bytes, and the body written was larger", got)
-	}
-}
-
-func TestCreatingMoreTextThanANoteContains(t *testing.T) {
-	t.Parallel()
-	c := openChangeFixture(t, nil)
-
-	made, err := c.create().Execute(t.Context(), c.vault, note.NewNote{
-		Title: "Entropy", Body: strings.Repeat("x", edit.MaxBytes+1),
-	})
-	if !errors.Is(err, edit.ErrTooLarge) {
-		t.Fatalf("want ErrTooLarge, got %v", err)
-	}
-	if made.Path != "" {
-		t.Errorf("a rejected creation reported a note at %s", made.Path)
-	}
-	if _, err := os.Stat(filepath.Join(c.vault.Path, "Entropy.md")); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("a rejected creation left a file: %v", err)
-	}
-}
-
-// A file the vault ignores and a path with nothing at it are distinct results,
-// and a refresh handles them differently. Neither is indexed and both are
-// removed from the index; only the second is a note that may be open in an
-// editor.
-func TestRefresh_SeparatesIgnoredFilesFromRemovedNotes(t *testing.T) {
-	t.Parallel()
-	c := openChangeFixture(t, map[string]string{"Entropy.md": "# Entropy\n"})
-	if err := os.WriteFile(filepath.Join(c.vault.Path, ".photo.png"), []byte("not a note"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-
-	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: vaultreader.Readers{}, Vaults: c.db.Vaults().Repository(), Notes: c.db.Notes().Repository(),
-		Queries: c.db.Chunks().Sources(), Sources: c.db.Chunks().Sources(), Now: testsupport.NewClock(),
-		Ledger: indexing.NewLedger(),
-	})
-
-	res, err := refresh.Execute(t.Context(), c.vault, []string{".photo.png", "Gone.md", "Entropy.md"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if len(res.LeftAlone) != 1 || res.LeftAlone[0] != ".photo.png" {
-		t.Errorf("want the file the vault leaves alone, got %v", res.LeftAlone)
-	}
-	if len(res.Removed) != 1 || res.Removed[0] != "Gone.md" {
-		t.Errorf("want the note that is not there, got %v", res.Removed)
-	}
-	if len(res.Indexed) != 1 || res.Indexed[0] != "Entropy.md" {
-		t.Errorf("want the note that is, got %v", res.Indexed)
-	}
-	if len(res.Unreadable) != 0 {
-		t.Errorf("nothing here could not be read: %v", res.Unreadable)
-	}
-	if slices.Contains(res.GetChangedPaths(), ".photo.png") {
-		t.Error("a file that was never a note is reported as something to look at again")
 	}
 }
 

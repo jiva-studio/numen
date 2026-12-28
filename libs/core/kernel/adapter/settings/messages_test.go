@@ -12,7 +12,7 @@ func TestNonObjectJSONFileIsRejectedWithTheBytePosition(t *testing.T) {
 	t.Parallel()
 	for _, one := range []struct{ body, want string }{
 		{`null`, "numen.json: the file is not a JSON object"},
-		{`{"app":`, "invalid JSON at byte"},
+		{`{"app":`, "numen.json: invalid JSON at byte"},
 		{`[1]`, "a value has the wrong type at byte"},
 	} {
 		body, want := one.body, one.want

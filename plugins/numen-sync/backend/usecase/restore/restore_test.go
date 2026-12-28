@@ -1,320 +1,502 @@
-package restore_test
+package restore
 
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
-	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/restore"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
+	domainrestore "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/restore"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/ownstacktest"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
-	usecase "github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/restore"
 )
 
-const (
-	source = "Test"
-	target = "Copy"
-)
-
-type pair struct {
-	own    *ownstacktest.Stack
-	server *synctest.Server
-	a      *synctest.Computer
-	words  []string
-	clock  *synctest.Clock
+type fakeAccountChain struct {
+	raw       []byte
+	getErr    error
+	sendErr   error
+	sendCalls int
 }
 
-func newFirst(t *testing.T) *pair {
-	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	words := synctest.NewWords(t)
-	return &pair{server: server, a: synctest.NewFirstComputer(t, server, clock, source, words), words: words, clock: clock}
+func (c *fakeAccountChain) GetAccountChain(context.Context) ([]byte, error) {
+	if c.getErr != nil {
+		return nil, c.getErr
+	}
+	return c.raw, nil
 }
 
-func newOwnFirst(t *testing.T) *pair {
-	t.Helper()
-	own := ownstacktest.Get(t)
-	p := newFirst(t)
-	p.own = own
-	return p
+func (c *fakeAccountChain) SendAccountChain(context.Context) error {
+	c.sendCalls++
+	return c.sendErr
 }
 
-func readCache(t *testing.T, c *synctest.Computer) []*syncv1.CatalogEntry {
+type fakeAccountMirror struct {
+	journal     domainrestore.Journal
+	readErr     error
+	writeErr    error
+	writeCalls  int
+	lastJournal domainrestore.Journal
+}
+
+func (*fakeAccountMirror) ReadPin(context.Context, string) ([]byte, error) { return nil, nil }
+func (*fakeAccountMirror) WritePin(context.Context, string, []byte) error  { return nil }
+
+func (m *fakeAccountMirror) ReadJournal(_ context.Context, _ domainrestore.Kind) (domainrestore.Journal, error) {
+	if m.readErr != nil {
+		return domainrestore.Journal{}, m.readErr
+	}
+	return m.journal, nil
+}
+
+func (m *fakeAccountMirror) WriteJournal(_ context.Context, journal domainrestore.Journal) error {
+	m.writeCalls++
+	m.lastJournal = journal
+	if m.writeErr != nil {
+		return m.writeErr
+	}
+	m.journal = journal
+	return nil
+}
+
+type fakeAccountCatalog struct {
+	entries  []*vaultlink.CatalogEntry
+	getCalls int
+	getFn    func(call int) ([]*vaultlink.CatalogEntry, error)
+	replayFn func(call int, stored []byte) (bool, uint64, error)
+	replayed [][]byte
+	format   *fakeJournalFormat
+}
+
+func (c *fakeAccountCatalog) DecodeEntry(stored []byte) (*vaultlink.CatalogEntry, error) {
+	return c.format.DecodeEntry(stored)
+}
+
+func (c *fakeAccountCatalog) GetEntries(context.Context) ([]*vaultlink.CatalogEntry, error) {
+	c.getCalls++
+	if c.getFn != nil {
+		return c.getFn(c.getCalls)
+	}
+	return append([]*vaultlink.CatalogEntry(nil), c.entries...), nil
+}
+
+func (c *fakeAccountCatalog) ReplayEntry(_ context.Context, stored []byte) (bool, uint64, error) {
+	c.replayed = append(c.replayed, append([]byte(nil), stored...))
+	if c.replayFn != nil {
+		return c.replayFn(len(c.replayed), stored)
+	}
+	return true, uint64(len(c.replayed)), nil
+}
+
+type fakeJournalFormat struct {
+	encodeErr error
+	decodeErr error
+}
+
+type encodedCatalogEntry struct {
+	Version         uint64 `json:"version"`
+	PrevHash        []byte `json:"prevHash,omitempty"`
+	VaultID         []byte `json:"vaultId,omitempty"`
+	IsCreatingVault bool   `json:"isCreatingVault,omitempty"`
+	AuthorKey       []byte `json:"authorKey,omitempty"`
+	Signature       []byte `json:"signature,omitempty"`
+	EncryptedBody   []byte `json:"encryptedBody,omitempty"`
+	StoredBytes     []byte `json:"storedBytes,omitempty"`
+}
+
+func (f *fakeJournalFormat) EncodeEntry(entry *vaultlink.CatalogEntry) ([]byte, error) {
+	if f.encodeErr != nil {
+		return nil, f.encodeErr
+	}
+	raw, err := json.Marshal(encodedCatalogEntry{
+		Version:         entry.Version,
+		PrevHash:        entry.PrevHash,
+		VaultID:         entry.VaultID,
+		IsCreatingVault: entry.IsCreatingVault,
+		AuthorKey:       entry.AuthorKey,
+		Signature:       entry.Signature,
+		EncryptedBody:   entry.EncryptedBody,
+		StoredBytes:     entry.StoredBytes,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return raw, nil
+}
+
+func (f *fakeJournalFormat) DecodeEntry(stored []byte) (*vaultlink.CatalogEntry, error) {
+	if f.decodeErr != nil {
+		return nil, f.decodeErr
+	}
+	var wire encodedCatalogEntry
+	if err := json.Unmarshal(stored, &wire); err != nil {
+		return nil, err
+	}
+	return &vaultlink.CatalogEntry{
+		Version:         wire.Version,
+		PrevHash:        wire.PrevHash,
+		VaultID:         wire.VaultID,
+		IsCreatingVault: wire.IsCreatingVault,
+		AuthorKey:       wire.AuthorKey,
+		Signature:       wire.Signature,
+		EncryptedBody:   wire.EncryptedBody,
+		StoredBytes:     wire.StoredBytes,
+	}, nil
+}
+
+func (*fakeJournalFormat) CheckEntry(*vaultlink.CatalogEntry) error { return nil }
+
+func (*fakeJournalFormat) GetEntryID(entry *vaultlink.CatalogEntry) [32]byte {
+	return sha256.Sum256(fmt.Appendf(nil, "entry:%x:%x", getTestEntryMessage(entry), entry.Signature))
+}
+
+func (*fakeJournalFormat) GetEntryMessage(entry *vaultlink.CatalogEntry) []byte {
+	return getTestEntryMessage(entry)
+}
+
+func (*fakeJournalFormat) VerifySignature(key, signature, message []byte) bool {
+	return bytes.Equal(signature, signTestRevision(key, message))
+}
+
+func getTestEntryMessage(entry *vaultlink.CatalogEntry) []byte {
+	return fmt.Appendf(nil, "message:%d:%x:%x:%t:%x:%x", entry.Version, entry.PrevHash, entry.VaultID, entry.IsCreatingVault, entry.AuthorKey, entry.EncryptedBody)
+}
+
+type recoverFixture struct {
+	epochs    *fakeEpochs
+	mirror    *fakeAccountMirror
+	catalog   *fakeAccountCatalog
+	format    *fakeJournalFormat
+	chain     *fakeAccountChain
+	deviceKey []byte
+	uc        *RecoverAccount
+}
+
+func newRecoverFixture(t *testing.T) *recoverFixture {
 	t.Helper()
-	journal, err := c.State.ReadJournal(t.Context(), restore.KindCatalog)
+	chainBytes, deviceKey := newTestRestoreChain(t)
+	format := &fakeJournalFormat{}
+	f := &recoverFixture{
+		epochs:    &fakeEpochs{id: []byte("epoch-0001")},
+		mirror:    &fakeAccountMirror{},
+		format:    format,
+		catalog:   &fakeAccountCatalog{format: format},
+		chain:     &fakeAccountChain{raw: chainBytes},
+		deviceKey: deviceKey,
+	}
+	f.uc = NewRecoverAccount(AccountDeps{
+		Epochs:        f.epochs,
+		Mirror:        f.mirror,
+		Catalog:       f.catalog,
+		CatalogFormat: f.format,
+		Chain:         f.chain,
+		Identity:      &fakeIdentity{id: session.Identity{DeviceSignKey: deviceKey, Chain: chainBytes}},
+	})
+	return f
+}
+
+func newTestCatalogEntry(f *fakeJournalFormat, version uint64, authorKey []byte) *vaultlink.CatalogEntry {
+	entry := &vaultlink.CatalogEntry{
+		Version:   version,
+		VaultID:   makeTestID(byte(version & 0xff)),
+		AuthorKey: authorKey,
+	}
+	if version > 1 {
+		previous := f.GetEntryID(newTestCatalogEntry(f, version-1, authorKey))
+		entry.PrevHash = previous[:]
+	}
+	entry.Signature = signTestRevision(authorKey, f.GetEntryMessage(entry))
+	return entry
+}
+
+func encodeTestCatalogEntry(t *testing.T, f *fakeJournalFormat, version uint64, authorKey []byte) (*vaultlink.CatalogEntry, []byte) {
+	t.Helper()
+	entry := newTestCatalogEntry(f, version, authorKey)
+	raw, err := f.EncodeEntry(entry)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var entries []*syncv1.CatalogEntry
-	for _, raw := range journal.Entries {
-		entry, decodeErr := syncprotocol.DecodeCatalogEntry(raw)
-		if decodeErr != nil {
-			t.Fatal(decodeErr)
+	return entry, raw
+}
+
+func TestRecoverAccount_EpochsErrorStopsEarly(t *testing.T) {
+	f := newRecoverFixture(t)
+	wantErr := errors.New("epochs failed")
+	f.epochs.err = wantErr
+
+	err := f.uc.Execute(t.Context())
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("err = %v, want %v", err, wantErr)
+	}
+	if f.chain.sendCalls != 0 || f.catalog.getCalls != 0 {
+		t.Errorf("unexpected downstream calls: send=%d get=%d", f.chain.sendCalls, f.catalog.getCalls)
+	}
+}
+
+func TestRecoverAccount_NilEpochRequiresEmptyCatalog(t *testing.T) {
+	t.Run("non-empty catalog returns ErrEpochUntrusted", func(t *testing.T) {
+		f := newRecoverFixture(t)
+		f.epochs.id = nil
+		e1, _ := encodeTestCatalogEntry(t, f.format, 1, f.deviceKey)
+		f.catalog.entries = []*vaultlink.CatalogEntry{e1}
+
+		err := f.uc.Execute(t.Context())
+		if !errors.Is(err, ErrEpochUntrusted) || !strings.Contains(err.Error(), "the server announced no restore") {
+			t.Fatalf("err = %v, want ErrEpochUntrusted", err)
 		}
-		entries = append(entries, entry)
-	}
-	return entries
-}
-
-func TestCatalogCache_ContainsTheVerifiedEntriesInOrderAfterAConnectAndARename(t *testing.T) {
-	t.Parallel()
-	p := newFirst(t)
-	p.a.Connect(t, source)
-	if _, err := p.a.Vaults.RenameVault(t.Context(), source, "Work"); err != nil {
-		t.Fatal(err)
-	}
-	if err := p.a.Sync(t.Context(), source); err != nil {
-		t.Fatal(err)
-	}
-
-	cached := readCache(t, p.a)
-
-	server := p.a.ReadCatalog(t)
-	if len(cached) != 2 || len(server) != 2 {
-		t.Fatalf("cache holds %d entries, server %d, want 2 each", len(cached), len(server))
-	}
-	for i := range cached {
-		if !isSameEntry(t, cached[i], server[i]) {
-			t.Errorf("cached entry %d differs from the entry on the server", i)
+		if f.chain.sendCalls != 0 {
+			t.Errorf("sendCalls = %d, want 0", f.chain.sendCalls)
 		}
-	}
-}
+	})
 
-func TestRecoverVault_SendsNothingForAServerThatHasTheHeadsThisDeviceRecorded(t *testing.T) {
-	t.Parallel()
-	p := newFirst(t)
-	p.a.Connect(t, source)
-	p.a.WriteNote(source, "Shopping list.md", "milk")
-	if err := p.a.Sync(t.Context(), source); err != nil {
-		t.Fatal(err)
-	}
-	heads := p.a.ReadChanges(t, p.a.GetRemoteID(t, source))
+	t.Run("catalog get entries error", func(t *testing.T) {
+		f := newRecoverFixture(t)
+		f.epochs.id = nil
+		wantErr := errors.New("catalog list failed")
+		f.catalog.getFn = func(int) ([]*vaultlink.CatalogEntry, error) { return nil, wantErr }
 
-	if err := usecase.NewRecoverVault(p.a.RestoreDeps()).Execute(t.Context(), source); err != nil {
-		t.Fatal(err)
-	}
-
-	after := p.a.ReadChanges(t, p.a.GetRemoteID(t, source))
-	if len(after) != 1 || !bytes.Equal(after[0].GetRevId(), heads[0].GetRevId()) {
-		t.Errorf("heads after the recovery = %v, want %v unchanged", after, heads)
-	}
-}
-
-func isSameEntry(t *testing.T, a, b *syncv1.CatalogEntry) bool {
-	t.Helper()
-	left, err := syncprotocol.EncodeCatalogEntry(a)
-	if err != nil {
-		t.Fatal(err)
-	}
-	right, err := syncprotocol.EncodeCatalogEntry(b)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return bytes.Equal(left, right)
-}
-
-type renamingSender struct {
-	usecase.Sender
-	rename func()
-}
-
-func (r renamingSender) Send(ctx context.Context, target ports.RecoveryTarget, files []transfer.File) error {
-	r.rename()
-	return r.Sender.Send(ctx, target, files)
-}
-
-func (p *pair) restoreAndAnnounce(t *testing.T, kept ownstacktest.Snapshot) {
-	t.Helper()
-	p.own.RollBack(t, kept)
-	p.own.CreateRestoreEpoch(t)
-}
-
-func TestRecoverAccount_SendsTheCachedCatalogEntriesTheServerLost(t *testing.T) {
-	p := newOwnFirst(t)
-	kept := p.own.CreateSnapshot(t)
-	p.a.Connect(t, source)
-	p.restoreAndAnnounce(t, kept)
-
-	err := p.a.SyncDeps().Recovery.NewRecoverAccount().Execute(t.Context())
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	cached, server := readCache(t, p.a), p.a.ReadCatalog(t)
-	if len(server) != 1 || len(cached) != 1 || !isSameEntry(t, cached[0], server[0]) {
-		t.Errorf("server holds %d entries, want the one entry of the cache again", len(server))
-	}
-}
-
-func TestRecoverAccount_RefusesAnAnnouncementNoKnownRootVouchesForAndSendsNothing(t *testing.T) {
-	p := newOwnFirst(t)
-	kept := p.own.CreateSnapshot(t)
-	p.a.Connect(t, source)
-	p.restoreAndAnnounce(t, kept)
-	p.a.ClearRoots()
-
-	err := p.a.SyncDeps().Recovery.NewRecoverAccount().Execute(t.Context())
-
-	if !errors.Is(err, usecase.ErrEpochUntrusted) {
-		t.Errorf("Execute = %v, want ErrEpochUntrusted", err)
-	}
-	if got := len(p.a.ReadCatalog(t)); got != 0 {
-		t.Errorf("server holds %d catalog entries, want none sent", got)
-	}
-}
-
-func TestRecoverVault_KeepsAChangeOfTheLinkMadeWhileItRuns(t *testing.T) {
-	p := newOwnFirst(t)
-	p.a.Connect(t, source)
-	kept := p.own.CreateSnapshot(t)
-	p.a.WriteNote(source, "Shopping list.md", "milk")
-	if err := p.a.Sync(t.Context(), source); err != nil {
-		t.Fatal(err)
-	}
-	p.restoreAndAnnounce(t, kept)
-	deps := p.a.RestoreDeps()
-	deps.Send = renamingSender{Sender: deps.Send, rename: func() {
-		err := p.a.State.UpdateLink(t.Context(), source, func(link *vaultlink.Link) error {
-			link.CatalogName = "Renamed"
-			return nil
-		})
-		if err != nil {
-			t.Error(err)
+		err := f.uc.Execute(t.Context())
+		if !errors.Is(err, wantErr) {
+			t.Fatalf("err = %v, want %v", err, wantErr)
 		}
-	}}
-
-	if err := usecase.NewRecoverVault(deps).Execute(t.Context(), source); err != nil {
-		t.Fatal(err)
-	}
-
-	link := p.a.Link(t, source)
-	if link.CatalogName != "Renamed" || len(link.RestoreEpochID) == 0 {
-		t.Errorf("link = name %q epoch %x, want the name Renamed and the epoch id of the recovery", link.CatalogName, link.RestoreEpochID)
-	}
-}
-
-func TestRecoverVault_StoresTheEpochIdOfTheSignedAnnouncement(t *testing.T) {
-	p := newOwnFirst(t)
-	p.a.Connect(t, source)
-	announced := p.own.CreateRestoreEpoch(t)
-
-	if err := usecase.NewRecoverVault(p.a.RestoreDeps()).Execute(t.Context(), source); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := p.a.Link(t, source).RestoreEpochID; !bytes.Equal(got, announced) {
-		t.Errorf("epoch id of the link = %x, want %x of the announcement", got, announced)
-	}
-}
-
-const phoneVault = "Phone"
-
-func (p *pair) addPhone(t *testing.T) *synctest.Computer {
-	t.Helper()
-	phone := synctest.NewPhone(t, p.server, p.clock, phoneVault, p.words, p.a)
-	phone.ConnectExisting(t, phoneVault, p.a.Link(t, source).RemoteVaultID)
-	return phone
-}
-
-func (p *pair) writeAbsentFile(t *testing.T, phone *synctest.Computer, path string, size int) synctest.FileRow {
-	t.Helper()
-	p.a.WriteFileOfSize(source, path, size)
-	p.clock.Advance(time.Minute)
-	if err := p.a.Sync(t.Context(), source); err != nil {
-		t.Fatal(err)
-	}
-	if err := phone.Sync(t.Context(), phoneVault); err != nil {
-		t.Fatal(err)
-	}
-	if !phone.IsAbsent(t, phoneVault, path) {
-		t.Fatalf("the phone does not list %s as not downloaded", path)
-	}
-	row, isThere := phone.GetFileRow(t, phoneVault, path)
-	if !isThere {
-		t.Fatalf("the phone has no record of %s", path)
-	}
-	return row
-}
-
-func readFileID(t *testing.T, row synctest.FileRow) []byte {
-	t.Helper()
-	var id []byte
-	if err := json.Unmarshal(row.FileID, &id); err != nil {
-		t.Fatal(err)
-	}
-	return id
-}
-
-func readHead(t *testing.T, c *synctest.Computer, id domain.VaultID, fileID []byte) (*syncv1.StoredRevision, bool) {
-	t.Helper()
-	for _, head := range c.ReadChanges(t, c.GetRemoteID(t, id)) {
-		if bytes.Equal(head.GetRevision().GetFileId(), fileID) {
-			return head, true
+		if f.chain.sendCalls != 0 {
+			t.Errorf("sendCalls = %d, want 0", f.chain.sendCalls)
 		}
-	}
-	return nil, false
-}
+	})
 
-func readSharedHead(t *testing.T, c *synctest.Computer, path string) *syncv1.StoredRevision {
-	t.Helper()
-	row, isThere := c.GetFileRow(t, source, path)
-	if !isThere {
-		t.Fatalf("no record of %s", path)
-	}
-	head, isThere := readHead(t, c, source, readFileID(t, row))
-	if !isThere {
-		t.Fatalf("server holds no head of %s", path)
-	}
-	return head
-}
+	t.Run("empty catalog proceeds to send chain and replay", func(t *testing.T) {
+		f := newRecoverFixture(t)
+		f.epochs.id = nil
+		_, raw1 := encodeTestCatalogEntry(t, f.format, 1, f.deviceKey)
+		f.mirror.journal = domainrestore.Journal{Kind: domainrestore.KindCatalog, Entries: [][]byte{raw1}}
 
-func TestRecoverVault_SendsANoteOfASharedFolderWithTheShareRoot(t *testing.T) {
-	t.Parallel()
-	p := newFirst(t)
-	p.a.Connect(t, source)
-	p.a.WriteNote(source, "Food/Soup.md", "carrots")
-	syncVault(t, p.a, source)
-	if err := p.a.CreateShare(t.Context(), source, "Food"); err != nil {
-		t.Fatal(err)
-	}
-	p.a.WriteNote(source, "Food/Bread.md", "flour")
-	syncVault(t, p.a, source)
-	before := readSharedHead(t, p.a, "Food/Bread.md")
-	if len(before.GetRevision().GetShareRootId()) != 16 {
-		t.Fatalf("the head of Food/Bread.md has share root %x before the recovery, want the share", before.GetRevision().GetShareRootId())
-	}
-	records, err := p.a.State.ReadRecords(t.Context(), source)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i := range records {
-		if records[i].Path == "Food/Bread.md" {
-			records[i].HeadRev, records[i].Version = []byte("a head the server lost"), records[i].Version+1
+		if err := f.uc.Execute(t.Context()); err != nil {
+			t.Fatalf("Execute err = %v", err)
 		}
-	}
-	if err := p.a.State.WriteRecords(t.Context(), source, records); err != nil {
-		t.Fatal(err)
-	}
+		if f.chain.sendCalls != 1 {
+			t.Errorf("sendCalls = %d, want 1", f.chain.sendCalls)
+		}
+		if len(f.catalog.replayed) != 1 || !bytes.Equal(f.catalog.replayed[0], raw1) {
+			t.Errorf("replayed = %d entries, want [raw1]", len(f.catalog.replayed))
+		}
+	})
+}
 
-	if err := usecase.NewRecoverVault(p.a.RestoreDeps()).Execute(t.Context(), source); err != nil {
-		t.Fatal(err)
-	}
+func TestRecoverAccount_SendAccountChainError(t *testing.T) {
+	f := newRecoverFixture(t)
+	wantErr := errors.New("send chain failed")
+	f.chain.sendErr = wantErr
 
-	after := readSharedHead(t, p.a, "Food/Bread.md")
-	if bytes.Equal(after.GetRevId(), before.GetRevId()) {
-		t.Fatal("the recovery did not send Food/Bread.md again")
+	err := f.uc.Execute(t.Context())
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("err = %v, want %v", err, wantErr)
 	}
-	if got, want := after.GetRevision().GetShareRootId(), before.GetRevision().GetShareRootId(); !bytes.Equal(got, want) {
-		t.Errorf("the recovered head of Food/Bread.md has share root %x, want %x of the share of Food", got, want)
-	}
+}
+
+func TestRecoverAccount_JournalReadAndEmptyCache(t *testing.T) {
+	t.Run("read journal error", func(t *testing.T) {
+		f := newRecoverFixture(t)
+		wantErr := errors.New("mirror read failed")
+		f.mirror.readErr = wantErr
+
+		err := f.uc.Execute(t.Context())
+		if !errors.Is(err, wantErr) {
+			t.Fatalf("err = %v, want %v", err, wantErr)
+		}
+	})
+
+	t.Run("empty journal skips replay", func(t *testing.T) {
+		f := newRecoverFixture(t)
+		f.mirror.journal = domainrestore.Journal{Kind: domainrestore.KindCatalog, Entries: nil}
+
+		if err := f.uc.Execute(t.Context()); err != nil {
+			t.Fatalf("Execute err = %v", err)
+		}
+		if f.chain.sendCalls != 1 || len(f.catalog.replayed) != 0 {
+			t.Errorf("sendCalls=%d replayed=%d", f.chain.sendCalls, len(f.catalog.replayed))
+		}
+	})
+}
+
+func TestRecoverAccount_CheckAuthorsAndDropForeign(t *testing.T) {
+	t.Run("get account chain error does not drop journal", func(t *testing.T) {
+		f := newRecoverFixture(t)
+		_, raw1 := encodeTestCatalogEntry(t, f.format, 1, f.deviceKey)
+		f.mirror.journal = domainrestore.Journal{Kind: domainrestore.KindCatalog, Entries: [][]byte{raw1}}
+		wantErr := errors.New("chain read failed")
+		f.chain.getErr = wantErr
+
+		err := f.uc.Execute(t.Context())
+		if !errors.Is(err, wantErr) {
+			t.Fatalf("err = %v, want %v", err, wantErr)
+		}
+		if f.mirror.writeCalls != 0 {
+			t.Errorf("writeCalls = %d, want 0", f.mirror.writeCalls)
+		}
+	})
+
+	t.Run("corrupt account chain does not drop journal", func(t *testing.T) {
+		f := newRecoverFixture(t)
+		_, raw1 := encodeTestCatalogEntry(t, f.format, 1, f.deviceKey)
+		f.mirror.journal = domainrestore.Journal{Kind: domainrestore.KindCatalog, Entries: [][]byte{raw1}}
+		f.chain.raw = []byte("corrupt-chain")
+
+		err := f.uc.Execute(t.Context())
+		if err == nil || !strings.Contains(err.Error(), "read the chain of the server") {
+			t.Fatalf("err = %v, want chain parse error", err)
+		}
+		if f.mirror.writeCalls != 0 {
+			t.Errorf("writeCalls = %d, want 0", f.mirror.writeCalls)
+		}
+	})
+
+	t.Run("decode entry error does not drop journal", func(t *testing.T) {
+		f := newRecoverFixture(t)
+		f.mirror.journal = domainrestore.Journal{Kind: domainrestore.KindCatalog, Entries: [][]byte{[]byte("raw")}}
+		wantErr := errors.New("decode failed")
+		f.format.decodeErr = wantErr
+
+		err := f.uc.Execute(t.Context())
+		if !errors.Is(err, wantErr) {
+			t.Fatalf("err = %v, want %v", err, wantErr)
+		}
+		if f.mirror.writeCalls != 0 {
+			t.Errorf("writeCalls = %d, want 0", f.mirror.writeCalls)
+		}
+	})
+
+	t.Run("foreign author drops journal and returns ErrForeignJournal", func(t *testing.T) {
+		f := newRecoverFixture(t)
+		_, otherDevice := newTestRestoreChain(t)
+		_, raw1 := encodeTestCatalogEntry(t, f.format, 1, otherDevice)
+		f.mirror.journal = domainrestore.Journal{Kind: domainrestore.KindCatalog, Entries: [][]byte{raw1}}
+
+		err := f.uc.Execute(t.Context())
+		if !errors.Is(err, ErrForeignJournal) {
+			t.Fatalf("err = %v, want ErrForeignJournal", err)
+		}
+		if f.mirror.writeCalls != 1 || f.mirror.lastJournal.Kind != domainrestore.KindCatalog || len(f.mirror.lastJournal.Entries) != 0 {
+			t.Errorf("mirror drop mismatch: calls=%d journal=%+v", f.mirror.writeCalls, f.mirror.lastJournal)
+		}
+		if len(f.catalog.replayed) != 0 {
+			t.Errorf("replayed = %d, want 0", len(f.catalog.replayed))
+		}
+	})
+
+	t.Run("foreign author write journal error is returned", func(t *testing.T) {
+		f := newRecoverFixture(t)
+		_, otherDevice := newTestRestoreChain(t)
+		_, raw1 := encodeTestCatalogEntry(t, f.format, 1, otherDevice)
+		f.mirror.journal = domainrestore.Journal{Kind: domainrestore.KindCatalog, Entries: [][]byte{raw1}}
+		wantErr := errors.New("mirror write failed")
+		f.mirror.writeErr = wantErr
+
+		err := f.uc.Execute(t.Context())
+		if !errors.Is(err, wantErr) {
+			t.Fatalf("err = %v, want %v", err, wantErr)
+		}
+	})
+}
+
+func TestRecoverAccount_ReplayPaths(t *testing.T) {
+	t.Run("replays missing suffix in order", func(t *testing.T) {
+		f := newRecoverFixture(t)
+		e1, raw1 := encodeTestCatalogEntry(t, f.format, 1, f.deviceKey)
+		_, raw2 := encodeTestCatalogEntry(t, f.format, 2, f.deviceKey)
+		_, raw3 := encodeTestCatalogEntry(t, f.format, 3, f.deviceKey)
+		f.catalog.entries = []*vaultlink.CatalogEntry{e1}
+		f.mirror.journal = domainrestore.Journal{Kind: domainrestore.KindCatalog, Entries: [][]byte{raw1, raw2, raw3}}
+
+		if err := f.uc.Execute(t.Context()); err != nil {
+			t.Fatalf("Execute err = %v", err)
+		}
+		if len(f.catalog.replayed) != 2 || !bytes.Equal(f.catalog.replayed[0], raw2) || !bytes.Equal(f.catalog.replayed[1], raw3) {
+			t.Fatalf("replayed mismatch: got %d entries", len(f.catalog.replayed))
+		}
+	})
+
+	t.Run("server equal to cache replays nothing", func(t *testing.T) {
+		f := newRecoverFixture(t)
+		e1, raw1 := encodeTestCatalogEntry(t, f.format, 1, f.deviceKey)
+		f.catalog.entries = []*vaultlink.CatalogEntry{e1}
+		f.mirror.journal = domainrestore.Journal{Kind: domainrestore.KindCatalog, Entries: [][]byte{raw1}}
+
+		if err := f.uc.Execute(t.Context()); err != nil {
+			t.Fatalf("Execute err = %v", err)
+		}
+		if len(f.catalog.replayed) != 0 {
+			t.Errorf("replayed = %d, want 0", len(f.catalog.replayed))
+		}
+	})
+
+	t.Run("diverged server log returns ErrDiverged", func(t *testing.T) {
+		f := newRecoverFixture(t)
+		eServer := &vaultlink.CatalogEntry{Version: 1, VaultID: makeTestID(0x91), AuthorKey: f.deviceKey}
+		_, rawCache := encodeTestCatalogEntry(t, f.format, 1, f.deviceKey)
+		f.catalog.entries = []*vaultlink.CatalogEntry{eServer}
+		f.mirror.journal = domainrestore.Journal{Kind: domainrestore.KindCatalog, Entries: [][]byte{rawCache}}
+
+		err := f.uc.Execute(t.Context())
+		if !errors.Is(err, ErrDiverged) {
+			t.Fatalf("err = %v, want ErrDiverged", err)
+		}
+		if len(f.catalog.replayed) != 0 {
+			t.Errorf("replayed = %d, want 0", len(f.catalog.replayed))
+		}
+	})
+
+	t.Run("catalog get entries error during replay", func(t *testing.T) {
+		f := newRecoverFixture(t)
+		_, raw1 := encodeTestCatalogEntry(t, f.format, 1, f.deviceKey)
+		f.mirror.journal = domainrestore.Journal{Kind: domainrestore.KindCatalog, Entries: [][]byte{raw1}}
+		wantErr := errors.New("replay get failed")
+		f.catalog.getFn = func(int) ([]*vaultlink.CatalogEntry, error) { return nil, wantErr }
+
+		err := f.uc.Execute(t.Context())
+		if !errors.Is(err, wantErr) {
+			t.Fatalf("err = %v, want %v", err, wantErr)
+		}
+	})
+
+	t.Run("encode server entry error", func(t *testing.T) {
+		f := newRecoverFixture(t)
+		e1, raw1 := encodeTestCatalogEntry(t, f.format, 1, f.deviceKey)
+		f.catalog.entries = []*vaultlink.CatalogEntry{e1}
+		f.mirror.journal = domainrestore.Journal{Kind: domainrestore.KindCatalog, Entries: [][]byte{raw1}}
+		wantErr := errors.New("encode failed")
+		f.format.encodeErr = wantErr
+
+		err := f.uc.Execute(t.Context())
+		if !errors.Is(err, wantErr) {
+			t.Fatalf("err = %v, want %v", err, wantErr)
+		}
+	})
+
+	t.Run("replay entry error", func(t *testing.T) {
+		f := newRecoverFixture(t)
+		_, raw1 := encodeTestCatalogEntry(t, f.format, 1, f.deviceKey)
+		f.mirror.journal = domainrestore.Journal{Kind: domainrestore.KindCatalog, Entries: [][]byte{raw1}}
+		wantErr := errors.New("replay rpc failed")
+		f.catalog.replayFn = func(int, []byte) (bool, uint64, error) { return false, 0, wantErr }
+
+		err := f.uc.Execute(t.Context())
+		if !errors.Is(err, wantErr) {
+			t.Fatalf("err = %v, want %v", err, wantErr)
+		}
+	})
+
+	t.Run("replay entry not committed returns ErrDiverged with version", func(t *testing.T) {
+		f := newRecoverFixture(t)
+		_, raw1 := encodeTestCatalogEntry(t, f.format, 1, f.deviceKey)
+		f.mirror.journal = domainrestore.Journal{Kind: domainrestore.KindCatalog, Entries: [][]byte{raw1}}
+		f.catalog.replayFn = func(int, []byte) (bool, uint64, error) { return false, 7, nil }
+
+		err := f.uc.Execute(t.Context())
+		if !errors.Is(err, ErrDiverged) || !strings.Contains(err.Error(), "entry 7") {
+			t.Fatalf("err = %v, want ErrDiverged mentioning entry 7", err)
+		}
+	})
 }

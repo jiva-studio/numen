@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -381,4 +382,200 @@ func (g *flightGroup) isRunning(key string) bool {
 	defer g.mu.Unlock()
 	_, ok := g.flights[key]
 	return ok
+}
+
+func TestNewFileProvisionerDefaultsAndOverrides(t *testing.T) {
+	t.Setenv("NUMEN_TEST_ENV_KEY", "from-process-env")
+
+	p := NewFileProvisioner(Config{})
+	if p.cfg.Client == nil {
+		t.Fatal("default Client is nil")
+	}
+	if p.cfg.Discovery.dirs == nil && p.cfg.Discovery.runLdconfig == nil {
+		t.Fatal("default Discovery was not initialized")
+	}
+	if p.cfg.Backoff.attempts <= 0 {
+		t.Fatalf("default Backoff.attempts = %d, want > 0", p.cfg.Backoff.attempts)
+	}
+	if p.cfg.GetEnv == nil || p.cfg.GetEnv("NUMEN_TEST_ENV_KEY") != "from-process-env" {
+		t.Fatal("default GetEnv did not read process environment")
+	}
+
+	// Custom Backoff{attempts: 1} is preserved.
+	p1 := NewFileProvisioner(Config{Backoff: backoff{attempts: 1}})
+	if p1.cfg.Backoff.attempts != 1 {
+		t.Fatalf("Backoff.attempts = %d, want 1", p1.cfg.Backoff.attempts)
+	}
+
+	// Custom Discovery with empty dirs slice is preserved.
+	p2 := NewFileProvisioner(Config{Discovery: discovery{dirs: []string{}}})
+	if len(p2.cfg.Discovery.dirs) != 0 || p2.cfg.Discovery.runLdconfig != nil {
+		t.Fatalf("custom empty Discovery was overwritten: %+v", p2.cfg.Discovery)
+	}
+
+	// Custom Discovery with only runLdconfig is preserved.
+	called := false
+	p3 := NewFileProvisioner(Config{Discovery: discovery{runLdconfig: func() []byte {
+		called = true
+		return nil
+	}}})
+	if p3.cfg.Discovery.dirs != nil {
+		t.Fatalf("custom runLdconfig Discovery had dirs overwritten: %v", p3.cfg.Discovery.dirs)
+	}
+	if out := p3.cfg.Discovery.runLdconfig(); out != nil || !called {
+		t.Fatalf("custom runLdconfig was not preserved: called=%v out=%v", called, out)
+	}
+}
+
+func TestFileProvisionerCanProvision(t *testing.T) {
+	p := newTestProvisioner(t, true)
+	cases := []struct {
+		name string
+		req  manifest.DependencyRequirement
+		want bool
+	}{
+		{
+			name: "source URL only",
+			req:  manifest.DependencyRequirement{Kind: manifest.DependencyKindDataset, SourceURL: "https://example.invalid/a"},
+			want: true,
+		},
+		{
+			name: "source URLs only",
+			req:  manifest.DependencyRequirement{Kind: manifest.DependencyKindDataset, SourceURLs: []string{"https://example.invalid/a"}},
+			want: true,
+		},
+		{
+			name: "platform sources only",
+			req:  manifest.DependencyRequirement{Kind: manifest.DependencyKindDataset, Sources: []manifest.DependencySource{{SourceURL: "https://example.invalid/a"}}},
+			want: true,
+		},
+		{
+			name: "binary kind without URL",
+			req:  manifest.DependencyRequirement{Kind: manifest.DependencyKindBinary},
+			want: true,
+		},
+		{
+			name: "runtime kind without URL",
+			req:  manifest.DependencyRequirement{Kind: manifest.DependencyKindRuntime},
+			want: true,
+		},
+		{
+			name: "model kind without URL",
+			req:  manifest.DependencyRequirement{Kind: manifest.DependencyKindModel},
+			want: false,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := p.CanProvision(tc.req); got != tc.want {
+				t.Fatalf("CanProvision(%+v) = %v, want %v", tc.req, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestFileProvisionerDirAndLockErrors(t *testing.T) {
+	req := manifest.DependencyRequirement{
+		ID:             "tool",
+		Kind:           manifest.DependencyKindModel,
+		Version:        "1",
+		SourceURL:      "https://example.invalid/tool.bin",
+		ChecksumSHA256: sumOf([]byte("x")),
+	}
+
+	t.Run("empty Dir returns ErrNoFolder from Provision and Resolve", func(t *testing.T) {
+		p := NewFileProvisioner(Config{Discovery: discovery{dirs: []string{}}})
+		if _, err := p.Provision(t.Context(), req, nil); !errors.Is(err, ErrNoFolder) {
+			t.Fatalf("Provision err = %v, want ErrNoFolder", err)
+		}
+		if _, _, err := p.Resolve(req); !errors.Is(err, ErrNoFolder) {
+			t.Fatalf("Resolve err = %v, want ErrNoFolder", err)
+		}
+	})
+
+	t.Run("MkdirAll failure propagates from Provision", func(t *testing.T) {
+		blocker := filepath.Join(t.TempDir(), "not-a-dir")
+		if err := os.WriteFile(blocker, []byte("file"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		p := NewFileProvisioner(Config{Dir: blocker, Discovery: discovery{dirs: []string{}}})
+		if _, err := p.Provision(t.Context(), req, nil); err == nil {
+			t.Fatal("expected MkdirAll error when Dir is a file")
+		}
+	})
+
+	t.Run("lockFile failure propagates when lock is held and context is canceled", func(t *testing.T) {
+		p := newTestProvisioner(t, true)
+		dir, err := p.getDir(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		release, err := lockFile(t.Context(), dir+".lock")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if err := release(); err != nil {
+				t.Error(err)
+			}
+		}()
+
+		canceled, cancel := context.WithCancel(t.Context())
+		cancel()
+		if _, err := p.Provision(canceled, req, nil); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Provision err = %v, want context.Canceled", err)
+		}
+	})
+}
+
+func TestFileProvisionerBinaryChmodAndDirPermissions(t *testing.T) {
+	data := []byte("#!/bin/sh\necho hi\n")
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if _, err := w.Write(data); err != nil {
+			t.Error(err)
+		}
+	}))
+	defer server.Close()
+
+	p := newTestProvisioner(t, false)
+	p.cfg.Client = server.Client()
+	req := manifest.DependencyRequirement{
+		ID:             "mybin",
+		Kind:           manifest.DependencyKindBinary,
+		Version:        "1",
+		SourceURL:      server.URL + "/mybin",
+		ChecksumSHA256: sumOf(data),
+	}
+
+	resolved, err := p.Provision(t.Context(), req, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != windowsOS {
+		controlDir := filepath.Join(t.TempDir(), "control")
+		if err := os.MkdirAll(controlDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		controlInfo, err := os.Stat(controlDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dirInfo, err := os.Stat(resolved.RootPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if dirInfo.Mode().Perm() != controlInfo.Mode().Perm() {
+			t.Fatalf("dependency dir mode = %o, want %o", dirInfo.Mode().Perm(), controlInfo.Mode().Perm())
+		}
+		binInfo, err := os.Stat(resolved.PrimaryPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if binInfo.Mode().Perm() != 0o755 {
+			t.Fatalf("binary mode = %o, want 0755", binInfo.Mode().Perm())
+		}
+	}
 }

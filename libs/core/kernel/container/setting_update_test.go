@@ -11,7 +11,3 @@ import (
 func updateSetting(ctx context.Context, host *pluginhost.Host, pluginID, key string, value any) error {
 	return container.AdaptTestPlugins(host.Management, host.Supervision).Preferences.ApplySetting(ctx, pluginID, key, value)
 }
-
-func setEnabled(ctx context.Context, host *pluginhost.Host, pluginID string, enabled bool) error {
-	return updateSetting(ctx, host, pluginID, "enabled", enabled)
-}

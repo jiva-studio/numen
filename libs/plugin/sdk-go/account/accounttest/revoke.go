@@ -3,176 +3,176 @@ package accounttest
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"errors"
-	"maps"
 	"slices"
+	"time"
 
 	"connectrpc.com/connect"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
-var errNoRevoke = errors.New("no revoke is pending")
+// fakeRevoke is the revoke the host waits to publish: the identity before it, so the plugin can have it signed again with boundaries, and
+// the identity after it, which the host takes once the server accepted the revoke or at once when the revoke is applied.
+type fakeRevoke struct {
+	before     fakeIdentity
+	after      fakeIdentity
+	isApplied  bool
+	device     []byte
+	at         time.Time
+	isAnswered bool
+}
 
-// SetRevokeAnswerers names the enabled plugins with the permission identity:revoke, which a pending revoke waits for: the plugin
-// of the fake among them owes its answer, and the others answer through AnswerRevoke. Without any a revoke is ready at once.
+// SetRevokeAnswerers names the enabled plugins with the permission identity:revoke. With the plugin of the fake among them a
+// pending revoke waits for its answer. Without it a revoke is ready at once.
 func (f *Fake) SetRevokeAnswerers(pluginIDs ...string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.revokeAnswerers = slices.Clone(pluginIDs)
 }
 
-// AnswerRevoke answers the pending revoke as another plugin does: with the boundaries of the logs it keeps, or with a decline.
-func (f *Fake) AnswerRevoke(pluginID string, boundaries []identity.LogPosition, isDeclined bool) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.link == nil || f.link.revoke == nil {
-		return errNoRevoke
-	}
-	return f.answerRevokeLocked(pluginID, fakeAnswer{boundaries: slices.Clone(boundaries), isDeclined: isDeclined})
-}
-
-// ReadRevokeProgress returns how far the pending revoke went at the server, as the plugin told the host: held before signed out,
-// and 0 for none or no revoke.
-func (f *Fake) ReadRevokeProgress() account.RevokeProgress {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.link == nil || f.link.revoke == nil {
-		return 0
-	}
-	switch pending := f.link.revoke; {
-	case pending.isHeld:
-		return account.RevokeHeld
-	case pending.isSignedOut:
-		return account.RevokeSignedOut
-	}
-	return 0
-}
-
-// IsRevokePending reports whether a revoke waits for the plugin to publish it.
-func (f *Fake) IsRevokePending() bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.link != nil && f.link.revoke != nil && f.link.pending != nil
-}
-
-// GetRevokeFailure returns the reason the plugin gave for a failed revoke of the device, empty for none.
-func (f *Fake) GetRevokeFailure(device []byte) string {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.revokeFailures[string(device)]
-}
-
-// GetStaleChainLength returns the length the plugin reported with PutChainStale, until a call of AdoptChain.
-func (f *Fake) GetStaleChainLength() uint32 {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.staleLength
-}
-
-// SetStaleChainLength makes the host hold the length of a longer chain of the server, as another plugin reporting it does.
-func (f *Fake) SetStaleChainLength(length uint32) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.staleLength = length
-}
-
-func (f *Fake) answerRevokeLocked(pluginID string, answer fakeAnswer) error {
-	pending := f.link.revoke
-	answers := maps.Clone(pending.answers)
-	answers[pluginID] = answer
-	if err := pending.sign(mergeBoundaries(answers)); err != nil {
+// AdvanceEpoch makes the host revoke a device that never signed in: the chain of the host grows by that
+// device and its revoke, and the account keys of the host are the new ones at once. The server is not notified of it
+// until the plugin publishes the chain.
+func (f *Fake) AdvanceEpoch() error {
+	stranger, err := identity.NewDeviceKey(rand.Reader)
+	if err != nil {
 		return err
 	}
-	pending.answers = answers
-	pending.isHeld = pending.isHeld && answer.isDeclined
-	f.putRevokeLocked()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.record == nil {
+		return errors.New("the host has no identity")
+	}
+	now := f.now()
+	added, err := f.record.Chain.AppendDevice(f.record.root, stranger.Public(), "Stranger", now)
+	if err != nil {
+		return err
+	}
+	f.record.Chain = added
+	return f.revokeLocked(stranger.Public().Sign, now, true)
+}
+
+// RevokeDevice makes the host revoke the device with the signing key, which its chain lists since the plugin adopted the chain of
+// the server. The revoke waits for the plugin to publish it: the chain and the keys of the host change once the
+// plugin reports the server accepted it.
+func (f *Fake) RevokeDevice(deviceSignKey []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.record == nil {
+		return errors.New("the host has no identity")
+	}
+	return f.revokeLocked(deviceSignKey, f.now(), false)
+}
+
+func (f *Fake) revokeLocked(deviceSignKey []byte, now time.Time, isApplied bool) error {
+	pending := &fakeRevoke{before: *f.record, after: fakeIdentity{}, device: bytes.Clone(deviceSignKey), at: now, isApplied: isApplied, isAnswered: false}
+	if err := pending.sign(nil); err != nil {
+		return err
+	}
+	f.setRevokeLocked(pending)
 	return nil
 }
 
-func (r *fakeRevoke) isAnsweredBy(required []string) bool {
-	for _, pluginID := range required {
-		if _, isAnswered := r.answers[pluginID]; !isAnswered {
-			return false
-		}
+func (f *Fake) setRevokeLocked(pending *fakeRevoke) {
+	if pending.isApplied {
+		*f.record = pending.after
 	}
-	return true
+	f.revoke = pending
 }
 
-func (r *fakeRevoke) isBounded() bool {
-	for _, answer := range r.answers {
-		if !answer.isDeclined {
-			return true
-		}
+func (r *fakeRevoke) sign(boundaries []identity.LogPosition) error {
+	before := r.before
+	revoked, keys, err := before.Chain.RevokeDevice(before.Device, before.keys, r.device, boundaries, rand.Reader, r.at)
+	if err != nil {
+		return err
 	}
-	return false
+	wrapped, ok := revoked.GetKeyHistory().GetWrappedFor(before.Device.SignerKey())
+	if !ok {
+		return errors.New("the revoke holds no keys for the host")
+	}
+	r.after = before
+	r.after.Wrapped, r.after.Chain, r.after.keys = wrapped, revoked, keys
+	return nil
 }
 
-func (r *fakeRevoke) getProgressCode() v1.RevokeProgress {
-	switch {
-	case r.isHeld:
-		return v1.RevokeProgress_REVOKE_PROGRESS_HELD
-	case r.isSignedOut:
-		return v1.RevokeProgress_REVOKE_PROGRESS_SIGNED_OUT
-	}
-	return v1.RevokeProgress_REVOKE_PROGRESS_UNSPECIFIED
-}
-
-func mergeBoundaries(answers map[string]fakeAnswer) []identity.LogPosition {
-	byLog := make(map[string]identity.LogPosition)
-	for _, answer := range answers {
-		for _, boundary := range answer.boundaries {
-			if known, isKnown := byLog[string(boundary.Log)]; !isKnown || boundary.Version > known.Version {
-				byLog[string(boundary.Log)] = boundary
-			}
-		}
-	}
-	merged := slices.Collect(maps.Values(byLog))
-	slices.SortFunc(merged, func(a, b identity.LogPosition) int { return bytes.Compare(a.Log, b.Log) })
-	return merged
-}
-
-func (s *service) PutRevokeProgress(
-	_ context.Context, req *connect.Request[v1.PutRevokeProgressRequest],
-) (*connect.Response[v1.PutRevokeProgressResponse], error) {
+func (s *service) GetChainPublish(context.Context, *connect.Request[v1.GetChainPublishRequest]) (*connect.Response[v1.GetChainPublishResponse], error) {
 	f := s.fake
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.link == nil || f.link.revoke == nil || !bytes.Equal(f.link.revoke.device, req.Msg.GetDeviceSignKey()) {
-		return connect.NewResponse(&v1.PutRevokeProgressResponse{Error: v1.ErrorCode_ERROR_CODE_NO_PENDING_REVOKE}), nil
+	pending := f.revoke
+	if pending == nil {
+		return connect.NewResponse(&v1.GetChainPublishResponse{}), nil
 	}
-	pending := f.link.revoke
-	switch req.Msg.GetProgress() {
-	case v1.RevokeProgress_REVOKE_PROGRESS_SIGNED_OUT:
-		pending.isSignedOut = true
-	case v1.RevokeProgress_REVOKE_PROGRESS_HELD:
-		pending.isHeld = true
-	case v1.RevokeProgress_REVOKE_PROGRESS_BOUNDARY_STALE:
-		pending.answers, pending.isHeld = map[string]fakeAnswer{}, false
-	case v1.RevokeProgress_REVOKE_PROGRESS_FAILED:
-		if f.revokeFailures == nil {
-			f.revokeFailures = make(map[string]string)
-		}
-		f.revokeFailures[string(pending.device)] = req.Msg.GetDetail()
-		f.link.pending, f.link.revoke = nil, nil
-	default:
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unknown revoke progress"))
-	}
-	f.link.bump()
-	return connect.NewResponse(&v1.PutRevokeProgressResponse{}), nil
+	isAnswerDue := !pending.isAnswered && slices.Contains(f.revokeAnswerers, f.pluginID)
+	return connect.NewResponse(&v1.GetChainPublishResponse{
+		IsPending: true, IsReady: !isAnswerDue, IsAnswerDue: isAnswerDue, Chain: pending.after.Chain.Bytes(), RevokedDeviceSignKey: pending.device,
+	}), nil
 }
 
-func (s *service) PutChainStale(_ context.Context, req *connect.Request[v1.PutChainStaleRequest]) (*connect.Response[v1.PutChainStaleResponse], error) {
+func (s *service) PutRevokeBoundaries(
+	_ context.Context, req *connect.Request[v1.PutRevokeBoundariesRequest],
+) (*connect.Response[v1.PutRevokeBoundariesResponse], error) {
+	f := s.fake
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	pending := f.revoke
+	if pending == nil {
+		return connect.NewResponse(&v1.PutRevokeBoundariesResponse{Error: v1.ErrorCode_ERROR_CODE_NO_PENDING_REVOKE}), nil
+	}
+	boundaries := make([]identity.LogPosition, 0, len(req.Msg.GetBoundaries()))
+	for _, position := range req.Msg.GetBoundaries() {
+		boundaries = append(boundaries, identity.LogPosition{Log: position.GetLog(), Version: position.GetVersion(), Hash: [32]byte(position.GetHash())})
+	}
+	slices.SortFunc(boundaries, func(a, b identity.LogPosition) int { return bytes.Compare(a.Log, b.Log) })
+	if err := pending.sign(boundaries); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	pending.isAnswered = true
+	f.setRevokeLocked(pending)
+	return connect.NewResponse(&v1.PutRevokeBoundariesResponse{Chain: pending.after.Chain.Bytes()}), nil
+}
+
+func (s *service) PutChainPublished(_ context.Context, req *connect.Request[v1.PutChainPublishedRequest]) (*connect.Response[v1.PutChainPublishedResponse], error) {
+	f := s.fake
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	pending := f.revoke
+	if pending == nil {
+		return connect.NewResponse(&v1.PutChainPublishedResponse{Error: v1.ErrorCode_ERROR_CODE_NO_LINK}), nil
+	}
+	if !pending.isApplied && req.Msg.GetAccepted() {
+		*f.record = pending.after
+	}
+	f.revoke = nil
+	return connect.NewResponse(&v1.PutChainPublishedResponse{}), nil
+}
+
+func (s *service) AdoptChain(_ context.Context, req *connect.Request[v1.AdoptChainRequest]) (*connect.Response[v1.AdoptChainResponse], error) {
 	f := s.fake
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.record == nil {
-		return connect.NewResponse(&v1.PutChainStaleResponse{Error: v1.ErrorCode_ERROR_CODE_NO_IDENTITY}), nil
+		return connect.NewResponse(&v1.AdoptChainResponse{Error: v1.ErrorCode_ERROR_CODE_NO_IDENTITY}), nil
 	}
-	if length := req.Msg.GetChainLength(); int(length) > f.record.Chain.Len() && length > f.staleLength {
-		f.staleLength = length
+	chain, err := identity.ParseChain(req.Msg.GetChain())
+	if err != nil || (!chain.IsExtensionOf(f.record.Chain) && !chain.IsPreferredOver(f.record.Chain)) {
+		return connect.NewResponse(&v1.AdoptChainResponse{Error: v1.ErrorCode_ERROR_CODE_INVALID_CHAIN}), nil
 	}
-	return connect.NewResponse(&v1.PutChainStaleResponse{}), nil
+	sign := f.record.Device.SignerKey()
+	if wrapped, ok := chain.GetKeyHistory().GetWrappedFor(sign); ok && chain.GetRoster().IsActive(sign) && chain.GetKeyHistory().Epoch() > f.record.Chain.GetKeyHistory().Epoch() {
+		keys, err := f.record.Device.UnwrapAccountKeys(wrapped)
+		if err != nil {
+			return connect.NewResponse(&v1.AdoptChainResponse{Error: v1.ErrorCode_ERROR_CODE_INVALID_CHAIN}), nil
+		}
+		opened, ok := openKeyHistory(chain, keys)
+		if !ok {
+			return connect.NewResponse(&v1.AdoptChainResponse{Error: v1.ErrorCode_ERROR_CODE_INVALID_CHAIN}), nil
+		}
+		f.record.Wrapped, f.record.keys = wrapped, opened
+	}
+	f.record.Chain = chain
+	return connect.NewResponse(&v1.AdoptChainResponse{}), nil
 }

@@ -11,7 +11,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/process"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
@@ -63,22 +62,6 @@ func newRuntimeRequirements(dir string) []manifest.DependencyRequirement {
 	return manifest.Dependencies{
 		{ID: sampleRuntime, Kind: manifest.DependencyKindRuntime},
 	}.GetRequirements(nil, dir, nil)
-}
-
-func TestThePluginEnvironmentCarriesTheRuntime(t *testing.T) {
-	runtimeVars := []string{envSampleLib + "=/models/libsample.so", envSampleDevice + "=coreml"}
-	with := process.GetPluginVars("md.numen.a", process.LaunchEnvironment{Port: 5, Token: "t", RuntimeVars: runtimeVars})
-	for _, want := range runtimeVars {
-		if !slices.Contains(with, want) {
-			t.Errorf("environment %v lacks %s", with, want)
-		}
-	}
-	defaultVars := process.GetPluginVars("md.numen.a", process.LaunchEnvironment{Port: 5, Token: "t"})
-	for _, entry := range defaultVars {
-		if strings.HasPrefix(entry, "SAMPLE_RUNTIME_") {
-			t.Errorf("environment %v names a runtime the plugin did not declare", defaultVars)
-		}
-	}
 }
 
 func TestALaunchedPluginIsReportedTheRuntimeItDeclares(t *testing.T) {

@@ -300,6 +300,40 @@ func TestEventBusSchedulesDelayThroughClock(t *testing.T) {
 	}
 }
 
+func TestClosingTheEventBusWaitsForDispatchesInFlight(t *testing.T) {
+	clk := testsupport.NewClock()
+	bus := New(nil, clk, time.Millisecond, 10*time.Millisecond, nil)
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	bus.Subscribe("onSlow", func(_ context.Context, _ string) error {
+		close(entered)
+		<-release
+		return nil
+	})
+
+	bus.Publish("onSlow")
+	advanced := make(chan struct{})
+	go func() {
+		defer close(advanced)
+		clk.Advance(time.Millisecond)
+	}()
+	<-entered
+
+	closed := make(chan error, 1)
+	go func() { closed <- bus.Close(t.Context()) }()
+
+	select {
+	case err := <-closed:
+		t.Fatalf("Close returned while a dispatch was in flight: %v", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	if err := <-closed; err != nil {
+		t.Fatalf("Close failed: %v", err)
+	}
+	<-advanced
+}
+
 func TestEventBusCloseCancelsInFlightDispatch(t *testing.T) {
 	clk := testsupport.NewClock()
 	reported := make(chan error, 1)

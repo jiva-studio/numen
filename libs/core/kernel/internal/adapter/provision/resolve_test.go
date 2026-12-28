@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -356,5 +357,156 @@ func TestResolvedEnvironmentNamesOnlyTheDependencyVariable(t *testing.T) {
 		if !strings.HasPrefix(name, "NUMEN_DEPENDENCY_") {
 			t.Errorf("Resolve sets %s", name)
 		}
+	}
+}
+
+func TestFileProvisionerResolveEdgeCases(t *testing.T) {
+	t.Run("Resolve returns Ready when found via machine discovery", func(t *testing.T) {
+		binDir := t.TempDir()
+		toolName := "mytool"
+		if runtime.GOOS == windowsOS {
+			toolName += ".exe"
+		}
+		toolPath := filepath.Join(binDir, toolName)
+		if err := os.WriteFile(toolPath, []byte("bin"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		p := newTestProvisioner(t, true)
+		p.cfg.Discovery = discovery{dirs: []string{binDir}}
+		req := manifest.DependencyRequirement{ID: "mytool", Kind: manifest.DependencyKindBinary}
+
+		resolved, state, err := p.Resolve(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if state != plugin.DependencyStateReady || resolved.PrimaryPath != toolPath {
+			t.Fatalf("Resolve = (%+v, %q), want ready at %s", resolved, state, toolPath)
+		}
+	})
+
+	t.Run("Resolve returns Missing with planned ID path when no source matches platform", func(t *testing.T) {
+		p := newTestProvisioner(t, true)
+		req := manifest.DependencyRequirement{ID: "only-other", Kind: manifest.DependencyKindModel, Version: "1"}
+
+		resolved, state, err := p.Resolve(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dir, err := p.getDir(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := filepath.Join(dir, "only-other")
+		if state != plugin.DependencyStateMissing || resolved.PrimaryPath != want {
+			t.Fatalf("Resolve = (%+v, %q), want missing at %s", resolved, state, want)
+		}
+	})
+
+	t.Run("Resolve returns error when source URL is invalid", func(t *testing.T) {
+		p := newTestProvisioner(t, true)
+		req := manifest.DependencyRequirement{ID: "bad", Kind: manifest.DependencyKindModel, SourceURL: "://bad-url"}
+		if _, _, err := p.Resolve(req); err == nil {
+			t.Fatal("expected error for invalid source URL")
+		}
+	})
+}
+
+func TestTheReadySumOfAnArchiveIsThatOfItsMember(t *testing.T) {
+	if got := getReadySum(manifest.DependencySource{ChecksumSHA256: "arch", ArchiveMember: "bin/a", MemberSHA256: "mem"}); got != "mem" {
+		t.Fatalf("got %q, want mem", got)
+	}
+	if got := getReadySum(manifest.DependencySource{ChecksumSHA256: "arch"}); got != "arch" {
+		t.Fatalf("got %q, want arch", got)
+	}
+}
+
+func TestGetFileNameReadsTheMetadataTheURLAndTheID(t *testing.T) {
+	req := manifest.DependencyRequirement{ID: "my-tool", Kind: manifest.DependencyKindModel, Metadata: map[string]string{"fileName": "custom.bin"}}
+	got, err := getFileName(req, manifest.DependencySource{SourceURL: "https://example.invalid/archive.tar.gz", ArchiveMember: "bin/tool"})
+	if err != nil || got != "archive.tar.gz" {
+		t.Fatalf("archive with fileName metadata = (%q, %v), want (archive.tar.gz, nil)", got, err)
+	}
+
+	reqNoMeta := manifest.DependencyRequirement{ID: "my-tool", Kind: manifest.DependencyKindModel}
+	if _, err := getFileName(reqNoMeta, manifest.DependencySource{SourceURL: "://bad-url"}); err == nil {
+		t.Fatal("expected error for invalid URL")
+	}
+	for _, rawURL := range []string{"https://example.invalid", "https://example.invalid/"} {
+		got, err := getFileName(reqNoMeta, manifest.DependencySource{SourceURL: rawURL})
+		if err != nil || got != "my-tool" {
+			t.Fatalf("getFileName(%s) = (%q, %v), want (my-tool, nil)", rawURL, got, err)
+		}
+	}
+
+	reservedReq := manifest.DependencyRequirement{ID: "x", Kind: manifest.DependencyKindModel, Metadata: map[string]string{"fileName": ".ready"}}
+	if _, err := getFileName(reservedReq, manifest.DependencySource{SourceURL: "https://example.invalid/a.bin"}); err == nil {
+		t.Fatal("expected error for reserved file name")
+	}
+}
+
+func TestReadCachedDependencyNeedsTheMarkerAndTheFile(t *testing.T) {
+	req := manifest.DependencyRequirement{ID: "cached", Kind: manifest.DependencyKindModel}
+
+	// Missing .ready marker.
+	if _, ok := readCachedDependency(req, t.TempDir(), "abc"); ok {
+		t.Fatal("expected false without .ready")
+	}
+
+	// .ready is a directory (read error).
+	dirErr := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dirErr, readyName), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := readCachedDependency(req, dirErr, "abc"); ok {
+		t.Fatal("expected false when .ready is unreadable")
+	}
+
+	// .ready contains non-plain name.
+	dirBadName := t.TempDir()
+	if err := writeReadyMarker(t.Context(), dirBadName, "../evil", "abc"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := readCachedDependency(req, dirBadName, "abc"); ok {
+		t.Fatal("expected false for non-plain name")
+	}
+
+	// .ready contains empty sum.
+	dirNoSum := t.TempDir()
+	if err := writeReadyMarker(t.Context(), dirNoSum, "model.bin", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dirNoSum, "model.bin"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := readCachedDependency(req, dirNoSum, ""); ok {
+		t.Fatal("expected false for empty recorded sum")
+	}
+
+	// .ready valid with non-empty recorded sum, empty expected sum, and primary file present.
+	dirValid := t.TempDir()
+	if err := writeReadyMarker(t.Context(), dirValid, "model.bin", "deadbeef"); err != nil {
+		t.Fatal(err)
+	}
+	primaryPath := filepath.Join(dirValid, "model.bin")
+	if err := os.WriteFile(primaryPath, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	resolved, ok := readCachedDependency(req, dirValid, "")
+	if !ok || resolved.PrimaryPath != primaryPath {
+		t.Fatalf("readCachedDependency with empty expected sum = (%+v, %v), want true", resolved, ok)
+	}
+
+	// Mismatched expected sum.
+	if _, ok := readCachedDependency(req, dirValid, "other"); ok {
+		t.Fatal("expected false for mismatched sum")
+	}
+
+	// Primary file removed while .ready remains.
+	if err := os.Remove(primaryPath); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := readCachedDependency(req, dirValid, "deadbeef"); ok {
+		t.Fatal("expected false when primary file is missing")
 	}
 }

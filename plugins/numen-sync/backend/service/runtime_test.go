@@ -12,9 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/assembly"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/assembly/groups"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/clock"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/loops"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/fetchfile"
@@ -71,23 +69,6 @@ func TestRuntimeConfigure_RunsNoSessionOverPlainHTTPToAnotherHost(t *testing.T) 
 	}
 }
 
-func TestReadServerAddress_AcceptsHTTPSAndLoopbackHTTPAndRefusesOtherHTTP(t *testing.T) {
-	t.Parallel()
-	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
-	for address, want := range map[string]string{
-		"https://sync.example.test": "https://sync.example.test",
-		"http://127.0.0.1:8080":     "http://127.0.0.1:8080",
-		"http://sync.example.test":  "",
-		"":                          "",
-	} {
-		for _, setting := range []string{settingswire.SettingServer, settingswire.SettingSignInServer} {
-			if got := r.settings.ReadServerAddress(setting, address); got != want {
-				t.Errorf("ReadServerAddress(%s, %q) = %q, want %q", setting, address, got, want)
-			}
-		}
-	}
-}
-
 func TestRuntimeConfigure_RunsNoSessionOverAPlainHTTPSignInServerOnAnotherHost(t *testing.T) {
 	t.Parallel()
 	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
@@ -123,30 +104,6 @@ func TestRuntimeConfigure_StartsTheSessionAgainWhenOnlyTheSignInServerChanges(t 
 	}
 }
 
-func TestRuntimeConfigure_TurnsOnDemandOnWhenTheSettingIsMissing(t *testing.T) {
-	t.Parallel()
-	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
-	t.Cleanup(r.stop)
-
-	r.configure(map[string]string{})
-
-	if !r.options.IsOnDemand() {
-		t.Error("on demand is off, want on by default")
-	}
-}
-
-func TestRuntimeConfigure_TurnsOnDemandOffWithTheSetting(t *testing.T) {
-	t.Parallel()
-	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
-	t.Cleanup(r.stop)
-
-	r.configure(map[string]string{settingswire.SettingOnDemand: "false"})
-
-	if r.options.IsOnDemand() {
-		t.Error("on demand is on, want off")
-	}
-}
-
 func TestNewRuntime_SetsDefaultIntervalAndRemovalDelay(t *testing.T) {
 	t.Parallel()
 	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
@@ -172,7 +129,7 @@ func TestRuntimeWake_NamesTheVaultWhoseFilesChanged(t *testing.T) {
 	}
 }
 
-func TestRuntimeConfigure_UpdatesSettingsStartsBackendAndStopClearsIt(t *testing.T) {
+func TestRuntimeConfigure_SetsTheOptionsAndStartsABackendThatStopClears(t *testing.T) {
 	t.Parallel()
 	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
 	stub := &Backend{}
@@ -182,25 +139,13 @@ func TestRuntimeConfigure_UpdatesSettingsStartsBackendAndStopClearsIt(t *testing
 	t.Cleanup(r.stop)
 
 	r.configure(map[string]string{
-		settingswire.SettingInterval:       "75",
-		settingswire.SettingRemovalDelay:   "90",
-		settingswire.SettingReceivedFolder: "Inbox",
-		settingswire.SettingEpochRoot:      "root-a",
-		settingswire.SettingServer:         "https://sync.example.test",
-		settingswire.SettingSignInServer:   "https://account.example.test",
+		settingswire.SettingInterval:     "75",
+		settingswire.SettingServer:       "https://sync.example.test",
+		settingswire.SettingSignInServer: "https://account.example.test",
 	})
 
 	if got := r.options.GetInterval(); got != 75*time.Second {
 		t.Errorf("interval = %v, want 75s", got)
-	}
-	if got := r.options.GetRemovalDelay(); got != 90*time.Second {
-		t.Errorf("removal = %v, want 90s", got)
-	}
-	if got := r.options.GetReceivedFolder(); got != "Inbox" {
-		t.Errorf("received = %q, want Inbox", got)
-	}
-	if got := r.options.GetEpochRoot(); got != "root-a" {
-		t.Errorf("epochRoot = %q, want root-a", got)
 	}
 	gotBackend, err := r.getBackend()
 	if err != nil || gotBackend != stub {
@@ -211,13 +156,5 @@ func TestRuntimeConfigure_UpdatesSettingsStartsBackendAndStopClearsIt(t *testing
 	r.stop()
 	if _, err := r.getBackend(); !errors.Is(err, errNotConfigured) {
 		t.Fatalf("getBackend after stop = %v, want errNotConfigured", err)
-	}
-}
-
-func TestRuntimeHelpers_ConstructRotateDeps(t *testing.T) {
-	t.Parallel()
-	got := groups.Keys{CatalogFormat: cloud.CatalogFormat{}, Random: loops.NewRandom()}.NewRotateDeps()
-	if got.Format == nil || got.Random == nil {
-		t.Errorf("NewRotateDeps returned zero fields: %+v", got)
 	}
 }

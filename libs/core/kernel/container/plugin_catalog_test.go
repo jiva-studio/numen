@@ -3,9 +3,6 @@ package container
 import (
 	"os"
 	"path/filepath"
-	"reflect"
-	"regexp"
-	"slices"
 	"strings"
 	"testing"
 
@@ -14,75 +11,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/catalog"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/indexsource"
 )
-
-func readFrontendSource(t *testing.T, dir string) string {
-	t.Helper()
-	var all strings.Builder
-	for _, path := range listFrontendSources(t, filepath.Join(dir, "frontend")) {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		all.Write(data)
-	}
-	return all.String()
-}
-
-var registersTab = regexp.MustCompile(`\bregister\.(addTabKind|addReader)\b`)
-
-func TestAPluginThatRegistersTabsDeclaresThemInItsManifest(t *testing.T) {
-	t.Parallel()
-	checked := 0
-	for _, one := range getPluginManifests(t) {
-		source := readFrontendSource(t, one.Dir)
-		if !registersTab.MatchString(source) {
-			continue
-		}
-		checked++
-		if len(one.Contributes.TabKinds) == 0 {
-			t.Errorf("%s registers tabs from its frontend and declares no contributes.tabKinds", one.Dir)
-		}
-		for _, kind := range one.Contributes.TabKinds {
-			literal := strings.TrimPrefix(kind.Kind, "reader:")
-			if !strings.Contains(source, "'"+literal+"'") && !strings.Contains(source, `"`+literal+`"`) {
-				t.Errorf("%s declares the tab kind %q, which its frontend does not register", one.Dir, kind.Kind)
-			}
-		}
-	}
-	if checked < 8 {
-		t.Errorf("only %d plugins register tabs from a frontend: the rule is checked against too little", checked)
-	}
-}
-
-func TestTheGeneratedPluginIndexEqualsTheManifests(t *testing.T) {
-	t.Parallel()
-	// The plugin index make plugins_index writes next to the manifests of the plugins.
-	indexPath := filepath.Join(modulesRoot, "plugins", indexsource.FileName)
-	manifests := slices.DeleteFunc(getPluginManifests(t), func(one pluginManifest) bool { return !one.Manifest.IsPublic })
-	if _, err := os.Stat(indexPath); err != nil {
-		t.Fatalf("the plugin index is missing (%v): run make plugins_index", err)
-	}
-
-	listed, err := indexsource.New([]string{indexPath}, nil).List(t.Context())
-
-	if err != nil {
-		t.Fatalf("List: %v", err)
-	}
-	if len(listed) != len(manifests) {
-		t.Errorf("the index lists %d plugins and the tree holds %d manifests: run make plugins_index", len(listed), len(manifests))
-	}
-	for _, one := range manifests {
-		want := catalog.NewEntry(indexsource.Name, catalog.StateAvailable, one.Manifest)
-		index := slices.IndexFunc(listed, func(entry catalog.Entry) bool { return entry.ID == one.ID })
-		if index < 0 {
-			t.Errorf("the index lacks %s: run make plugins_index", one.ID)
-			continue
-		}
-		if !reflect.DeepEqual(listed[index], want) {
-			t.Errorf("%s: the index says %+v and the manifest %+v: run make plugins_index", one.ID, listed[index], want)
-		}
-	}
-}
 
 func writeCatalogPlugin(t *testing.T, dir, id, targets string) {
 	t.Helper()

@@ -35,7 +35,7 @@ func TestOptions_GetInterval_ReturnsWholeSecondsOfAtLeastOneOrTheDefault(t *test
 	}
 }
 
-func TestOptions_GetRemovalDelay_ReturnsItsOwnDefault(t *testing.T) {
+func TestOptions_GetRemovalDelay_ReturnsTheSettingOrItsOwnDefault(t *testing.T) {
 	t.Parallel()
 	options := NewOptions(30, 60)
 
@@ -43,6 +43,10 @@ func TestOptions_GetRemovalDelay_ReturnsItsOwnDefault(t *testing.T) {
 
 	if got := options.GetRemovalDelay(); got != time.Minute {
 		t.Errorf("removal delay = %v, want the default of 1m", got)
+	}
+	options.Set(map[string]string{SettingRemovalDelay: "90"})
+	if got := options.GetRemovalDelay(); got != 90*time.Second {
+		t.Errorf("removal delay = %v, want the 90s of the setting", got)
 	}
 }
 
@@ -64,5 +68,9 @@ func TestOptions_TextsAreEmptyUntilSetAndKeepTheLastSettings(t *testing.T) {
 	}
 	if !options.IsOnDemand() {
 		t.Error("on demand is off with no setting, want on by default")
+	}
+	options.Set(map[string]string{SettingOnDemand: "false"})
+	if options.IsOnDemand() {
+		t.Error("on demand is on, want off with the setting")
 	}
 }

@@ -1,12 +1,14 @@
-package upload_test
+package upload
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/base64"
 	"errors"
 	"io"
+	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -14,307 +16,634 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/blobcipher"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/upload"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/blobseal"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/digest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
+
+func TestUploadFile_Forget(t *testing.T) {
+	t.Parallel()
+	idA := unitFileID(1)
+	idB := unitFileID(2)
+	sentinel := errors.New("store failure")
+
+	t.Run("read error", func(t *testing.T) {
+		t.Parallel()
+		entries := &fakeUploadEntries{readErr: sentinel}
+		u := NewUploadFile(Deps{Entries: entries})
+		if err := u.Forget(t.Context(), unitVaultID, idA); !errors.Is(err, sentinel) {
+			t.Fatalf("err = %v, want %v", err, sentinel)
+		}
+	})
+
+	t.Run("missing file skips write", func(t *testing.T) {
+		t.Parallel()
+		entries := &fakeUploadEntries{entries: []transfer.UploadEntry{{FileID: idB}}}
+		u := NewUploadFile(Deps{Entries: entries})
+		if err := u.Forget(t.Context(), unitVaultID, idA); err != nil {
+			t.Fatalf("err = %v, want nil", err)
+		}
+		if entries.writeCalls != 0 {
+			t.Fatalf("writeCalls = %d, want 0", entries.writeCalls)
+		}
+	})
+
+	t.Run("removes matching entry and preserves others", func(t *testing.T) {
+		t.Parallel()
+		entries := &fakeUploadEntries{entries: []transfer.UploadEntry{{FileID: idA}, {FileID: idB}}}
+		u := NewUploadFile(Deps{Entries: entries})
+		if err := u.Forget(t.Context(), unitVaultID, idA); err != nil {
+			t.Fatalf("err = %v, want nil", err)
+		}
+		if entries.writeCalls != 1 || len(entries.entries) != 1 || !bytes.Equal(entries.entries[0].FileID, idB) {
+			t.Fatalf("entries = %+v (writes=%d), want only idB", entries.entries, entries.writeCalls)
+		}
+	})
+
+	t.Run("write error propagates", func(t *testing.T) {
+		t.Parallel()
+		entries := &fakeUploadEntries{entries: []transfer.UploadEntry{{FileID: idA}}, writeErr: sentinel}
+		u := NewUploadFile(Deps{Entries: entries})
+		if err := u.Forget(t.Context(), unitVaultID, idA); !errors.Is(err, sentinel) {
+			t.Fatalf("err = %v, want %v", err, sentinel)
+		}
+	})
+}
+
+func TestPlainReader_ReadAtAndCheck(t *testing.T) {
+	t.Parallel()
+	baseTime := fixedTime()
+	baseStat := domain.FileStat{Hash: "h1", Size: 10, ModTime: baseTime}
+	data := []byte("0123456789")
+
+	t.Run("reads across multiple partial chunks", func(t *testing.T) {
+		t.Parallel()
+		var starts []int64
+		pr := &plainReader{
+			stat: baseStat,
+			size: int64(len(data)),
+			read: func(start, length int64) (host.ByteRange, error) {
+				starts = append(starts, start)
+				end := min(start+min(length, 3), int64(len(data)))
+				return host.ByteRange{Content: data[start:end], Stat: baseStat}, nil
+			},
+		}
+		buf := make([]byte, 8)
+		n, err := pr.ReadAt(buf, 1)
+		if err != nil || n != 8 || string(buf) != "12345678" {
+			t.Fatalf("got (%d, %q, %v), want (8, 12345678, nil)", n, buf, err)
+		}
+		if !slices.Equal(starts, []int64{1, 4, 7}) {
+			t.Fatalf("starts = %v, want [1 4 7]", starts)
+		}
+	})
+
+	t.Run("caps single read at MaxReadBytes", func(t *testing.T) {
+		t.Parallel()
+		totalSize := int64(host.MaxReadBytes) + 12
+		stat := domain.FileStat{Hash: "h-big", Size: totalSize, ModTime: baseTime}
+		var lengths []int64
+		pr := &plainReader{
+			stat: stat,
+			size: totalSize,
+			read: func(_, length int64) (host.ByteRange, error) {
+				lengths = append(lengths, length)
+				return host.ByteRange{Content: make([]byte, length), Stat: stat}, nil
+			},
+		}
+		buf := make([]byte, totalSize)
+		n, err := pr.ReadAt(buf, 0)
+		if err != nil || int64(n) != totalSize {
+			t.Fatalf("got (%d, %v), want (%d, nil)", n, err, totalSize)
+		}
+		if !slices.Equal(lengths, []int64{host.MaxReadBytes, 12}) {
+			t.Fatalf("lengths = %v, want [%d 12]", lengths, host.MaxReadBytes)
+		}
+	})
+
+	t.Run("returns io.EOF when buffer extends past file size", func(t *testing.T) {
+		t.Parallel()
+		pr := &plainReader{
+			stat: baseStat,
+			size: int64(len(data)),
+			read: func(start, length int64) (host.ByteRange, error) {
+				end := min(start+length, int64(len(data)))
+				return host.ByteRange{Content: data[start:end], Stat: baseStat}, nil
+			},
+		}
+		buf := make([]byte, 6)
+		n, err := pr.ReadAt(buf, 7)
+		if !errors.Is(err, io.EOF) || n != 3 || string(buf[:n]) != "789" {
+			t.Fatalf("got (%d, %q, %v), want (3, 789, io.EOF)", n, buf[:n], err)
+		}
+	})
+
+	t.Run("returns ErrUnexpectedEOF on empty content before size", func(t *testing.T) {
+		t.Parallel()
+		pr := &plainReader{
+			stat: baseStat,
+			size: int64(len(data)),
+			read: func(_, _ int64) (host.ByteRange, error) {
+				return host.ByteRange{Content: nil, Stat: baseStat}, nil
+			},
+		}
+		n, err := pr.ReadAt(make([]byte, 4), 0)
+		if !errors.Is(err, io.ErrUnexpectedEOF) || n != 0 {
+			t.Fatalf("got (%d, %v), want (0, io.ErrUnexpectedEOF)", n, err)
+		}
+	})
+
+	t.Run("propagates read error", func(t *testing.T) {
+		t.Parallel()
+		sentinel := errors.New("disk read failed")
+		pr := &plainReader{
+			stat: baseStat,
+			size: int64(len(data)),
+			read: func(_, _ int64) (host.ByteRange, error) { return host.ByteRange{}, sentinel },
+		}
+		_, err := pr.ReadAt(make([]byte, 4), 0)
+		if !errors.Is(err, sentinel) {
+			t.Fatalf("err = %v, want %v", err, sentinel)
+		}
+	})
+
+	t.Run("detects change on hash, size, or modtime", func(t *testing.T) {
+		t.Parallel()
+		cases := []struct {
+			name string
+			stat domain.FileStat
+		}{
+			{"hash", domain.FileStat{Hash: "other", Size: baseStat.Size, ModTime: baseStat.ModTime}},
+			{"size", domain.FileStat{Hash: baseStat.Hash, Size: baseStat.Size + 1, ModTime: baseStat.ModTime}},
+			{"mtime", domain.FileStat{Hash: baseStat.Hash, Size: baseStat.Size, ModTime: baseStat.ModTime.Add(time.Second)}},
+		}
+		for _, tc := range cases {
+			pr := &plainReader{
+				stat: baseStat,
+				size: int64(len(data)),
+				read: func(_, _ int64) (host.ByteRange, error) {
+					return host.ByteRange{Content: []byte("0"), Stat: tc.stat}, nil
+				},
+			}
+			if _, err := pr.ReadAt(make([]byte, 1), 0); !errors.Is(err, ErrFileChanged) {
+				t.Errorf("%s ReadAt err = %v, want ErrFileChanged", tc.name, err)
+			}
+			if err := pr.check(); !errors.Is(err, ErrFileChanged) {
+				t.Errorf("%s check err = %v, want ErrFileChanged", tc.name, err)
+			}
+		}
+	})
+
+	t.Run("same instant in different timezone is unchanged", func(t *testing.T) {
+		t.Parallel()
+		zone := time.FixedZone("UTC+2", 2*3600)
+		sameInstant := domain.FileStat{Hash: baseStat.Hash, Size: baseStat.Size, ModTime: baseStat.ModTime.In(zone)}
+		pr := &plainReader{
+			stat: baseStat,
+			size: int64(len(data)),
+			read: func(_, _ int64) (host.ByteRange, error) {
+				return host.ByteRange{Content: []byte("0"), Stat: sameInstant}, nil
+			},
+		}
+		if err := pr.check(); err != nil {
+			t.Fatalf("check err = %v, want nil", err)
+		}
+	})
+
+	t.Run("check propagates read error", func(t *testing.T) {
+		t.Parallel()
+		sentinel := errors.New("stat failed")
+		pr := &plainReader{
+			stat: baseStat,
+			size: int64(len(data)),
+			read: func(_, _ int64) (host.ByteRange, error) { return host.ByteRange{}, sentinel },
+		}
+		if err := pr.check(); !errors.Is(err, sentinel) {
+			t.Fatalf("check err = %v, want %v", err, sentinel)
+		}
+	})
+}
+
+type funcReaderAt func(p []byte, off int64) (int, error)
+
+func (f funcReaderAt) ReadAt(p []byte, off int64) (int, error) { return f(p, off) }
+
+func TestHelpers_ReadAllIsBigIsText(t *testing.T) {
+	t.Parallel()
+	if isBig(note.BigFileLimit) {
+		t.Errorf("isBig(BigFileLimit) = true, want false")
+	}
+	if !isBig(note.BigFileLimit + 1) {
+		t.Errorf("isBig(BigFileLimit+1) = false, want true")
+	}
+	if !isText("notes/a.md") || !isText("data.txt") || isText("photo.png") {
+		t.Errorf("isText classification mismatch")
+	}
+
+	got, err := readAll(funcReaderAt(func(p []byte, _ int64) (int, error) {
+		return copy(p, "hello"), io.EOF
+	}), 5)
+	if err != nil || string(got) != "hello" {
+		t.Fatalf("readAll exact EOF got (%q, %v), want (hello, nil)", got, err)
+	}
+
+	if _, err := readAll(funcReaderAt(func(p []byte, _ int64) (int, error) {
+		return copy(p, "hi"), io.EOF
+	}), 5); !errors.Is(err, io.EOF) {
+		t.Fatalf("readAll short EOF err = %v, want io.EOF", err)
+	}
+
+	sentinel := errors.New("read failed")
+	if _, err := readAll(funcReaderAt(func(p []byte, _ int64) (int, error) {
+		return copy(p, "hello"), sentinel
+	}), 5); !errors.Is(err, sentinel) {
+		t.Fatalf("readAll non-EOF err = %v, want %v", err, sentinel)
+	}
+}
+
+func newStoredEntry(id byte, path string, parent []byte) transfer.UploadEntry {
+	return transfer.UploadEntry{FileID: unitFileID(id), Path: path, ParentRev: parent, BlobID: []byte{id}, PartSize: 100, PartCount: 3}
+}
+
+func getFileIDs(entries []transfer.UploadEntry) [][]byte {
+	ids := make([][]byte, len(entries))
+	for i, e := range entries {
+		ids[i] = e.FileID
+	}
+	return ids
+}
+
+func TestUploadFile_FindsTheNewFileOfThePath(t *testing.T) {
+	t.Parallel()
+	entries := &fakeUploadEntries{entries: []transfer.UploadEntry{
+		newStoredEntry(1, "Notes/Other.md", nil),
+		newStoredEntry(2, "Notes/Plan.md", []byte("rev")),
+		newStoredEntry(3, "Notes/Plan.md", nil),
+	}}
+
+	got, err := NewUploadFile(Deps{Entries: entries}).FindNewFileID(t.Context(), unitVaultID, "Notes/Plan.md")
+
+	if err != nil || !bytes.Equal(got, unitFileID(3)) {
+		t.Errorf("FindNewFileID = %x, %v, want the file never committed at the path", got, err)
+	}
+}
+
+func TestUploadFile_ReturnsTheFailureToReadTheStoredUploads(t *testing.T) {
+	t.Parallel()
+	rejected := errors.New("the entries cannot be read")
+	use := NewUploadFile(Deps{Entries: &fakeUploadEntries{readErr: rejected}, Uploads: &fakeUploads{}})
+
+	if _, err := use.FindNewFileID(t.Context(), unitVaultID, "Notes/Plan.md"); !errors.Is(err, rejected) {
+		t.Errorf("FindNewFileID = %v, want the failure to read", err)
+	}
+	if err := use.Drop(t.Context(), unitVaultID, unitRemoteID(), unitFileID(1)); !errors.Is(err, rejected) {
+		t.Errorf("Drop = %v, want the failure to read", err)
+	}
+	if err := use.DropNewFiles(t.Context(), unitVaultID, unitRemoteID(), nil); !errors.Is(err, rejected) {
+		t.Errorf("DropNewFiles = %v, want the failure to read", err)
+	}
+}
+
+func TestUploadFile_DropsTheUploadOfTheFileOnly(t *testing.T) {
+	t.Parallel()
+	entries := &fakeUploadEntries{entries: []transfer.UploadEntry{newStoredEntry(1, "a.md", nil), newStoredEntry(2, "b.md", nil)}}
+	uploads := &fakeUploads{}
+
+	if err := NewUploadFile(Deps{Entries: entries, Uploads: uploads}).Drop(t.Context(), unitVaultID, unitRemoteID(), unitFileID(2)); err != nil {
+		t.Fatal(err)
+	}
+
+	if !bytes.Equal(uploads.lastAbortedBlob, []byte{2}) || len(entries.entries) != 1 || !bytes.Equal(entries.entries[0].FileID, unitFileID(1)) {
+		t.Errorf("aborted %x and stored %x, want blob 2 aborted and the upload of file 1 stored", uploads.lastAbortedBlob, getFileIDs(entries.entries))
+	}
+}
+
+func TestUploadFile_DropsNothingForAFileWithNoStoredUpload(t *testing.T) {
+	t.Parallel()
+	entries := &fakeUploadEntries{entries: []transfer.UploadEntry{newStoredEntry(1, "a.md", nil)}}
+	uploads := &fakeUploads{}
+
+	if err := NewUploadFile(Deps{Entries: entries, Uploads: uploads}).Drop(t.Context(), unitVaultID, unitRemoteID(), unitFileID(9)); err != nil {
+		t.Fatal(err)
+	}
+
+	if uploads.abortCalls != 0 || entries.writeCalls != 0 {
+		t.Errorf("aborts = %d and writes = %d, want none", uploads.abortCalls, entries.writeCalls)
+	}
+}
+
+func TestUploadFile_KeepsTheUploadWhoseAbortFailed(t *testing.T) {
+	t.Parallel()
+	entries := &fakeUploadEntries{entries: []transfer.UploadEntry{newStoredEntry(1, "a.md", nil)}}
+	uploads := &fakeUploads{abortErr: errors.New("the server rejected the abort")}
+
+	err := NewUploadFile(Deps{Entries: entries, Uploads: uploads}).Drop(t.Context(), unitVaultID, unitRemoteID(), unitFileID(1))
+
+	if !errors.Is(err, uploads.abortErr) || len(entries.entries) != 1 {
+		t.Errorf("Drop = %v with %d entries, want the rejected abort and the upload stored", err, len(entries.entries))
+	}
+}
+
+func TestUploadFile_DropsAnUploadMissingOnTheServer(t *testing.T) {
+	t.Parallel()
+	entries := &fakeUploadEntries{entries: []transfer.UploadEntry{newStoredEntry(1, "a.md", nil)}}
+	uploads := &fakeUploads{abortErr: transfer.ErrUploadGone}
+
+	err := NewUploadFile(Deps{Entries: entries, Uploads: uploads}).Drop(t.Context(), unitVaultID, unitRemoteID(), unitFileID(1))
+
+	if err != nil || len(entries.entries) != 0 {
+		t.Errorf("Drop = %v with %d entries, want the upload dropped", err, len(entries.entries))
+	}
+}
+
+func TestUploadFile_DropsTheNewFilesWhosePathHasARecord(t *testing.T) {
+	t.Parallel()
+	entries := &fakeUploadEntries{entries: []transfer.UploadEntry{
+		newStoredEntry(1, "committed.md", []byte{9}),
+		newStoredEntry(2, "unrecorded.md", nil),
+		newStoredEntry(3, "recorded.md", nil),
+		newStoredEntry(4, "replaced.md", nil),
+		newStoredEntry(5, "rejected.md", nil),
+	}}
+	rejected := errors.New("the server rejected the abort")
+	uploads := &abortErrors{fakeUploads: &fakeUploads{}, rejected: map[byte]error{5: rejected}}
+	records := []transfer.FileRecord{
+		{Path: "recorded.md", FileID: unitFileID(3)},
+		{Path: "committed.md", FileID: unitFileID(8)},
+		{Path: "replaced.md", FileID: unitFileID(7)},
+		{Path: "rejected.md", FileID: unitFileID(6)},
+	}
+
+	err := NewUploadFile(Deps{Entries: entries, Uploads: uploads}).DropNewFiles(t.Context(), unitVaultID, unitRemoteID(), records)
+
+	if !errors.Is(err, rejected) {
+		t.Errorf("DropNewFiles = %v, want the rejected abort", err)
+	}
+	if got := getFileIDs(entries.entries); len(got) != 3 || !bytes.Equal(got[0], unitFileID(1)) || !bytes.Equal(got[1], unitFileID(2)) || !bytes.Equal(got[2], unitFileID(5)) {
+		t.Errorf("stored uploads = %x, want those of files 1, 2 and 5", got)
+	}
+	if !bytes.Equal(bytes.Join(uploads.aborted, nil), []byte{4, 5}) {
+		t.Errorf("aborted blobs = %v, want 4 and 5", uploads.aborted)
+	}
+}
+
+func TestUploadFile_WritesNoUploadsWhenNoNewFileIsDropped(t *testing.T) {
+	t.Parallel()
+	entries := &fakeUploadEntries{entries: []transfer.UploadEntry{newStoredEntry(1, "a.md", nil)}}
+
+	err := NewUploadFile(Deps{Entries: entries, Uploads: &fakeUploads{}}).DropNewFiles(t.Context(), unitVaultID, unitRemoteID(), nil)
+
+	if err != nil || entries.writeCalls != 0 {
+		t.Errorf("DropNewFiles = %v after %d writes, want no write", err, entries.writeCalls)
+	}
+}
+
+// abortErrors rejects the abort of the blobs it names and keeps the blobs of every abort.
+type abortErrors struct {
+	*fakeUploads
+	rejected map[byte]error
+	aborted  [][]byte
+}
+
+func (u *abortErrors) Abort(_ context.Context, up transfer.Upload) error {
+	u.aborted = append(u.aborted, up.Blob)
+	return u.rejected[up.Blob[0]]
+}
+
+func TestPlainReader_ReturnsTheBytesReadBeforeAFailure(t *testing.T) {
+	t.Parallel()
+	stat := domain.FileStat{Hash: "h1", Size: 10, ModTime: fixedTime()}
+	data := []byte("0123456789")
+	for _, tc := range []struct {
+		name   string
+		second func(start int64) (host.ByteRange, error)
+		want   error
+	}{
+		{name: "a failed read", second: func(int64) (host.ByteRange, error) { return host.ByteRange{}, errFailedRead }, want: errFailedRead},
+		{name: "a changed stat", second: func(start int64) (host.ByteRange, error) {
+			return host.ByteRange{Content: data[start:], Stat: domain.FileStat{Hash: "h2", Size: 10, ModTime: fixedTime()}}, nil
+		}, want: ErrFileChanged},
+		{name: "no bytes", second: func(int64) (host.ByteRange, error) { return host.ByteRange{Content: nil, Stat: stat}, nil }, want: io.ErrUnexpectedEOF},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			reads := 0
+			pr := &plainReader{stat: stat, size: 10, read: func(start, _ int64) (host.ByteRange, error) {
+				reads++
+				if reads == 1 {
+					return host.ByteRange{Content: data[start : start+3], Stat: stat}, nil
+				}
+				return tc.second(start)
+			}}
+
+			n, err := pr.ReadAt(make([]byte, 8), 0)
+
+			if n != 3 || !errors.Is(err, tc.want) {
+				t.Errorf("ReadAt = %d, %v, want the 3 bytes read and %v", n, err, tc.want)
+			}
+		})
+	}
+}
+
+var errFailedRead = errors.New("the file cannot be read")
 
 const (
-	vaultID    domain.VaultID = "Test"
-	bigSize                   = 65 << 20
-	partSize                  = 16 << 20
-	uploadsKey                = "uploads.json"
+	sealedFileSize = 65<<20 + 12345
+	sealedPartSize = 16 << 20
 )
 
-type world struct {
-	c      *synctest.Computer
-	server *synctest.Server
-	spy    *synctest.SpyHost
-	remote []byte
-	use    *upload.UploadFile
+// sealedUpload sends a big file through the real sealer and digests, and counts the bytes read from the host and
+// the bytes hashed.
+type sealedUpload struct {
+	content []byte
+	served  []byte
+	stat    domain.FileStat
+	fileID  []byte
+	uploads *fakeUploads
+	entries *fakeUploadEntries
+	read    atomic.Int64
+	hashed  atomic.Int64
+	use     *UploadFile
 }
 
-func newWorld(t *testing.T) *world {
+func newSealedUpload(t *testing.T) *sealedUpload {
 	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	c := synctest.NewFirstComputer(t, server, clock, string(vaultID), synctest.NewWords(t))
-	c.Connect(t, vaultID)
-	spy := c.Spy()
-	wired := c.WireDeps()
-	use := upload.NewUploadFile(upload.Deps{
-		Uploads: wired.Uploads.Uploads, Cipher: wired.Uploads.Encoder, Entries: c.State, Crypto: c.Account, Host: c.Host, Random: rand.Reader, Digests: wired.Uploads.Digests,
-		Sent: c.State,
-	})
-	return &world{c: c, server: server, spy: spy, remote: c.GetRemoteID(t, vaultID), use: use}
-}
-
-func newFileID(t *testing.T) []byte {
-	t.Helper()
-	id := make([]byte, 16)
-	if _, err := rand.Read(id); err != nil {
-		t.Fatal(err)
-	}
-	return id
-}
-
-func (w *world) input(path string, stat domain.FileStat, fileID []byte) transfer.UploadInput {
-	return transfer.UploadInput{Vault: vaultID, RemoteID: w.remote, Path: path, Stat: stat, FileID: fileID, ParentRev: nil}
-}
-
-func (w *world) writeFile(t *testing.T, path string, content []byte) domain.FileStat {
-	t.Helper()
-	w.c.WriteNote(vaultID, path, string(content))
-	stat, err := w.c.Vaults.With(vaultID).StatFile(t.Context(), path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return stat
-}
-
-func (w *world) readEntries(t *testing.T) []transfer.UploadEntry {
-	t.Helper()
-	entries, err := w.c.State.ReadUploads(t.Context(), vaultID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return entries
-}
-
-func (w *world) putParts(t *testing.T) []synctest.PartLogEntry {
-	t.Helper()
-	var parts []synctest.PartLogEntry
-	for _, one := range w.server.GetPartLog(t) {
-		if one.Direction == "put" {
-			parts = append(parts, one)
-		}
-	}
-	return parts
-}
-
-// sourceAt reads a source as the sealer reads a plain file.
-type sourceAt struct{ source *synctest.Source }
-
-func (s sourceAt) ReadAt(p []byte, off int64) (int, error) {
-	got := s.source.GetBytes(off, int64(len(p)))
-	copy(p, got)
-	if len(got) < len(p) {
-		return len(got), io.EOF
-	}
-	return len(got), nil
-}
-
-func getStoredHash(t *testing.T, source *synctest.Source, key [32]byte, fileID, salt []byte) [32]byte {
-	t.Helper()
-	sealer, err := blobcipher.NewSealer(key, [16]byte(fileID), [16]byte(salt), source.GetStat().Size)
-	if err != nil {
-		t.Fatal(err)
-	}
-	hasher := sha256.New()
-	buffer := make([]byte, 1<<20)
-	for off := int64(0); off < sealer.StoredSize(); off += int64(len(buffer)) {
-		n, err := sealer.ReadStoredAt(buffer, off, sourceAt{source: source})
-		if err != nil && !errors.Is(err, io.EOF) {
-			t.Fatal(err)
-		}
-		hasher.Write(buffer[:n])
-	}
-	return [32]byte(hasher.Sum(nil))
-}
-
-func (w *world) newSource(path string, seed uint64) *synctest.Source {
-	source := synctest.NewSource(path, bigSize, seed, synctest.GetStart().Add(-time.Hour))
-	w.spy.Serve(source)
-	return source
-}
-
-func (w *world) countCalls(procedure string) int { return w.server.CountCalls(procedure) }
-
-func TestUploadFile_SendsASmallFileInOneBodyThatOpensToTheFile(t *testing.T) {
-	w := newWorld(t)
-	content := make([]byte, 100_000)
+	content := make([]byte, sealedFileSize)
 	if _, err := rand.Read(content); err != nil {
 		t.Fatal(err)
 	}
-	stat := w.writeFile(t, "Papers/Report.pdf", content)
-	fileID := newFileID(t)
-
-	result, err := w.use.Execute(t.Context(), w.input("Papers/Report.pdf", stat, fileID))
-
+	cipher := blobseal.New()
+	sealer, err := cipher.NewSealer([32]byte{}, [16]byte{}, [16]byte{}, sealedFileSize)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := w.countCalls(syncv1connect.BlobServiceReserveBlobsProcedure); got != 1 {
-		t.Errorf("reservations = %d, want 1", got)
+	stored := sealer.GetStoredSize()
+	u := &sealedUpload{
+		content: content, served: content, stat: domain.FileStat{Path: "Videos/Trip.bin", Size: sealedFileSize, Hash: note.Hash(content), ModTime: fixedTime()},
+		fileID: unitFileID(30), entries: &fakeUploadEntries{},
+		uploads: &fakeUploads{startOut: transfer.Upload{
+			Vault: unitRemoteID(), Blob: []byte("blob"), PartSize: sealedPartSize, PartCount: int((stored + sealedPartSize - 1) / sealedPartSize),
+		}},
 	}
-	if got := w.countCalls(syncv1connect.BlobServiceReserveMultipartBlobProcedure); got != 0 {
-		t.Errorf("multipart reservations = %d, want none for a small file", got)
-	}
-	if kept := w.readEntries(t); len(kept) != 0 {
-		t.Errorf("uploads.json holds %d entries, want none for a body sent in one request", len(kept))
-	}
-	if result.BlobSize == 0 || len(result.BlobID) == 0 {
-		t.Errorf("result = %+v, want the blob and its size", result)
-	}
-	if blob := w.readUploadedBody(t); sha256.Sum256(blob) != result.BlobHash || uint64(len(blob)) != result.BlobSize {
-		t.Error("the blob on the server is not the one the result names")
-	} else if plain, err := blobcipher.NewCodec().Open(result.Key, [16]byte(fileID), blob); err != nil || !bytes.Equal(plain, content) {
-		t.Errorf("the blob opens to %d bytes (%v), want the file", len(plain), err)
-	}
+	transfers := &fakeTransfers{readFn: func(_ context.Context, _ string, start, length int64) (host.ByteRange, error) {
+		u.read.Add(length)
+		end := min(start+length, int64(len(u.served)))
+		return host.ByteRange{Content: slices.Clone(u.served[start:end]), Stat: u.stat}, nil
+	}}
+	u.use = NewUploadFile(Deps{
+		Uploads: u.uploads, Cipher: cipher, Entries: u.entries, Crypto: &fakeCrypto{}, Host: &fakeHost{transfers: transfers}, Random: rand.Reader,
+		Digests: countingDigests{inner: digest.Sha256{}, hashed: &u.hashed}, Sent: nil,
+	})
+	return u
 }
 
-func (w *world) readUploadedBody(t *testing.T) []byte {
+func (u *sealedUpload) execute(t *testing.T) (transfer.UploadResult, error) {
 	t.Helper()
-	return w.server.ReadLastUploaded(t)
+	return u.use.Execute(t.Context(), transfer.UploadInput{
+		Vault: unitVaultID, RemoteID: unitRemoteID(), Path: u.stat.Path, Stat: u.stat, FileID: u.fileID, ParentRev: nil,
+	})
 }
 
-func TestUploadFile_SendsABigFileInPartsOfSixteenMiBAndKeepsItsKeySealed(t *testing.T) {
-	w := newWorld(t)
-	source := w.newSource("Videos/Trip.bin", 1)
-	fileID := newFileID(t)
-
-	result, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID))
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := w.countCalls(syncv1connect.BlobServiceReserveBlobsProcedure); got != 0 {
-		t.Errorf("single reservations = %d, want none for a big file", got)
-	}
-	if got := w.countCalls(syncv1connect.BlobServiceReserveMultipartBlobProcedure); got != 1 {
-		t.Errorf("multipart reservations = %d, want 1", got)
-	}
-	if got := w.countCalls(syncv1connect.BlobServiceCompleteMultipartBlobProcedure); got != 1 {
-		t.Errorf("completions = %d, want 1", got)
-	}
-	parts := w.putParts(t)
-	var sent int64
-	for _, part := range parts {
-		sent += part.Bytes
-	}
-	if got := countEach(parts); len(got) != 5 || got[1] != 1 || got[5] != 1 {
-		t.Errorf("parts received = %v, want parts 1 to 5 once each", got)
-	}
-	if len(parts) != 5 || sent != checkedint.ClampUint64ToInt64(result.BlobSize) || result.BlobSize <= partSize*4 {
-		t.Errorf("%d parts of %d bytes, stored size %d, want 5 parts that add up to it", len(parts), sent, result.BlobSize)
-	}
-	if got := w.spy.GetMaxRead(); got > host.MaxReadBytes {
-		t.Errorf("the largest read asked for %d bytes, want at most %d", got, host.MaxReadBytes)
-	}
-	entries := w.readEntries(t)
-	if len(entries) != 1 {
-		t.Fatalf("uploads.json holds %d entries, want the one of the upload until its revision is committed", len(entries))
-	}
-	if want := getStoredHash(t, source, result.Key, fileID, entries[0].Salt); want != result.BlobHash {
-		t.Error("the blob hash is not the hash of the stored bytes of the file under its key and salt")
-	}
-	if entries[0].PartsDone != 5 || entries[0].PartCount != 5 {
-		t.Errorf("entry = %d of %d parts done, want 5 of 5", entries[0].PartsDone, entries[0].PartCount)
-	}
-}
-
-func TestUploadFile_KeepsNoPlainKeyInTheStateOfAnUpload(t *testing.T) {
-	w := newWorld(t)
-	source := w.newSource("Videos/Trip.bin", 2)
-	fileID := newFileID(t)
-
-	result, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID))
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := w.c.Host.Store(vaultID).Read(t.Context(), uploadsKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, plain := range map[string][]byte{"raw": result.Key[:], "base64": []byte(base64.StdEncoding.EncodeToString(result.Key[:]))} {
-		if bytes.Contains(raw, plain) {
-			t.Errorf("uploads.json holds the key of the file as %s", name)
-		}
-	}
-	entry := w.readEntries(t)[0]
-	keyContext := append([]byte("numen-sync/upload-key/v1"), w.remote...)
-	opened, err := w.c.Client.OpenData(t.Context(), append(keyContext, fileID...), entry.SealedKey)
-	if err != nil || !bytes.Equal(opened, result.Key[:]) {
-		t.Errorf("the sealed key opens to %x (%v), want the key of the file", opened, err)
-	}
-}
-
-func countEach(parts []synctest.PartLogEntry) map[uint32]int {
-	seen := map[uint32]int{}
-	for _, part := range parts {
-		seen[part.Part]++
-	}
-	return seen
-}
-
-func (w *world) breakAtPart(t *testing.T, source *synctest.Source, fileID []byte, part int) transfer.UploadEntry {
+func (u *sealedUpload) breakAtPart(t *testing.T, part int) transfer.UploadEntry {
 	t.Helper()
-	w.c.GetWrites().RefuseUploadOfPart(part)
-	if _, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID)); err == nil {
+	u.uploads.putErr, u.uploads.putErrPart = errors.New("the bucket refused the part"), part
+	if _, err := u.execute(t); err == nil {
 		t.Fatalf("the upload went through a bucket that refuses part %d", part)
 	}
-	w.c.GetWrites().RefuseUploadOfPart(0)
-	kept := w.readEntries(t)
-	if len(kept) != 1 {
-		t.Fatalf("entries after the break = %+v, want the one upload", kept)
+	u.uploads.putErr, u.uploads.putErrPart = nil, 0
+	if len(u.entries.entries) != 1 {
+		t.Fatalf("entries after the break = %d, want the one upload", len(u.entries.entries))
 	}
-	return kept[0]
+	kept := u.entries.entries[0]
+	u.uploads.resumeOut = u.uploads.startOut
+	u.uploads.resumeOut.Done = nil
+	for number := 1; number <= kept.PartsDone; number++ {
+		u.uploads.resumeOut.Done = append(u.uploads.resumeOut.Done, number)
+	}
+	return kept
 }
 
-func TestUploadFile_KeepsThePartsUpToTheFirstOneTheBucketRefusedAndGoesOnFromThere(t *testing.T) {
-	w := newWorld(t)
-	source := w.newSource("Videos/Trip.bin", 10)
-	fileID := newFileID(t)
-
-	kept := w.breakAtPart(t, source, fileID, 2)
-
-	if got := countEach(w.putParts(t)); got[1] != 1 || got[3] != 1 || got[4] != 1 {
-		t.Errorf("parts received before the break = %v, want parts 1, 3 and 4 sent alongside part 2", got)
+func (u *sealedUpload) joinParts() []byte {
+	bodies := map[int][]byte{}
+	for _, put := range u.uploads.puts {
+		bodies[put.number] = put.body
 	}
-	if kept.PartsDone != 1 {
-		t.Errorf("parts done after the break = %d, want 1: part 2 is missing, so only part 1 is kept", kept.PartsDone)
+	var stored []byte
+	for number := 1; number <= u.uploads.startOut.PartCount; number++ {
+		stored = append(stored, bodies[number]...)
 	}
-	result, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID))
+	return stored
+}
+
+func (u *sealedUpload) checkOpens(t *testing.T, result transfer.UploadResult) {
+	t.Helper()
+	stored := u.joinParts()
+	if sha256.Sum256(stored) != result.BlobHash {
+		t.Error("the blob hash is not the hash of the parts sent")
+	}
+	reader, err := blobcipher.OpenStream(result.Key, [16]byte(u.fileID), bytes.NewReader(stored))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := getStoredHash(t, source, result.Key, fileID, kept.Salt); want != result.BlobHash {
-		t.Error("the hash after the break is not the hash of a file sent whole")
-	}
-	if got := countEach(w.putParts(t)); len(got) != 5 || got[1] != 1 || got[2] != 1 || got[3] != 1 || got[4] != 1 || got[5] != 1 {
-		t.Errorf("parts received = %v, want parts 1 to 5 once each", got)
+	if plain, err := io.ReadAll(reader); err != nil || !bytes.Equal(plain, u.content) {
+		t.Errorf("the parts open to %d bytes (%v), want the file of %d bytes", len(plain), err, len(u.content))
 	}
 }
 
-func TestUploadFile_ContinuesAfterABreakAndSendsNoPartTwice(t *testing.T) {
-	w := newWorld(t)
-	source := w.newSource("Videos/Trip.bin", 4)
-	fileID := newFileID(t)
-	kept := w.breakAtPart(t, source, fileID, 3)
-	if kept.PartsDone != 2 {
-		t.Fatalf("entry after the break = %+v, want the upload with 2 parts done", kept)
-	}
+type countingDigests struct {
+	inner  ports.Digests
+	hashed *atomic.Int64
+}
 
-	result, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID))
+func (d countingDigests) Create() ports.Digest {
+	return countingDigest{Digest: d.inner.Create(), hashed: d.hashed}
+}
+
+type countingDigest struct {
+	ports.Digest
+	hashed *atomic.Int64
+}
+
+func (d countingDigest) Write(p []byte) (int, error) {
+	d.hashed.Add(int64(len(p)))
+	return d.Digest.Write(p)
+}
+
+func TestUploadFile_ReadsAndHashesEachByteOfABigFileOnce(t *testing.T) {
+	t.Parallel()
+	u := newSealedUpload(t)
+
+	result, err := u.execute(t)
 
 	if err != nil {
 		t.Fatal(err)
 	}
-	seen := countEach(w.putParts(t))
-	if len(seen) != 5 {
-		t.Errorf("parts received = %v, want parts 1 to 5", seen)
+	if got, want := u.read.Load(), int64(sealedFileSize)+1; got > want {
+		t.Errorf("the upload read %d bytes, want at most %d: each byte of the file once and one byte for its last stat", got, want)
 	}
-	for number, times := range seen {
-		if times != 1 {
-			t.Errorf("part %d was received %d times, want once", number, times)
-		}
+	if got, want := u.hashed.Load(), int64(sealedFileSize)+checkedint.ClampUint64ToInt64(result.BlobSize); got != want {
+		t.Errorf("the upload hashed %d bytes, want %d: each plain byte once and each stored byte once", got, want)
 	}
-	if want := getStoredHash(t, source, result.Key, fileID, kept.Salt); want != result.BlobHash {
-		t.Error("the hash after the break is not the hash of a file sent whole")
+	u.checkOpens(t, result)
+}
+
+func TestUploadFile_ReadsOnlyThePartsNotSentAfterABreak(t *testing.T) {
+	t.Parallel()
+	u := newSealedUpload(t)
+	kept := u.breakAtPart(t, 3)
+	u.read.Store(0)
+
+	result, err := u.execute(t)
+
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := w.countCalls(syncv1connect.BlobServiceReserveMultipartBlobProcedure); got != 1 {
-		t.Errorf("multipart reservations = %d, want the one reservation kept over the break", got)
+	if got, want := u.read.Load(), int64(sealedFileSize)-int64(kept.PartsDone)*sealedPartSize+2<<20; got > want {
+		t.Errorf("the upload after the break read %d bytes, want at most %d: the file from the end of the %d parts kept", got, want, kept.PartsDone)
+	}
+	u.checkOpens(t, result)
+}
+
+func TestUploadFile_FailsWhenTheBytesOfABigFileChangeWithTheSameStat(t *testing.T) {
+	t.Parallel()
+	u := newSealedUpload(t)
+	u.served = slices.Clone(u.content)
+	u.served[40<<20]++
+
+	_, err := u.execute(t)
+
+	if !errors.Is(err, ErrFileChanged) || u.uploads.finishCalls != 0 || len(u.entries.entries) != 0 {
+		t.Errorf("error = %v, completions = %d, entries = %d, want ErrFileChanged and the upload dropped", err, u.uploads.finishCalls, len(u.entries.entries))
+	}
+}
+
+func TestUploadFile_FailsWhenTheBytesSentBeforeABreakChangeWithTheSameStat(t *testing.T) {
+	t.Parallel()
+	u := newSealedUpload(t)
+	kept := u.breakAtPart(t, 3)
+	u.served = slices.Clone(u.content)
+	u.served[kept.PartsDone*sealedPartSize-1<<20]++
+
+	_, err := u.execute(t)
+
+	if !errors.Is(err, ErrFileChanged) || u.uploads.finishCalls != 0 || len(u.entries.entries) != 0 {
+		t.Errorf("error = %v, completions = %d, entries = %d, want ErrFileChanged and the upload dropped", err, u.uploads.finishCalls, len(u.entries.entries))
+	}
+}
+
+func TestUploadFile_CountsOnlyAPositiveCountOfSentBytes(t *testing.T) {
+	t.Parallel()
+	sent := &flightLog{}
+	use := NewUploadFile(Deps{Sent: sent})
+
+	use.AddSentBytes(unitVaultID, 1)
+	use.AddSentBytes(unitVaultID, 0)
+	use.AddSentBytes(unitVaultID, -5)
+	NewUploadFile(Deps{}).AddSentBytes(unitVaultID, 3)
+
+	if sent.sent != 1 || len(sent.events) != 1 {
+		t.Errorf("counted bytes = %d in %d counts, want 1 in one count", sent.sent, len(sent.events))
 	}
 }

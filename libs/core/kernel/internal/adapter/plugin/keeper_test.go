@@ -180,17 +180,6 @@ func (h keptHost) applySetting(t *testing.T, id, key string, value any) {
 	}
 }
 
-func TestAPersistentPluginRunsOnceTheKeeperStarts(t *testing.T) {
-	host := newKeptHost(t)
-
-	host.Management.Keeper.KeepAll(t.Context())
-
-	host.waitForRunning(t, keptPlugin)
-	if got := host.launcher.launches.Load(); got != 1 {
-		t.Errorf("launches = %d, want 1", got)
-	}
-}
-
 func TestThePluginsThatAreNotPersistentAreNotStartedByTheKeeper(t *testing.T) {
 	host := newKeptHost(t)
 

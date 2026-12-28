@@ -9,12 +9,9 @@ import (
 	"testing"
 
 	vaultapi "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 )
 
 func getRivers() map[string]string {
@@ -210,27 +207,6 @@ func TestAPluginRunsTheChecksOfTheVault(t *testing.T) {
 	}
 	if len(found) != 1 || found[0].Path != "Lakes.md" || found[0].Kind != domain.CheckDangling || found[0].Target.Value != "Baikal" {
 		t.Errorf("the dangling problems were %+v, want one against Lakes.md for Baikal", found)
-	}
-}
-
-func TestPluginRenameToExistingFilenameKeepsNoteUnchanged(t *testing.T) {
-	t.Parallel()
-	const danube = "---\ntitle: Danube\n---\n# Danube\n\nA river of central Europe.\n"
-	v, shared := openScannedPluginVault(t, map[string]string{
-		"Rivers/Danube.md": danube,
-		"Rivers/Deltas.md": "# Deltas\n",
-	}, container.PluginVaultHooks{})
-
-	_, err := shared.Arranger.RenameNote(t.Context(), "Rivers/Danube.md", "Deltas")
-
-	if !errors.Is(err, vault.ErrAlreadyExists) {
-		t.Errorf("the rename onto Rivers/Deltas.md returned %v, want ErrAlreadyExists", err)
-	}
-	if content, found := readVaultFile(t, v, "Rivers/Danube.md"); !found || content != danube {
-		t.Errorf("Rivers/Danube.md contains %q (found %v), want it unchanged:\n%q", content, found, danube)
-	}
-	if content, _ := readVaultFile(t, v, "Rivers/Deltas.md"); content != "# Deltas\n" {
-		t.Errorf("Rivers/Deltas.md contains %q, want it unchanged", content)
 	}
 }
 

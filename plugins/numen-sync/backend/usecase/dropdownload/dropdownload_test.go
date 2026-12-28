@@ -1,92 +1,105 @@
 package dropdownload_test
 
 import (
+	"context"
 	"errors"
+	"slices"
 	"testing"
-	"time"
 
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/dropdownload"
 )
 
-const guidePath = "Books/Guide.pdf"
+const phone domain.VaultID = "Phone"
 
-func newDownloadedWorld(t *testing.T) (*synctest.PhoneWorld, string) {
+type eviction struct{ path, hash string }
+
+// stubVault is the host, the listed files and the records of one vault. It has no way to write a record.
+type stubVault struct {
+	ports.Host
+	ports.Absent
+	ports.Records
+
+	records   []transfer.FileRecord
+	readErr   error
+	evictErr  error
+	evictions []eviction
+}
+
+func (v *stubVault) ReadRecords(_ context.Context, id domain.VaultID) ([]transfer.FileRecord, error) {
+	if id != phone {
+		return nil, nil
+	}
+	return v.records, v.readErr
+}
+
+func (v *stubVault) GetAbsent(id domain.VaultID) ports.Absent {
+	if id != phone {
+		return nil
+	}
+	return v
+}
+
+func (v *stubVault) EvictFile(_ context.Context, path, hash string) error {
+	v.evictions = append(v.evictions, eviction{path: path, hash: hash})
+	return v.evictErr
+}
+
+func newSyncedVault() *stubVault {
+	return &stubVault{records: []transfer.FileRecord{
+		{Path: "Books/Atlas.pdf", BaseHash: "atlas"}, {Path: guidePath, BaseHash: "guide", SentHash: "sent"},
+	}}
+}
+
+func (v *stubVault) drop(t *testing.T, path string) error {
 	t.Helper()
-	w := synctest.NewPhoneWorld(t)
-	content := w.WriteGuide(t, guidePath)
-	if err := w.Fetch(t.Context(), guidePath); err != nil {
-		t.Fatal(err)
-	}
-	return w, content
+	return dropdownload.NewDropDownload(dropdownload.Deps{Host: v, State: v}).Execute(t.Context(), phone, path)
 }
 
-func TestDropDownload_ListsTheFileAndFreesItsBytes(t *testing.T) {
-	w, _ := newDownloadedWorld(t)
+func TestDropDownload_EvictsTheFileOnlyWithTheContentTheServerHas(t *testing.T) {
+	v := newSyncedVault()
 
-	if err := w.DropDownload(t.Context(), guidePath); err != nil {
+	if err := v.drop(t, guidePath); err != nil {
 		t.Fatal(err)
 	}
 
-	if _, ok := w.Phone.ReadNote(synctest.PhoneVault, guidePath); ok {
-		t.Error("the bytes are still on the phone")
-	}
-	if !w.Phone.IsAbsent(t, synctest.PhoneVault, guidePath) {
-		t.Error("the phone does not list the file after its download was removed")
+	if want := []eviction{{path: guidePath, hash: "guide"}}; !slices.Equal(v.evictions, want) {
+		t.Errorf("evictions = %+v, want %+v: the host frees the bytes only while the file has the synced content", v.evictions, want)
 	}
 }
 
-func TestDropDownload_IsNoDeleteForThePass(t *testing.T) {
-	w, _ := newDownloadedWorld(t)
-	remote := w.Phone.GetRemoteID(t, synctest.PhoneVault)
-	before := len(w.Phone.ReadChanges(t, remote))
-	if err := w.DropDownload(t.Context(), guidePath); err != nil {
-		t.Fatal(err)
-	}
-	w.Clock.Advance(time.Minute)
+func TestDropDownload_ReturnsErrChangedForAFileTheHostDoesNotEvict(t *testing.T) {
+	v := newSyncedVault()
+	v.evictErr = host.ErrChanged
 
-	w.SyncPhone(t)
-
-	changes := w.Phone.ReadChanges(t, remote)
-	if len(changes) != before {
-		t.Errorf("the server holds %d revisions, want the %d it held: no upload, no deletion", len(changes), before)
-	}
-	for _, one := range changes {
-		if one.GetRevision().GetDeleted() {
-			t.Error("the server holds a deletion of the file after a removed download")
-		}
-	}
-	w.SyncComputer(t)
-	if _, ok := w.Computer.ReadNote(synctest.ComputerVault, guidePath); !ok {
-		t.Error("the computer lost the file after the phone removed its download")
-	}
-}
-
-func TestDropDownload_RefusesAFileWithChanges(t *testing.T) {
-	w, content := newDownloadedWorld(t)
-	w.Phone.WriteNote(synctest.PhoneVault, guidePath, content+" and my notes")
-
-	err := w.DropDownload(t.Context(), guidePath)
-
-	if !errors.Is(err, dropdownload.ErrChanged) {
+	if err := v.drop(t, guidePath); !errors.Is(err, dropdownload.ErrChanged) {
 		t.Errorf("error = %v, want ErrChanged", err)
 	}
-	if got, ok := w.Phone.ReadNote(synctest.PhoneVault, guidePath); !ok || got != content+" and my notes" {
-		t.Error("a file with changes lost its bytes")
-	}
 }
 
-func TestDropDownload_LetsTheFileBeDownloadedAgain(t *testing.T) {
-	w, content := newDownloadedWorld(t)
-	if err := w.DropDownload(t.Context(), guidePath); err != nil {
-		t.Fatal(err)
-	}
+func TestDropDownload_EvictsNoFileItCannotFindInTheRecords(t *testing.T) {
+	unread := errors.New("files.json is damaged")
+	for name, test := range map[string]struct {
+		path    string
+		readErr error
+		want    error
+	}{
+		"a file that is not synced":   {path: "Books/New.pdf", want: host.ErrNotExist},
+		"records that cannot be read": {path: guidePath, readErr: unread, want: unread},
+	} {
+		t.Run(name, func(t *testing.T) {
+			v := newSyncedVault()
+			v.readErr = test.readErr
 
-	if err := w.Fetch(t.Context(), guidePath); err != nil {
-		t.Fatal(err)
-	}
-
-	if got, ok := w.Phone.ReadNote(synctest.PhoneVault, guidePath); !ok || got != content {
-		t.Errorf("file of %d bytes (there: %v), want the 5 MiB again", len(got), ok)
+			if err := v.drop(t, test.path); !errors.Is(err, test.want) {
+				t.Errorf("error = %v, want %v", err, test.want)
+			}
+			if len(v.evictions) != 0 {
+				t.Errorf("evictions = %+v, want none", v.evictions)
+			}
+		})
 	}
 }

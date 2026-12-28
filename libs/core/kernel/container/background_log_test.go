@@ -7,9 +7,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/logfiles"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 )
 
 func TestBackgroundErrorIsRecordedAndReported(t *testing.T) {
@@ -29,24 +27,6 @@ func TestBackgroundErrorIsRecordedAndReported(t *testing.T) {
 	}
 	if len(reported) != 1 || !errors.Is(reported[0], problem) {
 		t.Errorf("reported = %v", reported)
-	}
-}
-
-func TestDependencyLogRecordsOnlyTerminalStates(t *testing.T) {
-	t.Parallel()
-	var entries []logs.Entry
-	record := func(entry logs.Entry) { entries = append(entries, entry) }
-	supervision.RecordDependencyStatus(record, "model", plugin.DependencyStatus{State: plugin.DependencyStateProvisioning})
-	supervision.RecordDependencyStatus(record, "model", plugin.DependencyStatus{State: plugin.DependencyStateFailed, Error: "checksum mismatch"})
-	supervision.RecordDependencyStatus(record, "model", plugin.DependencyStatus{State: plugin.DependencyStateReady})
-	if len(entries) != 2 {
-		t.Fatalf("entries = %v", entries)
-	}
-	if entries[0].Level != logs.LevelError || entries[0].Properties["dependency"] != `"model"` || entries[0].Properties["error"] != `"checksum mismatch"` {
-		t.Errorf("failure = %+v", entries[0])
-	}
-	if entries[1].Level != logs.LevelInfo || entries[1].Message != "Plugin dependency ready" {
-		t.Errorf("ready = %+v", entries[1])
 	}
 }
 

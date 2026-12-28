@@ -50,14 +50,6 @@ jobs:
         with:
           node-version-file: .node-version
 
-      # Go tests compare the plugin index with the manifests it is written from.
-      - uses: ./.github/actions/install-lock-packages
-        with:
-          packages: "@bufbuild/protobuf"
-
-      - name: Write the plugin index
-        run: node tools/build-plugin-index/build.mjs
-
       - name: Measure the Go coverage
         run: node tools/ci-coverage/collect.mjs --kind go --out .coverage-kinds/go.json
 

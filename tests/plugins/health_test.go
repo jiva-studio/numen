@@ -1,13 +1,7 @@
 package plugins
 
 import (
-	"bytes"
-	"context"
-	"encoding/binary"
-	"encoding/json"
-	"io"
 	"maps"
-	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -111,56 +105,20 @@ func (item healthItem) expectSettings(t *testing.T, setting string) {
 
 func (c *core) waitForHealthItem(t *testing.T, pluginID, key string) healthItem {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), startLimit)
-	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://numen/numen.v1.PluginHealthService/WatchHealth",
-		bytes.NewReader([]byte("\x00\x00\x00\x00\x02{}")))
-	if err != nil {
-		t.Fatal(err)
-	}
-	request.Header.Set("Content-Type", "application/connect+json")
-	response, err := c.client.Do(request)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := response.Body.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
+	stream := c.openStream(t, "numen.v1.PluginHealthService/WatchHealth")
 	var last []healthItem
 	for {
-		items, err := readHealthItems(response.Body)
-		if err != nil {
+		var message struct {
+			Items []healthItem `json:"items"`
+		}
+		if err := readStreamMessage(stream, &message); err != nil {
 			t.Fatalf("the core has no health item %s of %s: %v, the last items are %+v", key, pluginID, err, last)
 		}
-		for _, item := range items {
+		for _, item := range message.Items {
 			if item.PluginID == pluginID && item.Key == key {
 				return item
 			}
 		}
-		last = items
+		last = message.Items
 	}
-}
-
-func readHealthItems(stream io.Reader) ([]healthItem, error) {
-	// A message of a Connect stream is a byte of flags, the length and the JSON.
-	var head struct {
-		Flags  uint8
-		Length uint32
-	}
-	if err := binary.Read(stream, binary.BigEndian, &head); err != nil {
-		return nil, err
-	}
-	raw := make([]byte, head.Length)
-	if _, err := io.ReadFull(stream, raw); err != nil {
-		return nil, err
-	}
-	var message struct {
-		Items []healthItem `json:"items"`
-	}
-	if err := json.Unmarshal(raw, &message); err != nil {
-		return nil, err
-	}
-	return message.Items, nil
 }

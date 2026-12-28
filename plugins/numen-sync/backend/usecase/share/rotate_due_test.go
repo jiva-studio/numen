@@ -1,205 +1,194 @@
-package share_test
+package share
 
 import (
-	"context"
+	"bytes"
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
-	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
-	usecase "github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
 )
 
-// readerRevokeWorld is a folder shared with Anna, who reads it on a laptop and a phone, and with Bo.
-type readerRevokeWorld struct {
-	*world
-	ownerWords []string
-	words      []string
-	laptop     *synctest.Computer
-	phone      *synctest.Computer
-	received   synctest.ReceivedShare
-	bo         synctest.ShareInvitation
+func addMarkedShareFixture(t *testing.T, env *shareEnv, mark uint32, readers ...domainshare.Reader) []byte {
+	t.Helper()
+	shareID := bytes.Repeat([]byte{0x61}, 16)
+	addActiveShareFixture(t, env, shareID, "Food", [32]byte(bytes.Repeat([]byte{0x62}, 32)), readers, domainshare.PhaseActive)
+	env.shares.summaries[len(env.shares.summaries)-1].Rotation = domainshare.RotationMark{Epoch: mark, IsSet: true}
+	return shareID
 }
 
-func newReaderRevokeWorld(t *testing.T) *readerRevokeWorld {
-	t.Helper()
-	clock := synctest.NewClock(synctest.GetStart())
-	server := synctest.NewServer(t, clock)
-	ownerWords := synctest.NewWords(t)
-	owner := synctest.NewFirstComputer(t, server, clock, string(owned), ownerWords)
-	owner.Connect(t, owned)
-	w := &world{server: server, clock: clock, owner: owner, reader: synctest.NewReaderComputer(t, server, clock, "Reader")}
-	words := synctest.NewWords(t)
-	laptop := synctest.NewFirstComputer(t, w.server, w.clock, "Laptop", words)
-	phone := synctest.NewSecondComputer(t, w.server, w.clock, "Phone", words, laptop)
-	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
-	w.syncOwner(t)
-	w.shareFolder(t)
-	w.syncOwner(t)
-	anna := w.addReader(t, laptop, "Anna")
-	bo := w.addReader(t, w.reader, "Bo")
-	received, err := laptop.AcceptInvitation(t.Context(), anna.Text)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return &readerRevokeWorld{world: w, ownerWords: ownerWords, words: words, laptop: laptop, phone: phone, received: received, bo: bo}
-}
-
-func (w *readerRevokeWorld) readShareID(t *testing.T) []byte {
-	t.Helper()
-	roots, err := w.owner.ShareDeps().Reader.Execute(t.Context(), owned)
-	if err != nil || len(roots) != 1 {
-		t.Fatalf("shares = %+v, error = %v, want the one share", roots, err)
-	}
-	return roots[0].ID
-}
-
-func (w *readerRevokeWorld) readKinds(t *testing.T) []syncv1.ShareLogKind {
-	t.Helper()
-	page, err := w.owner.Cloud.GetShareLog(t.Context(), w.readShareID(t), 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	kinds := make([]syncv1.ShareLogKind, len(page.GetEntries()))
-	for i, entry := range page.GetEntries() {
-		kinds[i] = entry.GetKind()
+func listAppendedKinds(env *shareEnv) []domainshare.LogKind {
+	kinds := make([]domainshare.LogKind, len(env.shares.appended))
+	for i, entry := range env.shares.appended {
+		kinds[i] = entry.Kind
 	}
 	return kinds
 }
 
-func countRotations(kinds []syncv1.ShareLogKind) int {
-	count := 0
-	for _, kind := range kinds {
-		if kind == syncv1.ShareLogKind_SHARE_LOG_KIND_ROTATE {
-			count++
-		}
-	}
-	return count
-}
+func TestAddReader_AppendsARotationFirstToAShareMarkedForOne(t *testing.T) {
+	env := newShareEnv(t)
+	anna, _ := makeReaderAccount(t)
+	_, code := makeReaderAccount(t)
+	addMarkedShareFixture(t, env, 0, newLogReader(anna, "Anna", time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)))
 
-func TestSyncVault_RotatesTheKeyOfAShareWhoseReaderRevokedADeviceAndTheRevokedDeviceCannotOpenIt(t *testing.T) {
-	w := newReaderRevokeWorld(t)
-	phoneKeys, err := w.phone.Fake.GetAccountKeys()
-	if err != nil {
+	if _, err := NewAddReader(env.deps.wire()).Execute(t.Context(), AddReaderInput{VaultID: unitShareVault, Folder: "Food", Code: code, Label: "Bo"}); err != nil {
 		t.Fatal(err)
 	}
-	revokePhone(t, w.laptop, w.phone)
 
-	w.syncOwner(t)
-
-	kinds := w.readKinds(t)
-	if len(kinds) == 0 || kinds[len(kinds)-1] != syncv1.ShareLogKind_SHARE_LOG_KIND_ROTATE {
-		t.Fatalf("log kinds = %v, want a ROTATE at the head", kinds)
+	want := []domainshare.LogKind{domainshare.LogRotate, domainshare.LogAddReader}
+	if got := listAppendedKinds(env); !slices.Equal(got, want) {
+		t.Fatalf("appended kinds = %v, want %v", got, want)
 	}
-	page, err := w.laptop.Cloud.GetShareLog(t.Context(), w.readShareID(t), 0)
-	if err != nil || page.GetReaderSeal() == nil {
-		t.Fatalf("log = %+v, error = %v, want the seal of Anna", page, err)
-	}
-	seal := page.GetReaderSeal()
-	openWithPhone := func(_ context.Context, boxContext, sealed []byte) ([]byte, error) {
-		return phoneKeys.OpenSealedBox(accountprotocol.SignInPluginID, boxContext, sealed)
-	}
-	if _, err := domainshare.OpenSeal(t.Context(), openWithPhone, w.readShareID(t), readRoot(t, w.laptop), seal.GetEpoch(), seal.GetSealed()); err == nil {
-		t.Error("the keys of the revoked phone open the seal of the rotated key")
-	}
-	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
-	w.syncOwner(t)
-	if err := w.laptop.Sync(t.Context(), w.received.VaultID); err != nil {
-		t.Fatalf("pass of the laptop: %v", err)
-	}
-	if got, ok := w.laptop.ReadNote(w.received.VaultID, "Bread.md"); !ok || got != "flour" {
-		t.Errorf("Bread.md on the laptop = %q (%v), want flour", got, ok)
+	if epoch := env.shares.appended[1].Epoch; epoch != 1 {
+		t.Errorf("the reader is added at epoch %d, want 1", epoch)
 	}
 }
 
-func TestSyncVault_UsesTheRotatedKeyForTheNextNoteOfTheOwnerAfterAReaderRevoke(t *testing.T) {
-	w := newReaderRevokeWorld(t)
-	revokePhone(t, w.laptop, w.phone)
-	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
-
-	w.syncOwner(t)
-
-	var epochs []uint32
-	for _, head := range w.heads(t) {
-		if len(head.GetRevision().GetShareRootId()) == 16 {
-			epochs = append(epochs, head.GetRevision().GetEpoch())
-		}
+func TestRemoveReaderAndStopShare_AppendNoRotationFirst(t *testing.T) {
+	annaChain, _ := makeReaderAccount(t)
+	boChain, _ := makeReaderAccount(t)
+	addedAt := time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)
+	anna, bo := newLogReader(annaChain, "Anna", addedAt), newLogReader(boChain, "Bo", addedAt)
+	cases := map[string]struct {
+		run  func(env *shareEnv) error
+		want domainshare.LogKind
+	}{
+		"remove a reader": {
+			run: func(env *shareEnv) error {
+				return NewRemoveReader(env.deps.wire()).Execute(t.Context(), unitShareVault, "Food", bo.Fingerprint)
+			},
+			want: domainshare.LogRemoveReader,
+		},
+		"stop sharing": {
+			run: func(env *shareEnv) error {
+				return NewStopShare(env.deps.wire()).Execute(t.Context(), unitShareVault, "Food")
+			},
+			want: domainshare.LogClose,
+		},
 	}
-	slices.Sort(epochs)
-	if !slices.Equal(epochs, []uint32{0, 1}) {
-		t.Errorf("epochs of the share revisions = %v, want Soup.md at 0 and Bread.md at 1", epochs)
-	}
-	if got := countRotations(w.readKinds(t)); got != 1 {
-		t.Errorf("%d rotations, want 1", got)
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			env := newShareEnv(t)
+			addMarkedShareFixture(t, env, 0, anna, bo)
+
+			if err := c.run(env); err != nil {
+				t.Fatal(err)
+			}
+
+			if got := listAppendedKinds(env); !slices.Equal(got, []domainshare.LogKind{c.want}) {
+				t.Errorf("appended kinds = %v, want only %v", got, c.want)
+			}
+		})
 	}
 }
 
-func TestSyncVault_TwoRevokesBeforeTheOwnerSyncsGiveOneRotation(t *testing.T) {
-	w := newReaderRevokeWorld(t)
-	tablet := synctest.NewSecondComputer(t, w.server, w.clock, "Tablet", w.words, w.laptop, w.phone)
-	revokePhone(t, w.laptop, w.phone)
-	revokePhone(t, w.laptop, tablet)
+func TestAddReader_AppendsNoRotationToAShareThatPassedTheMark(t *testing.T) {
+	env := newShareEnv(t)
+	annaChain, _ := makeReaderAccount(t)
+	boChain, _ := makeReaderAccount(t)
+	_, code := makeReaderAccount(t)
+	addedAt := time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)
+	removed := newLogReader(boChain, "Bo", addedAt)
+	removed.RemovedAt = addedAt.Add(time.Hour)
+	addMarkedShareFixture(t, env, 0, newLogReader(annaChain, "Anna", addedAt), removed)
 
-	w.syncOwner(t)
+	if _, err := NewAddReader(env.deps.wire()).Execute(t.Context(), AddReaderInput{VaultID: unitShareVault, Folder: "Food", Code: code, Label: "Chandra"}); err != nil {
+		t.Fatal(err)
+	}
 
-	if got := countRotations(w.readKinds(t)); got != 1 {
-		t.Errorf("%d rotations, want 1", got)
+	if got := listAppendedKinds(env); !slices.Equal(got, []domainshare.LogKind{domainshare.LogAddReader}) {
+		t.Errorf("appended kinds = %v, want only ADD_READER: the removal of Bo moved the key past the mark", got)
 	}
 }
 
-// unreachableChains is a server that answers no read of the chains of the readers.
-type unreachableChains struct{}
-
-func (unreachableChains) GetReaderChains(context.Context, []byte, [][]byte) (domainshare.ReaderChains, error) {
-	return domainshare.ReaderChains{}, errors.New("the server is unreachable")
+func readMarkedRoot(t *testing.T, env *shareEnv) domainshare.Root {
+	t.Helper()
+	roots, err := newReadShares(env.deps).Execute(t.Context(), unitShareVault)
+	if err != nil || len(roots) != 1 || !roots[0].IsRotationDue() {
+		t.Fatalf("shares = %+v, error = %v, want one share due for a rotation", roots, err)
+	}
+	return roots[0]
 }
 
-// racingCommits is a server at which, once, another computer of the owner changes the share just before the notes arrive.
-type racingCommits struct {
-	synctest.Revisions
-	rival  func()
-	isDone bool
+func TestRotateDueKey_AppendsARotationToAMarkedShare(t *testing.T) {
+	env := newShareEnv(t)
+	anna, _ := makeReaderAccount(t)
+	addMarkedShareFixture(t, env, 0, newLogReader(anna, "Anna", time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)))
+
+	isRotated, err := NewRotateDueKey(env.deps.wire()).Execute(t.Context(), unitShareVault, readMarkedRoot(t, env))
+
+	if err != nil || !isRotated {
+		t.Fatalf("rotated = %v, error = %v, want a rotation", isRotated, err)
+	}
+	if got := listAppendedKinds(env); !slices.Equal(got, []domainshare.LogKind{domainshare.LogRotate}) || env.shares.appended[0].Epoch != 1 {
+		t.Errorf("appended kinds = %v, want one ROTATE at epoch 1", got)
+	}
 }
 
-func (r *racingCommits) CommitRevisions(ctx context.Context, vaultID []byte, revisions []*syncv1.Revision) (*syncv1.CommitRevisionsResponse, error) {
-	if !r.isDone {
-		r.isDone = true
-		r.rival()
+func TestRotateDueKey_AppendsNothingWhenAnotherComputerOfTheOwnerRotatedFirst(t *testing.T) {
+	env := newShareEnv(t)
+	anna, _ := makeReaderAccount(t)
+	addMarkedShareFixture(t, env, 0, newLogReader(anna, "Anna", time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)))
+	root := readMarkedRoot(t, env)
+	env.shares.appendFn = func(_ int, _ *domainshare.LogEntry) (bool, error) {
+		env.shares.summaries[0].Rotation = domainshare.RotationMark{Epoch: 0, IsSet: false}
+		return false, nil
 	}
-	return r.Revisions.CommitRevisions(ctx, vaultID, revisions)
+
+	isRotated, err := NewRotateDueKey(env.deps.wire()).Execute(t.Context(), unitShareVault, root)
+
+	if err != nil || isRotated {
+		t.Errorf("rotated = %v, error = %v, want nothing appended once the mark is gone", isRotated, err)
+	}
+	if env.shares.appendCalls != 1 {
+		t.Errorf("%d appends, want the one the other computer won", env.shares.appendCalls)
+	}
 }
 
-func TestSyncVault_RotatesBeforeSendingAgainWhenARemovalOnAnotherComputerLeftTheShareDue(t *testing.T) {
-	w := newReaderRevokeWorld(t)
-	second := synctest.NewSecondComputer(t, w.server, w.clock, string(owned), w.ownerWords, w.owner)
-	second.ConnectExisting(t, owned, w.owner.Link(t, owned).RemoteVaultID)
-	if err := second.Sync(t.Context(), owned); err != nil {
-		t.Fatalf("pass of the second computer: %v", err)
-	}
-	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
-	racing := cloud.NewRevisions(&racingCommits{Revisions: w.owner.Cloud, rival: func() {
-		revokePhone(t, w.laptop, w.phone)
-		removal := second.ShareSources()
-		removal.ReaderChains = unreachableChains{}
-		if err := usecase.NewRemoveReader(removal.NewShareDeps()).Execute(t.Context(), owned, folder, w.bo.ReaderFingerprint); err != nil {
-			t.Fatalf("removal on the second computer: %v", err)
-		}
-	}})
+func TestRotateDueKey_SendsTheReaderRevokesReadWithTheChains(t *testing.T) {
+	env := newShareEnv(t)
+	anna, _ := makeReaderAccount(t)
+	addMarkedShareFixture(t, env, 0, newLogReader(anna, "Anna", time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)))
+	env.shares.readerRevokes = 5
 
-	if err := w.owner.NewSyncVaultOverHistory(racing).Execute(t.Context(), owned); err != nil {
-		t.Fatalf("pass of the owner: %v", err)
+	if _, err := NewRotateDueKey(env.deps.wire()).Execute(t.Context(), unitShareVault, readMarkedRoot(t, env)); err != nil {
+		t.Fatal(err)
 	}
 
-	for _, head := range w.heads(t) {
-		if len(head.GetRevision().GetShareRootId()) == 16 && head.GetRevision().GetEpoch() == 1 {
-			t.Errorf("a note was sent under epoch 1, the key the removal sealed to the box of the revoked phone")
-		}
+	if !slices.Equal(env.shares.sentRevokes, []uint64{5}) {
+		t.Errorf("reader revokes sent = %v, want [5]", env.shares.sentRevokes)
 	}
-	if kinds := w.readKinds(t); kinds[len(kinds)-1] != syncv1.ShareLogKind_SHARE_LOG_KIND_ROTATE {
-		t.Errorf("log kinds = %v, want a ROTATE after the removal", kinds)
+}
+
+func TestRotateDueKey_AppendsNothingWhileTheChainsOfTheReadersCannotBeRead(t *testing.T) {
+	env := newShareEnv(t)
+	anna, _ := makeReaderAccount(t)
+	addMarkedShareFixture(t, env, 0, newLogReader(anna, "Anna", time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)))
+	env.shares.chainsErr = errors.New("the server is unreachable")
+
+	isRotated, err := NewRotateDueKey(env.deps.wire()).Execute(t.Context(), unitShareVault, readMarkedRoot(t, env))
+
+	if err != nil || isRotated || env.shares.appendCalls != 0 {
+		t.Errorf("rotated = %v, error = %v, %d appends, want none", isRotated, err, env.shares.appendCalls)
+	}
+}
+
+func TestReadShares_ReturnsTheRotationMarkOfTheLogHeadItFollowed(t *testing.T) {
+	env := newShareEnv(t)
+	anna, _ := makeReaderAccount(t)
+	addActiveShareFixture(t, env, bytes.Repeat([]byte{0x61}, 16), "Food", [32]byte(bytes.Repeat([]byte{0x62}, 32)),
+		[]domainshare.Reader{newLogReader(anna, "Anna", time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC))}, domainshare.PhaseActive)
+	head := env.shares.summaries[0]
+	listedBefore := head
+	listedBefore.HeadVersion--
+	listedAfter := head
+	listedAfter.Rotation = domainshare.RotationMark{Epoch: 0, IsSet: true}
+	env.shares.summaries, env.shares.later = []domainshare.Summary{listedBefore}, []domainshare.Summary{listedAfter}
+
+	roots, err := newReadShares(env.deps).Execute(t.Context(), unitShareVault)
+
+	if err != nil || len(roots) != 1 || !roots[0].IsRotationDue() {
+		t.Errorf("shares = %+v, error = %v, want the share due for a rotation: the mark of the head the log was followed to", roots, err)
 	}
 }

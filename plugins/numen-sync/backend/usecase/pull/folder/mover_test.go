@@ -116,6 +116,18 @@ func TestApply_SkipsAFolderWithAFileMissingHere(t *testing.T) {
 	}
 }
 
+func TestApply_SkipsAFolderWithAFileThatIsAFolderHere(t *testing.T) {
+	w, page := makeFolderMove(t)
+	w.Files.StatErr["src/b.md"] = host.ErrIsFolder
+
+	if err := w.NewFolders().Apply(t.Context(), page); err != nil {
+		t.Fatalf("Apply() err = %v, want nil", err)
+	}
+	if len(w.Transfers.Moves) != 0 {
+		t.Errorf("moves = %+v, want none", w.Transfers.Moves)
+	}
+}
+
 func TestApply_ReturnsTheErrorOfReadingAFile(t *testing.T) {
 	w, page := makeFolderMove(t)
 	statErr := errors.New("stat failed")

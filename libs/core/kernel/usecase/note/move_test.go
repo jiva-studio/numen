@@ -9,17 +9,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
-	"github.com/jiva-studio/numen/libs/shared/note/domain"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
-	"github.com/jiva-studio/numen/libs/shared/note/edit"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
 func isolate(t *testing.T) {
@@ -619,5 +617,184 @@ func TestANoteNamedWithABracketMovesToAnotherFolder(t *testing.T) {
 	}
 	if got := c.read(t, "physics/Heat.md"); got != heat {
 		t.Errorf("the link was rewritten into:\n%s", got)
+	}
+}
+
+// A name is resolved at the moment it is requested: a note moves and the links
+// written by its name follow it, unchanged.
+func TestMovingPreservesLinksSavedByNameAlone(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{
+		"Entropy.md": "# Entropy\n",
+		"Heat.md":    "---\nlinks:\n  - to: Entropy\n    role: parent\n---\n# Heat\n",
+	})
+	moveWithoutRepair(t, c, "Entropy.md", "physics/Entropy.md", "Heat.md")
+
+	found := c.listLinks(t, "Heat.md")
+	if len(found) != 1 || found[0].To != "physics/Entropy.md" {
+		t.Errorf("the link did not follow the note: %+v", found)
+	}
+}
+
+// A note its title names is called that wherever its file goes, so the name a
+// link is written by still finds it after the file is renamed.
+func TestMove_RetitledNoteKeepsNameLinksResolving(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{
+		"physics/Old.md": "---\ntitle: Entropy\n---\nA measure of disorder.\n",
+		"Heat.md":        "---\nlinks:\n  - to: Old\n    role: parent\n---\n# Heat\n",
+	})
+	moveWithoutRepair(t, c, "physics/Old.md", "physics/Thermodynamics.md", "Heat.md")
+
+	found := c.listLinks(t, "Heat.md")
+	if len(found) != 1 || found[0].To != "physics/Thermodynamics.md" {
+		t.Errorf("the link written by the name reaches %+v", found)
+	}
+}
+
+// A `title` key names the note regardless of the filename, so a file renamed
+// under it leaves the note named by its `title`.
+func TestRenamingTheFileOfATitledNotePreservesTheTitleAlone(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{
+		"physics/Entropy.md": "---\ntitle: Entropy\n---\nA measure of disorder.\n",
+	})
+
+	if _, err := c.move().Execute(t.Context(), c.vault, "physics/Entropy.md", "physics/Old.md"); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := c.title(t, "physics/Old.md"); got != "Entropy" {
+		t.Errorf("the vault shows the note as %q, and the file says Entropy", got)
+	}
+	named, err := c.db.Notes().Queries().ListNamedPaths(t.Context(), c.vault.ID, "Entropy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(named, []string{"physics/Old.md"}) {
+		t.Errorf("the vault files %v under the name the note carries", named)
+	}
+}
+
+// A note with neither a title nor a heading is called by its filename, so
+// renaming the file renames the note, and a link written by the old name is
+// written again by the new one.
+func TestRenamingTheFileOfAnUntitledNoteNamesItByItsNewFilename(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{
+		"physics/Old.md": "A measure of disorder.\n",
+		"Heat.md":        "---\nlinks:\n  - to: Old\n    role: parent\n---\n# Heat\n",
+	})
+
+	moved, err := c.move().Execute(t.Context(), c.vault, "physics/Old.md", "physics/Entropy.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(moved.Repaired) != 1 || moved.Repaired[0] != "Heat.md" {
+		t.Fatalf("want the note whose link stopped resolving, got %+v", moved)
+	}
+	if body := c.read(t, "Heat.md"); !strings.Contains(body, "to: Entropy") {
+		t.Errorf("the repair writes the new name:\n%s", body)
+	}
+
+	found := c.listLinks(t, "Heat.md")
+	if len(found) != 1 || found[0].To != "physics/Entropy.md" {
+		t.Errorf("the repaired link reaches %+v", found)
+	}
+
+	// The note answers to the name it is filed under now, wherever a link
+	// naming it is written.
+	named, err := c.db.Notes().Queries().ListNamedPaths(t.Context(), c.vault.ID, "Entropy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(named, "physics/Entropy.md") {
+		t.Errorf("the vault files %v under the name", named)
+	}
+}
+
+// A link written as a path is the one that can break. A note its filename names
+// is called by the filename it lands under, so neither the path nor the name
+// finds it any more — and the repair writes the new name, which survives every
+// later move.
+func TestMovingRepairsALinkThatStoppedResolving(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{
+		"physics/Entropy.md": "A measure of disorder.\n",
+		"physics/Heat.md":    "---\nlinks:\n  - to: physics/Entropy.md\n    role: parent\n---\n# Heat\n",
+	})
+
+	moved, err := c.move().Execute(t.Context(), c.vault, "physics/Entropy.md", "archive/Thermodynamics.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(moved.Repaired) != 1 || moved.Repaired[0] != "physics/Heat.md" {
+		t.Fatalf("want the note whose link broke, got %+v", moved)
+	}
+
+	body := c.read(t, "physics/Heat.md")
+	if strings.Contains(body, "physics/Entropy.md") {
+		t.Errorf("the broken path is still written:\n%s", body)
+	}
+	if !strings.Contains(body, "to: Thermodynamics") {
+		t.Errorf("the repair writes the new name:\n%s", body)
+	}
+
+	found := c.listLinks(t, "physics/Heat.md")
+	if len(found) != 1 || found[0].To != "archive/Thermodynamics.md" {
+		t.Errorf("the repaired link does not reach the note: %+v", found)
+	}
+}
+
+// A link that resolves to a different note of the same name is not broken, so it
+// is left unchanged: which of two notes with one name it means is the user's choice.
+func TestMovingPreservesALinkThatNowMeansAnotherNote(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{
+		"physics/Entropy.md":   "# Entropy\n",
+		"chemistry/Entropy.md": "# Entropy\n",
+		"chemistry/Heat.md":    "---\nlinks:\n  - to: physics/Entropy.md\n    role: parent\n---\n# Heat\n",
+	})
+	moveWithoutRepair(t, c, "physics/Entropy.md", "archive/Entropy.md", "chemistry/Heat.md")
+	if to := c.listLinks(t, "chemistry/Heat.md")[0].To; to != "chemistry/Entropy.md" {
+		t.Errorf("the link reaches %q", to)
+	}
+}
+
+// The note lands under a name another note already uses, and a name is
+// resolved as an exact path from the root first. The repair writes the path,
+// which resolves to the moved note.
+func TestRepairingALinkWritesThePathWhereTheNameIsShared(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{
+		"Entropy.md":      "# Entropy\n",
+		"physics/Heat.md": "# Heat\n",
+		"Ref.md":          "---\nlinks:\n  - to: physics/Heat.md\n    role: parent\n---\n# Ref\n",
+	})
+
+	moved, err := c.move().Execute(t.Context(), c.vault, "physics/Heat.md", "archive/Entropy.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(moved.Repaired) != 1 || moved.Repaired[0] != "Ref.md" {
+		t.Fatalf("want the note whose link broke, got %+v", moved)
+	}
+	if to := c.listLinks(t, "Ref.md")[0].To; to != "archive/Entropy.md" {
+		t.Errorf("the repaired link reaches %q", to)
+	}
+}
+
+func moveWithoutRepair(t *testing.T, c changeFixture, from, to, linking string) {
+	t.Helper()
+	before := c.read(t, linking)
+	moved, err := c.move().Execute(t.Context(), c.vault, from, to)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(moved.Repaired) != 0 {
+		t.Errorf("the links still reach the note, so nothing is repaired: %+v", moved.Repaired)
+	}
+	if got := c.read(t, linking); got != before {
+		t.Errorf("the note that pointed at it was rewritten\n want %q\n  got %q", before, got)
 	}
 }

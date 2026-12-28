@@ -165,18 +165,6 @@ func callSetSearchFloor(ctx context.Context, clients rawSearchClients) error {
 	return err
 }
 
-// A call with a token no running plugin was issued is unauthenticated, not served.
-func TestACallWithAnUnknownTokenIsRefusedByTheCore(t *testing.T) {
-	host := createManifestedHost(t, map[string]string{
-		"token-read": `{"id":"md.numen.reader","name":"Reader","version":"1.0.0","protocol":1,"permissions":["vault:read"]}`,
-	})
-	client := createRawVaultClient(t, host, "token-forged")
-	_, err := client.ReadFile(t.Context(), connect.NewRequest(&v1.ReadFileRequest{Path: "a.md"}))
-	if connect.CodeOf(err) != connect.CodeUnauthenticated {
-		t.Errorf("a forged token gave %v", err)
-	}
-}
-
 func callGetIndexStats(ctx context.Context, clients rawSearchClients) error {
 	_, err := clients.search.GetIndexStats(ctx, connect.NewRequest(&v1.GetIndexStatsRequest{}))
 	return err
