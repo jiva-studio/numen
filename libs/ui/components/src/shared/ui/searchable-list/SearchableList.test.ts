@@ -82,7 +82,9 @@ describe('the rows', () => {
   })
 
   it('say so where no item is left', async () => {
-    const list = mountList({ words: { label: 'Models', placeholder: 'Search models', empty: 'No models' } })
+    const list = mountList({
+      words: { label: 'Models', placeholder: 'Search models', empty: 'No models' },
+    })
     await getInput(list).setValue('zzz')
     expect(getOptions(list)).toHaveLength(0)
     expect(list.get('[role="status"]').text()).toBe('No models')

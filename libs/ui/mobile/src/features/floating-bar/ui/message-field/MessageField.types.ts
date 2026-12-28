@@ -7,7 +7,7 @@ export interface DictationStatus {
   readonly getLevel?: () => number
 }
 
-/** The words of a message field. */
+/** The words of a message field. The labels of open, send, talk and stop name the agent button in its states. */
 export interface MessageFieldWords {
   readonly fieldLabel: string
   readonly placeholder: string
