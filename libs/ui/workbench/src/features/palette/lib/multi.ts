@@ -1,4 +1,5 @@
 /** The rows of a step that asks for several items, as the palette draws them. */
+import { getLanguage } from '@numen/ui'
 import { t } from '@/shared/model/t'
 import type { PaletteGroup, PaletteItem, PaletteItemState } from './item'
 
@@ -28,7 +29,7 @@ export const CREATE_ID = '\u0000create'
 const isOn = (item: PaletteMultiItem): boolean => item.state === 'set' || item.state === 'mixed'
 
 const compareByTitle = (one: PaletteMultiItem, other: PaletteMultiItem): number =>
-  one.title.localeCompare(other.title)
+  one.title.localeCompare(other.title, getLanguage())
 
 export const orderMultiItems = (
   items: readonly PaletteMultiItem[],

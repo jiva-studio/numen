@@ -6,6 +6,7 @@
  * `capability:agent`, `id:notes`). The `feature:` and `category:` qualifiers read what the
  * manifest declares under `contributes`.
  */
+import { getLanguage } from '@numen/ui'
 import { OTHER_CATEGORY, isInstalled, type ManagedPlugin } from './plugins'
 
 interface FilterQualifier {
@@ -195,9 +196,9 @@ function compareItems(a: FlatPluginItem, b: FlatPluginItem): number {
   if (a.category !== b.category) {
     if (a.category === OTHER_CATEGORY) return 1
     if (b.category === OTHER_CATEGORY) return -1
-    return a.categoryLabel.localeCompare(b.categoryLabel)
+    return a.categoryLabel.localeCompare(b.categoryLabel, getLanguage())
   }
-  return a.plugin.name.localeCompare(b.plugin.name)
+  return a.plugin.name.localeCompare(b.plugin.name, getLanguage())
 }
 
 /** Filters, categorizes, and sorts plugins for the plugin list. */

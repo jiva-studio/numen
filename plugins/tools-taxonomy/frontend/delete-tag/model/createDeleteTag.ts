@@ -1,4 +1,5 @@
 import type { Api, CommandItem, CommandRegistration } from '@numen/plugin-sdk'
+import { getLanguage } from '@numen/ui'
 import type { SetTagsRequest, SetTagsResult, TagMapResponse, TagsByPath } from '../../types'
 import { getTagKey } from '../../lib/tagKey'
 import { getErrorText, t } from '../../lib/t'
@@ -75,7 +76,7 @@ export function createDeleteTag(
     listItems: async (): Promise<readonly CommandItem[]> => {
       const grouped = groupByTag(await readTagMap(deps.api))
       return [...grouped.values()]
-        .sort((left, right) => left.tag.localeCompare(right.tag))
+        .sort((left, right) => left.tag.localeCompare(right.tag, getLanguage()))
         .map(({ tag, paths }) => ({
           id: tag,
           title: tag,
