@@ -43,5 +43,11 @@
   "recorder.unavailable": "В этом окне нельзя записать звук с микрофона",
   "recorder.noFormat": "Нет поддерживаемого формата записи звука",
   "recorder.failed": "Не удалось записать звук с микрофона",
-  "recorder.noAudio": "Микрофон не записал звук"
+  "recorder.noAudio": "Микрофон не записал звук",
+  "manifest.description": "Проигрыватель аудио и видео с интерактивной расшифровкой и записью голоса",
+  "manifest.feature": "воспроизведение и запись аудио и видео",
+  "manifest.commands.recording.create.title": "Записать аудио",
+  "manifest.tabKinds.recording.title": "Запись аудио",
+  "manifest.tabKinds.reader:media-viewer.title": "Аудиоплеер",
+  "manifest.tabKinds.media.title": "Медиа"
 }
