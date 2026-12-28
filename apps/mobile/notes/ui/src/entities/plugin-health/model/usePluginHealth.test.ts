@@ -7,7 +7,7 @@ import { effectScope } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { setPluginLocales } from '@numen/plugin-host'
-import { setLanguage } from '@numen/ui'
+import { createTranslator, getLanguage, setLanguage } from '@numen/ui'
 import { createPluginHealthApi } from '../api/health'
 import { usePluginHealth } from './usePluginHealth'
 
@@ -18,15 +18,18 @@ const LIMIT = {
 }
 
 const setComputeTexts = () =>
-  setPluginLocales([
-    {
-      id: LIMIT.pluginId,
-      locales: {
-        en: '{"health.limit": "{count} hours are used"}',
-        ru: '{"health.limit": "Использовано часов: {count}"}',
+  setPluginLocales(
+    [
+      {
+        id: LIMIT.pluginId,
+        locales: {
+          en: '{"health.limit": "{count} hours are used"}',
+          ru: '{"health.limit": "Использовано часов: {count}"}',
+        },
       },
-    },
-  ])
+    ],
+    { createTranslator, getLanguage },
+  )
 
 function createHealthCore(item: typeof LIMIT & { params?: Record<string, string> } = LIMIT) {
   const streams: AbortSignal[] = []
@@ -45,7 +48,7 @@ function createHealthCore(item: typeof LIMIT & { params?: Record<string, string>
 afterEach(() => {
   vi.useRealTimers()
   setLanguage('en')
-  setPluginLocales([])
+  setPluginLocales([], { createTranslator, getLanguage })
 })
 
 describe('the health items of the plugins', () => {

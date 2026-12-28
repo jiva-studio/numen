@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setPluginLocales } from '@numen/plugin-host'
-import { setLanguage } from '@numen/ui'
+import { createTranslator, getLanguage, setLanguage } from '@numen/ui'
 import type { PluginHealthItem } from '@/entities/plugin'
 import { getManagedHealth, getMarkedSettings } from './pluginHealth'
 import { t } from '@/shared/lib/t'
 
 afterEach(() => {
   setLanguage('en')
-  setPluginLocales([])
+  setPluginLocales([], { createTranslator, getLanguage })
 })
 
 describe('getManagedHealth and getMarkedSettings', () => {
@@ -103,9 +103,10 @@ describe('getManagedHealth and getMarkedSettings', () => {
       'health.upload.action': 'Открыть {vault}',
     }
     const english = Object.fromEntries(Object.keys(texts).map((key) => [key, key]))
-    setPluginLocales([
-      { id: 'p1', locales: { en: JSON.stringify(english), ru: JSON.stringify(texts) } },
-    ])
+    setPluginLocales(
+      [{ id: 'p1', locales: { en: JSON.stringify(english), ru: JSON.stringify(texts) } }],
+      { createTranslator, getLanguage },
+    )
     setLanguage('ru')
 
     expect(

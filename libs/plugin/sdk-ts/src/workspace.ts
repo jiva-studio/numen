@@ -284,7 +284,7 @@ export interface VaultFiles {
   watchDownloads?(handler: (paths: readonly string[]) => void): Disposable
 }
 
-// PathRename is a file move: the previous path and the new path.
+// PathRename is a move of a file or a folder: the previous path and the new path.
 export interface PathRename {
   readonly from: string
   readonly to: string
@@ -302,9 +302,10 @@ export function getFileStem(path: string): string {
   return dot > 0 ? file.slice(0, dot) : file
 }
 
-// getRenamedPath returns the new path of a file, or empty when no rename moved it.
+// getRenamedPath returns the new path of a file, or empty when no rename moved it or a folder above it.
 export function getRenamedPath(renames: readonly PathRename[], path: string): string {
-  return renames.find((one) => one.from === path)?.to ?? ''
+  const moved = renames.find((one) => path === one.from || path.startsWith(`${one.from}/`))
+  return moved ? moved.to + path.slice(moved.from.length) : ''
 }
 
 // isNotePath reports whether a vault path is a note: a file whose extension is md, in any case. A

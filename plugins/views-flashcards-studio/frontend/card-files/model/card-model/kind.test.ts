@@ -4,14 +4,13 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { asFailure, asValue } from '@numen/plugin-sdk'
-import { createMockBufferHost, createMockTabWindow } from '@numen/plugin-sdk/testing'
+import { createMockTabWindow } from '@numen/plugin-sdk/testing'
 import { CARD_MODEL, createCardModelTabs } from './kind'
+import { createBufferRecorder, loadFile, writeFile } from '../../../fixtures/bufferRecorder'
 import { t } from '../../../lib/t'
 import { CardModelTab } from '../../../editor'
-import type { ErrorCode, Cards, VaultTemplate, DeckProblem } from '../../../types'
+import type { Cards, CardsFailure, DeckProblem, ErrorCode, VaultTemplate } from '../../../types'
 import type { CardModelTabState } from '../../../lib/tabs'
-
-type FieldRenameResult = Awaited<ReturnType<Cards['renameField']>>
 
 const settle = () => new Promise((isDone) => setTimeout(isDone, 0))
 
@@ -19,48 +18,34 @@ const TEMPLATES: readonly VaultTemplate[] = [
   { name: 'Recognise', preamble: '', front: '{{Height}}', back: '**Height:** {{Height}}' },
 ]
 
-const vault = (
-  answers: {
-    error?: ErrorCode
-    problems?: readonly DeckProblem[]
-    isRemoved?: boolean
-    renaming?: FieldRenameResult
-    isUnreachable?: boolean
-    wrote?: ErrorCode
-  } = {},
-) => {
-  const content: string[] = []
+/** What the fake vault answers with. A test changes them as it goes. */
+interface VaultAnswers {
+  error?: ErrorCode
+  problems?: readonly DeckProblem[]
+  isUnreachable?: boolean
+  wrote?: CardsFailure
+}
+
+const createVault = (answers: VaultAnswers) => {
+  const written: Parameters<Cards['writeCardModel']>[] = []
   /** Each field rename the tab requested from the vault. */
-  const renameCalls: string[] = []
-  let reads = 0
+  const renamed: string[] = []
+  let version = 1
   let fields: readonly string[] = ['Height', 'Life span']
   let templates: readonly VaultTemplate[] = TEMPLATES
 
   const core: Cards = {
     cardModels: async () => ({ cardModels: [], total: 0 }),
-    createDeck: async (title) => ({ ok: true, value: { path: `${title}.md` } }),
-    createCardModel: async (title) => ({ ok: true, value: { path: `${title}.md` } }),
-    // The vault writes the name wherever it occurs: in the fields and in the
-    // braces of every template.
-    renameField: async (path, field, observed) => {
-      const { from, to } = field
-      renameCalls.push(`${path} ${from} ${to} ${observed ?? '—'}`)
-      if (answers.renaming) return answers.renaming
-      fields = fields.map((one) => (one === from ? to : one))
-      const rewriteBraces = (text: string) => text.split(`{{${from}}}`).join(`{{${to}}}`)
-      templates = templates.map((template) => ({
-        ...template,
-        front: rewriteBraces(template.front),
-        back: rewriteBraces(template.back),
-      }))
-      return asValue({ decks: [], cards: 0, notWritten: [], at: 'renamed' })
+    createDeck: async (title) => asValue({ path: `${title}.md` }),
+    createCardModel: async (title) => asValue({ path: `${title}.md` }),
+    renameField: async (path, { from, to }, observed) => {
+      renamed.push(`${path} ${from} ${to} ${observed ?? '—'}`)
+      return asValue({ decks: ['Animals.md'], cards: 3, notWritten: [], at: 'renamed' })
     },
     readDeck: async () => asFailure({ code: 'notFound' as const, bound: 0 }),
     writeDeck: async () => asValue({ at: '' }),
     readCardModel: async (path) => {
       if (answers.isUnreachable) throw new Error('out of reach')
-      reads += 1
-      if (answers.isRemoved && reads > 1) return asFailure('notFound' as const)
       if (answers.error) return asFailure(answers.error)
       return asValue({
         cardModel: {
@@ -72,51 +57,55 @@ const vault = (
           tail: '',
           problems: answers.problems ?? [],
         },
-        at: 'read',
+        at: `version ${version}`,
       })
     },
-    writeCardModel: async (path, cardModel, seen) => {
-      content.push(
-        `${path} ${cardModel.fields.join(', ') || '—'} | ${cardModel.templates.map((one) => one.back).join(' ')}`,
-      )
+    writeCardModel: async (...request) => {
+      written.push(request)
       if (answers.wrote) return asFailure(answers.wrote)
-      if (answers.isRemoved && seen !== null) return asFailure('notFound' as const)
-      fields = cardModel.fields
-      templates = cardModel.templates
-      return asValue({ at: 'written' })
+      version += 1
+      fields = request[1].fields
+      templates = request[1].templates
+      return asValue({ at: `version ${version}` })
     },
   }
 
   return {
     core,
-    written: content,
-    writtenFiles: content,
-    renamed: renameCalls,
+    written,
+    renamed,
     /** The file written from somewhere else, which the next read answers with. */
     setTemplates: (next: readonly VaultTemplate[]) => {
+      version += 1
       templates = next
     },
   }
 }
 
-const open = async (answers: Parameters<typeof vault>[0] = {}, path = 'Animal.md') => {
-  const one = vault(answers)
+const openUnreadCardModel = async (answers: VaultAnswers = {}) => {
+  const one = createVault(answers)
   const windowTabs = createMockTabWindow()
-  const buffers = createMockBufferHost()
+  const buffers = createBufferRecorder()
   /** Everything the window was given to say about this card model. */
   const messages: string[] = []
-  const cardModels = createCardModelTabs(one.core, {
+  const { kind } = createCardModelTabs(one.core, {
     component: CardModelTab,
-    buffers,
+    buffers: buffers.host,
     writeMessage: (text) => {
       messages.push(text)
     },
   })
-  windowTabs.register(cardModels.kind)
-  const id = await windowTabs.openTab(CARD_MODEL, path)
-  await settle()
+  windowTabs.register(kind)
+  const id = await windowTabs.openTab(CARD_MODEL, 'Animal.md')
   const tab = windowTabs.getTabState<CardModelTabState>(id) as CardModelTabState
-  return { ...one, windowTabs, buffers, cardModels, id, tab, messages }
+  return { ...one, windowTabs, buffers, buffer: buffers.getLast(), kind, id, tab, messages }
+}
+
+const open = async (answers: VaultAnswers = {}) => {
+  const one = await openUnreadCardModel(answers)
+  await loadFile(one.buffer)
+  one.buffer.setState({ status: 'clean' })
+  return one
 }
 
 describe('a card model opened', () => {
@@ -133,141 +122,126 @@ describe('a card model opened', () => {
     expect(tab.data.cardModel.value.templates[0]?.name).toBe('Recognise')
   })
 
-  it('is called what the file is called', async () => {
-    const { cardModels, tab } = await open()
+  it('is called what the file is called, and by its title once the file is read', async () => {
+    const { kind, tab, buffer } = await openUnreadCardModel()
+    expect(kind.getTarget?.(tab)).toStrictEqual({ path: 'Animal.md', title: 'Animal.md' })
 
-    expect(cardModels.kind.getTitle?.(tab)).toBe('Animal')
+    await loadFile(buffer)
+
+    expect(kind.getTarget?.(tab)).toStrictEqual({ path: 'Animal.md', title: 'Animal' })
+  })
+
+  it('takes no template before the file is read', async () => {
+    const { tab, buffer } = await openUnreadCardModel()
+
+    tab.templates.addTemplate('Name it')
+
+    expect(tab.data.cardModel.value.templates).toStrictEqual([])
+    expect(buffer.requests).toStrictEqual([])
+  })
+})
+
+describe('a card model that could not be read', () => {
+  it.each([
+    ['notACardModel', 'notACardModel', t('cardModel.notACardModel')],
+    ['notFound', 'unreadable', t('file.notRead')],
+    ['unreadable', 'unreadable', t('file.notRead')],
+  ] as const)('says why where the vault answers %s', async (code, error, message) => {
+    const { tab, buffer } = await openUnreadCardModel({ error: code })
+
+    expect(await loadFile(buffer)).toStrictEqual(asFailure(error))
+    buffer.setState({ status: 'stuck', error })
+
+    expect(tab.data.errorMessage.value).toBe(message)
+    expect(tab.data.isRead.value).toBe(false)
+  })
+
+  it('says the vault could not be reached, where the read reached nothing', async () => {
+    const { tab, buffer } = await openUnreadCardModel({ isUnreachable: true })
+
+    await expect(loadFile(buffer)).rejects.toThrow('out of reach')
+    buffer.setState({ status: 'stuck', error: 'unreachable' })
+
+    expect(tab.data.errorMessage.value).toBe(t('file.unreachable'))
+  })
+})
+
+describe('a card model written', () => {
+  it('reaches the vault with its fields and templates, over the version the window gives', async () => {
+    const { tab, buffer, written } = await open()
+    tab.fields.addField('Weight')
+
+    expect(await writeFile(buffer, 'version 1')).toStrictEqual(asValue('version 2'))
+
+    expect(buffer.requests).toStrictEqual(['recordEdit'])
+    expect(written).toStrictEqual([
+      [
+        'Animal.md',
+        {
+          fields: ['Height', 'Life span', 'Weight'],
+          preamble: '',
+          templates: TEMPLATES,
+          tail: '',
+        },
+        'version 1',
+      ],
+    ])
+  })
+
+  it('makes the file where the window gives no version', async () => {
+    const { buffer, written } = await open()
+
+    await writeFile(buffer)
+
+    expect(written[0]?.[2]).toBeNull()
+  })
+
+  it.each([
+    ['unreadable', t('file.notSaved')],
+    ['notACardModel', t('cardModel.notACardModel')],
+  ] as const)('says why it failed where the vault answers %s', async (error, message) => {
+    const { tab, buffer } = await open({ wrote: error })
+
+    expect(await writeFile(buffer, 'version 1')).toStrictEqual(asFailure(error))
+    buffer.setState({ status: 'stuck', error })
+
+    expect(tab.data.errorMessage.value).toBe(message)
+  })
+
+  it('is the text sent where the file has the same fields and templates', async () => {
+    const { tab, buffer } = await open()
+    const sent = buffer.editor.getText()
+    const found = sent.replaceAll(tab.data.cardModel.value.templates[0]?.id ?? '', 'another id')
+    expect(buffer.editor.isSameText(found, sent)).toBe(true)
+
+    tab.fields.addField('Weight')
+
+    expect(buffer.editor.isSameText(buffer.editor.getText(), sent)).toBe(false)
   })
 })
 
 describe('a field renamed in a card model', () => {
-  it('is the vault that renames it, presenting the file the tab read', async () => {
-    const { tab, renamed } = await open()
+  it('is renamed by the vault once the unsaved text is written', async () => {
+    const { tab, buffer, renamed, messages } = await open()
 
     tab.fields.renameField('Height', 'Shoulder')
     await settle()
 
-    expect(renamed).toStrictEqual(['Animal.md Height Shoulder read'])
+    expect(buffer.requests).toStrictEqual(['flush'])
+    expect(renamed).toStrictEqual(['Animal.md Height Shoulder version 1'])
+    expect(messages).toStrictEqual([t('cardModel.renamed', { cards: 3, decks: 1 })])
   })
 
-  it('writes a field added and not yet saved before the vault renames it', async () => {
-    const { tab, renamed, writtenFiles } = await open()
-
-    tab.fields.addField('Depth')
-    tab.fields.renameField('Depth', 'Width')
-    await settle()
-    await settle()
-
-    expect(writtenFiles).toStrictEqual([
-      'Animal.md Height, Life span, Depth | **Height:** {{Height}}',
-    ])
-    expect(renamed).toStrictEqual(['Animal.md Depth Width written'])
-    expect(tab.data.cardModel.value.fields).toStrictEqual(['Height', 'Life span', 'Width'])
-  })
-
-  it('writes the card model from the tab nowhere, so nothing goes over the vault', async () => {
-    const { cardModels, tab, writtenFiles } = await open()
-
-    tab.fields.renameField('Height', 'Shoulder')
-    await settle()
-    await cardModels.store.flush()
-
-    expect(writtenFiles).toStrictEqual([])
-  })
-
-  it('shows the fields and the braces as the vault left them', async () => {
-    const { tab } = await open()
-
-    tab.fields.renameField('Height', 'Shoulder')
-    await settle()
-    await settle()
-
-    expect(tab.data.cardModel.value.fields).toStrictEqual(['Shoulder', 'Life span'])
-    expect(tab.data.cardModel.value.templates[0]?.back).toBe('**Height:** {{Shoulder}}')
-  })
-
-  it('says how far the new name reached', async () => {
-    const { tab, messages } = await open({
-      renaming: asValue({
-        decks: ['Animals.md', 'More.md'],
-        cards: 3,
-        notWritten: [],
-        at: 'renamed',
-      }),
-    })
+  it('says that the vault gave no answer', async () => {
+    const { tab, core, messages } = await open()
+    core.renameField = async () => {
+      throw new Error('out of reach')
+    }
 
     tab.fields.renameField('Height', 'Shoulder')
     await settle()
 
-    expect(messages).toContain(t('cardModel.renamed', { cards: 3, decks: 2 }))
-  })
-
-  it('writes nothing where nothing was touched', async () => {
-    const { cardModels, writtenFiles } = await open()
-
-    await cardModels.store.flush()
-
-    expect(writtenFiles).toStrictEqual([])
-  })
-})
-
-describe('a card model whose file was removed', () => {
-  it('keeps the edits in the tab, and creates the file again only when the person asks', async () => {
-    const { tab, writtenFiles } = await openRemovedCard()
-    expect(tab.data.note.value.state).toBe('gone')
-    expect(tab.data.errorMessage.value).toBe('')
-
-    tab.file.keepMine()
-    await settle()
-
-    expect(writtenFiles).toHaveLength(2)
-    expect(tab.data.note.value.state).toBe('clean')
-  })
-})
-
-describe('a card model the vault rejected', () => {
-  it('says the note is not a card model where that is what it is', async () => {
-    const { tab } = await open({ error: 'notACardModel' })
-
-    expect(tab.data.errorMessage.value).toBe(t('cardModel.notACardModel'))
-    expect(tab.data.cardModel.value.fields).toStrictEqual([])
-  })
-
-  it('says nothing where the card model was read', async () => {
-    const { tab } = await open()
-
-    expect(tab.data.errorMessage.value).toBe('')
-  })
-
-  it('says the vault could not be reached, where the read reached nothing', async () => {
-    const { tab } = await open({ isUnreachable: true })
-
-    expect(tab.data.errorMessage.value).toBe(t('file.unreachable'))
-  })
-
-  it('says the file could not be written, where that is what failed', async () => {
-    const { cardModels, tab } = await open({ wrote: 'unreadable' })
-
-    tab.fields.addField('Weight')
-    await cardModels.store.flushPending(cardModels.store.getOpenIds()[0] ?? '')
-
-    expect(tab.data.errorMessage.value).toBe(t('file.notSaved'))
-  })
-
-  it('writes an edit made after a write that did not reach the vault', async () => {
-    const answers: Parameters<typeof vault>[0] = { wrote: 'unreachable' }
-    const { cardModels, tab, writtenFiles } = await open(answers)
-    const id = cardModels.store.getOpenIds()[0] ?? ''
-
-    tab.fields.addField('Weight')
-    await cardModels.store.flushPending(id)
-    delete answers.wrote
-    tab.fields.addField('Depth')
-    await cardModels.store.flushPending(id)
-
-    expect(writtenFiles.at(-1)).toMatch(/^Animal\.md Height, Life span, Weight, Depth \|/)
-    expect(tab.data.note.value.state).toBe('clean')
-    expect(tab.data.errorMessage.value).toBe('')
+    expect(messages).toHaveLength(1)
   })
 })
 
@@ -309,7 +283,7 @@ describe('what is wrong with a card model', () => {
   })
 })
 
-describe('a card model read again under the window', () => {
+describe('a card model read again', () => {
   // The file has a problem that applies to one template, so a mark that
   // disappears is observable.
   const sideless: DeckProblem = {
@@ -320,329 +294,104 @@ describe('a card model read again under the window', () => {
     text: 'no back',
   }
 
-  it('leaves what the editor is drawing standing, where the file reads the same', async () => {
-    const one = await open({ problems: [sideless] })
-    const was = { cardModel: one.tab.data.cardModel.value, marks: one.tab.data.marks.value }
+  it('leaves what the editor draws standing, where the file reads the same', async () => {
+    const { tab, buffer, setTemplates } = await open({ problems: [sideless] })
+    const was = { cardModel: tab.data.cardModel.value, marks: tab.data.marks.value }
 
-    one.cardModels.applyPathChanges(['Animal.md'])
-    await settle()
+    await loadFile(buffer)
+    setTemplates(TEMPLATES)
+    await loadFile(buffer)
 
     // Each of them the same thing, and not merely a thing that reads the same:
     // a field under the keyboard is redrawn by anything else.
-    expect(one.tab.data.cardModel.value).toBe(was.cardModel)
-    expect(one.tab.data.marks.value).toBe(was.marks)
+    expect(tab.data.cardModel.value).toBe(was.cardModel)
+    expect(tab.data.marks.value).toBe(was.marks)
   })
 
-  it('leaves each mark standing on the template the editor is drawing', async () => {
-    const one = await open({ problems: [sideless] })
-    // The template the editor is drawing, under the identity it was drawn with.
-    const template = one.tab.data.cardModel.value.templates[0]?.id ?? ''
+  it('draws the file where it was written from somewhere else, and keeps the template that has its name', async () => {
+    const { tab, buffer, setTemplates } = await open()
+    const drawnId = tab.data.cardModel.value.templates[0]?.id
+    const recall = { name: 'Recall', preamble: '', front: '{{Height}}', back: '{{Life span}}' }
+    setTemplates([{ ...TEMPLATES[0]!, back: '{{Life span}}' }, recall])
 
-    one.cardModels.applyPathChanges(['Animal.md'])
-    await settle()
+    await loadFile(buffer)
 
-    expect(one.tab.data.marks.value.at.get(template)).toStrictEqual(['no back'])
+    const [first, second] = tab.data.cardModel.value.templates
+    expect(first).toMatchObject({ id: drawnId, name: 'Recognise', back: '{{Life span}}' })
+    expect(second).toMatchObject(recall)
   })
 
-  it('draws the file again where it was written from somewhere else', async () => {
-    const one = await open()
-    const was = one.tab.data.cardModel.value
+  it('draws a template under another name anew', async () => {
+    const { tab, buffer, setTemplates } = await open()
+    const drawnId = tab.data.cardModel.value.templates[0]?.id
+    setTemplates([{ ...TEMPLATES[0]!, name: 'Recall' }])
 
-    one.setTemplates([{ name: 'Recall', preamble: '', front: '{{Height}}', back: '{{Life span}}' }])
-    one.cardModels.applyPathChanges(['Animal.md'])
-    await settle()
+    await loadFile(buffer)
 
-    expect(one.tab.data.cardModel.value.templates.map((template) => template.name)).toStrictEqual([
-      'Recall',
-    ])
-    expect(one.tab.data.cardModel.value).not.toBe(was)
-  })
-})
-
-describe('a card model edited before its file is read', () => {
-  /** A window whose card model read answers only when the test lets it. */
-  const openUnreadCard = async () => {
-    const one = vault()
-    const read = one.core.readCardModel
-    let answerRead = (): void => undefined
-    one.core.readCardModel = (path) =>
-      new Promise((resolve) => {
-        answerRead = () => resolve(read(path))
-      })
-    const windowTabs = createMockTabWindow()
-    const cardModels = createCardModelTabs(one.core, {
-      component: CardModelTab,
-      buffers: createMockBufferHost(),
-    })
-    windowTabs.register(cardModels.kind)
-    const id = await windowTabs.openTab(CARD_MODEL, 'Animal.md')
-    const tab = windowTabs.getTabState<CardModelTabState>(id) as CardModelTabState
-    return { ...one, cardModels, tab, answerRead: () => answerRead() }
-  }
-
-  it('takes no template while the file is read', async () => {
-    const { tab } = await openUnreadCard()
-
-    tab.templates.addTemplate('Name it')
-
-    expect(tab.data.cardModel.value.templates).toStrictEqual([])
-  })
-
-  it('takes no template where the read failed', async () => {
-    const { cardModels, tab, writtenFiles } = await open({ error: 'notACardModel' })
-
-    tab.templates.addTemplate('Name it')
-    await cardModels.store.flush()
-
-    expect(tab.data.cardModel.value.templates).toStrictEqual([])
-    expect(writtenFiles).toStrictEqual([])
-  })
-
-  it('shows the file once it is read, and writes nothing', async () => {
-    const { cardModels, tab, answerRead, writtenFiles } = await openUnreadCard()
-
-    tab.templates.addTemplate('Name it')
-    answerRead()
-    await settle()
-    await cardModels.store.flush()
-
-    expect(tab.data.cardModel.value.templates.map((template) => template.name)).toStrictEqual([
-      'Recognise',
-    ])
-    expect(writtenFiles).toStrictEqual([])
+    expect(tab.data.cardModel.value.templates[0]?.name).toBe('Recall')
+    expect(tab.data.cardModel.value.templates[0]?.id).not.toBe(drawnId)
   })
 })
-
-describe('a card model renamed under the window', () => {
-  it('is the tab it has when it is requested for at the name it now carries', async () => {
-    const one = await open()
-
-    one.cardModels.applyPathChanges(['Beast.md'], [{ from: 'Animal.md', to: 'Beast.md' }])
-    await settle()
-    await one.windowTabs.openTab(CARD_MODEL, 'Beast.md')
-    await settle()
-
-    expect(one.cardModels.store.getOpenIds()).toHaveLength(1)
-    expect(one.windowTabs.each(CARD_MODEL)).toHaveLength(1)
-  })
-
-  it('is called what the file was called, before the name it went to is read', async () => {
-    const one = await open()
-
-    one.cardModels.applyPathChanges(['Beast.md'], [{ from: 'Animal.md', to: 'Beast.md' }])
-
-    expect(one.cardModels.getTitle('Beast.md')).toBe('Animal')
-  })
-})
-
-describe('a card model whose tab has gone', () => {
-  it('is nothing the window still says a word about', async () => {
-    const one = await open()
-    expect(one.cardModels.getTitle('Animal.md')).toBe('Animal')
-
-    await one.windowTabs.requestClose(one.id)
-    await settle()
-
-    expect(one.cardModels.getTitle('Animal.md')).toBe('Animal.md')
-  })
-})
-
-const openRemovedCard = async () => {
-  const one = await open({ isRemoved: true })
-  one.tab.fields.addField('Weight')
-  await one.cardModels.store.flushPending(one.tab.id)
-  return one
-}
 
 describe('a card model tab as the window lists it', () => {
   it('is the identity it opened under', async () => {
-    const { cardModels } = await open()
+    const { kind } = await open()
 
-    expect(cardModels.kind.getIdentity?.('anything')).toBe('anything')
+    expect(kind.getIdentity?.('anything')).toBe('anything')
   })
 
-  it('names the file it remains at and what it is called', async () => {
-    const { cardModels, tab } = await open()
+  it('is the tab of its file at the name the file now carries', async () => {
+    const { windowTabs, buffers, buffer, kind, tab, id } = await open()
 
-    expect(cardModels.kind.getTarget?.(tab)).toStrictEqual({ path: 'Animal.md', title: 'Animal' })
+    buffer.setState({ path: 'Beast.md' })
+
+    expect(await windowTabs.openTab(CARD_MODEL, 'Beast.md')).toBe(id)
+    expect(buffers.opened).toHaveLength(1)
+    expect(kind.getTarget?.(tab)).toStrictEqual({ path: 'Beast.md', title: 'Animal' })
+    expect(kind.getOpenTab?.(tab)).toStrictEqual({ path: 'Beast.md' })
   })
 
-  it('names the file it remains at where it is requested what is open', async () => {
-    const { cardModels, tab } = await open()
+  it('makes a card model of the name and the folder, carrying the first field', async () => {
+    const { core, kind } = await open()
+    const createCardModel = vi.spyOn(core, 'createCardModel')
 
-    expect(cardModels.kind.getOpenTab?.(tab)).toStrictEqual({ path: 'Animal.md' })
-  })
+    await kind.createFile?.('plants', 'Plant')
 
-  it('carries no mark while its file is read, and the mark of its state once it is removed', async () => {
-    const clean = await open()
-    expect(clean.cardModels.kind.getMark?.(clean.tab)).toBeUndefined()
-
-    const removedSession = await openRemovedCard()
-    expect(removedSession.cardModels.kind.getMark?.(removedSession.tab)).toBe('gone')
-  })
-
-  it('answers that it may close where nothing is unsaved', async () => {
-    const { cardModels, tab, id } = await open()
-
-    expect(await cardModels.kind.onClose?.(tab, id)).toBe(true)
-  })
-})
-
-describe('what the window asks of a card model tab', () => {
-  it('is whether it has the edits of a removed file', async () => {
-    const clean = await open()
-    expect(clean.cardModels.kind.isAsking?.(clean.tab)).toBe(false)
-
-    const removedSession = await openRemovedCard()
-    expect(removedSession.cardModels.kind.isAsking?.(removedSession.tab)).toBe(true)
-  })
-
-  it('is to write what is unwritten out, and answer once it is', async () => {
-    const one = await open()
-    one.tab.fields.addField('Weight')
-
-    await one.cardModels.kind.flushPending?.(one.tab)
-
-    expect(one.written).toStrictEqual([
-      'Animal.md Height, Life span, Weight | **Height:** {{Height}}',
+    expect(createCardModel).toHaveBeenCalledExactlyOnceWith('Plant', 'plants', [
+      t('cardModel.newField'),
     ])
-  })
-
-  it('is to be written out with the other open files when the window quits', async () => {
-    const one = await open()
-    one.tab.fields.addField('Weight')
-
-    await one.buffers.flush()
-
-    expect(one.written).toStrictEqual([
-      'Animal.md Height, Life span, Weight | **Height:** {{Height}}',
-    ])
-  })
-
-  it('is to make a card model of the name and the folder, carrying the first field', async () => {
-    const one = await open()
-    const createdItem = vi.spyOn(one.core, 'createCardModel')
-
-    await one.cardModels.kind.createFile?.('plants', 'Plant')
-
-    expect(createdItem).toHaveBeenCalledWith('Plant', 'plants', [t('cardModel.newField')])
   })
 })
 
 describe('a card model tab closed', () => {
-  it('stays open, still called what it was, with the edits of a removed file', async () => {
-    const one = await openRemovedCard()
-
-    expect(await one.windowTabs.requestClose(one.id)).toBe(false)
-    expect(await one.windowTabs.requestClose(one.id)).toBe(false)
-
-    expect(one.windowTabs.each(CARD_MODEL)).toHaveLength(1)
-    expect(one.cardModels.store.getOpenIds()).toStrictEqual([one.tab.id])
-    expect(one.cardModels.getTitle('Animal.md')).toBe('Animal')
-  })
-
-  it('stays open with its edits and the error while they cannot be written', async () => {
-    const one = await open({ wrote: 'bodyUnwritable' })
-    one.tab.fields.addField('Weight')
-
-    expect(await one.windowTabs.requestClose(one.id)).toBe(false)
-    expect(await one.windowTabs.requestClose(one.id)).toBe(false)
-
-    expect(one.windowTabs.each(CARD_MODEL)).toHaveLength(1)
-    expect(one.tab.data.note.value).toMatchObject({ state: 'error', error: 'bodyUnwritable' })
-    expect(one.tab.data.errorMessage.value).not.toBe('')
-    expect(one.tab.data.cardModel.value.fields).toContain('Weight')
-  })
-
-  it('closes after its unsaved edits are given up for the version on disk', async () => {
-    const one = await open({ wrote: 'bodyUnwritable' })
-    one.tab.fields.addField('Weight')
-    await one.windowTabs.requestClose(one.id)
-
-    one.tab.file.takeFile()
-
-    expect(one.tab.data.cardModel.value.fields).toStrictEqual(['Height', 'Life span'])
-    expect(await one.windowTabs.requestClose(one.id)).toBe(true)
-  })
-
-  it('writes nothing where its file was moved to the trash', async () => {
-    const one = await open()
-    one.tab.fields.addField('Weight')
-
-    one.cardModels.kind.onDiscard?.(one.tab, one.id)
-
-    expect(one.written).toStrictEqual([])
-    expect(one.cardModels.store.getOpenIds()).toStrictEqual([])
-  })
-
-  it('writes its edits before the tab closes', async () => {
-    const one = await open()
-    one.tab.fields.addField('Weight')
-
-    await one.windowTabs.requestClose(one.id)
-
-    expect(one.written).toStrictEqual([
-      'Animal.md Height, Life span, Weight | **Height:** {{Height}}',
-    ])
-    expect(one.windowTabs.each(CARD_MODEL)).toHaveLength(0)
-  })
-
   it('is read afresh where the file is opened again', async () => {
-    const one = await open()
-    const was = one.tab.data.cardModel.value.templates[0]?.id
+    const { windowTabs, buffers, buffer, tab, id } = await open()
+    const was = tab.data.cardModel.value.templates[0]?.id
 
-    await one.windowTabs.requestClose(one.id)
-    const id = await one.windowTabs.openTab(CARD_MODEL, 'Animal.md')
-    await settle()
-    const tab = one.windowTabs.getTabState<CardModelTabState>(id) as CardModelTabState
+    expect(await windowTabs.requestClose(id)).toBe(true)
+    const again = await windowTabs.openTab(CARD_MODEL, 'Animal.md')
+    await loadFile(buffers.getLast())
 
-    expect(tab.data.cardModel.value.templates[0]?.id).not.toBe(was)
+    expect(buffer.requests).toStrictEqual(['close'])
+    const { data } = windowTabs.getTabState<CardModelTabState>(again) as CardModelTabState
+    expect(data.cardModel.value.templates[0]?.id).not.toBe(was)
   })
 
-  it('releases its title while a tab relies on another file', async () => {
-    const one = await open()
-    await one.windowTabs.openTab(CARD_MODEL, 'Plant.md')
-    await settle()
+  it('stays where the window kept its file open', async () => {
+    const { windowTabs, buffer, id } = await open()
+    buffer.setCloseAnswer(false)
 
-    await one.windowTabs.requestClose('card-model:Animal.md')
-
-    expect(one.cardModels.getTitle('Animal.md')).toBe('Animal.md')
+    expect(await windowTabs.requestClose(id)).toBe(false)
+    expect(windowTabs.each(CARD_MODEL)).toHaveLength(1)
   })
 
-  it('leaves the title with the other tab standing on the same file', async () => {
-    const one = await open()
-    await one.windowTabs.openTab(CARD_MODEL, 'Beast.md')
-    await settle()
-    one.cardModels.applyPathChanges(['Animal.md'], [{ from: 'Beast.md', to: 'Animal.md' }])
-    await settle()
+  it('is a tab for each file open', async () => {
+    const { windowTabs, buffers } = await open()
 
-    await one.windowTabs.requestClose(one.id)
+    await windowTabs.openTab(CARD_MODEL, 'Plant.md')
+    await windowTabs.openTab(CARD_MODEL, 'Plant.md')
 
-    expect(one.cardModels.getTitle('Animal.md')).toBe('Animal')
-  })
-})
-
-describe('a card model opened from a file', () => {
-  it('remains at one tab however many times it is requested for before it is open', async () => {
-    const one = await open()
-
-    await one.windowTabs.openTab(CARD_MODEL, 'Plant.md')
-    await one.windowTabs.openTab(CARD_MODEL, 'Plant.md')
-    await settle()
-
-    expect(one.cardModels.store.getOpenIds()).toHaveLength(2)
-    expect(one.windowTabs.each(CARD_MODEL)).toHaveLength(2)
-  })
-
-  it('remains at the file again once its tab was closed and it is opened again', async () => {
-    const one = await open()
-    const first = await one.windowTabs.openTab(CARD_MODEL, 'Plant.md')
-    await settle()
-    await one.windowTabs.requestClose(first)
-
-    const again = await one.windowTabs.openTab(CARD_MODEL, 'Plant.md')
-    await settle()
-
-    expect(one.cardModels.store.getPath(again)).toBe('Plant.md')
+    expect(buffers.opened).toHaveLength(2)
+    expect(windowTabs.each(CARD_MODEL)).toHaveLength(2)
   })
 })

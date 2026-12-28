@@ -1,11 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { asFailure } from '@numen/result'
-import type { BufferEditor, FileBuffers } from '../src/buffers'
+import type { BufferEditor } from '../src/buffers'
 import { createMockBufferHost } from '../src/testing/mockBuffers'
-
-const createBuffers = (): FileBuffers => ({
-  flush: vi.fn(async () => undefined),
-})
 
 const EDITOR: BufferEditor = {
   read: async () => asFailure('notFound'),
@@ -21,28 +17,13 @@ describe('the mock buffer host', () => {
     expect(() => createMockBufferHost().open('a.txt', EDITOR)).toThrowError('a.txt')
   })
 
-  it('holds the buffers passed until they are release', () => {
+  it('runs the handlers when the window quits', async () => {
     const host = createMockBufferHost()
-    const buffers = createBuffers()
-
-    const tracked = host.track(buffers)
-    expect(host.getTracked()).toStrictEqual([buffers])
-
-    tracked.dispose()
-    expect(host.getTracked()).toStrictEqual([])
-  })
-
-  it('writes out the buffers and the handlers when the window quits', async () => {
-    const host = createMockBufferHost()
-    const buffers = createBuffers()
-    const flushed = vi.spyOn(buffers, 'flush')
     const handler = vi.fn(async () => undefined)
-    host.track(buffers)
     host.addFlushHandler(handler)
 
     await host.flush()
 
-    expect(flushed).toHaveBeenCalledOnce()
     expect(handler).toHaveBeenCalledOnce()
   })
 

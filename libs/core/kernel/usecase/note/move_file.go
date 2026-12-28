@@ -3,7 +3,9 @@ package note
 import (
 	"context"
 	"errors"
+	"fmt"
 	pathpkg "path"
+	"slices"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
@@ -140,10 +142,24 @@ func (u MoveFile) move(ctx context.Context, v domain.Vault, res domain.MoveResul
 	rewritten, err := u.rewriteNoteLinks(ctx, v, from, to, traveling, pointing)
 	res.Repaired = append(res.Repaired, rewritten.Repaired...)
 	res.Dangling = append(res.Dangling, rewritten.Dangling...)
-	if err != nil {
+	if err := errors.Join(err, u.tellPathMove(ctx, v, from, to, traveling)); err != nil {
 		return res, err
 	}
 	return res, called
+}
+
+func (u MoveFile) tellPathMove(ctx context.Context, v domain.Vault, from, to string, traveling []domain.FileStat) error {
+	isNote := slices.ContainsFunc(traveling, func(one domain.FileStat) bool {
+		return one.Path == from && one.Kind == domain.KindNote
+	})
+	if isNote {
+		// RepairLinks has reported each note.
+		return nil
+	}
+	if err := u.notes.drawing(ctx, v, domain.Move{From: from, To: to}); err != nil {
+		return fmt.Errorf("the window cannot show the move of %s to %s: %w", from, to, err)
+	}
+	return nil
 }
 
 func (u MoveFile) moveFilesAndSources(ctx context.Context, v domain.Vault, res *domain.MoveResult, hash string) error {

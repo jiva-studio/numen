@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { UnsavedBuffersError } from '@numen/plugin-host'
 import { asFailure, asValue } from '@numen/result'
 import { createOpenBuffers } from '@/shared/model/buffer'
-import { answerNotes } from '@/testing/noteCore'
-import { openTestNotes } from '@/testing/openNotes'
 import { createTextFile } from '@/testing/textFile'
 import { createBufferFlushHandler } from './bufferFlush'
 import { createBufferHost, type BufferHostDeps } from './bufferHost'
@@ -19,29 +17,6 @@ const createFlush = () => {
     fileFlush: { addHandler: vi.fn(() => remove) },
   }
 }
-
-const createBuffers = () => openTestNotes(answerNotes({}))
-
-describe('the files a plugin has open', () => {
-  it('are written out when the window quits', () => {
-    const { fileFlush } = createFlush()
-    const buffers = createBuffers()
-
-    createHost(fileFlush).track(buffers)
-
-    expect(fileFlush.addHandler).toHaveBeenCalledOnce()
-  })
-
-  it('are release by the window when the plugin stops tracking them', () => {
-    const { fileFlush, remove } = createFlush()
-
-    const tracked = createHost(fileFlush).track(createBuffers())
-    expect(remove).not.toHaveBeenCalled()
-    tracked.dispose()
-
-    expect(remove).toHaveBeenCalledOnce()
-  })
-})
 
 const requestQuit = () => ({
   watchWindowClose: async function* () {
@@ -77,7 +52,7 @@ describe('the text a plugin could not write when the window quits', () => {
           'md.numen.flashcards-studio',
         ),
       )
-    createHost(fileFlush).track({ flush })
+    createHost(fileFlush).addFlushHandler(flush)
 
     fileFlush.start().catch(() => undefined)
     await settle()
@@ -96,18 +71,15 @@ describe('the text a plugin could not write when the window quits', () => {
   it('names the file without a plugin prefix when pluginId is empty and rethrows non-UnsavedBuffersError', async () => {
     const quits = requestQuit()
     const fileFlush = createFileFlush(quits)
-    createHost(fileFlush).track({
-      flush: () =>
-        Promise.reject(
-          new UnsavedBuffersError(
-            [{ name: 'Plain.md', keep: async () => undefined, take: async () => undefined }],
-            '',
-          ),
+    createHost(fileFlush).addFlushHandler(() =>
+      Promise.reject(
+        new UnsavedBuffersError(
+          [{ name: 'Plain.md', keep: async () => undefined, take: async () => undefined }],
+          '',
         ),
-    })
-    createHost(fileFlush).track({
-      flush: () => Promise.reject(new Error('unexpected failure')),
-    })
+      ),
+    )
+    createHost(fileFlush).addFlushHandler(() => Promise.reject(new Error('unexpected failure')))
 
     fileFlush.start().catch(() => undefined)
     await settle()

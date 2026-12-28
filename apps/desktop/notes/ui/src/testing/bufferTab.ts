@@ -10,6 +10,7 @@ export const createBufferTab = (overrides: Partial<Tab> = {}): Tab => ({
   pendingWrite: null,
   unansweredText: null,
   hasPendingWrite: false,
+  hasPendingRead: false,
   isDeleted: false,
   since: null,
   reading: 1,
