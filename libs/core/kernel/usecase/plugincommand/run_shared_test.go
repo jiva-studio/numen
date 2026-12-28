@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugincommand"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/when"
-	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 const (
@@ -114,14 +113,39 @@ func TestAPluginThatStartedAndFailedIsNotReplaced(t *testing.T) {
 	}
 }
 
-func TestThePluginThePersonPickedIsTheOnlyOneThatRuns(t *testing.T) {
+func TestTheOtherPluginRunsWhereTheNamedOneCannotStart(t *testing.T) {
 	noModel := &plugin.CommandUnavailableError{Message: "the model is not there"}
 	plugins := &speechPlugins{chosen: nearEars, failures: map[string]error{nearEars: noModel}}
 
+	ran, err := plugins.run(t, plugin.CommandCall{PluginID: nearEars, ItemID: "near", Path: "talks/a.mp3"})
+
+	if err != nil || !slices.Equal(ran, []string{nearEars, farEars}) {
+		t.Errorf("%v ran (%v), want the named plugin and then the other", ran, err)
+	}
+	if item := plugins.calls[1].ItemID; item != "" {
+		t.Errorf("the other plugin was given the item %q of the first", item)
+	}
+}
+
+func TestTheReasonOfTheNamedPluginIsAnsweredWhereNoOtherHandlesTheFile(t *testing.T) {
+	noModel := &plugin.CommandUnavailableError{Message: "the model is not there"}
+	plugins := &speechPlugins{chosen: farEars, failures: map[string]error{farEars: noModel}}
+
+	ran, err := plugins.run(t, plugin.CommandCall{PluginID: farEars, Path: "talks/a.wav"})
+
+	if !errors.Is(err, noModel) || !slices.Equal(ran, []string{farEars}) {
+		t.Errorf("%v ran and answered %v, want the reason of the named plugin", ran, err)
+	}
+}
+
+func TestANamedPluginThatStartedAndFailedIsNotReplaced(t *testing.T) {
+	failed := &plugin.CommandFailedError{Message: "the recording is being transcribed"}
+	plugins := &speechPlugins{chosen: nearEars, failures: map[string]error{nearEars: failed}}
+
 	ran, err := plugins.run(t, plugin.CommandCall{PluginID: nearEars, Path: "talks/a.mp3"})
 
-	if !errors.Is(err, domain.ErrUnavailable) || !slices.Equal(ran, []string{nearEars}) {
-		t.Errorf("%v ran and answered %v, want the picked plugin alone", ran, err)
+	if !errors.Is(err, failed) || !slices.Equal(ran, []string{nearEars}) {
+		t.Errorf("%v ran and answered %v, want the failure of the named plugin", ran, err)
 	}
 }
 

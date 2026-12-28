@@ -33,7 +33,7 @@ func NewRunCommand(list List, run Runner, versions VersionItems) RunCommand {
 // Execute runs the call over the vault. A call that is not a command, matches none, or names a version
 // the file does not offer is plugin.ErrUnknownCommand or plugin.ErrBadArguments, and nothing is run. A
 // shared command with no plugin runs in the first plugin that can start it: those whose condition holds first, then
-// those whose condition holds but for the settings.
+// those whose condition holds but for the settings. One whose plugin cannot start it now runs in the others the same way.
 func (u RunCommand) Execute(ctx context.Context, v domain.Vault, call plugin.CommandCall) (plugin.CommandResult, error) {
 	if isDeleteText(call.PluginID, call.Command) {
 		return plugin.CommandResult{}, u.deleteVersion(ctx, v, call)
@@ -44,7 +44,11 @@ func (u RunCommand) Execute(ctx context.Context, v domain.Vault, call plugin.Com
 	entry, found := findEntry(u.list, call.PluginID, call.Command)
 	switch {
 	case !found || !commandrun.HasItems(u.list.conditions, entry.Command):
-		return u.run.Run(ctx, v, call)
+		result, err := u.run.Run(ctx, v, call)
+		if manifest.IsSharedCommand(call.Command) && errors.Is(err, domain.ErrUnavailable) {
+			return u.runOtherHandlers(ctx, v, call, err)
+		}
+		return result, err
 	case call.ItemID == "":
 		return plugin.CommandResult{}, fmt.Errorf("%w: %s runs over an item it offers", plugin.ErrBadArguments, call.Command)
 	}
