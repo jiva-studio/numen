@@ -58,7 +58,7 @@
   mask-image: linear-gradient(
     transparent,
     currentcolor var(--top) calc(100% - var(--numen-field-row)),
-    color-mix(in srgb, currentcolor 16%, transparent) calc(100% - 0.6 * var(--numen-field-row)),
+    color-mix(in srgb, currentcolor 7%, transparent) calc(100% - 0.6 * var(--numen-field-row)),
     transparent
   );
 }
