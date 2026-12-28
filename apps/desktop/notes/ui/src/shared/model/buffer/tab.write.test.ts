@@ -286,6 +286,25 @@ describe('the vault changes', () => {
     expect(next.effects).toEqual([{ kind: 'read', path: 'Note.md', generation: 2 }])
   })
 
+  it('ignores a read that started before a write and answers after it', () => {
+    const reading = applyTabEvent(tab({ reading: 1 }), {
+      kind: 'changed',
+      paths: ['Note.md'],
+      renamed: [],
+    }).tab
+    const writing = applyTabEvent({ ...reading, editorText: 'two', since: 10 }, { kind: 'save' }).tab
+    const written = applyTabEvent(writing, { kind: 'written', answer: { kind: 'ok', at: 'a2' } }).tab
+
+    const next = applyTabEvent(written, {
+      kind: 'read',
+      generation: reading.reading,
+      answer: { kind: 'body', body: 'one', at: 'a1' },
+    })
+
+    expect(next.tab.editorText).toBe('two')
+    expect(next.effects).toEqual([])
+  })
+
   it('reads again for a reload, which is empty at all', () => {
     const next = applyTabEvent(tab({ reading: 1 }), { kind: 'changed', paths: [], renamed: [] })
 

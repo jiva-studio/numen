@@ -6,7 +6,6 @@ import {
   defineComponent,
   onBeforeUnmount,
   onMounted,
-  reactive,
   ref,
   shallowReactive,
   shallowRef,
@@ -15,20 +14,14 @@ import {
 import {
   isNotePath,
   type EditorHandle,
-  type JsonValue,
   type PluginContext,
-  type ReaderBuffer,
-  type ReaderHandle,
   type ReaderRegistration,
-  type Selector,
   type TabKindRegistration,
-  type TextRange,
 } from '@numen/plugin-sdk'
 import type { PluginStyles } from '../styles'
 import {
   getReaderKindId,
   type AnyTabKind,
-  type OpenTab,
   type TabKind,
   type TabKindAddress,
   type TabKindDisplay,
@@ -46,6 +39,7 @@ import {
   useCapturedError,
   type PluginComponentSource,
 } from './pane/pluginView'
+import { createReaderState, getReaderOpenTab, type ReaderState } from './readerTabState'
 import { createLineReveal } from './customTabReveal'
 import { createNoteWriter, startNoteRead } from './customTabNote'
 import type { TabKindHost } from './noteHost'
@@ -109,48 +103,6 @@ function createPluginPaneWrapper(
     },
   })
 }
-
-const isSelector = (value: unknown): value is Selector =>
-  // Stryker disable next-line ConditionalExpression: null saved value maps to null place in both branches
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const createReaderState = (pluginId: string, targetPath: string, saved: JsonValue | undefined) => {
-  const place = isSelector(saved) ? saved : null
-  let reader: ReaderHandle | null = null
-  let buffer: ReaderBuffer | null = null
-  const state = reactive({
-    path: targetPath,
-    file: targetPath,
-    pluginId,
-    title: extractFilename(targetPath),
-    selector: place,
-    ranges: null as readonly TextRange[] | null,
-    place,
-    savePlace: (next: Selector) => {
-      state.place = next
-    },
-    reported: null as string | null,
-    attachReader: (attached: ReaderHandle | null): void => {
-      reader = attached
-    },
-    attachBuffer: (attached: ReaderBuffer | null): void => {
-      buffer = attached
-    },
-    close: (): Promise<boolean> => buffer?.save() ?? Promise.resolve(true),
-    discard: (): void => buffer?.discard(),
-    focusTab: (): void => reader?.focus(),
-    measure: (): void => reader?.measure(),
-    reportPlace: (next: string) => {
-      state.reported = next
-    },
-  })
-  return state
-}
-
-type ReaderState = ReturnType<typeof createReaderState>
-
-const getReaderOpenTab = (state: ReaderState): OpenTab =>
-  state.reported ? { path: state.path, place: state.reported } : { path: state.path }
 
 const createExtensionTest = (extensions: readonly string[]) => {
   const accepted = new Set(

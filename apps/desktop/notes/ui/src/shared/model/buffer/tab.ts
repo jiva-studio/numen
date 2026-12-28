@@ -1,7 +1,7 @@
 /**
  * Pure state machine transitions and effects of one open file: its editing and its auto-save.
  */
-import type { FileText } from '@numen/plugin-host'
+import { getRenamedPath, type FileText } from '@numen/plugin-host'
 import { getWriteDelay } from '@numen/ui'
 import type { PathRename } from '@/shared/lib/paths'
 import {
@@ -76,8 +76,14 @@ const getBaseline = (tab: Tab): FileText | null =>
     ? null
     : { text: tab.savedText, at: tab.revision }
 
+// A read that is on its way when a write starts holds an older text, so its answer is outdated.
 const beginWrite = (tab: Tab, baseline: FileText | null): Transition => ({
-  tab: { ...tab, pendingWrite: tab.editorText, hasPendingWrite: false },
+  tab: {
+    ...tab,
+    pendingWrite: tab.editorText,
+    hasPendingWrite: false,
+    reading: tab.reading + 1,
+  },
   effects: [
     {
       kind: 'write',
@@ -188,10 +194,10 @@ const applyChange = (
   change: { readonly paths: readonly string[]; readonly renamed: readonly PathRename[] },
 ): Transition => {
   const { paths, renamed } = change
-  const went = renamed.find((one) => one.from === tab.path)
-  const next = went ? { ...tab, path: went.to, isDeleted: false } : tab
+  const renamedPath = getRenamedPath(renamed, tab.path)
+  const next = renamedPath ? { ...tab, path: renamedPath, isDeleted: false } : tab
 
-  const mine = paths.length === 0 || paths.includes(next.path) || went !== undefined
+  const mine = paths.length === 0 || paths.includes(next.path) || renamedPath !== ''
   const state = getState(next)
   if (tab.isDeleted && state === 'unsaved') return resumeWrites(next)
   if (!mine || (state !== 'clean' && state !== 'gone')) return keepTab(next)

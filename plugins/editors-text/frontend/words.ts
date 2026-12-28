@@ -9,9 +9,11 @@ export const WORDS = {
   take: 'Use disk version',
 }
 
-/** Why a text file was not opened or not saved, by the failure the vault answered. */
-export const FAILURE_WORDS: Record<FileFailure, string> = {
-  notFound: 'The file is not in the vault.',
+/** Why a text file was not opened or not saved. A file is `missing` where there was none when its tab opened. */
+export type TextFileFailure = Exclude<FileFailure, 'notFound'> | 'missing'
+
+export const FAILURE_WORDS: Record<TextFileFailure, string> = {
+  missing: 'The file is not in the vault.',
   notANote: 'This file cannot be opened as text.',
   notText: 'This file is not a text file.',
   tooLarge: 'This file is too large for the editor.',

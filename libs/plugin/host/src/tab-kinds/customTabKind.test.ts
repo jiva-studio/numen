@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, ref } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { ReportedError } from '@numen/result'
 import { createPluginStyles } from '../styles'
@@ -10,7 +10,12 @@ import {
 } from './customTabKind'
 import { getReaderKindId } from './tabKinds'
 import { renderPaneContent } from './pane/pluginView'
-import type { PluginContext, ReaderTabState, TabKindRegistration } from '@numen/plugin-sdk'
+import type {
+  BufferState,
+  PluginContext,
+  ReaderTabState,
+  TabKindRegistration,
+} from '@numen/plugin-sdk'
 import { STUB_COMPONENT } from '../testing/stubComponent'
 import { createTestHostDeps, type TestHostDeps } from '../testing/hostDeps'
 
@@ -188,17 +193,37 @@ describe('createReaderTabKind', () => {
   })
 })
 
-describe('createReaderTabKind (closing)', () => {
-  const openReader = () => {
-    const kind = createReaderTabKind('numen.test', {
-      id: 'text',
-      component: STUB_COMPONENT,
-      title: 'Text',
-    })
-    const state = kind.open('lists/todo.txt', 'tab') as ReaderTabState
-    return { kind, state }
-  }
+const openReader = () => {
+  const kind = createReaderTabKind('numen.test', {
+    id: 'text',
+    component: STUB_COMPONENT,
+    title: 'Text',
+  })
+  const state = kind.open('lists/todo.txt', 'tab') as ReaderTabState
+  return { kind, state }
+}
 
+const createOpenFile = (isClosed = true) => {
+  const state = ref<BufferState>({
+    path: 'lists/todo.txt',
+    status: 'clean',
+    error: null,
+    hasUnsavedText: false,
+  })
+  const buffer = {
+    state,
+    recordEdit: vi.fn(),
+    save: vi.fn(),
+    flush: vi.fn(async () => undefined),
+    keep: vi.fn(),
+    take: vi.fn(),
+    close: vi.fn(async () => isClosed),
+    discard: vi.fn(),
+  }
+  return { state, buffer }
+}
+
+describe('createReaderTabKind (closing)', () => {
   it('closes a tab whose reader attached no buffer', async () => {
     const { kind, state } = openReader()
 
@@ -206,22 +231,51 @@ describe('createReaderTabKind (closing)', () => {
     expect(() => kind.events?.onDiscard?.(state, 'tab')).not.toThrow()
   })
 
-  it.each([true, false])('answers %s as the save of the attached buffer does', async (isSaved) => {
+  it.each([true, false])('answers %s as the close of the attached file does', async (isClosed) => {
     const { kind, state } = openReader()
-    state.attachBuffer?.({ save: async () => isSaved, discard: () => undefined })
+    state.attachBuffer?.(createOpenFile(isClosed).buffer)
 
-    expect(await kind.events?.onClose?.(state, 'tab')).toBe(isSaved)
+    expect(await kind.events?.onClose?.(state, 'tab')).toBe(isClosed)
   })
 
-  it('discards the attached buffer without a save when the file is moved to the trash', () => {
+  it('discards the attached file without a close when the file is moved to the trash', () => {
     const { kind, state } = openReader()
-    const buffer = { save: vi.fn(async () => true), discard: vi.fn() }
+    const { buffer } = createOpenFile()
     state.attachBuffer?.(buffer)
 
     kind.events?.onDiscard?.(state, 'tab')
 
     expect(buffer.discard).toHaveBeenCalledOnce()
-    expect(buffer.save).not.toHaveBeenCalled()
+    expect(buffer.close).not.toHaveBeenCalled()
+  })
+})
+
+describe('createReaderTabKind (a renamed file)', () => {
+  it('shows the new name and path once the attached file has them', async () => {
+    const { kind, state } = openReader()
+    const file = createOpenFile()
+    state.attachBuffer?.(file.buffer)
+
+    file.state.value = { ...file.state.value, path: 'archive/shopping.txt' }
+    await nextTick()
+
+    expect(kind.getTitle?.(state)).toBe('shopping.txt')
+    expect(kind.address?.getOpenTab?.(state)).toStrictEqual({ path: 'archive/shopping.txt' })
+    expect(kind.address?.getTarget?.(state)).toStrictEqual({
+      file: 'archive/shopping.txt',
+      path: 'archive/shopping.txt',
+      title: 'shopping.txt',
+    })
+  })
+
+  it('keeps the title the reader gave the tab while the file keeps its path', async () => {
+    const { kind, state } = openReader()
+    Object.assign(state, { title: 'Shopping' })
+
+    state.attachBuffer?.(createOpenFile().buffer)
+    await nextTick()
+
+    expect(kind.getTitle?.(state)).toBe('Shopping')
   })
 })
 

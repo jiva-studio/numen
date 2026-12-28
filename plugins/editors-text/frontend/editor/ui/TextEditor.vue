@@ -1,12 +1,11 @@
 <script setup lang="ts">
 /**
- * A text file in a tab: its text in a plain editor, saved after a pause in typing, and a bar that says why
- * saving paused or failed.
+ * A text file in a tab: its text in a plain editor, and a bar that says why saving paused or failed.
  */
 import { computed, useTemplateRef } from 'vue'
 import { Button } from '@numen/ui'
 import type { ReaderTabState } from '@numen/plugin-sdk'
-import { FAILURE_WORDS, WORDS } from '../../words'
+import { FAILURE_WORDS, WORDS, type TextFileFailure } from '../../words'
 import { useTextTab, type TextEditorDeps } from '../model/useTextTab'
 
 const props = defineProps<{
@@ -16,18 +15,16 @@ const props = defineProps<{
 
 const host = useTemplateRef<HTMLElement>('host')
 const file = useTextTab(props.state, props.deps, host)
-const failureText = computed(() => (file.failure.value ? FAILURE_WORDS[file.failure.value] : ''))
-
-function onKeep() {
-  file.keepMine().catch(() => undefined)
-}
+const failureText = computed(() =>
+  file.error.value ? FAILURE_WORDS[file.error.value as TextFileFailure] : '',
+)
 </script>
 
 <template>
   <div class="text-editor">
     <div v-if="file.isGone.value" class="caution" role="alert">
       <span class="caution__text">{{ WORDS.gone }}</span>
-      <Button size="small" @click="onKeep">{{ WORDS.makeAgain }}</Button>
+      <Button size="small" @click="file.keepMine">{{ WORDS.makeAgain }}</Button>
       <Button v-if="file.hasUnsavedText.value" size="small" @click="file.takeFile">
         {{ WORDS.take }}
       </Button>
