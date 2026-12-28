@@ -86,7 +86,7 @@ describe('useVaults', () => {
 
   it('does not offer a vault whose state could not be read as one to sync', async () => {
     const client = createClient([
-      createVault({ id: 'a', name: 'Broken', state: 'notConnected', problem: 'disk I/O error' }),
+      createVault({ id: 'a', name: 'Broken', state: 'notConnected', problem: 'error.unknown' }),
       createVault({ id: 'b', name: 'Plain', state: 'notConnected' }),
     ])
     const model = createModel(client)

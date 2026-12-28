@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { shallowRef } from 'vue'
 import type { StatusChange, SyncPhase, Vault } from '../api/vaults'
+import { t } from '../../lib/t'
 import { NO_TRANSFER } from '../../testing/vaultFixture'
 import { createSyncState } from './sync'
 
@@ -79,14 +80,14 @@ describe('createSyncState', () => {
           name: 'Recipes',
           state: 'notConnected',
           phase: 'conflict',
-          problem: 'The link of the vault cannot be read.',
+          problem: 'error.unknown',
         }),
       ],
       'conflict',
     )
 
     expect(state.rows.value.map((row) => [row.name, row.facts])).toEqual([
-      ['Recipes', ['The link of the vault cannot be read.']],
+      ['Recipes', [t('error.unknown')]],
     ])
   })
 
