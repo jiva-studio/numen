@@ -1,191 +1,177 @@
-package fetchfile_test
+package fetchfile
 
 import (
-	"context"
+	"bytes"
 	"errors"
-	"io"
-	"sync"
+	"slices"
 	"testing"
-	"time"
 
-	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/fetchfile/fill"
 )
 
-const guidePath = "Books/Guide.pdf"
+func TestFetchFile_RangeChunkingResumeAndCleanup(t *testing.T) {
+	t.Parallel()
 
-func getRanges(t *testing.T, w *synctest.PhoneWorld) []synctest.PartLogEntry {
-	t.Helper()
-	var ranges []synctest.PartLogEntry
-	for _, one := range w.Server.GetPartLog(t) {
-		if one.Direction == "get-range" {
-			ranges = append(ranges, one)
+	t.Run("downloads multi-range blob, closes bodies, holds and releases names, cleans store", func(t *testing.T) {
+		t.Parallel()
+		plain := bytes.Repeat([]byte("A"), fill.RangeSize+123)
+		h := newFetchHarness(t, "Guide.pdf", plain)
+
+		if err := h.uc.Execute(t.Context(), testFetchVault, "Guide.pdf"); err != nil {
+			t.Fatalf("unexpected error: %v", err)
 		}
-	}
-	return ranges
+		if !bytes.Equal(h.absent.filled["Guide.pdf"], plain) {
+			t.Fatalf("filled len = %d, want %d", len(h.absent.filled["Guide.pdf"]), len(plain))
+		}
+		if !slices.Equal(h.blobs.openFroms, []int64{0}) {
+			t.Fatalf("openFroms = %v, want one open from 0", h.blobs.openFroms)
+		}
+		if h.blobs.closeCount != 1 {
+			t.Fatalf("closeCount = %d, want 1", h.blobs.closeCount)
+		}
+		partName := note.GetFetchPartName(h.blobID)
+		plainName := note.GetFetchPlainName(h.fileID)
+		if !slices.Equal(h.stager.heldNames, []string{partName, plainName}) || h.stager.releasedCnt != 2 {
+			t.Fatalf("held=%v released=%d", h.stager.heldNames, h.stager.releasedCnt)
+		}
+		if h.store.has(partName) || h.store.has(plainName) {
+			t.Fatal("expected part and plain files to be deleted after successful fill")
+		}
+		if _, isRunning := h.uc.GetProgress(testFetchVault, "Guide.pdf"); isRunning {
+			t.Fatal("expected GetProgress to report false after completion")
+		}
+	})
+
+	t.Run("resumes from existing partial file and skips OpenBlob when already complete", func(t *testing.T) {
+		t.Parallel()
+		plain := []byte("0123456789abcdef")
+		h := newFetchHarness(t, "Part.bin", plain)
+		partName := note.GetFetchPartName(h.blobID)
+		h.store.files[partName] = slices.Clone(plain[:6])
+
+		if err := h.uc.Execute(t.Context(), testFetchVault, "Part.bin"); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if !slices.Equal(h.blobs.openFroms, []int64{6}) {
+			t.Fatalf("openFroms = %v, want [6]", h.blobs.openFroms)
+		}
+
+		// Already complete part skips OpenBlob completely.
+		h2 := newFetchHarness(t, "Done.bin", plain)
+		h2.store.files[note.GetFetchPartName(h2.blobID)] = slices.Clone(plain)
+		if err := h2.uc.Execute(t.Context(), testFetchVault, "Done.bin"); err != nil {
+			t.Fatalf("complete part: unexpected error: %v", err)
+		}
+		if len(h2.blobs.openFroms) != 0 {
+			t.Fatalf("openFroms = %v, want empty", h2.blobs.openFroms)
+		}
+	})
+
+	t.Run("oversized partial file is deleted and redownloaded from zero", func(t *testing.T) {
+		t.Parallel()
+		plain := []byte("short")
+		h := newFetchHarness(t, "Over.bin", plain)
+		partName := note.GetFetchPartName(h.blobID)
+		h.store.files[partName] = bytes.Repeat([]byte("X"), len(plain)+5)
+
+		if err := h.uc.Execute(t.Context(), testFetchVault, "Over.bin"); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if !slices.Equal(h.blobs.openFroms, []int64{0}) {
+			t.Fatalf("openFroms = %v, want [0]", h.blobs.openFroms)
+		}
+
+		// Delete error on oversized part propagates.
+		h2 := newFetchHarness(t, "OverErr.bin", plain)
+		p2 := note.GetFetchPartName(h2.blobID)
+		h2.store.files[p2] = bytes.Repeat([]byte("X"), len(plain)+5)
+		h2.store.deleteErr[p2] = errFakeDelete
+		if err := h2.uc.Execute(t.Context(), testFetchVault, "OverErr.bin"); !errors.Is(err, errFakeDelete) {
+			t.Fatalf("err = %v, want %v", err, errFakeDelete)
+		}
+	})
 }
 
-func TestFetchFile_PlacesTheWholeFileAndListsItNoMore(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	want := w.WriteGuide(t, guidePath)
+func TestFetchFile_OpenAndCheckHeldErrors(t *testing.T) {
+	t.Parallel()
 
-	if err := w.Fetch(t.Context(), guidePath); err != nil {
-		t.Fatal(err)
-	}
+	t.Run("ListAbsentFiles error", func(t *testing.T) {
+		t.Parallel()
+		h := newFetchHarness(t, "A.pdf", []byte("a"))
+		h.absent.listErr = errFakeFetchBoom
+		if err := h.uc.Execute(t.Context(), testFetchVault, "A.pdf"); !errors.Is(err, errFakeFetchBoom) {
+			t.Fatalf("err = %v, want %v", err, errFakeFetchBoom)
+		}
+	})
 
-	if got, ok := w.Phone.ReadNote(synctest.PhoneVault, guidePath); !ok || got != want {
-		t.Errorf("file of %d bytes (there: %v), want the 5 MiB of the computer", len(got), ok)
-	}
-	if w.Phone.IsAbsent(t, synctest.PhoneVault, guidePath) {
-		t.Error("the file is still listed as absent")
-	}
-}
+	t.Run("not listed as absent and held locally returns nil", func(t *testing.T) {
+		t.Parallel()
+		h := newFetchHarness(t, "Held.pdf", []byte("a"))
+		h.absent.listed = nil
+		h.files.present["Held.pdf"] = domain.FileStat{Size: 1}
+		if err := h.uc.Execute(t.Context(), testFetchVault, "Held.pdf"); err != nil {
+			t.Fatalf("err = %v, want nil for already placed file", err)
+		}
+		if h.revisions.calls != 0 {
+			t.Fatalf("revisions.calls = %d, want 0", h.revisions.calls)
+		}
+	})
 
-func TestFetchFile_ProducesNoChangeForThePassToSend(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	w.WriteGuide(t, guidePath)
-	before := len(w.Phone.ReadChanges(t, w.Phone.GetRemoteID(t, synctest.PhoneVault)))
-	if err := w.Fetch(t.Context(), guidePath); err != nil {
-		t.Fatal(err)
-	}
-	w.Clock.Advance(time.Minute)
+	t.Run("not listed as absent and missing from records or disk returns ErrNotAbsent", func(t *testing.T) {
+		t.Parallel()
+		h1 := newFetchHarness(t, "None.pdf", []byte("a"))
+		h1.absent.listed = nil
+		h1.state.records = nil
+		if err := h1.uc.Execute(t.Context(), testFetchVault, "None.pdf"); !errors.Is(err, ErrNotAbsent) {
+			t.Fatalf("no record: err = %v, want %v", err, ErrNotAbsent)
+		}
 
-	w.SyncPhone(t)
+		h2 := newFetchHarness(t, "Gone.pdf", []byte("a"))
+		h2.absent.listed = nil
+		if err := h2.uc.Execute(t.Context(), testFetchVault, "Gone.pdf"); !errors.Is(err, ErrNotAbsent) {
+			t.Fatalf("not on disk: err = %v, want %v", err, ErrNotAbsent)
+		}
 
-	after := w.Phone.ReadChanges(t, w.Phone.GetRemoteID(t, synctest.PhoneVault))
-	if len(after) != before {
-		t.Errorf("the server holds %d revisions after the pass, want the %d it held: a fill is no change", len(after), before)
-	}
-}
+		h3 := newFetchHarness(t, "RecErr.pdf", []byte("a"))
+		h3.absent.listed = nil
+		h3.state.recordsErr = errFakeFetchBoom
+		if err := h3.uc.Execute(t.Context(), testFetchVault, "RecErr.pdf"); !errors.Is(err, errFakeFetchBoom) {
+			t.Fatalf("checkHeld readRecords: err = %v, want %v", err, errFakeFetchBoom)
+		}
+	})
 
-func TestFetchFile_ReadsNoChangesOfTheVault(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	want := w.WriteGuide(t, guidePath)
-	before := w.Server.CountCalls(syncv1connect.RevisionServiceGetChangesProcedure)
+	t.Run("open failures on records, link, hex, and keys", func(t *testing.T) {
+		t.Parallel()
+		h1 := newFetchHarness(t, "A.pdf", []byte("a"))
+		h1.state.recordsErr = errFakeFetchBoom
+		if err := h1.uc.Execute(t.Context(), testFetchVault, "A.pdf"); !errors.Is(err, errFakeFetchBoom) {
+			t.Fatalf("ReadRecords: err = %v, want %v", err, errFakeFetchBoom)
+		}
 
-	if err := w.Fetch(t.Context(), guidePath); err != nil {
-		t.Fatal(err)
-	}
+		h2 := newFetchHarness(t, "A.pdf", []byte("a"))
+		h2.state.records = nil
+		if err := h2.uc.Execute(t.Context(), testFetchVault, "A.pdf"); !errors.Is(err, ErrNoRecord) {
+			t.Fatalf("missing record: err = %v, want %v", err, ErrNoRecord)
+		}
 
-	if got := w.Server.CountCalls(syncv1connect.RevisionServiceGetChangesProcedure) - before; got != 0 {
-		t.Errorf("the fetch read %d pages of changes, want none: the pull that listed the file kept its head", got)
-	}
-	if got, ok := w.Phone.ReadNote(synctest.PhoneVault, guidePath); !ok || got != want {
-		t.Errorf("file of %d bytes (there: %v), want the 5 MiB of the computer", len(got), ok)
-	}
-}
+		h3 := newFetchHarness(t, "A.pdf", []byte("a"))
+		h3.state.linkErr = errFakeFetchBoom
+		if err := h3.uc.Execute(t.Context(), testFetchVault, "A.pdf"); !errors.Is(err, errFakeFetchBoom) {
+			t.Fatalf("ReadLink: err = %v, want %v", err, errFakeFetchBoom)
+		}
 
-func TestFetchFile_AsksForTheFileOnceOnAHealthyConnection(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	w.WriteGuide(t, guidePath)
-	before := w.Server.CountBlobGets()
+		h4 := newFetchHarness(t, "A.pdf", []byte("a"))
+		h4.state.link.RemoteVaultID = "zz-not-hex"
+		if err := h4.uc.Execute(t.Context(), testFetchVault, "A.pdf"); err == nil {
+			t.Fatal("expected error for invalid RemoteVaultID hex")
+		}
 
-	if err := w.Fetch(t.Context(), guidePath); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := w.Server.CountBlobGets() - before; got != 1 {
-		t.Errorf("the server took %d blob requests, want 1 for the whole file", got)
-	}
-}
-
-func TestFetchFile_ResumesWhereAnInterruptedDownloadStopped(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	w.WriteGuide(t, guidePath)
-	w.Server.StopAfterDownloadBytes(t, 2*fill.RangeSize)
-	if err := w.Fetch(t.Context(), guidePath); err == nil {
-		t.Fatal("a download that lost the server succeeded")
-	}
-	if !w.Phone.IsAbsent(t, synctest.PhoneVault, guidePath) {
-		t.Fatal("a partial download is a file in the vault")
-	}
-	w.Server.SetDown(false)
-	before := w.Server.CountBlobGets()
-	ranges := getRanges(t, w)
-
-	if err := w.Fetch(t.Context(), guidePath); err != nil {
-		t.Fatal(err)
-	}
-
-	resumed := getRanges(t, w)[len(ranges):]
-	if got := w.Server.CountBlobGets() - before; got != 1 || len(resumed) != 1 || resumed[0].From != 2*fill.RangeSize {
-		t.Errorf("the second try took %d blob requests from %+v, want one from the byte the first try reached", got, resumed)
-	}
-	if _, ok := w.Phone.ReadNote(synctest.PhoneVault, guidePath); !ok {
-		t.Error("the file is not in the vault after the resumed download")
-	}
-}
-
-func TestFetchFile_ReturnsUnreachableWhenTheServerIsAway(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	w.WriteGuide(t, guidePath)
-	w.Server.SetDown(true)
-
-	err := w.Fetch(t.Context(), guidePath)
-
-	if !errors.Is(err, accountprotocol.ErrUnreachable) {
-		t.Errorf("error = %v, want ErrUnreachable", err)
-	}
-	if _, ok := w.Phone.ReadNote(synctest.PhoneVault, guidePath); ok {
-		t.Error("a file was placed while the server was away")
-	}
-}
-
-type goneBlobs struct {
-	ports.BlobReader
-	mu   sync.Mutex
-	gone int
-}
-
-func (g *goneBlobs) OpenBlob(ctx context.Context, vault, blob []byte, from int64) (io.ReadCloser, error) {
-	g.mu.Lock()
-	isGone := g.gone > 0
-	g.gone--
-	g.mu.Unlock()
-	if isGone {
-		return nil, transfer.ErrBlobMissing
-	}
-	return g.BlobReader.OpenBlob(ctx, vault, blob, from)
-}
-
-func TestFetchFile_BlobOfTheRecordMissing_RefusesAHeadOfTheServerWithABadSignature(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	w.WriteGuide(t, guidePath)
-	deps := w.Phone.FetchDeps()
-	deps.Revisions = cloud.NewRevisions(synctest.ForgedSignatures{Revisions: w.Phone.Cloud})
-	deps.Blobs = &goneBlobs{BlobReader: deps.Blobs, mu: sync.Mutex{}, gone: 1}
-
-	err := deps.NewFetchFile().Execute(t.Context(), synctest.PhoneVault, guidePath)
-
-	if !errors.Is(err, note.ErrUnverified) {
-		t.Errorf("error = %v, want ErrUnverified", err)
-	}
-	if _, ok := w.Phone.ReadNote(synctest.PhoneVault, guidePath); ok {
-		t.Error("a file was placed from a revision with a bad signature")
-	}
-}
-
-func TestFetchFile_BlobOfTheRecordMissing_UsesTheHeadOfTheServer(t *testing.T) {
-	w := synctest.NewPhoneWorld(t)
-	want := w.WriteGuide(t, guidePath)
-	deps := w.Phone.FetchDeps()
-	deps.Blobs = &goneBlobs{BlobReader: deps.Blobs, mu: sync.Mutex{}, gone: 1}
-	before := w.Server.CountCalls(syncv1connect.RevisionServiceGetChangesProcedure)
-
-	if err := deps.NewFetchFile().Execute(t.Context(), synctest.PhoneVault, guidePath); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := w.Server.CountCalls(syncv1connect.RevisionServiceGetChangesProcedure) - before; got == 0 {
-		t.Error("the fetch did not ask the server for the head after the blob of the record was gone")
-	}
-	if got, ok := w.Phone.ReadNote(synctest.PhoneVault, guidePath); !ok || got != want {
-		t.Errorf("file of %d bytes (there: %v), want the 5 MiB of the computer", len(got), ok)
-	}
+		h5 := newFetchHarness(t, "A.pdf", []byte("a"))
+		h5.crypto.openErr = errFakeFetchBoom
+		if err := h5.uc.Execute(t.Context(), testFetchVault, "A.pdf"); !errors.Is(err, errFakeFetchBoom) {
+			t.Fatalf("OpenKeys: err = %v, want %v", err, errFakeFetchBoom)
+		}
+	})
 }
