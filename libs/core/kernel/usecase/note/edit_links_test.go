@@ -127,6 +127,21 @@ func TestRemovingALinkThatIsNotThereIsRefused(t *testing.T) {
 	}
 }
 
+func TestUpdatingALinkThatIsNotThereIsRefused(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{"Heat.md": linkedHeat})
+
+	_, err := c.newEditLinks().Update(t.Context(), c.vault, "Heat.md",
+		domain.Address{Scheme: domain.SchemeName, Value: "Order"}, domain.Link{Label: "flows into"}, domain.FileStat{})
+
+	if want := "Heat.md: no link to Order is written here"; err == nil || err.Error() != want {
+		t.Errorf("the update returned %v, want %q", err, want)
+	}
+	if body := c.read(t, "Heat.md"); body != linkedHeat {
+		t.Errorf("the note was written anyway:\n%s", body)
+	}
+}
+
 func TestPointingALinkNeedsATypeAndARoleThatIsKnown(t *testing.T) {
 	t.Parallel()
 	order := domain.Address{Scheme: domain.SchemeName, Value: "Order"}
