@@ -1,0 +1,11 @@
+{
+  "manifest.description": "Внешние ИИ-ассистенты по протоколу Agent Client Protocol, например Gemini CLI, OpenCode и Goose",
+  "manifest.connectionTypes.acp.title": "Агент ACP",
+  "manifest.connectionTypes.acp.fields.program.title": "Программа",
+  "manifest.connectionTypes.acp.fields.parallelRequests.title": "Параллельные запросы",
+  "manifest.connectionTypes.acp.rowFields.model.title": "Модель",
+  "manifest.connectionTypes.acp.rowFields.reasoning.title": "Рассуждение",
+  "manifest.operations.acp.task.title": "выполнение задач агента",
+  "manifest.settings.requestTimeout.title": "Время ожидания ответа",
+  "manifest.settings.requestTimeout.description": "Сколько секунд ждать ответа или нового сеанса; если не указано — 120"
+}

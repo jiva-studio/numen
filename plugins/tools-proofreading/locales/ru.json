@@ -1,0 +1,18 @@
+{
+  "manifest.description": "Исправляет расшифровки и распознанный текст с помощью языковой модели",
+  "manifest.commands.proofreading.create.title": "Вычитать текст",
+  "manifest.handlers.app:file.createText.title": "Вычитать текст",
+  "manifest.textKinds.proofreading.title": "Вычитанный текст",
+  "manifest.settings.proofreadAutomatically.title": "Вычитывать автоматически",
+  "manifest.settings.proofreadAutomatically.description": "Вычитывать каждую расшифровку и распознанный текст, которые ещё не вычитаны",
+  "manifest.settings.connections.title": "Подключения",
+  "manifest.settings.connections.description": "Сервисы и агенты; опрашиваются по порядку, пока один не ответит",
+  "manifest.settings.batchSize.title": "Размер порции",
+  "manifest.settings.batchSize.description": "Число строк в одном запросе к модели",
+  "manifest.settings.overlap.title": "Перекрытие",
+  "manifest.settings.overlap.description": "Число общих строк у соседних порций",
+  "manifest.settings.inFlight.title": "Одновременные запросы",
+  "manifest.settings.inFlight.description": "Число параллельных запросов к модели за один вызов",
+  "manifest.settings.maxEditDistance.title": "Предел правки",
+  "manifest.settings.maxEditDistance.description": "Наибольшее расстояние редактирования между исправлением и исходной строкой"
+}

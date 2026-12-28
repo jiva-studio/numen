@@ -123,5 +123,9 @@
   "backup.checkWords": "Проверить слова",
   "backup.openIdentity": "Открыть «Идентичность и лицензии»",
   "dialog.cancel": "Отмена",
-  "dialog.close": "Закрыть"
+  "dialog.close": "Закрыть",
+  "manifest.description": "Восстанавливает вашу идентичность, привязывает устройства и управляет подпиской на сервере аккаунтов",
+  "manifest.settings.server.title": "Сервер аккаунтов",
+  "manifest.settings.server.description": "Адрес сервера аккаунтов, на который входит это устройство",
+  "manifest.settingsViews.subscription.title": "Подписка"
 }

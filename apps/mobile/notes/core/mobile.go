@@ -273,17 +273,17 @@ func openPluginHost(dir, build string, cfg container.Config, res *container.Reso
 		OnAccount: func(follow func(context.Context)) { followAccount = follow },
 		RegisterBuiltIn: func(registrar container.BuiltInRegistrar) error {
 			return errors.Join(
-				registrar.RegisterBuiltIn(account.Manifest, serveAccountPlugin, nil),
-				registrar.RegisterBuiltIn(numensync.Manifest, serveSyncPlugin, nil),
-				registrar.RegisterBuiltIn(chathistory.Manifest, serveChatHistoryPlugin, nil),
-				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin, nil),
-				registrar.RegisterBuiltIn(vaulttools.Manifest, serveVaultToolsPlugin, nil),
-				registrar.RegisterBuiltIn(numencompute.Manifest, serveComputePlugin, nil),
-				registrar.RegisterBuiltIn(plexgraph.Manifest, nil, nil),
-				registrar.RegisterBuiltIn(notes.Manifest, nil, nil),
+				registrar.RegisterBuiltIn(account.Manifest, serveAccountPlugin, account.Files),
+				registrar.RegisterBuiltIn(numensync.Manifest, serveSyncPlugin, numensync.Files),
+				registrar.RegisterBuiltIn(chathistory.Manifest, serveChatHistoryPlugin, chathistory.Files),
+				registrar.RegisterBuiltIn(agentsnumen.Manifest, serveAgentPlugin, agentsnumen.Files),
+				registrar.RegisterBuiltIn(vaulttools.Manifest, serveVaultToolsPlugin, vaulttools.Files),
+				registrar.RegisterBuiltIn(numencompute.Manifest, serveComputePlugin, numencompute.Files),
+				registrar.RegisterBuiltIn(plexgraph.Manifest, nil, plexgraph.Files),
+				registrar.RegisterBuiltIn(notes.Manifest, nil, notes.Files),
 				registrar.RegisterBuiltIn(taxonomy.Manifest, taxonomyservice.ServeLinked, taxonomy.Files),
 				registrar.RegisterBuiltIn(themespresets.Manifest, nil, themespresets.Files),
-				(defaultOffRegistrar{inner: registrar}).RegisterBuiltIn(embeddings.Manifest, serveSearchPlugin, nil),
+				(defaultOffRegistrar{inner: registrar}).RegisterBuiltIn(embeddings.Manifest, serveSearchPlugin, embeddings.Files),
 			)
 		},
 	})

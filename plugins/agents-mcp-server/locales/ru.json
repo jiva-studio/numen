@@ -1,0 +1,8 @@
+{
+  "manifest.description": "Подключает внешние ИИ-приложения к открытому хранилищу",
+  "manifest.settings.port.title": "Порт",
+  "manifest.settings.port.description": "Порт на 127.0.0.1, к которому подключаются клиенты MCP по пути /mcp",
+  "manifest.settings.token.title": "Токен",
+  "manifest.settings.token.description": "Токен Bearer, который отправляют клиенты MCP; создаётся при первом запуске",
+  "manifest.settings.token.details": "Токен Bearer, который клиенты MCP отправляют с каждым запросом. Плагин создаёт его при первом запуске. Если токен пустой, все запросы отклоняются."
+}
