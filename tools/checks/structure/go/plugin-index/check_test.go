@@ -26,7 +26,7 @@ func writePluginIndex(t *testing.T, root string) string {
 }
 
 // The catalog reads the same entry of each plugin from the index as from the manifest of the plugin.
-func TestThePluginIndexHoldsTheEntriesOfTheManifests(t *testing.T) {
+func TestThePluginIndexEqualsTheManifests(t *testing.T) {
 	root, err := filepath.Abs(load.RepoRootDir)
 	if err != nil {
 		t.Fatal(err)

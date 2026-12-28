@@ -11,7 +11,7 @@ import (
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
 )
 
-func TestOnlyTheCompositionRootAssemblesACut(t *testing.T) {
+func TestOnlyTheContainerAssemblesChunking(t *testing.T) {
 	outside, inside, err := findCutAssemblies("..")
 	if err != nil {
 		t.Fatal(err)
@@ -27,7 +27,7 @@ func TestOnlyTheCompositionRootAssemblesACut(t *testing.T) {
 // The rule rejects a cut, its sizes and the text index made outside the container, under an import of another name
 // too, and the note repository of the index taken there. It passes the container, a parameter of these types, a test
 // file, and the same names of another package.
-func TestChunkAssemblyRule_RejectsACutOutsideTheCompositionRoot(t *testing.T) {
+func TestChunkAssemblyRule_RejectsPlantedViolations(t *testing.T) {
 	const (
 		chunking = "import \"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking\"\n\n"
 		indexing = "import \"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing\"\n\n"

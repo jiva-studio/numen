@@ -33,23 +33,23 @@ describe('the tab kinds of a manifest', () => {
 
 describe('the settings of a manifest', () => {
   const createPlugin = (settings, sources, contributes) => ({ name: 'views-lamp', document: { id: 'org.example.lamp', settings, contributes }, sources })
-  const listUnread = (...args) => listSymbols(findUnreadSettings([createPlugin(...args)])).map((one) => one.split(' ')[4].replace(',', ''))
+  const findUnreadKeys = (...args) => listSymbols(findUnreadSettings([createPlugin(...args)])).map((one) => one.split(' ')[4].replace(',', ''))
 
   it('passes a key a source names in any quotes', () => {
-    assert.deepEqual(listUnread([{ key: 'glow' }, { key: 'oil' }, { key: 'wick' }], ['values["glow"]', "const oil = 'oil'", '`wick`']), [])
+    assert.deepEqual(findUnreadKeys([{ key: 'glow' }, { key: 'oil' }, { key: 'wick' }], ['values["glow"]', "const oil = 'oil'", '`wick`']), [])
   })
 
   it('fails a key no source names, and a key that is a part of another word', () => {
-    assert.deepEqual(listUnread([{ key: 'glow' }, { key: 'oil' }], ['values["glow"]', 'const oil = "oils"']), ['oil'])
+    assert.deepEqual(findUnreadKeys([{ key: 'glow' }, { key: 'oil' }], ['values["glow"]', 'const oil = "oils"']), ['oil'])
   })
 
   it('passes the rows and the slots the host reads', () => {
-    assert.deepEqual(listUnread([{ key: 'rows', type: 'connections' }, { key: 'places', type: 'slots' }], []), [])
+    assert.deepEqual(findUnreadKeys([{ key: 'rows', type: 'connections' }, { key: 'places', type: 'slots' }], []), [])
   })
 
   it('passes a key a condition of a trigger or a handler reads', () => {
     const contributes = { triggers: [{ when: 'config.org.example.lamp.isLit == true' }], handlers: [{}, { when: 'config.org.example.lamp.glow > 1' }] }
-    assert.deepEqual(listUnread([{ key: 'isLit' }, { key: 'glow' }, { key: 'oil' }], [], contributes), ['oil'])
+    assert.deepEqual(findUnreadKeys([{ key: 'isLit' }, { key: 'glow' }, { key: 'oil' }], [], contributes), ['oil'])
   })
 })
 
