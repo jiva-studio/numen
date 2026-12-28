@@ -22,8 +22,8 @@ function scrollToEnd(input: HTMLTextAreaElement, shownHeight: number | undefined
 
 /**
  * Scrolls a message field to the end of its text once it is drawn, when it opens, and after each text a dictation
- * writes, again when that text changes the width of the field or more of its lines appear. Typing leaves the scroll to the browser. Returns
- * whether the text is longer than the field.
+ * writes, again when that text changes the width of the field or more of its lines appear. Typing leaves the scroll
+ * to the browser. Returns whether the text is longer than the field.
  */
 export function useFieldScroll(
   field: Readonly<Ref<HTMLTextAreaElement | null>>,

@@ -485,9 +485,9 @@ export const GrowsWithTheLettersThatAppear: Story = {
     )
     let sampledAt = performance.now()
     while (canvasElement.querySelector('.dictation-preview')) {
-      const last = letters.findLast(
-        ({ animation }) => (animation.effect?.getComputedTiming().progress ?? 0) > 0.2,
-      )?.letter
+      const last = letters
+        .filter(({ animation }) => (animation.effect?.getComputedTiming().progress ?? 0) > 0.2)
+        .at(-1)?.letter
       // The letters go on while the page is busy and the field cannot, so a look after a pause tells nothing.
       const isOnTime = performance.now() - sampledAt < 100
       sampledAt = performance.now()
