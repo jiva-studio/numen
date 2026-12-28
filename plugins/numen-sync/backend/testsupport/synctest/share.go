@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/receive"
@@ -55,8 +56,11 @@ func NewReaderComputer(t *testing.T, server *stacktest.Server, clock *stacktest.
 }
 
 func (c *Computer) GetReaderCode(ctx context.Context) (ReaderCode, error) {
-	code, err := receive.NewGetReaderCode(c.ReceiveDeps()).Execute(ctx)
-	return ReaderCode{Code: code.Code, Fingerprint: code.Fingerprint}, err
+	public, err := c.Account.GetPublicIdentity(ctx)
+	if err != nil {
+		return ReaderCode{}, err
+	}
+	return ReaderCode{Code: domainshare.NewReaderCode(public.Chain), Fingerprint: public.AccountFingerprint}, nil
 }
 
 func (c *Computer) CreateShare(ctx context.Context, id domain.VaultID, folder string) error {
