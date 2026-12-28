@@ -153,7 +153,7 @@ func (u MoveFile) tellPathMove(ctx context.Context, v domain.Vault, from, to str
 		return one.Path == from && one.Kind == domain.KindNote
 	})
 	if isNote {
-		// RepairLinks has told of each note.
+		// RepairLinks has reported each note.
 		return nil
 	}
 	if err := u.notes.drawing(ctx, v, domain.Move{From: from, To: to}); err != nil {

@@ -58,7 +58,7 @@ const openTab = (state = createTabState(), hasBuffers = true) => {
 }
 
 const findEditor = (): EditorView | null => {
-  const element = wrapper!.element.querySelector<HTMLElement>('.cm-editor')
+  const element = wrapper!.element.querySelector('.cm-editor') as HTMLElement | null
   return element ? EditorView.findFromDOM(element) : null
 }
 
@@ -68,7 +68,6 @@ const getEditor = (): EditorView => {
   return editor
 }
 
-/** The window read the file and shows its text. */
 const showText = (recorded: ReturnType<typeof createRecordedBuffers>, text: string) => {
   recorded.setState({ status: 'clean' })
   recorded.getEditor().replaceText(text)
@@ -157,7 +156,7 @@ describe('a text file opened in a window that keeps no open files', () => {
 })
 
 describe('typing in a text file', () => {
-  it('tells the window of each edit, which then asks for the whole text', () => {
+  it('records each edit, and answers the whole text', () => {
     const { editor, recorded } = openText()
 
     typeAtEnd(editor, 'Bread\n')
@@ -297,7 +296,7 @@ describe('a text file whose save failed', () => {
 })
 
 describe('a text file whose tab closes', () => {
-  it('is attached to its tab, and closed by the window when the editor goes away', () => {
+  it('is attached to its tab, and closed when the editor unmounts', () => {
     const attached: (OpenBuffer | null)[] = []
     const { recorded } = openTab(createTabState((buffer) => attached.push(buffer)))
     expect(attached).toStrictEqual([recorded.buffer])

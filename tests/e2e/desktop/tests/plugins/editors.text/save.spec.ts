@@ -54,7 +54,6 @@ const encodeFrame = (flags: number, message: object): Buffer => {
   return Buffer.concat([header, json])
 }
 
-/** Holds the stream the application asks for a quit through, and returns what sends the request. */
 const holdQuitRequest = async (page: Page): Promise<() => void> => {
   let sendRequest = (): void => undefined
   const requested = new Promise<void>((resolve) => (sendRequest = resolve))
@@ -162,7 +161,7 @@ test.describe('A text file whose save fails', () => {
     expect(await readVaultFile(request, file)).toBe('Milk\n')
   })
 
-  test('is asked about when the application quits, and written when the person keeps it', async ({
+  test('shows a prompt at the quit, and is written when the person keeps it', async ({
     page,
     request,
   }) => {

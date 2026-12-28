@@ -914,7 +914,7 @@ func TestRenamingAFileTheIndexContainsNothingAbout(t *testing.T) {
 	}
 }
 
-func TestAFileWhoseMoveCannotBeToldIsAnErrorAfterItLanded(t *testing.T) {
+func TestMoveFile_ReturnsTheErrorOfTheWindowForAMovedFile(t *testing.T) {
 	isolate(t)
 	f := openFiling(t, map[string]string{"Entropy.md": "# Entropy\n"})
 	if err := os.WriteFile(filepath.Join(f.vault.Path, "notes.txt"), []byte("A measure.\n"), 0o644); err != nil {

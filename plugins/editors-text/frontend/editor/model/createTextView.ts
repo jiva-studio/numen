@@ -11,7 +11,7 @@ import type { EditorSettings } from '@numen/plugin-sdk'
 import { getMonotonicNow } from '@numen/ui'
 
 /** The text an editor shows, with `\n` between its lines. */
-export interface TextDocument {
+interface TextDocument {
   getText(): string
   /** Whether the keyboard composes a word, which a change of the text would cut. */
   isComposing(): boolean

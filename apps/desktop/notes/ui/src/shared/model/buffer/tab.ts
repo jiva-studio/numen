@@ -76,7 +76,6 @@ const getBaseline = (tab: Tab): FileText | null =>
     ? null
     : { text: tab.savedText, at: tab.revision }
 
-// A read that is on its way when a write starts holds an older text, so its answer is outdated.
 const beginWrite = (tab: Tab, baseline: FileText | null): Transition => ({
   tab: {
     ...tab,
@@ -99,6 +98,7 @@ const applyRead = (
   tab: Tab,
   read: { readonly generation: number; readonly answer: ReadResult },
 ): Transition => {
+  // A write takes the next generation too: a read that started before it holds an older text.
   if (read.generation !== tab.reading) return keepTab(tab)
   const { answer } = read
   const loading = getState(tab) === 'loading'

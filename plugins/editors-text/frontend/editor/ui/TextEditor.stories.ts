@@ -29,7 +29,6 @@ const createState = (): ReaderTabState => ({
 })
 
 interface Knobs {
-  /** Why the text is not saved, and nothing where the file was removed. */
   failure: TextFileFailure | null
 }
 
