@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { setPluginLocales } from '@numen/plugin-host'
-import { setLanguage } from '@numen/ui'
+import { createTranslator, getLanguage, setLanguage } from '@numen/ui'
 import { createPluginHealthApi } from './health'
 
 const LIMIT = {
@@ -27,20 +27,23 @@ function createHealthCore(items: readonly (typeof LIMIT & { params?: Record<stri
 
 afterEach(() => {
   setLanguage('en')
-  setPluginLocales([])
+  setPluginLocales([], { createTranslator, getLanguage })
 })
 
 describe('the text of a health item', () => {
   it('is the sentence of the key in the current language', async () => {
-    setPluginLocales([
-      {
-        id: LIMIT.pluginId,
-        locales: {
-          en: '{"health.limit": "{count} hours are used"}',
-          ru: '{"health.limit": "Использовано часов: {count}"}',
+    setPluginLocales(
+      [
+        {
+          id: LIMIT.pluginId,
+          locales: {
+            en: '{"health.limit": "{count} hours are used"}',
+            ru: '{"health.limit": "Использовано часов: {count}"}',
+          },
         },
-      },
-    ])
+      ],
+      { createTranslator, getLanguage },
+    )
     setLanguage('ru')
     const core = createHealthCore([{ ...LIMIT, text: 'health.limit', params: { count: '3' } }])
 

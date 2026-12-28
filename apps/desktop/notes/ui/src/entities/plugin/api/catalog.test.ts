@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CATALOG_STATE } from '@numen/core-client'
 import { createLostConnection, createMockCatalogEntry } from '@numen/core-client/testing'
 import { setPluginLocales } from '@numen/plugin-host'
-import { setLanguage } from '@numen/ui'
+import { createTranslator, getLanguage, setLanguage } from '@numen/ui'
 import { createAnsweredApi, createAnsweredClients } from '@/testing/coreAnswers'
 import { createCatalogReader } from './catalog'
 import { createHealthApi } from './health'
@@ -202,7 +202,7 @@ describe('the entries of the catalog', () => {
 describe('createHealthApi and createProcessHost', () => {
   afterEach(() => {
     setLanguage('en')
-    setPluginLocales([])
+    setPluginLocales([], { createTranslator, getLanguage })
   })
 
   it('reports and clears plugin health items', async () => {
@@ -257,15 +257,18 @@ describe('createHealthApi and createProcessHost', () => {
 
   it('gives the health text of a process in the current language', async () => {
     const pluginId = 'org.example.atlas'
-    setPluginLocales([
-      {
-        id: pluginId,
-        locales: {
-          en: '{"health.tiles": "The tiles of {region} are old"}',
-          ru: '{"health.tiles": "Плитки устарели: {region}"}',
+    setPluginLocales(
+      [
+        {
+          id: pluginId,
+          locales: {
+            en: '{"health.tiles": "The tiles of {region} are old"}',
+            ru: '{"health.tiles": "Плитки устарели: {region}"}',
+          },
         },
-      },
-    ])
+      ],
+      { createTranslator, getLanguage },
+    )
     setLanguage('ru')
     const host = createProcessHost(
       createAnsweredClients({
@@ -294,15 +297,18 @@ describe('createHealthApi and createProcessHost', () => {
 
   it('returns a lease reason as a sentence with the name of the file', async () => {
     const pluginId = 'org.example.scans'
-    setPluginLocales([
-      {
-        id: pluginId,
-        locales: {
-          en: '{"task.read": "Reading {file}"}',
-          ru: '{"task.read": "Чтение {file}"}',
+    setPluginLocales(
+      [
+        {
+          id: pluginId,
+          locales: {
+            en: '{"task.read": "Reading {file}"}',
+            ru: '{"task.read": "Чтение {file}"}',
+          },
         },
-      },
-    ])
+      ],
+      { createTranslator, getLanguage },
+    )
     setLanguage('ru')
     const host = createProcessHost(
       createAnsweredClients({

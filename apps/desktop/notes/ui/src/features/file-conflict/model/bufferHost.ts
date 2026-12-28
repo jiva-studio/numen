@@ -33,14 +33,6 @@ export function createBufferHost({ buffers, fileFlush }: BufferHostDeps): Window
   return {
     open: (pluginId, path, editor) =>
       buffers.open({ path, editor, getName: (at) => getConflictName(pluginId, at) }),
-    track: (tracked) => {
-      const removeHandler = fileFlush.addHandler(settleUnsaved(tracked.flush))
-      return {
-        dispose: () => {
-          removeHandler()
-        },
-      }
-    },
     addFlushHandler: (handler) => {
       const remove = fileFlush.addHandler(settleUnsaved(handler))
       return {

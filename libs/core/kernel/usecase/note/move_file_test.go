@@ -358,6 +358,7 @@ type wiring struct {
 	sources sourceport.SourceRepository
 	writers note.MoveWriter
 	index   func(context.Context, domain.Vault, []string) error
+	drawing note.TellMove
 }
 
 func (f filing) wiring() wiring {
@@ -367,6 +368,10 @@ func (f filing) wiring() wiring {
 		sources: f.db.Chunks().Sources(),
 		writers: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
 		index:   f.index,
+		drawing: func(_ context.Context, _ domain.Vault, went domain.Move) error {
+			*f.went = append(*f.went, went)
+			return nil
+		},
 	}
 }
 
@@ -374,11 +379,8 @@ func (f filing) moveOver(w wiring) tree {
 	notes := note.NewMove(note.MoveDeps{
 		Readers: f.readers, Writers: w.writers,
 		Links: w.links, Names: f.db.Notes().Queries(), Sources: w.sources, Index: w.index, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
-		Sync: func() naming.FollowTitle { return true },
-		Drawing: func(_ context.Context, _ domain.Vault, went domain.Move) error {
-			*f.went = append(*f.went, went)
-			return nil
-		},
+		Sync:    func() naming.FollowTitle { return true },
+		Drawing: w.drawing,
 	})
 	return tree{note.NewMoveFile(notes, w.queries, nil)}
 }
@@ -463,8 +465,8 @@ func TestMove_QueriesBacklinksForNotesInFolderOnly(t *testing.T) {
 	}
 }
 
-// Every note of a folder is reported with its new path, and a book is not a
-// note.
+// Every note of a folder is reported with its new path, and the folder is reported
+// for the files in it that are not notes.
 func TestEveryNoteOfAFolderIsReportedWhereItWent(t *testing.T) {
 	isolate(t)
 	f := openFiling(t, map[string]string{
@@ -489,12 +491,13 @@ func TestEveryNoteOfAFolderIsReportedWhereItWent(t *testing.T) {
 	}
 	slices.Sort(got)
 	want := []string{
+		"physics -> science/physics",
 		"physics/Carnot.md -> science/physics/Carnot.md",
 		"physics/Entropy.md -> science/physics/Entropy.md",
 		"physics/heat/Heat.md -> science/physics/heat/Heat.md",
 	}
 	if !slices.Equal(got, want) {
-		t.Errorf("the notes were told %v, want %v", got, want)
+		t.Errorf("the moves told are %v, want %v", got, want)
 	}
 }
 
@@ -905,6 +908,29 @@ func TestRenamingAFileTheIndexContainsNothingAbout(t *testing.T) {
 	}
 	if got := f.read(t, "other.txt"); got != "A measure.\n" {
 		t.Errorf("the file was written to:\n%s", got)
+	}
+	if want := []domain.Move{{From: "notes.txt", To: "other.txt"}}; !slices.Equal(*f.went, want) {
+		t.Errorf("the moves told are %v, want %v", *f.went, want)
+	}
+}
+
+func TestMoveFile_ReturnsTheErrorOfTheWindowForAMovedFile(t *testing.T) {
+	isolate(t)
+	f := openFiling(t, map[string]string{"Entropy.md": "# Entropy\n"})
+	if err := os.WriteFile(filepath.Join(f.vault.Path, "notes.txt"), []byte("A measure.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cannot := errors.New("the window is gone")
+	w := f.wiring()
+	w.drawing = func(context.Context, domain.Vault, domain.Move) error { return cannot }
+
+	moved, err := f.moveOver(w).Execute(t.Context(), f.vault, "notes.txt", "other.txt")
+
+	if !errors.Is(err, cannot) {
+		t.Errorf("got %v, want %v", err, cannot)
+	}
+	if !moved.IsMoved || !f.exists("other.txt") {
+		t.Error("the file is not where it was sent")
 	}
 }
 

@@ -14,6 +14,8 @@ import {
   type WorkspaceHost,
 } from '@numen/plugin-sdk'
 import { effectScope } from 'vue'
+import { createBufferRecorder } from './fixtures/bufferRecorder'
+import { cards } from './api/cards'
 import { activate, DECK, PRESET, REVIEW, CARD_MODEL } from './index'
 
 const createContext = () => {
@@ -27,7 +29,7 @@ const createContext = () => {
     },
     window: { getToday: () => '2026-09-04' },
   } as unknown as WorkspaceHost
-  const buffers = createMockBufferHost()
+  const buffers = { ...createMockBufferHost(), open: createBufferRecorder().host.open }
   const window = createMockTabWindow()
   const ctx = createMockPluginContext({ pluginId: 'md.numen.views.flashcards.studio' })
   const host = createMockHostServices({ workspace, buffers })
@@ -148,6 +150,20 @@ describe('flashcards-studio plugin', () => {
 
     expect(await window.requestClose(id)).toBe(true)
     expect(window.each(PRESET)).toHaveLength(0)
+  })
+
+  it('reads the card models again when the vault changes under an open deck', async () => {
+    const { ctx, host, window } = createContext()
+    const listCardModels = vi.spyOn(cards, 'cardModels').mockRejectedValue(new Error('down'))
+    activate(ctx, host)
+    for (const one of ctx.getRegisteredTabKinds()) window.register(one as never)
+    await window.openTab(DECK, 'Animals.md')
+    const listed = listCardModels.mock.calls.length
+
+    host.events.emitVaultChange({ paths: ['Animal.md'], renamed: [] })
+
+    await vi.waitFor(() => expect(listCardModels).toHaveBeenCalledTimes(listed + 1))
+    listCardModels.mockRestore()
   })
 
   it('refuses to activate in a window that offers no workspace or open files', () => {

@@ -487,18 +487,18 @@ lib_core_client_knip: ## check dead code and unused dependencies of the core cli
 
 # ------------------------------ Lib: Plugin Host ------------------------------
 .PHONY: lib_plugin_host_typecheck
-lib_plugin_host_typecheck: lib_ui_components_build ## typecheck the plugin-host package
+lib_plugin_host_typecheck: ## typecheck the plugin-host package
 	cd $(PLUGIN_HOST) && npm run typecheck
 
 .PHONY: lib_plugin_host_compile
 lib_plugin_host_compile: lib_plugin_host_typecheck
 
 .PHONY: lib_plugin_host_test
-lib_plugin_host_test: lib_ui_components_build ## run plugin-host tests
+lib_plugin_host_test: ## run plugin-host tests
 	cd $(PLUGIN_HOST) && npm test
 
 .PHONY: lib_plugin_host_lint
-lib_plugin_host_lint: lib_ui_components_build ## lint the plugin-host package
+lib_plugin_host_lint: ## lint the plugin-host package
 	cd $(PLUGIN_HOST) && npm run lint && npm run typecheck
 
 # ----------------------------- Lib: Plugin Manager ----------------------------

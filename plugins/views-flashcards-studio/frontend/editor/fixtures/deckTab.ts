@@ -53,14 +53,14 @@ const SECTIONS = [
 export const DECK_STATE: DeckTabState = {
   id: 'Sanskrit/Roots.md',
   data: {
-    note: computed(() => ({
+    buffer: computed(() => ({
       path: 'Sanskrit/Roots.md',
-      body: '',
-      state: 'clean',
+      status: 'clean',
       error: null,
-      isRead: true,
       hasUnsavedText: false,
     })),
+    isRead: computed(() => true),
+    title: computed(() => 'Roots'),
     deck: computed(() => ({ preamble: '', cards: [], sections: [], tail: '' })),
     deckCards: computed(() => CARDS),
     sections: computed(() => SECTIONS),
@@ -76,6 +76,7 @@ export const DECK_STATE: DeckTabState = {
       { path: 'Anatomy.md', name: 'Anatomy' },
     ]),
     setSchedule: fn(),
+    refresh: fn(async () => undefined),
   },
   actions: {
     addCard: fn(),
@@ -89,7 +90,9 @@ export const DECK_STATE: DeckTabState = {
   file: {
     keepMine: fn(),
     takeFile: fn(),
+    flush: fn(async () => undefined),
     close: fn(async () => true),
     discard: fn(),
+    setChanging: fn(),
   },
 }

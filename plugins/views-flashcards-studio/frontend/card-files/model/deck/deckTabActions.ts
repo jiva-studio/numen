@@ -16,32 +16,31 @@ import { generateId } from '../../../api/identity'
 import type { CardModelSummary, Value } from '../../../types'
 
 export interface DeckTabActionDeps {
-  getDeck: (id: string) => BufferDeck
-  updateDeck: (id: string, deck: BufferDeck) => void
+  getDeck: () => BufferDeck
+  updateDeck: (deck: BufferDeck) => void
   getCardModelChoices: () => readonly CardModelSummary[]
 }
 
-export function createDeckTabActions(id: string, deps: DeckTabActionDeps) {
+export function createDeckTabActions(deps: DeckTabActionDeps) {
   const { getDeck, updateDeck, getCardModelChoices } = deps
   return {
     addCard: (cardModel: string, values: readonly Value[], section: string | null = null) =>
       updateDeck(
-        id,
-        addCard(getDeck(id), cardModel, {
+        addCard(getDeck(), cardModel, {
           cardModelPath: findCardModelPath(getCardModelChoices(), cardModel),
           values,
           section,
           generateCardId: generateId,
         }),
       ),
-    removeCard: (card: string) => updateDeck(id, removeCard(getDeck(id), card)),
+    removeCard: (card: string) => updateDeck(removeCard(getDeck(), card)),
     moveCard: (card: string, target: string | null) =>
-      updateDeck(id, dropCard(getDeck(id), card, target)),
+      updateDeck(dropCard(getDeck(), card, target)),
     writeCardField: (...[card, field, index, text]: [string, string, number, string]) =>
-      updateDeck(id, replaceCardValue(getDeck(id), card, { field, index, text })),
-    addSection: (name: string) => updateDeck(id, addSection(getDeck(id), name, generateId)),
+      updateDeck(replaceCardValue(getDeck(), card, { field, index, text })),
+    addSection: (name: string) => updateDeck(addSection(getDeck(), name, generateId)),
     renameSection: (section: string, name: string) =>
-      updateDeck(id, renameSection(getDeck(id), section, name)),
-    removeSection: (section: string) => updateDeck(id, removeSection(getDeck(id), section)),
+      updateDeck(renameSection(getDeck(), section, name)),
+    removeSection: (section: string) => updateDeck(removeSection(getDeck(), section)),
   }
 }
