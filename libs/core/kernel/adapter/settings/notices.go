@@ -12,6 +12,8 @@ const (
 	valueIgnored = "settings.valueIgnored"
 	paramOwner   = "owner"
 	paramPath    = "path"
+	paramReason  = "reason"
+	paramValue   = "value"
 )
 
 // AddNotice records one line about the file's contents, shown to the user: text is the key of a sentence of the core
@@ -31,18 +33,18 @@ func ListNoticeTexts(notices []settingsdomain.Notice) []string {
 
 func (f *File) addValueNotice(path string, err error) {
 	if outside, isOutside := errors.AsType[*settingsdomain.RangeError](err); isOutside {
-		f.AddNotice("settings.valueIgnored.outOfRange", map[string]string{paramPath: path, "value": outside.Number, "min": outside.Min, "max": outside.Max})
+		f.AddNotice("settings.valueIgnored.outOfRange", map[string]string{paramPath: path, paramValue: outside.Number, "min": outside.Min, "max": outside.Max})
 		return
 	}
 	if option, isOption := errors.AsType[*settingsdomain.OptionError](err); isOption {
-		f.AddNotice(getOptionText(option), map[string]string{paramPath: path, "value": option.Value, "registry": option.Registry})
+		f.AddNotice(getOptionText(option), map[string]string{paramPath: path, paramValue: option.Value, "registry": option.Registry})
 		return
 	}
 	if text := getValueText(err); text != valueIgnored {
 		f.AddNotice(text, map[string]string{paramPath: path})
 		return
 	}
-	f.AddNotice(valueIgnored, map[string]string{"reason": err.Error()})
+	f.AddNotice(valueIgnored, map[string]string{paramReason: err.Error()})
 }
 
 func getOptionText(option *settingsdomain.OptionError) string {
@@ -84,7 +86,7 @@ func (f *File) addRowNotice(path string, issue settingsdomain.RowIssue) {
 	case errors.Is(issue.Reason, settingsdomain.ErrRepeatedRow):
 		f.AddNotice("settings.rowIgnored.repeated", params)
 	default:
-		params["reason"] = issue.Reason.Error()
+		params[paramReason] = issue.Reason.Error()
 		f.AddNotice("settings.rowIgnored", params)
 	}
 }

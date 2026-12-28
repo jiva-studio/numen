@@ -126,7 +126,7 @@ func (f *File) dropInvalidApp(declared settingsdomain.Declarations, registries s
 				continue
 			}
 			f.AddNotice("settings.defaultApplied", map[string]string{
-				paramPath: strings.Join(path, "."), "value": option.Value, "registry": option.Registry, "default": fmt.Sprint(one.Default),
+				paramPath: strings.Join(path, "."), paramValue: option.Value, "registry": option.Registry, "default": fmt.Sprint(one.Default),
 			})
 		}
 	}
