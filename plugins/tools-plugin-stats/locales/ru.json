@@ -23,5 +23,7 @@
   "plugin.unknownHolder": "неизвестно",
   "health.ok": "Исправен",
   "health.warning": "Предупреждение",
-  "health.error": "Ошибка"
+  "health.error": "Ошибка",
+  "manifest.description": "Показывает в строке заголовка, какие плагины работают, как долго и когда каждый остановится из-за простоя",
+  "manifest.slots.titleBar.status.plugins.title": "Статистика плагинов"
 }

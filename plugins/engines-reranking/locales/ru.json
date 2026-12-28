@@ -1,0 +1,9 @@
+{
+  "manifest.description": "Переранжирует результаты поиска моделью на этом компьютере",
+  "manifest.connectionTypes.local-reranker.title": "Локальное переранжирование",
+  "manifest.connectionTypes.local-reranker.description": "Переранжирует тексты моделью на этом компьютере.",
+  "manifest.connectionTypes.local-reranker.fields.parallelRequests.title": "Параллельные запросы",
+  "manifest.connectionTypes.local-reranker.rowFields.model.title": "Модель",
+  "manifest.operations.llm.rerank.title": "переранжирование текстов",
+  "manifest.operations.llm.models.title": "список моделей"
+}

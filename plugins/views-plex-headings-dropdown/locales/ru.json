@@ -1,0 +1,7 @@
+{
+  "manifest.description": "Список заголовков заметки под её узлом в Plex, пока на узел наведён указатель",
+  "manifest.feature": "список заголовков в Plex",
+  "manifest.slots.plexGraph.node.headings.title": "Список заголовков",
+  "manifest.settings.headingLimit.title": "Заголовков на заметку",
+  "manifest.settings.headingLimit.description": "Наибольшее число заголовков под узлом"
+}
