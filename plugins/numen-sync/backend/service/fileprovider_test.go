@@ -11,11 +11,11 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/fileprovider"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/loops"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/errorwire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/settingswire"
 )
 
@@ -53,7 +53,7 @@ func TestFileProvider_AnswersAFailureOfTheMethodWithItsCodeAndPlainText(t *testi
 			t.Fatal(err)
 		}
 
-		if want := string(errorwire.GetCode(errNotConfigured)); failure.Code != want {
+		if want := string(server.CodeUnavailable); failure.Code != want {
 			t.Errorf("%s failed with code %q, want %q", method, failure.Code, want)
 		}
 		if want := noServerText; failure.Message != want {

@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -20,34 +22,66 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/usecase/newnote"
 )
 
-const settingTemplates = "templates"
+const (
+	settingTemplates = "templates"
+	paramPath        = "path"
+)
 
-func convertError(err error, template string) error {
-	switch {
-	case errors.Is(err, domain.ErrInvalidName):
-		return server.NewAPIError(server.CodeInvalidArgument, err.Error())
-	case errors.Is(err, newnote.ErrNameTaken):
-		return server.NewAPIError(server.CodeAlreadyExists, err.Error())
-	case errors.Is(err, host.ErrNotExist):
-		return server.NewAPIError(server.CodeNotFound, "template not found: "+template)
-	case isRefusedRequest(err):
-		return server.NewAPIError(server.CodeFailedPrecondition, err.Error())
-	case errors.Is(err, host.ErrPermissionDenied):
-		return server.NewAPIError(server.CodePermissionDenied, err.Error())
+func convertError(err error, template, folder string) error {
+	if failure := findNamedFailure(err); failure != nil {
+		return failure
+	}
+	for _, known := range []struct {
+		err    error
+		answer server.APIError
+	}{
+		{domain.ErrInvalidName, server.APIError{Code: server.CodeInvalidArgument, Message: "error.invalidName", Params: nil}},
+		{host.ErrNotExist, server.APIError{Code: server.CodeNotFound, Message: "error.noTemplate", Params: map[string]string{paramPath: template}}},
+		{newnote.ErrNotATemplate, server.APIError{Code: server.CodeFailedPrecondition, Message: "error.notATemplate", Params: map[string]string{paramPath: template}}},
+		{newnote.ErrInvalidFolder, server.APIError{Code: server.CodeFailedPrecondition, Message: "error.invalidFolder", Params: map[string]string{"folder": folder}}},
+		{newnote.ErrTemplateChanged, server.APIError{Code: server.CodeFailedPrecondition, Message: "error.templateChanged", Params: nil}},
+		{newnote.ErrDifferentQuestions, server.APIError{Code: server.CodeFailedPrecondition, Message: "error.differentQuestions", Params: nil}},
+		{host.ErrNoVault, server.APIError{Code: server.CodeFailedPrecondition, Message: "error.noVault", Params: nil}},
+		{host.ErrPermissionDenied, server.APIError{Code: server.CodePermissionDenied, Message: err.Error(), Params: nil}},
+	} {
+		if errors.Is(err, known.err) {
+			return &known.answer
+		}
 	}
 	return fmt.Errorf("make a note from a template: %w", err)
 }
 
-func isRefusedRequest(err error) bool {
-	for _, refusal := range []error{
-		newnote.ErrNotATemplate, newnote.ErrInvalidFolder, engine.ErrNotAnOption, newnote.ErrInvalidNote,
-		newnote.ErrTemplateChanged, newnote.ErrDifferentQuestions, host.ErrNoVault,
-	} {
-		if errors.Is(err, refusal) {
-			return true
-		}
+func findNamedFailure(err error) error {
+	if failure, ok := errors.AsType[*newnote.NameError](err); ok {
+		return &server.APIError{Code: server.CodeInvalidArgument, Message: "error.nameNotAllowed", Params: map[string]string{"name": failure.Name, "allowed": failure.Allowed}}
 	}
-	return false
+	if failure, ok := errors.AsType[*newnote.NameTakenError](err); ok {
+		return &server.APIError{Code: server.CodeAlreadyExists, Message: "error.nameTaken", Params: map[string]string{paramPath: failure.Path}}
+	}
+	if failure, ok := errors.AsType[*engine.OptionError](err); ok {
+		return &server.APIError{Code: server.CodeFailedPrecondition, Message: "error.notAnOption", Params: map[string]string{
+			"value": failure.Value, "label": failure.Label, "options": strings.Join(failure.Options, ", "),
+		}}
+	}
+	if failure, ok := errors.AsType[*newnote.InvalidNoteError](err); ok {
+		return convertInvalidNote(failure)
+	}
+	return nil
+}
+
+func convertInvalidNote(failure *newnote.InvalidNoteError) error {
+	message, params := "error.invalidNote", map[string]string{"reason": failure.Reason.Error()}
+	switch {
+	case errors.Is(failure, newnote.ErrTemplateTooLarge):
+		message, params = "error.templateTooLarge", map[string]string{"size": strconv.Itoa(newnote.MaxTemplateSize >> 10)}
+	case errors.Is(failure, newnote.ErrTemplateNotText):
+		message, params = "error.templateNotText", nil
+	case errors.Is(failure, engine.ErrOutputTooLarge):
+		message, params = "error.outputTooLarge", nil
+	case errors.Is(failure, engine.ErrTooSlow):
+		message, params = "error.templateTooSlow", nil
+	}
+	return &server.APIError{Code: server.CodeFailedPrecondition, Message: message, Params: params}
 }
 
 func makeCreateNoteHandler(useCase newnote.CreateFromTemplate) func(context.Context, api.CreateNoteRequest) (api.CreateNoteResponse, error) {
@@ -57,7 +91,7 @@ func makeCreateNoteHandler(useCase newnote.CreateFromTemplate) func(context.Cont
 			return api.CreateNoteResponse{Path: made.Path, Warning: err.Error()}, nil
 		}
 		if err != nil {
-			return api.CreateNoteResponse{}, convertError(err, req.Template)
+			return api.CreateNoteResponse{}, convertError(err, req.Template, req.Folder)
 		}
 		return api.CreateNoteResponse{Path: made.Path, Warning: ""}, nil
 	}
@@ -67,7 +101,7 @@ func makeListFieldsHandler(useCase newnote.ListFields) func(context.Context, api
 	return func(ctx context.Context, req api.ListFieldsRequest) (api.ListFieldsResponse, error) {
 		found, err := useCase.Execute(ctx, newnote.FieldsRequest{Template: req.Template, Folder: req.Folder})
 		if err != nil {
-			return api.ListFieldsResponse{}, convertError(err, req.Template)
+			return api.ListFieldsResponse{}, convertError(err, req.Template, req.Folder)
 		}
 		fields := make([]api.Field, len(found.Fields))
 		for i, field := range found.Fields {

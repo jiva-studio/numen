@@ -32,13 +32,13 @@ func (u *Usage) Mount(service *server.API) error {
 func (u *Usage) getUsage(ctx context.Context, _ api.GetUsageRequest) (api.GetUsageResponse, error) {
 	read, err := u.reader.GetUsage(ctx)
 	if errors.Is(err, session.ErrNoIdentity) {
-		return api.GetUsageResponse{}, server.NewAPIError(server.CodeFailedPrecondition, "This device has no identity.")
+		return api.GetUsageResponse{}, server.NewAPIError(server.CodeFailedPrecondition, "usage.noIdentity")
 	}
 	if err != nil {
 		if ctx.Err() == nil {
 			u.logFailure("read the usage of the allowance", err)
 		}
-		return api.GetUsageResponse{}, server.NewAPIError(server.CodeUnavailable, "The used allowance could not be read.")
+		return api.GetUsageResponse{}, server.NewAPIError(server.CodeUnavailable, "usage.notRead")
 	}
 	return api.GetUsageResponse{Percent: read.Percent, ResetsAt: read.ResetsAt.UTC().Format(time.RFC3339)}, nil
 }

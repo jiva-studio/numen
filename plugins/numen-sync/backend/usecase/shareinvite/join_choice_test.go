@@ -33,7 +33,7 @@ func TestJoin_ChoosesNumenSyncBeforeItAsksTheOwner(t *testing.T) {
 	env.deps.Choose = choice
 	link, _, _ := buildValidShareLink(t, [idSize]byte{9, 9, 9, 9}, env.deps.Server, "Food", owner.fingerprint, env.clock.now.Add(time.Hour))
 
-	if _, err := NewJoin(env.deps, env.hub).Execute(t.Context(), link, "Laptop"); err != nil {
+	if _, err := NewJoin(env.deps, env.hub, ignoreWarning).Execute(t.Context(), link, "Laptop"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -55,7 +55,7 @@ func TestJoin_ChoosesNothingForALinkItRefuses(t *testing.T) {
 	expired, _, _ := buildValidShareLink(t, [idSize]byte{7, 7, 7, 7}, env.deps.Server, "Food", owner.fingerprint, env.clock.now.Add(-time.Hour))
 
 	for text, want := range map[string]error{"not-a-link": domainshare.ErrBadLink, own: domainshare.ErrOwnIdentity, expired: domainshare.ErrLinkExpired} {
-		if _, err := NewJoin(env.deps, env.hub).Execute(t.Context(), text, "Laptop"); !errors.Is(err, want) {
+		if _, err := NewJoin(env.deps, env.hub, ignoreWarning).Execute(t.Context(), text, "Laptop"); !errors.Is(err, want) {
 			t.Fatalf("Execute = %v, want %v", err, want)
 		}
 	}
@@ -73,7 +73,7 @@ func TestJoin_SendsNothingWhenTheChoiceFails(t *testing.T) {
 	env.deps.Choose = &fakeChooser{relay: env.relay, err: failure}
 	link, _, _ := buildValidShareLink(t, [idSize]byte{6, 6, 6, 6}, env.deps.Server, "Food", owner.fingerprint, env.clock.now.Add(time.Hour))
 
-	if _, err := NewJoin(env.deps, env.hub).Execute(t.Context(), link, "Laptop"); !errors.Is(err, failure) {
+	if _, err := NewJoin(env.deps, env.hub, ignoreWarning).Execute(t.Context(), link, "Laptop"); !errors.Is(err, failure) {
 		t.Fatalf("Execute = %v, want %v", err, failure)
 	}
 

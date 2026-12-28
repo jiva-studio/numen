@@ -117,6 +117,22 @@ describe('createPluginCaller.stream', () => {
     })
   })
 
+  it('returns the params of a failure of a call and of an error event', async () => {
+    const failure = { code: 'not_found', message: 'error.noNote', params: { path: 'a.md' } }
+    const plugin = createPluginFetch({
+      GetNote: new PluginRefusal(failure.code, failure.message, 404, failure.params),
+    })
+    const caller = createPluginCaller(BASE, 't0ken', plugin.fetch)
+
+    expect(await caller.call(SERVICE, 'GetNote', {})).toStrictEqual({ ok: false, error: failure })
+
+    const reading = readAll(caller.stream(SERVICE, 'WatchStatus', {}, new AbortController().signal))
+    const stream = await waitForStream(plugin)
+    stream.write(`event: error\ndata: ${JSON.stringify(failure)}\n\n`)
+    stream.close()
+    expect(await reading).toStrictEqual({ items: [], result: failure })
+  })
+
   it('returns the refusal of a stream the core does not open', async () => {
     const plugin = createPluginFetch({
       WatchStatus: new PluginRefusal('requirement_unmet', 'Numen Sync needs an identity', 412),

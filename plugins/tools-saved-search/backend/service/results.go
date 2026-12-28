@@ -75,7 +75,7 @@ func updateSearch(ctx context.Context, built *parts, req api.UpdateSearchRequest
 func getShownVault(ctx context.Context, built *parts) (domain.VaultID, error) {
 	vault, err := built.hosts.Window.GetVault(ctx)
 	if errors.Is(err, host.ErrNoVault) {
-		return "", server.NewAPIError(server.CodeFailedPrecondition, "the window shows no vault")
+		return "", server.NewAPIError(server.CodeFailedPrecondition, "error.noVault")
 	}
 	if err != nil {
 		return "", err
@@ -86,13 +86,13 @@ func getShownVault(ctx context.Context, built *parts) (domain.VaultID, error) {
 func convertNoteError(notePath string, err error) error {
 	switch {
 	case errors.Is(err, host.ErrNotExist):
-		return server.NewAPIError(server.CodeNotFound, "there is no note at "+notePath)
+		return &server.APIError{Code: server.CodeNotFound, Message: "error.noNote", Params: map[string]string{paramPath: notePath}}
 	case errors.Is(err, refresh.ErrNotASearch):
-		return server.NewAPIError(server.CodeInvalidArgument, notePath+" is not a saved search")
+		return &server.APIError{Code: server.CodeInvalidArgument, Message: "error.notASavedSearch", Params: map[string]string{paramPath: notePath}}
 	case errors.Is(err, savedsearch.ErrChanged):
-		return server.NewAPIError(server.CodeFailedPrecondition, err.Error())
+		return server.NewAPIError(server.CodeFailedPrecondition, "error.noteChanged")
 	case errors.Is(err, host.ErrNoVault):
-		return server.NewAPIError(server.CodeFailedPrecondition, "the window shows no vault")
+		return server.NewAPIError(server.CodeFailedPrecondition, "error.noVault")
 	}
 	return err
 }

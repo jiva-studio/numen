@@ -3,6 +3,7 @@
  * delete it, which the plugin asks of the account server.
  */
 import { asFailure, asValue, type Result } from '@numen/result'
+import { getFailureText } from '@/shared/api/getFailureText'
 import type { PluginCaller } from '@/shared/api/pluginService'
 
 /** The state of the deletion as the plugin answers it; a phone with no identity has deleted nothing. */
@@ -19,7 +20,7 @@ export interface CloudDataApi {
 export function createCloudDataApi(plugins: PluginCaller, service: string): CloudDataApi {
   async function call<Res>(method: string): Promise<Result<Res, string>> {
     const answer = await plugins.call<object, Res>(service, method, {})
-    return answer.ok ? asValue(answer.value) : asFailure(answer.error.message)
+    return answer.ok ? asValue(answer.value) : asFailure(getFailureText(service, answer.error))
   }
 
   return {

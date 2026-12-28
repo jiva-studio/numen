@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -30,6 +31,9 @@ func createAPIHandler(t *testing.T) http.Handler {
 			if req.Text == "missing" {
 				return echoResponse{}, NewAPIError(CodeNotFound, "no such text")
 			}
+			if req.Text == "unnamed" {
+				return echoResponse{}, &APIError{Code: CodeNotFound, Message: "error.noText", Params: map[string]string{"name": "a"}}
+			}
 			if req.Text == "broken" {
 				return echoResponse{}, errors.New("disk failure")
 			}
@@ -40,6 +44,9 @@ func createAPIHandler(t *testing.T) http.Handler {
 				if err := send(echoResponse{Text: req.Text}); err != nil {
 					return err
 				}
+			}
+			if req.Text == "unnamed" {
+				return &APIError{Code: CodeNotFound, Message: "error.noText", Params: map[string]string{"name": "a"}}
 			}
 			if req.Text == "fail" {
 				return NewAPIError(CodeUnavailable, "stopped")
@@ -123,6 +130,15 @@ func TestHandle_MapsFailuresToCodes(t *testing.T) {
 	}
 }
 
+func TestHandle_AnswersTheParamsOfAFailure(t *testing.T) {
+	res := postAPI(t, createAPIHandler(t), "/org.example.echo/Echo", `{"text":"unnamed"}`, "api-token")
+
+	want := `{"code":"not_found","message":"error.noText","params":{"name":"a"}}`
+	if got := strings.TrimSpace(res.Body.String()); got != want {
+		t.Errorf("failure = %s, want %s", got, want)
+	}
+}
+
 func readEvents(t *testing.T, body string) []string {
 	t.Helper()
 	var events []string
@@ -133,6 +149,15 @@ func readEvents(t *testing.T, body string) []string {
 		}
 	}
 	return events
+}
+
+func TestStream_SendsTheParamsOfAFailure(t *testing.T) {
+	res := postAPI(t, createAPIHandler(t), "/org.example.echo/Count", `{"text":"unnamed"}`, "api-token")
+
+	want := []string{"event: error", `data: {"code":"not_found","message":"error.noText","params":{"name":"a"}}`}
+	if got := readEvents(t, res.Body.String()); !slices.Equal(got, want) {
+		t.Errorf("events = %q, want %q", got, want)
+	}
 }
 
 func TestStream_SendsResponsesAndEnds(t *testing.T) {

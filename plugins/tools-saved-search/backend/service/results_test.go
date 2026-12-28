@@ -120,7 +120,7 @@ func TestGetResultsShowsTheFailureOfTheLastRunWithTheLastGoodResults(t *testing.
 func TestGetResultsOfAMissingNoteIsNotFound(t *testing.T) {
 	failure := newFixture(t, 10).call(t, api.MethodGetResults, api.GetResultsRequest{Path: "Searches/Gales.md"}, &api.GetResultsResponse{})
 
-	if failure.Code != server.CodeNotFound || failure.Message != "there is no note at Searches/Gales.md" {
+	if failure.Code != server.CodeNotFound || failure.Message != "error.noNote" || failure.Params["path"] != "Searches/Gales.md" {
 		t.Errorf("failure = %+v, want not_found naming the path", failure)
 	}
 }
@@ -128,7 +128,7 @@ func TestGetResultsOfAMissingNoteIsNotFound(t *testing.T) {
 func TestGetResultsOfAnotherTypeIsInvalid(t *testing.T) {
 	failure := newFixture(t, 10).call(t, api.MethodGetResults, api.GetResultsRequest{Path: "Notes/Tides.md"}, &api.GetResultsResponse{})
 
-	if failure.Code != server.CodeInvalidArgument || failure.Message != "Notes/Tides.md is not a saved search" {
+	if failure.Code != server.CodeInvalidArgument || failure.Message != "error.notASavedSearch" || failure.Params["path"] != "Notes/Tides.md" {
 		t.Errorf("failure = %+v, want invalid_argument naming the path", failure)
 	}
 }
@@ -140,7 +140,7 @@ func TestGetResultsWithoutAShownVaultFailsThePrecondition(t *testing.T) {
 
 	failure := f.call(t, api.MethodGetResults, api.GetResultsRequest{Path: stormsPath}, &api.GetResultsResponse{})
 
-	if failure.Code != server.CodeFailedPrecondition || failure.Message != "the window shows no vault" {
+	if failure.Code != server.CodeFailedPrecondition || failure.Message != "error.noVault" {
 		t.Errorf("failure = %+v, want failed_precondition", failure)
 	}
 }
@@ -307,7 +307,7 @@ func TestUpdateSearchOfANoteThatIsNotASearchIsInvalid(t *testing.T) {
 
 	failure := f.call(t, api.MethodUpdateSearch, api.UpdateSearchRequest{Path: "Notes/Tides.md", Query: stormsQuery}, &api.UpdateSearchResponse{})
 
-	if failure.Code != server.CodeInvalidArgument || failure.Message != "Notes/Tides.md is not a saved search" {
+	if failure.Code != server.CodeInvalidArgument || failure.Message != "error.notASavedSearch" || failure.Params["path"] != "Notes/Tides.md" {
 		t.Errorf("failure = %+v, want invalid_argument naming the path", failure)
 	}
 }

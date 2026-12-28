@@ -45,8 +45,7 @@ func handle[T any](ctx context.Context, r *runtime, operation string, call func(
 		}
 	}
 	var none T
-	code, text := r.failures.Describe(ctx, operation, err)
-	return none, server.NewAPIError(code, text)
+	return none, r.failures.Describe(ctx, operation, err)
 }
 
 func mountVaultMethods(service *server.API, r *runtime) {

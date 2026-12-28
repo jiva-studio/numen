@@ -71,6 +71,16 @@ describe('createApi', () => {
     })
   })
 
+  it('returns the params of a failing method', async () => {
+    const failure = { code: 'not_found', message: 'error.noNote', params: { path: 'a.md' } }
+    const api = createApi('s', {
+      origin: 'http://host',
+      fetch: createFetch(() => Response.json(failure, { status: 404 })),
+    })
+
+    expect(await api.call('Echo', {})).toEqual({ ok: false, error: failure })
+  })
+
   describe('a method that answers unavailable', () => {
     const createScene = (answers: (() => Response)[]) => {
       let asked = 0
@@ -231,6 +241,16 @@ describe('createApi', () => {
     const last = await iterator.next()
 
     expect(last).toEqual({ done: true, value: { code: 'unavailable', message: 'stopped' } })
+  })
+
+  it('returns the params of the failure that ends a stream', async () => {
+    const failure = { code: 'not_found', message: 'error.noNote', params: { path: 'a.md' } }
+    const api = createApi('s', {
+      origin: 'http://host',
+      fetch: createFetch(() => stream(`event: error\ndata: ${JSON.stringify(failure)}\n\n`)),
+    })
+
+    expect(await api.stream('Count', {}).next()).toEqual({ done: true, value: failure })
   })
 
   it('returns unavailable without retrying when call aborts while reading the body', async () => {

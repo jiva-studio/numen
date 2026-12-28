@@ -6,6 +6,7 @@
 import { ReportedError, type Api, type ApiError } from '@numen/plugin-sdk'
 
 import { read } from '../../api/call'
+import { getErrorText } from '../../lib/t'
 import type { SubscriptionRole } from '../../types'
 
 import type { BillingPeriod, SubscriptionPhase } from '../lib/subscriptionView'
@@ -110,7 +111,7 @@ export interface SubscriptionClient {
   createPortalSession(): Promise<string>
 }
 
-/** A failed call: the message of the backend and its code, such as `unavailable` or `already_exists`. */
+/** A failed call: its sentence and its code, such as `unavailable` or `already_exists`. */
 interface SubscriptionFailure extends Error {
   readonly code: string
 }
@@ -128,7 +129,7 @@ const NO_IDENTITY: SubscriptionResponse = {
 }
 
 const createFailure = (error: ApiError): SubscriptionFailure =>
-  Object.assign(new ReportedError(error.message), { code: error.code })
+  Object.assign(new ReportedError(getErrorText(error)), { code: error.code })
 
 export function createSubscriptionClient(api: Api): SubscriptionClient {
   async function call<Req extends object, Res>(method: string, request: Req): Promise<Res> {

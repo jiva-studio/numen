@@ -12,6 +12,7 @@ import type {
   UpdateSearchResponse,
   WatchResultsRequest,
 } from './types'
+import { getErrorText } from '../../lib/t'
 import { SERVICE } from './serviceName'
 import { ServiceFailure } from './serviceFailure'
 
@@ -30,10 +31,10 @@ export interface SavedSearchService {
 }
 
 const readEnd = (failure: ApiError | null, signal: AbortSignal): void => {
-  if (failure && !signal.aborted) throw new ServiceFailure(failure.message)
+  if (failure && !signal.aborted) throw new ServiceFailure(getErrorText(failure))
 }
 
-/** The service over the API; a failed call throws ServiceFailure with the message of the failure. */
+/** The service over the API; a failed call throws ServiceFailure with the sentence of the failure. */
 export function createSavedSearchService(api: Api = createApi(SERVICE)): SavedSearchService {
   const call = async <Req, Res>(
     method: string,
@@ -41,7 +42,7 @@ export function createSavedSearchService(api: Api = createApi(SERVICE)): SavedSe
     signal: AbortSignal,
   ): Promise<Res> => {
     const answer = await api.call<Req, Res>(method, request, { signal })
-    if (!answer.ok) throw new ServiceFailure(answer.error.message)
+    if (!answer.ok) throw new ServiceFailure(getErrorText(answer.error))
     return answer.value
   }
 

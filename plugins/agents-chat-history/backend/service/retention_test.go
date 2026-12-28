@@ -1,9 +1,11 @@
 package service
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/policyfile"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
@@ -46,8 +48,9 @@ func TestRetentionRequiresTheLatestPreviewAndRestoresTheConfirmedSetting(t *test
 	if err != nil || preview.Token == "" || preview.AffectedCount != 0 {
 		t.Fatalf("preview: %+v, %v", preview, err)
 	}
-	if _, err := h.confirmRetention(ctx, api.ConfirmRetentionRequest{Token: previous.Token}); err == nil {
-		t.Fatal("accepted the previous preview")
+	_, err = h.confirmRetention(ctx, api.ConfirmRetentionRequest{Token: previous.Token})
+	if failure, ok := errors.AsType[*server.APIError](err); !ok || failure.Code != server.CodeFailedPrecondition || failure.Message != "error.chatChanged" {
+		t.Fatalf("the previous preview: %v, want failed_precondition and error.chatChanged", err)
 	}
 	if got, err := h.getRetention(ctx, struct{}{}); err != nil || got.Unit != "forever" {
 		t.Fatalf("unconfirmed setting: %+v, %v", got, err)

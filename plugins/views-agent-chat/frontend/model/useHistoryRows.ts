@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { getCurrentDate, getDateLocale, reportFailure, runInBackground } from '@numen/ui'
-import { t } from '../lib/t'
+import { getErrorText, t } from '../lib/t'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 import type { ChatHit, ChatTarget } from '../types'
 import type { Failure, TextRange } from '@numen/plugin-sdk'
@@ -86,7 +86,7 @@ export function useHistoryRows(history: History) {
   const status = computed(() => {
     if (isPending.value || catalogue.isLoading.value) return ''
     if (error.value?.message) return error.value.message
-    if (catalogue.error.value) return catalogue.error.value.message
+    if (catalogue.error.value) return getErrorText(catalogue.error.value)
     if (items.value.length) return ''
     return term.value ? t('history.noMatches') : t('history.noChats')
   })

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -14,7 +15,7 @@ func TestAFailureToReadTheFileHasItsCode(t *testing.T) {
 	for failure, want := range map[error]server.APIError{
 		host.ErrOutside:    {Code: server.CodePermissionDenied, Message: host.ErrOutside.Error()},
 		host.ErrNoVault:    {Code: server.CodePermissionDenied, Message: host.ErrNoVault.Error()},
-		host.ErrFileAbsent: {Code: server.CodeFailedPrecondition, Message: "This file is not on this device."},
+		host.ErrFileAbsent: {Code: server.CodeFailedPrecondition, Message: "error.fileNotOnDevice"},
 		host.ErrNotExist:   {Code: server.CodeNotFound, Message: host.ErrNotExist.Error()},
 	} {
 		space := testsupport.NewSpace("vault")
@@ -48,8 +49,8 @@ func TestGetDocumentOfAFileThatIsNoPDFFailsItsPrecondition(t *testing.T) {
 
 	_, err := documents.GetDocument(t.Context(), api.GetDocumentRequest{Path: "broken.pdf"})
 
-	if codeOf(err) != server.CodeFailedPrecondition {
-		t.Errorf("GetDocument = %v, want failed_precondition", err)
+	if failure, isAPIError := errors.AsType[*server.APIError](err); !isAPIError || failure.Code != server.CodeFailedPrecondition || failure.Message != "error.notPDF" {
+		t.Errorf("GetDocument = %v, want failed_precondition and error.notPDF", err)
 	}
 }
 

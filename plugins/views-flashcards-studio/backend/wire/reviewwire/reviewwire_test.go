@@ -92,6 +92,21 @@ func TestTheScopeOfASessionIsTheDeckOrTheNamedPreset(t *testing.T) {
 	}
 }
 
+func TestASessionWithNoCardsHasTheKeyOfItsReason(t *testing.T) {
+	for cause, want := range map[error]string{
+		flashcards.ErrNotCarried:      "error.vaultNotIndexed",
+		flashcards.ErrNoScheduledDeck: "error.noScheduledDeck",
+		flashcards.ErrPresetPaused:    "error.presetPaused",
+		flashcards.ErrBudgetSpent:     "error.budgetSpent",
+		flashcards.ErrNoCardsDue:      "error.noCardsDue",
+	} {
+		err := NewSessionError(cause)
+		if failure, ok := errors.AsType[*server.APIError](err); !ok || failure.Code != server.CodeFailedPrecondition || failure.Message != want {
+			t.Errorf("the error of %q is %v, want failed_precondition and %s", cause, err, want)
+		}
+	}
+}
+
 func TestAnUnexpectedErrorOfASessionIsInternal(t *testing.T) {
 	cause := errors.New("the disk is gone")
 	err := NewSessionError(cause)

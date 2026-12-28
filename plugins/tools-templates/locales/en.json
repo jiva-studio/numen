@@ -2,5 +2,20 @@
   "name.question": "{title} · Name",
   "name.refused": "{title} · Name · {refusal}",
   "name.unavailable": "the window cannot ask the name of the note",
-  "list.failed": "cannot list the folder \"{folder}\": {reason}"
+  "list.failed": "cannot list the folder \"{folder}\": {reason}",
+  "error.invalidName": "a note cannot be given this title",
+  "error.nameNotAllowed": "\"{name}\" cannot be a file name, \"{allowed}\" can",
+  "error.nameTaken": "a note of that name exists: {path}",
+  "error.noTemplate": "template not found: {path}",
+  "error.notATemplate": "not a template: {path}",
+  "error.invalidFolder": "not a folder of the vault: \"{folder}\"",
+  "error.notAnOption": "\"{value}\" is not one of the options of \"{label}\": {options}",
+  "error.invalidNote": "template does not produce a valid note: {reason}",
+  "error.templateTooLarge": "the template is larger than {size} KiB",
+  "error.templateNotText": "the template is not UTF-8 text",
+  "error.outputTooLarge": "the template writes too much text",
+  "error.templateTooSlow": "the template runs too long",
+  "error.templateChanged": "template changed, open the picker again",
+  "error.differentQuestions": "this template asks different questions for this name",
+  "error.noVault": "no vault is shown"
 }

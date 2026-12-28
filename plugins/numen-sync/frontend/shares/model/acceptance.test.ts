@@ -125,6 +125,23 @@ describe('the dialog that accepts a shared folder', () => {
     expect([view.phase, view.reason]).toStrictEqual(['failed', 'The owner is offline'])
   })
 
+  it('ends as failed with the sentence of the key the backend gives', async () => {
+    const view = create(
+      createClient([
+        status({
+          phase: 'failed',
+          error: 'error.folderInSharedFolder',
+          params: { folder: 'Food/Fruit', shared: 'Food' },
+        }),
+      ]),
+    )
+    await view.setLink('numen-share:abc')
+
+    await view.accept()
+
+    expect(view.reason).toBe('«Food/Fruit» is inside the shared folder «Food»')
+  })
+
   it('goes back to the link with the words of a request the backend refuses', async () => {
     const client = createClient([])
     vi.mocked(client.acceptShareInvitation).mockRejectedValue(new ReportedError('No identity'))

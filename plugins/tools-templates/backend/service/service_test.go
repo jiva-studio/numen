@@ -172,7 +172,11 @@ func TestCreateNoteWritesTheValues(t *testing.T) {
 	}
 	vault.Files["Templates/Other.md"] = asking
 	status, body = createNoteWith(t, web, "Templates/Other.md", "work", map[string]string{"Kind": "nap"})
-	if failure := readFailure(t, body); status != http.StatusPreconditionFailed || failure.Code != server.CodeFailedPrecondition || !strings.Contains(failure.Message, "Kind") {
+	want := server.APIError{
+		Code: server.CodeFailedPrecondition, Message: "error.notAnOption",
+		Params: map[string]string{"value": "nap", "label": "Kind", "options": "call, visit"},
+	}
+	if failure := readFailure(t, body); status != http.StatusPreconditionFailed || !reflect.DeepEqual(failure, want) {
 		t.Errorf("CreateNote with a bad option = %d %s", status, body)
 	}
 }
@@ -181,6 +185,7 @@ func TestMapTheErrorsOfTheUseCaseToTheirCodes(t *testing.T) {
 	files := map[string]string{
 		"Templates/Meeting.md": meeting, "Notes/Meeting.md": meeting, "taken/Meeting.md": "taken",
 		"Templates/Broken.md": "# {{ .title }}\n{{ if }}\n", "Templates/@draft.md": "---\nname: {{ .title }}\n---\n", "Templates/Binary.md": "\xff\xfe\x00",
+		"Templates/Big.md": strings.Repeat("x", newnote.MaxTemplateSize+1), "Templates/Endless.md": "{{ range 1000000000 }}x{{ end }}",
 	}
 	valid := api.CreateNoteRequest{Template: "Templates/Meeting.md", Folder: "work", Name: "Meeting"}
 	useTemplate := func(path string) func(*api.CreateNoteRequest) {
@@ -193,20 +198,28 @@ func TestMapTheErrorsOfTheUseCaseToTheirCodes(t *testing.T) {
 		status  int
 		code    server.ErrorCode
 		message string
+		params  map[string]string
 	}{
-		{"a path no mask names", nil, useTemplate("Notes/Meeting.md"), 412, server.CodeFailedPrecondition, "not a template: Notes/Meeting.md"},
-		{"a missing template", nil, useTemplate("Templates/Nothing.md"), 404, server.CodeNotFound, "template not found: Templates/Nothing.md"},
-		{"a template that is not text", nil, useTemplate("Templates/Binary.md"), 412, server.CodeFailedPrecondition, "template does not produce a valid note: "},
-		{"a template that does not parse", nil, useTemplate("Templates/Broken.md"), 412, server.CodeFailedPrecondition, "template does not produce a valid note: invalid template: template: Broken.md:2"},
+		{"a path no mask names", nil, useTemplate("Notes/Meeting.md"), 412, server.CodeFailedPrecondition, "error.notATemplate", map[string]string{"path": "Notes/Meeting.md"}},
+		{"a missing template", nil, useTemplate("Templates/Nothing.md"), 404, server.CodeNotFound, "error.noTemplate", map[string]string{"path": "Templates/Nothing.md"}},
+		{"a template that is not text", nil, useTemplate("Templates/Binary.md"), 412, server.CodeFailedPrecondition, "error.templateNotText", nil},
+		{"a template that is too large", nil, useTemplate("Templates/Big.md"), 412, server.CodeFailedPrecondition, "error.templateTooLarge", map[string]string{"size": "256"}},
+		{"a template that writes too much", nil, useTemplate("Templates/Endless.md"), 412, server.CodeFailedPrecondition, "error.outputTooLarge", nil},
+		{"a template that does not parse", nil, useTemplate("Templates/Broken.md"), 412, server.CodeFailedPrecondition, "error.invalidNote", map[string]string{
+			"reason": "invalid template: template: Broken.md:2",
+		}},
 		{"frontmatter that is invalid after substitution", nil, func(request *api.CreateNoteRequest) {
 			request.Template, request.Name = "Templates/@draft.md", "@draft"
-		}, 412, server.CodeFailedPrecondition, "template does not produce a valid note: "},
-		{"a template that changed", nil, func(request *api.CreateNoteRequest) { request.Etag = "listed" }, 412, server.CodeFailedPrecondition, "template changed, open the picker again"},
-		{"a folder outside the vault", nil, func(request *api.CreateNoteRequest) { request.Folder = "../x" }, 412, server.CodeFailedPrecondition, "not a folder of the vault"},
-		{"a name no note can have", nil, func(request *api.CreateNoteRequest) { request.Name = "a/b" }, 400, server.CodeInvalidArgument, "a note cannot be given this title"},
-		{"a name that is taken", nil, func(request *api.CreateNoteRequest) { request.Folder = "taken" }, 409, server.CodeAlreadyExists, "a note of that name exists: taken/Meeting.md"},
-		{"no vault", host.ErrNoVault, useTemplate(valid.Template), 412, server.CodeFailedPrecondition, ""},
-		{"a denied host call", host.ErrPermissionDenied, useTemplate(valid.Template), 403, server.CodePermissionDenied, ""},
+		}, 412, server.CodeFailedPrecondition, "error.invalidNote", map[string]string{"reason": ""}},
+		{"a template that changed", nil, func(request *api.CreateNoteRequest) { request.Etag = "listed" }, 412, server.CodeFailedPrecondition, "error.templateChanged", nil},
+		{"a folder outside the vault", nil, func(request *api.CreateNoteRequest) { request.Folder = "../x" }, 412, server.CodeFailedPrecondition, "error.invalidFolder", map[string]string{"folder": "../x"}},
+		{"a name no note can have", nil, func(request *api.CreateNoteRequest) { request.Name = "a/b" }, 400, server.CodeInvalidArgument, "error.nameNotAllowed", map[string]string{
+			"name": "a/b", "allowed": "a-b",
+		}},
+		{"a name with nothing a file name can have", nil, func(request *api.CreateNoteRequest) { request.Name = "..." }, 400, server.CodeInvalidArgument, "error.invalidName", nil},
+		{"a name that is taken", nil, func(request *api.CreateNoteRequest) { request.Folder = "taken" }, 409, server.CodeAlreadyExists, "error.nameTaken", map[string]string{"path": "taken/Meeting.md"}},
+		{"no vault", host.ErrNoVault, useTemplate(valid.Template), 412, server.CodeFailedPrecondition, "error.noVault", nil},
+		{"a denied host call", host.ErrPermissionDenied, useTemplate(valid.Template), 403, server.CodePermissionDenied, "read the template Templates/Meeting.md: ", nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			vault := newVault(maps.Clone(files))
@@ -222,6 +235,9 @@ func TestMapTheErrorsOfTheUseCaseToTheirCodes(t *testing.T) {
 			failure := readFailure(t, body)
 			if status != c.status || failure.Code != c.code || !strings.HasPrefix(failure.Message, c.message) {
 				t.Errorf("CreateNote = %d %s, want %d %s %q", status, body, c.status, c.code, c.message)
+			}
+			if !maps.EqualFunc(failure.Params, c.params, strings.HasPrefix) {
+				t.Errorf("params = %q, want %q", failure.Params, c.params)
 			}
 			if len(vault.Files) != len(files) {
 				t.Errorf("a note was made: %v", vault.Files)

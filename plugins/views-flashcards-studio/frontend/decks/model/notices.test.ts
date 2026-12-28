@@ -35,7 +35,7 @@ describe('what the window has to say', () => {
     one.reportError(
       new ApiFailure({
         code: 'failed_precondition',
-        message: 'this preset schedules nothing today: it is paused',
+        message: 'error.presetPaused',
       }),
     )
 

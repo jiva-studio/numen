@@ -3,7 +3,6 @@ package service
 
 import (
 	"context"
-	"errors"
 	"net/http"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
@@ -14,7 +13,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
-	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/index"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/policyfile"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
@@ -99,21 +97,4 @@ func (h *histories) getArchive(ctx context.Context, requested string) (*archive.
 		return nil, server.NewAPIError(server.CodeFailedPrecondition, "the request must name the vault of the window")
 	}
 	return h.vaults.GetArchive(ctx, requested), nil
-}
-
-func getError(err error) error {
-	switch {
-	case err == nil:
-		return nil
-	case errors.Is(err, conversation.ErrInvalid):
-		return server.NewAPIError(server.CodeInvalidArgument, err.Error())
-	case errors.Is(err, conversation.ErrMissing), errors.Is(err, host.ErrUnknownVault):
-		return server.NewAPIError(server.CodeNotFound, err.Error())
-	case errors.Is(err, conversation.ErrCorrupt):
-		return server.NewAPIError(server.CodeFailedPrecondition, "the chat catalog is missing or damaged")
-	case errors.Is(err, conversation.ErrConflict):
-		return server.NewAPIError(server.CodeFailedPrecondition, err.Error())
-	default:
-		return server.NewAPIError(server.CodeUnavailable, "the chat archive could not be read or saved")
-	}
 }

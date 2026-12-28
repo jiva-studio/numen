@@ -3,6 +3,7 @@ package flashcards
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -13,8 +14,15 @@ import (
 // ErrBothNamed is returned when a session specifies both a deck and a preset.
 var ErrBothNamed = errors.New("a session is opened over one deck or over one preset")
 
-// ErrSchedulesNothing indicates the preset has no cards to review today.
-var ErrSchedulesNothing = errors.New("this preset schedules nothing today")
+// ErrSchedulesNothing indicates the preset has no cards to review today. ErrNoScheduledDeck, ErrPresetPaused,
+// ErrBudgetSpent and ErrNoCardsDue are its reasons, and each is an ErrSchedulesNothing.
+var (
+	ErrSchedulesNothing = errors.New("this preset schedules nothing today")
+	ErrNoScheduledDeck  = fmt.Errorf("%w: no deck of this vault is scheduled by it", ErrSchedulesNothing)
+	ErrPresetPaused     = fmt.Errorf("%w: it is paused", ErrSchedulesNothing)
+	ErrBudgetSpent      = fmt.Errorf("%w: daily budget spent", ErrSchedulesNothing)
+	ErrNoCardsDue       = fmt.Errorf("%w: no cards due", ErrSchedulesNothing)
+)
 
 // Scope defines the boundaries of a review session.
 type Scope struct {

@@ -12,5 +12,11 @@
   "retention.countIncomplete": "The count is incomplete. Make sure all vaults are available and try again.",
   "retention.notLoaded": "Setting not loaded: {reason}",
   "retention.notSaved": "Setting not saved: {reason}",
-  "retention.affectedChats": "{count, plural, one {# chat will be deleted across all vaults on this device.} other {# chats will be deleted across all vaults on this device.}}"
+  "retention.affectedChats": "{count, plural, one {# chat will be deleted across all vaults on this device.} other {# chats will be deleted across all vaults on this device.}}",
+  "error.invalidRequest": "invalid chat request",
+  "error.noChat": "chat or message not found",
+  "error.unknownVault": "the vault is not on the list",
+  "error.catalogDamaged": "the chat catalog is missing or damaged",
+  "error.chatChanged": "chat changed",
+  "error.archiveUnavailable": "the chat archive could not be read or saved"
 }

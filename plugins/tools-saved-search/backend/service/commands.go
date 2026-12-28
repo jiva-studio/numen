@@ -13,6 +13,7 @@ import (
 const (
 	commandCreate = "search.create"
 	argumentTitle = "title"
+	paramPath     = "path"
 )
 
 func newCommands(built *parts) (*command.Registry, error) {
@@ -42,7 +43,7 @@ func newCreateCommand(built *parts) command.Run {
 				Message: "error.invalidQuery", Params: map[string]string{"problems": formatProblems(saved)}, Err: nil,
 			}
 		}
-		return command.Result{Message: "command.create", Params: map[string]string{"path": saved.Path}, OpenedPath: saved.Path}, nil
+		return command.Result{Message: "command.create", Params: map[string]string{paramPath: saved.Path}, OpenedPath: saved.Path}, nil
 	}
 }
 
@@ -51,7 +52,7 @@ func newCommandError(err error) error {
 		return &command.FailedError{Message: "error.emptyTitle", Params: nil, Err: err}
 	}
 	if taken, isTaken := errors.AsType[*savedsearch.PathTakenError](err); isTaken {
-		return &command.FailedError{Message: "error.pathTaken", Params: map[string]string{"path": taken.Path}, Err: err}
+		return &command.FailedError{Message: "error.pathTaken", Params: map[string]string{paramPath: taken.Path}, Err: err}
 	}
 	return err
 }

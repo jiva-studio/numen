@@ -341,6 +341,8 @@ func newUnitEnv(person unitPerson) *unitEnv {
 	}
 }
 
+func ignoreWarning(string, error) {}
+
 func TestWatchOfferStopsOnExitConditions(t *testing.T) {
 	t.Parallel()
 	owner := newUnitPerson(t)
@@ -707,7 +709,7 @@ func TestJoin_Watch_RelayFailsInARow_WaitsLongerEachTime(t *testing.T) {
 	failRelayAndStopAtFourthWait(env)
 	mine := &join{id: bytes.Repeat([]byte{8}, idSize), invitation: domainshare.LinkInvitation{ExpiresAt: env.clock.now.Add(time.Hour)}, phase: PhaseConnecting}
 
-	NewJoin(env.deps, env.hub).watch(t.Context(), mine)
+	NewJoin(env.deps, env.hub, ignoreWarning).watch(t.Context(), mine)
 
 	checkWaitsGrow(t, env.clock.waits)
 }

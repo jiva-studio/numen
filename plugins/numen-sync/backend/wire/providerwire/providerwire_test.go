@@ -78,8 +78,8 @@ func TestGetListFailure_ReturnsNoneForACloudOutOfReach(t *testing.T) {
 
 func TestNewDropError_ReturnsNoneForADropThatSucceeded(t *testing.T) {
 	t.Parallel()
-	describe := func(context.Context, string, error) (server.ErrorCode, string) {
-		return server.CodeInternal, "The drop failed."
+	describe := func(context.Context, string, error) *server.APIError {
+		return server.NewAPIError(server.CodeInternal, "The drop failed.")
 	}
 
 	if err := NewDropError(t.Context(), nil, describe); err != nil {
@@ -96,7 +96,9 @@ func TestNewDropError_ReturnsTheCodeFailedOnlyForAFailedPrecondition(t *testing.
 		{server.CodeFailedPrecondition, true},
 		{server.CodeInternal, false},
 	} {
-		describe := func(context.Context, string, error) (server.ErrorCode, string) { return tc.code, "The drop failed." }
+		describe := func(context.Context, string, error) *server.APIError {
+			return server.NewAPIError(tc.code, "The drop failed.")
+		}
 
 		err := NewDropError(t.Context(), errors.New("drop"), describe)
 
@@ -120,6 +122,18 @@ func TestNewError_ReturnsTheCodeOfTheBackendFailure(t *testing.T) {
 	}
 }
 
+func TestNewError_ReturnsTheEnglishSentenceOfAKeyWithItsParams(t *testing.T) {
+	t.Parallel()
+	failure := &server.APIError{
+		Code: server.CodeFailedPrecondition, Message: "error.folderMissing", Params: map[string]string{"name": "Recipes", "path": "/notes/Recipes"},
+	}
+	want := "failed_precondition: The folder of the vault «Recipes» is missing: /notes/Recipes. Remove the vault from the list or restore the folder."
+
+	if err := NewError(failure); err == nil || err.Error() != want {
+		t.Errorf("NewError = %v, want %q", err, want)
+	}
+}
+
 func TestNewError_ReturnsAnErrorOfNoBackendFailureAsItIs(t *testing.T) {
 	t.Parallel()
 	failed := errors.New("the vault is locked")
@@ -131,8 +145,8 @@ func TestNewError_ReturnsAnErrorOfNoBackendFailureAsItIs(t *testing.T) {
 
 func TestNewDropError_ReturnsTheFailureOfAnUnknownCodeWithItsText(t *testing.T) {
 	t.Parallel()
-	describe := func(context.Context, string, error) (server.ErrorCode, string) {
-		return server.CodeInternal, "The drop failed."
+	describe := func(context.Context, string, error) *server.APIError {
+		return server.NewAPIError(server.CodeInternal, "The drop failed.")
 	}
 
 	err := NewDropError(t.Context(), errors.New("drop"), describe)

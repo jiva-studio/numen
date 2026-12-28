@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -74,20 +75,20 @@ func TestReviewMethodsReturnTheCodeOfTheirError(t *testing.T) {
 	}
 
 	for _, one := range []struct {
-		name  string
-		err   error
-		code  server.ErrorCode
-		cause error
+		name    string
+		err     error
+		code    server.ErrorCode
+		message string
 	}{
-		{"an answer without a rating", record(session.Run, api.RatingUnspecified), server.CodeInvalidArgument, flashcards.ErrNoRating},
-		{"an answer on a run that is not open", record("nothing", api.RatingGood), server.CodeNotFound, flashcards.ErrNoRun},
-		{"an undo without an answer", undo(session.Run, ""), server.CodeInvalidArgument, flashcards.ErrNoAnswer},
-		{"an undo on a run that is not open", undo("nothing", answer), server.CodeNotFound, flashcards.ErrNoRun},
-		{"a session over a deck and a preset", start("decks/Words.md", "Sanskrit.md"), server.CodeInvalidArgument, flashcards.ErrBothNamed},
-		{"a session over a preset without decks", start("", "Lonely.md"), server.CodeFailedPrecondition, flashcards.ErrSchedulesNothing},
+		{"an answer without a rating", record(session.Run, api.RatingUnspecified), server.CodeInvalidArgument, flashcards.ErrNoRating.Error()},
+		{"an answer on a run that is not open", record("nothing", api.RatingGood), server.CodeNotFound, flashcards.ErrNoRun.Error()},
+		{"an undo without an answer", undo(session.Run, ""), server.CodeInvalidArgument, flashcards.ErrNoAnswer.Error()},
+		{"an undo on a run that is not open", undo("nothing", answer), server.CodeNotFound, flashcards.ErrNoRun.Error()},
+		{"a session over a deck and a preset", start("decks/Words.md", "Sanskrit.md"), server.CodeInvalidArgument, flashcards.ErrBothNamed.Error()},
+		{"a session over a preset without decks", start("", "Lonely.md"), server.CodeFailedPrecondition, "error.noScheduledDeck"},
 	} {
-		if codeOf(one.err) != one.code || !hasCause(one.err, one.cause) {
-			t.Errorf("%s returned %v, want %s with %q", one.name, one.err, one.code, one.cause)
+		if codeOf(one.err) != one.code || !strings.Contains(one.err.Error(), one.message) {
+			t.Errorf("%s returned %v, want %s with %q", one.name, one.err, one.code, one.message)
 		}
 	}
 }

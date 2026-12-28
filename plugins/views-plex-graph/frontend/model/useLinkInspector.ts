@@ -17,6 +17,17 @@ const isConnected = (view: PlexView, first: string, second: string): boolean =>
       (one.first === second && one.second === first),
   ) ?? false
 
+const isConnectionDrawn = (view: PlexView, focus: string, connection: NoteConnection): boolean => {
+  if (view.here.value !== focus) return false
+  const drawn = view.noteGraph.value?.noteConnections ?? []
+  return drawn.some(
+    (one) =>
+      one.first === connection.first &&
+      one.second === connection.second &&
+      areConnectionsEqual(one, connection),
+  )
+}
+
 export function useLinkInspector(
   view: PlexView,
   options: {
@@ -28,6 +39,7 @@ export function useLinkInspector(
   const { editor, showMessage } = options
   const linkInspector = ref<LinkInspectorRequest | null>(null)
   let lastClick = 0
+  let openedFocus = ''
 
   const openLinkInspector = async (pair: string, position: { x: number; y: number }) => {
     const click = ++lastClick
@@ -44,6 +56,7 @@ export function useLinkInspector(
       showMessage(getRelationErrorWords(read.error))
       return
     }
+    openedFocus = view.here.value
     linkInspector.value = {
       nodeA: { id: idA, title: getName(pathA), path: pathA },
       nodeB: { id: idB, title: getName(pathB), path: pathB },
@@ -54,6 +67,12 @@ export function useLinkInspector(
 
   const dismissLinkInspector = () => {
     linkInspector.value = null
+  }
+
+  /** Closes the inspector once the picture no longer draws what it was opened on. */
+  const dismissOutdatedLinkInspector = () => {
+    const open = linkInspector.value
+    if (open && !isConnectionDrawn(view, openedFocus, open.connection)) dismissLinkInspector()
   }
 
   /** Shows the notes again once the vault changed, and closes the inspector where the change landed. */
@@ -98,6 +117,7 @@ export function useLinkInspector(
     linkInspector,
     openLinkInspector,
     dismissLinkInspector,
+    dismissOutdatedLinkInspector,
     saveLinkInspector,
     removeLinkInspector,
   }

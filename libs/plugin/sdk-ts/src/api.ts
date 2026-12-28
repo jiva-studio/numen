@@ -10,11 +10,24 @@ import { asFailure, asValue, type Result } from '@numen/result'
 import { parseEvents } from './stream'
 import { BUSY_RETRY_DELAY_MS, MAX_BUSY_RETRIES } from './busy'
 
-/** Why a method failed: a code such as `not_found` and the text the backend gave. */
+/**
+ * Why a method failed: a code such as `not_found` and the message of the backend, which is a key of
+ * the plugin's locale files with the values of its placeholders, or a text shown as it is.
+ */
 export interface ApiError {
   readonly code: string
   readonly message: string
+  readonly params?: Readonly<Record<string, string>>
 }
+
+/** Creates what gives the sentence of a failed method: a message that is a key of the locale file is translated, another is returned as it is. */
+export const createErrorText =
+  <Key extends string>(
+    t: (key: Key, params?: Record<string, string>) => string,
+    english: Readonly<Record<Key, string>>,
+  ) =>
+  (error: Pick<ApiError, 'message' | 'params'>): string =>
+    Object.hasOwn(english, error.message) ? t(error.message as Key, error.params) : error.message
 
 /** The code of a failure that never reached the method: the network or the host answered. */
 export const UNAVAILABLE = 'unavailable'
@@ -83,10 +96,13 @@ const createUnavailableError = (error: unknown): ApiError => ({
 const getStreamFailure = (error: unknown, signal?: AbortSignal): ApiError | null =>
   signal?.aborted ? null : createUnavailableError(error)
 
+const createApiError = (code: string, message: string, params: ApiError['params']): ApiError =>
+  params ? { code, message, params } : { code, message }
+
 const parseErrorEvent = (data: string): ApiError => {
   const failure = JSON.parse(data) as Partial<ApiError> | null
   if (failure && typeof failure.code === 'string' && typeof failure.message === 'string') {
-    return { code: failure.code, message: failure.message }
+    return createApiError(failure.code, failure.message, failure.params)
   }
   return { code: UNAVAILABLE, message: 'Invalid error event' }
 }
@@ -100,7 +116,7 @@ const readFailure = async (response: Response): Promise<ApiError> => {
   try {
     const body = (await response.json()) as Partial<ApiError> | null
     if (body && typeof body.code === 'string' && typeof body.message === 'string') {
-      return { code: body.code, message: body.message }
+      return createApiError(body.code, body.message, body.params)
     }
   } catch {
     return createStatusError(response.status)
