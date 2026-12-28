@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { IntlMessageFormat } from "intl-messageformat";
 import { listManifestTextKeys } from "../../../../../libs/core/client/src/manifestTextKeys.ts";
+import { addSharingEntries } from "../../../../shared/manifests.mjs";
 import { REPO_ROOT, failOnFindings, listTrackedFiles, requireMatches } from "../../../lib/graph.mjs";
 
 const LOCALE_FILE = /(^|\/)locales\/[^/]+\.json$/;
@@ -37,9 +38,20 @@ function getManifestFile(file) {
   return folder === CORE_LOCALES ? CORE_SETTINGS : path.posix.join(path.posix.dirname(folder), "manifest.json");
 }
 
+const getSharingFile = (manifestFile) => path.posix.join(path.posix.dirname(manifestFile), "sharing.json");
+
+/** The manifest of the locales folder of `file` with the entries a build with folder sharing adds to it. */
+function getManifest(documents, file) {
+  const manifestFile = getManifestFile(file);
+  const manifest = documents.get(manifestFile) ?? {};
+  const sharing = documents.get(getSharingFile(manifestFile));
+  return sharing === undefined ? manifest : addSharingEntries(manifest, sharing);
+}
+
 /**
  * The texts of the locales folders among `files` that are not valid ICU or differ from the `en.json` beside them in keys
- * or parameters. A `manifest.` key is judged against the `manifest.json` beside the folder, for the core against its settings.
+ * or parameters. A `manifest.` key is judged against the `manifest.json` and the `sharing.json` beside the folder, for the
+ * core against its settings.
  */
 export function findLocaleFaults(files) {
   const documents = new Map(files.map(({ file, text }) => [file, JSON.parse(text)]));
@@ -47,7 +59,7 @@ export function findLocaleFaults(files) {
   for (const [file, texts] of documents) {
     if (!LOCALE_FILE.test(file)) continue;
     const english = documents.get(path.posix.join(path.posix.dirname(file), "en.json")) ?? {};
-    const manifestKeys = new Set(listManifestTextKeys(documents.get(getManifestFile(file)) ?? {}));
+    const manifestKeys = new Set(listManifestTextKeys(getManifest(documents, file)));
     const translated = Object.keys(texts).filter((key) => key.startsWith(MANIFEST_KEY));
     const required = translated.length === 0 ? [] : [...manifestKeys].filter((key) => key !== "manifest.name");
     for (const key of new Set([...Object.keys(english), ...required, ...Object.keys(texts)])) {
@@ -66,7 +78,7 @@ export function findLocaleFaults(files) {
 export function verifyLocalesMatchEnglish() {
   const tracked = listTrackedFiles();
   const locales = tracked.filter((file) => LOCALE_FILE.test(file));
-  const manifests = new Set(locales.map(getManifestFile));
+  const manifests = new Set(locales.map(getManifestFile).flatMap((file) => [file, getSharingFile(file)]));
   const files = [...locales, ...tracked.filter((file) => manifests.has(file))].map((file) => ({
     file,
     text: fs.readFileSync(path.join(REPO_ROOT, file), "utf8"),
