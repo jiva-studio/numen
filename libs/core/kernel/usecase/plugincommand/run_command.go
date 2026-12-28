@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -30,10 +31,15 @@ func NewRunCommand(list List, run Runner, versions VersionItems) RunCommand {
 }
 
 // Execute runs the call over the vault. A call that is not a command, matches none, or names a version
-// the file does not offer is plugin.ErrUnknownCommand or plugin.ErrBadArguments, and nothing is run.
+// the file does not offer is plugin.ErrUnknownCommand or plugin.ErrBadArguments, and nothing is run. A
+// shared command with no plugin runs in the first plugin that can start it: those whose condition holds first, then
+// those whose condition holds but for the settings.
 func (u RunCommand) Execute(ctx context.Context, v domain.Vault, call plugin.CommandCall) (plugin.CommandResult, error) {
 	if isDeleteText(call.PluginID, call.Command) {
 		return plugin.CommandResult{}, u.deleteVersion(ctx, v, call)
+	}
+	if call.PluginID == "" && manifest.IsSharedCommand(call.Command) {
+		return u.runAnyHandler(ctx, v, call)
 	}
 	entry, found := findEntry(u.list, call.PluginID, call.Command)
 	switch {

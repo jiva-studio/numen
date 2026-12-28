@@ -1,5 +1,7 @@
 package plugin
 
+import "github.com/jiva-studio/numen/libs/shared/note/domain"
+
 // Parts is what one plugin has and whether the host runs it.
 type Parts struct {
 	HasBackend          bool
@@ -41,3 +43,17 @@ type CommandFailedError struct {
 func (e *CommandFailedError) Error() string {
 	return e.Message
 }
+
+// CommandUnavailableError is a command its plugin answered as one it cannot start now, with the message of the
+// plugin. It is domain.ErrUnavailable.
+type CommandUnavailableError struct {
+	Message string
+}
+
+// Error returns the plugin's message.
+func (e *CommandUnavailableError) Error() string {
+	return e.Message
+}
+
+// Is reports whether the target is domain.ErrUnavailable.
+func (e *CommandUnavailableError) Is(target error) bool { return target == domain.ErrUnavailable }

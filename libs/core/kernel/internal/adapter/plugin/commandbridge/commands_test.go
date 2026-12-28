@@ -211,3 +211,17 @@ func TestRunCommandSendsThePathsOfATrigger(t *testing.T) {
 		t.Errorf("the plugin received the paths %v", got)
 	}
 }
+
+func TestRunCommand_ACommandThePluginCannotStartIsUnavailableWithItsMessage(t *testing.T) {
+	plugin := &commandPlugin{reply: &v1.RunCommandResponse{Error: v1.ErrorCode_ERROR_CODE_UNAVAILABLE, Message: "the model is not there"}}
+	host := &commandHost{
+		plugins:   []catalogmanifest.DiscoveredPlugin{declaring("md.numen.a", "make")},
+		endpoints: map[string]transport.Endpoint{"md.numen.a": serveCommandPlugin(t, plugin)},
+	}
+
+	_, err := Open(host).RunCommand(t.Context(), plugindomain.CommandCall{PluginID: "md.numen.a", Command: "make"})
+
+	if !errors.Is(err, domain.ErrUnavailable) || err.Error() != "the model is not there" {
+		t.Errorf("the command answered %v, want it unavailable with the message of the plugin", err)
+	}
+}

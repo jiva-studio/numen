@@ -66,11 +66,12 @@ func (h *Handler) ListCommands(
 }
 
 // RunPluginCommand runs one of them. A call that is not a command, matches none, fails, or is routed to no
-// plugin is answered with an error code and a user-readable message. A call that names no plugin matches none.
+// plugin is answered with an error code and a user-readable message. A shared command that names no plugin runs in
+// the plugin that handles the file; any other call that names none matches none.
 func (h *Handler) RunPluginCommand(
 	ctx context.Context, r *connect.Request[v1.RunPluginCommandRequest],
 ) (*connect.Response[v1.RunPluginCommandResponse], error) {
-	if r.Msg.GetPluginId() == "" {
+	if r.Msg.GetPluginId() == "" && !manifest.IsSharedCommand(r.Msg.GetCommand()) {
 		return connect.NewResponse(&v1.RunPluginCommandResponse{
 			Error: v1.ErrorCode_ERROR_CODE_NOT_FOUND, Message: errNoPlugin.Error(),
 		}), nil

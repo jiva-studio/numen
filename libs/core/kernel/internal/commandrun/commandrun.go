@@ -31,7 +31,8 @@ type Commands interface {
 // Runs runs a command in the backend of its plugin.
 type Runs interface {
 	// RunCommand runs the command in the backend of its plugin. A plugin that cannot be started or
-	// reached is an *UnavailableError, and a command that ran and failed a *CommandFailedError.
+	// reached is an *UnavailableError, a command the plugin cannot start now a
+	// *CommandUnavailableError, and a command that ran and failed a *CommandFailedError.
 	RunCommand(ctx context.Context, call plugin.CommandCall) (plugin.CommandResult, error)
 }
 
@@ -61,6 +62,13 @@ func New(commands Commands, runs Runs, types ContentTypes, open OpenReader, conf
 		run.config = givenConfig{config}
 	}
 	return run
+}
+
+// WithoutConfig returns the runner with every condition over config undecided, so that a command is checked by the
+// rest of its condition alone.
+func (u Runner) WithoutConfig() Runner {
+	u.config = noConfig{}
+	return u
 }
 
 // HasItems reports whether the command offers items, or its condition cannot be parsed.
