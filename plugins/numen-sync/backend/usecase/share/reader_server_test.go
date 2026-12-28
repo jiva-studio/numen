@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
@@ -125,8 +126,9 @@ func TestRemoveReader_RemovesAHundredReadersOneByOneWithEntriesOfOneSize(t *test
 
 	for i := range readers {
 		o.removeReader(t, invitations[i].Fingerprint)
-		if _, err := readers[i].follow(t, invitations[i]); !isEnded(err) {
-			t.Errorf("log of removed reader %d: error = %v, want EndedError", i, err)
+		position, err := readers[i].follow(t, invitations[i])
+		if _, isOpened := position.Keys.Get(o.readRoot(t).Epoch); err != nil || !position.IsEnded || isOpened {
+			t.Errorf("removed reader %d: ended = %v, opens the new key = %v, error = %v, want the end and no key", i, position.IsEnded, isOpened, err)
 		}
 		if i+1 < len(readers) {
 			readers[i+1].checkKeys(t, fmt.Sprintf("reader %d after %d removals", i+1, i+1), invitations[i+1], o.readRoot(t))
@@ -140,11 +142,6 @@ func TestRemoveReader_RemovesAHundredReadersOneByOneWithEntriesOfOneSize(t *test
 			t.Errorf("%d entries of kind %d whose owner bodies differ by %d bytes and whole sizes by %d, want %d of one size", count, kind, ownerBody, counted, manyReaders)
 		}
 	}
-}
-
-func isEnded(err error) bool {
-	_, hasEnded := errors.AsType[domainshare.EndedError](err)
-	return hasEnded
 }
 
 func TestAddReader_AReaderAddedAfterThreeHundredRemovalsOpensTheKeyOfEveryEpoch(t *testing.T) {
@@ -237,4 +234,32 @@ func TestRotateDueKey_RotatesAfterAReaderRevokedADeviceAndTheRevokedDeviceCannot
 	if _, err := domainshare.OpenSeal(t.Context(), phone.OpenBox, root.ID, anna.getRoot(t), page.Seal.Epoch, page.Seal.Sealed); err == nil {
 		t.Error("the keys of the revoked phone open the seal of the rotated key")
 	}
+}
+
+func TestAddReader_AddsAReaderToTheShareOfADeviceRevokedWithItsBoundary(t *testing.T) {
+	o := newOwner(t)
+	laptop, isDevice := o.c.Identity.(*stacktest.Device)
+	if !isDevice {
+		t.Fatalf("identity = %T, want a device", o.c.Identity)
+	}
+	phone := laptop.AddDevice(t)
+	c := stacktest.NewSession(o.c.Server, o.c.Clock, phone)
+	if err := c.SignIn(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	second := newOwnerOf(t, c, o.vault)
+	entries, root := c.ReadCatalog(t), second.readRoot(t)
+	head := entries[len(entries)-1]
+	revoked := phone.RevokeDevice(t, laptop,
+		identity.LogPosition{Log: syncprotocol.GetCatalogLogID(), Version: head.GetVersion(), Hash: syncprotocol.GetCatalogEntryID(head)},
+		identity.LogPosition{Log: trust.GetShareLogID(root.ID), Version: root.Version, Hash: root.HeadID})
+	if _, err := c.AppendChain(t.Context(), revoked.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	phone.AdoptChain(t, revoked)
+	anna := o.newReader(t)
+
+	invitation := second.addReader(t, anna, "Anna")
+
+	anna.checkKeys(t, "Anna", invitation, second.readRoot(t))
 }
