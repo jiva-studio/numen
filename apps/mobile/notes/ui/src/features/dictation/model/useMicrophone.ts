@@ -1,6 +1,7 @@
 import type { PluginListenerHandle } from '@capacitor/core'
 import { ref, watch, type Ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
+import { t } from '@/shared/lib/t'
 import type { DictationApi } from '../api/dictation'
 
 type GetApi = () => DictationApi | undefined
@@ -44,8 +45,8 @@ export function useMicrophone(
   const level = ref(0)
 
   watchEvents(getApi, (api) =>
-    api.watchMicrophone(({ sourceId, message }) => {
-      if (sourceId === getSourceId()) onError(message)
+    api.watchMicrophone(({ sourceId }) => {
+      if (sourceId === getSourceId()) onError(t('dictation.microphoneFailed'))
     }),
   )
   watchEvents(getApi, (api) =>
