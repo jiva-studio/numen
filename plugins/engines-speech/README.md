@@ -14,7 +14,7 @@ The plugin runs while **Speech recognition** in the settings is set to **On this
 
 ## Models
 
-The models are those of [TinyASR](https://github.com/dkaraush/tinyasr). The model of your language, about 40 MB, is downloaded when it is first needed. Numen Compute recognizes the speech instead while the model is downloading, for a language that has no model, and for a recording this plugin cannot read.
+The models are those of [TinyASR](https://github.com/dkaraush/tinyasr). The model of your language, about 40 MB, is downloaded when it is first needed. Another plugin that recognizes speech, where there is one, does it instead while the model is downloading, for a language that has no model, and for a recording this plugin cannot read.
 
 A transcription goes on from where it stopped when the application is closed in the middle of it. It waits while you dictate.
 

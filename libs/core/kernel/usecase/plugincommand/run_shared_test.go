@@ -18,8 +18,8 @@ const (
 	createText = "app:file.createText"
 )
 
-// speechPlugins are two plugins that transcribe a recording: the near one reads MP3 while it is chosen, the far one
-// every recording while it is chosen and any recording but an MP3 at all times. failures are the answers of the runs.
+// speechPlugins are two plugins that transcribe a recording: the near one reads MP3, the far one every recording.
+// failures are the answers of the runs.
 type speechPlugins struct {
 	declaredCommands
 	chosen   string
@@ -28,11 +28,8 @@ type speechPlugins struct {
 
 func (p *speechPlugins) ListHandlers() []plugin.CommandEntry {
 	return []plugin.CommandEntry{
-		{PluginID: farEars, Command: manifest.Command{
-			ID: createText, Title: "Transcribe",
-			When: "target.contentType.startsWith('audio/') && (config.app.speech.provider == '" + farEars + "' || target.contentType != 'audio/mpeg')",
-		}},
-		{PluginID: nearEars, Command: manifest.Command{ID: createText, Title: "Transcribe", When: "target.contentType == 'audio/mpeg' && config.app.speech.provider == '" + nearEars + "'"}},
+		{PluginID: farEars, Contracts: []string{"speech"}, Command: manifest.Command{ID: createText, Title: "Transcribe", When: "target.contentType.startsWith('audio/')"}},
+		{PluginID: nearEars, Contracts: []string{"speech"}, Command: manifest.Command{ID: createText, Title: "Transcribe", When: "target.contentType == 'audio/mpeg'"}},
 	}
 }
 
@@ -154,5 +151,36 @@ func TestAFileNoPluginHandlesRunsNothing(t *testing.T) {
 
 	if !errors.Is(err, plugin.ErrBadArguments) || len(ran) != 0 {
 		t.Errorf("%v ran and answered %v, want nothing run", ran, err)
+	}
+}
+
+func TestFindHandlerPicksTheChosenProviderAndTheOtherWhereItDoesNotHandleTheFile(t *testing.T) {
+	for _, one := range []struct{ chosen, path, want string }{
+		{nearEars, "talks/a.mp3", nearEars},
+		{farEars, "talks/a.mp3", farEars},
+		{nearEars, "talks/a.wav", farEars},
+	} {
+		plugins, conditions := &speechPlugins{chosen: one.chosen}, when.NewConditions()
+		run := plugincommand.NewRunner(plugins, plugins, getTypes(), nil, plugins, conditions)
+		handlers := plugincommand.NewList(plugins, nil, conditions).ListSharedHandlers(createText)
+
+		got, err := plugincommand.FindHandler(t.Context(), run, getVault(), handlers, "", one.path)
+
+		if err != nil || got.PluginID != one.want {
+			t.Errorf("with %s chosen %s is handled by %q (%v), want %s", one.chosen, one.path, got.PluginID, err, one.want)
+		}
+	}
+}
+
+func TestSeveralHandlersRemainWhereNoneIsChosen(t *testing.T) {
+	plugins, conditions := &speechPlugins{}, when.NewConditions()
+	run := plugincommand.NewRunner(plugins, plugins, getTypes(), nil, plugins, conditions)
+	handlers := plugincommand.NewList(plugins, nil, conditions).ListSharedHandlers(createText)
+
+	_, err := plugincommand.FindHandler(t.Context(), run, getVault(), handlers, "", "talks/a.mp3")
+
+	var several *plugincommand.SeveralHandlersError
+	if !errors.As(err, &several) || len(several.PluginIDs) != 2 {
+		t.Errorf("got %v, want both plugins", err)
 	}
 }

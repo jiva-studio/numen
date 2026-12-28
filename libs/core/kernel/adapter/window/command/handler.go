@@ -251,6 +251,7 @@ func (h *Handler) ListContributions(
 			Handler:          &v1.ManifestHandler{Command: one.Command.ID, Title: one.Command.Title, When: one.Command.When},
 			HasItems:         one.HasItems,
 			CanListFileItems: one.CanListFileItems,
+			Contracts:        one.Contracts,
 		})
 	}
 	return connect.NewResponse(&v1.ListContributionsResponse{

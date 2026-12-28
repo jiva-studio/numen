@@ -60,6 +60,7 @@ export interface HandlerDeclaration {
   readonly when?: string
   readonly hasItems: boolean
   readonly canListFileItems?: boolean
+  readonly contracts?: readonly string[]
   readonly pluginName?: string
 }
 

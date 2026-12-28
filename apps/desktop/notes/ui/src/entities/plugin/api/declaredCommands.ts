@@ -174,6 +174,7 @@ const readHandler = ({
   handler,
   hasItems,
   canListFileItems,
+  contracts,
 }: PluginHandler): HandlerDeclaration => ({
   pluginId,
   command: handler?.command ?? '',
@@ -181,6 +182,7 @@ const readHandler = ({
   ...(handler?.when ? { when: handler.when } : {}),
   hasItems,
   ...(canListFileItems ? { canListFileItems: true } : {}),
+  ...(contracts.length > 0 ? { contracts } : {}),
 })
 
 const readKeybinding = ({ pluginId, keybinding }: PluginKeybinding): DeclaredKeybinding => ({

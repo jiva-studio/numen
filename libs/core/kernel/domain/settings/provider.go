@@ -13,7 +13,7 @@ type ProviderSettings map[string]map[string]any
 // GetProvider returns the id of the plugin chosen for the operation, empty where the application has no choice for its
 // contract.
 func (s ProviderSettings) GetProvider(operation string) string {
-	if provider, isText := s[getContract(operation)][ProviderName].(string); isText {
+	if provider, isText := s[GetContract(operation)][ProviderName].(string); isText {
 		return provider
 	}
 	return ""
@@ -24,7 +24,7 @@ func (s ProviderSettings) GetProvider(operation string) string {
 func (s ProviderSettings) GetPluginValues(operations []string) map[string]any {
 	values := map[string]any{}
 	for _, operation := range operations {
-		contract := getContract(operation)
+		contract := GetContract(operation)
 		for name, value := range s[contract] {
 			values[strings.Join([]string{AppOwner, contract, name}, ".")] = value
 		}
@@ -32,7 +32,8 @@ func (s ProviderSettings) GetPluginValues(operations []string) map[string]any {
 	return values
 }
 
-func getContract(operation string) string {
+// GetContract returns the part of the name of the operation before the first dot.
+func GetContract(operation string) string {
 	contract, _, _ := strings.Cut(operation, ".")
 	return contract
 }

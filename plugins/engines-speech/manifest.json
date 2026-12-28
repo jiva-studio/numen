@@ -45,7 +45,7 @@
       {
         "command": "app:file.createText",
         "title": "Transcribe",
-        "when": "target.contentType in ['audio/vnd.wave', 'audio/mpeg', 'audio/flac', 'audio/mp4'] && config.app.speech.provider == 'md.numen.engines.speech'"
+        "when": "target.contentType in ['audio/vnd.wave', 'audio/mpeg', 'audio/flac', 'audio/mp4']"
       }
     ],
     "operations": [

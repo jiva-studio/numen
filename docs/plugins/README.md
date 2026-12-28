@@ -489,7 +489,9 @@ A shared command is a command of the application that does nothing by itself: pl
 
 A plugin handles one in `contributes.handlers` with `{ "command", "title", "when"? }`: the full id of the shared command, what a person reads the handler as, and the condition over which targets it handles it. Its code registers the handler under the full id of the command: the frontend with `register.addCommand({ id: 'app:file.createText', handler, listItems? })`, the backend by adding a run under that id to its `command.Registry`. A handler the frontend registers runs there; any other runs in the backend. The manifest check rejects a handler of a command that is not shared, a command handled twice in one manifest, a handler without a title, a `when` that does not compile, and handlers of a plugin with neither a frontend nor a backend.
 
-A run through `RunPluginCommand` that names no plugin, as the phone runs `app:file.createText`, takes the backend handlers whose condition holds over the file in turn, and after them those whose condition fails only on a setting. A handler that cannot start, such as one whose model is not there, returns `command.ErrUnavailable`, and the next one runs.
+A run through `RunPluginCommand` that names no plugin, as the phone runs `app:file.createText`, takes the backend handlers whose condition holds over the file in turn. A handler that cannot start, such as one whose model is not there, returns `command.ErrUnavailable`, and the next one runs.
+
+A condition of a handler names only what the plugin itself handles, never another plugin. The core chooses between the plugins: where several that serve the same contract, such as `speech`, handle the file, the one chosen in the setting `<contract>.provider` of the application is offered and runs first. Where it does not handle the file, the others are offered.
 
 ```json
 "contributes": {

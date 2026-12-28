@@ -3,11 +3,14 @@
 package pluginmanifest
 
 import (
+	"slices"
+
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
 // PluginLookup finds the installed plugin by ID.
@@ -146,6 +149,7 @@ func (m Manifests) ListHandlers() []plugindomain.CommandEntry {
 		if !isEnabled {
 			continue
 		}
+		contracts := listContracts(plugin.Manifest)
 		for _, handler := range plugin.Manifest.Contributes.Handlers {
 			found = append(found, plugindomain.CommandEntry{
 				PluginID: plugin.Manifest.ID, PluginName: plugin.Manifest.Name,
@@ -153,10 +157,23 @@ func (m Manifests) ListHandlers() []plugindomain.CommandEntry {
 					ID: handler.Command, Title: handler.Title, When: handler.When,
 					Arguments: manifest.GetSharedCommandArguments(handler.Command),
 				},
+				Contracts: contracts,
 			})
 		}
 	}
 	return found
+}
+
+func listContracts(declared manifest.Manifest) []string {
+	var contracts []string
+	for _, one := range declared.Contributes.ConnectionTypes {
+		for _, operation := range one.Operations {
+			if contract := settingsdomain.GetContract(operation); !slices.Contains(contracts, contract) {
+				contracts = append(contracts, contract)
+			}
+		}
+	}
+	return contracts
 }
 
 // ListTriggers lists the triggers the manifests of the enabled plugins declare, leaving out those of a

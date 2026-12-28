@@ -6,40 +6,33 @@ import (
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/commandrun"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 func (u RunCommand) runAnyHandler(ctx context.Context, v domain.Vault, call plugin.CommandCall) (plugin.CommandResult, error) {
-	return u.runHandlers(ctx, v, call, map[string]bool{}, nil)
+	return u.runHandlers(ctx, v, call, nil)
 }
 
 func (u RunCommand) runOtherHandlers(ctx context.Context, v domain.Vault, call plugin.CommandCall, unavailable error) (plugin.CommandResult, error) {
-	tried := map[string]bool{call.PluginID: true}
 	// An item of the named plugin means nothing to the others.
 	call.ItemID = ""
-	return u.runHandlers(ctx, v, call, tried, unavailable)
+	return u.runHandlers(ctx, v, call, unavailable)
 }
 
-func (u RunCommand) runHandlers(
-	ctx context.Context, v domain.Vault, call plugin.CommandCall, tried map[string]bool, unavailable error,
-) (plugin.CommandResult, error) {
-	// The settings choose the handlers that go first; the others run where none of those can start.
-	for _, run := range []commandrun.Runner{u.run.Runner, u.run.WithoutConfig()} {
-		for _, one := range u.list.ListSharedHandlers(call.Command) {
-			if tried[one.PluginID] || !run.IsAvailable(ctx, v, one, call.Path) {
-				continue
-			}
-			tried[one.PluginID] = true
-			attempt := call
-			attempt.PluginID = one.PluginID
-			result, err := run.Run(ctx, v, attempt)
-			if !errors.Is(err, domain.ErrUnavailable) {
-				return result, err
-			}
-			if unavailable == nil {
-				unavailable = err
-			}
+func (u RunCommand) runHandlers(ctx context.Context, v domain.Vault, call plugin.CommandCall, unavailable error) (plugin.CommandResult, error) {
+	available := listAvailable(ctx, u.run, v, u.list.ListSharedHandlers(call.Command), call.Path)
+	for _, one := range putChosenFirst(u.run, available) {
+		if one.PluginID == call.PluginID {
+			continue
+		}
+		attempt := call
+		attempt.PluginID = one.PluginID
+		result, err := u.run.Run(ctx, v, attempt)
+		if !errors.Is(err, domain.ErrUnavailable) {
+			return result, err
+		}
+		if unavailable == nil {
+			unavailable = err
 		}
 	}
 	if unavailable != nil {

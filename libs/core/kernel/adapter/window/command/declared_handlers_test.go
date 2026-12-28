@@ -1,6 +1,7 @@
 package command_test
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -17,7 +18,7 @@ type handlingPlugins struct{ declaredByTwoPlugins }
 
 func (handlingPlugins) ListHandlers() []plugin.CommandEntry {
 	return []plugin.CommandEntry{
-		{PluginID: "org.example.scans", Command: manifest.Command{ID: "app:file.createText", Title: "Read the scan", When: "target.isFile"}},
+		{PluginID: "org.example.scans", Contracts: []string{"speech"}, Command: manifest.Command{ID: "app:file.createText", Title: "Read the scan", When: "target.isFile"}},
 		{PluginID: "org.example.readings", Command: manifest.Command{ID: "app:file.createText", Title: "Download the reading", When: "version.kind == 'reading'"}},
 		{PluginID: "org.example.crash", Command: manifest.Command{ID: "app:file.createText", Title: "Crash"}},
 	}
@@ -45,6 +46,9 @@ func TestListContributions_ListsTheHandlersOfThePluginsTheHostRuns(t *testing.T)
 	if got[0].GetPluginId() != "org.example.scans" || got[0].GetHandler().GetCommand() != "app:file.createText" ||
 		got[0].GetHandler().GetTitle() != "Read the scan" || got[0].GetHandler().GetWhen() != "target.isFile" || got[0].GetHasItems() {
 		t.Errorf("the first handler came out as %v", got[0])
+	}
+	if !slices.Equal(got[0].GetContracts(), []string{"speech"}) {
+		t.Errorf("the first handler serves %v, want speech", got[0].GetContracts())
 	}
 	if !got[1].GetHasItems() {
 		t.Errorf("the handler over versions came out as %v", got[1])

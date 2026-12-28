@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
 // Commands is what the manifests of the enabled plugins declare.
@@ -64,11 +65,12 @@ func New(commands Commands, runs Runs, types ContentTypes, open OpenReader, conf
 	return run
 }
 
-// WithoutConfig returns the runner with every condition over config undecided, so that a command is checked by the
-// rest of its condition alone.
-func (u Runner) WithoutConfig() Runner {
-	u.config = noConfig{}
-	return u
+// GetProvider returns the id of the plugin the person chose for the contract, empty where the settings hold no choice.
+func (u Runner) GetProvider(contract string) string {
+	app, _ := u.config.getConfig()[settingsdomain.AppOwner].(map[string]any)
+	section, _ := app[contract].(map[string]any)
+	provider, _ := section[settingsdomain.ProviderName].(string)
+	return provider
 }
 
 // HasItems reports whether the command offers items, or its condition cannot be parsed.
@@ -219,6 +221,7 @@ func (noNotes) addNote(_ context.Context, _ domain.Vault, target plugin.TargetVa
 // targetConfig adds the config variable to the values a condition reads.
 type targetConfig interface {
 	addConfig(values plugin.TargetValues) plugin.TargetValues
+	getConfig() map[string]any
 }
 
 type givenConfig struct{ config Config }
@@ -227,7 +230,11 @@ func (c givenConfig) addConfig(values plugin.TargetValues) plugin.TargetValues {
 	return values.WithConfig(c.config.GetWhenConfig())
 }
 
+func (c givenConfig) getConfig() map[string]any { return c.config.GetWhenConfig() }
+
 // noConfig leaves a condition over config undecided.
 type noConfig struct{}
 
 func (noConfig) addConfig(values plugin.TargetValues) plugin.TargetValues { return values }
+
+func (noConfig) getConfig() map[string]any { return nil }

@@ -33,7 +33,7 @@
       {
         "command": "app:file.createText",
         "title": "Transcribe with Numen Compute",
-        "when": "target.contentType.startsWith('audio/') && (config.app.speech.provider == 'md.numen.compute' || (target.contentType != 'audio/vnd.wave' && target.contentType != 'audio/mpeg' && target.contentType != 'audio/flac' && target.contentType != 'audio/mp4'))"
+        "when": "target.contentType.startsWith('audio/')"
       }
     ],
     "operations": [
