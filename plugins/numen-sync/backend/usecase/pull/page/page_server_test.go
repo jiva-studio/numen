@@ -90,3 +90,28 @@ func TestGetPage_NamesTheRestoreEpochOnThePageAfterARestore(t *testing.T) {
 		t.Errorf("second page = %+v, want the plan", second)
 	}
 }
+
+func TestGetPage_ReturnsALowerHeadAndNoEpochAfterARollBackNobodyAnnounced(t *testing.T) {
+	own := ownstacktest.Get(t)
+	p := newVaultPages(t)
+	p.session.CommitNote(t, p.vault, "Shopping list.md", "milk")
+	held := p.read(t, 0, 0)
+	snapshot := own.CreateSnapshot(t)
+	p.session.CommitNote(t, p.vault, "Plan.md", "tea")
+	p.session.CommitNote(t, p.vault, "Recipes.md", "soup")
+	before := p.read(t, held.NextSeq, 0)
+	own.RollBack(t, snapshot)
+	food := p.session.CommitNote(t, p.vault, "Food.md", "eggs")
+
+	after := p.read(t, held.NextSeq, 0)
+
+	if after.HeadSeq >= before.HeadSeq || after.HeadSeq <= held.HeadSeq {
+		t.Errorf("head after the roll back = %d, want it below %d and above %d", after.HeadSeq, before.HeadSeq, held.HeadSeq)
+	}
+	if after.IsReset || len(after.RestoreEpochID) != 0 {
+		t.Errorf("page after the roll back = %+v, want no reset and no restore epoch", after)
+	}
+	if len(after.Changes) != 1 || !bytes.Equal(after.Changes[0].GetFileID(), food.FileID) {
+		t.Errorf("changes after the roll back = %+v, want only the food", after.Changes)
+	}
+}
