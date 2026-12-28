@@ -150,7 +150,7 @@ export class DevicesDriver {
     // The rows are read at once: a removed device loses its fingerprint and then its row between two reads.
     const all = await rows.evaluateAll((elements) =>
       elements.map((row) => ({
-        text: row.textContent ?? '',
+        text: row.textContent,
         label: row.querySelector('[role="group"]')?.getAttribute('aria-label') ?? '',
       })),
     )
