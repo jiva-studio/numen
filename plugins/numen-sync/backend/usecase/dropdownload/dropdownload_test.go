@@ -15,6 +15,8 @@ import (
 
 const phone domain.VaultID = "Phone"
 
+const guidePath = "Books/Guide.pdf"
+
 type eviction struct{ path, hash string }
 
 // stubVault is the host, the listed files and the records of one vault. It has no way to write a record.
