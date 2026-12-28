@@ -132,11 +132,13 @@ func (f *File) resetApp(declared manifest.Setting) {
 	case keyMode:
 		f.Appearance.Mode = declaration.getString(keyMode)
 	case keyLanguage:
-		f.Appearance.Language = declaration.getString(keyLanguage)
+		f.Texts.set(keyLanguage, declaration.getString(keyLanguage))
 	case keyInterfaceScale:
 		f.Appearance.InterfaceScale = declaration.getNumber(keyInterfaceScale)
 	case keyTextScale:
 		f.Appearance.TextScale = declaration.getNumber(keyTextScale)
+	case keySyncNaming:
+		f.Titles = declaration.createTitles()
 	case keyProfile:
 		f.Performance.Profile = declaration.getString(keyProfile)
 	case keyDevice:

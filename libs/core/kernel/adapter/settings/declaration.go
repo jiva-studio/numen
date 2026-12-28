@@ -25,6 +25,7 @@ const (
 	keyLanguage              = "appearance.language"
 	keyInterfaceScale        = "appearance.interfaceScale"
 	keyTextScale             = "appearance.textScale"
+	keySyncNaming            = "naming.syncTitleAndFilename"
 	keyProfile               = "performance.profile"
 	keyDevice                = "compute.device"
 	keyDisableDmabufRenderer = "performance.disableDmabufRenderer"

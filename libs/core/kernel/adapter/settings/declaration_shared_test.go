@@ -48,7 +48,7 @@ func TestACallerCannotChangeTheSharedDeclaration(t *testing.T) {
 	clear(listed)
 	clear(groups)
 	file := declaration.CreateDefaultFile()
-	file.Sections["naming"]["syncTitleAndFilename"] = false
+	*file.Titles.SyncTitleAndFilename = false
 	clear(file.Sections["editor"])
 
 	if got, want := declaration.GetAppDeclaration(), fresh.GetAppDeclaration(); !reflect.DeepEqual(got, want) {
