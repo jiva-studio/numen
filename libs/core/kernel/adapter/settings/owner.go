@@ -120,12 +120,12 @@ func (f *File) dropInvalidApp(declared settingsdomain.Declarations, registries s
 		}
 		fallback := getFallback(one, registries)
 		if value == one.Default {
-			f.resetToFallback(one, fallback)
+			resetToFallback(f, one, fallback)
 			continue
 		}
 		if err := settingsdomain.CheckValue(declared, registries, path, value); err != nil {
 			f.resetApp(one)
-			f.resetToFallback(one, fallback)
+			resetToFallback(f, one, fallback)
 			option, isOption := errors.AsType[*settingsdomain.OptionError](err)
 			if !isOption || one.Default == nil {
 				f.addValueNotice(strings.Join(path, "."), err)
@@ -138,7 +138,7 @@ func (f *File) dropInvalidApp(declared settingsdomain.Declarations, registries s
 	}
 }
 
-func (f *File) resetToFallback(declared manifest.Setting, fallback any) {
+func resetToFallback(f *File, declared manifest.Setting, fallback any) {
 	if fallback != declared.Default {
 		f.Sections.reset(declared.Key, fallback)
 	}
