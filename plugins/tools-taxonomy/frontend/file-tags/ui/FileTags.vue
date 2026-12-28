@@ -6,7 +6,6 @@
 import { computed, ref } from 'vue'
 import { Tooltip, type Position } from '@numen/ui'
 import { getTagColor } from '../../lib/color'
-import { getRestText } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ tags: readonly string[] }>()
@@ -54,7 +53,7 @@ function onLeave() {
         data-tag-dot
         :style="dot.style"
       />
-      <span v-if="rest > 0" class="file-tags__rest">{{ getRestText(rest) }}</span>
+      <span v-if="rest > 0" class="file-tags__rest">+{{ rest }}</span>
     </span>
     <Teleport to="body">
       <Tooltip v-if="at" :at="at">{{ label }}</Tooltip>

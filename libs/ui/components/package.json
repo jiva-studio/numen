@@ -72,6 +72,7 @@
     "@tailwindcss/typography": "^0.5.20",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "intl-messageformat": "^13.0.0",
     "jsqr": "^1.4.0",
     "markdown-it": "^15.2.0",
     "reka-ui": "^2.12.0",

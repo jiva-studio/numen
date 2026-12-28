@@ -1,7 +1,7 @@
 import type { Api, CommandRegistration, PickerHost, PickerItem } from '@numen/plugin-sdk'
 import type { SetTagsRequest, SetTagsResult, TagList, TagsByPath } from '../../types'
-import { getCreateTagTitle, TAG_PLACEHOLDER, TAGS_TITLE } from '../../words'
 import { getPickerState } from '../lib/pickerState'
+import { t } from '../../lib/t'
 import { getTagKey } from '../../lib/tagKey'
 import { getTagColor } from '../../lib/color'
 
@@ -53,8 +53,12 @@ export function createSetTags(deps: SetTagsDeps): CommandRegistration {
       }
 
       await deps.picker.open({
-        title: TAGS_TITLE,
-        placeholder: TAG_PLACEHOLDER,
+        get title() {
+          return t('tags.title')
+        },
+        get placeholder() {
+          return t('tags.placeholder')
+        },
         items: listed.value.tags.map(({ tag }): PickerItem => ({
           id: tag,
           title: tag,
@@ -62,7 +66,7 @@ export function createSetTags(deps: SetTagsDeps): CommandRegistration {
           color: getColor(tag),
         })),
         recent: listed.value.recent,
-        getCreateTitle: getCreateTagTitle,
+        getCreateTitle: (name) => t('tags.create', { name }),
         getCreateColor: getColor,
         onToggle: async (id) => ({
           id,

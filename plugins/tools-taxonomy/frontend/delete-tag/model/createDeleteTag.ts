@@ -1,7 +1,7 @@
 import type { Api, CommandItem, CommandRegistration } from '@numen/plugin-sdk'
 import type { SetTagsRequest, SetTagsResult, TagMapResponse, TagsByPath } from '../../types'
 import { getTagKey } from '../../lib/tagKey'
-import { getDeleteTagDetail } from '../../words'
+import { t } from '../../lib/t'
 
 /** What the command Delete tag reads and writes through. */
 export interface DeleteTagDeps {
@@ -79,7 +79,9 @@ export function createDeleteTag(
         .map(({ tag, paths }) => ({
           id: tag,
           title: tag,
-          detail: getDeleteTagDetail(paths.length),
+          get detail() {
+            return t('tags.noteCount', { count: paths.length })
+          },
         }))
     },
     handler: async (_note, itemId) => {
