@@ -9,7 +9,7 @@ import {
   type HealthActionGate,
   type PluginHealthItem,
 } from '@/entities/plugin'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 /** The items of one plugin as the manager draws them; a fix the window does not offer has no button. */
 export function getManagedHealth(
@@ -25,7 +25,7 @@ export function getManagedHealth(
       text: getPluginText(pluginId, item.text, item.params),
       detail: getPluginText(pluginId, item.detail, item.params),
       actionLabel: isHealthActionOffered(item.action, gate)
-        ? getPluginText(pluginId, item.action.title, item.params) || words.healthAction
+        ? getPluginText(pluginId, item.action.title, item.params) || t('settings.fix')
         : '',
     }))
 }

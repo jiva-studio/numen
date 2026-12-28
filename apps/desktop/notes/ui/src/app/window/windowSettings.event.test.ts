@@ -7,15 +7,9 @@ import { nextTick } from 'vue'
 import { createLostConnection } from '@numen/core-client/testing'
 import { THEME_MODE, type ThemeModeCode } from '@numen/core-client'
 import { createTestTabs } from '@/testing/tabs'
-import {
-  createSettingsStore,
-  SETTINGS_WORDS,
-  type PluginInfo,
-  type SettingEdit,
-} from '@/entities/settings'
+import { createSettingsStore, type PluginInfo, type SettingEdit } from '@/entities/settings'
 import { createSettingsCoreApi, type SettingsCore } from '@/testing/settingsWire'
 import type { MessageLog } from '@/shared/model/notices/messages'
-import { WORDS } from '@/shared/ui/words'
 import { createTestPluginSupport } from '@/testing/pluginSupport'
 import { createWindowSettingsPart } from '@/testing/windowSettings'
 
@@ -73,12 +67,7 @@ const create = (plugins: readonly PluginInfo[] = []) => {
   const windowTabs = createTestTabs()
   const settings = createWindowSettingsPart({
     api,
-    rest: createSettingsStore(
-      api.configuration.settings,
-      SETTINGS_WORDS,
-      log.getWriter('configured'),
-    ),
-    words: WORDS,
+    rest: createSettingsStore(api.configuration.settings, log.getWriter('configured')),
     log,
     windowTabs,
     onSizeChanged: vi.fn(),

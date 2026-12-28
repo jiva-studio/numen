@@ -1,4 +1,5 @@
 /** The text of a path setting, taken apart and named for the field that shows it. */
+import { t } from '@/shared/lib/t'
 
 /** The paths held in a setting, one to a line. */
 export function parsePaths(rawPaths: string): string[] {
@@ -8,15 +9,9 @@ export function parsePaths(rawPaths: string): string[] {
     .filter((one) => one !== '')
 }
 
-/** What the button that chooses a path says: a setting of many paths adds one when it can say so. */
-export function getChooseButtonLabel(
-  isMulti: boolean | undefined,
-  words: { readonly pathChoose: string; readonly pathAdd?: string },
-): string {
-  if (isMulti) {
-    return words.pathAdd ?? words.pathChoose
-  }
-  return words.pathChoose
+/** What the button that chooses a path says: a setting of many paths adds one. */
+export function getChooseButtonLabel(isMulti: boolean | undefined): string {
+  return isMulti ? t('settings.addPath') : t('settings.choosePath')
 }
 
 /** A path shortened to its last two parts, where it has more than two. */

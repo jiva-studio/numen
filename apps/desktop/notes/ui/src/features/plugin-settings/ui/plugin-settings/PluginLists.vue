@@ -15,7 +15,6 @@ import {
 } from '../../model/usePluginFields'
 import { getSectionSettings, getSettingSections } from '../../lib/settingSections'
 import { isListSetting } from '../../lib/pluginSettings'
-import { WORDS as words } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -60,7 +59,6 @@ function getDrawnLists() {
     :is-marked="props.marked?.includes(setting.key) ?? false"
     :focus="props.focused?.setting === setting.key ? props.focused : null"
     :is-changed="isChanged(setting)"
-    :words="words"
     :data-testid="`setting-list-${setting.key}`"
     @add="(item) => onListAdd(setting, item)"
     @remove="(item) => onListRemove(setting, item)"

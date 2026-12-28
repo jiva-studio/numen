@@ -16,7 +16,7 @@ import type {
 } from '@/entities/connection'
 import type { Result } from '@numen/result'
 import { useConnectionForm } from '../../model/connectionForm'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 import ConnectionDialogActions from './ConnectionDialogActions.vue'
 import ConnectionFormFields from './ConnectionFormFields.vue'
 
@@ -59,19 +59,19 @@ function onDelete(): void {
 <template>
   <Dialog
     is-form
-    :close-label="words.connectionClose"
-    :label="form.isEditing ? words.connectionEdit : words.connectionAdd"
+    :close-label="t('common.close')"
+    :label="form.isEditing ? t('connections.edit') : t('connections.add')"
     @submit="form.actions.submit"
     @cancel="emit('close')"
   >
     <div class="connection-dialog__field">
-      <span class="connection-dialog__label">{{ words.connectionType }}</span>
+      <span class="connection-dialog__label">{{ t('connections.type') }}</span>
       <Select
         :model-value="form.state.typeId"
         :choices="typeChoices"
-        :empty-text="words.selectEmpty"
-        :name="words.connectionType"
-        :search-name="words.searchConnectionTypes"
+        :empty-text="t('settings.noChoices')"
+        :name="t('connections.type')"
+        :search-name="t('connections.searchTypes')"
         :is-disabled="form.isEditing"
         is-searchable
         @update:model-value="form.actions.chooseType"
@@ -88,7 +88,7 @@ function onDelete(): void {
       @update-value="form.actions.updateValue"
       @update-secret="form.actions.updateSecret"
     />
-    <p v-else class="connection-dialog__hint">{{ words.connectionsNoTypes }}</p>
+    <p v-else class="connection-dialog__hint">{{ t('connections.noTypes') }}</p>
 
     <p v-if="form.state.problem !== ''" role="alert" class="connection-dialog__problem">
       {{ form.state.problem }}

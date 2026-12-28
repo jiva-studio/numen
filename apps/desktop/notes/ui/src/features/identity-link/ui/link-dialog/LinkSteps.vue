@@ -3,19 +3,20 @@
 import { computed } from 'vue'
 import { StageList, type Stage } from '@numen/ui'
 import type { LinkView } from '../../lib/phases'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ view: LinkView }>()
 
 /* --------------------------------- State ---------------------------------- */
+const STEPS = ['link.stepScan', 'link.stepApprove'] as const
 const ACTIVE_STEP: Partial<Record<LinkView, number>> = { qr: 0, peer: 1, linking: 1 }
 
 const stages = computed<Stage[]>(() => {
-  const active = ACTIVE_STEP[props.view] ?? (props.view === 'linked' ? words.linkHostSteps.length : -1)
-  return words.linkHostSteps.map((label, at) => ({
+  const active = ACTIVE_STEP[props.view] ?? (props.view === 'linked' ? STEPS.length : -1)
+  return STEPS.map((key, at) => ({
     id: `step-${at}`,
-    label,
+    label: t(key),
     state: at < active ? 'done' : at === active ? 'active' : 'pending',
   }))
 })

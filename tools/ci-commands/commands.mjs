@@ -5,9 +5,7 @@
  * The manual lists them, and an application reaches no plugin, so the reading
  * stands here and the manual takes what it returns.
  */
-import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import ts from 'typescript'
 import {
   ManifestError,
   isManifestPublic,
@@ -70,111 +68,6 @@ export const readBracketedText = (source, at) => {
     i += 1
   }
   return null
-}
-
-const unwrapExpression = (node) =>
-  node &&
-  (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isParenthesizedExpression(node))
-    ? unwrapExpression(node.expression)
-    : node
-
-/** The `WORDS` object literal declared in `sourceFile`, or the first object literal when none is named `WORDS`. */
-const findWordsObject = (sourceFile) => {
-  for (const statement of sourceFile.statements) {
-    if (!ts.isVariableStatement(statement)) continue
-    for (const declaration of statement.declarationList.declarations) {
-      if (
-        ts.isIdentifier(declaration.name) &&
-        (declaration.name.text === 'WORDS' || declaration.name.text === 'PALETTE_WORDS')
-      ) {
-        const initializer = unwrapExpression(declaration.initializer)
-        if (initializer && ts.isObjectLiteralExpression(initializer)) return initializer
-      }
-    }
-  }
-  return null
-}
-
-/**
- * What one entry of the words says. `at` is the file the words stand in. An
- * entry standing for another module's is followed there, which is where the
- * four tab kinds keep their own names. An entry that is a function of one name
- * is written with that name in italics, where the window puts what it names.
- */
-export const readWords = async (whole, name, at, seen = new Set()) => {
-  const sourceFile = ts.createSourceFile('words.ts', whole, ts.ScriptTarget.Latest, true)
-  const words = findWordsObject(sourceFile)
-  const property = words?.properties.find(
-    (one) =>
-      ts.isPropertyAssignment(one) &&
-      (ts.isIdentifier(one.name) || ts.isStringLiteral(one.name)) &&
-      one.name.text === name,
-  )
-  const value = unwrapExpression(property?.initializer)
-  if (!value) fail(`the words say nothing under '${name}'`)
-
-  if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) {
-    return value.text
-  }
-
-  if (
-    ts.isArrowFunction(value) &&
-    value.parameters.length > 0 &&
-    ts.isIdentifier(value.parameters[0].name)
-  ) {
-    const parameter = value.parameters[0].name.text
-    const body = unwrapExpression(value.body)
-    if (body && (ts.isStringLiteral(body) || ts.isNoSubstitutionTemplateLiteral(body))) {
-      return body.text
-    }
-    if (body && ts.isTemplateExpression(body)) {
-      return (
-        body.head.text +
-        body.templateSpans
-          .map((span) => {
-            const expression = unwrapExpression(span.expression)
-            const piece =
-              ts.isIdentifier(expression) && expression.text === parameter
-                ? `*${parameter}*`
-                : `\${${span.expression.getText(sourceFile)}}`
-            return piece + span.literal.text
-          })
-          .join('')
-      )
-    }
-  }
-
-  if (
-    ts.isPropertyAccessExpression(value) &&
-    ts.isIdentifier(value.expression) &&
-    ts.isIdentifier(value.name)
-  ) {
-    const module = value.expression.text
-    const key = value.name.text
-    if (seen.has(module)) fail(`the words under '${name}' point at themselves`)
-
-    const path = getWordsFile(sourceFile, module, at)
-    return readWords(await readFile(path, 'utf8'), key, path, new Set([...seen, module]))
-  }
-
-  return fail(`the words say nothing under '${name}'`)
-}
-
-/** The file a module takes one set of words in from, as `WORDS` or `WORDS as <module>`. */
-const getWordsFile = (sourceFile, module, at) => {
-  for (const statement of sourceFile.statements) {
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
-      continue
-    const bindings = statement.importClause?.namedBindings
-    if (!bindings || !ts.isNamedImports(bindings)) continue
-    const matches = bindings.elements.some(
-      (specifier) =>
-        (specifier.propertyName ?? specifier.name).text === 'WORDS' &&
-        specifier.name.text === module,
-    )
-    if (matches) return new URL(`${statement.moduleSpecifier.text}.ts`, at)
-  }
-  return fail(`the words take nothing in as '${module}'`)
 }
 
 /**

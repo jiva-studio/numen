@@ -5,7 +5,7 @@
  * form the buttons are in.
  */
 import { Button } from '@numen/ui'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 defineProps<{
@@ -25,19 +25,19 @@ const emit = defineEmits<{
 <template>
   <template v-if="stage === 'words'">
     <Button type="button" variant="ghost" @click="emit('cancel')">
-      {{ words.identityCancel }}
+      {{ t('common.cancel') }}
     </Button>
     <Button type="button" variant="ghost" @click="emit('copy')">
-      {{ isCopied ? words.identityWordsCopied : words.identityCopyWords }}
+      {{ isCopied ? t('common.copied') : t('setup.copy') }}
     </Button>
-    <Button type="submit" variant="solid">{{ words.identityWordsWritten }}</Button>
+    <Button type="submit" variant="solid">{{ t('setup.written') }}</Button>
   </template>
   <template v-else>
     <Button type="button" variant="ghost" :disabled="isBusy" @click="emit('back')">
-      {{ words.identityBack }}
+      {{ t('setup.back') }}
     </Button>
     <Button type="submit" variant="solid" :disabled="isBusy || !isComplete">
-      {{ isBusy ? words.identityKeeping : words.identityContinue }}
+      {{ isBusy ? t('setup.keeping') : t('common.continue') }}
     </Button>
   </template>
 </template>

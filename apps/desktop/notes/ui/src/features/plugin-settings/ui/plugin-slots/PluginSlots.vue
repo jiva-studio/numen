@@ -22,7 +22,7 @@ import {
 } from '../../lib/slotLayout'
 import type { SlotGroup } from '../../types'
 import { useSlotDrag } from '../../model/useSlotDrag'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 import RowAction from '@/shared/ui/setting-row/RowAction.vue'
 import PluginSlotRow from './PluginSlotRow.vue'
 
@@ -76,7 +76,7 @@ const getRows = (group: SlotGroup): readonly SlotRow[] => getSlotRows(group, pro
   >
     <template #aside>
       <RowAction
-        :label="words.slotsAddSeparator"
+        :label="t('slots.addSeparator')"
         class="plugin-slots__action"
         @click="onChange(group, addSlotSeparator(getRows(group)))"
       >
@@ -85,7 +85,7 @@ const getRows = (group: SlotGroup): readonly SlotRow[] => getSlotRows(group, pro
       <RowAction
         v-if="hasSlotLayout(props.layout, group.slot)"
         class="plugin-slots__action"
-        :label="words.slotsReset(group.title)"
+        :label="t('settings.reset', { name: group.title })"
         @click="onReset(group)"
       >
         <RotateCcw :size="14" aria-hidden="true" />

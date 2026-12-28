@@ -1,5 +1,5 @@
 import type { Stage, StageState } from '@numen/ui'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 /**
  * The three stages of the restore from sheets, always in this order. After a failed restore the sheets
@@ -20,12 +20,12 @@ export function getRestoreStages(
     const sheet = sheets[at]
     return {
       id: `sheet-${at + 1}`,
-      label: words.restoreSheetSlot(at + 1),
+      label: at === 0 ? t('restore.firstSheet') : t('restore.secondSheet'),
       state: getStageState(at),
-      ...(sheet === undefined ? {} : { detail: words.restoreSheetNumber(sheet) }),
+      ...(sheet === undefined ? {} : { detail: t('restore.sheet', { sheet }) }),
     }
   })
   const restoreState: StageState = isBusy ? 'active' : 'pending'
-  const restore = { id: 'restore', label: words.restoreAction, state: restoreState }
-  return [...sheetStages, isBusy ? { ...restore, detail: words.restoringNow } : restore]
+  const restore = { id: 'restore', label: t('restore.restore'), state: restoreState }
+  return [...sheetStages, isBusy ? { ...restore, detail: t('restore.restoring') } : restore]
 }

@@ -9,6 +9,7 @@ import type { OpenTabs, SavedTab, Tab } from '../lib/tab'
 import { useTabPersistence } from './useTabPersistence'
 import type { WindowTabs } from './windowTabs'
 import { formatError } from '@/shared/api/errors'
+import { t } from '@/shared/lib/t'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { JsonValue } from '@/shared/api/json'
 
@@ -61,7 +62,7 @@ export function useOpenTabs({
   writeOpenTabs,
 }: OpenTabsDeps) {
   const reportError = (error: unknown) =>
-    writeMessage(`The open tabs were not saved: ${formatError(error)}`, 'error')
+    writeMessage(t('tabs.notSaved', { reason: formatError(error) }), 'error')
 
   /**
    * The tab in front. Where that is a tool, the tab of another pane that shows and was shown last,

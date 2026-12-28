@@ -26,7 +26,7 @@ import type { StoredRow } from '@/entities/connection'
 import type { PluginSettingInfo } from '@/entities/settings'
 import type { JsonValue } from '@/shared/api/json'
 import type { InstallationConnections } from '../../model/types'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 import ConnectionRowEditor from './ConnectionRowEditor.vue'
 import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 import { useConnectionEntries } from '../../model/useConnectionEntries'
@@ -63,11 +63,12 @@ const { question, submit, confirm, cancel } = useIndexQuestion({
   getOperations: () => operations.value,
   getDraftCount: () => drafts.value.length,
   getValue: () => props.value,
-  getText: (rows, count) =>
-    words.connectionRowsIndexQuestion(
-      count,
-      stored.value.find((one) => one.id === rows[0]?.connection)?.name ?? '',
-    ),
+  getText: (rows, count) => {
+    const name = stored.value.find((one) => one.id === rows[0]?.connection)?.name ?? ''
+    return count === undefined
+      ? t('connectionRows.indexQuestion', { name })
+      : t('connectionRows.indexQuestionNotes', { count, name })
+  },
   onChange: (rows) => emit('change', rows),
   onCancel: revert,
 })
@@ -103,7 +104,7 @@ function onAdd(): void {
     nextTick(() =>
       list.value
         ?.querySelector<HTMLElement>(
-          `[data-row-key="${added.key}"] [aria-label="${words.connectionRowsConnection}"]`,
+          `[data-row-key="${added.key}"] [aria-label="${t('connectionRows.connection')}"]`,
         )
         ?.focus(),
     ),
@@ -113,7 +114,7 @@ function onAdd(): void {
 
 /* -------------------------------- Helpers --------------------------------- */
 function getRowReason(connection: string): string {
-  if (connection === '' && isSingle.value) return words.connectionRowsChoose
+  if (connection === '' && isSingle.value) return t('connectionRows.chooseConnection')
   return getReason(connection)
 }
 </script>
@@ -124,7 +125,7 @@ function getRowReason(connection: string): string {
       <template v-if="stored.length > 0 && (!isSingle || isAutomatic)" #aside>
         <CardActions
           :items="getAddActions(drafts.length >= limit)"
-          :more-label="words.moreActions"
+          :more-label="t('common.moreActions')"
           @choose="onAdd"
         />
       </template>
@@ -133,7 +134,7 @@ function getRowReason(connection: string): string {
         v-if="setting.discover === true"
         v-slot="{ labelledBy }"
         :at="`${setting.key}-discover`"
-        :name="words.connectionRowsDiscover"
+        :name="t('connectionRows.discover')"
         detail=""
       >
         <Switch
@@ -144,9 +145,9 @@ function getRowReason(connection: string): string {
       </SettingRow>
 
       <div v-if="stored.length === 0" class="connection-rows__empty">
-        <p class="connection-rows__note">{{ words.connectionRowsNone }}</p>
+        <p class="connection-rows__note">{{ t('connectionRows.none') }}</p>
         <Button variant="outline" @click="emit('open-connections')">
-          {{ words.connectionRowsOpen }}
+          {{ t('connectionRows.openConnections') }}
         </Button>
       </div>
 
@@ -186,10 +187,10 @@ function getRowReason(connection: string): string {
     <ConfirmDialog
       v-if="question"
       :text="question.text"
-      :label="words.connectionRowsIndexLabel"
-      :close-label="words.connectionClose"
-      :confirm-text="words.connectionRowsIndexConfirm"
-      :cancel-text="words.connectionCancel"
+      :label="t('connectionRows.indexLabel')"
+      :close-label="t('common.close')"
+      :confirm-text="t('connectionRows.index')"
+      :cancel-text="t('common.cancel')"
       @confirm="confirm"
       @cancel="cancel"
     />

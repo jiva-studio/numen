@@ -2,6 +2,7 @@ import { shallowRef, watch, type Ref, type ShallowRef } from 'vue'
 import { runInBackground } from '@numen/ui'
 import type { PluginInfo } from '@numen/plugin-manager'
 import { ReportedError } from '@numen/result'
+import { t } from '@/shared/lib/t'
 import type { CatalogReader } from '../api/catalog'
 import type { CatalogEntry } from '../lib/catalogEntry'
 
@@ -19,13 +20,15 @@ export function useCatalogEntries(
   const refresh = async (): Promise<void> => {
     const answer = await listCatalog()
     if (!answer.ok) {
-      reportError(new ReportedError(`The plugin catalog is unavailable: ${answer.error}`))
+      reportError(new ReportedError(t('plugins.catalogUnavailable', { reason: answer.error })))
       return
     }
     entries.value = answer.value.entries
     for (const failure of answer.value.sourceFailures) {
       reportError(
-        new ReportedError(`The plugin source ${failure.source} failed: ${failure.message}`),
+        new ReportedError(
+          t('plugins.sourceFailed', { source: failure.source, message: failure.message }),
+        ),
       )
     }
   }

@@ -8,7 +8,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { LicenseInfo } from '@/entities/license'
 import { createInstallation, createSettingsState } from '@/testing/settings/installation'
 import SettingsTab from '../SettingsTab.vue'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 
 const SUBSCRIPTION_CARD = defineComponent({
   name: 'SubscriptionCard',
@@ -115,12 +115,12 @@ describe('the views of plugins on the page "Identity and licenses"', () => {
   it('does not say that no license exists when a plugin view is drawn', async () => {
     const tab = await openPage({ views: [{ pluginId: 'a.first', id: 'one' }], licenses: [] })
 
-    expect(tab.text()).not.toContain(words.licensesEmpty)
+    expect(tab.text()).not.toContain(t('licenses.empty'))
   })
 
   it('says that no license exists when there is no license and no plugin view', async () => {
     const tab = await openPage({ views: [], licenses: [] })
 
-    expect(tab.text()).toContain(words.licensesEmpty)
+    expect(tab.text()).toContain(t('licenses.empty'))
   })
 })

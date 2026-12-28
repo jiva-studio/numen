@@ -4,8 +4,6 @@
  */
 import { createWindowCommands } from '../window-commands/windowCommands'
 import type { Command } from '@/entities/command'
-import type { Words } from '../../words'
 
 /** The commands the palette owns, in the order they are drawn. `agent` is the user agent that picks the key chords. */
-export const createCommands = (words: Words, agent: string): readonly Command[] =>
-  createWindowCommands(words, agent)
+export const createCommands = (agent: string): readonly Command[] => createWindowCommands(agent)

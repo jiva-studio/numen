@@ -48,7 +48,7 @@ describe('settings store', () => {
         },
       },
     })
-    const store = createSettingsStore(settings, { unturned: 'u', unreadSettings: 'r' }, vi.fn())
+    const store = createSettingsStore(settings, vi.fn())
     await store.start()
     const values: unknown[] = []
     watch(
@@ -116,7 +116,7 @@ const startRead = async (
 describe('the enabled switch of a plugin', () => {
   it('shows each requested value from the click on, whatever order the reads answer in', async () => {
     const vault = createHeldVault(false)
-    const store = createSettingsStore(settings, { unturned: 'u', unreadSettings: 'r' }, vi.fn())
+    const store = createSettingsStore(settings, vi.fn())
     const first = await startRead(store, vault)
     first.call?.resolve()
     await first.read
@@ -145,11 +145,9 @@ describe('the enabled switch of a plugin', () => {
 })
 
 describe('the enabled switch waits for the answer of the vault', () => {
-  const words = { unturned: 'u', unreadSettings: 'r' }
-
   it('keeps its position while the write is in flight, and moves once when the answer arrives', async () => {
     const vault = createHeldVault(true)
-    const store = createSettingsStore(settings, words, vi.fn())
+    const store = createSettingsStore(settings, vi.fn())
     const first = await startRead(store, vault)
     first.call?.resolve()
     await first.read
@@ -182,7 +180,7 @@ describe('the enabled switch waits for the answer of the vault', () => {
   it('keeps the old value, stops waiting and says why where the write fails', async () => {
     const vault = createHeldVault(true)
     const say = vi.fn()
-    const store = createSettingsStore(settings, words, say)
+    const store = createSettingsStore(settings, say)
     const first = await startRead(store, vault)
     first.call?.resolve()
     await first.read
@@ -198,7 +196,7 @@ describe('the enabled switch waits for the answer of the vault', () => {
     vault.writes[0]?.reject(new Error('refused'))
     await write
     expect(store.read.isPending(AT)).toBe(false)
-    expect(say).toHaveBeenCalledWith(expect.stringMatching(/^u /), 'error')
+    expect(say).toHaveBeenCalledWith(expect.stringMatching(/^Setting not saved: /), 'error')
     expect(history).toEqual([true])
   })
 })

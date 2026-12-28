@@ -11,6 +11,7 @@ import { getGroupCommands } from '../../lib/commands/commands'
 import type { PendingStep } from '../../lib/step/step'
 import type { Command, CommandGroup } from '@/entities/command'
 import { COMMAND, type CommandTarget } from '@/shared/model/command'
+import { t } from '@/shared/lib/t'
 import { createChoiceGroups, createStepGroups } from './stepGroups'
 import type { ViewState } from './viewState'
 
@@ -26,7 +27,7 @@ function matchCommandWord(one: Command, word: string): { matches: boolean; found
 
 /** The view one palette draws, over the state that palette holds. */
 export function getPaletteView(state: ViewState) {
-  const { words, runs } = state
+  const { runs } = state
   const stepGroups = createStepGroups(state)
   const choices = createChoiceGroups(state)
 
@@ -49,9 +50,9 @@ export function getPaletteView(state: ViewState) {
   }
 
   const _getSilenceMessage = (target: CommandTarget): string => {
-    if (!target.isReady) return words.noVault
-    if (target.path) return words.noneFound
-    return words.noNote
+    if (!target.isReady) return t('palette.noVault')
+    if (target.path) return t('palette.noneFound')
+    return t('palette.noNote')
   }
 
   /** Every command offered over what is in front, in the groups it holds. */
@@ -71,19 +72,19 @@ export function getPaletteView(state: ViewState) {
 
     const groups: PaletteGroup[] = []
     if (note.length > 0) {
-      groups.push({ id: 'note', title: words.noteGroupTitle, items: note })
+      groups.push({ id: 'note', title: t('palette.noteGroup'), items: note })
     }
     if (file.length > 0) {
-      groups.push({ id: 'file', title: words.overFile, items: file })
+      groups.push({ id: 'file', title: t('palette.fileGroup'), items: file })
     }
     if (window.length > 0) {
-      groups.push({ id: 'window', title: words.overWindow, items: window })
+      groups.push({ id: 'window', title: t('palette.generalGroup'), items: window })
     }
     if (settings.length > 0) {
-      groups.push({ id: 'settings', title: words.overSettings ?? words.settings, items: settings })
+      groups.push({ id: 'settings', title: t('common.settings'), items: settings })
     }
     if (vault.length > 0) {
-      groups.push({ id: 'vault', title: words.overVault, items: vault })
+      groups.push({ id: 'vault', title: t('palette.vaultGroup'), items: vault })
     }
     return groups
   }

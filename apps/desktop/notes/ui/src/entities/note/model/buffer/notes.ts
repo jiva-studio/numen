@@ -7,7 +7,7 @@ import type { OpenBuffers } from '@/shared/model/buffer'
 import { convertErrorCode } from './errorCode'
 import { createNoteEditor, type NoteBufferApi } from './noteEditor'
 import type { OpenNote, OpenNotesOptions } from './types'
-import { ERROR_MESSAGES } from './words'
+import { t } from '@/shared/lib/t'
 
 /** A note in the store: its open file, and the text on screen. */
 interface StoredNote {
@@ -85,7 +85,7 @@ function createNoteQueries(notes: StoredNotes, isReadOnly: () => boolean) {
     hasUnsavedText: (id: string): boolean => getState(id)?.hasUnsavedText ?? false,
     getErrorMessage: (id: string): string => {
       const error = getState(id)?.error
-      return error ? ERROR_MESSAGES[convertErrorCode(error)] : ''
+      return error ? t(`noteErrors.${convertErrorCode(error)}`) : ''
     },
   }
 }

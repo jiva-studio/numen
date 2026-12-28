@@ -3,7 +3,7 @@ import { setPluginLocales } from '@numen/plugin-host'
 import { setLanguage } from '@numen/ui'
 import type { PluginHealthItem } from '@/entities/plugin'
 import { getManagedHealth, getMarkedSettings } from './pluginHealth'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 afterEach(() => {
   setLanguage('en')
@@ -77,7 +77,7 @@ describe('getManagedHealth and getMarkedSettings', () => {
         severity: 'warning',
         text: 'Uses fallback title',
         detail: 'd2',
-        actionLabel: words.healthAction,
+        actionLabel: t('settings.fix'),
       },
       {
         key: 'disallowed',

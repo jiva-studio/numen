@@ -11,7 +11,7 @@ import type { CommandInvocation, CommandTarget, RunSupport } from '@/shared/mode
 import { useDebouncedSearch, type Wait } from '../search/debounced'
 import { createInvocation } from '../../lib/entries/invocation'
 import type { CommandsDeps, NoteLookup, PaletteLists } from '../../types'
-import type { Words } from '../../words'
+import { t } from '@/shared/lib/t'
 import type { NameMatch } from '../search/search'
 import { createPaletteSteps, createStepChoice } from './navigation'
 
@@ -29,7 +29,6 @@ const BLANK = {
 
 export interface CommandPaletteDeps {
   readonly core: CommandsDeps
-  readonly words: Words
   readonly getTarget: () => CommandTarget
   readonly knows: NoteLookup
   readonly lists: PaletteLists
@@ -40,7 +39,6 @@ export interface CommandPaletteDeps {
 
 interface PaletteSearchDeps {
   readonly core: CommandsDeps
-  readonly words: Words
   readonly debounced: ReturnType<typeof useDebouncedSearch>
   readonly found: Ref<readonly NameMatch[]>
   readonly isWorking: Ref<boolean>
@@ -74,7 +72,7 @@ function createNamesSearch(deps: PaletteSearchDeps) {
         } catch {
           if (!mine.isCurrent) return
           deps.found.value = []
-          deps.failureMessage.value = deps.words.noQuery
+          deps.failureMessage.value = t('palette.searchFailed')
         } finally {
           if (mine.isCurrent) deps.isWorking.value = false
         }
@@ -84,7 +82,6 @@ function createNamesSearch(deps: PaletteSearchDeps) {
 
 interface PaletteVaultsDeps {
   readonly core: CommandsDeps
-  readonly words: Words
   readonly requests: ReturnType<typeof latest>
   readonly known: Ref<readonly Vault[]>
   readonly showing: Ref<string>
@@ -105,7 +102,7 @@ function createVaultsLoader(deps: PaletteVaultsDeps) {
     } catch {
       if (!mine.isCurrent) return
       deps.known.value = []
-      deps.failureMessage.value = deps.words.noQuery
+      deps.failureMessage.value = t('palette.searchFailed')
     } finally {
       if (mine.isCurrent) deps.isWorking.value = false
     }
@@ -197,7 +194,6 @@ export function createPaletteSession(deps: CommandPaletteDeps) {
 
   const loadVaults = createVaultsLoader({
     core: deps.core,
-    words: deps.words,
     requests: state.requests,
     known: state.results.known,
     showing: state.results.showing,
@@ -222,7 +218,6 @@ export function createPaletteSession(deps: CommandPaletteDeps) {
 
   const stepsRef: { current?: ReturnType<typeof createPaletteSteps> } = {}
   const paletteSteps = createPaletteSteps({
-    words: deps.words,
     lists: deps.lists,
     knows: deps.knows,
     text: state.typed,
@@ -247,7 +242,6 @@ export function createPaletteSession(deps: CommandPaletteDeps) {
 
   const searchNames = createNamesSearch({
     core: deps.core,
-    words: deps.words,
     debounced: state.debounced,
     found: state.results.found,
     isWorking: state.results.isWorking,

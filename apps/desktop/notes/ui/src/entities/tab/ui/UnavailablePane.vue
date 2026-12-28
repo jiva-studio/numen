@@ -11,7 +11,7 @@ import { formatError } from '@/shared/api/errors'
 import type { UnavailableState } from '../model/unavailable'
 import { useIsStartingPlugin } from '../model/useIsStartingPlugin'
 import { getUnavailableView, type UnavailableView } from '../lib/unavailableView'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -44,11 +44,11 @@ function onAct(target: UnavailableView): void {
 <template>
   <div v-if="isStarting" class="tab-unavailable" role="status" data-starting>
     <div class="tab-unavailable__content">
-      <LoadingIndicator :label="WORDS.loading" />
-      <p class="tab-unavailable__message">{{ WORDS.startingPlugin }}</p>
+      <LoadingIndicator :label="t('common.loading')" />
+      <p class="tab-unavailable__message">{{ t('tabs.startingPlugin') }}</p>
     </div>
   </div>
-  <LoadingIndicator v-else-if="view === undefined" :label="WORDS.loading" />
+  <LoadingIndicator v-else-if="view === undefined" :label="t('common.loading')" />
   <div v-else class="tab-unavailable" role="status">
     <div class="tab-unavailable__content">
       <TriangleAlert class="tab-unavailable__icon" aria-hidden="true" />

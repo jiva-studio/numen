@@ -12,7 +12,7 @@ import {
   type ConnectionValue,
 } from '@/entities/connection'
 import type { ConnectionFormView } from '../../model/connectionForm'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 import ConnectionFieldInput from './ConnectionFieldInput.vue'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -48,7 +48,9 @@ function getValue(field: ConnectionFieldInfo): ConnectionValue | undefined {
 <template>
   <div class="connection-form">
     <div class="connection-form__field">
-      <label for="connection-name" class="connection-form__label">{{ words.connectionName }}</label>
+      <label for="connection-name" class="connection-form__label">{{
+        t('connections.name')
+      }}</label>
       <input
         id="connection-name"
         v-model="name"
@@ -69,10 +71,10 @@ function getValue(field: ConnectionFieldInfo): ConnectionValue | undefined {
     />
 
     <p v-if="hasNothingToEnter" class="connection-form__hint">
-      {{ words.connectionAgentNote(type.pluginName) }}
+      {{ t('connections.agentNote', { pluginName: type.pluginName }) }}
     </p>
     <p v-if="view.isKeyLost" role="status" class="connection-form__warning">
-      {{ words.connectionAddressChanged }}
+      {{ t('connections.addressChanged') }}
     </p>
   </div>
 </template>

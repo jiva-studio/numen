@@ -3,6 +3,7 @@
  * linkable tabs that the core links them by.
  */
 import { formatError } from '@/shared/api/errors'
+import { t } from '@/shared/lib/t'
 import type { WindowTabs } from '@/entities/tab'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { TabLinksApi } from '../api/tab-links'
@@ -25,13 +26,13 @@ export function createTabLinking(deps: TabLinkingDeps) {
     windowId,
     getReport: () => getWindowReport(deps.windowTabs, deps.isMain),
     onError: (error) =>
-      writeMessage(`The tab links were not written: ${formatError(error)}`, 'error'),
+      writeMessage(t('tabs.linksNotWritten', { reason: formatError(error) }), 'error'),
   })
   // The core ignores a link to a tab it has no report of, so a link or unlink waits for the
   // pending tab reports.
   const tabLinks = useTabLinks({
     write: (change) => tabReports.waitForReports().then(() => writeTabLinks(windowId, change)),
-    onError: (error) => writeMessage(`The tabs were not linked: ${formatError(error)}`, 'error'),
+    onError: (error) => writeMessage(t('tabs.notLinked', { reason: formatError(error) }), 'error'),
   })
   return { tabLinks, reports: tabReports }
 }

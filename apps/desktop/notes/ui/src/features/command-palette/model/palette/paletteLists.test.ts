@@ -9,11 +9,8 @@ import { findIcon, type CommandTarget, type RunSupport } from '@/shared/model/co
 import { createCommandPalette, type Commands } from './palette'
 import type { VaultList, Vault } from '@/entities/vault'
 import type { NameMatch } from '../search/search'
-import { WORDS as windowWords } from '@/shared/ui/words'
-import { PALETTE_WORDS } from '../../words'
+import { t } from '@/shared/lib/t'
 import { createAppCommands } from '@/testing/appCommands'
-
-const words = { ...windowWords, ...PALETTE_WORDS }
 
 function rethrow(error: unknown): never {
   throw error
@@ -118,7 +115,6 @@ const createPalette = (
   const retainedItem = createLists(entries)
   const commands = createCommandPalette({
     core,
-    words,
     getTarget: () => activeTarget.value,
     knows: window.knows,
     lists: retainedItem.paletteLists,
@@ -186,7 +182,7 @@ describe('a command that offers a list the window holds', () => {
     commands.palette.startCommand(THEME_ID, front())
 
     expect(commands.navigation.crumb.value).toBe(THEME_TEXT)
-    expect(commands.navigation.placeholder.value).toBe(words.typeItems)
+    expect(commands.navigation.placeholder.value).toBe(t('palette.searchItems'))
     expect(commands.view.groups.value.map((group) => group.title)).toStrictEqual([
       'Built-in',
       'Custom themes',
@@ -333,7 +329,7 @@ describe('leaving a step', () => {
     commands.palette.startCommand('app:note.createChild', front())
 
     expect(commands.navigation.goBack()).toBe(false)
-    expect(commands.navigation.crumb.value).toBe(words.command)
+    expect(commands.navigation.crumb.value).toBe(t('palette.command'))
   })
 
   it('is a step of its own to the palette, every time', () => {
@@ -366,7 +362,7 @@ describe('a command requested for from outside the palette', () => {
     commands.palette.startCommand('app:note.rename', front())
     commands.navigation.leaveStep()
 
-    expect(commands.navigation.crumb.value).toBe(words.command)
+    expect(commands.navigation.crumb.value).toBe(t('palette.command'))
   })
 
   it('opens the palette where it asks for what it needs', () => {
@@ -375,7 +371,7 @@ describe('a command requested for from outside the palette', () => {
 
     expect(commands.palette.startCommand('app:note.rename', front())).toBeNull()
     expect(commands.palette.open.value).toBe(true)
-    expect(commands.navigation.crumb.value).toBe(words.title)
+    expect(commands.navigation.crumb.value).toBe(t('commands.renameNote'))
   })
 
   it('leaves the palette shut where it needs nothing', () => {
@@ -412,10 +408,10 @@ describe('the trash emptied', () => {
     commands.palette.startCommand('app:trash.empty', front())
 
     expect(commands.view.groups.value[0]?.items.map((item) => item.title)).toStrictEqual([
-      words.keepsTrash,
+      t('vault.keepTrash'),
       'Empty the trash of “Physics”',
     ])
-    expect(commands.view.groups.value[0]?.items[1]?.detail).toBe(words.exactly)
+    expect(commands.view.groups.value[0]?.items[1]?.detail).toBe(t('vault.cannotUndo'))
   })
 
   it('is carried out once the question is answered with yes', () => {
@@ -492,7 +488,9 @@ describe('a command that asks for a vault', () => {
     commands.palette.startCommand('app:vault.open', front())
     await settle()
 
-    expect(commands.view.groups.value[0]?.items[0]?.detail).toBe(`${words.readOnly} · /vaults/Food`)
+    expect(commands.view.groups.value[0]?.items[0]?.detail).toBe(
+      `${t('palette.readOnly')} · /vaults/Food`,
+    )
   })
 
   /** The folder may be on an unmounted volume, and the vault stays listed. */
@@ -502,7 +500,9 @@ describe('a command that asks for a vault', () => {
     await settle()
 
     expect(commands.view.groups.value[0]?.items[0]?.isDisabled).toBe(true)
-    expect(commands.view.groups.value[0]?.items[0]?.detail).toBe(`${words.gone} · /vaults/Gone`)
+    expect(commands.view.groups.value[0]?.items[0]?.detail).toBe(
+      `${t('palette.missing')} · /vaults/Gone`,
+    )
     expect(chooseRow(commands, 'gone')).toBeNull()
   })
 
@@ -518,7 +518,7 @@ describe('a command that asks for a vault', () => {
 
     expect(commands.view.groups.value[0]?.items[0]?.isDisabled).toBe(true)
     expect(commands.view.groups.value[0]?.items[0]?.detail).toBe(
-      `${words.current} · /vaults/Physics`,
+      `${t('palette.current')} · /vaults/Physics`,
     )
     expect(chooseRow(commands, 'physics')).toBeNull()
   })
@@ -528,7 +528,9 @@ describe('a command that asks for a vault', () => {
     commands.palette.startCommand('app:vault.remove', front())
     await settle()
 
-    expect(commands.view.groups.value[0]?.items[1]?.actions?.[0]?.text).toBe(words.removeVault)
+    expect(commands.view.groups.value[0]?.items[1]?.actions?.[0]?.text).toBe(
+      t('commands.removeVault'),
+    )
   })
 
   it('uses selected vault over active vault', async () => {
@@ -560,7 +562,6 @@ describe('a command that asks for a vault', () => {
         searchNames: async () => [],
         listVaults: async () => Promise.reject(new Error('the list is not there')),
       },
-      words,
       getTarget: () => activeTarget.value,
       knows: { getTitle: () => '', getTabAt: () => null },
       lists: { getStepGroups: () => [], applyItemPreview: vi.fn() },
@@ -573,7 +574,7 @@ describe('a command that asks for a vault', () => {
     commands.palette.startCommand('app:vault.open', front())
     await settle()
 
-    expect(commands.view.groups.value[0]?.silence).toBe(words.noQuery)
+    expect(commands.view.groups.value[0]?.silence).toBe(t('palette.searchFailed'))
   })
 })
 
@@ -583,7 +584,7 @@ describe('renaming the vault in front', () => {
 
     commands.palette.startCommand('app:vault.rename', front())
 
-    expect(commands.navigation.crumb.value).toBe(words.renameVault)
+    expect(commands.navigation.crumb.value).toBe(t('commands.renameVault'))
     expect(commands.palette.typed.value).toBe('Physics')
   })
 
@@ -624,12 +625,12 @@ describe('a vault taken off the list', () => {
     const commands = await chooseVault('app:vault.remove')
 
     expect(commands.view.groups.value[0]?.items.map((item) => item.title)).toStrictEqual([
-      words.keepsVault,
+      t('vault.keepVault'),
       'Remove “Heat”',
     ])
-    expect(commands.view.groups.value[0]?.items[0]?.title).toBe(words.keepsVault)
+    expect(commands.view.groups.value[0]?.items[0]?.title).toBe(t('vault.keepVault'))
     expect(commands.view.groups.value[0]?.items[1]?.title).toBe('Remove “Heat”')
-    expect(commands.view.groups.value[0]?.items[1]?.detail).toBe(words.stays)
+    expect(commands.view.groups.value[0]?.items[1]?.detail).toBe(t('vault.folderStays'))
   })
 
   it('is carried out over that vault once the question is answered', async () => {
@@ -665,9 +666,9 @@ describe('a vault taken off the list', () => {
     const commands = await chooseVault('app:vault.erase')
 
     expect(commands.view.groups.value[0]?.items[0]?.title).toBe('Erase “Heat”')
-    expect(commands.view.groups.value[0]?.items[0]?.detail).toBe(words.binned)
+    expect(commands.view.groups.value[0]?.items[0]?.detail).toBe(t('vault.folderToTrash'))
     expect(commands.view.groups.value[0]?.items[0]?.isDisabled).toBe(true)
-    expect(commands.navigation.placeholder.value).toBe(words.typeVaultBack)
+    expect(commands.navigation.placeholder.value).toBe(t('vault.typeName'))
     expect(chooseRow(commands)).toBeNull()
   })
 

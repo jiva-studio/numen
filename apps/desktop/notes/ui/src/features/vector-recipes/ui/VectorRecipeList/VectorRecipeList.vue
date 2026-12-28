@@ -9,7 +9,7 @@ import { Button, IslandCard } from '@numen/ui'
 import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 import { getRecipeRows } from '../../lib/getRecipeRows'
 import type { VectorRecipe } from '../../lib/types'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
@@ -27,7 +27,7 @@ const rows = computed(() => getRecipeRows(props.recipes))
 </script>
 
 <template>
-  <IslandCard v-if="rows.length > 0 || props.problem !== ''" :title="words.title">
+  <IslandCard v-if="rows.length > 0 || props.problem !== ''" :title="t('vectors.title')">
     <SettingRow
       v-for="(row, index) in rows"
       :key="row.recipe"
@@ -35,15 +35,15 @@ const rows = computed(() => getRecipeRows(props.recipes))
       :name="row.name"
       :detail="row.detail"
     >
-      <span v-if="row.isCurrent" class="vector-recipes__current">{{ words.current }}</span>
+      <span v-if="row.isCurrent" class="vector-recipes__current">{{ t('vectors.inUse') }}</span>
       <Button
         v-else
         variant="outline"
         :disabled="props.deleting !== ''"
-        :aria-label="words.deleteLabel(row.name)"
+        :aria-label="t('vectors.deleteOf', { name: row.name })"
         @click="emit('delete', row.recipe)"
       >
-        {{ props.deleting === row.recipe ? words.deleting : words.delete }}
+        {{ props.deleting === row.recipe ? t('vectors.deleting') : t('common.delete') }}
       </Button>
     </SettingRow>
     <p v-if="props.problem !== ''" class="vector-recipes__problem" role="alert">

@@ -14,6 +14,7 @@ import {
 import type { useVaults } from '@/entities/vault'
 import { closeWindowWhenEmpty, getDetachedTabId } from '@/entities/window'
 import { formatError } from '@/shared/api/errors'
+import { t } from '@/shared/lib/t'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 
 export interface LayoutStartDeps {
@@ -46,7 +47,7 @@ export function createLayoutStart(deps: LayoutStartDeps) {
     try {
       return await deps.saved.readOpenTabs()
     } catch (error) {
-      writeMessage(`The saved tabs were not read: ${formatError(error)}`, 'error')
+      writeMessage(t('tabs.notRead', { reason: formatError(error) }), 'error')
       return null
     }
   }
@@ -80,7 +81,8 @@ export function createLayoutStart(deps: LayoutStartDeps) {
       isLayoutReady: deps.layout.isReady,
       countTabs: () => windowTabs.tabs.tabs.value.length,
       closeWindow: deps.closeWhenEmpty,
-      onError: (error) => writeMessage(`The window did not close: ${formatError(error)}`, 'error'),
+      onError: (error) =>
+        writeMessage(t('start.windowNotClosed', { reason: formatError(error) }), 'error'),
     })
   }
 

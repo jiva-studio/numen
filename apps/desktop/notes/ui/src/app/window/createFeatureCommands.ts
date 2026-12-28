@@ -2,7 +2,7 @@
  * The commands of the features, collected in the order their groups draw them and registered with
  * the handlers that carry them out.
  */
-import { createCommands as createPaletteCommands, PALETTE_WORDS } from '@/features/command-palette'
+import { createCommands as createPaletteCommands } from '@/features/command-palette'
 import { createFileCommands, type FileCommandsDeps } from '@/features/file-commands'
 import { createNoteCommands, type NoteCommandsDeps } from '@/features/note-commands'
 import { createTabCommands, type TabCommandsDeps } from '@/features/tab-commands'
@@ -10,7 +10,6 @@ import { createVersionCommands, type VersionCommandsDeps } from '@/features/vers
 import { createVaultCommands, type VaultCommandsDeps } from '@/features/vault-commands'
 import { createPluginCommands, type PluginCommandsDeps } from '@/features/settings-commands'
 import type { FeatureCommands } from '@/entities/command'
-import type { WORDS } from '@/shared/ui/words'
 import { getUserAgent } from './getUserAgent'
 
 /** What the commands of the features use of the window. */
@@ -29,7 +28,6 @@ export interface FeatureCommandsDeps {
  */
 export function collectFeatureCommands(
   deps: FeatureCommandsDeps,
-  words: typeof WORDS,
   agent: string = getUserAgent(),
 ): FeatureCommands {
   const notes = createNoteCommands(deps.notes, agent)
@@ -42,7 +40,7 @@ export function collectFeatureCommands(
     commands: [
       ...notes.commands,
       ...files.commands,
-      ...createPaletteCommands({ ...words, ...PALETTE_WORDS }, agent),
+      ...createPaletteCommands(agent),
       ...vaults.commands,
       ...tabs.commands,
       ...versions.commands,

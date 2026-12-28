@@ -7,7 +7,7 @@
 import { Download } from '@lucide/vue'
 import { Button, Spinner, Tooltip, useTooltip } from '@numen/ui'
 import { computed } from 'vue'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -19,15 +19,15 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const tip = useTooltip()
-const label = computed(() => (props.isBusy ? words.kitDownloading : words.kitDialogTitle))
+const label = computed(() => (props.isBusy ? t('common.saving') : t('kit.download')))
 </script>
 
 <template>
   <SettingRow
     at="identity-kit"
-    :name="words.kitTitle"
-    :detail="words.kitDetail"
-    :details="words.kitDetails"
+    :name="t('identity.recoveryKit')"
+    :detail="t('kit.detail')"
+    :details="t('kit.details')"
   >
     <Button
       type="button"

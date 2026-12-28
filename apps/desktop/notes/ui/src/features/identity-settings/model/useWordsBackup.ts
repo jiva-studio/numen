@@ -6,7 +6,7 @@
  */
 import { onBeforeUnmount, ref } from 'vue'
 import type { IdentityCalls } from './types'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import { useIdentityCall } from './useIdentityCall'
 import { useSetupStage } from './useSetupStage'
 import { getWordAnswers, useWordsConfirmation } from './useWordsConfirmation'
@@ -47,7 +47,7 @@ export function useWordsBackup(getIdentity: () => IdentityCalls) {
   const confirm = async (): Promise<void> => {
     if (isBusy.value) return
     if (!confirmation.check()) {
-      problem.value = words.identityNotValid
+      problem.value = t('identity.invalidWords')
       return
     }
     const answers = getWordAnswers(confirmation)

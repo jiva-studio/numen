@@ -4,16 +4,12 @@
 import { describe, expect, it } from 'vitest'
 import type { PaletteGroup } from '@numen/workbench'
 import type { SlotCommand } from '@numen/plugin-host'
-import { WORDS as windowWords } from '@/shared/ui/words'
-import { PALETTE_WORDS } from '../words'
 import { createAppCommands } from '@/testing/appCommands'
 import { runSupport } from './palette/runSupport'
 import { createCommandPalette } from './palette/palette'
 import { useSearch, type NameMatch, type SearchDeps } from './search/search'
 import type { SearchResult } from './search/lookup'
 import type { CommandTarget } from '@/shared/model/command'
-
-const words = { ...windowWords, ...PALETTE_WORDS }
 
 const ATLAS = 'org.example.atlas'
 const SHOW: SlotCommand = {
@@ -92,7 +88,7 @@ const searchFor = async (
     searchNames: async () => found.names ?? [],
     search: async (_query, mode) => (mode === 'words' ? (found.searchResults ?? []) : []),
   }
-  const search = useSearch(core, words, {
+  const search = useSearch(core, {
     wait: now,
     getTarget: () => target,
     menu: { getEntries: () => [SHOW] },
@@ -105,7 +101,6 @@ const searchFor = async (
 const listCommands = (target: CommandTarget) => {
   const commands = createCommandPalette({
     core: { searchNames: async () => [], listVaults: async () => ({ vaults: [], showing: '' }) },
-    words,
     getTarget: () => target,
     knows: { getTitle: () => '', getTabAt: () => null },
     lists: { getStepGroups: () => [], applyItemPreview: () => undefined },

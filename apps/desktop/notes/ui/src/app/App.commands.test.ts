@@ -27,7 +27,7 @@ import {
   settle,
 } from '@/testing/window'
 import { Palette, type PaletteGroup } from '@numen/workbench'
-import { WORDS } from '@/shared/ui/words'
+import { t } from '@/shared/lib/t'
 
 describe('the palette', () => {
   /** A keystroke taken on the window, and whether the window took it. */
@@ -271,7 +271,7 @@ describe('the request to open the settings', () => {
     ])
     const window = await mountWindow(createWindowTransport(tabKinds.answers))
     const getTabNames = () => window.findAll('[role="tab"]').map((one) => one.text())
-    expect(getTabNames().some((name) => name.includes(WORDS.settings))).toBe(false)
+    expect(getTabNames().some((name) => name.includes(t('common.settings')))).toBe(false)
     const saved = [
       { id: 'tab-1', kind: 'reader:viewer', path: 'cards/Place.md', title: 'Place', state: '' },
     ]
@@ -284,6 +284,6 @@ describe('the request to open the settings', () => {
     await window.find('.tab-unavailable__action').trigger('click')
     await settle()
 
-    expect(getTabNames().some((name) => name.includes(WORDS.settings))).toBe(true)
+    expect(getTabNames().some((name) => name.includes(t('common.settings')))).toBe(true)
   })
 })

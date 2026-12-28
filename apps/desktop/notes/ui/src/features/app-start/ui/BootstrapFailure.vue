@@ -4,7 +4,7 @@
  */
 import { TriangleAlert } from '@lucide/vue'
 import { Button } from '@numen/ui'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 defineProps<{
   message: string
@@ -18,8 +18,8 @@ defineEmits<{
 <template>
   <div class="bootstrap-failure" role="alert">
     <TriangleAlert class="bootstrap-failure__icon" aria-hidden="true" />
-    <p class="bootstrap-failure__message">{{ WORDS.loadFailed(message) }}</p>
-    <Button @click="$emit('retry')">{{ WORDS.retry }}</Button>
+    <p class="bootstrap-failure__message">{{ t('start.loadFailed', { message }) }}</p>
+    <Button @click="$emit('retry')">{{ t('start.retry') }}</Button>
   </div>
 </template>
 

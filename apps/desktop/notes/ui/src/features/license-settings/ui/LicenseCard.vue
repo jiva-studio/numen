@@ -8,7 +8,7 @@ import { Button, IslandCard } from '@numen/ui'
 import type { LicenseInfo } from '@/entities/license'
 import type { Result } from '@numen/result'
 import { useLicenseCard } from '../model/useLicensesPage'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import LicenseBuyMenu from './LicenseBuyMenu.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -82,7 +82,7 @@ function onDeactivate(): void {
         type="text"
         readonly
         :value="license.keyHint"
-        :aria-label="words.licenseKeyLabel(displayTitle)"
+        :aria-label="t('licenses.keyLabel', { title: displayTitle })"
       />
       <Button
         type="button"
@@ -91,7 +91,7 @@ function onDeactivate(): void {
         :disabled="isBusy"
         @click="onDeactivate"
       >
-        {{ isBusy ? words.licenseDeactivating : words.licenseDeactivate }}
+        {{ isBusy ? t('licenses.deactivating') : t('licenses.deactivate') }}
       </Button>
     </div>
 
@@ -103,8 +103,8 @@ function onDeactivate(): void {
         spellcheck="false"
         :value="draftKey"
         :disabled="isBusy"
-        :placeholder="words.licenseKeyPlaceholder"
-        :aria-label="words.licenseKeyLabel(displayTitle)"
+        :placeholder="t('licenses.keyPlaceholder')"
+        :aria-label="t('licenses.keyLabel', { title: displayTitle })"
         @input="onInputKey"
         @keydown.enter.prevent="onSubmitActivate"
       />
@@ -116,7 +116,7 @@ function onDeactivate(): void {
         :disabled="isBusy"
         @click="onSubmitActivate"
       >
-        {{ isBusy ? words.licenseActivating : words.licenseActivate }}
+        {{ isBusy ? t('licenses.activating') : t('licenses.activate') }}
       </Button>
       <LicenseBuyMenu v-else-if="buyOptions.length > 0" :options="buyOptions" />
     </div>

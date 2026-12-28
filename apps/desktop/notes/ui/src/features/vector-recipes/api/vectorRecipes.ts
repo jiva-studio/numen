@@ -2,7 +2,7 @@
 import type { VectorRecipeClient } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { VectorRecipe } from '../lib/types'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 /** The calls of the recipes over `client`. */
 export const createVectorRecipesApi = (client: VectorRecipeClient) => ({
@@ -20,7 +20,9 @@ export const createVectorRecipesApi = (client: VectorRecipeClient) => ({
   delete: async (recipe: string): Promise<Result<undefined, string>> => {
     const answer = await client.delete(recipe)
     if (answer.ok) return asValue(undefined)
-    return asFailure(answer.error.error === 'inUse' ? words.inUse : answer.error.message)
+    return asFailure(
+      answer.error.error === 'inUse' ? t('vectors.inUseDetail') : answer.error.message,
+    )
   },
 })
 

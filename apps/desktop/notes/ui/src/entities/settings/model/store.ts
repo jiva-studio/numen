@@ -8,6 +8,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { ReportedError } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
 import type { JsonValue } from '@/shared/api/json'
+import { t } from '@/shared/lib/t'
 import { createPluginSwitches, HOST_FIELD_ENABLED } from './pluginSwitches'
 import { createRemoteValues } from './remoteValues'
 import { createPluginsAccessor } from './translatedPlugins'
@@ -23,12 +24,6 @@ import { write } from '../lib/write'
 import type { SettingsApi, SettingsWritten } from '../api/settings'
 import { getSettingAt } from '../lib/settingAt'
 import { getValuesOfFile } from '../lib/valuesOfFile'
-
-/** Every label shown in the window. */
-export interface Words {
-  readonly unturned: string
-  readonly unreadSettings: string
-}
 
 const PATH_JOIN = '\u0000'
 
@@ -86,7 +81,6 @@ const createAppDeclared = () => ({
 
 const createSettingWrites = (
   requestWrite: (values: ReadonlyMap<string, SettingEdit>) => Promise<void>,
-  words: Words,
   say: MessageWriter,
 ) => {
   const writeSettings = async (edits: readonly SettingEdit[]): Promise<void> => {
@@ -96,7 +90,7 @@ const createSettingWrites = (
     try {
       await requestWrite(new Map(edits.map((one) => [getPathKey(one.at), one])))
     } catch (caughtError) {
-      say(`${words.unturned} ${formatError(caughtError)}`, 'error')
+      say(t('settings.notSaved', { reason: formatError(caughtError) }), 'error')
     }
   }
 
@@ -107,7 +101,7 @@ const createSettingWrites = (
   return { writeSettings, writeSetting }
 }
 
-export function createSettingsStore(api: SettingsStoreApi, words: Words, say: MessageWriter) {
+export function createSettingsStore(api: SettingsStoreApi, say: MessageWriter) {
   /** Every setting currently. It holds nothing until the vault has answered. */
   const target = shallowRef<JsonValue>({})
 
@@ -125,7 +119,7 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
     (answer) => {
       const file = parseSettingsText(answer.written)
       if (file === undefined) {
-        say(words.unreadSettings, 'error')
+        say(t('settings.unreadable'), 'error')
         return
       }
       target.value = file
@@ -159,7 +153,7 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
   const start = async (): Promise<void> => {
     const answer = await api.getSettings()
     const file = parseSettingsText(answer.written)
-    if (file === undefined) throw new ReportedError(words.unreadSettings)
+    if (file === undefined) throw new ReportedError(t('settings.unreadable'))
     applySettings(answer, file)
   }
 
@@ -167,7 +161,7 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
     const answer = await askVault(api)
     if (answer === undefined) return
     const file = parseSettingsText(answer.written)
-    if (file === undefined) say(words.unreadSettings, 'error')
+    if (file === undefined) say(t('settings.unreadable'), 'error')
     else applySettings(answer, file)
   }
 
@@ -208,7 +202,7 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
       isPending,
       isRequested,
     },
-    write: createSettingWrites(remoteValues.requestWrite, words, say),
+    write: createSettingWrites(remoteValues.requestWrite, say),
   }
 }
 

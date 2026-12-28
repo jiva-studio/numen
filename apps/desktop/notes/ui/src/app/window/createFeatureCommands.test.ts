@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { APP_KEYBINDINGS } from '@numen/plugin-host'
 import { createNamedIcon } from '@numen/ui'
 import { COMMAND, createRowKeys, findIcon } from '@/shared/model/command'
-import { WORDS } from '@/shared/ui/words'
 import { createAppCommands, createEmptyWindow } from '@/testing/appCommands'
 import { collectFeatureCommands } from './createFeatureCommands'
 
@@ -50,7 +49,7 @@ const OPENS_A_PALETTE = ['app:vault.search', 'app:commands.open']
 const appKeys = APP_KEYBINDINGS.filter((one) => !OPENS_A_PALETTE.includes(one.command))
 
 describe('the commands of the features', () => {
-  const collected = collectFeatureCommands(createEmptyWindow(), WORDS, 'linux')
+  const collected = collectFeatureCommands(createEmptyWindow(), 'linux')
 
   it('are carried out by something, each row either by a handler or through the command it names', () => {
     const missing = collected.commands

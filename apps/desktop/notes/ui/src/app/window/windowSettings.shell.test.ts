@@ -3,11 +3,10 @@
  * follows a write of a setting of the shell: the theme, the mode and the scales are applied after
  * the file changes. Every value here is invented.
  */
-import { createSettingsStore, SETTINGS_WORDS } from '@/entities/settings'
+import { createSettingsStore } from '@/entities/settings'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createWindowSettingsPart } from '@/testing/windowSettings'
 import { THEME_MODE, THEME_ORIGIN } from '@numen/core-client'
-import { WORDS } from '@/shared/ui/words'
 import { createSettingsCoreApi, type SettingsCore } from '@/testing/settingsWire'
 import type { MessageLog } from '@/shared/model/notices/messages'
 import type { WindowTabs } from '@/entities/tab'
@@ -66,12 +65,7 @@ const createWindow = () => {
   } as unknown as WindowTabs
   const settings = createWindowSettingsPart({
     api,
-    rest: createSettingsStore(
-      api.configuration.settings,
-      SETTINGS_WORDS,
-      log.getWriter('configured'),
-    ),
-    words: WORDS,
+    rest: createSettingsStore(api.configuration.settings, log.getWriter('configured')),
     log,
     windowTabs,
     onSizeChanged: vi.fn(),

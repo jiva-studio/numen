@@ -1,4 +1,4 @@
-import { PLUGIN_FAILURE_WORDS } from '@/entities/plugin'
+import { t } from '@/shared/lib/t'
 import { formatError } from '@/shared/api/errors'
 import type { MessageLog } from '@/shared/model/notices/messages'
 
@@ -27,16 +27,16 @@ export function createPluginReports(
     reportError: (pluginId: string, error: unknown) =>
       write(
         pluginId,
-        PLUGIN_FAILURE_WORDS.error(getPluginName(pluginId), formatError(error)),
+        t('plugins.error', { name: getPluginName(pluginId), message: formatError(error) }),
         'error',
       ),
     reportLoadError: (pluginId: string, error: unknown) =>
       write(
         pluginId,
-        PLUGIN_FAILURE_WORDS.stopped(
-          getPluginName(pluginId),
-          `${PLUGIN_FAILURE_WORDS.loadFailed}: ${formatLoadError(error)}`,
-        ),
+        t('plugins.startFailed', {
+          name: getPluginName(pluginId),
+          reason: formatLoadError(error),
+        }),
         'error',
       ),
   }

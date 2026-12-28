@@ -4,7 +4,7 @@ import { getPaletteValues } from './paletteValues'
 import { withWhen } from './availability'
 import { flushTab, type Notes } from './notes'
 import { getValues, withValues } from './values'
-import { WORDS } from '@/shared/ui/words'
+import { t } from '@/shared/lib/t'
 import type { CommandTarget } from './invocation'
 
 const chosenDocument = (override: Partial<CommandTarget> = {}): CommandTarget => ({
@@ -137,7 +137,7 @@ describe('the values and tab flush of a command', () => {
       tabId: null,
       isWaiting: false,
     })
-    expect(WORDS.undeleted(1)).toBe('Not deleted: 1 item in the trash')
-    expect(WORDS.undeleted(2)).toBe('Not deleted: 2 items in the trash')
+    expect(t('vault.undeleted', { count: 1 })).toBe('Not deleted: 1 item in the trash')
+    expect(t('vault.undeleted', { count: 2 })).toBe('Not deleted: 2 items in the trash')
   })
 })

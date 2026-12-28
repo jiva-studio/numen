@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createEmitter } from '@/shared/api/emitter'
-import { createSettingsStore, SETTINGS_WORDS } from '@/entities/settings'
+import { createSettingsStore } from '@/entities/settings'
 import { nextTick, ref } from 'vue'
 import type { PluginContext, WorkspaceHost } from '@numen/plugin-host'
 import { createNoticeQueue } from '@numen/workbench'
@@ -41,11 +41,7 @@ const createSupport = () => {
       registerExtensionReader: vi.fn(() => () => undefined),
       registerEditor: vi.fn(() => () => undefined),
     } as never,
-    rest: createSettingsStore(
-      createAnsweredApi({}).configuration.settings,
-      SETTINGS_WORDS,
-      vi.fn(),
-    ),
+    rest: createSettingsStore(createAnsweredApi({}).configuration.settings, vi.fn()),
     getServices: () => ({
       workspace: { getNoteInFocus: () => ({ path: '', title: '' }) } as unknown as WorkspaceHost,
     }),
@@ -149,11 +145,7 @@ describe('the settings and notices a plugin is given', () => {
         registerExtensionReader: vi.fn(() => () => undefined),
         registerEditor: vi.fn(() => () => undefined),
       } as never,
-      rest: createSettingsStore(
-        createAnsweredApi({}).configuration.settings,
-        SETTINGS_WORDS,
-        vi.fn(),
-      ),
+      rest: createSettingsStore(createAnsweredApi({}).configuration.settings, vi.fn()),
       ...more,
     })
 
@@ -200,7 +192,6 @@ describe('the settings and notices a plugin is given', () => {
           }),
         updateSettings: () => Promise.resolve(),
       }).configuration.settings,
-      SETTINGS_WORDS,
       vi.fn(),
     )
     const { pluginHost } = createWith({ rest })

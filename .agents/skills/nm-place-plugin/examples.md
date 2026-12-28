@@ -59,11 +59,12 @@ frontend/
 ├── api/wire.ts       # createApi(SERVICE) behind the UpdateApi interface
 ├── model/updates.ts  # createUpdates(deps): state and actions; imports UpdateApi as a type only
 ├── lib/release.ts    # pure: formatReleaseDate, getPlatformMessage
+├── lib/t.ts          # t: the texts of locales/en.json and ru.json beside frontend/
 ├── ui/               # the humble views: UpdateIndicator.vue, UpdatePopover.vue
-└── words.ts, types.ts, styles.css
+└── types.ts, styles.css
 ```
 
-- The direction is `ui` to `model` to `api` to `lib`: `model/updates.ts` imports the types of `api`; `lib/release.ts` imports `../types` and `../words` and none of the segments.
+- The direction is `ui` to `model` to `api` to `lib`: `model/updates.ts` imports the types of `api`; `lib/release.ts` imports `../types` and `./t` and none of the other segments.
 - `activate` takes `UpdateParts` with the real parts as the default, so `index.test.ts` and `model/updates.test.ts` pass fakes.
 - `api/updater.test.ts` reads the JSON files of `testdata/api/`, which the Go tests of the backend read as well. The frontend never imports a Go package, and the backend never imports a TypeScript file.
 - The plugin imports `@numen/plugin-sdk` and `@numen/ui` and nothing else of the repository.

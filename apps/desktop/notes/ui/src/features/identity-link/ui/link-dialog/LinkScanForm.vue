@@ -4,9 +4,9 @@
  * paste the link of the other device into. A machine without a camera, or a camera that fails to open, says so in
  * the frame of the scanner, the same frame the recovery kit scan has.
  */
+import { computed } from 'vue'
 import { QrScanner, type ScannerCamera } from '@numen/ui'
-import { WORDS as shared } from '@/shared/ui/words'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 import LinkField from './LinkField.vue'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -24,12 +24,17 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const scannerWords = {
-  starting: shared.cameraStarting,
-  cameraName: shared.cameraName,
-  rejectedCode: words.linkRejectedCode,
-  camera: shared.cameraFailure,
-}
+const scannerWords = computed(() => ({
+  starting: t('camera.starting'),
+  cameraName: t('camera.name'),
+  rejectedCode: t('link.rejectedCode'),
+  camera: {
+    denied: t('camera.denied'),
+    missing: t('camera.missing'),
+    busy: t('camera.busy'),
+    failed: t('camera.failed'),
+  },
+}))
 </script>
 
 <template>
@@ -44,7 +49,7 @@ const scannerWords = {
     <template v-else>
       <LinkField
         :model-value="modelValue"
-        :label="words.linkPaste"
+        :label="t('link.fromOtherDevice')"
         is-label-hidden
         is-mono
         @update:model-value="emit('update:modelValue', $event)"

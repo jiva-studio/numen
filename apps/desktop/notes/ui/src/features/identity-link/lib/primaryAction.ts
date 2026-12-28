@@ -1,4 +1,4 @@
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import type { LinkView } from './phases'
 
 /** The one step forward of a link dialog: its label and whether it can be pressed now. */
@@ -14,21 +14,23 @@ export interface PrimaryState {
   isPasting: boolean
 }
 
-const LABELS: Partial<Record<LinkView, string>> = {
-  peer: words.linkApprove,
-  account: words.linkJoin,
-  stalled: words.linkTryAgain,
-  refused: words.linkTryAgain,
-  failed: words.linkTryAgain,
+type LabelKey = 'link.approve' | 'link.join' | 'common.tryAgain'
+
+const LABEL_KEYS: Partial<Record<LinkView, LabelKey>> = {
+  peer: 'link.approve',
+  account: 'link.join',
+  stalled: 'common.tryAgain',
+  refused: 'common.tryAgain',
+  failed: 'common.tryAgain',
 }
 
 export function getPrimaryAction(view: LinkView, state: PrimaryState): PrimaryAction | undefined {
   if (view === 'scan') {
     return state.isPasting
-      ? { label: words.linkUse, isDisabled: state.isBusy || !state.hasInput }
+      ? { label: t('link.use'), isDisabled: state.isBusy || !state.hasInput }
       : undefined
   }
-  const label = LABELS[view]
-  if (label === undefined) return undefined
-  return { label, isDisabled: state.isBusy }
+  const key = LABEL_KEYS[view]
+  if (key === undefined) return undefined
+  return { label: t(key), isDisabled: state.isBusy }
 }

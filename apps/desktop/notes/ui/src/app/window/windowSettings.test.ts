@@ -5,13 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { createWindowSettingsPart } from '@/testing/windowSettings'
-import { WORDS } from '@/shared/ui/words'
-import {
-  createSettingsStore,
-  SETTINGS_WORDS,
-  type PluginInfo,
-  type PluginSettingInfo,
-} from '@/entities/settings'
+import { createSettingsStore, type PluginInfo, type PluginSettingInfo } from '@/entities/settings'
 import { createSettingsCoreApi, type SettingsCore } from '@/testing/settingsWire'
 import type { MessageLog, MessageWriter } from '@/shared/model/notices/messages'
 import type { WindowTabs } from '@/entities/tab'
@@ -51,10 +45,9 @@ const createSettings = (
   const onSizeChanged = vi.fn()
   const settings = createWindowSettingsPart({
     api,
-    rest: createSettingsStore(api.configuration.settings, SETTINGS_WORDS, (text, level) =>
+    rest: createSettingsStore(api.configuration.settings, (text, level) =>
       writerFns.configured?.(text, level),
     ),
-    words: WORDS,
     log,
     windowTabs,
     onSizeChanged,

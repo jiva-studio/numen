@@ -7,8 +7,7 @@ import {
   type CommandInvocation,
   type CommandTarget,
 } from '@/shared/model/command'
-import { WORDS } from '@/shared/ui/words'
-import { PALETTE_WORDS } from '../../words'
+import { t } from '@/shared/lib/t'
 import { createCommandPalette } from '../palette/palette'
 import { runSupport } from '../palette/runSupport'
 import { createCommandDeps } from './createCommandDeps'
@@ -52,7 +51,6 @@ const setup = () => {
       searchNames: () => Promise.resolve([]),
       listVaults: () => Promise.resolve({ vaults: [], showing: '' }),
     },
-    words: { ...WORDS, ...PALETTE_WORDS },
     getTarget: () => TARGET,
     knows: { getTitle: () => '', getTabAt: () => null },
     lists: { getStepGroups: () => [], applyItemPreview: () => undefined },
@@ -115,7 +113,7 @@ describe('running a command', () => {
 
     runner.runCommand('app:note.save', { ...TARGET, path: '' })
 
-    expect(texts()).toStrictEqual([[PALETTE_WORDS.noNote, 'error']])
+    expect(texts()).toStrictEqual([[t('palette.noNote'), 'error']])
   })
 
   it('writes the error of a command that fails', async () => {
@@ -173,7 +171,7 @@ describe('a run to its end, as a plugin awaits it', () => {
     const { runner, texts } = setup()
 
     await expect(runner.runCommandToEnd('app:note.save', { ...TARGET, path: '' })).rejects.toThrow(
-      PALETTE_WORDS.noNote,
+      t('palette.noNote'),
     )
     expect(texts()).toStrictEqual([])
   })

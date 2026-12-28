@@ -7,6 +7,7 @@
 import { computed } from 'vue'
 import { Trash2 } from '@lucide/vue'
 import { Button, Tooltip, useTooltip } from '@numen/ui'
+import { t } from '@/shared/lib/t'
 import { formatPathLabel, getChooseButtonLabel, parsePaths } from '../../lib/pathField'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -16,11 +17,6 @@ const props = defineProps<{
   labelledBy: string
   describedBy?: string | undefined
   isMulti?: boolean
-  words: {
-    readonly pathChoose: string
-    readonly pathAdd?: string
-    readonly pathClear: string
-  }
 }>()
 
 const emit = defineEmits<{
@@ -33,7 +29,7 @@ const tip = useTooltip()
 const paths = computed(() => parsePaths(props.path))
 const hasMultipleRows = computed(() => Boolean(props.isMulti))
 const multiRowPaths = computed(() => (hasMultipleRows.value ? paths.value : []))
-const chooseButtonLabel = computed(() => getChooseButtonLabel(props.isMulti, props.words))
+const chooseButtonLabel = computed(() => getChooseButtonLabel(props.isMulti))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onChoose() {
@@ -70,10 +66,10 @@ function onClear(targetPath?: string) {
         v-if="paths[0]"
         variant="outline"
         size="icon-small"
-        :aria-label="words.pathClear"
-        @mouseenter="tip.open($event, words.pathClear)"
+        :aria-label="t('settings.clearPath')"
+        @mouseenter="tip.open($event, t('settings.clearPath'))"
         @mouseleave="tip.close"
-        @focus="tip.open($event, words.pathClear)"
+        @focus="tip.open($event, t('settings.clearPath'))"
         @blur="tip.close"
         @click="onClear(paths[0])"
       >
@@ -92,10 +88,10 @@ function onClear(targetPath?: string) {
       <Button
         variant="outline"
         size="icon-small"
-        :aria-label="words.pathClear"
-        @mouseenter="tip.open($event, words.pathClear)"
+        :aria-label="t('settings.clearPath')"
+        @mouseenter="tip.open($event, t('settings.clearPath'))"
         @mouseleave="tip.close"
-        @focus="tip.open($event, words.pathClear)"
+        @focus="tip.open($event, t('settings.clearPath'))"
         @blur="tip.close"
         @click="onClear(item)"
       >

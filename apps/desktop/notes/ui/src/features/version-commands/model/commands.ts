@@ -7,7 +7,7 @@ import { type Command, type FeatureCommands } from '@/entities/command'
 import { COMMAND, type CommandInvocation, type CommandTarget } from '@/shared/model/command'
 import type { DeclaredCommandsApi } from '@/entities/plugin'
 import type { MessageWriter } from '@/shared/model/notices/messages'
-import { VERSION_WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /** The plugin id the core serves the commands of the application under: none. */
 const CORE_PLUGIN = ''
@@ -39,7 +39,9 @@ const deleteText = async (
 const createRows = (deps: VersionCommandsDeps): readonly Command[] => [
   {
     id: COMMAND.deleteText,
-    text: VERSION_WORDS.deleteText,
+    get text() {
+      return t('commands.deleteText')
+    },
     group: 'file',
     input: 'items',
     isAvailable: (target) => getFile(target) !== '' && target.isFolder !== true,

@@ -7,8 +7,7 @@
 import { computed } from 'vue'
 import { QrScanner, StageList, type ScannerCamera } from '@numen/ui'
 import { getRestoreStages } from '../model/getRestoreStages'
-import { WORDS as shared } from '@/shared/ui/words'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import IdentityDialog from './IdentityDialog.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -27,18 +26,23 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const stages = computed(() => getRestoreStages(props.slots, props.isBusy, props.problem !== ''))
-const scannerWords = {
-  starting: shared.cameraStarting,
-  cameraName: shared.cameraName,
-  rejectedCode: words.identityRestoreRejectedCode,
-  camera: shared.cameraFailure,
-}
+const scannerWords = computed(() => ({
+  starting: t('camera.starting'),
+  cameraName: t('camera.name'),
+  rejectedCode: t('restore.rejectedCode'),
+  camera: {
+    denied: t('camera.denied'),
+    missing: t('camera.missing'),
+    busy: t('camera.busy'),
+    failed: t('camera.failed'),
+  },
+}))
 </script>
 
 <template>
   <IdentityDialog
-    :title="words.identityRestoreSheets"
-    :hint="words.restoreSheetsHint"
+    :title="t('restore.scanTitle')"
+    :hint="t('restore.sheetsHint')"
     @cancel="emit('cancel')"
   >
     <QrScanner

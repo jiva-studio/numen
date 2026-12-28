@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { LinkCalls } from '../lib/types'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import { createLinkSession } from './createLinkSession'
 import type { HostState } from './types'
 import { useCopyText } from '@/shared/model/useCopyText'
@@ -35,7 +35,7 @@ export function createHostLink(options: HostLinkOptions) {
     extra:
       view.value === 'qr' || view.value === 'preparing'
         ? {
-            label: isCopied.value ? words.linkCopied : words.linkCopy,
+            label: isCopied.value ? t('common.copied') : t('link.copy'),
             isDisabled: (session.link.value?.qrText ?? '') === '',
           }
         : undefined,

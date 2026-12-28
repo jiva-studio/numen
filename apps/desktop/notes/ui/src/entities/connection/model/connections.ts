@@ -15,7 +15,8 @@ import type {
   ConnectionTypeInfo,
   OperationTitles,
 } from '../lib/types'
-import { CONNECTION_WORDS } from '../words'
+import { t } from '@/shared/lib/t'
+import { describeFailure } from '../lib/describeFailure'
 import {
   translateConnection,
   translateConnectionType,
@@ -27,7 +28,15 @@ export function createConnectionStore(api: ConnectionApi, notify: MessageWriter)
   const types = shallowRef<readonly ConnectionTypeInfo[]>([])
   const operationTitles = shallowRef<OperationTitles>({})
   let hasLoaded = false
-  const remote = createRemoteCalls<ConnectionFailure>(CONNECTION_WORDS, notify)
+  const remote = createRemoteCalls<ConnectionFailure>(
+    {
+      get loadFailed() {
+        return t('connections.loadFailed')
+      },
+      describeFailure,
+    },
+    notify,
+  )
 
   /** Reads the types and the connections again. A failed read keeps what the store held. */
   const load = async (): Promise<void> => {

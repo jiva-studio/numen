@@ -5,9 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { SLOT, type CommandTarget as RunTarget } from '@numen/plugin-host'
-import { WORDS as windowWords } from '@/shared/ui/words'
 import { createRealWindow, readManifest } from '@/testing/realCommands'
-import { PALETTE_WORDS } from '../../words'
 import { createNameItem, resolveChoice, type NameMatch } from './lookup'
 
 const REEF: RunTarget = { path: 'Reef.md', title: 'Reef', isFolder: false, others: [], tab: '' }
@@ -32,7 +30,7 @@ describe('the entries of a search result that show a note', () => {
       type: 'note',
     }
     const entries = one.pluginHost.slots.getEntries(SLOT.paletteSearchResult, REEF)
-    const row = createNameItem(found, { ...windowWords, ...PALETTE_WORDS }, entries)
+    const row = createNameItem(found, entries)
     const actions = row.hit.actionIds.filter((id) => row.hit.actionCommands?.[id] === REVEAL)
     expect(actions).not.toStrictEqual([])
 

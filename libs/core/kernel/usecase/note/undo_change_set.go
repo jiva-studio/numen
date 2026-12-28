@@ -141,19 +141,23 @@ func isAsTheChangeSetLeft(ctx context.Context, reader vaultport.VaultReader, ent
 	if entry.HashAfter == "" {
 		return isFolder(ctx, reader, entry.Path), nil
 	}
-	file, err := reader.Open(ctx, entry.Path)
+	hash, err := readFileHash(ctx, reader, entry.Path)
 	if errors.Is(err, edit.ErrNotExist) || errors.Is(err, edit.ErrNotANote) {
 		return false, nil
 	}
+	return err == nil && hash == entry.HashAfter, err
+}
+
+func readFileHash(ctx context.Context, reader vaultport.VaultReader, path string) (string, error) {
+	if isFolder(ctx, reader, path) {
+		return "", nil
+	}
+	file, err := reader.Open(ctx, path)
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	hash, err := domain.HashReader(file)
-	err = errors.Join(err, file.Close())
-	if err != nil {
-		return false, err
-	}
-	return hash == entry.HashAfter, nil
+	return hash, errors.Join(err, file.Close())
 }
 
 func isFolder(ctx context.Context, reader vaultport.VaultReader, path string) bool {

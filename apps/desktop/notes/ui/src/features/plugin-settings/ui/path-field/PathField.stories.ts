@@ -6,7 +6,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
 import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
-import { WORDS } from '../../words'
+import { t } from '@/shared/lib/t'
 import PathField from './PathField.vue'
 
 interface Knobs {
@@ -20,7 +20,7 @@ const onClear = fn()
 
 const render = (args: Knobs) => ({
   components: { PathField, SettingRow },
-  setup: () => ({ args, words: WORDS, onChoose, onClear }),
+  setup: () => ({ args, onChoose, onClear }),
   template: `
     <div class="numen" style="container:settings / inline-size;inline-size:48rem;padding:1rem;background:var(--numen-surface)">
       <SettingRow v-slot="{ labelledBy }" at="path" name="Programs" detail="The programs this plugin runs." :value-layout="args.isMulti ? 'contents' : 'auto'">
@@ -29,7 +29,6 @@ const render = (args: Knobs) => ({
           :problem="args.problem"
           :labelled-by="labelledBy"
           :is-multi="args.isMulti"
-          :words="words"
           @choose="onChoose"
           @clear="onClear"
         />
@@ -73,8 +72,8 @@ export const OnePath: Story = {
   play: async ({ canvasElement }) => {
     const canvas = getField(canvasElement)
     await expectOneButtonFamily(canvasElement)
-    const choose = canvas.getByRole('button', { name: WORDS.pathChoose })
-    const clear = canvas.getByRole('button', { name: WORDS.pathClear })
+    const choose = canvas.getByRole('button', { name: t('settings.choosePath') })
+    const clear = canvas.getByRole('button', { name: t('settings.clearPath') })
 
     await userEvent.click(clear)
     await expect(onClear).toHaveBeenLastCalledWith('/opt/sample/bin/program')
@@ -89,7 +88,7 @@ export const NoPath: Story = {
   play: async ({ canvasElement }) => {
     const canvas = getField(canvasElement)
     await expect(canvas.getAllByRole('button').map((one) => one.textContent?.trim())).toStrictEqual(
-      [WORDS.pathChoose],
+      [t('settings.choosePath')],
     )
   },
 }
@@ -103,8 +102,8 @@ export const SeveralPaths: Story = {
   play: async ({ canvasElement }) => {
     const canvas = getField(canvasElement)
     await expectOneButtonFamily(canvasElement)
-    await expect(canvas.getByRole('button', { name: WORDS.pathAdd })).toBeVisible()
-    const clears = canvas.getAllByRole('button', { name: WORDS.pathClear })
+    await expect(canvas.getByRole('button', { name: t('settings.addPath') })).toBeVisible()
+    const clears = canvas.getAllByRole('button', { name: t('settings.clearPath') })
     await expect(clears).toHaveLength(2)
     await userEvent.click(clears[1]!)
     await expect(onClear).toHaveBeenLastCalledWith(

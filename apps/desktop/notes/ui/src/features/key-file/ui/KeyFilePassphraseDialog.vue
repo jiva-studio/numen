@@ -5,7 +5,7 @@
  */
 import { Button, Dialog } from '@numen/ui'
 import { usePassphraseRepeat } from '../model/usePassphraseRepeat'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import PassphraseField from './PassphraseField.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -28,33 +28,35 @@ function onSubmit(): void {
 <template>
   <Dialog
     is-form
-    :label="words.startPassphrase"
-    :close-label="words.closeDialog"
-    :hint="words.startPassphraseText"
+    :label="t('keyFile.protect')"
+    :close-label="t('common.close')"
+    :hint="t('keyFile.protectText')"
     @submit="onSubmit"
     @cancel="emit('cancel')"
   >
     <PassphraseField
-      :label="words.passphraseField"
+      :label="t('keyFile.passphrase')"
       :value="passphrase"
       :is-disabled="isBusy"
       @change="(value) => (passphrase = value)"
     />
     <PassphraseField
-      :label="words.confirmField"
+      :label="t('keyFile.repeatPassphrase')"
       :value="confirmation"
       :is-disabled="isBusy"
       :is-invalid="isMismatch"
       @change="(value) => (confirmation = value)"
     />
-    <p v-if="isMismatch" role="alert" class="key-file-passphrase__problem">{{ words.mismatch }}</p>
+    <p v-if="isMismatch" role="alert" class="key-file-passphrase__problem">
+      {{ t('keyFile.mismatch') }}
+    </p>
     <p v-if="problem !== ''" role="alert" class="key-file-passphrase__problem">{{ problem }}</p>
     <template #actions>
       <Button type="button" variant="ghost" :disabled="isBusy" @click="emit('cancel')">
-        {{ words.cancel }}
+        {{ t('common.cancel') }}
       </Button>
       <Button type="submit" variant="solid" :disabled="isBusy || !isComplete">
-        {{ isBusy ? words.saving : words.continue }}
+        {{ isBusy ? t('common.saving') : t('common.continue') }}
       </Button>
     </template>
   </Dialog>

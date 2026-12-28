@@ -21,7 +21,7 @@ import {
 import { NavigationRow } from '@numen/plugin-manager'
 import type { AccountPlugin, DeviceInfo, IdentityInfo } from '@/entities/identity'
 import { DevicesSection, type DeviceCalls } from '@/features/identity-link'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 import { getRestoreActions } from './restoreActions'
 
@@ -53,13 +53,16 @@ const accountActions = computed<readonly CardActionItem[]>(() => [
     : getRestoreActions(props.isBusy, canLink.value)),
   {
     id: 'delete',
-    label: props.info.isRevoked ? words.deviceDeleteRevoked : words.identityDelete,
+    label: props.info.isRevoked ? t('identity.deleteFromDevice') : t('identity.delete'),
     icon: Trash2,
     isDisabled: props.isBusy,
     isDanger: true,
   },
 ])
-const date = computed(() => formatDay(props.info.deviceAddedAt, getNow()))
+const linked = computed(() => {
+  const date = formatDay(props.info.deviceAddedAt, getNow())
+  return date === '' ? t('devices.linked') : t('devices.linkedOn', { date })
+})
 const thisDevice = computed<DeviceInfo>(() => ({
   name: props.info.deviceName,
   fingerprint: props.info.deviceFingerprint,
@@ -85,15 +88,19 @@ function onConfirmReplace(): void {
 </script>
 
 <template>
-  <IslandCard :title="words.identitySection">
+  <IslandCard :title="t('identity.title')">
     <template #aside>
-      <CardActions :items="accountActions" :more-label="words.moreActions" @choose="onChoose" />
+      <CardActions
+        :items="accountActions"
+        :more-label="t('common.moreActions')"
+        @choose="onChoose"
+      />
     </template>
     <SettingRow
       class="identity-details__fact"
       at="identity-account"
-      :name="words.identityAccount"
-      :detail="words.identityAccountDetail"
+      :name="t('identity.fingerprint')"
+      :detail="t('identity.fingerprintDetail')"
     >
       <Fingerprint
         class="identity-details__fingerprint"
@@ -103,19 +110,19 @@ function onConfirmReplace(): void {
     </SettingRow>
     <slot />
     <p v-if="info.isRevoked" role="alert" class="identity-details__revoked">
-      {{ words.deviceRevokedNotice }}
+      {{ t('devices.revoked') }}
     </p>
     <p v-if="problem !== ''" role="alert" class="identity-details__problem">{{ problem }}</p>
   </IslandCard>
 
-  <IslandCard class="identity-details__devices" :title="words.identityDevices">
+  <IslandCard class="identity-details__devices" :title="t('devices.title')">
     <template #aside>
       <CardAction
         v-if="!info.isRevoked"
         is-primary
         :is-disabled="!canLink"
-        v-bind="canLink ? {} : { disabledReason: words.identityLinkNeedsAccount }"
-        :label="words.identityLinkDevice"
+        v-bind="canLink ? {} : { disabledReason: t('identity.linkNeedsAccount') }"
+        :label="t('devices.linkNew')"
         @click="isLinking = true"
       >
         <Link :size="14" aria-hidden="true" />
@@ -133,10 +140,10 @@ function onConfirmReplace(): void {
       class="identity-details__current"
       is-static
       :name="info.deviceName"
-      :detail="words.identityDeviceLinked(date)"
+      :detail="linked"
     >
       <template #name-suffix>
-        <span class="settings-badge">{{ words.identityThisDevice }}</span>
+        <span class="settings-badge">{{ t('devices.thisDevice') }}</span>
       </template>
       <template #trail>
         <Fingerprint
@@ -151,11 +158,11 @@ function onConfirmReplace(): void {
   <ConfirmDialog
     v-if="isAskingDelete"
     tone="danger"
-    :text="words.identityDeleteWarning"
-    :label="words.identityDeleteTitle"
-    :close-label="words.identityDeleteClose"
-    :confirm-text="words.identityDeleteConfirm"
-    :cancel-text="words.identityDeleteCancel"
+    :text="t('identity.deleteWarning')"
+    :label="t('identity.deleteTitle')"
+    :close-label="t('common.close')"
+    :confirm-text="t('common.delete')"
+    :cancel-text="t('common.cancel')"
     @confirm="emit('confirm')"
     @cancel="emit('cancel')"
   />
@@ -163,11 +170,11 @@ function onConfirmReplace(): void {
   <ConfirmDialog
     v-if="replacing !== ''"
     tone="danger"
-    :text="words.replaceText"
-    :label="words.replaceTitle"
-    :close-label="words.replaceCancel"
-    :confirm-text="words.replaceConfirm"
-    :cancel-text="words.replaceCancel"
+    :text="t('identity.replaceText')"
+    :label="t('identity.replaceTitle')"
+    :close-label="t('common.cancel')"
+    :confirm-text="t('identity.replace')"
+    :cancel-text="t('common.cancel')"
     @confirm="onConfirmReplace"
     @cancel="replacing = ''"
   />

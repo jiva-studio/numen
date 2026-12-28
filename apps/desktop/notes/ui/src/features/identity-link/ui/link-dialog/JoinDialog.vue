@@ -7,7 +7,7 @@
  */
 import { Dialog, type ScannerCamera } from '@numen/ui'
 import type { JoinState } from '../../model/types'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 import LinkActions from './LinkActions.vue'
 import LinkProgress from './LinkProgress.vue'
 import LinkScanForm from './LinkScanForm.vue'
@@ -28,8 +28,8 @@ const emit = defineEmits<{
 <template>
   <Dialog
     is-form
-    :label="words.linkJoinTitle"
-    :close-label="words.linkClose"
+    :label="t('devices.useExisting')"
+    :close-label="t('common.close')"
     :hint="state.hint"
     size="md"
     :step="state.view"
