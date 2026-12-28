@@ -25,7 +25,9 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/writegate"
 )
 
-// Server is a proxy of the test in front of the real sync server and the real account server (the sign-in, the link relay, the chain and the subscription): a switch that makes them unreachable, a hook that loses one response, a hook that runs after a server answered, and the counters of the calls.
+// Server is a proxy of the test in front of the real sync server and the real account server (the sign-in, the link
+// relay, the chain and the subscription): a switch that makes them unreachable, a hook that loses one response, a
+// hook that runs after a server answered, and the counters of the calls.
 // URL is the public address of the real sync server and AccountURL the one of the real account server, which the computers dial and each server names as its own.
 type Server struct {
 	URL        string
