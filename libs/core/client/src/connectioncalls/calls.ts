@@ -68,6 +68,8 @@ export interface ConnectionCallRowFailure {
   readonly connectionName: string
   readonly reason: string
   readonly code: ConnectionCallFailureCode
+  /** The time after which the connection says it can answer, absent when it gives none. */
+  readonly retryAfterMs?: number
 }
 
 /** Why no row answered a call. */
@@ -126,9 +128,7 @@ export interface ConnectionCallClient {
    * The values a row field of a connection among the rows can take, as its provider lists them. It throws
    * for a connection that is not among the rows and for a provider that cannot list them.
    */
-  listRowOptions(
-    request: ConnectionCallRowOptionsRequest,
-  ): Promise<readonly RowOption[]>
+  listRowOptions(request: ConnectionCallRowOptionsRequest): Promise<readonly RowOption[]>
 }
 
 const readErrorCode = (code: ErrorCode): ConnectionCallErrorCode => {
@@ -167,6 +167,7 @@ const readFailure = (failure: CallFailure): ConnectionCallFailure => ({
     connectionName: one.connectionName,
     reason: one.reason,
     code: readFailureCode(one.code),
+    ...(one.retryAfterMs > 0n ? { retryAfterMs: Number(one.retryAfterMs) } : {}),
   })),
 })
 

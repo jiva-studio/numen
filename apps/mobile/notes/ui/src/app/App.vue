@@ -35,12 +35,12 @@ const {
   close: (started) => started.close(),
 })
 const message = ref('')
-const language = useDictationLanguage()
+const getLanguage = useDictationLanguage(() => services.value?.settingsState.settings)
 const tabTransition = useTabTransition()
 useUsageRefresh(() => services.value?.menu.usage)
 useRetentionRefresh(() => services.value?.chatSettings)
 useUnfinishedPurchases(() => services.value?.account.purchases)
-const dictation = useDictation(message, () => services.value?.dictation, language.getLanguage)
+const dictation = useDictation(message, () => services.value?.dictation, getLanguage)
 const plexPreview = markRaw(
   defineComponent(() => () => {
     const started = services.value
@@ -71,7 +71,6 @@ const settingsApis = computed<SettingsApis | undefined>(() =>
         search: services.value.searchSettings,
         chatSettings: services.value.chatSettings,
         timer: services.value.device.timer,
-        language,
         tabTransition,
         themes: services.value.themes,
         openLink,

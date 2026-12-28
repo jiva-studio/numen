@@ -17,6 +17,8 @@ export interface DeclaredSetting {
   readonly description?: string
   readonly default?: SettingValue
   readonly options?: readonly SettingOption[] | null
+  /** The list of the installation the options come from, which may be empty. */
+  readonly optionsFrom?: string
   readonly min?: number | null
   readonly max?: number | null
   readonly step?: number | null

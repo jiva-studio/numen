@@ -157,7 +157,25 @@
       "id": "dictation",
       "title": "settings.sections.dictation.title",
       "detail": "settings.sections.dictation.detail",
-      "blocks": ["dictationLanguage"]
+      "groups": [
+        {
+          "settings": [
+            {
+              "setting": "app/speech.provider",
+              "title": "settings.dictation.provider.title",
+              "detail": "settings.dictation.provider.detail",
+              "optionTexts": "dictation.providers"
+            },
+            {
+              "setting": "app/speech.language",
+              "title": "settings.dictation.language.title",
+              "detail": "settings.dictation.language.detail",
+              "editor": "page",
+              "optionTexts": "dictation.languages"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

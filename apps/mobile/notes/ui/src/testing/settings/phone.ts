@@ -3,7 +3,6 @@
  * its recovery words, the settings the plugins of the phone declare, semantic search and its vectors; the services of
  * Numen Sync and Numen Account answer through the plugin service as the core forwards them. Everything is invented.
  */
-import { useDictationLanguage } from '@/features/dictation'
 import { createChatSettingsApi } from '@/features/agent-chat'
 import { useTabTransition } from '@/features/tab-transition'
 import { createIdentityApi } from '@/entities/identity'
@@ -159,7 +158,6 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
     cloudData: createCloudDataApi(plugins, 'test.account.service'),
     search,
     timer: browserTimer,
-    language: useDictationLanguage(storage),
     tabTransition: useTabTransition(storage),
     themes: setup.themes,
     previews: { plex: markRaw(StoryPlexPreview) },

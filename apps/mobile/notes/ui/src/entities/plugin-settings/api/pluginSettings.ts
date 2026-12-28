@@ -7,12 +7,18 @@ import { formatCallClause, formatError } from '@/shared/api/errors'
 import type { SettingsClients } from '@/shared/api/clients'
 import type { DeclaredSetting, DeclaringPlugin, SettingValue } from '../lib/declaredSetting'
 
+/** The owner of the settings of the application, which are read as those of a plugin. */
+const APP = 'app'
+
 type ServedSettings = Awaited<ReturnType<SettingsClients['settings']['getSettings']>>
 type ServedPlugin = NonNullable<ServedSettings['plugins']>[number]
 type ServedSetting = NonNullable<ServedPlugin['settings']>[number]
 
 export interface PluginSettingsApi {
-  /** The plugins of the phone that declare a listed setting, with every value written before the read answers. */
+  /**
+   * The plugins of the phone, and the application under the id `app`, that declare a listed setting, with every value
+   * written before the read answers.
+   */
   read(): Promise<Result<readonly DeclaringPlugin[], string>>
   /** Writes the setting named `<plugin id>/<key>`; the failure is a clause that says why. */
   write(name: string, value: SettingValue): Promise<Result<undefined, string>>
@@ -33,7 +39,11 @@ const readSetting = (served: ServedSetting): DeclaredSetting => ({
   title: served.title,
   description: served.description,
   default: readJson(served.defaultJson),
-  options: served.options.map((one) => ({ value: one.value, title: one.title })),
+  options: (served.optionsFrom ? served.activeOptions : served.options).map((one) => ({
+    value: one.value,
+    title: one.title,
+  })),
+  optionsFrom: served.optionsFrom,
   min: served.min ?? null,
   max: served.max ?? null,
   step: served.step ?? null,
@@ -45,6 +55,13 @@ const readPlugin = (served: ServedPlugin): DeclaringPlugin => ({
   name: served.name,
   settings: served.settings.map(readSetting),
 })
+
+/** The path of the setting named `<owner>/<key>`; a key of the application is a path joined with dots. */
+function getPath(name: string): string[] {
+  const cut = name.lastIndexOf('/')
+  const [owner, key] = [name.slice(0, cut), name.slice(cut + 1)]
+  return owner === APP ? [owner, ...key.split('.')] : [owner, key]
+}
 
 export function createPluginSettingsApi(clients: Pick<SettingsClients, 'settings'>): PluginSettingsApi {
   let latest = 0n
@@ -61,16 +78,19 @@ export function createPluginSettingsApi(clients: Pick<SettingsClients, 'settings
     read: async () => {
       try {
         const answer = await getLatestSettings()
-        return asValue(answer.plugins.map(readPlugin))
+        const app =
+          answer.app.length > 0
+            ? [{ id: APP, name: '', settings: answer.app.map(readSetting) }]
+            : []
+        return asValue([...answer.plugins.map(readPlugin), ...app])
       } catch (error) {
         return asFailure(formatError(error))
       }
     },
     write: async (name, value) => {
-      const cut = name.lastIndexOf('/')
       try {
         const { version } = await clients.settings.writeSettings({
-          settings: [{ keyPath: [name.slice(0, cut), name.slice(cut + 1)], value: JSON.stringify(value) }],
+          settings: [{ keyPath: getPath(name), value: JSON.stringify(value) }],
         })
         if (version > latest) latest = version
         return asValue(undefined)

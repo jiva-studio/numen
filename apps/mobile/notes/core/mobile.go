@@ -7,7 +7,6 @@
 package core
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -29,7 +28,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/identityfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	chathistory "github.com/jiva-studio/numen/plugins/agents-chat-history"
 	chatapi "github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
@@ -90,7 +88,6 @@ type mobilePlugins struct {
 	preferences       *container.PluginPreferences
 	endpoints         *container.PluginEndpoints
 	lifecycleServices []string
-	fileTextPluginID  string
 	followAccount     func(context.Context)
 	settingPlugins    phonePlugins
 	stopSettings      func()
@@ -207,7 +204,7 @@ func (c *Core) startLocalServer(
 	// The preflight of the browser carries no credentials, so the origin policy stands outside the
 	// token check.
 	limited := limitSettingsCalls(newPhoneSettingKeys(plugins.settingPlugins), token, limitVaultCalls(access.vaultsDir, token, handler))
-	limited = limitFileTextCalls(token, plugins.fileTextPluginID, limited)
+	limited = limitFileTextCalls(token, limited)
 	limited = limitPluginDataCalls(token, limited)
 	limited = refuseUnlistedCalls(access.calls, listPluginServices(), limited)
 	httpServer := &http.Server{
@@ -259,11 +256,11 @@ func (c *Core) Stop() error {
 }
 
 func openPluginHost(dir, build string, cfg container.Config, res *container.Resources) (mobilePlugins, error) {
-	fileText, err := manifestjson.Read(bytes.NewReader(numencompute.Manifest))
+	speechID, err := readPluginID(numencompute.Manifest)
 	if err != nil {
-		return mobilePlugins{}, fmt.Errorf("read the built-in file text handler: %w", err)
+		return mobilePlugins{}, fmt.Errorf("read the default speech recognition: %w", err)
 	}
-	container.SetSettingDefaults(res, map[string]string{speechProviderKey: fileText.ID})
+	container.SetSettingDefaults(res, map[string]string{speechProviderKey: speechID})
 	var followAccount func(context.Context)
 	settingPlugins, err := readPhonePlugins()
 	if err != nil {
@@ -299,7 +296,6 @@ func openPluginHost(dir, build string, cfg container.Config, res *container.Reso
 		preferences:       preferences,
 		endpoints:         endpoints,
 		lifecycleServices: []string{syncapi.Service},
-		fileTextPluginID:  fileText.ID,
 		followAccount:     followAccount,
 		settingPlugins:    settingPlugins,
 		stopSettings:      container.OpenStopFollowingSettings(preferences, res).Execute,
