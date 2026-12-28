@@ -5,7 +5,6 @@ import type {
   BufferHost,
   Disposable,
   EditorSettings,
-  FileBuffers,
   FileSelectEvent,
   HostServices,
   JsonValue,
@@ -73,14 +72,6 @@ function wrapUnsavedFlush(pluginId: string, flush: () => Promise<void>): () => P
 function createBuffers(pluginId: string, buffers: WindowBuffers, add: Track): BufferHost {
   return {
     open: (path, editor) => trackOpenBuffer(buffers.open(pluginId, path, editor), add),
-    track: (open) =>
-      add(
-        buffers.track(
-          Object.assign(Object.create(open) as FileBuffers, {
-            flush: wrapUnsavedFlush(pluginId, open.flush),
-          }),
-        ),
-      ),
     addFlushHandler: (handler) => add(buffers.addFlushHandler(wrapUnsavedFlush(pluginId, handler))),
   }
 }
