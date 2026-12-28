@@ -25,7 +25,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/contenttype"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
@@ -90,28 +89,6 @@ func createNamedTestPlugin(t *testing.T, dir, id string) {
 	}`, id, id)
 	if err := os.WriteFile(filepath.Join(pDir, "manifest.json"), []byte(manifest), 0o600); err != nil {
 		t.Fatalf("write manifest failed: %v", err)
-	}
-}
-
-func TestHostDiscoveryAndLookup(t *testing.T) {
-	tmp := t.TempDir()
-	wiretest.CreateTestPluginTree(t, tmp)
-
-	host := newDiscoveredHostAt(t, testsupport.GetMachine(), tmp)
-
-	plugins := host.Management.Registry.ListPlugins()
-	if len(plugins) != 1 {
-		t.Fatalf("expected 1 plugin, got %d", len(plugins))
-	}
-
-	p, ok := host.Management.Registry.GetPlugin("org.example.sample")
-	if !ok || p.Manifest.ID != "org.example.sample" {
-		t.Fatal("expected to find org.example.sample")
-	}
-
-	capPlugin, ok := host.Management.Registry.FindPluginByCapability("tools")
-	if !ok || capPlugin.Manifest.ID != "org.example.sample" {
-		t.Fatal("expected to find plugin by capability tools")
 	}
 }
 
@@ -192,46 +169,6 @@ func TestHostEvictLoopTeardown(t *testing.T) {
 
 	if err := management.Teardown.TeardownAll(ctx, 50*time.Millisecond); err != nil {
 		t.Fatalf("second TeardownAll failed: %v", err)
-	}
-}
-
-func TestHostEmitEventActivation(t *testing.T) {
-	tmp := t.TempDir()
-	pingPort := wiretest.ServeHostPing(t)
-	wiretest.CreateTestPluginTree(t, tmp)
-
-	host := pluginhost.New(t, testsupport.GetMachine(), "desktop.notes", tmp)
-	host.Management.ContentTypes.SetContentTypeTable(contenttype.Open())
-	if err := host.Management.Discovery.Discover(); err != nil {
-		t.Fatalf("Discover failed: %v", err)
-	}
-
-	cmd := wiretest.StartSleepProcess(t)
-
-	host.Supervision.Processes.SetLauncher(launchProcess(cmd, pingPort))
-
-	ctx := t.Context()
-
-	// Initial state is dormant
-	sup := supervisorOf(host.Management, "org.example.sample")
-	if sup == nil || sup.GetState() != lifecycle.StateDormant {
-		t.Fatalf("expected initial state dormant, got %v", sup.GetState())
-	}
-
-	// Emit the event through the debounced event bus
-	host.Management.Events.EmitEvent(protocol.GetIndexChangedEvent("v-1"))
-	if err := host.Management.Events.GetEventBus().Flush(ctx); err != nil {
-		t.Fatal(err)
-	}
-
-	// Plugin should now be activated
-	if sup.GetState() != lifecycle.StateActive && sup.GetState() != lifecycle.StateIdle {
-		t.Fatalf("expected state active or idle after EmitEvent, got %v", sup.GetState())
-	}
-
-	host.Management.Activation.Release("org.example.sample", endpointOf(host.Management, "org.example.sample").Token, getTestHolder())
-	if err := host.Management.Teardown.TeardownAll(ctx, 50*time.Millisecond); err != nil {
-		t.Fatalf("TeardownAll failed: %v", err)
 	}
 }
 

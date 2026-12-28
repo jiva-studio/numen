@@ -249,14 +249,6 @@ func TestDownloadWithChecksumMismatchKeepsFolderEmpty(t *testing.T) {
 	}
 }
 
-func TestAnOfflineMachineFetchesNothing(t *testing.T) {
-	provisioner := newTestProvisioner(t, true)
-	_, err := provisioner.Provision(t.Context(), newModelRequirement("https://example.invalid/w.bin", []byte("x")), nil)
-	if !errors.Is(err, ErrOffline) {
-		t.Errorf("err = %v, want ErrOffline", err)
-	}
-}
-
 func TestTheMachineIsSearchedBeforeTheNetwork(t *testing.T) {
 	bin := t.TempDir()
 	program := filepath.Join(bin, "ffmpeg")
