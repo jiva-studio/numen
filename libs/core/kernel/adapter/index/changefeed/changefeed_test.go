@@ -182,6 +182,9 @@ func TestFeedLifecycleAndTrim(t *testing.T) {
 	if len(changes) != 2 {
 		t.Fatalf("expected 2 changes, got %d: %+v", len(changes), changes)
 	}
+	if changes[0].Event != manifest.EventFileAdded || changes[0].Hash != "hash2" || changes[0].Size != 200 {
+		t.Fatalf("change[0] = %+v, want the added file with its latest hash and size", changes[0])
+	}
 	if changes[1].Event != manifest.EventFileChanged || changes[1].Hash != "hash2" || changes[1].Size != 200 {
 		t.Fatalf("unexpected change[1]: %+v", changes[1])
 	}
