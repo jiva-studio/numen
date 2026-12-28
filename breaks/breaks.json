@@ -1,0 +1,62 @@
+[
+ {
+  "id": "w1",
+  "rule": "a refusal raises its item",
+  "file": "backend/usecase/syncvault/report/report.go",
+  "find": "if err := r.health.Report(ctx, item); err != nil {",
+  "put": "if err := ctx.Err(); err != nil && item.Key == \"\" {",
+  "pkgs": [
+   "./backend/usecase/syncvault"
+  ]
+ },
+ {
+  "id": "h3",
+  "rule": "a listed file is removed with no baseline",
+  "file": "backend/usecase/pull/removal/removal.go",
+  "find": "transfer.GetBaseline(one.stat, one.isListed)",
+  "put": "transfer.GetBaseline(one.stat, false)",
+  "pkgs": [
+   "./backend/usecase/pull/removal"
+  ]
+ },
+ {
+  "id": "s1",
+  "rule": "a pass at the start",
+  "file": "backend/usecase/syncvault/runsync.go",
+  "find": "if plan, err = dispatchWake(loopCtx, u, plan, passes, newTimerWake()); err != nil {",
+  "put": "plan.lastAll, plan.safety, plan.next = u.deps.Clock.Now(), 1<<40, u.deps.Clock.Now().Add(1<<40)\n\tif err = loopCtx.Err(); err != nil {",
+  "pkgs": [
+   "./backend/usecase/syncvault"
+  ]
+ },
+ {
+  "id": "a6",
+  "rule": "the alias moves over what it read",
+  "file": "backend/usecase/pull/adopt/adopt.go",
+  "find": "err = a.files.Move(ctx, from, to, &baseline)",
+  "put": "_ = baseline\n\terr = a.files.Move(ctx, from, to, nil)",
+  "pkgs": [
+   "./backend/usecase/pull/adopt"
+  ]
+ },
+ {
+  "id": "f3b",
+  "rule": "a damaged file leaves nothing staged",
+  "file": "backend/usecase/pull/write/write.go",
+  "find": "w.parts.Progress.Hold(stored.Seq)\n\t\treturn errors.Join(w.deps.Downloads.Discard(ctx, w.parts.Vault, rev.FileID), ",
+  "put": "_ = rev\n\t\tw.parts.Progress.Hold(stored.Seq)\n\t\treturn errors.Join(",
+  "pkgs": [
+   "./backend/usecase/pull/write"
+  ]
+ },
+ {
+  "id": "n7",
+  "rule": "a known head changes no file",
+  "file": "backend/usecase/pull/rollback/rollback.go",
+  "find": "if bytes.Equal(record.HeadRev, stored.ID) {\n\t\treturn true",
+  "put": "if bytes.Equal(record.HeadRev, stored.ID) {\n\t\treturn false",
+  "pkgs": [
+   "./backend/usecase/pull/apply"
+  ]
+ }
+]
