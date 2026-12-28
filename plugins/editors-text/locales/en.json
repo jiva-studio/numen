@@ -13,5 +13,8 @@
   "failure.invalidName": "The text was not saved: the name of the file is not allowed.",
   "failure.unreachable": "Numen is not responding; the text was not saved.",
   "failure.readOnly": "This vault is read only; the text was not saved.",
-  "failure.changed": "Saving paused: the file changed on disk."
+  "failure.changed": "Saving paused: the file changed on disk.",
+  "plugin.description": "Plain text editor for text files that are not notes",
+  "plugin.feature": "Text files",
+  "tab.text": "Text Editor"
 }

@@ -24,6 +24,8 @@ const ENGLISH = {
   'health.frost': '{count, plural, one {# bed is} other {# beds are}} frozen',
   'health.frost.detail': 'The coldest is {bed}',
   'health.frost.action': 'Warm {bed}',
+  'command.beds.water': 'Water the beds',
+  'setting.season': 'Season',
 }
 
 const RUSSIAN = {
@@ -34,8 +36,8 @@ const RUSSIAN = {
     '{count, plural, one {Замёрзла # грядка} few {Замёрзли # грядки} other {Замёрзло # грядок}}',
   'health.frost.detail': 'Самая холодная: {bed}',
   'health.frost.action': 'Согреть {bed}',
-  'manifest.commands.beds.water.title': 'Полить грядки',
-  'manifest.settings.season.title': 'Время года',
+  'command.beds.water': 'Полить грядки',
+  'setting.season': 'Время года',
 }
 
 const createGardenTransport = (answers: CoreAnswers = {}) =>
@@ -56,7 +58,7 @@ const createGardenTransport = (answers: CoreAnswers = {}) =>
               {
                 key: 'season',
                 type: 'string',
-                title: 'Season',
+                title: 'setting.season',
                 defaultJson: '"spring"',
                 valueJson: '"spring"',
                 isShown: true,
@@ -69,19 +71,19 @@ const createGardenTransport = (answers: CoreAnswers = {}) =>
           {
             key: 'editor.softWrap',
             type: 'bool',
-            title: 'Soft wrap',
+            title: 'setting.editor.softWrap',
             group: 'display',
             defaultJson: 'true',
             valueJson: 'true',
             isShown: true,
           },
         ],
-        appGroups: [{ id: 'display', title: 'Display' }],
+        appGroups: [{ id: 'display', title: 'group.display' }],
       }),
     },
     pluginCommands: {
       listCommands: () => ({
-        commands: [{ pluginId: GARDEN, id: 'beds.water', title: 'Water the beds' }],
+        commands: [{ pluginId: GARDEN, id: 'beds.water', title: 'command.beds.water' }],
       }),
       ...answers.pluginCommands,
     },

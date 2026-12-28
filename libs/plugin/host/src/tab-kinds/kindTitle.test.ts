@@ -9,18 +9,18 @@ import type { AnyTabKind } from './tabKinds'
 
 const GARDEN = 'org.example.garden'
 
-const RUSSIAN = {
-  'manifest.tabKinds.beds.title': 'Грядки',
-  'manifest.tabKinds.reader:seeds.title': 'Каталог семян',
-}
+const ENGLISH = { 'tab.beds': 'Beds', 'tab.seeds': 'Seed catalog' }
+const RUSSIAN = { 'tab.beds': 'Грядки', 'tab.seeds': 'Каталог семян' }
+
+type Texts = Readonly<Record<string, string>>
 
 const language = ref('en')
-const getLanguage = () => language.value
-const createTranslator = () => (key: string) => key
+const createTranslator = (files: Readonly<Record<string, Texts>>) => (key: string) =>
+  files[language.value]?.[key] ?? key
 
 afterEach(() => {
   language.value = 'en'
-  setPluginLocales([], { createTranslator, getLanguage })
+  setPluginLocales([], createTranslator)
 })
 
 const createGarden = () => {
@@ -36,8 +36,8 @@ const createGarden = () => {
     permissions: ['vault:read'],
     readers: ['seeds'],
     tabKinds: [
-      { kind: 'beds', title: 'Beds' },
-      { kind: 'reader:seeds', title: 'Seed catalog' },
+      { kind: 'beds', title: 'tab.beds' },
+      { kind: 'reader:seeds', title: 'tab.seeds' },
       'shed',
     ],
   })
@@ -47,10 +47,10 @@ const createGarden = () => {
     const state = kind.open(path, 'tab')
     return computed(() => kind.getTitle?.(state))
   }
-  setPluginLocales([{ id: GARDEN, locales: { en: '{}', ru: JSON.stringify(RUSSIAN) } }], {
+  setPluginLocales(
+    [{ id: GARDEN, locales: { en: JSON.stringify(ENGLISH), ru: JSON.stringify(RUSSIAN) } }],
     createTranslator,
-    getLanguage,
-  })
+  )
   return { register, openTab }
 }
 

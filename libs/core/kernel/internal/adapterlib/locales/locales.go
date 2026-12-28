@@ -4,6 +4,7 @@ package locales
 
 import (
 	_ "embed"
+	"encoding/json"
 
 	"github.com/jiva-studio/numen/libs/shared/protocol/texts"
 )
@@ -13,7 +14,11 @@ var englishFile string
 
 // GetEnglishText returns the English sentence of a key of the core. A text that is not a key is returned as it is.
 func GetEnglishText(text string, params map[string]string) string {
-	if sentence, isKey := texts.FindSentence(englishFile, text, params); isKey {
+	var english map[string]string
+	if err := json.Unmarshal([]byte(englishFile), &english); err != nil {
+		return text
+	}
+	if sentence, isKey := texts.FindSentence(english, text, params); isKey {
 		return sentence
 	}
 	return text

@@ -3,18 +3,18 @@
   "name": "Todos",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Lists the tasks written in notes, in a widget and in a tab",
+  "description": "plugin.description",
   "capabilities": ["tools"],
   "targets": ["desktop.notes"],
   "contributes": {
     "category": "views",
     "icon": "list-todo",
-    "feature": "todos",
+    "feature": "plugin.feature",
     "editor": {
       "extensions": [
         {
           "id": "tasks",
-          "title": "Task lines",
+          "title": "editor.tasks",
           "description": "Draws a checkbox on task lines of a note, colours their due, done, rec and pri dates, priority, projects, contexts and tags, dims completed tasks, and completes projects, contexts, tags, dates and priority as you type them"
         }
       ]
@@ -143,64 +143,64 @@
   "permissions": ["vault:read", "vault:write"],
   "services": ["md.numen.todos"],
   "settingGroups": [
-    { "id": "tasks", "title": "Tasks" },
-    { "id": "editor", "title": "Editor" },
-    { "id": "widget", "title": "Widget" }
+    { "id": "tasks", "title": "group.tasks" },
+    { "id": "editor", "title": "group.editor" },
+    { "id": "widget", "title": "group.widget" }
   ],
   "settings": [
     {
       "key": "ignoredFolders",
       "group": "tasks",
       "type": "list",
-      "title": "Ignored folders",
-      "description": "Folders whose notes are not searched for tasks",
-      "details": "Paths from the vault root, such as templates, archive/old. A note below one of them is skipped.",
+      "title": "setting.ignoredFolders",
+      "description": "setting.ignoredFolders.description",
+      "details": "setting.ignoredFolders.details",
       "default": []
     },
     {
       "key": "hideFields",
       "group": "editor",
       "type": "boolean",
-      "title": "Hide task markers until the line is edited",
-      "description": "Hides due:, pri:, +, @ and # until the cursor is on the line",
+      "title": "setting.hideFields",
+      "description": "setting.hideFields.description",
       "default": false,
-      "details": "A task line keeps its markers (due:, done:, pri:, +project, @context, #tag), but they are drawn only while the cursor is on that line."
+      "details": "setting.hideFields.details"
     },
     {
       "key": "showOverdue",
       "group": "widget",
       "type": "boolean",
-      "title": "Overdue",
-      "description": "Open tasks due before today, in the widget",
+      "title": "groups.overdue",
+      "description": "setting.showOverdue.description",
       "default": true,
-      "details": "Lists and counts the open tasks due before today in the popup of the widget."
+      "details": "setting.showOverdue.details"
     },
     {
       "key": "showToday",
       "group": "widget",
       "type": "boolean",
-      "title": "Today",
-      "description": "Open tasks due today, in the widget",
+      "title": "groups.today",
+      "description": "setting.showToday.description",
       "default": true,
-      "details": "Lists and counts the open tasks due today in the popup of the widget."
+      "details": "setting.showToday.details"
     },
     {
       "key": "showNextWeek",
       "group": "widget",
       "type": "boolean",
-      "title": "Next 7 days",
-      "description": "Open tasks due in the next days, in the widget",
-      "details": "Lists and counts the open tasks due in the six days after today in the popup of the widget.",
+      "title": "groups.nextSevenDays",
+      "description": "setting.showNextWeek.description",
+      "details": "setting.showNextWeek.details",
       "default": true
     },
     {
       "key": "showNoDate",
       "group": "widget",
       "type": "boolean",
-      "title": "No date",
-      "description": "Open tasks with no due date, in the widget",
+      "title": "groups.none",
+      "description": "setting.showNoDate.description",
       "default": true,
-      "details": "Lists and counts the open tasks with no due date in the popup of the widget."
+      "details": "setting.showNoDate.details"
     }
   ],
   "backend": {

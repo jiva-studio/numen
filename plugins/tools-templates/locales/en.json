@@ -17,5 +17,11 @@
   "error.templateTooSlow": "the template runs too long",
   "error.templateChanged": "template changed, open the picker again",
   "error.differentQuestions": "this template asks different questions for this name",
-  "error.noVault": "no vault is shown"
+  "error.noVault": "no vault is shown",
+  "plugin.description": "Makes a new note from a template",
+  "plugin.feature": "templates",
+  "command.note.createFromTemplate": "New note from template",
+  "setting.templates": "Template masks",
+  "setting.templates.description": "The masks of the paths that are templates, separated by commas",
+  "setting.templates.details": "A note whose path matches a mask is a template. * stands for part of a name, and ** for any number of folders. Under a mask that starts with a folder, each subfolder is a group."
 }

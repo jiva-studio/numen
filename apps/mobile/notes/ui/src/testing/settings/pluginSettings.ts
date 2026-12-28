@@ -3,6 +3,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { createSettingsRpc } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createPluginSettingsApi } from '@/entities/plugin-settings'
+import { PLUGIN_LOCALES } from '@/testing/home/fixtures/pluginFiles'
 
 /** The settings the plugins of the phone declare, as their manifests do. */
 const DECLARING = [
@@ -156,14 +157,18 @@ export function createPluginSettings(isWriteFailing: boolean) {
   const transport = createCoreTransport({
     settingsService: {
       getSettings: () => ({
-        plugins: DECLARING.map((plugin) => ({
-          id: plugin.id,
-          name: plugin.name,
-          settings: plugin.settings.map(({ value, ...setting }) => ({
-            ...setting,
-            valueJson: JSON.stringify(values[plugin.id]?.[setting.key] ?? value),
+        plugins: [
+          ...PLUGIN_LOCALES.filter(({ id }) => DECLARING.every((plugin) => plugin.id !== id)),
+          ...DECLARING.map((plugin) => ({
+            id: plugin.id,
+            name: plugin.name,
+            locales: PLUGIN_LOCALES.find(({ id }) => id === plugin.id)?.locales ?? {},
+            settings: plugin.settings.map(({ value, ...setting }) => ({
+              ...setting,
+              valueJson: JSON.stringify(values[plugin.id]?.[setting.key] ?? value),
+            })),
           })),
-        })),
+        ],
       }),
       writeSettings: (request) => {
         if (isWriteFailing) throw new ConnectError('the core stopped', Code.Unknown)

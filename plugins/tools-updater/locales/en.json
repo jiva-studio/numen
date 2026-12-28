@@ -10,5 +10,20 @@
   "platform.windows": "Download the new version to update Numen.",
   "platform.darwin": "Download the new version to update Numen.",
   "platform.linux": "Download the new version, or update through your package manager.",
-  "channel.missingAddress": "The Custom channel needs a release feed address. Set it in the settings of Update Notifier."
+  "channel.missingAddress": "The Custom channel needs a release feed address. Set it in the settings of Update Notifier.",
+  "plugin.description": "Notifies when a newer build of Numen is published",
+  "command.updates.check": "Check for updates",
+  "view.update": "Update notice",
+  "setting.channel": "Channel",
+  "setting.channel.description": "Which builds are announced. Unset follows this build",
+  "setting.channel.stable": "Stable",
+  "setting.channel.stable.detail": "Tested releases",
+  "setting.channel.nightly": "Nightly",
+  "setting.channel.nightly.detail": "Builds published ahead of the next release",
+  "setting.channel.custom": "Custom",
+  "setting.channel.custom.detail": "Builds published at the release feed address",
+  "setting.endpoint": "Release feed address",
+  "setting.endpoint.description": "Required. Address of latest.json for the Custom channel",
+  "setting.checkIntervalHours": "Check interval",
+  "setting.checkIntervalHours.description": "Hours between two update checks"
 }

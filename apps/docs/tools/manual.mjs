@@ -19,7 +19,11 @@ import {
   getPluginCommands,
   readBracketedText,
 } from '../../../tools/ci-commands/commands.mjs'
-import { isManifestPublic } from '../../../tools/shared/manifests.mjs'
+import {
+  isManifestPublic,
+  readPluginManifests,
+} from '../../../tools/shared/manifests.mjs'
+import { translateDocument } from '../../../tools/shared/manifestTexts.mjs'
 import { cell } from './cell.mjs'
 
 const EDITOR = new URL('../../desktop/notes/ui/src/', import.meta.url)
@@ -342,31 +346,22 @@ const meaningOfDeclared = (one) => {
   return `${parts.join('. ')}.`.replace(/^([A-Z])(?![A-Z])/, (letter) => letter.toLowerCase())
 }
 
-const PLUGINS = new URL('../../../plugins/', import.meta.url)
-
 /** The manifests of the plugins that declare settings, in the order of their ids. */
-const readSettingPlugins = async () => {
-  const found = []
-  for (const entry of await readdir(PLUGINS, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue
-    let manifest
-    try {
-      manifest = JSON.parse(await read(PLUGINS, `${entry.name}/manifest.json`))
-    } catch (error) {
-      if (error.code === 'ENOENT') continue
-      die(`plugins/${entry.name}/manifest.json cannot be read: ${error.message}`)
-    }
-    if (isManifestPublic(manifest) && (manifest.settings ?? []).length > 0) found.push(manifest)
-  }
-  return found.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-}
+const readSettingPlugins = () =>
+  readPluginManifests()
+    .map((one) => one.document)
+    .filter((one) => isManifestPublic(one) && (one.settings ?? []).length > 0)
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 
 /**
  * The settings of the owner app. The shell declares them in a JSON of the format of a manifest, and
  * the reference is read from that declaration.
  */
 const settings = async () => {
-  const declared = JSON.parse(await read(new URL('adapter/settings/', GO), 'app.json')).settings
+  const { settings: declared } = translateDocument(
+    JSON.parse(await read(new URL('adapter/settings/', GO), 'app.json')),
+    JSON.parse(await read(new URL('internal/adapterlib/locales/', GO), 'en.json')),
+  )
   const sections = new Map()
   for (const one of declared) {
     const [section, ...rest] = one.key.split('.')
@@ -395,7 +390,7 @@ const settings = async () => {
     for (const row of rows) out.push(`| \`${row.key}\` | ${row.kind} | ${row.meaning} |`)
     out.push('')
   }
-  for (const manifest of await readSettingPlugins()) {
+  for (const manifest of readSettingPlugins()) {
     out.push(`### \`${manifest.id}\``, '', `The settings of the plugin ${manifest.name}.`, '')
     out.push('| | | |', '| --- | --- | --- |')
     for (const one of manifest.settings) {

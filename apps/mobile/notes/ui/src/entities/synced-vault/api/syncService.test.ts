@@ -3,7 +3,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { setPluginLocales } from '@numen/plugin-host'
-import { createTranslator, getLanguage } from '@numen/ui'
+import { createTranslator } from '@numen/ui'
 import { createSyncApi } from '@/entities/synced-vault'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import { createPluginFetch, PluginRefusal, waitForStream } from '@/shared/testing/pluginFetch'
@@ -31,7 +31,7 @@ function createApi(answers: Parameters<typeof createPluginFetch>[0] = {}) {
 }
 
 afterEach(() => {
-  setPluginLocales([], { createTranslator, getLanguage })
+  setPluginLocales([], createTranslator)
 })
 
 describe('createSyncApi.listRemoteVaults', () => {
@@ -108,7 +108,7 @@ describe('createSyncApi.getConnectPreview and connectVault', () => {
   it('returns the sentence of the plugin for the key of a failure', async () => {
     setPluginLocales(
       [{ id: SYNC_SERVICE, locales: { en: '{"error.gone": "The folder of {name} is gone"}' } }],
-      { createTranslator, getLanguage },
+      createTranslator,
     )
     const { api } = createApi({
       ConnectVault: new PluginRefusal('failed_precondition', 'error.gone', 412, { name: 'Work' }),

@@ -52,7 +52,7 @@ func readConnectionShape(t *testing.T) connectionShape {
 
 func TestManifestProvidesOneTypeThatCompletesAndRunsTasksWithNoKeyAndNoProgramField(t *testing.T) {
 	types := readConnectionShape(t).Contributes.ConnectionTypes
-	if len(types) != 1 || types[0].ID != "codex" || types[0].Title != "OpenAI Codex" {
+	if len(types) != 1 || types[0].ID != "codex" || types[0].Title != "connection.codex" {
 		t.Fatalf("types = %+v, want the type codex alone", types)
 	}
 	if !slices.Equal(types[0].Operations, []string{"llm.complete", "llm.models", "llm.reasoning", "acp.task", "connections.detected"}) {
@@ -87,8 +87,8 @@ func TestManifestDeclaresTheProviderServiceAlone(t *testing.T) {
 // The settings page names the operation of a task as running agent tasks.
 func TestManifestTitlesTheOperationOfATask(t *testing.T) {
 	operations := readConnectionShape(t).Contributes.Operations
-	if len(operations) != 1 || operations[0].Name != "acp.task" || operations[0].Title != "run agent tasks" {
-		t.Errorf("operations = %+v, want acp.task titled run agent tasks", operations)
+	if len(operations) != 1 || operations[0].Name != "acp.task" || operations[0].Title != "operation.acp.task" {
+		t.Errorf("operations = %+v, want acp.task titled operation.acp.task", operations)
 	}
 }
 

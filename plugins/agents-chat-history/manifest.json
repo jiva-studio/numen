@@ -3,7 +3,7 @@
   "name": "Chat History",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Keeps conversations with agents in the current vault",
+  "description": "plugin.description",
   "capabilities": ["search.collection", "store.owner", "tools"],
   "targets": ["desktop.notes", "mobile.notes"],
   "activationEvents": [{ "event": "onIndexChanged" }],
@@ -14,19 +14,19 @@
     {
       "key": "searchEnabled",
       "type": "boolean",
-      "title": "Index chats",
-      "description": "Make chat history searchable",
+      "title": "setting.searchEnabled",
+      "description": "setting.searchEnabled.description",
       "default": true
     },
     {
       "key": "toolsEnabled",
       "type": "boolean",
-      "title": "List chats",
-      "description": "Let agents list saved chats",
+      "title": "setting.toolsEnabled",
+      "description": "setting.toolsEnabled.description",
       "default": true
     }
   ],
   "frontend": {},
-  "settingsViews": [{ "id": "retention", "title": "Keep chats" }],
+  "settingsViews": [{ "id": "retention", "title": "retention.keepChats" }],
   "backend": { "entrypoint": "bin/agents-chat-history" }
 }

@@ -184,17 +184,17 @@ func (m Manifests) GetParts(pluginID string) plugindomain.Parts {
 	return plugindomain.Parts{
 		HasBackend: plugin.Manifest.Backend.HasEntrypoint(), HasFrontend: plugin.Manifest.Frontend.IsDeclared(),
 		IsSuspended: m.host.IsPluginSuspended(pluginID), HasUnmetRequirement: !m.host.CanServe(pluginID),
-		Name: plugin.Manifest.Name, TextKinds: listTextKinds(plugin.Manifest), Locales: plugin.Locales,
+		Name: plugin.Manifest.Name, TextKinds: listTextKinds(plugin), EnglishTexts: plugin.EnglishTexts,
 	}
 }
 
-func listTextKinds(m manifest.Manifest) map[string]string {
-	if len(m.Contributes.TextKinds) == 0 {
+func listTextKinds(plugin manifest.DiscoveredPlugin) map[string]string {
+	if len(plugin.Manifest.Contributes.TextKinds) == 0 {
 		return nil
 	}
-	titles := make(map[string]string, len(m.Contributes.TextKinds))
-	for _, one := range m.Contributes.TextKinds {
-		titles[one.Kind] = one.Title
+	titles := make(map[string]string, len(plugin.Manifest.Contributes.TextKinds))
+	for _, one := range plugin.Manifest.Contributes.TextKinds {
+		titles[one.Kind] = plugin.EnglishTexts.GetText(one.Title)
 	}
 	return titles
 }

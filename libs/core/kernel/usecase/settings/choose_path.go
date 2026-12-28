@@ -57,6 +57,7 @@ func (u *ChoosePluginPath) findSetting(pluginID, key string) (plugindomain.Setti
 		}
 		for _, declared := range plugin.Settings {
 			if declared.Key == key && declared.Type == manifest.SettingTypeFile {
+				declared.Title = plugin.EnglishTexts.GetText(declared.Title)
 				return declared, nil
 			}
 		}

@@ -10,6 +10,14 @@ const MANIFESTS = import.meta.glob<{ readonly id: string }>(
   ],
   { eager: true, import: 'default' },
 )
+const LOCALES = import.meta.glob<string>(
+  [
+    '../../../../../../../../plugins/views-plex-graph/locales/*.json',
+    '../../../../../../../../plugins/tools-taxonomy/locales/*.json',
+    '../../../../../../../../plugins/notes/locales/*.json',
+  ],
+  { eager: true, query: '?raw', import: 'default' },
+)
 const MODULES = import.meta.glob<object>([
   '../../../../../../../../plugins/views-plex-graph/frontend/index.ts',
   '../../../../../../../../plugins/tools-taxonomy/frontend/index.ts',
@@ -30,6 +38,18 @@ const PLUGINS = new Map(
 )
 
 export const PLUGIN_IDS: readonly string[] = [...PLUGINS.keys()]
+
+/** The locale files of each plugin by language, as the core sends them with the settings. */
+export const PLUGIN_LOCALES = Object.entries(MANIFESTS).map(([path, { id }]) => {
+  const folder = `${path.slice(0, -'manifest.json'.length)}locales/`
+  const files = Object.entries(LOCALES).filter(([file]) => file.startsWith(folder))
+  return {
+    id,
+    locales: Object.fromEntries(
+      files.map(([file, text]) => [file.slice(folder.length, -'.json'.length), text]),
+    ),
+  }
+})
 
 const findPlugin = (url: string) => [...PLUGINS].find(([id]) => url.includes(`/${id}/`))?.[1]
 

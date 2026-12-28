@@ -1,0 +1,13 @@
+{
+  "plugin.description": "Google Antigravity AI assistant for chat and note editing",
+  "connection.antigravity": "Antigravity",
+  "connection.parallelRequests": "Parallel requests",
+  "connection.model": "Model",
+  "connection.reasoning": "Reasoning",
+  "operation.acp.task": "run agent tasks",
+  "setting.executablePath": "Executable Path",
+  "setting.executablePath.description": "Path to the Antigravity CLI; empty finds it automatically",
+  "setting.requestTimeout": "Request timeout",
+  "setting.requestTimeout.description": "Seconds to wait for the program; empty waits 120",
+  "setting.requestTimeout.details": "Seconds to wait for the program to answer a request from a connection. Without a value, a request waits 120 seconds."
+}

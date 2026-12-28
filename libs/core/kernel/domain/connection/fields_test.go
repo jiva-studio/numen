@@ -131,7 +131,7 @@ func TestCheckSecretsNameAndRequired(t *testing.T) {
 	fixed := "fixed"
 	declared := manifest.ConnectionType{
 		Fields: []manifest.ConnectionField{
-			{Key: "apiKey", Title: "API Key", Type: manifest.ConnectionFieldSecret, IsRequired: true},
+			{Key: "apiKey", Title: "connection.apiKey", Type: manifest.ConnectionFieldSecret, IsRequired: true},
 			{Key: "host", Type: manifest.ConnectionFieldString, IsRequired: true},
 			{Key: "fixedReq", Type: manifest.ConnectionFieldString, IsRequired: true, FixedValue: &fixed},
 			{Key: "opt", Type: manifest.ConnectionFieldString},
@@ -155,13 +155,14 @@ func TestCheckSecretsNameAndRequired(t *testing.T) {
 		t.Fatalf("overlong name should fail with ErrInvalidField")
 	}
 
-	if err := connection.CheckRequiredFields(declared, map[string]any{"host": "h"}, map[string]string{}); !errors.Is(err, connection.ErrInvalidField) || !strings.Contains(err.Error(), "API Key") {
+	provided := connection.Type{Declaration: declared, EnglishTexts: manifest.EnglishTexts{"connection.apiKey": "API Key"}}
+	if err := connection.CheckRequiredFields(provided, map[string]any{"host": "h"}, map[string]string{}); !errors.Is(err, connection.ErrInvalidField) || !strings.Contains(err.Error(), "API Key") {
 		t.Fatalf("missing secret = %v, want title in message", err)
 	}
-	if err := connection.CheckRequiredFields(declared, map[string]any{}, map[string]string{"apiKey": "k"}); !errors.Is(err, connection.ErrInvalidField) || !strings.Contains(err.Error(), "host") {
+	if err := connection.CheckRequiredFields(provided, map[string]any{}, map[string]string{"apiKey": "k"}); !errors.Is(err, connection.ErrInvalidField) || !strings.Contains(err.Error(), "host") {
 		t.Fatalf("missing host = %v, want key in message", err)
 	}
-	if err := connection.CheckRequiredFields(declared, map[string]any{"host": "h"}, map[string]string{"apiKey": "k"}); err != nil {
+	if err := connection.CheckRequiredFields(provided, map[string]any{"host": "h"}, map[string]string{"apiKey": "k"}); err != nil {
 		t.Fatalf("all required present = %v", err)
 	}
 }

@@ -56,7 +56,7 @@ func TestTheManifestDeclaresTheCommandTheMasksSettingTheFolderEntryAndTheService
 		t.Errorf("services = %v", shape.Services)
 	}
 	commands := shape.Contributes.Commands
-	if len(commands) != 1 || commands[0].ID != "note.createFromTemplate" || commands[0].Title != "New note from template" {
+	if len(commands) != 1 || commands[0].ID != "note.createFromTemplate" || commands[0].Title != "command.note.createFromTemplate" {
 		t.Fatalf("commands = %+v", commands)
 	}
 	if len(commands[0].Arguments) != 0 || commands[0].When != "" {

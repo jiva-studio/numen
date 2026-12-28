@@ -3,7 +3,7 @@
   "name": "Vault Knowledge Tools",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Library search, reading, and note editing tools for AI assistants",
+  "description": "plugin.description",
   "capabilities": ["tools"],
   "targets": ["desktop.notes", "mobile.notes"],
   "contributes": { "category": "agents", "icon": "vault" },

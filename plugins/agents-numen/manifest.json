@@ -3,22 +3,22 @@
   "name": "Numen Agent",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Built-in AI assistant that chats through a connection to OpenRouter, OpenAI or an OpenAI-compatible server",
+  "description": "plugin.description",
   "capabilities": ["store.cleanup"],
   "targets": ["desktop.notes", "desktop.cards", "mobile.notes"],
   "contributes": {
     "category": "agents",
-    "operations": [{ "name": "acp.task", "title": "run agent tasks" }],
+    "operations": [{ "name": "acp.task", "title": "operation.acp.task" }],
     "connectionTypes": [
       {
         "id": "numen",
-        "title": "Numen agent",
+        "title": "connection.numen",
         "operations": ["acp.task", "llm.models", "connections.detected"],
         "rowFields": [
           {
             "key": "model",
             "type": "enum",
-            "title": "Model",
+            "title": "connection.model",
             "required": true,
             "optionsFrom": "llm.models"
           }
@@ -27,7 +27,7 @@
           {
             "key": "parallelRequests",
             "type": "number",
-            "title": "Parallel requests",
+            "title": "connection.parallelRequests",
             "default": 1,
             "min": 1,
             "max": 8,
@@ -51,8 +51,8 @@
     {
       "key": "temperature",
       "type": "range",
-      "title": "Temperature",
-      "description": "Lower is steadier, higher is more varied",
+      "title": "setting.temperature",
+      "description": "setting.temperature.description",
       "default": 0.7,
       "min": 0,
       "max": 1,
@@ -61,8 +61,8 @@
     {
       "key": "maxSteps",
       "type": "number",
-      "title": "Max Steps",
-      "description": "Most model requests one task may make",
+      "title": "setting.maxSteps",
+      "description": "setting.maxSteps.description",
       "default": 25,
       "min": 1,
       "max": 1000,

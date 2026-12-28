@@ -7,7 +7,7 @@ import { effectScope } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { setPluginLocales } from '@numen/plugin-host'
-import { createTranslator, getLanguage, setLanguage } from '@numen/ui'
+import { createTranslator, setLanguage } from '@numen/ui'
 import { createPluginHealthApi } from '../api/health'
 import { usePluginHealth } from './usePluginHealth'
 
@@ -28,7 +28,7 @@ const setComputeTexts = () =>
         },
       },
     ],
-    { createTranslator, getLanguage },
+    createTranslator,
   )
 
 function createHealthCore(item: typeof LIMIT & { params?: Record<string, string> } = LIMIT) {
@@ -48,7 +48,7 @@ function createHealthCore(item: typeof LIMIT & { params?: Record<string, string>
 afterEach(() => {
   vi.useRealTimers()
   setLanguage('en')
-  setPluginLocales([], { createTranslator, getLanguage })
+  setPluginLocales([], createTranslator)
 })
 
 describe('the health items of the plugins', () => {

@@ -3,7 +3,7 @@
   "name": "Document OCR",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Text recognition for scanned PDFs and images",
+  "description": "plugin.description",
   "capabilities": ["tools"],
   "targets": ["desktop.notes"],
   "activationEvents": [
@@ -29,7 +29,7 @@
     }
   ],
   "contributes": {
-    "textKinds": [{ "kind": "recognition", "title": "Recognized text" }],
+    "textKinds": [{ "kind": "recognition", "title": "text.recognition" }],
     "category": "engines",
     "icon": "scan-text",
     "slots": [
@@ -43,7 +43,7 @@
     "handlers": [
       {
         "command": "app:file.createText",
-        "title": "Recognize text",
+        "title": "command.file.createText",
         "when": "target.contentType in ['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp']"
       }
     ]
@@ -242,64 +242,64 @@
     {
       "key": "model",
       "type": "enum",
-      "title": "Model",
-      "description": "Text recognition model",
+      "title": "setting.model",
+      "description": "setting.model.description",
       "default": "pp-ocrv6-tiny",
       "options": [
         {
           "value": "pp-ocrv6-tiny",
           "dependencies": ["rec-pp-ocrv6-tiny"],
-          "title": "PP-OCRv6 tiny",
-          "detail": "Chinese, English and Latin-script languages, 4.5 MB"
+          "title": "setting.model.ppOcrV6Tiny",
+          "detail": "setting.model.ppOcrV6Tiny.detail"
         },
         {
           "value": "pp-ocrv6-small",
           "dependencies": ["rec-pp-ocrv6-small"],
-          "title": "PP-OCRv6 small",
-          "detail": "Chinese, English, Japanese and Latin-script languages, 21 MB"
+          "title": "setting.model.ppOcrV6Small",
+          "detail": "setting.model.ppOcrV6Small.detail"
         },
         {
           "value": "pp-ocrv5-latin",
           "dependencies": ["rec-pp-ocrv5-latin"],
-          "title": "PP-OCRv5 Latin",
-          "detail": "English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Czech, Slovak, Hungarian, Romanian, Croatian, Slovenian, Danish, Swedish, Norwegian, Finnish, Estonian, Lithuanian, Latvian, Turkish, Latin and other Latin-script languages, 7.9 MB"
+          "title": "setting.model.ppOcrV5Latin",
+          "detail": "setting.model.ppOcrV5Latin.detail"
         },
         {
           "value": "pp-ocrv5-eslav",
           "dependencies": ["rec-pp-ocrv5-eslav"],
-          "title": "PP-OCRv5 East Slavic",
-          "detail": "Russian, Ukrainian, Belarusian, English, 7.9 MB"
+          "title": "setting.model.ppOcrV5EastSlavic",
+          "detail": "setting.model.ppOcrV5EastSlavic.detail"
         },
         {
           "value": "pp-ocrv5-cyrillic",
           "dependencies": ["rec-pp-ocrv5-cyrillic"],
-          "title": "PP-OCRv5 Cyrillic",
-          "detail": "Russian, Ukrainian, Belarusian, Bulgarian, Serbian, Macedonian, Mongolian, Kazakh, Kyrgyz, Tajik, Tatar and other Cyrillic-script languages, English, 8.1 MB"
+          "title": "setting.model.ppOcrV5Cyrillic",
+          "detail": "setting.model.ppOcrV5Cyrillic.detail"
         },
         {
           "value": "pp-ocrv5-devanagari",
           "dependencies": ["rec-pp-ocrv5-devanagari"],
-          "title": "PP-OCRv5 Devanagari",
-          "detail": "Hindi, Sanskrit, Marathi, Nepali, Konkani, Maithili, Bhojpuri, English, 7.9 MB"
+          "title": "setting.model.ppOcrV5Devanagari",
+          "detail": "setting.model.ppOcrV5Devanagari.detail"
         },
         {
           "value": "pp-ocrv5-greek",
           "dependencies": ["rec-pp-ocrv5-greek"],
-          "title": "PP-OCRv5 Greek",
-          "detail": "Greek, English, 7.8 MB"
+          "title": "setting.model.ppOcrV5Greek",
+          "detail": "setting.model.ppOcrV5Greek.detail"
         },
         {
           "value": "custom",
-          "title": "Custom model",
-          "detail": "Languages unknown: they are those of the model file"
+          "title": "setting.model.custom",
+          "detail": "setting.model.custom.detail"
         }
       ]
     },
     {
       "key": "customModelPath",
       "type": "file",
-      "title": "Model file",
-      "description": "PaddleOCR text recognition model in ONNX format",
+      "title": "setting.customModelPath",
+      "description": "setting.customModelPath.description",
       "accept": [".onnx"],
       "default": "",
       "when": {
@@ -310,9 +310,9 @@
     {
       "key": "customDictPath",
       "type": "file",
-      "title": "Character dictionary",
-      "description": "UTF-8 text, one character per line",
-      "details": "A UTF-8 text file with one character per line. Leave it empty when the model carries its own dictionary.",
+      "title": "setting.customDictPath",
+      "description": "setting.customDictPath.description",
+      "details": "setting.customDictPath.details",
       "accept": [".txt"],
       "default": "",
       "when": {
@@ -323,37 +323,37 @@
     {
       "key": "dpi",
       "type": "enum",
-      "title": "Scan resolution",
-      "description": "Resolution a page is rendered at before recognition",
+      "title": "setting.dpi",
+      "description": "setting.dpi.description",
       "default": "300",
       "options": [
         {
           "value": "150",
-          "title": "150 dpi"
+          "title": "setting.dpi.150"
         },
         {
           "value": "200",
-          "title": "200 dpi"
+          "title": "setting.dpi.200"
         },
         {
           "value": "300",
-          "title": "300 dpi"
+          "title": "setting.dpi.300"
         },
         {
           "value": "400",
-          "title": "400 dpi"
+          "title": "setting.dpi.400"
         },
         {
           "value": "600",
-          "title": "600 dpi"
+          "title": "setting.dpi.600"
         }
       ]
     },
     {
       "key": "recognizeAutomatically",
       "type": "boolean",
-      "title": "Recognize automatically",
-      "description": "Recognize every PDF and image in the vault that has no text",
+      "title": "setting.recognizeAutomatically",
+      "description": "setting.recognizeAutomatically.description",
       "default": false
     }
   ]

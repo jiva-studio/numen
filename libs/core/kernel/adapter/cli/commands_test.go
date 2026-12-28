@@ -26,6 +26,7 @@ import (
 	vaults "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/check"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
@@ -718,8 +719,8 @@ func TestAFailedBackgroundTaskIsAWarningAndKeepsTheExitCode(t *testing.T) {
 func TestAFailedTaskOfAPluginIsWarnedAboutInItsEnglishSentences(t *testing.T) {
 	t.Parallel()
 	provided, declared := createSharedCommandDeps()
-	declared.locales = map[string]map[string]string{
-		"org.example.scans": {"en": `{"task.read": "Reading {file}", "task.unreadable": "{file} has no pages"}`},
+	declared.english = map[string]manifest.EnglishTexts{
+		"org.example.scans": {"task.read": "Reading {file}", "task.unreadable": "{file} has no pages"},
 	}
 	provided.failed = []work.Task{{
 		ID: "scan", PluginID: "org.example.scans", PluginName: "Scans",

@@ -1,4 +1,10 @@
 {
   "bar.name": "Status bar",
-  "bar.loading": "Loading…"
+  "bar.loading": "Loading…",
+  "plugin.description": "The bar at the bottom of the window with plugin commands",
+  "slot.statusBar.left": "Left side",
+  "slot.statusBar.right": "Right side",
+  "setting.slots": "Slots",
+  "setting.slots.description": "Order and visibility of what plugins place here",
+  "setting.slots.details": "Choose which entries of each slot are shown, and in what order."
 }

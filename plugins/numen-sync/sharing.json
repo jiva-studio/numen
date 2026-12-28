@@ -3,13 +3,13 @@
     "commands": [
       {
         "id": "share.open",
-        "title": "Share...",
+        "title": "command.share.open",
         "icon": "share-2",
         "when": "vault.flags.md.numen.sync.hasIdentity == true"
       },
       {
         "id": "share.accept",
-        "title": "Accept a shared folder...",
+        "title": "command.share.accept",
         "icon": "folder-input",
         "when": "vault.flags.md.numen.sync.hasIdentity == true"
       }
@@ -27,11 +27,11 @@
     {
       "key": "receivedFolder",
       "type": "string",
-      "title": "Folder for shared vaults",
-      "description": "Where the folders shared with you are kept",
-      "details": "Where the folders shared with you are kept. Empty means Numen Shared in your home folder.",
+      "title": "setting.receivedFolder",
+      "description": "setting.receivedFolder.description",
+      "details": "setting.receivedFolder.details",
       "default": ""
     }
   ],
-  "settingsViews": [{ "id": "shares", "title": "Shared folders", "tab": "sync" }]
+  "settingsViews": [{ "id": "shares", "title": "shares.title", "tab": "sync" }]
 }

@@ -1,40 +1,19 @@
-/** The kinds of connection and their uses, with the texts of the manifests in the language of the window. */
-import {
-  MANIFEST_NAME_KEY,
-  getConnectionFieldKey,
-  getConnectionTypeKey,
-  getManifestText,
-  getOperationTitleKey,
-} from '@numen/plugin-host'
-import type { ConnectionInfo, ConnectionTypeInfo, OperationTitles } from '../lib/types'
-
-export const translateConnection = (one: ConnectionInfo): ConnectionInfo => ({
-  ...one,
-  uses: one.uses.map((use) => ({
-    ...use,
-    pluginName: getManifestText(use.pluginId, MANIFEST_NAME_KEY, use.pluginName),
-  })),
-})
+/** The kinds of connection, with the texts of the manifests in the language of the window. */
+import { getPluginText } from '@numen/plugin-host'
+import type { ConnectionTypeInfo, OperationTitles } from '../lib/types'
 
 export const translateConnectionType = (one: ConnectionTypeInfo): ConnectionTypeInfo => {
-  const type = one.id.slice(one.id.indexOf('/') + 1)
-  const getText = (key: string, english: string) => getManifestText(one.pluginId, key, english)
-  const translateFields = (list: 'fields' | 'rowFields') =>
-    one[list].map((field) => {
-      const place = { type, list, key: field.key }
-      return {
-        ...field,
-        title: getText(getConnectionFieldKey(place, 'title'), field.title),
-        description: getText(getConnectionFieldKey(place, 'description'), field.description),
-      }
-    })
+  const translateTexts = <T extends { readonly title: string; readonly description: string }>(
+    item: T,
+  ): T => ({
+    ...item,
+    title: getPluginText(one.pluginId, item.title, {}),
+    description: getPluginText(one.pluginId, item.description, {}),
+  })
   return {
-    ...one,
-    pluginName: getText(MANIFEST_NAME_KEY, one.pluginName),
-    title: getText(getConnectionTypeKey(type, 'title'), one.title),
-    description: getText(getConnectionTypeKey(type, 'description'), one.description),
-    fields: translateFields('fields'),
-    rowFields: translateFields('rowFields'),
+    ...translateTexts(one),
+    fields: one.fields.map(translateTexts),
+    rowFields: one.rowFields.map(translateTexts),
   }
 }
 
@@ -42,13 +21,12 @@ export const translateConnectionType = (one: ConnectionTypeInfo): ConnectionType
 export const translateOperationTitles = (
   titles: OperationTitles,
   types: readonly ConnectionTypeInfo[],
-): OperationTitles =>
-  Object.fromEntries(
-    Object.entries(titles).map(([name, title]) => [
-      name,
-      types.reduce(
-        (text, one) => getManifestText(one.pluginId, getOperationTitleKey(name), text),
-        title,
-      ),
-    ]),
+): OperationTitles => {
+  const translateTitle = (title: string): string =>
+    types
+      .map((one) => getPluginText(one.pluginId, title, {}))
+      .find((text) => text !== title) ?? title
+  return Object.fromEntries(
+    Object.entries(titles).map(([name, title]) => [name, translateTitle(title)]),
   )
+}

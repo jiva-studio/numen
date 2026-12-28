@@ -3,16 +3,14 @@
   "name": "Plex Headings Inline",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "The headings of a note, written under its node in the plex",
+  "description": "plugin.description",
   "capabilities": [],
   "targets": ["desktop.notes"],
   "contributes": {
-    "feature": "plex headings inline",
+    "feature": "plugin.feature",
     "category": "views",
     "icon": "heading-1",
-    "slots": [
-      { "slot": "plexGraph.nodeBelow", "view": "headings", "title": "Headings under a note" }
-    ]
+    "slots": [{ "slot": "plexGraph.nodeBelow", "view": "headings", "title": "view.headings" }]
   },
   "permissions": ["vault:read"],
   "isOffByDefault": true,
@@ -20,8 +18,8 @@
     {
       "key": "headingLimit",
       "type": "range",
-      "title": "Headings per note",
-      "description": "Most headings shown under a node",
+      "title": "setting.headingLimit",
+      "description": "setting.headingLimit.description",
       "default": 6,
       "min": 1,
       "max": 12,

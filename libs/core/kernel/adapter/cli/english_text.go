@@ -7,7 +7,7 @@ import (
 )
 
 func getEnglishText(list plugincommand.List, pluginID, text string, params map[string]string) string {
-	if sentence, isKey := texts.FindSentence(list.GetLocales(pluginID)["en"], text, params); isKey {
+	if sentence, isKey := texts.FindSentence(list.GetEnglishTexts(pluginID), text, params); isKey {
 		return sentence
 	}
 	return locales.GetEnglishText(text, params)

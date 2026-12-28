@@ -87,7 +87,7 @@ describe('the manifest', () => {
   it('places the bar in the status bar slot of the window', () => {
     expect(manifest.id).toBe('md.numen.views.statusBar')
     expect(manifest.contributes.slots).toStrictEqual([
-      { slot: 'statusBar', view: STATUS_BAR_VIEW, title: 'Status bar' },
+      { slot: 'statusBar', view: STATUS_BAR_VIEW, title: 'bar.name' },
     ])
   })
 

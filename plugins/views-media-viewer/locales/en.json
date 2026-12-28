@@ -43,5 +43,10 @@
   "recorder.unavailable": "Microphone recording is unavailable in this window",
   "recorder.noFormat": "No supported audio recording format is available",
   "recorder.failed": "Microphone recording failed",
-  "recorder.noAudio": "The microphone captured no audio"
+  "recorder.noAudio": "The microphone captured no audio",
+  "plugin.description": "Audio and video player with interactive transcripts and voice recording",
+  "plugin.feature": "audio and video playback and recording",
+  "command.recording.create": "Record audio",
+  "tab.mediaViewer": "Audio Player",
+  "tab.media": "Media"
 }

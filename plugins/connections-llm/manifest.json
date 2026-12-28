@@ -3,25 +3,25 @@
   "name": "Language model services",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Connects Numen to OpenRouter, OpenAI and OpenAI-compatible servers for completions, chat, embeddings and reranking",
+  "description": "plugin.description",
   "targets": ["desktop.notes", "desktop.cards"],
   "contributes": {
     "category": "connections",
     "icon": "brain-circuit",
     "operations": [
-      { "name": "llm.complete", "title": "complete text" },
-      { "name": "llm.chat", "title": "chat" },
-      { "name": "llm.embed", "title": "embed text" },
-      { "name": "llm.rerank", "title": "rerank texts" },
-      { "name": "llm.profile", "title": "describe a model" },
-      { "name": "llm.models", "title": "list models" },
-      { "name": "llm.reasoning", "title": "list reasoning levels" }
+      { "name": "llm.complete", "title": "operation.llm.complete" },
+      { "name": "llm.chat", "title": "operation.llm.chat" },
+      { "name": "llm.embed", "title": "operation.llm.embed" },
+      { "name": "llm.rerank", "title": "operation.llm.rerank" },
+      { "name": "llm.profile", "title": "operation.llm.profile" },
+      { "name": "llm.models", "title": "operation.llm.models" },
+      { "name": "llm.reasoning", "title": "operation.llm.reasoning" }
     ],
     "connectionTypes": [
       {
         "id": "openrouter",
-        "title": "OpenRouter",
-        "description": "One key for many models. For reranking, the model mongodb/rerank-3 ranks best and answers in a few seconds.",
+        "title": "connection.openrouter",
+        "description": "connection.openrouter.description",
         "operations": [
           "llm.complete",
           "llm.chat",
@@ -35,14 +35,14 @@
           {
             "key": "model",
             "type": "string",
-            "title": "Model",
+            "title": "connection.model",
             "required": true,
             "optionsFrom": "llm.models"
           },
           {
             "key": "reasoning",
             "type": "enum",
-            "title": "Reasoning",
+            "title": "connection.reasoning",
             "optionsFrom": "llm.reasoning"
           }
         ],
@@ -50,15 +50,15 @@
           {
             "key": "baseUrl",
             "type": "string",
-            "title": "Address",
+            "title": "connection.baseUrl",
             "isAddress": true,
             "fixedValue": "https://openrouter.ai/api/v1"
           },
-          { "key": "apiKey", "type": "secret", "title": "API key", "required": true },
+          { "key": "apiKey", "type": "secret", "title": "connection.apiKey", "required": true },
           {
             "key": "parallelRequests",
             "type": "number",
-            "title": "Parallel requests",
+            "title": "connection.parallelRequests",
             "default": 4,
             "min": 1,
             "max": 32,
@@ -68,8 +68,8 @@
       },
       {
         "id": "openai",
-        "title": "OpenAI",
-        "description": "Models from OpenAI.",
+        "title": "connection.openai",
+        "description": "connection.openai.description",
         "operations": [
           "llm.complete",
           "llm.chat",
@@ -82,14 +82,14 @@
           {
             "key": "model",
             "type": "string",
-            "title": "Model",
+            "title": "connection.model",
             "required": true,
             "optionsFrom": "llm.models"
           },
           {
             "key": "reasoning",
             "type": "enum",
-            "title": "Reasoning",
+            "title": "connection.reasoning",
             "optionsFrom": "llm.reasoning"
           }
         ],
@@ -97,15 +97,15 @@
           {
             "key": "baseUrl",
             "type": "string",
-            "title": "Address",
+            "title": "connection.baseUrl",
             "isAddress": true,
             "fixedValue": "https://api.openai.com/v1"
           },
-          { "key": "apiKey", "type": "secret", "title": "API key", "required": true },
+          { "key": "apiKey", "type": "secret", "title": "connection.apiKey", "required": true },
           {
             "key": "parallelRequests",
             "type": "number",
-            "title": "Parallel requests",
+            "title": "connection.parallelRequests",
             "default": 4,
             "min": 1,
             "max": 32,
@@ -115,8 +115,8 @@
       },
       {
         "id": "openai-compatible",
-        "title": "OpenAI-compatible server",
-        "description": "A server with the OpenAI API, such as Ollama or LM Studio.",
+        "title": "connection.openaiCompatible",
+        "description": "connection.openaiCompatible.description",
         "operations": [
           "llm.complete",
           "llm.chat",
@@ -130,14 +130,14 @@
           {
             "key": "model",
             "type": "string",
-            "title": "Model",
+            "title": "connection.model",
             "required": true,
             "optionsFrom": "llm.models"
           },
           {
             "key": "reasoning",
             "type": "enum",
-            "title": "Reasoning",
+            "title": "connection.reasoning",
             "optionsFrom": "llm.reasoning"
           }
         ],
@@ -145,16 +145,16 @@
           {
             "key": "baseUrl",
             "type": "string",
-            "title": "Address",
-            "description": "For example http://localhost:11434/v1",
+            "title": "connection.baseUrl",
+            "description": "connection.openaiCompatible.baseUrl.description",
             "isAddress": true,
             "required": true
           },
-          { "key": "apiKey", "type": "secret", "title": "API key" },
+          { "key": "apiKey", "type": "secret", "title": "connection.apiKey" },
           {
             "key": "parallelRequests",
             "type": "number",
-            "title": "Parallel requests",
+            "title": "connection.parallelRequests",
             "default": 4,
             "min": 1,
             "max": 32,
@@ -169,8 +169,8 @@
     {
       "key": "requestTimeout",
       "type": "number",
-      "title": "Request timeout",
-      "description": "Seconds to wait; empty waits 120, or 60 for embeddings",
+      "title": "setting.requestTimeout",
+      "description": "setting.requestTimeout.description",
       "min": 1,
       "max": 3600,
       "step": 1

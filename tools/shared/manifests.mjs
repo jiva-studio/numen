@@ -4,10 +4,11 @@
  * A manifest is read against the schema generated from `libs/shared/protocol/proto/numen/v1/manifest.proto`:
  * a value of the wrong type is an error, and a key the schema does not name is left out of the message
  * and listed as a warning. Every tool takes the parsed message, the JSON document and the warnings
- * from here and parses nothing itself.
+ * from here and parses nothing itself. The texts a person reads are in English in both the message and the
+ * document, from the `locales/en.json` of the plugin.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { fromJson } from '@bufbuild/protobuf'
@@ -15,6 +16,7 @@ import {
   ManifestSchema,
   ManifestSettingOptionSchema,
 } from '../../libs/shared/protocol/src/numen/v1/manifest_pb.ts'
+import { readEnglishTexts, translateDocument } from './manifestTexts.mjs'
 
 /** The name of the file a plugin declares itself in. */
 export const MANIFEST_FILE = 'manifest.json'
@@ -90,11 +92,12 @@ export const listUnknownKeys = (value, message, path = '') => {
  *
  * @param {string} text - the content of the file
  * @param {string} source - where the text comes from, named in the error
+ * @param {Record<string, string>} english - the English texts by the keys the manifest holds
  * @returns {{ manifest: import('@bufbuild/protobuf').MessageShape<typeof ManifestSchema>, document: Record<string, unknown>, warnings: string[] }}
  *   the schema's message, the JSON document it was read from, and a warning for each key the schema
  *   does not name
  */
-export const parseManifest = (text, source = MANIFEST_FILE) => {
+export const parseManifest = (text, source = MANIFEST_FILE, english = {}) => {
   let document
   try {
     document = JSON.parse(text)
@@ -106,6 +109,8 @@ export const parseManifest = (text, source = MANIFEST_FILE) => {
   }
   let manifest
   try {
+    fromJson(ManifestSchema, document, { ignoreUnknownFields: true })
+    document = translateDocument(document, english)
     manifest = fromJson(ManifestSchema, document, { ignoreUnknownFields: true })
   } catch (error) {
     throw new ManifestError(`${source} does not fit the manifest schema: ${error.message}`, {
@@ -124,7 +129,8 @@ export const parseManifest = (text, source = MANIFEST_FILE) => {
 export const isManifestPublic = (manifest) => manifest.isPublic !== false
 
 /** The manifest at `file`, read and checked. */
-export const readManifestFile = (file) => parseManifest(readFileSync(file, 'utf8'), file)
+export const readManifestFile = (file) =>
+  parseManifest(readFileSync(file, 'utf8'), file, readEnglishTexts(dirname(file)))
 
 /** The folders under `pluginsDir` that hold a manifest.json, by name. */
 export const listPluginNames = (pluginsDir = PLUGINS_DIR) =>

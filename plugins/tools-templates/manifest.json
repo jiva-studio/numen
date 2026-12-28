@@ -3,13 +3,17 @@
   "name": "Templates",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Makes a new note from a template",
+  "description": "plugin.description",
   "targets": ["desktop.notes"],
   "contributes": {
     "category": "tools",
-    "feature": "templates",
+    "feature": "plugin.feature",
     "commands": [
-      { "id": "note.createFromTemplate", "title": "New note from template", "icon": "file-plus" }
+      {
+        "id": "note.createFromTemplate",
+        "title": "command.note.createFromTemplate",
+        "icon": "file-plus"
+      }
     ],
     "slots": [
       {
@@ -29,9 +33,9 @@
     {
       "key": "templates",
       "type": "string",
-      "title": "Template masks",
-      "description": "The masks of the paths that are templates, separated by commas",
-      "details": "A note whose path matches a mask is a template. * stands for part of a name, and ** for any number of folders. Under a mask that starts with a folder, each subfolder is a group.",
+      "title": "setting.templates",
+      "description": "setting.templates.description",
+      "details": "setting.templates.details",
       "default": "Templates/**, **/*.template.md"
     }
   ]

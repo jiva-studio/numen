@@ -90,13 +90,75 @@ func (s *Source) discoverManifests() ([]manifest.Manifest, error) {
 	found, problems := manifestjson.Discover(s.manifestDirs)
 	manifests := make([]manifest.Manifest, 0, len(found))
 	for _, plugin := range found {
-		manifests = append(manifests, plugin.Manifest)
+		manifests = append(manifests, translateManifest(plugin))
 	}
 	failures := make([]error, 0, len(problems))
 	for _, problem := range problems {
 		failures = append(failures, fmt.Errorf("%s: %w", problem.Dir, problem.Err))
 	}
 	return manifests, errors.Join(failures...)
+}
+
+func translateManifest(plugin manifest.DiscoveredPlugin) manifest.Manifest {
+	translated := plugin.Manifest
+	for _, text := range append(listContributedTexts(translated.Contributes), &translated.Description, &translated.Contributes.Feature) {
+		*text = plugin.EnglishTexts.GetText(*text)
+	}
+	return translated
+}
+
+func listContributedTexts(c manifest.Contributes) []*string {
+	var texts []*string
+	for i := range c.Commands {
+		texts = append(texts, listCommandTexts(&c.Commands[i])...)
+	}
+	for i := range c.ConnectionTypes {
+		declared := &c.ConnectionTypes[i]
+		texts = append(texts, &declared.Title, &declared.Description)
+		texts = append(texts, listFieldTexts(declared.Fields)...)
+		texts = append(texts, listFieldTexts(declared.RowFields)...)
+	}
+	for i := range c.TabKinds {
+		texts = append(texts, &c.TabKinds[i].Title)
+	}
+	for i := range c.Handlers {
+		texts = append(texts, &c.Handlers[i].Title)
+	}
+	for i := range c.Slots {
+		texts = append(texts, &c.Slots[i].Title)
+	}
+	for i := range c.SlotPoints {
+		texts = append(texts, &c.SlotPoints[i].Title)
+	}
+	for i := range c.TextKinds {
+		texts = append(texts, &c.TextKinds[i].Title)
+	}
+	for i := range c.Operations {
+		texts = append(texts, &c.Operations[i].Title)
+	}
+	for i := range c.Editor.Extensions {
+		texts = append(texts, &c.Editor.Extensions[i].Title)
+	}
+	return texts
+}
+
+func listCommandTexts(command *manifest.Command) []*string {
+	texts := []*string{&command.Title}
+	for i := range command.Arguments {
+		texts = append(texts, &command.Arguments[i].Title)
+	}
+	if answers := command.Answers; answers != nil {
+		texts = append(texts, &answers.Keeps, &answers.RetainedNotice, &answers.Action, &answers.Detail)
+	}
+	return texts
+}
+
+func listFieldTexts(fields []manifest.ConnectionField) []*string {
+	texts := make([]*string, 0, 2*len(fields))
+	for i := range fields {
+		texts = append(texts, &fields[i].Title, &fields[i].Description)
+	}
+	return texts
 }
 
 func decodeIndex(path string, data []byte) ([]manifest.Manifest, error) {

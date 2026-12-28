@@ -3,35 +3,35 @@
   "name": "Agent Chat",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Interactive chat tab for working with AI assistants",
+  "description": "plugin.description",
   "capabilities": [],
   "targets": ["desktop.notes", "desktop.cards"],
   "contributes": {
     "tabKinds": [
       {
         "kind": "agent",
-        "title": "Agent",
+        "title": "chat.agent",
         "icon": "bot"
       }
     ],
-    "feature": "agent chat",
+    "feature": "plugin.feature",
     "category": "views",
     "commands": [
       {
         "id": "chat.open",
-        "title": "Open agent chat",
+        "title": "command.chat.open",
         "icon": "message-square",
         "arguments": [
-          { "name": "plugin", "title": "Source plugin", "type": "string" },
-          { "name": "collection", "title": "Collection", "type": "string" },
-          { "name": "group-id", "title": "Conversation", "type": "string" },
-          { "name": "source-id", "title": "Message", "type": "string" }
+          { "name": "plugin", "title": "command.chat.open.plugin", "type": "string" },
+          { "name": "collection", "title": "command.chat.open.collection", "type": "string" },
+          { "name": "group-id", "title": "command.chat.open.groupId", "type": "string" },
+          { "name": "source-id", "title": "command.chat.open.sourceId", "type": "string" }
         ],
         "when": "window.isVaultOpen"
       },
       {
         "id": "note.ask",
-        "title": "Ask agent about note",
+        "title": "command.note.ask",
         "icon": "bot",
         "when": "target.isNote"
       }
@@ -55,7 +55,7 @@
     {
       "key": "connections",
       "type": "connections",
-      "title": "Agents",
+      "title": "setting.connections",
       "operations": ["acp.task"],
       "max": 5,
       "discover": true

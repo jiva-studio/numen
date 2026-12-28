@@ -3,7 +3,7 @@
   "name": "Numen Sync",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Synchronizes your vaults across devices",
+  "description": "plugin.description",
   "targets": ["desktop.notes", "mobile.notes"],
   "activationEvents": [{ "event": "onFilesChanged" }],
   "contributes": {
@@ -12,25 +12,25 @@
     "commands": [
       {
         "id": "vault.sync",
-        "title": "Sync this vault",
+        "title": "command.vault.sync",
         "icon": "refresh-cw",
         "when": "vault.flags.md.numen.sync.hasIdentity == true"
       },
       {
         "id": "vault.stopSync",
-        "title": "Stop syncing this vault",
+        "title": "command.vault.stopSync",
         "icon": "cloud-off",
         "when": "vault.flags.md.numen.sync.hasIdentity == true"
       },
       {
         "id": "vault.fromCloud",
-        "title": "Get a vault from the cloud...",
+        "title": "command.vault.fromCloud",
         "icon": "cloud-download",
         "when": "vault.flags.md.numen.sync.hasIdentity == true"
       }
     ],
     "slots": [
-      { "slot": "titleBar.status", "view": "sync", "title": "Sync status", "order": 5 },
+      { "slot": "titleBar.status", "view": "sync", "title": "view.sync", "order": 5 },
       {
         "slot": "fileTree.context",
         "command": "vault.sync",
@@ -65,53 +65,53 @@
     {
       "key": "server",
       "type": "string",
-      "title": "Sync server",
-      "description": "Address of the server this device syncs with",
+      "title": "setting.server",
+      "description": "setting.server.description",
       "default": "https://sync.numen.md"
     },
     {
       "key": "signInServer",
       "type": "string",
-      "title": "Sign-in server",
-      "description": "Address of the server this device signs in to",
+      "title": "setting.signInServer",
+      "description": "setting.signInServer.description",
       "default": "https://account.numen.md"
     },
     {
       "key": "syncIntervalSeconds",
       "type": "number",
-      "title": "Sync interval",
-      "description": "Seconds between checks while the server is not heard",
-      "details": "Seconds between the checks of this device for changes while it cannot hear from the server. While it can, the server names each change, and this device checks every vault about once an hour.",
+      "title": "setting.syncIntervalSeconds",
+      "description": "setting.syncIntervalSeconds.description",
+      "details": "setting.syncIntervalSeconds.details",
       "default": 60,
       "min": 1
     },
     {
       "key": "removalDelaySeconds",
       "type": "number",
-      "title": "Removal delay",
-      "description": "How long a removed file is watched before the removal is sent",
+      "title": "setting.removalDelaySeconds",
+      "description": "setting.removalDelaySeconds.description",
       "default": 60,
       "min": 1
     },
     {
       "key": "epochRootKey",
       "type": "string",
-      "title": "Epoch root key",
-      "description": "Public root key of a server you typed above",
-      "details": "64 hex digits. The key vouches for the restore announcements of that server and never counts for the default server.",
+      "title": "setting.epochRootKey",
+      "description": "setting.epochRootKey.description",
+      "details": "setting.epochRootKey.details",
       "default": ""
     },
     {
       "key": "downloadOnDemand",
       "type": "boolean",
-      "title": "Keep big files in the cloud",
-      "description": "Downloads a big file only when you open it",
-      "details": "Notes and small images are downloaded at once. Files already on this device stay.",
+      "title": "setting.downloadOnDemand",
+      "description": "setting.downloadOnDemand.description",
+      "details": "setting.downloadOnDemand.details",
       "default": true
     }
   ],
-  "settingsTabs": [{ "id": "sync", "title": "Sync" }],
-  "settingsViews": [{ "id": "vaults", "title": "Synced vaults", "tab": "sync" }],
+  "settingsTabs": [{ "id": "sync", "title": "page.sync" }],
+  "settingsViews": [{ "id": "vaults", "title": "vaults.title", "tab": "sync" }],
   "legal": [
     { "id": "terms", "title": "Terms", "url": "https://numen.md/sync/terms" },
     { "id": "privacy", "title": "Privacy", "url": "https://numen.md/sync/privacy" },

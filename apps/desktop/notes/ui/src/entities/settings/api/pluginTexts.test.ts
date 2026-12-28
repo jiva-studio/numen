@@ -2,13 +2,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed, nextTick, shallowRef } from 'vue'
 import { createPluginTasks, getPluginText, setPluginLocales } from '@numen/plugin-host'
-import { createTranslator, getLanguage, setLanguage } from '@numen/ui'
+import { createTranslator, setLanguage } from '@numen/ui'
 
 const GARDEN = 'org.example.garden'
 
 afterEach(() => {
   setLanguage('en')
-  setPluginLocales([], { createTranslator, getLanguage })
+  setPluginLocales([], createTranslator)
 })
 
 describe('getPluginText', () => {
@@ -18,7 +18,7 @@ describe('getPluginText', () => {
         { id: GARDEN, locales: { en: JSON.stringify(en), ru: JSON.stringify(ru) } },
         { id: 'org.example.plain', locales: {} },
       ],
-      { createTranslator, getLanguage },
+      createTranslator,
     )
 
   it('changes a computed text with its params when the language changes', () => {
@@ -90,7 +90,7 @@ describe('createPluginTasks', () => {
           },
         },
       ],
-      { createTranslator, getLanguage },
+      createTranslator,
     )
     const tasks = shallowRef([
       {

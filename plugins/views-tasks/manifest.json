@@ -3,7 +3,7 @@
   "name": "Tasks",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Background tasks of the window, shown in the title bar",
+  "description": "plugin.description",
   "targets": ["desktop.notes"],
   "permissions": ["vault:write"],
   "contributes": {
@@ -13,7 +13,7 @@
       {
         "slot": "titleBar.status",
         "view": "status",
-        "title": "Background tasks",
+        "title": "tasks.title",
         "order": 20,
         "when": "window.isVaultOpen"
       }

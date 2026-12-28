@@ -79,12 +79,12 @@ func TestGetParts_ReadsNoListingOfThePlugins(t *testing.T) {
 	}
 }
 
-func TestGetParts_ReadsTheNameAndTheTextKindsOfThePlugin(t *testing.T) {
+func TestGetParts_ReadsTheNameAndTheEnglishTitlesOfTheTextKindsOfThePlugin(t *testing.T) {
 	host := &manifestHost{plugins: []manifest.DiscoveredPlugin{
 		{Manifest: manifest.Manifest{
 			ID: "md.numen.ears", Name: "Transcription", Backend: manifest.Backend{Entrypoint: "bin/ears"},
-			Contributes: manifest.Contributes{TextKinds: []manifest.TextKind{{Kind: "transcript", Title: "Transcript"}}},
-		}},
+			Contributes: manifest.Contributes{TextKinds: []manifest.TextKind{{Kind: "transcript", Title: "text.transcript"}}},
+		}, EnglishTexts: manifest.EnglishTexts{"text.transcript": "Transcript"}},
 	}}
 
 	parts := New(host).GetParts("md.numen.ears")
@@ -94,15 +94,15 @@ func TestGetParts_ReadsTheNameAndTheTextKindsOfThePlugin(t *testing.T) {
 	}
 }
 
-func TestGetParts_ReadsTheLocaleFilesOfThePlugin(t *testing.T) {
+func TestGetParts_ReadsTheEnglishTextsOfThePlugin(t *testing.T) {
 	host := &manifestHost{plugins: []manifest.DiscoveredPlugin{
-		{Manifest: manifest.Manifest{ID: "org.example.garden"}, Locales: map[string]string{"en": `{"beds.watered": "Watered {bed}"}`}},
+		{Manifest: manifest.Manifest{ID: "org.example.garden"}, EnglishTexts: manifest.EnglishTexts{"beds.watered": "Watered {bed}"}},
 	}}
 
 	parts := New(host).GetParts("org.example.garden")
 
-	if parts.Locales["en"] != `{"beds.watered": "Watered {bed}"}` {
-		t.Fatalf("got %+v, want the locale files", parts)
+	if parts.EnglishTexts["beds.watered"] != "Watered {bed}" {
+		t.Fatalf("got %+v, want the English texts", parts)
 	}
 }
 

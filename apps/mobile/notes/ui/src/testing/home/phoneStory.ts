@@ -36,6 +36,13 @@ const loadPhone = async (
   const lastPath = ref<string | null>(null)
   const plexPath = ref<string | null>(null)
   const requested = shallowRef<NoteRequest | null>(null)
+  // The app reads the settings, which set the texts of the plugins, before it starts the plugins.
+  const settingsPhone = createSettingsPhone({
+    themes: createStoryThemes(),
+    isBackedUp: !trouble.hasNoBackup,
+    ...(trouble.subscription && { subscription: createSubscription(trouble.subscription) }),
+    ...settings,
+  })
   const plex = await startPlex({
     clients: phone.clients,
     getEntries: phone.getEntries,
@@ -61,12 +68,7 @@ const loadPhone = async (
     requested,
     device,
     ...plex,
-    settings: createSettingsPhone({
-      themes: createStoryThemes(),
-      isBackedUp: !trouble.hasNoBackup,
-      ...(trouble.subscription && { subscription: createSubscription(trouble.subscription) }),
-      ...settings,
-    }),
+    settings: settingsPhone,
   }
 }
 

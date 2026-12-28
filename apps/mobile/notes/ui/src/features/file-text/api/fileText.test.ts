@@ -4,7 +4,7 @@ import { WIRE_ERROR_CODE } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { setPluginLocales } from '@numen/plugin-host'
 import { asFailure } from '@numen/result'
-import { createTranslator, getLanguage, setLanguage } from '@numen/ui'
+import { createTranslator, setLanguage } from '@numen/ui'
 import { createFileTextClients } from '@/shared/api/clients'
 import { createFileTextApi } from './fileText'
 
@@ -14,7 +14,7 @@ const RECORDING = 'Talks/Spring tide.mp3'
 
 afterEach(() => {
   setLanguage('en')
-  setPluginLocales([], { createTranslator, getLanguage })
+  setPluginLocales([], createTranslator)
 })
 
 describe('a transcription that failed', () => {
@@ -29,7 +29,7 @@ describe('a transcription that failed', () => {
           },
         },
       ],
-      { createTranslator, getLanguage },
+      createTranslator,
     )
     setLanguage('ru')
     const transport = createCoreTransport({

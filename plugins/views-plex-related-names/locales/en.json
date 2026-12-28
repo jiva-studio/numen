@@ -5,5 +5,13 @@
   "label.jump": "{title}, jump from {owner}",
   "label.reference.outgoing": "{title}, referenced by {owner}",
   "label.reference.incoming": "{title}, reference to {owner}",
-  "label.reference.both": "{title}, linked both ways with {owner}"
+  "label.reference.both": "{title}, linked both ways with {owner}",
+  "plugin.description": "Names of the notes related to the notes of the plex",
+  "plugin.feature": "plex related names",
+  "view.parents": "Parent notes",
+  "view.related": "Related notes",
+  "setting.namesPerNote": "Names per note",
+  "setting.namesPerNote.description": "Most names shown under and over a related note",
+  "setting.showRelationArrows": "Show the relation arrows",
+  "setting.showRelationArrows.description": "An arrow before each name shows how its note is related"
 }

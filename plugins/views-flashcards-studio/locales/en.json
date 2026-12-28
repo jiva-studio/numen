@@ -225,5 +225,16 @@
   "preset.noCurve": "Chart unavailable: no response from the vault.",
   "create.nameTaken": "something of that name is filed there already, so nothing was written",
   "create.invalidName": "a note cannot be called that",
-  "create.failed": "the file could not be made: {code}"
+  "create.failed": "the file could not be made: {code}",
+  "plugin.description": "Flashcard deck editor, card template designer, and spaced-repetition review",
+  "plugin.feature": "flashcards",
+  "command.deck.create": "Create deck",
+  "field.title": "Title",
+  "command.cardModel.create": "Create card model",
+  "command.preset.create": "Create preset",
+  "command.preset.open": "Open preset",
+  "tab.cardModel": "Card Model",
+  "setting.dayStartTime": "Day starts at",
+  "setting.dayStartTime.description": "Time a review day starts, HH:MM up to 12:00",
+  "setting.dayStartTime.details": "The time a review day starts, as HH:MM up to 12:00. Any other value uses 04:00."
 }

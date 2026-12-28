@@ -3,8 +3,10 @@
  * README.md of every folder under plugins when a story loads. The contributions follow the rules of
  * ListContributions in libs/core/kernel/domain/plugin/contribution.go.
  */
+import { setPluginLocales } from '@numen/plugin-host'
+import { createTranslator } from '@numen/ui'
 import type { CatalogEntry } from '@/entities/plugin'
-import type { PluginInfo } from '@/entities/settings'
+import { createSettingsStore, type PluginInfo } from '@/entities/settings'
 import type { JsonObject, JsonValue } from '@/shared/api/json'
 import type {
   PluginContribution,
@@ -271,21 +273,59 @@ const MANIFESTS = import.meta.glob<Manifest>('../../../../../../../plugins/*/man
   eager: true,
   import: 'default',
 })
+const LOCALES = import.meta.glob<string>('../../../../../../../plugins/*/locales/*.json', {
+  eager: true,
+  query: '?raw',
+  import: 'default',
+})
 const READMES = import.meta.glob<string>('../../../../../../../plugins/*/README.md', {
   eager: true,
   query: '?raw',
   import: 'default',
 })
 
+const readLocales = (folder: string): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    Object.entries(LOCALES)
+      .filter(([file]) => file.startsWith(`${folder}locales/`))
+      .map(([file, text]) => [file.slice(`${folder}locales/`.length, -'.json'.length), text]),
+  )
+
 /** The manifests in the order of their folders, each with the README of its folder. */
 const SHIPPED = Object.keys(MANIFESTS)
   .sort()
   .map((file) => ({
     manifest: MANIFESTS[file] as Manifest,
+    locales: readLocales(file.slice(0, -'manifest.json'.length)),
     readme: READMES[file.replace(/manifest\.json$/, 'README.md')],
   }))
 
-export const SHIPPED_PLUGINS: readonly PluginInfo[] = SHIPPED.map((one) => readPlugin(one.manifest))
+const store = createSettingsStore(
+  {
+    getSettings: () =>
+      Promise.resolve({
+        written: '{}',
+        path: '',
+        version: 1n,
+        plugins: SHIPPED.map((one) => readPlugin(one.manifest)),
+        app: [],
+        appGroups: [],
+      }),
+    updateSettings: () => Promise.reject(new Error('the shipped plugins are read only')),
+  },
+  () => undefined,
+)
+await store.start()
+
+/** The plugins as the settings store gives them to the pages. */
+export const SHIPPED_PLUGINS = store.state.plugins
+
+/** Sets the texts of the shipped plugins, as the window does with the answer of the core. */
+export const setShippedLocales = (): void =>
+  setPluginLocales(
+    SHIPPED.map((one) => ({ id: one.manifest.id, locales: one.locales })),
+    createTranslator,
+  )
 
 export const SHIPPED_CATALOG: readonly CatalogEntry[] = SHIPPED.map((one) =>
   readCatalogEntry(one.manifest),

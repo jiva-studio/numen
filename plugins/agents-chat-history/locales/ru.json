@@ -19,10 +19,9 @@
   "error.catalogDamaged": "список чатов отсутствует или повреждён",
   "error.chatChanged": "чат изменился",
   "error.archiveUnavailable": "не удалось прочитать или сохранить архив чатов",
-  "manifest.description": "Хранит чаты с агентами в текущем хранилище",
-  "manifest.settings.searchEnabled.title": "Индексировать чаты",
-  "manifest.settings.searchEnabled.description": "Добавляет историю чатов в поиск",
-  "manifest.settings.toolsEnabled.title": "Показывать чаты агентам",
-  "manifest.settings.toolsEnabled.description": "Агенты могут получать список сохранённых чатов",
-  "manifest.settingsViews.retention.title": "Хранить чаты"
+  "plugin.description": "Хранит чаты с агентами в текущем хранилище",
+  "setting.searchEnabled": "Индексировать чаты",
+  "setting.searchEnabled.description": "Добавляет историю чатов в поиск",
+  "setting.toolsEnabled": "Показывать чаты агентам",
+  "setting.toolsEnabled.description": "Агенты могут получать список сохранённых чатов"
 }
