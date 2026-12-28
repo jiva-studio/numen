@@ -37,7 +37,7 @@ export async function reserveChatRun(
       const closed = await closeUnacknowledgedTurn(history, start)
       if (!closed.ok) return closed
     }
-    return asFailure({ code: 'already_started', message: 'This question is already saved.' })
+    return asFailure({ code: 'already_started', message: 'error.alreadySaved' })
   }
   return asValue(createChatRun(history, start, earlier.value))
 }

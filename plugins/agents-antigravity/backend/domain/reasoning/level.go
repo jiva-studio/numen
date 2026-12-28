@@ -8,7 +8,8 @@ import (
 	"strings"
 )
 
-// Level is one depth of reasoning. A row chooses it by Name; Title is what a person reads.
+// Level is one depth of reasoning. A row chooses it by Name; Title is its key in the locale files of the plugin,
+// or the name where the level is not a known one.
 type Level struct {
 	Name  string
 	Title string
@@ -18,17 +19,13 @@ func listLevelNames() []string {
 	return []string{"minimal", "low", "medium", "high", "xhigh", "max", "ultra"}
 }
 
-// NewLevel returns the level for a name, with a display title.
+// NewLevel returns the level for a name.
 func NewLevel(name string) Level {
 	name = strings.ToLower(strings.TrimSpace(name))
-	if name == "xhigh" {
-		return Level{Name: name, Title: "Extra high"}
+	if !IsKnown(name) {
+		return Level{Name: name, Title: name}
 	}
-	title := name
-	if name != "" {
-		title = strings.ToUpper(name[:1]) + name[1:]
-	}
-	return Level{Name: name, Title: title}
+	return Level{Name: name, Title: "reasoning." + name}
 }
 
 // NewLevels returns the levels of the names, in the order given.

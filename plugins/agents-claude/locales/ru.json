@@ -12,5 +12,12 @@
   "manifest.settings.readsHooksAndSkills.details": "Разрешает Claude Code читать настроенные вами хуки, навыки, постоянные инструкции в CLAUDE.md и плагины. По умолчанию выключено. Хук — это команда оболочки, которую Claude Code запускает сам. Содержимое хранилища для этого никогда не читается.",
   "manifest.settings.requestTimeout.title": "Время ожидания ответа",
   "manifest.settings.requestTimeout.description": "Сколько секунд ждать ответа программы; если не указано — 120",
-  "manifest.settings.requestTimeout.details": "Сколько секунд ждать ответа программы на запрос через подключение. Если значение не указано, запрос ждёт 120 секунд."
+  "manifest.settings.requestTimeout.details": "Сколько секунд ждать ответа программы на запрос через подключение. Если значение не указано, запрос ждёт 120 секунд.",
+  "reasoning.minimal": "Минимальный",
+  "reasoning.low": "Низкий",
+  "reasoning.medium": "Средний",
+  "reasoning.high": "Высокий",
+  "reasoning.xhigh": "Очень высокий",
+  "reasoning.max": "Максимальный",
+  "reasoning.ultra": "Предельный"
 }

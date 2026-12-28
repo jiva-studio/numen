@@ -52,5 +52,13 @@
   "error.unknownVault": "the vault is not on the list",
   "error.catalogDamaged": "the chat catalog is missing or damaged",
   "error.chatChanged": "chat changed",
-  "error.archiveUnavailable": "the chat archive could not be read or saved"
+  "error.archiveUnavailable": "the chat archive could not be read or saved",
+  "reasoning.minimal": "Minimal",
+  "reasoning.low": "Low",
+  "reasoning.medium": "Medium",
+  "reasoning.high": "High",
+  "reasoning.xhigh": "Extra high",
+  "reasoning.max": "Max",
+  "reasoning.ultra": "Ultra",
+  "error.alreadySaved": "This question is already saved."
 }

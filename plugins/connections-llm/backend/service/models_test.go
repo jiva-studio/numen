@@ -106,7 +106,7 @@ func TestListModelsReportsAServiceThatIsDown(t *testing.T) {
 }
 
 func TestReasoningLevelsAreListedWhereTheTypeKnowsThem(t *testing.T) {
-	levels := []connection.Option{{Value: "low", Title: "Low"}, {Value: "medium", Title: "Medium"}, {Value: "high", Title: "High"}}
+	levels := []connection.Option{{Value: "low", Title: "reasoning.low"}, {Value: "medium", Title: "reasoning.medium"}, {Value: "high", Title: "reasoning.high"}}
 	cases := map[string]struct {
 		typeID, model string
 		want          []connection.Option

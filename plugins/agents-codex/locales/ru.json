@@ -9,5 +9,12 @@
   "manifest.settings.executablePath.description": "Путь к OpenAI Codex CLI; если не указан, программа находится автоматически",
   "manifest.settings.requestTimeout.title": "Время ожидания ответа",
   "manifest.settings.requestTimeout.description": "Сколько секунд ждать ответа программы; если не указано — 120",
-  "manifest.settings.requestTimeout.details": "Сколько секунд ждать ответа программы на запрос через подключение. Если значение не указано, запрос ждёт 120 секунд."
+  "manifest.settings.requestTimeout.details": "Сколько секунд ждать ответа программы на запрос через подключение. Если значение не указано, запрос ждёт 120 секунд.",
+  "reasoning.minimal": "Минимальный",
+  "reasoning.low": "Низкий",
+  "reasoning.medium": "Средний",
+  "reasoning.high": "Высокий",
+  "reasoning.xhigh": "Очень высокий",
+  "reasoning.max": "Максимальный",
+  "reasoning.ultra": "Предельный"
 }

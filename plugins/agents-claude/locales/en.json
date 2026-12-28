@@ -1,0 +1,9 @@
+{
+  "reasoning.minimal": "Minimal",
+  "reasoning.low": "Low",
+  "reasoning.medium": "Medium",
+  "reasoning.high": "High",
+  "reasoning.xhigh": "Extra high",
+  "reasoning.max": "Max",
+  "reasoning.ultra": "Ultra"
+}

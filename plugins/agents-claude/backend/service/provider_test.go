@@ -197,7 +197,7 @@ func TestTheLevelsOfTheModelOfTheCallAreListedFromTheLeastToTheMost(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(levels) != 2 || levels[0].Value != "low" || levels[1].Value != "high" || levels[1].Title != "High" {
+	if len(levels) != 2 || levels[0].Value != "low" || levels[1].Value != "high" || levels[1].Title != "reasoning.high" {
 		t.Errorf("levels = %+v", levels)
 	}
 	none, err := svc.completion.ListReasoningLevels(t.Context(), completeCall(map[string]string{llm.OptionModel: "haiku"}))

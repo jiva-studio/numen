@@ -1,6 +1,7 @@
 import { shallowRef, watch, type Ref } from 'vue'
 import type { ConnectionHost, ConnectionRow, ConnectionRowOptionsRequest } from '@numen/plugin-sdk'
 import type { ReasoningLevelOption } from '../message-composer'
+import { getErrorText } from '../lib/t'
 import { askOptions, getFieldKey, REASONING } from './rowFields'
 
 async function listReasoningLevels(
@@ -9,7 +10,7 @@ async function listReasoningLevels(
 ): Promise<readonly ReasoningLevelOption[] | undefined> {
   try {
     const listed = await askOptions(connections, request)
-    return listed.map((one) => ({ id: one.value, title: one.title || one.value }))
+    return listed.map((one) => ({ id: one.value, title: getErrorText({ message: one.title || one.value }) }))
   } catch {
     return undefined
   }

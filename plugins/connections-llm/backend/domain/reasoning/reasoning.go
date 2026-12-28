@@ -11,7 +11,7 @@ const (
 	typeOpenAI     = "openai"
 )
 
-// Level is a level of reasoning a model takes.
+// Level is a level of reasoning a model takes. Title is a key of the locale files of the plugin.
 type Level struct {
 	Value string
 	Title string
@@ -44,5 +44,5 @@ func IsSupported(typeID, model, level string) bool {
 }
 
 func listLevels() []Level {
-	return []Level{{Value: "low", Title: "Low"}, {Value: "medium", Title: "Medium"}, {Value: "high", Title: "High"}}
+	return []Level{{Value: "low", Title: "reasoning.low"}, {Value: "medium", Title: "reasoning.medium"}, {Value: "high", Title: "reasoning.high"}}
 }

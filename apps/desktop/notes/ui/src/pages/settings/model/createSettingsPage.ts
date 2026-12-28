@@ -10,7 +10,7 @@ import {
   type SettingsApi,
   type SettingsStore,
 } from '@/entities/settings'
-import type { ConnectionApi, ConnectionStore } from '@/entities/connection'
+import type { ConnectionStore } from '@/entities/connection'
 import {
   createIdentityStore,
   type IdentityApi,
@@ -64,7 +64,6 @@ interface SettingsPageApi {
   readonly readReadme: ReadmeReader
   readonly readAudits: AuditReader
   readonly readReport: ReportReader
-  readonly listRowOptions: ConnectionApi['listRowOptions']
   readonly vectorRecipes: VectorRecipesApi
 }
 
@@ -113,7 +112,7 @@ interface SettingsTabConfigDeps {
   licenses: LicenseStore
   identity: IdentityStore
   keyFile: KeyFileStore
-  api: Pick<SettingsPageApi, 'listFiles' | 'listRowOptions' | 'vectorRecipes'>
+  api: Pick<SettingsPageApi, 'listFiles' | 'vectorRecipes'>
 }
 
 function createInstallationSettings(deps: InstallationSettingsDeps) {
@@ -217,7 +216,7 @@ function createInstallationPlugin(
 
 function createInstallationConnections(
   connections: ConnectionStore,
-  api: Pick<SettingsPageApi, 'listFiles' | 'listRowOptions'>,
+  api: Pick<SettingsPageApi, 'listFiles'>,
 ) {
   return {
     list: connections.connections,
@@ -229,15 +228,7 @@ function createInstallationConnections(
       update: connections.update,
       delete: connections.delete,
     },
-    listRowOptions: async (
-      connectionId: string,
-      field: string,
-      options: Readonly<Record<string, string>>,
-      operations: readonly string[],
-    ) => {
-      const answer = await api.listRowOptions(connectionId, field, options, operations)
-      return answer.ok ? answer : { ok: false as const, error: answer.error.message }
-    },
+    listRowOptions: connections.listRowOptions,
     countNotes: () => countNotes(api.listFiles),
   }
 }

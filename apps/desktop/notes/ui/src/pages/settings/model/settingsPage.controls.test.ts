@@ -202,7 +202,6 @@ const create = (timing: Timing, shown: 'system' | 'appearance') => {
           readReadme: api.plugins.readReadme,
           readAudits: api.plugins.readAudits,
           readReport: api.plugins.readReport,
-          listRowOptions: configuration.connection.listRowOptions,
           vectorRecipes: configuration.vectorRecipes,
         },
         rest,

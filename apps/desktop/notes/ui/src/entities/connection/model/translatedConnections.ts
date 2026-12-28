@@ -5,8 +5,14 @@ import {
   getConnectionTypeKey,
   getManifestText,
   getOperationTitleKey,
+  getPluginText,
 } from '@numen/plugin-host'
-import type { ConnectionInfo, ConnectionTypeInfo, OperationTitles } from '../lib/types'
+import type {
+  ConnectionInfo,
+  ConnectionTypeInfo,
+  OperationTitles,
+  RowOptionList,
+} from '../lib/types'
 
 export const translateConnection = (one: ConnectionInfo): ConnectionInfo => ({
   ...one,
@@ -52,3 +58,9 @@ export const translateOperationTitles = (
       ),
     ]),
   )
+
+/** The values of a row field, where the plugin of the connection names some by a key of its locale files. */
+export const translateRowOptions = (list: RowOptionList, pluginId: string): RowOptionList => ({
+  ...list,
+  options: list.options.map((one) => ({ ...one, title: getPluginText(pluginId, one.title, {}) })),
+})

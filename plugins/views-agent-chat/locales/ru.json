@@ -62,5 +62,13 @@
   "manifest.commands.chat.open.arguments.source-id.title": "Сообщение",
   "manifest.commands.note.ask.title": "Спросить агента о заметке",
   "manifest.tabKinds.agent.title": "Агент",
-  "manifest.settings.connections.title": "Агенты"
+  "manifest.settings.connections.title": "Агенты",
+  "reasoning.minimal": "Минимальный",
+  "reasoning.low": "Низкий",
+  "reasoning.medium": "Средний",
+  "reasoning.high": "Высокий",
+  "reasoning.xhigh": "Очень высокий",
+  "reasoning.max": "Максимальный",
+  "reasoning.ultra": "Предельный",
+  "error.alreadySaved": "Этот вопрос уже сохранён."
 }
