@@ -133,7 +133,7 @@
   "dialog.close": "Закрыть",
   "health.serverUnreachable": "Сервер синхронизации недоступен",
   "health.updateNumen": "Обновите Numen",
-  "health.deviceRevoked": "Это устройство отозвано",
+  "health.deviceRevoked": "Это устройство удалено",
   "health.signInFailed": "Не удалось войти",
   "health.serverBusy": "Сервер синхронизации занят",
   "health.serverBusyWait": "Сервер синхронизации занят. Numen повторит попытку через {minutes, plural, one {# минуту} few {# минуты} many {# минут} other {# минуты}}.",
