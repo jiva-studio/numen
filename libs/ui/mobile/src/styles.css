@@ -53,6 +53,16 @@
   }
 }
 
+/* With `scroll-fade-numen`: a text that runs on under a row of buttons is faint behind them and gone at the edge. */
+@utility scroll-fade-row-numen {
+  mask-image: linear-gradient(
+    transparent,
+    currentcolor var(--top) calc(100% - var(--numen-field-row)),
+    color-mix(in srgb, currentcolor 16%, transparent) calc(100% - 0.6 * var(--numen-field-row)),
+    transparent
+  );
+}
+
 /* A card that has just risen comes up from below. */
 @keyframes numen-rise {
   from {

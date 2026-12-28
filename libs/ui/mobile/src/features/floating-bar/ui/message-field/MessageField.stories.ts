@@ -235,7 +235,8 @@ export const KeepsTheWordsAboveTheWaves: Story = {
     for (const words of ['Turn', LONG, LONG_TEXT]) {
       await hearFrame(words)
       const waves = canvasElement.querySelector('.dictation-waves')!
-      await expect(isBefore(field, waves, 'vertical'), `after "${words.slice(-20)}"`).toBe(true)
+      const lastWord = canvasElement.querySelector('.dictation-preview__line')!.lastElementChild!
+      await expect(isBefore(lastWord, waves, 'vertical'), `after "${words.slice(-20)}"`).toBe(true)
     }
     await expectFullFieldAtItsEnd(field, 'with the waves under it')
     await stopDictation(canvasElement)
@@ -416,6 +417,30 @@ export const CorrectsWordsAsTheyAreSpoken: Story = {
 
 const getBox = (canvas: HTMLElement) => canvas.querySelector('.message-field__box')!
 
+const getSurface = (canvas: HTMLElement) => canvas.querySelector('.message-field__surface')!
+
+/** A long text runs on under its buttons to the lower edge of the field, and the buttons take their taps over it. */
+export const RunsOnUnderTheButtons: Story = {
+  tags: ['behavior'],
+  args: { isOpen: true, text: LONG_TEXT },
+  play: async ({ canvasElement }) => {
+    const field = getField(canvasElement)
+    const clear = await within(canvasElement).findByRole('button', { name: 'Clear' })
+    await waitFor(() => expect(clear).toBeVisible())
+    const microphone = getAgent(canvasElement, 'Start dictation')
+    const getHit = (target: Element, inline: number) => {
+      const { clientX, clientY } = getPointerPosition(target, inline, 0.5)
+      return document.elementFromPoint(clientX, clientY)
+    }
+    const fieldEnd = getPointerPosition(field, 0, 1).clientY
+    const boxEnd = getPointerPosition(getBox(canvasElement), 0, 1).clientY
+    await expect(Math.abs(boxEnd - fieldEnd)).toBeLessThanOrEqual(2)
+    await expect(getHit(clear, 0.5)?.closest('button')).toBe(clear)
+    await expect(getHit(microphone, 0.5)?.closest('button')).toBe(microphone)
+    await expect(getHit(clear, 1.5)).toBe(field)
+  },
+}
+
 async function dragGrip(canvas: HTMLElement, distances: readonly number[]): Promise<void> {
   const grip = canvas.querySelector('.message-field__grip')!
   const { clientX, clientY } = getPointerPosition(grip, 0.5, 0.5)
@@ -456,6 +481,18 @@ export const FollowsAFingerIntoTheButton: Story = {
       await liftGrip(canvasElement, 0)
       await waitFor(() => expect(getAgent(canvasElement, 'Ask')).toBeVisible())
       await expect(getField(canvasElement)).toHaveValue(LONG_TEXT)
+    })
+    await step('the card ends as the ground of the button', async () => {
+      const getCorners = (element: Element) =>
+        [0, 1].flatMap((part) => {
+          const { clientX, clientY } = getPointerPosition(element, part, part)
+          return [Math.round(clientX), Math.round(clientY)]
+        })
+      await waitFor(() =>
+        expect(getCorners(getSurface(canvasElement))).toEqual(
+          getCorners(getAgent(canvasElement, 'Ask')),
+        ),
+      )
     })
   },
 }

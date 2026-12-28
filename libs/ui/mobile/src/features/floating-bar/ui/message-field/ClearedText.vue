@@ -33,6 +33,7 @@ function onShrunk(): void {
         <div
           ref="area"
           class="cleared-text__area scroll-fade-numen"
+          :class="{ 'cleared-text__area--over-row scroll-fade-row-numen': cleared.isOverRow }"
           :data-earlier="cleared.edges.hasEarlier || undefined"
           :data-later="cleared.edges.hasLater || undefined"
           :style="{
@@ -76,12 +77,17 @@ function onShrunk(): void {
 
 .cleared-text__area {
   position: absolute;
+  box-sizing: border-box;
   overflow: hidden;
   color: var(--numen-ink);
   font-size: var(--numen-phone-text);
   line-height: var(--numen-phone-line);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+.cleared-text__area--over-row {
+  padding-block-end: var(--numen-field-row);
 }
 
 @keyframes numen-cleared-box {

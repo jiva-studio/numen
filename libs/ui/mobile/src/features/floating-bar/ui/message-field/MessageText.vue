@@ -64,6 +64,7 @@ function getLook(): TextLook | undefined {
     text: text.value,
     scrollTop: field.value.scrollTop,
     edges: { ...edges },
+    isOverRow: props.isOverRow,
     place: { left, top, width, height },
   }
 }
@@ -73,6 +74,7 @@ function getLook(): TextLook | undefined {
   <label
     ref="area"
     class="message-text scroll-fade-numen"
+    :class="{ 'message-text--over-row scroll-fade-row-numen': isOverRow }"
     :data-earlier="edges.hasEarlier || undefined"
     :data-later="edges.hasLater || undefined"
     :data-text="`${text} `"
@@ -105,18 +107,25 @@ function getLook(): TextLook | undefined {
 
 <style scoped>
 .message-text {
+  --row: 0rem;
   position: relative;
   display: grid;
   min-inline-size: 0;
+}
+
+/* The room at the end of the text keeps its last line above the row when it is scrolled to its end. */
+.message-text--over-row {
+  --row: var(--numen-field-row);
 }
 
 .message-text::after,
 .message-field__input,
 .message-text__preview {
   grid-area: 1 / 1;
-  max-block-size: calc(6 * var(--numen-phone-line));
+  box-sizing: border-box;
+  max-block-size: calc(6 * var(--numen-phone-line) + var(--row));
   margin: 0;
-  padding: 0;
+  padding: 0 0 var(--row);
   border: 0;
   font: inherit;
   font-size: var(--numen-phone-text);
@@ -133,6 +142,7 @@ function getLook(): TextLook | undefined {
 
 .message-field__input {
   overflow-y: auto;
+  scroll-padding-block-end: var(--row);
   touch-action: none;
   background: transparent;
   color: var(--numen-ink);

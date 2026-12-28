@@ -29,6 +29,7 @@ import ClearButton from './ClearButton.vue'
 import ClearedText from './ClearedText.vue'
 import DictateMoreButton from './DictateMoreButton.vue'
 import DictationWaves from './DictationWaves.vue'
+import FieldCard from './FieldCard.vue'
 import type { DictationStatus, MessageFieldWords } from './MessageField.types'
 import MessageText from './MessageText.vue'
 
@@ -56,7 +57,7 @@ const isOpen = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ send: [text: string]; record: [step: 'start' | 'stop' | 'cancel'] }>()
 
 /* --------------------------------- State ---------------------------------- */
-const box = useTemplateRef<HTMLElement>('box')
+const card = useTemplateRef<InstanceType<typeof FieldCard>>('card')
 const messageText = useTemplateRef<InstanceType<typeof MessageText>>('messageText')
 const agent = useTemplateRef<InstanceType<typeof FloatingButton>>('agent')
 
@@ -83,16 +84,17 @@ const isWide = useWideField(
   () => hasWaves.value,
 )
 const { cleared, keepText, dropText } = useClearedText(
-  () => box.value,
+  () => card.value?.getBox() ?? null,
   () => messageText.value?.getLook(),
 )
+const isOverRow = computed(() => isWide.value && !props.dictation?.error)
 const canClear = computed(() => state.value.isOpen && isWide.value && !hasWaves.value)
 const canClose = computed(() => state.value.isOpen && !props.isPinned && !isFinishing.value)
 const hasMicrophone = computed(() => state.value.isOpen && state.value.hasText && !hasWaves.value)
 
 const drag = useCloseDrag({
   canClose: () => canClose.value,
-  getTravel: () => (box.value?.offsetHeight ?? 0) - (agent.value?.$el.offsetHeight ?? 0),
+  getTravel: () => (card.value?.getBox()?.offsetHeight ?? 0) - (agent.value?.$el.offsetHeight ?? 0),
   close: message.close,
 })
 const closing = drag.progress
@@ -136,17 +138,17 @@ function isOnGrip({ target }: PointerEvent): boolean {
     :style="closing === null ? undefined : { '--closing': closing }"
     @keydown="onKeyDown"
   >
-    <div
-      ref="box"
-      class="message-field__box"
-      :class="{
-        'message-field__box--wide': isWide,
-        'message-field__box--two-buttons': hasMicrophone,
-        'message-field__box--led': $slots.lead,
-        'message-field__box--cleared': cleared,
+    <FieldCard
+      ref="card"
+      :start-inset="startInset"
+      :is-open="state.isOpen"
+      :layout="{
+        isWide,
+        isOverRow,
+        hasTwoButtons: hasMicrophone,
+        isLed: Boolean($slots.lead),
+        isCleared: Boolean(cleared),
       }"
-      :style="{ marginInlineStart: startInset }"
-      :inert="!state.isOpen || undefined"
       @pointerdown="onDragStart"
     >
       <div v-if="$slots.lead" class="message-field__lead"><slot name="lead" /></div>
@@ -159,6 +161,7 @@ function isOnGrip({ target }: PointerEvent): boolean {
         :placeholder="hasWaves ? '' : words.placeholder"
         :is-open="state.isOpen"
         :is-wide="isWide"
+        :is-over-row="isOverRow"
         :is-readonly="hasWaves"
         :is-finishing="isFinishing"
         :recognition="dictation?.recognition"
@@ -181,7 +184,7 @@ function isOnGrip({ target }: PointerEvent): boolean {
           @click="onClear"
         />
       </Transition>
-    </div>
+    </FieldCard>
     <span class="message-field__label" role="status">
       {{ state.isRecording ? words.listening : '' }}
     </span>
@@ -229,67 +232,9 @@ function isOnGrip({ target }: PointerEvent): boolean {
   pointer-events: none;
 }
 
-/*
- * A closing field keeps its lower edge, its upper edge goes down and its left one to the button. In the first
- * twentieth of the way it only loses the room for its shadow, which would lie outside of the shape otherwise.
- */
-.message-field__box {
-  --shrink: clamp(0, (var(--closing) - 0.05) / 0.95, 1);
-  --shadow-room: calc(3rem * (1 - min(1, var(--closing) / 0.05)));
-  touch-action: none;
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: end;
-  box-sizing: border-box;
-  min-block-size: var(--numen-float-size);
-  padding: 0.9375rem 3.625rem 0.9375rem 1.25rem;
-  border: 1px solid var(--numen-rule);
-  border-radius: 1.75rem;
-  background: var(--numen-raised);
-  box-shadow: var(--numen-panel-shadow);
-  opacity: 0;
-  transform: translateY(calc(var(--shrink) * (100% - var(--numen-float-size))));
-  clip-path: inset(
-    calc(-1 * var(--shadow-room)) calc(-1 * var(--shadow-room))
-      calc(var(--shrink) * (100% - var(--numen-float-size)) - var(--shadow-room))
-      calc(var(--shrink) * (100% - var(--numen-float-size)) - var(--shadow-room)) round
-      calc(1.75rem + var(--shadow-room))
-  );
-  transition:
-    --closing var(--numen-motion-float) var(--numen-easing),
-    opacity var(--numen-motion-marker) ease,
-    margin-inline-start var(--numen-motion-float) var(--numen-easing);
-}
-
-/* An open field takes the height of its text. */
-.message-field--open .message-field__box {
-  position: relative;
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* The cleared box stands higher than the box of one line under it. */
-.message-field--open .message-field__box--cleared {
-  clip-path: none;
-}
-
-/* The buttons stand in a row of their own under a text of several lines. */
-.message-field .message-field__box--wide {
-  padding: 1.375rem 1.25rem 3.625rem;
-}
-
-.message-field--pinned .message-field__box--wide {
-  padding-block-start: 0.9375rem;
-}
-
-.message-field .message-field__box--led:not(.message-field__box--wide) {
-  padding-inline-start: 3.25rem;
-}
-
+/* The text runs on under the buttons of the row. */
 .message-field__lead {
+  z-index: 1;
   position: absolute;
   inset-inline-start: 0.375rem;
   inset-block-end: 0.375rem;
@@ -321,7 +266,8 @@ function isOnGrip({ target }: PointerEvent): boolean {
 }
 
 .message-field__more {
-  filter: opacity(calc(1 - 2 * var(--closing)));
+  --shown: max(0, 1 - 2 * var(--closing));
+  filter: opacity(calc(var(--shown) * var(--shown)));
   transition: --closing var(--numen-motion-float) var(--numen-easing);
 }
 
@@ -376,18 +322,21 @@ function isOnGrip({ target }: PointerEvent): boolean {
     color var(--numen-motion) ease;
 }
 
-.message-field--dragged .message-field__box,
+/* The surface of the card is the ground of the button at rest. */
+.message-field .message-field__agent.glass-numen {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 .message-field--dragged .message-field__more,
 .message-field--dragged .message-field__agent {
   transition: none;
 }
 
-.message-field .message-field__box--two-buttons:not(.message-field__box--wide) {
-  padding-inline-end: 6.375rem;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .message-field__box,
   .message-field__more,
   .message-field__agent {
     transition: none;

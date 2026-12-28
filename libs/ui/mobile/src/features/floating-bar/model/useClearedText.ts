@@ -6,6 +6,7 @@ export interface TextLook {
   readonly text: string
   readonly scrollTop: number
   readonly edges: ScrollEdges
+  readonly isOverRow: boolean
   readonly place: {
     readonly left: number
     readonly top: number
