@@ -112,7 +112,6 @@ func hostOver(t *testing.T, plugins ...testPlugin) *pluginhost.Host {
 	})
 }
 
-// serveOn writes the manifests of the plugins to a folder, opens a host over it with open and serves the backends.
 func serveOn(t *testing.T, plugins []testPlugin, open func(dir string) *pluginhost.Host) *pluginhost.Host {
 	t.Helper()
 	tmp := t.TempDir()
