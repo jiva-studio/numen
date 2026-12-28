@@ -1,5 +1,5 @@
 /** The plugins of the settings with the texts of their manifests in the language of the window. */
-import { computed, type ShallowRef } from 'vue'
+import type { ShallowRef } from 'vue'
 import {
   MANIFEST_DESCRIPTION_KEY,
   MANIFEST_NAME_KEY,
@@ -93,10 +93,9 @@ function translatePlugin(plugin: PluginInfo): PluginInfo {
 }
 
 /** Reads give the translated texts; a write replaces the plugins as the core declares them. */
-export const createTranslatedPlugins = (declared: ShallowRef<readonly PluginInfo[]>) =>
-  computed({
-    get: (): readonly PluginInfo[] => declared.value.map(translatePlugin),
-    set: (plugins) => {
-      declared.value = plugins
-    },
-  })
+export const createPluginsAccessor = (declared: ShallowRef<readonly PluginInfo[]>) => ({
+  get: (): readonly PluginInfo[] => declared.value.map(translatePlugin),
+  set: (plugins: readonly PluginInfo[]): void => {
+    declared.value = plugins
+  },
+})

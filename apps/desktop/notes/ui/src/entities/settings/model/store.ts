@@ -4,13 +4,13 @@
  * time. An answer of the vault, a read or a write, is shown only where its version is not older than
  * one already shown.
  */
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { ReportedError } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
 import type { JsonValue } from '@/shared/api/json'
 import { createPluginSwitches, HOST_FIELD_ENABLED } from './pluginSwitches'
 import { createRemoteValues } from './remoteValues'
-import { createTranslatedPlugins } from './translatedPlugins'
+import { createPluginsAccessor } from './translatedPlugins'
 import type {
   Configuration,
   PluginInfo,
@@ -114,7 +114,7 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
   /** The file the settings stand in. */
   const path = ref('')
   const declaredPlugins = shallowRef<readonly PluginInfo[]>([])
-  const plugins = createTranslatedPlugins(declaredPlugins)
+  const plugins = computed(createPluginsAccessor(declaredPlugins))
   const { app, appGroups } = createAppDeclared()
 
   /** Whether a read has declared the settings and the file they stand in. */
