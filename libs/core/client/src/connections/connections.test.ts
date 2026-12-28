@@ -546,7 +546,10 @@ describe('createConnectionClient', () => {
           ),
       }),
     )
-    const expected = { ok: false, error: { error: 'failed', message: 'internal error' } }
+    const expected = {
+      ok: false,
+      error: { error: 'failed', message: 'internal error', detail: 'unexpected' },
+    }
 
     expect(
       await client.create({ typeId: 'a.b/x', name: '', fields: {}, secrets: {} }),
