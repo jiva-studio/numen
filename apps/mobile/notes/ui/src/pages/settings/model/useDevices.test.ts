@@ -134,3 +134,20 @@ it('keeps the row of a failed removal short and reports its reason once', async 
     [{ title: 'Studio iMac not removed', reason: 'Offline' }],
   ])
 })
+
+it('keeps the older device listed when a newer one is dismissed, also after the next launch', async () => {
+  setNow('2026-12-22T12:00:00Z')
+  const newer = { ...IMAC, name: 'Old tablet', fingerprint: '11AA 22BB', addedAt: '2026-12-22T09:00:00Z' }
+  const api = createApi(IMAC, newer)
+  const storage = createMemoryStorage()
+  const devices = useDevices(api, { reloadIdentity: () => Promise.resolve() }, storage)
+  await devices.load()
+
+  await devices.dismissJoined(`identity/joined/${newer.fingerprint}`)
+
+  const older = [`identity/joined/${IMAC.fingerprint}`]
+  expect(devices.joined.value.map(({ id }) => id)).toStrictEqual(older)
+  const again = useDevices(api, { reloadIdentity: () => Promise.resolve() }, storage)
+  await again.load()
+  expect(again.joined.value.map(({ id }) => id)).toStrictEqual(older)
+})

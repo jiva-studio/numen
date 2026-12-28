@@ -4,7 +4,7 @@
  */
 import { computed } from 'vue'
 import { formatDay, getNow } from '@numen/ui'
-import { writeSeenAt, type DevicesState, type PhoneDevice } from '@/entities/identity'
+import { writeDismissed, writeSeenAt, type DevicesState, type PhoneDevice } from '@/entities/identity'
 import type { Problem } from '@/features/problems'
 import type { DevicePreferences } from '@/shared/api/devicePreferences'
 import { t } from '@/shared/lib/t'
@@ -27,13 +27,15 @@ function createItem(device: PhoneDevice): Problem {
 }
 
 export function useJoinedDevices(state: DevicesState, preferences: DevicePreferences) {
-  const { seenAt } = state
+  const { seenAt, dismissed } = state
   const devices = state.list.current
 
   const joined = computed<readonly Problem[]>(() =>
     seenAt.value === undefined
       ? []
-      : listJoinedDevices(devices.value, seenAt.value, getNow()).map(createItem),
+      : listJoinedDevices(devices.value, seenAt.value, getNow())
+          .filter((device) => !dismissed.value.includes(device.fingerprint))
+          .map(createItem),
   )
 
   async function markSeen(): Promise<void> {
@@ -43,8 +45,8 @@ export function useJoinedDevices(state: DevicesState, preferences: DevicePrefere
 
   async function dismissJoined(id: string): Promise<void> {
     const device = devices.value.find((one) => id === getId(one))
-    if (!device || seenAt.value === undefined) return
-    await writeSeenAt(state, preferences, getLatestLink([device], seenAt.value))
+    if (!device) return
+    await writeDismissed(state, preferences, device.fingerprint)
   }
 
   return { joined, markSeen, dismissJoined }
