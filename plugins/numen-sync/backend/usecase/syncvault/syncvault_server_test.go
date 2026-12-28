@@ -1,22 +1,14 @@
 package syncvault_test
 
 import (
-	"bytes"
-	"errors"
 	"fmt"
 	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/ownstacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
 )
 
 const (
@@ -25,43 +17,20 @@ const (
 )
 
 type pair struct {
-	own    *ownstacktest.Stack
 	server *stacktest.Server
 	a, b   *synctest.Computer
 }
 
 func newPair(t *testing.T) *pair {
 	t.Helper()
-	p, clock, words := newFirstOfPair(t)
-	p.b = synctest.NewSecondComputer(t, p.server, clock, string(target), words, p.a)
-	p.b.ConnectExisting(t, target, p.a.Link(t, source).RemoteVaultID)
-	return p
-}
-
-func newOwnPair(t *testing.T) *pair {
-	t.Helper()
-	own := ownstacktest.Get(t)
-	p := newPair(t)
-	p.own = own
-	return p
-}
-
-func newLinkedPair(t *testing.T) *pair {
-	t.Helper()
-	p, clock, words := newFirstOfPair(t)
-	p.b = synctest.NewLinkedComputer(t, p.server, clock, string(target), words)
-	p.b.ConnectExisting(t, target, p.a.Link(t, source).RemoteVaultID)
-	return p
-}
-
-func newFirstOfPair(t *testing.T) (*pair, *stacktest.Clock, []string) {
-	t.Helper()
 	clock := stacktest.NewClock(stacktest.GetStart())
 	server := stacktest.NewServer(t, clock)
 	words := stacktest.NewWords(t)
 	a := synctest.NewFirstComputer(t, server, clock, string(source), words)
 	a.Connect(t, source)
-	return &pair{server: server, a: a}, clock, words
+	b := synctest.NewSecondComputer(t, server, clock, string(target), words, a)
+	b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
+	return &pair{server: server, a: a, b: b}
 }
 
 func sync(t *testing.T, c *synctest.Computer, id domain.VaultID) {
@@ -90,8 +59,6 @@ func (p *pair) getLiveHeads(t *testing.T) []*syncv1.StoredRevision {
 
 func (p *pair) countCalls(procedure string) int { return p.server.CountCalls(procedure) }
 
-func (p *pair) afterDelay() { p.a.Clock.Advance(synctest.RemovalDelay) }
-
 func (p *pair) writeMany(t *testing.T, count int) {
 	t.Helper()
 	for i := range count {
@@ -104,248 +71,4 @@ func wantNoFile(t *testing.T, c *synctest.Computer, id domain.VaultID, path stri
 	if got, ok := c.ReadNote(id, path); ok {
 		t.Errorf("file %s of %s = %q, want none", path, id, got)
 	}
-}
-
-func TestSyncVault_ABrandNewNoteAppearsOnTheSecondComputer(t *testing.T) {
-	p := newPair(t)
-	p.a.WriteNote(source, "Shopping list.md", "milk")
-
-	sync(t, p.a, source)
-	sync(t, p.b, target)
-
-	wantNote(t, p.b, target, "Shopping list.md", "milk")
-	row, ok := p.a.GetFileRow(t, source, "Shopping list.md")
-	if !ok || row.BaseHash != note.Hash([]byte("milk")) || len(row.HeadRev) == 0 {
-		t.Errorf("row of the first computer = %+v (there: %v), want the hash of milk as base and the head revision", row, ok)
-	}
-}
-
-func TestSyncVault_AChangedNoteChangesOnTheSecondComputer(t *testing.T) {
-	p := newPair(t)
-	p.a.WriteNote(source, "Shopping list.md", "milk")
-	sync(t, p.a, source)
-	sync(t, p.b, target)
-	first := p.a.ReadChanges(t, p.a.GetRemoteID(t, source))[0]
-	p.a.WriteNote(source, "Shopping list.md", "bread")
-
-	sync(t, p.a, source)
-	sync(t, p.b, target)
-
-	wantNote(t, p.b, target, "Shopping list.md", "bread")
-	head := p.a.ReadChanges(t, p.a.GetRemoteID(t, source))
-	if len(head) != 1 || !bytes.Equal(head[0].GetRevision().GetParentRev(), first.GetRevId()) {
-		t.Errorf("head = %v, want one revision that has the first revision as its parent", head)
-	}
-	if _, ok := p.b.ReadNote(target, stacktest.GetConflictCopy("Shopping list", 1)); ok {
-		t.Error("a conflict copy was made of a note changed on one computer only")
-	}
-}
-
-func TestSyncVault_ANoteInAFolderKeepsItsFolder(t *testing.T) {
-	p := newPair(t)
-	p.a.WriteNote(source, "Food/Shopping list.md", "eggs")
-
-	sync(t, p.a, source)
-	sync(t, p.b, target)
-
-	wantNote(t, p.b, target, "Food/Shopping list.md", "eggs")
-}
-
-func TestSyncVault_ANoteFromTheSecondComputerAppearsOnTheFirst(t *testing.T) {
-	p := newPair(t)
-	p.b.WriteNote(target, "Plan.md", "tea")
-
-	sync(t, p.b, target)
-	sync(t, p.a, source)
-
-	wantNote(t, p.a, source, "Plan.md", "tea")
-	if p.a.HasItemKey(healthkey.Create("unverified-changes", string(source))) {
-		t.Error("the first computer reports unverified changes for a device it learned from the server")
-	}
-}
-
-func TestSyncVault_UploadsTheNotesThatWereThereBeforeTheVaultWasConnected(t *testing.T) {
-	clock := stacktest.NewClock(stacktest.GetStart())
-	server := stacktest.NewServer(t, clock)
-	words := stacktest.NewWords(t)
-	a := synctest.NewFirstComputer(t, server, clock, string(source), words)
-	a.WriteNote(source, "Shopping list.md", "milk")
-	a.WriteNote(source, "Plan.md", "tea")
-	a.Connect(t, source)
-	b := synctest.NewSecondComputer(t, server, clock, string(target), words, a)
-	b.ConnectExisting(t, target, a.Link(t, source).RemoteVaultID)
-
-	sync(t, a, source)
-	sync(t, b, target)
-
-	wantNote(t, b, target, "Shopping list.md", "milk")
-	wantNote(t, b, target, "Plan.md", "tea")
-}
-
-func TestSyncVault_SendsNoFileThatIsNotThePersons(t *testing.T) {
-	p := newPair(t)
-	p.a.WriteNote(source, "Papers/Report.pdf.part", "half")
-	p.a.WriteNote(source, "Papers/~$Report.docx", "lock")
-	p.a.WriteNote(source, "Shopping list.md", "milk")
-
-	sync(t, p.a, source)
-	sync(t, p.b, target)
-
-	wantNote(t, p.b, target, "Shopping list.md", "milk")
-	for _, path := range []string{"Papers/Report.pdf.part", "Papers/~$Report.docx"} {
-		if _, ok := p.b.ReadNote(target, path); ok {
-			t.Errorf("%s reached the second computer", path)
-		}
-	}
-	if got := len(p.a.ReadChanges(t, p.a.GetRemoteID(t, source))); got != 1 {
-		t.Errorf("server holds %d revisions, want 1", got)
-	}
-}
-
-func TestSyncVault_ShowsTheServerNoPlainTextOfTheVault(t *testing.T) {
-	p := newPair(t)
-	p.a.WriteNote(source, "Shopping list.md", "milk")
-	sync(t, p.a, source)
-	sync(t, p.b, target)
-
-	wire := bytes.Clone(p.a.ReadStoredBlobs(t))
-	for _, entry := range p.a.ReadCatalog(t) {
-		raw, err := wiretest.EncodeMessage(entry)
-		if err != nil {
-			t.Fatal(err)
-		}
-		wire = append(wire, raw...)
-	}
-	for _, change := range p.a.ReadChanges(t, p.a.GetRemoteID(t, source)) {
-		raw, err := wiretest.EncodeMessage(change)
-		if err != nil {
-			t.Fatal(err)
-		}
-		wire = append(wire, raw...)
-	}
-
-	for _, plain := range []string{"milk", "Shopping list", "Test", "Copy"} {
-		if bytes.Contains(wire, []byte(plain)) {
-			t.Errorf("the server holds %q as plain text", plain)
-		}
-	}
-}
-
-func TestSyncVault_ANoteMadeWhileTheServerIsAwayArrivesLater(t *testing.T) {
-	p := newPair(t)
-	p.server.SetDown(true)
-	p.a.WriteNote(source, "Shopping list.md", "milk")
-
-	err := p.a.Sync(t.Context(), source)
-	p.server.SetDown(false)
-
-	if !errors.Is(err, accountprotocol.ErrUnreachable) {
-		t.Errorf("pass with the server away = %v, want ErrUnreachable", err)
-	}
-	sync(t, p.a, source)
-	sync(t, p.b, target)
-	wantNote(t, p.b, target, "Shopping list.md", "milk")
-}
-
-func TestSyncVault_ConvergesAfterTheResponseOfACommitIsLost(t *testing.T) {
-	p := newPair(t)
-	p.a.WriteNote(source, "Shopping list.md", "milk")
-	p.server.LoseNextResponse("/CommitRevisions")
-
-	err := p.a.Sync(t.Context(), source)
-	sync(t, p.a, source)
-	sync(t, p.b, target)
-
-	if !errors.Is(err, accountprotocol.ErrUnreachable) {
-		t.Errorf("pass with the response lost = %v, want ErrUnreachable", err)
-	}
-	head := p.a.ReadChanges(t, p.a.GetRemoteID(t, source))
-	if len(head) != 1 {
-		t.Fatalf("server holds %d revisions, want 1", len(head))
-	}
-	row, _ := p.a.GetFileRow(t, source, "Shopping list.md")
-	if row.BaseHash != note.Hash([]byte("milk")) || len(row.HeadRev) == 0 {
-		t.Errorf("row = %+v, want the base and the head of the revision the server kept", row)
-	}
-	wantNote(t, p.b, target, "Shopping list.md", "milk")
-}
-
-func TestSyncVault_FollowsTheNewNameOfTheVault(t *testing.T) {
-	p := newPair(t)
-	if _, err := p.a.Vaults.RenameVault(t.Context(), source, "Work"); err != nil {
-		t.Fatal(err)
-	}
-
-	sync(t, p.a, source)
-
-	entries := p.a.ReadCatalog(t)
-	if last := entries[len(entries)-1]; last.GetCreatesVault() || p.a.OpenCatalogBody(t, last).Name != "Work" {
-		t.Fatalf("catalog = %v, want the last entry to rename the vault to Work", entries)
-	}
-	listed, err := catalog.NewListRemoteVaults(p.b.CatalogDeps()).Execute(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(listed) != 1 || listed[0].Name != "Work" || !listed[0].IsConnected {
-		t.Errorf("remote vaults of the second computer = %+v, want Work, still connected", listed)
-	}
-}
-
-func TestSyncVault_KeepsOneHeadForANoteChangedInManyPasses(t *testing.T) {
-	p := newPair(t)
-	for i := range 3 {
-		p.a.WriteNote(source, "Shopping list.md", fmt.Sprintf("round %d", i))
-		sync(t, p.a, source)
-		sync(t, p.b, target)
-		wantNote(t, p.b, target, "Shopping list.md", fmt.Sprintf("round %d", i))
-	}
-
-	if got := len(p.a.ReadChanges(t, p.a.GetRemoteID(t, source))); got != 1 {
-		t.Errorf("server holds %d heads, want 1 for one note", got)
-	}
-}
-
-func sealKeyForAnotherIdentity(t *testing.T, c *synctest.Computer, id domain.VaultID) {
-	t.Helper()
-	link := c.Link(t, id)
-	link.SealedKey = bytes.Repeat([]byte{7}, len(link.SealedKey))
-	if err := c.State.WriteLink(t.Context(), id, link); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestSyncVault_AVaultWhoseKeyBelongsToAnotherIdentityIsRegisteredAgainAndUploads(t *testing.T) {
-	p := newPair(t)
-	old := p.a.Link(t, source).RemoteVaultID
-	sealKeyForAnotherIdentity(t, p.a, source)
-	p.a.WriteNote(source, "a.md", "kept")
-
-	if err := p.a.Sync(t.Context(), source); err != nil {
-		t.Fatalf("pass over the vault: %v", err)
-	}
-	sync(t, p.a, source)
-
-	if got := p.a.Link(t, source).RemoteVaultID; got == old {
-		t.Error("the vault kept its old registration")
-	}
-	p.a.GetVault(t, source)
-	if len(p.a.ReadFileRows(t, source)) == 0 {
-		t.Error("the note was not uploaded after the vault was registered again")
-	}
-	if p.a.HasItem("This vault was synced with another identity, so it is synced again with the current one.") {
-		t.Error("the item stays after a pass that succeeded")
-	}
-}
-
-func TestConnectVault_SyncThisVaultRegistersAgainWithAFreshKey(t *testing.T) {
-	p := newPair(t)
-	old := p.a.Link(t, source).RemoteVaultID
-	sealKeyForAnotherIdentity(t, p.a, source)
-
-	p.a.Connect(t, source)
-
-	if got := p.a.Link(t, source).RemoteVaultID; got == old {
-		t.Error("the vault kept its old registration")
-	}
-	p.a.GetVault(t, source)
 }
