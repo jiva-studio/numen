@@ -62,7 +62,7 @@ func FindHandler(ctx context.Context, run Runner, v domain.Vault, handlers []plu
 		}
 		return handlers[index], nil
 	}
-	available := removeReplaced(run, listAvailable(ctx, run, v, handlers, path))
+	available := filterByProvider(run, listAvailable(ctx, run, v, handlers, path))
 	switch len(available) {
 	case 0:
 		return plugin.CommandEntry{}, fmt.Errorf("%w: no plugin handles %s over %q", plugin.ErrBadArguments, id, path)

@@ -13,14 +13,14 @@ func listAvailable(ctx context.Context, run Runner, v domain.Vault, handlers []p
 }
 
 func putChosenFirst(run Runner, available []plugin.CommandEntry) []plugin.CommandEntry {
-	chosen := removeReplaced(run, available)
+	chosen := filterByProvider(run, available)
 	others := slices.DeleteFunc(slices.Clone(available), func(one plugin.CommandEntry) bool {
 		return slices.ContainsFunc(chosen, func(other plugin.CommandEntry) bool { return other.PluginID == one.PluginID })
 	})
 	return append(chosen, others...)
 }
 
-func removeReplaced(run Runner, available []plugin.CommandEntry) []plugin.CommandEntry {
+func filterByProvider(run Runner, available []plugin.CommandEntry) []plugin.CommandEntry {
 	return slices.DeleteFunc(slices.Clone(available), func(one plugin.CommandEntry) bool {
 		return slices.ContainsFunc(one.Contracts, func(contract string) bool {
 			provider := run.GetProvider(contract)

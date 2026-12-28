@@ -67,10 +67,18 @@ func New(commands Commands, runs Runs, types ContentTypes, open OpenReader, conf
 
 // GetProvider returns the id of the plugin the person chose for the contract, empty where the settings hold no choice.
 func (u Runner) GetProvider(contract string) string {
-	app, _ := u.config.getConfig()[settingsdomain.AppOwner].(map[string]any)
-	section, _ := app[contract].(map[string]any)
-	provider, _ := section[settingsdomain.ProviderName].(string)
-	return provider
+	var value any = u.config.getConfig()
+	for _, name := range []string{settingsdomain.AppOwner, contract, settingsdomain.ProviderName} {
+		section, isSection := value.(map[string]any)
+		if !isSection {
+			return ""
+		}
+		value = section[name]
+	}
+	if provider, isText := value.(string); isText {
+		return provider
+	}
+	return ""
 }
 
 // HasItems reports whether the command offers items, or its condition cannot be parsed.

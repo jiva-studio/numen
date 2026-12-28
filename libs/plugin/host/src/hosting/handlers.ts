@@ -42,10 +42,10 @@ function listMatchingHandlers(
       one.hasItems ? note.path !== '' : isCommandAvailable(one, note, deps.commands),
     )
     .sort((a, b) => a.pluginId.localeCompare(b.pluginId))
-  return removeReplacedHandlers(matching, deps.commands.getWindowValues()?.config)
+  return filterByProvider(matching, deps.commands.getWindowValues()?.config)
 }
 
-function removeReplacedHandlers(
+function filterByProvider(
   matching: readonly HandlerDeclaration[],
   config: WhenSettings | undefined,
 ): readonly HandlerDeclaration[] {
