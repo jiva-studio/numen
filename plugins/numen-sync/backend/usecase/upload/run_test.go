@@ -198,7 +198,16 @@ func makeBigFile() ([]byte, domain.FileStat) {
 	return stored, domain.FileStat{Hash: note.Hash(stored), Size: int64(len(stored)), ModTime: fixedTime()}
 }
 
-func newBigRun(t *testing.T) (*run, *fakeUploads, *fakeBlobEncoder, *fakeUploadEntries, *fakeCrypto, *fakeDigest) {
+type bigRun struct {
+	run     *run
+	uploads *fakeUploads
+	cipher  *fakeBlobEncoder
+	entries *fakeUploadEntries
+	crypto  *fakeCrypto
+	digest  *fakeDigest
+}
+
+func newBigRun(t *testing.T) bigRun {
 	t.Helper()
 	ctx := t.Context()
 	stored, stat := makeBigFile()
@@ -239,7 +248,7 @@ func newBigRun(t *testing.T) (*run, *fakeUploads, *fakeBlobEncoder, *fakeUploadE
 		in:    in,
 		plain: pr,
 	}
-	return r, uploads, cipher, entries, crypto, digest
+	return bigRun{run: r, uploads: uploads, cipher: cipher, entries: entries, crypto: crypto, digest: digest}
 }
 
 func TestExecute_SendsABigFileInParts(t *testing.T) {
@@ -287,7 +296,8 @@ func TestExecute_SendsABigFileInParts(t *testing.T) {
 
 func TestSendParts_AbortsWhenTheBytesDifferFromTheHashOfTheFile(t *testing.T) {
 	stored, stat := makeBigFile()
-	r, uploads, _, entries, _, _ := newBigRun(t)
+	big := newBigRun(t)
+	r, uploads, entries := big.run, big.uploads, big.entries
 	r.plain.read = func(start, length int64) (host.ByteRange, error) {
 		b := slices.Clone(stored[start:min(start+length, int64(len(stored)))])
 		if start == 0 {
@@ -303,7 +313,8 @@ func TestSendParts_AbortsWhenTheBytesDifferFromTheHashOfTheFile(t *testing.T) {
 
 func TestSendParts_AbortsAResumedUploadWhenTheBytesChangedWithTheSameStat(t *testing.T) {
 	stored, stat := makeBigFile()
-	r, uploads, _, entries, _, _ := newBigRun(t)
+	big := newBigRun(t)
+	r, uploads, entries := big.run, big.uploads, big.entries
 	uploads.putErr = errors.New("offline")
 	uploads.putErrPart = 2
 	if _, err := r.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); err == nil || len(entries.entries) != 1 {
@@ -326,7 +337,8 @@ func TestSendParts_AbortsAResumedUploadWhenTheBytesChangedWithTheSameStat(t *tes
 }
 
 func TestSendParts_StartsAgainWithANewKeyAfterAnUploadOfAnEarlierFormat(t *testing.T) {
-	r, uploads, _, entries, _, _ := newBigRun(t)
+	big := newBigRun(t)
+	r, uploads, entries := big.run, big.uploads, big.entries
 	uploads.putErr = errors.New("offline")
 	uploads.putErrPart = 2
 	if _, err := r.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); err == nil || len(entries.entries) != 1 {
@@ -344,7 +356,8 @@ func TestSendParts_StartsAgainWithANewKeyAfterAnUploadOfAnEarlierFormat(t *testi
 func TestSendParts_SendsEveryPartOfANewUploadAndHashesTheirBytes(t *testing.T) {
 	t.Parallel()
 	stored, _ := makeBigFile()
-	r, uploads, _, entries, crypto, digest := newBigRun(t)
+	big := newBigRun(t)
+	r, uploads, entries, crypto, digest := big.run, big.uploads, big.entries, big.crypto, big.digest
 	entries.entries = []transfer.UploadEntry{{FileID: unitFileID(99), Path: "other.bin"}}
 	var key [32]byte
 	key[0] = 0x42
@@ -387,7 +400,8 @@ func TestSendParts_SendsEveryPartOfANewUploadAndHashesTheirBytes(t *testing.T) {
 func TestSendParts_ResumesFromTheSavedStateOfTheHash(t *testing.T) {
 	t.Parallel()
 	stored, stat := makeBigFile()
-	r, uploads, _, entries, crypto, digest := newBigRun(t)
+	big := newBigRun(t)
+	r, uploads, entries, crypto, digest := big.run, big.uploads, big.entries, big.crypto, big.digest
 	var key [32]byte
 	key[0] = 0x77
 	var salt [16]byte
@@ -439,7 +453,8 @@ func TestSendParts_ResumesFromTheSavedStateOfTheHash(t *testing.T) {
 func TestSendParts_RestoresNoHashWhenNoPartWasSent(t *testing.T) {
 	t.Parallel()
 	_, stat := makeBigFile()
-	r, uploads, _, entries, crypto, digest := newBigRun(t)
+	big := newBigRun(t)
+	r, uploads, entries, crypto, digest := big.run, big.uploads, big.entries, big.crypto, big.digest
 	var key [32]byte
 	key[0] = 0x33
 	var salt [16]byte
@@ -474,7 +489,8 @@ func TestSendParts_RestoresNoHashWhenNoPartWasSent(t *testing.T) {
 func TestSendParts_ReadsThePartsOfTheServerAgainForTheHashWhenOneIsMissing(t *testing.T) {
 	t.Parallel()
 	stored, stat := makeBigFile()
-	r, uploads, _, entries, crypto, digest := newBigRun(t)
+	big := newBigRun(t)
+	r, uploads, entries, crypto, digest := big.run, big.uploads, big.entries, big.crypto, big.digest
 	var key [32]byte
 	key[0] = 0x55
 	var salt [16]byte
@@ -517,7 +533,8 @@ func TestSendParts_ReadsThePartsOfTheServerAgainForTheHashWhenOneIsMissing(t *te
 
 func TestSendParts_StartsAgainWhenTheServerHasNoUpload(t *testing.T) {
 	t.Parallel()
-	r, uploads, _, entries, _, _ := newBigRun(t)
+	big := newBigRun(t)
+	r, uploads, entries := big.run, big.uploads, big.entries
 	entries.entries = []transfer.UploadEntry{
 		{FileID: unitFileID(99), Path: "keep.bin"},
 		{FileID: unitFileID(20), BlobID: []byte("gone-blob")},
@@ -548,7 +565,8 @@ func TestSendParts_AbortsTheSavedUploadAndStartsAgainWhenTheFileDiffers(t *testi
 		{"mtime differs", func(e *transfer.UploadEntry) { e.MTime = stat.ModTime.Add(-time.Second).UnixNano() }},
 	}
 	for _, tc := range cases {
-		r, uploads, _, entries, _, _ := newBigRun(t)
+		big := newBigRun(t)
+		r, uploads, entries := big.run, big.uploads, big.entries
 		e := transfer.UploadEntry{
 			FileID:    unitFileID(20),
 			Version:   uploadVersion,
@@ -579,7 +597,8 @@ func TestSendParts_AbortsTheSavedUploadAndStartsAgainWhenTheFileDiffers(t *testi
 func TestSendParts_DropsTheUploadWhenTheFileChangesBetweenParts(t *testing.T) {
 	t.Parallel()
 	stored, stat := makeBigFile()
-	r, uploads, _, entries, _, _ := newBigRun(t)
+	big := newBigRun(t)
+	r, uploads, entries := big.run, big.uploads, big.entries
 	calls := 0
 	r.plain.read = func(start, length int64) (host.ByteRange, error) {
 		calls++
@@ -603,7 +622,8 @@ func TestSendParts_DropsTheUploadWhenTheFileChangesBetweenParts(t *testing.T) {
 func TestSendParts_DropsTheUploadWhenTheFileChangedAtTheLastCheckAndJoinsTheErrorOfTheAbort(t *testing.T) {
 	t.Parallel()
 	stored, stat := makeBigFile()
-	r, uploads, _, entries, _, _ := newBigRun(t)
+	big := newBigRun(t)
+	r, uploads, entries := big.run, big.uploads, big.entries
 	abortErr := errors.New("abort failed")
 	uploads.abortErr = abortErr
 	calls := 0
@@ -628,7 +648,8 @@ func TestSendParts_DropsTheUploadWhenTheFileChangedAtTheLastCheckAndJoinsTheErro
 
 func TestSendParts_KeepsTheUploadWhenAPartFails(t *testing.T) {
 	t.Parallel()
-	r, uploads, _, entries, _, _ := newBigRun(t)
+	big := newBigRun(t)
+	r, uploads, entries := big.run, big.uploads, big.entries
 	sentinel := errors.New("network blip")
 	uploads.putErr = sentinel
 	uploads.putErrPart = 2
@@ -644,7 +665,7 @@ func TestSendParts_KeepsTheUploadWhenAPartFails(t *testing.T) {
 
 func TestReadPart_AcceptsTheEndOfTheFileAndReturnsTheOtherErrors(t *testing.T) {
 	t.Parallel()
-	_, _, _, _, _, digest := newBigRun(t)
+	digest := newBigRun(t).digest
 	s := &session{
 		up:     transfer.Upload{PartSize: 100, PartCount: 1},
 		sealer: &fakeStoredBlob{storedSize: 10, readFn: func(p []byte, _ int64, _ io.ReaderAt) (int, error) { return copy(p, "0123456789"), io.EOF }},
@@ -672,7 +693,8 @@ func TestReadPart_AcceptsTheEndOfTheFileAndReturnsTheOtherErrors(t *testing.T) {
 func TestSendParts_ReturnsTheErrorOfTheSavedUploads(t *testing.T) {
 	t.Parallel()
 	sentinel := errors.New("injected error")
-	r, _, _, entries, _, _ := newBigRun(t)
+	big := newBigRun(t)
+	r, entries := big.run, big.entries
 	entries.readErr = sentinel
 	if _, err := r.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); !errors.Is(err, sentinel) {
 		t.Fatalf("err = %v, want %v", err, sentinel)
@@ -682,7 +704,8 @@ func TestSendParts_ReturnsTheErrorOfTheSavedUploads(t *testing.T) {
 func TestSendParts_StartsNoUploadWhenTheResumeFails(t *testing.T) {
 	t.Parallel()
 	sentinel := errors.New("injected error")
-	r, uploads, _, entries, _, _ := newBigRun(t)
+	big := newBigRun(t)
+	r, uploads, entries := big.run, big.uploads, big.entries
 	entries.entries = []transfer.UploadEntry{{FileID: unitFileID(20), BlobID: []byte("b")}}
 	uploads.resumeErr = sentinel
 	if _, err := r.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); !errors.Is(err, sentinel) {
@@ -697,7 +720,8 @@ func TestSendParts_ReturnsTheErrorOfTheSealedKeyOfAResume(t *testing.T) {
 	t.Parallel()
 	_, stat := makeBigFile()
 	sentinel := errors.New("injected error")
-	r, uploads, _, entries, crypto, _ := newBigRun(t)
+	big := newBigRun(t)
+	r, uploads, entries, crypto := big.run, big.uploads, big.entries, big.crypto
 	entries.entries = []transfer.UploadEntry{{
 		FileID: unitFileID(20), Version: uploadVersion, PlainHash: stat.Hash, PlainSize: stat.Size,
 		MTime: stat.ModTime.UnixNano(), BlobID: []byte("b"), Salt: make([]byte, 16),
@@ -713,7 +737,8 @@ func TestSendParts_ReturnsTheErrorOfTheSealerOfAResume(t *testing.T) {
 	t.Parallel()
 	_, stat := makeBigFile()
 	sentinel := errors.New("injected error")
-	r, uploads, cipher, entries, crypto, _ := newBigRun(t)
+	big := newBigRun(t)
+	r, uploads, cipher, entries, crypto := big.run, big.uploads, big.cipher, big.entries, big.crypto
 	sealedKey, err := crypto.SealData(t.Context(), getKeyContext(r.in), make([]byte, 32))
 	if err != nil {
 		t.Fatal(err)
@@ -733,7 +758,8 @@ func TestSendParts_ReturnsTheErrorOfTheSavedHash(t *testing.T) {
 	t.Parallel()
 	_, stat := makeBigFile()
 	sentinel := errors.New("injected error")
-	r, uploads, _, entries, crypto, digest := newBigRun(t)
+	big := newBigRun(t)
+	r, uploads, entries, crypto, digest := big.run, big.uploads, big.entries, big.crypto, big.digest
 	sealedKey, err := crypto.SealData(t.Context(), getKeyContext(r.in), make([]byte, 32))
 	if err != nil {
 		t.Fatal(err)
@@ -754,7 +780,8 @@ func TestSendParts_ReturnsTheErrorOfAPartReadAgainForTheHash(t *testing.T) {
 	t.Parallel()
 	_, stat := makeBigFile()
 	sentinel := errors.New("injected error")
-	r, uploads, _, entries, crypto, digest := newBigRun(t)
+	big := newBigRun(t)
+	r, uploads, entries, crypto, digest := big.run, big.uploads, big.entries, big.crypto, big.digest
 	sealedKey, err := crypto.SealData(t.Context(), getKeyContext(r.in), make([]byte, 32))
 	if err != nil {
 		t.Fatal(err)
@@ -774,25 +801,29 @@ func TestSendParts_ReturnsTheErrorOfAPartReadAgainForTheHash(t *testing.T) {
 func TestSendParts_ReturnsTheErrorsOfAStart(t *testing.T) {
 	t.Parallel()
 	sentinel := errors.New("injected error")
-	r1, _, cipher1, _, _, _ := newBigRun(t)
+	big1 := newBigRun(t)
+	r1, cipher1 := big1.run, big1.cipher
 	cipher1.sealerErr = sentinel
 	if _, err := r1.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); !errors.Is(err, sentinel) {
 		t.Fatalf("NewSealer err = %v, want %v", err, sentinel)
 	}
 
-	r2, uploads2, _, _, _, _ := newBigRun(t)
+	big2 := newBigRun(t)
+	r2, uploads2 := big2.run, big2.uploads
 	uploads2.startErr = sentinel
 	if _, err := r2.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); !errors.Is(err, sentinel) {
 		t.Fatalf("Start err = %v, want %v", err, sentinel)
 	}
 
-	r3, uploads3, _, _, crypto3, _ := newBigRun(t)
+	big3 := newBigRun(t)
+	r3, uploads3, crypto3 := big3.run, big3.uploads, big3.crypto
 	crypto3.sealErr = sentinel
 	if _, err := r3.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); !errors.Is(err, sentinel) {
 		t.Fatalf("SealData err = %v, want %v", err, sentinel)
 	}
 
-	r4, uploads4, _, entries4, _, _ := newBigRun(t)
+	big4 := newBigRun(t)
+	r4, uploads4, entries4 := big4.run, big4.uploads, big4.entries
 	entries4.writeErr = sentinel
 	if _, err := r4.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); !errors.Is(err, sentinel) {
 		t.Fatalf("WriteUploads err = %v, want %v", err, sentinel)
@@ -805,27 +836,31 @@ func TestSendParts_ReturnsTheErrorsOfAStart(t *testing.T) {
 func TestSendParts_ReturnsTheErrorsOfSavingAPartAndOfTheEnd(t *testing.T) {
 	t.Parallel()
 	sentinel := errors.New("injected error")
-	r1, _, _, _, _, digest1 := newBigRun(t)
+	big1 := newBigRun(t)
+	r1, digest1 := big1.run, big1.digest
 	digest1.saveErr = sentinel
 	if _, err := r1.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); !errors.Is(err, sentinel) {
 		t.Fatalf("Save err = %v, want %v", err, sentinel)
 	}
 
-	r2, _, _, entries2, _, _ := newBigRun(t)
+	big2 := newBigRun(t)
+	r2, entries2 := big2.run, big2.entries
 	entries2.readErr = sentinel
 	entries2.readErrAt = 2
 	if _, err := r2.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); !errors.Is(err, sentinel) {
 		t.Fatalf("keep ReadUploads err = %v, want %v", err, sentinel)
 	}
 
-	r3, _, _, entries3, _, _ := newBigRun(t)
+	big3 := newBigRun(t)
+	r3, entries3 := big3.run, big3.entries
 	entries3.writeErr = sentinel
 	entries3.writeErrAt = 2
 	if _, err := r3.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); !errors.Is(err, sentinel) {
 		t.Fatalf("keep WriteUploads err = %v, want %v", err, sentinel)
 	}
 
-	r4, uploads4, _, _, _, _ := newBigRun(t)
+	big4 := newBigRun(t)
+	r4, uploads4 := big4.run, big4.uploads
 	uploads4.finishErr = sentinel
 	if _, err := r4.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); !errors.Is(err, sentinel) {
 		t.Fatalf("Finish err = %v, want %v", err, sentinel)
@@ -835,7 +870,8 @@ func TestSendParts_ReturnsTheErrorsOfSavingAPartAndOfTheEnd(t *testing.T) {
 func TestRemoveEntry_ReturnsTheErrorOfTheSavedUploads(t *testing.T) {
 	t.Parallel()
 	sentinel := errors.New("injected error")
-	r, _, _, entries, _, _ := newBigRun(t)
+	big := newBigRun(t)
+	r, entries := big.run, big.entries
 	entries.readErr = sentinel
 	if err := r.removeEntry(t.Context(), transfer.UploadEntry{FileID: unitFileID(20)}); !errors.Is(err, sentinel) {
 		t.Fatalf("removeEntry err = %v, want %v", err, sentinel)

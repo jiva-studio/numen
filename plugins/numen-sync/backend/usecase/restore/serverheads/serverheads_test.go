@@ -200,11 +200,11 @@ func TestRead_DropsTheHeadAndTheBlobOfAFileWhoseLaterRevisionDoesNotVerify(t *te
 		t.Fatal(err)
 	}
 
-	soup := string(bytes.Repeat([]byte{1}, 16))
-	if len(heads.ByFile) != 1 || heads.ByFile[soup].Path != "Soup.md" {
+	soup := bytes.Repeat([]byte{1}, 16)
+	if len(heads.ByFile) != 1 || heads.ByFile[string(soup)].Path != "Soup.md" {
 		t.Errorf("heads = %+v, want the one of Soup.md only", heads.ByFile)
 	}
-	if len(heads.Blobs) != 1 || string(heads.Blobs[soup]) != "blob" {
+	if len(heads.Blobs) != 1 || string(heads.Blobs[string(soup)]) != "blob" {
 		t.Errorf("blobs = %q, want the one of Soup.md only", heads.Blobs)
 	}
 }
