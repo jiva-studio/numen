@@ -18,6 +18,10 @@ type stubJitter struct{}
 
 func (stubJitter) Pick(limit time.Duration) time.Duration { return limit }
 
+type shortestJitter struct{}
+
+func (shortestJitter) Pick(time.Duration) time.Duration { return 0 }
+
 type waitRequest struct {
 	duration time.Duration
 	release  chan error
@@ -360,6 +364,24 @@ func TestExecute_BackoffDoublesToCapAndResetsAfterAStreamThatLasted(t *testing.T
 	}
 	if gotResetWait != retryWait {
 		t.Errorf("post-open wait = %v, want %v", gotResetWait, retryWait)
+	}
+}
+
+func TestExecute_PicksTheWaitAfterAFailedOpenWithItsJitter(t *testing.T) {
+	t.Parallel()
+	stopped := errors.New("stop loop")
+	clock := createAutoClock(stopped)
+	u := NewWatchChanges(Deps{
+		Hints: stubHints{watch: func(context.Context) (ports.Watch, error) { return nil, errors.New("dial failed") }},
+		SignIns: stubSignIns{}, Clock: clock, Jitter: shortestJitter{}, Snapshot: &stubSnapshot{},
+	})
+
+	if err := u.Execute(t.Context()); !errors.Is(err, stopped) {
+		t.Fatalf("Execute = %v, want %v", err, stopped)
+	}
+
+	if waits := clock.getWaits(); !slices.Equal(waits, []time.Duration{retryWait / 2}) {
+		t.Errorf("waits = %v, want half of the backoff %v", waits, retryWait)
 	}
 }
 
