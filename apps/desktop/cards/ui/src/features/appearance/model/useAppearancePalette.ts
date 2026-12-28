@@ -9,8 +9,8 @@ import { formatError } from '@/shared/api/errors'
 import { getAppearanceGroups, readAppearancePick } from '../lib/choices'
 
 /**
- * What the appearance palette works with. writeChoice resolves to why a choice was not written, empty where
- * it was; onOpen reads again what the palette offers each time it opens.
+ * What the appearance palette works with. writeChoice and writeLanguage resolve to why a choice was not
+ * written, empty where it was; onOpen reads again what the palette offers each time it opens.
  */
 interface AppearancePaletteDeps {
   readonly appearance: {
@@ -21,8 +21,10 @@ interface AppearancePaletteDeps {
     }
     show(theme: string, mode: Mode): Promise<void>
   }
+  readonly language: Readonly<Ref<string>>
   readonly getPluginName: (pluginId: string) => string
   readonly writeChoice: (theme: string, mode: Mode) => Promise<string>
+  readonly writeLanguage: (choice: string) => Promise<string>
   readonly onOpen: () => Promise<void>
   readonly write: (text: string, severity: 'error') => void
 }
@@ -45,6 +47,7 @@ export function useAppearancePalette(deps: AppearancePaletteDeps) {
         themes: state.themes.value,
         applied: state.applied.value,
         mode: state.mode.value,
+        language: deps.language.value,
         getPluginName,
       },
       query.value,
@@ -77,12 +80,16 @@ export function useAppearancePalette(deps: AppearancePaletteDeps) {
     runInBackground(deps.onOpen(), (error) => write(formatError(error), 'error'))
   }
 
-  /** Applies the choice the palette reports; an identity of neither kind changes nothing. */
+  /** Applies the choice the palette reports; an identity of no kind changes nothing. */
   async function onChoose(id: string) {
     isOpen.value = false
     const pick = readAppearancePick(id)
     if (pick?.kind === 'theme') await choose(pick.theme, state.mode.value)
     if (pick?.kind === 'mode') await choose(state.applied.value, pick.mode)
+    if (pick?.kind === 'language') {
+      const reason = await deps.writeLanguage(pick.language)
+      if (reason !== '') write(reason, 'error')
+    }
   }
 
   /* ---------------------------------- Hooks --------------------------------- */

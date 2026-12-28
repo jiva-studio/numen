@@ -500,6 +500,8 @@ describe('the language of the window', () => {
     title: 'Language',
     description: '',
     default: 'system',
+    palette: true,
+    preview: true,
     options: [
       { value: 'system', title: 'System', detail: '' },
       { value: 'en', title: 'English', detail: '' },
@@ -534,6 +536,17 @@ describe('the language of the window', () => {
     ])
     await nextTick()
 
+    expect(getLanguage()).toBe('en')
+    settings.close()
+  })
+
+  it('is previewed in the palette and restored when the list is left', async () => {
+    const settings = await loadWindow('en')
+
+    settings.paletteLists.applyItemPreview('setting:app:appearance.language', 'ru')
+    expect(getLanguage()).toBe('ru')
+
+    settings.paletteLists.applyItemPreview('setting:app:appearance.language', '')
     expect(getLanguage()).toBe('en')
     settings.close()
   })

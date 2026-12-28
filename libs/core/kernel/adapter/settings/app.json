@@ -51,7 +51,10 @@
         { "value": "system", "title": "System" },
         { "value": "en", "title": "English" },
         { "value": "ru", "title": "Русский" }
-      ]
+      ],
+      "preview": true,
+      "palette": true,
+      "icon": "languages"
     },
     {
       "key": "appearance.interfaceScale",

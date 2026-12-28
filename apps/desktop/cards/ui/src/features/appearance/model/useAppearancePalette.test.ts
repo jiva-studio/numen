@@ -19,6 +19,7 @@ const createPalette = (reason = '') => {
   const errors: [string, string][] = []
   const deps: AppearancePaletteDeps & {
     writeChoice: ReturnType<typeof vi.fn<() => Promise<string>>>
+    writeLanguage: ReturnType<typeof vi.fn<() => Promise<string>>>
     onOpen: ReturnType<typeof vi.fn<() => Promise<void>>>
   } = {
     appearance: {
@@ -27,7 +28,9 @@ const createPalette = (reason = '') => {
         shown.push([theme, mode])
       },
     },
+    language: ref('system'),
     getPluginName: (id: string) => id,
+    writeLanguage: vi.fn(async () => reason),
     writeChoice: vi.fn(async () => reason),
     onOpen: vi.fn(async () => undefined),
     write: (text: string, kind: string) => errors.push([text, kind]),
@@ -115,12 +118,26 @@ describe('the appearance palette', () => {
     expect(shown).toStrictEqual([])
   })
 
-  it('writes nothing for an item that is neither a theme nor a mode', async () => {
+  it('writes the language chosen, and says why it was not written', async () => {
+    const { palette, deps, errors } = createPalette('the settings are read-only')
+
+    await palette.onChoose('language:ru')
+
+    expect(deps.writeLanguage).toHaveBeenCalledExactlyOnceWith('ru')
+    expect(errors).toStrictEqual([['the settings are read-only', 'error']])
+  })
+
+  it('writes nothing for an item that is no choice', async () => {
     const { palette, deps } = createPalette()
 
     await palette.onChoose('other:thing')
 
     expect(deps.writeChoice).not.toHaveBeenCalled()
-    expect(palette.groups.value.map((one) => one.id)).toStrictEqual(['shipping', 'owned', 'half'])
+    expect(palette.groups.value.map((one) => one.id)).toStrictEqual([
+      'shipping',
+      'owned',
+      'half',
+      'language',
+    ])
   })
 })
