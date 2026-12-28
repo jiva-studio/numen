@@ -59,8 +59,6 @@ func isDiscovering(declared manifest.Setting, values map[string]any) bool {
 	if !isObject {
 		return true
 	}
-	if choice, isSet := choices[declared.Key].(bool); isSet {
-		return choice
-	}
-	return true
+	choice, isSet := choices[declared.Key].(bool)
+	return choice || !isSet
 }
