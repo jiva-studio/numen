@@ -70,7 +70,6 @@ func createRecord(file byte, path, content string) transfer.FileRecord {
 	return transfer.FileRecord{FileID: createID(file), Path: path, BaseHash: note.Hash([]byte(content))}
 }
 
-// addNote makes the server serve the text at the path as the version of the file, and returns its change at seq 10.
 func (f *applyFixture) addNote(file, version byte, path, content string) *note.SharedRevision {
 	sum := sha256.Sum256([]byte(content))
 	f.verifier.metas[string(createID(file))] = note.Meta{Path: path, Hash: note.Hash([]byte(content)), Key: make([]byte, 32)}
