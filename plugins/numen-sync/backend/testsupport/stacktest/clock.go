@@ -16,7 +16,6 @@ type Clock struct {
 	mu      sync.Mutex
 	now     time.Time
 	waiters []*waiter
-	arrived chan time.Duration
 }
 
 type waiter struct {
@@ -25,7 +24,7 @@ type waiter struct {
 }
 
 func NewClock(now time.Time) *Clock {
-	return &Clock{mu: sync.Mutex{}, now: now, waiters: nil, arrived: make(chan time.Duration, 64)}
+	return &Clock{mu: sync.Mutex{}, now: now, waiters: nil}
 }
 
 func GetStart() time.Time {
@@ -43,10 +42,6 @@ func (c *Clock) Wait(ctx context.Context, d time.Duration) error {
 	w := &waiter{end: c.now.Add(d), done: make(chan struct{})}
 	c.waiters = append(c.waiters, w)
 	c.mu.Unlock()
-	select {
-	case c.arrived <- d:
-	default:
-	}
 	select {
 	case <-w.done:
 		return nil
@@ -74,17 +69,6 @@ func (c *Clock) Set(now time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.now = now
-}
-
-func (c *Clock) AwaitWait(tb testing.TB) time.Duration {
-	tb.Helper()
-	select {
-	case d := <-c.arrived:
-		return d
-	case <-time.After(5 * time.Second):
-		tb.Fatal("the use case started no wait")
-		return 0
-	}
 }
 
 func WaitUntil(tb testing.TB, what string, condition func() bool) {

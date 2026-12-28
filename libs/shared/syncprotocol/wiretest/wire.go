@@ -1,14 +1,9 @@
-// Package wiretest is test support: what a test needs to look at the protocol messages as the server holds them, and the refusals of the server a test answers with.
+// Package wiretest is test support: what a test needs to look at the protocol messages as the server holds them.
 package wiretest
 
 import (
-	"errors"
-	"net/http"
-
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
-
-	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 )
 
 // EncodeMessage returns the bytes a message takes on the wire, for a test that looks for plain text in what the
@@ -20,20 +15,3 @@ func DecodeMessage(data []byte, message proto.Message) error { return proto.Unma
 
 // IsResourceExhausted reports whether the server refused the call for a limit it keeps.
 func IsResourceExhausted(err error) bool { return connect.CodeOf(err) == connect.CodeResourceExhausted }
-
-// WriteRestricted answers the request as the sync server answers a write of an account the operator restricted to reading: PERMISSION_DENIED with the
-// AccountRestricted detail of the reason code.
-func WriteRestricted(w http.ResponseWriter, r *http.Request, reasonCode string) error {
-	detail, err := connect.NewErrorDetail(&accountv1.AccountRestricted{Kind: accountv1.AccountRestrictionKind_ACCOUNT_RESTRICTION_KIND_READ_ONLY, ReasonCode: reasonCode})
-	if err != nil {
-		return err
-	}
-	refused := connect.NewError(connect.CodePermissionDenied, errors.New("account_restricted: read_only: "+reasonCode))
-	refused.AddDetail(detail)
-	return connect.NewErrorWriter().Write(w, r, refused)
-}
-
-// WriteNotAllowed answers the request as the sync server answers a write the subscription of the account does not allow: PERMISSION_DENIED with no detail.
-func WriteNotAllowed(w http.ResponseWriter, r *http.Request) error {
-	return connect.NewErrorWriter().Write(w, r, connect.NewError(connect.CodePermissionDenied, errors.New("writes are not allowed")))
-}
