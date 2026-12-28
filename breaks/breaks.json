@@ -1,0 +1,625 @@
+[
+ {
+  "id": "f1a",
+  "rule": "kind of a file",
+  "file": "backend/usecase/commit/batch.go",
+  "find": "kind := note.GetKind(path)",
+  "put": "kind := note.KindMarkdown",
+  "pkgs": [
+   "./backend/usecase/commit"
+  ]
+ },
+ {
+  "id": "f1b",
+  "rule": "path in the open",
+  "file": "backend/usecase/commit/batch.go",
+  "find": "EncryptedMeta: sealed.encoded, PathHash",
+  "put": "EncryptedMeta: []byte(path), PathHash",
+  "pkgs": [
+   "./backend/usecase/commit"
+  ]
+ },
+ {
+  "id": "f2a",
+  "rule": "changed file is listed",
+  "file": "backend/usecase/localchanges/localchanges.go",
+  "find": "if stat.Hash == in.Bases[path] {",
+  "put": "if in.Bases[path] != \"\" {",
+  "pkgs": [
+   "./backend/usecase/localchanges"
+  ]
+ },
+ {
+  "id": "f2b",
+  "rule": "a changed head is written",
+  "file": "backend/usecase/pull/content/content.go",
+  "find": "return a.parts.Writer.Download(ctx, stored, meta, local)",
+  "put": "return nil",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "f3",
+  "rule": "base after a download",
+  "file": "backend/usecase/pull/adopt/adopt.go",
+  "find": "BaseHash: meta.Hash, HeadRev",
+  "put": "BaseHash: \"\", HeadRev",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "f4a",
+  "rule": "a rename is a move",
+  "file": "backend/usecase/localchanges/detect.go",
+  "find": "matchMoves(candidates, fresh, listed))",
+  "put": "matchMoves(candidates[:0], fresh, listed))",
+  "pkgs": [
+   "./backend/usecase/localchanges"
+  ]
+ },
+ {
+  "id": "f4b",
+  "rule": "a moved file is not uploaded",
+  "file": "backend/usecase/syncvault/push/push.go",
+  "find": "return move.To == change.Path })",
+  "put": "return move.To == change.Path+\"x\" })",
+  "pkgs": [
+   "./backend/usecase/syncvault/push"
+  ]
+ },
+ {
+  "id": "f4c",
+  "rule": "a move names the blob",
+  "file": "backend/usecase/commit/moves.go",
+  "find": "BlobID: record.BlobID,",
+  "put": "BlobID: nil,",
+  "pkgs": [
+   "./backend/usecase/commit"
+  ]
+ },
+ {
+  "id": "f4d",
+  "rule": "the other computer moves the file",
+  "file": "backend/usecase/pull/content/content.go",
+  "find": "a.parts.Files.Move(ctx, record.Path, meta.Path,",
+  "put": "a.parts.Files.Move(ctx, record.Path, record.Path,",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "f5a",
+  "rule": "moves in one commit",
+  "file": "backend/usecase/commit/moves.go",
+  "find": "start < len(in.Moves); start += note.MaxBatchRevisions {\n\t\tbatch := in.Moves[start:min(start+note.MaxBatchRevisions,",
+  "put": "start < len(in.Moves); start++ {\n\t\tbatch := in.Moves[start:min(start+1,",
+  "pkgs": [
+   "./backend/usecase/commit"
+  ]
+ },
+ {
+  "id": "f5b",
+  "rule": "a folder moves whole",
+  "file": "backend/usecase/pull/folder/folder.go",
+  "find": "if len(moved) < 2 ||",
+  "put": "if len(moved) < 200 ||",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "f5c",
+  "rule": "records follow the folder",
+  "file": "backend/usecase/pull/folder/folder.go",
+  "find": "m.parts.Table.MoveFolder(group.from, group.to)",
+  "put": "_ = m.parts.Table",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "f6a",
+  "rule": "delay of a removal",
+  "file": "backend/usecase/localchanges/detect.go",
+  "find": "time.Duration(now-first) < u.deps.Delay() {",
+  "put": "time.Duration(now-first) < 0 {",
+  "pkgs": [
+   "./backend/usecase/localchanges"
+  ]
+ },
+ {
+  "id": "f6b",
+  "rule": "a removal is sent",
+  "file": "backend/usecase/syncvault/push/push.go",
+  "find": "return u.sendRemovals(ctx, p, v, r, removals)",
+  "put": "return u.sendRemovals(ctx, p, v, r, removals[:0])",
+  "pkgs": [
+   "./backend/usecase/syncvault/push"
+  ]
+ },
+ {
+  "id": "f6c",
+  "rule": "the other computer removes the file",
+  "file": "backend/usecase/pull/removal/removal.go",
+  "find": "err := q.files.Remove(ctx, one.record.Path, transfer.GetBaseline(one.stat, one.isListed))",
+  "put": "err := ctx.Err()",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "f6d",
+  "rule": "the other computer drops the record",
+  "file": "backend/usecase/pull/removal/removal.go",
+  "find": "q.records.Remove(one.record.FileID)",
+  "put": "_ = q.records",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "f7",
+  "rule": "a move to a backup name removes",
+  "file": "backend/usecase/localchanges/localchanges.go",
+  "find": "change.Event == host.EventFileMoved && change.SourceID != 0 {",
+  "put": "change.Event == host.EventFileMoved && change.SourceID < 0 {",
+  "pkgs": [
+   "./backend/usecase/localchanges"
+  ]
+ },
+ {
+  "id": "f8",
+  "rule": "a path over the limit is not synced",
+  "file": "backend/domain/note/syncable.go",
+  "find": "if len(filePath) > maxPathBytes {",
+  "put": "if len(filePath) > 100*maxPathBytes {",
+  "pkgs": [
+   "./backend/usecase/localchanges",
+   "./backend/domain/note"
+  ]
+ },
+ {
+  "id": "f9",
+  "rule": "save through a backup name",
+  "file": "backend/usecase/localchanges/localchanges.go",
+  "find": "dropSource(seen, bySource, change.SourceID)\n\t\t\t}\n\t\t\tcontinue",
+  "put": "dropSource(seen, bySource, change.SourceID)\n\t\t\t}\n\t\t\treturn",
+  "pkgs": [
+   "./backend/usecase/localchanges"
+  ]
+ },
+ {
+  "id": "f10",
+  "rule": "every removal is sent",
+  "file": "backend/usecase/commit/moves.go",
+  "find": "batch := in.Records[start:min(start+note.MaxBatchRevisions, len(in.Records))]",
+  "put": "batch := in.Records[start : start+1]",
+  "pkgs": [
+   "./backend/usecase/commit"
+  ]
+ },
+ {
+  "id": "f11",
+  "rule": "a removed record is dropped",
+  "file": "backend/usecase/syncvault/push/push.go",
+  "find": "records = slices.DeleteFunc(records, func(one transfer.FileRecord) bool { return bytes.Equal(one.FileID, outcome.FileID) })",
+  "put": "records = slices.Clone(records)",
+  "pkgs": [
+   "./backend/usecase/syncvault/push"
+  ]
+ },
+ {
+  "id": "f12a",
+  "rule": "a file back in time is a change",
+  "file": "backend/usecase/localchanges/detect.go",
+  "find": "if _, isThere := seen[record.Path]; !isThere {",
+  "put": "if one := seen[record.Path]; one.Hash != record.BaseHash {",
+  "pkgs": [
+   "./backend/usecase/localchanges"
+  ]
+ },
+ {
+  "id": "f12b",
+  "rule": "a change has the id and parent of its record",
+  "file": "backend/usecase/syncvault/push/files.go",
+  "find": "return one.Path == change.Path }); at >= 0 {",
+  "put": "return one.Path == change.Path }); at >= len(records) {",
+  "pkgs": [
+   "./backend/usecase/syncvault/push"
+  ]
+ },
+ {
+  "id": "f13a",
+  "rule": "an edited note stays",
+  "file": "backend/usecase/pull/removal/removal.go",
+  "find": "case hash != record.BaseHash:",
+  "put": "case hash != record.BaseHash && stat.Size < 0:",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "f13b",
+  "rule": "the edit gets the removal as parent",
+  "file": "backend/usecase/pull/removal/removal.go",
+  "find": "record.HeadRev, record.Version = stored.ID, version",
+  "put": "record.Version = version",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "f14a",
+  "rule": "an edit over a removal is sent again",
+  "file": "backend/usecase/syncvault/push/files.go",
+  "find": "case isRemoved(outcome):",
+  "put": "case isRemoved(outcome) && file.Path == \"\":",
+  "pkgs": [
+   "./backend/usecase/syncvault/push"
+  ]
+ },
+ {
+  "id": "f14b",
+  "rule": "the second answer is kept",
+  "file": "backend/usecase/syncvault/push/files.go",
+  "find": "outcomes[one.index] = second[i]",
+  "put": "_ = one.index",
+  "pkgs": [
+   "./backend/usecase/syncvault/push"
+  ]
+ },
+ {
+  "id": "f15a",
+  "rule": "a removal of a changed file is refused",
+  "file": "backend/usecase/syncvault/push/push.go",
+  "find": "if outcome.Status == transfer.Committed || isRemoved(outcome) {",
+  "put": "if outcome.Status == transfer.Committed || outcome.Status == transfer.ParentMismatch {",
+  "pkgs": [
+   "./backend/usecase/syncvault/push"
+  ]
+ },
+ {
+  "id": "f15b",
+  "rule": "the changed file comes back",
+  "file": "backend/usecase/pull/content/content.go",
+  "find": "record.Path == meta.Path && transfer.IsMetadataOnly(record, stored.Revision.BlobID, meta.Hash)\n}",
+  "put": "record.Path == meta.Path\n}",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "f16a",
+  "rule": "a pause sends nothing",
+  "file": "backend/usecase/syncvault/push/push.go",
+  "find": "if err != nil || verdict == transfer.Pause {",
+  "put": "if err != nil {",
+  "pkgs": [
+   "./backend/usecase/syncvault/push"
+  ]
+ },
+ {
+  "id": "f16b",
+  "rule": "a paused vault does not pull",
+  "file": "backend/usecase/syncvault/prepare/prepare.go",
+  "find": "isPaused || err != nil {",
+  "put": "isPaused && err != nil || err != nil {",
+  "pkgs": [
+   "./backend/usecase/syncvault",
+   "./backend/usecase/syncvault/prepare"
+  ]
+ },
+ {
+  "id": "f16c",
+  "rule": "the pause names the vault",
+  "file": "backend/usecase/deletions/deletions.go",
+  "find": "\"Sync of «%s»\"",
+  "put": "\"Sync of %s\"",
+  "pkgs": [
+   "./backend/usecase/deletions"
+  ]
+ },
+ {
+  "id": "f17a",
+  "rule": "the answer lets the removals go",
+  "file": "backend/usecase/deletions/deletions.go",
+  "find": "return transfer.Keep, nil\n\t}\n\treturn transfer.Go, nil",
+  "put": "return transfer.Keep, nil\n\t}\n\treturn transfer.Pause, nil",
+  "pkgs": [
+   "./backend/usecase/deletions"
+  ]
+ },
+ {
+  "id": "f17b",
+  "rule": "the answer clears the item",
+  "file": "backend/usecase/deletions/deletions.go",
+  "find": "if err := u.deps.Health.Clear(ctx, GetHealthKey(id)); err != nil {",
+  "put": "if err := ctx.Err(); err != nil {",
+  "pkgs": [
+   "./backend/usecase/deletions"
+  ]
+ },
+ {
+  "id": "f18a",
+  "rule": "kept files are read again",
+  "file": "backend/usecase/syncvault/push/push.go",
+  "find": "link.ServerSeq = 0",
+  "put": "link.ServerSeq = max(link.ServerSeq, 0)",
+  "pkgs": [
+   "./backend/usecase/syncvault/push"
+  ]
+ },
+ {
+  "id": "f18b",
+  "rule": "kept files ask for a pull",
+  "file": "backend/usecase/syncvault/push/push.go",
+  "find": "return true, u.restore(",
+  "put": "return false, u.restore(",
+  "pkgs": [
+   "./backend/usecase/syncvault/push"
+  ]
+ },
+ {
+  "id": "f18c",
+  "rule": "kept files lose their records",
+  "file": "backend/usecase/syncvault/push/push.go",
+  "find": "u.state.WriteRecords(ctx, id, kept)",
+  "put": "u.state.WriteRecords(ctx, id, append(kept[:0:0], records...))",
+  "pkgs": [
+   "./backend/usecase/syncvault/push"
+  ]
+ },
+ {
+  "id": "f19",
+  "rule": "few removals do not pause",
+  "file": "backend/usecase/deletions/deletions.go",
+  "find": "return count >= note.MassDeleteMinFiles && count*100 > note.MassDeleteRatio*in.Tracked",
+  "put": "return count >= 1",
+  "pkgs": [
+   "./backend/usecase/deletions"
+  ]
+ },
+ {
+  "id": "f20a",
+  "rule": "removals from another computer wait",
+  "file": "backend/usecase/pull/removal/removal.go",
+  "find": "err != nil || verdict == transfer.Pause || len(q.items) == 0 {",
+  "put": "err != nil || len(q.items) == 0 {",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "f20b",
+  "rule": "kept files are sent again",
+  "file": "backend/usecase/pull/removal/removal.go",
+  "find": "if isKept {\n\t\tone.record.BaseHash = \"\"",
+  "put": "if isKept && one.seq == 0 {\n\t\tone.record.BaseHash = \"\"",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "f20c",
+  "rule": "text of the other direction",
+  "file": "backend/usecase/deletions/deletions.go",
+  "find": "files were removed on another computer\"",
+  "put": "files are removed\"",
+  "pkgs": [
+   "./backend/usecase/deletions"
+  ]
+ },
+ {
+  "id": "f21",
+  "rule": "sweep before the pause",
+  "file": "backend/usecase/syncvault/prepare/prepare.go",
+  "find": "if err := u.deps.Sweep.Sweep(ctx, in.VaultID); err != nil {\n\t\treturn a.pulled, false, err\n\t}\n\tif isPaused, err := u.deps.Pauses.HasPending(ctx, in.VaultID); isPaused || err != nil {\n\t\treturn a.pulled, false, err\n\t}",
+  "put": "if isPaused, err := u.deps.Pauses.HasPending(ctx, in.VaultID); isPaused || err != nil {\n\t\treturn a.pulled, false, err\n\t}\n\tif err := u.deps.Sweep.Sweep(ctx, in.VaultID); err != nil {\n\t\treturn a.pulled, false, err\n\t}",
+  "pkgs": [
+   "./backend/usecase/syncvault",
+   "./backend/usecase/syncvault/prepare"
+  ]
+ },
+ {
+  "id": "f22",
+  "rule": "a file that grew is sent whole",
+  "file": "backend/usecase/syncvault/push/files.go",
+  "find": "if part.Stat.Size > note.SmallFileLimit {\n\t\tfile.Stat = &part.Stat\n\t\treturn true, nil\n\t}\n\tif int64(len(part.Content)) != part.Stat.Size {",
+  "put": "if int64(len(part.Content)) > part.Stat.Size {",
+  "pkgs": [
+   "./backend/usecase/syncvault/push"
+  ]
+ },
+ {
+  "id": "f23",
+  "rule": "records after a failed step",
+  "file": "backend/usecase/syncvault/push/push.go",
+  "find": "return false, errors.Join(err, u.state.WriteRecords(ctx, p.id, records), u.writeFailures(ctx, p))",
+  "put": "return false, errors.Join(err, u.state.WriteRecords(ctx, p.id, found.Records), u.writeFailures(ctx, p))",
+  "pkgs": [
+   "./backend/usecase/syncvault/push"
+  ]
+ },
+ {
+  "id": "f24a",
+  "rule": "a pruned file is sent as new",
+  "file": "backend/usecase/syncvault/push/files.go",
+  "find": "file.FileID, file.ParentRev, file.ParentVersion = nil, nil, 0",
+  "put": "file.ParentRev, file.ParentVersion = nil, 0",
+  "pkgs": [
+   "./backend/usecase/syncvault/push"
+  ]
+ },
+ {
+  "id": "f24b",
+  "rule": "the pruned record is replaced",
+  "file": "backend/usecase/syncvault/push/files.go",
+  "find": "second[i].Status == transfer.Committed && len(one.replaced) > 0 {",
+  "put": "second[i].Status == transfer.Committed && len(one.replaced) > 99 {",
+  "pkgs": [
+   "./backend/usecase/syncvault/push"
+  ]
+ },
+ {
+  "id": "g1",
+  "rule": "equal text of a folder is adopted",
+  "file": "backend/usecase/pull/content/content.go",
+  "find": "case note.Adopt:\n\t\treturn a.parts.Adopter.Adopt(ctx, stored, meta, record, isKnown)",
+  "put": "case note.Adopt:\n\t\treturn a.parts.Writer.Resolve(ctx, stored, meta, local)",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "g2",
+  "rule": "a file with no record is listed",
+  "file": "backend/usecase/localchanges/localchanges.go",
+  "find": "if stat.Hash == in.Bases[path] {",
+  "put": "if in.Bases[path] == \"\" || stat.Hash == in.Bases[path] {",
+  "pkgs": [
+   "./backend/usecase/localchanges"
+  ]
+ },
+ {
+  "id": "g3",
+  "rule": "another text goes to the resolver",
+  "file": "backend/usecase/pull/content/content.go",
+  "find": "return a.parts.Writer.Resolve(ctx, stored, meta, local)",
+  "put": "return a.parts.Writer.Download(ctx, stored, meta, local)",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "l1",
+  "rule": "the sent hash is marked",
+  "file": "backend/usecase/syncvault/push/files.go",
+  "find": "records[at].SentHash, isMarked = changes[change].Hash, true",
+  "put": "isMarked = true",
+  "pkgs": [
+   "./backend/usecase/syncvault/push"
+  ]
+ },
+ {
+  "id": "l2",
+  "rule": "an own head is the base",
+  "file": "backend/usecase/pull/content/content.go",
+  "find": "if isKnown && record.SentHash != \"\" &&",
+  "put": "if isKnown && record.SentHash == \"none\" &&",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "b1",
+  "rule": "records of the batches before a failure",
+  "file": "backend/usecase/syncvault/push/files.go",
+  "find": "outcomes, err := f.commit.Execute(ctx, input)\n\tif err != nil {\n\t\treturn p.apply(records, outcomes), false, err",
+  "put": "outcomes, err := f.commit.Execute(ctx, input)\n\tif err != nil {\n\t\treturn records, false, err",
+  "pkgs": [
+   "./backend/usecase/syncvault/push"
+  ]
+ },
+ {
+  "id": "b2",
+  "rule": "outcomes of the batches before a failure",
+  "file": "backend/usecase/commit/commit.go",
+  "find": "committed, err := run.execute(ctx, batch)\n\t\tif err != nil {\n\t\t\treturn outcomes, err",
+  "put": "committed, err := run.execute(ctx, batch)\n\t\tif err != nil {\n\t\t\treturn nil, err",
+  "pkgs": [
+   "./backend/usecase/commit"
+  ]
+ },
+ {
+  "id": "n1",
+  "rule": "a decomposed name is listed composed",
+  "file": "backend/internal/adapter/vaultnames/files.go",
+  "find": "change.Path = getNote(change.Path)",
+  "put": "change.Size += 0",
+  "pkgs": [
+   "./backend/internal/adapter/vaultnames"
+  ]
+ },
+ {
+  "id": "n2",
+  "rule": "a composed path writes the decomposed file",
+  "file": "backend/internal/adapter/vaultnames/files.go",
+  "find": "return f.inner.Write(ctx, name, content, baseline)",
+  "put": "return f.inner.Write(ctx, path, content, baseline)",
+  "pkgs": [
+   "./backend/internal/adapter/vaultnames"
+  ]
+ },
+ {
+  "id": "p1",
+  "rule": "records before a failed write",
+  "file": "backend/usecase/pull/run.go",
+  "find": "return errors.Join(err, r.saveRecords(ctx))",
+  "put": "return errors.Join(err, ctx.Err())",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "u1",
+  "rule": "a refused file does not end the page",
+  "file": "backend/usecase/pull/apply/apply.go",
+  "find": "GetWriteError(ctx, err); isRefused {",
+  "put": "GetWriteError(ctx, err); isRefused && refusal == nil {",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "u2",
+  "rule": "the item names the file",
+  "file": "backend/usecase/pull/report/report.go",
+  "find": "Detail: unsaved.GetDetail(r.unsaved, health.MaxDetailLength)",
+  "put": "Detail: unsaved.GetDetail(r.unsaved[:0], health.MaxDetailLength)",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "u3a",
+  "rule": "a refused file waits",
+  "file": "backend/usecase/pull/apply/retries.go",
+  "find": "now.Before(one.until)\n",
+  "put": "now.IsZero()\n",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "u3b",
+  "rule": "the item goes",
+  "file": "backend/usecase/pull/report/report.go",
+  "find": "key := healthkey.Create(KeyUnsaved, string(r.vault))\n\tif len(r.unsaved) == 0 {\n\t\treturn r.health.Clear(ctx, key)",
+  "put": "key := healthkey.Create(KeyUnsaved, string(r.vault))\n\tif len(r.unsaved) == 0 {\n\t\treturn ctx.Err()",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "d1",
+  "rule": "a damaged body does not end the page",
+  "file": "backend/usecase/pull/apply/apply.go",
+  "find": "if !note.IsBlobFailure(err) {",
+  "put": "if err != nil {",
+  "pkgs": [
+   "./backend/usecase/pull/..."
+  ]
+ },
+ {
+  "id": "c2",
+  "rule": "a sent file has its text as base",
+  "file": "backend/usecase/commit/batch.go",
+  "find": "BaseHash: meta.Hash, HeadRev: nil",
+  "put": "BaseHash: \"\", HeadRev: nil",
+  "pkgs": [
+   "./backend/usecase/commit"
+  ]
+ }
+]
