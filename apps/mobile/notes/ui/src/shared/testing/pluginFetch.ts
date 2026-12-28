@@ -1,6 +1,6 @@
 /**
  * A stand-in for `fetch` that answers the calls of a plugin service the way the core forwards them: JSON in and out,
- * a failure as `{ code, message }` with an error status, and a stream as Server-Sent Events that stay open until the
+ * a failure as `{ code, message, params }` with an error status, and a stream as Server-Sent Events that stay open until the
  * test ends them or the caller aborts.
  */
 
@@ -37,6 +37,7 @@ export class PluginRefusal {
     readonly code: string,
     readonly message: string,
     readonly status = 400,
+    readonly params?: Readonly<Record<string, string>>,
   ) {}
 }
 
@@ -132,7 +133,10 @@ export function createPluginFetch(
     const value: unknown =
       typeof answer === 'function' ? (answer as (body: unknown) => unknown)(request.body) : answer
     if (value instanceof PluginRefusal) {
-      return createJsonResponse({ code: value.code, message: value.message }, value.status)
+      return createJsonResponse(
+        { code: value.code, message: value.message, params: value.params },
+        value.status,
+      )
     }
     if (request.headers.get('Accept') === 'text/event-stream') {
       const { stream, response } = openStream(request, signal)

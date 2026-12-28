@@ -44,10 +44,12 @@ func (c ErrorCode) getStatus() int {
 	}
 }
 
-// APIError is the failure of an API method, as the client reads it.
+// APIError is the failure of an API method, as the client reads it. Message is the key of a sentence
+// in the locale files of the plugin, whose placeholders Params fills, or a text shown as it is.
 type APIError struct {
-	Code    ErrorCode `json:"code"`
-	Message string    `json:"message"`
+	Code    ErrorCode         `json:"code"`
+	Message string            `json:"message"`
+	Params  map[string]string `json:"params,omitempty"`
 }
 
 // NewAPIError creates the failure of a method with the code and the message the client reads.

@@ -4,10 +4,14 @@
  */
 import { asFailure, asValue, type Result } from '@numen/result'
 
-/** Why a call of a plugin failed: a code such as `requirement_unmet` and the text the plugin gave. */
-interface PluginFailure {
+/**
+ * Why a call of a plugin failed: a code such as `requirement_unmet` and the message the plugin gave, which is a key of
+ * the plugin's locale files with the values of its placeholders, or a text.
+ */
+export interface PluginFailure {
   readonly code: string
   readonly message: string
+  readonly params?: Readonly<Record<string, string>>
 }
 
 interface CallOptions {
@@ -50,6 +54,12 @@ const isPluginFailure = (value: unknown): value is PluginFailure =>
   typeof value.code === 'string' &&
   typeof value.message === 'string'
 
+const copyFailure = ({ code, message, params }: PluginFailure): PluginFailure => ({
+  code,
+  message,
+  ...(params ? { params } : {}),
+})
+
 const getUnavailableFailure = (error: unknown): PluginFailure => ({
   code: UNAVAILABLE,
   message: error instanceof Error ? error.message : String(error),
@@ -59,7 +69,7 @@ async function readFailure(response: Response): Promise<PluginFailure> {
   const fallback = { code: UNAVAILABLE, message: `HTTP ${response.status}` }
   try {
     const body: unknown = await response.json()
-    return isPluginFailure(body) ? { code: body.code, message: body.message } : fallback
+    return isPluginFailure(body) ? copyFailure(body) : fallback
   } catch {
     return fallback
   }
@@ -67,9 +77,7 @@ async function readFailure(response: Response): Promise<PluginFailure> {
 
 function readFailureEvent(data: string): PluginFailure {
   const body: unknown = JSON.parse(data)
-  return isPluginFailure(body)
-    ? { code: body.code, message: body.message }
-    : getUnavailableFailure(data)
+  return isPluginFailure(body) ? copyFailure(body) : getUnavailableFailure(data)
 }
 
 function readEvent(block: string): ServerEvent | undefined {
