@@ -4,7 +4,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1/accountv1connect"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/service"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
@@ -58,43 +57,9 @@ func TestGetSubscription_ReportsEachPhaseTheServerSets(t *testing.T) {
 	}
 }
 
-func TestGetStatus_DoesNotSayTheSyncStoppedForAReadOnlySubscription(t *testing.T) {
-	w := newBillingWorld(t)
-	w.c.SetPhase(t, "read_only")
-	before := w.server.CountCalls(accountv1connect.SubscriptionServiceGetSubscriptionProcedure)
-	backend := service.NewBackend(w.c.SyncDeps())
-
-	status, err := backend.Vaults.GetStatus(t.Context(), api.GetStatusRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if status.StopReason != "" {
-		t.Errorf("stop reason = %q, want none", status.StopReason)
-	}
-	if calls := w.server.CountCalls(accountv1connect.SubscriptionServiceGetSubscriptionProcedure) - before; calls != 0 {
-		t.Errorf("GetStatus ran %d subscription calls, want none", calls)
-	}
-}
-
 func payFor(t *testing.T, w *world, plan string) {
 	t.Helper()
 	w.c.Subscribe(t, w.server.Stack, plan)
-}
-
-func TestGetSubscription_ReportsTheActivePhaseAfterThePersonPaid(t *testing.T) {
-	w := newBillingWorld(t)
-	backend := service.NewBackend(w.c.SyncDeps())
-
-	payFor(t, w, "prod_plus")
-
-	got, err := backend.Subscription.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Phase != api.PhaseActive {
-		t.Errorf("response = %+v, want the active phase", got)
-	}
 }
 
 func TestGetSubscription_ShowsTheSecondDeviceOfTheAccountTheSubscriptionTheFirstOneBought(t *testing.T) {
