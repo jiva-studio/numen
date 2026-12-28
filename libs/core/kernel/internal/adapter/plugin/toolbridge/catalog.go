@@ -22,9 +22,13 @@ type Catalog struct {
 // plugins are kept as listings says. Each call is written to out as one JSON line, timed by clock; a failed write is
 // dropped, as there is nowhere else to report it.
 func NewCatalog(activator bridge.Activator, host Host, listings Listings, clock machineport.Clock, out io.Writer) *Catalog {
-	return &Catalog{
+	catalog := &Catalog{
 		plugins: plugins{activator: activator, host: host, listings: newListingCache(listings)}, clock: clock, out: out,
 	}
+	if listings.Identity != nil {
+		listings.Identity.OnChange(catalog.DropListings)
+	}
+	return catalog
 }
 
 // ListTools lists the tools the caller is allowed: those the other plugins offer, for which the
