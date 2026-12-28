@@ -16,7 +16,7 @@ import {
 } from '@/shared/model/command'
 import type { FileApi } from '@/entities/file'
 import type { NoteApi, NoteCreator } from '@/entities/note'
-import { ERRORS, formatError } from '@/shared/api/errors'
+import { formatError, getErrorWords } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { NoteConnectionRole } from '@numen/plugin-host'
 import { formatNames, joinAll } from '../lib/voice'
@@ -105,7 +105,7 @@ const renameNoteCommand = async (
   const answer = await deps.renameNote(invocation.target.path, invocation.name)
   if (answer.ok) return
   if (answer.error === 'changed') return deps.writeMessage(t('notes.changedOnDisk'), 'warning')
-  deps.writeMessage(ERRORS[answer.error], 'error')
+  deps.writeMessage(getErrorWords(answer.error), 'error')
 }
 
 const removeFiles = async (
@@ -125,7 +125,7 @@ const removeFiles = async (
     }
     const answer = await deps.files.removeFile(path)
     if (!answer.ok) {
-      errors.push(ERRORS[answer.error])
+      errors.push(getErrorWords(answer.error))
       continue
     }
     if (tab.tabId) deps.notes.close(tab.tabId)

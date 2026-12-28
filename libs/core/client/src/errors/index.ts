@@ -1,2 +1,2 @@
 export { findErrorCode, isStaleAnswer, parseFingerprint } from './answers'
-export { ERRORS, getKnownErrorCode } from './codes'
+export { getErrorWords, getKnownErrorCode } from './codes'

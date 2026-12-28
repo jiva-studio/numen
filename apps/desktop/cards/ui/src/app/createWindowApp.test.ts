@@ -1,6 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createCoreHandlerTransport } from '@numen/core-client/testing'
+import { formatErrorMessage } from '@numen/result'
+import { setLanguage } from '@numen/ui'
 import { createWindowApp } from './createWindowApp'
+
+afterEach(() => setLanguage('en'))
 
 describe('an error the window does not handle', () => {
   it('is written to the application log', async () => {
@@ -27,5 +31,17 @@ describe('an error the window does not handle', () => {
         expect.anything(),
       )
     })
+  })
+})
+
+describe('the message of an error', () => {
+  it('follows the language of the window', () => {
+    const transport = createCoreHandlerTransport({ writeLog: () => ({}) })
+    createWindowApp(transport, window)
+    expect(formatErrorMessage(undefined)).toBe('Numen is not responding; retrying')
+
+    setLanguage('ru')
+
+    expect(formatErrorMessage(undefined)).toBe('Numen не отвечает; повторяем попытку')
   })
 })

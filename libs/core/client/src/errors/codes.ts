@@ -18,14 +18,10 @@ const PROTO_BY_CODE: Record<Exclude<ErrorCode, 'unreachable'>, ProtoErrorCode> =
 /** The message shown when the vault did not respond at all. */
 const UNREACHABLE = 'vault unreachable'
 
-/** The message for each error code. */
-export const ERRORS: Record<ErrorCode, string> = {
-  ...(Object.fromEntries(
-    Object.entries(PROTO_BY_CODE).map(([code, proto]) => [code, formatErrorCodeMessage(proto)]),
-  ) as Record<Exclude<ErrorCode, 'unreachable'>, string>),
-  unreachable: UNREACHABLE,
-}
+/** The message for one error code. */
+export const getErrorWords = (code: ErrorCode): string =>
+  code === 'unreachable' ? UNREACHABLE : formatErrorCodeMessage(PROTO_BY_CODE[code])
 
 /** The code the window words for a code given as text, and `unreadable` for one it has no words for. */
 export const getKnownErrorCode = (code: string): ErrorCode =>
-  code in ERRORS ? (code as ErrorCode) : 'unreadable'
+  code in PROTO_BY_CODE || code === 'unreachable' ? (code as ErrorCode) : 'unreadable'

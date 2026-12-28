@@ -3,8 +3,10 @@
  * file replaces it.
  */
 import { reactive } from 'vue'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { setMessageLanguage } from '@numen/result'
+import { getLanguage, setLanguage } from '@numen/ui'
 import type { FileKind } from '@/shared/model/fileTypes'
 import { createDeferred } from '@/testing/deferred'
 import { createTestTabs } from '@/testing/tabs'
@@ -42,6 +44,8 @@ const setup = (
   const getTitles = () => windowTabs.tabs.tabs.value.map((one) => one.title)
   return { windowTabs, tabOpeners, opened, fetched, retried, getTitles }
 }
+
+afterEach(() => setLanguage('en'))
 
 describe('a file that is not on this device', () => {
   it('opens a tab at once that stays until the file opens, and the file opens once downloaded', async () => {
@@ -113,6 +117,21 @@ describe('a file that is not on this device', () => {
     expect(fetched).toStrictEqual(['Lecture.mp4', 'Lecture.mp4'])
     expect(opened).toStrictEqual(['Lecture.mp4'])
     expect(windowTabs.handle.listTabs('download')).toStrictEqual([])
+  })
+
+  it('shows the generic sentence in Russian for a download that timed out', async () => {
+    setMessageLanguage({ getLanguage })
+    setLanguage('ru')
+    const { tabOpeners, windowTabs } = setup(async () => {
+      throw Object.assign(new Error('late'), { name: 'ConnectError', code: 4, rawMessage: '' })
+    })
+
+    await tabOpeners.openFile('Lecture.mp4')
+    const [tab] = windowTabs.handle.listTabs('download')
+    const pane = mount(DownloadPane, { props: { state: tab!.state as never } })
+
+    expect(pane.text()).toContain('Не удалось загрузить файл.')
+    expect(pane.text()).not.toContain('истекло время ожидания')
   })
 
   it('states the reason of a refusal that names no requirement', async () => {

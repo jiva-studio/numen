@@ -9,7 +9,7 @@ import type { CommandTarget as RowTarget } from '@numen/plugin-host'
 import { createHandledApi } from '@/testing/coreAnswers'
 import type { CommandInvocation, CommandTarget } from '@/shared/model/command'
 import { invoke } from '@/testing/invocation'
-import { ERRORS } from '@/shared/api/errors'
+import { getErrorWords } from '@/shared/api/errors'
 import { t } from '@/shared/lib/t'
 import { createFileCommands } from './commands'
 
@@ -158,7 +158,7 @@ describe('a file filed somewhere else', () => {
 
     await one.carry(createMoveInvocation('notes/Ontology.md'))
 
-    expect(one.notices).toStrictEqual([ERRORS.notFound])
+    expect(one.notices).toStrictEqual([getErrorWords('notFound')])
     expect(one.severities).toStrictEqual(['error'])
   })
 
@@ -194,7 +194,7 @@ describe('a folder made', () => {
 
     await one.carry(invoke('app:folder.create', front(), 'physics/..'))
 
-    expect(one.notices).toStrictEqual([ERRORS.invalidName])
+    expect(one.notices).toStrictEqual([getErrorWords('invalidName')])
     expect(one.severities).toStrictEqual(['error'])
   })
 

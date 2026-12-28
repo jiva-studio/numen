@@ -256,7 +256,13 @@ export {
   type LogRpc,
   type LogWrite,
 } from './logs'
-export { findErrorCode, isStaleAnswer, parseFingerprint, ERRORS, getKnownErrorCode } from './errors'
+export {
+  findErrorCode,
+  isStaleAnswer,
+  parseFingerprint,
+  getErrorWords,
+  getKnownErrorCode,
+} from './errors'
 export { createStreamReader } from './stream'
 export {
   type RemoteVault,

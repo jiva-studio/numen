@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { Code, ConnectError } from '@connectrpc/connect'
+import { setMessageLanguage } from '@numen/result'
+import { getLanguage, setLanguage } from '@numen/ui'
 import { useAppStart, type CoreWatch } from './useAppStart'
 
 const mounted: { unmount: () => void }[] = []
@@ -13,6 +15,7 @@ const mounted: { unmount: () => void }[] = []
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
   setVisibility('visible')
+  setLanguage('en')
 })
 
 const KEPT: CoreWatch<number> = { isGone: async () => false, close: async () => undefined }
@@ -92,6 +95,19 @@ describe('useAppStart', () => {
 
     expect(app.value.value).toBeNull()
     expect(app.errorMessage.value).toBe('Try again, or close the app and open it again.')
+  })
+
+  it('says why in Russian when the core does not start', async () => {
+    setMessageLanguage({ getLanguage })
+    setLanguage('ru')
+    const app = mountStart(async () => {
+      throw new Error('the core stopped')
+    }, KEPT)
+    await flushPromises()
+
+    expect(app.errorMessage.value).toBe(
+      'Повторите попытку или закройте приложение и откройте его снова.',
+    )
   })
 
   it('says the message a failure of the core carries', async () => {
