@@ -254,7 +254,7 @@ func TestBlobClient_EndsAnUploadThatKeepsMovingPastTheDeadlineOfItsSize(t *testi
 	}
 }
 
-func TestPutBlob_WaitsForTheAnswerWhileTheLastBytesMayBeOnTheirWay(t *testing.T) {
+func TestPutBlob_AddsTheDrainTimeToTheIdleTimeout(t *testing.T) {
 	t.Parallel()
 	const drainTime = 2 * time.Second
 	for _, tc := range []struct {

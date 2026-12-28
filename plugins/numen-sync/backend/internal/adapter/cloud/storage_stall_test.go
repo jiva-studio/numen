@@ -150,7 +150,6 @@ func newStallRig(t *testing.T, sentBytes int) stallRig {
 	return rig
 }
 
-// stallStorageRequests is each kind of request to the storage; a new kind belongs here.
 func stallStorageRequests() map[string]func(ctx context.Context, rig stallRig) ([]byte, error) {
 	size := int64(len(stallBody))
 	return map[string]func(ctx context.Context, rig stallRig) ([]byte, error){
