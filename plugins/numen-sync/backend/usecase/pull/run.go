@@ -171,7 +171,6 @@ func (r *run) forgetAbsent(present map[string]bool) {
 	for _, record := range slices.Clone(r.records.List()) {
 		if !present[string(record.FileID)] {
 			r.link.MergeRetired([]vaultlink.RetiredFile{vaultlink.CreateRetiredFile(record.FileID, record.Version, r.clock.Now())})
-			r.records.Remove(record.FileID)
-		}
+					}
 	}
 }

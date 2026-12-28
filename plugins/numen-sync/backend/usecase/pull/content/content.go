@@ -125,7 +125,7 @@ func (a *Applier) locate(ctx context.Context, meta note.Meta, record transfer.Fi
 		return record, meta.Path, err
 	}
 	if meta.Path == record.Path {
-		return record, moved, nil
+		return record, meta.Path, nil
 	}
 	record.Path = moved
 	return record, meta.Path, nil
