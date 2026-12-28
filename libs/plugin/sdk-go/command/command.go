@@ -34,6 +34,12 @@ var (
 	ErrDuplicate = errors.New("a command of that id is already added")
 )
 
+// The keys of the application for a command that failed with no sentence of its own.
+const (
+	keyFailed      = "command.failed"
+	keyUnavailable = "command.failed.unavailable"
+)
+
 // ArgumentVersion is the argument the host gives a command whose manifest declares a condition on
 // the text versions of a file: the id of the version that meets it.
 const ArgumentVersion = "version-id"
@@ -102,9 +108,10 @@ func (e *FailedError) Error() string {
 // Unwrap returns the technical error.
 func (e *FailedError) Unwrap() error { return e.Err }
 
-// Handler runs the commands a plugin declares. On failure it returns an error
-// whose text is shown to the user: ErrUnknownCommand for a command it does not
-// run, ErrBadArguments for arguments it cannot run with and ErrUnavailable for a command it cannot start now.
+// Handler runs the commands a plugin declares. On failure it returns ErrUnknownCommand for a command it does not run,
+// ErrBadArguments for arguments it cannot run with, ErrUnavailable for a command it cannot start now and a *FailedError
+// with the sentence a person reads. An error without a sentence is written to the log, and the person reads only that the
+// command failed or is not available.
 type Handler interface {
 	RunCommand(ctx context.Context, request Request) (Result, error)
 }
@@ -160,8 +167,7 @@ type service struct {
 	handler Handler
 }
 
-// RunCommand runs the command and returns the handler's result. A failure is
-// returned as an error code with the handler's message.
+// RunCommand runs the command and returns the handler's result. A failure is returned as an error code with a message.
 func (s service) RunCommand(
 	ctx context.Context, req *connect.Request[v1.RunCommandRequest],
 ) (*connect.Response[v1.RunCommandResponse], error) {
@@ -191,12 +197,22 @@ func writeResult(result Result) *v1.RunCommandResponse {
 
 func writeFailure(command string, err error) *v1.RunCommandResponse {
 	code := getErrorCode(err)
-	failed, isFailed := errors.AsType[*FailedError](err)
-	if !isFailed || code == v1.ErrorCode_ERROR_CODE_NOT_FOUND || code == v1.ErrorCode_ERROR_CODE_INVALID {
-		return &v1.RunCommandResponse{Error: code, Message: err.Error()}
+	message, params := describeFailure(command, code, err)
+	return &v1.RunCommandResponse{Error: code, Message: message, Params: params}
+}
+
+func describeFailure(command string, code v1.ErrorCode, err error) (message string, params map[string]string) {
+	if code == v1.ErrorCode_ERROR_CODE_NOT_FOUND || code == v1.ErrorCode_ERROR_CODE_INVALID {
+		return err.Error(), nil
 	}
 	slog.Error("run the command", "command", command, "error", err)
-	return &v1.RunCommandResponse{Error: code, Message: failed.Message, Params: failed.Params}
+	if failed, isFailed := errors.AsType[*FailedError](err); isFailed {
+		return failed.Message, failed.Params
+	}
+	if code == v1.ErrorCode_ERROR_CODE_UNAVAILABLE {
+		return keyUnavailable, nil
+	}
+	return keyFailed, nil
 }
 
 func getErrorCode(err error) v1.ErrorCode {

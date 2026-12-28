@@ -37,6 +37,7 @@ type Pulls struct {
 	Openers    ports.Openers
 	Downloads  *download.DownloadFile
 	Conflicts  write.Resolver
+	Warn       func(message string, err error)
 }
 
 // NewPullChanges returns the pull of a vault, with the pieces of each run built over deps, that drops the kept uploads
@@ -74,7 +75,7 @@ func (b pullRuns) Build(state pull.RunState) pull.RunParts {
 		},
 	)
 	removals := removal.New(deps.Guard, deps.Clock, vault, state.Link, files, state.Records)
-	notes := report.New(deps.Health, vault)
+	notes := report.New(deps.Health, vault, deps.Warn)
 	applier := apply.New(apply.Parts{
 		Verifier: verifier, Detector: detector,
 		Folders: folder.New(folder.Parts{

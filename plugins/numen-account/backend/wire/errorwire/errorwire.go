@@ -52,18 +52,33 @@ func NewFailures() *Failures { return &Failures{mu: sync.Mutex{}, last: map[stri
 // Describe returns the failure of an operation as the frontend reads it: the code and the key of its sentence. It writes
 // the full error to the log when the failure is not a known one.
 func (f *Failures) Describe(ctx context.Context, operation string, err error) *server.APIError {
+	failure, isKnown := findFailure(err)
+	if !isKnown && f.isNew(operation, err) {
+		slog.WarnContext(ctx, "a method of Numen Account failed", "operation", operation, "error", err)
+	}
+	return failure
+}
+
+// DescribeHealth returns the key of what a health item says about the failure of an operation, and writes the full error
+// to the log.
+func (f *Failures) DescribeHealth(ctx context.Context, operation string, err error) string {
+	if f.isNew(operation, err) {
+		slog.WarnContext(ctx, "the work of Numen Account failed", "operation", operation, "error", err)
+	}
+	failure, _ := findFailure(err)
+	return failure.Message
+}
+
+func findFailure(err error) (failure *server.APIError, isKnown bool) {
 	if errors.As(err, new(session.DeviceRevokedError)) {
-		return server.NewAPIError(server.CodeFailedPrecondition, "error.deviceRemoved")
+		return server.NewAPIError(server.CodeFailedPrecondition, "error.deviceRemoved"), true
 	}
 	for _, one := range getEntries() {
 		if errors.Is(err, one.target) {
-			return server.NewAPIError(one.code, one.key)
+			return server.NewAPIError(one.code, one.key), true
 		}
 	}
-	if f.isNew(operation, err) {
-		slog.WarnContext(ctx, "a method of Numen Account failed", "operation", operation, "error", err)
-	}
-	return server.NewAPIError(server.CodeInternal, "error.unknown")
+	return server.NewAPIError(server.CodeInternal, "error.unknown"), false
 }
 
 func (f *Failures) isNew(operation string, err error) bool {

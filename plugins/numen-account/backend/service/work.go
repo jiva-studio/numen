@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/usecase/subscription"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/wire/accountwire"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/wire/backupwire"
+	"github.com/jiva-studio/numen/plugins/numen-account/backend/wire/errorwire"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/wire/subscriptionwire"
 )
 
@@ -29,7 +30,7 @@ type Backend struct {
 	Backup         *backupwire.Backup
 }
 
-func newWork(p parts, address string) (*Backend, map[string]func(context.Context) error) {
+func newWork(p parts, address string, failures *errorwire.Failures) (*Backend, map[string]func(context.Context) error) {
 	hinted := make(chan struct{}, 1)
 	wake := func() {
 		select {
@@ -64,6 +65,9 @@ func newWork(p parts, address string) (*Backend, map[string]func(context.Context
 	publish := chaincourier.NewPublish(chainDeps)
 	chain := chainloop.NewLoop(chainloop.Deps{
 		Publish: publish, Stale: publish, Adopt: chaincourier.NewAdopt(chainDeps), Clock: p.clock, Jitter: jitter.NewSystem(), SignIns: signIn, Health: p.health,
+		Describe: func(ctx context.Context, err error) string {
+			return failures.DescribeHealth(ctx, "publish the chain", err)
+		},
 		Hinted: hinted,
 	})
 	link := linkcourier.NewCourier(linkcourier.Deps{

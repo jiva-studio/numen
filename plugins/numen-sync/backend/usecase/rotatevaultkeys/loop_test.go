@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -100,7 +99,7 @@ func TestLoop_BackoffCapsAtLongestWaitAndResetsOnSuccess(t *testing.T) {
 		},
 	}
 
-	loop := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: h, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock, nil)
+	loop := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: h, Describe: describe, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock, nil)
 	err := loop.Execute(t.Context())
 
 	if !errors.Is(err, stopErr) {
@@ -133,14 +132,20 @@ func TestLoop_BackoffCapsAtLongestWaitAndResetsOnSuccess(t *testing.T) {
 	}
 }
 
-func TestLoop_ReportHandlesIgnoredErrorsTruncationAndHealthFailures(t *testing.T) {
+const describedKey = "error.described"
+
+func describe(_ context.Context, err error) (detail string, params map[string]string) {
+	return describedKey, map[string]string{"error": err.Error()}
+}
+
+func TestLoop_ReportHandlesIgnoredErrorsTheDetailAndHealthFailures(t *testing.T) {
 	t.Parallel()
 
 	t.Run("ignores ErrNoIdentity ErrUnreachable and canceled context", func(t *testing.T) {
 		t.Parallel()
 		f := newRotateFixture(t, 1)
 		h := &fakeHealth{}
-		loop := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: h}, &fakeClock{}, nil)
+		loop := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: h, Describe: describe}, &fakeClock{}, nil)
 
 		loop.report(t.Context(), session.ErrNoIdentity)
 		loop.report(t.Context(), session.ErrUnreachable)
@@ -154,14 +159,13 @@ func TestLoop_ReportHandlesIgnoredErrorsTruncationAndHealthFailures(t *testing.T
 		}
 	})
 
-	t.Run("truncates detail longer than maxDetail runes", func(t *testing.T) {
+	t.Run("shows the key and the params of the failure", func(t *testing.T) {
 		t.Parallel()
 		f := newRotateFixture(t, 1)
 		h := &fakeHealth{}
-		loop := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: h}, &fakeClock{}, nil)
-		longText := strings.Repeat("ж", maxDetail+15)
+		loop := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: h, Describe: describe}, &fakeClock{}, nil)
 
-		loop.report(t.Context(), errors.New(longText))
+		loop.report(t.Context(), errors.New("rotation error"))
 
 		if len(h.reported) != 1 {
 			t.Fatalf("reported = %d, want 1", len(h.reported))
@@ -170,8 +174,8 @@ func TestLoop_ReportHandlesIgnoredErrorsTruncationAndHealthFailures(t *testing.T
 		if item.Key != failedKey || !healthkeytest.IsValid(item.Key) || item.Severity != health.Warning || item.Text != failedText {
 			t.Errorf("item = %+v, want a valid key=%s severity=Warning text=%s", item, failedKey, failedText)
 		}
-		if got := len([]rune(item.Detail)); got != maxDetail {
-			t.Errorf("detail rune count = %d, want %d", got, maxDetail)
+		if item.Detail != describedKey || item.Params["error"] != "rotation error" {
+			t.Errorf("item = %+v, want the key %q with the params of the failure", item, describedKey)
 		}
 	})
 
@@ -179,7 +183,7 @@ func TestLoop_ReportHandlesIgnoredErrorsTruncationAndHealthFailures(t *testing.T
 		t.Parallel()
 		f := newRotateFixture(t, 1)
 		h := &fakeHealth{clearErr: errors.New("host busy")}
-		loop := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: h}, &fakeClock{}, nil)
+		loop := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: h, Describe: describe}, &fakeClock{}, nil)
 
 		loop.report(t.Context(), nil)
 		if loop.isClean {
@@ -198,7 +202,7 @@ func TestLoop_ReportHandlesIgnoredErrorsTruncationAndHealthFailures(t *testing.T
 		t.Parallel()
 		f := newRotateFixture(t, 1)
 		h := &fakeHealth{reportErr: errors.New("host busy")}
-		loop := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: h}, &fakeClock{}, nil)
+		loop := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: h, Describe: describe}, &fakeClock{}, nil)
 
 		loop.report(t.Context(), errors.New("rotation error"))
 
@@ -536,20 +540,6 @@ func TestLoop_BacksOffFromTheFirstIntervalWhenAFailureFollowsAGoodRound(t *testi
 	}
 }
 
-func TestLoop_ReportKeepsTheBytesOfAnInvalidDetailOfTheLimit(t *testing.T) {
-	t.Parallel()
-	f := newRotateFixture(t, 1)
-	h := &fakeHealth{}
-	loop := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: h}, &fakeClock{}, nil)
-	detail := strings.Repeat("\xff", maxDetail)
-
-	loop.report(t.Context(), errors.New(detail))
-
-	if len(h.reported) != 1 || h.reported[0].Detail != detail {
-		t.Errorf("reported = %+v, want one item with the detail unchanged", h.reported)
-	}
-}
-
 type countingWaker struct{ wakes int }
 
 func (w *countingWaker) WakeAll() { w.wakes++ }
@@ -566,7 +556,7 @@ func TestLoop_WakesThePassesAfterARotation(t *testing.T) {
 		return nil
 	}}
 
-	err := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: &fakeHealth{}, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock, waker).Execute(t.Context())
+	err := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: &fakeHealth{}, Describe: describe, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock, waker).Execute(t.Context())
 
 	if !errors.Is(err, stop) {
 		t.Fatalf("err = %v, want the stop", err)
@@ -585,7 +575,7 @@ func TestLoop_WakesThePassesAfterAnotherDeviceMadeTheNewKey(t *testing.T) {
 	stop := errors.New("stop loop")
 	clock := &fakeClock{onNth: func(int, time.Duration) error { return stop }}
 
-	err := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: &fakeHealth{}, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock, waker).Execute(t.Context())
+	err := NewLoop(LoopDeps{Rotate: NewRotateVaultKeys(f.deps()), Health: &fakeHealth{}, Describe: describe, Jitter: stubJitter{}, SignIns: stubSignIns{}}, clock, waker).Execute(t.Context())
 
 	if !errors.Is(err, stop) {
 		t.Fatalf("err = %v, want the stop", err)

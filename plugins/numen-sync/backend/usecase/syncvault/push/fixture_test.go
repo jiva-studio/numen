@@ -59,7 +59,7 @@ func newFixture(t *testing.T) *fixture {
 	f.use = NewPush(Deps{
 		State: f.state, Crypto: f.crypto, Host: &syncvaulttest.Host{Files: f.files, Transfers: f.transfers}, Clock: f.clock,
 		Changes: changes.NewReadChanges(changes.Deps{State: f.state, Scan: f.scan, Detect: f.detect}),
-		Guard:   f.guard, Move: f.move, Remove: f.remove, Commit: f.commit, Keys: refresh{shares: f.shares},
+		Guard:   f.guard, Move: f.move, Remove: f.remove, Commit: f.commit, Keys: refresh{shares: f.shares}, Warn: func(string, error) {},
 	})
 	f.p = newPass(vaultID, nil, nil)
 	return f

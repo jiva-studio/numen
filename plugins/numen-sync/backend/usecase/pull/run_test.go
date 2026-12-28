@@ -521,16 +521,16 @@ func TestFinish_ReturnsTheErrorsOfTheGuardTheReportAndTheBlobs(t *testing.T) {
 
 	w = pulltest.NewWorld(t)
 	r = newRun(w, &link)
-	for _, failure := range []error{note.ErrNoBlob, ErrCorruptBlob} {
-		if err := w.Report.AddFailure(failure); err != nil {
+	for path, failure := range map[string]error{"missing.md": note.ErrNoBlob, "corrupt.md": ErrCorruptBlob} {
+		if err := w.Report.AddFailure(path, failure); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if err := r.finish(t.Context()); err != nil {
 		t.Fatalf("finish(failures) = %v, want the pull to finish", err)
 	}
-	if item := w.Health.Reported[healthkey.Create(report.KeyDownloadFailed, string(pulltest.Vault))]; !strings.Contains(item.Detail, ErrCorruptBlob.Error()) {
-		t.Errorf("item = %+v, want the blob failures shown", item)
+	if item := w.Health.Reported[healthkey.Create(report.KeyDownloadFailed, string(pulltest.Vault))]; !strings.Contains(item.Detail, "corrupt.md") {
+		t.Errorf("item = %+v, want the files shown", item)
 	}
 }
 

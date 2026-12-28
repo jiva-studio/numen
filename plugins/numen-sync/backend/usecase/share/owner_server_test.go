@@ -2,6 +2,7 @@ package share_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"testing"
@@ -71,7 +72,7 @@ func newOwnerOf(t *testing.T, c *stacktest.Session, vault transfer.Vault) *owner
 			States: o.state, Positions: syncformat.New(), Codec: syncformat.New(), Random: rand.Reader,
 		},
 		ReaderChains: cloud.NewReaderChains(c.Cloud), Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(), Entries: syncformat.New(),
-		Chain: c.Cloud, Health: health.NewClient(endpoint), Clock: c.Clock, Locker: o.state,
+		Chain: c.Cloud, Health: health.NewClient(endpoint), Describe: func(context.Context, error) (string, map[string]string) { return "error.unknown", nil }, Clock: c.Clock, Locker: o.state,
 	}.NewShareDeps()
 	return o
 }

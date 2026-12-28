@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
@@ -21,17 +20,21 @@ const (
 	oldBoxesText = "health.readerKeysUnchecked"
 )
 
+// Describe logs why the keys of the readers were not checked and returns the key of the sentence about it with its params.
+type Describe func(ctx context.Context, err error) (detail string, params map[string]string)
+
 // Rotation makes the entry that starts the next epoch of a share.
 type Rotation struct {
-	random io.Reader
-	seals  ports.ShareEntries
-	chains ports.ReaderChains
-	health ports.Health
+	random   io.Reader
+	seals    ports.ShareEntries
+	chains   ports.ReaderChains
+	health   ports.Health
+	describe Describe
 }
 
 // NewRotation returns the rotation over the dependencies.
-func NewRotation(random io.Reader, seals ports.ShareEntries, chains ports.ReaderChains, health ports.Health) *Rotation {
-	return &Rotation{random: random, seals: seals, chains: chains, health: health}
+func NewRotation(random io.Reader, seals ports.ShareEntries, chains ports.ReaderChains, health ports.Health, describe Describe) *Rotation {
+	return &Rotation{random: random, seals: seals, chains: chains, health: health, describe: describe}
 }
 
 // Prepare returns the draft of the next epoch of the share: a new key, sealed to the current account box key of each
@@ -136,7 +139,8 @@ func applyCurrentBoxes(readers []domainshare.Reader, chains map[string][]byte) (
 }
 
 func (r *Rotation) reportOldBoxes(ctx context.Context, cause error) error {
-	return r.health.Report(ctx, health.Item{Key: oldBoxesKey, Severity: health.Warning, Text: oldBoxesText, Detail: healthkey.TruncateText(cause.Error(), health.MaxDetailLength), Action: nil})
+	detail, params := r.describe(ctx, cause)
+	return r.health.Report(ctx, health.Item{Key: oldBoxesKey, Severity: health.Warning, Text: oldBoxesText, Detail: detail, Params: params, Action: nil})
 }
 
 func (r *Rotation) sealTo(reader domainshare.Reader, shareID []byte, epoch uint32, key [32]byte) (*domainshare.MemberSeal, error) {

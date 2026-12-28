@@ -82,10 +82,10 @@ func TestCommand_FailureReturnsCodeAndMessage(t *testing.T) {
 		},
 		"a command that cannot start": {
 			&v1.RunCommandRequest{Command: "wait"}, v1.ErrorCode_ERROR_CODE_UNAVAILABLE,
-			"the command cannot start now: the model is not there",
+			"command.failed.unavailable",
 		},
 		"a failure": {
-			&v1.RunCommandRequest{Command: "fail"}, v1.ErrorCode_ERROR_CODE_INTERNAL, "the disk is full",
+			&v1.RunCommandRequest{Command: "fail"}, v1.ErrorCode_ERROR_CODE_INTERNAL, "command.failed",
 		},
 	}
 	for name, one := range cases {

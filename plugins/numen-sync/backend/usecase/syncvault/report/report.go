@@ -163,12 +163,12 @@ func (r *Reporter) reportFailures(ctx context.Context, key string, failures []va
 	if len(failures) == 0 {
 		return r.health.Clear(ctx, key)
 	}
-	lines := make([]string, len(failures))
+	paths := make([]string, len(failures))
 	for i, failure := range failures {
-		lines[i] = failure.Path + ": " + failure.Reason
+		paths[i] = failure.Path
 	}
 	return r.health.Report(ctx, health.Item{
-		Key: key, Severity: health.Warning, Text: TextRejected, Detail: healthkey.TruncateText(strings.Join(lines, "\n"), health.MaxDetailLength),
+		Key: key, Severity: health.Warning, Text: TextRejected, Detail: healthkey.TruncateText(strings.Join(paths, "\n"), health.MaxDetailLength),
 		Params: createCount(len(failures)), Action: nil,
 	})
 }

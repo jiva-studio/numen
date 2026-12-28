@@ -3,7 +3,6 @@ package report
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -34,12 +33,13 @@ type Report struct {
 	rolledBack []string
 	jumped     []string
 	unsaved    []string
-	failures   []error
+	failed     []string
+	warn       func(message string, err error)
 }
 
-// New returns the report of a pull that has skipped nothing.
-func New(health ports.Health, vault domain.VaultID) *Report {
-	return &Report{health: health, vault: vault, rolledBack: nil, jumped: nil, unsaved: nil, failures: nil}
+// New returns the report of a pull that has skipped nothing. warn logs why a file was not downloaded.
+func New(health ports.Health, vault domain.VaultID, warn func(message string, err error)) *Report {
+	return &Report{health: health, vault: vault, rolledBack: nil, jumped: nil, unsaved: nil, failed: nil, warn: warn}
 }
 
 // AddRollback adds a file whose revision is older than the head this device holds.
@@ -74,12 +74,13 @@ func (r *Report) AddUnsaved(path string) {
 	}
 }
 
-// AddFailure adds a file whose blob is missing or damaged on the server.
-func (r *Report) AddFailure(err error) error {
-	if err := note.CheckRoom(len(r.failures)); err != nil {
+// AddFailure adds a file whose blob is missing or damaged on the server, and logs the cause.
+func (r *Report) AddFailure(path string, cause error) error {
+	if err := note.CheckRoom(len(r.failed)); err != nil {
 		return err
 	}
-	r.failures = append(r.failures, err)
+	r.failed = append(r.failed, path)
+	r.warn("a file was not downloaded from the sync server", cause)
 	return nil
 }
 
@@ -87,15 +88,11 @@ func (r *Report) AddFailure(err error) error {
 // its position before them, so each pass tries them again.
 func (r *Report) ReportFailures(ctx context.Context) error {
 	key := healthkey.Create(KeyDownloadFailed, string(r.vault))
-	if len(r.failures) == 0 {
+	if len(r.failed) == 0 {
 		return r.health.Clear(ctx, key)
 	}
-	detail := errors.Join(r.failures...).Error()
-	if len(detail) > health.MaxDetailLength {
-		detail = strings.ToValidUTF8(detail[:health.MaxDetailLength], "")
-	}
 	return r.health.Report(ctx, health.Item{
-		Key: key, Severity: health.Error, Text: "health.downloadFailed", Detail: detail, Action: nil,
+		Key: key, Severity: health.Error, Text: "health.downloadFailed", Detail: unsaved.GetDetail(r.failed, health.MaxDetailLength), Action: nil,
 	})
 }
 

@@ -11,7 +11,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
@@ -255,17 +254,18 @@ func (u *RotateVaultKeys) store(ctx context.Context, target *connectedVault, key
 const (
 	roundInterval = time.Minute
 	longestWait   = 5 * time.Minute
-	maxDetail     = 500
 	failedKey     = "rotate-vault-keys-failed"
 	failedText    = "health.vaultKeyFailed"
 )
 
-// LoopDeps are the rotation the loop runs and what it runs it with.
+// LoopDeps are the rotation the loop runs and what it runs it with. Describe logs why a round failed and returns the key of
+// the sentence about it with its params.
 type LoopDeps struct {
-	Rotate  Rotation
-	Health  ports.Health
-	Jitter  ports.Jitter
-	SignIns ports.SignIns
+	Rotate   Rotation
+	Health   ports.Health
+	Describe func(ctx context.Context, err error) (detail string, params map[string]string)
+	Jitter   ports.Jitter
+	SignIns  ports.SignIns
 }
 
 // Waker asks the sync loop for a pass over every vault.
@@ -285,6 +285,7 @@ type Loop struct {
 	jitter   ports.Jitter
 	signIns  ports.SignIns
 	health   ports.Health
+	describe func(ctx context.Context, err error) (detail string, params map[string]string)
 	waker    Waker
 	isFailed bool
 	isClean  bool
@@ -299,6 +300,7 @@ func NewLoop(deps LoopDeps, clock ports.Clock, waker Waker) *Loop {
 		jitter:   deps.Jitter,
 		signIns:  deps.SignIns,
 		health:   deps.Health,
+		describe: deps.Describe,
 		waker:    waker,
 		isFailed: false,
 		isClean:  false,
@@ -368,7 +370,8 @@ func (u *Loop) report(ctx context.Context, failure error) {
 	if ctx.Err() != nil || errors.Is(failure, session.ErrNoIdentity) || errors.Is(failure, session.ErrUnreachable) {
 		return
 	}
-	if u.health.Report(ctx, health.Item{Key: failedKey, Severity: health.Warning, Text: failedText, Detail: healthkey.TruncateText(failure.Error(), maxDetail)}) == nil {
+	detail, params := u.describe(ctx, failure)
+	if u.health.Report(ctx, health.Item{Key: failedKey, Severity: health.Warning, Text: failedText, Detail: detail, Params: params}) == nil {
 		u.isFailed = true
 	}
 }

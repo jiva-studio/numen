@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
@@ -1264,7 +1263,7 @@ func TestRemoveReader_SealsTheNextKeyToTheCurrentBoxOfTheChainTheServerServes(t 
 
 func (e *shareEnv) wantOldBoxesReported(t *testing.T) {
 	t.Helper()
-	if item, isReported := e.health.items[oldBoxesKey]; !isReported || item.Severity != health.Warning || item.Detail == "" {
+	if item, isReported := e.health.items[oldBoxesKey]; !isReported || item.Severity != health.Warning || item.Detail != describedKey {
 		t.Errorf("health = %+v, want a warning that the keys of the readers were not checked, with the cause", e.health.items)
 	}
 }
@@ -1299,7 +1298,7 @@ func TestRemoveReader_RemovesWithTheBoxOfTheLogWhenTheChainsCannotBeRead(t *test
 	l := newOwnerLog(t, env)
 	anna := l.addRevokingReader(t, "Anna")
 	l.add(t, "Bo")
-	env.shares.chainsErr = errors.New("the server is unreachable: " + strings.Repeat("no route ", 100))
+	env.shares.chainsErr = errors.New("the server is unreachable")
 
 	sealed := findSeal(t, l.removeAs(t, "Bo"), anna.root)
 
@@ -1307,9 +1306,6 @@ func TestRemoveReader_RemovesWithTheBoxOfTheLogWhenTheChainsCannotBeRead(t *test
 		t.Error("the seal of epoch 1 is not sealed to the box the log holds")
 	}
 	env.wantOldBoxesReported(t)
-	if count := utf8.RuneCountInString(env.health.items[oldBoxesKey].Detail); count != health.MaxDetailLength {
-		t.Errorf("the detail has %d characters, want the long cause cut to %d", count, health.MaxDetailLength)
-	}
 }
 
 func TestRemoveReader_SealsToTheBoxOfTheLogWithNoWarningForAReaderTheServerOmits(t *testing.T) {

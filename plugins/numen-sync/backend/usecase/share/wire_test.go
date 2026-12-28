@@ -1,6 +1,8 @@
 package share
 
 import (
+	"context"
+
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
@@ -32,7 +34,13 @@ func (s unitSources) wire() Deps {
 func newReadShares(s unitSources) *readshares.ReadShares { return readshares.NewReadShares(s.Read) }
 
 func newRotation(s unitSources) *sharelog.Rotation {
-	return sharelog.NewRotation(s.Read.Random, syncformat.New(), s.ReaderChains, s.Health)
+	return sharelog.NewRotation(s.Read.Random, syncformat.New(), s.ReaderChains, s.Health, describe)
+}
+
+const describedKey = "error.described"
+
+func describe(context.Context, error) (detail string, params map[string]string) {
+	return describedKey, nil
 }
 
 func newWriter(s unitSources) *sharelog.Writer {

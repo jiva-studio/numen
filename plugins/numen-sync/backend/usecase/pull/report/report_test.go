@@ -16,6 +16,8 @@ import (
 // heldLimit is the most changes a pull holds in one list.
 const heldLimit = 100_000
 
+func ignore(string, error) {}
+
 type spyHealth struct {
 	reported map[string]health.Item
 	cleared  []string
@@ -57,7 +59,7 @@ func TestCheckUnsavedRoom_FailsWhenTheListIsAtTheLimit(t *testing.T) {
 }
 
 func TestAddJumpAndAddUnsaved_KeepAFileOnce(t *testing.T) {
-	r := New(&spyHealth{reported: map[string]health.Item{}, cleared: nil}, "v1")
+	r := New(&spyHealth{reported: map[string]health.Item{}, cleared: nil}, "v1", ignore)
 	for range 2 {
 		if err := r.AddJump("a.md"); err != nil {
 			t.Fatal(err)
@@ -71,7 +73,7 @@ func TestAddJumpAndAddUnsaved_KeepAFileOnce(t *testing.T) {
 
 func TestReportRollbacks_ClearsWithoutRollbacksAndShowsTheFirst(t *testing.T) {
 	spy := &spyHealth{reported: map[string]health.Item{}, cleared: nil}
-	r := New(spy, "v1")
+	r := New(spy, "v1", ignore)
 	if err := r.ReportRollbacks(t.Context()); err != nil {
 		t.Fatalf("ReportRollbacks(empty) err = %v", err)
 	}
@@ -95,8 +97,8 @@ func TestReportRollbacks_ClearsWithoutRollbacksAndShowsTheFirst(t *testing.T) {
 func TestTheHealthItemsOfAPullAreValid(t *testing.T) {
 	long := strings.Repeat("Грядки/", 100) + "a.md"
 	spy := &spyHealth{reported: map[string]health.Item{}, cleared: nil}
-	r := New(spy, "01M7WEFFR86SKR8EG3SV5HF4XS")
-	if err := errors.Join(r.AddFailure(errors.New(long)), r.AddRollback(long), r.AddJump(long)); err != nil {
+	r := New(spy, "01M7WEFFR86SKR8EG3SV5HF4XS", ignore)
+	if err := errors.Join(r.AddFailure(long, note.ErrNoBlob), r.AddRollback(long), r.AddJump(long)); err != nil {
 		t.Fatal(err)
 	}
 	r.AddUnsaved(long)

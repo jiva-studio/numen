@@ -57,7 +57,7 @@ type Report interface {
 	AddJump(name string) error
 	CheckUnsavedRoom() error
 	AddUnsaved(path string)
-	AddFailure(err error) error
+	AddFailure(path string, cause error) error
 }
 
 // Parts are the pieces of one pull a page is applied with.
@@ -75,6 +75,16 @@ type Parts struct {
 	Clock    ports.Clock
 	Vault    domain.VaultID
 }
+
+// downloadError is a file whose blob is missing or damaged on the server.
+type downloadError struct {
+	path string
+	err  error
+}
+
+func (e *downloadError) Error() string { return "download " + e.path + ": " + e.err.Error() }
+
+func (e *downloadError) Unwrap() error { return e.err }
 
 // Applier applies the pages of one pull.
 type Applier struct {
@@ -108,10 +118,11 @@ func (a *Applier) ApplyPage(ctx context.Context, page []*note.StoredRevision) er
 			a.skipFile(stored, refusal)
 			continue
 		}
-		if !note.IsBlobFailure(err) {
+		failed, isFailed := errors.AsType[*downloadError](err)
+		if !isFailed {
 			return err
 		}
-		if err := a.parts.Report.AddFailure(err); err != nil {
+		if err := a.parts.Report.AddFailure(failed.path, failed); err != nil {
 			return err
 		}
 		a.parts.Progress.Hold(stored.Seq)
@@ -145,7 +156,7 @@ func (a *Applier) apply(ctx context.Context, stored *note.StoredRevision) error 
 	}
 	if err := a.parts.Content.Apply(ctx, stored, meta, record, isKnown); err != nil {
 		if note.IsBlobFailure(err) {
-			return fmt.Errorf("download %s: %w", meta.Path, err)
+			return &downloadError{path: meta.Path, err: err}
 		}
 		return err
 	}

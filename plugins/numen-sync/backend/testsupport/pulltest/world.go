@@ -64,6 +64,7 @@ type World struct {
 	Records  *transfer.Table
 	Progress *restore.Progress
 	Report   *report.Report
+	Warned   []error
 	Retries  apply.Waits
 	Verifier *verify.Verifier
 	Detector *rollback.Detector
@@ -106,7 +107,7 @@ func NewWorld(t *testing.T) *World {
 		Remote:    remote, VaultKey: key,
 		Input:     ports.PullInput{VaultID: Vault, IsAuthor: func([]byte) bool { return true }, Shares: nil},
 		LazyHeavy: false, Link: &link,
-		Local: nil, Records: nil, Progress: nil, Report: nil, Retries: apply.NewRetries(nil), Verifier: nil, Detector: nil, Removals: nil,
+		Local: nil, Records: nil, Progress: nil, Report: nil, Warned: nil, Retries: apply.NewRetries(nil), Verifier: nil, Detector: nil, Removals: nil,
 	}
 	w.Build()
 	return w
@@ -125,7 +126,7 @@ func (w *World) BuildOver(link *vaultlink.Link, records *transfer.Table, progres
 	w.Verifier = verify.New(w.Format, syncformat.New(), w.Remote, keys, w.Input)
 	w.Detector = rollback.New(w.Link, w.State.Unrestored)
 	w.Local = local.New(local.Source{Vaults: w.Host, IsLazyHeavy: w.LazyHeavy}, Vault)
-	w.Report = report.New(w.Health, Vault)
+	w.Report = report.New(w.Health, Vault, func(_ string, err error) { w.Warned = append(w.Warned, err) })
 	w.Removals = removal.New(w.Guard, w.Clock, Vault, w.Link, w.Local, w.Records)
 }
 

@@ -21,7 +21,6 @@ const (
 	publishFailedKey = "chain-publish-failed"
 	// publishFailedText names what failed and not that the plugin cannot sync: the vaults sync on their own.
 	publishFailedText = "health.chainNotSaved"
-	maxDetail         = 500
 )
 
 // Courier is one courier of the chain; it returns whether it changed a chain.
@@ -36,16 +35,17 @@ type Stale interface {
 
 // Deps are what the loop needs: Publish gives the server the chain the core wants it to hold, and Adopt gives the core the chain
 // of the server. Hinted receives when this device has a new identity, which ends the wait of the loop and adopts at once; it
-// may be nil.
+// may be nil. Describe logs why a publish failed and returns the key of the sentence about it.
 type Deps struct {
-	Publish Courier
-	Stale   Stale
-	Adopt   Courier
-	Clock   ports.Clock
-	Jitter  ports.Jitter
-	SignIns ports.SignIns
-	Health  ports.Health
-	Hinted  <-chan struct{}
+	Publish  Courier
+	Stale    Stale
+	Adopt    Courier
+	Clock    ports.Clock
+	Jitter   ports.Jitter
+	SignIns  ports.SignIns
+	Health   ports.Health
+	Describe func(ctx context.Context, err error) string
+	Hinted   <-chan struct{}
 }
 
 // Loop runs the two couriers of the chain until its context ends.
@@ -171,7 +171,7 @@ func (u *Loop) reportPublish(ctx context.Context, published error) {
 		}
 		return
 	}
-	item := health.Item{Key: publishFailedKey, Severity: health.Warning, Text: publishFailedText, Detail: session.TruncateText(published.Error(), maxDetail)}
+	item := health.Item{Key: publishFailedKey, Severity: health.Warning, Text: publishFailedText, Detail: u.deps.Describe(ctx, published)}
 	if u.deps.Health.Report(ctx, item) == nil {
 		u.health = healthRaised
 	}

@@ -66,7 +66,7 @@ func (r *runtime) getBackend() (*Backend, error) {
 }
 
 func (r *runtime) start(ctx context.Context, address string) map[string]func(context.Context) error {
-	backend, flows := newWork(r.parts, address)
+	backend, flows := newWork(r.parts, address, r.failures)
 	r.backend.Set(backend)
 	go func() {
 		<-ctx.Done()

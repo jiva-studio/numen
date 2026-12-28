@@ -17,7 +17,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/subscription"
 )
 
-// Shares are the stores, servers and sources the parts of sharing read and write through.
+// Shares are the stores, servers and sources the parts of sharing read and write through. Describe says why the keys of the
+// readers were not checked.
 type Shares struct {
 	Read           readshares.Deps
 	ReaderChains   ports.ReaderChains
@@ -27,6 +28,7 @@ type Shares struct {
 	Metas          ports.Metas
 	Entries        ports.ShareEntries
 	Health         ports.Health
+	Describe       sharelog.Describe
 	Clock          ports.Clock
 	Locker         ports.VaultLocker
 }
@@ -36,7 +38,7 @@ type Shares struct {
 func (sources Shares) NewShareDeps() share.Deps {
 	read := sources.Read
 	reader := readshares.NewReadShares(read)
-	rotation := sharelog.NewRotation(read.Random, sources.Entries, sources.ReaderChains, sources.Health)
+	rotation := sharelog.NewRotation(read.Random, sources.Entries, sources.ReaderChains, sources.Health, sources.Describe)
 	writer := sharelog.NewWriter(sharelog.Deps{
 		Reader: reader, Rotation: rotation, Shares: read.Shares, Format: read.ShareFormat, Crypto: read.Crypto, Entries: sources.Entries, Identity: read.Identity, Links: read.Links,
 		Clock: sources.Clock, Random: read.Random,

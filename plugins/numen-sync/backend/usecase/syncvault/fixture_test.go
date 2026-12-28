@@ -44,6 +44,7 @@ type passFixture struct {
 	progress   *syncvaulttest.Progress
 	health     *syncvaulttest.Health
 	clock      *syncvaulttest.Clock
+	warned     []error
 	epochs     *syncvaulttest.Epochs
 	transfers  *syncvaulttest.HostTransfers
 	vaultKey   *syncvaulttest.VaultKey
@@ -85,6 +86,7 @@ func (f *passFixture) newSyncVault() *SyncVault {
 			State: f.state, Crypto: &syncvaulttest.Crypto{}, Host: &syncvaulttest.Host{Files: files, Transfers: f.transfers}, Clock: f.clock,
 			Changes: changes.NewReadChanges(changes.Deps{State: f.state, Scan: f.scan, Detect: f.detect}),
 			Guard:   &syncvaulttest.Guard{Verdict: transfer.Go}, Move: &syncvaulttest.Move{}, Remove: &syncvaulttest.Remove{}, Commit: f.commit, Keys: keys,
+			Warn: func(_ string, err error) { f.warned = append(f.warned, err) },
 		}),
 		Pull: f.pull, Reports: reports,
 	}

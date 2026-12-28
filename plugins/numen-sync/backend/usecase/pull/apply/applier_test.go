@@ -4,7 +4,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -59,8 +58,11 @@ func TestApplyPage_DefersMissingAndDamagedBlobs(t *testing.T) {
 		t.Fatal(err)
 	}
 	item := w.Health.Reported[healthkey.Create(report.KeyDownloadFailed, string(pulltest.Vault))]
-	if !strings.Contains(item.Detail, "missing.md") || !strings.Contains(item.Detail, "corrupt.md") {
+	if item.Detail != "missing.md, corrupt.md" {
 		t.Fatalf("item = %+v, want both files named", item)
+	}
+	if len(w.Warned) != 2 || !errors.Is(w.Warned[0], note.ErrNoBlob) || !errors.Is(w.Warned[1], note.ErrCorruptBlob) {
+		t.Errorf("logged %v, want why each file was not downloaded", w.Warned)
 	}
 	if at, isHeld := pulltest.GetHold(w.Progress); !isHeld || at != 7 {
 		t.Errorf("hold = (%d, %v), want (7, true)", at, isHeld)
@@ -70,7 +72,7 @@ func TestApplyPage_DefersMissingAndDamagedBlobs(t *testing.T) {
 func TestApplyPage_FailsWhenTheFailuresAreAtTheLimit(t *testing.T) {
 	w := pulltest.NewWorld(t)
 	for range 100_000 {
-		if err := w.Report.AddFailure(note.ErrNoBlob); err != nil {
+		if err := w.Report.AddFailure("missing.md", note.ErrNoBlob); err != nil {
 			t.Fatal(err)
 		}
 	}
