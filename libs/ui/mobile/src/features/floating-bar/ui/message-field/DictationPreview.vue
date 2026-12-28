@@ -1,20 +1,35 @@
 <script setup lang="ts">
-/** The words a dictation has heard, drawn over the message field: new ones appear letter by letter. */
+/**
+ * The words a dictation has heard, drawn over the message field: new ones appear letter by letter. `lastId` is the id
+ * of the letter or the word whose animation ends last. `grow` gives the height of the lines that have begun to
+ * appear, or nothing once all have.
+ */
+import { useTemplateRef } from 'vue'
+import { browserTimer } from '@/shared/api/timer'
 import { DICTATION_PACE } from '../../lib/letters'
 import type { PreviewPart } from '../../lib/preview'
+import { useTypedLines } from '../../model/useTypedLines'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
   parts: readonly PreviewPart[]
-  /** The id of the letter or the word whose animation ends last. */
   lastId: number
   scrollTop: number
+  isWide: boolean
 }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ settled: [] }>()
+const emit = defineEmits<{ settled: []; grow: [height: number | undefined] }>()
 
 /* ---------------------------------- State ---------------------------------- */
+const line = useTemplateRef<HTMLElement>('line')
+useTypedLines(line, {
+  getParts: () => props.parts,
+  isWide: () => props.isWide,
+  timer: browserTimer,
+  grow: (height) => emit('grow', height),
+})
+
 const letterFade = `${DICTATION_PACE.letterFade}ms`
 const revisionFade = `${DICTATION_PACE.revisionFade}ms`
 
@@ -26,7 +41,11 @@ function onAnimationEnd(id: number): void {
 
 <template>
   <span class="dictation-preview" aria-hidden="true">
-    <span class="dictation-preview__line" :style="{ transform: `translateY(${-scrollTop}px)` }">
+    <span
+      ref="line"
+      class="dictation-preview__line"
+      :style="{ transform: `translateY(${-scrollTop}px)` }"
+    >
       <span
         v-for="part in parts"
         :key="part.key"

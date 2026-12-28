@@ -1,7 +1,7 @@
 import { ref, shallowRef, watch, type Ref } from 'vue'
 import { getMonotonicNow } from '@numen/ui'
 import { getPreviewParts, type PreviewPart } from '../lib/preview'
-import { createTypedWords, getLastAnimation, typeText, type TypedWord } from '../lib/typing'
+import { createTypedWords, getLastAnimation, updateWords, type TypedWord } from '../lib/typing'
 
 /** What is drawn over the field, and the id of the letter or the word whose animation ends last. */
 interface DraftPreview {
@@ -44,7 +44,7 @@ export function useDictationPreview(
     const { start } = recognition
     const now = getNow()
     const drawn = preview.value ? words : createTypedWords(previous.slice(start), createId)
-    words = typeText(drawn, draft.slice(start), { now, createId })
+    words = updateWords(drawn, draft.slice(start), { now, createId })
     const last = getLastAnimation(words, now)
     preview.value = last
       ? { parts: getPreviewParts(draft.slice(0, start), words), lastId: last.id }

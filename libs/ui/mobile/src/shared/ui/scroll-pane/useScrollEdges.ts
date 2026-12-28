@@ -7,7 +7,7 @@ export interface ScrollEdges {
 }
 
 /**
- * Tells whether content lies above and below what a scrolled area shows, for the `scroll-fade-numen` utility. It
+ * Returns whether content lies above and below what a scrolled area shows, for the `scroll-fade-numen` utility. It
  * follows the size of the area and of its content; the caller calls `updateEdges` on a scroll.
  */
 export function useScrollEdges(

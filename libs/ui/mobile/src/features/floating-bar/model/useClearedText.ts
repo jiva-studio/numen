@@ -1,11 +1,12 @@
 import { shallowRef } from 'vue'
 import type { ScrollEdges } from '@/shared/ui/scroll-pane'
 
-/** A text as it stands in the box of its field, in pixels. */
+/** A text and its place in the box of its field, in pixels. */
 export interface TextLook {
   readonly text: string
   readonly scrollTop: number
   readonly edges: ScrollEdges
+  readonly isOverRow: boolean
   readonly place: {
     readonly left: number
     readonly top: number

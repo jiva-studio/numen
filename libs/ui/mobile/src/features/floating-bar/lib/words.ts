@@ -59,7 +59,6 @@ function findCommonWords(previous: readonly string[], next: readonly string[]): 
   ]
 }
 
-/** The pairs of the longest common subsequence. */
 function findLongestCommonWords(previous: readonly string[], next: readonly string[]): WordPair[] {
   const lengths: number[][] = []
   const getLength = (one: number, other: number) => lengths[one]?.[other] ?? 0

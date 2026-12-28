@@ -91,12 +91,12 @@ describe('an open field', () => {
   it('follows the finger, and goes back when the touch is taken away', async () => {
     const { field } = createMessageField({ open: true, modelValue: 'peas' })
     const text = field.get('textarea')
-    const getClosing = () => field.element.style.getPropertyValue('--closing')
+    const getProgress = () => field.element.style.getPropertyValue('--closing')
     await text.trigger('pointerdown', { clientY: 100, pointerType: 'touch' })
     await text.trigger('pointermove', { clientY: 118 })
-    expect(Number(getClosing())).toBeCloseTo(0.25)
+    expect(Number(getProgress())).toBeCloseTo(0.25)
     await text.trigger('pointercancel')
-    expect(getClosing()).toBe('')
+    expect(getProgress()).toBe('')
     expect(field.emitted('update:open')).toBeUndefined()
   })
 

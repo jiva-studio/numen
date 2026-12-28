@@ -10,11 +10,13 @@ import { t } from '@/shared/lib/t'
 const SHELL = 'app'
 const MICROPHONE_DENIED = 'microphone-denied'
 
-/** The current recognition of one stretch of speech. */
+/**
+ * The current recognition of one stretch of speech. `openText` is heard after a final text, and the next frame
+ * replaces it.
+ */
 export interface DictationFrame {
   readonly text: string
   readonly isFinal: boolean
-  /** The text heard after a final one, which the next frame replaces. */
   readonly openText: string
 }
 
