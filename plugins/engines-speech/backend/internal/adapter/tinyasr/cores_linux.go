@@ -27,16 +27,17 @@ func listFastCores() []int {
 	return selectFastCores(capacities)
 }
 
-func bindToFastCores() {
-	var set unix.CPUSet
+// bindToFastCores binds the calling thread and returns what gives it its earlier cores back.
+func bindToFastCores() (unbind func()) {
+	var set, earlier unix.CPUSet
 	for _, core := range listFastCores() {
 		set.Set(core)
 	}
-	if set.Count() == 0 {
-		return
-	}
 	// A recognition on all cores is slower and correct, so a refusal is not an error.
-	_ = unix.SchedSetaffinity(0, &set)
+	if set.Count() == 0 || unix.SchedGetaffinity(0, &earlier) != nil || unix.SchedSetaffinity(0, &set) != nil {
+		return func() {}
+	}
+	return func() { _ = unix.SchedSetaffinity(0, &earlier) }
 }
 
 func countFastCores() int { return len(listFastCores()) }

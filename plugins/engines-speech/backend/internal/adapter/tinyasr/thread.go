@@ -11,9 +11,12 @@ type thread struct {
 func startThread() *thread {
 	t := &thread{calls: make(chan func())}
 	go func() {
-		// The thread is never unlocked, so it ends with this goroutine and its cores bind nothing else.
+		// The thread is given back, never ended: Go ends a thread with all signals blocked, and on Android a thread that
+		// called Java runs Java code while it ends, where the runtime of Java needs SIGSEGV.
 		runtime.LockOSThread()
-		bindToFastCores()
+		defer runtime.UnlockOSThread()
+		unbind := bindToFastCores()
+		defer unbind()
 		for call := range t.calls {
 			call()
 		}

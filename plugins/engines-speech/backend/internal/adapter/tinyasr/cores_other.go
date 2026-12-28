@@ -2,6 +2,6 @@
 
 package tinyasr
 
-func bindToFastCores() {}
+func bindToFastCores() (unbind func()) { return func() {} }
 
 func countFastCores() int { return 0 }
