@@ -2,11 +2,12 @@
  * The title as the trigger of a list of vaults: what the button is, how it opens and closes, and
  * what a vault reports. The list is drawn at the end of the document, so it is read off the document.
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest'
 import { nextTick } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import TitleBar from './TitleBar.vue'
 import type { VaultsState, VaultSummary } from '@numen/plugin-sdk'
+import { TITLE_BAR_WORDS } from '../lib/words'
 
 const ORCHARD: VaultSummary = { id: 'orchard', name: 'Orchard notes' }
 const VAULTS: VaultsState = {
@@ -50,6 +51,15 @@ const type = async (text: string): Promise<void> => {
   input.value = text
   input.dispatchEvent(new Event('input', { bubbles: true }))
   await nextTick()
+}
+
+const setCloudWord = (word: string): void => {
+  const words: { cloud: string } = TITLE_BAR_WORDS
+  const before = words.cloud
+  onTestFinished(() => {
+    words.cloud = before
+  })
+  words.cloud = word
 }
 
 const press = async (key: string): Promise<void> => {
@@ -277,6 +287,18 @@ describe('the cloud vaults in the list', () => {
     }
     expect(rows[0]?.querySelector('.title-bar__vault-size')).toBeNull()
     expect(rows[3]?.lastElementChild?.textContent).toBe('1.9 GB')
+  })
+
+  it('keeps the cloud icon of a row when the word of the group changes in an open list', async () => {
+    await open(mountBar(WITH_CLOUD))
+
+    setCloudWord('Облако')
+    await type('cellar')
+    await type('hare')
+
+    const rows = getOptions()
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.querySelectorAll('svg.title-bar__vault-icon')).toHaveLength(1)
   })
 
   it('shows no group when there is no cloud vault', async () => {

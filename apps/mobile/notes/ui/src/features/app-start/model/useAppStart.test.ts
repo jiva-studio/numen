@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { Code, ConnectError } from '@connectrpc/connect'
+import { formatError } from '@/shared/api/errors'
 import { useAppStart, type CoreWatch } from './useAppStart'
 import { WORDS } from '../words'
 
@@ -102,6 +103,16 @@ describe('useAppStart', () => {
     await flushPromises()
 
     expect(app.errorMessage.value).toBe('numen is still starting')
+  })
+
+  it('says the message of the core when it equals the text of a failure without a message', async () => {
+    const message = formatError(new Error())
+    const app = mountStart(async () => {
+      throw new ConnectError(message, Code.Unavailable)
+    }, KEPT)
+    await flushPromises()
+
+    expect(app.errorMessage.value).toBe(message)
   })
 
   it('keeps the started value when the app is shown again and the core has not moved', async () => {

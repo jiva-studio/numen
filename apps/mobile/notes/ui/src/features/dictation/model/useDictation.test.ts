@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { WIRE_ERROR_CODE } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { speech } from '@numen/plugin-sdk/contracts'
+import { ReportedError } from '@numen/result'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import { createMobileClients } from '@/shared/api/clients'
@@ -345,6 +346,31 @@ describe('dictating into the phone message', () => {
 
     expect(field.error.value).toBe(WORDS.microphoneDenied)
     expect(field.message.value).toBe('Buy ')
+  })
+
+  it('shows a microphone denial that arrives after the cancel', async () => {
+    const capture = createCapture()
+    capture.openAudio.mockRejectedValue({ code: 'microphone-denied' })
+    const field = createField({}, capture)
+
+    field.record('start')
+    field.record('cancel')
+    await flushPromises()
+
+    expect(field.error.value).toBe(WORDS.microphoneDenied)
+    expect(field.message.value).toBe('Buy ')
+  })
+
+  it('shows no other microphone failure after the cancel, even with the text of a denial', async () => {
+    const capture = createCapture()
+    capture.openAudio.mockRejectedValue(new ReportedError(WORDS.microphoneDenied))
+    const field = createField({}, capture)
+
+    field.record('start')
+    field.record('cancel')
+    await flushPromises()
+
+    expect(field.error.value).toBeNull()
   })
 
   it('says that dictation could not start when Numen Compute refuses the session', async () => {
