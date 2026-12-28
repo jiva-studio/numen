@@ -26,7 +26,6 @@ type files struct {
 	records ports.Records
 	clock   ports.Clock
 	sent    ports.TransferProgress
-	warn    func(message string, err error)
 }
 
 func (f *files) send(ctx context.Context, p *pass, vault transfer.Vault, records []transfer.FileRecord, changes []transfer.Change) ([]transfer.FileRecord, bool, error) {
@@ -91,17 +90,8 @@ func (f *files) sendBatch(ctx context.Context, p *pass, vault transfer.Vault, re
 	}
 	p.recordClashes(outcomes)
 	p.recordFailures(changes, outcomes, f.clock)
-	f.logRejected(outcomes)
 	p.markStaleEpoch(outcomes)
 	return p.apply(records, outcomes), hasMismatch(outcomes), nil
-}
-
-func (f *files) logRejected(outcomes []ports.CommitOutcome) {
-	for _, outcome := range outcomes {
-		if outcome.Status == transfer.StorageRejected {
-			f.warn("the storage rejected "+outcome.Path, outcome.Failure)
-		}
-	}
 }
 
 // repeat is a file whose revision the server refused because the head of the file is a removal, or is gone, with the

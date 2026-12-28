@@ -30,6 +30,16 @@ type Backend struct {
 	Backup         *backupwire.Backup
 }
 
+// chainHealth is the health of the plugin with the log of why a publish of the chain failed.
+type chainHealth struct {
+	ports.Health
+	failures *errorwire.Failures
+}
+
+func (h chainHealth) Describe(ctx context.Context, err error) string {
+	return h.failures.DescribeHealth(ctx, "publish the chain", err)
+}
+
 func newWork(p parts, address string, failures *errorwire.Failures) (*Backend, map[string]func(context.Context) error) {
 	hinted := make(chan struct{}, 1)
 	wake := func() {
@@ -64,11 +74,8 @@ func newWork(p parts, address string, failures *errorwire.Failures) (*Backend, m
 	chainDeps := chaincourier.Deps{Identity: p.identity, Core: p.core, Chain: accountSide, Revokes: accountSide, Choose: choose}
 	publish := chaincourier.NewPublish(chainDeps)
 	chain := chainloop.NewLoop(chainloop.Deps{
-		Publish: publish, Stale: publish, Adopt: chaincourier.NewAdopt(chainDeps), Clock: p.clock, Jitter: jitter.NewSystem(), SignIns: signIn, Health: p.health,
-		Describe: func(ctx context.Context, err error) string {
-			return failures.DescribeHealth(ctx, "publish the chain", err)
-		},
-		Hinted: hinted,
+		Publish: publish, Stale: publish, Adopt: chaincourier.NewAdopt(chainDeps), Clock: p.clock, Jitter: jitter.NewSystem(), SignIns: signIn,
+		Health: chainHealth{Health: p.health, failures: failures}, Hinted: hinted,
 	})
 	link := linkcourier.NewCourier(linkcourier.Deps{
 		Core: p.core, Relay: serveradapter.NewRelay(remote), Health: p.health, Clock: p.clock, Jitter: jitter.NewSystem(), Server: address,

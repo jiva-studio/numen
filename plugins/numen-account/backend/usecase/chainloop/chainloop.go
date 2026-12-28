@@ -33,19 +33,24 @@ type Stale interface {
 	GetStaleChainLength() uint32
 }
 
+// Health keeps the item of a failed publish. Describe logs why the publish failed and returns the key of the sentence about it.
+type Health interface {
+	ports.Health
+	Describe(ctx context.Context, err error) string
+}
+
 // Deps are what the loop needs: Publish gives the server the chain the core wants it to hold, and Adopt gives the core the chain
 // of the server. Hinted receives when this device has a new identity, which ends the wait of the loop and adopts at once; it
-// may be nil. Describe logs why a publish failed and returns the key of the sentence about it.
+// may be nil.
 type Deps struct {
-	Publish  Courier
-	Stale    Stale
-	Adopt    Courier
-	Clock    ports.Clock
-	Jitter   ports.Jitter
-	SignIns  ports.SignIns
-	Health   ports.Health
-	Describe func(ctx context.Context, err error) string
-	Hinted   <-chan struct{}
+	Publish Courier
+	Stale   Stale
+	Adopt   Courier
+	Clock   ports.Clock
+	Jitter  ports.Jitter
+	SignIns ports.SignIns
+	Health  Health
+	Hinted  <-chan struct{}
 }
 
 // Loop runs the two couriers of the chain until its context ends.
@@ -171,7 +176,7 @@ func (u *Loop) reportPublish(ctx context.Context, published error) {
 		}
 		return
 	}
-	item := health.Item{Key: publishFailedKey, Severity: health.Warning, Text: publishFailedText, Detail: u.deps.Describe(ctx, published)}
+	item := health.Item{Key: publishFailedKey, Severity: health.Warning, Text: publishFailedText, Detail: u.deps.Health.Describe(ctx, published)}
 	if u.deps.Health.Report(ctx, item) == nil {
 		u.health = healthRaised
 	}

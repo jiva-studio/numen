@@ -528,7 +528,7 @@ func TestLoop_BacksOffFromTheFirstIntervalWhenAFailureFollowsAGoodRound(t *testi
 		}
 		return nil
 	}}
-	loop := &Loop{rotate: rot, clock: clock, jitter: stubJitter{}, signIns: stubSignIns{}, health: &fakeHealth{}}
+	loop := &Loop{rotate: rot, clock: clock, jitter: stubJitter{}, signIns: stubSignIns{}, health: &fakeHealth{}, describe: describe}
 
 	if err := loop.Execute(t.Context()); !errors.Is(err, stopErr) {
 		t.Fatalf("Execute() = %v, want %v", err, stopErr)

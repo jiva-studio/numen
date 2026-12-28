@@ -48,12 +48,15 @@ func GetDetail(err error) (detail string, params map[string]string) {
 	return failure.Message, failure.Params
 }
 
-// DescribeHealth returns what GetDetail says about the failure of an operation, and writes the full error to the log.
-func (f *Failures) DescribeHealth(ctx context.Context, operation string, err error) (detail string, params map[string]string) {
-	if f.isNew(operation, err) {
-		slog.WarnContext(ctx, "the work of Numen Sync failed", "operation", operation, "error", err)
+// NewDescriber returns the function that says what GetDetail says about a failure of the operation, and writes the full
+// error to the log.
+func (f *Failures) NewDescriber(operation string) func(ctx context.Context, err error) (detail string, params map[string]string) {
+	return func(ctx context.Context, err error) (detail string, params map[string]string) {
+		if f.isNew(operation, err) {
+			slog.WarnContext(ctx, "the work of Numen Sync failed", "operation", operation, "error", err)
+		}
+		return GetDetail(err)
 	}
-	return GetDetail(err)
 }
 
 // GetFailure returns the failure as Describe does, and writes nothing to the log.

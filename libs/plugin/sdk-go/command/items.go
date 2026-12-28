@@ -54,7 +54,7 @@ func (s service) ListCommandItems(
 	}
 	if err != nil {
 		answer.Error = getErrorCode(err)
-		answer.Message, _ = describeFailure(req.Msg.GetCommand(), answer.Error, err)
+		answer.Message, _ = describeFailure(req.Msg.GetCommand(), answer.GetError(), err)
 		return connect.NewResponse(answer), nil
 	}
 	for _, item := range items {

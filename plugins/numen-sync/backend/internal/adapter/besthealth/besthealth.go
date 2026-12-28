@@ -46,6 +46,9 @@ func (h *Health) Clear(ctx context.Context, key string) error {
 	return nil
 }
 
+// Warn logs the technical cause of an item.
+func (h *Health) Warn(message string, err error) { h.warn(message, err) }
+
 // ClearVault clears the items at error severity raised for the vault.
 func (h *Health) ClearVault(ctx context.Context, id domain.VaultID) error {
 	h.mu.Lock()

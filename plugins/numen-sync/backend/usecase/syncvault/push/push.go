@@ -53,7 +53,6 @@ type Keys interface {
 }
 
 // Deps are what the pushes need. Sent, which counts the bytes of the files for the progress of the vault, may be nil.
-// Warn logs why the storage rejected a file.
 type Deps struct {
 	State   State
 	Crypto  ports.Crypto
@@ -66,7 +65,6 @@ type Deps struct {
 	Commit  Committer
 	Keys    Keys
 	Sent    ports.TransferProgress
-	Warn    func(message string, err error)
 }
 
 // Push sends the changes of a vault to the server.
@@ -85,7 +83,7 @@ type Push struct {
 func NewPush(deps Deps) *Push {
 	return &Push{
 		state: deps.State, crypto: deps.Crypto, changes: deps.Changes, guard: deps.Guard, move: deps.Move, remove: deps.Remove, keys: deps.Keys,
-		files: &files{commit: deps.Commit, host: deps.Host, records: deps.State, clock: deps.Clock, sent: deps.Sent, warn: deps.Warn},
+		files: &files{commit: deps.Commit, host: deps.Host, records: deps.State, clock: deps.Clock, sent: deps.Sent},
 	}
 }
 

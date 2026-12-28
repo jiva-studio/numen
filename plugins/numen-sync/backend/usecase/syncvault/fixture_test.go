@@ -85,8 +85,8 @@ func (f *passFixture) newSyncVault() *SyncVault {
 		Push: push.NewPush(push.Deps{
 			State: f.state, Crypto: &syncvaulttest.Crypto{}, Host: &syncvaulttest.Host{Files: files, Transfers: f.transfers}, Clock: f.clock,
 			Changes: changes.NewReadChanges(changes.Deps{State: f.state, Scan: f.scan, Detect: f.detect}),
-			Guard:   &syncvaulttest.Guard{Verdict: transfer.Go}, Move: &syncvaulttest.Move{}, Remove: &syncvaulttest.Remove{}, Commit: f.commit, Keys: keys,
-			Warn: func(_ string, err error) { f.warned = append(f.warned, err) },
+			Guard:   &syncvaulttest.Guard{Verdict: transfer.Go}, Move: &syncvaulttest.Move{}, Remove: &syncvaulttest.Remove{}, Keys: keys,
+			Commit: push.NewLoggedCommitter(f.commit, func(_ string, err error) { f.warned = append(f.warned, err) }),
 		}),
 		Pull: f.pull, Reports: reports,
 	}

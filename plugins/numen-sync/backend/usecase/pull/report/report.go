@@ -28,18 +28,17 @@ const (
 
 // Report is the files one pull of a vault did not apply, by reason.
 type Report struct {
-	health     ports.Health
+	health     ports.LoggedHealth
 	vault      domain.VaultID
 	rolledBack []string
 	jumped     []string
 	unsaved    []string
 	failed     []string
-	warn       func(message string, err error)
 }
 
-// New returns the report of a pull that has skipped nothing. warn logs why a file was not downloaded.
-func New(health ports.Health, vault domain.VaultID, warn func(message string, err error)) *Report {
-	return &Report{health: health, vault: vault, rolledBack: nil, jumped: nil, unsaved: nil, failed: nil, warn: warn}
+// New returns the report of a pull that has skipped nothing.
+func New(health ports.LoggedHealth, vault domain.VaultID) *Report {
+	return &Report{health: health, vault: vault, rolledBack: nil, jumped: nil, unsaved: nil, failed: nil}
 }
 
 // AddRollback adds a file whose revision is older than the head this device holds.
@@ -80,7 +79,7 @@ func (r *Report) AddFailure(path string, cause error) error {
 		return err
 	}
 	r.failed = append(r.failed, path)
-	r.warn("a file was not downloaded from the sync server", cause)
+	r.health.Warn("a file was not downloaded from the sync server", cause)
 	return nil
 }
 

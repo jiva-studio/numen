@@ -21,8 +21,7 @@ import (
 )
 
 // Passes is what the pass over a vault and its own steps work with: readying the vault, pulling and recovering before
-// anything is sent, the passes over received shares, the files a restore could not bring back, and the pushes. Warn logs
-// why the storage rejected a file.
+// anything is sent, the passes over received shares, the files a restore could not bring back, and the pushes.
 type Passes struct {
 	Locker     ports.VaultLocker
 	State      State
@@ -35,11 +34,10 @@ type Passes struct {
 	Notes      ports.NoteHost
 	Pauses     ports.Pauses
 	Epochs     ports.Epochs
-	Health     ports.Health
+	Health     ports.LoggedHealth
 	Unrestored ports.UnrestoredFiles
 	Host       ports.Host
 	Sent       ports.TransferProgress
-	Warn       func(message string, err error)
 }
 
 // NewOpen returns the step that readies a vault for a pass; register connects it again under a fresh key when the
@@ -79,8 +77,8 @@ func (g Passes) NewPush(
 	changes push.ChangesReader, guard push.Guard, move push.MoveCommitter, remove push.RemovalCommitter, files push.Committer, keys push.Keys,
 ) *push.Push {
 	return push.NewPush(push.Deps{
-		State: g.State, Crypto: g.Crypto, Host: g.Host, Clock: g.Clock, Changes: changes, Guard: guard, Move: move, Remove: remove, Commit: files, Keys: keys,
-		Sent: g.Sent, Warn: g.Warn,
+		State: g.State, Crypto: g.Crypto, Host: g.Host, Clock: g.Clock, Changes: changes, Guard: guard, Move: move, Remove: remove, Keys: keys,
+		Commit: push.NewLoggedCommitter(files, g.Health.Warn), Sent: g.Sent,
 	})
 }
 

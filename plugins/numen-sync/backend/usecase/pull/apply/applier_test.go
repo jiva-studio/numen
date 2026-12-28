@@ -61,8 +61,8 @@ func TestApplyPage_DefersMissingAndDamagedBlobs(t *testing.T) {
 	if item.Detail != "missing.md, corrupt.md" {
 		t.Fatalf("item = %+v, want both files named", item)
 	}
-	if len(w.Warned) != 2 || !errors.Is(w.Warned[0], note.ErrNoBlob) || !errors.Is(w.Warned[1], note.ErrCorruptBlob) {
-		t.Errorf("logged %v, want why each file was not downloaded", w.Warned)
+	if len(w.Health.Warned) != 2 || !errors.Is(w.Health.Warned[0], note.ErrNoBlob) || !errors.Is(w.Health.Warned[1], note.ErrCorruptBlob) {
+		t.Errorf("logged %v, want why each file was not downloaded", w.Health.Warned)
 	}
 	if at, isHeld := pulltest.GetHold(w.Progress); !isHeld || at != 7 {
 		t.Errorf("hold = (%d, %v), want (7, true)", at, isHeld)

@@ -397,9 +397,12 @@ func (f *Clock) Wait(_ context.Context, _ time.Duration) error { return nil }
 type Health struct {
 	Reported  map[string]health.Item
 	Cleared   []string
+	Warned    []error
 	ReportErr error
 	ClearErr  error
 }
+
+func (f *Health) Warn(_ string, err error) { f.Warned = append(f.Warned, err) }
 
 func (f *Health) Report(_ context.Context, item health.Item) error {
 	if f.ReportErr != nil {

@@ -153,6 +153,12 @@ type Health interface {
 	Clear(ctx context.Context, key string) error
 }
 
+// LoggedHealth is the health with the log for the technical cause of an item, which the item does not show.
+type LoggedHealth interface {
+	Health
+	Warn(message string, err error)
+}
+
 // ProcessKeeper tells the host whether to keep the backend of the plugin running.
 type ProcessKeeper interface {
 	Keep(ctx context.Context, keep bool) error

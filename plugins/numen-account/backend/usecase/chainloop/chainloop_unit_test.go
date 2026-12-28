@@ -74,8 +74,6 @@ var (
 
 const describedKey = "error.unknown"
 
-func describe(context.Context, error) string { return describedKey }
-
 type fakeCourier struct {
 	calls  int
 	failOn func(call int) error
@@ -106,6 +104,8 @@ func (f *fakeHealth) Clear(_ context.Context, key string) error {
 	return f.clearErr
 }
 
+func (*fakeHealth) Describe(context.Context, error) string { return describedKey }
+
 // fakeClock ends the loop at the wait of round stopAt; its time moves on by each wait.
 type fakeClock struct {
 	waits  []time.Duration
@@ -134,7 +134,7 @@ func TestLoop_RunsAdoptOnceAnHourWithoutAHint(t *testing.T) {
 	rounds := int(adoptInterval/publishInterval) + 1
 	clock := &fakeClock{stopAt: rounds}
 
-	err := NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe}).Execute(t.Context())
+	err := NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}}).Execute(t.Context())
 
 	if !errors.Is(err, errFakeWaitStop) {
 		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
@@ -163,7 +163,7 @@ func TestLoop_BackoffDoublesCapsAtOneMinuteAndResetsOnSuccess(t *testing.T) {
 	}}
 	clock := &fakeClock{stopAt: 9}
 
-	err := NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe}).Execute(t.Context())
+	err := NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}}).Execute(t.Context())
 
 	if !errors.Is(err, errFakeWaitStop) {
 		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
@@ -188,7 +188,7 @@ func TestLoop_JoinsWaitPublishAndAdoptErrors(t *testing.T) {
 	adopt := &fakeCourier{failOn: func(int) error { return errFakeAdopt }}
 	clock := &fakeClock{stopAt: 1}
 
-	err := NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe}).Execute(t.Context())
+	err := NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}}).Execute(t.Context())
 
 	if !errors.Is(err, errFakeWaitStop) || !errors.Is(err, errFakePublish) || !errors.Is(err, errFakeAdopt) {
 		t.Fatalf("err = %v, want joined wait, publish and adopt errors", err)
@@ -206,7 +206,7 @@ func TestLoop_BacksOffOnAdoptFailureAlone(t *testing.T) {
 	adopt := &fakeCourier{failOn: func(int) error { return errFakeAdopt }}
 	clock := &fakeClock{stopAt: 2}
 
-	err := NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe}).Execute(t.Context())
+	err := NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}}).Execute(t.Context())
 
 	if !errors.Is(err, errFakeWaitStop) {
 		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
@@ -221,7 +221,7 @@ func TestLoop_ReportPublishHealthStateMachine(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	h := &fakeHealth{clearErr: errFakeHealth}
-	loop := NewLoop(Deps{Publish: &fakeCourier{}, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: &fakeClock{stopAt: 1}, Health: h, Describe: describe})
+	loop := NewLoop(Deps{Publish: &fakeCourier{}, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: &fakeClock{stopAt: 1}, Health: h})
 
 	// First good round tries to clear; Clear fails, so the item stays unknown.
 	loop.reportPublish(ctx, nil)
@@ -287,7 +287,7 @@ func TestLoop_AdoptsTheChainAtOnceWhenTheServerNamesALongerOne(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
-		done <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe, Hinted: hinted}).Execute(ctx)
+		done <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Hinted: hinted}).Execute(ctx)
 	}()
 	<-clock.waits
 
@@ -314,7 +314,7 @@ func TestLoop_AdoptsAgainAtTheNextRoundAfterAFailedAdopt(t *testing.T) {
 	clock := &fakeClock{stopAt: 5}
 
 	err := NewLoop(Deps{
-		Publish: &fakeCourier{}, Stale: noStale{}, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe,
+		Publish: &fakeCourier{}, Stale: noStale{}, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{},
 	}).Execute(t.Context())
 	if !errors.Is(err, errFakeWaitStop) {
 		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
@@ -340,7 +340,7 @@ func TestLoop_PicksFailedWaitFromUpperHalfWithJitter(t *testing.T) {
 	clock := &fakeClock{stopAt: 4}
 	jitter := stubJitter{pick: func(limit time.Duration) time.Duration { return limit / 2 }}
 
-	err := NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: jitter, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe}).Execute(t.Context())
+	err := NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: jitter, SignIns: stubSignIns{}, Health: &fakeHealth{}}).Execute(t.Context())
 
 	if !errors.Is(err, errFakeWaitStop) {
 		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
@@ -371,7 +371,7 @@ func TestLoop_WaitsAtLeastRetryAfterFromPublishOrAdopt(t *testing.T) {
 	}}
 	clock := &fakeClock{stopAt: 3}
 
-	err := NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe}).Execute(t.Context())
+	err := NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}}).Execute(t.Context())
 
 	if !errors.Is(err, errFakeWaitStop) {
 		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
@@ -424,7 +424,7 @@ func TestLoop_StopsOnTerminalErrorUntilSignInAndResetsBackoff(t *testing.T) {
 	clock := &fakeClock{stopAt: 2}
 	done := make(chan error, 1)
 	go func() {
-		done <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: signIns, Health: &fakeHealth{}, Describe: describe}).Execute(ctx)
+		done <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: signIns, Health: &fakeHealth{}}).Execute(ctx)
 	}()
 
 	if got := <-rounds; got != 1 {
@@ -463,7 +463,7 @@ func TestLoop_UnauthenticatedAfterOwnSignInWaitsForNextSignIn(t *testing.T) {
 	}}
 	done := make(chan error, 1)
 	go func() {
-		done <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: &fakeClock{stopAt: 1}, Jitter: stubJitter{}, SignIns: signIns, Health: &fakeHealth{}, Describe: describe}).Execute(ctx)
+		done <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: &fakeClock{stopAt: 1}, Jitter: stubJitter{}, SignIns: signIns, Health: &fakeHealth{}}).Execute(ctx)
 	}()
 
 	<-rounds
@@ -523,7 +523,7 @@ func TestLoop_HintDoesNotBypassRetryAfterAndStillTriggersAdoptAfterDeadline(t *t
 	done := make(chan error, 1)
 	go func() {
 		done <- NewLoop(Deps{
-			Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe, Hinted: hinted,
+			Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Hinted: hinted,
 		}).Execute(ctx)
 	}()
 
@@ -593,7 +593,7 @@ func TestLoop_RunsNoOtherRoundWhenItsContextEndsDuringARound(t *testing.T) {
 	}}
 	clock := &fakeClock{stopAt: 3}
 
-	err := NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe}).Execute(ctx)
+	err := NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}}).Execute(ctx)
 
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("Execute() = %v, want the error of its context", err)
@@ -612,7 +612,7 @@ func TestLoop_WaitsForASignInWhenTheAdoptOfARevokedDeviceFails(t *testing.T) {
 	signIns := newWatchedSignIns()
 	ended := make(chan error, 1)
 	go func() {
-		ended <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: &fakeClock{stopAt: 1}, Jitter: stubJitter{}, SignIns: signIns, Health: &fakeHealth{}, Describe: describe}).Execute(ctx)
+		ended <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: &fakeClock{stopAt: 1}, Jitter: stubJitter{}, SignIns: signIns, Health: &fakeHealth{}}).Execute(ctx)
 	}()
 
 	select {
@@ -645,7 +645,7 @@ func TestLoop_WaitsPastTheSignInTheAdoptMadeBeforeItFailedUnauthenticated(t *tes
 	}}
 	ended := make(chan error, 1)
 	go func() {
-		ended <- NewLoop(Deps{Publish: &fakeCourier{}, Stale: noStale{}, Adopt: adopt, Clock: &fakeClock{stopAt: 1}, Jitter: stubJitter{}, SignIns: signIns, Health: &fakeHealth{}, Describe: describe}).Execute(ctx)
+		ended <- NewLoop(Deps{Publish: &fakeCourier{}, Stale: noStale{}, Adopt: adopt, Clock: &fakeClock{stopAt: 1}, Jitter: stubJitter{}, SignIns: signIns, Health: &fakeHealth{}}).Execute(ctx)
 	}()
 
 	select {
@@ -672,7 +672,7 @@ func TestLoop_BacksOffFromTheFirstIntervalWhenAFailureFollowsAGoodRound(t *testi
 	}}
 	clock := &fakeClock{stopAt: 3}
 
-	err := NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe}).Execute(t.Context())
+	err := NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}}).Execute(t.Context())
 
 	if !errors.Is(err, errFakeWaitStop) {
 		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
@@ -692,7 +692,7 @@ func TestLoop_EndsTheWaitOfAFailedRoundAtAHint(t *testing.T) {
 		clock, hinted := &blockingClock{waits: make(chan time.Duration, 4)}, make(chan struct{})
 		ended := make(chan error, 1)
 		go func() {
-			ended <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe, Hinted: hinted}).Execute(ctx)
+			ended <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Hinted: hinted}).Execute(ctx)
 		}()
 		<-clock.waits
 
@@ -719,7 +719,7 @@ func TestLoop_KeepsTheWaitOfTheShortestRetryAfterAtAHint(t *testing.T) {
 		clock, hinted := &blockingClock{waits: make(chan time.Duration, 4)}, make(chan struct{})
 		ended := make(chan error, 1)
 		go func() {
-			ended <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe, Hinted: hinted}).Execute(ctx)
+			ended <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Hinted: hinted}).Execute(ctx)
 		}()
 		<-clock.waits
 
@@ -761,7 +761,7 @@ func TestLoop_EndsWhenItsContextEndsWhileAHintEndsTheWait(t *testing.T) {
 	clock, hinted := &cancelingClock{waits: make(chan time.Duration, 4), cancel: cancel}, make(chan struct{})
 	ended := make(chan error, 1)
 	go func() {
-		ended <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe, Hinted: hinted}).Execute(ctx)
+		ended <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Hinted: hinted}).Execute(ctx)
 	}()
 	<-clock.waits
 
@@ -788,7 +788,7 @@ func TestLoop_WaitsPastTheSignInsOfBothCouriersWhenBothFailedUnauthenticated(t *
 	publish, adopt := &fakeCourier{failOn: unauthenticated}, &fakeCourier{failOn: unauthenticated}
 	ended := make(chan error, 1)
 	go func() {
-		ended <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: &fakeClock{stopAt: 1}, Jitter: stubJitter{}, SignIns: signIns, Health: &fakeHealth{}, Describe: describe}).Execute(ctx)
+		ended <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: &fakeClock{stopAt: 1}, Jitter: stubJitter{}, SignIns: signIns, Health: &fakeHealth{}}).Execute(ctx)
 	}()
 
 	select {
@@ -815,7 +815,7 @@ func TestLoop_ShowsAFailedPublishWithTheKeyOfItsReason(t *testing.T) {
 
 	err := NewLoop(Deps{
 		Publish: &fakeCourier{failOn: func(int) error { return errFakePublish }}, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: &fakeClock{stopAt: 1},
-		Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: h, Describe: describe,
+		Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: h,
 	}).Execute(t.Context())
 	if !errors.Is(err, errFakePublish) {
 		t.Fatalf("Execute = %v, want the failure of the publish", err)
@@ -851,7 +851,7 @@ func TestLoop_EndsWithTheFailureOfAWaitAHintEnded(t *testing.T) {
 	clock, hinted := &failingHintedClock{waits: make(chan time.Duration, 4), err: errFakeWaitStop}, make(chan struct{})
 	ended := make(chan error, 1)
 	go func() {
-		deps := Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe, Hinted: hinted}
+		deps := Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Hinted: hinted}
 		ended <- NewLoop(deps).Execute(t.Context())
 	}()
 	<-clock.waits
@@ -888,7 +888,7 @@ func TestLoop_EndsWhenItsContextEndsWhileAHintEndsAWaitThatReturnsNoError(t *tes
 	clock, hinted := &quietCancelingClock{waits: make(chan time.Duration, 4), cancel: cancel}, make(chan struct{})
 	ended := make(chan error, 1)
 	go func() {
-		ended <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe, Hinted: hinted}).Execute(ctx)
+		ended <- NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Hinted: hinted}).Execute(ctx)
 	}()
 	<-clock.waits
 
@@ -920,7 +920,7 @@ func TestLoop_AdoptsAtOnceWhenTheCoreNamesALongerChainOfTheServer(t *testing.T) 
 
 	err := NewLoop(Deps{
 		Publish: publish, Stale: staleAfter{publish: publish, round: 2, length: 9}, Adopt: adopt, Clock: &fakeClock{stopAt: 5},
-		Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe,
+		Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{},
 	}).Execute(t.Context())
 	if !errors.Is(err, errFakeWaitStop) {
 		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
@@ -942,7 +942,7 @@ func TestLoop_AdoptsAgainAfterEachSignIn(t *testing.T) {
 	}
 
 	err := NewLoop(Deps{
-		Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: &fakeClock{stopAt: 4}, Jitter: stubJitter{}, SignIns: signIns, Health: &fakeHealth{}, Describe: describe,
+		Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: &fakeClock{stopAt: 4}, Jitter: stubJitter{}, SignIns: signIns, Health: &fakeHealth{},
 	}).Execute(t.Context())
 	if !errors.Is(err, errFakeWaitStop) {
 		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
@@ -961,7 +961,7 @@ func TestLoop_WaitsForAnIdentityOrTheChoiceWithoutAFailure(t *testing.T) {
 		adopt := &fakeCourier{failOn: func(int) error { return missing }}
 
 		err := NewLoop(Deps{
-			Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: &fakeClock{stopAt: 3}, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: health, Describe: describe,
+			Publish: publish, Stale: noStale{}, Adopt: adopt, Clock: &fakeClock{stopAt: 3}, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: health,
 		}).Execute(t.Context())
 
 		if !errors.Is(err, errFakeWaitStop) || errors.Is(err, missing) {
@@ -979,7 +979,7 @@ func TestLoop_AdoptsAtOnceWhenTheCoreNamesALongerChainOfOneDevice(t *testing.T) 
 
 	err := NewLoop(Deps{
 		Publish: publish, Stale: staleAfter{publish: publish, round: 2, length: 1}, Adopt: adopt, Clock: &fakeClock{stopAt: 5},
-		Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe,
+		Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{},
 	}).Execute(t.Context())
 	if !errors.Is(err, errFakeWaitStop) {
 		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
@@ -1010,7 +1010,7 @@ func TestLoop_AdoptsNoMoreOnceTheCoreNamesNoLongerChain(t *testing.T) {
 
 	err := NewLoop(Deps{
 		Publish: publish, Stale: staleUntil{publish: publish, round: 3, length: 9}, Adopt: adopt, Clock: &fakeClock{stopAt: 5},
-		Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{}, Describe: describe,
+		Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: &fakeHealth{},
 	}).Execute(t.Context())
 	if !errors.Is(err, errFakeWaitStop) {
 		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)

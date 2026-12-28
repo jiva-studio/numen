@@ -64,7 +64,6 @@ type World struct {
 	Records  *transfer.Table
 	Progress *restore.Progress
 	Report   *report.Report
-	Warned   []error
 	Retries  apply.Waits
 	Verifier *verify.Verifier
 	Detector *rollback.Detector
@@ -100,14 +99,14 @@ func NewWorld(t *testing.T) *World {
 		},
 		Conflicts: &Conflicts{Inputs: nil, Outcome: ports.ConflictOutcome{Applied: nil, Copy: ""}, Err: nil},
 		Clock:     &Clock{Time: time.Date(2026, time.February, 10, 12, 0, 0, 0, time.UTC)},
-		Health:    &Health{Reported: map[string]health.Item{}, Cleared: nil, ReportErr: nil, ClearErr: nil},
+		Health:    &Health{Reported: map[string]health.Item{}, Cleared: nil, Warned: nil, ReportErr: nil, ClearErr: nil},
 		Revisions: &Revisions{Pages: nil, Errs: map[int]error{}, Since: nil, Calls: 0},
 		Guard:     &Guard{Verdict: transfer.Go, Err: nil, Inputs: nil},
 		Moves:     &Moves{Paths: nil, Err: nil, Calls: 0},
 		Remote:    remote, VaultKey: key,
 		Input:     ports.PullInput{VaultID: Vault, IsAuthor: func([]byte) bool { return true }, Shares: nil},
 		LazyHeavy: false, Link: &link,
-		Local: nil, Records: nil, Progress: nil, Report: nil, Warned: nil, Retries: apply.NewRetries(nil), Verifier: nil, Detector: nil, Removals: nil,
+		Local: nil, Records: nil, Progress: nil, Report: nil, Retries: apply.NewRetries(nil), Verifier: nil, Detector: nil, Removals: nil,
 	}
 	w.Build()
 	return w
@@ -126,7 +125,7 @@ func (w *World) BuildOver(link *vaultlink.Link, records *transfer.Table, progres
 	w.Verifier = verify.New(w.Format, syncformat.New(), w.Remote, keys, w.Input)
 	w.Detector = rollback.New(w.Link, w.State.Unrestored)
 	w.Local = local.New(local.Source{Vaults: w.Host, IsLazyHeavy: w.LazyHeavy}, Vault)
-	w.Report = report.New(w.Health, Vault, func(_ string, err error) { w.Warned = append(w.Warned, err) })
+	w.Report = report.New(w.Health, Vault)
 	w.Removals = removal.New(w.Guard, w.Clock, Vault, w.Link, w.Local, w.Records)
 }
 
