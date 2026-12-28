@@ -230,7 +230,7 @@ func (r *Recognition) release(key string) {
 
 func newTask(req Request) host.Task {
 	return host.Task{
-		ID: GetTaskID(req.Vault, req.Path), Title: "Recognizing " + path.Base(req.Path), Detail: req.Path,
+		ID: GetTaskID(req.Vault, req.Path), Title: "task.recognize", Params: map[string]string{"file": path.Base(req.Path)}, Detail: req.Path,
 		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "", IsUserStarted: req.IsUserStarted,
 	}
 }
@@ -246,17 +246,30 @@ func (r *Recognition) runRecognition(ctx context.Context, req Request, release f
 		return r.finishTask(bg, task.ID, res, err)
 	}
 	if err != nil && ctx.Err() == nil {
-		task.FailureReason = err.Error()
+		setFailure(&task, req.Path, err)
 		if reportErr := r.host.Queue.ReportTask(bg, task); reportErr != nil {
 			return res, errors.Join(err, reportErr)
 		}
 		return res, err
 	}
 	if err == nil && res.IsEmpty {
-		task.FailureReason = getEmptyReason(req.Path)
+		task.FailureReason = "error.nothingRead"
+		task.Params = map[string]string{"file": path.Base(req.Path), "path": req.Path}
 		return res, r.host.Queue.ReportTask(bg, task)
 	}
 	return r.finishTask(bg, task.ID, res, err)
+}
+
+func setFailure(task *host.Task, filePath string, err error) {
+	unavailable, isUnavailable := errors.AsType[*ports.ModelError](err)
+	if !isUnavailable {
+		task.FailureReason = err.Error()
+		return
+	}
+	task.FailureReason = "error.modelUnavailable"
+	task.Params = map[string]string{
+		"file": path.Base(filePath), "role": unavailable.Role, "model": unavailable.Model, "error": unavailable.Err.Error(),
+	}
 }
 
 func (r *Recognition) finishTask(ctx context.Context, taskID string, res Result, err error) (Result, error) {

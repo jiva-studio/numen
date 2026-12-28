@@ -259,9 +259,9 @@ func (v *ytDLP) readFile(name string) ([]byte, error) {
 func getNoCopyError(combined string) error {
 	// yt-dlp says "File is larger than max-filesize" when it skips a file whose declared size passes the limit.
 	if strings.Contains(combined, "max-filesize") {
-		return fmt.Errorf("%w: %s", fetch.ErrTooLarge, getLastLine(combined))
+		return &fetch.OutputError{Reason: fetch.ErrTooLarge, Output: getLastLine(combined)}
 	}
-	return fmt.Errorf("%w: %s", fetch.ErrNothingDownloaded, getLastLine(combined))
+	return &fetch.OutputError{Reason: fetch.ErrNothingDownloaded, Output: getLastLine(combined)}
 }
 
 // mediaTypeMP4Audio is the media type of the audio containers of MPEG-4.

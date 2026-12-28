@@ -45,8 +45,8 @@ func TestProofreadReadsTheKindsItIsGiven(t *testing.T) {
 	if _, err := s.run.Proofread(t.Context(), Request{Path: talkPath, Source: subtitle.GetID()}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.run.Proofread(t.Context(), Request{Path: scanPath, Source: scan.GetID()}); !errors.Is(err, errFormat) {
-		t.Errorf("a recognition outside the kinds: got %v, want %v", err, errFormat)
+	if _, err := s.run.Proofread(t.Context(), Request{Path: scanPath, Source: scan.GetID()}); !errors.As(err, new(*kindError)) {
+		t.Errorf("a recognition outside the kinds: got %v, want an unsupported kind", err)
 	}
 
 	if got, want := s.readPutText(t), `{"text":"a flywheel spinning\n","selector":{"t":[0,1]}}`+"\n"; got != want {

@@ -1,0 +1,8 @@
+{
+  "task.proofread": "Proofreading {file}",
+  "command.proofread": "proofread {lines} lines of {path} and corrected {corrected}",
+  "command.proofreadInPart": "proofread {lines} lines of {path} and corrected {corrected}; the model returned no reply for {batches} batches",
+  "error.noConnection": "proofreading is off: add a connection on the Connections page, then choose it in the settings of LLM Proofreading",
+  "error.noText": "{path}: the file has no text to proofread",
+  "error.unsupportedKind": "{version} is {kind} text: the plugin does not proofread this text kind"
+}

@@ -26,9 +26,11 @@ func newTranscribeCommand(transcriber *transcribe.Transcriber, open openModel) c
 			return command.Result{}, err
 		}
 		if !isStarted {
-			return command.Result{}, fmt.Errorf("%s: %w", req.Path, transcribe.ErrAlreadyTranscribing)
+			return command.Result{}, &command.FailedError{
+				Message: "error.alreadyTranscribing", Params: map[string]string{"path": req.Path}, Err: transcribe.ErrAlreadyTranscribing,
+			}
 		}
-		return command.Result{Message: "transcribing " + req.Path, OpenedPath: ""}, nil
+		return command.Result{Message: "command.transcribe", Params: map[string]string{"path": req.Path}, OpenedPath: ""}, nil
 	}
 }
 

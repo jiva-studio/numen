@@ -1,0 +1,7 @@
+{
+  "task.transcribe": "Расшифровка записи",
+  "task.waitForModels": "Ожидание моделей",
+  "task.loadModels": "Загрузка моделей",
+  "command.transcribe": "Расшифровка {path}",
+  "error.alreadyTranscribing": "{path}: запись уже расшифровывается"
+}

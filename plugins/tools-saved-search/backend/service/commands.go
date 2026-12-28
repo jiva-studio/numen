@@ -35,13 +35,25 @@ func newCreateCommand(built *parts) command.Run {
 			Query:  "",
 		})
 		if err != nil {
-			return command.Result{}, err
+			return command.Result{}, newCommandError(err)
 		}
 		if len(saved.Errors) > 0 {
-			return command.Result{}, errors.New(formatProblems(saved))
+			return command.Result{}, &command.FailedError{
+				Message: "error.invalidQuery", Params: map[string]string{"problems": formatProblems(saved)}, Err: nil,
+			}
 		}
-		return command.Result{Message: "Created " + saved.Path, OpenedPath: saved.Path}, nil
+		return command.Result{Message: "command.create", Params: map[string]string{"path": saved.Path}, OpenedPath: saved.Path}, nil
 	}
+}
+
+func newCommandError(err error) error {
+	if errors.Is(err, savedsearch.ErrEmptyTitle) {
+		return &command.FailedError{Message: "error.emptyTitle", Params: nil, Err: err}
+	}
+	if taken, isTaken := errors.AsType[*savedsearch.PathTakenError](err); isTaken {
+		return &command.FailedError{Message: "error.pathTaken", Params: map[string]string{"path": taken.Path}, Err: err}
+	}
+	return err
 }
 
 func formatProblems(saved savedsearch.SavedSearch) string {
@@ -49,5 +61,5 @@ func formatProblems(saved savedsearch.SavedSearch) string {
 	for i, problem := range saved.Errors {
 		lines[i] = fmt.Sprintf("%d:%d %s", problem.Line, problem.Column, problem.Message)
 	}
-	return "the query is not valid: " + strings.Join(lines, "; ")
+	return strings.Join(lines, "; ")
 }

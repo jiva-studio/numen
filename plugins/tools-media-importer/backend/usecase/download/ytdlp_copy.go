@@ -100,7 +100,7 @@ func (c *videoCopy) watchFileSize(ctx context.Context, folder string, stop conte
 			return
 		case <-c.clock.StartTimer(c.sizeCheckInterval):
 			if size, err := c.getLargestFileSize(folder); err == nil && size > c.maxSize {
-				stop(fmt.Errorf("%w: %d bytes", fetch.ErrTooLarge, size))
+				stop(&fetch.SizeError{Bytes: size})
 				return
 			}
 		}

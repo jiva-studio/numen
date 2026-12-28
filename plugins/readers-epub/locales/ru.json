@@ -9,5 +9,7 @@
   "contents.hide": "Скрыть содержание",
   "contents.find": "Найти в содержании",
   "contents.empty": "Содержания нет.",
-  "contents.printedPage": "Страница {label}"
+  "contents.printedPage": "Страница {label}",
+  "task.readText": "Чтение текста из {file}",
+  "command.extractText": "Извлечение текста из {file}"
 }

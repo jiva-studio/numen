@@ -84,9 +84,11 @@ func TestBothCommandsProofreadTheLiveVersion(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			want := "proofread 3 lines of books/flywheel.pdf and corrected 1; the model returned no reply for 1 batches"
-			if !reflect.DeepEqual(res, command.Result{Message: want}) {
-				t.Errorf("the command answered %+v, want the message %q", res, want)
+			want := command.Result{Message: "command.proofreadInPart", Params: map[string]string{
+				"lines": "3", "path": scanPath, "corrected": "1", "batches": "1",
+			}}
+			if !reflect.DeepEqual(res, want) {
+				t.Errorf("the command answered %+v, want %+v", res, want)
 			}
 			if text := s.readPutText(t); !strings.Contains(text, "spinnig in a vacuum.") {
 				t.Errorf("the corrected text is %s", text)
@@ -100,8 +102,9 @@ func TestTheAnswerOfACommandCountsNoBatchWhenTheModelRepliedToAll(t *testing.T) 
 
 	res, err := commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: scanPath})
 
-	if want := "proofread 3 lines of books/flywheel.pdf and corrected 0"; err != nil || res.Message != want {
-		t.Errorf("the command answered %+v (%v), want the message %q", res, err, want)
+	want := command.Result{Message: "command.proofread", Params: map[string]string{"lines": "3", "path": scanPath, "corrected": "0"}}
+	if err != nil || !reflect.DeepEqual(res, want) {
+		t.Errorf("the command answered %+v (%v), want %+v", res, err, want)
 	}
 }
 
@@ -125,8 +128,11 @@ func TestACommandWithNoConnectionFailsWithNoVersion(t *testing.T) {
 
 	res, err := commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: scanPath})
 
-	if !errors.Is(err, model.ErrNoConnection) || !reflect.DeepEqual(res, command.Result{}) {
-		t.Fatalf("got %+v and %v, want %v", res, err, model.ErrNoConnection)
+	if !errors.Is(err, proofread.ErrNoConnection) || !reflect.DeepEqual(res, command.Result{}) {
+		t.Fatalf("got %+v and %v, want %v", res, err, proofread.ErrNoConnection)
+	}
+	if failed, isFailed := errors.AsType[*command.FailedError](err); !isFailed || failed.Message != "error.noConnection" {
+		t.Errorf("got %v, want error.noConnection", err)
 	}
 	if len(s.texts.Puts) != 0 {
 		t.Errorf("the versions put are %+v, want none", s.texts.Puts)

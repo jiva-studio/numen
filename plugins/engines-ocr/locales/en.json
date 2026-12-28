@@ -1,0 +1,7 @@
+{
+  "task.recognize": "Recognizing {file}",
+  "command.recognize": "recognizing {path}",
+  "error.alreadyRecognizing": "{path}: the file is already being recognized",
+  "error.nothingRead": "{path} says nothing that could be read, and nothing was kept",
+  "error.modelUnavailable": "open the recognizer: the {role} model {model} is not available: {error}; connect to the internet and run Recognize again"
+}

@@ -43,13 +43,13 @@ func TestGetCardModelErrorNamesWhyNoCardModelWasRead(t *testing.T) {
 }
 
 func TestDescribeCreateReturnsTheReasonByCode(t *testing.T) {
-	if got := apierror.DescribeCreate(api.ErrorCodeInvalidName); got != "a note cannot be called that" {
+	if got, params := apierror.DescribeCreate(api.ErrorCodeInvalidName); got != "create.invalidName" || params != nil {
 		t.Fatalf("unexpected invalid name error: %q", got)
 	}
-	if got := apierror.DescribeCreate(api.ErrorCodeNotFound); got != "the file could not be made: not_found" {
+	if got, params := apierror.DescribeCreate(api.ErrorCodeNotFound); got != "create.failed" || params["code"] != "not_found" {
 		t.Fatalf("unexpected missing error: %q", got)
 	}
-	if got := apierror.DescribeCreate(api.ErrorCode("CUSTOM")); got != "the file could not be made: CUSTOM" {
+	if got, params := apierror.DescribeCreate(api.ErrorCode("CUSTOM")); got != "create.failed" || params["code"] != "CUSTOM" {
 		t.Fatalf("unexpected custom error: %q", got)
 	}
 }
