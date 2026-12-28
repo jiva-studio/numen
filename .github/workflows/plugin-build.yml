@@ -287,7 +287,7 @@ jobs:
                     -o "$stage/bin/${plugin_name}${exe}" ./backend
                 )
                 # A native library of the plugin goes in with its license, executable so that the macOS bundle signs it.
-                if [ -d "$plugin_dir/native" ]; then
+                if [ -d "$plugin_dir/library" ]; then
                   mkdir -p "$stage/library"
                   cp -r "$plugin_dir/library/${goos}_${goarch}" "$stage/library/"
                   find "$stage/library" -name '*.dylib' -exec chmod +x {} +
