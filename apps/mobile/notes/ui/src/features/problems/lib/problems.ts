@@ -14,7 +14,7 @@ export interface Problem {
   readonly title: string
   readonly detail: string
   readonly reason?: string
-  readonly tone: 'alarm' | 'caution'
+  readonly tone: 'alarm' | 'caution' | 'info'
   readonly section?: 'account' | 'subscription' | 'sync'
   readonly page?: 'words'
 }

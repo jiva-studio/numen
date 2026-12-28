@@ -10,6 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/link"
 )
@@ -20,7 +21,7 @@ func TestImportMakesTheLinkNoteAndNothingElse(t *testing.T) {
 	made := s.runImport(t, videoAddress)
 	s.work.Close()
 
-	if made.OpenedPath == "" || made.Message != "Created "+made.OpenedPath {
+	if made.OpenedPath == "" || made.Message != "command.create" || made.Params["path"] != made.OpenedPath {
 		t.Errorf("import answered %+v", made)
 	}
 	if reports := s.queue.ListReports(); len(reports) != 0 {
@@ -34,7 +35,7 @@ func TestImportOfAnAddressThatHasALinkNoteOpensThatNote(t *testing.T) {
 
 	again := s.runImport(t, videoAddress)
 
-	if again.OpenedPath != first.OpenedPath || again.Message != "Opened "+first.OpenedPath {
+	if again.OpenedPath != first.OpenedPath || again.Message != "command.open" || again.Params["path"] != first.OpenedPath {
 		t.Errorf("Import link again answered %+v, want the note %s opened", again, first.OpenedPath)
 	}
 }
@@ -47,12 +48,12 @@ func TestTheHandlersDownloadAndDeleteTheMediaAndTheText(t *testing.T) {
 		command, want, task string
 		copies, texts       int
 	}{
-		{"link.downloadMedia", "Downloading the media of " + path, "copy:Mills:" + path, 1, 0},
-		{"link.deleteMedia", "Deleted the media of " + path, "", 0, 0},
-		{commandCreateText, "Fetching the text of " + path, "text:Mills:" + path, 0, 1},
+		{"link.downloadMedia", "command.downloadMedia", "copy:Mills:" + path, 1, 0},
+		{"link.deleteMedia", "command.deleteMedia", "", 0, 0},
+		{commandCreateText, "command.fetchText", "text:Mills:" + path, 0, 1},
 	} {
 		answer, err := s.commands.RunCommand(t.Context(), command.Request{Command: step.command, Path: path})
-		if err != nil || !reflect.DeepEqual(answer, command.Result{Message: step.want}) {
+		if err != nil || !reflect.DeepEqual(answer, newResult(step.want, path, "")) {
 			t.Fatalf("%s answered %+v (%v), want %q", step.command, answer, err, step.want)
 		}
 		if step.task != "" {
@@ -161,8 +162,8 @@ func TestDownloadMediaWhileTheDownloadRunsAnswersThatItRuns(t *testing.T) {
 	answer, err := s.commands.RunCommand(t.Context(), request)
 	close(sites.gate)
 
-	if want := "Already downloading the media of " + request.Path; err != nil || answer.Message != want {
-		t.Errorf("%s answered %+v (%v), want %q", "link.downloadMedia", answer, err, want)
+	if want := newResult("command.mediaDownloading", request.Path, ""); err != nil || !reflect.DeepEqual(answer, want) {
+		t.Errorf("%s answered %+v (%v), want %+v", "link.downloadMedia", answer, err, want)
 	}
 	s.queue.WaitForEnd(t, "copy:Mills:"+request.Path)
 }
@@ -217,8 +218,43 @@ func TestDownloadMediaOfAStoredCopyAnswersItsSize(t *testing.T) {
 
 	answer, err := s.commands.RunCommand(t.Context(), request)
 
-	if want := "Downloaded the media of " + request.Path + " (10 bytes)"; err != nil || answer.Message != want {
-		t.Errorf("%s answered %+v (%v), want %q", "link.downloadMedia", answer, err, want)
+	if want := newDownloadedResult(request.Path, 10); err != nil || !reflect.DeepEqual(answer, want) {
+		t.Errorf("%s answered %+v (%v), want %+v", "link.downloadMedia", answer, err, want)
+	}
+}
+
+func TestTheSizeOfAStoredCopyIsInBytesBelowOneMegabyte(t *testing.T) {
+	for size, want := range map[int64]command.Result{
+		megabyte - 1: {Message: "command.mediaDownloadedBytes", Params: map[string]string{"path": "mill.md", "bytes": "1048575"}},
+		megabyte:     {Message: "command.mediaDownloadedMegabytes", Params: map[string]string{"path": "mill.md", "megabytes": "1"}},
+	} {
+		if got := newDownloadedResult("mill.md", size); !reflect.DeepEqual(got, want) {
+			t.Errorf("a copy of %d bytes answered %+v, want %+v", size, got, want)
+		}
+	}
+}
+
+func TestNewCommandErrorReturnsTheKeyAndTheParamsOfAFailure(t *testing.T) {
+	path := map[string]string{"path": "mill.md"}
+	for name, one := range map[string]struct {
+		err    error
+		key    string
+		params map[string]string
+	}{
+		"a file at the path": {
+			&link.PathTakenError{Path: "page.md", Address: "https://mill.example/"}, "error.pathTaken",
+			map[string]string{"path": "page.md", "address": "https://mill.example/"},
+		},
+		"no link note":                {link.ErrNotALink, "error.notALinkNote", path},
+		"a link note with no address": {errors.Join(link.ErrNotALink, address.ErrNotAURL), "error.invalidLinkAddress", path},
+		"no address":                  {address.ErrNotAURL, "error.notAnAddress", nil},
+		"a fetch that runs":           {link.ErrBeingFetched, "error.beingFetched", nil},
+		"nothing to copy with":        {link.ErrNotCopyable, "error.notCopyable", nil},
+	} {
+		want := &command.FailedError{Message: one.key, Params: one.params, Err: one.err}
+		if got := newCommandError("mill.md", one.err); !reflect.DeepEqual(got, error(want)) {
+			t.Errorf("%s: got %+v, want %+v", name, got, want)
+		}
 	}
 }
 

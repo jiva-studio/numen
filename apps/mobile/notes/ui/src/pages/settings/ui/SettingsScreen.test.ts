@@ -368,7 +368,9 @@ describe('SettingsScreen with the devices of the identity', () => {
 
     await vi.waitFor(async () => {
       await flushPromises()
-      expect(screen.findAll('[data-testid="device"]')[1]?.text()).toContain('Removing')
+      const row = screen.findAll('[data-testid="device"]')[1]
+      expect(row?.find('[role="status"]').attributes('aria-label')).toBe('Removing')
+      expect(row?.text()).not.toContain('Removing')
     })
     expect(revokeDevice.mock.calls.map(([sent]) => sent.fingerprint)).toEqual([OTHER_DEVICE.fingerprint])
   })

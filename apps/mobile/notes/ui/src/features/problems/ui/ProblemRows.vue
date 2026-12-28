@@ -22,7 +22,7 @@ function onOpen(problem: Problem): void {
       :key="problem.id"
       :title="problem.title"
       :detail="problem.detail"
-      :tone="problem.tone"
+      :tone="problem.tone === 'info' ? undefined : problem.tone"
       :is-tappable="problem.section !== undefined"
       data-testid="problem"
       @open="onOpen(problem)"

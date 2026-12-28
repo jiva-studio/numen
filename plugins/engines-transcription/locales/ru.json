@@ -1,4 +1,9 @@
 {
+  "task.transcribe": "Расшифровка записи",
+  "task.waitForModels": "Ожидание моделей",
+  "task.loadModels": "Загрузка моделей",
+  "command.transcribe": "Расшифровка {path}",
+  "error.alreadyTranscribing": "{path}: запись уже расшифровывается",
   "manifest.description": "Расшифровка записей WAV, MP3, FLAC и M4A без интернета",
   "manifest.handlers.app:file.createText.title": "Расшифровать",
   "manifest.textKinds.transcript.title": "Расшифровка",

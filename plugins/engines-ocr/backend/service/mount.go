@@ -5,6 +5,7 @@ package service
 
 import (
 	"context"
+	"errors"
 
 	modelprocess "github.com/jiva-studio/numen/libs/plugin/sdk-go/process"
 
@@ -126,10 +127,17 @@ func newCommands(launcher *recognition.Launcher) (*command.Registry, error) {
 func newRecognizeCommand(launcher *recognition.Launcher) command.Run {
 	return func(ctx context.Context, req command.Request) (command.Result, error) {
 		if err := launcher.StartFile(ctx, req.Path); err != nil {
-			return command.Result{}, err
+			return command.Result{}, newCommandError(req.Path, err)
 		}
-		return command.Result{Message: "recognizing " + req.Path, OpenedPath: ""}, nil
+		return command.Result{Message: "command.recognize", Params: map[string]string{"path": req.Path}, OpenedPath: ""}, nil
 	}
+}
+
+func newCommandError(path string, err error) error {
+	if !errors.Is(err, recognition.ErrAlreadyRecognizing) {
+		return err
+	}
+	return &command.FailedError{Message: "error.alreadyRecognizing", Params: map[string]string{"path": path}, Err: err}
 }
 
 // launchRuns starts the recognitions the follower asks for through the launcher.

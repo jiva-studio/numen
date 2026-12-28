@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"maps"
 	"path"
 	"strings"
 	"sync"
@@ -230,7 +231,7 @@ func (r *Recognition) release(key string) {
 
 func newTask(req Request) host.Task {
 	return host.Task{
-		ID: GetTaskID(req.Vault, req.Path), Title: "Recognizing " + path.Base(req.Path), Detail: req.Path,
+		ID: GetTaskID(req.Vault, req.Path), Title: "task.recognize", Params: map[string]string{"file": path.Base(req.Path)}, Detail: req.Path,
 		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "", IsUserStarted: req.IsUserStarted,
 	}
 }
@@ -246,17 +247,33 @@ func (r *Recognition) runRecognition(ctx context.Context, req Request, release f
 		return r.finishTask(bg, task.ID, res, err)
 	}
 	if err != nil && ctx.Err() == nil {
-		task.FailureReason = err.Error()
+		setFailure(&task, err)
 		if reportErr := r.host.Queue.ReportTask(bg, task); reportErr != nil {
 			return res, errors.Join(err, reportErr)
 		}
 		return res, err
 	}
 	if err == nil && res.IsEmpty {
-		task.FailureReason = getEmptyReason(req.Path)
+		setFailureKey(&task, "error.nothingRead", map[string]string{"path": req.Path})
 		return res, r.host.Queue.ReportTask(bg, task)
 	}
 	return r.finishTask(bg, task.ID, res, err)
+}
+
+func setFailure(task *host.Task, err error) {
+	unavailable, isUnavailable := errors.AsType[*ports.ModelError](err)
+	if !isUnavailable {
+		task.FailureReason = err.Error()
+		return
+	}
+	setFailureKey(task, "error.modelUnavailable", map[string]string{
+		"role": unavailable.Role, "model": unavailable.Model, "error": unavailable.Err.Error(),
+	})
+}
+
+func setFailureKey(task *host.Task, key string, params map[string]string) {
+	maps.Copy(params, task.Params)
+	task.FailureReason, task.Params = key, params
 }
 
 func (r *Recognition) finishTask(ctx context.Context, taskID string, res Result, err error) (Result, error) {

@@ -29,5 +29,10 @@
   "query.format": "Format",
   "query.formatHint": "Format (Shift+Alt+F)",
   "query.startsWith": "begins with this text",
-  "query.startsWithHint": "Keeps the files with a path beginning with the given text, such as a folder name."
+  "query.startsWithHint": "Keeps the files with a path beginning with the given text, such as a folder name.",
+  "task.refresh": "Refreshing saved searches",
+  "command.create": "Created {path}",
+  "error.emptyTitle": "title is empty",
+  "error.pathTaken": "a file is at {path}; choose another title",
+  "error.invalidQuery": "the query is not valid: {problems}"
 }

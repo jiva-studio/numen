@@ -3,6 +3,8 @@ package proofread
 import (
 	"context"
 	"errors"
+	"maps"
+	"path"
 	"reflect"
 	"slices"
 	"strings"
@@ -238,18 +240,19 @@ func TestProofread_ErrorsOnUnreadableInput(t *testing.T) {
 	s.run.kinds = map[domain.TextKind]bool{kindRecognition: true}
 	article := domain.TextVersion{Path: "notes/article.url", PluginID: layerID, Key: "article", Kind: "article"}
 	s.texts.AddLiveVersion(article, []domain.TextSegment{{Text: "words"}})
+	unsupported := string(article.GetID()) + " is article text: the plugin does not proofread this text kind"
 
 	for name, req := range map[string]struct {
 		request Request
-		want    error
+		want    string
 	}{
-		"a file with no text":     {Request{Path: talkPath}, errNoText},
-		"an article":              {Request{Path: article.Path, Source: article.GetID()}, errFormat},
-		"a live version, article": {Request{Path: article.Path}, errFormat},
-		"a version not there":     {Request{Path: scanPath, Source: ocrID + "/gone"}, host.ErrNotExist},
+		"a file with no text":     {Request{Path: talkPath}, talkPath + ": the file has no text to proofread"},
+		"an article":              {Request{Path: article.Path, Source: article.GetID()}, unsupported},
+		"a live version, article": {Request{Path: article.Path}, unsupported},
+		"a version not there":     {Request{Path: scanPath, Source: ocrID + "/gone"}, ocrID + "/gone of " + scanPath + ": " + host.ErrNotExist.Error()},
 	} {
-		if _, err := s.run.Proofread(t.Context(), req.request); !errors.Is(err, req.want) || strings.HasPrefix(err.Error(), "read ") {
-			t.Errorf("%s: got %v, want %v", name, err, req.want)
+		if _, err := s.run.Proofread(t.Context(), req.request); err == nil || err.Error() != req.want {
+			t.Errorf("%s: got %v, want %s", name, err, req.want)
 		}
 	}
 }
@@ -265,7 +268,7 @@ func TestAFailureOfTheModelIsShownAsATask(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 	want := host.Task{
-		ID: "proofread::" + scanPath, Title: "Proofreading flywheel.pdf", Detail: scanPath, TotalCount: 3,
+		ID: "proofread::" + scanPath, Title: "task.proofread", Params: map[string]string{"file": "flywheel.pdf"}, Detail: scanPath, TotalCount: 3,
 		FailureReason: "the model is away", IsUserStarted: true,
 	}
 	if last := s.queue.Reports[len(s.queue.Reports)-1]; !reflect.DeepEqual(last, want) || len(s.queue.Finished) != 0 {
@@ -273,6 +276,36 @@ func TestAFailureOfTheModelIsShownAsATask(t *testing.T) {
 	}
 	if len(s.texts.Puts) != 0 || len(s.folder.Files) != 0 {
 		t.Errorf("a failed proofreading put %+v and wrote %v", s.texts.Puts, s.folder.Files)
+	}
+}
+
+func TestAFailedTaskReportsAKeyAndParams(t *testing.T) {
+	const article = "notes/article.url"
+	for name, one := range map[string]struct {
+		path, key string
+		params    map[string]string
+	}{
+		"no connection": {scanPath, "error.noConnection", map[string]string{"file": "flywheel.pdf"}},
+		"no text":       {talkPath, "error.noText", map[string]string{"file": path.Base(talkPath), "path": talkPath}},
+		"an article": {
+			article, "error.unsupportedKind", map[string]string{"file": "article.url", "version": layerID + "/article", "kind": "article"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newScene(t)
+			s.run.kinds = map[domain.TextKind]bool{kindRecognition: true}
+			s.addScan(t)
+			s.texts.AddLiveVersion(domain.TextVersion{Path: article, PluginID: layerID, Key: "article", Kind: "article"}, nil)
+			s.model.failure = ErrNoConnection
+
+			if _, err := s.run.Proofread(t.Context(), Request{Path: one.path}); err == nil {
+				t.Fatal("the proofreading succeeded")
+			}
+
+			if last := s.queue.Reports[len(s.queue.Reports)-1]; last.FailureReason != one.key || !maps.Equal(last.Params, one.params) {
+				t.Errorf("the last report is %+v, want %s of %v", last, one.key, one.params)
+			}
+		})
 	}
 }
 

@@ -1,4 +1,4 @@
-/** The notes of the devices that joined the identity since the Account page was last left, over the devices the core lists. */
+/** The devices that joined the identity and the removals of them, over the devices the core lists. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createIdentityApi } from '@/entities/identity'
 import { NEW_IDENTITY, createScriptedIdentityRpc } from '@/shared/testing/identityWire'
@@ -14,8 +14,19 @@ const PHONE = {
   isThis: true,
 }
 
-const createApi = (...others: { name: string; fingerprint: string; addedAt: string; isAddedWithWords?: boolean }[]) =>
-  createIdentityApi(createScriptedIdentityRpc({ listDevices: () => ({ devices: [PHONE, ...others] }) }))
+type Other = {
+  name: string
+  fingerprint: string
+  addedAt: string
+  isAddedWithWords?: boolean
+  removal?: number
+  removalDetail?: string
+}
+
+const createApi = (...others: Other[]) =>
+  createIdentityApi(
+    createScriptedIdentityRpc({ listDevices: () => ({ devices: [PHONE, ...others] }) }),
+  )
 
 const setNow = (now: string): void => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -35,7 +46,13 @@ describe('the note of a device that joined the identity', () => {
 
     await devices.load()
     expect(devices.joined.value).toStrictEqual([
-      'Studio iMac joined the identity 21 December. If it was not you, restore with the recovery words.',
+      {
+        id: `identity/joined/${IMAC.fingerprint}`,
+        title: 'Studio iMac joined the identity 21 December',
+        detail: 'If it was not you, restore with the recovery words.',
+        tone: 'info',
+        section: 'account',
+      },
     ])
     await devices.markSeen()
 
@@ -51,8 +68,11 @@ describe('the note of a device that joined the identity', () => {
 
     await devices.load()
 
-    expect(devices.joined.value).toStrictEqual([
-      'Studio iMac joined the identity with the recovery words 21 December. If it was not you, someone has your recovery words.',
+    expect(devices.joined.value.map(({ title, detail }) => [title, detail])).toStrictEqual([
+      [
+        'Studio iMac joined the identity with the recovery words 21 December',
+        'If it was not you, someone has your recovery words.',
+      ],
     ])
   })
 
@@ -77,4 +97,57 @@ describe('the note of a device that joined the identity', () => {
     expect(devices.rows.value).toHaveLength(2)
     expect(devices.joined.value).toStrictEqual([])
   })
+})
+
+it('leaves a dismissed device out after the next launch', async () => {
+  setNow('2026-12-21T12:00:00Z')
+  const api = createApi(IMAC)
+  const storage = createMemoryStorage()
+  const devices = useDevices(api, { reloadIdentity: () => Promise.resolve() }, storage)
+  await devices.load()
+
+  await devices.dismissJoined(`identity/joined/${IMAC.fingerprint}`)
+
+  const again = useDevices(api, { reloadIdentity: () => Promise.resolve() }, storage)
+  await again.load()
+  expect(again.joined.value).toStrictEqual([])
+})
+
+it('keeps the row of a failed removal short and reports its reason once', async () => {
+  const api = createApi({ ...IMAC, removal: 4, removalDetail: 'offline' })
+  const onFailure = vi.fn()
+  const devices = useDevices(
+    api,
+    { reloadIdentity: () => Promise.resolve(), onFailure },
+    createMemoryStorage(),
+  )
+
+  await devices.load()
+  await devices.load()
+
+  expect(devices.rows.value[1]).toMatchObject({
+    detail: 'Not removed',
+    isRemoving: false,
+    isRemovable: false,
+  })
+  expect(onFailure.mock.calls).toStrictEqual([
+    [{ title: 'Studio iMac not removed', reason: 'Offline' }],
+  ])
+})
+
+it('keeps the older device listed when a newer one is dismissed, also after the next launch', async () => {
+  setNow('2026-12-22T12:00:00Z')
+  const newer = { ...IMAC, name: 'Old tablet', fingerprint: '11AA 22BB', addedAt: '2026-12-22T09:00:00Z' }
+  const api = createApi(IMAC, newer)
+  const storage = createMemoryStorage()
+  const devices = useDevices(api, { reloadIdentity: () => Promise.resolve() }, storage)
+  await devices.load()
+
+  await devices.dismissJoined(`identity/joined/${newer.fingerprint}`)
+
+  const older = [`identity/joined/${IMAC.fingerprint}`]
+  expect(devices.joined.value.map(({ id }) => id)).toStrictEqual(older)
+  const again = useDevices(api, { reloadIdentity: () => Promise.resolve() }, storage)
+  await again.load()
+  expect(again.joined.value.map(({ id }) => id)).toStrictEqual(older)
 })

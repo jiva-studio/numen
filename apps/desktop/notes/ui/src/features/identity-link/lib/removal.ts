@@ -3,14 +3,13 @@ import { t } from '@/shared/lib/t'
 
 const TEXTS: Record<DeviceRemoval, (detail: string) => string> = {
   none: () => '',
-  pending: () => t('devices.removing'),
+  pending: () => '',
   signedOut: () => t('devices.signedOut'),
   held: () => t('devices.removalHeld'),
-  failed: (reason) =>
-    reason === '' ? t('devices.removalFailed') : t('devices.removalFailedReason', { reason }),
+  failed: () => '',
 }
 
-/** The line under a device row on its removal: empty while no removal was asked for. */
+/** The line under a device row on its removal: empty for a removal under way or failed. */
 export function getRemovalText(device: DeviceInfo): string {
   return TEXTS[device.removal](device.removalDetail)
 }

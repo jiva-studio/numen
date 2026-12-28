@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/link"
 )
@@ -20,6 +22,8 @@ const (
 
 // argumentAddress is the argument of link.import that holds the web address.
 const argumentAddress = "address"
+
+const megabyte = 1 << 20
 
 func newCommands(links useCases) (*command.Registry, error) {
 	commands := command.New()
@@ -41,12 +45,12 @@ func newImportCommand(notes *link.Notes) command.Run {
 	return func(ctx context.Context, req command.Request) (command.Result, error) {
 		found, isFound, err := notes.FindOrCreate(ctx, "", "", req.Arguments.GetString(argumentAddress))
 		if err != nil {
-			return command.Result{}, err
+			return command.Result{}, newCommandError(req.Path, err)
 		}
 		if isFound {
-			return command.Result{Message: "Opened " + found.Path, OpenedPath: found.Path}, nil
+			return newResult("command.open", found.Path, found.Path), nil
 		}
-		return command.Result{Message: "Created " + found.Path, OpenedPath: found.Path}, nil
+		return newResult("command.create", found.Path, found.Path), nil
 	}
 }
 
@@ -54,12 +58,12 @@ func newDownloadTextCommand(notes *link.Notes, texts *link.TextFetch) command.Ru
 	return func(ctx context.Context, req command.Request) (command.Result, error) {
 		found, err := notes.Read(ctx, req.Path)
 		if err != nil {
-			return command.Result{}, err
+			return command.Result{}, newCommandError(req.Path, err)
 		}
 		if err := texts.StartTextFetch(ctx, found); err != nil {
-			return command.Result{}, err
+			return command.Result{}, newCommandError(req.Path, err)
 		}
-		return command.Result{Message: "Fetching the text of " + req.Path, OpenedPath: ""}, nil
+		return newResult("command.fetchText", req.Path, ""), nil
 	}
 }
 
@@ -71,19 +75,19 @@ func newDownloadCopyCommand(notes *link.Notes, copies *link.MediaCopy) command.R
 		}
 		found, err := notes.Read(ctx, req.Path)
 		if err != nil {
-			return command.Result{}, err
+			return command.Result{}, newCommandError(req.Path, err)
 		}
 		size, isStarted, err := copies.StartMediaCopy(ctx, found, media)
 		if errors.Is(err, link.ErrBeingFetched) {
-			return command.Result{Message: "Already downloading the media of " + req.Path, OpenedPath: ""}, nil
+			return newResult("command.mediaDownloading", req.Path, ""), nil
 		}
 		if err != nil {
-			return command.Result{}, err
+			return command.Result{}, newCommandError(req.Path, err)
 		}
 		if !isStarted {
-			return command.Result{Message: fmt.Sprintf("Downloaded the media of %s (%s)", req.Path, link.GetSizeText(size)), OpenedPath: ""}, nil
+			return newDownloadedResult(req.Path, size), nil
 		}
-		return command.Result{Message: "Downloading the media of " + req.Path, OpenedPath: ""}, nil
+		return newResult("command.downloadMedia", req.Path, ""), nil
 	}
 }
 
@@ -91,13 +95,53 @@ func newDeleteCopyCommand(notes *link.Notes, copies *link.MediaCopy) command.Run
 	return func(ctx context.Context, req command.Request) (command.Result, error) {
 		found, err := notes.Read(ctx, req.Path)
 		if err != nil {
-			return command.Result{}, err
+			return command.Result{}, newCommandError(req.Path, err)
 		}
 		if err := copies.DeleteCopy(ctx, found); err != nil {
 			return command.Result{}, err
 		}
-		return command.Result{Message: "Deleted the media of " + req.Path, OpenedPath: ""}, nil
+		return newResult("command.deleteMedia", req.Path, ""), nil
 	}
+}
+
+func newResult(message, path, openedPath string) command.Result {
+	return command.Result{Message: message, Params: newPathParams(path), OpenedPath: openedPath}
+}
+
+func newPathParams(path string) map[string]string {
+	return map[string]string{"path": path}
+}
+
+func newDownloadedResult(path string, size int64) command.Result {
+	if size < megabyte {
+		result := newResult("command.mediaDownloadedBytes", path, "")
+		result.Params["bytes"] = strconv.FormatInt(size, 10)
+		return result
+	}
+	result := newResult("command.mediaDownloadedMegabytes", path, "")
+	result.Params["megabytes"] = strconv.FormatInt(size/megabyte, 10)
+	return result
+}
+
+func newCommandError(path string, err error) error {
+	taken, isTaken := errors.AsType[*link.PathTakenError](err)
+	switch {
+	case isTaken:
+		params := newPathParams(taken.Path)
+		params["address"] = string(taken.Address)
+		return &command.FailedError{Message: "error.pathTaken", Params: params, Err: err}
+	case errors.Is(err, link.ErrNotALink) && errors.Is(err, address.ErrNotAURL):
+		return &command.FailedError{Message: "error.invalidLinkAddress", Params: newPathParams(path), Err: err}
+	case errors.Is(err, link.ErrNotALink):
+		return &command.FailedError{Message: "error.notALinkNote", Params: newPathParams(path), Err: err}
+	case errors.Is(err, address.ErrNotAURL):
+		return &command.FailedError{Message: "error.notAnAddress", Params: nil, Err: err}
+	case errors.Is(err, link.ErrBeingFetched):
+		return &command.FailedError{Message: "error.beingFetched", Params: nil, Err: err}
+	case errors.Is(err, link.ErrNotCopyable):
+		return &command.FailedError{Message: "error.notCopyable", Params: nil, Err: err}
+	}
+	return err
 }
 
 func getMedia(item string) (fetch.Media, error) {

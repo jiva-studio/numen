@@ -113,7 +113,7 @@ func TestABlankScanKeepsOnlyTheReason(t *testing.T) {
 	if rec := s.readRecord(t); rec.Failure != reason || len(rec.Pages) != 0 || rec.PageCount != 2 || rec.Recipe != bookRecipe {
 		t.Errorf("the record is %+v, want the reason without pages", rec)
 	}
-	if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].FailureReason != reason {
+	if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].FailureReason != "error.nothingRead" || tasks[0].Params["path"] != book {
 		t.Errorf("the tasks are %+v, want that of the run with the reason", tasks)
 	}
 }
@@ -297,7 +297,7 @@ func TestARunKeepsItsPagesAfterEachBatchAndCountsThemOnItsTask(t *testing.T) {
 	want := make([]host.Task, 0, 10)
 	for count := range int64(10) {
 		want = append(want, host.Task{
-			ID: bookTask, Title: "Recognizing scan.pdf", Detail: book, CompletedCount: count, TotalCount: 9, IsUserStarted: true,
+			ID: bookTask, Title: "task.recognize", Params: map[string]string{"file": "scan.pdf"}, Detail: book, CompletedCount: count, TotalCount: 9, IsUserStarted: true,
 		})
 	}
 	if reports := s.queue.ListReports(); !reflect.DeepEqual(reports, want) {
@@ -345,6 +345,24 @@ func TestARunReturnsTheErrorAndShowsItOnItsTask(t *testing.T) {
 				t.Errorf("the tasks are %+v, want that of the run with the error", tasks)
 			}
 		})
+	}
+}
+
+func TestATaskThatLacksAModelNamesTheModelAndTheReason(t *testing.T) {
+	s := newScene(t)
+	s.modelErr = &ports.ModelError{Role: "layout", Model: "pp-doclayout", Err: errBoom}
+
+	_, err := s.run(t.Context(), Request{Vault: "Physics", Path: book, IsUserStarted: true})
+
+	if !errors.Is(err, errBoom) {
+		t.Errorf("the run returned %v, want %v", err, errBoom)
+	}
+	want := host.Task{
+		ID: bookTask, Title: "task.recognize", Detail: book, FailureReason: "error.modelUnavailable", IsUserStarted: true,
+		Params: map[string]string{"file": "scan.pdf", "role": "layout", "model": "pp-doclayout", "error": "boom"},
+	}
+	if tasks := s.queue.ListTasks(); !reflect.DeepEqual(tasks, []host.Task{want}) {
+		t.Errorf("the tasks are %+v, want %+v", tasks, want)
 	}
 }
 
@@ -600,7 +618,7 @@ func TestStartShowsTheTaskAndReservesTheFileUntilTheRunEnds(t *testing.T) {
 	if err != nil || !isStarted {
 		t.Fatalf("Start = %v, %v", isStarted, err)
 	}
-	want := host.Task{ID: bookTask, Title: "Recognizing scan.pdf", Detail: book, IsUserStarted: true}
+	want := host.Task{ID: bookTask, Title: "task.recognize", Params: map[string]string{"file": "scan.pdf"}, Detail: book, IsUserStarted: true}
 	if reports := s.queue.ListReports(); len(reports) == 0 || !reflect.DeepEqual(reports[0], want) {
 		t.Errorf("the tasks reported right after Start are %+v, want first %+v", reports, want)
 	}

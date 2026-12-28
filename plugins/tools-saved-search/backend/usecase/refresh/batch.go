@@ -18,7 +18,7 @@ import (
 
 const (
 	taskID    = "saved-search-refresh"
-	taskTitle = "Refreshing saved searches"
+	taskTitle = "task.refresh"
 )
 
 // ErrNotASearch is what a note gets that is not of type search.

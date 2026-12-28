@@ -227,7 +227,7 @@ func TestARunReturnsTheErrorAndShowsItOnItsTask(t *testing.T) {
 			if puts := s.space.Texts.ListPuts(); len(puts) != tc.puts {
 				t.Errorf("the versions put are %+v, want %d", puts, tc.puts)
 			}
-			want := host.Task{ID: lectureTask, Title: "Transcribing a recording", Detail: lecture, FailureReason: err.Error(), IsUserStarted: true}
+			want := host.Task{ID: lectureTask, Title: "task.transcribe", Detail: lecture, FailureReason: err.Error(), IsUserStarted: true}
 			if tasks := s.queue.ListTasks(); !reflect.DeepEqual(tasks, []host.Task{want}) {
 				t.Errorf("the tasks are %+v, want %+v", tasks, want)
 			}
@@ -263,9 +263,9 @@ func TestTheTaskCountsTheSecondsHeard(t *testing.T) {
 
 	s.transcribe(t)
 
-	loading := host.Task{ID: lectureTask, Title: "Loading the models", Detail: lecture, IsUserStarted: true}
+	loading := host.Task{ID: lectureTask, Title: "task.loadModels", Detail: lecture, IsUserStarted: true}
 	start, first, last := loading, loading, loading
-	start.Title, first.Title, last.Title = "Transcribing a recording", "Transcribing a recording", "Transcribing a recording"
+	start.Title, first.Title, last.Title = "task.transcribe", "task.transcribe", "task.transcribe"
 	first.Unit, last.Unit = host.UnitSeconds, host.UnitSeconds
 	first.TotalCount, last.TotalCount = length, length
 	last.CompletedCount = length
@@ -298,7 +298,7 @@ func TestARunWaitsForItsTurn(t *testing.T) {
 	if _, err := s.transcriber.Start(t.Context(), "Lectures", lecture); err != nil {
 		t.Fatal(err)
 	}
-	want := host.Task{ID: lectureTask, Title: "Waiting for the models", Detail: lecture, IsUserStarted: true}
+	want := host.Task{ID: lectureTask, Title: "task.waitForModels", Detail: lecture, IsUserStarted: true}
 	waitUntil(t, "the task waits for the models", func() bool { return reflect.DeepEqual(s.queue.ListTasks(), []host.Task{want}) })
 	if opened := s.model.getOpenedCount(); opened != 0 {
 		t.Errorf("the recording was opened %d times before the turn", opened)
@@ -491,7 +491,7 @@ func TestTwoCopiesOfOneRecordingShareOneRun(t *testing.T) {
 		}
 	}
 	waitUntil(t, "both copies wait", func() bool {
-		return !slices.ContainsFunc(s.queue.ListTasks(), func(task host.Task) bool { return task.Title != "Waiting for the models" })
+		return !slices.ContainsFunc(s.queue.ListTasks(), func(task host.Task) bool { return task.Title != "task.waitForModels" })
 	})
 	release()
 	s.wait()
