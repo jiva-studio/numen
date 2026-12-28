@@ -669,7 +669,7 @@ func TestStartRequeuedVault_SendsWhenForcedOrAllowed(t *testing.T) {
 func newRoundOver(f *runFixture, h round.Health) *round.Round {
 	return round.NewRound(round.Deps{
 		Pass: f.pass, Host: f.host, Links: f.links, Health: h, Warn: f.warn,
-		Describe: func(err error) string { return "desc:" + err.Error() },
+		Describe: func(err error) (string, map[string]string) { return "desc:" + err.Error(), nil },
 		Report:   func(context.Context, domain.VaultID, error) {},
 	})
 }

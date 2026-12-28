@@ -1,24 +1,22 @@
 package subscription
 
-import "errors"
+import (
+	"errors"
+	"strconv"
+)
 
 // WarningKey is the key of the health item that tells the subscription does not allow changes, or will not for long.
 const WarningKey = "subscription-needed"
 
-// EnableAccountTitle is what the action of the warning reads. The action turns on Numen Account, which sells the
-// subscription, and the window offers it only while the plugin is off.
-const EnableAccountTitle = "Enable Numen Account"
+// EnableAccountTitle is the key of what the action of the warning reads. The action turns on Numen Account, which sells
+// the subscription, and the window offers it only while the plugin is off.
+const EnableAccountTitle = "action.enableAccount"
 
 // RefusedKey is the key of the health item that tells the sync server refuses the writes of the account.
 const RefusedKey = "writes-refused"
 
 // ErrWritesRefused means the sync server refused the writes of the account: the changes stay on this device.
 var ErrWritesRefused = errors.New("the sync server refuses the writes of the account")
-
-// GetRefusedText is what the person reads when the sync server refuses the writes of the account for the reason.
-func GetRefusedText(reason string) string {
-	return "Your changes cannot be sent: " + reason + ". They stay on this device."
-}
 
 // GetRestrictedText is what the person reads when the operator restricted the account to reading: the reason code and where to write. An empty code is left out.
 func GetRestrictedText(reasonCode string) string {
@@ -33,23 +31,26 @@ func GetRestrictedDetail(reasonCode string) string {
 	return "Reason: " + reasonCode + ". Write to support@numen.md and give this reason."
 }
 
-const (
-	needsText  = "Sync needs a subscription"
-	stayText   = "Subscription ended: changes stay on this device"
-	graceHead  = "Subscription ended: changes are sent until "
-	dateLayout = "2 Jan 2006"
-)
+// GetSupportText returns the key of where the person writes about an account the operator restricted to reading, and its
+// params. An empty reason code is left out.
+func GetSupportText(reasonCode string) (text string, params map[string]string) {
+	if reasonCode == "" {
+		return "health.writeToSupport", nil
+	}
+	return "health.writeToSupportReason", map[string]string{"reason": reasonCode}
+}
 
-// GetWarningText is what the health item says in the phase of the state. An active subscription has none.
-func GetWarningText(state State) string {
+// GetWarningText returns the key of what the health item says in the phase of the state, and its params. An active
+// subscription has none.
+func GetWarningText(state State) (text string, params map[string]string) {
 	switch state.Phase {
 	case PhaseActive:
-		return ""
+		return "", nil
 	case PhaseGrace:
-		return graceHead + state.WritesEnd.Format(dateLayout)
+		return "health.subscriptionGrace", map[string]string{"until": strconv.FormatInt(state.WritesEnd.UnixMilli(), 10)}
 	case PhaseReadOnly, PhaseDeleted:
-		return stayText
+		return "health.subscriptionEnded", nil
 	case PhaseNone:
 	}
-	return needsText
+	return "health.subscriptionNeeded", nil
 }

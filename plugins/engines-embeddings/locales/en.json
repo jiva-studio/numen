@@ -1,0 +1,6 @@
+{
+  "health.noConnection": "Choose a connection in the settings of Vector Embeddings",
+  "health.noProfile": "No profile for the model \"{model}\": add a profile for it as a .json file in {folder}, or choose one of {models}",
+  "health.connectionsFailed": "Connection: every connection failed: {reasons}",
+  "health.connectionStopped": "Connection: {connection} stopped the request: {reason}"
+}

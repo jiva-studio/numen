@@ -29,8 +29,8 @@ func TestPassRun_SendsANoteOnlyAfterTheKeyOfTheShareIsRotated(t *testing.T) {
 	if len(f.commit.Inputs) != 0 {
 		t.Errorf("commits = %+v, want none before the key is rotated", f.commit.Inputs)
 	}
-	if got, want := f.health.Reported[warning], share.GetRotationPendingText([]string{"Food"}, health.MaxTextLength); got.Text != want || got.Severity != health.Warning {
-		t.Errorf("warning = %+v, want %q", got, want)
+	if got := f.health.Reported[warning]; got.Text != "health.shareKeyPending" || got.Params["folders"] != `"Food"` || got.Severity != health.Warning {
+		t.Errorf("warning = %+v, want the folder that waits for a key", got)
 	}
 
 	rotated := due

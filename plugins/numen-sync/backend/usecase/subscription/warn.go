@@ -46,7 +46,7 @@ func (u *Warn) Execute(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("read the subscription: %w", err)
 	}
-	text := domain.GetWarningText(state)
+	text, params := domain.GetWarningText(state)
 	if text == "" {
 		return u.health.Clear(ctx, domain.WarningKey)
 	}
@@ -55,5 +55,5 @@ func (u *Warn) Execute(ctx context.Context) error {
 		severity = health.Warning
 	}
 	action := health.EnablePlugin(u.accountPluginID, domain.EnableAccountTitle)
-	return u.health.Report(ctx, health.Item{Key: domain.WarningKey, Severity: severity, Text: text, Detail: "", Action: action})
+	return u.health.Report(ctx, health.Item{Key: domain.WarningKey, Severity: severity, Text: text, Detail: "", Params: params, Action: action})
 }

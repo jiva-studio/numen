@@ -1,0 +1,6 @@
+{
+  "health.monthlyLimit": "Monthly limit reached until {until, date, ::d} {until, date, ::MMMM} {until, date, ::yyyy}",
+  "health.freeUsePaused": "Free use is paused until {until, date, ::d} {until, date, ::MMMM} {until, date, ::yyyy}",
+  "task.transcribe": "Transcribing a recording",
+  "command.transcribe": "transcribing {path}"
+}

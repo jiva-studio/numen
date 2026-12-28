@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"time"
 
@@ -149,8 +148,10 @@ func (s offers) reportWaiting(ctx context.Context) {
 	first := requests[0]
 	item := health.Item{
 		Key: HealthKey, Severity: health.Warning,
-		Text:   fmt.Sprintf("%s wants to read %s", healthkey.ShortenName(first.DeviceName, maxHealthName), healthkey.ShortenName(first.Label, maxHealthName)),
-		Detail: fmt.Sprintf("Confirmation code %s. Open Numen Sync to allow or decline.", first.Code),
+		Text: "health.readRequest", Detail: "health.readRequestCode",
+		Params: map[string]string{
+			"device": healthkey.ShortenName(first.DeviceName, maxHealthName), "folder": healthkey.ShortenName(first.Label, maxHealthName), "code": first.Code,
+		},
 	}
 	if err := s.health.Report(ctx, item); err != nil {
 		return

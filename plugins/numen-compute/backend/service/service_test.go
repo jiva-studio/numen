@@ -107,7 +107,6 @@ func newWorldSignedBy(t *testing.T, httpClient *http.Client, verify signintest.V
 	host := machine{
 		identity: accountadapter.New(account.NewClient(endpoint)), clock: clock, health: health.NewClient(healthEndpoint), report: reportFault, logFailure: failures.add,
 		offers: offerfile.New(cache.GetDataDir), tools: tools.NewHostClient(toolsEndpoint),
-		location: time.FixedZone("UTC-5", -5*60*60),
 	}
 	audioHost := audiotest.NewHost(t)
 	host.audio = hostaudio.New(audioHost.NewClient(t))

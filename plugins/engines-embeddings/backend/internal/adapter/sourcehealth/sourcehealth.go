@@ -1,10 +1,11 @@
-// Package sourcehealth keeps the health item source of the plugin in the list of the host: the text it
-// reported last, so the host is called only when the text changes.
+// Package sourcehealth keeps the health item source of the plugin in the list of the host: the text and
+// the params it reported last, so the host is called only when they change.
 package sourcehealth
 
 import (
 	"context"
 	"errors"
+	"maps"
 	"sync"
 	"time"
 
@@ -35,18 +36,19 @@ type Reporter struct {
 
 	mu       sync.Mutex
 	reported string
+	params   map[string]string
 }
 
 // New returns a Reporter that reaches the host through open and writes a failed call to report.
 func New(open OpenHealth, report ReportFault) *Reporter {
-	return &Reporter{open: open, report: report, mu: sync.Mutex{}, reported: ""}
+	return &Reporter{open: open, report: report, mu: sync.Mutex{}, reported: "", params: nil}
 }
 
-// Set reports text as an error of the source, and an empty text clears the item.
-func (r *Reporter) Set(ctx context.Context, text string) {
+// Set reports text, with the values of its parameters, as an error of the source, and an empty text clears the item.
+func (r *Reporter) Set(ctx context.Context, text string, params map[string]string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if text == r.reported {
+	if text == r.reported && maps.Equal(params, r.params) {
 		return
 	}
 	client, err := r.open()
@@ -63,12 +65,12 @@ func (r *Reporter) Set(ctx context.Context, text string) {
 		err = client.Clear(ctx, key)
 	} else {
 		err = client.Report(ctx, health.Item{
-			Key: key, Severity: health.Error, Text: text, Detail: "", Action: health.OpenSettings(settingSource),
+			Key: key, Severity: health.Error, Text: text, Detail: "", Params: params, Action: health.OpenSettings(settingSource),
 		})
 	}
 	if err != nil {
 		r.report("embeddings: report the health of the source", err)
 		return
 	}
-	r.reported = text
+	r.reported, r.params = text, params
 }

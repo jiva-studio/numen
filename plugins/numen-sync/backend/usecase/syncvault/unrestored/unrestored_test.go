@@ -60,7 +60,7 @@ func TestReportUnrestoredFiles_WarnsOfTheFilesRecordedAnHourAgoOrEarlier(t *test
 
 	want := health.Item{
 		Key: getLostKey(), Severity: health.Warning,
-		Text:   "2 files could not be restored: they were not downloaded on this device and the sync server lost them",
+		Text: restore.UnrestoredText, Params: map[string]string{"count": "2"},
 		Detail: "Books/Guide.pdf, Books/Receipt.pdf", Action: nil,
 	}
 	if got, _ := f.getLostWarning(); !reflect.DeepEqual(got, want) {
@@ -105,7 +105,7 @@ func TestReportUnrestoredFiles_DropsTheFilesWhoseRecordHasANewHeadOrNoRecord(t *
 	if len(f.lost.Files) != 1 || f.lost.Files[0].Path != "Books/Receipt.pdf" {
 		t.Errorf("unrestored files = %+v, want only Books/Receipt.pdf", f.lost.Files)
 	}
-	if got, _ := f.getLostWarning(); got.Text != "1 file could not be restored: it was not downloaded on this device and the sync server lost it" || got.Detail != "Books/Receipt.pdf" {
+	if got, _ := f.getLostWarning(); got.Text != restore.UnrestoredText || got.Params["count"] != "1" || got.Detail != "Books/Receipt.pdf" {
 		t.Errorf("warning = %+v, want one file named Books/Receipt.pdf", got)
 	}
 }

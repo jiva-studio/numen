@@ -209,7 +209,7 @@ func (r *runtime) start(ctx context.Context, addresses loops.Addresses) (*Backen
 	deps, wired := r.newSyncDeps(p, serverSide, c, s, chosen, choose), r.newPassDeps(p, c, s)
 	wired.Pull.Downloads = wired.Downloads.NewDownloads()
 	pass := assembly.NewSyncVault(deps, wired)
-	rounds := round.NewRound(round.Deps{Pass: pass, Host: p.vaults, Links: s.links, Health: p.reports, Warn: deps.Subscription.NewWarn(), Describe: errorwire.GetText,
+	rounds := round.NewRound(round.Deps{Pass: pass, Host: p.vaults, Links: s.links, Health: p.reports, Warn: deps.Subscription.NewWarn(), Describe: errorwire.GetDetail,
 		Report: logging.ReportPassFailure, Contact: s.contact})
 	loop := syncvault.NewRunSync(syncvault.RunDeps{Round: rounds, Clock: p.clock, Jitter: jitter.NewSystem(), Interval: r.options.GetInterval, Wakes: r.wakes,
 		Work: wired.Changes.NewReadChanges(), Links: s.links, Stream: snapshot, SignIns: signIn.GetSignIns()})

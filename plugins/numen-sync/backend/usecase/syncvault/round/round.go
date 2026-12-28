@@ -26,7 +26,7 @@ const (
 
 	maxDetail  = 500
 	maxName    = 60
-	textFailed = "Could not sync a vault"
+	textFailed = "health.syncFailed"
 )
 
 // longestRetryAfter is the longest Retry-After of a server that limits the calls the loop honors.
@@ -54,7 +54,8 @@ type Contact interface {
 	Record(err error)
 }
 
-// Deps are what a round needs. Describe gives the detail of the warning of a failed pass, and Report logs the error
+// Deps are what a round needs. Describe gives the detail of the warning of a failed pass, as a key of the locale files
+// with its params or as a plain text, and Report logs the error
 // of a pass. Contact is optional: a round that reached the server, or found it away, records so there.
 type Deps struct {
 	Pass     Pass
@@ -62,7 +63,7 @@ type Deps struct {
 	Links    ports.Links
 	Health   Health
 	Warn     Warner
-	Describe func(err error) string
+	Describe func(err error) (detail string, params map[string]string)
 	Report   func(ctx context.Context, vault domain.VaultID, err error)
 	Contact  Contact
 }
@@ -283,7 +284,7 @@ func finishVaultFailure(ctx context.Context, r *Round, id domain.VaultID, failed
 	retryAfter := getRetryAfter(failed.err)
 	if isUnreachable(failed.err) {
 		r.warnings.record(failed.err)
-		err := r.warnings.health.Report(ctx, health.Item{Key: keyUnreachable, Text: "Could not reach the sync server", Detail: "", Action: nil, Severity: health.Warning})
+		err := r.warnings.health.Report(ctx, health.Item{Key: keyUnreachable, Text: "health.serverUnreachable", Detail: "", Action: nil, Severity: health.Warning})
 		return ports.PassOutcome{IsFailed: true, IsRefused: isRefused, IsConnected: false, RetryAfter: retryAfter, Limited: nil}, err
 	}
 	if errors.As(failed.err, new(sessiondomain.RateLimitedError)) {
@@ -303,14 +304,16 @@ func (w warnings) record(err error) {
 // warnings raises and clears the warnings of a failed round, and records whether the round reached the server.
 type warnings struct {
 	health   Health
-	describe func(err error) string
+	describe func(err error) (detail string, params map[string]string)
 	contact  Contact
 }
 
 func (w warnings) raiseFailed(ctx context.Context, vault domain.Vault, err error) error {
-	text := textFailed
+	detail, detailParams := w.describe(err)
+	text, params := textFailed, map[string]string{}
+	maps.Copy(params, detailParams)
 	if name := vault.Name; name != "" {
-		text = "Could not sync the vault «" + healthkey.TruncateText(name, maxName) + "»"
+		text, params["vault"] = "health.vaultSyncFailed", healthkey.TruncateText(name, maxName)
 	}
-	return w.health.Report(ctx, health.Item{Key: keyFailed, Text: text, Detail: healthkey.TruncateText(w.describe(err), maxDetail), Action: nil, Severity: health.Warning})
+	return w.health.Report(ctx, health.Item{Key: keyFailed, Text: text, Detail: healthkey.TruncateText(detail, maxDetail), Params: params, Action: nil, Severity: health.Warning})
 }

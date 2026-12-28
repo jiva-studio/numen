@@ -2,7 +2,6 @@ package restore
 
 import (
 	"bytes"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -10,6 +9,9 @@ import (
 
 // UnrestoredKey is the prefix of the health item of the files of a vault a recovery could not bring back.
 const UnrestoredKey = "restore-lost-files"
+
+// UnrestoredText is the key of what the warning of those files says; its param count is their number.
+const UnrestoredText = "health.unrestoredFiles"
 
 // UnrestoredWait is how long a file a recovery could not bring back goes unreported: another device that holds the
 // file sends it within that time.
@@ -48,14 +50,6 @@ func GetOverdueFiles(files []UnrestoredFile, now time.Time) []UnrestoredFile {
 		}
 	}
 	return overdue
-}
-
-// GetUnrestoredText is what the warning of the files a recovery could not bring back says.
-func GetUnrestoredText(count int) string {
-	if count == 1 {
-		return "1 file could not be restored: it was not downloaded on this device and the sync server lost it"
-	}
-	return fmt.Sprintf("%d files could not be restored: they were not downloaded on this device and the sync server lost them", count)
 }
 
 // GetUnrestoredDetail names the paths of the files in order, cut to at most limit bytes of valid UTF-8.

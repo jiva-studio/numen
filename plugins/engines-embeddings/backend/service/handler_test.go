@@ -80,18 +80,18 @@ func TestSearchChunksMapsUnavailablePlaceToUnavailable(t *testing.T) {
 	}
 }
 
-func TestGetHealthTextUppercasesAndTruncatesAt120Runes(t *testing.T) {
-	if got := getHealthText(""); got != "" {
-		t.Fatalf("getHealthText(\"\") = %q, want empty", got)
+func TestFormatHealthTextUppercasesAndTruncatesAt120Runes(t *testing.T) {
+	if got := formatHealthText(""); got != "" {
+		t.Fatalf("formatHealthText(\"\") = %q, want empty", got)
 	}
 	exact := "é" + strings.Repeat("b", 119)
 	wantExact := "É" + strings.Repeat("b", 119)
-	if got := getHealthText(exact); got != wantExact {
-		t.Fatalf("getHealthText(120 runes) = %q (len %d), want %q", got, len([]rune(got)), wantExact)
+	if got := formatHealthText(exact); got != wantExact {
+		t.Fatalf("formatHealthText(120 runes) = %q (len %d), want %q", got, len([]rune(got)), wantExact)
 	}
 	over := "é" + strings.Repeat("b", 120)
 	wantOver := "É" + strings.Repeat("b", 118) + "…"
-	if got := getHealthText(over); got != wantOver {
-		t.Fatalf("getHealthText(121 runes) = %q (len %d), want %q", got, len([]rune(got)), wantOver)
+	if got := formatHealthText(over); got != wantOver {
+		t.Fatalf("formatHealthText(121 runes) = %q (len %d), want %q", got, len([]rune(got)), wantOver)
 	}
 }

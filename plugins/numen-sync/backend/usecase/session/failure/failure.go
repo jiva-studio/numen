@@ -5,6 +5,7 @@ package failure
 import (
 	"context"
 	"errors"
+	"strconv"
 	"sync"
 	"time"
 
@@ -29,7 +30,7 @@ type Deps struct {
 	Report func(ctx context.Context, err error)
 }
 
-// concern is an item of health the plugin raises, how long it waits before it tries again, and its severity: an error
+// concern is an item of health the plugin raises, its text as a key of the locale files, how long it waits before it tries again, and its severity: an error
 // for a failure that stops the sync until the person acts, a warning for one that passes by itself.
 type concern struct {
 	key, text string
@@ -38,27 +39,27 @@ type concern struct {
 }
 
 func newServerUnreachableConcern() concern {
-	return concern{"server-unreachable", "Could not reach the sync server", retryAfterFailure, health.Warning}
+	return concern{"server-unreachable", "health.serverUnreachable", retryAfterFailure, health.Warning}
 }
 
 func newUpdateRequiredConcern() concern {
-	return concern{"update-required", "Update Numen", retryAfterFailure, health.Error}
+	return concern{"update-required", "health.updateNumen", retryAfterFailure, health.Error}
 }
 
 func newRevokedConcern() concern {
-	return concern{"device-revoked", "This device was revoked", retryAfterFailure, health.Error}
+	return concern{"device-revoked", "health.deviceRevoked", retryAfterFailure, health.Error}
 }
 
 func newSignInFailedConcern() concern {
-	return concern{"sign-in-failed", "Could not sign in", retryAfterFailure, health.Error}
+	return concern{"sign-in-failed", "health.signInFailed", retryAfterFailure, health.Error}
 }
 
 func newRateLimitedConcern() concern {
-	return concern{"rate-limited", "The sync server is busy", retryAfterFailure, health.Warning}
+	return concern{"rate-limited", "health.serverBusy", retryAfterFailure, health.Warning}
 }
 
 func newKeyStoreFailedConcern() concern {
-	return concern{"key-store-failed", "Could not read this device's identity. Check the system keychain.", retryAfterFailure, health.Error}
+	return concern{"key-store-failed", "health.keyStoreFailed", retryAfterFailure, health.Error}
 }
 
 // Failures counts the sign-ins that failed in a row and keeps the item of health of the last one. The wait after a
@@ -90,9 +91,10 @@ func (f *Failures) Record(ctx context.Context, cause error, isAdopted bool) time
 	}
 	what := getConcern(cause, isAdopted)
 	wait := f.backOff(what.retry)
+	var params map[string]string
 	if limited, isLimited := errors.AsType[domain.RateLimitedError](cause); isLimited {
 		wait = max(wait, min(limited.RetryAfter, longestRetry))
-		what.text = domain.GetBusyText(wait)
+		what.text, params = "health.serverBusyWait", map[string]string{"minutes": strconv.Itoa(domain.GetBusyMinutes(wait))}
 	}
 	if f.raised == what.key {
 		return wait
@@ -103,7 +105,7 @@ func (f *Failures) Record(ctx context.Context, cause error, isAdopted bool) time
 	}
 	reportCtx, cancel := context.WithTimeout(ctx, hostCallTimeout)
 	defer cancel()
-	if f.deps.Health.Report(reportCtx, health.Item{Key: what.key, Severity: what.severity, Text: what.text}) == nil {
+	if f.deps.Health.Report(reportCtx, health.Item{Key: what.key, Severity: what.severity, Text: what.text, Params: params}) == nil {
 		f.raised = what.key
 	}
 	return wait

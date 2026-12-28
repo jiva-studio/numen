@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"sync"
 	"testing"
@@ -414,14 +415,14 @@ func TestKeepAsksForTheIdentityAfterWaitsThatDoubleAndSignsInOnceItExists(t *tes
 
 func TestKeepWaitsAtLeastTheRetryAfterOfARateLimitedSignIn(t *testing.T) {
 	for _, tc := range []struct {
-		name       string
-		retryAfter time.Duration
-		wantWait   time.Duration
-		wantText   string
+		name        string
+		retryAfter  time.Duration
+		wantWait    time.Duration
+		wantMinutes string
 	}{
-		{"longer than the backoff", 3 * time.Minute, 3 * time.Minute, "The sync server is busy. Numen tries again in 3 minutes."},
-		{"shorter than the backoff", 10 * time.Second, retryAfterFailure, "The sync server is busy. Numen tries again in 1 minute."},
-		{"longer than the longest retry", time.Hour, longestRetry, "The sync server is busy. Numen tries again in 5 minutes."},
+		{"longer than the backoff", 3 * time.Minute, 3 * time.Minute, "3"},
+		{"shorter than the backoff", 10 * time.Second, retryAfterFailure, "1"},
+		{"longer than the longest retry", time.Hour, longestRetry, "5"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newKeepHarness()
@@ -434,8 +435,9 @@ func TestKeepWaitsAtLeastTheRetryAfterOfARateLimitedSignIn(t *testing.T) {
 			if wait != tc.wantWait {
 				t.Errorf("wait = %v, want %v", wait, tc.wantWait)
 			}
-			if len(h.health.reported) != 1 || h.health.reported[0].Key != "rate-limited" || h.health.reported[0].Text != tc.wantText {
-				t.Errorf("reported = %+v, want the rate-limited item %q", h.health.reported, tc.wantText)
+			want := []health.Item{{Key: "rate-limited", Severity: health.Warning, Text: "health.serverBusyWait", Params: map[string]string{"minutes": tc.wantMinutes}}}
+			if !reflect.DeepEqual(h.health.reported, want) {
+				t.Errorf("reported = %+v, want %+v", h.health.reported, want)
 			}
 		})
 	}

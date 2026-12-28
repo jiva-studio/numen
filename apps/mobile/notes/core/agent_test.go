@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -326,13 +327,13 @@ func expectMonthlyLimit(ctx context.Context, t *testing.T, p *phone) {
 	case items := <-watchHealth(watchCtx, t, p.core, p.port):
 		for _, item := range items {
 			if item.GetPluginId() == computePlugin {
-				texts = append(texts, item.GetKey()+": "+item.GetText())
+				texts = append(texts, item.GetKey()+": "+item.GetText()+" "+item.GetParams()["until"])
 			}
 		}
 	case <-ctx.Done():
 		t.Fatal("the health items gave no first answer")
 	}
-	want := "limit: Monthly limit reached until " + time.Unix(fakecompute.LimitEnd, 0).Local().Format("2 January 2006")
+	want := "limit: health.monthlyLimit " + strconv.FormatInt(fakecompute.LimitEnd*1000, 10)
 	if !slices.Equal(texts, []string{want}) {
 		t.Errorf("the health items of Compute are %q, want %q alone", texts, want)
 	}

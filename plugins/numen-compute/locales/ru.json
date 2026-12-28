@@ -1,0 +1,6 @@
+{
+  "health.monthlyLimit": "Месячный лимит исчерпан до {until, date, ::dMMMMyyyy}",
+  "health.freeUsePaused": "Бесплатное использование приостановлено до {until, date, ::dMMMMyyyy}",
+  "task.transcribe": "Расшифровка записи",
+  "command.transcribe": "расшифровка {path}"
+}

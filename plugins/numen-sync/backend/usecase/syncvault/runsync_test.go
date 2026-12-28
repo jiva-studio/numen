@@ -158,7 +158,7 @@ func newRunFixture() *runFixture {
 	f.uc = NewRunSync(RunDeps{
 		Round: round.NewRound(round.Deps{
 			Pass: f.pass, Host: f.host, Links: f.links, Health: f.health, Warn: f.warn,
-			Describe: func(err error) string { return "desc:" + err.Error() },
+			Describe: func(err error) (string, map[string]string) { return "desc:" + err.Error(), nil },
 			Report:   func(context.Context, domain.VaultID, error) {},
 		}),
 		Clock: f.clock, Jitter: f.jitter, Interval: func() time.Duration { return f.interval }, Wakes: f.wakes, Work: f.work, Links: f.links,

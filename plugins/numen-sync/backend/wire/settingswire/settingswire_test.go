@@ -56,8 +56,11 @@ func TestReadServerAddressReportsAnInsecureSignInServerWithItsOwnSetting(t *test
 	if len(items) != 1 {
 		t.Fatalf("health items = %v, want one", items)
 	}
-	if items[0].Text != "Numen Sync is off: the sign-in server address is not https" {
+	if items[0].Text != "health.insecureSignInServer" {
 		t.Errorf("text = %q, want the sign-in server named", items[0].Text)
+	}
+	if got := items[0].Params["address"]; got != "http://account.example.test" {
+		t.Errorf("address = %q, want the insecure one", got)
 	}
 	if items[0].Action == nil || items[0].Action.Values["setting"] != settingswire.SettingSignInServer {
 		t.Errorf("action = %+v, want the setting of the sign-in server opened", items[0].Action)
@@ -75,7 +78,7 @@ func TestReadServerAddressClearsOnlyTheItemOfItsOwnSetting(t *testing.T) {
 		t.Errorf("address = %q, want the https address", got)
 	}
 	items := host.List()
-	if len(items) != 1 || items[0].Text != "Numen Sync is off: the sync server address is not https" {
+	if len(items) != 1 || items[0].Text != "health.insecureServer" {
 		t.Errorf("health items = %v, want the item of the sync server only", items)
 	}
 }

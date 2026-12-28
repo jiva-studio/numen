@@ -27,7 +27,7 @@ const textKind domain.TextKind = "transcript"
 const (
 	// taskReportTimeout bounds each report of a task, so a host that stops answering does not hold Close.
 	taskReportTimeout = 10 * time.Second
-	taskTitle         = "Transcribing a recording"
+	taskTitle         = "task.transcribe"
 	// unknownContentType is the type sent for an audio file of a type the plugin does not list; the server reads the
 	// format from the bytes.
 	unknownContentType = "application/octet-stream"

@@ -71,7 +71,7 @@ func TestPassCommitsTheRestOfABatchAndSkipsAFileTheStorageRejected(t *testing.T)
 		t.Fatalf("upload failures = %+v, want Scan.pdf with its hash and the time", failures)
 	}
 	item, isRaised := f.health.Reported[healthkey.Create(keyRejected, "vault-1")]
-	if !isRaised || item.Text != "1 file is not synced: the cloud storage rejected it" || !strings.Contains(item.Detail, "Scan.pdf: upload a blob: the storage answered 400 InvalidRequest") {
+	if !isRaised || item.Text != "health.rejected" || item.Params["count"] != "1" || !strings.Contains(item.Detail, "Scan.pdf: upload a blob: the storage answered 400 InvalidRequest") {
 		t.Errorf("health item = %+v, want the rejected file named with the answer of the storage", item)
 	}
 

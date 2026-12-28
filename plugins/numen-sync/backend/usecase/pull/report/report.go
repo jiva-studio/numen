@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
@@ -94,7 +95,7 @@ func (r *Report) ReportFailures(ctx context.Context) error {
 		detail = strings.ToValidUTF8(detail[:health.MaxDetailLength], "")
 	}
 	return r.health.Report(ctx, health.Item{
-		Key: key, Severity: health.Error, Text: "Some files could not be downloaded from the sync server", Detail: detail, Action: nil,
+		Key: key, Severity: health.Error, Text: "health.downloadFailed", Detail: detail, Action: nil,
 	})
 }
 
@@ -104,7 +105,7 @@ func (r *Report) ReportRollbacks(ctx context.Context) error {
 		return r.health.Clear(ctx, KeyRollback)
 	}
 	return r.health.Report(ctx, health.Item{
-		Key: KeyRollback, Severity: health.Error, Text: "The sync server sent an older version of a file", Detail: healthkey.TruncateText(r.rolledBack[0], health.MaxDetailLength), Action: nil,
+		Key: KeyRollback, Severity: health.Error, Text: "health.rollback", Detail: healthkey.TruncateText(r.rolledBack[0], health.MaxDetailLength), Action: nil,
 	})
 }
 
@@ -119,7 +120,7 @@ func (r *Report) ReportJumps(ctx context.Context) error {
 		detail = strings.ToValidUTF8(detail[:health.MaxDetailLength], "")
 	}
 	return r.health.Report(ctx, health.Item{
-		Key: key, Severity: health.Error, Text: "The sync server sent a file with a version number its history does not explain, so it was not applied", Detail: detail, Action: nil,
+		Key: key, Severity: health.Error, Text: "health.versionJump", Detail: detail, Action: nil,
 	})
 }
 
@@ -130,6 +131,7 @@ func (r *Report) ReportUnsaved(ctx context.Context) error {
 		return r.health.Clear(ctx, key)
 	}
 	return r.health.Report(ctx, health.Item{
-		Key: key, Severity: health.Warning, Text: unsaved.GetText(len(r.unsaved)), Detail: unsaved.GetDetail(r.unsaved, health.MaxDetailLength), Action: nil,
+		Key: key, Severity: health.Warning, Text: unsaved.Text, Detail: unsaved.GetDetail(r.unsaved, health.MaxDetailLength),
+		Params: map[string]string{"count": strconv.Itoa(len(r.unsaved))}, Action: nil,
 	})
 }

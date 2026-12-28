@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 )
 
 var (
@@ -139,32 +138,12 @@ func (e RotationPendingError) Unwrap() error { return ErrRotationPending }
 // RotationPendingKey is the prefix of the key of the warning of the shared folders of a vault that wait for a new key.
 const RotationPendingKey = "share-rotation-pending"
 
-// GetRotationPendingText is what the warning of shared folders that wait for a new key says, in at most limit characters. Where
-// the names of all folders do not fit, it names the first, shortened, and the count of the others.
-func GetRotationPendingText(folders []string, limit int) string {
+// GetRotationPendingText returns the key of what the warning of shared folders that wait for a new key says, and its params:
+// the names of the folders, each in quotes, and their number.
+func GetRotationPendingText(folders []string) (text string, params map[string]string) {
 	quoted := make([]string, len(folders))
 	for i, folder := range folders {
 		quoted[i] = strconv.Quote(folder)
 	}
-	if len(folders) > 1 {
-		text := fmt.Sprintf("The shared folders %s need a new key before notes are sent; the next sync tries again", strings.Join(quoted, ", "))
-		if utf8.RuneCountInString(text) <= limit {
-			return text
-		}
-	}
-	first := folders[0]
-	text := formatFirstPending(first, len(folders)-1)
-	if over := utf8.RuneCountInString(text) - limit; over > 0 {
-		runes := []rune(first)
-		return formatFirstPending(string(runes[:max(len(runes)-over-1, 0)])+"…", len(folders)-1)
-	}
-	return text
-}
-
-func formatFirstPending(first string, others int) string {
-	subject := fmt.Sprintf("The shared folder %q needs", first)
-	if others > 0 {
-		subject = fmt.Sprintf("The shared folder %q and %d more need", first, others)
-	}
-	return subject + " a new key before notes are sent; the next sync tries again"
+	return "health.shareKeyPending", map[string]string{"count": strconv.Itoa(len(folders)), "folders": strings.Join(quoted, ", ")}
 }

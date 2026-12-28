@@ -250,7 +250,7 @@ func TestATaskIsStartedByAPersonOnlyWhenAPersonRequestedIt(t *testing.T) {
 	}{{lecture, true}, {neapTide, false}} {
 		tasks := s.tasks.ListTasks()
 		if len(tasks) != 2 || !reflect.DeepEqual(tasks[i], host.Task{
-			ID: "compute-transcription:Lectures:" + want.path, Title: "Transcribing a recording", Detail: want.path,
+			ID: "compute-transcription:Lectures:" + want.path, Title: "task.transcribe", Detail: want.path,
 			IsUserStarted: want.isUserStarted, CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "",
 		}) {
 			t.Errorf("the tasks are %+v, want that of %s started by a person: %v", tasks, want.path, want.isUserStarted)

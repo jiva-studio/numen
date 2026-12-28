@@ -1183,7 +1183,7 @@ func TestReadShares_ReturnsTheErrorOfTheCacheOfOwnedShares(t *testing.T) {
 
 const (
 	oldBoxesKey  = "share-reader-keys"
-	oldBoxesText = "Could not check the current keys of the readers of a shared folder"
+	oldBoxesText = "health.readerKeysUnchecked"
 )
 
 // boxReader is a reader whose account revoked its laptop after the owner added it: keys is what the laptop still holds, fresh what the

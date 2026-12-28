@@ -8,7 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/hoststore"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/errorwire"
 )
 
 func TestVaultProvider_ListsNoVaultsWhileNoServerIsSet(t *testing.T) {
@@ -32,7 +31,7 @@ func TestVaultProvider_ConnectKeepsTheProductTextOfTheFailure(t *testing.T) {
 	if err == nil {
 		t.Fatal("ConnectRemoteVault succeeded without a server")
 	}
-	if want := errorwire.GetText(errNotConfigured); !strings.Contains(err.Error(), want) {
+	if want := noServerText; !strings.Contains(err.Error(), want) {
 		t.Errorf("ConnectRemoteVault failed with %q, want it to contain %q", err.Error(), want)
 	}
 }
@@ -45,7 +44,7 @@ func TestVaultProvider_DisconnectKeepsTheProductTextOfTheFailure(t *testing.T) {
 	if err == nil {
 		t.Fatal("DisconnectRemoteVault succeeded without a server")
 	}
-	if want := errorwire.GetText(errNotConfigured); !strings.Contains(err.Error(), want) {
+	if want := noServerText; !strings.Contains(err.Error(), want) {
 		t.Errorf("DisconnectRemoteVault failed with %q, want it to contain %q", err.Error(), want)
 	}
 }

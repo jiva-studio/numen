@@ -246,7 +246,7 @@ func TestWarn_NamesTheEndOfTheWritesInAWarningOfTheGrace(t *testing.T) {
 		t.Fatalf("items = %+v, want the warning", reports.items)
 	}
 	item := reports.items[0]
-	if item.Severity != health.Warning || item.Text != "Subscription ended: changes are sent until 27 Nov 2026" {
+	if item.Severity != health.Warning || item.Text != "health.subscriptionGrace" || item.Params["until"] != "1795780800000" {
 		t.Errorf("item = %+v, want a warning with the day the writes end", item)
 	}
 }

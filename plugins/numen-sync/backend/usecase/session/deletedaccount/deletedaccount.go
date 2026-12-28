@@ -18,7 +18,7 @@ import (
 // ItemKey is the key of the health item that says the account was deleted.
 const ItemKey = "account-deleted"
 
-const itemText = "The account was deleted. The vaults of this device stay here and are no longer synced."
+const itemText = "health.accountDeleted"
 
 // Identity is the identity of this device.
 type Identity interface {

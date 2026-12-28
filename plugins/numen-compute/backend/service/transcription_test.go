@@ -89,7 +89,7 @@ func newTranscriptionInWorld(t *testing.T, w world) *transcription {
 func (w *transcription) transcribe(t *testing.T, path string) {
 	t.Helper()
 	answer, err := w.commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: path})
-	if err != nil || answer.Message != "transcribing "+path {
+	if err != nil || answer.Message != "command.transcribe" || answer.Params["path"] != path {
 		t.Fatalf("the command answered %+v (%v)", answer, err)
 	}
 }

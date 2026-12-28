@@ -20,7 +20,7 @@ const (
 	adoptInterval    = time.Hour
 	publishFailedKey = "chain-publish-failed"
 	// publishFailedText names what failed and not that the plugin cannot sync: the vaults sync on their own.
-	publishFailedText = "Could not save the change of the devices on the server"
+	publishFailedText = "health.chainNotSaved"
 	maxDetail         = 500
 )
 

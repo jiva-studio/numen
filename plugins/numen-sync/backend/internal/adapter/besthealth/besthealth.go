@@ -64,14 +64,14 @@ func (h *Health) ClearVault(ctx context.Context, id domain.VaultID) error {
 	return nil
 }
 
-// GetError returns the text of the first item at error severity that is raised, empty when there is none.
-func (h *Health) GetError() string {
+// GetError returns the text of the first item at error severity that is raised and its params, empty when there is none.
+func (h *Health) GetError() (text string, params map[string]string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(h.errors) == 0 {
-		return ""
+		return "", nil
 	}
-	return h.errors[0].Text
+	return h.errors[0].Text, h.errors[0].Params
 }
 
 // IsRaised reports whether an item is raised under the key.

@@ -21,10 +21,10 @@ const (
 	keyEpochUntrusted = "restore-epoch-untrusted"
 	keyDiverged       = "restore-diverged"
 
-	textWentBack       = "The sync server went back to an earlier state"
-	textEpochUntrusted = "The restore announcement of the sync server is not signed by a known root key and was ignored"
-	textDiverged       = "The sync server holds another history than this computer"
-	textEpochMismatch  = "The sync server reported a restore that its signed announcement does not confirm, so nothing was changed"
+	textWentBack       = "health.serverWentBack"
+	textEpochUntrusted = "health.restoreUntrusted"
+	textDiverged       = "health.historyDiverged"
+	textEpochMismatch  = "health.restoreUnconfirmed"
 )
 
 // Sweeper deletes the staged files of the vault that no download names.

@@ -5,7 +5,7 @@ package received
 import (
 	"context"
 	"errors"
-	"fmt"
+	"strconv"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -20,7 +20,7 @@ const (
 	keySharedConflicts  = "shared-conflicts"
 	keySharedUnverified = "shared-unverified"
 	keyShareEnded       = "share-ended"
-	textShareEnded      = "The owner ended this share"
+	textShareEnded      = "health.shareEnded"
 )
 
 // Receiver brings the files of a received share into its vault.
@@ -54,7 +54,7 @@ func NewSyncReceivedShares(deps Deps) *SyncReceivedShares {
 func (u *SyncReceivedShares) Execute(ctx context.Context, id domain.VaultID) error {
 	result, err := u.receive.Execute(ctx, id)
 	if errors.Is(err, share.ErrEnded) {
-		return errors.Join(err, u.raise(ctx, getKey(keyShareEnded, id), textShareEnded))
+		return errors.Join(err, u.raise(ctx, getKey(keyShareEnded, id), textShareEnded, nil))
 	}
 	if err != nil {
 		return err
@@ -70,22 +70,22 @@ func (u *SyncReceivedShares) Execute(ctx context.Context, id domain.VaultID) err
 
 func getKey(key string, id domain.VaultID) string { return healthkey.Create(key, string(id)) }
 
-func (u *SyncReceivedShares) raise(ctx context.Context, key, text string) error {
-	return u.health.Report(ctx, health.Item{Key: key, Severity: health.Warning, Text: text, Detail: "", Action: nil})
+func (u *SyncReceivedShares) raise(ctx context.Context, key, text string, params map[string]string) error {
+	return u.health.Report(ctx, health.Item{Key: key, Severity: health.Warning, Text: text, Detail: "", Params: params, Action: nil})
 }
 
 func (u *SyncReceivedShares) reportShared(ctx context.Context, id domain.VaultID, conflicts, unverified int) error {
-	if err := u.toggle(ctx, getKey(keySharedConflicts, id), conflicts, getSharedConflictText(conflicts)); err != nil {
+	if err := u.toggle(ctx, getKey(keySharedConflicts, id), conflicts, "health.sharedConflicts", createCount(conflicts)); err != nil {
 		return err
 	}
-	return u.toggle(ctx, getKey(keySharedUnverified, id), unverified, "Some changes of this shared vault could not be verified")
+	return u.toggle(ctx, getKey(keySharedUnverified, id), unverified, "health.sharedUnverified", nil)
 }
 
-func (u *SyncReceivedShares) toggle(ctx context.Context, key string, count int, text string) error {
+func (u *SyncReceivedShares) toggle(ctx context.Context, key string, count int, text string, params map[string]string) error {
 	if count == 0 {
 		return u.health.Clear(ctx, key)
 	}
-	return u.raise(ctx, key, text)
+	return u.raise(ctx, key, text, params)
 }
 
 func (u *SyncReceivedShares) reportUnsaved(ctx context.Context, id domain.VaultID, paths []string) error {
@@ -94,13 +94,8 @@ func (u *SyncReceivedShares) reportUnsaved(ctx context.Context, id domain.VaultI
 		return u.health.Clear(ctx, key)
 	}
 	return u.health.Report(ctx, health.Item{
-		Key: key, Severity: health.Warning, Text: unsaved.GetText(len(paths)), Detail: unsaved.GetDetail(paths, health.MaxDetailLength), Action: nil,
+		Key: key, Severity: health.Warning, Text: unsaved.Text, Detail: unsaved.GetDetail(paths, health.MaxDetailLength), Params: createCount(len(paths)), Action: nil,
 	})
 }
 
-func getSharedConflictText(count int) string {
-	if count == 1 {
-		return "1 note of this shared vault was changed here"
-	}
-	return fmt.Sprintf("%d notes of this shared vault were changed here", count)
-}
+func createCount(count int) map[string]string { return map[string]string{"count": strconv.Itoa(count)} }

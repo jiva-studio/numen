@@ -1,0 +1,6 @@
+{
+  "health.noConnection": "Выберите подключение в настройках плагина Vector Embeddings",
+  "health.noProfile": "Нет профиля для модели «{model}»: добавьте его файлом .json в папку {folder} или выберите одну из моделей: {models}",
+  "health.connectionsFailed": "Ни одно подключение не ответило: {reasons}",
+  "health.connectionStopped": "Подключение {connection} прервало запрос: {reason}"
+}

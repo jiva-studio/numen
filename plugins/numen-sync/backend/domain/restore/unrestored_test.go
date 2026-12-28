@@ -22,16 +22,6 @@ func TestGetOverdueFiles_ReturnsTheFilesThatWaitedAnHour(t *testing.T) {
 	}
 }
 
-func TestGetUnrestoredText_CountsTheFiles(t *testing.T) {
-	t.Parallel()
-	if got, want := restore.GetUnrestoredText(1), "1 file could not be restored: it was not downloaded on this device and the sync server lost it"; got != want {
-		t.Errorf("text of one file = %q, want %q", got, want)
-	}
-	if got, want := restore.GetUnrestoredText(3), "3 files could not be restored: they were not downloaded on this device and the sync server lost them"; got != want {
-		t.Errorf("text of three files = %q, want %q", got, want)
-	}
-}
-
 func TestGetUnrestoredDetail_NamesThePathsInOrderWithinTheLimit(t *testing.T) {
 	t.Parallel()
 	files := []restore.UnrestoredFile{{Path: "Книги/Б.pdf"}, {Path: "Книги/А.pdf"}}
