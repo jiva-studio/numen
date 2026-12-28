@@ -38,6 +38,12 @@ func describeFailure(err error) (key string, params map[string]string) {
 	if large, isLarge := errors.AsType[*fetch.SizeError](err); isLarge {
 		return "error.tooLargeBytes", map[string]string{"bytes": strconv.FormatInt(large.Bytes, 10)}
 	}
+	if refused, isRefused := errors.AsType[*fetch.StatusError](err); isRefused {
+		return "error.siteAnswered", map[string]string{"address": refused.Address, "status": refused.Status}
+	}
+	if lost, isLost := errors.AsType[*fetch.ConnectionError](err); isLost {
+		return getConnectionKey(lost), map[string]string{"address": lost.Address}
+	}
 	switch {
 	case errors.Is(err, ErrTooLarge):
 		return "error.tooLarge", nil
@@ -45,4 +51,11 @@ func describeFailure(err error) (key string, params map[string]string) {
 		return "error.nothingPublished", nil
 	}
 	return "error.notDownloaded", nil
+}
+
+func getConnectionKey(lost *fetch.ConnectionError) string {
+	if errors.Is(lost, fetch.ErrNotPublic) {
+		return "error.addressNotPublic"
+	}
+	return "error.siteUnreachable"
 }

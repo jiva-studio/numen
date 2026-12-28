@@ -124,11 +124,32 @@ func TestFetchRefusesAnAnswerOtherThanOK(t *testing.T) {
 		}),
 	}
 	_, err := pages.Fetch(t.Context(), "https://example.com/missing")
-	if err == nil {
-		t.Fatal("Fetch of a missing page = nil error, want one")
+	refused, isRefused := errors.AsType[*fetch.StatusError](err)
+	if !isRefused || refused.Address != "https://example.com/missing" || refused.Status != "404 Not Found" {
+		t.Errorf("Fetch of a missing page = %v, want the address with 404 Not Found", err)
 	}
-	if !strings.Contains(err.Error(), "404") {
-		t.Errorf("Fetch error = %v, want it to mention 404", err)
+}
+
+func TestFetchTellsAFailedConnectionFromOtherFailures(t *testing.T) {
+	for name, one := range map[string]struct {
+		err  error
+		want bool
+	}{
+		"no route":     {&net.OpError{Op: "dial", Net: "tcp", Err: errors.New("no route to host")}, true},
+		"a timeout":    {context.DeadlineExceeded, true},
+		"a cancel":     {&net.OpError{Op: "dial", Net: "tcp", Err: context.Canceled}, false},
+		"another kind": {errors.New("malformed HTTP response"), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			pages := New()
+			pages.client = &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) { return nil, one.err })}
+
+			_, err := pages.Fetch(t.Context(), "https://example.com/post")
+
+			if _, isLost := errors.AsType[*fetch.ConnectionError](err); !errors.Is(err, one.err) || isLost != one.want {
+				t.Errorf("Fetch = %v, want a failed connection: %v", err, one.want)
+			}
+		})
 	}
 }
 

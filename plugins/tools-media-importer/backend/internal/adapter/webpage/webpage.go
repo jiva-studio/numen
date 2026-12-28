@@ -17,6 +17,7 @@ import (
 	"golang.org/x/net/http/httpproxy"
 
 	"github.com/jiva-studio/numen/libs/shared/netaddr"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
 )
 
@@ -26,7 +27,7 @@ const browserUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 " +
 	"(KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
 
 // ErrAddressNotPublic is returned when a fetch resolves to a non-public IP address.
-var ErrAddressNotPublic = errors.New("address is not public")
+var ErrAddressNotPublic = fetch.ErrNotPublic
 
 // Client fetches the pages that web servers publish.
 type Client struct {
@@ -211,12 +212,26 @@ func (c *Client) Fetch(ctx context.Context, target string) (io.ReadCloser, error
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 	answer, err := c.client.Do(req)
 	if err != nil {
+		if isConnectionFailure(err) {
+			return nil, &fetch.ConnectionError{Address: target, Err: err}
+		}
 		return nil, err
 	}
 	if answer.StatusCode != http.StatusOK {
-		return nil, errors.Join(fmt.Errorf("%s answered %s", target, answer.Status), answer.Body.Close())
+		return nil, errors.Join(&fetch.StatusError{Address: target, Status: answer.Status}, answer.Body.Close())
 	}
 	return limitedBody{Reader: io.LimitReader(answer.Body, maxPageBytes), Closer: answer.Body}, nil
+}
+
+func isConnectionFailure(err error) bool {
+	if errors.Is(err, context.Canceled) {
+		return false
+	}
+	if errors.Is(err, ErrAddressNotPublic) || errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	_, isNetwork := errors.AsType[*net.OpError](err)
+	return isNetwork
 }
 
 // ReadArticle returns the title and the text of the article in a page published at address.

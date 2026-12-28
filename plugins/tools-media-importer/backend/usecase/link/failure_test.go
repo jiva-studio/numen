@@ -29,7 +29,19 @@ func TestAFailedTaskReportsAKeyAndParams(t *testing.T) {
 		},
 		"a copy past the limit": {ErrTooLarge, "error.tooLarge", nil},
 		"no media":              {fetch.ErrNothingDownloaded, "error.nothingPublished", nil},
-		"another failure":       {boom, "error.notDownloaded", nil},
+		"a refused page": {
+			&fetch.StatusError{Address: "https://example.com/a", Status: "404 Not Found"}, "error.siteAnswered",
+			map[string]string{"address": "https://example.com/a", "status": "404 Not Found"},
+		},
+		"a site that does not answer": {
+			&fetch.ConnectionError{Address: "https://example.com/a", Err: boom}, "error.siteUnreachable",
+			map[string]string{"address": "https://example.com/a"},
+		},
+		"an address in a local network": {
+			&fetch.ConnectionError{Address: "http://10.0.0.1/a", Err: fmt.Errorf("get: %w", fetch.ErrNotPublic)}, "error.addressNotPublic",
+			map[string]string{"address": "http://10.0.0.1/a"},
+		},
+		"another failure": {boom, "error.notDownloaded", nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newStubbedLinks(t)

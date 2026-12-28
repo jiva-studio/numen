@@ -48,6 +48,28 @@ func (e *CertificateError) Error() string {
 // Unwrap returns the failure of the program.
 func (e *CertificateError) Unwrap() error { return e.Err }
 
+// StatusError is a page at Address that the site answered with Status, such as "404 Not Found".
+type StatusError struct {
+	Address string
+	Status  string
+}
+
+func (e *StatusError) Error() string { return e.Address + " answered " + e.Status }
+
+// ErrNotPublic is an address outside the public internet.
+var ErrNotPublic = errors.New("address is not public")
+
+// ConnectionError is a page at Address that was not requested: Err is ErrNotPublic or why the site did not answer.
+type ConnectionError struct {
+	Address string
+	Err     error
+}
+
+func (e *ConnectionError) Error() string { return "connect to " + e.Address + ": " + e.Err.Error() }
+
+// Unwrap returns the reason.
+func (e *ConnectionError) Unwrap() error { return e.Err }
+
 // Model names what downloaded, and is kept along with what it brought back.
 type Model struct {
 	Tool     string
