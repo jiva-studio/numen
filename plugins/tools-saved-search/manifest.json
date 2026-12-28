@@ -20,7 +20,9 @@
         "title": "command.search.create",
         "icon": "search",
         "when": "window.isVaultOpen",
-        "arguments": [{ "name": "title", "title": "field.title", "type": "string", "required": true }]
+        "arguments": [
+          { "name": "title", "title": "field.title", "type": "string", "required": true }
+        ]
       }
     ],
     "slots": [

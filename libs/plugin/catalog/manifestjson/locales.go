@@ -16,7 +16,6 @@ const englishLanguage = "en"
 
 var errNotUTF8 = errors.New("the file is not UTF-8")
 
-// readLocales returns the content of each locale file by its language, and the texts of the English one.
 func readLocales(files fs.FS) (map[string]string, manifest.EnglishTexts, error) {
 	names, err := fs.Glob(files, "locales/*.json")
 	if err != nil {

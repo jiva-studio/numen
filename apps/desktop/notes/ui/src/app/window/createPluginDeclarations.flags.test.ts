@@ -1,6 +1,6 @@
 /**
  * The palette offers the commands of Numen Sync by the flags the plugin sets on the vault in front, read from its
- * real manifest.
+ * real manifest, and named in English by its real texts.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -25,12 +25,16 @@ interface SyncManifest {
   }
 }
 
-const manifest = JSON.parse(
-  readFileSync(
-    resolve(import.meta.dirname, '../../../../../../../plugins/numen-sync/manifest.json'),
-    'utf8',
-  ),
-) as SyncManifest
+const readPluginFile = (file: string): unknown =>
+  JSON.parse(
+    readFileSync(
+      resolve(import.meta.dirname, '../../../../../../../plugins/numen-sync', file),
+      'utf8',
+    ),
+  )
+
+const manifest = readPluginFile('manifest.json') as SyncManifest
+const english = readPluginFile('locales/en.json') as Readonly<Record<string, string>>
 
 async function setup() {
   const api = createWindowApi(createTestTransports(createWindowTransport()))
@@ -39,6 +43,7 @@ async function setup() {
     commands: manifest.contributes.commands.map((one) => ({
       pluginId: PLUGIN,
       ...one,
+      title: english[one.title] ?? one.title,
       arguments: [],
     })),
     slots: [],

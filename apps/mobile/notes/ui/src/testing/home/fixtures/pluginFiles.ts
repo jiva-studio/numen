@@ -27,7 +27,6 @@ const MODULES = import.meta.glob<object>([
 /** The id of the plugin Notes, which draws a note. */
 export const NOTES_PLUGIN = 'md.numen.notes'
 
-/** The manifest with the English sentence in place of each key. */
 const translateManifest = (
   manifest: { readonly id: string },
   english: Readonly<Record<string, string>> = {},

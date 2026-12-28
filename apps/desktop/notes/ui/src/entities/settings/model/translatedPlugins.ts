@@ -11,7 +11,6 @@ import type {
 
 type GetText = (text: string) => string
 
-/** The detail of a slot is the title of its entry; of the other kinds it is an id. */
 const translateContribution = (one: PluginContribution, getText: GetText): PluginContribution => ({
   ...one,
   items: one.items.map((item) => ({

@@ -99,7 +99,6 @@ func (s *Source) discoverManifests() ([]manifest.Manifest, error) {
 	return manifests, errors.Join(failures...)
 }
 
-// translateManifest puts the English texts in the fields an entry of the catalog has, as the index file holds them.
 func translateManifest(plugin manifest.DiscoveredPlugin) manifest.Manifest {
 	translated, texts := plugin.Manifest, plugin.EnglishTexts
 	translated.Description = texts.GetText(translated.Description)

@@ -9,7 +9,11 @@
     "category": "tools",
     "feature": "plugin.feature",
     "commands": [
-      { "id": "note.createFromTemplate", "title": "command.note.createFromTemplate", "icon": "file-plus" }
+      {
+        "id": "note.createFromTemplate",
+        "title": "command.note.createFromTemplate",
+        "icon": "file-plus"
+      }
     ],
     "slots": [
       {

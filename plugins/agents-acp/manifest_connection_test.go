@@ -70,7 +70,7 @@ func TestManifestProvidesTheTypesOfACPProgramsThatCompleteAndRunTasks(t *testing
 			t.Errorf("%s: fields = %v, want the program and then the parallel requests", one.ID, keys)
 		}
 	}
-	want := []string{"acp=ACP agent"}
+	want := []string{"acp=connection.acp"}
 	if !slices.Equal(ids, want) {
 		t.Fatalf("types = %v, want %v", ids, want)
 	}
@@ -112,8 +112,8 @@ func TestManifestDeclaresTheProviderServiceAlone(t *testing.T) {
 
 func TestManifestTitlesTheOperationOfTasks(t *testing.T) {
 	operations := readConnectionShape(t).Contributes.Operations
-	if len(operations) != 1 || operations[0].Name != "acp.task" || operations[0].Title != "run agent tasks" {
-		t.Errorf("operations = %+v, want acp.task titled run agent tasks", operations)
+	if len(operations) != 1 || operations[0].Name != "acp.task" || operations[0].Title != "operation.acp.task" {
+		t.Errorf("operations = %+v, want acp.task titled operation.acp.task", operations)
 	}
 }
 

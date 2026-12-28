@@ -10,9 +10,7 @@
     "feature": "plugin.feature",
     "category": "views",
     "icon": "heading-1",
-    "slots": [
-      { "slot": "plexGraph.nodeBelow", "view": "headings", "title": "view.headings" }
-    ]
+    "slots": [{ "slot": "plexGraph.nodeBelow", "view": "headings", "title": "view.headings" }]
   },
   "permissions": ["vault:read"],
   "isOffByDefault": true,

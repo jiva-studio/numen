@@ -281,7 +281,6 @@ const READMES = import.meta.glob<string>('../../../../../../../plugins/*/README.
   import: 'default',
 })
 
-/** The manifest with the English sentence in place of each key. */
 const translateManifest = (
   manifest: Manifest | undefined,
   english: Readonly<Record<string, string>> = {},

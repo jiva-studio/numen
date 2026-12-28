@@ -50,7 +50,6 @@ func (u *ChoosePluginPath) Execute(ctx context.Context, pluginID, key string) (C
 	return result, u.write([]settingsdomain.Setting{{Path: []string{pluginID, key}, JSON: strconv.Quote(path)}})
 }
 
-// findSetting returns the setting with its title in English, the language of the dialog.
 func (u *ChoosePluginPath) findSetting(pluginID, key string) (plugindomain.Setting, error) {
 	for _, plugin := range u.listPlugins() {
 		if plugin.ID != pluginID {

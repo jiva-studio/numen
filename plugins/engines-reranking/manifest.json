@@ -20,7 +20,12 @@
         "description": "connection.localReranker.description",
         "operations": ["llm.rerank", "llm.models", "connections.detected"],
         "rowFields": [
-          { "key": "model", "type": "string", "title": "connection.model", "optionsFrom": "llm.models" }
+          {
+            "key": "model",
+            "type": "string",
+            "title": "connection.model",
+            "optionsFrom": "llm.models"
+          }
         ],
         "fields": [
           {

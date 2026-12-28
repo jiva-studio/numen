@@ -114,7 +114,7 @@ func (u List) Find(id string) (plugin.CommandEntry, bool) {
 	return plugin.CommandEntry{}, false
 }
 
-// GetEnglishTexts returns the English texts of the plugin of the id.
+// GetEnglishTexts is empty for a plugin without locales/en.json.
 func (u List) GetEnglishTexts(pluginID string) manifest.EnglishTexts {
 	return u.commands.GetParts(pluginID).EnglishTexts
 }

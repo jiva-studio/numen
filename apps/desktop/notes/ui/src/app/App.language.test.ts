@@ -71,14 +71,14 @@ const createGardenTransport = (answers: CoreAnswers = {}) =>
           {
             key: 'editor.softWrap',
             type: 'bool',
-            title: 'Soft wrap',
+            title: 'setting.editor.softWrap',
             group: 'display',
             defaultJson: 'true',
             valueJson: 'true',
             isShown: true,
           },
         ],
-        appGroups: [{ id: 'display', title: 'Display' }],
+        appGroups: [{ id: 'display', title: 'group.display' }],
       }),
     },
     pluginCommands: {
