@@ -155,10 +155,14 @@ func TestFill_ReportsNoBytesOfAStreamThatEndsAtOnce(t *testing.T) {
 	}
 }
 
-func TestFill_OpensTheStreamAgainAfterABreak(t *testing.T) {
+func TestFill_KeepsTheBytesBeforeABreakForTheNextDownload(t *testing.T) {
 	h := newFillHarness("Slides.pdf", []byte("abcdef"))
-	h.blobs.breakAt, h.blobs.breakErr = 3, errors.New("the connection was reset")
+	reset := errors.New("the connection was reset")
+	h.blobs.breakAt, h.blobs.breakErr = 3, reset
 
+	if _, err := h.fill(t, "Slides.pdf"); !errors.Is(err, reset) || !slices.Equal(h.blobs.opens, []int64{0}) {
+		t.Fatalf("fill err = %v, opened from %v, want %v after one stream from 0", err, h.blobs.opens, reset)
+	}
 	if _, err := h.fill(t, "Slides.pdf"); err != nil {
 		t.Fatal(err)
 	}

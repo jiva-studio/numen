@@ -8,7 +8,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/hoststore"

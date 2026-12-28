@@ -13,6 +13,9 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
 )
 
+// storageBodySize is the size of each body serveBlobURLs serves for a blob id of 16 bytes: the path of the blob.
+const storageBodySize = int64(len("/storage/") + 32)
+
 func serveBlobURLs(t *testing.T, stub *blobStub, base *string, calls *atomic.Int32) {
 	t.Helper()
 	stub.onGetBlobUrls = func(w http.ResponseWriter, req *syncv1.GetBlobUrlsRequest) {
@@ -49,9 +52,9 @@ func TestBlobs_LocateBlobsAsksForTheAddressesOfAPageInOneCall(t *testing.T) {
 
 	rig.blobs.LocateBlobs(t.Context(), vault, blobs)
 	for _, blob := range blobs {
-		body, err := rig.blobs.GetBlob(t.Context(), vault, blob)
+		body, err := rig.blobs.GetBlobPart(t.Context(), vault, blob, 0, storageBodySize)
 		if err != nil || string(body) != fmt.Sprintf("/storage/%x", blob) {
-			t.Fatalf("GetBlob(%x) = %q, %v, want the body of its address", blob, body, err)
+			t.Fatalf("GetBlobPart(%x) = %q, %v, want the body of its address", blob, body, err)
 		}
 	}
 
@@ -72,7 +75,7 @@ func TestBlobs_AsksAgainForAnAddressThatExpired(t *testing.T) {
 
 	rig.blobs.LocateBlobs(t.Context(), vault, [][]byte{blob})
 	rig.clock.advance(2 * time.Hour)
-	if _, err := rig.blobs.GetBlob(t.Context(), vault, blob); err != nil {
+	if _, err := rig.blobs.GetBlobPart(t.Context(), vault, blob, 0, storageBodySize); err != nil {
 		t.Fatal(err)
 	}
 

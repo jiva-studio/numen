@@ -25,12 +25,14 @@ const (
 // nanoseconds since the epoch, the SHA-256 of its content in lowercase hex and the number of writes the
 // vault had taken when the answer was made. Mtime and Version are encoded as decimal strings because a
 // nanosecond count and a 64-bit counter are larger than the integers a JSON number carries without loss.
+// TextHash identifies the text of a deck or a card model that a window edits, and is empty for other answers.
 type FileStat struct {
-	Path    string `json:"path"`
-	Size    int64  `json:"size"`
-	Mtime   int64  `json:"mtime,string"`
-	Hash    string `json:"hash"`
-	Version uint64 `json:"version,string"`
+	Path     string `json:"path"`
+	Size     int64  `json:"size"`
+	Mtime    int64  `json:"mtime,string"`
+	Hash     string `json:"hash"`
+	Version  uint64 `json:"version,string"`
+	TextHash string `json:"textHash,omitempty"`
 }
 
 // Bounds is the closed range a number may take.

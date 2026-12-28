@@ -79,4 +79,4 @@ node tools/ci-mutation/mutate.mjs libs-core-kernel --shard 3/12   # writes ./.mu
 node tools/ci-mutation/issue.mjs libs-core-kernel --dry-run       # prints the issue body from the reports present
 ```
 
-`NUMEN_MUTATION_WORKERS` sets the parallelism; it defaults to every core. A TypeScript target needs `@numen/ui` built first.
+`NUMEN_MUTATION_WORKERS` sets the parallelism; it defaults to every core. A TypeScript target needs `@numen/ui`, `@numen/workbench` and `@numen/mobile-ui` built first.

@@ -62,18 +62,18 @@ func TestUploadBlobErrors(t *testing.T) {
 	}
 }
 
-func TestGetBlob_PrepareReadAndSizeLimitBoundaries(t *testing.T) {
+func TestGetBlobPart_PrepareReadAndSizeLimitBoundaries(t *testing.T) {
 	t.Parallel()
 
 	// Invalid URL wraps *url.Error.
 	var urlErr *url.Error
-	if _, err := GetBlob(t.Context(), http.DefaultClient, "://bad"); !errors.As(err, &urlErr) {
+	if _, err := GetBlobPart(t.Context(), http.DefaultClient, "://bad", 0, 1); !errors.As(err, &urlErr) {
 		t.Errorf("invalid url: err = %v, want wrapped *url.Error", err)
 	}
 
 	// Body read error is wrapped.
 	readErr := errors.New("body read failed")
-	if _, err := GetBlob(t.Context(), newStubClient(func(*http.Request) (*http.Response, error) {
+	if _, err := GetBlobPart(t.Context(), newStubClient(func(*http.Request) (*http.Response, error) {
 		return &http.Response{
 			StatusCode: http.StatusOK,
 			Status:     "200 OK",
@@ -81,32 +81,32 @@ func TestGetBlob_PrepareReadAndSizeLimitBoundaries(t *testing.T) {
 				readFn: func([]byte) (int, error) { return 0, readErr },
 			},
 		}, nil
-	}), "https://storage.example.org/blob"); !errors.Is(err, readErr) {
+	}), "https://storage.example.org/blob", 0, 1); !errors.Is(err, readErr) {
 		t.Errorf("body read err: err = %v, want wrapped %v", err, readErr)
 	}
 
 	// Exact MaxBlobSize succeeds and returns all bytes.
 	exactReader := &countingZeroReader{remaining: syncprotocol.MaxBlobSize}
-	got, err := GetBlob(t.Context(), newStubClient(func(*http.Request) (*http.Response, error) {
+	got, err := GetBlobPart(t.Context(), newStubClient(func(*http.Request) (*http.Response, error) {
 		return &http.Response{
 			StatusCode: http.StatusOK,
 			Status:     "200 OK",
 			Body:       exactReader,
 		}, nil
-	}), "https://storage.example.org/blob")
+	}), "https://storage.example.org/blob", 0, syncprotocol.MaxBlobSize)
 	if err != nil || len(got) != syncprotocol.MaxBlobSize {
 		t.Errorf("exact MaxBlobSize: len=%d err=%v, want %d and nil", len(got), err, syncprotocol.MaxBlobSize)
 	}
 
-	// Over MaxBlobSize fails and reads at most MaxBlobSize+1 bytes.
+	// A body over the size fails, and at most size+1 bytes of it are read.
 	overReader := &countingZeroReader{remaining: syncprotocol.MaxBlobSize + 10}
-	if _, err := GetBlob(t.Context(), newStubClient(func(*http.Request) (*http.Response, error) {
+	if _, err := GetBlobPart(t.Context(), newStubClient(func(*http.Request) (*http.Response, error) {
 		return &http.Response{
 			StatusCode: http.StatusOK,
 			Status:     "200 OK",
 			Body:       overReader,
 		}, nil
-	}), "https://storage.example.org/blob"); err == nil {
+	}), "https://storage.example.org/blob", 0, syncprotocol.MaxBlobSize); err == nil {
 		t.Error("over MaxBlobSize: err = nil, want error")
 	}
 	if overReader.readTotal != syncprotocol.MaxBlobSize+1 {

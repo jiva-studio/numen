@@ -163,11 +163,11 @@ type missingBlob struct {
 	missing []byte
 }
 
-func (b missingBlob) GetBlob(ctx context.Context, vaultID, blobID []byte) ([]byte, error) {
+func (b missingBlob) GetBlobPart(ctx context.Context, vaultID, blobID []byte, from, size int64) ([]byte, error) {
 	if bytes.Equal(blobID, b.missing) {
 		return nil, transfer.ErrBlobMissing
 	}
-	return b.PageBlobs.GetBlob(ctx, vaultID, blobID)
+	return b.PageBlobs.GetBlobPart(ctx, vaultID, blobID, from, size)
 }
 
 type powerLossHost struct{ ports.Host }

@@ -250,6 +250,7 @@ type fakeBlobReader struct {
 	getBlobCalls  int
 	lastGetVault  []byte
 	lastGetBlob   []byte
+	lastGetRange  [2]int64
 	openBody      io.ReadCloser
 	openErr       error
 	openCalls     int
@@ -258,10 +259,11 @@ type fakeBlobReader struct {
 	lastOpenFrom  int64
 }
 
-func (b *fakeBlobReader) GetBlob(_ context.Context, vault, blob []byte) ([]byte, error) {
+func (b *fakeBlobReader) GetBlobPart(_ context.Context, vault, blob []byte, from, size int64) ([]byte, error) {
 	b.getBlobCalls++
 	b.lastGetVault = slices.Clone(vault)
 	b.lastGetBlob = slices.Clone(blob)
+	b.lastGetRange = [2]int64{from, size}
 	if b.onGetBlob != nil {
 		b.onGetBlob(vault, blob)
 	}

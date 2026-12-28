@@ -51,7 +51,7 @@ func TestBlobUpload_StoresTheBodyInABucketThatRequiresContentMD5(t *testing.T) {
 	if err := syncclient.PutBlob(t.Context(), http.DefaultClient, address+"/blob", blob); err != nil {
 		t.Fatalf("PutBlob: %v", err)
 	}
-	got, err := syncclient.GetBlob(t.Context(), http.DefaultClient, address+"/blob")
+	got, err := syncclient.GetBlobPart(t.Context(), http.DefaultClient, address+"/blob", 0, int64(len(blob)))
 
 	if err != nil || !bytes.Equal(got, blob) {
 		t.Errorf("stored %q, error = %v, want %q", got, err, blob)
@@ -66,7 +66,7 @@ func TestPartUpload_StoresThePartInABucketThatRequiresContentMD5(t *testing.T) {
 	if err := syncclient.PutPart(t.Context(), http.DefaultClient, address+"/blob?partNumber=1", part); err != nil {
 		t.Fatalf("PutPart: %v", err)
 	}
-	got, err := syncclient.GetBlob(t.Context(), http.DefaultClient, address+"/blob")
+	got, err := syncclient.GetBlobPart(t.Context(), http.DefaultClient, address+"/blob", 0, int64(len(part)))
 
 	if err != nil || !bytes.Equal(got, part) {
 		t.Errorf("stored %q, error = %v, want %q", got, err, part)
@@ -84,13 +84,13 @@ func TestBlobTransfers_ReportTheS3ErrorCodeAndMessageWithoutTheAddress(t *testin
 	t.Cleanup(storage.Close)
 	address := storage.URL + "/blob?X-Amz-Signature=secret-signature"
 
-	_, getErr := syncclient.GetBlob(t.Context(), http.DefaultClient, address)
+	_, getErr := syncclient.GetBlobPart(t.Context(), http.DefaultClient, address, 0, 6)
 	putErr := syncclient.PutBlob(t.Context(), http.DefaultClient, address, []byte("sealed"))
 	partErr := syncclient.PutPart(t.Context(), http.DefaultClient, address, []byte("sealed"))
 	_, rangeErr := syncclient.GetBlobRange(t.Context(), http.DefaultClient, address, 10)
 
 	want := "the storage answered 400 InvalidRequest: Missing required header for this request: Content-MD5"
-	for name, err := range map[string]error{"GetBlob": getErr, "PutBlob": putErr, "PutPart": partErr, "GetBlobRange": rangeErr} {
+	for name, err := range map[string]error{"GetBlobPart": getErr, "PutBlob": putErr, "PutPart": partErr, "GetBlobRange": rangeErr} {
 		if err == nil || !strings.HasSuffix(err.Error(), want) || strings.Contains(err.Error(), "secret-signature") {
 			t.Errorf("%s: error = %v, want one that ends with %q and has no address", name, err, want)
 		}

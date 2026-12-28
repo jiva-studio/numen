@@ -9,12 +9,16 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/trust"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/ownstacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/receive/shareverify"
 	usecase "github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/errorwire"
 )
@@ -99,6 +103,25 @@ func (r *reader) checkKeys(t *testing.T, label string, invitation usecase.Reader
 			t.Errorf("%s has the key of epoch %d: %v, want the key of the owner", label, epoch, isOpened)
 		}
 	}
+}
+
+func (r *reader) newVerifier(t *testing.T, o *owner, invitation usecase.ReaderInvitation) *shareverify.Verifier {
+	t.Helper()
+	parsed, err := domainshare.ParseInvitation(invitation.Text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	authors, err := trust.NewOwnerAuthors(parsed.OwnerChain, parsed.OwnerChain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	position, err := r.follow(t, invitation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return shareverify.NewVerifier(cloud.RevisionFormat{}, syncformat.New(), shareverify.Share{
+		RootID: parsed.ShareRootID, VaultID: o.vault.ID, Epoch: position.Epoch, Authors: authors, Keys: position.Keys,
+	})
 }
 
 func getSpread(sizes []ownstacktest.ShareEntrySize, kind domainshare.LogKind) (count, ownerBody, counted int) {
@@ -261,4 +284,36 @@ func TestAddReader_AddsAReaderToTheShareOfADeviceRevokedWithItsBoundary(t *testi
 	invitation := second.addReader(t, anna, "Anna")
 
 	anna.checkKeys(t, "Anna", invitation, second.readRoot(t))
+}
+
+func TestGetSharePage_AReaderWithoutASubscriptionOpensTheTextOfANoteOfTheOwner(t *testing.T) {
+	o := newOwner(t)
+	anna := o.newReader(t)
+	invitation := o.addReader(t, anna, "Anna")
+	root := o.readRoot(t)
+	if outcome := o.commitNote(t, root, "Food/Bread.md"); outcome.Status != transfer.Committed {
+		t.Fatalf("status = %v, want Committed", outcome.Status)
+	}
+	verifier := anna.newVerifier(t, o, invitation)
+
+	page, err := anna.shares.GetSharePage(t.Context(), root.ID, 0, 0)
+
+	if err != nil || len(page.Changes) != 1 {
+		t.Fatalf("page = %+v, error = %v, want the change of the note", page, err)
+	}
+	if err := verifier.Verify(page.Changes[0]); err != nil {
+		t.Fatal(err)
+	}
+	rev := page.Changes[0].Stored.Revision
+	meta, isOpened := verifier.OpenMeta(rev)
+	if !isOpened || meta.Path != "Bread.md" {
+		t.Fatalf("metadata = %+v, opened = %v, want the path Bread.md in the folder", meta, isOpened)
+	}
+	blob, err := anna.shares.GetShareBlob(t.Context(), root.ID, rev.BlobID, checkedint.ClampUint64ToInt64(rev.BlobSize))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text, err := note.OpenStoredBlob(meta, rev.FileID, rev.BlobHash, blob, blobseal.New().Open); err != nil || string(text) != "flour" {
+		t.Errorf("text = %q, error = %v, want flour", text, err)
+	}
 }

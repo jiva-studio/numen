@@ -13,7 +13,7 @@ import type { ConflictPrompt } from '../model/flush'
 
 /** The strings the window passes to the prompt. The component defines none of its own. */
 const WORDS: InstanceType<typeof UnsavedChangesPrompt>['$props']['words'] = {
-  going: 'Saving paused: the files of these notes changed on disk.',
+  going: 'These notes are not saved.',
   keep: 'Keep my version',
   take: 'Use disk version',
   later: 'Not yet',

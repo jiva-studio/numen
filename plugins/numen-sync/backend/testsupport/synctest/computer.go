@@ -20,7 +20,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/assembly/groups"
 	accountadapter "github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/account"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/besthealth"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/digest"
@@ -35,22 +34,14 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog/cataloglog"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/commit"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/download"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/endorse"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/listheads"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/localchanges"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/preview"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/apply"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/local"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/resolveconflict"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/rotatevaultkeys"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share/readshares"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/subscription"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/round"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/upload"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/errorwire"
 )
 
 // Host is the host of a computer for the plugin: the vaults of the installation and the files and the store
@@ -207,13 +198,6 @@ func NewComputer(t *testing.T, server *stacktest.Server, clock *stacktest.Clock,
 	return c
 }
 
-func (c *Computer) AddVault(t *testing.T, name string) {
-	t.Helper()
-	if _, err := c.Vaults.AddVault(t.Context(), "/vaults/"+name, name); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func (c *Computer) NewHealth() *health.Client { return health.NewClient(c.healthEndpoint) }
 
 func (c *Computer) CatalogDeps() catalog.Deps { return c.SyncDeps().Catalogs.NewCatalogDeps() }
@@ -316,23 +300,6 @@ func NewPendingComputer(t *testing.T, server *stacktest.Server, clock *stacktest
 	return c
 }
 
-// RoundDeps returns what a round of the sync loop of the computer passes with.
-func (c *Computer) RoundDeps() round.Deps {
-	return round.Deps{
-		Pass: c.NewSyncVault(), Host: c.Host, Links: c.State, Health: besthealth.New(c.NewHealth(), func(string, error) {}),
-		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: cloud.NewSubscriptionAccess(c.Cloud), Health: c.NewHealth(), AccountPluginID: accountprotocol.AccountPluginID}),
-		Describe: errorwire.GetText, Report: func(context.Context, domain.VaultID, error) {}, Contact: nil,
-	}
-}
-
-// RunDeps returns what the sync loop of the computer needs, with its rounds over RoundDeps and the stream of hints closed.
-func (c *Computer) RunDeps(interval time.Duration, wakes syncvault.Wakes) syncvault.RunDeps {
-	return syncvault.RunDeps{
-		Round: round.NewRound(c.RoundDeps()), Clock: c.Clock, Jitter: stacktest.NewJitter(1), Interval: func() time.Duration { return interval }, Wakes: wakes,
-		Work: c.WireDeps().Changes.NewReadChanges(), Links: c.State, Stream: cloud.NewSnapshot(c.Clock.Now), SignIns: c.SignIns,
-	}
-}
-
 // RemovalDelay is how long a removed file is watched before its removal is sent, in the passes of the tests.
 const RemovalDelay = time.Second
 
@@ -345,22 +312,7 @@ func (c *Computer) Spy() *stacktest.SpyHost {
 	return spy
 }
 
-func (c *Computer) DetectDeps() localchanges.DetectDeps {
-	return localchanges.DetectDeps{Host: c.Host, State: c.State, Clock: c.Clock, Delay: func() time.Duration { return RemovalDelay }, Settle: nil}
-}
-
-func (c *Computer) PreviewDeps() preview.Deps {
-	return preview.Deps{
-		Heads: listheads.NewListHeads(listheads.Deps{Keys: catalog.NewListVaultKeys(c.CatalogDeps()), Heads: c.SyncDeps().Keys.NewListVaultHeads()}),
-		Host:  c.Host,
-	}
-}
-
 func (c *Computer) RotateDeps() rotatevaultkeys.Deps { return c.SyncDeps().Keys.NewRotateDeps() }
-
-func (c *Computer) EndorseDeps() endorse.Deps {
-	return c.SyncDeps().Keys.NewEndorseDeps(readshares.NewReadShares(c.ShareSources().Read))
-}
 
 func (c *Computer) ShareDeps() share.Deps { return c.ShareSources().NewShareDeps() }
 
@@ -374,5 +326,3 @@ func (c *Computer) ShareSources() groups.Shares {
 		Health: c.NewHealth(), Clock: c.Clock, Locker: c.State,
 	}
 }
-
-func (c *Computer) ReceiveDeps() receive.Deps { return c.SyncDeps().ReceivedShares.NewReceiveDeps() }

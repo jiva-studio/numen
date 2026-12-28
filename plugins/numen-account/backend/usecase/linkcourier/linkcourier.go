@@ -72,7 +72,7 @@ func (u *Courier) Execute(ctx context.Context) error {
 		current channelState
 	)
 	defer func() { stopWaits(&current) }()
-	var backoff relay.Backoff
+	backoff := relay.NewBackoff()
 	for {
 		work, err := u.deps.Core.GetLinkWork(ctx, since, workWait)
 		if ctx.Err() != nil {
@@ -220,7 +220,7 @@ func (u *Courier) startWaits(ctx context.Context, current *channelState) {
 
 func (u *Courier) readInbound(ctx context.Context, id []byte, side relay.Side) {
 	var after uint32
-	var backoff relay.Backoff
+	backoff := relay.NewBackoff()
 	for ctx.Err() == nil {
 		answer, err := u.deps.Relay.WaitMessages(ctx, id, side, after, inboundWait)
 		if errors.Is(err, relay.ErrChannelGone) {

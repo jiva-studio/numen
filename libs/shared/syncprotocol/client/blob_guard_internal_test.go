@@ -374,9 +374,9 @@ func TestNewBlobHTTPClient_ReachesPrivateProxyAndSucceeds(t *testing.T) {
 	proxied.TLSClientConfig = storageTransport.TLSClientConfig.Clone()
 	t.Cleanup(proxied.CloseIdleConnections)
 
-	got, err := GetBlob(t.Context(), web, "https://storage.example.com/blob")
+	got, err := GetBlobPart(t.Context(), web, "https://storage.example.com/blob", 0, 6)
 	if err != nil || string(got) != "sealed" {
-		t.Fatalf("GetBlob through private proxy = (%q, %v), want (\"sealed\", nil)", got, err)
+		t.Fatalf("GetBlobPart through private proxy = (%q, %v), want (\"sealed\", nil)", got, err)
 	}
 	gotConnect := observed.Load()
 	if gotConnect == nil {
@@ -409,8 +409,8 @@ func TestNewBlobHTTPClient_DirectRequestToPrivateAddressIsRefused(t *testing.T) 
 		"https://192.168.1.20/blob",
 		storage.URL + "/blob",
 	} {
-		if _, err := GetBlob(t.Context(), web, target); !errors.Is(err, ErrBlobAddress) {
-			t.Errorf("GetBlob(%q) error = %v, want ErrBlobAddress", target, err)
+		if _, err := GetBlobPart(t.Context(), web, target, 0, 6); !errors.Is(err, ErrBlobAddress) {
+			t.Errorf("GetBlobPart(%q) error = %v, want ErrBlobAddress", target, err)
 		}
 	}
 
@@ -455,8 +455,8 @@ func TestNewBlobHTTPClient_ProxiedRequestToLoopbackOrMetadataIsRefused(t *testin
 		"https://10.0.0.5/blob",
 		"https://169.254.169.254/latest/meta-data",
 	} {
-		if _, err := GetBlob(t.Context(), web, target); !errors.Is(err, ErrBlobAddress) {
-			t.Errorf("GetBlob(%q) through proxy error = %v, want ErrBlobAddress", target, err)
+		if _, err := GetBlobPart(t.Context(), web, target, 0, 6); !errors.Is(err, ErrBlobAddress) {
+			t.Errorf("GetBlobPart(%q) through proxy error = %v, want ErrBlobAddress", target, err)
 		}
 	}
 	if got := requestCount.Load(); got != 0 {

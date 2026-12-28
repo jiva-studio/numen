@@ -14,6 +14,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
@@ -257,7 +258,7 @@ func (r *run) discard(ctx context.Context) error {
 }
 
 func (r *run) stageWhole(ctx context.Context) error {
-	blob, err := r.deps.Blobs.GetBlob(ctx, r.in.RemoteID, r.in.BlobID)
+	blob, err := r.deps.Blobs.GetBlobPart(ctx, r.in.RemoteID, r.in.BlobID, 0, checkedint.ClampUint64ToInt64(r.in.BlobSize))
 	if err != nil {
 		return err
 	}

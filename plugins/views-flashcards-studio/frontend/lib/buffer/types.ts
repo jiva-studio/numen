@@ -5,12 +5,19 @@ import type { Result } from '@numen/plugin-sdk'
 import type { NoteContents, NoteResult } from './noteResult'
 
 export type NoteErrorCode =
-  'tooLarge' | 'bodyUnwritable' | 'notANote' | 'notText' | 'unreadable' | 'unreachable'
+  | 'tooLarge'
+  | 'bodyUnwritable'
+  | 'notANote'
+  | 'notText'
+  | 'unreadable'
+  | 'unreachable'
+  /** The file changed at every attempt to write it, or no conflict copy could be named. */
+  | 'changed'
 
-export type State = 'loading' | 'clean' | 'unsaved' | 'saving' | 'stale' | 'gone' | 'error'
+export type State = 'loading' | 'clean' | 'unsaved' | 'saving' | 'gone' | 'error'
 
 export interface NoteBaseline {
-  readonly prose?: string
+  readonly prose: string
   readonly stat: string
 }
 
@@ -24,15 +31,11 @@ export interface OpenNote {
   readonly isRead: boolean
 }
 
+/** The files of a vault. A body read from a file can differ from the text sent to it and still be the same text. */
 export interface Notes {
   read(path: string): Promise<NoteResult>
   write(path: string, body: string, observed: NoteBaseline | null): Promise<WriteResult>
-}
-
-export interface ConflictWords {
-  readonly says: string
-  readonly keep: string
-  readonly take: string
+  isSameText(read: string, sent: string): boolean
 }
 
 export interface OpenNotesOptions {

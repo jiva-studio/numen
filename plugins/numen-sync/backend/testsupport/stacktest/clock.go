@@ -10,8 +10,6 @@ import (
 	"time"
 )
 
-const eventuallyLimit = 10 * time.Second
-
 type Clock struct {
 	mu      sync.Mutex
 	now     time.Time
@@ -79,19 +77,6 @@ func WaitUntil(tb testing.TB, what string, condition func() bool) {
 		case <-timeout:
 			tb.Fatalf("timed out waiting for %s", what)
 		case <-time.After(5 * time.Millisecond):
-		}
-	}
-}
-
-func AwaitCondition(t *testing.T, what string, condition func() bool) {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), eventuallyLimit)
-	defer cancel()
-	for !condition() {
-		select {
-		case <-ctx.Done():
-			t.Fatalf("waited for %s and it did not happen", what)
-		case <-time.After(10 * time.Millisecond):
 		}
 	}
 }

@@ -86,16 +86,53 @@ describe('a deck tab closed', () => {
     expect(one.decks.getTitle('Beasts.md')).toBe('Animals')
   })
 
-  it('stays where the file moved past its contents', async () => {
-    const one = await openDeck({ isChanged: true })
+  it('stays with the edits of a removed file', async () => {
+    const one = await openDeck({ isRemoved: true })
     one.tab.actions.addCard('Animal', [], null)
-    await one.decks.store.flush()
+    await one.decks.store.flushPending(one.tab.id)
 
     one.tab.file.close(one.id)
     await settle()
 
     expect(one.windowTabs.each(DECK)).toHaveLength(1)
     expect(one.decks.getTitle('Animals.md')).toBe('Animals')
+  })
+
+  it('stays with its edits and the error while they cannot be written', async () => {
+    const one = await openDeck({ wrote: 'deckTooLarge' })
+    one.tab.actions.writeCardField('k7m2xq9fzp', 'Name', 1, 'Vicuña')
+
+    one.tab.file.close(one.id)
+    await settle()
+
+    expect(one.windowTabs.each(DECK)).toHaveLength(1)
+    expect(one.tab.data.note.value).toMatchObject({ state: 'error', error: 'tooLarge' })
+    expect(one.tab.data.errorMessage.value).not.toBe('')
+    expect(one.tab.data.note.value.body).toContain('Vicuña')
+  })
+
+  it('writes its edits before the tab closes', async () => {
+    const one = await openDeck()
+    one.tab.actions.writeCardField('k7m2xq9fzp', 'Name', 1, 'Vicuña')
+
+    one.tab.file.close(one.id)
+    await settle()
+
+    expect(one.written).toStrictEqual(['Animals.md Vicuña, Alpaca'])
+    expect(one.windowTabs.each(DECK)).toHaveLength(0)
+  })
+
+  it('closes with its unwritten edits when the window closes the tab of a removed file', async () => {
+    const one = await openDeck({ wrote: 'deckTooLarge' })
+    one.tab.actions.writeCardField('k7m2xq9fzp', 'Name', 1, 'Vicuña')
+    await one.decks.kind.flushPending?.(one.tab)
+
+    one.windowTabs.requestClose(one.id)
+    one.windowTabs.requestClose(one.id)
+    await settle()
+
+    expect(one.windowTabs.each(DECK)).toHaveLength(0)
+    expect(one.decks.store.getOpenIds()).toStrictEqual([])
   })
 
   it('keeps the transcript about a file another tab still remains at', async () => {
@@ -174,12 +211,12 @@ describe('a deck tab closed', () => {
 })
 
 describe('what the window asks of a deck tab', () => {
-  it('is asking while the file moved past what the deck holds, and not otherwise', async () => {
-    const one = await openDeck({ isChanged: true })
+  it('is asking while it has the edits of a removed file, and not otherwise', async () => {
+    const one = await openDeck({ isRemoved: true })
     expect(one.decks.kind.isAsking?.(one.tab)).toBe(false)
 
     one.tab.actions.addCard('Animal', [], null)
-    await one.decks.store.flush()
+    await one.decks.store.flushPending(one.tab.id)
 
     expect(one.decks.kind.isAsking?.(one.tab)).toBe(true)
   })

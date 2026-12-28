@@ -1,10 +1,7 @@
 package synctest
 
 import (
-	"context"
-	"strings"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -14,9 +11,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/dropdownload"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/fetchfile"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/finalpass"
 )
 
 // NewPhone makes a computer that is a phone: it restores the identity of the words, joins the account, signs in
@@ -36,21 +30,6 @@ func (c *Computer) FetchDeps() groups.Fetch {
 	}
 }
 
-func (c *Computer) DropDeps() dropdownload.Deps {
-	return dropdownload.Deps{Host: c.Host, State: c.State}
-}
-
-// NewFinalPass returns the final pass of the lifecycle over pass.
-func (c *Computer) NewFinalPass(pass finalpass.Pass) *finalpass.FinalPass {
-	return finalpass.NewFinalPass(finalpass.Deps{Pass: pass, Host: c.Host, State: c.State, Clock: c.Clock, IsUnreachable: cloud.IsUnreachable})
-}
-
-func (c *Computer) WriteFileOfSize(id domain.VaultID, path string, size int) string {
-	content := strings.Repeat("g", size)
-	c.Vaults.With(id).WriteFile(path, content)
-	return content
-}
-
 func (c *Computer) ListAbsent(t *testing.T, id domain.VaultID) []host.AbsentFile {
 	t.Helper()
 	files, err := c.Vaults.With(id).ListAbsentFiles(t.Context())
@@ -68,65 +47,4 @@ func (c *Computer) IsAbsent(t *testing.T, id domain.VaultID, path string) bool {
 		}
 	}
 	return false
-}
-
-const (
-	// ComputerVault and PhoneVault are the names of the two vaults of a PhoneWorld.
-	ComputerVault = "Test"
-	PhoneVault    = "Phone"
-)
-
-// PhoneWorld is one account on a server with a computer and a phone, the phone connected to the synced vault of
-// the computer, as the background of the phone features has it.
-type PhoneWorld struct {
-	Server   *stacktest.Server
-	Clock    *stacktest.Clock
-	Computer *Computer
-	Phone    *Computer
-	fetch    *fetchfile.FetchFile
-}
-
-func NewPhoneWorld(t *testing.T) *PhoneWorld {
-	t.Helper()
-	clock := stacktest.NewClock(stacktest.GetStart())
-	server := stacktest.NewServer(t, clock)
-	words := stacktest.NewWords(t)
-	computer := NewFirstComputer(t, server, clock, ComputerVault, words)
-	computer.Connect(t, ComputerVault)
-	phone := NewPhone(t, server, clock, PhoneVault, words, computer)
-	phone.ConnectExisting(t, PhoneVault, computer.Link(t, ComputerVault).RemoteVaultID)
-	return &PhoneWorld{
-		Server: server, Clock: clock, Computer: computer, Phone: phone, fetch: phone.FetchDeps().NewFetchFile(),
-	}
-}
-
-func (w *PhoneWorld) SyncComputer(t *testing.T) {
-	t.Helper()
-	if err := w.Computer.Sync(t.Context(), ComputerVault); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func (w *PhoneWorld) SyncPhone(t *testing.T) {
-	t.Helper()
-	if err := w.Phone.Sync(t.Context(), PhoneVault); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func (w *PhoneWorld) Fetch(ctx context.Context, path string) error {
-	return w.fetch.Execute(ctx, PhoneVault, path)
-}
-
-func (w *PhoneWorld) DropDownload(ctx context.Context, path string) error {
-	return dropdownload.NewDropDownload(w.Phone.DropDeps()).Execute(ctx, PhoneVault, path)
-}
-
-func (w *PhoneWorld) WriteGuide(t *testing.T, path string) string {
-	t.Helper()
-	content := w.Computer.WriteFileOfSize(ComputerVault, path, 5<<20)
-	w.Clock.Advance(time.Minute)
-	w.SyncComputer(t)
-	w.SyncPhone(t)
-	return content
 }

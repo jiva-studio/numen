@@ -27,7 +27,7 @@ type Blobs struct {
 // gatherWait is how long a read of Blobs waits for the others of a gather before it goes on alone.
 const gatherWait = 2 * time.Second
 
-func (f *Blobs) GetBlob(ctx context.Context, _, blobID []byte) ([]byte, error) {
+func (f *Blobs) GetBlobPart(ctx context.Context, _, blobID []byte, _, _ int64) ([]byte, error) {
 	defer f.enter(ctx)()
 	if f.Err != nil {
 		return nil, f.Err

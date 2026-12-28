@@ -45,7 +45,7 @@ func (s offers) add(ctx context.Context, o *offer) error {
 
 func (s offers) watch(ctx context.Context, o *offer) {
 	var after uint32
-	var backoff relay.Backoff
+	backoff := relay.NewBackoff()
 	defer s.finish(ctx, o)
 	for ctx.Err() == nil && !s.clock.Now().After(o.expiresAt) && !isOfferDone(s.hub, o) {
 		answer, err := s.relay.WaitMessages(ctx, o.id, relay.Displayer, after, waitFor)

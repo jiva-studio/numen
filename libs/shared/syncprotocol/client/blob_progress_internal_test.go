@@ -324,3 +324,21 @@ func TestGetUploadDeadline_GrowsWithTheSizeBetweenAMinuteAndAnHour(t *testing.T)
 		}
 	}
 }
+
+func TestGetDrainTime_GrowsWithTheSizeUpToTwentySeconds(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		size int64
+		want time.Duration
+	}{
+		{-1, 0},
+		{minDrainRate - 1, 0},
+		{minDrainRate, time.Second},
+		{20 * minDrainRate, 20 * time.Second},
+		{64 << 20, 20 * time.Second},
+	} {
+		if got := getDrainTime(tc.size); got != tc.want {
+			t.Errorf("getDrainTime(%d) = %v, want %v", tc.size, got, tc.want)
+		}
+	}
+}

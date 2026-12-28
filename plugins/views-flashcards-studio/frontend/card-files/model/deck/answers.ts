@@ -1,18 +1,18 @@
 import { WORDS as words } from '../../../words'
 import { getFileName } from '@numen/plugin-sdk'
-import type { ErrorCode, DeckProblem } from '../../../types'
+import type { CardsFailure, ErrorCode, DeckProblem } from '../../../types'
 
 /** What the vault reported about one file the last time it was read or written. */
 export interface VaultAnswer {
   readonly problems: readonly DeckProblem[]
   readonly reading: ErrorCode | null
-  readonly writing: ErrorCode | null
+  readonly writing: CardsFailure | null
   readonly bound: number
 }
 
 const NOTHING: VaultAnswer = { problems: [], reading: null, writing: null, bound: 0 }
 
-const findFailureReason = (errorCode: ErrorCode | null, linked: number): string | null => {
+const findFailureReason = (errorCode: CardsFailure | null, linked: number): string | null => {
   if (errorCode === 'deckTooLarge') return words.tooLarge(linked)
   if (errorCode === 'notADeck') return words.notADeck
   return null
@@ -41,7 +41,7 @@ export interface ReadAnswer {
 }
 
 export interface WriteAnswer {
-  readonly error?: ErrorCode | null
+  readonly error?: CardsFailure | null
   readonly bound: number
 }
 

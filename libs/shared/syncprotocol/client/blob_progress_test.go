@@ -137,14 +137,14 @@ func TestGetBlobRange_NoTotalTimeLimitsABodyThatKeepsArriving(t *testing.T) {
 	}
 }
 
-func TestGetBlob_ABodyThatStopsArrivingEndsAfterTheIdleTime(t *testing.T) {
+func TestGetBlobPart_ABodyThatStopsArrivingEndsAfterTheIdleTime(t *testing.T) {
 	t.Parallel()
 	address, stalled := serveByStep(t, 3, nil)
 	timers := &fakeTimers{}
 	client := syncclient.NewBlobHTTPClientWithTimers(address, idle, timers)
 	result := make(chan error, 1)
 	go func() {
-		_, err := syncclient.GetBlob(t.Context(), client, address+"/blob")
+		_, err := syncclient.GetBlobPart(t.Context(), client, address+"/blob", 0, 4*chunk)
 		result <- err
 	}()
 	<-stalled
@@ -251,5 +251,51 @@ func TestBlobClient_EndsAnUploadThatKeepsMovingPastTheDeadlineOfItsSize(t *testi
 
 	if !errors.Is(err, syncclient.ErrTransferStalled) {
 		t.Fatalf("error = %v, want ErrTransferStalled once the upload ran past a minute", err)
+	}
+}
+
+func TestNewBlobHTTPClient_IdleTimeoutOfAnUploadIncludesDrainTime(t *testing.T) {
+	t.Parallel()
+	const drainTime = 2 * time.Second
+	for _, tc := range []struct {
+		name      string
+		wait      time.Duration
+		isStalled bool
+	}{
+		{name: "an answer within the idle time and the time the body drains", wait: idle + drainTime - 1},
+		{name: "no answer after that time", wait: idle + drainTime, isStalled: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			received, answer := make(chan struct{}), make(chan struct{})
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if _, err := io.Copy(io.Discard, r.Body); err != nil {
+					return
+				}
+				close(received)
+				select {
+				case <-answer:
+					w.WriteHeader(http.StatusOK)
+				case <-r.Context().Done():
+				}
+			}))
+			t.Cleanup(server.Close)
+			timers := &fakeTimers{}
+			result := make(chan error, 1)
+			go func() {
+				client := syncclient.NewBlobHTTPClientWithTimers(server.URL, idle, timers)
+				result <- syncclient.PutBlob(t.Context(), client, server.URL+"/blob", make([]byte, 16<<10))
+			}()
+			<-received
+
+			timers.Advance(tc.wait)
+			if !tc.isStalled {
+				close(answer)
+			}
+
+			if err := <-result; errors.Is(err, syncclient.ErrTransferStalled) != tc.isStalled || (err != nil) != tc.isStalled {
+				t.Errorf("PutBlob = %v, want a stall %v", err, tc.isStalled)
+			}
+		})
 	}
 }

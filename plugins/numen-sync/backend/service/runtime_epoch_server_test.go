@@ -1,6 +1,7 @@
 package service
 
 import (
+	"crypto/rand"
 	"encoding/binary"
 	"net/http"
 	"net/http/httptest"
@@ -8,11 +9,18 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account/accounttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
+	accountadapter "github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/rotatevaultkeys"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/settingswire"
 )
@@ -45,28 +53,71 @@ func newHostOfOneVault(t *testing.T) hostcall.Endpoint {
 	return hostcall.Endpoint{BaseURL: served.URL, Token: "token"}
 }
 
-func newSyncedVaultOfANewEpoch(t *testing.T) (*stacktest.Server, *synctest.Computer) {
+// signer is the identity of a device: the host signs for Numen Sync, and the fake signs for another plugin.
+type signer struct {
+	*accountadapter.Account
+	*accounttest.Fake
+}
+
+func startSessionOf(t *testing.T, server *stacktest.Server, clock *stacktest.Clock, fake *accounttest.Fake) *stacktest.Session {
+	t.Helper()
+	endpoint, err := hostcall.ReadVars(fake.BuildVars("token"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := stacktest.NewSession(server, clock, signer{Account: accountadapter.New(account.NewClient(endpoint)), Fake: fake})
+	if err := c.SignIn(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func newSyncedVaultOfANewEpoch(t *testing.T) (*stacktest.Server, *accounttest.Fake) {
 	t.Helper()
 	clock := stacktest.NewClock(stacktest.GetStart())
 	server := stacktest.NewServer(t, clock)
 	words := stacktest.NewWords(t)
-	first := synctest.NewFirstComputer(t, server, clock, "Test", words)
-	first.Connect(t, "Test")
-	first.WriteNote("Test", "Shopping list.md", "milk")
-	if err := first.Sync(t.Context(), "Test"); err != nil {
+	first := accounttest.NewFake(t, accountprotocol.SignInPluginID)
+	first.SetClock(clock)
+	first.StartRestore(words)
+	owner := startSessionOf(t, server, clock, first)
+	owner.Subscribe(t, server.Stack, stacktest.DefaultPlan)
+	healthEndpoint, err := hostcall.ReadVars(healthtest.NewHost(t).BuildVars("token"))
+	if err != nil {
 		t.Fatal(err)
 	}
-	restored := synctest.NewSecondComputer(t, server, clock, "Copy", words)
-	restored.ConnectExisting(t, "Copy", first.Link(t, "Test").RemoteVaultID)
-	if rotated, err := rotatevaultkeys.NewRotateVaultKeys(restored.RotateDeps()).Execute(t.Context()); err != nil || rotated != 1 {
-		t.Fatalf("rotated = %d, error = %v, want the synced vault given a key of the new epoch", rotated, err)
+	host := storetest.NewHost("Test")
+	connecting := catalog.NewConnectVault(owner.NewCatalogs(host, owner.NewState(host), health.NewClient(healthEndpoint)).NewCatalogDeps())
+	if err := connecting.Execute(t.Context(), catalog.ConnectInput{VaultID: "Test", Mode: catalog.ModeNew, RemoteID: ""}); err != nil {
+		t.Fatal(err)
+	}
+
+	second := accounttest.NewFake(t, accountprotocol.SignInPluginID)
+	second.SetClock(clock)
+	second.StartRestoreAsCore(words)
+	endpoint, err := hostcall.ReadVars(second.BuildVars("token"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := account.NewClient(endpoint).CompleteRestore(t.Context(), first.Public().Chain); err != nil {
+		t.Fatal(err)
+	}
+	restored := startSessionOf(t, server, clock, second)
+	empty := storetest.NewHost()
+	log := restored.NewCatalogs(empty, restored.NewState(empty), nil).Log
+	keys, err := rotatevaultkeys.NewRotateVaultKeys(rotatevaultkeys.Deps{
+		Catalog: log.Catalog, Format: log.Format, Bodies: log.Bodies, Chain: log.Chain, Crypto: log.Crypto, Identity: log.Identity,
+		Host: empty, State: restored.NewState(empty), Random: rand.Reader, Core: nil,
+	}).RotateRemote(t.Context(), restored.ReadCatalog(t)[0].GetVaultId())
+	if err != nil || len(keys) != 2 {
+		t.Fatalf("keys = %d, error = %v, want the synced vault given a key of the new epoch", len(keys), err)
 	}
 	return server, first
 }
 
 func TestRuntime_GetAVaultFromTheCloudListsTheVaultsAfterAnotherComputerMovedTheKeysToANewEpoch(t *testing.T) {
 	server, first := newSyncedVaultOfANewEpoch(t)
-	_, backend := newComputerOf(t, first.Fake, newHostOfOneVault(t)).startWith(t, map[string]string{
+	_, backend := newComputerOf(t, first, newHostOfOneVault(t)).startWith(t, map[string]string{
 		settingswire.SettingServer: server.URL, settingswire.SettingSignInServer: server.AccountURL, settingswire.SettingEpochRoot: os.Getenv(stacktest.EnvRootKey),
 	})
 	var listed api.ListRemoteVaultsResponse

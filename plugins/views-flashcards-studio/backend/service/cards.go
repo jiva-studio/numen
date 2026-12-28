@@ -18,7 +18,7 @@ type cardsHandler struct {
 	*vaultSession
 	read        cards.Read
 	list        cards.List
-	write       cards.Write
+	save        cards.Save
 	create      cards.Create
 	renameField cards.RenameField
 }
@@ -29,7 +29,7 @@ func (b *Backend) newCardsHandler() *cardsHandler {
 		vaultSession: b.vaultSession,
 		read:         cards.NewRead(cfg.Readers, cfg.Links),
 		list:         cards.NewList(cfg.Readers, cfg.CardModels),
-		write:        cards.NewWrite(cfg.Readers, cfg.Writers, cfg.Links, cfg.Index, cfg.Now, cfg.Entropy),
+		save:         cards.NewSave(cfg),
 		create:       cards.NewCreate(cfg.Writers, cfg.Index, cfg.Now, cfg.Entropy),
 		renameField:  cards.NewRenameField(cfg, cards.UnboundedDecks),
 	}
@@ -105,8 +105,8 @@ func (h *cardsHandler) WriteDeck(ctx context.Context, req *api.WriteDeckRequest)
 	if err != nil {
 		return nil, apierror.NewError(server.CodeInvalidArgument, err)
 	}
-	wrote, err := h.write.WriteDeck(ctx, showing, req.Path, body, filewire.GetStat(req.Baseline))
-	return cardwire.NewWriteDeckResponse(wrote.FileStat, err)
+	saved, err := h.save.SaveDeck(ctx, showing, req.Path, body, filewire.GetBaseline(req.Baseline))
+	return cardwire.NewWriteDeckResponse(saved, err)
 }
 
 func (h *cardsHandler) WriteCardModel(ctx context.Context, req *api.WriteCardModelRequest) (*api.WriteCardModelResponse, error) {
@@ -119,6 +119,6 @@ func (h *cardsHandler) WriteCardModel(ctx context.Context, req *api.WriteCardMod
 	if err != nil {
 		return nil, apierror.NewError(server.CodeInvalidArgument, err)
 	}
-	pos, err := h.write.WriteCardModel(ctx, showing, req.Path, body, req.Fields, filewire.GetStat(req.Baseline))
-	return cardwire.NewWriteCardModelResponse(pos, err)
+	saved, err := h.save.SaveCardModel(ctx, showing, req.Path, body, req.Fields, filewire.GetBaseline(req.Baseline))
+	return cardwire.NewWriteCardModelResponse(saved, err)
 }

@@ -81,7 +81,7 @@ func replace(
 	sync func(*os.File) error,
 ) (stat Stat, err error) {
 	dir := filepath.Dir(target)
-	tmp, pos, err := createTempFile(root, dir, getTempPattern(filepath.Base(target)), getRandomSuffix)
+	tmp, pos, err := createTempFile(root, dir, getTempPattern(filepath.Base(target)), 0o600, getRandomSuffix)
 	if err != nil {
 		return Stat{}, err
 	}
@@ -120,11 +120,11 @@ func getTempPattern(name string) string {
 	return "." + name + ".*"
 }
 
-func createTempFile(root *os.Root, dir, pattern string, getSuffix func() string) (*os.File, string, error) {
+func createTempFile(root *os.Root, dir, pattern string, mode fs.FileMode, getSuffix func() string) (*os.File, string, error) {
 	prefix, suffix, _ := strings.Cut(pattern, "*")
 	for range tempFileAttempts {
 		name := filepath.Join(dir, prefix+getSuffix()+suffix)
-		file, err := root.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+		file, err := root.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, mode)
 		if errors.Is(err, fs.ErrExist) {
 			continue
 		}

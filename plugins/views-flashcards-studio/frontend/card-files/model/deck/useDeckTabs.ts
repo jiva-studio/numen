@@ -27,6 +27,7 @@ import {
   deserializeVaultDeck,
   createDeckCards,
   serializeBufferSectionsToVaultSections,
+  isDeckWritten,
   type BufferDeck,
 } from '../../lib/deck/deck'
 import type { Cards } from '../../../types'
@@ -136,12 +137,14 @@ function createDeckNotePort(
         observed?.stat ?? null,
       )
       vaultAnswers.recordWrite(path, {
-        error: answer.ok ? null : getFailureCode(answer.error.code),
+        error: answer.ok ? null : answer.error.code,
         bound: answer.ok ? 0 : answer.error.bound,
       })
       if (!answer.ok) return asFailure(answer.error.code)
       return asValue({ body: '', at: answer.value.at })
     },
+    isSameText: (read, sent) =>
+      isDeckWritten(deserializeBufferDeckFromString(read), deserializeBufferDeckFromString(sent)),
   }
 }
 
@@ -205,9 +208,6 @@ function createDeckTabFactory(deps: DeckTabStateFactoryDeps) {
       file: {
         keepMine: () => {
           store.keep(id).catch(reportFailure)
-        },
-        takeFile: () => {
-          store.take(id).catch(reportFailure)
         },
         close: (tab) => {
           const path = store.getPath(id)

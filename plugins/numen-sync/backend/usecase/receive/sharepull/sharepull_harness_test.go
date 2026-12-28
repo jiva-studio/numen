@@ -67,7 +67,7 @@ func (f *fakeShareReader) GetSharePage(ctx context.Context, _ []byte, sinceSeq u
 	return note.SharePage{Changes: nil, NextSeq: sinceSeq, HasMore: false}, nil
 }
 
-func (f *fakeShareReader) GetShareBlob(ctx context.Context, _, blobID []byte) ([]byte, error) {
+func (f *fakeShareReader) GetShareBlob(ctx context.Context, _, blobID []byte, _ int64) ([]byte, error) {
 	f.blobCalls++
 	key := hex.EncodeToString(blobID)
 	if err, ok := f.blobErrBy[key]; ok {

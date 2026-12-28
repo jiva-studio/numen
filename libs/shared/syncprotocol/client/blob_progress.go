@@ -19,11 +19,21 @@ const (
 	minUploadRate     = 64 << 10
 )
 
+// maxDrainTime and minDrainRate bound how long the bytes of an upload take from the socket buffer to the storage.
+const (
+	maxDrainTime = 20 * time.Second
+	minDrainRate = 8 << 10
+)
+
 func getUploadDeadline(size int64) time.Duration {
 	if size <= 0 {
 		return minUploadDeadline
 	}
 	return min(maxUploadDeadline, minUploadDeadline+time.Duration(size/minUploadRate)*time.Second)
+}
+
+func getDrainTime(size int64) time.Duration {
+	return min(maxDrainTime, time.Duration(max(size, 0)/minDrainRate)*time.Second)
 }
 
 // Timer is a started timer of a Timers.
@@ -142,7 +152,11 @@ type progressTransport struct {
 
 func (p progressTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	ctx, cancel := context.WithCancelCause(request.Context())
-	timer := newProgressTimer(p.timers, p.idle, cancel)
+	idle := p.idle
+	if request.Method == http.MethodPut {
+		idle += getDrainTime(request.ContentLength)
+	}
+	timer := newProgressTimer(p.timers, idle, cancel)
 	request = request.WithContext(ctx)
 	if request.Method == http.MethodPut {
 		timer.startDeadline(p.timers, getUploadDeadline(request.ContentLength))

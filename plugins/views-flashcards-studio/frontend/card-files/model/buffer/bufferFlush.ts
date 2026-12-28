@@ -1,10 +1,10 @@
 import { UnsavedBuffersError } from '@numen/plugin-sdk'
-import { markUnreachable, type BufferTab } from './bufferTab'
+import { isDirty, isHoldingText, markUnreachable, type BufferTab } from './bufferTab'
 import type { createBufferReader } from './bufferReader'
 import { RETRYABLE_ERRORS, type createBufferWriter } from './bufferWriter'
 
 const isUnsavedTab = (tab: BufferTab): boolean =>
-  tab.state === 'error' && tab.baseline !== null && tab.body !== tab.baseline.prose
+  (tab.state === 'error' && isDirty(tab)) || isHoldingText(tab)
 
 /** Writes every tab at once, and gives the person the choice between the text and the file for each tab that stays unwritten. */
 export function createBufferFlush(
@@ -12,12 +12,13 @@ export function createBufferFlush(
   writer: ReturnType<typeof createBufferWriter>,
   reader: ReturnType<typeof createBufferReader>,
 ) {
-  /** Writes the text over the file, and answers once the write has ended. */
+  /** Writes the text of a stopped tab, creating a removed file again, and answers once the write has ended. */
   async function keep(id: string): Promise<void> {
     const tab = tabs.get(id)
-    if (!tab) return
-    tab.keepOverride = true
+    if (!tab || tab.baseline === null || (tab.state !== 'gone' && tab.state !== 'error')) return
+    if (tab.state === 'gone') tab.shouldCreateFile = true
     tab.state = 'unsaved'
+    tab.error = null
     await writer.write(id).catch(() => markUnreachable(tab))
   }
 
