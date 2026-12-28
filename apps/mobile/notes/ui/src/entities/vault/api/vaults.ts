@@ -2,25 +2,36 @@
  * The vaults of the phone over the vault, vaults and remote vault services. Every vault the person makes is a
  * folder in `vaults` under `dir`, the folder of the core: the one folder the core takes new vaults in.
  */
-import { NOTE_ERROR_CODE } from '@numen/core-client'
+import { Code, ConnectError } from '@connectrpc/connect'
+import { NOTE_ERROR_CODE, type RemoteVaultFailure } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
-import { formatCallClause, formatCodeClause, formatError, formatErrorCode } from '@/shared/api/errors'
+import { formatCallClause, formatCodeClause, formatError, logFailure } from '@/shared/api/errors'
 import { t, type TextKey } from '@/shared/lib/t'
 import type { SyncedVault, Vault, VaultApi } from '../lib/vault'
 
 type VaultClients = Pick<MobileClients, 'vault' | 'vaults' | 'remoteVaults'>
 
-/** Why a vault does not open, for the codes whose shared text is about a note. */
-const OPEN_CLAUSES: Readonly<Partial<Record<number, TextKey>>> = {
+/** Why the core refused a vault, for the codes whose shared text is about a note. */
+const VAULT_CLAUSES: Readonly<Partial<Record<number, TextKey>>> = {
   [NOTE_ERROR_CODE.UNREADABLE]: 'vaults.folderUnreadable',
   [NOTE_ERROR_CODE.INVALID]: 'vaults.folderInvalid',
   [NOTE_ERROR_CODE.NOT_FOUND]: 'vaults.missing',
 }
 
-function formatOpenClause(errorCode: number): string {
-  const key = OPEN_CLAUSES[errorCode]
+function formatVaultClause(errorCode: number): string {
+  const key = VAULT_CLAUSES[errorCode]
   return key ? t(key) : formatCodeClause(errorCode)
+}
+
+function formatRemoteFailure({ error, message, code }: RemoteVaultFailure): string {
+  if (code === NOTE_ERROR_CODE.UNAVAILABLE) return message
+  if (code === undefined && error === 'failed') return message
+  logFailure(message)
+  if (code !== undefined) return formatVaultClause(code)
+  return formatError(
+    new ConnectError('', error === 'invalidPath' ? Code.InvalidArgument : Code.FailedPrecondition),
+  )
 }
 
 async function answer<T>(
@@ -34,11 +45,17 @@ async function answer<T>(
   }
 }
 
+/**
+ * The calls of the vaults over `clients`. The provider of the synced vaults answers UNAVAILABLE for every refusal, so its
+ * own words are given.
+ */
 export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
   const vaultsFolder = `${dir.replace(/\/+$/, '')}/vaults`
   async function suggestPath(name: string): Promise<Result<string, string>> {
     const suggested = await clients.remoteVaults.suggestVaultPath(name, vaultsFolder)
-    return suggested.ok ? asValue(suggested.value.path) : asFailure(suggested.error.message)
+    return suggested.ok
+      ? asValue(suggested.value.path)
+      : asFailure(formatRemoteFailure(suggested.error))
   }
 
   return {
@@ -56,7 +73,7 @@ export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
 
     async listSyncedVaults() {
       const listed = await clients.remoteVaults.listRemoteVaults()
-      if (!listed.ok) return asFailure(listed.error.message)
+      if (!listed.ok) return asFailure(formatRemoteFailure(listed.error))
       return asValue({
         away: listed.value
           .filter((one) => one.vaultId === '')
@@ -70,7 +87,8 @@ export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
       if (!opened.ok) return opened
       const { error, detail } = opened.value
       if (!error) return asValue(undefined)
-      return asFailure(detail || formatOpenClause(error))
+      logFailure(detail)
+      return asFailure(formatVaultClause(error))
     },
 
     async createVault(name) {
@@ -79,20 +97,21 @@ export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
       const added = await answer(() => clients.vaults.addVault({ path: path.value, name }))
       if (!added.ok) return added
       const { vault, error, detail } = added.value
-      if (error || vault === undefined) return asFailure(detail || formatErrorCode(error))
-      return asValue(vault.id)
+      if (!error && vault !== undefined) return asValue(vault.id)
+      logFailure(detail)
+      return asFailure(formatVaultClause(error))
     },
 
     async createSyncedVault(vault) {
       const path = await suggestPath(vault.name)
       if (!path.ok) return path
       const opened = await clients.remoteVaults.openRemoteVault(vault.remoteId, path.value)
-      return opened.ok ? opened : asFailure(opened.error.message)
+      return opened.ok ? opened : asFailure(formatRemoteFailure(opened.error))
     },
 
     async removeVaultCopy(id) {
       const removed = await clients.remoteVaults.removeVaultCopy(id)
-      return removed.ok ? removed : asFailure(removed.error.message)
+      return removed.ok ? removed : asFailure(formatRemoteFailure(removed.error))
     },
   }
 }

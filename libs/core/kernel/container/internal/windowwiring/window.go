@@ -55,14 +55,16 @@ type Launch struct {
 }
 
 // Startup is the window to open: the vault it shows, the output, the frame, and the registry and index it opens over.
+// HandleError receives the causes of its failed tasks.
 type Startup struct {
-	Profile Profile
-	Vault   domain.Vault
-	Out     io.Writer
-	Frame   editor.Frame
-	Ports   registry.Ports
-	DB      *vaultwiring.Index
-	Closers []windowsession.CloseFunc
+	Profile     Profile
+	Vault       domain.Vault
+	Out         io.Writer
+	Frame       editor.Frame
+	Ports       registry.Ports
+	DB          *vaultwiring.Index
+	Closers     []windowsession.CloseFunc
+	HandleError func(error)
 }
 
 // Events emits an event to the plugins.
@@ -106,6 +108,7 @@ func Build(
 	embedding := indexing.NewEmbedding(source.SearchSource, source.Watcher, db.Chunks().Vectors())
 	state := editor.NewSession(s.Frame)
 	page := editor.NewPageAccess(tasks, state)
+	page.Window.HandleError = s.HandleError
 	events := &editor.Events{Emit: plugins.Events.EmitEvent}
 	generations := indexgeneration.New(strconv.FormatInt(vaultDeps.Clock.Now().UnixNano(), 36))
 	counts := indexing.NewVectorCounts(embedding, &state.Runtime).Execute

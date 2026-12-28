@@ -1,7 +1,7 @@
 import { formatBytes } from '@numen/ui'
 import type { PausedDeletions, RemoteVault, SyncPhase, Vault } from '../api/vaults'
 import { formatLastSync } from '../lib/lastSync'
-import { t } from '../../lib/t'
+import { getErrorText, t } from '../../lib/t'
 
 type RowTone = 'ok' | 'warning' | 'alarm'
 
@@ -111,7 +111,8 @@ const getTransferDetail = (vault: Vault): RowDetail => {
 const getRowDetail = (vault: Vault, now: Date, cloud: readonly RemoteVault[]): RowDetail => {
   const still = { isTransferring: false, progress: null }
   if (isUnreadable(vault)) {
-    return { ...still, qualifier: t('vaults.stateUnreadable'), facts: [vault.problem] }
+    const problem = getErrorText({ message: vault.problem, params: {} })
+    return { ...still, qualifier: t('vaults.stateUnreadable'), facts: [problem] }
   }
   const facts = getCloudFacts(cloud, vault)
   const paused = getPausedQualifier(vault.pausedDeletions)

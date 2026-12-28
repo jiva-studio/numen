@@ -738,12 +738,12 @@ func TestAFailedTaskOfTheCoreIsWarnedAboutInItsEnglishSentences(t *testing.T) {
 	t.Parallel()
 	provided := stubSession{failed: []work.Task{{
 		ID: "import", PluginName: "Scans", Title: "task.importFiles", Error: "task.importFiles.moreFailed",
-		Params: map[string]string{"failures": "mill.pdf: exists", "count": "2"},
+		Params: map[string]string{"names": "mill.pdf", "count": "2"},
 	}}}
 
 	_, stderr, err := runWithStderr(t, provided, "help")
 
-	if want := "numen: warning: Scans: Import files: mill.pdf: exists; and 2 more\n"; err != nil || stderr != want {
+	if want := "numen: warning: Scans: Import files: Not copied: mill.pdf and 2 more\n"; err != nil || stderr != want {
 		t.Errorf("the warning was %q (%v), want %q", stderr, err, want)
 	}
 }

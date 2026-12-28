@@ -12,6 +12,7 @@ import {
 import { PLUGIN_START_LIMIT_MS } from './limits'
 import { createStartScope, type StartScope } from './startContext'
 import { createStartLimit, type StartLimit } from './startLimit'
+import { PluginStartTimeoutError } from './startTimeoutError'
 
 export interface ActivePluginEntry {
   readonly pluginId: string
@@ -21,16 +22,18 @@ export interface ActivePluginEntry {
 export interface ActivateContext extends ResolveModuleContext {
   readonly host: LoaderHost
   readonly activePlugins: { value: ReadonlyMap<string, ActivePluginEntry> }
-  readonly failures: { value: ReadonlyMap<string, string> }
+  readonly failures: { value: ReadonlyMap<string, Error> }
   readonly reportError: (pluginId: string, error: unknown) => void
   readonly starts: Map<string, number>
 }
 
-function getFailureMessage(error: unknown): string {
-  return error instanceof Error ? error.message : `the plugin threw a ${typeof error}, not an Error`
+function toError(error: unknown): Error {
+  return error instanceof Error
+    ? error
+    : new Error(`the plugin threw a ${typeof error}, not an Error`)
 }
 
-function setFailure(ctx: ActivateContext, pluginId: string, error: string | undefined): void {
+function setFailure(ctx: ActivateContext, pluginId: string, error: Error | undefined): void {
   const next = new Map(ctx.failures.value)
   if (error === undefined) next.delete(pluginId)
   else next.set(pluginId, error)
@@ -96,7 +99,7 @@ async function startEntry(
     }
     start.scope.cancel()
     discardEntry(ctx, pluginId)
-    setFailure(ctx, pluginId, getFailureMessage(error))
+    setFailure(ctx, pluginId, toError(error))
     ctx.reportError(pluginId, error)
     return false
   }
@@ -132,8 +135,8 @@ export async function activateEntry(
   if (outcome !== 'expired') return outcome
   scope.cancel()
   discardEntry(ctx, pluginId)
-  const error = new Error(`The plugin did not start within ${PLUGIN_START_LIMIT_MS / 1000} s`)
-  setFailure(ctx, pluginId, error.message)
+  const error = new PluginStartTimeoutError(PLUGIN_START_LIMIT_MS / 1000)
+  setFailure(ctx, pluginId, error)
   ctx.reportError(pluginId, error)
   return false
 }

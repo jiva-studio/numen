@@ -3,12 +3,14 @@ package windowlifecycle
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/locales"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 )
 
@@ -28,12 +30,16 @@ var ErrNoCancellableTask = errors.New("no cancellable task has that id")
 //
 // Both windows share this implementation, so tasks have one wire shape and the
 // quit drain is implemented once.
+//
+// HandleError receives the cause of each failed task.
 type Window struct {
 	Name string
 
 	Tasks TaskList
 
 	GetVault func() string
+
+	HandleError func(error)
 
 	clients flushCoordinator
 }
@@ -168,9 +174,13 @@ func (w *Window) checkWindowName(named string) error {
 
 // AddTask puts one piece of work in the list.
 func (w *Window) AddTask(pos work.Task) {
-	if w != nil && w.Tasks != nil {
-		w.Tasks.Set(pos)
+	if w == nil || w.Tasks == nil {
+		return
 	}
+	if pos.Cause != nil && w.HandleError != nil {
+		w.HandleError(fmt.Errorf("%s: %w", locales.GetEnglishText(pos.Title, pos.Params), pos.Cause))
+	}
+	w.Tasks.Set(pos)
 }
 
 // RemoveTask takes one piece of work out of the list.

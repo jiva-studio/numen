@@ -137,7 +137,7 @@ func TestAStoredTranscriptWhoseVersionsCannotBeListedFailsTheTask(t *testing.T) 
 
 	s.transcribe(t, lecture)
 
-	s.checkFailure(t, lecture, errHost.Error())
+	s.checkFailure(t, lecture, "error.notTranscribed")
 }
 
 func TestTwoRecordingsWithTheSameBytesStartedTogetherAreSentOnce(t *testing.T) {

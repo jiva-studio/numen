@@ -771,11 +771,11 @@ describe('what does not work, at the head of the vault list', () => {
     expect(sheet?.querySelector('[aria-label^="Dismiss"]')).toBeNull()
   })
 
-  it('says that sync does not work, and why, when no plugin names a problem of sync', async () => {
+  it('says that the cloud vaults are not listed when no plugin names a problem of sync', async () => {
     await openVaults({ listing: SYNC_FAILURE.listing })
 
     expect(readRows()).toStrictEqual([
-      ['Sync does not work', `The cloud vaults could not be listed: ${SYNC_FAILURE.listing}`],
+      ['Sync does not work', 'The cloud vaults could not be listed'],
       [COMPUTE_LIMIT.text],
     ])
   })

@@ -8,6 +8,7 @@ import {
   type CatalogStateValue,
 } from '@numen/core-client'
 import type { WindowClients } from '@/shared/api/clients'
+import { t } from '@/shared/lib/t'
 import type { PluginStanding, TabKindPlugin } from '../lib/unavailableView'
 
 const standings: Record<CatalogStateValue, PluginStanding> = {
@@ -17,15 +18,19 @@ const standings: Record<CatalogStateValue, PluginStanding> = {
   [CATALOG_STATE.AVAILABLE]: 'offered',
 }
 
+const getIncompatibility = (reason: CatalogEntry['incompatibility']): string | null => {
+  if (reason === CATALOG_INCOMPATIBILITY.UNSPECIFIED) return null
+  return reason === CATALOG_INCOMPATIBILITY.TARGET
+    ? t('unavailable.wrongTarget')
+    : t('unavailable.wrongProtocol')
+}
+
 const mapPlugin = (entry: CatalogEntry, kind: string): TabKindPlugin => ({
   id: entry.id,
   name: entry.name,
   feature: entry.contributes?.feature || entry.name,
   standing: standings[entry.state],
-  incompatibility:
-    entry.incompatibility === CATALOG_INCOMPATIBILITY.UNSPECIFIED
-      ? null
-      : entry.incompatibilityDetail,
+  incompatibility: getIncompatibility(entry.incompatibility),
   kindTitle: entry.contributes?.tabKinds.find((one) => one.kind === kind)?.title ?? '',
 })
 

@@ -64,12 +64,12 @@ describe('createPluginCaller.call', () => {
     ['JSON with no code', new Response(JSON.stringify({ error: 'bad gateway' }), { status: 502 })],
     ['a code that is not a text', new Response(JSON.stringify({ code: 502, message: 'bad gateway' }), { status: 502 })],
     ['a message that is not a text', new Response(JSON.stringify({ code: 'bad_gateway', message: 502 }), { status: 502 })],
-  ])('returns unavailable with the HTTP status for a failure answered as %s', async (_, response) => {
+  ])('returns unavailable for a failure answered as %s', async (_, response) => {
     const caller = createPluginCaller(BASE, 't0ken', (async () => response) as typeof fetch)
 
     expect(await caller.call(SERVICE, 'ListRemoteVaults', {})).toStrictEqual({
       ok: false,
-      error: { code: 'unavailable', message: 'HTTP 502' },
+      error: { code: 'unavailable', message: 'Numen is not responding' },
     })
   })
 
@@ -234,24 +234,27 @@ describe('createPluginCaller.stream as the core flushes it', () => {
   })
 
   it.each([
-    ['a number', '503', '503'],
-    ['nothing', 'null', 'null'],
-    ['a code that is not a text', '{"code":7,"message":"the server is away"}', '{"code":7,"message":"the server is away"}'],
-    ['a message that is not a text', '{"code":"away","message":7}', '{"code":"away","message":7}'],
-  ])('returns unavailable with the data of an error event that holds %s', async (_, data, message) => {
+    ['a number', '503'],
+    ['nothing', 'null'],
+    ['a code that is not a text', '{"code":7,"message":"the server is away"}'],
+    ['a message that is not a text', '{"code":"away","message":7}'],
+  ])('returns unavailable for an error event that holds %s', async (_, data) => {
     const { reading, stream } = await open()
 
     stream.write(`event: error\ndata: ${data}\n\n`)
 
-    expect(await reading).toStrictEqual({ items: [], result: { code: 'unavailable', message } })
+    expect(await reading).toStrictEqual({
+      items: [],
+      result: { code: 'unavailable', message: 'Numen is not responding' },
+    })
   })
 
-  it('returns unavailable with the HTTP status for an answer with no stream', async () => {
+  it('returns unavailable for an answer with no stream', async () => {
     const caller = createPluginCaller(BASE, 't0ken', (async () => new Response(null, { status: 204 })) as typeof fetch)
 
     expect(await readAll(caller.stream(SERVICE, 'WatchStatus', {}, new AbortController().signal))).toStrictEqual({
       items: [],
-      result: { code: 'unavailable', message: 'HTTP 204' },
+      result: { code: 'unavailable', message: 'Numen is not responding' },
     })
   })
 })

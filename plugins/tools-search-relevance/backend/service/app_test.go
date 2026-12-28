@@ -285,7 +285,7 @@ func TestAFailedMeasurementIsListedAsATaskAndAFinishedOneRemovesIt(t *testing.T)
 		t.Fatalf("got %v, want the failure of the model", err)
 	}
 	tasks := f.queue.Shown
-	if len(tasks) != 1 || tasks[0].FailureReason == "" || tasks[0].CompletedCount != 0 || tasks[0].TotalCount != 0 {
+	if len(tasks) != 1 || tasks[0].FailureReason != "error.modelFailed" || tasks[0].CompletedCount != 0 || tasks[0].TotalCount != 0 {
 		t.Fatalf("tasks %+v, want the failure listed with zero counts", tasks)
 	}
 

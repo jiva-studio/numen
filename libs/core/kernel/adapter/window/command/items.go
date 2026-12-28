@@ -14,7 +14,7 @@ import (
 
 // ListCommandItems lists the items each command of the request offers over the path, one list per
 // command in the order of the request. A command that is unknown, or whose items cannot be listed, has a
-// list with the code and message of the error; a command that names no plugin is unknown.
+// list with the code of the error and the key of a sentence; a command that names no plugin is unknown.
 func (h *Handler) ListCommandItems(
 	ctx context.Context, r *connect.Request[v1.ListCommandItemsRequest],
 ) (*connect.Response[v1.ListCommandItemsResponse], error) {
@@ -31,9 +31,9 @@ func (h *Handler) ListCommandItems(
 	for _, one := range commands {
 		var list *v1.CommandItemList
 		if one.PluginID == "" {
-			list = newWireItemList(plugincommand.ItemList{Err: fmt.Errorf("%w: %w", plugin.ErrUnknownCommand, errNoPlugin)})
+			list = h.newWireItemList(plugincommand.ItemList{Err: fmt.Errorf("%w: %w", plugin.ErrUnknownCommand, errNoPlugin)})
 		} else {
-			list = newWireItemList(listed[next])
+			list = h.newWireItemList(listed[next])
 			next++
 		}
 		list.PluginId, list.Command = one.PluginID, one.Command
@@ -52,9 +52,9 @@ func withPlugin(commands []plugincommand.CommandID) []plugincommand.CommandID {
 	return named
 }
 
-func newWireItemList(list plugincommand.ItemList) *v1.CommandItemList {
+func (h *Handler) newWireItemList(list plugincommand.ItemList) *v1.CommandItemList {
 	if list.Err != nil {
-		return &v1.CommandItemList{Error: getErrorCode(list.Err), Message: list.Err.Error()}
+		return &v1.CommandItemList{Error: getErrorCode(list.Err), Message: h.reportFailure(list.Err)}
 	}
 	items := make([]*v1.CommandItem, 0, len(list.Items))
 	for _, one := range list.Items {

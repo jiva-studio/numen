@@ -29,9 +29,6 @@ func newProofreadCommand(run *proofread.Proofreader) command.Run {
 }
 
 func newCommandError(path string, err error) error {
-	key, params, isKnown := proofread.DescribeFailure(path, err)
-	if !isKnown {
-		return err
-	}
+	key, params := proofread.DescribeFailure(path, err)
 	return &command.FailedError{Message: key, Params: params, Err: err}
 }

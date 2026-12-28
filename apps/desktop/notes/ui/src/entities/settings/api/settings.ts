@@ -245,7 +245,8 @@ export const createSettingsApi = (
      */
     choosePluginPath: async (pluginId: string, key: string): Promise<ChosenPath> => {
       const answer = await settingsService.choosePluginPath({ pluginId, key })
-      return { path: answer.path, isChosen: answer.isChosen, problem: answer.problem }
+      const problem = getPluginText(pluginId, answer.problem, {})
+      return { path: answer.path, isChosen: answer.isChosen, problem }
     },
 
     /**

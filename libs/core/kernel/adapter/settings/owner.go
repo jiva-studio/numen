@@ -98,7 +98,7 @@ func (c Check) DropInvalid(f *File) {
 			if slices.Contains(otherTargets, id) {
 				continue
 			}
-			f.AddNotice("settings.pluginMissing", map[string]string{paramOwner: id})
+			f.AddNotice("settings.pluginMissing", map[string]string{paramOwner: id}, nil)
 			continue
 		}
 		f.dropInvalidRows(id, settings, registries)
@@ -133,7 +133,7 @@ func (f *File) dropInvalidApp(declared settingsdomain.Declarations, registries s
 			}
 			f.AddNotice("settings.defaultApplied", map[string]string{
 				paramPath: strings.Join(path, "."), paramValue: option.Value, "registry": option.Registry, "default": fmt.Sprint(fallback),
-			})
+			}, nil)
 		}
 	}
 }

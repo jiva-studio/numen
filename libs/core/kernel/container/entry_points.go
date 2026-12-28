@@ -106,6 +106,7 @@ func (c Config) OpenShell(exec *PluginExecution, prefs *PluginPreferences, endpo
 		PluginServices:  servicebridge.Open(exec.Runtime.Starter, exec.Runtime.Resolver, exec.Runtime.Listing),
 		ConnectionCalls: connectioncall.NewService(calls, connectionwiring.OpenRowLists(getConnectionPlugins(install, exec), settingsDeps, vaultDeps), searchcancel.NewSearches(GetClock(res))),
 	}
+	api.Window.HandleError = settingsDeps.HandleError
 	api.Settings = windowwiring.NewSettingsHandler(settingsDeps, nil)
 	connectionwiring.SetModelCalls(getConnectionPlugins(install, exec), settingsDeps, vaultDeps, connectionlog.NewLogNotices().ReportSetAside)
 	lendLogs(install, getLogEntries(res), settingsDeps, vaultDeps)

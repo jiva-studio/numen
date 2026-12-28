@@ -2,7 +2,7 @@
  * The command of the window over the text versions of a file: Delete text, which offers every version
  * of the file the core lists and has the core delete the one picked. The core serves it with no plugin.
  */
-import type { CommandItem } from '@numen/plugin-host'
+import { getPluginText, type CommandItem } from '@numen/plugin-host'
 import { type Command, type FeatureCommands } from '@/entities/command'
 import { COMMAND, type CommandInvocation, type CommandTarget } from '@/shared/model/command'
 import type { DeclaredCommandsApi } from '@/entities/plugin'
@@ -33,7 +33,9 @@ const deleteText = async (
     { pluginId: CORE_PLUGIN, command: COMMAND.deleteText },
     { path: getFile(invocation.target), values: {}, itemId: invocation.name },
   )
-  if (!outcome.ok) deps.writeMessage(outcome.error, 'error')
+  if (!outcome.ok) {
+    deps.writeMessage(getPluginText(CORE_PLUGIN, outcome.error, outcome.params), 'error')
+  }
 }
 
 const createRows = (deps: VersionCommandsDeps): readonly Command[] => [

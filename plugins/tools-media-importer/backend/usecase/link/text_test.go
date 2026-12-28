@@ -52,8 +52,8 @@ func TestAFetchOfTheTextThatFailsReturnsTheErrorAndLetsTheNextRun(t *testing.T) 
 			if puts := s.space.Texts.ListPuts(); len(puts) != 0 {
 				t.Errorf("the failed fetch put %+v", puts)
 			}
-			if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].FailureReason != boom.Error() {
-				t.Errorf("the tasks are %+v, want one failed with %q", tasks, boom)
+			if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].FailureReason != "error.notDownloaded" {
+				t.Errorf("the tasks are %+v, want one that failed", tasks)
 			}
 
 			fail(s, made.Key, nil)

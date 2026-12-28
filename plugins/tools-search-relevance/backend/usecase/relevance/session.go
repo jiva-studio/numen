@@ -122,13 +122,25 @@ func (c *Session) HandleEvent(ctx context.Context, event string) error {
 	return nil
 }
 
+func getFailureKey(failure error) string {
+	switch {
+	case errors.Is(failure, host.ErrRecipeMismatch):
+		return "error.modelChanged"
+	case errors.Is(failure, host.ErrNoSearchSource):
+		return "error.noSearchModel"
+	case errors.Is(failure, host.ErrEmbeddingFailed):
+		return "error.modelFailed"
+	}
+	return "error.internal"
+}
+
 func (c *Session) reportFailure(ctx context.Context, queue host.Queue, failure error) error {
 	if errors.Is(failure, context.Canceled) {
 		return failure
 	}
 	task := host.Task{
 		ID: calibratingTask, Title: "task.calibrate", Detail: "", CompletedCount: 0, TotalCount: 0,
-		Unit: host.UnitThings, FailureReason: failure.Error(), IsUserStarted: false,
+		Unit: host.UnitThings, FailureReason: getFailureKey(failure), IsUserStarted: false,
 	}
 	if err := queue.ReportTask(ctx, task); err != nil {
 		return errors.Join(failure, fmt.Errorf("report the task of the calibration: %w", err))

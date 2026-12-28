@@ -172,9 +172,7 @@ describe('the list of the vaults', () => {
     await vaults.listing.load()
 
     expect(vaults.listing.synced.value.away).toHaveLength(1)
-    expect(vaults.listing.syncProblem.value).toBe(
-      'The cloud vaults could not be listed: not possible right now',
-    )
+    expect(vaults.listing.syncProblem.value).toBe('The cloud vaults could not be listed')
     expect(vaults.listing.vaults.value).toHaveLength(2)
   })
 })
@@ -336,7 +334,7 @@ describe('a vault that is removed from the phone', () => {
     const removed = await vaults.removeFromPhone(GARDEN.id, GARDEN.id)
 
     expect(getRemovedIds(core)).toStrictEqual([GARDEN.id])
-    expect(removed).toStrictEqual(asFailure(detail))
+    expect(removed).toStrictEqual(asFailure('vault is currently open'))
     expect(core.openVault).not.toHaveBeenCalled()
     expect(vaults.listing.vaults.value).toStrictEqual([{ id: GARDEN.id, name: 'Garden' }])
   })

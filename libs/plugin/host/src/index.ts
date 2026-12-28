@@ -14,6 +14,7 @@ export {
 export {
   createPluginStatus,
   INTERFACE_WAIT_MS,
+  PluginStartTimeoutError,
   waitWithinInterfaceLimit,
   type PluginStatus,
 } from './loading'

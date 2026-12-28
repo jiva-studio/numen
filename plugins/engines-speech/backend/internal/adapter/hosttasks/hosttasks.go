@@ -3,6 +3,7 @@ package hosttasks
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 
@@ -49,7 +50,10 @@ func (t Tasks) ShowProgress(ctx context.Context, job ports.Job, reached, length 
 
 func (t Tasks) Fail(ctx context.Context, job ports.Job, reason error) {
 	task := newTask(job, titleTranscribing)
-	task.FailureReason = reason.Error()
+	task.FailureReason = "error.notTranscribed"
+	if errors.Is(reason, ports.ErrNoModel) || errors.Is(reason, ports.ErrModelMissing) {
+		task.FailureReason = "error.modelNotDownloaded"
+	}
 	t.show(ctx, task)
 }
 

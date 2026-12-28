@@ -80,7 +80,7 @@ func TestInvalidValue_IsIgnoredWithNoticeAndKeepsValidValues(t *testing.T) {
 			map[string]any{speech + "/model": nil},
 		},
 		`{"md.numen.sample.speech":{"discover":{"model":true}}}`: {
-			`"md.numen.sample.speech.discover": model: no such setting that discovers connections; the value is ignored`,
+			`"md.numen.sample.speech.discover": wrong value; the value is ignored: "md.numen.sample.speech.discover": model: no such setting that discovers connections`,
 			map[string]any{speech + "/discover": nil},
 		},
 		`{"md.numen.sample.speech":{"temperature":5}}`: {

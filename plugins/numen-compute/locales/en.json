@@ -4,6 +4,8 @@
   "task.transcribe": "Transcribing a recording",
   "command.transcribe": "transcribing {path}",
   "error.alreadyTranscribing": "{path}: the recording is already being transcribed",
+  "error.notTranscribed": "the recording was not transcribed",
+  "error.unsupportedLanguage": "the server does not recognize speech in the language in the settings",
   "error.closed": "the transcriptions are closed",
   "error.limitReached": "the monthly limit is reached",
   "error.freeUsePaused": "the free use is paused",

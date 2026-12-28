@@ -96,7 +96,7 @@ describe('createVaultApi', () => {
 
     expect(await vaults.removeVaultCopy(FIRST.id)).toStrictEqual({
       ok: false,
-      error: 'numen is the vault the window shows',
+      error: 'vault is currently open',
     })
   })
 })
@@ -114,9 +114,9 @@ describe('createVaultApi opening a vault', () => {
 
   it.each([
     [
-      'the detail of the core first',
+      'that the folder cannot be a vault, and not the detail of the core',
       { error: WIRE_ERROR_CODE.INVALID, detail: 'the folder is not a vault' },
-      'the folder is not a vault',
+      'the folder cannot be a vault',
     ],
     [
       'that the folder cannot be read',
@@ -180,9 +180,9 @@ describe('createVaultApi making a vault', () => {
 
   it.each([
     [
-      'its detail first',
-      { error: WIRE_ERROR_CODE.ALREADY_EXISTS, detail: 'a vault is in the folder already' },
-      'a vault is in the folder already',
+      'by its code and not by its detail',
+      { error: WIRE_ERROR_CODE.VAULT_OVERLAPS, detail: 'a vault is in the folder already' },
+      'folder overlaps an existing vault',
     ],
     [
       'even when it names the vault it added',
@@ -191,7 +191,7 @@ describe('createVaultApi making a vault', () => {
         error: WIRE_ERROR_CODE.INVALID,
         detail: 'the name is not a folder name',
       },
-      'the name is not a folder name',
+      'the folder cannot be a vault',
     ],
   ])('gives the reason the core did not add the vault, %s', async (_case, answer, error) => {
     const vaults = createVaults({
@@ -243,13 +243,28 @@ describe('createVaultApi making a vault of a synced vault', () => {
       suggestVaultPath: suggest(PATH),
       openRemoteVault: () => ({
         error: WIRE_ERROR_CODE.INVALID,
-        detail: 'no such synced vault',
+        detail: '/data/vaults/Books is not empty',
       }),
     })
 
     expect(await vaults.createSyncedVault(BOOKS)).toStrictEqual({
       ok: false,
-      error: 'no such synced vault',
+      error: 'the folder cannot be a vault',
+    })
+  })
+
+  it('gives the reason of the provider that refuses to connect the synced vault', async () => {
+    const vaults = createVaults({
+      suggestVaultPath: suggest(PATH),
+      openRemoteVault: () => ({
+        error: WIRE_ERROR_CODE.UNAVAILABLE,
+        detail: 'Numen Sync needs a subscription',
+      }),
+    })
+
+    expect(await vaults.createSyncedVault(BOOKS)).toStrictEqual({
+      ok: false,
+      error: 'Numen Sync needs a subscription',
     })
   })
 })

@@ -45,7 +45,7 @@ func (s useCases) withVersions(versions plugincommand.VersionItems) useCases {
 }
 
 func newHandler(s useCases) *command.Handler {
-	return command.NewHandler(shownVault{}, s.Listing, s.RunCommand, s.ListItems)
+	return command.NewHandler(shownVault{}, s.Listing, s.RunCommand, s.ListItems, func(error) {})
 }
 
 // noTypes is a table that gives no file a type.

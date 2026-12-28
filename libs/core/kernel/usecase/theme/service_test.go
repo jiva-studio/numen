@@ -249,8 +249,8 @@ func TestSettingsThatCannotBeReadApplyTheDefaultAppearanceAndWarn(t *testing.T) 
 	if got.Appearance != want || got.Applied != themedomain.Default {
 		t.Errorf("appearance %+v applied %q, want %+v and the default", got.Appearance, got.Applied, want)
 	}
-	if !slices.ContainsFunc(desk.appearance.warnings, func(text string) bool { return strings.Contains(text, "the settings file is locked") }) {
-		t.Errorf("warnings = %q, want the reason the settings were not read", desk.appearance.warnings)
+	if !slices.ContainsFunc(desk.appearance.warnings, func(text string) bool { return strings.Contains(text, "Settings not read") }) {
+		t.Errorf("warnings = %q, want that the settings were not read", desk.appearance.warnings)
 	}
 }
 

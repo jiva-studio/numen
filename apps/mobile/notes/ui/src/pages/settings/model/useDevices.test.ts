@@ -113,7 +113,7 @@ it('leaves a dismissed device out after the next launch', async () => {
   expect(again.joined.value).toStrictEqual([])
 })
 
-it('keeps the row of a failed removal short and reports its reason once', async () => {
+it('keeps the row of a failed removal short and reports the failure once', async () => {
   const api = createApi({ ...IMAC, removal: 4, removalDetail: 'offline' })
   const onFailure = vi.fn()
   const devices = useDevices(
@@ -131,7 +131,7 @@ it('keeps the row of a failed removal short and reports its reason once', async 
     isRemovable: false,
   })
   expect(onFailure.mock.calls).toStrictEqual([
-    [{ title: 'Studio iMac not removed', reason: 'Offline' }],
+    [{ title: 'Studio iMac not removed', reason: '' }],
   ])
 })
 

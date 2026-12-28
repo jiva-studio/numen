@@ -101,12 +101,16 @@ func newArgumentFlags(declared manifest.Command) (*flag.FlagSet, map[string]stri
 }
 
 func formatCommandError(list plugincommand.List, pluginID string, err error) error {
-	failed, isFailed := errors.AsType[*plugin.CommandFailedError](err)
-	if !isFailed {
+	var message string
+	var params map[string]string
+	if failed, isFailed := errors.AsType[*plugin.CommandFailedError](err); isFailed {
+		message, params = failed.Message, failed.Params
+	} else if refused, isRefused := errors.AsType[*plugin.CommandUnavailableError](err); isRefused {
+		message, params = refused.Message, refused.Params
+	} else {
 		return err
 	}
-	sentence := getEnglishText(list, pluginID, failed.Message, failed.Params)
-	return errors.New(strings.Replace(err.Error(), failed.Message, sentence, 1))
+	return errors.New(strings.Replace(err.Error(), message, getEnglishText(list, pluginID, message, params), 1))
 }
 
 func writeResult(out io.Writer, list plugincommand.List, pluginID string, result plugin.CommandResult) error {

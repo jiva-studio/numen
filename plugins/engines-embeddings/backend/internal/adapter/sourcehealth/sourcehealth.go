@@ -45,7 +45,8 @@ func New(open OpenHealth, report ReportFault) *Reporter {
 }
 
 // Set reports text, with the values of its parameters, as an error of the source, and an empty text clears the item.
-func (r *Reporter) Set(ctx context.Context, text string, params map[string]string) {
+// cause is the technical error behind the text, which goes to the log once for each reported text.
+func (r *Reporter) Set(ctx context.Context, text string, params map[string]string, cause error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if text == r.reported && maps.Equal(params, r.params) {
@@ -71,6 +72,9 @@ func (r *Reporter) Set(ctx context.Context, text string, params map[string]strin
 	if err != nil {
 		r.report("embeddings: report the health of the source", err)
 		return
+	}
+	if cause != nil {
+		r.report("embeddings: use the source", cause)
 	}
 	r.reported, r.params = text, params
 }

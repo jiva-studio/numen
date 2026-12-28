@@ -18,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/preview"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/unlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/vaultstatus"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/errorwire"
 )
 
 // Vaults answers the methods about the vaults, as the three parts below.
@@ -29,10 +30,11 @@ type Vaults struct {
 
 // VaultList answers the methods about the state of the vaults of the installation.
 type VaultList struct {
-	list    *listvaults.ListVaults
-	status  *vaultstatus.GetStatus
-	resolve *deletions.ResolveDeletions
-	wake    Waker
+	list     *listvaults.ListVaults
+	status   *vaultstatus.GetStatus
+	resolve  *deletions.ResolveDeletions
+	wake     Waker
+	failures *errorwire.Failures
 }
 
 // Connections answers the methods about connecting a vault to a synced vault. Each of them chooses Numen Sync on this device
@@ -71,7 +73,7 @@ func New(vaults *VaultList, connections *Connections, removals *Removals) *Vault
 // NewVaultList returns the methods about the state of the vaults over the use cases they run. The answer to the pause
 // before many removals comes with SetResolver.
 func NewVaultList(list *listvaults.ListVaults, status *vaultstatus.GetStatus) *VaultList {
-	return &VaultList{list: list, status: status, resolve: nil, wake: nil}
+	return &VaultList{list: list, status: status, resolve: nil, wake: nil, failures: errorwire.NewFailures()}
 }
 
 // NewConnections returns the methods about connecting a vault over the use cases they run.
@@ -113,13 +115,16 @@ func (v *VaultList) SetResolver(resolve *deletions.ResolveDeletions) { v.resolve
 // ListVaults lists every vault of the installation with its state, none on a device without identity.
 func (v *VaultList) ListVaults(ctx context.Context, _ api.ListVaultsRequest) (api.ListVaultsResponse, error) {
 	listed, err := v.list.Execute(ctx)
-	return api.ListVaultsResponse{Vaults: getAPIVaults(listed.Vaults)}, err
+	return api.ListVaultsResponse{Vaults: v.getAPIVaults(ctx, listed.Vaults)}, err
 }
 
-func getAPIVaults(vaults []listvaults.Vault) []api.Vault {
+func (v *VaultList) getAPIVaults(ctx context.Context, vaults []listvaults.Vault) []api.Vault {
 	listed := make([]api.Vault, len(vaults))
 	for i, one := range vaults {
 		listed[i] = getAPIVault(one)
+		if one.Problem != nil {
+			listed[i].Problem = v.failures.Describe(ctx, "ListVaults "+string(one.Local.ID), one.Problem).Message
+		}
 	}
 	return listed
 }
@@ -136,7 +141,7 @@ func getAPIVault(one listvaults.Vault) api.Vault {
 	return api.Vault{
 		ID: string(one.Local.ID), Name: one.Local.Name, Path: one.Local.Path, State: api.State(one.State), Phase: api.SyncPhase(one.Phase), LastSyncedAt: lastSynced,
 		ConflictCount: one.Status.ConflictCount, PausedDeletions: paused, RemoteID: one.RemoteID, SyncedBytes: one.Progress.SyncedBytes, TotalBytes: one.Progress.TotalBytes,
-		PendingFiles: one.Progress.PendingFiles, OnDemandFiles: one.Progress.OnDemandFiles, OnDemandBytes: one.Progress.OnDemandBytes, Problem: one.Problem,
+		PendingFiles: one.Progress.PendingFiles, OnDemandFiles: one.Progress.OnDemandFiles, OnDemandBytes: one.Progress.OnDemandBytes, Problem: "",
 	}
 }
 

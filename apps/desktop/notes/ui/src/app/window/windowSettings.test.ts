@@ -474,7 +474,7 @@ describe('the settings tab', () => {
 })
 
 describe('the plugin catalog', () => {
-  it('writes the reason a plugin source failed to the window log', async () => {
+  it('writes the plugin source that failed to the window log', async () => {
     const { settings, writerFns } = createSettings(
       {},
       {
@@ -496,7 +496,7 @@ describe('the plugin catalog', () => {
 
     await vi.waitFor(() =>
       expect(writerFns.configured).toHaveBeenCalledWith(
-        'The plugin source local failed: duplicate plugin id "sample.notes" in /plugins/a and /plugins/b',
+        'The plugin source local could not be read in full',
         'error',
       ),
     )

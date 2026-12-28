@@ -214,7 +214,7 @@ describe('a shared command in a slot', () => {
 
   it('is drawn under its own title as a command with items, its handlers', () => {
     expect(find('app:file.createText', NOTE)).toStrictEqual({
-      title: 'Create text',
+      title: 'command.file.createText',
       icon: FileText,
       hasItems: true,
     })
@@ -275,27 +275,31 @@ describe('a shared command over what the window knows of the target', () => {
     expect(createFinder(OVER_PDF, OVER_MEDIA)(CREATE_TEXT, DECK)).toBeUndefined()
     expect(createFinder(OVER_MEDIA)(CREATE_TEXT, PAPER)).toBeUndefined()
     expect(createFinder('target.isRemote')(CREATE_TEXT, undefined)).toMatchObject({
-      title: 'Create text',
+      title: 'command.file.createText',
     })
   })
 
   it('is drawn where a handler is true over what is known', () => {
-    expect(createFinder(OVER_PDF)(CREATE_TEXT, PAPER)).toMatchObject({ title: 'Create text' })
+    expect(createFinder(OVER_PDF)(CREATE_TEXT, PAPER)).toMatchObject({
+      title: 'command.file.createText',
+    })
   })
 
   it('is drawn where a handler depends on the properties of the note, which are not read yet', () => {
-    expect(createFinder(OVER_MEDIA)(CREATE_TEXT, LINK)).toMatchObject({ title: 'Create text' })
+    expect(createFinder(OVER_MEDIA)(CREATE_TEXT, LINK)).toMatchObject({
+      title: 'command.file.createText',
+    })
   })
 
   it('is drawn where a handler depends on the versions of the file', () => {
     const find = createFinder("!target.versions.exists(v, v.kind == 'captions')")
 
-    expect(find(CREATE_TEXT, DECK)).toMatchObject({ title: 'Create text' })
+    expect(find(CREATE_TEXT, DECK)).toMatchObject({ title: 'command.file.createText' })
   })
 
   it('is drawn where the place has not read the type of the note', () => {
     expect(createFinder(OVER_MEDIA)(CREATE_TEXT, { ...NOTE, path: 'links/Bees.md' })).toMatchObject(
-      { title: 'Create text' },
+      { title: 'command.file.createText' },
     )
   })
 })

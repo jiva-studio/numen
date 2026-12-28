@@ -112,6 +112,16 @@ func newUncheckedReader(store *settingsadapter.Store) settingsusecase.UncheckedR
 	}
 }
 
+func reportReadErrors(read settingsusecase.UncheckedReader, report func(error)) settingsusecase.UncheckedReader {
+	return func() (settingsusecase.StoredSettings, error) {
+		stored, err := read()
+		if err != nil {
+			report(err)
+		}
+		return stored, err
+	}
+}
+
 func newDefaults(c Parts) settingsusecase.Defaults {
 	return func() settingsusecase.StoredSettings { return c.SettingsFiles.GetDeclaration().GetDefaults() }
 }
@@ -178,7 +188,8 @@ func (w themeWarnings) WarnTheme(text string, params map[string]string) {
 func CreateThemeService(c Parts, interfaceScale, textScale float64, warn func(text string, params map[string]string)) (*theme.Service, error) {
 	files, err := openThemeFiles(c)
 	sources := getThemeSources(c, files)
-	read := appearanceReader(settingsusecase.NewReadAppearance(newUncheckedReader(CreateSettingsStore(c))).Execute)
+	stored := reportReadErrors(newUncheckedReader(CreateSettingsStore(c)), c.HandleError)
+	read := appearanceReader(settingsusecase.NewReadAppearance(stored).Execute)
 	write := appearanceWriter(settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, OpenWriteSettings(c)).Execute)
 	warnings := themeWarnings(warn)
 	sizes := themeusecase.NewScales(interfaceScale, textScale)

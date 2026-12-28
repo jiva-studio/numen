@@ -47,6 +47,10 @@ const SHARED = JSON.parse(
   await readFile(new URL('../../../libs/shared/protocol/commands.json', import.meta.url), 'utf8'),
 )
 
+const CORE_TEXTS = JSON.parse(
+  await readFile(new URL('internal/adapterlib/locales/en.json', GO), 'utf8'),
+)
+
 /**
  * Where a written block begins and ends. A page carrying a picture is MDX, and
  * MDX has no HTML comment: what looks like one is markup it tries to read.
@@ -251,7 +255,7 @@ const getSharedRows = (plugins) => {
   return SHARED.commands
     .filter((one) => handled.has(one.id))
     .map((one) => ({
-      text: one.title,
+      text: CORE_TEXTS[one.title],
       group: (one.arguments ?? []).some((argument) => argument.required) ? 'window' : 'note',
     }))
 }
@@ -367,7 +371,7 @@ const readSettingPlugins = () =>
 const settings = async () => {
   const { settings: declared } = translateDocument(
     JSON.parse(await read(new URL('adapter/settings/', GO), 'app.json')),
-    JSON.parse(await read(new URL('internal/adapterlib/locales/', GO), 'en.json')),
+    CORE_TEXTS,
   )
   const sections = new Map()
   for (const one of declared) {

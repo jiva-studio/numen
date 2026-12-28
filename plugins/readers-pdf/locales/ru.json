@@ -15,6 +15,7 @@
   "error.pathRequired": "Не указан путь к файлу",
   "error.encrypted": "Этот PDF зашифрован.",
   "error.notPDF": "Этот файл не открывается как PDF.",
+  "error.textNotRead": "Не удалось прочитать текст из {file}",
   "error.openFailed": "Не удалось открыть этот PDF.",
   "plugin.description": "Просмотр документов PDF с выделениями и ссылками на фрагменты",
   "plugin.feature": "Документы PDF",

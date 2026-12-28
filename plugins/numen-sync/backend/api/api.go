@@ -84,7 +84,8 @@ const (
 	SyncPhaseSynced SyncPhase = "synced"
 )
 
-// Vault is a vault of this installation. Problem is why the state of the vault could not be read; empty when it was.
+// Vault is a vault of this installation. Problem is the key of why the state of the vault could not be read; empty when
+// it was.
 type Vault struct {
 	ID              string           `json:"id"`
 	Name            string           `json:"name"`

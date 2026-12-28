@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/domain/engine"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/domain/mask"
+	"github.com/jiva-studio/numen/plugins/tools-templates/backend/internal/adapter/logging"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/internal/adapter/random"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/internal/adapter/texttemplate"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/usecase/newnote"
@@ -42,7 +44,7 @@ func convertError(err error, template, folder string) error {
 		{newnote.ErrTemplateChanged, server.APIError{Code: server.CodeFailedPrecondition, Message: "error.templateChanged", Params: nil}},
 		{newnote.ErrDifferentQuestions, server.APIError{Code: server.CodeFailedPrecondition, Message: "error.differentQuestions", Params: nil}},
 		{host.ErrNoVault, server.APIError{Code: server.CodeFailedPrecondition, Message: "error.noVault", Params: nil}},
-		{host.ErrPermissionDenied, server.APIError{Code: server.CodePermissionDenied, Message: err.Error(), Params: nil}},
+		{host.ErrPermissionDenied, server.APIError{Code: server.CodePermissionDenied, Message: "error.permissionDenied", Params: nil}},
 	} {
 		if errors.Is(err, known.err) {
 			return &known.answer
@@ -69,8 +71,12 @@ func findNamedFailure(err error) error {
 	return nil
 }
 
+// templatePosition is the place text/template names in an error: "template: Meeting.md:2:5: …".
+var templatePosition = regexp.MustCompile(`template: .+?:(\d+):`)
+
 func convertInvalidNote(failure *newnote.InvalidNoteError) error {
-	message, params := "error.invalidNote", map[string]string{"reason": failure.Reason.Error()}
+	message, params := "error.invalidNote", map[string]string(nil)
+	position := templatePosition.FindStringSubmatch(failure.Reason.Error())
 	switch {
 	case errors.Is(failure, newnote.ErrTemplateTooLarge):
 		message, params = "error.templateTooLarge", map[string]string{"size": strconv.Itoa(newnote.MaxTemplateSize >> 10)}
@@ -80,7 +86,10 @@ func convertInvalidNote(failure *newnote.InvalidNoteError) error {
 		message, params = "error.outputTooLarge", nil
 	case errors.Is(failure, engine.ErrTooSlow):
 		message, params = "error.templateTooSlow", nil
+	case position != nil:
+		message, params = "error.invalidTemplate", map[string]string{"line": position[1]}
 	}
+	logging.Warn("make a note from a template", failure)
 	return &server.APIError{Code: server.CodeFailedPrecondition, Message: message, Params: params}
 }
 
@@ -88,7 +97,8 @@ func makeCreateNoteHandler(useCase newnote.CreateFromTemplate) func(context.Cont
 	return func(ctx context.Context, req api.CreateNoteRequest) (api.CreateNoteResponse, error) {
 		made, err := useCase.Execute(ctx, newnote.Request{Template: req.Template, Folder: req.Folder, Name: req.Name, Values: req.Values, Etag: req.Etag})
 		if errors.Is(err, newnote.ErrNotIndexed) {
-			return api.CreateNoteResponse{Path: made.Path, Warning: err.Error()}, nil
+			logging.Warn("make a note from a template", err)
+			return api.CreateNoteResponse{Path: made.Path, Warning: "warning.notIndexed"}, nil
 		}
 		if err != nil {
 			return api.CreateNoteResponse{}, convertError(err, req.Template, req.Folder)

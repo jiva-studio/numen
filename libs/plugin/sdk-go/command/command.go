@@ -86,7 +86,8 @@ type FailedError struct {
 	Message string
 	// Params are the values of the parameters of Message.
 	Params map[string]string
-	// Err is the technical error, which is written to the log; nil for none.
+	// Err is the technical error, which is written to the log; nil for none. One that wraps ErrUnavailable makes the
+	// failure a command the plugin cannot start now.
 	Err error
 }
 
@@ -191,7 +192,7 @@ func writeResult(result Result) *v1.RunCommandResponse {
 func writeFailure(command string, err error) *v1.RunCommandResponse {
 	code := getErrorCode(err)
 	failed, isFailed := errors.AsType[*FailedError](err)
-	if !isFailed || code != v1.ErrorCode_ERROR_CODE_INTERNAL {
+	if !isFailed || code == v1.ErrorCode_ERROR_CODE_NOT_FOUND || code == v1.ErrorCode_ERROR_CODE_INVALID {
 		return &v1.RunCommandResponse{Error: code, Message: err.Error()}
 	}
 	slog.Error("run the command", "command", command, "error", err)

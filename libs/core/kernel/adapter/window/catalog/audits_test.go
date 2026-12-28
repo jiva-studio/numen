@@ -31,7 +31,7 @@ func newAuditedHandler(t *testing.T, audits []catalog.Audit) *windowcatalog.Hand
 	if err != nil {
 		t.Fatal(err)
 	}
-	return windowcatalog.NewHandler(service, func() []manifest.DiscoveredPlugin { return nil })
+	return windowcatalog.NewHandler(service, func() []manifest.DiscoveredPlugin { return nil }, func(error) {})
 }
 
 func createAudits(count int) []catalog.Audit {

@@ -10,9 +10,9 @@ import {
   type ConnectionCallFailure,
 } from '@numen/core-client'
 import { acp } from '@numen/plugin-sdk/contracts'
-import { asFailure, asValue, type Result } from '@numen/result'
+import { asFailure, asValue, ReportedError, type Result } from '@numen/result'
 import { getNow } from '@numen/ui'
-import { formatError } from '@/shared/api/errors'
+import { formatError, logCallFailure, logFailure } from '@/shared/api/errors'
 import type { AgentClients } from '@/shared/api/clients'
 import { t, type TextKey } from '@/shared/lib/t'
 import { getTaskReply, type Agent, type AgentModel, type LiveTurn } from '../lib/chat'
@@ -24,9 +24,6 @@ const SHELL = 'app'
 /** The row field whose values are the models of the agent. */
 const MODELS = 'llm.models'
 const SCREEN_CONTEXT = 'app/screen'
-
-/** The reason words the core gives a row that failed for no reason it can name. */
-const BARE_UNAVAILABLE = 'unavailable'
 
 /** The key of the tool context that names the run of one question, which the core records the writes under. */
 const RUN_CONTEXT = 'app/run'
@@ -90,9 +87,6 @@ function readFrame(
   }
 }
 
-const readUnavailableLine = (reason: string): string =>
-  reason === '' || reason === BARE_UNAVAILABLE ? t('chat.notAnswered') : reason
-
 /** The line Numen Compute reports about its reached limit, or nothing when it reports none. */
 type ReadLimitLine = () => Promise<string | undefined>
 
@@ -101,8 +95,8 @@ async function getFailureLine(
   readLimitLine: ReadLimitLine,
 ): Promise<string> {
   if (failure.error === 'noConnection') return t('chat.noConnection')
-  const last = failure.failures.at(-1)
-  switch (last?.code) {
+  logCallFailure(failure)
+  switch (failure.failures.at(-1)?.code) {
     case 'rateLimited':
       return (await readLimitLine()) ?? t('common.limitReached')
     case 'rejectedKey':
@@ -110,9 +104,11 @@ async function getFailureLine(
     case 'paymentRequired':
       return t('chat.modelNotInPlan')
     case 'unavailable':
-      return readUnavailableLine(last.reason)
+      return t('chat.notAnswered')
+    case 'invalidRequest':
+      return t('chat.invalidRequest')
     default:
-      return failure.message || t('chat.notStarted')
+      return t('chat.notStarted')
   }
 }
 
@@ -241,7 +237,9 @@ export function createAgentApi(clients: AgentClients, readLimitLine: ReadLimitLi
         }
         return asValue(models)
       } catch (error) {
-        return asFailure(formatError(error))
+        if (!(error instanceof ReportedError)) return asFailure(formatError(error))
+        logFailure(error.message)
+        return asFailure(t('chat.notStarted'))
       }
     },
   }

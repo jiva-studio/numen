@@ -3,7 +3,7 @@ import { createConnectionCallClient, type ConnectionCallFailure } from '@numen/c
 import { asFailure, asValue } from '@numen/result'
 import { speech } from '@numen/plugin-sdk/contracts'
 import type { MobileClients } from '@/shared/api/clients'
-import { formatError } from '@/shared/api/errors'
+import { formatError, logCallFailure } from '@/shared/api/errors'
 import type { NumenCorePlugin } from '@/shared/api/numenCore'
 import { t } from '@/shared/lib/t'
 
@@ -32,17 +32,10 @@ async function getFailureLine(
   readLimitLine: ReadLimitLine,
 ): Promise<string> {
   if (failure.error === 'noConnection') return t('dictation.noConnection')
+  logCallFailure(failure)
   if (isModelMissing(failure)) return t('dictation.modelDownloading')
-  switch (failure.failures.at(-1)?.code) {
-    case 'rateLimited':
-      return (await readLimitLine()) ?? t('common.limitReached')
-    case 'rejectedKey':
-    case 'paymentRequired':
-    case 'unavailable':
-      return t('dictation.notStarted')
-    default:
-      return failure.message || t('dictation.notStarted')
-  }
+  if (failure.failures.at(-1)?.code !== 'rateLimited') return t('dictation.notStarted')
+  return (await readLimitLine()) ?? t('common.limitReached')
 }
 
 /**

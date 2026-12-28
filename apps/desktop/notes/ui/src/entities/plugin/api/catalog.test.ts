@@ -169,9 +169,7 @@ describe('the entries of the catalog', () => {
 
     const answer = await listCatalog()
 
-    expect(answer.ok && answer.value.sourceFailures).toStrictEqual([
-      { source: 'sample-index', message: 'timed out' },
-    ])
+    expect(answer.ok && answer.value.sourceFailures).toStrictEqual([{ source: 'sample-index' }])
   })
 
   it('answer why the catalog cannot be read, or when it lists nothing', async () => {

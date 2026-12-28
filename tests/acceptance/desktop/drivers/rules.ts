@@ -117,6 +117,9 @@ export const getVersionTitle = (kind: TextKind): string => TEXT_KIND_TITLES[kind
 /** The title the product gives the live version of a kind of text in the list it offers. */
 export const getCurrentVersionLabel = (kind: TextKind): string => `${TEXT_KIND_TITLES[kind]} (current)`
 
+/** The speech model a scenario transcribes with: Audio Transcription is the one plugin of speech that has a mock engine. */
+export const MOCKED_SPEECH_MODEL = 'On this device · Parakeet v3'
+
 /** The application a world runs: the server of a world runs one, and the flashcards window opens one vault. */
 export const assertWorldApplication = (application: string, vaults: readonly string[], running: string | undefined): void => {
   if (running !== undefined && running !== application) {

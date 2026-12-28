@@ -2,7 +2,6 @@ package vault
 
 import (
 	"context"
-	"errors"
 	"path"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -81,7 +80,7 @@ func (u Import) importEntry(
 	case info.IsFile:
 		return u.importFile(ctx, writer, from, to, result)
 	default:
-		return errNotAFile
+		return vaultdomain.ErrNotAFile
 	}
 }
 
@@ -93,7 +92,7 @@ func (u Import) importFolder(
 	result *vaultdomain.ImportResult,
 ) error {
 	if u.files.HasHandle(from, v.Path, path.Dir(to)) {
-		return errIntoItself
+		return vaultdomain.ErrIntoItself
 	}
 	if err := writer.MakeFolder(ctx, to); err != nil {
 		return err
@@ -125,11 +124,3 @@ func (u Import) importFile(
 	result.Imported = append(result.Imported, to)
 	return nil
 }
-
-// errIntoItself marks a dropped folder that holds the folder it is dropped into,
-// the vault included.
-var errIntoItself = errors.New("it would be copied into itself")
-
-// errNotAFile is a device, a socket or a link handed to the window. The vault
-// holds files and folders.
-var errNotAFile = errors.New("it is neither a file nor a folder")

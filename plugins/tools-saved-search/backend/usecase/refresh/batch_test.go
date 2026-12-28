@@ -97,7 +97,7 @@ func TestOneFailingSearchDoesNotStopTheOthers(t *testing.T) {
 		t.Errorf("record = %+v, want the storms computed after the gales failed", record)
 	}
 	reports := w.tasks.ListReports()
-	if len(reports) == 0 || reports[len(reports)-1].FailureReason == "" {
+	if len(reports) == 0 || reports[len(reports)-1].FailureReason != "error.notRefreshed" {
 		t.Errorf("reports = %+v, want the failure in the task", reports)
 	}
 	if got := w.tasks.ListFinished(); len(got) != 1 {

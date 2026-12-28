@@ -276,7 +276,7 @@ describe('startMobileApp', () => {
 
     expect(phone.loading.isLoading.value).toBe(true)
     await vi.waitFor(() => expect(phone.loading.isLoading.value).toBe(false))
-    expect(phone.loading.tabFailure.value).toContain('404')
+    expect(phone.loading.tabFailure.value).toBe('The plugin stopped with an unexpected error')
   })
 
   it('says until when the monthly limit is reached, from the health of Numen Compute', async () => {

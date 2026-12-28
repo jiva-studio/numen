@@ -13,9 +13,14 @@ import (
 func TestSuccessfulMeaningSearchRemovesTheWordsOnlyTask(t *testing.T) {
 	t.Parallel()
 	tasks := run.NewTasks()
-	state := SearchTasks{Tasks: &windowlifecycle.Window{Tasks: tasks}}
+	var handled error
+	state := SearchTasks{Tasks: &windowlifecycle.Window{Tasks: tasks, HandleError: func(err error) { handled = err }}}
 
-	state.ReportWordsAlone(errors.New("dial tcp: network is unreachable"))
+	unreachable := errors.New("dial tcp: network is unreachable")
+	state.ReportWordsAlone(unreachable)
+	if !errors.Is(handled, unreachable) {
+		t.Errorf("handled %v, want the cause %v", handled, unreachable)
+	}
 	if !hasTask(tasks, work.WordsAlone) {
 		t.Fatal("a failed search by meaning left no task")
 	}

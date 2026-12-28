@@ -25,11 +25,7 @@ export function useCatalogEntries(
     }
     entries.value = answer.value.entries
     for (const failure of answer.value.sourceFailures) {
-      reportError(
-        new ReportedError(
-          t('plugins.sourceFailed', { source: failure.source, message: failure.message }),
-        ),
-      )
+      reportError(new ReportedError(t('plugins.sourceFailed', { source: failure.source })))
     }
   }
 

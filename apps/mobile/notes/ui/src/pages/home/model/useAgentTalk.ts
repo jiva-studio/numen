@@ -195,7 +195,7 @@ function createChatNavigation(
   const openTarget = (target: ChatTarget) => runInBackground(opener.open(target), reportFailure)
   function newChat(): void {
     const id = crypto.randomUUID()
-    const chat = { id, title: t('chat.newChat'), turns: [], when: '' }
+    const chat = { id, title: '', turns: [], when: '' }
     archive.append(chat)
     openTarget({ kind: 'chat', chatId: id })
   }
