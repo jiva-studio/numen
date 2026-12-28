@@ -18,22 +18,19 @@ import {
   ReadError,
   getPluginCommands,
   readBracketedText,
-  readWords,
 } from '../../../tools/ci-commands/commands.mjs'
 import { isManifestPublic } from '../../../tools/shared/manifests.mjs'
 import { cell } from './cell.mjs'
 
 const EDITOR = new URL('../../desktop/notes/ui/src/', import.meta.url)
-// The window's shared layer, which is where the words stand.
-const UI = new URL('shared/ui/', EDITOR)
-// The slices that declare the commands the palette lists, in the order the palette draws them, and
-// the words each one names its text in. The palette's own commands name their text in the window's
-// words directly.
+// The texts of the window, by their keys.
+const TEXTS = JSON.parse(await readFile(new URL('../locales/en.json', EDITOR), 'utf8'))
+// The slices that declare the commands the palette lists, in the order the palette draws them.
 const COMMAND_SLICES = [
-  { file: 'features/note-commands/model/commands.ts', words: 'features/note-commands/words.ts' },
-  { file: 'features/file-commands/model/commands.ts', words: 'features/file-commands/words.ts' },
-  { file: 'features/command-palette/lib/window-commands/windowCommands.ts' },
-  { file: 'features/vault-commands/model/commands.ts', words: 'features/vault-commands/words.ts' },
+  'features/note-commands/model/commands.ts',
+  'features/file-commands/model/commands.ts',
+  'features/command-palette/lib/window-commands/windowCommands.ts',
+  'features/vault-commands/model/commands.ts',
 ]
 // The window the palette is drawn in, as a plugin manifest names it.
 const TARGET = 'desktop.notes'
@@ -68,24 +65,11 @@ const refuse = (error) => {
   throw error
 }
 
-const said = async (sources, name) => {
-  let unread
-  for (const whole of sources) {
-    try {
-      return await readWords(whole, name, UI)
-    } catch (error) {
-      if (!(error instanceof ReadError)) throw error
-      unread = error
-    }
-  }
-  return refuse(unread)
+const said = (key) => {
+  const text = TEXTS[key]
+  if (!text) die(`en.json has no text '${key}'`)
+  return text
 }
-
-/** The sources of the words the palette draws: the window's own and the palette's. */
-const readWordSources = async () => [
-  await read(UI, 'words.ts'),
-  await read(EDITOR, 'features/command-palette/words.ts'),
-]
 
 const readPlugins = () => getPluginCommands(TARGET).catch(refuse)
 
@@ -162,22 +146,21 @@ const chordOf = ({ letter, shift, alt }) => {
 }
 
 const keyboard = async () => {
-  const words = await readWordSources()
   const ids = await readCommandIds()
   const declared = await readCommands(ids)
   const search = getCommandId(ids, 'searchVault')
   const commands = getCommandId(ids, 'openCommands')
 
   // The two that put a palette up are no row of the palette: the window answers them itself.
-  const text = async (command) => {
-    if (command === search) return said(words, 'find')
+  const text = (command) => {
+    if (command === search) return said('palette.search')
     if (command === commands) return 'Commands'
-    return said(words, spoken(declared, command))
+    return said(spoken(declared, command))
   }
 
   const rows = []
   for (const one of readKeybindings()) {
-    rows.push(`| ${chordOf(one)} | ${await text(one.command)} |`)
+    rows.push(`| ${chordOf(one)} | ${text(one.command)} |`)
   }
   for (const plugin of await readPlugins()) {
     for (const command of plugin.commands) {
@@ -214,62 +197,32 @@ const rowsOf = (source, ids, path) => {
   }))
 }
 
-/** What a slice's words name in the window's words: its own name for each entry. */
-const readWordNames = (whole, path) => {
-  const names = new Map(
-    [...whole.matchAll(/^\s*([A-Za-z]+):\s*WORDS\.([A-Za-z]+),?$/gm)].map(([, own, entry]) => [
-      own,
-      entry,
-    ]),
-  )
-  if (names.size === 0) die(`${path} no longer names its words in the window's words`)
-  return names
-}
-
-/** The rows of one slice, with their text named in the window's words. */
-const readSliceRows = async (slice, ids) => {
-  const rows = rowsOf(await read(EDITOR, slice.file), ids, slice.file)
-  if (!slice.words) return rows
-  const names = readWordNames(await read(EDITOR, slice.words), slice.words)
-  return rows.map(({ id, said: row }) => ({
-    id,
-    said: row.replace(/text:\s*[A-Z]+_WORDS\.([A-Za-z]+)/, (_whole, own) => {
-      const entry = names.get(own)
-      if (!entry) die(`${slice.words} has no words for '${own}'`)
-      return `text: words.${entry}`
-    }),
-  }))
-}
-
 /** The window's own commands, read from the slices that declare them, in the order they are drawn. */
 const readCommands = async (ids) => {
   const rows = []
-  for (const slice of COMMAND_SLICES) rows.push(...(await readSliceRows(slice, ids)))
+  for (const path of COMMAND_SLICES) rows.push(...rowsOf(await read(EDITOR, path), ids, path))
   return rows
 }
 
 /**
  * The window's commands over the text versions of a file: each row's group is read from the
- * version-commands slice, and its text from the words that slice declares.
+ * version-commands slice, with the text it is drawn with.
  */
 const readVersionCommands = async () => {
   const source = await read(EDITOR, 'features/version-commands/model/commands.ts')
-  const wordsSource = await read(EDITOR, 'features/version-commands/words.ts')
-  const words = wordsSource.match(/const VERSION_WORDS = \{([^}]*)\}/)?.[1]
-  if (words === undefined) die('version-commands/words.ts no longer declares its words')
-  const rows = [...source.matchAll(/text:\s*VERSION_WORDS\.([A-Za-z]+),\s*group:\s*'([a-z]+)'/g)]
+  const rows = [
+    ...source.matchAll(
+      /get text\(\) \{\s*return t\('([\w.]+)'\)\s*\},\s*group:\s*'([a-z]+)'/g,
+    ),
+  ]
   if (rows.length === 0) die('commands.ts declares no command')
-  return rows.map(([, word, group]) => {
-    const text = words.match(new RegExp(`\\b${word}:\\s*'([^']+)'`))?.[1]
-    if (!text) die(`version-commands/words.ts has no words for '${word}'`)
-    return { text, group }
-  })
+  return rows.map(([, key, group]) => ({ text: said(key), group }))
 }
 
-/** Which entry of the words a command is drawn with. */
+/** The key of the text a command is drawn with. */
 const spoken = (declared, command) => {
   const row = declared.find((one) => one.id === command)
-  const found = row?.said.match(/text:\s*words\.([A-Za-z]+)/)
+  const found = row?.said.match(/get text\(\) \{\s*return t\('([\w.]+)'\)/)
   if (!found) die(`no command draws '${command}'`)
   return found[1]
 }
@@ -301,24 +254,22 @@ const getSharedRows = (plugins) => {
 
 /** Every command the palette offers, in the order it draws them. */
 const commands = async () => {
-  const words = await readWordSources()
   const ids = await readCommandIds()
   const table = readKeybindings()
 
   const declared = await readCommands(ids)
   if (declared.length === 0) die('no commands are declared in the command slices')
 
-  // Every command declared is a command the page carries. One the words or the
-  // groups say nothing about stops the build.
+  // Every command declared is a command the page carries. One with no text or no
+  // group stops the build.
   const own = []
   for (const { id, said: row } of declared) {
-    const word = row.match(/text:\s*words\.([A-Za-z]+)/)
+    const key = row.match(/get text\(\) \{\s*return t\('([\w.]+)'\)/)
     const group = row.match(/group:\s*'(note|file|window|settings|vault)'/)
-    if (!word) die(`no words draw the command '${id}'`)
+    if (!key) die(`the command '${id}' has no text`)
     if (!group) die(`the command '${id}' is in no group`)
     const chord = table.find((one) => one.command === id)
-    const key = chord ? chordOf(chord) : ''
-    own.push({ text: await said(words, word[1]), group: group[1], key })
+    own.push({ text: said(key[1]), group: group[1], key: chord ? chordOf(chord) : '' })
   }
   // A row the window draws for a command a plugin binds with values carries the key of the plugin.
   const plugins = await readPlugins()
@@ -347,16 +298,16 @@ const commands = async () => {
   ].map((row) => ({ key: '', ...row }))
 
   const groups = [
-    ['note', 'noteGroupTitle'],
-    ['file', 'overFile'],
-    ['window', 'overWindow'],
-    ['settings', 'overSettings'],
-    ['vault', 'overVault'],
+    ['note', 'palette.noteGroup'],
+    ['file', 'palette.fileGroup'],
+    ['window', 'palette.generalGroup'],
+    ['settings', 'common.settings'],
+    ['vault', 'palette.vaultGroup'],
   ]
 
   const out = []
   for (const [group, heading] of groups) {
-    out.push(`### ${await said(words, heading)}`, '', '| | |', '| --- | --- |')
+    out.push(`### ${said(heading)}`, '', '| | |', '| --- | --- |')
     for (const row of rows.filter((one) => one.group === group)) {
       out.push(`| ${row.text} | ${row.key} |`)
     }

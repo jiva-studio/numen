@@ -6,7 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { formatDay, getNow, runInBackground } from '@numen/ui'
 import type { DeviceInfo } from '@/entities/identity'
 import { getLatestLink, listJoinedDevices } from '../lib/joined'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 import type { DeviceCalls } from './types'
 
 const REFRESH_MS = 2000
@@ -19,10 +19,10 @@ export function useDevices(getCalls: () => DeviceCalls, now: () => number = getN
   const seenAt = localStorage.getItem(SEEN_KEY) ?? ''
   const joined = computed(() =>
     listJoinedDevices(getCalls().list.value, seenAt, now()).map((device) =>
-      (device.isAddedWithWords ? WORDS.deviceJoinedWithWords : WORDS.deviceJoined)(
-        device.name,
-        formatDay(device.addedAt, now()),
-      ),
+      t(device.isAddedWithWords ? 'devices.joinedWithWords' : 'devices.joined', {
+        name: device.name,
+        date: formatDay(device.addedAt, now()),
+      }),
     ),
   )
 

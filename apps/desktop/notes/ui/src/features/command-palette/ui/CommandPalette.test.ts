@@ -2,8 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { Palette } from '@numen/workbench'
 import type { SlotCommand } from '@numen/plugin-host'
-import { WORDS as windowWords } from '@/shared/ui/words'
-import { PALETTE_WORDS } from '../words'
 import { createAppCommands } from '@/testing/appCommands'
 import { createPickerSession } from '../model/picker/createPickerSession'
 import { runSupport } from '../model/palette/runSupport'
@@ -15,8 +13,6 @@ import { createCommandRegistry } from '@/shared/model/command'
 import type { CommandTarget } from '@/shared/model/command'
 import CommandPalette from './CommandPalette.vue'
 import { createDeferred } from '@/testing/deferred'
-
-const words = { ...windowWords, ...PALETTE_WORDS }
 
 const COPY_PATH = 'app:file.copyPath'
 const copyPath = vi.fn()
@@ -96,14 +92,13 @@ async function mountField(
     searchNames: async () => found.names ?? [],
     search: async (_query, mode) => (mode === 'words' ? (found.searchResults ?? []) : []),
   }
-  const search = useSearch(core, words, {
+  const search = useSearch(core, {
     wait: now,
     getTarget: () => inFront,
     menu: { getEntries: () => [SHOW] },
   })
   const commands = createCommandPalette({
     core: { searchNames: async () => [], listVaults: async () => ({ vaults: [], showing: '' }) },
-    words,
     getTarget: () => inFront,
     knows: { getTitle: () => '', getTabAt: () => null },
     lists: { getStepGroups: () => [], applyItemPreview: () => undefined },
@@ -235,14 +230,13 @@ describe('the highlight of the search menu as groups answer', () => {
       search: (_query, mode) =>
         mode === 'words' ? wordsGroup[wordsTurn++]!.promise : meaningGroup[meaningTurn++]!.promise,
     }
-    const search = useSearch(core, words, {
+    const search = useSearch(core, {
       wait: () => holds[holdTurn++]!.promise,
       getTarget: () => inFront,
       menu: { getEntries: () => [SHOW] },
     })
     const commands = createCommandPalette({
       core: { searchNames: async () => [], listVaults: async () => ({ vaults: [], showing: '' }) },
-      words,
       getTarget: () => inFront,
       knows: { getTitle: () => '', getTabAt: () => null },
       lists: { getStepGroups: () => [], applyItemPreview: () => undefined },
@@ -338,10 +332,9 @@ describe('the spinner of the search field', () => {
       searchNames: async () => [],
       search: async (_query, mode) => (mode === 'meaning' ? meaning.promise : [noteResult]),
     }
-    const search = useSearch(core, words, { wait: now })
+    const search = useSearch(core, { wait: now })
     const commands = createCommandPalette({
       core: { searchNames: async () => [], listVaults: async () => ({ vaults: [], showing: '' }) },
-      words,
       getTarget: () => inFront,
       knows: { getTitle: () => '', getTabAt: () => null },
       lists: { getStepGroups: () => [], applyItemPreview: () => undefined },
@@ -445,11 +438,14 @@ describe('the icon of a vault in the list of vaults', () => {
   })
 
   async function mountVaults() {
-    const search = useSearch({ searchNames: async () => [], search: async () => [] }, words, {
-      wait: now,
-      getTarget: () => inFront,
-      menu: { getEntries: () => [] },
-    })
+    const search = useSearch(
+      { searchNames: async () => [], search: async () => [] },
+      {
+        wait: now,
+        getTarget: () => inFront,
+        menu: { getEntries: () => [] },
+      },
+    )
     const commands = createCommandPalette({
       core: {
         searchNames: async () => [],
@@ -458,7 +454,6 @@ describe('the icon of a vault in the list of vaults', () => {
           showing: 'heat',
         }),
       },
-      words,
       getTarget: () => inFront,
       knows: { getTitle: () => '', getTabAt: () => null },
       lists: { getStepGroups: () => [], applyItemPreview: () => undefined },

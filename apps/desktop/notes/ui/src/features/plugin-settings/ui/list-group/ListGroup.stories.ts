@@ -6,7 +6,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { computed, ref } from 'vue'
 import { expect, fn, userEvent, within } from 'storybook/test'
-import { WORDS } from '../../words'
+import { t } from '@/shared/lib/t'
 import ListGroup from './ListGroup.vue'
 
 interface Knobs {
@@ -36,7 +36,7 @@ const render = (args: Knobs) => ({
       args.onReset()
       items.value = [...args.items]
     }
-    return { items, isChanged, isMarked: args.isMarked, words: WORDS, onAdd, onRemove, onReset }
+    return { items, isChanged, isMarked: args.isMarked, onAdd, onRemove, onReset }
   },
   template: `
     <div class="numen" style="padding:1rem;background:var(--numen-surface)">
@@ -48,7 +48,6 @@ const render = (args: Knobs) => ({
         :items="items"
         :is-changed="isChanged"
         :is-marked="isMarked"
-        :words="words"
         @add="onAdd"
         @remove="onRemove"
         @reset="onReset"
@@ -80,10 +79,11 @@ const getGroup = (canvasElement: HTMLElement) => {
   return {
     canvas,
     list,
-    add: () => canvas.getByRole('button', { name: WORDS.listAdd }),
-    field: () => canvas.getByRole<HTMLInputElement>('textbox', { name: WORDS.listNew }),
-    queryField: () => canvas.queryByRole('textbox', { name: WORDS.listNew }),
-    remove: (item: string) => canvas.getByRole('button', { name: WORDS.listRemove(item) }),
+    add: () => canvas.getByRole('button', { name: t('settings.addItem') }),
+    field: () => canvas.getByRole<HTMLInputElement>('textbox', { name: t('settings.newItem') }),
+    queryField: () => canvas.queryByRole('textbox', { name: t('settings.newItem') }),
+    remove: (item: string) =>
+      canvas.getByRole('button', { name: t('settings.removeItem', { item }) }),
     items: () =>
       within(list)
         .queryAllByRole('listitem')

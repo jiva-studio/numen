@@ -8,7 +8,7 @@
  */
 import { Dialog } from '@numen/ui'
 import type { HostState } from '../../model/types'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 import LinkActions from './LinkActions.vue'
 import HostLinkBody from './HostLinkBody.vue'
 
@@ -26,8 +26,8 @@ const emit = defineEmits<{
 <template>
   <Dialog
     is-form
-    :label="words.linkHostTitle"
-    :close-label="words.linkClose"
+    :label="t('link.hostTitle')"
+    :close-label="t('common.close')"
     size="md"
     :step="state.view"
     @submit="emit('submit')"

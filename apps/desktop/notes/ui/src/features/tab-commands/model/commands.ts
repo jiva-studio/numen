@@ -14,7 +14,7 @@ import {
   type TabLinkGroup,
   type TabWindow,
 } from '@/entities/tab'
-import { TAB_WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /** The tabs of every window and the links between them, as the commands read and change them. */
 interface TabLinks {
@@ -76,19 +76,25 @@ const createRows = (deps: TabCommandsDeps): readonly Command[] => {
   return [
     {
       id: COMMAND.detachTab,
-      text: TAB_WORDS.detach,
+      get text() {
+        return t('commands.detachTab')
+      },
       group: 'window',
       isAvailable: isMovable,
     },
     {
       id: COMMAND.unlinkTab,
-      text: TAB_WORDS.unlink,
+      get text() {
+        return t('commands.unlinkTab')
+      },
       group: 'window',
       isAvailable: (target) => target.tab !== '' && tabLinks.getGroupOf(target.tab) !== null,
     },
     {
       id: COMMAND.moveTabToWindow,
-      text: TAB_WORDS.moveToWindow,
+      get text() {
+        return t('commands.moveTabToWindow')
+      },
       group: 'window',
       input: 'items',
       isAvailable: (target) => isMovable(target) && getWindows().length > 0,
@@ -96,7 +102,9 @@ const createRows = (deps: TabCommandsDeps): readonly Command[] => {
     },
     {
       id: COMMAND.linkTab,
-      text: TAB_WORDS.link,
+      get text() {
+        return t('commands.linkTab')
+      },
       group: 'window',
       input: 'items',
       isAvailable: (target) => target.tab !== '' && isLinkable(target.tab),

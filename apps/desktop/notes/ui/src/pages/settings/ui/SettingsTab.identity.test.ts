@@ -9,7 +9,7 @@ import type { LicenseInfo } from '@/entities/license'
 import type { WindowHandle } from '@/entities/tab'
 import { createInstallation, createSettingsState } from '@/testing/settings/installation'
 import { useSettingsTabKind } from '../model/useSettingsTabKind'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import SettingsTab from './SettingsTab.vue'
 
 beforeEach(() => {
@@ -44,7 +44,7 @@ describe('the settings opened at the page identity', () => {
 
     expect(opened).toStrictEqual(['settings'])
     const current = tab.get('nav[aria-label="Path"] [aria-current="page"]')
-    expect(current.text()).toBe(words.identityAndLicenses)
+    expect(current.text()).toBe(t('settings.identityAndLicenses'))
     tab.unmount()
   })
 })

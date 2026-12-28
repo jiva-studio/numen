@@ -6,7 +6,8 @@
  */
 import { computed } from 'vue'
 import { ExternalLink } from '@lucide/vue'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
+import { BACKUP_DOCS_URL } from '../lib/backupDocsUrl'
 import ConfirmWords from './ConfirmWords.vue'
 import IdentityDialog from './IdentityDialog.vue'
 import IdentitySetupActions from './IdentitySetupActions.vue'
@@ -27,6 +28,11 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const isWords = computed(() => props.stage === 'words')
+const hint = computed(() => {
+  if (isWords.value) return t('setup.writeDown')
+  const [first = 0, second = 0, third = 0] = props.positions
+  return t('setup.confirmHint', { first, second, third })
+})
 
 /* -------------------------------- Handlers -------------------------------- */
 function onSubmit(): void {
@@ -37,17 +43,17 @@ function onSubmit(): void {
 
 <template>
   <IdentityDialog
-    :title="isWords ? words.identitySetupTitle : words.identityCheckTitle"
-    :hint="isWords ? words.identityWriteDown : words.identityConfirmHint(positions)"
+    :title="isWords ? t('identity.recoveryWords') : t('identity.checkWords')"
+    :hint="hint"
     :step="stage"
     @submit="onSubmit"
     @cancel="emit('cancel')"
   >
     <template v-if="isWords">
       <RecoveryWords :recovery-words="recoveryWords" />
-      <p class="caution caution--card">{{ words.identityNobodyRecovers }}</p>
-      <a v-if="isBackup" class="identity-setup__about" :href="words.backupDocsUrl">
-        {{ words.backupAbout }}
+      <p class="caution caution--card">{{ t('setup.nobodyRecovers') }}</p>
+      <a v-if="isBackup" class="identity-setup__about" :href="BACKUP_DOCS_URL">
+        {{ t('backup.about') }}
         <ExternalLink :size="12" aria-hidden="true" />
       </a>
     </template>

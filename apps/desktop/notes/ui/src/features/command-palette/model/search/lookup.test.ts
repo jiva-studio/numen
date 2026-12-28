@@ -12,22 +12,7 @@ import {
   type SearchResult,
   type SearchHit,
 } from './lookup'
-import type { Words } from './search'
-
-const WORDS: Words = {
-  names: 'Names',
-  text: 'Text',
-  meaning: 'Meaning',
-  read: 'Open note',
-  readAt: 'Open at this heading',
-  readDocument: 'Open the document',
-  noneFound: 'Nothing',
-  noQuery: 'Search failed',
-  creates: 'Create note',
-  asChild: 'Create as child',
-  asParent: 'Create as parent',
-  asJump: 'Create as jump',
-}
+import { t } from '@/shared/lib/t'
 
 /** The first action of a note is the id of the editor command that opens it. */
 const OPEN_NOTE = COMMAND.openFile
@@ -97,15 +82,15 @@ const otherId = OTHER.command
 
 describe('a note found by its title', () => {
   it('is placed under its path, offers opening it, and is a note', () => {
-    const row = createNameItem(createName(), WORDS)
+    const row = createNameItem(createName())
 
     expect(row.item.id).toBe('physics/Ontology.md')
-    expect(row.item.actions).toStrictEqual([{ id: OPEN_NOTE, text: WORDS.read }])
+    expect(row.item.actions).toStrictEqual([{ id: OPEN_NOTE, text: t('commands.openNote') }])
     expect(row.hit).toStrictEqual(createHit({ line: -1 }))
   })
 
   it('offers opening the note and then each entry in the order it is given', () => {
-    const row = createNameItem(createName(), WORDS, ENTRIES)
+    const row = createNameItem(createName(), ENTRIES)
 
     expect(row.item.actions).toStrictEqual([
       { id: OPEN_NOTE, text: 'Open note' },
@@ -118,17 +103,17 @@ describe('a note found by its title', () => {
 
 describe('a heading found by its name', () => {
   it('is placed under its path and line, offers the note at the heading, and is a note', () => {
-    const row = createNameItem(createName({ heading: 'Being', line: 7, type: 'sample' }), WORDS)
+    const row = createNameItem(createName({ heading: 'Being', line: 7, type: 'sample' }))
 
     expect(row.item.id).toBe('physics/Ontology.md#7')
     expect(row.item.title).toBe('Being')
     expect(row.item.detail).toBe('Ontology')
-    expect(row.item.actions).toStrictEqual([{ id: OPEN_NOTE, text: WORDS.readAt }])
+    expect(row.item.actions).toStrictEqual([{ id: OPEN_NOTE, text: t('palette.openAtHeading') }])
     expect(row.hit).toStrictEqual(createHit({ line: 7, type: 'sample' }))
   })
 
   it('offers opening the note at the heading and then the entries', () => {
-    const row = createNameItem(createName({ heading: 'Polyps', line: 7 }), WORDS, ENTRIES)
+    const row = createNameItem(createName({ heading: 'Polyps', line: 7 }), ENTRIES)
 
     expect(row.item.actions).toStrictEqual([
       { id: OPEN_NOTE, text: 'Open at this heading' },
@@ -141,15 +126,15 @@ describe('a heading found by its name', () => {
 
 describe('a passage found in a note', () => {
   it('offers the note, and remains at its line', () => {
-    const row = createResultItem('text', createSearchResult(), WORDS)
+    const row = createResultItem('text', createSearchResult())
 
     expect(row.item.id).toBe('text:physics/Ontology.md:12')
-    expect(row.item.actions).toStrictEqual([{ id: OPEN_NOTE, text: WORDS.read }])
+    expect(row.item.actions).toStrictEqual([{ id: OPEN_NOTE, text: t('commands.openNote') }])
     expect(row.hit).toStrictEqual(createHit({ line: 3, start: 12, length: 4 }))
   })
 
   it('offers opening the note and then the entries', () => {
-    const row = createResultItem('text', createSearchResult(), WORDS, ENTRIES)
+    const row = createResultItem('text', createSearchResult(), ENTRIES)
 
     expect(row.item.actions).toStrictEqual([
       { id: OPEN_NOTE, text: 'Open note' },
@@ -165,11 +150,12 @@ describe('a passage found in a file that is no note', () => {
     const row = createResultItem(
       'meaning',
       createSearchResult({ isNote: false, selector: { page: 3 }, title: '', type: 'sample' }),
-      WORDS,
     )
 
     expect(row.item.title).toBe('physics/Ontology.md')
-    expect(row.item.actions).toStrictEqual([{ id: ROW.openDocument, text: WORDS.readDocument }])
+    expect(row.item.actions).toStrictEqual([
+      { id: ROW.openDocument, text: t('commands.openDocument') },
+    ])
     expect(row.hit).toStrictEqual(
       createHit({
         title: '',
@@ -187,11 +173,12 @@ describe('a passage found in a file that is no note', () => {
     const row = createResultItem(
       'meaning',
       createSearchResult({ isNote: false, selector: { page: 3 }, title: '', type: 'sample' }),
-      WORDS,
       ENTRIES,
     )
 
-    expect(row.item.actions).toStrictEqual([{ id: ROW.openDocument, text: 'Open the document' }])
+    expect(row.item.actions).toStrictEqual([
+      { id: ROW.openDocument, text: t('commands.openDocument') },
+    ])
     expect(row.hit.actionIds).toStrictEqual([ROW.openDocument])
   })
 })
@@ -293,7 +280,7 @@ describe('an entry that holds values', () => {
     const multiValues = entry(`${ATLAS}:graph.show`, 'Two', {
       values: { z: 'last', a: 'first' },
     })
-    const row = createNameItem(createName(), WORDS, [WITH_VALUES, multiValues, OTHER])
+    const row = createNameItem(createName(), [WITH_VALUES, multiValues, OTHER])
 
     expect(getActionId(row, 'Show')).toBe(`${ATLAS}:graph.show?where=plex`)
     expect(getActionId(row, 'Two')).toBe(`${ATLAS}:graph.show?a=first&z=last`)
@@ -306,7 +293,7 @@ describe('an entry that holds values', () => {
 
   it('keeps the plain open of a note free of the values of an entry for the same command', () => {
     const splitEntry = entry(COMMAND.openFile, 'Open in split', { values: { placement: 'split' } })
-    const row = createNameItem(createName(), WORDS, [splitEntry])
+    const row = createNameItem(createName(), [splitEntry])
 
     expect(resolveChoice(row.hit, COMMAND.openFile)).not.toHaveProperty('values')
     expect(resolveChoice(row.hit, getActionId(row, 'Open in split'))).toMatchObject({
@@ -316,7 +303,7 @@ describe('an entry that holds values', () => {
   })
 
   it('gives the values to the choice on a passage of a note', () => {
-    const row = createResultItem('text', createSearchResult(), WORDS, [WITH_VALUES])
+    const row = createResultItem('text', createSearchResult(), [WITH_VALUES])
 
     expect(resolveChoice(row.hit, getActionId(row, 'Show'))?.values).toStrictEqual({
       where: 'plex',
@@ -325,7 +312,7 @@ describe('an entry that holds values', () => {
 
   it('leaves the hit without values where no entry holds any', () => {
     const emptyValues = entry(`${ATLAS}:empty.run`, 'Empty', { values: {} })
-    const row = createNameItem(createName(), WORDS, [...ENTRIES, emptyValues])
+    const row = createNameItem(createName(), [...ENTRIES, emptyValues])
 
     expect(getActionId(row, 'Empty')).toBe(`${ATLAS}:empty.run`)
     expect(row.hit).not.toHaveProperty('actionValues')

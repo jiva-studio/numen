@@ -20,11 +20,6 @@ const createAnsweredSettings = (answers: CoreAnswers) =>
 /** The settings calls of the core the test answered last. */
 let settings = createAnsweredSettings({})
 
-const words = {
-  unturned: 'Setting not saved:',
-  unreadSettings: 'The settings could not be read.',
-}
-
 const answerWith = (text: string, rest: Record<string, unknown> = {}) => ({
   settingsJson: text,
   path: '/numen.json',
@@ -47,7 +42,7 @@ const createStore = (text: string, failure: string | null = null) => {
     },
   })
   const notify = vi.fn()
-  return { requests, notify, kept: createSettingsStore(settings, words, notify) }
+  return { requests, notify, kept: createSettingsStore(settings, notify) }
 }
 
 describe('what remains at a setting', () => {
@@ -72,7 +67,7 @@ describe('what remains at a setting', () => {
         },
       },
     })
-    const retainedState = createSettingsStore(settings, words, vi.fn())
+    const retainedState = createSettingsStore(settings, vi.fn())
 
     expect(retainedState.state.plugins.value).toStrictEqual([])
     await retainedState.refresh()
@@ -86,7 +81,7 @@ describe('what remains at a setting', () => {
     const { kept, notify } = createStore('not JSON at all')
     await kept.refresh()
     expect(kept.read.getSetting(['agent'])).toBeUndefined()
-    expect(notify).toHaveBeenLastCalledWith('The settings could not be read.', 'error')
+    expect(notify).toHaveBeenLastCalledWith('The settings file could not be read.', 'error')
   })
 
   it('keeps an empty plugin list when the vault omits plugins', async () => {
@@ -122,7 +117,7 @@ describe('what remains at a setting', () => {
           }),
       },
     })
-    return createSettingsStore(settings, words, vi.fn())
+    return createSettingsStore(settings, vi.fn())
   }
 
   it('falls back to declarative plugin default when unset in settings file', async () => {
@@ -165,7 +160,7 @@ describe('what remains at a setting', () => {
           }),
       },
     })
-    return createSettingsStore(settings, words, vi.fn())
+    return createSettingsStore(settings, vi.fn())
   }
 
   it('keeps a plugin off by default off while the file names no enabled value', async () => {
@@ -237,7 +232,7 @@ describe('a setting written', () => {
         }),
       },
     })
-    const store = createSettingsStore(settings, words, vi.fn())
+    const store = createSettingsStore(settings, vi.fn())
     await store.start()
 
     await store.write.writeSettings([{ at: ['appearance', 'mode'], value: '"dark"' }])
@@ -264,7 +259,7 @@ describe('a setting written', () => {
         }),
       },
     })
-    const store = createSettingsStore(settings, words, vi.fn())
+    const store = createSettingsStore(settings, vi.fn())
     await store.start()
 
     await store.write.writeSetting(['app', 'appearance', 'interfaceScale'], 1.2)
@@ -278,7 +273,7 @@ describe('a setting written', () => {
         getSettings: () => answerWith('{}', { appGroups: [{ id: 'font', title: 'Font' }] }),
       },
     })
-    const store = createSettingsStore(settings, words, vi.fn())
+    const store = createSettingsStore(settings, vi.fn())
     await store.start()
 
     expect(store.state.appGroups.value).toEqual([{ id: 'font', title: 'Font' }])
@@ -292,12 +287,12 @@ describe('a setting written', () => {
       },
     })
     const notify = vi.fn()
-    const store = createSettingsStore(settings, words, notify)
+    const store = createSettingsStore(settings, notify)
     await store.start()
 
     await store.write.writeSetting(['appearance', 'mode'], 'dark')
 
-    expect(notify).toHaveBeenLastCalledWith('The settings could not be read.', 'error')
+    expect(notify).toHaveBeenLastCalledWith('The settings file could not be read.', 'error')
     expect(store.read.getCommittedSetting(['appearance', 'mode'])).toBeUndefined()
   })
 })
@@ -359,7 +354,7 @@ describe('a setting written while the vault is read', () => {
 
   it('remains at the last value through the answer of the first write', async () => {
     const vault = createBlockedVault()
-    const retainedState = createSettingsStore(settings, words, vi.fn())
+    const retainedState = createSettingsStore(settings, vi.fn())
     expect(retainedState.read.isRequested(settingPath)).toBe(false)
 
     const first = retainedState.write.writeSetting(settingPath, false)
@@ -385,7 +380,7 @@ describe('a setting written while the vault is read', () => {
 
   it('keeps the value of the write where a read that began before it answers after it', async () => {
     const vault = createBlockedVault()
-    const retainedState = createSettingsStore(settings, words, vi.fn())
+    const retainedState = createSettingsStore(settings, vi.fn())
 
     const read = retainedState.start()
     await vi.waitFor(() => expect(vault.reads).toHaveLength(1))
@@ -404,7 +399,7 @@ describe('a setting written while the vault is read', () => {
 
   it('still learns the declarations from the first read where it answers after a write', async () => {
     const vault = createBlockedVault()
-    const retainedState = createSettingsStore(settings, words, vi.fn())
+    const retainedState = createSettingsStore(settings, vi.fn())
 
     const read = retainedState.start()
     await vi.waitFor(() => expect(vault.reads).toHaveLength(1))
@@ -424,7 +419,7 @@ describe('a setting written while the vault is read', () => {
 
   it('does not accept a read that answers after a newer one', async () => {
     const vault = createBlockedVault()
-    const retainedState = createSettingsStore(settings, words, vi.fn())
+    const retainedState = createSettingsStore(settings, vi.fn())
 
     const older = retainedState.start()
     await vi.waitFor(() => expect(vault.reads).toHaveLength(1))
@@ -443,7 +438,7 @@ describe('a setting written while the vault is read', () => {
 
   it('goes back to the file where the write failed', async () => {
     const vault = createBlockedVault(true)
-    const retainedState = createSettingsStore(settings, words, vi.fn())
+    const retainedState = createSettingsStore(settings, vi.fn())
     const read = retainedState.start()
     await vi.waitFor(() => expect(vault.reads).toHaveLength(1))
     vault.reads[0]?.resolve()
@@ -490,7 +485,7 @@ describe('the settings of the shell', () => {
     settings = createAnsweredSettings({
       settingsService: { getSettings: () => answerWith(text, { app: [TEXT_SCALE] }) },
     })
-    return createSettingsStore(settings, words, vi.fn())
+    return createSettingsStore(settings, vi.fn())
   }
 
   it('are in force at the default the core declares where the file names none', async () => {

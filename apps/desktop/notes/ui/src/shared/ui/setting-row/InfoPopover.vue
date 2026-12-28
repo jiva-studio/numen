@@ -6,7 +6,7 @@
  */
 import { onMounted, useTemplateRef } from 'vue'
 import { useMenuDismissal } from '@numen/ui'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import { useInfoPopoverPlace } from './useInfoPopoverPlace'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -51,7 +51,7 @@ function onEscape(): void {
       class="settings__popover"
       role="dialog"
       :style="style"
-      :aria-label="words.aboutSetting(props.name)"
+      :aria-label="t('settings.about', { name: props.name })"
       tabindex="-1"
       @keydown.esc.stop.prevent="onEscape"
     >

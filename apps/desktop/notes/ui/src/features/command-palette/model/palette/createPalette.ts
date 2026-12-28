@@ -6,6 +6,7 @@
  */
 import type { Command } from '@/entities/command'
 import type { CommandInvocation, CommandTarget } from '@/shared/model/command'
+import { t } from '@/shared/lib/t'
 import { findUnsuppliedPrompt } from './navigation'
 import type { CommandPaletteDeps, PaletteSession } from './session'
 import type { usePaletteView } from './usePaletteView'
@@ -15,8 +16,8 @@ function isNameOmittable(command: Command, target: CommandTarget): boolean {
   return command.canOmitNameOverFolder === true && isNamedFolder
 }
 
-/** What the palette reads of its deps: the words it shows and the support of the runs. */
-type PaletteCommandsDeps = Pick<CommandPaletteDeps, 'words' | 'runs'>
+/** What the palette reads of its deps: the support of the runs. */
+type PaletteCommandsDeps = Pick<CommandPaletteDeps, 'runs'>
 
 function createPaletteCommands(deps: PaletteCommandsDeps, session: PaletteSession) {
   const { state, steps, rows, invocation } = session
@@ -80,7 +81,7 @@ function createPaletteCommands(deps: PaletteCommandsDeps, session: PaletteSessio
   const getObjection = (id: string, target: CommandTarget): string => {
     const command = rows.byId.value.get(id)
     if (!command || command.isAvailable(target, deps.runs)) return ''
-    return target.isReady ? deps.words.noNote : deps.words.noVault
+    return target.isReady ? t('palette.noNote') : t('palette.noVault')
   }
 
   return { startCommand, getObjection }

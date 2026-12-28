@@ -8,29 +8,15 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { COMMAND, ROW, type CommandTarget } from '@/shared/model/command'
-import { useSearch, type SearchDeps, type NameMatch, type Words } from './search'
+import { useSearch, type SearchDeps, type NameMatch } from './search'
 import type { SearchResult } from './lookup'
 import { createDeferred, type Deferred } from '@/testing/deferred'
+import { t } from '@/shared/lib/t'
 
 type SearchMode = Parameters<SearchDeps['search']>[1]
 
 function rethrow(error: unknown): never {
   throw error
-}
-
-const WORDS: Words = {
-  names: 'Names',
-  text: 'Text',
-  meaning: 'Meaning',
-  read: 'Open note',
-  readAt: 'Open at this heading',
-  readDocument: 'Open the document',
-  noneFound: 'Nothing',
-  noQuery: 'Search failed',
-  creates: 'Create note',
-  asChild: 'Create as child',
-  asParent: 'Create as parent',
-  asJump: 'Create as jump',
 }
 
 /** The first action of a note is the id of the editor command that opens it. */
@@ -118,7 +104,7 @@ const getGroup = (groups: readonly { id: string }[], id: string) =>
 describe('asking', () => {
   it('draws no group at all until something is typed', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
 
@@ -130,7 +116,7 @@ describe('asking', () => {
 
   it('asks all three questions at once, about what was typed', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
 
@@ -144,7 +130,7 @@ describe('asking', () => {
 
   it('asks about the words and not about the spaces around them', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
 
@@ -156,7 +142,7 @@ describe('asking', () => {
 
   it('asks nothing at all once what was typed is taken back', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
 
@@ -173,7 +159,7 @@ describe('asking', () => {
 describe('answers arriving', () => {
   it('fills each group on its own, while the others are still out', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
 
@@ -190,7 +176,7 @@ describe('answers arriving', () => {
 
   it('shows what the words found while the meaning question is out, and adds meaning when it answers', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, { wait: now })
+    const palette = useSearch(vault.core, { wait: now })
 
     palette.setTyped('ent').catch(rethrow)
     await flushPromises()
@@ -210,7 +196,7 @@ describe('answers arriving', () => {
 
   it('aborts the questions of a query once a newer query is typed', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, { wait: now })
+    const palette = useSearch(vault.core, { wait: now })
 
     palette.setTyped('ent').catch(rethrow)
     await flushPromises()
@@ -224,7 +210,7 @@ describe('answers arriving', () => {
 
   it('drops a result of a superseded query', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
 
@@ -245,7 +231,7 @@ describe('answers arriving', () => {
 
   it('says a group could not be requested in the window’s own words, and fills the others', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
 
@@ -256,7 +242,7 @@ describe('answers arriving', () => {
     vault.names[0]?.answer([createNameMatch()])
     await flushPromises()
 
-    expect(getGroup(palette.groups.value, 'meaning')?.silence).toBe(WORDS.noQuery)
+    expect(getGroup(palette.groups.value, 'meaning')?.silence).toBe(t('palette.searchFailed'))
     expect(getGroup(palette.groups.value, 'meaning')?.isWorking).toBe(false)
     expect(getGroup(palette.groups.value, 'meaning')?.items).toStrictEqual([])
     expect(getGroup(palette.groups.value, 'names')?.items).toHaveLength(1)
@@ -264,7 +250,7 @@ describe('answers arriving', () => {
 
   it('says nothing of a group that was requested and returned nothing', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
 
@@ -278,7 +264,7 @@ describe('answers arriving', () => {
 
   it('draws no meaning group when the meaning search returned nothing', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, { wait: now })
+    const palette = useSearch(vault.core, { wait: now })
 
     palette.setTyped('ent').catch(rethrow)
     await flushPromises()
@@ -292,7 +278,7 @@ describe('answers arriving', () => {
 
   it('shows meaning search results with meaning item ids', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
 
@@ -320,7 +306,7 @@ describe('answers arriving', () => {
 
   it('shows text search results with text item ids', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, { wait: now })
+    const palette = useSearch(vault.core, { wait: now })
 
     palette.setTyped('ent').catch(rethrow)
     await flushPromises()
@@ -332,12 +318,12 @@ describe('answers arriving', () => {
     expect(textGroup?.items[0]?.id).toBe('text:notes/heat.md:0')
     const namesItem = getGroup(palette.groups.value, 'names')?.items[0] as
       { id: string; actions?: readonly { id: string; text: string }[] } | undefined
-    expect(namesItem?.actions).toStrictEqual([{ id: OPEN_NOTE, text: WORDS.read }])
+    expect(namesItem?.actions).toStrictEqual([{ id: OPEN_NOTE, text: t('commands.openNote') }])
   })
 
   it('releases everything when the palette is put away', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
 
@@ -359,7 +345,7 @@ describe('answers arriving', () => {
 describe('where a thing found takes the person', () => {
   const createFilledPalette = async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
     palette.setTyped('ent').catch(rethrow)
@@ -399,7 +385,7 @@ describe('where a thing found takes the person', () => {
 describe('a passage from something that is not a note', () => {
   it('offers the document, opened where the words were found', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
     palette.setTyped('war').catch(rethrow)
@@ -424,7 +410,7 @@ describe('a passage from something that is not a note', () => {
     }
 
     expect(item.title).toBe('library/mahabharata.epub')
-    expect(item.actions?.map((one) => one.text)).toEqual([WORDS.readDocument])
+    expect(item.actions?.map((one) => one.text)).toEqual([t('commands.openDocument')])
 
     // The document opens where the words stand in its own text.
     expect(palette.chooseResult(item.id, ROW.openDocument)).toEqual({
@@ -443,7 +429,7 @@ describe('a passage from something that is not a note', () => {
 describe('what a row is drawn as', () => {
   it('says what kind each name found is', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
     palette.setTyped('ent').catch(rethrow)
@@ -478,7 +464,7 @@ describe('what a row is drawn as', () => {
 
   it('draws a heading as the note it remains in', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
     palette.setTyped('ent').catch(rethrow)
@@ -502,7 +488,7 @@ describe('what a row is drawn as', () => {
 
   it('draws a passage as the note it was read out of', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
     palette.setTyped('ent').catch(rethrow)
@@ -526,7 +512,7 @@ describe('what a row is drawn as', () => {
 
   it('names the file of a passage read out of a file that is no note', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
     palette.setTyped('ent').catch(rethrow)
@@ -551,7 +537,7 @@ describe('what a row is drawn as', () => {
 
   it('says a name remains in a note, whatever kind of note it is', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
     palette.setTyped('ent').catch(rethrow)
@@ -569,7 +555,7 @@ describe('what a row is drawn as', () => {
 
   it('says nothing about an item it is not drawing', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
     expect(palette.reads.findTabKind('notes/entropy.md')).toBeNull()
@@ -580,7 +566,7 @@ describe('what a row is drawn as', () => {
 describe('a group landing under the keyboard', () => {
   it('keys a passage by its vault position, not by its list position', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
     palette.setTyped('war').catch(rethrow)
@@ -621,7 +607,7 @@ describe('the hold before a question', () => {
   it('draws no group and no spinner while the first keystroke waits', async () => {
     const vault = createVault()
     const { wait } = createHolds()
-    const palette = useSearch(vault.core, WORDS, { wait })
+    const palette = useSearch(vault.core, { wait })
 
     palette.setTyped('ent').catch(rethrow)
     await flushPromises()
@@ -632,7 +618,7 @@ describe('the hold before a question', () => {
 
   it('shows the spinner and draws no group once the hold is out and nothing has answered', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
 
@@ -646,7 +632,7 @@ describe('the hold before a question', () => {
   it('asks nothing about a keystroke another one overtook while it waited', async () => {
     const vault = createVault()
     const { holds, wait } = createHolds()
-    const palette = useSearch(vault.core, WORDS, { wait })
+    const palette = useSearch(vault.core, { wait })
 
     palette.setTyped('e').catch(rethrow)
     palette.setTyped('en').catch(rethrow)
@@ -666,7 +652,7 @@ describe('what was typed taken back', () => {
   it('draws no group of what was found before anything else is typed', async () => {
     const vault = createVault()
     const { holds, wait } = createHolds()
-    const palette = useSearch(vault.core, WORDS, { wait })
+    const palette = useSearch(vault.core, { wait })
     palette.setTyped('ent').catch(rethrow)
     holds[0]?.answer()
     await flushPromises()
@@ -684,7 +670,7 @@ describe('what was typed taken back', () => {
 
   it('draws no group at all where only spaces are typed', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
 
@@ -698,7 +684,7 @@ describe('what was typed taken back', () => {
 describe('answers to a question overtaken', () => {
   it('draws no failure of a superseded query', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
     palette.setTyped('ent').catch(rethrow)
@@ -716,7 +702,7 @@ describe('answers to a question overtaken', () => {
 
   it('keeps the spinner where only the overtaken question has answered', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
     palette.setTyped('ent').catch(rethrow)
@@ -733,7 +719,7 @@ describe('answers to a question overtaken', () => {
 
   it('draws no group of an earlier question as soon as another question is typed', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
     palette.setTyped('ent').catch(rethrow)
@@ -753,7 +739,7 @@ describe('answers to a question overtaken', () => {
 describe('the palette opened and put away', () => {
   it('keeps what was typed and what answered when it is opened while open', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, {
+    const palette = useSearch(vault.core, {
       wait: now,
     })
     palette.setOpen(true)
@@ -771,7 +757,7 @@ describe('the palette opened and put away', () => {
   it('draws nothing from before it was put away once it is typed into again', async () => {
     const vault = createVault()
     const { holds, wait } = createHolds()
-    const palette = useSearch(vault.core, WORDS, { wait })
+    const palette = useSearch(vault.core, { wait })
     palette.setOpen(true)
     palette.setTyped('ent').catch(rethrow)
     holds[0]?.answer()
@@ -797,7 +783,7 @@ describe('the palette opened and put away', () => {
 describe('isNothingFound', () => {
   it('is true once every question answered with no row, and not before', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, { wait: now, getTarget: () => TARGET })
+    const palette = useSearch(vault.core, { wait: now, getTarget: () => TARGET })
     palette.setTyped('Entropy').catch(rethrow)
     await flushPromises()
     vault.names[0]?.answer([])
@@ -814,7 +800,7 @@ describe('isNothingFound', () => {
 
   it('is false where one group has a row', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, { wait: now })
+    const palette = useSearch(vault.core, { wait: now })
     palette.setTyped('Entropy').catch(rethrow)
     await flushPromises()
 
@@ -845,7 +831,7 @@ describe('the spinner of the field', () => {
       }
       return pause.promise
     }
-    const palette = useSearch(vault.core, WORDS, { wait })
+    const palette = useSearch(vault.core, { wait })
     palette.setTyped('ent').catch(rethrow)
     await flushPromises()
     expect(palette.status.isBusy.value).toBe(true)
@@ -858,7 +844,7 @@ describe('the spinner of the field', () => {
 
   it('stays while one question of the query is out and goes once the last one fails', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, { wait: now })
+    const palette = useSearch(vault.core, { wait: now })
     palette.setTyped('ent').catch(rethrow)
     await flushPromises()
 
@@ -876,7 +862,7 @@ describe('the spinner of the field', () => {
 
   it('goes when the query is cleared, and the late answers of that query do not bring it back', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, { wait: now })
+    const palette = useSearch(vault.core, { wait: now })
     palette.setTyped('ent').catch(rethrow)
     await flushPromises()
 
@@ -893,7 +879,7 @@ describe('the spinner of the field', () => {
 
   it('goes when the palette is put away with questions out', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, { wait: now })
+    const palette = useSearch(vault.core, { wait: now })
     palette.setOpen(true)
     palette.setTyped('ent').catch(rethrow)
     await flushPromises()
@@ -905,7 +891,7 @@ describe('the spinner of the field', () => {
 
   it('stays gone when the overtaken query answers after the newer query has answered', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, { wait: now })
+    const palette = useSearch(vault.core, { wait: now })
     palette.setTyped('ent').catch(rethrow)
     await flushPromises()
     palette.setTyped('entr').catch(rethrow)
@@ -923,7 +909,7 @@ describe('the spinner of the field', () => {
 
   it('stays while the newer query waits for its meaning, though the overtaken query has answered', async () => {
     const vault = createVault()
-    const palette = useSearch(vault.core, WORDS, { wait: now })
+    const palette = useSearch(vault.core, { wait: now })
     palette.setTyped('ent').catch(rethrow)
     await flushPromises()
     palette.setTyped('entr').catch(rethrow)
@@ -939,7 +925,7 @@ describe('the spinner of the field', () => {
 
   it('stays busy while only names or only words are still in flight', async () => {
     const vaultA = createVault()
-    const paletteA = useSearch(vaultA.core, WORDS, { wait: now })
+    const paletteA = useSearch(vaultA.core, { wait: now })
     paletteA.setTyped('ent').catch(rethrow)
     await flushPromises()
     vaultA.mode('words')?.answer([])
@@ -948,7 +934,7 @@ describe('the spinner of the field', () => {
     expect(paletteA.status.isBusy.value).toBe(true)
 
     const vaultB = createVault()
-    const paletteB = useSearch(vaultB.core, WORDS, { wait: now })
+    const paletteB = useSearch(vaultB.core, { wait: now })
     paletteB.setTyped('ent').catch(rethrow)
     await flushPromises()
     vaultB.names[0]?.answer([])

@@ -1,7 +1,7 @@
 import { nextTick, ref, type Ref } from 'vue'
 import { browserClock, measureRect, usePressDrag } from '@numen/ui'
 import { moveRow, type RowDraft } from '@/entities/connection'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 const DRAG_THRESHOLD = 4
 
@@ -51,12 +51,18 @@ export function useRowOrder(source: RowOrderSource) {
   const pickUp = (key: string, index: number): void => {
     heldKey.value = key
     heldFrom = source.drafts.value
-    announcement.value = words.connectionRowsPickedUp(index + 1, source.drafts.value.length)
+    announcement.value = t('connectionRows.pickedUp', {
+      position: index + 1,
+      count: source.drafts.value.length,
+    })
   }
 
   const drop = (index: number): void => {
     heldKey.value = null
-    announcement.value = words.connectionRowsDropped(index + 1, source.drafts.value.length)
+    announcement.value = t('connectionRows.dropped', {
+      position: index + 1,
+      count: source.drafts.value.length,
+    })
     source.write()
   }
 
@@ -64,14 +70,17 @@ export function useRowOrder(source: RowOrderSource) {
     const target = index + offset
     if (target < 0 || target >= source.drafts.value.length) return
     source.drafts.value = moveRow(source.drafts.value, index, target)
-    announcement.value = words.connectionRowsMoved(target + 1, source.drafts.value.length)
+    announcement.value = t('connectionRows.moved', {
+      position: target + 1,
+      count: source.drafts.value.length,
+    })
     await focusGrip(key)
   }
 
   const cancel = async (key: string): Promise<void> => {
     source.drafts.value = heldFrom
     heldKey.value = null
-    announcement.value = words.connectionRowsCancelled
+    announcement.value = t('connectionRows.cancelled')
     await focusGrip(key)
   }
 

@@ -1,4 +1,4 @@
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 const PREFIX = 'numen://recover?'
 const WORDS_ON_SHEET = 33
@@ -14,7 +14,7 @@ type SheetCodeReading =
   | { readonly code?: undefined; readonly problem: string }
 
 function readSheetCode(text: string): SheetCodeReading {
-  const bad = { problem: words.scanNotSheet }
+  const bad = { problem: t('restore.notSheet') }
   const trimmed = text.trim()
   if (!trimmed.startsWith(PREFIX)) return bad
   const query = new URLSearchParams(trimmed.slice(PREFIX.length))
@@ -41,8 +41,10 @@ export function addScannedSheet(before: ScannedSheets | undefined, text: string)
   const read = readSheetCode(text)
   if (read.code === undefined) return { problem: read.problem }
   const { code } = read
-  if (before !== undefined && before.kit !== code.kit) return { problem: words.scanOtherKit }
-  if (before?.sheets.includes(code.sheet)) return { problem: words.scanRepeated(code.sheet) }
+  if (before !== undefined && before.kit !== code.kit) return { problem: t('restore.otherKit') }
+  if (before?.sheets.includes(code.sheet)) {
+    return { problem: t('restore.repeatedSheet', { sheet: code.sheet }) }
+  }
   return {
     next: { kit: code.kit, sheets: [...(before?.sheets ?? []), code.sheet] },
     line: code.words.join(' '),

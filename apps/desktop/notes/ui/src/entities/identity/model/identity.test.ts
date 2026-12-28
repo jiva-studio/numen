@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WIRE_ERROR_CODE } from '@numen/core-client'
 import type { Result } from '@numen/result'
+import { describeFailure } from '../lib/describeFailure'
 import type { IdentityFailure, IdentityInfo } from '../lib/types'
-import { IDENTITY_WORDS } from '../words'
 import { createIdentityStore } from './identity'
 import { createAnsweredApi } from '@/testing/coreAnswers'
 import { type IdentityCalls, wrapIdentityClient } from '@/testing/identityClient'
+import { t } from '@/shared/lib/t'
 
 const asValue = <T>(value: T): Result<T, IdentityFailure> => ({ ok: true, value })
 const asFailure = (error: IdentityFailure): Result<never, IdentityFailure> => ({ ok: false, error })
@@ -150,7 +151,7 @@ describe('the identity store', () => {
     const watched = store.watch(watching.signal)
     await vi.advanceTimersByTimeAsync(1000)
     await watched
-    expect(notify).toHaveBeenCalledWith(expect.stringContaining(IDENTITY_WORDS.loadFailed), 'error')
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining(t('identity.loadFailed')), 'error')
   })
 
   it('holds no identity when the core has none', async () => {
@@ -233,7 +234,7 @@ describe('the identity store', () => {
 
   it('describes each failure with its own words', () => {
     const texts = (['invalidWords', 'identityExists', 'keyStoreFailed'] as const).map((error) =>
-      IDENTITY_WORDS.describeFailure({ error, message: '' }),
+      describeFailure({ error, message: '' }),
     )
     expect(new Set(texts).size).toBe(3)
     expect(texts.every((text) => text !== '')).toBe(true)
@@ -479,7 +480,7 @@ describe('the identity store and the recovery kit', () => {
 
   it('describes the failures of a kit with words of their own', () => {
     const texts = (['invalidSheets', 'notEnoughSheets', 'otherAccount', 'noIdentity'] as const).map(
-      (error) => IDENTITY_WORDS.describeFailure({ error, message: '' }),
+      (error) => describeFailure({ error, message: '' }),
     )
     expect(new Set(texts).size).toBe(4)
     expect(texts.every((text) => text !== '')).toBe(true)

@@ -6,10 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { PluginFieldsHost } from '@/features/plugin-settings'
-import { createSettingsStore, SETTINGS_WORDS } from '@/entities/settings'
+import { createSettingsStore } from '@/entities/settings'
 import type { WindowTabs } from '@/entities/tab'
 import type { MessageLog } from '@/shared/model/notices/messages'
-import { WORDS } from '@/shared/ui/words'
 import { createAnsweredApi } from '@/testing/coreAnswers'
 import { createWindowSettingsPart } from '@/testing/windowSettings'
 import SettingsTab from './SettingsTab.vue'
@@ -63,11 +62,10 @@ const openSettings = async (
     app: [],
     appGroups: [],
   })
-  const rest = createSettingsStore(api.configuration.settings, SETTINGS_WORDS, vi.fn())
+  const rest = createSettingsStore(api.configuration.settings, vi.fn())
   const part = createWindowSettingsPart({
     api,
     rest,
-    words: WORDS,
     log: { getWriter: () => vi.fn() } as unknown as MessageLog,
     windowTabs: { handle: { openTab: vi.fn(() => Promise.resolve('')) } } as unknown as WindowTabs,
     onSizeChanged: vi.fn(),

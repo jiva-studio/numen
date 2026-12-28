@@ -17,6 +17,7 @@ on:
     branches: [main]
     paths:
       - "apps/docs/**"
+      - "apps/desktop/notes/ui/locales/**"
       - "apps/desktop/notes/ui/src/**"
       - "apps/desktop/notes/cmd/numen-notes/**"
       - "docs/**"

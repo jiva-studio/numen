@@ -12,13 +12,6 @@ import {
 } from '@/entities/connection'
 import type { SelectChoice } from '@numen/ui'
 import type { InstallationConnections } from './types'
-import { WORDS as words } from '../words'
-
-const USABILITY_WORDS = {
-  unavailable: words.connectionUnavailable,
-  incomplete: words.connectionIncomplete,
-  formatCannot: words.connectionCannot,
-}
 
 export function useConnectionEntries(
   getConnections: () => InstallationConnections,
@@ -34,12 +27,10 @@ export function useConnectionEntries(
         return {
           connection,
           type,
-          ...getConnectionUsability(
-            connection,
-            type,
-            { ids: getOperations(), titles: getConnections().operationTitles.value },
-            USABILITY_WORDS,
-          ),
+          ...getConnectionUsability(connection, type, {
+            ids: getOperations(),
+            titles: getConnections().operationTitles.value,
+          }),
         }
       }),
     ),

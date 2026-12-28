@@ -47,7 +47,6 @@ import { createSearchMenu, createWindowSlots } from '@/features/plugin-host'
 import { createPluginCommands, createPluginPalette } from '@/app/window/createPluginPalette'
 import { createAppKeyRunner, createKeyHandler, syncKeybindings } from '@/features/hotkeys'
 import { collectFeatureCommands } from '@/app/window/createFeatureCommands'
-import { WORDS } from '@/shared/ui/words'
 import { createNoteWriter } from '@/entities/note'
 import { createVaultListReader, useCloudVaults } from '@/entities/vault'
 import { createAppCommands } from './appCommands'
@@ -313,61 +312,58 @@ export function createRealWindow(parts: RealWindowParts) {
     unlinkTab: () => undefined,
     getGroupOf: () => null,
   }
-  const features = collectFeatureCommands(
-    {
-      notes: {
-        files: api.vault.file,
-        renameNote: api.vault.note.renameNote,
-        making: createNoteWriter(
-          { createNote: api.vault.note.createNote, relations: api.vault.relations },
-          () => undefined,
-        ),
-        notes: options.reached,
-        navigator: {
-          travel: () => Promise.resolve(),
-          leave: () => Promise.resolve(),
-          getOpeningNote: () => '',
-          showTab: (kind, path) => runInBackground(parts.navigateTab(kind, path), () => undefined),
-        },
-        writeMessage: options.writeMessage,
+  const features = collectFeatureCommands({
+    notes: {
+      files: api.vault.file,
+      renameNote: api.vault.note.renameNote,
+      making: createNoteWriter(
+        { createNote: api.vault.note.createNote, relations: api.vault.relations },
+        () => undefined,
+      ),
+      notes: options.reached,
+      navigator: {
+        travel: () => Promise.resolve(),
+        leave: () => Promise.resolve(),
+        getOpeningNote: () => '',
+        showTab: (kind, path) => runInBackground(parts.navigateTab(kind, path), () => undefined),
       },
-      files: {
-        files: api.vault.file,
-        downloads: api.vault.downloads,
-        notes: options.reached,
-        writeMessage: options.writeMessage,
-      },
-      vaults: {
-        vaults: api.vault.vaults,
-        clearTrash: api.vault.file.emptyTrash,
-        cloud: {
-          known: useCloudVaults(api.vault.remoteVaults),
-          remote: api.vault.remoteVaults,
-          ask: createPickerSession(),
-        },
-        tabsHold: { pause: () => Promise.resolve(), resume: () => undefined },
-        setVaultName: () => undefined,
-        reload: () => undefined,
-        writeMessage: options.writeMessage,
-      },
-      tabs: {
-        tabLinks: noLinks,
-        tabs: { getTabs: () => [], getKind: () => undefined, isLinkable: () => false },
-        moves: {
-          isTabAsking: () => false,
-          detachTabInPlace: () => undefined,
-          moveTab: () => undefined,
-        },
-      },
-      versions: {
-        runDeclaredHandler: api.plugins.declaredCommands.runDeclaredHandler,
-        listItems: () => Promise.resolve([]),
-        writeMessage: options.writeMessage,
-      },
-      plugins: { enablePlugin: () => Promise.resolve(), writeMessage: options.writeMessage },
+      writeMessage: options.writeMessage,
     },
-    WORDS,
-  )
+    files: {
+      files: api.vault.file,
+      downloads: api.vault.downloads,
+      notes: options.reached,
+      writeMessage: options.writeMessage,
+    },
+    vaults: {
+      vaults: api.vault.vaults,
+      clearTrash: api.vault.file.emptyTrash,
+      cloud: {
+        known: useCloudVaults(api.vault.remoteVaults),
+        remote: api.vault.remoteVaults,
+        ask: createPickerSession(),
+      },
+      tabsHold: { pause: () => Promise.resolve(), resume: () => undefined },
+      setVaultName: () => undefined,
+      reload: () => undefined,
+      writeMessage: options.writeMessage,
+    },
+    tabs: {
+      tabLinks: noLinks,
+      tabs: { getTabs: () => [], getKind: () => undefined, isLinkable: () => false },
+      moves: {
+        isTabAsking: () => false,
+        detachTabInPlace: () => undefined,
+        moveTab: () => undefined,
+      },
+    },
+    versions: {
+      runDeclaredHandler: api.plugins.declaredCommands.runDeclaredHandler,
+      listItems: () => Promise.resolve([]),
+      writeMessage: options.writeMessage,
+    },
+    plugins: { enablePlugin: () => Promise.resolve(), writeMessage: options.writeMessage },
+  })
   registry.registerAll(features.handlers)
   const used = composeCommands(toOptions(options), features.commands)
   return { pluginHost, messages, used }

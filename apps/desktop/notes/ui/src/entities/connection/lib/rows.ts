@@ -5,6 +5,7 @@ import type {
   ConnectionTypeInfo,
   OperationTitles,
 } from './types'
+import { t } from '@/shared/lib/t'
 
 /**
  * A row as the core stores it: a connection and the values of the row fields of its type, such as a
@@ -18,16 +19,6 @@ export interface StoredRow {
 /** A row on the page, with a key that stays while it is moved. It may not be complete yet. */
 export interface RowDraft extends StoredRow {
   readonly key: string
-}
-
-/**
- * The words a connection that cannot be used is described in. cannot takes the title of the operation, or its
- * name where no plugin titles it.
- */
-export interface UsabilityWords {
-  readonly unavailable: string
-  readonly incomplete: string
-  readonly formatCannot: (operation: string) => string
 }
 
 /** The operations a setting needs, with the titles the plugins give them. */
@@ -122,16 +113,20 @@ export function getConnectionUsability(
   connection: ConnectionInfo,
   type: ConnectionTypeInfo | undefined,
   operations: RequiredOperations,
-  words: UsabilityWords,
 ): Usability {
   if (!connection.isTypeAvailable || type === undefined || !type.isAvailable) {
-    return { isUsable: false, reason: words.unavailable }
+    return { isUsable: false, reason: t('connections.typeUnavailable') }
   }
   const missing = operations.ids.find((one) => !type.operations.includes(one))
   if (missing !== undefined) {
-    return { isUsable: false, reason: words.formatCannot(operations.titles[missing] ?? missing) }
+    return {
+      isUsable: false,
+      reason: t('connections.typeCannot', { title: operations.titles[missing] ?? missing }),
+    }
   }
-  if (!connection.isComplete) return { isUsable: false, reason: words.incomplete }
+  if (!connection.isComplete) {
+    return { isUsable: false, reason: t('connections.incomplete') }
+  }
   return { isUsable: true, reason: '' }
 }
 

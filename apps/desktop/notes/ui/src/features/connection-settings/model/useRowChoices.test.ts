@@ -3,7 +3,7 @@ import { effectScope, nextTick, ref } from 'vue'
 import type { ConnectionFieldInfo, RowDraft, RowOptionList } from '@/entities/connection'
 import type { Result } from '@numen/result'
 import type { ListRowOptions } from './types'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import { useRowChoices } from './useRowChoices'
 
 const createField = (overrides: Partial<ConnectionFieldInfo> = {}): ConnectionFieldInfo => ({
@@ -78,7 +78,7 @@ describe('useRowChoices', () => {
       { id: 'same', text: 'same' },
     ])
     expect(state.fields.value[1]!.choices).toStrictEqual([
-      { id: '', text: words.connectionRowsDefault },
+      { id: '', text: t('connectionRows.default') },
       { id: 'fast', text: 'Fast' },
     ])
 
@@ -118,7 +118,7 @@ describe('useRowChoices', () => {
     expect(listRowOptions).toHaveBeenCalledTimes(1)
     expect(listRowOptions).toHaveBeenLastCalledWith('conn-1', 'region', {}, [])
     expect(state.fields.value[0]!.isDisabled).toBe(false)
-    expect(state.fields.value[0]!.problem).toBe(words.connectionRowsChooseValue('Region'))
+    expect(state.fields.value[0]!.problem).toBe('Choose a region')
     expect(state.fields.value[1]!.isDisabled).toBe(true)
     expect(state.fields.value[1]!.problem).toBe('')
 
@@ -129,7 +129,7 @@ describe('useRowChoices', () => {
     expect(listRowOptions).toHaveBeenLastCalledWith('conn-1', 'model', { region: 'us' }, [])
     expect(state.fields.value[0]!.problem).toBe('')
     expect(state.fields.value[1]!.isDisabled).toBe(false)
-    expect(state.fields.value[1]!.problem).toBe(words.connectionRowsChooseValue('Model'))
+    expect(state.fields.value[1]!.problem).toBe('Choose a model')
 
     // Filling field 1 does not re-ask field 0 or field 1.
     row.value = createRow({ connection: 'conn-1', options: { region: 'us', model: 'm1' } })
@@ -178,7 +178,7 @@ describe('useRowChoices', () => {
       false,
     ])
     expect(state.fields.value[3]!.choices).toStrictEqual([
-      { id: '', text: words.connectionRowsDefault },
+      { id: '', text: t('connectionRows.default') },
     ])
     scope.stop()
   })
@@ -276,13 +276,16 @@ describe('useRowChoices', () => {
     await flush()
     expect(state.fields.value[0]!.choices).toStrictEqual([])
     expect(state.fields.value[0]!.problem).toBe(
-      words.connectionRowsOptionsFailed('Alpha', 'denied'),
+      t('connectionRows.optionsFailed', { title: 'Alpha', detail: 'denied' }),
     )
     expect(state.fields.value[1]!.choices).toStrictEqual([
-      { id: '', text: words.connectionRowsDefault },
+      { id: '', text: t('connectionRows.default') },
     ])
     expect(state.fields.value[1]!.problem).toBe(
-      words.connectionRowsOptionsFailed('Beta', 'Numen is not responding; retrying'),
+      t('connectionRows.optionsFailed', {
+        title: 'Beta',
+        detail: 'Numen is not responding; retrying',
+      }),
     )
 
     scope.stop()

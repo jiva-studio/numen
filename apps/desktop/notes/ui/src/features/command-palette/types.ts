@@ -3,7 +3,7 @@
  * the engine in `shared/model/command`.
  *
  * This file defines types only. The commands the palette owns are `lib/commands/table.ts`, display
- * words are `words.ts`, and the services
+ * words are `locales/`, and the services
  * available while a command runs are `model/deps.ts`.
  */
 import type { Ref } from 'vue'

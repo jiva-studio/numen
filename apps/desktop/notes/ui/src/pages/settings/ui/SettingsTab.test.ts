@@ -24,7 +24,7 @@ import { asFailure, asValue } from '@numen/result'
 import SettingsTab from './SettingsTab.vue'
 import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 import type { Installation } from '../types'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 /** The settings of the shell as the core declares them and resolves them. */
 const SHELL: readonly PluginSettingInfo[] = [
@@ -214,8 +214,8 @@ describe('the settings tab', () => {
   it('draws the System row at the top of the list', () => {
     const { tab } = createTab()
     const system = tab.get('button[aria-label="System"]')
-    expect(getRowNames(tab)[0]).toBe(words.systemSettings)
-    expect(system.text()).toContain(words.systemSettingsDetail)
+    expect(getRowNames(tab)[0]).toBe(t('settings.system'))
+    expect(system.text()).toContain('File names and performance')
   })
 
   it('draws the Appearance, Editor, Search, Connections and Identity and licenses rows after System and the plugin rows below them', () => {
@@ -278,7 +278,7 @@ describe('the settings tab', () => {
     expect(tab.find('.system-detail').exists()).toBe(false)
     await openSystemSettings(tab)
     expect(tab.find('.system-detail').exists()).toBe(true)
-    expect(tab.get('[aria-current="page"]').text()).toBe(words.systemSettings)
+    expect(tab.get('[aria-current="page"]').text()).toBe(t('settings.system'))
 
     await goBack(tab)
     expect(tab.find('.system-detail').exists()).toBe(false)
@@ -467,12 +467,12 @@ describe('the settings tab', () => {
 
       await openSystemSettings(tab)
       expect(getSegments(tab)).toStrictEqual(['Settings'])
-      expect(getCurrent(tab)).toBe(words.systemSettings)
+      expect(getCurrent(tab)).toBe(t('settings.system'))
       expect(getHeader(tab).find('.settings-header__actions').exists()).toBe(false)
 
       await goBack(tab)
       await openAppearanceSettings(tab)
-      expect(getCurrent(tab)).toBe(words.appearanceSettings)
+      expect(getCurrent(tab)).toBe(t('settings.appearance'))
 
       await goBack(tab)
       await openEditorSettings(tab)
@@ -489,7 +489,7 @@ describe('the settings tab', () => {
       await openPlugin(tab, 'Connections')
 
       expect(getSegments(tab)).toStrictEqual(['Settings'])
-      expect(getCurrent(tab)).toBe(words.connections)
+      expect(getCurrent(tab)).toBe(t('connections.title'))
       expect(getHeader(tab).find('.settings-header__actions').exists()).toBe(false)
     })
 
@@ -562,7 +562,7 @@ describe('the settings tab', () => {
       await openPlugin(tab, 'Identity and licenses')
 
       expect(getSegments(tab)).toStrictEqual(['Settings'])
-      expect(getCurrent(tab)).toBe(words.identityAndLicenses)
+      expect(getCurrent(tab)).toBe(t('settings.identityAndLicenses'))
       expect(tab.text()).toContain('Numen Sync')
       expect(tab.text()).toContain('Agent Chat')
       expect(tab.text()).toContain('Multi-agent conversations and background tasks')

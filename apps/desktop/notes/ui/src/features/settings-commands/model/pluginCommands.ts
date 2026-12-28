@@ -6,7 +6,7 @@ import { type FeatureCommands } from '@/entities/command'
 import { COMMAND, type CommandInvocation } from '@/shared/model/command'
 import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
-import { PLUGIN_COMMAND_WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 /** What the commands over the plugins use of the window. */
 export interface PluginCommandsDeps {
@@ -34,7 +34,9 @@ export const createPluginCommands = (deps: PluginCommandsDeps): FeatureCommands 
   const commands: FeatureCommands['commands'] = [
     {
       id: COMMAND.enablePlugin,
-      text: words.enablePlugin,
+      get text() {
+        return t('commands.enablePlugin')
+      },
       group: 'settings',
       isAvailable: () => false,
     },

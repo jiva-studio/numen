@@ -9,7 +9,7 @@ import {
 } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createVectorRecipesApi } from '../api/vectorRecipes'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import { useVectorRecipes } from './useVectorRecipes'
 
 const SMALL = { recipe: 'small|int8@0.4', name: 'Small model', width: 384, isCurrent: true }
@@ -73,7 +73,7 @@ describe('useVectorRecipes', () => {
 
     await state.remove(SMALL.recipe)
 
-    expect(state.problem.value).toBe(words.inUse)
+    expect(state.problem.value).toBe(t('vectors.inUseDetail'))
     expect(state.recipes.value).toHaveLength(2)
   })
 })

@@ -8,7 +8,6 @@ import type { Notes } from '@/shared/model/command'
 import { createNoteWriter } from '@/entities/note'
 import { useCloudVaults } from '@/entities/vault'
 import { createPickerSession } from '@/features/command-palette'
-import { WORDS } from '@/shared/ui/words'
 import { createAnsweredApi } from './coreAnswers'
 
 const discard = (): void => undefined
@@ -81,4 +80,4 @@ export const createEmptyWindow = (
 
 /** Every command of the editor in the order the palette draws them. */
 export const createAppCommands = (agent?: string): readonly Command[] =>
-  collectFeatureCommands(createEmptyWindow(), WORDS, agent).commands
+  collectFeatureCommands(createEmptyWindow(), agent).commands

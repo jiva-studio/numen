@@ -8,16 +8,12 @@ export type Point = { readonly x: number; readonly y: number }
 /** The box of a pane in viewport coordinates. */
 export type PaneRect = Point & { readonly width: number; readonly height: number }
 
-export const MOVE_ERRORS: Record<TabMoveError, string> = {
-  'window-closed': 'the target window closed',
-  timeout: 'the target window did not accept the tab in time',
-  'not-owner': 'another window has this tab',
-  cancelled: 'a newer move of the tab or a cancel ended this move',
-}
-
-export const ASKING_MESSAGE = 'The tab is waiting for an answer and was not moved'
-
-export const STILL_OPEN_MESSAGE = 'The tab opened in the other window and did not close here'
+export const MOVE_ERROR_KEYS = {
+  'window-closed': 'tabMove.windowClosed',
+  timeout: 'tabMove.timeout',
+  'not-owner': 'tabMove.notOwner',
+  cancelled: 'tabMove.cancelled',
+} as const satisfies Record<TabMoveError, string>
 
 /** How many times a window sends AcceptTabMove when the request throws. */
 export const ACCEPT_ATTEMPTS = 3

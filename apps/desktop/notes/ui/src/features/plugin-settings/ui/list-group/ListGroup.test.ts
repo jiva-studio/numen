@@ -1,7 +1,6 @@
 /** The card of a list setting in jsdom: its rows, the row of a new item, and what it emits. */
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import { WORDS } from '../../words'
 import ListGroup from './ListGroup.vue'
 import type { ListGroupProps } from './ListGroup.types'
 
@@ -12,7 +11,6 @@ const createCard = (overrides: Partial<ListGroupProps> = {}) => {
       name: 'Ignored folders',
       detail: 'Folders whose notes are not searched for tasks',
       items: ['templates', 'archive/old'],
-      words: WORDS,
       ...overrides,
     },
   })

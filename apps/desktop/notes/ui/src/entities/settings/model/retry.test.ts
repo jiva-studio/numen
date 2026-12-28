@@ -8,11 +8,6 @@ import { createPluginRetry } from './retry'
 const createAnsweredSettings = (answers: CoreAnswers) =>
   createAnsweredApi(answers).configuration.settings
 
-const words = {
-  formatStopped: (name: string, reason: string) => `${name} stopped: ${reason}`,
-  retryFailed: (name: string, message: string) => `Could not retry ${name}: ${message}`,
-}
-
 const createRetry = (answer: { failure: string } | { rejection: string }) => {
   const calls: string[] = []
   const settings = createAnsweredSettings({
@@ -35,7 +30,6 @@ const createRetry = (answer: { failure: string } | { rejection: string }) => {
     refresh,
     retry: createPluginRetry({
       askPluginRetry: settings.retryPlugin,
-      words,
       notify,
       refresh,
       getName,
@@ -56,7 +50,7 @@ describe('createPluginRetry', () => {
   it('shows a repeated failure with the plugin name and the reason', async () => {
     const { notify, refresh, retry } = createRetry({ failure: 'Failed to start' })
     await retry.retryPlugin('md.numen.sample')
-    expect(notify).toHaveBeenLastCalledWith('Sample stopped: Failed to start', 'warning')
+    expect(notify).toHaveBeenLastCalledWith('Sample stopped: failed to start', 'warning')
     expect(refresh).toHaveBeenCalledOnce()
   })
 

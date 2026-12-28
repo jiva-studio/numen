@@ -4,6 +4,7 @@
 import { CATALOG_STATE, type CatalogEntry as CatalogEntryMessage } from '@numen/core-client'
 import type { WindowClients } from '@/shared/api/clients'
 import type { Result } from '@numen/result'
+import { t } from '@/shared/lib/t'
 import type { CatalogEntry, CatalogListing } from '../lib/catalogEntry'
 
 type AuditStatus = NonNullable<CatalogEntry['auditStatus']>
@@ -61,7 +62,8 @@ export const createCatalogReader =
     if (!answer.ok) {
       return {
         ok: false,
-        error: answer.error.error === 'unavailable' ? answer.error.message : 'it lists nothing',
+        error:
+          answer.error.error === 'unavailable' ? answer.error.message : t('plugins.catalogEmpty'),
       }
     }
     return {

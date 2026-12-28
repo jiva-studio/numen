@@ -16,7 +16,7 @@
  */
 import { computed, onMounted, ref, useTemplateRef, watch, type VNode } from 'vue'
 import { Info, RotateCcw, TriangleAlert } from '@lucide/vue'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import InfoPopover from './InfoPopover.vue'
 import RowAction from './RowAction.vue'
 import type { SettingRowProps } from './SettingRow.types'
@@ -86,7 +86,7 @@ function scrollIntoView(): void {
         ref="infoButton"
         type="button"
         class="settings__info"
-        :aria-label="words.aboutSetting(props.name)"
+        :aria-label="t('settings.about', { name: props.name })"
         aria-haspopup="dialog"
         :aria-expanded="isInfoOpen"
         @click="onToggleInfo"
@@ -103,7 +103,7 @@ function scrollIntoView(): void {
       <RowAction
         v-if="props.isChanged"
         class="settings__reset"
-        :label="words.resetSettingOf(props.name)"
+        :label="t('settings.reset', { name: props.name })"
         @click="onReset"
       >
         <RotateCcw :size="14" aria-hidden="true" />

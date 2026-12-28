@@ -5,7 +5,8 @@ import type { MessageWriter } from '@/shared/model/notices/messages'
 import { createRemoteCalls } from '@/shared/model/remote/createRemoteCalls'
 import type { DevicesApi, LinkApi } from '../api/identity'
 import type { DeviceInfo, IdentityFailure, LinkInfo, LinkMode, LinkRole } from '../lib/types'
-import { IDENTITY_WORDS } from '../words'
+import { t } from '@/shared/lib/t'
+import { describeFailure } from '../lib/describeFailure'
 
 interface DevicesCalls {
   readonly devices: DevicesApi
@@ -14,7 +15,15 @@ interface DevicesCalls {
 
 export function createDeviceStore(api: DevicesCalls, notify: MessageWriter) {
   const list = shallowRef<readonly DeviceInfo[]>([])
-  const remote = createRemoteCalls<IdentityFailure>(IDENTITY_WORDS, notify)
+  const remote = createRemoteCalls<IdentityFailure>(
+    {
+      get loadFailed() {
+        return t('identity.loadFailed')
+      },
+      describeFailure,
+    },
+    notify,
+  )
 
   const load = async (): Promise<void> => {
     await remote.load(

@@ -20,14 +20,13 @@ import type { TabMoveApi } from '../api/tab-move'
 import {
   ACCEPT_ATTEMPTS,
   ACCEPT_RETRY_MS,
-  ASKING_MESSAGE,
   getPlaceAt,
   getPlaceOver,
-  MOVE_ERRORS,
-  STILL_OPEN_MESSAGE,
+  MOVE_ERROR_KEYS,
   type PaneRect,
   type Point,
 } from '../lib/move'
+import { t } from '@/shared/lib/t'
 
 export interface TabMoverDeps {
   readonly api: Pick<TabMoveApi, 'detachTab' | 'moveTab'>
@@ -65,24 +64,25 @@ export function createTabMover(deps: TabMoverDeps) {
   const sendTab = async (
     id: string,
     send: (tab: Tab) => Promise<Result<void, TabMoveError>>,
-    failure: string,
+    failureKey: 'tabMove.notDetached' | 'tabMove.notMoved',
   ): Promise<void> => {
     try {
       const tab = await readTab(id)
       if (!tab) {
-        if (deps.windowTabs.tabs.getTab(id)) deps.writeMessage(ASKING_MESSAGE, 'error')
+        if (deps.windowTabs.tabs.getTab(id)) deps.writeMessage(t('tabMove.asking'), 'error')
         return
       }
       const result = await send(tab)
-      if (!result.ok) deps.writeMessage(`${failure}: ${MOVE_ERRORS[result.error]}`, 'error')
-      else if (!(await deps.closeTab(id))) deps.writeMessage(STILL_OPEN_MESSAGE, 'error')
+      if (!result.ok) {
+        deps.writeMessage(t(failureKey, { reason: t(MOVE_ERROR_KEYS[result.error]) }), 'error')
+      } else if (!(await deps.closeTab(id))) deps.writeMessage(t('tabMove.stillOpen'), 'error')
     } catch (error) {
-      deps.writeMessage(`${failure}: ${formatError(error)}`, 'error')
+      deps.writeMessage(t(failureKey, { reason: formatError(error) }), 'error')
     }
   }
 
   const sendDetach = (id: string, place: PaneRect): Promise<void> =>
-    sendTab(id, (tab) => deps.api.detachTab(tab, place), 'The tab did not open in a new window')
+    sendTab(id, (tab) => deps.api.detachTab(tab, place), 'tabMove.notDetached')
 
   /** Opens a tab in a new window at a screen point, with the size of the pane of the tab. */
   const detachTabAt = (id: string, point: Point): Promise<void> =>
@@ -94,11 +94,7 @@ export function createTabMover(deps: TabMoverDeps) {
 
   /** Moves a tab into another open window. */
   const moveTabTo = (id: string, targetWindowId: string): Promise<void> =>
-    sendTab(
-      id,
-      (tab) => deps.api.moveTab(deps.windowId, targetWindowId, tab),
-      'The tab did not move to the window',
-    )
+    sendTab(id, (tab) => deps.api.moveTab(deps.windowId, targetWindowId, tab), 'tabMove.notMoved')
 
   return { detachTab: detachTabAt, detachTabInPlace, moveTab: moveTabTo }
 }

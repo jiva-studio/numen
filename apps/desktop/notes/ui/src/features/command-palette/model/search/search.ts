@@ -18,28 +18,14 @@ import {
   type SearchRow,
 } from './lookup'
 import type { SearchDeps } from '@/entities/search'
-import type { EmptyWords } from '../../lib/search/types'
+import { t } from '@/shared/lib/t'
 import { getCreateNoteActions } from '../../lib/entries/entries'
 import type { CommandTarget } from '@/shared/model/command'
 import { GROUP_RESULT_LIMIT, type SearchGroup } from './score'
 
 export type { NameMatch, SearchHit, SearchGroup, ResultChoice, SearchDeps }
 
-/** Every user-visible string of the palette. */
-export interface Words extends EmptyWords {
-  names: string
-  text: string
-  meaning: string
-  read: string
-  readAt: string
-  readDocument: string
-  creates: string
-  asChild: string
-  asParent: string
-  asJump: string
-}
-
-/** What the window hands the palette, beside the vault and its own words. */
+/** What the window hands the palette, beside the vault. */
 export interface SearchOptions {
   wait?: Wait
   menu?: SearchMenuDeps
@@ -76,7 +62,6 @@ interface BuildGroupsDeps {
   readonly names: readonly NameMatch[]
   readonly texts: readonly SearchResult[]
   readonly meanings: readonly SearchResult[]
-  readonly words: Words
   readonly getMenu: (target: RunTarget) => readonly SlotItem[]
   readonly isWorking: Record<SearchGroup, boolean>
   readonly getSilence: (id: SearchGroup) => string
@@ -115,22 +100,18 @@ function buildSearchGroups(deps: BuildGroupsDeps) {
   const groups: readonly PaletteGroup[] = [
     group(
       'names',
-      deps.words.names,
-      deps.names.map((one) =>
-        createNameItem(one, deps.words, getResultMenu(deps, one)),
-      ),
+      t('palette.names'),
+      deps.names.map((one) => createNameItem(one, getResultMenu(deps, one))),
     ),
     group(
       'text',
-      deps.words.text,
-      deps.texts.map((one) => createResultItem('text', one, deps.words, getResultMenu(deps, one))),
+      t('palette.text'),
+      deps.texts.map((one) => createResultItem('text', one, getResultMenu(deps, one))),
     ),
     group(
       'meaning',
-      deps.words.meaning,
-      deps.meanings.map((one) =>
-        createResultItem('meaning', one, deps.words, getResultMenu(deps, one)),
-      ),
+      t('palette.meaning'),
+      deps.meanings.map((one) => createResultItem('meaning', one, getResultMenu(deps, one))),
     ),
   ]
 
@@ -140,10 +121,9 @@ function buildSearchGroups(deps: BuildGroupsDeps) {
 function appendCreateNoteActions(
   base: ReturnType<typeof buildSearchGroups>,
   text: string,
-  words: Words,
   getTarget: SearchOptions['getTarget'],
 ) {
-  const created = getTarget ? getCreateNoteActions({ text, words, target: getTarget() }) : []
+  const created = getTarget ? getCreateNoteActions({ text, target: getTarget() }) : []
   if (created.length === 0) return base
   const ids = created.map((one) => one.id)
   const groups = base.groups.map((one) => ({
@@ -197,14 +177,13 @@ async function executeSearchQuery(
     query: string
     mine: InFlightRequest
     signal: AbortSignal
-    emptyQueryWord: string
   },
   state: SearchRefs,
 ) {
   clearSearchRefs(state)
   state.isWorking.value = { names: true, text: true, meaning: true }
   const onFailed = (g: SearchGroup) => {
-    state.failureMessages.value = { ...state.failureMessages.value, [g]: ctx.emptyQueryWord }
+    state.failureMessages.value = { ...state.failureMessages.value, [g]: t('palette.searchFailed') }
   }
   const onDone = (g: SearchGroup) => {
     // Stryker disable next-line ConditionalExpression: Outdated queries do not update working state.
@@ -261,7 +240,7 @@ function createHitReaders(getHits: () => ReadonlyMap<string, SearchHit>) {
   return { findTabKind, findHitFile }
 }
 
-export function useSearch(core: SearchDeps, words: Words, how: SearchOptions = {}) {
+export function useSearch(core: SearchDeps, how: SearchOptions = {}) {
   const open = ref(false)
   const inputValue = ref('')
 
@@ -290,10 +269,7 @@ export function useSearch(core: SearchDeps, words: Words, how: SearchOptions = {
     isWaiting.value = false
     asking.abort()
     asking = new AbortController()
-    return executeSearchQuery(
-      { core, query, mine, signal: asking.signal, emptyQueryWord: words.noQuery },
-      state,
-    )
+    return executeSearchQuery({ core, query, mine, signal: asking.signal }, state)
   }
 
   const setTyped = async (text: string) => {
@@ -323,12 +299,11 @@ export function useSearch(core: SearchDeps, words: Words, how: SearchOptions = {
       names: names.value,
       texts: texts.value,
       meanings: meanings.value,
-      words,
       getMenu: (target) => how.menu?.getEntries(target) ?? [],
       isWorking: isWorking.value,
       getSilence: getEmptyGroupMessage,
     })
-    const withCreation = appendCreateNoteActions(base, inputValue.value, words, how.getTarget)
+    const withCreation = appendCreateNoteActions(base, inputValue.value, how.getTarget)
     return { ...withCreation, groups: withCreation.groups.filter(hasContent) }
   })
 

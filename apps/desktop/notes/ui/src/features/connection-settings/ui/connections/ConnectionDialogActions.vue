@@ -5,7 +5,7 @@
  */
 import { Trash2 } from '@lucide/vue'
 import { Button } from '@numen/ui'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
@@ -26,17 +26,17 @@ const emit = defineEmits<{
       type="button"
       variant="outline"
       class="connection-actions__delete"
-      :aria-label="words.connectionMenuDelete"
+      :aria-label="t('common.delete')"
       @click="emit('delete')"
     >
       <Trash2 :size="14" aria-hidden="true" />
-      {{ words.connectionMenuDelete }}
+      {{ t('common.delete') }}
     </Button>
     <Button type="button" variant="ghost" @click="emit('cancel')">
-      {{ words.connectionCancel }}
+      {{ t('common.cancel') }}
     </Button>
     <Button type="submit" variant="solid" :disabled="!props.canSave">
-      {{ words.connectionSave }}
+      {{ t('common.save') }}
     </Button>
   </div>
 </template>

@@ -6,6 +6,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
+import { getCommandKeyChord } from '@numen/workbench'
 import { runSupport } from './runSupport'
 import type { StepGroup } from '@/shared/model/command'
 import type { NoteLookup, PaletteLists } from '../../types'
@@ -14,11 +15,8 @@ import { type CommandTarget, type RunSupport } from '@/shared/model/command'
 import { createCommandPalette, type Commands } from './palette'
 import type { VaultList, Vault } from '@/entities/vault'
 import type { NameMatch } from '../search/search'
-import { WORDS as windowWords } from '@/shared/ui/words'
-import { PALETTE_WORDS } from '../../words'
+import { t } from '@/shared/lib/t'
 import { createAppCommands } from '@/testing/appCommands'
-
-const words = { ...windowWords, ...PALETTE_WORDS }
 
 function rethrow(error: unknown): never {
   throw error
@@ -138,7 +136,6 @@ const createPalette = (
   const retainedItem = createLists(entries)
   const commands = createCommandPalette({
     core,
-    words,
     getTarget: () => activeTarget.value,
     knows: window.knows,
     lists: retainedItem.paletteLists,
@@ -214,7 +211,9 @@ describe('the commands as they open', () => {
     const { commands } = createPalette()
     const window = commands.view.groups.value.find((group) => group.id === 'window')?.items ?? []
 
-    expect(window.find((item) => item.id === 'app:vault.search')?.keys).toBe(words.findKeys)
+    expect(window.find((item) => item.id === 'app:vault.search')?.keys).toStrictEqual(
+      getCommandKeyChord(navigator.userAgent),
+    )
   })
 
   it('writes nothing under a command that its whole group is over', () => {
@@ -406,7 +405,7 @@ describe('a command that asks for a name', () => {
     const { commands } = createPalette()
 
     expect(commands.palette.startCommand('app:note.createChild', front())).toBeNull()
-    expect(commands.navigation.crumb.value).toBe(words.child)
+    expect(commands.navigation.crumb.value).toBe(t('commands.createChildNote'))
     expect(commands.view.groups.value.map((group) => group.id)).toStrictEqual(['naming'])
   })
 
@@ -543,7 +542,7 @@ describe('a command that was not offered over what it was requested over', () =>
     const { commands } = createPalette({ isReady: false })
 
     expect(commands.palette.getObjection('app:file.remove', front({ isReady: false }))).toBe(
-      words.noVault,
+      t('palette.noVault'),
     )
   })
 
@@ -555,7 +554,7 @@ describe('a command that was not offered over what it was requested over', () =>
         'app:file.remove',
         front({ kind: 'document', path: '', title: '' }),
       ),
-    ).toBe(words.noNote)
+    ).toBe(t('palette.noNote'))
   })
 
   it('says nothing at all about one that was taken up', () => {
@@ -613,7 +612,6 @@ describe('a command that asks for a note', () => {
         searchNames: async () => Promise.reject(new Error('no model is set')),
         listVaults: async () => installation(),
       },
-      words,
       getTarget: () => activeTarget.value,
       knows: { getTitle: () => '', getTabAt: () => null },
       lists: { getStepGroups: () => [], applyItemPreview: vi.fn() },
@@ -626,6 +624,6 @@ describe('a command that asks for a note', () => {
 
     await commands.palette.setTyped('en')
 
-    expect(commands.view.groups.value[0]?.silence).toBe(words.noQuery)
+    expect(commands.view.groups.value[0]?.silence).toBe(t('palette.searchFailed'))
   })
 })

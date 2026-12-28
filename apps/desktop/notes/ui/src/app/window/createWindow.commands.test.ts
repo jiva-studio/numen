@@ -1,7 +1,7 @@
 /** The commands of the window, run with the dependencies of the window. */
 import { describe, expect, it } from 'vitest'
 import { COMMAND } from '@/shared/model/command'
-import { PALETTE_WORDS } from '@/features/command-palette'
+import { t } from '@/shared/lib/t'
 import {
   listCards,
   getWindowParts,
@@ -33,7 +33,7 @@ describe('a command run through the palette of the window', () => {
     palette.runCommand(COMMAND.openFile, { ...palette.getTarget(), path: '' })
     await settle()
 
-    expect(listCards().join(' ')).toContain(PALETTE_WORDS.noNote)
+    expect(listCards().join(' ')).toContain(t('palette.noNote'))
   })
 })
 

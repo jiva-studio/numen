@@ -12,7 +12,7 @@ import {
   type createSettingsStore,
 } from '@/entities/settings'
 import { APP_OWNER } from '../lib/settingsConfig'
-import { createSettingPalette, type SettingPreview, type SettingWords } from './settingCommands'
+import { createSettingPalette, type SettingPreview } from './settingCommands'
 const SHELL_APPEARANCE = ['app', 'appearance'] as const
 
 const isMode = (value: unknown): value is Mode =>
@@ -44,9 +44,8 @@ function createWindowPreview(appearance: WindowAppearance): SettingPreview {
 export function createWindowSettingPalette(deps: {
   rest: ReturnType<typeof createSettingsStore>
   appearance: WindowAppearance
-  words: SettingWords
 }) {
-  const { rest, appearance, words } = deps
+  const { rest, appearance } = deps
   const isPluginEnabled = (pluginId: string): boolean =>
     rest.read.getCommittedSetting([pluginId, 'enabled']) !== false
   return createSettingPalette({
@@ -60,7 +59,6 @@ export function createWindowSettingPalette(deps: {
           settings: one.settings,
         })),
     ],
-    words,
     preview: createWindowPreview(appearance),
     write: async (edits) => {
       await rest.write.writeSettings(edits)

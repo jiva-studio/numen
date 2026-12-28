@@ -12,7 +12,7 @@ import type { BufferCardModel } from '../../../lib/tabs'
 import type { VaultTemplate, VaultCardModel } from '../../../types'
 
 /** A card model that is empty and shows nothing. */
-const NO_CARD_MODEL: BufferCardModel = { fields: [], preamble: '', templates: [], tail: '' }
+export const NO_CARD_MODEL: BufferCardModel = { fields: [], preamble: '', templates: [], tail: '' }
 
 /** A card model as the vault read it, each template under an identity this window mints. */
 export const createBufferCardModel = (
@@ -64,6 +64,18 @@ export const areCardModelsEqual = (one: BufferCardModel, other: BufferCardModel)
   one.tail === other.tail &&
   JSON.stringify(one.fields) === JSON.stringify(other.fields) &&
   JSON.stringify(createVaultTemplates(one)) === JSON.stringify(createVaultTemplates(other))
+
+/** The card model found, each template under the identity the screen draws the template of that place and name by. */
+export const applyTemplateIds = (
+  screen: BufferCardModel,
+  found: BufferCardModel,
+): BufferCardModel => ({
+  ...found,
+  templates: found.templates.map((template, index) => {
+    const drawn = screen.templates[index]
+    return drawn?.name === template.name ? { ...template, id: drawn.id } : template
+  }),
+})
 
 /** Name a field at the end of the order. */
 export const addField = (cardModel: BufferCardModel, name: string): BufferCardModel => ({

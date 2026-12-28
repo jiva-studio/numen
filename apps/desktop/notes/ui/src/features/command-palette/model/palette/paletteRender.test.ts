@@ -8,11 +8,8 @@ import { type CommandTarget, type RunSupport } from '@/shared/model/command'
 import { createCommandPalette, type Commands } from './palette'
 import type { VaultList, Vault } from '@/entities/vault'
 import type { NameMatch } from '../search/search'
-import { WORDS as windowWords } from '@/shared/ui/words'
-import { PALETTE_WORDS } from '../../words'
+import { t } from '@/shared/lib/t'
 import { createAppCommands } from '@/testing/appCommands'
-
-const words = { ...windowWords, ...PALETTE_WORDS }
 
 function rethrow(error: unknown): never {
   throw error
@@ -132,7 +129,6 @@ const createPalette = (
   const retainedItem = createLists(entries)
   const commands = createCommandPalette({
     core,
-    words,
     getTarget: () => activeTarget.value,
     knows: window.knows,
     lists: retainedItem.paletteLists,
@@ -181,18 +177,18 @@ describe('what a step draws', () => {
         id: 'physics/Entropy.md',
         title: 'Entropy',
         at: [{ start: 0, end: 1 }],
-        actions: [{ id: expect.any(String), text: words.travel }],
+        actions: [{ id: expect.any(String), text: t('palette.showNote') }],
       },
       {
         id: 'physics/Heat.md',
         title: 'Heat',
-        actions: [{ id: expect.any(String), text: words.travel }],
+        actions: [{ id: expect.any(String), text: t('palette.showNote') }],
       },
       {
         id: 'Untitled.md',
         title: 'Untitled.md',
         at: [{ start: 0, end: 1 }],
-        actions: [{ id: expect.any(String), text: words.travel }],
+        actions: [{ id: expect.any(String), text: t('palette.showNote') }],
       },
     ])
   })
@@ -217,7 +213,7 @@ describe('what a step draws', () => {
 
     await commands.palette.setTyped('   ')
 
-    expect(getEmptyMessage(commands.view.groups, 'picking')).toBe(words.typeNote)
+    expect(getEmptyMessage(commands.view.groups, 'picking')).toBe(t('palette.searchNotes'))
   })
 
   it('confirms under the answer each row gives, filtered by the words typed around spaces', async () => {
@@ -235,7 +231,7 @@ describe('what a step draws', () => {
       commands.view.groups.value[0]?.items.map((item) =>
         (item.actions ?? []).map((action) => action.text),
       ),
-    ).toStrictEqual([[words.keepsVault], [words.removeVaultAction]])
+    ).toStrictEqual([[t('vault.keepVault')], [t('vault.remove')]])
 
     commands.palette.setTyped('  remo  ').catch(rethrow)
 
@@ -266,12 +262,12 @@ describe('a row of a list the window holds', () => {
         id: 'preset:numen',
         title: 'numen',
         detail: 'Current',
-        actions: [{ id: expect.any(String), text: words.chooses }],
+        actions: [{ id: expect.any(String), text: t('palette.select') }],
       },
       {
         id: 'preset:dracula',
         title: 'dracula',
-        actions: [{ id: expect.any(String), text: words.chooses }],
+        actions: [{ id: expect.any(String), text: t('palette.select') }],
       },
     ])
   })
@@ -307,7 +303,6 @@ describe('the icon of a command', () => {
         searchNames: async () => [],
         listVaults: async () => installation(vault('physics', 'Physics')),
       },
-      words,
       getTarget: () => front(),
       knows: createLookup().knows,
       lists: createLists({}).paletteLists,
@@ -337,7 +332,6 @@ describe('runSupport, arguments steps, and palette shortcuts', () => {
         searchNames: async () => [],
         listVaults: async () => installation(vault('physics', 'Physics')),
       },
-      words,
       getTarget: () => front(),
       knows: createLookup().knows,
       lists: createLists({}).paletteLists,
@@ -368,7 +362,6 @@ describe('runSupport, arguments steps, and palette shortcuts', () => {
         searchNames: async () => [],
         listVaults: async () => installation(vault('physics', 'Physics')),
       },
-      words,
       getTarget: () => front(),
       knows: createLookup().knows,
       lists: createLists({}).paletteLists,
@@ -396,7 +389,7 @@ describe('runSupport, arguments steps, and palette shortcuts', () => {
     })
 
     commands.palette.startCommand('org.example.sample:noPrompts.run', front())
-    expect(commands.navigation.placeholder.value).toBe(words.typeCommand)
+    expect(commands.navigation.placeholder.value).toBe(t('palette.typeCommand'))
     expect(chooseRow(commands)).toBeNull()
     commands.navigation.leaveStep()
 
@@ -419,7 +412,6 @@ describe('runSupport, arguments steps, and palette shortcuts', () => {
         searchNames: async () => [],
         listVaults: async () => installation(vault('physics', 'Physics')),
       },
-      words,
       getTarget: () => front(),
       knows: createLookup().knows,
       lists: createLists({}).paletteLists,
@@ -500,13 +492,13 @@ describe('a command started with the text typed for it', () => {
     const { commands } = createPalette()
 
     expect(commands.palette.startCommand('app:note.createChild', front(), '')).toBeNull()
-    expect(commands.navigation.crumb.value).toBe(words.child)
+    expect(commands.navigation.crumb.value).toBe(t('commands.createChildNote'))
     commands.navigation.leaveStep()
 
     expect(
       commands.palette.startCommand('app:note.createChild', front(), undefined, { kind: 'plex' }),
     ).toBeNull()
-    expect(commands.navigation.crumb.value).toBe(words.child)
+    expect(commands.navigation.crumb.value).toBe(t('commands.createChildNote'))
     commands.navigation.leaveStep()
 
     expect(
@@ -523,7 +515,7 @@ describe('a command started with the text typed for it', () => {
     const { commands } = createPalette()
 
     expect(commands.palette.startCommand('app:note.createChild', front(), '   ')).toBeNull()
-    expect(commands.navigation.crumb.value).toBe(words.child)
+    expect(commands.navigation.crumb.value).toBe(t('commands.createChildNote'))
   })
 
   it('runs nothing and opens no step where the command is unavailable', () => {
@@ -547,7 +539,7 @@ describe('a command started with the text typed for it', () => {
       commands.palette.startCommand('app:note.create', front({ isReady: false }), 'Entropy'),
     ).toBeNull()
     expect(commands.palette.getObjection('app:note.create', front({ isReady: false }))).toBe(
-      words.noVault,
+      t('palette.noVault'),
     )
   })
 
@@ -623,10 +615,10 @@ describe('the command that opens a document chosen as a result', () => {
         'app:file.open#document',
         createDocument({ tab: 'tab', kind: 'reader' }),
       ),
-    ).toBe(words.noNote)
+    ).toBe(t('palette.noNote'))
     expect(
       commands.palette.getObjection('app:file.open#document', createDocument({ isReady: false })),
-    ).toBe(words.noVault)
+    ).toBe(t('palette.noVault'))
     expect(commands.palette.getObjection('app:file.open#document', createDocument())).toBe('')
   })
 

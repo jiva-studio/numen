@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PluginHealthItem } from '@/entities/plugin'
 import { getManagedHealth, getMarkedSettings } from './pluginHealth'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 describe('getManagedHealth and getMarkedSettings', () => {
   const items: readonly PluginHealthItem[] = [
@@ -65,7 +65,7 @@ describe('getManagedHealth and getMarkedSettings', () => {
         severity: 'warning',
         text: 'Uses fallback title',
         detail: 'd2',
-        actionLabel: words.healthAction,
+        actionLabel: t('settings.fix'),
       },
       {
         key: 'disallowed',

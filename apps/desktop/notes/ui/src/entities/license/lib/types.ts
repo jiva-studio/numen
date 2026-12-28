@@ -39,7 +39,7 @@ export interface LicenseInfo {
 }
 
 /** Why an activation or deactivation call was rejected. */
-export type LicenseErrorCode =
+type LicenseErrorCode =
   | 'notFound'
   | 'invalidKey'
   | 'activationLimitReached'

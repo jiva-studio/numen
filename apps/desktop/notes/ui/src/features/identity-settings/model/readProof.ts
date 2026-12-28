@@ -1,5 +1,5 @@
 import { parseRecoveryWords, type KitProof } from '@/entities/identity'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 const WORDS_IN_PHRASE = 12
 const WORDS_ON_SHEET = 33
@@ -19,25 +19,27 @@ const getReading = (note: string, isProblem = false, proof?: KitProof): ProofRea
 
 function readPhrase(
   entered: readonly string[],
-  getWrongCount: (count: number) => string = words.proofWrongCount,
+  wrongCountKey: 'proof.wrongCount' | 'proof.wrongWordCount' = 'proof.wrongCount',
 ): ProofReading {
   const count = entered.length
-  if (count < WORDS_IN_PHRASE) return getReading(words.proofWordsSoFar(count))
+  if (count < WORDS_IN_PHRASE) return getReading(t('proof.wordsSoFar', { count }))
   return count === WORDS_IN_PHRASE
-    ? getReading(words.proofWordsRecognized, false, { words: entered })
-    : getReading(getWrongCount(count), true)
+    ? getReading(t('proof.wordsRecognized'), false, { words: entered })
+    : getReading(t(wrongCountKey, { count }), true)
 }
 
 function readSheetLine(sheets: readonly (readonly string[])[], at: number): ProofReading | null {
   const sheet = sheets[at] ?? []
   if (sheet.length > WORDS_ON_SHEET) {
-    return getReading(words.proofSheetLong(at + 1, sheet.length), true)
+    return getReading(t('proof.sheetLong', { sheet: at + 1, count: sheet.length }), true)
   }
   if (sheet.length < WORDS_ON_SHEET) {
-    return getReading(words.proofSheetShort(at + 1, sheet.length))
+    return getReading(t('proof.sheetShort', { sheet: at + 1, count: sheet.length }))
   }
   const first = sheets.findIndex((other) => other.join(' ') === sheet.join(' '))
-  return first < at ? getReading(words.proofSheetRepeated(at + 1, first + 1), true) : null
+  return first < at
+    ? getReading(t('proof.sheetRepeated', { sheet: at + 1, first: first + 1 }), true)
+    : null
 }
 
 function readSheets(sheets: readonly (readonly string[])[]): ProofReading {
@@ -45,9 +47,11 @@ function readSheets(sheets: readonly (readonly string[])[]): ProofReading {
     const found = readSheetLine(sheets, at)
     if (found) return found
   }
-  if (sheets.length > SHEETS_NEEDED) return getReading(words.proofTooManySheets, true)
-  if (sheets.length < SHEETS_NEEDED) return getReading(words.proofOneSheet(sheets.length))
-  return getReading(words.proofTwoSheets, false, { sheets })
+  if (sheets.length > SHEETS_NEEDED) return getReading(t('proof.tooManySheets'), true)
+  if (sheets.length < SHEETS_NEEDED) {
+    return getReading(t('proof.oneSheet', { sheet: sheets.length }))
+  }
+  return getReading(t('proof.twoSheets'), false, { sheets })
 }
 
 /**
@@ -60,12 +64,12 @@ export function readProof(text: string): ProofReading {
     .split('\n')
     .map(parseRecoveryWords)
     .filter((line) => line.length > 0)
-  if (lines.length === 0) return getReading(words.proofNoWords)
+  if (lines.length === 0) return getReading(t('proof.noWords'))
   const isPhrase = lines.every((line) => line.length <= WORDS_IN_PHRASE)
   const only = lines.length === 1 ? (lines[0] ?? []) : []
   if (isPhrase) return readPhrase(lines.flat())
   if (only.length > 0 && only.length !== WORDS_ON_SHEET) {
-    return getReading(words.proofWrongCount(only.length), true)
+    return getReading(t('proof.wrongCount', { count: only.length }), true)
   }
   return readSheets(lines)
 }
@@ -74,8 +78,8 @@ export function readProof(text: string): ProofReading {
 export function readWordsOnly(text: string): ProofReading {
   const entered = parseRecoveryWords(text)
   return entered.length === 0
-    ? getReading(words.proofNoWords)
-    : readPhrase(entered, words.proofWordsOnlyWrongCount)
+    ? getReading(t('proof.noWords'))
+    : readPhrase(entered, 'proof.wrongWordCount')
 }
 
 /** What two typed sheets prove: the words of one sheet in each field. */

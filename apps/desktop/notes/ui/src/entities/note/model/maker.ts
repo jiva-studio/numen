@@ -4,7 +4,7 @@
  * The core numbers untitled names, files a related note beside the note it is related to and
  * writes the record of the relation. The window reports what the core answers.
  */
-import { formatError } from '@/shared/api/errors'
+import { ERRORS, formatError } from '@/shared/api/errors'
 import type { NoteApi } from '../api/notes'
 import {
   getRelationErrorWords,
@@ -12,7 +12,6 @@ import {
   type VaultRelations,
 } from '@numen/plugin-host'
 import type { MessageWriter } from '@/shared/model/notices/messages'
-import { ERRORS } from '@/shared/ui/words'
 
 /** A note that now exists: where it is filed, and what it is called. */
 interface NoteRef {

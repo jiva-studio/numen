@@ -7,7 +7,7 @@ import { computed } from 'vue'
 import { TriangleAlert } from '@lucide/vue'
 import { Button, ProgressRing } from '@numen/ui'
 import type { DownloadState } from '../model/createDownloadTabs'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -29,12 +29,12 @@ const caption = computed(() => [view.value.title, view.value.size].filter(Boolea
         class="download-pane__ring"
         size="large"
         :value="view.progress"
-        :label="WORDS.downloading"
+        :label="t('tabs.downloading')"
       />
-      <h3 class="download-pane__title">{{ isFailed ? view.failure : WORDS.downloading }}</h3>
+      <h3 class="download-pane__title">{{ isFailed ? view.failure : t('tabs.downloading') }}</h3>
       <p class="download-pane__text">{{ caption }}</p>
       <Button v-if="isFailed" variant="ghost" size="small" @click="state.retry()">
-        {{ WORDS.retry }}
+        {{ t('common.tryAgain') }}
       </Button>
     </div>
   </div>

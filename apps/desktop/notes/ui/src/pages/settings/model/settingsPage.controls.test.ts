@@ -12,15 +12,9 @@ import { createLostConnection } from '@numen/core-client/testing'
 import { Select, Slider } from '@numen/ui'
 import SettingsTab from '../ui/SettingsTab.vue'
 import { createTestTabs } from '@/testing/tabs'
-import {
-  createSettingsStore,
-  SETTINGS_WORDS,
-  type PluginSettingInfo,
-  type SettingEdit,
-} from '@/entities/settings'
+import { createSettingsStore, type PluginSettingInfo, type SettingEdit } from '@/entities/settings'
 import { createSettingsCoreApi, type SettingsCore } from '@/testing/settingsWire'
 import type { MessageLog } from '@/shared/model/notices/messages'
-import { WORDS } from '@/shared/ui/words'
 import { createConnectionStore } from '@/entities/connection'
 import { createWindowSettings } from '@/features/settings-commands'
 import { createSettingsPage } from './createSettingsPage'
@@ -182,18 +176,13 @@ const create = (timing: Timing, shown: 'system' | 'appearance') => {
   const api = createSettingsCoreApi(core, { theme: THEME })
   const log = { getWriter: () => say } as unknown as MessageLog
   const { configuration } = api
-  const rest = createSettingsStore(
-    configuration.settings,
-    SETTINGS_WORDS,
-    log.getWriter('configured'),
-  )
+  const rest = createSettingsStore(configuration.settings, log.getWriter('configured'))
   const connections = createConnectionStore(configuration.connection, log.getWriter('connections'))
   const windowSettings = createWindowSettings({
     themes: configuration.themes,
     watchSettings: configuration.settings.watchSettings,
     rest,
     connections,
-    words: WORDS,
     log,
     onSizeChanged: vi.fn(),
   })

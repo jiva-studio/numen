@@ -14,7 +14,7 @@ import {
   type ConnectionInfo,
 } from '@/entities/connection'
 import type { ConnectionEdits, InstallationConnections } from './types'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 function useConnectionDialog(connections: Readonly<Ref<readonly ConnectionInfo[]>>) {
   const editingId = ref<string | null>(null)
@@ -39,13 +39,15 @@ function useConnectionDialog(connections: Readonly<Ref<readonly ConnectionInfo[]
 }
 
 function getDeleteText(connection: ConnectionInfo, problem: string): string {
-  const question = words.connectionDeleteAsking(
-    connection.name,
-    connection.secretKeysSet.length > 0,
-  )
+  const { name } = connection
+  const question =
+    connection.secretKeysSet.length > 0
+      ? t('connections.deleteAskingWithKey', { name })
+      : t('connections.deleteAsking', { name })
   const usedBy = getUsedByNames(connection.uses)
-  const text = usedBy === '' ? question : `${question} ${words.connectionUsedByDeleted(usedBy)}`
-  return problem === '' ? text : `${text} ${words.connectionDeleteFailed} ${problem}`
+  const text =
+    usedBy === '' ? question : `${question} ${t('connections.usedByDeleted', { names: usedBy })}`
+  return problem === '' ? text : `${text} ${t('connections.deleteFailed', { reason: problem })}`
 }
 
 function useConnectionDeletion(getConnections: () => InstallationConnections) {

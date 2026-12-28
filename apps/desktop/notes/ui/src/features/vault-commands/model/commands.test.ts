@@ -9,7 +9,7 @@ import { createHandledApi } from '@/testing/coreAnswers'
 import { getCloudRowId } from '@/entities/vault'
 import type { CommandInvocation, CommandTarget } from '@/shared/model/command'
 import { invoke } from '@/testing/invocation'
-import { VAULT_WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import { createVaultCommands } from './commands'
 
 const HARE = { remoteId: 'r1', name: 'Hare Krishna', sizeBytes: 100, vaultId: '' }
@@ -161,8 +161,8 @@ describe('showing another vault', () => {
 
     await one.carry(invoke('app:vault.open', withVault('heat')))
 
-    expect(words.vaultErrors.current).toBeTypeOf('string')
-    expect(one.messages).toStrictEqual([{ text: words.vaultErrors.current, kind: 'error' }])
+    expect(t('vaultErrors.current')).toBeTypeOf('string')
+    expect(one.messages).toStrictEqual([{ text: t('vaultErrors.current'), kind: 'error' }])
     expect(one.reload).not.toHaveBeenCalled()
   })
 
@@ -217,7 +217,7 @@ describe('adding a vault', () => {
 
     await one.carry(invoke('app:vault.create', target))
 
-    expect(one.messages).toStrictEqual([{ text: words.vaultErrors.overlaps, kind: 'error' }])
+    expect(one.messages).toStrictEqual([{ text: t('vaultErrors.overlaps'), kind: 'error' }])
     expect(one.calls).toStrictEqual(['add /vaults/Heat'])
   })
 
@@ -263,7 +263,7 @@ describe('renaming a vault', () => {
 
     await one.carry(invoke('app:vault.rename', target, 'Heat'))
 
-    expect(one.messages).toStrictEqual([{ text: words.vaultErrors.nameTaken, kind: 'error' }])
+    expect(one.messages).toStrictEqual([{ text: t('vaultErrors.nameTaken'), kind: 'error' }])
   })
 
   it('asks for nothing where the name is empty or the one it has', async () => {
@@ -299,7 +299,7 @@ describe('taking a vault off the list', () => {
 
     await one.carry(invoke('app:vault.remove', target))
 
-    expect(one.messages).toStrictEqual([{ text: words.vaultErrors.lastVault, kind: 'error' }])
+    expect(one.messages).toStrictEqual([{ text: t('vaultErrors.lastVault'), kind: 'error' }])
   })
 })
 
@@ -318,6 +318,8 @@ describe('the trash emptied', () => {
 
     await one.carry(invoke('app:trash.empty', target))
 
-    expect(one.messages).toStrictEqual([{ text: words.undeleted(2), kind: 'error' }])
+    expect(one.messages).toStrictEqual([
+      { text: t('vault.undeleted', { count: 2 }), kind: 'error' },
+    ])
   })
 })

@@ -4,12 +4,7 @@ import { createWindowAppearance as createWorkbenchAppearance } from '@numen/work
 
 export type { ThemeClient }
 
-export {
-  type WindowAppearance,
-  type AppearanceWords,
-  INTERFACE_SCALE,
-  TEXT_SCALE,
-} from '@numen/workbench'
+export { type WindowAppearance, INTERFACE_SCALE, TEXT_SCALE } from '@numen/workbench'
 
 /** The window appearance over the themes of the application, following them with the core's follower. */
 export const createWindowAppearance = (

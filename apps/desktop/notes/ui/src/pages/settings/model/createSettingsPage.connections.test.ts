@@ -5,11 +5,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
-import { createSettingsStore, SETTINGS_WORDS } from '@/entities/settings'
+import { createSettingsStore } from '@/entities/settings'
 import type { WindowTabs } from '@/entities/tab'
 import type { ConnectionInfo } from '@/entities/connection'
 import type { MessageLog } from '@/shared/model/notices/messages'
-import { WORDS } from '@/shared/ui/words'
 import { createAnsweredApi } from '@/testing/coreAnswers'
 import { createWindowSettingsPart } from '@/testing/windowSettings'
 
@@ -37,8 +36,7 @@ const createSettings = (
   const windowTabs = { handle: { openTab: vi.fn(() => Promise.resolve('')) } }
   return createWindowSettingsPart({
     api,
-    rest: createSettingsStore(api.configuration.settings, SETTINGS_WORDS, vi.fn()),
-    words: WORDS,
+    rest: createSettingsStore(api.configuration.settings, vi.fn()),
     log,
     windowTabs: windowTabs as unknown as WindowTabs,
     onSizeChanged: vi.fn(),

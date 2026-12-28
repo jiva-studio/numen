@@ -6,7 +6,7 @@ import type { Selector, SlotItem, CommandTarget as RunTarget } from '@numen/plug
 import type { NoteType } from '@/entities/file'
 import { COMMAND, ROW } from '@/shared/model/command'
 import type { NameMatch, PluginTarget, SearchResult } from '@/entities/search'
-import type { Words } from './search'
+import { t } from '@/shared/lib/t'
 
 export type { NameMatch, SearchResult }
 
@@ -87,14 +87,10 @@ function getActionId(command: string, values: Readonly<Record<string, string>> |
  * A name the search turned up. A name offers to open the note, and a heading offers to open the note
  * at that heading.
  */
-export function createNameItem(
-  one: NameMatch,
-  words: Words,
-  entries: readonly SlotItem[] = [],
-): SearchRow {
+export function createNameItem(one: NameMatch, entries: readonly SlotItem[] = []): SearchRow {
   if (one.source) return createPluginResult('names', one.source, one, entries)
-  const noteHeadingActions = createNoteActions(words.readAt, entries)
-  const nameActions = createNoteActions(words.read, entries)
+  const noteHeadingActions = createNoteActions(t('palette.openAtHeading'), entries)
+  const nameActions = createNoteActions(t('commands.openNote'), entries)
   return one.heading
     ? {
         item: {
@@ -197,12 +193,11 @@ function createPluginResult(
 export function createResultItem(
   group: string,
   one: SearchResult,
-  words: Words,
   entries: readonly SlotItem[] = [],
 ): SearchRow {
   if (one.source) return createPluginResult(group, one.source, one, entries)
-  const note = createNoteActions(words.read, entries)
-  const document = [{ id: ROW.openDocument, text: words.readDocument }]
+  const note = createNoteActions(t('commands.openNote'), entries)
+  const document = [{ id: ROW.openDocument, text: t('commands.openDocument') }]
   return {
     item: {
       id: `${group}:${one.path}:${one.start}`,
