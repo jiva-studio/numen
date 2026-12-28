@@ -142,7 +142,7 @@ func embedTitles(ctx context.Context, index host.SearchIndex, recipe string, tit
 	case err != nil:
 		return nil, fmt.Errorf("embed the titles: %w", err)
 	case embedded.Recipe != recipe:
-		return nil, ErrRecipeChanged
+		return nil, fmt.Errorf("%w: %w", ErrRecipeChanged, host.ErrRecipeMismatch)
 	case len(embedded.Vectors) != len(titles):
 		return nil, fmt.Errorf("embed the titles: %w: %d vectors for %d titles", host.ErrEmbeddingFailed, len(embedded.Vectors), len(titles))
 	}

@@ -29,9 +29,13 @@ func (u DependencyTasks) Execute(req manifest.DependencyRequirement, status plug
 	case plugindomain.DependencyStateReady, plugindomain.DependencyStateMissing:
 		u.tasks.Remove(taskID)
 	case plugindomain.DependencyStateProvisioning, plugindomain.DependencyStateFailed:
+		var failure string
+		if status.State == plugindomain.DependencyStateFailed {
+			failure = "task.download.failed"
+		}
 		u.tasks.Set(work.Task{
 			ID: taskID, Title: "task.download", About: getDependencyName(req), Unit: work.Bytes,
-			Count: status.BytesDownloaded, Total: status.BytesTotal, Error: status.Error, IsUserStarted: false, Cancel: cancel,
+			Count: status.BytesDownloaded, Total: status.BytesTotal, Error: failure, IsUserStarted: false, Cancel: cancel,
 		})
 	}
 }

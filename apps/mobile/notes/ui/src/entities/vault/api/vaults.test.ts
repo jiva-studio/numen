@@ -44,7 +44,7 @@ describe('createVaultApi', () => {
 
     expect(shown.ok).toBe(false)
     await expect(readOpenVault(vaults)).rejects.toThrow(shown.ok ? '' : shown.error)
-    expect(shown.ok ? '' : shown.error).toContain('the vault index is closed')
+    expect(shown.ok ? '' : shown.error).toBe('not possible right now')
   })
 
   it('lists the vaults of the phone by id and name', async () => {
@@ -73,7 +73,7 @@ describe('createVaultApi', () => {
 
     const listed = await vaults.listSyncedVaults()
 
-    expect(listed.ok ? '' : listed.error).toContain('the vault index is closed')
+    expect(listed.ok ? '' : listed.error).toBe('not possible right now')
   })
 
   it('removes the vault of the id from the phone', async () => {
@@ -96,7 +96,7 @@ describe('createVaultApi', () => {
 
     expect(await vaults.removeVaultCopy(FIRST.id)).toStrictEqual({
       ok: false,
-      error: 'numen is the vault the window shows',
+      error: 'vault is currently open',
     })
   })
 })
@@ -114,9 +114,9 @@ describe('createVaultApi opening a vault', () => {
 
   it.each([
     [
-      'the detail of the core first',
+      'that the folder cannot be a vault, and not the detail of the core',
       { error: WIRE_ERROR_CODE.INVALID, detail: 'the folder is not a vault' },
-      'the folder is not a vault',
+      'the folder cannot be a vault',
     ],
     [
       'that the folder cannot be read',
@@ -137,7 +137,7 @@ describe('createVaultApi opening a vault', () => {
   it('gives the text of the failure when the open call fails', async () => {
     const opened = await createVaults({ openVault: failWithClosedIndex }).openVault('vault-1')
 
-    expect(opened.ok ? '' : opened.error).toContain('the vault index is closed')
+    expect(opened.ok ? '' : opened.error).toBe('not possible right now')
   })
 })
 
@@ -165,7 +165,7 @@ describe('createVaultApi making a vault', () => {
       addVault,
     }).createVault('Recipes')
 
-    expect(made.ok ? '' : made.error).toContain('the vault index is closed')
+    expect(made.ok ? '' : made.error).toBe('not possible right now')
     expect(addVault).not.toHaveBeenCalled()
   })
 
@@ -175,14 +175,14 @@ describe('createVaultApi making a vault', () => {
       addVault: failWithClosedIndex,
     }).createVault('Recipes')
 
-    expect(made.ok ? '' : made.error).toContain('the vault index is closed')
+    expect(made.ok ? '' : made.error).toBe('not possible right now')
   })
 
   it.each([
     [
-      'its detail first',
-      { error: WIRE_ERROR_CODE.ALREADY_EXISTS, detail: 'a vault is in the folder already' },
-      'a vault is in the folder already',
+      'by its code and not by its detail',
+      { error: WIRE_ERROR_CODE.VAULT_OVERLAPS, detail: 'a vault is in the folder already' },
+      'folder overlaps an existing vault',
     ],
     [
       'even when it names the vault it added',
@@ -191,7 +191,7 @@ describe('createVaultApi making a vault', () => {
         error: WIRE_ERROR_CODE.INVALID,
         detail: 'the name is not a folder name',
       },
-      'the name is not a folder name',
+      'the folder cannot be a vault',
     ],
   ])('gives the reason the core did not add the vault, %s', async (_case, answer, error) => {
     const vaults = createVaults({
@@ -234,7 +234,7 @@ describe('createVaultApi making a vault of a synced vault', () => {
       openRemoteVault,
     }).createSyncedVault(BOOKS)
 
-    expect(made.ok ? '' : made.error).toContain('the vault index is closed')
+    expect(made.ok ? '' : made.error).toBe('not possible right now')
     expect(openRemoteVault).not.toHaveBeenCalled()
   })
 
@@ -243,13 +243,28 @@ describe('createVaultApi making a vault of a synced vault', () => {
       suggestVaultPath: suggest(PATH),
       openRemoteVault: () => ({
         error: WIRE_ERROR_CODE.INVALID,
-        detail: 'no such synced vault',
+        detail: '/data/vaults/Books is not empty',
       }),
     })
 
     expect(await vaults.createSyncedVault(BOOKS)).toStrictEqual({
       ok: false,
-      error: 'no such synced vault',
+      error: 'the folder cannot be a vault',
+    })
+  })
+
+  it('gives the reason of the provider that refuses to connect the synced vault', async () => {
+    const vaults = createVaults({
+      suggestVaultPath: suggest(PATH),
+      openRemoteVault: () => ({
+        error: WIRE_ERROR_CODE.UNAVAILABLE,
+        detail: 'Numen Sync needs a subscription',
+      }),
+    })
+
+    expect(await vaults.createSyncedVault(BOOKS)).toStrictEqual({
+      ok: false,
+      error: 'Numen Sync needs a subscription',
     })
   })
 })

@@ -125,7 +125,7 @@ func (p *pass) indexTexts(ctx context.Context) (isStoppedByWake bool) {
 	events := p.events
 	making, err := p.env.openReading(ctx, p.v, rebuild)
 	if err != nil {
-		events.ReportTask(work.Task{ID: work.IndexingTexts, Title: taskIndexingTexts, Error: err.Error()})
+		events.ReportTask(work.Task{ID: work.IndexingTexts, Title: taskIndexingTexts, Error: textsFailed, Cause: err})
 		return false
 	}
 	texts, cancel := newTaskCancel(ctx)
@@ -165,7 +165,7 @@ func (p *pass) indexTexts(ctx context.Context) (isStoppedByWake bool) {
 		events.FinishTask(work.IndexingTexts)
 	default:
 		// A failed pass stays in the task list until the user dismisses it.
-		events.ReportTask(work.Task{ID: work.IndexingTexts, Title: taskIndexingTexts, Error: read.Error()})
+		events.ReportTask(work.Task{ID: work.IndexingTexts, Title: taskIndexingTexts, Error: textsFailed, Cause: read})
 	}
 
 	return p.embed(ctx)
@@ -177,7 +177,7 @@ func (p *pass) cutSource(ctx context.Context, v domain.Vault, path string) {
 	}
 	events := p.events
 	failed := func(err error) {
-		events.ReportTask(work.Task{ID: work.IndexingTexts, Title: taskIndexingTexts, About: path, Error: err.Error()})
+		events.ReportTask(work.Task{ID: work.IndexingTexts, Title: taskIndexingTexts, About: path, Error: textsFailed, Cause: err})
 	}
 
 	making, err := p.env.openReading(ctx, v, false)
@@ -265,7 +265,7 @@ func (p *pass) makeVectors(
 ) (res vaultreading.EmbedResult, isStoppedByWake bool) {
 	events := p.events
 	failed := func(err error) {
-		events.ReportTask(work.Task{ID: work.MakingVectors, Title: "task.makeVectors", Error: err.Error()})
+		events.ReportTask(work.Task{ID: work.MakingVectors, Title: "task.makeVectors", Error: "task.makeVectors.failed", Cause: err})
 	}
 
 	making, err := p.env.openReading(ctx, p.v, false)

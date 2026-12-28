@@ -16,7 +16,7 @@ export interface PluginStatusDeps {
 
 interface PluginStatusState {
   readonly activePlugins: ShallowRef<ReadonlyMap<string, ActivePluginEntry>>
-  readonly failures: ShallowRef<ReadonlyMap<string, string>>
+  readonly failures: ShallowRef<ReadonlyMap<string, Error>>
   readonly starting: ShallowRef<ReadonlySet<string>>
   readonly manifests: Map<string, Manifest>
   readonly starter: { current: PluginStarter | undefined }
@@ -46,7 +46,7 @@ export interface PluginStatus {
 
 export function createPluginStatus(deps: PluginStatusDeps): PluginStatus {
   const activePlugins = shallowRef<ReadonlyMap<string, ActivePluginEntry>>(new Map())
-  const failures = shallowRef<ReadonlyMap<string, string>>(new Map())
+  const failures = shallowRef<ReadonlyMap<string, Error>>(new Map())
   const starting = shallowRef<ReadonlySet<string>>(new Set())
   const manifests = new Map<string, Manifest>()
   const starter: { current: PluginStarter | undefined } = { current: undefined }
@@ -81,6 +81,6 @@ export function createPluginStatus(deps: PluginStatusDeps): PluginStatus {
     startTabPlugins: pluginStarts.startTabPlugins,
     findPluginsOf: pluginStarts.findPluginsOf,
     isPluginStarting: pluginStarts.isPluginStarting,
-    getPluginFailure: (id: string): string | undefined => failures.value.get(id),
+    getPluginFailure: (id: string): string | undefined => failures.value.get(id)?.message,
   }
 }

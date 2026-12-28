@@ -1,4 +1,5 @@
 import { getRenamedPath, type VaultChangeEvent } from '@numen/plugin-host'
+import { getLanguage } from '@numen/ui'
 import { createVaultFile, type VaultFile } from '@/entities/file'
 import type { AgentScreenContext, Chat, ChatTarget } from '@/features/agent-chat'
 
@@ -75,7 +76,7 @@ export function findItems(
   const words = query.trim().toLowerCase()
   const byTitle = items
     .filter((item) => item.title.toLowerCase().includes(words))
-    .sort((first, second) => first.title.localeCompare(second.title))
+    .sort((first, second) => first.title.localeCompare(second.title, getLanguage()))
   if (!words) return byTitle.slice(0, titleLimit)
 
   const filesByPath = new Map(items.map((item) => [item.path, item]))

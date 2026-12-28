@@ -176,12 +176,16 @@ func newTask(req Request) host.Task {
 
 func (s *Writer) writeText(ctx context.Context, req Request) {
 	task := newTask(req)
-	s.finishTask(ctx, task, s.putText(ctx, req, task))
+	err := s.putText(ctx, req, task)
+	if ctx.Err() == nil {
+		s.reportError("read the text of "+req.Path, err)
+	}
+	s.finishTask(ctx, task, err)
 }
 
 func (s *Writer) finishTask(ctx context.Context, task host.Task, err error) {
 	if err != nil && ctx.Err() == nil {
-		task.FailureReason = err.Error()
+		task.FailureReason = "error.textNotRead"
 		if reportErr := s.queue.ReportTask(context.WithoutCancel(ctx), task); reportErr != nil {
 			s.reportError("show the task "+task.ID, reportErr)
 		}
@@ -242,7 +246,11 @@ func (s *Writer) WriteMissingText(ctx context.Context, req Request) error {
 	task := newTask(req)
 	err = s.putText(ctx, req, task)
 	s.finishTask(ctx, task, err)
-	if errors.Is(err, errUnreadable) || errors.Is(err, host.ErrNotExist) {
+	if errors.Is(err, host.ErrNotExist) {
+		return nil
+	}
+	if errors.Is(err, errUnreadable) {
+		s.reportError("read the text of "+req.Path, err)
 		return nil
 	}
 	return err

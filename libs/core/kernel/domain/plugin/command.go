@@ -59,6 +59,7 @@ func (e *CommandFailedError) Error() string {
 type CommandUnavailableError struct {
 	PluginID string
 	Message  string
+	Params   map[string]string
 }
 
 // Error returns the plugin's message.

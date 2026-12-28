@@ -40,7 +40,7 @@ type PausedRemovals struct {
 }
 
 // Vault is a vault of the installation, Local, with its state. LastSyncedAt is zero when it never synced. Problem is why
-// the state of the vault could not be read; empty when it was read.
+// the state of the vault could not be read; nil when it was read.
 type Vault struct {
 	Local    domain.Vault
 	State    State
@@ -49,19 +49,19 @@ type Vault struct {
 	Paused   *PausedRemovals
 	Status   ports.Status
 	Progress transfer.Progress
-	Problem  string
+	Problem  error
 }
 
 func (v *Vault) isSynced() bool {
-	return v.State == StateConnected || v.State == StateReceived || v.Problem != ""
+	return v.State == StateConnected || v.State == StateReceived || v.Problem != nil
 }
 
-func (v *Vault) isInOverallPhase() bool { return v.State == StateConnected || v.Problem != "" }
+func (v *Vault) isInOverallPhase() bool { return v.State == StateConnected || v.Problem != nil }
 
 func (v *Vault) getFacts() syncphase.Vault {
 	return syncphase.Vault{
 		IsKeyPending: v.Status.IsKeyPending, IsPaused: v.Paused != nil,
-		NeedsAttention: v.Status.ConflictCount > 0 || v.Problem != "", IsSyncing: v.Progress.Syncing,
+		NeedsAttention: v.Status.ConflictCount > 0 || v.Problem != nil, IsSyncing: v.Progress.Syncing,
 	}
 }
 
@@ -126,7 +126,7 @@ func (u *ListVaults) Execute(ctx context.Context) (DeviceVaults, error) {
 			if ctx.Err() != nil {
 				return DeviceVaults{}, err
 			}
-			one.Problem = err.Error()
+			one.Problem = err
 		}
 		if one.isSynced() {
 			one.Phase = syncphase.GetPhase(device, one.getFacts())
@@ -143,7 +143,7 @@ func (u *ListVaults) getVault(ctx context.Context, vault domain.Vault, holders m
 	one := Vault{
 		Local: vault, State: StateNotConnected, Phase: syncphase.None, RemoteID: "", Paused: nil,
 		Status:   ports.Status{LastSyncedAt: time.Time{}, ConflictCount: 0, IsKeyPending: false},
-		Progress: transfer.NewProgress(nil, nil, nil, false), Problem: "",
+		Progress: transfer.NewProgress(nil, nil, nil, false), Problem: nil,
 	}
 	link, err := u.deps.Links.ReadLink(ctx, vault.ID)
 	if errors.Is(err, vaultlink.ErrNotConnected) {

@@ -62,7 +62,8 @@ func OpenCLI(
 			}
 			plan.PluginReader = getPluginReader(install.Endpoints)
 			plan, vaultDeps = recordHistory(plan, vaultDeps, db, settingswiring.NewHistoryLimits(settingsDeps, config.HistorySize))
-			index := newCLIIndex(r, db, closeAfterPlugins(ctx, exec.Watch, db.Close), options.ErrorHandler, newCLIPluginWork(install, exec, r), newSourceBinding(exec, config.SafeMode, install.Endpoints, res))
+			openSource := newSourceBinding(exec, config.SafeMode, install.Endpoints, res, settingsDeps.HandleError)
+			index := newCLIIndex(r, db, closeAfterPlugins(ctx, exec.Watch, db.Close), options.ErrorHandler, newCLIPluginWork(install, exec, r), openSource)
 			index.workers = config.machine.ResolvedCompute.Workers
 			prepare := newCLIPreparations(index, install, exec, settingsDeps, plan, vaultDeps)
 			return newCLIIndexed(ports, db, vaultDeps, prepare, run.NewConnectionNoticeTasks(r.tasks).Execute), nil

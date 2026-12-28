@@ -5,6 +5,7 @@ package command
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
 
@@ -23,9 +24,6 @@ import (
 // errNoPlugin is a call of a plugin's command that names no plugin.
 var errNoPlugin = errors.New("a command call names the plugin that declares the command")
 
-// errFailed is what a command that failed for a reason the core does not name is answered with.
-var errFailed = errors.New("the command failed")
-
 // VaultProvider names the vault the window shows. A window showing none answers a vault with no ID.
 type VaultProvider interface {
 	GetCurrentVault() domain.Vault
@@ -37,13 +35,17 @@ type Handler struct {
 	listing    plugincommand.ListCommands
 	runCommand plugincommand.RunCommand
 	listItems  plugincommand.ListItems
+
+	handleError func(error)
 }
 
-// NewHandler makes the handler over the scenarios that list and run the commands.
+// NewHandler makes the handler over the scenarios that list and run the commands. handleError receives the technical
+// error of a failure that is answered with the key of a sentence of the core.
 func NewHandler(
 	vaults VaultProvider, listing plugincommand.ListCommands, runCommand plugincommand.RunCommand, listItems plugincommand.ListItems,
+	handleError func(error),
 ) *Handler {
-	return &Handler{vaults: vaults, listing: listing, runCommand: runCommand, listItems: listItems}
+	return &Handler{vaults: vaults, listing: listing, runCommand: runCommand, listItems: listItems, handleError: handleError}
 }
 
 // NewRoute is where CommandService is mounted, and what the schema generated to answer it.
@@ -66,15 +68,13 @@ func (h *Handler) ListCommands(
 }
 
 // RunPluginCommand runs one of them. A call that is not a command, matches none, fails, or is routed to no
-// plugin is answered with an error code and a user-readable message. A shared command that names no plugin runs in
+// plugin is answered with an error code and the key of a sentence. A shared command that names no plugin runs in
 // the plugin that handles the file; any other call that names none matches none.
 func (h *Handler) RunPluginCommand(
 	ctx context.Context, r *connect.Request[v1.RunPluginCommandRequest],
 ) (*connect.Response[v1.RunPluginCommandResponse], error) {
 	if r.Msg.GetPluginId() == "" && !manifest.IsSharedCommand(r.Msg.GetCommand()) {
-		return connect.NewResponse(&v1.RunPluginCommandResponse{
-			Error: v1.ErrorCode_ERROR_CODE_NOT_FOUND, Message: errNoPlugin.Error(),
-		}), nil
+		return connect.NewResponse(h.newFailedResponse(fmt.Errorf("%w: %w", plugin.ErrUnknownCommand, errNoPlugin))), nil
 	}
 	result, err := h.runCommand.Execute(ctx, h.vaults.GetCurrentVault(), plugin.CommandCall{
 		PluginID:  r.Msg.GetPluginId(),
@@ -87,30 +87,42 @@ func (h *Handler) RunPluginCommand(
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, connect.NewError(connect.CodeCanceled, ctxErr)
 		}
-		return connect.NewResponse(newFailedResponse(err)), nil
+		return connect.NewResponse(h.newFailedResponse(err)), nil
 	}
 	return connect.NewResponse(&v1.RunPluginCommandResponse{
 		Message: result.Message, Params: result.Params, OpenedPath: result.OpenedPath, PluginId: result.PluginID,
 	}), nil
 }
 
-func newFailedResponse(err error) *v1.RunPluginCommandResponse {
-	response := &v1.RunPluginCommandResponse{Error: getErrorCode(err), Message: getMessage(err)}
+func (h *Handler) newFailedResponse(err error) *v1.RunPluginCommandResponse {
+	response := &v1.RunPluginCommandResponse{Error: getErrorCode(err), Message: h.reportFailure(err)}
 	if failed, isFailed := errors.AsType[*plugin.CommandFailedError](err); isFailed {
 		response.Params, response.PluginId = failed.Params, failed.PluginID
 	}
 	if refused, isRefused := errors.AsType[*plugin.CommandUnavailableError](err); isRefused {
-		response.PluginId = refused.PluginID
+		response.Params, response.PluginId = refused.Params, refused.PluginID
 	}
 	return response
 }
 
-func getMessage(err error) string {
-	var failed *plugin.CommandFailedError
-	if getErrorCode(err) == v1.ErrorCode_ERROR_CODE_INTERNAL && !errors.As(err, &failed) {
-		return errFailed.Error()
+func (h *Handler) reportFailure(err error) string {
+	if failed, isFailed := errors.AsType[*plugin.CommandFailedError](err); isFailed {
+		return failed.Message
 	}
-	return err.Error()
+	if refused, isRefused := errors.AsType[*plugin.CommandUnavailableError](err); isRefused {
+		return refused.Message
+	}
+	h.handleError(fmt.Errorf("plugin command: %w", err))
+	switch getErrorCode(err) {
+	case v1.ErrorCode_ERROR_CODE_NOT_FOUND:
+		return "command.failed.unknown"
+	case v1.ErrorCode_ERROR_CODE_INVALID:
+		return "command.failed.invalid"
+	case v1.ErrorCode_ERROR_CODE_UNAVAILABLE:
+		return "command.failed.unavailable"
+	default:
+		return "command.failed"
+	}
 }
 
 func getErrorCode(err error) v1.ErrorCode {

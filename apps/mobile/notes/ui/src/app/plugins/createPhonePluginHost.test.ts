@@ -252,7 +252,7 @@ describe('a plugin frontend on the phone', () => {
     }))
 
     expect(phone.kinds.value).toStrictEqual([])
-    expect(phone.loading.tabFailure.value).toBe('the graph is broken')
+    expect(phone.loading.tabFailure.value).toBe('The plugin stopped with an unexpected error')
   })
 
   it('does not give the failure of a plugin without a tab as the reason', async () => {
@@ -270,7 +270,7 @@ describe('a plugin frontend on the phone', () => {
       { ...MANIFEST, contributes: { tabKinds: [{ kind: 'note', title: 'Note' }] } },
     )
 
-    expect(phone.loading.noteFailure.value).toBe('the editor is broken')
+    expect(phone.loading.noteFailure.value).toBe('The plugin stopped with an unexpected error')
     expect(phone.loading.tabFailure.value).toBe('')
   })
 

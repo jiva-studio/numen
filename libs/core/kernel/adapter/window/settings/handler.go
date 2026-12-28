@@ -213,13 +213,25 @@ func (h *PathChooser) ChoosePluginPath(
 	var refused *settingsdomain.NotASettingError
 	switch {
 	case errors.As(err, &refused):
-		reply.Problem = refused.Reason.Error()
+		reply.Problem = describeRefusedPath(refused.Reason)
 	case errors.Is(err, setting.ErrNoPathSetting):
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	case err != nil:
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	return connect.NewResponse(reply), nil
+}
+
+func describeRefusedPath(reason error) string {
+	switch {
+	case errors.Is(reason, settingsdomain.ErrPathNotFound):
+		return "settings.pathNotFound"
+	case errors.Is(reason, settingsdomain.ErrPathNotAFile):
+		return "settings.pathNotAFile"
+	case errors.Is(reason, settingsdomain.ErrPathNotAccepted):
+		return "settings.pathNotAccepted"
+	}
+	return reason.Error()
 }
 
 func newWireSettingGroups(groups []manifest.SettingGroup) []*v1.PluginSettingGroup {

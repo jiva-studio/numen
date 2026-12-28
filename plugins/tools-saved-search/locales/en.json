@@ -46,6 +46,7 @@
   "error.noNote": "there is no note at {path}",
   "error.notASavedSearch": "{path} is not a saved search",
   "error.noteChanged": "the note changed while it was updated; try again",
+  "error.notRefreshed": "Not refreshed: {paths}",
   "plugin.description": "Saved searches: notes that keep a query of the search language and its results",
   "command.search.create": "Create saved search",
   "field.title": "Title",

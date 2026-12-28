@@ -109,7 +109,7 @@ describe('useVaultFiles', () => {
     await flushPromises()
 
     expect(failures).toStrictEqual([
-      { title: 'Files not listed', reason: 'Numen is still starting' },
+      { title: 'Files not listed', reason: 'Numen is busy; try again' },
     ])
     expect(getPaths(listing)).toStrictEqual(['Cooking.md'])
     wrapper.unmount()

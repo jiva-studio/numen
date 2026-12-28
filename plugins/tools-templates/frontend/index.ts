@@ -6,12 +6,15 @@ import type { CreateNoteResponse } from './api/templates'
 import { templatesApi, type TemplatesApi } from './api/wire'
 import { getTargetFolder } from './lib/getTargetFolder'
 import { parseMasks } from './lib/masks'
+import { getErrorText } from './lib/t'
 import { createFromTemplate } from './model/createFromTemplate'
 import { createTemplateList, TemplateListError } from './model/createTemplateList'
 
 const openAnswer = (host: HostServices, answer: CreateNoteResponse): void => {
   host.ui.workspace?.files.open(answer.path)
-  if (answer.warning) host.ui.workspace?.messages.getWriter('templates')(answer.warning, 'warning')
+  if (!answer.warning) return
+  const text = getErrorText({ message: answer.warning, params: {} })
+  host.ui.workspace?.messages.getWriter('templates')(text, 'warning')
 }
 
 export const activate = (

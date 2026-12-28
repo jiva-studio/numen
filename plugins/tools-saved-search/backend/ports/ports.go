@@ -72,6 +72,7 @@ type Timer interface {
 // Log records what a use case does in the background where no caller sees its error.
 type Log interface {
 	Debug(msg string, args ...any)
+	Warn(msg string, args ...any)
 }
 
 // Entropy fills the random bits of the identifiers a use case mints.

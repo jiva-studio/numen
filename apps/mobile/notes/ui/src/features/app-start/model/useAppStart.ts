@@ -35,7 +35,7 @@ export function useAppStart<T>(start: () => Promise<T>, watch: CoreWatch<T>) {
   function fail(why: unknown): void {
     value.value = null
     const text = formatError(why)
-    errorMessage.value = text === formatError(undefined) ? t('appStart.noAnswer') : text
+    errorMessage.value = text === formatError(new Error('')) ? t('appStart.noAnswer') : text
   }
 
   async function startApp(): Promise<void> {

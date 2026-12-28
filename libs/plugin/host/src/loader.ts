@@ -221,7 +221,7 @@ function createLoaderStatus(
 ): LoaderStatus {
   const { failures } = status.state
   return {
-    getFailedPlugins: (): { id: string; error: string }[] =>
+    getFailedPlugins: (): { id: string; error: Error }[] =>
       [...failures.value].map(([id, error]) => ({ id, error })),
     startPlugin: status.startPlugin,
     startTabPlugins: status.startTabPlugins,
@@ -338,7 +338,7 @@ interface PluginActivation {
 
 /** `waitForInterface` settles once the plugins of the window slots have started or INTERFACE_WAIT_MS has passed. */
 interface LoaderStatus {
-  readonly getFailedPlugins: () => { id: string; error: string }[]
+  readonly getFailedPlugins: () => { id: string; error: Error }[]
   readonly startPlugin: PluginStatus['startPlugin']
   readonly startTabPlugins: PluginStatus['startTabPlugins']
   readonly waitForInterface: () => Promise<void>

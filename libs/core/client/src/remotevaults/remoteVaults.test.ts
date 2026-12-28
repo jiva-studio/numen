@@ -138,7 +138,11 @@ describe('createRemoteVaultClient', () => {
 
     expect(result).toEqual({
       ok: false,
-      error: { error: 'invalidPath', message: '/docs/Notes is not empty' },
+      error: {
+        error: 'invalidPath',
+        message: '/docs/Notes is not empty',
+        code: ProtoErrorCode.INVALID,
+      },
     })
   })
 
@@ -162,7 +166,11 @@ describe('createRemoteVaultClient', () => {
 
     expect(await unavailable.openRemoteVault('r-1', '/p')).toEqual({
       ok: false,
-      error: { error: 'unavailable', message: 'Sign in to open the vault' },
+      error: {
+        error: 'unavailable',
+        message: 'Sign in to open the vault',
+        code: ProtoErrorCode.UNAVAILABLE,
+      },
     })
     expect(await broken.openRemoteVault('r-1', '/p')).toEqual({
       ok: false,
@@ -211,7 +219,7 @@ describe('createRemoteVaultClient', () => {
 
     expect(await client.openRemoteVault('r-1', '/docs/Notes')).toEqual({
       ok: false,
-      error: { error: 'failed', message: 'unexpected' },
+      error: { error: 'failed', message: 'unexpected', code: unknownCode },
     })
   })
 
@@ -241,7 +249,11 @@ describe('createRemoteVaultClient', () => {
     expect(sent).toEqual([expect.objectContaining({ vaultId: 'v-1' })])
     expect(await refused.removeVaultCopy('v-1')).toEqual({
       ok: false,
-      error: { error: 'unavailable', message: 'Changes of this vault have not reached the cloud yet.' },
+      error: {
+        error: 'unavailable',
+        message: 'Changes of this vault have not reached the cloud yet.',
+        code: ProtoErrorCode.UNAVAILABLE,
+      },
     })
   })
 })

@@ -5,6 +5,7 @@
  */
 import {
   SHARED_COMMANDS,
+  getPluginText,
   type HandlerDeclaration,
   type PluginPaletteCommand,
 } from '@numen/plugin-host'
@@ -28,7 +29,7 @@ export function createSharedCommands(
     const handlers = getHandlers() ?? []
     return SHARED_COMMANDS.filter((shared) =>
       handlers.some((one) => one.command === shared.id),
-    ).map(({ id, title }) => ({ id, title }))
+    ).map(({ id, title }) => ({ id, title: getPluginText('', title, {}) }))
   }
 
   /** Whether a handler of the command is available over the target. */

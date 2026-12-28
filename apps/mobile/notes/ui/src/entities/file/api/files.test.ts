@@ -88,6 +88,18 @@ describe('createFileApi.fetchFile and dropDownload', () => {
     })
   })
 
+  it('says that a download was interrupted', async () => {
+    const { api } = answerFileService(503, {
+      code: 'unavailable',
+      message: 'The download was interrupted. Try again.',
+    })
+
+    expect(await api.fetchFile('Books/Guide.pdf')).toStrictEqual({
+      ok: false,
+      error: 'the download was interrupted, try again',
+    })
+  })
+
   it('formats non-carried internal errors without leaking raw details', async () => {
     const { api } = answerFileService(500, {
       code: 'internal',

@@ -20,7 +20,7 @@ export interface SharedCommand {
 // palette asks for its arguments as it asks for those of a command of a manifest.
 export const SHARED_COMMANDS: readonly SharedCommand[] = [
   // Creates a text version of a file.
-  { id: 'app:file.createText', title: 'Create text', arguments: [] },
+  { id: 'app:file.createText', title: 'command.file.createText', arguments: [] },
 ]
 
 /** A key of the application: a chord bound to the full id of a command, with values for its arguments and a condition. */

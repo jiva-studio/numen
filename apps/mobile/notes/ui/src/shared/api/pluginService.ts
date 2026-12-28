@@ -3,6 +3,8 @@
  * core forwards to the plugin that declares the service; a stream is answered as Server-Sent Events.
  */
 import { asFailure, asValue, type Result } from '@numen/result'
+import { t } from '../lib/t'
+import { logFailure } from './errors'
 
 /**
  * Why a call of a plugin failed: a code such as `requirement_unmet` and the message the plugin gave, which is a key of
@@ -60,19 +62,16 @@ const copyFailure = ({ code, message, params }: PluginFailure): PluginFailure =>
   ...(params ? { params } : {}),
 })
 
-const getUnavailableFailure = (error: unknown): PluginFailure => ({
-  code: UNAVAILABLE,
-  message: error instanceof Error ? error.message : String(error),
-})
+function getUnavailableFailure(error: unknown): PluginFailure {
+  logFailure(error instanceof Error ? error.message : String(error))
+  return { code: UNAVAILABLE, message: t('errors.notResponding') }
+}
 
 async function readFailure(response: Response): Promise<PluginFailure> {
-  const fallback = { code: UNAVAILABLE, message: `HTTP ${response.status}` }
-  try {
-    const body: unknown = await response.json()
-    return isPluginFailure(body) ? copyFailure(body) : fallback
-  } catch {
-    return fallback
-  }
+  const body: unknown = await response.json().catch(() => undefined)
+  return isPluginFailure(body)
+    ? copyFailure(body)
+    : getUnavailableFailure(`HTTP ${response.status}`)
 }
 
 function readFailureEvent(data: string): PluginFailure {

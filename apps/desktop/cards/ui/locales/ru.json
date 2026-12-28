@@ -1,6 +1,7 @@
 {
   "app.name": "numen",
   "app.empty": "Нет представлений плагинов.",
+  "plugins.startTimedOut": "Плагин не запустился за {seconds} с",
   "appearance.name": "Внешний вид",
   "appearance.placeholder": "Выберите тему или режим",
   "appearance.apply": "Применить",

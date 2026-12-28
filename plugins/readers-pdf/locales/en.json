@@ -15,6 +15,7 @@
   "error.pathRequired": "path required",
   "error.encrypted": "This PDF is encrypted.",
   "error.notPDF": "This file does not open as a PDF.",
+  "error.textNotRead": "The text of {file} was not read",
   "error.openFailed": "This PDF could not be opened.",
   "plugin.description": "PDF document reader with highlights and passage links",
   "plugin.feature": "PDF documents",

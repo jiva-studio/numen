@@ -258,7 +258,7 @@ func openVaultTextVersions(v vaultwiring.Parts, db *vaultwiring.Index, plugins t
 	return setVaultSearch(v, chunks)
 }
 
-func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEndpoints, res *Resources) vaultwiring.SourceOpener {
+func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEndpoints, res *Resources, handleError func(error)) vaultwiring.SourceOpener {
 	runtime := getRunningExecution(exec, safeMode).Runtime
 	binding := sourcebridge.Binding{
 		Activator:    runtime.Starter,
@@ -267,7 +267,7 @@ func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEnd
 		Chunks:       res.chunks,
 		Clock:        GetClock(res),
 	}
-	follow := pluginhealth.NewFollowSearchSource(pluginhealth.NewReportSearchSource(exec.Health))
+	follow := pluginhealth.NewFollowSearchSource(pluginhealth.NewReportSearchSource(exec.Health, handleError))
 	return sourcehealth.NewOpener(binding.OpenSource, follow).OpenSource
 }
 

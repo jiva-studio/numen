@@ -1,7 +1,7 @@
 /** The person at a reader and at the panes: pages and their buttons, the contents of a book, the place of a tab. */
 import { expect, type Locator } from 'playwright/test'
 import { readBox } from '../../../e2e/desktop/tests/support/browser.js'
-import { escapeRegExp, getStem, parseColumn, parseReference, type Place, type TabKindChoice } from './rules.js'
+import { escapeRegExp, getStem, MOCKED_SPEECH_MODEL, parseColumn, parseReference, type Place, type TabKindChoice } from './rules.js'
 import { Panes } from './components/Panes.js'
 import { ReaderView } from './components/ReaderView.js'
 import type { Scenario } from './scenario.js'
@@ -39,11 +39,11 @@ export class ReaderDriver {
     const hasMenu = (await button.getAttribute('aria-haspopup')) === 'menu'
     await button.click()
     if (!hasMenu) return
-    await this.getMenuItemOnThisDevice().click()
+    await this.getMockedSpeechModelItem().click()
   }
 
-  private getMenuItemOnThisDevice(): Locator {
-    return this.scenario.page.getByRole('menu').getByRole('menuitem', { name: /^On this device/ }).first()
+  private getMockedSpeechModelItem(): Locator {
+    return this.scenario.page.getByRole('menu').getByRole('menuitem', { name: MOCKED_SPEECH_MODEL })
   }
 
   async expectButtonEnabled(label: string, kind: TabKindChoice, reference: string, name: string): Promise<void> {

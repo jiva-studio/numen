@@ -392,13 +392,15 @@ describe('the templates frontend', () => {
   it('opens the note and warns when it could not be indexed', async () => {
     const { context, picker, opened, errors, notices } = setup({
       ok: true,
-      value: { path: 'notes/Meeting.md', warning: 'note is made but not indexed' },
+      value: { path: 'notes/Meeting.md', warning: 'warning.notIndexed' },
     })
 
     await makeNote(context, picker, targetOf('notes', true), 'Templates/Meeting.md')
 
     expect(opened).toEqual(['notes/Meeting.md'])
-    expect(notices).toEqual([{ text: 'note is made but not indexed', severity: 'warning' }])
+    expect(notices).toEqual([
+      { text: 'the note is made, but the search does not find it yet', severity: 'warning' },
+    ])
     expect(errors).toEqual([])
   })
 
@@ -437,15 +439,15 @@ describe('the templates frontend', () => {
         ok: false,
         error: {
           code: 'failed_precondition',
-          message: 'error.invalidNote',
-          params: { reason: 'T.md:2' },
+          message: 'error.invalidTemplate',
+          params: { line: '2' },
         },
       },
     })
 
     await context.triggerCommand(COMMAND, targetOf('notes', true), 'Templates/Visit.md')
 
-    expect(errors).toEqual(['template does not produce a valid note: T.md:2'])
+    expect(errors).toEqual(['the template has an error on line 2'])
     expect(picker.getQuestion()).toBeUndefined()
     expect(createNote).not.toHaveBeenCalled()
   })

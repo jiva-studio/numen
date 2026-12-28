@@ -11,6 +11,11 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/ports"
 )
 
+var (
+	errNoModel    = errors.New("open the model")
+	errUnreadable = errors.New("cannot be opened")
+)
+
 // transcription runs one claimed recording through the model into the plugin's folder and the text
 // versions of its vault, and reports its progress as a task.
 type transcription struct {
@@ -31,11 +36,21 @@ func (t *transcription) transcribe(ctx context.Context, vault domain.VaultID, pa
 		t.finishTask(ctx, vault, path)
 	default:
 		t.reportTask(ctx, host.Task{
-			ID: getTaskID(vault, path), Title: taskTranscribing, Detail: path, FailureReason: err.Error(), IsUserStarted: true,
+			ID: getTaskID(vault, path), Title: taskTranscribing, Detail: path, FailureReason: getFailureKey(err), IsUserStarted: true,
 			CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings,
 		})
 	}
 	return err
+}
+
+func getFailureKey(err error) string {
+	switch {
+	case errors.Is(err, errNoModel):
+		return "error.modelUnavailable"
+	case errors.Is(err, errUnreadable):
+		return "error.unreadableRecording"
+	}
+	return "error.notTranscribed"
 }
 
 // job is the state of one recording being heard.
@@ -88,7 +103,7 @@ func (t *transcription) run(ctx context.Context, vault domain.VaultID, path stri
 	})
 	model, releaseModel, err := selected.openRecognizer(ctx, t.engines, t.report)
 	if err != nil {
-		return fmt.Errorf("open the model: %w", err)
+		return fmt.Errorf("%w: %w", errNoModel, err)
 	}
 	defer releaseModel()
 	if err := t.recognizeJob(ctx, j, model, raw); err != nil {
@@ -128,7 +143,7 @@ func rememberFailure(ctx context.Context, j *job, err error) error {
 func (t *transcription) recognizeJob(ctx context.Context, j *job, model ports.Recognizer, raw []byte) (err error) {
 	recording, err := model.Open(ctx, raw)
 	if err != nil {
-		return fmt.Errorf("%s cannot be opened: %w", j.path, err)
+		return fmt.Errorf("%s %w: %w", j.path, errUnreadable, err)
 	}
 	defer func() { err = errors.Join(err, recording.Close()) }()
 	return t.recognizeSegments(ctx, j, model, recording)

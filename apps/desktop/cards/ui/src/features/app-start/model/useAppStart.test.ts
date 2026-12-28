@@ -18,7 +18,7 @@ const listPlugins = createPluginLister(
 const createLoader = () => {
   const calls: string[] = []
   let settleInterface: () => void = () => undefined
-  const failed: { id: string; error: string }[] = []
+  const failed: { id: string; error: Error }[] = []
   const loader: PluginStarter = {
     trackPlugins: async (ids) => {
       calls.push(`track ${ids.join(',')}`)
@@ -106,7 +106,7 @@ describe('useAppStart', () => {
 
   it('says why there is no view: the list failed, or a plugin did not start', async () => {
     const { loader, failed } = createLoader()
-    failed.push({ id: 'md.numen.cards', error: 'no entry' })
+    failed.push({ id: 'md.numen.cards', error: new Error('no entry') })
     requestPlugins.mockRejectedValue(new Error('the core is down'))
     const { start } = mountStart(loader)
 

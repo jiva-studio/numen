@@ -82,10 +82,7 @@ func (b *Background) endTask(ctx context.Context, task host.Task, err error) {
 		}
 		return
 	}
-	task.FailureReason = err.Error()
-	if key, params, isKnown := describeFailure(err); isKnown {
-		task.FailureReason, task.Params = key, params
-	}
+	task.FailureReason, task.Params = describeFailure(err)
 	b.reportTask(ctx, task)
 }
 

@@ -4,6 +4,8 @@
   "task.transcribe": "Расшифровка записи",
   "command.transcribe": "Расшифровка {path}",
   "error.alreadyTranscribing": "{path}: запись уже расшифровывается",
+  "error.notTranscribed": "Не удалось расшифровать запись",
+  "error.unsupportedLanguage": "Сервер не распознаёт речь на языке, выбранном в настройках",
   "error.closed": "Расшифровка остановлена",
   "error.limitReached": "Месячный лимит исчерпан",
   "error.freeUsePaused": "Бесплатное использование приостановлено",

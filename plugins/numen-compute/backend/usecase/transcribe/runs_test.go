@@ -97,7 +97,7 @@ func TestAUserRequestGoesBeforeWaitingRecordingsAfterTheFirstRequestFails(t *tes
 		synctest.Wait()
 
 		s.checkOrder(t, first, manual, automatic)
-		s.checkFailure(t, first, "the server is busy")
+		s.checkFailure(t, first, "error.notTranscribed")
 	})
 }
 
@@ -143,7 +143,7 @@ func TestABackgroundRunCallsRetryOnceWhenItDidNotReachTheRecording(t *testing.T)
 		{"the versions cannot be listed at its turn", func(s *scene, release func()) {
 			s.space.Texts.SetError("ListVersions", errHost)
 			release()
-		}, 1, "the host went away"},
+		}, 1, "error.notTranscribed"},
 		{"it is canceled by the close", func(s *scene, _ func()) { s.transcriber.Close() }, 1, ""},
 		{"it is transcribed", func(_ *scene, release func()) { release() }, 0, ""},
 	} {

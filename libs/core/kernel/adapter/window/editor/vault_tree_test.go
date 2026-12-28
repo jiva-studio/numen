@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -386,16 +385,10 @@ func TestImports_ExistingNameKeepsFileAndReportsTask(t *testing.T) {
 		t.Fatalf("nothing said what the window is doing: %v", answer.Err())
 	}
 
-	var response string
-	for _, item := range answer.Msg().GetTasks() {
-		if item.GetFailureReason() != "" {
-			response = item.GetFailureReason()
-		}
-	}
-	if response == "" {
-		t.Fatal("the rejection was never said")
-	}
-	if !strings.Contains(response, "Entropy.md") {
-		t.Errorf("the rejection says %q", response)
+	isRejected := slices.ContainsFunc(answer.Msg().GetTasks(), func(item *v1.Task) bool {
+		return item.GetFailureReason() == "task.importFiles.alreadyExists" && item.GetParams()["names"] == "Entropy.md"
+	})
+	if !isRejected {
+		t.Errorf("the tasks are %v, want the rejection of Entropy.md", answer.Msg().GetTasks())
 	}
 }

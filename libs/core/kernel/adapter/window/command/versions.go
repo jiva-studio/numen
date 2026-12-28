@@ -13,7 +13,7 @@ import (
 )
 
 // ListVersionItems lists every text version of the file over the shown vault. A file whose versions cannot
-// be listed is answered with the code and message of the error.
+// be listed is answered with the code of the error and the key of a sentence.
 func (h *Handler) ListVersionItems(
 	ctx context.Context, r *connect.Request[v1.ListVersionItemsRequest],
 ) (*connect.Response[v1.ListVersionItemsResponse], error) {
@@ -21,12 +21,12 @@ func (h *Handler) ListVersionItems(
 	if err := ctx.Err(); err != nil {
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
-	list := newWireItemList(lists[0])
+	list := h.newWireItemList(lists[0])
 	return connect.NewResponse(&v1.ListVersionItemsResponse{Items: list.GetItems(), Error: list.GetError(), Message: list.GetMessage()}), nil
 }
 
 // DeleteVersion deletes the text version of the file over the shown vault. A version the file does not offer
-// is answered with an error code and a user-readable message.
+// is answered with an error code and the key of a sentence.
 func (h *Handler) DeleteVersion(
 	ctx context.Context, r *connect.Request[v1.DeleteVersionRequest],
 ) (*connect.Response[v1.DeleteVersionResponse], error) {
@@ -37,7 +37,7 @@ func (h *Handler) DeleteVersion(
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, connect.NewError(connect.CodeCanceled, ctxErr)
 		}
-		return connect.NewResponse(&v1.DeleteVersionResponse{Error: getErrorCode(err), Message: err.Error()}), nil
+		return connect.NewResponse(&v1.DeleteVersionResponse{Error: getErrorCode(err), Message: h.reportFailure(err)}), nil
 	}
 	return connect.NewResponse(&v1.DeleteVersionResponse{}), nil
 }

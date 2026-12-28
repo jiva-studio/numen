@@ -32,7 +32,6 @@ interface CatalogRevocation {
 /** A source of plugins that could not be read in full. */
 interface CatalogSourceFailure {
   readonly source: string
-  readonly message: string
 }
 
 /** The entries of every source and the sources that could not be read in full. */

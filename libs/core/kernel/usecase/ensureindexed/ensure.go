@@ -123,7 +123,7 @@ func (u *Ensure) run(ctx context.Context, read IndexVault, v domain.Vault, targe
 	u.runs.Record(v, err)
 
 	if err != nil {
-		pos.Error = err.Error()
+		pos.Error, pos.Cause = "task.indexVault.failed", err
 		u.tasks.AddTask(pos)
 		return
 	}

@@ -173,17 +173,17 @@ func TestAFailedFetchFailsTheTaskAndNotTheCommand(t *testing.T) {
 	s := newFixture(t, sites)
 	path := s.runImport(t, "https://a3.example/video-bg").OpenedPath
 
-	for _, one := range []struct{ command, task, reason string }{
-		{commandCreateText, "text:Mills:" + path, "404 Not Found"},
-		{"link.downloadMedia", "copy:Mills:" + path, "403 Forbidden"},
+	for _, one := range []struct{ command, task string }{
+		{commandCreateText, "text:Mills:" + path},
+		{"link.downloadMedia", "copy:Mills:" + path},
 	} {
 		if _, err := s.commands.RunCommand(t.Context(), command.Request{Command: one.command, Path: path}); err != nil {
 			t.Fatalf("%s answered %v, want the failure on its task alone", one.command, err)
 		}
 		s.queue.WaitForEnd(t, one.task)
 		tasks := s.queue.ListTasks()
-		if last := tasks[len(tasks)-1]; last.ID != one.task || last.FailureReason != one.reason {
-			t.Errorf("after %s the last task is %+v, want %s failed with %q", one.command, last, one.task, one.reason)
+		if last := tasks[len(tasks)-1]; last.ID != one.task || last.FailureReason != "error.notDownloaded" {
+			t.Errorf("after %s the last task is %+v, want %s failed", one.command, last, one.task)
 		}
 	}
 }

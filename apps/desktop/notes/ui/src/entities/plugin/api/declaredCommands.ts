@@ -262,7 +262,7 @@ const readItemList = (
             ...(item.detail ? { detail: item.detail } : {}),
           })),
         }
-      : { ok: false, error: answer.message },
+      : { ok: false, error: getPluginText(request.pluginId, answer.message, {}) },
 })
 
 /**

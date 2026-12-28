@@ -2,6 +2,7 @@ package ensureindexed_test
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -140,7 +141,7 @@ func TestClosingTheWindowEndsTheIndexingOfItsVault(t *testing.T) {
 		closeWindow()
 		synctest.Wait()
 
-		if task, isListed := tasks.get("indexing\tunread"); !isListed || task.Error != context.Canceled.Error() {
+		if task, isListed := tasks.get("indexing\tunread"); !isListed || task.Error != "task.indexVault.failed" || !errors.Is(task.Cause, context.Canceled) {
 			t.Errorf("task %+v listed %v, want the indexing ended by the closed window", task, isListed)
 		}
 	})

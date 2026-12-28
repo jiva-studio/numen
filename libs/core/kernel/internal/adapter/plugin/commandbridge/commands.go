@@ -64,7 +64,7 @@ func (c Commands) RunCommand(
 	case v1.ErrorCode_ERROR_CODE_INVALID:
 		return plugin.CommandResult{}, fmt.Errorf("%w: %s", ErrBadArguments, message)
 	case v1.ErrorCode_ERROR_CODE_UNAVAILABLE:
-		return plugin.CommandResult{}, &plugin.CommandUnavailableError{PluginID: call.PluginID, Message: message}
+		return plugin.CommandResult{}, &plugin.CommandUnavailableError{PluginID: call.PluginID, Message: message, Params: params}
 	case v1.ErrorCode_ERROR_CODE_INTERNAL:
 	default:
 	}

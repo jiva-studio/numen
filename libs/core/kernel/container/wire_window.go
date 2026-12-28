@@ -54,6 +54,7 @@ func (c Config) openWindow(
 	install := newPluginInstall(c, prefs, endpoints, res)
 	versions := getWindowVersions(c, exec, res, startup)
 	settingsDeps, searchDeps, vaultDeps := buildVaultSearch(c, exec, prefs, res, versions)
+	startup.HandleError = settingsDeps.HandleError
 	historyLimits := settingswiring.NewHistoryLimits(settingsDeps, c.HistorySize)
 	searchDeps.PluginReader = getPluginReader(install.Endpoints)
 	searchDeps, vaultDeps = recordHistory(searchDeps, vaultDeps, db, historyLimits)
@@ -63,7 +64,7 @@ func (c Config) openWindow(
 	if closeLicenses != nil {
 		startup.Closers = append(startup.Closers, closeLicenses)
 	}
-	plugins := openWindowPlugins(install, exec, settingsDeps, vaultDeps, db, newSourceBinding(exec, c.SafeMode, install.Endpoints, res))
+	plugins := openWindowPlugins(install, exec, settingsDeps, vaultDeps, db, newSourceBinding(exec, c.SafeMode, install.Endpoints, res, settingsDeps.HandleError))
 	themes := c.openThemes(settingsDeps, plugins.Tasks)
 	pluginServices := servicebridge.Open(exec.Runtime.Starter, exec.Runtime.Resolver, exec.Runtime.Listing)
 	folders := editor.NewPluginDirs(

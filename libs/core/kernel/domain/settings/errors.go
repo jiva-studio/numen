@@ -11,6 +11,13 @@ var ErrNotASetting = errors.New("the settings cannot be read out of that value")
 // ErrWrittenNotAnswered is the error of a write that is persisted and whose answer cannot be made.
 var ErrWrittenNotAnswered = errors.New("the settings are written and cannot be answered")
 
+// The reasons a setting of type file does not accept a path.
+var (
+	ErrPathNotFound    = errors.New("not found")
+	ErrPathNotAFile    = errors.New("not a file")
+	ErrPathNotAccepted = errors.New("wrong type of file")
+)
+
 // NotASettingError is ErrNotASetting with the reason the value is refused. It matches ErrNotASetting and
 // Reason through errors.Is.
 type NotASettingError struct {

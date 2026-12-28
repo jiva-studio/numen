@@ -81,7 +81,7 @@ func (s *Session) resetStatus() {
 		s.diag.tasks.RemoveTask(pass)
 	}
 	if s.embedderError != nil {
-		s.diag.tasks.AddTask(work.Task{ID: work.MakingVectors, Title: "task.makeVectors", Error: s.embedderError.Error()})
+		s.diag.tasks.AddTask(work.Task{ID: work.MakingVectors, Title: "task.makeVectors", Error: "task.makeVectors.failed", Cause: s.embedderError})
 	}
 }
 

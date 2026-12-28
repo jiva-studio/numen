@@ -8,6 +8,9 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/language"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/audio/sound"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/ports"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/transcribe"
 )
@@ -30,7 +33,9 @@ func newTranscribeCommand(transcriber *transcribe.Transcriber) command.Run {
 		}
 		err := transcriber.Start(ctx, "", req.Path)
 		if errors.Is(err, transcribe.ErrCannotStart) {
-			return command.Result{}, fmt.Errorf("%w: %w", command.ErrUnavailable, err)
+			return command.Result{}, &command.FailedError{
+				Message: getRefusalKey(err), Params: nil, Err: fmt.Errorf("%w: %w", command.ErrUnavailable, err),
+			}
 		}
 		if errors.Is(err, transcribe.ErrAlreadyTranscribing) {
 			return command.Result{}, &command.FailedError{
@@ -42,6 +47,18 @@ func newTranscribeCommand(transcriber *transcribe.Transcriber) command.Run {
 		}
 		return command.Result{Message: "command.transcribe", Params: map[string]string{"path": req.Path}, OpenedPath: ""}, nil
 	}
+}
+
+func getRefusalKey(err error) string {
+	switch {
+	case errors.Is(err, language.ErrUnsupported):
+		return "error.unsupportedLanguage"
+	case errors.Is(err, ports.ErrModelMissing):
+		return "error.modelNotDownloaded"
+	case errors.Is(err, sound.ErrUnknownFormat), errors.Is(err, sound.ErrDamaged):
+		return "error.unreadableRecording"
+	}
+	return "error.notTranscribed"
 }
 
 // automaticRuns starts the transcriptions the follower asks for as work the plugin started on its own.

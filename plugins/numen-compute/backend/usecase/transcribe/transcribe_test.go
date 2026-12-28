@@ -118,7 +118,7 @@ func TestASpanTheFormatCannotEncodeFailsTheTaskAndWritesNoTranscript(t *testing.
 
 	s.transcribe(t, lecture)
 
-	s.checkFailure(t, lecture, "the span cannot be encoded")
+	s.checkFailure(t, lecture, "error.notTranscribed")
 	if names := s.space.Folder.ListNames(); len(names) != 0 {
 		t.Errorf("the folder holds %q, want no transcript", names)
 	}
@@ -142,7 +142,7 @@ func TestATranscriptionReturnsTheErrorOfEachCallOfTheHost(t *testing.T) {
 
 			s.transcribe(t, lecture)
 
-			s.checkFailure(t, lecture, tc.want)
+			s.checkFailure(t, lecture, "error.notTranscribed")
 			s.checkReports(t, "transcribe "+lecture+": "+tc.want)
 			if sent := len(s.server.listRequests()); sent != tc.sent {
 				t.Errorf("the server got %d recordings, want %d", sent, tc.sent)
@@ -185,7 +185,7 @@ func TestAFailedSignInFailsTheTask(t *testing.T) {
 
 			s.transcribe(t, lecture)
 
-			s.checkFailure(t, lecture, signedOut.Error())
+			s.checkFailure(t, lecture, "error.notTranscribed")
 			if sent := len(s.server.listRequests()); sent != tc.sent {
 				t.Errorf("the server got %d recordings, want %d", sent, tc.sent)
 			}

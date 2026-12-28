@@ -31,8 +31,9 @@ type Document interface {
 	GetVersion() *int
 	GetAppearance() *Appearance
 
-	// AddNotice records one line about the file's contents: the key of a sentence of the core and its values.
-	AddNotice(text string, params map[string]string)
+	// AddNotice records one line about the file's contents: the key of a sentence of the core, its values and the
+	// technical error behind it.
+	AddNotice(text string, params map[string]string, cause error)
 }
 
 // Titles is whether a note's title and its filename are kept in sync.
@@ -126,7 +127,7 @@ func (f *Files) createDefaults(path string, into Document) error {
 	case errors.Is(err, errWrittenMeanwhile):
 		appearance.InterfaceScale = was
 	case err != nil && !isUnwritable(err):
-		into.AddNotice("settings.defaultsNotSaved", map[string]string{paramPath: path, paramReason: err.Error()})
+		into.AddNotice("settings.defaultsNotSaved", map[string]string{paramPath: path}, err)
 	}
 	return err
 }

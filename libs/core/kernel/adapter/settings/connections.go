@@ -37,13 +37,13 @@ func (f *File) readConnections(raw json.RawMessage) {
 	}
 	var entries []json.RawMessage
 	if err := json.Unmarshal(raw, &entries); err != nil {
-		f.AddNotice("settings.connectionsNotList", nil)
+		f.AddNotice("settings.connectionsNotList", nil, nil)
 		return
 	}
 	for index, one := range entries {
 		var entry connectionEntry
 		if err := json.Unmarshal(one, &entry); err != nil {
-			f.AddNotice("settings.connectionIgnored", map[string]string{"index": strconv.Itoa(index)})
+			f.AddNotice("settings.connectionIgnored", map[string]string{"index": strconv.Itoa(index)}, nil)
 			continue
 		}
 		f.Connections = append(f.Connections, newConnection(entry))
@@ -79,7 +79,7 @@ func newConnectionEntries(connections []connection.Connection) []connectionEntry
 func (f *File) dropInvalidConnections() {
 	kept, rejections := connection.FilterValid(f.Connections)
 	for _, one := range rejections {
-		f.AddNotice(one.Reason, map[string]string{"id": one.ID})
+		f.AddNotice(one.Reason, map[string]string{"id": one.ID}, nil)
 	}
 	f.Connections = kept
 }
