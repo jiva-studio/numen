@@ -232,6 +232,25 @@ func TestWarn_OffersToEnableNumenAccountWithTheWarning(t *testing.T) {
 	}
 }
 
+func TestWarn_NamesTheEndOfTheWritesInAWarningOfTheGrace(t *testing.T) {
+	remote := server{state: accountprotocol.Subscription{
+		Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_GRACE, WritesEnd: time.Date(2026, time.November, 27, 12, 0, 0, 0, time.UTC),
+	}}
+	reports := &recordingHealth{}
+
+	if err := newWarn(remote, reports).Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(reports.items) != 1 {
+		t.Fatalf("items = %+v, want the warning", reports.items)
+	}
+	item := reports.items[0]
+	if item.Severity != health.Warning || item.Text != "Subscription ended: changes are sent until 27 Nov 2026" {
+		t.Errorf("item = %+v, want a warning with the day the writes end", item)
+	}
+}
+
 func TestWarn_ClearsTheWarningOnlyForAnActiveSubscriptionOrADeviceWithoutAnAccount(t *testing.T) {
 	phase := func(phase accountv1.SubscriptionPhase) server {
 		return server{state: accountprotocol.Subscription{Phase: phase}}
