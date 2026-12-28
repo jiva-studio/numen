@@ -226,7 +226,11 @@ describe('a note that is no longer there', () => {
     })
     expect(next.tab.editorText).toBe('one')
     expect(isUnsavedTab(next.tab)).toBe(false)
-    expect(next.effects).toEqual([{ kind: 'cancelTimer' }, { kind: 'replace', body: 'one' }])
+    expect(next.effects).toEqual([
+      { kind: 'cancelTimer' },
+      { kind: 'replace', body: 'one' },
+      { kind: 'read', path: 'Note.md', generation: next.tab.reading },
+    ])
   })
 
   it('is made again at the name it had when the person says to keep it', () => {

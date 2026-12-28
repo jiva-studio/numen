@@ -125,7 +125,7 @@ describe('MarkdownNoteEditor error banner', () => {
 })
 
 describe('MarkdownNoteEditor over a note with unsaved text', () => {
-  it('shows the button for the disk version beside the reason of a failed save', async () => {
+  it('shows "Use disk version" in the strip after a failed save', async () => {
     const hasUnsavedText = ref(true)
     const takeFile = vi.fn()
     const errorMessage = ref('vault unreachable, note not saved')
