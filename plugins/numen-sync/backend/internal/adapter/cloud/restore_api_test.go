@@ -27,7 +27,6 @@ func (p memoryPins) WritePin(_ context.Context, name string, value []byte) error
 	return nil
 }
 
-// newTestRestoreAPI returns the client of a server that serves an epoch key signed by the root key.
 func newTestRestoreAPI(t *testing.T, root ed25519.PrivateKey, trusted ed25519.PublicKey, pins memoryPins) (api *RestoreAPI, address string) {
 	t.Helper()
 	now := time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)
