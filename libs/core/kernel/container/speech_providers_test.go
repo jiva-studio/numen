@@ -91,6 +91,9 @@ func TestTheProviderInForceIsTheChosenOneOrTheDefaultOfTheApplication(t *testing
 		"a plugin that is not installed":        {kitePlugin, `{"app":{"speech":{"provider":"org.example.gone"}}}`, kitePlugin},
 		"a plugin that recognizes no speech":    {kitePlugin, `{"app":{"speech":{"provider":"` + rowsPlugin + `"}}}`, kitePlugin},
 		"no choice and no default":              {"", `{}`, ""},
+		"no choice, and the default is gone":     {"org.example.gone", `{}`, ibisPlugin},
+		"a choice, and the default is gone":      {"org.example.gone", `{"app":{"speech":{"provider":"` + kitePlugin + `"}}}`, kitePlugin},
+		"a plugin and the default are gone":      {"org.example.gone", `{"app":{"speech":{"provider":"org.example.far"}}}`, ibisPlugin},
 		"a plugin that is gone, and no default": {"", `{"app":{"speech":{"provider":"org.example.gone"}}}`, ""},
 	} {
 		t.Run(name, func(t *testing.T) {

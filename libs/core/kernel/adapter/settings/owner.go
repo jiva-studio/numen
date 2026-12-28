@@ -114,7 +114,14 @@ func (f *File) dropInvalidApp(declared settingsdomain.Declarations, registries s
 	for _, one := range f.getDeclaration().manifest.Settings {
 		path := settingsdomain.GetAppPath(one.Key)
 		value, found := NewValues(f).GetValue(path...)
-		if !found || value == one.Default {
+		if !found {
+			continue
+		}
+		fallback := getFallback(one, registries)
+		if value == one.Default {
+			if fallback != one.Default {
+				f.Sections.reset(one.Key, fallback)
+			}
 			continue
 		}
 		if err := settingsdomain.CheckValue(declared, registries, path, value); err != nil {
@@ -123,9 +130,25 @@ func (f *File) dropInvalidApp(declared settingsdomain.Declarations, registries s
 				f.AddNotice(fmt.Sprintf("numen.json: %v; the value is ignored", err))
 				continue
 			}
-			f.AddNotice(fmt.Sprintf("numen.json: %v; the default %v applies", err, one.Default))
+			if fallback != one.Default {
+				f.Sections.reset(one.Key, fallback)
+			}
+			f.AddNotice(fmt.Sprintf("numen.json: %v; the default %v applies", err, fallback))
 		}
 	}
+}
+
+// getFallback returns the default of the setting, or the first option where the default is no option of its registry.
+func getFallback(declared manifest.Setting, registries settingsdomain.Registries) any {
+	fallback, isText := declared.Default.(string)
+	if !isText || declared.OptionsFrom == "" || registries == nil {
+		return declared.Default
+	}
+	options, _ := registries(declared.OptionsFrom)
+	if len(options) == 0 || slices.Contains(options, fallback) {
+		return declared.Default
+	}
+	return options[0]
 }
 
 func (f *File) resetApp(declared manifest.Setting) {
