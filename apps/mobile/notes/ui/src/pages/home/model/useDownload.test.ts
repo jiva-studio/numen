@@ -50,7 +50,7 @@ describe('useDownload', () => {
 
     expect(await downloads.download('Books/Guide.pdf')).toBe(false)
     expect(failures).toStrictEqual([
-      { title: 'Guide.pdf not downloaded', reason: 'Service unavailable' },
+      { title: 'Guide.pdf not downloaded', reason: 'Could not reach the sync server' },
     ])
   })
 
@@ -89,7 +89,7 @@ describe('useDownload', () => {
     expect(failures).toStrictEqual([
       {
         title: 'Download of Guide.pdf not removed',
-        reason: 'Service unavailable',
+        reason: 'The file has changes that are not sent',
       },
     ])
   })

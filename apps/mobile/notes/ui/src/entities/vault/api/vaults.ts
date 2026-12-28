@@ -53,7 +53,9 @@ export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
   const vaultsFolder = `${dir.replace(/\/+$/, '')}/vaults`
   async function suggestPath(name: string): Promise<Result<string, string>> {
     const suggested = await clients.remoteVaults.suggestVaultPath(name, vaultsFolder)
-    return suggested.ok ? asValue(suggested.value.path) : asFailure(formatRemoteFailure(suggested.error))
+    return suggested.ok
+      ? asValue(suggested.value.path)
+      : asFailure(formatRemoteFailure(suggested.error))
   }
 
   return {

@@ -1,5 +1,6 @@
 import { Code, ConnectError } from '@connectrpc/connect'
 import { asFailure, asValue, type Result } from '@numen/result'
+import { NOTE_ERROR_CODE } from '@numen/core-client'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatCallClause, formatCodeClause, logFailure } from '@/shared/api/errors'
 import { NumenCore, NO_APP, type NumenCorePlugin } from '@/shared/api/numenCore'
@@ -7,12 +8,14 @@ import { t } from '@/shared/lib/t'
 import { createFindSources, createFindText } from './search'
 import { compareVaultFiles, createVaultFile, type FileApi, type VaultFile } from '../lib/file'
 
+/** UNAVAILABLE stands for every refusal of the provider, so its reason is shown. */
 async function changeDownload(
   call: () => Promise<{ readonly error: number; readonly detail: string }>,
 ): Promise<Result<null>> {
   try {
     const { error, detail } = await call()
     if (!error) return asValue(null)
+    if (error === NOTE_ERROR_CODE.UNAVAILABLE && detail) return asFailure(detail)
     logFailure(detail)
     return asFailure(formatCodeClause(error))
   } catch (why) {

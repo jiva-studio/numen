@@ -138,7 +138,11 @@ describe('createRemoteVaultClient', () => {
 
     expect(result).toEqual({
       ok: false,
-      error: { error: 'invalidPath', message: '/docs/Notes is not empty', code: ProtoErrorCode.INVALID },
+      error: {
+        error: 'invalidPath',
+        message: '/docs/Notes is not empty',
+        code: ProtoErrorCode.INVALID,
+      },
     })
   })
 

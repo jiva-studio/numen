@@ -205,7 +205,7 @@
   "setting.history.maxNoteSize.description": "Наибольший размер в мегабайтах заметки, версии которой сохраняются",
   "setting.speech.provider": "Распознавание речи",
   "setting.speech.provider.description": "Превращает диктовку и записи в текст.",
-  "setting.speech.provider.details": "Превращает диктовку и записи в текст. Когда выбранный вариант не может, это делает другой.",
+  "setting.speech.provider.details": "Превращает диктовку и записи в текст. Если выбранный вариант не справится, это сделает другой.",
   "setting.speech.language": "Язык диктовки",
   "setting.speech.language.description": "Язык, на котором говорят в диктовке и в записях.",
   "group.interface": "Интерфейс",
