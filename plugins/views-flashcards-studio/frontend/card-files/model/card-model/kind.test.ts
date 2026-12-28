@@ -543,6 +543,32 @@ describe('a card model tab closed', () => {
     expect(one.cardModels.getTitle('Animal.md')).toBe('Animal')
   })
 
+  it('stays open with its edits and the error while they cannot be written', async () => {
+    const one = await open({ wrote: 'bodyUnwritable' })
+    one.tab.fields.addField('Weight')
+
+    one.tab.file.close(one.id)
+    await settle()
+
+    expect(one.windowTabs.each(CARD_MODEL)).toHaveLength(1)
+    expect(one.tab.data.note.value).toMatchObject({ state: 'error', error: 'bodyUnwritable' })
+    expect(one.tab.data.errorMessage.value).not.toBe('')
+    expect(one.tab.data.cardModel.value.fields).toContain('Weight')
+  })
+
+  it('writes its edits before the tab closes', async () => {
+    const one = await open()
+    one.tab.fields.addField('Weight')
+
+    one.tab.file.close(one.id)
+    await settle()
+
+    expect(one.written).toStrictEqual([
+      'Animal.md Height, Life span, Weight | **Height:** {{Height}}',
+    ])
+    expect(one.windowTabs.each(CARD_MODEL)).toHaveLength(0)
+  })
+
   it('is read afresh where the file is opened again', async () => {
     const one = await open()
     const was = one.tab.data.cardModel.value.templates[0]?.id

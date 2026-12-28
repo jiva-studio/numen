@@ -61,6 +61,7 @@ export function createBufferWriter(
   async function send(tab: BufferTab): Promise<void> {
     clear(tab.id)
     tab.state = 'saving'
+    tab.hasRefusedClose = false
     tab.generation += 1
     const { path } = tab
     try {

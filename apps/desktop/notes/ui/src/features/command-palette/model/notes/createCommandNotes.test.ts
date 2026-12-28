@@ -119,4 +119,20 @@ describe('the tab to close when a file is removed', () => {
     expect(windowTabs.tabs.getTab(deckId)).toBeNull()
     expect(windowTabs.tabs.getTab(toolId)).not.toBeNull()
   })
+
+  it('is closed where it refuses the first close after a failed write', async () => {
+    const windowTabs = createTestTabs()
+    let hasRefused = false
+    const onClose = () => {
+      const canClose = hasRefused
+      hasRefused = true
+      return canClose
+    }
+    windowTabs.kinds.registerKinds([{ ...deck, events: { onClose } }])
+    const deckId = await windowTabs.tabs.openTabOfKind('deck', FILE)
+
+    createCommandNotes(reached, windowTabs).close(deckId)
+
+    expect(windowTabs.tabs.getTab(deckId)).toBeNull()
+  })
 })

@@ -20,7 +20,7 @@ export interface Notes {
   isAsking(id: string): boolean
   /** Answers once nothing of that note is on its way to the file. */
   flushPending(id: string): Promise<void>
-  /** The tab holding a note releases it. */
+  /** Closes the tab of a removed file, with any text that could not be written to the file. */
   close(id: string): void
   /**
    * Opens a file in the editor matching its type, in its own tab or beside the

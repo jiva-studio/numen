@@ -510,6 +510,119 @@ describe('a file that is removed', () => {
   })
 })
 
+describe('a tab closed with edits', () => {
+  it.each([
+    ['deckTooLarge', 'tooLarge'],
+    ['bodyUnwritable', 'bodyUnwritable'],
+    ['unreachable', 'unreachable'],
+    ['changed', 'changed'],
+  ])('stays with its text after a write failed as %s, until it is written', async (code, error) => {
+    const { file, store, getTab } = await openFile()
+    file.failure = code
+    store.setBody('tab-1', 'my text')
+    await store.flushPending('tab-1')
+
+    expect(await store.close('tab-1')).toBe(false)
+    expect(getTab()).toMatchObject({ state: 'error', error, body: 'my text' })
+
+    file.failure = null
+    store.setBody('tab-1', 'my shorter text')
+    expect(await store.close('tab-1')).toBe(true)
+    expect(file.text).toBe('my shorter text')
+    expect(store.getOpenIds()).toStrictEqual([])
+  })
+
+  it('refuses one close after each failed write', async () => {
+    const { file, store, getTab } = await openFile()
+    file.failure = 'tooLarge'
+    store.setBody('tab-1', 'my text')
+    expect(await store.close('tab-1')).toBe(false)
+
+    store.setBody('tab-1', 'my other text')
+    expect(await store.close('tab-1')).toBe(false)
+    expect(getTab()).toMatchObject({ state: 'error', body: 'my other text' })
+
+    expect(await store.close('tab-1')).toBe(true)
+    expect(store.getOpenIds()).toStrictEqual([])
+    expect(file.text).toBe('initial')
+  })
+
+  it('writes the pending edits before the tab closes', async () => {
+    const { file, store } = await openFile()
+    store.setBody('tab-1', 'my text')
+
+    expect(await store.close('tab-1')).toBe(true)
+
+    expect(file.writes).toStrictEqual([{ body: 'my text', seen: 'v1' }])
+    expect(store.getOpenIds()).toStrictEqual([])
+  })
+
+  it('waits for the running write, and writes the edits made during it', async () => {
+    const { file, store } = await openFile()
+    let answerWrite = (): void => undefined
+    file.answer = new Promise((resolve) => (answerWrite = resolve))
+    store.setBody('tab-1', 'first')
+    const written = store.flushPending('tab-1')
+    const closed = store.close('tab-1')
+    await settle()
+    expect(store.getOpenIds()).toStrictEqual(['tab-1'])
+
+    store.setBody('tab-1', 'second')
+    answerWrite()
+    await written
+
+    expect(await closed).toBe(true)
+    expect(file.text).toBe('second')
+    expect(store.getOpenIds()).toStrictEqual([])
+  })
+
+  it('stays after two closes during a write that fails', async () => {
+    const { store, notes, getTab } = await openFile()
+    let failWrite = (): void => undefined
+    notes.write = () =>
+      new Promise((_resolve, reject) => {
+        failWrite = () => reject(new Error('out of reach'))
+      })
+    store.setBody('tab-1', 'my text')
+
+    const closes = [store.close('tab-1'), store.close('tab-1')]
+    failWrite()
+
+    expect(await Promise.all(closes)).toStrictEqual([false, false])
+    expect(getTab()).toMatchObject({ state: 'error', error: 'unreachable', body: 'my text' })
+  })
+
+  it('closes after an error that no edit can fix', async () => {
+    const { file, store } = await openFile()
+    file.failure = 'notADeck'
+    store.setBody('tab-1', 'my text')
+
+    expect(await store.close('tab-1')).toBe(true)
+  })
+})
+
+describe('a tab closed without edits', () => {
+  it('closes at once and writes nothing', async () => {
+    const { file, store } = await openFile()
+
+    expect(await store.close('tab-1')).toBe(true)
+
+    expect(file.writes).toStrictEqual([])
+    expect(store.getOpenIds()).toStrictEqual([])
+  })
+
+  it('closes when its file could not be read', async () => {
+    const { file, notes } = createFile('initial')
+    file.isReachable = false
+    const store = openNotes(notes)
+    store.open('tab-1', 'Decks.md')
+    await settle()
+    expect(store.getOpenNote('tab-1').error).toBe('unreachable')
+
+    expect(await store.close('tab-1')).toBe(true)
+  })
+})
+
 describe('the writes of one tab', () => {
   it('run one after another, each over the version of the one before', async () => {
     const { file, store, getTab } = await openFile()

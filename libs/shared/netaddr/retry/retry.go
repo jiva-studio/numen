@@ -31,7 +31,16 @@ type Backoff struct {
 // pick returns a duration from 0 to its limit, both included.
 func (b *Backoff) Next(named time.Duration, pick func(limit time.Duration) time.Duration) time.Duration {
 	b.limit = min(max(2*b.limit, b.First), b.Longest)
-	return max(b.limit/2+pick(b.limit-b.limit/2), named)
+	return PickPause(b.limit, named, pick)
+}
+
+// Reset starts the doubling again from First, after a call that succeeded.
+func (b *Backoff) Reset() { b.limit = 0 }
+
+// PickPause returns a pause from the upper half of the limit, never shorter than named, the wait the server named or zero.
+// pick returns a duration from 0 to its limit, both included.
+func PickPause(limit, named time.Duration, pick func(limit time.Duration) time.Duration) time.Duration {
+	return max(limit/2+pick(limit-limit/2), named)
 }
 
 // Loop repeats a call up to Tries times in all, with the pauses of a Backoff from First to Longest between the tries.

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/retry"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/ports"
 )
@@ -106,7 +107,7 @@ func (u *Loop) planNextWait(wait time.Duration, published, adopted error) (delay
 		return publishInterval, publishInterval, false
 	}
 	retryAfter := max(getRetryAfter(published), getRetryAfter(adopted))
-	return max(u.pickWait(wait), retryAfter), min(2*wait, longestRetryWait), retryAfter > 0
+	return retry.PickPause(wait, retryAfter, u.deps.Jitter.Pick), min(2*wait, longestRetryWait), retryAfter > 0
 }
 
 func (u *Loop) countOwnSignIn(published, adopted error, seen uint64) uint64 {
@@ -132,10 +133,6 @@ func waitForSignIn(ctx context.Context, signedIn <-chan struct{}) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-}
-
-func (u *Loop) pickWait(d time.Duration) time.Duration {
-	return d/2 + u.deps.Jitter.Pick(d-d/2)
 }
 
 func getRetryAfter(err error) time.Duration {
