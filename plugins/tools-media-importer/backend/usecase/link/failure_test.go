@@ -9,7 +9,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 )
 
-func TestATaskThatFailsForAKnownReasonHoldsTheKeyOfItsSentence(t *testing.T) {
+func TestAFailedTaskReportsAKeyAndParams(t *testing.T) {
 	boom := errors.New("exit status 1")
 	for name, one := range map[string]struct {
 		err    error

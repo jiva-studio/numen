@@ -279,7 +279,7 @@ func TestAFailureOfTheModelIsShownAsATask(t *testing.T) {
 	}
 }
 
-func TestATaskThatFailsForAKnownReasonHoldsTheKeyOfItsSentence(t *testing.T) {
+func TestAFailedTaskReportsAKeyAndParams(t *testing.T) {
 	const article = "notes/article.url"
 	for name, one := range map[string]struct {
 		path, key string

@@ -105,33 +105,35 @@ func newDeleteCopyCommand(notes *link.Notes, copies *link.MediaCopy) command.Run
 }
 
 func newResult(message, path, openedPath string) command.Result {
-	return command.Result{Message: message, Params: map[string]string{"path": path}, OpenedPath: openedPath}
+	return command.Result{Message: message, Params: newPathParams(path), OpenedPath: openedPath}
+}
+
+func newPathParams(path string) map[string]string {
+	return map[string]string{"path": path}
 }
 
 func newDownloadedResult(path string, size int64) command.Result {
 	if size < megabyte {
-		return command.Result{
-			Message: "command.mediaDownloadedBytes", Params: map[string]string{"path": path, "bytes": strconv.FormatInt(size, 10)}, OpenedPath: "",
-		}
+		result := newResult("command.mediaDownloadedBytes", path, "")
+		result.Params["bytes"] = strconv.FormatInt(size, 10)
+		return result
 	}
-	return command.Result{
-		Message:    "command.mediaDownloadedMegabytes",
-		Params:     map[string]string{"path": path, "megabytes": strconv.FormatInt(size/megabyte, 10)},
-		OpenedPath: "",
-	}
+	result := newResult("command.mediaDownloadedMegabytes", path, "")
+	result.Params["megabytes"] = strconv.FormatInt(size/megabyte, 10)
+	return result
 }
 
 func newCommandError(path string, err error) error {
 	taken, isTaken := errors.AsType[*link.PathTakenError](err)
 	switch {
 	case isTaken:
-		return &command.FailedError{
-			Message: "error.pathTaken", Params: map[string]string{"path": taken.Path, "address": string(taken.Address)}, Err: err,
-		}
+		params := newPathParams(taken.Path)
+		params["address"] = string(taken.Address)
+		return &command.FailedError{Message: "error.pathTaken", Params: params, Err: err}
 	case errors.Is(err, link.ErrNotALink) && errors.Is(err, address.ErrNotAURL):
-		return &command.FailedError{Message: "error.invalidLinkAddress", Params: map[string]string{"path": path}, Err: err}
+		return &command.FailedError{Message: "error.invalidLinkAddress", Params: newPathParams(path), Err: err}
 	case errors.Is(err, link.ErrNotALink):
-		return &command.FailedError{Message: "error.notALinkNote", Params: map[string]string{"path": path}, Err: err}
+		return &command.FailedError{Message: "error.notALinkNote", Params: newPathParams(path), Err: err}
 	case errors.Is(err, address.ErrNotAURL):
 		return &command.FailedError{Message: "error.notAnAddress", Params: nil, Err: err}
 	case errors.Is(err, link.ErrBeingFetched):

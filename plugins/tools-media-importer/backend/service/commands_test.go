@@ -234,7 +234,7 @@ func TestTheSizeOfAStoredCopyIsInBytesBelowOneMegabyte(t *testing.T) {
 	}
 }
 
-func TestACommandThatFailsForAKnownReasonHoldsTheKeyOfItsSentence(t *testing.T) {
+func TestNewCommandErrorReturnsTheKeyAndTheParamsOfAFailure(t *testing.T) {
 	path := map[string]string{"path": "mill.md"}
 	for name, one := range map[string]struct {
 		err    error
