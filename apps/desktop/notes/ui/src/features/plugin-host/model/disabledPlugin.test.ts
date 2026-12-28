@@ -19,7 +19,7 @@ const PLUGIN_ID = 'sample.decks'
 const manifest: Manifest = createMockManifest(PLUGIN_ID, {
   name: 'Decks',
   permissions: ['vault:read'],
-  tabKinds: ['deck'],
+  tabKinds: [{ kind: 'deck', title: 'Deck' }],
 })
 
 const DeckPane = defineComponent({ render: () => h('div', { class: 'deck' }, 'the deck') })

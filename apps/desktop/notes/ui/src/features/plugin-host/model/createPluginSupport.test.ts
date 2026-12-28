@@ -100,7 +100,7 @@ describe('closing the tabs of a plugin', () => {
 const manifest: Manifest = createMockManifest('md.numen.sample.chat', {
   name: 'Chat',
   permissions: ['vault:read'],
-  tabKinds: ['chat'],
+  tabKinds: [{ kind: 'chat', title: 'Chat' }],
 })
 
 const activate = (context: PluginContext) => {
