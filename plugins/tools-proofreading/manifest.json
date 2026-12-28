@@ -3,10 +3,10 @@
   "name": "LLM Proofreading",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Cleans up transcripts and scanned text with a language model",
+  "description": "plugin.description",
   "targets": ["desktop.notes"],
   "contributes": {
-    "textKinds": [{ "kind": "proofreading", "title": "Proofread text" }],
+    "textKinds": [{ "kind": "proofreading", "title": "text.proofreading" }],
     "category": "tools",
     "slots": [
       {
@@ -19,7 +19,7 @@
     "commands": [
       {
         "id": "proofreading.create",
-        "title": "Proofread text",
+        "title": "command.proofreading.create",
         "icon": "spell-check",
         "when": "version.isLive && version.kind != ''"
       }
@@ -27,7 +27,7 @@
     "handlers": [
       {
         "command": "app:file.createText",
-        "title": "Proofread text",
+        "title": "command.proofreading.create",
         "when": "target.versions.exists(v, v.isLive && (v.kind == 'transcript' || v.kind == 'recognition'))"
       }
     ],
@@ -44,23 +44,23 @@
     {
       "key": "proofreadAutomatically",
       "type": "boolean",
-      "title": "Proofread automatically",
-      "description": "Proofread every transcript and recognized text that has none",
+      "title": "setting.proofreadAutomatically",
+      "description": "setting.proofreadAutomatically.description",
       "default": false
     },
     {
       "key": "connections",
       "type": "connections",
-      "title": "Connections",
-      "description": "Services and agents, tried in order until one answers",
+      "title": "setting.connections",
+      "description": "setting.connections.description",
       "operations": ["llm.complete"],
       "max": 5
     },
     {
       "key": "batchSize",
       "type": "number",
-      "title": "Batch size",
-      "description": "Lines per model request",
+      "title": "setting.batchSize",
+      "description": "setting.batchSize.description",
       "default": 40,
       "min": 1,
       "max": 500,
@@ -69,8 +69,8 @@
     {
       "key": "overlap",
       "type": "number",
-      "title": "Overlap",
-      "description": "Lines shared by neighboring batches",
+      "title": "setting.overlap",
+      "description": "setting.overlap.description",
       "default": 4,
       "min": 0,
       "max": 100,
@@ -79,8 +79,8 @@
     {
       "key": "inFlight",
       "type": "number",
-      "title": "In-flight requests",
-      "description": "Parallel model requests per call",
+      "title": "setting.inFlight",
+      "description": "setting.inFlight.description",
       "default": 4,
       "min": 1,
       "max": 32,
@@ -89,8 +89,8 @@
     {
       "key": "maxEditDistance",
       "type": "number",
-      "title": "Max edit distance",
-      "description": "Largest edit distance of a correction from its line",
+      "title": "setting.maxEditDistance",
+      "description": "setting.maxEditDistance.description",
       "default": 0.3,
       "min": 0,
       "max": 1,

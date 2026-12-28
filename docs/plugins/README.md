@@ -165,7 +165,7 @@ The manifest declares identity, activation rules, required permissions, and serv
   "name": "Sample Reader",
   "version": "2026.10.1",
   "protocol": 1,
-  "description": "Custom document viewer plugin for Numen",
+  "description": "plugin.description",
   "capabilities": [],
   "targets": ["desktop.notes"],
   "contributes": {
@@ -179,8 +179,8 @@ The manifest declares identity, activation rules, required permissions, and serv
     {
       "key": "zoomDefault",
       "type": "range",
-      "title": "Default Zoom",
-      "description": "Initial zoom level for documents",
+      "title": "setting.zoomDefault",
+      "description": "setting.zoomDefault.description",
       "default": 100,
       "min": 50,
       "max": 200,
@@ -189,6 +189,18 @@ The manifest declares identity, activation rules, required permissions, and serv
   ]
 }
 ```
+
+The titles, descriptions and details a manifest gives a person are keys: dotted words, with the sentence of each language in the `locales` folder beside the manifest, the same folder that holds the messages of the plugin. A text used in several places has one key. `locales/en.json` of the manifest above:
+
+```json
+{
+  "plugin.description": "Custom document viewer plugin for Numen",
+  "setting.zoomDefault": "Default Zoom",
+  "setting.zoomDefault.description": "Initial zoom level for documents"
+}
+```
+
+A language without a key shows the English sentence, and a text that is not a key is shown unchanged. The name of the plugin, the names of themes and the titles of legal documents are plain text, as are the descriptions of tools and query functions, which agents read.
 
 ### Manifest Fields
 

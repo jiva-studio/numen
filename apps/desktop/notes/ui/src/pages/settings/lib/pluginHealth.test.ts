@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setPluginLocales } from '@numen/plugin-host'
-import { createTranslator, getLanguage, setLanguage } from '@numen/ui'
+import { createTranslator, setLanguage } from '@numen/ui'
 import type { PluginHealthItem } from '@/entities/plugin'
 import { getManagedHealth, getMarkedSettings } from './pluginHealth'
 import { t } from '@/shared/lib/t'
 
 afterEach(() => {
   setLanguage('en')
-  setPluginLocales([], { createTranslator, getLanguage })
+  setPluginLocales([], createTranslator)
 })
 
 describe('getManagedHealth and getMarkedSettings', () => {
@@ -105,7 +105,7 @@ describe('getManagedHealth and getMarkedSettings', () => {
     const english = Object.fromEntries(Object.keys(texts).map((key) => [key, key]))
     setPluginLocales(
       [{ id: 'p1', locales: { en: JSON.stringify(english), ru: JSON.stringify(texts) } }],
-      { createTranslator, getLanguage },
+      createTranslator,
     )
     setLanguage('ru')
 

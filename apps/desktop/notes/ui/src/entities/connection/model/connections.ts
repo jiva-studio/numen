@@ -18,7 +18,6 @@ import type {
 import { t } from '@/shared/lib/t'
 import { describeFailure } from '../lib/describeFailure'
 import {
-  translateConnection,
   translateConnectionType,
   translateOperationTitles,
 } from './translatedConnections'
@@ -67,7 +66,7 @@ export function createConnectionStore(api: ConnectionApi, notify: MessageWriter)
     })
 
   return {
-    connections: computed(() => connections.value.map(translateConnection)),
+    connections,
     types: computed(() => types.value.map(translateConnectionType)),
     operationTitles: computed(() => translateOperationTitles(operationTitles.value, types.value)),
     load,

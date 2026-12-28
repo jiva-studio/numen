@@ -1,0 +1,16 @@
+{
+  "plugin.description": "Anthropic Claude Code assistant for chat and note editing",
+  "connection.claudeCode": "Claude Code",
+  "connection.parallelRequests": "Parallel requests",
+  "connection.model": "Model",
+  "connection.reasoning": "Reasoning",
+  "operation.acp.task": "run agent tasks",
+  "setting.executablePath": "Executable Path",
+  "setting.executablePath.description": "Path to the Claude Code CLI; empty finds it automatically",
+  "setting.readsHooksAndSkills": "Hooks & skills",
+  "setting.readsHooksAndSkills.description": "Use your own Claude Code hooks, skills and CLAUDE.md",
+  "setting.readsHooksAndSkills.details": "Lets Claude Code read the hooks, skills, standing instructions in CLAUDE.md and plugins configured for this person. Off by default. A hook is a shell command Claude Code runs itself. What a vault contains is never read.",
+  "setting.requestTimeout": "Request timeout",
+  "setting.requestTimeout.description": "Seconds to wait for the program; empty waits 120",
+  "setting.requestTimeout.details": "Seconds to wait for the program to answer a request from a connection. Without a value, a request waits 120 seconds."
+}

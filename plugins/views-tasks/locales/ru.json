@@ -12,6 +12,5 @@
   "task.cancelling": "Отменяется",
   "task.retry": "Повторить задачу",
   "task.dismiss": "Скрыть",
-  "manifest.description": "Фоновые задачи окна в строке заголовка",
-  "manifest.slots.titleBar.status.status.title": "Фоновые задачи"
+  "plugin.description": "Фоновые задачи окна в строке заголовка"
 }

@@ -395,6 +395,7 @@ export const collectExternal = async (source, context) => {
   const { manifest, warnings } = parseManifest(
     manifestBytes.toString('utf8'),
     `${source.repo}@${ref}/manifest.json`,
+    readJsonFile(await github.getFile(source.repo, ref, 'locales/en.json')) ?? {},
   )
   const json = toManifestJson(manifest)
   if (json.id !== source.id) {

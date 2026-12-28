@@ -1,22 +1,22 @@
 {
   "settingGroups": [
-    { "id": "interface", "title": "Interface" },
-    { "id": "general", "title": "General" },
-    { "id": "font", "title": "Font" },
-    { "id": "display", "title": "Display" },
-    { "id": "reranking", "title": "Reranking limits" },
-    { "id": "results", "title": "Results" },
-    { "id": "limits", "title": "Query limits" },
-    { "id": "performance", "title": "Performance" },
-    { "id": "history", "title": "History" }
+    { "id": "interface", "title": "group.interface" },
+    { "id": "general", "title": "group.general" },
+    { "id": "font", "title": "group.font" },
+    { "id": "display", "title": "group.display" },
+    { "id": "reranking", "title": "group.reranking" },
+    { "id": "results", "title": "group.results" },
+    { "id": "limits", "title": "group.limits" },
+    { "id": "performance", "title": "group.performance" },
+    { "id": "history", "title": "group.history" }
   ],
   "settings": [
     {
       "key": "appearance.theme",
       "type": "enum",
-      "title": "Theme",
+      "title": "setting.appearance.theme",
       "group": "interface",
-      "description": "The stylesheet the window is drawn with.",
+      "description": "setting.appearance.theme.description",
       "default": "preset:numen",
       "optionsFrom": "themes",
       "preview": true,
@@ -26,15 +26,15 @@
     {
       "key": "appearance.mode",
       "type": "enum",
-      "title": "Light or dark",
+      "title": "setting.appearance.mode",
       "group": "interface",
-      "description": "Which half of a color pair the theme is read as",
-      "details": "Which half of a color pair the theme is read as. A theme that declares light and dark itself leaves this nothing to choose.",
+      "description": "setting.appearance.mode.description",
+      "details": "setting.appearance.mode.details",
       "default": "system",
       "options": [
-        { "value": "system", "title": "System" },
-        { "value": "light", "title": "Light" },
-        { "value": "dark", "title": "Dark" }
+        { "value": "system", "title": "setting.system" },
+        { "value": "light", "title": "setting.appearance.mode.light" },
+        { "value": "dark", "title": "setting.appearance.mode.dark" }
       ],
       "preview": true,
       "palette": true,
@@ -43,14 +43,14 @@
     {
       "key": "appearance.language",
       "type": "enum",
-      "title": "Language",
+      "title": "setting.appearance.language",
       "group": "interface",
-      "description": "The language the application is shown in.",
+      "description": "setting.appearance.language.description",
       "default": "system",
       "options": [
-        { "value": "system", "title": "System" },
-        { "value": "en", "title": "English" },
-        { "value": "ru", "title": "Русский" }
+        { "value": "system", "title": "setting.system" },
+        { "value": "en", "title": "setting.appearance.language.en" },
+        { "value": "ru", "title": "setting.appearance.language.ru" }
       ],
       "preview": true,
       "palette": true,
@@ -59,9 +59,9 @@
     {
       "key": "appearance.interfaceScale",
       "type": "range",
-      "title": "Interface size",
+      "title": "setting.appearance.interfaceScale",
       "group": "interface",
-      "description": "Scale of controls and interface text. 1 is the default.",
+      "description": "setting.appearance.interfaceScale.description",
       "default": 1,
       "min": 0.8,
       "max": 2,
@@ -73,9 +73,9 @@
     {
       "key": "appearance.textScale",
       "type": "range",
-      "title": "Reading size",
+      "title": "setting.appearance.textScale",
       "group": "interface",
-      "description": "Scale of book and document text. 1 is the default.",
+      "description": "setting.appearance.textScale.description",
       "default": 1,
       "min": 0.8,
       "max": 1.75,
@@ -88,8 +88,8 @@
       "key": "editor.fontSize",
       "group": "font",
       "type": "range",
-      "title": "Font size",
-      "description": "Size of editor text in px, whatever the interface size.",
+      "title": "setting.editor.fontSize",
+      "description": "setting.editor.fontSize.description",
       "default": 14,
       "min": 10,
       "max": 32,
@@ -101,8 +101,8 @@
       "key": "editor.lineHeight",
       "group": "font",
       "type": "range",
-      "title": "Line height",
-      "description": "Height of a line of editor text as a multiple of the font size.",
+      "title": "setting.editor.lineHeight",
+      "description": "setting.editor.lineHeight.description",
       "default": 1.6,
       "min": 1.2,
       "max": 2.4,
@@ -114,14 +114,14 @@
       "key": "editor.fontFamily",
       "group": "font",
       "type": "string",
-      "title": "Font family",
-      "description": "Choose a preset or enter an installed font family.",
+      "title": "setting.editor.fontFamily",
+      "description": "setting.editor.fontFamily.description",
       "default": "",
       "options": [
-        { "value": "", "title": "As in the theme" },
-        { "value": "sans", "title": "Sans" },
-        { "value": "serif", "title": "Serif" },
-        { "value": "mono", "title": "Mono" }
+        { "value": "", "title": "setting.editor.fontFamily.theme" },
+        { "value": "sans", "title": "setting.editor.fontFamily.sans" },
+        { "value": "serif", "title": "setting.editor.fontFamily.serif" },
+        { "value": "mono", "title": "setting.editor.fontFamily.mono" }
       ],
       "palette": true,
       "icon": "case-sensitive"
@@ -130,8 +130,8 @@
       "key": "editor.lineNumbers",
       "group": "display",
       "type": "boolean",
-      "title": "Line numbers",
-      "description": "Number the lines in editors.",
+      "title": "setting.editor.lineNumbers",
+      "description": "setting.editor.lineNumbers.description",
       "default": false,
       "palette": true,
       "icon": "list-ordered"
@@ -140,8 +140,8 @@
       "key": "editor.highlightActiveLine",
       "group": "display",
       "type": "boolean",
-      "title": "Highlight active line",
-      "description": "Highlight the line containing the caret.",
+      "title": "setting.editor.highlightActiveLine",
+      "description": "setting.editor.highlightActiveLine.description",
       "default": false,
       "palette": true,
       "icon": "highlighter"
@@ -150,8 +150,8 @@
       "key": "editor.softWrap",
       "group": "display",
       "type": "boolean",
-      "title": "Soft wrap",
-      "description": "Wrap long lines in editors instead of scrolling sideways.",
+      "title": "setting.editor.softWrap",
+      "description": "setting.editor.softWrap.description",
       "default": true,
       "palette": true,
       "icon": "text-wrap"
@@ -159,9 +159,9 @@
     {
       "key": "naming.syncTitleAndFilename",
       "type": "boolean",
-      "title": "Sync title and filename",
+      "title": "setting.naming.syncTitleAndFilename",
       "group": "general",
-      "description": "Renaming one also renames the other.",
+      "description": "setting.naming.syncTitleAndFilename.description",
       "default": true,
       "palette": true,
       "icon": "refresh-cw"
@@ -170,36 +170,36 @@
       "key": "performance.profile",
       "group": "performance",
       "type": "enum",
-      "title": "Performance profile",
-      "description": "How much of the hardware indexing and models may use.",
+      "title": "setting.performance.profile",
+      "description": "setting.performance.profile.description",
       "default": "balanced",
       "palette": true,
       "icon": "gauge",
       "options": [
         {
           "value": "eco",
-          "title": "Eco",
-          "detail": "One thread and a quarter of the memory, at the lowest priority."
+          "title": "setting.performance.profile.eco",
+          "detail": "setting.performance.profile.eco.detail"
         },
         {
           "value": "low",
-          "title": "Low",
-          "detail": "A quarter of the performance cores and a quarter of the memory."
+          "title": "setting.performance.profile.low",
+          "detail": "setting.performance.profile.low.detail"
         },
         {
           "value": "balanced",
-          "title": "Balanced",
-          "detail": "Half of the performance cores and half of the memory."
+          "title": "setting.performance.profile.balanced",
+          "detail": "setting.performance.profile.balanced.detail"
         },
         {
           "value": "high",
-          "title": "High",
-          "detail": "Three quarters of the performance cores and of the memory."
+          "title": "setting.performance.profile.high",
+          "detail": "setting.performance.profile.high.detail"
         },
         {
           "value": "maximum",
-          "title": "Maximum",
-          "detail": "All performance cores and 90% of the memory."
+          "title": "setting.performance.profile.maximum",
+          "detail": "setting.performance.profile.maximum.detail"
         }
       ]
     },
@@ -207,36 +207,36 @@
       "key": "compute.device",
       "group": "performance",
       "type": "enum",
-      "title": "Hardware for local computation",
+      "title": "setting.compute.device",
       "icon": "cpu",
-      "description": "Hardware used for local computation.",
-      "details": "Auto keeps the default of each feature. An open session keeps its hardware until it closes.",
+      "description": "setting.compute.device.description",
+      "details": "setting.compute.device.details",
       "default": "auto",
       "palette": true,
       "options": [
         {
           "value": "auto",
-          "title": "Auto"
+          "title": "setting.compute.device.auto"
         },
         {
           "value": "cpu",
-          "title": "CPU"
+          "title": "setting.compute.device.cpu"
         },
         {
           "value": "coreml",
-          "title": "Core ML"
+          "title": "setting.compute.device.coreml"
         },
         {
           "value": "cuda",
-          "title": "CUDA"
+          "title": "setting.compute.device.cuda"
         },
         {
           "value": "directml",
-          "title": "DirectML"
+          "title": "setting.compute.device.directml"
         },
         {
           "value": "rocm",
-          "title": "ROCm"
+          "title": "setting.compute.device.rocm"
         }
       ]
     },
@@ -244,9 +244,9 @@
       "key": "performance.disableDmabufRenderer",
       "group": "performance",
       "type": "boolean",
-      "title": "Disable GPU buffer sharing",
-      "description": "Applies after a restart.",
-      "details": "On Linux the webview can pass finished frames to the screen through GPU buffers (DMABUF, the fastest way) or through ordinary memory. With this on, ordinary memory is used, which avoids drawing faults some graphics drivers and webview versions show, such as flicker, stale frames and vanishing elements, at the cost of a little more processor time on large repaints. Off by default: the launch rule nvidia-dmabuf-renderer already uses ordinary memory where the NVIDIA driver is loaded. Applies after a restart; has effect on Linux only.",
+      "title": "setting.performance.disableDmabufRenderer",
+      "description": "setting.performance.disableDmabufRenderer.description",
+      "details": "setting.performance.disableDmabufRenderer.details",
       "default": false,
       "icon": "monitor",
       "when": { "setting": "app.platform", "is": ["linux"] }
@@ -255,9 +255,9 @@
       "key": "search.reranking",
       "group": "reranking",
       "type": "connections",
-      "title": "Reranking",
-      "description": "Services that order the results of a query, tried in order",
-      "details": "Services that order the results of a query with a rerank stage by relevance, tried in order until one answers. Until the list is changed, it holds the rerankers detected on this machine; an emptied list uses none.",
+      "title": "setting.search.reranking",
+      "description": "setting.search.reranking.description",
+      "details": "setting.search.reranking.details",
       "operations": ["llm.rerank"],
       "max": 5
     },
@@ -265,8 +265,8 @@
       "key": "search.rerankWindow",
       "group": "reranking",
       "type": "number",
-      "title": "Rerank window",
-      "description": "Documents a rerank stage orders when the query names no window",
+      "title": "setting.search.rerankWindow",
+      "description": "setting.search.rerankWindow.description",
       "default": 60,
       "min": 1,
       "max": 500,
@@ -276,8 +276,8 @@
       "key": "search.maxReranked",
       "group": "reranking",
       "type": "number",
-      "title": "Most reranked passages",
-      "description": "Most passages one rerank stage sends to the reranking service",
+      "title": "setting.search.maxReranked",
+      "description": "setting.search.maxReranked.description",
       "default": 300,
       "min": 1,
       "max": 2000,
@@ -287,8 +287,8 @@
       "key": "search.maxRerankedBytes",
       "group": "reranking",
       "type": "number",
-      "title": "Longest reranked text",
-      "description": "Most bytes of one passage sent to the reranking service",
+      "title": "setting.search.maxRerankedBytes",
+      "description": "setting.search.maxRerankedBytes.description",
       "default": 4096,
       "min": 256,
       "max": 32768,
@@ -298,8 +298,8 @@
       "key": "search.defaultLimit",
       "group": "results",
       "type": "number",
-      "title": "Default results",
-      "description": "Results a query returns when it names no limit",
+      "title": "setting.search.defaultLimit",
+      "description": "setting.search.defaultLimit.description",
       "default": 20,
       "min": 1,
       "max": 100,
@@ -309,8 +309,8 @@
       "key": "search.maxLimit",
       "group": "results",
       "type": "number",
-      "title": "Most results",
-      "description": "Most results one query returns",
+      "title": "setting.search.maxLimit",
+      "description": "setting.search.maxLimit.description",
       "default": 100,
       "min": 1,
       "max": 1000,
@@ -320,8 +320,8 @@
       "key": "search.candidatesPerCondition",
       "group": "limits",
       "type": "number",
-      "title": "Passages per condition",
-      "description": "Passages the index returns for each meaning and words condition",
+      "title": "setting.search.candidatesPerCondition",
+      "description": "setting.search.candidatesPerCondition.description",
       "default": 300,
       "min": 1,
       "max": 5000,
@@ -331,8 +331,8 @@
       "key": "search.maxCandidates",
       "group": "limits",
       "type": "number",
-      "title": "Most passages scored",
-      "description": "Most passages the query is applied to",
+      "title": "setting.search.maxCandidates",
+      "description": "setting.search.maxCandidates.description",
       "default": 1000,
       "min": 1,
       "max": 10000,
@@ -342,8 +342,8 @@
       "key": "search.maxPathPrefixes",
       "group": "limits",
       "type": "number",
-      "title": "Most folders",
-      "description": "Most path.startsWith conditions one query joins",
+      "title": "setting.search.maxPathPrefixes",
+      "description": "setting.search.maxPathPrefixes.description",
       "default": 8,
       "min": 1,
       "max": 64,
@@ -353,8 +353,8 @@
       "key": "search.mergeGapBytes",
       "group": "limits",
       "type": "number",
-      "title": "Merge gap",
-      "description": "Largest gap in bytes between passages of one file that join",
+      "title": "setting.search.mergeGapBytes",
+      "description": "setting.search.mergeGapBytes.description",
       "default": 200,
       "min": 0,
       "max": 4096,
@@ -363,54 +363,54 @@
     {
       "key": "logging.level",
       "type": "enum",
-      "title": "Log level",
+      "title": "setting.logging.level",
       "group": "general",
-      "description": "Which entries are written to the application log.",
+      "description": "setting.logging.level.description",
       "default": "info",
       "options": [
-        { "value": "error", "title": "Error" },
-        { "value": "warning", "title": "Warning" },
-        { "value": "info", "title": "Info" },
-        { "value": "debug", "title": "Debug" }
+        { "value": "error", "title": "setting.logging.level.error" },
+        { "value": "warning", "title": "setting.logging.level.warning" },
+        { "value": "info", "title": "setting.logging.level.info" },
+        { "value": "debug", "title": "setting.logging.level.debug" }
       ]
     },
     {
       "key": "launch.rules",
       "type": "launchRules",
-      "title": "Launch rules",
+      "title": "setting.launch.rules",
       "group": "performance",
-      "description": "Environment variables set at start when conditions hold.",
-      "details": "Each rule has an id, a description, the conditions under when that must all hold, and the variables under set. A condition is one of { \"os\": \"linux\" }, { \"env\": \"NAME\" } (the variable is set), { \"file\": \"/path\", \"equals\": \"text\" }, { \"userNamespaces\": false } (unprivileged user namespaces can or cannot be made) and { \"gpuDriver\": \"nvidia\" } (the kernel has that driver loaded). A rule with the id of a built-in rule replaces it, and { \"id\": \"...\", \"enabled\": false } turns it off. A variable already set in the environment is never changed. A change applies after a restart."
+      "description": "setting.launch.rules.description",
+      "details": "setting.launch.rules.details"
     },
     {
       "key": "vaults.folder",
       "type": "string",
-      "title": "Folder for new vaults",
+      "title": "setting.vaults.folder",
       "group": "general",
-      "description": "Where new vaults get their folders; empty means Documents.",
-      "details": "A vault opened from the cloud gets a folder in it, named after the vault. Empty means the Documents folder of the system: the folder Documents in your home folder on macOS, the folder the system names for documents on Linux and the Documents known folder on Windows.",
+      "description": "setting.vaults.folder.description",
+      "details": "setting.vaults.folder.details",
       "default": ""
     },
     {
       "key": "keys.credentialsFile",
       "type": "enum",
-      "title": "Key storage",
+      "title": "setting.keys.credentialsFile",
       "group": "general",
-      "description": "Where keys are kept on a computer without a system keychain.",
-      "details": "Without a reachable system keychain Numen keeps the keys in a file in its settings folder. Not chosen means Numen has not asked yet and will not store a key. Passphrase encrypts the file and asks for the passphrase at each start. Plain file leaves the keys readable by anyone who can read your files..",
+      "description": "setting.keys.credentialsFile.description",
+      "details": "setting.keys.credentialsFile.details",
       "default": "unset",
       "options": [
-        { "value": "unset", "title": "Not chosen" },
-        { "value": "passphrase", "title": "Passphrase" },
-        { "value": "plaintext", "title": "Plain file" }
+        { "value": "unset", "title": "setting.keys.credentialsFile.unset" },
+        { "value": "passphrase", "title": "setting.keys.credentialsFile.passphrase" },
+        { "value": "plaintext", "title": "setting.keys.credentialsFile.plaintext" }
       ]
     },
     {
       "key": "search.maxQueryBytes",
       "group": "limits",
       "type": "number",
-      "title": "Longest query",
-      "description": "Most bytes of the text of one query",
+      "title": "setting.search.maxQueryBytes",
+      "description": "setting.search.maxQueryBytes.description",
       "default": 16384,
       "min": 256,
       "max": 65536,
@@ -420,8 +420,8 @@
       "key": "history.size",
       "group": "history",
       "type": "number",
-      "title": "Space for versions",
-      "description": "Most megabytes the kept versions of notes take",
+      "title": "setting.history.size",
+      "description": "setting.history.size.description",
       "default": 500,
       "min": 10,
       "max": 100000,
@@ -431,8 +431,8 @@
       "key": "history.days",
       "group": "history",
       "type": "number",
-      "title": "Days kept",
-      "description": "Days a change stays in the history, 0 for no limit",
+      "title": "setting.history.days",
+      "description": "setting.history.days.description",
       "default": 0,
       "min": 0,
       "max": 3650,
@@ -442,8 +442,8 @@
       "key": "history.mergeSeconds",
       "group": "history",
       "type": "number",
-      "title": "Merge window",
-      "description": "Seconds within which saves of one note make one version",
+      "title": "setting.history.mergeSeconds",
+      "description": "setting.history.mergeSeconds.description",
       "default": 10,
       "min": 0,
       "max": 3600,
@@ -453,8 +453,8 @@
       "key": "history.maxNoteSize",
       "group": "history",
       "type": "number",
-      "title": "Largest note kept",
-      "description": "Most megabytes of a note whose versions are kept",
+      "title": "setting.history.maxNoteSize",
+      "description": "setting.history.maxNoteSize.description",
       "default": 1,
       "min": 1,
       "max": 100,

@@ -1,6 +1,8 @@
 package plugin
 
-// Parts is what one plugin has and whether the host runs it.
+import "github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+
+// Parts is what one plugin has and whether the host runs it. TextKinds holds the English titles by kind.
 type Parts struct {
 	HasBackend          bool
 	HasFrontend         bool
@@ -8,7 +10,7 @@ type Parts struct {
 	HasUnmetRequirement bool
 	Name                string
 	TextKinds           map[string]string
-	Locales             map[string]string
+	EnglishTexts        manifest.EnglishTexts
 }
 
 // CommandCall is one run of a command, checked against its declaration. Paths, set by a trigger on

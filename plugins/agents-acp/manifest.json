@@ -3,15 +3,15 @@
   "name": "ACP Agents",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "External AI assistants via the Agent Client Protocol, such as Gemini CLI, OpenCode and Goose",
+  "description": "plugin.description",
   "targets": ["desktop.notes", "desktop.cards"],
   "contributes": {
     "category": "agents",
-    "operations": [{ "name": "acp.task", "title": "run agent tasks" }],
+    "operations": [{ "name": "acp.task", "title": "operation.acp.task" }],
     "connectionTypes": [
       {
         "id": "acp",
-        "title": "ACP agent",
+        "title": "connection.acp",
         "operations": [
           "llm.complete",
           "llm.models",
@@ -23,22 +23,22 @@
           {
             "key": "model",
             "type": "string",
-            "title": "Model",
+            "title": "connection.model",
             "optionsFrom": "llm.models"
           },
           {
             "key": "reasoning",
             "type": "enum",
-            "title": "Reasoning",
+            "title": "connection.reasoning",
             "optionsFrom": "llm.reasoning"
           }
         ],
         "fields": [
-          { "key": "program", "type": "file", "title": "Program", "required": true },
+          { "key": "program", "type": "file", "title": "connection.program", "required": true },
           {
             "key": "parallelRequests",
             "type": "number",
-            "title": "Parallel requests",
+            "title": "connection.parallelRequests",
             "default": 1,
             "min": 1,
             "max": 8,
@@ -62,8 +62,8 @@
     {
       "key": "requestTimeout",
       "type": "number",
-      "title": "Request timeout",
-      "description": "Seconds to wait for an answer or a new session; empty waits 120",
+      "title": "setting.requestTimeout",
+      "description": "setting.requestTimeout.description",
       "min": 1,
       "max": 3600,
       "step": 1

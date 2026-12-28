@@ -3,12 +3,12 @@
   "name": "Text Editor",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Plain text editor for text files that are not notes",
+  "description": "plugin.description",
   "capabilities": [],
   "targets": ["desktop.notes"],
   "contributes": {
-    "tabKinds": [{ "kind": "reader:text", "title": "Text Editor", "icon": "file-type" }],
-    "feature": "Text files",
+    "tabKinds": [{ "kind": "reader:text", "title": "tab.text", "icon": "file-type" }],
+    "feature": "plugin.feature",
     "category": "editors",
     "readers": [
       { "id": "text", "contentTypes": ["text/plain", "text/markdown"], "rank": "default" }

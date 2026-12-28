@@ -3,7 +3,7 @@
   "name": "Numen Compute",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Connects Numen to the Numen Compute server for embeddings, chat and transcription, signed in with the identity of this device",
+  "description": "plugin.description",
   "capabilities": ["tools"],
   "targets": ["desktop.notes", "mobile.notes"],
   "activationEvents": [
@@ -16,7 +16,7 @@
     "textKinds": [
       {
         "kind": "transcript",
-        "title": "Transcript"
+        "title": "text.transcript"
       }
     ],
     "category": "connections",
@@ -32,22 +32,22 @@
     "handlers": [
       {
         "command": "app:file.createText",
-        "title": "Transcribe with Numen Compute",
+        "title": "command.file.createText",
         "when": "target.contentType.startsWith('audio/')"
       }
     ],
     "operations": [
-      { "name": "llm.embed", "title": "embed text" },
-      { "name": "llm.profile", "title": "describe a model" },
-      { "name": "llm.chat", "title": "chat" },
-      { "name": "llm.models", "title": "list models" },
-      { "name": "speech.dictate", "title": "dictate speech" }
+      { "name": "llm.embed", "title": "operation.llm.embed" },
+      { "name": "llm.profile", "title": "operation.llm.profile" },
+      { "name": "llm.chat", "title": "operation.llm.chat" },
+      { "name": "llm.models", "title": "operation.llm.models" },
+      { "name": "speech.dictate", "title": "operation.speech.dictate" }
     ],
     "connectionTypes": [
       {
         "id": "numen-compute",
-        "title": "Numen Compute",
-        "description": "Embeddings and chat models from the Numen Compute server, signed in with the identity of this device.",
+        "title": "connection.numenCompute",
+        "description": "connection.numenCompute.description",
         "operations": [
           "llm.embed",
           "llm.profile",
@@ -60,7 +60,7 @@
           {
             "key": "model",
             "type": "string",
-            "title": "Model",
+            "title": "connection.model",
             "default": "google/gemini-3.1-flash-lite",
             "optionsFrom": "llm.models"
           }
@@ -69,7 +69,7 @@
           {
             "key": "parallelRequests",
             "type": "number",
-            "title": "Parallel requests",
+            "title": "connection.parallelRequests",
             "default": 1,
             "min": 1,
             "max": 4,
@@ -85,31 +85,31 @@
     {
       "key": "server",
       "type": "string",
-      "title": "Compute server",
-      "description": "Address of the Numen Compute server",
+      "title": "setting.server",
+      "description": "setting.server.description",
       "default": "https://compute.numen.md"
     },
     {
       "key": "signInServer",
       "type": "string",
-      "title": "Sign-in server",
-      "description": "Address of the server this device signs in to for Compute",
+      "title": "setting.signInServer",
+      "description": "setting.signInServer.description",
       "default": "https://account.numen.md"
     },
     {
       "key": "transcribeAutomatically",
       "type": "boolean",
-      "title": "Transcribe automatically",
-      "description": "Transcribe every recording that has no transcript",
-      "details": "Transcribe every recording in the vault that has no transcript of Numen Compute. With Audio Transcription also set to transcribe automatically, each recording is transcribed twice.",
+      "title": "setting.transcribeAutomatically",
+      "description": "setting.transcribeAutomatically.description",
+      "details": "setting.transcribeAutomatically.details",
       "default": false
     },
     {
       "key": "offerTranscriptionToAgent",
       "type": "boolean",
-      "title": "Transcribe with Numen Compute",
-      "description": "The agent transcribes recordings in Numen Compute",
-      "details": "The agent transcribes recordings in Numen Compute instead of on this device.",
+      "title": "setting.offerTranscriptionToAgent",
+      "description": "setting.offerTranscriptionToAgent.description",
+      "details": "setting.offerTranscriptionToAgent.details",
       "default": true
     }
   ],

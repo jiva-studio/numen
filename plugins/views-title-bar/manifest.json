@@ -3,38 +3,38 @@
   "name": "Title bar",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Draws the bar at the top of each window: the commands, the vault and the window buttons",
+  "description": "plugin.description",
   "targets": ["desktop.notes", "desktop.cards"],
   "permissions": ["vault:read", "vault:write", "vault:manage"],
   "contributes": {
     "category": "views",
     "icon": "panel-top",
     "slotPoints": [
-      { "slot": "titleBar.commands", "title": "Actions" },
-      { "slot": "titleBar.status", "title": "Status views" }
+      { "slot": "titleBar.commands", "title": "slot.titleBar.commands" },
+      { "slot": "titleBar.status", "title": "slot.titleBar.status" }
     ],
-    "slots": [{ "slot": "titleBar", "view": "bar", "title": "Title bar" }]
+    "slots": [{ "slot": "titleBar", "view": "bar", "title": "bar.name" }]
   },
   "settings": [
     {
       "key": "buttons",
       "type": "enum",
-      "title": "Window buttons",
-      "description": "Side of the bar the window buttons are drawn on",
-      "details": "Where the bar draws the window buttons. macOS always draws them on the left.",
+      "title": "setting.buttons",
+      "description": "setting.buttons.description",
+      "details": "setting.buttons.details",
       "default": "windows",
       "options": [
-        { "value": "mac", "title": "Left", "detail": "Round buttons at the left, as on macOS." },
+        { "value": "mac", "title": "setting.buttons.mac", "detail": "setting.buttons.mac.detail" },
         {
           "value": "windows",
-          "title": "Right",
-          "detail": "Square buttons at the right, as on Windows.",
+          "title": "setting.buttons.windows",
+          "detail": "setting.buttons.windows.detail",
           "when": "app.platform != 'darwin'"
         },
         {
           "value": "none",
-          "title": "None",
-          "detail": "The bar draws no window buttons.",
+          "title": "setting.buttons.none",
+          "detail": "setting.buttons.none.detail",
           "when": "app.platform != 'darwin'"
         }
       ]
@@ -42,16 +42,16 @@
     {
       "key": "hideInFullscreen",
       "type": "boolean",
-      "title": "Hide in full screen",
-      "description": "Hide the bar while the window is full screen",
+      "title": "setting.hideInFullscreen",
+      "description": "setting.hideInFullscreen.description",
       "default": false
     },
     {
       "key": "slots",
       "type": "slots",
-      "title": "Slots",
-      "description": "Order and visibility of what plugins place here",
-      "details": "Choose which entries of each slot are shown, and in what order."
+      "title": "setting.slots",
+      "description": "setting.slots.description",
+      "details": "setting.slots.details"
     }
   ],
   "frontend": {}

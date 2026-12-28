@@ -3,7 +3,7 @@
   "name": "Numen Account",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Restores your identity, links your devices and manages your subscription on the account server",
+  "description": "plugin.description",
   "targets": ["desktop.notes", "mobile.notes"],
   "contributes": {
     "category": "connections",
@@ -20,12 +20,12 @@
     {
       "key": "server",
       "type": "string",
-      "title": "Account server",
-      "description": "Address of the account server this device signs in to",
+      "title": "setting.server",
+      "description": "setting.server.description",
       "default": "https://account.numen.md"
     }
   ],
-  "settingsViews": [{ "id": "subscription", "title": "Subscription", "page": "identity" }],
+  "settingsViews": [{ "id": "subscription", "title": "subscription.title", "page": "identity" }],
   "legal": [
     { "id": "terms", "title": "Terms", "url": "https://numen.md/sync/terms" },
     { "id": "privacy", "title": "Privacy", "url": "https://numen.md/sync/privacy" },

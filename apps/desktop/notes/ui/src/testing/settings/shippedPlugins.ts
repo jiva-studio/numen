@@ -271,17 +271,33 @@ const MANIFESTS = import.meta.glob<Manifest>('../../../../../../../plugins/*/man
   eager: true,
   import: 'default',
 })
+const ENGLISH = import.meta.glob<Readonly<Record<string, string>>>(
+  '../../../../../../../plugins/*/locales/en.json',
+  { eager: true, import: 'default' },
+)
 const READMES = import.meta.glob<string>('../../../../../../../plugins/*/README.md', {
   eager: true,
   query: '?raw',
   import: 'default',
 })
 
+/** The manifest with the English sentence in place of each key. */
+const translateManifest = (
+  manifest: Manifest | undefined,
+  english: Readonly<Record<string, string>> = {},
+): Manifest =>
+  JSON.parse(JSON.stringify(manifest), (_field, value: JsonValue) =>
+    typeof value === 'string' ? (english[value] ?? value) : value,
+  ) as Manifest
+
 /** The manifests in the order of their folders, each with the README of its folder. */
 const SHIPPED = Object.keys(MANIFESTS)
   .sort()
   .map((file) => ({
-    manifest: MANIFESTS[file] as Manifest,
+    manifest: translateManifest(
+      MANIFESTS[file],
+      ENGLISH[file.replace(/manifest\.json$/, 'locales/en.json')],
+    ),
     readme: READMES[file.replace(/manifest\.json$/, 'README.md')],
   }))
 

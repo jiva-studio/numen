@@ -11,5 +11,6 @@
   "task.cancel": "Cancel task",
   "task.cancelling": "Cancelling",
   "task.retry": "Retry task",
-  "task.dismiss": "Dismiss"
+  "task.dismiss": "Dismiss",
+  "plugin.description": "Background tasks of the window, shown in the title bar"
 }

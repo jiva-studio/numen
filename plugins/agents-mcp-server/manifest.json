@@ -3,7 +3,7 @@
   "name": "Model Context Protocol Server",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Connects external AI apps to your open vault",
+  "description": "plugin.description",
   "capabilities": [],
   "targets": ["desktop.notes"],
   "contributes": {
@@ -25,8 +25,8 @@
     {
       "key": "port",
       "type": "number",
-      "title": "Port",
-      "description": "Port on 127.0.0.1 MCP clients connect to, at /mcp",
+      "title": "setting.port",
+      "description": "setting.port.description",
       "default": 3333,
       "min": 1024,
       "max": 65535,
@@ -35,9 +35,9 @@
     {
       "key": "token",
       "type": "string",
-      "title": "Token",
-      "description": "Bearer token MCP clients send; made on first start",
-      "details": "The bearer token MCP clients send with each request. The plugin makes one on its first start. An empty token rejects every request.",
+      "title": "setting.token",
+      "description": "setting.token.description",
+      "details": "setting.token.details",
       "generate": "token"
     }
   ]

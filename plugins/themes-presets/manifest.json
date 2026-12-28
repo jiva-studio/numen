@@ -3,11 +3,11 @@
   "name": "Preset Themes",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Forty-four color themes for the editor and the flashcards window",
+  "description": "plugin.description",
   "capabilities": [],
   "targets": ["desktop.notes", "desktop.cards", "mobile.notes"],
   "contributes": {
-    "feature": "color themes",
+    "feature": "plugin.feature",
     "category": "themes",
     "themes": [
       { "id": "amber", "name": "Amber", "appearance": "dark", "file": "themes/amber.css" },

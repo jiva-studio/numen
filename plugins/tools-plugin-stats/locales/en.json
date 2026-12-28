@@ -23,5 +23,7 @@
   "plugin.unknownHolder": "unknown",
   "health.ok": "Healthy",
   "health.warning": "Warning",
-  "health.error": "Error"
+  "health.error": "Error",
+  "plugin.description": "Shows in the title bar which plugins run, for how long, and when each stops for idleness",
+  "view.plugins": "Plugin statistics"
 }

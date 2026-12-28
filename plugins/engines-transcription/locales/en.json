@@ -3,5 +3,17 @@
   "task.waitForModels": "Waiting for the models",
   "task.loadModels": "Loading the models",
   "command.transcribe": "transcribing {path}",
-  "error.alreadyTranscribing": "{path}: the recording is already being transcribed"
+  "error.alreadyTranscribing": "{path}: the recording is already being transcribed",
+  "plugin.description": "Offline speech-to-text transcription for WAV, MP3, FLAC and M4A recordings",
+  "command.file.createText": "Transcribe",
+  "text.transcript": "Transcript",
+  "setting.model": "Model",
+  "setting.model.description": "Speech recognition model from Hugging Face",
+  "setting.model.details": "Downloaded from Hugging Face. Parakeet v3 recognizes 25 European languages, Parakeet v2 English only.",
+  "setting.model.parakeetV3": "Parakeet TDT 0.6B v3",
+  "setting.model.parakeetV3.detail": "25 European languages, 670 MB",
+  "setting.model.parakeetV2": "Parakeet TDT 0.6B v2",
+  "setting.model.parakeetV2.detail": "English, 660 MB",
+  "setting.transcribeAutomatically": "Transcribe automatically",
+  "setting.transcribeAutomatically.description": "Transcribe every recording in the vault that has no transcript"
 }

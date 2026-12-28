@@ -41,7 +41,7 @@ func (r *ConnectionTypes) ListTypes() []connection.Type {
 		for _, declared := range plugin.Manifest.Contributes.ConnectionTypes {
 			types = append(types, connection.Type{
 				PluginID: plugin.Manifest.ID, PluginName: plugin.Manifest.Name, PluginVersion: r.versions.GetCodeVersion(plugin.Manifest.ID),
-				IsAvailable: true, Declaration: declared,
+				IsAvailable: true, Declaration: declared, EnglishTexts: plugin.EnglishTexts,
 			})
 		}
 	}
@@ -68,6 +68,23 @@ func (r *ConnectionTypes) ListOperationTitles() []manifest.Operation {
 	return titles
 }
 
+// GetEnglishOperationTitle returns the English title ListOperationTitles has for the operation, and its name where no
+// enabled plugin titles it.
+func (r *ConnectionTypes) GetEnglishOperationTitle(operation string) string {
+	for _, discovered := range r.host.ListPlugins() {
+		plugin, isEnabled := r.host.GetPlugin(discovered.Manifest.ID)
+		if !isEnabled {
+			continue
+		}
+		for _, declared := range plugin.Manifest.Contributes.Operations {
+			if declared.Name == operation {
+				return plugin.EnglishTexts.GetText(declared.Title)
+			}
+		}
+	}
+	return operation
+}
+
 // GetType returns the type with the id, and false where no enabled plugin declares it.
 func (r *ConnectionTypes) GetType(typeID string) (connection.Type, bool) {
 	pluginID, localID, isValid := manifest.SplitConnectionTypeID(typeID)
@@ -84,6 +101,6 @@ func (r *ConnectionTypes) GetType(typeID string) (connection.Type, bool) {
 	}
 	return connection.Type{
 		PluginID: plugin.Manifest.ID, PluginName: plugin.Manifest.Name, PluginVersion: r.versions.GetCodeVersion(plugin.Manifest.ID),
-		IsAvailable: true, Declaration: declared,
+		IsAvailable: true, Declaration: declared, EnglishTexts: plugin.EnglishTexts,
 	}, true
 }

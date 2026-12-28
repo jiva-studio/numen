@@ -3,14 +3,14 @@
   "name": "Notes",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Markdown note editor with live formatting and wikilinks",
+  "description": "plugin.description",
   "capabilities": [],
   "targets": ["desktop.notes", "mobile.notes"],
   "contributes": {
     "tabKinds": [
       {
         "kind": "note",
-        "title": "Note",
+        "title": "tab.note",
         "icon": "file-text",
         "when": "target.noteType == 'note'",
         "rank": "alternate",
@@ -18,13 +18,13 @@
       }
     ],
     "viewCapabilities": ["note-editor"],
-    "feature": "Markdown notes",
+    "feature": "plugin.feature",
     "category": "views",
     "slots": [
       {
         "slot": "titleBar.commands",
         "command": "app:note.create",
-        "title": "Create note",
+        "title": "command.note.create",
         "group": "new",
         "order": 10,
         "when": "window.isVaultOpen"

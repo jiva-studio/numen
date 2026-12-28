@@ -12,19 +12,34 @@ import type { Scenario } from './scenario.js'
 
 const PLUGINS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../plugins')
 
+interface PluginFolder {
+  readonly folder: string
+  readonly manifest: { readonly id?: string; readonly name?: string; readonly version?: string }
+}
+
+const listPluginFolders = (): PluginFolder[] =>
+  fs
+    .readdirSync(PLUGINS)
+    .map((name) => path.join(PLUGINS, name))
+    .filter((folder) => fs.existsSync(path.join(folder, 'manifest.json')))
+    .map((folder) => ({
+      folder,
+      manifest: JSON.parse(fs.readFileSync(path.join(folder, 'manifest.json'), 'utf8')) as PluginFolder['manifest'],
+    }))
+
 const findPluginManifest = (name: string): { id: string; version: string } => {
-  for (const folder of fs.readdirSync(PLUGINS)) {
-    const file = path.join(PLUGINS, folder, 'manifest.json')
-    if (!fs.existsSync(file)) continue
-    const manifest = JSON.parse(fs.readFileSync(file, 'utf8')) as {
-      id?: string
-      name?: string
-      version?: string
-    }
-    if (manifest.name === name && manifest.id)
-      return { id: manifest.id, version: manifest.version ?? '' }
-  }
-  throw new Error(`no plugin of the repository is named "${name}"`)
+  const found = listPluginFolders().find((one) => one.manifest.name === name && one.manifest.id)?.manifest
+  if (!found?.id) throw new Error(`no plugin of the repository is named "${name}"`)
+  return { id: found.id, version: found.version ?? '' }
+}
+
+/** The English sentence of a key of the plugin; a text that is not a key is returned unchanged. */
+export const getEnglishText = (pluginId: string, text: string): string => {
+  const folder = listPluginFolders().find((one) => one.manifest.id === pluginId)?.folder
+  const file = folder === undefined ? '' : path.join(folder, 'locales', 'en.json')
+  if (!fs.existsSync(file)) return text
+  const texts = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, string>
+  return texts[text] ?? text
 }
 
 const findPluginId = (name: string): string => findPluginManifest(name).id

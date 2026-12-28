@@ -36,5 +36,9 @@
   "undoFailure.contentNotKept": "Not undone: the content before this change was not kept.",
   "undoFailure.notFound": "Not undone: the file is no longer there.",
   "undoFailure.alreadyExists": "Not undone: another file is in its place.",
-  "undoFailure.permissionDenied": "Not undone: the plugin may not change files."
+  "undoFailure.permissionDenied": "Not undone: the plugin may not change files.",
+  "plugin.description": "The changes made to the files of a vault, by you, by agents and by plugins, with undo",
+  "plugin.feature": "vault history",
+  "command.history.open": "Open history",
+  "tab.history": "History"
 }

@@ -90,13 +90,25 @@ func (s *Source) discoverManifests() ([]manifest.Manifest, error) {
 	found, problems := manifestjson.Discover(s.manifestDirs)
 	manifests := make([]manifest.Manifest, 0, len(found))
 	for _, plugin := range found {
-		manifests = append(manifests, plugin.Manifest)
+		manifests = append(manifests, translateManifest(plugin))
 	}
 	failures := make([]error, 0, len(problems))
 	for _, problem := range problems {
 		failures = append(failures, fmt.Errorf("%s: %w", problem.Dir, problem.Err))
 	}
 	return manifests, errors.Join(failures...)
+}
+
+// translateManifest puts the English texts in the fields an entry of the catalog has, as the index file holds them.
+func translateManifest(plugin manifest.DiscoveredPlugin) manifest.Manifest {
+	translated, texts := plugin.Manifest, plugin.EnglishTexts
+	translated.Description = texts.GetText(translated.Description)
+	translated.Contributes.Feature = texts.GetText(translated.Contributes.Feature)
+	translated.Contributes.TabKinds = slices.Clone(translated.Contributes.TabKinds)
+	for i, kind := range translated.Contributes.TabKinds {
+		translated.Contributes.TabKinds[i].Title = texts.GetText(kind.Title)
+	}
+	return translated
 }
 
 func decodeIndex(path string, data []byte) ([]manifest.Manifest, error) {

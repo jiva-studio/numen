@@ -7,12 +7,12 @@
  */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { isManifestPublic } from '../../../tools/shared/manifests.mjs'
+import { isManifestPublic, readPluginManifests } from '../../../tools/shared/manifests.mjs'
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 const MANUAL = join(ROOT, 'apps/docs/tools/manual.mjs')
@@ -22,19 +22,7 @@ const PLUGINS = join(ROOT, 'plugins')
 
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'))
 
-const readPlugins = () =>
-  readdirSync(PLUGINS, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => join(PLUGINS, entry.name, 'manifest.json'))
-    .flatMap((file) => {
-      try {
-        return [{ file, document: readJson(file) }]
-      } catch {
-        return []
-      }
-    })
-
-const plugins = readPlugins()
+const plugins = readPluginManifests(PLUGINS)
 const hasSettings = ({ document }) => (document.settings ?? []).length > 0
 const withSettings = plugins.filter((one) => hasSettings(one) && isManifestPublic(one.document))
 

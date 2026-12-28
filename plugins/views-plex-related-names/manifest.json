@@ -3,16 +3,16 @@
   "name": "Plex Related Names",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Names of the notes related to the notes of the plex",
+  "description": "plugin.description",
   "capabilities": [],
   "targets": ["desktop.notes"],
   "contributes": {
-    "feature": "plex related names",
+    "feature": "plugin.feature",
     "category": "views",
     "icon": "tags",
     "slots": [
-      { "slot": "plexGraph.nodeAbove", "view": "parents", "title": "Parent notes" },
-      { "slot": "plexGraph.nodeBelow", "view": "related", "title": "Related notes" }
+      { "slot": "plexGraph.nodeAbove", "view": "parents", "title": "view.parents" },
+      { "slot": "plexGraph.nodeBelow", "view": "related", "title": "view.related" }
     ]
   },
   "permissions": ["vault:read"],
@@ -21,8 +21,8 @@
     {
       "key": "namesPerNote",
       "type": "range",
-      "title": "Names per note",
-      "description": "Most names shown under and over a related note",
+      "title": "setting.namesPerNote",
+      "description": "setting.namesPerNote.description",
       "default": 6,
       "min": 1,
       "max": 12,
@@ -31,8 +31,8 @@
     {
       "key": "showRelationArrows",
       "type": "boolean",
-      "title": "Show the relation arrows",
-      "description": "An arrow before each name shows how its note is related",
+      "title": "setting.showRelationArrows",
+      "description": "setting.showRelationArrows.description",
       "default": true
     }
   ],

@@ -5,6 +5,7 @@ import { ConnectionRows } from './components/ConnectionRows.js'
 import { ConnectionsPage } from './components/ConnectionsPage.js'
 import { Question } from './components/Question.js'
 import { Keys, MissingKeyError } from './keys.js'
+import { getEnglishText } from './plugins.js'
 import { escapeRegExp } from './rules.js'
 import type { Scenario } from './scenario.js'
 import type { ServiceDriver } from './services.js'
@@ -109,9 +110,10 @@ export class ConnectionsDriver {
 
   private async getTypeId(title: string): Promise<string> {
     const answer = await callRPC(this.scenario.page.request, 'ProviderConnectionService/ListProviderConnectionTypes', {})
-    const types = (answer['types'] ?? []) as { readonly typeId: string; readonly title: string }[]
-    const found = types.find((one) => one.title === title)
-    if (found === undefined) throw new Error(`no plugin has connections of the type "${title}": it has ${types.map((one) => one.title).join(', ')}`)
+    const types = (answer['types'] ?? []) as { readonly typeId: string; readonly pluginId: string; readonly title: string }[]
+    const getTitle = (one: (typeof types)[number]) => getEnglishText(one.pluginId, one.title)
+    const found = types.find((one) => getTitle(one) === title)
+    if (found === undefined) throw new Error(`no plugin has connections of the type "${title}": it has ${types.map(getTitle).join(', ')}`)
     return found.typeId
   }
 

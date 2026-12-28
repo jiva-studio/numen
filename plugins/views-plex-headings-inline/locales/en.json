@@ -1,0 +1,7 @@
+{
+  "plugin.description": "The headings of a note, written under its node in the plex",
+  "plugin.feature": "plex headings inline",
+  "view.headings": "Headings under a note",
+  "setting.headingLimit": "Headings per note",
+  "setting.headingLimit.description": "Most headings shown under a node"
+}

@@ -1,5 +1,5 @@
 import { shallowRef, type Component, type ShallowRef } from 'vue'
-import { getManifestText, getTabKindTitleKey } from '@numen/plugin-host'
+import { getPluginText } from '@numen/plugin-host'
 import { runInBackground } from '@numen/ui'
 import { getFileName } from '@/shared/lib/paths'
 import type { JsonValue } from '@/shared/api/json'
@@ -45,10 +45,8 @@ const placeholders = new WeakSet<AnyTabKind>()
 /** Whether a kind is the placeholder of a kind that is not registered. */
 export const isUnavailableKind = (kind: AnyTabKind): boolean => placeholders.has(kind)
 
-const getDeclaredTitle = (lookup: UnavailableLookup, kind: string): string =>
-  lookup.status === 'found'
-    ? getManifestText(lookup.plugin.id, getTabKindTitleKey(kind), lookup.plugin.kindTitle)
-    : ''
+const getDeclaredTitle = (lookup: UnavailableLookup): string =>
+  lookup.status === 'found' ? getPluginText(lookup.plugin.id, lookup.plugin.kindTitle, {}) : ''
 
 const startLookup = (kind: string, services: UnavailableServices) => {
   const lookup = shallowRef<UnavailableLookup>({ status: 'pending' })
@@ -92,7 +90,7 @@ export const createUnavailableKind = (
       state.title ||
       getFileName(state.targetPath) ||
       options?.title ||
-      getDeclaredTitle(state.lookup.value, kind) ||
+      getDeclaredTitle(state.lookup.value) ||
       kind,
     address: {
       getState: (state) => state.saved,

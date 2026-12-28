@@ -15,10 +15,11 @@ func ReadLinkedPlugin(manifestJSON []byte, files fs.FS) (manifest.DiscoveredPlug
 		return manifest.DiscoveredPlugin{}, err
 	}
 	var locales map[string]string
+	var english manifest.EnglishTexts
 	if files != nil {
-		if locales, err = readLocales(files); err != nil {
+		if locales, english, err = readLocales(files); err != nil {
 			return manifest.DiscoveredPlugin{}, fmt.Errorf("read locales of %s: %w", parsed.ID, err)
 		}
 	}
-	return manifest.DiscoveredPlugin{Dir: "", Manifest: parsed, Locales: locales}, nil
+	return manifest.DiscoveredPlugin{Dir: "", Manifest: parsed, Locales: locales, EnglishTexts: english}, nil
 }

@@ -3,7 +3,7 @@
   "name": "Update Notifier",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Notifies when a newer build of Numen is published",
+  "description": "plugin.description",
   "targets": ["desktop.notes"],
   "contributes": {
     "category": "tools",
@@ -11,13 +11,13 @@
       {
         "slot": "titleBar.status",
         "view": "update",
-        "title": "Update notice"
+        "title": "view.update"
       }
     ],
     "commands": [
       {
         "id": "updates.check",
-        "title": "Check for updates",
+        "title": "command.updates.check",
         "icon": "refresh-cw"
       }
     ]
@@ -32,31 +32,31 @@
     {
       "key": "channel",
       "type": "enum",
-      "title": "Channel",
-      "description": "Which builds are announced. Unset follows this build",
+      "title": "setting.channel",
+      "description": "setting.channel.description",
       "options": [
         {
           "value": "stable",
-          "title": "Stable",
-          "detail": "Tested releases"
+          "title": "setting.channel.stable",
+          "detail": "setting.channel.stable.detail"
         },
         {
           "value": "nightly",
-          "title": "Nightly",
-          "detail": "Builds published ahead of the next release"
+          "title": "setting.channel.nightly",
+          "detail": "setting.channel.nightly.detail"
         },
         {
           "value": "custom",
-          "title": "Custom",
-          "detail": "Builds published at the release feed address"
+          "title": "setting.channel.custom",
+          "detail": "setting.channel.custom.detail"
         }
       ]
     },
     {
       "key": "endpoint",
       "type": "string",
-      "title": "Release feed address",
-      "description": "Required. Address of latest.json for the Custom channel",
+      "title": "setting.endpoint",
+      "description": "setting.endpoint.description",
       "default": "",
       "when": {
         "setting": "channel",
@@ -66,8 +66,8 @@
     {
       "key": "checkIntervalHours",
       "type": "number",
-      "title": "Check interval",
-      "description": "Hours between two update checks",
+      "title": "setting.checkIntervalHours",
+      "description": "setting.checkIntervalHours.description",
       "default": 4,
       "min": 1,
       "max": 168,

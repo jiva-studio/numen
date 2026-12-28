@@ -1,11 +1,10 @@
 {
   "bar.name": "Строка состояния",
   "bar.loading": "Загрузка…",
-  "manifest.description": "Строка внизу окна с командами плагинов",
-  "manifest.slots.statusBar.bar.title": "Строка состояния",
-  "manifest.slotPoints.statusBar.left.title": "Слева",
-  "manifest.slotPoints.statusBar.right.title": "Справа",
-  "manifest.settings.slots.title": "Слоты",
-  "manifest.settings.slots.description": "Порядок и видимость того, что добавляют сюда плагины",
-  "manifest.settings.slots.details": "Выберите, какие элементы каждого слота показывать и в каком порядке."
+  "plugin.description": "Строка внизу окна с командами плагинов",
+  "slot.statusBar.left": "Слева",
+  "slot.statusBar.right": "Справа",
+  "setting.slots": "Слоты",
+  "setting.slots.description": "Порядок и видимость того, что добавляют сюда плагины",
+  "setting.slots.details": "Выберите, какие элементы каждого слота показывать и в каком порядке."
 }

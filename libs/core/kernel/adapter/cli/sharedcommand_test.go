@@ -56,9 +56,9 @@ func TestASharedCommandRunsItsOneHandlerOverTheFile(t *testing.T) {
 
 func TestASharedCommandPrintsTheEnglishSentenceOfThePluginThatRanIt(t *testing.T) {
 	deps, declared := createSharedCommandDeps()
-	declared.locales = map[string]map[string]string{
-		"org.example.layers": {"en": `{"text.started": "Extracting the layer of {file}"}`},
-		"org.example.scans":  {"en": `{"text.started": "Recognizing {file}", "text.failed": "No page of {file} is readable"}`},
+	declared.english = map[string]manifest.EnglishTexts{
+		"org.example.layers": {"text.started": "Extracting the layer of {file}"},
+		"org.example.scans":  {"text.started": "Recognizing {file}", "text.failed": "No page of {file} is readable"},
 	}
 	params := map[string]string{"file": "mill.pdf"}
 	run := []string{"app:file.createText", "notebook", "scans/mill.pdf", "--plugin", "org.example.scans"}
@@ -80,9 +80,9 @@ func TestASharedCommandPrintsTheEnglishSentenceOfThePluginThatRanIt(t *testing.T
 
 func TestASharedCommandWithNoPluginPickedPrintsTheSentenceOfThePluginThatRan(t *testing.T) {
 	deps, declared := createSharedCommandDeps()
-	declared.locales = map[string]map[string]string{
-		"org.example.layers": {"en": `{"text.started": "Extracting the layer of {file}"}`},
-		"org.example.ears":   {"en": `{"text.started": "Transcribing {file}", "text.failed": "No speech in {file}"}`},
+	declared.english = map[string]manifest.EnglishTexts{
+		"org.example.layers": {"text.started": "Extracting the layer of {file}"},
+		"org.example.ears":   {"text.started": "Transcribing {file}", "text.failed": "No speech in {file}"},
 	}
 	params := map[string]string{"file": "lecture.wav"}
 	run := []string{"app:file.createText", "notebook", "talks/lecture.wav"}
@@ -138,7 +138,11 @@ func TestSharedCommand_FileWithoutHandlerRunsNothing(t *testing.T) {
 }
 
 func TestTheHelpListsTheSharedCommandsAndTheirHandlers(t *testing.T) {
-	deps, _ := createSharedCommandDeps()
+	deps, declared := createSharedCommandDeps()
+	declared.handlers[0].Command.Title = "command.file.createText"
+	declared.english = map[string]manifest.EnglishTexts{
+		"org.example.layers": {"command.file.createText": "Extract text layer"},
+	}
 
 	out, err := runWithDeps(deps, "help")
 

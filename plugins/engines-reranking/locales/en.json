@@ -1,0 +1,9 @@
+{
+  "plugin.description": "Reranks search results with a model on this machine",
+  "connection.localReranker": "Local reranker",
+  "connection.localReranker.description": "Reranks texts with a model on this machine.",
+  "connection.parallelRequests": "Parallel requests",
+  "connection.model": "Model",
+  "operation.llm.rerank": "rerank texts",
+  "operation.llm.models": "list models"
+}

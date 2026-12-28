@@ -3,28 +3,28 @@
   "name": "Media Viewer & Recorder",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Audio and video player with interactive transcripts and voice recording",
+  "description": "plugin.description",
   "targets": ["desktop.notes"],
   "contributes": {
     "tabKinds": [
       {
         "kind": "recording",
-        "title": "Record Audio",
+        "title": "recorder.title",
         "icon": "mic"
       },
       {
         "kind": "reader:media-viewer",
-        "title": "Audio Player",
+        "title": "tab.mediaViewer",
         "icon": "audio-lines"
       },
       {
         "kind": "media",
-        "title": "Media",
+        "title": "tab.media",
         "icon": "play",
         "when": "has(target.properties.media) || target.noteType == 'link'"
       }
     ],
-    "feature": "audio and video playback and recording",
+    "feature": "plugin.feature",
     "category": "views",
     "readers": [
       {
@@ -46,7 +46,7 @@
     "commands": [
       {
         "id": "recording.create",
-        "title": "Record audio",
+        "title": "command.recording.create",
         "icon": "mic"
       }
     ]

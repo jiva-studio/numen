@@ -18,10 +18,10 @@
   "error.templateChanged": "шаблон изменился, откройте список ещё раз",
   "error.differentQuestions": "для этого имени шаблон задаёт другие вопросы",
   "error.noVault": "хранилище не открыто",
-  "manifest.description": "Создаёт новую заметку из шаблона",
-  "manifest.feature": "шаблоны",
-  "manifest.commands.note.createFromTemplate.title": "Создать заметку из шаблона",
-  "manifest.settings.templates.title": "Маски шаблонов",
-  "manifest.settings.templates.description": "Маски путей к шаблонам через запятую",
-  "manifest.settings.templates.details": "Заметка, путь которой подходит под маску, считается шаблоном. * заменяет часть имени, а ** — любое число папок. Если маска начинается с папки, каждая вложенная папка становится группой."
+  "plugin.description": "Создаёт новую заметку из шаблона",
+  "plugin.feature": "шаблоны",
+  "command.note.createFromTemplate": "Создать заметку из шаблона",
+  "setting.templates": "Маски шаблонов",
+  "setting.templates.description": "Маски путей к шаблонам через запятую",
+  "setting.templates.details": "Заметка, путь которой подходит под маску, считается шаблоном. * заменяет часть имени, а ** — любое число папок. Если маска начинается с папки, каждая вложенная папка становится группой."
 }

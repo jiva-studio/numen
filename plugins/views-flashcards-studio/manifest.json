@@ -3,36 +3,36 @@
   "name": "Flashcards Studio",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Flashcard deck editor, card template designer, and spaced-repetition review",
+  "description": "plugin.description",
   "capabilities": ["tools"],
   "targets": ["desktop.notes", "desktop.cards"],
   "contributes": {
     "tabKinds": [
       {
         "kind": "deck",
-        "title": "Deck",
+        "title": "deck.name",
         "icon": "layers",
         "when": "target.noteType == 'deck'"
       },
       {
         "kind": "card-model",
-        "title": "Card Model",
+        "title": "tab.cardModel",
         "icon": "layout-template",
         "when": "target.noteType == 'card-model'"
       },
       {
         "kind": "preset",
-        "title": "Preset",
+        "title": "preset.name",
         "icon": "gauge",
         "when": "target.noteType == 'preset'"
       },
       {
         "kind": "flashcards.review",
-        "title": "Flashcards"
+        "title": "review.title"
       }
     ],
     "viewCapabilities": ["vault-summary"],
-    "feature": "flashcards",
+    "feature": "plugin.feature",
     "category": "views",
     "noteTypes": [
       {
@@ -54,12 +54,12 @@
     "commands": [
       {
         "id": "deck.create",
-        "title": "Create deck",
+        "title": "command.deck.create",
         "icon": "layers",
         "arguments": [
           {
             "name": "title",
-            "title": "Title",
+            "title": "field.title",
             "type": "string",
             "required": true
           }
@@ -67,12 +67,12 @@
       },
       {
         "id": "cardModel.create",
-        "title": "Create card model",
+        "title": "command.cardModel.create",
         "icon": "layout-template",
         "arguments": [
           {
             "name": "title",
-            "title": "Title",
+            "title": "field.title",
             "type": "string",
             "required": true
           }
@@ -80,12 +80,12 @@
       },
       {
         "id": "preset.create",
-        "title": "Create preset",
+        "title": "command.preset.create",
         "icon": "gauge",
         "arguments": [
           {
             "name": "title",
-            "title": "Title",
+            "title": "field.title",
             "type": "string",
             "required": true
           }
@@ -93,7 +93,7 @@
       },
       {
         "id": "preset.open",
-        "title": "Open preset",
+        "title": "command.preset.open",
         "icon": "gauge",
         "when": "target.isNote"
       }
@@ -135,9 +135,9 @@
     {
       "key": "dayStartTime",
       "type": "string",
-      "title": "Day starts at",
-      "description": "Time a review day starts, HH:MM up to 12:00",
-      "details": "The time a review day starts, as HH:MM up to 12:00. Any other value uses 04:00.",
+      "title": "setting.dayStartTime",
+      "description": "setting.dayStartTime.description",
+      "details": "setting.dayStartTime.details",
       "default": "04:00"
     }
   ],

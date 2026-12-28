@@ -7,19 +7,9 @@ const RU = "plugins/garden/locales/ru.json";
 const MANIFEST = "plugins/garden/manifest.json";
 const SHARING = "plugins/garden/sharing.json";
 
-const GARDEN = {
-  id: "org.example.garden",
-  name: "Garden",
-  contributes: {
-    commands: [
-      { id: "beds.water", title: "Water the beds" },
-      { id: "beds.weed", title: "Weed the beds" },
-    ],
-  },
-};
+const GARDEN = { id: "org.example.garden", name: "Garden", contributes: { commands: [{ id: "beds.water", title: "command.beds.water" }] } };
 
-const WATER = { "manifest.commands.beds.water.title": "Полить грядки" };
-const WEED = { "manifest.commands.beds.weed.title": "Прополоть грядки" };
+const WATER = { "command.beds.water": "Water the beds" };
 
 const getFaultyFiles = (texts) =>
   findLocaleFaults(Object.entries(texts).map(([file, messages]) => ({ file, text: JSON.stringify(messages) }))).map((one) => one.file);
@@ -37,39 +27,34 @@ describe("the texts of a locales folder", () => {
     assert.deepEqual(getFaultyFiles({ [EN]: { "beds.create": "Create {name}" }, [RU]: { "beds.create": "Создать {title}" } }), [RU]);
   });
 
-  it("fails a manifest key that names no text of the manifest", () => {
-    const known = { ...WATER, ...WEED };
-    const unknown = { "manifest.commands.beds.burn.title": "Сжечь грядки" };
-
-    assert.deepEqual(getFaultyFiles({ [MANIFEST]: GARDEN, [EN]: {}, [RU]: known }), []);
-    assert.deepEqual(getFaultyFiles({ [MANIFEST]: GARDEN, [EN]: {}, [RU]: { ...known, ...unknown } }), [RU]);
+  it("fails a manifest whose text is not a key of en.json", () => {
+    assert.deepEqual(getFaultyFiles({ [MANIFEST]: GARDEN, [EN]: WATER }), []);
+    assert.deepEqual(getFaultyFiles({ [MANIFEST]: GARDEN, [EN]: {} }), [MANIFEST]);
+    assert.deepEqual(getFaultyFiles({ [MANIFEST]: GARDEN }), [MANIFEST]);
   });
 
-  it("fails a language without the key of a text of the manifest", () => {
-    assert.deepEqual(getFaultyFiles({ [MANIFEST]: GARDEN, [EN]: {}, [RU]: WATER }), [RU]);
+  it("fails a manifest whose entry of sharing.json has a text that is not a key of en.json", () => {
+    const sharing = { contributes: { commands: [{ id: "beds.share", title: "command.beds.share" }] } };
+    const plugin = { [MANIFEST]: GARDEN, [SHARING]: sharing };
+
+    assert.deepEqual(getFaultyFiles({ ...plugin, [EN]: { ...WATER, "command.beds.share": "Share the beds" } }), []);
+    assert.deepEqual(getFaultyFiles({ ...plugin, [EN]: WATER }), [MANIFEST]);
   });
 
-  it("judges the manifest keys against the entries of sharing.json too", () => {
-    const sharing = { contributes: { commands: [{ id: "beds.share", title: "Share the beds" }] } };
-    const manifest = { ...WATER, ...WEED };
-    const shared = { "manifest.commands.beds.share.title": "Поделиться грядками" };
-    const unknown = { "manifest.commands.beds.burn.title": "Сжечь грядки" };
-    const plugin = { [MANIFEST]: GARDEN, [SHARING]: sharing, [EN]: {} };
+  it("fails a setting whose English description is longer than one line", () => {
+    const manifest = { id: "org.example.garden", settings: [{ key: "season", description: "setting.season.description" }] };
+    const describe = (length) => ({ "setting.season.description": "a".repeat(length) });
 
-    assert.deepEqual(getFaultyFiles({ ...plugin, [RU]: { ...manifest, ...shared } }), []);
-    assert.deepEqual(getFaultyFiles({ ...plugin, [RU]: manifest }), [RU]);
-    assert.deepEqual(getFaultyFiles({ ...plugin, [RU]: { ...manifest, ...shared, ...unknown } }), [RU]);
+    assert.deepEqual(getFaultyFiles({ [MANIFEST]: manifest, [EN]: describe(64) }), []);
+    assert.deepEqual(getFaultyFiles({ [MANIFEST]: manifest, [EN]: describe(65) }), [MANIFEST]);
   });
 
-  it("judges the manifest keys of the core against its settings", () => {
+  it("fails a setting of the core whose text is not a key of its en.json", () => {
     const settings = "libs/core/kernel/adapter/settings/app.json";
     const english = "libs/core/kernel/internal/adapterlib/locales/en.json";
-    const russian = "libs/core/kernel/internal/adapterlib/locales/ru.json";
-    const declared = { settings: [{ key: "editor.softWrap", title: "Soft wrap" }] };
-    const known = { "manifest.settings.editor.softWrap.title": "Переносить строки" };
-    const unknown = { "manifest.settings.editor.hardWrap.title": "Разбивать строки" };
+    const declared = { settings: [{ key: "editor.softWrap", title: "setting.editor.softWrap" }] };
 
-    assert.deepEqual(getFaultyFiles({ [settings]: declared, [english]: {}, [russian]: known }), []);
-    assert.deepEqual(getFaultyFiles({ [settings]: declared, [english]: {}, [russian]: { ...known, ...unknown } }), [russian]);
+    assert.deepEqual(getFaultyFiles({ [settings]: declared, [english]: { "setting.editor.softWrap": "Soft wrap" } }), []);
+    assert.deepEqual(getFaultyFiles({ [settings]: declared, [english]: {} }), [settings]);
   });
 });

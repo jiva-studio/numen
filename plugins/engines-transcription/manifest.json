@@ -3,7 +3,7 @@
   "name": "Audio Transcription",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Offline speech-to-text transcription for WAV, MP3, FLAC and M4A recordings",
+  "description": "plugin.description",
   "capabilities": ["tools"],
   "targets": ["desktop.notes"],
   "activationEvents": [
@@ -25,7 +25,7 @@
     }
   ],
   "contributes": {
-    "textKinds": [{ "kind": "transcript", "title": "Transcript" }],
+    "textKinds": [{ "kind": "transcript", "title": "text.transcript" }],
     "category": "engines",
     "slots": [
       {
@@ -38,7 +38,7 @@
     "handlers": [
       {
         "command": "app:file.createText",
-        "title": "Transcribe",
+        "title": "command.file.createText",
         "when": "target.contentType in ['audio/vnd.wave', 'audio/mpeg', 'audio/flac', 'audio/mp4']"
       }
     ]
@@ -237,9 +237,9 @@
     {
       "key": "model",
       "type": "enum",
-      "title": "Model",
-      "description": "Speech recognition model from Hugging Face",
-      "details": "Downloaded from Hugging Face. Parakeet v3 recognizes 25 European languages, Parakeet v2 English only.",
+      "title": "setting.model",
+      "description": "setting.model.description",
+      "details": "setting.model.details",
       "default": "parakeet-tdt-0.6b-v3-int8",
       "options": [
         {
@@ -250,8 +250,8 @@
             "parakeet-v3-joiner",
             "parakeet-v3-tokens"
           ],
-          "title": "Parakeet TDT 0.6B v3",
-          "detail": "25 European languages, 670 MB"
+          "title": "setting.model.parakeetV3",
+          "detail": "setting.model.parakeetV3.detail"
         },
         {
           "value": "parakeet-tdt-0.6b-v2-int8",
@@ -261,8 +261,8 @@
             "parakeet-v2-joiner",
             "parakeet-v2-tokens"
           ],
-          "title": "Parakeet TDT 0.6B v2",
-          "detail": "English, 660 MB"
+          "title": "setting.model.parakeetV2",
+          "detail": "setting.model.parakeetV2.detail"
         }
       ],
       "palette": true,
@@ -271,8 +271,8 @@
     {
       "key": "transcribeAutomatically",
       "type": "boolean",
-      "title": "Transcribe automatically",
-      "description": "Transcribe every recording in the vault that has no transcript",
+      "title": "setting.transcribeAutomatically",
+      "description": "setting.transcribeAutomatically.description",
       "default": false
     }
   ]

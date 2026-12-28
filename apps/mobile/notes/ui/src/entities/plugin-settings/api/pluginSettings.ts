@@ -6,7 +6,7 @@ import coreEnglish from '@numen/core-locales/en.json?raw'
 import coreRussian from '@numen/core-locales/ru.json?raw'
 import { setPluginLocales } from '@numen/plugin-host'
 import { asFailure, asValue, type Result } from '@numen/result'
-import { createTranslator, getLanguage } from '@numen/ui'
+import { createTranslator } from '@numen/ui'
 import { formatCallClause, formatError } from '@/shared/api/errors'
 import type { SettingsClients } from '@/shared/api/clients'
 import type { DeclaredSetting, DeclaringPlugin, SettingValue } from '../lib/declaredSetting'
@@ -15,7 +15,7 @@ import type { DeclaredSetting, DeclaringPlugin, SettingValue } from '../lib/decl
 const CORE_TEXTS = { id: '', locales: { en: coreEnglish, ru: coreRussian } }
 
 const setTexts = (plugins: Parameters<typeof setPluginLocales>[0]): void =>
-  setPluginLocales([...plugins, CORE_TEXTS], { createTranslator, getLanguage })
+  setPluginLocales([...plugins, CORE_TEXTS], createTranslator)
 
 type ServedSettings = Awaited<ReturnType<SettingsClients['settings']['getSettings']>>
 type ServedPlugin = NonNullable<ServedSettings['plugins']>[number]

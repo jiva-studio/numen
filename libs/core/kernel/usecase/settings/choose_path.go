@@ -50,6 +50,7 @@ func (u *ChoosePluginPath) Execute(ctx context.Context, pluginID, key string) (C
 	return result, u.write([]settingsdomain.Setting{{Path: []string{pluginID, key}, JSON: strconv.Quote(path)}})
 }
 
+// findSetting returns the setting with its title in English, the language of the dialog.
 func (u *ChoosePluginPath) findSetting(pluginID, key string) (plugindomain.Setting, error) {
 	for _, plugin := range u.listPlugins() {
 		if plugin.ID != pluginID {
@@ -57,6 +58,7 @@ func (u *ChoosePluginPath) findSetting(pluginID, key string) (plugindomain.Setti
 		}
 		for _, declared := range plugin.Settings {
 			if declared.Key == key && declared.Type == manifest.SettingTypeFile {
+				declared.Title = plugin.EnglishTexts.GetText(declared.Title)
 				return declared, nil
 			}
 		}

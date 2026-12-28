@@ -4,5 +4,20 @@
   "command.proofreadInPart": "proofread {lines} lines of {path} and corrected {corrected}; the model returned no reply for {batches} batches",
   "error.noConnection": "proofreading is off: add a connection on the Connections page, then choose it in the settings of LLM Proofreading",
   "error.noText": "{path}: the file has no text to proofread",
-  "error.unsupportedKind": "{version} is {kind} text: the plugin does not proofread this text kind"
+  "error.unsupportedKind": "{version} is {kind} text: the plugin does not proofread this text kind",
+  "plugin.description": "Cleans up transcripts and scanned text with a language model",
+  "command.proofreading.create": "Proofread text",
+  "text.proofreading": "Proofread text",
+  "setting.proofreadAutomatically": "Proofread automatically",
+  "setting.proofreadAutomatically.description": "Proofread every transcript and recognized text that has none",
+  "setting.connections": "Connections",
+  "setting.connections.description": "Services and agents, tried in order until one answers",
+  "setting.batchSize": "Batch size",
+  "setting.batchSize.description": "Lines per model request",
+  "setting.overlap": "Overlap",
+  "setting.overlap.description": "Lines shared by neighboring batches",
+  "setting.inFlight": "In-flight requests",
+  "setting.inFlight.description": "Parallel model requests per call",
+  "setting.maxEditDistance": "Max edit distance",
+  "setting.maxEditDistance.description": "Largest edit distance of a correction from its line"
 }

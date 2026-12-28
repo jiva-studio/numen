@@ -2,7 +2,7 @@
   "navigation.name": "Навигация",
   "navigation.back": "Назад",
   "navigation.forward": "Вперёд",
-  "manifest.description": "Кнопки «Назад» и «Вперёд» для узлов, посещённых в Plex",
-  "manifest.feature": "навигация в Plex",
-  "manifest.slots.plexGraph.boardTop.navigation.title": "Назад и вперёд"
+  "plugin.description": "Кнопки «Назад» и «Вперёд» для узлов, посещённых в Plex",
+  "plugin.feature": "навигация в Plex",
+  "view.navigation": "Назад и вперёд"
 }

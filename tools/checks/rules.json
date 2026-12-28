@@ -1758,11 +1758,11 @@
       "name": "ts/locales",
       "paths": [
         "**/locales/*.json",
-        "libs/core/client/src/manifestTextKeys.ts",
         "libs/core/kernel/adapter/settings/app.json",
         "libs/shared/protocol/src/numen/v1/manifest_pb.ts",
         "plugins/*/manifest.json",
         "plugins/*/sharing.json",
+        "tools/shared/manifestTexts.mjs",
         "tools/shared/manifests.mjs"
       ],
       "tags": [

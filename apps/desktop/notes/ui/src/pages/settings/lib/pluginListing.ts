@@ -2,7 +2,7 @@
  * The mapping from the plugin catalog entries to the listings the plugin manager components
  * render.
  */
-import { MANIFEST_FEATURE_KEY, getManifestText } from '@numen/plugin-host'
+import { getPluginText } from '@numen/plugin-host'
 import {
   createManagedPlugins,
   type ManagedPlugin,
@@ -16,9 +16,9 @@ const createPluginListing = (entry: CatalogEntry): PluginListing => ({
   id: entry.id,
   name: entry.name,
   version: entry.version,
-  description: entry.description,
+  description: getPluginText(entry.id, entry.description, {}),
   category: entry.category.toLowerCase(),
-  feature: getManifestText(entry.id, MANIFEST_FEATURE_KEY, entry.feature),
+  feature: getPluginText(entry.id, entry.feature, {}),
   tabKinds: [...entry.tabKinds],
   isAvailable: entry.isAvailable,
   provenance: entry.provenance ?? null,

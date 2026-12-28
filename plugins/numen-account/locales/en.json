@@ -147,5 +147,8 @@
   "error.keyStoreFailed": "Could not read this device's identity. Check the system keychain.",
   "error.signInRefused": "The server did not accept the sign-in of this computer. Try again later.",
   "error.updateRequired": "The account server needs a newer version of Numen. Update Numen.",
-  "error.deviceRemoved": "This computer was removed from the identity. Restore the identity or link this computer again."
+  "error.deviceRemoved": "This computer was removed from the identity. Restore the identity or link this computer again.",
+  "plugin.description": "Restores your identity, links your devices and manages your subscription on the account server",
+  "setting.server": "Account server",
+  "setting.server.description": "Address of the account server this device signs in to"
 }

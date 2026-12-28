@@ -3,15 +3,15 @@
   "name": "Claude Code Agent",
   "version": "0.0.0",
   "protocol": 1,
-  "description": "Anthropic Claude Code assistant for chat and note editing",
+  "description": "plugin.description",
   "targets": ["desktop.notes", "desktop.cards"],
   "contributes": {
     "category": "agents",
-    "operations": [{ "name": "acp.task", "title": "run agent tasks" }],
+    "operations": [{ "name": "acp.task", "title": "operation.acp.task" }],
     "connectionTypes": [
       {
         "id": "claude-code",
-        "title": "Claude Code",
+        "title": "connection.claudeCode",
         "operations": [
           "llm.complete",
           "llm.models",
@@ -23,13 +23,13 @@
           {
             "key": "model",
             "type": "string",
-            "title": "Model",
+            "title": "connection.model",
             "optionsFrom": "llm.models"
           },
           {
             "key": "reasoning",
             "type": "enum",
-            "title": "Reasoning",
+            "title": "connection.reasoning",
             "optionsFrom": "llm.reasoning"
           }
         ],
@@ -37,7 +37,7 @@
           {
             "key": "parallelRequests",
             "type": "number",
-            "title": "Parallel requests",
+            "title": "connection.parallelRequests",
             "default": 1,
             "min": 1,
             "max": 8,
@@ -61,24 +61,24 @@
     {
       "key": "executablePath",
       "type": "file",
-      "title": "Executable Path",
-      "description": "Path to the Claude Code CLI; empty finds it automatically",
+      "title": "setting.executablePath",
+      "description": "setting.executablePath.description",
       "default": ""
     },
     {
       "key": "readsHooksAndSkills",
       "type": "boolean",
-      "title": "Hooks & skills",
-      "description": "Use your own Claude Code hooks, skills and CLAUDE.md",
-      "details": "Lets Claude Code read the hooks, skills, standing instructions in CLAUDE.md and plugins configured for this person. Off by default. A hook is a shell command Claude Code runs itself. What a vault contains is never read.",
+      "title": "setting.readsHooksAndSkills",
+      "description": "setting.readsHooksAndSkills.description",
+      "details": "setting.readsHooksAndSkills.details",
       "default": false
     },
     {
       "key": "requestTimeout",
       "type": "number",
-      "title": "Request timeout",
-      "description": "Seconds to wait for the program; empty waits 120",
-      "details": "Seconds to wait for the program to answer a request from a connection. Without a value, a request waits 120 seconds.",
+      "title": "setting.requestTimeout",
+      "description": "setting.requestTimeout.description",
+      "details": "setting.requestTimeout.details",
       "min": 1,
       "max": 3600,
       "step": 1

@@ -32,5 +32,6 @@
   "probe.empty": "The vault has no indexed passages yet.",
   "probe.above": "Best match {similarity} — above the threshold (passes)",
   "probe.below": "Best match {similarity} — below the threshold",
-  "task.calibrate": "Calibrating the search"
+  "task.calibrate": "Calibrating the search",
+  "plugin.description": "Sets how similar a note must be to your search to appear in the results"
 }

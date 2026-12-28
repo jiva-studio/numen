@@ -31,7 +31,8 @@ type declaredCommand struct {
 func (c declaredCommand) Name() string { return c.entry.Command.ID }
 
 func (c declaredCommand) Synopsis() string {
-	return fmt.Sprintf("  numen %s\n      %s", getPluginCommandSynopsis(c.getPlugins().List, c.entry.Command), c.entry.Command.Title)
+	list, command := c.getPlugins().List, c.entry.Command
+	return fmt.Sprintf("  numen %s\n      %s", getPluginCommandSynopsis(list, command), getEnglishText(list, c.entry.PluginID, command.Title, nil))
 }
 
 func getPluginCommandSynopsis(list plugincommand.List, command manifest.Command) string {

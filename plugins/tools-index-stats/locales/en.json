@@ -29,5 +29,7 @@
   "kind.pdf": "PDF",
   "kind.epub": "EPUB",
   "kind.media": "Media transcripts",
-  "kind.other": "Other files"
+  "kind.other": "Other files",
+  "plugin.description": "Shows in the title bar how many vectors the search index holds",
+  "view.stats": "Index statistics"
 }

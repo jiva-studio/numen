@@ -39,4 +39,7 @@ type OperationTitles interface {
 	// ListOperationTitles returns one title for each operation an enabled plugin titles: the first
 	// declaration of the name in the order of the plugin ids.
 	ListOperationTitles() []manifest.Operation
+	// GetEnglishOperationTitle returns the English title of the operation, and its name where no enabled plugin
+	// titles it.
+	GetEnglishOperationTitle(operation string) string
 }

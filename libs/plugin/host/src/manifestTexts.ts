@@ -10,29 +10,12 @@ type CreateTranslator = (files: {
   readonly [language: string]: Texts
 }) => (key: string, params: Texts) => string
 
-interface WindowLanguage {
-  readonly getLanguage: () => string
-  readonly createTranslator: CreateTranslator
-}
-
 /** The files as text: a read that answers the same files changes no text, so no command is registered again. */
 const files = shallowRef('[]')
-
-const readLanguage = shallowRef<() => string>(() => 'en')
 
 const makeTranslator = shallowRef<CreateTranslator>(() => (key) => key)
 
 const plugins = computed(() => JSON.parse(files.value) as readonly (readonly [string, Texts])[])
-
-const texts = computed(
-  () =>
-    new Map(
-      plugins.value.map(([id, locales]) => [
-        id,
-        JSON.parse(locales[readLanguage.value()] ?? '{}') as Texts,
-      ]),
-    ),
-)
 
 const translators = computed(
   () =>
@@ -52,16 +35,11 @@ const translators = computed(
 
 export function setPluginLocales(
   plugins: readonly { readonly id: string; readonly locales: Texts }[],
-  { getLanguage, createTranslator }: WindowLanguage,
+  createTranslator: CreateTranslator,
 ): void {
-  readLanguage.value = getLanguage
   makeTranslator.value = createTranslator
   files.value = JSON.stringify(plugins.map(({ id, locales }) => [id, locales]))
 }
-
-/** The text of the key in the current language, or the English one of the manifest. */
-export const getManifestText = (pluginId: string, key: string, english: string): string =>
-  texts.value.get(pluginId)?.[key] ?? english
 
 /**
  * The sentence of a key in the current language: of the plugin's en.json, else of the core's, whose texts are set under
