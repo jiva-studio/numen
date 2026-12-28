@@ -183,10 +183,6 @@ func (c *Computer) ReadNote(id domain.VaultID, path string) (string, bool) {
 	return c.Vaults.With(id).ReadContent(path)
 }
 
-func (c *Computer) HasItem(text string) bool {
-	return slices.ContainsFunc(c.Health.List(), func(item health.Item) bool { return item.Text == text })
-}
-
 func (c *Computer) HasItemKey(key string) bool {
 	return slices.ContainsFunc(c.Health.List(), func(item health.Item) bool { return item.Key == key })
 }
