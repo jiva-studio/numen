@@ -1,5 +1,6 @@
 /** The words the palette is drawn with, and the ones it uses where the caller gives none. */
-import { ACTION_WORDS, type ActionWords } from './actions'
+import { t } from '@/shared/model/t'
+import type { ActionWords } from './actions'
 
 /**
  * `name` names the palette, `placeholder` is shown in the empty field, `heading` is the question above the field,
@@ -15,9 +16,13 @@ export interface PaletteWords {
 
 /** The words given, over the defaults for the ones left out. */
 export const resolvePaletteWords = (words: PaletteWords) => ({
-  name: 'Palette',
-  placeholder: 'Search',
+  name: t('palette.name'),
+  placeholder: t('palette.search'),
   crumb: '',
-  actions: ACTION_WORDS,
+  actions: {
+    name: t('palette.actions'),
+    placeholder: t('palette.searchActions'),
+    silence: t('palette.noActions'),
+  },
   ...words,
 })

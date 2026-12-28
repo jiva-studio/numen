@@ -73,7 +73,7 @@ const meta: Meta<Knobs> = {
         <SearchableList
           v-model="current"
           :items="args.items"
-          :words="{ label: args.label, placeholder: args.placeholder, empty: args.emptyText }"
+          :words="{ label: args.label, placeholder: args.placeholder, empty: args.emptyText, pending: 'Searching' }"
           :max-rows="args.maxRows"
           :is-pending="args.isPending"
           :is-filtered="args.isFiltered"
@@ -259,7 +259,7 @@ export const ClosesFromItsTrigger: Story = {
       <SearchableListPopup
         v-if="isOpen"
         :items="args.items"
-        :words="{ label: args.label }"
+        :words="{ label: args.label, placeholder: args.placeholder }"
         :placement="{ at: { x: 24, y: 64 } }"
         :from="trigger"
         @select="onClose"

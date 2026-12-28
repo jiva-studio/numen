@@ -424,6 +424,7 @@ references:
   - libs/ui/components/src/**
   - libs/ui/components/locales/**
   - libs/ui/workbench/src/**
+  - libs/ui/workbench/locales/**
   - apps/desktop/cards/ui/src/**
   - apps/landing/src/assets/**
   - plugins/*/screenshots/**

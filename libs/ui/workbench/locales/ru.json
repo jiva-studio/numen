@@ -1,0 +1,10 @@
+{
+  "palette.actions": "Действия",
+  "palette.create": "Создать",
+  "palette.name": "Палитра команд",
+  "palette.noActions": "Действия не найдены",
+  "palette.search": "Поиск",
+  "palette.searchActions": "Поиск действий",
+  "palette.toggle": "Переключить",
+  "workspace.closeTab": "Закрыть «{title}»"
+}
