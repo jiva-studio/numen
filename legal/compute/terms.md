@@ -1,6 +1,6 @@
 ---
 title: Numen Compute Terms of Service
-updated: 23 December 2026
+updated: 28 December 2026
 ---
 
 ## 1. Parties and definitions
@@ -11,7 +11,9 @@ updated: 23 December 2026
 
 **1.3** The Service transcribes recordings and dictation, turns texts into vectors for search by meaning and answers chat requests of the Numen agent and searches the web and reads web pages for it, for the Numen application. The Numen application is free software licensed under the AGPL-3.0 and is not governed by these Terms.
 
-**1.3.1** The Service passes recordings and dictation to Deepgram, and texts, search queries and chat requests to OpenRouter, which passes them to the host of the model, such as Google, and the web search queries of the agent and the addresses of the web pages it reads to Perplexity. Clause 4 of the [Numen Compute Privacy Policy](/compute/privacy) states what each of them receives.
+**1.3.1** The Numen application recognizes speech on your device by default. It uses the Service for speech when you have chosen Numen Compute for speech recognition, or when the device cannot recognize the speech, as clause 2.1.1 of the [Numen Compute Privacy Policy](/compute/privacy) states. That use counts towards your allowance.
+
+**1.3.2** The Service passes recordings and dictation to Deepgram, and texts, search queries and chat requests to OpenRouter, which passes them to the host of the model, such as Google, and the web search queries of the agent and the addresses of the web pages it reads to Perplexity. Clause 4 of the [Numen Compute Privacy Policy](/compute/privacy) states what each of them receives.
 
 **1.4** You agree to these Terms when you first use the Service through the Numen application.
 
