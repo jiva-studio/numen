@@ -1,4 +1,5 @@
 import { asFailure, asValue, createApi, type HostServices, type Result } from '@numen/plugin-sdk'
+import { getErrorText, t } from '../lib/t'
 
 const api = createApi('md.numen.views.media.viewer')
 
@@ -21,7 +22,7 @@ export function createRecorderTab(folder: string, host: HostServices): RecorderT
   const vaultId = getVault()
   return {
     async save(audio, startedAt) {
-      if (!vaultId) return asFailure('Open a vault to save the recording')
+      if (!vaultId) return asFailure(t('recorder.noVault'))
       const request = {
         vaultId,
         folder,
@@ -30,7 +31,7 @@ export function createRecorderTab(folder: string, host: HostServices): RecorderT
         content: await readBase64(audio),
       }
       const result = await api.call<typeof request, { path: string }>('SaveRecording', request)
-      return result.ok ? asValue(result.value.path) : asFailure(result.error.message)
+      return result.ok ? asValue(result.value.path) : asFailure(getErrorText(result.error))
     },
     async open(path) {
       if (getVault() === vaultId) await host.tabs.open?.('media', path)

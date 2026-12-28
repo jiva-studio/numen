@@ -3,6 +3,7 @@ import { defineComponent, h, nextTick, type PropType } from 'vue'
 import { mount } from '@vue/test-utils'
 import { createCustomTabKind, pickCustomTabParts } from '../tab-kinds'
 import { createPluginStyles } from '../styles'
+import { setPluginLocales } from '../manifestTexts'
 import { NOTE_EDITOR, type NoteEditorContext, type NoteTabState } from '@numen/plugin-sdk'
 import { createMockBackgroundTaskHost } from '@numen/plugin-sdk/testing'
 import { createMockManifest } from '@numen/core-client/testing'
@@ -438,10 +439,19 @@ describe('createPluginHost', () => {
       },
     })
 
+    setPluginLocales(
+      [{ id: '', locales: { en: '{"plugin.crashed":""}' } }],
+      () => (_key, params) => `Plugin ${params['name']} crashed`,
+    )
     const Wrapper = createCustomTabKind(
       'crashing.plugin',
       pickCustomTabParts({ kind: 'test.kind', component: CrashingComponent }),
-      { ...NO_HOST, styles: createPluginStyles(), getKindTitle: () => '' },
+      {
+        ...NO_HOST,
+        styles: createPluginStyles(),
+        pluginName: 'Crash Test',
+        getKindTitle: () => '',
+      },
     ).pane
     const wrapper = mount(Wrapper, {
       props: { state: { path: '/test/note.md' } },
@@ -449,7 +459,7 @@ describe('createPluginHost', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.find('.plugin-error-fallback').exists()).toBe(true)
-    expect(wrapper.text()).toContain('Plugin "crashing.plugin" crashed')
+    expect(wrapper.text()).toContain('Plugin Crash Test crashed')
     expect(wrapper.text()).toContain('Simulated plugin component render crash')
   })
 

@@ -48,6 +48,7 @@ export function createTabsPart(deps: TabsPartDeps) {
   const pluginStarts = createTabPluginStarts({
     status,
     listPlugins: () => deps.rest.state.plugins.value,
+    findTabKindPlugin: api.plugins.findTabKindPlugin,
     writeMessage,
   })
   const windowTabs = createWindowTabs(

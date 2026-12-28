@@ -9,7 +9,7 @@ import type {
   HistorySource,
   RestoreErrorCode,
 } from '@numen/plugin-sdk'
-import { asFailure, asValue, formatErrorCodeMessage } from '@numen/result'
+import { asFailure, asValue, formatErrorCodeMessage, ReportedError } from '@numen/result'
 
 const SOURCES: Readonly<
   Record<HistorySource, (typeof HISTORY_SOURCE)[keyof typeof HISTORY_SOURCE]>
@@ -81,7 +81,7 @@ export const createPluginHistory = (client: HistoryClient): HistoryHost => ({
     const answer = await client.restoreChange({ vaultId, id: BigInt(id) })
     if (answer.error === WIRE_ERROR_CODE.UNSPECIFIED) return asValue(undefined)
     const failure = RESTORE_FAILURES.get(answer.error)
-    if (failure === undefined) throw new Error(formatErrorCodeMessage(answer.error))
+    if (failure === undefined) throw new ReportedError(formatErrorCodeMessage(answer.error))
     return asFailure(failure)
   },
   undoChangeSet: async (vaultId, changeSet) => {

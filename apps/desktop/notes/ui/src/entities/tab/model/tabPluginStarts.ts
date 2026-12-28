@@ -1,8 +1,9 @@
-import { runInBackground } from '@numen/ui'
+import { reportFailure, runInBackground } from '@numen/ui'
 import type { PluginStatus } from '@numen/plugin-host'
 import { formatError } from '@/shared/api/errors'
 import { t } from '@/shared/lib/t'
 import type { MessageWriter } from '@/shared/model/notices/messages'
+import { readKindTitle, type UnavailableServices } from './unavailable'
 
 /** A plugin as the settings list it: its id and the file extensions its readers open. */
 interface ReaderPlugin {
@@ -10,7 +11,7 @@ interface ReaderPlugin {
   readonly readers?: readonly { readonly extensions: readonly string[] }[] | undefined
 }
 
-export interface TabPluginStartsDeps {
+export interface TabPluginStartsDeps extends Pick<UnavailableServices, 'findTabKindPlugin'> {
   readonly status: Pick<PluginStatus, 'startPlugin' | 'startTabPlugins'>
   readonly listPlugins: () => readonly ReaderPlugin[]
   readonly writeMessage: MessageWriter
@@ -22,12 +23,18 @@ export interface TabPluginStartsDeps {
  */
 export function createTabPluginStarts(deps: TabPluginStartsDeps) {
   const { status, writeMessage } = deps
+  const startReportedKind = async (kind: string): Promise<void> => {
+    try {
+      await status.startTabPlugins([kind])
+    } catch (error) {
+      const title = await readKindTitle(kind, deps)
+      writeMessage(t('tabs.pluginNotStarted', { kind: title, reason: formatError(error) }), 'error')
+    }
+  }
   return {
     startTabKind: (kind: string): Promise<void> => status.startTabPlugins([kind]),
     startKindPlugin: (kind: string): void =>
-      runInBackground(status.startTabPlugins([kind]), (error) =>
-        writeMessage(t('tabs.pluginNotStarted', { kind, reason: formatError(error) }), 'error'),
-      ),
+      runInBackground(startReportedKind(kind), reportFailure),
     startExtensionReader: async (extension: string): Promise<void> => {
       const plugins = deps
         .listPlugins()

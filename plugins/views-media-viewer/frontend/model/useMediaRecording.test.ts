@@ -286,7 +286,7 @@ describe('useMediaRecording', () => {
     await noVault.api.onRecordAction('stop')
     env.getRecorder().ondataavailable?.({ data: new Blob(['audio']) })
     await env.getRecorder().onstop?.()
-    expect(noVault.api.errorMessage.value).toBe('Numen is not responding; retrying')
+    expect(noVault.api.errorMessage.value).toBe('Open a vault to save the recording')
     expect(noVault.api.status.value).toBe('stopped')
     noVault.wrapper.unmount()
 
@@ -311,7 +311,7 @@ describe('useMediaRecording', () => {
     env.getRecorder().ondataavailable?.({ data: new Blob(['audio']) })
     await env.getRecorder().onstop?.()
 
-    expect(api.errorMessage.value).toBe('Numen is not responding; retrying')
+    expect(api.errorMessage.value).toBe('disk full')
     expect(api.status.value).toBe('stopped')
     expect(open).not.toHaveBeenCalled()
 

@@ -75,6 +75,7 @@ function createRegistrationBridge(
       registerReaderEntry(entryDeps, registry.kinds, {
         pluginId,
         registration,
+        pluginName: getManifest(pluginId)?.name,
         getContext: () => registry.plugins.contexts.get(pluginId)?.plugin,
         getKindTitle: createKindTitleReader(
           pluginId,
@@ -86,6 +87,7 @@ function createRegistrationBridge(
       registerTabKindEntry(entryDeps, registry.kinds, {
         pluginId,
         registration,
+        pluginName: getManifest(pluginId)?.name,
         getContext: () => registry.plugins.contexts.get(pluginId)?.plugin,
         getKindTitle: createKindTitleReader(pluginId, getManifest(pluginId), registration.kind),
         isNoteEditor: isNoteEditorKind(getManifest(pluginId), registration.kind),

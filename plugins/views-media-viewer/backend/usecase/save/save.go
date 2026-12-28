@@ -70,7 +70,7 @@ func (u UseCase) Execute(ctx context.Context, rec Recording) (string, error) {
 		}
 	}
 	if err != nil {
-		return "", fmt.Errorf("save recording: %w", err)
+		return "", fmt.Errorf("create %s: %w", name, err)
 	}
 	return name, nil
 }

@@ -15,6 +15,7 @@ import {
   type VNodeChild,
 } from 'vue'
 import type { PluginContext } from '@numen/plugin-sdk'
+import { getPluginText } from '../../manifestTexts'
 import type { PluginStyles } from '../../styles'
 import { adoptHostStyles, parseStatePath, PANE_LAYOUT_STYLE } from './paneHost'
 
@@ -117,9 +118,9 @@ export function useCapturedError(): Ref<Error | null> {
   return error
 }
 
-export function renderFallback(pluginId: string, error: Error) {
+export function renderFallback(pluginName: string, error: Error) {
   return h('div', { class: 'plugin-error-fallback p-4 text-red-500' }, [
-    h('h3', { class: 'font-bold' }, `Plugin "${pluginId}" crashed`),
+    h('h3', { class: 'font-bold' }, getPluginText('', 'plugin.crashed', { name: pluginName })),
     h('pre', { class: 'text-xs mt-2' }, error.message),
   ])
 }

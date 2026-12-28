@@ -17,6 +17,7 @@ import type {
 } from '../lib/types'
 import { t } from '@/shared/lib/t'
 import { describeFailure } from '../lib/describeFailure'
+import { makeConnectionName } from '../lib/connectionName'
 import { translateConnectionType, translateOperationTitles } from './translatedConnections'
 
 export function createConnectionStore(api: ConnectionApi, notify: MessageWriter) {
@@ -62,13 +63,23 @@ export function createConnectionStore(api: ConnectionApi, notify: MessageWriter)
       },
     })
 
+  const translatedTypes = computed(() => types.value.map(translateConnectionType))
+
+  const getDefaultName = (typeId: string): string => {
+    const title = translatedTypes.value.find((one) => one.id === typeId)?.title
+    return title === undefined ? '' : makeConnectionName(title, connections.value)
+  }
+
   return {
     connections,
-    types: computed(() => types.value.map(translateConnectionType)),
+    types: translatedTypes,
     operationTitles: computed(() => translateOperationTitles(operationTitles.value, types.value)),
     load,
     reload,
-    create: (draft: ConnectionDraft) => run(() => api.createConnection(draft)),
+    create: (draft: ConnectionDraft) =>
+      run(() =>
+        api.createConnection({ ...draft, name: draft.name.trim() || getDefaultName(draft.typeId) }),
+      ),
     update: (change: ConnectionChange) => run(() => api.updateConnection(change)),
     delete: (id: string) => run(() => api.deleteConnection(id)),
   }

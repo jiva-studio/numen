@@ -5,6 +5,7 @@ import type { TabKindRegistration } from '@numen/plugin-sdk'
 import { createMockManifest } from '@numen/core-client/testing'
 import { APP_COMMAND_OWNER } from '../commandId'
 import { createPluginStyles } from '../styles'
+import { setPluginLocales } from '../manifestTexts'
 import {
   createDeclaredTabKind,
   isDeclaredTabKind,
@@ -197,11 +198,15 @@ describe('the pane of a declared kind', () => {
   })
 
   it('says the plugin failed where the component throws', async () => {
+    setPluginLocales(
+      [{ id: '', locales: { en: '{"plugin.crashed":""}' } }],
+      () => (_key, params) => `Plugin ${params['name']} crashed`,
+    )
     const host = document.createElement('div')
     createApp(createDeclaredPane('md.numen.sample', Broken), { state: {} }).mount(host)
     await nextTick()
 
-    expect(host.textContent).toContain('Plugin "md.numen.sample" crashed')
+    expect(host.textContent).toContain('Plugin md.numen.sample crashed')
     expect(host.textContent).toContain('the graph is gone')
   })
 

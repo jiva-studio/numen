@@ -4,6 +4,7 @@
  * open as usual.
  */
 import { ErrorState } from '@numen/ui'
+import { t } from '@/shared/lib/t'
 import type { RestoreFailedState } from '../model/restoreFailed'
 
 defineProps<{
@@ -12,5 +13,5 @@ defineProps<{
 </script>
 
 <template>
-  <ErrorState heading="Could not restore this tab" :message="state.message" />
+  <ErrorState :heading="t('tabs.notRestored')" :message="state.message" />
 </template>

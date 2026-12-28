@@ -96,6 +96,7 @@ export function createHostRegistry(): HostRegistry {
 export interface PluginItemRegistration<T> {
   readonly pluginId: string
   readonly registration: T
+  readonly pluginName?: string | undefined
   readonly getKindTitle: () => string
   readonly getContext?: () => PluginContext | undefined
 }

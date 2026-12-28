@@ -25,6 +25,14 @@ const createStarts = () => {
       },
     },
     listPlugins: () => PLUGINS,
+    findTabKindPlugin: async (kind) => ({
+      id: 'org.example.charts',
+      name: 'Charts',
+      feature: 'charts',
+      standing: 'installed',
+      incompatibility: null,
+      kindTitle: kind === 'chart' ? 'Sea Chart' : '',
+    }),
     writeMessage,
   })
   return { starts, started, startedTabKinds, writeMessage }
@@ -55,7 +63,7 @@ describe('the plugin starts of the tabs', () => {
 
     expect(startedTabKinds).toStrictEqual([['chart']])
     expect(writeMessage).toHaveBeenCalledWith(
-      'The plugin of the chart tab did not start: The chart kind is not declared',
+      'The plugin of the Sea Chart tab did not start: The chart kind is not declared',
       'error',
     )
   })

@@ -9,6 +9,8 @@ import { readSavedLayout } from '../lib/savedLayout'
 import { createWorkspace } from '../lib/workspace'
 import { createTabOpeners } from './tabOperations'
 import { showTab, type TabStore } from './tabStore'
+import { readKindTitle } from './unavailable'
+
 const comparePlacement = (one: AnyTabKind, other: AnyTabKind): number => {
   // Stryker disable next-line OptionalChaining: comparePlacement is only called on kinds filtered by kind.display.placement.
   const rank = (kind: AnyTabKind) => (kind.display?.placement?.pane === 'main' ? 0 : 1)
@@ -19,13 +21,13 @@ const comparePlacement = (one: AnyTabKind, other: AnyTabKind): number => {
   )
 }
 
-/** The error callback for a placed kind whose tab failed to open. */
-type PlacementError = (kind: string, error: unknown) => void
+/** The error callback for a placed kind whose tab failed to open, with the title of the kind. */
+type PlacementError = (title: string, error: unknown) => void
 
 async function createPlacedWorkspace(
   kinds: readonly AnyTabKind[],
   createTab: (kind: string) => Promise<string>,
-  onError: PlacementError,
+  reportFailure: (kind: string, error: unknown) => Promise<void>,
 ): Promise<Workspace> {
   const main: string[] = []
   const aside: string[] = []
@@ -36,7 +38,7 @@ async function createPlacedWorkspace(
       if (one.display?.placement?.pane === 'main') main.push(id)
       else aside.push(id)
     } catch (error) {
-      onError(one.kind, error)
+      await reportFailure(one.kind, error)
     }
   }
   return createWorkspace(main, aside)
@@ -52,7 +54,7 @@ export function createRestoredTabs(store: TabStore) {
     layout.value = await createPlacedWorkspace(
       [...byKind.value.values()],
       openers.createTab,
-      onError,
+      async (kind, error) => onError(await readKindTitle(kind, store.unavailable), error),
     )
     // Stryker disable next-line ArrowFunction: openTab is idempotent for tabs already placed in the workspace
     const placedItems = new Set(getPanes(layout.value.root).flatMap((one) => one.tabs))

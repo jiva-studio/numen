@@ -3,7 +3,7 @@
  */
 import { SEARCH_MODE, WIRE_ERROR_CODE, type IndexStatsClient } from '@numen/core-client'
 import type { SearchHit, SearchHost } from '@numen/plugin-sdk'
-import { asFailure, asValue } from '@numen/result'
+import { asFailure, asValue, formatErrorMessage } from '@numen/result'
 
 const modes = {
   words: SEARCH_MODE.WORDS,
@@ -28,7 +28,7 @@ function readHit({ target, title, text, matchRanges }: SearchHit): SearchHit {
 function readError(error: unknown) {
   return asFailure({
     error: 'searchFailed',
-    message: error instanceof Error ? error.message : String(error),
+    message: formatErrorMessage(error),
   })
 }
 

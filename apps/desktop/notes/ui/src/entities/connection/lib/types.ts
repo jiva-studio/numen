@@ -83,7 +83,7 @@ export interface ConnectionInfo {
   readonly uses: readonly ConnectionUse[]
 }
 
-/** A connection to create. An empty name asks the core to name it from the title of the type. */
+/** A connection to create. An empty name is replaced by the title of the type. */
 export interface ConnectionDraft {
   readonly typeId: string
   readonly name: string

@@ -4,6 +4,7 @@
  */
 import type {
   HistoryChange,
+  HistoryErrorCode,
   HistorySource,
   RestoreErrorCode,
   UndoChangeSetOutcome,
@@ -111,6 +112,10 @@ export const parseSourceChoice = (
   if (id === 'person' || id === 'agent' || id === 'plugin') return { source: id, caller: '' }
   return { source: 'all', caller: '' }
 }
+
+/** Why the history was not read or a change set not undone, in words. */
+export const describeHistoryFailure = (code: HistoryErrorCode): string =>
+  t(`historyFailure.${code}`)
 
 /** Why a change was not undone, in words. */
 export const describeRestoreFailure = (code: RestoreErrorCode): string => t(`undoFailure.${code}`)

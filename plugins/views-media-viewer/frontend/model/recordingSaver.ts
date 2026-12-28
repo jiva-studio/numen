@@ -1,6 +1,7 @@
-import { formatErrorMessage } from '@numen/plugin-sdk'
+import { formatErrorMessage, ReportedError } from '@numen/plugin-sdk'
 import { ref } from 'vue'
 import type { RecorderTab } from '../api/saveRecording'
+import { t } from '../lib/t'
 
 /** The recorded audio, the address it plays from, and its save into the vault, which happens once whatever number of tries. */
 export function createRecordingSaver() {
@@ -19,10 +20,10 @@ export function createRecordingSaver() {
 
   async function write(isClosed: () => boolean): Promise<void> {
     const tab = target
-    if (!tab || !audio) throw new Error('The recording tab has no vault')
+    if (!tab || !audio) throw new ReportedError(t('recorder.noVault'))
     if (!savedPath) {
       const result = await tab.save(audio, captureDate)
-      if (!result.ok) throw new Error(result.error)
+      if (!result.ok) throw new ReportedError(result.error)
       savedPath = result.value
     }
     if (!isClosed()) await tab.open(savedPath)

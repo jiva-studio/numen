@@ -4,16 +4,18 @@
  */
 import { computed, ref, shallowRef, type ComputedRef, type Ref } from 'vue'
 import { runInBackground } from '@numen/ui'
-import type {
-  Disposable,
-  HistoryChange,
-  HistoryHost,
-  HistoryQuery,
-  VaultSummary,
-  VaultsHost,
+import {
+  formatErrorMessage,
+  type Disposable,
+  type HistoryChange,
+  type HistoryHost,
+  type HistoryQuery,
+  type VaultSummary,
+  type VaultsHost,
 } from '@numen/plugin-sdk'
 import {
   addPlugins,
+  describeHistoryFailure,
   describeRestoreFailure,
   describeSetOutcome,
   groupChanges,
@@ -114,7 +116,7 @@ function createChangePages(history: HistoryHost | undefined, format: TimeFormat,
     isResetting = false
     if (!answer.ok) {
       phase.value = 'failed'
-      failure.value = answer.error.message
+      failure.value = describeHistoryFailure(answer.error.error)
       return
     }
     showPage(answer.value, isReset)
@@ -132,7 +134,7 @@ function createChangePages(history: HistoryHost | undefined, format: TimeFormat,
     },
     fail: (error: unknown) => {
       phase.value = 'failed'
-      failure.value = error instanceof Error ? error.message : String(error)
+      failure.value = formatErrorMessage(error)
     },
   }
 }
@@ -167,7 +169,9 @@ function createUndo(
         history.undoChangeSet(vaultId.value, changeSet).then(async (answer) => {
           setResult(
             `set:${changeSet}`,
-            answer.ok ? describeSetOutcome(answer.value) : answer.error.message,
+            answer.ok
+              ? describeSetOutcome(answer.value)
+              : describeHistoryFailure(answer.error.error),
           )
           await reload()
         }),

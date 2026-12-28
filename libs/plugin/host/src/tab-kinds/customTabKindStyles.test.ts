@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
 import { createPluginStyles } from '../styles'
+import { setPluginLocales } from '../manifestTexts'
 import { createCustomTabKind as createKindOver, pickCustomTabParts } from './customTabKind'
 import {
   attachPluginRoot,
@@ -269,14 +270,18 @@ describe('pluginView helpers and stylesheet adoption', () => {
   })
 
   it('renders wrapper, pane content, adopted styles, and fallback VNodes', async () => {
-    const fallback = renderFallback('my.plugin', new Error('crash detail'))
+    setPluginLocales(
+      [{ id: '', locales: { en: '{"plugin.crashed":""}' } }],
+      () => (_key, params) => `Plugin ${params['name']} crashed`,
+    )
+    const fallback = renderFallback('My Plugin', new Error('crash detail'))
     expect(fallback.props?.class).toBe('plugin-error-fallback p-4 text-red-500')
     const children = fallback.children as Array<{
       props?: Record<string, unknown>
       children?: unknown
     }>
     expect(children[0]?.props?.class).toBe('font-bold')
-    expect(children[0]?.children).toBe('Plugin "my.plugin" crashed')
+    expect(children[0]?.children).toBe('Plugin My Plugin crashed')
     expect(children[1]?.props?.class).toBe('text-xs mt-2')
     expect(children[1]?.children).toBe('crash detail')
 

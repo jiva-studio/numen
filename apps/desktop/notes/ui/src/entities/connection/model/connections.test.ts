@@ -172,6 +172,27 @@ describe('createConnectionStore', () => {
     expect(store.connections.value).toHaveLength(2)
   })
 
+  it('names a connection left without a name after its type, with a number where the name is used', async () => {
+    const create = vi.fn(() => Promise.resolve(asValue(connection({ id: 'c00000002' }))))
+    const { store } = createStore(
+      createClient({
+        create,
+        listTypes: () => Promise.resolve({ types: [typeInfo({ title: 'Agent' })], operations: [] }),
+        list: () => Promise.resolve([connection({ name: 'agent' })]),
+      }),
+    )
+    await store.load()
+
+    await store.create({ typeId: 'a.b/x', name: ' ', fields: {}, secrets: {} })
+
+    expect(create).toHaveBeenCalledWith({
+      typeId: 'a.b/x',
+      name: 'Agent 2',
+      fields: {},
+      secrets: {},
+    })
+  })
+
   it('answers a refused create with the words of the failure and writes no message', async () => {
     const { notify, store } = createStore(
       createClient({

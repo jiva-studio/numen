@@ -46,9 +46,10 @@ import type { TabKindHost } from './noteHost'
 import { pickDeclaredParts, type DeclaredParts } from './pluginTabKind'
 import { createBufferedNoteState } from './customTabBuffer'
 
-/** What a pane takes of its host: the stylesheets it adopts, and the context of its plugin. */
+/** What a pane takes of its host: the stylesheets it adopts, and the name and the context of its plugin. */
 interface PaneHost {
   readonly styles: PluginStyles
+  readonly pluginName?: string | undefined
   readonly getContext?: (() => PluginContext | undefined) | undefined
 }
 
@@ -57,7 +58,7 @@ function createPluginPaneWrapper(
   rawComponent: PluginComponentSource,
   host: PaneHost,
 ): Component {
-  const { styles, getContext } = host
+  const { styles, pluginName = pluginId, getContext } = host
   const component = parsePluginComponent(rawComponent)
   const sanitizedId = pluginId.replace(/[^a-zA-Z0-9_-]/g, '-')
   const classes = {
@@ -85,7 +86,7 @@ function createPluginPaneWrapper(
       onBeforeUnmount(() => releaseStyle?.())
 
       return () => {
-        if (error.value) return renderFallback(pluginId, error.value)
+        if (error.value) return renderFallback(pluginName, error.value)
         const content = isReady.value
           ? renderPaneContent({
               pluginId,

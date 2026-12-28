@@ -48,6 +48,15 @@ export const isUnavailableKind = (kind: AnyTabKind): boolean => placeholders.has
 const getDeclaredTitle = (lookup: UnavailableLookup): string =>
   lookup.status === 'found' ? getPluginText(lookup.plugin.id, lookup.plugin.kindTitle, {}) : ''
 
+/** The title the plugin of a kind declares for its tabs, and the kind itself where the catalog names none. */
+export const readKindTitle = async (
+  kind: string,
+  { findTabKindPlugin }: Pick<UnavailableServices, 'findTabKindPlugin'>,
+): Promise<string> => {
+  const plugin = await findTabKindPlugin(kind).catch(() => null)
+  return (plugin && getPluginText(plugin.id, plugin.kindTitle, {})) || kind
+}
+
 const startLookup = (kind: string, services: UnavailableServices) => {
   const lookup = shallowRef<UnavailableLookup>({ status: 'pending' })
   runInBackground(

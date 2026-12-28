@@ -78,7 +78,7 @@ export function pickDeclaredParts<State extends object>(
 function createDeclaredPane(
   pluginId: string,
   rawComponent: PluginComponentSource | null,
-  styles: PluginStyles,
+  { styles, pluginName = pluginId }: Omit<DeclaredKindHost, 'getKindTitle'>,
 ): Component {
   const component = parsePluginComponent(rawComponent)
   return defineComponent({
@@ -94,7 +94,7 @@ function createDeclaredPane(
       onBeforeUnmount(() => release?.())
       const error = useCapturedError()
       return () => {
-        if (error.value) return renderFallback(pluginId, error.value)
+        if (error.value) return renderFallback(pluginName, error.value)
         // Stryker disable next-line ConditionalExpression: h(null) also renders an empty comment vnode in Vue
         if (!component) return null
         const node = h(component, { state: props.state })
@@ -106,9 +106,10 @@ function createDeclaredPane(
   })
 }
 
-/** What a kind declared whole takes of its host: the stylesheets of its pane, and the title of the kind. */
+/** What a kind declared whole takes of its host: the stylesheets of its pane, the name of its plugin, and the title of the kind. */
 interface DeclaredKindHost {
   readonly styles: PluginStyles
+  readonly pluginName?: string | undefined
   readonly getKindTitle: () => string
 }
 
