@@ -54,7 +54,7 @@
   "recoveryWords.screenLockDescription": "Разблокируйте, чтобы использовать слова восстановления своей идентичности",
   "recoveryWords.screenLockNotPassed": "блокировка экрана не снята",
   "recoveryWords.clipboardLabel": "Слова восстановления Numen",
-  "recoveryWords.phoneFailed": "телефон не смог это сделать",
+  "recoveryWords.phoneFailed": "телефону не удалось это сделать",
   "deviceLink.linkNewDevice": "Привязать новое устройство",
   "deviceLink.useExisting": "Использовать имеющуюся",
   "deviceLink.linkQr": "QR-код",
