@@ -51,7 +51,7 @@ func TestWatchChanges_ACommitOfAnotherDeviceWakesTheVaultOfThisDevice(t *testing
 	}
 	wakes := &wakeLog{}
 	start(t, watchchanges.Deps{
-		Hints: second.Cloud, SignIns: second.SignIns, Host: host, Links: state, Waker: wakes, Snapshot: cloud.NewSnapshot(clock.Now), Chain: &stubChain{}, Clock: clock,
+		Hints: second.Cloud, SignIns: second.SignIns, Host: host, Links: state, Waker: wakes, Snapshot: cloud.NewSnapshot(clock.Now), Chain: currentChain{}, Clock: clock,
 		Jitter: stacktest.NewJitter(1),
 	})
 	stacktest.WaitUntil(t, "an open stream", func() bool { return server.CountStreams() == 1 })
@@ -60,6 +60,10 @@ func TestWatchChanges_ACommitOfAnotherDeviceWakesTheVaultOfThisDevice(t *testing
 
 	stacktest.WaitUntil(t, "the wake of the vault", func() bool { return wakes.Count(target) >= 1 })
 }
+
+type currentChain struct{}
+
+func (currentChain) PutChainStale(context.Context, uint32) error { return nil }
 
 type wakeLog struct {
 	mu     sync.Mutex
