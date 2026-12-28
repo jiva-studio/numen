@@ -8,17 +8,10 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 )
 
-func newRealComputer(t *testing.T) *synctest.Computer {
-	t.Helper()
-	server, clock, words := stacktest.NewRealWorld(t)
-	return synctest.NewFirstComputer(t, server, clock, "Test", words)
-}
-
 func TestCloud_SignsInAgainOnceForEachCallOfTheShareService(t *testing.T) {
-	c := newRealComputer(t)
+	c := stacktest.StartSession(t, stacktest.DefaultPlan)
 	shareID := newVaultID(t)
 	var refreshed int
 	stale := newCloud(c, "not a session", func(context.Context) error {
@@ -42,7 +35,7 @@ func TestCloud_SignsInAgainOnceForEachCallOfTheShareService(t *testing.T) {
 }
 
 func TestCloud_ReadsNoShareOfAnAccountThatSharesNothing(t *testing.T) {
-	c := newRealComputer(t)
+	c := stacktest.StartSession(t, stacktest.DefaultPlan)
 
 	shares, err := c.Cloud.ListShares(t.Context())
 

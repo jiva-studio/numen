@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
@@ -26,7 +25,7 @@ const (
 
 func (s *setup) move(t *testing.T, moves ...transfer.Move) []ports.CommitOutcome {
 	t.Helper()
-	outcomes, err := commit.NewCommitMoves(s.c.CommitDeps()).Execute(t.Context(), ports.MoveInput{Vault: s.vault, Moves: moves})
+	outcomes, err := commit.NewCommitMoves(s.getDeps()).Execute(t.Context(), ports.MoveInput{Vault: s.vault, Moves: moves})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,14 +34,14 @@ func (s *setup) move(t *testing.T, moves ...transfer.Move) []ports.CommitOutcome
 
 func (s *setup) remove(t *testing.T, records ...transfer.FileRecord) []ports.CommitOutcome {
 	t.Helper()
-	outcomes, err := commit.NewCommitRemovals(s.c.CommitDeps()).Execute(t.Context(), transfer.RemoveInput{Vault: s.vault, Records: records})
+	outcomes, err := commit.NewCommitRemovals(s.getDeps()).Execute(t.Context(), transfer.RemoveInput{Vault: s.vault, Records: records})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return outcomes
 }
 
-func (s *setup) countCalls(procedure string) int { return s.server.CountCalls(procedure) }
+func (s *setup) countCalls(procedure string) int { return s.c.Server.CountCalls(procedure) }
 
 func TestCommitMoves_CommitsAMetadataOnlyRevisionThatNamesTheBlobOfTheHead(t *testing.T) {
 	s := newSetup(t)
@@ -124,7 +123,7 @@ func TestCommitRemovals_CommitsATombstoneWithNoBlobAndNoMetadata(t *testing.T) {
 
 func (s *setup) runBig(t *testing.T, file transfer.File) []ports.CommitOutcome {
 	t.Helper()
-	outcomes, err := commit.NewCommitRevisions(s.c.CommitDeps()).Execute(t.Context(), ports.CommitInput{VaultID: vaultID, Vault: s.vault, Files: []transfer.File{file}})
+	outcomes, err := commit.NewCommitRevisions(s.getDeps()).Execute(t.Context(), ports.CommitInput{VaultID: vaultID, Vault: s.vault, Files: []transfer.File{file}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +133,7 @@ func (s *setup) runBig(t *testing.T, file transfer.File) []ports.CommitOutcome {
 func TestCommitRevisions_SendsABigFileInPartsAndForgetsItsUploadOnceCommitted(t *testing.T) {
 	s := newSetup(t)
 	source := stacktest.NewSource("Videos/Trip.bin", bigSize, 1, stacktest.GetStart().Add(-time.Hour))
-	s.c.Spy().Serve(source)
+	s.host.Serve(source)
 	stat := source.GetStat()
 
 	outcomes := s.runBig(t, transfer.File{Path: source.GetPath(), ModifiedAt: stat.ModTime.UnixNano(), Stat: &stat})
@@ -150,7 +149,7 @@ func TestCommitRevisions_SendsABigFileInPartsAndForgetsItsUploadOnceCommitted(t 
 	if meta.Hash != stat.Hash || meta.Size != bigSize || revision.GetBlobSize() != outcomes[0].Record.BlobSize || revision.GetBlobSize() <= 64<<20 {
 		t.Errorf("meta = %+v, blob size %d; want the hash and the size of the file and a stored size above 64 MiB", meta, revision.GetBlobSize())
 	}
-	if uploads, err := s.c.State.ReadUploads(t.Context(), vaultID); err != nil || len(uploads) != 0 {
+	if uploads, err := s.state.ReadUploads(t.Context(), vaultID); err != nil || len(uploads) != 0 {
 		t.Errorf("uploads = %+v, %v after the commit, want none", uploads, err)
 	}
 }
@@ -159,7 +158,7 @@ func TestCommitRevisions_KeepsTheUploadOfABigFileWhenTheServerRefusesItsParent(t
 	s := newSetup(t)
 	first := s.run(t, transfer.File{Path: "Videos/Trip.bin", Content: []byte("small")})[0]
 	source := stacktest.NewSource("Videos/Trip.bin", bigSize, 2, stacktest.GetStart().Add(-time.Hour))
-	s.c.Spy().Serve(source)
+	s.host.Serve(source)
 	stat := source.GetStat()
 	wrong := make([]byte, 32)
 	if _, err := rand.Read(wrong); err != nil {
@@ -171,22 +170,8 @@ func TestCommitRevisions_KeepsTheUploadOfABigFileWhenTheServerRefusesItsParent(t
 	if outcomes[0].Status != transfer.ParentMismatch || outcomes[0].Head == nil || !bytes.Equal(outcomes[0].Head.ID, first.RevID) {
 		t.Fatalf("outcome = %+v, want ParentMismatch with the first revision as head", outcomes[0])
 	}
-	uploads, err := s.c.State.ReadUploads(t.Context(), vaultID)
+	uploads, err := s.state.ReadUploads(t.Context(), vaultID)
 	if err != nil || len(uploads) != 1 || uploads[0].PartsDone != uploads[0].PartCount {
 		t.Errorf("uploads = %+v, %v, want the finished upload kept until the pass decides", uploads, err)
-	}
-}
-
-func TestCommitRevisions_ReportsAFileThatIsTooLargeForTheServerAndContinues(t *testing.T) {
-	s := newSetup(t)
-	huge := domain.FileStat{Path: "Videos/Huge.bin", Size: syncprotocol.MaxMultipartSize + 1, ModTime: stacktest.GetStart(), Hash: "not read"}
-
-	outcomes := s.runBig(t, transfer.File{Path: "Videos/Huge.bin", ModifiedAt: 1, Stat: &huge})
-
-	if len(outcomes) != 1 || outcomes[0].Status != transfer.TooLarge || outcomes[0].Path != "Videos/Huge.bin" {
-		t.Errorf("outcomes = %+v, want the file reported as too large", outcomes)
-	}
-	if stored := s.read(t); len(stored) != 0 {
-		t.Errorf("the server holds %d heads, want none", len(stored))
 	}
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/blobseal"
@@ -223,5 +224,27 @@ func TestBigUploadOfANewFileDropsItsUploadWhenThePathIsTaken(t *testing.T) {
 	}
 	if len(server.blobs) != 0 {
 		t.Errorf("open multipart reservations after a clash on the path of a new file = %d, want none", len(server.blobs))
+	}
+}
+
+func TestBigUploadReportsAFileOverTheSizeLimitAndCommitsTheNextFile(t *testing.T) {
+	h := newBatchHarness()
+	server := &memMultipart{blobs: map[string]*memBlob{}, reservations: 0, puts: nil, droppedPart: 0}
+	stat := domain.FileStat{Path: "Videos/Huge.bin", Size: syncprotocol.MaxMultipartSize + 1, ModTime: time.Date(2026, time.November, 30, 8, 0, 0, 0, time.UTC), Hash: "not read"}
+	h.run.deps.Uploads = upload.NewUploadFile(upload.Deps{
+		Uploads: server, Cipher: blobseal.New(), Entries: &memUploadEntries{entries: nil}, Crypto: h.crypto, Host: &memHost{Host: nil, file: nil}, Random: rand.Reader, Digests: digest.Sha256{},
+	})
+	files := []transfer.File{{Path: stat.Path, ModifiedAt: 1, Stat: &stat}, {Path: "Shopping list.md", Content: []byte("milk")}}
+
+	outcomes, err := NewCommitRevisions(h.run.deps).Execute(t.Context(), ports.CommitInput{VaultID: memVault, Vault: h.run.in.Vault, Files: files})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(outcomes) != 2 || outcomes[0].Status != transfer.TooLarge || outcomes[0].Path != "Videos/Huge.bin" || outcomes[1].Status != transfer.Committed {
+		t.Errorf("outcomes = %+v, want the first file reported as too large and the note committed", outcomes)
+	}
+	if server.reservations != 0 {
+		t.Errorf("multipart reservations = %d, want none", server.reservations)
 	}
 }
