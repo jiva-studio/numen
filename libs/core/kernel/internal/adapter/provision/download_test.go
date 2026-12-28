@@ -14,10 +14,13 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -581,5 +584,98 @@ func TestIsTransient(t *testing.T) {
 				t.Fatalf("isTransient(%v) = %v, want %v", tc.err, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestFileProvisionerFetchFallbackAndUnknownLengthProgress(t *testing.T) {
+	t.Run("falls back to req.SizeBytes when response ContentLength is unknown", func(t *testing.T) {
+		clock := testsupport.NewClockAt(time.Date(2026, 3, 2, 12, 0, 0, 0, time.UTC))
+		data := []byte("0123456789")
+		p := newTestProvisioner(t, false)
+		p.cfg.Clock = clock
+		p.cfg.Client = &http.Client{
+			Transport: roundTripFunc(func(_ *http.Request) (*http.Response, error) {
+				body := io.NopCloser(&steppedReader{
+					clock: clock,
+					chunks: []steppedChunk{
+						{data: data[:5], advance: progressInterval},
+						{data: data[5:], advance: progressInterval},
+					},
+				})
+				return &http.Response{
+					StatusCode:    http.StatusOK,
+					Status:        "200 OK",
+					ContentLength: -1,
+					Body:          body,
+				}, nil
+			}),
+		}
+
+		req := manifest.DependencyRequirement{
+			ID:             "sized",
+			Kind:           manifest.DependencyKindModel,
+			Version:        "1",
+			SourceURL:      "https://example.invalid/sized.bin",
+			ChecksumSHA256: sumOf(data),
+			SizeBytes:      20,
+		}
+		var mu sync.Mutex
+		var seen []plugin.DependencyStatus
+		if _, err := p.Provision(t.Context(), req, func(st plugin.DependencyStatus) {
+			mu.Lock()
+			seen = append(seen, st)
+			mu.Unlock()
+		}); err != nil {
+			t.Fatal(err)
+		}
+
+		foundFallback := false
+		for _, st := range seen {
+			if st.BytesDownloaded == 5 && st.BytesTotal == 20 && st.ProgressPercent == 25 {
+				foundFallback = true
+			}
+		}
+		if !foundFallback {
+			t.Fatalf("expected progress with fallback SizeBytes=20 and 25%%, got %+v", seen)
+		}
+	})
+
+	t.Run("stops trying mirror URLs when context is canceled", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		var calls atomic.Int32
+		p := newTestProvisioner(t, false)
+		p.cfg.Client = &http.Client{
+			Transport: roundTripFunc(func(_ *http.Request) (*http.Response, error) {
+				calls.Add(1)
+				cancel()
+				return nil, context.Canceled
+			}),
+		}
+
+		req := manifest.DependencyRequirement{
+			ID:             "mirror",
+			Kind:           manifest.DependencyKindModel,
+			Version:        "1",
+			SourceURLs:     []string{"https://mirror1.invalid/a.bin", "https://mirror2.invalid/a.bin"},
+			ChecksumSHA256: sumOf([]byte("x")),
+		}
+		if _, err := p.Provision(ctx, req, nil); !errors.Is(err, context.Canceled) {
+			t.Fatalf("err = %v, want context.Canceled", err)
+		}
+		if calls.Load() != 1 {
+			t.Fatalf("tried %d mirrors after cancellation, want 1", calls.Load())
+		}
+	})
+}
+
+func TestGetPercentOfAnUnknownTotalIsZero(t *testing.T) {
+	if got := getPercent(50, 0); got != 0 {
+		t.Fatalf("getPercent(50, 0) = %v, want 0", got)
+	}
+	if got := getPercent(50, -10); got != 0 {
+		t.Fatalf("getPercent(50, -10) = %v, want 0", got)
+	}
+	if got := getPercent(1, 4); got != 25 {
+		t.Fatalf("getPercent(1, 4) = %v, want 25", got)
 	}
 }
