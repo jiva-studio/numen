@@ -27,3 +27,12 @@ func (c *Computer) SignCatalogEntry(t *testing.T, entry *syncv1.CatalogEntry) {
 	}
 	entry.Signature = signature
 }
+
+func (c *Computer) GetDeviceSignKey(t *testing.T) []byte {
+	t.Helper()
+	public, err := c.Account.GetPublicIdentity(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return public.DeviceSignKey
+}

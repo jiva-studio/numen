@@ -25,7 +25,6 @@ type PartLogEntry struct {
 type blobEdge struct {
 	mu           sync.Mutex
 	gets         int
-	isCorrupted  bool
 	downLimit    int64
 	hasDownLimit bool
 	log          []PartLogEntry
@@ -36,12 +35,6 @@ func (s *Server) CountBlobGets() int {
 	s.blob.mu.Lock()
 	defer s.blob.mu.Unlock()
 	return s.blob.gets
-}
-
-func (s *Server) SetBlobCorruption(isOn bool) {
-	s.blob.mu.Lock()
-	defer s.blob.mu.Unlock()
-	s.blob.isCorrupted = isOn
 }
 
 func (s *Server) StopAfterDownloadBytes(t *testing.T, n int64) {
@@ -123,9 +116,6 @@ func (s *Server) readBlob(r *http.Request, response *http.Response) (*http.Respo
 		return nil, err
 	}
 	s.blob.mu.Lock()
-	if s.blob.isCorrupted && len(body) > 0 {
-		body[0] ^= 0xff
-	}
 	from := int64(0)
 	if _, after, isRange := strings.Cut(r.Header.Get("Range"), "="); isRange {
 		first, _, _ := strings.Cut(after, "-")
