@@ -52,31 +52,6 @@ type Deps struct {
 
 type base struct{ deps Deps }
 
-// ReaderCode is the code a person gives the owner of a share, and the fingerprint of its account.
-type ReaderCode struct {
-	Code        string
-	Fingerprint string
-}
-
-// GetReaderCode makes the reader code of this account.
-type GetReaderCode struct{ base }
-
-// NewGetReaderCode returns the use case over the dependencies.
-func NewGetReaderCode(deps Deps) *GetReaderCode { return &GetReaderCode{base: base{deps: deps}} }
-
-// Execute returns the chain of this account as a code, with the fingerprint the two people compare.
-func (u *GetReaderCode) Execute(ctx context.Context) (ReaderCode, error) {
-	own, err := u.deps.Identity.GetPublicIdentity(ctx)
-	if err != nil {
-		return ReaderCode{}, err
-	}
-	chain, err := identity.ParseChain(own.Chain)
-	if err != nil {
-		return ReaderCode{}, err
-	}
-	return ReaderCode{Code: domainshare.NewReaderCode(own.Chain), Fingerprint: chain.Root().Fingerprint().String()}, nil
-}
-
 // ReceivedShare is a share this computer received: its vault, the owner and how its last pass ended.
 type ReceivedShare struct {
 	VaultID          domain.VaultID
