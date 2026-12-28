@@ -3,13 +3,18 @@ package note_test
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
 func TestATitleNoFileCanBeNamedAfterMakesNothing(t *testing.T) {
@@ -188,5 +193,101 @@ func TestANewNoteIsIdentifiedFromTheEntropyItIsGiven(t *testing.T) {
 
 	if ids[0] == "" || ids[0] != ids[1] {
 		t.Errorf("the same entropy made the identifiers %q and %q", ids[0], ids[1])
+	}
+}
+
+func TestACreatedNoteIsNamedAfterItsTitleAndFoundByIt(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{"other.md": "# Other\n"})
+
+	created, err := c.create().Execute(t.Context(), c.vault, note.NewNote{
+		Title: "Entropy", Body: "A measure of disorder.\n", Path: "physics",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.Path != "physics/Entropy.md" {
+		t.Errorf("want physics/Entropy.md, got %s", created.Path)
+	}
+	if created.ID == "" {
+		t.Error("a note the application made carries an identifier")
+	}
+	if len(created.Shares) != 0 {
+		t.Errorf("nothing else answers to this name: %v", created.Shares)
+	}
+
+	// The index is current before the caller is notified, so this finds it.
+	found, err := c.search().Execute(t.Context(), c.vault, "disorder", search.Parameters{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 1 || found[0].Path != created.Path {
+		t.Errorf("the new note is not searchable yet: %v", found)
+	}
+}
+
+// A title that cannot be a filename still names the note, from the `title` key.
+func TestATitleThatCannotBeAFilenameGoesIntoTheKey(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, nil)
+
+	created, err := c.create().Execute(t.Context(), c.vault, note.NewNote{Title: "TCP/IP"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(created.Path, "TCP/IP") {
+		t.Errorf("the slash made a folder: %s", created.Path)
+	}
+	if body := c.read(t, created.Path); !strings.Contains(body, "title: TCP/IP") {
+		t.Errorf("the exact title is not in the note:\n%s", body)
+	}
+
+	displayed, err := c.db.Notes().Queries().GetNotes(t.Context(), c.vault.ID, []string{created.Path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if displayed[created.Path].Title != "TCP/IP" {
+		t.Errorf("want the title back, got %q", displayed[created.Path].Title)
+	}
+}
+
+func TestCreatingReturnsWhenTheNameIsAlreadyTaken(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{"archive/Entropy.md": "# Entropy\n"})
+
+	created, err := c.create().Execute(t.Context(), c.vault, note.NewNote{Title: "Entropy"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(created.Shares) != 1 || created.Shares[0] != "archive/Entropy.md" {
+		t.Errorf("want the note that already answers to the name, got %v", created.Shares)
+	}
+}
+
+func TestCreate_RejectsExistingNote(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{"Entropy.md": "# Entropy\n"})
+
+	_, err := c.create().Execute(t.Context(), c.vault, note.NewNote{Title: "Entropy"})
+	if !errors.Is(err, vault.ErrAlreadyExists) {
+		t.Fatalf("want ErrAlreadyExists, got %v", err)
+	}
+}
+
+func TestCreatingMoreTextThanANoteContains(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, nil)
+
+	made, err := c.create().Execute(t.Context(), c.vault, note.NewNote{
+		Title: "Entropy", Body: strings.Repeat("x", edit.MaxBytes+1),
+	})
+	if !errors.Is(err, edit.ErrTooLarge) {
+		t.Fatalf("want ErrTooLarge, got %v", err)
+	}
+	if made.Path != "" {
+		t.Errorf("a rejected creation reported a note at %s", made.Path)
+	}
+	if _, err := os.Stat(filepath.Join(c.vault.Path, "Entropy.md")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("a rejected creation left a file: %v", err)
 	}
 }

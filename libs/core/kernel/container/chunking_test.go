@@ -71,34 +71,6 @@ func TestANoteIsSplitAtTheSettingsSizes(t *testing.T) {
 	}
 }
 
-// The vector index is built for one width, and the width is the model's.
-// Whichever entry point makes a vault searchable settles it.
-func TestMakingAVaultSearchableFitsTheVectorIndex(t *testing.T) {
-	t.Parallel()
-	db, err := container.OpenIndex(container.Config{
-		Paths: container.Paths{IndexPath: indexfile.GetPath(t)},
-	}, container.NewResources(), t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	testsupport.CloseAfter(t, db)
-
-	target := container.NewTestInstallation(container.Config{Paths: container.Paths{ServiceDir: ".numen"}}, nil)
-	v := domain.Vault{ID: "v", Path: t.TempDir()}
-
-	if _, err := container.ReadWholeVault(target, t.Context(), db, sourcefake.Wrap(wide{384}), v); err != nil {
-		t.Fatal(err)
-	}
-	// A source of no width has not described itself: the vault is read, the index is not fitted to it,
-	// and the index refuses that width.
-	if _, err := container.ReadWholeVault(target, t.Context(), db, sourcefake.Wrap(wide{0}), v); err != nil {
-		t.Fatalf("a source that has not described itself gave %v", err)
-	}
-	if err := db.Chunks().VectorIndex().FitVectors(t.Context(), 0, wide{0}.Describe().Recipe(), "test model"); err == nil || !strings.Contains(err.Error(), "not a vector") {
-		t.Fatalf("the index fitted to no width gave %v", err)
-	}
-}
-
 // wide is a model of the width given.
 type wide struct{ dimensions int }
 

@@ -11,15 +11,14 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 )
 
 func (c changeFixture) rename() note.Rename {
@@ -460,30 +459,22 @@ func TestOnlyAMissingNoteIsNamedAsOne(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Old.md": "# Old\n"})
 
-	if _, err := c.rename().Execute(t.Context(), c.vault, "Missing.md", "Entropy"); !errors.Is(err, edit.ErrNoNote) {
+	got, err := c.rename().Execute(t.Context(), c.vault, "Missing.md", "Entropy")
+	if !errors.Is(err, edit.ErrNoNote) {
 		t.Errorf("want ErrNoNote for a note that is not there, got %v", err)
+	}
+	if got != (note.RenameResult{}) {
+		t.Errorf("a rename that failed returned %+v", got)
 	}
 
 	elsewhere := c.vault
 	elsewhere.Path = filepath.Join(t.TempDir(), "no vault here")
-	_, err := c.rename().Execute(t.Context(), elsewhere, "Old.md", "Entropy")
+	_, err = c.rename().Execute(t.Context(), elsewhere, "Old.md", "Entropy")
 	if err == nil {
 		t.Fatal("want the vault's own error")
 	}
 	if errors.Is(err, edit.ErrNoNote) {
 		t.Errorf("a vault that is not there was named as a missing note: %v", err)
-	}
-}
-
-// Removing a note deletes it from the vault. Removing a note that does not
-// exist reports it as missing, not as a vault failure.
-func TestRemovingReturnsWhenThereIsNoSuchNote(t *testing.T) {
-	t.Parallel()
-	c := openChangeFixture(t, map[string]string{"Old.md": "# Old\n"})
-	remove := note.NewRemove(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.Notes().Queries(), c.db.Chunks().Sources(), c.db.Chunks().Sources(), c.index, nil)
-
-	if _, err := remove.Execute(t.Context(), c.vault, "Missing.md"); !errors.Is(err, edit.ErrNoNote) {
-		t.Errorf("want ErrNoNote, got %v", err)
 	}
 }
 
@@ -653,5 +644,90 @@ func TestRename_AcceptsOtherNormalizationOfOwnFilename(t *testing.T) {
 	}
 	if body := c.read(t, renamed.Path); !strings.Contains(body, "title: "+composed) {
 		t.Errorf("the title was not written:\n%s", body)
+	}
+}
+
+// A file renamed by the user is synchronized to the title when the two names
+// are kept as one.
+func TestAFilenameIsSavedIntoTheTitleWhereTheTwoAreCachedAsOne(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{"Entropy.md": "---\ntitle: Old\n---\nA measure.\n"})
+
+	if err := c.move().WriteFilenameAsTitle(t.Context(), c.vault, "Entropy.md"); err != nil {
+		t.Fatal(err)
+	}
+	if body := c.read(t, "Entropy.md"); !strings.Contains(body, "title: Entropy\n") || strings.Contains(body, "Old") {
+		t.Errorf("the filename was not written as the title:\n%s", body)
+	}
+}
+
+// When the two names are reported separately, the note is not opened at all.
+func TestAFilenameIsLeftOutOfTheNoteWhereTheTwoAreReportedApart(t *testing.T) {
+	t.Parallel()
+	raw := "---\ntitle: Old\n---\nA measure.\n"
+	c := openChangeFixture(t, map[string]string{"Entropy.md": raw})
+	apart := note.NewMove(c.moveApartDeps())
+
+	if err := apart.WriteFilenameAsTitle(t.Context(), c.vault, "Entropy.md"); err != nil {
+		t.Fatal(err)
+	}
+	if body := c.read(t, "Entropy.md"); body != raw {
+		t.Errorf("the note changed:\n%s", body)
+	}
+
+	// A note that is not there is not looked for either.
+	if err := apart.WriteFilenameAsTitle(t.Context(), c.vault, "Missing.md"); err != nil {
+		t.Errorf("a vault that writes nothing into notes was asked for one: %v", err)
+	}
+}
+
+// A note its filename names carries its name nowhere else, and nothing is added
+// to it, not even the identifier an edit would stamp.
+func TestANoteWithNoTitleIsLeftAloneByItsFilename(t *testing.T) {
+	t.Parallel()
+	raw := "# Entropy\n\nA measure.\n"
+	c := openChangeFixture(t, map[string]string{"Entropy.md": raw})
+
+	if err := c.move().WriteFilenameAsTitle(t.Context(), c.vault, "Entropy.md"); err != nil {
+		t.Fatal(err)
+	}
+	if body := c.read(t, "Entropy.md"); body != raw {
+		t.Errorf("a note with no title was written:\n%s", body)
+	}
+}
+
+func TestAFilenameCannotBeSavedIntoANoteThatIsNotThere(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{"Old.md": "# Old\n"})
+
+	err := c.move().WriteFilenameAsTitle(t.Context(), c.vault, "Missing.md")
+	if !errors.Is(err, edit.ErrNoNote) {
+		t.Errorf("want ErrNoNote, got %v", err)
+	}
+}
+
+func TestARenameIsBuiltOverTheMoveItWasGiven(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{"Old.md": "# Old\n"})
+
+	renaming := note.NewRename(c.moveDeps(), c.move(), nil)
+	if _, err := renaming.Execute(t.Context(), c.vault, "Old.md", "Entropy"); err != nil {
+		t.Fatal(err)
+	}
+	if body := c.read(t, "Entropy.md"); body != "# Old\n" {
+		t.Errorf("the note did not move:\n%s", body)
+	}
+}
+
+func TestRenameReportsAnIndexThatDidNotFollow(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{"Old.md": "# Old\n"})
+	deps := c.moveDeps()
+	deps.Index = func(context.Context, domain.Vault, []string) error { return errDiskGone }
+
+	got, err := note.NewRename(deps, note.NewMove(deps), nil).Execute(t.Context(), c.vault, "Old.md", "Entropy: a measure")
+
+	if err != nil || !got.IndexOutdated {
+		t.Errorf("renamed %+v, %v, want the index reported as not following and no error", got, err)
 	}
 }

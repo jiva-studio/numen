@@ -318,7 +318,8 @@ func (u *Loop) Execute(ctx context.Context) error {
 			return errors.Join(err, failure)
 		}
 		if session.IsTerminal(failure) {
-			if err := waitForSignIn(ctx, u.signIns.WatchSignIn(u.countOwnSignIn(failure, seen))); err != nil {
+			tried := session.CountTriedSignIns(failure, seen, u.signIns.CountSignIns())
+			if err := waitForSignIn(ctx, u.signIns.WatchSignIn(tried)); err != nil {
 				return errors.Join(err, failure)
 			}
 			wait = roundInterval
@@ -326,8 +327,7 @@ func (u *Loop) Execute(ctx context.Context) error {
 		}
 		delay := roundInterval
 		if failure != nil {
-			limited, _ := errors.AsType[session.RateLimitedError](failure)
-			delay = max(u.pickWait(wait), limited.RetryAfter)
+			delay = session.PickWait(wait, failure, u.jitter.Pick)
 		} else {
 			wait = roundInterval
 		}
@@ -349,13 +349,6 @@ func (u *Loop) runRound(ctx context.Context) error {
 	return failure
 }
 
-func (u *Loop) countOwnSignIn(failure error, seen uint64) uint64 {
-	if errors.Is(failure, session.ErrUnauthenticated) && u.signIns.CountSignIns() > seen {
-		return seen + 1
-	}
-	return seen
-}
-
 func waitForSignIn(ctx context.Context, signedIn <-chan struct{}) error {
 	select {
 	case <-signedIn:
@@ -363,10 +356,6 @@ func waitForSignIn(ctx context.Context, signedIn <-chan struct{}) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-}
-
-func (u *Loop) pickWait(d time.Duration) time.Duration {
-	return d/2 + u.jitter.Pick(d-d/2)
 }
 
 func (u *Loop) report(ctx context.Context, failure error) {

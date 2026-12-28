@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 )
 
 // embedder is a search source that describes a model of a width and a shortest text.
@@ -77,12 +78,17 @@ func TestFitIndexSetsTheWidthOfTheModel(t *testing.T) {
 	}
 }
 
-func TestFitIndexWithoutEmbedderChangesNothing(t *testing.T) {
+func TestFitIndexWithoutADescribedSourceChangesNothing(t *testing.T) {
 	t.Parallel()
 	index := &vectorIndex{}
 
-	if err := NewFitIndex(index, nil, false).Execute(t.Context(), nil); err != nil {
-		t.Fatal(err)
+	for name, source := range map[string]searchsourceport.Source{
+		"no source":                              nil,
+		"a source that has not described itself": sourcefake.Wrap(&embedder{}),
+	} {
+		if err := NewFitIndex(index, nil, true).Execute(t.Context(), source); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
 	}
 	if len(index.calls) != 0 {
 		t.Errorf("calls = %v, want none", index.calls)

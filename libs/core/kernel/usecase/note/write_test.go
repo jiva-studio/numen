@@ -8,7 +8,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -201,5 +200,75 @@ func TestWriteReturnsTheAdmissionErrorBeforeOpeningTheVault(t *testing.T) {
 	_, err := write.Execute(t.Context(), domain.Vault{}, "Note.md", "updated", domain.FileStat{})
 	if !errors.Is(err, errBusy) {
 		t.Fatalf("write returned %v, want %v", err, errBusy)
+	}
+}
+
+func TestWrite_RejectsStaleEdit(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{"Entropy.md": "# Entropy\n"})
+	writing := note.NewWrite(
+		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock(), testsupport.NewEntropy(),
+		nil,
+	)
+
+	reader, err := (vaultreader.Readers{}).Open(c.vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale, err := reader.StatFile(t.Context(), "Entropy.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Another writer gets there first.
+	if _, err := writing.Execute(t.Context(), c.vault, "Entropy.md", "# Entropy\n\nTheirs.\n", domain.FileStat{}); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = writing.Execute(t.Context(), c.vault, "Entropy.md", "# Entropy\n\nMine.\n", stale)
+	if !errors.Is(err, edit.ErrStale) {
+		t.Fatalf("want ErrStale, got %v", err)
+	}
+	if body := c.read(t, "Entropy.md"); !strings.Contains(body, "Theirs.") {
+		t.Errorf("the failed write landed anyway:\n%s", body)
+	}
+}
+
+// A caller that wrote a note and writes it again presents the file stat its
+// own write answered with. Holding the one it read would leave every session
+// with one write in it.
+func TestAWriteFollowsAWriteWithNoReadBetween(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{"Entropy.md": "# Entropy\n"})
+	writing := note.NewWrite(
+		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock(), testsupport.NewEntropy(),
+		nil,
+	)
+
+	reader, err := (vaultreader.Readers{}).Open(c.vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := reader.StatFile(t.Context(), "Entropy.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	read.Hash = domain.HashContent([]byte("# Entropy\n"))
+
+	pos, err := writing.Execute(t.Context(), c.vault, "Entropy.md", "# Entropy\n\nOne.\n", read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pos.IsZero() {
+		t.Fatal("the write answered with no fingerprint")
+	}
+
+	if _, err := writing.Execute(
+		t.Context(), c.vault, "Entropy.md", "# Entropy\n\nTwo.\n", pos,
+	); err != nil {
+		t.Fatalf("the write after a write failed: %v", err)
+	}
+	if body := c.read(t, "Entropy.md"); !strings.Contains(body, "Two.") {
+		t.Errorf("the second write did not land:\n%s", body)
 	}
 }

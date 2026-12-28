@@ -115,9 +115,8 @@ func TestRemoveTargetLinksOfUnlinkedTargetIsRejected(t *testing.T) {
 
 			_, err := c.newEditLinks().RemoveTargetLinks(t.Context(), c.vault, "Heat.md", to, role, domain.FileStat{})
 
-			if err == nil || !strings.Contains(err.Error(), "no link to") || !strings.Contains(err.Error(), to.Value) ||
-				!strings.Contains(err.Error(), "is written here") {
-				t.Errorf("want the error no link to %s is written here, got %v", to.Value, err)
+			if want := "Heat.md: no link to " + to.Value + " is written here"; err == nil || err.Error() != want {
+				t.Errorf("the removal returned %v, want %q", err, want)
 			}
 			if body := c.read(t, "Heat.md"); body != heatWithEntropyLinks {
 				t.Errorf("the note was written anyway:\n%s", body)
