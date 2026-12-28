@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
@@ -46,6 +47,7 @@ func TestRecoverVault_KeepsAChangeOfTheLinkMadeWhileItRuns(t *testing.T) {
 	t.Parallel()
 	f := newFixtureOfOneNote(t)
 	f.epochs.id = []byte("epoch-0001")
+	f.revisions.pages = []note.RevisionPage{{RestoreEpochID: f.epochs.id}}
 	f.commit.fn = func(ports.CommitInput) ([]ports.CommitOutcome, error) {
 		return nil, f.state.UpdateLink(t.Context(), "v1", func(link *vaultlink.Link) error {
 			link.CatalogName = "Renamed"
