@@ -59,7 +59,7 @@ frontend/
 ├── api/wire.ts       # createApi(SERVICE) behind the UpdateApi interface
 ├── model/updates.ts  # createUpdates(deps): state and actions; imports UpdateApi as a type only
 ├── lib/release.ts    # pure: formatReleaseDate, getPlatformMessage
-├── lib/t.ts          # t: the texts of locales/en.json and ru.json beside frontend/
+├── lib/t.ts          # t: the texts of locales/ beside frontend/, one file per language
 ├── ui/               # the humble views: UpdateIndicator.vue, UpdatePopover.vue
 └── types.ts, styles.css
 ```

@@ -6,6 +6,7 @@ import { computed, onMounted, onUnmounted, ref, type Ref } from 'vue'
 import { runInBackground } from '@numen/ui'
 import type { Mode, Theme } from '@numen/workbench'
 import { formatError } from '@/shared/api/errors'
+import type { LanguageSetting } from '@/shared/lib/language'
 import { getAppearanceGroups, readAppearancePick } from '../lib/choices'
 
 /**
@@ -21,7 +22,7 @@ interface AppearancePaletteDeps {
     }
     show(theme: string, mode: Mode): Promise<void>
   }
-  readonly language: Readonly<Ref<string>>
+  readonly language: Readonly<Ref<LanguageSetting>>
   readonly getPluginName: (pluginId: string) => string
   readonly writeChoice: (theme: string, mode: Mode) => Promise<string>
   readonly writeLanguage: (choice: string) => Promise<string>

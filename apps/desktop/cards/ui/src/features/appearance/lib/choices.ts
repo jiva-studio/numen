@@ -3,7 +3,9 @@
  * come from, the three modes of a color pair, and the languages. The groups are shaped as the palette
  * draws them.
  */
+import { getPluginText } from '@numen/plugin-host'
 import { MODES, type Mode, type Theme } from '@numen/workbench'
+import type { LanguageSetting } from '@/shared/lib/language'
 import { t } from '@/shared/lib/t'
 
 /** One choice, as a palette item. */
@@ -27,7 +29,7 @@ export interface AppearanceChoiceState {
   readonly themes: readonly Theme[]
   readonly applied: string
   readonly mode: Mode
-  readonly language: string
+  readonly language: LanguageSetting
   readonly getPluginName: (pluginId: string) => string
 }
 
@@ -40,8 +42,6 @@ export type AppearancePick =
 const THEME_PREFIX = 'theme:'
 const MODE_PREFIX = 'mode:'
 const LANGUAGE_PREFIX = 'language:'
-
-const LANGUAGES = ['system', 'en', 'ru'] as const
 
 function getThemeGroups(state: AppearanceChoiceState) {
   const { themes, applied, getPluginName } = state
@@ -89,14 +89,13 @@ function getModeGroup(state: AppearanceChoiceState): AppearanceChoiceGroup {
 }
 
 function getLanguageGroup(state: AppearanceChoiceState): AppearanceChoiceGroup {
-  const titles = { system: t('appearance.modes.system'), en: 'English', ru: 'Русский' }
   return {
     id: 'language',
     title: t('appearance.language'),
-    items: LANGUAGES.map((one) => ({
-      id: LANGUAGE_PREFIX + one,
-      title: titles[one],
-      ...(one === state.language ? { detail: t('appearance.currentMode') } : {}),
+    items: state.language.options.map((one) => ({
+      id: LANGUAGE_PREFIX + one.value,
+      title: getPluginText('', one.title, {}),
+      ...(one.value === state.language.chosen ? { detail: t('appearance.currentMode') } : {}),
       actions: [{ id: 'apply', text: t('appearance.apply') }],
     })),
   }
@@ -124,6 +123,7 @@ export function readAppearancePick(id: string): AppearancePick | undefined {
   if (id.startsWith(THEME_PREFIX)) return { kind: 'theme', theme: id.slice(THEME_PREFIX.length) }
   const mode = MODES.find((word) => MODE_PREFIX + word === id)
   if (mode) return { kind: 'mode', mode }
-  const language = LANGUAGES.find((one) => LANGUAGE_PREFIX + one === id)
-  return language ? { kind: 'language', language } : undefined
+  return id.startsWith(LANGUAGE_PREFIX)
+    ? { kind: 'language', language: id.slice(LANGUAGE_PREFIX.length) }
+    : undefined
 }

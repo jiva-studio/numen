@@ -8,6 +8,7 @@ import { runInBackground } from '@numen/ui'
 import { createAppearanceOutput, type NoticeQueue } from '@numen/workbench'
 import type { PluginLister } from '@/entities/plugin'
 import { formatError } from '@/shared/api/errors'
+import type { LanguageSetting } from '@/shared/lib/language'
 import { t } from '@/shared/lib/t'
 import { WINDOW_SOURCE } from '@/shared/lib/window'
 import type { LanguageWriter } from '../api/language'
@@ -19,7 +20,7 @@ export interface AppearanceApi {
   readonly themes: ThemeClient
   readonly listPlugins: PluginLister
   readonly writeLanguage: LanguageWriter
-  readonly language: Readonly<Ref<string>>
+  readonly language: Readonly<Ref<LanguageSetting>>
 }
 
 export function useAppearance(api: AppearanceApi, notices: NoticeQueue) {

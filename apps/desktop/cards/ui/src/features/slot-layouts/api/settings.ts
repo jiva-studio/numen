@@ -1,13 +1,23 @@
-import { ref, type Ref } from 'vue'
+import { shallowRef, type Ref } from 'vue'
 import { createStreamReader } from '@numen/core-client'
 import coreEnglish from '@numen/core-locales/en.json?raw'
-import coreRussian from '@numen/core-locales/ru.json?raw'
 import { setPluginLocales, type SlotLayout } from '@numen/plugin-host'
 import { applyLanguageChoice, createTranslator } from '@numen/ui'
 import type { WindowClients } from '@/shared/api/clients'
+import type { LanguageSetting } from '@/shared/lib/language'
 
 /** The texts of the core, under no plugin. */
-const CORE_TEXTS = { id: '', locales: { en: coreEnglish, ru: coreRussian } }
+const CORE_TEXTS = {
+  id: '',
+  locales: {
+    en: coreEnglish,
+    ...import.meta.glob<string>('@numen/core-locales/*.json', {
+      eager: true,
+      query: '?raw',
+      import: 'default',
+    }),
+  },
+}
 
 const setTexts = (plugins: Parameters<typeof setPluginLocales>[0]): void =>
   setPluginLocales([...plugins, CORE_TEXTS], createTranslator)
@@ -38,13 +48,14 @@ function readLayout(valueJson: string | undefined): SlotLayout | undefined {
 
 async function readSlotLayouts(
   settings: SettingsService,
-  language: Ref<string>,
+  language: Ref<LanguageSetting>,
 ): Promise<ReadonlyMap<string, SlotLayout>> {
   const { plugins, app } = await settings.getSettings({})
   setTexts(plugins)
-  const chosen = app.find((one) => one.key === 'appearance.language')?.valueJson
-  language.value = chosen ? String(JSON.parse(chosen)) : 'system'
-  applyLanguageChoice(language.value)
+  const declared = app.find((one) => one.key === 'appearance.language')
+  const chosen = declared?.valueJson ? String(JSON.parse(declared.valueJson)) : 'system'
+  language.value = { chosen, options: declared?.options ?? [] }
+  applyLanguageChoice(chosen)
   return new Map(
     plugins.flatMap((one) => {
       const layout = readLayout(one.settings.find((setting) => setting.type === 'slots')?.valueJson)
@@ -82,16 +93,16 @@ export interface SlotLayoutSource {
 }
 
 /**
- * The layouts of the settings of the window, and the language they name, which each read of the layouts
- * applies to the window; `wait` is how long the follower waits before it follows again.
+ * The layouts of the settings of the window, and their language, which each read of the layouts applies
+ * to the window; `wait` is how long the follower waits before it follows again.
  */
 export function createSlotLayoutSource(
   settings: SettingsService,
   wait?: (ms: number) => Promise<void>,
-): SlotLayoutSource & { readonly language: Readonly<Ref<string>> } {
+): SlotLayoutSource & { readonly language: Readonly<Ref<LanguageSetting>> } {
   // The core reports its tasks and failures before the settings are read, and also when they cannot be.
   setTexts([])
-  const language = ref('system')
+  const language = shallowRef<LanguageSetting>({ chosen: 'system', options: [] })
   return {
     language,
     readLayouts: () => readSlotLayouts(settings, language),

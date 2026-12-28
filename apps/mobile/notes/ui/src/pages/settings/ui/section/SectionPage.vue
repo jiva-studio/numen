@@ -20,6 +20,7 @@ import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
 import type { SettingsApis } from '../../model/settingsApis'
 import type { SettingsScreenState } from '../../model/useSettingsScreen'
+import { getSettingRows } from '../../lib/settingRows'
 import type { Section } from '../../lib/settings'
 import AccountPage from '../account/AccountPage.vue'
 import ThemeBlock from '../appearance/ThemeBlock.vue'
@@ -51,6 +52,7 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
+const APP_LANGUAGE = 'app/appearance.language'
 const { settings, sync, subscription, problems } = props.screen
 const { writes } = settings
 const { tabTransition, language, appLanguage } = props.apis
@@ -64,11 +66,9 @@ const languages = computed(() => [
   { id: 'auto', text: t('settings.automatic') },
   ...DICTATION_LANGUAGES.map((id) => ({ id, text: t(`dictation.languages.${id}`) })),
 ])
-const appLanguages = computed(() => [
-  { id: 'system', text: t('settings.automatic') },
-  { id: 'en', text: 'English' },
-  { id: 'ru', text: 'Русский' },
-])
+const appLanguages = computed(() =>
+  getSettingRows([{ setting: APP_LANGUAGE }], settings.plugins.value).flatMap((row) => row.options),
+)
 const transitions = computed(() => [
   { id: 'standard', text: t('settings.appearance.standard') },
   { id: 'simple', text: t('settings.appearance.simple') },

@@ -246,7 +246,11 @@ func TestSettingsFilterPassesOnTheErrorStatusOfTheCore(t *testing.T) {
 }
 
 func TestTheBinarySettingsOfThePhoneAreNarrowedToSemanticSearch(t *testing.T) {
-	full, err := proto.Marshal(&v1.GetSettingsResponse{SettingsJson: allSettings, Path: "/data/numen.json"})
+	full, err := proto.Marshal(&v1.GetSettingsResponse{
+		SettingsJson: allSettings,
+		Path:         "/data/numen.json",
+		App:          []*v1.PluginSetting{{Key: "appearance.theme"}, {Key: "appearance.language"}},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,6 +264,9 @@ func TestTheBinarySettingsOfThePhoneAreNarrowedToSemanticSearch(t *testing.T) {
 	}
 	if read.GetSettingsJson() != `{"md.example.search":{"enabled":true}}` || read.GetPath() != "" {
 		t.Errorf("the phone read the settings %q at %q, want those of semantic search alone and no path", read.GetSettingsJson(), read.GetPath())
+	}
+	if app := read.GetApp(); len(app) != 1 || app[0].GetKey() != "appearance.language" {
+		t.Errorf("the phone read the settings %v of the core, want the language alone", app)
 	}
 }
 

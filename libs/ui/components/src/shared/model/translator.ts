@@ -6,14 +6,17 @@ type Texts<Key extends string> = Readonly<Record<Key, string>>
 
 const language = ref('en')
 
+const FILES = import.meta.glob('../../../locales/*.json', { eager: true, import: 'default' })
+
+const hasTexts = (name: unknown): name is string => `../../../locales/${String(name)}.json` in FILES
+
 export function setLanguage(next: string): void {
   language.value = next
 }
 
-/** Shows the chosen language, `en` or `ru`, and the language of the system for any other choice. */
+/** Shows the chosen language, else the language of the system, else English: the first that has texts. */
 export function applyLanguageChoice(choice: unknown): void {
-  const chosen = choice === 'en' || choice === 'ru' ? choice : nav.language
-  setLanguage(chosen.split('-')[0] === 'ru' ? 'ru' : 'en')
+  setLanguage([choice, nav.language.split('-')[0]].find(hasTexts) ?? 'en')
 }
 
 export function getLanguage(): string {
@@ -25,13 +28,17 @@ export function getDateLocale(): string {
   return language.value === 'en' ? 'en-GB' : language.value
 }
 
+/** `files` are named by language, or by path as `import.meta.glob` names the files of a locales folder. */
 export function createTranslator<Key extends string>(files: {
   readonly en: Texts<Key>
   readonly [language: string]: NoInfer<Texts<Key>>
 }) {
+  const languages = new Map(
+    Object.entries(files).map(([name, texts]) => [name.replaceAll(/^.*\/|\.json$/g, ''), texts]),
+  )
   const messages = new Map<string, IntlMessageFormat>()
   return (key: Key, params?: Record<string, string | number>): string => {
-    const texts = files[language.value]
+    const texts = languages.get(language.value)
     const locale = texts ? language.value : 'en'
     const id = `${locale}/${key}`
     const message = messages.get(id) ?? new IntlMessageFormat((texts ?? files.en)[key], locale)

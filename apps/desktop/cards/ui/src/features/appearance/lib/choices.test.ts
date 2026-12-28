@@ -38,7 +38,14 @@ const STATE: AppearanceChoiceState = {
   themes: [NUMEN, NIGHT, DAY, SEA],
   applied: NUMEN.name,
   mode: 'system',
-  language: 'ru',
+  language: {
+    chosen: 'ru',
+    options: [
+      { value: 'system', title: 'System' },
+      { value: 'en', title: 'English' },
+      { value: 'ru', title: 'Русский' },
+    ],
+  },
   getPluginName: (id) => (id === 'org.example.themes' ? 'Sample Themes' : id),
 }
 
@@ -108,12 +115,13 @@ describe('the modes the palette offers', () => {
 })
 
 describe('a choice picked', () => {
-  it('is a theme by its name, a mode, or nothing', () => {
+  it('is a theme by its name, a mode, a language, or nothing', () => {
     expect(readAppearancePick(`theme:${SEA.name}`)).toStrictEqual({
       kind: 'theme',
       theme: SEA.name,
     })
     expect(readAppearancePick('mode:dark')).toStrictEqual({ kind: 'mode', mode: 'dark' })
+    expect(readAppearancePick('language:ru')).toStrictEqual({ kind: 'language', language: 'ru' })
     expect(readAppearancePick('mode:dusk')).toBeUndefined()
     expect(readAppearancePick('other:thing')).toBeUndefined()
   })

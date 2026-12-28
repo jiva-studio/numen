@@ -28,7 +28,7 @@ const createPalette = (reason = '') => {
         shown.push([theme, mode])
       },
     },
-    language: ref('system'),
+    language: ref({ chosen: 'system', options: [] }),
     getPluginName: (id: string) => id,
     writeLanguage: vi.fn(async () => reason),
     writeChoice: vi.fn(async () => reason),

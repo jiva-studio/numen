@@ -3,7 +3,6 @@
  * value in force, and the write of one setting. The core of the phone answers only the settings the screen lists.
  */
 import coreEnglish from '@numen/core-locales/en.json?raw'
-import coreRussian from '@numen/core-locales/ru.json?raw'
 import { setPluginLocales } from '@numen/plugin-host'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { createTranslator } from '@numen/ui'
@@ -12,17 +11,30 @@ import type { SettingsClients } from '@/shared/api/clients'
 import type { DeclaredSetting, DeclaringPlugin, SettingValue } from '../lib/declaredSetting'
 
 /** The texts of the core, under no plugin. */
-const CORE_TEXTS = { id: '', locales: { en: coreEnglish, ru: coreRussian } }
+const CORE_TEXTS = {
+  id: '',
+  locales: {
+    en: coreEnglish,
+    ...import.meta.glob<string>('@numen/core-locales/*.json', {
+      eager: true,
+      query: '?raw',
+      import: 'default',
+    }),
+  },
+}
 
 const setTexts = (plugins: Parameters<typeof setPluginLocales>[0]): void =>
   setPluginLocales([...plugins, CORE_TEXTS], createTranslator)
+
+/** The owner of the settings of the core. */
+const APP_OWNER = 'app'
 
 type ServedSettings = Awaited<ReturnType<SettingsClients['settings']['getSettings']>>
 type ServedPlugin = NonNullable<ServedSettings['plugins']>[number]
 type ServedSetting = NonNullable<ServedPlugin['settings']>[number]
 
 export interface PluginSettingsApi {
-  /** The plugins of the phone that declare a listed setting, with every value written before the read answers. */
+  /** The plugins of the phone that declare a listed setting, and the core under the id `app`, with every value written before the read answers. */
   read(): Promise<Result<readonly DeclaringPlugin[], string>>
   /** Writes the setting named `<plugin id>/<key>`; the failure is a clause that says why. */
   write(name: string, value: SettingValue): Promise<Result<undefined, string>>
@@ -75,7 +87,8 @@ export function createPluginSettingsApi(clients: Pick<SettingsClients, 'settings
     read: async () => {
       try {
         const answer = await getLatestSettings()
-        return asValue(answer.plugins.map(readPlugin))
+        const app = { id: APP_OWNER, name: '', settings: answer.app.map(readSetting) }
+        return asValue([...answer.plugins.map(readPlugin), app])
       } catch (error) {
         return asFailure(formatError(error))
       }

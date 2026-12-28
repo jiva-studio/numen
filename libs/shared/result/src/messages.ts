@@ -1,12 +1,14 @@
 /** The texts of the messages in the language of the application. */
 import en from '../locales/en.json'
-import ru from '../locales/ru.json'
 
 export type MessageKey = keyof typeof en
 
 type Texts = Readonly<Record<MessageKey, string>>
 
-const TEXTS: Readonly<Partial<Record<string, Texts>>> = { en, ru }
+const TEXTS = import.meta.glob<Texts>('../locales/*.json', {
+  eager: true,
+  import: 'default',
+})
 
 let readLanguage = (): string => 'en'
 
@@ -16,4 +18,5 @@ export function setMessageLanguage({ getLanguage }: { readonly getLanguage: () =
 }
 
 /** The text of the message in the language of the application. */
-export const getMessage = (key: MessageKey): string => (TEXTS[readLanguage()] ?? en)[key]
+export const getMessage = (key: MessageKey): string =>
+  (TEXTS[`../locales/${readLanguage()}.json`] ?? en)[key]

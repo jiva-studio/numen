@@ -4,6 +4,7 @@ import { createSettingsRpc } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createPluginSettingsApi } from '@/entities/plugin-settings'
 import { PLUGIN_LOCALES } from '@/testing/home/fixtures/pluginFiles'
+import { LANGUAGE_SETTING } from './phoneSettings'
 
 /** The settings the plugins of the phone declare, as their manifests do. */
 const DECLARING = [
@@ -157,6 +158,7 @@ export function createPluginSettings(isWriteFailing: boolean) {
   const transport = createCoreTransport({
     settingsService: {
       getSettings: () => ({
+        app: [LANGUAGE_SETTING],
         plugins: [
           ...PLUGIN_LOCALES.filter(({ id }) => DECLARING.every((plugin) => plugin.id !== id)),
           ...DECLARING.map((plugin) => ({
