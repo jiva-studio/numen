@@ -12,7 +12,7 @@ import { Spinner } from '@numen/ui'
 import { Decks } from '../decks'
 import { AgentPanel, MOUNT_VIEW, NotesPanel, Session, SessionSummary } from '../session'
 import { isNotesPage, type Review } from '../model/review'
-import { REVIEW_WORDS } from '../words'
+import { t } from '../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -26,7 +26,7 @@ provide(MOUNT_VIEW, props.state.mountView)
 /** The status shown while the decks wait on the vault's count. */
 const statusText = computed(() => {
   if (vaultCount.value?.unread) return vaultCount.value.unread
-  return vaultCount.value?.isIndexing ? REVIEW_WORDS.indexing : REVIEW_WORDS.counting
+  return vaultCount.value?.isIndexing ? t('review.indexing') : t('review.counting')
 })
 
 /* -------------------------------- Handlers -------------------------------- */

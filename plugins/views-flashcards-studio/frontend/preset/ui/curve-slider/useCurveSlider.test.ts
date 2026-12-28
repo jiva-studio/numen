@@ -7,7 +7,7 @@ import { nextTick, reactive } from 'vue'
 
 import type { Curve, Point } from '../../../lib/presets'
 import { createLinePath } from '../../lib/plot'
-import { WORDS as words } from '../../lib/words'
+import { formatGoalCost, formatGoalValue, getMarkName } from '../../lib/formatPreset'
 import { useCurveSlider, type CurveSliderProps } from './useCurveSlider'
 
 const point = (overrides: Partial<Point> = {}): Point => ({
@@ -93,7 +93,7 @@ describe('the marks on the picture', () => {
     const { state } = slider()
     expect(state.annotations.labels.marks.value).toStrictEqual([
       { key: 'knob', at: state.plot.knob.value, text: '' },
-      { key: 'suggested', at: state.plot.suggested.value, text: words.markName('minutes') },
+      { key: 'suggested', at: state.plot.suggested.value, text: getMarkName('minutes') },
     ])
   })
 
@@ -108,7 +108,7 @@ describe('the marks on the picture', () => {
     expect(state.annotations.labels.callout.value).toBeNull()
     expect(
       state.annotations.labels.heights.value.map((one: { text: string }) => one.text),
-    ).toStrictEqual([words.formatGoalCost('minutes', 120)])
+    ).toStrictEqual([formatGoalCost('minutes', 120)])
   })
 
   it('leave a name off where it would print over the bubble', () => {
@@ -123,7 +123,7 @@ describe('the marks on the picture', () => {
       place: 4,
     })
     expect(state.annotations.labels.marks.value.map((one) => one.text)).toContain(
-      words.markName('minutes'),
+      getMarkName('minutes'),
     )
     expect(state.annotations.labels.callout.value).not.toBeNull()
     expect(state.annotations.labels.named.value).toStrictEqual([])
@@ -157,7 +157,7 @@ describe('what the control says alongside the picture', () => {
   it('reads the near end of the range off the first place', () => {
     const { state } = slider()
     expect(state.annotations.bounds.min.value).toBe(10)
-    expect(state.annotations.bounds.atLeast.value).toBe(words.formatGoalValue('minutes', 10))
+    expect(state.annotations.bounds.atLeast.value).toBe(formatGoalValue('minutes', 10))
   })
 })
 

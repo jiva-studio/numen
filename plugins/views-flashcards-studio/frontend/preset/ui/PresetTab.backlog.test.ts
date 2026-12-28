@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Curve } from '../../lib/presets'
 import { mountPresetTab, heights, point } from '../fixtures'
-import { WORDS as words } from '../lib/words'
+import { t } from '../../lib/t'
+import { formatBacklogCards, formatBacklogDays, getAxisYName } from '../lib/formatPreset'
 
 // Past the target day of the goal, the preset schedules nothing: no card is
 // answered and the pile grows. Every series stops at that day.
@@ -73,22 +74,22 @@ describe('the plot of what remains overdue', () => {
     const response = createClimbingTab()
       .tab.findAll('[data-control="number"]')
       .map((one) => one.text())
-    expect(response).toContain(words.formatBacklogCards(78))
+    expect(response).toContain(formatBacklogCards(78))
   })
 
   it('names both its axes, in the same voice as the picture over it', () => {
     const { tab } = createClimbingTab()
     const names = tab.findAll('[data-control="name"][data-axis="y"]').map((one) => one.text())
-    expect(names).toStrictEqual([words.axisY('minutes'), words.backlogY])
+    expect(names).toStrictEqual([getAxisYName('minutes'), t('preset.cardsOverdue')])
     expect(tab.findAll('[data-control="name"][data-axis="x"]').map((one) => one.text())).toContain(
-      words.backlogX,
+      t('preset.daysFromToday'),
     )
   })
 
   it('carries the days at either end, which the goal’s grid says nothing about', () => {
     const { tab } = createClimbingTab()
     const ends = tab.findAll('[data-control="ends"]').map((one) => one.text())
-    expect(ends[1]).toContain(words.formatBacklogDays(6))
+    expect(ends[1]).toContain(formatBacklogDays(6))
   })
 
   // The backlog is read and never dragged, so it is no stop on the way round the
@@ -105,7 +106,7 @@ describe('the plot of what remains overdue', () => {
     expect(tab.findAll('[data-backlog="line"]')).toHaveLength(0)
     expect(tab.findAll('[data-control="room"]')).toHaveLength(2)
     expect(tab.findAll('[data-control="name"][data-axis="y"]').map((one) => one.text())).toContain(
-      words.backlogY,
+      t('preset.cardsOverdue'),
     )
   })
 
@@ -140,7 +141,7 @@ describe('the plot of what remains overdue', () => {
     const response = createClimbingTab([0, 0, 0, 0, 0, 0])
       .tab.findAll('[data-control="number"]')
       .map((one) => one.text())
-    expect(response).toContain(words.formatBacklogCards(0))
+    expect(response).toContain(formatBacklogCards(0))
   })
 
   // The backlog curve follows the knob, since each place of the grid has its own run.

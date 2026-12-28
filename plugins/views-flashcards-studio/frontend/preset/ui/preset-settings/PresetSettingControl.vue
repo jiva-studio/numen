@@ -16,7 +16,8 @@ import {
 } from '../../../lib/presets'
 import { getFieldCount, getFieldLimits, getFieldValue } from '../../lib/fields'
 import type { Field } from '../../lib/field'
-import { WORDS as words } from '../../lib/words'
+import { t } from '../../../lib/t'
+import { formatHundredths } from '../../lib/formatPreset'
 import type { PresetTabState } from '../../model/types'
 import type { SettingValue } from '../../lib/settings'
 
@@ -29,8 +30,10 @@ const props = defineProps<{
 // --- State ---
 const { bounds, settings } = props.state
 
-const budgetUnits = BUDGET_UNITS.map((one) => ({ id: one, text: words.budgetUnitName(one) }))
-const rules = RULES.map((one) => ({ id: one, text: words.ruleName(one) }))
+const budgetUnits = computed(() =>
+  BUDGET_UNITS.map((one) => ({ id: one, text: t(`preset.budgetUnits.${one}`) })),
+)
+const rules = computed(() => RULES.map((one) => ({ id: one, text: t(`preset.rules.${one}`) })))
 
 const week = computed<readonly Day[]>(() =>
   WEEK.map((one) => ({ ...one, level: getLoadOn(settings.value.load, one.id) / WHOLE_LOAD })),
@@ -95,9 +98,9 @@ function onDateChange(event: Event) {
       v-else-if="field === 'learned'"
       :model-value="settings.learned"
       :choices="rules"
-      :name="words.fieldName('learned')"
-      :search-name="words.fieldName('learned')"
-      :empty-text="words.selectEmpty"
+      :name="t('preset.fields.learned.name')"
+      :search-name="t('preset.fields.learned.name')"
+      :empty-text="t('preset.noChoices')"
       :aria-labelledby="`preset-${field}`"
       class="preset-settings__choice"
       data-preset="choice"
@@ -121,7 +124,7 @@ function onDateChange(event: Event) {
         @commit="onFieldCommit"
       />
       <span class="preset-settings__percent" data-preset="percent">
-        {{ words.percent(settings.backlog) }}
+        {{ formatHundredths(settings.backlog) }}
       </span>
     </template>
     <WeekdayChips

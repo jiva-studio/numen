@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { LoadingIndicator } from '@numen/ui'
-import { WORDS as words } from '../../../../lib/words'
+import { t } from '../../../../../lib/t'
 </script>
 
 <template>
-  <LoadingIndicator data-control="waiting" :label="words.waiting" :delay="0" />
+  <LoadingIndicator data-control="waiting" :label="t('preset.waiting')" :delay="0" />
 </template>

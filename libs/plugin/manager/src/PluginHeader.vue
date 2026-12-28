@@ -8,7 +8,7 @@ import { getCategoryIcon } from './categoryIcons'
 import { getPluginCategory } from './filter'
 import PluginMarks from './PluginMarks.vue'
 import { isOfficialPlugin, type ManagedPlugin } from './plugins'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -49,7 +49,7 @@ const hasMarks = computed(
         :revocation-reason="revocationReason"
       />
       <span v-if="props.plugin.version" class="plugin-header__version">
-        {{ words.pluginVersion(props.plugin.version) }}
+        {{ t('plugin.version', { version: props.plugin.version }) }}
       </span>
       <code class="plugin-header__id">{{ props.plugin.id }}</code>
     </div>

@@ -11,7 +11,7 @@ import {
 import { DeckEditor } from '../cards/deck-editor'
 import FileStatePrompt from '../FileStatePrompt.vue'
 import DeckScheduleBar from './DeckScheduleBar.vue'
-import { WORDS as words } from '../../../words'
+import { t } from '../../../lib/t'
 import type { DeckTabState } from '../../../lib/tabs'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -81,12 +81,11 @@ function buildBlankCard(cardModel: string) {
       :error-message="data.errorMessage.value"
       :is-gone="data.note.value.state === 'gone'"
       :has-unsaved-text="data.note.value.hasUnsavedText"
-      :words="words"
       @keep="onKeep"
       @take="onTake"
     />
 
-    <ul v-if="data.marks.value.whole.length" class="caution wrong" :aria-label="words.problems">
+    <ul v-if="data.marks.value.whole.length" class="caution wrong" :aria-label="t('file.problems')">
       <li v-for="(text, at) in data.marks.value.whole" :key="at">{{ text }}</li>
     </ul>
 
@@ -103,7 +102,7 @@ function buildBlankCard(cardModel: string) {
         :cards="data.deckCards.value"
         :sections="data.sections.value"
         :card-models="data.cardModels.value"
-        :name="words.deck"
+        :name="t('deck.name')"
         :wrong="validationErrors"
         @add="onAddCard"
         @remove="onRemoveCard"

@@ -10,6 +10,7 @@ import { computed, onScopeDispose, shallowRef, watch, type ComputedRef, type Ref
 import { reviewService as cards } from '../api/client'
 import { useScreens } from './screens'
 import { getDeckName } from '../lib/review'
+import { t } from '../lib/t'
 import {
   useReviewDays,
   useVaultPresets,
@@ -55,12 +56,12 @@ const reportSessionNotice = (
 ) => {
   if (report.unwritten.length) {
     showNotice(
-      `Not asked from ${report.unwritten.map(getDeckName).join(', ')}: the deck could not be written.`,
+      t('review.unwritten', { decks: report.unwritten.map(getDeckName).join(', ') }),
       'warning',
     )
   }
   if (report.skipped > 0) {
-    showNotice(`${report.skipped} answers in this vault could not be read.`, 'warning')
+    showNotice(t('review.skipped', { count: report.skipped }), 'warning')
   }
 }
 

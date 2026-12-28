@@ -8,6 +8,7 @@ import { expect, type Locator, type ViewportSize } from 'playwright/test'
 import { callRPC, listVaults, openVault } from '../../../e2e/desktop/tests/support/vault.js'
 import { waitForWindow } from '../../../e2e/desktop/tests/support/workspace.js'
 import { ApplicationDriver } from './application.js'
+import type { Applications } from './applications.js'
 import { FileTreeDriver } from './file-tree.js'
 import { IdentityDriver } from './identity.js'
 import { PaletteDriver } from './palette.js'
@@ -62,6 +63,7 @@ interface ReaderParts {
   readonly first: Scenario
   readonly viewport: ViewportSize | null
   readonly sync: SyncDriver
+  readonly applications: Applications
 }
 
 export class SharedReaderDriver {
@@ -80,6 +82,7 @@ export class SharedReaderDriver {
   async createIdentity(name: ReaderName): Promise<void> {
     if (this.readers.has(name)) throw new Error(`the ${name} has an identity already`)
     const scenario = new Scenario(this.parts.first.page, this.parts.viewport)
+    this.parts.applications.add(name, scenario)
     scenario.createVault(HOME_VAULT)
     scenario.setPluginSetting(SYNC_PLUGIN, 'receivedFolder', path.join(scenario.getWorld().root, RECEIVED_FOLDER))
     this.parts.sync.setPlugin(scenario)

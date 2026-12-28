@@ -1,9 +1,23 @@
-import { PLUGIN_WORDS } from '@numen/plugin-manager'
-
 /** UI copy of the settings tab: group headings, setting titles and descriptions. */
 // Stryker disable StringLiteral: interface copy that code never compares
 export const WORDS = {
-  ...PLUGIN_WORDS,
+  settings: 'Settings',
+  systemSettings: 'System',
+  systemSettingsDetail: 'File names and performance',
+  appearanceSettings: 'Appearance',
+  editorSettings: 'Editor',
+  searchSettings: 'Search',
+  connections: 'Connections',
+  identityAndLicenses: 'Identity and licenses',
+  pluginShowDetails: 'Show details',
+  pluginRetry: 'Retry',
+  pluginTabs: { settings: 'Settings', about: 'About' },
+  pluginDataDetail: (files: number) => `${files} files in the plugin's folder of this vault.`,
+  pluginDataDelete: 'Delete data',
+  pluginDataAsking: (name: string, files: number) =>
+    `Delete ${files} files of ${name}? Its texts leave search. This cannot be undone.`,
+  pluginDataConfirm: 'Delete',
+  pluginDataKeep: 'Keep',
   processDetails: 'Details',
   /** Shown in place of the settings file path until the path is known. */
   file: 'numen.json in the configuration folder',

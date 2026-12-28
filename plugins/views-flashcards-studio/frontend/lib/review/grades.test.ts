@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { Rating } from '../wire/review'
 
-import { GRADE_LABELS, RATING_BY_GRADE } from './grades'
+import { t } from '../t'
+import { RATING_BY_GRADE } from './grades'
 
 describe('the four answers', () => {
   // The recorded rating is the grade the user selected. Nothing downstream can
@@ -16,9 +17,9 @@ describe('the four answers', () => {
   })
 
   it('each have a word to press', () => {
-    expect(GRADE_LABELS.again).toBe('Again')
-    expect(GRADE_LABELS.hard).toBe('Hard')
-    expect(GRADE_LABELS.good).toBe('Good')
-    expect(GRADE_LABELS.easy).toBe('Easy')
+    expect(t('grade.again')).toBe('Again')
+    expect(t('grade.hard')).toBe('Hard')
+    expect(t('grade.good')).toBe('Good')
+    expect(t('grade.easy')).toBe('Easy')
   })
 })

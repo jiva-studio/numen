@@ -1,35 +1,12 @@
-/** Interface copy for a preset on this screen: its goal, its day, and why it schedules nothing. */
-// Stryker disable StringLiteral: interface copy that code never compares
+/** The texts of a preset on this screen: its goal, its day, and why it schedules nothing. */
 import { StopReason } from '../../lib/stop'
 import { formatStopReasonMessage } from '../../lib/wire/stop'
-import { formatCount, formatPercent } from '@numen/ui'
+import { formatPercent } from '@numen/ui'
+import { t } from '../../lib/t'
 import { parseDay, countDays } from '../../lib/day'
 
 import { isSpent } from './progress'
 import type { Preset, Settings } from './types'
-
-/**
- * Why a preset or a deck under it is asking nothing.
- */
-export const STOPPED = {
-  /** The day held none of its cards. */
-  nothing: 'nothing due today',
-  /** The budget is spent; a deck reporting the same shows this text. */
-  full: 'daily limit reached',
-  /** Every review card here is unbegun, and the preset begins none a day. */
-  noneToBegin: 'no new cards',
-} as const
-
-/**
- * How much of a deck is learned, and the text used when no share can be computed.
- *
- * The word accompanies the figure.
- */
-export const LEARNED = {
-  share: (of: number) => `${formatPercent(of)} learned`,
-  /** The preset scheduling the deck could not be read, and the rule is its. */
-  unruled: 'no learned rule',
-} as const
 
 /**
  * How many cards starting a session on this preset would present, which is what
@@ -38,8 +15,8 @@ export const LEARNED = {
  * It is the count the session itself will ask, so it is printed as is.
  */
 export const getLeftWords = (one: Preset): string => {
-  if (one.cards > 0) return formatCount(one.cards, 'card')
-  return isSpent(one) ? STOPPED.full : STOPPED.nothing
+  if (one.cards > 0) return t('preset.cards', { count: Math.round(one.cards) })
+  return isSpent(one) ? t('decks.limitReached') : t('decks.nothingDue')
 }
 
 /**
@@ -65,20 +42,17 @@ export const getStoppedWords = (
  */
 export const getGoalWords = (settings: Settings, today: string): string => {
   switch (settings.goal) {
-    // Stryker restore next-line StringLiteral
     case 'retention':
-      return `${formatPercent(settings.retention)} remembered`
-    // Stryker restore next-line StringLiteral
+      return t('preset.remembered', { share: formatPercent(settings.retention) })
     case 'date': {
       if (!settings.byDate) return formatStopReasonMessage(StopReason.NO_DAY)
       const daysLeft = countDays(today, settings.byDate)
-      if (daysLeft <= 0) return `by ${getDayWords(settings.byDate)}`
-      return `${formatCount(daysLeft, 'day')} to ${getDayWords(settings.byDate)}`
+      if (daysLeft <= 0) return t('decks.goalBy', { day: getDayWords(settings.byDate) })
+      return t('preset.daysTo', { count: daysLeft, day: getDayWords(settings.byDate) })
     }
-    // Stryker restore next-line StringLiteral
     case 'minutes':
       if (settings.minutesADay === 0) return formatStopReasonMessage(StopReason.NO_MINUTES)
-      return `${formatCount(settings.minutesADay, 'minute')} a day`
+      return t('preset.minutesADay', { count: Math.round(settings.minutesADay) })
   }
 }
 

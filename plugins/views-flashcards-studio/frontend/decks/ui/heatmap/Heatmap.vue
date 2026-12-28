@@ -19,7 +19,7 @@ import type { Day } from '../../lib/heatmap/heatmap'
 import type { Tally } from '../../lib/heatmap/tally'
 import { useWidth } from '../../model/heatmap/width'
 import type { Words } from '../../lib/heatmap/words'
-import { WORDS } from '../../lib/screenWords'
+import { t } from '../../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
@@ -65,7 +65,7 @@ const onSetPointed = (day: Day, press: MouseEvent) => {
       :width="room"
       :height="height"
       role="img"
-      :aria-label="WORDS.heatmap"
+      :aria-label="t('decks.heatmap')"
     >
       <rect
         v-for="square in cells"

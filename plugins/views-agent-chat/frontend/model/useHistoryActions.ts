@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef } from 'vue'
 import { reportFailure, runInBackground, useContextMenu, type MenuItem } from '@numen/ui'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 import type { useAgentHistory } from './useAgentHistory'
 
 type History = ReturnType<typeof useAgentHistory>
@@ -82,26 +82,26 @@ export function useHistoryActions(history: History | undefined) {
 
 function getMenuItems(sort: string | undefined, hasSelection: boolean): readonly MenuItem[] {
   return [
-    { id: 'new', text: WORDS.newChat },
+    { id: 'new', text: t('history.newChat') },
     ...(hasSelection
       ? [
-          { id: 'rename', text: WORDS.rename },
-          { id: 'delete', text: WORDS.deleteChat, isDanger: true },
+          { id: 'rename', text: t('history.rename') },
+          { id: 'delete', text: t('history.deleteChat'), isDanger: true },
         ]
       : []),
     {
       id: 'sort',
-      text: WORDS.sortChats,
+      text: t('history.sortChats'),
       group: 'sort',
       children: [
         {
           id: 'lastMessageAt',
-          text: WORDS.lastMessage,
+          text: t('history.lastMessage'),
           isDisabled: sort === 'lastMessageAt',
         },
         {
           id: 'lastModifiedAt',
-          text: WORDS.lastChange,
+          text: t('history.lastChange'),
           isDisabled: sort === 'lastModifiedAt',
         },
       ],

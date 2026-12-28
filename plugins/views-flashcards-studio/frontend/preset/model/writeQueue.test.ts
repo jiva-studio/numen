@@ -16,7 +16,7 @@ import { asValue } from '@numen/plugin-sdk'
 import { DEFAULTS, type Presets } from '../../lib/presets'
 import type { PresetReadResult, PresetWriteResult } from '../../lib/presetResults'
 import { StopReason } from '../../lib/stop'
-import { WORDS as words } from '../lib/words'
+import { t } from '../../lib/t'
 import { createOpenPreset, readPreset } from './open'
 import { createWriteQueue, sendWrite } from './presetWrite'
 import { flushWrites, requestWrite } from './writeQueue'
@@ -54,7 +54,7 @@ describe('one write', () => {
 
   it('clears an earlier failure once it is done', async () => {
     const queue = createWriteQueue()
-    queue.status.errorMessage.value = words.unwritten
+    queue.status.errorMessage.value = t('preset.unwritten')
     queue.status.hasFailedWrite.value = true
     queue.unsaved.dirtyFields.add('retention')
     const { core } = createCore({ ok: true, value: { at: 'v1', version: 1n } })
@@ -105,7 +105,7 @@ describe('a write the vault could not be requested for', () => {
 
     await sendWrite(queue, createWriteOpts(core, createMessages().writeMessage))
 
-    expect(queue.status.errorMessage.value).toBe(words.unwritten)
+    expect(queue.status.errorMessage.value).toBe(t('preset.unwritten'))
   })
 })
 

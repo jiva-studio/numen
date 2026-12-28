@@ -7,7 +7,7 @@ import { StopReason } from '../../../lib/stop'
 import { asFailure, asValue } from '@numen/plugin-sdk'
 import { DEFAULTS, NO_BOUNDS, type PresetChoice, type Presets } from '../../../lib/presets'
 import type { PresetReadResult, PresetWriteResult } from '../../../lib/presetResults'
-import { WORDS } from '../../../words'
+import { t } from '../../../lib/t'
 import { useDeckSchedule, type ScheduledStore } from './useDeckSchedule'
 
 const SCHEDULING = { stops: StopReason.NOTHING, stopsOn: StopReason.NOTHING }
@@ -114,7 +114,7 @@ describe('the preset a deck is scheduled by', () => {
 
     expect(schedule.getDeckPreset('a')).toStrictEqual({
       path: '',
-      name: WORDS.defaults,
+      name: t('preset.defaults'),
       errorMessage: '',
     })
   })
@@ -134,7 +134,7 @@ describe('the preset a deck is scheduled by', () => {
 
     await schedule.refreshDeckPreset('Animals.md')
 
-    expect(schedule.getDeckPreset('a').name).toBe(WORDS.defaults)
+    expect(schedule.getDeckPreset('a').name).toBe(t('preset.defaults'))
   })
 
   it('remains where the read failed after a preset was read', async () => {
@@ -165,7 +165,7 @@ describe('the preset a deck is scheduled by', () => {
 
     await schedule.refreshDeckPreset('Animals.md')
 
-    expect(schedule.getDeckPreset('a').name).toBe(WORDS.unnamed('presets/Slow.md'))
+    expect(schedule.getDeckPreset('a').name).toBe('Slow.md')
   })
 
   it('says the first problem against what the deck names', async () => {
@@ -185,7 +185,7 @@ describe('the preset a deck is scheduled by', () => {
 
     expect(schedule.getDeckPreset('a')).toStrictEqual({
       path: '',
-      name: WORDS.defaults,
+      name: t('preset.defaults'),
       errorMessage: 'Gone',
     })
   })
@@ -202,9 +202,9 @@ describe('the presets a deck may be put on', () => {
     await schedule.listing.listPresets()
 
     expect(schedule.listing.choices.value).toStrictEqual([
-      { path: '', name: WORDS.defaults },
+      { path: '', name: t('preset.defaults') },
       { path: 'Slow.md', name: 'Slow' },
-      { path: 'presets/Fast.md', name: WORDS.unnamed('presets/Fast.md') },
+      { path: 'presets/Fast.md', name: 'Fast.md' },
     ])
   })
 })
@@ -231,7 +231,7 @@ describe('a deck put on a preset', () => {
     const { schedule, state } = open()
     state.write = asFailure('notFound')
     await schedule.scheduleDeck('a', 'Slow.md')
-    expect(schedule.getDeckPreset('a').errorMessage).toBe(WORDS.notScheduled)
+    expect(schedule.getDeckPreset('a').errorMessage).toBe(t('deck.notScheduled'))
     state.write = asValue({ at: '', version: 1n })
 
     await schedule.scheduleDeck('a', 'Slow.md')
@@ -245,7 +245,7 @@ describe('a deck put on a preset', () => {
 
     await schedule.scheduleDeck('a', 'Slow.md')
 
-    expect(schedule.getDeckPreset('a').errorMessage).toBe(WORDS.notScheduledChanged)
+    expect(schedule.getDeckPreset('a').errorMessage).toBe(t('deck.notScheduledChanged'))
   })
 
   it('says the vault could not be reached, and notifies no file', async () => {
@@ -254,7 +254,7 @@ describe('a deck put on a preset', () => {
 
     await schedule.scheduleDeck('a', 'Slow.md')
 
-    expect(schedule.getDeckPreset('a').errorMessage).toBe(WORDS.unreachable)
+    expect(schedule.getDeckPreset('a').errorMessage).toBe(t('file.unreachable'))
     expect(applyPathChanges).not.toHaveBeenCalled()
   })
 })

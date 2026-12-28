@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import ConversationView from './ConversationView.vue'
 import { createAgentConnections } from '../fixtures'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 const { host: connections } = createAgentConnections({})
 
@@ -17,7 +17,7 @@ describe('ConversationView', () => {
 
   it('says there are no messages yet where the answers would be', () => {
     const view = mount(ConversationView, { props: { context: { connections } } })
-    expect(view.text()).toContain(WORDS.noTranscript)
+    expect(view.text()).toContain(t('chat.noMessages'))
   })
 
   it('takes the keyboard into the field when the host focuses it', () => {

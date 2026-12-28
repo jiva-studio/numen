@@ -3,7 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { effectScope } from 'vue'
 import type { ConnectionHost } from '@numen/plugin-sdk'
 import type { conversationview } from '@numen/plugin-sdk/contracts'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 import { createAgentConnections, say, type TaskScript } from '../fixtures'
 import { useConversationView } from './useConversationView'
 
@@ -87,7 +87,7 @@ describe('the conversation view', () => {
     expect(open({ placeholder: 'Ask about this card' }).view.placeholder).toBe(
       'Ask about this card',
     )
-    expect(open().view.placeholder).toBe(WORDS.ask)
+    expect(open().view.placeholder).toBe(t('chat.ask'))
   })
 })
 

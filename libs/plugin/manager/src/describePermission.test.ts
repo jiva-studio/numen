@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describePermission } from './words'
+import { describePermission } from './describePermission'
 import { PERMISSION } from './vocabulary'
 
 describe('describePermission', () => {

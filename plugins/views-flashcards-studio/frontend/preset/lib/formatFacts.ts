@@ -1,5 +1,5 @@
-// Stryker disable StringLiteral: interface copy that code never compares
-import { formatCount, formatPercent, pickPlural } from '@numen/ui'
+import { formatPercent } from '@numen/ui'
+import { t } from '../../lib/t'
 import type { BuyFact, LearningFact, MaterialFact } from './facts'
 
 /** A count formatted for display. */
@@ -13,19 +13,19 @@ export const sayAsSentence = (clause: string): string =>
 export const formatBuyFact = (fact: BuyFact): string => {
   switch (fact.kind) {
     case 'daysOff':
-      return `${formatCount(fact.days, 'day')} off`
+      return t('preset.daysOff', { count: Math.round(fact.days) })
     case 'minutesADay':
-      return `${formatCount(fact.minutes, 'minute')} a day`
+      return t('preset.minutesADay', { count: Math.round(fact.minutes) })
     case 'remembered':
-      return `${formatPercent(fact.share)} remembered`
+      return t('preset.remembered', { share: formatPercent(fact.share) })
     case 'cardsASession':
-      return `${formatCount(fact.cards, 'card')} a session`
+      return t('preset.cardsASession', { count: Math.round(fact.cards) })
     case 'cannotGetThere':
-      return `${count(fact.short)} of ${count(fact.cards)} not reachable`
+      return t('preset.notReachable', { short: count(fact.short), cards: count(fact.cards) })
     case 'overdueGone':
-      return `overdue gone in ${formatCount(fact.days, 'day')}`
+      return t('preset.overdueGone', { count: Math.round(fact.days) })
     case 'overdueStays':
-      return `not within ${formatCount(fact.horizon, 'day')}`
+      return t('preset.overdueStays', { count: Math.round(fact.horizon) })
   }
 }
 
@@ -33,13 +33,13 @@ export const formatMaterialFact = (fact: MaterialFact): { figure: string; name: 
   const figure = count(fact.count)
   switch (fact.kind) {
     case 'decks':
-      return { figure, name: pickPlural(fact.count, 'deck') }
+      return { figure, name: t('preset.materialDecks', { count: Math.round(fact.count) }) }
     case 'cards':
-      return { figure, name: pickPlural(fact.count, 'card') }
+      return { figure, name: t('preset.materialCards', { count: Math.round(fact.count) }) }
     case 'overdue':
-      return { figure, name: 'overdue' }
+      return { figure, name: t('preset.materialOverdue') }
     case 'unbegun':
-      return { figure, name: 'new' }
+      return { figure, name: t('preset.materialNew') }
   }
 }
 
@@ -47,15 +47,18 @@ export const formatMaterialFact = (fact: MaterialFact): { figure: string; name: 
 export const formatLearningFact = (fact: LearningFact): { figure: string; name: string } => {
   switch (fact.kind) {
     case 'notYet':
-      return { figure: 'not yet', name: 'in the days ahead' }
+      return { figure: t('preset.notYet'), name: t('preset.daysAhead') }
     case 'allToday':
-      return { figure: 'today', name: 'all learned' }
+      return { figure: t('preset.today'), name: t('preset.allLearned') }
     case 'daysToLearn':
       return {
         figure: count(fact.days),
-        name: pickPlural(fact.days, 'day to learn it', 'days to learn it'),
+        name: t('preset.daysToLearn', { count: Math.round(fact.days) }),
       }
     case 'learnedToday':
-      return { figure: `${count(fact.learned)} of ${count(fact.cards)}`, name: 'learned today' }
+      return {
+        figure: t('preset.learnedOf', { learned: count(fact.learned), cards: count(fact.cards) }),
+        name: t('preset.learnedToday'),
+      }
   }
 }

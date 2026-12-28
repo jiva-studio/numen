@@ -14,7 +14,7 @@ import PluginAuditFinding from './PluginAuditFinding.vue'
 import PluginAuditRecord from './PluginAuditRecord.vue'
 import PluginAuditText from './PluginAuditText.vue'
 import type { PluginAudit } from './plugins'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -30,33 +30,33 @@ const shown = computed(() => (props.isUnavailable ? null : view.value.shown))
 </script>
 
 <template>
-  <IslandCard :title="words.auditLatest">
+  <IslandCard :title="t('audit.latest')">
     <template v-if="shown" #aside>
       <strong class="plugin-audit-status" :data-status="shown.status">
-        {{ words.auditStatus[shown.status] }}
+        {{ t(`audit.status.${shown.status}`) }}
       </strong>
     </template>
-    <p v-if="props.isUnavailable" class="plugin-audit__row">{{ words.auditUnavailable }}</p>
-    <p v-else-if="!shown" class="plugin-audit__row">{{ words.auditNone }}</p>
+    <p v-if="props.isUnavailable" class="plugin-audit__row">{{ t('audit.unavailable') }}</p>
+    <p v-else-if="!shown" class="plugin-audit__row">{{ t('audit.none') }}</p>
     <template v-else>
       <p v-if="view.isOtherVersion" class="plugin-audit__row plugin-audit__row--other">
-        {{ words.auditOtherVersion(props.version, shown.version) }}
+        {{ t('audit.otherVersion', { version: props.version, audited: shown.version }) }}
       </p>
       <PluginAuditFacts :facts="facts" />
     </template>
   </IslandCard>
   <template v-if="shown">
-    <IslandCard v-if="shown.summary" :title="words.auditSummary">
+    <IslandCard v-if="shown.summary" :title="t('audit.summary')">
       <p class="plugin-audit__summary">
         <PluginAuditText :text="shown.summary" />
       </p>
     </IslandCard>
-    <IslandCard v-if="view.findings.length > 0" :title="words.auditFindings">
+    <IslandCard v-if="view.findings.length > 0" :title="t('audit.findings')">
       <ul class="plugin-audit__list">
         <PluginAuditFinding v-for="(group, index) in view.findings" :key="index" :group="group" />
       </ul>
     </IslandCard>
-    <IslandCard v-if="view.earlier.length > 0" :title="words.auditEarlier">
+    <IslandCard v-if="view.earlier.length > 0" :title="t('audit.earlier')">
       <ul class="plugin-audit__list">
         <PluginAuditRecord v-for="audit in view.earlier" :key="audit.version" :audit="audit" />
       </ul>

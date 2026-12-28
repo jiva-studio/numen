@@ -1,7 +1,7 @@
 import { asFailure, asValue, type SearchHit, type SearchHost } from '@numen/plugin-sdk'
 import { chathistory } from '@numen/plugin-sdk/contracts'
 import type { ChatHit, ChatSearch } from '../types'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 const LIMIT = 50
 const scope = { pluginId: chathistory.PLUGIN_ID, collection: chathistory.COLLECTION }
@@ -22,7 +22,14 @@ function readHit(hit: SearchHit, isName: boolean): ChatHit[] {
 
 export function createChatSearch(search: SearchHost | undefined): ChatSearch {
   return async (query) => {
-    if (!search) return asFailure({ error: 'unavailable', message: WORDS.chatUnavailable })
+    if (!search) {
+      return asFailure({
+        error: 'unavailable',
+        get message() {
+          return t('chat.unavailable')
+        },
+      })
+    }
     const request = { query, kinds: ['plugin'] as const, limit: LIMIT, collectionFilter: scope }
     const [names, text] = await Promise.all([
       search.searchNames(request),

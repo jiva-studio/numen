@@ -15,7 +15,7 @@ import { computed } from 'vue'
 import { PresetTile } from './preset-tile'
 import { getTiles } from '../lib/tiles'
 import type { Preset } from '../lib/types'
-import { WORDS } from '../lib/screenWords'
+import { t } from '../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -34,7 +34,7 @@ const tiles = computed(() => getTiles(props.presets, props.today))
 
 <template>
   <section v-if="tiles.length" class="presets">
-    <ul class="presets__list" :aria-label="WORDS.goalsToday">
+    <ul class="presets__list" :aria-label="t('decks.goalsToday')">
       <li v-for="tile in tiles" :key="tile.one.path" class="presets__tile">
         <PresetTile :tile="tile" @start="$emit('start', tile.one.path)" />
       </li>

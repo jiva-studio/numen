@@ -14,7 +14,7 @@ import { AnswerButton } from './answer-button'
 import type { PanelPlace } from '../model/carousel'
 import { ASK_KEY, READ_KEY, getDeckName, grades } from '../../lib/review'
 import type { ReviewCard } from '../lib/cards'
-import { WORDS as words } from '../lib/cardWords'
+import { t } from '../../lib/t'
 import type { Grade } from '../../lib/review'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -48,29 +48,29 @@ const buildChord = (letter: string) => getKeyChord(letter, nav.userAgent)
       <span class="session__deck">{{ getDeckName(card.address.deck) }}</span>
       <span v-if="card.address.section">{{ card.address.section }}</span>
       <span>{{ card.address.template }}</span>
-      <span v-if="card.isNew" class="session__new">{{ words.newCard }}</span>
-      <span class="session__left">{{ words.left(left) }}</span>
+      <span v-if="card.isNew" class="session__new">{{ t('session.newCard') }}</span>
+      <span class="session__left">{{ t('session.left', { count: left }) }}</span>
 
       <!-- What a person does beside answering, each one carrying the key it is
            done with. They stand at the end of the line that says where the card
            is from. -->
       <Button variant="ghost" size="small" :disabled="!canTakeBack" @click="$emit('take-back')">
         <KeyCap :keys="{ icons: [], letter: 'u' }" />
-        {{ words.undo }}
+        {{ t('session.undo') }}
       </Button>
       <!-- The two panels stand in the order they stand in the strip: what is
            read is to the left of the card, and what is asked to the right. -->
       <Button variant="ghost" size="small" @click="$emit('read', '')">
         <KeyCap :keys="buildChord(READ_KEY)" />
-        {{ words.read }}
+        {{ t('session.read') }}
       </Button>
       <Button variant="ghost" size="small" @click="$emit('ask')">
         <KeyCap :keys="buildChord(ASK_KEY)" />
-        {{ words.ask }}
+        {{ t('session.ask') }}
       </Button>
       <Button variant="ghost" size="small" @click="$emit('leave')">
         <KeyCap :keys="{ icons: [], letter: 'esc' }" />
-        {{ words.leave }}
+        {{ t('session.leave') }}
       </Button>
     </header>
 
@@ -107,7 +107,7 @@ const buildChord = (letter: string) => getKeyChord(letter, nav.userAgent)
       </template>
       <Button v-else variant="outline" class="session__answer" @click="$emit('show')">
         <KeyCap :keys="{ icons: [], letter: 'space' }" />
-        {{ words.showAnswer }}
+        {{ t('session.showAnswer') }}
       </Button>
     </footer>
   </section>

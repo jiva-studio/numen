@@ -13,7 +13,8 @@ import {
 } from '../../lib/presets'
 import { findNearestGridValue, getGoalValue, produceSchedule } from '../lib/curve'
 import { getShapeKey, getGoalField } from '../lib/fields'
-import { WORDS as words } from '../lib/words'
+import { t } from '../../lib/t'
+import { formatReadError } from '../lib/formatPreset'
 import { applyGoal, applyTypedSetting, findGridIndex, reconcileSettings } from '../lib/settings'
 import { updateCurves } from './curves'
 import { createCurveState, type CurveState } from './curveState'
@@ -60,12 +61,12 @@ export const readPreset = async (one: OpenPreset, context: ReadPresetContext): P
     answer = await core.read(one.path.value)
   } catch {
     // The window states what failed; the error returned by the call adds nothing the user can act on.
-    one.writeQueue.status.errorMessage.value = words.unreachable
+    one.writeQueue.status.errorMessage.value = t('preset.unreachable')
     one.curves.current.isWaiting.value = false
     return
   }
   if (answer.ok && !takeRead(queue, answer.value)) return
-  one.writeQueue.status.errorMessage.value = answer.ok ? '' : words.notRead(answer.error)
+  one.writeQueue.status.errorMessage.value = answer.ok ? '' : formatReadError(answer.error)
   if (answer.ok) one.writeQueue.status.hasFailedWrite.value = false
   one.writeQueue.status.hasExternalChange.value = false
   one.curves.requests.answers.clear()

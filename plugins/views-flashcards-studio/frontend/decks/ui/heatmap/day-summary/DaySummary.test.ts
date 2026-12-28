@@ -10,14 +10,14 @@ import type { Words } from '../../../lib/heatmap/words'
 
 const WORDS: Words = {
   names: (day) => `on ${day}`,
-  reviewed: 'answered',
+  reviewed: (count) => `${count} answered`,
   nothing: 'Nothing answered',
-  toCome: 'to come',
+  toCome: (count) => `${count} to come`,
   again: 'Again',
   hard: 'Hard',
   good: 'Good',
   easy: 'Easy',
-  recalled: 'came back',
+  recalled: (share) => `${share} came back`,
 }
 
 const day = (overrides: Partial<Day> = {}): Day => ({

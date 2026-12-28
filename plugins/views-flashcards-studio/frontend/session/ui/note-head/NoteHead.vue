@@ -2,7 +2,7 @@
 /**
  * The title of one note where it is read, and the secondary text under it.
  */
-import { WORDS as words } from '../../lib/notesWords'
+import { t } from '../../../lib/t'
 import type { Neighbor } from '../../api/notes'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -18,7 +18,7 @@ const getNoteName = (one: Neighbor) => one.title || one.written
     <!-- The path is here because two notes can be called the same thing. -->
     <p class="reading__quiet">
       <span v-if="props.note.path">{{ props.note.path }}</span>
-      <span v-if="!props.note.hasPoints">{{ words.pointsHere }}</span>
+      <span v-if="!props.note.hasPoints">{{ t('notes.pointsHere') }}</span>
       <span v-if="props.note.label">{{ props.note.label }}</span>
     </p>
   </header>

@@ -1,6 +1,6 @@
 /**
  * Which facts the preset tab states about a place on the curve and about the
- * material, and in what order. How a fact is worded is `words.ts`.
+ * material, and in what order. How a fact is worded is `formatFacts.ts`.
  */
 import type { Goal } from '../../lib/presets'
 

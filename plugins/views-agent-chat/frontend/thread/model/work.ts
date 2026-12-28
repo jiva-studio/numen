@@ -4,6 +4,7 @@
  * status is known.
  */
 import { writeCharCount } from '../lib/turn'
+import { t } from '../../lib/t'
 import type { Turn } from '../../types'
 
 const getSpokenTool = (tool: string) => tool.replaceAll('_', ' ')
@@ -29,7 +30,6 @@ export interface WorkLineOptions {
   readonly put: (turn: Turn) => void
   readonly drop: (id: string) => void
   readonly paths: Map<string, string>
-  readonly waitWords: string
   readonly createId: () => string
 }
 
@@ -43,19 +43,28 @@ interface CallLine {
 
 /** The lines of one exchange, under `wait` for the wait line and names taken from `nextId` for each call. */
 export function createWorkLine(options: WorkLineOptions, wait: string): WorkLine {
-  const { put, drop, paths, waitWords, createId: nextId } = options
+  const { put, drop, paths, createId: nextId } = options
   const lines = new Map<string, CallLine>()
 
   const show = (line: CallLine) => {
-    put({
+    const { written } = line
+    const turn: Turn = {
       id: line.id,
       voice: 'doing',
       text: line.says,
       subject: line.subject,
       state: line.isEnded ? 'settled' : 'arriving',
-      ...(line.written > 0 && !line.isEnded ? { aside: writeCharCount(line.written) } : {}),
       ...(paths.has(line.id) ? { canOpen: true } : {}),
-    })
+    }
+    if (written === 0 || line.isEnded) put(turn)
+    else {
+      put({
+        ...turn,
+        get aside() {
+          return writeCharCount(written)
+        },
+      })
+    }
   }
 
   return {
@@ -85,8 +94,19 @@ export function createWorkLine(options: WorkLineOptions, wait: string): WorkLine
       show(line)
     },
     setWaiting: (on) => {
-      if (on) put({ id: wait, voice: 'doing', text: waitWords, subject: '', state: 'arriving' })
-      else drop(wait)
+      if (!on) {
+        drop(wait)
+        return
+      }
+      put({
+        id: wait,
+        voice: 'doing',
+        get text() {
+          return t('chat.thinking')
+        },
+        subject: '',
+        state: 'arriving',
+      })
     },
     clear: () => {
       for (const line of lines.values()) {

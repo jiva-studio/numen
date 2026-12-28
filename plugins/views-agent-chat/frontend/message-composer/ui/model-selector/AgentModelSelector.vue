@@ -6,7 +6,7 @@ import type { Position } from '@numen/ui'
 import { buildModelMenuItems } from '../../lib/menuItems'
 import type { AgentModelOption } from '../../model/options'
 import { browserTimer, useDelayedOpen } from '../../model/opening'
-import { COMPOSER_WORDS, NO_AGENT_INSTALLED } from '../../model/words'
+import { t } from '../../../lib/t'
 import type { AgentModelSelectorProps } from './AgentModelSelector.types'
 
 const props = withDefaults(defineProps<AgentModelSelectorProps>(), {
@@ -14,11 +14,8 @@ const props = withDefaults(defineProps<AgentModelSelectorProps>(), {
   selectedAgentId: '',
   selectedModelId: '',
   isDisabled: false,
-  emptyLabel: NO_AGENT_INSTALLED,
   pendingAgentIds: () => [],
-  loadingLabel: COMPOSER_WORDS.loading,
   failedAgentIds: () => [],
-  failedLabel: COMPOSER_WORDS.failed,
   timer: () => browserTimer,
 })
 
@@ -55,7 +52,7 @@ const currentOption = computed(() => {
 
 const label = computed(() => {
   const active = currentOption.value
-  if (!active) return props.emptyLabel
+  if (!active) return props.emptyLabel ?? t('composer.noAgentInstalled')
   return `${active.agentTitle} · ${active.modelTitle}`
 })
 
@@ -68,8 +65,8 @@ const menuItems = computed<ListItem[]>(() =>
     options: props.options,
     pendingAgentIds: props.pendingAgentIds,
     failedAgentIds: props.failedAgentIds,
-    loadingLabel: props.loadingLabel,
-    failedLabel: props.failedLabel,
+    loadingLabel: props.loadingLabel ?? t('composer.loading'),
+    failedLabel: props.failedLabel ?? t('composer.modelsFailed'),
   }),
 )
 
@@ -126,7 +123,11 @@ function onDismiss() {
       :placement="{ at: menuPosition }"
       :model-value="currentKey"
       :from="trigger"
-      :words="{ label: 'Model', placeholder: 'Search models', empty: 'No models found' }"
+      :words="{
+        label: t('composer.model'),
+        placeholder: t('composer.searchModels'),
+        empty: t('composer.noModels'),
+      }"
       :max-rows="12"
       @select="onChoose"
       @close="onDismiss"

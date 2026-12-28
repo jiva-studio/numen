@@ -6,7 +6,7 @@ import { computed, useTemplateRef } from 'vue'
 import type { conversationview } from '@numen/plugin-sdk/contracts'
 import Agent from './Agent.vue'
 import type { ComposerChoices, ComposerWords } from '../message-composer'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import { useConversationView } from '../model/useConversationView'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -19,14 +19,10 @@ defineExpose({ focus: () => agent.value?.focus({ preventScroll: true }) })
 const view = useConversationView(props.context)
 const agent = useTemplateRef<InstanceType<typeof Agent>>('agent')
 
-const composerWords: Partial<ComposerWords> = {
+const composerWords = computed<Partial<ComposerWords>>(() => ({
   placeholder: view.placeholder,
-  send: words.send,
-  stop: words.stop,
-  reasoning: words.reasoning,
-  loading: words.loading,
-  failed: words.modelsFailed,
-}
+  stop: t('chat.stopAgent'),
+}))
 
 const choices = computed<ComposerChoices>(() => ({
   options: view.agents.offered.options.value,
@@ -60,9 +56,9 @@ const onOpenChoices = () => {
     @select-reasoning="view.agents.selectReasoningLevel"
     @open-choices="onOpenChoices"
   >
-    <template #silence>{{ words.noTranscript }}</template>
+    <template #silence>{{ t('chat.noMessages') }}</template>
     <template #failure="{ turn }">
-      {{ turn.voice === 'prompt' ? words.unsent : words.stopped }}
+      {{ turn.voice === 'prompt' ? t('chat.notSent') : t('chat.stopped') }}
     </template>
   </Agent>
 </template>

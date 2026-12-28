@@ -13,7 +13,7 @@ import { computed, ref, shallowRef } from 'vue'
 import type { TextLink } from '@numen/plugin-sdk'
 import type { LinkPiece } from '@numen/ui'
 
-import { WORDS as words } from '../lib/notesWords'
+import { t } from '../../lib/t'
 import type { DeckNeighborhood, Neighbor } from '../api/notes'
 
 /** What the panel requires from the host window. */
@@ -86,12 +86,12 @@ function useDeckNotes(
       unread.value = neighborhood.unread
       activeDeck = deck
       for (const one of neighborhood.notes) {
-        if (one.body) fetchLinks(deck, one).catch(() => showNotice(words.unreached))
+        if (one.body) fetchLinks(deck, one).catch(() => showNotice(t('notes.unreached')))
       }
     } catch {
       if (pendingDeck !== deck) return
       failed = true
-      showNotice(words.unreached)
+      showNotice(t('notes.unreached'))
     } finally {
       if (pendingDeck === deck) {
         if (failed) clearNotes()

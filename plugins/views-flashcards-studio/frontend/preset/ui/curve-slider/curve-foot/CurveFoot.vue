@@ -4,7 +4,7 @@
  * grid, and the name of the axis they run along.
  */
 import type { Goal } from '../../../../lib/presets'
-import { WORDS as words } from '../../../lib/words'
+import { getAxisXName } from '../../../lib/formatPreset'
 import type { CurveSliderState } from '../useCurveSlider'
 import '../curve-slider.css'
 
@@ -40,7 +40,7 @@ const { atLeast, atMost } = bounds
     </p>
 
     <p class="curve-slider__name curve-slider__name--x" data-control="name" data-axis="x">
-      {{ words.axisX(props.goal) }}
+      {{ getAxisXName(props.goal) }}
     </p>
   </div>
 </template>

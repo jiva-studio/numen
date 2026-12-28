@@ -4,6 +4,7 @@
  * is the caller's. No DOM, no measurement, no clock.
  */
 
+import { t } from '../t'
 import type { FieldValue } from './card'
 import { getDeclaredFields, getSealedMap, type Problems, type InsertionPoint } from './order'
 
@@ -68,21 +69,39 @@ export interface DeckWords extends CardWords {
   readonly sectionObjection: string
 }
 
-export const DECK_NAME = 'Deck'
-
 export const DECK_WORDS: DeckWords = {
-  add: 'Add a card',
-  addSection: 'Add a section',
-  remove: 'Remove',
-  drag: 'Reorder',
-  cut: 'Card model',
-  cardStem: 'Card',
-  sectionStem: 'Section',
-  nothing: 'Nothing in it',
+  get add() {
+    return t('deck.addCard')
+  },
+  get addSection() {
+    return t('deck.addSection')
+  },
+  get remove() {
+    return t('card.remove')
+  },
+  get drag() {
+    return t('card.drag')
+  },
+  get cut() {
+    return t('cardModel.name')
+  },
+  get cardStem() {
+    return t('card.stem')
+  },
+  get sectionStem() {
+    return t('deck.sectionStem')
+  },
+  get nothing() {
+    return t('card.nothing')
+  },
   describeUnknown: (cardModel) =>
-    cardModel === null ? 'Cut by no card model' : `No card model called ${cardModel}`,
-  sectionObjection: 'A section needs a name',
-  wrong: 'What is wrong',
+    cardModel === null ? t('card.noModel') : t('card.unknownModel', { name: cardModel }),
+  get sectionObjection() {
+    return t('deck.sectionBlank')
+  },
+  get wrong() {
+    return t('card.wrong')
+  },
 }
 
 /**
