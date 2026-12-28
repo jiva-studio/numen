@@ -177,6 +177,39 @@ func TestCloud_WatchReturnsTheHeartbeatTheServerAnnouncedAndTheVaultIDAsTheLinkW
 	}
 }
 
+func TestCloud_WatchSignsInOnceAndOpensAgainAfterTheServerEndedTheSession(t *testing.T) {
+	c := stacktest.StartSession(t, stacktest.DefaultPlan)
+	vault := c.CreateVault(t)
+	c.CommitNote(t, vault, "Shopping list.md", "milk")
+	signIns := 0
+	hints := c.NewCloud(c.Server.URL, func(ctx context.Context) error {
+		signIns++
+		return c.SignIn(ctx)
+	})
+	c.Server.EndSessions()
+
+	watch, err := hints.Watch(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := watch.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	event, err := watch.Receive(t.Context())
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if signIns != 1 {
+		t.Errorf("sign-ins = %d, want 1", signIns)
+	}
+	if want := hex.EncodeToString(vault.ID); event.RemoteVaultID != want {
+		t.Errorf("event = %+v, want the vault %s", event, want)
+	}
+}
+
 func TestCloud_ReadsTheRestoreEpochAndTheKeyThatSignsIt(t *testing.T) {
 	own := ownstacktest.Get(t)
 	c := stacktest.StartSession(t, stacktest.DefaultPlan)
