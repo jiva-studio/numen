@@ -1,4 +1,4 @@
-// Package chaintest does for a test computer what Numen Account does for the core: it publishes and adopts the
+// Package chaintest does for a test computer what Numen Account does for the core: it publishes the
 // chain and answers a pending revoke as Sync answers it, so the tests of Sync run without the
 // Account plugin. It writes at the account server under a session of Numen Account, as a session of Sync may only read.
 package chaintest
