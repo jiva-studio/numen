@@ -6,8 +6,33 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/locales"
 	connections "github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
 )
+
+func TestARefusalWithoutValuesIsAnsweredAsAKeyOfTheCore(t *testing.T) {
+	for want, failure := range map[string]error{
+		"connection.addressNotUrl":      connections.CheckAddress("http://[::1"),
+		"connection.addressScheme":      connections.CheckAddress("ftp://models.example"),
+		"connection.addressNoHost":      connections.CheckAddress("http://"),
+		"connection.addressCredentials": connections.CheckAddress("https://anna:secret@models.example"),
+		"connection.addressInsecure":    connections.CheckAddressWithKey("http://models.example"),
+		"connection.keyMissing":         connections.ErrKeyMissing,
+		"connection.unavailable":        &connections.ProviderError{Reason: connection.FailureReasonUnavailable},
+		"connection.rejectedKey":        &connections.ProviderError{Reason: connection.FailureReasonRejectedKey},
+		"connection.paymentRequired":    &connections.ProviderError{Reason: connection.FailureReasonPaymentRequired},
+		"connection.rateLimited":        &connections.ProviderError{Reason: connection.FailureReasonRateLimited},
+		"connection.invalidRequest":     &connections.ProviderError{Reason: connection.FailureReasonInvalidRequest},
+	} {
+		got := getDetail(failure)
+		if got != want {
+			t.Errorf("%v: detail = %q, want %q", failure, got, want)
+		}
+		if locales.GetEnglishText(got, nil) == got {
+			t.Errorf("%q is no key of the core", got)
+		}
+	}
+}
 
 func TestErrorCodesAreProducedFromFailures(t *testing.T) {
 	for want, failure := range map[v1.ErrorCode]error{

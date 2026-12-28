@@ -2,6 +2,7 @@
 export { createConnectionStore } from './model/connections'
 export type { ConnectionStore } from './model/connections'
 export { createConnectionApi, type ConnectionApi } from './api/connections'
+export { describeFailure as describeConnectionFailure } from './lib/describeFailure'
 export type {
   ConnectionChange,
   ConnectionDraft,

@@ -10,7 +10,11 @@ import {
   type SettingsApi,
   type SettingsStore,
 } from '@/entities/settings'
-import type { ConnectionApi, ConnectionStore } from '@/entities/connection'
+import {
+  describeConnectionFailure,
+  type ConnectionApi,
+  type ConnectionStore,
+} from '@/entities/connection'
 import {
   createIdentityStore,
   type IdentityApi,
@@ -236,7 +240,9 @@ function createInstallationConnections(
       operations: readonly string[],
     ) => {
       const answer = await api.listRowOptions(connectionId, field, options, operations)
-      return answer.ok ? answer : { ok: false as const, error: answer.error.message }
+      return answer.ok
+        ? answer
+        : { ok: false as const, error: describeConnectionFailure(answer.error) }
     },
     countNotes: () => countNotes(api.listFiles),
   }

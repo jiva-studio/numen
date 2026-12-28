@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setPluginLocales } from '@numen/plugin-host'
+import { createTranslator } from '@numen/ui'
 import { formatError } from '@/shared/api/errors'
 import type { Result } from '@numen/result'
 import type {
@@ -16,6 +18,8 @@ interface TypeList {
 }
 import { createConnectionApi } from '../api/connections'
 import { createConnectionStore } from './connections'
+
+afterEach(() => setPluginLocales([], createTranslator))
 
 const asValue = <T>(value: T): Result<T, ConnectionFailure> => ({ ok: true, value })
 const asFailure = (error: ConnectionFailure): Result<never, ConnectionFailure> => ({
@@ -188,6 +192,28 @@ describe('createConnectionStore', () => {
 
     expect(answer).toStrictEqual({ ok: false, error: 'Another connection has this name.' })
     expect(notify).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['connection.addressScheme', 'The address must start with http:// or https://'],
+    ['the type has no field "region"', 'A value is not accepted.'],
+  ])('answers a refused field with the reason %s as %s', async (detail, error) => {
+    const en = JSON.stringify({
+      'connection.addressScheme': 'The address must start with http:// or https://',
+    })
+    setPluginLocales([{ id: '', locales: { en } }], createTranslator)
+    const { store } = createStore(
+      createClient({
+        create: () =>
+          Promise.resolve(
+            asFailure({ error: 'invalidField', message: 'invalid request argument', detail }),
+          ),
+      }),
+    )
+
+    const answer = await store.create({ typeId: 'a.b/x', name: '', fields: {}, secrets: {} })
+
+    expect(answer).toStrictEqual({ ok: false, error })
   })
 
   it('answers a call that could not reach the core with the reason', async () => {

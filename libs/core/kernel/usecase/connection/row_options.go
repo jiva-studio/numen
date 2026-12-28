@@ -19,11 +19,24 @@ var (
 	// ErrProviderUnavailable is a provider that cannot be started or that failed the call. The text after
 	// the sentinel is the reason, from the enum of reasons and never from a service.
 	ErrProviderUnavailable = errors.New("the provider of the connection is unavailable")
+	// ErrKeyMissing is a connection whose required key is not stored, so its provider is not asked.
+	ErrKeyMissing = fmt.Errorf("%w: key missing", ErrProviderUnavailable)
 	// ErrNoOptions is a row field the type does not declare, or one that names no optionsFrom.
 	ErrNoOptions = errors.New("the type lists no options for the field")
 
 	errNotRunning = errors.New("the plugin does not run")
 )
+
+// ProviderError is an ErrProviderUnavailable with the reason the provider names.
+type ProviderError struct{ Reason connection.FailureReason }
+
+// Error returns the text of ErrProviderUnavailable and the reason.
+func (e *ProviderError) Error() string {
+	return ErrProviderUnavailable.Error() + ": " + e.Reason.String()
+}
+
+// Unwrap returns ErrProviderUnavailable.
+func (e *ProviderError) Unwrap() error { return ErrProviderUnavailable }
 
 // ReadTimeout is how long a read of the options may take. The read is not repeated: the editor shows what
 // it got, or the reason it got nothing.
@@ -267,7 +280,7 @@ func (o *Options) readOptions(
 	secrets, err := o.deps.ReadSecrets(ctx, resolved)
 	switch {
 	case errors.Is(err, connection.ErrSecretMissing):
-		return none, fmt.Errorf("%w: key missing", ErrProviderUnavailable)
+		return none, ErrKeyMissing
 	case err != nil:
 		return none, err
 	}
@@ -301,7 +314,7 @@ func getFailure(ctx context.Context, reason connection.FailureReason) error {
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return ctxErr
 	}
-	return fmt.Errorf("%w: %s", ErrProviderUnavailable, reason)
+	return &ProviderError{Reason: reason}
 }
 
 func readReason(err error) connection.FailureReason {

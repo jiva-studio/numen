@@ -187,11 +187,51 @@ func (h *Handler) ListRowOptions(
 }
 
 func getDetail(err error) string {
+	if key := getTextKey(err); key != "" {
+		return key
+	}
 	return rpcerror.GetErrorDetail(err,
 		connection.ErrNotFound, connections.ErrNameTaken, connection.ErrInvalidField,
 		connection.ErrTypeUnavailable, connection.ErrKeyStore, connection.ErrStaleRevision,
 		connections.ErrProviderUnavailable, connections.ErrNoOptions,
 	)
+}
+
+func getTextKey(err error) string {
+	switch {
+	case errors.Is(err, connections.ErrAddressNotURL):
+		return "connection.addressNotUrl"
+	case errors.Is(err, connections.ErrAddressScheme):
+		return "connection.addressScheme"
+	case errors.Is(err, connections.ErrAddressNoHost):
+		return "connection.addressNoHost"
+	case errors.Is(err, connections.ErrAddressCredentials):
+		return "connection.addressCredentials"
+	case errors.Is(err, connections.ErrAddressInsecure):
+		return "connection.addressInsecure"
+	case errors.Is(err, connections.ErrKeyMissing):
+		return "connection.keyMissing"
+	}
+	if failed, isFailed := errors.AsType[*connections.ProviderError](err); isFailed {
+		return getReasonKey(failed.Reason)
+	}
+	return ""
+}
+
+func getReasonKey(reason connection.FailureReason) string {
+	switch reason {
+	case connection.FailureReasonRejectedKey:
+		return "connection.rejectedKey"
+	case connection.FailureReasonPaymentRequired:
+		return "connection.paymentRequired"
+	case connection.FailureReasonRateLimited:
+		return "connection.rateLimited"
+	case connection.FailureReasonInvalidRequest:
+		return "connection.invalidRequest"
+	case connection.FailureReasonUnavailable:
+		return "connection.unavailable"
+	}
+	return "connection.unavailable"
 }
 
 func getErrorCode(err error) (v1.ErrorCode, bool) {

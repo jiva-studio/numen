@@ -125,8 +125,10 @@ export type ConnectionErrorCode =
   | 'providerUnavailable'
   | 'failed'
 
-/** A served refusal with the reason the core gives. */
-export type ConnectionFailure = Failure<ConnectionErrorCode>
+/** A served refusal: `message` is the text of its code, and `detail` a key of the texts of the core or a technical text. */
+export interface ConnectionFailure extends Failure<ConnectionErrorCode> {
+  readonly detail?: string
+}
 
 /** The calls of ProviderConnectionService the connections are managed through. */
 export type ConnectionRpc = Pick<
@@ -282,16 +284,22 @@ const readErrorCode = (code: ProtoErrorCode): ConnectionErrorCode | undefined =>
   }
 }
 
-const readFailure = (code: ProtoErrorCode): ConnectionFailure | undefined => {
-  const error = readErrorCode(code)
-  return error === undefined ? undefined : { error, message: formatErrorCodeMessage(code) }
+const readFailure = (answer: {
+  error: ProtoErrorCode
+  detail: string
+}): ConnectionFailure | undefined => {
+  const error = readErrorCode(answer.error)
+  return error === undefined
+    ? undefined
+    : { error, message: formatErrorCodeMessage(answer.error), detail: answer.detail }
 }
 
 const readAnswer = (answer: {
   error: ProtoErrorCode
+  detail: string
   connection?: ProviderConnection | undefined
 }): Result<ConnectionInfo, ConnectionFailure> => {
-  const failure = readFailure(answer.error)
+  const failure = readFailure(answer)
   if (failure) return asFailure(failure)
   if (answer.connection === undefined) {
     return asFailure({ error: 'notFound', message: 'The core returned no connection.' })
@@ -330,7 +338,7 @@ export const createConnectionClient = (rpc: ConnectionRpc): ConnectionClient => 
     ),
   delete: async (id) => {
     const answer = await rpc.deleteProviderConnection({ id })
-    const failure = readFailure(answer.error)
+    const failure = readFailure(answer)
     return failure ? asFailure(failure) : asValue(undefined)
   },
   listRowOptions: async (request) => {
@@ -340,7 +348,7 @@ export const createConnectionClient = (rpc: ConnectionRpc): ConnectionClient => 
       options: { ...request.options },
       operations: [...request.operations],
     })
-    const failure = readFailure(answer.error)
+    const failure = readFailure(answer)
     if (failure) return asFailure(failure)
     return asValue({
       options: answer.options.map((one) => ({

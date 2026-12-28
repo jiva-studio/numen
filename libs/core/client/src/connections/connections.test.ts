@@ -356,7 +356,7 @@ describe('createConnectionClient', () => {
     })
   })
 
-  it('reads each served error code as a failure with the text of the code', async () => {
+  it('reads each served error code as a failure with the text of the code and the detail', async () => {
     const codes: Array<[ProtoErrorCode, string]> = [
       [ProtoErrorCode.NOT_FOUND, 'notFound'],
       [ProtoErrorCode.ALREADY_EXISTS, 'nameTaken'],
@@ -385,7 +385,7 @@ describe('createConnectionClient', () => {
 
       expect(answer).toStrictEqual({
         ok: false,
-        error: { error: expected, message: formatErrorCodeMessage(code) },
+        error: { error: expected, message: formatErrorCodeMessage(code), detail: 'why' },
       })
     }
   })
@@ -408,7 +408,11 @@ describe('createConnectionClient', () => {
 
     expect(await client.delete('c00000009')).toStrictEqual({
       ok: false,
-      error: { error: 'notFound', message: formatErrorCodeMessage(ProtoErrorCode.NOT_FOUND) },
+      error: {
+        error: 'notFound',
+        message: formatErrorCodeMessage(ProtoErrorCode.NOT_FOUND),
+        detail: 'gone',
+      },
     })
     expect(deletedIds).toStrictEqual(['c00000009'])
     expect(await createConnectionClient(createRpc()).delete('c00000001')).toStrictEqual({
@@ -510,7 +514,11 @@ describe('createConnectionClient', () => {
       }),
     ).toStrictEqual({
       ok: false,
-      error: { error: 'providerUnavailable', message: 'service unavailable' },
+      error: {
+        error: 'providerUnavailable',
+        message: 'service unavailable',
+        detail: 'key rejected',
+      },
     })
   })
 
