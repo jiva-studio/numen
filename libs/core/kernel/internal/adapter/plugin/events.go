@@ -177,7 +177,7 @@ func (e *Events) TriggerEvent(ctx context.Context, event string) ([]string, erro
 	activated := make([]string, 0, len(candidates))
 	var errs []error
 	for _, id := range candidates {
-		holder := plugindomain.GetHolder(ctx, describeEvent(event))
+		holder := plugindomain.GetHolder(ctx, plugindomain.Purpose{Text: describeEvent(event)})
 		endpoint, err := e.activator.EnsureActive(withoutProvisioning(ctx), id, holder)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("activate plugin %s on %s: %w", id, event, err))
@@ -196,12 +196,12 @@ func (e *Events) TriggerEvent(ctx context.Context, event string) ([]string, erro
 
 func describeEvent(event string) string {
 	if _, isFilesChanged := protocol.ReadFilesChangedEvent(event); isFilesChanged {
-		return "files changed"
+		return "lease.changedFiles"
 	}
 	if _, isIndexChanged := protocol.ReadIndexChangedEvent(event); isIndexChanged {
-		return "index changed"
+		return "lease.changedIndex"
 	}
-	return "handle event"
+	return "lease.handleEvent"
 }
 
 func getEventVault(event string) string {

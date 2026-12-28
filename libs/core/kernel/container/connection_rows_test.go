@@ -115,7 +115,7 @@ func TestReadAcceptsARowOfADetectedConnectionOfAPluginOfAnotherTarget(t *testing
 
 			stored := readSettingsWithNotesPlugin(t, target)
 
-			if notices := stored.Header.Notices; len(notices) != 1 || !strings.Contains(notices[0], goneModel) {
+			if notices := stored.Header.Notices; len(notices) != 1 || notices[0].Params["connection"] != goneModel {
 				t.Errorf("notices = %q, want one, for %s", notices, goneModel)
 			}
 			want := []any{map[string]any{"connection": kiteModel}}

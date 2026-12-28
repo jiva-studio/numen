@@ -16,6 +16,14 @@ var (
 	ErrUndeclared = errors.New("no such setting")
 	// ErrWrongType is a value of another type than the declaration states.
 	ErrWrongType = errors.New("wrong type")
+	// ErrExpectedBoolean is ErrWrongType for a value that is neither true nor false.
+	ErrExpectedBoolean = fmt.Errorf("%w: expected true or false", ErrWrongType)
+	// ErrExpectedNumber is ErrWrongType for a value that is no number.
+	ErrExpectedNumber = fmt.Errorf("%w: expected a number", ErrWrongType)
+	// ErrExpectedString is ErrWrongType for a value that is no string.
+	ErrExpectedString = fmt.Errorf("%w: expected a string", ErrWrongType)
+	// ErrExpectedStrings is ErrWrongType for a value that is no list of strings.
+	ErrExpectedStrings = fmt.Errorf("%w: expected a list of strings", ErrWrongType)
 	// ErrNotAnOption is a value that is none of the options of an enum setting.
 	ErrNotAnOption = errors.New("not one of the options")
 	// ErrOutOfRange is a number outside the bounds of a range or a number setting.
@@ -33,6 +41,28 @@ func (e noDeclaringPluginError) Error() string {
 }
 
 func (e noDeclaringPluginError) Is(target error) bool { return target == ErrUndeclared }
+
+// RangeError is ErrOutOfRange with the number and the bounds it is outside of.
+type RangeError struct{ Number, Min, Max string }
+
+func (e *RangeError) Error() string {
+	return fmt.Sprintf("%s is %v %s..%s", e.Number, ErrOutOfRange, e.Min, e.Max)
+}
+
+func (e *RangeError) Unwrap() error { return ErrOutOfRange }
+
+// OptionError is ErrNotAnOption with the value and the registry that lists the options, empty where the setting
+// declares them.
+type OptionError struct{ Value, Registry string }
+
+func (e *OptionError) Error() string {
+	if e.Registry == "" {
+		return fmt.Sprintf("%q is %v", e.Value, ErrNotAnOption)
+	}
+	return fmt.Sprintf("%q is %v listed in %s", e.Value, ErrNotAnOption, e.Registry)
+}
+
+func (e *OptionError) Unwrap() error { return ErrNotAnOption }
 
 // Declarations returns the settings an owner declares, and false for an owner that has no declaration.
 type Declarations func(owner string) ([]manifest.Setting, bool)
@@ -118,7 +148,7 @@ func checkHostField(name string, value any) (reserved bool, err error) {
 		return false, nil
 	}
 	if _, isBool := value.(bool); !isBool && value != nil {
-		return true, fmt.Errorf("%w: expected true or false", ErrWrongType)
+		return true, ErrExpectedBoolean
 	}
 	return true, nil
 }
@@ -132,11 +162,11 @@ func CheckDeclared(declared manifest.Setting, registries Registries, value any) 
 	switch declared.Type {
 	case manifest.SettingTypeBoolean:
 		if _, isBool := value.(bool); !isBool {
-			return fmt.Errorf("%w: expected true or false", ErrWrongType)
+			return ErrExpectedBoolean
 		}
 	case manifest.SettingTypeString, manifest.SettingTypeFile:
 		if _, isText := value.(string); !isText {
-			return fmt.Errorf("%w: expected a string", ErrWrongType)
+			return ErrExpectedString
 		}
 	case manifest.SettingTypeNumber, manifest.SettingTypeRange:
 		return checkNumber(declared, value)
@@ -157,14 +187,14 @@ func CheckDeclared(declared manifest.Setting, registries Registries, value any) 
 func checkList(value any) error {
 	items, isList := value.([]any)
 	if !isList {
-		return fmt.Errorf("%w: expected a list of strings", ErrWrongType)
+		return ErrExpectedStrings
 	}
 	seen := make(map[string]bool, len(items))
 	for _, item := range items {
 		text, isText := item.(string)
 		switch {
 		case !isText:
-			return fmt.Errorf("%w: expected a list of strings", ErrWrongType)
+			return ErrExpectedStrings
 		case strings.TrimSpace(text) == "":
 			return fmt.Errorf("%w: %q is empty", ErrInvalidListItem, text)
 		case seen[text]:
@@ -178,10 +208,10 @@ func checkList(value any) error {
 func checkNumber(declared manifest.Setting, value any) error {
 	number, isNumber := readNumber(value)
 	if !isNumber || math.IsNaN(number) || math.IsInf(number, 0) {
-		return fmt.Errorf("%w: expected a number", ErrWrongType)
+		return ErrExpectedNumber
 	}
 	if (declared.Min != nil && number < *declared.Min) || (declared.Max != nil && number > *declared.Max) {
-		return fmt.Errorf("%v is %w %s..%s", number, ErrOutOfRange, formatLimit(declared.Min, "-inf"), formatLimit(declared.Max, "+inf"))
+		return &RangeError{Number: fmt.Sprint(number), Min: formatLimit(declared.Min, "-inf"), Max: formatLimit(declared.Max, "+inf")}
 	}
 	return nil
 }
@@ -210,7 +240,7 @@ func readNumber(value any) (float64, bool) {
 func checkOption(declared manifest.Setting, registries Registries, value any) error {
 	text, isText := value.(string)
 	if !isText {
-		return fmt.Errorf("%w: expected a string", ErrWrongType)
+		return ErrExpectedString
 	}
 	switch {
 	case declared.OptionsFrom != "":
@@ -219,12 +249,12 @@ func checkOption(declared manifest.Setting, registries Registries, value any) er
 		}
 		names, found := registries(declared.OptionsFrom)
 		if found && !slices.Contains(names, text) {
-			return fmt.Errorf("%q is %w listed in %s", text, ErrNotAnOption, declared.OptionsFrom)
+			return &OptionError{Value: text, Registry: declared.OptionsFrom}
 		}
 	case declared.OptionsBy != nil:
 	default:
 		if _, isOption := declared.Options.Find(text); !isOption {
-			return fmt.Errorf("%q is %w", text, ErrNotAnOption)
+			return &OptionError{Value: text}
 		}
 	}
 	return nil

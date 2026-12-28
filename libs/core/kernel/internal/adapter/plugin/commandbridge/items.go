@@ -20,7 +20,7 @@ func (c Commands) ListFileItems(
 ) (items []plugin.CommandItem, err error) {
 	ctx, cancel := context.WithTimeout(ctx, lifecycle.DefaultActivationPolicy().Timeout)
 	defer cancel()
-	client, lease, err := bridge.Open(ctx, c.host, pluginID, "list command items "+command, numenv1connect.NewPluginCommandServiceClient)
+	client, lease, err := bridge.Open(ctx, c.host, pluginID, plugin.Purpose{Text: "lease.listCommandItems", Params: map[string]string{"command": command}}, numenv1connect.NewPluginCommandServiceClient)
 	if err != nil {
 		return nil, err
 	}

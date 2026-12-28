@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
@@ -192,20 +193,21 @@ func (o *Installation) WaitForFlush(ctx context.Context) bool {
 
 const (
 	// readingTheSettings is the task ID for a settings name that this build reads under another name.
-	// Each message is appended to this ID with its position.
+	// Each notice is appended to this ID with its position.
 	readingTheSettings = "read settings"
 	// readingTheFloor is the task ID for a similarity floor that is stored and cannot be read.
 	readingTheFloor = "read search floor"
 )
 
-// Report records configuration messages as tasks that are notices, not failures.
-func (o *Installation) Report(messages []string) {
-	for item, one := range messages {
+// Report records the notices of the settings file as tasks that are notices, not failures.
+func (o *Installation) Report(notices []settings.Notice) {
+	for item, one := range notices {
 		o.pages.window.Window.AddTask(work.Task{
-			ID:    fmt.Sprintf("%s %d", readingTheSettings, item),
-			Title: "task.readSettings",
-			About: one,
-			Kind:  work.KindNotice,
+			ID:     fmt.Sprintf("%s %d", readingTheSettings, item),
+			Title:  "task.readSettings",
+			About:  one.Text,
+			Params: one.Params,
+			Kind:   work.KindNotice,
 		})
 	}
 }

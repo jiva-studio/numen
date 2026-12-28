@@ -13,8 +13,8 @@ func TestTheCallerHeaderNamesThePartOfTheWindowThatAsks(t *testing.T) {
 		tag  string
 		want plugindomain.Caller
 	}{
-		{tag: "search", want: plugindomain.Caller{Who: "Search"}},
-		{tag: "settings", want: plugindomain.Caller{Who: "Settings"}},
+		{tag: "search", want: plugindomain.Caller{Who: plugindomain.WhoSearch}},
+		{tag: "settings", want: plugindomain.Caller{Who: plugindomain.WhoSettings}},
 		{tag: "plugin:org.example.orchard", want: plugindomain.Caller{PluginID: "org.example.orchard"}},
 		{tag: "plugin:", want: plugindomain.Caller{Who: plugindomain.WhoWindow}},
 		{tag: "cellar", want: plugindomain.Caller{Who: plugindomain.WhoWindow}},

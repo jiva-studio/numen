@@ -12,7 +12,7 @@ import { runInBackground } from '@numen/ui'
 import type { WindowClients } from '@/shared/api/clients'
 
 const translateHolder = (pluginId: string, { requester, reason, params }: LeaseHolder) => ({
-  requester,
+  requester: getPluginText(pluginId, requester, params),
   reason: getPluginText(pluginId, reason, params),
 })
 

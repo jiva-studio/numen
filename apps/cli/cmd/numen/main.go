@@ -65,7 +65,7 @@ func run() (code int) {
 		return 1
 	}
 	cfg = cfg.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)
-	for _, notice := range applied.Notices {
+	for _, notice := range container.ListNoticeTexts(applied.Notices) {
 		fmt.Fprintln(os.Stderr, "numen: warning:", notice)
 	}
 	return cli.Execute(ctx, os.Stdout, os.Stderr, os.Args[1:], makeDeps(cfg, services))

@@ -59,7 +59,7 @@ func Open[C any](
 	ctx context.Context,
 	host Activator,
 	pluginID string,
-	why string,
+	why plugin.Purpose,
 	newClient func(connect.HTTPClient, string, ...connect.ClientOption) C,
 ) (C, *Lease, error) {
 	return open(ctx, host, pluginID, why, newClient, false)
@@ -72,7 +72,7 @@ func OpenForQuestion[C any](
 	ctx context.Context,
 	host Activator,
 	pluginID string,
-	why string,
+	why plugin.Purpose,
 	newClient func(connect.HTTPClient, string, ...connect.ClientOption) C,
 ) (C, *Lease, error) {
 	return open(ctx, host, pluginID, why, newClient, true)
@@ -82,7 +82,7 @@ func open[C any](
 	ctx context.Context,
 	host Activator,
 	pluginID string,
-	why string,
+	why plugin.Purpose,
 	newClient func(connect.HTTPClient, string, ...connect.ClientOption) C,
 	isQuestion bool,
 ) (C, *Lease, error) {
@@ -123,12 +123,12 @@ type Service[C any] struct {
 
 // Open activates the plugin, or finds it running, and returns a client for the
 // endpoint it is at now with the reference the call holds until it is closed.
-func (s Service[C]) Open(ctx context.Context, why string) (C, *Lease, error) {
+func (s Service[C]) Open(ctx context.Context, why plugin.Purpose) (C, *Lease, error) {
 	return Open(ctx, s.Host, s.PluginID, why, s.NewClient)
 }
 
 // OpenForQuestion holds the plugin for a question the core asks it for itself, which does not mark the
 // plugin used or move its idle countdown.
-func (s Service[C]) OpenForQuestion(ctx context.Context, why string) (C, *Lease, error) {
+func (s Service[C]) OpenForQuestion(ctx context.Context, why plugin.Purpose) (C, *Lease, error) {
 	return OpenForQuestion(ctx, s.Host, s.PluginID, why, s.NewClient)
 }

@@ -162,7 +162,7 @@ func (d *Detection) detect(ctx context.Context, pluginID string) {
 	if len(types) == 0 {
 		return
 	}
-	provider, release, err := d.source.OpenProvider(plugin.WithPurpose(ctx, "detect connections"), pluginID)
+	provider, release, err := d.source.OpenProvider(plugin.WithPurpose(ctx, plugin.Purpose{Text: "lease.detectConnections"}), pluginID)
 	if err != nil {
 		report(fmt.Errorf("detect the connections of %s: %w", pluginID, err))
 		return
