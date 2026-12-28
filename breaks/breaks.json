@@ -1,0 +1,12 @@
+[
+ {
+  "id": "a6",
+  "rule": "the alias moves over what it read",
+  "file": "backend/usecase/pull/adopt/adopt.go",
+  "find": "err = a.files.Move(ctx, from, to, &baseline)",
+  "put": "_ = baseline\n\terr = a.files.Move(ctx, from, to, nil)",
+  "pkgs": [
+   "./backend/usecase/pull/adopt"
+  ]
+ }
+]
