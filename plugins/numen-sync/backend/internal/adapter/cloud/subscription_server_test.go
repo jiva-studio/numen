@@ -8,9 +8,9 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 )
 
-func newUnsubscribedSession(t *testing.T, server *stacktest.Server, device *stacktest.Device) *stacktest.Session {
+func newUnsubscribedSession(t *testing.T, server *stacktest.Server, clock *stacktest.Clock, device *stacktest.Device) *stacktest.Session {
 	t.Helper()
-	c := stacktest.NewSession(server, stacktest.NewClock(stacktest.GetStart()), device)
+	c := stacktest.NewSession(server, clock, device)
 	if err := c.SignIn(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +31,8 @@ func TestCloud_ReadsEachPhaseOfTheSubscriptionTheServerSets(t *testing.T) {
 		"read_only": subscription.PhaseReadOnly, "deleted": subscription.PhaseDeleted,
 	} {
 		t.Run(phase, func(t *testing.T) {
-			c := newUnsubscribedSession(t, stacktest.NewServer(t, stacktest.NewClock(stacktest.GetStart())), stacktest.NewDevice(t))
+			clock := stacktest.NewClock(stacktest.GetStart())
+			c := newUnsubscribedSession(t, stacktest.NewServer(t, clock), clock, stacktest.NewDevice(t))
 			c.SetPhase(t, phase)
 
 			checkPhase(t, c, want)
@@ -40,10 +41,11 @@ func TestCloud_ReadsEachPhaseOfTheSubscriptionTheServerSets(t *testing.T) {
 }
 
 func TestCloud_ReadsTheSubscriptionThatAnotherDeviceOfTheAccountBought(t *testing.T) {
-	server := stacktest.NewServer(t, stacktest.NewClock(stacktest.GetStart()))
+	clock := stacktest.NewClock(stacktest.GetStart())
+	server := stacktest.NewServer(t, clock)
 	laptop := stacktest.NewDevice(t)
 	phone := laptop.AddDevice(t)
-	first, second := newUnsubscribedSession(t, server, laptop), newUnsubscribedSession(t, server, phone)
+	first, second := newUnsubscribedSession(t, server, clock, laptop), newUnsubscribedSession(t, server, clock, phone)
 	first.Subscribe(t, server.Stack, "prod_plus")
 
 	checkPhase(t, second, subscription.PhaseActive)
