@@ -8,7 +8,10 @@ import (
 	domain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 )
+
+const day = 24 * time.Hour
 
 type phaseSource struct {
 	ports.Subscriptions
@@ -40,14 +43,14 @@ func (c *Computer) ShowPhase(t *testing.T, phase string) {
 	ended := func(phase domain.Phase, ago time.Duration) domain.State {
 		end := now.Add(-ago)
 		return domain.State{
-			Phase: phase, PeriodEnd: end, WritesEnd: end.Add(7 * day), DeleteAt: end.Add(60 * day), PlanID: DefaultPlan, QuotaBytes: 10 << 30, UsedBytes: 0,
+			Phase: phase, PeriodEnd: end, WritesEnd: end.Add(7 * day), DeleteAt: end.Add(60 * day), PlanID: stacktest.DefaultPlan, QuotaBytes: 10 << 30, UsedBytes: 0,
 			IsCanceled: false, Role: domain.RoleNone, Actions: nil,
 		}
 	}
 	switch phase {
 	case "none":
 	case "active":
-		subscription = ended(domain.PhaseActive, -subscribePeriod)
+		subscription = ended(domain.PhaseActive, -30*day)
 	case "grace":
 		subscription = ended(domain.PhaseGrace, day)
 	case "read_only":

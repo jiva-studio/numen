@@ -178,3 +178,22 @@ func TestCallSigned_SendsAgainOnceAfterItSignsInAgain(t *testing.T) {
 		t.Errorf("sends = %d and sign-ins %v, want 2 sends and one sign-in for the rejected token", server.sends, refreshed)
 	}
 }
+
+func TestCallSigned_ReturnsTheErrorOfTheSecondCallAfterOneSignIn(t *testing.T) {
+	t.Parallel()
+	signIns := 0
+	server := &countedCalls{errors: []error{accountprotocol.ErrUnauthenticated}}
+	creds := newCallCredentials(nil, func(context.Context, string) error {
+		signIns++
+		return nil
+	})
+
+	_, err := callSigned(t.Context(), creds, server.send)
+
+	if !errors.Is(err, session.ErrUnauthenticated) {
+		t.Errorf("callSigned = %v, want the error for want of a session", err)
+	}
+	if server.sends != 2 || signIns != 1 {
+		t.Errorf("sends = %d and sign-ins = %d, want 2 sends and 1 sign-in", server.sends, signIns)
+	}
+}

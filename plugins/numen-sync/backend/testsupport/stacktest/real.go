@@ -115,14 +115,6 @@ func NewServer(t *testing.T, clock *Clock) *Server {
 	return server
 }
 
-// NewRealWorld returns the real server of the stack behind a proxy, a clock that reads the time of the machine, as the server does, and
-// the recovery words of an account that only this test of this run has.
-func NewRealWorld(t *testing.T) (*Server, *Clock, []string) {
-	t.Helper()
-	clock := NewClock(GetNow())
-	return NewServer(t, clock), clock, NewWords(t)
-}
-
 type machineClock struct{}
 
 func (machineClock) Now() time.Time { return time.Now() }

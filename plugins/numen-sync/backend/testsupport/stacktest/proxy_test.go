@@ -156,3 +156,24 @@ func checkResponseWhileReadingRequest(t *testing.T, path string) {
 		t.Errorf("response body = %q, %v, want the rest of the forwarded request", got, err)
 	}
 }
+
+func TestProxy_SendsTheRequestForThePublicAddressToItself(t *testing.T) {
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusAccepted) }))
+	t.Cleanup(backend.Close)
+	server := stacktest.NewRealServer(t, &stacktest.Stack{URL: backend.URL, PaymentURL: "", BucketURL: "", Roots: nil})
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, backend.URL+"/a", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := server.NewHTTP().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := response.Body.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if response.StatusCode != http.StatusAccepted || server.CountCalls("/a") != 1 {
+		t.Errorf("status = %d, calls counted by the proxy = %d; want 202 and 1", response.StatusCode, server.CountCalls("/a"))
+	}
+}
