@@ -96,9 +96,7 @@ export const AddReverseDirection: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
 
-    await userEvent.click(
-      canvas.getByRole('button', { name: new RegExp(t('link.addReverse')) }),
-    )
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(t('link.addReverse')) }))
 
     await expect(getDirections(canvasElement)).toStrictEqual(['forward', 'backward'])
     await expect(
