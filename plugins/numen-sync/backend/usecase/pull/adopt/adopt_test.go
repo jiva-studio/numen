@@ -79,6 +79,10 @@ func TestSetRecord_MovesACaseAliasToTheNewName(t *testing.T) {
 			if got, _ := w.Records.Get(fileID); got.Path != tc.want {
 				t.Errorf("record path = %q, want %q", got.Path, tc.want)
 			}
+			moves := w.Transfers.Moves
+			if len(moves) != 1 || moves[0].Baseline == nil || moves[0].Baseline.Path != "dir/note.md" {
+				t.Errorf("moves = %+v, want one over the file read at the new name", moves)
+			}
 		})
 	}
 }
