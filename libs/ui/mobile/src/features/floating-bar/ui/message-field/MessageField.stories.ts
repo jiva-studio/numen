@@ -1,8 +1,8 @@
 /**
  * The agent button and its message field: at rest, open, holding words,
  * pinned, dictating with one tap to start and one to stop or while a finger is
- * held down, and the scroll of a text longer than the field. A tap on the microphone in the first story
- * dictates with a simulated voice.
+ * held down, the scroll of a text longer than the field, and the ways the field is closed and cleared. A tap on the
+ * microphone in the first story dictates with a simulated voice.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { getPointerPosition, getVisibleFraction, isBefore } from '@numen/ui/testing'
@@ -11,7 +11,11 @@ import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/tes
 import type { Timer } from '@/shared/api/timer'
 import { LONG } from '@/shared/fixtures/prose'
 import { createManualTimer } from '@/shared/fixtures/timer'
-import { createManualDictation, type ManualDictation } from '../../fixtures/dictation'
+import {
+  createManualDictation,
+  SPOKEN_FRAMES,
+  type ManualDictation,
+} from '../../fixtures/dictation'
 import { useSimulatedVoice } from '../../fixtures/voice'
 import { BAR_WORDS } from '../../fixtures/words'
 import MessageField from './MessageField.vue'
@@ -356,7 +360,7 @@ export const FadesTheNewWordsInView: Story = {
       const line = canvasElement.querySelector('.dictation-preview__line')!
       for (const fade of line.getAnimations({ subtree: true })) fade.pause()
       await waitForLayout()
-      const lastWord = [...line.querySelectorAll('.dictation-preview__word')].at(-1)!
+      const lastWord = line.lastElementChild!
       await expect(lastWord).toHaveTextContent(words.split(' ').at(-1)!)
       const offset =
         getPointerPosition(field, 0, 0).clientY - getPointerPosition(line, 0, 0).clientY
@@ -372,6 +376,100 @@ export const FadesTheNewWordsInView: Story = {
     await expect(getScrollEnd(field)).toBeGreaterThan(0)
     await stopDictation(canvasElement)
     manualDictation.end()
+  },
+}
+
+/** The number of letters drawn before the first one that is not to be seen yet. */
+function getVisibleLength(canvas: HTMLElement): number {
+  const letters = [...canvas.querySelectorAll('.dictation-preview__line > span > span')]
+  const hidden = letters.findIndex((letter) => getComputedStyle(letter).opacity === '0')
+  return letters
+    .slice(0, hidden < 0 ? letters.length : hidden)
+    .reduce((length, { textContent }) => length + textContent.length, 0)
+}
+
+/** At the pace of speech the words go on appearing between the frames, and a correction hides no word that is there. */
+export const CorrectsWordsAsTheyAreSpoken: Story = {
+  tags: ['behavior'],
+  args: DICTATED,
+  play: async ({ canvasElement }) => {
+    await startDictation(canvasElement)
+    const preview = () => canvasElement.querySelector('.dictation-preview')
+    let lost = 0
+    for (const [wait, words] of SPOKEN_FRAMES) {
+      await new Promise((resolve) => setTimeout(resolve, wait))
+      const before = preview()
+        ? getVisibleLength(canvasElement)
+        : getField(canvasElement).value.length
+      await hearFrame(words)
+      if (preview()) lost = Math.max(lost, before - getVisibleLength(canvasElement))
+    }
+    await expect(lost, 'letters that went away when a frame arrived').toBeLessThanOrEqual(1)
+    await waitFor(() => expect(preview()).toBeNull())
+    await expect(getField(canvasElement)).toHaveValue(SPOKEN_FRAMES.at(-1)![1])
+    await stopDictation(canvasElement)
+    manualDictation.end()
+  },
+}
+
+const getBox = (canvas: HTMLElement) => canvas.querySelector('.message-field__box')!
+
+async function dragGrip(canvas: HTMLElement, distances: readonly number[]): Promise<void> {
+  const grip = canvas.querySelector('.message-field__grip')!
+  const { clientX, clientY } = getPointerPosition(grip, 0.5, 0.5)
+  const touch = { pointerId: 1, pointerType: 'touch', clientX }
+  await fireEvent.pointerDown(grip, { ...touch, clientY })
+  for (const distance of distances) {
+    await fireEvent.pointerMove(grip, { ...touch, clientY: clientY + distance })
+    await waitForLayout()
+  }
+}
+
+async function liftGrip(canvas: HTMLElement, distance: number): Promise<void> {
+  // A finger that rests before it is lifted makes no flick.
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  const clientY = getPointerPosition(getBox(canvas), 0.5, 0).clientY + distance
+  await fireEvent.pointerUp(document.body, { pointerId: 1, pointerType: 'touch', clientY })
+}
+
+/** The field follows a finger on its grip, springs back from a short drag and closes from a long one. */
+export const FollowsAFingerIntoTheButton: Story = {
+  tags: ['behavior'],
+  args: { isOpen: true, text: LONG_TEXT },
+  play: async ({ canvasElement, step }) => {
+    const getTop = () => getPointerPosition(getBox(canvasElement), 0, 0).clientY
+    await waitFor(() => expect(getAgent(canvasElement, 'Clear')).toBeVisible())
+    await waitForLayout()
+    const top = getTop()
+    await step('drag a little and let go', async () => {
+      await dragGrip(canvasElement, [10, 20])
+      await expect(getTop()).toBeGreaterThan(top + 5)
+      await liftGrip(canvasElement, 0)
+      await waitFor(() => expect(getTop()).toBeCloseTo(top, 0))
+      await expect(getAgent(canvasElement, 'Send')).toBeVisible()
+    })
+    await step('drag far and let go', async () => {
+      await dragGrip(canvasElement, [30, 60, 90])
+      await expect(Math.abs(getTop() - top - 90)).toBeLessThanOrEqual(10)
+      await liftGrip(canvasElement, 0)
+      await waitFor(() => expect(getAgent(canvasElement, 'Ask')).toBeVisible())
+      await expect(getField(canvasElement)).toHaveValue(LONG_TEXT)
+    })
+  },
+}
+
+/** Clear empties the field at once, and the field shrinks to one line through every height between. */
+export const ShrinksWhenItIsCleared: Story = {
+  tags: ['behavior'],
+  args: { isOpen: true, text: LONG_TEXT },
+  play: async ({ canvasElement }) => {
+    const box = getBox(canvasElement)
+    const height = box.clientHeight
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Clear' }))
+    await expect(getField(canvasElement)).toHaveValue('')
+    await expect(box.clientHeight).toBeGreaterThan(height / 2)
+    await waitFor(() => expect(box.clientHeight).toBeLessThan(height / 2))
+    await waitFor(() => expect(canvasElement.querySelector('.cleared-text')).toBeNull())
   },
 }
 
