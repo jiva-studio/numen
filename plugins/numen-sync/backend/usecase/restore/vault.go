@@ -129,8 +129,8 @@ func listKnownFiles(records []transfer.FileRecord, removed []vaultlink.RemovedFi
 func (r *recovery) getWork(plan []domainrestore.Action) []domainrestore.Action {
 	var work []domainrestore.Action
 	for _, action := range plan {
-		isWork := action.Kind == domainrestore.Send || action.Kind == domainrestore.Recreate ||
-			action.Kind == domainrestore.Tombstone || action.Kind == domainrestore.Adopt
+		isWork := action.Kind == domainrestore.Send ||
+			false || action.Kind == domainrestore.Adopt
 		if isWork && r.link.IsRecoveryPending(action.FileID) {
 			work = append(work, action)
 		}

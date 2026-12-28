@@ -229,7 +229,7 @@ func planChange(action Action, head Head, record SyncedFile, isFound bool, hash 
 	case isUsable && isNewer(head, record):
 		action.ParentVersion = 0
 	case isLocal:
-		action.Kind, action.ParentRev = Send, head.Rev
+		action.Kind, action.ParentRev = Keep, head.Rev
 	case isFound && !head.IsDeleted:
 		action.Kind, action.ParentRev = Tombstone, head.Rev
 	}

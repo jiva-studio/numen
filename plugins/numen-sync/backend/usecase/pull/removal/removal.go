@@ -75,7 +75,7 @@ func (q *Queue) Apply(ctx context.Context, stored *note.StoredRevision, record t
 		q.records.Remove(record.FileID)
 		q.link.AddRetired(vaultlink.CreateRetiredFile(record.FileID, version, q.clock.Now()))
 	case hash != record.BaseHash:
-		record.HeadRev, record.Version = stored.ID, version
+		record.Version = version
 		q.records.Set(record)
 	default:
 		return q.add(removal{record: record, stat: stat, revID: stored.ID, version: version, seq: stored.Seq, isListed: isListed})

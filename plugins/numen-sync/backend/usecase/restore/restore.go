@@ -99,7 +99,7 @@ func (u *RecoverAccount) Execute(ctx context.Context) error {
 	if err := u.deps.Chain.SendAccountChain(ctx); err != nil {
 		return err
 	}
-	return u.replayCatalog(ctx)
+	return ctx.Err()
 }
 
 func (u *RecoverAccount) requireEmptyCatalog(ctx context.Context) error {
