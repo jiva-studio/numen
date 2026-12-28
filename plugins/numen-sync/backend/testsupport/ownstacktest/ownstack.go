@@ -102,36 +102,17 @@ func (o *Stack) TryRollBack(snapshot Snapshot) error {
 // CreateRestoreEpoch makes the server sign and store a restore epoch, as the operator does after a restore, and returns its id.
 func (o *Stack) CreateRestoreEpoch(t *testing.T) []byte {
 	t.Helper()
-	id, err := o.TryCreateRestoreEpoch()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return id
-}
-
-// TryCreateRestoreEpoch is CreateRestoreEpoch for a caller that is not the goroutine of the test, such as a hook of the proxy.
-func (o *Stack) TryCreateRestoreEpoch() ([]byte, error) {
 	var answer struct {
 		ID string `json:"id"`
 	}
 	if err := o.call(http.MethodPost, "/restore-epochs", nil, &answer); err != nil {
-		return nil, err
-	}
-	return hex.DecodeString(answer.ID)
-}
-
-// ForgetRemovals ages every deletion record past its life of 90 days and has the server prune them, so that a device that was away has to read the vault
-// again from the start.
-func (o *Stack) ForgetRemovals(t *testing.T) {
-	t.Helper()
-	if err := o.TryForgetRemovals(); err != nil {
 		t.Fatal(err)
 	}
-}
-
-// TryForgetRemovals is ForgetRemovals for a caller that is not the goroutine of the test, such as a hook of the proxy.
-func (o *Stack) TryForgetRemovals() error {
-	return o.call(http.MethodPost, "/removals/forget", map[string]any{}, nil)
+	id, err := hex.DecodeString(answer.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
 }
 
 // ReadShareEntrySizes returns the size of every entry of the share log, in the order of the log.
