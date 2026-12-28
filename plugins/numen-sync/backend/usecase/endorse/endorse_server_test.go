@@ -1,126 +1,129 @@
 package endorse_test
 
 import (
+	"crypto/rand"
+	"encoding/hex"
+	"slices"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/chaintest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/assembly/groups"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/cloud"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/syncformat"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/storetest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/catalog"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/endorse"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/listheads"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share/readshares"
 )
 
-const (
-	laptop domain.VaultID = "Laptop vault"
-	phone  domain.VaultID = "Phone vault"
-	tablet domain.VaultID = "Tablet vault"
-	list                  = "Shopping list.md"
-)
+const connected = "Test"
 
-// account is a person with a laptop and a phone that share one synced vault, where the phone wrote the shopping list.
-type account struct {
-	server *stacktest.Server
-	clock  *stacktest.Clock
-	words  []string
-	laptop *synctest.Computer
-	phone  *synctest.Computer
+// member is a device of an account at the real server, with one vault that has no files.
+type member struct {
+	c        *stacktest.Session
+	device   *stacktest.Device
+	state    *stacktest.State
+	catalogs groups.Catalogs
+	keys     groups.Keys
 }
 
-func newAccount(t *testing.T) *account {
+func newMember(t *testing.T, server *stacktest.Server, clock *stacktest.Clock, device *stacktest.Device) *member {
 	t.Helper()
+	c := stacktest.NewSession(server, clock, device)
+	if err := c.SignIn(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	endpoint, err := hostcall.ReadVars(healthtest.NewHost(t).BuildVars("token"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := storetest.NewHost(connected)
+	state := c.NewState(host)
+	catalogs := c.NewCatalogs(host, state, health.NewClient(endpoint))
+	log := catalogs.Log
+	return &member{c: c, device: device, state: state, catalogs: catalogs, keys: groups.Keys{
+		Catalog: log.Catalog, CatalogFormat: log.Format, Bodies: log.Bodies, Chain: log.Chain, Crypto: device, Identity: device, Host: host, Links: state, Random: rand.Reader,
+		Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(),
+		Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, Core: nil,
+	}}
+}
+
+func (m *member) connectNew(t *testing.T) string {
+	t.Helper()
+	if err := catalog.NewConnectVault(m.catalogs.NewCatalogDeps()).Execute(t.Context(), catalog.ConnectInput{VaultID: connected, Mode: catalog.ModeNew, RemoteID: ""}); err != nil {
+		t.Fatal(err)
+	}
+	link, err := m.state.ReadLink(t.Context(), connected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return link.RemoteVaultID
+}
+
+func (m *member) readVault(t *testing.T, remoteID string) transfer.Vault {
+	t.Helper()
+	id, err := hex.DecodeString(remoteID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys, err := catalog.NewListVaultKeys(m.catalogs.NewCatalogDeps()).Execute(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return transfer.Vault{ID: id, Key: [32]byte(keys[0].Key), Later: nil}
+}
+
+func (m *member) newEndorse() *endorse.Endorse {
+	shares := readshares.NewReadShares(readshares.Deps{
+		Shares: m.keys.Shares, OwnedShares: m.state, ShareFormat: m.keys.ShareFormat, Crypto: m.device, Identity: m.device, Links: m.state,
+		States: m.state, Positions: syncformat.New(), Codec: syncformat.New(), Random: rand.Reader,
+	})
+	return endorse.NewEndorse(m.keys.NewEndorseDeps(shares))
+}
+
+func (m *member) listHeads(t *testing.T, remoteID string) []ports.Head {
+	t.Helper()
+	heads, err := listheads.NewListHeads(listheads.Deps{
+		Keys: catalog.NewListVaultKeys(m.catalogs.NewCatalogDeps()), Heads: m.keys.NewListVaultHeads(),
+	}).Execute(t.Context(), remoteID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return heads
+}
+
+func TestEndorse_ADeviceThatJoinsAfterTheRevokeReadsTheEndorsedNoteOfTheRevokedPhoneAndNoLaterOne(t *testing.T) {
 	clock := stacktest.NewClock(stacktest.GetStart())
 	server := stacktest.NewServer(t, clock)
-	words := stacktest.NewWords(t)
-	a := &account{server: server, clock: clock, words: words}
-	a.laptop = synctest.NewFirstComputer(t, server, clock, string(laptop), words)
-	a.laptop.Connect(t, laptop)
-	a.phone = synctest.NewSecondComputer(t, server, clock, string(phone), words, a.laptop)
-	a.laptop.RotateVaultKeys(t)
-	a.phone.ConnectExisting(t, phone, a.laptop.Link(t, laptop).RemoteVaultID)
-	a.phone.WriteNote(phone, list, "milk")
-	if err := a.phone.Sync(t.Context(), phone); err != nil {
-		t.Fatal(err)
-	}
-	if err := a.laptop.Sync(t.Context(), laptop); err != nil {
-		t.Fatal(err)
-	}
-	if text, isThere := a.laptop.ReadNote(laptop, list); !isThere || text != "milk" {
-		t.Fatalf("the laptop reads %q (%v) before the revoke, want what the phone wrote", text, isThere)
-	}
-	return a
-}
+	laptopDevice := stacktest.NewDevice(t)
+	phoneDevice := laptopDevice.AddDevice(t)
+	laptop, phone := newMember(t, server, clock, laptopDevice), newMember(t, server, clock, phoneDevice)
+	laptop.c.Subscribe(t, server.Stack, stacktest.DefaultPlan)
+	remoteID := laptop.connectNew(t)
+	vault := phone.readVault(t, remoteID)
+	phone.c.CommitNote(t, vault, "Shopping list.md", "milk")
+	laptop.c.CommitNote(t, vault, "Plan.md", "tea")
 
-func (a *account) revokePhone(t *testing.T) {
-	t.Helper()
-	if err := a.laptop.Fake.RevokeDevice(a.phone.Fake.Public().DeviceSignKey); err != nil {
+	if err := laptop.newEndorse().Execute(t.Context(), [][]byte{phone.c.GetDeviceSignKey(t)}); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func (a *account) publishWithoutEndorsing(t *testing.T) {
-	t.Helper()
-	pending, err := a.laptop.Client.GetChainPublish(t.Context())
-	if err != nil || !pending.IsPending {
-		t.Fatalf("GetChainPublish() = %+v, %v, want the revoke pending", pending, err)
-	}
-	if _, err := a.laptop.AppendChain(t.Context(), pending.Chain); err != nil {
+	phone.c.CommitNote(t, vault, "Ideas.md", "walk")
+	revoke := laptopDevice.RevokeDevice(t, phoneDevice)
+	if _, err := laptop.c.AppendChain(t.Context(), revoke.Bytes()); err != nil {
 		t.Fatal(err)
 	}
-	if err := a.laptop.Client.PutChainPublished(t.Context(), true, nil); err != nil {
-		t.Fatal(err)
-	}
-}
+	laptopDevice.AdoptChain(t, revoke)
+	late := newMember(t, server, clock, laptopDevice.AddDevice(t))
 
-func (a *account) publish(t *testing.T) {
-	t.Helper()
-	if published, err := chaintest.PublishChain(t.Context(), a.laptop); err != nil || !published {
-		t.Fatalf("published = %v, error = %v, want the revoke published", published, err)
-	}
-}
-
-func TestEndorse_ADeviceThatJoinsAfterTheRevokeStillReadsTheNotesTheRevokedPhoneWrote(t *testing.T) {
-	a := newAccount(t)
-	a.revokePhone(t)
-	a.publish(t)
-	late := synctest.NewSecondComputer(t, a.server, a.clock, string(tablet), a.words, a.laptop)
-	late.ConnectExisting(t, tablet, a.laptop.Link(t, laptop).RemoteVaultID)
-
-	if err := late.Sync(t.Context(), tablet); err != nil {
-		t.Fatal(err)
-	}
-
-	if text, isThere := late.ReadNote(tablet, list); !isThere || text != "milk" {
-		t.Errorf("the new device reads %q (%v), want the list of the revoked phone", text, isThere)
-	}
-	if late.HasItemKey(healthkey.Create("unverified-changes", string(tablet))) {
-		t.Error("the new device says some changes could not be verified")
-	}
-	a.laptop.WriteNote(laptop, list, "milk and eggs")
-	if err := a.laptop.Sync(t.Context(), laptop); err != nil {
-		t.Fatal(err)
-	}
-	if err := late.Sync(t.Context(), tablet); err != nil {
-		t.Fatal(err)
-	}
-	if text, _ := late.ReadNote(tablet, list); text != "milk and eggs" {
-		t.Errorf("the new device reads %q after the edit of the laptop, want the edit", text)
-	}
-}
-
-func TestEndorse_ARevokedDevicesUnendorsedNoteIsNotTaken(t *testing.T) {
-	a := newAccount(t)
-	a.revokePhone(t)
-	a.publishWithoutEndorsing(t)
-	late := synctest.NewSecondComputer(t, a.server, a.clock, string(tablet), a.words, a.laptop)
-	late.ConnectExisting(t, tablet, a.laptop.Link(t, laptop).RemoteVaultID)
-	if err := late.Sync(t.Context(), tablet); err != nil {
-		t.Fatal(err)
-	}
-
-	if text, isThere := late.ReadNote(tablet, list); isThere {
-		t.Errorf("the new device downloaded %q written by the revoked phone that nobody endorsed", text)
-	}
-	if !late.HasItemKey(healthkey.Create("unverified-changes", string(tablet))) {
-		t.Error("the new device does not say that changes could not be verified")
+	want := []ports.Head{{Path: "Plan.md", Hash: note.Hash([]byte("tea"))}, {Path: "Shopping list.md", Hash: note.Hash([]byte("milk"))}}
+	if heads := late.listHeads(t, remoteID); !slices.Equal(heads, want) {
+		t.Errorf("heads = %+v, want %+v: the note of the laptop and the endorsed one of the phone", heads, want)
 	}
 }

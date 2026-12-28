@@ -37,12 +37,9 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/download"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/endorse"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/listheads"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/localchanges"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/preview"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/apply"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/local"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/resolveconflict"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/rotatevaultkeys"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
@@ -367,13 +364,6 @@ func (c *Computer) DeleteDeps() deletions.Deps {
 	return deletions.Deps{Pending: c.State, Health: c.NewHealth(), Clock: c.Clock, Vaults: c.Host}
 }
 
-func (c *Computer) PreviewDeps() preview.Deps {
-	return preview.Deps{
-		Heads: listheads.NewListHeads(listheads.Deps{Keys: catalog.NewListVaultKeys(c.CatalogDeps()), Heads: c.SyncDeps().Keys.NewListVaultHeads()}),
-		Host:  c.Host,
-	}
-}
-
 func (c *Computer) RotateDeps() rotatevaultkeys.Deps { return c.SyncDeps().Keys.NewRotateDeps() }
 
 func (c *Computer) EndorseDeps() endorse.Deps {
@@ -392,5 +382,3 @@ func (c *Computer) ShareSources() groups.Shares {
 		Health: c.NewHealth(), Clock: c.Clock, Locker: c.State,
 	}
 }
-
-func (c *Computer) ReceiveDeps() receive.Deps { return c.SyncDeps().ReceivedShares.NewReceiveDeps() }
