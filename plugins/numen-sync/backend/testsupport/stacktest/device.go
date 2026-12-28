@@ -15,7 +15,8 @@ import (
 // Device is one device of an account with the keys of libs/shared/identity. It signs, seals and opens as the core does for Numen Sync, and holds the
 // chain the test gives it.
 type Device struct {
-	state identity.State
+	recovery identity.RecoveryKey
+	state    identity.State
 }
 
 // NewDevice returns the only device of a new account.
@@ -53,7 +54,58 @@ func NewDevice(t *testing.T) *Device {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &Device{state: state}
+	return &Device{recovery: recovery, state: state}
+}
+
+// AddDevice returns a second device of the account, with the chain that has both, which this device holds from now on too.
+func (d *Device) AddDevice(t *testing.T) *Device {
+	t.Helper()
+	added, err := identity.NewDeviceKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chain, err := d.state.Chain.AppendDevice(d.recovery, added.Public(), "Second device", GetNow())
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrapped, err := d.openAccountKeys(t).WrapForDevice(added.Public())
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err := identity.NewState(identity.Record{Device: added, Wrapped: wrapped, Words: nil}, chain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.AdoptChain(t, chain)
+	return &Device{recovery: d.recovery, state: state}
+}
+
+// RevokeDevice returns the chain that revokes the other device of the account with the boundaries of its logs. This device holds its own chain until AdoptChain.
+func (d *Device) RevokeDevice(t *testing.T, other *Device, boundaries ...identity.LogPosition) identity.Chain {
+	t.Helper()
+	chain, _, err := d.state.Chain.RevokeDevice(d.recovery, d.openAccountKeys(t), other.state.Record.Device.SignerKey(), boundaries, rand.Reader, GetNow())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return chain
+}
+
+func (d *Device) AdoptChain(t *testing.T, chain identity.Chain) {
+	t.Helper()
+	state, err := d.state.Adopt(chain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.state = state
+}
+
+func (d *Device) openAccountKeys(t *testing.T) identity.AccountKeys {
+	t.Helper()
+	keys, err := d.state.OpenAccountKeys()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return keys
 }
 
 func (d *Device) GetPublicIdentity(context.Context) (session.Identity, error) {
@@ -91,4 +143,13 @@ func (d *Device) OpenData(_ context.Context, dataContext, sealed []byte) ([]byte
 		return nil, fmt.Errorf("%w: %w", session.ErrCannotOpen, err)
 	}
 	return plain, nil
+}
+
+// OpenBox opens a box sealed to the account of this device, as the core opens it for Numen Sync.
+func (d *Device) OpenBox(_ context.Context, boxContext, sealed []byte) ([]byte, error) {
+	keys, err := d.state.OpenAccountKeys()
+	if err != nil {
+		return nil, err
+	}
+	return keys.OpenSealedBox(accountprotocol.SignInPluginID, boxContext, sealed)
 }

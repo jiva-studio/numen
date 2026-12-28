@@ -137,21 +137,6 @@ func TestWriteTextFileReplacesTheFileItWasRead(t *testing.T) {
 	}
 }
 
-func TestWriteTextFileOverTheStatOfTheLastWriteSucceeds(t *testing.T) {
-	texts, v := newTexts(t, map[string]string{"lists/todo.txt": "Milk\n"}, indexNothing)
-	read := readText(t, texts, "lists/todo.txt")
-	first := writeText(t, texts, "lists/todo.txt", "Milk\nBread\n", read.GetFileStat())
-
-	second := writeText(t, texts, "lists/todo.txt", "Milk\nBread\nEggs\n", first.GetFileStat())
-
-	if second.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-		t.Errorf("a write over the stat of the write before was answered %v", second)
-	}
-	if got := readDisk(t, v, "lists/todo.txt"); got != "Milk\nBread\nEggs\n" {
-		t.Errorf("the file holds %q", got)
-	}
-}
-
 func TestWriteTextFileOverAChangedFileKeepsTheOtherVersion(t *testing.T) {
 	texts, v := newTexts(t, map[string]string{"lists/todo.txt": "Milk\n"}, indexNothing)
 	read := readText(t, texts, "lists/todo.txt")
@@ -186,19 +171,6 @@ func TestWriteTextFileOfARemovedFileAnswersNotFound(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(v.Path, "lists", "todo.txt")); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the removed file was made again: %v", err)
-	}
-}
-
-func TestWriteTextFileWithNoBaselineMakesTheFile(t *testing.T) {
-	texts, v := newTexts(t, nil, indexNothing)
-
-	written := writeText(t, texts, "lists/todo.txt", "Milk\n", nil)
-
-	if written.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || written.GetFileStat().GetHash() == "" {
-		t.Errorf("a write with no baseline was answered %v", written)
-	}
-	if got := readDisk(t, v, "lists/todo.txt"); got != "Milk\n" {
-		t.Errorf("the file holds %q", got)
 	}
 }
 

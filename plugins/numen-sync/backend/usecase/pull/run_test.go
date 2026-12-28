@@ -227,6 +227,30 @@ func TestExecute_ReadsTheWholeLogAfterAResetAndForgetsTheFilesItLacks(t *testing
 	}
 }
 
+func TestExecute_KeepsTheRecordsWhenTheServerIsRestoredBetweenTwoPagesOfTheListing(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.State.Link.ServerSeq, w.State.Link.HighSeq, w.State.Link.RestoreEpochID = 2, 2, []byte("epoch-1")
+	first, _ := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "one.md", []byte("one"))
+	w.State.Records = []transfer.FileRecord{
+		{FileID: pulltest.MakeFileID(1), Path: "one.md", BaseHash: "h1", HeadRev: first.ID, Version: 1},
+		{FileID: pulltest.MakeFileID(2), Path: "two.md", BaseHash: "h2", Version: 1},
+	}
+	w.Revisions.Pages = []note.RevisionPage{
+		{IsReset: true, HeadSeq: 5, RestoreEpochID: []byte("epoch-1")},
+		{Changes: []*note.StoredRevision{first}, HeadSeq: 5, NextSeq: 1, HasMore: true, RestoreEpochID: []byte("epoch-1")},
+		{HeadSeq: 5, NextSeq: 5, RestoreEpochID: []byte("epoch-2")},
+	}
+
+	res, err := execute(t, w)
+
+	if err != nil || res.Verdict != restore.Changed || !bytes.Equal(res.EpochID, []byte("epoch-2")) {
+		t.Fatalf("Execute() = (%v, %q, %v), want (Changed, epoch-2, nil)", res.Verdict, res.EpochID, err)
+	}
+	if len(w.State.Records) != 2 || w.State.Link.ServerSeq != 2 {
+		t.Errorf("records = %d, ServerSeq = %d, want both records and the position 2 for the recovery", len(w.State.Records), w.State.Link.ServerSeq)
+	}
+}
+
 func TestExecute_KeepsTheRecordsWhenAStableListingRepeatsTheReset(t *testing.T) {
 	w := pulltest.NewWorld(t)
 	w.State.Link.ServerSeq, w.State.Link.HighSeq = 2, 2

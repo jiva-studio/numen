@@ -120,15 +120,6 @@ func (o *Stack) TryCreateRestoreEpoch() ([]byte, error) {
 	return hex.DecodeString(answer.ID)
 }
 
-// DeleteAccountData removes the vaults, the catalogs and the usage of every account and keeps the accounts, their device chains and their subscriptions, as the
-// retention job of the server does for an account whose paid period ended long ago.
-func (o *Stack) DeleteAccountData(t *testing.T) {
-	t.Helper()
-	if err := o.call(http.MethodPost, "/accounts/data/delete", nil, nil); err != nil {
-		t.Fatal(err)
-	}
-}
-
 // ForgetRemovals ages every deletion record past its life of 90 days and has the server prune them, so that a device that was away has to read the vault
 // again from the start.
 func (o *Stack) ForgetRemovals(t *testing.T) {
@@ -141,15 +132,6 @@ func (o *Stack) ForgetRemovals(t *testing.T) {
 // TryForgetRemovals is ForgetRemovals for a caller that is not the goroutine of the test, such as a hook of the proxy.
 func (o *Stack) TryForgetRemovals() error {
 	return o.call(http.MethodPost, "/removals/forget", map[string]any{}, nil)
-}
-
-// EndSubscriptions moves the end of the paid period of every account to the duration ago, so that the server finds each account in the phase that long after
-// the end. A negative duration puts the end into the future, as a new purchase does.
-func (o *Stack) EndSubscriptions(t *testing.T, ago time.Duration) {
-	t.Helper()
-	if err := o.call(http.MethodPost, "/entitlements/end", map[string]any{"ago_seconds": int64(ago.Seconds())}, nil); err != nil {
-		t.Fatal(err)
-	}
 }
 
 // ReadShareEntrySizes returns the size of every entry of the share log, in the order of the log.

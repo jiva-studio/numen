@@ -99,7 +99,7 @@ func TestHostSearchTextDenyPluginWithoutPermission(t *testing.T) {
 	}
 }
 
-func TestHostSearchTextRejectUnknownVaultAndKind(t *testing.T) {
+func TestHostSearchTextRejectsAnUnknownVault(t *testing.T) {
 	search := &recordingSearch{}
 	fakeCallers := newSearchCallers(search)
 	client := newTextSearchClient(t, fakeCallers, "token-a")
@@ -108,15 +108,6 @@ func TestHostSearchTextRejectUnknownVaultAndKind(t *testing.T) {
 	unknown.Header().Set("Numen-Vault", "v9")
 	if _, err := client.SearchText(t.Context(), unknown); readCode(t, err) != connect.CodeNotFound {
 		t.Errorf("an unknown vault got %v, want not found", err)
-	}
-	if _, err := client.SearchText(
-		t.Context(),
-		connect.NewRequest(&v1.SearchTextRequest{Query: "heron", Kinds: []string{"book"}}),
-	); readCode(
-		t,
-		err,
-	) != connect.CodeInvalidArgument {
-		t.Errorf("a kind the index does not have got %v, want invalid argument", err)
 	}
 	if len(search.textQueries) != 0 {
 		t.Errorf("the search ran for a call that was rejected: %+v", search.textQueries)

@@ -317,10 +317,6 @@ func (c *Computer) NewSyncVault() *syncvault.SyncVault {
 	return assembly.NewSyncVault(c.SyncDeps(), c.WireDeps())
 }
 
-func (c *Computer) NewSyncVaultReading(shares assembly.SharesReader) *syncvault.SyncVault {
-	return assembly.NewSyncVaultReading(c.SyncDeps(), c.WireDeps(), shares)
-}
-
 func (c *Computer) Sync(ctx context.Context, id domain.VaultID) error {
 	return c.NewSyncVault().Execute(ctx, id)
 }
