@@ -3,16 +3,18 @@
  */
 import { formatErrorMessage } from '@numen/plugin-sdk'
 import type { ApiError } from '@numen/plugin-sdk'
-import { t } from '../lib/t'
+import { getErrorText, t } from '../lib/t'
 
-/** A method that failed: the code of the API error and the text the backend gave. */
+/** A method that failed: the code of the API error, and the message the backend gave with its params. */
 export class ApiFailure extends Error {
   readonly code: string
+  readonly params?: Readonly<Record<string, string>>
 
   constructor(error: ApiError) {
     super(error.message)
     this.name = 'ApiFailure'
     this.code = error.code
+    if (error.params) this.params = error.params
   }
 }
 
@@ -38,7 +40,7 @@ const CODE_TEXTS: Readonly<Record<string, Parameters<typeof t>[0]>> = {
 export const formatFailureMessage = (error: unknown): string => {
   if (!(error instanceof ApiFailure)) return formatErrorMessage(error)
   if (error.code === CANCELED.code) return ''
-  const message = error.message.trim()
+  const message = getErrorText(error).trim()
   if (MESSAGE_CODES.has(error.code) && message) return message
   return t(CODE_TEXTS[error.code] ?? 'error.internal')
 }

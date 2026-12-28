@@ -5,6 +5,7 @@ import type { SettingsClients } from '@/shared/api/clients'
 import { formatCallClause } from '@/shared/api/errors'
 import type { PluginCaller } from '@/shared/api/pluginService'
 import { createChatHistoryApi } from './history'
+import { translateFailure } from './translateFailure'
 
 const PAGE_SIZE = 100
 
@@ -26,7 +27,10 @@ export type ChatSettingsApi = ReturnType<typeof createChatSettingsApi>
 /** Creates the calls of the retention setting of the phone and of the deletion of the chats of a vault. */
 export function createChatSettingsApi({ plugins, service, vaults, data }: ChatSettingsDeps) {
   const retention = chathistory.createRetentionClient({
-    call: (method, request) => plugins.call(service, method, request),
+    async call(method, request) {
+      const answer = await plugins.call(service, method, request)
+      return answer.ok ? answer : asFailure(translateFailure(service, answer.error))
+    },
   })
 
   async function countVaultChats(): Promise<Result<VaultChats, string>> {

@@ -3,7 +3,6 @@ package flashcards
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -208,13 +207,13 @@ func (b *budgets) getStopError(preset string) error {
 	one, scheduling := b.allowances[preset]
 	switch {
 	case !scheduling:
-		return fmt.Errorf("%w: no deck of this vault is scheduled by it", ErrSchedulesNothing)
+		return ErrNoScheduledDeck
 	case one.admits.IsPaused():
-		return fmt.Errorf("%w: it is paused", ErrSchedulesNothing)
+		return ErrPresetPaused
 	case one.spentStats.Answered > 0:
-		return fmt.Errorf("%w: daily budget spent", ErrSchedulesNothing)
+		return ErrBudgetSpent
 	default:
-		return fmt.Errorf("%w: no cards due", ErrSchedulesNothing)
+		return ErrNoCardsDue
 	}
 }
 

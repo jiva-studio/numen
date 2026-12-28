@@ -2,7 +2,7 @@ import { computed, shallowRef } from 'vue'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 import { createRetentionApi, type RetentionClient } from '../api/retention'
 import { findPolicy, getPolicyId } from '../lib/periods'
-import { t } from '../lib/t'
+import { getErrorText, t } from '../lib/t'
 
 /**
  * How long chats are kept on this device. A period that deletes chats waits in `preview` for `apply` or `cancel`; one
@@ -33,7 +33,7 @@ export function useRetention(api: RetentionClient = createRetentionApi()) {
       policy.value = saved.value
       return
     }
-    getProblem.value = () => t('retention.notSaved', { reason: saved.error.message })
+    getProblem.value = () => t('retention.notSaved', { reason: getErrorText(saved.error) })
     // The backend can store the period and then fail to delete the expired chats.
     const current = await api.getRetention()
     if (current.ok) policy.value = current.value
@@ -43,7 +43,7 @@ export function useRetention(api: RetentionClient = createRetentionApi()) {
     run(async () => {
       const loaded = await api.getRetention()
       if (loaded.ok) policy.value = loaded.value
-      else getProblem.value = () => t('retention.notLoaded', { reason: loaded.error.message })
+      else getProblem.value = () => t('retention.notLoaded', { reason: getErrorText(loaded.error) })
     })
 
   async function choose(id: string): Promise<void> {

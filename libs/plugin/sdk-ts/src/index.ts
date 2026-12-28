@@ -210,7 +210,7 @@ export type {
   EditorExtensionHost,
   EditorExtensionRegistry,
 } from './editorExtensions'
-export { createApi, NOT_SERVED, NOT_STARTED, UNAVAILABLE } from './api'
+export { createApi, createErrorText, NOT_SERVED, NOT_STARTED, UNAVAILABLE } from './api'
 export type { Api, ApiError } from './api'
 export {
   asFailure,

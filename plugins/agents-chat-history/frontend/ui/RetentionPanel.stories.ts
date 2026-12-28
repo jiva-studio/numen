@@ -49,5 +49,5 @@ export const AppliesAPeriod: Story = {
 
 /** The setting could not be read. */
 export const NotLoaded: Story = {
-  args: { loadFailure: 'the chat archive could not be read or saved' },
+  args: { loadFailure: 'error.archiveUnavailable' },
 }

@@ -186,7 +186,11 @@ describe('the templates frontend', () => {
   it('shows the error and opens nothing when the backend fails', async () => {
     const { context, picker, opened, errors } = setup({
       ok: false,
-      error: { code: 'not_found', message: 'template not found: Templates/Meeting.md' },
+      error: {
+        code: 'not_found',
+        message: 'error.noTemplate',
+        params: { path: 'Templates/Meeting.md' },
+      },
     })
 
     await makeNote(context, picker, targetOf('notes', true), 'Templates/Meeting.md')
@@ -278,7 +282,11 @@ describe('the templates frontend', () => {
     )
     createNote.mockResolvedValueOnce({
       ok: false,
-      error: { code: 'already_exists', message: 'a note of that name exists: notes/Visit.md' },
+      error: {
+        code: 'already_exists',
+        message: 'error.nameTaken',
+        params: { path: 'notes/Visit.md' },
+      },
     })
 
     const running = context.triggerCommand(COMMAND, targetOf('notes', true), 'Templates/Visit.md')
@@ -307,7 +315,7 @@ describe('the templates frontend', () => {
     const { context, picker, createNote } = setup(created('notes/Ok.md'))
     createNote.mockResolvedValueOnce({
       ok: false,
-      error: { code: 'invalid_argument', message: 'a note cannot be given this title' },
+      error: { code: 'invalid_argument', message: 'error.invalidName' },
     })
 
     const running = context.triggerCommand(COMMAND, targetOf('notes', true), 'Templates/Meeting.md')
@@ -331,7 +339,8 @@ describe('the templates frontend', () => {
       ok: false,
       error: {
         code: 'failed_precondition',
-        message: '"nap" is not one of the options of "Kind": call, visit',
+        message: 'error.notAnOption',
+        params: { value: 'nap', label: 'Kind', options: 'call, visit' },
       },
     })
 
@@ -428,7 +437,8 @@ describe('the templates frontend', () => {
         ok: false,
         error: {
           code: 'failed_precondition',
-          message: 'template does not produce a valid note: T.md:2',
+          message: 'error.invalidNote',
+          params: { reason: 'T.md:2' },
         },
       },
     })

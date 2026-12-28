@@ -550,7 +550,7 @@ describe('a book the books service fails to read', () => {
         new Response(
           JSON.stringify({
             code: 'failed_precondition',
-            message: 'This file is not on this device.',
+            message: 'error.fileNotOnDevice',
           }),
           { status: 409, headers: { 'Content-Type': 'application/json' } },
         ),

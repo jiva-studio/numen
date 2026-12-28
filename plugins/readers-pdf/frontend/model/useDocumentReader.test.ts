@@ -328,7 +328,7 @@ describe('a document the documents service fails to open', () => {
         new Response(
           JSON.stringify({
             code: 'failed_precondition',
-            message: 'This file is not on this device.',
+            message: 'error.fileNotOnDevice',
           }),
           { status: 412, headers: { 'Content-Type': 'application/json' } },
         ),

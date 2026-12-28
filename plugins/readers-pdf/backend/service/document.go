@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/api"
+	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/pdf"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/usecase/document"
 )
 
@@ -72,7 +73,7 @@ func getAPIError(err error) error {
 	case errors.As(err, &badRange):
 		return server.NewAPIError(server.CodeInvalidArgument, err.Error())
 	case errors.Is(err, document.ErrOpen):
-		return server.NewAPIError(server.CodeFailedPrecondition, err.Error())
+		return server.NewAPIError(server.CodeFailedPrecondition, getOpenMessage(err))
 	case errors.Is(err, document.ErrPageSize), errors.Is(err, document.ErrClose):
 		return server.NewAPIError(server.CodeInternal, err.Error())
 	case errors.Is(err, document.ErrText):
@@ -80,6 +81,16 @@ func getAPIError(err error) error {
 	default:
 		return readVaultError(err)
 	}
+}
+
+func getOpenMessage(err error) string {
+	switch {
+	case errors.Is(err, pdf.ErrEncrypted):
+		return "error.encrypted"
+	case errors.Is(err, pdf.ErrNotPDF):
+		return "error.notPDF"
+	}
+	return err.Error()
 }
 
 func writePlaces(places []document.Place) []api.DocumentPlace {

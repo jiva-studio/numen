@@ -60,7 +60,7 @@ func (h *histories) listChatTool(ctx context.Context, input chatListInput) (chat
 	}
 	page, err := h.vaults.GetArchive(ctx, string(vaultID)).ListChats(ctx, query)
 	if err != nil {
-		return chatListOutput{}, getError(err)
+		return chatListOutput{}, getToolError(err)
 	}
 	return writeChatList(page)
 }

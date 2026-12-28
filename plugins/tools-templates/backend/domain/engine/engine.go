@@ -36,6 +36,19 @@ var (
 	ErrTooSlow = errors.New("the template runs too long")
 )
 
+// OptionError is an ErrNotAnOption with the value, and the label and the options of the field.
+type OptionError struct {
+	Value   string
+	Label   string
+	Options []string
+}
+
+func (e *OptionError) Error() string {
+	return fmt.Sprintf("%q is %v of %q: %s", e.Value, ErrNotAnOption, e.Label, strings.Join(e.Options, ", "))
+}
+
+func (e *OptionError) Unwrap() error { return ErrNotAnOption }
+
 // Data is what a template reads: the name, folder and id of the new note, the instant of the call, the random source of its uuids and the values of its fields.
 type Data struct {
 	Title   string
@@ -72,7 +85,7 @@ func ResolveValues(fields []Field, given map[string]string) (map[string]string, 
 		case field.Kind == KindText:
 			value = keepOnOneLine(value)
 		case !slices.Contains(field.Options, value):
-			return nil, fmt.Errorf("%q is %w of %q: %s", value, ErrNotAnOption, field.Label, strings.Join(field.Options, ", "))
+			return nil, &OptionError{Value: value, Label: field.Label, Options: field.Options}
 		}
 		values[field.Label] = value
 	}

@@ -55,7 +55,7 @@ func (u ListFields) Execute(ctx context.Context, in FieldsRequest) (FieldsResult
 	data := engine.Data{Title: name, Folder: in.Folder, ID: "", Now: u.clock.Now(), Entropy: u.entropy, Values: nil}
 	fields, err := u.renderer.ListFields(ctx, pathpkg.Base(in.Template), text, data)
 	if err != nil {
-		return FieldsResult{}, fmt.Errorf("%w: %w", ErrInvalidNote, err)
+		return FieldsResult{}, &InvalidNoteError{Reason: err}
 	}
 	return FieldsResult{Fields: fields, Etag: ComputeEtag(text), Name: name}, nil
 }

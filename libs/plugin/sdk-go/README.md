@@ -47,7 +47,7 @@ The SDK is a base module and a feature module in each folder that has a `go.mod`
 
 - `SetConfigure` and `SetUpdateConfig` receive the settings of the plugin as a map of text.
 - `server.WithEventHandler(fn)` receives each event the `activationEvents` of the manifest subscribe to. An error the handler returns is the plugin's error for the event.
-- `Server.NewAPI(service)` serves the JSON methods of the plugin's frontend under a service the manifest declares in `services`. `server.Handle(api, "Method", fn)` mounts `POST /<service>/Method`, and `server.Stream` mounts a method that answers with Server-Sent Events. A function fails with `server.NewAPIError(code, message)`; any other error is `internal`. `createApi(service)` in `@numen/plugin-sdk` is the client.
+- `Server.NewAPI(service)` serves the JSON methods of the plugin's frontend under a service the manifest declares in `services`. `server.Handle(api, "Method", fn)` mounts `POST /<service>/Method`, and `server.Stream` mounts a method that answers with Server-Sent Events. A function fails with `server.NewAPIError(code, message)`, or with a `server.APIError` that has `Params`; the message of an error a person reads is a key of the locale files of the plugin. Any other error is `internal`. `createApi(service)` in `@numen/plugin-sdk` is the client.
 
 ## Connections
 

@@ -17,7 +17,7 @@ import { parseSavedConversation } from '../lib/saved'
 import { createAgentTabDeps, type AgentChatHost } from './tabDeps'
 import type { AgentTabState } from './useAgentConversation'
 import type { AgentTabDeps, ChatTarget } from '../types'
-import { t } from '../lib/t'
+import { getErrorText, t } from '../lib/t'
 
 /** The word agent tabs are filed under. */
 export const AGENT = 'agent'
@@ -50,7 +50,7 @@ function createHistoryNavigation(host: AgentChatHost, states: Map<string, AgentT
   })
   async function open(target: ChatTarget) {
     const result = await navigator.open(target)
-    if (!result.ok) host.reportChatError?.(result.error.message)
+    if (!result.ok) host.reportChatError?.(getErrorText(result.error))
   }
   return {
     open,
