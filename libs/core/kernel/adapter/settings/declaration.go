@@ -22,6 +22,7 @@ var appDeclaration []byte
 const (
 	keyTheme                 = "appearance.theme"
 	keyMode                  = "appearance.mode"
+	keyLanguage              = "appearance.language"
 	keyInterfaceScale        = "appearance.interfaceScale"
 	keyTextScale             = "appearance.textScale"
 	keySyncNaming            = "naming.syncTitleAndFilename"

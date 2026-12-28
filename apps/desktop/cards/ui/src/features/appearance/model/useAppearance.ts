@@ -1,8 +1,9 @@
 /**
  * The appearance of the window and its palette: the theme and mode the settings name, applied to the
- * page and kept in step with the themes the application reports, and chosen from the palette.
+ * page and kept in step with the themes the application reports, and chosen from the palette with the
+ * language.
  */
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 import { MANIFEST_NAME_KEY, getManifestText } from '@numen/plugin-host'
 import { runInBackground } from '@numen/ui'
 import { createAppearanceOutput, type NoticeQueue } from '@numen/workbench'
@@ -10,17 +11,20 @@ import type { PluginLister } from '@/entities/plugin'
 import { formatError } from '@/shared/api/errors'
 import { t } from '@/shared/lib/t'
 import { WINDOW_SOURCE } from '@/shared/lib/window'
+import type { LanguageWriter } from '../api/language'
 import { createWindowAppearance, type ThemeClient } from '../api/theme'
 import { useAppearancePalette } from './useAppearancePalette'
 
-/** The calls the appearance reads the themes and the names of the plugins through. */
+/** The calls of the appearance, and the language the settings name. */
 export interface AppearanceApi {
   readonly themes: ThemeClient
   readonly listPlugins: PluginLister
+  readonly writeLanguage: LanguageWriter
+  readonly language: Readonly<Ref<string>>
 }
 
 export function useAppearance(api: AppearanceApi, notices: NoticeQueue) {
-  const { themes, listPlugins } = api
+  const { themes, listPlugins, writeLanguage, language } = api
   const showError = (text: string) => notices.show(WINDOW_SOURCE, text, 'error')
   const pluginNames = ref<ReadonlyMap<string, string>>(new Map())
   const appearance = createWindowAppearance({
@@ -51,6 +55,7 @@ export function useAppearance(api: AppearanceApi, notices: NoticeQueue) {
 
   const palette = useAppearancePalette({
     appearance,
+    language,
     getPluginName: (pluginId) =>
       getManifestText(pluginId, MANIFEST_NAME_KEY, pluginNames.value.get(pluginId) ?? pluginId),
     writeChoice: (theme, mode) =>
@@ -58,6 +63,7 @@ export function useAppearance(api: AppearanceApi, notices: NoticeQueue) {
         .writeAppearance(theme, mode)
         .then((answer) => (answer.ok ? '' : answer.error.message))
         .catch((error: unknown) => formatError(error)),
+    writeLanguage,
     onOpen: async () => {
       await Promise.all([refreshPluginNames(), appearance.reload()])
     },

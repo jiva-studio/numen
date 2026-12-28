@@ -20,7 +20,7 @@ func getPolicy() string { return csp.Sources{Images: []string{"data:"}}.Policy()
 // binary. A binary built without it reports that.
 func CreatePagesHandler() (http.Handler, error) { return pageserve.NewInterfaceServer(pages) }
 
-// NewHandler is everything this window answers: the window itself, its themes, the calls its plugin
+// NewHandler is everything this window answers: the window itself, its themes, the settings, the calls its plugin
 // views make through their connections, the list of vaults, where the links of a text land, its
 // plugins and the files of their frontends, the services they serve, and the files the page is made
 // of. A window given no ConnectionCalls, Vaults or ResolveLinks answers each such call as unimplemented.
@@ -34,6 +34,10 @@ func (a *API) NewHandler(files http.Handler) http.Handler {
 	if a.Themes != nil {
 		themesRoute, themes := numenv1connect.NewThemeServiceHandler(a.Themes)
 		routes = append(routes, route{themesRoute, themes})
+	}
+	if a.Settings != nil {
+		settingsRoute, settings := numenv1connect.NewSettingsServiceHandler(a.Settings)
+		routes = append(routes, route{settingsRoute, settings})
 	}
 	routes = append(routes, route{callsRoute, calls}, route{vaultsRoute, vaults}, route{notesRoute, notes})
 

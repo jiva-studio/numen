@@ -39,7 +39,8 @@ export interface SectionGroup {
 }
 
 /** The blocks the app draws itself, by name. */
-type SectionBlock = 'account' | 'subscription' | 'theme' | 'tabTransition' | 'sync' | 'search'
+type SectionBlock =
+  'account' | 'subscription' | 'theme' | 'language' | 'tabTransition' | 'sync' | 'search'
 
 /** One section of the settings: its own blocks, then the listed settings; a setting not listed is not shown. */
 export interface Section {

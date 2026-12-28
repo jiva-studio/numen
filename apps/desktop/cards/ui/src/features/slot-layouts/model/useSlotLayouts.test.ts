@@ -1,8 +1,9 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createCoreHandlerTransport } from '@numen/core-client/testing'
 import { getPluginText } from '@numen/plugin-host'
+import { getLanguage, setLanguage } from '@numen/ui'
 import { createWindowClients } from '@/shared/api/clients'
 import { createSlotLayoutSource } from '../api/settings'
 import { useSlotLayouts } from './useSlotLayouts'
@@ -37,6 +38,8 @@ function mountLayouts(
   )
   return { wrapper, layouts }
 }
+
+afterEach(() => setLanguage('en'))
 
 describe('the layout of the slots a plugin draws', () => {
   it('is read from the setting of the type slots of the plugin when the window mounts', async () => {
@@ -104,6 +107,33 @@ describe('the layout of the slots a plugin draws', () => {
     await flushPromises()
 
     expect(layouts.getSlotLayout(BAR)).toStrictEqual({ 'bar.buttons': BUTTONS })
+  })
+
+  it('sets the language of the window again when the settings change', async () => {
+    let language = 'ru'
+    let change: () => void = () => undefined
+    mountLayouts(
+      () => ({
+        plugins: [],
+        app: [{ key: 'appearance.language', valueJson: JSON.stringify(language) }],
+      }),
+      async function* (signal) {
+        yield { changed: [] }
+        await new Promise<void>((resolve) => {
+          change = resolve
+          signal.addEventListener('abort', () => resolve())
+        })
+        yield { changed: [] }
+      },
+    )
+    await flushPromises()
+    expect(getLanguage()).toBe('ru')
+    language = 'en'
+
+    change()
+    await flushPromises()
+
+    expect(getLanguage()).toBe('en')
   })
 
   it('stops following the settings when the window unmounts', async () => {

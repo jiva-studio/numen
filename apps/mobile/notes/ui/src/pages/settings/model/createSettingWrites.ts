@@ -6,7 +6,7 @@ import type { SettingsApis } from './settingsApis'
 
 /** The writes of the settings a person changes on a section page; one that failed is reported to `onFailure`. */
 export function createSettingWrites(
-  { state, tabTransition }: Pick<SettingsApis, 'state' | 'tabTransition'>,
+  { state, tabTransition, appLanguage }: Pick<SettingsApis, 'state' | 'tabTransition' | 'appLanguage'>,
   onFailure: (failure: ActionFailure) => void,
 ) {
   const reportFailed = createFailureReporter(onFailure)
@@ -19,6 +19,9 @@ export function createSettingWrites(
     },
     writeTransition: async (id: string): Promise<void> => {
       reportResult(t('settings.appearance.transitionNotSaved'), await tabTransition.save(id === 'simple'))
+    },
+    writeAppLanguage: async (id: string): Promise<void> => {
+      reportResult(t('settings.appearance.languageNotSaved'), await appLanguage.save(id))
     },
   }
 }

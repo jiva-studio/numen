@@ -16,7 +16,7 @@
       "id": "appearance",
       "title": "settings.sections.appearance.title",
       "detail": "settings.sections.appearance.detail",
-      "blocks": ["theme", "tabTransition"]
+      "blocks": ["theme", "language", "tabTransition"]
     },
     {
       "id": "plex",

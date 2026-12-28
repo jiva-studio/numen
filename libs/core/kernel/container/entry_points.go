@@ -86,7 +86,7 @@ type ShellRequest struct {
 }
 
 // OpenShell opens the registry and the cache, creates the window of target, binds the notes, the vault list,
-// the vault indexer, the plugin vault, the change feed and the themes of the shell window to api, gives the
+// the vault indexer, the plugin vault, the change feed, the settings and the themes of the shell window to api, gives the
 // plugins the log, and tells log.Notify what it cannot follow.
 func (c Config) OpenShell(exec *PluginExecution, prefs *PluginPreferences, endpoints *PluginEndpoints, res *Resources, ctx context.Context, opening ShellRequest) (Shell, error) {
 	exec = getPluginExecution(exec)
@@ -106,6 +106,7 @@ func (c Config) OpenShell(exec *PluginExecution, prefs *PluginPreferences, endpo
 		PluginServices:  servicebridge.Open(exec.Runtime.Starter, exec.Runtime.Resolver, exec.Runtime.Listing),
 		ConnectionCalls: connectioncall.NewService(calls, connectionwiring.OpenRowLists(getConnectionPlugins(install, exec), settingsDeps, vaultDeps), searchcancel.NewSearches(GetClock(res))),
 	}
+	api.Settings = windowwiring.NewSettingsHandler(settingsDeps, nil)
 	connectionwiring.SetModelCalls(getConnectionPlugins(install, exec), settingsDeps, vaultDeps, connectionlog.NewLogNotices().ReportSetAside)
 	lendLogs(install, getLogEntries(res), settingsDeps, vaultDeps)
 	reads := &shell.IndexReads{}

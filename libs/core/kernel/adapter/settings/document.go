@@ -32,7 +32,7 @@ type File struct {
 
 // appObject is the object of the owner app as the file lays it out, without the listed sections.
 type appObject struct {
-	Appearance  Appearance       `json:"appearance"`
+	Appearance  json.RawMessage  `json:"appearance"`
 	Titles      Titles           `json:"naming"`
 	Performance Performance      `json:"performance"`
 	Compute     Compute          `json:"compute"`
@@ -79,6 +79,10 @@ func (f *File) WriteJSON() (string, error) {
 // MarshalJSON writes the version, the object of the owner app, the connections when there are any, and
 // the object of each plugin by id.
 func (f *File) MarshalJSON() ([]byte, error) {
+	appearance, err := marshalAppearance(f.Appearance, f.Texts[keyLanguage])
+	if err != nil {
+		return nil, err
+	}
 	var out bytes.Buffer
 	out.WriteString(`{`)
 	members := []struct {
@@ -87,7 +91,7 @@ func (f *File) MarshalJSON() ([]byte, error) {
 	}{
 		{keyVersion, f.Header.Version},
 		{settings.AppOwner, appValue{object: appObject{
-			f.Appearance, f.Titles, f.Performance, Compute{f.Texts[keyDevice]}, &f.Search,
+			appearance, f.Titles, f.Performance, Compute{f.Texts[keyDevice]}, &f.Search,
 			&LoggingSettings{f.Texts[keyLogLevel]}, &Keys{f.Texts[keyCredentialsFile]}, &Vaults{f.Texts[keyVaultsFolder]}, newLaunch(f.Texts),
 		}, sections: f.Sections}},
 	}
@@ -121,6 +125,13 @@ func (f *File) MarshalJSON() ([]byte, error) {
 	}
 	out.WriteString(`}`)
 	return out.Bytes(), nil
+}
+
+func marshalAppearance(appearance Appearance, language string) (json.RawMessage, error) {
+	return json.Marshal(struct {
+		Appearance
+		Language string `json:"language"`
+	}{appearance, language})
 }
 
 // UnmarshalJSON reads the file over the values it already holds. A value of the shell that is
@@ -189,9 +200,15 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 	sections := appSections{&f.Appearance, &f.Titles, &f.Performance, &compute, &f.Search, &logging, &keys, &vaults, &launch}
 	err = json.Unmarshal(content, &sections)
 	f.Sections.merge(valid)
+	language := f.Texts[keyLanguage]
+	chosen, _ := lookupPath(valid, strings.Split(keyLanguage, "."))
+	if text, isText := chosen.(string); isText {
+		language = text
+	}
 	f.Texts = Texts{
 		keyDevice: compute.Device, keyLogLevel: logging.Level, keyCredentialsFile: keys.CredentialsFile, keyVaultsFolder: vaults.Folder,
 	}
+	f.Texts.set(keyLanguage, language)
 	if len(launch.Rules) > 0 {
 		f.Texts[keyLaunchRules] = string(launch.Rules)
 	}

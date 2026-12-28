@@ -5,6 +5,7 @@ import { findLocaleFaults } from "./check.mjs";
 const EN = "plugins/garden/locales/en.json";
 const RU = "plugins/garden/locales/ru.json";
 const MANIFEST = "plugins/garden/manifest.json";
+const SHARING = "plugins/garden/sharing.json";
 
 const GARDEN = {
   id: "org.example.garden",
@@ -46,6 +47,18 @@ describe("the texts of a locales folder", () => {
 
   it("fails a language without the key of a text of the manifest", () => {
     assert.deepEqual(getFaultyFiles({ [MANIFEST]: GARDEN, [EN]: {}, [RU]: WATER }), [RU]);
+  });
+
+  it("judges the manifest keys against the entries of sharing.json too", () => {
+    const sharing = { contributes: { commands: [{ id: "beds.share", title: "Share the beds" }] } };
+    const manifest = { ...WATER, ...WEED };
+    const shared = { "manifest.commands.beds.share.title": "Поделиться грядками" };
+    const unknown = { "manifest.commands.beds.burn.title": "Сжечь грядки" };
+    const plugin = { [MANIFEST]: GARDEN, [SHARING]: sharing, [EN]: {} };
+
+    assert.deepEqual(getFaultyFiles({ ...plugin, [RU]: { ...manifest, ...shared } }), []);
+    assert.deepEqual(getFaultyFiles({ ...plugin, [RU]: manifest }), [RU]);
+    assert.deepEqual(getFaultyFiles({ ...plugin, [RU]: { ...manifest, ...shared, ...unknown } }), [RU]);
   });
 
   it("judges the manifest keys of the core against its settings", () => {

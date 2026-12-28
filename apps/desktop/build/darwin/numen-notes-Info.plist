@@ -12,6 +12,11 @@
     <string>numen-notes</string>
     <key>CFBundleIdentifier</key>
     <string>studio.jiva.numen.notes</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>ru</string>
+    </array>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleInfoDictionaryVersion</key>

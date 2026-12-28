@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { computed } from 'vue'
-import { createTranslator, setLanguage } from './index'
+import { applyLanguageChoice, createTranslator, getLanguage, setLanguage } from './index'
 
 afterEach(() => {
   setLanguage('en')
+  vi.restoreAllMocks()
 })
 
 describe('createTranslator', () => {
@@ -23,5 +24,27 @@ describe('createTranslator', () => {
     setLanguage('ru')
 
     expect(t('greeting')).toBe('Hello')
+  })
+})
+
+describe('applyLanguageChoice', () => {
+  it.each([
+    ['ru-RU', 'ru'],
+    ['ru', 'ru'],
+    ['de-DE', 'en'],
+  ])('shows a system in %s as %s', (system, shown) => {
+    vi.spyOn(globalThis.navigator, 'language', 'get').mockReturnValue(system)
+
+    applyLanguageChoice('system')
+
+    expect(getLanguage()).toBe(shown)
+  })
+
+  it('shows the chosen language whatever the system has', () => {
+    vi.spyOn(globalThis.navigator, 'language', 'get').mockReturnValue('ru-RU')
+
+    applyLanguageChoice('en')
+
+    expect(getLanguage()).toBe('en')
   })
 })

@@ -1,5 +1,6 @@
 import { IntlMessageFormat } from 'intl-messageformat'
 import { ref } from 'vue'
+import { nav } from '../api/dom'
 
 type Texts<Key extends string> = Readonly<Record<Key, string>>
 
@@ -7,6 +8,12 @@ const language = ref('en')
 
 export function setLanguage(next: string): void {
   language.value = next
+}
+
+/** Shows the chosen language, `en` or `ru`, and the language of the system for any other choice. */
+export function applyLanguageChoice(choice: unknown): void {
+  const chosen = choice === 'en' || choice === 'ru' ? choice : nav.language
+  setLanguage(chosen.split('-')[0] === 'ru' ? 'ru' : 'en')
 }
 
 export function getLanguage(): string {

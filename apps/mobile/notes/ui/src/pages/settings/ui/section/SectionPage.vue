@@ -51,12 +51,18 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const { settings, sync, subscription, problems } = props.screen
 const { writes } = settings
-const { tabTransition } = props.apis
+const { tabTransition, appLanguage } = props.apis
 const isTransitionOpen = ref(false)
+const isAppLanguageOpen = ref(false)
 const shownProblems = computed(() =>
   problems.shown.value.filter((one) => one.section === props.section.id),
 )
 const hasNoIdentity = computed(() => props.apis.state.identity.current.value === null)
+const appLanguages = computed(() => [
+  { id: 'system', text: t('settings.automatic') },
+  { id: 'en', text: 'English' },
+  { id: 'ru', text: 'Русский' },
+])
 const transitions = computed(() => [
   { id: 'standard', text: t('settings.appearance.standard') },
   { id: 'simple', text: t('settings.appearance.simple') },
@@ -69,6 +75,10 @@ function onLeaveAccount(): void {
 
 function onChooseTransition(id: string): void {
   runInBackground(writes.writeTransition(id), reportFailure)
+}
+
+function onChooseAppLanguage(id: string): void {
+  runInBackground(writes.writeAppLanguage(id), reportFailure)
 }
 
 function onWrite(name: string, value: SettingValue): void {
@@ -124,6 +134,19 @@ function onWrite(name: string, value: SettingValue): void {
       @open="emit('open', 'theme')"
       @choose="apis.themes?.chooseMode"
     />
+    <template v-else-if="block === 'language'">
+      <SettingsGroup>
+        <ValueRow
+          :title="t('settings.appearance.language')"
+          :value="appLanguages.find((one) => one.id === appLanguage.choice.value)?.text ?? ''"
+          data-testid="app-language"
+          @open="isAppLanguageOpen = true"
+        />
+      </SettingsGroup>
+      <PageNote v-if="appLanguage.error.value" tone="alarm" role="alert">
+        {{ appLanguage.error.value }}
+      </PageNote>
+    </template>
     <template v-else-if="block === 'tabTransition'">
       <SettingsGroup>
         <ValueRow
@@ -170,6 +193,14 @@ function onWrite(name: string, value: SettingValue): void {
     @failure="emit('failure', $event)"
   />
 
+  <ActionSheet
+    v-model:open="isAppLanguageOpen"
+    :title="t('settings.appearance.language')"
+    :items="appLanguages"
+    :current="appLanguage.choice.value"
+    :cancel-label="t('settings.cancel')"
+    @act="onChooseAppLanguage"
+  />
   <ActionSheet
     v-model:open="isTransitionOpen"
     :title="t('settings.appearance.tabTransition')"

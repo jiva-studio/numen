@@ -4,6 +4,7 @@
  * Numen Sync and Numen Account answer through the plugin service as the core forwards them. Everything is invented.
  */
 import { createChatSettingsApi } from '@/features/agent-chat'
+import { useAppLanguage } from '@/features/app-language'
 import { useTabTransition } from '@/features/tab-transition'
 import { createIdentityApi } from '@/entities/identity'
 import { createSearchSettingsApi } from '@/entities/semantic-search'
@@ -161,6 +162,7 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
     search,
     timer: browserTimer,
     tabTransition: useTabTransition(storage),
+    appLanguage: useAppLanguage(storage),
     themes: setup.themes,
     previews: { plex: markRaw(StoryPlexPreview) },
     openLink: (url) => opened.push(url),
