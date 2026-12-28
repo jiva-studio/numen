@@ -3,13 +3,22 @@
  * The box of a message field that has just been cleared, over the box of one line that took its place. Its upper
  * edge goes down while its text stands still and fades out, all by transforms and opacity.
  */
+import { onMounted, useTemplateRef } from 'vue'
 import type { ClearedText } from '../../model/useClearedText'
 
 /* --------------------------------- Props ---------------------------------- */
-defineProps<{ cleared: ClearedText }>()
+const props = defineProps<{ cleared: ClearedText }>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ shrunk: [] }>()
+
+/* --------------------------------- State ---------------------------------- */
+const area = useTemplateRef<HTMLElement>('area')
+
+/* --------------------------------- Hooks ---------------------------------- */
+onMounted(() => {
+  if (area.value) area.value.scrollTop = props.cleared.scrollTop
+})
 
 /* -------------------------------- Handlers -------------------------------- */
 function onShrunk(): void {
@@ -22,6 +31,7 @@ function onShrunk(): void {
     <div class="cleared-text__box" @animationend.self="onShrunk">
       <div class="cleared-text__still">
         <div
+          ref="area"
           class="cleared-text__area scroll-fade-numen"
           :data-earlier="cleared.edges.hasEarlier || undefined"
           :data-later="cleared.edges.hasLater || undefined"
@@ -31,12 +41,8 @@ function onShrunk(): void {
             inlineSize: `${cleared.place.width}px`,
             blockSize: `${cleared.place.height}px`,
           }"
-        >
-          <div
-            :style="{ transform: `translateY(${-cleared.scrollTop}px)` }"
-            v-text="cleared.text"
-          />
-        </div>
+          v-text="cleared.text"
+        />
       </div>
     </div>
   </div>

@@ -481,7 +481,7 @@ export const ShrinksWhenItIsCleared: Story = {
     await expect(heights[0]).toBeCloseTo(height + 2, 0)
     await expect(heights.at(-1)).toBeCloseTo(getBox(canvasElement).clientHeight + 2, 0)
     await expect(heights).toEqual([...new Set(heights)].sort((one, other) => other - one))
-    for (const fade of fades) fade.play()
+    for (const fade of fades) fade.finish()
     await waitFor(() => expect(cleared).not.toBeInTheDocument())
   },
 }
