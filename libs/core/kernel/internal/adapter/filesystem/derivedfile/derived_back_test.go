@@ -1,8 +1,11 @@
 package derivedfile
 
 import (
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
@@ -77,5 +80,13 @@ func TestAnAppendThatLandedNothingSplitsNothing(t *testing.T) {
 	}
 	if got, err := os.ReadFile(pos); err != nil || string(got) != "one\n" {
 		t.Errorf("the file holds %q, want what stood there: %v", got, err)
+	}
+}
+
+func TestAShortAppendWithoutAnErrorIsAShortWrite(t *testing.T) {
+	err := newShortAppendError("x", 2, 5, nil)
+
+	if !errors.Is(err, io.ErrShortWrite) || !strings.Contains(err.Error(), "2 of 5") {
+		t.Errorf("error = %v, want a short write of 2 of 5", err)
 	}
 }

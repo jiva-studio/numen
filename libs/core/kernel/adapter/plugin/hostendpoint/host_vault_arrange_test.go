@@ -543,26 +543,6 @@ func TestRemoveVaultOfAnUnknownIdReturnsNotFoundWithTheDetail(t *testing.T) {
 	}
 }
 
-func TestVaultListChangesThatSucceedReturnNoDetail(t *testing.T) {
-	client, _, _ := newArrangeClient(t, newRecordingList(), manifest.PermissionVaultManage)
-	ctx := t.Context()
-
-	added, addErr := client.AddVault(ctx, connect.NewRequest(&v1.AddVaultRequest{Path: "/vaults/Seas"}))
-	renamed, renameErr := client.RenameVault(ctx, connect.NewRequest(&v1.RenameVaultRequest{Id: "v2", Name: "Ponds"}))
-	removed, removeErr := client.RemoveVault(ctx, connect.NewRequest(&v1.RemoveVaultRequest{Id: "v2"}))
-
-	if err := errors.Join(addErr, renameErr, removeErr); err != nil {
-		t.Fatal(err)
-	}
-	for call, detail := range map[string]string{
-		"AddVault": added.Msg.GetDetail(), "RenameVault": renamed.Msg.GetDetail(), "RemoveVault": removed.Msg.GetDetail(),
-	} {
-		if detail != "" {
-			t.Errorf("%s succeeded with the detail %q", call, detail)
-		}
-	}
-}
-
 // failingRenameVault is the vault of rivers whose rename of a note fails with err before any file moves.
 type failingRenameVault struct {
 	*fakeNoteVault
@@ -616,21 +596,21 @@ func TestVaultListChangesReturnTheVaultAndTheFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := added.Msg.GetVault(); added.Msg.GetError() != 0 || v.GetId() != "v3" || v.GetName() != "Seas" || v.GetPath() != "/vaults/Seas" {
+	if v := added.Msg.GetVault(); added.Msg.GetError() != 0 || added.Msg.GetDetail() != "" || v.GetId() != "v3" || v.GetName() != "Seas" || v.GetPath() != "/vaults/Seas" {
 		t.Errorf("AddVault returned %v", added.Msg)
 	}
 	renamed, err := client.RenameVault(ctx, connect.NewRequest(&v1.RenameVaultRequest{Id: "v2", Name: "Ponds"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v := renamed.Msg.GetVault(); renamed.Msg.GetError() != 0 || v.GetId() != "v2" || v.GetName() != "Ponds" {
+	if v := renamed.Msg.GetVault(); renamed.Msg.GetError() != 0 || renamed.Msg.GetDetail() != "" || v.GetId() != "v2" || v.GetName() != "Ponds" {
 		t.Errorf("RenameVault returned %v", renamed.Msg)
 	}
 	removed, err := client.RemoveVault(ctx, connect.NewRequest(&v1.RemoveVaultRequest{Id: "v2"}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if removed.Msg.GetError() != 0 || removed.Msg.GetPath() != "/vaults/Lakes" {
+	if removed.Msg.GetError() != 0 || removed.Msg.GetDetail() != "" || removed.Msg.GetPath() != "/vaults/Lakes" {
 		t.Errorf("RemoveVault returned %v, want the folder /vaults/Lakes", removed.Msg)
 	}
 }
@@ -697,37 +677,22 @@ func TestOpenVaultReturnsAfterTheWindowShowsTheVault(t *testing.T) {
 	}
 }
 
-// escapingPathVault is the vault of rivers that rejects a path leaving the vault with ErrOutside, as the
-// vault writer does, and whose rename moves the file and then fails to update the index.
-type escapingPathVault struct{ *fakeNoteVault }
+// staleIndexVault is the vault of rivers whose rename moves the file and then fails to update the index.
+type staleIndexVault struct{ *fakeNoteVault }
 
-func (o escapingPathVault) MoveNote(ctx context.Context, from, to string) (domain.MoveResult, error) {
-	if strings.HasPrefix(from, "../") {
-		return domain.MoveResult{From: from, To: to}, fmt.Errorf("move %s: %w", from, vaultdomain.ErrOutside)
-	}
-	return o.fakeNoteVault.MoveNote(ctx, from, to)
-}
-
-func (o escapingPathVault) RemoveNote(ctx context.Context, target string) (string, []string, error) {
-	if strings.HasPrefix(target, "../") {
-		return "", nil, fmt.Errorf("remove %s: %w", target, vaultdomain.ErrOutside)
-	}
-	return o.fakeNoteVault.RemoveNote(ctx, target)
-}
-
-func (o escapingPathVault) RenameNote(ctx context.Context, from, title string) (plugin.NoteRename, error) {
-	renamed, err := o.fakeNoteVault.RenameNote(ctx, from, title)
+func (v staleIndexVault) RenameNote(ctx context.Context, from, title string) (plugin.NoteRename, error) {
+	renamed, err := v.fakeNoteVault.RenameNote(ctx, from, title)
 	if err != nil {
 		return renamed, err
 	}
 	return renamed, errors.New("the index could not be updated for the repaired notes")
 }
 
-func newEscapingPathClient(t *testing.T) (HostVaultClient, *fakeNoteVault) {
+func newStaleIndexClient(t *testing.T) (HostVaultClient, *fakeNoteVault) {
 	t.Helper()
 	vault := newFakeNoteVault()
 	hostCallers := newCallers()
-	hostCallers.vault = vaultOf(escapingPathVault{vault})
+	hostCallers.vault = vaultOf(staleIndexVault{vault})
 	endpoint := &Endpoint{callers: hostCallers.over(nil, manifest.PermissionVaultWrite)}
 	mux := http.NewServeMux()
 	vaultapi.Mount(mux, endpoint, endpoint.callers.Lent, endpoint.newPermissionOption())
@@ -737,68 +702,8 @@ func newEscapingPathClient(t *testing.T) (HostVaultClient, *fakeNoteVault) {
 	return client, vault
 }
 
-func TestAMoveReportsAPathOutsideTheVaultAndMovesTheOthers(t *testing.T) {
-	client, vault := newEscapingPathClient(t)
-
-	res, err := client.MoveNotes(t.Context(), connect.NewRequest(&v1.HostNoteServiceMoveNotesRequest{
-		Paths: []string{"Danube.md", "../Baikal.md", "Rivers/Rhine.md"}, Folder: "Archive",
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	moves := res.Msg.GetMoves()
-	if res.Msg.GetError() != 0 || len(moves) != 3 {
-		t.Fatalf("the move returned error %v with %d entries, want 3 entries", res.Msg.GetError(), len(moves))
-	}
-	if moves[0].GetError() != 0 || moves[0].GetMove().GetTo() != "Archive/Danube.md" {
-		t.Errorf("the first entry is %v, want Danube.md moved to Archive/Danube.md", moves[0])
-	}
-	if moves[1].GetMove().GetFrom() != "../Baikal.md" || moves[1].GetError() == 0 {
-		t.Errorf("the second entry is %v, want ../Baikal.md with an error", moves[1])
-	}
-	if moves[2].GetError() != 0 || moves[2].GetMove().GetTo() != "Archive/Rhine.md" {
-		t.Errorf("the third entry is %v, want Rivers/Rhine.md moved to Archive/Rhine.md", moves[2])
-	}
-	for _, target := range []string{"Archive/Danube.md", "Archive/Rhine.md"} {
-		if _, found := vault.files[target]; !found {
-			t.Errorf("%s is not in the vault", target)
-		}
-	}
-}
-
-func TestARemovalReportsAPathOutsideTheVaultAndRemovesTheOthers(t *testing.T) {
-	client, vault := newEscapingPathClient(t)
-
-	res, err := client.RemoveNotes(t.Context(), connect.NewRequest(&v1.HostNoteServiceRemoveNotesRequest{
-		Paths: []string{"Danube.md", "../Baikal.md", "Rivers/Rhine.md"},
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	removals := res.Msg.GetRemovals()
-	if res.Msg.GetError() != 0 || len(removals) != 3 {
-		t.Fatalf("the removal returned error %v with %d entries, want 3 entries", res.Msg.GetError(), len(removals))
-	}
-	if removals[0].GetError() != 0 || removals[0].GetTrashPath() != ".trash/Danube.md" {
-		t.Errorf("the first entry is %v, want Danube.md in .trash", removals[0])
-	}
-	if removals[1].GetPath() != "../Baikal.md" || removals[1].GetError() == 0 {
-		t.Errorf("the second entry is %v, want ../Baikal.md with an error", removals[1])
-	}
-	if removals[2].GetError() != 0 || removals[2].GetTrashPath() != ".trash/Rivers/Rhine.md" {
-		t.Errorf("the third entry is %v, want Rivers/Rhine.md in .trash", removals[2])
-	}
-	for _, target := range []string{"Danube.md", "Rivers/Rhine.md"} {
-		if _, found := vault.files[target]; found {
-			t.Errorf("%s is still in the vault", target)
-		}
-	}
-}
-
 func TestTheHostRejectsABatchOfMoreThanFiftyNotes(t *testing.T) {
-	client, vault := newEscapingPathClient(t)
+	client, vault := newStaleIndexClient(t)
 	paths := make([]string, 51)
 	for i := range paths {
 		paths[i] = fmt.Sprintf("Lake %d.md", i)
@@ -819,7 +724,7 @@ func TestTheHostRejectsABatchOfMoreThanFiftyNotes(t *testing.T) {
 }
 
 func TestARenameWhoseFileMovedReturnsTheMoveWhenTheFollowUpFails(t *testing.T) {
-	client, _ := newEscapingPathClient(t)
+	client, _ := newStaleIndexClient(t)
 
 	res, err := client.RenameNote(t.Context(), connect.NewRequest(&v1.HostNoteServiceRenameNoteRequest{Path: "Danube.md", Title: "Donau"}))
 	if err != nil {

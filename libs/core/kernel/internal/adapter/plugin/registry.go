@@ -15,6 +15,8 @@ import (
 var (
 	errPluginNotFound = errors.New("plugin not found")
 	errHostClosed     = errors.New("plugin host is shut down")
+
+	errCallsItselfWhileStarting = errors.New("it called itself before its start ended")
 )
 
 // Registry answers which plugins the host knows and which of them are enabled. In safe mode it

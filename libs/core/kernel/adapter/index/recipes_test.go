@@ -122,3 +122,15 @@ func TestForgettingAndCompactingReportTheirFailure(t *testing.T) {
 		})
 	}
 }
+
+func TestShrinkOfAClosedIndexFails(t *testing.T) {
+	t.Parallel()
+	db := openDB(t)
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := db.Chunks().VectorIndex().Shrink(t.Context()); err == nil {
+		t.Error("a closed index was compacted")
+	}
+}

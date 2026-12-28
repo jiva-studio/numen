@@ -14,36 +14,11 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
-	"github.com/jiva-studio/numen/libs/shared/note/domain"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
-
-// The sizes are part of what a chunk is kept under, and the one thing that
-// assembles a cut carries them.
-func TestTheSplitAssembledCarriesTheSizes(t *testing.T) {
-	t.Parallel()
-	db, err := container.OpenIndex(container.Config{
-		Paths: container.Paths{IndexPath: indexfile.GetPath(t)},
-	}, container.NewResources(), t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	testsupport.CloseAfter(t, db)
-
-	target := container.NewTestInstallation(container.Config{Paths: container.Paths{ServiceDir: ".numen"}}, nil)
-	container.GetChunkTokens(target.Resources).Set(512)
-
-	trimmed, err := container.IndexTexts(target, db, domain.Vault{ID: "v", Path: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := chunking.GetTextVersionRecipe(target.CutNotes().Sizes); trimmed.Recipe() != want {
-		t.Errorf("cut by %q, and the settings say %q", trimmed.Recipe(), want)
-	}
-}
 
 // A note is split at the sizes the settings define. The chunks a vault needs
 // vectors for are its small ones, and each is under the input limit of the

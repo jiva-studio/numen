@@ -6,6 +6,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/accountcheck"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/backoff"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/deletedaccount"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/failure"
@@ -41,7 +42,7 @@ type Session struct {
 func (g Session) NewChoosingKeep(met *contact.Contact, choice signin.Choice) (*session.Keep, *signin.SignIn, *syncchoice.Choose) {
 	signIn := signin.NewSignIn(signin.Deps{Identity: g.Identity, Server: g.Server, Clock: g.Clock, Chains: g.Chains, Choice: choice})
 	keep := session.NewKeep(session.Deps{
-		SignIn: signIn, Failures: failure.NewFailures(failure.Deps{Health: g.Health, Jitter: g.Jitter, Report: g.Report}), Clock: g.Clock, Chains: g.Chains, Contact: met,
+		SignIn: signIn, Failures: failure.NewFailures(failure.Deps{Health: g.Health, Jitter: g.Jitter, Report: g.Report}), Backoff: backoff.New(g.Clock), Clock: g.Clock, Chains: g.Chains, Contact: met,
 		Deleted: g.newDeletedAccount(),
 	})
 	return keep, signIn, syncchoice.NewChoose(syncchoice.Deps{Identity: g.Identity, Choice: g.Choices, Wake: keep.Wake})

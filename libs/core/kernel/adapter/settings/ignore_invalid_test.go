@@ -66,6 +66,10 @@ func TestInvalidValue_IsIgnoredWithNoticeAndKeepsValidValues(t *testing.T) {
 			`"md.numen.sample.speech.maxTokens": wrong type: expected a number; the value is ignored`,
 			map[string]any{speech + "/maxTokens": nil, speech + "/model": "small"},
 		},
+		`{"md.numen.sample.speech":{"enabled":"yes","model":"small"}}`: {
+			`"md.numen.sample.speech.enabled": wrong type: expected true or false; the value is ignored`,
+			map[string]any{speech + "/enabled": nil, speech + "/model": "small"},
+		},
 		`{"md.numen.sample.speech":{"model":"huge"}}`: {
 			`"md.numen.sample.speech.model": "huge" is not one of the options; the value is ignored`,
 			map[string]any{speech + "/model": nil},

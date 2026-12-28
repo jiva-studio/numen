@@ -3,6 +3,7 @@ package vaultwriter_test
 import (
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -54,6 +55,43 @@ func TestReplace_KeepsAFileEditedDuringTheReplaceAndIsStale(t *testing.T) {
 	}
 	if len(leftovers) != 0 {
 		t.Errorf("temporary files left: %v", leftovers)
+	}
+}
+
+func TestReplace_AFileRemovedDuringTheReplaceIsStale(t *testing.T) {
+	writer, root := openWriter(t)
+	path := filepath.Join(root, "Doc.pdf")
+	if err := os.WriteFile(path, []byte("read by the sync"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	baseline := domain.FileStat{Path: "Doc.pdf", Hash: domain.HashContent([]byte("read by the sync"))}
+	content := &editWhileReading{source: strings.NewReader("from the server"), edit: func() {
+		if err := os.Remove(path); err != nil {
+			t.Error(err)
+		}
+	}}
+
+	if err := writer.Replace(t.Context(), "Doc.pdf", content, baseline); !errors.Is(err, edit.ErrStale) {
+		t.Errorf("error = %v, want ErrStale", err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("file stat = %v, want fs.ErrNotExist", err)
+	}
+}
+
+func TestReplace_WithoutABaselineReplacesTheFile(t *testing.T) {
+	writer, root := openWriter(t)
+	path := filepath.Join(root, "Doc.pdf")
+	if err := os.WriteFile(path, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := writer.Replace(t.Context(), "Doc.pdf", strings.NewReader("new"), domain.FileStat{}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := readFile(t, path); got != "new" {
+		t.Errorf("file = %q, want the new content", got)
 	}
 }
 

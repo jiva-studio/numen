@@ -56,6 +56,7 @@ type Clock interface {
 // processTable is what a start of a process reads and writes of the supervisors.
 type processTable interface {
 	Clients() *transport.Clients
+	RegisterStart(pluginID, token string, sup *lifecycle.Supervisor, start <-chan struct{}) (end func())
 	AttachProcess(ctx context.Context, attach ProcessAttachment) error
 	AttachInProcess(pluginID string, sup *lifecycle.Supervisor, start <-chan struct{}, endpoint transport.Endpoint, lease lifecycle.Lease, now time.Time) error
 }
@@ -128,14 +129,23 @@ func (p *Processes) getLauncher() Launcher {
 }
 
 // Start starts the plugin, in a process of its own or, for a built-in plugin, in this one, and
-// returns its endpoint.
+// returns its endpoint. The token the plugin is given names it to the host from before the launch, and no longer once
+// the start has failed.
 func (p *Processes) Start(ctx context.Context, launch Launch, sup *lifecycle.Supervisor) (transport.Endpoint, error) {
 	start := p.startBuiltIn
 	if p.getLauncher() != nil || launch.BuiltIn == nil {
 		start = p.startPluginProcess
 	}
 	began := p.clock.Now()
-	endpoint, err := start(ctx, launch, sup)
+	token, err := transport.GenerateAuthToken()
+	if err != nil {
+		return CreateNoEndpoint(), fmt.Errorf("generate token: %w", err)
+	}
+	if token == "" {
+		return CreateNoEndpoint(), errors.New("empty auth token")
+	}
+	defer p.sups.RegisterStart(launch.Plugin.Manifest.ID, token, sup, launch.Start)()
+	endpoint, err := start(ctx, launch, sup, token)
 	if err == nil {
 		RecordPluginStart(p.Output.Record, launch.Plugin.Manifest.ID, launch.Lease.Holder, p.clock.Now().Sub(began))
 	}
@@ -236,15 +246,8 @@ func (p *Processes) waitForReady(ctx context.Context, stdout *bufio.Reader) (tra
 	return transport.WaitForHandshake(ctx, stdout)
 }
 
-func (p *Processes) startPluginProcess(ctx context.Context, launch Launch, sup *lifecycle.Supervisor) (transport.Endpoint, error) {
+func (p *Processes) startPluginProcess(ctx context.Context, launch Launch, sup *lifecycle.Supervisor, token string) (transport.Endpoint, error) {
 	plug := launch.Plugin
-	token, err := transport.GenerateAuthToken()
-	if err != nil {
-		return CreateNoEndpoint(), fmt.Errorf("generate token: %w", err)
-	}
-	if token == "" {
-		return CreateNoEndpoint(), errors.New("empty auth token")
-	}
 	launcher := p.getLauncher()
 	var tail *stderrTail
 	if launcher == nil {

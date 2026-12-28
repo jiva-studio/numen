@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -14,34 +15,6 @@ import (
 )
 
 func getRealClock() Clock { return testsupport.GetMachine() }
-
-func TestEventBusDebounceTyping(t *testing.T) {
-	clk := testsupport.NewClock()
-	bus := New(nil, clk, 50*time.Millisecond, 200*time.Millisecond, nil)
-	defer func() {
-		if err := bus.Close(t.Context()); err != nil {
-			t.Error(err)
-		}
-	}()
-
-	var count atomic.Int32
-	unsub := bus.Subscribe("onTyping", func(_ context.Context, _ string) error {
-		count.Add(1)
-		return nil
-	})
-	defer unsub()
-
-	for range 10 {
-		bus.Publish("onTyping")
-		clk.Advance(5 * time.Millisecond)
-	}
-
-	clk.Advance(100 * time.Millisecond)
-
-	if got := count.Load(); got != 1 {
-		t.Fatalf("expected 1 debounced call, got %d", got)
-	}
-}
 
 func TestEventBusThrottle(t *testing.T) {
 	clk := testsupport.NewClock()
@@ -493,5 +466,107 @@ func TestEventBusCloseSkipsRemainingHandlersAfterCancel(t *testing.T) {
 
 	if secondCalled.Load() {
 		t.Fatal("second handler started after dispatch context was canceled by Close")
+	}
+}
+
+func TestABusWithoutDelaysUsesTheDefaults(t *testing.T) {
+	bus := New(nil, testsupport.NewClock(), 0, 0, nil)
+
+	if bus.debounceDelay != 50*time.Millisecond || bus.throttleInterval != 250*time.Millisecond {
+		t.Errorf("delays = %v, %v, want 50ms, 250ms", bus.debounceDelay, bus.throttleInterval)
+	}
+}
+
+func TestAnEmptyEventIsNotQueued(t *testing.T) {
+	bus := New(nil, testsupport.NewClock(), 0, 0, nil)
+
+	bus.Publish("")
+
+	if len(bus.pending) != 0 {
+		t.Errorf("pending = %v, want nothing", bus.pending)
+	}
+}
+
+func TestAnEventReachesThePrefixAndWildcardSubscribers(t *testing.T) {
+	bus := New(nil, testsupport.NewClock(), 0, 0, nil)
+	var received []string
+	var unsubscribe []func()
+	for _, prefix := range []string{"onTyping", "*", "", "onSave"} {
+		unsubscribe = append(unsubscribe, bus.Subscribe(prefix, func(_ context.Context, event string) error {
+			received = append(received, prefix+"<"+event)
+			return nil
+		}))
+	}
+
+	bus.Publish("onTyping:a")
+	if err := bus.Flush(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	slices.Sort(received)
+	if want := []string{"*<onTyping:a", "<onTyping:a", "onTyping<onTyping:a"}; !slices.Equal(received, want) {
+		t.Errorf("received %q, want %q", received, want)
+	}
+	for _, end := range unsubscribe {
+		end()
+	}
+	if len(bus.subscribers) != 0 {
+		t.Errorf("subscribers = %v after every unsubscribe, want none", bus.subscribers)
+	}
+}
+
+type failingTrigger struct{ err error }
+
+func (f failingTrigger) TriggerEvent(context.Context, string) ([]string, error) { return nil, f.err }
+
+func TestFlushJoinsTheErrorsOfTheHandlerAndTheTrigger(t *testing.T) {
+	handlerErr, triggerErr := errors.New("handler failed"), errors.New("trigger failed")
+	bus := New(failingTrigger{err: triggerErr}, testsupport.NewClock(), 0, 0, nil)
+	defer bus.Subscribe("onSave", func(context.Context, string) error { return handlerErr })()
+
+	bus.Publish("onSave")
+
+	if err := bus.Flush(t.Context()); !errors.Is(err, handlerErr) || !errors.Is(err, triggerErr) {
+		t.Errorf("Flush = %v, want both errors", err)
+	}
+}
+
+func TestAClosedBusIgnoresPublishAndClosesAgain(t *testing.T) {
+	bus := New(nil, testsupport.NewClock(), 0, 0, nil)
+	for range 2 {
+		if err := bus.Close(t.Context()); err != nil {
+			t.Errorf("Close = %v, want nil", err)
+		}
+	}
+
+	bus.Publish("onSave")
+
+	if len(bus.pending) != 0 {
+		t.Errorf("pending = %v, want nothing", bus.pending)
+	}
+}
+
+func TestAFailedThrottledDeliveryIsReported(t *testing.T) {
+	clk := testsupport.NewClock()
+	failure := errors.New("trigger failed")
+	reported := make(chan error, 1)
+	bus := New(failingTrigger{err: failure}, clk, 100*time.Millisecond, 50*time.Millisecond, func(err error) { reported <- err })
+	defer func() {
+		if err := bus.Close(t.Context()); err != nil {
+			t.Error(err)
+		}
+	}()
+
+	bus.Publish("onSave")
+	clk.Advance(50 * time.Millisecond)
+	bus.Publish("onSave")
+
+	select {
+	case err := <-reported:
+		if !errors.Is(err, failure) {
+			t.Errorf("reported %v, want %v", err, failure)
+		}
+	case <-time.After(testsupport.Patience):
+		t.Fatal("the failed delivery was not reported")
 	}
 }

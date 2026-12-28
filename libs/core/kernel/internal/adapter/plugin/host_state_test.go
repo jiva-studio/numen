@@ -21,8 +21,8 @@ func supervisorOf(management *container.PluginManagement, id string) *lifecycle.
 	return sup
 }
 
-func putSupervisor(management *container.PluginManagement, id string, sup *lifecycle.Supervisor) {
-	plugin.GetSupervisors(management.Registry).Put(id, sup)
+func registerSupervisor(management *container.PluginManagement, id string, permissions ...string) *lifecycle.Supervisor {
+	return plugin.GetSupervisors(management.Registry).Register(manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: id, Permissions: permissions}})
 }
 
 func endpointOf(management *container.PluginManagement, id string) transport.Endpoint {

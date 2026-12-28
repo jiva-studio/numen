@@ -182,7 +182,17 @@ func TestReportCrashClearsCrashFileOnceStorePersistsEntry(t *testing.T) {
 		t.Error("ClearCrash was not called after the store persisted the crash")
 	}
 	if len(store.written) != 1 {
-		t.Errorf("store.written = %d, want 1", len(store.written))
+		t.Fatalf("store.written = %d, want 1", len(store.written))
+	}
+	entry := store.written[0]
+	if want := usecaselogs.CrashMessage + "\n\npanic: boom"; entry.Level != domainlogs.LevelError || entry.Message != want {
+		t.Errorf("entry = %+v, want an error with the message %q", entry, want)
+	}
+	if !entry.Time.Equal(instant) {
+		t.Errorf("the entry has the time %s, want the time of the report %s", entry.Time, instant)
+	}
+	if got := entry.Properties["crashedAt"]; got != `"2026-11-20T11:59:00Z"` {
+		t.Errorf("crashedAt = %s, want the time of the crash file", got)
 	}
 }
 
@@ -272,11 +282,12 @@ func TestWatchStartsEmptyWhenTodaysLogCannotBeRead(t *testing.T) {
 // crashRecords is the crash file of an earlier run.
 type crashRecords struct {
 	crash    domainlogs.Crash
+	readErr  error
 	clearErr error
 }
 
 func (c *crashRecords) ReadCrash() (domainlogs.Crash, bool, error) {
-	return c.crash, true, nil
+	return c.crash, c.readErr == nil, c.readErr
 }
 
 func (c *crashRecords) ClearCrash() error {
@@ -306,5 +317,31 @@ func TestReportCrashReturnsTheErrorOfACrashFileThatCannotBeCleared(t *testing.T)
 
 	if !errors.Is(err, locked) {
 		t.Fatalf("Execute() = %v, want %v", err, locked)
+	}
+}
+
+func TestReportCrashRecordsNothingWithoutACrash(t *testing.T) {
+	store := &memStore{}
+	record := usecaselogs.NewRecord(&memEntries{}, store, func() domainlogs.Level { return domainlogs.LevelInfo }, stubClock{})
+	crashes := &stubCrashes{}
+
+	if err := usecaselogs.NewReportCrash(crashes, record).Execute(); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(store.written) != 0 || crashes.cleared {
+		t.Errorf("stored %+v, cleared %v, want neither", store.written, crashes.cleared)
+	}
+}
+
+func TestReportCrashReturnsTheErrorOfAnUnreadableCrashFile(t *testing.T) {
+	locked := errors.New("the crash file is locked")
+	store := &memStore{}
+	record := usecaselogs.NewRecord(&memEntries{}, store, func() domainlogs.Level { return domainlogs.LevelInfo }, stubClock{})
+
+	err := usecaselogs.NewReportCrash(&crashRecords{readErr: locked}, record).Execute()
+
+	if !errors.Is(err, locked) || len(store.written) != 0 {
+		t.Errorf("Execute() = %v, stored %+v, want %v and nothing stored", err, store.written, locked)
 	}
 }

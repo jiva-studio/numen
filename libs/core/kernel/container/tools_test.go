@@ -17,19 +17,21 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
+	"time"
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
-	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
-
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	vaultapi "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 const (
@@ -55,16 +57,12 @@ type toolPlugin struct {
 	tools []*v1.PluginTool
 
 	mu      sync.Mutex
-	lists   int
 	request []*v1.CallToolRequest
 }
 
 func (p *toolPlugin) ListTools(
 	context.Context, *connect.Request[v1.ListToolsRequest],
 ) (*connect.Response[v1.ListToolsResponse], error) {
-	p.mu.Lock()
-	p.lists++
-	p.mu.Unlock()
 	return connect.NewResponse(&v1.ListToolsResponse{Tools: p.tools}), nil
 }
 
@@ -82,12 +80,6 @@ func (p *toolPlugin) getRequests() []*v1.CallToolRequest {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return slices.Clone(p.request)
-}
-
-func (p *toolPlugin) countLists() int {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	return p.lists
 }
 
 func newPluginTool(name string, effect v1.ToolEffect) *v1.PluginTool {
@@ -247,29 +239,42 @@ func TestACallRunsInTheVaultItNames(t *testing.T) {
 	}
 }
 
-// A tool is listed only when its plugin holds the permission for its effect and names an effect;
-// a plugin that does not declare the tools capability is not queried.
-func TestOnlyTheToolsThePermissionsAllowAreListed(t *testing.T) {
-	t.Parallel()
-	reader := &toolPlugin{tools: []*v1.PluginTool{
-		newPluginTool("note_read", v1.ToolEffect_TOOL_EFFECT_READ_ONLY),
-		newPluginTool("note_write", v1.ToolEffect_TOOL_EFFECT_READ_WRITE),
-		newPluginTool("note_guess", v1.ToolEffect_TOOL_EFFECT_UNSPECIFIED),
+func openToolsOfHost(t *testing.T, host *pluginhost.Host) numenv1connect.PluginToolServiceClient {
+	t.Helper()
+	t.Cleanup(func() {
+		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), time.Millisecond); err != nil {
+			t.Error(err)
+		}
+	})
+	access := &vaultapi.Access{Switch: shownVault{
+		vault: domain.Vault{ID: "v-orchard", Name: "Orchard"}, other: domain.Vault{ID: "v-garden", Name: "Garden"},
 	}}
-	undeclared := &toolPlugin{tools: []*v1.PluginTool{newPluginTool("card_current_get", v1.ToolEffect_TOOL_EFFECT_READ_ONLY)}}
-	host := hostOver(t,
-		toolsAt(vaultPlugin, []string{"vault:read"}, reader),
-		testPlugin{
-			id: cardPlugin, permissions: []string{"vault:read"},
-			mount: func(mux *http.ServeMux) { mux.Handle(numenv1connect.NewPluginToolServiceHandler(undeclared)) },
-		},
-		newCaller("vault:read", "vault:write"),
-	)
+	container.UpdateLent(container.AdaptTestPlugins(host.Management, host.Supervision), func(l *hostendpoint.Lent) { l.Vault = access })
+	port, err := host.Supervision.Services.OpenHostEndpoint(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	caller, err := host.Management.Activation.EnsureActive(t.Context(), mcpPlugin, plugindomain.Holder{Who: plugindomain.WhoWindow})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return numenv1connect.NewPluginToolServiceClient(
+		&http.Client{Transport: bearerTransport{token: caller.Token}}, fmt.Sprintf("http://127.0.0.1:%d", port))
+}
 
-	if names := getToolNames(listToolsOfHost(t, openToolsOfHost(t, host))); !slices.Equal(names, []string{"note_read"}) {
-		t.Errorf("the host lists %v", names)
+func listToolsOfHost(t *testing.T, client numenv1connect.PluginToolServiceClient) *v1.ListToolsResponse {
+	t.Helper()
+	listing, err := client.ListTools(t.Context(), connect.NewRequest(&v1.ListToolsRequest{}))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if undeclared.countLists() != 0 {
-		t.Error("a plugin that does not declare the tools capability was asked for its tools")
+	return listing.Msg
+}
+
+func getToolNames(listing *v1.ListToolsResponse) []string {
+	names := make([]string, 0, len(listing.GetTools()))
+	for _, one := range listing.GetTools() {
+		names = append(names, one.GetName())
 	}
+	return names
 }

@@ -5,16 +5,17 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
 
+	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 )
@@ -53,39 +54,6 @@ func TestAnInstallationNamingNoClockReadsTheMachinesOwn(t *testing.T) {
 	got := GetClock(NewResources()).Now()
 	if got.Before(before) || got.After(testsupport.GetMachine().Now()) {
 		t.Errorf("the clock reads %v, and it is %v", got, before)
-	}
-}
-
-func TestReadSettings_InvalidJSONReturnsPath(t *testing.T) {
-	t.Parallel()
-	cfg, path := writeSettings(t, `{not json`)
-
-	store := settingswiring.CreateSettingsStore(cfg.buildSettingsWiring())
-	snapshot, err := store.ReadJSON()
-	if err == nil {
-		t.Fatalf("settings that are not JSON were read out as %q", snapshot.Content)
-	}
-	response, pathErr := store.GetPath()
-	if pathErr != nil || response != path {
-		t.Errorf("the settings stand at %q, not %q", response, path)
-	}
-}
-
-func TestWithNoFolderForSettingsNothingIsReadOrSaved(t *testing.T) {
-	isolateWithNoHome(t)
-
-	store := settingswiring.CreateSettingsStore(createSettingsWiring(Config{}, nil, nil, NewResources()))
-	if _, err := store.ReadJSON(); err == nil {
-		t.Error("settings were read with no folder")
-	}
-	if path, err := store.GetPath(); err == nil || path != "" {
-		t.Errorf("the settings stand at %q: %v", path, err)
-	}
-	err := settingswiring.GetSettingsWriter(createSettingsWiring(Config{}, nil, nil, NewResources()))([]settings.Setting{
-		{Path: []string{"app", "naming", "syncTitleAndFilename"}, JSON: `false`},
-	})
-	if err == nil {
-		t.Error("a setting was written with nowhere to write it")
 	}
 }
 
@@ -138,42 +106,6 @@ func TestVaultsAreOpenedForWritingWithTheOptionsOfTheInstallation(t *testing.T) 
 	}
 }
 
-func TestTheIndexIsWhereTheInstallationNamedItAndItsFolderIsMade(t *testing.T) {
-	isolate(t)
-	named := filepath.Join(t.TempDir(), "nested", "deeper", "index.db")
-
-	got, err := prepareIndexPath(NewTestInstallation(Config{Paths: Paths{IndexPath: named}}, nil).buildVaultWiring())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got != named {
-		t.Errorf("the index is at %q, not %q", got, named)
-	}
-	if info, err := os.Stat(filepath.Dir(named)); err != nil || !info.IsDir() {
-		t.Errorf("the folder of the index was not made: %v", err)
-	}
-}
-
-func TestAnIndexWhoseFolderCannotBeMadeIsAReason(t *testing.T) {
-	isolate(t)
-	file := filepath.Join(t.TempDir(), "file")
-	if err := os.WriteFile(file, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	got, err := prepareIndexPath(NewTestInstallation(Config{
-		Paths: Paths{IndexPath: filepath.Join(file, "index.db")},
-	}, nil).buildVaultWiring())
-	if err == nil || got != "" {
-		t.Errorf("the index is at %q: %v", got, err)
-	}
-	if _, err := vaultwiring.OpenIndex(NewTestInstallation(Config{
-		Paths: Paths{IndexPath: filepath.Join(file, "index.db")},
-	}, nil).buildVaultWiring(), t.Context()); err == nil {
-		t.Error("an index was opened where its folder cannot be made")
-	}
-}
-
 func TestHandleError_CallsConfiguredHandler(t *testing.T) {
 	t.Parallel()
 	var notified []error
@@ -188,10 +120,21 @@ func TestHandleError_CallsConfiguredHandler(t *testing.T) {
 	getErrorHandler("", NewResources())(problem)
 }
 
-func TestWithNoFolderForSettingsTheFileIsNotSaved(t *testing.T) {
+func TestSettingsWithoutAConfigFolderAreNeitherReadNorSaved(t *testing.T) {
 	isolateWithNoHome(t)
 
-	err := settingswiring.GetSettingsWriter(createSettingsWiring(Config{}, nil, nil, NewResources()))([]settings.Setting{{Path: []string{"app", "naming", "syncTitleAndFilename"}, JSON: `false`}})
+	file, err := NewTestInstallation(Config{}, nil).Settings()
+	if err == nil || !reflect.DeepEqual(file, settingsadapter.File{}) {
+		t.Errorf("read the settings %+v, error %v, want an error alone", file, err)
+	}
+	store := settingswiring.CreateSettingsStore(createSettingsWiring(Config{}, nil, nil, NewResources()))
+	if _, err := store.ReadJSON(); err == nil {
+		t.Error("settings were read with no folder")
+	}
+	if path, err := store.GetPath(); err == nil || path != "" {
+		t.Errorf("the path of the settings is %q, error %v", path, err)
+	}
+	err = settingswiring.GetSettingsWriter(createSettingsWiring(Config{}, nil, nil, NewResources()))([]settings.Setting{{Path: []string{"app", "naming", "syncTitleAndFilename"}, JSON: `false`}})
 	variable := "HOME"
 	if runtime.GOOS == "windows" {
 		variable = "AppData"

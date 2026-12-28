@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	domainkeyfile "github.com/jiva-studio/numen/libs/core/kernel/domain/keyfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/zalando/go-keyring"
 )
@@ -317,5 +318,71 @@ func TestNoErrorOfAFailingStoreCarriesTheValue(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), valueOne) {
 		t.Errorf("the error carries the value: %v", err)
+	}
+}
+
+func writeCredentials(t *testing.T, dir, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(credentialsPath(dir)), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(credentialsPath(dir), []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestChangeFileModeWithoutAFileChangesOnlyTheMode(t *testing.T) {
+	store := newStubStore(t.TempDir(), unavailableKeychain{})
+
+	err := store.ChangeFileMode(t.Context(), func() { store.UsePlaintextFile() })
+
+	if err != nil || store.file.GetMode() != domainkeyfile.Plaintext {
+		t.Fatalf("ChangeFileMode = %v with mode %v, want Plaintext", err, store.file.GetMode())
+	}
+	if _, err := os.Stat(store.file.GetPath()); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("credentials file stat = %v, want ErrNotExist", err)
+	}
+}
+
+func TestChangeFileModeReturnsTheErrorOfAnUnreadableFile(t *testing.T) {
+	dir := t.TempDir()
+	writeCredentials(t, dir, "{corrupt")
+	store := newStubStore(dir, unavailableKeychain{})
+
+	if err := store.ChangeFileMode(t.Context(), func() { store.UsePlaintextFile() }); err == nil {
+		t.Error("ChangeFileMode of a corrupt file returned no error")
+	}
+}
+
+func TestDeleteFromALockedFileFailsOnlyWithoutAKeychain(t *testing.T) {
+	dir := t.TempDir()
+	writeEncryptedFileWithoutKeychain(t, dir)
+	store := newStubStore(dir, &stubBackend{})
+	store.UsePassphraseFile(&Passphrase{})
+
+	if removed, err := store.deleteFromFile(t.Context(), entryName, false); removed || !errors.Is(err, ErrPassphraseNeeded) {
+		t.Errorf("without a keychain: %v, %v, want false, ErrPassphraseNeeded", removed, err)
+	}
+	if removed, err := store.deleteFromFile(t.Context(), entryName, true); removed || err != nil {
+		t.Errorf("with a keychain: %v, %v, want false, nil", removed, err)
+	}
+}
+
+func TestDeleteFromACorruptFileFailsWithAReachableKeychain(t *testing.T) {
+	dir := t.TempDir()
+	writeCredentials(t, dir, "{not-json")
+	store := newStubStore(dir, &stubBackend{})
+	store.UsePlaintextFile()
+
+	if removed, err := store.deleteFromFile(t.Context(), entryName, true); removed || err == nil {
+		t.Errorf("deleteFromFile = %v, %v, want false and an error", removed, err)
+	}
+}
+
+func TestAStoreWithoutAFolderTreatsTheKeychainAsReachable(t *testing.T) {
+	store := newStubStore("", unavailableKeychain{})
+
+	if isUp, err := store.isKeychainReachable(t.Context()); err != nil || !isUp {
+		t.Errorf("isKeychainReachable = %v, %v, want true, nil", isUp, err)
 	}
 }
