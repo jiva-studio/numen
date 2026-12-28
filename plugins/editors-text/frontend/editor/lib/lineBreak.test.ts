@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findLineBreak, joinLines } from './lineBreak'
+import { findLineBreak, replaceLineBreaks } from './lineBreak'
 
 describe('the line break of a text file', () => {
   it('is the Windows break where the first break of the text is one', () => {
@@ -21,13 +21,14 @@ describe('the line break of a text file', () => {
   })
 })
 
-describe('the lines of a text joined', () => {
-  it('are joined by the break given, and keep an empty last line as a break at the end', () => {
-    expect(joinLines(['Milk', 'Bread', ''], '\r\n')).toBe('Milk\r\nBread\r\n')
-    expect(joinLines(['Milk', 'Bread'], '\n')).toBe('Milk\nBread')
+describe('the breaks of a text replaced', () => {
+  it('are the break given, whatever they were', () => {
+    expect(replaceLineBreaks('Milk\r\nBread\rEggs\n', '\n')).toBe('Milk\nBread\nEggs\n')
+    expect(replaceLineBreaks('Milk\nBread\r\n\n', '\r\n')).toBe('Milk\r\nBread\r\n\r\n')
   })
 
-  it('are no text where there is one empty line', () => {
-    expect(joinLines([''], '\r\n')).toBe('')
+  it('leave a text with no break as it is', () => {
+    expect(replaceLineBreaks('Milk', '\r\n')).toBe('Milk')
+    expect(replaceLineBreaks('', '\r\n')).toBe('')
   })
 })

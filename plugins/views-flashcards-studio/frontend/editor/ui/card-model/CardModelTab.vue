@@ -6,6 +6,7 @@ import { computed } from 'vue'
 import { type InsertionPoint, type Half } from '../../../lib/cards'
 import { CardModelEditor } from '../cards/card-model-editor'
 import FileStatePrompt from '../FileStatePrompt.vue'
+import { useUnfinishedChange } from '../../model/cards/useUnfinishedChange'
 import { t } from '../../../lib/t'
 import type { CardModelTabState } from '../../../lib/tabs'
 
@@ -15,7 +16,12 @@ const props = defineProps<{ state: CardModelTabState }>()
 // --- State ---
 const cardModel = computed(() => props.state.data.cardModel.value)
 const marks = computed(() => props.state.data.marks.value)
-const isRead = computed(() => props.state.data.note.value.isRead)
+const isRead = computed(() => props.state.data.isRead.value)
+
+// --- Hooks ---
+const changeListeners = useUnfinishedChange(props.state.file.setChanging)
+
+// --- Handlers ---
 
 function onKeep() {
   props.state.file.keepMine()
@@ -68,8 +74,8 @@ function onWriteTemplate(id: string, half: Half, text: string) {
   <div class="card-model-tab">
     <FileStatePrompt
       :error-message="props.state.data.errorMessage.value"
-      :is-gone="props.state.data.note.value.state === 'gone'"
-      :has-unsaved-text="props.state.data.note.value.hasUnsavedText"
+      :is-gone="props.state.data.buffer.value.status === 'gone'"
+      :has-unsaved-text="props.state.data.buffer.value.hasUnsavedText"
       @keep="onKeep"
       @take="onTake"
     />
@@ -79,7 +85,7 @@ function onWriteTemplate(id: string, half: Half, text: string) {
     </ul>
 
     <!-- The editor takes no input until the file is read. -->
-    <fieldset class="card-model-tab__body" :disabled="!isRead">
+    <fieldset class="card-model-tab__body" :disabled="!isRead" v-on="changeListeners">
       <CardModelEditor
         class="card-model-tab__editor"
         :fields="cardModel.fields"

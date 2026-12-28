@@ -9,7 +9,8 @@
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { asFailure, asValue } from '@numen/plugin-sdk'
-import { createMockBufferHost, createMockTabWindow } from '@numen/plugin-sdk/testing'
+import { createMockTabWindow } from '@numen/plugin-sdk/testing'
+import { createBufferRecorder, loadFile } from '../../../fixtures/bufferRecorder'
 import CardModelTab from './CardModelTab.vue'
 import { CARD_MODEL, createCardModelTabs } from '../../../card-files'
 import { t } from '../../../lib/t'
@@ -26,6 +27,7 @@ enableAutoUnmount(afterEach)
 const mountCardModel = async (problems: readonly DeckProblem[] = []) => {
   /** Each field rename the editor requested from the vault. */
   const renameCalls: string[] = []
+  let version = 'read'
   let fields: readonly string[] = ['Height', 'Life span']
   let templates: readonly VaultTemplate[] = [
     { name: 'Recognise', preamble: '', front: '{{Life span}}', back: '{{Height}}' },
@@ -47,32 +49,35 @@ const mountCardModel = async (problems: readonly DeckProblem[] = []) => {
         front: rewriteBraces(template.front),
         back: rewriteBraces(template.back),
       }))
-      return asValue({ decks: [], cards: 0, notWritten: [], at: 'renamed' })
+      version = 'renamed'
+      return asValue({ decks: [], cards: 0, notWritten: [], at: version })
     },
     readDeck: async () => asFailure({ code: 'notFound' as const, bound: 0 }),
     writeDeck: async () => asValue({ at: '' }),
     readCardModel: async (path) =>
       asValue({
         cardModel: { path, title: 'Animal', fields, preamble: '', templates, tail: '', problems },
-        at: 'read',
+        at: version,
       }),
     writeCardModel: async () => asValue({ at: 'written' }),
   }
 
   const windowTabs = createMockTabWindow()
+  const buffers = createBufferRecorder()
   const cardModels = createCardModelTabs(core, {
     component: CardModelTab,
-    buffers: createMockBufferHost(),
+    buffers: buffers.host,
   })
   windowTabs.register(cardModels.kind)
   const id = await windowTabs.openTab(CARD_MODEL, 'Animal.md')
-  await settle()
+  // A read that never answers leaves the tab as it opened.
+  await Promise.race([loadFile(buffers.getLast()), settle()])
   const tab = windowTabs.getTabState<CardModelTabState>(id) as CardModelTabState
   // A mark is teleported into the template or the row it is about, so the editor
   // has to stand in the document for those to be found.
   const window = mount(CardModelTab, { props: { state: tab }, attachTo: document.body })
   await settle()
-  return { window, tab, renamed: renameCalls }
+  return { window, tab, buffer: buffers.getLast(), renamed: renameCalls }
 }
 
 const missing: DeckProblem = {
@@ -106,13 +111,15 @@ const mountWithRead = async (readCardModel: Cards['readCardModel']) => {
     writeCardModel: async () => asValue({ at: 'written' }),
   }
   const windowTabs = createMockTabWindow()
+  const buffers = createBufferRecorder()
   const cardModels = createCardModelTabs(core, {
     component: CardModelTab,
-    buffers: createMockBufferHost(),
+    buffers: buffers.host,
   })
   windowTabs.register(cardModels.kind)
   const id = await windowTabs.openTab(CARD_MODEL, 'Animal.md')
-  await settle()
+  // A read that never answers leaves the tab as it opened.
+  await Promise.race([loadFile(buffers.getLast()), settle()])
   const tab = windowTabs.getTabState<CardModelTabState>(id) as CardModelTabState
   return mount(CardModelTab, { props: { state: tab }, attachTo: document.body })
 }
@@ -237,27 +244,38 @@ describe('a gesture in the editor', () => {
   })
 
   it('shows the field and the braces as the vault left them', async () => {
-    const { window, tab } = await mountCardModel()
+    const { window, tab, buffer } = await mountCardModel()
     const box = window.find('[data-field="Height"]').find('input')
 
     await box.setValue('Shoulder')
     await box.trigger('change')
     await settle()
-    await settle()
+    await loadFile(buffer)
 
     expect(tab.data.cardModel.value.fields).toStrictEqual(['Shoulder', 'Life span'])
     expect(tab.data.cardModel.value.templates[0]?.back).toBe('{{Shoulder}}')
   })
 
   it('leaves the braces of every other field where they are', async () => {
-    const { window, tab } = await mountCardModel()
+    const { window, tab, buffer } = await mountCardModel()
     const box = window.find('[data-field="Height"]').find('input')
 
     await box.setValue('Shoulder')
     await box.trigger('change')
     await settle()
-    await settle()
+    await loadFile(buffer)
 
     expect(tab.data.cardModel.value.templates[1]?.front).toBe('{{Life span}}')
+  })
+
+  it('keeps a new version of the file waiting until the name is entered', async () => {
+    const { window, buffer } = await mountCardModel()
+    const box = window.find('[data-field="Height"]').find('input')
+
+    await box.setValue('Shou')
+    expect(buffer.editor.canReplaceText()).toBe(false)
+
+    await box.trigger('focusout')
+    expect(buffer.editor.canReplaceText()).toBe(true)
   })
 })

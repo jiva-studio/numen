@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setPluginLocales, type WorkTask } from '@numen/plugin-host'
-import { setLanguage } from '@numen/ui'
+import { createTranslator, getLanguage, setLanguage } from '@numen/ui'
 import { createNoticeQueue } from '@numen/workbench'
 import { formatError } from '@/shared/api/errors'
 import type { TaskApi } from '../api/tasks'
@@ -69,7 +69,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   setLanguage('en')
-  setPluginLocales([])
+  setPluginLocales([], { createTranslator, getLanguage })
 })
 
 describe('useWindowTasks', () => {
@@ -84,12 +84,15 @@ describe('useWindowTasks', () => {
 
   it('lists the task of a plugin in the language of the window', async () => {
     const pluginId = 'org.example.scans'
-    setPluginLocales([
-      {
-        id: pluginId,
-        locales: { en: '{"task.read": "Reading {file}"}', ru: '{"task.read": "Чтение: {file}"}' },
-      },
-    ])
+    setPluginLocales(
+      [
+        {
+          id: pluginId,
+          locales: { en: '{"task.read": "Reading {file}"}', ru: '{"task.read": "Чтение: {file}"}' },
+        },
+      ],
+      { createTranslator, getLanguage },
+    )
     const { listTasks } = mountTasks(
       createTaskApi([
         async function* () {

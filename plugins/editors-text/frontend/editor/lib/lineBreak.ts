@@ -6,7 +6,7 @@ export function findLineBreak(text: string): LineBreak {
   return text[at - 1] === '\r' ? '\r\n' : '\n'
 }
 
-/** The lines of a document as one text, each break written as `lineBreak`. */
-export function joinLines(lines: readonly string[], lineBreak: LineBreak): string {
-  return lines.join(lineBreak)
+/** The text with each of its breaks, of any kind, written as `lineBreak`. */
+export function replaceLineBreaks(text: string, lineBreak: LineBreak): string {
+  return text.replace(/\r\n?|\n/g, lineBreak)
 }

@@ -1,5 +1,5 @@
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
-import { Compartment, EditorState, type Extension } from '@codemirror/state'
+import { Annotation, Compartment, EditorState, type Extension } from '@codemirror/state'
 import {
   drawSelection,
   EditorView,
@@ -10,9 +10,17 @@ import {
 import type { EditorSettings } from '@numen/plugin-sdk'
 import { getMonotonicNow } from '@numen/ui'
 import { t } from '../../lib/t'
-import type { TextDocument } from './useTextFile'
 
-/** A plain text editor over one element, and the document a text file reads and writes through it. */
+/** The text an editor shows, with `\n` between its lines. */
+interface TextDocument {
+  getText(): string
+  /** Whether the keyboard composes a word, which a change of the text would cut. */
+  isComposing(): boolean
+  /** Shows another text, which is no edit of the person. */
+  replace(text: string): void
+}
+
+/** A plain text editor over one element, and the text in it. */
 export interface TextView {
   readonly view: EditorView
   readonly document: TextDocument
@@ -22,6 +30,8 @@ export interface TextView {
 
 /** The keyboard writes its last characters shortly after it reports the end of a composition. */
 const COMPOSITION_TAIL_MS = 50
+
+const textReplacement = Annotation.define<boolean>()
 
 const DEFAULT_SETTINGS: EditorSettings = { lineNumbers: false, softWrap: true }
 
@@ -65,7 +75,8 @@ export function createTextView(
           },
         }),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) onEdit()
+          const isReplaced = update.transactions.some((one) => one.annotation(textReplacement))
+          if (update.docChanged && !isReplaced) onEdit()
         }),
       ],
     }),
@@ -73,12 +84,14 @@ export function createTextView(
   return {
     view,
     document: {
-      getLines: () => view.state.doc.toJSON(),
       getText: () => view.state.doc.toString(),
       isComposing: () =>
         view.compositionStarted || getMonotonicNow() - composedAt < COMPOSITION_TAIL_MS,
       replace: (next) =>
-        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: next } }),
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: next },
+          annotations: textReplacement.of(true),
+        }),
     },
     applySettings: (next) =>
       view.dispatch({
