@@ -2,6 +2,7 @@ package cloud
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
@@ -65,5 +66,20 @@ func TestRevisions_ReadsAPageOfChanges(t *testing.T) {
 
 	if err != nil || page.NextSeq != 9 || !page.HasMore {
 		t.Errorf("GetPage = %+v, %v, want the page up to 9 with more after it", page, err)
+	}
+}
+
+func TestRevisionFormat_RefusesAPageWithMoreToComeThatDoesNotAdvance(t *testing.T) {
+	t.Parallel()
+	for _, next := range []uint64{4, 5} {
+		if err := (RevisionFormat{}).CheckPage(1, 5, next, true); !errors.Is(err, note.ErrPageStuck) {
+			t.Errorf("CheckPage(since 5, next %d) = %v, want ErrPageStuck", next, err)
+		}
+	}
+	if err := (RevisionFormat{}).CheckPage(1, 5, 6, true); err != nil {
+		t.Errorf("CheckPage(since 5, next 6) = %v, want nil", err)
+	}
+	if err := (RevisionFormat{}).CheckPage(1, 5, 5, false); err != nil {
+		t.Errorf("CheckPage of the last page = %v, want nil", err)
 	}
 }

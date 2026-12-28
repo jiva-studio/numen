@@ -39,6 +39,28 @@ func TestCheck_NeedsTheKeyOfTheEpochOfALiveRevision(t *testing.T) {
 	}
 }
 
+func TestCheck_RefusesARevisionOfAnAuthorThePersonDoesNotTrust(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.Input.IsAuthor = func([]byte) bool { return false }
+	w.Build()
+	rev, _ := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "Plan.md", []byte("tea"))
+
+	if _, err := w.Verifier.Check(rev); !errors.Is(err, note.ErrUnverified) {
+		t.Errorf("Check() = %v, want ErrUnverified", err)
+	}
+}
+
+func TestCheck_RefusesARemovalOfAnotherVault(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	removal := w.MakeRemoval(4, pulltest.MakeFileID(1), 2)
+	removal.Revision.VaultID = pulltest.MakeFileID(7)
+	removal = w.Store(4, removal.Revision)
+
+	if _, err := w.Verifier.Check(removal); !errors.Is(err, note.ErrUnverified) {
+		t.Errorf("Check() = %v, want ErrUnverified", err)
+	}
+}
+
 func TestCheck_RefusesAKeyOfTheWrongLength(t *testing.T) {
 	w := pulltest.NewWorld(t)
 	rev, _ := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "a.md", []byte("x"))
