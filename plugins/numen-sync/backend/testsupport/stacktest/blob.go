@@ -24,18 +24,11 @@ type PartLogEntry struct {
 // not to the server, so the faults of the blob transfers are made on the side of the plugin, in the link of each computer.
 type blobEdge struct {
 	mu           sync.Mutex
-	gets         int
 	isCorrupted  bool
 	downLimit    int64
 	hasDownLimit bool
 	log          []PartLogEntry
 	putStatuses  []int
-}
-
-func (s *Server) CountBlobGets() int {
-	s.blob.mu.Lock()
-	defer s.blob.mu.Unlock()
-	return s.blob.gets
 }
 
 func (s *Server) SetBlobCorruption(isOn bool) {
@@ -62,9 +55,6 @@ func (s *Server) roundTripBlob(r *http.Request) (*http.Response, error) {
 	if s.isUnreachable() {
 		return bucketedge.AnswerError(r, http.StatusServiceUnavailable), nil
 	}
-	if r.Method == http.MethodGet {
-		s.blob.addGet()
-	}
 	if r.Method == http.MethodPut {
 		if status := s.blob.takePutStatus(); status != 0 {
 			return bucketedge.AnswerError(r, status), nil
@@ -82,12 +72,6 @@ func (s *Server) isUnreachable() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.isDown
-}
-
-func (e *blobEdge) addGet() {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	e.gets++
 }
 
 func (s *Server) putBlob(r *http.Request) (*http.Response, error) {

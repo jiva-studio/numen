@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -199,5 +200,24 @@ func TestReadBoundaries_StopsAtALogTheServerForged(t *testing.T) {
 				t.Errorf("boundaries = %+v, error = %v, want %v and no boundary", got, err, test.want)
 			}
 		})
+	}
+}
+
+func sortByLog(positions []identity.LogPosition) []identity.LogPosition {
+	sorted := slices.Clone(positions)
+	slices.SortFunc(sorted, func(a, b identity.LogPosition) int { return bytes.Compare(a.Log, b.Log) })
+	return sorted
+}
+
+func wantBoundaries(t *testing.T, got []identity.LogPosition, want ...identity.LogPosition) {
+	t.Helper()
+	got, want = sortByLog(got), sortByLog(want)
+	if len(got) != len(want) {
+		t.Fatalf("boundaries = %+v, want %+v", got, want)
+	}
+	for i := range want {
+		if !bytes.Equal(got[i].Log, want[i].Log) || got[i].Version != want[i].Version || got[i].Hash != want[i].Hash {
+			t.Errorf("boundary %d = %+v, want %+v", i, got[i], want[i])
+		}
 	}
 }

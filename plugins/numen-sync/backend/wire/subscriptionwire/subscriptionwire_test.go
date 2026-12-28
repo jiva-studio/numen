@@ -56,13 +56,18 @@ func TestGetSubscription_ReturnsOtherFailuresAsErrors(t *testing.T) {
 }
 
 func TestGetSubscription_AnswersThePhaseOfTheServer(t *testing.T) {
-	source := &subscriptions{state: subscription.State{Phase: subscription.PhaseGrace}}
+	for phase, wanted := range map[subscription.Phase]api.Phase{
+		subscription.PhaseActive: api.PhaseActive, subscription.PhaseGrace: api.PhaseGrace, subscription.PhaseReadOnly: api.PhaseReadOnly,
+		subscription.PhaseDeleted: api.PhaseDeleted, subscription.PhaseNone: api.PhaseNone,
+	} {
+		source := &subscriptions{state: subscription.State{Phase: phase}}
 
-	got, err := newMethods(identity{}, source).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+		got, err := newMethods(identity{}, source).GetSubscription(t.Context(), api.GetSubscriptionRequest{})
 
-	want := api.GetSubscriptionResponse{HasIdentity: true, IsSyncChosen: true, Phase: api.PhaseGrace}
-	if err != nil || got != want {
-		t.Errorf("GetSubscription = %+v, %v; want %+v", got, err, want)
+		want := api.GetSubscriptionResponse{HasIdentity: true, IsSyncChosen: true, Phase: wanted}
+		if err != nil || got != want {
+			t.Errorf("GetSubscription in the phase %v = %+v, %v; want %+v", phase, got, err, want)
+		}
 	}
 }
 

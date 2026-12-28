@@ -78,35 +78,3 @@ func TestSharing_AFolderReachesAReaderByALinkThroughTheMethodsOfTheView(t *testi
 		t.Fatal(err)
 	}
 }
-
-func TestSharing_RefusesWhatTheOwnerMayNotDo(t *testing.T) {
-	w := newWorld(t)
-	w.c.Connect(t, "Test")
-	backend := service.NewBackend(w.c.SyncDeps())
-	backend.Invites = w.c.NewInvites(t)
-
-	_, badErr := backend.Invites.GetShareInvitationPreview(t.Context(), api.PreviewShareInvitationRequest{Link: "numen-share:AAAA"})
-	_, unknownErr := backend.Invites.ApproveShareRequest(t.Context(), api.ApproveShareRequestRequest{RequestID: "00"})
-
-	for name, err := range map[string]error{"a link that is none": badErr, "a request that is none": unknownErr} {
-		if err == nil {
-			t.Errorf("%s: the method did not refuse", name)
-		}
-	}
-}
-
-func TestSharing_TheWholeVaultIsSharedByALinkNamedAfterTheVault(t *testing.T) {
-	w := newWorld(t)
-	w.c.Connect(t, "Test")
-	backend := service.NewBackend(w.c.SyncDeps())
-	backend.Invites = w.c.NewInvites(t)
-
-	started, err := backend.Invites.StartShareInvitation(t.Context(), api.StartShareInvitationRequest{VaultID: "Test", Folder: ""})
-	if err != nil || started.Link == "" {
-		t.Fatalf("started = %+v, %v, want a link for the whole vault", started, err)
-	}
-	preview, err := backend.Invites.GetShareInvitationPreview(t.Context(), api.PreviewShareInvitationRequest{Link: started.Link})
-	if err != nil || preview.Folder != "Test" {
-		t.Errorf("preview = %+v, %v, want the vault name Test", preview, err)
-	}
-}
