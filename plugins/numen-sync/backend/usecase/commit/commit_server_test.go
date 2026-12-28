@@ -2,6 +2,8 @@ package commit_test
 
 import (
 	"bytes"
+	"crypto/rand"
+	"errors"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
@@ -26,7 +28,12 @@ type setup struct {
 
 func newSetup(t *testing.T) *setup {
 	t.Helper()
-	c := stacktest.StartSession(t, stacktest.DefaultPlan)
+	return newSetupOnPlan(t, stacktest.DefaultPlan)
+}
+
+func newSetupOnPlan(t *testing.T, plan string) *setup {
+	t.Helper()
+	c := stacktest.StartSession(t, plan)
 	host := stacktest.NewSpyHost(storetest.NewHost(vaultID), nil)
 	return &setup{c: c, host: host, state: c.NewState(host), vault: c.CreateVault(t)}
 }
@@ -119,5 +126,24 @@ func TestCommitRevisions_UploadsNoPlainText(t *testing.T) {
 	}
 	if revision.GetBlobSize() != 56+4096+16 {
 		t.Errorf("blob size = %d, want the padded size 4168 and not the size of the note", revision.GetBlobSize())
+	}
+}
+
+func TestCommitRevisions_ReturnsTheLimitOfAFullAccountAndCommitsNothing(t *testing.T) {
+	s := newSetupOnPlan(t, "prod_tiny")
+	content := make([]byte, 2<<20)
+	if _, err := rand.Read(content); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := commit.NewCommitRevisions(s.getDeps()).Execute(t.Context(), ports.CommitInput{
+		Vault: s.vault, Files: []transfer.File{{Path: "Papers/Report.pdf", Content: content}},
+	})
+
+	if quota, isQuota := errors.AsType[transfer.QuotaExceededError](err); !isQuota || quota.Limit != 1<<20 {
+		t.Errorf("error = %v, want QuotaExceededError with the limit of 1 MiB", err)
+	}
+	if stored := s.read(t); len(stored) != 0 {
+		t.Errorf("the server holds %d revisions, want none", len(stored))
 	}
 }
