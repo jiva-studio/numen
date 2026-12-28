@@ -334,6 +334,7 @@ func newUnitEnv(person unitPerson) *unitEnv {
 		Random:        rand.Reader,
 		Server:        "https://sync.example.com",
 		IsSameAddress: func(a, b string) bool { return a == b },
+		Warn:          func(string, error) {},
 	}
 	return &unitEnv{
 		relay: rel, health: hlth, clock: clk, identity: ident,
