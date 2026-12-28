@@ -3,7 +3,8 @@
  * drawn in, and which are hidden. The slots a plugin draws are those of its `contributes.slotPoints`.
  */
 import type { SlotItem } from '@numen/plugin-sdk'
-import type { Manifest } from '@numen/core-client'
+import { getSlotPointTitleKey, type Manifest } from '@numen/core-client'
+import { getManifestText } from '../manifestTexts'
 
 /** One entry of `contributes.slotPoints` of an enabled plugin: a slot the plugin draws. */
 export interface DeclaredSlotPoint {
@@ -77,7 +78,7 @@ export function readManifestSlotPoints(pluginId: string, manifest: Manifest): De
   return (manifest.contributes?.slotPoints ?? []).map((one) => ({
     pluginId,
     slot: one.slot,
-    title: one.title,
+    title: getManifestText(pluginId, getSlotPointTitleKey(one.slot), one.title),
     menu: one.isMenu,
   }))
 }

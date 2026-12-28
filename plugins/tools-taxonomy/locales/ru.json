@@ -2,5 +2,14 @@
   "tags.title": "Теги",
   "tags.placeholder": "Тег",
   "tags.create": "Создать {name}",
-  "tags.noteCount": "{count, plural, one {# заметка} few {# заметки} many {# заметок} other {# заметки}}"
+  "tags.noteCount": "{count, plural, one {# заметка} few {# заметки} many {# заметок} other {# заметки}}",
+  "manifest.description": "Читает и задаёт теги заметок во frontmatter, находит заметки по тегу в запросах и показывает список тегов агентам",
+  "manifest.commands.tags.set.title": "Задать теги",
+  "manifest.commands.tags.delete.title": "Удалить тег",
+  "manifest.commands.tags.delete.answers.keeps": "Оставить тег",
+  "manifest.commands.tags.delete.answers.retainedNotice": "Заметки не изменятся",
+  "manifest.commands.tags.delete.answers.action": "Удалить тег",
+  "manifest.commands.tags.delete.answers.detail": "Будет удалён из",
+  "manifest.slots.fileTree.rowEnd.file-tags.title": "Теги",
+  "manifest.slots.plexGraph.nodeBelow.plex-tags.title": "Теги"
 }

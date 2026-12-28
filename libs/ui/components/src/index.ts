@@ -73,7 +73,7 @@ export { groupDigits, formatCount, formatPercent, pickPlural } from './shared/li
 export { formatBytes, formatBytesOf } from './shared/lib/format/bytes'
 export { formatDay } from './shared/lib/format/date'
 
-export { createTranslator, setLanguage } from './shared/model/translator'
+export { createTranslator, getLanguage, setLanguage } from './shared/model/translator'
 
 export { Prose } from './shared/ui/prose'
 export type { LinkPiece } from './shared/lib/text/marks'

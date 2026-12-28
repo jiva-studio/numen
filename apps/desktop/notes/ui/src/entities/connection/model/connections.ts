@@ -2,7 +2,7 @@
  * The connections the person made and the kinds of connection the plugins provide, as the core holds
  * them. A value of a secret goes to the core once and is not kept here.
  */
-import { shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 import type { Result } from '@numen/result'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import { createRemoteCalls } from '@/shared/model/remote/createRemoteCalls'
@@ -16,6 +16,11 @@ import type {
   OperationTitles,
 } from '../lib/types'
 import { CONNECTION_WORDS } from '../words'
+import {
+  translateConnection,
+  translateConnectionType,
+  translateOperationTitles,
+} from './translatedConnections'
 
 export function createConnectionStore(api: ConnectionApi, notify: MessageWriter) {
   const connections = shallowRef<readonly ConnectionInfo[]>([])
@@ -53,9 +58,9 @@ export function createConnectionStore(api: ConnectionApi, notify: MessageWriter)
     })
 
   return {
-    connections,
-    types,
-    operationTitles,
+    connections: computed(() => connections.value.map(translateConnection)),
+    types: computed(() => types.value.map(translateConnectionType)),
+    operationTitles: computed(() => translateOperationTitles(operationTitles.value, types.value)),
     load,
     reload,
     create: (draft: ConnectionDraft) => run(() => api.createConnection(draft)),

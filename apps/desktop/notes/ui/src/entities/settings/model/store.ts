@@ -4,12 +4,13 @@
  * time. An answer of the vault, a read or a write, is shown only where its version is not older than
  * one already shown.
  */
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { ReportedError } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
 import type { JsonValue } from '@/shared/api/json'
 import { createPluginSwitches, HOST_FIELD_ENABLED } from './pluginSwitches'
 import { createRemoteValues } from './remoteValues'
+import { translatePlugin } from './translatedPlugin'
 import type {
   Configuration,
   PluginInfo,
@@ -112,7 +113,13 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
 
   /** The file the settings stand in. */
   const path = ref('')
-  const plugins = shallowRef<readonly PluginInfo[]>([])
+  const declaredPlugins = shallowRef<readonly PluginInfo[]>([])
+  const plugins = computed({
+    get: () => declaredPlugins.value.map(translatePlugin),
+    set: (declared: readonly PluginInfo[]) => {
+      declaredPlugins.value = declared
+    },
+  })
   const { app, appGroups } = createAppDeclared()
 
   /** Whether a read has declared the settings and the file they stand in. */
@@ -127,7 +134,7 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
         return
       }
       target.value = file
-      const values = getValuesOfFile(file, app.value, plugins.value)
+      const values = getValuesOfFile(file, app.value, declaredPlugins.value)
       app.value = values.app
       plugins.value = values.plugins
     },
@@ -182,10 +189,10 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
    */
   const getCommittedSetting = (path: readonly string[]): JsonValue | undefined => {
     const value = getSettingAt(target.value, path)
-    return value !== undefined ? value : getDeclaredDefault(app.value, plugins.value, path)
+    return value !== undefined ? value : getDeclaredDefault(app.value, declaredPlugins.value, path)
   }
 
-  const pluginSwitches = createPluginSwitches(plugins, getCommittedSetting)
+  const pluginSwitches = createPluginSwitches(declaredPlugins, getCommittedSetting)
 
   const getSetting = (path: readonly string[]): JsonValue | undefined => {
     const edit = remoteValues.getRequestedValue(getPathKey(path))?.value

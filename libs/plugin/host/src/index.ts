@@ -25,6 +25,7 @@ export { createPluginConnections } from './pluginConnections'
 export { createPluginSearch } from './pluginSearch'
 export { createPluginHistory } from './pluginHistory'
 export { createPluginTexts } from './pluginTexts'
+export { getManifestText, setPluginLocales } from './manifestTexts'
 export { APP_COMMAND_OWNER, formatCommandId, getCommandOwner } from './commandId'
 export {
   APP_KEYBINDINGS,

@@ -2,6 +2,7 @@
  * The settings of the plugins the settings screen lists: each plugin with the declarations of its settings and the
  * value in force, and the write of one setting. The core of the phone answers only the settings the screen lists.
  */
+import { setPluginLocales } from '@numen/plugin-host'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { formatCallClause, formatError } from '@/shared/api/errors'
 import type { SettingsClients } from '@/shared/api/clients'
@@ -54,6 +55,7 @@ export function createPluginSettingsApi(clients: Pick<SettingsClients, 'settings
     let answer = await clients.settings.getSettings({})
     while (answer.version < latest) answer = await clients.settings.getSettings({})
     latest = answer.version
+    setPluginLocales(answer.plugins)
     return answer
   }
 
