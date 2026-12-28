@@ -67,14 +67,14 @@ func (c sharedCommand) Run(ctx context.Context, term terminal, args []string) er
 	if wanted == 2 {
 		path = positional[1]
 	}
-	result, err := commands.ByName.ExecuteSharedByName(ctx, commands.Open, positional[0], handlers, picked, plugin.CommandCall{
+	result, pluginID, err := commands.ByName.ExecuteSharedByName(ctx, commands.Open, positional[0], handlers, picked, plugin.CommandCall{
 		Path: path, Arguments: arguments,
 	})
 	if errors.As(err, new(*plugincommand.SeveralHandlersError)) {
 		return fmt.Errorf("%w; pick one with --%s", err, pluginFlag)
 	}
 	if err != nil {
-		return err
+		return formatCommandError(list, pluginID, err)
 	}
-	return writeResult(term.out, result)
+	return writeResult(term.out, list, pluginID, result)
 }

@@ -64,8 +64,10 @@ type Request struct {
 //
 //numen:api
 type Result struct {
-	// Message is the outcome text shown to the user.
+	// Message is the outcome text shown to the user, or its key in the locale files of the plugin.
 	Message string
+	// Params are the values of the parameters of Message.
+	Params map[string]string
 	// OpenedPath is the file a window opens once the command ran, relative to the vault folder. Empty
 	// for a command that leaves nothing to open.
 	OpenedPath string
@@ -155,7 +157,7 @@ func readRequest(msg *v1.RunCommandRequest) Request {
 }
 
 func writeResult(result Result) *v1.RunCommandResponse {
-	return &v1.RunCommandResponse{Message: result.Message, OpenedPath: result.OpenedPath}
+	return &v1.RunCommandResponse{Message: result.Message, Params: result.Params, OpenedPath: result.OpenedPath}
 }
 
 func writeFailure(err error) *v1.RunCommandResponse {

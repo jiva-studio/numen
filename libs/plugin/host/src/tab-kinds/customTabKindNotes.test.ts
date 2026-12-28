@@ -21,13 +21,19 @@ const NO_HOST = createTestHostDeps({
 const createReaderTabKind = (
   pluginId: string,
   registration: Parameters<typeof createReaderKindOver>[1],
-) => createReaderKindOver(pluginId, registration, { styles, extensions: [] })
+  kindTitle = '',
+) =>
+  createReaderKindOver(pluginId, registration, {
+    styles,
+    extensions: [],
+    getKindTitle: () => kindTitle,
+  })
 
 const createCustomTabKind = (
   pluginId: string,
   registration: Parameters<typeof createKindOver>[1],
   deps?: Partial<Parameters<typeof createKindOver>[2]>,
-) => createKindOver(pluginId, registration, { ...NO_HOST, styles, ...deps })
+) => createKindOver(pluginId, registration, { ...NO_HOST, styles, getKindTitle: () => '', ...deps })
 
 /** The deps of a custom tab kind written flat, with the context of its plugin and whether it edits notes. */
 type FlatTabKindDeps = TestHostDeps & {
@@ -59,7 +65,6 @@ describe('createCustomTabKind (notes)', () => {
       {
         kind: 'note',
         component: STUB_COMPONENT,
-        title: 'Note',
       },
       {
         target: 'desktop.notes',
@@ -125,11 +130,11 @@ describe('createCustomTabKind (notes)', () => {
     expect(prefixedReader.address?.getIdentity!('a.pdf')).toBe('a.pdf')
     expect(prefixedReader.address?.getState!(readerTab)).toBeUndefined()
 
-    const middleReader = createReaderTabKind('p', {
-      id: 'my-reader:2',
-      component: STUB_COMPONENT,
-      title: 'Fallback Reader',
-    })
+    const middleReader = createReaderTabKind(
+      'p',
+      { id: 'my-reader:2', component: STUB_COMPONENT },
+      'Fallback Reader',
+    )
     expect(middleReader.kind).toBe('reader:my-reader:2')
     expect(middleReader.getTitle!(middleReader.open('', 't'))).toBe('Fallback Reader')
     expect(

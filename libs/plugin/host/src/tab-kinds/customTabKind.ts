@@ -116,10 +116,11 @@ const createExtensionTest = (extensions: readonly string[]) => {
 }
 
 /**
- * What a reader pane takes of its host, and the extensions of the files the reader shows, each
- * with or without its dot.
+ * What a reader takes of its host: what its pane takes, the title of its tab kind, and the extensions
+ * of the files it shows, each with or without its dot.
  */
 interface ReaderHost extends PaneHost {
+  readonly getKindTitle: () => string
   readonly extensions: readonly string[]
 }
 
@@ -143,7 +144,7 @@ export function createReaderTabKind(
     pane: createPluginPaneWrapper(pluginId, registration.component, host),
     // A reader may keep the title as a ref, which the state of a tab does not unwrap.
     getTitle: (state) =>
-      parseTitle(state.title) || extractFilename(state.path) || registration.title || '',
+      parseTitle(state.title) || extractFilename(state.path) || host.getKindTitle(),
     display,
     events: {
       onClose: (state) => state.close(),
@@ -233,13 +234,9 @@ function resolveTargetTitle(title?: string, defaultName?: string, fallback = '')
 type CustomTabState =
   ReturnType<typeof createCustomTabState> | ReturnType<typeof createBufferedNoteState>
 
-function resolveCustomTabTarget(state: CustomTabState, registration: CustomTabRegistration) {
+function resolveCustomTabTarget(state: CustomTabState, kindTitle: string) {
   const defaultName = stripMarkdownExtension(extractFilename(state.path))
-  const title = resolveTargetTitle(
-    state.title,
-    defaultName,
-    registration.title || registration.kind,
-  )
+  const title = resolveTargetTitle(state.title, defaultName, kindTitle)
 
   return {
     ...(state.path ? { file: state.path, path: state.path } : {}),
@@ -265,26 +262,23 @@ const NOTE_EDITOR_EVENTS: TabKindEvents<CustomTabState> = {
   },
 }
 
-/** What a custom tab kind reads of the window, the context of its plugin, and whether it edits notes. */
+/** What a custom tab kind reads of the window, the title of the kind, the context of its plugin, and whether it edits notes. */
 type CustomTabKindDeps = Pick<TabKindHost, 'window' | 'kinds' | 'vault'> & {
   readonly styles: PluginStyles
+  readonly getKindTitle: () => string
   readonly getContext?: (() => PluginContext | undefined) | undefined
   readonly isNoteEditor?: boolean
 }
 
-/** What a custom tab kind takes of its registration: the kind, title and pane, and the hooks the window takes unchanged. */
-export interface CustomTabRegistration extends Pick<
-  TabKindRegistration,
-  'kind' | 'title' | 'component'
-> {
+/** What a custom tab kind takes of its registration: the kind and pane, and the hooks the window takes unchanged. */
+export interface CustomTabRegistration extends Pick<TabKindRegistration, 'kind' | 'component'> {
   readonly declared: DeclaredParts<object>
 }
 
 export function pickCustomTabParts(registration: TabKindRegistration): CustomTabRegistration {
-  const { kind, title, component } = registration
+  const { kind, component } = registration
   return {
     kind,
-    ...(title === undefined ? {} : { title }),
     component,
     declared: pickDeclaredParts(registration),
   }
@@ -297,6 +291,7 @@ export function createCustomTabKind(
   deps: CustomTabKindDeps,
 ): AnyTabKind {
   const { declared } = registration
+  const getKindTitle = () => deps.getKindTitle() || registration.kind
   const display: TabKindDisplay<CustomTabState> = {
     onShow: (state, id) => notifyCustomTabShown(state, id, deps),
     ...declared.display,
@@ -308,7 +303,7 @@ export function createCustomTabKind(
       if (!isNotePath(targetPath)) return
       state.navigate(targetPath, title)
     },
-    getTarget: (state) => resolveCustomTabTarget(state, registration),
+    getTarget: (state) => resolveCustomTabTarget(state, getKindTitle()),
     getOpenTab: (state) => ({ path: state.path }),
     ...declared.address,
   }
@@ -328,10 +323,7 @@ export function createCustomTabKind(
     },
     pane: createPluginPaneWrapper(pluginId, registration.component, deps),
     getTitle: (state) =>
-      state.title ||
-      stripMarkdownExtension(extractFilename(state.path)) ||
-      registration.title ||
-      registration.kind,
+      state.title || stripMarkdownExtension(extractFilename(state.path)) || getKindTitle(),
     display,
     events: deps.isNoteEditor ? { ...declared.events, ...NOTE_EDITOR_EVENTS } : declared.events,
     address,

@@ -73,6 +73,10 @@ message RunCommandResponse {
   // The file a window opens once the command ran, as a path relative to the
   // vault folder. Empty for a command that leaves nothing to open.
   string opened_path = 3;
+
+  // The values of the parameters of message, where it is a key of the locale
+  // files of the plugin.
+  map<string, string> params = 4;
 }
 
 // CommandService is what a window asks the host about the commands the enabled
@@ -209,4 +213,8 @@ message RunPluginCommandResponse {
 
   // The file the window opens once the command ran. Empty for none.
   string opened_path = 3;
+
+  // The values of the parameters of message, where it is a key of the locale
+  // files of the plugin.
+  map<string, string> params = 4;
 }

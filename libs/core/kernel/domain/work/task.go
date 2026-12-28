@@ -24,6 +24,8 @@ type Task struct {
 
 	Error string
 
+	Params map[string]string
+
 	IsUserStarted bool
 
 	Kind Kind

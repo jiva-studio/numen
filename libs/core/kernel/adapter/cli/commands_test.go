@@ -715,6 +715,24 @@ func TestAFailedBackgroundTaskIsAWarningAndKeepsTheExitCode(t *testing.T) {
 	}
 }
 
+func TestAFailedTaskOfAPluginIsWarnedAboutInItsEnglishSentences(t *testing.T) {
+	t.Parallel()
+	provided, declared := createSharedCommandDeps()
+	declared.locales = map[string]map[string]string{
+		"org.example.scans": {"en": `{"task.read": "Reading {file}", "task.unreadable": "{file} has no pages"}`},
+	}
+	provided.failed = []work.Task{{
+		ID: "scan", PluginID: "org.example.scans", PluginName: "Scans",
+		Title: "task.read", Error: "task.unreadable", Params: map[string]string{"file": "mill.pdf"},
+	}}
+
+	_, stderr, err := runWithStderr(t, provided, "help")
+
+	if want := "numen: warning: Scans: Reading mill.pdf: mill.pdf has no pages\n"; err != nil || stderr != want {
+		t.Errorf("the warning was %q (%v), want %q", stderr, err, want)
+	}
+}
+
 func TestAFailureToCloseWhatTheRunOpenedFailsTheRun(t *testing.T) {
 	t.Parallel()
 	closes := &closeList{}

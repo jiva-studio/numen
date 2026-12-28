@@ -4,7 +4,7 @@
  * The core numbers untitled names, files a related note beside the note it is related to and
  * writes the record of the relation. The window reports what the core answers.
  */
-import { ERRORS, formatError } from '@/shared/api/errors'
+import { formatError, getErrorWords } from '@/shared/api/errors'
 import type { NoteApi } from '../api/notes'
 import {
   getRelationErrorWords,
@@ -30,7 +30,7 @@ export function createNoteWriter(api: NoteMakingApi, writeMessage: MessageWriter
     try {
       const made = await api.createNote({ title, folder })
       if (!made.ok) {
-        writeMessage(ERRORS[made.error], 'error')
+        writeMessage(getErrorWords(made.error), 'error')
         return null
       }
       writeMessage('')

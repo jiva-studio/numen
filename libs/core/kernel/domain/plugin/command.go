@@ -8,6 +8,7 @@ type Parts struct {
 	HasUnmetRequirement bool
 	Name                string
 	TextKinds           map[string]string
+	Locales             map[string]string
 }
 
 // CommandCall is one run of a command, checked against its declaration. Paths, set by a trigger on
@@ -29,12 +30,14 @@ type CommandItem struct {
 
 type CommandResult struct {
 	Message    string
+	Params     map[string]string
 	OpenedPath string
 }
 
 // CommandFailedError is a command the plugin ran and that failed, with the plugin's message.
 type CommandFailedError struct {
 	Message string
+	Params  map[string]string
 }
 
 // Error returns the plugin's message.

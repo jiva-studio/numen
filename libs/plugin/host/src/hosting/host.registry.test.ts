@@ -82,7 +82,6 @@ describe('registrations of a plugin', () => {
       })
       ctx.plugin.register.addReader({
         id: `${pluginId}.reader`,
-        title: pluginId,
         component: STUB_COMPONENT,
       })
       ctx.plugin.register.addTabKind({ kind: `${pluginId}.kind`, component: {} })
@@ -118,8 +117,8 @@ describe('registrations of a plugin', () => {
     expect(host.registered.getRegisteredCommands().map((one) => one.id)).toStrictEqual([
       'second.plugin.count',
     ])
-    expect(host.registered.getRegisteredReaders().map((one) => one.title)).toStrictEqual([
-      'second.plugin',
+    expect(host.registered.getRegisteredReaders().map((one) => one.id)).toStrictEqual([
+      'second.plugin.reader',
     ])
     expect(host.registered.getRegisteredTabKinds().map((one) => one.kind)).toStrictEqual([
       'second.plugin.kind',

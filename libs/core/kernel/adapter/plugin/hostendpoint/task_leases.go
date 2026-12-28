@@ -33,14 +33,13 @@ func (l *taskLeases) get(pluginID string) *pluginTasks {
 	return created
 }
 
-func (l *taskLeases) hold(callers Leases, pluginID, token, taskID, title string) {
+func (l *taskLeases) hold(callers Leases, pluginID, token, taskID string, holder plugin.Holder) {
 	tasks := l.get(pluginID)
 	tasks.mu.Lock()
 	defer tasks.mu.Unlock()
 	if held, isOpen := tasks.open[taskID]; isOpen && held.token == token {
 		return
 	}
-	holder := plugin.Holder{PluginID: pluginID, Why: "task: " + title}
 	if callers.AcquireOwn(pluginID, token, holder) {
 		tasks.open[taskID] = taskLease{holder: holder, token: token}
 	}

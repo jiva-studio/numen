@@ -307,7 +307,10 @@ type Task struct {
 	// Set for work that CancelTask can stop.
 	IsCancellable bool `protobuf:"varint,11,opt,name=is_cancellable,json=isCancellable,proto3" json:"is_cancellable,omitempty"`
 	// Kind says what the entry is: work, or a message of the core.
-	Kind          TaskKind `protobuf:"varint,12,opt,name=kind,proto3,enum=numen.v1.TaskKind" json:"kind,omitempty"`
+	Kind TaskKind `protobuf:"varint,12,opt,name=kind,proto3,enum=numen.v1.TaskKind" json:"kind,omitempty"`
+	// The values of the parameters of title and failure_reason, where these are
+	// keys of the locale files of the plugin.
+	Params        map[string]string `protobuf:"bytes,13,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -424,6 +427,13 @@ func (x *Task) GetKind() TaskKind {
 		return x.Kind
 	}
 	return TaskKind_TASK_KIND_UNSPECIFIED
+}
+
+func (x *Task) GetParams() map[string]string {
+	if x != nil {
+		return x.Params
+	}
+	return nil
 }
 
 type WatchWindowCloseRequest struct {
@@ -820,7 +830,7 @@ const file_numen_v1_window_proto_rawDesc = "" +
 	"\x11WatchTasksRequest\x12\x1b\n" +
 	"\twindow_id\x18\x01 \x01(\tR\bwindowId\":\n" +
 	"\x12WatchTasksResponse\x12$\n" +
-	"\x05tasks\x18\x01 \x03(\v2\x0e.numen.v1.TaskR\x05tasks\"\x8e\x03\n" +
+	"\x05tasks\x18\x01 \x03(\v2\x0e.numen.v1.TaskR\x05tasks\"\xfd\x03\n" +
 	"\x04Task\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x16\n" +
@@ -836,7 +846,11 @@ const file_numen_v1_window_proto_rawDesc = "" +
 	" \x01(\tR\n" +
 	"pluginName\x12%\n" +
 	"\x0eis_cancellable\x18\v \x01(\bR\risCancellable\x12&\n" +
-	"\x04kind\x18\f \x01(\x0e2\x12.numen.v1.TaskKindR\x04kind\"6\n" +
+	"\x04kind\x18\f \x01(\x0e2\x12.numen.v1.TaskKindR\x04kind\x122\n" +
+	"\x06params\x18\r \x03(\v2\x1a.numen.v1.Task.ParamsEntryR\x06params\x1a9\n" +
+	"\vParamsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"6\n" +
 	"\x17WatchWindowCloseRequest\x12\x1b\n" +
 	"\twindow_id\x18\x01 \x01(\tR\bwindowId\"\\\n" +
 	"\x18WatchWindowCloseResponse\x12\x14\n" +
@@ -891,7 +905,7 @@ func file_numen_v1_window_proto_rawDescGZIP() []byte {
 }
 
 var file_numen_v1_window_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_numen_v1_window_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_numen_v1_window_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_numen_v1_window_proto_goTypes = []any{
 	(TaskKind)(0),                     // 0: numen.v1.TaskKind
 	(Unit)(0),                         // 1: numen.v1.Unit
@@ -907,27 +921,29 @@ var file_numen_v1_window_proto_goTypes = []any{
 	(*GetCurrentVaultResponse)(nil),   // 11: numen.v1.GetCurrentVaultResponse
 	(*CancelTaskRequest)(nil),         // 12: numen.v1.CancelTaskRequest
 	(*CancelTaskResponse)(nil),        // 13: numen.v1.CancelTaskResponse
+	nil,                               // 14: numen.v1.Task.ParamsEntry
 }
 var file_numen_v1_window_proto_depIdxs = []int32{
 	5,  // 0: numen.v1.WatchTasksResponse.tasks:type_name -> numen.v1.Task
 	1,  // 1: numen.v1.Task.unit:type_name -> numen.v1.Unit
 	0,  // 2: numen.v1.Task.kind:type_name -> numen.v1.TaskKind
-	2,  // 3: numen.v1.ReportPendingWorkRequest.result:type_name -> numen.v1.FlushResult
-	3,  // 4: numen.v1.WindowService.WatchTasks:input_type -> numen.v1.WatchTasksRequest
-	6,  // 5: numen.v1.WindowService.WatchWindowClose:input_type -> numen.v1.WatchWindowCloseRequest
-	8,  // 6: numen.v1.WindowService.ReportPendingWork:input_type -> numen.v1.ReportPendingWorkRequest
-	10, // 7: numen.v1.WindowService.GetCurrentVault:input_type -> numen.v1.GetCurrentVaultRequest
-	12, // 8: numen.v1.WindowService.CancelTask:input_type -> numen.v1.CancelTaskRequest
-	4,  // 9: numen.v1.WindowService.WatchTasks:output_type -> numen.v1.WatchTasksResponse
-	7,  // 10: numen.v1.WindowService.WatchWindowClose:output_type -> numen.v1.WatchWindowCloseResponse
-	9,  // 11: numen.v1.WindowService.ReportPendingWork:output_type -> numen.v1.ReportPendingWorkResponse
-	11, // 12: numen.v1.WindowService.GetCurrentVault:output_type -> numen.v1.GetCurrentVaultResponse
-	13, // 13: numen.v1.WindowService.CancelTask:output_type -> numen.v1.CancelTaskResponse
-	9,  // [9:14] is the sub-list for method output_type
-	4,  // [4:9] is the sub-list for method input_type
-	4,  // [4:4] is the sub-list for extension type_name
-	4,  // [4:4] is the sub-list for extension extendee
-	0,  // [0:4] is the sub-list for field type_name
+	14, // 3: numen.v1.Task.params:type_name -> numen.v1.Task.ParamsEntry
+	2,  // 4: numen.v1.ReportPendingWorkRequest.result:type_name -> numen.v1.FlushResult
+	3,  // 5: numen.v1.WindowService.WatchTasks:input_type -> numen.v1.WatchTasksRequest
+	6,  // 6: numen.v1.WindowService.WatchWindowClose:input_type -> numen.v1.WatchWindowCloseRequest
+	8,  // 7: numen.v1.WindowService.ReportPendingWork:input_type -> numen.v1.ReportPendingWorkRequest
+	10, // 8: numen.v1.WindowService.GetCurrentVault:input_type -> numen.v1.GetCurrentVaultRequest
+	12, // 9: numen.v1.WindowService.CancelTask:input_type -> numen.v1.CancelTaskRequest
+	4,  // 10: numen.v1.WindowService.WatchTasks:output_type -> numen.v1.WatchTasksResponse
+	7,  // 11: numen.v1.WindowService.WatchWindowClose:output_type -> numen.v1.WatchWindowCloseResponse
+	9,  // 12: numen.v1.WindowService.ReportPendingWork:output_type -> numen.v1.ReportPendingWorkResponse
+	11, // 13: numen.v1.WindowService.GetCurrentVault:output_type -> numen.v1.GetCurrentVaultResponse
+	13, // 14: numen.v1.WindowService.CancelTask:output_type -> numen.v1.CancelTaskResponse
+	10, // [10:15] is the sub-list for method output_type
+	5,  // [5:10] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_window_proto_init() }
@@ -941,7 +957,7 @@ func file_numen_v1_window_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_window_proto_rawDesc), len(file_numen_v1_window_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   11,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

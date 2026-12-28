@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"maps"
 	"slices"
 	"time"
 )
@@ -33,6 +34,7 @@ type ProcessStatus struct {
 	PluginName string
 	Health     HealthSeverity
 	HealthText string
+	Params     map[string]string
 }
 
 // GetWorstHealth returns the item of the plugin with the highest severity, the first reported among
@@ -61,13 +63,14 @@ type ProcessList struct {
 func IsSameProcess(a, b Process) bool {
 	return a.PluginID == b.PluginID && a.StartTime == b.StartTime && a.LastUseTime == b.LastUseTime &&
 		a.LeaseCount == b.LeaseCount && a.IsInProcess == b.IsInProcess && a.IdleStopTime == b.IdleStopTime &&
-		a.StartedBy == b.StartedBy && slices.Equal(a.Holders, b.Holders) && slices.Equal(a.Details, b.Details)
+		IsSameHolder(a.StartedBy, b.StartedBy) && slices.EqualFunc(a.Holders, b.Holders, IsSameHolder) && slices.Equal(a.Details, b.Details)
 }
 
 // IsSameStatus reports whether two statuses say the same.
 func IsSameStatus(a, b ProcessStatus) bool {
 	return IsSameProcess(a.Process, b.Process) &&
-		a.PluginName == b.PluginName && a.Health == b.Health && a.HealthText == b.HealthText
+		a.PluginName == b.PluginName && a.Health == b.Health && a.HealthText == b.HealthText &&
+		maps.Equal(a.Params, b.Params)
 }
 
 // ConditionIdentityWork holds while an identity restore, device link, or device revocation waits for a plugin.

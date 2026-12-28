@@ -10,7 +10,7 @@ import { createHandledApi } from '@/testing/coreAnswers'
 import { createNoteWriter } from '@/entities/note'
 import type { CommandInvocation, CommandTarget } from '@/shared/model/command'
 import { invoke } from '@/testing/invocation'
-import { ERRORS } from '@/shared/api/errors'
+import { getErrorWords } from '@/shared/api/errors'
 import { t } from '@/shared/lib/t'
 import { createNoteCommands } from './commands'
 import { createNoteNavigator } from './createNoteNavigator'
@@ -463,7 +463,7 @@ describe('a note renamed', () => {
 
     await one.carry(invoke('app:note.rename', front(), 'Entropy'))
 
-    expect(one.notices).toStrictEqual([ERRORS.alreadyExists])
+    expect(one.notices).toStrictEqual([getErrorWords('alreadyExists')])
     expect(one.severities).toStrictEqual(['error'])
   })
 
@@ -472,7 +472,7 @@ describe('a note renamed', () => {
 
     await one.carry(invoke('app:note.rename', front(), 'Entropy'))
 
-    expect(one.notices).toStrictEqual([ERRORS.unreadable])
+    expect(one.notices).toStrictEqual([getErrorWords('unreadable')])
   })
 
   it('says a name no file can be named', async () => {
@@ -480,7 +480,7 @@ describe('a note renamed', () => {
 
     await one.carry(invoke('app:note.rename', front(), '...'))
 
-    expect(one.notices).toStrictEqual([ERRORS.invalidName])
+    expect(one.notices).toStrictEqual([getErrorWords('invalidName')])
   })
 })
 
@@ -552,7 +552,7 @@ describe('a note removed', () => {
 
     await one.carry(invoke('app:file.remove', front()))
 
-    expect(one.notices).toStrictEqual([ERRORS.notFound])
+    expect(one.notices).toStrictEqual([getErrorWords('notFound')])
     expect(one.severities).toStrictEqual(['error'])
     expect(one.actions.at(-1)).toBe('remove physics/Ontology.md')
   })

@@ -10,6 +10,7 @@ const createTask = (id: string, pluginId: string): WindowTask => ({
   about: `notes/${id}.md`,
   progress: { completedCount: 1, total: 2 },
   error: '',
+  params: {},
   source: { pluginId, pluginName: pluginId ? 'Example' : '' },
 })
 

@@ -24,6 +24,7 @@ func DescribePluginProcesses(statuses []plugin.ProcessStatus) []*v1.PluginProces
 			IdleStopTimeUnixMs: describeUnixMilli(status.IdleStopTime),
 			Health:             describeHealthSeverity(status.Health),
 			HealthText:         status.HealthText,
+			Params:             status.Params,
 			StartedBy:          describeHolder(status.StartedBy),
 			Holders:            describeHolders(status.Holders),
 			Details:            describeDetails(status.Details),
@@ -40,7 +41,7 @@ func describeUnixMilli(instant time.Time) int64 {
 }
 
 func describeHolder(holder plugin.Holder) *v1.PluginLeaseHolder {
-	return &v1.PluginLeaseHolder{Requester: holder.Who, Reason: holder.Why}
+	return &v1.PluginLeaseHolder{Requester: holder.Who, Reason: holder.Why, Params: holder.Params}
 }
 
 func describeHolders(holders []plugin.Holder) []*v1.PluginLeaseHolder {

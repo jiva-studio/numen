@@ -38,6 +38,7 @@ const task = (id: string): Task => ({
   progress: { completedCount: 0, total: 0, counting: 'items' },
   error: '',
   source: { isUserStarted: false, pluginId: '', pluginName: '' },
+  params: {},
   isCancellable: false,
   kind: 'work',
 })
@@ -430,6 +431,7 @@ describe('following the tasks', () => {
       severity: 'error',
       text: 'No connection',
       detail: '',
+      params: {},
     }
     const followHealth = createHealthStream({
       watchPluginHealth: () => yielding([healthItem]),

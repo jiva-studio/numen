@@ -71,6 +71,21 @@ describe('a writer under a name', () => {
     expect(log.messages.value[0]?.id).toBe(first)
   })
 
+  it('replaces a text a plugin sent when its params change', () => {
+    const log = createMessageLog()
+    const writeMessage = log.getWriter('command')
+    const writeLockedBed = (bed: string) =>
+      writeMessage('beds.locked', 'error', { source: { pluginId: 'garden', params: { bed } } })
+
+    writeLockedBed('Roses')
+    const first = log.messages.value[0]?.id
+    writeLockedBed('Roses')
+    expect(log.messages.value[0]?.id).toBe(first)
+
+    writeLockedBed('Tulips')
+    expect(log.messages.value.map((one) => one.source?.params)).toStrictEqual([{ bed: 'Tulips' }])
+  })
+
   it('clears what it wrote when it writes nothing', () => {
     const log = createMessageLog()
     log.getWriter('command')('Renamed')

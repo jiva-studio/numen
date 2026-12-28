@@ -124,7 +124,7 @@ func declaring(id string, commands ...string) catalogmanifest.DiscoveredPlugin {
 }
 
 func TestRunCommandSendsFileAndArgumentsAndReturnsPluginResult(t *testing.T) {
-	plugin := &commandPlugin{reply: &v1.RunCommandResponse{Message: "made it", OpenedPath: "Made.md"}}
+	plugin := &commandPlugin{reply: &v1.RunCommandResponse{Message: "made it", Params: map[string]string{"title": "T"}, OpenedPath: "Made.md"}}
 	host := &commandHost{
 		plugins:   []catalogmanifest.DiscoveredPlugin{declaring("md.numen.a", "make")},
 		endpoints: map[string]transport.Endpoint{"md.numen.a": serveCommandPlugin(t, plugin)},
@@ -133,7 +133,7 @@ func TestRunCommandSendsFileAndArgumentsAndReturnsPluginResult(t *testing.T) {
 	result, err := Open(host).RunCommand(t.Context(), plugindomain.CommandCall{
 		PluginID: "md.numen.a", Command: "make", Path: "a.pdf", Arguments: map[string]string{"title": "T"}, ItemID: "audio",
 	})
-	if err != nil || result.Message != "made it" || result.OpenedPath != "Made.md" {
+	if err != nil || result.Message != "made it" || result.Params["title"] != "T" || result.OpenedPath != "Made.md" {
 		t.Fatalf("the run answered %+v, %v", result, err)
 	}
 	request := plugin.received[0]
@@ -148,7 +148,7 @@ func TestRunCommandSendsFileAndArgumentsAndReturnsPluginResult(t *testing.T) {
 
 func TestRunCommand_FailureCarriesPluginMessage(t *testing.T) {
 	plugin := &commandPlugin{reply: &v1.RunCommandResponse{
-		Error: v1.ErrorCode_ERROR_CODE_INTERNAL, Message: "the disk is full",
+		Error: v1.ErrorCode_ERROR_CODE_INTERNAL, Message: "the disk is full", Params: map[string]string{"disk": "Archive"},
 	}}
 	host := &commandHost{
 		plugins:   []catalogmanifest.DiscoveredPlugin{declaring("md.numen.a", "make")},
@@ -158,7 +158,7 @@ func TestRunCommand_FailureCarriesPluginMessage(t *testing.T) {
 	_, err := Open(host).RunCommand(t.Context(), plugindomain.CommandCall{PluginID: "md.numen.a", Command: "make"})
 
 	var failed *plugindomain.CommandFailedError
-	if !errors.As(err, &failed) || failed.Message != "the disk is full" {
+	if !errors.As(err, &failed) || failed.Message != "the disk is full" || failed.Params["disk"] != "Archive" {
 		t.Errorf("a failed command is %v, want the plugin's words as the failure", err)
 	}
 }

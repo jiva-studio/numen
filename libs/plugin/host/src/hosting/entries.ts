@@ -98,7 +98,7 @@ export function registerReaderEntry(
   owners: TabKindOwners,
   item: PluginItemRegistration<ReaderRegistration>,
 ): Disposable {
-  const { pluginId, registration, getContext } = item
+  const { pluginId, registration, getContext, getKindTitle } = item
   const { readers } = owners
   requireFreeKind(owners, { pluginId, what: 'reader', id: registration.id })
   const cleanups: (() => void)[] = []
@@ -108,6 +108,7 @@ export function registerReaderEntry(
         createReaderTabKind(pluginId, registration, {
           styles: deps.styles,
           getContext,
+          getKindTitle,
           extensions: deps.kinds.getReaderExtensions(pluginId, registration.id),
         }),
       ),
@@ -147,14 +148,15 @@ export function registerTabKindEntry(
   owners: TabKindOwners,
   item: PluginItemRegistration<TabKindRegistration> & { readonly isNoteEditor: boolean },
 ): Disposable {
-  const { pluginId, registration, getContext, isNoteEditor } = item
+  const { pluginId, registration, getContext, getKindTitle, isNoteEditor } = item
   const { tabKinds } = owners
   requireFreeKind(owners, { pluginId, what: 'tab kind', id: registration.kind })
   const kind = isDeclaredTabKind(registration)
-    ? createDeclaredTabKind(pluginId, registration, deps.styles)
+    ? createDeclaredTabKind(pluginId, registration, { styles: deps.styles, getKindTitle })
     : createCustomTabKind(pluginId, pickCustomTabParts(registration), {
         ...deps,
         getContext,
+        getKindTitle,
         isNoteEditor,
       })
   const cleanups: (() => void)[] = []

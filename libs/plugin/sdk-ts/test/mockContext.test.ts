@@ -18,12 +18,9 @@ describe('mock plugin context', () => {
     const d = ctx.register.addTabKind({
       kind: 'custom-view',
       component: {},
-      title: 'Custom View',
     })
 
-    expect(ctx.getRegisteredTabKinds()).toEqual([
-      { kind: 'custom-view', component: {}, title: 'Custom View' },
-    ])
+    expect(ctx.getRegisteredTabKinds()).toEqual([{ kind: 'custom-view', component: {} }])
     d.dispose()
     expect(ctx.getRegisteredTabKinds()).toHaveLength(0)
   })

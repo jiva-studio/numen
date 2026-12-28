@@ -1,5 +1,6 @@
 /** The tab kinds the plugins bring into the window: the kinds they declare, their readers, and their note tabs. */
 export { createCustomTabKind, createReaderTabKind, pickCustomTabParts } from './customTabKind'
+export { createKindTitleReader } from './kindTitle'
 export { isNoteEditorKind } from './customTabBuffer'
 export { createViewStateFactory } from './noteEditorViewState'
 export { createDeclaredTabKind, isDeclaredTabKind } from './pluginTabKind'

@@ -10,6 +10,7 @@ type Task struct {
 	Total         int64
 	Unit          TaskUnit
 	Error         string
+	Params        map[string]string
 	IsUserStarted bool
 }
 

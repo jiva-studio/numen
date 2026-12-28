@@ -94,6 +94,18 @@ func TestGetParts_ReadsTheNameAndTheTextKindsOfThePlugin(t *testing.T) {
 	}
 }
 
+func TestGetParts_ReadsTheLocaleFilesOfThePlugin(t *testing.T) {
+	host := &manifestHost{plugins: []manifest.DiscoveredPlugin{
+		{Manifest: manifest.Manifest{ID: "org.example.garden"}, Locales: map[string]string{"en": `{"beds.watered": "Watered {bed}"}`}},
+	}}
+
+	parts := New(host).GetParts("org.example.garden")
+
+	if parts.Locales["en"] != `{"beds.watered": "Watered {bed}"}` {
+		t.Fatalf("got %+v, want the locale files", parts)
+	}
+}
+
 func TestGetParts_ReportsNothingOfADisabledPlugin(t *testing.T) {
 	const id = "org.example.off"
 	host := &manifestHost{

@@ -195,7 +195,6 @@ public class NumenCorePlugin extends Plugin {
         Log.w(TAG, "The microphone stream failed.", why);
         JSObject event = new JSObject();
         event.put("sourceId", sourceId);
-        event.put("message", "The microphone stream ended unexpectedly.");
         getActivity().runOnUiThread(() -> notifyListeners("microphoneError", event));
     }
 
@@ -310,7 +309,7 @@ public class NumenCorePlugin extends Plugin {
 
     /**
      * Resolves once the screen lock passed, at once on a phone with no screen lock, and rejects when it did not pass, with
-     * "screen-lock-canceled" when the person canceled it.
+     * "screen-lock-canceled" when the person canceled it. The system shows the title and the description of the call.
      */
     @PluginMethod
     public void checkScreenLock(PluginCall call) {
@@ -360,13 +359,14 @@ public class NumenCorePlugin extends Plugin {
         });
     }
 
-    /** Copies the text marked sensitive and clears the clipboard a minute later. */
+    /** Copies the text marked sensitive under the label of the call and clears the clipboard a minute later. */
     @PluginMethod
     public void copySensitiveText(PluginCall call) {
         String text = call.getString("text", "");
+        String label = call.getString("label", "");
         getActivity().runOnUiThread(() -> {
             try {
-                SensitiveClipboard.copy(getContext(), text);
+                SensitiveClipboard.copy(getContext(), label, text);
                 call.resolve();
             } catch (RuntimeException why) {
                 call.reject(why.getMessage(), why);
@@ -399,8 +399,10 @@ public class NumenCorePlugin extends Plugin {
             SCREEN_LOCK_EXECUTOR.execute(passed);
             return;
         }
+        String title = call.getString("title", "");
+        String description = call.getString("description", "");
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            getActivity().runOnUiThread(() -> ScreenLock.ask(getActivity(), SCREEN_LOCK_EXECUTOR, new ScreenLock.Answer() {
+            ScreenLock.Answer answer = new ScreenLock.Answer() {
                 @Override
                 public void pass() {
                     passed.run();
@@ -415,10 +417,12 @@ public class NumenCorePlugin extends Plugin {
                 public void fail(String reason) {
                     call.reject(reason);
                 }
-            }));
+            };
+            getActivity().runOnUiThread(
+                    () -> ScreenLock.ask(getActivity(), title, description, SCREEN_LOCK_EXECUTOR, answer));
             return;
         }
-        Intent confirm = ScreenLock.createConfirmIntent(getContext());
+        Intent confirm = ScreenLock.createConfirmIntent(getContext(), title, description);
         if (confirm == null) {
             SCREEN_LOCK_EXECUTOR.execute(passed);
             return;

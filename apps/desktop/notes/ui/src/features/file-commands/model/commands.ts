@@ -12,7 +12,7 @@ import {
 } from '@/shared/model/command'
 import type { DownloadRegistry, FileApi } from '@/entities/file'
 import type { MessageWriter } from '@/shared/model/notices/messages'
-import { ERRORS, formatError } from '@/shared/api/errors'
+import { formatError, getErrorWords } from '@/shared/api/errors'
 import { generateUniqueName } from '@/shared/lib/paths'
 import { t } from '@/shared/lib/t'
 
@@ -36,7 +36,7 @@ const moveFileCommand = async (
   if (answer.error === 'alreadyExists') {
     return deps.writeMessage(t('files.alreadyExists'), 'error')
   }
-  deps.writeMessage(ERRORS[answer.error], 'error')
+  deps.writeMessage(getErrorWords(answer.error), 'error')
 }
 
 const downloadFileCommand = async (
@@ -81,7 +81,7 @@ const createFolderCommand = async (
   if (!answer.ok) {
     if (answer.error === 'alreadyExists')
       return deps.writeMessage(t('files.alreadyExists'), 'error')
-    return deps.writeMessage(ERRORS[answer.error], 'error')
+    return deps.writeMessage(getErrorWords(answer.error), 'error')
   }
   return path
 }

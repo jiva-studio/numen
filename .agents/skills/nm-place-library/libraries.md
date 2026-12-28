@@ -48,7 +48,7 @@ Test: it is data that crosses the wire between Go and TypeScript. One service ho
 
 ## `@numen/result` (`libs/shared/result`)
 
-Holds `Result` with `asValue` and `asFailure`, the `ErrorCode` of a vault operation, `ReportedError` and the words of an error (`formatErrorMessage`, `formatErrorCodeMessage`).
+Holds `Result` with `asValue` and `asFailure`, the `ErrorCode` of a vault operation, `ReportedError` and the words of an error (`formatErrorMessage`, `formatErrorCodeMessage`). The words are in `locales/`, one file per language; an application gives its language with `setMessageLanguage`.
 
 Imports nothing: not this repository, not Vue, not the transport. A connection fault is read by its shape, because each package holds its own copy of the transport. Imported by `@numen/core-client`, `@numen/plugin-sdk`, `@numen/plugin-host` and the windows. A plugin takes `Result`, `asValue`, `asFailure`, `formatErrorMessage` and `ErrorCode` through the SDK, which exports them.
 

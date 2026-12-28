@@ -287,6 +287,7 @@ describe('the declarations of the plugins', () => {
         runDeclaredHandler: async () => ({
           ok: true as const,
           value: { message: 'handler-ok', openedPath: 'notes/opened.md' },
+          params: {},
         }),
       },
       rest: base.foundation.rest,
@@ -441,6 +442,7 @@ describe('the services a plugin is given', () => {
         progress: { completedCount: 0, total: 0, counting: 'items' },
         error: '',
         source: { isUserStarted: false, pluginId: '', pluginName: '' },
+        params: {},
         isCancellable: true,
         kind: 'work',
       },
@@ -521,7 +523,11 @@ describe('the services a plugin is given', () => {
 describe('the palettes of the window', () => {
   it('write a message for a version that is not deleted', async () => {
     const api = withDeclaredCommands(createApi(), {
-      runDeclaredHandler: async () => ({ ok: false as const, error: 'delete-version-failed' }),
+      runDeclaredHandler: async () => ({
+        ok: false as const,
+        error: 'delete-version-failed',
+        params: {},
+      }),
     })
     const base = createTestWindowBase(api)
     const plugins = createPlugins(base)

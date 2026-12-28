@@ -81,7 +81,6 @@ describe('createPluginHost', () => {
     const readerSub = ctx.plugin.register.addReader({
       id: 'custom-pdf',
       component: STUB_COMPONENT,
-      title: 'Custom PDF',
     })
 
     expect(deps.registerKind).toHaveBeenCalled()
@@ -93,7 +92,6 @@ describe('createPluginHost', () => {
     const tabSub = ctx.plugin.register.addTabKind({
       kind: 'my-tab',
       component: STUB_COMPONENT,
-      title: 'My Tab',
     })
     expect(host.registered.getRegisteredTabKinds()).toHaveLength(1)
     expect(registeredKinds).toHaveLength(2)
@@ -443,7 +441,7 @@ describe('createPluginHost', () => {
     const Wrapper = createCustomTabKind(
       'crashing.plugin',
       pickCustomTabParts({ kind: 'test.kind', component: CrashingComponent }),
-      { ...NO_HOST, styles: createPluginStyles() },
+      { ...NO_HOST, styles: createPluginStyles(), getKindTitle: () => '' },
     ).pane
     const wrapper = mount(Wrapper, {
       props: { state: { path: '/test/note.md' } },
@@ -468,7 +466,7 @@ describe('createPluginHost', () => {
     const Wrapper = createCustomTabKind(
       'sample.plugin',
       pickCustomTabParts({ kind: 'test.kind', component: SampleComponent }),
-      { ...NO_HOST, styles },
+      { ...NO_HOST, styles, getKindTitle: () => '' },
     ).pane
     const wrapper = mount(Wrapper, {
       props: { state: {} },

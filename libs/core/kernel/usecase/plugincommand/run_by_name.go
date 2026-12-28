@@ -41,18 +41,18 @@ func (u RunByName) ExecuteByName(
 }
 
 // ExecuteSharedByName resolves the vault, opens the command runner over it, picks the handler of the shared
-// command, and runs it.
+// command, and runs it. It returns the id of the plugin that ran, empty where none did.
 func (u RunByName) ExecuteSharedByName(
 	ctx context.Context, open RunnerOpener, nameOrPath string, handlers []plugin.CommandEntry,
 	pluginID string, call plugin.CommandCall,
-) (_ plugin.CommandResult, err error) {
+) (_ plugin.CommandResult, ranPluginID string, err error) {
 	v, err := vaultdomain.FindByName(nameOrPath, u.lookup.FindVault)
 	if err != nil {
-		return plugin.CommandResult{}, err
+		return plugin.CommandResult{}, "", err
 	}
 	run, closeRun, err := open(ctx, v)
 	if err != nil {
-		return plugin.CommandResult{}, err
+		return plugin.CommandResult{}, "", err
 	}
 	defer func() {
 		if closeRun != nil {
@@ -61,9 +61,10 @@ func (u RunByName) ExecuteSharedByName(
 	}()
 	handler, err := FindHandler(ctx, run, v, handlers, pluginID, call.Path)
 	if err != nil {
-		return plugin.CommandResult{}, err
+		return plugin.CommandResult{}, "", err
 	}
 	call.PluginID = handler.PluginID
 	call.Command = handler.Command.ID
-	return run.Run(ctx, v, call)
+	result, err := run.Run(ctx, v, call)
+	return result, handler.PluginID, err
 }

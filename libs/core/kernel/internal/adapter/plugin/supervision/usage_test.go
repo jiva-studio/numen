@@ -1,6 +1,7 @@
 package supervision
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -170,10 +171,10 @@ func TestListProcessesReturnsTheStarterAndTheHoldersOfEachPlugin(t *testing.T) {
 
 	got := NewRunningProcesses(sups).ListProcesses()
 
-	if len(got) != 1 || got[0].StartedBy != starter.Holder {
+	if len(got) != 1 || !reflect.DeepEqual(got[0].StartedBy, starter.Holder) {
 		t.Fatalf("got %+v, want the plugin started by %+v", got, starter.Holder)
 	}
-	if want := []plugindomain.Holder{asker.Holder, getQuestionLease().Holder}; !slices.Equal(got[0].Holders, want) {
+	if want := []plugindomain.Holder{asker.Holder, getQuestionLease().Holder}; !reflect.DeepEqual(got[0].Holders, want) {
 		t.Errorf("holders %+v, want %+v", got[0].Holders, want)
 	}
 }

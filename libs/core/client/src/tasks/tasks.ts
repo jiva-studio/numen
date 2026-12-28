@@ -23,7 +23,10 @@ export interface CoreTaskSource {
   readonly pluginName: string
 }
 
-/** One piece of work the application is doing behind a window. */
+/**
+ * One piece of work the application is doing behind a window. `params` are the values of the parameters of the label
+ * and the error.
+ */
 export interface CoreTask {
   readonly id: string
   readonly label: string
@@ -31,6 +34,7 @@ export interface CoreTask {
   readonly progress: CoreTaskProgress
   readonly error: string
   readonly source: CoreTaskSource
+  readonly params: Readonly<Record<string, string>>
   readonly isCancellable: boolean
   readonly kind: 'work' | 'notice'
 }
@@ -83,6 +87,7 @@ export function createTaskClient(rpc: TaskRpc, windowId: string): TaskClient {
             pluginId: task.pluginId,
             pluginName: task.pluginName,
           },
+          params: { ...task.params },
           isCancellable: task.isCancellable,
           kind: task.kind === TASK_KIND.NOTICE ? 'notice' : 'work',
         }))

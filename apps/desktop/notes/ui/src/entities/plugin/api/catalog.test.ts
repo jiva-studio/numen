@@ -1,6 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CATALOG_STATE } from '@numen/core-client'
 import { createLostConnection, createMockCatalogEntry } from '@numen/core-client/testing'
+import { setPluginLocales } from '@numen/plugin-host'
+import { createTranslator, getLanguage, setLanguage } from '@numen/ui'
 import { createAnsweredApi, createAnsweredClients } from '@/testing/coreAnswers'
 import { createCatalogReader } from './catalog'
 import { createHealthApi } from './health'
@@ -198,6 +200,11 @@ describe('the entries of the catalog', () => {
 })
 
 describe('createHealthApi and createProcessHost', () => {
+  afterEach(() => {
+    setLanguage('en')
+    setPluginLocales([], { createTranslator, getLanguage })
+  })
+
   it('reports and clears plugin health items', async () => {
     const reported: object[] = []
     const cleared: object[] = []
@@ -246,6 +253,89 @@ describe('createHealthApi and createProcessHost', () => {
     })
 
     await vi.waitFor(() => expect(seen).toStrictEqual([42]))
+  })
+
+  it('gives the health text of a process in the current language', async () => {
+    const pluginId = 'org.example.atlas'
+    setPluginLocales(
+      [
+        {
+          id: pluginId,
+          locales: {
+            en: '{"health.tiles": "The tiles of {region} are old"}',
+            ru: '{"health.tiles": "Плитки устарели: {region}"}',
+          },
+        },
+      ],
+      { createTranslator, getLanguage },
+    )
+    setLanguage('ru')
+    const host = createProcessHost(
+      createAnsweredClients({
+        pluginProcessService: {
+          watchPluginProcesses: async function* () {
+            yield {
+              processes: [
+                { pluginId, healthText: 'health.tiles', params: { region: 'Alps' } },
+                { pluginId, healthText: 'open tiles: no such file' },
+              ],
+            }
+          },
+        },
+      }).pluginProcessService,
+    )
+    const seen: string[][] = []
+    const subscription = host.watch((processes) => {
+      seen.push(processes.map((one) => one.healthText))
+      subscription.dispose()
+    })
+
+    await vi.waitFor(() =>
+      expect(seen).toStrictEqual([['Плитки устарели: Alps', 'open tiles: no such file']]),
+    )
+  })
+
+  it('returns a lease reason as a sentence with the name of the file', async () => {
+    const pluginId = 'org.example.scans'
+    setPluginLocales(
+      [
+        {
+          id: pluginId,
+          locales: {
+            en: '{"task.read": "Reading {file}"}',
+            ru: '{"task.read": "Чтение {file}"}',
+          },
+        },
+      ],
+      { createTranslator, getLanguage },
+    )
+    setLanguage('ru')
+    const host = createProcessHost(
+      createAnsweredClients({
+        pluginProcessService: {
+          watchPluginProcesses: async function* () {
+            yield {
+              processes: [
+                {
+                  pluginId,
+                  holders: [
+                    { requester: 'Search', reason: 'find places' },
+                    { requester: 'Scans', reason: 'task.read', params: { file: 'mill.pdf' } },
+                  ],
+                },
+              ],
+            }
+          },
+        },
+      }).pluginProcessService,
+    )
+    const seen: string[][] = []
+    const subscription = host.watch((processes) => {
+      seen.push(processes.flatMap(({ holders }) => holders.map((one) => one.reason)))
+      subscription.dispose()
+    })
+
+    await vi.waitFor(() => expect(seen).toStrictEqual([['find places', 'Чтение mill.pdf']]))
   })
 
   it('watches and writes structured logs for a plugin', async () => {

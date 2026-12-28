@@ -1,7 +1,7 @@
 package lifecycle
 
 import (
-	"slices"
+	"reflect"
 	"testing"
 	"time"
 
@@ -28,20 +28,20 @@ func TestTheLeasesOfAPluginNameTheirHolders(t *testing.T) {
 	sup.Acquire(getQuestionLease(), start.Add(2*time.Second))
 
 	usage, _ := sup.GetUsage()
-	if usage.StartedBy != starter.Holder {
+	if !reflect.DeepEqual(usage.StartedBy, starter.Holder) {
 		t.Errorf("started by %+v, want %+v", usage.StartedBy, starter.Holder)
 	}
-	if want := []plugin.Holder{starter.Holder, asker.Holder, getQuestionLease().Holder}; !slices.Equal(usage.Holders, want) {
+	if want := []plugin.Holder{starter.Holder, asker.Holder, getQuestionLease().Holder}; !reflect.DeepEqual(usage.Holders, want) {
 		t.Errorf("holders %+v, want %+v", usage.Holders, want)
 	}
 
 	sup.Release(asker, start.Add(3*time.Second))
 
 	usage, _ = sup.GetUsage()
-	if want := []plugin.Holder{starter.Holder, getQuestionLease().Holder}; !slices.Equal(usage.Holders, want) {
+	if want := []plugin.Holder{starter.Holder, getQuestionLease().Holder}; !reflect.DeepEqual(usage.Holders, want) {
 		t.Errorf("holders after the release %+v, want %+v", usage.Holders, want)
 	}
-	if usage.StartedBy != starter.Holder {
+	if !reflect.DeepEqual(usage.StartedBy, starter.Holder) {
 		t.Errorf("after the release started by %+v, want %+v", usage.StartedBy, starter.Holder)
 	}
 }
@@ -57,7 +57,7 @@ func TestAReleaseOfTheSameHolderTwiceRemovesOneLeaseEachTime(t *testing.T) {
 	sup.Release(getUseLease(), start)
 
 	usage, _ := sup.GetUsage()
-	if want := []plugin.Holder{getUseLease().Holder, getQuestionLease().Holder}; !slices.Equal(usage.Holders, want) {
+	if want := []plugin.Holder{getUseLease().Holder, getQuestionLease().Holder}; !reflect.DeepEqual(usage.Holders, want) {
 		t.Errorf("holders %+v, want %+v", usage.Holders, want)
 	}
 }
@@ -74,7 +74,7 @@ func TestAStoppedPluginHasNoHolders(t *testing.T) {
 	sup.ActivateInProcess(getQuestionLease(), start)
 
 	usage, _ := sup.GetUsage()
-	if want := []plugin.Holder{getQuestionLease().Holder}; !slices.Equal(usage.Holders, want) {
+	if want := []plugin.Holder{getQuestionLease().Holder}; !reflect.DeepEqual(usage.Holders, want) {
 		t.Errorf("holders %+v, want %+v", usage.Holders, want)
 	}
 }

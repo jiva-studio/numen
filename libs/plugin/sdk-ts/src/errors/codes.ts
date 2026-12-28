@@ -1,6 +1,6 @@
 /** The message text for each error code a command can return. */
 import { ErrorCode as ProtoErrorCode } from '@numen/protocol'
-import { type ErrorCode, formatErrorCodeMessage } from '@numen/result'
+import { type ErrorCode, formatErrorCodeMessage, getMessage } from '@numen/result'
 import type { RelationError } from '../workspace'
 
 /** The error code of the schema each of the window's codes is worded by. */
@@ -16,21 +16,20 @@ const PROTO_BY_CODE: Record<Exclude<ErrorCode, 'unreachable'>, ProtoErrorCode> =
   readOnly: ProtoErrorCode.READ_ONLY,
 }
 
-/** The message shown when the vault did not respond at all. */
-const UNREACHABLE = 'vault unreachable'
-
 const getErrorWords = (code: ErrorCode): string =>
-  code === 'unreachable' ? UNREACHABLE : formatErrorCodeMessage(PROTO_BY_CODE[code])
+  code === 'unreachable'
+    ? getMessage('vaultUnreachable')
+    : formatErrorCodeMessage(PROTO_BY_CODE[code])
 
 /** The message for a relationship operation that did not land. */
 export const getRelationErrorWords = (error: RelationError): string => {
   switch (error) {
     case 'invalid':
-      return 'these notes cannot be joined that way'
+      return getMessage('notesNotJoinable')
     case 'cycle':
-      return 'a note cannot sit above itself in the hierarchy'
+      return getMessage('noteAboveItself')
     case 'nameExhausted':
-      return 'every untitled note name is taken'
+      return getMessage('untitledNamesTaken')
     default:
       return getErrorWords(error)
   }

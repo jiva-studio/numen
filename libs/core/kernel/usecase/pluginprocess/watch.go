@@ -140,7 +140,7 @@ func (u *WatchProcesses) listStatuses(items []plugin.HealthItem) []plugin.Proces
 			status.PluginName = found.Manifest.Name
 		}
 		if worst, ok := plugin.GetWorstHealth(items, process.PluginID); ok {
-			status.Health, status.HealthText = worst.Severity, worst.Text
+			status.Health, status.HealthText, status.Params = worst.Severity, worst.Text, worst.Params
 		}
 		statuses = append(statuses, status)
 	}

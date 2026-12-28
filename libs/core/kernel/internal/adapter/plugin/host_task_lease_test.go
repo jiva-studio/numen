@@ -94,6 +94,21 @@ func TestAnOpenTaskBlocksIdleEviction(t *testing.T) {
 	}
 }
 
+func TestTaskLease_HasTheTitleAndParamsOfTheTask(t *testing.T) {
+	w := newTaskHost(t)
+	task := &v1.Task{Id: "scan.sample", Title: "task.scan", Params: map[string]string{"file": "mill.pdf"}, TotalCount: 5}
+	if _, err := w.client.ReportTask(t.Context(), connect.NewRequest(&v1.ReportTaskRequest{Task: task})); err != nil {
+		t.Fatal(err)
+	}
+
+	sup, _ := w.host.Management.Activation.GetSupervisor(workingPlugin)
+	usage, _ := sup.GetUsage()
+
+	if len(usage.Holders) != 1 || usage.Holders[0].Why != "task.scan" || usage.Holders[0].Params["file"] != "mill.pdf" {
+		t.Errorf("the holders are %+v, want the task with its file", usage.Holders)
+	}
+}
+
 func TestATaskEndedByItsReportAllowsIdleEviction(t *testing.T) {
 	for name, report := range map[string]*v1.Task{
 		"counted to its total": {Id: "scan.sample", CompletedCount: 5, TotalCount: 5},

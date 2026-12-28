@@ -120,6 +120,7 @@ describe('PluginDetail', () => {
         severity: 'error',
         text: 'Timed out while starting',
         detail: 'handshake timeout after 10s',
+        params: {},
         action: { command: 'app:settings.open', values: { plugin: 'test.plugin' }, title: '' },
       },
     ])
@@ -341,6 +342,7 @@ describe('PluginDetail', () => {
       severity: 'error',
       text: 'Failed to start',
       detail: '',
+      params: {},
     }
     const { wrapper } = createDetail(createPluginInfo('a', 'A'), {}, undefined, undefined, [start])
     const card = wrapper.get('[role="alert"]')
@@ -371,6 +373,7 @@ describe('PluginDetail with a health item', () => {
     severity: 'error',
     text: 'Choose a connection',
     detail: 'The atlas has no connection to ask.',
+    params: {},
     action: {
       command: 'app:settings.open',
       values: { plugin: 'org.example.atlas', setting: 'source' },

@@ -76,6 +76,10 @@ message HealthItem {
 
   // The fix a person runs. Unset offers none.
   HealthAction action = 6;
+
+  // The values of the parameters of text, detail and the title of the action,
+  // where these are keys of the locale files of the plugin.
+  map<string, string> params = 7;
 }
 
 message ReportHealthRequest {

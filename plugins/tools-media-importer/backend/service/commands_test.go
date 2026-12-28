@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -51,7 +52,7 @@ func TestTheHandlersDownloadAndDeleteTheMediaAndTheText(t *testing.T) {
 		{commandCreateText, "Fetching the text of " + path, "text:Mills:" + path, 0, 1},
 	} {
 		answer, err := s.commands.RunCommand(t.Context(), command.Request{Command: step.command, Path: path})
-		if err != nil || answer != (command.Result{Message: step.want}) {
+		if err != nil || !reflect.DeepEqual(answer, command.Result{Message: step.want}) {
 			t.Fatalf("%s answered %+v (%v), want %q", step.command, answer, err, step.want)
 		}
 		if step.task != "" {

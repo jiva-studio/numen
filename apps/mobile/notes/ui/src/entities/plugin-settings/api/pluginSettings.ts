@@ -4,7 +4,7 @@
  */
 import { setPluginLocales } from '@numen/plugin-host'
 import { asFailure, asValue, type Result } from '@numen/result'
-import { getLanguage } from '@numen/ui'
+import { createTranslator, getLanguage } from '@numen/ui'
 import { formatCallClause, formatError } from '@/shared/api/errors'
 import type { SettingsClients } from '@/shared/api/clients'
 import type { DeclaredSetting, DeclaringPlugin, SettingValue } from '../lib/declaredSetting'
@@ -56,7 +56,7 @@ export function createPluginSettingsApi(clients: Pick<SettingsClients, 'settings
     let answer = await clients.settings.getSettings({})
     while (answer.version < latest) answer = await clients.settings.getSettings({})
     latest = answer.version
-    setPluginLocales(answer.plugins, { getLanguage })
+    setPluginLocales(answer.plugins, { createTranslator, getLanguage })
     return answer
   }
 

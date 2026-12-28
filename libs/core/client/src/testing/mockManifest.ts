@@ -5,7 +5,7 @@ import type { Manifest } from '../manifest'
 /** What a manifest declares that its plugin registers, each as the ids the plugin registers. */
 interface Declarations {
   readers?: readonly string[]
-  tabKinds?: readonly string[]
+  tabKinds?: readonly (string | { readonly kind: string; readonly title: string })[]
   commands?: readonly string[]
   handlers?: readonly string[]
   dropTypes?: readonly string[]
@@ -20,7 +20,7 @@ function createContributes(fields: Declarations & { viewCapabilities?: readonly 
   return {
     ...(fields.viewCapabilities ? { viewCapabilities: [...fields.viewCapabilities] } : {}),
     readers: readers.map((id) => ({ id })),
-    tabKinds: tabKinds.map((kind) => ({ kind })),
+    tabKinds: tabKinds.map((one) => (typeof one === 'string' ? { kind: one } : { ...one })),
     commands: commands.map((id) => ({ id })),
     handlers: handlers.map((command) => ({ command })),
     ...(editorExtensions.length > 0

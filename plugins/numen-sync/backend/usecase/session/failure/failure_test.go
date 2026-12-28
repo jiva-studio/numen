@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -75,7 +76,7 @@ func TestRecord_ReportsTheItemOfTheCause(t *testing.T) {
 			if wait != 30*time.Second {
 				t.Errorf("wait = %v, want 30s", wait)
 			}
-			if want := []health.Item{{Key: tt.wantKey, Text: tt.wantText, Severity: tt.wantSeverity}}; !slices.Equal(reports.reported, want) {
+			if want := []health.Item{{Key: tt.wantKey, Text: tt.wantText, Severity: tt.wantSeverity}}; !reflect.DeepEqual(reports.reported, want) {
 				t.Errorf("reported = %+v, want %+v", reports.reported, want)
 			}
 		})

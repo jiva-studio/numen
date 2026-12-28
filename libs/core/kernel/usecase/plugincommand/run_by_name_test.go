@@ -55,7 +55,7 @@ func TestRunByNameRunsNothingInAVaultThatIsNotFound(t *testing.T) {
 	byName := plugincommand.NewRunByName(vaultList{})
 
 	_, err := byName.ExecuteByName(t.Context(), opener.open, "Orchard", getTidyCall())
-	_, sharedErr := byName.ExecuteSharedByName(t.Context(), opener.open, "Orchard", getOpenHandlers(), "", plugin.CommandCall{})
+	_, _, sharedErr := byName.ExecuteSharedByName(t.Context(), opener.open, "Orchard", getOpenHandlers(), "", plugin.CommandCall{})
 
 	var unknown *vaultdomain.UnknownError
 	if !errors.As(err, &unknown) || !errors.As(sharedErr, &unknown) || len(declared.calls) != 0 || opener.closed != 0 {
@@ -69,7 +69,7 @@ func TestRunByNameReturnsTheErrorOfARunnerThatCannotOpen(t *testing.T) {
 	byName := plugincommand.NewRunByName(vaultList{})
 
 	_, err := byName.ExecuteByName(t.Context(), opener.open, "Garden", getTidyCall())
-	_, sharedErr := byName.ExecuteSharedByName(t.Context(), opener.open, "Garden", getOpenHandlers(), "", plugin.CommandCall{})
+	_, _, sharedErr := byName.ExecuteSharedByName(t.Context(), opener.open, "Garden", getOpenHandlers(), "", plugin.CommandCall{})
 
 	if !errors.Is(err, locked) || !errors.Is(sharedErr, locked) {
 		t.Fatalf("runs answered %v and %v, want %v", err, sharedErr, locked)
@@ -83,7 +83,7 @@ func TestRunByNameReturnsTheErrorOfARunnerThatCannotClose(t *testing.T) {
 	byName := plugincommand.NewRunByName(vaultList{})
 
 	result, err := byName.ExecuteByName(t.Context(), opener.open, "Garden", getTidyCall())
-	_, sharedErr := byName.ExecuteSharedByName(t.Context(), opener.open, "Garden", nil, "", plugin.CommandCall{})
+	_, _, sharedErr := byName.ExecuteSharedByName(t.Context(), opener.open, "Garden", nil, "", plugin.CommandCall{})
 
 	if !errors.Is(err, stuck) || result.Message != "ran tidy" {
 		t.Errorf("ExecuteByName() = (%+v, %v), want the run of tidy and %v", result, err, stuck)

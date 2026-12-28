@@ -32,3 +32,22 @@ func TestGetHealthAdmission_DecidesWhichItemAPluginKeepsAtTheLimit(t *testing.T)
 		}
 	}
 }
+
+func TestIsSameHealthItem_ComparesTheParams(t *testing.T) {
+	item := func(params map[string]string) plugin.HealthItem {
+		return plugin.HealthItem{
+			PluginID: "org.example.sync", Key: "upload", Severity: plugin.HealthError, Text: "health.upload", Params: params,
+			Action: &plugin.HealthAction{Command: plugin.AppCommandOpenSettings},
+		}
+	}
+	three := item(map[string]string{"count": "3"})
+
+	if !plugin.IsSameHealthItem(three, item(map[string]string{"count": "3"})) {
+		t.Error("two items with equal params are different")
+	}
+	for _, params := range []map[string]string{{"count": "4"}, {"count": "3", "vault": "Herbarium"}, nil} {
+		if plugin.IsSameHealthItem(three, item(params)) {
+			t.Errorf("an item with the params %v is the same as one with %v", params, three.Params)
+		}
+	}
+}

@@ -8,17 +8,18 @@ const TITLE = 'manifest.commands.beds.water.title'
 
 const language = ref('en')
 const getLanguage = () => language.value
+const createTranslator = () => (key: string) => key
 
 afterEach(() => {
   language.value = 'en'
-  setPluginLocales([], { getLanguage })
+  setPluginLocales([], { createTranslator, getLanguage })
 })
 
 describe('getManifestText', () => {
   it('changes a computed text when the language changes', () => {
     setPluginLocales(
       [{ id: GARDEN, locales: { en: '{}', ru: JSON.stringify({ [TITLE]: 'Полить грядки' }) } }],
-      { getLanguage },
+      { createTranslator, getLanguage },
     )
     const text = computed(() => getManifestText(GARDEN, TITLE, 'Water the beds'))
     expect(text.value).toBe('Water the beds')
@@ -34,7 +35,7 @@ describe('getManifestText', () => {
         { id: GARDEN, locales: { en: '{}', ru: '{}' } },
         { id: 'org.example.plain', locales: {} },
       ],
-      { getLanguage },
+      { createTranslator, getLanguage },
     )
 
     language.value = 'ru'

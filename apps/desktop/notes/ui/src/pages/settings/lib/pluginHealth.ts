@@ -2,6 +2,7 @@
  * The health items of the plugins as the plugin manager draws them, and the settings their fixes
  * name.
  */
+import { getPluginText } from '@numen/plugin-host'
 import type { PluginHealth } from '@numen/plugin-manager'
 import {
   isHealthActionOffered,
@@ -21,10 +22,10 @@ export function getManagedHealth(
     .map((item) => ({
       key: item.key,
       severity: item.severity,
-      text: item.text,
-      detail: item.detail,
+      text: getPluginText(pluginId, item.text, item.params),
+      detail: getPluginText(pluginId, item.detail, item.params),
       actionLabel: isHealthActionOffered(item.action, gate)
-        ? item.action.title || t('settings.fix')
+        ? getPluginText(pluginId, item.action.title, item.params) || t('settings.fix')
         : '',
     }))
 }

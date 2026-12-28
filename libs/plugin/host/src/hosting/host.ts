@@ -12,7 +12,12 @@ import { createPluginStyles, type PluginStyles } from '../styles'
 import { createViewRegistry } from '../views'
 import type { PluginParts } from '../host'
 import { createPluginParts } from '../plugin-context'
-import { createViewStateFactory, isNoteEditorKind } from '../tab-kinds'
+import {
+  createKindTitleReader,
+  createViewStateFactory,
+  getReaderKindId,
+  isNoteEditorKind,
+} from '../tab-kinds'
 import { addListener, notifyListeners, reportError, requestPluginStart } from './events'
 import { createCommandApi } from './commandApi'
 import { createWhenReader } from '../when'
@@ -64,22 +69,26 @@ function createRegistrationBridge(
 ): ContextRegistrationHost {
   const entryDeps = { ...deps, styles }
   const createStyledView = createStyledViews(styles)
+  const getManifest = (pluginId: string) => registry.plugins.contextManifests?.value.get(pluginId)
   return {
     registerReader: (pluginId, registration) =>
       registerReaderEntry(entryDeps, registry.kinds, {
         pluginId,
         registration,
         getContext: () => registry.plugins.contexts.get(pluginId)?.plugin,
+        getKindTitle: createKindTitleReader(
+          pluginId,
+          getManifest(pluginId),
+          getReaderKindId(registration.id),
+        ),
       }),
     registerTabKind: (pluginId, registration) =>
       registerTabKindEntry(entryDeps, registry.kinds, {
         pluginId,
         registration,
         getContext: () => registry.plugins.contexts.get(pluginId)?.plugin,
-        isNoteEditor: isNoteEditorKind(
-          registry.plugins.contextManifests?.value.get(pluginId),
-          registration.kind,
-        ),
+        getKindTitle: createKindTitleReader(pluginId, getManifest(pluginId), registration.kind),
+        isNoteEditor: isNoteEditorKind(getManifest(pluginId), registration.kind),
       }),
     registerCommand: (pluginId, registration) => {
       const holder = isSharedCommand(registration.id) ? registry.handlers : registry.commands

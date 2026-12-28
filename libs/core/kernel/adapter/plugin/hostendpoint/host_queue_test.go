@@ -101,14 +101,14 @@ func TestReportTaskUsesCallerPluginID(t *testing.T) {
 
 	_, err := client.ReportTask(t.Context(), connect.NewRequest(&v1.ReportTaskRequest{Task: &v1.Task{
 		Id: "scan.pdf", Title: "Recognizing", Detail: "scan.pdf", CompletedCount: 2, TotalCount: 9, Unit: v1.Unit_UNIT_BYTES,
-		IsUserStarted: true, PluginId: "md.numen.other",
+		IsUserStarted: true, PluginId: "md.numen.other", Params: map[string]string{"file": "scan.pdf"},
 	}}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := work.Task{
 		ID: "plugin:md.numen.a:scan.pdf", Title: "Recognizing", About: "scan.pdf", Count: 2, Total: 9,
-		Unit: work.Bytes, IsUserStarted: true, PluginID: "md.numen.a",
+		Unit: work.Bytes, IsUserStarted: true, PluginID: "md.numen.a", Params: map[string]string{"file": "scan.pdf"},
 	}
 	if got := tasks.List(); len(got) != 1 || !reflect.DeepEqual(got[0], want) {
 		t.Fatalf("got %+v, want %+v", got, want)

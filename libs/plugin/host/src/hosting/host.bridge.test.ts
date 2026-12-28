@@ -240,7 +240,7 @@ describe('a tab kind component', () => {
         return () => h('div')
       },
     })
-    ctx.plugin.register.addTabKind({ kind: 'tree-kind', component: View, title: 'Tree' })
+    ctx.plugin.register.addTabKind({ kind: 'tree-kind', component: View })
 
     const options: any = { props: { state: {} }, attachTo: document.body }
     mount(kind!.pane as never, options)

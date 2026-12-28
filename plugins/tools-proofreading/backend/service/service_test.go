@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -84,7 +85,7 @@ func TestBothCommandsProofreadTheLiveVersion(t *testing.T) {
 			}
 
 			want := "proofread 3 lines of books/flywheel.pdf and corrected 1; the model returned no reply for 1 batches"
-			if res != (command.Result{Message: want}) {
+			if !reflect.DeepEqual(res, command.Result{Message: want}) {
 				t.Errorf("the command answered %+v, want the message %q", res, want)
 			}
 			if text := s.readPutText(t); !strings.Contains(text, "spinnig in a vacuum.") {
@@ -124,7 +125,7 @@ func TestACommandWithNoConnectionFailsWithNoVersion(t *testing.T) {
 
 	res, err := commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: scanPath})
 
-	if !errors.Is(err, model.ErrNoConnection) || res != (command.Result{}) {
+	if !errors.Is(err, model.ErrNoConnection) || !reflect.DeepEqual(res, command.Result{}) {
 		t.Fatalf("got %+v and %v, want %v", res, err, model.ErrNoConnection)
 	}
 	if len(s.texts.Puts) != 0 {

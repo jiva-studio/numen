@@ -28,12 +28,10 @@ const activateWithoutVault = () => {
 }
 
 describe('the Text Editor plugin activated', () => {
-  it('registers the text reader under its title, and nothing for notes', () => {
+  it('registers the text reader, and nothing for notes', () => {
     const context = activateWithoutVault()
 
-    expect(context.getRegisteredReaders().map((one) => [one.id, one.title])).toStrictEqual([
-      ['text', 'Text Editor'],
-    ])
+    expect(context.getRegisteredReaders().map((one) => one.id)).toStrictEqual(['text'])
     expect(context.getRegisteredTabKinds()).toStrictEqual([])
     expect(context.getRegisteredViews()).toStrictEqual([])
   })

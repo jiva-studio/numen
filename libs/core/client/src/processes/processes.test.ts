@@ -32,8 +32,9 @@ describe('the plugins that run', () => {
                 idleStopTimeUnixMs: 1_700_000_240_000n,
                 health: HealthSeverity.WARNING,
                 healthText: 'The tiles are old',
+                params: { region: 'Alps' },
                 startedBy: { requester: 'Indexing', reason: 'embed notes' },
-                holders: [{ requester: 'Search', reason: 'find places' }],
+                holders: [{ requester: 'Search', reason: 'find places', params: { near: 'Bern' } }],
               },
               {
                 pluginId: 'org.example.maps',
@@ -72,8 +73,9 @@ describe('the plugins that run', () => {
         idleStopTime: 1_700_000_240_000,
         health: 'warning',
         healthText: 'The tiles are old',
-        startedBy: { requester: 'Indexing', reason: 'embed notes' },
-        holders: [{ requester: 'Search', reason: 'find places' }],
+        params: { region: 'Alps' },
+        startedBy: { requester: 'Indexing', reason: 'embed notes', params: {} },
+        holders: [{ requester: 'Search', reason: 'find places', params: { near: 'Bern' } }],
       },
       {
         pluginId: 'org.example.maps',
@@ -85,10 +87,11 @@ describe('the plugins that run', () => {
         isInProcess: true,
         health: 'ok',
         healthText: '',
-        startedBy: { requester: '', reason: '' },
+        params: {},
+        startedBy: { requester: '', reason: '', params: {} },
         holders: [
-          { requester: 'Search', reason: 'find places' },
-          { requester: 'Orchard', reason: 'call tool' },
+          { requester: 'Search', reason: 'find places', params: {} },
+          { requester: 'Orchard', reason: 'call tool', params: {} },
         ],
       },
     ])

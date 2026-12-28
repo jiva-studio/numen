@@ -22,7 +22,7 @@ export interface TabKindIdentity<State extends object = object> {
   getIdentity?(this: void, targetPath: string): string
   // The address of a tab that holds no file, such as a chat. Opening the kind at the address shows this tab.
   getAddress?(this: void, state: State): string
-  title?: string
+  // The title of one tab. A tab of a kind that declares none has the title of the kind in the manifest.
   getTitle?(this: void, state: State): string
 }
 

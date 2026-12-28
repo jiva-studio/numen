@@ -17,6 +17,7 @@ const READING: Task = {
   progress: { completedCount: 1, total: 4, counting: 'items' },
   error: '',
   source: { isUserStarted: false, pluginId: '', pluginName: '' },
+  params: {},
   isCancellable: true,
   kind: 'work',
 }
@@ -27,6 +28,7 @@ const CONNECTION: PluginHealthItem = {
   severity: 'error',
   text: 'Choose a connection',
   detail: 'The atlas has no connection to ask.',
+  params: {},
   action: {
     command: 'app:settings.open',
     values: { plugin: 'org.example.atlas', setting: 'source' },
@@ -40,6 +42,7 @@ const QUOTA: PluginHealthItem = {
   severity: 'warning',
   text: 'Half of the quota is used',
   detail: '',
+  params: {},
 }
 
 const setup = (
@@ -141,6 +144,7 @@ describe('the background tasks of the window', () => {
       severity: 'error',
       text: 'Sync needs a subscription',
       detail: '',
+      params: {},
       action: {
         command: 'app:plugin.enable',
         values: { plugin: 'md.numen.account' },
@@ -202,6 +206,7 @@ describe('the background tasks of the window', () => {
       severity: 'error',
       text: 'Sign in',
       detail: '',
+      params: {},
       action: { command: 'app:settings.open', values: { plugin: 'other' }, title: 'Fix auth' },
     }
     const runs: string[] = []
@@ -232,6 +237,7 @@ describe('the background tasks of the window', () => {
       error: 'Choose a connection',
       action: { label: 'Open settings' },
       source: { isUserStarted: false, pluginId: 'org.example.atlas', pluginName: 'Atlas' },
+      params: {},
       isCancellable: false,
       kind: 'work',
     })

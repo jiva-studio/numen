@@ -16,6 +16,7 @@ func ReadHealthItem(in *v1.HealthItem) plugin.HealthItem {
 		Severity: readHealthSeverity(in.GetSeverity()),
 		Text:     in.GetText(),
 		Detail:   in.GetDetail(),
+		Params:   maps.Clone(in.GetParams()),
 	}
 	if action := in.GetAction(); action != nil {
 		item.Action = &plugin.HealthAction{Command: action.GetCommand(), Values: maps.Clone(action.GetValues()), Title: action.GetTitle()}
@@ -33,6 +34,7 @@ func DescribeHealthItems(items []plugin.HealthItem) []*v1.HealthItem {
 			Severity: describeHealthSeverity(item.Severity),
 			Text:     item.Text,
 			Detail:   item.Detail,
+			Params:   maps.Clone(item.Params),
 		}
 		if item.Action != nil {
 			described.Action = &v1.HealthAction{Command: item.Action.Command, Values: maps.Clone(item.Action.Values), Title: item.Action.Title}

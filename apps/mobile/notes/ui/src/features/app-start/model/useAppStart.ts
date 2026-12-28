@@ -4,9 +4,6 @@ import { formatError } from '@/shared/api/errors'
 import { watchScreenShown } from '@/shared/api/screen'
 import { t } from '@/shared/lib/t'
 
-/** The text of a failure that carries no message of its own. */
-const NO_MESSAGE = formatError(new Error())
-
 /**
  * The core behind a started value: `isGone` starts the core again when the phone unloaded it and returns whether the
  * value no longer reaches it, and `close` releases what the value started.
@@ -38,7 +35,7 @@ export function useAppStart<T>(start: () => Promise<T>, watch: CoreWatch<T>) {
   function fail(why: unknown): void {
     value.value = null
     const text = formatError(why)
-    errorMessage.value = text === NO_MESSAGE ? t('appStart.noAnswer') : text
+    errorMessage.value = text === formatError(undefined) ? t('appStart.noAnswer') : text
   }
 
   async function startApp(): Promise<void> {

@@ -87,7 +87,7 @@ describe('closing the tabs of a plugin', () => {
           tabKinds: ['b-kind'],
         }),
       )
-      .plugin.register.addTabKind({ kind: 'b-kind', component: blank, title: 'B' })
+      .plugin.register.addTabKind({ kind: 'b-kind', component: blank })
     const id = await windowTabs.tabs.createTab('b-kind', 'x')
 
     support.pluginHost.lifecycle.disposePlugin('md.numen.a')
@@ -100,11 +100,11 @@ describe('closing the tabs of a plugin', () => {
 const manifest: Manifest = createMockManifest('md.numen.sample.chat', {
   name: 'Chat',
   permissions: ['vault:read'],
-  tabKinds: ['chat'],
+  tabKinds: [{ kind: 'chat', title: 'Chat' }],
 })
 
 const activate = (context: PluginContext) => {
-  context.register.addTabKind({ kind: 'chat', component: blank, title: 'Chat' })
+  context.register.addTabKind({ kind: 'chat', component: blank })
 }
 
 describe('the tab kind a plugin adds', () => {
@@ -238,7 +238,7 @@ describe('the settings and notices a plugin is given', () => {
 
     pluginHost.lifecycle
       .createContext('md.numen.pdf', createMockManifest('md.numen.pdf', { readers: ['document'] }))
-      .plugin.register.addReader({ id: 'document', title: 'Document', component: blank })
+      .plugin.register.addReader({ id: 'document', component: blank })
 
     expect(registerExtensionReader).toHaveBeenCalledTimes(1)
     expect(registerExtensionReader).toHaveBeenCalledWith('.pdf', expect.any(Function), undefined)
@@ -511,7 +511,6 @@ describe('the plugins the window loads', () => {
     ctx.plugin.register.addTabKind({
       kind: 'sample' as never,
       component: blank,
-      title: 'Sample',
       icon,
     })
     expect(windowTabs.kinds.findKindIcon('sample')).toBe(icon)

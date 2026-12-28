@@ -40,12 +40,10 @@ const openTab = (kind: ReturnType<typeof createKindOver>['kind'], targetPath = '
 }
 
 describe('a files tab', () => {
-  it('is called Files and allows opening multiple tabs', () => {
+  it('allows opening multiple tabs', () => {
     const { kind } = createKindOver(createTreeOf().tree)
-    const { state } = openTab(kind)
 
     expect(kind.kind).toBe(FILES)
-    expect(kind.getTitle?.(state)).toBe('Files')
     expect(kind.getIdentity).toBeUndefined()
   })
 

@@ -35,6 +35,7 @@ const CONNECTION: PluginHealthItem = {
   severity: 'error',
   text: 'Choose a connection',
   detail: '',
+  params: {},
   action: {
     command: 'app:settings.open',
     values: { plugin: 'org.example.atlas', setting: 'source' },

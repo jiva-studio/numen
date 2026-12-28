@@ -206,7 +206,7 @@ func (k *Keeper) isHolding(pluginID string) bool {
 	if !isRunning {
 		return false
 	}
-	return slices.Contains(usage.Holders, newPersistentHolder())
+	return slices.ContainsFunc(usage.Holders, func(one plugindomain.Holder) bool { return plugindomain.IsSameHolder(one, newPersistentHolder()) })
 }
 
 // Refresh matches the processes of the plugins that require a condition of the host to it: a plugin whose

@@ -105,7 +105,7 @@ func TestPluginWorkListsAPluginsTaskAndRemovesIt(t *testing.T) {
 
 	work.ReportTask("transcriber", plugin.Task{
 		ID: "a.mp3", Title: "Transcribing", About: "a.mp3", Done: 3, Total: 10,
-		Unit: plugin.TaskUnitSeconds, IsUserStarted: true,
+		Unit: plugin.TaskUnitSeconds, IsUserStarted: true, Params: map[string]string{"file": "a.mp3"},
 	})
 	work.ReportTask("recognizer", plugin.Task{ID: "a.mp3", Title: "Recognizing", Error: "no models"})
 
@@ -115,7 +115,7 @@ func TestPluginWorkListsAPluginsTaskAndRemovesIt(t *testing.T) {
 	}
 	want := taskwork.Task{
 		ID: "plugin:transcriber:a.mp3", Title: "Transcribing", About: "a.mp3", Count: 3, Total: 10,
-		Unit: taskwork.Seconds, IsUserStarted: true, PluginID: "transcriber",
+		Unit: taskwork.Seconds, IsUserStarted: true, PluginID: "transcriber", Params: map[string]string{"file": "a.mp3"},
 	}
 	if !reflect.DeepEqual(got[0], want) {
 		t.Errorf("got %+v, want %+v", got[0], want)

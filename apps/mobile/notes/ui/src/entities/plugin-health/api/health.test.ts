@@ -1,6 +1,8 @@
 /** The text of one health item, read through the real health client from a core held in memory. */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { createCoreTransport } from '@numen/core-client/testing'
+import { setPluginLocales } from '@numen/plugin-host'
+import { createTranslator, getLanguage, setLanguage } from '@numen/ui'
 import { createPluginHealthApi } from './health'
 
 const LIMIT = {
@@ -9,7 +11,7 @@ const LIMIT = {
   text: 'Monthly limit reached until 1 January 2027',
 }
 
-function createHealthCore(items: readonly (typeof LIMIT)[]) {
+function createHealthCore(items: readonly (typeof LIMIT & { params?: Record<string, string> })[]) {
   const streams: AbortSignal[] = []
   const transport = createCoreTransport({
     pluginHealth: {
@@ -23,7 +25,33 @@ function createHealthCore(items: readonly (typeof LIMIT)[]) {
   return { api: createPluginHealthApi(transport), streams }
 }
 
+afterEach(() => {
+  setLanguage('en')
+  setPluginLocales([], { createTranslator, getLanguage })
+})
+
 describe('the text of a health item', () => {
+  it('is the sentence of the key in the current language', async () => {
+    setPluginLocales(
+      [
+        {
+          id: LIMIT.pluginId,
+          locales: {
+            en: '{"health.limit": "{count} hours are used"}',
+            ru: '{"health.limit": "Использовано часов: {count}"}',
+          },
+        },
+      ],
+      { createTranslator, getLanguage },
+    )
+    setLanguage('ru')
+    const core = createHealthCore([{ ...LIMIT, text: 'health.limit', params: { count: '3' } }])
+
+    expect(await core.api.readHealthText('org.example.compute', 'limit')).toBe(
+      'Использовано часов: 3',
+    )
+  })
+
   it('is the text the plugin reports under the key, and the stream it was read from is closed', async () => {
     const others = [
       { pluginId: 'org.example.speech', key: 'limit', text: 'Another plugin' },

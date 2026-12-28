@@ -3,6 +3,7 @@ package bridge
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -138,7 +139,7 @@ func TestALeaseIsHeldAndReturnedInTheNameOfTheCaller(t *testing.T) {
 	lease.Release()
 
 	want := plugin.Holder{PluginID: "org.example.orchard", ConnectionID: "conn-keeper", Why: "search"}
-	if len(host.taken) != 1 || host.taken[0] != want || len(host.returned) != 1 || host.returned[0] != want {
+	if len(host.taken) != 1 || !reflect.DeepEqual(host.taken[0], want) || len(host.returned) != 1 || !reflect.DeepEqual(host.returned[0], want) {
 		t.Errorf("taken by %+v and returned by %+v, want %+v", host.taken, host.returned, want)
 	}
 }
@@ -154,7 +155,7 @@ func TestALeaseWithoutACallerIsHeldByNumenForThePurposeOfTheContext(t *testing.T
 	lease.Release()
 
 	want := plugin.Holder{Who: plugin.WhoNumen, Why: "refresh the lists of Orchard"}
-	if len(host.taken) != 1 || host.taken[0] != want {
+	if len(host.taken) != 1 || !reflect.DeepEqual(host.taken[0], want) {
 		t.Errorf("taken by %+v, want %+v", host.taken, want)
 	}
 }

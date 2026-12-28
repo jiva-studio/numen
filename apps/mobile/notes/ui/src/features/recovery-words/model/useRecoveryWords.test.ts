@@ -116,7 +116,7 @@ describe('useRecoveryWords showing the kept words', () => {
     expect(words.shown.value).toStrictEqual([])
     expect(words.notice.value).toStrictEqual(NO_NOTICE)
     expect(failures).toStrictEqual([
-      { title: 'Recovery words not shown', reason: 'Too many attempts' },
+      { title: 'Recovery words not shown', reason: 'The screen lock did not pass' },
     ])
   })
 
@@ -245,7 +245,7 @@ describe('useRecoveryWords handing the words off the phone', () => {
 
     expect(words.notice.value).toStrictEqual(NO_NOTICE)
     expect(failures).toStrictEqual([
-      { title: 'Recovery words not copied', reason: 'The clipboard is busy' },
+      { title: 'Recovery words not copied', reason: 'The phone could not do it' },
     ])
   })
 
@@ -257,7 +257,7 @@ describe('useRecoveryWords handing the words off the phone', () => {
 
     expect(words.notice.value).toStrictEqual(NO_NOTICE)
     expect(failures).toStrictEqual([
-      { title: 'Recovery words not saved', reason: 'No app can share text' },
+      { title: 'Recovery words not saved', reason: 'The phone could not do it' },
     ])
   })
 })

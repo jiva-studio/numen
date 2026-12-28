@@ -7,9 +7,10 @@
  * transport has its own copy of it, and an `instanceof` of this package's copy would miss the
  * faults of the others.
  */
+import { getMessage, type MessageKey } from './messages'
 
 /** The message for failures with no more precise description. */
-const UNEXPECTED = 'internal error'
+const UNEXPECTED: MessageKey = 'internalError'
 
 /** The status codes of a connection, as the transport numbers them. */
 const STATUS = {
@@ -34,23 +35,22 @@ const STATUS = {
 /**
  * Messages by connection status code. Unknown is the code a lost connection
  * produces; a code that nothing here produces gets a message that states only
- * what is known; a call cancelled by the caller has an empty message.
+ * what is known.
  */
-const TROUBLE: Readonly<Partial<Record<number, string>>> = {
-  [STATUS.Canceled]: '',
-  [STATUS.Unknown]: 'Numen is not responding; retrying',
-  [STATUS.InvalidArgument]: 'invalid request',
-  [STATUS.DeadlineExceeded]: 'request timed out',
-  [STATUS.NotFound]: 'not found',
+const TROUBLE: Readonly<Partial<Record<number, MessageKey>>> = {
+  [STATUS.Unknown]: 'notResponding',
+  [STATUS.InvalidArgument]: 'invalidRequest',
+  [STATUS.DeadlineExceeded]: 'requestTimedOut',
+  [STATUS.NotFound]: 'notFound',
   [STATUS.AlreadyExists]: UNEXPECTED,
   [STATUS.PermissionDenied]: UNEXPECTED,
   [STATUS.ResourceExhausted]: UNEXPECTED,
-  [STATUS.FailedPrecondition]: 'not possible right now',
+  [STATUS.FailedPrecondition]: 'notPossibleNow',
   [STATUS.Aborted]: UNEXPECTED,
   [STATUS.OutOfRange]: UNEXPECTED,
-  [STATUS.Unimplemented]: 'not supported by this build',
+  [STATUS.Unimplemented]: 'notSupportedByBuild',
   [STATUS.Internal]: UNEXPECTED,
-  [STATUS.Unavailable]: 'Numen is busy; try again',
+  [STATUS.Unavailable]: 'busy',
   [STATUS.DataLoss]: UNEXPECTED,
   [STATUS.Unauthenticated]: UNEXPECTED,
 }
@@ -111,89 +111,102 @@ export class ReportedError extends Error {
 }
 
 /**
- * The message for a caught error, shown to the user who awaited the result.
+ * The message for a caught error, shown to the user who awaited the result; empty for a call the
+ * caller cancelled.
  */
 export const formatErrorMessage = (error: unknown): string => {
   const reported = isReportedError(error) ? error.message.trim() : ''
   if (reported) return reported
   const { code, rawMessage } = getStatus(error)
+  if (code === STATUS.Canceled) return ''
   const carried = CARRIES.has(code) ? rawMessage.trim() : ''
-  return carried || (TROUBLE[code] ?? UNEXPECTED)
+  return carried || getMessage(TROUBLE[code] ?? UNEXPECTED)
 }
+
+/** The messages that say only that a call failed, and not why. */
+const GENERIC_MESSAGES: readonly MessageKey[] = [
+  'notResponding',
+  'internalError',
+  'requestTimedOut',
+]
+
+/** Whether the message says only that a call failed, and not why. */
+export const isGenericMessage = (message: string): boolean =>
+  GENERIC_MESSAGES.some((key) => getMessage(key) === message)
 
 /**
  * The message for each error code in the schema, by the number the schema gives it. A test of the
  * core client keeps this table complete against the schema.
  */
-const ERROR_CODE_MESSAGES: Readonly<Partial<Record<number, string>>> = {
-  0: 'note unreadable',
-  1: 'note not in the vault',
-  2: 'not a note',
-  3: 'not a text file',
-  4: 'note too large',
-  5: 'text cannot start with frontmatter',
-  6: 'frontmatter unreadable',
-  7: 'a file with this name exists',
-  8: 'invalid note name',
-  9: 'not saved: the note changed on disk',
-  10: 'no vault is open',
-  11: 'the path is outside the vault',
-  12: 'another program holds the file',
-  13: 'the note could not be changed',
-  14: 'the note was not changed',
-  15: 'invalid request argument',
-  16: 'not owned by this caller',
-  17: 'service unavailable',
-  18: 'no window is available',
-  19: 'operation timed out',
-  20: 'operation canceled',
-  21: 'no connection available',
-  22: 'every connection failed',
-  23: 'request stopped by provider',
-  24: 'vault is a copy of another registered vault',
-  25: 'folder overlaps an existing vault',
-  26: 'cannot remove the last vault',
-  27: 'vault is currently open',
-  28: 'no system trash is available',
-  29: 'unsaved changes prevent this action',
-  30: 'license activation limit reached',
-  31: 'license key has expired',
-  32: 'license key is disabled',
-  33: 'license key is for another product',
-  34: 'key store failed',
-  35: 'connection type is unavailable',
-  36: 'no search model is configured',
-  37: 'search index recipe mismatch',
-  38: 'limit exceeded',
-  39: 'the file does not match its recorded hash',
-  40: 'the requested range is outside the file',
-  41: 'This vault is read only',
-  42: 'the file is not on this device yet',
-  43: 'a file with other content is already at this path',
-  44: 'the file has changes that were not part of the request',
-  45: 'the words are not valid recovery words',
-  46: 'the sheets are not valid',
-  47: 'more sheets are needed',
-  48: 'the proof belongs to another account',
-  49: 'this device has no identity',
-  50: 'a link is already in progress',
-  51: 'there is no link in progress',
-  52: 'the last device of the account cannot be revoked',
-  53: 'a device was added while the revoke ran',
-  54: 'this device cannot revoke itself',
-  55: 'this device was revoked',
-  56: 'the account history on the server is older than the kit',
-  57: 'the passphrase does not open the file',
-  58: 'the passphrase is empty',
-  59: 'the text is not the text of a link',
-  60: 'a folder is at this path',
-  61: 'the sealed data cannot be opened',
-  62: 'no restore is pending on this device',
-  63: 'the account chain is not valid',
-  64: 'no revoke of this device is pending',
-  65: 'search answers by these vectors',
+const ERROR_CODE_MESSAGES: Readonly<Partial<Record<number, MessageKey>>> = {
+  0: 'noteUnreadable',
+  1: 'noteNotInVault',
+  2: 'notANote',
+  3: 'notATextFile',
+  4: 'noteTooLarge',
+  5: 'textStartsWithFrontmatter',
+  6: 'frontmatterUnreadable',
+  7: 'fileNameTaken',
+  8: 'invalidNoteName',
+  9: 'noteChangedOnDisk',
+  10: 'noVaultOpen',
+  11: 'pathOutsideVault',
+  12: 'fileHeldByProgram',
+  13: 'noteNotChangeable',
+  14: 'noteNotChanged',
+  15: 'invalidArgument',
+  16: 'notOwned',
+  17: 'serviceUnavailable',
+  18: 'noWindow',
+  19: 'operationTimedOut',
+  20: 'operationCanceled',
+  21: 'noConnection',
+  22: 'everyConnectionFailed',
+  23: 'stoppedByProvider',
+  24: 'vaultCopy',
+  25: 'vaultOverlaps',
+  26: 'lastVault',
+  27: 'vaultOpen',
+  28: 'noTrash',
+  29: 'unsavedChanges',
+  30: 'licenseActivationLimit',
+  31: 'licenseExpired',
+  32: 'licenseDisabled',
+  33: 'licenseOtherProduct',
+  34: 'keyStoreFailed',
+  35: 'connectionTypeUnavailable',
+  36: 'noSearchModel',
+  37: 'searchRecipeMismatch',
+  38: 'limitExceeded',
+  39: 'hashMismatch',
+  40: 'rangeOutsideFile',
+  41: 'vaultReadOnly',
+  42: 'fileNotOnDevice',
+  43: 'pathTaken',
+  44: 'fileHasOtherChanges',
+  45: 'invalidRecoveryWords',
+  46: 'invalidSheets',
+  47: 'moreSheetsNeeded',
+  48: 'proofOfOtherAccount',
+  49: 'noIdentity',
+  50: 'linkInProgress',
+  51: 'noLinkInProgress',
+  52: 'lastDevice',
+  53: 'deviceAddedDuringRevoke',
+  54: 'deviceRevokesItself',
+  55: 'deviceRevoked',
+  56: 'serverHistoryOutdated',
+  57: 'wrongPassphrase',
+  58: 'emptyPassphrase',
+  59: 'invalidLinkText',
+  60: 'folderAtPath',
+  61: 'sealedDataNotOpened',
+  62: 'noPendingRestore',
+  63: 'invalidAccountChain',
+  64: 'noPendingRevoke',
+  65: 'searchVectorsInUse',
 }
 
 /** The message for one error code; empty when there was no error. */
 export const formatErrorCodeMessage = (errorCode: number | undefined): string =>
-  errorCode === undefined ? '' : (ERROR_CODE_MESSAGES[errorCode] ?? UNEXPECTED)
+  errorCode === undefined ? '' : getMessage(ERROR_CODE_MESSAGES[errorCode] ?? UNEXPECTED)

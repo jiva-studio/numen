@@ -55,12 +55,15 @@ func (r *reporter) Err() error {
 	return r.err
 }
 
-func formatTaskFailures(tasks []work.Task) []string {
+func formatTaskFailures(tasks []work.Task, getPlugins func() PluginCommands) []string {
 	var failed []string
 	for _, task := range tasks {
 		if task.Error != "" {
 			owner := cmp.Or(task.PluginName, task.PluginID)
-			failed = append(failed, fmt.Sprintf("%s: %s: %s", owner, task.Title, task.Error))
+			list := getPlugins().List
+			title := getEnglishText(list, task.PluginID, task.Title, task.Params)
+			reason := getEnglishText(list, task.PluginID, task.Error, task.Params)
+			failed = append(failed, fmt.Sprintf("%s: %s: %s", owner, title, reason))
 		}
 	}
 	return failed

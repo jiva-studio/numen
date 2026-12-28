@@ -2,6 +2,7 @@ package unrestored
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -62,7 +63,7 @@ func TestReportUnrestoredFiles_WarnsOfTheFilesRecordedAnHourAgoOrEarlier(t *test
 		Text:   "2 files could not be restored: they were not downloaded on this device and the sync server lost them",
 		Detail: "Books/Guide.pdf, Books/Receipt.pdf", Action: nil,
 	}
-	if got, _ := f.getLostWarning(); got != want {
+	if got, _ := f.getLostWarning(); !reflect.DeepEqual(got, want) {
 		t.Errorf("warning = %+v, want %+v", got, want)
 	}
 	if f.lost.Writes != 0 {
