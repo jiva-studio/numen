@@ -6,9 +6,9 @@ import (
 	"strings"
 )
 
-// ReadLocales returns the content of each file of the locales folder in the files of a plugin, by its language. It is
+// readLocales returns the content of each file of the locales folder in the files of a plugin, by its language. It is
 // empty for a plugin without the folder.
-func ReadLocales(files fs.FS) (map[string]string, error) {
+func readLocales(files fs.FS) (map[string]string, error) {
 	names, err := fs.Glob(files, "locales/*.json")
 	if err != nil {
 		return nil, err

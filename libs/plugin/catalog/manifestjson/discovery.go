@@ -102,7 +102,7 @@ func scanPluginDir(pluginDir string, seenCount map[string]string) (manifest.Disc
 		}
 	}
 
-	locales, err := ReadLocales(os.DirFS(pluginDir))
+	locales, err := readLocales(os.DirFS(pluginDir))
 	if err != nil {
 		return manifest.DiscoveredPlugin{}, fmt.Errorf("read locales of %s: %w", manifestPath, err)
 	}
