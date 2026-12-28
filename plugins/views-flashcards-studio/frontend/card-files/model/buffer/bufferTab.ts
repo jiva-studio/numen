@@ -9,10 +9,21 @@ export interface BufferTab {
   state: State
   error: NoteErrorCode | null
   baseline: NoteBaseline | null
-  keepOverride: boolean
+  /** The person asked to create the removed file again, so the next write creates it. */
+  shouldCreateFile: boolean
+  /** The text of a write that got no answer, so the file may have it. */
+  unansweredText: string | null
+  /** Counts the reads and the writes, so only the answer to the last one replaces the text. */
+  generation: number
 }
 
 export type ReadResult = Awaited<ReturnType<Notes['read']>>
+
+export const isDirty = (tab: BufferTab): boolean =>
+  tab.baseline !== null && (tab.unansweredText !== null || tab.body !== tab.baseline.prose)
+
+/** Whether the tab has text of a removed file, which only the person decides to write. */
+export const isHoldingText = (tab: BufferTab): boolean => tab.state === 'gone' && isDirty(tab)
 
 /** Puts what a read returned into the tab, or the error the read ended with. */
 export function applyRead(tab: BufferTab, res: ReadResult, fallbackPath: string): void {
@@ -25,6 +36,13 @@ export function applyRead(tab: BufferTab, res: ReadResult, fallbackPath: string)
   tab.filePath = res.value.at ?? fallbackPath
   tab.baseline = { prose: res.value.body, stat: res.value.at ?? '' }
   tab.state = 'clean'
+  tab.error = null
+  tab.shouldCreateFile = false
+  tab.unansweredText = null
+}
+
+export function markGone(tab: BufferTab): void {
+  tab.state = 'gone'
   tab.error = null
 }
 

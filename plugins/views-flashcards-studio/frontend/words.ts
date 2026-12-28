@@ -11,12 +11,9 @@ export const WORDS = {
    * is read from. A card model declaring no field is unsound by the format.
    */
   newField: 'Field 1',
-  /** The two messages for a file that changed or was removed, and the two ways out. */
-  stale: 'Saving paused: the file changed on disk.',
+  /** The message for a file that was removed, and the way out. */
   gone: 'Saving paused: the file was removed from the vault. Your text is kept.',
   makeAgain: 'recreate it',
-  keep: 'Keep my version',
-  take: 'Use disk version',
   /** What prevented the whole file from being read, shown above the partial contents. */
   notRead: 'File unreadable.',
   notSaved: 'File not saved.',

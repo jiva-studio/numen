@@ -460,6 +460,40 @@ func TestABaselineOfOtherProseWithTheHashOfTheFileIsNotStale(t *testing.T) {
 	}
 }
 
+func TestGetProseSelectsTheTextThatMakesAnotherVersion(t *testing.T) {
+	for name, c := range map[string]struct {
+		found string
+		want  int
+	}{
+		"another title": {"---\ntitle: B\n---\nold\n", 1},
+		"another tag":   {"---\ntitle: A\ntags: [new]\n---\nold\n", 0},
+	} {
+		f := newFiles(map[string]string{"A.md": c.found})
+		e := editing(f)
+		e.Baseline = &edit.Baseline{Prose: "A", FileStat: domain.FileStat{Path: "A.md", Hash: "seen"}}
+		e.GetProse = func(doc *markdown.Document) string {
+			title, _ := doc.Frontmatter().GetTitle()
+			return title
+		}
+		kept := 0
+		e.KeepOther = func(_ context.Context, content []byte) error {
+			if string(content) != c.found {
+				t.Errorf("%s: the other version is %q, want %q", name, content, c.found)
+			}
+			kept++
+			return nil
+		}
+
+		_, err := e.Apply(t.Context(), getVault(), "A.md", func(doc *markdown.Document) error {
+			return doc.Frontmatter().SetScalar("title", "C")
+		})
+
+		if err != nil || kept != c.want {
+			t.Errorf("%s: %d versions were kept (%v), want %d", name, kept, err, c.want)
+		}
+	}
+}
+
 func TestABaselineOfADeletedNoteIsStale(t *testing.T) {
 	f := newFiles(nil)
 	e := editing(f)

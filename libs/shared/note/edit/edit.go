@@ -78,6 +78,9 @@ type Edit struct {
 	Bound           int
 	Baseline        *Baseline
 	KeepOther       func(ctx context.Context, content []byte) error
+	// GetProse gets the text of a note that is compared with the baseline and with the new version. The default is the
+	// normalized body. Baseline.Prose has the same form.
+	GetProse func(doc *markdown.Document) string
 }
 
 // Apply makes one change to the note at path and puts it back.
@@ -121,7 +124,7 @@ func (e Edit) applyChange(
 	if err != nil {
 		return domain.FileStat{}, fmt.Errorf("%s: %w", path, err)
 	}
-	note.prose = markdown.Normalize(doc.Body())
+	note.prose = e.getProse(doc)
 	if err := rule.checkChange(note); err != nil {
 		return domain.FileStat{}, err
 	}
@@ -130,10 +133,17 @@ func (e Edit) applyChange(
 	if err != nil {
 		return domain.FileStat{}, err
 	}
-	if err := rule.keepVersion(ctx, note, markdown.Normalize(doc.Body())); err != nil {
+	if err := rule.keepVersion(ctx, note, e.getProse(doc)); err != nil {
 		return domain.FileStat{}, err
 	}
 	return write(ctx, files, content)
+}
+
+func (e Edit) getProse(doc *markdown.Document) string {
+	if e.GetProse != nil {
+		return e.GetProse(doc)
+	}
+	return markdown.Normalize(doc.Body())
 }
 
 func (e Edit) changeDocument(path string, doc *markdown.Document, change func(*markdown.Document) error) ([]byte, error) {

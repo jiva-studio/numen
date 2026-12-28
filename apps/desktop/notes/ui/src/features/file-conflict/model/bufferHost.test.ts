@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { nextTick, ref } from 'vue'
-import { UnsavedBuffersError, type FileBuffers } from '@numen/plugin-host'
+import { UnsavedBuffersError } from '@numen/plugin-host'
 import { useOpenNotes, flattenOpenNotes } from '@/entities/note'
 import { answerNotes } from '@/testing/noteCore'
 import { createBufferHost } from './bufferHost'
@@ -11,11 +10,9 @@ const openNotes = (how?: Parameters<typeof useOpenNotes>[1]) =>
 
 const createFlush = () => {
   const remove = vi.fn(() => true)
-  const drop = vi.fn()
   return {
     remove,
-    drop,
-    fileFlush: { addHandler: vi.fn(() => remove), raise: vi.fn(() => drop) },
+    fileFlush: { addHandler: vi.fn(() => remove) },
   }
 }
 
@@ -39,26 +36,6 @@ describe('the files a plugin has open', () => {
     tracked.dispose()
 
     expect(remove).toHaveBeenCalledOnce()
-  })
-
-  it('put a file that moved under a tab to the person before the window is closed', async () => {
-    const { fileFlush, drop } = createFlush()
-    const states = ref<Record<string, string>>({})
-    const staleBuffers = {
-      flush: vi.fn(),
-      getOpenIds: () => Object.keys(states.value),
-      getOpenNote: (id: string) => ({ state: states.value[id] ?? 'clean' }),
-      keep: vi.fn(),
-      take: vi.fn(),
-    } as unknown as FileBuffers
-    const tracked = createBufferHost({ fileFlush }).track(staleBuffers)
-
-    states.value = { tab: 'stale' }
-    await nextTick()
-    expect(fileFlush.raise).toHaveBeenCalledOnce()
-
-    tracked.dispose()
-    expect(drop).toHaveBeenCalledOnce()
   })
 })
 

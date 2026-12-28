@@ -21,6 +21,8 @@ type DeckContents struct {
 	Raw        string
 	CardModels map[string]string
 	FileStat   domain.FileStat
+	// TextHash identifies the text of the deck without the frontmatter that a save of the deck leaves alone.
+	TextHash string
 }
 
 // CardModelContents is the result of reading one card model.
@@ -31,6 +33,8 @@ type CardModelContents struct {
 	Type     domain.NoteType
 	Body     CardModel
 	FileStat domain.FileStat
+	// TextHash identifies the fields and the body of the card model.
+	TextHash string
 }
 
 // DeckWriteResult is the file stat of a written deck, which is what the caller presents at its next

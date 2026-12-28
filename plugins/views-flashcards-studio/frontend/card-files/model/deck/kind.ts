@@ -6,7 +6,6 @@ import type { Component } from 'vue'
 import type { TabKindRegistration } from '@numen/plugin-sdk'
 import { getMarkOf } from '../../../lib/buffer/state'
 import type { Cards } from '../../../types'
-import type { ConflictWords } from '../../../lib/buffer/types'
 import type { DeckTabState } from '../../../lib/tabs'
 
 /** The word deck tabs are filed under. */
@@ -27,7 +26,7 @@ export interface DeckTabsInside {
     open(id: string, path?: string): void
     getPath(id: string): string
     getOpenIds(): readonly string[]
-    findConflict(id: string): ConflictWords | null
+    isHoldingText(id: string): boolean
     flushPending(id: string): Promise<void>
   }
   readonly vaultAnswers: { getTitle(path: string): string }
@@ -81,7 +80,7 @@ export function createDeckKind({
     },
     // The tab state holds no resource beyond the buffer store.
     onDestroy: () => undefined,
-    isAsking: (one) => store.findConflict(one.id) !== null,
+    isAsking: (one) => store.isHoldingText(one.id),
     flushPending: (one) => store.flushPending(one.id),
     createFile: (folder, name) => createDeck(name, folder),
   }

@@ -7,7 +7,7 @@
  */
 // @vitest-environment jsdom
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { StopReason } from '../../../lib/stop'
 import { asFailure, asValue } from '@numen/plugin-sdk'
 import type { Preset } from '../../../lib/presets'
@@ -81,6 +81,7 @@ const mountDeck = async (
   } = {},
   /** The read of the deck, where a test needs one other than the deck above. */
   readDeck?: Cards['readDeck'],
+  writeDeck: Cards['writeDeck'] = async () => asValue({ at: 'written' }),
 ) => {
   const core: Cards = {
     cardModels: async () => ({
@@ -105,7 +106,7 @@ const mountDeck = async (
           },
           at: 'read',
         })),
-    writeDeck: async () => asValue({ at: 'written' }),
+    writeDeck,
     readCardModel: async () => asFailure('notFound' as const),
     writeCardModel: async () => asValue({ at: '' }),
   }
@@ -332,11 +333,29 @@ describe('a gesture in the grid', () => {
   })
 })
 
-describe('the question a file that changed on disk puts', () => {
-  it('is not drawn while the deck is as the file has it', async () => {
+describe('the message about a removed file', () => {
+  it('is not drawn while the file is in the vault', async () => {
     const { window } = await mountDeck()
 
-    expect(window.text()).not.toContain(words.stale)
+    expect(window.text()).not.toContain(words.gone)
+  })
+
+  it('offers to recreate the file, and creates it with the text of the tab', async () => {
+    const seen: (string | null)[] = []
+    const { window, tab } = await mountDeck([], {}, undefined, async (_path, _deck, presented) => {
+      seen.push(presented)
+      if (presented !== null) return asFailure({ code: 'notFound' as const, bound: 0 })
+      return asValue({ at: 'created' })
+    })
+    tab.actions.addSection('Leaves')
+    await vi.waitFor(() => expect(window.text()).toContain(words.gone), { timeout: 5000 })
+
+    const recreate = window.findAll('button').find((one) => one.text() === words.makeAgain)
+    await recreate?.trigger('click')
+    await settle()
+
+    expect(seen).toStrictEqual(['read', null])
+    expect(window.text()).not.toContain(words.gone)
   })
 })
 

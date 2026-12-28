@@ -8,12 +8,13 @@ import type { NoteBaseline } from '../../../lib/buffer/types'
 import { getFailureCode } from '../../../lib/failures'
 import { WORDS as words } from '../../../words'
 import {
+  areCardModelsEqual,
   createVaultTemplates,
   serializeCardModel,
   parseCardModel,
   createBufferCardModel,
 } from '../../lib/card-model/card-model'
-import type { ErrorCode, Cards, DeckProblem } from '../../../types'
+import type { Cards, CardsFailure, DeckProblem } from '../../../types'
 import { NOTHING, type VaultAnswer } from './answer'
 
 /** What the vault answered per file, and the titles of the open files. */
@@ -21,7 +22,7 @@ export function createCardModelState() {
   const fileAnswers = new Map<string, VaultAnswer>()
   const titles = new Map<string, string>()
 
-  const getErrorMessage = (path: string, error: ErrorCode | null): string => {
+  const getErrorMessage = (path: string, error: CardsFailure | null): string => {
     if (error === null) return ''
     const currentAnswer = fileAnswers.get(path) ?? NOTHING
     if (currentAnswer.reading !== null) {
@@ -157,7 +158,7 @@ export function createCardModelWire(
     fileAnswers.set(path, {
       problems: currentAnswer.problems,
       reading: currentAnswer.reading,
-      writing: answer.ok ? null : getFailureCode(answer.error),
+      writing: answer.ok ? null : answer.error,
       at: answer.ok ? answer.value.at : currentAnswer.at,
     })
     if (!answer.ok) return asFailure(answer.error)
@@ -178,6 +179,8 @@ export function createCardModelWire(
   return {
     read: readItem,
     write,
+    isSameText: (one: string, other: string): boolean =>
+      areCardModelsEqual(parseCardModel(one), parseCardModel(other)),
     renameField,
   }
 }

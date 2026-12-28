@@ -58,6 +58,20 @@ export const areDecksEqual = (one: BufferDeck, other: BufferDeck): boolean =>
   JSON.stringify(getWrittenCards(one)) === JSON.stringify(getWrittenCards(other))
 
 /**
+ * Whether the deck read from the file is the deck that was sent to it. The vault gives a card id to
+ * a card sent without one, and finds the card model of every card.
+ */
+export const isDeckWritten = (read: BufferDeck, sent: BufferDeck): boolean =>
+  areDecksEqual(read, {
+    ...sent,
+    cards: sent.cards.map((card, index) => ({
+      ...card,
+      cardId: card.cardId || (read.cards[index]?.cardId ?? ''),
+      cardModelPath: read.cards[index]?.cardModelPath ?? '',
+    })),
+  })
+
+/**
  * The deck on screen under the headings the file now carries.
  */
 export const applyReadHeadings = (screen: BufferDeck, readItem: BufferDeck): BufferDeck => {
