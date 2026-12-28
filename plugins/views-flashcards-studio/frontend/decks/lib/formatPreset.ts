@@ -56,10 +56,8 @@ export const getGoalWords = (settings: Settings, today: string): string => {
   }
 }
 
-/** A day formatted for reading, without the current year. */
 const getDayWords = (day: string): string =>
   new Intl.DateTimeFormat(getLanguage(), { day: 'numeric', month: 'long' }).format(parseDay(day))
 
-/** The day of the week a day falls on, by its name. */
 const getWeekdayWords = (day: string): string =>
   new Intl.DateTimeFormat(getLanguage(), { weekday: 'long' }).format(parseDay(day))
