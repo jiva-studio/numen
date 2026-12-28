@@ -71,7 +71,7 @@ describe('the lines that say what the agent has in hand', () => {
     expect(sendTurn).toHaveBeenCalledExactlyOnceWith({
       id: 'wait',
       voice: 'doing',
-      text: 'Working',
+      text: 'Thinking',
       subject: '',
       state: 'arriving',
     })

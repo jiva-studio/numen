@@ -16,7 +16,7 @@ import {
   formatBuys,
   formatGoalCost,
   formatGoalValue,
-  formatLearning,
+  formatLearnedCounts,
   formatMaterial,
   getMarkName,
 } from '../../lib/formatPreset'
@@ -117,7 +117,7 @@ export function useCurveAnnotations(
   const counts = computed(() => (props.material ? formatMaterial(props.material) : []))
   const learning = computed(() => {
     const point = props.curve.at[props.place]
-    return point ? formatLearning(point.learns, point.learned, props.curve.cards) : []
+    return point ? formatLearnedCounts(point.learns, point.learned, props.curve.cards) : []
   })
 
   const grid = computed(() => props.curve.grid)

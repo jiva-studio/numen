@@ -8,7 +8,6 @@ import type { PresetReadResult } from '../../../lib/presetResults'
 import type { Choice, DeckPreset } from '../../../lib/tabs'
 import { t } from '../../../lib/t'
 
-/** A deck naming no preset, which is scheduled by the defaults. */
 const createDefaultPreset = (errorMessage = ''): DeckPreset => ({
   path: '',
   get name() {

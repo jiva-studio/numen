@@ -5,6 +5,13 @@ import { t } from '../lib/t'
 type Catalogue = Pick<chathistory.ChatHistoryApi, 'listChats' | 'watchChanges'>
 type Order = Pick<chathistory.ChatQuery, 'sort' | 'order'>
 
+const UNAVAILABLE: chathistory.HistoryError = {
+  code: 'unavailable',
+  get message() {
+    return t('chat.unavailable')
+  },
+}
+
 /** The list owns its cursor and subscription for the lifetime of the vault view. */
 export function useChatCatalogue(history: Catalogue) {
   const rows = shallowRef<readonly chathistory.ChatSummary[]>([])
@@ -76,12 +83,7 @@ export function useChatCatalogue(history: Catalogue) {
     if (controller.signal.aborted) return
     watch(controller.signal).catch(() => {
       if (!controller.signal.aborted) {
-        error.value = {
-          code: 'unavailable',
-          get message() {
-            return t('chat.unavailable')
-          },
-        }
+        error.value = UNAVAILABLE
       }
     })
   }

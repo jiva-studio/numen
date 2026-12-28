@@ -12,7 +12,7 @@ import PresetTab from './PresetTab.vue'
 import { NO_CURVE_POINT, type Curve } from '../../lib/presets'
 import { mountPresetTab, point, rows, createTab } from '../fixtures'
 import { t } from '../../lib/t'
-import { formatStopped } from '../lib/formatPreset'
+import { formatStopReason } from '../lib/formatPreset'
 
 describe('a preset that schedules nothing', () => {
   const STOPPING = Object.values(StopReason).filter(
@@ -28,7 +28,7 @@ describe('a preset that schedules nothing', () => {
   }
 
   it('has a sentence of its own for each verdict there is', () => {
-    const transcriptText = STOPPING.map((one) => formatStopped(one))
+    const transcriptText = STOPPING.map((one) => formatStopReason(one))
     expect(transcriptText.filter((one) => one !== '')).toHaveLength(STOPPING.length)
     expect(new Set(transcriptText).size).toBe(STOPPING.length)
   })
@@ -36,7 +36,7 @@ describe('a preset that schedules nothing', () => {
   it('says why, in the words that verdict has', () => {
     for (const why of STOPPING) {
       expect(mountStoppedTab(why).get('[data-preset="stopped"]').text(), `${why}`).toBe(
-        formatStopped(why),
+        formatStopReason(why),
       )
     }
   })

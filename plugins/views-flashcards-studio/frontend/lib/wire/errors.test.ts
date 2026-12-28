@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  findErrorCode,
-  formatErrorCodeMessage,
-  getErrorWords,
-  isStaleAnswer,
-} from './errors'
+import { findErrorCode, formatErrorCodeMessage, getErrorWords, isStaleAnswer } from './errors'
 import { ErrorCode as ProtoErrorCode } from './notes'
 
 describe('errors', () => {

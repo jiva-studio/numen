@@ -11,7 +11,6 @@ export type RecordAction = 'start' | 'pause' | 'resume' | 'stop' | 'reset'
 export function useMediaRecording(getTab: () => RecorderTab | undefined) {
   const status = ref<RecordingStatus>('idle')
   const getErrorMessage = shallowRef(() => '')
-  const errorMessage = computed(() => getErrorMessage.value())
   const isRecording = computed(() => status.value === 'recording')
   const control = createRecordingControl()
   const saver = createRecordingSaver()
@@ -28,8 +27,7 @@ export function useMediaRecording(getTab: () => RecorderTab | undefined) {
     if (!saver.hasAudio() || status.value === 'saving') return
     status.value = 'saving'
     getErrorMessage.value = () => ''
-    const message = await saver.save(() => isClosed)
-    getErrorMessage.value = () => message
+    getErrorMessage.value = await saver.save(() => isClosed)
     status.value = 'stopped'
   }
 
@@ -93,7 +91,7 @@ export function useMediaRecording(getTab: () => RecorderTab | undefined) {
     elapsedMs: control.elapsedMs,
     bars: control.bars,
     recordedAudioUrl: saver.recordedAudioUrl,
-    errorMessage,
+    errorMessage: computed(() => getErrorMessage.value()),
     isRecording,
     onRecordAction,
     save,

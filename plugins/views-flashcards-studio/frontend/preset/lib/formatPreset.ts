@@ -74,7 +74,7 @@ export const formatMaterial = (counts: MaterialCounts) =>
  * today. A pace whose days run out with a card still unlearned states that the
  * learned day is not reached.
  */
-export const formatLearning = (learns: number | undefined, learned: number, cards: number) =>
+export const formatLearnedCounts = (learns: number | undefined, learned: number, cards: number) =>
   getLearningFacts(learns, learned, cards).map(formatLearningFact)
 
 /** A share in hundredths, read out beside the track it is moved along. */
@@ -97,7 +97,7 @@ export const formatKnobValue = (goal: Goal, value: number, day: string): string 
 }
 
 /** Why the preset schedules nothing on the day it was read in. */
-export const formatStopped = (why: StopReason): string => {
+export const formatStopReason = (why: StopReason): string => {
   const reason = formatStopReasonMessage(why)
   return reason ? t('preset.stopped', { reason }) : ''
 }

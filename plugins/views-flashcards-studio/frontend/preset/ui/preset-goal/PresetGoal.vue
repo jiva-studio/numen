@@ -10,7 +10,7 @@ import CurveSlider from '../curve-slider/CurveSlider.vue'
 import { GOALS, type Goal } from '../../../lib/presets'
 import { getIdleReason, getKnobValue } from '../../lib/curve'
 import { t } from '../../../lib/t'
-import { formatKnobValue, formatStopped, getEmptyGoalExplanation } from '../../lib/formatPreset'
+import { formatKnobValue, formatStopReason, getEmptyGoalExplanation } from '../../lib/formatPreset'
 import type { PresetTabState } from '../../model/types'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -41,7 +41,7 @@ const targetValueText = computed(() =>
 )
 
 /** Why the preset schedules nothing, and empty while it schedules something. */
-const stoppedMessage = computed(() => formatStopped(stoppedAt.value))
+const stoppedMessage = computed(() => formatStopReason(stoppedAt.value))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onSelectGoal(one: string) {

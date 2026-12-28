@@ -9,7 +9,6 @@ import AgentTab from './AgentTab.vue'
 import { useConversation } from '../thread'
 import { useAgentConversation } from '../model/useAgentConversation'
 import { createAgentConnections, failWith, say, type TaskScript } from '../fixtures'
-import { t } from '../lib/t'
 
 const NO_AGENT: TaskScript = { end: failWith('noConnection', 'no connection serves acp.task') }
 

@@ -228,7 +228,6 @@ export function createMediaPlayer(create: MediaFactory = createVideoElement): Pl
   const duration = ref(0)
   const isPlaying = ref(false)
   const failure = ref<TextKey | ''>('')
-  const error = computed(() => failure.value && t(failure.value))
 
   let element: HTMLMediaElement | null = null
   /** The hidden holder the element is kept in while no tab shows it, made when first needed. */
@@ -277,7 +276,7 @@ export function createMediaPlayer(create: MediaFactory = createVideoElement): Pl
       position: readonly(position),
       duration: readonly(duration),
       isPlaying: readonly(isPlaying),
-      error,
+      error: computed(() => failure.value && t(failure.value)),
     },
 
     load: (url) => {
