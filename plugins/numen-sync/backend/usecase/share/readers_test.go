@@ -1048,6 +1048,7 @@ func TestRemoveReader_SealsTheNewKeyToEachActiveReaderAndToNoOther(t *testing.T)
 	anna := l.add(t, "Anna")
 	l.add(t, "Bo")
 	cy := l.add(t, "Cy")
+	dee := l.add(t, "Dee")
 	l.remove(t, "Bo")
 
 	if err := NewRemoveReader(env.deps.wire()).Execute(t.Context(), unitShareVault, "Food", anna.fingerprint); err != nil {
@@ -1061,16 +1062,18 @@ func TestRemoveReader_SealsTheNewKeyToEachActiveReaderAndToNoOther(t *testing.T)
 	if entry.Kind != domainshare.LogRemoveReader || entry.Epoch != 2 || !bytes.Equal(entry.SubjectKey, anna.root) {
 		t.Errorf("entry = %+v, want the removal of Anna starting epoch 2", entry)
 	}
-	if len(seals) != 1 || !bytes.Equal(seals[0].ReaderKey, cy.root) {
-		t.Fatalf("seals = %+v, want one seal, for Cy", seals)
+	if len(seals) != 2 || !bytes.Equal(seals[0].ReaderKey, cy.root) || !bytes.Equal(seals[1].ReaderKey, dee.root) {
+		t.Fatalf("seals = %+v, want one seal for Cy and one for Dee", seals)
 	}
 	body := openAppendedOwnerBody(t, env, entry)
 	if len(body.Key) != 32 || body.Reader != nil {
 		t.Fatalf("owner body = %+v, want only the new key", body)
 	}
 	fresh := [32]byte(body.Key)
-	if got := l.openSeal(t, cy, 2, seals[0].Sealed); got != fresh {
-		t.Errorf("the seal of Cy opens to %x, want the new key %x", got, fresh)
+	for i, reader := range []logReader{cy, dee} {
+		if got := l.openSeal(t, reader, 2, seals[i].Sealed); got != fresh {
+			t.Errorf("seal %d opens to %x, want the new key %x", i, got, fresh)
+		}
 	}
 	if commitment := domainshare.GetKeyCommitment(fresh, l.shareID, 2); !bytes.Equal(entry.KeyCommitment, commitment[:]) {
 		t.Errorf("key commitment = %x, want the commitment of the new key", entry.KeyCommitment)

@@ -179,6 +179,9 @@ func TestRewrap_SealsTheFilesOfTheFolderWithTheKeyOfTheShare(t *testing.T) {
 	if !bytes.Equal(got.FileID, want.Revision.FileID) || got.FileVersion != 4 || !bytes.Equal(got.ParentID, want.ID) || !bytes.Equal(got.ShareRootID, h.root.ID) {
 		t.Errorf("revision = %+v, want version 4 of the file in the share, after %x", got, want.ID)
 	}
+	if !bytes.Equal(got.BlobID, want.Revision.BlobID) || !bytes.Equal(got.BlobHash, want.Revision.BlobHash) || got.BlobSize != want.Revision.BlobSize {
+		t.Errorf("blob = %q, hash %q, %d bytes, want the blob of the vault revision", got.BlobID, got.BlobHash, got.BlobSize)
+	}
 	if !h.format.VerifySignature(h.device, got.Signature, h.format.GetRevisionMessage(got)) {
 		t.Error("the revision is not signed by this device")
 	}

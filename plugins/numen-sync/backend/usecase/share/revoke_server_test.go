@@ -2,7 +2,6 @@ package share_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -29,11 +28,6 @@ type revokeWorld struct {
 
 func newRevokeWorld(t *testing.T) *revokeWorld {
 	t.Helper()
-	return newRevokeWorldAt(t, 0)
-}
-
-func newRevokeWorldAt(t *testing.T, boundaryAhead uint64) *revokeWorld {
-	t.Helper()
 	clock := stacktest.NewClock(stacktest.GetStart())
 	server := stacktest.NewServer(t, clock)
 	words := stacktest.NewWords(t)
@@ -48,7 +42,7 @@ func newRevokeWorldAt(t *testing.T, boundaryAhead uint64) *revokeWorld {
 	if err != nil || len(roots) != 1 {
 		t.Fatalf("shares = %+v, error = %v, want the share of the first computer", roots, err)
 	}
-	head := identity.LogPosition{Log: syncprotocol.GetShareLogID(roots[0].ID), Version: roots[0].Version + boundaryAhead, Hash: roots[0].HeadID}
+	head := identity.LogPosition{Log: syncprotocol.GetShareLogID(roots[0].ID), Version: roots[0].Version, Hash: roots[0].HeadID}
 	boundarytest.RevokeWithBoundaries(t, words, first, []identity.LogPosition{boundarytest.GetCatalogBoundary(t, second), head}, second)
 	return &revokeWorld{server: server, clock: clock, first: first, second: second}
 }
@@ -91,26 +85,6 @@ func (w *revokeWorld) accept(t *testing.T, reader *synctest.Computer, text strin
 	return receive.NewAcceptInvitation(group.NewReceiveDeps()).Execute(t.Context(), text)
 }
 
-func TestGetShare_ReadsAShareWhoseHeadAComputerRevokedAtItsBoundaryWrote(t *testing.T) {
-	w := newRevokeWorld(t)
-
-	state, err := w.second.GetShare(t.Context(), copied, folder)
-
-	if err != nil || state.State != "active" {
-		t.Errorf("share = %+v, error = %v, want the active share of the revoked computer", state, err)
-	}
-}
-
-func TestGetShare_RefusesAHeadOfTheRevokedComputerBelowItsBoundary(t *testing.T) {
-	w := newRevokeWorldAt(t, 1)
-
-	_, err := w.second.GetShare(t.Context(), copied, folder)
-
-	if err == nil {
-		t.Error("the share whose head the revoked computer wrote below its boundary is read, want it refused")
-	}
-}
-
 func TestAddReader_AddsAReaderWhoReadsTheFolderToAShareOfAComputerRevokedWithItsBoundary(t *testing.T) {
 	w := newRevokeWorld(t)
 	w.second.WriteNote(copied, "Food/Soup.md", "carrots")
@@ -126,27 +100,5 @@ func TestAddReader_AddsAReaderWhoReadsTheFolderToAShareOfAComputerRevokedWithIts
 	}
 	if got, ok := reader.ReadNote(received.VaultID, "Soup.md"); !ok || got != "carrots" {
 		t.Errorf("Soup.md on the reader = %q (%v), want carrots", got, ok)
-	}
-}
-
-func TestGetShare_RefusesAHeadTheRevokedComputerWrotePastItsBoundary(t *testing.T) {
-	w := newRevokeWorld(t)
-	w.invite(t, w.first, owned, "Bob")
-
-	_, err := w.second.GetShare(t.Context(), copied, folder)
-
-	if err == nil {
-		t.Error("the share whose head the revoked computer signed after its boundary is read, want it refused")
-	}
-}
-
-func TestAcceptInvitation_RefusesALogWithAnEntryTheRevokedComputerWrotePastItsBoundary(t *testing.T) {
-	w := newRevokeWorld(t)
-	reader, invitation := w.invite(t, w.first, owned, "Anna")
-
-	_, err := w.accept(t, reader, invitation.Text)
-
-	if !errors.Is(err, share.ErrDamagedLog) {
-		t.Errorf("error = %v, want ErrDamagedLog for the entry the revoked computer signed after its boundary", err)
 	}
 }

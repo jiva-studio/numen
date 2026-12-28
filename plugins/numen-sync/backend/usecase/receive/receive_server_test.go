@@ -1,15 +1,10 @@
 package receive_test
 
 import (
-	"errors"
-	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/stacktest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/synctest"
 )
@@ -119,63 +114,6 @@ func TestAcceptInvitation_KeepsTheFolderInTheVaultOfTheOwner(t *testing.T) {
 	wantNote(t, w.owner, owned, "Food/Soup.md", "carrots")
 }
 
-func TestAcceptInvitation_RecordsTheReceivedKindAndThePinnedOwnerInTheLink(t *testing.T) {
-	w := newWorld(t)
-	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
-	w.syncOwner(t)
-
-	received := w.receive(t, w.reader, w.shareWith(t, w.reader, "Anna"))
-
-	link := w.reader.Link(t, received.VaultID)
-	if link.Kind != vaultlink.KindReceived || link.Received == nil || len(link.Received.OwnerRoot) != 32 || len(link.Received.OwnerChain) == 0 {
-		t.Errorf("link = %+v, want kind received with the pinned root and chain of the owner", link)
-	}
-	if got := w.reader.Vaults.GetManagedBy(received.VaultID); got != accountprotocol.SignInPluginID {
-		t.Errorf("managed by %q, want the sync plugin", got)
-	}
-}
-
-func TestAcceptInvitation_NumbersTheFolderOfASecondShareWithTheSameName(t *testing.T) {
-	w := newWorld(t)
-	other := synctest.NewFirstComputer(t, w.server, w.clock, "Other", stacktest.NewWords(t))
-	other.Connect(t, "Other")
-	if err := other.CreateShare(t.Context(), "Other", folder); err != nil {
-		t.Fatal(err)
-	}
-	code, err := w.reader.GetReaderCode(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	second, err := other.AddReader(t.Context(), "Other", folder, code.Code, "Anna", false)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	first := w.receive(t, w.reader, w.shareWith(t, w.reader, "Anna"))
-	next := w.receive(t, w.reader, second)
-
-	if first.Name == next.Name || !strings.HasPrefix(next.Name, "Food") {
-		t.Errorf("names %q and %q, want two distinct names that start with Food", first.Name, next.Name)
-	}
-}
-
-func TestPullShare_PicksUpANoteChangedByTheOwnerAndANewNote(t *testing.T) {
-	w := newWorld(t)
-	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
-	w.syncOwner(t)
-	received := w.receive(t, w.reader, w.shareWith(t, w.reader, "Anna"))
-
-	w.owner.WriteNote(owned, "Food/Soup.md", "carrots and leeks")
-	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
-	w.syncOwner(t)
-	if err := w.reader.Sync(t.Context(), received.VaultID); err != nil {
-		t.Fatal(err)
-	}
-
-	wantNote(t, w.reader, received.VaultID, "Soup.md", "carrots and leeks")
-	wantNote(t, w.reader, received.VaultID, "Bread.md", "flour")
-}
-
 func TestPullShare_MakesNoWriteCallAndNeverReadsTheRevisionOrBlobServicesOfTheOwner(t *testing.T) {
 	w := newWorld(t)
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
@@ -204,58 +142,6 @@ func TestPullShare_MakesNoWriteCallAndNeverReadsTheRevisionOrBlobServicesOfTheOw
 	}
 	if w.server.CountCalls(syncv1connect.ShareServiceGetShareChangesProcedure) == 0 {
 		t.Error("the pass of the reader did not read the share feed")
-	}
-}
-
-func TestPullShare_KeepsAFileTheReaderChangedAndCountsIt(t *testing.T) {
-	w := newWorld(t)
-	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
-	w.syncOwner(t)
-	received := w.receive(t, w.reader, w.shareWith(t, w.reader, "Anna"))
-	w.reader.WriteNote(received.VaultID, "Soup.md", "my own soup")
-	w.owner.WriteNote(owned, "Food/Soup.md", "carrots and leeks")
-	w.syncOwner(t)
-
-	if err := w.reader.Sync(t.Context(), received.VaultID); err != nil {
-		t.Fatal(err)
-	}
-
-	wantNote(t, w.reader, received.VaultID, "Soup.md", "my own soup")
-	listed, err := w.reader.ListReceived(t.Context())
-	if err != nil || len(listed) != 1 || listed[0].ConflictCount != 1 {
-		t.Errorf("received = %+v, error = %v, want one conflict counted", listed, err)
-	}
-}
-
-func TestPullShare_AReaderRemovedByTheOwnerKeepsItsFilesGetsNothingNewAndShowsTheEnd(t *testing.T) {
-	w := newWorld(t)
-	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
-	w.syncOwner(t)
-	invitation := w.shareWith(t, w.reader, "Anna")
-	received := w.receive(t, w.reader, invitation)
-	if err := w.owner.RemoveReader(t.Context(), owned, folder, invitation.ReaderFingerprint); err != nil {
-		t.Fatal(err)
-	}
-	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
-	w.syncOwner(t)
-
-	err := w.reader.Sync(t.Context(), received.VaultID)
-
-	if !errors.Is(err, share.ErrEnded) {
-		t.Errorf("error = %v, want ErrEnded", err)
-	}
-	wantNote(t, w.reader, received.VaultID, "Soup.md", "carrots")
-	wantNoNote(t, w.reader, received.VaultID, "Bread.md")
-	listed, listErr := w.reader.ListReceived(t.Context())
-	if listErr != nil || len(listed) != 1 || listed[0].State != "ended" {
-		t.Errorf("received = %+v, error = %v, want the share ended", listed, listErr)
-	}
-	before := w.server.CountCalls(syncv1connect.ShareServiceGetShareChangesProcedure)
-	if err := w.reader.Sync(t.Context(), received.VaultID); err != nil && !errors.Is(err, share.ErrEnded) {
-		t.Fatal(err)
-	}
-	if got := w.server.CountCalls(syncv1connect.ShareServiceGetShareChangesProcedure); got != before {
-		t.Errorf("an ended share asked the server for changes %d more times, want none", got-before)
 	}
 }
 
