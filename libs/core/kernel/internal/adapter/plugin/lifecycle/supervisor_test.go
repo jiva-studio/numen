@@ -474,15 +474,15 @@ func TestAcquireAndReleaseDoNothingWithoutARunningProcess(t *testing.T) {
 	}
 }
 
-func TestAFailureIsDescribedInWordsAPersonReads(t *testing.T) {
+func TestAFailureIsDescribedByTheSentenceOfItsCause(t *testing.T) {
 	cases := []struct {
 		name  string
 		cause error
 		want  string
 	}{
-		{"an unsupported protocol", manifest.ErrUnsupportedProtocol, "Unsupported plugin protocol. Update the plugin or Numen"},
-		{"a handshake that never came", transport.ErrHandshakeTimeout, "Timed out while starting"},
-		{"anything else", errors.New("exec format error"), "Failed to start"},
+		{"an unsupported protocol", manifest.ErrUnsupportedProtocol, "health.protocolUnsupported"},
+		{"a handshake that never came", transport.ErrHandshakeTimeout, "health.startTimedOut"},
+		{"anything else", errors.New("exec format error"), "health.startFailed"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -47,7 +47,6 @@ export { browserKeyboard, type Keyboard } from './shared/api/keyboard'
 
 export {
   FloatingBar,
-  MESSAGE_FIELD_WORDS,
   MessageField,
   SearchField,
   ViewCapsule,

@@ -74,6 +74,15 @@ type Match struct {
 	Score   float64
 }
 
+// SilentError is a read of the description of a source that its plugin did not answer in time.
+type SilentError struct {
+	PluginID string
+}
+
+func (e *SilentError) Error() string {
+	return "the search source " + e.PluginID + " did not answer"
+}
+
 // PauseError is a refusal of a source to index until a time, as when a limit of the source is used up. The
 // source is not asked to index again before Until.
 type PauseError struct {

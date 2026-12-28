@@ -1759,6 +1759,7 @@
       "paths": [
         "**/locales/*.json",
         "libs/core/client/src/manifestTextKeys.ts",
+        "libs/core/kernel/adapter/settings/app.json",
         "plugins/*/manifest.json"
       ],
       "tags": [

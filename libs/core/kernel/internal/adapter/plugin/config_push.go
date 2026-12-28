@@ -188,7 +188,7 @@ func (c *ConfigPush) configureActivated(ctx context.Context, pluginID string) er
 }
 
 // RecordConfigureAnswer lists the refusal of a Configure call as the configure item of the plugin, with
-// the message of the plugin as its text, and takes the item out once a call is answered without one.
+// the text of the refusal as its text, and takes the item out once a call is answered without one.
 func (c *ConfigPush) RecordConfigureAnswer(pluginID string, refused *delivery.RefusedError) {
 	if refused == nil {
 		c.health.Remove(pluginID, plugindomain.HealthKeyConfigure)
@@ -201,6 +201,7 @@ func (c *ConfigPush) RecordConfigureAnswer(pluginID string, refused *delivery.Re
 		Severity: plugindomain.HealthError,
 		Text:     text,
 		Detail:   detail,
+		Params:   refused.Params,
 		Action: &plugindomain.HealthAction{
 			Command: plugindomain.AppCommandOpenSettings,
 			Values:  map[string]string{plugindomain.OpenSettingsPlugin: pluginID},

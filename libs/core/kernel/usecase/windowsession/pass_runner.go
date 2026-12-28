@@ -88,7 +88,7 @@ func (r *PassRunner) startIndexing(
 ) (StartedPasses, func()) {
 	// The task is reported before the goroutine starts, so a window opened on a new
 	// vault shows the walk from the start.
-	r.diag.tasks.AddTask(work.Task{ID: work.WalkingNotes, Title: "Indexing the vault"})
+	r.diag.tasks.AddTask(work.Task{ID: work.WalkingNotes, Title: "task.indexVault"})
 
 	var running sync.WaitGroup
 

@@ -3,6 +3,7 @@ package vault
 import (
 	"fmt"
 	"path"
+	"strconv"
 	"strings"
 )
 
@@ -45,18 +46,16 @@ func (r ImportResult) ListDirectChildren(into string) []string {
 	return children
 }
 
-// DescribeFailures returns one line naming the first files that stayed outside
-// and counting the rest; it is empty when nothing failed.
-func (r ImportResult) DescribeFailures() string {
-	if len(r.Errors) == 0 {
-		return ""
-	}
+// DescribeFailures returns one line naming the first files that stayed outside, empty when nothing
+// failed. Where more failed it is the key of a sentence, whose params are that line and the count of the rest.
+func (r ImportResult) DescribeFailures() (text string, params map[string]string) {
 	messages := make([]string, 0, namedInAFailureText)
 	for _, one := range r.Errors[:min(len(r.Errors), namedInAFailureText)] {
 		messages = append(messages, fmt.Sprintf("%s: %v", one.Name, one.Why))
 	}
+	failures := strings.Join(messages, "; ")
 	if rest := len(r.Errors) - len(messages); rest > 0 {
-		messages = append(messages, fmt.Sprintf("and %d more", rest))
+		return "task.importFiles.moreFailed", map[string]string{"failures": failures, "count": strconv.Itoa(rest)}
 	}
-	return strings.Join(messages, "; ")
+	return failures, nil
 }

@@ -5,11 +5,17 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/locales"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 )
 
 func setAside(id, name string, reason connection.FailureReason) connection.SetAside {
 	return connection.SetAside{ConnectionID: id, ConnectionName: name, Reason: reason, NextName: "Ollama"}
+}
+
+func getNotice(tasks *run.Tasks) string {
+	notice := tasks.List()[0]
+	return locales.GetEnglishText(notice.About, notice.Params)
 }
 
 func TestAConnectionSetAsideIsAKindOfNoticeInTheListOfTasks(t *testing.T) {
@@ -22,7 +28,7 @@ func TestAConnectionSetAsideIsAKindOfNoticeInTheListOfTasks(t *testing.T) {
 	if len(list) != 1 || list[0].Kind != work.KindNotice || list[0].Error != "" {
 		t.Fatalf("tasks = %+v, want one notice that is not a failure", list)
 	}
-	if list[0].Title != "Another connection answered" {
+	if list[0].Title != "task.connectionAnswered" {
 		t.Errorf("Title = %q", list[0].Title)
 	}
 }
@@ -39,7 +45,7 @@ func TestTheNoticeNamesBothConnectionsInOneSentencePerReason(t *testing.T) {
 
 		run.NewConnectionNoticeTasks(tasks).Execute(setAside("c0000001", "OpenRouter", reason))
 
-		if got := tasks.List()[0].About; got != want {
+		if got := getNotice(tasks); got != want {
 			t.Errorf("%v: About = %q, want %q", reason, got, want)
 		}
 	}
@@ -64,7 +70,7 @@ func TestASetAsideForAReasonOfNoSentenceIsNamedNotAvailable(t *testing.T) {
 
 	run.NewConnectionNoticeTasks(tasks).Execute(setAside("c0000001", "OpenRouter", connection.FailureReason(99)))
 
-	if got, want := tasks.List()[0].About, "OpenRouter is not available, so Ollama answered."; got != want {
+	if got, want := getNotice(tasks), "OpenRouter is not available, so Ollama answered."; got != want {
 		t.Errorf("About = %q, want %q", got, want)
 	}
 }

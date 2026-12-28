@@ -51,7 +51,7 @@ func (u ImportFiles) Execute(ctx context.Context, v domain.Vault, into string, p
 	}
 	defer u.gate.FinishWrite()
 
-	task := work.Task{ID: importingFiles + " " + into, Title: "Import files", About: into}
+	task := work.Task{ID: importingFiles + " " + into, Title: "task.importFiles", About: into}
 	u.tasks.AddTask(task)
 
 	imported, err := u.imports.Execute(ctx, v, into, paths)
@@ -63,8 +63,8 @@ func (u ImportFiles) Execute(ctx context.Context, v domain.Vault, into string, p
 		u.tasks.AddTask(task)
 		return
 	}
-	if failureText := imported.DescribeFailures(); failureText != "" {
-		task.Error = failureText
+	if text, params := imported.DescribeFailures(); text != "" {
+		task.Error, task.Params = text, params
 		u.tasks.AddTask(task)
 		return
 	}

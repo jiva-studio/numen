@@ -84,6 +84,6 @@ func (e IndexEvents) ReportTexts(v domain.Vault, res vaultreading.IndexResult) {
 
 func (e IndexEvents) say(format string, a ...any) {
 	if _, err := fmt.Fprintf(e.out, format, a...); err != nil {
-		e.tasks.AddTask(work.Task{ID: writingDiagnostics, Title: "Writing diagnostics", Error: err.Error()})
+		e.tasks.AddTask(work.Task{ID: writingDiagnostics, Title: "task.writeDiagnostics", Error: err.Error()})
 	}
 }

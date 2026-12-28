@@ -1,7 +1,9 @@
 /** The settings of the plugins against the settings calls of the core, whose answers carry the version of their state. */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { createSettingsRpc } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
+import { getPluginText } from '@numen/plugin-host'
+import { setLanguage } from '@numen/ui'
 import { createPluginSettingsApi } from './pluginSettings'
 
 const SYNC = 'org.example.sync'
@@ -54,7 +56,17 @@ function createSettingsCore() {
   })
 }
 
+afterEach(() => setLanguage('en'))
+
 describe('createPluginSettingsApi', () => {
+  it('gives a failure the core reports for a plugin in the current language', async () => {
+    const core = createSettingsCore()
+    await core.api.read()
+    setLanguage('ru')
+
+    expect(getPluginText(SYNC, 'health.startFailed', {})).toBe('Не удалось запустить')
+  })
+
   it('reads the settings again when the answer is older than a write that finished meanwhile', async () => {
     const core = createSettingsCore()
     core.hold()

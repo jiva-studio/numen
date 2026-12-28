@@ -21,6 +21,7 @@ import type {
   PluginContribution,
   PluginContributionKind,
   PluginInfo,
+  PluginSettingGroupInfo,
   PluginSettingInfo,
   PluginSettingOption,
 } from '../lib/configuration'
@@ -91,6 +92,28 @@ function translatePlugin(plugin: PluginInfo): PluginInfo {
     }),
   }
 }
+
+const getCoreText: GetText = (key, english) => getManifestText('', key, english)
+
+/** Reads give the translated texts; a write replaces the settings as the core declares them. */
+export const createAppAccessor = (declared: ShallowRef<readonly PluginSettingInfo[]>) => ({
+  get: (): readonly PluginSettingInfo[] =>
+    declared.value.map((one) => translateSetting(one, getCoreText)),
+  set: (settings: readonly PluginSettingInfo[]): void => {
+    declared.value = settings
+  },
+})
+
+/** Reads give the translated titles; a write replaces the groups as the core declares them. */
+export const createAppGroupsAccessor = (
+  declared: ShallowRef<readonly PluginSettingGroupInfo[]>,
+) => ({
+  get: (): readonly PluginSettingGroupInfo[] =>
+    translateTitles(declared.value, getSettingGroupTitleKey, getCoreText),
+  set: (groups: readonly PluginSettingGroupInfo[]): void => {
+    declared.value = groups
+  },
+})
 
 /** Reads give the translated texts; a write replaces the plugins as the core declares them. */
 export const createPluginsAccessor = (declared: ShallowRef<readonly PluginInfo[]>) => ({

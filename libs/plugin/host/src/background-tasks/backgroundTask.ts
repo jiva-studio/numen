@@ -52,7 +52,7 @@ export function createBackgroundTask(task: WorkTask, isCancelling: boolean): Bac
   return {
     id: task.id,
     label: getPluginText(pluginId, task.label, task.params),
-    about: task.about,
+    about: getPluginText(pluginId, task.about, task.params),
     state: getState(task, isCancelling),
     progress: {
       completedCount: hasTotal ? task.progress.completedCount : 0,

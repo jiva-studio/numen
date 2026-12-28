@@ -1,4 +1,5 @@
 /** The rows of a step that asks for several items, as the palette draws them. */
+import { t } from '@/shared/model/t'
 import type { PaletteGroup, PaletteItem, PaletteItemState } from './item'
 
 export interface PaletteMultiItem {
@@ -23,9 +24,6 @@ export interface PaletteMultiProps {
 
 /** The id of the row that creates an item. */
 export const CREATE_ID = '\u0000create'
-
-const TOGGLE = { id: 'toggle', text: 'Toggle' }
-const CREATE = { id: 'create', text: 'Create' }
 
 const isOn = (item: PaletteMultiItem): boolean => item.state === 'set' || item.state === 'mixed'
 
@@ -56,7 +54,7 @@ const toRow = (item: PaletteMultiItem): PaletteItem => ({
   title: item.title,
   state: item.state,
   ...(item.color === undefined ? {} : { color: item.color }),
-  actions: [TOGGLE],
+  actions: [{ id: 'toggle', text: t('palette.toggle') }],
 })
 
 /**
@@ -77,7 +75,7 @@ export const getMultiGroup = (
     id: CREATE_ID,
     title: text === '' ? '' : multi.getCreateTitle(text),
     ...(color === undefined ? {} : { color }),
-    actions: [CREATE],
+    actions: [{ id: 'create', text: t('palette.create') }],
   }
   return {
     id: 'multi',

@@ -47,4 +47,16 @@ describe("the texts of a locales folder", () => {
   it("fails a language without the key of a text of the manifest", () => {
     assert.deepEqual(getFaultyFiles({ [MANIFEST]: GARDEN, [EN]: {}, [RU]: WATER }), [RU]);
   });
+
+  it("judges the manifest keys of the core against its settings", () => {
+    const settings = "libs/core/kernel/adapter/settings/app.json";
+    const english = "libs/core/kernel/internal/adapterlib/locales/en.json";
+    const russian = "libs/core/kernel/internal/adapterlib/locales/ru.json";
+    const declared = { settings: [{ key: "editor.softWrap", title: "Soft wrap" }] };
+    const known = { "manifest.settings.editor.softWrap.title": "Переносить строки" };
+    const unknown = { "manifest.settings.editor.hardWrap.title": "Разбивать строки" };
+
+    assert.deepEqual(getFaultyFiles({ [settings]: declared, [english]: {}, [russian]: known }), []);
+    assert.deepEqual(getFaultyFiles({ [settings]: declared, [english]: {}, [russian]: { ...known, ...unknown } }), [russian]);
+  });
 });

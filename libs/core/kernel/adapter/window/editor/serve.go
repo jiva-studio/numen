@@ -203,7 +203,7 @@ func (o *Installation) Report(messages []string) {
 	for item, one := range messages {
 		o.pages.window.Window.AddTask(work.Task{
 			ID:    fmt.Sprintf("%s %d", readingTheSettings, item),
-			Title: "Read settings",
+			Title: "task.readSettings",
 			About: one,
 			Kind:  work.KindNotice,
 		})

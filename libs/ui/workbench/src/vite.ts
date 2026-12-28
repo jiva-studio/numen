@@ -16,6 +16,7 @@ const CSS_OPTIONS = { lightningcss: THEME_SWITCHING_OPTIONS }
 /** The packages every window imports, by their path from the window's folder. */
 const WINDOW_PACKAGES = {
   '@numen/core-client': '../../../../libs/core/client/src/index.ts',
+  '@numen/core-locales': '../../../../libs/core/kernel/internal/adapterlib/locales',
   '@numen/plugin-host': '../../../../libs/plugin/host/src/index.ts',
   '@numen/ui/styles.css': '../../../../libs/ui/components/dist/numen-ui.css',
   '@numen/ui': '../../../../libs/ui/components/dist/index.js',

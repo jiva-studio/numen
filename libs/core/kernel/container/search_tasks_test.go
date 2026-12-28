@@ -103,12 +103,12 @@ func TestAFailingSearchSourceIsASearchByWordsOnly(t *testing.T) {
 	failing := newOrchardSource(func(context.Context) ([][]float32, error) {
 		return nil, errors.New("dial tcp: network is unreachable")
 	})
-	if titles := searchFromPlugin(t, failing); !slices.Equal(titles, []string{"Search by words only"}) {
+	if titles := searchFromPlugin(t, failing); !slices.Equal(titles, []string{"task.wordsOnly"}) {
 		t.Fatalf("a failing source added the tasks %q, want only the search by words", titles)
 	}
 }
 
-// A similarity floor stored in an index that cannot be read is the task "Read search floor".
+// A similarity floor stored in an index that cannot be read is reported as a task.
 func TestAFloorThatCannotBeReadIsReported(t *testing.T) {
 	t.Parallel()
 	cfg, vault := makeScannedVault(t)
@@ -128,7 +128,7 @@ func TestAFloorThatCannotBeReadIsReported(t *testing.T) {
 	if _, err := searching.GetSearchFloor(t.Context(), vault, source.Describe().Recipe()); err != nil {
 		t.Fatal(err)
 	}
-	if titles := tasks.getTitles(); !slices.Equal(titles, []string{"Read search floor"}) {
+	if titles := tasks.getTitles(); !slices.Equal(titles, []string{"task.readSearchFloor"}) {
 		t.Fatalf("an unreadable floor added the tasks %q", titles)
 	}
 }

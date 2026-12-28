@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createManualTimer } from '@/shared/fixtures/timer'
+import { BAR_WORDS } from '../../fixtures/words'
 import DictationPreview from './DictationPreview.vue'
 import DictationWaves from './DictationWaves.vue'
 import MessageField from './MessageField.vue'
@@ -15,6 +16,7 @@ const createMessageField = (props: Record<string, unknown> = {}) => {
   const field = mount(MessageField, {
     props: {
       dictation: IDLE,
+      words: BAR_WORDS.message,
       onRecord,
       'onUpdate:open': (open: boolean) => field.setProps({ open }),
       'onUpdate:modelValue': (modelValue: string) => field.setProps({ modelValue }),
@@ -45,7 +47,7 @@ afterEach(() => {
 describe('the agent button at rest', () => {
   it('asks for a message and keeps the field out of reach', () => {
     const { field, agent } = createMessageField()
-    expect(agent().attributes('aria-label')).toBe('Write a message')
+    expect(agent().attributes('aria-label')).toBe('Ask')
     expect(field.get('.message-field__box').attributes('inert')).toBeDefined()
   })
 
@@ -134,7 +136,7 @@ describe('a dictation', () => {
   it('is announced to a screen reader, and shown by waves in place of the placeholder', async () => {
     const { field } = createMessageField({ open: true })
     const isTold = () => field.get('[role="status"]').text()
-    expect(field.get('textarea').attributes('placeholder')).toBe('Message')
+    expect(field.get('textarea').attributes('placeholder')).toBe('Ask anything')
     expect(isTold()).toBe('')
     expect(field.findComponent(DictationWaves).exists()).toBe(false)
 
@@ -197,7 +199,7 @@ describe('a dictation', () => {
         .field.findAll('button')
         .map((button) => button.attributes('aria-label'))
     expect(getLabels({ open: true })).toEqual(['Start dictation'])
-    expect(getLabels({ open: false, modelValue: 'peas' })).toEqual(['Write a message'])
+    expect(getLabels({ open: false, modelValue: 'peas' })).toEqual(['Ask'])
   })
 
   it('shows why it ended and can be started again', async () => {
@@ -239,7 +241,7 @@ describe('a finger that holds a button', () => {
 
   it('opens the field from the chat button without the focus and dictates while it is down', async () => {
     const { field, hear, holdDown, onRecord } = createHeldField()
-    const button = await holdDown('Write a message')
+    const button = await holdDown('Ask')
     expect(field.emitted('update:open')).toEqual([[true]])
     expect(document.activeElement).not.toBe(field.get('textarea').element)
     expect(button.getAttribute('aria-label')).toBe('Stop dictation')

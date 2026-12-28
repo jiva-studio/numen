@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	taskTitle     = "Search"
+	taskTitle     = "task.search"
 	taskAboutSize = 80
 )
 

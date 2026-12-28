@@ -1,0 +1,10 @@
+{
+  "palette.actions": "Actions",
+  "palette.create": "Create",
+  "palette.name": "Palette",
+  "palette.noActions": "No actions found",
+  "palette.search": "Search",
+  "palette.searchActions": "Search actions",
+  "palette.toggle": "Toggle",
+  "workspace.closeTab": "Close {title}"
+}

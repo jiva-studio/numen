@@ -234,7 +234,7 @@ func (w readingParts) ReadWholeVault(
 	return indexing.NewReadWholeVault(w.scan(db, rebuild), texts, embed.EmbedWithProgress), nil
 }
 
-func openThemes(registryPath string, say func(string)) (*theme.Service, error) {
+func openThemes(registryPath string, warn func(text string, params map[string]string)) (*theme.Service, error) {
 	folder := filepath.Dir(registryPath)
 	hub := vaultwatch.NewHub()
 	files, err := themefiles.OpenAt(filepath.Join(folder, "themes"), hub.GetShared())
@@ -289,7 +289,7 @@ func openThemes(registryPath string, say func(string)) (*theme.Service, error) {
 
 	readAppearance := appearanceReaderFunc(settingsusecase.NewReadAppearance(readUnchecked).Execute)
 	writeAppearance := appearanceWriterFunc(settingsusecase.NewWriteAppearance(settingsadapter.JSONCodec{}, write).Execute)
-	warnings := themeWarningsFunc(say)
+	warnings := themeWarningsFunc(warn)
 	scales := themeusecase.NewScales(0, 0)
 	interfaceBounds, textBounds := settingsadapter.NewAppDeclaration().GetInterfaceScaleBounds(), settingsadapter.NewAppDeclaration().GetTextScaleBounds()
 	return theme.NewService(
@@ -312,10 +312,10 @@ func (w appearanceWriterFunc) WriteAppearance(selected themedomain.Appearance) e
 	return w(selected)
 }
 
-type themeWarningsFunc func(string)
+type themeWarningsFunc func(text string, params map[string]string)
 
-func (w themeWarningsFunc) WarnTheme(text string) {
+func (w themeWarningsFunc) WarnTheme(text string, params map[string]string) {
 	if w != nil {
-		w(text)
+		w(text, params)
 	}
 }

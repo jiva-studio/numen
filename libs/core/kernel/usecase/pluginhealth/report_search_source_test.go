@@ -5,7 +5,9 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	pluginadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/locales"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 )
 
@@ -20,6 +22,13 @@ func TestAFailedReadOfTheSearchSourceIsTheSearchItemUntilAReadSucceeds(t *testin
 	}
 	if action := list[0].Action; action == nil || action.Command != plugin.AppCommandOpenSettings || action.Values[plugin.OpenSettingsPlugin] != atlasID {
 		t.Fatalf("action = %+v, want the settings of the plugin", list[0].Action)
+	}
+
+	silent := &searchsource.SilentError{PluginID: atlasID}
+	report.Execute(atlasID, errors.Join(silent, errors.New("the process of Atlas ended")))
+	silence := items.ListItems()[0]
+	if got := locales.GetEnglishText(silence.Text, silence.Params); got != silent.Error() {
+		t.Errorf("text = %q, want %q", got, silent.Error())
 	}
 
 	report.Execute(atlasID, nil)

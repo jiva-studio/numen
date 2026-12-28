@@ -82,7 +82,9 @@ describe('the rows', () => {
   })
 
   it('say so where no item is left', async () => {
-    const list = mountList({ words: { label: 'Models', empty: 'No models' } })
+    const list = mountList({
+      words: { label: 'Models', placeholder: 'Search models', empty: 'No models' },
+    })
     await getInput(list).setValue('zzz')
     expect(getOptions(list)).toHaveLength(0)
     expect(list.get('[role="status"]').text()).toBe('No models')
@@ -92,7 +94,11 @@ describe('the rows', () => {
   })
 
   it('say that an answer is awaited where none is there yet', () => {
-    const list = mountList({ items: [], isPending: true, words: { label: 'Models', pending: 'Searching' } })
+    const list = mountList({
+      items: [],
+      isPending: true,
+      words: { label: 'Models', placeholder: 'Search models', pending: 'Searching' },
+    })
     expect(list.get('[role="status"]').text()).toBe('Searching')
     expect(list.get('[data-numen-searchable-list]').attributes('aria-busy')).toBe('true')
   })

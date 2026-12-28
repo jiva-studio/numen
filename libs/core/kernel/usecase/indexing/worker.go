@@ -15,7 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 )
 
-const taskIndexingTexts = "Indexing file texts"
+const taskIndexingTexts = "task.indexTexts"
 
 // QuietPeriod is how long the vault has to have been still before the notes
 // written into it are embedded.

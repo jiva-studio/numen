@@ -65,6 +65,18 @@ const createGardenTransport = (answers: CoreAnswers = {}) =>
             locales: { en: JSON.stringify(ENGLISH), ru: JSON.stringify(RUSSIAN) },
           },
         ],
+        app: [
+          {
+            key: 'editor.softWrap',
+            type: 'bool',
+            title: 'Soft wrap',
+            group: 'display',
+            defaultJson: 'true',
+            valueJson: 'true',
+            isShown: true,
+          },
+        ],
+        appGroups: [{ id: 'display', title: 'Display' }],
       }),
     },
     pluginCommands: {
@@ -121,6 +133,65 @@ describe('the texts of a manifest when the language changes', () => {
     await settle()
 
     expect(listTitles()).toStrictEqual(['Время года'])
+  })
+})
+
+describe('the texts of the core when the language changes', () => {
+  const createCoreTaskTransport = () =>
+    createGardenTransport({
+      windowService: {
+        watchTasks: async function* () {
+          yield {
+            tasks: [
+              { id: 'index', title: 'task.indexVault' },
+              { id: 'query', pluginId: GARDEN, title: 'task.search' },
+              {
+                id: 'pause',
+                title: 'task.vectorsPaused',
+                detail: 'task.vectorsPaused.until',
+                params: { until: String(Date.UTC(2027, 2, 5, 12)) },
+              },
+            ],
+          }
+          yield* createPendingStream()
+        },
+      },
+    })
+
+  it('changes its tasks, also one that names a plugin', async () => {
+    const window = await mountWindow(createCoreTaskTransport())
+    const listTasks = () =>
+      readWindowTasks(getWindowParts(window).pluginHost).map((one) => [one.label, one.about])
+    await vi.waitFor(() =>
+      expect(listTasks()).toStrictEqual([
+        ['Indexing the vault', ''],
+        ['Search', ''],
+        ['Search by meaning is paused', 'until March 5, 2027'],
+      ]),
+    )
+
+    setLanguage('ru')
+    await settle()
+
+    expect(listTasks()).toStrictEqual([
+      ['Индексирование хранилища', ''],
+      ['Поиск', ''],
+      ['Поиск по смыслу приостановлен', expect.stringContaining('до 5 марта 2027')],
+    ])
+  })
+
+  it('changes its settings on the open page', async () => {
+    stubResizeObserver()
+    const window = await mountWindow(createGardenTransport())
+    const listTitles = () => window.findAll('.settings__name').map((one) => one.text())
+    getWindowParts(window).palette.commandDeps.navigator.openSettings({ pluginId: 'editor' })
+    await vi.waitFor(() => expect(listTitles()).toStrictEqual(['Soft wrap']))
+
+    setLanguage('ru')
+    await settle()
+
+    expect(listTitles()).toStrictEqual(['Переносить строки'])
+    expect(window.text()).toContain('Отображение')
   })
 })
 

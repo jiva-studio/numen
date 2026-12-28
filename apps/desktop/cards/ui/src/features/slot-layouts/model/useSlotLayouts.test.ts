@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createCoreHandlerTransport } from '@numen/core-client/testing'
+import { getPluginText } from '@numen/plugin-host'
 import { createWindowClients } from '@/shared/api/clients'
 import { createSlotLayoutSource } from '../api/settings'
 import { useSlotLayouts } from './useSlotLayouts'
@@ -66,6 +67,20 @@ describe('the layout of the slots a plugin draws', () => {
     expect(layouts.getSlotLayout('org.example.noid')).toBeUndefined()
     expect(layouts.getSlotLayout('org.example.notlist')).toBeUndefined()
     expect(layouts.getSlotLayout('org.example.badhidden')).toBeUndefined()
+  })
+
+  it('leaves the texts of the core as sentences after the texts of the plugins are read', async () => {
+    mountLayouts(
+      () => ({ plugins: [plugin(BAR, [])] }),
+      async function* () {
+        yield { changed: [] }
+      },
+    )
+    expect(getPluginText('', 'task.indexVault', {})).toBe('Indexing the vault')
+
+    await flushPromises()
+
+    expect(getPluginText(BAR, 'task.indexVault', {})).toBe('Indexing the vault')
   })
 
   it('is read again when the settings change', async () => {

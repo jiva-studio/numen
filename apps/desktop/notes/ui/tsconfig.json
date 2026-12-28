@@ -11,7 +11,8 @@
     "paths": {
       "@/*": ["./src/*"],
       "@numen/core-client": ["../../../../libs/core/client/src/index.ts"],
-      "@numen/core-client/*": ["../../../../libs/core/client/src/*"]
+      "@numen/core-client/*": ["../../../../libs/core/client/src/*"],
+      "@numen/core-locales/*": ["../../../../libs/core/kernel/internal/adapterlib/locales/*"]
     }
   },
   "include": ["../../../../libs/ui/components/.storybook/browser.ts", "src/**/*.ts", "src/**/*.vue", "vite.config.ts", "vitest.setup.ts"]

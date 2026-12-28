@@ -24,8 +24,8 @@ export interface CoreTaskSource {
 }
 
 /**
- * One piece of work the application is doing behind a window. `params` are the values of the parameters of the label
- * and the error.
+ * One piece of work the application is doing behind a window. `params` are the values of the parameters of the label,
+ * of what the task is about and of the error.
  */
 export interface CoreTask {
   readonly id: string

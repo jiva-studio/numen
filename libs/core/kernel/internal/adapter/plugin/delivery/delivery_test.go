@@ -20,27 +20,26 @@ func TestOnlyAnEndedContextOrATimeoutIsAFailureOfTheCaller(t *testing.T) {
 	}
 }
 
-func TestDeadlineExceededConfigureTextUsesConfigureTimeout(t *testing.T) {
-	got := getConfigureFailureText(connect.NewError(connect.CodeDeadlineExceeded, errors.New("context deadline exceeded")), false)
+func TestTheErrorOfATimedOutConfigureHasTheSecondsOfConfigureTimeout(t *testing.T) {
+	want := fmt.Sprintf("configure plugin %s: Did not take its settings within %d seconds", orchardPlugin, int(ConfigureTimeout.Seconds()))
 
-	if got != "Did not take its settings within 3 seconds" {
-		t.Errorf("text = %q, want %q", got, "Did not take its settings within 3 seconds")
+	late := newRefusedError(orchardPlugin, connect.NewError(connect.CodeDeadlineExceeded, errors.New("context deadline exceeded")), false)
+	if got := late.Error(); got != want {
+		t.Errorf("error = %q, want %q", got, want)
 	}
-	if want := fmt.Sprintf("Did not take its settings within %d seconds", int(ConfigureTimeout.Seconds())); got != want {
-		t.Errorf("text = %q, want the seconds of ConfigureTimeout: %q", got, want)
-	}
-	if gotCanceled := getConfigureFailureText(connect.NewError(connect.CodeCanceled, errors.New("context deadline exceeded")), true); gotCanceled != got {
-		t.Errorf("timed out canceled text = %q, want %q", gotCanceled, got)
+	canceled := newRefusedError(orchardPlugin, connect.NewError(connect.CodeCanceled, errors.New("context deadline exceeded")), true)
+	if got := canceled.Error(); got != want {
+		t.Errorf("error of a timed out cancel = %q, want %q", got, want)
 	}
 }
 
 func TestARefusedConfigureReadsTheMessageOfThePluginOrTheCode(t *testing.T) {
 	withMessage := connect.NewError(connect.CodeFailedPrecondition, errors.New("Choose a model that is still offered"))
-	if got := getConfigureFailureText(withMessage, false); got != "Choose a model that is still offered" {
+	if got := newRefusedError(orchardPlugin, withMessage, false).Text; got != "Choose a model that is still offered" {
 		t.Errorf("text of a refusal with a message = %q, want the message", got)
 	}
 	withoutMessage := connect.NewError(connect.CodeFailedPrecondition, nil)
-	if got := getConfigureFailureText(withoutMessage, false); got != connect.CodeFailedPrecondition.String() {
+	if got := newRefusedError(orchardPlugin, withoutMessage, false).Text; got != connect.CodeFailedPrecondition.String() {
 		t.Errorf("text of a refusal without a message = %q, want %q", got, connect.CodeFailedPrecondition.String())
 	}
 }

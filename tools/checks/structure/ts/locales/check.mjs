@@ -28,11 +28,18 @@ function readParameters(text) {
   }
 }
 
-const getManifestFile = (file) => path.posix.join(path.posix.dirname(path.posix.dirname(file)), "manifest.json");
+/** The core has no manifest.json: the `manifest.` keys of its locales folder name the texts of its settings. */
+const CORE_LOCALES = "libs/core/kernel/internal/adapterlib/locales";
+const CORE_SETTINGS = "libs/core/kernel/adapter/settings/app.json";
+
+function getManifestFile(file) {
+  const folder = path.posix.dirname(file);
+  return folder === CORE_LOCALES ? CORE_SETTINGS : path.posix.join(path.posix.dirname(folder), "manifest.json");
+}
 
 /**
  * The texts of the locales folders among `files` that are not valid ICU or differ from the `en.json` beside them in keys
- * or parameters. A `manifest.` key is judged against the `manifest.json` beside the folder.
+ * or parameters. A `manifest.` key is judged against the `manifest.json` beside the folder, for the core against its settings.
  */
 export function findLocaleFaults(files) {
   const documents = new Map(files.map(({ file, text }) => [file, JSON.parse(text)]));
@@ -47,7 +54,7 @@ export function findLocaleFaults(files) {
       const addFinding = (fault) => findings.push({ file, line: 1, symbol: `${key} ${fault}` });
       if (!(key in texts)) addFinding("is missing");
       else if (manifestKeys.has(key)) continue;
-      else if (key.startsWith(MANIFEST_KEY)) addFinding("names no text of manifest.json");
+      else if (key.startsWith(MANIFEST_KEY)) addFinding(`names no text of ${path.posix.basename(getManifestFile(file))}`);
       else if (!(key in english)) addFinding("is not in en.json");
       else if (readParameters(texts[key]) === undefined) addFinding("is not valid ICU");
       else if (readParameters(texts[key]) !== readParameters(english[key])) addFinding("has other parameters than in en.json");

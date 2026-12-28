@@ -13,7 +13,7 @@ export default defineConfig({
     tailwindcss(),
     createLayeredStylesPlugin(`${src}/styles.css`),
     dts({
-      include: ['src'],
+      include: ['src', 'locales'],
       exclude: ['src/vite.ts', 'src/**/*.test.ts', 'src/**/*.stories.ts'],
       entryRoot: 'src',
       tsconfigPath: './tsconfig.lib.json',
