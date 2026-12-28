@@ -9,7 +9,7 @@ const TEXTS: Record<DeviceRemoval, (detail: string) => string> = {
   failed: () => '',
 }
 
-/** The line under a device row on its removal: empty while a spinner stands in the row and once a removal failed. */
+/** The line under a device row on its removal: empty for a removal under way or failed. */
 export function getRemovalText(device: DeviceInfo): string {
   return TEXTS[device.removal](device.removalDetail)
 }

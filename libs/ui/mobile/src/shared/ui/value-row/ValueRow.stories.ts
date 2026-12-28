@@ -62,5 +62,5 @@ export const ShownOnly: Story = {
 /** A value far too long is cut, and the name keeps its room. */
 export const FarTooLong: Story = { args: { value: LONG } }
 
-/** A spinner stands in the place of the value while the row is busy. */
+/** A busy row turns a spinner in the place of its value. */
 export const Busy: Story = { args: { isBusy: true, isStatic: true } }

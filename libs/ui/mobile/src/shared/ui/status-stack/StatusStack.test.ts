@@ -56,7 +56,7 @@ describe('a status stack', () => {
     expect(stack.emitted('update:spread')).toEqual([[false]])
   })
 
-  it('draws an icon on a card that only tells of an event', () => {
+  it('shows an icon on an info card and on no other', () => {
     const stack = mountStack([
       { id: 'gate', title: 'The gate was opened', detail: '', tone: 'info' },
     ])
