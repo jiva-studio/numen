@@ -209,7 +209,10 @@ func TestExecute_WholeDownloadStagesEmptyExactAndMultiChunkPlaintext(t *testing.
 				}
 			}
 			if !bytes.Equal(h.blobs.lastGetVault, in.RemoteID) || !bytes.Equal(h.blobs.lastGetBlob, in.BlobID) {
-				t.Errorf("GetBlob args = (%x, %x), want (%x, %x)", h.blobs.lastGetVault, h.blobs.lastGetBlob, in.RemoteID, in.BlobID)
+				t.Errorf("GetBlobPart args = (%x, %x), want (%x, %x)", h.blobs.lastGetVault, h.blobs.lastGetBlob, in.RemoteID, in.BlobID)
+			}
+			if want := [2]int64{0, int64(len(blob))}; h.blobs.lastGetRange != want {
+				t.Errorf("GetBlobPart start and size = %v, want the whole blob %v", h.blobs.lastGetRange, want)
 			}
 			if h.cipher.lastOpenKey != in.Key || h.cipher.lastOpenFileID != [16]byte(in.FileID) || !bytes.Equal(h.cipher.lastOpenBlob, blob) {
 				t.Errorf("Cipher.Open key/fileID/blob mismatch")

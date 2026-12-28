@@ -140,7 +140,7 @@ func (f *Fetcher) fetchWhole(ctx context.Context, rev *note.Revision, meta note.
 }
 
 func (f *Fetcher) readWhole(ctx context.Context, rev *note.Revision, meta note.Meta, isCounted bool) ([]byte, error) {
-	blob, err := f.deps.Blobs.GetBlob(ctx, f.remote, rev.BlobID)
+	blob, err := f.deps.Blobs.GetBlobPart(ctx, f.remote, rev.BlobID, 0, checkedint.ClampUint64ToInt64(rev.BlobSize))
 	if errors.Is(err, transfer.ErrBlobMissing) {
 		return nil, note.ErrNoBlob
 	}

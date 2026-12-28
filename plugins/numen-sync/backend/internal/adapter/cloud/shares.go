@@ -27,7 +27,7 @@ type shareClient interface {
 }
 
 type shareBlobReader interface {
-	GetBlob(ctx context.Context, url string) ([]byte, error)
+	GetBlobPart(ctx context.Context, location transfer.BlobLocation, from, size int64) ([]byte, error)
 }
 
 // NewShares returns the typed share client over the cloud operations.
@@ -96,7 +96,7 @@ func (s *Shares) GetSharePage(ctx context.Context, id []byte, sinceSeq uint64, l
 	return note.SharePage{Changes: changes, NextSeq: page.GetNextSeq(), HasMore: page.GetHasMore(), IsReset: page.GetReset_()}, nil
 }
 
-func (s *Shares) GetShareBlob(ctx context.Context, id, blobID []byte) ([]byte, error) {
+func (s *Shares) GetShareBlob(ctx context.Context, id, blobID []byte, size int64) ([]byte, error) {
 	found, err := s.client.GetShareBlobUrls(ctx, id, [][]byte{blobID})
 	if err != nil {
 		return nil, classifyShareError(err)
@@ -104,7 +104,7 @@ func (s *Shares) GetShareBlob(ctx context.Context, id, blobID []byte) ([]byte, e
 	if len(found) != 1 || !found[0].GetFound() {
 		return nil, transfer.ErrBlobMissing
 	}
-	return s.blobs.GetBlob(ctx, found[0].GetUrl())
+	return s.blobs.GetBlobPart(ctx, convertDownload(found[0]), 0, size)
 }
 
 func classifyShareError(err error) error {

@@ -40,7 +40,10 @@ func TestNewBlobAPI_SendsTheBodiesOverTheClientTheConfigNames(t *testing.T) {
 			t.Parallel()
 			tc.cfg.Address = "http://127.0.0.1:1"
 
-			got := NewBlobAPI(tc.cfg).storage
+			var got *http.Client
+			if err := NewBlobAPI(tc.cfg).send(t.Context(), time.Time{}, func(client *http.Client) error { got = client; return nil }); err != nil {
+				t.Fatal(err)
+			}
 
 			if (got == shortCalls) != tc.isShort || (got == storage) != tc.isOwn || got == nil {
 				t.Errorf("storage client = %p, want the client of short calls %v, the storage client %v", got, tc.isShort, tc.isOwn)
@@ -69,10 +72,10 @@ func TestBlobAPI_ReturnsTheStorageErrorOfADownload(t *testing.T) {
 	stub := &blobStub{onStorage: func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) }}
 	rig := newUploaderTestRig(t, stub, nil)
 
-	_, err := rig.api.GetBlob(t.Context(), rig.url+"/storage/blob")
+	_, err := rig.api.GetBlobPart(t.Context(), transfer.BlobLocation{URL: rig.url + "/storage/blob"}, 0, 4)
 
 	if storage, isStorage := errors.AsType[transfer.StorageError](err); !isStorage || storage.Status != http.StatusForbidden {
-		t.Errorf("GetBlob = %v, want the StorageError of status 403", err)
+		t.Errorf("GetBlobPart = %v, want the StorageError of status 403", err)
 	}
 }
 
@@ -176,10 +179,10 @@ func TestBlobs_ReturnsTheErrorOfARejectedBlobAddress(t *testing.T) {
 	stub.onGetBlobUrls = func(w http.ResponseWriter, _ *syncv1.GetBlobUrlsRequest) { writeNoVault(t, w) }
 	rig := newUploaderTestRig(t, stub, nil)
 
-	_, err := rig.blobs.GetBlob(t.Context(), []byte{1}, []byte{2})
+	_, err := rig.blobs.GetBlobPart(t.Context(), []byte{1}, []byte{2}, 0, 4)
 
 	if !errors.Is(err, vaultlink.ErrNoVault) {
-		t.Errorf("GetBlob = %v, want ErrNoVault", err)
+		t.Errorf("GetBlobPart = %v, want ErrNoVault", err)
 	}
 }
 
@@ -194,7 +197,7 @@ func TestBlobs_AsksForTheAddressOfABlobOnceForTwoReads(t *testing.T) {
 	base = rig.url
 
 	for range 2 {
-		if _, err := rig.blobs.GetBlob(t.Context(), vault, blob); err != nil {
+		if _, err := rig.blobs.GetBlobPart(t.Context(), vault, blob, 0, storageBodySize); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -256,10 +259,10 @@ func TestBlobs_LocatesTheOtherBlobsOfABatchWithALostBlob(t *testing.T) {
 	base = rig.url
 
 	rig.blobs.LocateBlobs(t.Context(), vault, [][]byte{lost, stored})
-	body, err := rig.blobs.GetBlob(t.Context(), vault, stored)
+	body, err := rig.blobs.GetBlobPart(t.Context(), vault, stored, 0, storageBodySize)
 
 	if err != nil || string(body) != fmt.Sprintf("/storage/%x", stored) {
-		t.Fatalf("GetBlob = %q, %v, want the body of the located blob", body, err)
+		t.Fatalf("GetBlobPart = %q, %v, want the body of the located blob", body, err)
 	}
 	if got := calls.Load(); got != 2 {
 		t.Errorf("asks for addresses = %d, want 2: the batch and the batch without the lost blob", got)
@@ -277,10 +280,10 @@ func TestBlobs_ReadsABlobWithoutAClock(t *testing.T) {
 	base = rig.url
 	blobs := NewBlobs(NewBlobAPI(Config{Address: rig.url, HTTP: &http.Client{}, Token: func() string { return "session-token" }}))
 
-	body, err := blobs.GetBlob(t.Context(), vault, blob)
+	body, err := blobs.GetBlobPart(t.Context(), vault, blob, 0, storageBodySize)
 
 	if err != nil || string(body) != fmt.Sprintf("/storage/%x", blob) {
-		t.Errorf("GetBlob = %q, %v, want the body of its address", body, err)
+		t.Errorf("GetBlobPart = %q, %v, want the body of its address", body, err)
 	}
 }
 
@@ -309,10 +312,10 @@ func TestBlobURLs_KeepsFourHundredAddressesAndNoMore(t *testing.T) {
 	urls.keepURLs(vault, newDownloadRange(0, 399, 0), now)
 	urls.keepURLs(vault, newDownloadRange(399, 2, 0), now)
 
-	if _, isStored := urls.getURL(vault, []byte("blob-399"), now); !isStored {
+	if _, isStored := urls.getLocation(vault, []byte("blob-399"), now); !isStored {
 		t.Error("the address 400 is not stored, want it stored")
 	}
-	if _, isStored := urls.getURL(vault, []byte("blob-400"), now); isStored {
+	if _, isStored := urls.getLocation(vault, []byte("blob-400"), now); isStored {
 		t.Error("the address 401 is stored, want it dropped past the limit of 400")
 	}
 }
@@ -324,8 +327,8 @@ func TestBlobURLs_KeepsNoAddressOfABlobTheServerDidNotFind(t *testing.T) {
 
 	urls.keepURLs(vault, newDownloads(false, 7), now)
 
-	if url, isStored := urls.getURL(vault, []byte{7}, now); isStored {
-		t.Errorf("address %q of a blob the server did not find is stored, want none", url)
+	if location, isStored := urls.getLocation(vault, []byte{7}, now); isStored {
+		t.Errorf("address %q of a blob the server did not find is stored, want none", location.URL)
 	}
 }
 
@@ -345,7 +348,7 @@ func TestBlobURLs_DropsTheExpiredAddressesOnlyPastTheLimit(t *testing.T) {
 	if len(urls.urls) != 2 {
 		t.Errorf("stored addresses past the limit = %d, want the 2 that did not expire", len(urls.urls))
 	}
-	if _, isStored := urls.getURL(vault, []byte("blob-400"), later); !isStored {
+	if _, isStored := urls.getLocation(vault, []byte("blob-400"), later); !isStored {
 		t.Error("the new address is not stored after the expired ones were dropped")
 	}
 }

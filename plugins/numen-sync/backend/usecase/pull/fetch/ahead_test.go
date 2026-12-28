@@ -23,7 +23,7 @@ type countedBlobs struct {
 	canceled int
 }
 
-func (b *countedBlobs) GetBlob(ctx context.Context, vault, blobID []byte) ([]byte, error) {
+func (b *countedBlobs) GetBlobPart(ctx context.Context, vault, blobID []byte, from, size int64) ([]byte, error) {
 	b.mu.Lock()
 	b.reads++
 	isGated := b.gated[string(blobID)]
@@ -35,7 +35,7 @@ func (b *countedBlobs) GetBlob(ctx context.Context, vault, blobID []byte) ([]byt
 		b.mu.Unlock()
 		return nil, ctx.Err()
 	}
-	return b.Blobs.GetBlob(ctx, vault, blobID)
+	return b.Blobs.GetBlobPart(ctx, vault, blobID, from, size)
 }
 
 func (b *countedBlobs) count() (reads, canceled int) {

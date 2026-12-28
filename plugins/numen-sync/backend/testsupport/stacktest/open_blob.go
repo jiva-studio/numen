@@ -2,9 +2,12 @@ package stacktest
 
 import (
 	"testing"
+	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/blobcipher"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 )
 
 func (s *Session) OpenBlob(t *testing.T, vaultKey [32]byte, revision *syncv1.Revision) []byte {
@@ -19,14 +22,14 @@ func (s *Session) OpenBlob(t *testing.T, vaultKey [32]byte, revision *syncv1.Rev
 func (s *Session) FindBlob(t *testing.T, vaultKey [32]byte, revision *syncv1.Revision) ([]byte, bool) {
 	t.Helper()
 	meta := OpenMeta(t, vaultKey, revision)
-	url, isFound := s.findBlobURL(t, revision)
+	location, isFound := s.findBlob(t, revision)
 	if !isFound {
 		return nil, false
 	}
-	blob, err := s.Cloud.GetBlob(t.Context(), url)
+	blob, err := s.Cloud.GetBlobPart(t.Context(), location, 0, checkedint.ClampUint64ToInt64(revision.GetBlobSize()))
 	if err != nil {
 		// A newer revision can replace the blob between the answer with its URL and the download.
-		if _, isFound := s.findBlobURL(t, revision); !isFound {
+		if _, isFound := s.findBlob(t, revision); !isFound {
 			return nil, false
 		}
 		t.Fatal(err)
@@ -38,7 +41,7 @@ func (s *Session) FindBlob(t *testing.T, vaultKey [32]byte, revision *syncv1.Rev
 	return plain, true
 }
 
-func (s *Session) findBlobURL(t *testing.T, revision *syncv1.Revision) (string, bool) {
+func (s *Session) findBlob(t *testing.T, revision *syncv1.Revision) (transfer.BlobLocation, bool) {
 	t.Helper()
 	downloads, err := s.Cloud.GetBlobUrls(t.Context(), revision.GetVaultId(), [][]byte{revision.GetBlobId()})
 	if err != nil {
@@ -47,5 +50,7 @@ func (s *Session) findBlobURL(t *testing.T, revision *syncv1.Revision) (string, 
 	if len(downloads) != 1 {
 		t.Fatalf("downloads = %v, want one", downloads)
 	}
-	return downloads[0].GetUrl(), downloads[0].GetFound()
+	return transfer.BlobLocation{
+		BlobID: downloads[0].GetBlobId(), IsFound: downloads[0].GetFound(), URL: downloads[0].GetUrl(), ExpiresAt: time.Unix(downloads[0].GetExpiresAt(), 0),
+	}, downloads[0].GetFound()
 }

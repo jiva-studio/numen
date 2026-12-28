@@ -18,7 +18,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
@@ -750,19 +749,7 @@ func TestUploader_SendsAPartOfAnotherUploadWhileARequestForAddressesIsOpen(t *te
 	}
 }
 
-type failingReadCloser struct {
-	data []byte
-	err  error
-}
-
-func (f *failingReadCloser) Read(p []byte) (int, error) {
-	n := copy(p, f.data)
-	return n, f.err
-}
-
-func (f *failingReadCloser) Close() error { return nil }
-
-func TestBlobs_GetBlobOpenBlobLocationsAndBodyError(t *testing.T) {
+func TestBlobs_GetBlobPartOpenBlobAndLocations(t *testing.T) {
 	t.Parallel()
 	vault := []byte{7, 8}
 	blob1 := []byte{0x11, 0x22}
@@ -797,7 +784,7 @@ func TestBlobs_GetBlobOpenBlobLocationsAndBodyError(t *testing.T) {
 	blobs, baseURL := rig.blobs, rig.url
 	srvURL = baseURL
 
-	// GetBlob success.
+	// GetBlobPart success.
 	stub.onGetBlobUrls = func(w http.ResponseWriter, req *syncv1.GetBlobUrlsRequest) {
 		if !bytes.Equal(req.GetVaultId(), vault) || len(req.GetBlobIds()) != 1 || !bytes.Equal(req.GetBlobIds()[0], blob1) {
 			t.Errorf("GetBlobUrls request = (%x, %x), want (%x, [%x])", req.GetVaultId(), req.GetBlobIds(), vault, blob1)
@@ -807,12 +794,12 @@ func TestBlobs_GetBlobOpenBlobLocationsAndBodyError(t *testing.T) {
 		})
 		writeProtoBytes(t, w, raw, err)
 	}
-	got, err := blobs.GetBlob(t.Context(), vault, blob1)
+	got, err := blobs.GetBlobPart(t.Context(), vault, blob1, 0, int64(len(payload)))
 	if err != nil {
-		t.Fatalf("GetBlob: %v", err)
+		t.Fatalf("GetBlobPart: %v", err)
 	}
 	if !bytes.Equal(got, payload) {
-		t.Errorf("GetBlob = %q, want %q", got, payload)
+		t.Errorf("GetBlobPart = %q, want %q", got, payload)
 	}
 
 	// OpenBlob from 0 (200 OK) and from 5 (206 Partial Content).
@@ -848,15 +835,15 @@ func TestBlobs_GetBlobOpenBlobLocationsAndBodyError(t *testing.T) {
 	}
 	storageStatus = 0
 
-	// GetBlob and OpenBlob when server returns Found=false, 0 downloads, 2 downloads, or RPC error.
+	// GetBlobPart and OpenBlob when server returns Found=false, 0 downloads, 2 downloads, or RPC error.
 	stub.onGetBlobUrls = func(w http.ResponseWriter, _ *syncv1.GetBlobUrlsRequest) {
 		raw, encodeErr := wiretest.EncodeMessage(&syncv1.GetBlobUrlsResponse{
 			Downloads: []*syncv1.BlobDownload{{BlobId: blob1, Found: false}},
 		})
 		writeProtoBytes(t, w, raw, encodeErr)
 	}
-	if _, err := blobs.GetBlob(t.Context(), vault, blob1); !errors.Is(err, transfer.ErrBlobMissing) {
-		t.Errorf("GetBlob Found=false err = %v, want ErrBlobMissing", err)
+	if _, err := blobs.GetBlobPart(t.Context(), vault, blob1, 0, int64(len(payload))); !errors.Is(err, transfer.ErrBlobMissing) {
+		t.Errorf("GetBlobPart Found=false err = %v, want ErrBlobMissing", err)
 	}
 	if _, err := blobs.OpenBlob(t.Context(), vault, blob1, 0); !errors.Is(err, transfer.ErrBlobMissing) {
 		t.Errorf("OpenBlob Found=false err = %v, want ErrBlobMissing", err)
@@ -866,8 +853,8 @@ func TestBlobs_GetBlobOpenBlobLocationsAndBodyError(t *testing.T) {
 		raw, encodeErr := wiretest.EncodeMessage(&syncv1.GetBlobUrlsResponse{Downloads: nil})
 		writeProtoBytes(t, w, raw, encodeErr)
 	}
-	if _, err := blobs.GetBlob(t.Context(), vault, blob1); !errors.Is(err, transfer.ErrBlobMissing) {
-		t.Errorf("GetBlob 0 downloads err = %v, want ErrBlobMissing", err)
+	if _, err := blobs.GetBlobPart(t.Context(), vault, blob1, 0, int64(len(payload))); !errors.Is(err, transfer.ErrBlobMissing) {
+		t.Errorf("GetBlobPart 0 downloads err = %v, want ErrBlobMissing", err)
 	}
 
 	stub.onGetBlobUrls = func(w http.ResponseWriter, _ *syncv1.GetBlobUrlsRequest) {
@@ -876,15 +863,15 @@ func TestBlobs_GetBlobOpenBlobLocationsAndBodyError(t *testing.T) {
 		})
 		writeProtoBytes(t, w, raw, encodeErr)
 	}
-	if _, err := blobs.GetBlob(t.Context(), vault, blob1); !errors.Is(err, transfer.ErrBlobMissing) {
-		t.Errorf("GetBlob 2 downloads err = %v, want ErrBlobMissing", err)
+	if _, err := blobs.GetBlobPart(t.Context(), vault, blob1, 0, int64(len(payload))); !errors.Is(err, transfer.ErrBlobMissing) {
+		t.Errorf("GetBlobPart 2 downloads err = %v, want ErrBlobMissing", err)
 	}
 
 	stub.onGetBlobUrls = func(w http.ResponseWriter, _ *syncv1.GetBlobUrlsRequest) {
 		writeConnectError(t, w, http.StatusInternalServerError, "internal", "rpc fail")
 	}
-	if _, err := blobs.GetBlob(t.Context(), vault, blob1); err == nil || errors.Is(err, transfer.ErrBlobMissing) {
-		t.Errorf("GetBlob rpc error = %v, want non-ErrBlobMissing error", err)
+	if _, err := blobs.GetBlobPart(t.Context(), vault, blob1, 0, int64(len(payload))); err == nil || errors.Is(err, transfer.ErrBlobMissing) {
+		t.Errorf("GetBlobPart rpc error = %v, want non-ErrBlobMissing error", err)
 	}
 
 	// GetBlobLocations success.
@@ -932,13 +919,5 @@ func TestBlobs_GetBlobOpenBlobLocationsAndBodyError(t *testing.T) {
 	lostErr, isLost := errors.AsType[transfer.LostBlobsError](err)
 	if err == nil || isLost {
 		t.Errorf("GetBlobLocations internal err = %v (lost=%v), want non-LostBlobsError", err, lostErr)
-	}
-
-	// blobBody classifies read errors and preserves bytes read.
-	body := blobBody{ReadCloser: &failingReadCloser{data: []byte("abc"), err: syncclient.ErrTransferStalled}}
-	buf := make([]byte, 8)
-	n, readErr := body.Read(buf)
-	if n != 3 || string(buf[:n]) != "abc" || !errors.Is(readErr, transfer.ErrTransferStalled) {
-		t.Errorf("blobBody.Read = (%d, %q, %v), want (3, 'abc', ErrTransferStalled)", n, buf[:n], readErr)
 	}
 }

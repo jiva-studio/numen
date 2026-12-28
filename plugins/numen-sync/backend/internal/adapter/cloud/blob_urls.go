@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 )
@@ -18,31 +17,27 @@ import (
 // keptURLLimit is how many download addresses the blobs keep; past it they keep only those not expired.
 const keptURLLimit = 4 * syncprotocol.MaxBlobURLs
 
-// blobURL is a download address of a blob the server gave and when it expires.
-type blobURL struct {
-	url       string
-	expiresAt time.Time
-}
-
 // blobURLs keeps the download addresses of blobs by vault and blob, so that reading a blob asks the server only for
 // one it has not located yet or whose address expired.
 type blobURLs struct {
 	mu   sync.Mutex
-	urls map[string]blobURL
+	urls map[string]transfer.BlobLocation
 }
 
-func newBlobURLs() *blobURLs { return &blobURLs{mu: sync.Mutex{}, urls: map[string]blobURL{}} }
+func newBlobURLs() *blobURLs {
+	return &blobURLs{mu: sync.Mutex{}, urls: map[string]transfer.BlobLocation{}}
+}
 
 func getURLKey(vault, blob []byte) string { return fmt.Sprintf("%x/%x", vault, blob) }
 
-func (u *blobURLs) getURL(vault, blob []byte, now time.Time) (string, bool) {
+func (u *blobURLs) getLocation(vault, blob []byte, now time.Time) (transfer.BlobLocation, bool) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	found, isKept := u.urls[getURLKey(vault, blob)]
-	if !isKept || !transfer.IsURLUsable(found.expiresAt, now) {
-		return "", false
+	if !isKept || !transfer.IsURLUsable(found.ExpiresAt, now) {
+		return transfer.BlobLocation{}, false
 	}
-	return found.url, true
+	return found, true
 }
 
 func (u *blobURLs) keepURLs(vault []byte, downloads []*syncv1.BlobDownload, now time.Time) {
@@ -50,15 +45,21 @@ func (u *blobURLs) keepURLs(vault []byte, downloads []*syncv1.BlobDownload, now 
 	defer u.mu.Unlock()
 	if len(u.urls)+len(downloads) > keptURLLimit {
 		for key, kept := range u.urls {
-			if !transfer.IsURLUsable(kept.expiresAt, now) {
+			if !transfer.IsURLUsable(kept.ExpiresAt, now) {
 				delete(u.urls, key)
 			}
 		}
 	}
 	for _, download := range downloads {
 		if download.GetFound() && len(u.urls) < keptURLLimit {
-			u.urls[getURLKey(vault, download.GetBlobId())] = blobURL{url: download.GetUrl(), expiresAt: readExpiry(download.GetExpiresAt())}
+			u.urls[getURLKey(vault, download.GetBlobId())] = convertDownload(download)
 		}
+	}
+}
+
+func convertDownload(download *syncv1.BlobDownload) transfer.BlobLocation {
+	return transfer.BlobLocation{
+		BlobID: download.GetBlobId(), IsFound: download.GetFound(), URL: download.GetUrl(), ExpiresAt: readExpiry(download.GetExpiresAt()),
 	}
 }
 
@@ -68,7 +69,7 @@ func (u *blobURLs) keepURLs(vault []byte, downloads []*syncv1.BlobDownload, now 
 func (b *Blobs) LocateBlobs(ctx context.Context, vault []byte, blobs [][]byte) {
 	now := b.blobs.getNow()
 	missing := slices.DeleteFunc(slices.Clone(blobs), func(blob []byte) bool {
-		_, isKept := b.blobs.urls.getURL(vault, blob, now)
+		_, isKept := b.blobs.urls.getLocation(vault, blob, now)
 		return isKept
 	})
 	for batch := range slices.Chunk(missing, syncprotocol.MaxBlobURLs) {
@@ -84,20 +85,13 @@ func (b *Blobs) LocateBlobs(ctx context.Context, vault []byte, blobs [][]byte) {
 	}
 }
 
-// GetBlobPart downloads the size bytes of a blob from the byte from, and sends the request again after a transient
-// failure while its address is usable.
+// GetBlobPart downloads the size bytes of a blob from the byte from, the whole blob when it is asked for its size from 0.
 func (b *Blobs) GetBlobPart(ctx context.Context, vault, blob []byte, from, size int64) ([]byte, error) {
-	url, err := b.getURL(ctx, vault, blob)
+	location, err := b.locateBlob(ctx, vault, blob)
 	if err != nil {
 		return nil, err
 	}
-	var part []byte
-	err = b.blobs.retryStorage(ctx, time.Time{}, func() error {
-		var getErr error
-		part, getErr = syncclient.GetBlobPart(ctx, b.blobs.storage, url, from, size)
-		return classifyError(getErr)
-	})
-	return part, err
+	return b.blobs.GetBlobPart(ctx, location, from, size)
 }
 
 func (c *BlobAPI) getNow() time.Time {

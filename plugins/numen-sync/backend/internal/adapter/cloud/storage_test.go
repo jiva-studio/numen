@@ -34,7 +34,7 @@ type countedPuts struct {
 	errors []error
 }
 
-func (p *countedPuts) put() error {
+func (p *countedPuts) put(*http.Client) error {
 	p.puts++
 	return p.errors[min(p.puts, len(p.errors))-1]
 }
@@ -46,10 +46,10 @@ func TestBlobAPI_ReturnsTheFaultAndTheFailedWaitWithoutSendingAgain(t *testing.T
 	fault := transfer.StorageError{Status: http.StatusServiceUnavailable, Code: "", Cause: errors.New("the storage is busy")}
 	storage := &countedPuts{errors: []error{fault, nil}}
 
-	err := newRetryAPI(clock).retryStorage(t.Context(), time.Time{}, storage.put)
+	err := newRetryAPI(clock).send(t.Context(), time.Time{}, storage.put)
 
 	if !errors.Is(err, rejected) || storage.puts != 1 {
-		t.Errorf("retryStorage = %v after %d puts, want the fault joined with the rejected wait after 1 put", err, storage.puts)
+		t.Errorf("send = %v after %d puts, want the fault joined with the rejected wait after 1 put", err, storage.puts)
 	}
 }
 
@@ -61,10 +61,10 @@ func TestBlobAPI_DoesNotSendAgainOnceTheContextEnded(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	err := newRetryAPI(clock).retryStorage(ctx, time.Time{}, storage.put)
+	err := newRetryAPI(clock).send(ctx, time.Time{}, storage.put)
 
 	if err == nil || storage.puts != 1 || clock.waits != 0 {
-		t.Errorf("retryStorage = %v after %d puts and %d waits, want the fault after 1 put and no wait", err, storage.puts, clock.waits)
+		t.Errorf("send = %v after %d puts and %d waits, want the fault after 1 put and no wait", err, storage.puts, clock.waits)
 	}
 }
 
@@ -73,9 +73,9 @@ func TestBlobAPI_SendsAgainAfterAFailureOfTheConnection(t *testing.T) {
 	clock := &answeringClock{now: time.Date(2026, time.December, 10, 12, 0, 0, 0, time.UTC)}
 	storage := &countedPuts{errors: []error{errors.New("connection reset by peer"), nil}}
 
-	err := newRetryAPI(clock).retryStorage(t.Context(), time.Time{}, storage.put)
+	err := newRetryAPI(clock).send(t.Context(), time.Time{}, storage.put)
 
 	if err != nil || storage.puts != 2 {
-		t.Errorf("retryStorage = %v after %d puts, want success on the second put", err, storage.puts)
+		t.Errorf("send = %v after %d puts, want success on the second put", err, storage.puts)
 	}
 }

@@ -431,12 +431,13 @@ const (
 	statusServerError     = 500
 )
 
-// StorageError is an answer of the blob storage to an upload outside 2xx: its HTTP status and its S3 error code,
-// empty when the storage sent none.
+// StorageError is an answer of the blob storage outside 2xx: its HTTP status, its S3 error code, empty when the storage
+// sent none, and the wait the storage named, zero when it named none.
 type StorageError struct {
-	Status int
-	Code   string
-	Cause  error
+	Status     int
+	Code       string
+	RetryAfter time.Duration
+	Cause      error
 }
 
 func (e StorageError) Error() string {

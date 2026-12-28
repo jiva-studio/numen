@@ -72,15 +72,16 @@ func readRateLimited(err error) (error, bool) {
 			}
 		}
 	}
-	wait, isNamed := readRetryAfter(failure.Meta().Get(HeaderRetryAfter))
+	wait, isNamed := ReadRetryAfter(failure.Meta())
 	if !isNamed {
 		return nil, false
 	}
 	return RateLimitedError{RetryAfter: wait, cause: failure}, true
 }
 
-func readRetryAfter(value string) (time.Duration, bool) {
-	seconds, err := strconv.ParseUint(strings.TrimSpace(value), 10, 32)
+// ReadRetryAfter returns the wait a Retry-After header names in seconds, and false when it names none.
+func ReadRetryAfter(header http.Header) (time.Duration, bool) {
+	seconds, err := strconv.ParseUint(strings.TrimSpace(header.Get(HeaderRetryAfter)), 10, 32)
 	return time.Duration(seconds) * time.Second, err == nil
 }
 
@@ -289,7 +290,7 @@ func ReadBusyAnswer(status int, header http.Header) (RateLimitedError, bool) {
 	if (status != http.StatusServiceUnavailable && status != http.StatusTooManyRequests) || header.Get(HeaderDeletionState) != "" {
 		return RateLimitedError{}, false
 	}
-	wait, isNamed := readRetryAfter(header.Get(HeaderRetryAfter))
+	wait, isNamed := ReadRetryAfter(header)
 	if !isNamed {
 		return RateLimitedError{}, false
 	}
