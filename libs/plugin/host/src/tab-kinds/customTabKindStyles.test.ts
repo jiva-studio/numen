@@ -27,7 +27,7 @@ const createCustomTabKind = (
   pluginId: string,
   registration: Parameters<typeof createKindOver>[1],
   deps?: Partial<Parameters<typeof createKindOver>[2]>,
-) => createKindOver(pluginId, registration, { ...NO_HOST, styles, ...deps })
+) => createKindOver(pluginId, registration, { ...NO_HOST, styles, getKindTitle: () => '', ...deps })
 
 const createPluginPaneWrapper = (pluginId: string, component: TabKindRegistration['component']) =>
   createCustomTabKind(pluginId, pickCustomTabParts({ kind: 'test.kind', component })).pane

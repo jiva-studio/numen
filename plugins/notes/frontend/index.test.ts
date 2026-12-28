@@ -47,10 +47,7 @@ describe('notes plugin lifecycle', () => {
     expect(context.register.addReader).not.toHaveBeenCalled()
     expect(context.register.addTabKind).toHaveBeenCalledOnce()
     expect(context.register.addTabKind).toHaveBeenCalledWith(
-      expect.objectContaining({
-        kind: 'note',
-        title: 'Note',
-      }),
+      expect.objectContaining({ kind: 'note' }),
     )
   })
 

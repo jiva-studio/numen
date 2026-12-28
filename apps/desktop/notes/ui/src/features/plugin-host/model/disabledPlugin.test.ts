@@ -64,7 +64,6 @@ const createWindow = () => {
       .plugin.register.addTabKind<{ targetPath: string; saved?: JsonValue | undefined }>({
         kind: 'deck',
         component: DeckPane,
-        title: 'Deck',
         open: (targetPath, _id, saved) => ({ targetPath, saved }),
         getOpenTab: (state) => ({ path: state.targetPath }),
         getState: (state) => state.saved ?? { page: 1 },

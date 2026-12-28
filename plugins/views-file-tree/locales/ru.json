@@ -1,5 +1,4 @@
 {
-  "files.title": "Файлы",
   "files.tree": "Файлы хранилища",
   "files.empty": "В этом хранилище нет файлов",
   "files.dragged": "{count, plural, one {# файл} few {# файла} many {# файлов} other {# файла}}",

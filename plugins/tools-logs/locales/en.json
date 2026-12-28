@@ -1,5 +1,4 @@
 {
-  "logs.title": "Logs",
   "logs.empty": "No log entries match the current filter.",
   "logs.loading": "Loading log entries…",
   "logs.unavailable": "Application logs are not available in this window.",
