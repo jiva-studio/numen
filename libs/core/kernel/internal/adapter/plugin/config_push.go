@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/delivery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/process"
@@ -33,8 +35,8 @@ type configPlugins interface {
 	getPluginSettings(pluginID string) map[string]any
 }
 
-// ConfigPush gives the running plugins their configuration: the settings and the performance profile,
-// each time one of them changes.
+// ConfigPush gives the running plugins their configuration: the settings, the performance profile and the
+// chosen providers, each time one of them changes.
 type ConfigPush struct {
 	set      configPlugins
 	sups     *supervision.Supervisors
@@ -45,6 +47,7 @@ type ConfigPush struct {
 
 	mu          sync.RWMutex
 	performance plugindomain.Performance
+	providers   settingsdomain.ProviderSettings
 }
 
 // ConfigPushDeps are what a ConfigPush reads, where it reports an error and the list it keeps the
@@ -92,16 +95,18 @@ func (c *ConfigPush) WatchPluginConfig(pluginID string, fn func()) (stop func())
 }
 
 // GetPluginConfigRevision returns a digest of what the plugin is configured with: the version of its code, its settings
-// without the enabled flag, and the performance limits. Equal revisions are one configuration, in this
-// process or another.
+// without the enabled flag, the performance limits and the chosen providers it is given. Equal revisions are one
+// configuration, in this process or another.
 func (c *ConfigPush) GetPluginConfigRevision(pluginID string) string {
-	settings := maps.Clone(c.set.getPluginSettings(pluginID))
+	settings := map[string]any{}
+	maps.Copy(settings, c.set.getPluginSettings(pluginID))
+	discovered, _ := c.set.getKnownPlugin(pluginID)
 	delete(settings, settingEnabled)
+	maps.Copy(settings, c.getProviderValues(discovered.Manifest))
 	encoded, err := json.Marshal(settings)
 	if err != nil {
 		return ""
 	}
-	discovered, _ := c.set.getKnownPlugin(pluginID)
 	performance := c.getPerformance(discovered.Manifest.Compute)
 	parts := []string{
 		c.GetCodeVersion(pluginID), string(encoded),
@@ -157,6 +162,40 @@ func (c *ConfigPush) SetPerformance(ctx context.Context, performance plugindomai
 			c.report(fmt.Errorf("push the performance limits to plugin %s: %w", id, err))
 		}
 	}
+}
+
+// SetProviderSettings records the providers the person chose and pushes them to every running plugin whose values
+// changed.
+func (c *ConfigPush) SetProviderSettings(ctx context.Context, providers settingsdomain.ProviderSettings) {
+	c.mu.Lock()
+	previous := c.providers
+	c.providers = providers
+	c.mu.Unlock()
+
+	for _, id := range c.sups.ListEndpointOwners() {
+		discovered, _ := c.set.getKnownPlugin(id)
+		operations := listServedOperations(discovered.Manifest)
+		if reflect.DeepEqual(previous.GetPluginValues(operations), providers.GetPluginValues(operations)) {
+			continue
+		}
+		if err := c.NotifyPluginConfig(ctx, id); err != nil {
+			c.report(fmt.Errorf("push the chosen providers to plugin %s: %w", id, err))
+		}
+	}
+}
+
+func (c *ConfigPush) getProviderValues(declared manifest.Manifest) map[string]any {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.providers.GetPluginValues(listServedOperations(declared))
+}
+
+func listServedOperations(declared manifest.Manifest) []string {
+	var operations []string
+	for _, one := range declared.Contributes.ConnectionTypes {
+		operations = append(operations, one.Operations...)
+	}
+	return operations
 }
 
 // GetProcessNice returns the configured niceness for a newly launched plugin.
@@ -242,6 +281,7 @@ func (c *ConfigPush) GetSnapshot(pluginID string) (delivery.Snapshot, bool, erro
 	rawSettings := c.set.getPluginSettings(pluginID)
 	values := formatSettingValues(rawSettings)
 	maps.Copy(values, performance.GetConfigValues())
+	maps.Copy(values, formatSettingValues(c.getProviderValues(discovered.Manifest)))
 	return delivery.Snapshot{
 		PluginID: pluginID,
 		Endpoint: endpoint,

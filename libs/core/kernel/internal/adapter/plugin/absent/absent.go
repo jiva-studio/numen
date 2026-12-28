@@ -5,6 +5,7 @@ import (
 	"time"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -127,6 +128,9 @@ func (Settings) SetSettings(map[string]map[string]any) {}
 
 // SetPerformance is accepted and ignored.
 func (Settings) SetPerformance(context.Context, plugindomain.Performance) {}
+
+// SetProviderSettings is accepted and ignored.
+func (Settings) SetProviderSettings(context.Context, settingsdomain.ProviderSettings) {}
 
 // CheckPluginSetting accepts every value: no plugin declares the setting.
 func (Settings) CheckPluginSetting(string, string, any) error { return nil }

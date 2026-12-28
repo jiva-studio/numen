@@ -24,6 +24,12 @@ func (c Config) openApplySettings(exec *PluginExecution, prefs *PluginPreference
 	return settingsusecase.NewApplySettingsFile(file, settingsusecase.NewResolveCompute(machineadapter.SpecsReader{}), openApplyToPlugins(settings, prefs, &res.subscriptions.Hosts))
 }
 
+// OpenWriteDeviceLanguage returns the use case that gives the dictation language its first value, the language of the
+// device. An application runs it before it applies the settings.
+func (c Config) OpenWriteDeviceLanguage(exec *PluginExecution, prefs *PluginPreferences, res *Resources) *settingsusecase.WriteDeviceLanguage {
+	return settingswiring.OpenWriteDeviceLanguage(createSettingsWiring(c, exec, prefs, res))
+}
+
 // WithAppliedSettings returns the configuration with the compute the settings file resolved, and has the
 // activation events of the plugins read the settings.
 func (c Config) WithAppliedSettings(exec *PluginExecution, prefs *PluginPreferences, res *Resources, applied settingsusecase.AppliedSettings) Config {

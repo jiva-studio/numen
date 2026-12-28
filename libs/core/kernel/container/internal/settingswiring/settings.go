@@ -236,3 +236,16 @@ func OpenGetSettings(s Parts) *settingsusecase.Get {
 	}
 	return settingsusecase.NewGet(CreateSettingsStore(s).ReadJSON, CreateSettingsStore(s).GetPath, listPlugins, newListAppSettings(s).Execute, s.SettingsFiles.GetDeclaration().GetAppSettingGroups)
 }
+
+// GetProviderReader returns the reading of the plugin the person chose for an operation of the application.
+func GetProviderReader(c Parts) func(operation string) (string, error) {
+	store := CreateSettingsStore(c)
+	return func(operation string) (string, error) {
+		providers, err := store.ReadProviderSettings()
+		return providers.GetProvider(operation), err
+	}
+}
+
+func OpenWriteDeviceLanguage(c Parts) *settingsusecase.WriteDeviceLanguage {
+	return settingsusecase.NewWriteDeviceLanguage(newUncheckedReader(CreateSettingsStore(c)), c.SettingsFiles.GetDeclaration(), OpenWriteSettings(c))
+}

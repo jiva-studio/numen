@@ -154,3 +154,22 @@ type RegistryOptions func(name string) (manifest.SettingOptions, bool)
 func (r RegistryOptions) ListRegistryOptions(name string) (manifest.SettingOptions, bool) {
 	return r(name)
 }
+
+// GetProviderSettings returns the sections of the app that choose a provider, with their values in force.
+func (v Values) GetProviderSettings() settingsdomain.ProviderSettings {
+	declared := v.file.getDeclaration().manifest.Settings
+	providers := settingsdomain.ProviderSettings{}
+	for _, one := range declared {
+		if section, name, _ := strings.Cut(one.Key, "."); name == settingsdomain.ProviderName {
+			providers[section] = map[string]any{}
+		}
+	}
+	for _, one := range declared {
+		section, name, _ := strings.Cut(one.Key, ".")
+		values, isProvider := providers[section]
+		if value, found := v.GetValue(settingsdomain.GetAppPath(one.Key)...); isProvider && found {
+			values[name] = value
+		}
+	}
+	return providers
+}

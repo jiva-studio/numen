@@ -13,6 +13,7 @@ import (
 	"runtime/debug"
 
 	"github.com/jiva-studio/numen/apps/desktop/shell/desktophost"
+	"github.com/jiva-studio/numen/apps/desktop/shell/devicelanguage"
 	"github.com/jiva-studio/numen/apps/desktop/shell/filedialog"
 	"github.com/jiva-studio/numen/apps/desktop/shell/frame"
 	"github.com/jiva-studio/numen/apps/desktop/shell/shutdown"
@@ -134,6 +135,10 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 
+	writeLanguage := cfg.OpenWriteDeviceLanguage(services.Execution, services.Preferences, services.Resources)
+	if err := writeLanguage.Execute(devicelanguage.GetTag()); err != nil {
+		container.NewErrorLog(cfg, services.Resources, "Numen could not write the dictation language")(err)
+	}
 	applied, err := cfg.OpenApplySettings(services.Execution, services.Preferences, services.Resources).Execute(ctx)
 	if err != nil {
 		return err
