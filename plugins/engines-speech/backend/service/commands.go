@@ -32,10 +32,15 @@ func newTranscribeCommand(transcriber *transcribe.Transcriber) command.Run {
 		if errors.Is(err, transcribe.ErrCannotStart) {
 			return command.Result{}, fmt.Errorf("%w: %w", command.ErrUnavailable, err)
 		}
+		if errors.Is(err, transcribe.ErrAlreadyTranscribing) {
+			return command.Result{}, &command.FailedError{
+				Message: "error.alreadyTranscribing", Params: map[string]string{"path": req.Path}, Err: err,
+			}
+		}
 		if err != nil {
 			return command.Result{}, err
 		}
-		return command.Result{Message: "transcribing " + req.Path, OpenedPath: ""}, nil
+		return command.Result{Message: "command.transcribe", Params: map[string]string{"path": req.Path}, OpenedPath: ""}, nil
 	}
 }
 

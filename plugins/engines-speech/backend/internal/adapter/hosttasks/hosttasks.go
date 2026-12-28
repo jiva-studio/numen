@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	titleTranscribing = "Transcribing a recording"
-	titleWaiting      = "Waiting for the speech model"
+	titleTranscribing = "task.transcribe"
+	titleWaiting      = "task.waitForModel"
 )
 
 // Tasks shows each job as one task.

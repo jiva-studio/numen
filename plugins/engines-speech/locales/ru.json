@@ -1,4 +1,8 @@
 {
+  "task.transcribe": "Расшифровка записи",
+  "task.waitForModel": "Ожидание модели распознавания речи",
+  "command.transcribe": "Расшифровка {path}",
+  "error.alreadyTranscribing": "{path}: запись уже расшифровывается",
   "manifest.description": "Диктовка и расшифровка записей WAV, MP3, FLAC и M4A на этом устройстве",
   "manifest.handlers.app:file.createText.title": "Расшифровать",
   "manifest.textKinds.transcript.title": "Расшифровка",
