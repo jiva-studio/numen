@@ -163,6 +163,7 @@ function hasContent(one: Section): boolean {
         @restore="account.startRestore()"
         @replace="account.startRestore(true)"
         @keep="onKeepIdentity"
+        @words="account.showWords"
         @scan="onScan"
         @link="onLink"
         @open-problem="onOpenProblem"

@@ -45,6 +45,7 @@ const emit = defineEmits<{
   link: []
   replace: []
   keep: []
+  words: []
   'open-problem': [id: string]
   failure: [failure: ActionFailure]
 }>()
@@ -103,6 +104,7 @@ function onWrite(name: string, value: SettingValue): void {
       v-if="block === 'account'"
       :identity="sync.phoneIdentity.value"
       :has-no-identity="hasNoIdentity"
+      :is-backup-asked="problems.isBackupAsked.value"
       :is-replace-asked="sync.stage.value === 'replace'"
       :devices="screen.account.devices"
       :cloud-data="screen.account.cloudData"
@@ -112,6 +114,7 @@ function onWrite(name: string, value: SettingValue): void {
       @link="emit('link')"
       @replace="emit('replace')"
       @keep="emit('keep')"
+      @words="emit('words')"
       @leave="onLeaveAccount"
     />
     <SubscriptionPage

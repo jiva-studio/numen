@@ -52,6 +52,7 @@ export function useSettingsScreen(
   const account = useAccountPage(apis, sync, nav, { choice: subscription.state.choice, onFailure })
   const shownByPlugins = useProblems(apis, () => ({
     identity: sync.phoneIdentity.value,
+    isVaultSynced: phoneVaults.phone.value.some((one) => one.isSynced === true),
     problem: sync.problem.value || sync.connection.connect.problem.value,
   })).problems
   const listed = useProblemStack(

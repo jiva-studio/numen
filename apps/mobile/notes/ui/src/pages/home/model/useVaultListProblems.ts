@@ -20,8 +20,13 @@ export function useVaultListProblems(
   storage: DevicePreferences,
   onAnnounce: (announcement: ActionFailure) => void,
 ) {
-  const sync = shallowRef<{ identity: PhoneIdentity | null | undefined; problem: string }>({
+  const sync = shallowRef<{
+    identity: PhoneIdentity | null | undefined
+    isVaultSynced: boolean
+    problem: string
+  }>({
     identity: null,
+    isVaultSynced: false,
     problem: '',
   })
   const { sources, problems } = useProblems(apis, () => sync.value)
@@ -34,8 +39,12 @@ export function useVaultListProblems(
   })
   return {
     worst: computed(() => problems.value.slice(0, MAX_SHOWN)),
-    setSync: (identity: PhoneIdentity | null | undefined, problem: string): void => {
-      sync.value = { identity, problem }
+    setSync: (
+      identity: PhoneIdentity | null | undefined,
+      problem: string,
+      isVaultSynced: boolean,
+    ): void => {
+      sync.value = { identity, isVaultSynced, problem }
     },
   }
 }

@@ -10,7 +10,11 @@ import { getProblems, type Problem, type ProblemSources } from '../lib/problems'
  */
 export function useProblems(
   apis: { readonly health: PluginHealthApi; readonly subscription: SubscriptionApi },
-  getSync: () => { readonly identity: PhoneIdentity | null | undefined; readonly problem: string },
+  getSync: () => {
+    readonly identity: PhoneIdentity | null | undefined
+    readonly isVaultSynced: boolean
+    readonly problem: string
+  },
 ): {
   readonly sources: ComputedRef<ProblemSources>
   readonly problems: ComputedRef<readonly Problem[]>
@@ -20,6 +24,7 @@ export function useProblems(
     const sync = getSync()
     return {
       syncProblem: sync.problem,
+      isVaultSynced: sync.isVaultSynced,
       identity: sync.identity,
       subscription: apis.subscription.current.value,
       isSubscriptionConfirmed: apis.subscription.isConfirmed.value,

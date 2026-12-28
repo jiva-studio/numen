@@ -70,16 +70,17 @@ export function createSubscription(phase: 'none' | 'active' | 'grace' | 'readOnl
 }
 
 /**
- * What a story starts the phone with; `answers` replace the answers of the plugin service, by method, and `identity`
- * those of the identity calls of the core; `hasJoinedDevice`
- * adds a device that joined the identity yesterday. A call of a method `unansweredMethods` names
- * gets no answer, and the actions in `failingActions` do not work. `play` is what Google Play sells and what its account pays for.
+ * What a story starts the phone with; with `hasNoSyncedVault` no vault of the phone is synced; `answers` replace the
+ * answers of the plugin service, by method, and `identity` those of the identity calls of the core; `hasJoinedDevice`
+ * adds a device that joined the identity yesterday. A call of a method `unansweredMethods` names gets no answer, and
+ * the actions in `failingActions` do not work. `play` is what Google Play sells and what its account pays for.
  */
 export interface PhoneSetup {
   readonly hasIdentity?: boolean
   readonly isBackedUp?: boolean
   readonly subscription?: ReturnType<typeof createSubscription>
   readonly isConnected?: boolean
+  readonly hasNoSyncedVault?: boolean
   readonly answers?: Parameters<typeof createPluginFetch>[0]
   readonly identity?: IdentityAnswers
   readonly words?: RecoveryWordsApi
@@ -109,13 +110,14 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
   const subscription = setup.subscription ?? createSubscription('active')
   const account = { isDeleted: false }
   const vaults = createPhoneVaults()
-  const status = createWiredStatus(setup.isConnected !== false)
+  const isConnected = setup.isConnected !== false && setup.hasNoSyncedVault !== true
+  const status = createWiredStatus(isConnected, setup.hasNoSyncedVault)
   const chat = createStoryChats(failingActions.includes('deleteChats'))
   const plugin = createPluginFetch({
     ...chat.answers,
     ListRemoteVaults: () => ({
       vaults: [
-        createRemoteVault('Garden', setup.isConnected !== false && vaults.vaults.some((one) => one.name === 'Garden')),
+        createRemoteVault('Garden', isConnected && vaults.vaults.some((one) => one.name === 'Garden')),
         ...['Recipes', 'Work', 'Reading'].map((name) => createRemoteVault(name, vaults.vaults.some((one) => one.name === name))),
       ],
     }),
