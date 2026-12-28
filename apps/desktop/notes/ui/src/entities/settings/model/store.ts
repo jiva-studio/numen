@@ -4,13 +4,13 @@
  * time. An answer of the vault, a read or a write, is shown only where its version is not older than
  * one already shown.
  */
-import { computed, ref, shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
 import { ReportedError } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
 import type { JsonValue } from '@/shared/api/json'
 import { createPluginSwitches, HOST_FIELD_ENABLED } from './pluginSwitches'
 import { createRemoteValues } from './remoteValues'
-import { translatePlugin } from './translatedPlugin'
+import { createTranslatedPlugins } from './translatedPlugins'
 import type {
   Configuration,
   PluginInfo,
@@ -84,18 +84,6 @@ const createAppDeclared = () => ({
   appGroups: shallowRef<readonly PluginSettingGroupInfo[]>([]),
 })
 
-/** The plugins as the core declared them, and the same with their texts in the language of the window. */
-const createPluginsDeclared = () => {
-  const declaredPlugins = shallowRef<readonly PluginInfo[]>([])
-  const plugins = computed({
-    get: () => declaredPlugins.value.map(translatePlugin),
-    set: (declared: readonly PluginInfo[]) => {
-      declaredPlugins.value = declared
-    },
-  })
-  return { declaredPlugins, plugins }
-}
-
 const createSettingWrites = (
   requestWrite: (values: ReadonlyMap<string, SettingEdit>) => Promise<void>,
   words: Words,
@@ -125,7 +113,8 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
 
   /** The file the settings stand in. */
   const path = ref('')
-  const { declaredPlugins, plugins } = createPluginsDeclared()
+  const declaredPlugins = shallowRef<readonly PluginInfo[]>([])
+  const plugins = createTranslatedPlugins(declaredPlugins)
   const { app, appGroups } = createAppDeclared()
 
   /** Whether a read has declared the settings and the file they stand in. */
