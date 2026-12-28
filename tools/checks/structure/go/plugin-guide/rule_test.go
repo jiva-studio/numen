@@ -10,7 +10,6 @@ const (
 	pointPrefix = "  - `"
 )
 
-// listQuotedNames returns the texts between backticks.
 func listQuotedNames(text string) []string {
 	var names []string
 	for {
@@ -24,7 +23,6 @@ func listQuotedNames(text string) []string {
 	}
 }
 
-// getFieldLines returns the text after the name of the field on the line that describes it, and the lines below it.
 func getFieldLines(guide, field string) (text string, below []string) {
 	lines := strings.Split(guide, "\n")
 	for i, line := range lines {
@@ -35,7 +33,6 @@ func getFieldLines(guide, field string) (text string, below []string) {
 	return "", nil
 }
 
-// readFieldNames returns the names in backticks on the line that describes the field, up to the text end when one is given.
 func readFieldNames(guide, field, end string) []string {
 	text, _ := getFieldLines(guide, field)
 	if end != "" {
@@ -44,7 +41,6 @@ func readFieldNames(guide, field, end string) []string {
 	return listQuotedNames(text)
 }
 
-// readFieldPoints returns the first name in backticks of each point of the list below the line that describes the field.
 func readFieldPoints(guide, field string) []string {
 	var names []string
 	_, below := getFieldLines(guide, field)

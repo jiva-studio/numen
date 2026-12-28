@@ -843,7 +843,6 @@
     {
       "name": "go/plugin-guide",
       "paths": [
-        "docs/plugins/README.md",
         "libs/plugin/catalog/manifest/*.go",
         "go.work"
       ],
