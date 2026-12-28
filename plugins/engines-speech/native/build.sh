@@ -26,7 +26,7 @@ for target in "$@"; do
 		linker=CARGO_TARGET_$(echo "$triple" | tr a-z- A-Z_)_LINKER
 		export "$linker=$bin/${triple}24-clang"
 	fi
-	rustup target add "$triple"
+	if command -v rustup > /dev/null; then rustup target add "$triple"; fi
 	cargo rustc --locked --release --lib --target "$triple" --crate-type "$kind"
 	mkdir -p "../library/$target"
 	cp "target/$triple/release/$file" "../library/$target/$file"

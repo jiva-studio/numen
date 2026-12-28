@@ -5,8 +5,6 @@ name: Speech library
 # the libraries of the computers into the archives of the plugin.
 on:
   workflow_call: {}
-  push:
-    branches: [feat/local-speech-plugin]
 
 permissions:
   contents: read
