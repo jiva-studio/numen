@@ -127,6 +127,22 @@
       "target": "apps-layers"
     },
     {
+      "name": "go/chunk-assembly",
+      "paths": [
+        "libs/core/kernel/**/*.go",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "core",
+        "fast"
+      ],
+      "selftest": "structure/go/chunk-assembly/check_test.go",
+      "runner": "go",
+      "target": "chunk-assembly"
+    },
+    {
       "name": "go/clock-port",
       "paths": [
         "**/*.go",
@@ -825,6 +841,25 @@
       "target": "plugin-gomod"
     },
     {
+      "name": "go/plugin-guide",
+      "paths": [
+        "docs/plugins/README.md",
+        "libs/plugin/catalog/manifest/*.go",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "docs",
+        "plugin",
+        "library",
+        "fast"
+      ],
+      "selftest": "structure/go/plugin-guide/check_test.go",
+      "runner": "go",
+      "target": "plugin-guide"
+    },
+    {
       "name": "go/plugin-independence",
       "paths": [
         "**/*.go",
@@ -844,6 +879,27 @@
       "selftest": "structure/go/plugin-independence/check_test.go",
       "runner": "go",
       "target": "plugin-independence"
+    },
+    {
+      "name": "go/plugin-index",
+      "paths": [
+        "libs/plugin/catalog/**/*.go",
+        "libs/shared/protocol/src/numen/v1/manifest_pb.ts",
+        "plugins/*/manifest.json",
+        "tools/build-plugin-index/build.mjs",
+        "tools/shared/manifests.mjs",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "plugin",
+        "library",
+        "fast"
+      ],
+      "selftest": "structure/go/plugin-index/check_test.go",
+      "runner": "go",
+      "target": "plugin-index"
     },
     {
       "name": "go/plugin-isolation-packages",
@@ -1698,6 +1754,8 @@
       "name": "ts/plugin-manifests",
       "paths": [
         "libs/shared/protocol/src/numen/v1/manifest_pb.ts",
+        "plugins/*/README.md",
+        "plugins/*/backend/**",
         "plugins/*/manifest.json",
         "plugins/*/package.json",
         "tools/plugin-versions/version.mjs",
@@ -1713,6 +1771,27 @@
       "runner": "verifiers",
       "module": "structure/ts/plugin-manifests/check.mjs",
       "export": "PLUGIN_MANIFEST_VERIFIERS"
+    },
+    {
+      "name": "ts/plugin-declarations",
+      "paths": [
+        "libs/**/*.go",
+        "libs/shared/protocol/src/numen/v1/manifest_pb.ts",
+        "plugins/**/*.go",
+        "plugins/*/frontend/**",
+        "plugins/*/manifest.json",
+        "tools/shared/manifests.mjs"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/ts/plugin-declarations/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/plugin-declarations/check.mjs",
+      "export": "PLUGIN_DECLARATION_VERIFIERS"
     },
     {
       "name": "ts/plugin-commands",

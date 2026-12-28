@@ -232,23 +232,31 @@ export function parsePackageJson(text) {
   return JSON.parse(text);
 }
 
+const SCRIPT_FILE = /\.(ts|tsx|mts|cts|js|mjs|cjs)$/;
+
+/** The scripts of a script file or a Vue component, each with the name it is parsed under and the lines above it; none for any other file. */
+export function listScripts(file, text) {
+  if (SCRIPT_FILE.test(file)) return [{ file, content: text, lineOffset: 0 }];
+  if (!file.endsWith(".vue")) return [];
+  const { descriptor } = parseVue(text);
+  return [descriptor.script, descriptor.scriptSetup]
+    .filter(Boolean)
+    .map((block) => ({ file: file.replace(/\.vue$/, ".ts"), content: block.content, lineOffset: block.loc.start.line - 1 }));
+}
+
 /** Reads a tracked source file as literals and code, by its extension; null for any other file. */
 export function readSource(file) {
-  const text = fs.readFileSync(path.join(REPO_ROOT, file), "utf8");
+  return readSourceText(file, fs.readFileSync(path.join(REPO_ROOT, file), "utf8"));
+}
+
+/** Reads the text of a source file as literals and code, by the extension of the file; null for any other file. */
+export function readSourceText(file, text) {
   if (/\.(go|proto)$/.test(file)) {
     const { imports, literals, comments, code } = readGo(text);
     return { literals: [...imports, ...literals], comments, code };
   }
-  if (file.endsWith(".vue")) {
-    const { descriptor } = parseVue(text);
-    const scripts = [descriptor.script, descriptor.scriptSetup].filter(Boolean);
-    const literals = scripts.flatMap(
-      (block) => readScriptLiterals(file.replace(/\.vue$/, ".ts"), block.content, block.loc.start.line - 1).literals,
-    );
-    return { literals };
-  }
-  if (/\.(ts|tsx|mts|cts|js|mjs|cjs)$/.test(file)) return readScriptLiterals(file, text);
-  return null;
+  if (!file.endsWith(".vue") && !SCRIPT_FILE.test(file)) return null;
+  return { literals: listScripts(file, text).flatMap((one) => readScriptLiterals(one.file, one.content, one.lineOffset).literals) };
 }
 
 /** The module specifiers of the import and export declarations of a script, read from its syntax tree. */
