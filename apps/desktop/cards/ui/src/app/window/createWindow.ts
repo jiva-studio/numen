@@ -50,8 +50,7 @@ export function createWindow(transport: Transport, deps: WindowDeps = {}) {
     noticeQueue.show(WINDOW_SOURCE, text, 'error'),
   )
   const backgroundTasks = useWindowTasks(createTaskApi(clients.windowService), noticeQueue)
-  const slotLayoutSource = createSlotLayoutSource(clients.settingsService)
-  const { getSlotLayout } = useSlotLayouts(slotLayoutSource)
+  const { getSlotLayout } = useSlotLayouts(createSlotLayoutSource(clients.settingsService))
   const { host, views } = createShellHost({
     frame: {
       openExternal: (href) => openExternalUrl(href, frameRuntime),
@@ -82,15 +81,7 @@ export function createWindow(transport: Transport, deps: WindowDeps = {}) {
   })
   const start = useAppStart(listPlugins, loader)
   useWindowKeys({ tabs, vaults })
-  const appearance = useAppearance(
-    {
-      themes: clients.themes,
-      listPlugins,
-      settings: clients.settingsService,
-      language: slotLayoutSource.language,
-    },
-    noticeQueue,
-  )
+  const appearance = useAppearance({ themes: clients.themes, listPlugins }, noticeQueue)
 
   usePluginStyles(views.styles, () => tabs.frontPlugins.value)
 

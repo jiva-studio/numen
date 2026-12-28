@@ -1,4 +1,3 @@
-import { ref, type Ref } from 'vue'
 import { createStreamReader } from '@numen/core-client'
 import coreEnglish from '@numen/core-locales/en.json?raw'
 import coreRussian from '@numen/core-locales/ru.json?raw'
@@ -38,13 +37,11 @@ function readLayout(valueJson: string | undefined): SlotLayout | undefined {
 
 async function readSlotLayouts(
   settings: SettingsService,
-  language: Ref<string>,
 ): Promise<ReadonlyMap<string, SlotLayout>> {
   const { plugins, app } = await settings.getSettings({})
   setTexts(plugins)
   const chosen = app.find((one) => one.key === 'appearance.language')?.valueJson
-  language.value = chosen ? String(JSON.parse(chosen)) : 'system'
-  applyLanguageChoice(language.value)
+  applyLanguageChoice(chosen ? JSON.parse(chosen) : 'system')
   return new Map(
     plugins.flatMap((one) => {
       const layout = readLayout(one.settings.find((setting) => setting.type === 'slots')?.valueJson)
@@ -82,19 +79,17 @@ export interface SlotLayoutSource {
 }
 
 /**
- * The layouts of the settings of the window, and the language they name, which each read of the layouts
- * applies to the window; `wait` is how long the follower waits before it follows again.
+ * The layouts of the settings of the window; each read of them also applies the language the settings name.
+ * `wait` is how long the follower waits before it follows again.
  */
 export function createSlotLayoutSource(
   settings: SettingsService,
   wait?: (ms: number) => Promise<void>,
-): SlotLayoutSource & { readonly language: Readonly<Ref<string>> } {
+): SlotLayoutSource {
   // The core reports its tasks and failures before the settings are read, and also when they cannot be.
   setTexts([])
-  const language = ref('system')
   return {
-    language,
-    readLayouts: () => readSlotLayouts(settings, language),
+    readLayouts: () => readSlotLayouts(settings),
     follow: (refresh) => createSettingsFollower(settings, refresh, wait),
   }
 }

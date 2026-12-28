@@ -656,7 +656,7 @@ describe('windowConfig and windowPalette', () => {
           },
         ]),
       },
-      read: { getCommittedSetting: () => true, getSetting: () => undefined },
+      read: { getCommittedSetting: () => true },
       write: { writeSettings },
     }
     const palette = createWindowSettingPalette({
