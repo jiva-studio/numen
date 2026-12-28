@@ -49,9 +49,9 @@ describe('the editor of a note', () => {
       },
     })
 
-    const written = await editor.write('Note.md', 'mine', { text: 'one', at: '1:0: 1 v1' })
+    const answer = await editor.write('Note.md', 'mine', { text: 'one', at: '1:0: 1 v1' })
 
-    expect(written).toEqual(asValue('1:0: 2 v2'))
+    expect(answer).toEqual(asValue('1:0: 2 v2'))
     expect(sent).toEqual([['Note.md', 'mine', { prose: 'one', stat: '1:0: 1 v1' }, true]])
   })
 

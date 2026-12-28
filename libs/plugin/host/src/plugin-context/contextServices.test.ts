@@ -392,13 +392,13 @@ describe('the registrations of a plugin in the open files', () => {
 describe('a file a plugin opens through the window', () => {
   const openFile = () => {
     const { context, buffers } = createContext(['vault:write'])
-    const opened = createOpenBuffer()
-    vi.mocked(buffers.open).mockReturnValue(opened)
+    const openBuffer = createOpenBuffer()
+    vi.mocked(buffers.open).mockReturnValue(openBuffer)
     const buffer = context.host.vault.buffers!.open('lists/todo.txt', EDITOR)
-    return { context, buffers, opened, buffer }
+    return { context, buffers, openBuffer, buffer }
   }
 
-  it('is opened in the name of the plugin', () => {
+  it('is openBuffer in the name of the plugin', () => {
     const { buffers } = openFile()
 
     expect(buffers.open).toHaveBeenCalledExactlyOnceWith(
@@ -409,17 +409,17 @@ describe('a file a plugin opens through the window', () => {
   })
 
   it('is written and closed when the plugin is disposed', () => {
-    const { context, opened } = openFile()
+    const { context, openBuffer } = openFile()
 
     context.subscriptions.disposeAll()
 
-    expect(opened.close).toHaveBeenCalledOnce()
-    expect(opened.discard).not.toHaveBeenCalled()
+    expect(openBuffer.close).toHaveBeenCalledOnce()
+    expect(openBuffer.discard).not.toHaveBeenCalled()
   })
 
   it('stays with the plugin while its text cannot be written, and leaves it once closed', async () => {
-    const { context, opened, buffer } = openFile()
-    opened.close.mockResolvedValueOnce(false)
+    const { context, openBuffer, buffer } = openFile()
+    openBuffer.close.mockResolvedValueOnce(false)
 
     expect(await buffer.close()).toBe(false)
     expect(context.plugin.identity.subscriptions).toHaveLength(1)
@@ -429,11 +429,11 @@ describe('a file a plugin opens through the window', () => {
   })
 
   it('leaves the plugin once discarded', () => {
-    const { context, opened, buffer } = openFile()
+    const { context, openBuffer, buffer } = openFile()
 
     buffer.discard()
 
-    expect(opened.discard).toHaveBeenCalledOnce()
+    expect(openBuffer.discard).toHaveBeenCalledOnce()
     expect(context.plugin.identity.subscriptions).toHaveLength(0)
   })
 })

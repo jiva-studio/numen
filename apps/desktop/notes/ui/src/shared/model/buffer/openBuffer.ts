@@ -38,9 +38,9 @@ function createCloseWaiters() {
       waiting.push(answer)
     },
     answer: (isClosed: boolean): void => {
-      const answered = waiting
+      const callbacks = waiting
       waiting = []
-      for (const one of answered) one(isClosed)
+      for (const one of callbacks) one(isClosed)
     },
   }
 }
@@ -107,8 +107,8 @@ function createReread(dispatch: (event: Event) => void, getPath: () => string) {
 }
 
 function createTabRunner({ path, editor, onClosed }: OpenBufferOptions) {
-  const opened = openTab(path)
-  const tab = shallowRef<Tab>(opened.tab)
+  const start = openTab(path)
+  const tab = shallowRef<Tab>(start.tab)
   const closeWaiters = createCloseWaiters()
   let isOpen = true
 
@@ -153,7 +153,7 @@ function createTabRunner({ path, editor, onClosed }: OpenBufferOptions) {
     else applyTransition(next)
   }
 
-  applyTransition(opened)
+  applyTransition(start)
 
   return { tab, dispatch, discard, closeWaiters, isOpen: () => isOpen, flush: queue.flushPending }
 }

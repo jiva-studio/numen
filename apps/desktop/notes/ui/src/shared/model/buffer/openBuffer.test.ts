@@ -92,12 +92,12 @@ describe('the text of an open file', () => {
 
 describe('a file that changes on disk while the editor cannot take a new text', () => {
   const changeWhileComposing = async () => {
-    const opened = await openFile()
-    opened.setComposing(true)
-    opened.files.set('Tides.txt', 'theirs')
-    opened.buffers.applyPathChanges(['Tides.txt'])
+    const file = await openFile()
+    file.setComposing(true)
+    file.files.set('Tides.txt', 'theirs')
+    file.buffers.applyPathChanges(['Tides.txt'])
     await settle()
-    return opened
+    return file
   }
 
   it('is shown a moment after the editor can', async () => {
@@ -136,11 +136,11 @@ describe('a file that changes on disk while the editor cannot take a new text', 
 
 describe('a file whose text could not be written', () => {
   const openFailedFile = async () => {
-    const opened = await openFile()
-    opened.answerWrites(() => asFailure('readOnly'))
-    opened.type('one two')
+    const file = await openFile()
+    file.answerWrites(() => asFailure('readOnly'))
+    file.type('one two')
     await waitForSave()
-    return opened
+    return file
   }
 
   it('shows the code of its error and is named among the unsaved', async () => {

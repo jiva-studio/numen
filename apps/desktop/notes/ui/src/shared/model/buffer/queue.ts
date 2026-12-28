@@ -71,11 +71,11 @@ export function createBufferQueue(deps: BufferQueueDeps) {
   const checkUnansweredText = async (request: WriteRequest): Promise<FileText | null> => {
     const { path, baseline, unansweredText } = request
     if (unansweredText === null) return baseline
-    const found = await editor.read(path)
-    const written =
-      found.ok && editor.isSameText(found.value.text, unansweredText) ? found.value : null
-    dispatch({ kind: 'checked', written })
-    return written ?? baseline
+    const answer = await editor.read(path)
+    const foundText =
+      answer.ok && editor.isSameText(answer.value.text, unansweredText) ? answer.value : null
+    dispatch({ kind: 'checked', written: foundText })
+    return foundText ?? baseline
   }
 
   const send = async (request: WriteRequest): Promise<WriteResult> => {

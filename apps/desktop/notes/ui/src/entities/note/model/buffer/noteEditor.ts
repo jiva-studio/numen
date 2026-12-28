@@ -22,8 +22,8 @@ export const createNoteEditor = (api: NoteBufferApi, body: ShallowRef<string>): 
     return asValue({ text: answer.value.body, at: answer.value.at ?? '' })
   },
   write: async (path, text, baseline) => {
-    const seen = baseline && { prose: baseline.text, stat: baseline.at }
-    const answer = await api.writeNote(path, text, seen, true)
+    const noteBaseline = baseline && { prose: baseline.text, stat: baseline.at }
+    const answer = await api.writeNote(path, text, noteBaseline, true)
     return answer.ok ? asValue(answer.value.at ?? '') : mapFailure(answer.error)
   },
   // The core ends the text it writes with a line break, so the texts are compared with one each.
