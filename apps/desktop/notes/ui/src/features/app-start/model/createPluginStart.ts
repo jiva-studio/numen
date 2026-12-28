@@ -3,6 +3,7 @@ import { runInBackground } from '@numen/ui'
 import type { PluginLoader } from '@numen/plugin-host'
 import { getFrontendPluginIds } from '@/entities/plugin'
 import { formatError } from '@/shared/api/errors'
+import { t } from '@/shared/lib/t'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 
 /** The plugins the settings name, as the window reads them. */
@@ -20,7 +21,7 @@ export function createPluginStart(deps: PluginStartDeps) {
   const { pluginLoader } = deps
   watch(deps.listPlugins, (plugins) => {
     runInBackground(pluginLoader.trackPlugins(getFrontendPluginIds(plugins)), (error) =>
-      deps.writeMessage(`Plugins were not tracked: ${formatError(error)}`, 'error'),
+      deps.writeMessage(t('plugins.notTracked', { reason: formatError(error) }), 'error'),
     )
   })
   return {

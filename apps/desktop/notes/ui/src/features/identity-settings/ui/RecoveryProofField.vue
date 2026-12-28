@@ -5,7 +5,7 @@
  */
 import { computed, useId } from 'vue'
 import type { ProofReading } from '../model/readProof'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -42,8 +42,8 @@ function onInput(event: Event): void {
       spellcheck="false"
       :value="text"
       :disabled="isDisabled"
-      :placeholder="placeholder ?? words.proofPlaceholder"
-      :aria-label="words.proofField"
+      :placeholder="placeholder ?? t('proof.placeholder')"
+      :aria-label="t('proof.field')"
       :aria-describedby="note !== '' ? noteId : undefined"
       :aria-invalid="isProblem || undefined"
       @input="onInput"

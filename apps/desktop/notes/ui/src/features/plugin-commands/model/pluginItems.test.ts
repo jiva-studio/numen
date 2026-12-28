@@ -7,7 +7,7 @@ import { nextTick, ref } from 'vue'
 import type { CommandItem } from '@numen/plugin-host'
 import type { Command } from '@/entities/command'
 import type { CommandTarget, RunSupport } from '@/shared/model/command'
-import { WORDS } from '@/shared/ui/words'
+import { t } from '@/shared/lib/t'
 import { createItemLists } from './pluginItems'
 
 const TARGET = {
@@ -92,7 +92,7 @@ describe('the commands with items in the palette', () => {
       {
         id: 'tab.move',
         title: '',
-        items: [{ id: '', title: WORDS.loadingItems, isDisabled: true }],
+        items: [{ id: '', title: t('common.loading'), isDisabled: true }],
       },
     ])
     expect(lists.lists.getStepGroups('unknown', 'q')).toStrictEqual([

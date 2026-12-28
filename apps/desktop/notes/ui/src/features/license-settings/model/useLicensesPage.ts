@@ -8,7 +8,7 @@ import type { LicenseInfo, LicenseProviderOptionInfo } from '@/entities/license'
 import type { Result } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
 import type { InstallationLicenses } from './types'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 export function useLicensesPage(getLicenses: () => InstallationLicenses) {
   const licenses = computed(() => getLicenses().list.value)
@@ -38,14 +38,14 @@ function getStatusText(license: LicenseInfo): string {
   switch (license.status) {
     case 'active':
       return license.instanceName !== ''
-        ? `${words.licenseStatusActive} · ${license.instanceName}`
-        : words.licenseStatusActive
+        ? `${t('licenses.active')} · ${license.instanceName}`
+        : t('licenses.active')
     case 'expired':
-      return words.licenseStatusExpired
+      return t('licenses.expiredStatus')
     case 'unverified':
-      return words.licenseStatusUnverified
+      return t('licenses.unverified')
     case 'inactive':
-      return words.licenseStatusInactive
+      return t('licenses.inactive')
   }
 }
 

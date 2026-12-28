@@ -8,7 +8,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type * as Ui from '@numen/ui'
 import { useVaults } from './useVaults'
-import { VAULT_WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 const reload = vi.hoisted(() => vi.fn())
 
@@ -89,7 +89,7 @@ describe('the vault list before and after it is requested for', () => {
     await expect(target.loadVaults()).rejects.toThrow('down')
 
     expect(getWriter).toHaveBeenCalledWith('listed')
-    expect(write).toHaveBeenCalledWith(VAULT_WORDS.unlisted, 'error')
+    expect(write).toHaveBeenCalledWith(t('vault.listUnavailable'), 'error')
     expect(target.vaultList.value).toEqual({ vaults: [], showing: '' })
   })
 })

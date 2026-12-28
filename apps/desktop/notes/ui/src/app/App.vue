@@ -16,9 +16,7 @@ import CoreFailureNotice from './CoreFailureNotice.vue'
 import { CommandPalette } from '@/features/command-palette'
 import { PluginDialogs } from '@/features/plugin-host'
 import type { WindowParts } from './window/createWindow'
-import { WORDS as words } from '@/shared/ui/words'
-import { WINDOW_WORDS } from './window/words'
-import { WORDS as note } from '@/entities/note'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -26,14 +24,6 @@ const props = defineProps<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-/** What the notes still unwritten are put in: the window's words and a note's. */
-const unsaved = {
-  going: words.going,
-  keep: note.keep,
-  take: note.take,
-  later: words.later,
-}
-
 const { tabs, vault, getTarget, palettes } = props.parts
 const { views, bootstrap } = props.parts.start
 const { tabOpeners } = tabs
@@ -54,7 +44,7 @@ provideDialogHost(content)
 <template>
   <!-- The window is drawn once the plugins of the window slots have started or the wait for them has
        passed, so the layout does not move when the bar is drawn. -->
-  <LoadingIndicator v-if="!isStarted" class="starting" :label="WINDOW_WORDS.appName" />
+  <LoadingIndicator v-if="!isStarted" class="starting" :label="t('app.name')" />
 
   <main v-else :class="{ 'is-highlighted': isHighlighted }">
     <SlotViewHost :view="titleBarView" :styles="pluginHost.slotViews.styles" />
@@ -67,11 +57,7 @@ provideDialogHost(content)
 
     <SlotViewHost :view="statusBarView" :styles="pluginHost.slotViews.styles" />
 
-    <UnsavedChangesPrompt
-      :conflicts="fileFlush.conflicts.value"
-      :get-note-title="getTitle"
-      :words="unsaved"
-    />
+    <UnsavedChangesPrompt :conflicts="fileFlush.conflicts.value" :get-note-title="getTitle" />
 
     <CommandPalette
       :commands="commands"

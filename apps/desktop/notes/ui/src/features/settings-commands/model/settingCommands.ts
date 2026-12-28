@@ -24,14 +24,8 @@ import {
 } from '../lib/settingsConfig'
 import { createNamedIcon } from '@numen/ui'
 import type { JsonValue } from '@/shared/api/json'
+import { t } from '@/shared/lib/t'
 import { getSettingCommandId, parseSettingCommandId } from '../lib/settingCommandId'
-
-/** The words a row is drawn with. */
-export interface SettingWords {
-  readonly current: string
-  readonly on: string
-  readonly off: string
-}
 
 /** What a setting flagged `preview` is applied and restored through. */
 export interface SettingPreview {
@@ -43,7 +37,6 @@ export interface SettingPreview {
 
 export interface SettingPaletteDeps {
   readonly getOwners: () => readonly SettingOwner[]
-  readonly words: SettingWords
   readonly preview: SettingPreview
   readonly write: (edits: readonly SettingEdit[]) => Promise<void>
 }
@@ -93,22 +86,18 @@ const getOptions = (setting: PluginSettingInfo): readonly PluginSettingOption[] 
     ? setting.activeOptions
     : (setting.options ?? [])
 
-const getMark = (
-  isCurrent: boolean,
-  detail: string,
-  words: SettingWords,
-): Pick<StepRow, 'detail' | 'isCurrent'> => {
-  const text = detail || (isCurrent ? words.current : '')
+const getMark = (isCurrent: boolean, detail: string): Pick<StepRow, 'detail' | 'isCurrent'> => {
+  const text = detail || (isCurrent ? t('palette.current') : '')
   return { ...(text ? { detail: text } : {}), ...(isCurrent ? { isCurrent } : {}) }
 }
 
-const getChoices = (setting: PluginSettingInfo, words: SettingWords): readonly Choice[] => {
+const getChoices = (setting: PluginSettingInfo): readonly Choice[] => {
   const current = setting.value ?? setting.default
   if (setting.type === SETTING_TYPE.boolean) {
     const isOn = Boolean(current)
     return [
-      { row: { id: 'on', title: words.on, ...getMark(isOn, '', words) }, value: true },
-      { row: { id: 'off', title: words.off, ...getMark(!isOn, '', words) }, value: false },
+      { row: { id: 'on', title: t('palette.on'), ...getMark(isOn, '') }, value: true },
+      { row: { id: 'off', title: t('palette.off'), ...getMark(!isOn, '') }, value: false },
     ]
   }
   if (setting.type === SETTING_TYPE.enum || setting.type === SETTING_TYPE.string) {
@@ -117,7 +106,7 @@ const getChoices = (setting: PluginSettingInfo, words: SettingWords): readonly C
       row: {
         id: one.value,
         title: one.title || one.value,
-        ...getMark(one.value === now, one.detail, words),
+        ...getMark(one.value === now, one.detail),
       },
       value: one.value,
     }))
@@ -128,7 +117,7 @@ const getChoices = (setting: PluginSettingInfo, words: SettingWords): readonly C
       row: {
         id: String(one),
         title: String(one),
-        ...getMark(Math.abs(one - now) < 1e-6, '', words),
+        ...getMark(Math.abs(one - now) < 1e-6, ''),
       },
       value: one,
     }))
@@ -192,7 +181,7 @@ export function createSettingPalette(deps: SettingPaletteDeps): SettingPalette {
   const getStepGroups = (command: string): readonly StepGroup[] => {
     const found = findSetting(command)
     if (!found) return []
-    const items = getChoices(found.setting, deps.words).map((one) => one.row)
+    const items = getChoices(found.setting).map((one) => one.row)
     return [{ id: command, title: found.setting.title, items }]
   }
 
@@ -204,7 +193,7 @@ export function createSettingPalette(deps: SettingPaletteDeps): SettingPalette {
       if (previewed.delete(command)) deps.preview.restore(path)
       return
     }
-    const choice = getChoices(found.setting, deps.words).find((one) => one.row.id === item)
+    const choice = getChoices(found.setting).find((one) => one.row.id === item)
     if (!choice) return
     previewed.add(command)
     deps.preview.apply(path, choice.value)
@@ -213,7 +202,7 @@ export function createSettingPalette(deps: SettingPaletteDeps): SettingPalette {
   const choose = async (command: string, item: string): Promise<void> => {
     const found = findSetting(command)
     if (!found) return
-    const choice = getChoices(found.setting, deps.words).find((one) => one.row.id === item)
+    const choice = getChoices(found.setting).find((one) => one.row.id === item)
     if (!choice) return
     previewed.delete(command)
     const path = getSettingPath(found.owner.id, found.setting.key)

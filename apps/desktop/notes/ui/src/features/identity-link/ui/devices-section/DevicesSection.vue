@@ -11,7 +11,7 @@ import type { AccountPlugin, DeviceInfo } from '@/entities/identity'
 import type { DeviceCalls } from '../../model/types'
 import { useDevices } from '../../model/useDevices'
 import { useHostLink } from '../../model/useHostLink'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 import { LinkDialog } from '../link-dialog'
 import DeviceRow from './DeviceRow.vue'
 
@@ -46,9 +46,9 @@ function onClose(): void {
 </script>
 
 <template>
-  <section class="devices" :aria-label="words.devices">
+  <section class="devices" :aria-label="t('devices.title')">
     <p v-for="text in joined" :key="text" role="status" class="devices__joined">{{ text }}</p>
-    <ul class="devices__list" :aria-label="words.devices">
+    <ul class="devices__list" :aria-label="t('devices.title')">
       <DeviceRow
         v-for="device in shown"
         :key="device.fingerprint"
@@ -70,11 +70,11 @@ function onClose(): void {
     <ConfirmDialog
       v-if="asked !== undefined"
       tone="danger"
-      :text="words.deviceRevokeWarning(asked.name, asked.fingerprint)"
-      :label="words.deviceRevokeTitle"
-      :close-label="words.linkClose"
-      :confirm-text="words.deviceRevoke"
-      :cancel-text="words.deviceRevokeCancel"
+      :text="t('devices.removeWarning', { name: asked.name, fingerprint: asked.fingerprint })"
+      :label="t('devices.removeTitle')"
+      :close-label="t('common.close')"
+      :confirm-text="t('devices.remove')"
+      :cancel-text="t('common.cancel')"
       @confirm="confirmRevoke"
       @cancel="asked = undefined"
     />

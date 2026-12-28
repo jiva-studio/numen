@@ -5,7 +5,7 @@
  */
 import { FileKey } from '@lucide/vue'
 import { EmptyBlock, IslandCard } from '@numen/ui'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{ problem: string; isBusy: boolean }>()
@@ -14,8 +14,8 @@ const emit = defineEmits<{ (e: 'plaintext'): void; (e: 'passphrase'): void }>()
 </script>
 
 <template>
-  <IslandCard :title="words.rowTitle">
-    <EmptyBlock :icon="FileKey" :title="words.startTitle" :text="words.startText">
+  <IslandCard :title="t('keyFile.rowTitle')">
+    <EmptyBlock :icon="FileKey" :title="t('keyFile.startTitle')" :text="t('keyFile.startText')">
       <div class="key-file-start__links">
         <button
           type="button"
@@ -23,7 +23,7 @@ const emit = defineEmits<{ (e: 'plaintext'): void; (e: 'passphrase'): void }>()
           :disabled="isBusy"
           @click="emit('plaintext')"
         >
-          {{ words.startPlaintext }}
+          {{ t('keyFile.keepPlain') }}
         </button>
         <span class="key-file-start__dot" aria-hidden="true">·</span>
         <button
@@ -32,7 +32,7 @@ const emit = defineEmits<{ (e: 'plaintext'): void; (e: 'passphrase'): void }>()
           :disabled="isBusy"
           @click="emit('passphrase')"
         >
-          {{ words.startPassphrase }}
+          {{ t('keyFile.protect') }}
         </button>
       </div>
       <p v-if="problem !== ''" role="alert" class="key-file-start__problem">{{ problem }}</p>

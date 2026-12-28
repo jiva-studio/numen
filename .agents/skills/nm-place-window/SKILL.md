@@ -41,7 +41,7 @@ A slice is split into segments. A segment imports the segments after it in this 
 | `lib`    | Pure TypeScript: types, mappers, rules, formatters. No Vue, no DOM, no clock, no timers.                                                                                                                        |
 | `config` | Constants and static tables of the slice.                                                                                                                                                                       |
 
-A `.vue` file lives in `ui/` alone. The words a slice shows are in `words.ts` at the root of the slice. A slice that holds only types and pure functions has `lib/` and `index.ts` and no other segment.
+A `.vue` file lives in `ui/` alone. The texts a slice shows are in `locales/` beside the `package.json` of the app. A slice that holds only types and pure functions has `lib/` and `index.ts` and no other segment.
 
 A model never imports the wire. `shared/api/clients.ts` makes the clients from the transports of the window, `app/window/createWindowApi.ts` calls the `api` factories with them, and the composition in `app` hands each `api` to the model that needs it. The `model` imports only the type of its `../api`; `api` maps the wire and returns the slice's own types. A call to the core is made by the model of the slice that owns it. A component takes props and emits events, and holds no client, no `api` and no injected service. A test of the model runs against a real in-memory transport (`@numen/core-client/testing`), and a spy is only on the outer edge (the network, the filesystem, the navigator).
 
@@ -64,7 +64,7 @@ A model never imports the wire. `shared/api/clients.ts` makes the clients from t
 | A composable                                                         | `model/<useName>.ts` of the slice: one responsibility, at most eight returned properties, the file named as the composable                                                                                                 |
 | A factory of a service                                               | `model/create<Thing>.ts`; its ports are parameters                                                                                                                                                                         |
 | A platform capability (clock, scheduler, viewport, storage)          | A port: a parameter of the function that needs it, with the browser default supplied by `app`                                                                                                                              |
-| A text the user reads                                                | `words.ts` of the slice that shows it                                                                                                                                                                                      |
+| A text the user reads                                                | `locales/en.json` and the file of every other language beside it; `t` of `src/shared/lib/t.ts` is called where the text is shown, and its result is never kept                                                             |
 | A component                                                          | `ui/<Name>/<Name>.vue` of the slice, with `<Name>.stories.ts` and `<Name>.test.ts` beside it                                                                                                                               |
 | A story                                                              | Next to its component. The story of a whole page is in `pages/<tab>/ui/`; the story of the composed shell is in `app/`.                                                                                                |
 | A test                                                               | Next to the file it tests, `<name>.test.ts`. Helpers shared by tests are in `src/testing/`.                                                                                                                                |
@@ -106,12 +106,14 @@ apps/desktop/notes/ui/src/
 │   └── command/                  the Command type that features declare and the reader of its title: model/
 └── shared/
     ├── api/                      clients.ts: makes the core clients from the transports; errors.ts: the error text helpers
-    ├── lib/                      paths, text ranges: what two or more slices use
+    ├── lib/                      t.ts: the translator of the app; paths, text ranges: what two or more slices use
     ├── model/                    the palette engine (command/: registry, steps, values, keys), the notices, the remote values
     └── ui/                       a base component that two or more slices draw
 ```
 
 A folder in this tree that does not exist yet is created when its first code arrives, together with its first consumer. A file in `shared/` that one slice uses moves into that slice.
+
+The texts shown to a person are in `apps/desktop/notes/ui/locales/`, one file per language: `en.json`, `ru.json`.
 
 ## Target layout of flashcards
 
@@ -142,7 +144,7 @@ apps/desktop/cards/ui/src/
     └── lib/                      window.ts: the target of the window
 ```
 
-`words.ts` and the version string belong to the slice that shows them.
+The texts are in `locales/` beside `src/`. The version string belongs to the slice that shows it.
 
 ## The line between window, plugin and core
 
@@ -221,5 +223,5 @@ A check sees imports and syntax. These calls are made by the person writing and 
 - A fallible operation returns `Result`, and its failure key is `error`.
 - Lengths: a length is a `rem` or `em` literal on the property (`padding: 0.375rem`) or a token; a local custom property is optional (`--row: 1.5rem`) for a dimension that several properties of one component share; `px` only for a 1px hairline border.
 - A comment states a fact the code cannot show. Prose is plain technical English.
-- A test checks behavior through the real path and fails when the behavior breaks. None reads CSS text or measures a look. A scenario uses the words of the product from `words.ts`.
+- A test checks behavior through the real path and fails when the behavior breaks. None reads CSS text or measures a look. A scenario uses the words of the product from `locales/en.json`.
 - A moved file is moved. Nothing keeps the old path or the old layout working.

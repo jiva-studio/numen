@@ -7,7 +7,7 @@ import { ref, useTemplateRef } from 'vue'
 import { ChevronDown, ExternalLink } from '@lucide/vue'
 import { Button, useOutsidePress } from '@numen/ui'
 import type { LicenseProviderOptionInfo } from '@/entities/license'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{
@@ -47,10 +47,10 @@ function onClose(): void {
       aria-haspopup="menu"
       @click="onToggle"
     >
-      {{ words.licenseBuy }}
+      {{ t('licenses.buy') }}
       <ChevronDown :size="14" aria-hidden="true" />
     </Button>
-    <div v-if="isOpen" class="license-buy__menu" role="menu" :aria-label="words.licenseBuy">
+    <div v-if="isOpen" class="license-buy__menu" role="menu" :aria-label="t('licenses.buy')">
       <a
         v-for="option in options"
         :key="option.provider"

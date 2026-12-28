@@ -13,7 +13,7 @@ import {
   mockVaultState,
   settle,
 } from '@/testing/window'
-import { SETTINGS_WORDS, type PluginSettingInfo } from '@/entities/settings'
+import type { PluginSettingInfo } from '@/entities/settings'
 
 const MARKER = 'data-appearance'
 const IS_MODE = 'mode'
@@ -236,7 +236,7 @@ describe('the commands of the settings over how the window is drawn', () => {
       await press('Enter')
       await wait()
 
-      expect(listCards().join(' ')).toContain(SETTINGS_WORDS.unturned)
+      expect(listCards().join(' ')).toContain('Setting not saved:')
       expect(getHeadStyles()).toStrictEqual([PAIR, SERVED, SIZED])
     })
   })

@@ -5,7 +5,7 @@
  */
 import type { WindowFrame } from '@numen/workbench'
 import { createConnectionStore } from '@/entities/connection'
-import { createSettingsStore, SETTINGS_WORDS } from '@/entities/settings'
+import { createSettingsStore } from '@/entities/settings'
 import { createWindowPluginStatus } from '@/features/plugin-host'
 import { createEmitter } from '@/shared/api/emitter'
 import { createCommandRegistry, type SettingsRequest } from '@/shared/model/command'
@@ -15,11 +15,7 @@ import type { WindowApi } from './createWindowApi'
 export function createWindowFoundation(api: WindowApi) {
   const { configuration } = api
   const log = createRecordedMessageLog(createMessageLog(), api.window.recordMessage)
-  const rest = createSettingsStore(
-    configuration.settings,
-    SETTINGS_WORDS,
-    log.getWriter('configured'),
-  )
+  const rest = createSettingsStore(configuration.settings, log.getWriter('configured'))
   return {
     log,
     rest,

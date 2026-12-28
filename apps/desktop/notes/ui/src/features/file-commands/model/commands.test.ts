@@ -9,7 +9,8 @@ import type { CommandTarget as RowTarget } from '@numen/plugin-host'
 import { createHandledApi } from '@/testing/coreAnswers'
 import type { CommandInvocation, CommandTarget } from '@/shared/model/command'
 import { invoke } from '@/testing/invocation'
-import { FILE_WORDS as words } from '../words'
+import { ERRORS } from '@/shared/api/errors'
+import { t } from '@/shared/lib/t'
 import { createFileCommands } from './commands'
 
 const front = (override: Partial<CommandTarget> = {}): CommandTarget => ({
@@ -113,7 +114,7 @@ describe('the commands over files', () => {
     expect(set.commands.find((one) => one.id === 'app:file.open#document')).toMatchObject({
       command: 'app:file.open',
       group: 'file',
-      text: words.readDocument,
+      text: t('commands.openDocument'),
     })
   })
 })
@@ -140,7 +141,7 @@ describe('a file filed somewhere else', () => {
     await one.carry(createMoveInvocation('notes/Ontology.md'))
 
     expect(one.actions).toStrictEqual([])
-    expect(one.notices).toStrictEqual([words.unanswered])
+    expect(one.notices).toStrictEqual([t('notes.unresolvedConflict')])
     expect(one.severities).toStrictEqual(['warning'])
   })
 
@@ -149,7 +150,7 @@ describe('a file filed somewhere else', () => {
 
     await one.carry(createMoveInvocation('notes/Ontology.md'))
 
-    expect(one.notices).toStrictEqual([words.alreadyExists])
+    expect(one.notices).toStrictEqual([t('files.alreadyExists')])
   })
 
   it('says why the vault refused it, in the words of the error', async () => {
@@ -157,7 +158,7 @@ describe('a file filed somewhere else', () => {
 
     await one.carry(createMoveInvocation('notes/Ontology.md'))
 
-    expect(one.notices).toStrictEqual([words.errors.notFound])
+    expect(one.notices).toStrictEqual([ERRORS.notFound])
     expect(one.severities).toStrictEqual(['error'])
   })
 
@@ -185,7 +186,7 @@ describe('a folder made', () => {
 
     await one.carry(invoke('app:folder.create', front(), 'physics/heat'))
 
-    expect(one.notices).toStrictEqual([words.alreadyExists])
+    expect(one.notices).toStrictEqual([t('files.alreadyExists')])
   })
 
   it('reports an error when the vault rejects the folder name', async () => {
@@ -193,7 +194,7 @@ describe('a folder made', () => {
 
     await one.carry(invoke('app:folder.create', front(), 'physics/..'))
 
-    expect(one.notices).toStrictEqual([words.errors.invalidName])
+    expect(one.notices).toStrictEqual([ERRORS.invalidName])
     expect(one.severities).toStrictEqual(['error'])
   })
 
@@ -250,7 +251,7 @@ describe('a folder made over a folder', () => {
     const made = await one.carry(invoke('app:folder.create', folder('physics')))
 
     expect(made).toBe('')
-    expect(one.notices).toStrictEqual([words.alreadyExists])
+    expect(one.notices).toStrictEqual([t('files.alreadyExists')])
   })
 })
 

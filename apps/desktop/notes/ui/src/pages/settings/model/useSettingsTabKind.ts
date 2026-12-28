@@ -7,7 +7,7 @@ import type { TabKind, WindowHandle } from '@/entities/tab'
 import { SETTINGS } from '@/entities/tab'
 import type { MarkedSetting } from '@/features/plugin-settings'
 import type { Installation, SettingsTabState } from '../types'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import type { SettingsRequest } from '@/shared/model/command'
 
 export function useSettingsTabKind(
@@ -38,7 +38,7 @@ export function useSettingsTabKind(
       return state
     },
     pane,
-    getTitle: () => words.settings,
+    getTitle: () => t('common.settings'),
     display: { isTool: true },
     address: { getIdentity: () => SETTINGS },
   }

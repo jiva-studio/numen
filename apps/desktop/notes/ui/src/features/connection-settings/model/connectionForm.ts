@@ -24,7 +24,7 @@ import {
   getStoredSecretKeys,
   isStoredKeyLost,
 } from '@/entities/connection'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 /** What the form is made from and where it saves. */
 export interface ConnectionFormInput {
@@ -120,7 +120,7 @@ function createActions(
     const missing = getMissingFields(type, state.values, state.secrets, storedKeys)
     if (missing.length > 0) {
       const titles = type.fields.filter((one) => missing.includes(one.key)).map((one) => one.title)
-      state.problem = `${words.connectionRequired} ${titles.join(', ')}`
+      state.problem = `${t('connections.required')} ${titles.join(', ')}`
       return null
     }
     state.isSaving = true

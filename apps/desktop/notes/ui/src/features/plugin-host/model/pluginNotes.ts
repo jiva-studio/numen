@@ -1,12 +1,8 @@
 /**
  * The reads and writes of a plugin's note tab, in the order the tab made them.
  */
-import {
-  convertErrorCode,
-  ERROR_MESSAGES,
-  type NoteResult,
-  type WriteResult,
-} from '@/entities/note'
+import { convertErrorCode, type NoteResult, type WriteResult } from '@/entities/note'
+import { t } from '@/shared/lib/t'
 
 /** The queries a plugin's note tab makes to the vault. */
 export interface PluginNotesDeps {
@@ -28,9 +24,6 @@ export interface PluginNotes {
   readonly readNote: (path: string) => Promise<{ body: string; at?: string; error?: string }>
   readonly writeNote: (path: string, body: string) => Promise<void>
 }
-
-const NOT_WRITTEN = 'the note could not be written'
-const UNREADABLE = 'the frontmatter of this note cannot be read'
 
 interface QueuedWrite {
   body: string
@@ -72,7 +65,7 @@ export const createPluginNotes = (deps: PluginNotesDeps): PluginNotes => {
     const run = async (): Promise<void> => {
       if (queued.get(path) === job) queued.delete(path)
       const reply = await deps.write(path, job.body, null)
-      if (!reply.ok) throw new Error(NOT_WRITTEN)
+      if (!reply.ok) throw new Error(t('noteErrors.notWritten'))
     }
     queued.set(path, job)
     job.promise = enqueue(path, run)
@@ -84,7 +77,7 @@ export const createPluginNotes = (deps: PluginNotesDeps): PluginNotes => {
     queued.delete(path)
     const reply = await (before ? before.then(() => deps.read(path)) : deps.read(path))
     if (reply.ok) return reply.value
-    return { body: '', error: ERROR_MESSAGES[convertErrorCode(reply.error)] || UNREADABLE }
+    return { body: '', error: t(`noteErrors.${convertErrorCode(reply.error)}`) }
   }
 
   const write: PluginNotes['write'] = (path, body, observed) => {
@@ -95,8 +88,8 @@ export const createPluginNotes = (deps: PluginNotesDeps): PluginNotes => {
         stat: observed.at,
       })
       if (!reply.ok && reply.error === 'changed')
-        throw new Error('The note changed on disk. Reopen it before saving.')
-      if (!reply.ok || !reply.value.at) throw new Error(NOT_WRITTEN)
+        throw new Error(t('noteErrors.reopen'))
+      if (!reply.ok || !reply.value.at) throw new Error(t('noteErrors.notWritten'))
       return reply.value.at
     })
   }

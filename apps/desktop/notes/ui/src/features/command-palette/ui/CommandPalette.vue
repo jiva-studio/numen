@@ -12,36 +12,33 @@ import { reportFailure, runInBackground } from '@numen/ui'
 import { Palette, type ActionWords, type PaletteWords } from '@numen/workbench'
 import { findOptionIcon, findRowEmoji, findRowIcon } from '../model/rowIcons'
 import { usePaletteInput } from '../model/usePaletteInput'
-import { WORDS as windowWords } from '@/shared/ui/words'
-import { PALETTE_WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 import type { CommandPaletteProps } from './CommandPalette.types'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<CommandPaletteProps>()
 
-const words = { ...windowWords, ...PALETTE_WORDS }
-
 /* --------------------------------- State ---------------------------------- */
-const actionWords: ActionWords = {
-  name: words.actions,
-  placeholder: words.findAction,
-  silence: words.noAction,
-}
+const actionWords = computed<ActionWords>(() => ({
+  name: t('palette.actions'),
+  placeholder: t('palette.searchActions'),
+  silence: t('palette.noActions'),
+}))
 
 const { field, type, choose, dismiss, goBack } = usePaletteInput({
   commands: props.commands,
   search: props.search,
   doing: props.doing,
   runChoice: props.runChoice,
-  findPlaceholder: () => words.find,
+  findPlaceholder: () => t('palette.search'),
 })
 
 /** The words of the palette, of the question of a plugin while one is asked. */
 const paletteWords = computed<PaletteWords>(() => ({
-  name: words.find,
+  name: t('palette.search'),
   placeholder: props.picker.question.value?.placeholder ?? field.value.placeholder,
   crumb: props.picker.question.value?.crumb ?? field.value.crumb,
-  actions: actionWords,
+  actions: actionWords.value,
 }))
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -104,7 +101,7 @@ function getRowEmoji(id: string): string {
       <span class="nothing-found">
         <Search class="nothing-found__icon" data-palette="nothing-icon" aria-hidden="true" />
         <span class="nothing-found__text" data-palette="nothing-text">
-          {{ words.nothingFound(search.typed.value.trim()) }}
+          {{ t('palette.nothingFound', { query: search.typed.value.trim() }) }}
         </span>
       </span>
     </template>

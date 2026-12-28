@@ -6,7 +6,7 @@
 import { computed } from 'vue'
 import { Button } from '@numen/ui'
 import type { ProofReading } from '../model/readProof'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import IdentityDialog from './IdentityDialog.vue'
 import RecoveryProofField from './RecoveryProofField.vue'
 
@@ -30,8 +30,8 @@ const isComplete = computed(() => props.reading.proof !== undefined)
 
 <template>
   <IdentityDialog
-    :title="words.kitDialogTitle"
-    :hint="words.kitProofHint"
+    :title="t('kit.download')"
+    :hint="t('kit.proofHint')"
     @submit="emit('download')"
     @cancel="emit('cancel')"
   >
@@ -44,10 +44,10 @@ const isComplete = computed(() => props.reading.proof !== undefined)
     />
     <template #actions>
       <Button type="button" variant="ghost" :disabled="isBusy" @click="emit('cancel')">
-        {{ words.identityCancel }}
+        {{ t('common.cancel') }}
       </Button>
       <Button type="submit" variant="solid" :disabled="isBusy || !isComplete">
-        {{ isBusy ? words.kitDownloading : words.kitDownload }}
+        {{ isBusy ? t('common.saving') : t('kit.downloadPdf') }}
       </Button>
     </template>
   </IdentityDialog>

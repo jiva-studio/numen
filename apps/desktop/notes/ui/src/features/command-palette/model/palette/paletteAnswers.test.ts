@@ -8,12 +8,9 @@ import { type CommandTarget, type RunSupport } from '@/shared/model/command'
 import { createCommandPalette } from './palette'
 import type { VaultList, Vault } from '@/entities/vault'
 import type { NameMatch } from '../search/search'
-import { WORDS as windowWords } from '@/shared/ui/words'
-import { PALETTE_WORDS } from '../../words'
+import { t } from '@/shared/lib/t'
 import { createAppCommands } from '@/testing/appCommands'
 import { createDeferred, type Deferred } from '@/testing/deferred'
-
-const words = { ...windowWords, ...PALETTE_WORDS }
 
 function rethrow(error: unknown): never {
   throw error
@@ -127,7 +124,6 @@ const createPalette = (
   const retainedItem = createLists(entries)
   const commands = createCommandPalette({
     core,
-    words,
     getTarget: () => activeTarget.value,
     knows: window.knows,
     lists: retainedItem.paletteLists,
@@ -185,7 +181,6 @@ const createSlowPalette = (commandLists: Record<string, readonly StepGroup[]> = 
   }
   const commands = createCommandPalette({
     core,
-    words,
     getTarget: () => front(),
     knows: createLookup().knows,
     lists: createLists(commandLists).paletteLists,
@@ -222,7 +217,7 @@ describe('a step that asks for a note, as the vault answers', () => {
     expect(describeGroup(commands.view.groups)).toStrictEqual({
       items: [],
       isWorking: false,
-      silence: words.typeNote,
+      silence: t('palette.searchNotes'),
     })
   })
 
@@ -235,7 +230,7 @@ describe('a step that asks for a note, as the vault answers', () => {
 
     commands.palette.startCommand('app:file.open#note', front())
 
-    expect(getEmptyMessage(commands.view.groups, 'picking')).toBe(words.typeNote)
+    expect(getEmptyMessage(commands.view.groups, 'picking')).toBe(t('palette.searchNotes'))
   })
 
   it('is working while the vault has not answered', async () => {
@@ -248,7 +243,7 @@ describe('a step that asks for a note, as the vault answers', () => {
     expect(describeGroup(commands.view.groups)).toStrictEqual({
       items: [],
       isWorking: true,
-      silence: words.noneFound,
+      silence: t('palette.noneFound'),
     })
   })
 
@@ -264,7 +259,7 @@ describe('a step that asks for a note, as the vault answers', () => {
     expect(describeGroup(commands.view.groups)).toStrictEqual({
       items: ['physics/Entropy.md'],
       isWorking: false,
-      silence: words.noneFound,
+      silence: t('palette.noneFound'),
     })
   })
 
@@ -296,7 +291,7 @@ describe('a step that asks for a note, as the vault answers', () => {
     expect(describeGroup(commands.view.groups)).toStrictEqual({
       items: [],
       isWorking: false,
-      silence: words.typeNote,
+      silence: t('palette.searchNotes'),
     })
   })
 
@@ -373,7 +368,7 @@ describe('a step that asks for a note, as the vault answers', () => {
     expect(describeGroup(commands.view.groups)).toStrictEqual({
       items: ['physics/Entropy.md'],
       isWorking: false,
-      silence: words.noneFound,
+      silence: t('palette.noneFound'),
     })
   })
 
@@ -403,7 +398,7 @@ describe('a step that asks for a note, as the vault answers', () => {
     expect(describeGroup(commands.view.groups)).toStrictEqual({
       items: [],
       isWorking: false,
-      silence: words.noQuery,
+      silence: t('palette.searchFailed'),
     })
   })
 
@@ -418,7 +413,7 @@ describe('a step that asks for a note, as the vault answers', () => {
     commands.palette.setTyped('en').catch(rethrow)
     await settle()
 
-    expect(getEmptyMessage(commands.view.groups, 'picking')).toBe(words.noneFound)
+    expect(getEmptyMessage(commands.view.groups, 'picking')).toBe(t('palette.noneFound'))
   })
 
   it('draws no answer to a question requested at a step that was left', async () => {
@@ -472,7 +467,7 @@ describe('a step that asks for a vault, as the list answers', () => {
     expect(describeGroup(commands.view.groups)).toStrictEqual({
       items: [],
       isWorking: true,
-      silence: words.noneFound,
+      silence: t('palette.noneFound'),
     })
   })
 
@@ -488,7 +483,7 @@ describe('a step that asks for a vault, as the list answers', () => {
     expect(describeGroup(commands.view.groups)).toStrictEqual({
       items: [],
       isWorking: true,
-      silence: words.noneFound,
+      silence: t('palette.noneFound'),
     })
 
     lists[1]?.answer(installation(vault('heat', 'Heat')))
@@ -497,7 +492,7 @@ describe('a step that asks for a vault, as the list answers', () => {
     expect(describeGroup(commands.view.groups)).toStrictEqual({
       items: ['heat'],
       isWorking: false,
-      silence: words.noneFound,
+      silence: t('palette.noneFound'),
     })
   })
 
@@ -515,7 +510,7 @@ describe('a step that asks for a vault, as the list answers', () => {
     expect(describeGroup(commands.view.groups)).toStrictEqual({
       items: ['physics', 'heat'],
       isWorking: false,
-      silence: words.noneFound,
+      silence: t('palette.noneFound'),
     })
   })
 
@@ -529,7 +524,7 @@ describe('a step that asks for a vault, as the list answers', () => {
     expect(describeGroup(commands.view.groups)).toStrictEqual({
       items: [],
       isWorking: false,
-      silence: words.noQuery,
+      silence: t('palette.searchFailed'),
     })
   })
 
@@ -553,6 +548,6 @@ describe('a command requested for while a step remains open', () => {
     commands.palette.startCommand('app:note.rename', front())
     commands.navigation.leaveStep()
 
-    expect(commands.navigation.crumb.value).toBe(words.child)
+    expect(commands.navigation.crumb.value).toBe(t('commands.createChildNote'))
   })
 })

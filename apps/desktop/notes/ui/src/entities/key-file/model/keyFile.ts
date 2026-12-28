@@ -9,7 +9,8 @@ import type { MessageWriter } from '@/shared/model/notices/messages'
 import { createRemoteCalls } from '@/shared/model/remote/createRemoteCalls'
 import type { KeyFileApi } from '../api/keyFile'
 import type { KeyFileFailure, KeyFileRequest, KeyFileState } from '../lib/types'
-import { KEY_FILE_WORDS } from '../words'
+import { t } from '@/shared/lib/t'
+import { describeFailure } from '../lib/describeFailure'
 
 const readRequest = (state: KeyFileState): KeyFileRequest | undefined =>
   state.isLocked ? 'unlock' : undefined
@@ -20,7 +21,15 @@ export function createKeyFileStore(api: KeyFileApi, notify: MessageWriter) {
   const problem = ref('')
   const isBusy = ref(false)
   let answer: ((isDone: boolean) => void) | undefined
-  const remote = createRemoteCalls<KeyFileFailure>(KEY_FILE_WORDS, notify)
+  const remote = createRemoteCalls<KeyFileFailure>(
+    {
+      get loadFailed() {
+        return t('keyFile.loadFailed')
+      },
+      describeFailure,
+    },
+    notify,
+  )
 
   const load = (): Promise<KeyFileState | undefined> =>
     remote.load(

@@ -5,16 +5,13 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { WORDS as windowWords } from '@/shared/ui/words'
-import { PALETTE_WORDS } from '../../words'
+import { t } from '@/shared/lib/t'
 import type { PendingStep } from '../../lib/step/step'
 import type { StepGroup } from '@/shared/model/command'
 import type { Command, PromptStep } from '@/entities/command'
 import type { CommandTarget } from '@/shared/model/command'
 import type { NameMatch } from '../search/search'
 import { createPaletteSteps, createStepChoice } from './navigation'
-
-const words = { ...windowWords, ...PALETTE_WORDS }
 
 const on: CommandTarget = {
   tab: 'tab-1',
@@ -46,7 +43,6 @@ const createSteps = (groups: readonly StepGroup[] = []) => {
   const happened: string[] = []
   const invoked: [string, CommandTarget, string | undefined][] = []
   const steps = createPaletteSteps({
-    words,
     lists: { getStepGroups: () => groups, applyItemPreview: vi.fn() },
     knows: { getTitle: () => '', getTabAt: () => null },
     text,
@@ -84,7 +80,7 @@ describe('the palette at its list of commands', () => {
 
     expect(steps.steps.value).toStrictEqual([])
     expect(steps.here.value).toBeNull()
-    expect(steps.position.placeholder.value).toBe(words.typeCommand)
+    expect(steps.position.placeholder.value).toBe(t('palette.typeCommand'))
     expect(steps.position.step.value).toBe('0::commands')
   })
 })
@@ -111,7 +107,7 @@ describe('a step taken', () => {
     const { steps } = createSteps()
 
     steps.stack.pushStep(pending('retypedName'))
-    expect(steps.position.placeholder.value).toBe(words.typeBack)
+    expect(steps.position.placeholder.value).toBe(t('palette.typeNoteName'))
   })
 
   it('is taken back with what was found and lit release', () => {
@@ -135,7 +131,7 @@ describe('what a step is over', () => {
       steps.naming.getStepLabel(
         pending('confirmation', { on: { ...on, others: ['a.md', 'b.md'] } }),
       ),
-    ).toBe(words.several(3))
+    ).toBe(t('palette.files', { count: 3 }))
   })
 
   it('is returned by its title where it is over one', () => {

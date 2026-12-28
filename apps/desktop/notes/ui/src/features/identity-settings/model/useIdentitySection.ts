@@ -9,7 +9,7 @@ import { computed, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import { runInBackground } from '@numen/ui'
 import { formatError } from '@/shared/api/errors'
 import type { IdentityCalls } from './types'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import { useIdentityDelete } from './useIdentityDelete'
 import { useIdentityCall } from './useIdentityCall'
 import { useRestoreSources } from './useRestoreSources'
@@ -87,7 +87,7 @@ export function useIdentitySection(
   const keep = async (): Promise<void> => {
     if (isBusy.value) return
     if (!confirmation.check()) {
-      problem.value = words.identityNotValid
+      problem.value = t('identity.invalidWords')
       return
     }
     const kept = setup.recoveryWords.value

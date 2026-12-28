@@ -4,6 +4,7 @@
 import { runInBackground } from '@numen/ui'
 import type { useVaults } from '@/entities/vault'
 import { formatError } from '@/shared/api/errors'
+import { t } from '@/shared/lib/t'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import { createAppStart } from './createAppStart'
 import { createAppStop } from './createAppStop'
@@ -28,7 +29,7 @@ export interface WindowBootstrapDeps {
 export function createWindowBootstrap(deps: WindowBootstrapDeps) {
   const { vaults, settings, window, editing, layout, plugins, writeMessage } = deps
   const reportError = (error: unknown) =>
-    writeMessage(`The window did not start cleanly: ${formatError(error)}`, 'error')
+    writeMessage(t('start.notClean', { reason: formatError(error) }), 'error')
 
   let stopEditorTokens = (): void => undefined
   const appStart = createAppStart({
@@ -43,13 +44,13 @@ export function createWindowBootstrap(deps: WindowBootstrapDeps) {
     waitForInterfacePlugins: plugins.waitForInterface,
     startWindow: () => {
       runInBackground(deps.tabLinkSession.start(), (error) =>
-        writeMessage(`The tab links stopped: ${formatError(error)}`, 'error'),
+        writeMessage(t('tabs.linksStopped', { reason: formatError(error) }), 'error'),
       )
       return window.start()
     },
     startEditing: () =>
       runInBackground(editing.fileFlush.start(), (error) =>
-        writeMessage(`Saving on quit stopped: ${formatError(error)}`, 'error'),
+        writeMessage(t('start.savingStopped', { reason: formatError(error) }), 'error'),
       ),
     reportError,
   })

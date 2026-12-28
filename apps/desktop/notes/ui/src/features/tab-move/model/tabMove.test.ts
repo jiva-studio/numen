@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { WIRE_ERROR_CODE, type WireErrorCodeValue } from '@numen/core-client'
 import type { Tab } from '@/entities/tab'
+import { t } from '@/shared/lib/t'
 import { createAnsweredApi } from '@/testing/coreAnswers'
-import { ACCEPT_ATTEMPTS, ACCEPT_RETRY_MS, ASKING_MESSAGE, STILL_OPEN_MESSAGE } from '../lib/move'
+import { ACCEPT_ATTEMPTS, ACCEPT_RETRY_MS } from '../lib/move'
 import type { PaneRect } from '../lib/move'
 import { createMovedTabOpener, createTabMover, type TabMoverDeps } from './tabMove'
 
@@ -149,7 +150,7 @@ describe('moveTab', () => {
 
     await mover.moveTab(ORBITS_ID, 'window-b')
 
-    expect(deps.writeMessage).toHaveBeenCalledExactlyOnceWith(STILL_OPEN_MESSAGE, 'error')
+    expect(deps.writeMessage).toHaveBeenCalledExactlyOnceWith(t('tabMove.stillOpen'), 'error')
   })
 
   it('does not move a tab that is asking', async () => {
@@ -159,7 +160,7 @@ describe('moveTab', () => {
 
     expect(deps.notes.flushPending).not.toHaveBeenCalled()
     expect(core.moveTab).not.toHaveBeenCalled()
-    expect(deps.writeMessage).toHaveBeenCalledWith(ASKING_MESSAGE, 'error')
+    expect(deps.writeMessage).toHaveBeenCalledWith(t('tabMove.asking'), 'error')
   })
 
   it('does not move a tab that is asking after the flush', async () => {

@@ -4,7 +4,7 @@ import { formatBytesOf } from '@numen/ui'
 import { getFileName } from '@/shared/lib/paths'
 import { DOWNLOAD_KIND, formatDownloadFailure } from '../lib/downloadFailure'
 import type { AnyTabKind, TabKind } from '../lib/kinds'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 import type { WindowTabs } from './windowTabs'
 
 /** What a download tab holds: the file, its title, the failure that ended the download, and what retries it. */
@@ -63,7 +63,7 @@ export function createDownloadTabs(
         const bytes = getProgress(path)
         return {
           title: entry?.title || getFileName(path),
-          failure: entry ? entry.failure : WORDS.downloadFailed,
+          failure: entry ? entry.failure : t('tabs.downloadFailed'),
           progress: bytes ? bytes.bytesDone / bytes.bytesTotal : undefined,
           size: bytes ? formatBytesOf(bytes.bytesDone, bytes.bytesTotal) : '',
         }

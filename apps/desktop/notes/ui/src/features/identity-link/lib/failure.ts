@@ -1,5 +1,6 @@
 import type { LinkInfo } from '@/entities/identity'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
+import { getLinkReason } from './linkReason'
 import type { LinkView } from './phases'
 
 /** What a link dialog says when the link stopped: its heading and the reason under it. */
@@ -16,11 +17,11 @@ export function getLinkFailure(
 ): LinkFailure | undefined {
   switch (view) {
     case 'stalled':
-      return { heading: words.linkStalledTitle, message: words.linkStalled }
+      return { heading: t('link.notStartedTitle'), message: t('link.serverUnavailable') }
     case 'refused':
-      return { heading: words.linkRefusedTitle, message: problem }
+      return { heading: t('link.notStartedTitle'), message: problem }
     case 'failed':
-      return { heading: words.linkFailedTitle, message: words.linkReason(link?.reason) }
+      return { heading: t('link.failedTitle'), message: getLinkReason(link?.reason) }
     default:
       return undefined
   }

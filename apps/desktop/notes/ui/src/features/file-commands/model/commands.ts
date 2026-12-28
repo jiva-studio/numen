@@ -12,9 +12,9 @@ import {
 } from '@/shared/model/command'
 import type { DownloadRegistry, FileApi } from '@/entities/file'
 import type { MessageWriter } from '@/shared/model/notices/messages'
-import { formatError } from '@/shared/api/errors'
+import { ERRORS, formatError } from '@/shared/api/errors'
 import { generateUniqueName } from '@/shared/lib/paths'
-import { FILE_WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /** What the commands over files use of the window. */
 export interface FileCommandsDeps {
@@ -30,13 +30,13 @@ const moveFileCommand = async (
 ): Promise<void> => {
   if (!invocation.name || invocation.name === invocation.target.path) return
   const tab = await flushTab(invocation.target.path, deps.notes)
-  if (tab.isWaiting) return deps.writeMessage(FILE_WORDS.unanswered, 'warning')
+  if (tab.isWaiting) return deps.writeMessage(t('notes.unresolvedConflict'), 'warning')
   const answer = await deps.files.moveFile(invocation.target.path, invocation.name)
   if (answer.ok) return
   if (answer.error === 'alreadyExists') {
-    return deps.writeMessage(FILE_WORDS.alreadyExists, 'error')
+    return deps.writeMessage(t('files.alreadyExists'), 'error')
   }
-  deps.writeMessage(FILE_WORDS.errors[answer.error], 'error')
+  deps.writeMessage(ERRORS[answer.error], 'error')
 }
 
 const downloadFileCommand = async (
@@ -67,7 +67,7 @@ const getUntitledFolderPath = async (
 ): Promise<string> => {
   if (!invocation.target.isFolder) return ''
   const existing = (await deps.files.listFiles(invocation.target.path)).map((one) => one.name)
-  const name = generateUniqueName(existing, FILE_WORDS.untitledFolder)
+  const name = generateUniqueName(existing, t('files.newFolder'))
   return invocation.target.path ? `${invocation.target.path}/${name}` : name
 }
 
@@ -80,8 +80,8 @@ const createFolderCommand = async (
   const answer = await deps.files.createFolder(path)
   if (!answer.ok) {
     if (answer.error === 'alreadyExists')
-      return deps.writeMessage(FILE_WORDS.alreadyExists, 'error')
-    return deps.writeMessage(FILE_WORDS.errors[answer.error], 'error')
+      return deps.writeMessage(t('files.alreadyExists'), 'error')
+    return deps.writeMessage(ERRORS[answer.error], 'error')
   }
   return path
 }
@@ -96,7 +96,9 @@ export const createFileCommands = (deps: FileCommandsDeps): FeatureCommands => (
     // The slots draw these two over the row of a file; the palette offers no row for them.
     {
       id: COMMAND.downloadFile,
-      text: FILE_WORDS.download,
+      get text() {
+        return t('commands.downloadFile')
+      },
       group: 'file',
       when: 'target.isNote || target.isFile',
       isAvailable: () => false,
@@ -104,7 +106,9 @@ export const createFileCommands = (deps: FileCommandsDeps): FeatureCommands => (
     },
     {
       id: COMMAND.dropDownload,
-      text: FILE_WORDS.dropDownload,
+      get text() {
+        return t('commands.dropDownload')
+      },
       group: 'file',
       when: 'target.isNote || target.isFile',
       isAvailable: () => false,
@@ -112,7 +116,9 @@ export const createFileCommands = (deps: FileCommandsDeps): FeatureCommands => (
     },
     {
       id: COMMAND.createFolder,
-      text: FILE_WORDS.newFolder,
+      get text() {
+        return t('commands.createFolder')
+      },
       group: 'window',
       input: 'name',
       canOmitNameOverFolder: true,
@@ -121,7 +127,9 @@ export const createFileCommands = (deps: FileCommandsDeps): FeatureCommands => (
     {
       id: ROW.openDocument,
       command: COMMAND.openFile,
-      text: FILE_WORDS.readDocument,
+      get text() {
+        return t('commands.openDocument')
+      },
       group: 'file',
       ...withWhen('target.isFile && !window.isTabOpen'),
     },

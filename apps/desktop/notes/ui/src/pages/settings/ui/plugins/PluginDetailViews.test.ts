@@ -12,7 +12,6 @@ import type { Installation } from '../../types'
 import { getSettingAt as at } from '@/testing/settings/settingAt'
 import type { PluginInfo, PluginSettingInfo, SettingEdit } from '@/entities/settings'
 import type { PluginHealthItem } from '@/entities/plugin'
-import { WORDS as words } from '../../words'
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -234,30 +233,32 @@ describe('the data of a plugin', () => {
     const { wrapper, getPluginData } = await createDataDetail(0)
 
     expect(getPluginData).toHaveBeenCalledWith('test.transcriber')
-    expect(findButton(wrapper, words.pluginDataDelete)).toBeUndefined()
+    expect(findButton(wrapper, 'Delete data')).toBeUndefined()
   })
 
   it('deletes the data only after the person confirms', async () => {
     const { wrapper, deletePluginData } = await createDataDetail(3)
-    expect(wrapper.get('[role="tabpanel"]').text()).toContain(words.pluginDataDetail(3))
-
-    await findButton(wrapper, words.pluginDataDelete)!.trigger('click')
-    expect(deletePluginData).not.toHaveBeenCalled()
-    expect(wrapper.get(`[role="alert"][aria-label="${words.pluginDataDelete}"]`).text()).toContain(
-      words.pluginDataAsking('Transcriber', 3),
+    expect(wrapper.get('[role="tabpanel"]').text()).toContain(
+      "3 files in the plugin's folder of this vault.",
     )
 
-    await findButton(wrapper, words.pluginDataConfirm)!.trigger('click')
+    await findButton(wrapper, 'Delete data')!.trigger('click')
+    expect(deletePluginData).not.toHaveBeenCalled()
+    expect(wrapper.get('[role="alert"][aria-label="Delete data"]').text()).toContain(
+      'Delete 3 files of Transcriber? Its texts leave search. This cannot be undone.',
+    )
+
+    await findButton(wrapper, 'Delete')!.trigger('click')
     await flushPromises()
     expect(deletePluginData).toHaveBeenCalledExactlyOnceWith('test.transcriber')
-    expect(findButton(wrapper, words.pluginDataDelete)).toBeUndefined()
+    expect(findButton(wrapper, 'Delete data')).toBeUndefined()
   })
 
   it('keeps the data when the person keeps it', async () => {
     const { wrapper, deletePluginData } = await createDataDetail(2)
 
-    await findButton(wrapper, words.pluginDataDelete)!.trigger('click')
-    await findButton(wrapper, words.pluginDataKeep)!.trigger('click')
+    await findButton(wrapper, 'Delete data')!.trigger('click')
+    await findButton(wrapper, 'Keep')!.trigger('click')
 
     expect(deletePluginData).not.toHaveBeenCalled()
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
@@ -266,14 +267,14 @@ describe('the data of a plugin', () => {
   it('shows why the data was not deleted', async () => {
     const { wrapper } = await createDataDetail(2, 'the vault is read-only')
 
-    await findButton(wrapper, words.pluginDataDelete)!.trigger('click')
-    await findButton(wrapper, words.pluginDataConfirm)!.trigger('click')
+    await findButton(wrapper, 'Delete data')!.trigger('click')
+    await findButton(wrapper, 'Delete')!.trigger('click')
     await flushPromises()
 
     expect(wrapper.findAll('[role="alert"]').map((one) => one.text())).toContain(
       'the vault is read-only',
     )
-    expect(findButton(wrapper, words.pluginDataDelete)).toBeDefined()
+    expect(findButton(wrapper, 'Delete data')).toBeDefined()
   })
 })
 

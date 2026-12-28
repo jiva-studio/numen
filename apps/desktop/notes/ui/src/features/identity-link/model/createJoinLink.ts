@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import type { LinkCalls } from '../lib/types'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import { createLinkScan } from './createLinkScan'
 import { createLinkSession } from './createLinkSession'
 import type { JoinState } from './types'
@@ -46,7 +46,7 @@ export function createJoinLink(options: JoinLinkOptions) {
     extra:
       view.value === 'scan' && !isPasting.value
         ? {
-            label: isRetrying.value ? words.linkTryAgain : words.linkPasteInstead,
+            label: isRetrying.value ? t('common.tryAgain') : t('link.paste'),
             isDisabled: session.isBusy.value,
           }
         : undefined,
@@ -54,7 +54,7 @@ export function createJoinLink(options: JoinLinkOptions) {
 
   function getHint(): string {
     if (view.value !== 'scan') return ''
-    return isPasting.value ? words.linkJoinPasteHint : words.linkJoinHint
+    return isPasting.value ? t('link.pasteHint') : t('link.scanHint')
   }
 
   function setText(next: string): void {

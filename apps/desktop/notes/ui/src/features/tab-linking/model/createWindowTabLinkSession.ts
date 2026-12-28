@@ -5,6 +5,7 @@
 import { ref, watch } from 'vue'
 import { runInBackground, win } from '@numen/ui'
 import { formatError } from '@/shared/api/errors'
+import { t } from '@/shared/lib/t'
 import type { MovedTab, WindowTabs } from '@/entities/tab'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { TabLinksState } from '../types'
@@ -34,7 +35,7 @@ export function createWindowTabLinkSession(deps: WindowTabLinkSessionDeps) {
       isHighlighted.value = isOn
     },
     onError: (error) =>
-      writeMessage(`The tab links were not written: ${formatError(error)}`, 'error'),
+      writeMessage(t('tabs.linksNotWritten', { reason: formatError(error) }), 'error'),
   })
   watch(() => {
     const report = getWindowReport(deps.windowTabs, deps.isMain)
@@ -46,7 +47,7 @@ export function createWindowTabLinkSession(deps: WindowTabLinkSessionDeps) {
   win.addEventListener('pageshow', (event) => {
     if (!event.persisted) return
     runInBackground(session.reopen(), (error) =>
-      writeMessage(`The tab links stopped: ${formatError(error)}`, 'error'),
+      writeMessage(t('tabs.linksStopped', { reason: formatError(error) }), 'error'),
     )
   })
   return { isHighlighted, start: session.start, close: session.close }

@@ -5,7 +5,7 @@
 import { createDownloadClient } from '@numen/core-client'
 import { ReportedError } from '@numen/result'
 import type { WindowClients } from '@/shared/api/clients'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /** The condition the core names when the sync plugin does not start because the device has no identity. */
 const IDENTITY_REQUIREMENT = 'identity'
@@ -18,7 +18,7 @@ export const createDownloadApi = (files: WindowClients['files']) => {
       const answer = await downloadClient.fetchFile(path)
       if (!answer.ok) {
         if (answer.error.unmetRequirement === IDENTITY_REQUIREMENT) {
-          throw new ReportedError(WORDS.downloadNeedsIdentity)
+          throw new ReportedError(t('files.downloadNeedsIdentity'))
         }
         throw new ReportedError(answer.error.message)
       }

@@ -10,7 +10,6 @@ import type { CommandItemLists } from '@/features/plugin-commands'
 import { createWindowSettings } from '@/features/settings-commands'
 import { createTabCommandsDeps } from '@/features/tab-commands'
 import type { MessageWriter } from '@/shared/model/notices/messages'
-import { WORDS as words } from '@/shared/ui/words'
 import { collectFeatureCommands } from './createFeatureCommands'
 import { createTabsPart } from './createTabsPart'
 import { createVaultServices } from './createVaultServices'
@@ -73,7 +72,6 @@ function collectBaseCommands(parts: BaseCommandsParts) {
       },
       plugins: { enablePlugin: tabs.enablePlugin, writeMessage },
     },
-    words,
   )
 }
 
@@ -130,7 +128,6 @@ export function createWindowBase(deps: WindowBaseDeps) {
       watchSettings: api.configuration.settings.watchSettings,
       rest,
       connections: foundation.connections,
-      words,
       log,
       onSizeChanged: () => measureTabs(windowTabs),
     }),

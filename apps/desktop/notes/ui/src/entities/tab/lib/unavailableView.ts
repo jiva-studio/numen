@@ -1,3 +1,5 @@
+import { t } from '@/shared/lib/t'
+
 /** How a plugin stands: switched off, offered by a source and not installed, or installed and enabled. */
 export type PluginStanding = 'disabled' | 'offered' | 'installed'
 
@@ -34,43 +36,45 @@ export interface UnavailableView {
   readonly pluginId: string | undefined
 }
 
-const MISSING: UnavailableView = {
-  heading: 'Plugin unavailable',
-  message: 'The plugin for this tab is disabled or missing.',
+const createMissingView = (): UnavailableView => ({
+  heading: t('unavailable.title'),
+  message: t('unavailable.message'),
   action: 'inspect',
-  actionText: 'Open Settings',
+  actionText: t('unavailable.openSettings'),
   pluginId: undefined,
-}
+})
 
 const createIncompatibleView = (plugin: TabKindPlugin, detail: string): UnavailableView => ({
-  heading: 'Plugin incompatible',
-  message: `${plugin.name} cannot run in this application: ${detail}`,
+  heading: t('unavailable.incompatibleTitle'),
+  message: t('unavailable.incompatible', { name: plugin.name, detail }),
   action: 'inspect',
-  actionText: 'Open Settings',
+  actionText: t('unavailable.openSettings'),
   pluginId: plugin.id,
 })
 
 const createDisabledView = (plugin: TabKindPlugin, isEnabling: boolean): UnavailableView => ({
-  heading: 'Plugin disabled',
-  message: `The plugin for ${plugin.feature} is disabled.`,
+  heading: t('unavailable.disabledTitle'),
+  message: t('unavailable.disabled', { feature: plugin.feature }),
   action: 'enable',
-  actionText: isEnabling ? `Enabling ${plugin.name}…` : `Enable ${plugin.name}`,
+  actionText: isEnabling
+    ? t('unavailable.enabling', { name: plugin.name })
+    : t('unavailable.enable', { name: plugin.name }),
   pluginId: plugin.id,
 })
 
 const createOfferedView = (plugin: TabKindPlugin): UnavailableView => ({
-  heading: 'Plugin not installed',
-  message: `The plugin for ${plugin.feature} is not installed.`,
+  heading: t('unavailable.notInstalledTitle'),
+  message: t('unavailable.notInstalled', { feature: plugin.feature }),
   action: 'install',
-  actionText: `Install ${plugin.name}`,
+  actionText: t('unavailable.install', { name: plugin.name }),
   pluginId: plugin.id,
 })
 
 const createNotRunning = (plugin: TabKindPlugin): UnavailableView => ({
-  heading: 'Plugin not running',
-  message: `The plugin for ${plugin.feature} is not running.`,
+  heading: t('unavailable.notRunningTitle'),
+  message: t('unavailable.notRunning', { feature: plugin.feature }),
   action: 'inspect',
-  actionText: 'Open Settings',
+  actionText: t('unavailable.openSettings'),
   pluginId: plugin.id,
 })
 
@@ -83,7 +87,7 @@ export function getUnavailableView(
   isEnabling: boolean,
 ): UnavailableView | undefined {
   if (lookup.status === 'pending') return undefined
-  if (lookup.status === 'missing') return MISSING
+  if (lookup.status === 'missing') return createMissingView()
   const { plugin } = lookup
   if (plugin.incompatibility !== null) return createIncompatibleView(plugin, plugin.incompatibility)
   if (plugin.standing === 'disabled') return createDisabledView(plugin, isEnabling)

@@ -10,14 +10,13 @@ import { getPaletteView } from '../view/view'
 import type { CommandPaletteDeps, PaletteSession } from './session'
 
 export function usePaletteView(
-  deps: Pick<CommandPaletteDeps, 'words' | 'runs' | 'lists' | 'core'>,
+  deps: Pick<CommandPaletteDeps, 'runs' | 'lists' | 'core'>,
   session: PaletteSession,
 ) {
   const { state, steps, on, rows } = session
   const { getCommands, byId } = rows
 
   const draws = getPaletteView({
-    words: deps.words,
     get commands() {
       return getCommands()
     },

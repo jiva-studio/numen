@@ -1,6 +1,7 @@
 import { runInBackground } from '@numen/ui'
 import type { PluginStatus } from '@numen/plugin-host'
 import { formatError } from '@/shared/api/errors'
+import { t } from '@/shared/lib/t'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 
 /** A plugin as the settings list it: its id and the file extensions its readers open. */
@@ -25,7 +26,7 @@ export function createTabPluginStarts(deps: TabPluginStartsDeps) {
     startTabKind: (kind: string): Promise<void> => status.startTabPlugins([kind]),
     startKindPlugin: (kind: string): void =>
       runInBackground(status.startTabPlugins([kind]), (error) =>
-        writeMessage(`The plugin of the ${kind} tab did not start: ${formatError(error)}`, 'error'),
+        writeMessage(t('tabs.pluginNotStarted', { kind, reason: formatError(error) }), 'error'),
       ),
     startExtensionReader: async (extension: string): Promise<void> => {
       const plugins = deps

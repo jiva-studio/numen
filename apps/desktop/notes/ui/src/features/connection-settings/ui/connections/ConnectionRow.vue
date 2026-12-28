@@ -9,7 +9,7 @@ import { computed, useTemplateRef } from 'vue'
 import { NavigationRow } from '@numen/plugin-manager'
 import type { ConnectionInfo, ConnectionTypeInfo } from '@/entities/connection'
 import { getLocationText, getConnectionState, getUsedByNames } from '@/entities/connection'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
@@ -28,7 +28,11 @@ const location = computed(() => getLocationText(props.type, props.connection))
 const usedBy = computed(() => getUsedByNames(props.connection.uses))
 const row = useTemplateRef<InstanceType<typeof NavigationRow>>('row')
 const detail = computed(() =>
-  [typeTitle.value, location.value, usedBy.value === '' ? '' : words.connectionUsedBy(usedBy.value)]
+  [
+    typeTitle.value,
+    location.value,
+    usedBy.value === '' ? '' : t('connections.usedBy', { names: usedBy.value }),
+  ]
     .filter((one) => one !== '')
     .join(' · '),
 )
@@ -52,14 +56,14 @@ function onEdit(): void {
   >
     <template #trail>
       <span v-if="connection.isDetected" class="connection-row__chip">
-        {{ words.connectionDetected }}
+        {{ t('connections.discovered') }}
       </span>
       <span v-if="state === 'unavailable'" class="connection-row__chip connection-row__chip--bad">
-        {{ words.connectionUnavailable }}
+        {{ t('connections.typeUnavailable') }}
       </span>
       <template v-else>
         <span v-if="state === 'incomplete'" class="connection-row__chip connection-row__chip--warn">
-          {{ words.connectionIncomplete }}
+          {{ t('connections.incomplete') }}
         </span>
       </template>
     </template>

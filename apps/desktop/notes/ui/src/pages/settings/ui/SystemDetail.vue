@@ -16,7 +16,7 @@ import type { PluginInfo } from '@/entities/settings'
 import type { InstallationConnections } from '@/features/connection-settings'
 import type { VectorRecipesApi } from '@/features/vector-recipes'
 import type { InstallationPlugin } from '../types'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -34,13 +34,6 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const TITLES = {
-  system: words.systemSettings,
-  appearance: words.appearanceSettings,
-  editor: words.editorSettings,
-  search: words.searchSettings,
-} as const
-
 /** The owner the core declares the settings of the shell under. */
 const owner = computed<PluginInfo>(() => ({
   id: 'app',
@@ -64,7 +57,7 @@ function onBack(): void {
 </script>
 
 <template>
-  <SettingsPage :path="[words.settings, TITLES[props.section]]" @open="onBack">
+  <SettingsPage :path="[t('common.settings'), t(`settings.${props.section}`)]" @open="onBack">
     <div class="system-detail">
       <PluginConnectionSections
         v-if="props.section === 'search'"
@@ -95,7 +88,7 @@ function onBack(): void {
       />
 
       <p v-if="props.section === 'system'" class="system-detail__file">
-        {{ props.settings.file.value || words.file }}
+        {{ props.settings.file.value || t('settings.file') }}
       </p>
     </div>
   </SettingsPage>

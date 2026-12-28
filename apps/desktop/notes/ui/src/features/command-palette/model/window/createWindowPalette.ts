@@ -6,10 +6,8 @@
 import type { Ref } from 'vue'
 import type { Command } from '@/entities/command'
 import type { CommandDeps, CommandTarget } from '@/shared/model/command'
-import { WORDS } from '@/shared/ui/words'
 import type { CommandsDeps, NoteLookup, PaletteLists } from '../../types'
 import type { SearchDeps } from '@/entities/search'
-import { PALETTE_WORDS } from '../../words'
 import { createCommandPalette } from '../palette/palette'
 import { createChoiceRunner } from '../run/createChoiceRunner'
 import { createCommandRunner, type PluginCommandPort } from '../run/createCommandRunner'
@@ -47,14 +45,12 @@ export interface WindowPaletteDeps {
 export function createWindowPalette(deps: WindowPaletteDeps) {
   const { commandDeps, getTarget, plugin, searchCore } = deps
   const { lists } = plugin
-  const words = { ...WORDS, ...PALETTE_WORDS }
-  const search = useSearch(searchCore, words, { ...deps.searchOptions, getTarget })
+  const search = useSearch(searchCore, { ...deps.searchOptions, getTarget })
   const commands = createCommandPalette({
     core: {
       ...searchCore,
       ...deps.vaultLists,
     },
-    words,
     getTarget: getTarget,
     knows: deps.knows,
     lists: lists.lists,

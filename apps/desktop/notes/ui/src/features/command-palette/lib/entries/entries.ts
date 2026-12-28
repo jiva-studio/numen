@@ -6,15 +6,11 @@
  * that makes the note.
  */
 import { COMMAND, type CommandTarget } from '@/shared/model/command'
-import type { Words } from '../../words'
-
-/** The words of the actions that create a note. */
-type CreateNoteWords = Pick<Words, 'creates' | 'asChild' | 'asParent' | 'asJump'>
+import { t } from '@/shared/lib/t'
 
 /** What the actions that create a note are made from. */
 export interface CreateNoteOptions {
   readonly text: string
-  readonly words: CreateNoteWords
   readonly target: CommandTarget
 }
 
@@ -28,16 +24,15 @@ export interface CreateNoteAction {
  * The relations to the note in front are offered only when a note is in front.
  */
 export const getCreateNoteActions = (options: CreateNoteOptions): readonly CreateNoteAction[] => {
-  const { text, words, target } = options
+  const { text, target } = options
   const name = text.trim()
   if (!name) return []
-  const quoted = `“${name}”`
   const relations = target.path
     ? [
-        { id: COMMAND.createChildNote, text: `${words.asChild} ${quoted}` },
-        { id: COMMAND.createParentNote, text: `${words.asParent} ${quoted}` },
-        { id: COMMAND.createJumpNote, text: `${words.asJump} ${quoted}` },
+        { id: COMMAND.createChildNote, text: t('palette.createAsChild', { name }) },
+        { id: COMMAND.createParentNote, text: t('palette.createAsParent', { name }) },
+        { id: COMMAND.createJumpNote, text: t('palette.createAsJump', { name }) },
       ]
     : []
-  return [{ id: COMMAND.createNote, text: `${words.creates} ${quoted}` }, ...relations]
+  return [{ id: COMMAND.createNote, text: t('palette.createNote', { name }) }, ...relations]
 }

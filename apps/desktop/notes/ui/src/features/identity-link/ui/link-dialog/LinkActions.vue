@@ -8,7 +8,7 @@ import { computed } from 'vue'
 import { Button } from '@numen/ui'
 import type { LinkView } from '../../lib/phases'
 import { getPrimaryAction } from '../../lib/primaryAction'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
@@ -40,7 +40,7 @@ const isDone = computed(() => props.view === 'linked')
       :disabled="isAsking && isBusy"
       @click="isAsking ? emit('decline') : emit('close')"
     >
-      {{ view === 'peer' ? words.linkDecline : isAsking ? words.linkCancel : words.linkClose }}
+      {{ view === 'peer' ? t('link.decline') : isAsking ? t('common.cancel') : t('common.close') }}
     </Button>
     <Button
       v-if="extra"
@@ -55,7 +55,7 @@ const isDone = computed(() => props.view === 'linked')
       {{ primary.label }}
     </Button>
     <Button v-if="isDone" type="button" variant="solid" @click="emit('close')">
-      {{ words.linkDone }}
+      {{ t('link.done') }}
     </Button>
   </div>
 </template>

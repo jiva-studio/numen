@@ -15,7 +15,7 @@ import { type InstallationLicenses, LicenseCard } from '@/features/license-setti
 import type { InstallationIdentity, InstallationPlugin } from '../../types'
 import { openKeyFile } from '../../model/openKeyFile'
 import { useIdentityPage } from '../../model/useIdentityPage'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 import IdentitySection from './IdentitySection.vue'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -68,11 +68,11 @@ function onPlaintext(): void {
 </script>
 
 <template>
-  <SettingsPage :path="[words.settings, words.identityAndLicenses]" @open="onBack">
+  <SettingsPage :path="[t('common.settings'), t('settings.identityAndLicenses')]" @open="onBack">
     <div class="identity-page">
       <p v-if="!isRead" class="identity-page__loading" role="status" aria-busy="true">
         <Spinner />
-        {{ words.identityLoading }}
+        {{ t('common.loading') }}
       </p>
 
       <KeyFileStart
@@ -101,8 +101,8 @@ function onPlaintext(): void {
       <div v-if="isPageShown && isLicensesEmpty" class="settings-card">
         <EmptyBlock
           :icon="BadgeCheck"
-          :title="words.licensesEmpty"
-          :text="words.licensesEmptyDetail"
+          :title="t('licenses.empty')"
+          :text="t('licenses.emptyDetail')"
         />
       </div>
 

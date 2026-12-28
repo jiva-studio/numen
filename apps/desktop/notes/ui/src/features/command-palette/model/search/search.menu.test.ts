@@ -3,23 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
 import type { SlotCommand, SlotItem, CommandTarget as RunTarget } from '@numen/plugin-host'
 import { COMMAND, type CommandTarget } from '@/shared/model/command'
-import { useSearch, type NameMatch, type SearchDeps, type Words } from './search'
+import { useSearch, type NameMatch, type SearchDeps } from './search'
 import type { SearchResult } from './lookup'
-
-const WORDS: Words = {
-  names: 'Names',
-  text: 'Text',
-  meaning: 'Meaning',
-  read: 'Open note',
-  readAt: 'Open at this heading',
-  readDocument: 'Open the document',
-  noneFound: 'Nothing',
-  noQuery: 'Search failed',
-  creates: 'Create note',
-  asChild: 'Create as child',
-  asParent: 'Create as parent',
-  asJump: 'Create as jump',
-}
+import { t } from '@/shared/lib/t'
 
 const ATLAS = 'org.example.atlas'
 const SHOW: SlotCommand = {
@@ -109,7 +95,7 @@ describe('a plugin collection in the palette', () => {
       title: title.title,
       source: { ...source, sourceId },
     }))
-    const palette = useSearch(createCore([title, nameMatch], texts), WORDS, {
+    const palette = useSearch(createCore([title, nameMatch], texts), {
       wait: now,
       menu: { getEntries: () => [other, command] },
     })
@@ -117,7 +103,7 @@ describe('a plugin collection in the palette', () => {
 
     const names = getNamesGroup(palette)?.items ?? []
     expect(names[0]?.actions).toEqual([{ id: command.command, text: command.title }])
-    expect(names[1]?.actions).toEqual([{ id: openId, text: WORDS.read }])
+    expect(names[1]?.actions).toEqual([{ id: openId, text: t('commands.openNote') }])
     expect(palette.chooseResult(names[0]!.id, command.command)?.values).toStrictEqual({
       ...values,
       'group-id': 'one',
@@ -133,7 +119,7 @@ describe('a plugin collection in the palette', () => {
 
 describe('a note found by name in the search', () => {
   it('offers opening the note and then the entries of the menu in the order they are given', async () => {
-    const palette = useSearch(createCore([nameMatch]), WORDS, {
+    const palette = useSearch(createCore([nameMatch]), {
       wait: now,
       menu: { getEntries: () => [SHOW, OTHER] },
     })
@@ -149,7 +135,7 @@ describe('a note found by name in the search', () => {
 
   it('asks for the entries of the menu over the note of each result', async () => {
     const targets: RunTarget[] = []
-    const palette = useSearch(createCore([nameMatch]), WORDS, {
+    const palette = useSearch(createCore([nameMatch]), {
       wait: now,
       menu: {
         getEntries: (target) => {
@@ -172,7 +158,7 @@ describe('a note found by name in the search', () => {
   })
 
   it('offers the commands of the entries alone, without separators and views', async () => {
-    const palette = useSearch(createCore([nameMatch]), WORDS, {
+    const palette = useSearch(createCore([nameMatch]), {
       wait: now,
       menu: { getEntries: () => [SHOW, SEPARATOR, SKETCH, OTHER] },
     })
@@ -188,7 +174,7 @@ describe('a note found by name in the search', () => {
 
   it('offers opening the note alone once the plugin that placed the entry is disabled', async () => {
     const entries = ref<readonly SlotItem[]>([SHOW])
-    const palette = useSearch(createCore([nameMatch]), WORDS, {
+    const palette = useSearch(createCore([nameMatch]), {
       wait: now,
       menu: { getEntries: () => entries.value },
     })
@@ -203,7 +189,7 @@ describe('a note found by name in the search', () => {
   })
 
   it('answers the choice of an entry with its command over the note of the result', async () => {
-    const palette = useSearch(createCore([nameMatch]), WORDS, {
+    const palette = useSearch(createCore([nameMatch]), {
       wait: now,
       menu: { getEntries: () => [SHOW] },
     })
@@ -231,7 +217,7 @@ const front = (override: Partial<CommandTarget> = {}): CommandTarget => ({
 
 describe('the actions that create a note, in a search', () => {
   const setUp = async (target: CommandTarget, text = '  Entropy  ') => {
-    const palette = useSearch(createCore([nameMatch]), WORDS, {
+    const palette = useSearch(createCore([nameMatch]), {
       wait: now,
       getTarget: () => target,
     })
@@ -268,7 +254,7 @@ describe('the actions that create a note, in a search', () => {
   })
 
   it('is offered on a row that found something in the text too', async () => {
-    const palette = useSearch(createCore([], [bookResult]), WORDS, {
+    const palette = useSearch(createCore([], [bookResult]), {
       wait: now,
       getTarget: () => front(),
     })
@@ -283,7 +269,7 @@ describe('the actions that create a note, in a search', () => {
       searchNames: async () => [nameMatch],
       search: () => new Promise(() => undefined),
     }
-    const palette = useSearch(searchDeps, WORDS, { wait: now, getTarget: () => front() })
+    const palette = useSearch(searchDeps, { wait: now, getTarget: () => front() })
 
     palette.setTyped('Entropy').catch(() => undefined)
     await flushPromises()
@@ -292,7 +278,7 @@ describe('the actions that create a note, in a search', () => {
   })
 
   it('is offered on no row where the window gives no target', async () => {
-    const palette = useSearch(createCore([nameMatch]), WORDS, { wait: now })
+    const palette = useSearch(createCore([nameMatch]), { wait: now })
     await palette.setTyped('cor')
     await flushPromises()
 

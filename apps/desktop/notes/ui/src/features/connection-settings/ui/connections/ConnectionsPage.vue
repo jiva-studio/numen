@@ -11,7 +11,7 @@ import { ConfirmDialog, EmptyBlock, runInBackground } from '@numen/ui'
 import type { ConnectionInfo } from '@/entities/connection'
 import type { InstallationConnections } from '../../model/types'
 import { useConnectionsPage } from '../../model/useConnectionsPage'
-import { WORDS as words } from '../../words'
+import { t } from '@/shared/lib/t'
 import ConnectionDialog from './ConnectionDialog.vue'
 import ConnectionList from './ConnectionList.vue'
 
@@ -74,13 +74,13 @@ function onCancelDelete(): void {
 </script>
 
 <template>
-  <SettingsPage :path="[words.settings, words.connections]" @open="onBack">
+  <SettingsPage :path="[t('common.settings'), t('connections.title')]" @open="onBack">
     <div class="connections-page">
       <div v-if="page.connections.value.length === 0" class="settings-card">
         <EmptyBlock
           :icon="Plug"
-          :title="words.connectionsEmpty"
-          :text="page.hasType.value ? words.connectionsEmptyDetail : words.connectionsNoTypes"
+          :title="t('connections.empty')"
+          :text="page.hasType.value ? t('connections.emptyDetail') : t('connections.noTypes')"
         />
       </div>
       <ConnectionList
@@ -93,7 +93,7 @@ function onCancelDelete(): void {
       />
 
       <p v-if="page.hasUnavailable.value" class="connections-page__legend">
-        {{ words.connectionUnavailableDetail }}
+        {{ t('connections.typeUnavailableDetail') }}
       </p>
 
       <ConnectionDialog
@@ -110,10 +110,10 @@ function onCancelDelete(): void {
         v-if="deletion.target.value"
         tone="danger"
         :text="deletion.text.value"
-        :label="words.connectionDelete"
-        :close-label="words.connectionClose"
-        :confirm-text="words.connectionDeleteConfirm"
-        :cancel-text="words.connectionDeleteCancel"
+        :label="t('connections.delete')"
+        :close-label="t('common.close')"
+        :confirm-text="t('common.delete')"
+        :cancel-text="t('common.cancel')"
         @confirm="onConfirmDelete"
         @cancel="onCancelDelete"
       />

@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createLostConnection } from '@numen/core-client/testing'
-import { createSettingsStore, SETTINGS_WORDS, type PluginSettingInfo } from '@/entities/settings'
+import { createSettingsStore, type PluginSettingInfo } from '@/entities/settings'
 import { createSettingsCoreApi, type SettingsCore } from '@/testing/settingsWire'
 import { readTokens } from '@/testing/readTokens'
 import { createEditorTokens } from './createEditorTokens'
@@ -88,7 +88,7 @@ const createWindow = (file: object, core: Partial<SettingsCore> = {}) => {
     updateSettings: () => Promise.resolve(),
     ...core,
   })
-  const store = createSettingsStore(api.configuration.settings, SETTINGS_WORDS, vi.fn())
+  const store = createSettingsStore(api.configuration.settings, vi.fn())
   return {
     store,
     setFile: (next: object) => {

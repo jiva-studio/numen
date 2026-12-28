@@ -8,19 +8,18 @@ import { getPrompt, type PendingStep } from '../../lib/step/step'
 import type { NoteLookup, PaletteLists } from '../../types'
 import type { Command, PromptStep } from '@/entities/command'
 import { COMMAND, type CommandInvocation, type CommandTarget } from '@/shared/model/command'
-import type { Words } from '../../words'
+import { t } from '@/shared/lib/t'
 import type { NameMatch } from '../search/search'
 
-const getPrompts = (words: Words): Partial<Record<PromptStep, string>> => ({
-  name: words.typeName,
-  note: words.typeNote,
-  items: words.typeItems,
-  vault: words.typeVault,
-  confirmation: words.answer,
-})
+const PROMPT_KEYS = {
+  name: 'palette.name',
+  note: 'palette.searchNotes',
+  items: 'palette.searchItems',
+  vault: 'palette.searchVaults',
+  confirmation: 'palette.choose',
+} as const satisfies Partial<Record<PromptStep, string>>
 
 export interface PaletteStepsOptions {
-  readonly words: Words
   readonly lists: PaletteLists
   readonly knows: NoteLookup
   readonly text: Ref<string>
@@ -183,20 +182,18 @@ function resolveStepAction(
 function useStepComputed(deps: {
   here: ComputedRef<PendingStep | null>
   steps: ShallowRef<readonly PendingStep[]>
-  words: Words
   lists: PaletteLists
   text: Ref<string>
 }) {
-  const { here, steps, words, lists, text } = deps
-  const crumb = computed(() => here.value?.command.text ?? words.command)
-  const prompts = getPrompts(words)
+  const { here, steps, lists, text } = deps
+  const crumb = computed(() => here.value?.command.text ?? t('palette.command'))
 
   const placeholder = computed(() => {
     const s = here.value
-    if (!s) return words.typeCommand
-    if (s.step === 'retypedName') return s.command.warns?.back ?? words.typeBack
-    if (s.step === 'arguments') return getPrompt(s)?.title ?? words.typeCommand
-    return prompts[s.step as PromptStep] ?? words.typeCommand
+    if (!s) return t('palette.typeCommand')
+    if (s.step === 'retypedName') return s.command.warns?.back ?? t('palette.typeNoteName')
+    if (s.step === 'arguments') return getPrompt(s)?.title ?? t('palette.typeCommand')
+    return t(PROMPT_KEYS[s.step])
   })
 
   const step = computed(
@@ -213,7 +210,7 @@ function useStepComputed(deps: {
   return { crumb, placeholder, step, opensOn }
 }
 
-function createStepNaming(words: Words, knows: NoteLookup) {
+function createStepNaming(knows: NoteLookup) {
   const getStepTitle = (step: PendingStep): string =>
     step.command.group === 'vault'
       ? step.on.vault.name
@@ -221,7 +218,9 @@ function createStepNaming(words: Words, knows: NoteLookup) {
 
   const getStepLabel = (step: PendingStep): string => {
     const others = step.on.others?.length ?? 0
-    return others > 0 ? words.several(others + 1) : `“${getStepTitle(step)}”`
+    return others > 0
+      ? t('palette.files', { count: others + 1 })
+      : t('palette.quoted', { name: getStepTitle(step) })
   }
 
   return { getStepTitle, getStepLabel }
@@ -254,12 +253,12 @@ function createStepStack(options: {
 }
 
 export function createPaletteSteps(options: PaletteStepsOptions) {
-  const { words, lists, knows, text, onDrop, onLights, onLists, onClose } = options
+  const { lists, knows, text, onDrop, onLights, onLists, onClose } = options
   const steps = shallowRef<readonly PendingStep[]>([])
   const here = computed<PendingStep | null>(() => steps.value.at(-1) ?? null)
 
-  const { getStepTitle, getStepLabel } = createStepNaming(words, knows)
-  const computedFields = useStepComputed({ here, steps, words, lists, text })
+  const { getStepTitle, getStepLabel } = createStepNaming(knows)
+  const computedFields = useStepComputed({ here, steps, lists, text })
   const { pushStep, popStep } = createStepStack({ steps, here, text, onDrop, onLights, onLists })
 
   const applyRenames = (renames: readonly PathRename[] = []) => {

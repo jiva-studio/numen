@@ -2,7 +2,7 @@
 /** The question asked at the start when the keys are in a file protected by a passphrase. */
 import { ref } from 'vue'
 import { Button, Dialog } from '@numen/ui'
-import { WORDS as words } from '../words'
+import { t } from '@/shared/lib/t'
 import PassphraseField from './PassphraseField.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -25,14 +25,14 @@ function onSubmit(): void {
 <template>
   <Dialog
     is-form
-    :label="words.unlockTitle"
-    :close-label="words.closeDialog"
-    :hint="words.unlockHint"
+    :label="t('keyFile.unlockTitle')"
+    :close-label="t('common.close')"
+    :hint="t('keyFile.unlockHint')"
     @submit="onSubmit"
     @cancel="emit('cancel')"
   >
     <PassphraseField
-      :label="words.passphraseField"
+      :label="t('keyFile.passphrase')"
       :value="passphrase"
       :is-disabled="isBusy"
       :is-invalid="problem !== ''"
@@ -41,10 +41,10 @@ function onSubmit(): void {
     <p v-if="problem !== ''" role="alert" class="key-file-unlock__problem">{{ problem }}</p>
     <template #actions>
       <Button type="button" variant="ghost" :disabled="isBusy" @click="emit('cancel')">
-        {{ words.notNow }}
+        {{ t('keyFile.notNow') }}
       </Button>
       <Button type="submit" variant="solid" :disabled="isBusy || passphrase === ''">
-        {{ isBusy ? words.unlocking : words.unlockAction }}
+        {{ isBusy ? t('keyFile.unlocking') : t('keyFile.unlock') }}
       </Button>
     </template>
   </Dialog>

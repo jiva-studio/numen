@@ -5,7 +5,7 @@
  * into the one it is showing.
  */
 import { WelcomePage } from '@numen/workbench'
-import { WORDS as words } from '@/shared/ui/words'
+import { t } from '@/shared/lib/t'
 import { VERSION } from '../lib/version'
 import { useWelcomeScreen, type WelcomeScreenProps } from '../model/useWelcomeScreen'
 
@@ -18,10 +18,10 @@ const { adding, ways, vaults, cloud, onRun, onOpen, onTakeFooter } = useWelcomeS
 
 <template>
   <WelcomePage
-    :name="words.appName"
+    :name="t('app.name')"
     :ways="ways"
     :vaults="vaults"
-    :heading="words.vaults"
+    :heading="t('palette.vaults')"
     :footer="adding"
     :cloud="cloud"
     :version="VERSION"

@@ -3,26 +3,33 @@
  */
 import { type Command } from '@/entities/command'
 import { COMMAND, createRowKeys, withWhen } from '@/shared/model/command'
-import type { Words } from '../../words'
+import { getCommandKeyChord } from '@numen/workbench'
+import { t } from '@/shared/lib/t'
 
-export const createWindowCommands = (words: Words, agent: string): readonly Command[] => [
+export const createWindowCommands = (agent: string): readonly Command[] => [
   {
     id: COMMAND.closeTab,
-    text: words.close,
+    get text() {
+      return t('commands.closeTab')
+    },
     ...createRowKeys(COMMAND.closeTab, agent),
     group: 'window',
     ...withWhen('window.isTabOpen'),
   },
   {
     id: COMMAND.searchVault,
-    text: words.searchVault,
-    keys: words.findKeys,
+    get text() {
+      return t('commands.searchVault')
+    },
+    keys: getCommandKeyChord(agent),
     group: 'window',
     ...withWhen(''),
   },
   {
     id: COMMAND.openSettings,
-    text: words.openSettings,
+    get text() {
+      return t('commands.openSettings')
+    },
     group: 'settings',
     iconName: 'settings',
     ...withWhen(''),

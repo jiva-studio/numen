@@ -9,7 +9,7 @@ import { createFailedTask, getFailedTasks } from '@numen/plugin-host'
 import type { NoticeQueue } from '@numen/workbench'
 import type { MessageLog } from '@/shared/model/notices/messages'
 import type { Task } from '@/entities/window'
-import { WORDS as words } from '@/shared/ui/words'
+import { t } from '@/shared/lib/t'
 
 export interface NoticeTasksDeps {
   log: MessageLog
@@ -33,9 +33,11 @@ export function useNoticeTasks({
     const reason = window.lost.value || settings.appearance.state.lost.value
     const state: Task[] = [
       ...(window.unwatched.value
-        ? [createFailedTask('unwatched', words.unwatched, window.unwatched.value)]
+        ? [createFailedTask('unwatched', t('status.unwatched'), window.unwatched.value)]
         : []),
-      ...(window.error.value ? [createFailedTask('unread', words.unread, window.error.value)] : []),
+      ...(window.error.value
+        ? [createFailedTask('unread', t('status.unreadable'), window.error.value)]
+        : []),
       ...(reason ? [createFailedTask('lost', reason)] : []),
     ]
     return [
