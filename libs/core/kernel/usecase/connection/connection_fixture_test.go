@@ -116,8 +116,9 @@ func (k *memoryKeys) listNames() []string {
 
 func newTypes() fixedTypes {
 	fixed := "https://openrouter.ai/api/v1"
+	english := manifest.EnglishTexts{"connection.openrouter": "OpenRouter"}
 	return fixedTypes{types: []connectiondomain.Type{
-		{PluginID: "md.numen.connections.llm", PluginName: "LLM connections", IsAvailable: true, EnglishTexts: manifest.EnglishTexts{"connection.openrouter": "OpenRouter"}, Declaration: manifest.ConnectionType{
+		{PluginID: "md.numen.connections.llm", PluginName: "LLM connections", IsAvailable: true, EnglishTexts: english, Declaration: manifest.ConnectionType{
 			ID: "openrouter", Title: "connection.openrouter", Operations: []string{"llm.complete", "llm.embed"},
 			Fields: []manifest.ConnectionField{
 				{Key: "baseUrl", Type: "string", Title: "Address", IsAddress: true, FixedValue: &fixed},

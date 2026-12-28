@@ -96,7 +96,7 @@ describe('the plugin', () => {
 
     expect(component).toBeDefined()
     expect(manifest.contributes.slots).toStrictEqual([
-      { slot: SLOT.titleBar, view: TITLE_BAR_VIEW, title: 'Title bar' },
+      { slot: SLOT.titleBar, view: TITLE_BAR_VIEW, title: 'bar.name' },
     ])
   })
 
