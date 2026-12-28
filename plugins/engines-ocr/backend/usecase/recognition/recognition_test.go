@@ -136,8 +136,8 @@ func TestAFailedRunKeepsThePagesReadAndTheReason(t *testing.T) {
 	if rec := s.readRecord(t); rec.Failure != reason || len(rec.Pages) != 1 {
 		t.Errorf("the record is %+v, want the first page and the reason", rec)
 	}
-	if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].FailureReason != reason || !tasks[0].IsUserStarted {
-		t.Errorf("the tasks are %+v, want that of the run with the reason", tasks)
+	if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].FailureReason != "error.notRecognized" || !tasks[0].IsUserStarted {
+		t.Errorf("the tasks are %+v, want that of the run that failed", tasks)
 	}
 
 	s.model.onRecognize = nil
@@ -192,7 +192,7 @@ func TestTheFailureOfAFileThatCannotBeOpenedIsRecorded(t *testing.T) {
 		t.Fatalf("the run returned %v, want %v", err, errBoom)
 	}
 
-	if rec := s.readRecord(t); !rec.HasFailed(domain.HashContent([]byte(bookContent))) || rec.Failure != "boom" || rec.PageCount != 0 {
+	if rec := s.readRecord(t); !rec.HasFailed(domain.HashContent([]byte(bookContent))) || rec.Failure != "open the file: boom" || rec.PageCount != 0 {
 		t.Errorf("the record is %+v, want the failure of the bytes of now", rec)
 	}
 }
@@ -314,7 +314,7 @@ func TestARunReturnsTheErrorAndShowsItOnItsTask(t *testing.T) {
 		{"the file cannot be read", func(s *scene) { s.space.Vault.SetError("Read", errBoom) }, "read books/scan.pdf: boom"},
 		{"the record cannot be read", func(s *scene) { s.space.Folder.SetError("Read", errBoom) }, "read the recognition of books/scan.pdf: boom"},
 		{"the queue gives no turn", func(s *scene) { s.queue.SetError("EnqueueWork", errBoom) }, "wait for a turn to recognize books/scan.pdf: boom"},
-		{"the file cannot be opened", func(s *scene) { s.scans.openErr = errBoom }, "boom"},
+		{"the file cannot be opened", func(s *scene) { s.scans.openErr = errBoom }, "open the file: boom"},
 		{"the model cannot be opened", func(s *scene) { s.modelErr = errBoom }, "open the recognizer: boom"},
 		{"a page cannot be drawn", func(s *scene) { s.scans.drawErr = errBoom }, "boom"},
 		{"the pages cannot be kept", func(s *scene) {
@@ -341,14 +341,18 @@ func TestARunReturnsTheErrorAndShowsItOnItsTask(t *testing.T) {
 			if !errors.Is(err, errBoom) || !strings.HasPrefix(err.Error(), tc.want) {
 				t.Errorf("the run returned %v, want %s", err, tc.want)
 			}
-			if tasks := s.queue.ListTasks(); len(tasks) != 1 || err == nil || tasks[0].FailureReason != err.Error() {
-				t.Errorf("the tasks are %+v, want that of the run with the error", tasks)
+			want := "error.notRecognized"
+			if s.scans.openErr != nil {
+				want = "error.unreadableFile"
+			}
+			if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].FailureReason != want {
+				t.Errorf("the tasks are %+v, want that of the run failed with %s", tasks, want)
 			}
 		})
 	}
 }
 
-func TestATaskThatLacksAModelNamesTheModelAndTheReason(t *testing.T) {
+func TestATaskThatLacksAModelNamesTheModel(t *testing.T) {
 	s := newScene(t)
 	s.modelErr = &ports.ModelError{Role: "layout", Model: "pp-doclayout", Err: errBoom}
 
@@ -359,7 +363,7 @@ func TestATaskThatLacksAModelNamesTheModelAndTheReason(t *testing.T) {
 	}
 	want := host.Task{
 		ID: bookTask, Title: "task.recognize", Detail: book, FailureReason: "error.modelUnavailable", IsUserStarted: true,
-		Params: map[string]string{"file": "scan.pdf", "role": "layout", "model": "pp-doclayout", "error": "boom"},
+		Params: map[string]string{"file": "scan.pdf", "model": "pp-doclayout"},
 	}
 	if tasks := s.queue.ListTasks(); !reflect.DeepEqual(tasks, []host.Task{want}) {
 		t.Errorf("the tasks are %+v, want %+v", tasks, want)

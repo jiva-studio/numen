@@ -75,6 +75,12 @@ func (l *fakeLog) Debug(msg string, _ ...any) {
 	}
 }
 
+func (l *fakeLog) Warn(msg string, _ ...any) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.messages = append(l.messages, msg)
+}
+
 func (l *fakeLog) getMessages() []string {
 	l.mu.Lock()
 	defer l.mu.Unlock()

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -80,18 +81,28 @@ func TestSearchChunksMapsUnavailablePlaceToUnavailable(t *testing.T) {
 	}
 }
 
-func TestFormatHealthTextUppercasesAndTruncatesAt120Runes(t *testing.T) {
-	if got := formatHealthText(""); got != "" {
-		t.Fatalf("formatHealthText(\"\") = %q, want empty", got)
-	}
-	exact := "é" + strings.Repeat("b", 119)
-	wantExact := "É" + strings.Repeat("b", 119)
-	if got := formatHealthText(exact); got != wantExact {
-		t.Fatalf("formatHealthText(120 runes) = %q (len %d), want %q", got, len([]rune(got)), wantExact)
-	}
-	over := "é" + strings.Repeat("b", 120)
-	wantOver := "É" + strings.Repeat("b", 118) + "…"
-	if got := formatHealthText(over); got != wantOver {
-		t.Fatalf("formatHealthText(121 runes) = %q (len %d), want %q", got, len([]rune(got)), wantOver)
+func TestAFailedConnectionIsReportedWithItsReason(t *testing.T) {
+	refused := connection.Failure{ConnectionName: "Atlas", Code: connection.ReasonRejectedKey}
+	alsoRefused := connection.Failure{ConnectionName: "Globe", Code: connection.ReasonRejectedKey}
+	unpaid := connection.Failure{ConnectionName: "Globe", Code: connection.ReasonPaymentRequired}
+	for name, one := range map[string]struct {
+		err         error
+		text        string
+		connections string
+	}{
+		"one reason": {
+			&connection.AllFailedError{Failures: []connection.Failure{refused, alsoRefused}}, "health.connectionsFailed.rejectedKey", "Atlas, Globe",
+		},
+		"several reasons": {
+			&connection.AllFailedError{Failures: []connection.Failure{refused, unpaid, refused}}, "health.connectionsFailed", "Atlas, Globe, Atlas",
+		},
+		"a stopped request": {
+			&connection.StoppedError{ConnectionName: "Atlas", Code: connection.ReasonInvalidRequest}, "health.connectionsFailed.invalidRequest", "Atlas",
+		},
+		"another failure": {errors.New("open model.onnx: no such file"), "health.modelUnavailable", ""},
+	} {
+		if text, params := getHealthText(one.err); text != one.text || params["connections"] != one.connections {
+			t.Errorf("%s: the text is %s of %v, want %s of %q", name, text, params, one.text, one.connections)
+		}
 	}
 }

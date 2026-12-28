@@ -63,12 +63,9 @@ func (p *Proofreader) Proofread(ctx context.Context, req Request) (Result, error
 	}
 	res, err := p.proofread(ctx, req, &task)
 	if err != nil && ctx.Err() == nil {
-		task.FailureReason = err.Error()
-		if key, params, isKnown := DescribeFailure(req.Path, err); isKnown {
-			task.FailureReason = key
-			maps.Copy(params, task.Params)
-			task.Params = params
-		}
+		key, params := DescribeFailure(req.Path, err)
+		maps.Copy(params, task.Params)
+		task.FailureReason, task.Params = key, params
 		if reportErr := p.host.Queue.ReportTask(context.WithoutCancel(ctx), task); reportErr != nil {
 			return res, errors.Join(err, reportErr)
 		}

@@ -17,8 +17,8 @@ import (
 // handler answers the calls of the search source service with the model server: it turns texts into the
 // vectors the core keeps, and a query into the chunks of the place nearest it. After each call of the
 // model it sets the health item source: a precondition the settings do not meet (no connection, a
-// connection that fails, a local model that is missing) reports the item with the key of its text, or
-// with its message, the first letter upper case and cut at maxHealthText; a call that succeeded clears it; any other failure leaves it.
+// connection that fails, a local model that is missing) reports the item with the key of its text; a
+// call that succeeded clears it; any other failure leaves it.
 type handler struct {
 	model  *serving.Server
 	search search.Chunks

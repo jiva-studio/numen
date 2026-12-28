@@ -15,6 +15,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/usecase/extract"
 )
 
+const textNotRead = "error.textNotRead"
+
 var errDisk = errors.New("the disk is full")
 
 // stubEngine reads a content as a book of one page with the content as its text.
@@ -58,20 +60,18 @@ func getFailureReasons(queue *testsupport.Queue) []string {
 func TestAFailureToWriteALayerIsReturnedAndShownInItsTask(t *testing.T) {
 	for name, c := range map[string]struct {
 		setError func(space *testsupport.Space, queue *testsupport.Queue)
-		reason   string
 	}{
 		"no turn": {
 			func(_ *testsupport.Space, queue *testsupport.Queue) { queue.SetError("EnqueueWork", errDisk) },
-			"wait for a turn to read a.pdf: the disk is full",
 		},
 		"the turn is not released": {
-			func(_ *testsupport.Space, queue *testsupport.Queue) { queue.SetError("Release", errDisk) }, "the disk is full",
+			func(_ *testsupport.Space, queue *testsupport.Queue) { queue.SetError("Release", errDisk) },
 		},
 		"the text is not written": {
-			func(space *testsupport.Space, _ *testsupport.Queue) { space.Folder.SetError("Write", errDisk) }, "the disk is full",
+			func(space *testsupport.Space, _ *testsupport.Queue) { space.Folder.SetError("Write", errDisk) },
 		},
 		"the version is not recorded": {
-			func(space *testsupport.Space, _ *testsupport.Queue) { space.Texts.SetError("PutVersion", errDisk) }, "the disk is full",
+			func(space *testsupport.Space, _ *testsupport.Queue) { space.Texts.SetError("PutVersion", errDisk) },
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -84,8 +84,8 @@ func TestAFailureToWriteALayerIsReturnedAndShownInItsTask(t *testing.T) {
 			if !errors.Is(err, errDisk) {
 				t.Errorf("WriteMissingText = %v, want %v", err, errDisk)
 			}
-			if reasons := getFailureReasons(queue); !slices.Equal(reasons, []string{c.reason}) {
-				t.Errorf("the failed tasks are %q, want %q", reasons, c.reason)
+			if reasons := getFailureReasons(queue); !slices.Equal(reasons, []string{textNotRead}) {
+				t.Errorf("the failed tasks are %q, want %q", reasons, textNotRead)
 			}
 			if works, releases := queue.ListWorks(); len(works) != releases {
 				t.Errorf("%d turns of %d were released", releases, len(works))
@@ -96,7 +96,10 @@ func TestAFailureToWriteALayerIsReturnedAndShownInItsTask(t *testing.T) {
 
 func TestAFileThatCannotBeReadIsAFailedTaskOfCreateTextOnly(t *testing.T) {
 	space, queue := testsupport.NewSpace("vault"), testsupport.NewQueue()
-	writer := testsupport.NewWriter(t, testsupport.NewSpaces(space), queue, newStubEngine())
+	var reported []string
+	writer := testsupport.NewReportingWriter(t, testsupport.NewSpaces(space), queue, newStubEngine(), func(_ string, err error) {
+		reported = append(reported, err.Error())
+	})
 	request := extract.Request{Vault: "vault", Path: "missing.pdf"}
 
 	if err := writer.WriteMissingText(t.Context(), request); err != nil {
@@ -107,8 +110,11 @@ func TestAFileThatCannotBeReadIsAFailedTaskOfCreateTextOnly(t *testing.T) {
 	}
 	testsupport.CreateText(t, writer, request)
 
-	if reasons := getFailureReasons(queue); !slices.Equal(reasons, []string{"read missing.pdf: " + host.ErrNotExist.Error()}) {
-		t.Errorf("the failed tasks of CreateText are %q, want one that names the file", reasons)
+	if reasons := getFailureReasons(queue); !slices.Equal(reasons, []string{textNotRead}) {
+		t.Errorf("the failed tasks of CreateText are %q, want one", reasons)
+	}
+	if !slices.Equal(reported, []string{"read missing.pdf: " + host.ErrNotExist.Error()}) {
+		t.Errorf("reported %q, want the error that names the file", reported)
 	}
 }
 
@@ -118,14 +124,17 @@ func TestAnUnreadablePDFIsAFailedTaskAndNoError(t *testing.T) {
 		"the PDF cannot be read: read the words of a.pdf: the disk is full": {boxesErr: errDisk},
 	} {
 		space, queue := newSpaceWith("a.pdf", []byte("Alpha")), testsupport.NewQueue()
-		writer := testsupport.NewWriter(t, testsupport.NewSpaces(space), queue, engine)
+		var reported []string
+		writer := testsupport.NewReportingWriter(t, testsupport.NewSpaces(space), queue, engine, func(_ string, err error) {
+			reported = append(reported, err.Error())
+		})
 
 		if err := writer.WriteMissingText(t.Context(), extract.Request{Vault: "vault", Path: "a.pdf"}); err != nil {
 			t.Errorf("WriteMissingText = %v, want no error", err)
 		}
 
-		if reasons := getFailureReasons(queue); !slices.Equal(reasons, []string{reason}) {
-			t.Errorf("the failed tasks are %q, want %q", reasons, reason)
+		if reasons := getFailureReasons(queue); !slices.Equal(reasons, []string{textNotRead}) || !slices.Equal(reported, []string{reason}) {
+			t.Errorf("the failed tasks are %q and the reported errors %q, want %q and %q", reasons, reported, textNotRead, reason)
 		}
 	}
 }
@@ -145,11 +154,11 @@ func TestAFileThatIsNoPDFOrIsEncryptedGetsNoTask(t *testing.T) {
 
 func TestATaskTheQueueCannotShowOrFinishIsReported(t *testing.T) {
 	for call, want := range map[string]struct {
-		what          string
+		what          []string
 		versionsCount int
 	}{
-		"ReportTask": {"show the task text:a.pdf", 0},
-		"FinishTask": {"finish the task text:a.pdf", 1},
+		"ReportTask": {[]string{"read the text of a.pdf", "show the task text:a.pdf"}, 0},
+		"FinishTask": {[]string{"finish the task text:a.pdf"}, 1},
 	} {
 		space, queue := newSpaceWith("a.pdf", []byte("Alpha")), testsupport.NewQueue()
 		queue.SetError(call, errDisk)
@@ -163,7 +172,7 @@ func TestATaskTheQueueCannotShowOrFinishIsReported(t *testing.T) {
 
 		testsupport.CreateText(t, writer, extract.Request{Path: "a.pdf"})
 
-		if !slices.Equal(reported, []string{want.what}) {
+		if !slices.Equal(reported, want.what) {
 			t.Errorf("%s: reported %q, want %q", call, reported, want.what)
 		}
 		if puts := space.Texts.ListPuts(); len(puts) != want.versionsCount {

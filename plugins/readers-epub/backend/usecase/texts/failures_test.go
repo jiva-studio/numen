@@ -13,6 +13,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/usecase/texts"
 )
 
+const textNotRead = "error.textNotRead"
+
 var errDisk = errors.New("the disk is full")
 
 func getFailureReasons(queue *testsupport.Queue) []string {
@@ -27,20 +29,18 @@ func TestAFailureToWriteATextIsReturnedAndShownInItsTask(t *testing.T) {
 	raw := testsupport.CreateImageEpub(t)
 	for name, c := range map[string]struct {
 		setError func(space *testsupport.Space, queue *testsupport.Queue)
-		reason   string
 	}{
 		"no turn": {
 			func(_ *testsupport.Space, queue *testsupport.Queue) { queue.SetError("EnqueueWork", errDisk) },
-			"wait for a turn to read book.epub: the disk is full",
 		},
 		"the turn is not released": {
-			func(_ *testsupport.Space, queue *testsupport.Queue) { queue.SetError("Release", errDisk) }, "the disk is full",
+			func(_ *testsupport.Space, queue *testsupport.Queue) { queue.SetError("Release", errDisk) },
 		},
 		"the text is not written": {
-			func(space *testsupport.Space, _ *testsupport.Queue) { space.Folder.SetError("Write", errDisk) }, "the disk is full",
+			func(space *testsupport.Space, _ *testsupport.Queue) { space.Folder.SetError("Write", errDisk) },
 		},
 		"the version is not recorded": {
-			func(space *testsupport.Space, _ *testsupport.Queue) { space.Texts.SetError("PutVersion", errDisk) }, "the disk is full",
+			func(space *testsupport.Space, _ *testsupport.Queue) { space.Texts.SetError("PutVersion", errDisk) },
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -53,8 +53,8 @@ func TestAFailureToWriteATextIsReturnedAndShownInItsTask(t *testing.T) {
 			if !errors.Is(err, errDisk) {
 				t.Errorf("WriteMissingText = %v, want %v", err, errDisk)
 			}
-			if reasons := getFailureReasons(queue); !slices.Equal(reasons, []string{c.reason}) {
-				t.Errorf("the failed tasks are %q, want %q", reasons, c.reason)
+			if reasons := getFailureReasons(queue); !slices.Equal(reasons, []string{textNotRead}) {
+				t.Errorf("the failed tasks are %q, want %q", reasons, textNotRead)
 			}
 			if works, releases := queue.ListWorks(); len(works) != releases {
 				t.Errorf("%d turns of %d were released", releases, len(works))
@@ -65,7 +65,8 @@ func TestAFailureToWriteATextIsReturnedAndShownInItsTask(t *testing.T) {
 
 func TestAFileThatCannotBeReadIsAFailedTaskOfCreateTextOnly(t *testing.T) {
 	space, queue := testsupport.NewSpace("vault"), testsupport.NewQueue()
-	writer := newWriter(t, testsupport.NewSpaces(space), queue)
+	var reported []string
+	writer := newReportingWriter(t, testsupport.NewSpaces(space), queue, func(_ string, err error) { reported = append(reported, err.Error()) })
 	request := texts.Request{Vault: "vault", Path: "missing.epub"}
 
 	if err := writer.WriteMissingText(t.Context(), request); err != nil {
@@ -76,8 +77,11 @@ func TestAFileThatCannotBeReadIsAFailedTaskOfCreateTextOnly(t *testing.T) {
 	}
 	createText(t, writer, request)
 
-	if reasons := getFailureReasons(queue); !slices.Equal(reasons, []string{"read missing.epub: " + host.ErrNotExist.Error()}) {
-		t.Errorf("the failed tasks of CreateText are %q, want one that names the file", reasons)
+	if reasons := getFailureReasons(queue); !slices.Equal(reasons, []string{textNotRead}) {
+		t.Errorf("the failed tasks of CreateText are %q, want one", reasons)
+	}
+	if !slices.Equal(reported, []string{"read missing.epub: " + host.ErrNotExist.Error()}) {
+		t.Errorf("reported %q, want the error that names the file", reported)
 	}
 }
 
@@ -93,11 +97,12 @@ func (f *brokenFiles) Read(ctx context.Context, path string) ([]byte, domain.Fil
 func TestABookWhoseReadingPanicsIsAFailedTaskAndNoError(t *testing.T) {
 	space, queue := newSpaceWith("book.epub", testsupport.CreateImageEpub(t)), testsupport.NewQueue()
 	files := &brokenFiles{Vault: space.Vault}
+	var reported []string
 	writer := texts.NewWriter(
 		func(domain.VaultID) texts.Vault { return files },
 		func(domain.VaultID) host.TextVersions { return space.Texts },
 		func(domain.VaultID) host.StoreWriter { return space.Folder },
-		queue, func(what string, err error) { t.Errorf("%s: %v", what, err) })
+		queue, func(_ string, err error) { reported = append(reported, err.Error()) })
 	t.Cleanup(writer.Close)
 
 	if err := writer.WriteMissingText(t.Context(), texts.Request{Vault: "vault", Path: "book.epub"}); err != nil {
@@ -105,19 +110,19 @@ func TestABookWhoseReadingPanicsIsAFailedTaskAndNoError(t *testing.T) {
 	}
 
 	want := "read book.epub: the book cannot be read: runtime error: invalid memory address or nil pointer dereference"
-	if reasons := getFailureReasons(queue); !slices.Equal(reasons, []string{want}) {
-		t.Errorf("the failed tasks are %q, want %q", reasons, want)
+	if reasons := getFailureReasons(queue); !slices.Equal(reasons, []string{textNotRead}) || !slices.Equal(reported, []string{want}) {
+		t.Errorf("the failed tasks are %q and the reported errors %q, want %q and %q", reasons, reported, textNotRead, want)
 	}
 }
 
 func TestATaskTheQueueCannotShowOrFinishIsReported(t *testing.T) {
 	raw := testsupport.CreateImageEpub(t)
 	for call, want := range map[string]struct {
-		what          string
+		what          []string
 		versionsCount int
 	}{
-		"ReportTask": {"show the task text:book.epub", 0},
-		"FinishTask": {"finish the task text:book.epub", 1},
+		"ReportTask": {[]string{"read the text of book.epub", "show the task text:book.epub"}, 0},
+		"FinishTask": {[]string{"finish the task text:book.epub"}, 1},
 	} {
 		space, queue := newSpaceWith("book.epub", raw), testsupport.NewQueue()
 		queue.SetError(call, errDisk)
@@ -131,7 +136,7 @@ func TestATaskTheQueueCannotShowOrFinishIsReported(t *testing.T) {
 
 		createText(t, writer, texts.Request{Path: "book.epub"})
 
-		if !slices.Equal(reported, []string{want.what}) {
+		if !slices.Equal(reported, want.what) {
 			t.Errorf("%s: reported %q, want %q", call, reported, want.what)
 		}
 		if puts := space.Texts.ListPuts(); len(puts) != want.versionsCount {

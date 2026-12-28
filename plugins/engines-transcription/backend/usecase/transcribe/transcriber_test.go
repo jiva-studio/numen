@@ -227,7 +227,7 @@ func TestARunReturnsTheErrorAndShowsItOnItsTask(t *testing.T) {
 			if puts := s.space.Texts.ListPuts(); len(puts) != tc.puts {
 				t.Errorf("the versions put are %+v, want %d", puts, tc.puts)
 			}
-			want := host.Task{ID: lectureTask, Title: "task.transcribe", Detail: lecture, FailureReason: err.Error(), IsUserStarted: true}
+			want := host.Task{ID: lectureTask, Title: "task.transcribe", Detail: lecture, FailureReason: "error.notTranscribed", IsUserStarted: true}
 			if tasks := s.queue.ListTasks(); !reflect.DeepEqual(tasks, []host.Task{want}) {
 				t.Errorf("the tasks are %+v, want %+v", tasks, want)
 			}
@@ -240,10 +240,20 @@ func TestTheErrorOfARecordingNamesItsFileAndTheMoment(t *testing.T) {
 		name string
 		fail func(m *heardModel)
 		want string
+		task string
 	}{
-		{"a recording that cannot be opened", func(m *heardModel) { m.openErr = errBoom }, "assets/lecture.wav cannot be opened: boom"},
-		{"a recording that cannot be cut", func(m *heardModel) { m.segmentErr = errBoom }, "transcribe assets/lecture.wav at 00:00:00.000: boom"},
-		{"a segment that cannot be transcribed", func(m *heardModel) { m.transcribeErr = errBoom }, "transcribe assets/lecture.wav at 00:00:00.000: boom"},
+		{
+			"a recording that cannot be opened", func(m *heardModel) { m.openErr = errBoom },
+			"assets/lecture.wav cannot be opened: boom", "error.unreadableRecording",
+		},
+		{
+			"a recording that cannot be cut", func(m *heardModel) { m.segmentErr = errBoom },
+			"transcribe assets/lecture.wav at 00:00:00.000: boom", "error.notTranscribed",
+		},
+		{
+			"a segment that cannot be transcribed", func(m *heardModel) { m.transcribeErr = errBoom },
+			"transcribe assets/lecture.wav at 00:00:00.000: boom", "error.notTranscribed",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newScene(t)
@@ -251,6 +261,9 @@ func TestTheErrorOfARecordingNamesItsFileAndTheMoment(t *testing.T) {
 
 			if err := s.run(t, "Lectures", lecture); err == nil || err.Error() != tc.want {
 				t.Errorf("the run returned %v, want %s", err, tc.want)
+			}
+			if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].FailureReason != tc.task {
+				t.Errorf("the tasks are %+v, want one failed with %s", tasks, tc.task)
 			}
 		})
 	}
@@ -637,7 +650,7 @@ func TestASelectedModelThatCannotBeOpenedFailsTheRun(t *testing.T) {
 	}
 	s.wait()
 
-	if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].FailureReason != "open the model: boom" {
+	if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].FailureReason != "error.modelUnavailable" {
 		t.Errorf("the tasks are %+v, want that of the run with its failure", tasks)
 	}
 }

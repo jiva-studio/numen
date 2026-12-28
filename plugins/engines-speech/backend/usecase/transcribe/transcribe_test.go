@@ -405,7 +405,7 @@ func TestAPanicEndsTheRunAsAFailedTaskAndIsNotResumed(t *testing.T) {
 
 	s.transcribe(t)
 
-	if tasks := s.queue.ListTasks(); len(tasks) != 1 || !strings.Contains(tasks[0].FailureReason, "index out of range") {
+	if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].FailureReason != "error.notTranscribed" {
 		t.Errorf("the tasks are %+v, want one that failed", tasks)
 	}
 	if names := s.space.Folder.ListNames(); slices.Contains(names, "requests.json") {
@@ -474,7 +474,7 @@ func TestAFailedRecordingIsTranscribedAgainOnlyWhenAPersonAsks(t *testing.T) {
 	}
 	s.transcribe(t)
 	tasks := s.queue.ListTasks()
-	if len(tasks) != 1 || !strings.Contains(tasks[0].FailureReason, "at 00:00:05.000: no layer 7") {
+	if len(tasks) != 1 || tasks[0].FailureReason != "error.notTranscribed" {
 		t.Fatalf("the tasks are %+v, want one that failed", tasks)
 	}
 

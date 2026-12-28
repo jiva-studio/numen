@@ -81,6 +81,8 @@ type Host struct {
 // ErrAlreadyRecognizing is returned for a file another run is recognizing.
 var ErrAlreadyRecognizing = errors.New("the file is already being recognized")
 
+var errNotOpened = errors.New("open the file")
+
 // Recognition reads files with the recognizer it opens. One run at a time locks a file of a vault.
 type Recognition struct {
 	host Host
@@ -262,13 +264,14 @@ func (r *Recognition) runRecognition(ctx context.Context, req Request, release f
 
 func setFailure(task *host.Task, err error) {
 	unavailable, isUnavailable := errors.AsType[*ports.ModelError](err)
-	if !isUnavailable {
-		task.FailureReason = err.Error()
-		return
+	switch {
+	case isUnavailable:
+		setFailureKey(task, "error.modelUnavailable", map[string]string{"model": unavailable.Model})
+	case errors.Is(err, errNotOpened):
+		setFailureKey(task, "error.unreadableFile", map[string]string{"path": task.Detail})
+	default:
+		setFailureKey(task, "error.notRecognized", map[string]string{"path": task.Detail})
 	}
-	setFailureKey(task, "error.modelUnavailable", map[string]string{
-		"role": unavailable.Role, "model": unavailable.Model, "error": unavailable.Err.Error(),
-	})
 }
 
 func setFailureKey(task *host.Task, key string, params map[string]string) {
@@ -338,7 +341,7 @@ func (r *Recognition) recognize(ctx context.Context, on reach, req Request, task
 	defer func() { err = errors.Join(err, turn.Release()) }()
 	doc, err := r.host.Documents.Open(req.Path, raw)
 	if err != nil {
-		return Result{}, keepFailure(ctx, on.store, on.format, getFailedRecord(rec, req.Path, inputHash), err)
+		return Result{}, keepFailure(ctx, on.store, on.format, getFailedRecord(rec, req.Path, inputHash), fmt.Errorf("%w: %w", errNotOpened, err))
 	}
 	// gomutants:disable-next-line STATEMENT_REMOVE reason="Document implementations opened by Reader return nil on Close."
 	defer func() { err = errors.Join(err, doc.Close()) }()

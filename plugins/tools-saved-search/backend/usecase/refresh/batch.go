@@ -252,7 +252,7 @@ func (b *Batch) runBatch(ctx context.Context, vault domain.VaultID, v Vault, due
 		}
 	}()
 	var failures []error
-	var reasons []string
+	var failedPaths []string
 	for next < len(due) {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -265,9 +265,11 @@ func (b *Batch) runBatch(ctx context.Context, vault domain.VaultID, v Vault, due
 		next++
 		if runErr != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", one.path, runErr))
-			reasons = append(reasons, fmt.Sprintf("%s: %v", one.path, runErr))
+			failedPaths = append(failedPaths, one.path)
+			b.log.Warn("saved search: run a due search", "vault", vault, "path", one.path, "error", runErr)
+			task.FailureReason, task.Params = "error.notRefreshed", map[string]string{"paths": strings.Join(failedPaths, ", ")}
 		}
-		task.CompletedCount, task.FailureReason = int64(next), strings.Join(reasons, "; ")
+		task.CompletedCount = int64(next)
 		reportErr = errors.Join(reportErr, b.tasks.ReportTask(ctx, task))
 	}
 	return errors.Join(errors.Join(failures...), reportErr)

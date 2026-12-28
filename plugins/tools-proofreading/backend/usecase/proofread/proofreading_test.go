@@ -268,8 +268,8 @@ func TestAFailureOfTheModelIsShownAsATask(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 	want := host.Task{
-		ID: "proofread::" + scanPath, Title: "task.proofread", Params: map[string]string{"file": "flywheel.pdf"}, Detail: scanPath, TotalCount: 3,
-		FailureReason: "the model is away", IsUserStarted: true,
+		ID: "proofread::" + scanPath, Title: "task.proofread", Params: map[string]string{"file": "flywheel.pdf", "path": scanPath}, Detail: scanPath, TotalCount: 3,
+		FailureReason: "error.notProofread", IsUserStarted: true,
 	}
 	if last := s.queue.Reports[len(s.queue.Reports)-1]; !reflect.DeepEqual(last, want) || len(s.queue.Finished) != 0 {
 		t.Errorf("the last report is %+v with the finished tasks %v, want %+v and none", last, s.queue.Finished, want)

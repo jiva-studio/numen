@@ -46,6 +46,7 @@
   "error.noNote": "Заметки {path} нет",
   "error.notASavedSearch": "{path} — не сохранённый поиск",
   "error.noteChanged": "Заметка изменилась во время обновления; попробуйте ещё раз",
+  "error.notRefreshed": "Не обновлены: {paths}",
   "plugin.description": "Сохранённые поиски: заметки, которые хранят запрос на языке поиска и его результаты",
   "command.search.create": "Создать сохранённый поиск",
   "field.title": "Название",

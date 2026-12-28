@@ -17,19 +17,19 @@ func TestAFailedTaskReportsAKeyAndParams(t *testing.T) {
 		params map[string]string
 	}{
 		"an untrusted certificate": {
-			fmt.Errorf("fetch: %w", &fetch.CertificateError{Err: boom}), "error.untrustedCertificate", map[string]string{"error": "exit status 1"},
+			fmt.Errorf("fetch: %w", &fetch.CertificateError{Err: boom}), "error.untrustedCertificate", nil,
 		},
 		"an extension": {&extensionError{extension: ".exe"}, "error.notPlayed", map[string]string{"extension": ".exe"}},
 		"a size":       {&fetch.SizeError{Bytes: 4096}, "error.tooLargeBytes", map[string]string{"bytes": "4096"}},
 		"a skipped download": {
-			&fetch.OutputError{Reason: ErrTooLarge, Output: "Aborting."}, "error.tooLargeOutput", map[string]string{"output": "Aborting."},
+			&fetch.OutputError{Reason: ErrTooLarge, Output: "Aborting."}, "error.tooLarge", nil,
 		},
 		"an empty download": {
-			&fetch.OutputError{Reason: fetch.ErrNothingDownloaded, Output: "no video"}, "error.nothingPublishedOutput", map[string]string{"output": "no video"},
+			&fetch.OutputError{Reason: fetch.ErrNothingDownloaded, Output: "no video"}, "error.nothingPublished", nil,
 		},
 		"a copy past the limit": {ErrTooLarge, "error.tooLarge", nil},
 		"no media":              {fetch.ErrNothingDownloaded, "error.nothingPublished", nil},
-		"another failure":       {boom, "exit status 1", nil},
+		"another failure":       {boom, "error.notDownloaded", nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newStubbedLinks(t)

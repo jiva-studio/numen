@@ -10,3 +10,8 @@ type Log struct{}
 func (Log) Debug(msg string, args ...any) {
 	slog.Debug(msg, args...)
 }
+
+// Warn writes msg and its key-value pairs at the warn level.
+func (Log) Warn(msg string, args ...any) {
+	slog.Warn(msg, args...)
+}
