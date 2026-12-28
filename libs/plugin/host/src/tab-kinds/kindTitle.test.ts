@@ -16,10 +16,11 @@ const RUSSIAN = {
 
 const language = ref('en')
 const getLanguage = () => language.value
+const createTranslator = () => (key: string) => key
 
 afterEach(() => {
   language.value = 'en'
-  setPluginLocales([], { getLanguage })
+  setPluginLocales([], { createTranslator, getLanguage })
 })
 
 const createGarden = () => {
@@ -47,6 +48,7 @@ const createGarden = () => {
     return computed(() => kind.getTitle?.(state))
   }
   setPluginLocales([{ id: GARDEN, locales: { en: '{}', ru: JSON.stringify(RUSSIAN) } }], {
+    createTranslator,
     getLanguage,
   })
   return { register, openTab }

@@ -10,7 +10,7 @@ export default defineConfig({
     vue(),
     tailwindcss(),
     dts({
-      include: ['src'],
+      include: ['src', 'locales'],
       exclude: ['src/vite.ts', 'src/vitest*.ts', 'src/**/*.test.ts', 'src/**/*.stories.ts'],
       entryRoot: 'src',
     }),
