@@ -81,7 +81,7 @@ describe('what remains at a setting', () => {
     const { kept, notify } = createStore('not JSON at all')
     await kept.refresh()
     expect(kept.read.getSetting(['agent'])).toBeUndefined()
-    expect(notify).toHaveBeenLastCalledWith('The settings could not be read.', 'error')
+    expect(notify).toHaveBeenLastCalledWith('The settings file could not be read.', 'error')
   })
 
   it('keeps an empty plugin list when the vault omits plugins', async () => {
@@ -292,7 +292,7 @@ describe('a setting written', () => {
 
     await store.write.writeSetting(['appearance', 'mode'], 'dark')
 
-    expect(notify).toHaveBeenLastCalledWith('The settings could not be read.', 'error')
+    expect(notify).toHaveBeenLastCalledWith('The settings file could not be read.', 'error')
     expect(store.read.getCommittedSetting(['appearance', 'mode'])).toBeUndefined()
   })
 })

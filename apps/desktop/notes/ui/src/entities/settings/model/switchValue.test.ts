@@ -196,7 +196,7 @@ describe('the enabled switch waits for the answer of the vault', () => {
     vault.writes[0]?.reject(new Error('refused'))
     await write
     expect(store.read.isPending(AT)).toBe(false)
-    expect(say).toHaveBeenCalledWith(expect.stringMatching(/^u /), 'error')
+    expect(say).toHaveBeenCalledWith(expect.stringMatching(/^Setting not saved: /), 'error')
     expect(history).toEqual([true])
   })
 })

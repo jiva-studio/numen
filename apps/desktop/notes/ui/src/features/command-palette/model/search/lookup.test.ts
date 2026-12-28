@@ -176,7 +176,9 @@ describe('a passage found in a file that is no note', () => {
       ENTRIES,
     )
 
-    expect(row.item.actions).toStrictEqual([{ id: ROW.openDocument, text: 'Open the document' }])
+    expect(row.item.actions).toStrictEqual([
+      { id: ROW.openDocument, text: t('commands.openDocument') },
+    ])
     expect(row.hit.actionIds).toStrictEqual([ROW.openDocument])
   })
 })

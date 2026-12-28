@@ -13,11 +13,11 @@ describe('the paths of a setting', () => {
 
 describe('the button that chooses a path', () => {
   it('says choose for a setting of one path', () => {
-    expect(getChooseButtonLabel(false)).toBe('Choose')
+    expect(getChooseButtonLabel(false)).toBe('Choose…')
   })
 
   it('says add for a setting of many paths', () => {
-    expect(getChooseButtonLabel(true)).toBe('Add')
+    expect(getChooseButtonLabel(true)).toBe('Add…')
   })
 })
 
