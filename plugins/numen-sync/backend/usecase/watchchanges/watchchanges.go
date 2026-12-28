@@ -11,7 +11,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/retry"
 )
 
 const (
@@ -87,7 +86,8 @@ func (u *WatchChanges) Execute(ctx context.Context) error {
 			u.heads = laterHeadsUnread
 		}
 		if session.IsTerminal(openErr) {
-			if err := retry.WaitForSignIn(ctx, u.deps.SignIns, openErr, seen); err != nil {
+			tried := session.CountTriedSignIns(openErr, seen, u.deps.SignIns.CountSignIns())
+			if err := waitForSignIn(ctx, u.deps.SignIns.WatchSignIn(tried)); err != nil {
 				return err
 			}
 			wait = retryWait
@@ -96,10 +96,19 @@ func (u *WatchChanges) Execute(ctx context.Context) error {
 		if openErr == nil && u.deps.Clock.Now().Sub(openedAt) >= longestRetryWait {
 			wait = retryWait
 		}
-		if err := u.deps.Clock.Wait(ctx, retry.PickWait(u.deps.Jitter, wait, openErr)); err != nil {
+		if err := u.deps.Clock.Wait(ctx, session.PickWait(wait, openErr, u.deps.Jitter.Pick)); err != nil {
 			return err
 		}
 		wait = min(2*wait, longestRetryWait)
+	}
+}
+
+func waitForSignIn(ctx context.Context, signedIn <-chan struct{}) error {
+	select {
+	case <-signedIn:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 

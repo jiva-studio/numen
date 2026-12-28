@@ -16,7 +16,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/retry"
 )
 
 const (
@@ -319,7 +318,8 @@ func (u *Loop) Execute(ctx context.Context) error {
 			return errors.Join(err, failure)
 		}
 		if session.IsTerminal(failure) {
-			if err := retry.WaitForSignIn(ctx, u.signIns, failure, seen); err != nil {
+			tried := session.CountTriedSignIns(failure, seen, u.signIns.CountSignIns())
+			if err := waitForSignIn(ctx, u.signIns.WatchSignIn(tried)); err != nil {
 				return errors.Join(err, failure)
 			}
 			wait = roundInterval
@@ -327,7 +327,7 @@ func (u *Loop) Execute(ctx context.Context) error {
 		}
 		delay := roundInterval
 		if failure != nil {
-			delay = retry.PickWait(u.jitter, wait, failure)
+			delay = session.PickWait(wait, failure, u.jitter.Pick)
 		} else {
 			wait = roundInterval
 		}
@@ -347,6 +347,15 @@ func (u *Loop) runRound(ctx context.Context) error {
 	}
 	u.report(ctx, failure)
 	return failure
+}
+
+func waitForSignIn(ctx context.Context, signedIn <-chan struct{}) error {
+	select {
+	case <-signedIn:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 func (u *Loop) report(ctx context.Context, failure error) {
