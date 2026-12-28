@@ -31,14 +31,14 @@ func (tell TellEdit) beginChange(ctx context.Context, now machineport.Clock, ent
 	}, nil
 }
 
-// TellMove receives the destination of a moved note, for the viewer that shows it.
+// TellMove receives the destination of a moved note, file or folder, for the viewer that shows it.
 // A viewer of a renamed note holds a name with no file behind it, and later
 // changes would be applied to a path the viewer does not show.
 // It is not called when no viewer renders the note. The returned error is the
 // failure to report.
 type TellMove func(ctx context.Context, v domain.Vault, went domain.Move) error
 
-// MoveView shows a window that a note moved.
+// MoveView shows a window that a note, a file or a folder moved.
 type MoveView interface {
 	ShowMove(ctx context.Context, went domain.Move) error
 }

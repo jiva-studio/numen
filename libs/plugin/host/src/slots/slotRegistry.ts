@@ -13,8 +13,9 @@ import {
   type SlotPlace,
   type CommandTarget,
 } from '@numen/plugin-sdk'
-import type { Manifest } from '@numen/core-client'
+import { getSlotTitleKey, type Manifest } from '@numen/core-client'
 import { APP_COMMAND_OWNER, getCommandOwner } from '../commandId'
+import { getManifestText } from '../manifestTexts'
 import { getTargetValues, type WhenValues, createWhenReader, type WhenReader } from '../when'
 import { WINDOW_SLOTS } from './windowSlots'
 import { applyLayout, type DeclaredSlotPoint, type SlotLayout } from './slotLayout'
@@ -337,7 +338,15 @@ export function readManifestSlotEntries(
     pluginId,
     slot: one.slot,
     ...(one.placed.case ? { [one.placed.case]: one.placed.value } : {}),
-    ...(one.title ? { title: one.title } : {}),
+    ...(one.title
+      ? {
+          title: getManifestText(
+            pluginId,
+            getSlotTitleKey(one.slot, one.placed.value ?? ''),
+            one.title,
+          ),
+        }
+      : {}),
     ...(one.icon ? { icon: getIcon(one.icon) } : {}),
     ...(one.group ? { group: one.group } : {}),
     ...(one.order === undefined ? {} : { order: one.order }),

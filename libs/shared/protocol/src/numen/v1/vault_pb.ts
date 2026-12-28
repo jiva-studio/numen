@@ -137,7 +137,7 @@ export type WatchVaultChangesResponse = Message<"numen.v1.WatchVaultChangesRespo
   isReloadRequired: boolean;
 
   /**
-   * The notes that were renamed by this application, each by where it was and
+   * The notes, files and folders this application moved, each by where it was and
    * where it now is. A client showing one of them follows it there.
    *
    * @generated from field: repeated numen.v1.MoveResult moves = 3;

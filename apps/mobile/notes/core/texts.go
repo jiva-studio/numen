@@ -1,30 +1,25 @@
 package core
 
 import (
-	"bytes"
-	"io"
-	"mime"
 	"net/http"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
-	"google.golang.org/protobuf/encoding/protojson"
-	"google.golang.org/protobuf/proto"
 )
 
-func limitFileTextCalls(token, pluginID string, next http.Handler) http.Handler {
+func limitFileTextCalls(token string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// A request without the token is read no further; the handler behind refuses it.
 		if r.URL.Path != numenv1connect.CommandServiceRunPluginCommandProcedure || !hasBearerToken(r, token) {
 			next.ServeHTTP(w, r)
 			return
 		}
-		serveFileTextRun(w, r, pluginID, next)
+		serveFileTextRun(w, r, next)
 	})
 }
 
-func serveFileTextRun(w http.ResponseWriter, r *http.Request, pluginID string, next http.Handler) {
+func serveFileTextRun(w http.ResponseWriter, r *http.Request, next http.Handler) {
 	request := &v1.RunPluginCommandRequest{}
 	if !readSmallRequest(w, r, request) {
 		return
@@ -33,31 +28,5 @@ func serveFileTextRun(w http.ResponseWriter, r *http.Request, pluginID string, n
 		http.NotFound(w, r)
 		return
 	}
-	if request.GetPluginId() == "" {
-		request.PluginId = pluginID
-		if !writeFileTextRequest(w, r, request) {
-			return
-		}
-	}
 	next.ServeHTTP(w, r)
-}
-
-func writeFileTextRequest(w http.ResponseWriter, r *http.Request, request *v1.RunPluginCommandRequest) bool {
-	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return false
-	}
-	marshal := protojson.Marshal
-	if mediaType == "application/proto" {
-		marshal = proto.Marshal
-	}
-	body, err := marshal(request)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return false
-	}
-	r.Body = io.NopCloser(bytes.NewReader(body))
-	r.ContentLength = int64(len(body))
-	return true
 }

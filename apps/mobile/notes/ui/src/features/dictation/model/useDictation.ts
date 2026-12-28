@@ -2,7 +2,6 @@ import { computed, onScopeDispose, ref, shallowRef, type Ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { t } from '@/shared/lib/t'
 import type { DictationApi } from '../api/dictation'
-import type { DictationLanguage } from '../lib/language'
 import {
   applyRecordingFrame,
   createRecordingSession,
@@ -23,7 +22,7 @@ type RecordStep = 'start' | 'stop' | 'cancel'
 export function useDictation(
   message: Ref<string>,
   getApi: () => DictationApi | undefined,
-  getLanguage: () => DictationLanguage | Promise<DictationLanguage> = () => 'auto',
+  getLanguage: () => string = () => '',
 ) {
   const error = ref<string | null>(null)
   const stage = ref<'idle' | 'recording' | 'finishing'>('idle')

@@ -4,6 +4,21 @@ import { findLocaleFaults } from "./check.mjs";
 
 const EN = "plugins/garden/locales/en.json";
 const RU = "plugins/garden/locales/ru.json";
+const MANIFEST = "plugins/garden/manifest.json";
+
+const GARDEN = {
+  id: "org.example.garden",
+  name: "Garden",
+  contributes: {
+    commands: [
+      { id: "beds.water", title: "Water the beds" },
+      { id: "beds.weed", title: "Weed the beds" },
+    ],
+  },
+};
+
+const WATER = { "manifest.commands.beds.water.title": "Полить грядки" };
+const WEED = { "manifest.commands.beds.weed.title": "Прополоть грядки" };
 
 const getFaultyFiles = (texts) =>
   findLocaleFaults(Object.entries(texts).map(([file, messages]) => ({ file, text: JSON.stringify(messages) }))).map((one) => one.file);
@@ -19,5 +34,17 @@ describe("the texts of a locales folder", () => {
 
   it("fails a text whose parameters differ from English", () => {
     assert.deepEqual(getFaultyFiles({ [EN]: { "beds.create": "Create {name}" }, [RU]: { "beds.create": "Создать {title}" } }), [RU]);
+  });
+
+  it("fails a manifest key that names no text of the manifest", () => {
+    const known = { ...WATER, ...WEED };
+    const unknown = { "manifest.commands.beds.burn.title": "Сжечь грядки" };
+
+    assert.deepEqual(getFaultyFiles({ [MANIFEST]: GARDEN, [EN]: {}, [RU]: known }), []);
+    assert.deepEqual(getFaultyFiles({ [MANIFEST]: GARDEN, [EN]: {}, [RU]: { ...known, ...unknown } }), [RU]);
+  });
+
+  it("fails a language without the key of a text of the manifest", () => {
+    assert.deepEqual(getFaultyFiles({ [MANIFEST]: GARDEN, [EN]: {}, [RU]: WATER }), [RU]);
   });
 });

@@ -1,15 +1,19 @@
 package provision
 
 import (
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/atomicfile"
 )
 
 func (p *FileProvisioner) getCachedFile(req manifest.DependencyRequirement, dir, pin string) (plugin.ResolvedDependency, bool) {
@@ -60,4 +64,34 @@ func installContent(ctx context.Context, req manifest.DependencyRequirement, dir
 		return plugin.ResolvedDependency{}, err
 	}
 	return newResolvedDependency(req, dir, dest), nil
+}
+
+// packedSuffix ends the name of a model that is served compressed and stored unpacked.
+const packedSuffix = ".gz"
+
+func isPackedModel(req manifest.DependencyRequirement, name string) bool {
+	return req.Kind == manifest.DependencyKindModel && strings.HasSuffix(name, packedSuffix) && !strings.HasSuffix(name, ".tar"+packedSuffix)
+}
+
+func (p *FileProvisioner) unpackModel(ctx context.Context, packed string) (_ string, err error) {
+	defer func() { err = errors.Join(err, os.Remove(packed)) }()
+	file, err := os.Open(packed)
+	if err != nil {
+		return "", err
+	}
+	defer closeAndJoin(&err, file)
+	unpacked, err := gzip.NewReader(file)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", packed, err)
+	}
+	dir, name := filepath.Split(strings.TrimSuffix(packed, packedSuffix))
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return "", err
+	}
+	defer closeAndJoin(&err, root)
+	if _, err := atomicfile.Replace(ctx, root, name, newLimitReader(unpacked, p.cfg.MaxBytes), 0o644); err != nil {
+		return "", fmt.Errorf("unpacking %s: %w", packed, err)
+	}
+	return filepath.Join(dir, name), nil
 }

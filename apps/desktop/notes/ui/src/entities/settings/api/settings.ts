@@ -8,7 +8,9 @@ import {
   WIRE_ERROR_CODE,
   type PluginContributionKindValue,
 } from '@numen/core-client'
+import { setPluginLocales } from '@numen/plugin-host'
 import { asFailure, asValue, type Result } from '@numen/result'
+import { getLanguage } from '@numen/ui'
 import type { WindowClients } from '@/shared/api/clients'
 import type { JsonValue } from '@/shared/api/json'
 import { t } from '@/shared/lib/t'
@@ -176,6 +178,7 @@ export const createSettingsApi = (
     /** Every setting currently. */
     getSettings: async (): Promise<Configuration> => {
       const answer = await settingsService.getSettings({})
+      setPluginLocales(answer.plugins, { getLanguage })
       return {
         written: answer.settingsJson,
         path: answer.path,

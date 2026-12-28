@@ -1,13 +1,15 @@
 /**
  * The rows a section draws from the settings it lists. One rule decides how a setting is changed: the editor
  * `sections.json` names, else the one its declared type implies (boolean: a switch; enum and range: options). A
- * setting of another type that names no editor is not drawn. A switch changes in its row; options open a sheet. The
- * options are the ones `sections.json` lists, else the ones the manifest declares; a setting edited by options that
- * has none is an error in `sections.json`. Every row has a second line: the one `sections.json` gives, else the
- * description in the manifest; a listed setting with neither is an error in `sections.json` too.
+ * setting of another type that names no editor is not drawn. A switch changes in its row; options open a sheet or a
+ * page. The options are the ones `sections.json` lists, else the ones the manifest declares; a setting edited by
+ * options that has none is an error in `sections.json`, or is not drawn when they come from the installation. Every
+ * row has a second line: the one `sections.json` gives, else the description in the manifest; a listed setting with
+ * neither is an error in `sections.json` too.
  */
+import { getManifestText, getSettingKey, getSettingOptionKey } from '@numen/plugin-host'
 import type { DeclaredSetting, DeclaringPlugin, SettingValue } from '@/entities/plugin-settings'
-import { t, type TextKey } from '@/shared/lib/t'
+import { isTextKey, t, type TextKey } from '@/shared/lib/t'
 import type { ListedOption, ListedSetting, SettingEditor, SettingUnit } from './settings'
 
 /** One option of a setting, as its sheet lists it. */
@@ -43,7 +45,8 @@ export function getSettingRows(
     const declared = findSetting(one.setting, plugins)
     if (!declared) return []
     const editor = one.editor ?? TYPE_EDITORS[declared.type]
-    return editor ? [getRow(one, declared, editor)] : []
+    if (!editor || (declared.optionsFrom && !declared.options?.length)) return []
+    return [getRow(one, declared, editor)]
   })
 }
 
@@ -51,7 +54,7 @@ function getRow(one: ListedSetting, declared: DeclaredSetting, editor: SettingEd
   const detail = one.detail ? t(one.detail) : (declared.description ?? '')
   if (!detail) throw new Error(`sections.json lists ${one.setting} with no second line`)
   const options = getOptions(one, declared)
-  if (editor === 'options' && options.length === 0) {
+  if (editor !== 'switch' && options.length === 0) {
     throw new Error(`sections.json lists ${one.setting} with no options`)
   }
   return {
@@ -71,7 +74,21 @@ function findSetting(
 ): DeclaredSetting | undefined {
   const cut = name.lastIndexOf('/')
   const plugin = plugins.find((one) => one.id === name.slice(0, cut))
-  return plugin?.settings.find((one) => one.key === name.slice(cut + 1))
+  const setting = plugin?.settings.find((one) => one.key === name.slice(cut + 1))
+  return plugin && setting && translateSetting(plugin.id, setting)
+}
+
+function translateSetting(pluginId: string, setting: DeclaredSetting): DeclaredSetting {
+  const { key, title, description = '', options } = setting
+  return {
+    ...setting,
+    title: getManifestText(pluginId, getSettingKey(key, 'title'), title),
+    description: getManifestText(pluginId, getSettingKey(key, 'description'), description),
+    options: options?.map((one) => ({
+      ...one,
+      title: getManifestText(pluginId, getSettingOptionKey(key, one.value, 'title'), one.title ?? one.value),
+    })) ?? null,
+  }
 }
 
 /** The value the setting holds: the one changed, else the one stored, else the default. */
@@ -94,7 +111,10 @@ export function formatValue(row: SettingRow, value: SettingValue): string {
 
 function getOptions(listed: ListedSetting, declared: DeclaredSetting): readonly RowOption[] {
   if (listed.options) return listed.options.map((one) => getOption(one, listed.unit))
-  return (declared.options ?? []).map((one) => ({ id: one.value, text: one.title ?? one.value }))
+  return (declared.options ?? []).map((one) => {
+    const key = `${listed.optionTexts ?? ''}.${one.value}`
+    return { id: one.value, text: isTextKey(key) ? t(key) : one.title || one.value }
+  })
 }
 
 function getOption(option: ListedOption, unit?: SettingUnit): RowOption {

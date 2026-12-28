@@ -1,6 +1,6 @@
 /**
  * The plugin context and the host services one start of a plugin receives. The start keeps every
- * disposable it is handed through them (`ui.commands.watch`, `vault.buffers.track`,
+ * disposable it is handed through them (`ui.commands.watch`, `vault.buffers.addFlushHandler`,
  * `ui.mountView`, a `register` call) and every one it pushes into its subscriptions, and
  * cancelling the start disposes them all. Once the
  * start is cancelled, a register or on call answers a disposable that holds nothing, and whatever

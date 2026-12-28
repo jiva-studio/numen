@@ -126,6 +126,8 @@ message PluginInfo {
   // The islands the settings page draws the settings in, in the order they are shown.
   repeated PluginSettingGroup setting_groups = 17;
   ManifestCompute compute = 19;
+  // The files of the locales folder of the plugin: language to content, as they are on disk.
+  map<string, string> locales = 20;
 }
 
 // PluginContribution is one section of a plugin's manifest and the entries it declares, in the

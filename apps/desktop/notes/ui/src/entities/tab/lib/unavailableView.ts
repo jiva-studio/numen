@@ -1,3 +1,4 @@
+import { MANIFEST_FEATURE_KEY, MANIFEST_NAME_KEY, getManifestText } from '@numen/plugin-host'
 import { t } from '@/shared/lib/t'
 
 /** How a plugin stands: switched off, offered by a source and not installed, or installed and enabled. */
@@ -88,7 +89,12 @@ export function getUnavailableView(
 ): UnavailableView | undefined {
   if (lookup.status === 'pending') return undefined
   if (lookup.status === 'missing') return createMissingView()
-  const { plugin } = lookup
+  const { id, name, feature } = lookup.plugin
+  const plugin = {
+    ...lookup.plugin,
+    name: getManifestText(id, MANIFEST_NAME_KEY, name),
+    feature: getManifestText(id, MANIFEST_FEATURE_KEY, feature),
+  }
   if (plugin.incompatibility !== null) return createIncompatibleView(plugin, plugin.incompatibility)
   if (plugin.standing === 'disabled') return createDisabledView(plugin, isEnabling)
   if (plugin.standing === 'offered') return createOfferedView(plugin)

@@ -8,15 +8,11 @@
 /** What a file is filed as, which is the last segment of the path. */
 export const getFileName = (path: string): string => path.split('/').pop() ?? path
 
-/** A note or file that moved, with its previous and new path. */
+/** A note, file or folder that moved, with its previous and new path. */
 export interface PathRename {
   readonly from: string
   readonly to: string
 }
-
-/** Where a file went, and nothing where none of these moved it. */
-export const getRenamedPath = (renames: readonly PathRename[], path: string): string =>
-  renames.find((one) => one.from === path)?.to ?? ''
 
 /** The word, or the word and the lowest count from 2 up, that none of the names carries. */
 export const generateUniqueName = (names: readonly string[], word: string): string => {

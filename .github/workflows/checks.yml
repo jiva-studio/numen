@@ -126,6 +126,7 @@ jobs:
               if [ -d "$p/themes" ]; then cp -r "$p/themes" "$built/$name/"; fi
               if [ -f "$p/README.md" ]; then cp "$p/README.md" "$built/$name/"; fi
               if [ -d "$p/screenshots" ]; then cp -r "$p/screenshots" "$built/$name/"; fi
+              if [ -d "$p/locales" ]; then cp -r "$p/locales" "$built/$name/"; fi
             fi
           done
           echo '{"plugins":[]}' > "$built/plugins-index.json"

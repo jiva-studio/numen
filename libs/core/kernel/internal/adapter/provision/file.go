@@ -123,6 +123,11 @@ func (p *FileProvisioner) store(
 	if err != nil {
 		return plugin.ResolvedDependency{}, err
 	}
+	if isPackedModel(req, primary) {
+		if primary, err = p.unpackModel(ctx, primary); err != nil {
+			return plugin.ResolvedDependency{}, err
+		}
+	}
 	if source.ChecksumSHA256 == "" {
 		return p.storeModelFile(ctx, req, dir, primary, actual)
 	}
@@ -290,6 +295,9 @@ func (p *FileProvisioner) Resolve(req manifest.DependencyRequirement) (plugin.Re
 	}
 	if source.ArchiveMember != "" {
 		name = cleanName(path.Base(source.ArchiveMember))
+	}
+	if isPackedModel(req, name) {
+		name = strings.TrimSuffix(name, packedSuffix)
 	}
 	return newResolvedDependency(req, dir, filepath.Join(dir, name)), plugin.DependencyStateMissing, nil
 }

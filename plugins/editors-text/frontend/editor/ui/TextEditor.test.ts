@@ -1,21 +1,12 @@
 /**
- * A text file in a Text Editor tab: the plugin as the window activates it, over host services whose
- * files are a vault held in memory. Only the vault is a stand-in; the plugin, its tab and its editor
- * are real.
+ * A text file in a Text Editor tab: the plugin as the window activates it, with its real tab and editor. The
+ * window is a stand-in that records what the tab asks of it and answers the state a test sets.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { ref, type Component } from 'vue'
 import { EditorView } from '@codemirror/view'
-import {
-  asFailure,
-  isUnsavedBuffersError,
-  type EditorSettings,
-  type FileFailure,
-  type ReaderBuffer,
-  type ReaderTabState,
-  type VaultFiles,
-} from '@numen/plugin-sdk'
+import type { EditorSettings, OpenBuffer, ReaderTabState, VaultFiles } from '@numen/plugin-sdk'
 import {
   createMockBufferHost,
   createMockHostServices,
@@ -23,57 +14,69 @@ import {
 } from '@numen/plugin-sdk/testing'
 import { activate } from '../../index'
 import TextEditor from './TextEditor.vue'
-import { createDisk, holdNextRead, holdNextWrite, type Disk } from '../../testing/disk'
+import { createDisk } from '../../testing/disk'
+import { createRecordedBuffers } from '../../testing/recordedBuffers'
 
 const PATH = 'lists/todo.txt'
 
-const createTabState = (path: string): ReaderTabState => ({
-  path,
-  title: path.split('/').pop() ?? path,
+const createTabState = (attachBuffer?: ReaderTabState['attachBuffer']): ReaderTabState => ({
+  path: PATH,
+  title: 'todo.txt',
   selector: null,
   ranges: null,
   savePlace: () => undefined,
   reportPlace: () => undefined,
+  ...(attachBuffer ? { attachBuffer } : {}),
 })
 
 let wrapper: VueWrapper | null = null
 
-beforeEach(() => {
-  vi.useFakeTimers()
-})
-
-afterEach(() => {
+const closeTab = () => {
   wrapper?.unmount()
   wrapper = null
-  vi.useRealTimers()
-})
+}
 
-const open = async (disk: Disk, path = PATH, hasBuffers = true) => {
+afterEach(closeTab)
+
+const openTab = (state = createTabState(), hasBuffers = true) => {
+  const disk = createDisk({ [PATH]: 'Milk\n' })
   const context = createMockPluginContext({
     initialEditorSettings: { lineNumbers: false, softWrap: true },
   })
-  const buffers = createMockBufferHost()
-  const host = createMockHostServices({
-    files: disk.files as unknown as VaultFiles,
-    ...(hasBuffers ? { buffers } : {}),
-  })
-  activate(context, host)
+  const recorded = createRecordedBuffers()
+  activate(
+    context,
+    createMockHostServices({
+      files: disk.files as unknown as VaultFiles,
+      ...(hasBuffers ? { buffers: { ...createMockBufferHost(), open: recorded.open } } : {}),
+    }),
+  )
   const reader = context.getRegisteredReaders().find((one) => one.id === 'text')
   if (!reader) throw new Error('the plugin registered no text reader')
-  wrapper = mount(reader.component as Component, {
-    props: { state: createTabState(path) },
-    attachTo: document.body,
-  })
-  await flushPromises()
-  const element = wrapper.element.querySelector('.cm-editor')
-  const editor = element ? EditorView.findFromDOM(element as HTMLElement) : null
-  return { editor, host, buffers, context }
+  wrapper = mount(reader.component as Component, { props: { state }, attachTo: document.body })
+  return { disk, context, recorded }
 }
 
-const openEditor = async (disk: Disk, path = PATH, hasBuffers = true) => {
-  const opened = await open(disk, path, hasBuffers)
-  if (!opened.editor) throw new Error('no editor drawn')
-  return { ...opened, editor: opened.editor }
+const findEditor = (): EditorView | null => {
+  const element = wrapper!.element.querySelector('.cm-editor') as HTMLElement | null
+  return element ? EditorView.findFromDOM(element) : null
+}
+
+const getEditor = (): EditorView => {
+  const editor = findEditor()
+  if (!editor) throw new Error('no editor drawn')
+  return editor
+}
+
+const showText = (recorded: ReturnType<typeof createRecordedBuffers>, text: string) => {
+  recorded.setState({ status: 'clean' })
+  recorded.getEditor().replaceText(text)
+}
+
+const openText = (text = 'Milk\n') => {
+  const opened = openTab()
+  showText(opened.recorded, text)
+  return { ...opened, editor: getEditor() }
 }
 
 const typeAtEnd = (editor: EditorView, text: string) =>
@@ -83,52 +86,114 @@ const getAlert = () => wrapper!.find('[role="alert"]')
 
 const getButtons = () => getAlert().findAll('button')
 
+const pressButton = (name: string) =>
+  getButtons()
+    .find((one) => one.text() === name)!
+    .trigger('click')
+
 describe('a text file opened in the Text Editor', () => {
-  it('shows the text of the file at the path of the tab', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\nBread\n' })
+  it('is opened by the window at the path of the tab, and read through the vault', async () => {
+    const { disk, recorded } = openTab()
 
-    const { editor } = await openEditor(disk)
-
+    expect(recorded.calls).toStrictEqual([`open ${PATH}`])
+    expect(await recorded.getEditor().read(PATH)).toMatchObject({
+      ok: true,
+      value: { text: 'Milk\n' },
+    })
     expect(disk.files.readText).toHaveBeenCalledWith(PATH)
+  })
+
+  it('takes no typing until the window read it', async () => {
+    openTab()
+    await flushPromises()
+
+    expect(findEditor()).toBeNull()
+    expect(getAlert().exists()).toBe(false)
+  })
+
+  it('shows the text the window read, which is no edit', () => {
+    const { editor, recorded } = openText('Milk\nBread\n')
+
     expect(editor.state.doc.toString()).toBe('Milk\nBread\n')
+    expect(recorded.calls).toStrictEqual([`open ${PATH}`])
   })
 
-  it('opens an empty file empty, and saves what is typed into it', async () => {
-    const disk = createDisk({ [PATH]: '' })
-    const { editor } = await openEditor(disk)
+  it('takes typing where the file is empty, for which the window shows no text', async () => {
+    const { recorded } = openTab()
 
-    typeAtEnd(editor, 'Milk')
+    recorded.setState({ status: 'clean' })
+    await flushPromises()
+    typeAtEnd(getEditor(), 'Milk')
 
-    await vi.waitFor(() => expect(disk.getText(PATH)).toBe('Milk'))
+    expect(recorded.getEditor().getText()).toBe('Milk')
   })
 
-  it('shows why a file that is not text is not opened, and takes no typing', async () => {
-    const disk = createDisk({})
-    disk.files.readText.mockResolvedValueOnce(asFailure<FileFailure>('notText'))
+  it.each([
+    ['notText', 'This file is not a text file.'],
+    ['tooLarge', 'This file is too large for the editor.'],
+    ['missing', 'The file is not in the vault.'],
+  ])('shows why it is not opened for the error %s, and takes no typing', async (error, words) => {
+    const { recorded } = openTab()
 
-    await open(disk)
+    recorded.setState({ status: 'stuck', error })
+    await flushPromises()
 
-    expect(getAlert().exists()).toBe(true)
-    expect(wrapper!.find('.cm-content[contenteditable="true"]').exists()).toBe(false)
-    expect(disk.files.writeText).not.toHaveBeenCalled()
+    expect(getAlert().text()).toBe(words)
+    expect(findEditor()).toBeNull()
+  })
+})
+
+describe('a text file opened in a window that keeps no open files', () => {
+  it('is not read, and shows that it is not saved', async () => {
+    const { disk } = openTab(createTabState(), false)
+    await flushPromises()
+
+    expect(getAlert().text()).toBe('Numen is not responding; the text was not saved.')
+    expect(getButtons()).toHaveLength(0)
+    expect(findEditor()).toBeNull()
+    expect(disk.files.readText).not.toHaveBeenCalled()
+  })
+})
+
+describe('typing in a text file', () => {
+  it('records each edit, and answers the whole text', () => {
+    const { editor, recorded } = openText()
+
+    typeAtEnd(editor, 'Bread\n')
+    typeAtEnd(editor, 'Eggs\n')
+
+    expect(recorded.calls).toStrictEqual([`open ${PATH}`, 'recordEdit', 'recordEdit'])
+    expect(recorded.getEditor().getText()).toBe('Milk\nBread\nEggs\n')
+  })
+})
+
+describe('a text file changed on disk', () => {
+  it('is shown in place of the text on screen, which is no edit', () => {
+    const { editor, recorded } = openText()
+
+    recorded.getEditor().replaceText('Tea\n')
+
+    expect(editor.state.doc.toString()).toBe('Tea\n')
+    expect(recorded.calls).toStrictEqual([`open ${PATH}`])
   })
 
-  it('shows why a file too large for the editor is not opened, and takes no typing', async () => {
-    const disk = createDisk({})
-    disk.files.readText.mockResolvedValueOnce(asFailure<FileFailure>('tooLarge'))
+  it('is not shown while a word is composed, nor until its last characters are written', async () => {
+    const { editor, recorded } = openText()
+    const { canReplaceText } = recorded.getEditor()
+    expect(canReplaceText()).toBe(true)
 
-    await open(disk)
+    editor.contentDOM.dispatchEvent(new CompositionEvent('compositionstart'))
+    expect(canReplaceText()).toBe(false)
 
-    expect(getAlert().exists()).toBe(true)
-    expect(wrapper!.find('.cm-content[contenteditable="true"]').exists()).toBe(false)
-    expect(disk.files.writeText).not.toHaveBeenCalled()
+    editor.contentDOM.dispatchEvent(new CompositionEvent('compositionend'))
+    expect(canReplaceText()).toBe(false)
+    await vi.waitFor(() => expect(canReplaceText()).toBe(true))
   })
 })
 
 describe('the settings of the editor changed while a text file is open', () => {
   it('show the line numbers and stop wrapping long lines when the person asks for that', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\nBread\n' })
-    const { context } = await openEditor(disk)
+    const { context } = openText()
     expect(wrapper!.find('.cm-lineNumbers').exists()).toBe(false)
     expect(wrapper!.find('.cm-content.cm-lineWrapping').exists()).toBe(true)
 
@@ -141,34 +206,27 @@ describe('the settings of the editor changed while a text file is open', () => {
 })
 
 describe('the settings of an editor that the window gives or takes back', () => {
-  const mountEditor = (disk: Disk, settings: EditorSettings | undefined) => {
+  const mountEditor = (settings: EditorSettings | undefined) => {
     const given = ref<EditorSettings | undefined>(settings)
     const failures: unknown[] = []
+    const recorded = createRecordedBuffers()
     wrapper = mount(TextEditor, {
       props: {
-        state: createTabState(PATH),
-        deps: {
-          files: disk.files,
-          buffers: undefined,
-          events: { onVaultChange: () => ({ dispose: () => undefined }) },
-          settings: given,
-        },
+        state: createTabState(),
+        deps: { files: createDisk({}).files, buffers: recorded, settings: given },
       },
       attachTo: document.body,
       global: { config: { errorHandler: (error: unknown) => failures.push(error) } },
     })
-    return { given, failures }
+    return { given, failures, recorded }
   }
 
   it('reach the editor that is drawn when the text of the file is read after the change', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-    const answerRead = holdNextRead(disk)
-    const { given, failures } = mountEditor(disk, { lineNumbers: false, softWrap: true })
+    const { given, failures, recorded } = mountEditor({ lineNumbers: false, softWrap: true })
 
     given.value = { lineNumbers: true, softWrap: false }
     await flushPromises()
-    answerRead()
-    await flushPromises()
+    showText(recorded, 'Milk\n')
 
     expect(wrapper!.find('.cm-lineNumbers').exists()).toBe(true)
     expect(wrapper!.find('.cm-content.cm-lineWrapping').exists()).toBe(false)
@@ -176,9 +234,8 @@ describe('the settings of an editor that the window gives or takes back', () => 
   })
 
   it('leave the editor as it is when the window gives none', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-    const { given, failures } = mountEditor(disk, { lineNumbers: true, softWrap: false })
-    await flushPromises()
+    const { given, failures, recorded } = mountEditor({ lineNumbers: true, softWrap: false })
+    showText(recorded, 'Milk\n')
 
     given.value = undefined
     await flushPromises()
@@ -188,337 +245,87 @@ describe('the settings of an editor that the window gives or takes back', () => 
   })
 })
 
-describe('typing in a text file', () => {
-  it('writes the whole text over the fingerprint the file was read with', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\nBread\n' })
-    const read = disk.getAt(PATH)
-    const { editor } = await openEditor(disk)
-
-    typeAtEnd(editor, 'Eggs\n')
-
-    await vi.waitFor(() =>
-      expect(disk.files.writeText).toHaveBeenLastCalledWith(PATH, 'Milk\nBread\nEggs\n', read),
-    )
-    expect(disk.getText(PATH)).toBe('Milk\nBread\nEggs\n')
-  })
-
-  it('writes the next edit over the fingerprint the write before answered', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-    const { editor } = await openEditor(disk)
-    typeAtEnd(editor, 'Bread\n')
-    await vi.waitFor(() => expect(disk.getText(PATH)).toBe('Milk\nBread\n'))
-    const written = disk.getAt(PATH)
-
-    typeAtEnd(editor, 'Eggs\n')
-
-    await vi.waitFor(() =>
-      expect(disk.files.writeText).toHaveBeenLastCalledWith(PATH, 'Milk\nBread\nEggs\n', written),
-    )
-    expect(disk.getText(PATH)).toBe('Milk\nBread\nEggs\n')
-  })
-
-  it('keeps one write in flight, and writes the edits typed during it in the next, with the newest text', async () => {
-    const disk = createDisk({ [PATH]: 'a' })
-    const finishWrite = holdNextWrite(disk)
-    const { editor } = await openEditor(disk)
-
-    typeAtEnd(editor, 'b')
-    await vi.waitFor(() => expect(disk.files.writeText).toHaveBeenCalledTimes(1))
-    typeAtEnd(editor, 'c')
-    typeAtEnd(editor, 'd')
-    await flushPromises()
-    expect(disk.files.writeText).toHaveBeenCalledTimes(1)
-    finishWrite()
-
-    await vi.waitFor(() => expect(disk.getText(PATH)).toBe('abcd'))
-    expect(disk.files.writeText).toHaveBeenCalledTimes(2)
-    expect(disk.files.writeText.mock.calls[1]?.[1]).toBe('abcd')
-  })
-
-  it('writes a file of Windows line endings with Windows line endings', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\r\nBread\r\n' })
-    const { editor } = await openEditor(disk)
-
-    typeAtEnd(editor, 'Eggs\n')
-
-    await vi.waitFor(() => expect(disk.getText(PATH)).toBe('Milk\r\nBread\r\nEggs\r\n'))
-  })
-
-  it('shows that a write failed, and tries again on the next edit', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-    const read = disk.getAt(PATH)
-    disk.files.writeText.mockResolvedValueOnce(asFailure<FileFailure>('readOnly'))
-    const { editor } = await openEditor(disk)
-
-    typeAtEnd(editor, 'Bread\n')
-    await vi.waitFor(() => expect(getAlert().exists()).toBe(true))
-    expect(disk.getText(PATH)).toBe('Milk\n')
-    typeAtEnd(editor, 'Eggs\n')
-
-    await vi.waitFor(() => expect(disk.getText(PATH)).toBe('Milk\nBread\nEggs\n'))
-    expect(disk.files.writeText).toHaveBeenLastCalledWith(PATH, 'Milk\nBread\nEggs\n', read)
-  })
-})
-
-describe('a text file changed on disk while its tab has typed text', () => {
-  it('gets the typed text with no question, and the other version goes to a copy', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-    const { editor, host } = await openEditor(disk)
-    typeAtEnd(editor, 'Bread\n')
-    disk.change(PATH, 'Milk\nTea\n')
-    host.events.emitVaultChange({ paths: [PATH] })
-
-    await vi.waitFor(() => expect(disk.getText(PATH)).toBe('Milk\nBread\n'))
+describe('a text file that was removed', () => {
+  it('offers to make it again or to give the unsaved text up', async () => {
+    const { recorded } = openText()
+    recorded.setState({ status: 'gone', hasUnsavedText: true })
     await flushPromises()
 
-    expect(disk.copies).toStrictEqual(['Milk\nTea\n'])
-    expect(editor.state.doc.toString()).toBe('Milk\nBread\n')
-    expect(getAlert().exists()).toBe(false)
-  })
-})
-
-describe('a text file removed while its tab has typed text', () => {
-  it('keeps the typed text, pauses saving, and writes the file again when the person recreates it', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-    const { editor } = await openEditor(disk)
-    disk.remove(PATH)
-
-    typeAtEnd(editor, 'Bread\n')
-    await vi.waitFor(() => expect(getAlert().exists()).toBe(true))
-
-    expect(getAlert().text()).toContain('removed')
+    expect(getAlert().text()).toContain('the file was removed from the vault')
     expect(getButtons().map((one) => one.text())).toStrictEqual(['Recreate it', 'Use disk version'])
-    expect(editor.state.doc.toString()).toBe('Milk\nBread\n')
-    expect(disk.getText(PATH)).toBeUndefined()
 
-    await getButtons()[0]!.trigger('click')
+    recorded.calls.length = 0
+    await pressButton('Recreate it')
+    await pressButton('Use disk version')
+    expect(recorded.calls).toStrictEqual(['keep', 'take'])
+  })
 
-    await vi.waitFor(() => expect(disk.getText(PATH)).toBe('Milk\nBread\n'))
-    expect(disk.files.writeText).toHaveBeenLastCalledWith(PATH, 'Milk\nBread\n', null)
+  it('offers only to make it again where no text is unsaved', async () => {
+    const { recorded } = openText()
+    recorded.setState({ status: 'gone' })
+    await flushPromises()
+
+    expect(getButtons().map((one) => one.text())).toStrictEqual(['Recreate it'])
   })
 })
 
 describe('a text file whose save failed', () => {
-  it('shows the version on disk when the person takes it', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-    const { editor } = await openEditor(disk)
-    disk.files.writeText.mockResolvedValueOnce(asFailure<FileFailure>('readOnly'))
-    typeAtEnd(editor, 'Bread\n')
-    await vi.waitFor(() => expect(getAlert().exists()).toBe(true))
+  it('shows why, and offers the version on disk in place of the unsaved text', async () => {
+    const { recorded } = openText()
+    recorded.setState({ status: 'stuck', error: 'readOnly', hasUnsavedText: true })
+    await flushPromises()
+
+    expect(getAlert().text()).toContain('This vault is read only; the text was not saved.')
     expect(getButtons().map((one) => one.text())).toStrictEqual(['Use disk version'])
-    disk.change(PATH, 'Tea\n')
 
-    await getButtons()[0]!.trigger('click')
+    recorded.calls.length = 0
+    await pressButton('Use disk version')
+    expect(recorded.calls).toStrictEqual(['take'])
+  })
 
-    await vi.waitFor(() => expect(editor.state.doc.toString()).toBe('Tea\n'))
+  it('shows no strip once it is saved', async () => {
+    const { recorded } = openText()
+    recorded.setState({ status: 'stuck', error: 'readOnly', hasUnsavedText: true })
+    await flushPromises()
+
+    recorded.setState({ status: 'clean', error: null, hasUnsavedText: false })
+    await flushPromises()
+
     expect(getAlert().exists()).toBe(false)
-  })
-})
-
-describe('a text file removed while its tab has no typed text', () => {
-  it('writes the file again with the text of the tab when the person recreates it', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-    const { editor, host } = await openEditor(disk)
-    disk.remove(PATH)
-
-    host.events.emitVaultChange({ paths: [PATH] })
-    await vi.waitFor(() => expect(getAlert().exists()).toBe(true))
-    expect(getButtons().map((one) => one.text())).toStrictEqual(['Recreate it'])
-
-    await getButtons()[0]!.trigger('click')
-
-    await vi.waitFor(() => expect(disk.getText(PATH)).toBe('Milk\n'))
-    expect(disk.files.writeText).toHaveBeenLastCalledWith(PATH, 'Milk\n', null)
-    expect(editor.state.doc.toString()).toBe('Milk\n')
-    await vi.waitFor(() => expect(getAlert().exists()).toBe(false))
-  })
-})
-
-describe('a change of the vault naming the file of a tab', () => {
-  it('leaves the tab as it is when the change is its own write', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-    const { editor, host } = await openEditor(disk)
-    typeAtEnd(editor, 'Bread\n')
-    await vi.waitFor(() => expect(disk.getText(PATH)).toBe('Milk\nBread\n'))
-    const writes = disk.files.writeText.mock.calls.length
-
-    host.events.emitVaultChange({ paths: [PATH] })
-    await flushPromises()
-
-    expect(editor.state.doc.toString()).toBe('Milk\nBread\n')
-    expect(getAlert().exists()).toBe(false)
-    expect(disk.files.writeText).toHaveBeenCalledTimes(writes)
-  })
-
-  it('shows the new text of the file when the tab has no unsaved text', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-    const { editor, host } = await openEditor(disk)
-    disk.change(PATH, 'Tea\n')
-
-    host.events.emitVaultChange({ paths: [PATH] })
-
-    await vi.waitFor(() => expect(editor.state.doc.toString()).toBe('Tea\n'))
-    expect(disk.files.writeText).not.toHaveBeenCalled()
-  })
-
-  it('leaves a tab of another file as it is', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n', 'lists/other.txt': 'Salt\n' })
-    const { editor, host } = await openEditor(disk)
-    disk.change('lists/other.txt', 'Pepper\n')
-
-    host.events.emitVaultChange({ paths: ['lists/other.txt'] })
-    await flushPromises()
-
-    expect(editor.state.doc.toString()).toBe('Milk\n')
-    expect(disk.files.readText).toHaveBeenCalledTimes(1)
-  })
-
-  it('leaves the tab as it is when a change of the vault names no file', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-    const { editor, host } = await openEditor(disk)
-    disk.change(PATH, 'Tea\n')
-
-    host.events.emitVaultChange({})
-    await flushPromises()
-
-    expect(editor.state.doc.toString()).toBe('Milk\n')
-    expect(disk.files.readText).toHaveBeenCalledTimes(1)
-  })
-})
-
-describe('a text file when the window quits', () => {
-  it('stops the quit on text that cannot be written, and writes it when the person keeps it', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-    const { editor, buffers } = await openEditor(disk)
-    disk.remove(PATH)
-    typeAtEnd(editor, 'Bread\n')
-    await vi.waitFor(() => expect(getAlert().exists()).toBe(true))
-
-    const failure = await buffers.flush().then(
-      () => null,
-      (error: unknown) => error,
-    )
-
-    if (!isUnsavedBuffersError(failure)) throw new Error(`the quit went on with ${String(failure)}`)
-    expect(failure.unsaved.map((one) => one.name)).toStrictEqual([PATH])
-    expect(disk.getText(PATH)).toBeUndefined()
-
-    await failure.unsaved[0]!.keep()
-
-    expect(disk.getText(PATH)).toBe('Milk\nBread\n')
-  })
-})
-
-describe('a text file in a tab the window asks to close', () => {
-  it('attaches its text to the tab, and detaches it when the editor is unmounted', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-    const context = createMockPluginContext()
-    activate(context, createMockHostServices({ files: disk.files as unknown as VaultFiles }))
-    const attached: (ReaderBuffer | null)[] = []
-    const state: ReaderTabState = {
-      ...createTabState(PATH),
-      attachBuffer: (buffer) => attached.push(buffer),
-    }
-    const reader = context.getRegisteredReaders().find((one) => one.id === 'text')!
-    wrapper = mount(reader.component as Component, { props: { state }, attachTo: document.body })
-    await flushPromises()
-    typeAtEnd(EditorView.findFromDOM(wrapper.element.querySelector('.cm-editor')!)!, 'Bread\n')
-
-    expect(await attached[0]!.save()).toBe(true)
-
-    expect(disk.getText(PATH)).toBe('Milk\nBread\n')
-    wrapper.unmount()
-    wrapper = null
-    expect(attached).toHaveLength(2)
-    expect(attached[1]).toBeNull()
-  })
-})
-
-describe('a text file opened in a window that keeps no buffers', () => {
-  it('shows the text of the file and saves what is typed into it', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-
-    const { editor, buffers } = await openEditor(disk, PATH, false)
-    typeAtEnd(editor, 'Bread\n')
-
-    await vi.waitFor(() => expect(disk.getText(PATH)).toBe('Milk\nBread\n'))
-    expect(buffers.getTracked()).toStrictEqual([])
   })
 })
 
 describe('a text file whose tab closes', () => {
-  const closeTab = () => {
-    wrapper!.unmount()
-    wrapper = null
-  }
-
-  it('writes the text the tab has not written yet, and lets the file go', async () => {
-    const disk = createDisk({ [PATH]: 'a' })
-    const finishWrite = holdNextWrite(disk)
-    const { editor, buffers } = await openEditor(disk)
-    typeAtEnd(editor, 'b')
-    await vi.waitFor(() => expect(disk.files.writeText).toHaveBeenCalledTimes(1))
-    typeAtEnd(editor, 'c')
+  it('is attached to its tab, and closed when the editor unmounts', () => {
+    const attached: (OpenBuffer | null)[] = []
+    const { recorded } = openTab(createTabState((buffer) => attached.push(buffer)))
+    expect(attached).toStrictEqual([recorded.buffer])
 
     closeTab()
-    finishWrite()
 
-    await vi.waitFor(() => expect(disk.getText(PATH)).toBe('abc'))
-    await vi.waitFor(() => expect(buffers.getTracked()).toStrictEqual([]))
+    expect(attached).toStrictEqual([recorded.buffer, null])
+    expect(recorded.calls).toStrictEqual([`open ${PATH}`, 'close'])
   })
 
-  it('keeps the typed text it cannot write, so the quit stops on it and writes it when the person keeps it', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-    const { editor, buffers } = await openEditor(disk)
-    disk.remove(PATH)
+  it('keeps its text without the editor, for a write that is made after the close', () => {
+    const { editor, recorded } = openText()
     typeAtEnd(editor, 'Bread\n')
-    await vi.waitFor(() => expect(getAlert().exists()).toBe(true))
 
     closeTab()
-    const failure = await buffers.flush().then(
-      () => null,
-      (error: unknown) => error,
-    )
 
-    if (!isUnsavedBuffersError(failure)) throw new Error(`the quit went on with ${String(failure)}`)
-    expect(failure.unsaved.map((one) => one.name)).toStrictEqual([PATH])
-    expect(disk.getText(PATH)).toBeUndefined()
-
-    await failure.unsaved[0]!.keep()
-
-    expect(disk.getText(PATH)).toBe('Milk\nBread\n')
+    expect(recorded.getEditor().getText()).toBe('Milk\nBread\n')
+    expect(recorded.getEditor().canReplaceText()).toBe(true)
+    recorded.getEditor().replaceText('Milk\n')
+    expect(recorded.getEditor().getText()).toBe('Milk\n')
   })
 
-  it('keeps the typed text a failed write left, and writes it when the window quits', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-    disk.files.writeText.mockResolvedValueOnce(asFailure<FileFailure>('unreachable'))
-    disk.files.writeText.mockResolvedValueOnce(asFailure<FileFailure>('unreachable'))
-    const { editor, buffers } = await openEditor(disk)
-    typeAtEnd(editor, 'Bread\n')
-    await vi.waitFor(() => expect(getAlert().exists()).toBe(true))
+  it('draws no editor for a text that is read after the close', () => {
+    const { recorded } = openTab()
 
     closeTab()
-    await vi.waitFor(() => expect(disk.files.writeText).toHaveBeenCalledTimes(2))
-    await buffers.flush()
+    showText(recorded, 'Milk\n')
 
-    expect(disk.getText(PATH)).toBe('Milk\nBread\n')
-  })
-})
-
-describe('a text file whose tab closes before its text is read', () => {
-  it('creates no editor for the text that is read after the tab is closed', async () => {
-    const disk = createDisk({ [PATH]: 'Milk\n' })
-    const answerRead = holdNextRead(disk)
-    const drawn = vi.spyOn(EditorView.prototype, 'requestMeasure')
-    const { buffers } = await open(disk)
-
-    wrapper!.unmount()
-    wrapper = null
-    answerRead()
-    await flushPromises()
-
-    expect(drawn).not.toHaveBeenCalled()
-    expect(buffers.getTracked()).toStrictEqual([])
-    drawn.mockRestore()
+    expect(document.querySelector('.cm-editor')).toBeNull()
+    expect(recorded.getEditor().getText()).toBe('Milk\n')
   })
 })

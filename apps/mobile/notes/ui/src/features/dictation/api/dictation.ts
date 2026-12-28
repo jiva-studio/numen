@@ -6,7 +6,6 @@ import type { MobileClients } from '@/shared/api/clients'
 import { formatError } from '@/shared/api/errors'
 import type { NumenCorePlugin } from '@/shared/api/numenCore'
 import { t } from '@/shared/lib/t'
-import type { DictationLanguage } from '../lib/language'
 
 const SHELL = 'app'
 const MICROPHONE_DENIED = 'microphone-denied'
@@ -20,11 +19,20 @@ export interface DictationFrame {
 /** The line Numen Compute reports about its reached limit, or nothing when it reports none. */
 type ReadLimitLine = () => Promise<string | undefined>
 
+/**
+ * Whether the speech model of the phone is not there yet, which its plugin says with the time to ask again, while no
+ * other connection is reached.
+ */
+const isModelMissing = ({ failures }: ConnectionCallFailure): boolean =>
+  failures.every((one) => one.code === 'unavailable') &&
+  failures.some((one) => one.retryAfterMs !== undefined)
+
 async function getFailureLine(
   failure: ConnectionCallFailure,
   readLimitLine: ReadLimitLine,
 ): Promise<string> {
   if (failure.error === 'noConnection') return t('dictation.noConnection')
+  if (isModelMissing(failure)) return t('dictation.modelDownloading')
   switch (failure.failures.at(-1)?.code) {
     case 'rateLimited':
       return (await readLimitLine()) ?? t('dictation.limitReached')
@@ -73,11 +81,11 @@ export function createDictationApi(
       sourceId: string,
       signal: AbortSignal,
       onFrame: (frame: DictationFrame) => void,
-      language: DictationLanguage = 'auto',
+      language = '',
     ) {
       const request = create(speech.DictateRequestSchema, {
         sourceId,
-        language: language === 'auto' ? '' : language,
+        language,
       })
       try {
         const frames = client.call(

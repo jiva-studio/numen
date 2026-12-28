@@ -105,6 +105,10 @@ func TestThePhoneWritesOnlyTheSwitchOfSemanticSearchAndTheListedSettings(t *test
 		{[]string{searchPluginID, "enabled"}, true},
 		{[]string{searchPluginID, "source"}, true},
 		{[]string{searchPluginID, "connections"}, true},
+		{[]string{"app", "speech", "provider"}, true},
+		{[]string{"app", "speech", "language"}, true},
+		{[]string{"app", "speech"}, false},
+		{[]string{"app", "appearance", "theme"}, false},
 		{[]string{"md.example.sync", "syncIntervalSeconds"}, true},
 		{[]string{"md.example.agent", "temperature"}, true},
 		{[]string{"md.example.sync", "server"}, false},
@@ -260,6 +264,23 @@ func TestTheBinarySettingsOfThePhoneAreNarrowedToSemanticSearch(t *testing.T) {
 	}
 	if read.GetSettingsJson() != `{"md.example.search":{"enabled":true}}` || read.GetPath() != "" {
 		t.Errorf("the phone read the settings %q at %q, want those of semantic search alone and no path", read.GetSettingsJson(), read.GetPath())
+	}
+}
+
+func TestThePhoneReadsTheDeclarationsOfTheSpeechSettingsOfTheApplication(t *testing.T) {
+	core := &coreBehindFilter{t: t, contentType: "application/json", answer: newSettingsAnswer(t, &v1.GetSettingsResponse{
+		SettingsJson: `{"app":{"speech":{"language":"ru"}}}`,
+		App:          []*v1.PluginSetting{{Key: "appearance.theme"}, {Key: "speech.provider"}, {Key: "speech.language", ValueJson: `"ru"`}},
+	})}
+
+	answer := serveSettingsCall(t, core, newFilterRequest(t, numenv1connect.SettingsServiceGetSettingsProcedure, "application/json", strings.NewReader("{}"), true))
+
+	read := &v1.GetSettingsResponse{}
+	if err := protojson.Unmarshal(answer.Body.Bytes(), read); err != nil {
+		t.Fatal(err)
+	}
+	if app := read.GetApp(); len(app) != 2 || app[0].GetKey() != "speech.provider" || app[1].GetValueJson() != `"ru"` || read.GetSettingsJson() != "{}" {
+		t.Errorf("the phone read %v", read)
 	}
 }
 

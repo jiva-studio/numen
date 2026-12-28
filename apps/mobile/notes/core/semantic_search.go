@@ -70,7 +70,8 @@ func limitSettingsCalls(allowed settingKeys, token string, next http.Handler) ht
 		case numenv1connect.SettingsServiceGetSettingsProcedure:
 			serveNarrowed(w, r, next, &v1.GetSettingsResponse{}, func(answer *v1.GetSettingsResponse) error {
 				filtered, err := allowed.filterSettings(answer.GetSettingsJson())
-				answer.SettingsJson, answer.Path, answer.App, answer.AppGroups = filtered, "", nil, nil
+				answer.SettingsJson, answer.Path, answer.AppGroups = filtered, "", nil
+				answer.App = allowed.filterDeclarations(appOwner, answer.GetApp())
 				answer.Plugins = allowed.filterPlugins(answer.GetPlugins())
 				return err
 			})

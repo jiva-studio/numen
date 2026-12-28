@@ -29,6 +29,12 @@ import {
 import { createWhenAvailability, getWhenGroup, type WindowWhenContext } from '../lib/whenContext'
 import { getConfirmation } from '../lib/confirmation'
 import { createPaletteNotes, type PaletteNotesDeps } from './paletteNotes'
+import {
+  translateCommand,
+  translateHandler,
+  translateSlot,
+  translateSlotPoint,
+} from './translatedDeclarations'
 
 /** The items a command of a plugin offers over a file. */
 type ListItems = (
@@ -143,6 +149,7 @@ export function createDeclaredState(deps: DeclaredStateDeps) {
     ...(deps.getVaultFlags ? { getVaultFlags: deps.getVaultFlags } : {}),
     ...(paletteNotes ? { getNote: paletteNotes.getNote, forgetNotes: paletteNotes.reset } : {}),
   }
+  const translatedCommands = computed(() => declared.value?.map(translateCommand))
   let newest = 0
   const isFirstListSettled = shallowRef(false)
 
@@ -183,15 +190,15 @@ export function createDeclaredState(deps: DeclaredStateDeps) {
     waitForFirstList,
     /** What the when conditions of the commands read besides their target. */
     whenContext,
-    commands: computed(() => declared.value),
-    slots: computed(() => declaredSlots.value),
+    commands: translatedCommands,
+    slots: computed(() => declaredSlots.value?.map(translateSlot)),
     /** The handlers of shared commands and the keybindings the enabled plugins declare; undefined until the first list. */
     contributions: {
-      handlers: computed(() => declaredHandlers.value),
+      handlers: computed(() => declaredHandlers.value?.map(translateHandler)),
       keybindings: computed(() => declaredKeybindings.value),
-      slotPoints: computed(() => declaredSlotPoints.value),
+      slotPoints: computed(() => declaredSlotPoints.value?.map(translateSlotPoint)),
     },
-    declarations: computed(() => declared.value?.map(createCommandDeclaration)),
+    declarations: computed(() => translatedCommands.value?.map(createCommandDeclaration)),
     load: (): Promise<void> =>
       read().catch((error: unknown) => {
         isFirstListSettled.value = true
