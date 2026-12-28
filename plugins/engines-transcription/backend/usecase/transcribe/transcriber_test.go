@@ -185,35 +185,36 @@ func TestTheFileOfTheLastVersionIsThereWhileTheRunEnds(t *testing.T) {
 func TestARunReturnsTheErrorAndShowsItOnItsTask(t *testing.T) {
 	key := getLectureKey()
 	for _, tc := range []struct {
-		name string
-		fail func(s *scene)
-		puts int
+		name   string
+		fail   func(s *scene)
+		puts   int
+		reason string
 	}{
-		{"the recording cannot be read", func(s *scene) { s.space.Vault.SetError("Read", errBoom) }, 0},
-		{"the folder cannot be read", func(s *scene) { s.space.Folder.SetError("Read "+key+".jsonl", errBoom) }, 0},
-		{"the state cannot be read", func(s *scene) { s.space.Folder.SetError("Read "+key+".state.json", errBoom) }, 0},
-		{"the queue gives no turn", func(s *scene) { s.queue.SetError("EnqueueWork", errBoom) }, 0},
-		{"the model cannot be opened", func(s *scene) { s.modelErr = errBoom }, 0},
-		{"the recording cannot be opened", func(s *scene) { s.model.openErr = errBoom }, 0},
-		{"the partial transcript cannot be deleted", func(s *scene) { s.space.Folder.SetError("Delete "+key+".partial.jsonl", errBoom) }, 0},
-		{"the recording cannot be cut", func(s *scene) { s.model.segmentErr = errBoom }, 0},
-		{"a segment cannot be transcribed", func(s *scene) { s.model.transcribeErr = errBoom }, 0},
-		{"the batch cannot be written", func(s *scene) { s.space.Folder.SetError("Append", errBoom) }, 0},
-		{"the partial version cannot be put", func(s *scene) { s.space.Texts.SetError("PutVersion "+key+".partial.jsonl", errBoom) }, 0},
+		{"the recording cannot be read", func(s *scene) { s.space.Vault.SetError("Read", errBoom) }, 0, "error.notTranscribed"},
+		{"the folder cannot be read", func(s *scene) { s.space.Folder.SetError("Read "+key+".jsonl", errBoom) }, 0, "error.notTranscribed"},
+		{"the state cannot be read", func(s *scene) { s.space.Folder.SetError("Read "+key+".state.json", errBoom) }, 0, "error.notTranscribed"},
+		{"the queue gives no turn", func(s *scene) { s.queue.SetError("EnqueueWork", errBoom) }, 0, "error.notTranscribed"},
+		{"the model cannot be opened", func(s *scene) { s.modelErr = errBoom }, 0, "error.modelUnavailable"},
+		{"the recording cannot be opened", func(s *scene) { s.model.openErr = errBoom }, 0, "error.unreadableRecording"},
+		{"the partial transcript cannot be deleted", func(s *scene) { s.space.Folder.SetError("Delete "+key+".partial.jsonl", errBoom) }, 0, "error.notTranscribed"},
+		{"the recording cannot be cut", func(s *scene) { s.model.segmentErr = errBoom }, 0, "error.notTranscribed"},
+		{"a segment cannot be transcribed", func(s *scene) { s.model.transcribeErr = errBoom }, 0, "error.notTranscribed"},
+		{"the batch cannot be written", func(s *scene) { s.space.Folder.SetError("Append", errBoom) }, 0, "error.notTranscribed"},
+		{"the partial version cannot be put", func(s *scene) { s.space.Texts.SetError("PutVersion "+key+".partial.jsonl", errBoom) }, 0, "error.notTranscribed"},
 		{"the turn cannot be given back to other work", func(s *scene) {
 			s.queue.SetContended()
 			s.queue.SetError("Release", errBoom)
-		}, 1},
+		}, 1, "error.notTranscribed"},
 		{"the queue gives no second turn", func(s *scene) {
 			s.queue.SetContended()
 			s.model.onTranscribe = func() { s.queue.SetError("EnqueueWork", errBoom) }
-		}, 1},
-		{"the whole transcript cannot be written", func(s *scene) { s.space.Folder.SetError("Write "+key+".jsonl", errBoom) }, 1},
-		{"the versions cannot be listed", func(s *scene) { s.space.Texts.SetError("ListVersions", errBoom) }, 1},
-		{"the whole version cannot be put", func(s *scene) { s.space.Texts.SetError("PutVersion "+key+".jsonl", errBoom) }, 1},
-		{"the recording cannot be closed", func(s *scene) { s.model.closeErr = errBoom }, 1},
-		{"the state cannot be deleted", func(s *scene) { s.space.Folder.SetError("Delete "+key+".state.json", errBoom) }, 2},
-		{"the turn ended with an error", func(s *scene) { s.queue.SetError("Release", errBoom) }, 2},
+		}, 1, "error.notTranscribed"},
+		{"the whole transcript cannot be written", func(s *scene) { s.space.Folder.SetError("Write "+key+".jsonl", errBoom) }, 1, "error.notTranscribed"},
+		{"the versions cannot be listed", func(s *scene) { s.space.Texts.SetError("ListVersions", errBoom) }, 1, "error.notTranscribed"},
+		{"the whole version cannot be put", func(s *scene) { s.space.Texts.SetError("PutVersion "+key+".jsonl", errBoom) }, 1, "error.notTranscribed"},
+		{"the recording cannot be closed", func(s *scene) { s.model.closeErr = errBoom }, 1, "error.notTranscribed"},
+		{"the state cannot be deleted", func(s *scene) { s.space.Folder.SetError("Delete "+key+".state.json", errBoom) }, 2, "error.notTranscribed"},
+		{"the turn ended with an error", func(s *scene) { s.queue.SetError("Release", errBoom) }, 2, "error.notTranscribed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newScene(t)
@@ -227,7 +228,7 @@ func TestARunReturnsTheErrorAndShowsItOnItsTask(t *testing.T) {
 			if puts := s.space.Texts.ListPuts(); len(puts) != tc.puts {
 				t.Errorf("the versions put are %+v, want %d", puts, tc.puts)
 			}
-			want := host.Task{ID: lectureTask, Title: "task.transcribe", Detail: lecture, FailureReason: "error.notTranscribed", IsUserStarted: true}
+			want := host.Task{ID: lectureTask, Title: "task.transcribe", Detail: lecture, FailureReason: tc.reason, IsUserStarted: true}
 			if tasks := s.queue.ListTasks(); !reflect.DeepEqual(tasks, []host.Task{want}) {
 				t.Errorf("the tasks are %+v, want %+v", tasks, want)
 			}
