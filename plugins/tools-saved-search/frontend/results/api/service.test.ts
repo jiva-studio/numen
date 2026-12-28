@@ -219,10 +219,7 @@ describe('the saved search service', () => {
   it('throws the message of an UpdateSearch that failed', async () => {
     const request = read('UpdateSearch.request') as UpdateSearchRequest
     const { service } = createService(() =>
-      Response.json(
-        { code: 'failed_precondition', message: 'error.noteChanged' },
-        { status: 412 },
-      ),
+      Response.json({ code: 'failed_precondition', message: 'error.noteChanged' }, { status: 412 }),
     )
 
     const answer = service.updateSearch(request, new AbortController().signal)
