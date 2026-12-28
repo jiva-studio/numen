@@ -197,7 +197,7 @@ func (o *Options) refreshKept(
 	if len(requests) == 0 {
 		return
 	}
-	provider, release, err := openProvider(plugin.WithPurpose(ctx, "refresh the lists of "+resolved.Name), resolved.PluginID)
+	provider, release, err := openProvider(plugin.WithPurpose(ctx, plugin.Purpose{Text: "lease.refreshLists", Params: map[string]string{"name": resolved.Name}}), resolved.PluginID)
 	if err != nil {
 		return
 	}
@@ -260,7 +260,10 @@ func (o *Options) readOptions(
 	ctx context.Context, resolved connection.Resolution, declared manifest.ConnectionField, asked request,
 ) (modelcall.ListedOptions, error) {
 	var none modelcall.ListedOptions
-	provider, release, err := o.deps.Source.OpenProvider(plugin.WithPurpose(ctx, o.describeOperation(declared.OptionsFrom)+" of "+resolved.Name), resolved.PluginID)
+	purpose := plugin.Purpose{
+		Text: "lease.readOptions", Params: map[string]string{"operation": o.describeOperation(declared.OptionsFrom), "name": resolved.Name},
+	}
+	provider, release, err := o.deps.Source.OpenProvider(plugin.WithPurpose(ctx, purpose), resolved.PluginID)
 	if err != nil {
 		return none, getFailure(ctx, connection.FailureReasonUnavailable)
 	}

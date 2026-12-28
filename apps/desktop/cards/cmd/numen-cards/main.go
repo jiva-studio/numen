@@ -22,6 +22,7 @@ import (
 	"github.com/jiva-studio/numen/apps/desktop/shell/shutdown"
 	"github.com/jiva-studio/numen/apps/desktop/shell/themes"
 	"github.com/jiva-studio/numen/apps/desktop/shell/version"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/shell"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/platform"
@@ -83,7 +84,7 @@ func run(cfg container.Config, services platform.Installation, debugOpts debugOp
 		return err
 	}
 	cfg = cfg.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)
-	for _, notice := range applied.Notices {
+	for _, notice := range settings.ListNoticeTexts(applied.Notices) {
 		notifyUser(appName + ": " + notice)
 	}
 	container.LogSettingNotices(cfg, services.Resources, applied.Notices)

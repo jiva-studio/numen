@@ -13,6 +13,7 @@ const FULL = {
 } as const
 const SOURCES: ProblemSources = {
   syncProblem: '',
+  isVaultSynced: false,
   identity: undefined,
   subscription: null,
   isSubscriptionConfirmed: false,

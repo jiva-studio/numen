@@ -142,7 +142,7 @@ func open(
 	if _, hasCaller := plugindomain.GetCaller(ctx); !hasCaller {
 		openCtx = plugindomain.WithBackground(ctx, plugindomain.WhoSearch)
 	}
-	client, call, err := b.service.OpenForQuestion(openCtx, "describe search source")
+	client, call, err := b.service.OpenForQuestion(openCtx, plugindomain.Purpose{Text: "lease.describeSearchSource"})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -220,7 +220,7 @@ func (b *Source) IndexTexts(ctx context.Context, place searchsource.Place, texts
 	for i, one := range texts {
 		indexed[i] = &v1.IndexedText{ChunkId: string(one.ChunkID), Path: one.Path, VersionId: one.VersionID, Text: one.Text}
 	}
-	client, call, err := b.service.Open(ctx, "index notes for search by meaning")
+	client, call, err := b.service.Open(ctx, plugindomain.Purpose{Text: "lease.embedNotes"})
 	if err != nil {
 		return nil, err
 	}
@@ -242,7 +242,7 @@ func (b *Source) SearchChunks(ctx context.Context, place searchsource.Place, q s
 	for i, kind := range q.Kinds {
 		kinds[i] = string(kind)
 	}
-	client, call, err := b.service.Open(ctx, "search by meaning")
+	client, call, err := b.service.Open(ctx, plugindomain.Purpose{Text: "lease.searchByMeaning"})
 	if err != nil {
 		return nil, err
 	}
@@ -267,7 +267,7 @@ func (b *Source) EmbedQueries(ctx context.Context, queries []string) (vectors []
 	if len(queries) == 0 {
 		return nil, nil
 	}
-	client, call, err := b.service.Open(ctx, "search by meaning")
+	client, call, err := b.service.Open(ctx, plugindomain.Purpose{Text: "lease.searchByMeaning"})
 	if err != nil {
 		return nil, err
 	}
@@ -364,7 +364,7 @@ func (b *Source) readDescriptionChange() []func() {
 	ctx, cancel := context.WithTimeout(context.Background(), transport.ModelInfoTimeout)
 	defer cancel()
 	b.reads.Bind(ctx, cancel)
-	client, call, err := b.service.OpenForQuestion(plugindomain.WithBackground(ctx, plugindomain.WhoSettings), "describe search source")
+	client, call, err := b.service.OpenForQuestion(plugindomain.WithBackground(ctx, plugindomain.WhoSettings), plugindomain.Purpose{Text: "lease.describeSearchSource"})
 	if isSwitchedOff(err) {
 		b.current.Store(&description{})
 		b.reportReadError(nil)

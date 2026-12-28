@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
@@ -211,8 +212,8 @@ func checkStartCause(t *testing.T, host *pluginhost.Host, pluginID, want string)
 	if !isRunning {
 		t.Fatalf("%s does not run after its event", pluginID)
 	}
-	if usage.StartedBy.Who != "Events" || usage.StartedBy.Why != want || strings.Contains(usage.StartedBy.Why, "vault-1") {
-		t.Errorf("%s was started by %q because %q, want %q because %q", pluginID, usage.StartedBy.Who, usage.StartedBy.Why, "Events", want)
+	if usage.StartedBy.Who != plugindomain.WhoEvents || usage.StartedBy.Why != want || strings.Contains(usage.StartedBy.Why, "vault-1") {
+		t.Errorf("%s was started by %q because %q, want %q because %q", pluginID, usage.StartedBy.Who, usage.StartedBy.Why, plugindomain.WhoEvents, want)
 	}
 }
 
@@ -224,7 +225,7 @@ func TestAPluginWokenByChangedFilesWasStartedBecauseFilesChanged(t *testing.T) {
 
 	emitMarkdownChange(t, host, "vault-1")
 
-	checkStartCause(t, host, "md.test.outline", "files changed")
+	checkStartCause(t, host, "md.test.outline", "lease.changedFiles")
 }
 
 func TestAPluginWokenByAChangedIndexWasStartedBecauseTheIndexChanged(t *testing.T) {
@@ -236,7 +237,7 @@ func TestAPluginWokenByAChangedIndexWasStartedBecauseTheIndexChanged(t *testing.
 	host.Management.Events.EmitEvent(protocol.GetIndexChangedEvent("vault-1"))
 	flushEvents(t, host)
 
-	checkStartCause(t, host, "md.test.outline", "index changed")
+	checkStartCause(t, host, "md.test.outline", "lease.changedIndex")
 }
 
 func launchWritingOutput(t *testing.T, before, after string) supervision.Launcher {

@@ -45,7 +45,7 @@ func (s *StoreCleanup) Delete(ctx context.Context, vaultID domain.VaultID, owner
 	if vaultID == "" || !s.IsOwner(owner) {
 		return plugin.ErrStoreCleanup
 	}
-	holder := plugin.GetHolder(ctx, "delete plugin data")
+	holder := plugin.GetHolder(ctx, plugin.Purpose{Text: "lease.deletePluginData"})
 	targets, err := s.openTargets(ctx, owner, holder)
 	defer s.releaseTargets(targets, holder)
 	if err != nil {

@@ -106,7 +106,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.reportError(writeConnectError(w, http.StatusNotFound, connect.CodeNotFound.String(), "no plugin serves this service"))
 		return
 	}
-	holder := plugin.GetHolder(plugin.WithAskingPlugin(r.Context(), found.Manifest.ID), plugin.GetCallTitle(r.URL.Path))
+	holder := plugin.GetHolder(plugin.WithAskingPlugin(r.Context(), found.Manifest.ID), plugin.Purpose{Text: plugin.GetCallTitle(r.URL.Path)})
 	endpoint, isQuestion, err := p.start(r, found.Manifest.ID, holder)
 	if err != nil {
 		code := getActivationCode(err)

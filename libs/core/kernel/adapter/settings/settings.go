@@ -31,8 +31,8 @@ type Document interface {
 	GetVersion() *int
 	GetAppearance() *Appearance
 
-	// AddNotice records one line of text about the file's contents.
-	AddNotice(reply string)
+	// AddNotice records one line about the file's contents: the key of a sentence of the core and its values.
+	AddNotice(text string, params map[string]string)
 }
 
 // Titles is whether a note's title and its filename are kept in sync.
@@ -126,7 +126,7 @@ func (f *Files) createDefaults(path string, into Document) error {
 	case errors.Is(err, errWrittenMeanwhile):
 		appearance.InterfaceScale = was
 	case err != nil && !isUnwritable(err):
-		warn(into, "%s: cannot write the file: %v; the default settings apply and are not saved", path, err)
+		into.AddNotice("settings.defaultsNotSaved", map[string]string{paramPath: path, paramReason: err.Error()})
 	}
 	return err
 }
@@ -151,10 +151,6 @@ func raiseVersion(into Document) {
 	if version := into.GetVersion(); *version < DefaultVersion {
 		*version = DefaultVersion
 	}
-}
-
-func warn(into Document, response string, about ...any) {
-	into.AddNotice(fmt.Sprintf(response, about...))
 }
 
 // GetAdjacentPath returns the path of name in the folder of the registry file, and false while no registry path is

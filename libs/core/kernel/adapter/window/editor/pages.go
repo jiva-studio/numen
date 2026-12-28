@@ -258,15 +258,15 @@ const CallerHeader = "Numen-Caller"
 func getWindowCallerName(tag string) (string, bool) {
 	switch tag {
 	case "commands":
-		return "Commands", true
+		return "holder.commands", true
 	case "editor":
-		return "Editor", true
+		return "holder.editor", true
 	case "plugins":
-		return "Plugins", true
+		return "holder.plugins", true
 	case "search":
-		return "Search", true
+		return plugindomain.WhoSearch, true
 	case "settings":
-		return "Settings", true
+		return plugindomain.WhoSettings, true
 	default:
 		return "", false
 	}

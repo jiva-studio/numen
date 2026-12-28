@@ -8,6 +8,7 @@ import (
 
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 )
@@ -56,9 +57,9 @@ func installationIn(t *testing.T, target, content string) (container.TestInstall
 	}, container.AdaptTestPlugins(host.Management, host.Supervision)), path
 }
 
-func countNotices(notices []string, words ...string) int {
+func countNotices(notices []settings.Notice, words ...string) int {
 	count := 0
-	for _, notice := range notices {
+	for _, notice := range settingsadapter.ListNoticeTexts(notices) {
 		found := true
 		for _, word := range words {
 			found = found && strings.Contains(notice, word)

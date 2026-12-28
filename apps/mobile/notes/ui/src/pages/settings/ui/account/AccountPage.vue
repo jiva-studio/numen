@@ -1,15 +1,16 @@
 <script setup lang="ts">
 /**
- * The page of the identity, empty while it is not known whether the phone has one. With none: what Numen Sync needs, and the three ways to get one, each a page (create it,
- * restore it from the 12 words, or use the identity of another device by its QR code). With one: its fingerprint in
- * lines of four groups; that the recovery words were checked once the backup is done (until then it is a problem of
- * the screen, which opens the words, and the identity may be replaced by a restore from the 12 words, once a sheet
- * asked); the devices of the identity, each with the first and the last group of its fingerprint and this one
- * marked, each opening a sheet with its whole fingerprint, in lines of four groups, and, for another device, its
- * removal; with the link of a new one; the deletion of the cloud data of the identity on the account server, offered
- * while the account server is chosen on this phone and the cloud data is not deleted, and the note that it is deleted once it is; and the
- * deletion of the identity from this phone. Removing a device and deleting the cloud data or the identity ask first.
- * Leaving the page says so.
+ * The page of the identity, empty while it is not known whether the phone has one. With none: what Numen Sync needs,
+ * and the three ways to get one, each a page (create it, restore it from the 12 words, or use the identity of another
+ * device by its QR code). With one: its fingerprint in lines of four groups; that the recovery words were checked
+ * once the backup is done (until then the words open from the problem of the screen that asks for the backup, or from
+ * a row here while the screen does not show that problem, and the identity may be replaced by a restore from the 12
+ * words, once a sheet asked); the devices of the identity, each with the first and the last group of its fingerprint
+ * and this one marked, each opening a sheet with its whole fingerprint, in lines of four groups, and, for another
+ * device, its removal; with the link of a new one; the deletion of the cloud data of the identity on the account
+ * server, offered while the account server is chosen on this phone and the cloud data is not deleted, and the note
+ * that it is deleted once it is; and the deletion of the identity from this phone. Removing a device and deleting the
+ * cloud data or the identity ask first. Leaving the page says so.
  */
 import { computed, onBeforeUnmount, shallowRef } from 'vue'
 import { Fingerprint } from '@lucide/vue'
@@ -26,13 +27,23 @@ import DevicesGroup from './DevicesGroup.vue'
 const props = defineProps<{
   identity: PhoneIdentity | undefined
   hasNoIdentity: boolean
+  isBackupAsked: boolean
   isReplaceAsked: boolean
   devices: Devices
   cloudData: CloudDataState
 }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ create: []; restore: []; scan: []; link: []; replace: []; keep: []; leave: [] }>()
+const emit = defineEmits<{
+  create: []
+  restore: []
+  scan: []
+  link: []
+  replace: []
+  keep: []
+  words: []
+  leave: []
+}>()
 
 /* --------------------------------- State ---------------------------------- */
 const opened = shallowRef<DeviceRow | null>(null)
@@ -91,6 +102,12 @@ function onDeleteCloudData(): void {
     </SettingsGroup>
     <template v-else>
       <SettingsGroup>
+        <ValueRow
+          v-if="!isBackupAsked"
+          :title="t('settings.identity.recoveryWords')"
+          data-testid="show-recovery-words"
+          @open="emit('words')"
+        />
         <ValueRow
           :title="t('settings.identity.restoreFromWords')"
           :detail="t('settings.identity.restoreFromWordsDetail')"

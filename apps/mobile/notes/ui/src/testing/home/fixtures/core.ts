@@ -56,13 +56,15 @@ export const SUBSCRIPTION_NEEDED: StoryHealthItem = {
 }
 
 /**
- * What the core of the phone says does not work, why the synced vaults are not listed, whether the identity has no
- * backup, the phase of the subscription, and the actions that fail; the monthly limit alone by default.
+ * What the core of the phone says does not work, why the synced vaults are not listed, whether the first vault of the
+ * phone is synced, whether the identity has no backup, the phase of the subscription, and the actions that fail; the
+ * monthly limit alone by default.
  */
 export interface StoryTrouble {
   readonly hasChatResults?: boolean
   readonly health?: readonly StoryHealthItem[]
   readonly listing?: string
+  readonly isVaultSynced?: boolean
   readonly hasNoBackup?: boolean
   readonly subscription?: 'grace' | 'readOnly'
   readonly failing?: readonly ('saveNote' | 'openFile' | 'search' | 'openVault')[]
@@ -215,12 +217,15 @@ export function createStoryCore(
       }),
     },
   })
+  const synced = vaults
+    .slice(0, trouble.isVaultSynced ? 1 : 0)
+    .map(({ id, name }) => ({ remoteId: `remote-${id}`, name, sizeBytes: 0, vaultId: id }))
   const remoteVaults: MobileClients['remoteVaults'] = {
     listRemoteVaults: () =>
       Promise.resolve(
         trouble.listing
           ? asFailure({ error: 'failed' as const, message: trouble.listing })
-          : asValue([{ ...ARCHIVE, sizeBytes: 0, vaultId: '' }]),
+          : asValue([{ ...ARCHIVE, sizeBytes: 0, vaultId: '' }, ...synced]),
       ),
     suggestVaultPath: (name) =>
       Promise.resolve(asValue({ folder: '/phone', path: `/phone/${name}`, isTaken: false })),

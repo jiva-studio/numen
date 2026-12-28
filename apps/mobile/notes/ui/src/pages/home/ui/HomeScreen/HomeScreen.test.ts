@@ -785,7 +785,7 @@ describe('what does not work, at the head of the vault list', () => {
 describe('the row "Back up your identity" at the head of the vault list', () => {
   const TITLE = 'Back up your identity'
 
-  async function mountWithIdentity(phone = createStoryPhone({ health: [] })) {
+  async function mountWithIdentity(phone = createStoryPhone({ health: [], isVaultSynced: true })) {
     const getIdentity = vi.fn<IdentityAnswer<'getIdentity'>>(() => ({
       identity: createWireIdentity({ isBackedUp: false }),
     }))
@@ -804,13 +804,25 @@ describe('the row "Back up your identity" at the head of the vault list', () => 
   const findRow = (sheet: HTMLElement) =>
     [...sheet.querySelectorAll('button')].find((button) => button.textContent?.includes(TITLE))
 
-  it('is shown for an identity without a backup, and the home screen shows nothing', async () => {
+  it('is shown for a synced vault and an identity without a backup, and the home screen shows nothing', async () => {
     const { home } = await mountWithIdentity()
     expect(document.body.textContent).not.toContain(TITLE)
 
     expect(findRow(await openVaults(home))?.textContent).toContain(
       'Your identity is kept only on this phone. Check the recovery words to bring it back if this phone is lost.',
     )
+  })
+
+  it('is shown for a subscription without a synced vault', async () => {
+    const { home } = await mountWithIdentity(createStoryPhone({ health: [], subscription: 'grace' }))
+
+    expect(findRow(await openVaults(home))).toBeDefined()
+  })
+
+  it('is not shown without a subscription and a synced vault', async () => {
+    const { home } = await mountWithIdentity(createStoryPhone({ health: [] }))
+
+    expect(findRow(await openVaults(home))).toBeUndefined()
   })
 
   it('opens the Account page and closes the list on a tap', async () => {
@@ -835,7 +847,7 @@ describe('the row "Back up your identity" at the head of the vault list', () => 
 
   it('is not shown on a phone without an identity', async () => {
     const identity = createIdentityApi(createScriptedIdentityRpc({ getIdentity: () => ({}) }))
-    const home = await mountHome({ identity })
+    const home = await mountHome({ identity }, createStoryPhone({ isVaultSynced: true }))
 
     expect(findRow(await openVaults(home))).toBeUndefined()
   })

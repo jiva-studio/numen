@@ -7,6 +7,7 @@ import type { ProblemSources } from './problems'
 const IDENTITY = { accountFingerprint: '3F2A', deviceFingerprint: '1234', isBackedUp: true }
 const NOTHING: ProblemSources = {
   syncProblem: '',
+  isVaultSynced: false,
   identity: IDENTITY,
   subscription: null,
   isSubscriptionConfirmed: false,
@@ -79,6 +80,7 @@ describe('the announcement of a problem', () => {
     const sources = {
       ...NOTHING,
       identity: { ...IDENTITY, isBackedUp: false },
+      isVaultSynced: true,
       health: [createLine('conflicts', 'warning')],
     }
 

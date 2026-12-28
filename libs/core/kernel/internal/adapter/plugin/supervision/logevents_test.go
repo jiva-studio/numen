@@ -36,14 +36,18 @@ func checkOneEntry(t *testing.T, rec *outputRecorder, message string, properties
 
 func TestAStartEntryNamesTheRequestingPluginAndConnection(t *testing.T) {
 	byPlugin := &outputRecorder{}
-	RecordPluginStart(byPlugin.Record, "md.test.outline", plugin.Holder{Who: plugin.WhoConnections, PluginID: "md.test.chat", ConnectionID: "orchard-assistant", Why: "call tool"}, 1250*time.Millisecond)
+	starter := plugin.Holder{
+		Who: plugin.WhoConnections, PluginID: "md.test.chat", ConnectionID: "orchard-assistant",
+		Why: "lease.callTool", Params: map[string]string{"tool": "tree_count"},
+	}
+	RecordPluginStart(byPlugin.Record, "md.test.outline", starter, 1250*time.Millisecond)
 	checkOneEntry(t, byPlugin, "Plugin started", map[string]string{
-		"plugin": "md.test.outline", "requester": plugin.WhoConnections, "reason": "call tool",
+		"plugin": "md.test.outline", "requester": "Connections", "reason": "call tool tree_count",
 		"requester_plugin": "md.test.chat", "requester_connection": "orchard-assistant",
 	}, map[string]string{"durationMs": "1250"})
 
 	byEvents := &outputRecorder{}
-	RecordPluginStart(byEvents.Record, "md.test.outline", plugin.Holder{Who: plugin.WhoEvents, Why: "files changed"}, 40500*time.Microsecond)
+	RecordPluginStart(byEvents.Record, "md.test.outline", plugin.Holder{Who: plugin.WhoEvents, Why: "lease.changedFiles"}, 40500*time.Microsecond)
 	checkOneEntry(t, byEvents, "Plugin started", map[string]string{"plugin": "md.test.outline", "requester": "Events", "reason": "files changed"}, map[string]string{"durationMs": "40.5"})
 }
 
