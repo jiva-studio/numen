@@ -11,7 +11,6 @@ import (
 	connectiondomain "github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	modelcalldomain "github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls"
@@ -62,11 +61,7 @@ func (p purposeProvider) Call(
 	return p.Provider.Call(ctx, operation, call, payload, send)
 }
 
-type operationTitles []manifest.Operation
-
-func (t operationTitles) ListOperationTitles() []manifest.Operation { return t }
-
-func TestTheProviderIsCalledForTheOperationWithTheConnection(t *testing.T) {
+func TestTheProviderIsCalledForTheConnection(t *testing.T) {
 	s := newSetup(t, modelcalltest.CompleteOperation)
 	recorded := &purposes{source: s.world.Source}
 	s.calls = newCalls(s.world, s.getConnections(), recorded)
@@ -75,24 +70,7 @@ func TestTheProviderIsCalledForTheOperationWithTheConnection(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []plugindomain.Purpose{{Text: "lease.useConnection", Params: map[string]string{"operation": "llm.complete", "name": "First"}}}
-	if got := recorded.getList(); !reflect.DeepEqual(got, want) {
-		t.Errorf("purposes = %q, want %q", got, want)
-	}
-}
-
-func TestTheProviderIsCalledForTheTitleOfTheOperation(t *testing.T) {
-	s := newSetup(t, modelcalltest.CompleteOperation)
-	recorded := &purposes{source: s.world.Source}
-	connections := s.getConnections()
-	connections.Titles = operationTitles{{Name: modelcalltest.CompleteOperation, Title: "Complete text"}}
-	s.calls = newCalls(s.world, connections, recorded)
-
-	if _, err := s.complete(t); err != nil {
-		t.Fatal(err)
-	}
-
-	want := []plugindomain.Purpose{{Text: "lease.useConnection", Params: map[string]string{"operation": "Complete text", "name": "First"}}}
+	want := []plugindomain.Purpose{{Text: "lease.useConnection", Params: map[string]string{"name": "First"}}}
 	if got := recorded.getList(); !reflect.DeepEqual(got, want) {
 		t.Errorf("purposes = %q, want %q", got, want)
 	}

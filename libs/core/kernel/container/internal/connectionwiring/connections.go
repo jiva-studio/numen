@@ -106,7 +106,6 @@ func SetModelCalls(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps
 	connections := modelcalls.Connections{
 		Resolve: GetResolve(deps), ReadSecrets: getReadSecrets(deps),
 		Rows:         GetRowLister(deps, OpenConnectionRows(plugins, settingsDeps, vaultDeps)),
-		Titles:       plugins.OperationTitles,
 		HandleAnswer: openRowOptions(plugins, deps).RefreshRunning,
 		Audio:        plugins.Audio,
 	}
@@ -149,8 +148,8 @@ func openRowOptions(plugins Plugins, deps connection.Deps) *connection.Options {
 	return connection.NewOptions(connection.OptionsDeps{
 		Resolve: connection.NewResolve(deps).Execute, ReadSecrets: connection.NewReadSecrets(deps).Execute,
 		Source: providerbridge.NewQuestionSource(plugins.Activator), Running: plugins.RunningProviders,
-		Lists: plugins.RowOptions, Titles: plugins.OperationTitles,
-		Grants: connection.NewGetGrantRevision(deps).Execute, RunInBackground: plugins.RunningProviders.RunRefresh,
+		Lists: plugins.RowOptions, Grants: connection.NewGetGrantRevision(deps).Execute,
+		RunInBackground: plugins.RunningProviders.RunRefresh,
 	})
 }
 
