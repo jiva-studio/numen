@@ -1,8 +1,6 @@
 package theme
 
 import (
-	"fmt"
-
 	themedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 )
 
@@ -54,9 +52,9 @@ func (u *GetThemes) Execute() Themes {
 	current := u.getAppearance()
 	applied, missing := u.catalog.getAppliedTheme(current.ThemeName)
 	if missing != "" {
-		u.warnings.WarnTheme(fmt.Sprintf("Theme not found: %s. Applied: %s", missing, applied))
+		u.warnings.WarnTheme("task.themeMissing", map[string]string{"missing": missing, "applied": applied})
 	} else {
-		u.warnings.WarnTheme("")
+		u.warnings.WarnTheme("", nil)
 	}
 	return Themes{
 		List:                 u.catalog.list(),
@@ -76,7 +74,7 @@ func (u *GetThemes) getAppearance() themedomain.Appearance {
 	}
 	stored, err := u.reader.ReadAppearance()
 	if err != nil {
-		u.warnings.WarnTheme(fmt.Sprintf("Settings not read, applied %s: %v", themedomain.Default, err))
+		u.warnings.WarnTheme("task.settingsUnreadable", map[string]string{"applied": themedomain.Default, "reason": err.Error()})
 		return current
 	}
 	u.scales.apply(&stored)

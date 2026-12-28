@@ -26,8 +26,10 @@ const (
 	noteExtension     = ".md"
 	templateExtension = ".template"
 	maxNames          = 100
-	maxTemplateSize   = 256 << 10
 )
+
+// MaxTemplateSize is the most bytes a template can have.
+const MaxTemplateSize = 256 << 10
 
 var (
 	// ErrNotATemplate is a path that is not a note any mask of the templates setting names.
@@ -158,7 +160,7 @@ func (u CreateFromTemplate) create(ctx context.Context, path string, r render) (
 		return "", err
 	}
 	if !isNameFree {
-		return "", fmt.Errorf("%w: %s", ErrNameTaken, path)
+		return "", &NameTakenError{Path: path}
 	}
 	content, err := r.getContent(ctx)
 	if err != nil {
@@ -166,7 +168,7 @@ func (u CreateFromTemplate) create(ctx context.Context, path string, r render) (
 	}
 	err = u.vault.Create(ctx, path, content)
 	if errors.Is(err, host.ErrAlreadyExists) {
-		return "", fmt.Errorf("%w: %s", ErrNameTaken, path)
+		return "", &NameTakenError{Path: path}
 	}
 	if err != nil {
 		return "", fmt.Errorf("create the note %s: %w", path, err)
@@ -219,17 +221,17 @@ func (r render) getContent(ctx context.Context) ([]byte, error) {
 	}
 	doc, err := markdown.Open([]byte(rendered.Text))
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrInvalidNote, err)
+		return nil, &InvalidNoteError{Reason: err}
 	}
 	if err := doc.Frontmatter().SetIdentifier(r.data.ID); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrInvalidNote, err)
+		return nil, &InvalidNoteError{Reason: err}
 	}
 	return doc.Bytes(), nil
 }
 
 func wrapRenderError(err error) error {
 	if errors.Is(err, engine.ErrTemplate) {
-		return fmt.Errorf("%w: %w", ErrInvalidNote, err)
+		return &InvalidNoteError{Reason: err}
 	}
 	return err
 }
@@ -242,11 +244,11 @@ func readTemplate(ctx context.Context, vault Vault, masks mask.Set, path string)
 	if err != nil {
 		return "", fmt.Errorf("read the template %s: %w", path, err)
 	}
-	if len(raw) > maxTemplateSize {
-		return "", fmt.Errorf("%w: the template is larger than %d KiB", ErrInvalidNote, maxTemplateSize>>10)
+	if len(raw) > MaxTemplateSize {
+		return "", &InvalidNoteError{Reason: ErrTemplateTooLarge}
 	}
 	if !utf8.Valid(raw) {
-		return "", fmt.Errorf("%w: it is not UTF-8 text", ErrInvalidNote)
+		return "", &InvalidNoteError{Reason: ErrTemplateNotText}
 	}
 	return string(raw), nil
 }

@@ -134,7 +134,10 @@ describe('the saved search service', () => {
 
   it('throws the message of a failed call', async () => {
     const { service } = createService(() =>
-      Response.json({ code: 'not_found', message: `there is no note at ${PATH}` }, { status: 404 }),
+      Response.json(
+        { code: 'not_found', message: 'error.noNote', params: { path: PATH } },
+        { status: 404 },
+      ),
     )
 
     const answer = service.getResults({ path: PATH }, new AbortController().signal)
@@ -167,7 +170,7 @@ describe('the saved search service', () => {
     const { service } = createService(() =>
       sse(
         'data: {"computedAt":"","isRunning":false}\n\n' +
-          'event: error\ndata: {"code":"failed_precondition","message":"the window shows no vault"}\n\n',
+          'event: error\ndata: {"code":"failed_precondition","message":"error.noVault"}\n\n',
       ),
     )
 
@@ -216,10 +219,7 @@ describe('the saved search service', () => {
   it('throws the message of an UpdateSearch that failed', async () => {
     const request = read('UpdateSearch.request') as UpdateSearchRequest
     const { service } = createService(() =>
-      Response.json(
-        { code: 'aborted', message: 'the note changed while it was updated; try again' },
-        { status: 409 },
-      ),
+      Response.json({ code: 'failed_precondition', message: 'error.noteChanged' }, { status: 412 }),
     )
 
     const answer = service.updateSearch(request, new AbortController().signal)

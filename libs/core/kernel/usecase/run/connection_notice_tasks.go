@@ -20,26 +20,26 @@ func NewConnectionNoticeTasks(tasks *Tasks) ConnectionNoticeTasks {
 // Execute adds a notice for the connection set aside and its reason to the list of tasks.
 func (u ConnectionNoticeTasks) Execute(setAside connection.SetAside) {
 	u.tasks.Set(work.Task{
-		ID:    fmt.Sprintf("connection set aside %s %s", setAside.ConnectionID, setAside.Reason),
-		Title: "Another connection answered",
-		About: getSetAsideSentence(setAside),
-		Kind:  work.KindNotice,
+		ID:     fmt.Sprintf("connection set aside %s %s", setAside.ConnectionID, setAside.Reason),
+		Title:  "task.connectionAnswered",
+		About:  getSetAsideText(setAside.Reason),
+		Params: map[string]string{"name": setAside.ConnectionName, "next": setAside.NextName},
+		Kind:   work.KindNotice,
 	})
 }
 
-func getSetAsideSentence(setAside connection.SetAside) string {
-	name, next := setAside.ConnectionName, setAside.NextName
-	switch setAside.Reason {
+func getSetAsideText(reason connection.FailureReason) string {
+	switch reason {
 	case connection.FailureReasonRejectedKey:
-		return fmt.Sprintf("%s rejected the key, so %s answered.", name, next)
+		return "task.connectionAnswered.rejectedKey"
 	case connection.FailureReasonPaymentRequired:
-		return fmt.Sprintf("%s needs payment, so %s answered.", name, next)
+		return "task.connectionAnswered.paymentRequired"
 	case connection.FailureReasonRateLimited:
-		return fmt.Sprintf("%s hit its rate limit, so %s answered.", name, next)
+		return "task.connectionAnswered.rateLimited"
 	case connection.FailureReasonInvalidRequest:
-		return fmt.Sprintf("%s refused the request, so %s answered.", name, next)
+		return "task.connectionAnswered.invalidRequest"
 	case connection.FailureReasonUnavailable:
-		return fmt.Sprintf("%s is not available, so %s answered.", name, next)
+		return "task.connectionAnswered.unavailable"
 	}
-	return fmt.Sprintf("%s is not available, so %s answered.", name, next)
+	return "task.connectionAnswered.unavailable"
 }

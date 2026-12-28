@@ -214,7 +214,7 @@ func TestSlowConfigureFailsWithTheThreeSecondTimeoutText(t *testing.T) {
 		t.Errorf("error = %v, want one that says the plugin did not take its settings within 3 seconds", err)
 	}
 	item := getHealthItem(host.Supervision, configuredPluginID, plugindomain.HealthKeyConfigure)
-	if item == nil || item.Severity != plugindomain.HealthError || item.Text != "Did not take its settings within 3 seconds" {
+	if item == nil || item.Severity != plugindomain.HealthError || item.Text != "health.configureTimedOut" || item.Params["seconds"] != "3" {
 		t.Fatalf("configure item = %+v, want an error that says the plugin did not take its settings within 3 seconds", item)
 	}
 }

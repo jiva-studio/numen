@@ -80,6 +80,9 @@ phone_lib: &phone_lib
   - libs/ui/mobile/**
 client_lib: &client_lib
   - libs/core/client/**
+# The texts of the core, which the frontends of the applications translate.
+core_locales: &core_locales
+  - libs/core/kernel/internal/adapterlib/locales/*.json
 host_lib: &host_lib
   - libs/plugin/host/**
   - libs/plugin/manager/**
@@ -310,6 +313,7 @@ desktop_fe:
   - *ui_lib
   - *shell_lib
   - *client_lib
+  - *core_locales
   - *host_lib
   - .github/actions/build-ui/**
   - .github/workflows/frontend.yml
@@ -329,6 +333,7 @@ mobile_fe:
   - *ui_lib
   - *phone_lib
   - *client_lib
+  - *core_locales
   - .github/actions/build-ui/**
   - .github/workflows/frontend.yml
   - apps/mobile/**
@@ -424,6 +429,7 @@ references:
   - libs/ui/components/src/**
   - libs/ui/components/locales/**
   - libs/ui/workbench/src/**
+  - libs/ui/workbench/locales/**
   - apps/desktop/cards/ui/src/**
   - apps/landing/src/assets/**
   - plugins/*/screenshots/**

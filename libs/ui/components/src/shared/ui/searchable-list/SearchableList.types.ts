@@ -5,7 +5,7 @@ import type { ListItem } from './rows'
 /** The words of a list: `label` names it, `placeholder` is shown in the empty search field, `empty` is shown when nothing is found and `pending` while a search runs. */
 export interface SearchableListWords {
   label: string
-  placeholder?: string
+  placeholder: string
   empty?: string
   pending?: string
 }

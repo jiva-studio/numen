@@ -29,25 +29,20 @@ import ClearButton from './ClearButton.vue'
 import DictateMoreButton from './DictateMoreButton.vue'
 import DictationPreview from './DictationPreview.vue'
 import DictationWaves from './DictationWaves.vue'
-import {
-  MESSAGE_FIELD_WORDS,
-  type DictationStatus,
-  type MessageFieldWords,
-} from './MessageField.types'
+import type { DictationStatus, MessageFieldWords } from './MessageField.types'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
   defineProps<{
     isPinned?: boolean
     startInset?: string
-    words?: MessageFieldWords
+    words: MessageFieldWords
     timer?: Timer | undefined
     dictation?: DictationStatus | undefined
   }>(),
   {
     isPinned: false,
     startInset: '0rem',
-    words: () => MESSAGE_FIELD_WORDS,
     timer: () => browserTimer,
   },
 )

@@ -11,6 +11,7 @@
   "contents.printedPage": "Страница {label}",
   "task.readText": "Чтение текста из {file}",
   "command.extractText": "Извлечение текста из {file}",
+  "error.fileNotOnDevice": "Этого файла нет на этом устройстве.",
   "manifest.description": "Просмотр книг EPUB с выделениями и ссылками на фрагменты",
   "manifest.feature": "Книги EPUB",
   "manifest.handlers.app:file.createText.title": "Извлечь текст",

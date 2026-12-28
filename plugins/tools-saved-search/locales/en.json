@@ -34,5 +34,9 @@
   "command.create": "Created {path}",
   "error.emptyTitle": "title is empty",
   "error.pathTaken": "a file is at {path}; choose another title",
-  "error.invalidQuery": "the query is not valid: {problems}"
+  "error.invalidQuery": "the query is not valid: {problems}",
+  "error.noVault": "the window shows no vault",
+  "error.noNote": "there is no note at {path}",
+  "error.notASavedSearch": "{path} is not a saved search",
+  "error.noteChanged": "the note changed while it was updated; try again"
 }

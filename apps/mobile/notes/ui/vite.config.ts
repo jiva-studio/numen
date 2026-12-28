@@ -29,6 +29,9 @@ export default defineConfig({
       '@numen/core-client': fileURLToPath(
         new URL('../../../../libs/core/client/src/index.ts', import.meta.url),
       ),
+      '@numen/core-locales': fileURLToPath(
+        new URL('../../../../libs/core/kernel/internal/adapterlib/locales', import.meta.url),
+      ),
     },
   },
   css: { lightningcss: THEME_SWITCHING_OPTIONS },

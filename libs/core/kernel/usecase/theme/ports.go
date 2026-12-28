@@ -60,6 +60,7 @@ type AppearanceWriter interface {
 
 // ThemeWarnings shows the user a configuration issue.
 type ThemeWarnings interface {
-	// WarnTheme reports the issue. An empty text withdraws the warning an earlier call reported.
-	WarnTheme(text string)
+	// WarnTheme reports the issue: text is the key of a sentence and params are its values. An empty text
+	// withdraws the warning an earlier call reported.
+	WarnTheme(text string, params map[string]string)
 }

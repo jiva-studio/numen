@@ -7,7 +7,7 @@ export interface DictationStatus {
   readonly getLevel?: () => number
 }
 
-/** The words of a message field, each with an English default. */
+/** The words of a message field. The labels of open, send, talk and stop name the agent button in its states. */
 export interface MessageFieldWords {
   readonly fieldLabel: string
   readonly placeholder: string
@@ -17,15 +17,4 @@ export interface MessageFieldWords {
   readonly talkLabel: string
   readonly stopLabel: string
   readonly clearLabel: string
-}
-
-export const MESSAGE_FIELD_WORDS: MessageFieldWords = {
-  fieldLabel: 'Message',
-  placeholder: 'Message',
-  listening: 'Listening…',
-  openLabel: 'Write a message',
-  sendLabel: 'Send',
-  talkLabel: 'Start dictation',
-  stopLabel: 'Stop dictation',
-  clearLabel: 'Clear',
 }

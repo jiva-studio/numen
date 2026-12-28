@@ -9,10 +9,17 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/pdf"
 )
 
 // ErrOpen is the failure to open a file as a PDF document.
 var ErrOpen = errors.New("read pdf")
+
+// ErrNotPDF is an ErrOpen of a file that is no PDF, and ErrEncrypted one of a file that asks for a password.
+var (
+	ErrNotPDF    = pdf.ErrNotPDF
+	ErrEncrypted = pdf.ErrEncrypted
+)
 
 // ErrPageSize is the failure to measure a page.
 var ErrPageSize = errors.New("page size")

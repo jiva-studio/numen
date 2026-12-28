@@ -46,7 +46,7 @@ func checkName(name string) error {
 		return err
 	}
 	if !isExact {
-		return fmt.Errorf("%w: %q cannot be a file name, %q can", domain.ErrInvalidName, name, reduced)
+		return &NameError{Name: name, Allowed: reduced}
 	}
 	return nil
 }

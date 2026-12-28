@@ -1,6 +1,6 @@
 import { computed, ref, shallowRef } from 'vue'
 import { reportFailure, runInBackground, useContextMenu, type MenuItem } from '@numen/ui'
-import { t } from '../lib/t'
+import { getErrorText, t } from '../lib/t'
 import type { useAgentHistory } from './useAgentHistory'
 
 type History = ReturnType<typeof useAgentHistory>
@@ -62,7 +62,7 @@ export function useHistoryActions(history: History | undefined) {
         : await actions.remove(chat.chatId)
     isSaving.value = false
     if (!result.ok) {
-      error.value = result.error.message
+      error.value = getErrorText(result.error)
       return
     }
     dialog.value = undefined

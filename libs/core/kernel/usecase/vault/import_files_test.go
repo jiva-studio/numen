@@ -67,7 +67,7 @@ func TestADropShowsItsTaskWhileItRunsAndPublishesWhatArrivedInTheFolder(t *testi
 	scene.importFiles.Execute(t.Context(), v, "", []string{"content://held/2", "content://held/1"})
 
 	added := scene.tasks.added
-	if len(added) != 1 || added[0].ID != "import files " || added[0].Title != "Import files" || added[0].Error != "" {
+	if len(added) != 1 || added[0].ID != "import files " || added[0].Title != "task.importFiles" || added[0].Error != "" {
 		t.Errorf("the tasks added are %+v, want the import shown once", added)
 	}
 	if !slices.Equal(scene.tasks.removed, []string{"import files "}) {

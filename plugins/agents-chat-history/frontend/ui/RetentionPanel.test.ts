@@ -94,7 +94,7 @@ describe('RetentionPanel', () => {
   })
 
   it('keeps the period in force when the chats cannot be counted', async () => {
-    const { confirm, panel } = await openPanel({ countFailure: 'chat or message not found' })
+    const { confirm, panel } = await openPanel({ countFailure: 'error.noChat' })
 
     await choose(panel, '1 month')
     expect(getDialog()).toBeNull()
@@ -106,7 +106,7 @@ describe('RetentionPanel', () => {
   })
 
   it('keeps the period in force when the new one is not saved', async () => {
-    const { panel } = await openPanel({ saveFailure: 'chat changed' })
+    const { panel } = await openPanel({ saveFailure: 'error.chatChanged' })
 
     await choose(panel, '1 month')
     await press('Apply')
@@ -121,7 +121,7 @@ describe('RetentionPanel', () => {
       await confirmRetention(token)
       return {
         ok: false,
-        error: { code: 'unavailable', message: 'the chat archive could not be read or saved' },
+        error: { code: 'unavailable', message: 'error.archiveUnavailable' },
       }
     }
 

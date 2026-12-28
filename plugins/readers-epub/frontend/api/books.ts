@@ -13,6 +13,7 @@ import type {
   ReadBookMarkupResponse,
   SpineDocument as SpineDocumentMessage,
 } from './messages'
+import { getErrorText } from '../lib/t'
 import { BookApiError } from './bookApiError'
 
 /** Where the plugin's backend answers the window: the core forwards /plugin/<id>/ to it. */
@@ -23,7 +24,7 @@ const FAILED_PRECONDITION = 'failed_precondition'
 
 const createFailure = (error: ApiError): Error =>
   error.code === FAILED_PRECONDITION
-    ? Object.assign(new ReportedError(error.message), { code: error.code })
+    ? Object.assign(new ReportedError(getErrorText(error)), { code: error.code })
     : new BookApiError(error)
 
 const parseStat = (stat: string): FileStat => {

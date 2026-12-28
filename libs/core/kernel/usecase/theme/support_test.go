@@ -8,6 +8,7 @@ import (
 
 	themedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/locales"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/watchhub"
 	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 	themeusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/theme"
@@ -94,7 +95,9 @@ func (d *fakeAppearances) WriteAppearance(one themedomain.Appearance) error {
 	return nil
 }
 
-func (d *fakeAppearances) WarnTheme(text string) { d.warnings = append(d.warnings, text) }
+func (d *fakeAppearances) WarnTheme(text string, params map[string]string) {
+	d.warnings = append(d.warnings, locales.GetEnglishText(text, params))
+}
 
 // themesDesk is the use cases over a real themes folder and the presets, a fake plugin source and
 // fake settings.

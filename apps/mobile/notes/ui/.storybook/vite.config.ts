@@ -10,6 +10,7 @@ export const storyAliases = {
   '@': resolvePath('../src'),
   '@numen/core-client/testing': resolvePath('../../../../../libs/core/client/src/testing/index.ts'),
   '@numen/core-client': resolvePath('../../../../../libs/core/client/src/index.ts'),
+  '@numen/core-locales': resolvePath('../../../../../libs/core/kernel/internal/adapterlib/locales'),
 }
 
 /** The Vue compiler, and the utilities of the plugin frontends a story mounts, as each plugin's own build carries them. */

@@ -21,7 +21,7 @@ const toStatus = (task: WindowTask): PluginTaskStatus => ({
     task.source.pluginName,
   ),
   title: getPluginText(task.source.pluginId, task.label, task.params),
-  about: task.about,
+  about: getPluginText(task.source.pluginId, task.about, task.params),
   done: task.progress.completedCount,
   total: task.progress.total,
   error: getPluginText(task.source.pluginId, task.error, task.params),

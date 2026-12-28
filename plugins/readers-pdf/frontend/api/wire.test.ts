@@ -74,7 +74,7 @@ describe('getDocumentLayout', () => {
     const api = {
       call: vi.fn(async () => ({
         ok: false as const,
-        error: { code: 'failed_precondition', message: 'This file is not on this device.' },
+        error: { code: 'failed_precondition', message: 'error.fileNotOnDevice' },
       })),
       stream: vi.fn(),
     } as unknown as Api

@@ -21,7 +21,7 @@ import type { ChatRun } from './chatRun'
 import { createWorkLine, type WorkLine } from './work'
 import { createPlanTurn, readFrames } from './frames'
 import { listEarlierMessages } from '../lib/earlier'
-import { t } from '../../lib/t'
+import { getErrorText, t } from '../../lib/t'
 import type { Turn } from '../../types'
 
 /** The key of the tool context that names the run of one question, which the core records the writes under. */
@@ -105,7 +105,7 @@ async function reserveRun(
 ): Promise<ChatRun | undefined> {
   if (!options.reserve) return undefined
   const reserved = await options.reserve(question)
-  if (!reserved.ok) throw new Error(reserved.error.message)
+  if (!reserved.ok) throw new Error(getErrorText(reserved.error))
   return reserved.value
 }
 
@@ -162,7 +162,7 @@ async function finishRun(
     transcript.put({
       id: transcript.nextId(),
       voice: 'response',
-      text: result.error.message,
+      text: getErrorText(result.error),
       state: 'failed',
     })
   }

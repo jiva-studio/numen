@@ -10,6 +10,12 @@ describe('the words of a failure', () => {
     )
   })
 
+  it('say the sentence of the key the backend sent', () => {
+    expect(formatFailureMessage(fail('failed_precondition', 'error.presetPaused'))).toBe(
+      'this preset schedules nothing today: it is paused',
+    )
+  })
+
   it('say the words of a code whose message is not written for the person', () => {
     expect(formatFailureMessage(fail('not_found', 'open /x: no such file'))).toBe('not found')
     expect(formatFailureMessage(fail('internal', 'EIO'))).toBe('internal error')

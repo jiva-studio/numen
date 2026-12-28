@@ -10,5 +10,6 @@
   "contents.empty": "No table of contents.",
   "contents.printedPage": "Page {label}",
   "task.readText": "Reading the text of {file}",
-  "command.extractText": "Extracting the text of {file}"
+  "command.extractText": "Extracting the text of {file}",
+  "error.fileNotOnDevice": "This file is not on this device."
 }

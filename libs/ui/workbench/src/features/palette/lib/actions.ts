@@ -11,12 +11,6 @@ export interface ActionWords {
   readonly silence: string
 }
 
-export const ACTION_WORDS: ActionWords = {
-  name: 'Actions',
-  placeholder: 'Search actions',
-  silence: 'No actions found',
-}
-
 /** One action as it is drawn in the action panel. */
 export interface PlacedAction {
   readonly action: PaletteAction

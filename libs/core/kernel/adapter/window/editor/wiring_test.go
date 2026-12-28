@@ -133,6 +133,6 @@ func (p testPasses) StartVault(
 // themeConfig is where the themes and the settings of an installation are kept.
 type themeConfig struct{ RegistryPath string }
 
-func (c themeConfig) themes(say func(string)) (*theme.Service, error) {
-	return openThemes(c.RegistryPath, say)
+func (c themeConfig) themes(warn func(text string, params map[string]string)) (*theme.Service, error) {
+	return openThemes(c.RegistryPath, warn)
 }

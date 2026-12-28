@@ -1,7 +1,15 @@
 import { createStreamReader } from '@numen/core-client'
+import coreEnglish from '@numen/core-locales/en.json?raw'
+import coreRussian from '@numen/core-locales/ru.json?raw'
 import { setPluginLocales, type SlotLayout } from '@numen/plugin-host'
 import { createTranslator, getLanguage } from '@numen/ui'
 import type { WindowClients } from '@/shared/api/clients'
+
+/** The texts of the core, under no plugin. */
+const CORE_TEXTS = { id: '', locales: { en: coreEnglish, ru: coreRussian } }
+
+const setTexts = (plugins: Parameters<typeof setPluginLocales>[0]): void =>
+  setPluginLocales([...plugins, CORE_TEXTS], { createTranslator, getLanguage })
 
 type SettingsService = WindowClients['settingsService']
 
@@ -31,7 +39,7 @@ async function readSlotLayouts(
   settings: SettingsService,
 ): Promise<ReadonlyMap<string, SlotLayout>> {
   const { plugins } = await settings.getSettings({})
-  setPluginLocales(plugins, { createTranslator, getLanguage })
+  setTexts(plugins)
   return new Map(
     plugins.flatMap((one) => {
       const layout = readLayout(one.settings.find((setting) => setting.type === 'slots')?.valueJson)
@@ -73,6 +81,8 @@ export function createSlotLayoutSource(
   settings: SettingsService,
   wait?: (ms: number) => Promise<void>,
 ): SlotLayoutSource {
+  // The core reports its tasks and failures before the settings are read, and also when they cannot be.
+  setTexts([])
   return {
     readLayouts: () => readSlotLayouts(settings),
     follow: (refresh) => createSettingsFollower(settings, refresh, wait),

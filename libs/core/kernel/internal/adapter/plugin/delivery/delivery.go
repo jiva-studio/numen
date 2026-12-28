@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/locales"
 )
 
 // ConfigureTimeout bounds one Configure call to a plugin.
@@ -39,14 +41,15 @@ type Host interface {
 }
 
 // RefusedError is a Configure call the plugin answered with an error. Text is the message of the plugin,
-// or the code of the answer where it has none.
+// or the code of the answer where it has none. For a call that timed out it is the key of a sentence with Params.
 type RefusedError struct {
 	PluginID string
 	Text     string
+	Params   map[string]string
 }
 
 func (e *RefusedError) Error() string {
-	return fmt.Sprintf("configure plugin %s: %s", e.PluginID, e.Text)
+	return fmt.Sprintf("configure plugin %s: %s", e.PluginID, locales.GetEnglishText(e.Text, e.Params))
 }
 
 // Delivery gives each running plugin its configuration, and sends it again when the plugin is forced.
@@ -222,13 +225,18 @@ func (d *Delivery) sendConfigure(ctx context.Context, snapshot Snapshot) (bool, 
 		return false, nil
 	}
 	isTimedOut := errors.Is(callCtx.Err(), context.DeadlineExceeded) && ctx.Err() == nil
-	return false, &RefusedError{PluginID: snapshot.PluginID, Text: getConfigureFailureText(err, isTimedOut)}
+	return false, newRefusedError(snapshot.PluginID, err, isTimedOut)
 }
 
-func getConfigureFailureText(err error, isTimedOut bool) string {
+func newRefusedError(pluginID string, err error, isTimedOut bool) *RefusedError {
 	if isTimedOut || connect.CodeOf(err) == connect.CodeDeadlineExceeded {
-		return fmt.Sprintf("Did not take its settings within %d seconds", int(ConfigureTimeout.Seconds()))
+		seconds := strconv.Itoa(int(ConfigureTimeout.Seconds()))
+		return &RefusedError{PluginID: pluginID, Text: "health.configureTimedOut", Params: map[string]string{"seconds": seconds}}
 	}
+	return &RefusedError{PluginID: pluginID, Text: getRefusalText(err)}
+}
+
+func getRefusalText(err error) string {
 	if connectErr, isConnect := errors.AsType[*connect.Error](err); isConnect && connectErr.Message() != "" {
 		return connectErr.Message()
 	}

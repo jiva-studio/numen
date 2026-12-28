@@ -38,7 +38,7 @@ func (d *fakeAppearances) WriteAppearance(one themedomain.Appearance) error {
 	return nil
 }
 
-func (d *fakeAppearances) WarnTheme(string) {}
+func (d *fakeAppearances) WarnTheme(string, map[string]string) {}
 
 func createService(t *testing.T, stored themedomain.Appearance) (*theme.Service, *fakeAppearances, themefiles.Files) {
 	t.Helper()

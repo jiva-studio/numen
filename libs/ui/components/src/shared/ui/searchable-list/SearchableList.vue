@@ -51,14 +51,6 @@ const rowList = useTemplateRef<InstanceType<typeof SearchableListRows>>('rowList
 
 const listId = useId()
 
-/** The words the caller gave, over the ones a list says when it is given none. */
-const shown = computed(() => ({
-  placeholder: 'Search',
-  empty: 'Nothing found',
-  pending: 'Searching',
-  ...props.words,
-}))
-
 const { rows, queryText, isListOpen, activeKey, activeIndex, moveBy, moveToEnd, findRow } =
   useListRows({
     getItems: () => props.items,
@@ -150,11 +142,11 @@ function chooseActiveRow(): void {
       autocomplete="off"
       spellcheck="false"
       aria-autocomplete="list"
-      :aria-label="shown.placeholder"
+      :aria-label="words.placeholder"
       :aria-expanded="rows.length > 0"
       :aria-controls="listId"
       :aria-activedescendant="rows.length > 0 ? `${listId}-${activeIndex}` : undefined"
-      :placeholder="shown.placeholder"
+      :placeholder="words.placeholder"
       @keydown="onKey"
     />
 
@@ -172,7 +164,7 @@ function chooseActiveRow(): void {
           @hover="activeKey = $event"
         />
         <p v-else-if="isListOpen" class="searchable-list__status" role="status">
-          {{ isPending ? shown.pending : shown.empty }}
+          {{ isPending ? words.pending : words.empty }}
         </p>
       </div>
     </div>

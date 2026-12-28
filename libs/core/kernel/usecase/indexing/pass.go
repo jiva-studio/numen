@@ -3,6 +3,7 @@ package indexing
 import (
 	"context"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
@@ -88,7 +89,7 @@ func (p *pass) readNotes(ctx context.Context, read ReadNotes) bool {
 	events := p.events
 	defer events.FinishTask(work.WalkingNotes)
 
-	events.ReportTask(work.Task{ID: work.WalkingNotes, Title: "Indexing the vault"})
+	events.ReportTask(work.Task{ID: work.WalkingNotes, Title: "task.indexVault"})
 	res, err := read(ctx, nil)
 	// The counts cover what was written before a cancel or a failure.
 	p.recordIndexChanged(res.Indexed > 0 || res.Removed > 0)
@@ -264,7 +265,7 @@ func (p *pass) makeVectors(
 ) (res vaultreading.EmbedResult, isStoppedByWake bool) {
 	events := p.events
 	failed := func(err error) {
-		events.ReportTask(work.Task{ID: work.MakingVectors, Title: "Indexing", Error: err.Error()})
+		events.ReportTask(work.Task{ID: work.MakingVectors, Title: "task.makeVectors", Error: err.Error()})
 	}
 
 	making, err := p.env.openReading(ctx, p.v, false)
@@ -280,7 +281,7 @@ func (p *pass) makeVectors(
 	var current currentSources
 	reporting := ReadCallbacks{IsVectorSkipped: p.vectorSkips.IsSkipped, NotifyVectorsProgress: func(res vaultreading.EmbedResult) {
 		current.set(getEmbeddingSources(res))
-		pos := work.Task{ID: work.MakingVectors, Title: "Indexing", About: res.CurrentSource, Cancel: cancel.request}
+		pos := work.Task{ID: work.MakingVectors, Title: "task.makeVectors", About: res.CurrentSource, Cancel: cancel.request}
 		if res.Embedded > 0 {
 			pos.Count, pos.Total = int64(res.Embedded), plan.getTotal(res)
 		}
@@ -317,10 +318,11 @@ func (p *pass) makeVectors(
 
 func (p *pass) pause(until time.Time, source searchsource.Description) {
 	p.events.ReportTask(work.Task{
-		ID:    work.MakingVectors,
-		Title: "Search by meaning is paused",
-		About: "until " + until.UTC().Format("2 January 2006"),
-		Kind:  work.KindNotice,
+		ID:     work.MakingVectors,
+		Title:  "task.vectorsPaused",
+		About:  "task.vectorsPaused.until",
+		Params: map[string]string{"until": strconv.FormatInt(until.UnixMilli(), 10)},
+		Kind:   work.KindNotice,
 	})
 	p.paused = sourcePause{timer: p.env.waitUntil(until), source: source}
 }

@@ -7,6 +7,7 @@ import (
 
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/locales"
 )
 
 func RecordDependencyStatus(record func(domainlogs.Entry), id string, status plugin.DependencyStatus) {
@@ -33,7 +34,7 @@ func ReportPluginFailure(record func(domainlogs.Entry)) func(plugin.Failure) {
 		}
 		record(domainlogs.Entry{
 			Level: domainlogs.LevelError, Source: domainlogs.SourceCore, Message: "Plugin failed",
-			Properties: map[string]string{pluginProperty: strconv.Quote(failure.PluginID), "reason": strconv.Quote(failure.Reason)},
+			Properties: map[string]string{pluginProperty: strconv.Quote(failure.PluginID), "reason": strconv.Quote(locales.GetEnglishText(failure.Reason, nil))},
 		})
 	}
 }

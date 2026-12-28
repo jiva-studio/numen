@@ -186,7 +186,7 @@ func readFailure(pluginID string, err error) error {
 		return errors.New(failure.Message())
 	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return fmt.Errorf("the search source %s did not answer", pluginID)
+		return &searchsource.SilentError{PluginID: pluginID}
 	}
 	return transport.ReadRPCError("describe search source "+pluginID, err)
 }

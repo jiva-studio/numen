@@ -2,6 +2,7 @@ package vault_test
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"testing"
 
@@ -22,20 +23,24 @@ func TestImportResult_DirectChildren(t *testing.T) {
 func TestImportResult_DescribeFailures(t *testing.T) {
 	why := errors.New("exists")
 	cases := []struct {
-		names []string
-		want  string
+		names  []string
+		want   string
+		params map[string]string
 	}{
-		{nil, ""},
-		{[]string{"a"}, "a: exists"},
-		{[]string{"a", "b", "c", "d", "e"}, "a: exists; b: exists; c: exists; and 2 more"},
+		{nil, "", nil},
+		{[]string{"a"}, "a: exists", nil},
+		{
+			[]string{"a", "b", "c", "d", "e"}, "task.importFiles.moreFailed",
+			map[string]string{"failures": "a: exists; b: exists; c: exists", "count": "2"},
+		},
 	}
 	for _, c := range cases {
 		var result vault.ImportResult
 		for _, name := range c.names {
 			result.Errors = append(result.Errors, vault.ImportFailure{Name: name, Why: why})
 		}
-		if got := result.DescribeFailures(); got != c.want {
-			t.Errorf("DescribeFailures(%v) = %q, want %q", c.names, got, c.want)
+		if got, params := result.DescribeFailures(); got != c.want || !maps.Equal(params, c.params) {
+			t.Errorf("DescribeFailures(%v) = %q with %v, want %q with %v", c.names, got, params, c.want, c.params)
 		}
 	}
 }
