@@ -1,38 +1,10 @@
 package service
 
 import (
-	"context"
-	"errors"
-
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/domain/calibration"
-	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibrate"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/relevance"
 )
-
-// errNotMounted is a call that reached the service before it was mounted.
-var errNotMounted = server.NewAPIError(server.CodeUnavailable, "error.notReady")
-
-func convertError(err error) error {
-	switch {
-	case errors.Is(err, relevance.ErrNotStarted):
-		return errNotMounted
-	case errors.Is(err, host.ErrInvalidFloor):
-		return server.NewAPIError(server.CodeInvalidArgument, err.Error())
-	case errors.Is(err, calibrate.ErrRecipeChanged), errors.Is(err, host.ErrRecipeMismatch), errors.Is(err, host.ErrNoVault):
-		return server.NewAPIError(server.CodeFailedPrecondition, err.Error())
-	case errors.Is(err, host.ErrNoSearchSource), errors.Is(err, host.ErrEmbeddingFailed), errors.Is(err, context.Canceled):
-		return server.NewAPIError(server.CodeUnavailable, err.Error())
-	case errors.Is(err, host.ErrPermissionDenied):
-		return server.NewAPIError(server.CodePermissionDenied, err.Error())
-	case errors.Is(err, host.ErrUnknownVault):
-		return server.NewAPIError(server.CodeNotFound, err.Error())
-	default:
-		return server.NewAPIError(server.CodeInternal, err.Error())
-	}
-}
 
 func convertState(state relevance.State) api.GetFloorResponse {
 	out := api.GetFloorResponse{

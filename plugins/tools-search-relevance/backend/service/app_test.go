@@ -178,12 +178,12 @@ func TestTheServiceAnswersCodesForWhatItCannotServe(t *testing.T) {
 	f := newFixture(t, 0.4)
 
 	_, failure := f.call(t, api.MethodSetFloor, api.SetFloorRequest{IsManual: true, Floor: 2}, &api.SetFloorResponse{})
-	if failure.Code != server.CodeInvalidArgument {
+	if failure.Code != server.CodeInvalidArgument || failure.Message != "error.invalidThreshold" {
 		t.Errorf("a floor above one gave %+v", failure)
 	}
 	f.search.EmbedErr = host.ErrEmbeddingFailed
 	_, failure = f.call(t, api.MethodCalibrateFloor, api.CalibrateFloorRequest{}, &api.CalibrateFloorResponse{})
-	if failure.Code != server.CodeUnavailable {
+	if failure.Code != server.CodeUnavailable || failure.Message != "error.modelFailed" {
 		t.Errorf("a model that fails gave %+v", failure)
 	}
 	_, failure = f.call(t, api.MethodProbeFloor, api.ProbeFloorRequest{Query: "entropy"}, &api.ProbeFloorResponse{})
@@ -192,7 +192,7 @@ func TestTheServiceAnswersCodesForWhatItCannotServe(t *testing.T) {
 	}
 	f.search.StateErr = host.ErrPermissionDenied
 	_, failure = f.call(t, api.MethodGetFloor, api.GetFloorRequest{}, &api.GetFloorResponse{})
-	if failure.Code != server.CodePermissionDenied {
+	if failure.Code != server.CodePermissionDenied || failure.Message != "error.internal" {
 		t.Errorf("a permission the manifest lacks gave %+v", failure)
 	}
 }

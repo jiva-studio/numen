@@ -12,7 +12,7 @@ export const Rating = {
 } as const
 export type Rating = (typeof Rating)[keyof typeof Rating]
 
-/** VaultCardsDue is what one vault has due for review. Unread holds the reason the vault could not be counted. */
+/** VaultCardsDue is what one vault has due for review. Unread is the key of the sentence that says why the vault could not be counted. */
 interface VaultCardsDue {
   id: string
   name: string

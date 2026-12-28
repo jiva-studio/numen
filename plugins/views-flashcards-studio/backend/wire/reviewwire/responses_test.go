@@ -1,6 +1,7 @@
 package reviewwire
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 	"time"
@@ -60,7 +61,9 @@ func TestAVaultThatIsNotCountedHasNoNumbers(t *testing.T) {
 		want    api.VaultCardsDue
 	}{
 		{vaultcount.Result{IsIndexing: true, Counts: counts}, api.VaultCardsDue{IsIndexing: true}},
-		{vaultcount.Result{Unread: "the disk is full", Counts: counts}, api.VaultCardsDue{Unread: "the disk is full"}},
+		{vaultcount.Result{Failure: errors.New("the disk is full"), Counts: counts}, api.VaultCardsDue{Unread: "review.notCounted"}},
+		{vaultcount.Result{Failure: vaultcount.ErrIndexFailed, Counts: counts}, api.VaultCardsDue{Unread: "review.notIndexed"}},
+		{vaultcount.Result{Failure: flashcards.ErrNotCarried, Counts: counts}, api.VaultCardsDue{Unread: "error.vaultNotIndexed"}},
 	} {
 		if got := NewVaultCardsDue(one.counted, nil); !reflect.DeepEqual(got, &one.want) {
 			t.Errorf("the count is %+v, want %+v", got, one.want)

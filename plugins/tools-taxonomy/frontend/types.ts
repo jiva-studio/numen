@@ -26,7 +26,7 @@ export interface SetTagsRequest {
   readonly toggles: readonly string[]
 }
 
-/** The tags a note has after SetTags, or the error that left it as it was. */
+/** The tags a note has after SetTags, or the key of the reason it was not written. */
 interface NoteTags {
   readonly path: string
   readonly tags: readonly string[]
