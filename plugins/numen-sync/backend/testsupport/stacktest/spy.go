@@ -33,12 +33,11 @@ type SpyHost struct {
 	places        []PlaceCall
 	removes       []RemoveCall
 	maxRead       int64
-	readCalls     int
 	placeCallback func(PlaceCall)
 }
 
 func NewSpyHost(inner ports.Host, notes ports.NoteHost) *SpyHost {
-	return &SpyHost{inner: inner, notes: notes, mu: sync.Mutex{}, sources: map[string]*Source{}, places: nil, removes: nil, maxRead: 0, readCalls: 0, placeCallback: nil}
+	return &SpyHost{inner: inner, notes: notes, mu: sync.Mutex{}, sources: map[string]*Source{}, places: nil, removes: nil, maxRead: 0, placeCallback: nil}
 }
 
 func (h *SpyHost) Serve(source *Source) {
@@ -57,12 +56,6 @@ func (h *SpyHost) GetRemoves() []RemoveCall {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return slices.Clone(h.removes)
-}
-
-func (h *SpyHost) GetReadCalls() int {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.readCalls
 }
 
 func (h *SpyHost) GetMaxRead() int64 {
@@ -95,7 +88,6 @@ type spyTransfers struct {
 func (t *spyTransfers) ReadBytes(ctx context.Context, path string, start, length int64) (host.ByteRange, error) {
 	t.spy.mu.Lock()
 	t.spy.maxRead = max(t.spy.maxRead, length)
-	t.spy.readCalls++
 	source := t.spy.sources[path]
 	t.spy.mu.Unlock()
 	if source != nil {
