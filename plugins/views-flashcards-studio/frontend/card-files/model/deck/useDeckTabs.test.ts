@@ -1,27 +1,38 @@
 /**
- * What a deck tab holds, tested without a screen: what it reads, what it writes
- * back, and its behavior when the file changed after it was read.
+ * What a deck tab holds, tested without a screen: what it opens, what it asks of the window, and what it
+ * is scheduled by.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { asValue } from '@numen/plugin-sdk'
+import { loadFile } from '../../../fixtures/bufferRecorder'
 import type { DeckTabState } from '../../../lib/tabs'
-import type { DeckProblem } from '../../../types'
 import { t } from '../../../lib/t'
-import { getCardName, openDeck, settle } from '../../fixtures/deckTab'
-import { DECK } from './kind'
+import { CARDS, getCardName, openDeck, openUnreadDeck, settle } from '../../fixtures/deckTab'
+import { DECK } from './useDeckTabs'
+
+const reopen = async (one: Awaited<ReturnType<typeof openDeck>>, path = 'Animals.md') => {
+  const id = await one.windowTabs.openTab(DECK, path)
+  const buffer = one.buffers.getLast()
+  await loadFile(buffer)
+  await settle()
+  return { id, buffer, tab: one.windowTabs.getTabState<DeckTabState>(id) as DeckTabState }
+}
 
 describe('a deck opened', () => {
-  it('draws the cards the vault read, in the order the file had them', async () => {
-    const { tab } = await openDeck()
+  it('opens the file at the requested path', async () => {
+    const { tab, buffers } = await openUnreadDeck({}, 'decks/Animals.md')
 
-    expect(tab.data.deck.value.cards.map(getCardName)).toStrictEqual(['Llama', 'Alpaca'])
+    expect(buffers.opened).toHaveLength(1)
+    expect(tab.data.buffer.value.path).toBe('decks/Animals.md')
   })
 
-  it('is called what the file is called', async () => {
-    const { decks, id, windowTabs } = await openDeck()
+  it('is called what its file is called, and by its title once the file is read', async () => {
+    const { decks, tab, buffer } = await openUnreadDeck()
+    expect(decks.kind.getTitle?.(tab)).toBe('Animals.md')
 
-    expect(decks.kind.getTitle?.(windowTabs.getTabState<DeckTabState>(id) as DeckTabState)).toBe(
-      'Animals',
-    )
+    await loadFile(buffer)
+
+    expect(decks.kind.getTitle?.(tab)).toBe('Animals')
   })
 
   it('offers every card model the vault holds as a cut', async () => {
@@ -42,27 +53,45 @@ describe('a deck opened', () => {
   })
 
   it('is one tab per file, so the same deck requested for twice is the tab it has', async () => {
-    const { windowTabs, id } = await openDeck()
+    const { windowTabs, id, buffers } = await openDeck()
 
     const again = await windowTabs.openTab(DECK, 'Animals.md')
 
     expect(again).toBe(id)
+    expect(buffers.opened).toHaveLength(1)
   })
 
-  it('carries no mark while nothing is unwritten', async () => {
+  it('is the target and the open tab at its path', async () => {
     const { decks, tab } = await openDeck()
 
-    expect(decks.kind.getMark?.(tab)).toBeUndefined()
+    expect(decks.kind.getTarget?.(tab)).toStrictEqual({ path: 'Animals.md', title: 'Animals' })
+    expect(decks.kind.getOpenTab?.(tab)).toStrictEqual({ path: 'Animals.md' })
+  })
+
+  it('repeats a failed listing when it becomes visible', async () => {
+    const { core, decks, tab } = await openDeck()
+    const cardModels = vi.spyOn(core, 'cardModels').mockRejectedValueOnce(new Error('down'))
+    await decks.refresh()
+
+    decks.kind.onShow?.(tab, 'tab-1')
+    await settle()
+    decks.kind.onShow?.(tab, 'tab-1')
+    await settle()
+
+    expect(cardModels).toHaveBeenCalledTimes(2)
   })
 })
 
 describe('a card written in a deck', () => {
-  it('remains in the deck the tab draws', async () => {
-    const { tab } = await openDeck()
+  it('remains in the deck of the tab and is recorded as an edit', async () => {
+    const { tab, buffer } = await openDeck()
+    const [llama] = tab.data.deck.value.cards
 
     tab.actions.addCard('Animal', [{ field: 'Name', text: 'Vicuña' }], null)
 
     expect(tab.data.deck.value.cards.map(getCardName)).toStrictEqual(['Llama', 'Alpaca', 'Vicuña'])
+    expect(tab.data.deck.value.cards[0]).toBe(llama)
+    expect(buffer.requests).toStrictEqual(['recordEdit'])
   })
 
   it('is placed under where the vault files the card model it was cut by', async () => {
@@ -72,149 +101,241 @@ describe('a card written in a deck', () => {
 
     expect(tab.data.deck.value.cards.at(-1)?.cardModelPath).toBe('Animal.md')
   })
+})
 
-  it('leaves the tab unsaved, and marks it', async () => {
-    const { decks, tab } = await openDeck()
+describe('a section of a deck', () => {
+  it('takes the name it was given', async () => {
+    const { tab } = await openDeck({ sections: [{ name: 'Roots', preamble: '' }] })
 
-    tab.actions.addCard('Animal', [], null)
+    tab.actions.renameSection(tab.data.sections.value[0]?.id ?? '', 'Roots and shoots')
 
-    expect(tab.data.note.value.state).toBe('unsaved')
-    expect(decks.kind.getMark?.(tab)).toBe('unsaved')
+    expect(tab.data.sections.value.map((section) => section.name)).toStrictEqual([
+      'Roots and shoots',
+    ])
   })
 
-  it('reaches the vault as the cards of that file, with the file it was read from', async () => {
-    const { decks, tab, written: savedFiles, observed: observedRanks } = await openDeck()
+  it('removes its heading and nothing else when it is removed', async () => {
+    const { tab } = await openDeck({
+      sections: [{ name: 'Roots', preamble: '' }],
+      cards: CARDS.map((card) => ({ ...card, sectionIndex: 0 })),
+    })
+    const roots = tab.data.sections.value[0]?.id ?? ''
+    expect(tab.data.deckCards.value.map((card) => card.section)).toStrictEqual([roots, roots])
 
-    tab.actions.addCard('Animal', [{ field: 'Name', text: 'Vicuña' }], null)
-    await decks.store.flush()
+    tab.actions.removeSection(roots)
 
-    expect(savedFiles).toStrictEqual(['Animals.md Llama, Alpaca, Vicuña'])
-    expect(observedRanks).toStrictEqual(['read 1'])
-  })
-
-  it('reaches the vault carrying the card id and the heading the file gave it', async () => {
-    const { decks, tab, wrote } = await openDeck()
-
-    tab.actions.writeCardField('k7m2xq9fzp', 'Height', 1, 'about 46"')
-    await decks.store.flush()
-
-    expect(wrote()[0]?.cards[0]?.cardId).toBe('k7m2xq9fzp')
-    expect(wrote()[0]?.cards[0]?.heading).toBe('Llama')
-  })
-
-  it('writes nothing where nothing was touched', async () => {
-    const { decks, written: savedFiles } = await openDeck()
-
-    await decks.store.flush()
-
-    expect(savedFiles).toStrictEqual([])
+    expect(tab.data.sections.value).toStrictEqual([])
+    expect(tab.data.deckCards.value.map((card) => card.section)).toStrictEqual([null, null])
   })
 })
 
-describe('a deck whose file was removed', () => {
-  it('keeps the edits in the tab, and creates the file again only when the person asks', async () => {
-    const { decks, tab, observed } = await openDeck({ isRemoved: true })
+describe('the mark of a deck tab', () => {
+  it.each([
+    ['loading', undefined],
+    ['clean', undefined],
+    ['unsaved', 'unsaved'],
+    ['saving', 'unsaved'],
+    ['stuck', undefined],
+    ['gone', 'gone'],
+  ] as const)('of a %s file is %s', async (status, mark) => {
+    const { decks, tab, buffer } = await openDeck()
 
-    tab.actions.addCard('Animal', [{ field: 'Name', text: 'Vicuña' }], null)
-    await decks.store.flushPending(tab.id)
-    expect(tab.data.note.value.state).toBe('gone')
-    expect(tab.data.errorMessage.value).toBe('')
+    buffer.setState({ status })
+
+    expect(decks.kind.getMark?.(tab)).toBe(mark)
+  })
+})
+
+describe('what a deck tab asks of the window', () => {
+  it('is to keep the text of the tab, to take the file and to write', async () => {
+    const { decks, tab, buffer } = await openDeck()
 
     tab.file.keepMine()
+    tab.file.takeFile()
+    await decks.kind.flushPending?.(tab)
+
+    expect(buffer.requests).toStrictEqual(['keep', 'take', 'flush'])
+  })
+
+  it('is an answer about the unsaved text of a removed file, and about nothing else', async () => {
+    const { decks, tab, buffer } = await openDeck()
+    const isAskingAt = (status: 'stuck' | 'gone', hasUnsavedText: boolean) => {
+      buffer.setState({ status, hasUnsavedText })
+      return decks.kind.isAsking?.(tab)
+    }
+
+    expect(isAskingAt('gone', true)).toBe(true)
+    expect(isAskingAt('gone', false)).toBe(false)
+    expect(isAskingAt('stuck', true)).toBe(false)
+  })
+
+  it('is a new deck under the name and in the folder it was given', async () => {
+    const { core, decks } = await openDeck()
+    const createDeck = vi.spyOn(core, 'createDeck')
+
+    expect(await decks.kind.createFile?.('zoology', 'Animals')).toStrictEqual(
+      asValue({ path: 'Animals.md' }),
+    )
+    expect(createDeck).toHaveBeenCalledExactlyOnceWith('Animals', 'zoology')
+  })
+})
+
+describe('a deck renamed under the window', () => {
+  it('is the tab it has when it is requested for at the name it now carries', async () => {
+    const { windowTabs, buffers, buffer, id } = await openDeck()
+
+    buffer.setState({ path: 'Beasts.md' })
+
+    expect(await windowTabs.openTab(DECK, 'Beasts.md')).toBe(id)
+    expect(buffers.opened).toHaveLength(1)
+  })
+
+  it('keeps its title and its marks until the file is read under its new name', async () => {
+    const problem = { kind: 'unknown', card: 1, template: null, field: '', text: 'Odd' } as const
+    const { decks, tab, buffer } = await openDeck({ problems: [problem] })
+
+    buffer.setState({ path: 'Beasts.md' })
+
+    expect(decks.kind.getTarget?.(tab)).toStrictEqual({ path: 'Beasts.md', title: 'Animals' })
+    expect(tab.data.marks.value.at.size).toBe(1)
+  })
+})
+
+describe('a deck tab closed', () => {
+  it('goes where the window closed its file', async () => {
+    const { windowTabs, id, buffer } = await openDeck()
+
+    expect(await windowTabs.requestClose(id)).toBe(true)
+
+    expect(buffer.requests).toStrictEqual(['close'])
+    expect(windowTabs.each(DECK)).toHaveLength(0)
+  })
+
+  it('stays, still the tab of its file, where the window kept the file open', async () => {
+    const { windowTabs, buffers, buffer, id } = await openDeck()
+    buffer.setCloseAnswer(false)
+    buffer.setState({ path: 'Beasts.md' })
+
+    expect(await windowTabs.requestClose(id)).toBe(false)
+
+    expect(await windowTabs.openTab(DECK, 'Beasts.md')).toBe(id)
+    expect(buffers.opened).toHaveLength(1)
+  })
+
+  it('releases its file without writing it where the file was moved to the trash', async () => {
+    const { decks, tab, id, buffer, core } = await openDeck()
+    const cardModels = vi.spyOn(core, 'cardModels')
+
+    decks.kind.onDiscard?.(tab, id)
+    await decks.refresh()
+
+    expect(buffer.requests).toStrictEqual(['discard'])
+    expect(cardModels).not.toHaveBeenCalled()
+  })
+
+  it('leaves the tab opened again in its place as the tab of the file', async () => {
+    const { decks, tab, id, buffers } = await openDeck()
+    const again = decks.kind.open?.('Animals.md', id)
+    buffers.getLast().setState({ path: 'Beasts.md' })
+
+    await decks.kind.onClose?.(tab, id)
+
+    expect(again).not.toBe(tab)
+    expect(decks.kind.getIdentity?.('Beasts.md')).toBe('Animals.md')
+  })
+
+  it('is read afresh where the deck is opened again', async () => {
+    const problem = { kind: 'unknown', card: 0, template: null, field: '', text: 'Odd' } as const
+    const cards = CARDS.map((card) => ({ ...card, cardId: '' }))
+    const one = await openDeck({ cards, problems: [problem] })
+    const { deck, marks } = one.tab.data
+    await one.windowTabs.requestClose(one.id)
+
+    const { tab } = await reopen(one)
+
+    const ids = tab.data.deck.value.cards.map((card) => card.id)
+    expect(ids).toHaveLength(2)
+    expect(ids).not.toStrictEqual(deck.value.cards.map((card) => card.id))
+    expect(tab.data.marks.value.at.size).toBe(1)
+    expect(tab.data.marks.value).not.toBe(marks.value)
+  })
+
+  it('forgets the preset its deck was scheduled by', async () => {
+    const one = await openDeck({ by: 'Sanskrit.md' })
+    expect(one.tab.schedule.scheduled.value.path).toBe('Sanskrit.md')
+    await one.windowTabs.requestClose(one.id)
+    one.presets.getDeckPreset = () => new Promise(() => undefined)
+
+    const { tab } = await reopen(one)
+
+    expect(tab.schedule.scheduled.value.path).toBe('')
+  })
+
+  it('forgets what came of the preset it chose', async () => {
+    const one = await openDeck({ notScheduled: 'unreadable' })
+    one.tab.schedule.setSchedule('Sanskrit.md')
+    await settle()
+    expect(one.tab.schedule.scheduled.value.errorMessage).toBe(t('deck.notScheduled'))
+    await one.windowTabs.requestClose(one.id)
+
+    const { tab } = await reopen(one)
+
+    expect(tab.schedule.scheduled.value.errorMessage).toBe('')
+  })
+})
+
+describe('two deck tabs', () => {
+  it('have a title, a schedule and marks each', async () => {
+    const one = await openDeck()
+    one.tab.schedule.setSchedule('Sanskrit.md')
+    await settle()
+    one.presets.getDeckPreset = () => new Promise(() => undefined)
+
+    const { tab } = await reopen(one, 'Beasts.md')
+
+    expect(tab.schedule.scheduled.value.path).toBe('')
+    expect(one.tab.schedule.scheduled.value.path).toBe('Sanskrit.md')
+    await one.windowTabs.requestClose(one.id)
+    expect(one.decks.kind.getTarget?.(tab)).toStrictEqual({ path: 'Beasts.md', title: 'Animals' })
+  })
+})
+
+describe('the preset a deck is scheduled by', () => {
+  it('is written after the unsaved text, over the version of the file the tab knows', async () => {
+    const { tab, buffer, attached } = await openDeck()
+
+    tab.schedule.setSchedule('Sanskrit.md')
     await settle()
 
-    expect(observed).toStrictEqual(['read 1', null])
-    expect(tab.data.note.value.state).toBe('clean')
+    expect(buffer.requests).toStrictEqual(['flush'])
+    expect(attached).toStrictEqual([
+      { deck: 'Animals.md', preset: 'Sanskrit.md', seen: 'version 1' },
+    ])
+    expect(tab.schedule.scheduled.value.path).toBe('Sanskrit.md')
   })
 })
 
-describe('a deck whose file changes at every attempt to write it', () => {
-  it('says the file is not saved, and keeps the edits', async () => {
-    const { decks, tab } = await openDeck({ isChanging: true })
+describe('the vault changing under the decks', () => {
+  it('has the card models, the presets and the schedule of every open deck read again', async () => {
+    const { core, presets, decks } = await openDeck()
+    const cardModels = vi.spyOn(core, 'cardModels')
+    const list = vi.spyOn(presets, 'list')
+    const getDeckPreset = vi.spyOn(presets, 'getDeckPreset')
 
-    tab.actions.addCard('Animal', [{ field: 'Name', text: 'Vicuña' }], null)
-    await decks.store.flushPending(tab.id)
+    await decks.refresh()
 
-    expect(tab.data.errorMessage.value).toBe(t('file.notSaved'))
-    expect(tab.data.deck.value.cards.map(getCardName)).toStrictEqual(['Llama', 'Alpaca', 'Vicuña'])
-  })
-})
-
-describe('a deck whose write got no answer', () => {
-  it('is written over the version that write made, though the vault named the new card', async () => {
-    const { core, decks, tab, setCards, observed } = await openDeck()
-    const { writeDeck } = core
-    core.writeDeck = async (path, deck, presented) => {
-      await writeDeck(path, deck, presented)
-      setCards(
-        deck.cards.map((card) => ({
-          ...card,
-          cardId: card.cardId || 'w9s5jd2b1k',
-          cardModelPath: 'Animal.md',
-        })),
-      )
-      core.writeDeck = writeDeck
-      throw new Error('no answer')
-    }
-    tab.actions.addCard('Animal', [{ field: 'Name', text: 'Vicuña' }], null)
-    await decks.store.flushPending(tab.id)
-
-    tab.actions.writeCardField('k7m2xq9fzp', 'Name', 1, 'Guanaco')
-    await decks.store.flushPending(tab.id)
-
-    expect(observed).toStrictEqual(['read 1', 'read 2'])
-  })
-})
-
-describe('a deck the vault rejected', () => {
-  it('says which bound it is over, and draws no card', async () => {
-    const { tab } = await openDeck({ error: 'deckTooLarge', bound: 8388608 })
-
-    expect(tab.data.errorMessage.value).toBe(t('deck.tooLarge', { bytes: 8388608 }))
-    expect(tab.data.deck.value.cards).toStrictEqual([])
+    expect(cardModels).toHaveBeenCalledTimes(1)
+    expect(list).toHaveBeenCalledTimes(1)
+    expect(getDeckPreset).toHaveBeenCalledExactlyOnceWith('Animals.md')
   })
 
-  it('says the note is not a deck where that is what it is', async () => {
-    const { tab } = await openDeck({ error: 'notADeck' })
+  it('has nothing read while no deck is open', async () => {
+    const { core, decks, windowTabs, id } = await openDeck()
+    await windowTabs.requestClose(id)
+    const cardModels = vi.spyOn(core, 'cardModels')
 
-    expect(tab.data.errorMessage.value).toBe(t('deck.notADeck'))
-  })
+    await decks.refresh()
 
-  it('says nothing where the deck was read', async () => {
-    const { tab } = await openDeck()
-
-    expect(tab.data.errorMessage.value).toBe('')
-  })
-})
-
-describe('what is wrong with a deck', () => {
-  const withoutCardModel: DeckProblem = {
-    kind: 'cardWithoutACardModel',
-    card: 1,
-    template: null,
-    field: '',
-    text: 'a card under no card model',
-  }
-
-  it('remains against the card it was read against', async () => {
-    const { tab } = await openDeck({ problems: [withoutCardModel] })
-
-    const marks = tab.data.marks.value
-    const second = tab.data.deck.value.cards[1]?.id ?? ''
-    expect(marks.at.get(second)).toStrictEqual(['a card under no card model'])
-  })
-
-  it('remains against no other card', async () => {
-    const { tab } = await openDeck({ problems: [withoutCardModel] })
-
-    const first = tab.data.deck.value.cards[0]?.id ?? ''
-    expect(tab.data.marks.value.at.has(first)).toBe(false)
-  })
-
-  it('is nothing at all where the vault reported none', async () => {
-    const { tab } = await openDeck()
-
-    expect(tab.data.marks.value.at.size).toBe(0)
-    expect(tab.data.marks.value.whole).toStrictEqual([])
+    expect(cardModels).not.toHaveBeenCalled()
   })
 })

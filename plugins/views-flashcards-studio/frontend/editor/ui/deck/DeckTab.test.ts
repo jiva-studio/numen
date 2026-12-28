@@ -7,7 +7,7 @@
  */
 // @vitest-environment jsdom
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { StopReason } from '../../../lib/stop'
 import { asFailure, asValue } from '@numen/plugin-sdk'
 import type { Preset } from '../../../lib/presets'
@@ -18,7 +18,8 @@ import {
   type PresetChoice,
   type Presets,
 } from '../../../lib/presets'
-import { createMockBufferHost, createMockTabWindow } from '@numen/plugin-sdk/testing'
+import { createMockTabWindow } from '@numen/plugin-sdk/testing'
+import { createBufferRecorder, loadFile, writeFile } from '../../../fixtures/bufferRecorder'
 import { DECK } from '../../../card-files'
 import DeckTab from './DeckTab.vue'
 import { useDeckTabs } from '../../../card-files'
@@ -166,19 +167,22 @@ const mountDeck = async (
   }
 
   const windowTabs = createMockTabWindow()
+  const buffers = createBufferRecorder()
   const decks = useDeckTabs(core, presets, {
-    buffers: createMockBufferHost(),
+    buffers: buffers.host,
     component: DeckTab,
   })
   windowTabs.register(decks.kind)
   const id = await windowTabs.openTab(DECK, 'Animals.md')
-  await settle()
+  const buffer = buffers.getLast()
+  // A read that never answers leaves the tab as it opened.
+  await Promise.race([loadFile(buffer), settle()])
   const tab = windowTabs.getTabState<DeckTabState>(id) as DeckTabState
   // A mark is teleported into the tile it is about, so the grid has to stand in
   // the document for the tile to be found.
   const window = mount(DeckTab, { props: { state: tab }, attachTo: document.body })
   await settle()
-  return { window, tab, decks, appliedPresets }
+  return { window, tab, buffer, appliedPresets }
 }
 
 const getTile = (window: Awaited<ReturnType<typeof mountDeck>>['window'], card: string) =>
@@ -339,41 +343,78 @@ describe('the message about a removed file', () => {
     expect(window.text()).not.toContain(t('file.gone'))
   })
 
-  it('offers to recreate the file, and creates it with the text of the tab', async () => {
-    const seen: (string | null)[] = []
-    const { window, tab } = await mountDeck([], {}, undefined, async (_path, _deck, presented) => {
-      seen.push(presented)
-      if (presented !== null) return asFailure({ code: 'notFound' as const, bound: 0 })
-      return asValue({ at: 'created' })
-    })
-    tab.actions.addSection('Leaves')
-    await vi.waitFor(() => expect(window.text()).toContain(t('file.gone')), { timeout: 5000 })
+  it('offers to recreate the file, and asks the window for it', async () => {
+    const { window, buffer } = await mountDeck()
+    buffer.setState({ status: 'gone' })
+    await window.vm.$nextTick()
+    const notice = window.get('[role="status"]')
+    expect(notice.text()).toContain(t('file.gone'))
+    expect(notice.text()).not.toContain(t('file.takeDisk'))
 
-    const recreate = window.findAll('button').find((one) => one.text() === t('file.recreate'))
-    await recreate?.trigger('click')
-    await settle()
+    await notice.get('button').trigger('click')
 
-    expect(seen).toStrictEqual(['read', null])
-    expect(window.text()).not.toContain(t('file.gone'))
+    expect(notice.get('button').text()).toBe(t('file.recreate'))
+    expect(buffer.requests).toStrictEqual(['keep'])
+  })
+
+  it('offers the version on disk too while the text of the tab is not saved', async () => {
+    const { window, buffer } = await mountDeck()
+
+    buffer.setState({ status: 'gone', hasUnsavedText: true })
+    await window.vm.$nextTick()
+
+    const offers = window.findAll('[role="status"] button').map((one) => one.text())
+    expect(offers).toStrictEqual([t('file.recreate'), t('file.takeDisk')])
   })
 })
 
 describe('a deck that could not be saved', () => {
-  it('goes back to the version on disk when the person takes it', async () => {
-    const { window, tab } = await mountDeck([], {}, undefined, async () =>
+  it('says why, and asks the window for the version on disk when the person takes it', async () => {
+    const { window, buffer } = await mountDeck([], {}, undefined, async () =>
       asFailure({ code: 'deckTooLarge' as const, bound: 10 }),
     )
-    tab.actions.addSection('Leaves')
-    expect(await tab.file.close()).toBe(false)
-    await settle()
-    expect(window.get('[role="alert"]').text()).toContain(t('deck.tooLarge', { bytes: 10 }))
+    await writeFile(buffer, 'read')
+    buffer.setState({ status: 'stuck', error: 'tooLarge', hasUnsavedText: true })
+    await window.vm.$nextTick()
+    const alert = window.get('[role="alert"]')
+    expect(alert.text()).toContain(t('deck.tooLarge', { bytes: 10 }))
 
-    await window.get('[role="alert"] button').trigger('click')
-    await settle()
+    await alert.get('button').trigger('click')
 
-    expect(window.find('[role="alert"]').exists()).toBe(false)
-    expect(tab.data.sections.value.map((one) => one.name)).not.toContain('Leaves')
-    expect(await tab.file.close()).toBe(true)
+    expect(alert.get('button').text()).toBe(t('file.takeDisk'))
+    expect(buffer.requests).toStrictEqual(['take'])
+  })
+})
+
+describe('a new version of the file', () => {
+  it('waits for a section name that is not entered yet', async () => {
+    const { window, buffer } = await mountDeck()
+    const box = window.get('[data-section-head]').get('input')
+
+    await box.setValue('Roots and sho')
+    expect(buffer.editor.canReplaceText()).toBe(false)
+
+    await box.trigger('keydown', { key: 'Enter' })
+    expect(buffer.editor.canReplaceText()).toBe(true)
+  })
+
+  it('waits for nothing while a value is typed, since every key is an edit', async () => {
+    const { window, buffer } = await mountDeck()
+
+    await window.get('[data-value="Name"]').setValue('Vicuña')
+
+    expect(buffer.editor.canReplaceText()).toBe(true)
+    expect(buffer.requests).toStrictEqual(['recordEdit'])
+  })
+
+  it('waits for nothing once the tab is no longer drawn', async () => {
+    const { window, buffer } = await mountDeck()
+    await window.get('[data-value="Name"]').trigger('compositionstart')
+    expect(buffer.editor.canReplaceText()).toBe(false)
+
+    window.unmount()
+
+    expect(buffer.editor.canReplaceText()).toBe(true)
   })
 })
 

@@ -6,6 +6,7 @@
   "tests/plugins/system/settings-plugin-page.spec.ts": 4,
   "tests/plugins/system/startup.spec.ts": 3,
   "tests/plugins/tools.index.stats/stats.spec.ts": 25,
+  "tests/plugins/views.flashcards.studio/deck-save.spec.ts": 60,
   "tests/plugins/views.media.viewer/mp3.spec.ts": 4,
   "tests/plugins/views.media.viewer/record.spec.ts": 4,
   "tests/requests/embeddings-priority.spec.ts": 2,

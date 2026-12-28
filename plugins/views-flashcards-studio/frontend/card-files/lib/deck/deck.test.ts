@@ -10,10 +10,10 @@ import {
   deserializeBufferDeckFromString,
   deserializeVaultDeck,
   createDeckCards,
+  isDeckWritten,
   replaceCardValue as replaceCardValueInternal,
   findCardModelPath,
   removeCard,
-  areDecksEqual,
   addSection,
   removeSection,
   renameSection,
@@ -799,7 +799,7 @@ describe('a value written into a card', () => {
 
 describe('whether two evaluations of a file read the same', () => {
   it('is so for one file read twice, whatever identities each reading minted', () => {
-    expect(areDecksEqual(deck(), deck())).toBe(true)
+    expect(isDeckWritten(deck(), deck())).toBe(true)
   })
 
   it('is not so for a card whose text was written elsewhere', () => {
@@ -809,7 +809,7 @@ describe('whether two evaluations of a file read the same', () => {
       cards: [{ ...other.cards[0]!, values: [{ field: 'Height', text: 'about 6ft' }] }],
     }
 
-    expect(areDecksEqual(deck(), deserializeVaultDeck(wrote, createIds()))).toBe(false)
+    expect(isDeckWritten(deck(), deserializeVaultDeck(wrote, createIds()))).toBe(false)
   })
 
   // The heading is read back from the first field wherever the deck is written,
@@ -823,15 +823,15 @@ describe('whether two evaluations of a file read the same', () => {
       cards: [{ ...other.cards[0]!, heading: 'about 45"' }, ...other.cards.slice(1)],
     }
 
-    expect(areDecksEqual(deck(), deserializeVaultDeck(wrote, createIds()))).toBe(true)
+    expect(isDeckWritten(deck(), deserializeVaultDeck(wrote, createIds()))).toBe(true)
   })
 
   it('is not so for prose around the cards written elsewhere', () => {
-    expect(areDecksEqual(deck(), deck({ preamble: 'about them\n' }))).toBe(false)
-    expect(areDecksEqual(deck(), deck({ tail: '\n\n' }))).toBe(false)
+    expect(isDeckWritten(deck(), deck({ preamble: 'about them\n' }))).toBe(false)
+    expect(isDeckWritten(deck(), deck({ tail: '\n\n' }))).toBe(false)
   })
 
   it('is not so for a card taken out, the ones left over reading the same', () => {
-    expect(areDecksEqual(deck(), deck({ cards: readItem().cards.slice(0, 1) }))).toBe(false)
+    expect(isDeckWritten(deck(), deck({ cards: readItem().cards.slice(0, 1) }))).toBe(false)
   })
 })
