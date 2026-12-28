@@ -21,11 +21,12 @@ export interface Problem {
 
 /**
  * What the list is made of. `syncProblem` is why the identity or the synced vaults could not be read, empty when they
- * were. `subscription` is undefined while it is not known, and `isSubscriptionConfirmed` is whether the last read
- * brought it.
+ * were. `isVaultSynced` is whether a vault of the phone is known to be synced. `subscription` is undefined while it
+ * is not known, and `isSubscriptionConfirmed` is whether the last read brought it.
  */
 export interface ProblemSources {
   readonly syncProblem: string
+  readonly isVaultSynced: boolean
   readonly identity: PhoneIdentity | null | undefined
   readonly subscription: Subscription | null | undefined
   readonly isSubscriptionConfirmed: boolean
@@ -61,7 +62,7 @@ export function getProblems(sources: ProblemSources): readonly Problem[] {
   return [
     ...subscription,
     ...syncProblems,
-    ...getBackupProblems(sources.identity),
+    ...getBackupProblems(sources),
     ...getHealthProblems(health),
   ].sort((a, b) => Number(a.tone === 'caution') - Number(b.tone === 'caution'))
 }
@@ -80,8 +81,9 @@ function getSyncProblems(text: string): readonly Problem[] {
   ]
 }
 
-function getBackupProblems(identity: PhoneIdentity | null | undefined): readonly Problem[] {
+function getBackupProblems({ identity, subscription, isVaultSynced }: ProblemSources): readonly Problem[] {
   if (!identity || identity.isBackedUp) return []
+  if (!subscription && !isVaultSynced) return []
   return [
     {
       id: 'identity/backup',

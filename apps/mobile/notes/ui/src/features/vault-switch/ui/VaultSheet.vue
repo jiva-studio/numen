@@ -4,7 +4,8 @@
  * marked, the synced vaults that are not on the phone yet, "Settings" (emitted as
  * `open-settings`) and "New vault". Above them `VaultSheetHead` draws the `problems` slot and "Turn on sync", emitted
  * as `open-settings` too. What the sheet reads of the identity and the synced vaults is emitted as `sync-read` once each read is over: the
- * identity, undefined for none and null while it is not read, and why they could not be read, empty when they were. The vault the core opened from a choice is emitted as `opened`; a
+ * identity, undefined for none and null while it is not read, why they could not be read, empty when they were, and
+ * whether a vault of the phone is synced. The vault the core opened from a choice is emitted as `opened`; a
  * vault that does not open is emitted as `failure`. `busy` is true while a vault opens, when the vault on
  * the screen is no longer the one the core serves.
  * The usage of the allowance is read each time the sheet opens; once it is known, a square after the actions shows it
@@ -40,7 +41,7 @@ const emit = defineEmits<{
   failure: [failure: ActionFailure]
   busy: [isBusy: boolean]
   'open-settings': [section?: 'subscription']
-  'sync-read': [identity: PhoneIdentity | null | undefined, problem: string]
+  'sync-read': [identity: PhoneIdentity | null | undefined, problem: string, isVaultSynced: boolean]
 }>()
 
 defineSlots<{ problems?: () => unknown }>()
@@ -80,7 +81,9 @@ watch(isOpen, (open) => {
   if (open && !isLoading.value) onLoad()
 })
 watch(listing.isLoadingSync, (isReading) => {
-  if (!isReading) emit('sync-read', listing.phoneIdentity.value, listing.syncProblem.value)
+  if (isReading) return
+  const isVaultSynced = listing.synced.value.syncingIds.length > 0
+  emit('sync-read', listing.phoneIdentity.value, listing.syncProblem.value, isVaultSynced)
 })
 watch(switcher.isBusy, (isBusy) => emit('busy', isBusy))
 

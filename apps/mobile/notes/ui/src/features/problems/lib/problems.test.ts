@@ -5,11 +5,14 @@ import { getProblems, type ProblemSources } from './problems'
 
 const NOTHING: ProblemSources = {
   syncProblem: '',
+  isVaultSynced: false,
   identity: { accountFingerprint: '3F2A', deviceFingerprint: '1234', isBackedUp: true },
   subscription: undefined,
   isSubscriptionConfirmed: false,
   health: [],
 }
+
+const NOT_BACKED_UP = { accountFingerprint: '3F2A', deviceFingerprint: '1234', isBackedUp: false }
 
 const createSubscription = (state: Subscription['state']): Subscription => ({
   planId: 'plus-year',
@@ -42,12 +45,10 @@ describe('the problems of the phone', () => {
   })
 
   it('put what stops something before what does not', () => {
-    const identity = { accountFingerprint: '3F2A', deviceFingerprint: '1234', isBackedUp: false }
-
     expect(
       listIds({
         syncProblem: 'no network',
-        identity,
+        identity: NOT_BACKED_UP,
         subscription: createSubscription('expired'),
         health: [CONFLICTS, FULL],
       }),
@@ -70,6 +71,43 @@ describe('the problems of the phone', () => {
     const again = { ...FULL, id: 'org.example.other/storage-full' }
 
     expect(listIds({ health: [FULL, again] })).toStrictEqual([FULL.id])
+  })
+})
+
+describe('the missing backup of the identity', () => {
+  it.each(['active', 'cancelled', 'paymentFailed', 'onHold', 'expired'] as const)(
+    'is a problem with a subscription that is %s',
+    (state) => {
+      const subscription = createSubscription(state)
+
+      expect(listIds({ identity: NOT_BACKED_UP, subscription })).toContain('identity/backup')
+    },
+  )
+
+  it.each([
+    ['is not known', undefined],
+    ['is known to be none', null],
+  ])('is a problem with a synced vault when the subscription %s', (_when, subscription) => {
+    expect(listIds({ identity: NOT_BACKED_UP, subscription, isVaultSynced: true })).toStrictEqual([
+      'identity/backup',
+    ])
+  })
+
+  it.each([
+    ['is not known', undefined],
+    ['is known to be none', null],
+  ])('is no problem without a synced vault when the subscription %s', (_when, subscription) => {
+    expect(listIds({ identity: NOT_BACKED_UP, subscription })).toStrictEqual([])
+  })
+
+  it.each([
+    ['is backed up', NOTHING.identity],
+    ['is not known', undefined],
+    ['does not exist', null],
+  ])('is no problem when the identity %s', (_when, identity) => {
+    const subscription = createSubscription('active')
+
+    expect(listIds({ identity, subscription, isVaultSynced: true })).toStrictEqual([])
   })
 })
 
