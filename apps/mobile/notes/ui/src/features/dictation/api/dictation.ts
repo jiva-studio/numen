@@ -14,6 +14,8 @@ const MICROPHONE_DENIED = 'microphone-denied'
 export interface DictationFrame {
   readonly text: string
   readonly isFinal: boolean
+  /** The text heard after a final one, which the next frame replaces. */
+  readonly openText: string
 }
 
 /** The line Numen Compute reports about its reached limit, or nothing when it reports none. */
@@ -102,8 +104,8 @@ export function createDictationApi(
             return next.value.ok
               ? asValue(null)
               : asFailure(await getFailureLine(next.value.error, readLimitLine))
-          const { text, isFinal } = fromBinary(speech.DictateFrameSchema, next.value)
-          onFrame({ text, isFinal })
+          const { text, isFinal, openText } = fromBinary(speech.DictateFrameSchema, next.value)
+          onFrame({ text, isFinal, openText })
         }
       } catch (error) {
         return asFailure(formatError(error) || t('dictation.notStarted'))

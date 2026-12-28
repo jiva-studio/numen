@@ -31,14 +31,14 @@ type Live struct {
 	finish func(handle unsafe.Pointer, text *unsafe.Pointer) int32
 }
 
-// Push adds sound and returns the phrases that changed: the final ones in order, then the text that may still change.
+// Push adds sound and returns the phrase that changed, if any.
 func (l Live) Push(sound []float32) ([]speech.Phrase, error) {
 	return l.readPhrases(func(text *unsafe.Pointer) int32 {
 		return l.push(l.handle, unsafe.SliceData(sound), uintptr(len(sound)), text)
 	})
 }
 
-// Finish ends the sound and returns the last phrases.
+// Finish ends the sound and returns the last phrase, if any.
 func (l Live) Finish() ([]speech.Phrase, error) {
 	return l.readPhrases(func(text *unsafe.Pointer) int32 { return l.finish(l.handle, text) })
 }
@@ -55,21 +55,21 @@ func (l Live) readPhrases(call func(text *unsafe.Pointer) int32) ([]speech.Phras
 	return getPhrases(events), nil
 }
 
+// getPhrases joins the events of one push into one phrase: the words that became final and the text still open after
+// them, or the open text alone.
 func getPhrases(events []event) []speech.Phrase {
-	var phrases []speech.Phrase
-	var open *speech.Phrase
+	if len(events) == 0 {
+		return nil
+	}
+	var final, open []word
 	for _, one := range events {
-		if len(one.Final) > 0 {
-			phrases = append(phrases, speech.Phrase{Text: joinWords(one.Final), IsFinal: true})
-			open = nil
-			continue
-		}
-		open = &speech.Phrase{Text: joinWords(one.Open), IsFinal: false}
+		final = append(final, one.Final...)
+		open = one.Open
 	}
-	if open != nil {
-		phrases = append(phrases, *open)
+	if len(final) == 0 {
+		return []speech.Phrase{{Text: joinWords(open), IsFinal: false, OpenText: ""}}
 	}
-	return phrases
+	return []speech.Phrase{{Text: joinWords(final), IsFinal: true, OpenText: joinWords(open)}}
 }
 
 func joinWords(words []word) string {

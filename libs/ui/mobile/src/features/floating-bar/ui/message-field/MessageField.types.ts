@@ -18,3 +18,14 @@ export interface MessageFieldWords {
   readonly stopLabel: string
   readonly clearLabel: string
 }
+
+/** What the text of a message field is given. A wide text takes the whole width of the field. */
+export interface MessageTextProps {
+  readonly label: string
+  readonly placeholder: string
+  readonly isOpen: boolean
+  readonly isWide: boolean
+  readonly isReadonly: boolean
+  readonly isFinishing: boolean
+  readonly recognition?: DictationStatus['recognition'] | undefined
+}

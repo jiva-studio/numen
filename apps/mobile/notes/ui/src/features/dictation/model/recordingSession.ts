@@ -83,7 +83,7 @@ export function discardRecording(session: RecordingSession): void {
 export function applyRecordingFrame(session: RecordingSession, frame: DictationFrame) {
   const text = frame.text.trim()
   if (frame.isFinal) session.final.push(text)
-  session.interim = frame.isFinal ? '' : text
+  session.interim = frame.isFinal ? frame.openText.trim() : text
   return { draft: getDictationText(session), start: session.before.length }
 }
 

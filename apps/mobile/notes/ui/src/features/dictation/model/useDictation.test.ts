@@ -4,7 +4,7 @@ import { WIRE_ERROR_CODE } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { speech } from '@numen/plugin-sdk/contracts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, ref } from 'vue'
+import { effectScope, ref, watch } from 'vue'
 import { createMobileClients } from '@/shared/api/clients'
 import { createDictationApi } from '../api/dictation'
 import { useDictation } from './useDictation'
@@ -12,12 +12,12 @@ import { useDictation } from './useDictation'
 type CoreAnswers = Parameters<typeof createCoreTransport>[0]
 
 const SOURCE = 'audio-session'
-const frame = (text: string, isFinal = false) => ({
+const frame = (text: string, isFinal = false, openText = '') => ({
   frame: {
     case: 'data' as const,
     value: toBinary(
       speech.DictateFrameSchema,
-      create(speech.DictateFrameSchema, { text, isFinal }),
+      create(speech.DictateFrameSchema, { text, isFinal, openText }),
     ),
   },
 })
@@ -194,6 +194,24 @@ describe('dictating into the phone message', () => {
     expect(field.message.value).toBe('Buy tomatoes and seeds')
     expect(field.isFinishing.value).toBe(false)
     expect(field.error.value).toBeNull()
+  })
+
+  it('keeps the words after a sentence in the message when the sentence becomes final', async () => {
+    const field = createField({
+      connectionCalls: {
+        async *call() {
+          yield frame('tomatoes. Also')
+          yield frame('tomatoes.', true, 'Also')
+          await NEVER
+        },
+      },
+    })
+    const drafts: string[] = []
+    watch(field.message, (draft) => drafts.push(draft), { flush: 'sync' })
+
+    field.record('start')
+    await flushPromises()
+    expect(drafts).toEqual(['Buy tomatoes. Also'])
   })
 
   it('restores the typed text and cancels the stream when the dictation is cancelled', async () => {
