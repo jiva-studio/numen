@@ -12,7 +12,7 @@ import { asFailure, asValue } from '@numen/plugin-sdk'
 import { createMockBufferHost, createMockTabWindow } from '@numen/plugin-sdk/testing'
 import CardModelTab from './CardModelTab.vue'
 import { CARD_MODEL, createCardModelTabs } from '../../../card-files'
-import { WORDS as words } from '../../../words'
+import { t } from '../../../lib/t'
 import type { Cards, VaultTemplate, DeckProblem } from '../../../types'
 import type { CardModelTabState } from '../../../lib/tabs'
 
@@ -220,7 +220,7 @@ describe('a mark on a field', () => {
   it('is drawn nowhere above the editor, which is for what remains against neither', async () => {
     const { window } = await mountCardModel([twice])
 
-    expect(window.find(`[aria-label="${words.problems}"]`).exists()).toBe(false)
+    expect(window.find(`[aria-label="${t('file.problems')}"]`).exists()).toBe(false)
   })
 })
 

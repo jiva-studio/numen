@@ -4,7 +4,7 @@ import type { Conversation } from '../thread'
 import type { MessageFocus, Turn } from '../types'
 import { getChatOpening, type ChatOpening } from '../lib/chatTarget'
 import type { useChatCatalogue } from './useChatCatalogue'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 type Page = chathistory.MessagePage
 type Catalogue = ReturnType<typeof useChatCatalogue>
@@ -31,7 +31,9 @@ function readTurn(message: chathistory.SavedMessage): Turn {
   return {
     id: message.messageId,
     voice,
-    text: message.text || message.error || (failed ? WORDS.stopped : ''),
+    get text() {
+      return message.text || message.error || (failed ? t('chat.stopped') : '')
+    },
     state: failed ? 'failed' : 'settled',
     ...(message.error && message.text ? { aside: message.error } : {}),
   }
@@ -79,7 +81,12 @@ function watchCatalogue(
     if (conversation.isAnswerPending.value || state.isLoading.value) return
     if (state.focus.value || page.hasLater) return
     refresh().catch(() => {
-      state.error.value = { code: 'unavailable', message: WORDS.chatUnavailable }
+      state.error.value = {
+        code: 'unavailable',
+        get message() {
+          return t('chat.unavailable')
+        },
+      }
     })
   })
 }

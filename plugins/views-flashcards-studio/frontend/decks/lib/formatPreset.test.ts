@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { StopReason } from '../../lib/stop'
 import type { Budget, Preset, Settings } from './types'
-import { getGoalWords, getLeftWords, getStoppedWords, STOPPED } from './words'
+import { getGoalWords, getLeftWords, getStoppedWords } from './formatPreset'
+import { t } from '../../lib/t'
 import type { BudgetKeys } from './vault/types'
 
 const settings = (fields: Partial<Settings> = {}): Settings => ({
@@ -135,8 +136,8 @@ describe('why a preset or a deck is asking nothing', () => {
 
   it('is returned in one register: a clause in lower case, and never a sentence', () => {
     const response = [
-      STOPPED.nothing,
-      STOPPED.full,
+      t('decks.nothingDue'),
+      t('decks.limitReached'),
       getStoppedWords(StopReason.NO_CARDS, null, on),
       getStoppedWords(StopReason.NO_MINUTES, null, on),
     ]

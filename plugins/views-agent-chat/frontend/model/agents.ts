@@ -8,17 +8,9 @@ import type {
 } from '@numen/plugin-sdk'
 import { acp } from '@numen/plugin-sdk/contracts'
 import type { AgentModelOption } from '../message-composer'
+import { t } from '../lib/t'
 import { getField, getFieldKey, askOptions, MODELS, REASONING } from './rowFields'
 import { useReasoningLevels } from './reasoning'
-
-/**
- * The titles of the model of a row that names none: the agent chooses its own model, or, where the type
- * requires one, the person has to choose it.
- */
-interface UnnamedModelTitles {
-  readonly defaultModel: string
-  readonly chooseModel: string
-}
 
 /**
  * One agent: the first row of its connection, and the models it offers with that row's model first.
@@ -66,16 +58,16 @@ function createAgent(
   row: ConnectionRow,
   listed: readonly ConnectionRowOption[] | undefined,
   isFailed: boolean,
-  titles: UnnamedModelTitles,
 ): Agent {
   const field = getField(row, MODELS)
   const current = row.options[field?.key ?? ''] ?? ''
-  const unnamedTitle = field?.isRequired ? titles.chooseModel : titles.defaultModel
   const createOption = (modelId: string, modelTitle: string): AgentModelOption => ({
     agentId: row.connectionId,
     agentTitle: row.connectionName,
     modelId,
-    modelTitle: modelTitle || unnamedTitle,
+    get modelTitle() {
+      return modelTitle || t(field?.isRequired ? 'composer.chooseModel' : 'composer.defaultModel')
+    },
     isAvailable: !!modelId || !field?.isRequired,
   })
   const models = listRowModels(listed ?? [], current, createOption)
@@ -99,10 +91,7 @@ const listModelOptions = (connections: ConnectionHost, row: ConnectionRow) =>
  * whose models were listed before keeps them until its new answer comes, and keeps them where that
  * answer fails.
  */
-export function createAgentList(
-  connections: ConnectionHost,
-  titles: UnnamedModelTitles,
-): AgentList {
+export function createAgentList(connections: ConnectionHost): AgentList {
   const agents = shallowRef<readonly Agent[] | null>(null)
   const isReloadingRows = shallowRef(false)
   const lastChoice = shallowRef<ModelChoice | null>(null)
@@ -133,12 +122,7 @@ export function createAgentList(
     if (request !== latest) return
     const update = () => {
       agents.value = rows.map((row) =>
-        createAgent(
-          row,
-          listedModels.get(row.connectionId),
-          failedModels.has(row.connectionId),
-          titles,
-        ),
+        createAgent(row, listedModels.get(row.connectionId), failedModels.has(row.connectionId)),
       )
     }
     update()

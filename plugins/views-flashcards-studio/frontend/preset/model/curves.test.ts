@@ -15,7 +15,7 @@ import {
 } from '../../lib/presets'
 import { estimateCurve } from '../lib/sketch'
 import { getShapeKey } from '../lib/fields'
-import { WORDS as words } from '../lib/words'
+import { t } from '../../lib/t'
 import { getKnobPosition, isSameGrid } from '../lib/curveGrid'
 import { updateCurves as updateCurvesImpl } from './curves'
 import { applyCurveAnswer, createCurveState, type CurveState } from './curveState'
@@ -361,7 +361,7 @@ describe('an answer no caller is waiting for any more', () => {
     gate.fail(new Error('gone'))
     await picture
 
-    expect(response).toStrictEqual([words.noCurve])
+    expect(response).toStrictEqual([t('preset.noCurve')])
     expect(state.current.isWaiting.value).toBe(false)
   })
 })

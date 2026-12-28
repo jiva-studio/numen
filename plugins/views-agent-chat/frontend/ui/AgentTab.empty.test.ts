@@ -9,7 +9,7 @@ import AgentTab from './AgentTab.vue'
 import { useConversation } from '../thread'
 import { useAgentConversation } from '../model/useAgentConversation'
 import { createAgentConnections, failWith, say, type TaskScript } from '../fixtures'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 const NO_AGENT: TaskScript = { end: failWith('noConnection', 'no connection serves acp.task') }
 
@@ -19,7 +19,6 @@ const mountTab = (script: TaskScript = NO_AGENT) => {
   const state = useAgentConversation(
     useConversation({
       connections: host,
-      words: WORDS,
       conversation: 'conversation:empty',
       paint: (draw) => draw(),
     }),
@@ -56,7 +55,7 @@ describe('the agent tab with no agent set up', () => {
     const tab = mountTab()
     await ask(tab)
 
-    const button = tab.wrapper.findAll('button').find((one) => one.text() === WORDS.openSettings)!
+    const button = tab.wrapper.findAll('button').find((one) => one.text() === 'Open settings')!
     await button.trigger('click')
 
     expect(tab.getOpened()).toBe(1)

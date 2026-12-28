@@ -13,7 +13,7 @@ import { useTranscript, type TranscriptOptions } from '../model/transcript'
 import { useRecordingPlace } from '../model/useRecordingPlace'
 import { isNotePath, type ReaderTabState } from '@numen/plugin-sdk'
 import type { Recordings } from '../types'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -57,7 +57,7 @@ function onSeek(ms: number) {
         v-if="pageUrl"
         class="recording__page"
         :src="pageUrl"
-        :aria-label="words.page"
+        :aria-label="t('media.videoPlayer')"
         allow="fullscreen; picture-in-picture; encrypted-media"
         sandbox="allow-scripts allow-same-origin allow-popups allow-presentation"
       />
@@ -70,12 +70,12 @@ function onSeek(ms: number) {
         :at="now"
         :length="runs"
         :is-playing="isPlaying"
-        :label="words.player"
+        :label="t('media.recording')"
         @play="onPlay"
         @pause="onPause"
         @seek="onSeek"
       />
-      <p v-else class="recording__note">{{ words.unplayable }}</p>
+      <p v-else class="recording__note">{{ t('media.unplayable') }}</p>
     </template>
   </MediaLayout>
 </template>

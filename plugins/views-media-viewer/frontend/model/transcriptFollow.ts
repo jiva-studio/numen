@@ -1,6 +1,6 @@
 import { computed, ref, type Ref } from 'vue'
 import { findCueAt } from '../lib/cues'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 import type { Cue } from '../types'
 
 export interface TranscriptFollowOptions {
@@ -22,7 +22,7 @@ export function createTranscriptFollow(options: TranscriptFollowOptions) {
   const current = computed(() => findCueAt(spans.value, getPosition()))
   const note = computed(() => {
     if (times.value.length) return ''
-    return isWorking.value ? WORDS.transcribing : WORDS.silence
+    return isWorking.value ? t('media.transcribing') : t('media.noTranscript')
   })
 
   const isStartable = computed(

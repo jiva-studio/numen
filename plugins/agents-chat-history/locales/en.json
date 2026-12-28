@@ -1,0 +1,16 @@
+{
+  "retention.keepChats": "Keep chats",
+  "retention.allVaults": "All vaults on this device",
+  "retention.oneMonth": "1 month",
+  "retention.sixMonths": "6 months",
+  "retention.oneYear": "1 year",
+  "retention.forever": "Forever",
+  "retention.apply": "Apply",
+  "retention.cancel": "Cancel",
+  "retention.close": "Close",
+  "retention.retry": "Retry",
+  "retention.countIncomplete": "The count is incomplete. Make sure all vaults are available and try again.",
+  "retention.notLoaded": "Setting not loaded: {reason}",
+  "retention.notSaved": "Setting not saved: {reason}",
+  "retention.affectedChats": "{count, plural, one {# chat will be deleted across all vaults on this device.} other {# chats will be deleted across all vaults on this device.}}"
+}

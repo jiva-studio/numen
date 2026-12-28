@@ -9,7 +9,8 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import PresetTab from './PresetTab.vue'
 import { createPresetTab, renderPreset, type Knobs } from '../fixtures/presetTab'
-import { WORDS as words } from '../lib/words'
+import { t } from '../../lib/t'
+import { formatBacklogDays, formatBuys, formatGoalValue } from '../lib/formatPreset'
 
 const bothWays = (args: Knobs) => ({
   components: { PresetTab },
@@ -49,10 +50,10 @@ export default meta
 type Story = StoryObj<Knobs>
 
 const getImage = (canvas: HTMLElement): SVGSVGElement =>
-  within(canvas).getByRole('slider', { name: words.knob }) as unknown as SVGSVGElement
+  within(canvas).getByRole('slider', { name: t('preset.knob') }) as unknown as SVGSVGElement
 
 const getBubbleLine = (value: number): string =>
-  words.buys('minutes', {
+  formatBuys('minutes', {
     value,
     reviews: 0,
     minutes: 0,
@@ -80,9 +81,7 @@ export const TheKnobMovesToEitherEnd: Story = {
       await userEvent.keyboard(key)
       await waitFor(() => expect(picture).toHaveAttribute('aria-valuenow', String(value)))
 
-      await expect(
-        within(canvasElement).getByText(words.formatGoalValue('minutes', value)),
-      ).toBeVisible()
+      await expect(within(canvasElement).getByText(formatGoalValue('minutes', value))).toBeVisible()
       await expect(within(canvasElement).getByText(getBubbleLine(value))).toBeVisible()
     }
   },
@@ -97,10 +96,10 @@ export const TheBacklogIsDrawnWithTheAnswer: Story = {
   play: async ({ canvasElement }) => {
     const [answered, waiting] = getTabs(canvasElement)
     const canvas = within(answered!)
-    await expect(canvas.getByText(words.backlogY)).toBeVisible()
-    await expect(canvas.getByText(words.backlogX)).toBeVisible()
-    await expect(canvas.getByText(words.formatBacklogDays(1))).toBeVisible()
-    await expect(canvas.getByText(words.formatBacklogDays(7))).toBeVisible()
+    await expect(canvas.getByText(t('preset.cardsOverdue'))).toBeVisible()
+    await expect(canvas.getByText(t('preset.daysFromToday'))).toBeVisible()
+    await expect(canvas.getByText(formatBacklogDays(1))).toBeVisible()
+    await expect(canvas.getByText(formatBacklogDays(7))).toBeVisible()
 
     await expect(answered!.querySelectorAll('[data-backlog="picture"]')).toHaveLength(1)
     await expect(waiting!.querySelectorAll('[data-backlog="picture"]')).toHaveLength(0)
@@ -112,25 +111,25 @@ export const WaitingForAnAnswer: Story = {
   args: { isHonest: false, isWaiting: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    canvas.getByText(words.waiting)
-    await expect(canvas.queryByRole('slider', { name: words.knob })).toBeNull()
+    canvas.getByText(t('preset.waiting'))
+    await expect(canvas.queryByRole('slider', { name: t('preset.knob') })).toBeNull()
     await expect(getRooms(canvasElement).length).toBeGreaterThan(0)
-    await expect(canvas.getByRole('region', { name: words.settings })).toBeVisible()
+    await expect(canvas.getByRole('region', { name: t('preset.settings') })).toBeVisible()
   },
 }
 
 /** Settings that could not be written: the reason, the file read again, and the settings given up. */
 export const SettingsNotSaved: Story = {
   args: {
-    errorMessage: words.unwritten,
+    errorMessage: t('preset.unwritten'),
     hasUnsavedSettings: true,
     takeFile: fn(),
   },
   play: async ({ args, canvasElement }) => {
     const strip = within(canvasElement).getByRole('alert')
-    await expect(strip).toHaveTextContent(words.unwritten)
-    await expect(within(strip).getByRole('button', { name: words.reads })).toBeVisible()
-    await userEvent.click(within(strip).getByRole('button', { name: words.take }))
+    await expect(strip).toHaveTextContent(t('preset.unwritten'))
+    await expect(within(strip).getByRole('button', { name: t('preset.reload') })).toBeVisible()
+    await userEvent.click(within(strip).getByRole('button', { name: t('file.takeDisk') }))
     await expect(args.takeFile).toHaveBeenCalledOnce()
   },
 }
@@ -140,8 +139,8 @@ export const ChangedOnDisk: Story = {
   args: { hasExternalChange: true, hasUnsavedSettings: true, takeFile: fn() },
   play: async ({ args, canvasElement }) => {
     const strip = within(canvasElement).getByRole('status')
-    await expect(strip).toHaveTextContent(words.changed)
-    await userEvent.click(within(strip).getByRole('button', { name: words.take }))
+    await expect(strip).toHaveTextContent(t('preset.changed'))
+    await userEvent.click(within(strip).getByRole('button', { name: t('file.takeDisk') }))
     await expect(args.takeFile).toHaveBeenCalledOnce()
   },
 }

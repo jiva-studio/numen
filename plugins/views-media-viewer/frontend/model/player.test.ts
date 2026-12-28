@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMediaTypeProbe } from './player'
 import { createMediaPlayer } from './mediaPlayer'
 import type { MediaFactory } from './mediaFactory'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 const TALK = 'http://127.0.0.1:1/files/w/v/talk.mp3'
 const OTHER = 'http://127.0.0.1:1/files/w/v/other.mp3'
@@ -251,7 +251,7 @@ describe('a recording played', () => {
     await Promise.resolve()
 
     expect(plays.state.isPlaying.value).toBe(false)
-    expect(plays.state.error.value).toBe(WORDS.unreadable)
+    expect(plays.state.error.value).toBe(t('media.playFailed'))
   })
 
   it('says nothing of a play the window itself cut short', async () => {
@@ -447,7 +447,7 @@ describe('a recording the player could not read', () => {
 
     setError(2)
 
-    expect(plays.state.error.value).toBe(WORDS.unreached)
+    expect(plays.state.error.value).toBe(t('media.unreadable'))
   })
 
   it('says the recording could not be played where it named no code', () => {
@@ -456,7 +456,7 @@ describe('a recording the player could not read', () => {
 
     setError(9)
 
-    expect(plays.state.error.value).toBe(WORDS.unreadable)
+    expect(plays.state.error.value).toBe(t('media.playFailed'))
   })
 
   it('says nothing again once another recording takes the player', () => {
@@ -499,7 +499,7 @@ describe('the element a window plays through', () => {
 
     expect(plays.state.url.value).toBe('')
     expect(plays.state.isPlaying.value).toBe(false)
-    expect(plays.state.error.value).toBe(WORDS.unreadable)
+    expect(plays.state.error.value).toBe(t('media.playFailed'))
   })
 
   it('creates an inline video element by default', () => {
@@ -592,7 +592,7 @@ describe('a play the window refused', () => {
     await Promise.resolve()
     await Promise.resolve()
 
-    expect(plays.state.error.value).toBe(WORDS.unreadable)
+    expect(plays.state.error.value).toBe(t('media.playFailed'))
     expect(plays.state.isPlaying.value).toBe(false)
   })
 
@@ -605,7 +605,7 @@ describe('a play the window refused', () => {
     await Promise.resolve()
     await Promise.resolve()
 
-    expect(plays.state.error.value).toBe(WORDS.unreached)
+    expect(plays.state.error.value).toBe(t('media.unreadable'))
   })
 })
 
@@ -616,7 +616,7 @@ describe('an element that reports an error with no reason', () => {
 
     emit('error')
 
-    expect(plays.state.error.value).toBe(WORDS.unreadable)
+    expect(plays.state.error.value).toBe(t('media.playFailed'))
   })
 })
 

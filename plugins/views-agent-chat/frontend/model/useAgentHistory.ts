@@ -8,14 +8,19 @@ import type { AgentChoice } from './agents'
 import { createDeletionStop } from './createDeletionStop'
 import { useChatCatalogue } from './useChatCatalogue'
 import { useHistoryPage } from './useHistoryPage'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 type History = NonNullable<AgentTabDeps['history']>
 type Page = ReturnType<typeof useHistoryPage>
 type State = Page['state']
 
 function getHistoryError() {
-  return { code: 'unavailable', message: WORDS.chatUnavailable }
+  return {
+    code: 'unavailable',
+    get message() {
+      return t('chat.unavailable')
+    },
+  }
 }
 
 function canResume(page: Page) {

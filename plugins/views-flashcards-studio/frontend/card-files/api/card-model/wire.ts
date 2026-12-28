@@ -3,10 +3,10 @@
  */
 import { asFailure, asValue, type MessageWriter, type PathRename } from '@numen/plugin-sdk'
 import { generateId } from '../../../api/identity'
-import { ERRORS } from '../../../lib/wire/errors'
+import { getErrorWords } from '../../../lib/wire/errors'
 import type { NoteBaseline } from '../../../lib/buffer/types'
 import { getFailureCode } from '../../../lib/failures'
-import { WORDS as words } from '../../../words'
+import { t } from '../../../lib/t'
 import {
   areCardModelsEqual,
   createVaultTemplates,
@@ -26,12 +26,16 @@ export function createCardModelState() {
     if (error === null) return ''
     const currentAnswer = fileAnswers.get(path) ?? NOTHING
     if (currentAnswer.reading !== null) {
-      return currentAnswer.reading === 'notACardModel' ? words.notACardModel : words.notRead
+      return currentAnswer.reading === 'notACardModel'
+        ? t('cardModel.notACardModel')
+        : t('file.notRead')
     }
     if (currentAnswer.writing !== null) {
-      return currentAnswer.writing === 'notACardModel' ? words.notACardModel : words.notSaved
+      return currentAnswer.writing === 'notACardModel'
+        ? t('cardModel.notACardModel')
+        : t('file.notSaved')
     }
-    return words.unreachable
+    return t('file.unreachable')
   }
 
   const getProblems = (path: string): readonly DeckProblem[] =>
@@ -88,15 +92,25 @@ async function handleRenameField(
   if (!name || name === from) return
   const answer = await cards.renameField(target.path, { from, to: name }, options.currentAt || null)
   if (!answer.ok) {
-    if (answer.error !== 'changed') return options.say(ERRORS[answer.error], 'error')
-    options.say(words.notRenamed, 'error')
+    if (answer.error !== 'changed') return options.say(getErrorWords(answer.error), 'error')
+    options.say(t('cardModel.notRenamed'), 'error')
     return options.onChanged([target.path])
   }
   const renameSummary = answer.value
   if (renameSummary.cards > 0)
-    options.say(words.renamed(renameSummary.cards, renameSummary.decks.length))
+    options.say(
+      t('cardModel.renamed', {
+        cards: renameSummary.cards,
+        decks: renameSummary.decks.length,
+      }),
+    )
   if (renameSummary.notWritten.length > 0) {
-    options.say(words.notWritten(renameSummary.notWritten.map((one) => one.path)), 'error')
+    options.say(
+      t('cardModel.notWritten', {
+        paths: renameSummary.notWritten.map((one) => one.path).join(', '),
+      }),
+      'error',
+    )
   }
   options.onChanged([target.path])
 }

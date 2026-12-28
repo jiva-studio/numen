@@ -13,13 +13,13 @@ import {
 import {
   templateRows,
   NO_CARD_MODEL_PROBLEMS,
-  CARD_MODEL_NAME,
   CARD_MODEL_WORDS,
   type CardModelTemplate,
   type CardModelWords,
   type CardModelProblems,
 } from '../../../../lib/cards'
 import { sampleValues } from '../../../../lib/cards'
+import { t } from '../../../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
@@ -31,7 +31,6 @@ const props = withDefaults(
     words?: CardModelWords
   }>(),
   {
-    name: CARD_MODEL_NAME,
     wrong: () => NO_CARD_MODEL_PROBLEMS,
     words: () => CARD_MODEL_WORDS,
   },
@@ -93,7 +92,7 @@ const getWrongWithTemplate = (id: string): readonly string[] => props.wrong.at.g
   <div
     class="card card-model numen bg-surface text-ink font-sans text-base"
     role="group"
-    :aria-label="name"
+    :aria-label="name ?? t('cardModel.name')"
   >
     <Fields
       :fields="declaredFields"

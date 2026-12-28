@@ -10,7 +10,6 @@ import { acp, type chathistory } from '@numen/plugin-sdk/contracts'
 import { chathistorytest } from '@numen/plugin-sdk/contracts/testing'
 import { createAgentConnections, failWith, say, stopFor, type TaskScript } from '../fixtures'
 import { useConversation } from '../thread'
-import { WORDS } from '../words'
 import { useAgentHistory } from './useAgentHistory'
 
 const flushPromises = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -29,7 +28,6 @@ function openTab(api: chathistory.ChatHistoryApi, answer: Answer = answerInWords
   const tab = scope.run(() => {
     const conversation = useConversation({
       connections: agent.host,
-      words: WORDS,
       conversation: chatId,
       getPreferredRow: () => preferred,
       reserve: (question) => history.session.reserve(question),

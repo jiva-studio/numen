@@ -7,7 +7,6 @@ import { DECK_CONTEXT } from '../../../model/cards/context'
 import { useDrag } from '../../../model/cards/drag'
 import { Button } from '@numen/ui'
 import {
-  DECK_NAME,
   DECK_WORDS,
   HEAD,
   NO_DECK_PROBLEMS,
@@ -19,6 +18,7 @@ import {
 import { getGrid, isMoved, type Run } from '../../../../lib/cards'
 import { getFreeName, type InsertionPoint, type StepDirection } from '../../../../lib/cards'
 import type { CardModel } from '../../../../lib/cards'
+import { t } from '../../../../lib/t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = withDefaults(
@@ -30,7 +30,7 @@ const props = withDefaults(
     wrong?: DeckProblems
     words?: DeckWords
   }>(),
-  { sections: () => [], name: DECK_NAME, wrong: () => NO_DECK_PROBLEMS, words: () => DECK_WORDS },
+  { sections: () => [], wrong: () => NO_DECK_PROBLEMS, words: () => DECK_WORDS },
 )
 
 const emit = defineEmits<{
@@ -125,7 +125,7 @@ function onAddSection(): void {
   <div
     class="deck numen bg-surface text-ink font-sans text-base"
     role="group"
-    :aria-label="name"
+    :aria-label="name ?? t('deck.name')"
     @dragover="onDragOver(undefined, $event)"
     @drop="onDrop"
   >

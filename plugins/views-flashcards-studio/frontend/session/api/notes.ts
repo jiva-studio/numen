@@ -41,7 +41,9 @@ export const getDeckNeighborhood = async (
       label: one.label,
       hasPoints: one.isPointedAt,
       isAmbiguous: one.isAmbiguous,
-      error: formatErrorCodeMessage(one.error),
+      get error() {
+        return formatErrorCodeMessage(one.error)
+      },
     })),
     unread: answer.unread,
   }

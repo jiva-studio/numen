@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ERRORS,
   findErrorCode,
   formatErrorCodeMessage,
   getErrorWords,
@@ -32,8 +31,8 @@ describe('errors', () => {
 
   it('formats each schema code in the words of its plugin code', () => {
     expect(formatErrorCodeMessage(undefined)).toBe('')
-    expect(formatErrorCodeMessage(ProtoErrorCode.NOT_FOUND)).toBe(ERRORS.notFound)
-    expect(formatErrorCodeMessage(ProtoErrorCode.NOT_A_DECK)).toBe(ERRORS.notADeck)
+    expect(formatErrorCodeMessage(ProtoErrorCode.NOT_FOUND)).toBe(getErrorWords('notFound'))
+    expect(formatErrorCodeMessage(ProtoErrorCode.NOT_A_DECK)).toBe(getErrorWords('notADeck'))
     expect(formatErrorCodeMessage(ProtoErrorCode.CONFLICT)).toBe(
       'not saved: the note changed on disk',
     )

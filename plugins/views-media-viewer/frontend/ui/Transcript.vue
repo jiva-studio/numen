@@ -7,7 +7,7 @@ import { computed, ref, useTemplateRef } from 'vue'
 import { LoadingIndicator, Menu, measureRect, type MenuItem, type Position } from '@numen/ui'
 import { useTranscriptGutter } from '../model/useTranscriptGutter'
 import TranscriptText from './TranscriptText.vue'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import type { TranscriptState } from '../model/transcript'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -75,7 +75,7 @@ function onSave() {
       {{ error }}
     </p>
 
-    <LoadingIndicator v-if="isLoading" :label="words.loading" />
+    <LoadingIndicator v-if="isLoading" :label="t('media.loading')" />
 
     <div v-else-if="!hasText" class="transcript__silence">
       <p v-if="!isStartable" class="transcript__note">
@@ -90,7 +90,7 @@ function onSave() {
         :aria-expanded="items.length > 1 ? anchor !== null : undefined"
         @click="onTranscribe"
       >
-        {{ words.transcribe }}
+        {{ t('media.transcribe') }}
       </button>
       <Menu
         v-if="anchor"
@@ -98,7 +98,7 @@ function onSave() {
         :at="anchor.at"
         :asking="anchor.wide"
         :from="ask"
-        :name="words.transcribe"
+        :name="t('media.transcribe')"
         is-open
         trigger="keyboard"
         @choose="onChooseHandler"
@@ -111,7 +111,7 @@ function onSave() {
       class="transcript__text"
       :model-value="prose"
       :is-editable="isEditable"
-      :label="words.transcript"
+      :label="t('media.transcript')"
       :extensions="timed ? times.extension : []"
       @update:model-value="onUpdateModelValue"
       @save="onSave"

@@ -7,7 +7,6 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { chathistorytest } from '@numen/plugin-sdk/contracts/testing'
 import { createAgentConnections, say } from '../fixtures'
 import { useConversation } from '../thread'
-import { WORDS } from '../words'
 import { useAgentHistory } from './useAgentHistory'
 
 const soil = 'a0bc98ef-5049-4a38-8ce4-67c774afa801'
@@ -22,7 +21,6 @@ function openTab(api: chathistorytest.MemoryArchive, chatId: string) {
   const tab = scope.run(() => {
     const conversation = useConversation({
       connections: agent.host,
-      words: WORDS,
       conversation: chatId,
       reserve: (question) => history.session.reserve(question),
       paint: (draw) => draw(),

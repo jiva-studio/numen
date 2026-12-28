@@ -3,9 +3,9 @@
 import { onMounted } from 'vue'
 import { Button, ConfirmDialog, Select, reportFailure, runInBackground } from '@numen/ui'
 import type { RetentionClient } from '../api/retention'
-import { PERIOD_CHOICES } from '../lib/periods'
+import { listPeriodChoices } from '../lib/periods'
+import { t } from '../lib/t'
 import { useRetention } from '../model/useRetention'
-import { WORDS } from '../words'
 
 defineOptions({ inheritAttrs: false })
 
@@ -34,18 +34,18 @@ function onApply(): void {
 </script>
 
 <template>
-  <section class="settings-card" :aria-label="WORDS.keepChats">
+  <section class="settings-card" :aria-label="t('retention.keepChats')">
     <div class="retention__row">
       <div class="retention__label">
-        <span class="retention__name">{{ WORDS.keepChats }}</span>
-        <span class="retention__detail">{{ WORDS.allVaults }}</span>
+        <span class="retention__name">{{ t('retention.keepChats') }}</span>
+        <span class="retention__detail">{{ t('retention.allVaults') }}</span>
       </div>
       <Select
         :model-value="choice"
-        :choices="PERIOD_CHOICES"
-        :name="WORDS.keepChats"
-        :search-name="WORDS.keepChats"
-        :aria-label="WORDS.keepChats"
+        :choices="listPeriodChoices()"
+        :name="t('retention.keepChats')"
+        :search-name="t('retention.keepChats')"
+        :aria-label="t('retention.keepChats')"
         empty-text=""
         :is-disabled="!choice"
         @update:model-value="onChoose"
@@ -53,16 +53,16 @@ function onApply(): void {
     </div>
     <div v-if="problem" class="retention__problem">
       <p class="text-small text-alarm" role="alert">{{ problem }}</p>
-      <Button v-if="!choice" variant="outline" @click="onLoad">{{ WORDS.retry }}</Button>
+      <Button v-if="!choice" variant="outline" @click="onLoad">{{ t('retention.retry') }}</Button>
     </div>
     <ConfirmDialog
       v-if="preview"
-      :label="WORDS.keepChats"
-      :text="WORDS.affectedChats(preview.affectedCount)"
+      :label="t('retention.keepChats')"
+      :text="t('retention.affectedChats', { count: preview.affectedCount })"
       tone="danger"
-      :close-label="WORDS.close"
-      :cancel-text="WORDS.cancel"
-      :confirm-text="WORDS.apply"
+      :close-label="t('retention.close')"
+      :cancel-text="t('retention.cancel')"
+      :confirm-text="t('retention.apply')"
       @cancel="onCancel"
       @confirm="onApply"
     />

@@ -2,7 +2,7 @@ import { asFailure, asValue } from '@numen/plugin-sdk'
 import { describe, expect, it } from 'vitest'
 import { NO_BOUNDS, type Preset, type Settings } from '../../lib/presets'
 import { StopReason } from '../../lib/stop'
-import { ERRORS } from '../../lib/wire/errors'
+import { getErrorWords } from '../../lib/wire/errors'
 import type { ErrorCode } from '../../types'
 import {
   STEADY,
@@ -14,7 +14,7 @@ import {
   type PresetReadReply,
   type PresetWriteReply,
 } from '../fixtures/kind'
-import { WORDS as words } from '../lib/words'
+import { t } from '../../lib/t'
 
 const createPresetRead = (settings: Settings, title = 'Steady'): PresetReadReply => ({
   preset: {
@@ -49,7 +49,7 @@ describe('the tab a preset is drawn in', () => {
   it('is called by its file where no title is known, and by a word where no file is', async () => {
     const { kind } = await openPresetTab()
     expect(kind.getTitle('presets/Plan.md')).toBe('Plan.md')
-    expect(kind.getTitle('')).toBe(words.newPreset)
+    expect(kind.getTitle('')).toBe(t('preset.name'))
   })
 
   it('keeps the title it was read under where a later read names none', async () => {
@@ -260,7 +260,7 @@ describe('the preset of a note', () => {
 
     expect(await kind.findPreset(note('Animals.md', 'deck'))).toStrictEqual({
       ok: false,
-      text: words.noPreset,
+      text: t('preset.noPreset'),
       severity: 'warning',
     })
   })
@@ -271,7 +271,7 @@ describe('the preset of a note', () => {
 
     expect(await kind.findPreset(note('Animals.md', 'deck'))).toStrictEqual({
       ok: false,
-      text: ERRORS.notADeck,
+      text: getErrorWords('notADeck'),
       severity: 'error',
     })
   })
@@ -299,7 +299,7 @@ describe('the preset of a note', () => {
     })
 
     expect(openedTabs).toStrictEqual([])
-    expect(messages).toStrictEqual([[words.noPreset, 'warning']])
+    expect(messages).toStrictEqual([[t('preset.noPreset'), 'warning']])
   })
 })
 
@@ -381,7 +381,7 @@ describe('a vault that does not answer', () => {
     const { state } = await openPresetTab({}, curve, () => {
       throw new Error('the vault is gone')
     })
-    expect(state.status.errorMessage.value).toBe(words.unreachable)
+    expect(state.status.errorMessage.value).toBe(t('preset.unreachable'))
     expect(state.curves.isWaiting.value).toBe(false)
   })
 
@@ -394,7 +394,7 @@ describe('a vault that does not answer', () => {
     )
     state.actions.chooseGoal('retention')
     await flushPromises()
-    expect(state.status.errorMessage.value).toBe(words.noCurve)
+    expect(state.status.errorMessage.value).toBe(t('preset.noCurve'))
   })
 
   it('says so where the curve of a setting typed is not answered', async () => {
@@ -403,6 +403,6 @@ describe('a vault that does not answer', () => {
     )
     state.actions.updateSetting('newADay', 4)
     await flushPromises()
-    expect(state.status.errorMessage.value).toBe(words.noCurve)
+    expect(state.status.errorMessage.value).toBe(t('preset.noCurve'))
   })
 })

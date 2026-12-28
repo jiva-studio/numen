@@ -8,7 +8,7 @@
  */
 import { computed } from 'vue'
 import { getGoalFields } from '../../lib/fields'
-import { WORDS as words } from '../../lib/words'
+import { t } from '../../../lib/t'
 import PresetSettingControl from './PresetSettingControl.vue'
 import type { PresetTabState } from '../../model/types'
 
@@ -27,14 +27,14 @@ const fields = computed(() => getGoalFields(settings.value.goal, settings.value.
 </script>
 
 <template>
-  <section class="preset-settings" :aria-label="words.settings">
+  <section class="preset-settings" :aria-label="t('preset.settings')">
     <div v-for="field in fields" :key="field" class="preset-settings__row" :data-preset-row="field">
       <span class="preset-settings__label">
         <span :id="`preset-${field}`" class="preset-settings__name" data-preset="name">
-          {{ words.fieldName(field) }}
+          {{ t(`preset.fields.${field}.name`) }}
         </span>
         <span class="preset-settings__detail" data-preset="detail">
-          {{ words.fieldDetail(field) }}
+          {{ t(`preset.fields.${field}.detail`) }}
         </span>
       </span>
 

@@ -6,7 +6,7 @@ import { computed } from 'vue'
 import { type InsertionPoint, type Half } from '../../../lib/cards'
 import { CardModelEditor } from '../cards/card-model-editor'
 import FileStatePrompt from '../FileStatePrompt.vue'
-import { WORDS as words } from '../../../words'
+import { t } from '../../../lib/t'
 import type { CardModelTabState } from '../../../lib/tabs'
 
 // --- Props & Emits ---
@@ -70,12 +70,11 @@ function onWriteTemplate(id: string, half: Half, text: string) {
       :error-message="props.state.data.errorMessage.value"
       :is-gone="props.state.data.note.value.state === 'gone'"
       :has-unsaved-text="props.state.data.note.value.hasUnsavedText"
-      :words="words"
       @keep="onKeep"
       @take="onTake"
     />
 
-    <ul v-if="marks.whole.length" class="caution wrong" :aria-label="words.problems">
+    <ul v-if="marks.whole.length" class="caution wrong" :aria-label="t('file.problems')">
       <li v-for="(text, at) in marks.whole" :key="at">{{ text }}</li>
     </ul>
 
@@ -86,7 +85,7 @@ function onWriteTemplate(id: string, half: Half, text: string) {
         :fields="cardModel.fields"
         :templates="cardModel.templates"
         :wrong="marks"
-        :name="words.cardModel"
+        :name="t('cardModel.name')"
         @add-field="onAddField"
         @rename-field="onRenameField"
         @remove-field="onRemoveField"

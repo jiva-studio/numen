@@ -10,7 +10,8 @@ import { formatDayName as heatmapDayName } from '../lib/heatmap/dates'
 import type { Tally as HeatmapTally } from '../lib/heatmap/tally'
 import type { Words as HeatmapWords } from '../lib/heatmap/words'
 
-import { GRADE_LABELS } from '../../lib/review'
+import { computed } from 'vue'
+import { t } from '../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{
@@ -19,17 +20,17 @@ defineProps<{
 }>()
 
 /** The grid labels for a day, in this window's wording. */
-const words: HeatmapWords = {
+const words = computed<HeatmapWords>(() => ({
   names: heatmapDayName,
-  reviewed: 'answered',
-  nothing: 'Nothing answered',
-  toCome: 'to come',
-  again: GRADE_LABELS.again,
-  hard: GRADE_LABELS.hard,
-  good: GRADE_LABELS.good,
-  easy: GRADE_LABELS.easy,
-  recalled: 'of cards you are reviewing came back',
-}
+  reviewed: (count) => t('decks.dayAnswered', { count }),
+  nothing: t('decks.dayNothing'),
+  toCome: (count) => t('decks.dayToCome', { count }),
+  again: t('grade.again'),
+  hard: t('grade.hard'),
+  good: t('grade.good'),
+  easy: t('grade.easy'),
+  recalled: (share) => t('decks.dayRecalled', { share }),
+}))
 </script>
 
 <template>

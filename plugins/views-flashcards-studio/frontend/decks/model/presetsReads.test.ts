@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { StopReason } from '../../lib/stop'
 import { ErrorCode } from '../../lib/wire/notes'
-import { PRESET_UNREADABLE_MESSAGE, type PresetsClient } from '../api/presets'
+import { t } from '../../lib/t'
+import type { PresetsClient } from '../api/presets'
 import {
   buildPresetDue,
   buildSettings,
@@ -191,7 +192,7 @@ describe('what is wrong with a preset no deck answered for', () => {
       '2026-09-05',
     )
 
-    expect(one.presets.value[0]?.wrong).toBe(PRESET_UNREADABLE_MESSAGE)
+    expect(one.presets.value[0]?.wrong).toBe(t('decks.presetUnreadable'))
   })
 
   it('is nothing for a preset no deck names, whatever the other decks gave', async () => {

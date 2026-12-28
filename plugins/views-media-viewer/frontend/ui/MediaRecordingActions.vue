@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Mic, Pause, Play, RotateCcw, Square } from '@lucide/vue'
-import { RECORDER_WORDS as words } from '../words'
+import { t } from '../lib/t'
 import type { RecordingStatus, RecordAction } from '../model/useMediaRecording'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -26,11 +26,11 @@ function onAction(type: RecordAction) {
       v-if="props.status === 'idle'"
       type="button"
       class="media-recorder__btn media-recorder__btn--record"
-      :aria-label="words.start"
+      :aria-label="t('recorder.start')"
       @click="onAction('start')"
     >
       <Mic class="media-recorder__icon" />
-      <span>{{ words.startLabel }}</span>
+      <span>{{ t('recorder.startLabel') }}</span>
     </button>
 
     <template v-else-if="props.status === 'recording' || props.status === 'paused'">
@@ -38,32 +38,32 @@ function onAction(type: RecordAction) {
         v-if="props.isRecording"
         type="button"
         class="media-recorder__btn media-recorder__btn--pause"
-        :aria-label="words.pause"
+        :aria-label="t('recorder.pause')"
         @click="onAction('pause')"
       >
         <Pause class="media-recorder__icon" />
-        <span>{{ words.pauseLabel }}</span>
+        <span>{{ t('recorder.pauseLabel') }}</span>
       </button>
 
       <button
         v-else
         type="button"
         class="media-recorder__btn media-recorder__btn--resume"
-        :aria-label="words.resume"
+        :aria-label="t('recorder.resume')"
         @click="onAction('resume')"
       >
         <Play class="media-recorder__icon" />
-        <span>{{ words.resumeLabel }}</span>
+        <span>{{ t('recorder.resumeLabel') }}</span>
       </button>
 
       <button
         type="button"
         class="media-recorder__btn media-recorder__btn--stop"
-        :aria-label="words.stop"
+        :aria-label="t('recorder.stop')"
         @click="onAction('stop')"
       >
         <Square class="media-recorder__icon" />
-        <span>{{ words.stopLabel }}</span>
+        <span>{{ t('recorder.stopLabel') }}</span>
       </button>
     </template>
 
@@ -71,11 +71,11 @@ function onAction(type: RecordAction) {
       v-if="props.status === 'stopped'"
       type="button"
       class="media-recorder__btn media-recorder__btn--new"
-      :aria-label="words.reset"
+      :aria-label="t('recorder.reset')"
       @click="onAction('reset')"
     >
       <RotateCcw class="media-recorder__icon" />
-      <span>{{ words.resetLabel }}</span>
+      <span>{{ t('recorder.resetLabel') }}</span>
     </button>
   </div>
 </template>

@@ -1,6 +1,6 @@
 import { onScopeDispose, ref, shallowRef } from 'vue'
 import { chathistory } from '@numen/plugin-sdk/contracts'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 type Catalogue = Pick<chathistory.ChatHistoryApi, 'listChats' | 'watchChanges'>
 type Order = Pick<chathistory.ChatQuery, 'sort' | 'order'>
@@ -76,7 +76,12 @@ export function useChatCatalogue(history: Catalogue) {
     if (controller.signal.aborted) return
     watch(controller.signal).catch(() => {
       if (!controller.signal.aborted) {
-        error.value = { code: 'unavailable', message: WORDS.chatUnavailable }
+        error.value = {
+          code: 'unavailable',
+          get message() {
+            return t('chat.unavailable')
+          },
+        }
       }
     })
   }

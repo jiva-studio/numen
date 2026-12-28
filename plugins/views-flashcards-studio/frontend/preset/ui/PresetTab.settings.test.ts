@@ -11,7 +11,8 @@ import { mount } from '@vue/test-utils'
 import PresetTab from './PresetTab.vue'
 import { NO_BOUNDS } from '../../lib/presets'
 import { BOUNDS, mountPresetTab, rows, createTab } from '../fixtures'
-import { WORDS as words } from '../lib/words'
+import { t } from '../../lib/t'
+import { formatHundredths, formatReadError, formatWriteError } from '../lib/formatPreset'
 import type { PresetTabState } from '../model/types'
 import type { Field } from '../lib/field'
 import type { SettingValue } from '../lib/settings'
@@ -19,9 +20,9 @@ import type { SettingValue } from '../lib/settings'
 describe('the settings under the control', () => {
   it('draws a row for each, with what it is alongside it', () => {
     const { tab } = mountPresetTab()
-    expect(tab.text()).toContain(words.fieldName('minutesADay'))
-    expect(tab.text()).toContain(words.fieldDetail('minutesADay'))
-    expect(tab.text()).toContain(words.fieldName('load'))
+    expect(tab.text()).toContain(t('preset.fields.minutesADay.name'))
+    expect(tab.text()).toContain(t('preset.fields.minutesADay.detail'))
+    expect(tab.text()).toContain(t('preset.fields.load.name'))
     expect(tab.findAll('[data-preset-row]')).toHaveLength(6)
   })
 
@@ -30,9 +31,9 @@ describe('the settings under the control', () => {
   //   // budget is cards.
   it('offers the two things a budget is spent on', async () => {
     const { tab, recorded } = mountPresetTab({ goal: 'retention' }, { goal: 'retention' })
-    expect(tab.text()).toContain(words.fieldName('counts'))
+    expect(tab.text()).toContain(t('preset.fields.counts.name'))
 
-    const unit = tab.findAll('button').find((one) => one.text() === words.budgetUnitName('shows'))
+    const unit = tab.findAll('button').find((one) => one.text() === t('preset.budgetUnits.shows'))
     await unit?.trigger('click')
     expect(recorded).toStrictEqual(['type counts shows', 'flushPending'])
   })
@@ -42,7 +43,7 @@ describe('the settings under the control', () => {
   //   // track draws no figure, so the percentage is displayed beside it.
   it('moves the share of a day the debt occupies along a track, and reads it out', async () => {
     const { tab, recorded } = mountPresetTab({}, { backlog: 70 })
-    expect(tab.text()).toContain(words.fieldName('backlog'))
+    expect(tab.text()).toContain(t('preset.fields.backlog.name'))
     const row = tab.get('[data-preset-row="backlog"]')
 
     await tab.vm.$nextTick()
@@ -53,7 +54,7 @@ describe('the settings under the control', () => {
     expect(track.attributes('aria-valuemin')).toBe(`${BOUNDS.backlog.min}`)
     expect(track.attributes('aria-valuemax')).toBe(`${BOUNDS.backlog.max}`)
     expect(track.attributes('aria-labelledby')).toBe('preset-backlog')
-    expect(row.get('[data-preset="percent"]').text()).toBe(words.percent(70))
+    expect(row.get('[data-preset="percent"]').text()).toBe(formatHundredths(70))
 
     // The value is handed on as the handle moves, and the row is written once
     // the key is release.
@@ -66,13 +67,13 @@ describe('the settings under the control', () => {
   // reads is not drawn at all — the same rule a goal follows for its budgets.
   it('offers the two rules for the learned, and draws the value the chosen one reads', async () => {
     const byInterval = mountPresetTab({}, { learned: 'interval', interval: 21 })
-    expect(rows(byInterval.tab)).toContain(words.fieldName('learned'))
-    expect(rows(byInterval.tab)).toContain(words.fieldName('interval'))
-    expect(rows(byInterval.tab)).not.toContain(words.fieldName('retention'))
+    expect(rows(byInterval.tab)).toContain(t('preset.fields.learned.name'))
+    expect(rows(byInterval.tab)).toContain(t('preset.fields.interval.name'))
+    expect(rows(byInterval.tab)).not.toContain(t('preset.fields.retention.name'))
 
     const byRetention = mountPresetTab({}, { learned: 'retention' })
-    expect(rows(byRetention.tab)).toContain(words.fieldName('retention'))
-    expect(rows(byRetention.tab)).not.toContain(words.fieldName('interval'))
+    expect(rows(byRetention.tab)).toContain(t('preset.fields.retention.name'))
+    expect(rows(byRetention.tab)).not.toContain(t('preset.fields.interval.name'))
   })
 
   // Under a goal of retention the target is the knob's own value and the rule
@@ -82,14 +83,14 @@ describe('the settings under the control', () => {
       { goal: 'retention' },
       { goal: 'retention', learned: 'retention' },
     )
-    const named = rows(tab).filter((one) => one === words.fieldName('retention'))
+    const named = rows(tab).filter((one) => one === t('preset.fields.retention.name'))
     expect(named).toHaveLength(1)
   })
 
   it('opens the rules on the line that says which one is in force', async () => {
     const { tab } = mountPresetTab({}, { learned: 'interval' })
     const line = tab.get('[data-preset="choice"]')
-    expect(line.text()).toContain(words.ruleName('interval'))
+    expect(line.text()).toContain(t('preset.rules.interval'))
     expect(line.attributes('aria-haspopup')).toBe('menu')
     expect(document.body.querySelectorAll('[role="menuitemradio"]')).toHaveLength(0)
 
@@ -97,7 +98,7 @@ describe('the settings under the control', () => {
     const proposed = [...document.body.querySelectorAll('[role="menuitemradio"]')].map(
       (one) => one.textContent?.trim() ?? '',
     )
-    expect(proposed).toStrictEqual([words.ruleName('interval'), words.ruleName('retention')])
+    expect(proposed).toStrictEqual([t('preset.rules.interval'), t('preset.rules.retention')])
   })
 
   it('passes on the rule that was chosen, and is done with it at once', async () => {
@@ -105,7 +106,7 @@ describe('the settings under the control', () => {
     await tab.get('[data-preset="choice"]').trigger('click')
     const selected = [
       ...document.body.querySelectorAll<HTMLElement>('[role="menuitemradio"]'),
-    ].find((one) => one.textContent?.trim() === words.ruleName('retention'))
+    ].find((one) => one.textContent?.trim() === t('preset.rules.retention'))
     selected?.click()
     await tab.vm.$nextTick()
     expect(recorded).toStrictEqual(['type learned retention', 'flushPending'])
@@ -147,15 +148,15 @@ describe('what the tab says went wrong', () => {
   }
 
   it('offers reading the file again along with what it says', async () => {
-    const { tab, recorded } = mountWithError(words.notRead('notFound'))
+    const { tab, recorded } = mountWithError(formatReadError('notFound'))
     const alert = tab.get('[role="alert"]')
-    expect(alert.text()).toContain(words.notRead('notFound'))
+    expect(alert.text()).toContain(formatReadError('notFound'))
     await alert.get('button').trigger('click')
     expect(recorded).toStrictEqual(['reload'])
   })
 
   it('offers it for a failed write as well as a failed read', async () => {
-    const { tab, recorded } = mountWithError(words.notSaved('unreadable'))
+    const { tab, recorded } = mountWithError(formatWriteError('unreadable'))
     await tab.get('[role="alert"] button').trigger('click')
     expect(recorded).toStrictEqual(['reload'])
   })
@@ -178,7 +179,7 @@ describe('a file that changed under the tab', () => {
     }
     const tab = mount(PresetTab, { props: { state } })
     const response = tab.get('[role="status"].preset__answering')
-    expect(response.text()).toContain(words.changed)
+    expect(response.text()).toContain(t('preset.changed'))
     await response.get('button').trigger('click')
     expect(one.recorded).toStrictEqual(['reload'])
   })
@@ -189,14 +190,14 @@ describe('a file that changed under the tab', () => {
       ...one.state,
       status: {
         ...one.state.status,
-        errorMessage: ref(words.unwritten),
+        errorMessage: ref(t('preset.unwritten')),
         hasExternalChange: ref(true),
         hasUnsavedSettings: ref(true),
       },
     }
     const tab = mount(PresetTab, { props: { state } })
 
-    const offers = tab.findAll('button').filter((button) => button.text() === words.take)
+    const offers = tab.findAll('button').filter((button) => button.text() === t('file.takeDisk'))
 
     expect(offers).toHaveLength(1)
     await offers[0]?.trigger('click')
@@ -206,7 +207,7 @@ describe('a file that changed under the tab', () => {
   it('says nothing where the file is the one the tab read', () => {
     const { tab } = mountPresetTab()
     expect(tab.findAll('[role="status"].preset__answering')).toHaveLength(0)
-    expect(tab.text()).not.toContain(words.changed)
+    expect(tab.text()).not.toContain(t('preset.changed'))
   })
 })
 
