@@ -58,8 +58,8 @@ describe('why a preset schedules nothing, in words', () => {
   it('names the day a goal aimed at, where the settings carry one', () => {
     const datePreset = settings({ goal: 'date', byDate: '2026-08-31' })
 
-    expect(getStoppedWords(StopReason.PAST_DAY, datePreset, on)).toMatch(
-      /^target date August.*passed$/,
+    expect(getStoppedWords(StopReason.PAST_DAY, datePreset, on)).toBe(
+      'target date 31 August passed',
     )
     // A preset counted without settings still reports what stopped it.
     expect(getStoppedWords(StopReason.PAST_DAY, null, on)).toBe('target date passed')

@@ -8,6 +8,7 @@ export {
   createDevicesState,
   readSeenAt,
   writeSeenAt,
+  writeDismissedDevice,
   type DevicesState,
 } from './model/devicesState'
 export { createKnownIdentity, readIdentity, type KnownIdentity } from './model/knownIdentity'

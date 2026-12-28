@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { createCoreTransport } from '@numen/core-client/testing'
+import { setPluginLocales } from '@numen/plugin-host'
+import { createTranslator, getLanguage, setLanguage } from '@numen/ui'
 import { createPluginHealthApi } from '../api/health'
 import { usePluginHealth } from './usePluginHealth'
 
@@ -15,13 +17,27 @@ const LIMIT = {
   text: 'Monthly limit reached until 1 January 2027',
 }
 
-function createHealthCore() {
+const setComputeTexts = () =>
+  setPluginLocales(
+    [
+      {
+        id: LIMIT.pluginId,
+        locales: {
+          en: '{"health.limit": "{count} hours are used"}',
+          ru: '{"health.limit": "Использовано часов: {count}"}',
+        },
+      },
+    ],
+    { createTranslator, getLanguage },
+  )
+
+function createHealthCore(item: typeof LIMIT & { params?: Record<string, string> } = LIMIT) {
   const streams: AbortSignal[] = []
   const transport = createCoreTransport({
     pluginHealth: {
       watchHealth: async function* (_request, context) {
         streams.push(context.signal)
-        yield { items: [LIMIT] }
+        yield { items: [item] }
         await new Promise((resolve) => context.signal.addEventListener('abort', resolve))
       },
     },
@@ -31,6 +47,8 @@ function createHealthCore() {
 
 afterEach(() => {
   vi.useRealTimers()
+  setLanguage('en')
+  setPluginLocales([], { createTranslator, getLanguage })
 })
 
 describe('the health items of the plugins', () => {
@@ -52,6 +70,21 @@ describe('the health items of the plugins', () => {
     home.stop()
     await flushPromises()
     expect(core.streams.map((signal) => signal.aborted)).toStrictEqual([true])
+  })
+
+  it('change with the language when the plugin reports a key', async () => {
+    setComputeTexts()
+    const core = createHealthCore({ ...LIMIT, text: 'health.limit', params: { count: '3' } })
+    const scope = effectScope()
+    const health = scope.run(() => usePluginHealth(core.api))
+    const listTexts = () => health?.lines.value.map((line) => line.text)
+    await flushPromises()
+    expect(listTexts()).toStrictEqual(['3 hours are used'])
+
+    setLanguage('ru')
+
+    expect(listTexts()).toStrictEqual(['Использовано часов: 3'])
+    scope.stop()
   })
 
   it('are followed again after the core ends the stream', async () => {

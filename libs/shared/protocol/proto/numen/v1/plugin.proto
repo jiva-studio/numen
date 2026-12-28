@@ -305,6 +305,10 @@ message PluginProcess {
   repeated PluginLeaseHolder holders = 11;
   // Lines of text the plugin reports about its process, in the order it gave them.
   repeated ProcessDetail details = 12;
+
+  // The values of the parameters of health_text, where it is a key of the locale
+  // files of the plugin.
+  map<string, string> params = 13;
 }
 
 // ProcessDetail is one line a plugin reports about its process: a label and its value, both
@@ -321,6 +325,10 @@ message PluginLeaseHolder {
   string requester = 1;
 
   string reason = 2;
+
+  // The values of the parameters of reason, where it is a key of the locale files
+  // of the plugin that runs.
+  map<string, string> params = 3;
 }
 
 // PluginEventService hands a running plugin an event its manifest's activationEvents subscribe to.

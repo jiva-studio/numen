@@ -94,9 +94,6 @@ export function createPlexKind(host: PlexHost, createView: () => PlexView, compo
   const kind: TabKindRegistration<PlexTabState> = {
     kind: PLEX,
     component,
-    get title() {
-      return t('plex.title')
-    },
     icon: Waypoints,
     isTool: true,
     placement: { pane: 'main', order: 0 },

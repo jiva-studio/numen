@@ -230,6 +230,7 @@ func describeTasks(list []work.Task) []*v1.Task {
 			CompletedCount: item.Count,
 			TotalCount:     item.Total,
 			FailureReason:  item.Error,
+			Params:         item.Params,
 			IsUserStarted:  item.IsUserStarted,
 			Unit:           convertUnit(item.Unit),
 			PluginId:       item.PluginID,

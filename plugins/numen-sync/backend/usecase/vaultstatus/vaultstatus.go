@@ -20,9 +20,9 @@ type Contact interface {
 	GetFailure() error
 }
 
-// Errors tells the first error that stops the sync of this device, empty when there is none.
+// Errors tells the first error that stops the sync of this device, with the params of its text, empty when there is none.
 type Errors interface {
-	GetError() string
+	GetError() (text string, params map[string]string)
 }
 
 // SubscriptionChanges counts the hinted subscription, usage and catalog changes.
@@ -54,7 +54,7 @@ func NewGetStatus(deps Deps) *GetStatus { return &GetStatus{deps: deps} }
 func (u *GetStatus) Execute(ctx context.Context) (syncphase.Device, error) {
 	_, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if errors.Is(err, session.ErrNoIdentity) {
-		return syncphase.Device{HasIdentity: false, IsChosen: false, IsReachable: false, StopReason: "", SubscriptionChanges: 0, CatalogChanges: 0}, nil
+		return syncphase.Device{HasIdentity: false, IsChosen: false, IsReachable: false, StopReason: "", Params: nil, SubscriptionChanges: 0, CatalogChanges: 0}, nil
 	}
 	if err != nil {
 		return syncphase.Device{}, err
@@ -64,12 +64,13 @@ func (u *GetStatus) Execute(ctx context.Context) (syncphase.Device, error) {
 		return syncphase.Device{}, err
 	}
 	reachable := isChosen && (u.deps.Contact == nil || !errors.Is(u.deps.Contact.GetFailure(), session.ErrUnreachable))
-	text := ""
+	var text string
+	var params map[string]string
 	if isChosen && u.deps.Errors != nil {
-		text = u.deps.Errors.GetError()
+		text, params = u.deps.Errors.GetError()
 	}
 	status := syncphase.Device{
-		HasIdentity: true, IsChosen: isChosen, IsReachable: reachable, StopReason: text,
+		HasIdentity: true, IsChosen: isChosen, IsReachable: reachable, StopReason: text, Params: params,
 		SubscriptionChanges: 0, CatalogChanges: 0,
 	}
 	if u.deps.Subscription != nil {

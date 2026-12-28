@@ -1,11 +1,10 @@
 package report
 
 import (
+	"strconv"
 	"strings"
 	"testing"
-	"unicode/utf8"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/healthkeytest"
@@ -25,14 +24,14 @@ func TestEveryHealthKeyOfAVaultIsValid(t *testing.T) {
 	}
 }
 
-func TestSettle_WarnsOfAPendingRotationOfALongFolderNameInATextTheItemHasRoomFor(t *testing.T) {
+func TestSettle_WarnsOfAPendingRotationWithTheWholeFolderName(t *testing.T) {
 	warnings := syncvaulttest.NewHealth()
 	folder := "Recipes " + strings.Repeat("of the garden ", 14)
 
 	err := NewReporter(warnings, nil, "").Settle(t.Context(), "recipes", share.RotationPendingError{Folders: []string{folder}})
 
-	text := warnings.Reported[healthkey.Create(share.RotationPendingKey, "recipes")].Text
-	if count := utf8.RuneCountInString(text); err != nil || count != health.MaxTextLength || !strings.Contains(text, "Recipes of the garden") {
-		t.Errorf("err = %v, text %q of %d characters, want %d with the start of the folder", err, text, count, health.MaxTextLength)
+	item := warnings.Reported[healthkey.Create(share.RotationPendingKey, "recipes")]
+	if err != nil || item.Text != "health.shareKeyPending" || item.Params["folders"] != strconv.Quote(folder) {
+		t.Errorf("err = %v, item = %+v, want the whole name of the folder", err, item)
 	}
 }

@@ -10,6 +10,7 @@
 import { computed, shallowRef } from 'vue'
 import { ActionSheet, SegmentedControl, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
+import { formatPlanSize } from '@/entities/subscription'
 import {
   PurchaseNoticeCard,
   useOfferRefresh,
@@ -78,7 +79,7 @@ function isCurrent(plan: OfferedPlan): boolean {
         v-for="plan in shown"
         :key="plan.id"
         :title="plan.name"
-        :detail="isCurrent(plan) ? t('settings.subscription.currentPlan') : t('settings.subscription.planDetail', { multiple: plan.usageMultiple, size: plan.size })"
+        :detail="isCurrent(plan) ? t('settings.subscription.currentPlan') : t('settings.subscription.planDetail', { multiple: plan.usageMultiple, size: formatPlanSize(plan.quotaBytes) })"
         :value="plan.price"
         :value-detail="plan.isYearly ? t('settings.subscription.perYear') : t('settings.subscription.perMonth')"
         :is-static="isCurrent(plan)"

@@ -2,6 +2,7 @@ package service
 
 import (
 	"errors"
+	"maps"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
@@ -27,8 +28,8 @@ func TestTheHandlerOfCreateTextWritesTheTextLayerOfTheFile(t *testing.T) {
 	result, err := commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: "books/tiny.pdf"})
 	wait()
 
-	if err != nil || result.Message != "Extracting the text layer of tiny.pdf" || result.OpenedPath != "" {
-		t.Errorf("the handler answered %+v (%v), want the message that the text layer is extracted", result, err)
+	if err != nil || result.Message != "command.extractText" || !maps.Equal(result.Params, map[string]string{"file": "tiny.pdf"}) || result.OpenedPath != "" {
+		t.Errorf("the handler answered %+v (%v), want the key command.extractText with the name of the file", result, err)
 	}
 	if puts := space.Texts.ListPuts(); len(puts) != 1 || puts[0].Path != "books/tiny.pdf" {
 		t.Errorf("the versions are %+v, want the text layer of books/tiny.pdf", puts)

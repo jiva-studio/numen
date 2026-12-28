@@ -18,7 +18,7 @@ import (
 
 const (
 	oldBoxesKey  = "share-reader-keys"
-	oldBoxesText = "Could not check the current keys of the readers of a shared folder"
+	oldBoxesText = "health.readerKeysUnchecked"
 )
 
 // Rotation makes the entry that starts the next epoch of a share.

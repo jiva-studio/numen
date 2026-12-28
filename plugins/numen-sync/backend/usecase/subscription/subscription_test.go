@@ -226,7 +226,7 @@ func TestWarn_OffersToEnableNumenAccountWithTheWarning(t *testing.T) {
 			t.Fatalf("%v: items = %+v, want the warning", phase, reports.items)
 		}
 		action := reports.items[0].Action
-		if action == nil || action.Command != "app:plugin.enable" || action.Values["plugin"] != "md.numen.account" || action.Title != "Enable Numen Account" {
+		if action == nil || action.Command != "app:plugin.enable" || action.Values["plugin"] != "md.numen.account" || action.Title != domain.EnableAccountTitle {
 			t.Errorf("%v: action = %+v, want the one that enables Numen Account", phase, action)
 		}
 	}
@@ -246,7 +246,7 @@ func TestWarn_NamesTheEndOfTheWritesInAWarningOfTheGrace(t *testing.T) {
 		t.Fatalf("items = %+v, want the warning", reports.items)
 	}
 	item := reports.items[0]
-	if item.Severity != health.Warning || item.Text != "Subscription ended: changes are sent until 27 Nov 2026" {
+	if item.Severity != health.Warning || item.Text != "health.subscriptionGrace" || item.Params["until"] != "1795780800000" {
 		t.Errorf("item = %+v, want a warning with the day the writes end", item)
 	}
 }

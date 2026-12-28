@@ -4,7 +4,7 @@
  */
 import { defineComponent, h } from 'vue'
 import { definePlugin, type HostServices, type PluginContext } from '@numen/plugin-sdk'
-import { getNow } from '@numen/ui'
+import { getLanguage, getNow } from '@numen/ui'
 import { createStatsApi } from './api/stats'
 import {
   createIndexStats,
@@ -63,7 +63,7 @@ export function createStatusView(model: IndexStats) {
       h(StatsIndicator, {
         stats: model.stats.value,
         phase: model.phase.value,
-        locale: undefined,
+        locale: getLanguage(),
         onOpen: model.open,
         onClose: model.close,
       }),

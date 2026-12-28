@@ -50,7 +50,8 @@ type Turn interface {
 // Task is one piece of the plugin's work as displayed to the user. ID is
 // chosen by the plugin. CompletedCount and TotalCount are counted in Unit, and
 // both zero means there is nothing to count. A task with a FailureReason stays
-// listed until it is finished.
+// listed until it is finished. Title and FailureReason are sentences or keys of
+// the locale files of the plugin, and Params holds the values of their parameters.
 type Task struct {
 	ID             string
 	Title          string
@@ -59,6 +60,7 @@ type Task struct {
 	TotalCount     int64
 	Unit           Unit
 	FailureReason  string
+	Params         map[string]string
 	IsUserStarted  bool
 }
 
@@ -140,6 +142,7 @@ func (c *QueueClient) ReportTask(ctx context.Context, task Task) error {
 		TotalCount:     task.TotalCount,
 		Unit:           writeUnit(task.Unit),
 		FailureReason:  task.FailureReason,
+		Params:         task.Params,
 		IsUserStarted:  task.IsUserStarted,
 	}}))
 	return err

@@ -13,7 +13,12 @@ interface DevicesCalls {
   readonly link: LinkApi
 }
 
-export function createDeviceStore(api: DevicesCalls, notify: MessageWriter) {
+/** `notifyRemoval` holds the report of a failed removal, apart from the message of the reads. */
+export function createDeviceStore(
+  api: DevicesCalls,
+  notify: MessageWriter,
+  notifyRemoval: MessageWriter,
+) {
   const list = shallowRef<readonly DeviceInfo[]>([])
   const remote = createRemoteCalls<IdentityFailure>(
     {
@@ -25,11 +30,27 @@ export function createDeviceStore(api: DevicesCalls, notify: MessageWriter) {
     notify,
   )
 
+  let reported = ''
+  const reportRemoval = (devices: readonly DeviceInfo[]): void => {
+    const failed = devices.filter((device) => device.removal === 'failed')
+    const key = failed.map((device) => `${device.fingerprint} ${device.removalDetail}`).join('\n')
+    if (key === reported) return
+    reported = key
+    const last = failed.at(-1)
+    if (last === undefined) return notifyRemoval('')
+    const reason = last.removalDetail
+    const text =
+      reason === '' ? t('devices.removalFailed') : t('devices.removalFailedReason', { reason })
+    notifyRemoval(text, 'error')
+  }
+
   const load = async (): Promise<void> => {
     await remote.load(
       () => api.devices.listDevices(),
       (answer) => {
-        if (answer.ok) list.value = answer.value
+        if (!answer.ok) return
+        list.value = answer.value
+        reportRemoval(answer.value)
       },
     )
   }

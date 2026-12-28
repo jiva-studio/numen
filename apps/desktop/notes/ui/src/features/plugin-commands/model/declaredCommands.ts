@@ -244,9 +244,10 @@ export function useDeclaredCommands(deps: DeclaredCommandsDeps) {
             toDeclaredRun(one, invocation),
             state.whenContext.whenReader,
           )
-          if (!outcome.ok) return on.writeMessage(outcome.error, 'error')
+          const context = { source: { pluginId: one.pluginId, params: outcome.params } }
+          if (!outcome.ok) return on.writeMessage(outcome.error, 'error', context)
           const { message, openedPath } = outcome.value
-          if (message) on.writeMessage(message, 'info')
+          if (message) on.writeMessage(message, 'info', context)
           if (!openedPath) return
           on.notes.openFile(openedPath, '', 'current')
           return openedPath

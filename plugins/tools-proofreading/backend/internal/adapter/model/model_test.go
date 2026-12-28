@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
+	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/usecase/proofread"
 )
 
 func TestAskSendsTheInstructionAndThePromptAtTheInteractivePriority(t *testing.T) {
@@ -42,8 +43,8 @@ func failWith(err error) Completer {
 func TestAskWithNoConnectionIsOffAndPointsToTheConnectionsPage(t *testing.T) {
 	_, err := NewAsk(failWith(connection.ErrNoConnection))(t.Context(), "be careful", "the prompt")
 
-	if !errors.Is(err, ErrNoConnection) || !strings.Contains(err.Error(), "Connections page") {
-		t.Fatalf("got %v, want %v", err, ErrNoConnection)
+	if !errors.Is(err, proofread.ErrNoConnection) || !strings.Contains(err.Error(), "Connections page") {
+		t.Fatalf("got %v, want %v", err, proofread.ErrNoConnection)
 	}
 }
 

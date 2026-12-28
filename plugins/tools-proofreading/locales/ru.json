@@ -1,4 +1,10 @@
 {
+  "task.proofread": "Вычитка {file}",
+  "command.proofread": "Вычитано строк в {path}: {lines}, исправлено: {corrected}",
+  "command.proofreadInPart": "Вычитано строк в {path}: {lines}, исправлено: {corrected}; порций без ответа модели: {batches}",
+  "error.noConnection": "Вычитка отключена: добавьте подключение на странице «Подключения», затем выберите его в настройках вычитки",
+  "error.noText": "{path}: в файле нет текста для вычитки",
+  "error.unsupportedKind": "{version}: плагин не вычитывает текст вида {kind}",
   "manifest.description": "Исправляет расшифровки и распознанный текст с помощью языковой модели",
   "manifest.commands.proofreading.create.title": "Вычитать текст",
   "manifest.handlers.app:file.createText.title": "Вычитать текст",

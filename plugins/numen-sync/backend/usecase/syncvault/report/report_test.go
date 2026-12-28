@@ -19,12 +19,12 @@ func TestReport_CountsTheConflictsAndClearsTheirWarningAfterAPassWithoutOne(t *t
 	reporter := NewReporter(warnings, nil, "")
 	key := healthkey.Create(keyConflicts, string(recipes))
 
-	for count, want := range map[int]string{1: "1 file changed on two computers", 2: "2 files changed on two computers"} {
+	for count, want := range map[int]string{1: "1", 2: "2"} {
 		if err := reporter.Report(t.Context(), recipes, ports.PassFindings{Conflicts: count}); err != nil {
 			t.Fatal(err)
 		}
-		if item := warnings.Reported[key]; item.Text != want || item.Severity != health.Warning {
-			t.Errorf("item of %d conflicts = %+v, want the warning %q", count, item, want)
+		if item := warnings.Reported[key]; item.Text != TextConflicts || item.Params["count"] != want || item.Severity != health.Warning {
+			t.Errorf("item of %d conflicts = %+v, want the warning with their number", count, item)
 		}
 	}
 	if err := reporter.Report(t.Context(), recipes, ports.PassFindings{}); err != nil {
@@ -45,16 +45,16 @@ func TestReport_ChangesTheWarningOfClashingNamesOnlyAfterAPassThatLookedForThem(
 		findings ports.PassFindings
 		want     string
 	}{
-		{"one clash", ports.PassFindings{Clashes: 1, IsClashKnown: true}, "1 file is not synced: its name matches another name"},
-		{"a pass that did not look", ports.PassFindings{}, "1 file is not synced: its name matches another name"},
-		{"two clashes", ports.PassFindings{Clashes: 2, IsClashKnown: true}, "2 files are not synced: their names match other names"},
+		{"one clash", ports.PassFindings{Clashes: 1, IsClashKnown: true}, "1"},
+		{"a pass that did not look", ports.PassFindings{}, "1"},
+		{"two clashes", ports.PassFindings{Clashes: 2, IsClashKnown: true}, "2"},
 		{"no clash", ports.PassFindings{IsClashKnown: true}, ""},
 	} {
 		if err := reporter.Report(t.Context(), recipes, step.findings); err != nil {
 			t.Fatal(err)
 		}
-		if got := warnings.Reported[key].Text; got != step.want {
-			t.Errorf("%s: text = %q, want %q", step.name, got, step.want)
+		if got := warnings.Reported[key].Params["count"]; got != step.want {
+			t.Errorf("%s: count = %q, want %q", step.name, got, step.want)
 		}
 	}
 }
@@ -72,7 +72,7 @@ func TestReport_ClearsTheErrorOfAFullStorageOnlyForItsOwnVault(t *testing.T) {
 	}
 
 	item := warnings.Reported[key]
-	if item.Text != "Cloud storage is full: changes stay on this device" || item.Severity != health.Error {
+	if item.Text != "health.storageFull" || item.Severity != health.Error {
 		t.Errorf("item = %+v, want the error of the full storage after a pass over another vault", item)
 	}
 	if err := reporter.Report(t.Context(), recipes, ports.PassFindings{}); err != nil {

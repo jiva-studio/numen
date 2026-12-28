@@ -20,6 +20,7 @@ const HEALTH: readonly PluginHealthItem[] = [
     severity: 'error',
     text: 'The engine exited while starting: the model file pp-ocrv6-tiny.onnx is missing.',
     detail: 'open models/pp-ocrv6-tiny.onnx: no such file or directory',
+    params: {},
   },
 ]
 

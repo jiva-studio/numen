@@ -5,7 +5,7 @@ package report
 import (
 	"context"
 	"errors"
-	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -28,8 +28,12 @@ const (
 	keyRejected               = "storage-rejected"
 	keyOtherIdentity          = "other-identity"
 
-	textOtherIdentity = "This vault was synced with another identity, so it is synced again with the current one."
-	textReadOnly      = "the account is read-only"
+	// TextConflicts is the key of the warning of files changed on two computers.
+	TextConflicts = "health.conflicts"
+	// TextCaseClash is the key of the warning of files whose names match other names.
+	TextCaseClash = "health.caseClash"
+	// TextRejected is the key of the warning of files whose body the storage rejected.
+	TextRejected = "health.rejected"
 )
 
 // SubscriptionReader reads the subscription of the account from the server.
@@ -52,17 +56,13 @@ func NewReporter(health ports.Health, subscription SubscriptionReader, accountPl
 
 func getKey(key string, id hostdomain.VaultID) string { return healthkey.Create(key, string(id)) }
 
-func (r *Reporter) raise(ctx context.Context, key, text string) error {
-	return r.raiseAt(ctx, key, text, health.Warning)
-}
-
-func (r *Reporter) raiseAt(ctx context.Context, key, text string, severity health.Severity) error {
-	return r.health.Report(ctx, health.Item{Key: key, Severity: severity, Text: text, Detail: "", Action: nil})
+func (r *Reporter) raise(ctx context.Context, key, text string, params map[string]string) error {
+	return r.health.Report(ctx, health.Item{Key: key, Severity: health.Warning, Text: text, Detail: "", Params: params, Action: nil})
 }
 
 // RaiseOtherIdentity warns that the vault was synced with another identity and is synced again with this one.
 func (r *Reporter) RaiseOtherIdentity(ctx context.Context, id hostdomain.VaultID) error {
-	return r.raise(ctx, getKey(keyOtherIdentity, id), textOtherIdentity)
+	return r.raise(ctx, getKey(keyOtherIdentity, id), "health.otherIdentity", nil)
 }
 
 // Settle turns an error of the server that the person can act on into its warning and returns nil, or
@@ -77,15 +77,18 @@ func (r *Reporter) Settle(ctx context.Context, id hostdomain.VaultID, err error)
 		if err := r.health.Clear(ctx, getKey(keyStorageFull, id)); err != nil {
 			return err
 		}
-		return r.raise(ctx, getKey(keyUploadReservationsFull, id), "Too many uploads are unfinished. Try again later.")
+		return r.raise(ctx, getKey(keyUploadReservationsFull, id), "health.uploadsUnfinished", nil)
 	case errors.As(err, &quota):
 		if err := r.health.Clear(ctx, getKey(keyUploadReservationsFull, id)); err != nil {
 			return err
 		}
-		return r.raiseAt(ctx, getKey(keyStorageFull, id), "Cloud storage is full: changes stay on this device", health.Error)
+		return r.health.Report(ctx, health.Item{
+			Key: getKey(keyStorageFull, id), Severity: health.Error, Text: "health.storageFull", Detail: "", Params: nil, Action: nil,
+		})
 	case errors.As(err, &restricted):
+		detail, params := domain.GetSupportText(restricted.ReasonCode)
 		item := health.Item{
-			Key: domain.RefusedKey, Severity: health.Error, Text: domain.GetRefusedText(textReadOnly), Detail: domain.GetRestrictedDetail(restricted.ReasonCode), Action: nil,
+			Key: domain.RefusedKey, Severity: health.Error, Text: "health.writesRefused", Detail: detail, Params: params, Action: nil,
 		}
 		if err := r.health.Report(ctx, item); err != nil {
 			return err
@@ -93,9 +96,11 @@ func (r *Reporter) Settle(ctx context.Context, id hostdomain.VaultID, err error)
 		return domain.ErrWritesRefused
 	case errors.Is(err, transfer.ErrWriteNotAllowed):
 		action := health.EnablePlugin(r.accountPluginID, domain.EnableAccountTitle)
-		return r.health.Report(ctx, health.Item{Key: domain.WarningKey, Severity: health.Error, Text: r.getRefusedText(ctx), Detail: "", Action: action})
+		text, params := r.getRefusedText(ctx)
+		return r.health.Report(ctx, health.Item{Key: domain.WarningKey, Severity: health.Error, Text: text, Detail: "", Params: params, Action: action})
 	case errors.As(err, &pending):
-		return r.raise(ctx, getKey(share.RotationPendingKey, id), share.GetRotationPendingText(pending.Folders, health.MaxTextLength))
+		text, params := share.GetRotationPendingText(pending.Folders)
+		return r.raise(ctx, getKey(share.RotationPendingKey, id), text, params)
 	case errors.As(err, &notReady):
 		return nil
 	}
@@ -110,7 +115,7 @@ func (r *Reporter) Report(ctx context.Context, id hostdomain.VaultID, found port
 			return err
 		}
 	}
-	if err := r.toggle(ctx, getKey(keyConflicts, id), found.Conflicts, GetConflictText(found.Conflicts)); err != nil {
+	if err := r.toggle(ctx, getKey(keyConflicts, id), found.Conflicts, TextConflicts, createCount(found.Conflicts)); err != nil {
 		return err
 	}
 	if err := r.toggleClashes(ctx, id, found); err != nil {
@@ -119,7 +124,7 @@ func (r *Reporter) Report(ctx context.Context, id hostdomain.VaultID, found port
 	if err := r.reportFailures(ctx, getKey(keyRejected, id), found.Failures); err != nil {
 		return err
 	}
-	return r.toggle(ctx, getKey(keyUnverified, id), found.Unverified, "Some changes of your other computers could not be verified")
+	return r.toggle(ctx, getKey(keyUnverified, id), found.Unverified, "health.unverified", nil)
 }
 
 // ClearRefused clears the warning that the server refuses the writes of the account.
@@ -131,21 +136,21 @@ func (r *Reporter) toggleClashes(ctx context.Context, id hostdomain.VaultID, fou
 	if !found.IsClashKnown {
 		return nil
 	}
-	return r.toggle(ctx, getKey(keyCaseClash, id), found.Clashes, GetCaseClashText(found.Clashes))
+	return r.toggle(ctx, getKey(keyCaseClash, id), found.Clashes, TextCaseClash, createCount(found.Clashes))
 }
 
-func (r *Reporter) toggle(ctx context.Context, key string, count int, text string) error {
+func (r *Reporter) toggle(ctx context.Context, key string, count int, text string, params map[string]string) error {
 	if count == 0 {
 		return r.health.Clear(ctx, key)
 	}
-	return r.raise(ctx, key, text)
+	return r.raise(ctx, key, text, params)
 }
 
-func (r *Reporter) getRefusedText(ctx context.Context) string {
+func (r *Reporter) getRefusedText(ctx context.Context) (text string, params map[string]string) {
 	state, err := r.subscription.Execute(ctx)
 	if err == nil {
-		if text := domain.GetWarningText(state); text != "" {
-			return text
+		if text, params := domain.GetWarningText(state); text != "" {
+			return text, params
 		}
 	}
 	return domain.GetWarningText(domain.State{
@@ -163,30 +168,9 @@ func (r *Reporter) reportFailures(ctx context.Context, key string, failures []va
 		lines[i] = failure.Path + ": " + failure.Reason
 	}
 	return r.health.Report(ctx, health.Item{
-		Key: key, Severity: health.Warning, Text: GetRejectedText(len(failures)), Detail: healthkey.TruncateText(strings.Join(lines, "\n"), health.MaxDetailLength), Action: nil,
+		Key: key, Severity: health.Warning, Text: TextRejected, Detail: healthkey.TruncateText(strings.Join(lines, "\n"), health.MaxDetailLength),
+		Params: createCount(len(failures)), Action: nil,
 	})
 }
 
-// GetConflictText is what the warning of files changed on two computers says.
-func GetConflictText(count int) string {
-	if count == 1 {
-		return "1 file changed on two computers"
-	}
-	return fmt.Sprintf("%d files changed on two computers", count)
-}
-
-// GetCaseClashText is what the warning of files whose names match other names says.
-func GetCaseClashText(count int) string {
-	if count == 1 {
-		return "1 file is not synced: its name matches another name"
-	}
-	return fmt.Sprintf("%d files are not synced: their names match other names", count)
-}
-
-// GetRejectedText is what the warning of files whose body the storage rejected says.
-func GetRejectedText(count int) string {
-	if count == 1 {
-		return "1 file is not synced: the cloud storage rejected it"
-	}
-	return fmt.Sprintf("%d files are not synced: the cloud storage rejected them", count)
-}
+func createCount(count int) map[string]string { return map[string]string{"count": strconv.Itoa(count)} }

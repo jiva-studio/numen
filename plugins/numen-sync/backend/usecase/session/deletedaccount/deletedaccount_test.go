@@ -154,7 +154,7 @@ func TestForgetReportsThatTheAccountWasDeleted(t *testing.T) {
 	if !ok {
 		t.Fatalf("health items = %v, want %q", w.health.items, deletedaccount.ItemKey)
 	}
-	if item.Severity != health.Warning || item.Text != "The account was deleted. The vaults of this device stay here and are no longer synced." {
+	if item.Severity != health.Warning || item.Text != "health.accountDeleted" {
 		t.Errorf("item = %+v, want the warning that the account was deleted", item)
 	}
 	if !healthkeytest.IsValid(item.Key) {

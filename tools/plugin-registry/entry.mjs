@@ -8,7 +8,7 @@ import { posix } from 'node:path'
 import { toJson } from '@bufbuild/protobuf'
 import { GFM, parser } from '@lezer/markdown'
 import { ManifestSchema } from '../../libs/shared/protocol/src/numen/v1/manifest_pb.ts'
-import { PERMISSION } from '../../libs/plugin/manager/src/vocabulary.ts'
+import { getPermissionText } from '../../libs/plugin/manager/src/permissionText.ts'
 
 /** The line that ends the introduction of a README. */
 export const README_MORE = '<!-- more -->'
@@ -301,16 +301,9 @@ const MANAGER_TEXTS = JSON.parse(
   readFileSync(new URL('../../libs/plugin/manager/locales/en.json', import.meta.url), 'utf8'),
 )
 
-const CONNECTION_PERMISSION = 'connections:use:'
-
 const describePermission = (permission) => {
-  const name = Object.keys(PERMISSION).find((one) => PERMISSION[one] === permission)
-  if (name !== undefined) return MANAGER_TEXTS[`permission.${name}`]
-  if (permission.startsWith(CONNECTION_PERMISSION)) {
-    const operation = permission.slice(CONNECTION_PERMISSION.length)
-    return MANAGER_TEXTS['permission.connection'].replace('{operation}', operation)
-  }
-  return MANAGER_TEXTS['permission.unknown']
+  const { key, params } = getPermissionText(permission)
+  return Object.entries(params).reduce((text, [name, value]) => text.replace(`{${name}}`, value), MANAGER_TEXTS[key])
 }
 
 /** A manifest message in the schema's JSON form. */

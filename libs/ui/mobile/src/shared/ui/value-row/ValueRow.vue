@@ -4,8 +4,10 @@
  * that opens what changes the value is a button with a chevron; a row that only shows it is not. A value in a fixed-width face is a code, such as a fingerprint.
  * With `valueDetail` the end of the row has two lines as its start does: the value, and a quieter line under it.
  * A line longer than the row is cut, unless `isDetailWrapped` gives the quieter one as many lines as it needs.
+ * A busy row turns a spinner in the place of its value and chevron.
  */
 import { ChevronRight } from '@lucide/vue'
+import { Spinner } from '@numen/ui'
 import type { ValueRowProps } from './ValueRow.types'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -16,6 +18,8 @@ withDefaults(defineProps<ValueRowProps>(), {
   isStatic: false,
   isMono: false,
   isDetailWrapped: false,
+  isBusy: false,
+  busyLabel: '',
 })
 
 /* --------------------------------- Events --------------------------------- */
@@ -27,6 +31,7 @@ const emit = defineEmits<{ open: [] }>()
     :is="isStatic ? 'div' : 'button'"
     :type="isStatic ? undefined : 'button'"
     class="numen settings-row-numen value-row"
+    :aria-busy="isBusy || undefined"
     @click="isStatic || emit('open')"
   >
     <span class="value-row__text">
@@ -38,12 +43,15 @@ const emit = defineEmits<{ open: [] }>()
         >{{ detail }}</span
       >
     </span>
-    <span v-if="value && valueDetail" class="value-row__end">
+    <span v-if="isBusy" class="value-row__busy" role="status" :aria-label="busyLabel">
+      <Spinner class="value-row__spinner" />
+    </span>
+    <span v-else-if="value && valueDetail" class="value-row__end">
       <span class="value-row__title">{{ value }}</span>
       <span class="value-row__detail">{{ valueDetail }}</span>
     </span>
     <span v-else-if="value" class="value-row__value" :class="{ 'value-row__value--mono': isMono }">{{ value }}</span>
-    <ChevronRight v-if="!isStatic" class="value-row__chevron" :size="18" aria-hidden="true" />
+    <ChevronRight v-if="!isStatic && !isBusy" class="value-row__chevron" :size="18" aria-hidden="true" />
   </component>
 </template>
 
@@ -89,6 +97,17 @@ const emit = defineEmits<{ open: [] }>()
   color: var(--numen-hushed);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.value-row__busy {
+  display: flex;
+  flex: none;
+  color: var(--numen-hushed);
+}
+
+.value-row__spinner {
+  --spinner-size: 1.25rem;
+  --spinner-thickness: 0.125rem;
 }
 
 .value-row__chevron {

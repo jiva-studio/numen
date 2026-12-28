@@ -1,7 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { setPluginLocales } from '@numen/plugin-host'
+import { createTranslator, getLanguage, setLanguage } from '@numen/ui'
 import type { PluginHealthItem } from '@/entities/plugin'
 import { getManagedHealth, getMarkedSettings } from './pluginHealth'
 import { t } from '@/shared/lib/t'
+
+afterEach(() => {
+  setLanguage('en')
+  setPluginLocales([], { createTranslator, getLanguage })
+})
 
 describe('getManagedHealth and getMarkedSettings', () => {
   const items: readonly PluginHealthItem[] = [
@@ -11,6 +18,7 @@ describe('getManagedHealth and getMarkedSettings', () => {
       severity: 'error',
       text: 'Has custom title',
       detail: 'd1',
+      params: {},
       action: { command: 'cmd.allowed', values: { setting: 'source' }, title: 'Open Source' },
     },
     {
@@ -19,6 +27,7 @@ describe('getManagedHealth and getMarkedSettings', () => {
       severity: 'warning',
       text: 'Uses fallback title',
       detail: 'd2',
+      params: {},
       action: { command: 'cmd.allowed', values: { setting: '' }, title: '' },
     },
     {
@@ -27,6 +36,7 @@ describe('getManagedHealth and getMarkedSettings', () => {
       severity: 'warning',
       text: 'Cannot run command',
       detail: 'd3',
+      params: {},
       action: { command: 'cmd.denied', values: {}, title: 'Ignored' },
     },
     {
@@ -35,6 +45,7 @@ describe('getManagedHealth and getMarkedSettings', () => {
       severity: 'error',
       text: 'No action',
       detail: 'd4',
+      params: {},
     },
     {
       pluginId: 'p2',
@@ -42,6 +53,7 @@ describe('getManagedHealth and getMarkedSettings', () => {
       severity: 'error',
       text: 'Other plugin',
       detail: 'd5',
+      params: {},
       action: { command: 'cmd.allowed', values: { setting: 'otherSetting' }, title: 'Other' },
     },
   ]
@@ -84,6 +96,46 @@ describe('getManagedHealth and getMarkedSettings', () => {
     ])
   })
 
+  it('gives the text, the detail and the title of the action in the current language', () => {
+    const texts = {
+      'health.upload': 'Файлов не отправлено: {count}',
+      'health.upload.detail': 'Хранилище {vault}',
+      'health.upload.action': 'Открыть {vault}',
+    }
+    const english = Object.fromEntries(Object.keys(texts).map((key) => [key, key]))
+    setPluginLocales(
+      [{ id: 'p1', locales: { en: JSON.stringify(english), ru: JSON.stringify(texts) } }],
+      { createTranslator, getLanguage },
+    )
+    setLanguage('ru')
+
+    expect(
+      getManagedHealth(
+        [
+          {
+            pluginId: 'p1',
+            key: 'upload',
+            severity: 'error',
+            text: 'health.upload',
+            detail: 'health.upload.detail',
+            params: { count: '3', vault: 'Herbarium' },
+            action: { command: 'cmd.allowed', values: {}, title: 'health.upload.action' },
+          },
+        ],
+        'p1',
+        { canRunCommand: () => true, isPluginEnabled: () => false },
+      ),
+    ).toStrictEqual([
+      {
+        key: 'upload',
+        severity: 'error',
+        text: 'Файлов не отправлено: 3',
+        detail: 'Хранилище Herbarium',
+        actionLabel: 'Открыть Herbarium',
+      },
+    ])
+  })
+
   it('offers to enable a plugin only while that plugin is off', () => {
     const needs: readonly PluginHealthItem[] = [
       {
@@ -92,6 +144,7 @@ describe('getManagedHealth and getMarkedSettings', () => {
         severity: 'error',
         text: 'Sync needs a subscription',
         detail: '',
+        params: {},
         action: {
           command: 'app:plugin.enable',
           values: { plugin: 'md.numen.account' },

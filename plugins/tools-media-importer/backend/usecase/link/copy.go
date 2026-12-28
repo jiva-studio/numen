@@ -3,7 +3,6 @@ package link
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -125,7 +124,7 @@ func (m *MediaCopy) copy(ctx context.Context, fetcher ports.Fetcher, settings fe
 		return 0, err
 	}
 	if settings.CopyMaxSize > 0 && meta.Bytes > settings.CopyMaxSize {
-		return meta.Bytes, fmt.Errorf("%w: %d bytes", ErrTooLarge, meta.Bytes)
+		return meta.Bytes, &fetch.SizeError{Bytes: meta.Bytes}
 	}
 	turn, err := m.work.takeTurn(ctx)
 	if err != nil {
@@ -159,7 +158,7 @@ func (m *MediaCopy) copy(ctx context.Context, fetcher ports.Fetcher, settings fe
 	}
 	ext := strings.ToLower(copied.Extension)
 	if !isCopyExt(ext) {
-		return 0, errors.Join(fmt.Errorf("a copy in a %q file is not played", ext), store.Writer.Delete(ctx, part))
+		return 0, errors.Join(&extensionError{extension: ext}, store.Writer.Delete(ctx, part))
 	}
 	name := getCopyName(link.Key, media, ext)
 	if err := store.Writer.Rename(ctx, part, name); err != nil {

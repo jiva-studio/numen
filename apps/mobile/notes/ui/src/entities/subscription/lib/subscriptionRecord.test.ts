@@ -5,7 +5,6 @@ import { isSubscriptionRecord, updateRecord, type SubscriptionRecord } from './s
 const PLAN = {
   id: 'plus-year',
   name: 'Plus',
-  size: '20 GB',
   quotaBytes: 20 * 2 ** 30,
   usageMultiple: 5,
   isYearly: true,
@@ -13,8 +12,9 @@ const PLAN = {
 }
 const SUBSCRIPTION = {
   planId: 'plus-year',
-  date: '12/03/2027',
-  storage: '12.4 GB of 20 GB',
+  date: '2027-03-12T00:00:00Z',
+  usedBytes: 12.4 * 2 ** 30,
+  quotaBytes: 20 * 2 ** 30,
   state: 'active',
   store: 'googlePlay',
 } as const

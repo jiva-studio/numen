@@ -70,10 +70,10 @@ export { Dialog, isModalOpen, provideDialogHost, trackOpenModal } from './shared
 export { Skeleton } from './shared/ui/skeleton'
 
 export { groupDigits, formatCount, formatPercent, pickPlural } from './shared/lib/format/digits'
-export { formatBytes, formatBytesOf } from './shared/lib/format/bytes'
+export { formatBytes, formatBytesOf } from './shared/model/bytes'
 export { formatDay } from './shared/lib/format/date'
 
-export { createTranslator, getLanguage, setLanguage } from './shared/model/translator'
+export { createTranslator, getDateLocale, getLanguage, setLanguage } from './shared/model/translator'
 
 export { Prose } from './shared/ui/prose'
 export type { LinkPiece } from './shared/lib/text/marks'

@@ -1,6 +1,7 @@
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 import type { Failure, Result } from '@numen/result'
 import { chataddress } from '@numen/plugin-sdk/contracts'
+import { getDateLocale } from '@numen/ui'
 import { getSearchExcerpt, type CollectionHit } from '@/entities/file'
 
 export type ChatSort = chathistory.ChatQuery['sort']
@@ -24,10 +25,10 @@ export interface ChatListRow {
   readonly when: string
 }
 
-const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
-
 export function formatChatDate(instant: string): string {
-  return date.format(Date.parse(instant))
+  return new Intl.DateTimeFormat(getDateLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(
+    Date.parse(instant),
+  )
 }
 
 export function getChatRows(

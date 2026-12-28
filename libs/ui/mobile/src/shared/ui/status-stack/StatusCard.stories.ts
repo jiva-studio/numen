@@ -21,7 +21,7 @@ interface Knobs {
 const meta: Meta<Knobs> = {
   title: 'Components/Phone/Feedback/Status card',
   component: StatusCard,
-  argTypes: { tone: { control: 'inline-radio', options: ['alarm', 'caution'] } },
+  argTypes: { tone: { control: 'inline-radio', options: ['alarm', 'caution', 'info'] } },
   args: { tone: 'alarm', isStatic: false, onOpen: fn(), onDismiss: fn() },
   render: (args) => ({
     components: { StatusCard },
@@ -57,3 +57,6 @@ export const OnItsPage: Story = {
     await expect(within(canvasElement).getAllByRole('button')).toHaveLength(1)
   },
 }
+
+/** An event that stops nothing, marked by an icon. */
+export const Info: Story = { args: { tone: 'info' } }

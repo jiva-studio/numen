@@ -1,15 +1,10 @@
+import { getLanguage } from '@numen/ui'
 import { t } from '../../lib/t'
 
 const MS_PER_MINUTE = 60_000
 const MINUTES_PER_HOUR = 60
 const HOURS_PER_DAY = 24
 const DAYS_PER_WEEK = 7
-
-const dateFormat = new Intl.DateTimeFormat('en', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-})
 
 /** The time since a sync in plain words: minutes, hours, days, and a date from a week on. */
 export function formatLastSync(syncedAt: Date, now: Date): string {
@@ -21,5 +16,9 @@ export function formatLastSync(syncedAt: Date, now: Date): string {
   const days = Math.floor(hours / HOURS_PER_DAY)
   if (days === 1) return t('lastSync.yesterday')
   if (days < DAYS_PER_WEEK) return t('lastSync.daysAgo', { count: days })
-  return dateFormat.format(syncedAt)
+  return new Intl.DateTimeFormat(getLanguage(), {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(syncedAt)
 }

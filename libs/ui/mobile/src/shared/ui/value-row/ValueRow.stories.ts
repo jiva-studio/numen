@@ -10,6 +10,7 @@ interface Knobs {
   value: string
   valueDetail: string
   isStatic: boolean
+  isBusy?: boolean
   isMono: boolean
   onOpen?: () => void
 }
@@ -24,7 +25,7 @@ const meta: Meta<Knobs> = {
     template: `
       <div style="padding: 1rem; max-inline-size: 24rem">
         <ValueRow :title="args.title" :detail="args.detail" :value="args.value"
-          :value-detail="args.valueDetail" :is-static="args.isStatic" :is-mono="args.isMono" @open="args.onOpen?.()" />
+          :value-detail="args.valueDetail" :is-static="args.isStatic" :is-mono="args.isMono" :is-busy="args.isBusy" busy-label="Watering" @open="args.onOpen?.()" />
       </div>
     `,
   }),
@@ -60,3 +61,6 @@ export const ShownOnly: Story = {
 
 /** A value far too long is cut, and the name keeps its room. */
 export const FarTooLong: Story = { args: { value: LONG } }
+
+/** A busy row turns a spinner in the place of its value. */
+export const Busy: Story = { args: { isBusy: true, isStatic: true } }

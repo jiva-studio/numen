@@ -153,7 +153,9 @@ describe('a declared command with items', () => {
   })
 
   it('runs over the file with the item picked as its itemId', async () => {
-    const run = vi.fn().mockResolvedValue({ ok: true, value: { message: '', openedPath: '' } })
+    const run = vi
+      .fn()
+      .mockResolvedValue({ ok: true, value: { message: '', openedPath: '' }, params: {} })
     const declared = useDeclaredCommands({
       ...UNANSWERED_RUNS,
       registry,
@@ -181,7 +183,9 @@ describe('a declared command with items', () => {
 
 describe('a run of a declared command', () => {
   it('sends that a place named its target', async () => {
-    const run = vi.fn().mockResolvedValue({ ok: true, value: { message: '', openedPath: '' } })
+    const run = vi
+      .fn()
+      .mockResolvedValue({ ok: true, value: { message: '', openedPath: '' }, params: {} })
     const declared = useDeclaredCommands({
       ...UNANSWERED_RUNS,
       registry,
@@ -225,6 +229,7 @@ describe('a run of a declared command', () => {
     const run = vi.fn().mockResolvedValue({
       ok: true,
       value: { message: 'Made a sample', openedPath: 'Verbs.md' },
+      params: { title: 'Verbs' },
     })
     const declared = useDeclaredCommands({
       ...UNANSWERED_RUNS,
@@ -261,7 +266,9 @@ describe('a run of a declared command', () => {
       { path: 'a.md', values: { title: 'Verbs' } },
       expect.anything(),
     )
-    expect(writeMessage).toHaveBeenLastCalledWith('Made a sample', 'info')
+    expect(writeMessage).toHaveBeenLastCalledWith('Made a sample', 'info', {
+      source: { pluginId: 'org.example.sample', params: { title: 'Verbs' } },
+    })
     expect(openFile).toHaveBeenCalledWith('Verbs.md', '', 'current')
     expect(declared.paletteCommands.value.map((one) => one.id)).toStrictEqual([
       getPaletteId(createSample),
@@ -273,7 +280,7 @@ describe('a run of a declared command', () => {
       ...UNANSWERED_RUNS,
       registry,
       list: async () => ({ commands: [convert], slots: [] }),
-      run: async () => ({ ok: false, error: 'the disk is full' }),
+      run: async () => ({ ok: false, error: 'the disk is full', params: { disk: 'D' } }),
     })
     await declared.load()
     const writeMessage = vi.fn()
@@ -296,7 +303,9 @@ describe('a run of a declared command', () => {
       { writeMessage } as unknown as CommandDeps,
     )
 
-    expect(writeMessage).toHaveBeenLastCalledWith('the disk is full', 'error')
+    expect(writeMessage).toHaveBeenLastCalledWith('the disk is full', 'error', {
+      source: { pluginId: 'md.numen.pages', params: { disk: 'D' } },
+    })
   })
 
   it('is no longer handled once the plugins no longer declare it', async () => {
@@ -323,7 +332,7 @@ describe('a run that opens a file', () => {
       ...UNANSWERED_RUNS,
       registry,
       list: async () => ({ commands: [createSample], slots: [] }),
-      run: async () => ({ ok: true, value: { message: '', openedPath: 'Verbs.md' } }),
+      run: async () => ({ ok: true, value: { message: '', openedPath: 'Verbs.md' }, params: {} }),
     })
     await declared.load()
 
@@ -355,7 +364,7 @@ describe('a run that opens a file and says nothing', () => {
       ...UNANSWERED_RUNS,
       registry,
       list: async () => ({ commands: [createSample], slots: [] }),
-      run: async () => ({ ok: true, value: { message: '', openedPath: 'Verbs.md' } }),
+      run: async () => ({ ok: true, value: { message: '', openedPath: 'Verbs.md' }, params: {} }),
     })
     await declared.load()
     const writeMessage = vi.fn()
@@ -389,7 +398,7 @@ describe('a run that opens a file and says nothing', () => {
       ...UNANSWERED_RUNS,
       registry,
       list: async () => ({ commands: [createSample], slots: [] }),
-      run: async () => ({ ok: true, value: { message: 'Done', openedPath: '' } }),
+      run: async () => ({ ok: true, value: { message: 'Done', openedPath: '' }, params: {} }),
     })
     await declared.load()
     const writeMessage = vi.fn()
@@ -413,7 +422,9 @@ describe('a run that opens a file and says nothing', () => {
       { writeMessage, notes: { openFile } } as unknown as CommandDeps,
     )
 
-    expect(writeMessage).toHaveBeenCalledWith('Done', 'info')
+    expect(writeMessage).toHaveBeenCalledWith('Done', 'info', {
+      source: { pluginId: 'org.example.sample', params: {} },
+    })
     expect(openFile).not.toHaveBeenCalled()
   })
 })

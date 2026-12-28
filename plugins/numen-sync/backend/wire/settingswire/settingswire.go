@@ -40,8 +40,8 @@ func (s *Settings) ReportEpochRoot(ctx context.Context, err error) {
 	}
 	if err != nil {
 		reportErr := s.health.Report(ctx, health.Item{
-			Key: keyEpochRoot, Severity: health.Warning, Text: "The epoch root key of Numen Sync is not 32 bytes of hex",
-			Detail: "Restore announcements of the sync server are ignored until the key is fixed.", Action: health.OpenSettings(SettingEpochRoot),
+			Key: keyEpochRoot, Severity: health.Warning, Text: "health.epochRoot",
+			Detail: "health.epochRootDetail", Action: health.OpenSettings(SettingEpochRoot),
 		})
 		if reportErr != nil {
 			s.warn("the health report of the epoch root key failed", reportErr)
@@ -68,16 +68,16 @@ func (s *Settings) ReadServerAddress(setting, address string) string {
 	return address
 }
 
-// serverNotice is the health item of one server address setting: its key, the server it names and the setting.
+// serverNotice is the health item of one server address setting: its key, the key of its text, the server the log names and the setting.
 type serverNotice struct {
-	key, server, setting string
+	key, text, server, setting string
 }
 
 func getServerNotice(setting string) serverNotice {
 	if setting == SettingSignInServer {
-		return serverNotice{key: keyInsecureSignInServer, server: "sign-in server", setting: SettingSignInServer}
+		return serverNotice{key: keyInsecureSignInServer, text: "health.insecureSignInServer", server: "sign-in server", setting: SettingSignInServer}
 	}
-	return serverNotice{key: keyInsecureServer, server: "sync server", setting: SettingServer}
+	return serverNotice{key: keyInsecureServer, text: "health.insecureServer", server: "sync server", setting: SettingServer}
 }
 
 func (s *Settings) reportInsecureServer(server serverNotice, address string) {
@@ -85,8 +85,8 @@ func (s *Settings) reportInsecureServer(server serverNotice, address string) {
 		return
 	}
 	err := s.health.Report(context.Background(), health.Item{
-		Key: server.key, Severity: health.Warning, Text: "Numen Sync is off: the " + server.server + " address is not https",
-		Detail: address + " would send your session in clear text. Use an https address, or http on this computer only.",
+		Key: server.key, Severity: health.Warning, Text: server.text,
+		Detail: "health.insecureServerDetail", Params: map[string]string{"address": address},
 		Action: health.OpenSettings(server.setting),
 	})
 	if err != nil {

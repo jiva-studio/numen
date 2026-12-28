@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { setLanguage } from '@numen/ui'
 import {
   findCloudRemoteId,
   formatVaultSize,
@@ -13,6 +14,10 @@ const remote = (remoteId: string, vaultId: string) => ({
   vaultId,
 })
 
+afterEach(() => {
+  setLanguage('en')
+})
+
 describe('the size of a vault', () => {
   it.each([
     [0, '0 B'],
@@ -23,6 +28,12 @@ describe('the size of a vault', () => {
     [120 * 1024 ** 2, '120 MB'],
   ])('reads %d bytes as %s', (bytes, text) => {
     expect(formatVaultSize(bytes)).toBe(text)
+  })
+
+  it('is written in Russian', () => {
+    setLanguage('ru')
+
+    expect(formatVaultSize(1536)).toBe('1,5 КБ')
   })
 })
 

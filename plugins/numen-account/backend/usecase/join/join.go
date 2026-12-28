@@ -16,7 +16,7 @@ import (
 const (
 	watchInterval = 15 * time.Second
 	refusedKey    = "restore-join-refused"
-	refusedText   = "Could not join this device to the other devices of the identity: the server holds an older state than the recovery kit"
+	refusedText   = "health.joinRefused"
 )
 
 // Identity is the restored identity the host keeps until the plugin joins it.

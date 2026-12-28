@@ -1,4 +1,5 @@
 /** What the Quality tab of a plugin page shows, read from the report the registry publishes. */
+import { getLanguage } from '@numen/ui'
 import type { PluginProvenance } from './plugins'
 import type { PluginCheck, PluginDependency, PluginQuality, PluginReport } from './report'
 import { t } from './t'
@@ -24,7 +25,9 @@ export const getBuildProvenance = (
   check.id === 'attestation' && check.status === 'pass' && provenance?.commit ? provenance : null
 
 const formatPercent = (value: number | null | undefined): string =>
-  value === null || value === undefined ? '' : `${Math.round(value * 10) / 10}%`
+  value === null || value === undefined
+    ? ''
+    : `${new Intl.NumberFormat(getLanguage()).format(Math.round(value * 10) / 10)}%`
 
 const formatCount = (count: number): string => (count > 0 ? String(count) : '')
 

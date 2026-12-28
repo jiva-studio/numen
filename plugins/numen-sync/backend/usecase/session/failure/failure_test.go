@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -49,22 +50,22 @@ func TestRecord_ReportsTheItemOfTheCause(t *testing.T) {
 		wantText     string
 		wantSeverity health.Severity
 	}{
-		{name: "update required", cause: fmt.Errorf("wrap: %w", domain.ErrUpdateRequired), wantKey: "update-required", wantText: "Update Numen", wantSeverity: health.Error},
+		{name: "update required", cause: fmt.Errorf("wrap: %w", domain.ErrUpdateRequired), wantKey: "update-required", wantText: "health.updateNumen", wantSeverity: health.Error},
 		{
 			name: "server unreachable", cause: fmt.Errorf("wrap: %w", domain.ErrUnreachable),
-			wantKey: "server-unreachable", wantText: "Could not reach the sync server", wantSeverity: health.Warning,
+			wantKey: "server-unreachable", wantText: "health.serverUnreachable", wantSeverity: health.Warning,
 		},
-		{name: "unauthenticated", cause: domain.ErrUnauthenticated, wantKey: "sign-in-failed", wantText: "Could not sign in", wantSeverity: health.Error},
+		{name: "unauthenticated", cause: domain.ErrUnauthenticated, wantKey: "sign-in-failed", wantText: "health.signInFailed", wantSeverity: health.Error},
 		{
 			name: "key store", cause: fmt.Errorf("wrap: %w", domain.ErrKeyStore),
-			wantKey: "key-store-failed", wantText: "Could not read this device's identity. Check the system keychain.", wantSeverity: health.Error,
+			wantKey: "key-store-failed", wantText: "health.keyStoreFailed", wantSeverity: health.Error,
 		},
-		{name: "any other error", cause: errors.New("unexpected"), wantKey: "sign-in-failed", wantText: "Could not sign in", wantSeverity: health.Error},
+		{name: "any other error", cause: errors.New("unexpected"), wantKey: "sign-in-failed", wantText: "health.signInFailed", wantSeverity: health.Error},
 		{
 			name: "revoked, with the chain adopted", cause: domain.DeviceRevokedError{Chain: []byte("chain")}, isAdopted: true,
-			wantKey: "device-revoked", wantText: "This device was revoked", wantSeverity: health.Error,
+			wantKey: "device-revoked", wantText: "health.deviceRevoked", wantSeverity: health.Error,
 		},
-		{name: "revoked, with no chain adopted", cause: domain.DeviceRevokedError{}, wantKey: "sign-in-failed", wantText: "Could not sign in", wantSeverity: health.Error},
+		{name: "revoked, with no chain adopted", cause: domain.DeviceRevokedError{}, wantKey: "sign-in-failed", wantText: "health.signInFailed", wantSeverity: health.Error},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -75,7 +76,7 @@ func TestRecord_ReportsTheItemOfTheCause(t *testing.T) {
 			if wait != 30*time.Second {
 				t.Errorf("wait = %v, want 30s", wait)
 			}
-			if want := []health.Item{{Key: tt.wantKey, Text: tt.wantText, Severity: tt.wantSeverity}}; !slices.Equal(reports.reported, want) {
+			if want := []health.Item{{Key: tt.wantKey, Text: tt.wantText, Severity: tt.wantSeverity}}; !reflect.DeepEqual(reports.reported, want) {
 				t.Errorf("reported = %+v, want %+v", reports.reported, want)
 			}
 		})

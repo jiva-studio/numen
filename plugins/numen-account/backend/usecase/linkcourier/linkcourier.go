@@ -15,9 +15,9 @@ import (
 
 const (
 	healthKey       = "link-needs-server"
-	healthText      = "Linking needs the account server"
+	healthText      = "health.linkNeedsServer"
 	healthOtherKey  = "link-other-server"
-	healthOtherText = "The QR code is for another account server"
+	healthOtherText = "health.linkOtherServer"
 	workWait        = 20 * time.Second
 	inboundWait     = 10 * time.Second
 )
@@ -258,7 +258,7 @@ func (u *Courier) reportOtherServer(ctx context.Context) {
 	}
 	item := health.Item{
 		Key: healthOtherKey, Severity: health.Warning, Text: healthOtherText,
-		Detail: "Numen does not send a link to any server but the one this device is set to.",
+		Detail: "health.linkOtherServerDetail",
 	}
 	if u.deps.Health.Report(ctx, item) == nil {
 		u.isOtherRaised = true

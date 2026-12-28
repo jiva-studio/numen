@@ -37,9 +37,10 @@ function openNoteTab(path: string, overrides: Partial<Notes> = {}) {
   const notes = openNotes(core)
   const kind = createCustomTabKind(
     'md.numen.notes',
-    pickCustomTabParts({ kind: 'note', component: blank, title: 'Note' }),
+    pickCustomTabParts({ kind: 'note', component: blank }),
     {
       styles: createPluginStyles(),
+      getKindTitle: () => 'Note',
       window: NO_WINDOW,
       kinds: { ...NO_KINDS, getNoteBuffer: () => notes },
       vault: NO_VAULT,
@@ -171,9 +172,10 @@ describe('note tab restored from the saved path', () => {
       const saved = (
         createCustomTabKind(
           'md.numen.notes',
-          pickCustomTabParts({ kind: 'note', component: blank, title: 'Note' }),
+          pickCustomTabParts({ kind: 'note', component: blank }),
           {
             styles: createPluginStyles(),
+            getKindTitle: () => 'Note',
             window: NO_WINDOW,
             kinds: NO_KINDS,
             vault: NO_VAULT,

@@ -9,12 +9,22 @@ import { shallowRef, type Ref } from 'vue'
 import type { MessageRecorder } from '@/shared/api/messageRecorder'
 import type { Severity } from '@numen/plugin-host'
 
-/** The command a message is about; it is named in the application log and never shown. */
-interface MessageContext {
-  readonly command: string
+/** The plugin whose text a message is, and the params of the text. */
+interface MessageSource {
+  readonly pluginId: string
+  readonly params: Readonly<Record<string, string>>
 }
 
-/** Writes a message under the name of its writer; the context only reaches the application log. */
+/**
+ * The command a message is about, which is named in the application log and never shown, and the source of a
+ * text a plugin sent, which never reaches the log.
+ */
+interface MessageContext {
+  readonly command?: string
+  readonly source?: MessageSource
+}
+
+/** Writes a message under the name of its writer. */
 export type MessageWriter = (text: string, severity?: Severity, context?: MessageContext) => void
 
 /** One message the window holds. */
@@ -23,6 +33,7 @@ interface WindowMessage {
   readonly name: string
   readonly severity: Severity
   readonly text: string
+  readonly source?: MessageSource | undefined
 }
 
 /** The messages the window holds, and what changes them. */
@@ -33,6 +44,9 @@ export interface MessageLog {
   /** Dismisses a message by its identity. */
   dismiss(id: string): void
 }
+
+const isSameSource = (a: MessageSource | undefined, b: MessageSource | undefined): boolean =>
+  JSON.stringify(a) === JSON.stringify(b)
 
 /**
  * Every message gets its own identity.
@@ -46,12 +60,14 @@ export function createMessageLog(): MessageLog {
 
   const getWriter =
     (name: string): MessageWriter =>
-    (text, severity = 'info') => {
+    (text, severity = 'info', { source } = {}) => {
       // The same text written again changes nothing: the existing message keeps
       // its identity and position.
       const status = messages.value.find((one) => one.name === name)
       if (status === undefined && text === '') return
-      if (status?.text === text && status.severity === severity) return
+      const isUnchanged =
+        status?.text === text && status.severity === severity && isSameSource(status.source, source)
+      if (isUnchanged) return
 
       const rest = messages.value.filter((one) => one.name !== name)
       if (text === '') {
@@ -59,7 +75,7 @@ export function createMessageLog(): MessageLog {
         return
       }
       nextId += 1
-      messages.value = [...rest, { id: `${name}#${nextId}`, name, severity, text }]
+      messages.value = [...rest, { id: `${name}#${nextId}`, name, severity, text, source }]
     }
 
   const dismiss = (id: string): void => {
@@ -82,18 +98,19 @@ export function createRecordedMessageLog(
     dismiss: (id) => messages.dismiss(id),
     getWriter: (name) => {
       const write = messages.getWriter(name)
-      return (text, severity = 'info', context) => {
+      return (text, severity = 'info', context = {}) => {
+        const { command } = context
         const previous = messages.messages.value
-        write(text, severity)
+        write(text, severity, context)
         if (messages.messages.value === previous || text === '' || severity === 'info') return
         record({
           level: severity,
           source: 'window',
           message:
-            context === undefined
+            command === undefined
               ? `Window message from ${name}`
-              : `Window message from command ${context.command}`,
-          properties: context === undefined ? { component: name } : { component: name, ...context },
+              : `Window message from command ${command}`,
+          properties: command === undefined ? { component: name } : { component: name, command },
         })
       }
     },

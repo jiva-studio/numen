@@ -95,11 +95,12 @@ export interface DeclaredCommandRun {
 
 /**
  * The outcome of a run: the plugin's message and the file to open after the run,
- * either of them empty, or the reason the run failed.
+ * either of them empty, or the reason the run failed. The params are those of the message or the reason.
  */
-type DeclaredCommandOutcome =
+type DeclaredCommandOutcome = { readonly params: Readonly<Record<string, string>> } & (
   | { ok: true; value: { readonly message: string; readonly openedPath: string } }
   | { ok: false; error: string }
+)
 
 const readAnswers = (wire: PluginCommand['answers']): { answers: CommandAnswers } | object =>
   wire
@@ -212,10 +213,13 @@ const readOutcome = (answer: {
   readonly error: CommandErrorValue
   readonly message: string
   readonly openedPath?: string
-}): DeclaredCommandOutcome =>
-  answer.error === WIRE_ERROR_CODE.UNSPECIFIED
-    ? { ok: true, value: { message: answer.message, openedPath: answer.openedPath ?? '' } }
-    : { ok: false, error: answer.message }
+  readonly params?: Readonly<Record<string, string>>
+}): DeclaredCommandOutcome => {
+  const params = { ...answer.params }
+  return answer.error === WIRE_ERROR_CODE.UNSPECIFIED
+    ? { ok: true, value: { message: answer.message, openedPath: answer.openedPath ?? '' }, params }
+    : { ok: false, error: answer.message, params }
+}
 
 const readItemList = (
   request: ItemListRequest,

@@ -3,6 +3,8 @@ package transcribe_test
 import (
 	"context"
 	"errors"
+	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -248,12 +250,39 @@ func TestATaskIsStartedByAPersonOnlyWhenAPersonRequestedIt(t *testing.T) {
 		isUserStarted bool
 	}{{lecture, true}, {neapTide, false}} {
 		tasks := s.tasks.ListTasks()
-		if len(tasks) != 2 || tasks[i] != (host.Task{
-			ID: "compute-transcription:Lectures:" + want.path, Title: "Transcribing a recording", Detail: want.path,
+		if len(tasks) != 2 || !reflect.DeepEqual(tasks[i], host.Task{
+			ID: "compute-transcription:Lectures:" + want.path, Title: "task.transcribe", Detail: want.path,
 			IsUserStarted: want.isUserStarted, CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "",
 		}) {
 			t.Errorf("the tasks are %+v, want that of %s started by a person: %v", tasks, want.path, want.isUserStarted)
 		}
+	}
+}
+
+func TestAKnownFailureIsAKeyInTheTaskAndWholeInTheLog(t *testing.T) {
+	refused := errors.New("the Compute server answered 503 Service Unavailable")
+	for _, tc := range []struct {
+		err    error
+		want   string
+		params map[string]string
+	}{
+		{errors.Join(session.ErrUnreachable, refused), "error.serverUnreachable", nil},
+		{session.LimitReachedError{Until: time.Unix(1_798_761_600, 0), IsFreeUsePaused: true}, "error.freeUsePaused", nil},
+		{session.SignInLimitedError{RetryAfter: 90 * time.Second}, "error.signInLimited", map[string]string{"minutes": "2"}},
+		{session.SignInLimitedError{RetryAfter: 0}, "error.signInLimited", map[string]string{"minutes": "1"}},
+	} {
+		t.Run(tc.want, func(t *testing.T) {
+			s := newScene(t)
+			s.sessions.answers = []accessAnswer{{err: tc.err}}
+
+			s.transcribe(t, lecture)
+
+			s.checkFailure(t, lecture, tc.want)
+			if params := s.tasks.ListTasks()[0].Params; !maps.Equal(params, tc.params) {
+				t.Errorf("params = %v, want %v", params, tc.params)
+			}
+			s.checkReports(t, "transcribe "+lecture+": "+tc.err.Error())
+		})
 	}
 }
 

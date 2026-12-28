@@ -1,7 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { WorkTask } from '@numen/plugin-host'
+import { setPluginLocales, type WorkTask } from '@numen/plugin-host'
+import { createTranslator, getLanguage, setLanguage } from '@numen/ui'
 import { createNoticeQueue } from '@numen/workbench'
 import { formatError } from '@/shared/api/errors'
 import type { TaskApi } from '../api/tasks'
@@ -16,6 +17,7 @@ const INDEXING: WorkTask = {
   progress: { completedCount: 0, total: 0, counting: 'items' },
   error: '',
   source: { isUserStarted: false, pluginId: '', pluginName: '' },
+  params: {},
   isCancellable: true,
   kind: 'work',
 }
@@ -66,6 +68,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+  setLanguage('en')
+  setPluginLocales([], { createTranslator, getLanguage })
 })
 
 describe('useWindowTasks', () => {
@@ -76,6 +80,40 @@ describe('useWindowTasks', () => {
     await flushPromises()
 
     expect(listTasks()).toStrictEqual([['Indexing the vault', 'running']])
+  })
+
+  it('lists the task of a plugin in the language of the window', async () => {
+    const pluginId = 'org.example.scans'
+    setPluginLocales(
+      [
+        {
+          id: pluginId,
+          locales: { en: '{"task.read": "Reading {file}"}', ru: '{"task.read": "Чтение: {file}"}' },
+        },
+      ],
+      { createTranslator, getLanguage },
+    )
+    const { listTasks } = mountTasks(
+      createTaskApi([
+        async function* () {
+          yield [
+            {
+              ...INDEXING,
+              label: 'task.read',
+              params: { file: 'tide.pdf' },
+              source: { isUserStarted: true, pluginId, pluginName: 'Scan reader' },
+            },
+          ]
+          await new Promise<never>(() => undefined)
+        },
+      ]).api,
+    )
+    await flushPromises()
+    expect(listTasks()).toStrictEqual([['Reading tide.pdf', 'running']])
+
+    setLanguage('ru')
+
+    expect(listTasks()).toStrictEqual([['Чтение: tide.pdf', 'running']])
   })
 
   it('reports a lost stream, watches again after a second and lists the notice as a failed task', async () => {

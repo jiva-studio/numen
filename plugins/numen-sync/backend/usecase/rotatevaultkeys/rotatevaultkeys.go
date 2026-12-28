@@ -257,7 +257,7 @@ const (
 	longestWait   = 5 * time.Minute
 	maxDetail     = 500
 	failedKey     = "rotate-vault-keys-failed"
-	failedText    = "Could not give a vault its new key"
+	failedText    = "health.vaultKeyFailed"
 )
 
 // LoopDeps are the rotation the loop runs and what it runs it with.

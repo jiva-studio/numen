@@ -1,13 +1,13 @@
 /**
- * A day, formatted for the reader's locale.
+ * A day, formatted in the language of the application.
  *
  * Nothing here contains a month name: the formatting comes from `Intl`, so a
- * date is displayed in the reader's own language.
+ * date is displayed in that language.
  */
 
+import { getDateLocale } from '@numen/ui'
 import { parseDay } from '../../../lib/day'
 
-const full = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
-
-/** A day formatted as the reader's locale writes a date. */
-export const formatDayName = (day: string): string => full.format(parseDay(day))
+/** A day formatted as the language writes a date. */
+export const formatDayName = (day: string): string =>
+  new Intl.DateTimeFormat(getDateLocale(), { dateStyle: 'medium' }).format(parseDay(day))

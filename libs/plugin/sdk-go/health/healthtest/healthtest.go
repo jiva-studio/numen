@@ -86,7 +86,7 @@ func (h *service) ReportHealth(
 	_ context.Context, req *connect.Request[v1.ReportHealthRequest],
 ) (*connect.Response[v1.ReportHealthResponse], error) {
 	in := req.Msg.GetItem()
-	item := health.Item{Key: in.GetKey(), Severity: readSeverity(in.GetSeverity()), Text: in.GetText(), Detail: in.GetDetail()}
+	item := health.Item{Key: in.GetKey(), Severity: readSeverity(in.GetSeverity()), Text: in.GetText(), Detail: in.GetDetail(), Params: in.GetParams()}
 	if action := in.GetAction(); action != nil {
 		item.Action = &health.Action{Command: action.GetCommand(), Values: action.GetValues(), Title: action.GetTitle()}
 	}

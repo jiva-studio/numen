@@ -1,6 +1,7 @@
 package texts_test
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -223,8 +224,8 @@ func TestCreateTextWritesTheTextInATurnOfTheQueue(t *testing.T) {
 	if len(works) != 1 || works[0].IsUserStarted || releases != 1 {
 		t.Errorf("the works are %+v with %d turns released, want one background work and its turn released", works, releases)
 	}
-	task := host.Task{ID: "text:books/book.epub", Title: "Reading the text of book.epub", Detail: "books/book.epub"}
-	if reports := queue.ListReports(); !slices.Equal(reports, []host.Task{task}) {
+	task := host.Task{ID: "text:books/book.epub", Title: "task.readText", Params: map[string]string{"file": "book.epub"}, Detail: "books/book.epub"}
+	if reports := queue.ListReports(); !reflect.DeepEqual(reports, []host.Task{task}) {
 		t.Errorf("the reports are %+v, want %+v", reports, task)
 	}
 	if tasks := queue.ListTasks(); len(tasks) != 0 {

@@ -64,7 +64,7 @@ async function setup() {
   const commands = useDeclaredCommands({
     state: declarations.declared,
     list: listDeclaredCommands,
-    run: async () => ({ ok: true as const, value: { message: '', openedPath: '' } }),
+    run: async () => ({ ok: true as const, value: { message: '', openedPath: '' }, params: {} }),
     listItems: async () => [],
   })
   const target = { ...base.getTarget(), vault: { id: 'sea', name: 'Sea' }, isReady: true }

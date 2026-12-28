@@ -45,7 +45,7 @@ func newRoundFixture() *roundFixture {
 	}
 	f.uc = NewRound(Deps{
 		Pass: f.pass, Host: f.host, Links: f.links, Health: f.health, Warn: f.warn,
-		Describe: func(err error) string { return "desc:" + err.Error() },
+		Describe: func(err error) (string, map[string]string) { return "desc:" + err.Error(), nil },
 		Report: func(_ context.Context, vault domain.VaultID, err error) {
 			f.reportsMu.Lock()
 			f.reports = append(f.reports, roundReport{vault: vault, err: err})
@@ -239,8 +239,8 @@ func TestRoundFinishVault(t *testing.T) {
 			t.Fatalf("finishVault() = (%+v, %v), want failed", outcome, err)
 		}
 		item := f.health.Reported[0]
-		wantText := "Could not sync the vault «" + strings.Repeat("a", maxName) + "»"
-		if item.Key != keyFailed || item.Text != wantText || len([]rune(item.Detail)) != maxDetail || item.Severity != health.Warning {
+		if item.Key != keyFailed || item.Text != "health.vaultSyncFailed" || item.Params["vault"] != strings.Repeat("a", maxName) ||
+			len([]rune(item.Detail)) != maxDetail || item.Severity != health.Warning {
 			t.Fatalf("item = %+v (detail runes=%d)", item, len([]rune(item.Detail)))
 		}
 	})
@@ -281,8 +281,8 @@ func TestRoundListVaultsAndPassVault(t *testing.T) {
 		if !outcome.IsFailed || err != nil {
 			t.Fatalf("PassVault() = (%+v, %v), want failed", outcome, err)
 		}
-		if len(f.health.Reported) != 1 || !strings.Contains(f.health.Reported[0].Text, "Journal") {
-			t.Fatalf("reported = %+v, want Journal in text", f.health.Reported)
+		if len(f.health.Reported) != 1 || f.health.Reported[0].Params["vault"] != "Journal" {
+			t.Fatalf("reported = %+v, want the failure of Journal", f.health.Reported)
 		}
 	})
 
@@ -530,7 +530,7 @@ func TestPassVault_RaisesTheWarningOfAVaultStillFailingWhenAnotherRecovers(t *te
 	}
 
 	last := f.health.Reported[len(f.health.Reported)-1]
-	if last.Key != keyFailed || !strings.Contains(last.Text, "Journal") || last.Detail != "desc:disk full" {
+	if last.Key != keyFailed || last.Params["vault"] != "Journal" || last.Detail != "desc:disk full" {
 		t.Fatalf("last warning = %+v, want the failure of Journal", last)
 	}
 }
@@ -549,8 +549,8 @@ func TestFinishVault_TruncatesTheVaultNameToSixtyRunesAndTheDetailToFiveHundred(
 			t.Fatal(err)
 		}
 		item := f.health.Reported[0]
-		if want := "Could not sync the vault «" + one.wantName + "»"; item.Text != want {
-			t.Errorf("text of a name of %d runes = %q, want %q", len([]rune(one.name)), item.Text, want)
+		if got := item.Params["vault"]; got != one.wantName {
+			t.Errorf("vault of a name of %d runes = %q, want %q", len([]rune(one.name)), got, one.wantName)
 		}
 		if item.Detail != one.wantDetail {
 			t.Errorf("detail of %d runes = %d runes, want %d", len([]rune(one.detail))+5, len([]rune(item.Detail)), len([]rune(one.wantDetail)))
@@ -695,10 +695,11 @@ func TestPassVault_CountsAPassWhoseWritesAreRefusedAsConnected(t *testing.T) {
 
 func TestPassVault_NamesTheFailedVaultFromTheHostListing(t *testing.T) {
 	for _, one := range []struct {
-		listed   []domain.Vault
-		wantText string
+		listed    []domain.Vault
+		wantText  string
+		wantVault string
 	}{
-		{listed: []domain.Vault{{ID: "v0", Name: "Lectures"}, {ID: "v1", Name: "Journal"}}, wantText: "Could not sync the vault «Journal»"},
+		{listed: []domain.Vault{{ID: "v0", Name: "Lectures"}, {ID: "v1", Name: "Journal"}}, wantText: "health.vaultSyncFailed", wantVault: "Journal"},
 		{listed: []domain.Vault{{ID: "v0", Name: "Lectures"}}, wantText: textFailed},
 	} {
 		f := newRoundFixture()
@@ -709,8 +710,8 @@ func TestPassVault_NamesTheFailedVaultFromTheHostListing(t *testing.T) {
 		if _, err := f.uc.PassVault(t.Context(), domain.Vault{ID: "v1"}, true, true); err != nil {
 			t.Fatal(err)
 		}
-		if got := f.health.Reported[0].Text; got != one.wantText {
-			t.Errorf("text with the host listing %v = %q, want %q", one.listed, got, one.wantText)
+		if got := f.health.Reported[0]; got.Text != one.wantText || got.Params["vault"] != one.wantVault {
+			t.Errorf("item with the host listing %v = %+v, want %q of the vault %q", one.listed, got, one.wantText, one.wantVault)
 		}
 	}
 }
@@ -751,7 +752,7 @@ func TestPassVault_KeepsTheUnreachableWarningWhileAVaultStillFailsToReachTheServ
 		t.Errorf("cleared = %v, want %s kept while Journal cannot reach the server", f.health.Cleared, keyUnreachable)
 	}
 	last := f.health.Reported[len(f.health.Reported)-1]
-	if last.Key != keyFailed || last.Text != "Could not sync the vault «Lectures»" || last.Detail != "desc:disk full" {
+	if last.Key != keyFailed || last.Params["vault"] != "Lectures" || last.Detail != "desc:disk full" {
 		t.Errorf("last warning = %+v, want the failure of Lectures", last)
 	}
 }

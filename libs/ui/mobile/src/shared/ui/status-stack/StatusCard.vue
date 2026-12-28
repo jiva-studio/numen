@@ -3,7 +3,7 @@
  * One thing that does not work, as a tinted card: the whole card is one button that opens it (unless it is static, when
  * nothing opens), and a close control at its end dismisses it. The title and the quieter line wrap and are shown in full.
  */
-import { X } from '@lucide/vue'
+import { Info, X } from '@lucide/vue'
 import type { StackedStatus } from './StatusStack.types'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -25,6 +25,7 @@ const emit = defineEmits<{ open: []; dismiss: [] }>()
       :class="{ 'status-card__open--static': isStatic }"
       @click="isStatic || emit('open')"
     >
+      <Info v-if="item.tone === 'info'" class="status-card__icon" :size="20" aria-hidden="true" />
       <span class="status-card__title">{{ item.title }}</span>
       <span v-if="detail" class="status-card__detail">{{ detail }}</span>
     </component>
@@ -50,6 +51,21 @@ const emit = defineEmits<{ open: []; dismiss: [] }>()
 
 .status-card--alarm {
   background: var(--numen-phone-alarm-tint);
+}
+
+.status-card--info {
+  background: var(--numen-raised);
+}
+
+.status-card--info .status-card__open {
+  padding-inline-start: 2.875rem;
+}
+
+.status-card__icon {
+  position: absolute;
+  inset-inline-start: 1rem;
+  inset-block-start: 0.875rem;
+  color: var(--numen-hushed);
 }
 
 .status-card--caution {
@@ -93,6 +109,7 @@ const emit = defineEmits<{ open: []; dismiss: [] }>()
 .status-card__title,
 .status-card__detail {
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .status-card__title {

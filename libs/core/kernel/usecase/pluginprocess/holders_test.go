@@ -2,7 +2,7 @@ package pluginprocess_test
 
 import (
 	"errors"
-	"slices"
+	"reflect"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
@@ -36,7 +36,7 @@ func TestTheHoldersOfAProcessAreNamedByTheirPluginOrConnection(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("got %d processes, want one", len(got))
 	}
-	if want := (plugin.Holder{Who: "Maps", PluginID: mapsID, Why: "call tool"}); got[0].StartedBy != want {
+	if want := (plugin.Holder{Who: "Maps", PluginID: mapsID, Why: "call tool"}); !reflect.DeepEqual(got[0].StartedBy, want) {
 		t.Errorf("started by %+v, want %+v", got[0].StartedBy, want)
 	}
 	want := []plugin.Holder{
@@ -45,7 +45,7 @@ func TestTheHoldersOfAProcessAreNamedByTheirPluginOrConnection(t *testing.T) {
 		{Who: "Maps", PluginID: mapsID, ConnectionID: "conn-gone", Why: "call tool"},
 		{Who: "org.example.unknown", PluginID: "org.example.unknown", Why: "search"},
 	}
-	if !slices.Equal(got[0].Holders, want) {
+	if !reflect.DeepEqual(got[0].Holders, want) {
 		t.Errorf("holders %+v, want %+v", got[0].Holders, want)
 	}
 }
@@ -61,7 +61,7 @@ func TestAnInstallationWithoutConnectionsNamesAConnectionHolderByItsPlugin(t *te
 	got := receive(t, watch.Execute(t.Context()))
 
 	want := []plugin.Holder{{Who: "Maps", PluginID: mapsID, ConnectionID: "conn-keeper", Why: "call tool"}}
-	if len(got) != 1 || !slices.Equal(got[0].Holders, want) {
+	if len(got) != 1 || !reflect.DeepEqual(got[0].Holders, want) {
 		t.Fatalf("processes %+v, want atlas with the holders %+v", got, want)
 	}
 }
@@ -89,7 +89,7 @@ func TestAHolderIsNamedByItsPluginWhereTheConnectionOrThePluginHasNoName(t *test
 		{Who: "Maps", PluginID: mapsID, ConnectionID: "conn-unnamed", Why: "call tool"},
 		{Who: "org.example.nameless", PluginID: "org.example.nameless", Why: "search"},
 	}
-	if len(got) != 1 || !slices.Equal(got[0].Holders, want) {
+	if len(got) != 1 || !reflect.DeepEqual(got[0].Holders, want) {
 		t.Fatalf("processes %+v, want atlas with the holders %+v", got, want)
 	}
 }

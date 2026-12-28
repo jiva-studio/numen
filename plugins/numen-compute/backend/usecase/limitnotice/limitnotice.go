@@ -5,8 +5,8 @@ package limitnotice
 import (
 	"context"
 	"errors"
+	"strconv"
 	"sync"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
@@ -21,7 +21,6 @@ const key = "limit"
 type Notice struct {
 	health ports.Health
 	report ReportFault
-	zone   *time.Location
 
 	mu        sync.Mutex
 	isCleared bool
@@ -30,10 +29,9 @@ type Notice struct {
 // ReportFault writes a failure that nothing else handles.
 type ReportFault func(what string, err error)
 
-// New returns the notice over the health items of the host, writing a failed call of the host to report and the end
-// of the limit as a date in zone.
-func New(health ports.Health, report ReportFault, zone *time.Location) *Notice {
-	return &Notice{health: health, report: report, zone: zone, mu: sync.Mutex{}, isCleared: false}
+// New returns the notice over the health items of the host, writing a failed call of the host to report.
+func New(health ports.Health, report ReportFault) *Notice {
+	return &Notice{health: health, report: report, mu: sync.Mutex{}, isCleared: false}
 }
 
 // Update reports the limit where err is session.LimitReachedError, and clears its item where err is nil. Any other
@@ -43,7 +41,10 @@ func (n *Notice) Update(ctx context.Context, err error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if limit, isLimit := errors.AsType[session.LimitReachedError](err); isLimit {
-		item := health.Item{Key: key, Severity: health.Error, Text: n.getText(limit), Detail: "", Action: nil}
+		item := health.Item{
+			Key: key, Severity: health.Error, Text: getText(limit), Detail: "",
+			Params: map[string]string{"until": strconv.FormatInt(limit.Until.UnixMilli(), 10)}, Action: nil,
+		}
 		n.isCleared = false
 		if reportErr := n.health.Report(ctx, item); reportErr != nil {
 			n.report("report the "+key+" health item", reportErr)
@@ -60,10 +61,9 @@ func (n *Notice) Update(ctx context.Context, err error) {
 	n.isCleared = true
 }
 
-func (n *Notice) getText(limit session.LimitReachedError) string {
-	until := limit.Until.In(n.zone).Format("2 January 2006")
+func getText(limit session.LimitReachedError) string {
 	if limit.IsFreeUsePaused {
-		return "Free use is paused until " + until
+		return "health.freeUsePaused"
 	}
-	return "Monthly limit reached until " + until
+	return "health.monthlyLimit"
 }

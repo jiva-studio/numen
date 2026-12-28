@@ -15,6 +15,7 @@ import {
   Fingerprint,
   IslandCard,
   formatDay,
+  getDateLocale,
   getNow,
   type CardActionItem,
 } from '@numen/ui'
@@ -60,7 +61,7 @@ const accountActions = computed<readonly CardActionItem[]>(() => [
   },
 ])
 const linked = computed(() => {
-  const date = formatDay(props.info.deviceAddedAt, getNow())
+  const date = formatDay(props.info.deviceAddedAt, getNow(), getDateLocale())
   return date === '' ? t('devices.linked') : t('devices.linkedOn', { date })
 })
 const thisDevice = computed<DeviceInfo>(() => ({

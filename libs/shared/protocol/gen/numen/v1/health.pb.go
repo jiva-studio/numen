@@ -157,7 +157,10 @@ type HealthItem struct {
 	// More about the concern, at most 500 characters. Empty has none.
 	Detail string `protobuf:"bytes,5,opt,name=detail,proto3" json:"detail,omitempty"`
 	// The fix a person runs. Unset offers none.
-	Action        *HealthAction `protobuf:"bytes,6,opt,name=action,proto3" json:"action,omitempty"`
+	Action *HealthAction `protobuf:"bytes,6,opt,name=action,proto3" json:"action,omitempty"`
+	// The values of the parameters of text, detail and the title of the action,
+	// where these are keys of the locale files of the plugin.
+	Params        map[string]string `protobuf:"bytes,7,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -230,6 +233,13 @@ func (x *HealthItem) GetDetail() string {
 func (x *HealthItem) GetAction() *HealthAction {
 	if x != nil {
 		return x.Action
+	}
+	return nil
+}
+
+func (x *HealthItem) GetParams() map[string]string {
+	if x != nil {
+		return x.Params
 	}
 	return nil
 }
@@ -496,7 +506,7 @@ const file_numen_v1_health_proto_rawDesc = "" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x1a9\n" +
 	"\vValuesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xcd\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc2\x02\n" +
 	"\n" +
 	"HealthItem\x12\x1b\n" +
 	"\tplugin_id\x18\x01 \x01(\tR\bpluginId\x12\x10\n" +
@@ -504,7 +514,11 @@ const file_numen_v1_health_proto_rawDesc = "" +
 	"\bseverity\x18\x03 \x01(\x0e2\x18.numen.v1.HealthSeverityR\bseverity\x12\x12\n" +
 	"\x04text\x18\x04 \x01(\tR\x04text\x12\x16\n" +
 	"\x06detail\x18\x05 \x01(\tR\x06detail\x12.\n" +
-	"\x06action\x18\x06 \x01(\v2\x16.numen.v1.HealthActionR\x06action\"?\n" +
+	"\x06action\x18\x06 \x01(\v2\x16.numen.v1.HealthActionR\x06action\x128\n" +
+	"\x06params\x18\a \x03(\v2 .numen.v1.HealthItem.ParamsEntryR\x06params\x1a9\n" +
+	"\vParamsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"?\n" +
 	"\x13ReportHealthRequest\x12(\n" +
 	"\x04item\x18\x01 \x01(\v2\x14.numen.v1.HealthItemR\x04item\"\x16\n" +
 	"\x14ReportHealthResponse\"C\n" +
@@ -538,7 +552,7 @@ func file_numen_v1_health_proto_rawDescGZIP() []byte {
 }
 
 var file_numen_v1_health_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_numen_v1_health_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_numen_v1_health_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_numen_v1_health_proto_goTypes = []any{
 	(HealthSeverity)(0),          // 0: numen.v1.HealthSeverity
 	(*HealthAction)(nil),         // 1: numen.v1.HealthAction
@@ -550,24 +564,26 @@ var file_numen_v1_health_proto_goTypes = []any{
 	(*WatchHealthRequest)(nil),   // 7: numen.v1.WatchHealthRequest
 	(*WatchHealthResponse)(nil),  // 8: numen.v1.WatchHealthResponse
 	nil,                          // 9: numen.v1.HealthAction.ValuesEntry
+	nil,                          // 10: numen.v1.HealthItem.ParamsEntry
 }
 var file_numen_v1_health_proto_depIdxs = []int32{
-	9, // 0: numen.v1.HealthAction.values:type_name -> numen.v1.HealthAction.ValuesEntry
-	0, // 1: numen.v1.HealthItem.severity:type_name -> numen.v1.HealthSeverity
-	1, // 2: numen.v1.HealthItem.action:type_name -> numen.v1.HealthAction
-	2, // 3: numen.v1.ReportHealthRequest.item:type_name -> numen.v1.HealthItem
-	2, // 4: numen.v1.WatchHealthResponse.items:type_name -> numen.v1.HealthItem
-	3, // 5: numen.v1.PluginHealthService.ReportHealth:input_type -> numen.v1.ReportHealthRequest
-	5, // 6: numen.v1.PluginHealthService.ClearHealth:input_type -> numen.v1.ClearHealthRequest
-	7, // 7: numen.v1.PluginHealthService.WatchHealth:input_type -> numen.v1.WatchHealthRequest
-	4, // 8: numen.v1.PluginHealthService.ReportHealth:output_type -> numen.v1.ReportHealthResponse
-	6, // 9: numen.v1.PluginHealthService.ClearHealth:output_type -> numen.v1.ClearHealthResponse
-	8, // 10: numen.v1.PluginHealthService.WatchHealth:output_type -> numen.v1.WatchHealthResponse
-	8, // [8:11] is the sub-list for method output_type
-	5, // [5:8] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	9,  // 0: numen.v1.HealthAction.values:type_name -> numen.v1.HealthAction.ValuesEntry
+	0,  // 1: numen.v1.HealthItem.severity:type_name -> numen.v1.HealthSeverity
+	1,  // 2: numen.v1.HealthItem.action:type_name -> numen.v1.HealthAction
+	10, // 3: numen.v1.HealthItem.params:type_name -> numen.v1.HealthItem.ParamsEntry
+	2,  // 4: numen.v1.ReportHealthRequest.item:type_name -> numen.v1.HealthItem
+	2,  // 5: numen.v1.WatchHealthResponse.items:type_name -> numen.v1.HealthItem
+	3,  // 6: numen.v1.PluginHealthService.ReportHealth:input_type -> numen.v1.ReportHealthRequest
+	5,  // 7: numen.v1.PluginHealthService.ClearHealth:input_type -> numen.v1.ClearHealthRequest
+	7,  // 8: numen.v1.PluginHealthService.WatchHealth:input_type -> numen.v1.WatchHealthRequest
+	4,  // 9: numen.v1.PluginHealthService.ReportHealth:output_type -> numen.v1.ReportHealthResponse
+	6,  // 10: numen.v1.PluginHealthService.ClearHealth:output_type -> numen.v1.ClearHealthResponse
+	8,  // 11: numen.v1.PluginHealthService.WatchHealth:output_type -> numen.v1.WatchHealthResponse
+	9,  // [9:12] is the sub-list for method output_type
+	6,  // [6:9] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_health_proto_init() }
@@ -581,7 +597,7 @@ func file_numen_v1_health_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_health_proto_rawDesc), len(file_numen_v1_health_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   9,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -19,7 +19,7 @@ const PLUGIN_ID = 'sample.decks'
 const manifest: Manifest = createMockManifest(PLUGIN_ID, {
   name: 'Decks',
   permissions: ['vault:read'],
-  tabKinds: ['deck'],
+  tabKinds: [{ kind: 'deck', title: 'Deck' }],
 })
 
 const DeckPane = defineComponent({ render: () => h('div', { class: 'deck' }, 'the deck') })
@@ -64,7 +64,6 @@ const createWindow = () => {
       .plugin.register.addTabKind<{ targetPath: string; saved?: JsonValue | undefined }>({
         kind: 'deck',
         component: DeckPane,
-        title: 'Deck',
         open: (targetPath, _id, saved) => ({ targetPath, saved }),
         getOpenTab: (state) => ({ path: state.targetPath }),
         getState: (state) => state.saved ?? { page: 1 },

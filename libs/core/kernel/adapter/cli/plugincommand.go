@@ -76,9 +76,9 @@ func (c declaredCommand) Run(ctx context.Context, term terminal, args []string) 
 	}
 	result, err := commands.ByName.ExecuteByName(ctx, commands.Open, positional[0], call)
 	if err != nil {
-		return err
+		return formatCommandError(list, c.entry.PluginID, err)
 	}
-	return writeResult(term.out, result)
+	return writeResult(term.out, list, c.entry.PluginID, result)
 }
 
 func newArgumentFlags(declared manifest.Command) (*flag.FlagSet, map[string]string) {
@@ -99,10 +99,19 @@ func newArgumentFlags(declared manifest.Command) (*flag.FlagSet, map[string]stri
 	return fs, arguments
 }
 
-func writeResult(out io.Writer, result plugin.CommandResult) error {
+func formatCommandError(list plugincommand.List, pluginID string, err error) error {
+	failed, isFailed := errors.AsType[*plugin.CommandFailedError](err)
+	if !isFailed {
+		return err
+	}
+	sentence := getEnglishText(list, pluginID, failed.Message, failed.Params)
+	return errors.New(strings.Replace(err.Error(), failed.Message, sentence, 1))
+}
+
+func writeResult(out io.Writer, list plugincommand.List, pluginID string, result plugin.CommandResult) error {
 	r := newReporter(out)
 	if result.Message != "" {
-		r.WriteLine(result.Message)
+		r.WriteLine(getEnglishText(list, pluginID, result.Message, result.Params))
 	}
 	if result.OpenedPath != "" {
 		r.WriteLine(result.OpenedPath)

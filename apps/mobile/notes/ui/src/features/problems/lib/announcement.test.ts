@@ -16,8 +16,9 @@ const NOT_READ: ProblemSources = { ...NOTHING, identity: null, subscription: und
 
 const createSubscription = (state: Subscription['state']): Subscription => ({
   planId: 'plus-year',
-  date: '12/04/2027',
-  storage: '1 GB of 20 GB',
+  date: '2027-04-12T00:00:00Z',
+  usedBytes: 2 ** 30,
+  quotaBytes: 20 * 2 ** 30,
   state,
   store: '',
 })

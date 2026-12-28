@@ -24,13 +24,15 @@ const (
 )
 
 // Device is the state of the sync of a device. IsChosen is whether the person chose Numen Sync on it; the server is not
-// asked while it is false. StopReason is the text of the error that stops the sync, empty while none does.
+// asked while it is false. StopReason is the text of the error that stops the sync, as a key of the locale files, empty
+// while none does, and Params the values of its parameters.
 // SubscriptionChanges and CatalogChanges are zero when HasIdentity is false.
 type Device struct {
 	HasIdentity         bool
 	IsChosen            bool
 	IsReachable         bool
 	StopReason          string
+	Params              map[string]string
 	SubscriptionChanges uint64
 	CatalogChanges      uint64
 }

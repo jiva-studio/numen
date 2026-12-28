@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"sync"
 	"testing"
@@ -343,7 +344,7 @@ func TestACallForAConnectionLeasesThePluginOfTheToolForTheConnection(t *testing.
 	host.mu.Lock()
 	defer host.mu.Unlock()
 	want := []plugin.Holder{{PluginID: callerPlugin, ConnectionID: "conn-keeper", Why: "call tool tree_count"}}
-	if !slices.Equal(host.holders, want) {
+	if !reflect.DeepEqual(host.holders, want) {
 		t.Errorf("the call held the plugin for %+v, want %+v", host.holders, want)
 	}
 }

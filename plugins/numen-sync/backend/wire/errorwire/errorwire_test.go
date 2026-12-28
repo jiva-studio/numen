@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"strings"
 	"testing"
 	"time"
@@ -43,7 +44,7 @@ func TestGetCode_MapsTheErrorsOfTheSubscriptionMethodsToTheCodesTheFrontendReads
 	}
 }
 
-func TestGetCodeAndGetText_DistinguishShareErrorsFromOtherErrors(t *testing.T) {
+func TestGetCodeAndDescribe_DistinguishShareErrorsFromOtherErrors(t *testing.T) {
 	for name, one := range map[string]struct {
 		err      error
 		wantCode server.ErrorCode
@@ -75,7 +76,7 @@ func TestGetCodeAndGetText_DistinguishShareErrorsFromOtherErrors(t *testing.T) {
 		if got := GetCode(one.err); got != one.wantCode {
 			t.Errorf("%s: code = %q, want %q", name, got, one.wantCode)
 		}
-		if got := GetText(one.err); got != one.wantText {
+		if _, got := NewFailures().Describe(t.Context(), name, one.err); got != one.wantText {
 			t.Errorf("%s: text = %q, want %q", name, got, one.wantText)
 		}
 	}
@@ -170,7 +171,7 @@ func TestDescribe_LogsTheSameFailureOfAnOperationOnce(t *testing.T) {
 	}
 }
 
-func TestGetCodeAndGetText_AnswerAStoppedOrCanceledTransferWithAPlainSentence(t *testing.T) {
+func TestGetCodeAndDescribe_AnswerAStoppedOrCanceledTransferWithAPlainSentence(t *testing.T) {
 	for name, one := range map[string]struct {
 		err      error
 		wantText string
@@ -183,21 +184,43 @@ func TestGetCodeAndGetText_AnswerAStoppedOrCanceledTransferWithAPlainSentence(t 
 		if got := GetCode(one.err); got != server.CodeUnavailable {
 			t.Errorf("%s: code = %q, want %q", name, got, server.CodeUnavailable)
 		}
-		if got := GetText(one.err); got != one.wantText {
+		if _, got := NewFailures().Describe(t.Context(), name, one.err); got != one.wantText {
 			t.Errorf("%s: text = %q, want %q", name, got, one.wantText)
 		}
 	}
 }
 
-func TestGetText_NamesTheWaitBeforeTheNextPassWhenTheServerLimitsTheCalls(t *testing.T) {
-	for wait, want := range map[time.Duration]string{
-		30 * time.Second:  "The sync server is busy. Numen tries again in 1 minute.",
-		3 * time.Minute:   "The sync server is busy. Numen tries again in 3 minutes.",
-		181 * time.Second: "The sync server is busy. Numen tries again in 4 minutes.",
-	} {
+func TestGetDetail_NamesTheWaitBeforeTheNextPassWhenTheServerLimitsTheCalls(t *testing.T) {
+	for wait, want := range map[time.Duration]string{30 * time.Second: "1", 3 * time.Minute: "3", 181 * time.Second: "4"} {
 		err := fmt.Errorf("pull: %w", sessiondomain.RateLimitedError{RetryAfter: wait, Cause: errors.New("resource_exhausted: too many requests")})
-		if got := GetText(err); got != want {
-			t.Errorf("GetText(%v) = %q, want %q", wait, got, want)
+		if key, params := GetDetail(err); key != "health.serverBusyWait" || params["minutes"] != want {
+			t.Errorf("GetDetail(%v) = %q %v, want the wait of %s minutes", wait, key, params, want)
+		}
+	}
+}
+
+func TestGetDetail_ReturnsTheKeyOfTheFailureAndItsParams(t *testing.T) {
+	for name, one := range map[string]struct {
+		err        error
+		wantKey    string
+		wantParams map[string]string
+	}{
+		"folder gone": {
+			err:     fmt.Errorf("pass: %w", vaultlink.FolderMissingError{Name: "Recipes", Path: "/home/anna/Recipes"}),
+			wantKey: "error.folderMissing", wantParams: map[string]string{"name": "Recipes", "path": "/home/anna/Recipes"},
+		},
+		"restricted": {
+			err:     transfer.AccountRestrictedError{ReasonCode: "abuse_review", Cause: nil},
+			wantKey: "error.accountRestrictedReason", wantParams: map[string]string{"reason": "abuse_review"},
+		},
+		"restricted without a code": {err: transfer.AccountRestrictedError{ReasonCode: "", Cause: nil}, wantKey: "error.accountRestricted"},
+		"server away":               {err: fmt.Errorf("pull: %w", sessiondomain.ErrUnreachable), wantKey: "error.unreachable"},
+		"a share gone back":         {err: fmt.Errorf("pull: %w", share.ErrRolledBack), wantKey: "error.shareWentBack"},
+		"a failure with no key":     {err: share.ErrOwnIdentity, wantKey: "That is your own identity"},
+		"another error":             {err: errors.New("broken"), wantKey: "error.unknown"},
+	} {
+		if key, params := GetDetail(one.err); key != one.wantKey || !maps.Equal(params, one.wantParams) {
+			t.Errorf("%s: GetDetail = %q %v, want %q %v", name, key, params, one.wantKey, one.wantParams)
 		}
 	}
 }

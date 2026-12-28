@@ -59,3 +59,20 @@ func TestRemovingAPluginKeepsTheItemsOfTheOthers(t *testing.T) {
 		t.Errorf("items after removing all = %+v", list)
 	}
 }
+
+func TestAWatchGetsTheListAgainWhenOnlyAParamOfAnItemChanges(t *testing.T) {
+	items := plugin.NewHealthList()
+	item := plugindomain.HealthItem{
+		PluginID: atlasID, Key: "upload", Severity: plugindomain.HealthWarning, Text: "health.upload", Params: map[string]string{"count": "3"},
+	}
+	items.Set(item)
+	watch := items.Watch(t.Context())
+	receiveItems(t, watch)
+
+	item.Params = map[string]string{"count": "4"}
+	items.Set(item)
+
+	if list := receiveItems(t, watch); len(list) != 1 || list[0].Params["count"] != "4" {
+		t.Errorf("list = %+v, want the item with the count 4", list)
+	}
+}

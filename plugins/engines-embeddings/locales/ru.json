@@ -20,5 +20,9 @@
   "manifest.settings.minChunkLength.description": "Сколько символов должно быть во фрагменте, чтобы он получил вектор",
   "manifest.settings.minChunkLength.details": "Минимальное число символов, при котором фрагмент текста получает вектор. Более короткие фрагменты находятся только по словам.",
   "manifest.settings.chunkTokens.title": "Максимальный фрагмент заметки в токенах",
-  "manifest.settings.chunkTokens.description": "Самый большой фрагмент заметки в токенах, который получает один вектор"
+  "manifest.settings.chunkTokens.description": "Самый большой фрагмент заметки в токенах, который получает один вектор",
+  "health.noConnection": "Выберите подключение в настройках плагина Vector Embeddings",
+  "health.noProfile": "Нет профиля для модели «{model}»: добавьте его файлом .json в папку {folder} или выберите одну из моделей: {models}",
+  "health.connectionsFailed": "Ни одно подключение не ответило: {reasons}",
+  "health.connectionStopped": "Подключение {connection} прервало запрос: {reason}"
 }

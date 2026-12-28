@@ -8,7 +8,6 @@ import {
   type PluginContext,
 } from '@numen/plugin-sdk'
 import { createRecorderTab } from './api/saveRecording'
-import { t } from './lib/t'
 import MediaTab from './ui/MediaTab.vue'
 import RecordingTab from './ui/RecordingTab.vue'
 import MediaRecordingTab from './ui/MediaRecordingTab.vue'
@@ -39,7 +38,6 @@ export function activate(plugin: PluginContext, host: HostServices): void {
   plugin.register.addReader({
     id: 'media-viewer',
     component: withRecordings(RecordingTab, recordings),
-    title: 'Audio Player',
     icon: AudioLines,
     capabilities: ['recording', 'media', 'audio'],
   })
@@ -48,7 +46,6 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     kind: RECORDER,
     open: (folder) => createRecorderTab(folder, host),
     component: MediaRecordingTab,
-    getTitle: () => t('recorder.title'),
   })
 
   plugin.register.addTabKind<MediaTabState>({

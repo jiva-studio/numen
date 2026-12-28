@@ -9,7 +9,6 @@ import type { TextRange } from './types'
 export interface ReaderRegistration {
   id: string
   component: Component
-  title?: string
   icon?: Component
   capabilities?: readonly string[]
 }

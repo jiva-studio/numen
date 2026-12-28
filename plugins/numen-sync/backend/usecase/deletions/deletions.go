@@ -11,8 +11,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"time"
-	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -116,8 +116,8 @@ func (u *GuardDeletions) pause(ctx context.Context, in transfer.GuardInput) (tra
 	if err := u.deps.Pending.WritePending(ctx, in.Vault, state); err != nil {
 		return 0, fmt.Errorf("keep the pending removals: %w", err)
 	}
-	text := getPauseText(state, u.getVaultName(ctx, in.Vault))
-	item := health.Item{Key: GetHealthKey(in.Vault), Severity: health.Error, Text: text, Detail: "", Action: health.OpenSettings("")}
+	text, params := getPauseText(state, u.getVaultName(ctx, in.Vault))
+	item := health.Item{Key: GetHealthKey(in.Vault), Severity: health.Error, Text: text, Detail: "", Params: params, Action: health.OpenSettings("")}
 	if err := u.deps.Health.Report(ctx, item); err != nil {
 		return 0, fmt.Errorf("report the paused removals: %w", err)
 	}
@@ -145,29 +145,20 @@ func (u *GuardDeletions) getVaultName(ctx context.Context, id domain.VaultID) st
 	return ""
 }
 
-func getPauseText(state transfer.PausedRemovals, vaultName string) string {
-	text := formatPauseText(state, vaultName)
-	over := utf8.RuneCountInString(text) - health.MaxTextLength
-	if over <= 0 {
-		return text
+func getPauseText(state transfer.PausedRemovals, vaultName string) (text string, params map[string]string) {
+	params = map[string]string{"count": strconv.Itoa(len(state.Files)), "total": strconv.Itoa(state.Tracked)}
+	isApplied := state.Direction == transfer.DirectionApply
+	if vaultName == "" {
+		if isApplied {
+			return "health.syncPausedElsewhere", params
+		}
+		return "health.syncPaused", params
 	}
-	name := []rune(vaultName)
-	kept := len(name) - over - 1
-	if kept < 1 {
-		return formatPauseText(state, "")
+	params["vault"] = vaultName
+	if isApplied {
+		return "health.vaultSyncPausedElsewhere", params
 	}
-	return formatPauseText(state, string(name[:kept])+"…")
-}
-
-func formatPauseText(state transfer.PausedRemovals, vaultName string) string {
-	subject := "Sync"
-	if vaultName != "" {
-		subject = fmt.Sprintf("Sync of «%s»", vaultName)
-	}
-	if state.Direction == transfer.DirectionApply {
-		return fmt.Sprintf("%s is paused: %d of %d files were removed on another computer", subject, len(state.Files), state.Tracked)
-	}
-	return fmt.Sprintf("%s is paused: %d of %d files are removed", subject, len(state.Files), state.Tracked)
+	return "health.vaultSyncPaused", params
 }
 
 func isShown(paused transfer.PausedRemovals, candidate transfer.Removal) bool {

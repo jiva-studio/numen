@@ -4,10 +4,10 @@
 import { watch, type Ref } from 'vue'
 import { MANIFEST_NAME_KEY, type CoreTask } from '@numen/core-client'
 import type { PluginTaskStatus, TaskHost } from '@numen/plugin-sdk'
-import { getManifestText } from './manifestTexts'
+import { getManifestText, getPluginText } from './manifestTexts'
 
 /** One piece of work in the window's task list, as the window reports it. */
-type WindowTask = Pick<CoreTask, 'id' | 'label' | 'about' | 'error'> & {
+type WindowTask = Pick<CoreTask, 'id' | 'label' | 'about' | 'error' | 'params'> & {
   readonly progress: Pick<CoreTask['progress'], 'completedCount' | 'total'>
   readonly source: Pick<CoreTask['source'], 'pluginId' | 'pluginName'>
 }
@@ -20,11 +20,11 @@ const toStatus = (task: WindowTask): PluginTaskStatus => ({
     MANIFEST_NAME_KEY,
     task.source.pluginName,
   ),
-  title: task.label,
+  title: getPluginText(task.source.pluginId, task.label, task.params),
   about: task.about,
   done: task.progress.completedCount,
   total: task.progress.total,
-  error: task.error,
+  error: getPluginText(task.source.pluginId, task.error, task.params),
 })
 
 const watchTasks = (

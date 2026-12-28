@@ -240,7 +240,8 @@ describe('the fixtures of the vaults service', () => {
       hasIdentity: true,
       isSyncChosen: true,
       isReachable: true,
-      stopReason: 'This device was revoked',
+      stopReason: 'health.vaultSyncPaused',
+      params: { vault: 'Recipes', count: '6', total: '10' },
       subscriptionChanges: 2,
       catalogChanges: 1,
     }

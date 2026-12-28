@@ -1,14 +1,57 @@
 import { runInNewContext } from 'node:vm'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { Code, ConnectError } from '@connectrpc/connect'
 
-import { ReportedError, formatErrorCodeMessage, formatErrorMessage } from './error'
+import {
+  ReportedError,
+  formatErrorCodeMessage,
+  formatErrorMessage,
+  isGenericMessage,
+  setMessageLanguage,
+} from './index'
 
 /** Past every error code the schema names today. */
 const UNNAMED_CODE = 999
 
 /** Past every code connect's own enum names today. */
 const UNNAMED_CONNECT_CODE = 999 as Code
+
+afterEach(() => setMessageLanguage({ getLanguage: () => 'en' }))
+
+describe('the language of the messages', () => {
+  it('changes the message when the language of the application changes', () => {
+    let language = 'en'
+    setMessageLanguage({ getLanguage: () => language })
+    const failure = new ConnectError('', Code.NotFound)
+    expect(formatErrorMessage(failure)).toBe('not found')
+
+    language = 'ru'
+
+    expect(formatErrorMessage(failure)).toBe('не найдено')
+    expect(formatErrorCodeMessage(1)).toBe('заметки нет в хранилище')
+  })
+
+  it('uses English for a language with no texts', () => {
+    setMessageLanguage({ getLanguage: () => 'nl' })
+
+    expect(formatErrorMessage(new ConnectError('', Code.NotFound))).toBe('not found')
+  })
+})
+
+describe('isGenericMessage', () => {
+  it.each(['en', 'ru'])('tells a message with a reason from one without it in %s', (language) => {
+    setMessageLanguage({ getLanguage: () => language })
+    const isGeneric = (code: Code) =>
+      isGenericMessage(formatErrorMessage(new ConnectError('', code)))
+
+    expect([Code.Unknown, Code.Internal, Code.DeadlineExceeded].map(isGeneric)).toStrictEqual([
+      true,
+      true,
+      true,
+    ])
+    expect(isGeneric(Code.NotFound)).toBe(false)
+  })
+})
 
 describe('an error code', () => {
   it('says nothing where there was no error', () => {

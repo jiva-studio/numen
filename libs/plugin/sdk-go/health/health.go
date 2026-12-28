@@ -44,10 +44,12 @@ type Item struct {
 	Key string
 	// Severity is how bad it is.
 	Severity Severity
-	// Text is one sentence a person reads.
+	// Text is one sentence a person reads, or its key in the locale files of the plugin.
 	Text string
-	// Detail is more about it; empty has none.
+	// Detail is more about it, or its key; empty has none.
 	Detail string
+	// Params are the values of the parameters of Text, Detail and the title of the action.
+	Params map[string]string
 	// Action is the fix a person runs; nil offers none.
 	Action *Action
 }
@@ -119,7 +121,7 @@ func (c *Client) Clear(ctx context.Context, key string) error {
 }
 
 func writeItem(item Item) *v1.HealthItem {
-	out := &v1.HealthItem{Key: item.Key, Severity: writeSeverity(item.Severity), Text: item.Text, Detail: item.Detail}
+	out := &v1.HealthItem{Key: item.Key, Severity: writeSeverity(item.Severity), Text: item.Text, Detail: item.Detail, Params: item.Params}
 	if item.Action != nil {
 		out.Action = &v1.HealthAction{Command: item.Action.Command, Values: item.Action.Values, Title: item.Action.Title}
 	}

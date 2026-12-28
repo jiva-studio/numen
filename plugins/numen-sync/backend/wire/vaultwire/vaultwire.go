@@ -221,6 +221,7 @@ func (v *VaultList) GetStatus(ctx context.Context, _ api.GetStatusRequest) (api.
 func getAPIStatus(status syncphase.Device) api.GetStatusResponse {
 	return api.GetStatusResponse{
 		HasIdentity: status.HasIdentity, IsSyncChosen: status.IsChosen, IsReachable: status.IsReachable, StopReason: status.StopReason,
+		Params:              status.Params,
 		SubscriptionChanges: status.SubscriptionChanges, CatalogChanges: status.CatalogChanges,
 	}
 }

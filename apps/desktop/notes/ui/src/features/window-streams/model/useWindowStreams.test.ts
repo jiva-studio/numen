@@ -469,6 +469,7 @@ describe('what the application is doing', () => {
     progress: { completedCount: count, total: 400, counting: 'items' },
     error: '',
     source: { isUserStarted: true, pluginId: '', pluginName: '' },
+    params: {},
     isCancellable: false,
     kind: 'work',
   })

@@ -1,0 +1,16 @@
+{
+  "health.monthlyLimit": "Monthly limit reached until {until, date, ::d} {until, date, ::MMMM} {until, date, ::yyyy}",
+  "health.freeUsePaused": "Free use is paused until {until, date, ::d} {until, date, ::MMMM} {until, date, ::yyyy}",
+  "task.transcribe": "Transcribing a recording",
+  "command.transcribe": "transcribing {path}",
+  "error.alreadyTranscribing": "{path}: the recording is already being transcribed",
+  "error.closed": "the transcriptions are closed",
+  "error.limitReached": "the monthly limit is reached",
+  "error.freeUsePaused": "the free use is paused",
+  "error.signInLimited": "the sign-in server limits the sign-ins for {minutes} min",
+  "error.noIdentity": "no identity on this device",
+  "error.sessionRefused": "the server refused the session of this device",
+  "error.serverUnreachable": "the server could not be reached",
+  "error.updateRequired": "the server needs another version of Numen",
+  "error.insecureAddress": "the server address must be https, or http on this computer"
+}

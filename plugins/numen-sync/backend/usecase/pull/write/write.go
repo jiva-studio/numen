@@ -155,7 +155,7 @@ func (w *Writer) settleFailure(ctx context.Context, stored *note.StoredRevision,
 	case errors.Is(err, host.ErrHashMismatch), errors.Is(err, transfer.ErrIntegrity):
 		w.parts.Progress.Hold(stored.Seq)
 		return errors.Join(w.deps.Downloads.Discard(ctx, w.parts.Vault, rev.FileID), w.deps.Health.Report(ctx, health.Item{
-			Key: KeyIntegrity, Severity: health.Error, Text: "A file from the sync server is damaged", Detail: healthkey.TruncateText(filePath, health.MaxDetailLength), Action: nil,
+			Key: KeyIntegrity, Severity: health.Error, Text: "health.fileDamaged", Detail: healthkey.TruncateText(filePath, health.MaxDetailLength), Action: nil,
 		}))
 	}
 	return err

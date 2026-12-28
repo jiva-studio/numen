@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -136,8 +135,8 @@ func TestGuardDeletions_KeepsTheFilesTheCountAndTheDirectionOfAPauseAndReportsTh
 		t.Errorf("state = %+v, want a send of 6 files of 10 tracked at the time of the clock", state)
 	}
 	item := s.health.items[deletions.GetHealthKey(vaultID)]
-	if item.Severity != health.Error || item.Text != "Sync is paused: 6 of 10 files are removed" {
-		t.Errorf("health item = %+v, want an error that reads %q", item, "Sync is paused: 6 of 10 files are removed")
+	if item.Severity != health.Error || item.Text != "health.syncPaused" || item.Params["count"] != "6" || item.Params["total"] != "10" {
+		t.Errorf("health item = %+v, want an error of 6 of 10 files", item)
 	}
 }
 
@@ -150,7 +149,7 @@ func TestGuardDeletions_ReportsThatFilesWereRemovedOnAnotherComputerForAnApply(t
 	if verdict != transfer.Pause || s.store.states[vaultID].Direction != transfer.DirectionApply {
 		t.Fatalf("verdict = %d, state = %+v, want a pause of an apply", verdict, s.store.states[vaultID])
 	}
-	if text := s.health.items[deletions.GetHealthKey(vaultID)].Text; text != "Sync is paused: 6 of 10 files were removed on another computer" {
+	if text := s.health.items[deletions.GetHealthKey(vaultID)].Text; text != "health.syncPausedElsewhere" {
 		t.Errorf("text = %q, want the text of an apply", text)
 	}
 }
@@ -237,31 +236,26 @@ func TestGuardDeletions_NamesTheVaultAndOpensTheSettingsWhereThePauseIsAnswered(
 	}
 
 	item := items.items[deletions.GetHealthKey(vaultID)]
-	if want := "Sync of «Papers» is paused: 6 of 10 files are removed"; item.Text != want {
-		t.Errorf("text = %q, want %q", item.Text, want)
+	if item.Text != "health.vaultSyncPaused" || item.Params["vault"] != "Papers" {
+		t.Errorf("item = %+v, want the pause of Papers", item)
 	}
 	if item.Action == nil || item.Action.Command != health.OpenSettings("").Command {
 		t.Errorf("action = %+v, want the settings of Numen Sync, where the pause is answered", item.Action)
 	}
 }
 
-func TestGuardDeletions_ShortensALongVaultNameToTheTextLimitOfTheHost(t *testing.T) {
+func TestGuardDeletions_NamesTheVaultWhoseFilesWereRemovedOnAnotherComputer(t *testing.T) {
 	t.Parallel()
 	store := &pendingStore{states: map[domain.VaultID]transfer.PausedRemovals{}}
 	items := &healthItems{items: map[string]health.Item{}}
-	name := strings.Repeat("Field notes of the expedition ", 3)[:80]
-	vaults := namedVaults{{ID: vaultID, Name: name}}
+	vaults := namedVaults{{ID: vaultID, Name: "Field notes"}}
 	guard := deletions.NewGuardDeletions(deletions.Deps{Pending: store, Health: items, Clock: fixedClock{now: time.Date(2026, 11, 23, 10, 0, 0, 0, time.UTC)}, Vaults: vaults})
 
 	if _, err := guard.Execute(t.Context(), transfer.GuardInput{Vault: vaultID, Direction: transfer.DirectionApply, Candidates: removals(6), Tracked: 10}); err != nil {
 		t.Fatalf("Execute: %v", err)
 	}
 
-	text := items.items[deletions.GetHealthKey(vaultID)].Text
-	if count := utf8.RuneCountInString(text); count != health.MaxTextLength {
-		t.Errorf("text has %d characters, want %d: %q", count, health.MaxTextLength, text)
-	}
-	if !strings.HasPrefix(text, "Sync of «Field notes") || !strings.Contains(text, "…» is paused: 6 of 10 files were removed on another computer") {
-		t.Errorf("text = %q, want the start of the name, an ellipsis and the whole sentence", text)
+	if item := items.items[deletions.GetHealthKey(vaultID)]; item.Text != "health.vaultSyncPausedElsewhere" || item.Params["vault"] != "Field notes" {
+		t.Errorf("item = %+v, want the pause of Field notes", item)
 	}
 }

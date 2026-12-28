@@ -27,9 +27,12 @@ type fakeContact struct{ failure error }
 
 func (c *fakeContact) GetFailure() error { return c.failure }
 
-type fakeErrors struct{ text string }
+type fakeErrors struct {
+	text   string
+	params map[string]string
+}
 
-func (e fakeErrors) GetError() string { return e.text }
+func (e fakeErrors) GetError() (text string, params map[string]string) { return e.text, e.params }
 
 func TestGetStatus_Execute(t *testing.T) {
 	t.Parallel()
@@ -99,15 +102,15 @@ func TestGetStatus_CountsADeviceWithoutChoiceOrContactAsChosenAndReachable(t *te
 func TestGetStatus_TellsTheErrorThatStopsTheSyncOnlyOnceItIsChosen(t *testing.T) {
 	t.Parallel()
 	choice := &fakeChoice{isChosen: false}
-	use := NewGetStatus(Deps{Identity: &fakeIdentity{}, Choice: choice, Contact: nil, Errors: fakeErrors{text: "This device was revoked"}})
+	use := NewGetStatus(Deps{Identity: &fakeIdentity{}, Choice: choice, Contact: nil, Errors: fakeErrors{text: "health.rejected", params: map[string]string{"count": "2"}}})
 
 	if got, err := use.Execute(t.Context()); err != nil || got.StopReason != "" {
 		t.Errorf("not chosen = (%+v, %v), want no error text", got, err)
 	}
 
 	choice.isChosen = true
-	if got, err := use.Execute(t.Context()); err != nil || got.StopReason != "This device was revoked" {
-		t.Errorf("chosen = (%+v, %v), want the error text", got, err)
+	if got, err := use.Execute(t.Context()); err != nil || got.StopReason != "health.rejected" || got.Params["count"] != "2" {
+		t.Errorf("chosen = (%+v, %v), want the error text and its params", got, err)
 	}
 }
 

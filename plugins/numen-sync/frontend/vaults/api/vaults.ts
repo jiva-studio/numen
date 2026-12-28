@@ -6,6 +6,9 @@
 import { ReportedError, type Api, type ApiError } from '@numen/plugin-sdk'
 
 import { read } from '../../api/call'
+import type { t } from '../../lib/t'
+
+type TextKey = Parameters<typeof t>[0]
 
 type VaultState = 'notConnected' | 'connected' | 'copy' | 'received'
 
@@ -91,13 +94,15 @@ interface DeleteCloudVaultRequest {
 
 /**
  * isReachable is false while isSyncChosen is false: the server is not asked before the person chooses Numen Sync.
- * stopReason is the text of the error that stops the sync, empty while none does.
+ * stopReason is the key of the text of the error that stops the sync, empty while none does, and params the
+ * values of its parameters.
  */
 interface GetStatusResponse {
   readonly hasIdentity: boolean
   readonly isSyncChosen: boolean
   readonly isReachable: boolean
-  readonly stopReason: string
+  readonly stopReason: TextKey | ''
+  readonly params?: Readonly<Record<string, string>>
   readonly subscriptionChanges: number
   readonly catalogChanges: number
 }

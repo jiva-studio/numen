@@ -7,7 +7,6 @@ const GB = 2 ** 30
 const plan = (quotaBytes: number, isYearly: boolean, price: number, currency = 'EUR'): OfferedPlan => ({
   id: `${String(quotaBytes)}-${isYearly ? 'year' : 'month'}`,
   name: '',
-  size: '',
   quotaBytes,
   usageMultiple: 0,
   isYearly,

@@ -1,8 +1,8 @@
 /**
- * The subscription of Numen Account as the settings show it, read from the answers of the plugin: the plans with
- * their sizes, and the state of the subscription with its date. A size is in GB, where 1 GB is 2^30 bytes, and in MB
- * below 0.05 GB; a date is "12/03/2027", empty for a time not read.
+ * The subscription of Numen Account as the settings show it, read from the answers of the plugin: the plans, and
+ * the state of the subscription with its date.
  */
+import { getDateLocale } from '@numen/ui'
 import { t } from '@/shared/lib/t'
 
 /**
@@ -13,7 +13,6 @@ import { t } from '@/shared/lib/t'
 export interface SubscriptionPlan {
   readonly id: string
   readonly name: string
-  readonly size: string
   readonly quotaBytes: number
   readonly usageMultiple: number
   readonly isYearly: boolean
@@ -21,8 +20,8 @@ export interface SubscriptionPlan {
 }
 
 /**
- * The subscription of the identity in Numen Account: its plan, the date it renews or ends, the space used, and its
- * state. A cancelled one stays active until its date; one whose payment failed keeps syncing until the date; an
+ * The subscription of the identity in Numen Account: its plan, the RFC 3339 time it renews or ends, the space
+ * used, and its state. A cancelled one stays active until its date; one whose payment failed keeps syncing until the date; an
  * expired one leaves the vaults in the cloud read only, and so does one on hold, whose failed payment the store may still
  * charge; both dates are the day the cloud deletes the vaults. `store` is where it was bought, empty when the server did
  * not say.
@@ -30,7 +29,8 @@ export interface SubscriptionPlan {
 export interface Subscription {
   readonly planId: string
   readonly date: string
-  readonly storage: string
+  readonly usedBytes: number
+  readonly quotaBytes: number
   readonly state: 'active' | 'cancelled' | 'paymentFailed' | 'onHold' | 'expired'
   readonly store: ServedStore | ''
 }
@@ -89,18 +89,20 @@ export interface ServedSubscription {
 const BYTES_IN_GB = 2 ** 30
 const BYTES_IN_MB = 2 ** 20
 const SELLER_PREFIX = /^Numen /
-const NUMERIC_DATE = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
-function formatSize(bytes: number): string {
+/** A size in GB, where 1 GB is 2^30 bytes, and in MB below 0.05 GB. */
+export function formatPlanSize(bytes: number): string {
   if (bytes > 0 && bytes < 0.05 * BYTES_IN_GB) {
     return t('subscription.megabytes', { size: Number((bytes / BYTES_IN_MB).toFixed(1)) })
   }
   return t('subscription.gigabytes', { size: Number((bytes / BYTES_IN_GB).toFixed(1)) })
 }
 
-function formatDate(time: string): string {
+/** A time as "12/03/2027", empty for a time not read. */
+export function formatSubscriptionDate(time: string): string {
   const at = Date.parse(time)
-  return Number.isNaN(at) ? '' : NUMERIC_DATE.format(at)
+  if (Number.isNaN(at)) return ''
+  return new Intl.DateTimeFormat(getDateLocale(), { day: '2-digit', month: '2-digit', year: 'numeric' }).format(at)
 }
 
 function readGooglePlay(plan: ServedPlan): SubscriptionPlan['googlePlay'] {
@@ -113,7 +115,6 @@ export function readPlans(plans: readonly ServedPlan[]): readonly SubscriptionPl
   return plans.map((one) => ({
     id: one.id,
     name: one.name.replace(SELLER_PREFIX, ''),
-    size: formatSize(one.quotaBytes),
     quotaBytes: one.quotaBytes,
     usageMultiple: one.usageMultiple ?? 0,
     isYearly: one.period === 'year',
@@ -129,9 +130,9 @@ const readState = (served: ServedSubscription): Subscription['state'] | undefine
 }
 
 const readDate = (served: ServedSubscription, state: Subscription['state']): string => {
-  if (state === 'paymentFailed') return formatDate(served.writesEndAt)
+  if (state === 'paymentFailed') return served.writesEndAt
   const isReadOnly = state === 'expired' || state === 'onHold'
-  return formatDate(isReadOnly ? served.deleteAt : served.periodEndAt)
+  return isReadOnly ? served.deleteAt : served.periodEndAt
 }
 
 /** The subscription of the identity, or null with none to show: no identity, no plan bought, or one deleted. */
@@ -141,10 +142,8 @@ export function readSubscription(served: ServedSubscription): Subscription | nul
   return {
     planId: served.plan,
     date: readDate(served, state),
-    storage: t('subscription.storage', {
-      used: formatSize(served.usedBytes),
-      total: formatSize(served.quotaBytes),
-    }),
+    usedBytes: served.usedBytes,
+    quotaBytes: served.quotaBytes,
     state,
     store: served.store ?? '',
   }

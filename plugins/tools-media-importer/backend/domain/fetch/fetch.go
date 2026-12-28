@@ -2,13 +2,51 @@
 // tool that fetched it, the programs this machine fetches with, and the user's fetch settings.
 package fetch
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 // ErrNothingDownloaded is returned when an address responded but contains nothing of what was requested.
 var ErrNothingDownloaded = errors.New("nothing of the sort is published there")
 
 // ErrTooLarge is a copy larger than the settings let one be.
 var ErrTooLarge = errors.New("the copy is larger than a copy may be")
+
+// SizeError is a copy of Bytes bytes, which is larger than the settings let one be.
+type SizeError struct {
+	Bytes int64
+}
+
+func (e *SizeError) Error() string { return fmt.Sprintf("%v: %d bytes", ErrTooLarge, e.Bytes) }
+
+// Unwrap returns ErrTooLarge.
+func (e *SizeError) Unwrap() error { return ErrTooLarge }
+
+// OutputError is a download that ended for Reason, ErrTooLarge or ErrNothingDownloaded, with what the program printed.
+type OutputError struct {
+	Reason error
+	Output string
+}
+
+func (e *OutputError) Error() string { return e.Reason.Error() + ": " + e.Output }
+
+// Unwrap returns the reason.
+func (e *OutputError) Unwrap() error { return e.Reason }
+
+// CertificateError is a failure of a program that does not trust the certificate of the site.
+type CertificateError struct {
+	Err error
+}
+
+func (e *CertificateError) Error() string {
+	return e.Err.Error() + "; the program does not trust the certificate of the site: its certificate store lacks the authority that signed it " +
+		"(a proxy, antivirus or company network that inspects HTTPS adds its own), or the store is out of date. " +
+		"Install that authority in the system store, or update yt-dlp"
+}
+
+// Unwrap returns the failure of the program.
+func (e *CertificateError) Unwrap() error { return e.Err }
 
 // Model names what downloaded, and is kept along with what it brought back.
 type Model struct {

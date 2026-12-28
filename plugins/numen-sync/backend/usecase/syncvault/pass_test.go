@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -138,7 +137,7 @@ func TestPassRunSettlesPushErrors(t *testing.T) {
 			t.Fatal(err)
 		}
 		item := f.health.Reported[healthkey.Create(keyUploadReservationsFull, "vault-1")]
-		if item.Text != "Too many uploads are unfinished. Try again later." {
+		if item.Text != "health.uploadsUnfinished" {
 			t.Errorf("warning = %q", item.Text)
 		}
 		if _, present := f.health.Reported[previous]; present {
@@ -170,8 +169,8 @@ func TestPassRunSettlesPushErrors(t *testing.T) {
 			t.Fatal("run() err = nil, want the refusal")
 		}
 		item, ok := f.health.Reported["writes-refused"]
-		if !ok || !strings.HasPrefix(item.Text, "Your changes cannot be sent: ") || !strings.Contains(item.Detail, "abuse_review") {
-			t.Errorf("warning = %+v (present %v), want the refusal text and the reason code in the detail", item, ok)
+		if !ok || item.Text != "health.writesRefused" || item.Detail != "health.writeToSupportReason" || item.Params["reason"] != "abuse_review" {
+			t.Errorf("warning = %+v (present %v), want the refusal text and the reason code in the params", item, ok)
 		}
 		if _, ok := f.health.Reported[subscriptiondomain.WarningKey]; ok {
 			t.Error("the subscription warning is raised, want only the refusal")
@@ -243,7 +242,7 @@ func TestPassVault_ClearsTheSubscriptionWarningOnlyWhenTheReadFindsTheSubscripti
 		passes := round.NewRound(round.Deps{
 			Pass: fixturePass{f: f}, Host: &syncvaulttest.LoopHost{}, Links: f.state, Health: reports,
 			Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: one.answer, Health: reports, AccountPluginID: accountprotocol.AccountPluginID}),
-			Describe: func(err error) string { return err.Error() }, Report: func(context.Context, domain.VaultID, error) {},
+			Describe: func(err error) (string, map[string]string) { return err.Error(), nil }, Report: func(context.Context, domain.VaultID, error) {},
 		})
 
 		outcome, err := passes.PassVault(t.Context(), domain.Vault{ID: "vault-1", Name: "Notes"}, true, true)

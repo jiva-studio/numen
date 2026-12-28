@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/coder/websocket"
@@ -17,8 +18,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
 )
 
-// monthlyLimit is the text of the health item until the reset of the fake server, in the zone of the test machine.
-const monthlyLimit = "Monthly limit reached until 31 December 2026"
+const monthlyLimit = "health.monthlyLimit"
 
 func embedTide(t *testing.T, w world) error {
 	t.Helper()
@@ -59,7 +59,7 @@ func TestAReachedLimitIsAHealthItemUntilTheNextAnsweredCall(t *testing.T) {
 			}
 
 			items := w.health.List()
-			if len(items) != 1 || items[0].Key != "limit" || items[0].Severity != health.Error || items[0].Text != monthlyLimit {
+			if len(items) != 1 || items[0].Key != "limit" || items[0].Severity != health.Error || items[0].Text != monthlyLimit || items[0].Params["until"] != strconv.FormatInt(fakecompute.LimitEnd*1000, 10) {
 				t.Fatalf("items = %+v, want the monthly limit until the reset of the server", items)
 			}
 
@@ -171,7 +171,7 @@ func TestThePausedFreeUseIsNotTheMonthlyLimit(t *testing.T) {
 		t.Fatal("a chat over the free use was answered")
 	}
 
-	if texts := listHealthTexts(w); !slices.Equal(texts, []string{"Free use is paused until 31 December 2026"}) {
+	if texts := listHealthTexts(w); !slices.Equal(texts, []string{"health.freeUsePaused"}) {
 		t.Errorf("items = %q, want the paused free use", texts)
 	}
 }

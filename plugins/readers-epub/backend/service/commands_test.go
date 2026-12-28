@@ -19,7 +19,7 @@ func TestTheHandlerOfCreateTextWritesTheTextOfTheBook(t *testing.T) {
 	result, err := commands.RunCommand(t.Context(), command.Request{Command: command.CreateText, Path: "books/book.epub"})
 	writer.Wait()
 
-	if err != nil || result.Message != "Extracting the text of book.epub" || result.OpenedPath != "" {
+	if err != nil || result.Message != "command.extractText" || result.Params["file"] != "book.epub" || result.OpenedPath != "" {
 		t.Errorf("the handler answered %+v (%v), want the message that the text is extracted", result, err)
 	}
 	if paths := listPutPaths(space); !slices.Equal(paths, []string{"books/book.epub"}) {

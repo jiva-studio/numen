@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -17,8 +18,8 @@ import (
 var (
 	// errNoText is a file no live version gives words to.
 	errNoText = errors.New("the file has no text to proofread")
-	// errFormat is a version of a kind the plugin does not proofread.
-	errFormat = errors.New("the plugin does not proofread this text kind")
+	// ErrNoConnection means the settings of the plugin hold no connection that can complete.
+	ErrNoConnection = errors.New("proofreading is off: add a connection on the Connections page, then choose it in the settings of LLM Proofreading")
 )
 
 // Request is one text to proofread. Source is the version read, and empty for the live one.
@@ -57,12 +58,17 @@ func New(h Host, kinds map[domain.TextKind]bool, selectors numbered.SelectorCode
 // is shown as a task until the file is proofread again.
 func (p *Proofreader) Proofread(ctx context.Context, req Request) (Result, error) {
 	task := host.Task{
-		ID: "proofread:" + string(req.Vault) + ":" + req.Path, Title: "Proofreading " + path.Base(req.Path), Detail: req.Path,
+		ID: "proofread:" + string(req.Vault) + ":" + req.Path, Title: "task.proofread", Params: map[string]string{"file": path.Base(req.Path)}, Detail: req.Path,
 		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "", IsUserStarted: true,
 	}
 	res, err := p.proofread(ctx, req, &task)
 	if err != nil && ctx.Err() == nil {
 		task.FailureReason = err.Error()
+		if key, params, isKnown := DescribeFailure(req.Path, err); isKnown {
+			task.FailureReason = key
+			maps.Copy(params, task.Params)
+			task.Params = params
+		}
 		if reportErr := p.host.Queue.ReportTask(context.WithoutCancel(ctx), task); reportErr != nil {
 			return res, errors.Join(err, reportErr)
 		}
@@ -129,7 +135,7 @@ func (p *Proofreader) findSource(ctx context.Context, texts Texts, filePath stri
 			continue
 		}
 		if !p.kinds[version.Kind] && !p.kinds["*"] {
-			return domain.TextVersion{}, fmt.Errorf("%s is %s text: %w", id, version.Kind, errFormat)
+			return domain.TextVersion{}, &kindError{version: id, kind: version.Kind}
 		}
 		return version, nil
 	}

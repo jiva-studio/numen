@@ -590,8 +590,7 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 		}
 		item := env.health.reported[0]
 		if item.Key != HealthKey || !healthkeytest.IsValid(item.Key) || item.Severity != health.Warning ||
-			!strings.Contains(item.Text, "AnnaLaptop") || !strings.Contains(item.Text, "Root Vault") ||
-			!strings.Contains(item.Detail, wantCode) {
+			item.Params["device"] != "AnnaLaptop" || item.Params["folder"] != "Root Vault" || item.Params["code"] != wantCode {
 			t.Fatalf("health item = %+v", item)
 		}
 
@@ -629,7 +628,7 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 
 		// reportWaiting with active request calls Report (and tolerates error).
 		newOffers(env.deps, env.hub).reportWaiting(t.Context())
-		if len(env.health.reported) != 1 || env.health.reported[0].Text != "Tablet wants to read Recipes" {
+		if len(env.health.reported) != 1 || env.health.reported[0].Params["device"] != "Tablet" || env.health.reported[0].Params["folder"] != "Recipes" {
 			t.Fatalf("reported = %+v", env.health.reported)
 		}
 
@@ -642,7 +641,7 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 	})
 }
 
-func TestSharer_ALongDeviceNameAndFolderFitTheHealthItem(t *testing.T) {
+func TestSharer_ShortensALongDeviceNameAndFolderInTheHealthItem(t *testing.T) {
 	t.Parallel()
 	env := newUnitEnv(newUnitPerson(t))
 	env.hub.offers["active"] = &offer{
@@ -655,9 +654,12 @@ func TestSharer_ALongDeviceNameAndFolderFitTheHealthItem(t *testing.T) {
 	if len(env.health.reported) != 1 {
 		t.Fatalf("reported = %+v, want one item", env.health.reported)
 	}
-	text := env.health.reported[0].Text
-	if count := utf8.RuneCountInString(text); count > health.MaxTextLength || !strings.HasPrefix(text, "Tablet aaa") || !strings.Contains(text, "… wants to read Recipes of the garden") {
-		t.Errorf("text %q of %d characters, want at most %d with the person and the folder", text, count, health.MaxTextLength)
+	params := env.health.reported[0].Params
+	if device := params["device"]; utf8.RuneCountInString(device) > maxHealthName || !strings.HasPrefix(device, "Tablet aaa") || !strings.HasSuffix(device, "…") {
+		t.Errorf("device = %q, want the start of the name in at most %d characters", device, maxHealthName)
+	}
+	if folder := params["folder"]; utf8.RuneCountInString(folder) > maxHealthName || !strings.HasPrefix(folder, "Recipes of the garden") {
+		t.Errorf("folder = %q, want the start of the name in at most %d characters", folder, maxHealthName)
 	}
 }
 

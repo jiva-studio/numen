@@ -3,10 +3,14 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
+	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/sourcehealth"
+	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/usecase/serving"
 )
 
@@ -17,13 +21,36 @@ func observeSource(ctx context.Context, reporter *sourcehealth.Reporter, err err
 	failure, isPrecondition := errors.AsType[serving.PreconditionError](err)
 	switch {
 	case err == nil:
-		reporter.Set(ctx, "")
+		reporter.Set(ctx, "", nil)
 	case isPrecondition:
-		reporter.Set(ctx, getHealthText(failure.Error()))
+		text, params := getHealthText(failure)
+		reporter.Set(ctx, text, params)
 	}
 }
 
-func getHealthText(message string) string {
+func getHealthText(err error) (text string, params map[string]string) {
+	if errors.Is(err, ports.ErrNoConnection) {
+		return "health.noConnection", nil
+	}
+	if missing, isMissing := errors.AsType[model.NoProfileError](err); isMissing {
+		return "health.noProfile", map[string]string{
+			"model": missing.Model, "folder": missing.Folder, "models": strings.Join(missing.Models, ", "),
+		}
+	}
+	if all, isAllFailed := errors.AsType[*connection.AllFailedError](err); isAllFailed {
+		reasons := make([]string, len(all.Failures))
+		for i, one := range all.Failures {
+			reasons[i] = one.ConnectionName + ": " + one.Reason
+		}
+		return "health.connectionsFailed", map[string]string{"reasons": strings.Join(reasons, "; ")}
+	}
+	if stopped, isStopped := errors.AsType[*connection.StoppedError](err); isStopped {
+		return "health.connectionStopped", map[string]string{"connection": stopped.ConnectionName, "reason": stopped.Reason}
+	}
+	return formatHealthText(err.Error()), nil
+}
+
+func formatHealthText(message string) string {
 	if message == "" {
 		return ""
 	}

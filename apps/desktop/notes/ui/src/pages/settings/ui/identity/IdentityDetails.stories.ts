@@ -141,6 +141,11 @@ export const Joined: Story = {
   },
 }
 
+/** A device whose removal is under way. */
+export const Removing: Story = {
+  args: { devices: [THIS_DEVICE, { ...PHONE, removal: 'pending' }] },
+}
+
 /** Numen Account is off: Link a new device stays off, its tooltip says why, and a press opens nothing. */
 export const AccountOff: Story = {
   args: { isAccountOn: false },

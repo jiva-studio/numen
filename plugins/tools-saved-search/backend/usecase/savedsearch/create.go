@@ -19,7 +19,17 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/textplace"
 )
 
-var errEmptyTitle = errors.New("title is empty")
+// ErrEmptyTitle is a saved search with no title.
+var ErrEmptyTitle = errors.New("title is empty")
+
+// PathTakenError is a file at the path of a new saved search.
+type PathTakenError struct {
+	Path string
+}
+
+func (e *PathTakenError) Error() string {
+	return fmt.Sprintf("a file is at %s; choose another title", e.Path)
+}
 
 // Runner runs a saved search at once, waiting for the run or in the background, and checks a query on the
 // core.
@@ -93,7 +103,7 @@ func (u *UseCase) Create(ctx context.Context, vault domain.VaultID, in CreateInp
 	}
 	title := strings.TrimSpace(in.Title)
 	if title == "" {
-		return SavedSearch{}, errEmptyTitle
+		return SavedSearch{}, ErrEmptyTitle
 	}
 	name, exact, err := domain.CreateFilename(title)
 	if err != nil {
@@ -116,7 +126,7 @@ func (u *UseCase) Create(ctx context.Context, vault domain.VaultID, in CreateInp
 	notes := u.open(vault)
 	if err := notes.Create(ctx, notePath, raw); err != nil {
 		if errors.Is(err, host.ErrAlreadyExists) {
-			return SavedSearch{}, fmt.Errorf("a file is at %s; choose another title", notePath)
+			return SavedSearch{}, &PathTakenError{Path: notePath}
 		}
 		return SavedSearch{}, err
 	}

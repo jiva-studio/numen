@@ -24,7 +24,11 @@ const createWith = (
 
 describe('createBackendHandlers', () => {
   it('lists the items of a handler over the path of the target', async () => {
-    const { deps, handlers } = createWith({ ok: true, value: { message: '', openedPath: '' } })
+    const { deps, handlers } = createWith({
+      ok: true,
+      value: { message: '', openedPath: '' },
+      params: {},
+    })
 
     expect(
       await handlers.listBackendHandlerItems('md.ears', 'app:file.createText', TARGET),
@@ -39,6 +43,7 @@ describe('createBackendHandlers', () => {
     const { deps, handlers } = createWith({
       ok: true,
       value: { message: 'Transcribed', openedPath: 'talks/a.md' },
+      params: { file: 'a.mp3' },
     })
 
     await handlers.runBackendHandler({
@@ -53,7 +58,9 @@ describe('createBackendHandlers', () => {
       { pluginId: 'md.ears', command: 'app:file.createText' },
       { path: 'talks/a.mp3', values: { language: 'en' }, itemId: 'fast' },
     )
-    expect(deps.writeMessage).toHaveBeenCalledWith('Transcribed', 'info')
+    expect(deps.writeMessage).toHaveBeenCalledWith('Transcribed', 'info', {
+      source: { pluginId: 'md.ears', params: { file: 'a.mp3' } },
+    })
     expect(deps.openFile).toHaveBeenCalledWith('talks/a.md')
   })
 
@@ -61,6 +68,7 @@ describe('createBackendHandlers', () => {
     const { deps, handlers } = createWith({
       ok: true,
       value: { message: '', openedPath: '' },
+      params: {},
     })
 
     await handlers.runBackendHandler({
@@ -78,7 +86,7 @@ describe('createBackendHandlers', () => {
   })
 
   it('rejects a run that did not succeed with the error as the plugin words it, and writes nothing', async () => {
-    const { deps, handlers } = createWith({ ok: false, error: 'no audio' })
+    const { deps, handlers } = createWith({ ok: false, error: 'no audio', params: {} })
 
     await expect(
       handlers.runBackendHandler({
@@ -100,7 +108,7 @@ describe('createBackendHandlers', () => {
       hasItems: false,
     }
     const handlers = createBackendHandlers({
-      ...createWith({ ok: false, error: '' }).deps,
+      ...createWith({ ok: false, error: '', params: {} }).deps,
       getHandlers: () => [handler],
     })
 

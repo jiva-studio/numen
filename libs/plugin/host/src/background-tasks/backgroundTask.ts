@@ -4,6 +4,7 @@
  */
 import type { CoreTask } from '@numen/core-client'
 import type { BackgroundTask, BackgroundTaskState, Severity } from '@numen/plugin-sdk'
+import { getPluginText } from '../manifestTexts'
 
 /** A task from the window, with the action its failure offers. */
 export interface WorkTask extends CoreTask {
@@ -26,6 +27,7 @@ export const createFailedTask = (id: string, text: string, about = ''): WorkTask
   progress: { completedCount: 0, total: 0, counting: 'items' },
   error: text,
   source: { isUserStarted: true, pluginId: '', pluginName: '' },
+  params: {},
   isCancellable: false,
   kind: 'work',
 })
@@ -46,9 +48,10 @@ function getState(task: WorkTask, isCancelling: boolean): BackgroundTaskState {
 export function createBackgroundTask(task: WorkTask, isCancelling: boolean): BackgroundTask {
   const hasTotal = task.progress.total > 0
   const isFailed = Boolean(task.error)
+  const { pluginId } = task.source
   return {
     id: task.id,
-    label: task.label,
+    label: getPluginText(pluginId, task.label, task.params),
     about: task.about,
     state: getState(task, isCancelling),
     progress: {
@@ -56,7 +59,7 @@ export function createBackgroundTask(task: WorkTask, isCancelling: boolean): Bac
       total: hasTotal ? task.progress.total : 0,
       counting: task.progress.counting === 'items' ? '' : task.progress.counting,
     },
-    error: task.error,
+    error: getPluginText(pluginId, task.error, task.params),
     allowed: { cancel: !isFailed && task.isCancellable, retry: false },
     actionLabel: isFailed ? (task.action?.label ?? '') : '',
   }

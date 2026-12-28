@@ -339,6 +339,7 @@ describe('a run', () => {
       error: WIRE_ERROR_CODE.UNSPECIFIED,
       message: 'Converted 3 pages',
       openedPath: 'a.md',
+      params: { count: '3' },
     })
 
     const outcome = await runDeclaredCommand(convert, { path: 'a.pdf', values: { pages: '3' } })
@@ -346,6 +347,7 @@ describe('a run', () => {
     expect(outcome).toStrictEqual({
       ok: true,
       value: { message: 'Converted 3 pages', openedPath: 'a.md' },
+      params: { count: '3' },
     })
     expect(request.runPluginCommand.mock.lastCall?.[0]).toMatchObject({
       pluginId: 'md.numen.pages',
@@ -390,11 +392,16 @@ describe('a run', () => {
     request.runPluginCommand.mockResolvedValue({
       error: WIRE_ERROR_CODE.INTERNAL,
       message: 'the disk is full',
+      params: { disk: 'D' },
     })
 
     const outcome = await runDeclaredCommand(convert, { path: 'a.pdf', values: {} })
 
-    expect(outcome).toStrictEqual({ ok: false, error: 'the disk is full' })
+    expect(outcome).toStrictEqual({
+      ok: false,
+      error: 'the disk is full',
+      params: { disk: 'D' },
+    })
   })
 })
 
@@ -532,7 +539,11 @@ describe('the handlers of shared commands', () => {
       { path: 'talks/a.mp3', values: { reason: 'stale' }, itemId: 'v1' },
     )
 
-    expect(outcome).toStrictEqual({ ok: true, value: { message: 'Deleted', openedPath: '' } })
+    expect(outcome).toStrictEqual({
+      ok: true,
+      value: { message: 'Deleted', openedPath: '' },
+      params: {},
+    })
     expect(request.runPluginCommand.mock.lastCall?.[0]).toMatchObject({
       pluginId: 'org.example.ink',
       command: 'app:version.delete',
@@ -553,7 +564,7 @@ describe('the handlers of shared commands', () => {
         { pluginId: 'org.example.ink', command: 'app:version.delete' },
         { path: 'a.mp3', values: {} },
       ),
-    ).toStrictEqual({ ok: false, error: 'no such version' })
+    ).toStrictEqual({ ok: false, error: 'no such version', params: {} })
   })
 })
 
@@ -631,7 +642,11 @@ describe('the commands the application serves itself', () => {
       { path: 'talks/a.mp3', values: {}, itemId: 'org.example.viewer/edit-1' },
     )
 
-    expect(outcome).toStrictEqual({ ok: true, value: { message: '', openedPath: '' } })
+    expect(outcome).toStrictEqual({
+      ok: true,
+      value: { message: '', openedPath: '' },
+      params: {},
+    })
     expect(request.deleteVersion.mock.lastCall?.[0]).toMatchObject({
       path: 'talks/a.mp3',
       versionId: 'org.example.viewer/edit-1',

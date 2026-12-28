@@ -3,8 +3,14 @@
  * lists with the name of each plugin, the items the core lists for one, and a run of one that writes its message and opens the
  * file it returns, or rejects with a ReportedError of the plugin's message, which the caller of the run reports.
  */
-import type { CommandItem, HandlerDeclaration, HostCommands } from '@numen/plugin-host'
+import {
+  getPluginText,
+  type CommandItem,
+  type HandlerDeclaration,
+  type HostCommands,
+} from '@numen/plugin-host'
 import type { DeclaredCommandsApi } from '@/entities/plugin'
+import type { MessageWriter } from '@/shared/model/notices/messages'
 import { ReportedError } from '@numen/result'
 
 export interface BackendHandlersDeps {
@@ -15,7 +21,7 @@ export interface BackendHandlersDeps {
     path: string,
   ) => Promise<readonly CommandItem[] | undefined>
   readonly run: DeclaredCommandsApi['runDeclaredHandler']
-  readonly writeMessage: (text: string, severity: 'info') => void
+  readonly writeMessage: MessageWriter
   readonly openFile: (path: string) => Promise<void>
 }
 
@@ -38,9 +44,10 @@ export function createBackendHandlers(
           ...(itemId === undefined ? {} : { itemId }),
         },
       )
-      if (!outcome.ok) throw new ReportedError(outcome.error)
+      const { params } = outcome
+      if (!outcome.ok) throw new ReportedError(getPluginText(pluginId, outcome.error, params))
       const { message, openedPath } = outcome.value
-      if (message) deps.writeMessage(message, 'info')
+      if (message) deps.writeMessage(message, 'info', { source: { pluginId, params } })
       if (openedPath) await deps.openFile(openedPath)
     },
   }

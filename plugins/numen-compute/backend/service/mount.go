@@ -23,6 +23,7 @@ import (
 	accountadapter "github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/compute"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/feedruns"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/hostaudio"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/hostfiles"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/offerfile"
@@ -88,7 +89,6 @@ func (a *App) Mount(s *server.Server) error {
 		tools:      tools.NewHostClient(endpoint),
 		report:     stderr.ReportError,
 		logFailure: stderr.ReportError,
-		location:   time.Local,
 	}, settings, newHTTPClient(), newStreamHTTPClient(), newStreamHTTPClient())
 	transcriber, auto := buildTranscription(built, settings.GetLanguage, openHost(endpoint))
 	a.auto = auto
@@ -160,7 +160,6 @@ type machine struct {
 	tools      agentoffer.Tools
 	report     limitnotice.ReportFault
 	logFailure func(what string, err error)
-	location   *time.Location
 }
 
 // services is what build makes: the provider of the connection type, the sessions of this device, the transcription
@@ -193,7 +192,7 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: compute.New(httpClient), Clock: machine.clock})
 	streams := compute.New(streamClient)
 	chats := chat.New(chat.Deps{Sessions: sessions, Live: sessions, Server: streams, IsChosen: offer.IsAvailable})
-	limits := limitnotice.New(machine.health, machine.report, machine.location)
+	limits := limitnotice.New(machine.health, machine.report)
 	allowance := usage.New(usage.Deps{Sessions: usageSignIn, Server: compute.New(httpClient)})
 	recognition := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: streams, Usage: allowance, Limits: limits, GetLanguage: settings.GetLanguage})
 	return services{
@@ -249,7 +248,7 @@ func buildTranscription(built services, getLanguage func() string, clients hostC
 	feeds := func(id domain.VaultID) feed.Vault {
 		return feed.Vault{Feed: clients.getFeed(id), Store: clients.getStore(id), Pending: pendingjson.Codec{}}
 	}
-	follower := feed.New(feeds, transcriptionRuns{transcriber: transcriber}, clients.report)
+	follower := feed.New(feeds, feedruns.New(transcriber), clients.report)
 	auto = feed.NewAutomatic(follower, transcriber.GetShownVaultID, clients.report)
 	return transcriber, auto
 }

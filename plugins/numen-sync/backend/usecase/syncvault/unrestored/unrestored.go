@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"slices"
+	"strconv"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -58,7 +59,8 @@ func (u *ReportUnrestoredFiles) Execute(ctx context.Context, id domain.VaultID) 
 		return u.deps.Health.Clear(ctx, key)
 	}
 	return u.deps.Health.Report(ctx, health.Item{
-		Key: key, Severity: health.Warning, Text: restore.GetUnrestoredText(len(overdue)), Detail: restore.GetUnrestoredDetail(overdue, health.MaxDetailLength), Action: nil,
+		Key: key, Severity: health.Warning, Text: restore.UnrestoredText, Detail: restore.GetUnrestoredDetail(overdue, health.MaxDetailLength),
+		Params: map[string]string{"count": strconv.Itoa(len(overdue))}, Action: nil,
 	})
 }
 

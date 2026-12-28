@@ -1,3 +1,5 @@
+import { t } from '@/shared/lib/t'
+
 /**
  * The vaults kept in the cloud, and what the window shows of those that are not on this device yet.
  */
@@ -19,7 +21,7 @@ export interface VaultPlace {
 
 const ROW_PREFIX = 'cloud:'
 
-const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const
+const UNITS = ['bytes', 'kilobytes', 'megabytes', 'gigabytes', 'terabytes'] as const
 
 const BASE = 1024
 
@@ -42,6 +44,6 @@ export const formatVaultSize = (bytes: number): string => {
     value /= BASE
     unit += 1
   }
-  const shown = unit === 0 ? Math.round(value) : Number(value.toFixed(value >= 10 ? 0 : 1))
-  return `${shown} ${UNITS[unit]}`
+  const size = unit === 0 ? Math.round(value) : Number(value.toFixed(value >= 10 ? 0 : 1))
+  return t(`vault.size.${UNITS[unit] ?? 'bytes'}`, { size })
 }

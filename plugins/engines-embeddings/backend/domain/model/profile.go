@@ -27,6 +27,23 @@ const InputPositionIDs = "position_ids"
 // ErrNoProfile is returned for a model id that no profile lists.
 var ErrNoProfile = errors.New("no profile for the model")
 
+// NoProfileError is the failure to find a profile of Model: Folder is where the owner adds one, and Models are the ids
+// that have one.
+type NoProfileError struct {
+	Model  string
+	Folder string
+	Models []string
+}
+
+// Error returns the text that names the model, the folder and the models that have a profile.
+func (e NoProfileError) Error() string {
+	return fmt.Sprintf("%s %q: add a profile for it as a .json file in %s, or choose one of %s",
+		ErrNoProfile, e.Model, e.Folder, strings.Join(e.Models, ", "))
+}
+
+// Unwrap returns ErrNoProfile.
+func (e NoProfileError) Unwrap() error { return ErrNoProfile }
+
 // Profile holds everything about an embedding model that a person, not the model file, decides:
 // how its output becomes a vector, what is put in front of a text, and where the files are. A shipped
 // profile names in Dependencies the id under which the manifest declares each file of the repository;
@@ -256,13 +273,12 @@ func cloneProfile(p Profile) Profile {
 	return p
 }
 
-// GetLocal returns the profile of a model run on this machine. A model that no profile lists is an
-// error that says where to add one.
+// GetLocal returns the profile of a model run on this machine. A model that no profile lists is a
+// NoProfileError.
 func (t *Profiles) GetLocal(id string) (Profile, error) {
 	p, ok := t.byID[t.byName[strings.ToLower(strings.TrimSpace(id))]]
 	if !ok {
-		return Profile{}, fmt.Errorf("%w %q: add a profile for it as a .json file in %s, or choose one of %s",
-			ErrNoProfile, id, t.getUserFolder(), strings.Join(t.order, ", "))
+		return Profile{}, NoProfileError{Model: id, Folder: t.getUserFolder(), Models: slices.Clone(t.order)}
 	}
 	return cloneProfile(p), nil
 }

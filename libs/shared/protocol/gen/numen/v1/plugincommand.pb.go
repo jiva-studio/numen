@@ -241,7 +241,10 @@ type RunCommandResponse struct {
 	Message string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	// The file a window opens once the command ran, as a path relative to the
 	// vault folder. Empty for a command that leaves nothing to open.
-	OpenedPath    string `protobuf:"bytes,3,opt,name=opened_path,json=openedPath,proto3" json:"opened_path,omitempty"`
+	OpenedPath string `protobuf:"bytes,3,opt,name=opened_path,json=openedPath,proto3" json:"opened_path,omitempty"`
+	// The values of the parameters of message, where it is a key of the locale
+	// files of the plugin.
+	Params        map[string]string `protobuf:"bytes,4,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -295,6 +298,13 @@ func (x *RunCommandResponse) GetOpenedPath() string {
 		return x.OpenedPath
 	}
 	return ""
+}
+
+func (x *RunCommandResponse) GetParams() map[string]string {
+	if x != nil {
+		return x.Params
+	}
+	return nil
 }
 
 type ListCommandsRequest struct {
@@ -944,7 +954,10 @@ type RunPluginCommandResponse struct {
 	// What a person reads about the outcome.
 	Message string `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
 	// The file the window opens once the command ran. Empty for none.
-	OpenedPath    string `protobuf:"bytes,3,opt,name=opened_path,json=openedPath,proto3" json:"opened_path,omitempty"`
+	OpenedPath string `protobuf:"bytes,3,opt,name=opened_path,json=openedPath,proto3" json:"opened_path,omitempty"`
+	// The values of the parameters of message, where it is a key of the locale
+	// files of the plugin.
+	Params        map[string]string `protobuf:"bytes,4,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1000,6 +1013,13 @@ func (x *RunPluginCommandResponse) GetOpenedPath() string {
 	return ""
 }
 
+func (x *RunPluginCommandResponse) GetParams() map[string]string {
+	if x != nil {
+		return x.Params
+	}
+	return nil
+}
+
 var File_numen_v1_plugincommand_proto protoreflect.FileDescriptor
 
 const file_numen_v1_plugincommand_proto_rawDesc = "" +
@@ -1021,12 +1041,16 @@ const file_numen_v1_plugincommand_proto_rawDesc = "" +
 	"\x05paths\x18\x05 \x03(\tR\x05paths\x1a<\n" +
 	"\x0eArgumentsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"z\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xf7\x01\n" +
 	"\x12RunCommandResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x1f\n" +
 	"\vopened_path\x18\x03 \x01(\tR\n" +
-	"openedPath\"\x15\n" +
+	"openedPath\x12@\n" +
+	"\x06params\x18\x04 \x03(\v2(.numen.v1.RunCommandResponse.ParamsEntryR\x06params\x1a9\n" +
+	"\vParamsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x15\n" +
 	"\x13ListCommandsRequest\"K\n" +
 	"\x14ListCommandsResponse\x123\n" +
 	"\bcommands\x18\x01 \x03(\v2\x17.numen.v1.PluginCommandR\bcommands\"\xc2\x02\n" +
@@ -1073,12 +1097,16 @@ const file_numen_v1_plugincommand_proto_rawDesc = "" +
 	"\vCommandItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x16\n" +
-	"\x06detail\x18\x03 \x01(\tR\x06detail\"\x80\x01\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\"\x83\x02\n" +
 	"\x18RunPluginCommandResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x1f\n" +
 	"\vopened_path\x18\x03 \x01(\tR\n" +
-	"openedPath2\xe3\x01\n" +
+	"openedPath\x12F\n" +
+	"\x06params\x18\x04 \x03(\v2..numen.v1.RunPluginCommandResponse.ParamsEntryR\x06params\x1a9\n" +
+	"\vParamsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x012\xe3\x01\n" +
 	"\x14PluginCommandService\x12G\n" +
 	"\n" +
 	"RunCommand\x12\x1b.numen.v1.RunCommandRequest\x1a\x1c.numen.v1.RunCommandResponse\x12\x81\x01\n" +
@@ -1100,7 +1128,7 @@ func file_numen_v1_plugincommand_proto_rawDescGZIP() []byte {
 	return file_numen_v1_plugincommand_proto_rawDescData
 }
 
-var file_numen_v1_plugincommand_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_numen_v1_plugincommand_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_numen_v1_plugincommand_proto_goTypes = []any{
 	(*PluginCommandServiceListCommandItemsRequest)(nil),  // 0: numen.v1.PluginCommandServiceListCommandItemsRequest
 	(*PluginCommandServiceListCommandItemsResponse)(nil), // 1: numen.v1.PluginCommandServiceListCommandItemsResponse
@@ -1118,41 +1146,45 @@ var file_numen_v1_plugincommand_proto_goTypes = []any{
 	(*CommandItem)(nil),                                  // 13: numen.v1.CommandItem
 	(*RunPluginCommandResponse)(nil),                     // 14: numen.v1.RunPluginCommandResponse
 	nil,                                                  // 15: numen.v1.RunCommandRequest.ArgumentsEntry
-	nil,                                                  // 16: numen.v1.RunPluginCommandRequest.ArgumentsEntry
-	(ErrorCode)(0),                                       // 17: numen.v1.ErrorCode
-	(*ManifestCommandAnswers)(nil),                       // 18: numen.v1.ManifestCommandAnswers
-	(*ManifestCommandWarns)(nil),                         // 19: numen.v1.ManifestCommandWarns
+	nil,                                                  // 16: numen.v1.RunCommandResponse.ParamsEntry
+	nil,                                                  // 17: numen.v1.RunPluginCommandRequest.ArgumentsEntry
+	nil,                                                  // 18: numen.v1.RunPluginCommandResponse.ParamsEntry
+	(ErrorCode)(0),                                       // 19: numen.v1.ErrorCode
+	(*ManifestCommandAnswers)(nil),                       // 20: numen.v1.ManifestCommandAnswers
+	(*ManifestCommandWarns)(nil),                         // 21: numen.v1.ManifestCommandWarns
 }
 var file_numen_v1_plugincommand_proto_depIdxs = []int32{
 	13, // 0: numen.v1.PluginCommandServiceListCommandItemsResponse.items:type_name -> numen.v1.CommandItem
-	17, // 1: numen.v1.PluginCommandServiceListCommandItemsResponse.error:type_name -> numen.v1.ErrorCode
+	19, // 1: numen.v1.PluginCommandServiceListCommandItemsResponse.error:type_name -> numen.v1.ErrorCode
 	15, // 2: numen.v1.RunCommandRequest.arguments:type_name -> numen.v1.RunCommandRequest.ArgumentsEntry
-	17, // 3: numen.v1.RunCommandResponse.error:type_name -> numen.v1.ErrorCode
-	6,  // 4: numen.v1.ListCommandsResponse.commands:type_name -> numen.v1.PluginCommand
-	7,  // 5: numen.v1.PluginCommand.arguments:type_name -> numen.v1.CommandArgument
-	18, // 6: numen.v1.PluginCommand.answers:type_name -> numen.v1.ManifestCommandAnswers
-	19, // 7: numen.v1.PluginCommand.warns:type_name -> numen.v1.ManifestCommandWarns
-	16, // 8: numen.v1.RunPluginCommandRequest.arguments:type_name -> numen.v1.RunPluginCommandRequest.ArgumentsEntry
-	10, // 9: numen.v1.ListCommandItemsRequest.commands:type_name -> numen.v1.PluginCommandId
-	12, // 10: numen.v1.ListCommandItemsResponse.lists:type_name -> numen.v1.CommandItemList
-	13, // 11: numen.v1.CommandItemList.items:type_name -> numen.v1.CommandItem
-	17, // 12: numen.v1.CommandItemList.error:type_name -> numen.v1.ErrorCode
-	17, // 13: numen.v1.RunPluginCommandResponse.error:type_name -> numen.v1.ErrorCode
-	2,  // 14: numen.v1.PluginCommandService.RunCommand:input_type -> numen.v1.RunCommandRequest
-	0,  // 15: numen.v1.PluginCommandService.ListCommandItems:input_type -> numen.v1.PluginCommandServiceListCommandItemsRequest
-	4,  // 16: numen.v1.CommandService.ListCommands:input_type -> numen.v1.ListCommandsRequest
-	8,  // 17: numen.v1.CommandService.RunPluginCommand:input_type -> numen.v1.RunPluginCommandRequest
-	9,  // 18: numen.v1.CommandService.ListCommandItems:input_type -> numen.v1.ListCommandItemsRequest
-	3,  // 19: numen.v1.PluginCommandService.RunCommand:output_type -> numen.v1.RunCommandResponse
-	1,  // 20: numen.v1.PluginCommandService.ListCommandItems:output_type -> numen.v1.PluginCommandServiceListCommandItemsResponse
-	5,  // 21: numen.v1.CommandService.ListCommands:output_type -> numen.v1.ListCommandsResponse
-	14, // 22: numen.v1.CommandService.RunPluginCommand:output_type -> numen.v1.RunPluginCommandResponse
-	11, // 23: numen.v1.CommandService.ListCommandItems:output_type -> numen.v1.ListCommandItemsResponse
-	19, // [19:24] is the sub-list for method output_type
-	14, // [14:19] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	19, // 3: numen.v1.RunCommandResponse.error:type_name -> numen.v1.ErrorCode
+	16, // 4: numen.v1.RunCommandResponse.params:type_name -> numen.v1.RunCommandResponse.ParamsEntry
+	6,  // 5: numen.v1.ListCommandsResponse.commands:type_name -> numen.v1.PluginCommand
+	7,  // 6: numen.v1.PluginCommand.arguments:type_name -> numen.v1.CommandArgument
+	20, // 7: numen.v1.PluginCommand.answers:type_name -> numen.v1.ManifestCommandAnswers
+	21, // 8: numen.v1.PluginCommand.warns:type_name -> numen.v1.ManifestCommandWarns
+	17, // 9: numen.v1.RunPluginCommandRequest.arguments:type_name -> numen.v1.RunPluginCommandRequest.ArgumentsEntry
+	10, // 10: numen.v1.ListCommandItemsRequest.commands:type_name -> numen.v1.PluginCommandId
+	12, // 11: numen.v1.ListCommandItemsResponse.lists:type_name -> numen.v1.CommandItemList
+	13, // 12: numen.v1.CommandItemList.items:type_name -> numen.v1.CommandItem
+	19, // 13: numen.v1.CommandItemList.error:type_name -> numen.v1.ErrorCode
+	19, // 14: numen.v1.RunPluginCommandResponse.error:type_name -> numen.v1.ErrorCode
+	18, // 15: numen.v1.RunPluginCommandResponse.params:type_name -> numen.v1.RunPluginCommandResponse.ParamsEntry
+	2,  // 16: numen.v1.PluginCommandService.RunCommand:input_type -> numen.v1.RunCommandRequest
+	0,  // 17: numen.v1.PluginCommandService.ListCommandItems:input_type -> numen.v1.PluginCommandServiceListCommandItemsRequest
+	4,  // 18: numen.v1.CommandService.ListCommands:input_type -> numen.v1.ListCommandsRequest
+	8,  // 19: numen.v1.CommandService.RunPluginCommand:input_type -> numen.v1.RunPluginCommandRequest
+	9,  // 20: numen.v1.CommandService.ListCommandItems:input_type -> numen.v1.ListCommandItemsRequest
+	3,  // 21: numen.v1.PluginCommandService.RunCommand:output_type -> numen.v1.RunCommandResponse
+	1,  // 22: numen.v1.PluginCommandService.ListCommandItems:output_type -> numen.v1.PluginCommandServiceListCommandItemsResponse
+	5,  // 23: numen.v1.CommandService.ListCommands:output_type -> numen.v1.ListCommandsResponse
+	14, // 24: numen.v1.CommandService.RunPluginCommand:output_type -> numen.v1.RunPluginCommandResponse
+	11, // 25: numen.v1.CommandService.ListCommandItems:output_type -> numen.v1.ListCommandItemsResponse
+	21, // [21:26] is the sub-list for method output_type
+	16, // [16:21] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_plugincommand_proto_init() }
@@ -1168,7 +1200,7 @@ func file_numen_v1_plugincommand_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_plugincommand_proto_rawDesc), len(file_numen_v1_plugincommand_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

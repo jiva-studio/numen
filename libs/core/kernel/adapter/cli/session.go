@@ -85,7 +85,7 @@ func (s Session) GetChat() Chat { return s.open.Chat }
 
 func (s Session) Close() (failures []string, err error) {
 	err = s.close()
-	return formatTaskFailures(s.tasks.List()), err
+	return formatTaskFailures(s.tasks.List(), s.open.GetPluginCommands), err
 }
 
 // IndexOptions say how the index of a run is used: whether a scan reads every file again, and where the search

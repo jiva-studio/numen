@@ -12,6 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/onnx"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
 )
 
 type paths struct {
@@ -121,5 +122,5 @@ func newModelError(role, id, path string, err error) error {
 	if path != "" {
 		where = path
 	}
-	return fmt.Errorf("the %s model %s is not available: %w; connect to the internet and run Recognize again", role, where, err)
+	return &ports.ModelError{Role: role, Model: where, Err: err}
 }

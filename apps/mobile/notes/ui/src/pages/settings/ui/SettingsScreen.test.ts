@@ -230,7 +230,10 @@ describe('SettingsScreen making an identity', () => {
     await tap('Copy')
 
     expect(numenCore.shareText).toHaveBeenCalledWith({ text: expect.stringContaining('1. legal') })
-    expect(numenCore.copySensitiveText).toHaveBeenCalledWith({ text: expect.stringContaining('12. yellow') })
+    expect(numenCore.copySensitiveText).toHaveBeenCalledWith({
+      text: expect.stringContaining('12. yellow'),
+      label: 'Numen recovery words',
+    })
   })
 
   it('makes the backup with the three right words and goes back to the identity', async () => {
@@ -365,7 +368,9 @@ describe('SettingsScreen with the devices of the identity', () => {
 
     await vi.waitFor(async () => {
       await flushPromises()
-      expect(screen.findAll('[data-testid="device"]')[1]?.text()).toContain('Removing')
+      const row = screen.findAll('[data-testid="device"]')[1]
+      expect(row?.find('[role="status"]').attributes('aria-label')).toBe('Removing')
+      expect(row?.text()).not.toContain('Removing')
     })
     expect(revokeDevice.mock.calls.map(([sent]) => sent.fingerprint)).toEqual([OTHER_DEVICE.fingerprint])
   })
@@ -534,7 +539,7 @@ describe('SettingsScreen with an identity without backup', () => {
     expect(screen.text()).toBe(page)
     expect(getAlerts(screen)).toEqual([])
     expect(getFailures(screen)).toEqual([
-      { title: 'Recovery words not shown', reason: 'Too many attempts' },
+      { title: 'Recovery words not shown', reason: 'The screen lock did not pass' },
     ])
   })
 

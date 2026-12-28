@@ -146,6 +146,7 @@ describe('the streams a window follows', () => {
             pluginName: 'Scan reader',
             isCancellable: true,
             kind: TASK_KIND.NOTICE,
+            params: { file: 'scan.pdf' },
           },
           {
             id: 'later',
@@ -174,6 +175,7 @@ describe('the streams a window follows', () => {
           progress: { completedCount: 3, total: 10, counting: 'bytes' },
           error: '',
           source: { isUserStarted: true, pluginId: 'md.example.scans', pluginName: 'Scan reader' },
+          params: { file: 'scan.pdf' },
           isCancellable: true,
           kind: 'notice',
         },
@@ -184,6 +186,7 @@ describe('the streams a window follows', () => {
           progress: { completedCount: 0, total: 0, counting: 'items' },
           error: 'stopped',
           source: { isUserStarted: false, pluginId: '', pluginName: '' },
+          params: {},
           isCancellable: false,
           kind: 'work',
         },

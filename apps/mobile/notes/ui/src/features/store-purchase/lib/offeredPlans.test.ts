@@ -5,7 +5,6 @@ import { getOfferedPlans, type PlanOffer } from './offeredPlans'
 const plan = (id: string, googlePlay: SubscriptionPlan['googlePlay']): SubscriptionPlan => ({
   id,
   name: id,
-  size: '20 GB',
   quotaBytes: 20 * 2 ** 30,
   usageMultiple: 5,
   isYearly: false,

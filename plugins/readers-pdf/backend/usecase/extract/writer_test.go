@@ -2,6 +2,7 @@ package extract_test
 
 import (
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -181,8 +182,8 @@ func TestCreateTextWritesTheLayerInATurnOfTheQueue(t *testing.T) {
 	if len(works) != 1 || works[0].IsUserStarted || releases != 1 {
 		t.Errorf("the works are %+v with %d turns released, want one background work and its turn released", works, releases)
 	}
-	task := host.Task{ID: "text:books/tiny.pdf", Title: "Reading the text of tiny.pdf", Detail: "books/tiny.pdf", Unit: host.UnitThings}
-	if reports := queue.ListReports(); !slices.Equal(reports, []host.Task{task}) {
+	task := host.Task{ID: "text:books/tiny.pdf", Title: "task.readText", Params: map[string]string{"file": "tiny.pdf"}, Detail: "books/tiny.pdf", Unit: host.UnitThings}
+	if reports := queue.ListReports(); !reflect.DeepEqual(reports, []host.Task{task}) {
 		t.Errorf("the reports are %+v, want %+v", reports, task)
 	}
 	if tasks := queue.ListTasks(); len(tasks) != 0 {

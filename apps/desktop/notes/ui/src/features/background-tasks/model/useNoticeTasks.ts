@@ -5,7 +5,7 @@
  * the status bar's list, titled with its text; an information notice is dropped.
  */
 import { computed, type ComputedRef, type Ref } from 'vue'
-import { createFailedTask, getFailedTasks } from '@numen/plugin-host'
+import { createFailedTask, getFailedTasks, getPluginText } from '@numen/plugin-host'
 import type { NoticeQueue } from '@numen/workbench'
 import type { MessageLog } from '@/shared/model/notices/messages'
 import type { Task } from '@/entities/window'
@@ -40,9 +40,13 @@ export function useNoticeTasks({
         : []),
       ...(reason ? [createFailedTask('lost', reason)] : []),
     ]
+    const messages = log.messages.value.map(({ source, ...one }) => ({
+      ...one,
+      text: source ? getPluginText(source.pluginId, one.text, source.params) : one.text,
+    }))
     return [
       ...state,
-      ...getFailedTasks(log.messages.value),
+      ...getFailedTasks(messages),
       ...getFailedTasks(plugins.notices.value),
     ]
   })

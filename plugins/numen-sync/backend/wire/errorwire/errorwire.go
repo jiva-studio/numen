@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"strconv"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -33,6 +34,12 @@ const (
 	textUpdate      = "The sync server needs a newer version of Numen. Update Numen."
 )
 
+const (
+	keyGeneric = "error.unknown"
+	keyStalled = "error.stalled"
+	keyNoPlan  = "error.noPlan"
+)
+
 // Describe returns the code and the plain text of the failure of an operation. It writes the full error to the log
 // when the failure has no plain text of its own.
 func (f *Failures) Describe(ctx context.Context, operation string, err error) (server.ErrorCode, string) {
@@ -46,16 +53,51 @@ func (f *Failures) Describe(ctx context.Context, operation string, err error) (s
 	return GetCode(err), text
 }
 
-// GetText returns the plain text of the failure of a pass: the wait before the next pass where the server limits the calls,
-// else its entry of the tables, or GenericText.
-func GetText(err error) string {
+// GetDetail returns the key of what the health item of a failed pass says about the failure, and its params: the wait
+// before the next pass where the server limits the calls, else the key of its entry of the tables, or keyGeneric. A known
+// failure with no key is answered with its plain text.
+func GetDetail(err error) (detail string, params map[string]string) {
 	if limited, isLimited := errors.AsType[sessiondomain.RateLimitedError](err); isLimited {
-		return sessiondomain.GetBusyText(limited.RetryAfter)
+		return "health.serverBusyWait", map[string]string{"minutes": strconv.Itoa(sessiondomain.GetBusyMinutes(limited.RetryAfter))}
+	}
+	key, params := findKey(err)
+	if key != "" {
+		return key, params
 	}
 	if text, isKnown := findText(err); isKnown {
-		return text
+		return text, nil
 	}
-	return GenericText
+	return keyGeneric, nil
+}
+
+func findKey(err error) (key string, params map[string]string) {
+	var missing vaultlink.FolderMissingError
+	var quota transfer.QuotaExceededError
+	var restricted transfer.AccountRestrictedError
+	switch {
+	case errors.As(err, &missing):
+		return "error.folderMissing", map[string]string{"name": missing.Name, "path": missing.Path}
+	case errors.As(err, &quota):
+		return "error.storageFull", nil
+	case errors.As(err, &restricted) && restricted.ReasonCode != "":
+		return "error.accountRestrictedReason", map[string]string{"reason": restricted.ReasonCode}
+	case errors.As(err, &restricted):
+		return "error.accountRestricted", nil
+	case errors.As(err, new(sessiondomain.DeviceRevokedError)):
+		return "error.deviceRemoved", nil
+	}
+	for _, one := range getEntries() {
+		if errors.Is(err, one.target) {
+			return one.key, nil
+		}
+	}
+	return getRefusalKeys()[findRefusal(err)], nil
+}
+
+func getRefusalKeys() map[error]string {
+	return map[error]string{
+		share.ErrDamagedLog: "error.shareLogDamaged", share.ErrRolledBack: "error.shareWentBack", share.ErrShareLogFull: "error.shareLogFull",
+	}
 }
 
 func findText(err error) (string, bool) {
@@ -118,50 +160,56 @@ func convertFirstToUpper(text string) string {
 	return strings.ToUpper(text[:size]) + text[size:]
 }
 
+// entry is a known failure: its code and plain text for a method, and its key for a health item, empty for a failure that
+// no pass has.
 type entry struct {
 	target error
 	code   server.ErrorCode
 	text   string
+	key    string
 }
 
 func getEntries() []entry {
 	return []entry{
-		{sessiondomain.ErrUnreachable, server.CodeUnavailable, textUnreachable},
-		{transfer.ErrUploadReservationsFull, server.CodeUnavailable, "Too many uploads are unfinished. Try again later."},
-		{transfer.ErrTransferStalled, server.CodeUnavailable, textStalled},
-		{io.ErrUnexpectedEOF, server.CodeUnavailable, textStalled},
-		{context.Canceled, server.CodeUnavailable, "The transfer was canceled."},
-		{context.DeadlineExceeded, server.CodeUnavailable, textStalled},
-		{sessiondomain.ErrNoServer, server.CodeUnavailable, "No sync server is set. Enter the server address in the settings."},
-		{sessiondomain.ErrInsecureAddress, server.CodeInvalidArgument, "The server address must start with https://, or be an http address on this computer. Check the server address in the settings."},
-		{subscription.ErrAlreadySubscribed, server.CodeAlreadyExists, "The account has a subscription already."},
-		{subscription.ErrSamePlan, server.CodeAlreadyExists, "The account has this plan already."},
-		{subscription.ErrUnknownPlan, server.CodeInvalidArgument, "The server does not sell this plan. Choose another plan."},
-		{share.ErrBadCode, server.CodeInvalidArgument, "This is not a reader code or an invitation."},
-		{share.ErrLinkExpired, server.CodeFailedPrecondition, "The link stopped working."},
-		{share.ErrUnknownShare, server.CodeNotFound, "This share does not exist or is not meant for you."},
-		{fetchfile.ErrBlobMissing, server.CodeNotFound, "The sync server does not hold this file any more."},
-		{host.ErrNotExist, server.CodeNotFound, "A file or a folder of the vault is gone. Check that the folder of the vault is there."},
-		{host.ErrInvalidRange, server.CodeInvalidArgument, GenericText},
-		{host.ErrChanged, server.CodeFailedPrecondition, "The file changed while it was read. Try again."},
-		{fetchfile.ErrHeadChanged, server.CodeFailedPrecondition, "The file changed while it was fetched. Try again."},
-		{fetchfile.ErrNotAbsent, server.CodeFailedPrecondition, "This file is on this computer already."},
-		{fetchfile.ErrNoRecord, server.CodeFailedPrecondition, "This file is not on the sync server for this vault."},
-		{sessiondomain.ErrNoIdentity, server.CodeFailedPrecondition, "Sync is not set up on this computer. Create an identity or restore one in the settings."},
-		{sessiondomain.ErrKeyStore, server.CodeFailedPrecondition, "Could not read this device's identity. Check the system keychain."},
-		{sessiondomain.ErrSyncNotChosen, server.CodeFailedPrecondition, "Numen Sync is not chosen on this computer. Choose a plan in Identity and licenses."},
-		{subscription.ErrBillingUnavailable, server.CodeFailedPrecondition, "This sync server does not sell subscriptions."},
-		{subscription.ErrNoActiveSubscription, server.CodeFailedPrecondition, textNoPlan},
-		{transfer.ErrWriteNotAllowed, server.CodeFailedPrecondition, textNoPlan},
-		{sessiondomain.ErrAccountDeleted, server.CodeFailedPrecondition, "The account was deleted. The notes stay on this computer."},
-		{sessiondomain.ErrUnauthenticated, server.CodeFailedPrecondition, textSignIn},
-		{sessiondomain.ErrUpdateRequired, server.CodeFailedPrecondition, textUpdate},
-		{sessiondomain.ErrRateLimited, server.CodeUnavailable, "The sync server is busy. Try again in a minute."},
-		{vaultlink.ErrUnsent, server.CodeFailedPrecondition, "Changes of this vault have not reached the cloud yet. Try again once it is synced."},
-		{transfer.ErrUnreadable, server.CodeFailedPrecondition, "A file of this vault could not be read, so it may not be in the cloud. Try again once it can be read."},
-		{vaultlink.ErrNoVault, server.CodeNotFound, "The sync server has no such vault. Choose the vault again."},
-		{vaultlink.ErrNoVaults, server.CodeFailedPrecondition, "There is no vault with a folder to sync. Add a vault, or restore the folder of one."},
-		{vaultlink.ErrInvalidCatalog, server.CodeFailedPrecondition, "The list of synced vaults on the sync server did not pass its check."},
+		{sessiondomain.ErrUnreachable, server.CodeUnavailable, textUnreachable, "error.unreachable"},
+		{transfer.ErrUploadReservationsFull, server.CodeUnavailable, "Too many uploads are unfinished. Try again later.", "health.uploadsUnfinished"},
+		{transfer.ErrTransferStalled, server.CodeUnavailable, textStalled, keyStalled},
+		{io.ErrUnexpectedEOF, server.CodeUnavailable, textStalled, keyStalled},
+		{context.Canceled, server.CodeUnavailable, "The transfer was canceled.", "error.transferCanceled"},
+		{context.DeadlineExceeded, server.CodeUnavailable, textStalled, keyStalled},
+		{sessiondomain.ErrNoServer, server.CodeUnavailable, "No sync server is set. Enter the server address in the settings.", "error.noServer"},
+		{
+			sessiondomain.ErrInsecureAddress, server.CodeInvalidArgument,
+			"The server address must start with https://, or be an http address on this computer. Check the server address in the settings.", "error.insecureAddress",
+		},
+		{subscription.ErrAlreadySubscribed, server.CodeAlreadyExists, "The account has a subscription already.", ""},
+		{subscription.ErrSamePlan, server.CodeAlreadyExists, "The account has this plan already.", ""},
+		{subscription.ErrUnknownPlan, server.CodeInvalidArgument, "The server does not sell this plan. Choose another plan.", ""},
+		{share.ErrBadCode, server.CodeInvalidArgument, "This is not a reader code or an invitation.", ""},
+		{share.ErrLinkExpired, server.CodeFailedPrecondition, "The link stopped working.", ""},
+		{share.ErrUnknownShare, server.CodeNotFound, "This share does not exist or is not meant for you.", "error.unknownShare"},
+		{fetchfile.ErrBlobMissing, server.CodeNotFound, "The sync server does not hold this file any more.", "error.fileNotHeld"},
+		{host.ErrNotExist, server.CodeNotFound, "A file or a folder of the vault is gone. Check that the folder of the vault is there.", "error.fileGone"},
+		{host.ErrInvalidRange, server.CodeInvalidArgument, GenericText, keyGeneric},
+		{host.ErrChanged, server.CodeFailedPrecondition, "The file changed while it was read. Try again.", "error.fileChanged"},
+		{fetchfile.ErrHeadChanged, server.CodeFailedPrecondition, "The file changed while it was fetched. Try again.", ""},
+		{fetchfile.ErrNotAbsent, server.CodeFailedPrecondition, "This file is on this computer already.", ""},
+		{fetchfile.ErrNoRecord, server.CodeFailedPrecondition, "This file is not on the sync server for this vault.", ""},
+		{sessiondomain.ErrNoIdentity, server.CodeFailedPrecondition, "Sync is not set up on this computer. Create an identity or restore one in the settings.", "error.noIdentity"},
+		{sessiondomain.ErrKeyStore, server.CodeFailedPrecondition, "Could not read this device's identity. Check the system keychain.", "health.keyStoreFailed"},
+		{sessiondomain.ErrSyncNotChosen, server.CodeFailedPrecondition, "Numen Sync is not chosen on this computer. Choose a plan in Identity and licenses.", "error.syncNotChosen"},
+		{subscription.ErrBillingUnavailable, server.CodeFailedPrecondition, "This sync server does not sell subscriptions.", "error.noSubscriptions"},
+		{subscription.ErrNoActiveSubscription, server.CodeFailedPrecondition, textNoPlan, keyNoPlan},
+		{transfer.ErrWriteNotAllowed, server.CodeFailedPrecondition, textNoPlan, keyNoPlan},
+		{sessiondomain.ErrAccountDeleted, server.CodeFailedPrecondition, "The account was deleted. The notes stay on this computer.", "error.accountDeleted"},
+		{sessiondomain.ErrUnauthenticated, server.CodeFailedPrecondition, textSignIn, "error.signInRefused"},
+		{sessiondomain.ErrUpdateRequired, server.CodeFailedPrecondition, textUpdate, "error.updateRequired"},
+		{sessiondomain.ErrRateLimited, server.CodeUnavailable, "The sync server is busy. Try again in a minute.", "error.serverBusy"},
+		{vaultlink.ErrUnsent, server.CodeFailedPrecondition, "Changes of this vault have not reached the cloud yet. Try again once it is synced.", ""},
+		{transfer.ErrUnreadable, server.CodeFailedPrecondition, "A file of this vault could not be read, so it may not be in the cloud. Try again once it can be read.", ""},
+		{vaultlink.ErrNoVault, server.CodeNotFound, "The sync server has no such vault. Choose the vault again.", "error.noVault"},
+		{vaultlink.ErrNoVaults, server.CodeFailedPrecondition, "There is no vault with a folder to sync. Add a vault, or restore the folder of one.", "error.noVaults"},
+		{vaultlink.ErrInvalidCatalog, server.CodeFailedPrecondition, "The list of synced vaults on the sync server did not pass its check.", "error.invalidCatalog"},
 	}
 }
 

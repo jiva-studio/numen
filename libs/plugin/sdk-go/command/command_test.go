@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http/httptest"
 	"slices"
 	"testing"
@@ -95,6 +96,42 @@ func TestCommand_FailureReturnsCodeAndMessage(t *testing.T) {
 				t.Errorf("the command answered %v, want %v %q", res, one.want, one.message)
 			}
 		})
+	}
+}
+
+func TestCommand_SendsTheParamsOfItsMessage(t *testing.T) {
+	registry := New()
+	if err := registry.Add("beds.water", func(context.Context, Request) (Result, error) {
+		return Result{Message: "beds.watered", Params: map[string]string{"bed": "Roses"}, OpenedPath: "Roses.md"}, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	res := run(t, registry, &v1.RunCommandRequest{Command: "beds.water"})
+
+	if res.GetMessage() != "beds.watered" || !maps.Equal(res.GetParams(), map[string]string{"bed": "Roses"}) || res.GetOpenedPath() != "Roses.md" {
+		t.Errorf("the command answered %v, want the key beds.watered with the bed", res)
+	}
+}
+
+func TestCommand_SendsTheKeyAndTheParamsOfAFailure(t *testing.T) {
+	cause := errors.New("open valve: permission denied")
+	failure := &FailedError{Message: "beds.locked", Params: map[string]string{"bed": "Roses"}, Err: cause}
+	registry := New()
+	if err := registry.Add("beds.water", func(context.Context, Request) (Result, error) {
+		return Result{}, fmt.Errorf("water the bed: %w", failure)
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	res := run(t, registry, &v1.RunCommandRequest{Command: "beds.water"})
+
+	if res.GetError() != v1.ErrorCode_ERROR_CODE_INTERNAL || res.GetMessage() != "beds.locked" ||
+		!maps.Equal(res.GetParams(), map[string]string{"bed": "Roses"}) {
+		t.Errorf("the command answered %v, want the key beds.locked with the bed", res)
+	}
+	if !errors.Is(failure, cause) {
+		t.Errorf("%v does not hold its cause %v", failure, cause)
 	}
 }
 

@@ -109,13 +109,15 @@ func (e *queueEndpoint) ReportTask(
 		Total:         task.GetTotalCount(),
 		Unit:          readWireUnit(task.GetUnit()),
 		Error:         task.GetFailureReason(),
+		Params:        task.GetParams(),
 		IsUserStarted: task.GetIsUserStarted(),
 	})
 	if task.GetId() != "" {
 		if isTaskFinished(task) {
 			e.endpoint.tasks.release(e.endpoint.callers.Activation, pluginID, task.GetId())
 		} else {
-			e.endpoint.tasks.hold(e.endpoint.callers.Activation, pluginID, caller.token, task.GetId(), task.GetTitle())
+			holder := plugin.Holder{PluginID: pluginID, Why: task.GetTitle(), Params: task.GetParams()}
+			e.endpoint.tasks.hold(e.endpoint.callers.Activation, pluginID, caller.token, task.GetId(), holder)
 		}
 	}
 	return connect.NewResponse(&v1.ReportTaskResponse{}), nil

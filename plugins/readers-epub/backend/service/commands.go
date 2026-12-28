@@ -25,6 +25,8 @@ func newCreateTextRun(writer *texts.Writer) command.Run {
 		if err := writer.CreateText(ctx, texts.Request{Vault: "", Path: req.Path}); err != nil {
 			return command.Result{}, err
 		}
-		return command.Result{Message: "Extracting the text of " + path.Base(req.Path), OpenedPath: ""}, nil
+		return command.Result{
+			Message: "command.extractText", Params: map[string]string{"file": path.Base(req.Path)}, OpenedPath: "",
+		}, nil
 	}
 }

@@ -15,7 +15,7 @@ func TestTheHandlerOfCreateTextAnswersWhileTheTaskTranscribes(t *testing.T) {
 
 	res, err := w.commands.RunCommand(t.Context(), command.Request{Command: "app:file.createText", Path: lecture})
 
-	if err != nil || res.Message != "transcribing "+lecture {
+	if err != nil || res.Message != "command.transcribe" || res.Params["path"] != lecture {
 		t.Fatalf("answered %+v (%v)", res, err)
 	}
 	w.waitUntilStarted(t)
@@ -37,6 +37,9 @@ func TestTheHandlerOfCreateTextFailsForARecordingBeingTranscribed(t *testing.T) 
 
 	if !errors.Is(err, transcribe.ErrAlreadyTranscribing) {
 		t.Errorf("a second run while the first transcribes answered %v, want ErrAlreadyTranscribing", err)
+	}
+	if failed, isFailed := errors.AsType[*command.FailedError](err); !isFailed || failed.Params["path"] != lecture {
+		t.Errorf("a second run while the first transcribes answered %v, want the path of the recording", err)
 	}
 	w.transcriber.Close()
 	if _, err := w.commands.RunCommand(t.Context(), command.Request{Command: "app:file.createText", Path: lecture}); err == nil || errors.Is(err, transcribe.ErrAlreadyTranscribing) {

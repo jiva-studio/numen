@@ -1,4 +1,9 @@
 {
+  "task.recognize": "Распознавание {file}",
+  "command.recognize": "Распознавание {path}",
+  "error.alreadyRecognizing": "{path}: файл уже распознаётся",
+  "error.nothingRead": "В {path} не нашлось текста, который можно прочитать; ничего не сохранено",
+  "error.modelUnavailable": "Модель распознавания {model} ({role}) недоступна: {error}. Подключитесь к интернету и запустите распознавание ещё раз",
   "manifest.description": "Распознавание текста в отсканированных PDF и изображениях",
   "manifest.handlers.app:file.createText.title": "Распознать текст",
   "manifest.textKinds.recognition.title": "Распознанный текст",

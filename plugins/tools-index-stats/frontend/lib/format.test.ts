@@ -63,10 +63,10 @@ describe('formatRate', () => {
 
 describe('formatTime', () => {
   it('writes the time of day of an instant', () => {
-    expect(formatTime('2026-11-02T12:00:07Z', 'en-US')).toMatch(/^\d{1,2}:\d{2}:\d{2}/)
+    expect(formatTime('2026-11-02T12:00:07Z')).toMatch(/^\d{1,2}:\d{2}:\d{2}/)
   })
 
   it('gives nothing for a text that is no instant', () => {
-    expect(formatTime('later', 'en-US')).toBe('')
+    expect(formatTime('later')).toBe('')
   })
 })

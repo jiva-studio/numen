@@ -75,7 +75,6 @@ const createPluginContext = (folder: string) => {
 
 createPluginContext('tools-saved-search').register.addTabKind({
   kind: 'saved-search',
-  title: 'Saved Search',
   open: (path: string) => ({ path }),
   component: createTextPane('words("lantern")'),
 })
@@ -87,7 +86,6 @@ createPluginContext('views-media-viewer').register.addReader({
 
 createPluginContext('notes').register.addTabKind({
   kind: 'note',
-  title: 'Note',
   component: createTextPane('# Lantern keeper', [readingTheme]),
 })
 

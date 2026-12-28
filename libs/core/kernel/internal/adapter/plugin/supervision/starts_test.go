@@ -1,6 +1,7 @@
 package supervision
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 
@@ -41,7 +42,7 @@ func assertCaller(t *testing.T, sups *Supervisors, token, want string) {
 }
 
 func getOwnLease() lifecycle.Lease {
-	return lifecycle.Lease{Kind: lifecycle.OwnLease, Holder: plugindomain.Holder{PluginID: mapsID, Why: "task: Draw the map"}}
+	return lifecycle.Lease{Kind: lifecycle.OwnLease, Holder: plugindomain.Holder{PluginID: mapsID, Why: "Draw the map"}}
 }
 
 func TestTheTokenNamesThePluginFromItsStartOn(t *testing.T) {
@@ -125,7 +126,7 @@ func TestAnOwnLeaseOfAStartIsALeaseOnTheRunningPlugin(t *testing.T) {
 	start.end()
 	sups.Release(mapsID, mapsToken, getUseLease(), getStartTime())
 
-	if usage, _ := start.sup.GetUsage(); !slices.Equal(usage.Holders, []plugindomain.Holder{getOwnLease().Holder}) {
+	if usage, _ := start.sup.GetUsage(); !reflect.DeepEqual(usage.Holders, []plugindomain.Holder{getOwnLease().Holder}) {
 		t.Errorf("the leases are of %+v, want only the task", usage.Holders)
 	}
 }
@@ -143,7 +144,7 @@ func TestAReleaseDuringTheStartLetsTheStartGoOn(t *testing.T) {
 	}
 
 	start.attach(t, sups, mapsToken)
-	if usage, _ := start.sup.GetUsage(); !slices.Equal(usage.Holders, []plugindomain.Holder{getUseLease().Holder}) {
+	if usage, _ := start.sup.GetUsage(); !reflect.DeepEqual(usage.Holders, []plugindomain.Holder{getUseLease().Holder}) {
 		t.Errorf("the leases are of %+v, want only the caller of the start", usage.Holders)
 	}
 }

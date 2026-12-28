@@ -16,7 +16,6 @@ describe('media-viewer plugin', () => {
     expect(registerReaderSpy).toHaveBeenCalledWith({
       id: 'media-viewer',
       component: expect.anything(),
-      title: 'Audio Player',
       icon: AudioLines,
       capabilities: ['recording', 'media', 'audio'],
     })
@@ -25,10 +24,7 @@ describe('media-viewer plugin', () => {
       kind: 'recording',
       open: expect.any(Function),
       component: MediaRecordingTab,
-      getTitle: expect.any(Function),
     })
-    const [recorder] = context.getRegisteredTabKinds()
-    expect(recorder?.getTitle?.({})).toBe('Record Audio')
   })
 
   it('registers the tab kind a note with media opens in, titled by the note', () => {

@@ -12,10 +12,11 @@ import (
 const syncPlugin = "numen-sync"
 
 type healthItem struct {
-	PluginID string `json:"pluginId"`
-	Key      string `json:"key"`
-	Severity string `json:"severity"`
-	Text     string `json:"text"`
+	PluginID string            `json:"pluginId"`
+	Key      string            `json:"key"`
+	Severity string            `json:"severity"`
+	Text     string            `json:"text"`
+	Params   map[string]string `json:"params"`
 	Action   struct {
 		Command string            `json:"command"`
 		Values  map[string]string `json:"values"`
@@ -29,7 +30,7 @@ func TestAnUnknownModelOffersTheSettingOfTheSource(t *testing.T) {
 
 	item := c.waitForHealthItem(t, "md.numen.engines.embeddings", "source")
 
-	if item.Severity != "HEALTH_SEVERITY_ERROR" || !strings.HasPrefix(item.Text, `No profile for the model "garden/unknown"`) {
+	if item.Severity != "HEALTH_SEVERITY_ERROR" || item.Text != "health.noProfile" || item.Params["model"] != "garden/unknown" {
 		t.Errorf("the item is %+v, want the error of the unknown model", item)
 	}
 	item.expectSettings(t, "source")
@@ -46,7 +47,7 @@ func TestAServerWithoutHTTPSOffersTheSettingOfTheServer(t *testing.T) {
 	}
 
 	item := c.waitForHealthItem(t, "md.numen.sync", "insecure-server")
-	if item.Severity != "HEALTH_SEVERITY_WARNING" || item.Text != "Numen Sync is off: the sync server address is not https" {
+	if item.Severity != "HEALTH_SEVERITY_WARNING" || item.Text != "health.insecureServer" {
 		t.Errorf("the item is %+v, want the warning of the address", item)
 	}
 	item.expectSettings(t, "server")

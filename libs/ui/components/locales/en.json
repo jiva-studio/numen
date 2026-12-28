@@ -1,0 +1,8 @@
+{
+  "size.bytes": "{size} B",
+  "size.gigabytes": "{size} GB",
+  "size.kilobytes": "{size} KB",
+  "size.megabytes": "{size} MB",
+  "size.part": "{done} of {total}",
+  "size.terabytes": "{size} TB"
+}

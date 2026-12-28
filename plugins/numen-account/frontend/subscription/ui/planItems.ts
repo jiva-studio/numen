@@ -11,7 +11,19 @@ export const DANGER_ITEM = markRaw(
   }),
 )
 
+const LEGAL_TEXTS = new Map<string, Parameters<typeof t>[0]>([
+  ['terms', 'legal.terms'],
+  ['privacy', 'legal.privacy'],
+  ['refunds', 'legal.refunds'],
+  ['support', 'legal.support'],
+])
+
+const getLegalText = ({ id, title }: LegalDocument): string => {
+  const key = LEGAL_TEXTS.get(id)
+  return key === undefined ? title : t(key)
+}
+
 /** One item per legal document of the plugin, the id of an item being `legal:` and the id of the document. */
 export function getLegalItems(legal: readonly LegalDocument[]): readonly MenuItem[] {
-  return legal.map((one) => ({ id: `legal:${one.id}`, text: one.title, group: 'legal' }))
+  return legal.map((one) => ({ id: `legal:${one.id}`, text: getLegalText(one), group: 'legal' }))
 }

@@ -10,7 +10,8 @@ import { usePaymentRefresh } from './usePaymentRefresh'
 const createSubscription = (state: Subscription['state']): Subscription => ({
   planId: 'plus-year',
   date: '',
-  storage: '12.4 GB of 20 GB',
+  usedBytes: 12.4 * 2 ** 30,
+  quotaBytes: 20 * 2 ** 30,
   state,
   store: 'googlePlay',
 })

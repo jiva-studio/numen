@@ -59,13 +59,16 @@ describe('createSyncState', () => {
 
   it('names the error that stops the sync', () => {
     const { state } = setup(
-      createStatus({ stopReason: 'This device was revoked' }),
+      createStatus({
+        stopReason: 'health.vaultSyncPaused',
+        params: { vault: 'Recipes', count: '6', total: '10' },
+      }),
       [createVault({ phase: 'notSyncing' })],
       'notSyncing',
     )
 
     expect(state.phase.value).toBe('notSyncing')
-    expect(state.reason.value).toBe('This device was revoked')
+    expect(state.reason.value).toBe('Sync of «Recipes» is paused: 6 of 10 files are removed')
   })
 
   it('shows the row of a vault whose link cannot be read', () => {

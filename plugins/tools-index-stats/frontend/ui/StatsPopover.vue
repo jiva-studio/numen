@@ -11,7 +11,7 @@ import { t } from '../lib/t'
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
   indexStats: Stats
-  locale?: string | undefined
+  locale: string
 }>()
 
 /* --------------------------------- Events --------------------------------- */

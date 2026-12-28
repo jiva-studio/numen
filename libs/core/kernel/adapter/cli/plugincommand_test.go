@@ -19,6 +19,8 @@ type pluginCommands struct {
 	entries  []plugin.CommandEntry
 	handlers []plugin.CommandEntry
 	calls    []plugin.CommandCall
+	locales  map[string]map[string]string
+	answer   func(call plugin.CommandCall) (plugin.CommandResult, error)
 }
 
 func (p *pluginCommands) ListKeybindings() []plugin.KeybindingEntry { return nil }
@@ -29,12 +31,15 @@ func (p *pluginCommands) ListHandlers() []plugin.CommandEntry { return p.handler
 
 func (p *pluginCommands) ListCommands() []plugin.CommandEntry { return p.entries }
 
-func (p *pluginCommands) GetParts(string) plugin.Parts {
-	return plugin.Parts{HasBackend: true}
+func (p *pluginCommands) GetParts(pluginID string) plugin.Parts {
+	return plugin.Parts{HasBackend: true, Locales: p.locales[pluginID]}
 }
 
 func (p *pluginCommands) RunCommand(_ context.Context, call plugin.CommandCall) (plugin.CommandResult, error) {
 	p.calls = append(p.calls, call)
+	if p.answer != nil {
+		return p.answer(call)
+	}
 	return plugin.CommandResult{Message: "ran " + call.Command, OpenedPath: call.Path}, nil
 }
 
@@ -85,6 +90,56 @@ func TestPluginCommand_DeclaredCommandRunsWithArgumentFlags(t *testing.T) {
 	if call.PluginID != "org.example.sample" || call.Path != "" ||
 		call.Arguments["title"] != "Verbs" || call.Arguments["folder"] != "samples" || call.Arguments["open"] != "true" {
 		t.Errorf("the plugin was sent %+v", call)
+	}
+}
+
+func TestPluginCommand_PrintsTheEnglishSentenceOfAKey(t *testing.T) {
+	english := map[string]string{
+		"en": `{"sample.created": "Created {title} in {folder}", "sample.locked": "The folder {folder} is locked"}`,
+		"ru": `{"sample.created": "Создано: {title}, папка {folder}", "sample.locked": "Папка {folder} закрыта"}`,
+	}
+	params := map[string]string{"title": "Verbs", "folder": "samples"}
+	for name, one := range map[string]struct {
+		message string
+		want    string
+	}{
+		"a key":                    {"sample.created", "Created Verbs in samples"},
+		"a text that is not a key": {"no {folder} on the server", "no {folder} on the server"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			deps, declared, _ := createPluginCommandDeps()
+			declared.locales = map[string]map[string]string{"org.example.sample": english}
+			declared.answer = func(plugin.CommandCall) (plugin.CommandResult, error) {
+				return plugin.CommandResult{Message: one.message, Params: params, OpenedPath: "samples/Verbs.md"}, nil
+			}
+
+			out, err := runWithDeps(deps, "sample.create", "notebook", "--title", "Verbs")
+
+			if err != nil || out != one.want+"\nsamples/Verbs.md\n" {
+				t.Errorf("the command answered %q, %v, want %q", out, err, one.want)
+			}
+		})
+	}
+	for name, one := range map[string]struct {
+		message string
+		want    string
+	}{
+		"a key of a failure":                    {"sample.locked", "The folder samples is locked"},
+		"a text of a failure that is not a key": {"disk {folder} is full", "disk {folder} is full"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			deps, declared, _ := createPluginCommandDeps()
+			declared.locales = map[string]map[string]string{"org.example.sample": english}
+			declared.answer = func(plugin.CommandCall) (plugin.CommandResult, error) {
+				return plugin.CommandResult{}, &plugin.CommandFailedError{Message: one.message, Params: params}
+			}
+
+			out, err := runWithDeps(deps, "sample.create", "notebook", "--title", "Verbs")
+
+			if err == nil || err.Error() != one.want || out != "" {
+				t.Errorf("the command answered %q, %v, want the failure %q", out, err, one.want)
+			}
+		})
 	}
 }
 

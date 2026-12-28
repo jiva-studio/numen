@@ -7,15 +7,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/unsaved"
 )
 
-func TestGetText_CountsTheFiles(t *testing.T) {
-	if got := unsaved.GetText(1); got != "1 file from the sync server could not be saved on this computer" {
-		t.Errorf("text of one = %q", got)
-	}
-	if got := unsaved.GetText(3); got != "3 files from the sync server could not be saved on this computer" {
-		t.Errorf("text of three = %q", got)
-	}
-}
-
 func TestGetDetail_NamesThePathsWithinTheLimit(t *testing.T) {
 	if got := unsaved.GetDetail([]string{"Projects", "Food/Soup.md"}, 100); got != "Projects, Food/Soup.md" {
 		t.Errorf("detail = %q, want both paths", got)

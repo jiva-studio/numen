@@ -14,7 +14,7 @@ import { t } from '../lib/t'
 const props = defineProps<{
   stats: Stats | null
   phase: Phase
-  locale?: string | undefined
+  locale: string
 }>()
 
 /* --------------------------------- Events --------------------------------- */

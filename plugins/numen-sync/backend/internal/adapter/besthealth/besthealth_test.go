@@ -38,7 +38,7 @@ func (accepting) Clear(context.Context, string) error       { return nil }
 func TestGetErrorReturnsTheFirstRaisedErrorUntilItIsCleared(t *testing.T) {
 	ctx := t.Context()
 	reports := besthealth.New(accepting{}, func(string, error) {})
-	if text := reports.GetError(); text != "" {
+	if text, _ := reports.GetError(); text != "" {
 		t.Fatalf("GetError before any report = %q, want empty", text)
 	}
 	if err := reports.Report(ctx, health.Item{Key: "busy", Severity: health.Warning, Text: "The sync server is busy"}); err != nil {
@@ -50,19 +50,19 @@ func TestGetErrorReturnsTheFirstRaisedErrorUntilItIsCleared(t *testing.T) {
 	if err := reports.Report(ctx, health.Item{Key: "full", Severity: health.Error, Text: "Cloud storage is full"}); err != nil {
 		t.Fatal(err)
 	}
-	if text := reports.GetError(); text != "This device was revoked" {
+	if text, _ := reports.GetError(); text != "This device was revoked" {
 		t.Fatalf("GetError = %q, want the first error raised", text)
 	}
 	if err := reports.Report(ctx, health.Item{Key: "revoked", Severity: health.Warning, Text: "This device was revoked"}); err != nil {
 		t.Fatal(err)
 	}
-	if text := reports.GetError(); text != "Cloud storage is full" {
+	if text, _ := reports.GetError(); text != "Cloud storage is full" {
 		t.Fatalf("GetError after the first error became a warning = %q, want the second error", text)
 	}
 	if err := reports.Clear(ctx, "full"); err != nil {
 		t.Fatal(err)
 	}
-	if text := reports.GetError(); text != "" {
+	if text, _ := reports.GetError(); text != "" {
 		t.Fatalf("GetError after every error was cleared = %q, want empty", text)
 	}
 }
@@ -74,7 +74,10 @@ func TestClearVaultClearsOnlyTheErrorsOfThatVault(t *testing.T) {
 	if err := reports.Report(ctx, health.Item{Key: healthkey.Create("storage-full", string(recipes)), Severity: health.Error, Text: "Cloud storage is full"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := reports.Report(ctx, health.Item{Key: healthkey.Create("storage-rejected", string(journal)), Severity: health.Error, Text: "The server refused 2 files"}); err != nil {
+	rejected := health.Item{
+		Key: healthkey.Create("storage-rejected", string(journal)), Severity: health.Error, Text: "health.rejected", Params: map[string]string{"count": "2"},
+	}
+	if err := reports.Report(ctx, rejected); err != nil {
 		t.Fatal(err)
 	}
 
@@ -82,8 +85,8 @@ func TestClearVaultClearsOnlyTheErrorsOfThatVault(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if text := reports.GetError(); text != "The server refused 2 files" {
-		t.Fatalf("GetError after the errors of recipes were cleared = %q, want the error of journal", text)
+	if text, params := reports.GetError(); text != "health.rejected" || params["count"] != "2" {
+		t.Fatalf("GetError after the errors of recipes were cleared = %q %v, want the error of journal", text, params)
 	}
 }
 

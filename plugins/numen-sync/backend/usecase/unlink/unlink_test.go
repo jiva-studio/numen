@@ -486,7 +486,7 @@ func TestStopSyncing_ClearsTheErrorsOfTheVault(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if text := reports.GetError(); text != "" {
+	if text, _ := reports.GetError(); text != "" {
 		t.Fatalf("GetError after the vault stopped syncing = %q, want empty", text)
 	}
 }

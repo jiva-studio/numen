@@ -1,6 +1,7 @@
 package health_test
 
 import (
+	"maps"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
@@ -54,5 +55,21 @@ func TestEnablePluginNamesThePluginAndTheTitle(t *testing.T) {
 	action := health.EnablePlugin("org.example.atlas", "Enable Atlas")
 	if action.Command != "app:plugin.enable" || action.Values["plugin"] != "org.example.atlas" || action.Title != "Enable Atlas" {
 		t.Errorf("action = %+v, want the enabling of the plugin under the title", action)
+	}
+}
+
+func TestAReportedItemCarriesItsParams(t *testing.T) {
+	host := healthtest.NewHost(t)
+	params := map[string]string{"vault": "Herbarium", "count": "3"}
+
+	err := host.NewEnvClient(t, "token-of-the-plugin").Report(t.Context(), health.Item{
+		Key: "upload", Severity: health.Error, Text: "health.upload", Detail: "health.upload.detail", Params: params,
+	})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if items := host.List(); len(items) != 1 || !maps.Equal(items[0].Params, params) {
+		t.Errorf("items = %+v, want one with the params %v", items, params)
 	}
 }

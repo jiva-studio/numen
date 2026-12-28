@@ -15,13 +15,17 @@ export interface HealthAction {
   readonly title: string
 }
 
-/** One concern of one plugin that does not work. */
+/**
+ * One concern of one plugin that does not work. `params` are the values of the parameters of the text, the detail
+ * and the title of the action.
+ */
 export interface PluginHealthItem {
   readonly pluginId: string
   readonly key: string
   readonly severity: HealthSeverityName
   readonly text: string
   readonly detail: string
+  readonly params: Readonly<Record<string, string>>
   readonly action?: HealthAction | undefined
 }
 
@@ -67,6 +71,7 @@ const readItem = (item: HealthItem): PluginHealthItem => ({
   severity: item.severity === HealthSeverity.WARNING ? 'warning' : 'error',
   text: item.text,
   detail: item.detail,
+  params: { ...item.params },
   action: item.action
     ? { command: item.action.command, values: { ...item.action.values }, title: item.action.title }
     : undefined,

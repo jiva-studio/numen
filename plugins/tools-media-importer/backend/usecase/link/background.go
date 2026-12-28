@@ -83,6 +83,9 @@ func (b *Background) endTask(ctx context.Context, task host.Task, err error) {
 		return
 	}
 	task.FailureReason = err.Error()
+	if key, params, isKnown := describeFailure(err); isKnown {
+		task.FailureReason, task.Params = key, params
+	}
 	b.reportTask(ctx, task)
 }
 
@@ -143,8 +146,8 @@ func getClaimName(link Link) string {
 
 // taskTitles are the names of each type of work on a link in the task list.
 const (
-	fetchingText = "Fetching the text of a link"
-	copyingVideo = "Copying a video"
+	fetchingText = "task.fetchText"
+	copyingVideo = "task.copyVideo"
 )
 
 func getTaskID(work string, vault domain.VaultID, path string) string {

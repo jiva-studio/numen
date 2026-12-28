@@ -83,6 +83,10 @@ message Task {
 
   // Kind says what the entry is: work, or a message of the core.
   TaskKind kind = 12;
+
+  // The values of the parameters of title and failure_reason, where these are
+  // keys of the locale files of the plugin.
+  map<string, string> params = 13;
 }
 
 enum TaskKind {

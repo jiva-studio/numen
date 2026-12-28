@@ -145,7 +145,7 @@ func TestKeep_RefusesToSignForAServerThatNamesAnotherAudience(t *testing.T) {
 	waited := k.clock.awaitWait(t)
 
 	item := k.waitItem(t, "sign-in-failed")
-	if item.Text != "Could not sign in" || waited != 30*time.Second {
+	if item.Text != "health.signInFailed" || waited != 30*time.Second {
 		t.Errorf("text = %q, waited %v, want the item and 30s", item.Text, waited)
 	}
 	if k.identity.count.Load() != 0 {

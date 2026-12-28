@@ -31,6 +31,7 @@ describe('the health items', () => {
                 severity: HealthSeverity.ERROR,
                 text: 'Choose a connection',
                 detail: 'The atlas has no connection to ask.',
+                params: { source: 'maps' },
                 action: {
                   command: 'app:settings.open',
                   values: { plugin: 'org.example.atlas', setting: 'source' },
@@ -64,6 +65,7 @@ describe('the health items', () => {
         severity: 'error',
         text: 'Choose a connection',
         detail: 'The atlas has no connection to ask.',
+        params: { source: 'maps' },
         action: {
           command: 'app:settings.open',
           values: { plugin: 'org.example.atlas', setting: 'source' },
@@ -76,6 +78,7 @@ describe('the health items', () => {
         severity: 'warning',
         text: 'Half of the quota is used',
         detail: '',
+        params: {},
         action: undefined,
       },
     ])

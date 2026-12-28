@@ -106,6 +106,10 @@
   "cloudData.deleteMemberKey": "Your key is released and can be linked to another identity. The buyer’s subscription continues.",
   "cloudData.deletedBadge": "Deleted",
   "cloudData.deleted": "The cloud data of this identity is deleted. Syncing is stopped.",
+  "legal.terms": "Terms",
+  "legal.privacy": "Privacy",
+  "legal.refunds": "Refunds",
+  "legal.support": "Support",
   "export.action": "Export identity data",
   "export.fileName": "Numen Sync identity data.json",
   "export.dialogTitle": "Save identity data",
@@ -123,5 +127,10 @@
   "backup.checkWords": "Check the words",
   "backup.openIdentity": "Open Identity and licenses",
   "dialog.cancel": "Cancel",
-  "dialog.close": "Close"
+  "dialog.close": "Close",
+  "health.chainNotSaved": "Could not save the change of the devices on the server",
+  "health.joinRefused": "Could not join this device to the other devices of the identity: the server holds an older state than the recovery kit",
+  "health.linkNeedsServer": "Linking needs the account server",
+  "health.linkOtherServer": "The QR code is for another account server",
+  "health.linkOtherServerDetail": "Numen does not send a link to any server but the one this device is set to."
 }
