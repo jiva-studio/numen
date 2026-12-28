@@ -6,7 +6,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/portproxy"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 )
 
 const SettingEnabled = settingEnabled
@@ -34,13 +33,6 @@ func SetPlugin(r *Registry, id string, p manifest.DiscoveredPlugin) {
 func GetRawPlugin(r *Registry, id string) manifest.DiscoveredPlugin {
 	p, _ := r.set.getKnownPlugin(id)
 	return p
-}
-
-// AddProblem records a problem of a scan in the set of the registry.
-func AddProblem(r *Registry, problem manifestjson.DiscoveryProblem) {
-	r.set.mu.Lock()
-	r.set.problems = append(r.set.problems, problem)
-	r.set.mu.Unlock()
 }
 
 // GetName returns the name the set gives the plugin.
