@@ -14,15 +14,15 @@ import type { SearchScope } from '@/entities/file'
 import type { ChatTarget } from '@/features/agent-chat'
 import { getVaultAvatar } from '@/entities/vault'
 import {
-  CHAT_WORDS,
   getActionButtons,
   getReplyLinkPieces,
   isExternalReplyLink,
   readReplyDestination,
 } from '@/features/agent-chat'
 import { NoteRoleChoice } from '@/features/note-create'
+import { t } from '@/shared/lib/t'
+import { getBarWords } from '../../lib/barWords'
 import { VIEWS } from '../../model/screens'
-import { getBarWords, WORDS } from '../../words'
 import ChatBack from '../ChatBack/ChatBack.vue'
 import PageButtons from '../PageButtons/PageButtons.vue'
 import SearchResults from '../SearchResults/SearchResults.vue'
@@ -60,14 +60,10 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const { viewport } = useWholeViewport(useTemplateRef<HTMLElement>('foot'))
 const isComposing = ref(false)
-const words = computed(() => {
-  const normal = getBarWords(props.vault.name)
-  if (props.page.kind !== 'chat') return normal
-  return { ...normal, message: { ...normal.message, placeholder: CHAT_WORDS.continueChat } }
-})
+const words = computed(() => getBarWords(props.vault.name, props.page.kind === 'chat'))
 const avatar = computed(() => ({
   ...getVaultAvatar(props.vault.id, props.vault.name),
-  label: `${props.vault.name}, ${WORDS.switchVault}`,
+  label: t('home.switchVault', { vault: props.vault.name }),
 }))
 const isPlexSearch = computed(
   () =>
@@ -79,11 +75,11 @@ const isPlexSearch = computed(
 
 const answerStep = computed(() => {
   if (!props.answer) return ''
-  return props.answer.step || (props.answer.text ? CHAT_WORDS.agent : CHAT_WORDS.waitingForAnswer)
+  return props.answer.step || (props.answer.text ? t('chat.agent') : t('chat.waitingForAnswer'))
 })
 const answerButtons = computed(() => {
   const buttons = getActionButtons(props.answer?.actions ?? [])
-  return buttons.length > 0 ? [...buttons, { id: 'ok', text: CHAT_WORDS.ok, isMain: true }] : []
+  return buttons.length > 0 ? [...buttons, { id: 'ok', text: t('chat.ok'), isMain: true }] : []
 })
 const answerLinks = computed(() => getReplyLinkPieces(props.answer?.text ?? '', props.files))
 
@@ -154,12 +150,12 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       <AnswerCard
         v-else-if="answer"
         key="answer"
-        :title="answer.note ?? CHAT_WORDS.agent"
+        :title="answer.note ?? t('chat.agent')"
         :text="answer.text"
         :links="answerLinks"
         :step="answerStep"
         :is-running="answer.isRunning"
-        :open-label="CHAT_WORDS.openChat"
+        :open-label="t('chat.openChat')"
         :actions="answerButtons"
         @open="emit('open-answer')"
         @follow="onFollow"

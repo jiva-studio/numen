@@ -1,0 +1,16 @@
+{
+  "retention.keepChats": "Хранить чаты",
+  "retention.allVaults": "Все хранилища на этом устройстве",
+  "retention.oneMonth": "1 месяц",
+  "retention.sixMonths": "6 месяцев",
+  "retention.oneYear": "1 год",
+  "retention.forever": "Всегда",
+  "retention.apply": "Применить",
+  "retention.cancel": "Отмена",
+  "retention.close": "Закрыть",
+  "retention.retry": "Повторить",
+  "retention.countIncomplete": "Не все чаты подсчитаны. Проверьте, что все хранилища доступны, и попробуйте ещё раз.",
+  "retention.notLoaded": "Настройка не загружена: {reason}",
+  "retention.notSaved": "Настройка не сохранена: {reason}",
+  "retention.affectedChats": "{count, plural, one {# чат будет удалён во всех хранилищах на этом устройстве.} few {# чата будут удалены во всех хранилищах на этом устройстве.} many {# чатов будут удалены во всех хранилищах на этом устройстве.} other {# чата будут удалены во всех хранилищах на этом устройстве.}}"
+}

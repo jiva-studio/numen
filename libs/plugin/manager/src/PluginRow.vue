@@ -12,7 +12,7 @@ import NavigationRow from './NavigationRow.vue'
 import type { PluginHealth } from './pluginInfo'
 import { isInstalled, isRevoked, type ManagedPlugin } from './plugins'
 import { getPluginState, hasStateLabel } from './state'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -35,9 +35,9 @@ const pluginState = computed(() =>
 )
 const menuItems = computed<readonly MenuItem[]>(() => [
   ...(isInstalled(props.plugin) && !isRevoked(props.plugin)
-    ? [{ id: 'toggle', text: isEnabled.value ? words.pluginDisable : words.pluginEnable }]
+    ? [{ id: 'toggle', text: isEnabled.value ? t('plugin.disable') : t('plugin.enable') }]
     : []),
-  { id: 'configure', text: words.settings },
+  { id: 'configure', text: t('settings.title') },
 ])
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -56,7 +56,11 @@ function onChooseMenuItem(id: string): void {
   <NavigationRow
     :name="props.plugin.name"
     :detail="props.plugin.description"
-    :label="words.pluginRow(props.plugin.name, pluginState)"
+    :label="
+      pluginState === 'enabled'
+        ? props.plugin.name
+        : t('plugin.row', { name: props.plugin.name, state: t(`state.${pluginState}`) })
+    "
     :is-dimmed="pluginState === 'disabled'"
     @select="onSelect"
     @contextmenu="onContextMenu"
@@ -67,11 +71,11 @@ function onChooseMenuItem(id: string): void {
         class="plugin-row__state"
         :class="`plugin-row__state--${pluginState}`"
         role="img"
-        :aria-label="words.pluginState[pluginState]"
+        :aria-label="t(`state.${pluginState}`)"
       >
         <TriangleAlert :size="16" :stroke-width="1.75" aria-hidden="true" />
       </span>
-      <span v-else class="plugin-row__state">{{ words.pluginState[pluginState] }}</span>
+      <span v-else class="plugin-row__state">{{ t(`state.${pluginState}`) }}</span>
     </template>
   </NavigationRow>
   <Menu
@@ -79,7 +83,7 @@ function onChooseMenuItem(id: string): void {
     :items="menuItems"
     :at="menuPosition"
     is-open
-    :name="words.pluginActions"
+    :name="t('plugin.actions')"
     @choose="onChooseMenuItem"
     @dismiss="onDismissMenu"
   />

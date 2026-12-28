@@ -4,14 +4,8 @@
  * once its limit is reached.
  */
 import { Button } from '@numen/ui'
-import { CLOSEST, FURTHEST, NEARER, READER_WORDS, type ReaderWords } from '../../../lib/strip'
-
-withDefaults(
-  defineProps<{
-    words?: ReaderWords
-  }>(),
-  { words: () => READER_WORDS },
-)
+import { CLOSEST, FURTHEST, NEARER } from '../../../lib/strip'
+import { t } from '../../../../lib/t'
 
 /** How close the page is drawn. */
 const zoom = defineModel<number>('zoom', { default: 1 })
@@ -23,7 +17,7 @@ const zoom = defineModel<number>('zoom', { default: 1 })
       variant="ghost"
       size="icon-small"
       class="rounded-pill"
-      :aria-label="words.zoomOut"
+      :aria-label="t('toolbar.zoomOut')"
       :disabled="zoom <= FURTHEST"
       @click="zoom /= NEARER"
     >
@@ -42,7 +36,7 @@ const zoom = defineModel<number>('zoom', { default: 1 })
       variant="ghost"
       size="icon-small"
       class="rounded-pill"
-      :aria-label="words.zoomIn"
+      :aria-label="t('toolbar.zoomIn')"
       :disabled="zoom >= CLOSEST"
       @click="zoom *= NEARER"
     >

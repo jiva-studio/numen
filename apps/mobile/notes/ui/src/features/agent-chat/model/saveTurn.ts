@@ -1,7 +1,7 @@
 import type { acp, chathistory } from '@numen/plugin-sdk/contracts'
 import { asFailure, asValue, type Result } from '@numen/result'
+import { t } from '@/shared/lib/t'
 import type { Ask, ChatTurn, Reply } from '../lib/chat'
-import { WORDS } from '../words'
 
 type History = Pick<chathistory.ChatHistoryApi, 'turns' | 'getMessages'>
 type ContextualHistory = History & { readonly context: chathistory.ChatContext }
@@ -22,7 +22,7 @@ async function closeUnacknowledgedTurn(history: History, start: chathistory.Turn
     const result = await finishInterrupted(history, chatId, runId)
     if (!result.ok) return asFailure(result.error.message)
   }
-  return asFailure(WORDS.chatAlreadyStarted)
+  return asFailure(t('chat.chatAlreadyStarted'))
 }
 
 async function finishInterrupted(history: History, chatId: string, runId: string) {
@@ -66,14 +66,14 @@ async function beginTurn(
   const receipt = retry ? await history.turns.beginTurn(start) : first
   if (!receipt.ok) return asFailure(receipt.error.message)
   if (!receipt.value.isStarted) {
-    return retry ? closeUnacknowledgedTurn(history, start) : asFailure(WORDS.chatAlreadyStarted)
+    return retry ? closeUnacknowledgedTurn(history, start) : asFailure(t('chat.chatAlreadyStarted'))
   }
   return asValue(createTurnWriter(history, start, earlier))
 }
 
 function readFinalOutput(answer: Result<Reply, string>, text: string) {
   if (!answer.ok)
-    return { text, status: 'failed', error: answer.error || WORDS.notAnswered } as const
+    return { text, status: 'failed', error: answer.error || t('chat.notAnswered') } as const
   const { failure, isStopped } = answer.value
   if (failure) return { text, status: 'failed', error: failure } as const
   return { text: answer.value.text, status: isStopped ? 'stopped' : 'completed', error: '' } as const

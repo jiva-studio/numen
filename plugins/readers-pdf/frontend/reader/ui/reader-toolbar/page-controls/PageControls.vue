@@ -5,16 +5,14 @@
  */
 import { computed, ref } from 'vue'
 import { Button } from '@numen/ui'
-import { READER_WORDS, type ReaderWords } from '../../../lib/strip'
+import { t } from '../../../../lib/t'
 
 withDefaults(
   defineProps<{
     pageCount?: number
-    words?: ReaderWords
   }>(),
   {
     pageCount: 0,
-    words: () => READER_WORDS,
   },
 )
 
@@ -51,7 +49,7 @@ const onTurn = () => {
       variant="ghost"
       size="icon-small"
       class="rounded-pill"
-      :aria-label="words.back"
+      :aria-label="t('toolbar.back')"
       :disabled="currentPage <= 0"
       @click="currentPage -= 1"
     >
@@ -71,7 +69,7 @@ const onTurn = () => {
       variant="ghost"
       size="icon-small"
       class="rounded-pill"
-      :aria-label="words.next"
+      :aria-label="t('toolbar.next')"
       :disabled="currentPage >= pageCount - 1"
       @click="currentPage += 1"
     >
@@ -94,7 +92,7 @@ const onTurn = () => {
       type="number"
       min="1"
       :max="pageCount"
-      :aria-label="words.page"
+      :aria-label="t('toolbar.page')"
       @change="onTurn"
       @keydown.enter="onTurn"
     />

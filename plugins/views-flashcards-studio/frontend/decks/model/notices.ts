@@ -6,6 +6,7 @@
  * window itself cancelled shows nothing.
  */
 import { formatFailureMessage } from '../../api/failure'
+import { t } from '../../lib/t'
 import type { NoticeHost, NoticeTask } from '@numen/plugin-sdk'
 export function createNotices(host: NoticeHost) {
   /**
@@ -22,8 +23,12 @@ export function createNotices(host: NoticeHost) {
   const publishTasks = () => {
     const reconnect = {
       id: 'review-reload',
-      label: 'Reconnecting flashcard updates',
-      error: 'Lost touch with numen — the window keeps trying.',
+      get label() {
+        return t('decks.reconnecting')
+      },
+      get error() {
+        return t('decks.connectionLost')
+      },
     }
     host.setTasks(isReloadLost ? [...work, reconnect] : work)
   }

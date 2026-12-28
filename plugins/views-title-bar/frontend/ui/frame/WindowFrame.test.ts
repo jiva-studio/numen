@@ -4,10 +4,9 @@ import { mount } from '@vue/test-utils'
 import WindowControls from './WindowControls.vue'
 import WindowDragArea from './WindowDragArea.vue'
 import MacButtonsInset from './MacButtonsInset.vue'
-import { TITLE_BAR_WORDS } from '../../lib/words'
 
 const mountControls = (props: Record<string, unknown> = {}) =>
-  mount(WindowControls, { props: { look: 'windows', words: TITLE_BAR_WORDS, ...props } })
+  mount(WindowControls, { props: { look: 'windows', ...props } })
 
 describe('WindowControls', () => {
   it('emits the press of each button', async () => {
@@ -24,7 +23,7 @@ describe('WindowControls', () => {
 
   it('names the maximize button Restore while the window is maximized', async () => {
     const wrapper = mount(WindowControls, {
-      props: { look: 'windows', words: TITLE_BAR_WORDS, isMaximized: true },
+      props: { look: 'windows', isMaximized: true },
       attachTo: document.body,
     })
 

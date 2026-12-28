@@ -6,7 +6,7 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 import { SearchableList, type ListItem } from '@numen/ui'
 import { useQuickLinkPosition } from '../model/useQuickLinkPosition'
 import { useSearchResults } from '../model/useSearchResults'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import type { PlexRelation } from '../lib/plexGraph'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -56,14 +56,14 @@ watch(query, (text) => setQuery(text))
     :class="`plex-quick-link--${relation}`"
     :style="positionStyle"
     role="dialog"
-    :aria-label="words.newThought"
+    :aria-label="t('quickLink.name')"
   >
     <SearchableList
       ref="frame"
       v-model:query="query"
       class="plex-quick-link__frame"
       :items="items"
-      :words="{ label: words.quickLinkLabel, placeholder: words.quickLinkPlaceholder }"
+      :words="{ label: t('quickLink.label'), placeholder: t('quickLink.placeholder') }"
       :is-filtered="false"
       :is-pending="isLoading"
       has-action
@@ -72,7 +72,7 @@ watch(query, (text) => setQuery(text))
       @act="(title) => emit('create-note', title)"
       @close="emit('dismiss')"
     >
-      <template #action="{ query: typed }">{{ words.createNote(typed) }}</template>
+      <template #action="{ query: typed }">{{ t('quickLink.create', { title: typed }) }}</template>
     </SearchableList>
   </div>
 </template>

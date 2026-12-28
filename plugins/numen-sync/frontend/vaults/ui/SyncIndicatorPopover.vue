@@ -4,7 +4,7 @@
  */
 import { Tooltip, useTooltip } from '@numen/ui'
 import type { VaultRow as Row } from '../model/vaultRow'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import SyncIndicatorRow from './SyncIndicatorRow.vue'
 import UnsyncedVaultRow from './UnsyncedVaultRow.vue'
 
@@ -46,14 +46,14 @@ function onKeep(row: Row): void {
 <template>
   <div class="sync-indicator__popover">
     <div class="sync-indicator__header">
-      <span class="sync-indicator__title">{{ words.vaultsTitle }}</span>
+      <span class="sync-indicator__title">{{ t('vaults.title') }}</span>
       <button
         type="button"
         class="sync-indicator__close-btn"
-        :aria-label="words.close"
-        @mouseenter="tip.open($event, words.close)"
+        :aria-label="t('vaults.close')"
+        @mouseenter="tip.open($event, t('vaults.close'))"
         @mouseleave="tip.close"
-        @focus="tip.open($event, words.close)"
+        @focus="tip.open($event, t('vaults.close'))"
         @blur="tip.close"
         @click="onClose"
       >
@@ -62,7 +62,7 @@ function onKeep(row: Row): void {
     </div>
     <div class="sync-indicator__body">
       <p v-if="rows.length === 0 && unsyncedName === null" class="sync-indicator__empty">
-        {{ words.noVaultsTitle }}
+        {{ t('vaults.none') }}
       </p>
       <ul v-else class="sync-card__list">
         <UnsyncedVaultRow v-if="unsyncedName !== null" :name="unsyncedName" @sync="onSync" />

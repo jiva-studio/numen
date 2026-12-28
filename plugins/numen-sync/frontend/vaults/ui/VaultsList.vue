@@ -4,7 +4,7 @@
  */
 import { Button, type MenuItem } from '@numen/ui'
 import type { VaultRow as Row } from '../model/vaultRow'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import RowMenu from './RowMenu.vue'
 import VaultRow from './VaultRow.vue'
 
@@ -56,20 +56,20 @@ function onChooseCloud(row: Row, action: string): void {
     >
       <template #actions>
         <Button v-if="row.canResolve" variant="outline" size="small" @click="onAskRemove(row)">
-          {{ words.removeFiles }}
+          {{ t('removeFiles.action') }}
         </Button>
         <Button v-if="row.canResolve" variant="ghost" size="small" @click="onKeep(row)">
-          {{ words.keepFiles }}
+          {{ t('removeFiles.keep') }}
         </Button>
         <RowMenu
           v-if="row.isSynced"
-          :label="words.rowActions(row.name)"
+          :label="t('vaults.rowActions', { name: row.name })"
           :items="stopItems"
           @choose="onAskStop(row)"
         />
         <RowMenu
           v-else
-          :label="words.rowActions(row.name)"
+          :label="t('vaults.rowActions', { name: row.name })"
           :items="cloudItems"
           @choose="onChooseCloud(row, $event)"
         />

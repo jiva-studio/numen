@@ -5,6 +5,7 @@ import {
   type VaultEntry,
 } from '@numen/plugin-sdk'
 import { createTemplateItems, type FoundTemplate } from '../lib/groupTemplates'
+import { t } from '../lib/t'
 import { canHold, findGroup, type Mask } from '../lib/masks'
 
 /** What the list reads of the vault. */
@@ -16,7 +17,7 @@ export interface TemplateFiles {
 export class TemplateListError extends Error {
   constructor(folder: string, cause: unknown) {
     const reason = formatErrorMessage(cause)
-    super(`cannot list the folder "${folder}": ${reason}`, { cause })
+    super(t('list.failed', { folder, reason }), { cause })
     this.name = 'TemplateListError'
   }
 }

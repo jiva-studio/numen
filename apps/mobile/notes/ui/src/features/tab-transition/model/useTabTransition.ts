@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createDevicePreferences, type DevicePreferences } from '@/shared/api/devicePreferences'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 const KEY = 'numen.tabs.transition'
 
@@ -17,7 +17,7 @@ export function useTabTransition(preferences: DevicePreferences = createDevicePr
       isSimple.value = (await preferences.getItem(KEY)) !== 'standard'
       isKnown.value = true
     } catch {
-      error.value = WORDS.loadError
+      error.value = t('tabTransition.loadError')
     } finally {
       isBusy.value = false
     }
@@ -33,7 +33,7 @@ export function useTabTransition(preferences: DevicePreferences = createDevicePr
       error.value = ''
       return asValue(undefined)
     } catch {
-      return asFailure(WORDS.notStored)
+      return asFailure(t('tabTransition.notStored'))
     } finally {
       isBusy.value = false
     }

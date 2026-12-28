@@ -8,7 +8,7 @@ import type { Entry } from '../types'
 import { useFilesTab } from './useFilesTab'
 import { createFileTree, ROOT } from './useFileTree'
 import { TRASH } from '../fixtures/host'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 const VERSIONS: SlotCommand = {
   kind: 'command',
@@ -100,7 +100,7 @@ describe('a command of the menu that offers choices', () => {
   it('is a submenu holding a row that says it is loading until its choices are read', async () => {
     const { one } = await setUp(async () => CHOICES)
 
-    expect(getChildren(one)).toStrictEqual([{ text: WORDS.loadingItems, isDisabled: true }])
+    expect(getChildren(one)).toStrictEqual([{ text: t('menu.loading'), isDisabled: true }])
   })
 
   it('is a submenu of its choices once they are read', async () => {
@@ -176,7 +176,7 @@ describe('the menu of a row whose commands offer items', () => {
     await vi.advanceTimersByTimeAsync(150)
 
     expect(one.menu.request.value?.path).toBe('Scan.pdf')
-    expect(getChildren(one)).toStrictEqual([{ text: WORDS.loadingItems, isDisabled: true }])
+    expect(getChildren(one)).toStrictEqual([{ text: t('menu.loading'), isDisabled: true }])
   })
 
   it('is not shown after Escape is pressed while the items are read', async () => {

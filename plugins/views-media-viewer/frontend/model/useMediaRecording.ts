@@ -1,5 +1,5 @@
 import { getCurrentDate } from '@numen/ui'
-import { computed, onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, shallowRef } from 'vue'
 import { openMicrophone } from '../api/microphone'
 import type { RecorderTab } from '../api/saveRecording'
 import { createRecordingControl } from './recordingControl'
@@ -10,7 +10,7 @@ export type RecordAction = 'start' | 'pause' | 'resume' | 'stop' | 'reset'
 
 export function useMediaRecording(getTab: () => RecorderTab | undefined) {
   const status = ref<RecordingStatus>('idle')
-  const errorMessage = ref('')
+  const getErrorMessage = shallowRef<() => string>(() => '')
   const isRecording = computed(() => status.value === 'recording')
   const control = createRecordingControl()
   const saver = createRecordingSaver()
@@ -19,15 +19,15 @@ export function useMediaRecording(getTab: () => RecorderTab | undefined) {
   function reset(): void {
     saver.discard()
     control.clearElapsed()
-    errorMessage.value = ''
+    getErrorMessage.value = () => ''
     status.value = 'idle'
   }
 
   async function save(): Promise<void> {
     if (!saver.hasAudio() || status.value === 'saving') return
     status.value = 'saving'
-    errorMessage.value = ''
-    errorMessage.value = await saver.save(() => isClosed)
+    getErrorMessage.value = () => ''
+    getErrorMessage.value = await saver.save(() => isClosed)
     status.value = 'stopped'
   }
 
@@ -35,7 +35,7 @@ export function useMediaRecording(getTab: () => RecorderTab | undefined) {
     if (status.value !== 'idle') return
     saver.begin(getTab(), getCurrentDate().toISOString())
     status.value = 'starting'
-    errorMessage.value = ''
+    getErrorMessage.value = () => ''
     const result = await openMicrophone({
       async complete(blob) {
         control.microphone.release()
@@ -43,14 +43,14 @@ export function useMediaRecording(getTab: () => RecorderTab | undefined) {
         status.value = 'stopped'
         await save()
       },
-      fail(message) {
+      fail(getMessage) {
         control.microphone.release()
-        errorMessage.value = message
+        getErrorMessage.value = getMessage
         status.value = 'idle'
       },
     })
     if (!result.ok) {
-      errorMessage.value = result.error
+      getErrorMessage.value = result.error
       status.value = 'idle'
       return
     }
@@ -91,7 +91,7 @@ export function useMediaRecording(getTab: () => RecorderTab | undefined) {
     elapsedMs: control.elapsedMs,
     bars: control.bars,
     recordedAudioUrl: saver.recordedAudioUrl,
-    errorMessage,
+    errorMessage: computed(() => getErrorMessage.value()),
     isRecording,
     onRecordAction,
     save,

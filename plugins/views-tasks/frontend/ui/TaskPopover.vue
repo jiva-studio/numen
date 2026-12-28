@@ -7,7 +7,7 @@ import { X } from '@lucide/vue'
 import { Button, Tooltip, useTooltip } from '@numen/ui'
 import type { BackgroundTask } from '@numen/plugin-sdk'
 import { sortTasks } from '../lib/summary'
-import { WORDS as words } from '../lib/words'
+import { t } from '../lib/t'
 import TaskItem from './TaskItem.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -32,12 +32,12 @@ const taskList = computed(() => sortTasks(props.tasks))
 <template>
   <div class="task-popover">
     <div class="task-popover__header">
-      <span class="task-popover__title">{{ words.title }}</span>
+      <span class="task-popover__title">{{ t('tasks.title') }}</span>
       <Button
         variant="ghost"
         size="icon-small"
         class="task-popover__close-btn"
-        :aria-label="words.close"
+        :aria-label="t('tasks.close')"
         :aria-describedby="closeTip.describedBy.value"
         @mouseenter="closeTip.open"
         @mouseleave="closeTip.close"
@@ -49,13 +49,13 @@ const taskList = computed(() => sortTasks(props.tasks))
       </Button>
       <Teleport to="body">
         <Tooltip v-if="closeTip.at.value" :id="closeTip.id" :at="closeTip.at.value">
-          {{ words.close }}
+          {{ t('tasks.close') }}
         </Tooltip>
       </Teleport>
     </div>
 
     <div v-if="taskList.length === 0" class="task-popover__empty">
-      {{ words.empty }}
+      {{ t('tasks.empty') }}
     </div>
 
     <div v-else class="task-popover__body">

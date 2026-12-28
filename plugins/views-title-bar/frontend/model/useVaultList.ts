@@ -2,7 +2,7 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
 import { measureLength, measureRect, splitLeadingEmoji, type ListItem } from '@numen/ui'
 import type { VaultsState } from '@numen/plugin-sdk'
-import { TITLE_BAR_WORDS } from '../lib/words'
+import { t } from '../lib/t'
 
 /** The id of the last row of the list; its NUL character keeps it apart from every vault id. */
 const CREATE_VAULT_ROW = '\u0000create-vault'
@@ -60,10 +60,10 @@ export function useVaultList(sources: VaultListSources): VaultList {
       ...(getVaults().cloud ?? []).map(({ id, name }) => ({
         id,
         text: splitLeadingEmoji(name).label,
-        group: TITLE_BAR_WORDS.cloud,
+        group: t('vaults.cloud'),
       })),
       ...(canCreate()
-        ? [{ id: CREATE_VAULT_ROW, text: TITLE_BAR_WORDS.createVault, hasSeparator: true }]
+        ? [{ id: CREATE_VAULT_ROW, text: t('vaults.create'), hasSeparator: true }]
         : []),
     ],
     modelValue: getVaults().current?.id ?? null,

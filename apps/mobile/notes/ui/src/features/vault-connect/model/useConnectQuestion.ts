@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import type { ConnectRequest } from '@/entities/synced-vault'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /**
  * Asks before a vault whose notes differ from the synced vault is connected. `ask` holds the request and sets
@@ -12,7 +12,7 @@ export function useConnectQuestion(connect: (request: ConnectRequest) => Promise
 
   function ask(request: ConnectRequest, differCount: number): void {
     asked = request
-    question.value = WORDS.notesDiffer(differCount)
+    question.value = t('sync.notesDiffer', { count: differCount })
   }
 
   async function confirm(): Promise<void> {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Compartment, EditorSelection, EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { editorNotePath } from '@numen/plugin-sdk'
-import { WORDS } from '../../words'
+import { t } from '../../lib/t'
 import { createTaskExtension, type TaskExtensionDeps } from './taskExtension'
 
 let view: EditorView | undefined
@@ -133,7 +133,7 @@ describe('the task extension', () => {
     })
 
     boxes(editor)[0]?.click()
-    await vi.waitFor(() => expect(showError).toHaveBeenCalledWith(WORDS.tickFailed))
+    await vi.waitFor(() => expect(showError).toHaveBeenCalledWith(t('error.tickFailed')))
   })
 
   it('marks the box busy and ignores a second click while the tick runs', async () => {

@@ -11,9 +11,9 @@ import type { IdentityApi } from '@/entities/identity'
 import type { Vault, VaultApi } from '@/entities/vault'
 import { useVaultSwitch } from '@/features/vault-switch'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
+import { t } from '@/shared/lib/t'
 import type { KnownValue } from '@/shared/model/knownValue'
 import type { SyncState } from './useSyncPage'
-import { WORDS } from '../words'
 
 /** A vault of the phone as the Sync page shows it; while its sync is not known, `isSynced` is undefined and it has no detail. */
 export interface PhoneVaultRow {
@@ -46,7 +46,7 @@ export function usePhoneVaults(
       return {
         id: vault.id,
         name: vault.name,
-        detail: isSynced ? getSyncLabel(synced, true) : WORDS.onlyOnPhone,
+        detail: isSynced ? getSyncLabel(synced, true) : t('settings.sync.onlyOnPhone'),
         isSynced,
       }
     }),
@@ -71,25 +71,25 @@ export function usePhoneVaults(
 
   async function connectVault(id: string): Promise<void> {
     const connected = await apis.sync.connectVault({ vaultId: id, mode: 'new' })
-    if (!connected.ok) reportFailed(WORDS.syncNotTurnedOn, connected.error)
+    if (!connected.ok) reportFailed(t('settings.sync.notTurnedOn'), connected.error)
   }
 
   async function getFromCloud(vault: RemoteVault): Promise<void> {
     const made = await apis.vaults.createSyncedVault({ remoteId: vault.remoteId, name: vault.name })
-    if (!made.ok) reportFailed(WORDS.vaultNotDownloaded(vault.name), made.error)
+    if (!made.ok) reportFailed(t('settings.sync.vaultNotDownloaded', { name: vault.name }), made.error)
   }
 
   async function create(name: string): Promise<void> {
     const made = await apis.vaults.createVault(name)
     if (made.ok) await connectVault(made.value)
-    else reportFailed(WORDS.vaultNotCreated, made.error)
+    else reportFailed(t('settings.sync.vaultNotCreated'), made.error)
   }
 
   async function removeFromPhone(vault: PhoneVaultRow): Promise<void> {
     await switcher.listing.load()
     const open = await apis.vaults.getOpenVault()
     const removed = open.ok ? await switcher.removeFromPhone(vault.id, open.value.id) : open
-    if (!removed.ok) reportFailed(WORDS.vaultNotRemoved(vault.name), removed.error)
+    if (!removed.ok) reportFailed(t('settings.sync.vaultNotRemoved', { name: vault.name }), removed.error)
     await Promise.all([load(), sync.connection.connect.load()])
   }
 

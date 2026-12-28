@@ -8,7 +8,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import ReaderToolbar from './ReaderToolbar.vue'
-import { CLOSEST, FURTHEST, NEARER, READER_WORDS } from '../../lib/strip'
+import { CLOSEST, FURTHEST, NEARER } from '../../lib/strip'
 
 const mountToolbar = (pages = 200, pageIndex = 0) =>
   mount(ReaderToolbar, {
@@ -86,8 +86,8 @@ describe('how close the page is drawn', () => {
   it('is handed on a step at a time, and the caller is what walks it', async () => {
     const one = createToolbar()
 
-    await one.press(READER_WORDS.zoomIn)
-    await one.press(READER_WORDS.zoomIn)
+    await one.press('Zoom in')
+    await one.press('Zoom in')
 
     expect(one.handed()).toEqual([FURTHEST * NEARER, FURTHEST * NEARER * NEARER])
   })
@@ -97,18 +97,18 @@ describe('how close the page is drawn', () => {
   it('goes no closer in than the closest, whatever the step evaluates to', async () => {
     const one = createToolbar(CLOSEST / NEARER + 0.5)
 
-    await one.press(READER_WORDS.zoomIn)
+    await one.press('Zoom in')
 
     expect(one.handed()).toEqual([CLOSEST])
   })
 
   it('offers no press at the end it already remains at', () => {
     const out = createToolbar(FURTHEST)
-    expect(out.button(READER_WORDS.zoomOut).attributes('disabled')).toBeDefined()
-    expect(out.button(READER_WORDS.zoomIn).attributes('disabled')).toBeUndefined()
+    expect(out.button('Zoom out').attributes('disabled')).toBeDefined()
+    expect(out.button('Zoom in').attributes('disabled')).toBeUndefined()
 
     const inward = createToolbar(CLOSEST)
-    expect(inward.button(READER_WORDS.zoomIn).attributes('disabled')).toBeDefined()
-    expect(inward.button(READER_WORDS.zoomOut).attributes('disabled')).toBeUndefined()
+    expect(inward.button('Zoom in').attributes('disabled')).toBeDefined()
+    expect(inward.button('Zoom out').attributes('disabled')).toBeUndefined()
   })
 })

@@ -3,6 +3,7 @@
  * their sizes, and the state of the subscription with its date. A size is in GB, where 1 GB is 2^30 bytes, and in MB
  * below 0.05 GB; a date is "12/03/2027", empty for a time not read.
  */
+import { t } from '@/shared/lib/t'
 
 /**
  * A plan Numen Account sells, for one period: its id, its name, its storage, and its usage as a multiple of the
@@ -91,8 +92,10 @@ const SELLER_PREFIX = /^Numen /
 const NUMERIC_DATE = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
 function formatSize(bytes: number): string {
-  if (bytes > 0 && bytes < 0.05 * BYTES_IN_GB) return `${Number((bytes / BYTES_IN_MB).toFixed(1))} MB`
-  return `${Number((bytes / BYTES_IN_GB).toFixed(1))} GB`
+  if (bytes > 0 && bytes < 0.05 * BYTES_IN_GB) {
+    return t('subscription.megabytes', { size: Number((bytes / BYTES_IN_MB).toFixed(1)) })
+  }
+  return t('subscription.gigabytes', { size: Number((bytes / BYTES_IN_GB).toFixed(1)) })
 }
 
 function formatDate(time: string): string {
@@ -138,7 +141,10 @@ export function readSubscription(served: ServedSubscription): Subscription | nul
   return {
     planId: served.plan,
     date: readDate(served, state),
-    storage: `${formatSize(served.usedBytes)} of ${formatSize(served.quotaBytes)}`,
+    storage: t('subscription.storage', {
+      used: formatSize(served.usedBytes),
+      total: formatSize(served.quotaBytes),
+    }),
     state,
     store: served.store ?? '',
   }

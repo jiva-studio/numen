@@ -1,5 +1,5 @@
 import type { IndexState } from '@/entities/semantic-search'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /** Whether some chunk of the vault has no vector yet under the recipe in use. */
 export function isEmbedding({ recipes, progress }: IndexState): boolean {
@@ -16,10 +16,10 @@ export function getIndexLines(
   isSearchOn: boolean,
 ): readonly string[] {
   if (index === undefined) return []
-  const lines = index.isScanning ? [WORDS.indexingNotes] : []
+  const lines = index.isScanning ? [t('semanticSearch.indexingNotes')] : []
   if (!isSearchOn || !isEmbedding(index)) return lines
   const { progress } = index
   if (progress !== undefined && progress.vectorCount < progress.chunkCount)
-    return [...lines, WORDS.indexedByMeaning(progress.vectorCount, progress.chunkCount)]
-  return [...lines, WORDS.waitingForVectors]
+    return [...lines, t('semanticSearch.indexedByMeaning', { vectors: progress.vectorCount, chunks: progress.chunkCount })]
+  return [...lines, t('semanticSearch.waitingForVectors')]
 }

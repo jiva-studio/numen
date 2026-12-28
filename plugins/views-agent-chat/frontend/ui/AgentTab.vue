@@ -9,22 +9,15 @@ import { useHistoryActions } from '../model/useHistoryActions'
 import Agent from './Agent.vue'
 import type { AgentModelOption, ComposerChoices, ComposerWords } from '../message-composer'
 import type { Turn } from '../types'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import type { AgentTabState } from '../model/useAgentConversation'
 
 const props = defineProps<{ state: AgentTabState }>()
 
-const composerWords: ComposerWords = {
-  placeholder: words.ask,
-  send: words.send,
-  stop: words.stop,
-  reasoning: words.reasoning,
-  noAgent: words.noAgent,
-  noAgentMessage: words.noAgentMessage,
-  openSettings: words.openSettings,
-  loading: words.loading,
-  failed: words.modelsFailed,
-}
+const composerWords = computed<Partial<ComposerWords>>(() => ({
+  placeholder: t('chat.ask'),
+  stop: t('chat.stopAgent'),
+}))
 
 /* --------------------------------- State ---------------------------------- */
 const isSearching = ref(false)
@@ -33,7 +26,7 @@ const actions = useHistoryActions(props.state.history)
 const isWelcome = computed(() => !!history.value && !props.state.addresses.turns.value.length)
 const agentTitle = computed(() => {
   const { options, selectedAgentId } = choices.value
-  return options?.find((option) => option.agentId === selectedAgentId)?.agentTitle ?? words.numen
+  return options?.find((option) => option.agentId === selectedAgentId)?.agentTitle ?? 'Numen'
 })
 const choices = computed<Partial<ComposerChoices>>(() => {
   const agents = props.state.agents
@@ -95,7 +88,7 @@ function onOpenChoices() {
         v-if="isWelcome"
         size="icon-small"
         variant="ghost"
-        :aria-label="words.newChat"
+        :aria-label="t('history.newChat')"
         @click="actions.onNewChat"
       >
         <Plus :size="18" />
@@ -104,7 +97,7 @@ function onOpenChoices() {
         v-if="isWelcome"
         size="icon-small"
         variant="ghost"
-        :aria-label="words.searchChats"
+        :aria-label="t('history.searchChats')"
         @click="isSearching = true"
       >
         <Search :size="18" />
@@ -115,7 +108,7 @@ function onOpenChoices() {
         variant="ghost"
         @click="history.pagination.loadEarlier()"
       >
-        {{ words.earlier }}
+        {{ t('chat.earlier') }}
       </Button>
       <Button
         v-if="history.pagination.canLoadLater.value"
@@ -123,7 +116,7 @@ function onOpenChoices() {
         variant="ghost"
         @click="history.pagination.loadLater()"
       >
-        {{ words.later }}
+        {{ t('chat.later') }}
       </Button>
       <span v-if="history.error.value" role="alert">{{ history.error.value.message }}</span>
     </div>
@@ -156,7 +149,7 @@ function onOpenChoices() {
           @close="isSearching = false"
         />
       </template>
-      <template #silence>{{ words.noTranscript }}</template>
+      <template #silence>{{ t('chat.noMessages') }}</template>
       <template #failure="{ turn }">
         <button
           v-if="turn.offersSettings"
@@ -164,9 +157,11 @@ function onOpenChoices() {
           class="agent-tab__settings cursor-pointer"
           @click="props.state.openSettings()"
         >
-          {{ words.openSettings }}
+          {{ t('composer.openSettings') }}
         </button>
-        <template v-else>{{ turn.voice === 'prompt' ? words.unsent : words.stopped }}</template>
+        <template v-else>
+          {{ turn.voice === 'prompt' ? t('chat.notSent') : t('chat.stopped') }}
+        </template>
       </template>
     </Agent>
     <AgentHistoryMenu v-if="history" :actions="actions" />

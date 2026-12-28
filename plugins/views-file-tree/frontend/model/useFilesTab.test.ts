@@ -7,7 +7,6 @@ import { useFilesTab } from './useFilesTab'
 import { ROOT, createFileTree } from './useFileTree'
 import type { CommandTarget } from '@numen/plugin-sdk'
 import { COPY_PATH, NEW_MENU, ROW_MENU, TRASH } from '../fixtures/host'
-import { WORDS as words } from '../words'
 import { CREATE_FOLDER, CREATE_NOTE } from '../lib/menu'
 
 const file = (path: string, overrides: Partial<Entry> = {}): Entry => ({
@@ -387,7 +386,7 @@ describe('rows release', () => {
 
     expect(recorded).toStrictEqual([
       'moves Heat.pdf heat/Heat.pdf',
-      `says ${words.taken} Entropy.md`,
+      'says Not moved, names already exist: Entropy.md',
     ])
   })
 
@@ -418,7 +417,7 @@ describe('rows release', () => {
 
     expect(recorded).toStrictEqual([
       'moves heat/Entropy.md notes/Entropy.md',
-      `says ${words.taken} Entropy.md`,
+      'says Not moved, names already exist: Entropy.md',
     ])
   })
 
@@ -429,7 +428,7 @@ describe('rows release', () => {
 
     await one.transfer.move(['Entropy.md', 'Heat.pdf'], { into: 'notes' })
 
-    expect(recorded).toStrictEqual([`says ${words.taken} Entropy.md, Heat.pdf`])
+    expect(recorded).toStrictEqual(['says Not moved, names already exist: Entropy.md, Heat.pdf'])
   })
 
   it('read nothing from the vault where nothing was dragged', async () => {

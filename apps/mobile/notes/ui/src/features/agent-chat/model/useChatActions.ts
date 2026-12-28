@@ -1,8 +1,8 @@
 import { ref, watch } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
+import { t } from '@/shared/lib/t'
 import type { ChatListRow } from '../lib/chatList'
-import { WORDS } from '../words'
 import type { useChatArchive } from './useChatArchive'
 
 type Catalogue = ReturnType<typeof useChatArchive>['catalogue']
@@ -35,8 +35,8 @@ export function useChatActions(
     isRenaming,
     title,
     deleteChat: (id: string): void =>
-      runInBackground(report(getCatalogue().deleteChat(id), WORDS.deleteFailed), reportFailure),
+      runInBackground(report(getCatalogue().deleteChat(id), t('chat.deleteFailed')), reportFailure),
     rename: (id: string, name: string): void =>
-      runInBackground(report(getCatalogue().rename(id, name), WORDS.renameFailed), reportFailure),
+      runInBackground(report(getCatalogue().rename(id, name), t('chat.renameFailed')), reportFailure),
   }
 }

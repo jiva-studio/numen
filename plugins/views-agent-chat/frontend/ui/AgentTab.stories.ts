@@ -10,7 +10,6 @@ import { byWholeText, createAgentConnections, say } from '../fixtures'
 import { createRecordedState, createTab } from '../fixtures/agentTab'
 import { useAgentConversation, type AgentTabState } from '../model/useAgentConversation'
 import { createAgentList, useAgentChoice } from '../model/agents'
-import { WORDS } from '../words'
 
 const meta = {
   title: 'Plugins/Agent Chat/Tab',
@@ -127,12 +126,11 @@ const createAgentsState = (deps: AgentTabDeps): AgentTabState => {
         })),
     },
   )
-  const list = createAgentList(host, WORDS)
+  const list = createAgentList(host)
   list.reload().catch(() => undefined)
   const choice = useAgentChoice(host, list)
   const conversation = useConversation({
     connections: host,
-    words: WORDS,
     conversation: 'conversation:story',
     getPreferredRow: choice.getPreferredRow,
   })

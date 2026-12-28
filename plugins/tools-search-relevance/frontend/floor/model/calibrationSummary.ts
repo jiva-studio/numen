@@ -1,3 +1,4 @@
+import { t } from '../../lib/t'
 import type { FloorCalibration } from './types'
 
 function formatDate(seconds: number): string {
@@ -5,6 +6,9 @@ function formatDate(seconds: number): string {
 }
 
 export function formatCalibrationSummary(calibration: FloorCalibration): string {
-  const when = formatDate(calibration.calibratedAt)
-  return `${calibration.queryCount} titles × ${calibration.chunkCount} passages · calibrated ${when}`
+  return t('noise.summary', {
+    titles: calibration.queryCount,
+    passages: calibration.chunkCount,
+    date: formatDate(calibration.calibratedAt),
+  })
 }

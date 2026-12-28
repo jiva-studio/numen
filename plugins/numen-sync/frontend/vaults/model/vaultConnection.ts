@@ -1,6 +1,6 @@
 import { shallowRef, type Ref } from 'vue'
 import type { VaultsClient } from '../api/vaults'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import { getErrorMessage, isServerAway } from '../../api/failure'
 
 export interface PendingConfirm {
@@ -61,7 +61,13 @@ export function createVaultConnection(options: VaultConnectionOptions) {
         await connect({ vaultId, mode: 'existing', remoteId })
         return
       }
-      pendingConfirm.value = { vaultId, remoteId, text: words.notesDiffer(differCount) }
+      pendingConfirm.value = {
+        vaultId,
+        remoteId,
+        get text() {
+          return t('sync.notesDiffer', { count: differCount })
+        },
+      }
     } catch (failure) {
       fail(failure)
     }

@@ -12,7 +12,7 @@ import {
 } from '@numen/plugin-sdk'
 import TextEditor from './TextEditor.vue'
 import type { TextEditorDeps } from '../model/useTextTab'
-import { FAILURE_WORDS, WORDS } from '../../words'
+import { t } from '../../lib/t'
 
 const SAVED = 'Milk\nBread\n'
 const EDITED = `${SAVED}Eggs\n`
@@ -79,8 +79,8 @@ export const SaveFailed: Story = {
   args: { failure: 'readOnly' },
   play: async ({ canvasElement }) => {
     const strip = await editText(canvasElement)
-    await expect(strip).toHaveTextContent(FAILURE_WORDS.readOnly)
-    await expect(within(strip).getByRole('button', { name: WORDS.take })).toBeVisible()
+    await expect(strip).toHaveTextContent(t('failure.readOnly'))
+    await expect(within(strip).getByRole('button', { name: t('conflict.take') })).toBeVisible()
     await expect(getText(canvasElement)).toBe(EDITED)
   },
 }
@@ -90,11 +90,11 @@ export const FileRemoved: Story = {
   args: { failure: 'notFound' },
   play: async ({ canvasElement }) => {
     const strip = await editText(canvasElement)
-    await expect(strip).toHaveTextContent(WORDS.gone)
+    await expect(strip).toHaveTextContent(t('conflict.gone'))
     const buttons = within(strip).getAllByRole('button')
     await expect(buttons.map((one) => one.textContent?.trim())).toEqual([
-      WORDS.makeAgain,
-      WORDS.take,
+      t('conflict.makeAgain'),
+      t('conflict.take'),
     ])
   },
 }
@@ -104,7 +104,7 @@ export const DiskVersionUsed: Story = {
   args: { failure: 'readOnly' },
   play: async ({ canvasElement }) => {
     const strip = await editText(canvasElement)
-    await userEvent.click(within(strip).getByRole('button', { name: WORDS.take }))
+    await userEvent.click(within(strip).getByRole('button', { name: t('conflict.take') }))
 
     await waitFor(() => expect(within(canvasElement).queryByRole('alert')).toBeNull())
     await expect(getText(canvasElement)).toBe(SAVED)

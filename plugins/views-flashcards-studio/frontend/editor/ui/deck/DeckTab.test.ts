@@ -22,7 +22,7 @@ import { createMockBufferHost, createMockTabWindow } from '@numen/plugin-sdk/tes
 import { DECK } from '../../../card-files'
 import DeckTab from './DeckTab.vue'
 import { useDeckTabs } from '../../../card-files'
-import { WORDS as words } from '../../../words'
+import { t } from '../../../lib/t'
 import type { ErrorCode, Cards, VaultCard, DeckProblem } from '../../../types'
 import type { DeckTabState } from '../../../lib/tabs'
 
@@ -288,14 +288,14 @@ describe('what is wrong with the file itself', () => {
       { kind: 'unknown', card: null, template: null, field: '', text: 'the whole file' },
     ])
 
-    expect(window.find(`[aria-label="${words.problems}"]`).text()).toBe('the whole file')
+    expect(window.find(`[aria-label="${t('file.problems')}"]`).text()).toBe('the whole file')
     expect(window.findAll('[data-wrong]')).toHaveLength(0)
   })
 
   it('is drawn nowhere where every problem relies on a card', async () => {
     const { window } = await mountDeck([withoutCardModel])
 
-    expect(window.find(`[aria-label="${words.problems}"]`).exists()).toBe(false)
+    expect(window.find(`[aria-label="${t('file.problems')}"]`).exists()).toBe(false)
   })
 })
 
@@ -336,7 +336,7 @@ describe('the message about a removed file', () => {
   it('is not drawn while the file is in the vault', async () => {
     const { window } = await mountDeck()
 
-    expect(window.text()).not.toContain(words.gone)
+    expect(window.text()).not.toContain(t('file.gone'))
   })
 
   it('offers to recreate the file, and creates it with the text of the tab', async () => {
@@ -347,14 +347,14 @@ describe('the message about a removed file', () => {
       return asValue({ at: 'created' })
     })
     tab.actions.addSection('Leaves')
-    await vi.waitFor(() => expect(window.text()).toContain(words.gone), { timeout: 5000 })
+    await vi.waitFor(() => expect(window.text()).toContain(t('file.gone')), { timeout: 5000 })
 
-    const recreate = window.findAll('button').find((one) => one.text() === words.makeAgain)
+    const recreate = window.findAll('button').find((one) => one.text() === t('file.recreate'))
     await recreate?.trigger('click')
     await settle()
 
     expect(seen).toStrictEqual(['read', null])
-    expect(window.text()).not.toContain(words.gone)
+    expect(window.text()).not.toContain(t('file.gone'))
   })
 })
 
@@ -366,7 +366,7 @@ describe('a deck that could not be saved', () => {
     tab.actions.addSection('Leaves')
     expect(await tab.file.close()).toBe(false)
     await settle()
-    expect(window.get('[role="alert"]').text()).toContain(words.tooLarge(10))
+    expect(window.get('[role="alert"]').text()).toContain(t('deck.tooLarge', { bytes: 10 }))
 
     await window.get('[role="alert"] button').trigger('click')
     await settle()
@@ -382,14 +382,14 @@ describe('the preset a deck is scheduled by', () => {
     const { window } = await mountDeck([], { by: 'Sanskrit.md' })
 
     const line = window.get('.deck-tab__scheduled')
-    expect(line.text()).toContain(words.scheduledBy)
+    expect(line.text()).toContain(t('deck.scheduledBy'))
     expect(line.get('.deck-tab__choice').text()).toContain('Sanskrit')
   })
 
   it('says the defaults for a deck naming no preset', async () => {
     const { window } = await mountDeck()
 
-    expect(window.get('.deck-tab__choice').text()).toContain(words.defaults)
+    expect(window.get('.deck-tab__choice').text()).toContain(t('preset.defaults'))
   })
 
   it('offers the defaults and every preset the vault holds', async () => {
@@ -403,7 +403,7 @@ describe('the preset a deck is scheduled by', () => {
     const proposed = [...document.body.querySelectorAll('.menu__item')].map(
       (one) => one.textContent?.trim() ?? '',
     )
-    expect(proposed).toStrictEqual([words.defaults, 'Sanskrit', 'Slow.md'])
+    expect(proposed).toStrictEqual([t('preset.defaults'), 'Sanskrit', 'Slow.md'])
   })
 
   it('marks the preset in force among the ones offered', async () => {
@@ -435,7 +435,7 @@ describe('the preset a deck is scheduled by', () => {
     const { window, appliedPresets } = await mountDeck([], { by: 'Sanskrit.md' })
     await window.get('.deck-tab__choice').trigger('click')
     const selected = [...document.body.querySelectorAll<HTMLElement>('.menu__item')].find(
-      (one) => one.textContent?.trim() === words.defaults,
+      (one) => one.textContent?.trim() === t('preset.defaults'),
     )
 
     selected?.click()
@@ -443,7 +443,7 @@ describe('the preset a deck is scheduled by', () => {
     await window.vm.$nextTick()
 
     expect(appliedPresets).toStrictEqual([''])
-    expect(window.get('.deck-tab__choice').text()).toContain(words.defaults)
+    expect(window.get('.deck-tab__choice').text()).toContain(t('preset.defaults'))
   })
 
   it('says on the line what the deck names and the vault does not hold', async () => {
@@ -452,7 +452,7 @@ describe('the preset a deck is scheduled by', () => {
     })
 
     expect(window.get('.deck-tab__scheduled').text()).toContain('reaches no note')
-    expect(window.get('.deck-tab__choice').text()).toContain(words.defaults)
+    expect(window.get('.deck-tab__choice').text()).toContain(t('preset.defaults'))
   })
 
   it('says on the line that a choice was not written', async () => {
@@ -466,7 +466,7 @@ describe('the preset a deck is scheduled by', () => {
     await settle()
     await window.vm.$nextTick()
 
-    expect(window.get('.deck-tab__scheduled').text()).toContain(words.notScheduled)
+    expect(window.get('.deck-tab__scheduled').text()).toContain(t('deck.notScheduled'))
   })
 
   it('closes its menu on Escape and writes nothing', async () => {

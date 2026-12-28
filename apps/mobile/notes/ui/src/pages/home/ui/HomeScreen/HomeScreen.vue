@@ -3,10 +3,11 @@ import { computed, ref, watch } from 'vue'
 import { AlertToast, ScreenSwitch } from '@numen/mobile-ui'
 import { useRecentNotes } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
-import { CHAT_WORDS, ChatActions, ChatPage } from '@/features/agent-chat'
+import { ChatActions, ChatPage } from '@/features/agent-chat'
 import { FileTextPage } from '@/features/file-text'
 import { ProblemRows } from '@/features/problems'
 import { VaultSheet } from '@/features/vault-switch'
+import { t } from '@/shared/lib/t'
 import { findPageFile, getAgentScreen, getFootPage } from '../../lib/home'
 import { useChatPage } from '../../model/useChatPage'
 import { LAYERS } from '../../model/screens'
@@ -71,7 +72,7 @@ const notesView = useNotesView(items, recent, search, newNote)
 const { talk, ...agentTalk } = useAgentTalk({
   agent: props.agent,
   timer: props.device.timer,
-  onError: (reason) => notice.show({ title: CHAT_WORDS.chats, reason }),
+  onError: (reason) => notice.show({ title: t('chat.chats'), reason }),
   openFile: onOpenItem,
   vaultId: props.vault.id,
   identity: props.identity,

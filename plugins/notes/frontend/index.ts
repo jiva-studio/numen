@@ -5,6 +5,7 @@ import { createNamedIcon } from '@numen/ui'
 import { definePlugin, type HostServices, type PluginContext } from '@numen/plugin-sdk'
 import MarkdownNoteEditor from './ui/MarkdownNoteEditor.vue'
 import { createNoteEditorView } from './ui/noteEditorView'
+import { t } from './lib/t'
 import { createWikilinkExtension, type WikilinkOption, type WikilinkOptions } from './lib/wikilinks'
 import { createNoteEditorEnvironment } from './model/createNoteEditorEnvironment'
 import { withEnvironment } from './ui/withEnvironment'
@@ -18,7 +19,9 @@ export function activate(plugin: PluginContext, host: HostServices): void {
   plugin.register.addTabKind({
     kind: 'note',
     component: withEnvironment(MarkdownNoteEditor, environment),
-    title: 'Note',
+    get title() {
+      return t('note.title')
+    },
     icon: createNamedIcon('file-text'),
   })
 

@@ -10,7 +10,6 @@ import { computed } from 'vue'
 import { DueCount } from '../due-count'
 import type { VaultCardsDue } from '../../lib/vault/types'
 import { getVaultSummary } from '../../lib/vaults/summary'
-import { VAULTS_WORDS } from '../../lib/vaults/words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -18,7 +17,7 @@ const props = defineProps<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const summary = computed(() => getVaultSummary(props.vault, VAULTS_WORDS))
+const summary = computed(() => getVaultSummary(props.vault))
 </script>
 
 <template>

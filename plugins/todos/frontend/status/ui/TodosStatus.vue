@@ -8,7 +8,7 @@ import { Popover } from '@numen/ui'
 import { getChip, type ShownGroups } from '../model/chip'
 import { useTaskGroups } from '../model/useTaskGroups'
 import { useTaskTicks } from '../model/useTaskTicks'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import type { Summary, Task, TaskReader, TaskWriter } from '../../types'
 import TodosPopover from './TodosPopover.vue'
 
@@ -29,7 +29,7 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const isOpen = ref(false)
 const chip = computed(() => getChip(props.summary, props.shown))
-const label = computed(() => `${words.chipLabel}: ${chip.value.count}`)
+const label = computed(() => t('status.count', { count: chip.value.count }))
 const { groups, load } = useTaskGroups(props.api, props.getToday, () => props.shown)
 const ticks = useTaskTicks(props.api, props.getToday, load, (message) => emit('showError', message))
 const { isRecurring, isTickable } = ticks
@@ -54,7 +54,7 @@ function onHide() {
 
 function onTick(task: Task) {
   if (!isTickable(task)) return
-  ticks.tick(task).catch(() => emit('showError', words.tickFailed))
+  ticks.tick(task).catch(() => emit('showError', t('error.tickFailed')))
 }
 
 function onOpen(target: { path: string; line: number; raw: string }) {
@@ -67,7 +67,7 @@ function onOpen(target: { path: string; line: number; raw: string }) {
     v-if="chip.isVisible"
     class="todos-status"
     trigger-class="todos-status__trigger"
-    :title="words.chipLabel"
+    :title="t('status.title')"
     :label="label"
     @open="onShow"
     @close="onHide"

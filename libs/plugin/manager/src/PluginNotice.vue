@@ -6,7 +6,7 @@
 import { ref } from 'vue'
 import { TriangleAlert } from '@lucide/vue'
 import type { PluginHealth } from './pluginInfo'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
@@ -57,7 +57,7 @@ function onToggleDetail(): void {
           :aria-expanded="isDetailExpanded"
           @click="onToggleDetail"
         >
-          {{ isDetailExpanded ? words.pluginHideDetails : words.pluginShowDetails }}
+          {{ isDetailExpanded ? t('plugin.hideDetails') : t('plugin.showDetails') }}
         </button>
       </span>
     </div>

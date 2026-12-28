@@ -1,7 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import Reader from './Reader.vue'
-import { READER_WORDS } from '../lib/strip'
 
 const PAGES = Array.from({ length: 8 }, () => ({ width: 612, height: 792 }))
 
@@ -231,7 +230,7 @@ describe('where the keyboard remains', () => {
 
     const region = wrapper.get('[role="region"]').element
     expect(document.activeElement).toBe(region)
-    expect(region.getAttribute('aria-label')).toBe(READER_WORDS.pages)
+    expect(region.getAttribute('aria-label')).toBe('Pages')
     wrapper.unmount()
   })
 })
@@ -258,8 +257,8 @@ describe('the pages requested', () => {
     const wrapper = await reader(1000, 800)
     const first = getWidths(wrapper)
 
-    await wrapper.find('[aria-label="Closer"]').trigger('click')
-    await wrapper.find('[aria-label="Closer"]').trigger('click')
+    await wrapper.find('[aria-label="Zoom in"]').trigger('click')
+    await wrapper.find('[aria-label="Zoom in"]').trigger('click')
 
     expect(getWidths(wrapper)).toStrictEqual(first)
     await vi.advanceTimersByTimeAsync(1000)

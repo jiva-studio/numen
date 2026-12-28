@@ -7,7 +7,7 @@
  */
 import type { VNode } from 'vue'
 import { ChevronRight } from '@lucide/vue'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
@@ -32,7 +32,7 @@ function onOpen(level: number): void {
 
 <template>
   <header class="settings-header">
-    <nav class="settings-header__path" :aria-label="words.path">
+    <nav class="settings-header__path" :aria-label="t('settings.path')">
       <template v-for="(crumb, level) in props.path" :key="level">
         <ChevronRight v-if="level > 0" class="settings-header__separator" aria-hidden="true" />
         <button

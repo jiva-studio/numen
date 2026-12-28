@@ -17,7 +17,7 @@ import { parseSavedConversation } from '../lib/saved'
 import { createAgentTabDeps, type AgentChatHost } from './tabDeps'
 import type { AgentTabState } from './useAgentConversation'
 import type { AgentTabDeps, ChatTarget } from '../types'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 
 /** The word agent tabs are filed under. */
 export const AGENT = 'agent'
@@ -27,7 +27,7 @@ const getAgentTitle = (state: AgentTabState): string =>
     state.history?.title.value ||
       state.addresses.turns.value.find((turn) => turn.voice === 'prompt')?.text ||
       '',
-  ) || words.agent
+  ) || t('chat.agent')
 
 function getChatId(path: string): string | undefined {
   const address = chataddress.parse(path)
@@ -100,7 +100,7 @@ export function createAgentKind(
         ? createState({
             ...deps,
             openChat: (target) => {
-              navigation.open(target).catch(() => host.reportChatError?.(words.chatUnavailable))
+              navigation.open(target).catch(() => host.reportChatError?.(t('chat.unavailable')))
             },
             history: {
               api: host.history.api,
@@ -118,7 +118,7 @@ export function createAgentKind(
     if (state.history) {
       const restored = addressed && !saved ? { ...snapshot, isArchived: true } : snapshot
       state.history.session.restore(restored, opening).catch(() => {
-        host.reportChatError?.(words.chatUnavailable)
+        host.reportChatError?.(t('chat.unavailable'))
       })
     }
     return state
@@ -126,7 +126,6 @@ export function createAgentKind(
   const kind: TabKindRegistration<AgentTabState> = {
     kind: AGENT,
     component,
-    title: words.agent,
     icon: Bot,
     isTool: true,
     placement: { pane: 'aside', order: 0 },

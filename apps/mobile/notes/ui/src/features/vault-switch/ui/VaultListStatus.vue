@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { SheetStatus } from '@numen/mobile-ui'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{
@@ -16,7 +16,7 @@ defineProps<{
     class="vault-list-status"
     role="status"
     aria-busy="true"
-    :aria-label="WORDS.loading"
+    :aria-label="t('vaults.loading')"
   >
     <div v-for="row in 2" :key="row" class="vault-list-status__row" aria-hidden="true">
       <span class="vault-list-status__avatar" />
@@ -24,7 +24,7 @@ defineProps<{
     </div>
   </div>
   <SheetStatus v-else-if="problem" :title="problem" />
-  <p v-else-if="isEmpty" class="vault-list-status" role="status">{{ WORDS.empty }}</p>
+  <p v-else-if="isEmpty" class="vault-list-status" role="status">{{ t('vaults.empty') }}</p>
 </template>
 
 <style scoped>

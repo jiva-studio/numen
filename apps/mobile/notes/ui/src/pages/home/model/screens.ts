@@ -1,15 +1,43 @@
 import { List, MessagesSquare, Waypoints } from '@lucide/vue'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 /** The two layers of the home screen: the views, and a page opened over them. */
 export const LAYERS = [
-  { id: 'views', label: WORDS.views },
-  { id: 'page', label: WORDS.page },
+  {
+    id: 'views',
+    get label() {
+      return t('home.views')
+    },
+  },
+  {
+    id: 'page',
+    get label() {
+      return t('home.page')
+    },
+  },
 ]
 
 /** The views of a vault, as the capsule offers them. */
 export const VIEWS = [
-  { id: 'plex', label: WORDS.plex, icon: Waypoints },
-  { id: 'notes', label: WORDS.notes, icon: List },
-  { id: 'chats', label: WORDS.chats, icon: MessagesSquare },
+  {
+    id: 'plex',
+    get label() {
+      return t('home.plex')
+    },
+    icon: Waypoints,
+  },
+  {
+    id: 'notes',
+    get label() {
+      return t('home.notes')
+    },
+    icon: List,
+  },
+  {
+    id: 'chats',
+    get label() {
+      return t('home.chats')
+    },
+    icon: MessagesSquare,
+  },
 ]

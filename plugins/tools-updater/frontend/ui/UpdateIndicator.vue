@@ -7,7 +7,7 @@ import { Popover } from '@numen/ui'
 import type { Update } from '../api/updater'
 import { getTooltip } from '../model/tooltip'
 import type { Platform } from '../types'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import UpdatePopover from './UpdatePopover.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -50,11 +50,13 @@ function onDismiss(close: () => void): void {
     class="update-indicator"
     trigger-class="update-indicator__trigger"
     tone="accent"
-    :title="words.title"
+    :title="t('update.title')"
     :label="tooltip"
   >
     <template #trigger>
-      <span class="update-indicator__label">{{ words.version(update.version) }}</span>
+      <span class="update-indicator__label">
+        {{ t('update.version', { version: update.version }) }}
+      </span>
     </template>
     <template #default="{ close }">
       <UpdatePopover

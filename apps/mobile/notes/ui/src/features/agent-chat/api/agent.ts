@@ -14,8 +14,8 @@ import { asFailure, asValue, type Result } from '@numen/result'
 import { getNow } from '@numen/ui'
 import { formatError } from '@/shared/api/errors'
 import type { AgentClients } from '@/shared/api/clients'
+import { t, type TextKey } from '@/shared/lib/t'
 import { getTaskReply, type Agent, type AgentModel, type LiveTurn } from '../lib/chat'
-import { WORDS } from '../words'
 import { createRunApi, readRunReply } from './runChanges'
 import { createTaskMeasurements } from './taskMeasurements'
 
@@ -36,9 +36,9 @@ const CHAT_CONTEXT = 'app/chatId'
 const CHANGES: readonly acp.ToolKind[] = [acp.ToolKind.EDIT, acp.ToolKind.DELETE, acp.ToolKind.MOVE]
 
 /** The line that ends an answer an own limit of the agent or the model stopped. */
-const LIMIT_WORDS: ReadonlyMap<acp.StopReason, string> = new Map([
-  [acp.StopReason.MAX_TOKENS, WORDS.lengthLimit],
-  [acp.StopReason.MAX_TURN_REQUESTS, WORDS.stepLimit],
+const LIMIT_TEXTS: ReadonlyMap<acp.StopReason, TextKey> = new Map([
+  [acp.StopReason.MAX_TOKENS, 'chat.lengthLimit'],
+  [acp.StopReason.MAX_TURN_REQUESTS, 'chat.stepLimit'],
 ])
 
 /**
@@ -91,7 +91,7 @@ function readFrame(
 }
 
 const readUnavailableLine = (reason: string): string =>
-  reason === '' || reason === BARE_UNAVAILABLE ? WORDS.notAnswered : reason
+  reason === '' || reason === BARE_UNAVAILABLE ? t('chat.notAnswered') : reason
 
 /** The line Numen Compute reports about its reached limit, or nothing when it reports none. */
 type ReadLimitLine = () => Promise<string | undefined>
@@ -100,19 +100,19 @@ async function getFailureLine(
   failure: ConnectionCallFailure,
   readLimitLine: ReadLimitLine,
 ): Promise<string> {
-  if (failure.error === 'noConnection') return WORDS.noConnection
+  if (failure.error === 'noConnection') return t('chat.noConnection')
   const last = failure.failures.at(-1)
   switch (last?.code) {
     case 'rateLimited':
-      return (await readLimitLine()) ?? WORDS.limitReached
+      return (await readLimitLine()) ?? t('chat.limitReached')
     case 'rejectedKey':
-      return WORDS.notSignedIn
+      return t('chat.notSignedIn')
     case 'paymentRequired':
-      return WORDS.modelNotInPlan
+      return t('chat.modelNotInPlan')
     case 'unavailable':
       return readUnavailableLine(last.reason)
     default:
-      return failure.message || WORDS.notStarted
+      return failure.message || t('chat.notStarted')
   }
 }
 
@@ -161,8 +161,8 @@ async function runTask(
       }
       const { stopReason } = fromBinary(acp.TaskDoneSchema, next.value.value)
       state.isStopped = stopReason === acp.StopReason.CANCELED
-      const limit = LIMIT_WORDS.get(stopReason)
-      return asValue(limit ? addLine(text, limit) : text)
+      const limit = LIMIT_TEXTS.get(stopReason)
+      return asValue(limit ? addLine(text, t(limit)) : text)
     }
   } finally {
     measurements.publish()

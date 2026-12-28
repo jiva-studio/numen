@@ -9,15 +9,14 @@ import { getContents, getDocumentAtOffset, getPageNumber } from '../lib/paginati
 import { books as servedBooks } from '../api/wire'
 import { useBookDocument } from './useBookDocument'
 import { useBookHighlights } from './useBookHighlights'
-import type { Books, BookWords, SpineDocument } from '../types'
+import type { Books, SpineDocument } from '../types'
 
-export type { Books, BookWords, SpineDocument }
+export type { Books, SpineDocument }
 export { useBookDocument } from './useBookDocument'
 
 export type BookReaderState = ReturnType<typeof useBookReader>
 
 export interface BookReaderOptions {
-  words: BookWords
   writeMessage?: MessageWriter
 }
 
@@ -108,7 +107,6 @@ async function loadBookData(
     offset: Ref<number>
   },
   deps: {
-    words: BookWords
     writeMessage: (msg: string, level: 'error') => void
     isOpen: () => boolean
     drawDocument: (doc: SpineDocument) => Promise<void>
@@ -122,7 +120,7 @@ async function loadBookData(
     state.documents.value = book.documents
     state.pages.value = book.pages
     state.pageBytes.value = book.pageBytes
-    state.contents.value = getContents(book, deps.words)
+    state.contents.value = getContents(book)
     state.stat.value = book.stat
     state.offset.value = book.span.start
     const doc = getDocumentAtOffset(book.documents, book.span.start)
@@ -184,7 +182,7 @@ export function useBookReader(
   const options =
     typeof booksOrPath === 'string' ? (pathOrOptions as BookReaderOptions) : maybeOptions!
   // Messages are dropped when the caller supplies no writer.
-  const { words, writeMessage = () => undefined } = options
+  const { writeMessage = () => undefined } = options
   const state = useBookState()
   let isOpen = true
 
@@ -207,7 +205,7 @@ export function useBookReader(
     await loadBookData(
       { books, path },
       { ...state, offset: nav.offset },
-      { words, writeMessage, isOpen: () => isOpen, drawDocument: (doc) => bookDocument.draw(doc) },
+      { writeMessage, isOpen: () => isOpen, drawDocument: (doc) => bookDocument.draw(doc) },
     )
     state.isLoading.value = false
   }

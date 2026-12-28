@@ -5,7 +5,7 @@ import { nextTick, ref } from 'vue'
 
 import NotesPanel from './NotesPanel.vue'
 import { useNotesPanel } from '../model/notes'
-import { WORDS as words } from '../lib/notesWords'
+import { t } from '../../lib/t'
 import type { DeckNeighborhood, Neighbor } from '../api/notes'
 import type { NotesPanelState } from '../model/notes'
 
@@ -61,8 +61,8 @@ describe('the panel the deck is read in', () => {
       ],
       unread: 0,
     })
-    expect(one.text()).toContain(words.pointsHere)
-    expect(one.findAll('.reading__note')[0]?.text()).not.toContain(words.pointsHere)
+    expect(one.text()).toContain(t('notes.pointsHere'))
+    expect(one.findAll('.reading__note')[0]?.text()).not.toContain(t('notes.pointsHere'))
   })
 
   // A vault where a name has come loose is a vault with a question in it, and
@@ -73,13 +73,13 @@ describe('the panel the deck is read in', () => {
       unread: 0,
     })
     expect(one.find('.reading__name').text()).toBe('Mould')
-    expect(one.text()).toContain(words.dangling)
+    expect(one.text()).toContain(t('notes.dangling'))
   })
 
   it('says where a name several notes answer to was read as the nearest', async () => {
     const one = await mountPanel({ notes: [createNeighbor({ isAmbiguous: true })], unread: 0 })
-    expect(one.text()).toContain(words.ambiguous)
-    expect(one.text()).not.toContain(words.dangling)
+    expect(one.text()).toContain(t('notes.ambiguous'))
+    expect(one.text()).not.toContain(t('notes.dangling'))
   })
 
   it('says why a note it could reach has no text', async () => {
@@ -93,12 +93,12 @@ describe('the panel the deck is read in', () => {
   // The limit is visible to the user and is not a silently truncated list.
   it('says how many at the end it did not read', async () => {
     const one = await mountPanel({ notes: [createNeighbor()], unread: 4 })
-    expect(one.text()).toContain(words.named(4))
+    expect(one.text()).toContain(t('notes.more', { count: 4 }))
   })
 
   it('says quietly that a deck is joined to nothing', async () => {
     const one = await mountPanel({ notes: [], unread: 0 })
-    expect(one.text()).toContain(words.nothing)
+    expect(one.text()).toContain(t('notes.nothing'))
   })
 })
 

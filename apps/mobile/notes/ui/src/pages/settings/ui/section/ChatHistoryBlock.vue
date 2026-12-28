@@ -5,10 +5,10 @@ import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { ChatSettingsApi } from '@/features/agent-chat'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
-import { CHAT_PERIODS } from '../../lib/chatPeriods'
+import { t } from '@/shared/lib/t'
+import { getChatPeriods } from '../../lib/chatPeriods'
 import { useChatDeletion } from '../../model/useChatDeletion'
 import { useChatRetention } from '../../model/useChatRetention'
-import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ api: ChatSettingsApi }>()
@@ -22,8 +22,9 @@ const deletion = useChatDeletion(props.api, (failure) => emit('failure', failure
 const { choice, preview, problem, cancel: onKeepPeriod } = retention
 const { asked, cancel: onKeepChats } = deletion
 const isChoosing = ref(false)
+const periods = computed(getChatPeriods)
 const periodText = computed(
-  () => CHAT_PERIODS.find((one) => one.id === choice.value)?.text ?? choice.value,
+  () => periods.value.find((one) => one.id === choice.value)?.text ?? choice.value,
 )
 
 /* --------------------------------- Hooks ---------------------------------- */
@@ -50,46 +51,46 @@ function onDelete(): void {
 <template>
   <SettingsGroup>
     <ValueRow
-      :title="WORDS.keepChats"
-      :detail="WORDS.allVaults"
+      :title="t('settings.chats.keepChats')"
+      :detail="t('settings.chats.allVaults')"
       :value="periodText"
       :is-static="!choice"
       @open="isChoosing = true"
     />
-    <ValueRow :title="WORDS.deleteData" :detail="WORDS.currentVault" @open="onAskDelete" />
+    <ValueRow :title="t('settings.chats.deleteData')" :detail="t('settings.chats.currentVault')" @open="onAskDelete" />
   </SettingsGroup>
   <PageNote v-if="problem" tone="alarm" role="alert">{{ problem }}</PageNote>
 
   <ActionSheet
     v-model:open="isChoosing"
-    :title="WORDS.keepChats"
-    :detail="WORDS.allVaults"
-    :items="CHAT_PERIODS"
+    :title="t('settings.chats.keepChats')"
+    :detail="t('settings.chats.allVaults')"
+    :items="periods"
     :current="choice"
-    :cancel-label="WORDS.cancel"
+    :cancel-label="t('settings.cancel')"
     @act="onChoose"
   />
   <ActionSheet
     v-if="preview"
     open
-    :title="WORDS.keepChats"
-    :detail="WORDS.affectedChats(preview.affectedCount)"
+    :title="t('settings.chats.keepChats')"
+    :detail="t('settings.chats.affected', { count: preview.affectedCount })"
     :items="[]"
-    :done-label="WORDS.apply"
+    :done-label="t('settings.chats.apply')"
     done-tone="alarm"
-    :cancel-label="WORDS.cancel"
+    :cancel-label="t('settings.cancel')"
     @cancel="onKeepPeriod"
     @done="onApply"
   />
   <ActionSheet
     v-if="asked"
     open
-    :title="WORDS.deleteData"
-    :detail="WORDS.deleteChats(asked.vault.name, asked.count)"
+    :title="t('settings.chats.deleteData')"
+    :detail="t('settings.chats.deleteQuestion', { name: asked.vault.name, count: asked.count })"
     :items="[]"
-    :done-label="WORDS.delete"
+    :done-label="t('settings.delete')"
     done-tone="alarm"
-    :cancel-label="WORDS.cancel"
+    :cancel-label="t('settings.cancel')"
     @cancel="onKeepChats"
     @done="onDelete"
   />

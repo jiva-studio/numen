@@ -14,7 +14,7 @@ import PlexLinkInspectorPopover from './PlexLinkInspectorPopover.vue'
 import type { NoteConnection } from '@numen/plugin-sdk'
 import type { PlexRelation, PlexDestination } from '../lib/plexGraph'
 import type { PlexTabState } from '../model/plexTabState'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import { usePlexCanvas } from '../model/usePlexCanvas'
 import { getDrawnLook, getPlexOptions } from '../model/plexOptions'
 
@@ -145,15 +145,18 @@ function onDismissLinkInspector() {
          answered for yet are drawn the same way. -->
     <div v-if="props.state.canvas.empty.value" class="plex__empty">
       <Inbox class="plex__empty-icon" aria-hidden="true" />
-      <p class="plex__empty-title">{{ words.emptyTitle }}</p>
-      <p class="plex__empty-hint">{{ words.emptyHint }}</p>
+      <p class="plex__empty-title">{{ t('empty.title') }}</p>
+      <p class="plex__empty-hint">{{ t('empty.hint') }}</p>
       <button type="button" class="plex__empty-create" @click="onCreateFirstNote">
         <Plus class="plex__icon" aria-hidden="true" />
-        {{ words.emptyCreate }}
+        {{ t('empty.create') }}
       </button>
     </div>
 
-    <LoadingIndicator v-else-if="props.state.canvas.view.isLoading.value" :label="words.loading" />
+    <LoadingIndicator
+      v-else-if="props.state.canvas.view.isLoading.value"
+      :label="t('plex.loading')"
+    />
 
     <Plex
       v-else-if="graph"
@@ -163,7 +166,7 @@ function onDismissLinkInspector() {
       :options="options"
       :look="plexLook"
       :behavior="input"
-      :wording="{ dropName: words.dropName }"
+      :wording="{ dropName: (relation) => t(`drop.${relation}`) }"
       :drag="{ creatable: props.state.canvas.creatable, dragged }"
       :pending="pending"
       :widgets="{
@@ -204,7 +207,7 @@ function onDismissLinkInspector() {
       :items="items"
       :at="menu!.at"
       :trigger="menu!.opening"
-      :name="words.menu"
+      :name="t('menu.name')"
       is-open
       @choose="onChooseMenuItem"
       @dismiss="onDismissMenu"

@@ -13,7 +13,7 @@ import Presets from './Presets.vue'
 import { DeckRow } from './deck-row'
 import { canStart } from '../lib/progress'
 import type { DecksProps } from './decks.types'
-import { WORDS } from '../lib/screenWords'
+import { t } from '../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<DecksProps>()
@@ -38,7 +38,7 @@ const allDue = computed(() => props.vault.totals.due + props.vault.totals.new)
 
     <Presets :presets="presets" :today="today" @start="$emit('start-preset', $event)" />
 
-    <p v-if="!vault.decks.length" class="decks__saying">{{ WORDS.noDecks }}</p>
+    <p v-if="!vault.decks.length" class="decks__saying">{{ t('decks.noDecks') }}</p>
 
     <ul v-else class="decks__list">
       <li v-for="(deck, index) in vault.decks" :key="deck.deck">
@@ -59,11 +59,11 @@ const allDue = computed(() => props.vault.totals.due + props.vault.totals.new)
     <footer class="decks__actions">
       <Button variant="ghost" @click="$emit('back')">
         <KeyCap :keys="{ icons: [], letter: 'esc' }" />
-        {{ WORDS.anotherVault }}
+        {{ t('decks.anotherVault') }}
       </Button>
       <Button class="decks__all" :disabled="allDue === 0" @click="$emit('start', '')">
         <KeyCap :keys="{ icons: [], letter: 'enter' }" />
-        {{ WORDS.review }}
+        {{ t('decks.review') }}
         <DueCount :due="allDue" is-bare is-on-button />
       </Button>
     </footer>

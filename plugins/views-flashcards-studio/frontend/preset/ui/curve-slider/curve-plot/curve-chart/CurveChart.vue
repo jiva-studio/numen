@@ -14,7 +14,7 @@ import {
   PLOT_WIDTH,
   yOfGridline,
 } from '../../../../lib/plot'
-import { WORDS as words } from '../../../../lib/words'
+import { t } from '../../../../../lib/t'
 import type { CurveSliderState } from '../../useCurveSlider'
 import '../../curve-slider.css'
 
@@ -45,7 +45,7 @@ function onSetChart(element: Element | ComponentPublicInstance | null) {
     role="slider"
     tabindex="0"
     :viewBox="`0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}`"
-    :aria-label="words.knob"
+    :aria-label="t('preset.knob')"
     :aria-valuemin="least"
     :aria-valuemax="most"
     :aria-valuenow="value"

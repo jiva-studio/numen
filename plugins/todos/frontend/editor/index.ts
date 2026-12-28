@@ -1,7 +1,7 @@
 import { autocompletion } from '@codemirror/autocomplete'
 import { EditorState, type Extension } from '@codemirror/state'
 import type { TodosApi } from '../api/wire'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 import type { ListFieldsResponse } from '../types'
 import { createTaskCompletion } from './lib/taskCompletion'
 import { completionTheme, renderCompletionIcon } from './ui/completionTheme'
@@ -34,8 +34,8 @@ export function createTaskEditorExtension({
       showError,
       tick: async (request) => {
         const result = await api.setTaskDone({ ...request, today: getToday() })
-        if (!result.ok) showError(WORDS.tickFailed)
-        else if (result.value.error !== '') showError(WORDS.changedNote)
+        if (!result.ok) showError(t('error.tickFailed'))
+        else if (result.value.error !== '') showError(t('error.noteChanged'))
       },
     }),
     autocompletion({ addToOptions: [{ render: renderCompletionIcon, position: 20 }] }),

@@ -7,7 +7,6 @@ import { createCoreHandlerTransport } from '@numen/core-client/testing'
 import { VAULT_SUMMARY, type HostServices, type PluginContext } from '@numen/plugin-host'
 import type * as PluginLoader from '@numen/plugin-host'
 import type { VaultRow } from '@numen/workbench'
-import { APPEARANCE_WORDS } from '@/features/appearance'
 import { createRoot } from './createRoot'
 import { createWindow } from './window/createWindow'
 
@@ -529,7 +528,7 @@ describe('the appearance palette', () => {
     await flushPromises()
 
     expect(parts.notices.notices.value).toMatchObject([
-      { text: APPEARANCE_WORDS.unlisted, severity: 'error' },
+      { text: 'The themes could not be listed.', severity: 'error' },
     ])
   })
 

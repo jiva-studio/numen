@@ -6,7 +6,7 @@ import { computed, ref, useId } from 'vue'
 import { Menu, type Position, measureRect } from '@numen/ui'
 import { ChevronDown } from '@lucide/vue'
 import type { Choice, DeckPreset } from '../../../lib/tabs'
-import { WORDS as words } from '../../../words'
+import { t } from '../../../lib/t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
@@ -52,7 +52,7 @@ function onDismissScheduleMenu() {
 
 <template>
   <p class="deck-tab__scheduled">
-    <span :id="labelId" class="deck-tab__by">{{ words.scheduledBy }}</span>
+    <span :id="labelId" class="deck-tab__by">{{ t('deck.scheduledBy') }}</span>
     <button
       :id="choiceId"
       type="button"
@@ -76,7 +76,7 @@ function onDismissScheduleMenu() {
       :current="props.scheduled.path"
       is-open
       trigger="keyboard"
-      :name="words.scheduledBy"
+      :name="t('deck.scheduledBy')"
       @choose="onChooseSchedule"
       @dismiss="onDismissScheduleMenu"
     />

@@ -4,6 +4,7 @@ import { asFailure, asValue, type Result } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { PluginCaller } from '@/shared/api/pluginService'
 import { isScreenShown } from '@/shared/api/screen'
+import { t } from '@/shared/lib/t'
 import { hasResetDay, type Usage } from '../lib/usage'
 import { createUsageStore, type UsageDevice } from './usageStore'
 
@@ -54,7 +55,7 @@ export function createUsageApi(
     if (!answer.ok) return asFailure(answer.error.message)
     return hasResetDay(answer.value)
       ? asValue(answer.value)
-      : asFailure('The answer holds no usage.')
+      : asFailure(t('usage.missing'))
   }
 
   async function readUsage(knownAccount?: string): Promise<Result<Usage, string>> {

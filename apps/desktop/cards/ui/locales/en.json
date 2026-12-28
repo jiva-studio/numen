@@ -1,0 +1,20 @@
+{
+  "app.name": "numen",
+  "app.empty": "No plugin views.",
+  "appearance.name": "Appearance",
+  "appearance.placeholder": "Choose a theme or mode",
+  "appearance.apply": "Apply",
+  "appearance.builtIn": "Built-in",
+  "appearance.custom": "Custom",
+  "appearance.mode": "Mode",
+  "appearance.current": "Current",
+  "appearance.currentMode": "Current",
+  "appearance.pinned": "The theme sets light or dark itself",
+  "appearance.modes.system": "System",
+  "appearance.modes.light": "Light",
+  "appearance.modes.dark": "Dark",
+  "appearance.unlisted": "The themes could not be listed.",
+  "appearance.unreadable": "The theme could not be read.",
+  "vaults.title": "Vaults",
+  "vaults.loading": "Loading vaults…"
+}

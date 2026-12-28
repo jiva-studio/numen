@@ -3,7 +3,7 @@ import { createBacklogAxisLabels } from '../lib/label'
 import { getBacklogExtent, getBacklogRun, createLinePath } from '../lib/plot'
 import { getBacklogPositions } from '../lib/positions'
 import type { Extent } from '../lib/plot'
-import { WORDS as words } from '../lib/words'
+import { formatBacklogCards, formatBacklogDays } from '../lib/formatPreset'
 import type { Curve } from '../../lib/presets'
 
 export interface BacklogPlotSource {
@@ -40,16 +40,11 @@ export function useBacklogPlot(source: BacklogPlotSource) {
    * baseline.
    */
   const heights = computed(() =>
-    createBacklogAxisLabels(extent.value, positions.value, (value) =>
-      words.formatBacklogCards(value),
-    ),
+    createBacklogAxisLabels(extent.value, positions.value, (value) => formatBacklogCards(value)),
   )
 
   /** The days at either end of the extent, which the grid does not label. */
-  const ends = computed(() => [
-    words.formatBacklogDays(1),
-    words.formatBacklogDays(backlog.value.length),
-  ])
+  const ends = computed(() => [formatBacklogDays(1), formatBacklogDays(backlog.value.length)])
 
   return { line, hasBacklog, heights, ends }
 }

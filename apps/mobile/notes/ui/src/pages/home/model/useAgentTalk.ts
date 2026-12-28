@@ -5,7 +5,6 @@ import type { Timer } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
 import {
-  CHAT_WORDS,
   createAgentModel,
   getChatRows,
   useChats,
@@ -16,6 +15,7 @@ import {
   type ChatListRow,
   type ChatTarget,
 } from '@/features/agent-chat'
+import { t } from '@/shared/lib/t'
 import type { NavigationStack } from '@/shared/model/navigationStack'
 import { getPageChatId, type HomePage } from '../lib/home'
 import { createChatLinkOpener } from './createChatLinkOpener'
@@ -63,7 +63,9 @@ export function useAgentTalk(options: AgentTalkOptions) {
       options.message.value = [text, options.message.value].filter(Boolean).join('\n')
       if (reason) options.onError(reason)
     },
-    now: CHAT_WORDS.now,
+    get now() {
+      return t('chat.now')
+    },
     vaultId: options.vaultId,
     getModel: model.getModel,
     clock: browserClock,
@@ -193,7 +195,7 @@ function createChatNavigation(
   const openTarget = (target: ChatTarget) => runInBackground(opener.open(target), reportFailure)
   function newChat(): void {
     const id = crypto.randomUUID()
-    const chat = { id, title: CHAT_WORDS.newChat, turns: [], when: '' }
+    const chat = { id, title: t('chat.newChat'), turns: [], when: '' }
     archive.append(chat)
     openTarget({ kind: 'chat', chatId: id })
   }

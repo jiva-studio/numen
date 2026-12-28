@@ -1,0 +1,13 @@
+{
+  "reader.title": "PDF Reader",
+  "document.loading": "Loading…",
+  "document.unavailable": "PDF reader unavailable or no pages",
+  "document.pages": "Pages",
+  "page.name": "Page {number}",
+  "page.failed": "Failed to load page",
+  "toolbar.back": "Previous page",
+  "toolbar.next": "Next page",
+  "toolbar.page": "Page",
+  "toolbar.zoomIn": "Zoom in",
+  "toolbar.zoomOut": "Zoom out"
+}

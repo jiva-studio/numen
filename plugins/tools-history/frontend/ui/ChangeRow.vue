@@ -2,7 +2,7 @@
 /** One change: when, which file, what it did, who made it, and its undo with what it answered. */
 import { Button } from '@numen/ui'
 import type { ChangeRow } from '../types'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -26,14 +26,14 @@ function onUndo() {
     <td class="history-row__file">
       <span class="history-row__path">{{ row.path }}</span>
       <span v-if="row.pathBefore" class="history-row__before">
-        {{ words.movedFrom(row.pathBefore) }}
+        {{ t('change.movedFrom', { path: row.pathBefore }) }}
       </span>
     </td>
     <td>{{ row.actionText }}</td>
     <td>{{ row.sourceText }}</td>
     <td class="history-row__undo">
       <span v-if="result" class="history-row__result" role="status">{{ result }}</span>
-      <Button variant="ghost" size="small" @click="onUndo">{{ words.undo }}</Button>
+      <Button variant="ghost" size="small" @click="onUndo">{{ t('undo.change') }}</Button>
     </td>
   </tr>
 </template>

@@ -7,9 +7,9 @@ import { computed } from 'vue'
 import { Popover } from '@numen/ui'
 import type { PluginProcess } from '../types'
 import type { Phase } from '../model/plugins'
-import { formatCount, formatSummary, MARK } from '../lib/format'
+import { formatCount, formatSummary, MARK, NO_VALUE } from '../lib/format'
 import PluginsPopover from './PluginsPopover.vue'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -22,11 +22,11 @@ const props = defineProps<{
 /* --------------------------------- State ---------------------------------- */
 const isReady = computed(() => props.phase === 'ready')
 const figure = computed(() =>
-  isReady.value ? formatCount(props.processes.length, props.locale) : words.unavailable,
+  isReady.value ? formatCount(props.processes.length, props.locale) : NO_VALUE,
 )
 const summary = computed(() => {
   if (isReady.value) return formatSummary(props.processes.length, props.locale)
-  return props.phase === 'loading' ? words.loadingHint : words.unavailableHint
+  return props.phase === 'loading' ? t('plugins.loading') : t('plugins.unavailable')
 })
 </script>
 
@@ -34,7 +34,7 @@ const summary = computed(() => {
   <Popover
     class="plugin-stats"
     trigger-class="plugin-stats__trigger"
-    :title="words.title"
+    :title="t('plugins.title')"
     :label="summary"
     :has-panel="isReady"
   >

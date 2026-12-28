@@ -1,5 +1,6 @@
 /** One review card as presented for review, and where each of the four ratings would schedule it. */
 import type { Grade } from '../../lib/review'
+import { t } from '../../lib/t'
 
 /** Where a review card lives: its deck and section, and the card and template it is drawn from. */
 interface CardAddress {
@@ -35,12 +36,12 @@ export type Intervals = Readonly<Record<Grade, number>>
  */
 export const getTimeAhead = (seconds: number): string => {
   const minutes = Math.max(1, Math.round(seconds / 60))
-  if (minutes < 60) return `${minutes}m`
+  if (minutes < 60) return t('session.minutesAhead', { count: minutes })
   const hours = Math.round(minutes / 60)
-  if (hours < 24) return `${hours}h`
+  if (hours < 24) return t('session.hoursAhead', { count: hours })
   const days = Math.round(hours / 24)
-  if (days < 30) return `${days}d`
+  if (days < 30) return t('session.daysAhead', { count: days })
   const months = Math.round(days / 30)
-  if (months < 12) return `${months}mo`
-  return `${Math.round(days / 365)}y`
+  if (months < 12) return t('session.monthsAhead', { count: months })
+  return t('session.yearsAhead', { count: Math.round(days / 365) })
 }

@@ -1,6 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { createEdgeLabel, buildEdgeKey } from '../../../lib/layout/edge'
 import { getLines, type EdgeLine } from '../../../lib/layout/lines'
+import { t } from '../../../lib/t'
 import type { PlexFrame } from '../../../lib/layout/frame'
 import type { Attention } from '../../model/useAttention'
 import type { DrawnDrag, DrawnGesture } from './props'
@@ -55,7 +56,7 @@ export function useEdgeLines(
     getLabel: (line: EdgeLine): string =>
       createEdgeLabel(
         line.edge,
-        (id) => getFrame().nodes.find((node) => node.id === id)?.title || 'Untitled',
+        (id) => getFrame().nodes.find((node) => node.id === id)?.title || t('node.untitled'),
       ),
   }
 }

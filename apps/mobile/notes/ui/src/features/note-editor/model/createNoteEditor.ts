@@ -5,7 +5,7 @@ import { reportFailure, runInBackground } from '@numen/ui'
 import { createOpenNote, type NoteApi } from '@/entities/note'
 import { formatCallClause } from '@/shared/api/errors'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 import { createPauseSaver } from './createPauseSaver'
 
 export interface NoteEditorOptions {
@@ -42,7 +42,7 @@ export function createNoteEditor(options: NoteEditorOptions) {
       options.onRead?.(prose.value)
       return
     }
-    reportFailed(WORDS.notOpened, answer.error)
+    reportFailed(t('note.notOpened'), answer.error)
     options.onClose()
   }
 
@@ -59,7 +59,7 @@ export function createNoteEditor(options: NoteEditorOptions) {
     pauseSaver.clear()
     const answer = await runCall(note.keep)
     if (!answer.ok) {
-      reportFailed(WORDS.notSaved, answer.error)
+      reportFailed(t('note.notSaved'), answer.error)
       return
     }
     options.onClose()
@@ -69,7 +69,7 @@ export function createNoteEditor(options: NoteEditorOptions) {
   async function saveEdits(): Promise<boolean> {
     pauseSaver.clear()
     const answer = await runCall(note.keepEdits)
-    if (!answer.ok) reportFailed(WORDS.notSaved, answer.error)
+    if (!answer.ok) reportFailed(t('note.notSaved'), answer.error)
     return answer.ok
   }
 

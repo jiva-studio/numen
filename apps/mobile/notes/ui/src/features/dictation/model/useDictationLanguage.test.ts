@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
-import { WORDS } from '../words'
 import { useDictationLanguage } from './useDictationLanguage'
 
 const failStorage = (): never => {
@@ -28,7 +27,7 @@ describe('useDictationLanguage', () => {
     const dictation = useDictationLanguage({ ...createMemoryStorage(), setItem: failStorage })
     await flushPromises()
 
-    expect(await dictation.save('pt-BR')).toEqual({ ok: false, error: WORDS.languageNotStored })
+    expect(await dictation.save('pt-BR')).toEqual({ ok: false, error: 'the phone could not store the setting' })
 
     expect(dictation.language.value).toBe('auto')
     expect(dictation.isBusy.value).toBe(false)
@@ -39,6 +38,6 @@ describe('useDictationLanguage', () => {
 
     expect(await dictation.getLanguage()).toBe('auto')
 
-    expect(dictation.error.value).toBe(WORDS.languageLoadError)
+    expect(dictation.error.value).toBe('Could not load the dictation language.')
   })
 })

@@ -16,7 +16,6 @@ export { ROOT, createFileTree } from './model/useFileTree'
 export type { SortBy } from './model/useFileTree'
 export { useFilesTab } from './model/useFilesTab'
 export type { FilesTabDeps, FilesTabState } from './types'
-export * from './words'
 
 export function activate(plugin: PluginContext, host: HostServices): void {
   const { workspace, drops, slots, commands } = host.ui

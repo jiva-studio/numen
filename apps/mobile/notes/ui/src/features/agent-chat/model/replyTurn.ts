@@ -1,7 +1,7 @@
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 import { asValue, type Result } from '@numen/result'
+import { t } from '@/shared/lib/t'
 import type { ChatTurn, Reply } from '../lib/chat'
-import { WORDS } from '../words'
 
 export function getReplyTurn(
   result: Reply,
@@ -34,6 +34,6 @@ export function withSaveError(
   if (!saved || saved.ok) return reply
   return {
     ...reply,
-    text: [reply.text, WORDS.chatSaveFailed, saved.error.message].filter(Boolean).join('\n'),
+    text: [reply.text, t('chat.chatSaveFailed'), saved.error.message].filter(Boolean).join('\n'),
   }
 }

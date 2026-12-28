@@ -4,7 +4,7 @@
  * the tooltips.
  */
 import type { LeaseHolder, PluginProcess } from '../types'
-import { WORDS as words } from '../words'
+import { t } from './t'
 import { formatDuration } from './format'
 
 /**
@@ -40,27 +40,28 @@ const NO_COUNTDOWN: Countdown = { countdown: '', countdownHint: '' }
 function getCountdown(one: PluginProcess, now: number): Countdown {
   if (one.leaseCount > 0 || one.idleStopTime === undefined) return NO_COUNTDOWN
   const left = one.idleStopTime - now
-  if (left <= 0) return { countdown: words.stopsNow, countdownHint: words.stopsNowHint }
+  if (left <= 0) return { countdown: t('plugin.stopping'), countdownHint: t('plugin.stoppingHint') }
   const countdown = formatDuration(left)
   const idle = formatDuration(now - one.lastUseTime)
-  return { countdown, countdownHint: `${words.stopsIn} ${countdown}; ${words.idleFor} ${idle}` }
+  return { countdown, countdownHint: t('plugin.stopsIn', { left: countdown, idle }) }
 }
 
 function formatHolder(holder: LeaseHolder): string {
-  const requester = holder.requester || words.unknownHolder
+  const requester = holder.requester || t('plugin.unknownHolder')
   return holder.reason ? `${requester} · ${holder.reason}` : requester
 }
 
 /** The row of one plugin at the moment `now`, in milliseconds since the Unix epoch. */
 export function getRow(one: PluginProcess, now: number): Row {
   const isInUse = one.leaseCount > 0
-  const title = [one.pluginId, `${words.runningFor} ${formatDuration(now - one.startTime)}`]
-  if (one.isInProcess) title.push(words.inCoreHint)
+  const duration = formatDuration(now - one.startTime)
+  const title = [one.pluginId, t('plugin.runningFor', { duration })]
+  if (one.isInProcess) title.push(t('plugin.inCoreHint'))
   return {
     id: one.pluginId,
     name: one.pluginName || one.pluginId,
     isInUse,
-    status: isInUse ? words.inUse : words.idle,
+    status: isInUse ? t('plugin.inUse') : t('plugin.idle'),
     health: one.health,
     healthText: one.health === 'ok' ? '' : one.healthText,
     isInCore: one.isInProcess,

@@ -16,27 +16,6 @@ export interface Rect {
   readonly maxY: number
 }
 
-/** The words a document is read with, declared once. */
-export interface ReaderWords {
-  readonly back: string
-  readonly next: string
-  readonly page: string
-  readonly pages: string
-  readonly zoomIn: string
-  readonly zoomOut: string
-}
-
-export const READER_WORDS: ReaderWords = {
-  back: 'Previous page',
-  next: 'Next page',
-  page: 'Page',
-  pages: 'Pages',
-  zoomIn: 'Closer',
-  zoomOut: 'Further',
-}
-
-export const PAGE_UNDRAWN = 'Failed to load page'
-
 /** One page's size, in the page's own units. */
 export interface Page {
   readonly width: number

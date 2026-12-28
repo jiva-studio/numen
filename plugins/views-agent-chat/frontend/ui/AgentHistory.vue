@@ -6,7 +6,7 @@ import type { useAgentHistory } from '../model/useAgentHistory'
 import type { ChatTarget } from '../types'
 import { useHistoryRows } from '../model/useHistoryRows'
 import HistoryExcerpt from './HistoryExcerpt.vue'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 import numenIcon from './numen.svg?url'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -60,7 +60,7 @@ function onSelect(target: ChatTarget) {
   <section
     class="agent-history"
     :class="{ 'agent-history--search': isSearching }"
-    :aria-label="isSearching ? WORDS.searchChats : WORDS.recentChats"
+    :aria-label="isSearching ? t('history.searchChats') : t('history.recentChats')"
     @keydown.esc="emit('close')"
   >
     <div v-if="isSearching" class="agent-history__search">
@@ -70,14 +70,14 @@ function onSelect(target: ChatTarget) {
         class="agent-history__input ring-numen rounded-node bg-field text-ink"
         type="text"
         role="searchbox"
-        :aria-label="WORDS.searchChats"
-        :placeholder="WORDS.searchChats"
+        :aria-label="t('history.searchChats')"
+        :placeholder="t('history.searchChats')"
       />
       <Button
         class="agent-history__clear"
         size="icon-small"
         variant="ghost"
-        :aria-label="query ? WORDS.clearSearch : WORDS.close"
+        :aria-label="query ? t('history.clearSearch') : t('history.close')"
         @click="onClear"
       >
         <X :size="16" />
@@ -85,7 +85,7 @@ function onSelect(target: ChatTarget) {
     </div>
     <h1 v-else class="agent-history__agent">
       <img
-        v-if="agentTitle === WORDS.numen"
+        v-if="agentTitle === 'Numen'"
         :src="numenIcon"
         :alt="agentTitle"
         width="48"
@@ -120,7 +120,7 @@ function onSelect(target: ChatTarget) {
       size="small"
       @click="catalogue.loadMore()"
     >
-      {{ WORDS.loadMore }}
+      {{ t('history.loadMore') }}
     </Button>
   </section>
 </template>

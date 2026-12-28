@@ -1,8 +1,6 @@
-/**
- * The seven days, with their display and full names.
- *
- * Pure: the names are supplied by the caller.
- */
+/** The seven days, with their display and full names. */
+
+import { t } from '../../../lib/t'
 
 /** What a day is called. */
 export interface DayName {
@@ -16,16 +14,18 @@ export interface Day extends DayName {
   readonly level: number
 }
 
-/** The week as English names it, starting on Monday. */
-export const WEEK: readonly DayName[] = [
-  { id: 'mon', short: 'M', long: 'Monday' },
-  { id: 'tue', short: 'T', long: 'Tuesday' },
-  { id: 'wed', short: 'W', long: 'Wednesday' },
-  { id: 'thu', short: 'T', long: 'Thursday' },
-  { id: 'fri', short: 'F', long: 'Friday' },
-  { id: 'sat', short: 'S', long: 'Saturday' },
-  { id: 'sun', short: 'S', long: 'Sunday' },
-]
+const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+
+/** The week, starting on Monday. */
+export const WEEK: readonly DayName[] = DAYS.map((id) => ({
+  id,
+  get short() {
+    return t(`preset.weekdays.${id}.short`)
+  },
+  get long() {
+    return t(`preset.weekdays.${id}.long`)
+  },
+}))
 
 /**
  * The fill of a chip, which is the level clamped to the range from empty to

@@ -2,7 +2,7 @@ import { computed, shallowRef } from 'vue'
 import type { ConnectionHost } from '@numen/plugin-sdk'
 import type { conversationview } from '@numen/plugin-sdk/contracts'
 
-import { WORDS as words } from '../lib/agentWords'
+import { t } from '../../lib/t'
 import { getCardToolContext } from '../api/agent'
 import type { ReviewCard } from '../lib/cards'
 
@@ -52,7 +52,9 @@ export function useAgentPanel(deps: AgentPanelDeps) {
         connections: deps.connections,
         toolContext: getCardToolContext(targetCard),
         vault: deps.getVault(),
-        placeholder: words.ask,
+        get placeholder() {
+          return t('session.askAboutCard')
+        },
       },
     }
   }

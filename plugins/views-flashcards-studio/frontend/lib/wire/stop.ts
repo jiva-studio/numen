@@ -3,6 +3,7 @@
  * identifies the preset.
  */
 import { StopReason } from '../stop'
+import { t } from '../t'
 
 /** The day and the weekday as a window words them; a reason that names a day reads them. */
 export interface StopDetail {
@@ -14,17 +15,19 @@ export interface StopDetail {
 export const formatStopReasonMessage = (reason: StopReason, detail: StopDetail = {}): string => {
   switch (reason) {
     case StopReason.NO_MINUTES:
-      return 'no time budget'
+      return t('stop.noMinutes')
     case StopReason.NO_CARDS:
-      return 'no cards per day'
+      return t('stop.noCards')
     case StopReason.NO_DAY:
-      return 'no target date'
+      return t('stop.noDay')
     case StopReason.PAST_DAY:
-      return detail.day ? `target date ${detail.day} passed` : 'target date passed'
+      return detail.day ? t('stop.pastDay', { day: detail.day }) : t('stop.pastTarget')
     case StopReason.NO_LOAD:
-      return detail.weekday ? `no load on ${detail.weekday}` : 'no load today'
+      return detail.weekday
+        ? t('stop.noLoadOn', { weekday: detail.weekday })
+        : t('stop.noLoadToday')
     case StopReason.NO_WEEK:
-      return 'no load on any day'
+      return t('stop.noLoad')
     default:
       return ''
   }

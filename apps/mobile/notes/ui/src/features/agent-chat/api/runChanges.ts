@@ -2,8 +2,8 @@
 import { HISTORY_SOURCE, type HistoryClient } from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { formatError, formatErrorCode } from '@/shared/api/errors'
+import { t } from '@/shared/lib/t'
 import type { Agent, Reply, RunReplies, RunReply, TurnChange } from '../lib/chat'
-import { WORDS } from '../words'
 
 /** A run of the agent in a vault, and when it started, in milliseconds since the Unix epoch. */
 interface AgentRun {
@@ -93,7 +93,7 @@ async function readRunReplies(
     const written = entries.value.filter((entry) => entry.changeSet === run)
     const changes = getChanges(written)
     // An undo reverts every change the run had by then: a newest change that is not reverted was written after it.
-    const undo = written[0]?.isReverted ? { isOffered: false, note: WORDS.undone } : undefined
+    const undo = written[0]?.isReverted ? { isOffered: false, note: t('chat.undone') } : undefined
     if (changes.length > 0) replies.set(run, { changes, run, ...(undo ? { undo } : {}) })
   }
   return replies
@@ -127,7 +127,7 @@ export function createRunApi(
         if (response.error) return asFailure(formatErrorCode(response.error))
         return asValue({ undone: response.undone, kept: response.kept })
       } catch {
-        return asFailure(WORDS.undoFailed)
+        return asFailure(t('chat.undoFailed'))
       }
     },
   }

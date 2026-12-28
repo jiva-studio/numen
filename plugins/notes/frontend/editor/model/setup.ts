@@ -29,6 +29,7 @@ import {
   placeholder,
   rectangularSelection,
 } from '@codemirror/view'
+import { t } from '../../lib/t'
 import { follow } from '../lib/extensions/follow'
 import { createPageTooltips } from './pageTooltips'
 import { escapeKeyBinding, restoreTabCapture, tabCapture, tabKeyBinding } from './tabCapture'
@@ -185,10 +186,10 @@ const getLayout = (settings: Settings): Extension[] => [
 ]
 
 const getAccessibility = (settings: Settings): Extension =>
-  EditorView.contentAttributes.of({
-    'aria-label': settings.name ?? 'Editor',
+  EditorView.contentAttributes.of(() => ({
+    'aria-label': settings.name ?? t('editor.name'),
     ...(settings.describedBy ? { 'aria-describedby': settings.describedBy } : {}),
-  })
+  }))
 
 export const setup = (settings: Settings = {}): Extension => [
   history(),

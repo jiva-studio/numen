@@ -29,14 +29,14 @@ const now = new Date(2026, 7, 29, 12)
 /** The words a window puts on a day's account. */
 const words: Words = {
   names: (day) => day,
-  reviewed: 'answered',
+  reviewed: (count) => `${count} answered`,
   nothing: 'Nothing answered',
-  toCome: 'to come',
+  toCome: (count) => `${count} to come`,
   again: 'Again',
   hard: 'Hard',
   good: 'Good',
   easy: 'Easy',
-  recalled: 'of cards you are reviewing came back',
+  recalled: (share) => `${share} of cards you are reviewing came back`,
 }
 
 function createYear(): Map<string, Tally> {

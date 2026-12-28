@@ -21,8 +21,8 @@ import type { ChatRun } from './chatRun'
 import { createWorkLine, type WorkLine } from './work'
 import { createPlanTurn, readFrames } from './frames'
 import { listEarlierMessages } from '../lib/earlier'
+import { t } from '../../lib/t'
 import type { Turn } from '../../types'
-import type { ConversationStrings } from './conversationStrings'
 
 /** The key of the tool context that names the run of one question, which the core records the writes under. */
 const RUN_CONTEXT = 'app/run'
@@ -44,7 +44,6 @@ export interface Conversation {
  */
 export interface ConversationOptions {
   readonly connections: ConnectionHost
-  readonly words: ConversationStrings
   readonly conversation: string
   readonly toolContext?: Readonly<Record<string, string>> | undefined
   readonly vault?: string | undefined
@@ -61,7 +60,6 @@ export interface ConversationOptions {
  * while the model reasons. A call still being written says how many characters of its text have arrived.
  */
 export function useConversation(options: ConversationOptions): Conversation {
-  const { words } = options
   const transcript = useConversationTurns()
   const { turns, paths, put, drop, nextId } = transcript
   const { isAnswerPending, startFlight, stop, endFlight } = useFlightState(
@@ -71,10 +69,7 @@ export function useConversation(options: ConversationOptions): Conversation {
   const ask = async (question: string) => {
     if (!question || isAnswerPending.value) return
     const promptId = options.reserve ? undefined : nextId()
-    const work = createWorkLine(
-      { put, drop, paths, waitWords: words.thinking, createId: nextId },
-      nextId(),
-    )
+    const work = createWorkLine({ put, drop, paths, createId: nextId }, nextId())
     const flight = startFlight(work.clear)
     const preferred = readPreferredRow(options.getPreferredRow)
     const spoken = listEarlierMessages(turns.value)
@@ -199,15 +194,22 @@ async function sendQuestion(
     work.clear()
     plan.settle()
     if (end && !flight.signal.aborted) {
-      failure = settleTurn({ answer, end, words: options.words }, put, createId)
+      failure = settleTurn({ answer, end }, put, createId)
     } else answer.settle()
   } catch {
     work.clear()
     plan.settle()
     answer.settle()
     if (!flight.signal.aborted) {
-      failure = options.words.unreachable
-      put({ id: createId(), voice: 'response', text: failure, state: 'failed' })
+      failure = t('chat.unreachable')
+      put({
+        id: createId(),
+        voice: 'response',
+        get text() {
+          return t('chat.unreachable')
+        },
+        state: 'failed',
+      })
     }
   } finally {
     outcome = getOutcome(flight.signal.aborted || isStopped, failure)
@@ -226,19 +228,18 @@ const readPreferredRow = (
 interface SettleTurnOptions {
   readonly answer: Answer
   readonly end: Result<acp.TaskDone, ConnectionError>
-  readonly words: ConversationStrings
 }
 
-const getStopSentence = (reason: acp.StopReason, words: ConversationStrings): string => {
+const getStopKey = (reason: acp.StopReason) => {
   switch (reason) {
     case acp.StopReason.MAX_TOKENS:
-      return words.maxTokens
+      return 'chat.maxTokens'
     case acp.StopReason.MAX_TURN_REQUESTS:
-      return words.maxTurnRequests
+      return 'chat.maxTurnRequests'
     case acp.StopReason.REFUSAL:
-      return words.refusal
+      return 'chat.refusal'
     default:
-      return ''
+      return undefined
   }
 }
 
@@ -259,7 +260,7 @@ function putFailure(
 }
 
 function settleTurn(options: SettleTurnOptions, put: (turn: Turn) => void, nextId: () => string) {
-  const { answer, end, words } = options
+  const { answer, end } = options
   if (!end.ok) {
     if (end.error.error === 'canceled') {
       answer.settle()
@@ -270,26 +271,41 @@ function settleTurn(options: SettleTurnOptions, put: (turn: Turn) => void, nextI
       put({
         id: nextId(),
         voice: 'response',
-        text: words.noAgentMessage,
+        get text() {
+          return t('composer.noAgentMessage')
+        },
         state: 'failed',
         offersSettings: true,
       })
-      return words.noAgentMessage
+      return t('composer.noAgentMessage')
     }
     putFailure(answer, end.error.message, put, nextId)
     return end.error.message
   }
 
   const reason = end.value.stopReason
-  const sentence = getStopSentence(reason, words)
+  const stopKey = getStopKey(reason)
   const hasContent = answer.hasContent()
   answer.settle()
-  if (sentence) {
-    put({ id: nextId(), voice: 'response', text: sentence, state: 'failed' })
-    return sentence
+  if (stopKey) {
+    put({
+      id: nextId(),
+      voice: 'response',
+      get text() {
+        return t(stopKey)
+      },
+      state: 'failed',
+    })
+    return t(stopKey)
   }
   if (!hasContent && reason !== acp.StopReason.CANCELED) {
-    put({ id: nextId(), voice: 'response', text: words.nothing })
+    put({
+      id: nextId(),
+      voice: 'response',
+      get text() {
+        return t('chat.noAnswer')
+      },
+    })
   }
   return ''
 }

@@ -2,8 +2,8 @@ import { computed, ref, shallowRef } from 'vue'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 import type { ChatSettingsApi } from '@/features/agent-chat'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
+import { t } from '@/shared/lib/t'
 import { findPolicy, getPolicyId } from '../lib/chatPeriods'
-import { WORDS } from '../words'
 
 /**
  * How long the phone keeps chats. A period that deletes chats waits in `preview` for `apply` or `cancel`; one that
@@ -37,7 +37,7 @@ export function useChatRetention(
       policy.value = saved.value
       return
     }
-    reportFailed(WORDS.settingNotSaved, saved.error.message)
+    reportFailed(t('settings.notSaved'), saved.error.message)
     // The core can store the period and then fail to delete the expired chats.
     const current = await api.getRetention()
     if (current.ok) policy.value = current.value
@@ -46,7 +46,7 @@ export function useChatRetention(
   async function load(): Promise<void> {
     const loaded = await api.getRetention()
     if (loaded.ok) policy.value = loaded.value
-    problem.value = loaded.ok ? '' : WORDS.settingNotLoaded(loaded.error.message)
+    problem.value = loaded.ok ? '' : t('settings.notLoaded', { reason: loaded.error.message })
   }
 
   async function choose(id: string): Promise<void> {
@@ -54,7 +54,7 @@ export function useChatRetention(
     if (!next || id === choice.value) return
     await run(async () => {
       const counted = await api.previewRetention(next)
-      if (!counted.ok) reportFailed(WORDS.settingNotSaved, WORDS.countIncomplete)
+      if (!counted.ok) reportFailed(t('settings.notSaved'), t('settings.chats.countIncomplete'))
       else if (counted.value.affectedCount > 0) preview.value = counted.value
       else await save(counted.value.token)
     })

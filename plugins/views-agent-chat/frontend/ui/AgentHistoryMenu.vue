@@ -3,7 +3,7 @@ import { Button, Dialog, Menu } from '@numen/ui'
 import { ArrowDownWideNarrow, Clock, MessageSquare, Pencil, Plus, Trash2 } from '@lucide/vue'
 import { useTemplateRef, watch } from 'vue'
 import type { useHistoryActions } from '../model/useHistoryActions'
-import { WORDS } from '../words'
+import { t } from '../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ actions: ReturnType<typeof useHistoryActions> }>()
@@ -29,7 +29,7 @@ watch(input, (field) => field?.select(), { flush: 'post' })
   <Menu
     v-if="menu.anchor.value"
     is-open
-    :name="selected?.title ?? WORDS.chats"
+    :name="selected?.title ?? t('history.chats')"
     :at="menu.anchor.value"
     :items="items"
     @choose="onChoose"
@@ -43,8 +43,8 @@ watch(input, (field) => field?.select(), { flush: 'post' })
     v-if="dialog"
     size="sm"
     is-form
-    :close-label="WORDS.close"
-    :label="dialog === 'rename' ? WORDS.rename : WORDS.deleteChat"
+    :close-label="t('history.close')"
+    :label="dialog === 'rename' ? t('history.rename') : t('history.deleteChat')"
     :tone="dialog === 'delete' ? 'danger' : 'default'"
     @cancel="onCancel"
     @submit="onConfirm"
@@ -54,24 +54,24 @@ watch(input, (field) => field?.select(), { flush: 'post' })
       ref="input"
       v-model="title"
       class="chat-title ring-numen rounded-node bg-field text-ink"
-      :aria-label="WORDS.rename"
+      :aria-label="t('history.rename')"
       :disabled="isSaving"
     />
     <template v-else>
       <p>{{ selected?.title }}</p>
-      <p>{{ WORDS.deleteQuestion }}</p>
+      <p>{{ t('history.deleteQuestion') }}</p>
     </template>
     <p v-if="error" role="alert">{{ error }}</p>
     <template #actions>
       <Button type="button" variant="ghost" :disabled="isSaving" @click="onCancel">
-        {{ WORDS.cancel }}
+        {{ t('history.cancel') }}
       </Button>
       <Button
         type="submit"
         :variant="dialog === 'delete' ? 'danger' : 'solid'"
         :disabled="isSaving || (dialog === 'rename' && !title.trim())"
       >
-        {{ dialog === 'delete' ? WORDS.deleteChat : WORDS.save }}
+        {{ dialog === 'delete' ? t('history.deleteChat') : t('history.save') }}
       </Button>
     </template>
   </Dialog>

@@ -6,7 +6,7 @@
 import { useTemplateRef, type ComponentPublicInstance } from 'vue'
 import { LoadingIndicator } from '@numen/ui'
 import { Reader } from '../reader'
-import { WORDS as words } from '../words'
+import { t } from '../lib/t'
 import type { ReaderTabState } from '@numen/plugin-sdk'
 import type { Documents } from '../types'
 import { useOpenDocument } from '../model/useOpenDocument'
@@ -71,7 +71,6 @@ function onSetPageHandle(reader: Element | ComponentPublicInstance | null) {
       :get-picture="activeState.document.view.getPageImageUrl"
       :get-highlights="activeState.document.highlights.getHighlightsOn"
       :get-other-highlights="activeState.document.highlights.getOtherHighlightsOn"
-      :words="words"
       :fit="preferences?.defaultZoom ?? 'page'"
       @go="onGoToPage"
       @measure="onWiden"
@@ -79,7 +78,7 @@ function onSetPageHandle(reader: Element | ComponentPublicInstance | null) {
       <template #silence>
         <LoadingIndicator
           v-if="activeState.document.state.isLoading.value"
-          :label="words.loading"
+          :label="t('document.loading')"
         />
         <p
           v-else-if="activeState.document.state.error.value"
@@ -87,7 +86,7 @@ function onSetPageHandle(reader: Element | ComponentPublicInstance | null) {
         >
           {{ activeState.document.state.error.value }}
         </p>
-        <p v-else class="fallback-panel fallback-message">{{ words.unavailable }}</p>
+        <p v-else class="fallback-panel fallback-message">{{ t('document.unavailable') }}</p>
       </template>
     </Reader>
   </div>

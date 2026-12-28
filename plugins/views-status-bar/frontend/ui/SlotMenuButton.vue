@@ -7,7 +7,7 @@
 import { computed, onBeforeUnmount, ref, useTemplateRef, type Component } from 'vue'
 import { ChevronUp } from '@lucide/vue'
 import { Menu, Tooltip, measureRect, useTooltip, type MenuTrigger } from '@numen/ui'
-import { WORDS } from '../lib/entries'
+import { t } from '../lib/t'
 import { BAR, useBarSlotMenu } from '../model/useBarSlotMenu'
 import type { SlotMenuButtonProps } from './SlotMenuButton.types'
 
@@ -27,7 +27,11 @@ const anchor = ref({ x: 0, y: 0 })
 const slotMenu = useBarSlotMenu({
   getListItems: () => props.listItems,
   getReportError: () => props.reportError,
-  words: WORDS,
+  words: {
+    get loadingText() {
+      return t('bar.loading')
+    },
+  },
 })
 const rows = computed(() => {
   const items = slotMenu.menu.value?.items ?? []

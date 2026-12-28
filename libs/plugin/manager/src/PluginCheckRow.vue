@@ -8,7 +8,7 @@ import { CircleCheck, CircleMinus, Info, OctagonAlert, TriangleAlert } from '@lu
 import type { PluginProvenance } from './plugins'
 import { getCheckName } from './quality'
 import type { PluginCheck, PluginCheckStatus } from './report'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -35,8 +35,8 @@ const STATUS_ICONS = {
       :size="16"
       :stroke-width="1.75"
       role="img"
-      :aria-label="words.checkStatus[props.check.status]"
-      :title="words.checkStatus[props.check.status]"
+      :aria-label="t(`checks.status.${props.check.status}`)"
+      :title="t(`checks.status.${props.check.status}`)"
     />
     <span class="plugin-check-row__label">
       <span class="plugin-check-row__name">{{ getCheckName(props.check.id) }}</span>
@@ -48,7 +48,7 @@ const STATUS_ICONS = {
         {{ line }}
       </span>
       <span v-if="props.provenance" class="plugin-check-row__note plugin-check-row__provenance">
-        {{ words.sourceCommit }}
+        {{ t('checks.sourceCommit') }}
         <code class="plugin-check-row__commit">{{ props.provenance.commit.slice(0, 7) }}</code>
         <a
           v-if="props.provenance.runUrl"
@@ -57,7 +57,7 @@ const STATUS_ICONS = {
           target="_blank"
           rel="noopener"
         >
-          {{ words.buildLog }}
+          {{ t('checks.buildLog') }}
         </a>
       </span>
     </span>

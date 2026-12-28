@@ -8,7 +8,7 @@
  */
 import { computed, onMounted, useTemplateRef } from 'vue'
 import { Button, Tooltip, useTooltip } from '@numen/ui'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 import { FormatIcon } from '../model/icons'
 import type { QueryFunction, QueryProblem } from '../lib/queryLanguage'
 import { useQueryEditor } from '../model/queryEditor'
@@ -63,14 +63,14 @@ function onPickProblem(problem: QueryProblem) {
 </script>
 
 <template>
-  <section :id="id" class="saved-search__query" :aria-label="words.editQuery">
+  <section :id="id" class="saved-search__query" :aria-label="t('query.edit')">
     <div class="saved-search__query-head">
-      <span class="saved-search__query-label" aria-hidden="true">{{ words.queryField }}</span>
+      <span class="saved-search__query-label" aria-hidden="true">{{ t('query.name') }}</span>
       <Button
         variant="ghost"
         size="icon-small"
         class="saved-search__query-format"
-        :aria-label="words.formatQuery"
+        :aria-label="t('query.format')"
         :aria-describedby="formatTip.describedBy.value"
         @mouseenter="formatTip.open"
         @mouseleave="formatTip.close"
@@ -82,7 +82,7 @@ function onPickProblem(problem: QueryProblem) {
       </Button>
       <Teleport to="body">
         <Tooltip v-if="formatTip.at.value" :id="formatTip.id" :at="formatTip.at.value">
-          {{ words.formatQueryHint }}
+          {{ t('query.formatHint') }}
         </Tooltip>
       </Teleport>
     </div>

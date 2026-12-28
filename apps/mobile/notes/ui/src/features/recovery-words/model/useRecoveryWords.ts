@@ -2,8 +2,8 @@ import { ref, shallowRef, type ShallowRef } from 'vue'
 import { formatRecoveryWords, type IdentityApi } from '@/entities/identity'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
+import { t } from '@/shared/lib/t'
 import { drawBelow } from '../api/random'
-import { WORDS } from '../words'
 import { useWordsCheck } from './useWordsCheck'
 
 /** A line under the recovery words: a confirmation, or a problem with the words typed. */
@@ -29,12 +29,12 @@ function createHandOff(
     async share(words: readonly string[]): Promise<void> {
       const shared = await api.share(formatRecoveryWords(words))
       notice.value = NO_NOTICE
-      if (!shared.ok) reportFailed(WORDS.notSaved, shared.error)
+      if (!shared.ok) reportFailed(t('recoveryWords.notSaved'), shared.error)
     },
     async copy(words: readonly string[]): Promise<void> {
       const copied = await api.copy(formatRecoveryWords(words))
-      notice.value = copied.ok ? { text: WORDS.copied, isProblem: false } : NO_NOTICE
-      if (!copied.ok) reportFailed(WORDS.notCopied, copied.error)
+      notice.value = copied.ok ? { text: t('recoveryWords.copied'), isProblem: false } : NO_NOTICE
+      if (!copied.ok) reportFailed(t('recoveryWords.notCopied'), copied.error)
     },
   }
 }
@@ -68,11 +68,11 @@ export function useRecoveryWords(
     notice.value = NO_NOTICE
     const started = hides
     const unlocked = await apis.words.checkScreenLock()
-    if (!unlocked.ok) return reportFailed(WORDS.notShown, unlocked.error)
+    if (!unlocked.ok) return reportFailed(t('recoveryWords.notShown'), unlocked.error)
     if (!unlocked.value) return
     const kept = await apis.identity.backup.getWords()
     if (started !== hides) return
-    if (!kept.ok) return reportFailed(WORDS.notShown, kept.error)
+    if (!kept.ok) return reportFailed(t('recoveryWords.notShown'), kept.error)
     purpose.value = next
     shown.value = kept.value
     step.value = 'words'
@@ -101,7 +101,7 @@ export function useRecoveryWords(
     if (isBusy.value) return false
     const answers = check.readRightAnswers(shown.value)
     if (answers === undefined) {
-      notice.value = { text: WORDS.wrongWords, isProblem: true }
+      notice.value = { text: t('recoveryWords.wrongWords'), isProblem: true }
       return false
     }
     isBusy.value = true
@@ -110,11 +110,11 @@ export function useRecoveryWords(
       isBusy.value = false
     })
     if (!confirmed.ok) {
-      reportFailed(WORDS.notChecked, confirmed.error)
+      reportFailed(t('recoveryWords.notChecked'), confirmed.error)
       return false
     }
     hide()
-    notice.value = { text: WORDS.checked, isProblem: false }
+    notice.value = { text: t('recoveryWords.checked'), isProblem: false }
     return true
   }
 

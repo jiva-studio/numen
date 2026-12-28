@@ -31,7 +31,7 @@ import {
   getTabElementId,
   isContributedTab,
 } from './tabs'
-import { PLUGIN_WORDS as words } from './words'
+import { t } from './t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<PluginDetailProps>()
@@ -60,7 +60,7 @@ defineSlots<{
 const isRevokedVersion = computed(() => isRevoked(props.plugin))
 const startItem = computed(() => getStartItem(props.health ?? []))
 const worstItem = computed(() => getWorstItem(props.health ?? []))
-const path = computed(() => [words.settings, props.plugin.name])
+const path = computed(() => [t('settings.title'), props.plugin.name])
 const hasConnections = computed(() => hasConnectionSettings(props.plugin.info))
 const contributionSections = computed(() =>
   listContributionSections(
@@ -128,29 +128,34 @@ function onRunAction(key: string): void {
   <SettingsPage class="plugin-detail" :path="path" @open="onOpen">
     <template #actions>
       <template v-if="isInstalled(props.plugin)">
-        <span class="plugin-detail__enabled">{{ words.pluginEnabled }}</span>
+        <span class="plugin-detail__enabled">{{ t('plugin.enabled') }}</span>
         <Switch
           :model-value="props.isEnabled && !isRevokedVersion"
           :is-disabled="isRevokedVersion"
           :is-busy="props.isPending ?? false"
-          :aria-label="words.pluginSwitch(props.plugin.name)"
+          :aria-label="t('plugin.switch', { name: props.plugin.name })"
           @update:model-value="onToggleEnabled"
         />
       </template>
       <Button v-else-if="props.canInstall && !isRevokedVersion" size="small" @click="onInstall">
-        {{ words.pluginInstall }}
+        {{ t('plugin.install') }}
       </Button>
     </template>
     <PluginHeader :plugin="props.plugin" />
 
     <p v-if="isRevokedVersion" role="alert" class="plugin-detail__revoked">
-      {{ words.pluginRevoked(props.plugin.version, props.plugin.revocationReason ?? '') }}
+      {{
+        t('plugin.revoked', {
+          version: props.plugin.version,
+          reason: props.plugin.revocationReason ?? '',
+        })
+      }}
     </p>
 
     <PluginNotice
       v-if="startItem"
       :item="startItem"
-      :action-label="words.pluginRetry"
+      :action-label="t('plugin.retry')"
       @run-action="onRetry"
     />
     <PluginNotice
@@ -160,7 +165,7 @@ function onRunAction(key: string): void {
       @run-action="onRunAction(worstItem.key)"
     />
 
-    <PluginTabs v-model="activeTab" :tabs="tabs" :label="words.pluginSections" :id-base="idBase" />
+    <PluginTabs v-model="activeTab" :tabs="tabs" :label="t('plugin.sections')" :id-base="idBase" />
 
     <div
       :id="getPanelElementId(idBase, activeTab)"
@@ -186,7 +191,7 @@ function onRunAction(key: string): void {
         :is-apple="props.isApple ?? false"
       />
       <p v-else-if="activeTab === 'contributions'" class="plugin-detail__nothing">
-        {{ words.noContributions }}
+        {{ t('plugin.noContributions') }}
       </p>
 
       <PluginQuality

@@ -11,11 +11,12 @@ import type { StopReason } from '../../lib/stop'
 import { getDeckName } from '../../lib/review'
 import type { DeckCardsDue, PresetCardsDue, VaultCardsDue } from '../lib/vault/types'
 
-import { readDeckPreset, PRESET_UNREADABLE_MESSAGE } from '../api/presets'
+import { readDeckPreset } from '../api/presets'
 import type { DeckPreset, DeckPresetResult, PresetsClient } from '../api/presets'
 import { CLOSES_NOTHING } from '../lib/types'
 import type { Budget, Preset, Settings } from '../lib/types'
-import { getStoppedWords } from '../lib/words'
+import { getStoppedWords } from '../lib/formatPreset'
+import { t } from '../../lib/t'
 
 export interface VaultPresetsDeps {
   presets: PresetsClient
@@ -135,7 +136,7 @@ const countDecksIntoPresets = (reads: readonly DeckRead[]): Map<string, PresetTa
 
 const createTally = (preset: DeckPreset['settings']): PresetTally => ({
   path: preset.path,
-  name: preset.name || 'Defaults',
+  name: preset.name,
   settings: preset.settings,
   stopsOn: preset.stopsOn,
   decks: [],
@@ -156,13 +157,17 @@ const getPresetFromDecks = (
   }
   return {
     path: one.path,
-    name: one.name,
+    get name() {
+      return one.name || t('preset.defaults')
+    },
     settings: one.settings,
     decks: one.decks,
     ...getDayPending(one, day),
     ...getDayReviewed(day),
     budget: { new: budget.new, reviews: budget.reviews, minutes: budget.minutes },
-    paused: getStoppedWords(one.stopsOn, one.settings, today),
+    get paused() {
+      return getStoppedWords(one.stopsOn, one.settings, today)
+    },
     wrong: [...one.problems].join('; '),
   }
 }
@@ -200,7 +205,9 @@ const getPresetFromCount = (one: PresetCardsDue, why: string, today: string): Pr
   reviewedReviews: one.reviewedReviews,
   took: one.took,
   // The count answered for this preset, so its verdict is the count's.
-  paused: getStoppedWords(one.stopsOn, null, today),
+  get paused() {
+    return getStoppedWords(one.stopsOn, null, today)
+  },
   wrong: one.decks > 0 ? why : '',
 })
 
@@ -209,5 +216,5 @@ const getCommonError = (results: readonly DeckPresetResult[]): string => {
   for (const one of results) if (!one.ok) errors.add(one.error)
   const [first, second] = errors
   if (first === undefined) return ''
-  return second === undefined ? first : PRESET_UNREADABLE_MESSAGE
+  return second === undefined ? first : t('decks.presetUnreadable')
 }

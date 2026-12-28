@@ -3,16 +3,7 @@
  * come from, and the three modes of a color pair. The groups are shaped as the palette draws them.
  */
 import { MODES, type Mode, type Theme } from '@numen/workbench'
-
-export interface AppearanceChoiceWords {
-  readonly apply: string
-  readonly shipping: string
-  readonly owned: string
-  readonly half: string
-  readonly current: string
-  readonly pinned: string
-  readonly modes: Readonly<Record<Mode, string>>
-}
+import { t } from '@/shared/lib/t'
 
 /** One choice, as a palette item. */
 interface AppearanceChoice {
@@ -46,13 +37,13 @@ export type AppearancePick =
 const THEME_PREFIX = 'theme:'
 const MODE_PREFIX = 'mode:'
 
-function getThemeGroups(state: AppearanceChoiceState, words: AppearanceChoiceWords) {
+function getThemeGroups(state: AppearanceChoiceState) {
   const { themes, applied, getPluginName } = state
   const getThemeItem = (one: Theme): AppearanceChoice => ({
     id: THEME_PREFIX + one.name,
     title: one.title,
-    ...(one.name === applied ? { detail: words.current } : {}),
-    actions: [{ id: 'apply', text: words.apply }],
+    ...(one.name === applied ? { detail: t('appearance.current') } : {}),
+    actions: [{ id: 'apply', text: t('appearance.apply') }],
   })
   const pluginIds = [
     ...new Set(themes.filter((one) => one.pluginId !== '').map((one) => one.pluginId)),
@@ -60,7 +51,7 @@ function getThemeGroups(state: AppearanceChoiceState, words: AppearanceChoiceWor
   return [
     {
       id: 'shipping',
-      title: words.shipping,
+      title: t('appearance.builtIn'),
       items: themes.filter((one) => one.origin === 'preset').map(getThemeItem),
     },
     ...pluginIds.map((pluginId) => ({
@@ -70,26 +61,23 @@ function getThemeGroups(state: AppearanceChoiceState, words: AppearanceChoiceWor
     })),
     {
       id: 'owned',
-      title: words.owned,
+      title: t('appearance.custom'),
       items: themes.filter((one) => one.origin === 'mine').map(getThemeItem),
     },
   ]
 }
 
-function getModeGroup(
-  state: AppearanceChoiceState,
-  words: AppearanceChoiceWords,
-): AppearanceChoiceGroup {
+function getModeGroup(state: AppearanceChoiceState): AppearanceChoiceGroup {
   const isPinned = state.themes.find((one) => one.name === state.applied)?.isPinned ?? false
   return {
     id: 'half',
-    title: words.half,
+    title: t('appearance.mode'),
     items: MODES.map((word) => ({
       id: MODE_PREFIX + word,
-      title: words.modes[word],
-      ...(isPinned ? { detail: words.pinned, isDisabled: true } : {}),
-      ...(!isPinned && word === state.mode ? { detail: words.current } : {}),
-      actions: [{ id: 'apply', text: words.apply }],
+      title: t(`appearance.modes.${word}`),
+      ...(isPinned ? { detail: t('appearance.pinned'), isDisabled: true } : {}),
+      ...(!isPinned && word === state.mode ? { detail: t('appearance.currentMode') } : {}),
+      actions: [{ id: 'apply', text: t('appearance.apply') }],
     })),
   }
 }
@@ -101,11 +89,10 @@ function getModeGroup(
  */
 export function getAppearanceGroups(
   state: AppearanceChoiceState,
-  words: AppearanceChoiceWords,
   typed: string,
 ): readonly AppearanceChoiceGroup[] {
   const needle = typed.trim().toLowerCase()
-  return [...getThemeGroups(state, words), getModeGroup(state, words)].map((group) => ({
+  return [...getThemeGroups(state), getModeGroup(state)].map((group) => ({
     ...group,
     items: group.items.filter((one) => one.title.toLowerCase().includes(needle)),
   }))

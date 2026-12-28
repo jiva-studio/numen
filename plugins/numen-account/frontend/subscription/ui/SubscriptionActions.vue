@@ -4,7 +4,7 @@
  */
 import { Button } from '@numen/ui'
 import { getOfferName, type PlanOffer } from '../lib/subscriptionView'
-import { WORDS as words } from '../../words'
+import { t } from '../../lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{
@@ -49,20 +49,20 @@ function onLinkKey(): void {
 
 <template>
   <div v-if="canUpdatePayment" class="subscription__actions">
-    <Button type="button" @click="onManage">{{ words.updatePaymentMethod }}</Button>
+    <Button type="button" @click="onManage">{{ t('payment.updateMethod') }}</Button>
   </div>
   <div v-if="canRenew" class="subscription__actions">
-    <Button type="button" @click="onSubscribeAgain">{{ words.renew }}</Button>
+    <Button type="button" @click="onSubscribeAgain">{{ t('renewal.renew') }}</Button>
   </div>
   <div v-if="isEnded" class="subscription__actions">
     <Button v-if="renewOffer !== undefined" type="button" @click="onBuy(renewOffer)">
-      {{ words.renewPlan(getOfferName(renewOffer)) }}
+      {{ t('renewal.renewPlan', { name: getOfferName(renewOffer) }) }}
     </Button>
     <button v-if="hasBuyOffers" type="button" class="subscription__link" @click="onChooseAnother">
-      {{ words.chooseAnotherPlan }}
+      {{ t('plans.chooseAnother') }}
     </button>
     <button v-if="canLinkKey" type="button" class="subscription__link" @click="onLinkKey">
-      {{ words.haveKey }}
+      {{ t('key.have') }}
     </button>
   </div>
 </template>

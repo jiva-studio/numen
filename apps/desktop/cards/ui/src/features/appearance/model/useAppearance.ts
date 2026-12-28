@@ -8,9 +8,9 @@ import { runInBackground } from '@numen/ui'
 import { createAppearanceOutput, type NoticeQueue } from '@numen/workbench'
 import type { PluginLister } from '@/entities/plugin'
 import { formatError } from '@/shared/api/errors'
+import { t } from '@/shared/lib/t'
 import { WINDOW_SOURCE } from '@/shared/lib/window'
 import { createWindowAppearance, type ThemeClient } from '../api/theme'
-import { WORDS } from '../words'
 import { useAppearancePalette } from './useAppearancePalette'
 
 /** The calls the appearance reads the themes and the names of the plugins through. */
@@ -26,7 +26,14 @@ export function useAppearance(api: AppearanceApi, notices: NoticeQueue) {
   const appearance = createWindowAppearance({
     core: themes,
     output: createAppearanceOutput(),
-    words: WORDS,
+    words: {
+      get unlisted() {
+        return t('appearance.unlisted')
+      },
+      get themeUnreadable() {
+        return t('appearance.unreadable')
+      },
+    },
     write: showError,
   })
   watch(appearance.state.lost, (text) => {
@@ -44,7 +51,6 @@ export function useAppearance(api: AppearanceApi, notices: NoticeQueue) {
 
   const palette = useAppearancePalette({
     appearance,
-    words: WORDS,
     getPluginName: (pluginId) =>
       getManifestText(pluginId, MANIFEST_NAME_KEY, pluginNames.value.get(pluginId) ?? pluginId),
     writeChoice: (theme, mode) =>

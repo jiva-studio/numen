@@ -1,5 +1,5 @@
 import type { OfferedPlan } from '@/features/store-purchase'
-import { WORDS } from '../words'
+import { t } from '@/shared/lib/t'
 
 const MONTHS_IN_YEAR = 12
 
@@ -17,5 +17,5 @@ export function getSavingText(plans: readonly OfferedPlan[]): string {
     return Math.round((1 - year.priceMicros / (MONTHS_IN_YEAR * month.priceMicros)) * 100)
   })
   const saving = Math.min(...shares)
-  return sizes.length > 0 && saving > 0 ? WORDS.saveShare(saving) : ''
+  return sizes.length > 0 && saving > 0 ? t('settings.subscription.saveShare', { percent: saving }) : ''
 }

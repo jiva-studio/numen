@@ -1,24 +1,24 @@
 import { ref, type Ref } from 'vue'
-import { WORDS } from '../../words'
 import type { DueFilter, Filter, Task, TaskReader } from '../../types'
 import type { ShownGroups } from './chip'
 
 /** How many tasks of a group the popover shows. */
 const GROUP_LIMIT = 20
 
+type GroupKey = Extract<DueFilter, 'overdue' | 'today' | 'nextSevenDays' | 'none'>
+
 /** One list of the popover: the tasks of a due filter and how many there are in all. */
 export interface TaskGroup {
-  readonly key: DueFilter
-  readonly label: string
+  readonly key: GroupKey
   readonly tasks: readonly Task[]
   readonly total: number
 }
 
-const GROUPS: readonly { key: DueFilter; label: string; setting: keyof ShownGroups }[] = [
-  { key: 'overdue', label: WORDS.groupOverdue, setting: 'overdue' },
-  { key: 'today', label: WORDS.groupToday, setting: 'today' },
-  { key: 'nextSevenDays', label: WORDS.groupNextSevenDays, setting: 'nextSevenDays' },
-  { key: 'none', label: WORDS.groupNoDate, setting: 'noDate' },
+const GROUPS: readonly { key: GroupKey; setting: keyof ShownGroups }[] = [
+  { key: 'overdue', setting: 'overdue' },
+  { key: 'today', setting: 'today' },
+  { key: 'nextSevenDays', setting: 'nextSevenDays' },
+  { key: 'none', setting: 'noDate' },
 ]
 
 const openTasksDue = (due: DueFilter): Filter => ({
@@ -61,14 +61,12 @@ export function useTaskGroups(
     const today = getToday()
     const shown = getShown()
     const read = await Promise.all(
-      GROUPS.filter(({ setting }) => shown[setting]).map(
-        async ({ key, label }): Promise<TaskGroup> => {
-          const result = await api.listTasks(today, openTasksDue(key), GROUP_LIMIT)
-          return result.ok
-            ? { key, label, tasks: result.value.tasks, total: result.value.total }
-            : { key, label, tasks: [], total: 0 }
-        },
-      ),
+      GROUPS.filter(({ setting }) => shown[setting]).map(async ({ key }): Promise<TaskGroup> => {
+        const result = await api.listTasks(today, openTasksDue(key), GROUP_LIMIT)
+        return result.ok
+          ? { key, tasks: result.value.tasks, total: result.value.total }
+          : { key, tasks: [], total: 0 }
+      }),
     )
     if (asked === latest) groups.value = read.filter((group) => group.total > 0)
   }
