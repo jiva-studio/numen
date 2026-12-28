@@ -10,7 +10,7 @@ export type RecordAction = 'start' | 'pause' | 'resume' | 'stop' | 'reset'
 
 export function useMediaRecording(getTab: () => RecorderTab | undefined) {
   const status = ref<RecordingStatus>('idle')
-  const getErrorMessage = shallowRef(() => '')
+  const getErrorMessage = shallowRef<() => string>(() => '')
   const isRecording = computed(() => status.value === 'recording')
   const control = createRecordingControl()
   const saver = createRecordingSaver()

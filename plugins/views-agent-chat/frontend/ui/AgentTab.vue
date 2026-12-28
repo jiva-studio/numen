@@ -159,9 +159,9 @@ function onOpenChoices() {
         >
           {{ t('composer.openSettings') }}
         </button>
-        <template v-else>{{
-          turn.voice === 'prompt' ? t('chat.notSent') : t('chat.stopped')
-        }}</template>
+        <template v-else>
+          {{ turn.voice === 'prompt' ? t('chat.notSent') : t('chat.stopped') }}
+        </template>
       </template>
     </Agent>
     <AgentHistoryMenu v-if="history" :actions="actions" />
