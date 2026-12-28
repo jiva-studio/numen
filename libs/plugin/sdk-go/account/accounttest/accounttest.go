@@ -4,15 +4,12 @@
 package accounttest
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"net/http/httptest"
 	"net/url"
-	"slices"
 	"sync"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 
@@ -33,28 +30,10 @@ type Fake struct {
 	pluginID string
 
 	mu                sync.Mutex
-	record            *fakeIdentity
-	revoke            *fakeRevoke
+	state             *identity.State
 	failure           error
 	isKeyStoreFailing bool
-	signed            int
 	created           int
-	pending           *pendingRestore
-	clock             interface{ Now() time.Time }
-}
-
-// SetClock makes the host read the time of the clock when it signs a revoke, instead of the machine clock.
-func (f *Fake) SetClock(source interface{ Now() time.Time }) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.clock = source
-}
-
-func (f *Fake) now() time.Time {
-	if f.clock != nil {
-		return f.clock.Now()
-	}
-	return clock.System{}.Now()
 }
 
 // NewFake starts a host with an identity, serving a plugin of the id, and stops it when the test ends.
@@ -82,62 +61,30 @@ func (f *Fake) BuildVars(token string) map[string]string {
 func (f *Fake) RemoveIdentity() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.record = nil
+	f.state = nil
 }
 
 // CreateIdentity gives the host a new identity, on a new account.
 func (f *Fake) CreateIdentity() {
 	f.t.Helper()
-	record := newRecord(f.t)
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.record = &record
-	f.revoke = nil
+	f.setState(newState(f.t))
 }
 
-// StartRestore makes the host restore the identity of the recovery words, as the window of a host does: the identity of the words
-// is written at once, on a new chain, in place of one the host had, and waits to be joined to a chain of its root by a call of
-// CompleteRestore. The restored identity signs and seals at once. It fails the test for words that are not valid.
-func (f *Fake) StartRestore(words []string) {
+// SetIdentity gives the host the identity of a device: its record and the chain it belongs to. It fails the test for a record that is
+// not of the chain.
+func (f *Fake) SetIdentity(record identity.Record, chain identity.Chain) {
 	f.t.Helper()
-	f.startRestore(newPendingRestore(f.t, words))
-}
-
-// StartRestoreAsCore is StartRestore for a host that joins the restore as the core does: the recovery key starts a new epoch of keys
-// for every device of the chain.
-func (f *Fake) StartRestoreAsCore(words []string) {
-	f.t.Helper()
-	restore := newPendingRestore(f.t, words)
-	restore.rotates = true
-	f.startRestore(restore)
-}
-
-func (f *Fake) startRestore(restore *pendingRestore) {
-	f.t.Helper()
-	restored, err := buildRestoredIdentity(restore, f.now())
+	state, err := identity.NewState(record, chain)
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.record = &restored
-	f.pending = restore
+	f.setState(state)
 }
 
-// GetAccountKeys returns the account keys the host holds now, with the history of the earlier epochs. A test keeps them to check what a
-// device that was revoked later could still open.
-func (f *Fake) GetAccountKeys() (identity.AccountKeys, error) {
-	keys, code, err := f.readAccountKeys()
-	if err != nil {
-		return identity.AccountKeys{}, err
-	}
-	if code == v1.ErrorCode_ERROR_CODE_NO_IDENTITY {
-		return identity.AccountKeys{}, account.ErrNoIdentity
-	}
-	if code == v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED {
-		return identity.AccountKeys{}, account.ErrKeyStore
-	}
-	return keys, nil
+func (f *Fake) setState(state identity.State) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.state = &state
 }
 
 // Fail makes every call fail with err, which is not account.ErrNoIdentity. A nil err ends the failure.
@@ -155,31 +102,6 @@ func (f *Fake) FailKeyStore(isFailing bool) {
 	f.isKeyStoreFailing = isFailing
 }
 
-// SignCount is the number of signatures made.
-func (f *Fake) SignCount() int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.signed
-}
-
-// SignForPlugin signs the message with the key of the device under another plugin id, as the host signs for that plugin,
-// so a test signs in as a plugin it does not run, such as Numen Account. It fails with account.ErrNoIdentity where the
-// host has no identity.
-func (f *Fake) SignForPlugin(pluginID string, message []byte) ([]byte, error) {
-	record, code, err := f.read()
-	if err != nil {
-		return nil, err
-	}
-	if code == v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED {
-		return nil, account.ErrKeyStore
-	}
-	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-		return nil, account.ErrNoIdentity
-	}
-	signature := record.Device.SignForPlugin(pluginID, message)
-	return signature[:], nil
-}
-
 // CreateCount is the number of identities GetOrCreateIdentity made.
 func (f *Fake) CreateCount() int {
 	f.mu.Lock()
@@ -191,10 +113,10 @@ func (f *Fake) CreateCount() int {
 func (f *Fake) Public() account.PublicIdentity {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.record == nil {
+	if f.state == nil {
 		return account.PublicIdentity{}
 	}
-	return toPublicIdentity(*f.record)
+	return toPublicIdentity(*f.state)
 }
 
 // service serves the account service from the identity of the fake.
@@ -206,29 +128,26 @@ type service struct {
 
 func (s *service) SignAsDevice(_ context.Context, req *connect.Request[v1.SignAsDeviceRequest]) (*connect.Response[v1.SignAsDeviceResponse], error) {
 	f := s.fake
-	record, code, err := f.read()
+	state, code, err := f.read()
 	if err != nil {
 		return nil, err
 	}
 	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		return connect.NewResponse(&v1.SignAsDeviceResponse{Error: code}), nil
 	}
-	signature := record.Device.SignForPlugin(f.pluginID, req.Msg.GetMessage())
-	f.mu.Lock()
-	f.signed++
-	f.mu.Unlock()
+	signature := state.Record.Device.SignForPlugin(f.pluginID, req.Msg.GetMessage())
 	return connect.NewResponse(&v1.SignAsDeviceResponse{Signature: signature[:]}), nil
 }
 
 func (s *service) GetPublicIdentity(_ context.Context, _ *connect.Request[v1.GetPublicIdentityRequest]) (*connect.Response[v1.GetPublicIdentityResponse], error) {
-	record, code, err := s.fake.read()
+	state, code, err := s.fake.read()
 	if err != nil {
 		return nil, err
 	}
 	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		return connect.NewResponse(&v1.GetPublicIdentityResponse{Error: code}), nil
 	}
-	public := toPublicIdentity(record)
+	public := toPublicIdentity(state)
 	return connect.NewResponse(&v1.GetPublicIdentityResponse{
 		AccountFingerprint: public.AccountFingerprint, DeviceFingerprint: public.DeviceFingerprint,
 		DeviceSignKey: public.DeviceSignKey, Chain: public.Chain,
@@ -239,14 +158,14 @@ func (s *service) GetPublicIdentity(_ context.Context, _ *connect.Request[v1.Get
 func (s *service) GetOrCreateIdentity(
 	_ context.Context, _ *connect.Request[v1.HostAccountServiceGetOrCreateIdentityRequest],
 ) (*connect.Response[v1.HostAccountServiceGetOrCreateIdentityResponse], error) {
-	record, code, err := s.fake.readOrCreate()
+	state, code, err := s.fake.readOrCreate()
 	if err != nil {
 		return nil, err
 	}
 	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		return connect.NewResponse(&v1.HostAccountServiceGetOrCreateIdentityResponse{Error: code}), nil
 	}
-	public := toPublicIdentity(record)
+	public := toPublicIdentity(state)
 	return connect.NewResponse(&v1.HostAccountServiceGetOrCreateIdentityResponse{
 		AccountFingerprint: public.AccountFingerprint, DeviceFingerprint: public.DeviceFingerprint,
 		DeviceSignKey: public.DeviceSignKey, Chain: public.Chain,
@@ -254,52 +173,81 @@ func (s *service) GetOrCreateIdentity(
 	}), nil
 }
 
-func (f *Fake) readOrCreate() (fakeIdentity, v1.ErrorCode, error) {
-	f.t.Helper()
-	record, code, err := f.read()
-	if err != nil || code != v1.ErrorCode_ERROR_CODE_NO_IDENTITY {
-		return record, code, err
-	}
-	created := newRecord(f.t)
+func (s *service) AdoptChain(_ context.Context, req *connect.Request[v1.AdoptChainRequest]) (*connect.Response[v1.AdoptChainResponse], error) {
+	f := s.fake
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.record == nil {
-		f.record = &created
-		f.created++
+	if f.state == nil {
+		return connect.NewResponse(&v1.AdoptChainResponse{Error: v1.ErrorCode_ERROR_CODE_NO_IDENTITY}), nil
 	}
-	return *f.record, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, nil
+	adopted, ok := adoptChain(*f.state, req.Msg.GetChain())
+	if !ok {
+		return connect.NewResponse(&v1.AdoptChainResponse{Error: v1.ErrorCode_ERROR_CODE_INVALID_CHAIN}), nil
+	}
+	f.state = &adopted
+	return connect.NewResponse(&v1.AdoptChainResponse{}), nil
 }
 
-func (f *Fake) read() (fakeIdentity, v1.ErrorCode, error) {
+func adoptChain(state identity.State, chainBytes []byte) (identity.State, bool) {
+	chain, err := identity.ParseChain(chainBytes)
+	if err != nil {
+		return identity.State{}, false
+	}
+	adopted, err := state.Adopt(chain)
+	return adopted, err == nil
+}
+
+// GetChainPublish answers that no chain waits to be published.
+func (s *service) GetChainPublish(context.Context, *connect.Request[v1.GetChainPublishRequest]) (*connect.Response[v1.GetChainPublishResponse], error) {
+	return connect.NewResponse(&v1.GetChainPublishResponse{}), nil
+}
+
+func (f *Fake) readOrCreate() (identity.State, v1.ErrorCode, error) {
+	f.t.Helper()
+	state, code, err := f.read()
+	if err != nil || code != v1.ErrorCode_ERROR_CODE_NO_IDENTITY {
+		return state, code, err
+	}
+	created := newState(f.t)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.state == nil {
+		f.state = &created
+		f.created++
+	}
+	return *f.state, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, nil
+}
+
+func (f *Fake) read() (identity.State, v1.ErrorCode, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.failure != nil {
-		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.NewError(connect.CodeInternal, f.failure)
+		return identity.State{}, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, connect.NewError(connect.CodeInternal, f.failure)
 	}
 	if f.isKeyStoreFailing {
-		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED, nil
+		return identity.State{}, v1.ErrorCode_ERROR_CODE_KEY_STORE_FAILED, nil
 	}
-	if f.record == nil {
-		return fakeIdentity{}, v1.ErrorCode_ERROR_CODE_NO_IDENTITY, nil
+	if f.state == nil {
+		return identity.State{}, v1.ErrorCode_ERROR_CODE_NO_IDENTITY, nil
 	}
-	return *f.record, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, nil
+	return *f.state, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, nil
 }
 
-func toPublicIdentity(record fakeIdentity) account.PublicIdentity {
-	device := record.Device.Public()
+func toPublicIdentity(state identity.State) account.PublicIdentity {
+	device := state.Record.Device.Public()
 	return account.PublicIdentity{
-		AccountFingerprint: record.Chain.Root().Fingerprint().String(),
+		AccountFingerprint: state.Chain.Root().Fingerprint().String(),
 		DeviceFingerprint:  device.Fingerprint().String(),
 		DeviceSignKey:      device.Sign,
-		Chain:              record.Chain.Bytes(),
-		KeyEpoch:           record.Chain.GetKeyHistory().Epoch(),
-		ChainLength:        checkedint.ClampUint32(record.Chain.Len()),
-		IsRevoked:          isRevoked(record),
+		Chain:              state.Chain.Bytes(),
+		KeyEpoch:           state.KeyEpoch(),
+		ChainLength:        checkedint.ClampUint32(state.Chain.Len()),
+		IsRevoked:          state.Status == identity.StatusRevoked,
 		IsBackedUp:         true,
 	}
 }
 
-func newRecord(t *testing.T) fakeIdentity {
+func newState(t *testing.T) identity.State {
 	t.Helper()
 	words, err := identity.NewRecoveryWords(rand.Reader)
 	if err != nil {
@@ -322,12 +270,7 @@ func newRecord(t *testing.T) fakeIdentity {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return joinChain(t, chain, root, keys, device, now)
-}
-
-func joinChain(t *testing.T, chain identity.Chain, root identity.RecoveryKey, keys identity.AccountKeys, device identity.DeviceKey, now time.Time) fakeIdentity {
-	t.Helper()
-	chain, err := chain.AppendDevice(root, device.Public(), "Test device", now)
+	chain, err = chain.AppendDevice(root, device.Public(), "Test device", now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,19 +278,9 @@ func joinChain(t *testing.T, chain identity.Chain, root identity.RecoveryKey, ke
 	if err != nil {
 		t.Fatal(err)
 	}
-	return fakeIdentity{Record: identity.Record{Device: device, Wrapped: wrapped}, Chain: chain, root: root, keys: keys}
-}
-
-// fakeIdentity is the identity of the fake: the record, the chain and the keys that make a revoke possible.
-type fakeIdentity struct {
-	identity.Record
-	Chain identity.Chain
-	root  identity.RecoveryKey
-	keys  identity.AccountKeys
-}
-
-func isRevoked(record fakeIdentity) bool {
-	return slices.ContainsFunc(record.Chain.GetRoster().ListRevoked(), func(device identity.Device) bool {
-		return bytes.Equal(device.Public.Sign, record.Device.SignerKey())
-	})
+	state, err := identity.NewState(identity.Record{Device: device, Wrapped: wrapped}, chain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return state
 }

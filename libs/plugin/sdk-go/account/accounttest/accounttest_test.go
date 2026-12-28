@@ -1,12 +1,10 @@
 package accounttest_test
 
 import (
-	"crypto/rand"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account/accounttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
-	"github.com/jiva-studio/numen/libs/shared/identity"
 )
 
 func TestTwoFakesHoldTwoIdentities(t *testing.T) {
@@ -18,22 +16,6 @@ func TestTwoFakesHoldTwoIdentities(t *testing.T) {
 	}
 }
 
-func TestTheFakeSignsForAnotherPluginWithTheKeyOfItsRecord(t *testing.T) {
-	fake := accounttest.NewFake(t, "md.numen.a")
-
-	signature, err := fake.SignForPlugin("md.numen.b", []byte("m"))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if !identity.VerifyForPlugin(fake.Public().DeviceSignKey, "md.numen.b", []byte("m"), [64]byte(signature)) {
-		t.Error("the signature is not the one of the key of the record for the other plugin")
-	}
-	if identity.VerifyForPlugin(fake.Public().DeviceSignKey, "md.numen.a", []byte("m"), [64]byte(signature)) {
-		t.Error("the signature verifies for the plugin the fake was made for")
-	}
-}
-
 func TestTheFakeIsAHostAPluginReachesByTheEnvironment(t *testing.T) {
 	fake := accounttest.NewFake(t, "md.numen.a")
 
@@ -41,28 +23,5 @@ func TestTheFakeIsAHostAPluginReachesByTheEnvironment(t *testing.T) {
 
 	if vars[hostcall.PluginTokenEnv] != "token" || vars[hostcall.HostPortEnv] == "" {
 		t.Errorf("vars = %v", vars)
-	}
-}
-
-func TestTheFakeSignsAsTheRecoveryKeyOfThePendingRestoreForAnotherPlugin(t *testing.T) {
-	fake := accounttest.NewFake(t, "md.numen.a")
-	fake.RemoveIdentity()
-	words, err := identity.NewRecoveryWords(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	root, err := words.DeriveRecoveryKey()
-	if err != nil {
-		t.Fatal(err)
-	}
-	fake.StartRestore(words.List())
-
-	signature, err := fake.SignRecoveryForPlugin("md.numen.b", []byte("m"))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if !identity.VerifyForRecovery(root.SignerKey(), "md.numen.b", []byte("m"), [64]byte(signature)) {
-		t.Error("the signature is not the one of the recovery key for the other plugin")
 	}
 }

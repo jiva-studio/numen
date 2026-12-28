@@ -80,6 +80,11 @@ func (d *Device) AddDevice(t *testing.T) *Device {
 	return &Device{recovery: d.recovery, state: state}
 }
 
+// GetIdentity returns what this device holds now: its record and its chain.
+func (d *Device) GetIdentity() (identity.Record, identity.Chain) {
+	return d.state.Record, d.state.Chain
+}
+
 // RevokeDevice returns the chain that revokes the other device of the account with the boundaries of its logs. This device holds its own chain until AdoptChain.
 func (d *Device) RevokeDevice(t *testing.T, other *Device, boundaries ...identity.LogPosition) identity.Chain {
 	t.Helper()

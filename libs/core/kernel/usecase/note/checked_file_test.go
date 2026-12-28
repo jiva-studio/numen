@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
@@ -125,6 +126,53 @@ func TestMoveCheckedFile_RequiresExistingAlias(t *testing.T) {
 	}
 	if got := c.read(t, from); got != content {
 		t.Errorf("file = %q, want the original bytes %q", got, content)
+	}
+}
+
+func TestMoveCheckedFile_RefusesASeparateFileAtTheDestination(t *testing.T) {
+	t.Parallel()
+	const from, to = "Report.md", "report.md"
+	c := openChangeFixture(t, map[string]string{from: "source", to: "destination"})
+	source, err := os.Stat(filepath.Join(c.vault.Path, from))
+	if err != nil {
+		t.Fatal(err)
+	}
+	target, err := os.Stat(filepath.Join(c.vault.Path, to))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if os.SameFile(source, target) {
+		t.Skip("the vault filesystem aliases the two spellings")
+	}
+	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Chunks().Sources(), nil), vaultreader.Readers{})
+	baseline := domain.FileStat{Path: to, Hash: domain.HashContent([]byte("destination"))}
+
+	if count, err := move.Execute(t.Context(), c.vault, from, to, &baseline); !errors.Is(err, vault.ErrAlreadyExists) || count != 0 {
+		t.Errorf("move returned count %d and error %v, want no move and ErrAlreadyExists", count, err)
+	}
+	if got := c.read(t, from); got != "source" {
+		t.Errorf("source = %q, want its own content", got)
+	}
+	if got := c.read(t, to); got != "destination" {
+		t.Errorf("destination = %q, want its own content", got)
+	}
+}
+
+func TestMoveCheckedFile_MovesAFileThatMatchesTheBaseline(t *testing.T) {
+	t.Parallel()
+	const from, to = "Maps/Delta.pdf", "Archive/Delta.pdf"
+	c := openChangeFixture(t, map[string]string{from: "map"})
+	move := note.NewMoveChecked(note.NewMoveFile(c.move(), c.db.Chunks().Sources(), nil), vaultreader.Readers{})
+	baseline := domain.FileStat{Path: from, Hash: domain.HashContent([]byte("map"))}
+
+	if count, err := move.Execute(t.Context(), c.vault, from, to, &baseline); err != nil || count != 1 {
+		t.Fatalf("move returned count %d and error %v, want one file moved", count, err)
+	}
+	if got := c.read(t, to); got != "map" {
+		t.Errorf("moved file = %q, want map", got)
+	}
+	if _, err := os.Stat(filepath.Join(c.vault.Path, from)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("stat of the old path = %v, want no file", err)
 	}
 }
 

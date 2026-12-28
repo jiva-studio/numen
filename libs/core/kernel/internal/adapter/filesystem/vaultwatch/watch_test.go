@@ -272,7 +272,9 @@ func TestASaveThroughATemporaryFileReportsTheNoteOnce(t *testing.T) {
 // made after it started is part of that tree.
 func TestANewNoteInANewFolderIsReported(t *testing.T) {
 	root := vaulttest.CreateVault(t, map[string]string{"Note.md": "# Note\n"}, nil)
-	watched, err := vaultwatch.Watcher{Hub: watchhub.NewHub()}.WatchVault(t.Context(), domain.Vault{Path: root})
+	hub := watchhub.NewHub()
+	watchhubtest.WaitForWatch(t, hub, root, true)
+	watched, err := vaultwatch.Watcher{Hub: hub}.WatchVault(t.Context(), domain.Vault{Path: root})
 	if err != nil {
 		t.Fatal(err)
 	}

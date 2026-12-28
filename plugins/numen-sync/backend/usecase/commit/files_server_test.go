@@ -129,16 +129,16 @@ func TestCommitRevisions_CommitsAnEditOverTheRemovalOfItsFile(t *testing.T) {
 	removal := s.remove(t, first.Record)[0]
 	edit := transfer.File{FileID: first.FileID, ParentRev: first.RevID, ParentVersion: first.Record.Version, Path: "Plan.md", Content: []byte("coffee")}
 
-	refused := s.run(t, edit)[0]
+	outcome := s.run(t, edit)[0]
 
-	if refused.Status != transfer.ParentMismatch || refused.Head == nil {
-		t.Fatalf("outcome of the edit over the old head = %+v, want ParentMismatch with a head", refused)
+	if outcome.Status != transfer.ParentMismatch || outcome.Head == nil {
+		t.Fatalf("outcome of the edit over the old head = %+v, want ParentMismatch with a head", outcome)
 	}
-	if !bytes.Equal(refused.Head.ID, removal.RevID) || !refused.Head.Revision.IsDeleted {
-		t.Fatalf("head = %x, deleted %v; want the removal %x", refused.Head.ID, refused.Head.Revision.IsDeleted, removal.RevID)
+	if !bytes.Equal(outcome.Head.ID, removal.RevID) || !outcome.Head.Revision.IsDeleted {
+		t.Fatalf("head = %x, deleted %v; want the removal %x", outcome.Head.ID, outcome.Head.Revision.IsDeleted, removal.RevID)
 	}
 
-	edit.ParentRev, edit.ParentVersion = refused.Head.ID, refused.Head.Revision.FileVersion
+	edit.ParentRev, edit.ParentVersion = outcome.Head.ID, outcome.Head.Revision.FileVersion
 	accepted := s.run(t, edit)[0]
 
 	if accepted.Status != transfer.Committed || !bytes.Equal(accepted.FileID, first.FileID) {
@@ -157,10 +157,10 @@ func TestCommitRevisions_RefusesANameThatDiffersOnlyInCaseFromAnotherFile(t *tes
 	s := newSetup(t)
 	first := s.run(t, transfer.File{Path: "Papers/Report.md", Content: []byte("tea")})[0]
 
-	refused := s.run(t, transfer.File{Path: "Papers/report.md", Content: []byte("coffee")})[0]
+	outcome := s.run(t, transfer.File{Path: "Papers/report.md", Content: []byte("coffee")})[0]
 
-	if refused.Status != transfer.CaseClash || !bytes.Equal(refused.ExistingFileID, first.FileID) {
-		t.Errorf("outcome = %+v, want CaseClash with the file %x that has the path", refused, first.FileID)
+	if outcome.Status != transfer.CaseClash || !bytes.Equal(outcome.ExistingFileID, first.FileID) {
+		t.Errorf("outcome = %+v, want CaseClash with the file %x that has the path", outcome, first.FileID)
 	}
 	if stored := s.read(t); len(stored) != 1 || !bytes.Equal(stored[0].GetRevId(), first.RevID) {
 		t.Errorf("heads = %v, want only the first file", stored)
@@ -174,13 +174,13 @@ func TestCommitRevisions_NamesNoHeadForAFileWhoseRemovalTheServerForgot(t *testi
 	s.remove(t, first.Record)
 	own.ForgetRemovals(t)
 
-	refused := s.run(t, transfer.File{
+	outcome := s.run(t, transfer.File{
 		FileID: first.FileID, ParentRev: first.RevID, ParentVersion: first.Record.Version, Path: "Plan.md", Content: []byte("coffee"),
 	})[0]
 	accepted := s.run(t, transfer.File{Path: "Plan.md", Content: []byte("coffee")})[0]
 
-	if refused.Status != transfer.ParentMismatch || refused.Head != nil {
-		t.Errorf("outcome of the edit = %+v, want ParentMismatch with no head", refused)
+	if outcome.Status != transfer.ParentMismatch || outcome.Head != nil {
+		t.Errorf("outcome of the edit = %+v, want ParentMismatch with no head", outcome)
 	}
 	if accepted.Status != transfer.Committed || bytes.Equal(accepted.FileID, first.FileID) {
 		t.Errorf("outcome of the new file = %+v, want committed with another file id", accepted)
