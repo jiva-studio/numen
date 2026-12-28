@@ -17,11 +17,10 @@ const isConnected = (view: PlexView, first: string, second: string): boolean =>
       (one.first === second && one.second === first),
   ) ?? false
 
-/** Whether the picture has this focus and draws this connection with the records it has here. */
 const isConnectionDrawn = (view: PlexView, focus: string, connection: NoteConnection): boolean => {
-  const noteGraph = view.noteGraph.value
-  if (noteGraph?.focus.path !== focus) return false
-  return noteGraph.noteConnections.some(
+  if (view.here.value !== focus) return false
+  const drawn = view.noteGraph.value?.noteConnections ?? []
+  return drawn.some(
     (one) =>
       one.first === connection.first &&
       one.second === connection.second &&
@@ -57,7 +56,7 @@ export function useLinkInspector(
       showMessage(getRelationErrorWords(read.error))
       return
     }
-    openedFocus = view.noteGraph.value?.focus.path ?? ''
+    openedFocus = view.here.value
     linkInspector.value = {
       nodeA: { id: idA, title: getName(pathA), path: pathA },
       nodeB: { id: idB, title: getName(pathB), path: pathB },
