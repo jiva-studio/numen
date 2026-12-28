@@ -255,6 +255,8 @@ func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision
 	}
 	var accounts hostendpoint.AccountCalls
 	if processes.account != nil {
+		// A plugin may list its tools by the identity of the device.
+		processes.account.OnChange(tools.DropListings)
 		accounts = hostendpoint.AccountCalls{
 			Account: processes.account, Setup: identity.NewAccountSetup(processes.account), Link: processes.accountLink, Chain: processes.accountLink,
 		}

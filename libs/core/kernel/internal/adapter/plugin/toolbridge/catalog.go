@@ -93,3 +93,12 @@ func hasAll(permissions, required []string) bool {
 func (c *Catalog) DropListing(pluginID string) {
 	c.plugins.listings.drop(pluginID)
 }
+
+// DropListings forgets the tools every plugin listed, as DropListing does for one.
+func (c *Catalog) DropListings() {
+	for _, info := range c.plugins.host.GetPluginInfos() {
+		if slices.Contains(info.Capabilities, bridge.CapabilityTools) {
+			c.DropListing(info.ID)
+		}
+	}
+}
