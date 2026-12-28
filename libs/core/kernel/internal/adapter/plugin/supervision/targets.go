@@ -24,7 +24,7 @@ func takeTargetLocked(s *Supervisors, id string, sup *lifecycle.Supervisor, pid 
 func takeTarget(s *Supervisors, pluginID string) (Target, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	sup, ok := s.byPlugin[pluginID]
+	sup, ok := getSupervisorLocked(s, pluginID)
 	if !ok {
 		return Target{}, false
 	}
@@ -34,7 +34,7 @@ func takeTarget(s *Supervisors, pluginID string) (Target, bool) {
 func takeTargetByToken(s *Supervisors, pluginID, token string) (Target, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	sup, ok := s.byPlugin[pluginID]
+	sup, ok := getSupervisorLocked(s, pluginID)
 	if !ok || token == "" || getEndpointLocked(s, pluginID).Token != token {
 		return Target{}, false
 	}
@@ -45,7 +45,8 @@ func takeIdleTargets(s *Supervisors, defaultLimit time.Duration, now time.Time) 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var targets []Target
-	for id, sup := range s.byPlugin {
+	for id, registered := range s.byPlugin {
+		sup := registered.sup
 		pid := sup.Child.GetProcessID()
 		if sup.BeginDeactivation(getIdleLimitLocked(s, id, defaultLimit), now) {
 			targets = append(targets, takeTargetLocked(s, id, sup, pid))
@@ -57,7 +58,7 @@ func takeIdleTargets(s *Supervisors, defaultLimit time.Duration, now time.Time) 
 func takeIdleTarget(s *Supervisors, pluginID string, defaultLimit time.Duration, now time.Time) []Target {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	sup, ok := s.byPlugin[pluginID]
+	sup, ok := getSupervisorLocked(s, pluginID)
 	if !ok {
 		return nil
 	}
@@ -72,7 +73,8 @@ func takeRunningTargets(s *Supervisors) []Target {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var targets []Target
-	for id, sup := range s.byPlugin {
+	for id, registered := range s.byPlugin {
+		sup := registered.sup
 		if sup.GetState() != lifecycle.StateDormant {
 			targets = append(targets, takeTargetLocked(s, id, sup, sup.Child.GetProcessID()))
 		}
@@ -83,7 +85,7 @@ func takeRunningTargets(s *Supervisors) []Target {
 func takeReleasedTarget(s *Supervisors, pluginID string, now time.Time) []Target {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	sup, ok := s.byPlugin[pluginID]
+	sup, ok := getSupervisorLocked(s, pluginID)
 	if !ok {
 		return nil
 	}
@@ -109,8 +111,8 @@ func getIdleLimitLocked(s *Supervisors, pluginID string, defaultLimit time.Durat
 	switch {
 	case isReleasedLocked(s, pluginID):
 		return 0
-	case s.idleLimits[pluginID] > 0:
-		return s.idleLimits[pluginID]
+	case s.byPlugin[pluginID].idleLimit > 0:
+		return s.byPlugin[pluginID].idleLimit
 	}
 	return defaultLimit
 }

@@ -33,3 +33,14 @@ func TestLocateThemesPrefersTheThemesPathThenTheRegistryFolder(t *testing.T) {
 		t.Errorf("no place set returned %q", got)
 	}
 }
+
+func TestGetPath_IsNumenJSONInTheNumenFolder(t *testing.T) {
+	t.Parallel()
+	path, err := settingsadapter.GetPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Base(filepath.Dir(path)) != "numen" || filepath.Base(path) != "numen.json" {
+		t.Errorf("got %q", path)
+	}
+}

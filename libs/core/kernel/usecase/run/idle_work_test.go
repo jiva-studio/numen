@@ -78,3 +78,29 @@ func TestCloseAfterWorkReturnsTheErrorOfTheIndexClose(t *testing.T) {
 		t.Fatalf("close = %v, want %v", err, stuck)
 	}
 }
+
+func TestCloseAfterWorkClosesTheIndexOnceTheLastTaskFinished(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		work := NewPluginWork(&Lock{}, NewTasks(), nil)
+		work.ReportTask("org.example.ears", plugin.Task{ID: "talk", Title: "Transcribing"})
+		isClosed := false
+		finished := make(chan error, 1)
+		go func() {
+			finished <- CloseAfterWork(t.Context(), work, func() error {
+				isClosed = true
+				return nil
+			})()
+		}()
+		synctest.Wait()
+		if isClosed {
+			t.Fatal("the index closed while a plugin task ran")
+		}
+
+		work.FinishTask("org.example.ears", "talk")
+		synctest.Wait()
+
+		if hasEnded, err := getIdleResult(finished); !hasEnded || err != nil || !isClosed {
+			t.Fatalf("after the task finished: ended %v, error %v, index closed %v", hasEnded, err, isClosed)
+		}
+	})
+}

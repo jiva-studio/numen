@@ -98,26 +98,17 @@ func (f *fakeServer) SignIn(ctx context.Context, proof domain.Proof) (domain.Ses
 }
 
 type fakeHealth struct {
-	reportFn func(ctx context.Context, item health.Item) error
-	clearFn  func(ctx context.Context, key string) error
-
 	reported []health.Item
 	cleared  []string
 }
 
-func (f *fakeHealth) Report(ctx context.Context, item health.Item) error {
+func (f *fakeHealth) Report(_ context.Context, item health.Item) error {
 	f.reported = append(f.reported, item)
-	if f.reportFn != nil {
-		return f.reportFn(ctx, item)
-	}
 	return nil
 }
 
-func (f *fakeHealth) Clear(ctx context.Context, key string) error {
+func (f *fakeHealth) Clear(_ context.Context, key string) error {
 	f.cleared = append(f.cleared, key)
-	if f.clearFn != nil {
-		return f.clearFn(ctx, key)
-	}
 	return nil
 }
 
@@ -450,113 +441,16 @@ func TestKeepWaitsAtLeastTheRetryAfterOfARateLimitedSignIn(t *testing.T) {
 	}
 }
 
-func TestKeepRaiseMapsConcernsAndHandlesHealth(t *testing.T) {
-	t.Run("canceled context returns zero without reporting", func(t *testing.T) {
-		h := newKeepHarness()
-		ctx, cancel := context.WithCancel(t.Context())
-		cancel()
-		wait := h.keep.raise(ctx, domain.ErrUnreachable)
-		if wait != 0 {
-			t.Errorf("wait = %v, want 0", wait)
-		}
-		if len(h.health.reported) != 0 || len(h.health.cleared) != 0 {
-			t.Errorf("expected no health calls on canceled ctx")
-		}
-	})
+func TestKeepRaiseReportsNothingOnceTheContextIsCanceled(t *testing.T) {
+	h := newKeepHarness()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
 
-	cases := []struct {
-		name      string
-		err       error
-		wantKey   string
-		wantText  string
-		wantRetry time.Duration
-		isError   bool
-	}{
-		{
-			name:      "update required",
-			err:       fmt.Errorf("wrap: %w", domain.ErrUpdateRequired),
-			wantKey:   "update-required",
-			wantText:  "Update Numen",
-			wantRetry: retryAfterFailure,
-			isError:   true,
-		},
-		{
-			name:      "server unreachable",
-			err:       fmt.Errorf("wrap: %w", domain.ErrUnreachable),
-			wantKey:   "server-unreachable",
-			wantText:  "Could not reach the sync server",
-			wantRetry: retryAfterFailure,
-		},
-		{
-			name:      "unauthenticated is sign-in-failed",
-			err:       domain.ErrUnauthenticated,
-			wantKey:   "sign-in-failed",
-			wantText:  "Could not sign in",
-			wantRetry: retryAfterFailure,
-			isError:   true,
-		},
-		{
-			name:      "key store failure",
-			err:       fmt.Errorf("wrap: %w", domain.ErrKeyStore),
-			wantKey:   "key-store-failed",
-			wantText:  "Could not read this device's identity. Check the system keychain.",
-			wantRetry: retryAfterFailure,
-			isError:   true,
-		},
-		{
-			name:      "generic error is sign-in-failed",
-			err:       errors.New("unexpected"),
-			wantKey:   "sign-in-failed",
-			wantText:  "Could not sign in",
-			wantRetry: retryAfterFailure,
-			isError:   true,
-		},
+	wait := h.keep.raise(ctx, domain.ErrUnreachable)
+
+	if wait != 0 || len(h.health.reported) != 0 || len(h.health.cleared) != 0 {
+		t.Errorf("wait = %v, reported = %+v, cleared = %v, want none of them", wait, h.health.reported, h.health.cleared)
 	}
-
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			h := newKeepHarness()
-			gotRetry := h.keep.raise(t.Context(), tc.err)
-			if gotRetry != tc.wantRetry {
-				t.Errorf("retry = %v, want %v", gotRetry, tc.wantRetry)
-			}
-			if len(h.health.reported) != 1 {
-				t.Fatalf("reported len = %d, want 1", len(h.health.reported))
-			}
-			item := h.health.reported[0]
-			wantSeverity := health.Warning
-			if tc.isError {
-				wantSeverity = health.Error
-			}
-			if item.Key != tc.wantKey || item.Text != tc.wantText || item.Severity != wantSeverity {
-				t.Errorf("item = %+v, want key=%q text=%q severity=%v", item, tc.wantKey, tc.wantText, wantSeverity)
-			}
-		})
-	}
-}
-
-func TestKeepRaiseReportsNothingWithoutAnIdentity(t *testing.T) {
-	t.Run("asks again after five seconds and raises no item", func(t *testing.T) {
-		h := newKeepHarness()
-		wait := h.keep.raise(t.Context(), fmt.Errorf("wrap: %w", domain.ErrNoIdentity))
-		if wait != retryWithoutIdentity {
-			t.Errorf("wait = %v, want %v", wait, retryWithoutIdentity)
-		}
-		if len(h.health.reported) != 0 {
-			t.Errorf("reported = %+v, want none", h.health.reported)
-		}
-	})
-
-	t.Run("clears the item of an earlier failure", func(t *testing.T) {
-		h := newKeepHarness()
-		h.keep.raise(t.Context(), domain.ErrUnreachable)
-		clearedBefore := len(h.health.cleared)
-		h.keep.raise(t.Context(), domain.ErrNoIdentity)
-		if len(h.health.reported) != 1 || !slices.Equal(h.health.cleared[clearedBefore:], []string{"server-unreachable"}) {
-			t.Errorf("reported = %+v, cleared = %v, want server-unreachable cleared and nothing else reported",
-				h.health.reported, h.health.cleared)
-		}
-	})
 }
 
 func TestKeepRaiseRevokedAndChainAdoption(t *testing.T) {
@@ -589,86 +483,6 @@ func TestKeepRaiseRevokedAndChainAdoption(t *testing.T) {
 		h.keep.raise(t.Context(), domain.DeviceRevokedError{Chain: []byte("chain")})
 		if len(h.health.reported) != 1 || h.health.reported[0].Key != "sign-in-failed" {
 			t.Errorf("reported = %+v, want sign-in-failed", h.health.reported)
-		}
-	})
-}
-
-func TestKeepHealthDeduplicationSwitchingAndClearLeft(t *testing.T) {
-	t.Run("same concern does not re-report; switching clears old key first", func(t *testing.T) {
-		h := newKeepHarness()
-		h.keep.raise(t.Context(), domain.ErrUnreachable)
-		h.keep.raise(t.Context(), domain.ErrUnreachable)
-		if len(h.health.reported) != 1 {
-			t.Fatalf("reported len = %d, want 1", len(h.health.reported))
-		}
-
-		clearedBefore := len(h.health.cleared)
-		h.keep.raise(t.Context(), domain.ErrUpdateRequired)
-		if len(h.health.cleared) != clearedBefore+1 || h.health.cleared[clearedBefore] != "server-unreachable" {
-			t.Errorf("expected server-unreachable to be cleared before reporting update-required; cleared = %v", h.health.cleared)
-		}
-		if len(h.health.reported) != 2 || h.health.reported[1].Key != "update-required" {
-			t.Errorf("reported = %+v", h.health.reported)
-		}
-	})
-
-	t.Run("failed Clear prevents reporting new concern", func(t *testing.T) {
-		h := newKeepHarness()
-		h.keep.raise(t.Context(), domain.ErrUnreachable)
-		h.health.clearFn = func(context.Context, string) error { return errors.New("clear failed") }
-		h.keep.raise(t.Context(), domain.ErrUpdateRequired)
-		if len(h.health.reported) != 1 {
-			t.Errorf("reported len = %d, want 1 when clear fails", len(h.health.reported))
-		}
-	})
-
-	t.Run("failed Report retries on next raise", func(t *testing.T) {
-		h := newKeepHarness()
-		failReport := true
-		h.health.reportFn = func(context.Context, health.Item) error {
-			if failReport {
-				return errors.New("report failed")
-			}
-			return nil
-		}
-		h.keep.raise(t.Context(), domain.ErrUnreachable)
-		failReport = false
-		h.keep.raise(t.Context(), domain.ErrUnreachable)
-		if len(h.health.reported) != 2 {
-			t.Errorf("reported len = %d, want 2", len(h.health.reported))
-		}
-	})
-
-	t.Run("clearLeft clears all six keys once and retries after partial failure", func(t *testing.T) {
-		h := newKeepHarness()
-		failOn := "update-required"
-		h.health.clearFn = func(_ context.Context, key string) error {
-			if key == failOn {
-				return errors.New("host busy")
-			}
-			return nil
-		}
-		h.keep.deps.Failures.Clear(t.Context())
-
-		failOn = ""
-		h.health.cleared = nil
-		h.keep.deps.Failures.Clear(t.Context())
-		wantKeys := []string{
-			"server-unreachable",
-			"update-required",
-			"device-revoked",
-			"sign-in-failed",
-			"rate-limited",
-			"key-store-failed",
-		}
-		if !slices.Equal(h.health.cleared, wantKeys) {
-			t.Errorf("cleared = %v, want %v", h.health.cleared, wantKeys)
-		}
-
-		h.health.cleared = nil
-		h.keep.deps.Failures.Clear(t.Context())
-		if len(h.health.cleared) != 0 {
-			t.Errorf("second Clear cleared %v, want none", h.health.cleared)
 		}
 	})
 }

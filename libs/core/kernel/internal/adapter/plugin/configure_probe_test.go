@@ -108,9 +108,8 @@ func newConfiguredHost(t *testing.T) (*pluginhost.Host, *configured) {
 			{Key: "model", Type: "string", Title: "Model", Default: "sonnet"},
 		},
 	}})
-	sup := lifecycle.New(nil)
+	sup := registerSupervisor(host.Management, configuredPluginID)
 	sup.ActivateInProcess(lifecycle.Lease{Kind: lifecycle.UseLease, Holder: getTestHolder()}, testsupport.GetMachine().Now())
-	putSupervisor(host.Management, configuredPluginID, sup)
 	putEndpoint(host.Management, configuredPluginID, transport.Endpoint{
 		Host: "127.0.0.1", Port: wiretest.GetPort(t, server), Token: "launch-name",
 	})

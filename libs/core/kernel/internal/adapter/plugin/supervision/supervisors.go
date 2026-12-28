@@ -17,42 +17,47 @@ import (
 const rpcShutdownGrace = 2 * time.Second
 
 // Supervisors keeps, for each plugin, the supervisor of its process, the idle limit its manifest sets,
-// the process that runs and the client that calls it. One lock guards them, so that a plugin is never
-// started twice and never stopped half way. The watchers of RunningProcesses are signaled under either
-// side of the lock and changed only under the write side.
+// the process that runs, the start that has not ended and the client that calls the process. One lock guards
+// them, so that a plugin is never started twice and never stopped half way. The watchers of RunningProcesses are
+// signaled under either side of the lock and changed only under the write side.
 type Supervisors struct {
 	mu         sync.RWMutex
-	byPlugin   map[string]*lifecycle.Supervisor
+	byPlugin   map[string]registeredPlugin
 	runs       map[string]*processRun
+	starts     map[<-chan struct{}]*processStart
 	clients    *transport.Clients
 	report     func(error)
 	handleDrop func(pluginID string)
-	idleLimits map[string]time.Duration
 	stopIdle   func(pluginID string)
 
 	Exits    exitwatch.Hook
 	watchers []chan struct{}
 }
 
+// registeredPlugin is the supervisor of a plugin and the idle limit its manifest sets, zero for none.
+type registeredPlugin struct {
+	sup       *lifecycle.Supervisor
+	idleLimit time.Duration
+}
+
 // processRun is the process of a plugin that runs: its endpoint, the ports it reported for its
 // listeners, when it started and whether the plugin released it.
 type processRun struct {
-	endpoint       transport.Endpoint
-	listenerPorts  map[string]int
-	details        []plugin.ProcessDetail
-	detailRevision uint64
-	startTime      time.Time
-	isReleased     bool
+	endpoint      transport.Endpoint
+	listenerPorts map[string]int
+	details       processDetails
+	startTime     time.Time
+	isReleased    bool
 }
 
 // NewSupervisors returns the supervisors of a host that has no plugin. report receives the problems
 // a supervisor meets, and onDrop is called with the id of a plugin whose process ended.
 func NewSupervisors(report func(error), handleDrop func(pluginID string)) *Supervisors {
 	return &Supervisors{
-		byPlugin:   make(map[string]*lifecycle.Supervisor),
+		byPlugin:   make(map[string]registeredPlugin),
 		runs:       make(map[string]*processRun),
+		starts:     make(map[<-chan struct{}]*processStart),
 		clients:    transport.NewClients(),
-		idleLimits: make(map[string]time.Duration),
 		report:     report,
 		handleDrop: handleDrop,
 	}
@@ -64,29 +69,26 @@ func (s *Supervisors) Register(p manifest.DiscoveredPlugin) *lifecycle.Superviso
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	id := p.Manifest.ID
-	sup, exists := s.byPlugin[id]
+	sup, exists := getSupervisorLocked(s, id)
 	if !exists {
 		sup = lifecycle.New(s.report)
 		sup.SetOnExit(func(lifecycle.Exit) { s.Drop(id) })
-		s.byPlugin[id] = sup
 	}
 	sup.Permissions.Set(p.Manifest.Permissions)
-	s.idleLimits[id] = p.Manifest.Backend.GetIdleStopTime()
+	s.byPlugin[id] = registeredPlugin{sup: sup, idleLimit: p.Manifest.Backend.GetIdleStopTime()}
 	return sup
-}
-
-// Put sets the supervisor of the plugin to one made elsewhere.
-func (s *Supervisors) Put(pluginID string, sup *lifecycle.Supervisor) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.byPlugin[pluginID] = sup
 }
 
 func (s *Supervisors) Get(pluginID string) (*lifecycle.Supervisor, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	sup, ok := s.byPlugin[pluginID]
+	sup, ok := getSupervisorLocked(s, pluginID)
 	return sup, ok
+}
+
+func getSupervisorLocked(s *Supervisors, pluginID string) (*lifecycle.Supervisor, bool) {
+	registered, ok := s.byPlugin[pluginID]
+	return registered.sup, ok
 }
 
 // Forget removes the supervisor of the plugin.
@@ -126,7 +128,8 @@ func isReleasedLocked(s *Supervisors, pluginID string) bool {
 	return ok && run.isReleased
 }
 
-// FindByToken returns the id of the running plugin the token was given to.
+// FindByToken returns the id of the plugin whose process was given the token: a running one, or one whose start has
+// not ended.
 func (s *Supervisors) FindByToken(token string) (string, bool) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -137,6 +140,9 @@ func (s *Supervisors) FindByToken(token string) (string, bool) {
 			pluginID, found = id, true
 		}
 	}
+	if start := findStartLocked(s, token); start != nil {
+		return start.pluginID, true
+	}
 	return pluginID, found
 }
 
@@ -144,7 +150,7 @@ func (s *Supervisors) FindByToken(token string) (string, bool) {
 func (s *Supervisors) IsActive(pluginID string) bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	sup, ok := s.byPlugin[pluginID]
+	sup, ok := getSupervisorLocked(s, pluginID)
 	if !ok {
 		return false
 	}
@@ -157,7 +163,8 @@ func (s *Supervisors) ListRunning() []string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	ids := make([]string, 0, len(s.byPlugin))
-	for id, sup := range s.byPlugin {
+	for id, registered := range s.byPlugin {
+		sup := registered.sup
 		if sup.GetState() != lifecycle.StateDormant {
 			ids = append(ids, id)
 		}
@@ -190,11 +197,18 @@ func (s *Supervisors) GetListenerPort(pluginID, name string) (int, bool) {
 
 // Release gives up the lease on the plugin if its endpoint is still the one the token names: a lease taken
 // on an earlier process of the plugin is gone with that process. A process that holds no other lease is
-// stopped at once where it was released or never used since it started.
+// stopped at once where it was released or never used since it started. A start under the token only forgets an own
+// lease the process took: the caller that waits for the start still gets it.
 func (s *Supervisors) Release(pluginID, token string, lease lifecycle.Lease, now time.Time) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	sup, ok := s.byPlugin[pluginID]
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if start := findPluginStartLocked(s, pluginID, token); start != nil {
+		if lease.Kind == lifecycle.OwnLease {
+			start.removeOwn(lease.Holder)
+		}
+		return
+	}
+	sup, ok := getSupervisorLocked(s, pluginID)
 	if !ok || token == "" || getEndpointLocked(s, pluginID).Token != token {
 		return
 	}
@@ -202,11 +216,16 @@ func (s *Supervisors) Release(pluginID, token string, lease lifecycle.Lease, now
 }
 
 // AcquireOwn takes an own lease of the holder on the plugin if its endpoint is still the one the token
-// names, and reports whether it did. An own lease does not cancel a release of the process.
+// names, and reports whether it did. An own lease does not cancel a release of the process. One taken while the plugin
+// starts holds the process from the moment it is attached.
 func (s *Supervisors) AcquireOwn(pluginID, token string, holder plugin.Holder, now time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	sup, ok := s.byPlugin[pluginID]
+	if start := findPluginStartLocked(s, pluginID, token); start != nil {
+		start.own = append(start.own, holder)
+		return true
+	}
+	sup, ok := getSupervisorLocked(s, pluginID)
 	if !ok || token == "" || getEndpointLocked(s, pluginID).Token != token {
 		return false
 	}
@@ -326,7 +345,7 @@ func (s *Supervisors) AttachProcess(ctx context.Context, attach ProcessAttachmen
 		return fmt.Errorf("attach plugin %s: %w", pluginID, err)
 	}
 	sup.Acquire(attach.Lease, now)
-	s.runs[pluginID] = &processRun{endpoint: endpoint, listenerPorts: listeners, startTime: now, isReleased: false}
+	takeOverStartLocked(s, attach.Start, pluginID, sup, &processRun{endpoint: endpoint, listenerPorts: listeners, startTime: now, isReleased: false})
 	sup.SetRPCShutdown(createRPCShutdown(endpoint, s.clients.Get(endpoint), rpcShutdownGrace))
 	sup.FinishActivating()
 	exit := sup.GetExitSignal()
@@ -348,8 +367,8 @@ func (s *Supervisors) AttachInProcess(
 	if !isActivatingFor(sup, start) {
 		return lifecycle.ErrActivationAborted
 	}
-	s.runs[pluginID] = &processRun{endpoint: endpoint, listenerPorts: nil, startTime: now, isReleased: false}
 	sup.ActivateInProcess(lease, now)
+	takeOverStartLocked(s, start, pluginID, sup, &processRun{endpoint: endpoint, listenerPorts: nil, startTime: now, isReleased: false})
 	notifyLocked(s)
 	return nil
 }

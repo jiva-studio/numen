@@ -177,3 +177,7 @@ func TestAPluginLooksUpTheNotesAndTheLinksOfTheVault(t *testing.T) {
 		t.Errorf("the parse problems were %+v (%v)", problems, err)
 	}
 }
+
+func getNote() map[string]string {
+	return map[string]string{"Leaf.md": "---\ntitle: Leaf\n---\n\n# Leaf\n"}
+}

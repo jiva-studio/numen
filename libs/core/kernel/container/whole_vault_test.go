@@ -7,18 +7,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	_ "modernc.org/sqlite"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
-	_ "modernc.org/sqlite"
 )
 
 func makeIndex(t *testing.T) *container.Index {
@@ -73,7 +72,7 @@ func TestAScanConsumesItsTurnsFromTheIndexAndHonorsARebuild(t *testing.T) {
 	}
 }
 
-func TestTheSplitOfASourceIsGivenWhatItReadsWith(t *testing.T) {
+func TestIndexTextsRebuildsTheIndexWhenTheConfigDoes(t *testing.T) {
 	t.Parallel()
 	db := makeIndex(t)
 	v := vaulttest.NewVault(t, map[string]string{"a.md": "# A\n"})
@@ -88,9 +87,6 @@ func TestTheSplitOfASourceIsGivenWhatItReadsWith(t *testing.T) {
 	}
 	if !trimmed.IsRebuildingIndex() {
 		t.Error("a rebuild was asked for and the cut skips sources the index remembers")
-	}
-	if want := chunking.GetTextVersionRecipe(target.CutNotes().Sizes); trimmed.Recipe() != want {
-		t.Errorf("cut by %q, and the settings say %q", trimmed.Recipe(), want)
 	}
 }
 

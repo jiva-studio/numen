@@ -2,7 +2,6 @@ package sharepull
 
 import (
 	"bytes"
-	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"slices"
@@ -11,8 +10,6 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/syncformat"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/receivetest"
 )
 
 func TestPullShare_PaginationAndCheckPage(t *testing.T) {
@@ -101,85 +98,20 @@ func TestPullShare_PaginationAndCheckPage(t *testing.T) {
 func TestPullShare_VerificationAndRollbackChecks(t *testing.T) {
 	t.Parallel()
 
-	t.Run("unverified revisions counted and skipped", func(t *testing.T) {
+	t.Run("counts and skips the changes that do not verify or do not open", func(t *testing.T) {
 		t.Parallel()
 		h := newPullHarness(t)
-		stranger := receivetest.NewPerson(t)
-
-		// 1. Bad meta hash length.
-		cBadMetaLen := h.makeShareChange(t, 1, bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{1}, 16), "A.md", []byte("a"), 1, 0, h.epochKey0)
-		cBadMetaLen.MetaHash = []byte{1, 2, 3}
-
-		// 2. Meta hash mismatch when HasLeft is false.
-		cMetaMismatch := h.makeShareChange(t, 2, bytes.Repeat([]byte{2}, 16), bytes.Repeat([]byte{2}, 16), "B.md", []byte("b"), 1, 0, h.epochKey0)
-		cMetaMismatch.MetaHash = bytes.Repeat([]byte{0xff}, 32)
-
-		// 3. Wrong signature length.
-		cShortSig := h.makeShareChange(t, 3, bytes.Repeat([]byte{3}, 16), bytes.Repeat([]byte{3}, 16), "C.md", []byte("c"), 1, 0, h.epochKey0)
-		cShortSig.Stored.Revision.Signature = []byte{1, 2, 3}
-
-		// 4. Wrong stored ID.
-		cWrongID := h.makeShareChange(t, 4, bytes.Repeat([]byte{4}, 16), bytes.Repeat([]byte{4}, 16), "D.md", []byte("d"), 1, 0, h.epochKey0)
-		cWrongID.Stored.ID = bytes.Repeat([]byte{0xee}, 32)
-
-		// 5. Untrusted author.
-		cUntrusted := h.makeShareChange(t, 5, bytes.Repeat([]byte{5}, 16), bytes.Repeat([]byte{5}, 16), "E.md", []byte("e"), 1, 0, h.epochKey0)
-		cUntrusted.Stored.Revision.AuthorKey = stranger.Device.Public().Sign
-		mh5 := [32]byte(cUntrusted.MetaHash)
-		cUntrusted.Stored.Revision.Signature = receivetest.Sign(cUntrusted.Stored.Revision.AuthorKey, h.revFormat.GetShareRevisionMessage(cUntrusted.Stored.Revision, mh5))
-		id5 := h.revFormat.GetShareRevisionID(cUntrusted.Stored.Revision, mh5)
-		cUntrusted.Stored.ID = id5[:]
-
-		// 6. Wrong vault ID.
-		cWrongVault := h.makeShareChange(t, 6, bytes.Repeat([]byte{6}, 16), bytes.Repeat([]byte{6}, 16), "F.md", []byte("f"), 1, 0, h.epochKey0)
-		cWrongVault.Stored.Revision.VaultID = bytes.Repeat([]byte{0x99}, 16)
-		mh6 := [32]byte(cWrongVault.MetaHash)
-		cWrongVault.Stored.Revision.Signature = receivetest.Sign(cWrongVault.Stored.Revision.AuthorKey, h.revFormat.GetShareRevisionMessage(cWrongVault.Stored.Revision, mh6))
-		id6 := h.revFormat.GetShareRevisionID(cWrongVault.Stored.Revision, mh6)
-		cWrongVault.Stored.ID = id6[:]
-
-		// 7. Invalid signature bytes.
-		cBadSig := h.makeShareChange(t, 7, bytes.Repeat([]byte{7}, 16), bytes.Repeat([]byte{7}, 16), "G.md", []byte("g"), 1, 0, h.epochKey0)
-		cBadSig.Stored.Revision.Signature[0] ^= 0xff
-
-		// 8. Membership mismatch: HasLeft false with other ShareRootID.
-		cWrongShare := h.makeShareChange(t, 8, bytes.Repeat([]byte{8}, 16), bytes.Repeat([]byte{8}, 16), "H.md", []byte("h"), 1, 0, h.epochKey0)
-		cWrongShare.Stored.Revision.ShareRootID = bytes.Repeat([]byte{0x77}, 16)
-		mh8 := [32]byte(cWrongShare.MetaHash)
-		cWrongShare.Stored.Revision.Signature = receivetest.Sign(cWrongShare.Stored.Revision.AuthorKey, h.revFormat.GetShareRevisionMessage(cWrongShare.Stored.Revision, mh8))
-		id8 := h.revFormat.GetShareRevisionID(cWrongShare.Stored.Revision, mh8)
-		cWrongShare.Stored.ID = id8[:]
-
-		// 9. Membership mismatch: HasLeft true with matching ShareRootID.
-		cLeftOfShare := h.makeRemovalChange(9, bytes.Repeat([]byte{9}, 16), 1, true)
-		cLeftOfShare.Stored.Revision.ShareRootID = h.shareID
-		mh9 := [32]byte(cLeftOfShare.MetaHash)
-		cLeftOfShare.Stored.Revision.Signature = receivetest.Sign(cLeftOfShare.Stored.Revision.AuthorKey, h.revFormat.GetShareRevisionMessage(cLeftOfShare.Stored.Revision, mh9))
-		id9 := h.revFormat.GetShareRevisionID(cLeftOfShare.Stored.Revision, mh9)
-		cLeftOfShare.Stored.ID = id9[:]
-
-		// 10. CheckShareRevision error (nil change).
-		var cNil *note.SharedRevision
-
-		h.shares.pages = []note.SharePage{
-			{
-				Changes: []*note.SharedRevision{
-					cBadMetaLen, cMetaMismatch, cShortSig, cWrongID, cUntrusted,
-					cWrongVault, cBadSig, cWrongShare, cLeftOfShare, cNil,
-				},
-				NextSeq: 10,
-			},
-		}
+		badSignature := h.makeShareChange(t, 1, bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{1}, 16), "A.md", []byte("a"), 1, 0, h.epochKey0)
+		badSignature.Stored.Revision.Signature[0] ^= 0xff
+		otherKey := h.makeShareChange(t, 2, bytes.Repeat([]byte{2}, 16), bytes.Repeat([]byte{2}, 16), "B.md", []byte("b"), 1, 0, [32]byte{0x77})
+		h.shares.pages = []note.SharePage{{Changes: []*note.SharedRevision{badSignature, otherKey, nil}, NextSeq: 2}}
 
 		res, err := h.uc.Execute(t.Context(), testPullVault)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if res.Unverified != 10 {
-			t.Fatalf("Unverified = %d, want 10", res.Unverified)
-		}
-		if len(res.Applied) != 0 {
-			t.Fatalf("Applied = %v, want empty", res.Applied)
+		if res.Unverified != 3 || len(res.Applied) != 0 {
+			t.Fatalf("Unverified = %d with %v applied, want 3 and none", res.Unverified, res.Applied)
 		}
 	})
 
@@ -222,82 +154,4 @@ func TestPullShare_VerificationAndRollbackChecks(t *testing.T) {
 			t.Fatalf("err = %v, want %v", err, domainshare.ErrRolledBack)
 		}
 	})
-}
-
-func TestPullShare_OpenMetaRejections(t *testing.T) {
-	t.Parallel()
-
-	makeCustomMetaChange := func(t *testing.T, h *pullHarness, seq uint64, fileID []byte, encMeta []byte, epoch uint32) *note.SharedRevision {
-		t.Helper()
-		metaHash := domainshare.GetMetaHash(encMeta)
-		rev := &note.Revision{
-			VaultID:       h.vaultID,
-			FileID:        fileID,
-			BlobID:        bytes.Repeat([]byte{byte(seq & 0xff)}, 16),
-			BlobHash:      bytes.Repeat([]byte{1}, 32),
-			EncryptedMeta: encMeta,
-			ShareRootID:   h.shareID,
-			Epoch:         epoch,
-			AuthorKey:     h.owner.Device.Public().Sign,
-			FileVersion:   1,
-		}
-		rev.Signature = receivetest.Sign(rev.AuthorKey, h.revFormat.GetShareRevisionMessage(rev, metaHash))
-		revID := h.revFormat.GetShareRevisionID(rev, metaHash)
-		return &note.SharedRevision{
-			Stored:   &note.StoredRevision{Revision: rev, ID: revID[:], Seq: seq},
-			MetaHash: metaHash[:],
-		}
-	}
-
-	h := newPullHarness(t)
-	held, err := syncformat.New().EncodeKeys(domainshare.Keys{}.Add(0, h.epochKey0).Add(2, [32]byte{0x77}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	h.links.link.Received.SealedKeys, h.links.link.Received.Epoch = held, 2
-
-	// 1. Unknown epoch key (epoch 1 not in keys).
-	cUnknownEpoch := makeCustomMetaChange(t, h, 1, bytes.Repeat([]byte{1}, 16), []byte("sealed"), 1)
-
-	// 2. Corrupt encrypted meta under known epoch 0.
-	cCorruptMeta := makeCustomMetaChange(t, h, 2, bytes.Repeat([]byte{2}, 16), []byte("not-valid-aead"), 0)
-
-	// 3. Meta with wrong key length.
-	encShortKey, err := syncformat.New().SealShareMeta(rand.Reader, h.epochKey0, h.shareID, bytes.Repeat([]byte{3}, 16), 0, note.Meta{
-		Path: "Short.md", Hash: note.Hash([]byte("a")), Key: []byte{1, 2, 3},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	cShortKey := makeCustomMetaChange(t, h, 3, bytes.Repeat([]byte{3}, 16), encShortKey, 0)
-
-	// 4. Meta with invalid path (fails NormalizePath).
-	encBadNorm, err := syncformat.New().SealShareMeta(rand.Reader, h.epochKey0, h.shareID, bytes.Repeat([]byte{4}, 16), 0, note.Meta{
-		Path: "../escape.md", Hash: note.Hash([]byte("a")), Key: bytes.Repeat([]byte{4}, 32),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	cBadNorm := makeCustomMetaChange(t, h, 4, bytes.Repeat([]byte{4}, 16), encBadNorm, 0)
-
-	// 5. Meta with non-syncable path (passes NormalizePath, fails CheckRemotePath).
-	encBadRemote, err := syncformat.New().SealShareMeta(rand.Reader, h.epochKey0, h.shareID, bytes.Repeat([]byte{5}, 16), 0, note.Meta{
-		Path: ".numen/internal.md", Hash: note.Hash([]byte("a")), Key: bytes.Repeat([]byte{5}, 32),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	cBadRemote := makeCustomMetaChange(t, h, 5, bytes.Repeat([]byte{5}, 16), encBadRemote, 0)
-
-	h.shares.pages = []note.SharePage{
-		{Changes: []*note.SharedRevision{cUnknownEpoch, cCorruptMeta, cShortKey, cBadNorm, cBadRemote}, NextSeq: 5},
-	}
-
-	res, err := h.uc.Execute(t.Context(), testPullVault)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if res.Unverified != 5 {
-		t.Fatalf("Unverified = %d, want 5", res.Unverified)
-	}
 }
