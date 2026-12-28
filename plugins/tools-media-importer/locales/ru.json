@@ -47,7 +47,7 @@
   "setting.automaticCaptions.description": "Использовать автоматически созданные субтитры, если других на сайте нет",
   "setting.downloadCaptionsAutomatically": "Скачивать субтитры автоматически",
   "setting.downloadCaptionsAutomatically.description": "Скачивать субтитры или статью для заметок-ссылок, у которых их нет",
-  "setting.copyMaxSizeMb": "Предельный размер загрузки",
+  "setting.copyMaxSizeMb": "Предельный размер скачиваемого файла",
   "setting.copyMaxSizeMb.description": "Наибольший размер скачиваемого видео в МБ; 0 — без ограничения",
   "group.tools": "Инструменты"
 }

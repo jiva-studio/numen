@@ -58,7 +58,7 @@
   "switch.nextInvoiceText": "Перерасчёт будет учтён в следующем счёте",
   "billing.title": "Оплата",
   "billing.googlePlay": "Управление в Google Play",
-  "billing.keyOwner": "Оплачивает и управляет владелец лицензионного ключа",
+  "billing.keyOwner": "Подписку оплачивает и ею управляет владелец лицензионного ключа",
   "renewal.activeUntil": "Действует до",
   "renewal.renews": "Продлевается",
   "renewal.ends": "Заканчивается",

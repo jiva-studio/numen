@@ -130,7 +130,7 @@ describe('a file that is not on this device', () => {
     const [tab] = windowTabs.handle.listTabs('download')
     const pane = mount(DownloadPane, { props: { state: tab!.state as never } })
 
-    expect(pane.text()).toContain('Не удалось загрузить файл.')
+    expect(pane.text()).toContain('Не удалось скачать файл.')
     expect(pane.text()).not.toContain('истекло время ожидания')
   })
 

@@ -211,6 +211,7 @@
   "group.interface": "Interface",
   "group.general": "General",
   "group.font": "Font",
+  "plugin.crashed": "Plugin {name} crashed",
   "group.display": "Display",
   "group.reranking": "Reranking limits",
   "group.results": "Results",

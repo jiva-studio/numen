@@ -4,7 +4,7 @@
   "stats.loading": "Чтение поискового индекса",
   "stats.unavailable": "Поисковый индекс недоступен",
   "summary.vectors": "{count, plural, one {{shown} вектор} few {{shown} вектора} many {{shown} векторов} other {{shown} вектора}}",
-  "summary.indexing": "{count, plural, one {{shown} вектор} few {{shown} вектора} many {{shown} векторов} other {{shown} вектора}}, идёт индексация",
+  "summary.indexing": "{count, plural, one {{shown} вектор} few {{shown} вектора} many {{shown} векторов} other {{shown} вектора}}, идёт индексирование",
   "row.vectors": "Векторы",
   "row.vectorsHint": "Фрагменты текста с вектором, их находит поиск по смыслу",
   "row.chunks": "Фрагменты",

@@ -69,8 +69,8 @@
   "searchQuery.hierarchyTooLarge": "В иерархии {path} слишком много заметок, предел: {count}",
   "searchQuery.noMeaningSource": "В запросе есть meaning, но поиск по смыслу не настроен",
   "searchQuery.noLinks": "В запросе есть функция ссылок, но ссылки в этой установке не читаются",
-  "searchQuery.noReranker": "Не выбрана служба переранжирования; добавьте её на странице «Настройки», «Система», «Переранжирование»",
-  "searchQuery.rerankFailed": "Ни одна служба переранжирования не ответила: {failures}",
+  "searchQuery.noReranker": "Не выбран сервис переранжирования; добавьте его в настройках, на странице «Поиск», в списке «Переранжирование»",
+  "searchQuery.rerankFailed": "Ни один сервис переранжирования не ответил: {failures}",
   "searchQuery.functionFailed": "Ошибка функции {function}: {reason}",
   "searchQuery.empty": "Запрос пуст",
   "searchQuery.canceled": "Поиск отменён"

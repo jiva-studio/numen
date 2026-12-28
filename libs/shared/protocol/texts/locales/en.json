@@ -69,7 +69,7 @@
   "searchQuery.hierarchyTooLarge": "the query exceeds a limit: the hierarchy of {path} holds more than {count} notes (MaxDocuments)",
   "searchQuery.noMeaningSource": "the query uses meaning, and the installation has no source of meaning",
   "searchQuery.noLinks": "the query uses a link function, and the installation reads no links",
-  "searchQuery.noReranker": "no reranking service is set; add one under Settings, System, Reranking",
+  "searchQuery.noReranker": "no reranking service is set; add one on the Search page of the settings, under Reranking",
   "searchQuery.rerankFailed": "no reranking service answered: {failures}",
   "searchQuery.functionFailed": "the function {function} failed: {reason}",
   "searchQuery.empty": "the query is empty",

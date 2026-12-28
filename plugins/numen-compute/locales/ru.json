@@ -9,7 +9,7 @@
   "error.freeUsePaused": "Бесплатное использование приостановлено",
   "error.signInLimited": "Сервер входа ограничил число входов на {minutes} мин",
   "error.noIdentity": "На этом устройстве нет идентичности",
-  "error.sessionRefused": "Сервер отклонил сессию этого устройства",
+  "error.sessionRefused": "Сервер отклонил сеанс этого устройства",
   "error.serverUnreachable": "Сервер недоступен",
   "error.updateRequired": "Серверу нужна другая версия Numen",
   "error.insecureAddress": "Адрес сервера должен быть https или http на этом компьютере",

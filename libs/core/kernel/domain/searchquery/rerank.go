@@ -9,7 +9,7 @@ import (
 )
 
 // ErrNoReranker is a rerank stage in an installation whose Reranking setting has no row.
-var ErrNoReranker = errors.New("no reranking service is set; add one under Settings, System, Reranking")
+var ErrNoReranker = errors.New("no reranking service is set; add one on the Search page of the settings, under Reranking")
 
 // RerankFailure is one row of the Reranking setting that did not answer.
 type RerankFailure struct {
