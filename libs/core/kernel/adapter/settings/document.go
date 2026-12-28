@@ -2,7 +2,6 @@ package settings
 
 import (
 	"bytes"
-	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -203,9 +202,11 @@ func (f *File) readApp(raw json.RawMessage) (hasInterfaceScale bool, err error) 
 	sections := appSections{&f.Appearance, &f.Titles, &f.Performance, &compute, &f.Search, &logging, &keys, &vaults, &launch}
 	err = json.Unmarshal(content, &sections)
 	f.Sections.merge(valid)
+	language := f.Texts[keyLanguage]
 	chosen, _ := lookupPath(valid, strings.Split(keyLanguage, "."))
-	language, _ := chosen.(string)
-	language = cmp.Or(language, f.Texts[keyLanguage])
+	if text, isText := chosen.(string); isText {
+		language = text
+	}
 	f.Texts = Texts{
 		keyDevice: compute.Device, keyLogLevel: logging.Level, keyCredentialsFile: keys.CredentialsFile, keyVaultsFolder: vaults.Folder,
 	}
