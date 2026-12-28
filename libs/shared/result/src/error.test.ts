@@ -19,7 +19,7 @@ const UNNAMED_CONNECT_CODE = 999 as Code
 afterEach(() => setMessageLanguage({ getLanguage: () => 'en' }))
 
 describe('the language of the messages', () => {
-  it('is the one the application has when the message is asked for', () => {
+  it('changes the message when the language of the application changes', () => {
     let language = 'en'
     setMessageLanguage({ getLanguage: () => language })
     const failure = new ConnectError('', Code.NotFound)
@@ -31,7 +31,7 @@ describe('the language of the messages', () => {
     expect(formatErrorCodeMessage(1)).toBe('заметки нет в хранилище')
   })
 
-  it('is English where the messages have no texts in the language', () => {
+  it('uses English for a language with no texts', () => {
     setMessageLanguage({ getLanguage: () => 'nl' })
 
     expect(formatErrorMessage(new ConnectError('', Code.NotFound))).toBe('not found')
