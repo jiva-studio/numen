@@ -128,6 +128,26 @@ describe('the filters of the changed areas', () => {
     assert.deepEqual(getAreas('docs/plan.md', 'libs/core/kernel/README.md'), ['narrative'])
   })
 
+  it('runs the Go structure checks and not the core for a change to the plugin guide', () => {
+    const areas = getAreas('docs/plugins/README.md')
+    assert.ok(areas.includes('structure'))
+    for (const area of ['core', 'code', 'plugins_all', 'go']) assert.ok(!areas.includes(area), area)
+  })
+
+  it('runs no Go structure check for a Markdown file no check names', () => {
+    for (const file of [
+      '.github/actions/setup-go/README.md',
+      'apps/desktop/README.md',
+      'libs/core/kernel/README.md',
+      'plugins/readers-pdf/README.md',
+      'tests/vault/Note.md',
+      'tools/checks/README.md',
+      'docs/plugins/registry.md',
+    ]) {
+      assert.ok(!filters.structure(file), file)
+    }
+  })
+
   it('lists a plugin for a change inside it and runs no Go module', () => {
     const areas = getAreas('plugins/readers-pdf/frontend/View.vue')
     for (const area of ['plugin_files', 'plugin_stories', 'references', 'docs', 'js', 'code'])
@@ -288,7 +308,7 @@ describe('the filters of the changed areas', () => {
     assert.ok(getAreas('apps/mobile/notes/go.mod').includes('workflows'))
   })
 
-  it('runs the structure checks for every non-markdown path of a go-tagged check in rules.json', () => {
+  it('runs the structure checks for every path of a go-tagged check in rules.json, Markdown where the path names it', () => {
     const repoRoot = fileURLToPath(new URL('../..', import.meta.url))
     const tracked = execFileSync('git', ['ls-files'], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 1 << 28 })
       .split('\n')
@@ -300,8 +320,8 @@ describe('the filters of the changed areas', () => {
     for (const entry of goChecks) {
       for (const pattern of entry.paths) {
         const regex = getPathPattern(pattern)
-        const files = tracked.filter((file) => !file.endsWith('.md') && regex.test(file))
-        assert.ok(files.length > 0, `${entry.name} (${pattern}) matches no non-markdown tracked file`)
+        const files = tracked.filter((file) => (!file.endsWith('.md') || pattern.endsWith('.md')) && regex.test(file))
+        assert.ok(files.length > 0, `${entry.name} (${pattern}) matches no tracked file besides Markdown it does not name`)
         for (const file of files) {
           if (!filters.structure(file)) missed.push(`${entry.name} (${pattern}): ${file}`)
         }
