@@ -293,12 +293,15 @@ func TestRestoreKeepsASaveMadeDuringIt(t *testing.T) {
 		change func(t *testing.T, f undoFixture)
 	}{
 		{name: "of a write", path: "Cold.md", change: func(t *testing.T, f undoFixture) {
+			t.Helper()
 			f.write(t.Context(), t, "Cold.md", coldAfter)
 		}},
 		{name: "of a creation", path: "Warm.md", change: func(t *testing.T, f undoFixture) {
+			t.Helper()
 			f.create(t.Context(), t, "Warm.md", warm)
 		}},
 		{name: "of a move", path: "Physics/Cold.md", change: func(t *testing.T, f undoFixture) {
+			t.Helper()
 			if _, _, err := f.moveFile().Execute(t.Context(), f.vault, "Cold.md", "Physics/Cold.md"); err != nil {
 				t.Fatal(err)
 			}

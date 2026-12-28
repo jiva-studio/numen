@@ -148,8 +148,6 @@ func isAsTheChangeSetLeft(ctx context.Context, reader vaultport.VaultReader, ent
 	return err == nil && hash == entry.HashAfter, err
 }
 
-// readFileHash returns the hash of the file at path, an empty hash for a folder, and edit.ErrNotExist for a path with
-// nothing.
 func readFileHash(ctx context.Context, reader vaultport.VaultReader, path string) (string, error) {
 	if isFolder(ctx, reader, path) {
 		return "", nil
