@@ -109,7 +109,7 @@ const clearVaultTrash = async (deps: VaultCommandsDeps): Promise<void> => {
   if (undeleted > 0) deps.writeMessage(t('vault.undeleted', { count: undeleted }), 'error')
 }
 
-const createRows = (agent: string): readonly Command[] => [
+const createOpenRows = (agent: string): readonly Command[] => [
   {
     id: ROW.goToNote,
     command: COMMAND.openFile,
@@ -149,6 +149,9 @@ const createRows = (agent: string): readonly Command[] => [
     ...withWhen('window.isVaultOpen'),
     getFieldText: (target) => target.vault.name,
   },
+]
+
+const createRemovalRows = (): readonly Command[] => [
   {
     id: COMMAND.removeVault,
     get text() {
@@ -221,7 +224,7 @@ const createRows = (agent: string): readonly Command[] => [
 
 /** The commands over the vaults. Going to a note runs the command that opens a file. */
 export const createVaultCommands = (deps: VaultCommandsDeps, agent: string): FeatureCommands => ({
-  commands: createRows(agent),
+  commands: [...createOpenRows(agent), ...createRemovalRows()],
   handlers: {
     [COMMAND.openVault]: (invocation) => openVault(invocation.target.vault.id, deps),
     [COMMAND.createVault]: () => addVault(deps),

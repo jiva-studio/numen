@@ -9,8 +9,6 @@ import { NumberField, Select, Switch, type SelectChoice } from '@numen/ui'
 import { CONNECTION_FIELD_TYPE, type ConnectionFieldInfo, type ConnectionValue } from '@/entities/connection'
 import { t } from '@/shared/lib/t'
 
-const SECRET_MASK = '••••••••'
-
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
   field: ConnectionFieldInfo
@@ -23,6 +21,8 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
+const SECRET_MASK = '••••••••'
+
 const id = useId()
 const choices = computed<readonly SelectChoice[]>(() =>
   props.field.options.map((one) => ({ id: one.value, text: one.title })),

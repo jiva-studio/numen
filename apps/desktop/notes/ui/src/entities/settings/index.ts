@@ -15,7 +15,6 @@ export {
   createWindowAppearance,
   type ThemeClient,
   type WindowAppearance,
-  type AppearanceWords,
   INTERFACE_SCALE,
   TEXT_SCALE,
 } from './api/theme'

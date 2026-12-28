@@ -6,7 +6,6 @@ export type { ThemeClient }
 
 export {
   type WindowAppearance,
-  type AppearanceWords,
   INTERFACE_SCALE,
   TEXT_SCALE,
 } from '@numen/workbench'
