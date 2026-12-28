@@ -15,10 +15,6 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
-const maxSealPlain = 32 << 10
-
-var errDataSize = errors.New("the data to seal has at most 32 KiB")
-
 type pendingRestore struct {
 	recovery identity.RecoveryKey
 	device   identity.DeviceKey
@@ -68,9 +64,6 @@ func (f *Fake) readAccountKeys() (identity.AccountKeys, v1.ErrorCode, error) {
 }
 
 func (s *service) SealData(_ context.Context, req *connect.Request[v1.SealDataRequest]) (*connect.Response[v1.SealDataResponse], error) {
-	if len(req.Msg.GetPlain()) > maxSealPlain {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errDataSize)
-	}
 	keys, code, err := s.fake.readAccountKeys()
 	if err != nil {
 		return nil, err
@@ -115,22 +108,6 @@ func (s *service) GetPendingRestore(context.Context, *connect.Request[v1.GetPend
 	}), nil
 }
 
-func (s *service) SignAsRecovery(_ context.Context, req *connect.Request[v1.SignAsRecoveryRequest]) (*connect.Response[v1.SignAsRecoveryResponse], error) {
-	restore, code, err := s.fake.readPendingRestore()
-	if err != nil {
-		return nil, err
-	}
-	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-		return connect.NewResponse(&v1.SignAsRecoveryResponse{Error: code}), nil
-	}
-	message := req.Msg.GetMessage()
-	if len(message) == 0 || len(message) > 4096 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the message to sign has 1 to 4096 bytes"))
-	}
-	signature := restore.recovery.SignForRecovery(s.fake.pluginID, message)
-	return connect.NewResponse(&v1.SignAsRecoveryResponse{Signature: signature[:]}), nil
-}
-
 func (s *service) CompleteRestore(_ context.Context, req *connect.Request[v1.CompleteRestoreRequest]) (*connect.Response[v1.CompleteRestoreResponse], error) {
 	restore, code, err := s.fake.readPendingRestore()
 	if err != nil {
@@ -138,9 +115,6 @@ func (s *service) CompleteRestore(_ context.Context, req *connect.Request[v1.Com
 	}
 	if code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		return connect.NewResponse(&v1.CompleteRestoreResponse{Error: code}), nil
-	}
-	if s.fake.completeHook != nil {
-		s.fake.completeHook()
 	}
 	joined, joinCode, err := joinRestore(restore, req.Msg.GetChain(), s.fake.now())
 	if err != nil {
@@ -151,9 +125,6 @@ func (s *service) CompleteRestore(_ context.Context, req *connect.Request[v1.Com
 	}
 	s.fake.mu.Lock()
 	defer s.fake.mu.Unlock()
-	if s.fake.pending != restore {
-		return connect.NewResponse(&v1.CompleteRestoreResponse{Error: v1.ErrorCode_ERROR_CODE_NO_PENDING_RESTORE}), nil
-	}
 	if joined != nil {
 		s.fake.record = joined
 	}
