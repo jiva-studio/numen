@@ -55,8 +55,6 @@ const encodeFrame = (flags: number, message: object): Buffer => {
   return Buffer.concat([header, json])
 }
 
-// The stream stays open after the request, as the one of the application does: the window drops the
-// answer of a flush whose stream has ended, and a routed response ends at once.
 const openQuitStream = async (page: Page): Promise<() => Promise<void>> => {
   const bytes = [
     ...encodeFrame(0, { token: 'quit-test' }),
@@ -68,6 +66,7 @@ const openQuitStream = async (page: Page): Promise<() => Promise<void>> => {
       window.fetch = (input, init) => {
         const url = input instanceof Request ? input.url : String(input)
         if (!url.endsWith(method)) return sendRequest(input, init)
+        // It stays open: the window drops the answer of a flush whose stream has ended.
         const body = new ReadableStream<Uint8Array>({
           start: (stream) =>
             window.addEventListener(event, () => stream.enqueue(new Uint8Array(message)), {
