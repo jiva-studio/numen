@@ -42,8 +42,17 @@ type owner struct {
 func newOwner(t *testing.T) *owner {
 	t.Helper()
 	c := stacktest.StartSession(t, stacktest.DefaultPlan)
+	o := newOwnerOf(t, c, c.CreateVault(t))
+	if err := usecase.NewCreateShare(o.deps).Execute(t.Context(), owned, folder); err != nil {
+		t.Fatal(err)
+	}
+	return o
+}
+
+func newOwnerOf(t *testing.T, c *stacktest.Session, vault transfer.Vault) *owner {
+	t.Helper()
 	host := storetest.NewHost(owned)
-	o := &owner{c: c, host: host, state: c.NewState(host), vault: c.CreateVault(t), shares: cloud.NewShares(c.Cloud, c.Cloud), deps: usecase.Deps{}}
+	o := &owner{c: c, host: host, state: c.NewState(host), vault: vault, shares: cloud.NewShares(c.Cloud, c.Cloud), deps: usecase.Deps{}}
 	sealed, _, err := vaultlink.SealKeys(t.Context(), c.Identity, o.vault.ID, []vaultlink.VaultKey{{Epoch: 0, Key: o.vault.Key[:]}})
 	if err != nil {
 		t.Fatal(err)
@@ -64,9 +73,6 @@ func newOwner(t *testing.T) *owner {
 		ReaderChains: cloud.NewReaderChains(c.Cloud), Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(), Entries: syncformat.New(),
 		Chain: c.Cloud, Health: health.NewClient(endpoint), Clock: c.Clock, Locker: o.state,
 	}.NewShareDeps()
-	if err := usecase.NewCreateShare(o.deps).Execute(t.Context(), owned, folder); err != nil {
-		t.Fatal(err)
-	}
 	return o
 }
 

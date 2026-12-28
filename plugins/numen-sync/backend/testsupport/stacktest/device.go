@@ -80,10 +80,10 @@ func (d *Device) AddDevice(t *testing.T) *Device {
 	return &Device{recovery: d.recovery, state: state}
 }
 
-// RevokeDevice returns the chain that revokes the other device of the account. This device holds its own chain until AdoptChain.
-func (d *Device) RevokeDevice(t *testing.T, other *Device) identity.Chain {
+// RevokeDevice returns the chain that revokes the other device of the account with the boundaries of its logs. This device holds its own chain until AdoptChain.
+func (d *Device) RevokeDevice(t *testing.T, other *Device, boundaries ...identity.LogPosition) identity.Chain {
 	t.Helper()
-	chain, _, err := d.state.Chain.RevokeDevice(d.recovery, d.openAccountKeys(t), other.state.Record.Device.SignerKey(), nil, rand.Reader, GetNow())
+	chain, _, err := d.state.Chain.RevokeDevice(d.recovery, d.openAccountKeys(t), other.state.Record.Device.SignerKey(), boundaries, rand.Reader, GetNow())
 	if err != nil {
 		t.Fatal(err)
 	}
