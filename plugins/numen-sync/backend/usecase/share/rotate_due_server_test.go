@@ -2,7 +2,6 @@ package share_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
@@ -126,11 +125,4 @@ func TestSyncVault_RotatesTheKeyOfAShareWhoseReaderRevokedADeviceAndTheRevokedDe
 	if got, ok := w.laptop.ReadNote(w.received.VaultID, "Bread.md"); !ok || got != "flour" {
 		t.Errorf("Bread.md on the laptop = %q (%v), want flour", got, ok)
 	}
-}
-
-// unreachableChains is a server that answers no read of the chains of the readers.
-type unreachableChains struct{}
-
-func (unreachableChains) GetReaderChains(context.Context, []byte, [][]byte) (domainshare.ReaderChains, error) {
-	return domainshare.ReaderChains{}, errors.New("the server is unreachable")
 }
