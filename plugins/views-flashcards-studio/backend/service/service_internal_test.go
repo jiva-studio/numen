@@ -396,10 +396,13 @@ func TestACommandWithNoVaultOpenFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cmds.RunCommand(t.Context(), command.Request{
-		Command: cardcommands.CreateDeck, Arguments: command.Arguments{cardcommands.ArgumentTitle: "D"},
-	}); codeOf(err) != server.CodeFailedPrecondition {
-		t.Fatalf("expected CodeFailedPrecondition from command with no vault, got %v", err)
+	for _, row := range []string{"", "Lakes.md"} {
+		_, err := cmds.RunCommand(t.Context(), command.Request{
+			Command: cardcommands.CreateDeck, Path: row, Arguments: command.Arguments{cardcommands.ArgumentTitle: "D"},
+		})
+		if failed, ok := errors.AsType[*command.FailedError](err); !ok || failed.Message != "error.noVault" {
+			t.Errorf("the command over %q answered %v, want error.noVault", row, err)
+		}
 	}
 }
 

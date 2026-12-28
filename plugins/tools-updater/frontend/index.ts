@@ -59,7 +59,9 @@ function showFailure(
 ): void {
   opening.then(
     (result) => {
-      if (!result.ok) host.ui.notices.show(result.error.message, 'error')
+      if (result.ok) return
+      const { error, message } = result.error
+      host.ui.notices.show(error === 'openFailed' ? message : t(`page.notOpened.${error}`), 'error')
     },
     (error: unknown) => host.ui.notices.show(formatErrorMessage(error), 'error'),
   )

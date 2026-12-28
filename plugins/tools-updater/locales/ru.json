@@ -11,6 +11,8 @@
   "platform.darwin": "Скачайте новую версию, чтобы обновить Numen.",
   "platform.linux": "Скачайте новую версию или обновите Numen через менеджер пакетов.",
   "channel.missingAddress": "Для канала «Свой» нужен адрес ленты выпусков. Укажите его в настройках Update Notifier.",
+  "page.notOpened.notWebAddress": "Браузер не может открыть адрес этой страницы.",
+  "page.notOpened.permissionDenied": "У Update Notifier нет разрешения открывать браузер.",
   "plugin.description": "Сообщает о выходе новой сборки Numen",
   "command.updates.check": "Проверить обновления",
   "view.update": "Уведомление об обновлении",

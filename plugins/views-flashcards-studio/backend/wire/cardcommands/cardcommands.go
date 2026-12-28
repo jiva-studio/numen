@@ -4,9 +4,12 @@ package cardcommands
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/wire/apierror"
@@ -56,14 +59,14 @@ func newRun(one kind, create cards.Create, files cards.FileStatter, createNote C
 	return func(ctx context.Context, request command.Request) (command.Result, error) {
 		folder, err := cards.GetRowFolder(ctx, files, request.Path)
 		if err != nil {
-			return command.Result{}, err
+			return command.Result{}, convertError(request.Path, err)
 		}
 		outcome, err := createNote(ctx, func(showing domain.Vault, in cards.New) (cards.CreateNoteResult, error) {
 			in.Fields = one.fields
 			return one.create(create, ctx, showing, in)
 		}, request.Arguments.GetString(ArgumentTitle), folder)
 		if err != nil {
-			return command.Result{}, err
+			return command.Result{}, convertError(request.Path, err)
 		}
 		if outcome.Code != api.ErrorCodeUnspecified {
 			message, params := apierror.DescribeCreate(outcome.Code)
@@ -71,4 +74,17 @@ func newRun(one kind, create cards.Create, files cards.FileStatter, createNote C
 		}
 		return command.Result{Message: "", OpenedPath: outcome.Made.Path}, nil
 	}
+}
+
+func convertError(row string, err error) error {
+	failure, isFailure := errors.AsType[*server.APIError](err)
+	switch {
+	case isFailure && failure.Code == server.CodeFailedPrecondition:
+		return &command.FailedError{Message: failure.Message, Params: failure.Params, Err: err}
+	case errors.Is(err, host.ErrNoVault):
+		return &command.FailedError{Message: "error.noVault", Params: nil, Err: err}
+	case errors.Is(err, cards.ErrRowGone):
+		return &command.FailedError{Message: "create.rowGone", Params: map[string]string{"path": row}, Err: err}
+	}
+	return &command.FailedError{Message: "create.notMade", Params: nil, Err: err}
 }

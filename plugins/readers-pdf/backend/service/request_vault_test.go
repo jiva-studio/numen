@@ -49,7 +49,7 @@ func postAPI(t *testing.T, documents *DocumentServer, method, vault, body string
 
 func TestGetHighlightsReadsTheTextOfTheVaultTheRequestNames(t *testing.T) {
 	spaces := newTwoVaults(t)
-	documents := NewDocumentServer(newReader(t, spaces))
+	documents := NewDocumentServer(newReader(t, spaces), func(string, error) {})
 
 	answer := postAPI(t, documents, "GetHighlights", "Chemistry", `{"path":"tiny.pdf","ranges":[{"start":0,"end":4}]}`)
 
@@ -62,7 +62,7 @@ func TestGetHighlightsReadsTheTextOfTheVaultTheRequestNames(t *testing.T) {
 
 func TestGetDocumentOpensTheFileOfTheVaultTheRequestNames(t *testing.T) {
 	spaces := newTwoVaults(t)
-	documents := NewDocumentServer(newReader(t, spaces))
+	documents := NewDocumentServer(newReader(t, spaces), func(string, error) {})
 
 	answer := postAPI(t, documents, "GetDocument", "Chemistry", `{"path":"tiny.pdf"}`)
 
