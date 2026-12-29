@@ -219,7 +219,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		},
 		SetRunMode: func(mode string) {
 			roles.Services.SetRunMode(mode)
-			roles.Dependencies.Replace(newDependencyRegistry(roles.clock, roles.Services.Observe, mode, ""))
+			roles.Dependencies.Replace(roles.newDependencyRegistry(mode, ""))
 		},
 		detection: detection,
 	}

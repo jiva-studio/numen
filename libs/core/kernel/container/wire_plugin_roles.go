@@ -45,6 +45,7 @@ type PluginSupervision struct {
 	Storage          *storage.Storage
 	Health           *plugin.HealthList
 	clock            machineport.Clock
+	libraries        map[string]string
 	account          *identity.Account
 	accountLink      *devicelink.AccountLink
 	presence         *identity.PublishPresence
@@ -127,6 +128,6 @@ func newPluginRoles(clock PluginClock, target, build string, dirs ...string) (*P
 func setPluginStorage(roles *PluginSupervision, cacheRoot, dataRoot string) {
 	roles.Storage.SetStorageRoots(cacheRoot, dataRoot)
 	if models := roles.Storage.GetModelsDir(); models != "" {
-		roles.Dependencies.Replace(newDependencyRegistry(roles.clock, roles.Services.Observe, roles.Services.GetRunMode(), models))
+		roles.Dependencies.Replace(roles.newDependencyRegistry(roles.Services.GetRunMode(), models))
 	}
 }

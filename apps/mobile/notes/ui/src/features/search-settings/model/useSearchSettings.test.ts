@@ -66,7 +66,46 @@ describe('useSearchSettings', () => {
   it('finds semantic search off by default', async () => {
     const { page } = await openSearchSettings()
 
-    expect(page.search.value).toStrictEqual({ pluginId: SEARCH_PLUGIN, isOn: false })
+    expect(page.search.value).toStrictEqual({
+      pluginId: SEARCH_PLUGIN,
+      isOn: false,
+      source: 'connection',
+    })
+  })
+
+  it('turns semantic search on with the model on the phone and no connection', async () => {
+    const { core, page } = await openSearchSettings({
+      getSettings: () => createSettingsAnswer({ source: 'local' }),
+    })
+
+    await page.switches.setOn(true)
+
+    expect(core.listRows).not.toHaveBeenCalled()
+    expect(getSentSettings(core)).toStrictEqual([[[[SEARCH_PLUGIN, 'enabled'], true]]])
+  })
+
+  it('writes the model on the phone as the source', async () => {
+    const { core, page } = await openSearchSettings()
+
+    await page.switches.setSource('local')
+
+    expect(getSentSettings(core)).toStrictEqual([[[[SEARCH_PLUGIN, 'source'], 'local']]])
+    expect(page.search.value?.source).toBe('local')
+  })
+
+  it('writes the connection to Numen Compute with the source', async () => {
+    const { core, page } = await openSearchSettings({
+      getSettings: () => createSettingsAnswer({ source: 'local' }),
+    })
+
+    await page.switches.setSource('connection')
+
+    expect(getSentSettings(core)).toStrictEqual([
+      [
+        [[SEARCH_PLUGIN, 'source'], 'connection'],
+        [[SEARCH_PLUGIN, 'connections'], [{ connection: COMPUTE_CONNECTION }]],
+      ],
+    ])
   })
 
   it('reads semantic search on where its plugin is enabled', async () => {
@@ -80,7 +119,7 @@ describe('useSearchSettings', () => {
   it('turns semantic search on through the connection to Numen Compute', async () => {
     const { core, page } = await openSearchSettings()
 
-    await page.setOn(true)
+    await page.switches.setOn(true)
 
     expect(core.listRows.mock.calls.map(([sent]) => sent.operation)).toStrictEqual(['llm.embed'])
     expect(getSentSettings(core)).toStrictEqual([
@@ -98,7 +137,7 @@ describe('useSearchSettings', () => {
     const { core, page, failures } = await openSearchSettings()
     core.listRows.mockReturnValue({ rows: [] })
 
-    await page.setOn(true)
+    await page.switches.setOn(true)
 
     expect(core.writeSettings).not.toHaveBeenCalled()
     expect(page.search.value?.isOn).toBe(false)
@@ -113,7 +152,7 @@ describe('useSearchSettings', () => {
       getSettings: () => createSettingsAnswer({ enabled: true, source: 'connection' }),
     })
 
-    await page.setOn(false)
+    await page.switches.setOn(false)
 
     expect(getSentSettings(core)).toStrictEqual([[[[SEARCH_PLUGIN, 'enabled'], false]]])
     expect(page.search.value?.isOn).toBe(false)
@@ -124,7 +163,7 @@ describe('useSearchSettings', () => {
     const { core, page } = await openSearchSettings()
     core.listVectorRecipes.mockReturnValue({ recipes: [] })
 
-    await page.setOn(true)
+    await page.switches.setOn(true)
     expect(page.recipes.value).toStrictEqual([])
     expect(vi.getTimerCount()).toBe(1)
 

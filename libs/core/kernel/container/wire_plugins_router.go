@@ -72,7 +72,7 @@ func initializePluginRoles(indexPath string, res *Resources, management *PluginM
 	processes.Failures.SetOnFailure(supervision.ReportPluginFailure(record))
 	processes.Failures.SetErrorHandler(windowlogs.ReportError(record, report, "Plugin host failure"))
 	management.ContentTypes.SetContentTypeTable(contenttype.Open())
-	processes.Dependencies.Replace(newDependencyRegistry(processes.clock, processes.Services.Observe, processes.Services.GetRunMode(), ""))
+	processes.Dependencies.Replace(processes.newDependencyRegistry(processes.Services.GetRunMode(), ""))
 	err := management.Discovery.Discover()
 	windowlogs.RecordError(record, "Plugin discovery failed", err)
 	return err
@@ -114,13 +114,13 @@ func getPluginNames(resolver pluginResolver) func(pluginID string) string {
 	}
 }
 
-func newDependencyRegistry(
-	clock machineport.Clock, observe func(manifest.DependencyRequirement, plugindomain.DependencyStatus), runMode, defaultDir string,
-) supervision.Dependencies {
-	if registry, ok := newMockRegistry(runMode, observe); ok {
+func (s *PluginSupervision) newDependencyRegistry(runMode, defaultDir string) supervision.Dependencies {
+	if registry, ok := newMockRegistry(runMode, s.Services.Observe); ok {
 		return registry
 	}
-	return provision.NewObservedRegistry(observe, provision.NewFileProvisioner(getModelsConfig(clock, defaultDir)))
+	config := getModelsConfig(s.clock, defaultDir)
+	config.Libraries = s.libraries
+	return provision.NewObservedRegistry(s.Services.Observe, provision.NewFileProvisioner(config))
 }
 
 func getModelsConfig(clock machineport.Clock, defaultDir string) provision.Config {

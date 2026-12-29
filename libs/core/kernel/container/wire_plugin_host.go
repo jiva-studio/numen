@@ -14,7 +14,8 @@ import (
 // its identity for them. RegisterBuiltIn, when set, registers the plugins linked into the application after the discovery.
 // Revocations lists the plugin versions the host treats as revoked, or is nil. Clock, when set, is the clock of the
 // host in place of the clock of res. Build names the build of the application, so that what the host keeps of the
-// answers of the plugins across processes is asked again after an update; an empty Build names none.
+// answers of the plugins across processes is asked again after an update; an empty Build names none. Libraries names,
+// by dependency id, the runtime libraries the application ships.
 type PluginHostRequest struct {
 	Target          string
 	Dirs            []string
@@ -25,6 +26,7 @@ type PluginHostRequest struct {
 	Revocations     plugin.RevocationList
 	Clock           PluginClock
 	Build           string
+	Libraries       map[string]string
 }
 
 // BuiltInRegistrar registers a plugin linked into the application from its manifest.json, what makes the handler
@@ -38,6 +40,7 @@ type BuiltInRegistrar interface {
 func OpenPluginRoles(res *Resources, req PluginHostRequest) (*PluginManagement, *PluginSupervision, error) {
 	management, supervision := newPluginRoles(getPluginClock(res, req.Clock), req.Target, req.Build, req.Dirs...)
 	management.Revocations.Replace(req.Revocations)
+	supervision.libraries = req.Libraries
 	openRequestedAccount(res, management, supervision, req.OnAccount)
 	if err := initializePluginRoles(req.IndexPath, res, management, supervision, req.Report); err != nil {
 		return management, supervision, err

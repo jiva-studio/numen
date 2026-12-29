@@ -5,6 +5,7 @@ import {
   createSearchState,
   readSearch,
   type SearchSettingsApi,
+  type SearchSource,
   type SearchState,
   type SemanticSearch,
 } from '@/entities/semantic-search'
@@ -13,6 +14,7 @@ import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFa
 import { t } from '@/shared/lib/t'
 import { getIndexLines } from '../lib/indexState'
 import { useIndexState } from './useIndexState'
+import { useSearchSwitches } from './useSearchSwitches'
 
 function createSearchActions(api: SearchSettingsApi) {
   async function run(
@@ -25,12 +27,14 @@ function createSearchActions(api: SearchSettingsApi) {
     }
   }
   return {
-    switchSearch: ({ pluginId }: SemanticSearch, isOn: boolean) =>
+    switchSearch: ({ pluginId, source }: SemanticSearch, isOn: boolean) =>
       run(async () => {
-        if (isOn) return api.turnOn(pluginId)
+        if (isOn) return api.turnOn(pluginId, source)
         await api.turnOff(pluginId)
         return asValue(undefined)
       }),
+    chooseSource: ({ pluginId }: SemanticSearch, source: SearchSource) =>
+      run(() => api.chooseSource(pluginId, source)),
     deleteRecipe: (recipe: string) => run(() => api.deleteRecipe(recipe)),
   }
 }
@@ -38,7 +42,7 @@ function createSearchActions(api: SearchSettingsApi) {
 /**
  * The search settings screen: the plugin of semantic search and the state of the index are the last ones known in
  * `state` and are read again when it opens;
- * the switch turns semantic search on or off, and a recipe is deleted and the list read again. Why
+ * the switch turns semantic search on or off, its source is chosen, and a recipe is deleted and the list read again. Why
  * neither was done is reported to `onFailure`. `problem` is why the state could not be read, and the status lines say what
  * is unavailable and how far indexing is.
  */
@@ -51,12 +55,11 @@ export function useSearchSettings(
   const { index } = state
   const search = computed(() => state.search.current.value ?? undefined)
   const isLoading = ref(state.search.current.value === undefined)
-  const isSwitching = ref(false)
   const deleting = ref('')
   const problem = ref('')
   const reportFailed = createFailureReporter(onFailure)
 
-  const { switchSearch, deleteRecipe } = createSearchActions(api)
+  const { switchSearch, chooseSource, deleteRecipe } = createSearchActions(api)
 
   const report = (error: unknown): void => {
     problem.value = formatError(error)
@@ -76,22 +79,14 @@ export function useSearchSettings(
     return loadIndexState().catch(report)
   }
 
-  async function setOn(isOn: boolean): Promise<void> {
-    const current = search.value
-    if (current === undefined || isSwitching.value) return
-    isSwitching.value = true
-    try {
-      const switched = await switchSearch(current, isOn)
-      if (!switched.ok) {
-        reportFailed(isOn ? t('semanticSearch.notTurnedOn') : t('semanticSearch.notTurnedOff'), switched.error)
-        return
-      }
-      state.search.set({ ...current, isOn })
-      await reloadIndexState()
-    } finally {
-      isSwitching.value = false
-    }
-  }
+  const { isSwitching, switches } = useSearchSwitches({
+    search,
+    state,
+    switchSearch,
+    chooseSource,
+    reportFailed,
+    reload: reloadIndexState,
+  })
 
   async function remove(recipe: string): Promise<void> {
     if (deleting.value !== '') return
@@ -121,5 +116,5 @@ export function useSearchSettings(
     ]
   })
 
-  return { search, isBusy, recipes, deleting, problem, statusLines, setOn, remove }
+  return { search, isBusy, recipes, deleting, problem, statusLines, switches, remove }
 }

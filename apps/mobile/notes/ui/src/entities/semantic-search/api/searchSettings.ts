@@ -1,6 +1,6 @@
 /**
- * The search settings of the phone: the plugin of semantic search, found by its capability, turned on through the
- * connection to Numen Compute the core detects and off again, the recipes the index keeps vectors of, how far the
+ * The search settings of the phone: the plugin of semantic search, found by its capability, turned on with its source,
+ * the model on the phone or the connection to Numen Compute the core detects, and off again, the recipes the index keeps vectors of, how far the
  * vault is indexed by meaning, and whether its first scan is done.
  */
 import {
@@ -12,7 +12,12 @@ import { llm } from '@numen/plugin-sdk/contracts'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients, SettingsClients } from '@/shared/api/clients'
 import { t } from '@/shared/lib/t'
-import type { IndexProgress, SemanticSearch, VectorRecipe } from '../lib/semanticSearch'
+import type {
+  IndexProgress,
+  SearchSource,
+  SemanticSearch,
+  VectorRecipe,
+} from '../lib/semanticSearch'
 
 /** The capability of the plugin of semantic search. */
 const SEARCH_SOURCE = 'search.source'
@@ -22,6 +27,25 @@ const SHELL = 'app'
 
 type SettingsOwners = Readonly<Record<string, Readonly<Record<string, unknown>> | undefined>>
 
+type WriteSettings = (pluginId: string, values: Readonly<Record<string, unknown>>) => Promise<void>
+
+/** Writes the connection to Numen Compute as the source, beside `values`; the failure is the text the person reads. */
+async function writeConnection(
+  connectionCalls: ReturnType<typeof createConnectionCallClient>,
+  write: WriteSettings,
+  pluginId: string,
+  values: Readonly<Record<string, unknown>>,
+): Promise<Result<undefined, string>> {
+  const row = (await connectionCalls.listRows(SHELL, llm.OPERATION_EMBED)).at(0)
+  if (row === undefined) return asFailure(t('semanticSearch.notSignedIn'))
+  await write(pluginId, {
+    ...values,
+    source: 'connection',
+    connections: [{ connection: row.connectionId }],
+  })
+  return asValue(undefined)
+}
+
 /** The search settings over the settings, connection calls, vector recipes, search and vault state of the core. */
 export function createSearchSettingsApi(
   clients: Pick<SettingsClients, 'settings' | 'vectorRecipes'> &
@@ -29,7 +53,7 @@ export function createSearchSettingsApi(
 ) {
   const connectionCalls = createConnectionCallClient(clients.connectionCalls)
   const recipes = createVectorRecipeClient(clients.vectorRecipes)
-  const write = async (pluginId: string, values: Readonly<Record<string, unknown>>) => {
+  const write: WriteSettings = async (pluginId, values) => {
     await clients.settings.writeSettings({
       settings: Object.entries(values).map(([key, value]) => ({
         keyPath: [pluginId, key],
@@ -46,21 +70,29 @@ export function createSearchSettingsApi(
       if (plugin === undefined) return undefined
       const owners = JSON.parse(answer.settingsJson) as SettingsOwners
       const enabled = owners[plugin.id]?.enabled
+      const source = owners[plugin.id]?.source
       return {
         pluginId: plugin.id,
         isOn: typeof enabled === 'boolean' ? enabled : !plugin.isOffByDefault,
+        source: source === 'local' ? 'local' : 'connection',
       }
     },
 
-    /** Turns semantic search on through the connection to Numen Compute; the failure is the text the person reads. */
-    turnOn: async (pluginId: string): Promise<Result<undefined, string>> => {
-      const row = (await connectionCalls.listRows(SHELL, llm.OPERATION_EMBED)).at(0)
-      if (row === undefined) return asFailure(t('semanticSearch.notSignedIn'))
-      await write(pluginId, {
-        enabled: true,
-        source: 'connection',
-        connections: [{ connection: row.connectionId }],
-      })
+    /** Turns semantic search on with `source`; the failure is the text the person reads. */
+    turnOn: async (pluginId: string, source: SearchSource): Promise<Result<undefined, string>> => {
+      if (source === 'connection')
+        return writeConnection(connectionCalls, write, pluginId, { enabled: true })
+      await write(pluginId, { enabled: true })
+      return asValue(undefined)
+    },
+
+    /** Makes `source` the source of semantic search; the failure is the text the person reads. */
+    chooseSource: async (
+      pluginId: string,
+      source: SearchSource,
+    ): Promise<Result<undefined, string>> => {
+      if (source === 'connection') return writeConnection(connectionCalls, write, pluginId, {})
+      await write(pluginId, { source })
       return asValue(undefined)
     },
 
@@ -94,7 +126,9 @@ export function createSearchSettingsApi(
     deleteRecipe: async (recipe: string): Promise<Result<undefined, string>> => {
       const answer = await recipes.delete(recipe)
       if (answer.ok) return asValue(undefined)
-      return asFailure(answer.error.error === 'inUse' ? t('semanticSearch.vectorsInUse') : answer.error.message)
+      return asFailure(
+        answer.error.error === 'inUse' ? t('semanticSearch.vectorsInUse') : answer.error.message,
+      )
     },
   }
 }

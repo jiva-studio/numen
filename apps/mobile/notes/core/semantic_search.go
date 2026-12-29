@@ -47,8 +47,7 @@ func (r defaultOffRegistrar) RegisterBuiltIn(manifest []byte, serve func(map[str
 }
 
 func setOffByDefault(manifest []byte) []byte {
-	// The phone has no local model to embed with, so semantic search stays off until the person turns it on. A
-	// manifest that is not an object stays one the registration refuses.
+	// Semantic search stays off until the person turns it on. A manifest that is not an object stays one the registration refuses.
 	start := bytes.IndexByte(manifest, '{')
 	return slices.Concat(manifest[:start+1], []byte(`"isOffByDefault":true,`), manifest[start+1:])
 }

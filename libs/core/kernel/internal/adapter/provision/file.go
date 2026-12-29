@@ -24,8 +24,10 @@ var ErrNoFolder = errors.New("no folder to keep dependencies in")
 var ErrOffline = errors.New("fetching is forbidden")
 
 // Config is what dependencies are provisioned from. Getenv reads the host variables a search
-// pattern names; nil reads the environment of this process.
+// pattern names; nil reads the environment of this process. Libraries names, by dependency id, the runtime libraries
+// the application ships, each by the name the loader of the system finds it under.
 type Config struct {
+	Libraries map[string]string
 	Dir       string
 	Offline   bool
 	Client    *http.Client
@@ -81,6 +83,9 @@ func (p *FileProvisioner) Provision(
 ) (_ plugin.ResolvedDependency, err error) {
 	if onProgress == nil {
 		onProgress = func(plugin.DependencyStatus) {}
+	}
+	if shipped, ok := p.findShipped(req); ok {
+		return shipped, nil
 	}
 	if found := findInSearch(req.Search, p.cfg.GetEnv); found != "" {
 		return newResolvedDependency(req, filepath.Dir(found), found), nil
@@ -259,6 +264,14 @@ func newResolvedDependency(req manifest.DependencyRequirement, root, primary str
 	}
 }
 
+func (p *FileProvisioner) findShipped(req manifest.DependencyRequirement) (plugin.ResolvedDependency, bool) {
+	name, ok := p.cfg.Libraries[req.ID]
+	if !ok || req.Kind != manifest.DependencyKindRuntime {
+		return plugin.ResolvedDependency{}, false
+	}
+	return newResolvedDependency(req, "", name), true
+}
+
 // GetEnvName is the variable that holds the path of the dependency: the
 // requirement's envVar metadata, or NUMEN_DEPENDENCY_<ID>.
 func GetEnvName(req manifest.DependencyRequirement) string {
@@ -272,6 +285,9 @@ func GetEnvName(req manifest.DependencyRequirement) string {
 // machine and the folder only: it takes no lock, fetches nothing and leaves the errors of a missing
 // source, an offline machine and a failed download to Provision.
 func (p *FileProvisioner) Resolve(req manifest.DependencyRequirement) (plugin.ResolvedDependency, plugin.DependencyState, error) {
+	if shipped, ok := p.findShipped(req); ok {
+		return shipped, plugin.DependencyStateReady, nil
+	}
 	if found := findInSearch(req.Search, p.cfg.GetEnv); found != "" {
 		return newResolvedDependency(req, filepath.Dir(found), found), plugin.DependencyStateReady, nil
 	}

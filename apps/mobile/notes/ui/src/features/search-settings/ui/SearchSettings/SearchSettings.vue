@@ -1,13 +1,16 @@
 <script setup lang="ts">
 /**
  * The search settings of the phone: the switch "Semantic search" with how far indexing the notes and indexing them
- * by meaning are under it, and the recipes the index keeps vectors of with the deletion of the ones search does not use.
+ * by meaning are under it, the source of the vectors, and the recipes the index keeps vectors of with the deletion of the ones search does not use.
  * What `state` holds from the last opening is shown until it is read again.
  */
-import { SettingsGroup, SwitchRow, type Timer } from '@numen/mobile-ui'
+import { computed, ref } from 'vue'
+import { ActionSheet, SettingsGroup, SwitchRow, ValueRow, type Timer } from '@numen/mobile-ui'
+import { reportFailure, runInBackground } from '@numen/ui'
 import {
   createSearchState,
   type SearchSettingsApi,
+  type SearchSource,
   type SearchState,
 } from '@/entities/semantic-search'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
@@ -25,12 +28,26 @@ const props = withDefaults(
 const emit = defineEmits<{ failure: [failure: ActionFailure] }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { search, isBusy, recipes, deleting, problem, statusLines, setOn, remove } =
+const { search, isBusy, recipes, deleting, problem, statusLines, switches, remove } =
   useSearchSettings(props.api, props.timer, props.state, (failure) => emit('failure', failure))
+const isSourceOpen = ref(false)
+const sources = computed(() => [
+  { id: 'local', text: t('semanticSearch.localModel') },
+  { id: 'connection', text: t('semanticSearch.connection') },
+])
+
+/* -------------------------------- Handlers -------------------------------- */
+function onChooseSource(id: string): void {
+  runInBackground(switches.setSource(id as SearchSource), reportFailure)
+}
 </script>
 
 <template>
-  <section class="search-settings" :aria-label="t('semanticSearch.title')" data-testid="search-settings">
+  <section
+    class="search-settings"
+    :aria-label="t('semanticSearch.title')"
+    data-testid="search-settings"
+  >
     <SettingsGroup>
       <SwitchRow
         :model-value="search?.isOn ?? false"
@@ -39,13 +56,28 @@ const { search, isBusy, recipes, deleting, problem, statusLines, setOn, remove }
         :is-disabled="!search"
         :is-busy="isBusy"
         data-testid="semantic-search"
-        @update:model-value="setOn"
+        @update:model-value="switches.setOn"
+      />
+      <ValueRow
+        v-if="search"
+        :title="t('semanticSearch.source')"
+        :value="sources.find((one) => one.id === search?.source)?.text ?? ''"
+        data-testid="search-source"
+        @open="isSourceOpen = true"
       />
     </SettingsGroup>
     <p v-for="line in statusLines.slice(1)" :key="line" class="search-settings__note" role="status">
       {{ line }}
     </p>
     <VectorRecipeList :recipes="recipes" :deleting="deleting" @delete="remove" />
+    <ActionSheet
+      v-model:open="isSourceOpen"
+      :title="t('semanticSearch.source')"
+      :items="sources"
+      :current="search?.source"
+      :cancel-label="t('common.cancel')"
+      @act="onChooseSource"
+    />
     <p v-if="problem" class="search-settings__note search-settings__problem" role="alert">
       {{ problem }}
     </p>

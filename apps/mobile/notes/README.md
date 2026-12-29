@@ -40,6 +40,8 @@ A fresh start is deleting the folder. `npx vite` in `ui/` serves the page alone,
 
 ## What runs on a phone and what does not
 
+The model of search by meaning runs on the phone with ONNX Runtime, which the application carries as `libonnxruntime.so` from `com.microsoft.onnxruntime:onnxruntime-android`; the core is told its name in `core/libraries_android.go`. The model itself is downloaded when the person chooses it.
+
 The whole of `libs/core/kernel` compiles for `android/arm64` with the NDK, OCR included. Nothing is cut for this build.
 
 `modernc.org/libc` on `android/amd64` — an emulator or a Chromebook — calls `lstat`, `unlink`, `rename` and similar system calls, and Android's seccomp filter kills a process that does. On `arm64` the same library uses the `*at` forms. `make core` therefore binds the core against a copy of libc with the patch of `patches/modernc.org/libc@<version>` applied (`make libc`, in `build/android`); `make check_libc` runs `cmd/seccompcheck` against that copy under a filter that kills those calls, and CI runs it. Every other build takes libc as published.

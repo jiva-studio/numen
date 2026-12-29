@@ -13,7 +13,8 @@ import (
 func TestAMockRunProvisionsPlaceholders(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
-	registry := newDependencyRegistry(GetClock(NewResources()), nil, RunModeMock, "")
+	_, roles := newPluginRoles(GetClock(NewResources()), "md.numen.test", "")
+	registry := roles.newDependencyRegistry(RunModeMock, "")
 
 	model := manifest.DependencyRequirement{
 		ID: "pp-ocr-det", Kind: manifest.DependencyKindModel,

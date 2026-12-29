@@ -16,9 +16,10 @@ Provides meaning-based search across your vault so you can find related notes, b
 
 ## Settings
 
-- **Source**:
+- **Source** (on a phone it is on the Search page, where **Local model** runs E5 small on the phone and works without a network, and **Connection** goes through Numen Compute):
   - **Local model**: Runs privately on your computer at no cost and supports over 100 languages. The performance profile of the settings sizes its threads.
   - **Connection**: Sends the texts to a service through a connection you add on the Connections page of the settings. The plugin has no key and no address of its own.
+    On a phone the choice is on the Search page: **Local model** runs E5 small on the phone and works without a network, **Connection** goes through Numen Compute.
 - **Model** (Local model): Pick one of the suggested models from the list: E5 small (the default, 118 MB, runs well on a CPU), Harrier 270M (better results, 344 MB) and BGE-M3 (large, 569 MB). Any other local model needs a profile of your own, described below.
 - **Connection** (Connection): One row with a connection and an embedding model. Choosing another connection or model indexes the vault again, and the editor asks first because the service may charge for it. Editing the connection so that its address or the profile of the model changes indexes the vault again as well. If the service rejects the key or asks for payment, indexing stops and the status bar names the connection and the reason. If every connection is rate limited and its service says how long to wait, indexing pauses until the shortest of those waits ends.
 - **Smallest piece of text to index for meaning**: Pieces of text shorter than this many characters, such as page numbers and running heads, get no vector, so they do not crowd out real answers. They stay searchable by their words. A note shorter than this is found by its words too. The default is 40, and 0 gives every piece a vector. Changing it does not make the other vectors stale: no text is embedded again, and the vectors of the pieces below the new value are removed.

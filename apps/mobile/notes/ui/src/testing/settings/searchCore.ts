@@ -13,11 +13,15 @@ import {
 
 export function createStorySearch() {
   let isOn = true
+  let source = 'connection'
   let recipes = [CURRENT_RECIPE, { ...OLD_RECIPE, name: 'E5 small' }]
   return createScriptedSearchClients({
-    getSettings: () => createSettingsAnswer({ enabled: isOn }),
+    getSettings: () => createSettingsAnswer({ enabled: isOn, source }),
     writeSettings: ({ settings }) => {
-      isOn = settings.some(({ keyPath, value }) => keyPath[1] === 'enabled' && value === 'true')
+      for (const { keyPath, value } of settings) {
+        if (keyPath[1] === 'enabled') isOn = value === 'true'
+        if (keyPath[1] === 'source') source = JSON.parse(value) as string
+      }
       return {}
     },
     getIndexStats: () => (isOn ? INDEX_STATS : { error: WIRE_ERROR_CODE.NO_SEARCH_SOURCE }),

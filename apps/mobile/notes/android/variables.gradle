@@ -17,5 +17,6 @@ ext {
     androidxEspressoCoreVersion = '3.6.1'
     androidxWorkVersion = '2.12.0'
     playBillingVersion = '9.2.1'
+    onnxRuntimeVersion = '1.23.0'
     cordovaAndroidVersion = '10.1.1'
 }
