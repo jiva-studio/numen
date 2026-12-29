@@ -40,23 +40,29 @@ describe('synced data on the phone', () => {
     ])
   })
 
-  it('sends the switch of an entry', async () => {
+  it('sends quick switches of an entry in order and shows the one that is kept', async () => {
+    let kept = ENTRY
     const { data, plugin } = createData({
-      ListSyncedData: { entries: [ENTRY] },
-      SetSyncedData: {},
+      ListSyncedData: () => ({ entries: [kept] }),
+      SetSyncedData: (body: unknown) => {
+        kept = { ...kept, isOn: (body as { isOn: boolean }).isOn }
+        return {}
+      },
     })
     data.load()
     await settle()
 
     data.toggle(data.rows.value[0]!, false)
+    data.toggle(data.rows.value[0]!, true)
+    data.toggle(data.rows.value[0]!, false)
+    data.load()
+    await settle()
     await settle()
 
     expect(data.rows.value[0]?.isOn).toBe(false)
-    expect(plugin.requests.at(-1)?.body).toStrictEqual({
-      owner: 'sample.search',
-      id: 'embeddings',
-      isOn: false,
-    })
+    expect(plugin.getRequests('SetSyncedData').map((sent) => sent.body)).toStrictEqual(
+      [false, true, false].map((isOn) => ({ owner: 'sample.search', id: 'embeddings', isOn })),
+    )
   })
 
   it('shows the switch as it is kept and says why when it cannot be changed', async () => {

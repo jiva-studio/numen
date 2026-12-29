@@ -26,20 +26,22 @@ export function createSyncedData(
   const entries = shallowRef<readonly SyncedDataEntry[]>([])
   const problem = ref('')
   let latest = 0
+  let pending = 0
+  let writes = Promise.resolve()
 
   async function read(): Promise<void> {
     const asked = ++latest
     const answer = await api.listSyncedData()
-    if (asked !== latest) return
+    if (asked !== latest || pending > 0) return
     if (answer.ok) entries.value = answer.value
     else problem.value = answer.error
   }
 
   async function write(row: SyncedDataRow, isOn: boolean): Promise<void> {
     const answer = await api.setSyncedData(row.owner, row.id, isOn)
-    if (answer.ok) return
-    problem.value = answer.error
-    await read()
+    if (!answer.ok) problem.value = answer.error
+    pending--
+    if (pending === 0) await read()
   }
 
   return {
@@ -63,7 +65,9 @@ export function createSyncedData(
       entries.value = entries.value.map((one) =>
         one.owner === row.owner && one.id === row.id ? { ...one, isOn } : one,
       )
-      runInBackground(write(row, isOn), reportFailure)
+      pending++
+      writes = writes.then(() => write(row, isOn))
+      runInBackground(writes, reportFailure)
     },
   }
 }

@@ -24,12 +24,14 @@ export function createDataView(
     setup: () => {
       const entries = shallowRef<readonly SyncedData[]>([])
       let latest = 0
+      let pending = 0
+      let writes = Promise.resolve()
       const show = (failure: unknown): void =>
         host.ui.notices.show(formatErrorMessage(failure), 'error')
       const load = async (): Promise<void> => {
         const asked = ++latest
         const answer = await client.listSyncedData()
-        if (asked === latest) entries.value = answer.entries
+        if (asked === latest && pending === 0) entries.value = answer.entries
       }
       watch(
         () => {
@@ -53,10 +55,14 @@ export function createDataView(
         entries.value = entries.value.map((one) =>
           one.owner === row.owner && one.id === row.id ? { ...one, isOn } : one,
         )
-        client.setSyncedData({ owner: row.owner, id: row.id, isOn }).catch((failure: unknown) => {
-          show(failure)
-          load().catch(show)
-        })
+        pending++
+        writes = writes
+          .then(() => client.setSyncedData({ owner: row.owner, id: row.id, isOn }))
+          .catch(show)
+          .then(() => {
+            pending--
+            if (pending === 0) load().catch(show)
+          })
       }
       return () => h(VaultDataCard, { rows: rows.value, onToggle: toggle })
     },

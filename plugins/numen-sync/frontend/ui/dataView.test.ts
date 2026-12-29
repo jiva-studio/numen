@@ -14,10 +14,16 @@ const EMBEDDINGS: SyncedData = {
   isOn: true,
 }
 
-const createClient = (entries: readonly SyncedData[]) => ({
-  listSyncedData: vi.fn<DataClient['listSyncedData']>(() => Promise.resolve({ entries })),
-  setSyncedData: vi.fn<DataClient['setSyncedData']>(() => Promise.resolve()),
-})
+const createClient = (declared: readonly SyncedData[]) => {
+  let entries = declared
+  return {
+    listSyncedData: vi.fn<DataClient['listSyncedData']>(() => Promise.resolve({ entries })),
+    setSyncedData: vi.fn<DataClient['setSyncedData']>(({ isOn }) => {
+      entries = entries.map((one) => ({ ...one, isOn }))
+      return Promise.resolve()
+    }),
+  }
+}
 
 const mountView = async (client: DataClient) => {
   const view = mount(createDataView(createMockHostServices(), client, { change: shallowRef() }))
@@ -48,6 +54,25 @@ describe('synced data settings view', () => {
       isOn: false,
     })
     expect(view.get('[role="switch"]').attributes('aria-checked')).toBe('false')
+    view.unmount()
+  })
+
+  it('sends quick switches one after another', async () => {
+    const client = createClient([EMBEDDINGS])
+    const answers: (() => void)[] = []
+    client.setSyncedData.mockImplementation(
+      () => new Promise<void>((resolve) => answers.push(resolve)),
+    )
+    const view = await mountView(client)
+
+    await view.get('[role="switch"]').trigger('click')
+    await view.get('[role="switch"]').trigger('click')
+    await flushPromises()
+
+    expect(client.setSyncedData).toHaveBeenCalledTimes(1)
+    answers[0]!()
+    await flushPromises()
+    expect(client.setSyncedData.mock.calls.map(([sent]) => sent.isOn)).toStrictEqual([false, true])
     view.unmount()
   })
 
