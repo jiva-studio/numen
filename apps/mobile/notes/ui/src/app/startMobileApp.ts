@@ -161,7 +161,9 @@ function createAccount(
   deps: Pick<MobileServices['account'], 'settings' | 'subscription' | 'purchases'>,
 ): MobileServices['account'] {
   return {
-    ...deps,
+    settings: deps.settings,
+    subscription: deps.subscription,
+    purchases: deps.purchases,
     cloudData: createCloudDataApi(core.plugins, core.accountService),
     legal: core.legal,
     subscriptionsUrl: core.subscriptionsUrl,

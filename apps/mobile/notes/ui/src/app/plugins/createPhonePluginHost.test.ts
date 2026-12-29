@@ -19,10 +19,7 @@ import { asFailure } from '@numen/result'
 import { createNoteApi, createPhoneVaultNotes } from '@/entities/note'
 import { createPluginSettingsApi, createPluginSettingValues } from '@/entities/plugin-settings'
 import { createNoteCommands } from '@/features/note-create'
-import {
-  createMobileClients,
-  createSettingsClients,
-} from '@/shared/api/clients'
+import { createMobileClients, createSettingsClients } from '@/shared/api/clients'
 import { createPhonePluginHost } from './createPhonePluginHost'
 import { createPhoneTabServices } from './createPhoneTabServices'
 import { createPhoneWorkspace } from './createPhoneWorkspace'
