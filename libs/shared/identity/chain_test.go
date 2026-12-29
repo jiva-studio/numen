@@ -349,6 +349,40 @@ func TestIsExtensionOf(t *testing.T) {
 	}
 }
 
+func TestHasSameGenesis(t *testing.T) {
+	t.Parallel()
+	a := newChain(t)
+	laptop, err := appended(a.chain, a.recovery, newDevice(t).Public(), "Laptop", epoch().Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	phone, err := appended(a.chain, a.recovery, newDevice(t).Public(), "Phone", epoch().Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored := newChain(t)
+	tests := []struct {
+		name         string
+		chain, other identity.Chain
+		want         bool
+	}{
+		{"a longer chain", laptop, a.chain, true},
+		{"a fork after the genesis", laptop, phone, true},
+		{"another chain of the same recovery words", a.chain, restored.chain, false},
+		{"an empty chain", identity.Chain{}, a.chain, false},
+		{"against an empty chain", a.chain, identity.Chain{}, false},
+		{"two empty chains", identity.Chain{}, identity.Chain{}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := tt.chain.HasSameGenesis(tt.other); got != tt.want {
+				t.Errorf("HasSameGenesis() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestAppendDevice_RefusesADeviceWithoutASigningKey(t *testing.T) {
 	t.Parallel()
 	a := newChain(t)

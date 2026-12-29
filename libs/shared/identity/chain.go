@@ -101,6 +101,12 @@ func (c Chain) IsExtensionOf(prefix Chain) bool {
 	return true
 }
 
+// HasSameGenesis reports whether both chains start with the same entry. A restore from the recovery words starts a chain of its own,
+// which shares the root with the chain of the account and no entry.
+func (c Chain) HasSameGenesis(other Chain) bool {
+	return len(c.entries) > 0 && len(other.entries) > 0 && c.entries.getHash(0) == other.entries.getHash(0)
+}
+
 // AppendDevice returns a new chain; the receiver is not changed.
 func (c Chain) AppendDevice(by Signer, device DevicePublicKey, name string, at time.Time) (Chain, error) {
 	if len(c.entries) == 0 {

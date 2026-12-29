@@ -58,9 +58,9 @@ type Deps struct {
 // one of them waits and is canceled when the last one stops waiting. It counts the lifetime of a session on the clock of
 // the server, from the latest moment the server could have issued the challenge: the server gives a challenge 60 seconds
 // and writes its expiry rounded down to the second. It counts the deletions of the cloud data since the last sign-in that
-// succeeded. A sign-in that ran while the account was dropped keeps no token and signs in again. Where the server holds a
-// chain the core cannot take, as before a restored identity joined its account, it waits for the core to have another chain
-// and signs in with that one.
+// succeeded. A sign-in that ran while the account was dropped keeps no token and signs in again. Where the core refuses the
+// chain of the server because a restored identity did not join its account yet, it waits for the core to have another chain and
+// signs in with that one.
 type SignIn struct {
 	deps Deps
 
@@ -160,6 +160,9 @@ func (s *SignIn) open(ctx context.Context) (domain.Session, error) {
 		return current, err
 	}
 	if err := s.deps.Chains.AdoptChain(ctx, stale.Head); err != nil {
+		if !isJoinPending(presented, stale.Head) {
+			return domain.Session{}, err
+		}
 		if waitErr := waitForOtherChain(ctx, s.deps.Identity, s.deps.Clock, presented); waitErr != nil {
 			return domain.Session{}, errors.Join(err, waitErr)
 		}
