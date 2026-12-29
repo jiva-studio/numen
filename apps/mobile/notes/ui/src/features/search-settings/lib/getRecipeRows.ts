@@ -3,7 +3,6 @@ import type { IndexState, VectorRecipe } from '@/entities/semantic-search'
 import { t } from '@/shared/lib/t'
 import type { VectorRecipeRow } from './searchSettings'
 
-/** How far the vault is indexed under the recipe in use; empty while it is not known. */
 function getProgressText({ size }: VectorRecipe, progress: IndexState['progress']): string {
   if (progress === undefined) return ''
   if (size === 0) return t('semanticSearch.waitingForVectors')

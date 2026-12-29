@@ -23,11 +23,11 @@ export function getChatRows(
   sort: ChatSort,
   now: number,
 ): readonly ChatListRow[] {
-  const formats = createShortDateFormats(getDateLocale())
+  const dateFormats = createShortDateFormats(getDateLocale())
   return summaries.map((chat) => ({
     id: chat.chatId,
     title: chat.title,
-    when: formatShortDate(Date.parse(chat[sort]), now, formats),
+    when: formatShortDate(Date.parse(chat[sort]), now, dateFormats),
   }))
 }
 

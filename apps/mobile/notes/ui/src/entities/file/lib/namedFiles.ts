@@ -6,7 +6,7 @@ const NOTE_EXTENSION = '.md'
 
 const indexes = new WeakMap<readonly VaultFile[], NameIndex>()
 
-const foldName = (name: string): string => name.normalize('NFC').toLowerCase()
+const normalizeName = (name: string): string => name.normalize('NFC').toLowerCase()
 
 const getNames = ({ path, title }: VaultFile): readonly string[] => [
   path,
@@ -19,7 +19,7 @@ function getIndex(files: readonly VaultFile[]): NameIndex {
   if (known) return known
   const index = new Map<string, VaultFile[]>()
   for (const file of files) {
-    for (const name of new Set(getNames(file).map(foldName))) {
+    for (const name of new Set(getNames(file).map(normalizeName))) {
       const named = index.get(name)
       if (named) named.push(file)
       else index.set(name, [file])
@@ -30,7 +30,7 @@ function getIndex(files: readonly VaultFile[]): NameIndex {
 }
 
 function findWhole(files: readonly VaultFile[], name: string): readonly VaultFile[] {
-  const named = getIndex(files).get(foldName(name)) ?? []
+  const named = getIndex(files).get(normalizeName(name)) ?? []
   const byPath = named.filter(({ path }) => path === name || path === name + NOTE_EXTENSION)
   if (byPath.length > 0) return byPath
   const byTitle = named.filter(({ title }) => title === name)

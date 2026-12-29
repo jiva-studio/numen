@@ -53,7 +53,6 @@ function decodeReplyPath(encoded: string): string | undefined {
   }
 }
 
-/** Whether a path the vault does not list can be one of its files. */
 function isPlainPath(path: string): boolean {
   return (
     !/[\\:\p{Cc}]/u.test(path) &&

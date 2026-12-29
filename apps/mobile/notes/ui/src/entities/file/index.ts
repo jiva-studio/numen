@@ -13,4 +13,3 @@ export {
 } from './lib/file'
 export { findNamedFiles } from './lib/namedFiles'
 export { getEntryIcon } from './model/entryIcon'
-export { getSearchExcerpt } from './lib/searchExcerpt'

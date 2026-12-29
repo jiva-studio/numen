@@ -51,13 +51,13 @@ export function useSearchRows(props: SearchRows, titleLimit?: number) {
   return { found, scope, scopes }
 }
 
-/** The scopes with something found. One found before stays offered until the search under way has ended without it. */
 function findScopes(
   props: SearchRows,
   hasChats: boolean,
   previous: readonly SearchScope[],
 ): SearchScope[] {
   const matches = findItems(props.files, props.query, props.textHits)
+  // A scope found before stays offered until the search under way has ended without it.
   const available = new Set<SearchScope>(['all', ...(props.isSearchPending ? previous : [])])
   if (matches.some((file) => file.isNote)) available.add('notes')
   if (matches.some((file) => !file.isNote)) available.add('files')

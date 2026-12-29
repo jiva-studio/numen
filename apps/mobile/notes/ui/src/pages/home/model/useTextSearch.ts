@@ -60,7 +60,6 @@ async function readHits(
   return result.ok ? asValue({ files: result.value, collections: [] }) : result
 }
 
-/** Reads the hits by the words and by the meaning at once, and tells of all found so far after each answer, and of a failure. */
 async function readBothModes(
   search: TextSearchDeps['search'],
   query: { words: string; scope: SearchScope },
