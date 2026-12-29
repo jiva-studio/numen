@@ -9,14 +9,13 @@
 import { computed } from 'vue'
 import { Inbox } from '@lucide/vue'
 import { EmptyState, GroupHeading, ViewHeader } from '@numen/mobile-ui'
-import { getDateLocale, getNow } from '@numen/ui'
 import type { SearchScope, VaultFile } from '@/entities/file'
 import type { ChatTarget } from '@/features/agent-chat'
 import SearchGroups from '../SearchResults/SearchGroups.vue'
 import { NewNoteButton } from '@/features/note-create'
 import { t } from '@/shared/lib/t'
-import { createFileDateFormats, formatFileDate } from '../../lib/fileDate'
 import { findRecent, getItemMeta } from '../../lib/home'
+import { useFileDate } from '../../model/useFileDate'
 import { useSearchRows } from '../../model/useSearchRows'
 import FileRow from '../FileRow/FileRow.vue'
 import type { NotesViewProps } from './NotesView.types'
@@ -37,7 +36,7 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const marks = computed(() => ({ absent: t('home.absentMeta'), downloading: t('home.downloading') }))
-const dateFormats = computed(() => createFileDateFormats(getDateLocale()))
+const { formatDate } = useFileDate()
 const RECENT_COUNT = 4
 
 const { found, scope, scopes } = useSearchRows(props)
@@ -94,7 +93,7 @@ function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: 
   if (hasQuery.value) return { meta: getItemMeta(file, marks.value, isDownloading) }
   if (isDownloading) return { when: marks.value.downloading }
   const { folder, modifiedUnixMs } = file
-  const when = modifiedUnixMs ? formatFileDate(modifiedUnixMs, getNow(), dateFormats.value) : ''
+  const when = modifiedUnixMs ? formatDate(modifiedUnixMs) : ''
   return { detail: folder, when }
 }
 </script>
