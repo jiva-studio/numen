@@ -51,7 +51,7 @@ const openPage = async (history: HistoryHost, opened: string[] = []) => {
   const kind = plugin.getRegisteredTabKinds()[0]
   const state = effectScope().run(() => kind?.open?.('', 'tab-1')) as HistoryTimeline
   const wrapper = mount(PhoneHistory, { props: { state } })
-  await flushPromises()
+  await (vi.isFakeTimers() ? vi.advanceTimersByTimeAsync(0) : flushPromises())
   return { wrapper, state }
 }
 
@@ -120,6 +120,17 @@ describe('the History plugin on the phone', () => {
 
     expect(wrapper.findAll('section')).toHaveLength(2)
     expect(wrapper.findAll('[data-testid="history-run"]')).toHaveLength(2)
+  })
+
+  it('names the days again after midnight', async () => {
+    vi.useFakeTimers({ now: new Date(2026, 3, 14, 23, 59) })
+    const { wrapper } = await openPage(serve([change(1)]))
+    expect(wrapper.find('h2').text()).toBe('Today')
+
+    await vi.advanceTimersByTimeAsync(2 * 60_000)
+
+    expect(wrapper.find('h2').text()).toBe('Yesterday')
+    vi.useRealTimers()
   })
 
   it('opens the note of a row, and not of a deleted file', async () => {

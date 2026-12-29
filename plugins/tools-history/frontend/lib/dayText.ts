@@ -11,10 +11,10 @@ const getFileName = (path: string): string =>
 export function formatDay(start: number, now: number, locale: string): string {
   const today = new Date(now)
   const thisYear = today.getFullYear()
-  today.setHours(0, 0, 0, 0)
-  if (start === today.getTime()) return t('phone.today')
-  today.setDate(today.getDate() - 1)
-  if (start === today.getTime()) return t('phone.yesterday')
+  const getStart = (daysAgo: number): number =>
+    new Date(thisYear, today.getMonth(), today.getDate() - daysAgo).getTime()
+  if (start === getStart(0)) return t('phone.today')
+  if (start === getStart(1)) return t('phone.yesterday')
   return new Intl.DateTimeFormat(locale, {
     weekday: 'long',
     day: 'numeric',

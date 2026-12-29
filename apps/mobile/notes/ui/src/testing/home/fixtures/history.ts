@@ -23,33 +23,35 @@ const getTime = (daysAgo: number, hours: number, minutes: number): number => {
 
 const AGENT = { caller: 'org.example.agent', callerName: 'Vault tools' }
 
+const getRecentTime = (minutesAgo: number): number =>
+  Math.max(getNow() - minutesAgo * MINUTE, getTime(0, 0, 0))
+
 const createEntries = (): readonly Entry[] => {
-  const now = getNow()
   return [
-    { time: now - 2 * MINUTE, kind: 'write', path: 'Projects/Atlas.md' },
-    { time: now - 4 * MINUTE, kind: 'write', path: 'Projects/Atlas.md' },
+    { time: getRecentTime(2), kind: 'write', path: 'Projects/Atlas.md' },
+    { time: getRecentTime(4), kind: 'write', path: 'Projects/Atlas.md' },
     {
-      time: now - 9 * MINUTE,
+      time: getRecentTime(9),
       kind: 'write',
       path: 'Projects/Launch checklist.md',
       ...AGENT,
       changeSet: 'badges',
     },
     {
-      time: now - 9 * MINUTE,
+      time: getRecentTime(9),
       kind: 'write',
       path: 'Projects/Atlas decisions.md',
       ...AGENT,
       changeSet: 'badges',
     },
     {
-      time: now - 10 * MINUTE,
+      time: getRecentTime(10),
       kind: 'create',
       path: 'People/Anna Weber.md',
       ...AGENT,
       changeSet: 'badges',
     },
-    { time: now - 14 * MINUTE, kind: 'create', path: 'Ideas/Saved areas on the map.md' },
+    { time: getRecentTime(14), kind: 'create', path: 'Ideas/Saved areas on the map.md' },
     { time: getTime(1, 21, 40), kind: 'write', path: 'Reading/The Design of Everyday Things.md' },
     {
       time: getTime(1, 18, 5),

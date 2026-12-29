@@ -6,6 +6,7 @@ import { computed, ref, shallowRef, type ComputedRef, type Ref } from 'vue'
 import { runInBackground } from '@numen/ui'
 import type { Disposable, HistoryHost, VaultsHost } from '@numen/plugin-sdk'
 import { groupByDay, type HistoryDay } from '../lib/days'
+import { createDayClock } from './dayClock'
 import { createChangePages } from './pages'
 
 export type TimelineStatus = 'loading' | 'failed' | 'unavailable' | 'empty' | 'ready'
@@ -20,6 +21,7 @@ interface TimelinePlace {
 
 export interface HistoryTimeline {
   readonly days: ComputedRef<readonly HistoryDay[]>
+  readonly now: Readonly<Ref<number>>
   readonly status: ComputedRef<TimelineStatus>
   readonly failure: Readonly<Ref<string>>
   readonly hasMore: Readonly<Ref<boolean>>
@@ -60,6 +62,7 @@ export function createHistoryTimeline(deps: {
   readonly pageSize: number
 }): HistoryTimelineController {
   const pages = createChangePages(deps.vaults ? deps.history : undefined, deps.pageSize)
+  const clock = createDayClock()
   let vaultId = ''
   let watching: Disposable | undefined
 
@@ -78,6 +81,7 @@ export function createHistoryTimeline(deps: {
   return {
     view: {
       days: computed(() => groupByDay(pages.loaded.value)),
+      now: clock.now,
       status,
       failure: pages.failure,
       hasMore: pages.hasMore,
@@ -89,6 +93,7 @@ export function createHistoryTimeline(deps: {
       openFile: deps.openFile,
     },
     start: () => {
+      clock.start()
       watching = deps.vaults?.watch(({ current }) => {
         if (!current || current.id === vaultId) return
         vaultId = current.id
@@ -96,6 +101,7 @@ export function createHistoryTimeline(deps: {
       })
     },
     stop: () => {
+      clock.stop()
       watching?.dispose()
       watching = undefined
       pages.requests.cancel()

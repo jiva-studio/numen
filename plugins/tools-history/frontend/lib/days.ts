@@ -36,18 +36,21 @@ function addChange(files: readonly FileChange[], change: HistoryChange): readonl
   return files.map((file, index) => (index === at ? { ...file, first: change } : file))
 }
 
-function findItem(items: readonly DayItem[], change: HistoryChange): number {
+/** The row the change goes to, or -1 for a new one. An edit on its own joins only the change listed right before it. */
+function findItem(
+  items: readonly DayItem[],
+  change: HistoryChange,
+  previous: HistoryChange | undefined,
+): number {
   if (change.changeSet !== '') return items.findIndex((item) => item.key === change.changeSet)
-  const last = items.at(-1)
-  const lastFile = last?.files.at(-1)
-  const isSame = last && !last.isSet && lastFile && canJoin(lastFile.first, change)
+  const isSame = previous?.changeSet === '' && canJoin(previous, change)
   return isSame ? items.length - 1 : -1
 }
 
 function groupDay(changes: readonly HistoryChange[]): readonly DayItem[] {
   const items: DayItem[] = []
-  for (const change of changes) {
-    const at = findItem(items, change)
+  for (const [index, change] of changes.entries()) {
+    const at = findItem(items, change, changes[index - 1])
     const item = items[at]
     if (item) {
       items[at] = { ...item, files: addChange(item.files, change) }

@@ -1,20 +1,20 @@
 <script setup lang="ts">
 /** The changes of one day under its name. */
 import { computed } from 'vue'
-import { getDateLocale, getNow } from '@numen/ui'
+import { getDateLocale } from '@numen/ui'
 import type { HistoryDay } from '../lib/days'
 import { formatDay } from '../lib/dayText'
 import PhoneHistoryRow from './PhoneHistoryRow.vue'
 import PhoneHistoryRun from './PhoneHistoryRun.vue'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ day: HistoryDay; openRuns: ReadonlySet<string> }>()
+const props = defineProps<{ day: HistoryDay; now: number; openRuns: ReadonlySet<string> }>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ toggle: [run: string]; open: [path: string] }>()
 
 /* --------------------------------- State ---------------------------------- */
-const name = computed(() => formatDay(props.day.start, getNow(), getDateLocale()))
+const name = computed(() => formatDay(props.day.start, props.now, getDateLocale()))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onToggle(key: string): void {
