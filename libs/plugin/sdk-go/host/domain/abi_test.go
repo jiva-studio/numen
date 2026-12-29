@@ -35,7 +35,7 @@ func getPinnedShapes() map[string]string {
 		"TextSegment":        "struct{Text string; Heading string; Selector domain.Selector}",
 		"TextSourceProperty": "struct{Key string; Value string}",
 		"TextVersion": "struct{Path string; PluginID string; Key string; Source domain.TextVersionID; SourceProperty domain.TextSourceProperty; " +
-			"Kind domain.TextKind; File string; InputHash string; TextHash string; CreateTime time.Time}",
+			"Kind domain.TextKind; File string; InputHash string; TextHash string; IsPartial bool; CreateTime time.Time}",
 		"TextVersionID": "string",
 		"Vault":         "struct{ID domain.VaultID; Name string; Path string; ManagedBy string}",
 		"VaultID":       "string",

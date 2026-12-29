@@ -59,7 +59,7 @@ func diskVault(t *testing.T, files map[string]string, hooks diskHooks) (*vault.A
 		Arranger{Notes: NoteChanges{AddLinks: hooks.addLinks, Links: hooks.links}},
 		Stores{
 			StoreReaders: func(v domain.Vault, pluginID string) (vault.StoreReader, error) {
-				return derivedfile.PluginStores{}.Open(v, pluginID)
+				return derivedfile.PluginStores{}.OpenWriter(v, pluginID)
 			},
 			StoreWriters: func(v domain.Vault, pluginID string) (vault.StoreWriter, error) {
 				return derivedfile.PluginStores{}.OpenWriter(v, pluginID)

@@ -40,7 +40,6 @@ func TestNoteIsFoundByMeaningThroughAConnection(t *testing.T) {
 	}
 }
 
-// startEmbeddingServer starts a model that fails the test when it receives one of the known texts.
 func startEmbeddingServer(t *testing.T, known ...string) string {
 	t.Helper()
 	seaVector := []float32{-0.5, -0.5, -0.5, -0.5, 0.5, 0.5, 0.5, 0.5}

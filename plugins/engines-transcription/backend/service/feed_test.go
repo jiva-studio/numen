@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -45,12 +46,19 @@ func (r heldReader) Read(ctx context.Context, path string) ([]byte, domain.FileS
 	}
 }
 
+// The host has the whole transcript of both editions, so a run needs no model: it deletes the state it finds.
 func TestTheMountedPluginTranscribesARecordingAgainThatChangedDuringItsRun(t *testing.T) {
 	const changedSound = "RIFF the bytes of the second edition"
 	space, queue := testsupport.NewSpace("Lectures"), testsupport.NewQueue()
 	space.Vault.SetFile(lecture, lectureSound)
 	setFeed(space, lecture)
-	want := []string{domain.HashContent([]byte(lectureSound)), domain.HashContent([]byte(changedSound))}
+	var whole []domain.TextVersion
+	for _, sound := range []string{lectureSound, changedSound} {
+		key := domain.HashContent([]byte(sound))
+		whole = append(whole, domain.TextVersion{Path: lecture, PluginID: transcribe.PluginID, Key: key})
+		space.Folder.SetFile(key+".state.json", `{"failure":"the model crashed"}`)
+	}
+	space.Texts.SetVersions(lecture, "", whole...)
 	startCh, releaseCh := make(chan struct{}), make(chan struct{})
 	started, release := sync.OnceFunc(func() { close(startCh) }), sync.OnceFunc(func() { close(releaseCh) })
 	hosted := newStubHost(space, queue)
@@ -76,10 +84,10 @@ func TestTheMountedPluginTranscribesARecordingAgainThatChangedDuringItsRun(t *te
 	release()
 
 	deadline := time.After(workDeadline)
-	for !slices.Equal(listWholeKeys(space), want) {
+	for len(listStateFiles(space)) > 0 {
 		select {
 		case <-deadline:
-			t.Fatalf("the transcripts put are %v, want one for each edition: %v", listWholeKeys(space), want)
+			t.Fatalf("the states %v are left, want a run for each edition", listStateFiles(space))
 		case <-time.After(time.Millisecond):
 		}
 	}
@@ -88,6 +96,10 @@ func TestTheMountedPluginTranscribesARecordingAgainThatChangedDuringItsRun(t *te
 			t.Errorf("the task %+v is shown as started by a person", task)
 		}
 	}
+}
+
+func listStateFiles(space *testsupport.Space) []string {
+	return slices.DeleteFunc(space.Folder.ListNames(), func(name string) bool { return !strings.HasSuffix(name, ".state.json") })
 }
 
 func listWholeKeys(space *testsupport.Space) []string {

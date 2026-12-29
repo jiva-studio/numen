@@ -37,7 +37,7 @@ func (s *scene) newReadFiles() *textversion.ReadFiles {
 	return textversion.NewReadFiles(s.versions.Texts, s.versions.Changes)
 }
 
-func readArrived(t *testing.T, s *scene, read *textversion.ReadFiles) []error {
+func readArrivedFiles(t *testing.T, s *scene, read *textversion.ReadFiles) []error {
 	t.Helper()
 	skipped, err := read.Execute(t.Context(), s.vault)
 	if err != nil {
@@ -56,13 +56,13 @@ func TestReadFilesMakesTheArrivedTextLive(t *testing.T) {
 	computer.sendText(t, phone, name)
 	read := phone.newReadFiles()
 
-	readArrived(t, phone, read)
+	readArrivedFiles(t, phone, read)
 
 	phone.requireLive(t, "after the text arrived", id, words)
 	if changed := phone.listener.take(); !slices.Equal(changed, []string{scanPath}) {
 		t.Errorf("the changed files are %v, want the scan", changed)
 	}
-	readArrived(t, phone, read)
+	readArrivedFiles(t, phone, read)
 	if changed := phone.listener.take(); len(changed) != 0 {
 		t.Errorf("a second reading reported %v", changed)
 	}
@@ -78,7 +78,7 @@ func TestReadFilesDropsTheVersionOfADeletedText(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	readArrived(t, s, s.newReadFiles())
+	readArrivedFiles(t, s, s.newReadFiles())
 
 	s.requireLive(t, "after the text was deleted", "", "")
 	if changed := s.listener.take(); !slices.Equal(changed, []string{scanPath}) {
@@ -96,10 +96,10 @@ func TestReadFilesReportsADamagedTextOnceAndReadsItsRepair(t *testing.T) {
 	phone.writeTextFile(t, name, []byte("not a text"))
 	read := phone.newReadFiles()
 
-	if skipped := readArrived(t, phone, read); len(skipped) != 1 || !errors.Is(skipped[0], textdomain.ErrDamagedFile) {
+	if skipped := readArrivedFiles(t, phone, read); len(skipped) != 1 || !errors.Is(skipped[0], textdomain.ErrDamagedFile) {
 		t.Errorf("skipped %v, want the damaged text", skipped)
 	}
-	if skipped := readArrived(t, phone, read); len(skipped) != 0 {
+	if skipped := readArrivedFiles(t, phone, read); len(skipped) != 0 {
 		t.Errorf("the second reading reported %v again", skipped)
 	}
 	if !phone.hasFile(t, name) {
@@ -107,11 +107,11 @@ func TestReadFilesReportsADamagedTextOnceAndReadsItsRepair(t *testing.T) {
 	}
 
 	computer.sendText(t, phone, name)
-	readArrived(t, phone, read)
+	readArrivedFiles(t, phone, read)
 	phone.requireLive(t, "after the repair", id, words)
 }
 
-func TestTheLastWrittenTextOfTwoDevicesIsLiveOnBoth(t *testing.T) {
+func TestTheNewerTextOfTwoDevicesIsLiveOnBoth(t *testing.T) {
 	t.Parallel()
 	computer, phone := newScene(t), newScene(t)
 	for _, one := range []*scene{computer, phone} {
@@ -127,7 +127,7 @@ func TestTheLastWrittenTextOfTwoDevicesIsLiveOnBoth(t *testing.T) {
 		}
 	}
 	for name, one := range map[string]*scene{"computer": computer, "phone": phone} {
-		readArrived(t, one, one.newReadFiles())
+		readArrivedFiles(t, one, one.newReadFiles())
 		if _, words := one.getLiveVersion(t); words != "second reading" {
 			t.Errorf("the %s has %q live, want the last written text", name, words)
 		}

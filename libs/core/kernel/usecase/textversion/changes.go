@@ -39,7 +39,7 @@ func NewChanges(texts *Texts, textFiles VaultReport) *Changes {
 	return &Changes{texts: texts, textFiles: textFiles, listener: noListener{}, lives: map[liveKey]domain.TextVersionID{}}
 }
 
-// ReportTextFiles reports the vault as one whose files of texts changed on this device.
+// ReportTextFiles wakes the plugins that send the files of the vault to other devices.
 func (u *Changes) ReportTextFiles(vaultID domain.VaultID) { u.textFiles(vaultID) }
 
 type noListener struct{}

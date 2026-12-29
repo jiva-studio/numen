@@ -100,7 +100,7 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 	useCases := vaultwiring.CreateNoteUseCases(vaultDeps, db, index, vaultwiring.NoteViews{Moves: hooks.Moves})
 	stores := derivedfile.PluginStores{Options: vaultconfig.Options{ServiceDir: install.ServiceDir}}
 	storeReaders := func(v domain.Vault, pluginID string) (pluginvault.StoreReader, error) {
-		return stores.Open(v, pluginID)
+		return stores.OpenWriter(v, pluginID)
 	}
 	storeWriters := func(v domain.Vault, pluginID string) (pluginvault.StoreWriter, error) {
 		return stores.OpenWriter(v, pluginID)

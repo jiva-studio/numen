@@ -179,8 +179,7 @@ func TestCreateStartsNothingOnlyWhenTheLiveVersionIsMadeFromTheWholeTranscript(t
 
 func TestCreateDuringARunReportsItRunningOverAWholeTranscript(t *testing.T) {
 	s := newScene(t)
-	key := getLectureKey()
-	whole := domain.TextVersion{Path: lecture, PluginID: PluginID, Key: key}
+	whole := domain.TextVersion{Path: lecture, PluginID: PluginID, Key: "another-model"}
 	s.space.Texts.SetVersions(lecture, whole.GetID(), whole)
 	started, release := s.blockModel()
 	if _, err := s.transcriber.Start(t.Context(), "", lecture); err != nil {
