@@ -9,7 +9,7 @@
 import { getPluginText } from '@numen/plugin-host'
 import { getLanguage } from '@numen/ui'
 import type { DeclaredSetting, DeclaringPlugin, SettingValue } from '@/entities/plugin-settings'
-import { isTextKey, t, type TextKey } from '@/shared/lib/t'
+import { isTextKey, t } from '@/shared/lib/t'
 import type { ListedOption, ListedSetting, SettingEditor, SettingUnit } from './settings'
 
 /** One option of a setting, as its sheet lists it. */
@@ -130,22 +130,6 @@ function getOption(option: ListedOption, unit?: SettingUnit): RowOption {
 }
 
 function formatNumber(value: number, unit?: SettingUnit): string {
-  if (unit === 's') return formatSeconds(value)
   if (unit) return t(`settings.units.${unit}`, { count: value })
   return value.toLocaleString(getLanguage(), { maximumFractionDigits: 2 })
-}
-
-function formatSeconds(seconds: number): string {
-  const units: readonly (readonly [number, TextKey])[] = [
-    [604_800, 'settings.units.weeks'],
-    [86_400, 'settings.units.days'],
-    [3_600, 'settings.units.hours'],
-    [60, 'settings.units.minutes'],
-  ]
-  for (const [size, key] of units) {
-    if (seconds >= size && seconds % size === 0) {
-      return t(key, { count: seconds / size })
-    }
-  }
-  return t('settings.units.seconds', { count: seconds })
 }

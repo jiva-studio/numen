@@ -36,7 +36,7 @@ const appOwner = "app"
 func newPhoneSettingKeys(ids phonePlugins) settingKeys {
 	keys := settingKeys{
 		appOwner:  {speechProviderKey, "speech.language"},
-		ids.sync:  {"downloadOnDemand", "syncIntervalSeconds", "removalDelaySeconds"},
+		ids.sync:  {"downloadOnDemand"},
 		ids.agent: {"temperature", "maxSteps"},
 		ids.plex: {
 			"references", "activateCreated", "activateLinked", "showPills", "alignToGrid", "lineThickness", "animationLength",

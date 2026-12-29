@@ -46,10 +46,10 @@ describe('the state of the settings', () => {
         },
       },
     })
-    const writing = settings.write('md.numen.sync/syncIntervalSeconds', 300)
+    const writing = settings.write('md.numen.agents.numen/maxSteps', 300)
 
     await settings.load()
-    expect(settings.changed['md.numen.sync/syncIntervalSeconds']).toBe(300)
+    expect(settings.changed['md.numen.agents.numen/maxSteps']).toBe(300)
 
     finish()
     await writing

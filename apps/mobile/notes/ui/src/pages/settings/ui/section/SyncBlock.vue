@@ -3,7 +3,7 @@
  * The vaults of Numen Sync: every vault of this phone with how it syncs, and the synced vaults of the identity in the
  * cloud that are not on the phone. A tap on a vault of the phone that is not synced turns sync on for it; a tap on a
  * vault in the cloud gets it onto the phone; each asks first in a sheet. New vault, at the foot of the page, asks for a
- * name and makes a synced vault of it. A vault of the phone whose sync is not known yet has no line and opens no sheet. A synced vault of the phone is removed from it after
+ * name and makes a synced vault of it. A vault of the phone whose sync is not known yet has a spinner in place of it and opens no sheet. A synced vault of the phone is removed from it after
  * its sheet asks.
  */
 import { ref, shallowRef } from 'vue'
@@ -77,7 +77,9 @@ function onCreate(): void {
         v-for="vault in vaults.phone.value"
         :key="vault.id"
         :title="vault.name"
-        :detail="vault.detail || '\u00a0'"
+        :value="vault.detail"
+        :is-busy="vault.isSynced === undefined"
+        :busy-label="t('vaults.loading')"
         data-testid="phone-vault"
         :data-vault-name="vault.name"
         @open="onPhoneOpen(vault)"

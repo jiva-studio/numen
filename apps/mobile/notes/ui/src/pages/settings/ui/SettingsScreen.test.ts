@@ -656,7 +656,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
     expect(phone).toEqual([
       expect.stringContaining('Garden'),
       expect.stringContaining('Recipes'),
-      expect.stringContaining('Only on this phone'),
+      expect.stringContaining('Sync off'),
     ])
     expect(
       screen
@@ -699,7 +699,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
     await recipes.trigger('click')
     await flushPromises()
 
-    expect(recipes.text()).toContain('Only on this phone')
+    expect(recipes.text()).toContain('Sync off')
     expect(document.body.textContent).not.toContain('Remove from this phone')
   })
 
@@ -730,7 +730,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
       { title: 'Sync not turned on', reason: 'The sync server could not be reached' },
     ])
     expect(getAlerts(screen)).toEqual([])
-    expect(screen.get('[data-vault-name="Journal"]').text()).toContain('Only on this phone')
+    expect(screen.get('[data-vault-name="Journal"]').text()).toContain('Sync off')
   })
 
   it('reports each step of getting, making and removing a vault that did not work', async () => {
@@ -974,25 +974,25 @@ describe('SettingsScreen with the settings of the plugins', () => {
   })
 
   it('writes the option chosen for a setting and shows it in its row', async () => {
-    const { screen } = await openSettings({}, ['sync'])
+    const { screen } = await openSettings({}, ['agent'])
 
-    await tap(/Sync interval/)
-    await tap('5 minutes')
+    await tap(/Max Steps/)
+    await tap('50')
 
-    expect(screen.text()).toContain('5 minutes')
+    expect(screen.get('[data-setting="md.numen.agents.numen/maxSteps"]').text()).toContain('50')
   })
 
   it('reports a setting that was not saved, and shows the value in force', async () => {
-    const { screen } = await openSettings({ failingActions: ['writeSettings'] }, ['sync'])
+    const { screen } = await openSettings({ failingActions: ['writeSettings'] }, ['agent'])
 
-    await tap(/Sync interval/)
-    await tap('5 minutes')
+    await tap(/Max Steps/)
+    await tap('50')
 
     expect(getFailures(screen)).toEqual([
       { title: 'Setting not saved', reason: 'Numen is not responding' },
     ])
     expect(getAlerts(screen)).toEqual([])
-    expect(screen.text()).not.toContain('5 minutes')
+    expect(screen.get('[data-setting="md.numen.agents.numen/maxSteps"]').text()).toContain('25')
   })
 
   it('reports a choice the phone did not store', async () => {

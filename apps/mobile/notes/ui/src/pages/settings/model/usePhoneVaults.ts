@@ -46,7 +46,7 @@ export function usePhoneVaults(
       return {
         id: vault.id,
         name: vault.name,
-        detail: isSynced ? getSyncLabel(synced, true) : t('settings.sync.onlyOnPhone'),
+        detail: isSynced ? getSyncLabel(synced, true) : t('settings.sync.vaultOff'),
         isSynced,
       }
     }),

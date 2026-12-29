@@ -225,14 +225,14 @@ export const PlexLineThickness: Story = {
   },
 }
 
-/** The sync interval as a list of a few lengths; a choice is written and shown in the row. */
-export const SyncInterval: Story = {
-  args: { start: ['sync'] },
+/** The most steps of a task as a list of a few numbers; a choice is written and shown in the row. */
+export const MaxSteps: Story = {
+  args: { start: ['agent'] },
   play: async ({ canvasElement }) => {
     const canvas = getCanvas(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: /Sync interval/ }))
-    await chooseInSheet('5 minutes')
-    await waitFor(() => expect(canvas.getByRole('button', { name: /Sync interval/ })).toHaveTextContent('5 minutes'))
+    await userEvent.click(await canvas.findByRole('button', { name: /Max Steps/ }))
+    await chooseInSheet('50')
+    await waitFor(() => expect(canvas.getByRole('button', { name: /Max Steps/ })).toHaveTextContent('50'))
   },
 }
 

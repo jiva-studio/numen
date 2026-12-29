@@ -6,7 +6,7 @@ import type { TextKey } from '@/shared/lib/t'
 export type SettingEditor = 'switch' | 'options' | 'page'
 
 /** The unit of a number: seconds, characters or tokens. */
-export type SettingUnit = 's' | 'characters' | 'tokens'
+export type SettingUnit = 'characters' | 'tokens'
 
 /** One option a section offers: a value, alone or with the words the phone shows for it. */
 export type ListedOption =

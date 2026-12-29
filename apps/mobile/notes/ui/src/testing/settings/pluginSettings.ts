@@ -19,20 +19,6 @@ const DECLARING = [
         description: 'Downloads a big file only when you open it',
         value: true,
       },
-      {
-        key: 'syncIntervalSeconds',
-        type: 'number',
-        title: 'Sync interval',
-        description: 'Seconds between checks while the server is not heard',
-        value: 60,
-      },
-      {
-        key: 'removalDelaySeconds',
-        type: 'number',
-        title: 'Removal delay',
-        description: 'How long a removed file is watched before the removal is sent',
-        value: 86_400,
-      },
     ],
   },
   {

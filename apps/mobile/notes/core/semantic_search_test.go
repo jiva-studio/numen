@@ -315,10 +315,10 @@ func TestThePhoneReadsAndWritesOnlyTheSettingsItShows(t *testing.T) {
 		}
 	}
 	status, body := p.send(t, numenv1connect.SettingsServiceWriteSettingsProcedure, map[string]any{
-		"settings": []map[string]any{{"keyPath": []string{"md.numen.sync", "syncIntervalSeconds"}, "value": "300"}},
+		"settings": []map[string]any{{"keyPath": []string{"md.numen.sync", "downloadOnDemand"}, "value": "false"}},
 	}, true)
-	if status != http.StatusOK || !strings.Contains(string(body), `\"syncIntervalSeconds\":300`) {
-		t.Errorf("writing the sync interval answered %d: %s", status, body)
+	if status != http.StatusOK || !strings.Contains(string(body), `\"downloadOnDemand\":false`) {
+		t.Errorf("writing whether big files stay in the cloud answered %d: %s", status, body)
 	}
 	for _, procedure := range []string{
 		numenv1connect.SettingsServiceChoosePluginPathProcedure,

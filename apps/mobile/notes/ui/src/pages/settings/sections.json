@@ -106,21 +106,7 @@
       "blocks": ["sync"],
       "groups": [
         {
-          "settings": [
-            { "setting": "md.numen.sync/downloadOnDemand" },
-            {
-              "setting": "md.numen.sync/syncIntervalSeconds",
-              "unit": "s",
-              "editor": "options",
-              "options": [30, 60, 300, 900]
-            },
-            {
-              "setting": "md.numen.sync/removalDelaySeconds",
-              "unit": "s",
-              "editor": "options",
-              "options": [3600, 86400, 604800, 2592000]
-            }
-          ]
+          "settings": [{ "setting": "md.numen.sync/downloadOnDemand" }]
         }
       ]
     },

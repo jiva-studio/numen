@@ -6,7 +6,6 @@ const SEARCH = 'test.search-source'
 
 const DECLARED = [
   { owner: SYNC, key: 'downloadOnDemand', type: 'boolean', title: 'Keep big files in the cloud', description: 'Downloads a big file only when you open it' },
-  { owner: SYNC, key: 'syncIntervalSeconds', type: 'number', title: 'Sync interval', description: 'Seconds between checks' },
   { owner: PLEX, key: 'lineThickness', type: 'range', title: 'Line thickness', description: 'Width of the lines between notes' },
   { owner: AGENT, key: 'maxSteps', type: 'number', title: 'Max Steps', description: 'Most model requests one task may make' },
 ] as const
@@ -26,7 +25,7 @@ export const LANGUAGE_SETTING = {
 
 export const DEFAULT_SETTINGS: Readonly<Record<string, Record<string, unknown>>> = {
   app: {},
-  [SYNC]: { downloadOnDemand: true, syncIntervalSeconds: 60 },
+  [SYNC]: { downloadOnDemand: true },
   [PLEX]: { lineThickness: 2 },
   [AGENT]: { maxSteps: 25 },
   [SEARCH]: { enabled: true },

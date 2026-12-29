@@ -68,12 +68,12 @@ func TestThePhoneAllowsTheSettingsTheSettingsScreenListsOfItsPlugins(t *testing.
 func TestThePhoneReadsOnlyTheAllowedSettingsOfAPlugin(t *testing.T) {
 	keys := newPhoneSettingKeys(phonePlugins{sync: "md.example.sync", agent: "md.example.agent", search: "md.example.search"})
 	settings := `{"v":1,"app":{"theme":"dark"},` +
-		`"md.example.sync":{"server":"https://sync.example.test","syncIntervalSeconds":300},` +
+		`"md.example.sync":{"server":"https://sync.example.test","downloadOnDemand":false},` +
 		`"md.example.search":{"enabled":true,"model":"small"}}`
 
 	filtered, err := keys.filterSettings(settings)
 
-	if err != nil || filtered != `{"md.example.search":{"enabled":true},"md.example.sync":{"syncIntervalSeconds":300}}` {
+	if err != nil || filtered != `{"md.example.search":{"enabled":true},"md.example.sync":{"downloadOnDemand":false}}` {
 		t.Errorf("the phone read %s, %v", filtered, err)
 	}
 	if _, err := keys.filterSettings(`{"md.example.sync":"https://sync.example.test"}`); err == nil {
