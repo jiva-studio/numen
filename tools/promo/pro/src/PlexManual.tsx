@@ -8,6 +8,7 @@ import { getPointerPlace } from './home/Pointer'
 import { FPS, HEIGHT, WIDTH } from './theme'
 import { ShowAgent, PlayAgentVoice, agentFrames } from './PlexAgent'
 import syncTrack from './home/plex-jump.json'
+import heatTrack from './home/plex-heat.json'
 import leadTrack from './home/plex-route-lead.json'
 import routeTrack from './home/plex-route-take.json'
 import childTrack from './home/plex-manual-child.json'
@@ -15,9 +16,10 @@ import openTrack from './home/plex-manual-open.json'
 
 const questionFrames = 230
 const answerFrames = 144
-const syncFrames = answerFrames + 380
-const leadStart = questionFrames + syncFrames
-const leadFrames = 180
+const syncFrames = answerFrames + 356
+const heatFrames = 132
+const leadStart = questionFrames + syncFrames + heatFrames
+const leadFrames = 72
 const routeFrames = 1080
 const childFrames = 307
 const openFrames = 368
@@ -40,7 +42,7 @@ function ShowSync() {
     place: PLEX_PLACE, video: 'plex-jump', label: 'Plex', track: syncTrack, frames: syncFrames,
     times: [
       [0, 0], [92, 814], [190, 1547], [317, 3157], [356, 3870],
-      [389, 5770], [453, 7380], [472, 7870], [490, 8890], [522, 9634], [syncFrames, 9660],
+      [389, 5770], [453, 7380], [472, 7870], [486, 8700], [syncFrames, 9430],
     ],
     hasNext: true,
     pointerFrom: 80,
@@ -48,12 +50,24 @@ function ShowSync() {
   }} />
 }
 
-function ShowLead() {
+function ShowHeat() {
   const frame = useCurrentFrame()
   return <WindowScene spec={{
+    place: PLEX_PLACE, video: 'plex-heat', label: 'Plex', track: heatTrack, frames: heatFrames,
+    headline: frame < 78 ? 'See it appear in Plex.' : 'Tag the ideas that matter.',
+    times: [
+      [0, 790], [4, 859], [23, 1601], [72, 3087], [98, 4039],
+      [116, 4589], [heatFrames, 5210],
+    ],
+    hasPrevious: true, hasNext: true,
+  }} />
+}
+
+function ShowLead() {
+  return <WindowScene spec={{
     place: PLEX_PLACE, video: 'plex-route-lead', label: 'Plex', track: leadTrack, frames: leadFrames,
-    headline: frame < 54 ? 'See it appear in Plex.' : 'Tag the ideas that matter.',
-    times: [[0, 620], [35, 1321], [57, 1740], [90, 2541], [117, 3010], [132, 5520], [leadFrames, 6440]],
+    headline: 'Tag the ideas that matter.',
+    times: [[0, 3010], [22, 5520], [leadFrames, 6440]],
     hasPrevious: true, hasNext: true,
   }} />
 }
@@ -117,6 +131,7 @@ function PlexManual() {
     <Series>
       <Series.Sequence durationInFrames={questionFrames}><HookScene isPlex /></Series.Sequence>
       <Series.Sequence durationInFrames={syncFrames}><ShowSync /></Series.Sequence>
+      <Series.Sequence durationInFrames={heatFrames}><ShowHeat /></Series.Sequence>
       <Series.Sequence durationInFrames={leadFrames}><ShowLead /></Series.Sequence>
       <Series.Sequence durationInFrames={routeFrames}><ShowRoute /></Series.Sequence>
       <Series.Sequence durationInFrames={childFrames}><ShowChild /></Series.Sequence>

@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 # The recording and narration files are inputs. Keep the original takes outside Git.
-# public/home: plex-jump, plex-route-lead, plex-route-take, plex-manual-child,
+# public/home: plex-jump, plex-heat, plex-route-lead, plex-route-take, plex-manual-child,
 # plex-manual-open and plex-continuous (MP4), plus voice, plex-wide,
 # plex-general and plex-create (MP3). public/agent: opening2, voice and closing2 (MP3).
 # public/audio/music.mp3 uses the existing music track from the home video.
