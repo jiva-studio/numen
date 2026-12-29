@@ -19,27 +19,22 @@ const (
 
 var errSameChain = errors.New("the identity of this device did not join the chain of its account")
 
-type identityReader struct {
-	identity Identity
-	clock    ports.Clock
-}
-
-func (r identityReader) read(ctx context.Context) (domain.Identity, error) {
+func readIdentity(ctx context.Context, identity Identity) (domain.Identity, error) {
 	ctx, cancel := context.WithTimeout(ctx, hostCallTimeout)
 	defer cancel()
-	return r.identity.GetPublicIdentity(ctx)
+	return identity.GetPublicIdentity(ctx)
 }
 
-func (r identityReader) waitForOtherChain(ctx context.Context, presented []byte) error {
+func waitForOtherChain(ctx context.Context, identity Identity, clock ports.Clock, presented []byte) error {
 	for range maxChainReads {
-		public, err := r.read(ctx)
+		public, err := readIdentity(ctx, identity)
 		if err != nil {
 			return err
 		}
 		if !bytes.Equal(public.Chain, presented) {
 			return nil
 		}
-		if err := r.clock.Wait(ctx, chainReadInterval); err != nil {
+		if err := clock.Wait(ctx, chainReadInterval); err != nil {
 			return err
 		}
 	}

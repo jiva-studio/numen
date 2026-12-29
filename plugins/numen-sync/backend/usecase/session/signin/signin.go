@@ -62,8 +62,7 @@ type Deps struct {
 // chain the core cannot take, as before a restored identity joined its account, it waits for the core to have another chain
 // and signs in with that one.
 type SignIn struct {
-	deps     Deps
-	identity identityReader
+	deps Deps
 
 	mu      sync.Mutex
 	state   domain.TokenState
@@ -73,7 +72,7 @@ type SignIn struct {
 
 // NewSignIn returns the sign-in over the dependencies.
 func NewSignIn(deps Deps) *SignIn {
-	return &SignIn{deps: deps, identity: identityReader{identity: deps.Identity, clock: deps.Clock}, mu: sync.Mutex{}, state: domain.TokenState{}, signIns: NewCount(), running: nil}
+	return &SignIn{deps: deps, mu: sync.Mutex{}, state: domain.TokenState{}, signIns: NewCount(), running: nil}
 }
 
 // Execute signs in, or joins the sign-in that runs, and returns its session. Before the person chose Numen Sync on this
@@ -161,7 +160,7 @@ func (s *SignIn) open(ctx context.Context) (domain.Session, error) {
 		return current, err
 	}
 	if err := s.deps.Chains.AdoptChain(ctx, stale.Head); err != nil {
-		if waitErr := s.identity.waitForOtherChain(ctx, presented); waitErr != nil {
+		if waitErr := waitForOtherChain(ctx, s.deps.Identity, s.deps.Clock, presented); waitErr != nil {
 			return domain.Session{}, errors.Join(err, waitErr)
 		}
 	}
@@ -173,7 +172,7 @@ func (s *SignIn) signInOnce(ctx context.Context) (current domain.Session, presen
 	s.mu.Lock()
 	initial := s.state
 	s.mu.Unlock()
-	public, err := s.identity.read(ctx)
+	public, err := readIdentity(ctx, s.deps.Identity)
 	if err != nil {
 		return domain.Session{}, nil, err
 	}
