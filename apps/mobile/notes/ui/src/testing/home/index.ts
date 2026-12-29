@@ -114,16 +114,15 @@ const createIdentity = (isBackedUp: boolean): IdentityApi => ({
   },
 })
 
-/** The switch of the sync of the vaults: the vault named syncs from the start when `isVaultSynced` is set. */
 function createStoryVaultSync(vaultId: string, isVaultSynced: boolean): VaultSync {
   const synced = new Set(isVaultSynced ? [vaultId] : [])
   return {
     getState: (id) => Promise.resolve(asValue({ kind: synced.has(id) ? 'on' : 'off', copyId: '' })),
-    turnOn: (id) => {
+    enable: (id) => {
       synced.add(id)
       return Promise.resolve(asValue(undefined))
     },
-    turnOff: (id) => {
+    disable: (id) => {
       synced.delete(id)
       return Promise.resolve(asValue(undefined))
     },

@@ -188,8 +188,7 @@ function onOpenSettings(page = 'root'): void {
       :inert="isSwitching || undefined"
       :vault="vault"
       :files="items.files.value"
-      :text-search="search.textSearch.value"
-      :downloading="items.downloading.value"
+      :text-search="{ ...search.textSearch.value, downloading: items.downloading.value }"
       :answer="talk.card.value"
       :page="footPage"
       :device="device"
@@ -215,7 +214,7 @@ function onOpenSettings(page = 'root'): void {
   </Transition>
   <VaultSheet
     v-model:open="isVaultsOpen"
-    v-bind="menu"
+    :menu="menu"
     :identity="identity"
     :open-id="vault.id"
     @opened="emit('vault-opened', $event)"

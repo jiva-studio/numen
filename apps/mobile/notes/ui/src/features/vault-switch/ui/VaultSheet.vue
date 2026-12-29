@@ -33,12 +33,14 @@ import VaultSheetHead from './VaultSheetHead.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
-  vaults: VaultApi
+  menu: {
+    readonly vaults: VaultApi
+    readonly usage: UsageApi
+    readonly sync: VaultSync
+    readonly subscription: SubscriptionApi
+  }
   identity: IdentityApi
   openId: string
-  usage: UsageApi
-  sync: VaultSync
-  subscription: SubscriptionApi
 }>()
 
 const isOpen = defineModel<boolean>('open', { default: false })
@@ -58,23 +60,21 @@ defineSlots<{ problems?: () => unknown }>()
 
 /* --------------------------------- State ---------------------------------- */
 const switcher = useVaultSwitch(
-  props.vaults,
+  props.menu.vaults,
   props.identity,
   (vault) => emit('opened', vault),
   (failure) => emit('failure', failure),
 )
 const { listing } = switcher
 const actions = useVaultActions({
-  vaults: props.vaults,
-  sync: props.sync,
-  subscription: props.subscription,
+  ...props.menu,
   switcher,
   getOpenId: () => props.openId,
   onRenamed: (vault) => emit('renamed', vault),
   onFailure: (failure) => emit('failure', failure),
 })
 const isMenuOpen = ref(false)
-const { usage: used } = useUsage(props.usage, isOpen)
+const { usage: used } = useUsage(props.menu.usage, isOpen)
 const { items, current, getChoice } = useVaultChoices(listing, () => props.openId)
 const footActions = computed(() => [
   { id: 'settings', text: t('settings.title'), icon: Settings, testId: 'open-settings' },
@@ -96,7 +96,7 @@ watch(switcher.isBusy, (isBusy) => emit('busy', isBusy))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onLoad(): void {
-  runInBackground(listing.load().then(actions.load), reportFailure)
+  runInBackground(actions.load(), reportFailure)
 }
 
 function onChoose(id: string): void {

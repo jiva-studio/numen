@@ -61,8 +61,9 @@ export function useVaultActions(deps: VaultActionsDeps) {
     return t(hasCopy ? 'vaults.deleteHintCloud' : 'vaults.deleteHint')
   })
 
-  /** Reads whether the open vault syncs. A phone without an identity syncs nothing. */
+  /** Lists the vaults, then reads whether the open one syncs. A phone without an identity syncs nothing. */
   async function load(): Promise<void> {
+    await listing.load()
     state.value = undefined
     const identity = listing.phoneIdentity.value
     if (identity === null) return
@@ -86,7 +87,7 @@ export function useVaultActions(deps: VaultActionsDeps) {
   async function switchSync(): Promise<void> {
     const id = deps.getOpenId()
     const wasSynced = isSynced.value
-    const answer = await (wasSynced ? deps.sync.turnOff(id) : deps.sync.turnOn(id))
+    const answer = await (wasSynced ? deps.sync.disable(id) : deps.sync.enable(id))
     if (answer.ok) return
     const title = wasSynced ? 'vaults.syncNotTurnedOff' : 'settings.sync.notTurnedOn'
     reportFailed(t(title), answer.error)

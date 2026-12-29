@@ -8,8 +8,8 @@ const HANDOVER = 100
 let ringGoneAt = Number.NEGATIVE_INFINITY
 
 /**
- * Whether a loading pane draws its ring: once the delay has passed, so no ring flashes before what arrives within it,
- * and at once when the pane takes the place of one that drew a ring, which would go out and come back.
+ * Whether a loading pane draws its ring: after the delay, so content that arrives within it is shown without a ring, and
+ * at once when the pane replaces one that drew a ring.
  */
 export function useLoadingRing(getDelay: () => number): Readonly<Ref<boolean>> {
   const elapsed = getMonotonicNow() - ringGoneAt

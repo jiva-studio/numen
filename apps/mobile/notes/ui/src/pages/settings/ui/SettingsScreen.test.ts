@@ -669,6 +669,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
     if (!name) throw new Error('no name field')
     name.value = vaultName
     name.dispatchEvent(new Event('input'))
+    await flushPromises()
     await tap(`Create vault “${vaultName}”`)
   }
 
@@ -967,6 +968,29 @@ describe('SettingsScreen with the subscription', () => {
     expect(screen.text()).toContain('12.4 GB of 20 GB')
     expect(getAlerts(screen)).toEqual([])
     expect(getFailures(screen)).toEqual([{ title: 'The plans could not be read', reason: '' }])
+  })
+
+  it('reports why the plans could not be read on the page of the subscription alone', async () => {
+    const setup: PhoneSetup = {
+      answers: { ListPlans: new PluginRefusal('unavailable', 'the plans could not be read', 503) },
+    }
+
+    const { screen } = await openSettings(setup, ['sync'])
+
+    expect(getFailures(screen)).toEqual([])
+  })
+
+  it.each([
+    ['cannot buy in Google Play', 'billingUnavailable', []],
+    ['has no connection to Google Play', 'noConnection', ['alert']],
+  ] as const)('shows a card about a phone that %s only for a passing reason', async (_name, failure, cards) => {
+    const { screen } = await openSettings(
+      { subscription: createSubscription('none'), play: { failure } },
+      ['subscription'],
+    )
+
+    expect(screen.findAll('[data-testid="plan"]')).toEqual([])
+    expect(screen.findAll('.notice-card').map(() => 'alert')).toEqual(cards)
   })
 
   it('opens the terms and the privacy policy in the browser', async () => {

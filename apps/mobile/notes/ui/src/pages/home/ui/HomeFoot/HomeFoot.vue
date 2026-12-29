@@ -154,7 +154,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         :text-hits="textSearch.hits"
         :groups="textSearch.groups"
         :is-search-pending="textSearch.isPending"
-        :downloading="downloading"
+        :downloading="textSearch.downloading"
         :new-title="newNote.title"
         @open="emit('open-item', $event)"
         @create="emit('create-note')"

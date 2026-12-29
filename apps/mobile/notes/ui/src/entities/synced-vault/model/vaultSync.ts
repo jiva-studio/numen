@@ -15,9 +15,9 @@ export interface VaultSyncState {
 export interface VaultSync {
   getState(vaultId: string): Promise<Result<VaultSyncState, string>>
   /** Connects the vault to the synced vault it had before while the cloud still has it, and to a new one otherwise. */
-  turnOn(vaultId: string): Promise<Result<undefined, string>>
+  enable(vaultId: string): Promise<Result<undefined, string>>
   /** Ends the sync on this phone. The notes stay, and so does the synced vault, which the phone remembers. */
-  turnOff(vaultId: string): Promise<Result<undefined, string>>
+  disable(vaultId: string): Promise<Result<undefined, string>>
 }
 
 const getKey = (vaultId: string): string => `numen.vault-copy.${vaultId}`
@@ -38,7 +38,7 @@ export function createVaultSync(
       return asValue({ kind: 'off', copyId: await readCopy(vaultId) })
     },
 
-    async turnOn(vaultId) {
+    async enable(vaultId) {
       const copyId = await readCopy(vaultId)
       if (copyId === '') return api.connectVault({ vaultId, mode: 'new' })
       const listed = await api.listRemoteVaults()
@@ -49,7 +49,7 @@ export function createVaultSync(
       )
     },
 
-    async turnOff(vaultId) {
+    async disable(vaultId) {
       const link = await api.getVaultLink(vaultId)
       if (!link.ok) return asFailure(link.error)
       const stopped = await api.stopSyncingVault(vaultId)

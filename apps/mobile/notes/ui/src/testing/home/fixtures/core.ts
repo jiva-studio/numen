@@ -14,6 +14,7 @@ import { createMobileClients, type MobileClients } from '@/shared/api/clients'
 import type { VaultChangeEvent } from '@numen/plugin-host'
 import { findSources, findTitles, getGraph } from './reading'
 import { ARCHIVE, VAULTS, type Entry, type StoryVault } from './vaults'
+import { createVaultsService } from './vaultsService'
 
 /** The one health item of the phone: the monthly limit is reached. */
 export const COMPUTE_LIMIT = {
@@ -203,19 +204,15 @@ export function createStoryCore(
     vault: {
       getVaultState: () => ({ id: getVault().id, name: getVault().name }),
     },
-    vaultsService: {
-      listVaults: () => ({
-        vaults: vaults.map(({ id, name }) => ({ id, name, path: `/phone/${name}` })),
-      }),
-      openVault: (request) => {
-        if (isFailing('openVault')) return { error: NOTE_ERROR_CODE.UNREADABLE }
-        openId = request.id
-        return {}
+    vaultsService: createVaultsService({
+      vaults,
+      addVault,
+      isOpenFailing: isFailing('openVault'),
+      getOpenId: () => openId,
+      setOpenId: (id) => {
+        openId = id
       },
-      addVault: (request) => ({
-        vault: { id: addVault(request.name), name: request.name, path: request.path },
-      }),
-    },
+    }),
   })
   const synced = vaults
     .slice(0, trouble.isVaultSynced ? 1 : 0)

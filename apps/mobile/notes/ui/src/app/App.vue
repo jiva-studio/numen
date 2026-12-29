@@ -98,10 +98,6 @@ function onVaultOpened(vault: Vault): void {
   services.value.openVault.value = vault
 }
 
-function onVaultRenamed(vault: Vault): void {
-  if (services.value) services.value.openVault.value = vault
-}
-
 /* -------------------------------- Helpers --------------------------------- */
 function getLevel(): number {
   return dictation.level.value
@@ -144,7 +140,7 @@ function getLevel(): number {
       :plex-path="services.focus.lastPath.value"
       @focus="services.focus.setLastPath"
       @vault-opened="onVaultOpened"
-      @vault-renamed="onVaultRenamed"
+      @vault-renamed="services.openVault.value = $event"
       @record="dictation.record"
       @open-link="openLink"
     >

@@ -1,7 +1,7 @@
 import { computed, watch } from 'vue'
 import { getSentence, type ActionFailure } from '../lib/actionFailure'
 
-/** Reports to `onFailure` each of the problems `getProblems` gives, once until it goes away. An empty one is none. */
+/** Reports each problem of `getProblems` to `onFailure` when it appears. An empty text is no problem. */
 export function useProblemNotices(
   getProblems: () => readonly string[],
   onFailure: (failure: ActionFailure) => void,

@@ -20,7 +20,7 @@ export const PurchaseOtherCurrency: Story = {
   args: { setup: { subscription, play: { offers: MIXED_OFFERS } }, start: ['subscription'] },
 }
 
-/** Google Play refuses billing: the page shows the reason and no plans. */
+/** A phone that cannot buy in Google Play: the page shows no plans and no card about it. */
 export const PurchaseUnavailable: Story = {
   args: { setup: { subscription, play: { failure: 'billingUnavailable' } }, start: ['subscription'] },
 }

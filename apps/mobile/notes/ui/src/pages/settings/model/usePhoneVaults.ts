@@ -71,7 +71,7 @@ export function usePhoneVaults(
   }
 
   async function connectVault(id: string): Promise<void> {
-    const connected = await apis.vaultSync.turnOn(id)
+    const connected = await apis.vaultSync.enable(id)
     if (!connected.ok) reportFailed(t('settings.sync.notTurnedOn'), connected.error)
   }
 

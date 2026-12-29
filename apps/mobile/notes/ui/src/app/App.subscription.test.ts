@@ -206,7 +206,7 @@ describe('a subscription never read', () => {
 
     expect(app.text()).not.toContain(NO_SUBSCRIPTION)
     expect(has(app, 'subscription-placeholder')).toBe(true)
-    expect(app.get('[role="alert"]').text()).toContain('no network')
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('No network')
     await tap('Back')
     expect(readLine(app, 'subscription')).toBe('')
   })

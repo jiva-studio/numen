@@ -54,6 +54,24 @@ describe('an open search', () => {
     expect(document.activeElement).toBe(search.get('button').element)
   })
 
+  it('passes on the Enter key, which has the name it is given, and leaves the field open', async () => {
+    const search = mountSearch(true, 'peas')
+    expect(search.get('input').attributes('enterkeyhint')).toBe('search')
+    await search.setProps({ enterKey: 'done' })
+    expect(search.get('input').attributes('enterkeyhint')).toBe('done')
+
+    await search.get('input').trigger('keydown', { key: 'Enter' })
+
+    expect(search.emitted('enter')).toHaveLength(1)
+    expect(search.emitted('update:open')).toBeUndefined()
+  })
+
+  it('ignores the Enter key that ends a composition of the keyboard', async () => {
+    const search = mountSearch(true, 'peas')
+    await search.get('input').trigger('keydown', { key: 'Enter', isComposing: true })
+    expect(search.emitted('enter')).toBeUndefined()
+  })
+
   it('leaves the field open on any other key', async () => {
     const search = mountSearch(true, 'peas')
     await search.get('input').trigger('keydown', { key: 'a' })

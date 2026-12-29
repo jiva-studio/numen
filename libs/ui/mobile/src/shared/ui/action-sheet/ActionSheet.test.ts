@@ -57,6 +57,22 @@ describe('an action sheet', () => {
     expect(sheet.emitted('done')).toBeUndefined()
   })
 
+  it('has a button after the current item alone, which closes the sheet and passes the item on', async () => {
+    const sheet = mountSheet({ current: 'thin', isMenu: true, moreLabel: 'Actions for “Thin”' })
+    await flushPromises()
+    const more = document.body.querySelectorAll<HTMLButtonElement>(
+      '[role="dialog"] button[aria-label="Actions for “Thin”"]',
+    )
+    expect(more).toHaveLength(1)
+
+    more[0]?.click()
+    await flushPromises()
+
+    expect(sheet.emitted('more')).toEqual([['thin']])
+    expect(sheet.emitted('act')).toBeUndefined()
+    expect(sheet.emitted('update:open')).toEqual([[false]])
+  })
+
   it('draws the foot-end slot after the foot actions and follows its state', async () => {
     const percent = ref(20)
     mount(ActionSheet, {

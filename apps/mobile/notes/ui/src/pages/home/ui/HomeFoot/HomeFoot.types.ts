@@ -22,11 +22,15 @@ interface FootPage {
   readonly isEditing: boolean
 }
 
-/** The excerpts a search found in the text of the files, and whether that search still runs. */
+/**
+ * The excerpts a search found in the text of the files, whether that search still runs, and the path of the file that is
+ * downloaded now, empty when none is.
+ */
 interface FootTextSearch {
   readonly hits: TextSearchHits
   readonly groups?: SearchGroups
   readonly isPending: boolean
+  readonly downloading: string
 }
 
 /**
@@ -45,7 +49,6 @@ export interface HomeFootProps {
   readonly vault: Vault
   readonly files: readonly VaultFile[]
   readonly textSearch: FootTextSearch
-  readonly downloading: string
   readonly answer: FootAnswer | null
   readonly page: FootPage
   readonly device: {
