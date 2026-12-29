@@ -4,8 +4,8 @@ cd "$(dirname "$0")"
 
 # The recording and narration files are inputs. Keep the original takes outside Git.
 # public/home: plex-jump, plex-route-lead, plex-route-take, plex-manual-child,
-# plex-manual-open and plex-continuous (MP4), plus voice, plex-nav, plex-wide,
-# plex-general and plex-create (MP3). public/agent: voice and closing2 (MP3).
+# plex-manual-open and plex-continuous (MP4), plus voice, plex-wide,
+# plex-general and plex-create (MP3). public/agent: opening2, voice and closing2 (MP3).
 # public/audio/music.mp3 uses the existing music track from the home video.
 mkdir -p out
 cp public/audio/bgm-source.mp3 public/audio/music.mp3
@@ -26,14 +26,14 @@ ffmpeg -v error -i out/plex-cover.png -frames:v 1 -c:v libwebp -quality 91 -y ou
   --codec=h264 --crf=18 --pixel-format=yuv420p "$@"
 
 # The title bar and graph keep their positions through the change of takes.
-# Frame 3664 contains the terminal used to send the second prompt.
+# Frame 3808 contains the terminal used to send the second prompt.
 ffmpeg -v error -i out/plex-recording.mp4 -filter_complex "
 [0:v]split=3[scene][bar][graph];
-[bar]trim=start_frame=2544:end_frame=2545,crop=406:34:1302:208,format=yuva420p,
-  loop=loop=1910:size=1:start=0,setpts=(N+2545)/(60*TB),fade=t=out:s=1892:n=18:alpha=1[title];
-[graph]trim=start_frame=2544:end_frame=2545,setpts=PTS-STARTPTS,crop=692:314:558:502[before];
-[scene]select='not(eq(n,3664))',fps=60[clean];
+[bar]trim=start_frame=2688:end_frame=2689,crop=406:34:1302:208,format=yuva420p,
+  loop=loop=1910:size=1:start=0,setpts=(N+2689)/(60*TB),fade=t=out:s=1892:n=18:alpha=1[title];
+[graph]trim=start_frame=2688:end_frame=2689,setpts=PTS-STARTPTS,crop=692:314:558:502[before];
+[scene]select='not(eq(n,3808))',fps=60[clean];
 [clean][title]overlay=x=1302:y=208:eof_action=pass:repeatlast=0[v];
-[v][before]overlay=x=558:y=502:enable='between(n,2545,2588)'[out]
+[v][before]overlay=x=558:y=502:enable='between(n,2689,2732)'[out]
 " -map '[out]' -map 0:a -c:v libx264 -preset fast -crf 16 -pix_fmt yuvj420p -c:a copy \
   -movflags +faststart -y out/numen-plex-research.mp4

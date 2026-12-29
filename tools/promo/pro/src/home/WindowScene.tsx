@@ -21,7 +21,8 @@ interface WindowSceneProps {
     readonly place?: Rect
     readonly hasPrevious?: boolean
     readonly hasNext?: boolean
-    readonly isPointerExternal?: boolean
+    readonly pointerStart?: { readonly x: number; readonly y: number }
+    readonly pointerFrom?: number
     readonly hidePointer?: readonly (readonly [number, number])[]
   }
 }
@@ -39,7 +40,12 @@ export const WindowScene: React.FC<WindowSceneProps> = ({ spec }) => {
     extrapolateRight: 'clamp',
   })
   const pointer = getPointerPlace(track, time)
+  const progress = interpolate(frame, [0, 40], [0, 1], { extrapolateRight: 'clamp' })
+  const start = spec.pointerStart ?? pointer
+  const x = start.x + (pointer.x - start.x) * progress
+  const y = start.y + (pointer.y - start.y) * progress
   const isTyping = spec.hidePointer?.some(([start, end]) => time >= start && time < end)
+  const opacity = spec.hasPrevious ? 1 : getPointerShown(spec, frame, spec.pointerFrom)
   const scale = place.width / RECORDING.width
   return (
     <AbsoluteFill style={{ opacity: exit, fontFamily: FONTS.sans }}>
@@ -53,10 +59,10 @@ export const WindowScene: React.FC<WindowSceneProps> = ({ spec }) => {
           raised={1}
         />
         <Pointer
-          x={place.x + pointer.x * scale}
-          y={place.y + pointer.y * scale}
+          x={place.x + x * scale}
+          y={place.y + y * scale}
           sinceClick={getSinceClick(spec, frame)}
-          opacity={spec.isPointerExternal || isTyping ? 0 : spec.hasPrevious ? 1 : getPointerShown(spec, frame)}
+          opacity={isTyping ? 0 : opacity}
         />
       </div>
     </AbsoluteFill>
