@@ -169,8 +169,6 @@ func (u *PullChanges) Execute(ctx context.Context, in ports.PullInput) (restore.
 	return state.Progress.GetResult(), err
 }
 
-// readChanges reads the changes after the position of the vault. A first pull takes the declared files of the whole
-// vault before its first note.
 func (u *PullChanges) readChanges(r *run) func(context.Context) error {
 	return func(ctx context.Context) error {
 		if r.link.ServerSeq == 0 {

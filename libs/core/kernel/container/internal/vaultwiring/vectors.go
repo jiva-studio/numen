@@ -7,8 +7,8 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vectorrecipe"
 )
 
-// VectorReports are told of a vault: Changed of one whose files changed on this device, Imported of one that got
-// vectors from another.
+// VectorReports receive a vault: Changed one whose files changed on this device, Imported one that got vectors from
+// another.
 type VectorReports struct {
 	Changed, Imported vectorrecipe.VaultReport
 }

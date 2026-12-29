@@ -237,7 +237,7 @@ func TestTheVectorsADeviceMadeReachAnotherDeviceThroughAFile(t *testing.T) {
 	}
 }
 
-func TestCleanFiles_RemovesAFileWhoseTextsAreGone(t *testing.T) {
+func TestCleanFiles_RemovesTheFileOfRemovedTexts(t *testing.T) {
 	d := openDevice(t)
 	saveBook(t, d, "heat flows", "frost falls")
 	d.flush(t)

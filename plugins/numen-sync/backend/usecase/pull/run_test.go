@@ -36,7 +36,10 @@ func (b worldRuns) Build(state RunState) RunParts {
 		Vault: state.Input.VaultID, Remote: state.Remote, Link: state.Link, Progress: state.Progress,
 	})
 	b.w.Declared = state.Declared
-	return RunParts{Pages: pages, Applier: apply.NewDeclaredFirst(b.w.NewApplier(), apply.DeclaredParts{Verifier: b.w.Verifier, Records: b.w.Records, Declared: state.Declared}), Removals: b.w.NewRemovals(), Report: b.w.Report}
+	applier := apply.NewDeclaredFirst(b.w.NewApplier(), apply.DeclaredParts{
+		Verifier: b.w.Verifier, Records: b.w.Records, Declared: state.Declared,
+	})
+	return RunParts{Pages: pages, Applier: applier, Removals: b.w.NewRemovals(), Report: b.w.Report}
 }
 
 // keptUploads keeps every upload.

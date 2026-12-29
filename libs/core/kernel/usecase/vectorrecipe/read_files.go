@@ -76,12 +76,8 @@ func (u *ReadFiles) read(ctx context.Context, v domain.Vault) (skipped []error, 
 	if err != nil {
 		return nil, err
 	}
-	for _, state := range states {
-		if !slices.ContainsFunc(found, func(one domain.FileStat) bool { return one.Path == state.Name }) {
-			if err := u.states.ForgetFile(ctx, v.ID, state.Name); err != nil {
-				return nil, err
-			}
-		}
+	if err := u.forgetMissing(ctx, v, states, found); err != nil {
+		return nil, err
 	}
 	added := 0
 	for _, one := range found {
@@ -104,6 +100,19 @@ func (u *ReadFiles) read(ctx context.Context, v domain.Vault) (skipped []error, 
 		u.report(v.ID)
 	}
 	return skipped, nil
+}
+
+func (u *ReadFiles) forgetMissing(
+	ctx context.Context, v domain.Vault, states []vector.FileState, found []domain.FileStat,
+) error {
+	for _, state := range states {
+		if !slices.ContainsFunc(found, func(one domain.FileStat) bool { return one.Path == state.Name }) {
+			if err := u.states.ForgetFile(ctx, v.ID, state.Name); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (u *ReadFiles) readOne(ctx context.Context, v domain.Vault, state vector.FileState) (int, error) {

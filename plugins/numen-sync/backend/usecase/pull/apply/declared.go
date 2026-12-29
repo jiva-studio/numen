@@ -18,7 +18,6 @@ type DeclaredFirst struct {
 	verifier Verifier
 	records  *transfer.Table
 	declared transfer.MaskSet
-	// applied holds the revisions applied ahead of their page, by their position.
 	applied map[uint64]bool
 }
 

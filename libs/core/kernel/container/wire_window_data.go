@@ -16,7 +16,6 @@ type windowData struct {
 	built    *windowkeptfiles.Window
 }
 
-// openWindowData adds the keeping of the files to what startup closes, leaves and wakes.
 func openWindowData(
 	c Config, exec *PluginExecution, res *Resources, startup *windowwiring.Startup, vaultDeps vaultwiring.Parts, limits history.Limits,
 ) windowData {

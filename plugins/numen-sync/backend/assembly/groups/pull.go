@@ -95,8 +95,11 @@ func (b pullRuns) Build(state pull.RunState) pull.RunParts {
 		Fetches: fetcher, Removals: removals, Records: state.Records, Report: notes, Progress: state.Progress, Retries: deps.Retries, Clock: deps.Clock,
 		Vault: vault,
 	})
+	declaredFirst := apply.NewDeclaredFirst(applier, apply.DeclaredParts{
+		Verifier: verifier, Records: state.Records, Declared: state.Declared,
+	})
 	pages := page.New(deps.Revisions, deps.Format, deps.State, page.Parts{
 		Vault: vault, Remote: state.Remote, Link: state.Link, Progress: state.Progress,
 	})
-	return pull.RunParts{Pages: pages, Applier: apply.NewDeclaredFirst(applier, apply.DeclaredParts{Verifier: verifier, Records: state.Records, Declared: state.Declared}), Removals: removals, Report: notes}
+	return pull.RunParts{Pages: pages, Applier: declaredFirst, Removals: removals, Report: notes}
 }
