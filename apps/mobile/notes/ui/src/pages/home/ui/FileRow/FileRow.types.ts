@@ -1,6 +1,6 @@
 import type { SearchExcerpt, VaultFile } from '@/entities/file'
 
-/** A file of a list: `meta` stands under its title, `detail` and `when` at the end of the row. */
+/** The file of a row and its words: `meta` is the line under the title, `detail` and `when` are at the end of the row. */
 export interface FileRowProps {
   readonly file: VaultFile
   readonly meta?: string

@@ -15,7 +15,7 @@ import type { ChatTarget } from '@/features/agent-chat'
 import SearchGroups from '../SearchResults/SearchGroups.vue'
 import { NewNoteButton } from '@/features/note-create'
 import { t } from '@/shared/lib/t'
-import { formatFileDate } from '../../lib/fileDate'
+import { createFileDateFormats, formatFileDate } from '../../lib/fileDate'
 import { findRecent, getItemMeta } from '../../lib/home'
 import { useSearchRows } from '../../model/useSearchRows'
 import FileRow from '../FileRow/FileRow.vue'
@@ -37,6 +37,7 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const marks = computed(() => ({ absent: t('home.absentMeta'), downloading: t('home.downloading') }))
+const dateFormats = computed(() => createFileDateFormats(getDateLocale()))
 const RECENT_COUNT = 4
 
 const { found, scope, scopes } = useSearchRows(props)
@@ -88,13 +89,12 @@ function onNewNote(): void {
 }
 
 /* -------------------------------- Helpers --------------------------------- */
-/** What a row says beside its title: a search result its quiet line, any other file its folder and when it was changed. */
 function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: string } {
   const isDownloading = file.path === props.downloading
   if (hasQuery.value) return { meta: getItemMeta(file, marks.value, isDownloading) }
   if (isDownloading) return { when: marks.value.downloading }
   const { folder, modifiedUnixMs } = file
-  const when = modifiedUnixMs ? formatFileDate(modifiedUnixMs, getNow(), getDateLocale()) : ''
+  const when = modifiedUnixMs ? formatFileDate(modifiedUnixMs, getNow(), dateFormats.value) : ''
   return { detail: folder, when }
 }
 </script>
@@ -211,12 +211,6 @@ function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: 
 .notes-view__empty {
   flex: 1;
   min-block-size: 0;
-}
-
-/* The icon of a row takes no more than its width, so it starts where the headings do. */
-.notes-view:not(.notes-view--search) .notes-view__section {
-  --numen-sheet-lead: var(--numen-phone-list-icon);
-  --numen-sheet-row: var(--numen-phone-list-row);
 }
 
 .notes-view__section {

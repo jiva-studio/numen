@@ -13,6 +13,7 @@ The window has one type scale and three roles that draw from it. This page names
 | `--numen-text-3`                         | `1.125rem`                       | interface scale                      |
 | `--numen-text-4`                         | `1.375rem`                       | interface scale                      |
 | `--numen-font-size`                      | `--numen-text-2`                 | interface scale                      |
+| `--numen-loading-text`                   | `--numen-text-1`                 | interface scale                      |
 | `--numen-title-size`                     | `--numen-text-3`                 | interface scale                      |
 | `--numen-display-size`                   | `--numen-text-4`                 | interface scale                      |
 | `--numen-reading-size`                   | `0.8125rem` times the text scale | interface scale, then text scale     |

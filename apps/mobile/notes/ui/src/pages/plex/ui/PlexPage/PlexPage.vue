@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
  * The Plex tab: the pane of the tab kind a plugin registered, opened on `path`, the note last opened, and not moved
- * to a path it says it shows already, `shownPath`. While no kind is registered it shows a spinner as long as the
- * plugins are loading, and then says that there is no plex, with the reason in `failure` when it is known.
+ * to a path it says it shows already, `shownPath`. While no kind is registered it shows that it is loading as long
+ * as the plugins are, and then says that there is no plex, with the reason in `failure` when it is known.
  */
 import { NoticeCard } from '@numen/mobile-ui'
 import type { AnyTabKind } from '@numen/plugin-host'

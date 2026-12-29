@@ -27,12 +27,12 @@ describe('PlexPage', () => {
     expect(page.find('[data-testid="plex-empty"]').exists()).toBe(false)
   })
 
-  it('shows only a spinner while the plugins are loading', () => {
+  it('shows only that it is loading while the plugins are loading', () => {
     const page = mount(PlexPage, { props: { kind: null, path: 'Cooking.md', isLoading: true } })
 
-    expect(page.find('[data-testid="plex-loading"]').exists()).toBe(true)
+    expect(page.get('[data-testid="plex-loading"]').attributes('role')).toBe('status')
     expect(page.find('[data-testid="plex-empty"]').exists()).toBe(false)
-    expect(page.text()).toBe('')
+    expect(page.text()).toBe('Loading…')
   })
 
   it('says that there is no plex, and why, once the loading ended without one', () => {

@@ -37,6 +37,7 @@
   /* A screen that loads: a ring in its middle, over the words when there are any. */
   --numen-loading-direction: column;
   --numen-loading-text: var(--numen-phone-text);
+  --numen-loading-line: var(--numen-phone-line);
   --numen-loading-ring: 1.75rem;
   --numen-loading-ring-line: 0.1875rem;
   /* The row of buttons at the lower edge of a message field, which a long text runs on under. */

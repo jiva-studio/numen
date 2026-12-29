@@ -13,6 +13,7 @@ type Entry = {
   isFolder?: boolean
   isNote?: boolean
   isAbsent?: boolean
+  modifiedUnixMs?: bigint
 }
 
 function createVault(folders: Readonly<Record<string, readonly Entry[]>>) {
@@ -92,6 +93,19 @@ describe('createFileApi.listVaultFiles', () => {
       { path: 'LICENSE', kind: 'other', isNote: false, isAbsent: false },
       { path: 'Talk.m4a', kind: 'audio', isNote: false, isAbsent: false },
     ])
+  })
+
+  it('lists the time of the last change of a file, and none where the vault does not know it', async () => {
+    const { api } = createVault({
+      '': [
+        { path: 'Bread.md', name: 'Bread.md', isNote: true, modifiedUnixMs: 1_798_000_000_000n },
+        { path: 'Soup.md', name: 'Soup.md', isNote: true, modifiedUnixMs: 0n },
+      ],
+    })
+
+    const [bread, soup] = await api.listVaultFiles()
+    expect(bread?.modifiedUnixMs).toBe(1_798_000_000_000)
+    expect(soup).not.toHaveProperty('modifiedUnixMs')
   })
 
   it('lists a file once when a folder lists it twice', async () => {

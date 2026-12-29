@@ -134,6 +134,17 @@ describe('the History plugin on the phone', () => {
     expect(rows[0]?.text()).toContain('Created')
   })
 
+  it('shows the time of a change at the end of its row, and of an agent run once, on the run', async () => {
+    const { wrapper } = await openPage(
+      serve([change(2), change(1, { changeSet: 'run', path: 'Garden/Basil.md' })]),
+    )
+
+    const [single, inRun] = wrapper.findAll('[data-testid="history-row"]')
+    expect(single?.text()).toContain('12:00')
+    expect(inRun?.text()).not.toContain('12:00')
+    expect(wrapper.get('[data-testid="history-run"]').text()).toContain('12:00')
+  })
+
   it('shows an agent run that crosses midnight as a row in both days', async () => {
     const run = { changeSet: 'run', caller: 'org.example.agent' }
     const { wrapper } = await openPage(

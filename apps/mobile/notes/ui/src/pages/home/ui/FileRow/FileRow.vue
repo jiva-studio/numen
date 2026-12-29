@@ -73,7 +73,11 @@ function onDrop(): void {
   transition: none;
 }
 
+/* The icon of a row takes no more than its width, so it starts where the headings of the list do. */
 .file-row__open {
+  --list-row-height: var(--numen-phone-list-row);
+  --list-row-icon: var(--numen-phone-list-icon);
+
   flex: 1;
   min-inline-size: 0;
 }

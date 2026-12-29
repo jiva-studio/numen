@@ -3,12 +3,14 @@ import type { Component } from 'vue'
 /** The kind of a row item, which picks its icon: a text, a document, a picture, a recording, or anything else. */
 export type RowKind = 'text' | 'document' | 'image' | 'audio' | 'other'
 
+/**
+ * The words and the icon of a row. `detail` and `when` are at the end of the line of the title: a long `detail` is cut,
+ * and the time `when` after it is always shown in full.
+ */
 export interface ListRowProps {
   title: string
   meta?: string
-  /** Quiet words at the end of the row, on the line of the title; cut when they are long. */
   detail?: string
-  /** The time after `detail`, never cut. */
   when?: string
   kind?: RowKind
   icon?: Component

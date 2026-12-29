@@ -30,6 +30,7 @@ const isShown = useDelayedFlag(() => props.delay)
 .loading-indicator {
   flex-direction: var(--numen-loading-direction);
   font-size: var(--numen-loading-text);
+  line-height: var(--numen-loading-line);
 }
 
 .loading-indicator__ring {
