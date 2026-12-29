@@ -39,13 +39,13 @@ const (
 // EntryID is the row of an entry in the history of the vaults.
 type EntryID int64
 
-// Position is where an entry stands in the order of the history: by time, then by row.
+// Position is the sort key of an entry in the history: its time, then its row.
 type Position struct {
 	Time time.Time
 	ID   EntryID
 }
 
-// IsAfter reports whether p stands later in the history than other.
+// IsAfter reports whether p is later in the history than other.
 func (p Position) IsAfter(other Position) bool {
 	if !p.Time.Equal(other.Time) {
 		return p.Time.After(other.Time)
@@ -73,7 +73,7 @@ type Entry struct {
 	IsReverted       bool
 }
 
-// GetPosition returns where the entry stands in the order of the history.
+// GetPosition returns the sort key of the entry.
 func (e Entry) GetPosition() Position { return Position{Time: e.Time, ID: e.ID} }
 
 // Source is who made the entries a listing keeps.
