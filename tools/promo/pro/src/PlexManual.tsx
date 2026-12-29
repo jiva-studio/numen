@@ -10,31 +10,28 @@ import track from './home/plex-continuous.json'
 import timing from './home/plex-retimed-timing.json'
 
 const questionFrames = 230
-const routeStart = 934
-const childStart = routeStart + 1080
-const labelStart = childStart + 675
-const outroStart = labelStart + agentFrames
+const { actions } = timing
+const agentStart = questionFrames + timing.times[1][0] - timing.first
+const outroStart = agentStart + agentFrames
 const total = outroStart + 245
 
 function ShowPlex() {
   const frame = useCurrentFrame()
-  const position = questionFrames + frame
-  const agent = position - labelStart
-  const headline = frame < 92 ? 'Plex helps you find it.'
-    : frame < 244 ? 'Pick a note you remember.'
-    : frame < 361 ? 'Explore related ideas.'
-    : frame < 476 ? 'Add a link in your note.'
-    : frame < 578 ? 'See it appear in Plex.'
-    : position < routeStart ? 'Tag the ideas that matter.'
-    : position < routeStart + 300 ? 'Child · Explore a more specific idea.'
-    : position < routeStart + 600 ? 'Parent · See the bigger idea.'
-    : position < routeStart + 900 ? 'Jump · Follow a related idea across branches.'
-    : position < childStart ? 'Back to your starting point.'
-    : position < childStart + 158 ? 'Drag down to create a child note.'
-    : position < childStart + 307 ? 'Stay on the original note.'
-    : position < childStart + 439 ? 'Click the new note to open it.'
-    : position < labelStart ? 'Drag up to link it to a broader idea.'
-    : agent < 305 ? 'Say what the connection means.'
+  const agent = questionFrames + frame - agentStart
+  const headline = frame < actions.demon ? 'Plex helps you find it.'
+    : frame < actions.edit ? 'Pick a note you remember.'
+    : frame < actions.graph ? 'Add a link in your note.'
+    : frame < actions.leave ? 'See it appear in Plex.'
+    : frame < actions.child ? 'Tag the ideas that matter.'
+    : frame < actions.parentNote ? 'Child · Explore a more specific idea.'
+    : frame < actions.jump ? 'Parent · See the bigger idea.'
+    : frame < actions.jumpBack ? 'Jump · Follow a related idea across branches.'
+    : frame < actions.create ? 'Back to your starting point.'
+    : frame < actions.created ? 'Drag down to create a child note.'
+    : frame < actions.select ? 'Stay on the original note.'
+    : frame < actions.higher ? 'Click the new note to open it.'
+    : frame < actions.label ? 'Drag up to link it to a broader idea.'
+    : frame < actions.labeled ? 'Say what the connection means.'
     : agent < timing.first ? 'Let your agent build the map.'
     : agent < timing.children ? 'Ask for two connected notes.'
     : agent < timing.second ? 'Two child notes, linked by a jump.'
@@ -46,7 +43,7 @@ function ShowPlex() {
     frames: outroStart - questionFrames,
     times: timing.times.map(([at, time]) => [at, time] as const),
     hidePointer: timing.typing.map(([from, to]) => [from, to] as const),
-    pointerFrom: 80,
+    pointerFrom: 32,
   }} />
 }
 
@@ -56,7 +53,6 @@ function ShowOutro() {
 
 const voice = [
   {at: 6, from: 0, to: 3.56},
-  {at: labelStart + 26, from: 13.42, to: 17.25},
   {at: outroStart + 6, from: 17.25, to: 20.4},
 ]
 
@@ -71,20 +67,26 @@ function PlexManual() {
       <Series.Sequence durationInFrames={total - outroStart}><ShowOutro /></Series.Sequence>
     </Series>
     <Narration lines={voice} />
-    <Sequence from={labelStart} durationInFrames={agentFrames}>
+    <Sequence from={agentStart} durationInFrames={agentFrames}>
       <PlayAgentVoice />
     </Sequence>
-    <Sequence from={questionFrames - 9} durationInFrames={346}>
-      <Audio src={staticFile('agent/opening2.mp3')} />
+    <Sequence from={questionFrames - 9} durationInFrames={368}>
+      <Audio src={staticFile('agent/opening2.mp3')} playbackRate={0.96} />
     </Sequence>
-    <Sequence from={questionFrames + 365} durationInFrames={339}>
-      <Audio src={staticFile('home/plex-wide.mp3')} startFrom={206} />
+    <Sequence from={613} durationInFrames={228}>
+      <Audio src={staticFile('home/plex-wide.mp3')} startFrom={206} endAt={421} playbackRate={0.94} />
     </Sequence>
-    <Sequence from={routeStart + 5} durationInFrames={1052}>
+    <Sequence from={898} durationInFrames={111}>
+      <Audio src={staticFile('home/plex-wide.mp3')} startFrom={421} playbackRate={0.97} />
+    </Sequence>
+    <Sequence from={1033} durationInFrames={1052}>
       <Audio src={staticFile('home/plex-general.mp3')} />
     </Sequence>
-    <Sequence from={childStart + 1} durationInFrames={654}>
-      <Audio src={staticFile('home/plex-create.mp3')} />
+    <Sequence from={2101} durationInFrames={718}>
+      <Audio src={staticFile('home/plex-create.mp3')} playbackRate={0.91} />
+    </Sequence>
+    <Sequence from={questionFrames + actions.label + 6} durationInFrames={253}>
+      <Audio src={staticFile('home/voice.mp3')} startFrom={805} endAt={1035} playbackRate={0.91} />
     </Sequence>
     <Audio src={staticFile('audio/music.mp3')} volume={music} />
   </AbsoluteFill>
