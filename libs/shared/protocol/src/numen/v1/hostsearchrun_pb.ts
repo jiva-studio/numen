@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/hostsearchrun.proto.
  */
 export const file_numen_v1_hostsearchrun: GenFile = /*@__PURE__*/
-  fileDesc("ChxudW1lbi92MS9ob3N0c2VhcmNocnVuLnByb3RvEghudW1lbi52MSJgChJTdGFydFNlYXJjaFJlcXVlc3QSDQoFcXVlcnkYASABKAkSJAoIcHJpb3JpdHkYAiABKA4yEi5udW1lbi52MS5Qcmlvcml0eRIVCg1pc19iYWNrZ3JvdW5kGAMgASgIIkUKE1N0YXJ0U2VhcmNoUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSCgoCaWQYAiABKAkiVgoQR2V0U2VhcmNoUmVxdWVzdBIKCgJpZBgBIAEoCRIPCgd3YWl0X21zGAIgASgDEhEKCXBhZ2Vfc2l6ZRgDIAEoBRISCgpwYWdlX3Rva2VuGAQgASgJIl4KEUdldFNlYXJjaFJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEiUKBnNlYXJjaBgCIAEoCzIVLm51bWVuLnYxLlNlYXJjaFN0YXRlIvkCCgtTZWFyY2hTdGF0ZRIKCgJpZBgBIAEoCRISCgppc19ydW5uaW5nGAIgASgIEhIKCmlzX3BhcnRpYWwYAyABKAgSEAoIaXNfc3RhbGUYBCABKAgSKgoIcHJvZ3Jlc3MYBSABKAsyGC5udW1lbi52MS5TZWFyY2hQcm9ncmVzcxInCgdyZXN1bHRzGAYgAygLMhYubnVtZW4udjEuU2VhcmNoUmVzdWx0EicKBmVycm9ycxgHIAMoCzIXLm51bWVuLnYxLlNlYXJjaFByb2JsZW0SEAoId2FybmluZ3MYCCADKAkSFwoPbmV4dF9wYWdlX3Rva2VuGAkgASgJEhUKDXRvdGFsX3Jlc3VsdHMYCiABKAUSJwoHcmVyYW5rcxgLIAMoCzIWLm51bWVuLnYxLlNlYXJjaFJlcmFuaxISCgpzY29yZV9raW5kGAwgASgJEg0KBWZsb29yGA0gASgBEhgKEGluZGV4X2dlbmVyYXRpb24YDiABKAkiHgoOU2VhcmNoUHJvZ3Jlc3MSDAoEc3RlcBgBIAEoCSLcAQoNU2VhcmNoUHJvYmxlbRIMCgRsaW5lGAEgASgFEg4KBmNvbHVtbhgCIAEoBRIPCgdtZXNzYWdlGAMgASgJEhIKCnN1Z2dlc3Rpb24YBCABKAkSEAoIZW5kX2xpbmUYBSABKAUSEgoKZW5kX2NvbHVtbhgGIAEoBRIzCgZwYXJhbXMYByADKAsyIy5udW1lbi52MS5TZWFyY2hQcm9ibGVtLlBhcmFtc0VudHJ5Gi0KC1BhcmFtc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiUQoMU2VhcmNoUmVyYW5rEhcKD2Nvbm5lY3Rpb25fbmFtZRgBIAEoCRISCgpzZW50X2NvdW50GAIgASgFEhQKDHJldXNlZF9jb3VudBgDIAEoBSIhChNEZWxldGVTZWFyY2hSZXF1ZXN0EgoKAmlkGAEgASgJIjoKFERlbGV0ZVNlYXJjaFJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIhwKGkxpc3RTZWFyY2hGdW5jdGlvbnNSZXF1ZXN0IoABChtMaXN0U2VhcmNoRnVuY3Rpb25zUmVzcG9uc2USIgoFZXJyb3IYAyABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSKwoJZnVuY3Rpb25zGAEgAygLMhgubnVtZW4udjEuU2VhcmNoRnVuY3Rpb24SEAoIcmV2aXNpb24YAiABKAkihgEKDlNlYXJjaEZ1bmN0aW9uEgwKBG5hbWUYASABKAkSDAoEa2luZBgCIAEoCRINCgVsZXZlbBgDIAEoCRISCgpzaWduYXR1cmVzGAQgAygJEhMKC2Rlc2NyaXB0aW9uGAUgASgJEg8KB2V4YW1wbGUYBiABKAkSDwoHc3VtbWFyeRgHIAEoCTLbAgoUSG9zdFNlYXJjaFJ1blNlcnZpY2USSgoLU3RhcnRTZWFyY2gSHC5udW1lbi52MS5TdGFydFNlYXJjaFJlcXVlc3QaHS5udW1lbi52MS5TdGFydFNlYXJjaFJlc3BvbnNlEkQKCUdldFNlYXJjaBIaLm51bWVuLnYxLkdldFNlYXJjaFJlcXVlc3QaGy5udW1lbi52MS5HZXRTZWFyY2hSZXNwb25zZRJNCgxEZWxldGVTZWFyY2gSHS5udW1lbi52MS5EZWxldGVTZWFyY2hSZXF1ZXN0Gh4ubnVtZW4udjEuRGVsZXRlU2VhcmNoUmVzcG9uc2USYgoTTGlzdFNlYXJjaEZ1bmN0aW9ucxIkLm51bWVuLnYxLkxpc3RTZWFyY2hGdW5jdGlvbnNSZXF1ZXN0GiUubnVtZW4udjEuTGlzdFNlYXJjaEZ1bmN0aW9uc1Jlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_numen_v1_provider, file_numen_v1_search, file_numen_v1_shared]);
+  fileDesc("ChxudW1lbi92MS9ob3N0c2VhcmNocnVuLnByb3RvEghudW1lbi52MSJgChJTdGFydFNlYXJjaFJlcXVlc3QSDQoFcXVlcnkYASABKAkSJAoIcHJpb3JpdHkYAiABKA4yEi5udW1lbi52MS5Qcmlvcml0eRIVCg1pc19iYWNrZ3JvdW5kGAMgASgIIkUKE1N0YXJ0U2VhcmNoUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSCgoCaWQYAiABKAkiVgoQR2V0U2VhcmNoUmVxdWVzdBIKCgJpZBgBIAEoCRIPCgd3YWl0X21zGAIgASgDEhEKCXBhZ2Vfc2l6ZRgDIAEoBRISCgpwYWdlX3Rva2VuGAQgASgJIl4KEUdldFNlYXJjaFJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEiUKBnNlYXJjaBgCIAEoCzIVLm51bWVuLnYxLlNlYXJjaFN0YXRlIpIDCgtTZWFyY2hTdGF0ZRIKCgJpZBgBIAEoCRISCgppc19ydW5uaW5nGAIgASgIEhIKCmlzX3BhcnRpYWwYAyABKAgSEAoIaXNfc3RhbGUYBCABKAgSKgoIcHJvZ3Jlc3MYBSABKAsyGC5udW1lbi52MS5TZWFyY2hQcm9ncmVzcxInCgdyZXN1bHRzGAYgAygLMhYubnVtZW4udjEuU2VhcmNoUmVzdWx0EicKBmVycm9ycxgHIAMoCzIXLm51bWVuLnYxLlNlYXJjaFByb2JsZW0SKQoId2FybmluZ3MYCCADKAsyFy5udW1lbi52MS5TZWFyY2hXYXJuaW5nEhcKD25leHRfcGFnZV90b2tlbhgJIAEoCRIVCg10b3RhbF9yZXN1bHRzGAogASgFEicKB3JlcmFua3MYCyADKAsyFi5udW1lbi52MS5TZWFyY2hSZXJhbmsSEgoKc2NvcmVfa2luZBgMIAEoCRINCgVmbG9vchgNIAEoARIYChBpbmRleF9nZW5lcmF0aW9uGA4gASgJIh4KDlNlYXJjaFByb2dyZXNzEgwKBHN0ZXAYASABKAki3AEKDVNlYXJjaFByb2JsZW0SDAoEbGluZRgBIAEoBRIOCgZjb2x1bW4YAiABKAUSDwoHbWVzc2FnZRgDIAEoCRISCgpzdWdnZXN0aW9uGAQgASgJEhAKCGVuZF9saW5lGAUgASgFEhIKCmVuZF9jb2x1bW4YBiABKAUSMwoGcGFyYW1zGAcgAygLMiMubnVtZW4udjEuU2VhcmNoUHJvYmxlbS5QYXJhbXNFbnRyeRotCgtQYXJhbXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIoQBCg1TZWFyY2hXYXJuaW5nEg8KB21lc3NhZ2UYASABKAkSMwoGcGFyYW1zGAIgAygLMiMubnVtZW4udjEuU2VhcmNoV2FybmluZy5QYXJhbXNFbnRyeRotCgtQYXJhbXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIlEKDFNlYXJjaFJlcmFuaxIXCg9jb25uZWN0aW9uX25hbWUYASABKAkSEgoKc2VudF9jb3VudBgCIAEoBRIUCgxyZXVzZWRfY291bnQYAyABKAUiIQoTRGVsZXRlU2VhcmNoUmVxdWVzdBIKCgJpZBgBIAEoCSI6ChREZWxldGVTZWFyY2hSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIcChpMaXN0U2VhcmNoRnVuY3Rpb25zUmVxdWVzdCKAAQobTGlzdFNlYXJjaEZ1bmN0aW9uc1Jlc3BvbnNlEiIKBWVycm9yGAMgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEisKCWZ1bmN0aW9ucxgBIAMoCzIYLm51bWVuLnYxLlNlYXJjaEZ1bmN0aW9uEhAKCHJldmlzaW9uGAIgASgJIoYBCg5TZWFyY2hGdW5jdGlvbhIMCgRuYW1lGAEgASgJEgwKBGtpbmQYAiABKAkSDQoFbGV2ZWwYAyABKAkSEgoKc2lnbmF0dXJlcxgEIAMoCRITCgtkZXNjcmlwdGlvbhgFIAEoCRIPCgdleGFtcGxlGAYgASgJEg8KB3N1bW1hcnkYByABKAky2wIKFEhvc3RTZWFyY2hSdW5TZXJ2aWNlEkoKC1N0YXJ0U2VhcmNoEhwubnVtZW4udjEuU3RhcnRTZWFyY2hSZXF1ZXN0Gh0ubnVtZW4udjEuU3RhcnRTZWFyY2hSZXNwb25zZRJECglHZXRTZWFyY2gSGi5udW1lbi52MS5HZXRTZWFyY2hSZXF1ZXN0GhsubnVtZW4udjEuR2V0U2VhcmNoUmVzcG9uc2USTQoMRGVsZXRlU2VhcmNoEh0ubnVtZW4udjEuRGVsZXRlU2VhcmNoUmVxdWVzdBoeLm51bWVuLnYxLkRlbGV0ZVNlYXJjaFJlc3BvbnNlEmIKE0xpc3RTZWFyY2hGdW5jdGlvbnMSJC5udW1lbi52MS5MaXN0U2VhcmNoRnVuY3Rpb25zUmVxdWVzdBolLm51bWVuLnYxLkxpc3RTZWFyY2hGdW5jdGlvbnNSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_provider, file_numen_v1_search, file_numen_v1_shared]);
 
 /**
  * @generated from message numen.v1.StartSearchRequest
@@ -177,9 +177,9 @@ export type SearchState = Message<"numen.v1.SearchState"> & {
   errors: SearchProblem[];
 
   /**
-   * @generated from field: repeated string warnings = 8;
+   * @generated from field: repeated numen.v1.SearchWarning warnings = 8;
    */
-  warnings: string[];
+  warnings: SearchWarning[];
 
   /**
    * Empty on the last page and for partial results.
@@ -303,6 +303,33 @@ export const SearchProblemSchema: GenMessage<SearchProblem> = /*@__PURE__*/
   messageDesc(file_numen_v1_hostsearchrun, 6);
 
 /**
+ * SearchWarning is something that limited the results of a query.
+ *
+ * @generated from message numen.v1.SearchWarning
+ */
+export type SearchWarning = Message<"numen.v1.SearchWarning"> & {
+  /**
+   * @generated from field: string message = 1;
+   */
+  message: string;
+
+  /**
+   * The values of the parameters of message, which is a key of the locale
+   * files in libs/shared/protocol/texts.
+   *
+   * @generated from field: map<string, string> params = 2;
+   */
+  params: { [key: string]: string };
+};
+
+/**
+ * Describes the message numen.v1.SearchWarning.
+ * Use `create(SearchWarningSchema)` to create a new message.
+ */
+export const SearchWarningSchema: GenMessage<SearchWarning> = /*@__PURE__*/
+  messageDesc(file_numen_v1_hostsearchrun, 7);
+
+/**
  * @generated from message numen.v1.SearchRerank
  */
 export type SearchRerank = Message<"numen.v1.SearchRerank"> & {
@@ -327,7 +354,7 @@ export type SearchRerank = Message<"numen.v1.SearchRerank"> & {
  * Use `create(SearchRerankSchema)` to create a new message.
  */
 export const SearchRerankSchema: GenMessage<SearchRerank> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearchrun, 7);
+  messageDesc(file_numen_v1_hostsearchrun, 8);
 
 /**
  * @generated from message numen.v1.DeleteSearchRequest
@@ -344,7 +371,7 @@ export type DeleteSearchRequest = Message<"numen.v1.DeleteSearchRequest"> & {
  * Use `create(DeleteSearchRequestSchema)` to create a new message.
  */
 export const DeleteSearchRequestSchema: GenMessage<DeleteSearchRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearchrun, 8);
+  messageDesc(file_numen_v1_hostsearchrun, 9);
 
 /**
  * @generated from message numen.v1.DeleteSearchResponse
@@ -361,7 +388,7 @@ export type DeleteSearchResponse = Message<"numen.v1.DeleteSearchResponse"> & {
  * Use `create(DeleteSearchResponseSchema)` to create a new message.
  */
 export const DeleteSearchResponseSchema: GenMessage<DeleteSearchResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearchrun, 9);
+  messageDesc(file_numen_v1_hostsearchrun, 10);
 
 /**
  * @generated from message numen.v1.ListSearchFunctionsRequest
@@ -374,7 +401,7 @@ export type ListSearchFunctionsRequest = Message<"numen.v1.ListSearchFunctionsRe
  * Use `create(ListSearchFunctionsRequestSchema)` to create a new message.
  */
 export const ListSearchFunctionsRequestSchema: GenMessage<ListSearchFunctionsRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearchrun, 10);
+  messageDesc(file_numen_v1_hostsearchrun, 11);
 
 /**
  * @generated from message numen.v1.ListSearchFunctionsResponse
@@ -403,7 +430,7 @@ export type ListSearchFunctionsResponse = Message<"numen.v1.ListSearchFunctionsR
  * Use `create(ListSearchFunctionsResponseSchema)` to create a new message.
  */
 export const ListSearchFunctionsResponseSchema: GenMessage<ListSearchFunctionsResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearchrun, 11);
+  messageDesc(file_numen_v1_hostsearchrun, 12);
 
 /**
  * @generated from message numen.v1.SearchFunction
@@ -458,7 +485,7 @@ export type SearchFunction = Message<"numen.v1.SearchFunction"> & {
  * Use `create(SearchFunctionSchema)` to create a new message.
  */
 export const SearchFunctionSchema: GenMessage<SearchFunction> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostsearchrun, 12);
+  messageDesc(file_numen_v1_hostsearchrun, 13);
 
 /**
  * HostSearchRunService runs queries of the search language over a vault for the plugins that

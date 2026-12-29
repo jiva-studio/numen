@@ -21,6 +21,14 @@ func convertProblems(problems []resultcache.Problem) []api.QueryProblem {
 	return converted
 }
 
+func convertWarnings(warnings []resultcache.Warning) []api.QueryWarning {
+	converted := make([]api.QueryWarning, len(warnings))
+	for i, warning := range warnings {
+		converted[i] = api.QueryWarning(warning)
+	}
+	return converted
+}
+
 func writeProblems(problems []resultcache.Problem) []api.Problem {
 	if problems == nil {
 		return nil

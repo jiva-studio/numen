@@ -55,7 +55,7 @@ func (c queryCommand) Run(ctx context.Context, term terminal, args []string) err
 		return formatVaultError(err)
 	}
 	for _, warning := range results.Warnings {
-		diagnostics.WriteFormat("warning: %s\n", warning)
+		diagnostics.WriteFormat("warning: %s\n", texts.GetSearchProblemText(warning.Message, warning.Params))
 	}
 	for _, report := range results.Reranks {
 		diagnostics.WriteLine(formatRerankReport(report))

@@ -19,6 +19,12 @@ export interface Problem {
   readonly suggestion?: string
 }
 
+/** Something that limited the results of a run: a key with the values of params. */
+export interface Warning {
+  readonly message: string
+  readonly params?: Readonly<Record<string, string>>
+}
+
 export interface GetResultsRequest {
   readonly path: string
 }
@@ -38,7 +44,7 @@ export interface GetResultsResponse {
   readonly isRunning: boolean
   readonly order: '' | 'reranked' | 'fused'
   readonly results: readonly SearchResult[]
-  readonly warnings: readonly string[]
+  readonly warnings: readonly Warning[]
   readonly errors: readonly Problem[]
 }
 

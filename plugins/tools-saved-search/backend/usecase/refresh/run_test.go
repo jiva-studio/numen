@@ -404,10 +404,10 @@ func TestWriteRecordReturnsEncodeErrorOnNaN(t *testing.T) {
 
 func TestNewRecordWarningsAndNewPlace(t *testing.T) {
 	rec := newRecord(unitPathA, target{queryHash: "h"}, found{
-		state: host.SearchState{Warnings: []string{"index warming"}},
+		state: host.SearchState{Warnings: []host.SearchWarning{{Message: "searchQuery.tooManyPassages", Params: map[string]string{"count": "100"}}}},
 	}, getUnitTime())
-	if !slices.Equal(rec.Warnings, []string{"index warming"}) {
-		t.Errorf("Warnings = %v, want [index warming]", rec.Warnings)
+	if len(rec.Warnings) != 1 || rec.Warnings[0].Message != "searchQuery.tooManyPassages" || rec.Warnings[0].Params["count"] != "100" {
+		t.Errorf("Warnings = %v, want searchQuery.tooManyPassages of 100", rec.Warnings)
 	}
 
 	if got := newPlace(host.SearchResult{Selector: ""}); got != nil {

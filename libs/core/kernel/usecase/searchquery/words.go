@@ -2,7 +2,6 @@ package searchquery
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -41,8 +40,7 @@ func (w *wordSearch) findWords(ctx context.Context, index int, documents []searc
 			return kept[:min(len(kept), limits.CandidatesPerCondition)], nil
 		}
 		if q.Limit >= limits.MaxCoarseCandidates {
-			w.warnings.add(fmt.Sprintf(
-				"the search by words stopped at %d best passages and found %d of the %d asked for", q.Limit, len(kept), limits.CandidatesPerCondition))
+			w.warnings.add(warningWordsStopped, getStoppedParams(q.Limit, len(kept), limits.CandidatesPerCondition))
 			return kept, nil
 		}
 		q.Limit = min(q.Limit*2, limits.MaxCoarseCandidates)

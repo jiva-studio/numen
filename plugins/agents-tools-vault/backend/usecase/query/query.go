@@ -136,7 +136,7 @@ func writeOutput(state host.SearchState) Output {
 	out := Output{
 		ID: state.ID, IsRunning: state.IsRunning, IsPartial: state.IsPartial, IsStale: state.IsStale,
 		Step: state.Step, Results: make([]Result, len(state.Results)),
-		Errors: make([]Problem, len(state.Errors)), Warnings: append([]string{}, state.Warnings...),
+		Errors: make([]Problem, len(state.Errors)), Warnings: make([]string, len(state.Warnings)),
 		NextPageToken: state.NextPageToken, TotalResults: state.TotalResults, Message: "",
 	}
 	for i, r := range state.Results {
@@ -146,6 +146,9 @@ func writeOutput(state host.SearchState) Output {
 		out.Errors[i] = Problem{
 			Line: p.Line, Column: p.Column, Message: host.GetSearchProblemText(p.Message, p.Params), Suggestion: p.Suggestion,
 		}
+	}
+	for i, w := range state.Warnings {
+		out.Warnings[i] = host.GetSearchProblemText(w.Message, w.Params)
 	}
 	if state.IsRunning {
 		out.Message = runningMsg

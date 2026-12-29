@@ -41,6 +41,11 @@ type problem struct {
 	Suggestion string            `json:"suggestion,omitempty"`
 }
 
+type warning struct {
+	Message string            `json:"message"`
+	Params  map[string]string `json:"params,omitempty"`
+}
+
 type record struct {
 	Path            string            `json:"path"`
 	QueryHash       string            `json:"queryHash"`
@@ -53,7 +58,7 @@ type record struct {
 	Reranker        string            `json:"reranker,omitempty"`
 	IndexGeneration string            `json:"indexGeneration,omitempty"`
 	Results         []result          `json:"results"`
-	Warnings        []string          `json:"warnings"`
+	Warnings        []warning         `json:"warnings"`
 	Errors          []problem         `json:"errors"`
 }
 
@@ -84,11 +89,12 @@ func (Codec) Decode(raw []byte) (resultcache.Record, bool) {
 func buildRecord(from resultcache.Record) record {
 	results := convert(from.Results, buildResult)
 	problems := convert(from.Errors, func(one resultcache.Problem) problem { return problem(one) })
+	warnings := convert(from.Warnings, func(one resultcache.Warning) warning { return warning(one) })
 	return record{
 		Path: from.Path, QueryHash: from.QueryHash, Floor: from.Floor, ComputedAt: from.ComputedAt,
 		StaleSince: from.StaleSince, FailedAt: from.FailedAt, Failure: from.Failure, Order: from.Order,
 		Reranker: from.Reranker, IndexGeneration: from.IndexGeneration,
-		Results: results, Warnings: from.Warnings, Errors: problems,
+		Results: results, Warnings: warnings, Errors: problems,
 	}
 }
 
@@ -107,11 +113,12 @@ func buildResult(from resultcache.Result) result {
 func buildDomain(from record) resultcache.Record {
 	results := convert(from.Results, buildDomainResult)
 	problems := convert(from.Errors, func(one problem) resultcache.Problem { return resultcache.Problem(one) })
+	warnings := convert(from.Warnings, func(one warning) resultcache.Warning { return resultcache.Warning(one) })
 	return resultcache.Record{
 		Path: from.Path, QueryHash: from.QueryHash, Floor: from.Floor, ComputedAt: from.ComputedAt,
 		StaleSince: from.StaleSince, FailedAt: from.FailedAt, Failure: from.Failure, Order: from.Order,
 		Reranker: from.Reranker, IndexGeneration: from.IndexGeneration,
-		Results: results, Warnings: from.Warnings, Errors: problems,
+		Results: results, Warnings: warnings, Errors: problems,
 	}
 }
 

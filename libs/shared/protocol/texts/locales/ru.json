@@ -72,6 +72,11 @@
   "searchQuery.noReranker": "Не выбран сервис переранжирования; добавьте его в настройках, на странице «Поиск», в списке «Переранжирование»",
   "searchQuery.rerankFailed": "Ни один сервис переранжирования не ответил: {failures}",
   "searchQuery.functionFailed": "Ошибка функции {function}: {reason}",
+  "searchQuery.meaningStopped": "Поиск по смыслу проверил только ближайшие фрагменты ({limit}) и нашёл {count} из {total}",
+  "searchQuery.wordsStopped": "Поиск по словам проверил только лучшие фрагменты ({limit}) и нашёл {count} из {total}",
+  "searchQuery.tooManyPassages": "Под условия подходит слишком много фрагментов; запрос применён только к первым {count}",
+  "searchQuery.unreadableFrontmatter": "{count, plural, one {В # заметке не удалось прочитать свойства} few {В # заметках не удалось прочитать свойства} many {В # заметках не удалось прочитать свойства} other {В # заметки не удалось прочитать свойства}}; property() и hasProperty() считают, что ключей там нет",
+  "searchQuery.functionWarning": "{function}: {warning}",
   "searchQuery.empty": "Запрос пуст",
   "searchQuery.canceled": "Поиск отменён"
 }

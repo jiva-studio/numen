@@ -50,7 +50,7 @@ type SearchState struct {
 	Step            string
 	Results         []SearchResult
 	Errors          []SearchProblem
-	Warnings        []string
+	Warnings        []SearchWarning
 	NextPageToken   string
 	TotalResults    int
 	Reranks         []SearchRerank
@@ -72,8 +72,17 @@ type SearchProblem struct {
 	Suggestion         string
 }
 
-// GetSearchProblemText returns the English sentence of a problem of a query, for a tool of agents. A message that
-// is not a key is returned as it is.
+// SearchWarning is something that limited the results of a query. GetSearchProblemText returns the English sentence
+// of Message and Params.
+//
+//numen:api
+type SearchWarning struct {
+	Message string
+	Params  map[string]string
+}
+
+// GetSearchProblemText returns the English sentence of a problem or a warning of a query, for a tool of agents. A
+// message that is not a key is returned as it is.
 //
 //numen:api
 func GetSearchProblemText(message string, params map[string]string) string {
@@ -161,6 +170,10 @@ func readSearchState(s *v1.SearchState) SearchState {
 			Message: p.GetMessage(), Params: p.GetParams(), Suggestion: p.GetSuggestion(),
 		}
 	}
+	warnings := make([]SearchWarning, len(s.GetWarnings()))
+	for i, w := range s.GetWarnings() {
+		warnings[i] = SearchWarning{Message: w.GetMessage(), Params: w.GetParams()}
+	}
 	reranks := make([]SearchRerank, len(s.GetReranks()))
 	for i, r := range s.GetReranks() {
 		reranks[i] = SearchRerank{ConnectionName: r.GetConnectionName(), SentCount: int(r.GetSentCount()), ReusedCount: int(r.GetReusedCount())}
@@ -168,7 +181,7 @@ func readSearchState(s *v1.SearchState) SearchState {
 	return SearchState{
 		ID: s.GetId(), IsRunning: s.GetIsRunning(), IsPartial: s.GetIsPartial(), IsStale: s.GetIsStale(),
 		Step: s.GetProgress().GetStep(), Results: readSearchResults(s.GetResults()), Errors: problems,
-		Warnings: s.GetWarnings(), NextPageToken: s.GetNextPageToken(), TotalResults: int(s.GetTotalResults()),
+		Warnings: warnings, NextPageToken: s.GetNextPageToken(), TotalResults: int(s.GetTotalResults()),
 		Reranks: reranks, ScoreKind: s.GetScoreKind(), Floor: s.GetFloor(), IndexGeneration: s.GetIndexGeneration(),
 	}
 }

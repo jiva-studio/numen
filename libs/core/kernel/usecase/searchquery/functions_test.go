@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -211,9 +212,11 @@ func TestAWarningOfAPluginFunctionIsAQueryWarningOnceWithTheFunctionName(t *test
 		t.Fatal(err)
 	}
 
-	want := "shelved: the shelves may be out of date"
-	if count := slices.Index(got.Warnings, want); count < 0 || slices.Index(got.Warnings[count+1:], want) >= 0 {
-		t.Errorf("warnings = %v, want %q once", got.Warnings, want)
+	want := []searchquerydomain.Warning{{
+		Message: "searchQuery.functionWarning", Params: map[string]string{"function": "shelved", "warning": "the shelves may be out of date"},
+	}}
+	if !reflect.DeepEqual(got.Warnings, want) {
+		t.Errorf("warnings = %v, want %v", got.Warnings, want)
 	}
 }
 

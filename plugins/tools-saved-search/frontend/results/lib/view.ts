@@ -28,7 +28,7 @@ export interface ResultsFields {
   readonly isStale: boolean
   readonly isRunning: boolean
   readonly results: readonly ResultFields[]
-  readonly warnings: readonly string[]
+  readonly warnings: readonly ProblemText[]
   readonly errors: readonly (ProblemText & {
     readonly line: number
     readonly column: number
@@ -171,7 +171,7 @@ function getStatus(response: ResultsFields, locale: string): StatusView {
     label: getLabel(state, response),
     facts: getFacts(response, locale),
     errors: isLastRunFailed(response) && response.failure !== '' ? [getFailureText(response)] : [],
-    warnings: response.warnings,
+    warnings: response.warnings.map(getProblemText),
     locale,
   }
 }

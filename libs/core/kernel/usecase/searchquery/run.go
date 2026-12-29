@@ -2,8 +2,8 @@ package searchquery
 
 import (
 	"context"
-	"fmt"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
@@ -56,8 +56,7 @@ func (u *EvaluateQuery) run(
 		return searchquery.SearchResults{}, err
 	}
 	if isCut {
-		limit := req.Limits.MaxCandidates
-		warns.add(fmt.Sprintf("the conditions found more than %d passages; the query was applied to the first %d", limit, limit))
+		warns.add(warningTooManyPassages, map[string]string{"count": strconv.Itoa(req.Limits.MaxCandidates)})
 	}
 	if err := docs.loadDocuments(ctx, getCandidatePaths(candidates)); err != nil {
 		return searchquery.SearchResults{}, err

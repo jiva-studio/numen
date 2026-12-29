@@ -21,6 +21,6 @@ type Record struct {
 	Reranker        string
 	IndexGeneration string
 	Results         []Result
-	Warnings        []string
+	Warnings        []Warning
 	Errors          []Problem
 }

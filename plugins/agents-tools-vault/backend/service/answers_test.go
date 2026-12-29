@@ -326,7 +326,7 @@ func getLibraryCases() []toolCase {
 		name: "library_query_results says how to go on with a running query", tool: "library_query_results",
 		setup: func(h toolHost) {
 			h.library.State = host.SearchState{
-				ID: "search-1", IsRunning: true, IsPartial: true, IsStale: true, Step: "rerank", Warnings: []string{"the index changed"},
+				ID: "search-1", IsRunning: true, IsPartial: true, IsStale: true, Step: "rerank", Warnings: []host.SearchWarning{{Message: "the index changed"}},
 				Errors: []host.SearchProblem{{Line: 1, Column: 7, Message: "unknown name", Suggestion: "words"}},
 			}
 		},

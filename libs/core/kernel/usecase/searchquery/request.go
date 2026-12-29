@@ -2,17 +2,30 @@ package searchquery
 
 import (
 	"errors"
+	"strconv"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 )
 
+const (
+	warningMeaningStopped        = "searchQuery.meaningStopped"
+	warningWordsStopped          = "searchQuery.wordsStopped"
+	warningTooManyPassages       = "searchQuery.tooManyPassages"
+	warningUnreadableFrontmatter = "searchQuery.unreadableFrontmatter"
+	warningFunction              = "searchQuery.functionWarning"
+)
+
 type warnings struct {
-	list []string
+	list []searchquery.Warning
 }
 
-func (w *warnings) add(text string) {
-	w.list = append(w.list, text)
+func (w *warnings) add(message string, params map[string]string) {
+	w.list = append(w.list, searchquery.Warning{Message: message, Params: params})
+}
+
+func getStoppedParams(limit, count, total int) map[string]string {
+	return map[string]string{"limit": strconv.Itoa(limit), "count": strconv.Itoa(count), "total": strconv.Itoa(total)}
 }
 
 func getWordsError(req *searchquery.Evaluation, index int, err error) error {

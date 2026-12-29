@@ -56,7 +56,7 @@ func passage(path, text string, score float64) host.SearchResult {
 
 func getStormsAnswer(results ...host.SearchResult) host.SearchState {
 	return host.SearchState{
-		Results: results, ScoreKind: "rerank", Floor: 0.4, IndexGeneration: "gen-7", Warnings: []string{},
+		Results: results, ScoreKind: "rerank", Floor: 0.4, IndexGeneration: "gen-7", Warnings: []host.SearchWarning{},
 		Reranks: []host.SearchRerank{{ConnectionName: "Harbor reranker", SentCount: len(results), ReusedCount: 0}},
 	}
 }

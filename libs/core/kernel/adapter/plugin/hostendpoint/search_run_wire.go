@@ -27,7 +27,7 @@ func writeSearchState(page searchqueryusecase.Page) (*v1.SearchState, error) {
 	return &v1.SearchState{
 		Id: string(r.ID), IsRunning: r.IsRunning, IsPartial: r.IsPartial, IsStale: page.IsStale,
 		Progress: &v1.SearchProgress{Step: searchrun.GetStepName(r.Step)},
-		Results:  results, Errors: writeSearchProblems(r.Errors), Warnings: r.Results.Warnings,
+		Results:  results, Errors: writeSearchProblems(r.Errors), Warnings: writeSearchWarnings(r.Results.Warnings),
 		NextPageToken: page.NextPageToken, TotalResults: checkedint.ClampInt32(page.TotalResults),
 		Reranks: writeSearchReranks(r.Results.Reranks), ScoreKind: getScoreKindName(r.Results.ScoreKind),
 		Floor: r.Results.Floor, IndexGeneration: r.IndexGeneration,
@@ -58,6 +58,14 @@ func writeSearchProblems(problems []searchrun.Problem) []*v1.SearchProblem {
 			EndLine: checkedint.ClampInt32(p.EndLine), EndColumn: checkedint.ClampInt32(p.EndColumn),
 			Message: p.Message, Params: p.Params, Suggestion: p.Suggestion,
 		}
+	}
+	return out
+}
+
+func writeSearchWarnings(warnings []searchquery.Warning) []*v1.SearchWarning {
+	out := make([]*v1.SearchWarning, len(warnings))
+	for i, w := range warnings {
+		out[i] = &v1.SearchWarning{Message: w.Message, Params: w.Params}
 	}
 	return out
 }

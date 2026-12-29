@@ -156,7 +156,8 @@ func TestUnreadableFrontmatterWarnsAPropertyQueryOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(getPaths(got), ",") != "done.md" || len(got.Warnings) != 1 || !strings.Contains(got.Warnings[0], "1 notes have frontmatter that cannot be read") {
+	if strings.Join(getPaths(got), ",") != "done.md" || len(got.Warnings) != 1 ||
+		got.Warnings[0].Message != "searchQuery.unreadableFrontmatter" || got.Warnings[0].Params["count"] != "1" {
 		t.Errorf("found %v with warnings %v, want done.md and one warning", getPaths(got), got.Warnings)
 	}
 	got, err = w.newFind(nil).Execute(t.Context(), w.v, searchquerydomain.Request{Text: `title == "x"`})

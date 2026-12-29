@@ -2,8 +2,8 @@ package searchquery
 
 import (
 	"context"
-	"fmt"
 	"slices"
+	"strconv"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 )
@@ -37,7 +37,7 @@ func (r *documentReader) findSets(ctx context.Context) error {
 		return err
 	}
 	if count > 0 {
-		r.warnings.add(fmt.Sprintf("%d notes have frontmatter that cannot be read; property() and hasProperty() treat them as having no keys", count))
+		r.warnings.add(warningUnreadableFrontmatter, map[string]string{"count": strconv.Itoa(count)})
 	}
 	return nil
 }

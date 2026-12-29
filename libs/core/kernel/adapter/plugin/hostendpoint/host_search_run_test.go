@@ -2,6 +2,7 @@ package hostendpoint
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"testing"
 
@@ -31,6 +32,10 @@ type queriedVaults struct {
 	vaults chan domain.VaultID
 }
 
+func newPassagesWarning() searchquery.Warning {
+	return searchquery.Warning{Message: "searchQuery.tooManyPassages", Params: map[string]string{"count": "100"}}
+}
+
 func (q queriedVaults) run(_ context.Context, v domain.Vault, _ searchquery.Request) (searchquery.SearchResults, error) {
 	q.vaults <- v.ID
 	score := 0.75
@@ -43,7 +48,7 @@ func (q queriedVaults) run(_ context.Context, v domain.Vault, _ searchquery.Requ
 			},
 			{Document: searchquery.Document{Path: "notes/Sea.md", Title: "Sea", Kind: "note"}, Text: "# Sea"},
 		},
-		ScoreKind: searchquery.ScoreRerank, Floor: 0.3, Warnings: []string{"a warning"},
+		ScoreKind: searchquery.ScoreRerank, Floor: 0.3, Warnings: []searchquery.Warning{newPassagesWarning()},
 		Reranks: []searchquery.RerankReport{{ConnectionName: "Local", SentCount: 2, ReusedCount: 1}},
 	}, nil
 }
@@ -103,7 +108,8 @@ func TestASearchRoundTripsItsStateAndAnotherPluginCannotReadIt(t *testing.T) {
 	state := got.Msg.GetSearch()
 	if err != nil || state.GetIsRunning() || state.GetTotalResults() != 2 || state.GetScoreKind() != "rerank" || state.GetFloor() != 0.3 ||
 		state.GetIndexGeneration() != "epoch.0" || state.GetProgress().GetStep() != "done" || len(state.GetReranks()) != 1 ||
-		state.GetReranks()[0].GetReusedCount() != 1 || !slices.Equal(state.GetWarnings(), []string{"a warning"}) {
+		state.GetReranks()[0].GetReusedCount() != 1 || len(state.GetWarnings()) != 1 ||
+		state.GetWarnings()[0].GetMessage() != newPassagesWarning().Message || !maps.Equal(state.GetWarnings()[0].GetParams(), newPassagesWarning().Params) {
 		t.Fatalf("state %v (%v)", state, err)
 	}
 	passage, whole := state.GetResults()[0], state.GetResults()[1]

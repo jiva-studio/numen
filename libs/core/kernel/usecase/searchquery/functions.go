@@ -3,6 +3,7 @@ package searchquery
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"sync"
 
@@ -34,7 +35,7 @@ type functionCalls struct {
 	sets       map[int]map[string]bool
 	known      []map[string]bool
 	mu         sync.Mutex
-	warning    []string
+	warning    []searchquery.Warning
 }
 
 func newFunctionCalls(functions SearchFunctions, v domain.Vault, q searchquery.Query, limits searchquery.Limits, generation string) *functionCalls {
@@ -140,8 +141,9 @@ func (c *functionCalls) addWarning(function, warning string) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if text := function + ": " + warning; !slices.Contains(c.warning, text) {
-		c.warning = append(c.warning, text)
+	params := map[string]string{"function": function, "warning": warning}
+	if !slices.ContainsFunc(c.warning, func(one searchquery.Warning) bool { return maps.Equal(one.Params, params) }) {
+		c.warning = append(c.warning, searchquery.Warning{Message: warningFunction, Params: params})
 	}
 }
 

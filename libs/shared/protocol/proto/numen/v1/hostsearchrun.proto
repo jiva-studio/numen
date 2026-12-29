@@ -80,7 +80,7 @@ message SearchState {
   repeated SearchResult results = 6;
 
   repeated SearchProblem errors = 7;
-  repeated string warnings = 8;
+  repeated SearchWarning warnings = 8;
 
   // Empty on the last page and for partial results.
   string next_page_token = 9;
@@ -120,6 +120,15 @@ message SearchProblem {
   // The values of the parameters of message, where it is a key of the locale
   // files in libs/shared/protocol/texts.
   map<string, string> params = 7;
+}
+
+// SearchWarning is something that limited the results of a query.
+message SearchWarning {
+  string message = 1;
+
+  // The values of the parameters of message, which is a key of the locale
+  // files in libs/shared/protocol/texts.
+  map<string, string> params = 2;
 }
 
 message SearchRerank {

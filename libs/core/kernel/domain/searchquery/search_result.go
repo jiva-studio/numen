@@ -74,12 +74,19 @@ func (r SearchResult) IsWholeFile() bool {
 	return len(r.Chunks) == 0
 }
 
+// Warning is something that limited the results of a query. Message is a key of the sentences of
+// libs/shared/protocol/texts with the values of Params.
+type Warning struct {
+	Message string
+	Params  map[string]string
+}
+
 // SearchResults is the value of a query: a flat list of results in the order Sort gives.
 type SearchResults struct {
 	Results    []SearchResult
 	ScoreKind  ScoreKind
 	Floor      float64
 	Candidates int
-	Warnings   []string
+	Warnings   []Warning
 	Reranks    []RerankReport
 }

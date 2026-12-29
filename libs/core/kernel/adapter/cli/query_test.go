@@ -112,6 +112,19 @@ func TestQueryPrintsEachResultWithItsScoreKindPlaceAndExcerpt(t *testing.T) {
 	}
 }
 
+func TestQueryPrintsAWarningAsAnEnglishSentence(t *testing.T) {
+	session := newQuerySession(t, func(_ *index.DB, deps *searchquerytest.Deps) {
+		deps.Limits = searchquerydomain.DefaultLimits()
+		deps.Limits.MaxCandidates = 1
+	})
+
+	_, stderr, err := runWithStderr(t, session, "query", "shelf", `words("tide")`)
+
+	if err != nil || !strings.Contains(stderr, "warning: the conditions found more than 1 passages; the query was applied to the first 1") {
+		t.Errorf("returned %v, stderr %q", err, stderr)
+	}
+}
+
 func TestQueryReportsAMisspelledFunctionWithItsPlaceAndASuggestion(t *testing.T) {
 	_, stderr, err := runWithStderr(t, newQueryDeps(t), "query", "shelf", `meanin("a")`)
 	if err == nil {

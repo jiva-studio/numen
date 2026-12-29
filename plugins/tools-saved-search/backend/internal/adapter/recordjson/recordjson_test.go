@@ -33,7 +33,7 @@ func newRecord() resultcache.Record {
 			Text:  "…the harbor master rowed out to the moored boats while the storm…",
 			Start: 48210, Length: 2410, Line: 380, URI: "numen:Logbooks%2F1911.pdf?start=48210&length=2410", Score: &score,
 		}},
-		Warnings: []string{},
+		Warnings: []resultcache.Warning{{Message: "searchQuery.tooManyPassages", Params: map[string]string{"count": "100"}}},
 		Errors:   []resultcache.Problem{},
 	}
 }

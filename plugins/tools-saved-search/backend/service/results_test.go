@@ -98,6 +98,22 @@ func TestGetResultsKeepsTheRangeTheParamsAndTheSuggestionOfAProblem(t *testing.T
 	}
 }
 
+func TestGetResultsKeepsTheParamsOfAWarning(t *testing.T) {
+	f := newFixture(t, 0)
+	answer := getStormsAnswer(mooringText)
+	answer.Warnings = []host.SearchWarning{{Message: "searchQuery.tooManyPassages", Params: map[string]string{"count": "10000"}}}
+	f.searches.SetAnswer(stormsQuery, answer)
+	f.addStormsNote()
+	f.handleIndexChange(t)
+
+	res := f.getResults(t, stormsPath)
+
+	want := []api.QueryWarning{{Message: "searchQuery.tooManyPassages", Params: map[string]string{"count": "10000"}}}
+	if !reflect.DeepEqual(res.Warnings, want) {
+		t.Errorf("warnings = %+v, want %+v", res.Warnings, want)
+	}
+}
+
 func TestGetResultsShowsTheFailureOfTheLastRunWithTheLastGoodResults(t *testing.T) {
 	f := newFixture(t, 0)
 	f.addStormsNote()

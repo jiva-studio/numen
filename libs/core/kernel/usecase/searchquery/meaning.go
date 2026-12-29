@@ -117,8 +117,7 @@ func (m *meaningSearch) searchCoarse(ctx context.Context, s searchquery.Scope, q
 			return found, nil
 		}
 		if limit >= limits.MaxCoarseCandidates {
-			m.warnings.add(fmt.Sprintf(
-				"the search by meaning stopped at %d nearest passages and found %d of the %d asked for", limit, len(found), limits.CandidatesPerCondition))
+			m.warnings.add(warningMeaningStopped, getStoppedParams(limit, len(found), limits.CandidatesPerCondition))
 			return found, nil
 		}
 		limit = min(limit*2, limits.MaxCoarseCandidates)

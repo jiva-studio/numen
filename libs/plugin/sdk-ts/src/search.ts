@@ -4,7 +4,7 @@ import type { TextRange } from './types'
 
 type SearchProblemTexts = Readonly<Record<string, string>>
 
-// SEARCH_PROBLEM_TEXTS is the locale files of the problems of a query of the search language: the core
+// SEARCH_PROBLEM_TEXTS is the locale files of the problems and the warnings of a query of the search language: the core
 // names a sentence of them by its key.
 export const SEARCH_PROBLEM_TEXTS: {
   readonly en: SearchProblemTexts

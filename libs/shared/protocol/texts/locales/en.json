@@ -72,6 +72,11 @@
   "searchQuery.noReranker": "no reranking service is set; add one on the Search page of the settings, under Reranking",
   "searchQuery.rerankFailed": "no reranking service answered: {failures}",
   "searchQuery.functionFailed": "the function {function} failed: {reason}",
+  "searchQuery.meaningStopped": "the search by meaning stopped at {limit} nearest passages and found {count} of the {total} asked for",
+  "searchQuery.wordsStopped": "the search by words stopped at {limit} best passages and found {count} of the {total} asked for",
+  "searchQuery.tooManyPassages": "the conditions found more than {count} passages; the query was applied to the first {count}",
+  "searchQuery.unreadableFrontmatter": "{count} notes have frontmatter that cannot be read; property() and hasProperty() treat them as having no keys",
+  "searchQuery.functionWarning": "{function}: {warning}",
   "searchQuery.empty": "the query is empty",
   "searchQuery.canceled": "the search was canceled"
 }

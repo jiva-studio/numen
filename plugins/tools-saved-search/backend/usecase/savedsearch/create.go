@@ -162,7 +162,10 @@ func (u *UseCase) runFirst(ctx context.Context, vault domain.VaultID, notePath s
 	}
 	out := SavedSearch{
 		Path: notePath, URI: textplace.FormatNoteAddress(notePath), ResultCount: len(record.Results), Order: record.Order,
-		ComputedAt: record.ComputedAt, Warnings: append([]string(nil), record.Warnings...), Errors: nil,
+		ComputedAt: record.ComputedAt, Warnings: nil, Errors: nil,
+	}
+	for _, warning := range record.Warnings {
+		out.Warnings = append(out.Warnings, host.GetSearchProblemText(warning.Message, warning.Params))
 	}
 	for _, problem := range record.Errors {
 		out.Warnings = append(out.Warnings, fmt.Sprintf("%d:%d %s", problem.Line, problem.Column, FormatProblem(problem)))

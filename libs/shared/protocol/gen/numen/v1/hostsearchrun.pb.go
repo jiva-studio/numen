@@ -270,7 +270,7 @@ type SearchState struct {
 	// A flat list of passages and whole files, best first.
 	Results  []*SearchResult  `protobuf:"bytes,6,rep,name=results,proto3" json:"results,omitempty"`
 	Errors   []*SearchProblem `protobuf:"bytes,7,rep,name=errors,proto3" json:"errors,omitempty"`
-	Warnings []string         `protobuf:"bytes,8,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	Warnings []*SearchWarning `protobuf:"bytes,8,rep,name=warnings,proto3" json:"warnings,omitempty"`
 	// Empty on the last page and for partial results.
 	NextPageToken string `protobuf:"bytes,9,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
 	TotalResults  int32  `protobuf:"varint,10,opt,name=total_results,json=totalResults,proto3" json:"total_results,omitempty"`
@@ -364,7 +364,7 @@ func (x *SearchState) GetErrors() []*SearchProblem {
 	return nil
 }
 
-func (x *SearchState) GetWarnings() []string {
+func (x *SearchState) GetWarnings() []*SearchWarning {
 	if x != nil {
 		return x.Warnings
 	}
@@ -555,6 +555,61 @@ func (x *SearchProblem) GetParams() map[string]string {
 	return nil
 }
 
+// SearchWarning is something that limited the results of a query.
+type SearchWarning struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Message string                 `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
+	// The values of the parameters of message, which is a key of the locale
+	// files in libs/shared/protocol/texts.
+	Params        map[string]string `protobuf:"bytes,2,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchWarning) Reset() {
+	*x = SearchWarning{}
+	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchWarning) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchWarning) ProtoMessage() {}
+
+func (x *SearchWarning) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchWarning.ProtoReflect.Descriptor instead.
+func (*SearchWarning) Descriptor() ([]byte, []int) {
+	return file_numen_v1_hostsearchrun_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *SearchWarning) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *SearchWarning) GetParams() map[string]string {
+	if x != nil {
+		return x.Params
+	}
+	return nil
+}
+
 type SearchRerank struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ConnectionName string                 `protobuf:"bytes,1,opt,name=connection_name,json=connectionName,proto3" json:"connection_name,omitempty"`
@@ -566,7 +621,7 @@ type SearchRerank struct {
 
 func (x *SearchRerank) Reset() {
 	*x = SearchRerank{}
-	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[7]
+	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -578,7 +633,7 @@ func (x *SearchRerank) String() string {
 func (*SearchRerank) ProtoMessage() {}
 
 func (x *SearchRerank) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[7]
+	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -591,7 +646,7 @@ func (x *SearchRerank) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchRerank.ProtoReflect.Descriptor instead.
 func (*SearchRerank) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearchrun_proto_rawDescGZIP(), []int{7}
+	return file_numen_v1_hostsearchrun_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SearchRerank) GetConnectionName() string {
@@ -624,7 +679,7 @@ type DeleteSearchRequest struct {
 
 func (x *DeleteSearchRequest) Reset() {
 	*x = DeleteSearchRequest{}
-	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[8]
+	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -636,7 +691,7 @@ func (x *DeleteSearchRequest) String() string {
 func (*DeleteSearchRequest) ProtoMessage() {}
 
 func (x *DeleteSearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[8]
+	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -649,7 +704,7 @@ func (x *DeleteSearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSearchRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSearchRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearchrun_proto_rawDescGZIP(), []int{8}
+	return file_numen_v1_hostsearchrun_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *DeleteSearchRequest) GetId() string {
@@ -668,7 +723,7 @@ type DeleteSearchResponse struct {
 
 func (x *DeleteSearchResponse) Reset() {
 	*x = DeleteSearchResponse{}
-	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[9]
+	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -680,7 +735,7 @@ func (x *DeleteSearchResponse) String() string {
 func (*DeleteSearchResponse) ProtoMessage() {}
 
 func (x *DeleteSearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[9]
+	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -693,7 +748,7 @@ func (x *DeleteSearchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSearchResponse.ProtoReflect.Descriptor instead.
 func (*DeleteSearchResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearchrun_proto_rawDescGZIP(), []int{9}
+	return file_numen_v1_hostsearchrun_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DeleteSearchResponse) GetError() ErrorCode {
@@ -711,7 +766,7 @@ type ListSearchFunctionsRequest struct {
 
 func (x *ListSearchFunctionsRequest) Reset() {
 	*x = ListSearchFunctionsRequest{}
-	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[10]
+	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -723,7 +778,7 @@ func (x *ListSearchFunctionsRequest) String() string {
 func (*ListSearchFunctionsRequest) ProtoMessage() {}
 
 func (x *ListSearchFunctionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[10]
+	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -736,7 +791,7 @@ func (x *ListSearchFunctionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSearchFunctionsRequest.ProtoReflect.Descriptor instead.
 func (*ListSearchFunctionsRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearchrun_proto_rawDescGZIP(), []int{10}
+	return file_numen_v1_hostsearchrun_proto_rawDescGZIP(), []int{11}
 }
 
 type ListSearchFunctionsResponse struct {
@@ -751,7 +806,7 @@ type ListSearchFunctionsResponse struct {
 
 func (x *ListSearchFunctionsResponse) Reset() {
 	*x = ListSearchFunctionsResponse{}
-	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[11]
+	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -763,7 +818,7 @@ func (x *ListSearchFunctionsResponse) String() string {
 func (*ListSearchFunctionsResponse) ProtoMessage() {}
 
 func (x *ListSearchFunctionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[11]
+	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -776,7 +831,7 @@ func (x *ListSearchFunctionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSearchFunctionsResponse.ProtoReflect.Descriptor instead.
 func (*ListSearchFunctionsResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearchrun_proto_rawDescGZIP(), []int{11}
+	return file_numen_v1_hostsearchrun_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListSearchFunctionsResponse) GetError() ErrorCode {
@@ -819,7 +874,7 @@ type SearchFunction struct {
 
 func (x *SearchFunction) Reset() {
 	*x = SearchFunction{}
-	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[12]
+	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -831,7 +886,7 @@ func (x *SearchFunction) String() string {
 func (*SearchFunction) ProtoMessage() {}
 
 func (x *SearchFunction) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[12]
+	mi := &file_numen_v1_hostsearchrun_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -844,7 +899,7 @@ func (x *SearchFunction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchFunction.ProtoReflect.Descriptor instead.
 func (*SearchFunction) Descriptor() ([]byte, []int) {
-	return file_numen_v1_hostsearchrun_proto_rawDescGZIP(), []int{12}
+	return file_numen_v1_hostsearchrun_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SearchFunction) GetName() string {
@@ -916,7 +971,7 @@ const file_numen_v1_hostsearchrun_proto_rawDesc = "" +
 	"page_token\x18\x04 \x01(\tR\tpageToken\"m\n" +
 	"\x11GetSearchResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12-\n" +
-	"\x06search\x18\x02 \x01(\v2\x15.numen.v1.SearchStateR\x06search\"\x8a\x04\n" +
+	"\x06search\x18\x02 \x01(\v2\x15.numen.v1.SearchStateR\x06search\"\xa3\x04\n" +
 	"\vSearchState\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -926,8 +981,8 @@ const file_numen_v1_hostsearchrun_proto_rawDesc = "" +
 	"\bis_stale\x18\x04 \x01(\bR\aisStale\x124\n" +
 	"\bprogress\x18\x05 \x01(\v2\x18.numen.v1.SearchProgressR\bprogress\x120\n" +
 	"\aresults\x18\x06 \x03(\v2\x16.numen.v1.SearchResultR\aresults\x12/\n" +
-	"\x06errors\x18\a \x03(\v2\x17.numen.v1.SearchProblemR\x06errors\x12\x1a\n" +
-	"\bwarnings\x18\b \x03(\tR\bwarnings\x12&\n" +
+	"\x06errors\x18\a \x03(\v2\x17.numen.v1.SearchProblemR\x06errors\x123\n" +
+	"\bwarnings\x18\b \x03(\v2\x17.numen.v1.SearchWarningR\bwarnings\x12&\n" +
 	"\x0fnext_page_token\x18\t \x01(\tR\rnextPageToken\x12#\n" +
 	"\rtotal_results\x18\n" +
 	" \x01(\x05R\ftotalResults\x120\n" +
@@ -949,6 +1004,12 @@ const file_numen_v1_hostsearchrun_proto_rawDesc = "" +
 	"\n" +
 	"end_column\x18\x06 \x01(\x05R\tendColumn\x12;\n" +
 	"\x06params\x18\a \x03(\v2#.numen.v1.SearchProblem.ParamsEntryR\x06params\x1a9\n" +
+	"\vParamsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa1\x01\n" +
+	"\rSearchWarning\x12\x18\n" +
+	"\amessage\x18\x01 \x01(\tR\amessage\x12;\n" +
+	"\x06params\x18\x02 \x03(\v2#.numen.v1.SearchWarning.ParamsEntryR\x06params\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"y\n" +
@@ -994,7 +1055,7 @@ func file_numen_v1_hostsearchrun_proto_rawDescGZIP() []byte {
 	return file_numen_v1_hostsearchrun_proto_rawDescData
 }
 
-var file_numen_v1_hostsearchrun_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_numen_v1_hostsearchrun_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_numen_v1_hostsearchrun_proto_goTypes = []any{
 	(*StartSearchRequest)(nil),          // 0: numen.v1.StartSearchRequest
 	(*StartSearchResponse)(nil),         // 1: numen.v1.StartSearchResponse
@@ -1003,43 +1064,47 @@ var file_numen_v1_hostsearchrun_proto_goTypes = []any{
 	(*SearchState)(nil),                 // 4: numen.v1.SearchState
 	(*SearchProgress)(nil),              // 5: numen.v1.SearchProgress
 	(*SearchProblem)(nil),               // 6: numen.v1.SearchProblem
-	(*SearchRerank)(nil),                // 7: numen.v1.SearchRerank
-	(*DeleteSearchRequest)(nil),         // 8: numen.v1.DeleteSearchRequest
-	(*DeleteSearchResponse)(nil),        // 9: numen.v1.DeleteSearchResponse
-	(*ListSearchFunctionsRequest)(nil),  // 10: numen.v1.ListSearchFunctionsRequest
-	(*ListSearchFunctionsResponse)(nil), // 11: numen.v1.ListSearchFunctionsResponse
-	(*SearchFunction)(nil),              // 12: numen.v1.SearchFunction
-	nil,                                 // 13: numen.v1.SearchProblem.ParamsEntry
-	(Priority)(0),                       // 14: numen.v1.Priority
-	(ErrorCode)(0),                      // 15: numen.v1.ErrorCode
-	(*SearchResult)(nil),                // 16: numen.v1.SearchResult
+	(*SearchWarning)(nil),               // 7: numen.v1.SearchWarning
+	(*SearchRerank)(nil),                // 8: numen.v1.SearchRerank
+	(*DeleteSearchRequest)(nil),         // 9: numen.v1.DeleteSearchRequest
+	(*DeleteSearchResponse)(nil),        // 10: numen.v1.DeleteSearchResponse
+	(*ListSearchFunctionsRequest)(nil),  // 11: numen.v1.ListSearchFunctionsRequest
+	(*ListSearchFunctionsResponse)(nil), // 12: numen.v1.ListSearchFunctionsResponse
+	(*SearchFunction)(nil),              // 13: numen.v1.SearchFunction
+	nil,                                 // 14: numen.v1.SearchProblem.ParamsEntry
+	nil,                                 // 15: numen.v1.SearchWarning.ParamsEntry
+	(Priority)(0),                       // 16: numen.v1.Priority
+	(ErrorCode)(0),                      // 17: numen.v1.ErrorCode
+	(*SearchResult)(nil),                // 18: numen.v1.SearchResult
 }
 var file_numen_v1_hostsearchrun_proto_depIdxs = []int32{
-	14, // 0: numen.v1.StartSearchRequest.priority:type_name -> numen.v1.Priority
-	15, // 1: numen.v1.StartSearchResponse.error:type_name -> numen.v1.ErrorCode
-	15, // 2: numen.v1.GetSearchResponse.error:type_name -> numen.v1.ErrorCode
+	16, // 0: numen.v1.StartSearchRequest.priority:type_name -> numen.v1.Priority
+	17, // 1: numen.v1.StartSearchResponse.error:type_name -> numen.v1.ErrorCode
+	17, // 2: numen.v1.GetSearchResponse.error:type_name -> numen.v1.ErrorCode
 	4,  // 3: numen.v1.GetSearchResponse.search:type_name -> numen.v1.SearchState
 	5,  // 4: numen.v1.SearchState.progress:type_name -> numen.v1.SearchProgress
-	16, // 5: numen.v1.SearchState.results:type_name -> numen.v1.SearchResult
+	18, // 5: numen.v1.SearchState.results:type_name -> numen.v1.SearchResult
 	6,  // 6: numen.v1.SearchState.errors:type_name -> numen.v1.SearchProblem
-	7,  // 7: numen.v1.SearchState.reranks:type_name -> numen.v1.SearchRerank
-	13, // 8: numen.v1.SearchProblem.params:type_name -> numen.v1.SearchProblem.ParamsEntry
-	15, // 9: numen.v1.DeleteSearchResponse.error:type_name -> numen.v1.ErrorCode
-	15, // 10: numen.v1.ListSearchFunctionsResponse.error:type_name -> numen.v1.ErrorCode
-	12, // 11: numen.v1.ListSearchFunctionsResponse.functions:type_name -> numen.v1.SearchFunction
-	0,  // 12: numen.v1.HostSearchRunService.StartSearch:input_type -> numen.v1.StartSearchRequest
-	2,  // 13: numen.v1.HostSearchRunService.GetSearch:input_type -> numen.v1.GetSearchRequest
-	8,  // 14: numen.v1.HostSearchRunService.DeleteSearch:input_type -> numen.v1.DeleteSearchRequest
-	10, // 15: numen.v1.HostSearchRunService.ListSearchFunctions:input_type -> numen.v1.ListSearchFunctionsRequest
-	1,  // 16: numen.v1.HostSearchRunService.StartSearch:output_type -> numen.v1.StartSearchResponse
-	3,  // 17: numen.v1.HostSearchRunService.GetSearch:output_type -> numen.v1.GetSearchResponse
-	9,  // 18: numen.v1.HostSearchRunService.DeleteSearch:output_type -> numen.v1.DeleteSearchResponse
-	11, // 19: numen.v1.HostSearchRunService.ListSearchFunctions:output_type -> numen.v1.ListSearchFunctionsResponse
-	16, // [16:20] is the sub-list for method output_type
-	12, // [12:16] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	7,  // 7: numen.v1.SearchState.warnings:type_name -> numen.v1.SearchWarning
+	8,  // 8: numen.v1.SearchState.reranks:type_name -> numen.v1.SearchRerank
+	14, // 9: numen.v1.SearchProblem.params:type_name -> numen.v1.SearchProblem.ParamsEntry
+	15, // 10: numen.v1.SearchWarning.params:type_name -> numen.v1.SearchWarning.ParamsEntry
+	17, // 11: numen.v1.DeleteSearchResponse.error:type_name -> numen.v1.ErrorCode
+	17, // 12: numen.v1.ListSearchFunctionsResponse.error:type_name -> numen.v1.ErrorCode
+	13, // 13: numen.v1.ListSearchFunctionsResponse.functions:type_name -> numen.v1.SearchFunction
+	0,  // 14: numen.v1.HostSearchRunService.StartSearch:input_type -> numen.v1.StartSearchRequest
+	2,  // 15: numen.v1.HostSearchRunService.GetSearch:input_type -> numen.v1.GetSearchRequest
+	9,  // 16: numen.v1.HostSearchRunService.DeleteSearch:input_type -> numen.v1.DeleteSearchRequest
+	11, // 17: numen.v1.HostSearchRunService.ListSearchFunctions:input_type -> numen.v1.ListSearchFunctionsRequest
+	1,  // 18: numen.v1.HostSearchRunService.StartSearch:output_type -> numen.v1.StartSearchResponse
+	3,  // 19: numen.v1.HostSearchRunService.GetSearch:output_type -> numen.v1.GetSearchResponse
+	10, // 20: numen.v1.HostSearchRunService.DeleteSearch:output_type -> numen.v1.DeleteSearchResponse
+	12, // 21: numen.v1.HostSearchRunService.ListSearchFunctions:output_type -> numen.v1.ListSearchFunctionsResponse
+	18, // [18:22] is the sub-list for method output_type
+	14, // [14:18] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_hostsearchrun_proto_init() }
@@ -1056,7 +1121,7 @@ func file_numen_v1_hostsearchrun_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_hostsearchrun_proto_rawDesc), len(file_numen_v1_hostsearchrun_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

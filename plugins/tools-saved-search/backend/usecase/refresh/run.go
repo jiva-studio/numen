@@ -196,7 +196,7 @@ func writeRecord(ctx context.Context, vault Vault, name string, record resultcac
 func newEmptyRecord(notePath string) resultcache.Record {
 	return resultcache.Record{
 		Path: notePath, QueryHash: "", Floor: 0, ComputedAt: time.Time{}, StaleSince: nil, FailedAt: nil, Failure: "",
-		Order: "", Reranker: "", IndexGeneration: "", Results: []resultcache.Result{}, Warnings: []string{}, Errors: []resultcache.Problem{},
+		Order: "", Reranker: "", IndexGeneration: "", Results: []resultcache.Result{}, Warnings: []resultcache.Warning{}, Errors: []resultcache.Problem{},
 	}
 }
 
@@ -217,7 +217,9 @@ func newRecord(notePath string, want target, result found, now time.Time) result
 	for _, one := range result.results {
 		record.Results = append(record.Results, newResult(one))
 	}
-	record.Warnings = append(record.Warnings, result.state.Warnings...)
+	for _, one := range result.state.Warnings {
+		record.Warnings = append(record.Warnings, resultcache.Warning(one))
+	}
 	return record
 }
 

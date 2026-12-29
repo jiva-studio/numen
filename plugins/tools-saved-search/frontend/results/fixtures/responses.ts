@@ -85,10 +85,15 @@ export const MISSPELLED: GetResultsResponse = {
 }
 
 /** A warning of the core about the run. */
-export const WARNING = 'the query matched more than 10000 documents; the first 10000 were searched'
+export const WARNING =
+  'the conditions found more than 10000 passages; the query was applied to the first 10000'
 
 /** A run in fused order, with a warning. */
-export const FUSED: GetResultsResponse = { ...HARBOR, order: 'fused', warnings: [WARNING] }
+export const FUSED: GetResultsResponse = {
+  ...HARBOR,
+  order: 'fused',
+  warnings: [{ message: 'searchQuery.tooManyPassages', params: { count: '10000' } }],
+}
 
 /** The reason the window shows for a failed last run. */
 export const FAILURE_REASON = 'internal error'

@@ -60,6 +60,13 @@ type QueryProblem struct {
 	Suggestion string            `json:"suggestion,omitempty"`
 }
 
+// QueryWarning is something that limited the results of a run. Message is a key of libs/shared/protocol/texts with the
+// values of Params.
+type QueryWarning struct {
+	Message string            `json:"message"`
+	Params  map[string]string `json:"params,omitempty"`
+}
+
 // Problem is one problem of a query as a tool answers it, with an English sentence.
 type Problem struct {
 	Line      int    `json:"line" jsonschema:"the line of the problem in the query, counted from 1"`
@@ -88,7 +95,7 @@ type GetResultsResponse struct {
 	IsRunning  bool           `json:"isRunning"`
 	Order      Order          `json:"order"`
 	Results    []Result       `json:"results"`
-	Warnings   []string       `json:"warnings"`
+	Warnings   []QueryWarning `json:"warnings"`
 	Errors     []QueryProblem `json:"errors"`
 }
 

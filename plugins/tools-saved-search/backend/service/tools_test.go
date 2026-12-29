@@ -3,6 +3,7 @@ package service_test
 import (
 	"encoding/json"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -78,6 +79,20 @@ func TestCreateDescriptionPointsToTheSearchLanguageAndTheStages(t *testing.T) {
 		if !strings.Contains(listing.Tools[i].Description, part) {
 			t.Errorf("description = %q, want %q", listing.Tools[i].Description, part)
 		}
+	}
+}
+
+func TestCreateReturnsAWarningOfTheRunAsAnEnglishSentence(t *testing.T) {
+	f := newFixture(t, 10)
+	answer := getStormsAnswer(mooringText)
+	answer.Warnings = []host.SearchWarning{{Message: "searchQuery.tooManyPassages", Params: map[string]string{"count": "10000"}}}
+	f.searches.SetAnswer(stormsQuery, answer)
+
+	created, failure := f.callTool(t, testVault, "saved_search_create", mustJSON(t, map[string]any{"title": "Storms", "query": stormsQuery}))
+
+	want := []any{"the conditions found more than 10000 passages; the query was applied to the first 10000"}
+	if failure != "" || !reflect.DeepEqual(created["warnings"], want) {
+		t.Errorf("warnings = %v (%s), want %v", created["warnings"], failure, want)
 	}
 }
 
