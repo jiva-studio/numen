@@ -24,6 +24,16 @@ const FILES: readonly VaultFile[] = [
   },
 ]
 
+const KALE: VaultFile = {
+  path: 'Kale.md',
+  title: 'Kale',
+  folder: 'Beds',
+  kind: 'text',
+  isNote: true,
+  isAbsent: false,
+  modifiedUnixMs: new Date(2025, 2, 4, 12).getTime(),
+}
+
 const EMPTY = {
   recent: [],
   fresh: '',
@@ -54,16 +64,27 @@ const getTitles = (view: ReturnType<typeof mountView>) =>
 
 describe('the notes of a vault', () => {
   it('lists the recent files, then every file by title, each with its quiet line', () => {
-    const view = mountView({ recent: ['Peas.md'] })
-    expect(getTitles(view)).toEqual(['Peas', 'Beans', 'bed.jpg', 'catalog.pdf', 'Peas'])
-    expect(view.findAll('.list-row__kind')).toHaveLength(5)
-    expect(view.text()).toContain('Plans · PDF · not downloaded')
+    const view = mountView({ files: [...FILES, KALE], recent: ['Peas.md'] })
+    expect(getTitles(view)).toEqual(['Peas', 'Beans', 'bed.jpg', 'catalog.pdf', 'Kale', 'Peas'])
+    expect(view.findAll('.list-row__kind')).toHaveLength(6)
+    expect(view.get('[data-path="catalog.pdf"] .list-row__end').text()).toBe('Plans')
     expect(view.find('[data-path="catalog.pdf"] [aria-label="Not downloaded"]').exists()).toBe(true)
+  })
+
+  it('says the folder of a file and when it was changed at the end of its row', () => {
+    const view = mountView({ files: [KALE] })
+    expect(view.get('.list-row__end').text()).toMatch(/^Beds · .*2025$/)
+  })
+
+  it('asks for a new note on the button beside its title', async () => {
+    const view = mountView()
+    await view.get('button[aria-label="Create note"]').trigger('click')
+    expect(view.emitted('new-note')).toHaveLength(1)
   })
 
   it('marks a file as downloading during its download', () => {
     const view = mountView({ downloading: 'catalog.pdf' })
-    expect(view.get('[data-path="catalog.pdf"]').text()).toContain('Plans · PDF · downloading')
+    expect(view.get('[data-path="catalog.pdf"]').text()).toContain('downloading')
   })
 
   it('keeps the files a query finds and hides the recent ones', () => {

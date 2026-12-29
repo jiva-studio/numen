@@ -1,19 +1,21 @@
 <script setup lang="ts">
 /**
- * The files of a vault: the ones opened lately, then all of them by title, with a note just made marked `fresh`. A
- * query ranks files by title and text, shows excerpts from the text matches, and hides the recent
- * ones, and with a `newTitle` offers a row that makes a note called so, emitted as `create`. A vault with no files,
- * once listed, says so and offers to make the first note, emitted as `new-note`; a query that finds nothing says so
- * quietly.
+ * The files of a vault under the title of the view, with a button that makes a note: the ones opened lately, then all
+ * of them by title, with a note just made marked `fresh`. A query ranks files by title and text, shows excerpts from
+ * the text matches, and hides the recent ones, and with a `newTitle` offers a row that makes a note called so, emitted
+ * as `create`; one that finds nothing says so quietly. A vault with no files, once listed, says so and offers to make
+ * the first one. Both buttons that make a note are emitted as `new-note`.
  */
 import { computed } from 'vue'
 import { Inbox } from '@lucide/vue'
-import { EmptyState } from '@numen/mobile-ui'
+import { EmptyState, GroupHeading, ViewHeader } from '@numen/mobile-ui'
+import { getDateLocale, getNow } from '@numen/ui'
 import type { SearchScope, VaultFile } from '@/entities/file'
 import type { ChatTarget } from '@/features/agent-chat'
 import SearchGroups from '../SearchResults/SearchGroups.vue'
 import { NewNoteButton } from '@/features/note-create'
 import { t } from '@/shared/lib/t'
+import { formatFileDate } from '../../lib/fileDate'
 import { findRecent, getItemMeta } from '../../lib/home'
 import { useSearchRows } from '../../model/useSearchRows'
 import FileRow from '../FileRow/FileRow.vue'
@@ -47,8 +49,13 @@ const showCreate = computed(
     (!props.isSearchPending || found.value.length),
 )
 const recentFiles = computed(() =>
-  props.query.trim() ? [] : findRecent(props.files, props.recent).slice(0, RECENT_COUNT),
+  hasQuery.value ? [] : findRecent(props.files, props.recent).slice(0, RECENT_COUNT),
 )
+/* The buttons beside the recent files stand beside all of them while none is recent. */
+const listActions = computed(() =>
+  hasQuery.value || recentFiles.value.length > 0 ? [] : props.recentActions,
+)
+const listTitle = computed(() => (hasQuery.value ? t('home.notes') : t('home.allNotes')))
 const isVaultEmpty = computed(() => !props.isListing && props.files.length === 0 && !hasQuery.value)
 const isNoMatch = computed(
   () =>
@@ -81,15 +88,21 @@ function onNewNote(): void {
 }
 
 /* -------------------------------- Helpers --------------------------------- */
-function getMeta(file: VaultFile): string {
-  return getItemMeta(file, marks.value, file.path === props.downloading)
+/** What a row says beside its title: a search result its quiet line, any other file its folder and when it was changed. */
+function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: string } {
+  const isDownloading = file.path === props.downloading
+  if (hasQuery.value) return { meta: getItemMeta(file, marks.value, isDownloading) }
+  if (isDownloading) return { when: marks.value.downloading }
+  const { folder, modifiedUnixMs } = file
+  const when = modifiedUnixMs ? formatFileDate(modifiedUnixMs, getNow(), getDateLocale()) : ''
+  return { detail: folder, when }
 }
 </script>
 
 <template>
   <SearchGroups
     class="notes-view"
-    :class="{ 'notes-view--empty': isVaultEmpty }"
+    :class="{ 'notes-view--search': hasQuery }"
     :scope="scope"
     :scopes="scopes"
     :groups="hasQuery ? groups : undefined"
@@ -97,8 +110,16 @@ function getMeta(file: VaultFile): string {
     @scope="emit('scope', $event)"
     @target="emit('target', $event)"
   >
+    <ViewHeader
+      v-if="!hasQuery"
+      class="notes-view__header"
+      :title="t('home.notes')"
+      :new-label="t('home.emptyCreate')"
+      @new="onNewNote"
+    />
     <EmptyState
       v-if="isVaultEmpty"
+      class="notes-view__empty"
       :title="t('home.emptyTitle')"
       :hint="t('home.emptyHint')"
       :action-label="t('home.emptyCreate')"
@@ -114,14 +135,14 @@ function getMeta(file: VaultFile): string {
       :aria-label="t('home.recent')"
     >
       <div class="notes-view__bar">
-        <h2 class="notes-view__heading">{{ t('home.recent') }}</h2>
+        <GroupHeading class="notes-view__heading" :title="t('home.recent')" />
         <component :is="action.component" v-for="action in recentActions" :key="action.key" />
       </div>
       <FileRow
         v-for="file in recentFiles"
         :key="file.path"
         :file="file"
-        :meta="getMeta(file)"
+        v-bind="getRowWords(file)"
         :is-fresh="file.path === fresh"
         @open="onOpen"
         @drop="onDrop"
@@ -130,10 +151,13 @@ function getMeta(file: VaultFile): string {
     <section
       v-if="found.length > 0 || showCreate"
       class="notes-view__section"
-      :aria-label="t('home.notes')"
+      :aria-label="listTitle"
       data-testid="note-list"
     >
-      <h2 class="notes-view__heading">{{ t('home.notes') }}</h2>
+      <div class="notes-view__bar">
+        <GroupHeading class="notes-view__heading" :title="listTitle" />
+        <component :is="action.component" v-for="action in listActions" :key="action.key" />
+      </div>
       <TransitionGroup
         name="search-row"
         tag="div"
@@ -146,7 +170,7 @@ function getMeta(file: VaultFile): string {
           :key="`file:${file.path}`"
           class="search-match"
           :file="file"
-          :meta="getMeta(file)"
+          v-bind="getRowWords(file)"
           :excerpt="excerpt"
           :is-fresh="file.path === fresh"
           :is-search-result="hasQuery"
@@ -172,18 +196,33 @@ function getMeta(file: VaultFile): string {
   box-sizing: border-box;
   block-size: 100%;
   touch-action: pan-y;
-  padding: 4rem 1.25rem calc(var(--numen-float-above) + 2rem);
+  padding: 2.5rem 0.5rem calc(var(--numen-float-above) + 2rem);
 }
 
-/* Plex draws its empty state in the middle of the whole screen, so the notes draw theirs there too. */
-.notes-view--empty {
-  padding-block: 0;
+.notes-view--search {
+  padding-inline: 1.25rem;
+}
+
+.notes-view__header {
+  margin-block-end: 1.25rem;
+  padding-inline: 0.75rem;
+}
+
+.notes-view__empty {
+  flex: 1;
+  min-block-size: 0;
+}
+
+/* The icon of a row takes no more than its width, so it starts where the headings do. */
+.notes-view:not(.notes-view--search) .notes-view__section {
+  --numen-sheet-lead: var(--numen-phone-list-icon);
+  --numen-sheet-row: var(--numen-phone-list-row);
 }
 
 .notes-view__section {
   display: flex;
   flex-direction: column;
-  margin-block-end: 1.75rem;
+  margin-block-end: 1.25rem;
 }
 
 .notes-view__bar {
@@ -194,11 +233,6 @@ function getMeta(file: VaultFile): string {
 
 .notes-view__heading {
   margin: 0;
-  padding: 0.625rem 0.75rem 0.375rem;
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
-  font-weight: var(--numen-weight-regular);
-  letter-spacing: var(--numen-caps-tracking);
-  text-transform: uppercase;
+  padding: 0.5rem 0.75rem 0.25rem;
 }
 </style>

@@ -21,6 +21,7 @@ defineProps<{ title: string; meta: string }>()
 <style scoped>
 .history-phone-run__head {
   display: flex;
+  line-height: var(--numen-phone-line);
   gap: 0.375rem;
   align-items: center;
 }

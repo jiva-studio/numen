@@ -11,10 +11,18 @@ import { compareVaultFiles, createVaultFile, type FileApi, type VaultFile } from
 /** The capability of the plugin that keeps the bytes of the absent files. */
 const FILES_PROVIDER = 'files.provider'
 
+type FileEntry = Awaited<ReturnType<MobileClients['files']['listFiles']>>['entries'][number]
+
 interface DownloadAnswer {
   readonly error: number
   readonly detail: string
   readonly params: Readonly<Record<string, string>>
+}
+
+function readEntry(entry: FileEntry): VaultFile {
+  const file = createVaultFile(entry.path, entry.isNote, entry.isAbsent)
+  const modifiedUnixMs = Number(entry.modifiedUnixMs)
+  return modifiedUnixMs > 0 ? { ...file, modifiedUnixMs } : file
 }
 
 async function changeDownload(call: () => Promise<DownloadAnswer>): Promise<Result<null>> {
@@ -51,7 +59,7 @@ export function createFileApi(
         const answer = await files.listFiles({ path: folder })
         for (const entry of answer.entries) {
           if (entry.isFolder) folders.push(entry.path)
-          else found.set(entry.path, createVaultFile(entry.path, entry.isNote, entry.isAbsent))
+          else found.set(entry.path, readEntry(entry))
         }
       }
       return [...found.values()].sort(compareVaultFiles)

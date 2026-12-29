@@ -62,13 +62,14 @@ function onRetry(): void {
   overflow-y: auto;
   overflow-anchor: none;
   touch-action: pan-y;
-  padding: 2.5rem 1.25rem calc(var(--numen-float-above) + 2rem);
+  padding: 2.5rem 0.5rem calc(var(--numen-float-above) + 2rem);
   color: var(--numen-ink);
   font-size: var(--numen-phone-text);
 }
 
 .history-phone__title {
-  margin: 0 0 1rem;
+  margin: 0 0 1.25rem;
+  padding-inline: var(--numen-sheet-row-pad);
   font-size: var(--numen-phone-title);
   font-weight: var(--numen-weight-bold);
   letter-spacing: var(--numen-tracking-tighter);

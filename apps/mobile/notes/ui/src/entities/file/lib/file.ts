@@ -10,6 +10,8 @@ export interface VaultFile {
   readonly kind: RowKind
   readonly isNote: boolean
   readonly isAbsent: boolean
+  /** When the file was last changed, in milliseconds since the Unix epoch; left out where the vault does not know it. */
+  readonly modifiedUnixMs?: number
 }
 
 export type TextSearchMode = 'words' | 'meaning'

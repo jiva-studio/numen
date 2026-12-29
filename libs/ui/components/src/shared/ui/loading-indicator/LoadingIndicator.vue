@@ -13,7 +13,7 @@ const isShown = useDelayedFlag(() => props.delay)
 
 <template>
   <div
-    class="loading-indicator numen text-small text-hushed flex h-full w-full items-center justify-center gap-2 font-sans"
+    class="loading-indicator numen text-hushed flex h-full w-full items-center justify-center gap-2 font-sans"
     role="status"
     aria-busy="true"
     :data-shown="isShown"
@@ -26,8 +26,14 @@ const isShown = useDelayedFlag(() => props.delay)
 </template>
 
 <style scoped>
-/* The ring relies on the line of the word beside it. */
+/* The surface the pane is on sets these: a ring in the line of the words, or one over them. */
+.loading-indicator {
+  flex-direction: var(--numen-loading-direction);
+  font-size: var(--numen-loading-text);
+}
+
 .loading-indicator__ring {
-  --spinner-size: 1em;
+  --spinner-size: var(--numen-loading-ring);
+  --spinner-thickness: var(--numen-loading-ring-line);
 }
 </style>

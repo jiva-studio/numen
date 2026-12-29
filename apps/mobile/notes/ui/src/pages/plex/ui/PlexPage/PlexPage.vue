@@ -6,7 +6,7 @@
  */
 import { NoticeCard } from '@numen/mobile-ui'
 import type { AnyTabKind } from '@numen/plugin-host'
-import { Spinner } from '@numen/ui'
+import { LoadingIndicator } from '@numen/ui'
 import { usePluginTab } from '@/features/plugin-tab'
 import { t } from '@/shared/lib/t'
 
@@ -35,7 +35,12 @@ const { state } = usePluginTab(
     <component :is="kind.pane" v-if="state" :state="state" />
   </div>
   <div v-else class="plex plex--empty" :aria-busy="isLoading">
-    <Spinner v-if="isLoading" class="plex__spinner" data-testid="plex-loading" />
+    <LoadingIndicator
+      v-if="isLoading"
+      :label="t('plex.loading')"
+      :delay="0"
+      data-testid="plex-loading"
+    />
     <NoticeCard
       v-else
       class="plex__notice"
@@ -56,11 +61,6 @@ const { state } = usePluginTab(
   display: grid;
   place-items: center;
   padding: 1.25rem;
-}
-
-.plex__spinner {
-  --spinner-size: 1.75rem;
-  --spinner-thickness: 0.1875rem;
 }
 
 .plex__notice {

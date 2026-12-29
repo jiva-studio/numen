@@ -180,8 +180,8 @@ function onSave(): void {
 }
 
 .note-page__spinner {
-  --spinner-size: 1.75rem;
-  --spinner-thickness: 0.1875rem;
+  --spinner-size: var(--numen-loading-ring);
+  --spinner-thickness: var(--numen-loading-ring-line);
 }
 
 .note-page__notice {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue'
-import { Plus, SlidersHorizontal } from '@lucide/vue'
-import { EmptyState, ListRow, TextField } from '@numen/mobile-ui'
+import { SlidersHorizontal } from '@lucide/vue'
+import { EmptyState, ListRow, TextField, ViewHeader } from '@numen/mobile-ui'
 import { t } from '@/shared/lib/t'
 import type { ChatListRow } from '../../lib/chatList'
 import type { ChatTarget } from '../../lib/replyLinks'
@@ -52,25 +52,22 @@ function onMenu(row: ChatListRow): void {
 
 <template>
   <div ref="scroller" class="chats-view" @scroll.passive="onScroll">
-    <header class="chats-view__header">
-      <h1 class="chats-view__title">{{ t('chat.chats') }}</h1>
+    <ViewHeader
+      class="chats-view__header"
+      :title="t('chat.chats')"
+      :new-label="t('chat.newChat')"
+      @new="emit('new-chat')"
+    >
       <button
         v-if="hasControls"
         type="button"
+        class="chats-view__options"
         :aria-label="t('chat.chatOptions')"
         @click="emit('options')"
       >
         <SlidersHorizontal :size="19" aria-hidden="true" />
       </button>
-      <button
-        type="button"
-        class="chats-view__new"
-        :aria-label="t('chat.newChat')"
-        @click="emit('new-chat')"
-      >
-        <Plus :size="20" aria-hidden="true" />
-      </button>
-    </header>
+    </ViewHeader>
     <TextField
       v-if="hasControls"
       v-model="query"
@@ -136,24 +133,10 @@ function onMenu(row: ChatListRow): void {
 }
 
 .chats-view__header {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.chats-view__header {
   margin-block-end: 1.25rem;
 }
 
-.chats-view__title {
-  flex: 1;
-  margin: 0;
-  font-size: var(--numen-phone-title);
-  font-weight: var(--numen-weight-bold);
-  letter-spacing: var(--numen-tracking-tighter);
-}
-
-.chats-view__header button,
+.chats-view__options,
 .chats-view__list > button {
   border: 0;
   border-radius: var(--numen-radius-sheet-row);
@@ -163,16 +146,11 @@ function onMenu(row: ChatListRow): void {
   cursor: pointer;
 }
 
-.chats-view__header button {
+.chats-view__options {
   display: grid;
   place-items: center;
   inline-size: 2.25rem;
   block-size: 2.25rem;
-}
-
-.chats-view button.chats-view__new {
-  background: var(--numen-accent);
-  color: var(--numen-accent-ink);
 }
 
 .chats-view__list {

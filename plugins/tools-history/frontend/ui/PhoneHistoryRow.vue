@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** One file of the history of the phone; a deleted file does not open. */
+/** One file of the history of the phone, with what was done and when at its end; a deleted file does not open. */
 import { computed } from 'vue'
 import { FileInput, FilePen, FilePlus, Trash2 } from '@lucide/vue'
 import { getDateLocale } from '@numen/ui'
@@ -36,11 +36,11 @@ function onOpen(): void {
     <span class="history-phone-row__icon">
       <component :is="ICONS[kind]" :size="18" aria-hidden="true" />
     </span>
-    <span class="history-phone-row__text">
-      <span class="history-phone-row__title">{{ getTitle(file) }}</span>
+    <span class="history-phone-row__text history-phone-row__title">{{ getTitle(file) }}</span>
+    <span class="history-phone-row__end">
       <span class="history-phone-row__meta">{{ getFileMeta(file) }}</span>
+      <span v-if="!isInRun" class="history-phone-row__time">· {{ time }}</span>
     </span>
-    <span v-if="!isInRun" class="history-phone-row__time">{{ time }}</span>
   </component>
 </template>
 

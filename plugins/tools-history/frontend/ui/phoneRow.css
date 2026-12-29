@@ -4,8 +4,8 @@
   align-items: center;
   box-sizing: border-box;
   inline-size: 100%;
-  min-block-size: var(--numen-sheet-row);
-  padding: 0.5rem 0.875rem;
+  min-block-size: var(--numen-phone-list-row);
+  padding: 0.25rem var(--numen-sheet-row-pad);
   border: 0;
   border-radius: var(--numen-radius-sheet-row);
   background: transparent;
@@ -32,7 +32,7 @@ button.history-phone-row:focus-visible {
 .history-phone-row__icon {
   display: grid;
   flex: none;
-  inline-size: 1.125rem;
+  inline-size: var(--numen-phone-list-icon);
   color: var(--numen-hushed);
 }
 
@@ -55,12 +55,29 @@ button.history-phone-row:focus-visible {
   font-size: var(--numen-text-2);
 }
 
-.history-phone-row__meta {
-  margin-block-start: 0.125rem;
+/* What was done is cut when it is long, and the time after it never is. */
+.history-phone-row__end {
+  display: flex;
+  flex: 0 1 auto;
+  max-inline-size: 50%;
 }
 
 .history-phone-row__time {
   flex: none;
+  white-space: pre;
+}
+
+/* A row of two lines: its icon and its time stand on the first. */
+.history-phone-row--tall {
+  align-items: flex-start;
+  padding-block: 0.5rem;
+}
+
+.history-phone-row--tall .history-phone-row__icon,
+.history-phone-row--tall .history-phone-row__time {
+  align-items: center;
+  block-size: var(--numen-phone-line);
+  line-height: var(--numen-phone-line);
 }
 
 .history-phone-row--deleted .history-phone-row__title {

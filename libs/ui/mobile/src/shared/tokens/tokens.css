@@ -31,6 +31,14 @@
   --numen-phone-text: 1rem;
   --numen-phone-line: 1.5rem;
   --numen-phone-title: 1.875rem;
+  /* A row of one line in a list on a page: its least height and the width of its icon. */
+  --numen-phone-list-row: 2.75rem;
+  --numen-phone-list-icon: 1.125rem;
+  /* A screen that loads: a ring in its middle, over the words when there are any. */
+  --numen-loading-direction: column;
+  --numen-loading-text: var(--numen-phone-text);
+  --numen-loading-ring: 1.75rem;
+  --numen-loading-ring-line: 0.1875rem;
   /* The row of buttons at the lower edge of a message field, which a long text runs on under. */
   --numen-field-row: 3.625rem;
   /* A note is read and written at the size of the other text of the phone, with the margin of a page of text. */

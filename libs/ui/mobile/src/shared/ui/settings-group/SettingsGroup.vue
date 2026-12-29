@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** A group of settings rows on one card, under a small heading when it has one. */
+import { GroupHeading } from '../group-heading'
 
 /* --------------------------------- Props ---------------------------------- */
 withDefaults(defineProps<{ title?: string }>(), { title: '' })
@@ -7,7 +8,7 @@ withDefaults(defineProps<{ title?: string }>(), { title: '' })
 
 <template>
   <section class="numen settings-group">
-    <h2 v-if="title" class="settings-group__title">{{ title }}</h2>
+    <GroupHeading v-if="title" class="settings-group__title" :title="title" />
     <div class="settings-group__rows">
       <slot />
     </div>
@@ -21,9 +22,6 @@ withDefaults(defineProps<{ title?: string }>(), { title: '' })
 
 .settings-group__title {
   margin: 0 var(--numen-sheet-row-pad) 0.5rem;
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
-  font-weight: var(--numen-weight-semibold);
 }
 
 .settings-group__rows {

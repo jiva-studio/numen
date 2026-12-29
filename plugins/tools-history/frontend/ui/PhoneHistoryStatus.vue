@@ -57,6 +57,7 @@ function onRetry(): void {
   align-items: flex-start;
   box-sizing: border-box;
   margin-block-end: 1.5rem;
+  margin-inline: var(--numen-sheet-row-pad);
   padding: 1rem calc(var(--numen-sheet-inset) + var(--numen-sheet-row-pad));
   border-radius: var(--numen-radius-sheet);
   background: var(--numen-raised);

@@ -38,7 +38,7 @@ function onOpen(path: string): void {
   <div class="history-phone-run" :class="{ 'history-phone-run--open': isOpen }">
     <button
       type="button"
-      class="history-phone-row"
+      class="history-phone-row history-phone-row--tall"
       :aria-expanded="isOpen"
       :aria-controls="listId"
       data-testid="history-run"
@@ -75,6 +75,6 @@ function onOpen(path: string): void {
 
 .history-phone-run__files {
   padding-block-end: 0.125rem;
-  padding-inline-start: calc(1.125rem + var(--numen-sheet-row-pad));
+  padding-inline-start: calc(var(--numen-phone-list-icon) + var(--numen-sheet-row-pad));
 }
 </style>

@@ -167,6 +167,12 @@
   --numen-text-4: 1.375rem;
 
   --numen-font-size: var(--numen-text-2);
+  /* What a pane says while it loads: how its ring and its words stand, the size of the words, and the ring, which is
+     as high as a letter beside them. The phone sets its own. */
+  --numen-loading-direction: row;
+  --numen-loading-text: var(--numen-text-2);
+  --numen-loading-ring: 1em;
+  --numen-loading-ring-line: 0.1em;
   --numen-title-size: var(--numen-text-3);
   --numen-display-size: var(--numen-text-4);
   --numen-line-height: 1.35;

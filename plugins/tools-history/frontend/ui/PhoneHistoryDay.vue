@@ -53,17 +53,14 @@ function getRunKey(key: string): string {
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: 0.5rem;
   margin-block-end: 1.25rem;
 }
 
 .history-phone-day__name {
   margin: 0;
-  padding: 0.625rem 0.875rem 0;
+  padding: 0.5rem var(--numen-sheet-row-pad) 0.25rem;
   color: var(--numen-hushed);
   font-size: var(--numen-text-2);
-  font-weight: var(--numen-weight-regular);
-  letter-spacing: var(--numen-caps-tracking);
-  text-transform: uppercase;
+  font-weight: var(--numen-weight-semibold);
 }
 </style>
