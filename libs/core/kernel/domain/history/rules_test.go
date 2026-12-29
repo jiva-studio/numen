@@ -94,6 +94,12 @@ func TestASaveMergesWithinTheWindowGiven(t *testing.T) {
 	}
 }
 
+func TestASaveEarlierThanTheLastDoesNotMerge(t *testing.T) {
+	if history.CanMerge(getSave("Heat.md", getNoon()), getSave("Heat.md", getNoon().Add(-time.Second)), mergeWindow) {
+		t.Error("a save earlier than the last one merges into it")
+	}
+}
+
 func TestSavesOfTwoNotesDoNotMerge(t *testing.T) {
 	if history.CanMerge(getSave("Heat.md", getNoon()), getSave("Cold.md", getNoon().Add(time.Second)), mergeWindow) {
 		t.Error("saves of two notes merge")
@@ -167,9 +173,12 @@ func TestQueryLimitIsWithinOneAndTheMaximum(t *testing.T) {
 }
 
 func TestARevertThatIsNotRevertedMarksTheChangeSet(t *testing.T) {
-	undo := history.Revert{ChangeSet: "undo", Reverts: "run", LastID: 2}
-	redo := history.Revert{ChangeSet: "redo", Reverts: "undo", LastID: 3}
-	again := history.Revert{ChangeSet: "again", Reverts: "redo", LastID: 4}
+	at := func(minute int, id history.EntryID) history.Position {
+		return history.Position{Time: getNoon().Add(time.Duration(minute) * time.Minute), ID: id}
+	}
+	undo := history.Revert{ChangeSet: "undo", Reverts: "run", Last: at(2, 2)}
+	redo := history.Revert{ChangeSet: "redo", Reverts: "undo", Last: at(3, 3)}
+	again := history.Revert{ChangeSet: "again", Reverts: "redo", Last: at(4, 4)}
 	cases := []struct {
 		name    string
 		reverts []history.Revert
@@ -179,11 +188,13 @@ func TestARevertThatIsNotRevertedMarksTheChangeSet(t *testing.T) {
 		{"undone", []history.Revert{undo}, true},
 		{"the undo is undone", []history.Revert{undo, redo}, false},
 		{"the undo of the undo is undone", []history.Revert{undo, redo, again}, true},
-		{"undone once more", []history.Revert{undo, redo, {ChangeSet: "second", Reverts: "run", LastID: 5}}, true},
-		{"written after the undo", []history.Revert{{ChangeSet: "undo", Reverts: "run", LastID: 0}}, false},
+		{"undone once more", []history.Revert{undo, redo, {ChangeSet: "second", Reverts: "run", Last: at(5, 5)}}, true},
+		{"written after the undo", []history.Revert{{ChangeSet: "undo", Reverts: "run", Last: at(0, 2)}}, false},
+		{"undone at the same instant", []history.Revert{{ChangeSet: "undo", Reverts: "run", Last: at(1, 2)}}, true},
+		{"undone later in a lower row", []history.Revert{{ChangeSet: "undo", Reverts: "run", Last: at(2, 0)}}, true},
 	}
 	for _, c := range cases {
-		entries := []history.Entry{{ID: 1, ChangeSet: "run"}}
+		entries := []history.Entry{{ID: 1, Time: getNoon().Add(time.Minute), ChangeSet: "run"}}
 
 		history.MarkReverted(entries, c.reverts)
 

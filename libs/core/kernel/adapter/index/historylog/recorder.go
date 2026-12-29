@@ -3,7 +3,10 @@ package historylog
 import (
 	"context"
 	"fmt"
+	"io"
 	"time"
+
+	"github.com/jiva-studio/numen/libs/shared/note/ulid"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/history"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
@@ -30,12 +33,13 @@ type Recorder struct {
 	contents Contents
 	clock    Clock
 	limits   Limits
+	ids      ulid.Generator
 }
 
-// NewRecorder returns a recorder whose entries carry the time of clock and that keeps the contents and merges the
-// saves within the limits in force.
-func NewRecorder(repo *Repository, contents Contents, clock Clock, limits Limits) *Recorder {
-	return &Recorder{repo: repo, contents: contents, clock: clock, limits: limits}
+// NewRecorder returns a recorder whose entries carry the time of clock and a ULID drawn from entropy, and that keeps
+// the contents and merges the saves within the limits in force.
+func NewRecorder(repo *Repository, contents Contents, clock Clock, entropy io.Reader, limits Limits) *Recorder {
+	return &Recorder{repo: repo, contents: contents, clock: clock, limits: limits, ids: ulid.NewGenerator(entropy)}
 }
 
 // IsContentKept reports whether the content of the file at the path with size bytes is kept.
@@ -54,10 +58,15 @@ func (r *Recorder) Record(ctx context.Context, change history.Change) error {
 			return fmt.Errorf("record the %s of %s: %w", change.Kind, change.Path, err)
 		}
 	}
+	now := r.clock.Now()
+	uid, err := r.ids.NewID(now)
+	if err != nil {
+		return fmt.Errorf("record the %s of %s: %w", change.Kind, change.Path, err)
+	}
 	return r.repo.addEntry(ctx, change.Vault, history.Entry{
 		Kind: change.Kind, Path: change.Path, PathBefore: change.PathBefore,
 		HashBefore: change.Before.Hash, HashAfter: change.After.Hash,
-		Caller: vaultdomain.GetCaller(ctx), ChangeSet: vaultdomain.GetChangeSet(ctx), Time: r.clock.Now(),
+		Caller: vaultdomain.GetCaller(ctx), ChangeSet: vaultdomain.GetChangeSet(ctx), Time: now,
 		RevertsChangeSet: vaultdomain.GetRevertedChangeSet(ctx),
-	}, r.limits.GetLimits().MergeWindow)
+	}, uid, r.limits.GetLimits().MergeWindow)
 }

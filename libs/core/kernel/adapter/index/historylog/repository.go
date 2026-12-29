@@ -65,12 +65,12 @@ func (r *Repository) FindEntry(ctx context.Context, vaultID domain.VaultID, id h
 	return entry, nil
 }
 
-// HasChangeAfter reports whether an entry of the vault after id wrote the path, or moved or removed the file or a
+// HasChangeAfter reports whether an entry of the vault after the position wrote the path, or moved or removed the file or a
 // folder above it.
-func (r *Repository) HasChangeAfter(ctx context.Context, vaultID domain.VaultID, path string, id history.EntryID) (bool, error) {
+func (r *Repository) HasChangeAfter(ctx context.Context, vaultID domain.VaultID, path string, after history.Position) (bool, error) {
 	var isChanged bool
-	if err := r.read.QueryRowContext(ctx, hasChangeAfterSQL, string(vaultID), id, path).Scan(&isChanged); err != nil {
-		return false, fmt.Errorf("find the changes of %s after %d in %s: %w", path, id, vaultID, err)
+	if err := r.read.QueryRowContext(ctx, hasChangeAfterSQL, string(vaultID), after.Time.UnixNano(), path, after.ID).Scan(&isChanged); err != nil {
+		return false, fmt.Errorf("find the changes of %s after %d in %s: %w", path, after.ID, vaultID, err)
 	}
 	return isChanged, nil
 }
@@ -125,10 +125,14 @@ func (r *Repository) listReverts(ctx context.Context, vaultID domain.VaultID) (r
 	}
 	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
 	for rows.Next() {
-		var one history.Revert
-		if err := rows.Scan(&one.ChangeSet, &one.Reverts, &one.LastID); err != nil {
+		var (
+			one   history.Revert
+			nanos int64
+		)
+		if err := rows.Scan(&one.ChangeSet, &one.Reverts, &nanos, &one.Last.ID); err != nil {
 			return nil, err
 		}
+		one.Last.Time = time.Unix(0, nanos).UTC()
 		reverts = append(reverts, one)
 	}
 	return reverts, rows.Err()
@@ -150,7 +154,7 @@ func (r *Repository) listEntries(ctx context.Context, query string, args ...any)
 	return entries, rows.Err()
 }
 
-func (r *Repository) addEntry(ctx context.Context, vaultID domain.VaultID, entry history.Entry, window time.Duration) error {
+func (r *Repository) addEntry(ctx context.Context, vaultID domain.VaultID, entry history.Entry, uid string, window time.Duration) error {
 	err := sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
 		id, last, err := scan(tx.QueryRowContext(ctx, lastOfFileSQL, string(vaultID), entry.Path))
 		switch {
@@ -162,7 +166,7 @@ func (r *Repository) addEntry(ctx context.Context, vaultID domain.VaultID, entry
 		}
 		_, err = tx.ExecContext(ctx, addSQL, string(vaultID), string(entry.Kind), entry.Path, entry.PathBefore,
 			entry.HashBefore, entry.HashAfter, entry.Caller, entry.ChangeSet, entry.Time.UnixNano(),
-			entry.RevertsChangeSet)
+			entry.RevertsChangeSet, uid)
 		return err
 	})
 	if err != nil {

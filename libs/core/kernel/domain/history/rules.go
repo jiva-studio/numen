@@ -28,11 +28,11 @@ func IsRecorded(isVaultProvider bool, path string) bool {
 }
 
 // CanMerge reports whether next replaces the after of last instead of being an entry of its own: both are saves of
-// one file by the person, at most window apart. A save that brings the file back to its state before last, such
+// one file by the person, next not before last and at most window after it. A save that brings the file back to its state before last, such
 // as the restore of last, is an entry of its own, so the content last wrote stays in the history.
 func CanMerge(last, next Entry, window time.Duration) bool {
 	return isSaveOfThePerson(last) && isSaveOfThePerson(next) && last.Path == next.Path &&
-		next.Time.Sub(last.Time) <= window && next.HashAfter != last.HashBefore
+		!next.Time.Before(last.Time) && next.Time.Sub(last.Time) <= window && next.HashAfter != last.HashBefore
 }
 
 func isSaveOfThePerson(e Entry) bool {
@@ -44,11 +44,11 @@ func IsContentKept(path string, size, maxSize int64) bool {
 	return domain.IsNoteFile(path) && size <= maxSize
 }
 
-// Revert is that the entries of ChangeSet undid the change set Reverts, the last of them at LastID.
+// Revert is that the entries of ChangeSet undid the change set Reverts, the last of them at Last.
 type Revert struct {
 	ChangeSet string
 	Reverts   string
-	LastID    EntryID
+	Last      Position
 }
 
 // MarkReverted sets IsReverted on each entry whose change set is undone after it: a later revert of the change set
@@ -59,13 +59,13 @@ func MarkReverted(entries []Entry, reverts []Revert) {
 	for _, r := range reverts {
 		of[r.Reverts] = append(of[r.Reverts], r)
 	}
-	var isUndone func(changeSet string, after EntryID) bool
-	isUndone = func(changeSet string, after EntryID) bool {
+	var isUndone func(changeSet string, after Position) bool
+	isUndone = func(changeSet string, after Position) bool {
 		return slices.ContainsFunc(of[changeSet], func(r Revert) bool {
-			return r.LastID > after && !isUndone(r.ChangeSet, r.LastID)
+			return r.Last.IsAfter(after) && !isUndone(r.ChangeSet, r.Last)
 		})
 	}
 	for i, e := range entries {
-		entries[i].IsReverted = e.ChangeSet != "" && isUndone(e.ChangeSet, e.ID)
+		entries[i].IsReverted = e.ChangeSet != "" && isUndone(e.ChangeSet, e.GetPosition())
 	}
 }
