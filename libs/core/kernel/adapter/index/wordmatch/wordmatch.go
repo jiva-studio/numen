@@ -28,7 +28,7 @@ type Matcher struct{}
 func NewMatcher() Matcher { return Matcher{} }
 
 // MatchWords reports for each text whether it matches the FTS5 expression, in the order of the
-// texts. An expression FTS5 cannot parse returns source.ErrInvalidWords.
+// texts. A word with punctuation in it is searched as it is written. An expression FTS5 cannot parse returns source.ErrInvalidWords.
 func (Matcher) MatchWords(ctx context.Context, expression string, texts []string) (_ []bool, err error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -75,7 +75,7 @@ func insertTexts(ctx context.Context, conn *sql.Conn, texts []string) (err error
 }
 
 func readMatches(ctx context.Context, conn *sql.Conn, expression string, count int) (_ []bool, err error) {
-	rows, err := conn.QueryContext(ctx, matchSQL, expression)
+	rows, err := conn.QueryContext(ctx, matchSQL, QuoteWords(expression))
 	if err != nil {
 		return nil, err
 	}

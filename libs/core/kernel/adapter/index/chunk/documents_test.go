@@ -156,3 +156,25 @@ func TestDocumentsWordsAndVectorsLeaveOutPluginSourcesAtTheGivenPaths(t *testing
 		t.Errorf("listed %d vectors, %v, want the one of the note", len(vectors), err)
 	}
 }
+
+func TestFindWordsFindsAWordWithAHyphenAndItsScore(t *testing.T) {
+	t.Parallel()
+	db := openIndex(t)
+	source{path: "gita.epub", kind: "file", large: "a", smalls: []string{"Бхагавад-гита как она есть"}}.save(t, db)
+	source{path: "tide.md", kind: "note", large: "b", smalls: []string{"the tide"}}.save(t, db)
+	search := db.Chunks().Search()
+
+	for name, query := range map[string]searchquery.WordQuery{
+		"in the vault":  {Expression: "Бхагавад-гита", Limit: 10},
+		"in some files": {Expression: "Бхагавад-гита", Paths: []string{"gita.epub", "tide.md"}, Limit: 10},
+	} {
+		found, err := search.FindWords(t.Context(), vaultA, query)
+		if err != nil || len(found) != 1 {
+			t.Fatalf("%s: found %+v, %v, want the one chunk with the word", name, found, err)
+		}
+		scores, err := search.GetWordScores(t.Context(), vaultA, query.Expression, []domain.ChunkID{found[0].Chunk})
+		if err != nil || len(scores) != 1 {
+			t.Errorf("%s: scores %v, %v, want the score of the chunk", name, scores, err)
+		}
+	}
+}
