@@ -11,7 +11,7 @@ import timing from './home/plex-retimed-timing.json'
 
 const questionFrames = 230
 const { actions } = timing
-const agentStart = questionFrames + timing.times[1][0] - timing.first
+const agentStart = questionFrames + actions.agent + 10
 const outroStart = agentStart + agentFrames
 const total = outroStart + 245
 
@@ -21,7 +21,8 @@ function ShowPlex() {
   const headline = frame < actions.pick ? 'Plex helps you find it.'
     : frame < actions.link ? 'Pick a note you remember.'
     : frame < actions.appear ? 'Add a link in your note.'
-    : frame < actions.tag ? 'See it appear in Plex.'
+    : frame < actions.source ? 'See it appear in Plex.'
+    : frame < actions.tag ? 'You found the source.'
     : frame < actions.openChild ? 'Tag the ideas that matter.'
     : frame < actions.parent ? 'Child · Explore a more specific idea.'
     : frame < actions.followJump ? 'Parent · See the bigger idea.'
@@ -52,18 +53,19 @@ function ShowOutro() {
 }
 
 const lines = [
-  { at: actions.link, file: 'plex-wide', from: 214, to: 308 },
-  { at: actions.appear, file: 'plex-wide', from: 319, to: 411 },
-  { at: actions.tag, file: 'plex-wide', from: 428, to: 535 },
-  { at: actions.openChild, file: 'plex-general', from: 0, to: 274 },
-  { at: actions.parent, file: 'plex-general', from: 291, to: 598 },
-  { at: actions.followJump, file: 'plex-general', from: 614, to: 864 },
-  { at: actions.back, file: 'plex-general', from: 874, to: 1047 },
-  { at: actions.drag, file: 'plex-create', from: 0, to: 147 },
-  { at: actions.stay, file: 'plex-create', from: 166, to: 286 },
-  { at: actions.open, file: 'plex-create', from: 315, to: 425 },
-  { at: actions.up, file: 'plex-create', from: 439, to: 650 },
-  { at: actions.connection, file: 'voice', from: 805, to: 1035 },
+  { at: actions.link, file: 'home/plex-wide', from: 214, to: 308 },
+  { at: actions.appear, file: 'home/plex-wide', from: 319, to: 411 },
+  { at: actions.source, file: 'agent/voice', from: 0, to: 90 },
+  { at: actions.tag, file: 'home/plex-wide', from: 428, to: 535 },
+  { at: actions.openChild, file: 'home/plex-general', from: 0, to: 274, rate: 1.07 },
+  { at: actions.parent, file: 'home/plex-general', from: 291, to: 598, rate: 1.07 },
+  { at: actions.followJump, file: 'home/plex-general', from: 614, to: 864, rate: 1.07 },
+  { at: actions.back, file: 'home/plex-general', from: 874, to: 1047, rate: 1.07 },
+  { at: actions.drag, file: 'home/plex-create', from: 0, to: 147 },
+  { at: actions.stay, file: 'home/plex-create', from: 166, to: 286 },
+  { at: actions.open, file: 'home/plex-create', from: 315, to: 425 },
+  { at: actions.up, file: 'home/plex-create', from: 439, to: 650, rate: 0.89 },
+  { at: actions.connection - 15, file: 'home/voice', from: 805, to: 1035, rate: 0.89 },
 ]
 
 const voice = [
@@ -88,9 +90,9 @@ function PlexManual() {
     <Sequence from={questionFrames - 9} durationInFrames={346}>
       <Audio src={staticFile('agent/opening2.mp3')} />
     </Sequence>
-    {lines.map(({ at, file, from, to }) => (
-      <Sequence key={at} from={questionFrames + at} durationInFrames={to - from}>
-        <Audio src={staticFile(`home/${file}.mp3`)} startFrom={from} endAt={to} />
+    {lines.map(({ at, file, from, to, rate = 1 }) => (
+      <Sequence key={at} from={questionFrames + at} durationInFrames={Math.ceil((to - from) / rate)}>
+        <Audio src={staticFile(`${file}.mp3`)} startFrom={from} endAt={to} playbackRate={rate} />
       </Sequence>
     ))}
     <Audio src={staticFile('audio/music.mp3')} volume={music} />
