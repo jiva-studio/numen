@@ -1,0 +1,125 @@
+import { getNow } from '@numen/ui'
+
+interface Write {
+  readonly time: number
+  readonly kind: 'write' | 'create' | 'move' | 'remove'
+  readonly path: string
+  readonly pathBefore?: string
+  readonly caller?: string
+  readonly callerName?: string
+  readonly changeSet?: string
+  readonly revertsChangeSet?: string
+  readonly isReverted?: boolean
+}
+
+const MINUTE = 60_000
+
+const getTime = (daysAgo: number, hours: number, minutes: number): number => {
+  const day = new Date(getNow())
+  day.setDate(day.getDate() - daysAgo)
+  return day.setHours(hours, minutes, 0, 0)
+}
+
+const AGENT = { caller: 'org.example.agent', callerName: 'Vault tools' }
+
+const createWrites = (): readonly Write[] => {
+  const now = getNow()
+  return [
+    { time: now - 2 * MINUTE, kind: 'write', path: 'Projects/Atlas.md' },
+    { time: now - 4 * MINUTE, kind: 'write', path: 'Projects/Atlas.md' },
+    {
+      time: now - 9 * MINUTE,
+      kind: 'write',
+      path: 'Projects/Launch checklist.md',
+      ...AGENT,
+      changeSet: 'badges',
+    },
+    {
+      time: now - 9 * MINUTE,
+      kind: 'write',
+      path: 'Projects/Atlas decisions.md',
+      ...AGENT,
+      changeSet: 'badges',
+    },
+    {
+      time: now - 10 * MINUTE,
+      kind: 'create',
+      path: 'People/Anna Weber.md',
+      ...AGENT,
+      changeSet: 'badges',
+    },
+    { time: now - 14 * MINUTE, kind: 'create', path: 'Ideas/Saved areas on the map.md' },
+    { time: getTime(1, 21, 40), kind: 'write', path: 'Reading/The Design of Everyday Things.md' },
+    {
+      time: getTime(1, 18, 5),
+      kind: 'move',
+      path: 'Recipes/Red lentil dal.md',
+      pathBefore: 'Ideas/Red lentil dal.md',
+    },
+    {
+      time: getTime(1, 12, 31),
+      kind: 'write',
+      path: 'Recipes/Shakshuka.md',
+      changeSet: 'undo-dinners',
+      revertsChangeSet: 'dinners',
+    },
+    {
+      time: getTime(1, 12, 31),
+      kind: 'write',
+      path: 'Recipes/Weeknight dinners.md',
+      changeSet: 'undo-dinners',
+      revertsChangeSet: 'dinners',
+    },
+    {
+      time: getTime(1, 12, 28),
+      kind: 'write',
+      path: 'Recipes/Shakshuka.md',
+      ...AGENT,
+      changeSet: 'dinners',
+      isReverted: true,
+    },
+    {
+      time: getTime(1, 12, 28),
+      kind: 'write',
+      path: 'Recipes/Weeknight dinners.md',
+      ...AGENT,
+      changeSet: 'dinners',
+      isReverted: true,
+    },
+    {
+      time: getTime(1, 9, 15),
+      kind: 'remove',
+      path: '.trash/Old packing list.md',
+      pathBefore: 'Travel/Old packing list.md',
+    },
+    {
+      time: getTime(4, 17, 52),
+      kind: 'move',
+      path: 'Travel/Lisbon in April.md',
+      pathBefore: 'Travel/Lisbon.md',
+    },
+    { time: getTime(4, 16, 20), kind: 'write', path: 'Projects/Kitchen renovation.md' },
+    {
+      time: getTime(4, 10, 3),
+      kind: 'write',
+      path: 'Journal/2027 goals.md',
+      caller: 'org.example.proofreading',
+      callerName: 'Proofreading',
+    },
+    { time: getTime(9, 19, 44), kind: 'write', path: 'Reading/Thinking in Systems.md' },
+    { time: getTime(9, 11, 8), kind: 'create', path: 'Projects/Hiring.md' },
+    { time: getTime(9, 8, 30), kind: 'write', path: 'Meetings/1-1 with Anna.md' },
+  ]
+}
+
+export const listHistory = (before: bigint, limit: number) => {
+  const writes = createWrites()
+  return writes
+    .map(({ time, ...write }, at) => ({
+      ...write,
+      id: BigInt(writes.length - at),
+      timeUnixMs: BigInt(time),
+    }))
+    .filter(({ id }) => before === 0n || id < before)
+    .slice(0, limit)
+}

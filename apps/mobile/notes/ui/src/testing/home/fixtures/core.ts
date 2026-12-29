@@ -13,6 +13,7 @@ import { asFailure, asValue } from '@numen/result'
 import { createMobileClients, type MobileClients } from '@/shared/api/clients'
 import type { VaultChangeEvent } from '@numen/plugin-host'
 import { findSources, findTitles, getGraph } from './reading'
+import { listHistory } from './history'
 import { ARCHIVE, VAULTS, type Entry, type StoryVault } from './vaults'
 
 /** The one health item of the phone: the monthly limit is reached. */
@@ -181,6 +182,11 @@ export function createStoryCore(
         setEntry(request.path, { isAbsent: false })
         return {}
       },
+    },
+    history: {
+      listChanges: (request) => ({
+        changes: request.vaultId === 'notebook' ? listHistory(request.before, request.limit) : [],
+      }),
     },
     pluginHealth: {
       watchHealth: async function* (_request, context) {

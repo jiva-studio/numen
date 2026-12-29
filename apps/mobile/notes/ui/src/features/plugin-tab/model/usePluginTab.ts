@@ -21,12 +21,13 @@ interface OpenTab {
 /**
  * One tab of `kind`, opened on `path` once it is known and moved to every next path but the one it says it shows,
  * `shownPath`. A path known to be empty, in a vault with no note, opens the tab on no note, which then says the vault
- * is empty. The tab is closed when the kind changes and when the component is unmounted.
+ * is empty. The tab is closed when the kind or `opening` changes and when the component is unmounted.
  */
 export function usePluginTab(
   kind: MaybeRefOrGetter<AnyTabKind | null>,
   path: MaybeRefOrGetter<string | null>,
   shownPath: MaybeRefOrGetter<string | null> = null,
+  opening: MaybeRefOrGetter<unknown> = null,
 ) {
   const tab = shallowRef<OpenTab | null>(null)
   const state = shallowRef<object | null>(null)
@@ -65,9 +66,10 @@ export function usePluginTab(
   }
 
   watch(
-    () => [toValue(kind), toValue(path)] as const,
-    ([nextKind, nextPath]) => {
-      if (tab.value !== null && tab.value.kind !== nextKind) closeTab()
+    () => [toValue(kind), toValue(path), toValue(opening)] as const,
+    ([nextKind, nextPath, nextOpening], previous) => {
+      const isReopened = previous[2] !== undefined && previous[2] !== nextOpening
+      if (tab.value !== null && (tab.value.kind !== nextKind || isReopened)) closeTab()
       if (nextKind === null || nextPath === null) return
       const open = tab.value
       if (open === null) openTab(nextKind, nextPath)

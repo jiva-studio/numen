@@ -18,7 +18,7 @@ interface FootAnswer {
 
 /** The page open over the views, if any, and whether its note is being edited. */
 interface FootPage {
-  readonly kind: 'none' | 'note' | 'recording' | 'chat' | 'sync'
+  readonly kind: 'none' | 'note' | 'recording' | 'chat' | 'tab' | 'sync'
   readonly isEditing: boolean
 }
 

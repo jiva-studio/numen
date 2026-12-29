@@ -43,5 +43,21 @@
   "plugin.description": "Изменения файлов хранилища, сделанные вами, агентами и плагинами, с возможностью отмены",
   "plugin.feature": "история хранилища",
   "command.history.open": "Открыть историю",
-  "tab.history": "История"
+  "tab.history": "История",
+  "recent.more": "Ещё",
+  "phone.title": "История",
+  "phone.today": "Сегодня",
+  "phone.yesterday": "Вчера",
+  "phone.write": "Изменено",
+  "phone.create": "Создано",
+  "phone.remove": "Удалено",
+  "phone.renamed": "Переименовано из {name}",
+  "phone.moved": "Перемещено из {folder}",
+  "phone.topFolder": "корня хранилища",
+  "phone.agentRun": "{count, plural, one {Numen изменил # файл} few {Numen изменил # файла} many {Numen изменил # файлов} other {Numen изменил # файла}}",
+  "phone.undoRun": "{count, plural, one {Отмена, # файл} few {Отмена, # файла} many {Отмена, # файлов} other {Отмена, # файла}}",
+  "phone.undone": "Отменено",
+  "phone.empty": "Изменений пока нет",
+  "phone.notRead": "Не удалось прочитать историю",
+  "phone.retry": "Повторить"
 }

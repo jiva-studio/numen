@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { AlertToast, ScreenSwitch } from '@numen/mobile-ui'
+import { SLOT } from '@numen/plugin-sdk'
 import { useRecentNotes } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
 import { ChatActions, ChatPage } from '@/features/agent-chat'
@@ -16,10 +17,12 @@ import { useAndroidBack } from '../../model/useAndroidBack'
 import { useNavigationStack, useSettingsStack } from '../../model/useNavigationStack'
 import { useNewNote } from '../../model/useNewNote'
 import { useNotice } from '../../model/useNotice'
+import { usePluginPage } from '../../model/usePluginPage'
 import { useRecordingPage } from '../../model/useRecordingPage'
 import { useVaultItems } from '../../model/useVaultItems'
 import { useVaultListProblems } from '../../model/useVaultListProblems'
 import { useSearch } from '../../model/useSearch'
+import { useSlotViews } from '../../model/useSlotViews'
 import HomeFoot from '../HomeFoot/HomeFoot.vue'
 import HomeViews from '../HomeViews/HomeViews.vue'
 import NotePage from '../NotePage/NotePage.vue'
@@ -68,7 +71,13 @@ const newNote = useNewNote({
   onFocus: (path) => emit('focus', path),
   onFailure: notice.show,
 })
-const notesView = useNotesView(items, recent, search, newNote)
+const recentActions = useSlotViews(props.slots, SLOT.recentNotesActions)
+const notesView = useNotesView(items, recent, search, newNote, recentActions)
+const pluginPage = usePluginPage({
+  pages,
+  kinds: () => props.plugins.kinds,
+  requested: () => props.requestedTab,
+})
 const { talk, ...agentTalk } = useAgentTalk({
   agent: props.agent,
   timer: props.device.timer,
@@ -176,6 +185,9 @@ function onFindItem(path: string): void {
         @later="talk.archive.loadLater()"
         @undo="talk.undo"
       />
+      <div v-else-if="pages.shown.value?.kind === 'tab'" class="home-screen__panel">
+        <component :is="pluginPage.pane" v-if="pluginPage" :state="pluginPage.state" />
+      </div>
       <div v-else-if="pages.stack.top.value?.kind === 'sync'" class="home-screen__panel">
         <slot name="sync" :stack="settingsStack" :show-failure="notice.show" />
       </div>

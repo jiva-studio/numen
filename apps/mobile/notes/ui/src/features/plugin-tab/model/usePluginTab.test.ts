@@ -282,4 +282,25 @@ describe('usePluginTab', () => {
     expect(errors).toHaveLength(1)
     wrapper.unmount()
   })
+
+  it('closes the tab and opens a new one when it is opened anew', async () => {
+    const plex = createPlexKind()
+    const opening = ref(1)
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          usePluginTab(plex.kind, '', null, opening)
+          return () => h('div')
+        },
+      }),
+    )
+    await flushPromises()
+
+    opening.value = 2
+    await nextTick()
+
+    expect(plex.opened).toStrictEqual(['', ''])
+    expect(plex.closed).toHaveLength(1)
+    wrapper.unmount()
+  })
 })

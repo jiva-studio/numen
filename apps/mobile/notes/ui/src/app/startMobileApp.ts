@@ -1,6 +1,6 @@
 import { ref, shallowRef, type ShallowRef } from 'vue'
 import { browserKeyboard, browserTimer, type Keyboard, type Timer } from '@numen/mobile-ui'
-import { createRelations, type VaultChangeEvent } from '@numen/plugin-host'
+import { createPluginHistory, createRelations, type VaultChangeEvent } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createFileApi, type FileApi } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
@@ -41,6 +41,7 @@ import { createPluginFailureReporter } from '@/features/plugin-loading'
 import type { StorePurchases } from '@/features/store-purchase'
 import type { SettingsState } from '@/features/settings-state'
 import {
+  createAgentClients,
   createFileTextClients,
   createMobileClients,
   createSettingsClients,
@@ -54,6 +55,7 @@ import { createIdentityApis } from './createIdentityApis'
 import { createMobileAgent } from './createMobileAgent'
 import { createSettingsServices } from './createSettingsServices'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
+import { createPhoneVaults } from './plugins/createPhoneVaults'
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
 import { startShippedPlugins } from './plugins/startShippedPlugins'
 
@@ -105,11 +107,13 @@ function createFocus() {
   const lastPath = ref<string | null>(null)
   const plexPath = ref<string | null>(null)
   const requested = shallowRef<NoteRequest | null>(null)
+  const requestedTab = shallowRef<{ readonly tab: string } | null>(null)
   const failure = shallowRef<ActionFailure | null>(null)
   return {
     lastPath,
     plexPath,
     requested,
+    requestedTab,
     failure,
     /** Sets the note for Plex to move to, so the note Plex moved to by itself is not the one it shows any more. */
     setLastPath: (path: string): void => {
@@ -126,6 +130,7 @@ function createFocus() {
       lastPath.value = null
       plexPath.value = null
       requested.value = null
+      requestedTab.value = null
       failure.value = null
     },
   }
@@ -186,6 +191,11 @@ export async function startMobileApp(): Promise<MobileServices> {
     }),
     notes: createPhoneVaultNotes(clients.notes, notes, clients.search),
     relations: createRelations(clients.notes, () => Promise.resolve([])),
+    history: createPluginHistory(createAgentClients(transport).history),
+    vaults: createPhoneVaults(() => openVault.value),
+    openTab: (tab) => {
+      focus.requestedTab.value = { tab }
+    },
     settings: pluginSettings,
     wire,
     onError: (_pluginId, error) => pluginFailures.reportError(error),

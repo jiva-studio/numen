@@ -4,7 +4,7 @@ import { createVaultFile, type VaultFile } from '@/entities/file'
 import type { AgentScreenContext, Chat, ChatTarget } from '@/features/agent-chat'
 
 /**
- * What is open over the views: a note, a recording, a chat, or a page of the settings. `origin` is what was on the screen when the
+ * What is open over the views: a note, a recording, a chat, the tab of a plugin, or a page of the settings. `origin` is what was on the screen when the
  * chat was opened from an answer.
  */
 export type HomePage =
@@ -16,10 +16,12 @@ export type HomePage =
       readonly target?: ChatTarget
       readonly origin?: AgentScreenContext | undefined
     }
+  | { readonly kind: 'tab'; readonly tab: string }
   | { readonly kind: 'sync'; readonly page: string }
 
 function getPageId(page: HomePage): string {
   if (page.kind === 'chat') return page.id
+  if (page.kind === 'tab') return page.tab
   return page.kind === 'sync' ? page.page : page.path
 }
 

@@ -9,6 +9,7 @@ import { flushPromises } from '@vue/test-utils'
 import { NOTE_RELATION } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
 import {
+  createPluginHistory,
   createRelations,
   type HostServices,
   type NoteGraph,
@@ -19,8 +20,13 @@ import { asFailure } from '@numen/result'
 import { createNoteApi, createPhoneVaultNotes } from '@/entities/note'
 import { createPluginSettingsApi, createPluginSettingValues } from '@/entities/plugin-settings'
 import { createNoteCommands } from '@/features/note-create'
-import { createMobileClients, createSettingsClients } from '@/shared/api/clients'
+import {
+  createAgentClients,
+  createMobileClients,
+  createSettingsClients,
+} from '@/shared/api/clients'
 import { createPhonePluginHost } from './createPhonePluginHost'
+import { createPhoneVaults } from './createPhoneVaults'
 import { createPhoneWorkspace } from './createPhoneWorkspace'
 import { startPhonePlugins } from './startPhonePlugins'
 import { startShippedPlugins } from './startShippedPlugins'
@@ -132,6 +138,9 @@ async function startPlex(
     }),
     notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes), clients.search),
     relations: createRelations(clients.notes, async () => []),
+    history: createPluginHistory(createAgentClients(transport).history),
+    vaults: createPhoneVaults(() => ({ id: 'garden', name: 'Garden' })),
+    openTab: () => undefined,
     settings,
     wire: { origin: 'http://127.0.0.1:41000', token: 'phone-token' },
     onError: (_pluginId, error) => errors.push(error),

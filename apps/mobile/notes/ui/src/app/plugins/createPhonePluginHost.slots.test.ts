@@ -7,6 +7,7 @@ import { defineComponent, h, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { createCoreTransport } from '@numen/core-client/testing'
 import {
+  createPluginHistory,
   createRelations,
   setWire,
   type HostServices,
@@ -17,8 +18,12 @@ import { asValue } from '@numen/result'
 import { createNoteApi, createPhoneVaultNotes } from '@/entities/note'
 import { createPluginSettingValues } from '@/entities/plugin-settings'
 import { createNoteCommands } from '@/features/note-create'
-import { createMobileClients } from '@/shared/api/clients'
+import {
+  createAgentClients,
+  createMobileClients,
+} from '@/shared/api/clients'
 import { createPhonePluginHost } from './createPhonePluginHost'
+import { createPhoneVaults } from './createPhoneVaults'
 import { createPhoneWorkspace } from './createPhoneWorkspace'
 import { startPhonePlugins } from './startPhonePlugins'
 
@@ -75,6 +80,9 @@ async function startTwoPlugins() {
     commands: createNoteCommands(() => undefined),
     notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes), clients.search),
     relations: createRelations(clients.notes, async () => []),
+    history: createPluginHistory(createAgentClients(createCoreTransport({})).history),
+    vaults: createPhoneVaults(() => ({ id: 'garden', name: 'Garden' })),
+    openTab: () => undefined,
     settings: createPluginSettingValues({
       read: () => Promise.resolve(asValue([])),
       write: () => Promise.resolve(asValue(undefined)),

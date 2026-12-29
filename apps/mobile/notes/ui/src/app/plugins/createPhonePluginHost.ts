@@ -1,8 +1,8 @@
 /**
  * The plugin host of the phone, for the target mobile.notes. It lends the plugins the workspace and the commands of
- * the phone, the notes and relationships of the vault and the values of their settings, places the slot entries their
- * manifests declare, keeps the tab kinds and settings views they register, names the core their calls go to, and offers
- * nothing else. `loading` says how far the start of the plugins is.
+ * the phone, the notes, relationships and history of the vault and the values of their settings, places the slot
+ * entries their manifests declare, keeps the tab kinds and settings views they register, opens a tab of such a kind,
+ * names the core their calls go to, and offers nothing else. `loading` says how far the start of the plugins is.
  */
 import { shallowRef } from 'vue'
 import {
@@ -20,10 +20,12 @@ import {
   NO_WORK,
   type AnyTabKind,
   type CommandsHost,
+  type HistoryHost,
   type JsonValue,
   type VaultChangeEvent,
   type VaultNotes,
   type VaultRelations,
+  type VaultsHost,
   type WorkspaceHost,
   type Wire,
 } from '@numen/plugin-host'
@@ -46,6 +48,9 @@ interface PhonePluginHostDeps {
   readonly commands: CommandsHost
   readonly notes: VaultNotes
   readonly relations: VaultRelations
+  readonly history: HistoryHost
+  readonly vaults: VaultsHost
+  readonly openTab: (kind: string) => void
   readonly settings: PluginSettingValues
   readonly wire: Wire
   readonly onError: (pluginId: string, error: unknown) => void
@@ -81,9 +86,22 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
     },
     commands: NO_COMMANDS,
     kinds: { ...NO_KINDS, registerKind },
-    tabs: NO_TABS,
+    tabs: {
+      ...NO_TABS,
+      openTab: (kind) => {
+        if (!kinds.value.some((one) => one.kind === kind)) return undefined
+        deps.openTab(kind)
+        return Promise.resolve(kind)
+      },
+    },
     slots: { ...NO_SLOTS, getSlotEntries: readSlotEntries },
-    vault: { ...NO_VAULT, getNotes: () => deps.notes, getRelations: () => deps.relations },
+    vault: {
+      ...NO_VAULT,
+      getNotes: () => deps.notes,
+      getRelations: () => deps.relations,
+      getHistory: () => deps.history,
+      getVaults: () => deps.vaults,
+    },
     work: NO_WORK,
   })
   const { settings, events } = pluginHost.contextHost
@@ -94,6 +112,7 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
       watchSetting: settings.watchSetting,
     },
     styles: pluginHost.slotViews.styles,
+    slots: pluginHost.slots,
     getSettingsViews: pluginHost.registered.getRegisteredSettingsViews,
     kinds,
     loading: createPluginLoading((pluginId) =>

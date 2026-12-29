@@ -1,3 +1,4 @@
+import type { SlotHost } from '@numen/plugin-sdk'
 import type { DictationStatus, Keyboard, Timer } from '@numen/mobile-ui'
 import type { FileApi } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
@@ -37,6 +38,10 @@ export interface HomeScreenProps {
   readonly files: FileApi & { readonly text: FileTextApi }
   readonly menu: VaultMenu
   readonly identity: IdentityApi
+  /** The slots the plugins fill, none where no plugin runs. */
+  readonly slots?: SlotHost | undefined
+  /** The plugin tab a plugin last asked to open. */
+  readonly requestedTab?: { readonly tab: string } | null
   readonly watchVault: WatchVaultChanges
   readonly device: HomeDevice
   readonly agent: Agent & {

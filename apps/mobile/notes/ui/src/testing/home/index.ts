@@ -125,6 +125,7 @@ export function createStoryPhone(
   const identity = createIdentity(!trouble.hasNoBackup)
   return {
     clients: core.clients,
+    transport: core.transport,
     getVault: () => ({ id: core.getVault().id, name: core.getVault().name }),
     getEntries: () => core.getVault().entries,
     renameNote: core.renameNote,
