@@ -110,6 +110,9 @@ message CreateProviderConnectionResponse {
   ProviderConnection connection = 1;
   ErrorCode error = 2;
   string detail = 3;
+  // params are the values of the parameters of detail, where it is a key of the texts of the core. The
+  // parameter field is the key of the field the value was refused for. No value of a secret is among them.
+  map<string, string> params = 4;
 }
 
 message UpdateProviderConnectionRequest {
@@ -127,6 +130,9 @@ message UpdateProviderConnectionResponse {
   ProviderConnection connection = 1;
   ErrorCode error = 2;
   string detail = 3;
+  // params are the values of the parameters of detail, where it is a key of the texts of the core. The
+  // parameter field is the key of the field the value was refused for. No value of a secret is among them.
+  map<string, string> params = 4;
 }
 
 message DeleteProviderConnectionRequest {

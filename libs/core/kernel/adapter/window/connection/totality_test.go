@@ -10,13 +10,14 @@ import (
 	connections "github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
 )
 
-func TestGetDetailReturnsAKeyForASentenceWithoutValues(t *testing.T) {
+func TestGetDetailReturnsAKeyOfTheCore(t *testing.T) {
 	for want, failure := range map[string]error{
 		"connection.addressNotUrl":      connections.CheckAddress("http://[::1"),
 		"connection.addressScheme":      connections.CheckAddress("ftp://models.example"),
 		"connection.addressNoHost":      connections.CheckAddress("http://"),
 		"connection.addressCredentials": connections.CheckAddress("https://anna:secret@models.example"),
 		"connection.addressInsecure":    connections.CheckAddressWithKey("http://models.example"),
+		"connection.addressForbidden":   connections.CheckAddress("http://169.254.169.254"),
 		"connection.keyMissing":         connections.ErrKeyMissing,
 		"connection.unavailable":        &connections.ProviderError{Reason: connection.FailureReasonUnavailable},
 		"connection.rejectedKey":        &connections.ProviderError{Reason: connection.FailureReasonRejectedKey},

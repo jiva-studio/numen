@@ -4,21 +4,18 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/netaddr"
 )
 
-var (
-	// ErrAddressNotURL is an address url.Parse refuses.
-	ErrAddressNotURL = newInvalidError("the address is not a URL")
-	// ErrAddressScheme is an address of a scheme other than http and https.
-	ErrAddressScheme = newInvalidError("the address must start with http:// or https://")
-	// ErrAddressNoHost is an address such as http:// that names no server.
-	ErrAddressNoHost = newInvalidError("the address has no host")
-	// ErrAddressCredentials is an address that holds a user name or a password.
-	ErrAddressCredentials = newInvalidError("the address must not hold a user name or a password")
-	// ErrAddressInsecure is an http address of another computer for a connection with a key.
-	ErrAddressInsecure = newInvalidError("a key is sent over http only to this computer; use https")
+const (
+	messageAddressNotURL      = "connection.addressNotUrl"
+	messageAddressScheme      = "connection.addressScheme"
+	messageAddressNoHost      = "connection.addressNoHost"
+	messageAddressCredentials = "connection.addressCredentials"
+	messageAddressInsecure    = "connection.addressInsecure"
+	messageAddressForbidden   = "connection.addressForbidden"
 )
 
 type addressAuth int
@@ -44,24 +41,24 @@ func CheckAddressWithKey(address string) error {
 func checkAddressURL(address string, auth addressAuth) error {
 	parsed, err := url.Parse(address)
 	if err != nil {
-		return ErrAddressNotURL
+		return &connection.InvalidFieldError{Message: messageAddressNotURL}
 	}
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {
-		return ErrAddressScheme
+		return &connection.InvalidFieldError{Message: messageAddressScheme}
 	}
 	host := strings.TrimSuffix(strings.ToLower(parsed.Hostname()), ".")
 	if host == "" {
-		return ErrAddressNoHost
+		return &connection.InvalidFieldError{Message: messageAddressNoHost}
 	}
 	if parsed.User != nil {
-		return ErrAddressCredentials
+		return &connection.InvalidFieldError{Message: messageAddressCredentials}
 	}
 	class := classifyHost(host)
 	switch {
 	case class == hostForbidden:
-		return newInvalidError("the address names a host that is not allowed: %s", host)
+		return &connection.InvalidFieldError{Message: messageAddressForbidden, Params: map[string]string{"host": host}}
 	case parsed.Scheme == "http" && auth == addressWithKey && class != hostLoopback:
-		return ErrAddressInsecure
+		return &connection.InvalidFieldError{Message: messageAddressInsecure}
 	}
 	return nil
 }

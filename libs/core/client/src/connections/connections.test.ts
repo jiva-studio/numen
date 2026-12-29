@@ -371,7 +371,11 @@ describe('createConnectionClient', () => {
         createRpc({
           createProviderConnection: () =>
             Promise.resolve(
-              create(CreateProviderConnectionResponseSchema, { error: code, detail: 'why' }),
+              create(CreateProviderConnectionResponseSchema, {
+                error: code,
+                detail: 'why',
+                params: { field: 'mode' },
+              }),
             ),
         }),
       )
@@ -385,7 +389,12 @@ describe('createConnectionClient', () => {
 
       expect(answer).toStrictEqual({
         ok: false,
-        error: { error: expected, message: formatErrorCodeMessage(code), detail: 'why' },
+        error: {
+          error: expected,
+          message: formatErrorCodeMessage(code),
+          detail: 'why',
+          params: { field: 'mode' },
+        },
       })
     }
   })
@@ -412,6 +421,7 @@ describe('createConnectionClient', () => {
         error: 'notFound',
         message: formatErrorCodeMessage(ProtoErrorCode.NOT_FOUND),
         detail: 'gone',
+        params: {},
       },
     })
     expect(deletedIds).toStrictEqual(['c00000009'])
@@ -518,6 +528,7 @@ describe('createConnectionClient', () => {
         error: 'providerUnavailable',
         message: 'service unavailable',
         detail: 'key rejected',
+        params: {},
       },
     })
   })
@@ -548,7 +559,7 @@ describe('createConnectionClient', () => {
     )
     const expected = {
       ok: false,
-      error: { error: 'failed', message: 'internal error', detail: 'unexpected' },
+      error: { error: 'failed', message: 'internal error', detail: 'unexpected', params: {} },
     }
 
     expect(

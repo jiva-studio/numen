@@ -2,6 +2,7 @@ package connection_test
 
 import (
 	"errors"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -123,6 +124,31 @@ func TestNormalizeFieldsAndValues(t *testing.T) {
 	}
 	if _, ok := connection.ReadFloat("2"); ok {
 		t.Fatalf("ReadFloat(string) should be false")
+	}
+}
+
+func TestARefusedValueNamesTheFieldAndWhatItAccepts(t *testing.T) {
+	t.Parallel()
+	minVal, maxVal, stepVal := 1.0, 2000000.0, 0.5
+	declared := manifest.ConnectionType{Fields: []manifest.ConnectionField{
+		{Key: "mode", Type: manifest.ConnectionFieldEnum, Options: manifest.SettingOptions{{Value: "fast"}}},
+		{Key: "limit", Type: manifest.ConnectionFieldNumber, Min: &minVal, Max: &maxVal, Step: &stepVal},
+	}}
+	for _, c := range []struct {
+		fields  map[string]any
+		message string
+		params  map[string]string
+	}{
+		{map[string]any{"mode": "slow"}, "connection.notAnOption", map[string]string{"field": "mode"}},
+		{map[string]any{"limit": 0.5}, "connection.numberTooSmall", map[string]string{"field": "limit", "min": "1"}},
+		{map[string]any{"limit": 2000001.0}, "connection.numberTooLarge", map[string]string{"field": "limit", "max": "2000000"}},
+		{map[string]any{"limit": 1.3}, "connection.numberOffStep", map[string]string{"field": "limit", "step": "0.5", "start": "1"}},
+	} {
+		_, err := connection.NormalizeFields(declared, c.fields)
+		invalid, isInvalid := errors.AsType[*connection.InvalidFieldError](err)
+		if !isInvalid || invalid.Message != c.message || !maps.Equal(invalid.Params, c.params) {
+			t.Errorf("NormalizeFields(%v) error = %#v, want %s with %v", c.fields, err, c.message, c.params)
+		}
 	}
 }
 

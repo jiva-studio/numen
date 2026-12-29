@@ -164,10 +164,6 @@ func NewListRows(deps Deps, settings RowSettings) *ListRows {
 // NewReadSecrets returns the use case that reads the secret fields of a connection.
 func NewReadSecrets(deps Deps) *ReadSecrets { return &ReadSecrets{operation: deps.base} }
 
-func newInvalidError(format string, args ...any) error {
-	return fmt.Errorf("%w: %s", connection.ErrInvalidField, fmt.Sprintf(format, args...))
-}
-
 func newNotFoundError(id string) error { return fmt.Errorf("%w: %s", connection.ErrNotFound, id) }
 
 func newNameTakenError(name string) error { return fmt.Errorf("%w: %s", ErrNameTaken, name) }

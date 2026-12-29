@@ -3,6 +3,7 @@ package connection
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
@@ -95,7 +96,7 @@ func (u *Create) store(ctx context.Context, declared connection.Type, created co
 			return nil, newNameTakenError(created.Name)
 		}
 		if getIndex(list, created.ID) >= 0 {
-			return nil, newInvalidError("the id %s is used", created.ID)
+			return nil, fmt.Errorf("%w: the id %s is used", connection.ErrInvalidField, created.ID)
 		}
 		return append(slices.Clone(list), created), nil
 	})
