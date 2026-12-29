@@ -47,3 +47,6 @@ func GetNoteRecords(records []FileRecord) []FileRecord {
 func GetInternalRecords(records []FileRecord) []FileRecord {
 	return slices.DeleteFunc(slices.Clone(records), func(one FileRecord) bool { return !IsInternal(one.Path) })
 }
+
+// IsHeld reports whether the set holds the mask.
+func (s MaskSet) IsHeld(mask string) bool { return slices.Contains(s, mask) }

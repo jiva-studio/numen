@@ -57,7 +57,7 @@ func (u *Read) ExecuteContent(ctx context.Context, v domain.Vault, path string) 
 	if err != nil {
 		return nil, domain.FileStat{}, err
 	}
-	found.Hash = domain.HashContent(content)
+	found.Hash, found.Size = domain.HashContent(content), int64(len(content))
 	return content, found, nil
 }
 
@@ -110,7 +110,7 @@ func (u *Read) read(
 		return domain.FileStat{}, nil, err
 	}
 	defer func() { err = errors.Join(err, file.Close()) }()
-	content, err := readFrom(file, path, min(start, found.Size), length)
+	content, err := readFrom(file, path, start, length)
 	if err != nil {
 		return domain.FileStat{}, nil, err
 	}

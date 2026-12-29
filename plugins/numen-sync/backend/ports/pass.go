@@ -19,11 +19,12 @@ type OpenedVault struct {
 // LocalChanges is what changed in a vault on this device: the records of its synced files, the files whose content
 // changed, the moves and the removals, and the files whose body the storage rejected before.
 type LocalChanges struct {
-	Records  []transfer.FileRecord
-	Changes  []transfer.Change
-	Scan     transfer.Scan
-	Internal transfer.InternalChanges
-	Failures []vaultlink.UploadFailure
+	Records     []transfer.FileRecord
+	Changes     []transfer.Change
+	Scan        transfer.Scan
+	Internal    transfer.InternalChanges
+	InternalErr error
+	Failures    []vaultlink.UploadFailure
 }
 
 // PushInput is the vault the pushes of a pass send, the shares whose keys seal its files, and its files in conflict,

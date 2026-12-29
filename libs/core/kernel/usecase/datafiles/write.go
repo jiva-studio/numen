@@ -31,8 +31,9 @@ func NewReport(wakePlugins func(domain.VaultID), wakeCore func(domain.VaultID, s
 }
 
 // Write writes and removes declared files, and reports each change. Nothing is indexed, and a removed file does not
-// go to the trash.
+// go to the trash. No other change of this Write comes between the check of a file and its change.
 type Write struct {
+	turn   chan struct{}
 	paths  Paths
 	files  DataReader
 	writer DataWriter
@@ -41,7 +42,7 @@ type Write struct {
 
 // NewWrite returns the writes of the declared files of a vault. report may be nil.
 func NewWrite(paths Paths, files DataReader, writer DataWriter, report Report) *Write {
-	return &Write{paths: paths, files: files, writer: writer, report: report}
+	return &Write{turn: make(chan struct{}, 1), paths: paths, files: files, writer: writer, report: report}
 }
 
 // Execute replaces the file that matches the baseline, and returns edit.ErrStale for one that changed.
@@ -52,6 +53,8 @@ func (u *Write) Execute(
 	if err != nil {
 		return domain.FileStat{}, err
 	}
+	u.turn <- struct{}{}
+	defer func() { <-u.turn }()
 	if err := checkBaseline(ctx, u.files, v, path, name, baseline); err != nil {
 		return domain.FileStat{}, err
 	}
@@ -64,6 +67,8 @@ func (u *Write) ExecuteCreate(ctx context.Context, v domain.Vault, path string, 
 	if err != nil {
 		return err
 	}
+	u.turn <- struct{}{}
+	defer func() { <-u.turn }()
 	if err := u.checkFree(ctx, v, path, name); err != nil {
 		return err
 	}
@@ -91,6 +96,8 @@ func (u *Write) ExecutePlace(
 	if _, err := staged.Seek(0, io.SeekStart); err != nil {
 		return domain.FileStat{}, err
 	}
+	u.turn <- struct{}{}
+	defer func() { <-u.turn }()
 	if baseline == nil {
 		err = u.checkFree(ctx, v, path, name)
 	} else {
@@ -109,6 +116,8 @@ func (u *Write) ExecuteRemove(ctx context.Context, v domain.Vault, path string, 
 	if err != nil {
 		return 0, err
 	}
+	u.turn <- struct{}{}
+	defer func() { <-u.turn }()
 	if _, err := u.files.Stat(ctx, v, name); err != nil {
 		return 0, err
 	}

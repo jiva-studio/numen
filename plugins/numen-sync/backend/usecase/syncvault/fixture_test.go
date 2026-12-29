@@ -48,6 +48,7 @@ type passFixture struct {
 	epochs     *syncvaulttest.Epochs
 	transfers  *syncvaulttest.HostTransfers
 	internal   *syncvaulttest.Internal
+	files      *syncvaulttest.HostFiles
 	vaultKey   *syncvaulttest.VaultKey
 	unrestored *syncvaulttest.UnrestoredStore
 }
@@ -65,6 +66,7 @@ func newPassFixture(t *testing.T) *passFixture {
 		clock: &syncvaulttest.Clock{Time: time.Date(2026, time.January, 15, 10, 30, 0, 0, time.UTC)}, epochs: &syncvaulttest.Epochs{},
 		transfers: &syncvaulttest.HostTransfers{Ranges: map[string]host.ByteRange{}, ReadErr: map[string]error{}},
 		vaultKey:  &syncvaulttest.VaultKey{}, unrestored: &syncvaulttest.UnrestoredStore{},
+		files: &syncvaulttest.HostFiles{Stats: map[string]domain.FileStat{}, StatErr: map[string]error{}},
 	}
 	f.use = f.newSyncVault()
 	f.p = f.newPass()
@@ -74,7 +76,6 @@ func newPassFixture(t *testing.T) *passFixture {
 func (f *passFixture) newSyncVault() *SyncVault {
 	reports := report.NewReporter(f.health, &syncvaulttest.Subscription{State: subscriptiondomain.State{Phase: subscriptiondomain.PhaseReadOnly}}, accountprotocol.AccountPluginID)
 	keys := sharekeys.NewShareKeys(sharekeys.Deps{Shares: f.shares, Rewrap: f.rewrap, Rotate: f.rotate, Health: f.health})
-	files := &syncvaulttest.HostFiles{Stats: map[string]domain.FileStat{}, StatErr: map[string]error{}}
 	steps := Steps{
 		Prepare: prepare.NewPrepare(prepare.Deps{
 			Sweep: f.sweep, Pauses: f.pauses, Pull: f.pull, Epochs: f.epochs, RecoverAccount: f.recoverAcc, Keys: sameKeys{}, RecoverVault: f.recoverVlt,
@@ -84,7 +85,7 @@ func (f *passFixture) newSyncVault() *SyncVault {
 		Keys:     keys,
 		VaultKey: f.vaultKey,
 		Push: push.NewPush(push.Deps{
-			State: f.state, Crypto: &syncvaulttest.Crypto{}, Host: &syncvaulttest.Host{Files: files, Transfers: f.transfers}, Clock: f.clock,
+			State: f.state, Crypto: &syncvaulttest.Crypto{}, Host: &syncvaulttest.Host{Files: f.files, Transfers: f.transfers}, Clock: f.clock,
 			Changes: changes.NewReadChanges(changes.Deps{State: f.state, Scan: f.scan, Detect: f.detect, Internal: f.internal}),
 			Guard:   &syncvaulttest.Guard{Verdict: transfer.Go}, Move: &syncvaulttest.Move{}, Remove: &syncvaulttest.Remove{}, Keys: keys,
 			Commit: push.NewLoggedCommitter(f.commit, func(_ string, err error) { f.warned = append(f.warned, err) }),

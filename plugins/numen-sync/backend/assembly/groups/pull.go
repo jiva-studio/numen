@@ -50,7 +50,7 @@ func (deps Pulls) NewPullChanges(uploads pull.Uploader) *pull.PullChanges {
 	return pull.NewPullChanges(pull.Deps{
 		Crypto: deps.Crypto, State: deps.State, Unrestored: deps.Unrestored, Downloads: deps.Downloads, Uploads: uploads,
 		Clock: deps.Clock, Runs: pullRuns{deps: deps},
-		Declared: declared.NewActivateEntries(declared.Deps{Data: deps.Files.Data, Host: deps.Files.Vaults, Records: deps.State}),
+		Declared: declared.NewActivateEntries(declared.Deps{Data: deps.Files.Data, Host: deps.Files.Vaults, Records: deps.State, Health: deps.Health}),
 	})
 }
 

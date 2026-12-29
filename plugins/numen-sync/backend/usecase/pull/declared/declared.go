@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
 
@@ -18,6 +19,7 @@ type Deps struct {
 	Data    ports.Data
 	Host    ports.Host
 	Records ports.Records
+	Health  ports.LoggedHealth
 }
 
 // ActivateEntries records which declared entries of a vault sync.
@@ -28,25 +30,44 @@ func NewActivateEntries(deps Deps) *ActivateEntries { return &ActivateEntries{de
 
 // Execute returns the declared entries of the vault, and whether the vault is to be listed again for them. For an
 // entry the last pull did not find, it drops the records of the files that are not there, so they are downloaded and
-// not sent as removed, and marks the vault to be listed again.
+// not sent as removed, and marks the vault to be listed again. A vault that cannot be listed keeps the entries of the
+// last pull, and an added entry whose files cannot be looked at is left out until the next one.
 func (u *ActivateEntries) Execute(ctx context.Context, id domain.VaultID) (transfer.MaskSet, bool, error) {
-	entries, err := u.deps.Data.ListVaultData(ctx, id)
+	entries, listErr := u.deps.Data.ListVaultData(ctx, id)
+	if listErr != nil && ctx.Err() != nil {
+		return nil, false, listErr
+	}
+	kept, err := u.deps.Data.ReadDataEntries(ctx, id)
 	if err != nil {
 		return nil, false, err
+	}
+	if listErr != nil {
+		u.deps.Health.Warn("the data of the vault was not listed", listErr)
+		return kept.Masks, false, nil
 	}
 	var masks transfer.MaskSet
 	for _, entry := range entries {
 		masks = append(masks, entry.Mask)
 	}
 	slices.Sort(masks)
-	kept, err := u.deps.Data.ReadDataEntries(ctx, id)
-	if err != nil || slices.Equal(masks, kept.Masks) {
-		return masks, kept.IsListingNeeded, err
+	if slices.Equal(masks, kept.Masks) {
+		return masks, kept.IsListingNeeded, nil
 	}
-	added := transfer.MaskSet(slices.DeleteFunc(slices.Clone(masks), func(mask string) bool { return slices.Contains(kept.Masks, mask) }))
+	return u.activate(ctx, id, masks, kept)
+}
+
+func (u *ActivateEntries) activate(
+	ctx context.Context, id domain.VaultID, masks transfer.MaskSet, kept vaultlink.DataEntries,
+) (transfer.MaskSet, bool, error) {
+	added := transfer.MaskSet(slices.DeleteFunc(slices.Clone(masks), transfer.MaskSet(kept.Masks).IsHeld))
 	if len(added) > 0 {
-		if err := u.dropMissing(ctx, id, added); err != nil {
+		err := u.dropMissing(ctx, id, added)
+		if err != nil && ctx.Err() != nil {
 			return nil, false, err
+		}
+		if err != nil {
+			u.deps.Health.Warn("an entry of the data of the vault was not activated", err)
+			return slices.DeleteFunc(masks, added.IsHeld), false, nil
 		}
 		kept.IsListingNeeded = true
 	}

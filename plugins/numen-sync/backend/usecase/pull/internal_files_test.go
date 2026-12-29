@@ -1,6 +1,7 @@
 package pull
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -232,5 +233,83 @@ func TestExecute_CountsNoDeclaredFileInThePauseOfRemovals(t *testing.T) {
 
 	if len(w.Guard.Inputs) != 1 || w.Guard.Inputs[0].Tracked != 1 {
 		t.Errorf("Execute() asked the guard with %+v, want one tracked note", w.Guard.Inputs)
+	}
+}
+
+func TestExecute_WithADeclaredFileThatFails(t *testing.T) {
+	refused := errors.New("the file is locked")
+	for name, tc := range map[string]struct {
+		isRemoval bool
+	}{
+		"a change":  {isRemoval: false},
+		"a removal": {isRemoval: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newDeclaredWorld(t)
+			declared, _ := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, declaredPath, []byte("atlas"))
+			if tc.isRemoval {
+				w.State.Records = []transfer.FileRecord{{FileID: pulltest.MakeFileID(1), Path: declaredPath, BaseHash: "old", Version: 1}}
+				w.Transfers.RemoveErr = refused
+				declared = w.MakeRemoval(1, pulltest.MakeFileID(1), 2)
+			} else {
+				w.Files.StatErr[declaredPath] = refused
+			}
+			other, _ := w.MakeRevision(t, 2, pulltest.MakeFileID(2), 1, "Atlas.md", []byte("note"))
+
+			pullPage(t, w, declared, other)
+
+			if got := string(w.Files.Created["Atlas.md"]); got != "note" {
+				t.Errorf("Execute() wrote %q, want the note", got)
+			}
+			if w.State.Link.ServerSeq != 0 {
+				t.Errorf("Execute() position = %d, want it before the file that failed", w.State.Link.ServerSeq)
+			}
+		})
+	}
+}
+
+func TestExecute_WithDataOfTheVaultThatCannotBeLookedAt(t *testing.T) {
+	refused := errors.New("the host failed")
+	for name, fail := range map[string]func(w *pulltest.World){
+		"not listed": func(w *pulltest.World) { w.Data.ListErr = refused },
+		"not activated": func(w *pulltest.World) {
+			w.Data.Kept.Masks = nil
+			w.State.Records = []transfer.FileRecord{{FileID: pulltest.MakeFileID(1), Path: declaredPath, BaseHash: "old", Version: 1}}
+			w.Files.StatErr[declaredPath] = refused
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newDeclaredWorld(t)
+			fail(w)
+			kept := len(w.Data.Kept.Masks)
+			other, _ := w.MakeRevision(t, 2, pulltest.MakeFileID(2), 1, "Atlas.md", []byte("note"))
+
+			pullPage(t, w, other)
+
+			if got := string(w.Files.Created["Atlas.md"]); got != "note" {
+				t.Errorf("Execute() wrote %q, want the note", got)
+			}
+			if len(w.Data.Kept.Masks) != kept {
+				t.Errorf("Execute() entries = %v, want them as they were", w.Data.Kept.Masks)
+			}
+		})
+	}
+}
+
+func TestExecute_WithAnAbsentDeclaredFileThatCannotBeRemoved(t *testing.T) {
+	w := newDeclaredWorld(t)
+	w.Data.Kept.Masks, w.State.Link.ServerSeq = nil, 7
+	addFile(w, declaredPath, "stale", w.Clock.Time)
+	w.State.Records = []transfer.FileRecord{{FileID: pulltest.MakeFileID(1), Path: declaredPath, BaseHash: "old", Version: 1}}
+	w.Transfers.RemoveErr = errors.New("the file is locked")
+	other, _ := w.MakeRevision(t, 9, pulltest.MakeFileID(2), 1, "Atlas.md", []byte("note"))
+	w.Revisions.Pages = []note.RevisionPage{{Changes: []*note.StoredRevision{other}, NextSeq: 9, HeadSeq: 9}}
+
+	if _, err := execute(t, w); err != nil {
+		t.Fatalf("Execute() err = %v", err)
+	}
+
+	if w.State.Link.ServerSeq != 7 || !w.Data.Kept.IsListingNeeded {
+		t.Errorf("Execute() position = %d, listing needed %v, want 7 and true", w.State.Link.ServerSeq, w.Data.Kept.IsListingNeeded)
 	}
 }

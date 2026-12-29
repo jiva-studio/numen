@@ -9,8 +9,11 @@ import (
 )
 
 // Internal finds the changes set in the declared files of the service folder.
-type Internal struct{ Changes transfer.InternalChanges }
+type Internal struct {
+	Changes transfer.InternalChanges
+	Err     error
+}
 
 func (f *Internal) Execute(context.Context, domain.VaultID, []transfer.FileRecord) (transfer.InternalChanges, error) {
-	return f.Changes, nil
+	return f.Changes, f.Err
 }

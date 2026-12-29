@@ -12,6 +12,7 @@ func TestRun_ReturnsTheFailureOfTheDeclaredFilesAfterThePassOfTheNotes(t *testin
 	const internal = ".numen/demo/atlas.db"
 	refused := errors.New("the storage is full")
 	f.addSmallFile(internal, []byte("atlas"))
+	f.files.Stats[internal] = f.transfers.Ranges[internal].Stat
 	f.internal.Changes.Changes = []transfer.Change{{Path: internal, Hash: "h", Size: 5}}
 	f.commit.Err = refused
 

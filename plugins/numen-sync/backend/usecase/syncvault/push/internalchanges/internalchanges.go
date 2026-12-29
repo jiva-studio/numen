@@ -49,7 +49,8 @@ func NewFindChanges(deps Deps) *FindChanges {
 }
 
 // Execute returns the files to send and the records whose file was removed, among the entries that the last pull found
-// and the vault still declares. records are those of the files of the service folder.
+// and the vault still declares. records are those of the files of the service folder. A file that cannot be looked at
+// is left out, and its failure is returned beside the others that were found.
 func (u *FindChanges) Execute(
 	ctx context.Context, id domain.VaultID, records []transfer.FileRecord,
 ) (transfer.InternalChanges, error) {
@@ -67,22 +68,21 @@ func (u *FindChanges) Execute(
 	for _, record := range records {
 		byPath[record.Path] = record
 	}
-	if found.Changes, err = u.findChanges(ctx, id, files, byPath); err != nil {
-		return found, err
-	}
+	var failed []error
+	found.Changes, failed = u.findChanges(ctx, id, files, byPath)
 	for _, record := range records {
 		if _, isListed := files[record.Path]; isListed || !declared.IsDeclared(record.Path) {
 			continue
 		}
 		isGone, err := u.isGone(ctx, id, record.Path)
 		if err != nil {
-			return found, err
+			failed = append(failed, err)
 		}
 		if isGone {
 			found.Removals = append(found.Removals, record)
 		}
 	}
-	return found, nil
+	return found, errors.Join(failed...)
 }
 
 func getEntryFiles(entries []host.VaultData, masks []string) (transfer.MaskSet, map[string]domain.FileStat) {
@@ -105,8 +105,9 @@ func getEntryFiles(entries []host.VaultData, masks []string) (transfer.MaskSet, 
 
 func (u *FindChanges) findChanges(
 	ctx context.Context, id domain.VaultID, files map[string]domain.FileStat, records map[string]transfer.FileRecord,
-) ([]transfer.Change, error) {
+) ([]transfer.Change, []error) {
 	var changed []transfer.Change
+	var failed []error
 	for _, filePath := range slices.Sorted(maps.Keys(files)) {
 		file := files[filePath]
 		hash, err := u.getHash(ctx, id, file)
@@ -114,13 +115,14 @@ func (u *FindChanges) findChanges(
 			continue
 		}
 		if err != nil {
-			return nil, err
+			failed = append(failed, err)
+			continue
 		}
 		if record, isKnown := records[filePath]; !isKnown || record.BaseHash != hash {
 			changed = append(changed, transfer.Change{Path: filePath, Hash: hash, Size: file.Size, ModifiedAt: file.ModTime.UnixNano()})
 		}
 	}
-	return changed, nil
+	return changed, failed
 }
 
 func (u *FindChanges) isGone(ctx context.Context, id domain.VaultID, filePath string) (bool, error) {

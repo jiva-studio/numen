@@ -80,9 +80,12 @@ func (u *ReadChanges) Execute(ctx context.Context, id domain.VaultID, mode trans
 	if err != nil {
 		return found, err
 	}
-	internal, err := u.deps.Internal.Execute(ctx, id, transfer.GetInternalRecords(records))
-	if err != nil {
-		return found, err
+	// A failure of the declared files leaves the notes to send.
+	internal, internalErr := u.deps.Internal.Execute(ctx, id, transfer.GetInternalRecords(records))
+	if internalErr != nil && ctx.Err() != nil {
+		return found, internalErr
 	}
-	return ports.LocalChanges{Records: records, Changes: changes, Scan: scan, Internal: internal, Failures: link.UploadFailures}, nil
+	return ports.LocalChanges{
+		Records: records, Changes: changes, Scan: scan, Internal: internal, InternalErr: internalErr, Failures: link.UploadFailures,
+	}, nil
 }

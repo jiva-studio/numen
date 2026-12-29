@@ -48,7 +48,7 @@ func (keptUploads) DropNewFiles(context.Context, domain.VaultID, []byte, []trans
 func newDeps(w *pulltest.World) Deps {
 	return Deps{
 		Crypto: w.Crypto, State: w.State, Unrestored: w.State, Downloads: w.Downloads, Uploads: keptUploads{}, Clock: w.Clock, Runs: worldRuns{w: w},
-		Declared: declared.NewActivateEntries(declared.Deps{Data: w.Data, Host: w.Host, Records: w.State}),
+		Declared: declared.NewActivateEntries(declared.Deps{Data: w.Data, Host: w.Host, Records: w.State, Health: w.Health}),
 	}
 }
 

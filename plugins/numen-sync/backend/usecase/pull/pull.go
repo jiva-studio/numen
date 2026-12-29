@@ -59,6 +59,7 @@ type Report interface {
 	ReportRollbacks(ctx context.Context) error
 	ReportJumps(ctx context.Context) error
 	ReportFailures(ctx context.Context) error
+	AddFailure(path string, cause error) error
 }
 
 // Activator keeps which declared entries of a vault sync. Execute returns them, and whether the vault is to be

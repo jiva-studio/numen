@@ -152,8 +152,8 @@ type Unsent struct{ push Pusher }
 // NewUnsent returns the check of unsent changes that uses the push step of pass.
 func NewUnsent(pass *SyncVault) *Unsent { return &Unsent{push: pass.deps.Steps.Push} }
 
-// HasUnsent reports whether the vault has changes that did not reach the server: a note or a removal still to send, or
-// a file the storage rejected. It reads the vault only and sends nothing; the caller holds the lock of the vault.
+// HasUnsent reports whether the vault has changes that did not reach the server: a file or a removal still to send, a
+// file the storage rejected, or a declared file that cannot be looked at. It reads the vault only and sends nothing; the caller holds the lock of the vault.
 func (u *Unsent) HasUnsent(ctx context.Context, id domain.VaultID) (bool, error) {
 	input := ports.PushInput{VaultID: id, Shares: nil, Conflicts: nil, IsSettlingListed: true, IsUnreadableRefused: true}
 	left, isUnsent, err := u.push.HasUnsent(ctx, input)

@@ -114,3 +114,17 @@ func TestExecute_WithAFileTheHostRefuses(t *testing.T) {
 		t.Errorf("Execute() = %+v, %v, want %v and no removal", found, err, host.ErrOutside)
 	}
 }
+
+func TestExecute_WithOneDeclaredFileThatCannotBeRead(t *testing.T) {
+	v := newVault()
+	const locked = ".numen/demo/locked.db"
+	v.add(atlas, "now")
+	v.add(locked, "now")
+	v.files.StatErr[locked] = host.ErrOutside
+
+	found, err := v.find.Execute(t.Context(), "v1", nil)
+
+	if !errors.Is(err, host.ErrOutside) || len(found.Changes) != 1 || found.Changes[0].Path != atlas {
+		t.Errorf("Execute() = %+v, %v, want %s and %v", found, err, atlas, host.ErrOutside)
+	}
+}

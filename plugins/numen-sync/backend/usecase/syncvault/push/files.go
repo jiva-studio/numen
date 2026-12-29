@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -160,6 +161,9 @@ func readBody(ctx context.Context, vaults ports.Host, id domain.VaultID, file *t
 			return false, ignoreMissing(err)
 		}
 		file.Stat = &stat
+		if transfer.IsInternal(file.Path) {
+			file.ModifiedAt = stat.ModTime.UnixNano()
+		}
 		return true, nil
 	}
 	part, err := vaults.GetTransfers(id).ReadBytes(ctx, file.Path, 0, note.SmallFileLimit)
@@ -174,6 +178,21 @@ func readBody(ctx context.Context, vaults ports.Host, id domain.VaultID, file *t
 		return false, nil
 	}
 	file.Content = part.Content
+	if transfer.IsInternal(file.Path) {
+		return takeContentTime(ctx, vaults, id, file, part.Stat.ModTime)
+	}
+	return true, nil
+}
+
+func takeContentTime(ctx context.Context, vaults ports.Host, id domain.VaultID, file *transfer.File, readAt time.Time) (bool, error) {
+	stat, err := vaults.GetFiles(id).StatFile(ctx, file.Path)
+	if err != nil {
+		return false, ignoreMissing(err)
+	}
+	if stat.Hash != note.Hash(file.Content) || !stat.ModTime.Equal(readAt) {
+		return false, nil
+	}
+	file.ModifiedAt = readAt.UnixNano()
 	return true, nil
 }
 

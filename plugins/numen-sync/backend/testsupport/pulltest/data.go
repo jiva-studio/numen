@@ -13,10 +13,11 @@ import (
 type Data struct {
 	Entries []host.VaultData
 	Kept    vaultlink.DataEntries
+	ListErr error
 }
 
 func (f *Data) ListVaultData(context.Context, domain.VaultID) ([]host.VaultData, error) {
-	return f.Entries, nil
+	return f.Entries, f.ListErr
 }
 
 func (f *Data) ReadDataEntries(context.Context, domain.VaultID) (vaultlink.DataEntries, error) {

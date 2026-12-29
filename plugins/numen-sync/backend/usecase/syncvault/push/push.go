@@ -116,7 +116,9 @@ func (u *Push) execute(ctx context.Context, p *pass) (bool, error) {
 func (u *Push) HasUnsent(ctx context.Context, in ports.PushInput) (ports.PushResult, bool, error) {
 	p := newPass(in.VaultID, in.Shares, in.Conflicts)
 	found, err := u.readChanges(ctx, p, transfer.ScanMode{IsSettlingListed: true, IsUnreadableRefused: in.IsUnreadableRefused})
-	return p.getResult(false), err == nil && hasWork(found.Changes, found.Scan.Moves, found.Scan.Removals), err
+	isUnsent := found.InternalErr != nil || len(found.Internal.Changes)+len(found.Internal.Removals) > 0 ||
+		hasWork(found.Changes, found.Scan.Moves, found.Scan.Removals)
+	return p.getResult(false), err == nil && isUnsent, err
 }
 
 func (u *Push) readChanges(ctx context.Context, p *pass, mode transfer.ScanMode) (ports.LocalChanges, error) {
@@ -169,6 +171,9 @@ func (u *Push) push(ctx context.Context, p *pass) (bool, error) {
 	records, isInternalRetry, err := u.sendInternal(ctx, p, vault, records, found.Internal)
 	if err != nil {
 		return false, err
+	}
+	if found.InternalErr != nil {
+		p.failed = append(p.failed, found.InternalErr)
 	}
 	isRetry = isRetry || isInternalRetry
 	return isRetry, errors.Join(u.state.WriteRecords(ctx, p.id, records), u.writeFailures(ctx, p))
