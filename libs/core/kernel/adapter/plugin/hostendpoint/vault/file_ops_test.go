@@ -62,6 +62,8 @@ func (o *recordedOps) PlaceFile(
 
 // recordedRanges answers a ranged read with the bytes and the error it holds.
 type recordedRanges struct {
+	DataLister
+
 	err           error
 	content       []byte
 	path          string

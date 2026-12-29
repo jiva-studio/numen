@@ -8,8 +8,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/adopt"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/apply"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/content"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/declared"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/fetch"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/folder"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/internalapply"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/local"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/page"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/removal"
@@ -48,6 +50,7 @@ func (deps Pulls) NewPullChanges(uploads pull.Uploader) *pull.PullChanges {
 	return pull.NewPullChanges(pull.Deps{
 		Crypto: deps.Crypto, State: deps.State, Unrestored: deps.Unrestored, Downloads: deps.Downloads, Uploads: uploads,
 		Clock: deps.Clock, Runs: pullRuns{deps: deps},
+		Declared: declared.NewActivateEntries(declared.Deps{Data: deps.Files.Data, Host: deps.Files.Vaults, Records: deps.State, Health: deps.Health}),
 	})
 }
 
@@ -73,17 +76,22 @@ func (b pullRuns) Build(state pull.RunState) pull.RunParts {
 			Adopter: adopter, Files: files, Table: state.Records, Progress: state.Progress,
 		},
 	)
-	removals := removal.New(deps.Guard, deps.Clock, vault, state.Link, files, state.Records)
+	queue := removal.New(deps.Guard, deps.Clock, vault, state.Link, files, state.Records)
 	notes := report.New(deps.Health, vault)
+	internals := internalapply.New(internalapply.Parts{
+		Declared: state.Declared, Files: files, Writer: writer, Adopter: adopter, Table: state.Records, Link: state.Link, Clock: deps.Clock,
+		Progress: state.Progress,
+	})
+	removals := internals.RouteRemovals(queue)
 	applier := apply.New(apply.Parts{
 		Verifier: verifier, Detector: detector,
 		Folders: folder.New(folder.Parts{
 			Verifier: verifier, Detector: detector, Files: files, Table: state.Records, Progress: state.Progress,
 		}),
-		Content: content.New(content.Parts{
+		Content: internals.RouteContent(content.New(content.Parts{
 			Files: files, AbsentFiles: files, Adopter: adopter, Writer: writer, Renames: renames.New(deps.Moves, vault, state.Records),
 			Table: state.Records, Progress: state.Progress,
-		}),
+		})),
 		Fetches: fetcher, Removals: removals, Records: state.Records, Report: notes, Progress: state.Progress, Retries: deps.Retries, Clock: deps.Clock,
 		Vault: vault,
 	})

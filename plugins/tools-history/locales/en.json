@@ -43,5 +43,21 @@
   "plugin.description": "The changes made to the files of a vault, by you, by agents and by plugins, with undo",
   "plugin.feature": "vault history",
   "command.history.open": "Open history",
-  "tab.history": "History"
+  "tab.history": "History",
+  "recent.more": "More",
+  "phone.title": "History",
+  "phone.today": "Today",
+  "phone.yesterday": "Yesterday",
+  "phone.write": "Edited",
+  "phone.create": "Created",
+  "phone.remove": "Deleted",
+  "phone.renamed": "Renamed from {name}",
+  "phone.moved": "Moved from {folder}",
+  "phone.topFolder": "the top folder",
+  "phone.agentRun": "{count, plural, one {Numen changed # file} other {Numen changed # files}}",
+  "phone.undoRun": "{count, plural, one {Undo, # file} other {Undo, # files}}",
+  "phone.undone": "Undone",
+  "phone.empty": "No changes yet",
+  "phone.notRead": "History not read",
+  "phone.retry": "Try again"
 }

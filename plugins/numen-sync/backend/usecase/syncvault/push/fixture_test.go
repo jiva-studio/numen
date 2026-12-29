@@ -41,12 +41,13 @@ type fixture struct {
 	crypto    *syncvaulttest.Crypto
 	files     *syncvaulttest.HostFiles
 	transfers *syncvaulttest.HostTransfers
+	internal  *syncvaulttest.Internal
 }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	f := &fixture{
-		scan: &syncvaulttest.Scan{}, detect: &syncvaulttest.Detect{}, move: &syncvaulttest.Move{}, remove: &syncvaulttest.Remove{},
+		scan: &syncvaulttest.Scan{}, detect: &syncvaulttest.Detect{}, internal: &syncvaulttest.Internal{}, move: &syncvaulttest.Move{}, remove: &syncvaulttest.Remove{},
 		guard: &syncvaulttest.Guard{}, commit: &syncvaulttest.Commit{}, shares: &syncvaulttest.SharesReader{},
 		state: &syncvaulttest.State{Link: vaultlink.Link{
 			RemoteVaultID: hex.EncodeToString(bytes.Repeat([]byte{0xab}, 16)), SealedKey: bytes.Repeat([]byte{0x11}, 32), ServerSeq: 10,
@@ -58,7 +59,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	f.use = NewPush(Deps{
 		State: f.state, Crypto: f.crypto, Host: &syncvaulttest.Host{Files: f.files, Transfers: f.transfers}, Clock: f.clock,
-		Changes: changes.NewReadChanges(changes.Deps{State: f.state, Scan: f.scan, Detect: f.detect}),
+		Changes: changes.NewReadChanges(changes.Deps{State: f.state, Scan: f.scan, Detect: f.detect, Internal: f.internal}),
 		Guard:   f.guard, Move: f.move, Remove: f.remove, Commit: f.commit, Keys: refresh{shares: f.shares},
 	})
 	f.p = newPass(vaultID, nil, nil)

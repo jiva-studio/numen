@@ -26,11 +26,17 @@ type Detector interface {
 	Execute(ctx context.Context, in transfer.ScanInput, seen map[string]note.FileSnapshot) (transfer.Scan, error)
 }
 
+// InternalFinder finds what changed in the declared files of the service folder.
+type InternalFinder interface {
+	Execute(ctx context.Context, id domain.VaultID, records []transfer.FileRecord) (transfer.InternalChanges, error)
+}
+
 // Deps are where the changes are read from.
 type Deps struct {
-	State  State
-	Scan   Scanner
-	Detect Detector
+	State    State
+	Scan     Scanner
+	Detect   Detector
+	Internal InternalFinder
 }
 
 // ReadChanges reads what changed on this device in a synced vault.
@@ -49,7 +55,8 @@ func (u *ReadChanges) HasWork(ctx context.Context, id domain.VaultID) (bool, err
 	if err != nil {
 		return false, err
 	}
-	return len(found.Changes)+len(found.Scan.Moves)+len(found.Scan.Removals) > 0, nil
+	isInternal := len(found.Internal.Changes)+len(found.Internal.Removals) > 0
+	return isInternal || len(found.Changes)+len(found.Scan.Moves)+len(found.Scan.Removals) > 0, nil
 }
 
 // Execute reads the changes of the vault, listed as mode says.
@@ -59,7 +66,8 @@ func (u *ReadChanges) Execute(ctx context.Context, id domain.VaultID, mode trans
 	if err != nil {
 		return found, err
 	}
-	input := transfer.ScanInput{VaultID: id, Bases: transfer.GetBases(records), Records: records, ScanMode: mode}
+	notes := transfer.GetNoteRecords(records)
+	input := transfer.ScanInput{VaultID: id, Bases: transfer.GetBases(notes), Records: notes, ScanMode: mode}
 	changes, seen, err := u.deps.Scan.Execute(ctx, input)
 	if err != nil {
 		return found, err
@@ -72,5 +80,12 @@ func (u *ReadChanges) Execute(ctx context.Context, id domain.VaultID, mode trans
 	if err != nil {
 		return found, err
 	}
-	return ports.LocalChanges{Records: records, Changes: changes, Scan: scan, Failures: link.UploadFailures}, nil
+	// A failure of the declared files leaves the notes to send.
+	internal, internalErr := u.deps.Internal.Execute(ctx, id, transfer.GetInternalRecords(records))
+	if internalErr != nil && ctx.Err() != nil {
+		return found, internalErr
+	}
+	return ports.LocalChanges{
+		Records: records, Changes: changes, Scan: scan, Internal: internal, InternalErr: internalErr, Failures: link.UploadFailures,
+	}, nil
 }

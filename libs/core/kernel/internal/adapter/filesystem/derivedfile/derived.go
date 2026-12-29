@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -139,6 +140,19 @@ func (d *DerivedStore) Read(_ context.Context, name string) (_ []byte, err error
 		return nil, wrapLockedByAnother(err)
 	}
 	return raw, nil
+}
+
+func statName(d *DerivedStore, name string) (_ fs.FileInfo, err error) {
+	target, err := d.getPath(name)
+	if err != nil {
+		return nil, err
+	}
+	root, pos, err := d.openRoot(target)
+	if err != nil {
+		return nil, err
+	}
+	defer closeAndJoin(&err, root)
+	return root.Stat(pos)
 }
 
 // Open is one file of the store to read a part of, and how many bytes it holds.

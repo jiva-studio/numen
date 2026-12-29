@@ -6,14 +6,18 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	pluginvault "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
+	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultdata"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/datafiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginindex"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
@@ -37,6 +41,10 @@ type pluginVaultHooks struct {
 	WatchMoves   func(ctx context.Context) (<-chan struct{}, error)
 	Notes        *hostvault.NoteChanges
 	Moves        note.TellMove
+	ListPlugins  func() []manifest.DiscoveredPlugin
+	CoreData     manifest.VaultDataList
+	WakePlugins  func(domain.VaultID)
+	WakeCoreData func(vaultID domain.VaultID, entryID string)
 }
 
 func installPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
@@ -99,6 +107,7 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 	}
 	stat := file.NewHashFile(vaultDeps.Readers, vaultDeps.Writers)
 	scan := file.NewScanFiles(index)
+	paths, data := newDataPaths(install, hooks), derivedfile.DataFiles(stores)
 	return hostvault.NewAccess(
 		hostvault.Session{
 			GetCurrent: current,
@@ -113,6 +122,11 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 			Bytes:       file.NewReadBytes(vaultDeps.Readers, stat),
 			ReadFile:    file.NewReadFile(vaultDeps.Readers, vaultDeps.Writers),
 			RangeReader: file.Read{Readers: vaultDeps.Readers},
+			Data: hostvault.DataFiles{
+				Read:  datafiles.NewRead(paths, data),
+				Write: datafiles.NewWrite(paths, data, data, datafiles.NewReport(hooks.WakePlugins, hooks.WakeCoreData)),
+				List:  datafiles.NewList(paths, data),
+			},
 		},
 		hostvault.Writer{
 			Write:        file.NewWriteFile(vaultDeps.Writers, index),
@@ -134,6 +148,21 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 			Cache:        cache,
 		},
 	), nil
+}
+
+func newDataPaths(install pluginInstall, hooks pluginVaultHooks) datafiles.Paths {
+	folder := vaultconfig.Options{ServiceDir: install.ServiceDir}.GetServiceDir()
+	core := hooks.CoreData
+	if core == nil {
+		core = settingsadapter.GetVaultData(settingsadapter.NewAppDeclaration())
+	}
+	return datafiles.Paths{Folder: folder, ListEntries: func() []vaultdata.Entry {
+		var plugins []manifest.DiscoveredPlugin
+		if hooks.ListPlugins != nil {
+			plugins = hooks.ListPlugins()
+		}
+		return vaultdata.ListEntries(core, plugins)
+	}}
 }
 
 func newArranger(
@@ -196,4 +225,8 @@ func getInstalledPluginDir(listing installedPlugins, id string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+func getDataWake(exec *PluginExecution) func(domain.VaultID) {
+	return func(v domain.VaultID) { exec.Runtime.EmitFilesChanged(string(v), nil) }
 }

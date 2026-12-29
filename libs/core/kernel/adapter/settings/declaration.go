@@ -108,7 +108,11 @@ func NewAppDeclaration() *AppDeclaration {
 	if err != nil {
 		return &AppDeclaration{}
 	}
-	return &AppDeclaration{manifest: manifest.Manifest{Settings: settings, SettingGroups: groups}}
+	data, err := manifestjson.DecodeVaultData(appDeclaration)
+	if err != nil {
+		return &AppDeclaration{}
+	}
+	return &AppDeclaration{manifest: manifest.Manifest{Settings: settings, SettingGroups: groups, VaultData: data}}
 }
 
 func replaceDefaults(d *AppDeclaration, defaults map[string]string) *AppDeclaration {
@@ -118,7 +122,7 @@ func replaceDefaults(d *AppDeclaration, defaults map[string]string) *AppDeclarat
 			declared[i].Default = value
 		}
 	}
-	return &AppDeclaration{manifest: manifest.Manifest{Settings: declared, SettingGroups: d.manifest.SettingGroups}}
+	return &AppDeclaration{manifest: manifest.Manifest{Settings: declared, SettingGroups: d.manifest.SettingGroups, VaultData: d.manifest.VaultData}}
 }
 
 // GetAppDeclaration returns the settings of the owner app, declared in the format of a manifest
@@ -128,6 +132,11 @@ func (d *AppDeclaration) GetAppDeclaration() []manifest.Setting { return d.manif
 // GetAppSettingGroups returns the groups the settings of the owner app name, in the order their islands are drawn.
 func (d *AppDeclaration) GetAppSettingGroups() []manifest.SettingGroup {
 	return slices.Clone(d.manifest.SettingGroups)
+}
+
+// GetVaultData returns the data of a vault that the owner app declares.
+func GetVaultData(d *AppDeclaration) manifest.VaultDataList {
+	return slices.Clone(d.manifest.VaultData)
 }
 
 // GetInterfaceScaleBounds returns the allowed range of the scale of the interface.

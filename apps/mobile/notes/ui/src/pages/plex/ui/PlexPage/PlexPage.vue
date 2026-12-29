@@ -7,8 +7,8 @@
 import { NoticeCard } from '@numen/mobile-ui'
 import type { AnyTabKind } from '@numen/plugin-host'
 import { Spinner } from '@numen/ui'
+import { usePluginTab } from '@/features/plugin-tab'
 import { t } from '@/shared/lib/t'
-import { usePluginTab } from '../../model/usePluginTab'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(

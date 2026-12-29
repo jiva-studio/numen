@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/filechange"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/frontmatter"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/datafiles"
 )
 
 // FrontmatterLookup reads the frontmatter of the notes of the vault as the index stores it.
@@ -50,11 +51,18 @@ type FileReader interface {
 	ReadRange(ctx context.Context, path string, start, length int) (plugin.FileRange, error)
 }
 
-// FileRanges reads bytes of any file as they are.
+// FileRanges reads bytes of any file as they are, and lists the files declared as data of the vault.
 type FileRanges interface {
+	DataLister
 	// ReadFileRange returns at most length bytes of the file from start, with the file stat taken before the bytes
 	// are read. A start or length outside the limits returns plugin.ErrInvalidRange; a folder, fs.ErrNotExist.
 	ReadFileRange(ctx context.Context, path string, start, length int64) ([]byte, domain.FileStat, error)
+}
+
+// DataLister lists the files of the vault that the core and the plugins declare as its data.
+type DataLister interface {
+	// ListVaultData returns every declared entry, also one without files.
+	ListVaultData(ctx context.Context) ([]datafiles.EntryFiles, error)
 }
 
 // FileOperations files, trashes and places files of any kind. A baseline names the file as the caller last saw it:

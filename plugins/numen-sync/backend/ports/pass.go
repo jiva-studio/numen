@@ -19,10 +19,12 @@ type OpenedVault struct {
 // LocalChanges is what changed in a vault on this device: the records of its synced files, the files whose content
 // changed, the moves and the removals, and the files whose body the storage rejected before.
 type LocalChanges struct {
-	Records  []transfer.FileRecord
-	Changes  []transfer.Change
-	Scan     transfer.Scan
-	Failures []vaultlink.UploadFailure
+	Records     []transfer.FileRecord
+	Changes     []transfer.Change
+	Scan        transfer.Scan
+	Internal    transfer.InternalChanges
+	InternalErr error
+	Failures    []vaultlink.UploadFailure
 }
 
 // PushInput is the vault the pushes of a pass send, the shares whose keys seal its files, and its files in conflict,
@@ -42,12 +44,13 @@ type PushInput struct {
 // whether the server answered that the vault changed under them, so a pull is due; how many files the server did not
 // take because their names match other names; and the files whose body the storage rejected.
 type PushResult struct {
-	Shares     []share.Root
-	IsSent     bool
-	IsAccepted bool
-	IsRetry    bool
-	Clashes    int
-	Failures   []vaultlink.UploadFailure
+	Shares      []share.Root
+	IsSent      bool
+	IsAccepted  bool
+	IsRetry     bool
+	Clashes     int
+	Failures    []vaultlink.UploadFailure
+	InternalErr error
 }
 
 // PassFindings is what a pass found to warn of. The server tells the clashes in its answers to commits, so a pass

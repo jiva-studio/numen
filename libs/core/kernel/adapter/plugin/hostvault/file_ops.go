@@ -3,6 +3,7 @@ package hostvault
 import (
 	"context"
 	"errors"
+	"io"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
@@ -46,24 +47,33 @@ func (w Writer) PlaceFile(
 	if err != nil {
 		return domain.FileStat{}, err
 	}
-	writer, err := w.StoreWriters(v, pluginID)
-	if err != nil {
-		return domain.FileStat{}, err
-	}
-	if err := writer.Delete(ctx, name); err != nil {
+	if err := w.dropStagedFile(ctx, v, pluginID, name); err != nil {
 		return domain.FileStat{}, err
 	}
 	return stat, nil
 }
 
+func (w Writer) dropStagedFile(ctx context.Context, v domain.Vault, pluginID, name string) error {
+	writer, err := w.StoreWriters(v, pluginID)
+	if err != nil {
+		return err
+	}
+	return writer.Delete(ctx, name)
+}
+
+func (w Writer) readStagedFile(ctx context.Context, v domain.Vault, pluginID, name string) (io.ReadSeekCloser, error) {
+	reader, err := w.StoreReaders(v, pluginID)
+	if err != nil {
+		return nil, err
+	}
+	staged, _, err := reader.Open(ctx, name)
+	return staged, err
+}
+
 func (w Writer) place(
 	ctx context.Context, v domain.Vault, pluginID, name string, in file.PlaceInput,
 ) (_ domain.FileStat, err error) {
-	reader, err := w.StoreReaders(v, pluginID)
-	if err != nil {
-		return domain.FileStat{}, err
-	}
-	staged, _, err := reader.Open(ctx, name)
+	staged, err := w.readStagedFile(ctx, v, pluginID, name)
 	if err != nil {
 		return domain.FileStat{}, err
 	}

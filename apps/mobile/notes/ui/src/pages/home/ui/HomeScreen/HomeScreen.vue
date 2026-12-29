@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { AlertToast, ScreenSwitch } from '@numen/mobile-ui'
 import { useRecentNotes } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
@@ -13,6 +13,7 @@ import { useChatPage } from '../../model/useChatPage'
 import { LAYERS } from '../../model/screens'
 import { useAgentTalk } from '../../model/useAgentTalk'
 import { useAndroidBack } from '../../model/useAndroidBack'
+import { useHomePlugins } from '../../model/useHomePlugins'
 import { useNavigationStack, useSettingsStack } from '../../model/useNavigationStack'
 import { useNewNote } from '../../model/useNewNote'
 import { useNotice } from '../../model/useNotice'
@@ -23,6 +24,7 @@ import { useSearch } from '../../model/useSearch'
 import HomeFoot from '../HomeFoot/HomeFoot.vue'
 import HomeViews from '../HomeViews/HomeViews.vue'
 import NotePage from '../NotePage/NotePage.vue'
+import PluginPage from '../PluginPage/PluginPage.vue'
 import type { HomeScreenProps } from './HomeScreen.types'
 import { useNotesView } from './useNotesView'
 
@@ -91,10 +93,7 @@ const footPage = computed(() => getFootPage(pages.stack.top.value, items.note.is
 
 /* --------------------------------- Hooks ---------------------------------- */
 useAndroidBack(pages.stack, goBack)
-watch(
-  () => props.requested,
-  (asked) => asked && ('path' in asked ? onOpenItem(asked.path) : newNote.ask()),
-)
+const plugged = useHomePlugins(props, pages, { open: onOpenItem, createNote: newNote.ask })
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpenSettings(page = 'root'): void {
@@ -124,7 +123,7 @@ function onFindItem(path: string): void {
     <template #views>
       <HomeViews
         v-model="view"
-        :notes="notesView"
+        :notes="{ ...notesView, recentActions: plugged.recentActions.value }"
         :chats="agentTalk.list.value"
         :is-simple-transition="device.isSimpleTabTransition"
         @open-item="onOpenItem"
@@ -176,6 +175,7 @@ function onFindItem(path: string): void {
         @later="talk.archive.loadLater()"
         @undo="talk.undo"
       />
+      <PluginPage v-else-if="pages.shown.value?.kind === 'tab'" :page="plugged.page.value" />
       <div v-else-if="pages.stack.top.value?.kind === 'sync'" class="home-screen__panel">
         <slot name="sync" :stack="settingsStack" :show-failure="notice.show" />
       </div>

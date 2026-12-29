@@ -60,6 +60,7 @@ interface:
 	cd ../../../plugins/views-plex-graph && npm run build
 	cd ../../../plugins/notes && npm run build
 	cd ../../../plugins/tools-taxonomy && npm run build
+	cd ../../../plugins/tools-history && npm run build
 	cd ui && npm run build && npx cap sync android
 
 ## apk builds the debug application.

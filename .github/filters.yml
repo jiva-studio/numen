@@ -343,11 +343,14 @@ mobile_fe:
   - .github/actions/build-ui/**
   - .github/workflows/frontend.yml
   - apps/mobile/**
-  # The phone screen's story mounts the frontends of the Plex and Notes plugins.
+  # The phone screen's story mounts the frontends of the Plex, Notes and History plugins.
   - plugins/views-plex-graph/frontend/**
   - plugins/views-plex-graph/manifest.json
   - plugins/notes/frontend/**
   - plugins/notes/manifest.json
+  - plugins/tools-history/frontend/**
+  - plugins/tools-history/locales/**
+  - plugins/tools-history/manifest.json
   # The phone's Storybook builds the utility styles of the plugins with this file.
   - tools/plugin-stories/.storybook/utilities.ts
   - '!apps/mobile/notes/core/**'

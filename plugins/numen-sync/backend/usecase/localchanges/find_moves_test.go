@@ -97,3 +97,14 @@ func TestFindMovesReturnsTheErrorOfTheScan(t *testing.T) {
 		t.Errorf("Execute() err = %v, want %v", err, f.scan.sightings.readErr)
 	}
 }
+
+func TestFindMoves_WithARecordOfTheServiceFolder(t *testing.T) {
+	f := newFindFixture()
+	f.add("Groceries.md", "milk", f.scan.clock.now.Add(-time.Hour))
+
+	moves, err := f.uc.Execute(t.Context(), "v1", []transfer.FileRecord{makeDetectRecord(1, ".numen/demo/atlas.db", "milk")})
+
+	if err != nil || len(moves) != 0 {
+		t.Errorf("Execute() = (%+v, %v), want no move", moves, err)
+	}
+}

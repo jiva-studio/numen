@@ -269,3 +269,30 @@ func serveFileRange(ctx context.Context, vault FileReader, req *v1.ReadFileReque
 	}
 	return &v1.ReadFileResponse{Content: []byte(read.Text), Stat: writeFileStat(read.Stat), Start: int64(read.Start)}, nil
 }
+
+func (e *filesCalls) ListVaultData(
+	ctx context.Context, req *connect.Request[v1.ListVaultDataRequest],
+) (*connect.Response[v1.ListVaultDataResponse], error) {
+	return serve(ctx, e.calls, req,
+		func(code v1.ErrorCode) *v1.ListVaultDataResponse { return &v1.ListVaultDataResponse{Error: code} },
+		func(vault *Access) (*v1.ListVaultDataResponse, error) {
+			if vault.Ranges == nil {
+				return nil, plugin.ErrNoVault
+			}
+			listed, err := vault.Ranges.ListVaultData(ctx)
+			if err != nil {
+				return nil, err
+			}
+			out := &v1.ListVaultDataResponse{}
+			for _, one := range listed {
+				entry := &v1.VaultDataEntry{
+					Owner: one.Entry.Owner, Id: one.Entry.ID, Title: one.Entry.Title, Description: one.Entry.Description, Mask: one.Entry.Mask,
+				}
+				for _, file := range one.Files {
+					entry.Files = append(entry.Files, writeFileStat(file))
+				}
+				out.Entries = append(out.Entries, entry)
+			}
+			return out, nil
+		})
+}

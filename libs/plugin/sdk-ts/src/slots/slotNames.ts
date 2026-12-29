@@ -14,6 +14,8 @@ export const SLOT = {
   statusBarLeft: 'statusBar.left',
   // The end of the status bar.
   statusBarRight: 'statusBar.right',
+  // The views beside the heading of the recent notes of the phone.
+  recentNotesActions: 'recentNotes.actions',
   // The menu of a tab, over the file of the tab.
   tabStripContext: 'tabStrip.context',
   // The actions of a search result that is a note, over that note.

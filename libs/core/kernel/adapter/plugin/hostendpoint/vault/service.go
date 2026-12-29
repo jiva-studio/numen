@@ -117,6 +117,7 @@ func mountDocuments(
 	addUnary(file, numenv1connect.HostFileServiceRemoveFileProcedure, "RemoveFile", files.RemoveFile)
 	addUnary(file, numenv1connect.HostFileServiceReadFileRangeProcedure, "ReadFileRange", files.ReadFileRange)
 	addUnary(file, numenv1connect.HostFileServicePlaceFileProcedure, "PlaceFile", files.PlaceFile)
+	addUnary(file, numenv1connect.HostFileServiceListVaultDataProcedure, "ListVaultData", files.ListVaultData)
 	file.mount(mux)
 
 	note := newRouter(v1.File_numen_v1_hostnote_proto, numenv1connect.HostNoteServiceName, options)

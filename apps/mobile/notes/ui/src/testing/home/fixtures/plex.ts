@@ -4,6 +4,7 @@
  * stood in for.
  */
 import { shallowRef, type Ref } from 'vue'
+import { createCoreTransport } from '@numen/core-client/testing'
 import { createRelations, setPluginLocales } from '@numen/plugin-host'
 import { asValue } from '@numen/result'
 import { createTranslator } from '@numen/ui'
@@ -11,9 +12,10 @@ import { createNoteApi, createOpeningPathReader, createPhoneVaultNotes } from '@
 import { createPluginSettingValues } from '@/entities/plugin-settings'
 import { createNoteCommands } from '@/features/note-create'
 import { createPluginFailureReporter } from '@/features/plugin-loading'
-import type { MobileClients } from '@/shared/api/clients'
+import type { createAgentClients, MobileClients } from '@/shared/api/clients'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { createPhonePluginHost } from '@/app/plugins/createPhonePluginHost'
+import { createPluginTabServices } from '@/features/plugin-tab'
 import { createPhoneWorkspace } from '@/app/plugins/createPhoneWorkspace'
 import { startPhonePlugins } from '@/app/plugins/startPhonePlugins'
 import type { Entry } from './entries'
@@ -31,6 +33,9 @@ interface PlexDeps {
   readonly plexPath: Ref<string | null>
   readonly open: (path: string) => void
   readonly askNewNote: () => void
+  readonly transport?: Parameters<typeof createAgentClients>[0]
+  readonly getVault?: () => { readonly id: string; readonly name: string }
+  readonly openTab?: (tab: string) => void
 }
 
 /** Starts the plugins of `ids`, all by default, on the phone's plugin host and returns the host, the failure a plugin reported last and their settings. */
@@ -59,6 +64,13 @@ export async function startPlex(deps: PlexDeps, ids: readonly string[] = PLUGIN_
     commands: createNoteCommands(deps.askNewNote),
     notes: createPhoneVaultNotes(deps.clients.notes, notes, deps.clients.search),
     relations: createRelations(deps.clients.notes, () => Promise.resolve([])),
+    tabs: {
+      ...createPluginTabServices(
+        deps.transport ?? createCoreTransport({}),
+        deps.getVault ?? (() => ({ id: '', name: '' })),
+      ),
+      open: deps.openTab ?? (() => undefined),
+    },
     settings,
     wire: createStoryWire(deps.getEntries),
     onError: (_pluginId, error) => pluginFailures.reportError(error),

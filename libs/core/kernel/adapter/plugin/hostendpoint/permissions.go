@@ -123,6 +123,7 @@ func getVaultPermissions() map[string]string {
 		numenv1connect.HostFileServiceReadFileProcedure:           manifest.PermissionVaultRead,
 		numenv1connect.HostFileServiceListFileChangesProcedure:    manifest.PermissionVaultRead,
 		numenv1connect.HostFileServiceReadFileRangeProcedure:      manifest.PermissionVaultRead,
+		numenv1connect.HostFileServiceListVaultDataProcedure:      manifest.PermissionVaultRead,
 		numenv1connect.HostFileServiceWriteFileProcedure:          manifest.PermissionVaultWrite,
 		numenv1connect.HostFileServiceCreateFileProcedure:         manifest.PermissionVaultWrite,
 		numenv1connect.HostFileServiceScanFilesProcedure:          manifest.PermissionVaultWrite,

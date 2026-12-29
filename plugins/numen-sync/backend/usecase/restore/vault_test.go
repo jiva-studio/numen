@@ -1040,3 +1040,19 @@ func TestRecoverVault_ReturnsTheErrorWhenTheServerRejectsANoteThatHasAHead(t *te
 		}
 	}
 }
+
+func TestRecoverVault_ForgetsTheRecordsOfTheFilesOfTheServiceFolderAndReadsNone(t *testing.T) {
+	t.Parallel()
+	f := newRestoreFixture(t)
+	const internal = ".numen/demo/atlas.db"
+	f.files.statErr[internal] = host.ErrOutside
+	f.state.records = []transfer.FileRecord{{FileID: makeTestID(0x01), Path: internal, BaseHash: "h", HeadRev: makeTestID(0x91), Version: 1}}
+
+	if err := NewRecoverVault(f.deps()).Execute(t.Context(), "v1"); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(f.state.records) != 0 || len(f.commit.inputs) != 0 {
+		t.Errorf("records = %+v and commits = %+v, want neither", f.state.records, f.commit.inputs)
+	}
+}

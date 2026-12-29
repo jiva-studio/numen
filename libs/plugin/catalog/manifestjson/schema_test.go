@@ -21,6 +21,7 @@ import (
 const everyFieldManifest = `{
  "compute": {"accelerator": true, "threads": true},
 	"id": "org.example.full", "name": "Full", "version": "1.2.3", "protocol": 1, "description": "d", "isOffByDefault": true, "isPublic": true,
+	"vaultData": [{"id": "history", "files": "history/*.db", "title": "data.history", "description": "data.history.description"}],
 	"capabilities": ["tools"], "targets": ["desktop.notes"], "activationEvents": [{"event": "onIndexChanged", "when": "config.org.example.full.mode == 'a'"}],
 	"permissions": ["vault:read"],
 	"dependencies": [{"id": "weights", "kind": "model", "version": "1", "sourceUrl": "https://example.org/w", "sourceUrls": ["https://example.org/w"],

@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "protocol": 1,
   "description": "plugin.description",
-  "targets": ["desktop.notes"],
+  "targets": ["desktop.notes", "mobile.notes"],
   "contributes": {
     "category": "tools",
     "feature": "plugin.feature",
@@ -21,7 +21,8 @@
         "title": "command.history.open",
         "icon": "rotate-ccw-clock"
       }
-    ]
+    ],
+    "slots": [{ "slot": "recentNotes.actions", "view": "history-more" }]
   },
   "permissions": ["history:read", "history:write", "vault:read"],
   "frontend": {},

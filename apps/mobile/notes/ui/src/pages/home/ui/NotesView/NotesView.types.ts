@@ -1,3 +1,4 @@
+import type { SlotView } from '@numen/plugin-host'
 import type { TextSearchHits, VaultFile } from '@/entities/file'
 import type { SearchGroups } from '../SearchResults/SearchGroups.types'
 
@@ -6,6 +7,7 @@ export interface NotesViewProps {
   readonly files: readonly VaultFile[]
   readonly isListing?: boolean
   readonly recent: readonly string[]
+  readonly recentActions?: readonly SlotView[]
   readonly fresh: string
   readonly query: string
   readonly textHits: TextSearchHits

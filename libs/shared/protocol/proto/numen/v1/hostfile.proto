@@ -55,6 +55,11 @@ service HostFileService {
   // PlaceFile moves a file of the plugin's own store folder to a path of the
   // vault in one atomic rename. It needs vault:write.
   rpc PlaceFile(PlaceFileRequest) returns (PlaceFileResponse);
+
+  // ListVaultData returns every set of files of the service folder that the core and the installed plugins
+  // declare as data of the vault, also one without files. The file calls of a vault provider read and write
+  // those files. It needs vault:read and the capability vault.provider.
+  rpc ListVaultData(ListVaultDataRequest) returns (ListVaultDataResponse);
 }
 
 message StatFileRequest {
@@ -229,4 +234,29 @@ message PlaceFileResponse {
   ErrorCode error = 1;
   // The placed file, with its hash.
   FileStat stat = 2;
+}
+
+message ListVaultDataRequest {}
+
+message ListVaultDataResponse {
+  // NO_VAULT, OUTSIDE_VAULT (the caller is no vault provider).
+  ErrorCode error = 1;
+  // The entries of the core, then those of the plugins.
+  repeated VaultDataEntry entries = 2;
+}
+
+// VaultDataEntry is one declared set of files.
+message VaultDataEntry {
+  // The plugin that declares the entry, empty for the core.
+  string owner = 1;
+  // Unique for the owner.
+  string id = 2;
+  // The title as the owner declares it.
+  string title = 3;
+  // The description as the owner declares it.
+  string description = 4;
+  // The mask over paths of the vault, with wildcards in the last element only.
+  string mask = 5;
+  // The files the mask names, with their path, size and modification time.
+  repeated FileStat files = 6;
 }

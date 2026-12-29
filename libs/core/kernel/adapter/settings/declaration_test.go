@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	domainsettings "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultdata"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 )
@@ -127,5 +128,13 @@ func TestDmabufRendererSetting_ShownOnLinuxOnlyAndOffByDefault(t *testing.T) {
 	}
 	if settings.NewAppDeclaration().CreateDefaultFile().Performance.DisableDmabufRenderer {
 		t.Error("the default performance turns the renderer off")
+	}
+}
+
+func TestEveryEntryOfVaultDataOfTheAppDeclarationIsListed(t *testing.T) {
+	declared := settings.GetVaultData(settings.NewAppDeclaration())
+
+	if listed := vaultdata.ListEntries(declared, nil); len(listed) != len(declared) {
+		t.Errorf("listed %+v of %+v: a mask of the core names files in a folder whose name has no dot", listed, declared)
 	}
 }

@@ -56,6 +56,15 @@ func ListIssues(data []byte, dir string) ([]string, error) {
 	return append(issues, listPackageIssues(m, dir)...), nil
 }
 
+// DecodeVaultData decodes the vault data of a declaration in the format of a manifest. It checks no rule.
+func DecodeVaultData(data []byte) (manifest.VaultDataList, error) {
+	m, err := decode(data)
+	if err != nil {
+		return nil, err
+	}
+	return m.VaultData, nil
+}
+
 // DecodeSettings decodes the settings and the setting groups of a declaration in the format of a
 // manifest. It checks no rule: the settings of the application name their keys by dotted paths, which a
 // plugin may not.
@@ -174,6 +183,7 @@ func newManifest(wire *v1.Manifest) (manifest.Manifest, error) {
 		IsPublic:         wire.IsPublic == nil || wire.GetIsPublic(),
 		Compute:          newCompute(wire.GetCompute()),
 		Legal:            newLegalDocuments(wire.GetLegal()),
+		VaultData:        newVaultData(wire.GetVaultData()),
 	}, nil
 }
 
@@ -181,6 +191,14 @@ func newLegalDocuments(wire []*v1.ManifestLegalDocument) []manifest.LegalDocumen
 	var out []manifest.LegalDocument
 	for _, one := range wire {
 		out = append(out, manifest.LegalDocument{ID: one.GetId(), Title: one.GetTitle(), URL: one.GetUrl()})
+	}
+	return out
+}
+
+func newVaultData(wire []*v1.ManifestVaultData) manifest.VaultDataList {
+	var out manifest.VaultDataList
+	for _, one := range wire {
+		out = append(out, manifest.VaultData{ID: one.GetId(), Files: one.GetFiles(), Title: one.GetTitle(), Description: one.GetDescription()})
 	}
 	return out
 }

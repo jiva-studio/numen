@@ -280,6 +280,7 @@ type Manifest struct {
 	IsPublic         bool
 	Compute          *Compute
 	Legal            LegalDocuments
+	VaultData        VaultDataList
 	Warnings         []string
 }
 

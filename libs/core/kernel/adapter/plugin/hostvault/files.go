@@ -17,6 +17,7 @@ type Files struct {
 	ReadFile    *file.ReadFile
 	RangeReader file.Read
 	Bytes       *file.ReadBytes
+	Data        DataFiles
 
 	session sessionAccess
 }

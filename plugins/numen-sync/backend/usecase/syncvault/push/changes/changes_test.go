@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/syncvaulttest"
 )
 
 type fakeState struct {
@@ -63,9 +64,10 @@ func TestReadChangesPassesScanSightingsToDetect(t *testing.T) {
 	}
 	detector := &fakeDetector{}
 	uc := NewReadChanges(Deps{
-		State:  &fakeState{records: []transfer.FileRecord{{Path: "a.md", BaseHash: "ha"}}},
-		Scan:   &fakeScanner{sightings: wantSightings},
-		Detect: detector,
+		State:    &fakeState{records: []transfer.FileRecord{{Path: "a.md", BaseHash: "ha"}}},
+		Scan:     &fakeScanner{sightings: wantSightings},
+		Detect:   detector,
+		Internal: &syncvaulttest.Internal{},
 	})
 
 	if _, err := uc.Execute(t.Context(), "v1", transfer.ScanMode{IsSettlingListed: false, IsUnreadableRefused: false}); err != nil {

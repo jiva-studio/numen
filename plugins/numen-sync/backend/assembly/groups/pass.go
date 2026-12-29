@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/prepare"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/push"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/push/changes"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/push/internalchanges"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/received"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/unrestored"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/upload"
@@ -120,14 +121,16 @@ type Changes struct {
 	Absences     ports.Absences
 	RemovalDelay func() time.Duration
 	Settle       ports.SettleWaker
+	Data         ports.Data
 }
 
 // NewReadChanges returns the step that lists what changed in a vault on this device, with the moves it detects.
 func (g Changes) NewReadChanges() *changes.ReadChanges {
 	return changes.NewReadChanges(changes.Deps{
-		State:  g.State,
-		Scan:   g.newScan(),
-		Detect: g.newDetect(),
+		State:    g.State,
+		Scan:     g.newScan(),
+		Detect:   g.newDetect(),
+		Internal: internalchanges.NewFindChanges(internalchanges.Deps{Data: g.Data, Host: g.Host}),
 	})
 }
 

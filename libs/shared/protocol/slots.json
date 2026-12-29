@@ -28,6 +28,10 @@
       "about": "the end of the status bar"
     },
     {
+      "name": "recentNotes.actions",
+      "about": "the views beside the heading of the recent notes of the phone"
+    },
+    {
       "name": "tabStrip.context",
       "about": "the menu of a tab, over the file of the tab"
     },

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/hostfile.proto.
  */
 export const file_numen_v1_hostfile: GenFile = /*@__PURE__*/
-  fileDesc("ChdudW1lbi92MS9ob3N0ZmlsZS5wcm90bxIIbnVtZW4udjEiHwoPU3RhdEZpbGVSZXF1ZXN0EgwKBHBhdGgYASABKAkiWAoQU3RhdEZpbGVSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIgCgRzdGF0GAIgASgLMhIubnVtZW4udjEuRmlsZVN0YXQiTgoPUmVhZEZpbGVSZXF1ZXN0EgwKBHBhdGgYASABKAkSDQoFc3RhcnQYAiABKAMSEwoGbGVuZ3RoGAMgASgDSACIAQFCCQoHX2xlbmd0aCJ4ChBSZWFkRmlsZVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg8KB2NvbnRlbnQYAiABKAwSIAoEc3RhdBgDIAEoCzISLm51bWVuLnYxLkZpbGVTdGF0Eg0KBXN0YXJ0GAQgASgDIlcKEFdyaXRlRmlsZVJlcXVlc3QSDAoEcGF0aBgBIAEoCRIPCgdjb250ZW50GAIgASgMEiQKCGJhc2VsaW5lGAMgASgLMhIubnVtZW4udjEuRmlsZVN0YXQiWQoRV3JpdGVGaWxlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSIAoEc3RhdBgCIAEoCzISLm51bWVuLnYxLkZpbGVTdGF0IjIKEUNyZWF0ZUZpbGVSZXF1ZXN0EgwKBHBhdGgYASABKAkSDwoHY29udGVudBgCIAEoDCI4ChJDcmVhdGVGaWxlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiIQoQU2NhbkZpbGVzUmVxdWVzdBINCgVwYXRocxgBIAMoCSI3ChFTY2FuRmlsZXNSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIwChBGaWxlQ2hhbmdlQ3Vyc29yEg8KB2ZlZWRfaWQYASABKAkSCwoDc2VxGAIgASgDImIKFkxpc3RGaWxlQ2hhbmdlc1JlcXVlc3QSKQoFc2luY2UYASABKAsyGi5udW1lbi52MS5GaWxlQ2hhbmdlQ3Vyc29yEg4KBmV2ZW50cxgCIAMoCRINCgVsaW1pdBgDIAEoBSKyAQoXTGlzdEZpbGVDaGFuZ2VzUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSJQoHY2hhbmdlcxgCIAMoCzIULm51bWVuLnYxLkZpbGVDaGFuZ2USKAoEbmV4dBgDIAEoCzIaLm51bWVuLnYxLkZpbGVDaGFuZ2VDdXJzb3ISEAoIaXNfcmVzZXQYBCABKAgSEAoIaGFzX21vcmUYBSABKAgidAoKRmlsZUNoYW5nZRIRCglzb3VyY2VfaWQYASABKAMSDAoEcGF0aBgCIAEoCRINCgVldmVudBgDIAEoCRILCgNzZXEYBCABKAMSDAoEaGFzaBgFIAEoCRIMCgRzaXplGAYgASgDEg0KBW10aW1lGAcgASgDInIKHkhvc3RGaWxlU2VydmljZU1vdmVGaWxlUmVxdWVzdBIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJEikKCGJhc2VsaW5lGAMgASgLMhIubnVtZW4udjEuRmlsZVN0YXRIAIgBAUILCglfYmFzZWxpbmUiWgofSG9zdEZpbGVTZXJ2aWNlTW92ZUZpbGVSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRITCgttb3ZlZF9jb3VudBgCIAEoBSJoCiBIb3N0RmlsZVNlcnZpY2VSZW1vdmVGaWxlUmVxdWVzdBIMCgRwYXRoGAEgASgJEikKCGJhc2VsaW5lGAIgASgLMhIubnVtZW4udjEuRmlsZVN0YXRIAIgBAUILCglfYmFzZWxpbmUiXgohSG9zdEZpbGVTZXJ2aWNlUmVtb3ZlRmlsZVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEhUKDXJlbW92ZWRfY291bnQYAiABKAUiQwoUUmVhZEZpbGVSYW5nZVJlcXVlc3QSDAoEcGF0aBgBIAEoCRINCgVzdGFydBgCIAEoAxIOCgZsZW5ndGgYAyABKAMibgoVUmVhZEZpbGVSYW5nZVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg8KB2NvbnRlbnQYAiABKAwSIAoEc3RhdBgDIAEoCzISLm51bWVuLnYxLkZpbGVTdGF0In0KEFBsYWNlRmlsZVJlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRwYXRoGAIgASgJEhUKDWV4cGVjdGVkX2hhc2gYAyABKAkSKQoIYmFzZWxpbmUYBCABKAsyEi5udW1lbi52MS5GaWxlU3RhdEgAiAEBQgsKCV9iYXNlbGluZSJZChFQbGFjZUZpbGVSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIgCgRzdGF0GAIgASgLMhIubnVtZW4udjEuRmlsZVN0YXQypAYKD0hvc3RGaWxlU2VydmljZRJBCghTdGF0RmlsZRIZLm51bWVuLnYxLlN0YXRGaWxlUmVxdWVzdBoaLm51bWVuLnYxLlN0YXRGaWxlUmVzcG9uc2USQQoIUmVhZEZpbGUSGS5udW1lbi52MS5SZWFkRmlsZVJlcXVlc3QaGi5udW1lbi52MS5SZWFkRmlsZVJlc3BvbnNlEkQKCVdyaXRlRmlsZRIaLm51bWVuLnYxLldyaXRlRmlsZVJlcXVlc3QaGy5udW1lbi52MS5Xcml0ZUZpbGVSZXNwb25zZRJHCgpDcmVhdGVGaWxlEhsubnVtZW4udjEuQ3JlYXRlRmlsZVJlcXVlc3QaHC5udW1lbi52MS5DcmVhdGVGaWxlUmVzcG9uc2USRAoJU2NhbkZpbGVzEhoubnVtZW4udjEuU2NhbkZpbGVzUmVxdWVzdBobLm51bWVuLnYxLlNjYW5GaWxlc1Jlc3BvbnNlElYKD0xpc3RGaWxlQ2hhbmdlcxIgLm51bWVuLnYxLkxpc3RGaWxlQ2hhbmdlc1JlcXVlc3QaIS5udW1lbi52MS5MaXN0RmlsZUNoYW5nZXNSZXNwb25zZRJfCghNb3ZlRmlsZRIoLm51bWVuLnYxLkhvc3RGaWxlU2VydmljZU1vdmVGaWxlUmVxdWVzdBopLm51bWVuLnYxLkhvc3RGaWxlU2VydmljZU1vdmVGaWxlUmVzcG9uc2USZQoKUmVtb3ZlRmlsZRIqLm51bWVuLnYxLkhvc3RGaWxlU2VydmljZVJlbW92ZUZpbGVSZXF1ZXN0GisubnVtZW4udjEuSG9zdEZpbGVTZXJ2aWNlUmVtb3ZlRmlsZVJlc3BvbnNlElAKDVJlYWRGaWxlUmFuZ2USHi5udW1lbi52MS5SZWFkRmlsZVJhbmdlUmVxdWVzdBofLm51bWVuLnYxLlJlYWRGaWxlUmFuZ2VSZXNwb25zZRJECglQbGFjZUZpbGUSGi5udW1lbi52MS5QbGFjZUZpbGVSZXF1ZXN0GhsubnVtZW4udjEuUGxhY2VGaWxlUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_shared]);
+  fileDesc("ChdudW1lbi92MS9ob3N0ZmlsZS5wcm90bxIIbnVtZW4udjEiHwoPU3RhdEZpbGVSZXF1ZXN0EgwKBHBhdGgYASABKAkiWAoQU3RhdEZpbGVSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIgCgRzdGF0GAIgASgLMhIubnVtZW4udjEuRmlsZVN0YXQiTgoPUmVhZEZpbGVSZXF1ZXN0EgwKBHBhdGgYASABKAkSDQoFc3RhcnQYAiABKAMSEwoGbGVuZ3RoGAMgASgDSACIAQFCCQoHX2xlbmd0aCJ4ChBSZWFkRmlsZVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg8KB2NvbnRlbnQYAiABKAwSIAoEc3RhdBgDIAEoCzISLm51bWVuLnYxLkZpbGVTdGF0Eg0KBXN0YXJ0GAQgASgDIlcKEFdyaXRlRmlsZVJlcXVlc3QSDAoEcGF0aBgBIAEoCRIPCgdjb250ZW50GAIgASgMEiQKCGJhc2VsaW5lGAMgASgLMhIubnVtZW4udjEuRmlsZVN0YXQiWQoRV3JpdGVGaWxlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSIAoEc3RhdBgCIAEoCzISLm51bWVuLnYxLkZpbGVTdGF0IjIKEUNyZWF0ZUZpbGVSZXF1ZXN0EgwKBHBhdGgYASABKAkSDwoHY29udGVudBgCIAEoDCI4ChJDcmVhdGVGaWxlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiIQoQU2NhbkZpbGVzUmVxdWVzdBINCgVwYXRocxgBIAMoCSI3ChFTY2FuRmlsZXNSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIwChBGaWxlQ2hhbmdlQ3Vyc29yEg8KB2ZlZWRfaWQYASABKAkSCwoDc2VxGAIgASgDImIKFkxpc3RGaWxlQ2hhbmdlc1JlcXVlc3QSKQoFc2luY2UYASABKAsyGi5udW1lbi52MS5GaWxlQ2hhbmdlQ3Vyc29yEg4KBmV2ZW50cxgCIAMoCRINCgVsaW1pdBgDIAEoBSKyAQoXTGlzdEZpbGVDaGFuZ2VzUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSJQoHY2hhbmdlcxgCIAMoCzIULm51bWVuLnYxLkZpbGVDaGFuZ2USKAoEbmV4dBgDIAEoCzIaLm51bWVuLnYxLkZpbGVDaGFuZ2VDdXJzb3ISEAoIaXNfcmVzZXQYBCABKAgSEAoIaGFzX21vcmUYBSABKAgidAoKRmlsZUNoYW5nZRIRCglzb3VyY2VfaWQYASABKAMSDAoEcGF0aBgCIAEoCRINCgVldmVudBgDIAEoCRILCgNzZXEYBCABKAMSDAoEaGFzaBgFIAEoCRIMCgRzaXplGAYgASgDEg0KBW10aW1lGAcgASgDInIKHkhvc3RGaWxlU2VydmljZU1vdmVGaWxlUmVxdWVzdBIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJEikKCGJhc2VsaW5lGAMgASgLMhIubnVtZW4udjEuRmlsZVN0YXRIAIgBAUILCglfYmFzZWxpbmUiWgofSG9zdEZpbGVTZXJ2aWNlTW92ZUZpbGVSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRITCgttb3ZlZF9jb3VudBgCIAEoBSJoCiBIb3N0RmlsZVNlcnZpY2VSZW1vdmVGaWxlUmVxdWVzdBIMCgRwYXRoGAEgASgJEikKCGJhc2VsaW5lGAIgASgLMhIubnVtZW4udjEuRmlsZVN0YXRIAIgBAUILCglfYmFzZWxpbmUiXgohSG9zdEZpbGVTZXJ2aWNlUmVtb3ZlRmlsZVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEhUKDXJlbW92ZWRfY291bnQYAiABKAUiQwoUUmVhZEZpbGVSYW5nZVJlcXVlc3QSDAoEcGF0aBgBIAEoCRINCgVzdGFydBgCIAEoAxIOCgZsZW5ndGgYAyABKAMibgoVUmVhZEZpbGVSYW5nZVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg8KB2NvbnRlbnQYAiABKAwSIAoEc3RhdBgDIAEoCzISLm51bWVuLnYxLkZpbGVTdGF0In0KEFBsYWNlRmlsZVJlcXVlc3QSDAoEbmFtZRgBIAEoCRIMCgRwYXRoGAIgASgJEhUKDWV4cGVjdGVkX2hhc2gYAyABKAkSKQoIYmFzZWxpbmUYBCABKAsyEi5udW1lbi52MS5GaWxlU3RhdEgAiAEBQgsKCV9iYXNlbGluZSJZChFQbGFjZUZpbGVSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIgCgRzdGF0GAIgASgLMhIubnVtZW4udjEuRmlsZVN0YXQiFgoUTGlzdFZhdWx0RGF0YVJlcXVlc3QiZgoVTGlzdFZhdWx0RGF0YVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEikKB2VudHJpZXMYAiADKAsyGC5udW1lbi52MS5WYXVsdERhdGFFbnRyeSKAAQoOVmF1bHREYXRhRW50cnkSDQoFb3duZXIYASABKAkSCgoCaWQYAiABKAkSDQoFdGl0bGUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSDAoEbWFzaxgFIAEoCRIhCgVmaWxlcxgGIAMoCzISLm51bWVuLnYxLkZpbGVTdGF0MvYGCg9Ib3N0RmlsZVNlcnZpY2USQQoIU3RhdEZpbGUSGS5udW1lbi52MS5TdGF0RmlsZVJlcXVlc3QaGi5udW1lbi52MS5TdGF0RmlsZVJlc3BvbnNlEkEKCFJlYWRGaWxlEhkubnVtZW4udjEuUmVhZEZpbGVSZXF1ZXN0GhoubnVtZW4udjEuUmVhZEZpbGVSZXNwb25zZRJECglXcml0ZUZpbGUSGi5udW1lbi52MS5Xcml0ZUZpbGVSZXF1ZXN0GhsubnVtZW4udjEuV3JpdGVGaWxlUmVzcG9uc2USRwoKQ3JlYXRlRmlsZRIbLm51bWVuLnYxLkNyZWF0ZUZpbGVSZXF1ZXN0GhwubnVtZW4udjEuQ3JlYXRlRmlsZVJlc3BvbnNlEkQKCVNjYW5GaWxlcxIaLm51bWVuLnYxLlNjYW5GaWxlc1JlcXVlc3QaGy5udW1lbi52MS5TY2FuRmlsZXNSZXNwb25zZRJWCg9MaXN0RmlsZUNoYW5nZXMSIC5udW1lbi52MS5MaXN0RmlsZUNoYW5nZXNSZXF1ZXN0GiEubnVtZW4udjEuTGlzdEZpbGVDaGFuZ2VzUmVzcG9uc2USXwoITW92ZUZpbGUSKC5udW1lbi52MS5Ib3N0RmlsZVNlcnZpY2VNb3ZlRmlsZVJlcXVlc3QaKS5udW1lbi52MS5Ib3N0RmlsZVNlcnZpY2VNb3ZlRmlsZVJlc3BvbnNlEmUKClJlbW92ZUZpbGUSKi5udW1lbi52MS5Ib3N0RmlsZVNlcnZpY2VSZW1vdmVGaWxlUmVxdWVzdBorLm51bWVuLnYxLkhvc3RGaWxlU2VydmljZVJlbW92ZUZpbGVSZXNwb25zZRJQCg1SZWFkRmlsZVJhbmdlEh4ubnVtZW4udjEuUmVhZEZpbGVSYW5nZVJlcXVlc3QaHy5udW1lbi52MS5SZWFkRmlsZVJhbmdlUmVzcG9uc2USRAoJUGxhY2VGaWxlEhoubnVtZW4udjEuUGxhY2VGaWxlUmVxdWVzdBobLm51bWVuLnYxLlBsYWNlRmlsZVJlc3BvbnNlElAKDUxpc3RWYXVsdERhdGESHi5udW1lbi52MS5MaXN0VmF1bHREYXRhUmVxdWVzdBofLm51bWVuLnYxLkxpc3RWYXVsdERhdGFSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_shared]);
 
 /**
  * @generated from message numen.v1.StatFileRequest
@@ -650,6 +650,101 @@ export const PlaceFileResponseSchema: GenMessage<PlaceFileResponse> = /*@__PURE_
   messageDesc(file_numen_v1_hostfile, 21);
 
 /**
+ * @generated from message numen.v1.ListVaultDataRequest
+ */
+export type ListVaultDataRequest = Message<"numen.v1.ListVaultDataRequest"> & {
+};
+
+/**
+ * Describes the message numen.v1.ListVaultDataRequest.
+ * Use `create(ListVaultDataRequestSchema)` to create a new message.
+ */
+export const ListVaultDataRequestSchema: GenMessage<ListVaultDataRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_hostfile, 22);
+
+/**
+ * @generated from message numen.v1.ListVaultDataResponse
+ */
+export type ListVaultDataResponse = Message<"numen.v1.ListVaultDataResponse"> & {
+  /**
+   * NO_VAULT, OUTSIDE_VAULT (the caller is no vault provider).
+   *
+   * @generated from field: numen.v1.ErrorCode error = 1;
+   */
+  error: ErrorCode;
+
+  /**
+   * The entries of the core, then those of the plugins.
+   *
+   * @generated from field: repeated numen.v1.VaultDataEntry entries = 2;
+   */
+  entries: VaultDataEntry[];
+};
+
+/**
+ * Describes the message numen.v1.ListVaultDataResponse.
+ * Use `create(ListVaultDataResponseSchema)` to create a new message.
+ */
+export const ListVaultDataResponseSchema: GenMessage<ListVaultDataResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_hostfile, 23);
+
+/**
+ * VaultDataEntry is one declared set of files.
+ *
+ * @generated from message numen.v1.VaultDataEntry
+ */
+export type VaultDataEntry = Message<"numen.v1.VaultDataEntry"> & {
+  /**
+   * The plugin that declares the entry, empty for the core.
+   *
+   * @generated from field: string owner = 1;
+   */
+  owner: string;
+
+  /**
+   * Unique for the owner.
+   *
+   * @generated from field: string id = 2;
+   */
+  id: string;
+
+  /**
+   * The title as the owner declares it.
+   *
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * The description as the owner declares it.
+   *
+   * @generated from field: string description = 4;
+   */
+  description: string;
+
+  /**
+   * The mask over paths of the vault, with wildcards in the last element only.
+   *
+   * @generated from field: string mask = 5;
+   */
+  mask: string;
+
+  /**
+   * The files the mask names, with their path, size and modification time.
+   *
+   * @generated from field: repeated numen.v1.FileStat files = 6;
+   */
+  files: FileStat[];
+};
+
+/**
+ * Describes the message numen.v1.VaultDataEntry.
+ * Use `create(VaultDataEntrySchema)` to create a new message.
+ */
+export const VaultDataEntrySchema: GenMessage<VaultDataEntry> = /*@__PURE__*/
+  messageDesc(file_numen_v1_hostfile, 24);
+
+/**
  * HostFileService is the files of the vault, as a plugin reads and writes them
  * through the host, so the index, the watcher, the file stats and the trash
  * stay up to date with what the plugin did.
@@ -772,6 +867,18 @@ export const HostFileService: GenService<{
     methodKind: "unary";
     input: typeof PlaceFileRequestSchema;
     output: typeof PlaceFileResponseSchema;
+  },
+  /**
+   * ListVaultData returns every set of files of the service folder that the core and the installed plugins
+   * declare as data of the vault, also one without files. The file calls of a vault provider read and write
+   * those files. It needs vault:read and the capability vault.provider.
+   *
+   * @generated from rpc numen.v1.HostFileService.ListVaultData
+   */
+  listVaultData: {
+    methodKind: "unary";
+    input: typeof ListVaultDataRequestSchema;
+    output: typeof ListVaultDataResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_numen_v1_hostfile, 0);

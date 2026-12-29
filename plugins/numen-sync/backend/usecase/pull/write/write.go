@@ -173,6 +173,10 @@ func (w *Writer) settleRace(ctx context.Context, stored *note.StoredRevision, me
 	if err := w.deps.Downloads.Discard(ctx, w.parts.Vault, stored.Revision.FileID); err != nil {
 		return err
 	}
+	if transfer.IsInternal(filePath) {
+		w.parts.Progress.Hold(stored.Seq)
+		return nil
+	}
 	local, err := w.parts.Files.Read(ctx, filePath)
 	if err != nil {
 		return err

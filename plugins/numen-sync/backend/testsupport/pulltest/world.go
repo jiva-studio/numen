@@ -23,6 +23,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/content"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/fetch"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/folder"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/internalapply"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/local"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/removal"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/renames"
@@ -53,7 +54,9 @@ type World struct {
 	Revisions *Revisions
 	Guard     *Guard
 	Moves     *Moves
+	Data      *Data
 
+	Declared  transfer.MaskSet
 	Remote    []byte
 	VaultKey  [32]byte
 	Input     ports.PullInput
@@ -103,6 +106,8 @@ func NewWorld(t *testing.T) *World {
 		Revisions: &Revisions{Pages: nil, Errs: map[int]error{}, Since: nil, Calls: 0},
 		Guard:     &Guard{Verdict: transfer.Go, Err: nil, Inputs: nil},
 		Moves:     &Moves{Paths: nil, Err: nil, Calls: 0},
+		Data:      &Data{Entries: nil, Kept: vaultlink.DataEntries{Masks: nil, IsListingNeeded: false}, ListErr: nil},
+		Declared:  nil,
 		Remote:    remote, VaultKey: key,
 		Input:     ports.PullInput{VaultID: Vault, IsAuthor: func([]byte) bool { return true }, Shares: nil},
 		LazyHeavy: false, Link: &link,
@@ -124,7 +129,7 @@ func (w *World) BuildOver(link *vaultlink.Link, records *transfer.Table, progres
 	w.Link, w.Records, w.Progress = link, records, progress
 	w.Verifier = verify.New(w.Format, syncformat.New(), w.Remote, keys, w.Input)
 	w.Detector = rollback.New(w.Link, w.State.Unrestored)
-	w.Local = local.New(local.Source{Vaults: w.Host, IsLazyHeavy: w.LazyHeavy}, Vault)
+	w.Local = local.New(local.Source{Vaults: w.Host, IsLazyHeavy: w.LazyHeavy, Data: w.Data}, Vault)
 	w.Report = report.New(w.Health, Vault)
 	w.Removals = removal.New(w.Guard, w.Clock, Vault, w.Link, w.Local, w.Records)
 }
@@ -162,6 +167,21 @@ func (w *World) newContent(fetcher *fetch.Fetcher) *content.Applier {
 	})
 }
 
+// NewInternal returns the applier of the declared files of the pull.
+func (w *World) NewInternal() *internalapply.Applier { return w.newInternal(w.NewFetcher()) }
+
+func (w *World) newInternal(fetcher *fetch.Fetcher) *internalapply.Applier {
+	return internalapply.New(internalapply.Parts{
+		Declared: w.Declared, Files: w.Local, Writer: w.newWriter(fetcher), Adopter: w.NewAdopter(), Table: w.Records, Link: w.Link,
+		Clock: w.Clock, Progress: w.Progress,
+	})
+}
+
+// NewRemovals returns the removals of the pull, of notes and of declared files.
+func (w *World) NewRemovals() *internalapply.RemovalRouter {
+	return w.NewInternal().RouteRemovals(w.Removals)
+}
+
 // NewFolders returns the mover of the folders whose files a page all moves.
 func (w *World) NewFolders() *folder.Mover {
 	return folder.New(folder.Parts{Verifier: w.Verifier, Detector: w.Detector, Files: w.Local, Table: w.Records, Progress: w.Progress})
@@ -171,7 +191,7 @@ func (w *World) NewFolders() *folder.Mover {
 func (w *World) NewApplier() *apply.Applier {
 	fetcher := w.NewFetcher()
 	return apply.New(apply.Parts{
-		Verifier: w.Verifier, Detector: w.Detector, Folders: w.NewFolders(), Content: w.newContent(fetcher), Fetches: fetcher, Removals: w.Removals,
+		Verifier: w.Verifier, Detector: w.Detector, Folders: w.NewFolders(), Content: w.newInternal(fetcher).RouteContent(w.newContent(fetcher)), Fetches: fetcher, Removals: w.NewRemovals(),
 		Records: w.Records, Report: w.Report, Progress: w.Progress, Retries: w.Retries, Clock: w.Clock, Vault: Vault,
 	})
 }

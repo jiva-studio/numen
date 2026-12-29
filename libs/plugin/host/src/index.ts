@@ -104,6 +104,9 @@ export {
   type WorkspaceFiles,
   type WorkspaceHost,
   type WorkspaceIcons,
+  type HistoryHost,
+  type SlotView,
+  type VaultSummary,
 } from './contract'
 export { createPluginNotices } from './pluginNotices'
 export {

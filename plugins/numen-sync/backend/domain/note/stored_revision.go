@@ -164,7 +164,7 @@ func OpenStoredRevision(vaultKey [32]byte, stored *StoredRevision, remoteID []by
 	if meta.Path, err = NormalizePath(meta.Path); err != nil {
 		return Meta{}, ErrUnverified
 	}
-	if CheckRemotePath(meta.Path) != nil {
+	if checkRevisionPath(meta.Path) != nil {
 		return Meta{}, ErrUnverified
 	}
 	return meta, nil

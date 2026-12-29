@@ -24,10 +24,12 @@ type Files struct {
 	isLazyHeavy bool
 }
 
-// Source is where the files of the vaults are read and written. With IsLazyHeavy a heavy file is listed instead of downloaded.
+// Source is where the files of the vaults are read and written. With IsLazyHeavy a heavy file is listed instead of
+// downloaded. Data is the declared files of the service folder.
 type Source struct {
 	Vaults      ports.Host
 	IsLazyHeavy bool
+	Data        ports.Data
 }
 
 // New returns the files of the vault.

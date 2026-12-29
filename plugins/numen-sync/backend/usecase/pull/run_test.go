@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/pulltest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/declared"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/page"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/report"
 )
@@ -33,7 +34,8 @@ func (b worldRuns) Build(state RunState) RunParts {
 	pages := page.New(b.w.Revisions, b.w.Format, b.w.State, page.Parts{
 		Vault: state.Input.VaultID, Remote: state.Remote, Link: state.Link, Progress: state.Progress,
 	})
-	return RunParts{Pages: pages, Applier: b.w.NewApplier(), Removals: b.w.Removals, Report: b.w.Report}
+	b.w.Declared = state.Declared
+	return RunParts{Pages: pages, Applier: b.w.NewApplier(), Removals: b.w.NewRemovals(), Report: b.w.Report}
 }
 
 // keptUploads keeps every upload.
@@ -46,6 +48,7 @@ func (keptUploads) DropNewFiles(context.Context, domain.VaultID, []byte, []trans
 func newDeps(w *pulltest.World) Deps {
 	return Deps{
 		Crypto: w.Crypto, State: w.State, Unrestored: w.State, Downloads: w.Downloads, Uploads: keptUploads{}, Clock: w.Clock, Runs: worldRuns{w: w},
+		Declared: declared.NewActivateEntries(declared.Deps{Data: w.Data, Host: w.Host, Records: w.State, Health: w.Health}),
 	}
 }
 

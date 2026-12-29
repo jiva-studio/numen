@@ -46,6 +46,18 @@ message Manifest {
   repeated ManifestLegalDocument legal = 31;
   // is_public false hides the plugin from the catalogs until it is ready. Absent means public.
   optional bool is_public = 32;
+  // vault_data are the files of the plugin's folder in a vault that are data of the vault.
+  repeated ManifestVaultData vault_data = 33;
+}
+
+// ManifestVaultData names files that are a part of a vault.
+message ManifestVaultData {
+  // id is unique for the owner.
+  string id = 1;
+  // files is a mask over the names in the folder of the owner.
+  string files = 2;
+  string title = 3;
+  string description = 4;
 }
 
 // ManifestActivationEvent is an event that starts the plugin's backend, while its condition holds.

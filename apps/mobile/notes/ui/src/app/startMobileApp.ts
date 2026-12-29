@@ -54,6 +54,7 @@ import { createIdentityApis } from './createIdentityApis'
 import { createMobileAgent } from './createMobileAgent'
 import { createSettingsServices } from './createSettingsServices'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
+import { createPluginTabServices } from '@/features/plugin-tab'
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
 import { startShippedPlugins } from './plugins/startShippedPlugins'
 
@@ -70,6 +71,7 @@ interface MobileServices {
   readonly reportVaultChange: (event: VaultChangeEvent) => void
   readonly phone: PhonePluginHost
   readonly focus: ReturnType<typeof createFocus>
+  readonly requestedTab: ReturnType<typeof createPluginTabServices>['requested']
   readonly identity: IdentityApi
   readonly agent: ReturnType<typeof createMobileAgent>
   readonly dictation: DictationApi
@@ -153,6 +155,20 @@ async function readThemes(
   }
 }
 
+function createAccount(
+  core: Awaited<ReturnType<typeof startCore>>,
+  deps: Pick<MobileServices['account'], 'settings' | 'subscription' | 'purchases'>,
+): MobileServices['account'] {
+  return {
+    settings: deps.settings,
+    subscription: deps.subscription,
+    purchases: deps.purchases,
+    cloudData: createCloudDataApi(core.plugins, core.accountService),
+    legal: core.legal,
+    subscriptionsUrl: core.subscriptionsUrl,
+  }
+}
+
 /** Starts the native core once, wires the domain APIs over its single transport and starts the shipped plugins. */
 export async function startMobileApp(): Promise<MobileServices> {
   const core = await startCore()
@@ -170,6 +186,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   const pluginSettings = createPluginSettingValues(
     createPluginSettingsApi(createSettingsClients(transport)),
   )
+  const tabs = createPluginTabServices(transport, () => openVault.value)
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
       lastPath: focus.lastPath,
@@ -186,6 +203,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     }),
     notes: createPhoneVaultNotes(clients.notes, notes, clients.search),
     relations: createRelations(clients.notes, () => Promise.resolve([])),
+    tabs,
     settings: pluginSettings,
     wire,
     onError: (_pluginId, error) => pluginFailures.reportError(error),
@@ -213,6 +231,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     reportVaultChange: createChangeReporter(phone, focus),
     phone,
     focus,
+    requestedTab: tabs.requested,
     identity,
     agent: createMobileAgent(core, () => openVault.value.id, readLimitLine, clients.search),
     dictation: createDictationApi(clients.connectionCalls, NumenCore, readLimitLine),
@@ -222,14 +241,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     themes,
     words: createRecoveryWordsApi(),
     ...settingsServices,
-    account: {
-      settings: pluginSettings.api,
-      subscription,
-      purchases,
-      cloudData: createCloudDataApi(plugins, core.accountService),
-      legal: core.legal,
-      subscriptionsUrl: core.subscriptionsUrl,
-    },
+    account: createAccount(core, { settings: pluginSettings.api, subscription, purchases }),
     device: { timer: browserTimer, keyboard: browserKeyboard, storage },
   }
 }

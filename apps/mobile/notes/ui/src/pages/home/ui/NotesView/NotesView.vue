@@ -108,8 +108,15 @@ function getMeta(file: VaultFile): string {
       <template #icon><Inbox /></template>
     </EmptyState>
     <EmptyState v-else-if="isNoMatch" :title="t('common.noMatches')" data-testid="notes-no-match" />
-    <section v-if="recentFiles.length > 0" class="notes-view__section" :aria-label="t('home.recent')">
-      <h2 class="notes-view__heading">{{ t('home.recent') }}</h2>
+    <section
+      v-if="recentFiles.length > 0"
+      class="notes-view__section"
+      :aria-label="t('home.recent')"
+    >
+      <div class="notes-view__bar">
+        <h2 class="notes-view__heading">{{ t('home.recent') }}</h2>
+        <component :is="action.component" v-for="action in recentActions" :key="action.key" />
+      </div>
       <FileRow
         v-for="file in recentFiles"
         :key="file.path"
@@ -177,6 +184,12 @@ function getMeta(file: VaultFile): string {
   display: flex;
   flex-direction: column;
   margin-block-end: 1.75rem;
+}
+
+.notes-view__bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
 }
 
 .notes-view__heading {

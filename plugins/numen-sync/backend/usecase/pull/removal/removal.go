@@ -113,7 +113,7 @@ func (q *Queue) Settle(ctx context.Context) (bool, error) {
 		candidates[i] = transfer.Removal{FileID: one.record.FileID, Path: one.record.Path, BaseHash: one.record.BaseHash, RevID: one.revID}
 	}
 	verdict, err := q.guard.Execute(ctx, transfer.GuardInput{
-		Vault: q.vault, Direction: transfer.DirectionApply, Candidates: candidates, Tracked: len(q.records.List()),
+		Vault: q.vault, Direction: transfer.DirectionApply, Candidates: candidates, Tracked: len(transfer.GetNoteRecords(q.records.List())),
 	})
 	if err != nil || verdict == transfer.Pause || len(q.items) == 0 {
 		return false, err

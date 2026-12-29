@@ -76,7 +76,7 @@ type Parts struct {
 	Vault    domain.VaultID
 }
 
-// downloadError is a file whose blob is missing or damaged on the server.
+// downloadError is a file whose blob is missing or damaged on the server, or a declared file that failed.
 type downloadError struct {
 	path string
 	err  error
@@ -85,6 +85,10 @@ type downloadError struct {
 func (e *downloadError) Error() string { return "download " + e.path + ": " + e.err.Error() }
 
 func (e *downloadError) Unwrap() error { return e.err }
+
+func isInternalFailure(ctx context.Context, path string) bool {
+	return ctx.Err() == nil && transfer.IsInternal(path)
+}
 
 // Applier applies the pages of one pull.
 type Applier struct {
@@ -97,8 +101,8 @@ func New(parts Parts) *Applier {
 }
 
 // ApplyPage applies the folder moves of the page and then each revision, in order, while the bodies the revisions need
-// come down ahead. A file the host refused or whose blob is missing is held for the next pull; any other failure stops
-// the page.
+// come down ahead. A file the host refused, one whose blob is missing and a declared file that failed are held for the
+// next pull; any other failure stops the page.
 func (a *Applier) ApplyPage(ctx context.Context, page []*note.StoredRevision) error {
 	if err := a.parts.Folders.Apply(ctx, page); err != nil {
 		return err
@@ -147,7 +151,7 @@ func (a *Applier) apply(ctx context.Context, stored *note.StoredRevision) error 
 		return a.parts.Report.AddRollback(getName(rev, meta))
 	}
 	if rev.IsDeleted {
-		return a.parts.Removals.Apply(ctx, stored, record, isKnown)
+		return a.applyRemoval(ctx, stored, record, isKnown)
 	}
 	a.parts.Removals.Forget(rev.FileID)
 	if a.isWaiting(stored) {
@@ -155,13 +159,21 @@ func (a *Applier) apply(ctx context.Context, stored *note.StoredRevision) error 
 		return nil
 	}
 	if err := a.parts.Content.Apply(ctx, stored, meta, record, isKnown); err != nil {
-		if note.IsBlobFailure(err) {
+		if note.IsBlobFailure(err) || isInternalFailure(ctx, meta.Path) {
 			return &downloadError{path: meta.Path, err: err}
 		}
 		return err
 	}
 	a.parts.Retries.Forget(a.parts.Vault, rev.FileID)
 	return nil
+}
+
+func (a *Applier) applyRemoval(ctx context.Context, stored *note.StoredRevision, record transfer.FileRecord, isKnown bool) error {
+	err := a.parts.Removals.Apply(ctx, stored, record, isKnown)
+	if err != nil && isKnown && isInternalFailure(ctx, record.Path) {
+		return &downloadError{path: record.Path, err: err}
+	}
+	return err
 }
 
 func (a *Applier) startFetches(ctx context.Context, page []*note.StoredRevision) {

@@ -107,15 +107,27 @@ func (r *run) save(ctx context.Context) error {
 }
 
 func (r *run) reconcile(ctx context.Context) error {
+	_, err := r.reconcileListing(ctx)
+	return err
+}
+
+func (r *run) reconcileListing(ctx context.Context) (bool, error) {
 	present, isComplete, err := r.readListing(ctx)
 	if err != nil || !isComplete {
-		return err
+		return false, err
 	}
-	r.forgetAbsent(present)
+	isWhole, err := r.forgetAbsent(ctx, present)
+	if err != nil {
+		return false, errors.Join(err, r.saveRecords(ctx))
+	}
+	// The position stays before the listing while a file is left, so the next pull reads the whole vault again.
+	if !isWhole {
+		r.progress.Hold(r.link.ServerSeq + 1)
+	}
 	if err := r.save(ctx); err != nil {
-		return err
+		return false, err
 	}
-	return r.finish(ctx)
+	return isWhole, r.finish(ctx)
 }
 
 func (r *run) readListing(ctx context.Context) (map[string]bool, bool, error) {
@@ -167,11 +179,28 @@ func (r *run) applyListedPage(ctx context.Context, current note.RevisionPage, pr
 	return r.saveRecords(ctx)
 }
 
-func (r *run) forgetAbsent(present map[string]bool) {
+func (r *run) forgetAbsent(ctx context.Context, present map[string]bool) (bool, error) {
+	isWhole := true
 	for _, record := range slices.Clone(r.records.List()) {
-		if !present[string(record.FileID)] {
-			r.link.MergeRetired([]vaultlink.RetiredFile{vaultlink.CreateRetiredFile(record.FileID, record.Version, r.clock.Now())})
-			r.records.Remove(record.FileID)
+		if present[string(record.FileID)] {
+			continue
 		}
+		isForgotten, err := r.parts.Removals.ForgetAbsent(ctx, record)
+		if err != nil {
+			if ctx.Err() != nil || !transfer.IsInternal(record.Path) {
+				return false, err
+			}
+			if err := r.parts.Report.AddFailure(record.Path, err); err != nil {
+				return false, err
+			}
+			isWhole = false
+			continue
+		}
+		if !isForgotten {
+			continue
+		}
+		r.link.MergeRetired([]vaultlink.RetiredFile{vaultlink.CreateRetiredFile(record.FileID, record.Version, r.clock.Now())})
+		r.records.Remove(record.FileID)
 	}
+	return isWhole, nil
 }

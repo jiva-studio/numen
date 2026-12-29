@@ -21,6 +21,7 @@ func NewFindMoves(scan *ScanLocalChanges, detect *DetectMoves) *FindMoves {
 // Execute follows the file change feed of the vault and returns the records whose file has another path now, the files
 // written less than ten seconds ago too.
 func (u *FindMoves) Execute(ctx context.Context, id domain.VaultID, records []transfer.FileRecord) ([]transfer.Move, error) {
+	records = transfer.GetNoteRecords(records)
 	in := transfer.ScanInput{
 		VaultID: id, Bases: transfer.GetBases(records), Records: records,
 		ScanMode: transfer.ScanMode{IsSettlingListed: true, IsUnreadableRefused: false},

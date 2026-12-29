@@ -360,3 +360,10 @@ type UploadFailure struct {
 func (f UploadFailure) IsWaiting(hash string, now time.Time) bool {
 	return f.Hash == hash && now.Before(time.Unix(f.FailedAt, 0).Add(UploadRetryAfter))
 }
+
+// DataEntries is what the sync keeps of the declared files of the service folder of a vault: the masks that sync, and
+// whether the next pull reads the whole vault again.
+type DataEntries struct {
+	Masks           []string
+	IsListingNeeded bool
+}
