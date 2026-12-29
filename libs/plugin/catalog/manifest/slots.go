@@ -20,6 +20,9 @@ const SlotStatusBarLeft = "statusBar.left"
 // SlotStatusBarRight is the end of the status bar.
 const SlotStatusBarRight = "statusBar.right"
 
+// SlotRecentNotesActions is the views beside the heading of the recent notes of the phone.
+const SlotRecentNotesActions = "recentNotes.actions"
+
 // SlotTabStripContext is the menu of a tab, over the file of the tab.
 const SlotTabStripContext = "tabStrip.context"
 
@@ -30,12 +33,12 @@ const SlotPaletteSearchResult = "palette.searchResult"
 const SlotPaletteNote = "palette.note"
 
 // Slots are the slots of a window, in the order slots.json lists them.
-var Slots = []string{SlotTitleBar, SlotStatusBar, SlotTitleBarCommands, SlotTitleBarStatus, SlotStatusBarLeft, SlotStatusBarRight, SlotTabStripContext, SlotPaletteSearchResult, SlotPaletteNote}
+var Slots = []string{SlotTitleBar, SlotStatusBar, SlotTitleBarCommands, SlotTitleBarStatus, SlotStatusBarLeft, SlotStatusBarRight, SlotRecentNotesActions, SlotTabStripContext, SlotPaletteSearchResult, SlotPaletteNote}
 
 // IsSlot reports whether the name is a slot of a window.
 func IsSlot(name string) bool {
 	switch name {
-	case SlotTitleBar, SlotStatusBar, SlotTitleBarCommands, SlotTitleBarStatus, SlotStatusBarLeft, SlotStatusBarRight, SlotTabStripContext, SlotPaletteSearchResult, SlotPaletteNote:
+	case SlotTitleBar, SlotStatusBar, SlotTitleBarCommands, SlotTitleBarStatus, SlotStatusBarLeft, SlotStatusBarRight, SlotRecentNotesActions, SlotTabStripContext, SlotPaletteSearchResult, SlotPaletteNote:
 		return true
 	}
 	return false

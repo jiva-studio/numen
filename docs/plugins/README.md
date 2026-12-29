@@ -565,6 +565,7 @@ The slots below are those of the application. The slots of the file tree (`fileT
 | `titleBar.status`      | The views of the title bar, after its title.                   | The plugin that declares it in `slotPoints`   |
 | `statusBar.left`       | The start of the status bar.                                   | The plugin that declares it in `slotPoints`   |
 | `statusBar.right`      | The end of the status bar.                                     | The plugin that declares it in `slotPoints`   |
+| `recentNotes.actions`  | The views beside the heading of the recent notes.              | The notes list of the phone; not configurable |
 | `tabStrip.context`     | The menu of a tab, over the file of the tab.                   | The tab strip of the window; not configurable |
 | `palette.searchResult` | The actions of a search result that is a note, over that note. | The palette; not configurable                 |
 | `palette.note`         | The commands of the palette over the note in front.            | The palette; not configurable                 |

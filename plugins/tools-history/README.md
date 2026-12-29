@@ -15,4 +15,8 @@ The changes made to the files of a vault through Numen: what you edited, what ag
 
 Changes made by other programs are not in the history. An undo is recorded as your own change.
 
-The plugin is disabled by default. Enable it, then run **Open history** to open the tab.
+On the desktop the plugin is disabled by default. Enable it, then run **Open history** to open the tab.
+
+## On the phone
+
+"More" beside the recent notes opens the history of the current vault. The changes are grouped by day; the changes of one agent run are one row that opens, and consecutive edits of one file are one row. A tap on a file opens its note. The phone has no undo and no filters.
