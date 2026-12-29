@@ -61,7 +61,6 @@ type refusingChains struct{}
 
 func (refusingChains) AdoptChain(context.Context, []byte) error { return errChainRefused }
 
-// newUnjoinedRestore returns a device whose restore wrote a chain of its own, and the server that holds the chain of the account.
 func newUnjoinedRestore(t *testing.T, joinAfter int) (*joiningIdentity, *chainServer) {
 	t.Helper()
 	first := stacktest.NewDevice(t)

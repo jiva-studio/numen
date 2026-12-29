@@ -26,8 +26,6 @@ func readIdentity(ctx context.Context, identity Identity) (domain.Identity, erro
 	return identity.GetPublicIdentity(ctx)
 }
 
-// isJoinPending reports whether the join of a restored identity can still replace the presented chain by one the server takes:
-// until the join, the chain of a restore shares no entry with the chain of its account.
 func isJoinPending(presented, head []byte) bool {
 	mine, err := identitylib.ParseChain(presented)
 	if err != nil {
