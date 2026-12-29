@@ -14,7 +14,8 @@
  * dictation and keeps the text as a draft; while the final words of a dictation
  * arrive neither closes it.
  * Clear, under a long text, empties it. A pinned field stays open. The `lead`
- * slot is a button at the start of the field, beside Clear under a long text.
+ * slot is a button at the start of the field, beside Clear under a long text; without it a field of one line has Back
+ * there, which closes it, and a long text has the grip instead.
  */
 import { ArrowUp, MessageCircle, Mic, Square } from '@lucide/vue'
 import { computed, useTemplateRef } from 'vue'
@@ -29,6 +30,7 @@ import ClearButton from './ClearButton.vue'
 import ClearedText from './ClearedText.vue'
 import DictateMoreButton from './DictateMoreButton.vue'
 import DictationWaves from './DictationWaves.vue'
+import FieldBack from './FieldBack.vue'
 import FieldCard from './FieldCard.vue'
 import type { DictationStatus, MessageFieldWords } from './MessageField.types'
 import MessageText from './MessageText.vue'
@@ -87,9 +89,9 @@ const { cleared, keepText, dropText } = useClearedText(
   () => card.value?.getBox() ?? null,
   () => messageText.value?.getLook(),
 )
-const isOverRow = computed(() => isWide.value && !props.dictation?.error)
 const canClear = computed(() => state.value.isOpen && isWide.value && !hasWaves.value)
 const canClose = computed(() => state.value.isOpen && !props.isPinned && !isFinishing.value)
+const hasBack = computed(() => !props.isPinned && !isWide.value)
 const hasMicrophone = computed(() => state.value.isOpen && state.value.hasText && !hasWaves.value)
 
 const drag = useCloseDrag({
@@ -117,6 +119,10 @@ function onClear(event: MouseEvent): void {
 function onKeyDown(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || !canClose.value) return
   event.preventDefault()
+  onClose()
+}
+
+function onClose(): void {
   message.close()
   agent.value?.focus()
 }
@@ -144,14 +150,23 @@ function isOnGrip({ target }: PointerEvent): boolean {
       :is-open="state.isOpen"
       :layout="{
         isWide,
-        isOverRow,
+        isOverRow: isWide,
         hasTwoButtons: hasMicrophone,
-        isLed: Boolean($slots.lead),
+        isLed: Boolean($slots.lead) || hasBack,
         isCleared: Boolean(cleared),
       }"
       @pointerdown="onDragStart"
     >
       <div v-if="$slots.lead" class="message-field__lead"><slot name="lead" /></div>
+      <Transition name="message-field-waves">
+        <FieldBack
+          v-if="hasBack && state.isOpen"
+          class="message-field__lead"
+          :label="words.closeLabel"
+          :disabled="!canClose"
+          @click="onClose"
+        />
+      </Transition>
       <span v-if="isWide && !isPinned" class="message-field__grip" />
       <ClearedText v-if="cleared" :cleared="cleared" @shrunk="dropText" />
       <MessageText
@@ -161,14 +176,11 @@ function isOnGrip({ target }: PointerEvent): boolean {
         :placeholder="hasWaves ? '' : words.placeholder"
         :is-open="state.isOpen"
         :is-wide="isWide"
-        :is-over-row="isOverRow"
+        :is-over-row="isWide"
         :is-readonly="hasWaves"
         :is-finishing="isFinishing"
         :recognition="dictation?.recognition"
       />
-      <p v-if="dictation?.error" class="message-field__feedback" role="alert">
-        {{ dictation.error }}
-      </p>
       <Transition name="message-field-waves">
         <DictationWaves
           v-if="hasWaves"
@@ -206,10 +218,29 @@ function isOnGrip({ target }: PointerEvent): boolean {
       @click="agentPress.onClick"
       @contextmenu.prevent
     >
-      <MessageCircle v-if="icon === 'chat'" :size="24" fill="currentColor" aria-hidden="true" />
-      <Mic v-else-if="icon === 'microphone'" :size="24" aria-hidden="true" />
-      <Square v-else-if="icon === 'stop'" :size="20" fill="currentColor" aria-hidden="true" />
-      <ArrowUp v-else :size="24" aria-hidden="true" />
+      <Transition name="message-field-icon">
+        <MessageCircle
+          v-if="icon === 'chat'"
+          class="message-field__icon"
+          :size="24"
+          fill="currentColor"
+          aria-hidden="true"
+        />
+        <Mic
+          v-else-if="icon === 'microphone'"
+          class="message-field__icon"
+          :size="24"
+          aria-hidden="true"
+        />
+        <Square
+          v-else-if="icon === 'stop'"
+          class="message-field__icon"
+          :size="20"
+          fill="currentColor"
+          aria-hidden="true"
+        />
+        <ArrowUp v-else class="message-field__icon" :size="24" aria-hidden="true" />
+      </Transition>
     </FloatingButton>
   </div>
 </template>
@@ -236,13 +267,13 @@ function isOnGrip({ target }: PointerEvent): boolean {
 .message-field__lead {
   z-index: 1;
   position: absolute;
-  inset-inline-start: 0.375rem;
+  inset-inline-start: 0.125rem;
   inset-block-end: 0.375rem;
 }
 
 .message-field__box--led .message-field__waves,
 .message-field__box--led .message-field__clear {
-  inset-inline-start: 3.125rem;
+  inset-inline-start: 2.625rem;
 }
 
 /* The grip takes a finger over a larger area than its mark. */
@@ -268,7 +299,7 @@ function isOnGrip({ target }: PointerEvent): boolean {
 .message-field__more {
   --shown: max(0, 1 - 2 * var(--closing));
   filter: opacity(calc(var(--shown) * var(--shown)));
-  transition: --closing var(--numen-motion-float) var(--numen-easing);
+  transition: --closing var(--numen-motion-page) var(--numen-easing);
 }
 
 .message-field-waves-leave-active {
@@ -291,12 +322,6 @@ function isOnGrip({ target }: PointerEvent): boolean {
   opacity: 0;
 }
 
-.message-field__feedback {
-  margin: 0.25rem 0 0;
-  color: var(--numen-hushed);
-  font-size: var(--numen-phone-text);
-}
-
 .message-field__label {
   position: absolute;
   inline-size: 0.0625rem;
@@ -317,9 +342,27 @@ function isOnGrip({ target }: PointerEvent): boolean {
   -webkit-touch-callout: none;
   transform: scale(calc(0.714 + 0.286 * var(--closing)));
   transition:
-    --closing var(--numen-motion-float) var(--numen-easing),
+    --closing var(--numen-motion-page) var(--numen-easing),
     background-color var(--numen-motion) ease,
     color var(--numen-motion) ease;
+}
+
+/* One icon fades into the next in the same place. */
+.message-field__icon {
+  grid-area: 1 / 1;
+}
+
+.message-field-icon-enter-active,
+.message-field-icon-leave-active {
+  transition:
+    opacity var(--numen-motion) ease,
+    transform var(--numen-motion) var(--numen-easing);
+}
+
+.message-field-icon-enter-from,
+.message-field-icon-leave-to {
+  opacity: 0;
+  transform: scale(0.6);
 }
 
 /* The surface of the card is the ground of the button at rest. */
@@ -338,7 +381,8 @@ function isOnGrip({ target }: PointerEvent): boolean {
 
 @media (prefers-reduced-motion: reduce) {
   .message-field__more,
-  .message-field__agent {
+  .message-field__agent,
+  .message-field__icon {
     transition: none;
   }
 }

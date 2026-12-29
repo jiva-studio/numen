@@ -8,6 +8,7 @@ import './styles.css'
 
 export { FloatingButton, type FloatingTone } from './shared/ui/floating-button'
 export { InitialAvatar, type AvatarSize, type Hue } from './shared/ui/initial-avatar'
+export { ActionRow } from './shared/ui/action-row'
 export { ListRow, type RowKind } from './shared/ui/list-row'
 export { ScrollPane } from './shared/ui/scroll-pane'
 export { SettingsGroup } from './shared/ui/settings-group'
@@ -47,8 +48,9 @@ export { browserKeyboard, type Keyboard } from './shared/api/keyboard'
 
 export {
   FloatingBar,
+  FieldBack,
   MessageField,
-  SearchField,
+  BarInput,
   ViewCapsule,
   type BarAvatar,
   type BarView,

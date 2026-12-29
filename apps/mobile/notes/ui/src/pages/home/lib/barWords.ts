@@ -1,13 +1,16 @@
 import type { FloatingBarWords } from '@numen/mobile-ui'
 import { t } from '@/shared/lib/t'
 
-/** The search and its placeholder name the vault; on a chat the message field continues it. */
-export function getBarWords(vault: string, isChat: boolean): FloatingBarWords {
-  const search = t('home.search', { vault })
+/**
+ * The field and its placeholder name the vault to search, or ask for the title while a new note is named; on a chat the
+ * message field continues it.
+ */
+export function getBarWords(vault: string, isChat: boolean, isNaming = false): FloatingBarWords {
+  const search = isNaming ? t('home.noteTitle') : t('home.search', { vault })
   return {
     views: t('home.views'),
     search,
-    closeSearch: t('home.closeSearch'),
+    closeSearch: isNaming ? t('common.back') : t('home.closeSearch'),
     searchPlaceholder: search,
     message: {
       fieldLabel: t('home.message.field'),
@@ -18,6 +21,7 @@ export function getBarWords(vault: string, isChat: boolean): FloatingBarWords {
       talkLabel: t('home.message.startDictation'),
       stopLabel: t('home.message.stopDictation'),
       clearLabel: t('home.message.clear'),
+      closeLabel: t('common.back'),
     },
   }
 }

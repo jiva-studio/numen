@@ -58,10 +58,8 @@ describe('the results of a search', () => {
 
   it('offer to make a note named after the query under the files found', async () => {
     const results = mount(SearchResults, { props: { ...PROPS, query: 'pea', newTitle: 'pea' } })
-    expect(results.findAll('.list-row__title').map((row) => row.text())).toEqual([
-      'Peas',
-      'Create note “pea”',
-    ])
+    expect(results.findAll('.list-row__title').map((row) => row.text())).toEqual(['Peas'])
+    expect(results.get('[data-testid="create-note"]').text()).toBe('Create note “pea”')
     expect(results.findAll('.list-row__kind')).toHaveLength(1)
 
     await results.get('[data-testid="create-note"]').trigger('click')
@@ -89,10 +87,8 @@ describe('the results of a search', () => {
       ]),
     })
     expect(results.get('.list-row strong').text()).toBe('peas')
-    expect(results.findAll('.list-row__title').map((row) => row.text())).toEqual([
-      'Beans',
-      'Create note “pea”',
-    ])
+    expect(results.findAll('.list-row__title').map((row) => row.text())).toEqual(['Beans'])
+    expect(results.get('[data-testid="create-note"]').text()).toBe('Create note “pea”')
   })
 
   it('keeps the card and its excerpts between queries and reconciles ready rows', async () => {

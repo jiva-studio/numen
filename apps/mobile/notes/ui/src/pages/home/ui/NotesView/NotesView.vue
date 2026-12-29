@@ -12,7 +12,7 @@ import { EmptyState } from '@numen/mobile-ui'
 import type { SearchScope, VaultFile } from '@/entities/file'
 import type { ChatTarget } from '@/features/agent-chat'
 import SearchGroups from '../SearchResults/SearchGroups.vue'
-import { NewNoteRow } from '@/features/note-create'
+import { NewNoteButton } from '@/features/note-create'
 import { t } from '@/shared/lib/t'
 import { findRecent, getItemMeta } from '../../lib/home'
 import { useSearchRows } from '../../model/useSearchRows'
@@ -154,13 +154,13 @@ function getMeta(file: VaultFile): string {
           @drop="onDrop"
         />
       </TransitionGroup>
-      <div
+      <NewNoteButton
         v-if="showCreate"
-        class="search-create-footer"
-        :class="{ 'search-create-footer--separated': found.length }"
-      >
-        <NewNoteRow class="search-create" :title="newTitle" @create="onCreate" />
-      </div>
+        class="search-create"
+        :class="{ 'search-create--separated': found.length }"
+        :title="newTitle"
+        @create="onCreate"
+      />
     </section>
   </SearchGroups>
 </template>

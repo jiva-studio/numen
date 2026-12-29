@@ -58,6 +58,10 @@ export function useNoteCreate(deps: NoteCreateDeps) {
   return {
     title,
     isChoosing: computed(() => choosing.value !== null),
+    /** The title of the note the new one is to be linked to, empty while no role is being chosen. */
+    linkedTitle: computed(
+      () => deps.files().find((file) => file.path === choosing.value?.from)?.title ?? '',
+    ),
     create: (): void => run(title.value, null, false),
     start: (): void => {
       const from = deps.focus()

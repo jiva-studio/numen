@@ -2,69 +2,40 @@
   overflow: clip;
 }
 
-.search-create-footer {
-  position: relative;
-  margin-inline: 0.1rem;
-  padding-block-start: 0.0625rem;
-  border-radius: var(--numen-radius-sheet-row);
-  overflow: clip;
+.search-create--separated {
+  margin-block-start: var(--numen-sheet-inset);
 }
 
-.search-create-footer--separated {
-  border-start-start-radius: 0;
-  border-start-end-radius: 0;
-}
-
-.search-create-footer--separated::before {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline: 0;
-  border-block-start: 1px solid var(--numen-rule);
-  pointer-events: none;
-  content: '';
-}
-
-.search-create {
-  min-block-size: calc(2.65rem - 0.0625rem);
-  padding: 0.5rem 0.35rem;
-  border-radius: 0;
-  color: var(--numen-phone-search-action-ink);
-  font-size: 0.92rem;
-  font-weight: var(--numen-weight-semibold);
-  line-height: var(--numen-line-height-phone-search-action);
-  white-space: nowrap;
-}
-
+/* What comes makes its room and then appears in it; what goes fades and then gives its room back. Every row stays in
+   the flow, so none passes over another and the card follows their height. */
 @media (prefers-reduced-motion: no-preference) {
-  .search-row-enter-active.search-match {
+  .search-create {
+    transition: margin-block-start var(--numen-motion) var(--numen-easing);
+  }
+
+  .search-row-enter-active.search-match,
+  .search-row-leave-active.search-match {
+    min-block-size: 0;
+    block-size: 3.45rem;
+    overflow: clip;
     transition:
-      opacity 160ms ease-out,
-      transform 160ms ease-out;
+      opacity var(--numen-motion-hover) ease,
+      block-size var(--numen-motion) var(--numen-easing),
+      padding-block var(--numen-motion) var(--numen-easing);
   }
 
-  .search-row-enter-from.search-match {
-    opacity: 0;
-    transform: translateY(0.25rem);
-  }
-
-  .search-row-move {
-    transition: transform 160ms ease-out;
+  .search-row-enter-active.search-match {
+    transition-delay: var(--numen-motion-hover), 0ms, 0ms;
   }
 
   .search-row-leave-active.search-match {
-    min-block-size: 0;
-    max-block-size: 3.45rem;
-    overflow: clip;
     pointer-events: none;
-    transition:
-      opacity 140ms ease-out,
-      max-block-size 140ms ease-out,
-      padding-block 140ms ease-out;
   }
 
+  .search-row-enter-from.search-match,
   .search-row-leave-to.search-match {
-    opacity: 0;
-    max-block-size: 0;
+    block-size: 0;
     padding-block: 0;
+    opacity: 0;
   }
 }

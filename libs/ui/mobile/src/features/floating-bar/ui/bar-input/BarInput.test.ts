@@ -1,11 +1,11 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
-import SearchField from './SearchField.vue'
+import BarInput from './BarInput.vue'
 
 const LABELS = { label: 'Search', closeLabel: 'Close search', placeholder: 'Search the garden' }
 
 const mountSearch = (open = false, modelValue = '') =>
-  mount(SearchField, { props: { ...LABELS, open, modelValue }, attachTo: document.body })
+  mount(BarInput, { props: { ...LABELS, open, modelValue }, attachTo: document.body })
 
 afterEach(() => {
   document.body.innerHTML = ''

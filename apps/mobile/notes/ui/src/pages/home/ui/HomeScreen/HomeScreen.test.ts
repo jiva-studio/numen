@@ -117,7 +117,7 @@ async function tap(home: Home, selector: string): Promise<void> {
 
 async function search(home: Home, query: string): Promise<void> {
   await tap(home, 'button[aria-label="Search Notebook"]')
-  await home.get('.search-field__input').setValue(query)
+  await home.get('.bar-input__input').setValue(query)
   await flushPromises()
 }
 
@@ -324,7 +324,7 @@ describe('the home screen', () => {
 
     expect(phone.getEntries().find((entry) => entry.path === 'Seed trays.md')).toBeDefined()
     expect(readRecent(home)).toStrictEqual(['Seed trays.md'])
-    expect(home.get<HTMLInputElement>('.search-field__input').element.value).toBe('')
+    expect(home.get<HTMLInputElement>('.bar-input__input').element.value).toBe('')
     expect(isCurrent(home, 'Views')).toBe(true)
     expect(home.emitted('focus')).toEqual([['Home.md']])
   })
@@ -344,7 +344,7 @@ describe('the home screen', () => {
 
     await tap(home, '[data-testid="notes-empty"] button')
     expect(home.get('button[aria-label="Close search"]').attributes('aria-expanded')).toBe('true')
-    await home.get('.search-field__input').setValue('First steps')
+    await home.get('.bar-input__input').setValue('First steps')
     await flushPromises()
     await tap(home, '[data-testid="note-list"] [data-testid="create-note"]')
 
@@ -395,8 +395,8 @@ describe('the home screen', () => {
       '1-1 with Anna',
       '2027-01-14',
       'The Design of Everyday Things',
-      'Create note “anna”',
     ])
+    expect(home.get('.home-foot [data-testid="create-note"]').text()).toBe('Create note “anna”')
     expect(home.get('.home-foot .search-results').text()).toContain('Anna was right')
 
     await tap(home, 'button[aria-label="Notes"]')
@@ -419,7 +419,7 @@ describe('the home screen', () => {
       home.get('[data-testid="file-row"][data-path="Journal/2027-01-14.md"]').text(),
     ).toContain('Anna was right')
 
-    await home.get('.search-field__input').setValue('offline badge')
+    await home.get('.bar-input__input').setValue('offline badge')
     await flushPromises()
     expect(listPaths('[data-testid="note-list"] [data-testid="file-row"]')).toStrictEqual([
       'Projects/Launch checklist.md',
@@ -813,7 +813,9 @@ describe('the row "Back up your identity" at the head of the vault list', () => 
   })
 
   it('is shown for a subscription without a synced vault', async () => {
-    const { home } = await mountWithIdentity(createStoryPhone({ health: [], subscription: 'grace' }))
+    const { home } = await mountWithIdentity(
+      createStoryPhone({ health: [], subscription: 'grace' }),
+    )
 
     expect(findRow(await openVaults(home))).toBeDefined()
   })
@@ -876,8 +878,7 @@ function createAgentOfTheCore(
         for (const change of changes) {
           yield frame({ case: 'toolCall', value: change })
           const writes =
-            change.writes ??
-            change.locations.map(({ path }) => ({ kind: 'write' as const, path }))
+            change.writes ?? change.locations.map(({ path }) => ({ kind: 'write' as const, path }))
           const run = task.toolContext['app/run'] ?? ''
           written.unshift(...createHistoryChanges(run, writes, written.length + 1))
           yield frame({

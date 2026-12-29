@@ -1,5 +1,10 @@
 export { FloatingBar, type FloatingBarWords } from './ui/floating-bar'
 export { ViewCapsule } from './ui/view-capsule'
-export { SearchField } from './ui/search-field'
-export { MessageField, type MessageFieldWords, type DictationStatus } from './ui/message-field'
+export { BarInput } from './ui/bar-input'
+export {
+  FieldBack,
+  MessageField,
+  type MessageFieldWords,
+  type DictationStatus,
+} from './ui/message-field'
 export type { BarAvatar, BarView } from './types'

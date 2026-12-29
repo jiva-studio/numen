@@ -49,7 +49,7 @@ const box = useTemplateRef<HTMLElement>('box')
   position: absolute;
   inset-inline: 0;
   inset-block-end: 0;
-  transition: margin-inline-start var(--numen-motion-float) var(--numen-easing);
+  transition: margin-inline-start var(--numen-motion-page) var(--numen-easing);
 }
 
 .message-field__surface {
@@ -68,15 +68,15 @@ const box = useTemplateRef<HTMLElement>('box')
   -webkit-backdrop-filter: blur(var(--numen-panel-blur)) saturate(180%);
   backdrop-filter: blur(var(--numen-panel-blur)) saturate(180%);
   transition:
-    --closing var(--numen-motion-float) var(--numen-easing),
-    backdrop-filter 0s var(--numen-motion-float);
+    --closing var(--numen-motion-page) var(--numen-easing),
+    backdrop-filter 0s var(--numen-motion-page);
 }
 
 /* An opaque surface shows no blur, so none is drawn while its size changes. */
 .message-field--open .message-field__surface {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  transition: --closing var(--numen-motion-float) var(--numen-easing);
+  transition: --closing var(--numen-motion-page) var(--numen-easing);
 }
 
 .message-field__box {
@@ -88,7 +88,7 @@ const box = useTemplateRef<HTMLElement>('box')
   align-content: end;
   box-sizing: border-box;
   min-block-size: var(--numen-float-size);
-  padding: 0.9375rem 3.625rem 0.9375rem 1.25rem;
+  padding: 0.875rem 3.625rem 1rem 1.25rem;
   border: 1px solid transparent;
   border-radius: 1.75rem;
   --shown: max(0, 1 - 2 * var(--closing));
@@ -98,7 +98,7 @@ const box = useTemplateRef<HTMLElement>('box')
     0.0625rem 0.0625rem calc(var(--distance) + 0.0625rem) calc(var(--distance) + 0.0625rem) round
       1.6875rem
   );
-  transition: --closing var(--numen-motion-float) var(--numen-easing);
+  transition: --closing var(--numen-motion-page) var(--numen-easing);
 }
 
 /* An open field takes the height of its text. */
@@ -130,7 +130,7 @@ const box = useTemplateRef<HTMLElement>('box')
 }
 
 .message-field .message-field__box--led:not(.message-field__box--wide) {
-  padding-inline-start: 3.25rem;
+  padding-inline-start: 2.5rem;
 }
 
 .message-field .message-field__box--two-buttons:not(.message-field__box--wide) {

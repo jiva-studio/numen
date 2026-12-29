@@ -29,10 +29,15 @@ interface FootTextSearch {
   readonly isPending: boolean
 }
 
-/** The note a search on the plex offers to make: its title, empty when none, and whether its role is being chosen. */
+/**
+ * The note a search on the plex offers to make: its title, empty when none, whether its role to the note
+ * called `linkedTitle` is being chosen, and whether the field was opened by Create note, to ask for the title.
+ */
 interface FootNewNote {
   readonly title: string
   readonly isChoosing: boolean
+  readonly linkedTitle: string
+  readonly isNaming: boolean
 }
 
 /** What the foot of the home screen is drawn from. */

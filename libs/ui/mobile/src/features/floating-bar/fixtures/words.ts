@@ -15,5 +15,6 @@ export const BAR_WORDS: FloatingBarWords = {
     talkLabel: 'Start dictation',
     stopLabel: 'Stop dictation',
     clearLabel: 'Clear',
+    closeLabel: 'Back',
   },
 }

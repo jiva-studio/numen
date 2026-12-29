@@ -14,7 +14,7 @@ import { browserKeyboard } from '@/shared/api/keyboard'
 import { getBarPlaces, getSearchRest } from '../../lib/layout'
 import { useKeyboardInset } from '../../model/useKeyboardInset'
 import { MessageField } from '../message-field'
-import { SearchField } from '../search-field'
+import { BarInput } from '../bar-input'
 import { ViewCapsule } from '../view-capsule'
 import type { FloatingBarProps } from './FloatingBar.types'
 
@@ -83,7 +83,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         @open="onOpenAvatar"
       />
     </div>
-    <SearchField
+    <BarInput
       v-model="query"
       v-model:open="isSearching"
       class="floating-bar__part floating-bar__search"
@@ -119,7 +119,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
   box-sizing: border-box;
   flex: none;
   min-block-size: var(--numen-float-size);
-  margin-inline: 1rem;
+  margin-inline: 0.75rem;
   margin-block-end: calc(var(--numen-float-bottom) + var(--keyboard));
   transition: margin-block-end var(--numen-motion) var(--numen-easing);
 }
@@ -168,12 +168,6 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
 
 .floating-bar__message.floating-bar--aside {
   transform: translateX(5.625rem);
-}
-
-@media (max-width: 23.75rem) {
-  .floating-bar {
-    margin-inline: 0.75rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

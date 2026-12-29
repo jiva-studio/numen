@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue'
-import { MessagesSquare, Plus, SlidersHorizontal } from '@lucide/vue'
+import { Plus, SlidersHorizontal } from '@lucide/vue'
 import { EmptyState, ListRow, TextField } from '@numen/mobile-ui'
 import { t } from '@/shared/lib/t'
 import type { ChatListRow } from '../../lib/chatList'
@@ -8,6 +8,7 @@ import type { ChatTarget } from '../../lib/replyLinks'
 import type { useChatArchive } from '../../model/useChatArchive'
 import { useChatListLoading } from '../../model/useChatListLoading'
 import { useChatSearch } from '../../model/useChatSearch'
+import NoChats from './NoChats.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -114,16 +115,11 @@ function onMenu(row: ChatListRow): void {
         <span class="chats-view__name">{{ chat.title }}</span>
         <span class="chats-view__when">{{ chat.when }}</span>
       </button>
-      <EmptyState
-        class="chats-view__note"
+      <NoChats
         v-if="!term && archive.catalogue.page.value && !chats.length && !failure"
-        :title="t('chat.noChats')"
-        :hint="t('chat.noChatsHint')"
-        :action-label="t('chat.newChat')"
-        @act="emit('new-chat')"
-      >
-        <template #icon><MessagesSquare /></template>
-      </EmptyState>
+        class="chats-view__note"
+        @new-chat="emit('new-chat')"
+      />
     </div>
   </div>
 </template>

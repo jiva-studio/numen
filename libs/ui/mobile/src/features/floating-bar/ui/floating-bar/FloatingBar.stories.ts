@@ -149,11 +149,6 @@ export const FinishingADictation: Story = {
   },
 }
 
-/** The dictation could not start. */
-export const ADictationThatFailed: Story = {
-  args: { isComposing: true, voice: { ...SILENT, error: 'Could not use the microphone.' } },
-}
-
 /** Opening the search moves the capsule aside; closing it brings the capsule back. */
 export const SearchMovesTheCapsuleAside: Story = {
   tags: ['behavior'],

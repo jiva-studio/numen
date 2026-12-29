@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { LONG } from '@/shared/fixtures/prose'
-import SearchField from './SearchField.vue'
+import BarInput from './BarInput.vue'
 
 interface Knobs {
   isOpen: boolean
@@ -13,14 +13,14 @@ interface Knobs {
 
 const meta: Meta<Knobs> = {
   title: 'Components/Phone/Bar/Search field',
-  component: SearchField,
+  component: BarInput,
   args: { isOpen: false, query: '' },
   render: (args) => ({
-    components: { SearchField },
+    components: { BarInput },
     setup: () => ({ args, isOpen: ref(args.isOpen), query: ref(args.query) }),
     template: `
       <div style="padding: 2rem 1rem; background: linear-gradient(var(--numen-surface), var(--numen-edge))">
-        <SearchField v-model="query" v-model:open="isOpen" label="Search" close-label="Close search"
+        <BarInput v-model="query" v-model:open="isOpen" label="Search" close-label="Close search"
           placeholder="Search the garden" rest-inset="calc(100% - var(--numen-float-size))"
           @update:model-value="args.onQuery?.($event)" />
       </div>
@@ -32,7 +32,7 @@ export default meta
 type Story = StoryObj<Knobs>
 
 /** Closed: the button alone. */
-export const ASearchField: Story = {}
+export const ABarInput: Story = {}
 
 /** Open and empty. */
 export const Open: Story = { args: { isOpen: true } }

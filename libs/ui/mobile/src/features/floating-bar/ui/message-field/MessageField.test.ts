@@ -210,17 +210,34 @@ describe('a dictation', () => {
       createMessageField(props)
         .field.findAll('button')
         .map((button) => button.attributes('aria-label'))
-    expect(getLabels({ open: true })).toEqual(['Start dictation'])
+    expect(getLabels({ open: true })).toEqual(['Back', 'Start dictation'])
     expect(getLabels({ open: false, modelValue: 'peas' })).toEqual(['Ask'])
   })
 
-  it('shows why it ended and can be started again', async () => {
+  it('can be started again after it ended with an error', async () => {
     const { field, getButton, onRecord } = createMessageField({ open: true, dictation: RECORDING })
     await field.setProps({ dictation: { ...IDLE, error: 'Could not use the microphone.' } })
-    expect(field.get('[role="alert"]').text()).toBe('Could not use the microphone.')
     expect(field.findComponent(DictationWaves).exists()).toBe(false)
     await getButton('Start dictation').trigger('click')
     expect(onRecord.mock.calls).toEqual([['start']])
+  })
+})
+
+describe('Back in the field', () => {
+  it('closes a field of one line, keeps the draft and gives the focus to the agent button', async () => {
+    const { field, agent, getButton, hasButton } = createMessageField({
+      open: true,
+      modelValue: 'peas',
+    })
+    await getButton('Back').trigger('click')
+    expect(field.props('open')).toBe(false)
+    expect(field.props('modelValue')).toBe('peas')
+    expect(document.activeElement).toBe(agent().element)
+    expect(hasButton('Back')).toBe(false)
+  })
+
+  it('is not offered in a pinned field', () => {
+    expect(createMessageField({ isPinned: true }).hasButton('Back')).toBe(false)
   })
 })
 

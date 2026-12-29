@@ -528,7 +528,7 @@ describe('App and Numen Sync', () => {
     expect(app.find('[data-testid="settings-screen"]').exists()).toBe(false)
 
     await getButton(app, 'Search numen').trigger('click')
-    await app.get('.search-field__input').setValue('wetland wildlife')
+    await app.get('.bar-input__input').setValue('wetland wildlife')
     await vi.waitFor(() => {
       expect(app.get('.search-results').text()).toContain('The heron stands by the reeds.')
     })

@@ -60,7 +60,9 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const { viewport } = useWholeViewport(useTemplateRef<HTMLElement>('foot'))
 const isComposing = ref(false)
-const words = computed(() => getBarWords(props.vault.name, props.page.kind === 'chat'))
+const words = computed(() =>
+  getBarWords(props.vault.name, props.page.kind === 'chat', props.newNote.isNaming),
+)
 const avatar = computed(() => ({
   ...getVaultAvatar(props.vault.id, props.vault.name),
   label: t('home.switchVault', { vault: props.vault.name }),
@@ -129,6 +131,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         v-if="isPlexSearch && newNote.isChoosing"
         key="roles"
         :title="newNote.title"
+        :linked-title="newNote.linkedTitle"
         @choose="onChooseRole"
       />
       <SearchResults

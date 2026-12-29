@@ -56,7 +56,12 @@ const switcher = useVaultSwitch(
 const { listing } = switcher
 const { usage: used } = useUsage(props.usage, isOpen)
 const sections = computed(() =>
-  getVaultSections(listing.vaults.value, listing.synced.value.away, props.openId, t('vaults.title')),
+  getVaultSections(
+    listing.vaults.value,
+    listing.synced.value.away,
+    props.openId,
+    t('vaults.title'),
+  ),
 )
 
 const choices = computed(() => sections.value.flatMap((section) => section.choices))

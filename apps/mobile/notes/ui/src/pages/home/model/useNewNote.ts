@@ -1,4 +1,4 @@
-import { computed, type Ref } from 'vue'
+import { computed, ref, watch, type Ref } from 'vue'
 import type { VaultFile } from '@/entities/file'
 import type { NoteApi, NoteRole } from '@/entities/note'
 import { useNoteCreate } from '@/features/note-create'
@@ -32,15 +32,25 @@ export function useNewNote(deps: NewNoteDeps) {
     },
     onFailure: deps.onFailure,
   })
+  const isNaming = ref(false)
+  watch(deps.search.isSearching, (isOpen) => {
+    if (!isOpen) isNaming.value = false
+  })
   const closeSearch = (): void => {
     deps.search.isSearching.value = false
   }
 
   return {
     title: creating.title,
-    shown: computed(() => ({ title: creating.title.value, isChoosing: creating.isChoosing.value })),
+    shown: computed(() => ({
+      title: creating.title.value,
+      isChoosing: creating.isChoosing.value,
+      linkedTitle: creating.linkedTitle.value,
+      isNaming: isNaming.value,
+    })),
     /** Asks for the title of a new note in the search, where Create then makes it. */
     ask: (): void => {
+      isNaming.value = true
       deps.search.isSearching.value = true
     },
     /** Makes the note from the notes, on its own. */

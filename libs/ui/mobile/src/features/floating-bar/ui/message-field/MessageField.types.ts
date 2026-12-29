@@ -17,6 +17,7 @@ export interface MessageFieldWords {
   readonly talkLabel: string
   readonly stopLabel: string
   readonly clearLabel: string
+  readonly closeLabel: string
 }
 
 /** What the card of a message field makes room for. */
