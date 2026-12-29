@@ -28,10 +28,9 @@ export function useAccountPage(
   const { state } = apis
   const devices = useDevices(
     apis.identity,
-    { reloadIdentity: sync.steps.reload, onFailure },
+    { reloadIdentity: sync.steps.reload, onFailure, timer: apis.timer },
     state.devices.storage,
     state.devices,
-    apis.timer,
   )
   const link = useAccountLink(apis.identity.link, nav, { identity: sync.steps.reload, devices: devices.load })
   const cloudData = useCloudData(apis.cloudData, choice, state.isCloudDataDeleted, onFailure)

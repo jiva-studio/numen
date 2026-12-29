@@ -50,8 +50,8 @@ func (u *Choose) Execute(ctx context.Context) error {
 	return nil
 }
 
-// Cleared reports whether the choice of an account was cleared, as after the person deleted the account.
-type Cleared interface {
+// ClearedChoices reports whether the choice of an account was cleared, as after the person deleted the account.
+type ClearedChoices interface {
 	IsCleared(ctx context.Context, account string) (bool, error)
 }
 
@@ -61,7 +61,7 @@ type Cleared interface {
 type GetDeps struct {
 	Identity ports.Identity
 	Choice   ports.SyncChoice
-	Cleared  Cleared
+	Cleared  ClearedChoices
 	Host     ports.Host
 	Links    ports.Links
 	Keeper   ports.ProcessKeeper

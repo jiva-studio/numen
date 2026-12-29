@@ -46,13 +46,14 @@ export function useDevices(
   {
     reloadIdentity,
     onFailure = () => undefined,
+    timer,
   }: {
     readonly reloadIdentity: () => Promise<void>
     readonly onFailure?: (failure: ActionFailure) => void
+    readonly timer?: Timer
   },
   preferences: DevicePreferences,
   state: DevicesState = createDevicesState(),
-  timer?: Timer,
 ) {
   const devices = state.list.current
   const problem = ref('')

@@ -30,7 +30,7 @@ func TestGetChoice_CountsARestoreToAnExistingAccountAsTheChoiceUntilItIsCleared(
 
 	for name, one := range map[string]struct {
 		identity session.Identity
-		cleared  syncchoice.Cleared
+		cleared  syncchoice.ClearedChoices
 		want     bool
 		wantErr  error
 	}{

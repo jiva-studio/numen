@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-func TestIsAddedByRestore_HoldsOnlyForADeviceTheRecoveryKeyAddedToAnAccountWithDevices(t *testing.T) {
+func TestIsAddedByRestore_ReportsADeviceAddedByTheRecoveryKey(t *testing.T) {
 	t.Parallel()
 	m := newTeam(t)
 	restored, unknown := newDevice(t), newDevice(t)

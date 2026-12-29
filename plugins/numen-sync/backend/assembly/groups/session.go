@@ -28,7 +28,7 @@ type Session struct {
 	Jitter    ports.Jitter
 	Report    func(ctx context.Context, err error)
 	Choices   ports.SyncChoice
-	Cleared   syncchoice.Cleared
+	Cleared   syncchoice.ClearedChoices
 	Host      ports.Host
 	Links     ports.Links
 	Keeper    ports.ProcessKeeper
