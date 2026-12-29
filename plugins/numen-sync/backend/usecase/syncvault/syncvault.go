@@ -225,12 +225,20 @@ func (u *SyncVault) run(ctx context.Context, p *pass) error {
 	if err != nil {
 		return u.settle(ctx, p, err)
 	}
+	return finishSent(ctx, u, p, sent)
+}
+
+func finishSent(ctx context.Context, u *SyncVault, p *pass, sent ports.PushResult) error {
 	if sent.IsRetry || sent.IsSent {
 		if err := u.pull(ctx, p); err != nil {
 			return err
 		}
 	}
-	return u.writeStatus(ctx, p, u.deps.Clock.Now(), true)
+	if err := u.writeStatus(ctx, p, u.deps.Clock.Now(), true); err != nil || sent.InternalErr == nil {
+		return err
+	}
+	// The warnings of the report go first: it clears the one a refused file raises.
+	return u.settle(ctx, p, sent.InternalErr)
 }
 
 func sendChanges(ctx context.Context, pusher Pusher, vaultKey VaultKey, p *pass) (ports.PushResult, error) {

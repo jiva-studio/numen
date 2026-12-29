@@ -57,11 +57,7 @@ func (u *RecoverVault) Execute(ctx context.Context, id domain.VaultID) error {
 	for _, key := range keys[1:] {
 		vault.Later = append(vault.Later, transfer.EpochKey{Epoch: key.Epoch, Key: [32]byte(key.Key)})
 	}
-	records, err := u.deps.State.ReadRecords(ctx, id)
-	if err != nil {
-		return err
-	}
-	found, err := u.deps.Heads.Read(ctx, vault)
+	records, found, err := u.readSides(ctx, id, vault)
 	if err != nil {
 		return err
 	}
@@ -87,6 +83,36 @@ func (u *RecoverVault) Execute(ctx context.Context, id domain.VaultID) error {
 		fresh.RestoreEpochID, fresh.Recovery, fresh.ServerSeq, fresh.HighSeq = found.EpochID, nil, 0, 0
 		return nil
 	})
+}
+
+func (u *RecoverVault) readSides(
+	ctx context.Context, id domain.VaultID, vault transfer.Vault,
+) ([]transfer.FileRecord, domainrestore.ServerHeads, error) {
+	records, err := u.deps.State.ReadRecords(ctx, id)
+	if err != nil {
+		return nil, domainrestore.ServerHeads{}, err
+	}
+	if records, err = u.dropInternalRecords(ctx, id, records); err != nil {
+		return nil, domainrestore.ServerHeads{}, err
+	}
+	found, err := u.deps.Heads.Read(ctx, vault)
+	if err != nil {
+		return nil, domainrestore.ServerHeads{}, err
+	}
+	for fileID, head := range found.ByFile {
+		if transfer.IsInternal(head.Path) {
+			delete(found.ByFile, fileID)
+		}
+	}
+	return records, found, nil
+}
+
+func (u *RecoverVault) dropInternalRecords(ctx context.Context, id domain.VaultID, records []transfer.FileRecord) ([]transfer.FileRecord, error) {
+	notes := transfer.GetNoteRecords(records)
+	if len(notes) == len(records) {
+		return records, nil
+	}
+	return notes, u.deps.State.WriteRecords(ctx, id, notes)
 }
 
 func (u *RecoverVault) newRecovery(target ports.RecoveryTarget, link *vaultlink.Link) *recovery {

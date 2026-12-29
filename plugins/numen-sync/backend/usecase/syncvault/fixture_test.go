@@ -47,6 +47,7 @@ type passFixture struct {
 	warned     []error
 	epochs     *syncvaulttest.Epochs
 	transfers  *syncvaulttest.HostTransfers
+	internal   *syncvaulttest.Internal
 	vaultKey   *syncvaulttest.VaultKey
 	unrestored *syncvaulttest.UnrestoredStore
 }
@@ -55,7 +56,7 @@ func newPassFixture(t *testing.T) *passFixture {
 	t.Helper()
 	f := &passFixture{
 		sweep: &syncvaulttest.Sweep{}, pauses: &syncvaulttest.Pauses{}, pull: &syncvaulttest.Pull{Result: restore.PullResult{Verdict: restore.Same}},
-		scan: &syncvaulttest.Scan{}, detect: &syncvaulttest.Detect{}, commit: &syncvaulttest.Commit{},
+		scan: &syncvaulttest.Scan{}, detect: &syncvaulttest.Detect{}, internal: &syncvaulttest.Internal{}, commit: &syncvaulttest.Commit{},
 		recoverAcc: &syncvaulttest.AccountRecover{}, recoverVlt: &syncvaulttest.VaultRecover{}, shares: &syncvaulttest.SharesReader{}, rewrap: &syncvaulttest.Rewrap{}, rotate: &syncvaulttest.Rotate{},
 		state: &syncvaulttest.State{Link: vaultlink.Link{
 			RemoteVaultID: hex.EncodeToString(bytes.Repeat([]byte{0xab}, 16)), SealedKey: bytes.Repeat([]byte{0x11}, 32), ServerSeq: 10,
@@ -84,7 +85,7 @@ func (f *passFixture) newSyncVault() *SyncVault {
 		VaultKey: f.vaultKey,
 		Push: push.NewPush(push.Deps{
 			State: f.state, Crypto: &syncvaulttest.Crypto{}, Host: &syncvaulttest.Host{Files: files, Transfers: f.transfers}, Clock: f.clock,
-			Changes: changes.NewReadChanges(changes.Deps{State: f.state, Scan: f.scan, Detect: f.detect}),
+			Changes: changes.NewReadChanges(changes.Deps{State: f.state, Scan: f.scan, Detect: f.detect, Internal: f.internal}),
 			Guard:   &syncvaulttest.Guard{Verdict: transfer.Go}, Move: &syncvaulttest.Move{}, Remove: &syncvaulttest.Remove{}, Keys: keys,
 			Commit: push.NewLoggedCommitter(f.commit, func(_ string, err error) { f.warned = append(f.warned, err) }),
 		}),

@@ -124,11 +124,13 @@ func (u *Push) readChanges(ctx context.Context, p *pass, mode transfer.ScanMode)
 	if err != nil {
 		return found, err
 	}
-	found.Changes = p.holdBack(found.Failures, found.Changes, u.files.clock.Now())
+	held := p.holdBack(found.Failures, slices.Concat(found.Changes, found.Internal.Changes), u.files.clock.Now())
+	found.Changes, found.Internal.Changes = splitInternal(held)
 	return found, nil
 }
 
 func (u *Push) push(ctx context.Context, p *pass) (bool, error) {
+	p.failed = nil
 	found, err := u.readChanges(ctx, p, transfer.ScanMode{IsSettlingListed: p.isSettlingListed, IsUnreadableRefused: false})
 	if err != nil {
 		return false, err
@@ -138,14 +140,14 @@ func (u *Push) push(ctx context.Context, p *pass) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	removals, verdict, err := u.checkRemovals(ctx, p.id, scan.Removals, len(records))
+	removals, verdict, err := u.checkRemovals(ctx, p.id, scan.Removals, len(transfer.GetNoteRecords(records)))
 	if err != nil || verdict == transfer.Pause {
 		return false, err
 	}
 	if verdict == transfer.Keep {
 		return true, u.restore(ctx, p.id, records, removals)
 	}
-	p.isSent = hasWork(found.Changes, scan.Moves, removals)
+	p.isSent = hasWork(slices.Concat(found.Changes, found.Internal.Changes), scan.Moves, slices.Concat(removals, found.Internal.Removals))
 	isRetry := false
 	for _, step := range []func(context.Context, transfer.Vault, []transfer.FileRecord) ([]transfer.FileRecord, bool, error){
 		func(ctx context.Context, v transfer.Vault, r []transfer.FileRecord) ([]transfer.FileRecord, bool, error) {
@@ -164,7 +166,37 @@ func (u *Push) push(ctx context.Context, p *pass) (bool, error) {
 		}
 		isRetry = isRetry || retry
 	}
+	records, isInternalRetry, err := u.sendInternal(ctx, p, vault, records, found.Internal)
+	if err != nil {
+		return false, err
+	}
+	isRetry = isRetry || isInternalRetry
 	return isRetry, errors.Join(u.state.WriteRecords(ctx, p.id, records), u.writeFailures(ctx, p))
+}
+
+func (u *Push) sendInternal(
+	ctx context.Context, p *pass, vault transfer.Vault, records []transfer.FileRecord, internal transfer.InternalChanges,
+) ([]transfer.FileRecord, bool, error) {
+	sent, isRemovalRetry, err := u.sendRemovals(ctx, p, vault, records, internal.Removals)
+	isRetry := false
+	if err == nil {
+		sent, isRetry, err = u.files.send(ctx, p, vault, sent, internal.Changes)
+	}
+	if err != nil {
+		p.failed = append(p.failed, err)
+	}
+	return sent, isRemovalRetry || isRetry, ctx.Err()
+}
+
+func splitInternal(changes []transfer.Change) (notes, internal []transfer.Change) {
+	for _, change := range changes {
+		if transfer.IsInternal(change.Path) {
+			internal = append(internal, change)
+			continue
+		}
+		notes = append(notes, change)
+	}
+	return notes, internal
 }
 
 func hasWork(changes []transfer.Change, moves []transfer.Move, removals []transfer.FileRecord) bool {
@@ -236,7 +268,7 @@ func (u *Push) sendRemovals(ctx context.Context, p *pass, vault transfer.Vault, 
 func (u *Push) keepRemoved(ctx context.Context, id domain.VaultID, outcomes []ports.CommitOutcome) error {
 	var removed []vaultlink.RemovedFile
 	for _, outcome := range outcomes {
-		if outcome.Status == transfer.Committed {
+		if outcome.Status == transfer.Committed && !transfer.IsInternal(outcome.Path) {
 			removed = append(removed, vaultlink.CreateRemovedFile(outcome.FileID, outcome.Path, outcome.RevID, outcome.Record.Version+1, u.files.clock.Now()))
 		}
 	}

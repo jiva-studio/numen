@@ -82,3 +82,8 @@ func (n indexedNotes) EnsureIndexed(ctx context.Context) (host.IndexState, error
 func (n indexedNotes) RemoveNotes(ctx context.Context, paths []string) ([]host.NoteRemoval, error) {
 	return n.notes.RemoveNotes(ctx, paths)
 }
+
+// ListVaultData returns the declared entries of the vault, with the files of each.
+func (v *Vaults) ListVaultData(ctx context.Context, id domain.VaultID) ([]host.VaultData, error) {
+	return v.client.Files.With(id).ListVaultData(ctx)
+}

@@ -303,3 +303,11 @@ func TestCompareHeads_StatCases(t *testing.T) {
 		}
 	})
 }
+
+func TestPreviewConnect_WithFilesInTheServiceFolder(t *testing.T) {
+	got := previewChanges(t, nil, nil, []ports.Head{{Path: ".numen/demo/atlas.db", Hash: "h-atlas"}})
+
+	if len(got.RemoteOnly)+len(got.Same)+len(got.LocalOnly)+len(got.Differ) != 0 {
+		t.Errorf("preview = %+v, want no note", got)
+	}
+}

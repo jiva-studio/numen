@@ -217,8 +217,8 @@ func TestSendBatch_StopsAtTheFirstFileItCannotReadOnceThePassIsCanceled(t *testi
 	if !errors.Is(err, locked) {
 		t.Fatalf("error = %v, want the read error of Second.md", err)
 	}
-	if len(f.commit.Inputs) != 0 || len(f.p.unread) != 0 {
-		t.Errorf("commits = %d, unread = %v, want none of either", len(f.commit.Inputs), f.p.unread)
+	if len(f.commit.Inputs) != 0 || len(f.p.failed) != 0 {
+		t.Errorf("commits = %d, failed = %v, want none of either", len(f.commit.Inputs), f.p.failed)
 	}
 	if len(records) != 1 || records[0].Path != "Old.md" {
 		t.Errorf("records = %+v, want the record of Old.md", records)

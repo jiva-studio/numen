@@ -1,6 +1,7 @@
 package push
 
 import (
+	"errors"
 	"slices"
 	"time"
 
@@ -25,7 +26,7 @@ type pass struct {
 	clashes          []string
 	failures         []vaultlink.UploadFailure
 	kept             []vaultlink.UploadFailure
-	unread           []error
+	failed           []error
 	counted          map[string]bool
 	isSettlingListed bool
 }
@@ -33,7 +34,7 @@ type pass struct {
 func newPass(id domain.VaultID, shares []share.Root, conflicts []string) *pass {
 	return &pass{
 		id: id, shares: shares, conflicts: conflicts, isSent: false, isAccepted: false, isStaleEpoch: false, clashes: nil, failures: nil, kept: nil,
-		unread:           nil,
+		failed:           nil,
 		counted:          map[string]bool{},
 		isSettlingListed: false,
 	}
@@ -41,7 +42,7 @@ func newPass(id domain.VaultID, shares []share.Root, conflicts []string) *pass {
 
 func (p *pass) getResult(isRetry bool) ports.PushResult {
 	return ports.PushResult{
-		Shares: p.shares, IsSent: p.isSent, IsAccepted: p.isAccepted, IsRetry: isRetry, Clashes: len(p.clashes), Failures: p.failures,
+		Shares: p.shares, IsSent: p.isSent, IsAccepted: p.isAccepted, IsRetry: isRetry, Clashes: len(p.clashes), Failures: p.failures, InternalErr: errors.Join(p.failed...),
 	}
 }
 

@@ -12,7 +12,7 @@ import (
 func TestExecute_ReturnsTheErrorOfTheLink(t *testing.T) {
 	errLink := errors.New("the link is missing")
 	state := &syncvaulttest.State{Link: vaultlink.Link{UploadFailures: []vaultlink.UploadFailure{{Path: "Video.mp4"}}}, ReadLinkErr: errLink}
-	uc := NewReadChanges(Deps{State: state, Scan: &syncvaulttest.Scan{}, Detect: &syncvaulttest.Detect{}})
+	uc := NewReadChanges(Deps{State: state, Scan: &syncvaulttest.Scan{}, Detect: &syncvaulttest.Detect{}, Internal: &syncvaulttest.Internal{}})
 
 	found, err := uc.Execute(t.Context(), "Journal", transfer.ScanMode{IsSettlingListed: false, IsUnreadableRefused: false})
 

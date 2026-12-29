@@ -43,7 +43,7 @@ func (f *files) send(ctx context.Context, p *pass, vault transfer.Vault, records
 			return records, false, err
 		}
 	}
-	return records, isRetry, errors.Join(p.unread...)
+	return records, isRetry, errors.Join(p.failed...)
 }
 
 func takeBatch(changes []transfer.Change) (batch, rest []transfer.Change) {
@@ -107,7 +107,8 @@ type repeat struct {
 func getEditsOverRemovals(read []transfer.File, outcomes []ports.CommitOutcome) []repeat {
 	var again []repeat
 	for i, outcome := range outcomes {
-		if outcome.Status != transfer.ParentMismatch {
+		// A removal wins over a change of a file of the service folder, so it is not sent again over the removal.
+		if outcome.Status != transfer.ParentMismatch || transfer.IsInternal(read[i].Path) {
 			continue
 		}
 		file := read[i]
@@ -138,7 +139,7 @@ func (f *files) readFiles(ctx context.Context, p *pass, records []transfer.FileR
 			return nil, err
 		}
 		if err != nil {
-			p.unread = append(p.unread, fmt.Errorf("read %s: %w", change.Path, err))
+			p.failed = append(p.failed, fmt.Errorf("read %s: %w", change.Path, err))
 			continue
 		}
 		if !isFound {

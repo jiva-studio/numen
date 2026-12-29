@@ -9,13 +9,26 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
-const maxSegmentBytes = 255
+const (
+	maxSegmentBytes = 255
+	serviceFolder   = ".numen/"
+)
 
 // CheckRemotePath returns nil for a path that a device of the account may write into the vault, and an error that wraps
 // ErrInvalidPath for any other. The path is clean and relative and has no backslash, control character or any of
 // : * ? " < > |. No segment is a Windows device name (CON, NUL, COM1 and the like, with or without an extension), ends in a
 // dot or a space, or is over 255 bytes. IsSyncable must name the path.
 func CheckRemotePath(notePath string) error {
+	if err := checkShape(notePath); err != nil {
+		return err
+	}
+	if !IsSyncable(notePath) {
+		return fmt.Errorf("%w: the path is not one that syncs", ErrInvalidPath)
+	}
+	return nil
+}
+
+func checkShape(notePath string) error {
 	if notePath == "" || path.Clean(notePath) != notePath || strings.HasPrefix(notePath, "/") || pathscope.IsEscape(notePath) {
 		return fmt.Errorf("%w: the path is not clean and relative", ErrInvalidPath)
 	}
@@ -27,10 +40,14 @@ func CheckRemotePath(notePath string) error {
 			return err
 		}
 	}
-	if !IsSyncable(notePath) {
-		return fmt.Errorf("%w: the path is not one that syncs", ErrInvalidPath)
-	}
 	return nil
+}
+
+func checkRevisionPath(filePath string) error {
+	if !strings.HasPrefix(filePath, serviceFolder) {
+		return CheckRemotePath(filePath)
+	}
+	return checkShape(filePath)
 }
 
 func checkSegment(segment string) error {
