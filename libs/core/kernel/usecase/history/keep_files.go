@@ -18,6 +18,9 @@ import (
 // is not sent to the other devices for every save.
 const writeInterval = 5 * time.Minute
 
+// leavingBound is how long the write of the entries left may take when the application is left.
+const leavingBound = time.Second
+
 // VaultWriter writes the new entries of one vault into its files.
 type VaultWriter interface {
 	Execute(ctx context.Context, v domain.Vault, isLeaving bool) error
@@ -92,8 +95,11 @@ func (u *KeepFiles) keepAll(ctx context.Context, isWriteDue bool, report window.
 	}
 }
 
-// WriteLeaving writes every entry that is in no file, when the application is left.
+// WriteLeaving writes every entry that is in no file, when the application is left. Its time bound is its own: a
+// caller whose time the wait for a running pass used up still gets the write.
 func (u *KeepFiles) WriteLeaving(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), leavingBound)
+	defer cancel()
 	return u.visitVaults(func(v domain.Vault) error { return u.write.Execute(ctx, v, true) })
 }
 

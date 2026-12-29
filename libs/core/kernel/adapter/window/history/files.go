@@ -3,14 +3,10 @@ package history
 import (
 	"context"
 	"sync"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	historyusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/history"
 )
-
-// lastWriteBound is how long the write of the entries left may take when the keeping ends.
-const lastWriteBound = time.Second
 
 // Files runs the keeping of the files of the history beside a window, from its start until it closes.
 type Files struct {
@@ -50,10 +46,7 @@ func (f *Files) Stop(ctx context.Context) (err error) {
 	f.closing.Do(func() {
 		close(f.closed)
 		f.running.Wait()
-		// The last write has its own time bound, separate from the wait for the running pass.
-		last, cancel := context.WithTimeout(context.WithoutCancel(ctx), lastWriteBound)
-		defer cancel()
-		err = f.Leave(last)
+		err = f.Leave(ctx)
 	})
 	return err
 }
