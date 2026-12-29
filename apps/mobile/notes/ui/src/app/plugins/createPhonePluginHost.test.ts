@@ -21,7 +21,7 @@ import { createPluginSettingsApi, createPluginSettingValues } from '@/entities/p
 import { createNoteCommands } from '@/features/note-create'
 import { createMobileClients, createSettingsClients } from '@/shared/api/clients'
 import { createPhonePluginHost } from './createPhonePluginHost'
-import { createPhoneTabServices } from './createPhoneTabServices'
+import { createPluginTabServices } from '@/features/plugin-tab'
 import { createPhoneWorkspace } from './createPhoneWorkspace'
 import { startPhonePlugins } from './startPhonePlugins'
 import { startShippedPlugins } from './startShippedPlugins'
@@ -133,7 +133,7 @@ async function startPlex(
     }),
     notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes), clients.search),
     relations: createRelations(clients.notes, async () => []),
-    tabs: createPhoneTabServices(transport, () => ({
+    tabs: createPluginTabServices(transport, () => ({
       id: 'garden',
       name: 'Garden',
     })),

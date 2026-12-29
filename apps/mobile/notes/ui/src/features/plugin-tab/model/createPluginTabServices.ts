@@ -3,8 +3,12 @@
  * from, and the opening of a tab, which `requested` holds until the home screen draws it.
  */
 import { shallowRef, watch } from 'vue'
-import { createPluginHistory } from '@numen/plugin-host'
-import type { HistoryHost, VaultsHost, VaultSummary } from '@numen/plugin-sdk'
+import {
+  createPluginHistory,
+  type HistoryHost,
+  type VaultsHost,
+  type VaultSummary,
+} from '@numen/plugin-host'
 import { createAgentClients, type AgentClients } from '@/shared/api/clients'
 
 /** The calls of the history the core of the phone serves. */
@@ -38,7 +42,7 @@ function createPhoneVaults(getVault: () => VaultSummary): VaultsHost {
   }
 }
 
-export function createPhoneTabServices(
+export function createPluginTabServices(
   transport: Parameters<typeof createAgentClients>[0],
   getVault: () => VaultSummary,
 ) {

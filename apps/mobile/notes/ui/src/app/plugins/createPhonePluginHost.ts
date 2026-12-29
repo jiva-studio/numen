@@ -20,14 +20,15 @@ import {
   NO_WORK,
   type AnyTabKind,
   type CommandsHost,
+  type HistoryHost,
   type JsonValue,
   type VaultChangeEvent,
   type VaultNotes,
   type VaultRelations,
+  type VaultsHost,
   type WorkspaceHost,
   type Wire,
 } from '@numen/plugin-host'
-import type { HistoryHost, VaultsHost } from '@numen/plugin-sdk'
 import { createNamedIcon, reportFailure, runInBackground } from '@numen/ui'
 import type { PluginSettingValues } from '@/entities/plugin-settings'
 import { createPluginLoading } from '@/features/plugin-loading'
@@ -90,7 +91,6 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
     tabs: {
       ...NO_TABS,
       openTab: (kind) => {
-        if (!kinds.value.some((one) => one.kind === kind)) return undefined
         deps.tabs.open(kind)
         return Promise.resolve(kind)
       },

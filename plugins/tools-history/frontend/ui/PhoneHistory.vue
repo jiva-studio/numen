@@ -3,8 +3,9 @@
  * The History tab of the phone: the changes of the vault by day. Older changes load as the end of the
  * list comes near, also while the list does not fill the page.
  */
-import { onMounted, useTemplateRef, watch } from 'vue'
+import { useTemplateRef } from 'vue'
 import type { HistoryTimeline } from '../model/timeline'
+import { useHistoryScroll } from '../model/useHistoryScroll'
 import { t } from '../lib/t'
 import PhoneHistoryDay from './PhoneHistoryDay.vue'
 import PhoneHistoryStatus from './PhoneHistoryStatus.vue'
@@ -15,24 +16,9 @@ const props = defineProps<{ state: HistoryTimeline }>()
 /* --------------------------------- State ---------------------------------- */
 const scroller = useTemplateRef<HTMLElement>('scroller')
 
-/* --------------------------------- Hooks ---------------------------------- */
-onMounted(() => {
-  if (scroller.value) scroller.value.scrollTop = props.state.place.scrollTop.value
-  loadNearEnd()
-})
-watch(
-  () => [props.state.days.value, props.state.status.value, props.state.place.openRuns.value],
-  () => loadNearEnd(),
-  { flush: 'post' },
-)
+const { onScroll } = useHistoryScroll(scroller, () => props.state)
 
 /* -------------------------------- Handlers -------------------------------- */
-function onScroll(): void {
-  if (!scroller.value) return
-  props.state.place.scrollTo(scroller.value.scrollTop)
-  loadNearEnd()
-}
-
 function onToggle(run: string): void {
   props.state.place.toggleRun(run)
 }
@@ -43,14 +29,6 @@ function onOpen(path: string): void {
 
 function onRetry(): void {
   props.state.retry()
-}
-
-/* -------------------------------- Helpers --------------------------------- */
-function loadNearEnd(): void {
-  const element = scroller.value
-  if (!element) return
-  const left = element.scrollHeight - element.scrollTop - element.clientHeight
-  if (left <= element.clientHeight / 2) props.state.loadOlder()
 }
 </script>
 

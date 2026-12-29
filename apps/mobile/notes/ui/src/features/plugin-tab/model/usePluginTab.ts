@@ -60,7 +60,6 @@ export function usePluginTab(
     }
   }
 
-  /** Says whether the open tab is of another kind than `next`, or was opened before the page was opened anew. */
   const isStale = (next: AnyTabKind | null, was: unknown, now: unknown): boolean =>
     tab.value !== null && (tab.value.kind !== next || (was !== undefined && was !== now))
 

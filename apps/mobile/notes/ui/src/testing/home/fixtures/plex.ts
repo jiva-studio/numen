@@ -15,7 +15,7 @@ import { createPluginFailureReporter } from '@/features/plugin-loading'
 import type { createAgentClients, MobileClients } from '@/shared/api/clients'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { createPhonePluginHost } from '@/app/plugins/createPhonePluginHost'
-import { createPhoneTabServices } from '@/app/plugins/createPhoneTabServices'
+import { createPluginTabServices } from '@/features/plugin-tab'
 import { createPhoneWorkspace } from '@/app/plugins/createPhoneWorkspace'
 import { startPhonePlugins } from '@/app/plugins/startPhonePlugins'
 import type { Entry } from './entries'
@@ -33,7 +33,6 @@ interface PlexDeps {
   readonly plexPath: Ref<string | null>
   readonly open: (path: string) => void
   readonly askNewNote: () => void
-  /** The core the history is read from, the vault in view and where an opened plugin tab goes. */
   readonly transport?: Parameters<typeof createAgentClients>[0]
   readonly getVault?: () => { readonly id: string; readonly name: string }
   readonly openTab?: (tab: string) => void
@@ -66,7 +65,7 @@ export async function startPlex(deps: PlexDeps, ids: readonly string[] = PLUGIN_
     notes: createPhoneVaultNotes(deps.clients.notes, notes, deps.clients.search),
     relations: createRelations(deps.clients.notes, () => Promise.resolve([])),
     tabs: {
-      ...createPhoneTabServices(
+      ...createPluginTabServices(
         deps.transport ?? createCoreTransport({}),
         deps.getVault ?? (() => ({ id: '', name: '' })),
       ),

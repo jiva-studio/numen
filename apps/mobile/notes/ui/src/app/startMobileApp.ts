@@ -54,7 +54,7 @@ import { createIdentityApis } from './createIdentityApis'
 import { createMobileAgent } from './createMobileAgent'
 import { createSettingsServices } from './createSettingsServices'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
-import { createPhoneTabServices } from './plugins/createPhoneTabServices'
+import { createPluginTabServices } from '@/features/plugin-tab'
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
 import { startShippedPlugins } from './plugins/startShippedPlugins'
 
@@ -71,7 +71,7 @@ interface MobileServices {
   readonly reportVaultChange: (event: VaultChangeEvent) => void
   readonly phone: PhonePluginHost
   readonly focus: ReturnType<typeof createFocus>
-  readonly requestedTab: ReturnType<typeof createPhoneTabServices>['requested']
+  readonly requestedTab: ReturnType<typeof createPluginTabServices>['requested']
   readonly identity: IdentityApi
   readonly agent: ReturnType<typeof createMobileAgent>
   readonly dictation: DictationApi
@@ -155,7 +155,6 @@ async function readThemes(
   }
 }
 
-/** The account of the person, as the settings of the phone read and change it. */
 function createAccount(
   core: Awaited<ReturnType<typeof startCore>>,
   deps: Pick<MobileServices['account'], 'settings' | 'subscription' | 'purchases'>,
@@ -187,7 +186,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   const pluginSettings = createPluginSettingValues(
     createPluginSettingsApi(createSettingsClients(transport)),
   )
-  const tabs = createPhoneTabServices(transport, () => openVault.value)
+  const tabs = createPluginTabServices(transport, () => openVault.value)
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
       lastPath: focus.lastPath,

@@ -1,7 +1,7 @@
 import { createCoreTransport } from '@numen/core-client/testing'
 import { getNow } from '@numen/ui'
 
-interface Write {
+interface Entry {
   readonly time: number
   readonly kind: 'write' | 'create' | 'move' | 'remove'
   readonly path: string
@@ -23,7 +23,7 @@ const getTime = (daysAgo: number, hours: number, minutes: number): number => {
 
 const AGENT = { caller: 'org.example.agent', callerName: 'Vault tools' }
 
-const createWrites = (): readonly Write[] => {
+const createEntries = (): readonly Entry[] => {
   const now = getNow()
   return [
     { time: now - 2 * MINUTE, kind: 'write', path: 'Projects/Atlas.md' },
@@ -114,11 +114,11 @@ const createWrites = (): readonly Write[] => {
 }
 
 export const listHistory = (before: bigint, limit: number) => {
-  const writes = createWrites()
-  return writes
-    .map(({ time, ...write }, at) => ({
-      ...write,
-      id: BigInt(writes.length - at),
+  const entries = createEntries()
+  return entries
+    .map(({ time, ...entry }, at) => ({
+      ...entry,
+      id: BigInt(entries.length - at),
       timeUnixMs: BigInt(time),
     }))
     .filter(({ id }) => before === 0n || id < before)

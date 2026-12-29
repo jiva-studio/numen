@@ -4,8 +4,7 @@
  * pages opened over it, so the page is drawn again as it was left, and it is closed once another page follows it.
  */
 import { computed, markRaw, onBeforeUnmount, shallowRef, watch } from 'vue'
-import type { AnyTabKind } from '@numen/plugin-host'
-import { SLOT, type SlotHost, type SlotView } from '@numen/plugin-sdk'
+import { SLOT, type AnyTabKind, type SlotHost, type SlotView } from '@numen/plugin-host'
 import type { NoteRequest } from '@/entities/note'
 import { usePluginTab } from '@/features/plugin-tab'
 import type { HomePage } from '../lib/home'
@@ -15,10 +14,12 @@ type TabPage = Extract<HomePage, { kind: 'tab' }>
 
 /** What the home screen gets from the plugins: their slots and tab kinds, and what they asked to open last. */
 interface PluginSources {
-  readonly slots?: SlotHost | undefined
-  readonly plugins: { readonly kinds: readonly AnyTabKind[] }
+  readonly plugins: {
+    readonly kinds: readonly AnyTabKind[]
+    readonly slots?: SlotHost
+    readonly requestedTab?: { readonly tab: string } | null
+  }
   readonly requested?: NoteRequest | null | undefined
-  readonly requestedTab?: { readonly tab: string } | null | undefined
 }
 
 /** What a note a plugin asks for reaches. */
@@ -48,9 +49,9 @@ function usePluginPage(props: PluginSources, pages: ReturnType<typeof useNavigat
   const { state } = usePluginTab(kind, () => (page.value ? '' : null), null, page)
 
   watch(
-    () => props.requestedTab,
+    () => props.plugins.requestedTab,
     (asked) => {
-      if (!asked) return
+      if (!asked || !props.plugins.kinds.some((one) => one.kind === asked.tab)) return
       const next: TabPage = { kind: 'tab', tab: asked.tab }
       pages.stack.push(next)
       opened.value = { page: next, depth: pages.stack.depth.value }
@@ -75,7 +76,7 @@ export function useHomePlugins(
     (asked) => asked && ('path' in asked ? notes.open(asked.path) : notes.createNote()),
   )
   return {
-    recentActions: useRecentActions(props.slots),
+    recentActions: useRecentActions(props.plugins.slots),
     page: usePluginPage(props, pages),
   }
 }
