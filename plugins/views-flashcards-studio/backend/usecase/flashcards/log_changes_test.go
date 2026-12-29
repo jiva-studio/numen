@@ -13,7 +13,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 )
 
-// copyRuns brings the run files of one device to the other, as Numen Sync does.
 func copyRuns(t *testing.T, from, to vaulted) {
 	t.Helper()
 	for _, name := range getRunFiles(t, from) {

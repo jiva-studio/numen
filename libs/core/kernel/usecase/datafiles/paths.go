@@ -42,12 +42,6 @@ func (p Paths) find(path string) (string, vaultdata.Entry, error) {
 	return "", vaultdata.Entry{}, fmt.Errorf("%s: %w", path, vault.ErrOutside)
 }
 
-// IsDeclared reports whether an entry names the file of the plugin's folder.
-func (p Paths) IsDeclared(pluginID, name string) bool {
-	_, _, err := p.find(p.getPath(pluginID + "/" + name))
-	return err == nil
-}
-
 func (p Paths) getPath(name string) string { return p.Folder + "/" + name }
 
 func stat(

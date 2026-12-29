@@ -17,6 +17,16 @@ import (
 // Report receives each declared file of a vault that was written or removed. name is relative to the service folder.
 type Report func(v domain.VaultID, entry vaultdata.Entry, name string)
 
+// NewStoreReport returns a report of the files plugins write to their own folders. It passes the declared ones to
+// wakePlugins, which may be nil. name is relative to the service folder.
+func NewStoreReport(paths Paths, wakePlugins func(v domain.VaultID, name string)) func(v domain.VaultID, name string) {
+	return func(v domain.VaultID, name string) {
+		if _, _, err := paths.find(paths.getPath(name)); err == nil && wakePlugins != nil {
+			wakePlugins(v, name)
+		}
+	}
+}
+
 // NewReport returns a report that passes every file to wakePlugins and a file of the core to wakeCore also. Either
 // may be nil.
 func NewReport(wakePlugins func(v domain.VaultID, name string), wakeCore func(domain.VaultID, string)) Report {

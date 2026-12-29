@@ -7,7 +7,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/internal/testsupport"
-	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibrate"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/relevance"
 )
 
@@ -21,7 +20,6 @@ func startSession(t *testing.T) (*relevance.Session, vaultStub) {
 	return session, vault
 }
 
-// copyManualFloors makes the declared files of the other device those of the first one, as Numen Sync does.
 func copyManualFloors(from, to vaultStub) {
 	for name := range to.folder.Files {
 		if strings.HasPrefix(name, "manual-") {
@@ -65,7 +63,7 @@ func TestAManualFloorIsAppliedAndClearedOnTheOtherDevice(t *testing.T) {
 	}
 }
 
-func TestTheMeasurementOfADeviceStaysBesideAManualFloorThatArrives(t *testing.T) {
+func TestAnArrivedManualFloorKeepsTheMeasurementOfTheDevice(t *testing.T) {
 	laptop, laptopVault := startSession(t)
 	desktop, desktopVault := startSession(t)
 	if _, _, err := desktop.Calibrate(t.Context()); err != nil {

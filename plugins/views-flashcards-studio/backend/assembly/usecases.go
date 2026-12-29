@@ -20,6 +20,7 @@ type ReviewUseCases struct {
 	Start         flashcards.StartSession
 	Record        flashcards.Record
 	Log           *flashcards.Log
+	Runs          *flashcards.RunRegistry
 }
 
 // ScheduleUseCases is what decides when a card is asked: where each card stands, the runs of
@@ -122,6 +123,7 @@ func NewUseCases[P any](cfg Config, schedulesFormat ports.SchedulesFormat, count
 			Start:         flashcards.NewStartSession(session, log, cfg.Runs, cfg.Now),
 			Record:        flashcards.NewRecord(cfg.Now, cfg.Entropy),
 			Log:           log,
+			Runs:          cfg.Runs,
 		},
 		ScheduleUseCases[P]{Schedules: schedules, OpenPresetReads: deckPresets, Presets: presets, Curves: curves},
 		CountUseCases{

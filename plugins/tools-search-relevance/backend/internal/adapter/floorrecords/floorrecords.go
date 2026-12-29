@@ -59,7 +59,7 @@ func getDigest(recipe string) string {
 }
 
 func (r storeRecords) Read(ctx context.Context, recipe string) (relevance.Record, bool, error) {
-	manual, isManual, err := readManual(ctx, r.store, recipe)
+	manual, isManual, err := readManualFloor(ctx, r.store, recipe)
 	if err != nil {
 		return relevance.Record{}, false, err
 	}
@@ -83,7 +83,7 @@ func (r storeRecords) Read(ctx context.Context, recipe string) (relevance.Record
 	return record, true, nil
 }
 
-func readManual(ctx context.Context, store relevance.Folder, recipe string) (manualFile, bool, error) {
+func readManualFloor(ctx context.Context, store relevance.Folder, recipe string) (manualFile, bool, error) {
 	manual, isThere, err := readFile[manualFile](ctx, store, getManualName(recipe))
 	if err != nil || !isThere || manual.Recipe != recipe {
 		return manualFile{}, false, err
@@ -107,7 +107,7 @@ func readFile[T any](ctx context.Context, store relevance.Folder, name string) (
 }
 
 func (r storeRecords) Write(ctx context.Context, record relevance.Record) error {
-	if err := r.writeManual(ctx, record); err != nil {
+	if err := r.writeManualFloor(ctx, record); err != nil {
 		return err
 	}
 	c := record.Calibration
@@ -123,8 +123,7 @@ func (r storeRecords) Write(ctx context.Context, record relevance.Record) error 
 	})
 }
 
-// writeManual leaves an unchanged floor as it is: a write would make it newer than the change of another device.
-func (r storeRecords) writeManual(ctx context.Context, record relevance.Record) error {
+func (r storeRecords) writeManualFloor(ctx context.Context, record relevance.Record) error {
 	name := getManualName(record.Recipe)
 	if !record.IsManual {
 		if err := r.store.Delete(ctx, name); err != nil && !errors.Is(err, host.ErrNotExist) {
@@ -132,8 +131,9 @@ func (r storeRecords) writeManual(ctx context.Context, record relevance.Record) 
 		}
 		return nil
 	}
+	// Another write of the same floor would make it newer than the change of another device.
 	wanted := manualFile{Recipe: record.Recipe, Floor: record.ManualFloor}
-	if kept, isKept, err := readManual(ctx, r.store, record.Recipe); err == nil && isKept && kept == wanted {
+	if kept, isKept, err := readManualFloor(ctx, r.store, record.Recipe); err == nil && isKept && kept == wanted {
 		return nil
 	}
 	return writeFile(ctx, r.store, name, wanted)

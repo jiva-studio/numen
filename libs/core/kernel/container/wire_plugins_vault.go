@@ -100,6 +100,7 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 	useCases := vaultwiring.CreateNoteUseCases(vaultDeps, db, index, vaultwiring.NoteViews{Moves: hooks.Moves})
 	stores := derivedfile.PluginStores{Options: vaultconfig.Options{ServiceDir: install.ServiceDir}}
 	paths, data := newDataPaths(install, hooks), derivedfile.DataFiles(stores)
+	reportStored := datafiles.NewStoreReport(paths, hooks.WakePlugins)
 	storeReaders := func(v domain.Vault, pluginID string) (pluginvault.StoreReader, error) {
 		return stores.Open(v, pluginID)
 	}
@@ -108,11 +109,7 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 		if err != nil {
 			return nil, err
 		}
-		return hostvault.NewReportingStore(writer, func(name string) {
-			if hooks.WakePlugins != nil && paths.IsDeclared(pluginID, name) {
-				hooks.WakePlugins(v.ID, pluginID+"/"+name)
-			}
-		}), nil
+		return hostvault.NewReportingStore(writer, func(name string) { reportStored(v.ID, pluginID+"/"+name) }), nil
 	}
 	stat := file.NewHashFile(vaultDeps.Readers, vaultDeps.Writers)
 	scan := file.NewScanFiles(index)
@@ -240,7 +237,6 @@ func getDataWake(exec *PluginExecution) func(domain.VaultID) {
 	return func(v domain.VaultID) { exec.Runtime.EmitFilesChanged(string(v), nil) }
 }
 
-// getFileWake wakes the plugins that take a file of the type of the changed file.
 func getFileWake(exec *PluginExecution) func(v domain.VaultID, name string) {
 	return func(v domain.VaultID, name string) {
 		content := exec.Watch.ContentTypeTable.GetContentType(name)

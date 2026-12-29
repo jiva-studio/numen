@@ -26,7 +26,6 @@ type reviewHandler struct {
 	runs           *flashcards.RunRegistry
 	getFlashReview func() *flashReview
 	neighborhood   neighborhood.Show
-	logs           ports.LogStores
 }
 
 func (b *Backend) newReviewHandler() *reviewHandler {
@@ -35,7 +34,6 @@ func (b *Backend) newReviewHandler() *reviewHandler {
 		now:            b.now,
 		runs:           b.runs,
 		getFlashReview: b.flash.Get,
-		logs:           b.ports.Logs,
 		neighborhood:   neighborhood.NewShow(note.NewShowLinks(b.ports.Links), b.ports.Notes, note.NewRead(b.ports.Readers)),
 	}
 }
@@ -139,9 +137,7 @@ func (h *reviewHandler) GetDeckNeighborhood(
 func (h *reviewHandler) WatchReloads(
 	ctx context.Context, _ *api.WatchReloadsRequest, send func(*api.WatchReloadsResponse) error,
 ) error {
-	current := h.getHostVault("")
-	changes := flashcards.NewLogChanges(h.logs, h.runs, current.Selector.GetVaults)
-	err := reloads.WatchTicks(ctx, reloads.WithAnswers(current.Index, clock.Tickers{}, changes.HasNew), clock.Tickers{},
+	err := reloads.WatchTicks(ctx, h.getFlashReview().Reviews.GetMoves(h.getHostVault(""), clock.Tickers{}), clock.Tickers{},
 		func() { h.getFlashReview().Reviews.ReviewCards.InvalidateAll() },
 		func(reload bool) error { return send(&api.WatchReloadsResponse{Reload: reload}) })
 	return reviewwire.NewWatchError(err)
