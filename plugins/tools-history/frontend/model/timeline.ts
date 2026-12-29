@@ -3,11 +3,17 @@
  * runs opened and the scroll position, which outlive the page.
  */
 import { computed, ref, shallowRef, type ComputedRef, type Ref } from 'vue'
-import { runInBackground } from '@numen/ui'
+import { getDateLocale, runInBackground } from '@numen/ui'
 import type { Disposable, HistoryHost, VaultsHost } from '@numen/plugin-sdk'
 import { groupByDay, type HistoryDay } from '../lib/days'
+import { formatDay } from '../lib/dayText'
 import { createDayClock } from './dayClock'
 import { createChangePages } from './pages'
+
+/** A day of the list with the name it is shown under. */
+export interface NamedDay extends HistoryDay {
+  readonly name: string
+}
 
 export type TimelineStatus = 'loading' | 'failed' | 'unavailable' | 'empty' | 'ready'
 
@@ -20,8 +26,7 @@ interface TimelinePlace {
 }
 
 export interface HistoryTimeline {
-  readonly days: ComputedRef<readonly HistoryDay[]>
-  readonly now: Readonly<Ref<number>>
+  readonly days: ComputedRef<readonly NamedDay[]>
   readonly status: ComputedRef<TimelineStatus>
   readonly failure: Readonly<Ref<string>>
   readonly hasMore: Readonly<Ref<boolean>>
@@ -80,8 +85,12 @@ export function createHistoryTimeline(deps: {
 
   return {
     view: {
-      days: computed(() => groupByDay(pages.loaded.value)),
-      now: clock.now,
+      days: computed(() =>
+        groupByDay(pages.loaded.value).map((day) => ({
+          ...day,
+          name: formatDay(day.start, clock.now.value, getDateLocale()),
+        })),
+      ),
       status,
       failure: pages.failure,
       hasMore: pages.hasMore,

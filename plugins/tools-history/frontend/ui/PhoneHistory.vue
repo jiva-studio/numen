@@ -39,7 +39,6 @@ function onRetry(): void {
       v-for="day in state.days.value"
       :key="day.start"
       :day="day"
-      :now="state.now.value"
       :open-runs="state.place.openRuns.value"
       @toggle="onToggle"
       @open="onOpen"

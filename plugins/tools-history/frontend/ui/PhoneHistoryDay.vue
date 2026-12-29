@@ -1,20 +1,14 @@
 <script setup lang="ts">
 /** The changes of one day under its name. */
-import { computed } from 'vue'
-import { getDateLocale } from '@numen/ui'
-import type { HistoryDay } from '../lib/days'
-import { formatDay } from '../lib/dayText'
+import type { NamedDay } from '../model/timeline'
 import PhoneHistoryRow from './PhoneHistoryRow.vue'
 import PhoneHistoryRun from './PhoneHistoryRun.vue'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ day: HistoryDay; now: number; openRuns: ReadonlySet<string> }>()
+const props = defineProps<{ day: NamedDay; openRuns: ReadonlySet<string> }>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ toggle: [run: string]; open: [path: string] }>()
-
-/* --------------------------------- State ---------------------------------- */
-const name = computed(() => formatDay(props.day.start, props.now, getDateLocale()))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onToggle(key: string): void {
@@ -32,8 +26,8 @@ function getRunKey(key: string): string {
 </script>
 
 <template>
-  <section class="history-phone-day" :aria-label="name">
-    <h2 class="history-phone-day__name">{{ name }}</h2>
+  <section class="history-phone-day" :aria-label="day.name">
+    <h2 class="history-phone-day__name">{{ day.name }}</h2>
     <template v-for="item in day.items" :key="item.key">
       <PhoneHistoryRun
         v-if="item.isSet"
