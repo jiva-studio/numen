@@ -58,7 +58,7 @@ const openPage = async (history: HistoryHost, opened: string[] = []) => {
 const serve = (changes: readonly HistoryChange[]) => createHistory(async () => asValue(changes))
 
 describe('the History plugin on the phone', () => {
-  it('shows a button beside the recent notes to open the history', async () => {
+  it('shows the button of the recent notes, which opens the history', async () => {
     const opened: string[] = []
     const plugin = createMockPluginContext({
       pluginId: 'md.numen.tools.history',
