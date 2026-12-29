@@ -269,6 +269,32 @@ func TestADamagedFileIsReportedOnceAndTheOthersAreRead(t *testing.T) {
 	}
 }
 
+func TestTrimKeepsFileOfNewerFormat(t *testing.T) {
+	phone, laptop := openDevice(t), openDevice(t)
+	phone.write(t.Context(), t, "Beds/Tomatoes.md", "Water at noon.\n")
+	phone.flush(t)
+	phone.sendTo(t, laptop)
+	laptop.receive(t.Context(), t)
+	name := laptop.listFiles(t)[0]
+	data, err := os.ReadFile(filepath.Join(laptop.vault.Path, ".numen", "history", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The last byte of the user_version of the database header.
+	data[63] = historydomain.FileVersion + 1
+	laptop.put(t, name, append(data, 0))
+	laptop.receive(t.Context(), t)
+	laptop.limits.Limits.Size = 1
+
+	if err := laptop.trim.Trim(t.Context(), laptop.vault); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := laptop.listFiles(t); len(got) != 1 {
+		t.Errorf("files %v, want the newer one left", got)
+	}
+}
+
 func TestPastTheLimitTheFileWithTheOldestLastEntryGoesWithItsEntries(t *testing.T) {
 	phone := openDevice(t)
 	phone.write(t.Context(), t, "Beds/Tomatoes.md", "Water at noon.\n")

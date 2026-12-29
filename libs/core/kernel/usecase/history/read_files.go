@@ -123,7 +123,8 @@ func (u *ReadFiles) readOne(
 		file, err = u.format.DecodeFile(ctx, data, historydomain.MaxSharedContentSize)
 	}
 	if errors.Is(err, historydomain.ErrNewerFile) {
-		return nil
+		// What was known of the file is forgotten, so no limit removes it.
+		return u.states.ForgetFile(ctx, v.ID, stat.Path)
 	}
 	if errors.Is(err, historydomain.ErrDamagedFile) {
 		report(fmt.Errorf("skip the history file %s of %s: %w", stat.Path, v.ID, err))
