@@ -389,6 +389,61 @@ func TestCompleteRestore_WithNoChainKeepsTheRestoredIdentity(t *testing.T) {
 	}
 }
 
+func TestCompleteRestore_EndsTheJoinWithTheChainTheRestoreItselfWrote(t *testing.T) {
+	t.Parallel()
+	k := newRestoreKit(t, "Phone")
+	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
+		t.Fatal(err)
+	}
+	uploaded := k.getChain(t)
+
+	if err := k.complete.Execute(t.Context(), syncPlugin, uploaded); err != nil {
+		t.Fatalf("error = %v, want the join done: the server holds the chain of this device", err)
+	}
+
+	if !bytes.Equal(k.getChain(t), uploaded) {
+		t.Error("the join changed the chain of this device, want it as the server holds it")
+	}
+	if after, err := k.pending.Execute(t.Context()); err != nil || after.IsPending {
+		t.Errorf("pending = %+v, error = %v, want nothing pending", after, err)
+	}
+	if _, isKept := k.keys.getPendingRestore(); isKept {
+		t.Error("the key store keeps the secret of the words after the join")
+	}
+}
+
+func TestCompleteRestore_AdoptsAChainThatExtendsTheOneTheRestoreWrote(t *testing.T) {
+	t.Parallel()
+	phone, desktop := newRestoreKit(t, "Phone"), newRestoreKit(t, "Desktop")
+	for _, k := range []restoreKit{phone, desktop} {
+		if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := desktop.complete.Execute(t.Context(), syncPlugin, phone.getChain(t)); err != nil {
+		t.Fatal(err)
+	}
+	extended := desktop.getChain(t)
+
+	if err := phone.complete.Execute(t.Context(), syncPlugin, extended); err != nil {
+		t.Fatalf("error = %v, want the join done: the chain lists this device", err)
+	}
+
+	if !bytes.Equal(phone.getChain(t), extended) {
+		t.Error("the chain of the phone is not the chain of the server")
+	}
+	sealed, err := desktop.seal.Execute(t.Context(), syncPlugin, []byte(sealContext), []byte("catalog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if opened, err := phone.open.Execute(t.Context(), syncPlugin, []byte(sealContext), sealed); err != nil || string(opened) != "catalog" {
+		t.Errorf("opened = %q, error = %v, want the text of the other device: the join takes the new keys", opened, err)
+	}
+	if _, isKept := phone.keys.getPendingRestore(); isKept {
+		t.Error("the key store keeps the secret of the words after the join")
+	}
+}
+
 func TestCompleteRestore_NeedsThePluginID(t *testing.T) {
 	t.Parallel()
 	k := newRestoreKit(t, "Phone")
