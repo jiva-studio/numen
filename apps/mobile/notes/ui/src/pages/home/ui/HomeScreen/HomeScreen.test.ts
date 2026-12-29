@@ -1103,6 +1103,25 @@ async function openChatOfAnswer(home: Home): Promise<void> {
   await tap(home, OPEN_CHAT)
 }
 
+describe('the buttons of a note under a chat opened from it', () => {
+  const isInReach = (home: Home, id: string) =>
+    home.findAll(`[data-testid="${id}"]`).map((one) => one.element.closest('[inert]') === null)
+
+  it('leave for the chat and return after it', async () => {
+    const home = await mountHome()
+    await openFromList(home, SHAKSHUKA)
+    expect(isInReach(home, 'edit')).toEqual([true])
+
+    await openChatOfAnswer(home)
+    expect(isInReach(home, 'edit')).toEqual([])
+    await tap(home, '.message-field [data-testid="back"]')
+
+    expect(home.get('[data-testid="note-page"]').attributes('data-path')).toBe(SHAKSHUKA)
+    expect(isInReach(home, 'back')).toEqual([true])
+    expect(isInReach(home, 'edit')).toEqual([true])
+  })
+})
+
 describe('the screen sent to the agent with a message', () => {
   const SCREENS = [
     {

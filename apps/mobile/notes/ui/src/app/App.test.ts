@@ -705,6 +705,17 @@ describe('App and a dictation', () => {
     app.unmount()
   })
 
+  it('says in a toast why the dictation stopped', async () => {
+    plugin.openAudio.mockRejectedValueOnce({ code: 'microphone-denied' })
+    const app = await startDictation()
+
+    const toasts = [...document.querySelectorAll('[role="alert"]')]
+    expect(toasts.map((toast) => toast.textContent)).toEqual([
+      'Dictation stoppedMicrophone access was denied',
+    ])
+    app.unmount()
+  })
+
   it('opens the message and records while a finger holds the chat button', async () => {
     answerWith({})
     const app = mount(App, { attachTo: document.body })

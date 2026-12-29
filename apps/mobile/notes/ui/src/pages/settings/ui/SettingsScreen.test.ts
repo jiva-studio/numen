@@ -134,6 +134,27 @@ describe('SettingsScreen', () => {
     expect(screen.get('[data-testid="settings-subscription"]').text()).toContain('Plus')
   })
 
+  it('names the identity on its card with the short form of the fingerprint, and opens it', async () => {
+    const { screen } = await openSettings()
+
+    const card = screen.get('[data-testid="settings-account"]')
+    expect(card.text()).toMatch(/^Identity\s*3F2A … 84D1$/)
+    await card.trigger('click')
+
+    expect(screen.get('.code-heading__code').text()).toContain('3F2A 91C0 7D4E 1B88')
+  })
+
+  it('offers to create an identity on its card when the phone has none', async () => {
+    const { screen } = await openSettings({ hasIdentity: false })
+
+    const card = screen.get('[data-testid="settings-account"]')
+    expect(card.text()).toBe('Create identity')
+    await card.trigger('click')
+
+    expect(screen.find('[data-testid="create-identity"]').exists()).toBe(true)
+    expect(screen.find('[data-testid="restore-from-words"]').exists()).toBe(true)
+  })
+
   it('says there is no plan in place of an expired one on its first page', async () => {
     const { screen } = await openSettings({ subscription: createSubscription('readOnly') })
 

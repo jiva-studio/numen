@@ -214,6 +214,12 @@ describe('the first page of the settings', () => {
   })
 })
 
+const listBusyVaults = (app: VueWrapper): (string | undefined)[] =>
+  app
+    .findAll('[data-testid="phone-vault"]')
+    .filter((row) => row.find('[role="status"][aria-label="Loading vaults"]').exists())
+    .map((row) => row.attributes('data-vault-name'))
+
 describe('the sections of the settings before the core answers again', () => {
   it('lists the devices of the identity', async () => {
     const { core, app } = await startPhone()
@@ -258,6 +264,7 @@ describe('the sections of the settings before the core answers again', () => {
       app.findAll('[data-testid="phone-vault"]').map((row) => row.attributes('data-vault-name')),
     ).toEqual(['numen', 'Garden'])
     expect(app.text()).not.toContain('Sync off')
+    expect(listBusyVaults(app)).toEqual(['numen', 'Garden'])
 
     await answers.answer()
     await vi.waitFor(() =>
@@ -266,6 +273,7 @@ describe('the sections of the settings before the core answers again', () => {
         expect.stringContaining('Sync off'),
       ]),
     )
+    expect(listBusyVaults(app)).toEqual([])
   })
 
   it('lists the vaults in the cloud it listed on the last opening', async () => {

@@ -1,8 +1,8 @@
 import { shallowRef } from 'vue'
-import type { HistoryDataApi } from '@/features/history-data'
 import type { Vault } from '@/entities/vault'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
+import type { HistoryDataApi } from '../api/historyData'
 
 /**
  * The deletion of the history of the open vault: `asked` is the vault the person confirms it for. A failure goes to

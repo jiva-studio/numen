@@ -24,8 +24,6 @@ withDefaults(defineProps<{ title?: string; note?: string }>(), {
 
 <style scoped>
 .settings-group {
-  --settings-row-height: var(--numen-sheet-row-line);
-
   margin-block-end: 1.5rem;
 }
 

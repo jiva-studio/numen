@@ -7,13 +7,7 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import {
-  COMPUTE_LIMIT,
-  getButton,
-  getNoteText,
-  openNote,
-  openView,
-} from '@/testing/home'
+import { COMPUTE_LIMIT, getButton, getNoteText, openNote, openView } from '@/testing/home'
 import { PHONE_STORY, type PhoneKnobs } from '@/testing/home/phoneStory'
 
 const meta: Meta<PhoneKnobs> = { title: 'Screens/Phone/Home/Home screen', ...PHONE_STORY }
@@ -81,7 +75,7 @@ export const TheVaultsWithUsage: Story = {
     )
     const canvas = within(canvasElement)
     await waitFor(() => expect(canvas.getByRole('heading', { name: 'Subscription' })).toBeVisible())
-    await userEvent.click(getButton(canvasElement, 'Back'))
+    await userEvent.click(getButton(canvas.getByTestId('settings-screen'), 'Back'))
     await waitFor(() =>
       expect(canvas.getByRole('region', { name: 'Views' })).not.toHaveAttribute('inert'),
     )

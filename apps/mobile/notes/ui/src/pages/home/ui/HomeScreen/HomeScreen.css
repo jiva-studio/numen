@@ -3,7 +3,7 @@
   inset: 0;
 }
 
-/* The foot leaves for the settings, which have a foot of their own, and comes back after them. */
+/* The settings have a foot of their own, so this one is hidden while they are open. */
 .home-screen-foot-enter-active,
 .home-screen-foot-leave-active {
   transition:

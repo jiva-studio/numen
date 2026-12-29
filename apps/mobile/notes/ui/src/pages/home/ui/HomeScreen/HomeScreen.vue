@@ -9,7 +9,6 @@ import { ProblemRows } from '@/features/problems'
 import { VaultSheet } from '@/features/vault-switch'
 import { t } from '@/shared/lib/t'
 import { findPageFile, getAgentScreen, getFootPage } from '../../lib/home'
-import { createItemPicks } from '../../model/createItemPicks'
 import { useChatPage } from '../../model/useChatPage'
 import { LAYERS } from '../../model/screens'
 import { useAgentTalk } from '../../model/useAgentTalk'
@@ -62,8 +61,8 @@ const items = useVaultItems({
   onFocus: (path) => emit('focus', path),
   onFailure: notice.show,
 })
-const search = useSearch(props.files, items.files, props.device.timer, notice.show)
-const { openItem, focusItem } = createItemPicks(items, search)
+const search = useSearch(props.files, items, props.device.timer, notice.show)
+const { openItem, focusItem } = search
 const newNote = useNewNote({
   notes: props.notes,
   files: () => items.files.value,

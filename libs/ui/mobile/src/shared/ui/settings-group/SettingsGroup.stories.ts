@@ -9,18 +9,19 @@ import SettingsGroup from './SettingsGroup.vue'
 
 interface Knobs {
   title: string
+  note: string
 }
 
 const meta: Meta<Knobs> = {
   title: 'Components/Phone/Rows/Settings group',
   component: SettingsGroup,
-  args: { title: 'Garden shed' },
+  args: { title: 'Garden shed', note: '' },
   render: (args) => ({
     components: { SettingsGroup, ValueRow, SwitchRow, ChoiceRow },
     setup: () => ({ args, isOn: ref(true) }),
     template: `
       <div style="padding: 1rem; max-inline-size: 24rem">
-        <SettingsGroup :title="args.title">
+        <SettingsGroup :title="args.title" :note="args.note">
           <ValueRow title="Seeds" value="12" />
           <SwitchRow v-model="isOn" title="Water at dawn" />
           <ChoiceRow title="Spades" is-current />
@@ -45,5 +46,13 @@ export const Untitled: Story = {
   args: { title: '' },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).queryByRole('heading')).toBeNull()
+  },
+}
+
+/** A note under the card explains its rows. */
+export const WithANote: Story = {
+  args: { note: 'Seeds are counted at dawn, before the shed is opened.' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText(/^Seeds are counted at dawn/)).toBeVisible()
   },
 }

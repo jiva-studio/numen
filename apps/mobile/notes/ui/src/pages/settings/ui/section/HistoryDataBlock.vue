@@ -2,10 +2,9 @@
 /** The deletion of the history of the open vault. */
 import { ActionSheet, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
-import type { HistoryDataApi } from '@/features/history-data'
+import { useHistoryDeletion, type HistoryDataApi } from '@/features/history-data'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
-import { useHistoryDeletion } from '../../model/useHistoryDeletion'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ api: HistoryDataApi }>()

@@ -4,7 +4,7 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { getButton, openView, sendMessage } from '@/testing/home'
+import { getButton, openNote, openView, sendMessage } from '@/testing/home'
 import { createStoryTimer } from '@/testing/home/fixtures/storyTimer'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
 
@@ -98,6 +98,24 @@ export const OpensTheChatOfAnAnswer: Story = {
     await waitFor(() =>
       expect(within(page).getAllByText('Add review Anna’s badge mockups')).toHaveLength(2),
     )
+  },
+}
+
+/** Back in the chat of an answer given over a note returns to the note, with Back and Edit in the bar. */
+export const BackFromAChatToItsNote: Story = {
+  tags: ['behavior'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await openNote(canvasElement)
+    const answer = await sendMessage(canvasElement)
+    await userEvent.click(within(answer).getByRole('button', { name: 'Open chat' }))
+    await waitFor(() => expect(canvas.queryByRole('button', { name: 'Edit' })).toBeNull())
+    await userEvent.click(getButton(canvasElement, 'Back'))
+
+    for (const name of ['Back', 'Edit']) {
+      await waitFor(() => expect(getButton(canvasElement, name)).toBeVisible())
+      await expect(getButton(canvasElement, name).closest('[inert]')).toBeNull()
+    }
   },
 }
 
