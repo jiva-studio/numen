@@ -26,10 +26,19 @@ export class ConnectionRows {
     return setting.locator(ROW)
   }
 
+  /** The rows are shown once the connections are read; until then the setting has neither a row nor the button that adds one. */
+  async waitUntilListed(setting: Locator): Promise<void> {
+    await expect(this.getAddButton(setting).or(this.getRows(setting)).first()).toBeVisible()
+  }
+
+  private getAddButton(setting: Locator): Locator {
+    return setting.getByRole('button', { name: 'Add connection' })
+  }
+
   /** A setting of one row shows its row at once; a setting of more rows adds one with Add connection. */
   async add(setting: Locator): Promise<Locator> {
-    const addButton = setting.getByRole('button', { name: 'Add connection' })
-    await expect(addButton.or(this.getRows(setting)).first()).toBeVisible()
+    const addButton = this.getAddButton(setting)
+    await this.waitUntilListed(setting)
     if ((await addButton.count()) === 0) {
       await expect(this.getRows(setting)).toHaveCount(1)
       return this.getRows(setting).first()

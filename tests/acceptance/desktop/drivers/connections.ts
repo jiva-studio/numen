@@ -167,6 +167,7 @@ export class ConnectionsDriver {
   /** Makes the rows of the setting those of the table, in its order: the rows there are first are changed, the rest added or removed. */
   async setRows(setting: string, plugin: string, table: readonly (readonly string[])[]): Promise<void> {
     const block = await this.showSetting(setting, plugin)
+    await this.rows.waitUntilListed(block)
     const wanted = readTable(table)
     for (const [index, cells] of wanted.entries()) {
       const row = index < (await this.rows.getRows(block).count()) ? this.rows.getRows(block).nth(index) : await this.rows.add(block)

@@ -34,7 +34,6 @@ const HOST = '127.0.0.1'
 /** The seconds a stand-in program takes to list its models, about as long as the real programs take. */
 const LISTING_SECONDS = 1
 
-/** A Claude Code that lists the models when its control protocol asks for them, and does nothing else. */
 function createClaudeScript(models: readonly string[]): string {
   const answer = JSON.stringify({
     type: 'control_response',
