@@ -1,6 +1,11 @@
 [
   {
     "kind": "index",
+    "name": "absent_files_by_size",
+    "body": "CREATE INDEX absent_files_by_size ON absent_files (vault_id, size, hash)"
+  },
+  {
+    "kind": "index",
     "name": "app_state_by_global_key",
     "body": "CREATE UNIQUE INDEX app_state_by_global_key ON app_state (key) WHERE vault IS NULL"
   },
@@ -357,7 +362,7 @@
   {
     "kind": "table",
     "name": "text_versions",
-    "body": "CREATE TABLE text_versions (\n    id                  INTEGER PRIMARY KEY,\n    vault               TEXT    NOT NULL,\n    file                TEXT    NOT NULL,\n    file_size           INTEGER NOT NULL,\n    file_modified       INTEGER NOT NULL,\n    path                TEXT    NOT NULL,\n    plugin_id           TEXT    NOT NULL,\n    key                 TEXT    NOT NULL,\n    source_version_id   TEXT    NOT NULL,\n    kind                TEXT    NOT NULL,\n    input_hash          TEXT    NOT NULL,\n    text_hash           TEXT    NOT NULL,\n    root_size           INTEGER NOT NULL,\n    root_hash           TEXT    NOT NULL,\n    root_property_key   TEXT    NOT NULL,\n    root_property_value TEXT    NOT NULL,\n    is_partial          INTEGER NOT NULL,\n    create_time         INTEGER NOT NULL,\n    write_time          INTEGER NOT NULL,\n    UNIQUE (vault, file)\n)"
+    "body": "CREATE TABLE text_versions (\n    id                  INTEGER PRIMARY KEY,\n    vault               TEXT    NOT NULL,\n    file                TEXT    NOT NULL,\n    file_size           INTEGER NOT NULL,\n    file_modified       INTEGER NOT NULL,\n    path                TEXT    NOT NULL,\n    plugin_id           TEXT    NOT NULL,\n    key                 TEXT    NOT NULL,\n    source_version_id   TEXT    NOT NULL,\n    kind                TEXT    NOT NULL,\n    input_hash          TEXT    NOT NULL,\n    text_hash           TEXT    NOT NULL,\n    root_size           INTEGER NOT NULL,\n    root_hash           TEXT    NOT NULL,\n    root_property_key   TEXT    NOT NULL,\n    root_property_value TEXT    NOT NULL,\n    is_partial          INTEGER NOT NULL,\n    create_time         INTEGER NOT NULL,\n    write_time          INTEGER NOT NULL,\n    lost_time           INTEGER NOT NULL DEFAULT 0,\n    UNIQUE (vault, file)\n)"
   },
   {
     "kind": "table",

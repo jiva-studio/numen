@@ -29,7 +29,7 @@ type movedVersionsScene struct {
 	texts   *textstore.Stores
 	version domain.TextVersion
 	refresh indexing.Refresh
-	lost    *textversion.DeleteLostTexts
+	lost    textversion.LostTextDeps
 	done    chan struct{}
 	held    chan struct{}
 }
@@ -50,10 +50,10 @@ func newMovedVersionsScene(t *testing.T) *movedVersionsScene {
 		Ledger: db.Ledger,
 	})
 	texts := textversiontest.NewVersionsOfAnyPlugin(s.texts.Versions, s.texts.Files, s.texts.Readers, s.texts.Clock)
-	s.lost = textversion.NewDeleteLostTexts(textversion.LostTextDeps{
-		Texts: texts.Texts, Moves: heldMoves{VaultWriters: wiring.Writers, held: s.held}, Plugins: textversiontest.InstalledPlugins{},
-		Absent: db.Vaults().AbsentFiles(), Clock: wiring.Clock, Report: func(domain.VaultID) {},
-	})
+	s.lost = textversion.LostTextDeps{
+		Texts: texts.Texts, Moves: heldMoves{VaultWriters: wiring.Writers, held: s.held},
+		Files: textversion.NewFileLists(textversiontest.InstalledPlugins{}, db.Vaults().AbsentFiles()), Clock: wiring.Clock, Report: func(domain.VaultID) {},
+	}
 	if _, err := s.refresh.Execute(t.Context(), v, []string{entropyTalk}); err != nil {
 		t.Fatal(err)
 	}
@@ -71,13 +71,26 @@ func (s *movedVersionsScene) searchDuringMove(ctx context.Context, t *testing.T,
 		if _, err := s.refresh.Execute(context.WithoutCancel(ctx), s.v, []string{from}); err != nil {
 			t.Errorf("the refresh of %s failed: %v", from, err)
 		}
-		if err := s.lost.Execute(context.WithoutCancel(ctx), s.v); err != nil {
+		if err := textversion.NewDeleteLostTexts(s.lost).Execute(context.WithoutCancel(ctx), s.v); err != nil {
 			t.Errorf("the search for lost texts failed: %v", err)
 		}
 	}()
 	select {
 	case <-s.done:
 	case <-s.held:
+	}
+}
+
+// indexAt reads the note at the path the move gave it, and searches for lost texts again.
+func (s *movedVersionsScene) indexAt(t *testing.T, path string) {
+	t.Helper()
+	<-s.done
+	if _, err := s.refresh.Execute(t.Context(), s.v, []string{path}); err != nil {
+		t.Fatal(err)
+	}
+	s.lost.Moves = s.wiring.Writers
+	if err := textversion.NewDeleteLostTexts(s.lost).Execute(t.Context(), s.v); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -159,6 +172,7 @@ func TestMovingANoteDuringASearchForLostTextsKeepsItsTextVersions(t *testing.T) 
 	if _, _, err := note.NewMoveFile(move, s.db.Chunks().Sources(), nil).Execute(t.Context(), s.v, entropyTalk, to); err != nil {
 		t.Fatal(err)
 	}
+	s.indexAt(t, to)
 
 	s.requireVersionAt(t, to)
 }
@@ -177,6 +191,7 @@ func TestRenamingANoteDuringASearchForLostTextsKeepsItsTextVersions(t *testing.T
 	if _, err := move.Execute(t.Context(), s.v, entropyTalk, to); err != nil {
 		t.Fatal(err)
 	}
+	s.indexAt(t, to)
 
 	s.requireVersionAt(t, to)
 }

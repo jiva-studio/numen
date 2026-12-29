@@ -52,8 +52,8 @@ type Write struct {
 	arrive Arrival
 }
 
-// Arrival receives each file of the application itself that was written, before any plugin is told of it. name is
-// relative to the service folder.
+// Arrival receives each file of the application itself that was written, before any plugin is notified of
+// it. name is relative to the service folder.
 type Arrival func(ctx context.Context, v domain.Vault, entryID, name string)
 
 // Drop drops what the application keeps of a declared file of its own before the file is removed. name is relative

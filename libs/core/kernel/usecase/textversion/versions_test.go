@@ -332,7 +332,6 @@ func TestRecordVersionRejectsInvalidVersions(t *testing.T) {
 	}
 }
 
-// getScanPut is what a plugin puts for the scan it read, whatever happened to the file since.
 func (s *scene) getScanPut(words string) plugin.TextPut {
 	return plugin.TextPut{
 		Path: scanPath, Key: "scan", Kind: kindRecognition, InputHash: s.getContentHash(), InputSize: int64(len(s.files[scanPath])),

@@ -61,6 +61,7 @@ func (c Config) openWindow(
 	startup.HandleError, startup.Profile.HasNoTrash = settingsDeps.HandleError, c.HasNoTrash
 	historyLimits := settingswiring.NewHistoryLimits(settingsDeps, c.HistorySize)
 	searchDeps.PluginReader = getPluginReader(install.Endpoints)
+	searchDeps.LostTexts = vaultwiring.NewLostTexts(vaultDeps, db, getRunningExecution(exec, c.SafeMode).Runtime.Listing)
 	searchDeps, vaultDeps = recordHistory(searchDeps, vaultDeps, db, historyLimits)
 	trims := newHistoryTrims(c, res, vaultDeps, db, historyLimits)
 	startup.Closers = append(startup.Closers, trims.Stop)
@@ -110,8 +111,7 @@ func getWindowVersions(c Config, exec *PluginExecution, res *Resources, startup 
 	}
 	running := getRunningExecution(exec, c.SafeMode)
 	return vaultwiring.NewTextVersions(vaultwiring.TextVersionDeps{
-		Options: vaultconfig.Options{ServiceDir: c.ServiceDir}, Clock: GetClock(res), Locks: res.vault.locks, AbsentFiles: res.absentFiles,
-		Report: getDataWake(running),
+		Options: vaultconfig.Options{ServiceDir: c.ServiceDir}, Clock: GetClock(res), AbsentFiles: res.absentFiles, Report: getDataWake(running),
 	}, running.Runtime.Listing, startup.DB)
 }
 

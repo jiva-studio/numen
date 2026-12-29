@@ -96,7 +96,7 @@ func TestWrite_WithTwoCreatesOfOneFile(t *testing.T) {
 	})
 }
 
-func TestWrite_RecordsAFileOfTheApplicationBeforeThePluginsAreTold(t *testing.T) {
+func TestWrite_ReportsAFileOfTheApplicationAfterItsArrival(t *testing.T) {
 	store := &heldStore{files: map[string][]byte{}, released: make(chan struct{})}
 	close(store.released)
 	paths := datafiles.Paths{Folder: ".numen", ListEntries: func() []vaultdata.Entry {

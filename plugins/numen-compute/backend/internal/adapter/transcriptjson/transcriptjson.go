@@ -25,7 +25,6 @@ type storedCue struct {
 // Codec reads and writes the selector of a segment and an answer of the server.
 type Codec struct{}
 
-// ParseAnswer returns the cues of an answer.
 func (Codec) ParseAnswer(raw []byte) ([]transcript.Cue, error) {
 	var stored []storedCue
 	if err := json.Unmarshal(raw, &stored); err != nil {

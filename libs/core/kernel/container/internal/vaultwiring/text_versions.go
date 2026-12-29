@@ -6,53 +6,47 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/datafiles"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultabsent"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // TextVersions is what the application does with the text versions of the files of the vaults: recording
-// them, reading them, reporting that they changed, deleting those of deleted files and following the files of the texts.
-// All work the same stores.
+// them, reading them, and reporting that they changed. The three work the same stores.
 type TextVersions struct {
 	Versions *textversion.Versions
 	Texts    *textversion.Texts
 	Changes  *textversion.Changes
-	Lost     *textversion.DeleteLostTexts
-	Files    *textversion.ReadFiles
 }
 
 // TextVersionDeps are what the text versions are made over. Report receives a vault whose files of texts changed on
-// this device, and may be nil. Locks holds back the moves of the vaults.
+// this device, and may be nil.
 type TextVersionDeps struct {
 	Options     vaultconfig.Options
 	Clock       Clock
-	Locks       *vaultwriter.Locks
 	AbsentFiles vaultport.AbsentFiles
 	Report      textversion.VaultReport
 }
 
-// TextPlugins are the plugins of the installation: which of them may record text versions, and which list files.
-type TextPlugins interface {
-	textversion.TextPlugins
-	textversion.InstalledPlugins
-}
-
 // NewTextVersions returns the text versions of the vaults of the index, which the plugins that are enabled may record.
-func NewTextVersions(deps TextVersionDeps, plugins TextPlugins, db *Index) *TextVersions {
+func NewTextVersions(deps TextVersionDeps, plugins textversion.TextPlugins, db *Index) *TextVersions {
 	texts := newTexts(deps, db, derivedfile.NewDecodedTexts(derivedfile.DefaultDecodedBudget))
 	changes := textversion.NewChanges(texts, getTextReport(deps.Report))
-	return &TextVersions{
-		Versions: textversion.NewVersions(texts, plugins, deps.Clock, changes), Texts: texts, Changes: changes,
-		Files: textversion.NewReadFiles(texts, changes),
-		Lost: textversion.NewDeleteLostTexts(textversion.LostTextDeps{
-			Texts: texts, Moves: vaultwriter.VaultWriters{Options: deps.Options, Locks: deps.Locks}, Plugins: plugins,
-			Absent: db.Vaults().AbsentFiles(), Clock: deps.Clock, Report: changes.ReportTextFiles,
-		}),
+	return &TextVersions{Versions: textversion.NewVersions(texts, plugins, deps.Clock, changes), Texts: texts, Changes: changes}
+}
+
+// NewLostTexts returns the deletion of the texts whose files were deleted, or nil for a device without text versions.
+func NewLostTexts(c Parts, db *Index, plugins textversion.InstalledPlugins) indexing.LostTexts {
+	if c.TextVersions == nil {
+		return nil
 	}
+	return textversion.NewDeleteLostTexts(textversion.LostTextDeps{
+		Texts: c.TextVersions.Texts, Moves: c.Writers, Files: textversion.NewFileLists(plugins, db.Vaults().AbsentFiles()),
+		Clock: c.Clock, Report: c.TextVersions.Changes.ReportTextFiles,
+	})
 }
 
 func newTexts(deps TextVersionDeps, db *Index, decoded *derivedfile.DecodedTexts) *textversion.Texts {
@@ -77,7 +71,7 @@ func NewListingReport(versions *TextVersions, show func(domain.VaultID, []string
 
 // NewKeepTextFiles returns the keeping of the records of the texts of the vaults of the list up to date with their files.
 func NewKeepTextFiles(versions *TextVersions, vaults vaultport.VaultList, clock Clock) *textversion.KeepFiles {
-	return textversion.NewKeepFiles(vaults, versions.Files, clock)
+	return textversion.NewKeepFiles(vaults, textversion.NewReadFiles(versions.Texts, versions.Changes), clock)
 }
 
 // NewTextArrival returns what records a file of a text as soon as it came, or nil for a device without text versions.
@@ -85,7 +79,7 @@ func NewTextArrival(versions *TextVersions) datafiles.Arrival {
 	if versions == nil {
 		return nil
 	}
-	return versions.Files.ReadArrived
+	return textversion.NewReadFiles(versions.Texts, versions.Changes).ReadArrived
 }
 
 // NewTextData returns the texts of a vault as data to delete.

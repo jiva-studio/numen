@@ -148,14 +148,6 @@ func GetTextReaders(readers textport.Readers, versions *TextVersions) textport.R
 	return versions.Texts
 }
 
-// GetLostTexts returns the deletion of the texts whose files were deleted, or nil for a device without text versions.
-func GetLostTexts(versions *TextVersions) indexing.LostTexts {
-	if versions == nil {
-		return nil
-	}
-	return versions.Lost
-}
-
 func SetPluginTexts(lender *hostendpoint.Lender, versions *TextVersions) {
 	if versions == nil {
 		lender.Update(func(l *hostendpoint.Lent) { l.Texts = nil })

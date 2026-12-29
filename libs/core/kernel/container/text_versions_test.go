@@ -187,7 +187,7 @@ func refreshPaths(t *testing.T, vaultDeps vaultwiring.Parts, db *Index, v domain
 	}
 }
 
-func TestDeletingAFileOnDiskRemovesItsTextVersions(t *testing.T) {
+func TestATalkDeletedOnDiskIsNotFound(t *testing.T) {
 	t.Parallel()
 	talk := newTalkIndex(t)
 	s, vaultDeps, db, v := talk.plan, talk.parts, talk.db, talk.vault
@@ -197,10 +197,6 @@ func TestDeletingAFileOnDiskRemovesItsTextVersions(t *testing.T) {
 
 	refreshPaths(t, vaultDeps, db, v, talkPath)
 
-	stores := textstore.NewStores(db.DB, v)
-	if records, files := stores.ListRecords(t, ""), stores.ListFiles(t); len(records) != 0 || len(files) != 0 {
-		t.Fatalf("after the delete the vault has the texts %+v in %v, want none", records, files)
-	}
 	found, err := searchwiring.NewSearch(vaultwiring.NewTextSearch(s, 0), db, nil, search.SourceStatus{}).Execute(t.Context(), v, "heron", search.Parameters{})
 	if err != nil {
 		t.Fatal(err)

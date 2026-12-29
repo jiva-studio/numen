@@ -118,7 +118,7 @@ func (r *Repository) ListVersionsWithoutFile(ctx context.Context, vaultID domain
 	return r.query(ctx, listWithoutFileSQL, string(vaultID))
 }
 
-// SetVersionLost files the version of a file at no path, lost at the time.
+// SetVersionLost also clears the path the version is filed at.
 func (r *Repository) SetVersionLost(ctx context.Context, vaultID domain.VaultID, file string, lostTime time.Time) error {
 	if _, err := sqlwrite.Exec(ctx, r.write, getStatement("set_lost"), lostTime.UnixNano(), string(vaultID), file); err != nil {
 		return fmt.Errorf("mark the version of the file %s as lost: %w", file, err)

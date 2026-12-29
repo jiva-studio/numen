@@ -480,7 +480,7 @@ func (d *syncedDevice) deleteBook(t *testing.T) {
 func (d *syncedDevice) deleteTextsLostTwoDaysAgo(t *testing.T, plugins textversiontest.InstalledPlugins) {
 	t.Helper()
 	lost := textversion.NewDeleteLostTexts(textversion.LostTextDeps{
-		Texts: d.parts.TextVersions.Texts, Moves: d.parts.Writers, Plugins: plugins, Absent: d.parts.AbsentFiles,
+		Texts: d.parts.TextVersions.Texts, Moves: d.parts.Writers, Files: textversion.NewFileLists(plugins, d.parts.AbsentFiles),
 		Clock: testsupport.NewClockAt(d.parts.Clock.Now().Add(48 * time.Hour)), Report: func(domain.VaultID) {},
 	})
 	if err := lost.Execute(t.Context(), d.vault); err != nil {
@@ -529,7 +529,7 @@ func TestATextRecordedRightBeforeAQuitIsReadByTheNextPass(t *testing.T) {
 	phone.copyDeclaredFiles(t, computer)
 
 	for _, name := range phone.listTexts(t) {
-		phone.parts.TextVersions.Files.ReadArrived(t.Context(), phone.vault, text.DataID, text.FilesFolder+"/"+name)
+		vaultwiring.NewTextArrival(phone.parts.TextVersions)(t.Context(), phone.vault, text.DataID, text.FilesFolder+"/"+name)
 	}
 	phone.vectors.Keep.ReadArrived(t.Context(), func(err error) { t.Errorf("the arrived files: %v", err) })
 	phone.index(t)

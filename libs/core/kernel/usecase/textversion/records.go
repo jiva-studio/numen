@@ -158,8 +158,6 @@ func (u textRecords) deleteRecords(ctx context.Context, v domain.Vault, records 
 	return errors.Join(failed...)
 }
 
-// findRootPath finds a file of the vault that has the root now, and returns "" where none has. A file whose content cannot be
-// read has it not.
 func (u textRecords) findRootPath(ctx context.Context, v domain.Vault, root text.Root) (string, error) {
 	reader, err := u.stores.OpenVersionReader(v)
 	if err != nil {

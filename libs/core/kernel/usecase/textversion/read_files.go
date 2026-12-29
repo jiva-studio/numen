@@ -74,8 +74,8 @@ func (u *ReadFiles) Execute(ctx context.Context, v domain.Vault) (SkippedFiles, 
 	return skipped, dropErr
 }
 
-// ReadArrived records a file that has just come where entryID is the data the texts are declared under, so a plugin that
-// is told of the file finds its text. A file that cannot be recorded is left to the next Execute, which reports why.
+// ReadArrived records a file that has just come where entryID is the data the texts are declared under, so a plugin
+// that is notified of the file finds its text. A file that cannot be recorded is left to the next Execute, which reports why.
 func (u *ReadFiles) ReadArrived(ctx context.Context, v domain.Vault, entryID, name string) {
 	if entryID != text.DataID {
 		return

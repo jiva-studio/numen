@@ -41,12 +41,11 @@ func newVersionScene(t *testing.T, notes map[string]string) *versionScene {
 
 func (s *versionScene) newLostTexts() *textversion.DeleteLostTexts {
 	return textversion.NewDeleteLostTexts(textversion.LostTextDeps{
-		Texts:   textversiontest.NewVersionsOfAnyPlugin(s.texts.Versions, s.texts.Files, s.texts.Readers, s.texts.Clock).Texts,
-		Moves:   vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
-		Plugins: textversiontest.InstalledPlugins{},
-		Absent:  s.db.Vaults().AbsentFiles(),
-		Clock:   s.clock,
-		Report:  func(domain.VaultID) {},
+		Texts:  textversiontest.NewVersionsOfAnyPlugin(s.texts.Versions, s.texts.Files, s.texts.Readers, s.texts.Clock).Texts,
+		Moves:  vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
+		Files:  textversion.NewFileLists(textversiontest.InstalledPlugins{}, s.db.Vaults().AbsentFiles()),
+		Clock:  s.clock,
+		Report: func(domain.VaultID) {},
 	})
 }
 

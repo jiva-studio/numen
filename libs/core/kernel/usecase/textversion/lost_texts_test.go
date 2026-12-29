@@ -38,17 +38,21 @@ func newLostScene(t *testing.T) *lostScene {
 	s.runEntry(t, ocr)
 	l := &lostScene{scene: s, clock: testsupport.NewClock(), faults: broken}
 	l.deps = textversion.LostTextDeps{
-		Texts: s.versions.Texts, Moves: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, Plugins: textversiontest.InstalledPlugins{},
-		Absent: s.stores.Index.Vaults().AbsentFiles(), Clock: l.clock,
+		Texts: s.versions.Texts, Moves: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, Files: s.newFileLists(textversiontest.InstalledPlugins{}),
+		Clock:  l.clock,
 		Report: func(id domain.VaultID) { l.reported = append(l.reported, id) },
 	}
 	return l
 }
 
+func (s *scene) newFileLists(plugins textversiontest.InstalledPlugins) textversion.FileLists {
+	return textversion.NewFileLists(plugins, s.stores.Index.Vaults().AbsentFiles())
+}
+
 func (l *lostScene) deleteScan(t *testing.T) {
 	t.Helper()
 	delete(l.files, scanPath)
-	if err := l.stores.Index.Chunks().Sources().RemoveSources(t.Context(), l.vault.ID, string(domain.KindFile), []string{scanPath}); err != nil {
+	if err := l.stores.Index.Chunks().Sources().RemoveSources(t.Context(), l.vault.ID, domain.KindFile, []string{scanPath}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -111,10 +115,10 @@ func TestAFileWithTheContentGetsTheLostTextsBack(t *testing.T) {
 func TestNoTextIsDeletedWhileTheFilesOfTheVaultAreNotKnown(t *testing.T) {
 	for name, change := range map[string]func(t *testing.T, l *lostScene){
 		"a plugin that lists files is installed": func(_ *testing.T, l *lostScene) {
-			l.deps.Plugins = textversiontest.InstalledPlugins{"files.provider"}
+			l.deps.Files = l.newFileLists(textversiontest.InstalledPlugins{"files.provider"})
 		},
 		"the plugins are not known": func(_ *testing.T, l *lostScene) {
-			l.deps.Plugins = textversiontest.InstalledPlugins(nil)
+			l.deps.Files = l.newFileLists(nil)
 		},
 		"a file is listed and not here": func(t *testing.T, l *lostScene) {
 			t.Helper()

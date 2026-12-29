@@ -43,16 +43,15 @@ func (r Root) IsProperty() bool { return r.Property.Key != "" }
 
 // Record is one file of a text version as the index holds it. The path of the version is the file of the vault the
 // text is filed at, and empty while no file of the vault has its root. FileSize and FileTime are those of the file of
-// the text when it was read.
+// the text when it was read. LostTime is when the file of the vault was first missed: zero for a version that has a file,
+// and for one that waits for a file this device never had.
 type Record struct {
 	Version   domain.TextVersion
 	Root      Root
 	WriteTime time.Time
 	FileSize  int64
 	FileTime  time.Time
-	// LostTime is when the file the version was filed at was first missed. It is zero for a version that has a file, and
-	// for one that waits for a file this device never had.
-	LostTime time.Time
+	LostTime  time.Time
 }
 
 // CreateFileName returns the name of the file of the record. Records that differ only in their times and in the path

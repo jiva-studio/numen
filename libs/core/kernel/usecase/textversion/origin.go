@@ -22,7 +22,10 @@ type origin struct {
 	records []text.Record
 }
 
-func (u *Versions) findOrigin(ctx context.Context, v domain.Vault, version domain.TextVersion, inputSize int64) (origin, error) {
+// originFinder finds what a new version is made from among the files and the texts of a vault.
+type originFinder struct{ texts *Texts }
+
+func (u originFinder) findOrigin(ctx context.Context, v domain.Vault, version domain.TextVersion, inputSize int64) (origin, error) {
 	contentHash, err := u.texts.records.findVersionedHash(ctx, v, version.Path)
 	if err != nil && !errors.Is(err, text.ErrFileUnreadable) {
 		return origin{}, err
@@ -46,7 +49,7 @@ func (u *Versions) findOrigin(ctx context.Context, v domain.Vault, version domai
 	return u.findContentOrigin(ctx, v, version, inputSize, at)
 }
 
-func (u *Versions) findSourceOrigin(ctx context.Context, v domain.Vault, version domain.TextVersion, at origin) (origin, error) {
+func (u originFinder) findSourceOrigin(ctx context.Context, v domain.Vault, version domain.TextVersion, at origin) (origin, error) {
 	refusal := fmt.Errorf("%w: %s is no other version of %s", text.ErrInvalidVersion, version.Source, version.Path)
 	if version.Source == version.GetID() {
 		return origin{}, refusal
@@ -72,7 +75,7 @@ func (u *Versions) findSourceOrigin(ctx context.Context, v domain.Vault, version
 	return u.findRootOrigin(ctx, v, records[i].Root)
 }
 
-func (u *Versions) findContentOrigin(
+func (u originFinder) findContentOrigin(
 	ctx context.Context, v domain.Vault, version domain.TextVersion, inputSize int64, at origin,
 ) (origin, error) {
 	root, err := u.readContentRoot(ctx, v, version.Path)
@@ -94,7 +97,7 @@ func (u *Versions) findContentOrigin(
 	return u.findRootOrigin(ctx, v, text.Root{Size: inputSize, Hash: version.InputHash})
 }
 
-func (u *Versions) readContentRoot(ctx context.Context, v domain.Vault, path string) (text.Root, error) {
+func (u originFinder) readContentRoot(ctx context.Context, v domain.Vault, path string) (text.Root, error) {
 	vault, err := u.texts.records.readers.Open(v)
 	if err != nil {
 		return text.Root{}, err
@@ -107,7 +110,7 @@ func (u *Versions) readContentRoot(ctx context.Context, v domain.Vault, path str
 	return text.Root{Size: stat.Size, Hash: hash}, err
 }
 
-func (u *Versions) findRootOrigin(ctx context.Context, v domain.Vault, root text.Root) (origin, error) {
+func (u originFinder) findRootOrigin(ctx context.Context, v domain.Vault, root text.Root) (origin, error) {
 	path, err := u.texts.records.findRootPath(ctx, v, root)
 	if err != nil {
 		return origin{}, err
@@ -120,7 +123,7 @@ func (u *Versions) findRootOrigin(ctx context.Context, v domain.Vault, root text
 	return origin{path: path, root: root, records: records}, nil
 }
 
-func (u *Versions) listVaultRecords(ctx context.Context, v domain.Vault) ([]text.Record, error) {
+func (u originFinder) listVaultRecords(ctx context.Context, v domain.Vault) ([]text.Record, error) {
 	reader, err := u.texts.records.stores.OpenVersionReader(v)
 	if err != nil {
 		return nil, err

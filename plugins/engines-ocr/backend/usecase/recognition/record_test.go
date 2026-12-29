@@ -122,7 +122,7 @@ func TestARecordWithABoxThatIsNoNumberIsNotSaved(t *testing.T) {
 	if err := writeRecord(t.Context(), folder, progressjson.Codec{}, rec); !errors.As(err, &unsupported) {
 		t.Errorf("writeRecord = %v, want an unsupported value", err)
 	}
-	if _, err := putVersion(t.Context(), reach{store: folder, format: progressjson.Codec{}}, rec); err == nil {
+	if _, err := putVersion(t.Context(), reach{store: folder, format: progressjson.Codec{}}, rec, 1); err == nil {
 		t.Error("the version of the record was put")
 	}
 	if names := folder.ListNames(); len(names) != 0 {

@@ -11,8 +11,7 @@ type TextPut struct {
 	SourceProperty domain.TextSourceProperty
 	Kind           domain.TextKind
 	InputHash      string
-	// InputSize is the size of the content InputHash is the hash of.
-	InputSize int64
+	InputSize      int64
 
 	KeptSegmentCount int
 	Segments         []domain.TextSegment

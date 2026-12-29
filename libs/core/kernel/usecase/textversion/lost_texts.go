@@ -39,22 +39,49 @@ type AbsentFiles interface {
 	ListAbsentFiles(ctx context.Context, v domain.Vault) ([]vault.AbsentFile, error)
 }
 
+// FileLists tells whether the files a vault has are known on this device. While a plugin that lists absent files is
+// installed, enabled or not, they are not: its list can be old, so a file it does not name can still be in the vault.
+type FileLists struct {
+	plugins InstalledPlugins
+	absent  AbsentFiles
+}
+
+func NewFileLists(plugins InstalledPlugins, absent AbsentFiles) FileLists {
+	return FileLists{plugins: plugins, absent: absent}
+}
+
+// IsComplete reports whether every file of the vault is held on this device.
+func (l FileLists) IsComplete(ctx context.Context, v domain.Vault) (bool, error) {
+	plugins := l.plugins.ListPlugins()
+	hasProvider := slices.ContainsFunc(plugins, func(one manifest.DiscoveredPlugin) bool {
+		return slices.Contains(one.Manifest.Capabilities, filesProvider)
+	})
+	if len(plugins) == 0 || hasProvider {
+		return false, nil
+	}
+	absent, err := l.absent.ListAbsentFiles(ctx, v)
+	return len(absent) == 0, err
+}
+
+// FileListCheck tells whether a file that is not in the index can still be in the vault.
+type FileListCheck interface {
+	IsComplete(ctx context.Context, v domain.Vault) (bool, error)
+}
+
 // LostTextDeps are what NewDeleteLostTexts builds the use case over. Report receives a vault that lost a text.
 type LostTextDeps struct {
-	Texts   *Texts
-	Moves   MoveExclusion
-	Plugins InstalledPlugins
-	Absent  AbsentFiles
-	Clock   machineport.Clock
-	Report  VaultReport
+	Texts  *Texts
+	Moves  MoveExclusion
+	Files  FileListCheck
+	Clock  machineport.Clock
+	Report VaultReport
 }
 
 // DeleteLostTexts deletes the texts of files that were deleted from a vault. A text whose root no file of the vault has is
 // filed at no file, and deleted a day later if no file has its root by then. A text that waits for a file this device never
 // had is kept.
 //
-// While a plugin that lists absent files is installed, enabled or not, no text is deleted: the list can be
-// old, so a file it does not name can still be in the vault.
+// No text is deleted while the files of the vault are not known.
 type DeleteLostTexts struct{ deps LostTextDeps }
 
 func NewDeleteLostTexts(deps LostTextDeps) *DeleteLostTexts { return &DeleteLostTexts{deps: deps} }
@@ -74,7 +101,7 @@ func (u *DeleteLostTexts) Execute(ctx context.Context, v domain.Vault) error {
 	if err != nil {
 		return err
 	}
-	if err := u.fileFoundTexts(ctx, v, missing); err != nil {
+	if err := u.setFoundPaths(ctx, v, missing); err != nil {
 		return err
 	}
 	if err := u.markTexts(ctx, v, lost, missing); err != nil {
@@ -83,7 +110,7 @@ func (u *DeleteLostTexts) Execute(ctx context.Context, v domain.Vault) error {
 	return u.deleteOldTexts(ctx, v, missing)
 }
 
-func (u *DeleteLostTexts) fileFoundTexts(ctx context.Context, v domain.Vault, missing []text.Record) error {
+func (u *DeleteLostTexts) setFoundPaths(ctx context.Context, v domain.Vault, missing []text.Record) error {
 	reader, err := u.deps.Texts.records.stores.OpenVersionReader(v)
 	if err != nil {
 		return err
@@ -100,14 +127,14 @@ func (u *DeleteLostTexts) fileFoundTexts(ctx context.Context, v domain.Vault, mi
 		if one.LostTime.IsZero() || isMissing[one.Version.File] {
 			continue
 		}
-		if err := u.fileText(ctx, v, reader, one); err != nil {
+		if err := u.setFoundPath(ctx, v, reader, one); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (u *DeleteLostTexts) fileText(ctx context.Context, v domain.Vault, reader textport.VersionReader, one text.Record) error {
+func (u *DeleteLostTexts) setFoundPath(ctx context.Context, v domain.Vault, reader textport.VersionReader, one text.Record) error {
 	paths, err := reader.ListRootPaths(ctx, []text.Root{one.Root})
 	if err != nil || len(paths) == 0 {
 		return err
@@ -147,23 +174,11 @@ func (u *DeleteLostTexts) deleteOldTexts(ctx context.Context, v domain.Vault, mi
 	if len(old) == 0 {
 		return nil
 	}
-	isComplete, err := u.isFileListComplete(ctx, v)
+	isComplete, err := u.deps.Files.IsComplete(ctx, v)
 	if err != nil || !isComplete {
 		return err
 	}
 	err = u.deps.Texts.records.deleteRecords(ctx, v, old)
 	u.deps.Report(v.ID)
 	return err
-}
-
-func (u *DeleteLostTexts) isFileListComplete(ctx context.Context, v domain.Vault) (bool, error) {
-	plugins := u.deps.Plugins.ListPlugins()
-	hasProvider := slices.ContainsFunc(plugins, func(one manifest.DiscoveredPlugin) bool {
-		return slices.Contains(one.Manifest.Capabilities, filesProvider)
-	})
-	if len(plugins) == 0 || hasProvider {
-		return false, nil
-	}
-	absent, err := u.deps.Absent.ListAbsentFiles(ctx, v)
-	return len(absent) == 0, err
 }

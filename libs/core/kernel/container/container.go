@@ -225,8 +225,7 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 	plan := vaultwiring.IndexPlan{
 		ChunkPolicy:        vaultwiring.ChunkPolicy{Chunks: res.chunks, Profiles: exec.Runtime.Resolver},
 		ShouldRebuildIndex: c.ShouldRebuildIndex,
-		VaultReaders:       base.Readers, Writers: base.Writers, TextReaders: vaultwiring.GetTextReaders(res.TextReaders, texts),
-		LostTexts: vaultwiring.GetLostTexts(texts), HandleError: settings.HandleError,
+		VaultReaders:       base.Readers, Writers: base.Writers, TextReaders: vaultwiring.GetTextReaders(res.TextReaders, texts), HandleError: settings.HandleError,
 	}
 	base.FollowSetting = settingswiring.FollowSetting(settings)
 	base = setVaultSearch(base, plan.ChunkPolicy)
@@ -252,13 +251,13 @@ func setVaultSearch(v vaultwiring.Parts, chunks vaultwiring.ChunkPolicy) vaultwi
 func openIndexedVault(plan vaultwiring.IndexPlan, v vaultwiring.Parts, db *vaultwiring.Index, exec *PluginExecution) (vaultwiring.IndexPlan, vaultwiring.Parts) {
 	v = openVaultTextVersions(v, db, exec, plan.ChunkPolicy)
 	plan.TextReaders = vaultwiring.GetTextReaders(plan.TextReaders, v.TextVersions)
-	plan.LostTexts = vaultwiring.GetLostTexts(v.TextVersions)
+	plan.LostTexts = vaultwiring.NewLostTexts(v, db, exec.Runtime.Listing)
 	return plan, v
 }
 
 func openVaultTextVersions(v vaultwiring.Parts, db *vaultwiring.Index, exec *PluginExecution, chunks vaultwiring.ChunkPolicy) vaultwiring.Parts {
 	v.TextVersions = vaultwiring.NewTextVersions(vaultwiring.TextVersionDeps{
-		Options: v.Options, Clock: v.Clock, Locks: v.Writers.Locks, AbsentFiles: v.AbsentFiles, Report: getDataWake(exec),
+		Options: v.Options, Clock: v.Clock, AbsentFiles: v.AbsentFiles, Report: getDataWake(exec),
 	}, exec.Runtime.Listing, db)
 	return setVaultSearch(v, chunks)
 }

@@ -67,7 +67,7 @@ func (u *Versions) saveVersion(ctx context.Context, v domain.Vault, one newVersi
 	if err := checkVersionFields(one.version); err != nil {
 		return domain.TextVersion{}, err
 	}
-	from, err := u.findOrigin(ctx, v, one.version, one.inputSize)
+	from, err := originFinder{texts: u.texts}.findOrigin(ctx, v, one.version, one.inputSize)
 	if err != nil {
 		return domain.TextVersion{}, err
 	}

@@ -151,7 +151,7 @@ func TestARecordingIsNotSentAgainAfterTheHostStoredNoTranscript(t *testing.T) {
 	s.checkNoAnswer(t)
 }
 
-func TestAnAnswerThatCannotBeKeptIsReportedAndStored(t *testing.T) {
+func TestAFailedWriteOfAnAnswerIsReportedAndTheTranscriptIsStored(t *testing.T) {
 	s := newScene(t)
 	s.space.Folder.SetError("Write", errHost)
 
