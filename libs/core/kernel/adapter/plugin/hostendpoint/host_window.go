@@ -103,10 +103,7 @@ func (e *windowEndpoint) ReadOpenTabs(
 	if err != nil || code != 0 {
 		return connect.NewResponse(&v1.HostWindowServiceReadOpenTabsResponse{Error: code}), err
 	}
-	tabs := make([]*v1.OpenTab, 0, len(open.Tabs))
-	for _, tab := range open.Tabs {
-		tabs = append(tabs, convertTabToWire(tab))
-	}
+	tabs := convertList(open.Tabs, convertTabToWire)
 	return connect.NewResponse(&v1.HostWindowServiceReadOpenTabsResponse{Tabs: tabs, ActiveId: open.ActiveID}), nil
 }
 

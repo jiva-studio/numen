@@ -170,10 +170,7 @@ func (e *searchEndpoint) EmbedTexts(
 	if err != nil || code != 0 {
 		return connect.NewResponse(&v1.EmbedTextsResponse{Error: code}), err
 	}
-	vectors := make([]*v1.FloatVector, len(embedded.Vectors))
-	for i, one := range embedded.Vectors {
-		vectors[i] = &v1.FloatVector{Values: one}
-	}
+	vectors := convertList(embedded.Vectors, func(one []float32) *v1.FloatVector { return &v1.FloatVector{Values: one} })
 	return connect.NewResponse(&v1.EmbedTextsResponse{Recipe: embedded.Recipe, Vectors: vectors}), nil
 }
 
@@ -196,10 +193,7 @@ func (e *searchEndpoint) SampleSimilarities(
 	if err != nil || code != 0 {
 		return connect.NewResponse(&v1.SampleSimilaritiesResponse{Error: code}), err
 	}
-	rows := make([]*v1.SimilarityRow, len(sample.Rows))
-	for i, one := range sample.Rows {
-		rows[i] = &v1.SimilarityRow{Values: one}
-	}
+	rows := convertList(sample.Rows, func(one []float64) *v1.SimilarityRow { return &v1.SimilarityRow{Values: one} })
 	return connect.NewResponse(&v1.SampleSimilaritiesResponse{
 		ChunkCount:  checkedint.ClampInt32(sample.ChunkCount),
 		SourceCount: checkedint.ClampInt32(sample.SourceCount),
