@@ -194,3 +194,28 @@ func TestExecute_DownloadsTheFilesOfAnEntryThatIsBackAndRemovesTheOnesRemovedMea
 		t.Error("Execute() left the listing needed")
 	}
 }
+
+func TestExecute_TakesTheFileOfTheServerWithoutARecordOrAtTheSameTime(t *testing.T) {
+	for name, tc := range map[string]struct {
+		age      time.Duration
+		isSynced bool
+	}{
+		"no record":     {age: time.Hour, isSynced: false},
+		"the same time": {age: 0, isSynced: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newDeclaredWorld(t)
+			addFile(w, declaredPath, "ours", w.Clock.Time.Add(tc.age))
+			if tc.isSynced {
+				w.State.Records = []transfer.FileRecord{{FileID: pulltest.MakeFileID(1), Path: declaredPath, BaseHash: "old", Version: 1}}
+			}
+			stored, _ := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 2, declaredPath, []byte("theirs"))
+
+			pullPage(t, w, stored)
+
+			if got := string(w.Files.Written[declaredPath]); got != "theirs" {
+				t.Errorf("Execute() wrote %q, want the file of the server", got)
+			}
+		})
+	}
+}

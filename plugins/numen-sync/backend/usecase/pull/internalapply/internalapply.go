@@ -91,7 +91,7 @@ func isLocalKept(local transfer.LocalFile, meta note.Meta, record transfer.FileR
 		return true
 	case local.Hash == "":
 		return isKnown && record.Path == meta.Path
-	case isKnown && local.Hash == record.BaseHash:
+	case !isKnown, local.Hash == record.BaseHash:
 		return false
 	}
 	return local.Stat.ModTime.After(time.Unix(0, meta.MTime))
