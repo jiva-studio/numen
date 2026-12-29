@@ -60,7 +60,7 @@ func TestTheTextOfABookIsAVersionMadeFromTheFile(t *testing.T) {
 	space, text := writeTextOf(t, raw)
 
 	hash := domain.HashContent(raw)
-	want := host.TextPut{Path: "book.epub", Key: "text", Kind: "book-text", InputHash: hash}
+	want := host.TextPut{Path: "book.epub", Key: "text", Kind: "book-text", InputHash: hash, InputSize: int64(len(raw))}
 	puts := space.Texts.ListPuts()
 	if len(puts) != 1 {
 		t.Fatalf("the versions are %+v, want one", puts)

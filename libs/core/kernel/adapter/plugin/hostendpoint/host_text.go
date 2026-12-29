@@ -92,7 +92,7 @@ func (e *textEndpoint) PutTextVersion(
 	}
 	version, err := call.texts.PutVersion(ctx, call.vault, call.pluginID, plugin.TextPut{
 		Path: m.GetPath(), Key: m.GetKey(), Source: domain.TextVersionID(m.GetSourceVersionId()),
-		Kind: domain.TextKind(m.GetKind()), InputHash: m.GetInputHash(), IsPartial: m.GetIsPartial(),
+		Kind: domain.TextKind(m.GetKind()), InputHash: m.GetInputHash(), InputSize: m.GetInputSize(), IsPartial: m.GetIsPartial(),
 		KeptSegmentCount: int(m.GetKeptSegmentCount()), Segments: textwire.ReadSegments(m.GetSegments()),
 		SourceProperty: domain.TextSourceProperty{Key: m.GetSourceProperty().GetKey(), Value: m.GetSourceProperty().GetValue()},
 	})

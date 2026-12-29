@@ -68,7 +68,8 @@ func (x *Texts) ListPuts() []host.TextPut {
 	return slices.Clone(x.puts)
 }
 
-// PutVersion records the put. Its error is set for "PutVersion partial" or "PutVersion whole".
+// PutVersion records the put. Its error is set for "PutVersion partial" or "PutVersion whole". A put without the size of the
+// content is an error: the host refuses it once the recording was moved.
 func (x *Texts) PutVersion(ctx context.Context, params host.TextPut) (domain.TextVersion, error) {
 	state := "whole"
 	if params.IsPartial {
@@ -76,6 +77,9 @@ func (x *Texts) PutVersion(ctx context.Context, params host.TextPut) (domain.Tex
 	}
 	if err := x.check(ctx, "PutVersion", state); err != nil {
 		return domain.TextVersion{}, err
+	}
+	if params.InputSize <= 0 {
+		return domain.TextVersion{}, fmt.Errorf("%w: it has no size of its content", host.ErrInvalidVersion)
 	}
 	x.mu.Lock()
 	defer x.mu.Unlock()

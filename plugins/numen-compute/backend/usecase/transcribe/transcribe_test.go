@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/transcriptjson"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/transcribe"
 )
 
@@ -27,7 +28,7 @@ func TestARecordingIsSentAsItIsAndItsTranscriptIsRecorded(t *testing.T) {
 	}
 	hash := domain.HashContent([]byte(lectureSound))
 	put := host.TextPut{
-		Path: lecture, Key: hash + "-en", Source: "", SourceProperty: domain.TextSourceProperty{}, Kind: "transcript", InputHash: hash,
+		Path: lecture, Key: hash + "-en", Source: "", SourceProperty: domain.TextSourceProperty{}, Kind: "transcript", InputHash: hash, InputSize: int64(len(lectureSound)),
 		Segments: []domain.TextSegment{{Text: "The spring tide comes twice a month.\n", Selector: "[240,2500]"}},
 	}
 	if puts := s.space.Texts.ListPuts(); !reflect.DeepEqual(puts, []host.TextPut{put}) {
@@ -102,8 +103,8 @@ func TestCreateRejectsARequestWithoutAVaultAndAFileThatIsNoRecording(t *testing.
 	s.checkNoTask(t)
 }
 
-// brokenSelectors is a format of selectors that cannot encode a span.
-type brokenSelectors struct{}
+// brokenSelectors is the format of the plugin that cannot encode a span.
+type brokenSelectors struct{ transcriptjson.Codec }
 
 func (brokenSelectors) EncodeSelector(int, int) (domain.Selector, error) {
 	return "", errors.New("the span cannot be encoded")

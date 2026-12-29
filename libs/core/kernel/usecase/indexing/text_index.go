@@ -2,6 +2,7 @@ package indexing
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
@@ -31,14 +32,20 @@ type Index struct {
 	legibility         chunking.Legibility
 	shouldRebuildIndex bool
 
+	lostTexts    LostTexts
 	errorHandler window.ErrorHandler
 	readNote     func(ctx context.Context, v domain.Vault, path string) error
+}
+
+// LostTexts deletes the texts of the files that were deleted from a vault, once the index holds every file of it.
+type LostTexts interface {
+	Execute(ctx context.Context, v domain.Vault) error
 }
 
 // IndexDeps is what NewIndex takes: the vault readers, the source repository that stores sources and chunks,
 // the queries that report which sources the index records, which still need text and the text kept for the
 // ones that left, the text readers, the sizes and the legibility of a cut, and whether the index is rebuilt.
-// Nil Texts means no file has text.
+// Nil Texts means no file has text, and nil LostTexts deletes no text.
 type IndexDeps struct {
 	Readers vaultport.VaultReaders
 	Sources sourceport.SourceRepository
@@ -46,6 +53,8 @@ type IndexDeps struct {
 	Backlog SourceBacklog
 	Lookup  RemovalLookup
 	Texts   textport.Readers
+
+	LostTexts LostTexts
 
 	Sizes              chunking.Sizes
 	Legibility         chunking.Legibility
@@ -56,7 +65,7 @@ type IndexDeps struct {
 // is cut; NewHandlingIndex adds both.
 func NewIndex(d IndexDeps) Index {
 	return Index{
-		readers: d.Readers, sources: d.Sources, texts: d.Texts,
+		readers: d.Readers, sources: d.Sources, texts: d.Texts, lostTexts: d.LostTexts,
 		sizes: d.Sizes, legibility: d.Legibility, shouldRebuildIndex: d.ShouldRebuildIndex,
 		queries: sourceQueries{records: d.Records, backlog: d.Backlog, lookup: d.Lookup},
 	}
@@ -100,7 +109,20 @@ func (u Index) run(
 	if err != nil {
 		return res, err
 	}
-	return res, newCutter(u, onProgress, isSkipped).cut(ctx, v, on, noteStats, notePaths, &res)
+	if err := newCutter(u, onProgress, isSkipped).cut(ctx, v, on, noteStats, notePaths, &res); err != nil {
+		return res, err
+	}
+	return res, u.deleteLostTexts(ctx, v)
+}
+
+func (u Index) deleteLostTexts(ctx context.Context, v domain.Vault) error {
+	if u.lostTexts == nil {
+		return nil
+	}
+	if err := u.lostTexts.Execute(ctx, v); err != nil {
+		return fmt.Errorf("delete the texts of the removed files of %s: %w", v.Name, err)
+	}
+	return nil
 }
 
 // IndexOne brings a single file's chunks up to date with its live text

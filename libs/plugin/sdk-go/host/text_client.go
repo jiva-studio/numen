@@ -80,7 +80,7 @@ func (c *TextClient) PutVersion(ctx context.Context, params TextPut) (domain.Tex
 	kept := int64(params.KeptSegmentCount)
 	res, err := c.rpc.PutTextVersion(ctx, newTextRequest(c, &v1.PutTextVersionRequest{
 		Path: params.Path, Key: params.Key, SourceVersionId: string(params.Source), Kind: string(params.Kind),
-		InputHash: params.InputHash, KeptSegmentCount: &kept, Segments: writeTextSegments(params.Segments), IsPartial: params.IsPartial,
+		InputHash: params.InputHash, InputSize: params.InputSize, KeptSegmentCount: &kept, Segments: writeTextSegments(params.Segments), IsPartial: params.IsPartial,
 		SourceProperty: writeSourceProperty(params.SourceProperty),
 	}))
 	if err != nil {

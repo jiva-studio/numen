@@ -10,8 +10,9 @@ import (
 
 var (
 	// ErrInvalidVersion is what a put gets for a version with no key or no kind, a source that is no other
-	// version of the file, a source property given with a source or a source hash, a source hash that is not
-	// the one of the file as it is now, or more kept segments than the version has.
+	// version of the vault, a source property given with a source or a source hash, a source hash that is not
+	// the one of the file as it is now with no size of the content it is the hash of, or more kept segments than the
+	// version has.
 	ErrInvalidVersion = errors.New("host: the version is not valid")
 	// ErrNotOwner is what a call gets for a version of another plugin, or from a plugin that is not
 	// enabled.
@@ -23,7 +24,9 @@ var (
 // IsPartial marks a text the plugin has not finished: it stays on this device.
 // A version has one root: Source (InputHash is its TextHash), SourceProperty (no
 // Source or InputHash; live while the note holds the property's key as that string),
-// or neither (InputHash is HashContent of the file).
+// or neither (InputHash is HashContent of the file and InputSize its size in bytes). A
+// version made from a file belongs to its content: where the file was moved, deleted or changed while the
+// plugin worked, the host files the version at the file that has the content, or keeps it until one turns up.
 type TextPut struct {
 	Path             string
 	Key              string
@@ -31,6 +34,7 @@ type TextPut struct {
 	SourceProperty   domain.TextSourceProperty
 	Kind             domain.TextKind
 	InputHash        string
+	InputSize        int64
 	KeptSegmentCount int
 	Segments         []domain.TextSegment
 	IsPartial        bool

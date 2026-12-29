@@ -316,7 +316,8 @@ func TestRecordVersionRejectsInvalidVersions(t *testing.T) {
 		"no kind":                     {ocr, with(func(p *plugin.TextPut) { p.Kind = "" }), textdomain.ErrInvalidVersion},
 		"no path":                     {ocr, with(func(p *plugin.TextPut) { p.Path = "" }), textdomain.ErrInvalidVersion},
 		"a file that is not there":    {ocr, with(func(p *plugin.TextPut) { p.Path = "books/gone.pdf" }), textdomain.ErrInvalidVersion},
-		"other content":               {ocr, with(func(p *plugin.TextPut) { p.InputHash = "ab12" }), textdomain.ErrInvalidVersion},
+		"other content of no size":    {ocr, with(func(p *plugin.TextPut) { p.InputHash = domain.HashContent([]byte("other")) }), textdomain.ErrInvalidVersion},
+		"no hash of content":          {ocr, with(func(p *plugin.TextPut) { p.InputHash, p.InputSize = "ab12", 5 }), textdomain.ErrInvalidVersion},
 		"segments of no version kept": {ocr, with(func(p *plugin.TextPut) { p.KeptSegmentCount = 1 }), textdomain.ErrInvalidVersion},
 		"a source that is not there":  {ocr, with(func(p *plugin.TextPut) { p.Source = "x/y" }), textdomain.ErrInvalidVersion},
 		"itself as its source":        {ocr, with(func(p *plugin.TextPut) { p.Source = domain.NewTextVersionID(ocr, "k") }), textdomain.ErrInvalidVersion},
@@ -329,6 +330,144 @@ func TestRecordVersionRejectsInvalidVersions(t *testing.T) {
 	if got := s.listener.take(); len(got) != 0 {
 		t.Fatalf("a refused put reported %v", got)
 	}
+}
+
+// getScanPut is what a plugin puts for the scan it read, whatever happened to the file since.
+func (s *scene) getScanPut(words string) plugin.TextPut {
+	return plugin.TextPut{
+		Path: scanPath, Key: "scan", Kind: kindRecognition, InputHash: s.getContentHash(), InputSize: int64(len(s.files[scanPath])),
+		Segments: []domain.TextSegment{{Text: words}},
+	}
+}
+
+func (s *scene) moveScan(to string) {
+	s.files[to] = s.files[scanPath]
+	delete(s.files, scanPath)
+}
+
+func (s *scene) requireLiveText(t *testing.T, path, want string) {
+	t.Helper()
+	text, err := s.versions.Texts.GetLiveText(t.Context(), s.vault, path, domain.HashContent(s.files[path]))
+	if err != nil || text.Text != want {
+		t.Errorf("the live text of %s is %q (%v), want %q", path, text.Text, err, want)
+	}
+}
+
+func TestAVersionBelongsToItsContentWhateverHappenedToTheFile(t *testing.T) {
+	const renamed = "books/renamed.pdf"
+	for name, change := range map[string]func(t *testing.T, s *scene){
+		"the file was renamed and the index has the new path": func(t *testing.T, s *scene) {
+			t.Helper()
+			s.stores.SaveSource(t, domain.Source{FileStat: domain.FileStat{Path: renamed, Size: int64(len(s.files[scanPath])), ModTime: getFilesTime()}})
+			s.moveScan(renamed)
+		},
+		"the file was renamed and the index does not have the new path": func(t *testing.T, s *scene) {
+			t.Helper()
+			s.moveScan(renamed)
+		},
+		"another file came to the path": func(t *testing.T, s *scene) {
+			t.Helper()
+			s.moveScan(renamed)
+			s.files[scanPath] = []byte("%PDF scan, a second and longer printing")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newScene(t)
+			put := s.getScanPut("scanned")
+			change(t, s)
+
+			version, err := s.versions.PutVersion(t.Context(), s.vault, ocr, put)
+
+			if err != nil || version.InputHash != put.InputHash {
+				t.Fatalf("PutVersion = %+v, %v, want the version of the content", version, err)
+			}
+			records := s.stores.ListRecords(t, "")
+			if want := (textdomain.Root{Size: put.InputSize, Hash: put.InputHash}); len(records) != 1 || records[0].Root != want {
+				t.Errorf("the records are %+v, want one with the root %+v", records, want)
+			}
+			s.requireLiveText(t, renamed, "scanned")
+		})
+	}
+}
+
+func TestAVersionWhoseContentNoFileHasWaitsForIt(t *testing.T) {
+	const restored = "books/restored.pdf"
+	s := newScene(t)
+	content, put := s.files[scanPath], s.getScanPut("scanned")
+	delete(s.files, scanPath)
+
+	version, err := s.versions.PutVersion(t.Context(), s.vault, ocr, put)
+	if err != nil || version.Path != "" {
+		t.Fatalf("PutVersion = %+v, %v, want a version at no path", version, err)
+	}
+
+	s.files[restored] = content
+	s.requireLiveText(t, restored, "scanned")
+}
+
+func TestATextGrowsWhileItsFileIsRenamed(t *testing.T) {
+	const renamed = "books/renamed.pdf"
+	s := newScene(t)
+	first := s.getScanPut("one ")
+	first.IsPartial = true
+	if _, err := s.versions.PutVersion(t.Context(), s.vault, ocr, first); err != nil {
+		t.Fatal(err)
+	}
+	second, whole := s.getScanPut("two"), s.getScanPut("")
+	second.IsPartial, second.KeptSegmentCount = true, 1
+	whole.Segments, whole.KeptSegmentCount = nil, 2
+	s.moveScan(renamed)
+
+	for _, put := range []plugin.TextPut{second, whole} {
+		if _, err := s.versions.PutVersion(t.Context(), s.vault, ocr, put); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	s.requireLiveText(t, renamed, "one two")
+	if files := s.stores.ListFiles(t); len(files) != 1 {
+		t.Errorf("the files are %v, want the whole text alone", files)
+	}
+}
+
+func TestAProofreadingOfATextIsStoredAfterTheFileWasRenamed(t *testing.T) {
+	const renamed = "books/renamed.pdf"
+	s := newScene(t)
+	source, err := s.versions.PutVersion(t.Context(), s.vault, ocr, s.getScanPut("thw heron"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.moveScan(renamed)
+
+	if _, err := s.versions.PutVersion(t.Context(), s.vault, proofreader, plugin.TextPut{
+		Path: scanPath, Key: "fixed", Kind: kindRecognition, Source: source.GetID(), InputHash: source.TextHash,
+		Segments: []domain.TextSegment{{Text: "the heron"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	s.requireLiveText(t, renamed, "the heron")
+}
+
+func TestEveryFileWithTheContentIsReported(t *testing.T) {
+	const copied = "books/copy.pdf"
+	s := newScene(t)
+	s.recordScan(t)
+	s.files[copied] = s.files[scanPath]
+	s.stores.SaveSource(t, domain.Source{FileStat: domain.FileStat{Path: copied, Size: int64(len(s.files[scanPath])), ModTime: getFilesTime()}})
+	put := s.getScanPut("one ")
+	put.IsPartial = true
+
+	for _, step := range []string{"a partial text", "the same text grown"} {
+		if _, err := s.versions.PutVersion(t.Context(), s.vault, ocr, put); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := s.listener.take(), []string{copied, scanPath}; !slices.Equal(got, want) {
+			t.Errorf("%s reported %v, want %v", step, got, want)
+		}
+		put.Segments = append(put.Segments, domain.TextSegment{Text: "two"})
+	}
+	s.requireLiveText(t, copied, "one two")
 }
 
 func TestRecordVersionRejectsAPropertyWithAnotherRoot(t *testing.T) {

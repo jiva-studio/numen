@@ -28,13 +28,12 @@ import (
 // The paths come from a watcher, which reports every source type. A path that is
 // not a note is reported in the result and skipped.
 type Refresh struct {
-	readers  vaultport.VaultReaders
-	vaults   indexport.VaultRepository
-	notes    noteport.NoteRepository
-	queries  RemovalLookup
-	sources  sourceport.SourceRepository
-	versions OrphanVersions
-	now      machineport.Clock
+	readers vaultport.VaultReaders
+	vaults  indexport.VaultRepository
+	notes   noteport.NoteRepository
+	queries RemovalLookup
+	sources sourceport.SourceRepository
+	now     machineport.Clock
 
 	Cut chunking.CutNotes
 
@@ -126,28 +125,22 @@ func (u Refresh) isRecent(mtime time.Time) bool {
 // RefreshDeps are what NewRefreshFrom builds a Refresh over: the vault readers, the vault repository, the note
 // repository, what the index holds about sources, the source repository that deletes the rows of other files, the clock
 // that identifies recently modified notes, the sizes the notes are cut at, and the ledger the refreshes of one index share.
-// Versions deletes the text versions of the files a refresh finds removed; nil deletes none.
 type RefreshDeps struct {
-	Readers  vaultport.VaultReaders
-	Vaults   indexport.VaultRepository
-	Notes    noteport.NoteRepository
-	Queries  RemovalLookup
-	Sources  sourceport.SourceRepository
-	Versions OrphanVersions
-	Now      machineport.Clock
-	Cut      chunking.CutNotes
-	Ledger   *Ledger
+	Readers vaultport.VaultReaders
+	Vaults  indexport.VaultRepository
+	Notes   noteport.NoteRepository
+	Queries RemovalLookup
+	Sources sourceport.SourceRepository
+	Now     machineport.Clock
+	Cut     chunking.CutNotes
+	Ledger  *Ledger
 }
 
 // NewRefreshFrom creates a Refresh that cuts notes at deps.Cut and records recent notes in deps.Ledger.
 func NewRefreshFrom(deps RefreshDeps) Refresh {
-	versions := deps.Versions
-	if versions == nil {
-		versions = noOrphanVersions{}
-	}
 	return Refresh{
 		readers: deps.Readers, vaults: deps.Vaults, notes: deps.Notes, queries: deps.Queries, sources: deps.Sources,
-		now: deps.Now, Cut: deps.Cut, Ledger: deps.Ledger, versions: versions,
+		now: deps.Now, Cut: deps.Cut, Ledger: deps.Ledger,
 	}
 }
 
@@ -236,10 +229,6 @@ func (u Refresh) removeGone(ctx context.Context, v domain.Vault, res RefreshResu
 	}
 	if err := u.dropSources(ctx, v, removed); err != nil {
 		return fmt.Errorf("the sources of the removed notes of %s cannot be removed from the index: %w", v.Name, err)
-	}
-	// Only a path with nothing at it has left the vault.
-	if err := deleteOrphanVersions(ctx, u.versions, v, res.Removed); err != nil {
-		return fmt.Errorf("the text versions of the removed files of %s cannot be removed: %w", v.Name, err)
 	}
 	return nil
 }

@@ -14,6 +14,8 @@ import (
 var (
 	errNoModel    = errors.New("open the model")
 	errUnreadable = errors.New("cannot be opened")
+	// errNotStored is a transcript the host did not store. The recording can be transcribed, so the failure is not kept.
+	errNotStored = errors.New("store the transcript")
 )
 
 // transcription runs one claimed recording through the model into the text versions of its vault, and reports its progress as a task.
@@ -58,6 +60,7 @@ type job struct {
 	path     string
 	key      string
 	fileHash string
+	fileSize int64
 	states   states
 	texts    host.TextVersions
 	turn     host.Turn
@@ -70,7 +73,7 @@ func (t *transcription) run(ctx context.Context, vault domain.VaultID, path stri
 	}
 	fileHash := domain.HashContent(raw)
 	j := &job{
-		vault: vault, path: path, key: selected.getKey(fileHash), fileHash: fileHash,
+		vault: vault, path: path, key: selected.getKey(fileHash), fileHash: fileHash, fileSize: int64(len(raw)),
 		states: states{store: t.getFolder(vault), format: t.format}, texts: t.getTexts(vault), turn: nil,
 	}
 	unlock, err := t.tasks.LockContent(ctx, vault, j.key, func() { t.reportWaiting(ctx, j) })
@@ -118,7 +121,7 @@ func (t *transcription) settleFailure(ctx context.Context, j *job) (bool, error)
 }
 
 func rememberFailure(ctx context.Context, j *job, err error) error {
-	if errors.Is(err, context.Canceled) {
+	if errors.Is(err, context.Canceled) || errors.Is(err, errNotStored) {
 		return err
 	}
 	return errors.Join(err, j.states.writeFailure(ctx, j.key, err))
@@ -167,7 +170,7 @@ func (t *transcription) recognizeSegments(ctx context.Context, j *job, model por
 			return nil
 		}
 		if err := j.putBatch(ctx, cues, reached); err != nil {
-			return err
+			return fmt.Errorf("%w: %w", errNotStored, err)
 		}
 		from = reached
 		if err := t.yieldTurn(ctx, j); err != nil {

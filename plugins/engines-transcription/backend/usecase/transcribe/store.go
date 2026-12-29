@@ -138,7 +138,7 @@ func (j *job) putWhole(ctx context.Context) error {
 
 func (j *job) putVersion(ctx context.Context, keptCount int, segments []domain.TextSegment, isPartial bool) error {
 	_, err := j.texts.PutVersion(ctx, host.TextPut{
-		Path: j.path, Key: j.key, Source: "", Kind: textKind, InputHash: j.fileHash,
+		Path: j.path, Key: j.key, Source: "", Kind: textKind, InputHash: j.fileHash, InputSize: j.fileSize,
 		KeptSegmentCount: keptCount, Segments: segments, IsPartial: isPartial,
 	})
 	return err

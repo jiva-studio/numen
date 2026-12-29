@@ -50,6 +50,9 @@ type Record struct {
 	WriteTime time.Time
 	FileSize  int64
 	FileTime  time.Time
+	// LostTime is when the file the version was filed at was first missed. It is zero for a version that has a file, and
+	// for one that waits for a file this device never had.
+	LostTime time.Time
 }
 
 // CreateFileName returns the name of the file of the record. Records that differ only in their times and in the path

@@ -93,7 +93,7 @@ func CreateNoteUseCases(c Parts, db *Index, index edit.IndexUpdater, views NoteV
 			Rename:     note.NewRename(moveDeps, mover, views.Admission),
 			Remove:     remove,
 			RemoveNote: note.NewRemoveNote(remove, c.Readers),
-			EmptyTrash: note.NewEmptyTrash(c.Writers, newOrphanVersions(c, db), views.Admission),
+			EmptyTrash: note.NewEmptyTrash(c.Writers, views.Admission),
 		},
 		Connect: NoteRelationUseCases{
 			SaveConnection:       note.NewSaveConnection(connecting),
@@ -134,12 +134,8 @@ func CreateVaultOpenerWith(c Parts,
 func CreateRefresh(c Parts, db *Index, notes noteport.NoteRepository) indexing.Refresh {
 	return indexing.NewRefreshFrom(indexing.RefreshDeps{
 		Readers: c.Readers, Vaults: db.Vaults().Repository(), Notes: notes, Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(),
-		Versions: newOrphanVersions(c, db), Now: c.Clock, Cut: CutNotes(c.ChunkPolicy), Ledger: db.Ledger,
+		Now: c.Clock, Cut: CutNotes(c.ChunkPolicy), Ledger: db.Ledger,
 	})
-}
-
-func newOrphanVersions(c Parts, db *Index) textversion.TrashVersions {
-	return textversion.NewTrashVersions(newTexts(TextVersionDeps{Options: c.Options, Clock: c.Clock, AbsentFiles: c.AbsentFiles}, db, nil), c.Writers, getVersionsReport(c.TextVersions))
 }
 
 func GetTextReaders(readers textport.Readers, versions *TextVersions) textport.Readers {
@@ -150,6 +146,14 @@ func GetTextReaders(readers textport.Readers, versions *TextVersions) textport.R
 		return nil
 	}
 	return versions.Texts
+}
+
+// GetLostTexts returns the deletion of the texts whose files were deleted, or nil for a device without text versions.
+func GetLostTexts(versions *TextVersions) indexing.LostTexts {
+	if versions == nil {
+		return nil
+	}
+	return versions.Lost
 }
 
 func SetPluginTexts(lender *hostendpoint.Lender, versions *TextVersions) {

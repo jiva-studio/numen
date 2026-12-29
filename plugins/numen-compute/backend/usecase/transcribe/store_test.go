@@ -135,6 +135,65 @@ func TestARecordingWhoseVersionsCannotBeListedFailsTheTask(t *testing.T) {
 	s.checkSent(t)
 }
 
+func TestARecordingIsNotSentAgainAfterTheHostStoredNoTranscript(t *testing.T) {
+	s := newScene(t)
+	s.space.Texts.SetError("PutVersion", errHost)
+	s.transcribe(t, lecture)
+	s.space.Texts.SetError("PutVersion", nil)
+	s.restart(t)
+
+	s.transcribe(t, lecture)
+
+	s.checkSent(t, lectureSound)
+	if text := s.space.Texts.GetText(lecture, getTranscriptKey(lectureSound)); text != "The spring tide comes twice a month.\n" {
+		t.Errorf("the transcript is %q, want the answer to the first request", text)
+	}
+	s.checkNoAnswer(t)
+}
+
+func TestAnAnswerThatCannotBeKeptIsReportedAndStored(t *testing.T) {
+	s := newScene(t)
+	s.space.Folder.SetError("Write", errHost)
+
+	s.transcribe(t, lecture)
+
+	s.checkPutPaths(t, lecture)
+	s.checkReports(t, "keep the answer for "+lecture+": the host went away")
+	s.checkNoTask(t)
+}
+
+func TestADamagedAnswerIsAskedForAgain(t *testing.T) {
+	s := newScene(t)
+	s.space.Folder.SetFile(getAnswerName(), "{")
+
+	s.transcribe(t, lecture)
+
+	s.checkSent(t, lectureSound)
+	s.checkPutPaths(t, lecture)
+	s.checkNoAnswer(t)
+}
+
+func TestAnAnswerThatCannotBeReadFailsTheTaskAndSendsNothing(t *testing.T) {
+	s := newScene(t)
+	s.space.Folder.SetError("Read "+getAnswerName(), errHost)
+
+	s.transcribe(t, lecture)
+
+	s.checkFailure(t, lecture, "error.notTranscribed")
+	s.checkSent(t)
+}
+
+func TestTheAnswerOfARecordingWithATranscriptIsDeleted(t *testing.T) {
+	s := newScene(t)
+	s.space.Folder.SetFile(getAnswerName(), "[]")
+	s.space.Texts.SetVersions(lecture, "", newTranscriptVersion(lecture, lectureSound))
+
+	s.transcribe(t, lecture)
+
+	s.checkSent(t)
+	s.checkNoAnswer(t)
+}
+
 func TestTwoRecordingsWithTheSameBytesStartedTogetherAreSentOnce(t *testing.T) {
 	const lectureCopy = "Lectures/spring-tide (copy).mp3"
 	s := newScene(t)

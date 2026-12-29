@@ -2,13 +2,11 @@ package textversion
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strconv"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
-	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
@@ -39,52 +37,55 @@ func NewVersions(texts *Texts, plugins TextPlugins, clock machineport.Clock, cha
 	return &Versions{texts: texts, plugins: plugins, clock: clock, changes: changes}
 }
 
+// newVersion is a version to save: its text is the first keptCount segments of the version stored under its key, and
+// segments after them. inputSize is the size of the content the version is made from, zero where it is not known.
+type newVersion struct {
+	version   domain.TextVersion
+	inputSize int64
+	keptCount int
+	segments  []domain.TextSegment
+}
+
 // PutVersion records a version of the plugin with its text, or replaces the one it has under the key. A replaced
-// version keeps the time it was first made. A version made from the file itself is refused with ErrInvalidVersion
-// where its InputHash is not the hash of the content the file has.
+// version keeps the time it was first made. A version made from a file belongs to the content of InputHash: where the
+// file at the path has other content or is gone, the version is filed at the file that has the content, or at none until
+// one turns up. It is refused with ErrInvalidVersion where InputSize does not tell the size of that content.
 func (u *Versions) PutVersion(ctx context.Context, v domain.Vault, pluginID string, params plugin.TextPut) (domain.TextVersion, error) {
 	if !u.plugins.IsEnabled(pluginID) {
 		return domain.TextVersion{}, fmt.Errorf("%w: %s", text.ErrNotTextPlugin, pluginID)
 	}
-	return u.saveVersion(ctx, v, domain.TextVersion{
-		Path: params.Path, PluginID: pluginID, Key: params.Key, Source: params.Source,
-		SourceProperty: params.SourceProperty, Kind: params.Kind, InputHash: params.InputHash, IsPartial: params.IsPartial,
-	}, params.KeptSegmentCount, params.Segments)
+	return u.saveVersion(ctx, v, newVersion{
+		version: domain.TextVersion{
+			Path: params.Path, PluginID: pluginID, Key: params.Key, Source: params.Source,
+			SourceProperty: params.SourceProperty, Kind: params.Kind, InputHash: params.InputHash, IsPartial: params.IsPartial,
+		},
+		inputSize: params.InputSize, keptCount: params.KeptSegmentCount, segments: params.Segments,
+	})
 }
 
-func (u *Versions) saveVersion(
-	ctx context.Context, v domain.Vault, version domain.TextVersion, keptCount int, segments []domain.TextSegment,
-) (domain.TextVersion, error) {
-	if err := checkVersionFields(version); err != nil {
+func (u *Versions) saveVersion(ctx context.Context, v domain.Vault, one newVersion) (domain.TextVersion, error) {
+	if err := checkVersionFields(one.version); err != nil {
 		return domain.TextVersion{}, err
 	}
-	contentHash, err := u.texts.records.findVersionedHash(ctx, v, version.Path)
-	if err != nil && !errors.Is(err, text.ErrFileUnreadable) {
-		return domain.TextVersion{}, err
-	}
-	records, err := u.texts.records.listRecords(ctx, v, version.Path, contentHash)
+	from, err := u.findOrigin(ctx, v, one.version, one.inputSize)
 	if err != nil {
 		return domain.TextVersion{}, err
 	}
-	chosen := text.ChooseRecords(records)
-	root, err := u.getRoot(ctx, v, version, chosen)
-	if err != nil {
-		return domain.TextVersion{}, err
-	}
-	record := text.Record{Version: version, Root: root, WriteTime: u.clock.Now()}
-	record.Version.CreateTime = record.WriteTime
-	previous := indexOf(chosen, version.GetID())
-	if previous >= 0 {
+	record := text.Record{Version: one.version, Root: from.root, WriteTime: u.clock.Now()}
+	record.Version.Path, record.Version.CreateTime = from.path, record.WriteTime
+	chosen := text.ChooseRecords(from.records)
+	if previous := indexOf(chosen, record.Version.GetID()); previous >= 0 {
 		record.Version.CreateTime = chosen[previous].Version.CreateTime
 	}
-	if keptCount != 0 {
-		kept, err := u.readKeptSegments(ctx, v, records, chosen, record, keptCount)
+	segments := one.segments
+	if one.keptCount != 0 {
+		kept, err := u.readKeptSegments(ctx, v, from.records, record, one.keptCount)
 		if err != nil {
 			return domain.TextVersion{}, err
 		}
 		segments = slices.Concat(kept, segments)
 	}
-	return u.replaceVersion(ctx, v, record, segments, records)
+	return u.replaceVersion(ctx, v, record, segments, from.records)
 }
 
 func (u *Versions) replaceVersion(
@@ -103,51 +104,58 @@ func (u *Versions) replaceVersion(
 	if err != nil {
 		return domain.TextVersion{}, fmt.Errorf("save version %s of %s: %w", id, path, err)
 	}
+	if path == "" {
+		if err := u.setLost(ctx, v, saved); err != nil {
+			return domain.TextVersion{}, err
+		}
+	}
 	replaced := slices.DeleteFunc(slices.Clone(records), func(one text.Record) bool {
 		isWholeKept := record.Version.IsPartial && !one.Version.IsPartial
 		return one.Version.GetID() != id || one.Root != record.Root || one.Version.File == name || isWholeKept
 	})
-	outdated, err := u.listOldVersions(ctx, v, record)
-	if err != nil {
+	if err := u.texts.records.deleteRecords(ctx, v, replaced); err != nil {
 		return domain.TextVersion{}, err
 	}
-	if err := u.texts.records.deleteRecords(ctx, v, append(replaced, outdated...)); err != nil {
+	if err := u.reportRecords(ctx, v, saved); err != nil {
 		return domain.TextVersion{}, err
 	}
-	u.changes.report(ctx, v, path)
-	if !record.Version.IsPartial || len(outdated) > 0 {
+	if !record.Version.IsPartial {
 		u.changes.ReportTextFiles(v.ID)
 	}
 	return saved.Version, nil
 }
 
-func (u *Versions) listOldVersions(ctx context.Context, v domain.Vault, record text.Record) ([]text.Record, error) {
+func (u *Versions) setLost(ctx context.Context, v domain.Vault, saved text.Record) error {
+	lost, err := u.texts.records.stores.OpenLostVersions(v)
+	if err != nil {
+		return err
+	}
+	return lost.SetVersionLost(ctx, saved.Version.File, u.clock.Now())
+}
+
+func (u *Versions) reportRecords(ctx context.Context, v domain.Vault, records ...text.Record) error {
 	reader, err := u.texts.records.stores.OpenVersionReader(v)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	filed, err := reader.ListVersionsUnder(ctx, record.Version.Path)
+	paths, err := listRecordPaths(ctx, reader, records)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	var outdated []text.Record
-	for _, one := range filed {
-		if one.Version.Path != record.Version.Path || one.Version.GetID() != record.Version.GetID() || one.Root == record.Root {
-			continue
-		}
-		paths, err := reader.ListRootPaths(ctx, one.Root)
-		if err != nil {
-			return nil, err
-		}
-		if len(paths) == 0 {
-			outdated = append(outdated, one)
+	for _, one := range records {
+		if one.Version.Path != "" {
+			paths = append(paths, one.Version.Path)
 		}
 	}
-	return outdated, nil
+	slices.Sort(paths)
+	for _, path := range slices.Compact(paths) {
+		u.changes.report(ctx, v, path)
+	}
+	return nil
 }
 
 func (u *Versions) readKeptSegments(
-	ctx context.Context, v domain.Vault, records, chosen []text.Record, record text.Record, count int,
+	ctx context.Context, v domain.Vault, records []text.Record, record text.Record, count int,
 ) ([]domain.TextSegment, error) {
 	partial := slices.DeleteFunc(slices.Clone(records), func(one text.Record) bool {
 		return !one.Version.IsPartial || one.Root != record.Root
@@ -155,7 +163,8 @@ func (u *Versions) readKeptSegments(
 	stored := text.ChooseRecords(partial)
 	previous := indexOf(stored, record.Version.GetID())
 	if previous < 0 {
-		stored, previous = chosen, indexOf(chosen, record.Version.GetID())
+		stored = text.ChooseRecords(records)
+		previous = indexOf(stored, record.Version.GetID())
 	}
 	if previous < 0 || count < 0 {
 		return nil, fmt.Errorf("%w: it keeps %d segments of no version", text.ErrInvalidVersion, count)
@@ -182,46 +191,6 @@ func checkVersionFields(version domain.TextVersion) error {
 	return nil
 }
 
-func (u *Versions) getRoot(ctx context.Context, v domain.Vault, version domain.TextVersion, chosen []text.Record) (text.Root, error) {
-	if version.IsFromProperty() {
-		if version.Source != "" || version.InputHash != "" {
-			return text.Root{}, fmt.Errorf("%w: a version made from the property %s of %s has another source",
-				text.ErrInvalidVersion, version.SourceProperty.Key, version.Path)
-		}
-		return text.Root{Property: version.SourceProperty}, nil
-	}
-	if version.Source != "" {
-		i := indexOf(chosen, version.Source)
-		if i < 0 || version.Source == version.GetID() {
-			return text.Root{}, fmt.Errorf("%w: %s is no other version of %s", text.ErrInvalidVersion, version.Source, version.Path)
-		}
-		return chosen[i].Root, nil
-	}
-	return u.getContentRoot(ctx, v, version)
-}
-
-func (u *Versions) getContentRoot(ctx context.Context, v domain.Vault, version domain.TextVersion) (text.Root, error) {
-	vault, err := u.texts.records.readers.Open(v)
-	if err != nil {
-		return text.Root{}, err
-	}
-	stat, err := vault.StatFile(ctx, version.Path)
-	if err != nil && !errors.Is(err, edit.ErrNotANote) {
-		return text.Root{}, fmt.Errorf("%w: %w", text.ErrInvalidVersion, markFileFailure(ctx, err))
-	}
-	hash, err := u.texts.GetContentHash(ctx, v, version.Path)
-	if errors.Is(err, text.ErrFileUnreadable) {
-		return text.Root{}, fmt.Errorf("%w: %w", text.ErrInvalidVersion, err)
-	}
-	if err != nil {
-		return text.Root{}, err
-	}
-	if hash != version.InputHash {
-		return text.Root{}, fmt.Errorf("%w: %s was made from other content than %s has", text.ErrInvalidVersion, version.GetID(), version.Path)
-	}
-	return text.Root{Size: stat.Size, Hash: hash}, nil
-}
-
 // DeleteVersion deletes the version of the file at the path, whichever plugin made it: its record and
 // its text. The listener is notified that the file's versions changed. A version
 // the file does not have is ErrInvalidVersion.
@@ -241,9 +210,8 @@ func (u *Versions) DeleteVersion(ctx context.Context, v domain.Vault, path strin
 	if err := u.texts.records.deleteRecords(ctx, v, records); err != nil {
 		return err
 	}
-	u.changes.report(ctx, v, path)
 	u.changes.ReportTextFiles(v.ID)
-	return nil
+	return u.reportRecords(ctx, v, records...)
 }
 
 // DeletePluginVersions deletes every version a plugin made in a vault with its text,
@@ -290,10 +258,10 @@ func (u *Versions) CreateEdit(ctx context.Context, v domain.Vault, edit text.Edi
 		return domain.TextVersion{}, fmt.Errorf("%w: version %s of %s", text.ErrNoText, edit.Source, edit.Path)
 	}
 	source := versions[i]
-	return u.saveVersion(ctx, v, domain.TextVersion{
+	return u.saveVersion(ctx, v, newVersion{segments: edit.Segments, version: domain.TextVersion{
 		Path: edit.Path, PluginID: edit.PluginID, Key: editPrefix + strconv.FormatInt(u.clock.Now().UnixNano(), 36),
 		Source: source.GetID(), Kind: source.Kind, InputHash: source.TextHash,
-	}, 0, edit.Segments)
+	}})
 }
 
 func indexOf(records []text.Record, id domain.TextVersionID) int {

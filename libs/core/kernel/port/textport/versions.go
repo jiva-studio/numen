@@ -2,6 +2,7 @@ package textport
 
 import (
 	"context"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -20,23 +21,31 @@ type VersionReader interface {
 	ListVersionsUnder(ctx context.Context, path string) ([]text.Record, error)
 	// HasContentSize reports whether a version was made from content of the size.
 	HasContentSize(ctx context.Context, size int64) (bool, error)
-	// ListRootPaths is the files of the vault that have the root, on this device or not. A file that can have it, and
-	// whose hash is not known, is one of them.
-	ListRootPaths(ctx context.Context, root text.Root) ([]string, error)
+	// ListRootPaths is the files of the vault that have one of the roots, on this device or not. A file that can have
+	// one, and whose hash is not known, is one of them.
+	ListRootPaths(ctx context.Context, roots []text.Root) ([]string, error)
 }
 
 // VersionWriter records and removes the text versions of one vault, each named by its file.
 type VersionWriter interface {
-	// SaveVersion records a version, replacing the one of the same file. A version with no path keeps the path the file was filed at.
+	// SaveVersion records a version, replacing the one of the same file, and has the next pass over the vault read the
+	// text of the files that have its content again. A version with no path keeps the path the file was filed at.
 	SaveVersion(ctx context.Context, version text.Record) error
 	// RemoveVersion removes a version. A version that is not there is removed.
 	RemoveVersion(ctx context.Context, file string) error
 	// SetVersionPath files the version of a file at the path.
 	SetVersionPath(ctx context.Context, file, path string) error
-	// ClearReading has the next pass over the vault read the text of the files at the paths again.
-	ClearReading(ctx context.Context, paths []string) error
 	// RecordFilesChanged reports the files as changed to the plugins that follow the changes of the vault.
 	RecordFilesChanged(ctx context.Context, paths []string) error
+}
+
+// LostVersions finds and marks the versions of one vault that no file has.
+type LostVersions interface {
+	// ListVersionsWithoutFile is the versions whose root no file of the vault has, on this device or not. A file that can
+	// have the root, and whose hash is not known, has it.
+	ListVersionsWithoutFile(ctx context.Context) ([]text.Record, error)
+	// SetVersionLost files the version of a file at no path, lost at the time.
+	SetVersionLost(ctx context.Context, file string, lostTime time.Time) error
 }
 
 // ContentHashes is the hashes recorded for the files of one vault, used to select

@@ -63,7 +63,7 @@ func NewWriter(
 		wg:       sync.WaitGroup{},
 		mu:       sync.Mutex{},
 		isClosed: false,
-		last:     bookText{hash: "", text: "", segments: nil},
+		last:     bookText{hash: "", size: 0, text: "", segments: nil},
 		running:  map[string]context.CancelFunc{},
 	}
 }
@@ -88,9 +88,10 @@ func (s *Writer) Close() {
 	s.Wait()
 }
 
-// bookText is one file's text as segments, and the hash of the bytes it was read from.
+// bookText is one file's text as segments, and the hash and the size of the bytes it was read from.
 type bookText struct {
 	hash     string
+	size     int64
 	text     string
 	segments []domain.TextSegment
 }
@@ -104,7 +105,7 @@ func (s *Writer) readBook(ctx context.Context, files host.FileReader, path strin
 	// One malformed book fails its own text only; the plugin keeps reading the others.
 	defer func() {
 		if r := recover(); r != nil {
-			read, err = bookText{hash: "", text: "", segments: nil}, fmt.Errorf("%w: %v", errUnreadable, r)
+			read, err = bookText{hash: "", size: 0, text: "", segments: nil}, fmt.Errorf("%w: %v", errUnreadable, r)
 		}
 	}()
 	raw, _, err := files.Read(ctx, path)
@@ -123,7 +124,7 @@ func (s *Writer) readBook(ctx context.Context, files host.FileReader, path strin
 	if err != nil {
 		return bookText{}, fmt.Errorf("%w: %w", errUnreadable, err)
 	}
-	read = bookText{hash: hash, text: book.Text, segments: segments.Cut(book.Text, book.Parts, book.ReadPlaces())}
+	read = bookText{hash: hash, size: int64(len(raw)), text: book.Text, segments: segments.Cut(book.Text, book.Parts, book.ReadPlaces())}
 	s.mu.Lock()
 	// gomutants:disable-next-line STATEMENT_REMOVE reason="caches extracted book text for subsequent calls"
 	s.last = read
@@ -215,7 +216,8 @@ func (s *Writer) putText(ctx context.Context, req Request, task host.Task) (err 
 		return nil
 	}
 	_, err = texts.PutVersion(ctx, host.TextPut{
-		Path: req.Path, Key: textKey, Source: "", Kind: Kind, InputHash: read.hash, KeptSegmentCount: 0, Segments: read.segments, IsPartial: false,
+		Path: req.Path, Key: textKey, Source: "", Kind: Kind, InputHash: read.hash, InputSize: read.size,
+		KeptSegmentCount: 0, Segments: read.segments, IsPartial: false,
 	})
 	return err
 }

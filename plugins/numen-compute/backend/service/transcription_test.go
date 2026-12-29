@@ -11,7 +11,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/fakecompute"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/feedruns"
@@ -74,7 +73,7 @@ func newTranscriptionInWorld(t *testing.T, w world) *transcription {
 	transcriber, auto := buildTranscription(w.built, w.settings.GetLanguage, hostClients{
 		files:    hostfiles.New(func(id domain.VaultID) hostfiles.Vault { return spaces.Get(id).Vault }),
 		getFeed:  func(id domain.VaultID) host.FileChangeLister { return spaces.Get(id).Feed },
-		getStore: func(id domain.VaultID) changes.Store { return spaces.Get(id).Folder },
+		getStore: func(id domain.VaultID) transcribe.Folder { return spaces.Get(id).Folder },
 		getTexts: func(id domain.VaultID) host.TextVersions { return spaces.Get(id).Texts },
 		tasks:    tasks,
 		report:   func(string, error) {},

@@ -19,7 +19,7 @@ func newJob(state string) (*job, *testsupport.Space) {
 		space.Folder.SetFile(stateName, state)
 	}
 	return &job{
-		vault: "Lectures", path: lecture, key: "k", fileHash: "hash",
+		vault: "Lectures", path: lecture, key: "k", fileHash: "hash", fileSize: int64(len(lectureSound)),
 		states: states{store: space.Folder, format: transcriptjson.Codec{}}, texts: space.Texts,
 	}, space
 }

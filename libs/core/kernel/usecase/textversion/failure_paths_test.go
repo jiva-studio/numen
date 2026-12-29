@@ -13,84 +13,9 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion/textversiontest"
 )
-
-// blockedMoves is a move exclusion that cannot be taken.
-type blockedMoves struct{}
-
-func (blockedMoves) ExcludeMoves(context.Context, domain.Vault) (func(), error) {
-	return nil, errBroken
-}
-
-func newTrash(s *scene, broken *faults) textversion.TrashVersions {
-	readers := faultyReaders{readers: fileReaders(s.files), faults: broken}
-	versions := textversiontest.NewTextVersions(
-		faultyStores{stores: s.stores.Versions, faults: broken}, faultyFiles{stores: s.stores.Files, faults: broken}, s.plugins, readers, steppingClock(),
-	)
-	return textversion.NewTrashVersions(versions.Texts, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, func(domain.VaultID) {})
-}
-
-func TestDeletingTrashedVersionsFailsWithTheStoreOrVaultThatFails(t *testing.T) {
-	for _, operation := range []string{"open reader", "get versions under", "open vault", "list paths", "open writer", "open files"} {
-		s := newScene(t)
-		s.trashScan(t)
-		broken := &faults{}
-		broken.fail(operation)
-
-		if err := newTrash(s, broken).DeleteUnder(t.Context(), s.vault, ".trash", nil); !errors.Is(err, errBroken) {
-			t.Errorf("%s: err = %v, want the failure", operation, err)
-		}
-		s.requireTexts(t, 2)
-	}
-}
-
-func TestDeletingTrashedVersionsFailsWhenTheMovesCannotBeExcluded(t *testing.T) {
-	s := newScene(t)
-	s.trashScan(t)
-	trash := textversion.NewTrashVersions(s.versions.Texts, blockedMoves{}, func(domain.VaultID) {})
-
-	if err := trash.DeleteUnder(t.Context(), s.vault, ".trash", nil); !errors.Is(err, errBroken) {
-		t.Errorf("err = %v, want the failure to hold back the moves", err)
-	}
-	s.requireTexts(t, 2)
-}
-
-func TestAVersionThatCannotBeDeletedDoesNotStopTheOthers(t *testing.T) {
-	for _, operation := range []string{"remove version ", "delete file "} {
-		s := newScene(t)
-		s.trashScan(t)
-		first := s.stores.ListRecords(t, ".trash")[0].Version.File
-		broken := &faults{}
-		broken.fail(operation + first)
-
-		err := newTrash(s, broken).DeleteUnder(t.Context(), s.vault, ".trash", nil)
-
-		if !errors.Is(err, errBroken) {
-			t.Errorf("%s: err = %v, want the failure to delete the first version", operation, err)
-		}
-		if got := s.stores.ListRecords(t, ""); len(got) != 1 || got[0].Version.File != first {
-			t.Errorf("%s: the vault has %+v, want the first version alone", operation, got)
-		}
-	}
-}
-
-func TestDeletingAtTheRootKeepsTheVersionsOfAFileThatIsThereAndDeletesTheRest(t *testing.T) {
-	s := newScene(t)
-	s.trashScan(t)
-	press := s.putPress(t)
-
-	if err := newTrash(s, &faults{}).DeleteUnder(t.Context(), s.vault, "", nil); err != nil {
-		t.Fatal(err)
-	}
-
-	if got := s.stores.ListFiles(t); !slices.Equal(got, []string{press.File}) {
-		t.Errorf("the files are %v, want the text of %s alone", got, pressPath)
-	}
-}
 
 func TestACommandWithAnUnreadableConditionHasNoItemsAndAnError(t *testing.T) {
 	s := newScene(t)

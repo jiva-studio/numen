@@ -187,7 +187,8 @@ func (s *Writer) putLayer(ctx context.Context, req Request, task host.Task) (err
 		return fmt.Errorf("%w: read the words of %s: %w", errUnreadable, req.Path, err)
 	}
 	_, err = texts.PutVersion(ctx, host.TextPut{
-		Path: req.Path, Key: textKey, Source: "", Kind: TextKind, InputHash: read.hash, KeptSegmentCount: 0, Segments: segments, IsPartial: false,
+		Path: req.Path, Key: textKey, Source: "", Kind: TextKind, InputHash: read.hash, InputSize: int64(len(read.raw)),
+		KeptSegmentCount: 0, Segments: segments, IsPartial: false,
 	})
 	return err
 }

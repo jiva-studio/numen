@@ -2,6 +2,7 @@ package version
 
 import (
 	"context"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
@@ -23,6 +24,10 @@ func (r IndexVersions) OpenVersionReader(v domain.Vault) (textport.VersionReader
 }
 
 func (r IndexVersions) OpenVersionWriter(v domain.Vault) (textport.VersionWriter, error) {
+	return vaultVersions{repo: r.repo, vault: v.ID}, nil
+}
+
+func (r IndexVersions) OpenLostVersions(v domain.Vault) (textport.LostVersions, error) {
 	return vaultVersions{repo: r.repo, vault: v.ID}, nil
 }
 
@@ -51,8 +56,8 @@ func (r vaultVersions) HasContentSize(ctx context.Context, size int64) (bool, er
 	return r.repo.HasContentSize(ctx, r.vault, size)
 }
 
-func (r vaultVersions) ListRootPaths(ctx context.Context, root text.Root) ([]string, error) {
-	return r.repo.ListRootPaths(ctx, r.vault, root)
+func (r vaultVersions) ListRootPaths(ctx context.Context, roots []text.Root) ([]string, error) {
+	return r.repo.ListRootPaths(ctx, r.vault, roots)
 }
 
 func (r vaultVersions) SaveVersion(ctx context.Context, version text.Record) error {
@@ -67,8 +72,12 @@ func (r vaultVersions) SetVersionPath(ctx context.Context, file, path string) er
 	return r.repo.SetVersionPath(ctx, r.vault, file, path)
 }
 
-func (r vaultVersions) ClearReading(ctx context.Context, paths []string) error {
-	return r.repo.ClearReading(ctx, r.vault, paths)
+func (r vaultVersions) ListVersionsWithoutFile(ctx context.Context) ([]text.Record, error) {
+	return r.repo.ListVersionsWithoutFile(ctx, r.vault)
+}
+
+func (r vaultVersions) SetVersionLost(ctx context.Context, file string, lostTime time.Time) error {
+	return r.repo.SetVersionLost(ctx, r.vault, file, lostTime)
 }
 
 func (r vaultVersions) RecordFilesChanged(ctx context.Context, paths []string) error {

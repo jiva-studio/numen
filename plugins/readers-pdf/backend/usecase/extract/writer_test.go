@@ -39,7 +39,7 @@ func TestTheTextLayerOfAFileIsAVersionMadeFromTheFile(t *testing.T) {
 	space, raw := writeLayerOf(t, "books/tiny.pdf", "tiny.pdf")
 
 	hash := domain.HashContent(raw)
-	want := host.TextPut{Path: "books/tiny.pdf", Key: "layer", Kind: "page-text", InputHash: hash}
+	want := host.TextPut{Path: "books/tiny.pdf", Key: "layer", Kind: "page-text", InputHash: hash, InputSize: int64(len(raw))}
 	puts := space.Texts.ListPuts()
 	if len(puts) != 1 {
 		t.Fatalf("the versions are %+v, want one", puts)

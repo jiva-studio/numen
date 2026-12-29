@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"slices"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -93,4 +94,27 @@ func TestWrite_WithTwoCreatesOfOneFile(t *testing.T) {
 			t.Errorf("ExecuteCreate() = %v and %v, want one file created and one refusal", first, second)
 		}
 	})
+}
+
+func TestWrite_RecordsAFileOfTheApplicationBeforeThePluginsAreTold(t *testing.T) {
+	store := &heldStore{files: map[string][]byte{}, released: make(chan struct{})}
+	close(store.released)
+	paths := datafiles.Paths{Folder: ".numen", ListEntries: func() []vaultdata.Entry {
+		return []vaultdata.Entry{{ID: "texts", Mask: "texts/*.gz"}, {Owner: "demo", ID: "atlas", Mask: "demo/*.db"}}
+	}}
+	var calls []string
+	write := datafiles.NewWrite(paths, store, store, func(_ domain.VaultID, _ vaultdata.Entry, name string) { calls = append(calls, "report "+name) }).
+		WithArrival(func(_ context.Context, _ domain.Vault, entryID, name string) {
+			calls = append(calls, "arrive "+entryID+" "+name)
+		})
+
+	for _, path := range []string{".numen/texts/page.gz", ".numen/demo/atlas.db"} {
+		if err := write.ExecuteCreate(t.Context(), domain.Vault{ID: "v1"}, path, []byte("words")); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if want := []string{"arrive texts texts/page.gz", "report texts/page.gz", "report demo/atlas.db"}; !slices.Equal(calls, want) {
+		t.Errorf("the calls are %q, want %q", calls, want)
+	}
 }

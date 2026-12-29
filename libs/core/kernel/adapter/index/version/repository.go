@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -66,14 +67,17 @@ func (r *Repository) HasContentSize(ctx context.Context, vaultID domain.VaultID,
 	return isThere, nil
 }
 
-// ListRootPaths is the files of the vault that have the root, held or listed. A file of the size of the root whose
+// ListRootPaths is the files of the vault that have one of the roots, held or listed. A file of the size of a root whose
 // hash the index does not hold is one of them.
-func (r *Repository) ListRootPaths(ctx context.Context, vaultID domain.VaultID, root text.Root) (paths []string, err error) {
-	query, args := listContentPathsSQL, []any{string(vaultID), root.Size, root.Hash}
-	if root.IsProperty() {
-		query, args = listPropertyPathsSQL, []any{string(vaultID), root.Property.Key, root.Property.Value}
+func (r *Repository) ListRootPaths(ctx context.Context, vaultID domain.VaultID, roots []text.Root) (paths []string, err error) {
+	if len(roots) == 0 {
+		return nil, nil
 	}
-	rows, err := r.read.QueryContext(ctx, query, args...)
+	encoded, err := encodeRoots(roots)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.read.QueryContext(ctx, listRootPathsSQL, string(vaultID), encoded)
 	if err != nil {
 		return nil, fmt.Errorf("find the files of a text: %w", err)
 	}
@@ -88,13 +92,57 @@ func (r *Repository) ListRootPaths(ctx context.Context, vaultID domain.VaultID, 
 	return paths, rows.Err()
 }
 
-// SaveVersion records a version, replacing the record of the same file. A version with no path keeps the one its file was filed at.
+// rootRow is a root as an element of the array list_root_paths.sql takes.
+type rootRow struct {
+	Size  int64  `json:"size"`
+	Hash  string `json:"hash"`
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+
+func encodeRoots(roots []text.Root) (string, error) {
+	rows := make([]rootRow, 0, len(roots))
+	for _, one := range roots {
+		rows = append(rows, rootRow{Size: one.Size, Hash: one.Hash, Key: one.Property.Key, Value: one.Property.Value})
+	}
+	encoded, err := json.Marshal(rows)
+	if err != nil {
+		return "", fmt.Errorf("encode the roots of texts: %w", err)
+	}
+	return string(encoded), nil
+}
+
+// ListVersionsWithoutFile is the versions whose root no file of the vault has, held or listed, the oldest first. A file
+// of the size of a root whose hash the index does not hold has it.
+func (r *Repository) ListVersionsWithoutFile(ctx context.Context, vaultID domain.VaultID) ([]text.Record, error) {
+	return r.query(ctx, listWithoutFileSQL, string(vaultID))
+}
+
+// SetVersionLost files the version of a file at no path, lost at the time.
+func (r *Repository) SetVersionLost(ctx context.Context, vaultID domain.VaultID, file string, lostTime time.Time) error {
+	if _, err := sqlwrite.Exec(ctx, r.write, getStatement("set_lost"), lostTime.UnixNano(), string(vaultID), file); err != nil {
+		return fmt.Errorf("mark the version of the file %s as lost: %w", file, err)
+	}
+	return nil
+}
+
+// SaveVersion records a version, replacing the record of the same file, and in the same transaction marks the files that
+// have its content to be read again. A version with no path keeps the one its file was filed at.
 func (r *Repository) SaveVersion(ctx context.Context, vaultID domain.VaultID, one text.Record) error {
 	v, root := one.Version, one.Root
-	_, err := sqlwrite.Exec(ctx, r.write, getStatement("save"),
-		string(vaultID), v.File, one.FileSize, one.FileTime.UnixNano(), v.Path, v.PluginID, v.Key, string(v.Source), string(v.Kind),
-		v.InputHash, v.TextHash, root.Size, root.Hash, root.Property.Key, root.Property.Value, v.IsPartial,
-		v.CreateTime.UnixNano(), one.WriteTime.UnixNano())
+	err := sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
+		if _, err := tx.ExecContext(ctx, getStatement("save"),
+			string(vaultID), v.File, one.FileSize, one.FileTime.UnixNano(), v.Path, v.PluginID, v.Key, string(v.Source), string(v.Kind),
+			v.InputHash, v.TextHash, root.Size, root.Hash, root.Property.Key, root.Property.Value, v.IsPartial,
+			v.CreateTime.UnixNano(), one.WriteTime.UnixNano()); err != nil {
+			return err
+		}
+		if root.IsProperty() {
+			return nil
+		}
+		_, err := tx.ExecContext(ctx, getStatement("clear_reading"), string(vaultID), root.Size, root.Hash)
+		return err
+	})
 	if err != nil {
 		return fmt.Errorf("save version %s of %s: %w", v.GetID(), v.Path, err)
 	}
@@ -115,18 +163,6 @@ func (r *Repository) SetVersionPath(ctx context.Context, vaultID domain.VaultID,
 		return fmt.Errorf("file the version of the file %s at %s: %w", file, path, err)
 	}
 	return nil
-}
-
-// ClearReading has the next pass over the vault read the text of the files at the paths again.
-func (r *Repository) ClearReading(ctx context.Context, vaultID domain.VaultID, paths []string) error {
-	return sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
-		for _, path := range paths {
-			if _, err := tx.ExecContext(ctx, getStatement("clear_reading"), string(vaultID), path); err != nil {
-				return fmt.Errorf("read %s again: %w", path, err)
-			}
-		}
-		return nil
-	})
 }
 
 // RecordFilesChanged stores the event of a change of each file in the change feed of the vault, so the plugins that
@@ -203,16 +239,19 @@ func scan(rows *sql.Rows, queryErr error) (out []text.Record, err error) {
 	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
 	for rows.Next() {
 		var one text.Record
-		var fileTime, created, written int64
+		var fileTime, created, written, lost int64
 		v, root := &one.Version, &one.Root
 		if err := rows.Scan(&v.File, &one.FileSize, &fileTime, &v.Path, &v.PluginID, &v.Key, &v.Source, &v.Kind, &v.InputHash, &v.TextHash,
-			&root.Size, &root.Hash, &root.Property.Key, &root.Property.Value, &v.IsPartial, &created, &written); err != nil {
+			&root.Size, &root.Hash, &root.Property.Key, &root.Property.Value, &v.IsPartial, &created, &written, &lost); err != nil {
 			return nil, fmt.Errorf("read versions: %w", err)
 		}
 		if v.Source == "" {
 			v.SourceProperty = root.Property
 		}
 		one.FileTime, one.WriteTime, v.CreateTime = getTime(fileTime), getTime(written), getTime(created)
+		if lost != 0 {
+			one.LostTime = getTime(lost)
+		}
 		out = append(out, one)
 	}
 	if err := rows.Err(); err != nil {

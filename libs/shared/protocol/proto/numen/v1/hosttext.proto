@@ -42,6 +42,7 @@ message TextSourceProperty {
 // the note: the version is live while the note's frontmatter holds the key as
 // that string, and input_hash is empty. With neither, the version is made from
 // the file, and input_hash is the SHA-256, in hex, of the file's bytes.
+// path is empty while no file of the vault has that root.
 // text_hash is the SHA-256 of the segments as JSON Lines. is_partial is set
 // while the plugin still makes the text.
 // kind is what the text is, as the plugin that made it names it;
@@ -76,6 +77,11 @@ message PutTextVersionRequest {
   optional int64 kept_segment_count = 9;
   // is_partial is set while the plugin still makes the text.
   bool is_partial = 10;
+  // The size in bytes of the file input_hash is the hash of. The version belongs
+  // to that content: when the file at the path was moved, deleted or changed
+  // meanwhile, the version is filed at the file that has the content now, or waits
+  // for one. Without the size it is ERROR_CODE_INVALID then.
+  int64 input_size = 11;
 }
 
 message PutTextVersionResponse {

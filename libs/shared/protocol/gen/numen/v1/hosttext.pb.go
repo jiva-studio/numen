@@ -82,6 +82,7 @@ func (x *TextSourceProperty) GetValue() string {
 // the note: the version is live while the note's frontmatter holds the key as
 // that string, and input_hash is empty. With neither, the version is made from
 // the file, and input_hash is the SHA-256, in hex, of the file's bytes.
+// path is empty while no file of the vault has that root.
 // text_hash is the SHA-256 of the segments as JSON Lines. is_partial is set
 // while the plugin still makes the text.
 // kind is what the text is, as the plugin that made it names it;
@@ -226,7 +227,12 @@ type PutTextVersionRequest struct {
 	// so is a put with neither this count nor segments.
 	KeptSegmentCount *int64 `protobuf:"varint,9,opt,name=kept_segment_count,json=keptSegmentCount,proto3,oneof" json:"kept_segment_count,omitempty"`
 	// is_partial is set while the plugin still makes the text.
-	IsPartial     bool `protobuf:"varint,10,opt,name=is_partial,json=isPartial,proto3" json:"is_partial,omitempty"`
+	IsPartial bool `protobuf:"varint,10,opt,name=is_partial,json=isPartial,proto3" json:"is_partial,omitempty"`
+	// The size in bytes of the file input_hash is the hash of. The version belongs
+	// to that content: when the file at the path was moved, deleted or changed
+	// meanwhile, the version is filed at the file that has the content now, or waits
+	// for one. Without the size it is ERROR_CODE_INVALID then.
+	InputSize     int64 `protobuf:"varint,11,opt,name=input_size,json=inputSize,proto3" json:"input_size,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -322,6 +328,13 @@ func (x *PutTextVersionRequest) GetIsPartial() bool {
 		return x.IsPartial
 	}
 	return false
+}
+
+func (x *PutTextVersionRequest) GetInputSize() int64 {
+	if x != nil {
+		return x.InputSize
+	}
+	return 0
 }
 
 type PutTextVersionResponse struct {
@@ -664,7 +677,7 @@ const file_numen_v1_hosttext_proto_rawDesc = "" +
 	"\x13create_time_unix_ms\x18\t \x01(\x03R\x10createTimeUnixMs\x12E\n" +
 	"\x0fsource_property\x18\v \x01(\v2\x1c.numen.v1.TextSourcePropertyR\x0esourceProperty\x12\x1d\n" +
 	"\n" +
-	"is_partial\x18\f \x01(\bR\tisPartial\"\xff\x02\n" +
+	"is_partial\x18\f \x01(\bR\tisPartial\"\x9e\x03\n" +
 	"\x15PutTextVersionRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12*\n" +
@@ -677,7 +690,9 @@ const file_numen_v1_hosttext_proto_rawDesc = "" +
 	"\x12kept_segment_count\x18\t \x01(\x03H\x00R\x10keptSegmentCount\x88\x01\x01\x12\x1d\n" +
 	"\n" +
 	"is_partial\x18\n" +
-	" \x01(\bR\tisPartialB\x15\n" +
+	" \x01(\bR\tisPartial\x12\x1d\n" +
+	"\n" +
+	"input_size\x18\v \x01(\x03R\tinputSizeB\x15\n" +
 	"\x13_kept_segment_count\"t\n" +
 	"\x16PutTextVersionResponse\x12/\n" +
 	"\aversion\x18\x01 \x01(\v2\x15.numen.v1.TextVersionR\aversion\x12)\n" +

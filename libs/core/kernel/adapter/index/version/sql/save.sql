@@ -7,6 +7,7 @@ ON CONFLICT (vault, file) DO UPDATE SET
     file_size           = excluded.file_size,
     file_modified       = excluded.file_modified,
     path                = CASE WHEN excluded.path = '' THEN text_versions.path ELSE excluded.path END,
+    lost_time           = CASE WHEN excluded.path = '' THEN text_versions.lost_time ELSE 0 END,
     plugin_id           = excluded.plugin_id,
     key                 = excluded.key,
     source_version_id   = excluded.source_version_id,

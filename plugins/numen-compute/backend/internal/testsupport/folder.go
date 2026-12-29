@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 )
 
-// Folder keeps the files of the plugin by name. The plugin only reads and writes them, so Append, Delete and Rename
+// Folder keeps the files of the plugin by name. The plugin only reads, writes and deletes them, so Append and Rename
 // are not implemented.
 type Folder struct {
 	host.StoreWriter
@@ -54,6 +54,16 @@ func (f *Folder) Read(ctx context.Context, name string) ([]byte, error) {
 		return nil, host.ErrNotExist
 	}
 	return bytes.Clone(content), nil
+}
+
+func (f *Folder) Delete(ctx context.Context, name string) error {
+	if err := f.check(ctx, "Delete", name); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.files, name)
+	return nil
 }
 
 func (f *Folder) Write(ctx context.Context, name string, content []byte) error {

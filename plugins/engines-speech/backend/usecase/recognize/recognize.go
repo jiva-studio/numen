@@ -41,13 +41,13 @@ func New(deps Deps) *Recognition { return &Recognition{deps: deps, reading: make
 
 // Transcribe runs the job to its end. It goes on from what an earlier run of the job stored.
 func (r *Recognition) Transcribe(ctx context.Context, job ports.Job) error {
-	fileHash, err := r.readHash(ctx, job)
+	fileHash, fileSize, err := r.readHash(ctx, job)
 	if err != nil {
 		return err
 	}
 	vault := r.deps.GetVault(job.Vault)
 	w := &work{
-		job: job, fileHash: fileHash, texts: vault.Texts, tasks: r.deps.Tasks, turn: nil, length: 0,
+		job: job, fileHash: fileHash, fileSize: fileSize, texts: vault.Texts, tasks: r.deps.Tasks, turn: nil, length: 0,
 		state: stateFile{folder: vault.Folder, format: r.deps.Format, key: fileHash + "-" + job.Spoken.Tag},
 	}
 	unlock, err := r.deps.LockContent(ctx, job.Vault, w.state.key, func() { r.deps.Tasks.ShowQueued(ctx, job) })
@@ -68,18 +68,18 @@ func (r *Recognition) Transcribe(ctx context.Context, job ports.Job) error {
 	return r.transcribeInTurn(ctx, w)
 }
 
-func (r *Recognition) readHash(ctx context.Context, job ports.Job) (string, error) {
+func (r *Recognition) readHash(ctx context.Context, job ports.Job) (hash string, size int64, err error) {
 	select {
 	case r.reading <- struct{}{}:
 	case <-ctx.Done():
-		return "", ctx.Err()
+		return "", 0, ctx.Err()
 	}
 	defer func() { <-r.reading }()
 	raw, err := r.deps.Files.ReadFile(ctx, job.Vault, job.Path)
 	if err != nil {
-		return "", fmt.Errorf("read %s: %w", job.Path, err)
+		return "", 0, fmt.Errorf("read %s: %w", job.Path, err)
 	}
-	return domain.HashContent(raw), nil
+	return domain.HashContent(raw), int64(len(raw)), nil
 }
 
 func (r *Recognition) transcribeInTurn(ctx context.Context, w *work) (err error) {

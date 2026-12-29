@@ -41,6 +41,7 @@ type IndexPlan struct {
 	VaultReaders       vaultport.VaultReaders
 	Writers            vaultwriter.VaultWriters
 	TextReaders        textport.Readers
+	LostTexts          indexing.LostTexts
 	HandleError        func(error)
 }
 
@@ -123,7 +124,7 @@ func IndexTexts(
 	cutter := CutNotes(c.ChunkPolicy)
 	index := indexing.NewIndex(indexing.IndexDeps{
 		Readers: c.VaultReaders, Sources: db.Chunks().Sources(), Records: db.Chunks().Sources(), Backlog: db.Chunks().Sources(), Lookup: db.Chunks().Sources(),
-		Texts: c.TextReaders, Sizes: cutter.Sizes, Legibility: cutter.Legibility, ShouldRebuildIndex: c.ShouldRebuildIndex,
+		Texts: c.TextReaders, LostTexts: c.LostTexts, Sizes: cutter.Sizes, Legibility: cutter.Legibility, ShouldRebuildIndex: c.ShouldRebuildIndex,
 	})
 	return indexing.NewHandlingIndex(index, c.HandleError, readNote), nil
 }

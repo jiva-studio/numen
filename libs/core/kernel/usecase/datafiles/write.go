@@ -49,7 +49,12 @@ type Write struct {
 	writer DataWriter
 	report Report
 	drop   Drop
+	arrive Arrival
 }
+
+// Arrival receives each file of the application itself that was written, before any plugin is told of it. name is
+// relative to the service folder.
+type Arrival func(ctx context.Context, v domain.Vault, entryID, name string)
 
 // Drop drops what the application keeps of a declared file of its own before the file is removed. name is relative
 // to the service folder.
@@ -57,7 +62,12 @@ type Drop func(ctx context.Context, v domain.VaultID, entryID, name string) erro
 
 // WithDrop returns the writes that call drop before a file of the core is removed. drop may be nil.
 func (u *Write) WithDrop(drop Drop) *Write {
-	return &Write{turn: u.turn, paths: u.paths, files: u.files, writer: u.writer, report: u.report, drop: drop}
+	return &Write{turn: u.turn, paths: u.paths, files: u.files, writer: u.writer, report: u.report, drop: drop, arrive: u.arrive}
+}
+
+// WithArrival returns the writes that call arrive after a file of the application itself was written. arrive may be nil.
+func (u *Write) WithArrival(arrive Arrival) *Write {
+	return &Write{turn: u.turn, paths: u.paths, files: u.files, writer: u.writer, report: u.report, drop: u.drop, arrive: arrive}
 }
 
 // NewWrite returns the writes of the declared files of a vault. report may be nil.
@@ -181,6 +191,9 @@ func (u *Write) write(
 ) (domain.FileStat, error) {
 	if err := u.writer.Write(ctx, v, name, from); err != nil {
 		return domain.FileStat{}, err
+	}
+	if entry.Owner == "" && u.arrive != nil {
+		u.arrive(ctx, v, entry.ID, name)
 	}
 	u.notify(v.ID, entry, name)
 	return stat(ctx, u.files, v, path, name)

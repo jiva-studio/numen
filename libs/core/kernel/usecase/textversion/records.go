@@ -96,7 +96,7 @@ func (u textRecords) listRecords(ctx context.Context, v domain.Vault, path, cont
 
 func (u textRecords) setRecordPath(ctx context.Context, v domain.Vault, reader textport.VersionReader, one text.Record, path string) error {
 	if one.Version.Path != "" {
-		paths, err := reader.ListRootPaths(ctx, one.Root)
+		paths, err := reader.ListRootPaths(ctx, []text.Root{one.Root})
 		if err != nil || slices.Contains(paths, one.Version.Path) {
 			return err
 		}
@@ -158,20 +158,40 @@ func (u textRecords) deleteRecords(ctx context.Context, v domain.Vault, records 
 	return errors.Join(failed...)
 }
 
-func listRecordPaths(ctx context.Context, reader textport.VersionReader, records []text.Record) ([]string, error) {
-	roots := map[text.Root]bool{}
-	var paths []string
-	for _, one := range records {
-		if roots[one.Root] {
-			continue
-		}
-		roots[one.Root] = true
-		found, err := reader.ListRootPaths(ctx, one.Root)
-		if err != nil {
-			return nil, err
-		}
-		paths = append(paths, found...)
+// findRootPath finds a file of the vault that has the root now, and returns "" where none has. A file whose content cannot be
+// read has it not.
+func (u textRecords) findRootPath(ctx context.Context, v domain.Vault, root text.Root) (string, error) {
+	reader, err := u.stores.OpenVersionReader(v)
+	if err != nil {
+		return "", err
 	}
-	slices.Sort(paths)
-	return slices.Compact(paths), nil
+	paths, err := reader.ListRootPaths(ctx, []text.Root{root})
+	if err != nil {
+		return "", err
+	}
+	for _, path := range paths {
+		if root.IsProperty() {
+			return path, nil
+		}
+		hash, err := u.hashes.getContentHash(ctx, v, path)
+		if err != nil && !errors.Is(err, text.ErrFileUnreadable) {
+			return "", err
+		}
+		if err == nil && hash == root.Hash {
+			return path, nil
+		}
+	}
+	return "", nil
+}
+
+func listRecordPaths(ctx context.Context, reader textport.VersionReader, records []text.Record) ([]string, error) {
+	seen := map[text.Root]bool{}
+	var roots []text.Root
+	for _, one := range records {
+		if !seen[one.Root] {
+			seen[one.Root] = true
+			roots = append(roots, one.Root)
+		}
+	}
+	return reader.ListRootPaths(ctx, roots)
 }

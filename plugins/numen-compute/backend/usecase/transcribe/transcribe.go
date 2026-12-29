@@ -25,7 +25,8 @@ const PluginID = "md.numen.compute"
 const textKind domain.TextKind = "transcript"
 
 const (
-	// taskReportTimeout bounds each report of a task, so a host that stops answering does not hold Close.
+	// taskReportTimeout bounds each report of a task and the write of an answer, so a host that stops answering does not
+	// hold Close.
 	taskReportTimeout = 10 * time.Second
 	taskTitle         = "task.transcribe"
 	// unknownContentType is the type sent for an audio file of a type the plugin does not list; the server reads the
@@ -77,8 +78,10 @@ type Tasks interface {
 	FinishTask(ctx context.Context, id string) error
 }
 
-// TextFormat is the selector of a segment of a transcript.
+// TextFormat is the selector of a segment of a transcript, and the file of an answer of the server.
 type TextFormat interface {
+	ParseAnswer(raw []byte) ([]transcript.Cue, error)
+	EncodeAnswer(cues []transcript.Cue) ([]byte, error)
 	// EncodeSelector returns the selector of the span between two milliseconds of the recording.
 	EncodeSelector(from, to int) (domain.Selector, error)
 }
@@ -292,16 +295,15 @@ func (t *Transcriber) run(ctx context.Context, ref recordingRef, check versionCh
 		return fmt.Errorf("read %s: %w", ref.path, err)
 	}
 	hash := domain.HashContent(raw)
-	j := job{path: ref.path, hash: hash, key: hash + "-" + ref.language, vault: t.deps.Host.GetVault(ref.vault)}
+	j := job{path: ref.path, hash: hash, size: int64(len(raw)), key: hash + "-" + ref.language, vault: t.deps.Host.GetVault(ref.vault)}
 	isMade, err := j.hasTranscript(ctx)
-	if err != nil || isMade {
+	if err != nil {
 		return err
 	}
-	contentType, isListed := recording.GetContentType(ref.path)
-	if !isListed {
-		contentType = unknownContentType
+	if isMade {
+		return j.deleteAnswer(ctx)
 	}
-	cues, err := t.transcribeRecording(ctx, transcript.Recording{Content: raw, ContentType: contentType, Language: ref.language})
+	cues, err := t.getAnswer(ctx, j, ref.language, raw)
 	if err != nil {
 		return err
 	}
@@ -309,7 +311,32 @@ func (t *Transcriber) run(ctx context.Context, ref recordingRef, check versionCh
 	if err != nil {
 		return err
 	}
-	return j.putVersion(ctx, segments)
+	if err := j.putVersion(ctx, segments); err != nil {
+		return err
+	}
+	return j.deleteAnswer(ctx)
+}
+
+func (t *Transcriber) getAnswer(ctx context.Context, j job, language string, raw []byte) ([]transcript.Cue, error) {
+	cues, isKept, err := j.readAnswer(ctx)
+	if err != nil || isKept {
+		return cues, err
+	}
+	contentType, isListed := recording.GetContentType(j.path)
+	if !isListed {
+		contentType = unknownContentType
+	}
+	cues, err = t.transcribeRecording(ctx, transcript.Recording{Content: raw, ContentType: contentType, Language: language})
+	if err != nil {
+		return nil, err
+	}
+	// The server counted the recording, so a plugin that is closing keeps the answer too.
+	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), taskReportTimeout)
+	defer cancel()
+	if err := j.writeAnswer(writeCtx, cues); err != nil {
+		t.deps.Report("keep the answer for "+j.path, err)
+	}
+	return cues, nil
 }
 
 func (t *Transcriber) transcribeRecording(ctx context.Context, rec transcript.Recording) ([]transcript.Cue, error) {

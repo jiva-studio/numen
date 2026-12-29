@@ -298,7 +298,8 @@ func GetRefresh(c TestInstallation, db *Index) indexing.Refresh {
 
 func (c TestInstallation) openTextVersions(db *Index) *vaultwiring.TextVersions {
 	return vaultwiring.NewTextVersions(vaultwiring.TextVersionDeps{
-		Options: vaultconfig.Options{ServiceDir: c.ServiceDir}, Clock: GetClock(c.Resources), AbsentFiles: db.Vaults().AbsentFiles(),
+		Options: vaultconfig.Options{ServiceDir: c.ServiceDir}, Clock: GetClock(c.Resources), Locks: c.Resources.vault.locks,
+		AbsentFiles: db.Vaults().AbsentFiles(),
 	}, getRunningExecution(c.Execution, c.SafeMode).Runtime.Listing, db)
 }
 

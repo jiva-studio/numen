@@ -357,7 +357,7 @@ func (r *Recognition) recognize(ctx context.Context, on reach, req Request, task
 	if err := r.readPages(ctx, pageReader{doc: doc, recognizer: recognizer, dpi: model.DPI, store: on.store, task: task}, rec); err != nil {
 		return Result{}, keepFailure(ctx, on.store, on.format, rec, err)
 	}
-	return putVersion(ctx, on, rec)
+	return putVersion(ctx, on, rec, int64(len(raw)))
 }
 
 func keepOrRestart(rec *progress.Record, path, inputHash string, model scan.Model, pageCount int) *progress.Record {
@@ -424,7 +424,7 @@ func (r *Recognition) readPages(ctx context.Context, on pageReader, rec *progres
 	return nil
 }
 
-func putVersion(ctx context.Context, on reach, rec *progress.Record) (Result, error) {
+func putVersion(ctx context.Context, on reach, rec *progress.Record, inputSize int64) (Result, error) {
 	store := on.store
 	text, err := getText(on.format, rec)
 	if err != nil {
@@ -441,7 +441,7 @@ func putVersion(ctx context.Context, on reach, rec *progress.Record) (Result, er
 		return Result{Pages: rec.PageCount, IsEmpty: true}, nil
 	}
 	_, err = on.texts.PutVersion(ctx, host.TextPut{
-		Path: rec.Path, Key: VersionKey, Source: "", Kind: progress.TextKind, InputHash: rec.InputHash,
+		Path: rec.Path, Key: VersionKey, Source: "", Kind: progress.TextKind, InputHash: rec.InputHash, InputSize: inputSize,
 		KeptSegmentCount: 0, Segments: text.GetSegments(), IsPartial: false,
 	})
 	if err != nil {

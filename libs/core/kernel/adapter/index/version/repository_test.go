@@ -193,9 +193,9 @@ func TestTheRootPathsOfContentAreTheFilesHeldAndListedThatCanHaveIt(t *testing.T
 		t.Fatal(err)
 	}
 
-	got, err := db.Vaults().TextVersions().ListRootPaths(t.Context(), vaultID, text.Root{Size: 10, Hash: "aa"})
+	got, err := db.Vaults().TextVersions().ListRootPaths(t.Context(), vaultID, []text.Root{{Size: 10, Hash: "aa"}, {Size: 12, Hash: "aa"}, {Size: 11, Hash: "cc"}})
 
-	if want := []string{"hash not known.pdf", "held.pdf", "listed.pdf"}; err != nil || !slices.Equal(got, want) {
+	if want := []string{"hash not known.pdf", "held.pdf", "listed.pdf", "other size.pdf"}; err != nil || !slices.Equal(got, want) {
 		t.Errorf("got %v (%v), want %v", got, err, want)
 	}
 }
@@ -216,9 +216,108 @@ func TestTheVersionsOfANoteAreThoseOfItsPropertyAndThoseMadeForIt(t *testing.T) 
 	if err != nil || !reflect.DeepEqual(got, []text.Record{received, made}) {
 		t.Errorf("got %+v (%v), want %+v", got, err, []text.Record{received, made})
 	}
-	paths, err := repo.ListRootPaths(t.Context(), vaultID, received.Root)
+	paths, err := repo.ListRootPaths(t.Context(), vaultID, []text.Root{received.Root, {Size: 1, Hash: "aa"}})
 	if err != nil || !slices.Equal(paths, []string{"Talk.md"}) {
 		t.Errorf("the notes with the property are %v (%v), want Talk.md", paths, err)
+	}
+}
+
+func listLost(t *testing.T, db *index.DB) []string {
+	t.Helper()
+	found, err := db.Vaults().TextVersions().ListVersionsWithoutFile(t.Context(), vaultID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var files []string
+	for _, one := range found {
+		files = append(files, one.Version.File)
+	}
+	return files
+}
+
+func TestTheVersionsWithoutAFileAreThoseWhoseRootNoFileCanHave(t *testing.T) {
+	t.Parallel()
+	const talk = "https://example.com/talk"
+	db := openIndex(t)
+	with := func(name string, size int64, hash string) text.Record {
+		record := newRecord(name, "p.one", "k")
+		record.Root = text.Root{Size: size, Hash: hash}
+		return record
+	}
+	lost, lostLink := with("lost", 10, "cc"), newPropertyRecord("Old.md", "https://example.com/old")
+	save(t, db, with("held", 10, "aa"), with("hash not known", 11, "aa"), with("listed", 12, "aa"), lost, newPropertyRecord("Talk.md", talk), lostLink)
+	saveFile(t, db, "held.pdf", "aa", 10)
+	saveFile(t, db, "hash not known.pdf", "", 11)
+	listed := vault.AbsentFile{Path: "listed.pdf", Size: 12, Hash: "AA", Mtime: getTime(), Provider: "org.example.sync"}
+	if err := db.Vaults().AbsentFiles().PutAbsentFiles(t.Context(), domain.Vault{ID: vaultID}, []vault.AbsentFile{listed}); err != nil {
+		t.Fatal(err)
+	}
+	note := domain.Note{FileStat: domain.FileStat{Path: "Talk.md", Kind: domain.KindNote, Size: 20, ModTime: getTime()}, Frontmatter: map[string]any{"url": talk}}
+	if err := db.Notes().Repository().Save(t.Context(), vaultID, []domain.NoteChunks{{Note: note}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, want := listLost(t, db), []string{lost.Version.File, lostLink.Version.File}; !slices.Equal(got, want) {
+		t.Errorf("without a file are %v, want %v", got, want)
+	}
+}
+
+func TestALostVersionIsFiledAtNoFileUntilItGetsAPath(t *testing.T) {
+	t.Parallel()
+	db := openIndex(t)
+	record := newRecord("a.mp3", "p.one", "k")
+	save(t, db, record)
+	repo := db.Vaults().TextVersions()
+	requireRecord := func(step, path string, lostTime time.Time) {
+		t.Helper()
+		got, err := repo.ListVersionsUnder(t.Context(), vaultID, "")
+		if err != nil || len(got) != 1 || got[0].Version.Path != path || !got[0].LostTime.Equal(lostTime) {
+			t.Errorf("%s: the records are %+v (%v), want one at %q, lost at %v", step, got, err, path, lostTime)
+		}
+	}
+
+	if err := repo.SetVersionLost(t.Context(), vaultID, record.Version.File, getTime()); err != nil {
+		t.Fatal(err)
+	}
+	requireRecord("after it was lost", "", getTime())
+	record.Version.Path = ""
+	save(t, db, record)
+	requireRecord("after its file was read again", "", getTime())
+	if err := repo.SetVersionPath(t.Context(), vaultID, record.Version.File, "b.mp3"); err != nil {
+		t.Fatal(err)
+	}
+	requireRecord("after a file had the content", "b.mp3", time.Time{})
+}
+
+func getRecipe(t *testing.T, db *index.DB, path string) string {
+	t.Helper()
+	found, isKnown, err := db.Chunks().Sources().GetSourceText(t.Context(), vaultID, path)
+	if err != nil || !isKnown {
+		t.Fatalf("GetSourceText of %s = %v, %v", path, isKnown, err)
+	}
+	return found.Recipe
+}
+
+func TestSaveVersionHasTheFilesOfItsContentReadAgain(t *testing.T) {
+	t.Parallel()
+	db := openIndex(t)
+	for path, size := range map[string]int64{"a.pdf": 10, "copy.pdf": 10, "other.pdf": 11} {
+		source := domain.Source{
+			FileStat: domain.FileStat{Path: path, Kind: domain.KindFile, Size: size, ModTime: getTime()}, ContentHash: "aa", Recipe: "no text",
+		}
+		if err := db.Chunks().Sources().SaveSource(t.Context(), vaultID, source); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record := newRecord("a.pdf", "p.one", "k")
+	record.Root = text.Root{Size: 10, Hash: "aa"}
+
+	save(t, db, record)
+
+	for path, want := range map[string]string{"a.pdf": "", "copy.pdf": "", "other.pdf": "no text"} {
+		if got := getRecipe(t, db, path); got != want {
+			t.Errorf("the recipe of %s is %q, want %q", path, got, want)
+		}
 	}
 }
 

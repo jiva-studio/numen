@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/transcript"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/hostfiles"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/transcriptjson"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/transcribe"
 )
@@ -128,8 +129,8 @@ func (s *recordingServer) listContents() []string {
 	return contents
 }
 
-// plainSelectors is a format of selectors that writes a span as its two milliseconds.
-type plainSelectors struct{}
+// plainSelectors is the format of the plugin with a span as its two milliseconds.
+type plainSelectors struct{ transcriptjson.Codec }
 
 func (plainSelectors) EncodeSelector(from, to int) (domain.Selector, error) {
 	return domain.Selector(fmt.Sprintf("[%d,%d]", from, to)), nil
@@ -169,6 +170,7 @@ type scene struct {
 	tasks       *testsupport.Tasks
 	sessions    *scriptedSessions
 	server      *recordingServer
+	deps        transcribe.Deps
 	language    string
 	transcriber *transcribe.Transcriber
 	mu          sync.Mutex
@@ -191,21 +193,30 @@ func newSceneOf(t *testing.T, format transcribe.TextFormat) *scene {
 		sessions: &scriptedSessions{answers: []accessAnswer{newAccess("session-1")}}, server: &recordingServer{}, language: "en",
 	}
 	spaces := testsupport.NewSpaces(space, s.concerts)
-	s.transcriber = transcribe.New(transcribe.Deps{
+	s.deps = transcribe.Deps{
 		Host: transcribe.Host{
 			Files: hostfiles.New(func(id domain.VaultID) hostfiles.Vault { return spaces.Get(id).Vault }),
 			GetVault: func(id domain.VaultID) transcribe.Vault {
 				if vault := spaces.Get(id); vault != space {
-					return transcribe.Vault{Texts: vault.Texts, Format: format}
+					return transcribe.Vault{Texts: vault.Texts, Folder: vault.Folder, Format: format}
 				}
-				return transcribe.Vault{Texts: s.texts, Format: format}
+				return transcribe.Vault{Texts: s.texts, Folder: space.Folder, Format: format}
 			},
 			Tasks: s.tasks, NotifyRunEnd: s.recordRunEnd,
 		},
 		Sessions: s.sessions, Server: s.server, GetLanguage: func() string { return s.language }, Report: s.report,
-	})
-	t.Cleanup(s.transcriber.Close)
+	}
+	s.restart(t)
 	return s
+}
+
+func (s *scene) restart(t *testing.T) {
+	t.Helper()
+	if s.transcriber != nil {
+		s.transcriber.Close()
+	}
+	s.transcriber = transcribe.New(s.deps)
+	t.Cleanup(s.transcriber.Close)
 }
 
 func (s *scene) recordRunEnd(_ context.Context, vault domain.VaultID, path string) {
@@ -299,8 +310,19 @@ func (s *scene) checkPutPaths(t *testing.T, want ...string) {
 	}
 }
 
+func (s *scene) checkNoAnswer(t *testing.T) {
+	t.Helper()
+	if names := s.space.Folder.ListNames(); len(names) != 0 {
+		t.Errorf("the folder of the plugin holds %q, want no answer", names)
+	}
+}
+
+func getTranscriptKey(content string) string { return domain.HashContent([]byte(content)) + "-en" }
+
+func getAnswerName() string { return getTranscriptKey(lectureSound) + ".answer.json" }
+
 func newTranscriptVersion(path, content string) domain.TextVersion {
-	return domain.TextVersion{Path: path, PluginID: transcribe.PluginID, Key: domain.HashContent([]byte(content)) + "-en", Kind: "transcript"}
+	return domain.TextVersion{Path: path, PluginID: transcribe.PluginID, Key: getTranscriptKey(content), Kind: "transcript"}
 }
 
 func checkErrorText(t *testing.T, err error, want string) {

@@ -15,11 +15,15 @@ import (
 // pluginID is the identity the manifest gives the plugin.
 const pluginID = "md.numen.engines.speech"
 
-// work is a job at its recording: the hash of the bytes, the state of the transcript, the turn in the queue and the
+// errNotStored is a transcript the host did not store. The recording can be transcribed, so the failure is not kept.
+var errNotStored = errors.New("store the transcript")
+
+// work is a job at its recording: the hash and the size of the bytes, the state of the transcript, the turn in the queue and the
 // length of the sound in milliseconds.
 type work struct {
 	job      ports.Job
 	fileHash string
+	fileSize int64
 	texts    host.TextVersions
 	state    stateFile
 	tasks    Tasks
@@ -47,7 +51,7 @@ func (w *work) hasTranscript(ctx context.Context) (bool, error) {
 }
 
 func (w *work) keepFailure(ctx context.Context, err error) error {
-	if errors.Is(err, context.Canceled) {
+	if errors.Is(err, context.Canceled) || errors.Is(err, errNotStored) {
 		return err
 	}
 	return errors.Join(err, w.state.writeFailure(ctx, err))
@@ -108,7 +112,7 @@ func (w *work) readProgress(ctx context.Context) (int, error) {
 
 func (w *work) putVersion(ctx context.Context, keptCount int, segments []domain.TextSegment, isPartial bool) error {
 	_, err := w.texts.PutVersion(ctx, host.TextPut{
-		Path: w.job.Path, Key: w.state.key, Source: "", SourceProperty: domain.TextSourceProperty{}, Kind: transcript.TextKind, InputHash: w.fileHash,
+		Path: w.job.Path, Key: w.state.key, Source: "", SourceProperty: domain.TextSourceProperty{}, Kind: transcript.TextKind, InputHash: w.fileHash, InputSize: w.fileSize,
 		KeptSegmentCount: keptCount, Segments: segments, IsPartial: isPartial,
 	})
 	return err

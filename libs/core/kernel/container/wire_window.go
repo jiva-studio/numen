@@ -110,7 +110,8 @@ func getWindowVersions(c Config, exec *PluginExecution, res *Resources, startup 
 	}
 	running := getRunningExecution(exec, c.SafeMode)
 	return vaultwiring.NewTextVersions(vaultwiring.TextVersionDeps{
-		Options: vaultconfig.Options{ServiceDir: c.ServiceDir}, Clock: GetClock(res), AbsentFiles: res.absentFiles, Report: getDataWake(running),
+		Options: vaultconfig.Options{ServiceDir: c.ServiceDir}, Clock: GetClock(res), Locks: res.vault.locks, AbsentFiles: res.absentFiles,
+		Report: getDataWake(running),
 	}, running.Runtime.Listing, startup.DB)
 }
 

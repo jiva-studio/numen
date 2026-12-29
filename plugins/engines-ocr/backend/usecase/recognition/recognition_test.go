@@ -41,7 +41,8 @@ func TestARunWritesThePositionedTextAndRecordsItsVersion(t *testing.T) {
 	}
 	puts := s.space.Texts.ListPuts()
 	want := []host.TextPut{{
-		Path: book, Key: "recognition", Kind: "recognition", InputHash: domain.HashContent([]byte(bookContent)), Segments: puts[0].Segments,
+		Path: book, Key: "recognition", Kind: "recognition", InputHash: domain.HashContent([]byte(bookContent)), InputSize: int64(len(bookContent)),
+		Segments: puts[0].Segments,
 	}}
 	if !reflect.DeepEqual(puts, want) {
 		t.Errorf("the versions put are %+v, want %+v", puts, want)

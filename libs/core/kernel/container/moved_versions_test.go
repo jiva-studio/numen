@@ -20,8 +20,8 @@ import (
 
 const entropyTalk = "Talks/Entropy.md"
 
-// movedVersionsScene is a vault with one note whose transcript is recorded, and a refresh of the
-// note's path that runs while the app moves the note, after the file moved and before its text versions did.
+// movedVersionsScene is a vault with one note whose transcript is recorded, and a search for lost
+// texts that runs while the app moves the note, after the file moved and before its text versions did.
 type movedVersionsScene struct {
 	wiring  vaultwiring.Parts
 	db      *vaultwiring.Index
@@ -29,6 +29,7 @@ type movedVersionsScene struct {
 	texts   *textstore.Stores
 	version domain.TextVersion
 	refresh indexing.Refresh
+	lost    *textversion.DeleteLostTexts
 	done    chan struct{}
 	held    chan struct{}
 }
@@ -46,26 +47,32 @@ func newMovedVersionsScene(t *testing.T) *movedVersionsScene {
 	s := &movedVersionsScene{wiring: wiring, db: db, v: v, texts: textstore.NewStores(db.DB, v), done: make(chan struct{}), held: make(chan struct{})}
 	s.refresh = indexing.NewRefreshFrom(indexing.RefreshDeps{
 		Readers: wiring.Readers, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(), Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: wiring.Clock,
-		Ledger: db.Ledger, Versions: textversion.NewTrashVersions(
-			textversiontest.NewVersionsOfAnyPlugin(s.texts.Versions, s.texts.Files, s.texts.Readers, s.texts.Clock).Texts, heldMoves{VaultWriters: wiring.Writers, held: s.held}, func(domain.VaultID) {},
-		),
+		Ledger: db.Ledger,
+	})
+	texts := textversiontest.NewVersionsOfAnyPlugin(s.texts.Versions, s.texts.Files, s.texts.Readers, s.texts.Clock)
+	s.lost = textversion.NewDeleteLostTexts(textversion.LostTextDeps{
+		Texts: texts.Texts, Moves: heldMoves{VaultWriters: wiring.Writers, held: s.held}, Plugins: textversiontest.InstalledPlugins{},
+		Absent: db.Vaults().AbsentFiles(), Clock: wiring.Clock, Report: func(domain.VaultID) {},
 	})
 	if _, err := s.refresh.Execute(t.Context(), v, []string{entropyTalk}); err != nil {
 		t.Fatal(err)
 	}
 	link := domain.TextSourceProperty{Key: "url", Value: "https://example.org/talks/entropy"}
-	s.version = textversiontest.NewVersionsOfAnyPlugin(s.texts.Versions, s.texts.Files, s.texts.Readers, s.texts.Clock).PutPropertyText(
+	s.version = texts.PutPropertyText(
 		t, v, entropyTalk, link, "md.example.transcriber", "Heat flows downhill.",
 	)
 	return s
 }
 
-func (s *movedVersionsScene) refreshDuringMove(ctx context.Context, t *testing.T, from string) {
+func (s *movedVersionsScene) searchDuringMove(ctx context.Context, t *testing.T, from string) {
 	t.Helper()
 	go func() {
 		defer close(s.done)
 		if _, err := s.refresh.Execute(context.WithoutCancel(ctx), s.v, []string{from}); err != nil {
 			t.Errorf("the refresh of %s failed: %v", from, err)
+		}
+		if err := s.lost.Execute(context.WithoutCancel(ctx), s.v); err != nil {
+			t.Errorf("the search for lost texts failed: %v", err)
 		}
 	}()
 	select {
@@ -86,7 +93,7 @@ func (s *movedVersionsScene) requireVersionAt(t *testing.T, path string) {
 	}
 }
 
-// heldMoves tells when a deletion of text versions starts waiting for the moves in progress.
+// heldMoves tells when the search for lost texts starts waiting for the moves in progress.
 type heldMoves struct {
 	vaultwriter.VaultWriters
 	held chan struct{}
@@ -97,37 +104,37 @@ func (m heldMoves) ExcludeMoves(ctx context.Context, v domain.Vault) (func(), er
 	return m.VaultWriters.ExcludeMoves(ctx, v)
 }
 
-// versionsMovedDuringRefresh files the text versions of a moved path once the refresh of that path has run.
-type versionsMovedDuringRefresh struct {
+// versionsMovedDuringSearch files the text versions of a moved path once the search for lost texts waits.
+type versionsMovedDuringSearch struct {
 	note.VersionMover
 	scene *movedVersionsScene
 	t     *testing.T
 }
 
-func (m versionsMovedDuringRefresh) MoveVersions(ctx context.Context, vaultID domain.VaultID, from, to string) error {
-	m.scene.refreshDuringMove(ctx, m.t, from)
+func (m versionsMovedDuringSearch) MoveVersions(ctx context.Context, vaultID domain.VaultID, from, to string) error {
+	m.scene.searchDuringMove(ctx, m.t, from)
 	return m.VersionMover.MoveVersions(ctx, vaultID, from, to)
 }
 
-// sourcesMovedDuringRefresh files the sources and the text versions of a moved path once the refresh of
-// that path has run.
-type sourcesMovedDuringRefresh struct {
+// sourcesMovedDuringSearch files the sources and the text versions of a moved path once the search for lost
+// texts waits.
+type sourcesMovedDuringSearch struct {
 	sourceport.SourceRepository
 	scene *movedVersionsScene
 	t     *testing.T
 }
 
-func (m sourcesMovedDuringRefresh) MoveSources(ctx context.Context, vaultID domain.VaultID, from, to string) error {
-	m.scene.refreshDuringMove(ctx, m.t, from)
+func (m sourcesMovedDuringSearch) MoveSources(ctx context.Context, vaultID domain.VaultID, from, to string) error {
+	m.scene.searchDuringMove(ctx, m.t, from)
 	return m.SourceRepository.MoveSources(ctx, vaultID, from, to)
 }
 
-// A note put in the trash keeps its transcript in the trash when the watcher's refresh of its old path
+// A note put in the trash keeps its transcript in the trash when the search for lost texts
 // runs between the move of the file and the move of its text versions.
-func TestTrashingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
+func TestTrashingANoteDuringASearchForLostTextsKeepsItsTextVersions(t *testing.T) {
 	t.Parallel()
 	s := newMovedVersionsScene(t)
-	filer := versionsMovedDuringRefresh{VersionMover: s.db.Chunks().Sources(), scene: s, t: t}
+	filer := versionsMovedDuringSearch{VersionMover: s.db.Chunks().Sources(), scene: s, t: t}
 	remove := note.NewRemove(s.wiring.Writers, s.db.Notes().Queries(), s.db.Chunks().Sources(), filer, nil, nil)
 
 	res, err := remove.Execute(t.Context(), s.v, entropyTalk)
@@ -138,15 +145,15 @@ func TestTrashingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
 	s.requireVersionAt(t, res.Trashed)
 }
 
-// A note moved to another folder under another name keeps its transcript when the watcher's refresh of
-// its old path runs between the move of the file and the move of its text versions.
-func TestMovingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
+// A note moved to another folder under another name keeps its transcript when the search for lost
+// texts runs between the move of the file and the move of its text versions.
+func TestMovingANoteDuringASearchForLostTextsKeepsItsTextVersions(t *testing.T) {
 	t.Parallel()
 	s := newMovedVersionsScene(t)
 	const to = "Lectures/Heat.md"
 	move := note.NewMove(note.MoveDeps{
 		Readers: s.wiring.Readers, Writers: s.wiring.Writers, Links: s.db.Notes().Queries(), Names: s.db.Notes().Queries(),
-		Sources: sourcesMovedDuringRefresh{SourceRepository: s.db.Chunks().Sources(), scene: s, t: t}, Now: s.wiring.Clock, Entropy: testsupport.NewEntropy(),
+		Sources: sourcesMovedDuringSearch{SourceRepository: s.db.Chunks().Sources(), scene: s, t: t}, Now: s.wiring.Clock, Entropy: testsupport.NewEntropy(),
 	})
 
 	if _, _, err := note.NewMoveFile(move, s.db.Chunks().Sources(), nil).Execute(t.Context(), s.v, entropyTalk, to); err != nil {
@@ -156,15 +163,15 @@ func TestMovingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
 	s.requireVersionAt(t, to)
 }
 
-// A note renamed in its folder keeps its transcript when the watcher's refresh of its old path runs
+// A note renamed in its folder keeps its transcript when the search for lost texts runs
 // between the move of the file and the move of its text versions.
-func TestRenamingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
+func TestRenamingANoteDuringASearchForLostTextsKeepsItsTextVersions(t *testing.T) {
 	t.Parallel()
 	s := newMovedVersionsScene(t)
 	const to = "Talks/Heat.md"
 	move := note.NewMove(note.MoveDeps{
 		Readers: s.wiring.Readers, Writers: s.wiring.Writers, Links: s.db.Notes().Queries(), Names: s.db.Notes().Queries(),
-		Sources: sourcesMovedDuringRefresh{SourceRepository: s.db.Chunks().Sources(), scene: s, t: t}, Now: s.wiring.Clock, Entropy: testsupport.NewEntropy(),
+		Sources: sourcesMovedDuringSearch{SourceRepository: s.db.Chunks().Sources(), scene: s, t: t}, Now: s.wiring.Clock, Entropy: testsupport.NewEntropy(),
 	})
 
 	if _, err := move.Execute(t.Context(), s.v, entropyTalk, to); err != nil {

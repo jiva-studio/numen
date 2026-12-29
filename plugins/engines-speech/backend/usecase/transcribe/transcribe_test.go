@@ -496,6 +496,22 @@ func TestAFailedRecordingIsTranscribedAgainOnlyWhenAPersonAsks(t *testing.T) {
 	}
 }
 
+func TestAnAutomaticRunTranscribesARecordingAfterTheHostStoredNoTranscript(t *testing.T) {
+	s := newScene(t)
+	s.space.Texts.SetError("PutVersion partial", errDecoder)
+	s.transcribe(t)
+	s.space.Texts.SetError("PutVersion partial", nil)
+
+	if _, err := s.StartInBackground(t.Context(), lectures, heron, nil); err != nil {
+		t.Fatal(err)
+	}
+	<-s.ended
+
+	if got := s.getText(s.getKey("ru")); got != wholeText {
+		t.Errorf("the automatic run wrote %q, want %q", got, wholeText)
+	}
+}
+
 func TestCreateReportsWhatIsThereAndWaitsForTheModel(t *testing.T) {
 	s := newScene(t)
 	s.shelf.missing = true

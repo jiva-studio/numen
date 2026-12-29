@@ -4,9 +4,12 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -14,20 +17,26 @@ import (
 
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/fakecompute"
 )
 
 const (
-	createText    = "app:file.createText"
-	recordingPath = "Lectures/Spring tide.mp3"
+	createText     = "app:file.createText"
+	recordingPath  = "Lectures/Spring tide.mp3"
+	recordingBytes = "ID3 the bytes of a lecture on the tides"
 )
 
-func writeRecording(t *testing.T, p *phone) {
+func getVaultFile(p *phone, path string) string {
+	return filepath.Join(p.dir, "vault", filepath.FromSlash(path))
+}
+
+func writeRecording(t *testing.T, p *phone, recording, content string) {
 	t.Helper()
-	path := filepath.Join(p.dir, "vault", filepath.FromSlash(recordingPath))
+	path := getVaultFile(p, recording)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("ID3 the bytes of a lecture on the tides"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -36,10 +45,10 @@ func newPhoneClient(p *phone) (*http.Client, string) {
 	return &http.Client{Transport: bearerTransport{token: p.core.Token()}}, fmt.Sprintf("http://127.0.0.1:%d", p.port)
 }
 
-func readLiveTranscript(ctx context.Context, t *testing.T, texts numenv1connect.TextServiceClient) string {
+func readLiveTranscript(ctx context.Context, t *testing.T, texts numenv1connect.TextServiceClient, path string) string {
 	t.Helper()
 	for {
-		live, err := texts.ReadLiveText(ctx, connect.NewRequest(&v1.ReadLiveTextRequest{Path: recordingPath}))
+		live, err := texts.ReadLiveText(ctx, connect.NewRequest(&v1.ReadLiveTextRequest{Path: path}))
 		if err == nil && len(live.Msg.GetSegments()) > 0 {
 			lines := make([]string, len(live.Msg.GetSegments()))
 			for i, segment := range live.Msg.GetSegments() {
@@ -49,7 +58,7 @@ func readLiveTranscript(ctx context.Context, t *testing.T, texts numenv1connect.
 		}
 		select {
 		case <-ctx.Done():
-			t.Fatalf("the recording has no live text: %v, %v", live, err)
+			t.Fatalf("%s has no live text: %v, %v", path, live, err)
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
@@ -60,25 +69,74 @@ func readLiveTranscript(ctx context.Context, t *testing.T, texts numenv1connect.
 func TestTheWindowTranscribesARecordingThroughNumenCompute(t *testing.T) {
 	stand := startComputeStandIn(t)
 	p, _ := startPhoneOnCompute(t, stand)
-	writeRecording(t, p)
+	writeRecording(t, p, recordingPath, recordingBytes)
 	client, address := newPhoneClient(p)
 	commands := numenv1connect.NewCommandServiceClient(client, address, connect.WithProtoJSON())
 	texts := numenv1connect.NewTextServiceClient(client, address)
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 
-	run, err := commands.RunPluginCommand(ctx, connect.NewRequest(&v1.RunPluginCommandRequest{
-		Command: createText, Path: recordingPath,
-	}))
-	if err != nil || run.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-		t.Fatalf("Transcribe answered %v, %v", run, err)
-	}
+	runTranscribe(ctx, t, commands, recordingPath)
 
-	if text := readLiveTranscript(ctx, t, texts); text != "The spring tide comes twice a month.\nThe moon pulls the sea." {
+	if text := readLiveTranscript(ctx, t, texts, recordingPath); text != "The spring tide comes twice a month.\nThe moon pulls the sea." {
 		t.Errorf("the transcript reads %q, want what Numen Compute heard", text)
 	}
 	if sent := stand.compute.ListListenRequests(); len(sent) != 1 || sent[0].ContentType != "audio/mpeg" {
 		t.Errorf("Numen Compute got %d recordings, want the one recording", len(sent))
+	}
+}
+
+func runTranscribe(ctx context.Context, t *testing.T, commands numenv1connect.CommandServiceClient, path string) {
+	t.Helper()
+	run, err := commands.RunPluginCommand(ctx, connect.NewRequest(&v1.RunPluginCommandRequest{Command: createText, Path: path}))
+	if err != nil || run.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		t.Fatalf("Transcribe of %s answered %v, %v", path, run, err)
+	}
+}
+
+// The server counts every recording it is sent, so the transcript of a recording that was renamed meanwhile belongs to
+// the renamed file, and a second Transcribe sends nothing.
+func TestARecordingRenamedWhileNumenComputeTranscribesItIsSentOnce(t *testing.T) {
+	const renamedPath, laterPath, laterBytes = "Lectures/The spring tide.mp3", "Lectures/Neap tide.mp3", "ID3 the bytes of a lecture on the neap tide"
+	stand := startComputeStandIn(t)
+	var p *phone
+	rename := sync.OnceValue(func() error {
+		return os.Rename(getVaultFile(p, recordingPath), getVaultFile(p, renamedPath))
+	})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == fakecompute.ListenPath {
+			if err := rename(); err != nil {
+				t.Errorf("rename the recording: %v", err)
+			}
+		}
+		stand.compute.ServeHTTP(w, r)
+	}))
+	t.Cleanup(server.Close)
+	stand.url = server.URL
+	p, _ = startPhoneOnCompute(t, stand)
+	writeRecording(t, p, recordingPath, recordingBytes)
+	writeRecording(t, p, laterPath, laterBytes)
+	client, address := newPhoneClient(p)
+	commands := numenv1connect.NewCommandServiceClient(client, address, connect.WithProtoJSON())
+	texts := numenv1connect.NewTextServiceClient(client, address)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+
+	runTranscribe(ctx, t, commands, recordingPath)
+	if text := readLiveTranscript(ctx, t, texts, renamedPath); text != "The spring tide comes twice a month.\nThe moon pulls the sea." {
+		t.Errorf("the transcript of the renamed recording reads %q, want what Numen Compute heard", text)
+	}
+
+	// The recordings are transcribed one after another, so the transcript of the later one ends the run of the renamed one.
+	runTranscribe(ctx, t, commands, renamedPath)
+	runTranscribe(ctx, t, commands, laterPath)
+	readLiveTranscript(ctx, t, texts, laterPath)
+	var sent []string
+	for _, one := range stand.compute.ListListenRequests() {
+		sent = append(sent, string(one.Body))
+	}
+	if want := []string{recordingBytes, laterBytes}; !slices.Equal(sent, want) {
+		t.Errorf("Numen Compute got %q, want %q", sent, want)
 	}
 }
 

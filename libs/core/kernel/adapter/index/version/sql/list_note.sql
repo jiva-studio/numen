@@ -1,6 +1,6 @@
 -- The versions made from a property the note at the path has, and those made from a property that are filed at it.
 SELECT file, file_size, file_modified, path, plugin_id, key, source_version_id, kind, input_hash, text_hash,
-       root_size, root_hash, root_property_key, root_property_value, is_partial, create_time, write_time
+       root_size, root_hash, root_property_key, root_property_value, is_partial, create_time, write_time, lost_time
 FROM text_versions
 WHERE vault = ?1 AND root_property_key <> '' AND id IN (
     SELECT t.id

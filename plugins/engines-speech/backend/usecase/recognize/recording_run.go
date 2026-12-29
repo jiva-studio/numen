@@ -92,7 +92,7 @@ func (r *recordingRun) store(ctx context.Context) error {
 		return nil
 	}
 	if err := r.storeBatch(ctx, r.cues, r.reached); err != nil {
-		return err
+		return fmt.Errorf("%w: %w", errNotStored, err)
 	}
 	r.cues, r.count = nil, 0
 	return nil

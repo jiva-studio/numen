@@ -6,6 +6,7 @@ import (
 	"io"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
@@ -79,6 +80,14 @@ func (s faultyStores) OpenVersionWriter(v domain.Vault) (textport.VersionWriter,
 	return versionWriter{VersionWriter: inner, faults: s.faults}, err
 }
 
+func (s faultyStores) OpenLostVersions(v domain.Vault) (textport.LostVersions, error) {
+	if err := s.faults.check("open lost"); err != nil {
+		return nil, err
+	}
+	inner, err := s.stores.OpenLostVersions(v)
+	return lostVersions{LostVersions: inner, faults: s.faults}, err
+}
+
 func (s faultyStores) OpenContentHashes(v domain.Vault) (textport.ContentHashes, error) {
 	if err := s.faults.check("open hashes"); err != nil {
 		return nil, err
@@ -120,11 +129,30 @@ func (r versionReader) HasContentSize(ctx context.Context, size int64) (bool, er
 	return r.VersionReader.HasContentSize(ctx, size)
 }
 
-func (r versionReader) ListRootPaths(ctx context.Context, root textdomain.Root) ([]string, error) {
+func (r versionReader) ListRootPaths(ctx context.Context, roots []textdomain.Root) ([]string, error) {
 	if err := r.faults.check("list paths"); err != nil {
 		return nil, err
 	}
-	return r.VersionReader.ListRootPaths(ctx, root)
+	return r.VersionReader.ListRootPaths(ctx, roots)
+}
+
+type lostVersions struct {
+	textport.LostVersions
+	faults *faults
+}
+
+func (l lostVersions) ListVersionsWithoutFile(ctx context.Context) ([]textdomain.Record, error) {
+	if err := l.faults.check("list lost"); err != nil {
+		return nil, err
+	}
+	return l.LostVersions.ListVersionsWithoutFile(ctx)
+}
+
+func (l lostVersions) SetVersionLost(ctx context.Context, file string, lostTime time.Time) error {
+	if err := l.faults.check("set lost"); err != nil {
+		return err
+	}
+	return l.LostVersions.SetVersionLost(ctx, file, lostTime)
 }
 
 type versionWriter struct {
@@ -184,7 +212,7 @@ type textFiles struct {
 }
 
 func (f textFiles) ReadTextRecord(ctx context.Context, name string) (textdomain.Record, error) {
-	if err := f.faults.check("read record"); err != nil {
+	if err := f.faults.check("read record", name); err != nil {
 		return textdomain.Record{}, err
 	}
 	return f.TextFiles.ReadTextRecord(ctx, name)

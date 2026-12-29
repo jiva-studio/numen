@@ -23,8 +23,8 @@ func TestARunSavesTheTranscriptInBatchesAndThenWhole(t *testing.T) {
 		{Text: "first words\n", Selector: `{"t":[0,1]}`},
 		{Text: "second words\n", Selector: `{"t":[1,2.5]}`},
 	}
-	batch := host.TextPut{Path: lecture, Key: key, Kind: "transcript", InputHash: key, Segments: segments, IsPartial: true}
-	whole := host.TextPut{Path: lecture, Key: key, Kind: "transcript", InputHash: key, KeptSegmentCount: 2}
+	batch := host.TextPut{Path: lecture, Key: key, Kind: "transcript", InputHash: key, InputSize: int64(len(lectureSound)), Segments: segments, IsPartial: true}
+	whole := host.TextPut{Path: lecture, Key: key, Kind: "transcript", InputHash: key, InputSize: int64(len(lectureSound)), KeptSegmentCount: 2}
 	if puts, want := s.space.Texts.ListPuts(), []host.TextPut{batch, whole}; !reflect.DeepEqual(puts, want) {
 		t.Errorf("the versions put are %+v, want %+v", puts, want)
 	}
@@ -534,6 +534,23 @@ func TestOnlyAPersonStartsAFailedRecordingAgain(t *testing.T) {
 		t.Errorf("the recording was asked for segments from %v, want from 1000 first", starts)
 	}
 	checkTranscript(t, s.space, lecture, "heard before\nsecond words\n")
+	s.checkNoFile(t)
+}
+
+func TestThePluginTranscribesARecordingAgainAfterTheHostStoredNoTranscript(t *testing.T) {
+	s := newScene(t)
+	s.space.Texts.SetError("PutVersion partial", errBoom)
+	if err := s.run(t, "Lectures", lecture); !errors.Is(err, errBoom) {
+		t.Fatalf("the run returned %v, want %v", err, errBoom)
+	}
+	s.space.Texts.SetError("PutVersion partial", nil)
+
+	if _, err := s.transcriber.StartInBackground(t.Context(), "Lectures", lecture); err != nil {
+		t.Fatal(err)
+	}
+	s.wait()
+
+	checkTranscript(t, s.space, lecture, lectureText)
 	s.checkNoFile(t)
 }
 

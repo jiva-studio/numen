@@ -37,7 +37,7 @@ func TestEmptyTrashReturnsWhatTheWriterCouldNotDelete(t *testing.T) {
 	calls := 0
 	writers := trashWriterProviderStub{writer: trashWriterStub{undeleted: []string{".trash/locked/Heat.md"}, calls: &calls}}
 
-	got, err := note.NewEmptyTrash(writers, noTrashedVersions{}, nil).Execute(t.Context(), domain.Vault{})
+	got, err := note.NewEmptyTrash(writers, nil).Execute(t.Context(), domain.Vault{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestEmptyTrashStopsWhenTheVaultCannotBeOpened(t *testing.T) {
 	broken := errors.New("the vault is gone")
 	writers := trashWriterProviderStub{writer: trashWriterStub{calls: &calls}, openErr: broken}
 
-	if _, err := note.NewEmptyTrash(writers, noTrashedVersions{}, nil).Execute(t.Context(), domain.Vault{}); !errors.Is(err, broken) {
+	if _, err := note.NewEmptyTrash(writers, nil).Execute(t.Context(), domain.Vault{}); !errors.Is(err, broken) {
 		t.Fatalf("want the open error, got %v", err)
 	}
 	if calls != 0 {
@@ -69,7 +69,7 @@ func TestEmptyTrashReturnsTheWriterError(t *testing.T) {
 	broken := errors.New("the disk is gone")
 	writers := trashWriterProviderStub{writer: trashWriterStub{err: broken, calls: &calls}}
 
-	if _, err := note.NewEmptyTrash(writers, noTrashedVersions{}, nil).Execute(t.Context(), domain.Vault{}); !errors.Is(err, broken) {
+	if _, err := note.NewEmptyTrash(writers, nil).Execute(t.Context(), domain.Vault{}); !errors.Is(err, broken) {
 		t.Fatalf("want the writer error, got %v", err)
 	}
 }
@@ -80,19 +80,13 @@ func TestEmptyTrashReturnsTheUndeletedPathsTogetherWithTheWriterError(t *testing
 	broken := errors.New("the disk is gone")
 	writers := trashWriterProviderStub{writer: trashWriterStub{undeleted: []string{".trash/Heat.md"}, err: broken, calls: &calls}}
 
-	got, err := note.NewEmptyTrash(writers, noTrashedVersions{}, nil).Execute(t.Context(), domain.Vault{})
+	got, err := note.NewEmptyTrash(writers, nil).Execute(t.Context(), domain.Vault{})
 	if !errors.Is(err, broken) {
 		t.Fatalf("want the writer error, got %v", err)
 	}
 	if !slices.Equal(got, []string{".trash/Heat.md"}) {
 		t.Errorf("undeleted: %v", got)
 	}
-}
-
-type noTrashedVersions struct{}
-
-func (noTrashedVersions) DeleteUnder(context.Context, domain.Vault, string, []string) error {
-	return nil
 }
 
 func TestEmptyTrashRefusesAVaultAnotherPluginManagesAndDeletesNothing(t *testing.T) {
@@ -104,7 +98,7 @@ func TestEmptyTrashRefusesAVaultAnotherPluginManagesAndDeletesNothing(t *testing
 		calls := 0
 		writers := trashWriterProviderStub{writer: trashWriterStub{calls: &calls}}
 
-		_, err := note.NewEmptyTrash(writers, noTrashedVersions{}, nil).Execute(ctx, managed)
+		_, err := note.NewEmptyTrash(writers, nil).Execute(ctx, managed)
 
 		if !errors.Is(err, vaultdomain.ErrReadOnly) || calls != 0 {
 			t.Errorf("%s: error = %v, trash emptied %d times, want ErrReadOnly and none", name, err, calls)
@@ -118,7 +112,7 @@ func TestEmptyTrashAllowsThePluginThatManagesTheVault(t *testing.T) {
 	writers := trashWriterProviderStub{writer: trashWriterStub{calls: &calls}}
 	managed := domain.Vault{ID: "01JTESTVAULT", ManagedBy: managingPlugin}
 
-	_, err := note.NewEmptyTrash(writers, noTrashedVersions{}, nil).Execute(vaultdomain.WithCaller(t.Context(), managingPlugin), managed)
+	_, err := note.NewEmptyTrash(writers, nil).Execute(vaultdomain.WithCaller(t.Context(), managingPlugin), managed)
 
 	if err != nil || calls != 1 {
 		t.Errorf("error = %v, trash emptied %d times, want none and one", err, calls)

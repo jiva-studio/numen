@@ -21,7 +21,7 @@ func (s *scene) putOCRVersion(ctx context.Context) (domain.TextVersion, error) {
 
 func TestRecordingAVersionFailsWithTheStoreThatFails(t *testing.T) {
 	for _, operation := range []string{
-		"open reader", "find size", "get versions", "open files", "write file", "read record", "read file", "open writer", "save version", "get versions under",
+		"open reader", "find size", "get versions", "open files", "write file", "read record", "read file", "open writer", "save version", "list paths",
 	} {
 		s, broken := newFaultyScene(t)
 		broken.fail(operation)

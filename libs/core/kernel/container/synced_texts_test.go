@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
@@ -29,6 +31,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textstore"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion/textversiontest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -462,33 +465,105 @@ func TestAnUnknownListOfFilesDeletesNoText(t *testing.T) {
 	}
 }
 
-func TestDeletingAFileDeletesItsTextOnTheOtherDevice(t *testing.T) {
+func (d *syncedDevice) deleteBook(t *testing.T) {
+	t.Helper()
+	if err := os.Remove(filepath.Join(d.vault.Path, filepath.FromSlash(tidesPath))); err != nil {
+		t.Fatal(err)
+	}
+	refresh := vaultwiring.CreateRefresh(d.parts, d.db, d.db.Notes().Repository())
+	if _, err := refresh.Execute(t.Context(), d.vault, []string{tidesPath}); err != nil {
+		t.Fatal(err)
+	}
+	d.index(t)
+}
+
+func (d *syncedDevice) deleteTextsLostTwoDaysAgo(t *testing.T, plugins textversiontest.InstalledPlugins) {
+	t.Helper()
+	lost := textversion.NewDeleteLostTexts(textversion.LostTextDeps{
+		Texts: d.parts.TextVersions.Texts, Moves: d.parts.Writers, Plugins: plugins, Absent: d.parts.AbsentFiles,
+		Clock: testsupport.NewClockAt(d.parts.Clock.Now().Add(48 * time.Hour)), Report: func(domain.VaultID) {},
+	})
+	if err := lost.Execute(t.Context(), d.vault); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A device with a plugin that lists files does not know whether another device still has the book.
+func TestABookDeletedOnOneDeviceIsFoundOnTheOtherThatHasIt(t *testing.T) {
 	t.Parallel()
-	computer, phone := openReadingComputer(t), openPhone(t, nil)
-	phone.list(t, cloudPlugin, getSharedFiles())
-	phone.receive(t, computer)
+	first, second := openReadingComputer(t), openPhone(t, getSharedFiles())
+	second.receive(t, first)
+	second.index(t)
+	second.deleteBook(t)
+
+	second.deleteTextsLostTwoDaysAgo(t, textversiontest.InstalledPlugins{"files.provider"})
+	first.receive(t, second)
+	first.index(t)
+
+	if got := second.listFound(t, "tide"); slices.Contains(got, tidesPath) {
+		t.Error("the device that deleted the book finds it")
+	}
+	first.requireFound(t, "tide", tidesPath)
+	if got := first.readWholeText(t, tidesPath); got != tidesWords {
+		t.Errorf("the text of the book is %q, want %q", got, tidesWords)
+	}
+}
+
+func TestTheTextOfADeletedBookIsDeletedOnADeviceWithoutAFileList(t *testing.T) {
+	t.Parallel()
+	computer := openReadingComputer(t)
+	computer.deleteBook(t)
+
+	computer.deleteTextsLostTwoDaysAgo(t, textversiontest.InstalledPlugins{})
+
+	if got := computer.listTexts(t); len(got) != 1 {
+		t.Errorf("the texts are %v, want the one of the recording", got)
+	}
+	computer.requireFound(t, "heron", heronPath)
+}
+
+func TestATextRecordedRightBeforeAQuitIsReadByTheNextPass(t *testing.T) {
+	t.Parallel()
+	computer, phone := openReadingComputer(t), openPhone(t, getSharedFiles())
+	phone.index(t)
+	phone.copyDeclaredFiles(t, computer)
+
+	for _, name := range phone.listTexts(t) {
+		phone.parts.TextVersions.Files.ReadArrived(t.Context(), phone.vault, text.DataID, text.FilesFolder+"/"+name)
+	}
+	phone.vectors.Keep.ReadArrived(t.Context(), func(err error) { t.Errorf("the arrived files: %v", err) })
 	phone.index(t)
 
-	if err := os.Remove(filepath.Join(computer.vault.Path, filepath.FromSlash(tidesPath))); err != nil {
-		t.Fatal(err)
-	}
-	refresh := vaultwiring.CreateRefresh(computer.parts, computer.db, computer.db.Notes().Repository())
-	if _, err := refresh.Execute(t.Context(), computer.vault, []string{tidesPath}); err != nil {
-		t.Fatal(err)
-	}
-	if err := phone.parts.AbsentFiles.RemoveAbsentFiles(t.Context(), phone.vault, []string{tidesPath}); err != nil {
-		t.Fatal(err)
-	}
-	phone.receive(t, computer)
-	phone.index(t)
-
-	if got := phone.listTexts(t); len(got) != 1 {
-		t.Errorf("the phone has the texts %v, want the one of the recording", got)
-	}
-	if found := phone.listFound(t, "tide"); slices.Contains(found, tidesPath) {
-		t.Error("the deleted book was found")
-	}
+	phone.requireFound(t, "tide", tidesPath)
 	phone.requireFound(t, "heron", heronPath)
+}
+
+func TestBothCopiesOfABookAreFoundWhileItsTextGrows(t *testing.T) {
+	t.Parallel()
+	const copied, moreWords = "Books/Tides (copy).epub", "A heron waits on the lower rocks."
+	content := getSharedFiles()[tidesPath]
+	computer := openSyncedDevice(t, shoreModel{t: t}, map[string]string{tidesPath: content, copied: content})
+	computer.index(t)
+	stores := textstore.NewStores(computer.db.DB, computer.vault)
+	texts := textversiontest.NewVersionsOfAnyPlugin(stores.Versions, stores.Files, stores.Readers, stores.Clock)
+	put := plugin.TextPut{
+		Path: tidesPath, Key: "book", Kind: "book-text", InputHash: domain.HashContent([]byte(content)), InputSize: int64(len(content)),
+		Segments: []domain.TextSegment{{Text: tidesWords + "\n"}}, IsPartial: true,
+	}
+
+	for _, step := range []struct {
+		query    string
+		kept     int
+		segments []domain.TextSegment
+	}{{"tide", 0, put.Segments}, {"heron waits", 1, []domain.TextSegment{{Text: moreWords + "\n"}}}} {
+		put.KeptSegmentCount, put.Segments = step.kept, step.segments
+		if _, err := texts.PutVersion(t.Context(), computer.vault, bookReader, put); err != nil {
+			t.Fatal(err)
+		}
+		computer.index(t)
+		computer.requireFound(t, step.query, tidesPath)
+		computer.requireFound(t, step.query, copied)
+	}
 }
 
 func TestARenamedFileKeepsTheFileOfItsText(t *testing.T) {

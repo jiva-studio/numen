@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -30,6 +31,16 @@ func NewTextVersions(
 	changes := textversion.NewChanges(texts, func(domain.VaultID) {})
 	versions := textversion.NewVersions(texts, plugins, clock, changes)
 	return &TextVersions{Versions: versions, Texts: texts, Changes: changes}
+}
+
+// InstalledPlugins is an installation with one plugin that has the capabilities, and no known plugin where it is nil.
+type InstalledPlugins manifest.Capabilities
+
+func (p InstalledPlugins) ListPlugins() []manifest.DiscoveredPlugin {
+	if p == nil {
+		return nil
+	}
+	return []manifest.DiscoveredPlugin{{Manifest: manifest.Manifest{ID: "org.example.garden", Capabilities: manifest.Capabilities(p)}}}
 }
 
 type anyPlugin struct{}

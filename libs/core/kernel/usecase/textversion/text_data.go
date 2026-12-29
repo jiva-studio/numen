@@ -51,9 +51,6 @@ func (u *TextData) removeTexts(ctx context.Context, v domain.Vault) error {
 	if err != nil {
 		return err
 	}
-	if err := writer.ClearReading(ctx, paths); err != nil {
-		return err
-	}
 	for _, path := range paths {
 		u.changes.report(ctx, v, path)
 	}

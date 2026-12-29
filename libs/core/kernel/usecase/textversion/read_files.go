@@ -3,6 +3,7 @@ package textversion
 import (
 	"context"
 	"errors"
+	"path"
 	"sync"
 	"time"
 
@@ -33,8 +34,8 @@ func NewReadFiles(texts *Texts, changes *Changes) *ReadFiles {
 }
 
 // Execute records the files that are new or changed and drops the records of those that are gone. The files of the
-// vault whose texts changed are read again by the index. It returns the files that are damaged or of a newer
-// version; the others are recorded.
+// vault whose texts changed are read again by the index. It returns why each file it could not record was skipped; the
+// others are recorded.
 func (u *ReadFiles) Execute(ctx context.Context, v domain.Vault) (SkippedFiles, error) {
 	// The records come first: a text written between the two lists has a file and no record here, never the reverse.
 	reader, err := u.texts.records.stores.OpenVersionReader(v)
@@ -62,15 +63,38 @@ func (u *ReadFiles) Execute(ctx context.Context, v domain.Vault) (SkippedFiles, 
 		return skipped, err
 	}
 	// What is left has no file, or one that is damaged now.
-	gone, err := u.dropRecords(ctx, v, known)
-	if err != nil {
-		return skipped, err
-	}
+	gone, dropErr := u.dropRecords(ctx, v, known)
 	paths, err := listRecordPaths(ctx, reader, append(added, gone...))
 	if err != nil {
-		return skipped, err
+		return skipped, errors.Join(dropErr, err)
 	}
-	return skipped, u.reportPaths(ctx, v, paths)
+	for _, path := range paths {
+		u.changes.report(ctx, v, path)
+	}
+	return skipped, dropErr
+}
+
+// ReadArrived records a file that has just come where entryID is the data the texts are declared under, so a plugin that
+// is told of the file finds its text. A file that cannot be recorded is left to the next Execute, which reports why.
+func (u *ReadFiles) ReadArrived(ctx context.Context, v domain.Vault, entryID, name string) {
+	if entryID != text.DataID {
+		return
+	}
+	taken, err := u.texts.records.takeFile(ctx, v, path.Base(name), "")
+	if err != nil {
+		return
+	}
+	reader, err := u.texts.records.stores.OpenVersionReader(v)
+	if err != nil {
+		return
+	}
+	paths, err := listRecordPaths(ctx, reader, []text.Record{taken})
+	if err != nil {
+		return
+	}
+	for _, path := range paths {
+		u.changes.report(ctx, v, path)
+	}
 }
 
 func (u *ReadFiles) takeFiles(
@@ -83,15 +107,18 @@ func (u *ReadFiles) takeFiles(
 			continue
 		}
 		taken, err := u.texts.records.takeFile(ctx, v, file.Path, record.Version.Path)
-		if errors.Is(err, text.ErrDamagedFile) || errors.Is(err, text.ErrNewerFile) {
-			skipped = append(skipped, u.skip(v.ID, file, err)...)
-			continue
+		if ctx.Err() != nil {
+			return added, skipped, ctx.Err()
 		}
 		if errors.Is(err, text.ErrNoText) {
 			continue
 		}
 		if err != nil {
-			return added, skipped, err
+			skipped = append(skipped, u.skip(v.ID, file, err)...)
+			if !errors.Is(err, text.ErrDamagedFile) && !errors.Is(err, text.ErrNewerFile) {
+				delete(known, file.Path)
+			}
+			continue
 		}
 		delete(known, file.Path)
 		if !isKnown {
@@ -110,30 +137,15 @@ func (u *ReadFiles) dropRecords(ctx context.Context, v domain.Vault, gone map[st
 		return nil, err
 	}
 	dropped := make([]text.Record, 0, len(gone))
+	var failed []error
 	for name, one := range gone {
 		if err := writer.RemoveVersion(ctx, name); err != nil {
-			return nil, err
+			failed = append(failed, err)
+			continue
 		}
 		dropped = append(dropped, one)
 	}
-	return dropped, nil
-}
-
-func (u *ReadFiles) reportPaths(ctx context.Context, v domain.Vault, paths []string) error {
-	if len(paths) == 0 {
-		return nil
-	}
-	writer, err := u.texts.records.stores.OpenVersionWriter(v)
-	if err != nil {
-		return err
-	}
-	if err := writer.ClearReading(ctx, paths); err != nil {
-		return err
-	}
-	for _, path := range paths {
-		u.changes.report(ctx, v, path)
-	}
-	return nil
+	return dropped, errors.Join(failed...)
 }
 
 func (u *ReadFiles) skip(vaultID domain.VaultID, file domain.FileStat, reason error) SkippedFiles {

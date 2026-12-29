@@ -111,6 +111,75 @@ func TestReadFilesReportsADamagedTextOnceAndReadsItsRepair(t *testing.T) {
 	phone.requireLive(t, "after the repair", id, words)
 }
 
+func TestAFileThatCannotBeReadDoesNotStopTheOthers(t *testing.T) {
+	t.Parallel()
+	computer := newScene(t)
+	phone, broken := newFaultyScene(t)
+	computer.requestText(t)
+	computer.runEntry(t, ocr)
+	phone.recordScan(t)
+	names := computer.stores.ListFiles(t)
+	for _, name := range names {
+		computer.sendText(t, phone, name)
+	}
+	broken.fail("read record " + names[0])
+	read := phone.newReadFiles()
+
+	if skipped := readArrivedFiles(t, phone, read); len(skipped) != 1 || !errors.Is(skipped[0], errBroken) {
+		t.Errorf("skipped %v, want the one file that cannot be read", skipped)
+	}
+	if records := phone.stores.ListRecords(t, ""); len(records) != 1 || records[0].Version.File != names[1] {
+		t.Errorf("the records are %+v, want the one of %s", records, names[1])
+	}
+	if skipped := readArrivedFiles(t, phone, read); len(skipped) != 0 {
+		t.Errorf("the second reading reported %v again", skipped)
+	}
+
+	broken.clear()
+	readArrivedFiles(t, phone, read)
+	if records := phone.stores.ListRecords(t, ""); len(records) != 2 {
+		t.Errorf("the records are %+v, want both once the file can be read", records)
+	}
+}
+
+func TestATextIsLiveAsSoonAsItsFileCame(t *testing.T) {
+	t.Parallel()
+	computer, phone := newScene(t), newScene(t)
+	computer.runEntry(t, ocr)
+	id, words := computer.getLiveVersion(t)
+	name := computer.stores.ListFiles(t)[0]
+	phone.recordScan(t)
+	computer.sendText(t, phone, name)
+	read := phone.newReadFiles()
+
+	read.ReadArrived(t.Context(), phone.vault, "embeddings", "embeddings/"+name)
+	phone.requireLive(t, "after a file of other data came", "", "")
+	read.ReadArrived(t.Context(), phone.vault, textdomain.DataID, textdomain.FilesFolder+"/"+name)
+
+	phone.requireLive(t, "after the text came", id, words)
+	if changed := phone.listener.take(); !slices.Equal(changed, []string{scanPath}) {
+		t.Errorf("the changed files are %v, want the scan", changed)
+	}
+	readArrivedFiles(t, phone, read)
+	if changed := phone.listener.take(); len(changed) != 0 {
+		t.Errorf("the next reading reported %v again", changed)
+	}
+}
+
+func TestADamagedFileThatCameIsReportedByTheNextReading(t *testing.T) {
+	t.Parallel()
+	s := newScene(t)
+	name := strings.Repeat("a", 64) + textdomain.PartialExtension
+	s.writeTextFile(t, name, []byte("not a text"))
+	read := s.newReadFiles()
+
+	read.ReadArrived(t.Context(), s.vault, textdomain.DataID, textdomain.FilesFolder+"/"+name)
+
+	if skipped := readArrivedFiles(t, s, read); len(skipped) != 1 || !errors.Is(skipped[0], textdomain.ErrDamagedFile) {
+		t.Errorf("skipped %v, want the damaged text", skipped)
+	}
+}
+
 func TestTheNewerTextOfTwoDevicesIsLiveOnBoth(t *testing.T) {
 	t.Parallel()
 	computer, phone := newScene(t), newScene(t)
