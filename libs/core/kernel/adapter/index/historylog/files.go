@@ -113,7 +113,6 @@ func (r *FileRepository) ListUnknown(ctx context.Context, entries []history.Shar
 	return unknown, nil
 }
 
-// AddShared adds to the vault the entries of the file the history does not hold.
 func (r *FileRepository) AddShared(ctx context.Context, vaultID domain.VaultID, file string, entries []history.SharedEntry) error {
 	err := sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
 		for _, one := range entries {

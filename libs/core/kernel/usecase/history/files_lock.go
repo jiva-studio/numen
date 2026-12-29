@@ -43,7 +43,6 @@ func (l *FilesLock) RunLocked(ctx context.Context, v domain.Vault, run func() er
 	return run()
 }
 
-// listHistoryFiles returns the files of the history the vault holds, and none for a vault that is not there.
 func listHistoryFiles(ctx context.Context, files Files, v domain.Vault) ([]domain.FileStat, error) {
 	found, err := files.List(ctx, v, historydomain.FilesFolder)
 	if errors.Is(err, edit.ErrNotExist) {

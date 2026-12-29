@@ -143,8 +143,6 @@ func (u *ReadFiles) readOne(
 	return u.states.SaveFile(ctx, v.ID, state)
 }
 
-// addEntries adds the entries of the file that the history does not hold and that are within the age it keeps, each
-// content before the entry that names it.
 func (u *ReadFiles) addEntries(ctx context.Context, v domain.Vault, name string, file historydomain.File) error {
 	var cutoff time.Time
 	if age := u.limits.GetLimits().Age; age > 0 {

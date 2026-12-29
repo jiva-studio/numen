@@ -29,7 +29,6 @@ type HistoryFiles interface {
 	Remove(ctx context.Context, v domain.Vault, name string) error
 }
 
-// HistoryEntries are the entries of the history by their vault.
 type HistoryEntries interface {
 	// ListVaultHashes returns every content hash an entry of the vault references.
 	ListVaultHashes(ctx context.Context, vaultID domain.VaultID) ([]string, error)

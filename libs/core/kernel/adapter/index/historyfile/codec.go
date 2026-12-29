@@ -105,7 +105,6 @@ func serialize(conn *sql.Conn) (out []byte, err error) {
 	return out, err
 }
 
-// openInMemory runs run over one connection to a database in memory that holds data.
 func openInMemory(ctx context.Context, data []byte, run func(*sql.Conn) error) (err error) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
@@ -134,7 +133,6 @@ func openInMemory(ctx context.Context, data []byte, run func(*sql.Conn) error) (
 	return run(conn)
 }
 
-// checkSchema reports whether the database is of the format of this version: the two tables and nothing else.
 func checkSchema(ctx context.Context, conn *sql.Conn) (err error) {
 	var version int
 	if err := conn.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {

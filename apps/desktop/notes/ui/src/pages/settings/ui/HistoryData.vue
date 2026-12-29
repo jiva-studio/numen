@@ -1,47 +1,21 @@
 <script setup lang="ts">
-/**
- * The deletion of the history of the shown vault, which the person confirms before it is asked for.
- */
-import { ref } from 'vue'
-import { Button, reportFailure, runInBackground } from '@numen/ui'
+import { Button } from '@numen/ui'
 import type { InstallationPlugin } from '../types'
+import { useHistoryDataDeletion } from '../model/useHistoryDataDeletion'
 import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ files: InstallationPlugin['files'] }>()
 
 /* --------------------------------- State ---------------------------------- */
-const isAsking = ref(false)
-const problem = ref('')
-
-/** The id the history is declared under among the data of a vault. */
-const HISTORY_DATA_ID = 'history'
-
-/* -------------------------------- Handlers -------------------------------- */
-function onDelete(): void {
-  isAsking.value = true
-}
-
-function onKeep(): void {
-  isAsking.value = false
-}
-
-function onConfirm(): void {
-  isAsking.value = false
-  runInBackground(remove(), reportFailure)
-}
-
-/* -------------------------------- Helpers --------------------------------- */
-async function remove(): Promise<void> {
-  problem.value = await props.files.deletePluginData(HISTORY_DATA_ID)
-}
+const { isAsking, problem, ask, cancel, confirm } = useHistoryDataDeletion(props.files)
 </script>
 
 <template>
   <div class="history-data">
     <div class="settings-card history-data__row">
       <span>{{ t('settings.historyData.name') }}</span>
-      <Button variant="danger" @click="onDelete">
+      <Button variant="danger" @click="ask">
         {{ t('settings.historyData.delete') }}
       </Button>
     </div>
@@ -53,10 +27,10 @@ async function remove(): Promise<void> {
     >
       <span>{{ t('settings.historyData.question') }}</span>
       <span class="history-data__answers">
-        <Button variant="danger" @click="onConfirm">
+        <Button variant="danger" @click="confirm">
           {{ t('settings.historyData.confirm') }}
         </Button>
-        <Button variant="outline" @click="onKeep">
+        <Button variant="outline" @click="cancel">
           {{ t('settings.historyData.keep') }}
         </Button>
       </span>
@@ -84,7 +58,7 @@ async function remove(): Promise<void> {
 .history-data__row {
   min-block-size: var(--settings-row-min);
   color: var(--numen-ink);
-  font-weight: 500;
+  font-weight: var(--numen-weight-medium);
 }
 
 .history-data__asking {

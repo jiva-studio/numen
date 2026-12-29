@@ -43,7 +43,6 @@ type FileStates interface {
 	ForgetFile(ctx context.Context, vaultID domain.VaultID, name string) error
 }
 
-// FileEntries are the entries of the history by the file they are in.
 type FileEntries interface {
 	// RemoveFileEntries drops the entries of the file and its state.
 	RemoveFileEntries(ctx context.Context, vaultID domain.VaultID, name string) error

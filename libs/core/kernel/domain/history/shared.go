@@ -15,13 +15,11 @@ import (
 
 const (
 	// DataID is the id of the history among the data of a vault that the application declares.
-	DataID = "history"
-	// FilesFolder is the folder of the service folder the files of the history are in.
+	DataID      = "history"
 	FilesFolder = "history"
 	// FileSizeLimit is the size past which a file of the history is closed.
 	FileSizeLimit = 256 << 10
-	// FileVersion is the version of the format of a file of the history.
-	FileVersion = 1
+	FileVersion   = 1
 	// MaxSharedContentSize is the largest content a file of the history holds: the most the setting of the largest
 	// note whose content is kept allows.
 	MaxSharedContentSize = 100 << 20

@@ -78,7 +78,6 @@ func (d device) receive(ctx context.Context, t *testing.T) {
 	}
 }
 
-// listFiles returns the names of the history files of the vault of the device.
 func (d device) listFiles(t *testing.T) []string {
 	t.Helper()
 	found, err := filepath.Glob(filepath.Join(d.vault.Path, ".numen", "history", "*.db"))
@@ -92,7 +91,6 @@ func (d device) listFiles(t *testing.T) []string {
 	return names
 }
 
-// sendTo copies the history files of one device into the vault of another, as a sync does.
 func (d device) sendTo(t *testing.T, other device) {
 	t.Helper()
 	for _, name := range d.listFiles(t) {
