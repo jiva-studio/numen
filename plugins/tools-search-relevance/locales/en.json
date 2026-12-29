@@ -40,5 +40,7 @@
   "error.modelFailed": "the embedding model could not answer",
   "error.internal": "internal error",
   "task.calibrate": "Calibrating the search",
-  "plugin.description": "Sets how similar a note must be to your search to appear in the results"
+  "plugin.description": "Sets how similar a note must be to your search to appear in the results",
+  "data.threshold": "Search threshold",
+  "data.threshold.description": "The threshold you set yourself"
 }

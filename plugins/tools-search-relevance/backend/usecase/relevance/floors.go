@@ -275,6 +275,27 @@ func (f *Floors) Probe(ctx context.Context, vault domain.VaultID, query string) 
 	return ProbeResult{BestSimilarity: best, Floor: applied.Floor, DoesPass: best >= applied.Floor}, nil
 }
 
+// Apply makes the host apply what is kept for the model in use, or the automatic floor where nothing is kept, and
+// measures nothing. It follows a manual floor another device set or cleared.
+func (f *Floors) Apply(ctx context.Context, vault domain.VaultID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	s := f.open(vault)
+	embedding, err := s.search.Index.GetEmbeddingState(ctx)
+	if errors.Is(err, host.ErrNoSearchSource) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read the embedding state: %w", err)
+	}
+	record, _, err := s.records.Read(ctx, embedding.Recipe)
+	if err != nil {
+		return err
+	}
+	record.Recipe = embedding.Recipe
+	return apply(ctx, s, record)
+}
+
 // Ensure makes the host apply the floor of the vault, in automatic mode: where the vault is embedded
 // and nothing is kept for the model in use, the vault is measured, and where a record exists the host
 // is made to apply what it stands for. A vault that is not embedded is left as it is, and so is a vault with too few

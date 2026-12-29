@@ -31,6 +31,20 @@ func (f *Folder) Read(ctx context.Context, name string) ([]byte, error) {
 	return bytes.Clone(content), nil
 }
 
+func (f *Folder) Delete(ctx context.Context, name string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if f.Err != nil {
+		return f.Err
+	}
+	if _, isThere := f.Files[name]; !isThere {
+		return host.ErrNotExist
+	}
+	delete(f.Files, name)
+	return nil
+}
+
 func (f *Folder) Write(ctx context.Context, name string, content []byte) error {
 	if err := ctx.Err(); err != nil {
 		return err
