@@ -11,12 +11,12 @@ export interface TextVersion {
 }
 
 interface VersionItems {
-  items?: TextVersion[]
+  items?: (TextVersion & { params?: { title?: string } })[]
 }
 
 export const listVersions = async (request: APIRequestContext, filePath: string): Promise<TextVersion[]> => {
   const answer = (await callRPC(request, 'TextVersionService/ListVersionItems', { path: filePath })) as VersionItems
-  return answer.items ?? []
+  return (answer.items ?? []).map(({ id, title, params }) => ({ id, title: params?.title || title }))
 }
 
 export const listVersionIds = async (request: APIRequestContext, filePath: string): Promise<string[]> =>
