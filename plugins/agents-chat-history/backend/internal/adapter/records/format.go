@@ -52,13 +52,7 @@ type storedTurn struct {
 	Model      string          `json:"model"`
 	Status     string          `json:"status"`
 	Failure    string          `json:"failure"`
-	Finish     storedFinish    `json:"finish"`
-}
-
-// storedFinish identifies the last output of an answer, so a retry of it is not another change.
-type storedFinish struct {
-	Sequence uint64 `json:"sequence"`
-	Digest   string `json:"digest"`
+	Digest     string          `json:"digest"`
 }
 
 func encodeTurn(turn conversation.Turn) storedTurn {
@@ -75,7 +69,7 @@ func encodeTurn(turn conversation.Turn) storedTurn {
 		Model:      turn.Model,
 		Status:     turn.Status,
 		Failure:    turn.Failure,
-		Finish:     storedFinish{Sequence: turn.Sequence, Digest: turn.FinishDigest},
+		Digest:     turn.FinishDigest,
 	}
 }
 
@@ -93,8 +87,7 @@ func (turn storedTurn) decode() conversation.Turn {
 		Model:        turn.Model,
 		Status:       turn.Status,
 		Failure:      turn.Failure,
-		Sequence:     turn.Finish.Sequence,
-		FinishDigest: turn.Finish.Digest,
+		FinishDigest: turn.Digest,
 	}
 }
 

@@ -11,7 +11,7 @@ import (
 // PrepareClear hides the archive and reserves all removed chat IDs in one replacement.
 // A missing or damaged catalog is replaced by one that reserves the IDs of the files.
 func (s Store) PrepareClear(ctx context.Context) error {
-	pending, err := s.readStoredCatalog(ctx)
+	pending, err := readStoredCatalog(ctx, s.folder)
 	if isMissing(err) {
 		pending, err = encodeCatalog(createCatalog()), nil
 	}
@@ -34,13 +34,13 @@ func (s Store) PrepareClear(ctx context.Context) error {
 	pending.Deleting = ""
 	pending.Revision++
 	pending.IsClearing = true
-	return s.writeCatalog(ctx, pending)
+	return writeCatalog(ctx, s.folder, pending)
 }
 
 // FinishClear removes the files of the chats after the host has invalidated the index and provider state. The setting
 // of how long chats are kept stays.
 func (s Store) FinishClear(ctx context.Context) error {
-	pending, err := s.readStoredCatalog(ctx)
+	pending, err := readStoredCatalog(ctx, s.folder)
 	if err != nil {
 		return err
 	}
@@ -55,19 +55,19 @@ func (s Store) FinishClear(ctx context.Context) error {
 		if file.Name == catalogFile || file.Name == retentionFile {
 			continue
 		}
-		if err := s.deleteFile(ctx, file.Name); err != nil {
+		if err := deleteFile(ctx, s.folder, file.Name); err != nil {
 			return err
 		}
 	}
 	pending.IsClearing = false
-	return s.writeCatalog(ctx, pending)
+	return writeCatalog(ctx, s.folder, pending)
 }
 
 // DeleteChat hides the chat before removing its files.
 func (s Store) DeleteChat(ctx context.Context, catalog conversation.Catalog, id string) error {
 	pending := encodeCatalog(catalog)
 	pending.Deleting = id
-	if err := s.writeCatalog(ctx, pending); err != nil {
+	if err := writeCatalog(ctx, s.folder, pending); err != nil {
 		return err
 	}
 	return s.finishDeletion(ctx, pending)
@@ -80,17 +80,17 @@ func (s Store) finishDeletion(ctx context.Context, pending storedCatalog) error 
 	}
 	for _, file := range files {
 		if found, isChat := parseFileName(file.Name); isChat && found.chatID == pending.Deleting {
-			if err := s.deleteFile(ctx, file.Name); err != nil {
+			if err := deleteFile(ctx, s.folder, file.Name); err != nil {
 				return err
 			}
 		}
 	}
 	pending.Deleting = ""
-	return s.writeCatalog(ctx, pending)
+	return writeCatalog(ctx, s.folder, pending)
 }
 
-func (s Store) deleteFile(ctx context.Context, name string) error {
-	if err := s.folder.Delete(ctx, name); err != nil && !errors.Is(err, host.ErrNotExist) {
+func deleteFile(ctx context.Context, folder Folder, name string) error {
+	if err := folder.Delete(ctx, name); err != nil && !errors.Is(err, host.ErrNotExist) {
 		return err
 	}
 	return nil

@@ -42,8 +42,8 @@ func (f chatFiles) isListOf(chat conversation.Chat) bool {
 	return slices.Equal(runs, f.listRuns())
 }
 
-func (s Store) listChats(ctx context.Context) (map[string]chatFiles, error) {
-	files, err := s.folder.List(ctx)
+func listChats(ctx context.Context, folder Folder) (map[string]chatFiles, error) {
+	files, err := folder.List(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +72,7 @@ func (s Store) listChats(ctx context.Context) (map[string]chatFiles, error) {
 }
 
 func (s Store) mergeFiles(ctx context.Context, catalog conversation.Catalog) (conversation.Catalog, error) {
-	files, err := s.listChats(ctx)
+	files, err := listChats(ctx, s.folder)
 	if err != nil {
 		return conversation.Catalog{}, err
 	}
@@ -93,7 +93,7 @@ func (s Store) mergeFiles(ctx context.Context, catalog conversation.Catalog) (co
 	if before == 0 {
 		catalog = moveRevisions(catalog)
 	}
-	if err := s.writeCatalog(ctx, encodeCatalog(catalog)); err != nil {
+	if err := writeCatalog(ctx, s.folder, encodeCatalog(catalog)); err != nil {
 		return conversation.Catalog{}, err
 	}
 	return catalog, s.deleteFinishedPending(ctx, files)
@@ -162,7 +162,7 @@ func (s Store) readName(ctx context.Context, id string, hasName bool) (conversat
 func (s Store) deleteFinishedPending(ctx context.Context, files map[string]chatFiles) error {
 	for id, chat := range files {
 		for _, run := range chat.listFinishedPending() {
-			if err := s.deleteFile(ctx, getPendingName(id, run)); err != nil {
+			if err := deleteFile(ctx, s.folder, getPendingName(id, run)); err != nil {
 				return err
 			}
 		}

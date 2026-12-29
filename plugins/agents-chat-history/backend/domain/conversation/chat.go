@@ -64,8 +64,15 @@ type Turn struct {
 	Model        string
 	Status       string
 	Failure      string
-	Sequence     uint64
 	FinishDigest string
+}
+
+// GetSequence returns the number of the last output of the run. A run has one output, which finishes it.
+func (t Turn) GetSequence() uint64 {
+	if t.Status == Pending {
+		return 0
+	}
+	return 1
 }
 
 const (

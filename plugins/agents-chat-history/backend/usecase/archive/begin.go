@@ -57,7 +57,7 @@ func (a *Archive) BeginTurn(ctx context.Context, start Start) (Receipt, error) {
 	now := getTimeAfter(chat.Summary.LastMessageAt, a.clock.Now().UTC())
 	turn := conversation.Turn{ChatID: start.ChatID, Reference: start.Reference, ParentID: start.ParentID, Question: start.Text,
 		WrittenAt: now, ModifiedAt: now, Agent: start.Agent, Model: start.Model, Status: conversation.Pending,
-		Answer: "", AnsweredAt: time.Time{}, Sequence: 0, FinishDigest: "", Failure: ""}
+		Answer: "", AnsweredAt: time.Time{}, FinishDigest: "", Failure: ""}
 	if err := a.save(ctx, catalog, turn); err != nil {
 		return Receipt{}, err
 	}

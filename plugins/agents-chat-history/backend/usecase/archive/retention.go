@@ -11,33 +11,20 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
-// retentionPlan binds a preview to the policy and the revision that produced it.
-type retentionPlan struct {
-	current  retention.Policy
-	proposed retention.Policy
-	revision uint64
-	expired  []string
-}
-
-func (p retentionPlan) isEqual(other retentionPlan) bool {
-	return p.current == other.current && p.proposed == other.proposed && p.revision == other.revision &&
-		slices.Equal(p.expired, other.expired)
-}
-
-func getRetentionPlan(ctx context.Context, a *Archive, policy retention.Policy) (retentionPlan, error) {
+func getRetentionPlan(ctx context.Context, a *Archive, policy retention.Policy) (retention.Plan, error) {
 	current, err := readPolicy(ctx, a.records)
 	if err != nil {
-		return retentionPlan{}, err
+		return retention.Plan{}, err
 	}
 	catalog, err := a.records.ReadCatalog(ctx)
 	if err != nil {
-		return retentionPlan{}, err
+		return retention.Plan{}, err
 	}
 	expired, err := getExpiredChatIDs(ctx, a, catalog, policy)
 	if err != nil {
-		return retentionPlan{}, err
+		return retention.Plan{}, err
 	}
-	return retentionPlan{current: current, proposed: policy, revision: catalog.Revision, expired: expired}, nil
+	return retention.Plan{Current: current, Proposed: policy, Revision: catalog.Revision, Expired: expired}, nil
 }
 
 func readPolicy(ctx context.Context, policies ports.Policies) (retention.Policy, error) {

@@ -84,7 +84,7 @@ func isMissing(err error) bool {
 // ReadCatalog finishes an interrupted deletion and returns the list. A missing or damaged catalog is built again from
 // the files.
 func (s Store) ReadCatalog(ctx context.Context) (conversation.Catalog, error) {
-	found, err := s.readStoredCatalog(ctx)
+	found, err := readStoredCatalog(ctx, s.folder)
 	if isMissing(err) {
 		s.RequestMerge()
 		found, err = encodeCatalog(createCatalog()), nil
@@ -111,8 +111,8 @@ func (s Store) ReadCatalog(ctx context.Context) (conversation.Catalog, error) {
 	return merged, nil
 }
 
-func (s Store) readStoredCatalog(ctx context.Context) (storedCatalog, error) {
-	encoded, err := readValue[catalogFileData](ctx, s.folder, catalogFile)
+func readStoredCatalog(ctx context.Context, folder Folder) (storedCatalog, error) {
+	encoded, err := readValue[catalogFileData](ctx, folder, catalogFile)
 	if err != nil {
 		return storedCatalog{}, err
 	}
@@ -123,12 +123,12 @@ func (s Store) readStoredCatalog(ctx context.Context) (storedCatalog, error) {
 	return found, nil
 }
 
-func (s Store) writeCatalog(ctx context.Context, catalog storedCatalog) error {
+func writeCatalog(ctx context.Context, folder Folder, catalog storedCatalog) error {
 	raw, err := json.Marshal(catalog)
 	if err != nil {
 		return err
 	}
-	return writeValue(ctx, s.folder, catalogFile, catalogFileData{Contents: raw, Checksum: sha256.Sum256(raw)})
+	return writeValue(ctx, folder, catalogFile, catalogFileData{Contents: raw, Checksum: sha256.Sum256(raw)})
 }
 
 // ReadTurn loads the question and its answer from one file. A finished turn is read before a pending one.
@@ -161,7 +161,7 @@ func (s Store) SaveTurn(ctx context.Context, catalog conversation.Catalog, turn 
 	if turn.Status == conversation.Pending {
 		return nil
 	}
-	if err := s.deleteFile(ctx, getPendingName(chatID, runID)); err != nil {
+	if err := deleteFile(ctx, s.folder, getPendingName(chatID, runID)); err != nil {
 		s.RequestMerge()
 		return err
 	}
@@ -178,7 +178,7 @@ func (s Store) save(ctx context.Context, catalog conversation.Catalog, name stri
 		return err
 	}
 	catalog.PutChat(chat)
-	if err := s.writeCatalog(ctx, encodeCatalog(catalog)); err != nil {
+	if err := writeCatalog(ctx, s.folder, encodeCatalog(catalog)); err != nil {
 		s.RequestMerge()
 		return err
 	}

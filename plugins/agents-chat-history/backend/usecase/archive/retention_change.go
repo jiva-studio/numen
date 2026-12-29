@@ -10,7 +10,7 @@ import (
 // retentionProposal is the last preview of a vault. Its token confirms it once.
 type retentionProposal struct {
 	token string
-	plan  retentionPlan
+	plan  retention.Plan
 }
 
 // GetRetention returns the policy of the vault. A damaged setting keeps every chat.
@@ -27,7 +27,7 @@ func GetRetentionPreview(ctx context.Context, a *Archive, policy retention.Polic
 		return 0, err
 	}
 	a.proposal = &retentionProposal{token: token, plan: plan}
-	return len(plan.expired), nil
+	return len(plan.Expired), nil
 }
 
 // ConfirmRetention saves the policy of the preview and deletes the expired chats. It returns ErrConflict where the
@@ -40,14 +40,14 @@ func ConfirmRetention(ctx context.Context, a *Archive, token string) error {
 	}
 	confirmed := a.proposal.plan
 	a.proposal = nil
-	plan, err := getRetentionPlan(ctx, a, confirmed.proposed)
+	plan, err := getRetentionPlan(ctx, a, confirmed.Proposed)
 	if err != nil {
 		return err
 	}
-	if !plan.isEqual(confirmed) {
+	if !plan.IsEqual(confirmed) {
 		return conversation.ErrConflict
 	}
-	if err := a.records.SavePolicy(ctx, confirmed.proposed); err != nil {
+	if err := a.records.SavePolicy(ctx, confirmed.Proposed); err != nil {
 		return err
 	}
 	a.notify()

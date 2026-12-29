@@ -124,6 +124,6 @@ func getQuestion(turn conversation.Turn) conversation.Message {
 }
 
 func getAnswer(turn conversation.Turn) conversation.Message {
-	return conversation.Message{ID: turn.Reference.AnswerID, RunID: turn.Reference.RunID, Sequence: turn.Sequence, ParentID: turn.Reference.QuestionID,
+	return conversation.Message{ID: turn.Reference.AnswerID, RunID: turn.Reference.RunID, Sequence: turn.GetSequence(), ParentID: turn.Reference.QuestionID,
 		Role: "assistant", Text: turn.Answer, At: turn.AnsweredAt, Status: turn.Status, IsInterrupted: false, Agent: turn.Agent, Model: turn.Model, Failure: turn.Failure}
 }
