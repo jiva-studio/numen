@@ -256,6 +256,52 @@ describe('plugin audit run', () => {
     }
   })
 
+  it('files the full audit under a new version whose own files did not change', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'plugin-audit-run-'))
+    try {
+      write(root, 'package.json', JSON.stringify({ workspaces: ['libs/*', 'plugins/*'] }))
+      write(root, 'libs/shared/package.json', JSON.stringify({ name: '@example/shared' }))
+      write(
+        root,
+        'plugins/demo/package.json',
+        JSON.stringify({ name: 'demo', dependencies: { '@example/shared': '*' } }),
+      )
+      const first = writeRepository(root)
+      const audited = await runAudit({ root, releaseCommit: first, runner: PASS, name: 'first' })
+      const [full] = readJson(
+        join(audited.outDir, 'catalog', 'org.example.demo', 'audit.json'),
+      ).records
+      write(root, 'libs/shared/index.ts', 'export const shared = 1\n')
+      const released = commit(root, 'feat: shared', '2026-12-02T10:00:00Z')
+      const catalogDir = join(root, 'published')
+      const empty = {
+        ...full,
+        version: '2026.12.2',
+        commit: released,
+        mode: 'diff',
+        summary: 'No code to audit.',
+        coverage: { filesRead: 0, filesTotal: 0, charsRead: 0, charsTotal: 0 },
+      }
+      publishHistory(catalogDir, [empty, full])
+
+      const run = await runAudit({
+        root,
+        releaseCommit: released,
+        catalogDir,
+        runner: PASS,
+        name: 'next',
+      })
+
+      assert.deepEqual(run.prepared.requestedPlugins, [])
+      assert.deepEqual(
+        readJson(join(run.outDir, 'catalog', 'org.example.demo', 'audit.json')).records,
+        [{ ...full, version: '2026.12.2', commit: released }, full],
+      )
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it('audits no internal plugin while Numen has no release', async () => {
     const root = mkdtempSync(join(tmpdir(), 'plugin-audit-run-'))
     try {

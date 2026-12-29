@@ -248,8 +248,17 @@ describe('external plugin audit', () => {
       mode: 'full',
       promptVersion: PROMPT_VERSION,
       model: getAgentModel({}),
-      summary: 'Fine.',
-      findings: [],
+      summary: 'Counts the words of a note.',
+      findings: [
+        {
+          severity: 'info',
+          layer: 'llm',
+          rule: 'remote-words',
+          file: 'frontend/api.ts',
+          line: 1,
+          message: 'Loads words from the declared host.',
+        },
+      ],
       signals: {
         isNetworked: true,
         hosts: ['api.numen.md'],
@@ -278,6 +287,8 @@ describe('external plugin audit', () => {
     const request = diff.readRequest(ID)
     assert.equal(request.mode, 'diff')
     assert.deepEqual(request.changedFiles.sort(), ['backend/count.go', 'manifest.json'])
+    assert.ok(request.user.includes('Counts the words of a note.'))
+    assert.ok(request.user.includes('Loads words from the declared host.'))
     const [record] = diff.readHistory(ID).records
     assert.equal(record.commit, second)
     assert.equal(record.version, '1.3.0')

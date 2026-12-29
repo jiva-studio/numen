@@ -362,4 +362,33 @@ describe('Audit scheduling policy and history', () => {
       info: 0,
     })
   })
+
+  it('carries the full audit when no file changed, and runs a full one when files were only removed', () => {
+    const finding = { rule: 'go-exec', file: 'run.go', line: 3, message: 'Runs a program.' }
+    const full = {
+      commit: 'c1',
+      promptVersion: PROMPT_VERSION,
+      coverage: READ_ALL,
+      mode: 'full',
+      status: 'pass',
+      permissions: [],
+      signals: { isNetworked: false, hosts: [], hasExec: false, dependencies: [] },
+      findings: [{ ...finding, layer: 'static', severity: 'info', staticSeverity: 'warning' }],
+    }
+    const decide = (input) =>
+      decideAuditMode({
+        commit: 'c2',
+        promptVersion: PROMPT_VERSION,
+        records: [full],
+        staticFindings: [{ ...finding, layer: 'static', severity: 'warning' }],
+        files: ['run.go'],
+        changedFiles: [],
+        ...input,
+      }).mode
+    assert.equal(decide({}), 'carry')
+    assert.equal(decide({ staticFindings: [] }), 'full')
+    assert.equal(decide({ permissions: ['vault:read'] }), 'full')
+    assert.equal(decide({ changedFiles: ['gone.ts'] }), 'full')
+    assert.equal(decide({ changedFiles: ['gone.ts', 'run.go'] }), 'diff')
+  })
 })

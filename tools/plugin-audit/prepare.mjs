@@ -5,7 +5,8 @@
  * built from, and for the latest release of every external plugin of
  * `tools/plugin-registry/registry.json`, with its id, version, permissions and network use read
  * from its source. A version of an internal plugin is audited once: one that has a record is
- * skipped, and a record filed under a version its commit does not give the plugin is dropped. `review.mjs` runs Layer 2 with only the
+ * skipped, and a record that read no file or is filed under a version its commit does not give the
+ * plugin is dropped. `review.mjs` runs Layer 2 with only the
  * agent token and `publish.mjs` writes the records with only the storage keys.
  *
  * Usage:
@@ -93,11 +94,12 @@ const listCommitPlugins = (root, commit) =>
     .filter(Boolean)
 
 /**
- * Whether the audit `record` of the plugin folder `folder` was filed under the version its commit
- * gives the plugin; a record of another version did not read the code of the version it names.
+ * Whether the audit `record` of the plugin folder `folder` read code and was filed under the version
+ * its commit gives the plugin; a record of another version did not read the code of the version it
+ * names.
  */
-const isRecordOfVersion = (root, folder, record) => {
-  if (!record.commit) return false
+const isAuditOfVersion = (root, folder, record) => {
+  if (!record.commit || record.coverage?.filesTotal === 0) return false
   try {
     return readPluginVersion(root, folder, record.commit) === record.version
   } catch {
@@ -337,7 +339,7 @@ export async function preparePlugins({
       const published = readHistory(catalogDir, plugin.id)
       const history = {
         ...published,
-        records: published.records.filter((record) => isRecordOfVersion(root, folder, record)),
+        records: published.records.filter((record) => isAuditOfVersion(root, folder, record)),
       }
       if (history.records.some((record) => record.version === plugin.version)) {
         writePlan(plugin.id, {
