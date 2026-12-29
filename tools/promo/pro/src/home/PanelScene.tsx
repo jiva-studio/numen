@@ -311,9 +311,10 @@ export const Piece: React.FC<PieceProps> = ({
           borderRadius: `${tab === undefined ? radius : radius * (1 - tabRisen)}px ${radius}px ${radius}px ${radius}px`,
         }}
       >
-        <Freeze frame={Math.round((time / 1000) * FPS)}>
+        <Freeze frame={0}>
           <OffthreadVideo
             muted
+            trimBefore={Math.round((time / 1000) * FPS)}
             src={staticFile(`home/${video}.mp4`)}
             style={{
               position: 'absolute',
