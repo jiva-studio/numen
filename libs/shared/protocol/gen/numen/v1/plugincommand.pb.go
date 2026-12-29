@@ -893,9 +893,13 @@ type CommandItem struct {
 	Title string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
 	// detail is a second, smaller line under the title. Empty for none.
 	Detail string `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
-	// The values of the parameters of title, where it is a key of the locale files
-	// of the plugin.
-	Params        map[string]string `protobuf:"bytes,4,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The values of the parameters of title and detail, where these are keys of the
+	// locale files of the plugin or of the core. The value of the parameter title
+	// may be such a key itself.
+	Params map[string]string `protobuf:"bytes,4,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The plugin whose locale files the title belongs to. The core sets it; empty
+	// for a text of the core.
+	PluginId      string `protobuf:"bytes,5,opt,name=plugin_id,json=pluginId,proto3" json:"plugin_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -956,6 +960,13 @@ func (x *CommandItem) GetParams() map[string]string {
 		return x.Params
 	}
 	return nil
+}
+
+func (x *CommandItem) GetPluginId() string {
+	if x != nil {
+		return x.PluginId
+	}
+	return ""
 }
 
 type RunPluginCommandResponse struct {
@@ -1113,12 +1124,13 @@ const file_numen_v1_plugincommand_proto_rawDesc = "" +
 	"\x05items\x18\x03 \x03(\v2\x15.numen.v1.CommandItemR\x05items\x12)\n" +
 	"\x05error\x18\x04 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x18\n" +
 	"\amessage\x18\x05 \x01(\tR\amessage\x12(\n" +
-	"\x10has_default_item\x18\x06 \x01(\bR\x0ehasDefaultItem\"\xc1\x01\n" +
+	"\x10has_default_item\x18\x06 \x01(\bR\x0ehasDefaultItem\"\xde\x01\n" +
 	"\vCommandItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x16\n" +
 	"\x06detail\x18\x03 \x01(\tR\x06detail\x129\n" +
-	"\x06params\x18\x04 \x03(\v2!.numen.v1.CommandItem.ParamsEntryR\x06params\x1a9\n" +
+	"\x06params\x18\x04 \x03(\v2!.numen.v1.CommandItem.ParamsEntryR\x06params\x12\x1b\n" +
+	"\tplugin_id\x18\x05 \x01(\tR\bpluginId\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa0\x02\n" +
