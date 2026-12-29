@@ -233,12 +233,8 @@ func TestCloseWaitsForTheOpeningInProgress(t *testing.T) {
 	entered := make(chan struct{})
 	closeReturned := make(chan struct{})
 	lateClosed := make(chan struct{})
-	var opens atomic.Int32
 	var isOpenRunning atomic.Bool
 	h := newHarness(t, func(ctx context.Context, _ string) (ports.Embedder, error) {
-		if opens.Add(1) > 1 {
-			return &fakeModel{}, nil
-		}
 		isOpenRunning.Store(true)
 		close(entered)
 		<-ctx.Done()
@@ -253,7 +249,7 @@ func TestCloseWaitsForTheOpeningInProgress(t *testing.T) {
 	got := make(chan struct{})
 	go func() {
 		defer close(got)
-		if _, err := h.loader.Get(ctx, start("a")); err != nil && !errors.Is(err, context.Canceled) {
+		if _, err := h.loader.Get(ctx, start("a")); !errors.Is(err, ports.ErrClosed) && !errors.Is(err, context.Canceled) {
 			t.Error(err)
 		}
 	}()
@@ -275,5 +271,50 @@ func TestCloseWaitsForTheOpeningInProgress(t *testing.T) {
 	case <-lateClosed:
 	default:
 		t.Fatal("Close returned before the model that arrived late was closed")
+	}
+}
+
+func TestACallThatWaitsThroughCloseOpensNoModel(t *testing.T) {
+	var opens atomic.Int32
+	entered := make(chan struct{})
+	h := newHarness(t, func(ctx context.Context, _ string) (ports.Embedder, error) {
+		if opens.Add(1) > 1 {
+			return &fakeModel{}, nil
+		}
+		close(entered)
+		<-ctx.Done()
+		return nil, ctx.Err()
+	})
+	ended := make(chan error, 1)
+	go func() { _, err := h.loader.Get(t.Context(), start("a")); ended <- err }()
+	<-entered
+
+	if err := h.loader.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := <-ended; !errors.Is(err, ports.ErrClosed) {
+		t.Errorf("the call that waited returned %v", err)
+	}
+	if got := opens.Load(); got != 1 {
+		t.Errorf("opened %d times", got)
+	}
+}
+
+func TestAClosedLoaderOpensNoModel(t *testing.T) {
+	var opens atomic.Int32
+	h := newHarness(t, func(context.Context, string) (ports.Embedder, error) {
+		opens.Add(1)
+		return &fakeModel{}, nil
+	})
+	if err := h.loader.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := h.loader.Get(t.Context(), start("a")); !errors.Is(err, ports.ErrClosed) {
+		t.Errorf("Get after Close returned %v", err)
+	}
+	if got := opens.Load(); got != 0 {
+		t.Errorf("opened %d times", got)
 	}
 }
