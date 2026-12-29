@@ -182,7 +182,17 @@ describe('useSyncPage creating an identity', () => {
     expect(page.stage.value).toBe('identity')
     expect(page.phoneIdentity.value?.isBackedUp).toBe(false)
     expect(page.recoveryWords.step.value).toBe('check')
-    expect(page.create.words.value).toStrictEqual([])
+  })
+
+  it('asks for three of the words before the server lists the vaults of a new identity', async () => {
+    const { page } = openSync({ vaultList: new Promise<void>(() => undefined) })
+    await flushPromises()
+    await page.steps.startCreate()
+
+    await page.steps.finishCreate()
+
+    expect(page.recoveryWords.step.value).toBe('check')
+    expect(page.recoveryWords.shown.value).toStrictEqual(RECOVERY_WORDS)
   })
 
   it('keeps the check of a new identity done when the vaults of Numen Sync are listed after it', async () => {

@@ -34,7 +34,9 @@ export function useAccountSteps(sync: SyncState, nav: SettingsNav) {
     const page = nav.page.value
     if (page === 'create') {
       await steps.finishCreate()
-      if (sync.stage.value === 'identity') nav.replace('check')
+      if (sync.stage.value !== 'identity') return
+      nav.replace('check')
+      create.clear()
     } else if (page === 'words') {
       recoveryWords.actions.finish()
       nav.replace('check')

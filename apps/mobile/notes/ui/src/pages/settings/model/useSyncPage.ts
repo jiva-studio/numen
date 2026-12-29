@@ -1,4 +1,5 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
+import { reportFailure, runInBackground } from '@numen/ui'
 import {
   createKnownIdentity,
   readIdentity,
@@ -32,7 +33,7 @@ interface RestoreContext {
   readonly hideWords: () => void
   readonly leaveStep: () => void
   readonly open: () => Promise<void>
-  readonly showIdentity: (found: PhoneIdentity) => Promise<void>
+  readonly showIdentity: (found: PhoneIdentity) => void
 }
 
 function createRestoreSteps(context: RestoreContext) {
@@ -51,7 +52,7 @@ function createRestoreSteps(context: RestoreContext) {
     },
     async finishRestore(): Promise<void> {
       const restored = await context.restore.restore()
-      if (restored !== undefined) await context.showIdentity(restored)
+      if (restored !== undefined) context.showIdentity(restored)
     },
   }
 }
@@ -90,10 +91,11 @@ export function useSyncPage(
   const { status } = useSyncStatus(apis.sync, () => stage.value === 'identity', known.sync.status)
   const connect = useVaultConnect(apis.sync, () => status.value?.vault?.id, known.sync.remote)
 
-  async function showIdentity(found: PhoneIdentity): Promise<void> {
+  /** Shows the identity at once; its vaults in the cloud are read meanwhile, however long the server takes. */
+  function showIdentity(found: PhoneIdentity): void {
     known.identity.set(found)
     stage.value = 'identity'
-    await connect.load()
+    runInBackground(connect.load(), reportFailure)
   }
 
   function leaveStep(): void {
@@ -114,11 +116,8 @@ export function useSyncPage(
   async function finishCreate(): Promise<void> {
     const created = await create.finish()
     if (created === undefined) return
-    const words = create.words.value
-    create.clear()
-    const shown = showIdentity(created)
-    recoveryWords.actions.startCheck(words)
-    await shown
+    showIdentity(created)
+    recoveryWords.actions.startCheck(create.words.value)
   }
 
   /** Makes the backup when the three words are right, and shows the identity with its backup. */
