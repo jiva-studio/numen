@@ -55,7 +55,7 @@ func newMovedVersionsScene(t *testing.T) *movedVersionsScene {
 	}
 	link := domain.TextSourceProperty{Key: "url", Value: "https://example.org/talks/entropy"}
 	s.version = textversiontest.NewVersionsOfAnyPlugin(s.texts.Versions, s.texts.Files, s.texts.Readers, s.texts.Clock).PutPropertyText(
-		t, v, entropyTalk, link, "md.example.transcriber", "transcript", "Heat flows downhill.",
+		t, v, entropyTalk, link, "md.example.transcriber", "Heat flows downhill.",
 	)
 	return s
 }

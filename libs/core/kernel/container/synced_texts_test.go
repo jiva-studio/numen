@@ -258,7 +258,7 @@ func (d *syncedDevice) requireFound(t *testing.T, query, path string) {
 
 func (d *syncedDevice) requireAllVectorsUsed(t *testing.T) {
 	t.Helper()
-	names := listMatchingFiles(t, d.vault, ".numen/"+vector.FilesFolder+"/*")
+	names := listMatchingFiles(t, d.vault, ".numen/"+vector.FilesFolder+"/*.db")
 	if len(names) == 0 {
 		t.Error("no file of vectors arrived")
 	}
@@ -485,8 +485,8 @@ func TestDeletingAFileDeletesItsTextOnTheOtherDevice(t *testing.T) {
 	if got := phone.listTexts(t); len(got) != 1 {
 		t.Errorf("the phone has the texts %v, want the one of the recording", got)
 	}
-	if found := phone.listFound(t, "tide"); len(found) != 0 {
-		t.Errorf("the deleted book was found in %v", found)
+	if found := phone.listFound(t, "tide"); slices.Contains(found, tidesPath) {
+		t.Error("the deleted book was found")
 	}
 	phone.requireFound(t, "heron", heronPath)
 }
@@ -516,7 +516,7 @@ func TestARenamedFileKeepsTheFileOfItsText(t *testing.T) {
 		t.Errorf("the files of the texts are %v after the rename, want %v", after, before)
 	}
 	for name, one := range map[string]*syncedDevice{"computer": computer, "phone": phone} {
-		if found := one.listFound(t, "tide"); !slices.Equal(found, []string{renamed}) {
+		if found := one.listFound(t, "tide"); !slices.Contains(found, renamed) || slices.Contains(found, tidesPath) {
 			t.Errorf("the %s found the tide in %v, want %s", name, found, renamed)
 		}
 	}

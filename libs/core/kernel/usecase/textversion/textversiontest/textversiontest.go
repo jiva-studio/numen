@@ -55,10 +55,10 @@ func (t *TextVersions) PutText(tb testing.TB, v domain.Vault, path, pluginID, ke
 
 // PutPropertyText puts a text that follows the property from note to note and does not depend on the content of the note.
 func (t *TextVersions) PutPropertyText(
-	tb testing.TB, v domain.Vault, path string, property domain.TextSourceProperty, pluginID, key, words string,
+	tb testing.TB, v domain.Vault, path string, property domain.TextSourceProperty, pluginID, words string,
 ) domain.TextVersion {
 	tb.Helper()
-	return t.put(tb, v, pluginID, plugin.TextPut{Path: path, Key: key, SourceProperty: property}, words)
+	return t.put(tb, v, pluginID, plugin.TextPut{Path: path, Key: "transcript", SourceProperty: property}, words)
 }
 
 func (t *TextVersions) put(tb testing.TB, v domain.Vault, pluginID string, params plugin.TextPut, words string) domain.TextVersion {
