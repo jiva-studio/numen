@@ -56,7 +56,7 @@ func (u *EvaluateQuery) run(
 		return searchquery.SearchResults{}, err
 	}
 	if isCut {
-		warns.add(warningTooManyPassages, map[string]string{"count": strconv.Itoa(req.Limits.MaxCandidates)})
+		warns.add(warningTooManyPassages, map[string]string{paramCount: strconv.Itoa(req.Limits.MaxCandidates)})
 	}
 	if err := docs.loadDocuments(ctx, getCandidatePaths(candidates)); err != nil {
 		return searchquery.SearchResults{}, err

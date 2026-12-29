@@ -25,7 +25,7 @@ func (w *warnings) add(message string, params map[string]string) {
 }
 
 func getStoppedParams(limit, count, total int) map[string]string {
-	return map[string]string{"limit": strconv.Itoa(limit), "count": strconv.Itoa(count), "total": strconv.Itoa(total)}
+	return map[string]string{"limit": strconv.Itoa(limit), paramCount: strconv.Itoa(count), "total": strconv.Itoa(total)}
 }
 
 func getWordsError(req *searchquery.Evaluation, index int, err error) error {

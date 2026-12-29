@@ -20,7 +20,7 @@ export interface Problem {
 }
 
 /** Something that limited the results of a run: a key with the values of params. */
-export interface Warning {
+interface Warning {
   readonly message: string
   readonly params?: Readonly<Record<string, string>>
 }

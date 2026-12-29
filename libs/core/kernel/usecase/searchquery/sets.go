@@ -37,7 +37,7 @@ func (r *documentReader) findSets(ctx context.Context) error {
 		return err
 	}
 	if count > 0 {
-		r.warnings.add(warningUnreadableFrontmatter, map[string]string{"count": strconv.Itoa(count)})
+		r.warnings.add(warningUnreadableFrontmatter, map[string]string{paramCount: strconv.Itoa(count)})
 	}
 	return nil
 }

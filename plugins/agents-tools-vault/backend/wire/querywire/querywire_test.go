@@ -23,7 +23,7 @@ func (s *stubQueryRunner) GetSearch(_ context.Context, id string, _ host.SearchR
 		Step:         "done",
 		Results:      []host.SearchResult{{Path: "notes/a.md", Title: "A", Text: "hit", Start: 0, Length: 3, Score: &score}},
 		Errors:       []host.SearchProblem{{Line: 1, Column: 1, Message: "warn", Suggestion: "try"}},
-		Warnings:     []string{"w1"},
+		Warnings:     []host.SearchWarning{{Message: "w1"}},
 		TotalResults: 1,
 	}, nil
 }
