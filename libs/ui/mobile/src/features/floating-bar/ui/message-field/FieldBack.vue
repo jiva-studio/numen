@@ -24,10 +24,6 @@ defineProps<{ label: string }>()
   -webkit-tap-highlight-color: transparent;
 }
 
-.field-back:active {
-  background: var(--numen-selection-match);
-}
-
 .field-back:focus-visible {
   outline: var(--numen-ring-width) solid var(--numen-ring);
   outline-offset: calc(-1 * var(--numen-ring-width));

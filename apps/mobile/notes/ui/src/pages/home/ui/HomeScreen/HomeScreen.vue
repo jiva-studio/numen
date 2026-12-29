@@ -9,6 +9,7 @@ import { ProblemRows } from '@/features/problems'
 import { VaultSheet } from '@/features/vault-switch'
 import { t } from '@/shared/lib/t'
 import { findPageFile, getAgentScreen, getFootPage } from '../../lib/home'
+import { createItemPicks } from '../../model/createItemPicks'
 import { useChatPage } from '../../model/useChatPage'
 import { LAYERS } from '../../model/screens'
 import { useAgentTalk } from '../../model/useAgentTalk'
@@ -25,6 +26,7 @@ import HomeFoot from '../HomeFoot/HomeFoot.vue'
 import HomeViews from '../HomeViews/HomeViews.vue'
 import NotePage from '../NotePage/NotePage.vue'
 import PluginPage from '../PluginPage/PluginPage.vue'
+import SettingsPane from '../SettingsPane/SettingsPane.vue'
 import type { HomeScreenProps } from './HomeScreen.types'
 import { useNotesView } from './useNotesView'
 
@@ -61,6 +63,7 @@ const items = useVaultItems({
   onFailure: notice.show,
 })
 const search = useSearch(props.files, items.files, props.device.timer, notice.show)
+const { openItem, focusItem } = createItemPicks(items, search)
 const newNote = useNewNote({
   notes: props.notes,
   files: () => items.files.value,
@@ -75,7 +78,7 @@ const { talk, ...agentTalk } = useAgentTalk({
   agent: props.agent,
   timer: props.device.timer,
   onError: (reason) => notice.show({ title: t('chat.chats'), reason }),
-  openFile: onOpenItem,
+  openFile: openItem,
   vaultId: props.vault.id,
   identity: props.identity,
   stack: pages.stack,
@@ -93,20 +96,12 @@ const footPage = computed(() => getFootPage(pages.stack.top.value, items.note.is
 
 /* --------------------------------- Hooks ---------------------------------- */
 useAndroidBack(pages.stack, goBack)
-const plugged = useHomePlugins(props, pages, { open: onOpenItem, createNote: newNote.ask })
+const plugged = useHomePlugins(props, pages, { open: openItem, createNote: newNote.ask })
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpenSettings(page = 'root'): void {
   isVaultsOpen.value = false
   pages.stack.push({ kind: 'sync', page })
-}
-function onOpenItem(path: string): void {
-  search.isSearching.value = false
-  items.open(path)
-}
-function onFindItem(path: string): void {
-  search.isSearching.value = false
-  items.focus(path)
 }
 </script>
 
@@ -126,7 +121,7 @@ function onFindItem(path: string): void {
         :notes="{ ...notesView, recentActions: plugged.recentActions.value }"
         :chats="agentTalk.list.value"
         :is-simple-transition="device.isSimpleTabTransition"
-        @open-item="onOpenItem"
+        @open-item="openItem"
         @drop-item="items.drop"
         @create-note="newNote.create"
         @new-note="newNote.ask"
@@ -152,7 +147,7 @@ function onFindItem(path: string): void {
         :is-editing="items.note.isEditing.value"
         :plugins="plugins"
         :foot-height="footHeight"
-        @open="onOpenItem"
+        @open="openItem"
         @open-link="emit('open-link', $event)"
       />
       <FileTextPage
@@ -168,7 +163,7 @@ function onFindItem(path: string): void {
         :files="items.files.value"
         :live="agentTalk.getLive(chat.chat.id)"
         :foot-height="footHeight"
-        @open="onOpenItem"
+        @open="openItem"
         @follow-chat="agentTalk.follow($event, items.files.value)"
         @target="agentTalk.openTarget"
         @earlier="talk.archive.loadEarlier()"
@@ -176,44 +171,46 @@ function onFindItem(path: string): void {
         @undo="talk.undo"
       />
       <PluginPage v-else-if="pages.shown.value?.kind === 'tab'" :page="plugged.page.value" />
-      <div v-else-if="pages.stack.top.value?.kind === 'sync'" class="home-screen__panel">
+      <SettingsPane v-else :is-open="pages.stack.top.value?.kind === 'sync'">
         <slot name="sync" :stack="settingsStack" :show-failure="notice.show" />
-      </div>
+      </SettingsPane>
     </template>
   </ScreenSwitch>
-  <HomeFoot
-    v-if="pages.stack.top.value?.kind !== 'sync'"
-    v-model:view="view"
-    v-model:query="search.query.value"
-    v-model:searching="search.isSearching.value"
-    v-model:message="message"
-    :inert="isSwitching || undefined"
-    :vault="vault"
-    :files="items.files.value"
-    :text-search="search.textSearch.value"
-    :downloading="items.downloading.value"
-    :answer="talk.card.value"
-    :page="footPage"
-    :device="device"
-    :new-note="newNote.shown.value"
-    @open-item="onFindItem"
-    @create-note="newNote.start"
-    @choose-role="newNote.choose"
-    @open-answer="agentTalk.openChat(talk.card.value?.chatId ?? '')"
-    @dismiss-answer="talk.dismiss"
-    @follow-link="onOpenItem"
-    @follow-chat="agentTalk.follow($event, items.files.value)"
-    @search-target="agentTalk.openTarget"
-    @search-scope="search.scope.value = $event"
-    @search-scroll="search.scrollTop.value = $event"
-    @undo-answer="talk.undo(talk.card.value?.agentRun ?? '')"
-    @open-vaults="isVaultsOpen = true"
-    @send="agentTalk.send"
-    @record="emit('record', $event)"
-    @back="goBack"
-    @edit="items.note.toggle"
-    @resize="footHeight = $event"
-  />
+  <Transition name="home-screen-foot" @before-leave="$event.toggleAttribute('inert', true)">
+    <HomeFoot
+      v-if="pages.stack.top.value?.kind !== 'sync'"
+      v-model:view="view"
+      v-model:query="search.query.value"
+      v-model:searching="search.isSearching.value"
+      v-model:message="message"
+      :inert="isSwitching || undefined"
+      :vault="vault"
+      :files="items.files.value"
+      :text-search="search.textSearch.value"
+      :downloading="items.downloading.value"
+      :answer="talk.card.value"
+      :page="footPage"
+      :device="device"
+      :new-note="newNote.shown.value"
+      @open-item="focusItem"
+      @create-note="newNote.start"
+      @choose-role="newNote.choose"
+      @open-answer="agentTalk.openChat(talk.card.value?.chatId ?? '')"
+      @dismiss-answer="talk.dismiss"
+      @follow-link="openItem"
+      @follow-chat="agentTalk.follow($event, items.files.value)"
+      @search-target="agentTalk.openTarget"
+      @search-scope="search.scope.value = $event"
+      @search-scroll="search.scrollTop.value = $event"
+      @undo-answer="talk.undo(talk.card.value?.agentRun ?? '')"
+      @open-vaults="isVaultsOpen = true"
+      @send="agentTalk.send"
+      @record="emit('record', $event)"
+      @back="goBack"
+      @edit="items.note.toggle"
+      @resize="footHeight = $event"
+    />
+  </Transition>
   <VaultSheet
     v-model:open="isVaultsOpen"
     :vaults="menu.vaults"

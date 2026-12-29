@@ -3,6 +3,23 @@
   inset: 0;
 }
 
-.home-screen__panel {
-  block-size: 100%;
+/* The foot leaves for the settings, which have a foot of their own, and comes back after them. */
+.home-screen-foot-enter-active,
+.home-screen-foot-leave-active {
+  transition:
+    transform var(--numen-motion-float) var(--numen-easing),
+    opacity var(--numen-motion-marker) ease;
+}
+
+.home-screen-foot-enter-from,
+.home-screen-foot-leave-to {
+  opacity: 0;
+  transform: translateY(5.625rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-screen-foot-enter-active,
+  .home-screen-foot-leave-active {
+    transition: none;
+  }
 }

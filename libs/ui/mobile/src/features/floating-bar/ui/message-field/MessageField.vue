@@ -30,8 +30,8 @@ import ClearButton from './ClearButton.vue'
 import ClearedText from './ClearedText.vue'
 import DictateMoreButton from './DictateMoreButton.vue'
 import DictationWaves from './DictationWaves.vue'
-import FieldBack from './FieldBack.vue'
 import FieldCard from './FieldCard.vue'
+import FieldLead from './FieldLead.vue'
 import type { DictationStatus, MessageFieldWords } from './MessageField.types'
 import MessageText from './MessageText.vue'
 
@@ -157,16 +157,15 @@ function isOnGrip({ target }: PointerEvent): boolean {
       }"
       @pointerdown="onDragStart"
     >
-      <div v-if="$slots.lead" class="message-field__lead"><slot name="lead" /></div>
-      <Transition v-else name="message-field-waves">
-        <FieldBack
-          v-if="hasBack && state.isOpen"
-          class="message-field__lead"
-          :label="words.closeLabel"
-          :disabled="!canClose"
-          @click="onClose"
-        />
-      </Transition>
+      <FieldLead
+        :is-led="Boolean($slots.lead)"
+        :has-back="hasBack && state.isOpen"
+        :label="words.closeLabel"
+        :is-disabled="!canClose"
+        @close="onClose"
+      >
+        <slot name="lead" />
+      </FieldLead>
       <span v-if="isWide && !isPinned" class="message-field__grip" />
       <ClearedText v-if="cleared" :cleared="cleared" @shrunk="dropText" />
       <MessageText
@@ -261,14 +260,6 @@ function isOnGrip({ target }: PointerEvent): boolean {
   position: relative;
   min-block-size: var(--numen-float-size);
   pointer-events: none;
-}
-
-/* The text runs on under the buttons of the row. */
-.message-field__lead {
-  z-index: 1;
-  position: absolute;
-  inset-inline-start: 0.125rem;
-  inset-block-end: 0.375rem;
 }
 
 .message-field__box--led .message-field__waves,
