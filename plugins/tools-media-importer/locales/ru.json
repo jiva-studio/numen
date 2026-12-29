@@ -51,5 +51,7 @@
   "setting.downloadCaptionsAutomatically.description": "Скачивать субтитры или статью для заметок-ссылок, у которых их нет",
   "setting.copyMaxSizeMb": "Предельный размер скачиваемого файла",
   "setting.copyMaxSizeMb.description": "Наибольший размер скачиваемого видео в МБ; 0 — без ограничения",
-  "group.tools": "Инструменты"
+  "group.tools": "Инструменты",
+  "data.players": "Видеоплееры",
+  "data.players.description": "Страницы, на которых открываются видео из ваших ссылок"
 }
