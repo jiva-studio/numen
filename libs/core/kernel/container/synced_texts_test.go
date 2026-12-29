@@ -113,8 +113,11 @@ func openSyncedDevice(t *testing.T, model shoreModel, files map[string]string) *
 	d.plan, d.parts = container.OpenIndexedVault(cfg, db)
 	d.source = sourcefake.Wrap(model).UseNearest(search.NewFindNearest(db.Chunks().Search()).Execute)
 	d.source.Queries = embedQueries
+	described := model.Describe()
+	if err := db.Chunks().VectorIndex().FitVectors(t.Context(), described.Width, described.Recipe(), described.String()); err != nil {
+		t.Fatal(err)
+	}
 	d.vectors = vaultwiring.NewVectorFiles(d.parts, db, vaultList{d.vault}, func() (vector.Recipe, bool) {
-		described := model.Describe()
 		return vector.Recipe{Key: described.Recipe(), Name: described.String(), Width: described.Width}, true
 	}, vaultwiring.VectorReports{Changed: func(domain.VaultID) {}, Imported: func(domain.VaultID) {}})
 	return d
@@ -123,7 +126,8 @@ func openSyncedDevice(t *testing.T, model shoreModel, files map[string]string) *
 func openReadingComputer(t *testing.T) *syncedDevice {
 	t.Helper()
 	computer := openSyncedDevice(t, shoreModel{t: t}, getSharedFiles())
-	texts := textversiontest.NewVersionsOfAnyPlugin(textstore.NewStores(computer.db.DB, computer.vault).GetParts())
+	stores := textstore.NewStores(computer.db.DB, computer.vault)
+	texts := textversiontest.NewVersionsOfAnyPlugin(stores.Versions, stores.Files, stores.Readers, stores.Clock)
 	texts.PutText(t, computer.vault, tidesPath, bookReader, "book", tidesWords)
 	texts.PutText(t, computer.vault, heronPath, bookReader, "speech", heronWords)
 	computer.index(t)

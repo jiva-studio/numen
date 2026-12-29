@@ -152,7 +152,7 @@ func TestAScanKeepsTheTextVersionsOfALinkNoteMovedWhileTheAppWasOff(t *testing.T
 	runScan(t, scanner(vaultreader.Readers{}, db), v)
 	texts := textstore.NewStores(db.DB, v)
 	url := domain.TextSourceProperty{Key: "url", Value: "https://example.org/talks/entropy"}
-	transcript := textversiontest.NewVersionsOfAnyPlugin(texts.GetParts()).PutPropertyText(
+	transcript := textversiontest.NewVersionsOfAnyPlugin(texts.Versions, texts.Files, texts.Readers, texts.Clock).PutPropertyText(
 		t, v, "Links/Talk.md", url, "md.example.importer", "transcript", "Heat flows downhill.",
 	)
 

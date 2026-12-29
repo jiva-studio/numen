@@ -41,11 +41,11 @@ func newTexts(deps TextVersionDeps, db *Index, decoded *derivedfile.DecodedTexts
 	return textversion.NewTexts(db.Versions, derivedfile.TextStores{Options: deps.Options, Decoded: decoded}, readers, deps.Clock)
 }
 
-func (t *TextVersions) getReport() textversion.VaultReport {
-	if t == nil {
+func getVersionsReport(versions *TextVersions) textversion.VaultReport {
+	if versions == nil {
 		return getTextReport(nil)
 	}
-	return t.Changes.ReportTextFiles
+	return versions.Changes.ReportTextFiles
 }
 
 func getTextReport(report textversion.VaultReport) textversion.VaultReport {

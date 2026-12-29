@@ -16,14 +16,15 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textfake"
 )
 
-// Stores is the stores of the text versions of a vault.
+// Stores is what the use cases of the text versions of a vault are built over.
 type Stores struct {
 	Vault    domain.Vault
 	Index    *index.DB
 	Versions version.IndexVersions
 	Files    derivedfile.TextStores
 	Folders  derivedfile.PluginStores
-	clock    *textfake.SteppingClock
+	Readers  vaultreader.Readers
+	Clock    *textfake.SteppingClock
 }
 
 // Open opens the stores of a vault with no file in a folder of the test's own.
@@ -36,14 +37,8 @@ func Open(tb testing.TB, id domain.VaultID) *Stores {
 // NewStores returns the stores of a vault that the index holds.
 func NewStores(db *index.DB, v domain.Vault) *Stores {
 	return &Stores{
-		Vault: v, Index: db, Versions: version.NewIndexVersions(db.Vaults().TextVersions()), clock: textfake.NewSteppingClock(),
+		Vault: v, Index: db, Versions: version.NewIndexVersions(db.Vaults().TextVersions()), Clock: textfake.NewSteppingClock(),
 	}
-}
-
-// GetParts returns what the use cases of the text versions are built over: the records, the files of the texts, the files
-// of the vault on the disk and a clock.
-func (s *Stores) GetParts() (version.IndexVersions, derivedfile.TextStores, vaultreader.Readers, *textfake.SteppingClock) {
-	return s.Versions, s.Files, vaultreader.Readers{}, s.clock
 }
 
 // ListRecords lists the records filed at the path or under it, and with the path "" every one of the vault.

@@ -41,12 +41,12 @@ func newVersionScene(t *testing.T, notes map[string]string) *versionScene {
 
 func newOrphans(texts *textstore.Stores) textversion.TrashVersions {
 	writers := vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}
-	return textversion.NewTrashVersions(textversiontest.NewVersionsOfAnyPlugin(texts.GetParts()).Texts, writers, func(domain.VaultID) {})
+	return textversion.NewTrashVersions(textversiontest.NewVersionsOfAnyPlugin(texts.Versions, texts.Files, texts.Readers, texts.Clock).Texts, writers, func(domain.VaultID) {})
 }
 
 func (s *versionScene) putVersion(t *testing.T, path, pluginID, key string) domain.TextVersion {
 	t.Helper()
-	return textversiontest.NewVersionsOfAnyPlugin(s.texts.GetParts()).PutText(t, s.v, path, pluginID, key, "The heat death of the universe, "+key+".")
+	return textversiontest.NewVersionsOfAnyPlugin(s.texts.Versions, s.texts.Files, s.texts.Readers, s.texts.Clock).PutText(t, s.v, path, pluginID, key, "The heat death of the universe, "+key+".")
 }
 
 func (s *versionScene) getVersions(t *testing.T, path string) []domain.TextVersion {

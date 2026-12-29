@@ -10,7 +10,8 @@ import (
 
 func (c changeFixture) saveVersion(t *testing.T, path, key string) {
 	t.Helper()
-	versions := textversiontest.NewVersionsOfAnyPlugin(textstore.NewStores(c.db, c.vault).GetParts())
+	stores := textstore.NewStores(c.db, c.vault)
+	versions := textversiontest.NewVersionsOfAnyPlugin(stores.Versions, stores.Files, stores.Readers, stores.Clock)
 	versions.PutText(t, c.vault, path, "org.example.transcriber", key, "Heat flows downhill.")
 }
 

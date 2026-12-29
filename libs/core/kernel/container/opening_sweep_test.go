@@ -28,7 +28,7 @@ func TestOpeningAVaultKeepsTheTextsOfFilesItDoesNotMeet(t *testing.T) {
 	testsupport.CloseAfter(t, db)
 	v := vaulttest.NewVault(t, map[string]string{"Links/Talk.md": "# Talk on heat\n", "Links/Lecture.md": "# Lecture on heat\n"})
 	texts := textstore.NewStores(db.DB, v)
-	versions := textversiontest.NewVersionsOfAnyPlugin(texts.GetParts())
+	versions := textversiontest.NewVersionsOfAnyPlugin(texts.Versions, texts.Files, texts.Readers, texts.Clock)
 	talk := versions.PutText(t, v, "Links/Talk.md", "md.example.importer", "talk", "Warm air rises.")
 	lecture := versions.PutText(t, v, "Links/Lecture.md", "md.example.importer", "lecture", "Heat flows downhill.")
 	if err := os.Remove(filepath.Join(v.Path, "Links", "Talk.md")); err != nil {

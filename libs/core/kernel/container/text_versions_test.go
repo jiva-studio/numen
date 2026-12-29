@@ -2,6 +2,7 @@ package container
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/searchwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
@@ -28,7 +30,8 @@ const (
 
 func putTranscript(t *testing.T, db *Index, v domain.Vault, words string) domain.TextVersion {
 	t.Helper()
-	return textversiontest.NewVersionsOfAnyPlugin(textstore.NewStores(db.DB, v).GetParts()).PutText(t, v, talkPath, transcriber, "talk", words)
+	stores := textstore.NewStores(db.DB, v)
+	return textversiontest.NewVersionsOfAnyPlugin(stores.Versions, stores.Files, stores.Readers, stores.Clock).PutText(t, v, talkPath, transcriber, "talk", words)
 }
 
 func readIntoIndex(t *testing.T, s vaultwiring.IndexPlan, db *Index, v domain.Vault) {
@@ -146,7 +149,7 @@ func TestRenamingAFileKeepsItsTextVersions(t *testing.T) {
 	if len(listing.Versions) != 1 || listing.Live != version.GetID() || listing.Versions[0].Path != renamed {
 		t.Fatalf("after the rename the talk has %+v, want its transcript live at the new path", listing)
 	}
-	if old, err := versions.Texts.ListFileVersions(t.Context(), v, talkPath); err != nil || len(old.Versions) != 0 {
+	if old, err := versions.Texts.ListFileVersions(t.Context(), v, talkPath); !errors.Is(err, text.ErrNoText) || len(old.Versions) != 0 {
 		t.Fatalf("the old path still has %+v (%v)", old, err)
 	}
 }
@@ -237,7 +240,7 @@ func TestDeletingPluginDataRemovesItsFolderAndVersions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	subtitles := textversiontest.NewVersionsOfAnyPlugin(stores.GetParts()).PutText(t, v, talkPath, other, "notes", "A kingfisher dives.\n")
+	subtitles := textversiontest.NewVersionsOfAnyPlugin(stores.Versions, stores.Files, stores.Readers, stores.Clock).PutText(t, v, talkPath, other, "notes", "A kingfisher dives.\n")
 	extract, err := vaultwiring.IndexTexts(s, db, v, nil)
 	if err != nil {
 		t.Fatal(err)

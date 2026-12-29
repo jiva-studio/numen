@@ -17,9 +17,12 @@ import (
 // readInterval is how often the files of the texts are listed when nothing told that one came.
 const readInterval = 5 * time.Minute
 
-// FilesReader reads the files of the texts of one vault, and returns in skipped the ones it cannot read.
+// SkippedFiles is why each file of a text that cannot be read was skipped.
+type SkippedFiles []error
+
+// FilesReader reads the files of the texts of one vault.
 type FilesReader interface {
-	Execute(ctx context.Context, v domain.Vault) (skipped []error, err error)
+	Execute(ctx context.Context, v domain.Vault) (SkippedFiles, error)
 }
 
 // KeepFiles keeps the records of the text versions of every vault of the list up to date with the files of their

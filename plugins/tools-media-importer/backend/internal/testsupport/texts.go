@@ -65,7 +65,7 @@ func (x *Texts) ReadText(ctx context.Context, path string, id domain.TextVersion
 	if err := x.check(ctx, "ReadText", path); err != nil {
 		return host.TextPage{}, err
 	}
-	for _, put := range x.ListPuts() {
+	for _, put := range slices.Backward(x.ListPuts()) {
 		if put.Path == path && x.newVersion(put).GetID() == id {
 			return host.TextPage{Segments: put.Segments, NextCursor: ""}, nil
 		}

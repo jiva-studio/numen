@@ -139,7 +139,7 @@ func CreateRefresh(c Parts, db *Index, notes noteport.NoteRepository) indexing.R
 }
 
 func newOrphanVersions(c Parts, db *Index) textversion.TrashVersions {
-	return textversion.NewTrashVersions(newTexts(TextVersionDeps{Options: c.Options, Clock: c.Clock, AbsentFiles: c.AbsentFiles}, db, nil), c.Writers, c.TextVersions.getReport())
+	return textversion.NewTrashVersions(newTexts(TextVersionDeps{Options: c.Options, Clock: c.Clock, AbsentFiles: c.AbsentFiles}, db, nil), c.Writers, getVersionsReport(c.TextVersions))
 }
 
 func GetTextReaders(readers textport.Readers, versions *TextVersions) textport.Readers {

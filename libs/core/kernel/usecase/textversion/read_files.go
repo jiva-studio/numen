@@ -35,7 +35,7 @@ func NewReadFiles(texts *Texts, changes *Changes) *ReadFiles {
 // Execute records the files that are new or changed and drops the records of those that are gone. The files of the
 // vault whose texts changed are read again by the index. It returns in skipped the files that are damaged or of a
 // newer version; the others are recorded.
-func (u *ReadFiles) Execute(ctx context.Context, v domain.Vault) (skipped []error, err error) {
+func (u *ReadFiles) Execute(ctx context.Context, v domain.Vault) (skipped SkippedFiles, err error) {
 	// The records come first: a text written between the two lists has a file and no record here, never the reverse.
 	reader, err := u.texts.records.stores.OpenVersionReader(v)
 	if err != nil {
@@ -127,7 +127,7 @@ func (u *ReadFiles) reportPaths(ctx context.Context, v domain.Vault, paths []str
 	return nil
 }
 
-func (u *ReadFiles) skip(vaultID domain.VaultID, file domain.FileStat, reason error) []error {
+func (u *ReadFiles) skip(vaultID domain.VaultID, file domain.FileStat, reason error) SkippedFiles {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	key := skippedFile{vault: vaultID, name: file.Path}
@@ -135,5 +135,5 @@ func (u *ReadFiles) skip(vaultID domain.VaultID, file domain.FileStat, reason er
 		return nil
 	}
 	u.skipped[key] = file.ModTime
-	return []error{reason}
+	return SkippedFiles{reason}
 }
