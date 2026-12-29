@@ -45,10 +45,17 @@ func (a *Archive) notify() {
 	a.changed = make(chan struct{})
 }
 
-func (a *Archive) save(ctx context.Context, catalog conversation.Catalog, position int, turn conversation.Turn) error {
-	turn.Summary.Revision = catalog.Revision + 1
+func (a *Archive) save(ctx context.Context, catalog conversation.Catalog, turn conversation.Turn) error {
 	defer a.notify()
-	return a.records.SaveTurn(ctx, catalog, position, turn)
+	return a.records.SaveTurn(ctx, catalog, turn)
+}
+
+// checkFiles makes the next read of the catalog compare it with the files of the vault.
+func (a *Archive) checkFiles() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.records.RequestMerge()
+	a.notify()
 }
 
 // Watch returns the latest catalog revision when it differs from the caller's revision.
@@ -96,14 +103,8 @@ func (a *Archive) Rename(ctx context.Context, id, title string) error {
 	if chat.Summary.Title == title {
 		return nil
 	}
-	pos := len(chat.Turns) - 1
-	turn, err := a.records.ReadTurn(ctx, id, pos)
-	if err != nil {
-		return err
-	}
-	turn.Summary.Title = title
-	turn.Summary.LastModifiedAt = a.clock.Now().UTC()
-	return a.save(ctx, catalog, pos, turn)
+	defer a.notify()
+	return a.records.SaveName(ctx, catalog, id, conversation.Name{Title: title, GivenAt: a.clock.Now().UTC()})
 }
 
 func (a *Archive) Delete(ctx context.Context, id string) error {
@@ -116,7 +117,7 @@ func (a *Archive) Delete(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if catalog.Deleted[id] {
+	if catalog.IsDeleted(id) {
 		delete(a.active, id)
 		return nil
 	}
@@ -127,9 +128,7 @@ func (a *Archive) Delete(ctx context.Context, id string) error {
 }
 
 func deleteChat(ctx context.Context, a *Archive, catalog *conversation.Catalog, id string) error {
-	delete(catalog.Chats, id)
-	catalog.Deleted[id] = true
-	catalog.Revision++
+	catalog.RemoveChat(id)
 	defer a.notify()
 	if err := a.records.DeleteChat(ctx, *catalog, id); err != nil {
 		return err

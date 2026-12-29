@@ -128,6 +128,11 @@ func (v *Vaults) CheckIndex(ctx context.Context, id string) {
 	q.changed = make(chan struct{})
 }
 
+// CheckFiles merges the chats another device changed in the files of this vault.
+func (v *Vaults) CheckFiles(ctx context.Context, id string) {
+	v.GetArchive(ctx, id).checkFiles()
+}
+
 func (v *Vaults) isClosed() bool {
 	select {
 	case <-v.done:

@@ -79,14 +79,16 @@ func (a *App) Mount(s *server.Server) error {
 	return methods.Err()
 }
 
-// HandleEvent asks the publication worker to check the indexed collection.
+// HandleEvent asks the publication worker to check the indexed collection, and the archive to check its files.
 func (a *App) HandleEvent(ctx context.Context, event string) error {
-	id, ok := host.ReadIndexChangedEvent(event)
-	if !ok {
+	if a.vaults == nil {
 		return nil
 	}
-	if a.vaults != nil {
+	if id, ok := host.ReadIndexChangedEvent(event); ok {
 		a.vaults.CheckIndex(ctx, string(id))
+	}
+	if id, ok := host.ReadFilesChangedEvent(event); ok {
+		a.vaults.CheckFiles(ctx, string(id))
 	}
 	return nil
 }

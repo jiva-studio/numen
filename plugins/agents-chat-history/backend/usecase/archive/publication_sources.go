@@ -3,12 +3,13 @@ package archive
 import (
 	"context"
 	"crypto/sha256"
+	"slices"
 
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
-func readChanges(ctx context.Context, records ports.Records, chat conversation.Chat, job *publication, state *publicationState) error {
+func readChanges(ctx context.Context, records ports.RecordReader, chat conversation.Chat, job *publication, state *publicationState) error {
 	summary := chat.Summary
 	if summary.Title != state.title {
 		job.Sources = append(job.Sources, ports.Source{
@@ -30,16 +31,18 @@ func readChanges(ctx context.Context, records ports.Records, chat conversation.C
 	return nil
 }
 
-func readPublicationTurn(ctx context.Context, records ports.Records, chat conversation.Chat, job *publication, state *publicationState) error {
+func readPublicationTurn(ctx context.Context, records ports.RecordReader, chat conversation.Chat, job *publication, state *publicationState) error {
 	pos := state.nextTurn
-	turn, err := records.ReadTurn(ctx, job.ChatID, pos)
+	ref := chat.Turns[pos]
+	turn, err := records.ReadTurn(ctx, job.ChatID, ref.RunID)
 	if err != nil {
 		return err
 	}
-	if turn.Reference != chat.Turns[pos] {
+	if turn.Reference != ref {
 		return conversation.ErrCorrupt
 	}
 	if !state.hasQuestion {
+		state.turns = append(slices.Clip(state.turns), ref)
 		job.addMessage(getQuestion(turn), 2*pos)
 	}
 	state.hasQuestion = turn.Status == conversation.Pending

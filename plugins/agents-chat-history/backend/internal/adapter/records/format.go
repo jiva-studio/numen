@@ -1,7 +1,6 @@
 package records
 
 import (
-	"encoding/json"
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
@@ -22,15 +21,9 @@ type storedReference struct {
 	AnswerID   string `json:"answerId"`
 }
 
-type operation struct {
-	ChatID    string           `json:"chatId"`
-	Position  int              `json:"position"`
-	Reference *storedReference `json:"reference,omitempty"`
-}
-
 type storedCatalog struct {
 	IsClearing bool                  `json:"isClearing,omitempty"`
-	Operation  *operation            `json:"operation,omitempty"`
+	Deleting   string                `json:"deleting,omitempty"`
 	Revision   uint64                `json:"revision"`
 	Chats      map[string]storedChat `json:"chats"`
 	Deleted    map[string]bool       `json:"deleted"`
@@ -41,14 +34,20 @@ type storedChat struct {
 	Turns   []storedReference `json:"turns"`
 }
 
+type storedName struct {
+	Title   string    `json:"title"`
+	GivenAt time.Time `json:"givenAt"`
+}
+
 type storedTurn struct {
-	Summary      json.RawMessage `json:"summary"`
-	Reference    json.RawMessage `json:"reference"`
+	ChatID       string          `json:"chatId"`
+	Reference    storedReference `json:"reference"`
 	ParentID     string          `json:"parentId"`
 	Question     string          `json:"question"`
 	WrittenAt    time.Time       `json:"writtenAt"`
 	Answer       string          `json:"answer"`
 	AnsweredAt   time.Time       `json:"answeredAt"`
+	ModifiedAt   time.Time       `json:"modifiedAt"`
 	Agent        string          `json:"agent"`
 	Model        string          `json:"model"`
 	Status       string          `json:"status"`
@@ -57,53 +56,42 @@ type storedTurn struct {
 	FinishDigest string          `json:"finishDigest"`
 }
 
-func encodeTurn(turn conversation.Turn) (storedTurn, error) {
-	summary, err := json.Marshal(storedSummary(turn.Summary))
-	if err != nil {
-		return storedTurn{}, err
-	}
-	reference, err := json.Marshal(storedReference(turn.Reference))
-	if err != nil {
-		return storedTurn{}, err
-	}
+func encodeTurn(turn conversation.Turn) storedTurn {
 	return storedTurn{
-		Summary:      summary,
-		Reference:    reference,
+		ChatID:       turn.ChatID,
+		Reference:    storedReference(turn.Reference),
 		ParentID:     turn.ParentID,
 		Question:     turn.Question,
 		WrittenAt:    turn.WrittenAt,
 		Answer:       turn.Answer,
 		AnsweredAt:   turn.AnsweredAt,
+		ModifiedAt:   turn.ModifiedAt,
 		Agent:        turn.Agent,
 		Model:        turn.Model,
 		Status:       turn.Status,
 		Failure:      turn.Failure,
 		Sequence:     turn.Sequence,
 		FinishDigest: turn.FinishDigest,
-	}, nil
+	}
 }
 
-func (turn storedTurn) decode() (conversation.Turn, error) {
-	var summary storedSummary
-	var reference storedReference
-	if json.Unmarshal(turn.Summary, &summary) != nil || json.Unmarshal(turn.Reference, &reference) != nil {
-		return conversation.Turn{}, conversation.ErrCorrupt
-	}
+func (turn storedTurn) decode() conversation.Turn {
 	return conversation.Turn{
-		Summary:      conversation.Summary(summary),
-		Reference:    conversation.Reference(reference),
+		ChatID:       turn.ChatID,
+		Reference:    conversation.Reference(turn.Reference),
 		ParentID:     turn.ParentID,
 		Question:     turn.Question,
 		WrittenAt:    turn.WrittenAt,
 		Answer:       turn.Answer,
 		AnsweredAt:   turn.AnsweredAt,
+		ModifiedAt:   turn.ModifiedAt,
 		Agent:        turn.Agent,
 		Model:        turn.Model,
 		Status:       turn.Status,
 		Failure:      turn.Failure,
 		Sequence:     turn.Sequence,
 		FinishDigest: turn.FinishDigest,
-	}, nil
+	}
 }
 
 func encodeCatalog(catalog conversation.Catalog) storedCatalog {
@@ -115,7 +103,7 @@ func encodeCatalog(catalog conversation.Catalog) storedCatalog {
 		}
 		chats[id] = storedChat{Summary: storedSummary(chat.Summary), Turns: refs}
 	}
-	return storedCatalog{IsClearing: false, Operation: nil, Revision: catalog.Revision, Chats: chats, Deleted: catalog.Deleted}
+	return storedCatalog{IsClearing: false, Deleting: "", Revision: catalog.Revision, Chats: chats, Deleted: catalog.Deleted}
 }
 
 func (catalog storedCatalog) decode() conversation.Catalog {

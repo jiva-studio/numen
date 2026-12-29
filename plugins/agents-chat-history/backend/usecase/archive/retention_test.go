@@ -168,7 +168,7 @@ func TestFailedExpiryCannotReturnOldMessagesAndRecoversAfterRestart(t *testing.T
 	finishQuestion(t, a, chatID)
 	clock.Advance(24 * time.Hour)
 	policy := getDayPolicy(t)
-	failed := archive.NewWithRetention("writing", records.New(&failingCatalog{Folder: store, writes: 0}), clock, policy)
+	failed := archive.NewWithRetention("writing", records.New(&failingCatalog{Folder: store, left: 2}), clock, policy)
 	if page, err := failed.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); err == nil || len(page.Messages) != 0 {
 		t.Fatalf("interrupted expiry: %+v, %v", page, err)
 	}

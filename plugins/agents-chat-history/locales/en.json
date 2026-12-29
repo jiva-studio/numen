@@ -23,5 +23,7 @@
   "setting.searchEnabled": "Index chats",
   "setting.searchEnabled.description": "Make chat history searchable",
   "setting.toolsEnabled": "List chats",
-  "setting.toolsEnabled.description": "Let agents list saved chats"
+  "setting.toolsEnabled.description": "Let agents list saved chats",
+  "data.chats": "Chats",
+  "data.chats.description": "Your conversations with agents"
 }

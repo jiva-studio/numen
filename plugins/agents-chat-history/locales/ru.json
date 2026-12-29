@@ -23,5 +23,7 @@
   "setting.searchEnabled": "Индексировать чаты",
   "setting.searchEnabled.description": "Добавляет историю чатов в поиск",
   "setting.toolsEnabled": "Показывать чаты агентам",
-  "setting.toolsEnabled.description": "Агенты могут получать список сохранённых чатов"
+  "setting.toolsEnabled.description": "Агенты могут получать список сохранённых чатов",
+  "data.chats": "Чаты",
+  "data.chats.description": "Ваши разговоры с агентами"
 }

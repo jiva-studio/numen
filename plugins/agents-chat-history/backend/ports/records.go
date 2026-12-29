@@ -20,15 +20,29 @@ type VaultList interface {
 	GetVaultList(context.Context) ([]host.VaultEntry, error)
 }
 
-// Records holds the turns and the catalog of a single vault.
-// Turn positions are zero-based.
+// Records holds the chats of a single vault.
 type Records interface {
+	RecordReader
+	RecordWriter
+}
+
+// RecordReader reads the chats of a vault.
+type RecordReader interface {
 	ReadCatalog(context.Context) (conversation.Catalog, error)
-	ReadTurn(context.Context, string, int) (conversation.Turn, error)
-	SaveTurn(context.Context, conversation.Catalog, int, conversation.Turn) error
-	DeleteChat(context.Context, conversation.Catalog, string) error
-	// ReportSkipped names a chat that expiry leaves in place because its record cannot be read.
+	// ReadTurn returns the turn of the chat and the run.
+	ReadTurn(ctx context.Context, chatID, runID string) (conversation.Turn, error)
+	// RequestMerge makes the next ReadCatalog compare the catalog with the files of the vault.
+	RequestMerge()
+	// ReportSkipped names a chat with a record that cannot be read.
 	ReportSkipped(chatID string, err error)
+}
+
+// RecordWriter changes the chats of the catalog it is given.
+type RecordWriter interface {
+	SaveTurn(context.Context, conversation.Catalog, conversation.Turn) error
+	SaveName(ctx context.Context, catalog conversation.Catalog, chatID string, name conversation.Name) error
+	// DeleteChat removes the files of a chat that the catalog lists as deleted.
+	DeleteChat(context.Context, conversation.Catalog, string) error
 }
 
 // StoreCleanup fences writes until the owner completes vault-wide deletion.

@@ -36,13 +36,14 @@ func (r Reference) HasMessage(id string) bool {
 	return r.QuestionID == id || r.AnswerID == id
 }
 
-// Chat holds the metadata and the positions of the turns.
+// Chat holds the metadata and the turns in the order they were asked.
 type Chat struct {
 	Summary Summary
 	Turns   []Reference
 }
 
-// Catalog is the current revision of one vault.
+// Catalog is the current revision of one vault. Deleted has the chats that were removed, also one that returned with
+// the files of another device: it lost turns that were published.
 type Catalog struct {
 	Revision uint64
 	Chats    map[string]Chat
@@ -51,13 +52,14 @@ type Catalog struct {
 
 // Turn is the durable record of a question and the answer reserved for it.
 type Turn struct {
-	Summary      Summary
+	ChatID       string
 	Reference    Reference
 	ParentID     string
 	Question     string
 	WrittenAt    time.Time
 	Answer       string
 	AnsweredAt   time.Time
+	ModifiedAt   time.Time
 	Agent        string
 	Model        string
 	Status       string

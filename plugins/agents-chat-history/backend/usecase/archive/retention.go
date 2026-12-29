@@ -88,19 +88,13 @@ func getExpiredChatIDs(ctx context.Context, a *Archive, catalog conversation.Cat
 	return expired, nil
 }
 
-func checkRecord(ctx context.Context, records ports.Records, id string, chat conversation.Chat) error {
-	turn, err := records.ReadTurn(ctx, id, len(chat.Turns)-1)
-	if err != nil {
-		return err
-	}
-	if turn.Summary.Revision != chat.Summary.Revision {
-		return conversation.ErrConflict
-	}
-	return nil
+func checkRecord(ctx context.Context, records ports.RecordReader, id string, chat conversation.Chat) error {
+	_, err := records.ReadTurn(ctx, id, chat.Turns[len(chat.Turns)-1].RunID)
+	return err
 }
 
 func isUnreadable(err error) bool {
-	return errors.Is(err, host.ErrNotExist) || errors.Is(err, conversation.ErrCorrupt) || errors.Is(err, conversation.ErrConflict)
+	return errors.Is(err, host.ErrNotExist) || errors.Is(err, conversation.ErrCorrupt)
 }
 
 func deleteExpired(ctx context.Context, a *Archive, catalog *conversation.Catalog, ids []string) error {
