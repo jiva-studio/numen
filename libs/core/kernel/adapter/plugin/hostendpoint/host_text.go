@@ -15,6 +15,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/textwire"
 )
 
 // textEndpoint answers HostTextService for the plugins that call the host.
@@ -92,7 +93,7 @@ func (e *textEndpoint) PutTextVersion(
 	version, err := call.texts.PutVersion(ctx, call.vault, call.pluginID, plugin.TextPut{
 		Path: m.GetPath(), Key: m.GetKey(), Source: domain.TextVersionID(m.GetSourceVersionId()),
 		Kind: domain.TextKind(m.GetKind()), InputHash: m.GetInputHash(), IsPartial: m.GetIsPartial(),
-		KeptSegmentCount: int(m.GetKeptSegmentCount()), Segments: readSegments(m.GetSegments()),
+		KeptSegmentCount: int(m.GetKeptSegmentCount()), Segments: textwire.ReadSegments(m.GetSegments()),
 		SourceProperty: domain.TextSourceProperty{Key: m.GetSourceProperty().GetKey(), Value: m.GetSourceProperty().GetValue()},
 	})
 	code, err := answerText(ctx, err)
@@ -101,7 +102,7 @@ func (e *textEndpoint) PutTextVersion(
 	}
 	res := &v1.PutTextVersionResponse{Error: code}
 	if code == v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
-		res.Version = writeVersion(version)
+		res.Version = textwire.WriteVersion(version)
 	}
 	return connect.NewResponse(res), nil
 }
@@ -123,7 +124,7 @@ func (e *textEndpoint) ListTextVersions(
 	}
 	res := &v1.ListTextVersionsResponse{Error: code, LiveVersionId: string(listing.Live)}
 	for _, one := range listing.Versions {
-		res.Versions = append(res.Versions, writeVersion(one))
+		res.Versions = append(res.Versions, textwire.WriteVersion(one))
 	}
 	return connect.NewResponse(res), nil
 }
@@ -147,7 +148,7 @@ func (e *textEndpoint) ReadText(
 		return nil, err
 	}
 	return connect.NewResponse(&v1.ReadTextResponse{
-		Error: code, Segments: writeSegments(page.Segments), NextPageToken: page.NextCursor,
+		Error: code, Segments: textwire.WriteSegments(page.Segments), NextPageToken: page.NextCursor,
 	}), nil
 }
 
@@ -163,6 +164,6 @@ func serveTextRange(ctx context.Context, call textCall, req *v1.ReadTextRequest)
 		return nil, err
 	}
 	return connect.NewResponse(&v1.ReadTextResponse{
-		Error: code, Segments: writeSegments(read.Segments), Start: int64(read.Start), Size: int64(read.Size),
+		Error: code, Segments: textwire.WriteSegments(read.Segments), Start: int64(read.Start), Size: int64(read.Size),
 	}), nil
 }

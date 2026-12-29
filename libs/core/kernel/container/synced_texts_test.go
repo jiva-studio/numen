@@ -29,6 +29,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textstore"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion/textversiontest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -122,9 +123,9 @@ func openSyncedDevice(t *testing.T, model shoreModel, files map[string]string) *
 func openReadingComputer(t *testing.T) *syncedDevice {
 	t.Helper()
 	computer := openSyncedDevice(t, shoreModel{t: t}, getSharedFiles())
-	texts := textstore.NewStores(computer.db.DB, computer.vault)
-	texts.PutText(t, tidesPath, bookReader, "book", tidesWords)
-	texts.PutText(t, heronPath, bookReader, "speech", heronWords)
+	texts := textversiontest.NewVersionsOfAnyPlugin(textstore.NewStores(computer.db.DB, computer.vault).GetParts())
+	texts.PutText(t, computer.vault, tidesPath, bookReader, "book", tidesWords)
+	texts.PutText(t, computer.vault, heronPath, bookReader, "speech", heronWords)
 	computer.index(t)
 	if err := computer.vectors.Keep.WriteLeaving(t.Context()); err != nil {
 		t.Fatal(err)
@@ -177,7 +178,7 @@ func (d *syncedDevice) copyDeclaredFiles(t *testing.T, from *syncedDevice) {
 	t.Helper()
 	for _, entry := range settingsadapter.GetVaultData(settingsadapter.NewAppDeclaration()) {
 		mask := filepath.Join(".numen", filepath.FromSlash(entry.Files))
-		held, sent := listMasked(t, d.vault, mask), listMasked(t, from.vault, mask)
+		held, sent := listMatchingFiles(t, d.vault, mask), listMatchingFiles(t, from.vault, mask)
 		for _, name := range held {
 			if !slices.Contains(sent, name) {
 				if err := os.Remove(filepath.Join(d.vault.Path, name)); err != nil {
@@ -209,7 +210,7 @@ func (d *syncedDevice) receive(t *testing.T, from *syncedDevice) {
 	d.vectors.Keep.ReadArrived(t.Context(), report)
 }
 
-func listMasked(t *testing.T, v domain.Vault, mask string) []string {
+func listMatchingFiles(t *testing.T, v domain.Vault, mask string) []string {
 	t.Helper()
 	names, err := fs.Glob(os.DirFS(v.Path), filepath.ToSlash(mask))
 	if err != nil {
@@ -228,7 +229,7 @@ func (d *syncedDevice) search(t *testing.T, query string) []domain.SearchResult 
 		t.Fatal(err)
 	}
 	for i := range found {
-		found[i].ChunkID = 0
+		found[i].ChunkID = ""
 	}
 	return found
 }
@@ -253,7 +254,7 @@ func (d *syncedDevice) requireFound(t *testing.T, query, path string) {
 
 func (d *syncedDevice) requireAllVectorsUsed(t *testing.T) {
 	t.Helper()
-	names := listMasked(t, d.vault, ".numen/"+vector.FilesFolder+"/*")
+	names := listMatchingFiles(t, d.vault, ".numen/"+vector.FilesFolder+"/*")
 	if len(names) == 0 {
 		t.Error("no file of vectors arrived")
 	}
@@ -520,7 +521,7 @@ func TestARenamedFileKeepsTheFileOfItsText(t *testing.T) {
 func statTexts(t *testing.T, d *syncedDevice) []string {
 	t.Helper()
 	var states []string
-	for _, name := range listMasked(t, d.vault, ".numen/texts/*") {
+	for _, name := range listMatchingFiles(t, d.vault, ".numen/texts/*") {
 		raw, err := os.ReadFile(filepath.Join(d.vault.Path, name))
 		if err != nil {
 			t.Fatal(err)

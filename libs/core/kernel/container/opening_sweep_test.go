@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textstore"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion/textversiontest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -27,8 +28,9 @@ func TestOpeningAVaultKeepsTheTextsOfFilesItDoesNotMeet(t *testing.T) {
 	testsupport.CloseAfter(t, db)
 	v := vaulttest.NewVault(t, map[string]string{"Links/Talk.md": "# Talk on heat\n", "Links/Lecture.md": "# Lecture on heat\n"})
 	texts := textstore.NewStores(db.DB, v)
-	talk := texts.PutText(t, "Links/Talk.md", "md.example.importer", "talk", "Warm air rises.")
-	lecture := texts.PutText(t, "Links/Lecture.md", "md.example.importer", "lecture", "Heat flows downhill.")
+	versions := textversiontest.NewVersionsOfAnyPlugin(texts.GetParts())
+	talk := versions.PutText(t, v, "Links/Talk.md", "md.example.importer", "talk", "Warm air rises.")
+	lecture := versions.PutText(t, v, "Links/Lecture.md", "md.example.importer", "lecture", "Heat flows downhill.")
 	if err := os.Remove(filepath.Join(v.Path, "Links", "Talk.md")); err != nil {
 		t.Fatal(err)
 	}

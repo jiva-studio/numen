@@ -15,6 +15,7 @@ import (
 
 	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/textwire"
 )
 
 // FileText provides the live text of a file and records user edits of it.
@@ -58,7 +59,7 @@ func (h *Handler) ReadLiveText(
 		return connect.NewResponse(&v1.ReadLiveTextResponse{}), nil
 	}
 	return connect.NewResponse(&v1.ReadLiveTextResponse{
-		Version: writeVersion(text.Version()), Segments: writeSegments(text.GetSegments()),
+		Version: textwire.WriteVersion(text.Version()), Segments: textwire.WriteSegments(text.GetSegments()),
 	}), nil
 }
 
@@ -73,11 +74,11 @@ func (h *Handler) CreateTextEdit(
 	}
 	version, err := h.text.CreateEdit(ctx, v, textdomain.Edit{
 		PluginID: r.Msg.GetPluginId(), Path: r.Msg.GetPath(), Source: domain.TextVersionID(r.Msg.GetSourceVersionId()),
-		Segments: readSegments(r.Msg.GetSegments()),
+		Segments: textwire.ReadSegments(r.Msg.GetSegments()),
 	})
 	switch {
 	case err == nil:
-		return connect.NewResponse(&v1.CreateTextEditResponse{Version: writeVersion(version)}), nil
+		return connect.NewResponse(&v1.CreateTextEditResponse{Version: textwire.WriteVersion(version)}), nil
 	case errors.Is(err, textdomain.ErrNoText):
 		return connect.NewResponse(&v1.CreateTextEditResponse{Error: v1.ErrorCode_ERROR_CODE_NOT_FOUND}), nil
 	case errors.Is(err, textdomain.ErrInvalidVersion):

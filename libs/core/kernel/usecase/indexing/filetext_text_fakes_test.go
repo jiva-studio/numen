@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -137,14 +138,27 @@ func (t libraryVaultTexts) GetVersionText(ctx context.Context, path string, id d
 	return domain.NewVersionText(live.version, live.parts), nil
 }
 
-// IsTextSource reports every file as a text source except those a test excluded with leaveOut.
+// IsTextSource reports every file as a text source except those a test excluded with leaveOut and the listed files
+// that were never read.
 func (t libraryVaultTexts) IsTextSource(_ context.Context, path string) (bool, error) {
 	t.texts.mu.Lock()
 	defer t.texts.mu.Unlock()
 	if file, ok := t.texts.shelves[t.vault.ID].Files[path]; ok && file.Kind == domain.KindNote {
 		return len(t.texts.extra[path]) > 0 && !t.texts.outside[path], nil
 	}
+	if file, ok := t.texts.shelves[t.vault.ID].Files[path]; ok && file.IsAbsent && len(t.texts.extra[path]) == 0 {
+		return t.texts.hasReadBook(path), nil
+	}
 	return !t.texts.outside[path], nil
+}
+
+func (s *libraryTexts) hasReadBook(path string) bool {
+	for key := range s.books {
+		if strings.HasPrefix(key, path+"|") {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *libraryTexts) leaveOut(path string) {

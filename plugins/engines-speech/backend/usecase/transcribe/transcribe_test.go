@@ -489,8 +489,10 @@ func TestAFailedRecordingIsTranscribedAgainOnlyWhenAPersonAsks(t *testing.T) {
 	}
 
 	s.transcribe(t)
-	if s.getText(s.getKey("ru")) != wholeText {
-		t.Error("the run a person asked for wrote no whole transcript")
+	// The recognizer counts from where the run went on.
+	want := "second 1, second 2, second 3, second 4, second 1, second 2, second 3, second 4, second 5, second 6"
+	if got := s.getText(s.getKey("ru")); got != want {
+		t.Errorf("the run a person asked for wrote %q, want %q", got, want)
 	}
 }
 

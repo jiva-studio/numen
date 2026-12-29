@@ -18,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textstore"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion/textversiontest"
 )
 
 const (
@@ -27,7 +28,7 @@ const (
 
 func putTranscript(t *testing.T, db *Index, v domain.Vault, words string) domain.TextVersion {
 	t.Helper()
-	return textstore.NewStores(db.DB, v).PutText(t, talkPath, transcriber, "talk", words)
+	return textversiontest.NewVersionsOfAnyPlugin(textstore.NewStores(db.DB, v).GetParts()).PutText(t, v, talkPath, transcriber, "talk", words)
 }
 
 func readIntoIndex(t *testing.T, s vaultwiring.IndexPlan, db *Index, v domain.Vault) {
@@ -236,7 +237,7 @@ func TestDeletingPluginDataRemovesItsFolderAndVersions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	subtitles := stores.PutText(t, talkPath, other, "notes", "A kingfisher dives.\n")
+	subtitles := textversiontest.NewVersionsOfAnyPlugin(stores.GetParts()).PutText(t, v, talkPath, other, "notes", "A kingfisher dives.\n")
 	extract, err := vaultwiring.IndexTexts(s, db, v, nil)
 	if err != nil {
 		t.Fatal(err)

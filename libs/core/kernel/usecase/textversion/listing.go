@@ -61,7 +61,7 @@ func (u live) readSourceProperties(
 // ListVersions returns the versions of a file and the live one, evaluated for
 // the file content identified by contentHash.
 func (u *Texts) ListVersions(ctx context.Context, v domain.Vault, path, contentHash string) (plugin.TextVersionList, error) {
-	versions, err := u.listContentVersions(ctx, v, path, contentHash)
+	versions, err := u.records.listContentVersions(ctx, v, path, contentHash)
 	if err != nil {
 		return plugin.TextVersionList{}, err
 	}
@@ -79,7 +79,7 @@ func (u *Texts) ListVersions(ctx context.Context, v domain.Vault, path, contentH
 // ListFileVersions lists the versions of a file of the vault and names the live one for the file's
 // current content.
 func (u *Texts) ListFileVersions(ctx context.Context, v domain.Vault, path string) (plugin.TextVersionList, error) {
-	contentHash, err := u.findVersionedHash(ctx, v, path)
+	contentHash, err := u.records.findVersionedHash(ctx, v, path)
 	if errors.Is(err, text.ErrFileUnreadable) {
 		return plugin.TextVersionList{}, fmt.Errorf("%w: %w", text.ErrNoText, err)
 	}
@@ -92,7 +92,7 @@ func (u *Texts) ListFileVersions(ctx context.Context, v domain.Vault, path strin
 // ListTargetVersions lists the versions of the file at the path as the when variable target.versions
 // holds them, each marked valid where its source chain still matches the file, and the live one.
 func (u *Texts) ListTargetVersions(ctx context.Context, v domain.Vault, path string) ([]plugin.TargetVersion, error) {
-	versions, contentHash, err := u.listFileVersions(ctx, v, path)
+	versions, contentHash, err := u.records.listFileVersions(ctx, v, path)
 	if err != nil || len(versions) == 0 {
 		return []plugin.TargetVersion{}, err
 	}
@@ -117,7 +117,7 @@ func (u *Texts) ListTargetVersions(ctx context.Context, v domain.Vault, path str
 // IsTextSource reports whether the index keeps the text of the file: it has text versions. So does a file that
 // cannot be read, until its content is known.
 func (u *Texts) IsTextSource(ctx context.Context, v domain.Vault, path string) (bool, error) {
-	versions, _, err := u.listFileVersions(ctx, v, path)
+	versions, _, err := u.records.listFileVersions(ctx, v, path)
 	if errors.Is(err, text.ErrFileUnreadable) {
 		return true, nil
 	}

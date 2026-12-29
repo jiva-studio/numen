@@ -52,11 +52,14 @@ func (t *Texts) GetPutText() string {
 	encoder := json.NewEncoder(&lines)
 	encoder.SetEscapeHTML(false)
 	for _, segment := range t.Puts[len(t.Puts)-1].Segments {
-		_ = encoder.Encode(struct {
+		err := encoder.Encode(struct {
 			Text     string          `json:"text"`
 			Heading  string          `json:"heading,omitempty"`
 			Selector json.RawMessage `json:"selector,omitempty"`
 		}{segment.Text, segment.Heading, json.RawMessage(segment.Selector)})
+		if err != nil {
+			return err.Error()
+		}
 	}
 	return lines.String()
 }

@@ -185,7 +185,9 @@ func TestTextCallsUseVaultFromHeader(t *testing.T) {
 	fakeCallers.texts = texts
 	client := newTextClient(t, fakeCallers, "token-a")
 
-	putRequest := connect.NewRequest(&v1.PutTextVersionRequest{Path: "a.pdf", Key: "k", Kind: "recognition", InputHash: "f"})
+	putRequest := connect.NewRequest(&v1.PutTextVersionRequest{
+		Path: "a.pdf", Key: "k", Kind: "recognition", InputHash: "f", Segments: []*v1.TextSegment{{Text: "k"}},
+	})
 	putRequest.Header().Set("Numen-Vault", "v2")
 	if _, err := client.PutTextVersion(ctx, putRequest); err != nil {
 		t.Fatal(err)

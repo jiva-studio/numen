@@ -1,4 +1,5 @@
-package text
+// Package textwire converts the texts of files between the schema and the domain.
+package textwire
 
 import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
@@ -6,7 +7,8 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-func readSegments(segments []*v1.TextSegment) []domain.TextSegment {
+// ReadSegments returns the segments a request holds.
+func ReadSegments(segments []*v1.TextSegment) []domain.TextSegment {
 	out := make([]domain.TextSegment, 0, len(segments))
 	for _, s := range segments {
 		out = append(out, domain.TextSegment{Text: s.GetText(), Heading: s.GetHeading(), Selector: domain.Selector(s.GetSelector())})
@@ -14,7 +16,8 @@ func readSegments(segments []*v1.TextSegment) []domain.TextSegment {
 	return out
 }
 
-func writeSegments(segments []domain.TextSegment) []*v1.TextSegment {
+// WriteSegments returns the message of each segment.
+func WriteSegments(segments []domain.TextSegment) []*v1.TextSegment {
 	out := make([]*v1.TextSegment, 0, len(segments))
 	for _, s := range segments {
 		out = append(out, &v1.TextSegment{Text: s.Text, Heading: s.Heading, Selector: string(s.Selector)})
@@ -22,7 +25,8 @@ func writeSegments(segments []domain.TextSegment) []*v1.TextSegment {
 	return out
 }
 
-func writeVersion(v domain.TextVersion) *v1.TextVersion {
+// WriteVersion returns the message of a version without its text.
+func WriteVersion(v domain.TextVersion) *v1.TextVersion {
 	return &v1.TextVersion{
 		Id: string(v.GetID()), Path: v.Path, PluginId: v.PluginID, Key: v.Key, SourceVersionId: string(v.Source),
 		Kind: string(v.Kind), InputHash: v.InputHash, TextHash: v.TextHash, CreateTimeUnixMs: v.CreateTime.UnixMilli(), IsPartial: v.IsPartial,

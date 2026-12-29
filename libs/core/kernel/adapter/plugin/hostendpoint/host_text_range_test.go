@@ -126,7 +126,7 @@ func TestAReadTextWithoutALengthReadsOnePageByCursor(t *testing.T) {
 	texts, fakeCallers := newRangingTexts(t)
 	client := newTextClient(t, fakeCallers, "token-a")
 	if _, err := client.PutTextVersion(t.Context(), connect.NewRequest(&v1.PutTextVersionRequest{
-		Path: "herons.pdf", Key: "ocr", Kind: "recognition", InputHash: "f",
+		Path: "herons.pdf", Key: "ocr", Kind: "recognition", InputHash: "f", Segments: []*v1.TextSegment{{Text: "ocr"}},
 	})); err != nil {
 		t.Fatal(err)
 	}

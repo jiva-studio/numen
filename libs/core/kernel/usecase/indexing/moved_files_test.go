@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textstore"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion/textversiontest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -151,7 +152,9 @@ func TestAScanKeepsTheTextVersionsOfALinkNoteMovedWhileTheAppWasOff(t *testing.T
 	runScan(t, scanner(vaultreader.Readers{}, db), v)
 	texts := textstore.NewStores(db.DB, v)
 	url := domain.TextSourceProperty{Key: "url", Value: "https://example.org/talks/entropy"}
-	transcript := texts.PutPropertyText(t, "Links/Talk.md", url, "md.example.importer", "transcript", "Heat flows downhill.")
+	transcript := textversiontest.NewVersionsOfAnyPlugin(texts.GetParts()).PutPropertyText(
+		t, v, "Links/Talk.md", url, "md.example.importer", "transcript", "Heat flows downhill.",
+	)
 
 	moveFile(t, v, "Links/Talk.md", "Archive/Talk.md")
 	runScan(t, scanner(vaultreader.Readers{}, db), v)

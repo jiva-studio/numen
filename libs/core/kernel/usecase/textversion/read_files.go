@@ -37,11 +37,15 @@ func NewReadFiles(texts *Texts, changes *Changes) *ReadFiles {
 // newer version; the others are recorded.
 func (u *ReadFiles) Execute(ctx context.Context, v domain.Vault) (skipped []error, err error) {
 	// The records come first: a text written between the two lists has a file and no record here, never the reverse.
-	reader, records, err := u.texts.listVaultRecords(ctx, v)
+	reader, err := u.texts.records.stores.OpenVersionReader(v)
 	if err != nil {
 		return nil, err
 	}
-	files, err := u.texts.files.Open(v)
+	records, err := reader.ListVersionsUnder(ctx, "")
+	if err != nil {
+		return nil, err
+	}
+	files, err := u.texts.records.files.Open(v)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +64,7 @@ func (u *ReadFiles) Execute(ctx context.Context, v domain.Vault) (skipped []erro
 			delete(known, file.Path)
 			continue
 		}
-		taken, err := u.texts.takeFile(ctx, v, file.Path, "")
+		taken, err := u.texts.records.takeFile(ctx, v, file.Path, "")
 		if errors.Is(err, text.ErrDamagedFile) || errors.Is(err, text.ErrNewerFile) {
 			skipped = append(skipped, u.skip(v.ID, file, err)...)
 			continue
@@ -92,7 +96,7 @@ func (u *ReadFiles) dropRecords(ctx context.Context, v domain.Vault, gone map[st
 	if len(gone) == 0 {
 		return nil, nil
 	}
-	writer, err := u.texts.stores.OpenVersionWriter(v)
+	writer, err := u.texts.records.stores.OpenVersionWriter(v)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +114,7 @@ func (u *ReadFiles) reportPaths(ctx context.Context, v domain.Vault, paths []str
 	if len(paths) == 0 {
 		return nil
 	}
-	writer, err := u.texts.stores.OpenVersionWriter(v)
+	writer, err := u.texts.records.stores.OpenVersionWriter(v)
 	if err != nil {
 		return err
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textstore"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion/textversiontest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -40,12 +41,12 @@ func newVersionScene(t *testing.T, notes map[string]string) *versionScene {
 
 func newOrphans(texts *textstore.Stores) textversion.TrashVersions {
 	writers := vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}
-	return textversion.NewTrashVersions(texts.NewTextVersions().Texts, writers, func(domain.VaultID) {})
+	return textversion.NewTrashVersions(textversiontest.NewVersionsOfAnyPlugin(texts.GetParts()).Texts, writers, func(domain.VaultID) {})
 }
 
 func (s *versionScene) putVersion(t *testing.T, path, pluginID, key string) domain.TextVersion {
 	t.Helper()
-	return s.texts.PutText(t, path, pluginID, key, "The heat death of the universe, "+key+".")
+	return textversiontest.NewVersionsOfAnyPlugin(s.texts.GetParts()).PutText(t, s.v, path, pluginID, key, "The heat death of the universe, "+key+".")
 }
 
 func (s *versionScene) getVersions(t *testing.T, path string) []domain.TextVersion {

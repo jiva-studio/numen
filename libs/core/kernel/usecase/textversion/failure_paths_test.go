@@ -198,6 +198,7 @@ func TestAFileThatCannotBeCheckedDoesNotStopTheOthers(t *testing.T) {
 	s.requestText(t)
 	s.listener.take()
 	s.files[scanPath] = []byte("%PDF scan, second printing")
+	s.files[badPath] = []byte("%PDF, a page")
 	broken.fail("get versions " + badPath)
 
 	err := s.versions.Changes.ReportFilesChanged(t.Context(), s.vault, []string{badPath, scanPath})

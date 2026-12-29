@@ -11,9 +11,18 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
-func (u *Texts) listFileVersions(ctx context.Context, v domain.Vault, path string) ([]domain.TextVersion, string, error) {
+// textRecords finds the records of the texts of a file, and changes the records together with their files.
+type textRecords struct {
+	stores  VersionStores
+	files   TextFileStores
+	readers vaultport.VaultReaders
+	hashes  contentHasher
+}
+
+func (u textRecords) listFileVersions(ctx context.Context, v domain.Vault, path string) ([]domain.TextVersion, string, error) {
 	contentHash, err := u.findVersionedHash(ctx, v, path)
 	if err != nil {
 		return nil, "", fmt.Errorf("read %s: %w", path, err)
@@ -22,7 +31,7 @@ func (u *Texts) listFileVersions(ctx context.Context, v domain.Vault, path strin
 	return versions, contentHash, err
 }
 
-func (u *Texts) listContentVersions(ctx context.Context, v domain.Vault, path, contentHash string) ([]domain.TextVersion, error) {
+func (u textRecords) listContentVersions(ctx context.Context, v domain.Vault, path, contentHash string) ([]domain.TextVersion, error) {
 	records, err := u.listRecords(ctx, v, path, contentHash)
 	if err != nil {
 		return nil, err
@@ -34,14 +43,14 @@ func (u *Texts) listContentVersions(ctx context.Context, v domain.Vault, path, c
 	return versions, nil
 }
 
-func (u *Texts) findVersionedHash(ctx context.Context, v domain.Vault, path string) (string, error) {
+func (u textRecords) findVersionedHash(ctx context.Context, v domain.Vault, path string) (string, error) {
 	vault, err := u.readers.Open(v)
 	if err != nil {
 		return "", err
 	}
 	stat, err := vault.StatFile(ctx, path)
 	if errors.Is(err, edit.ErrNotANote) {
-		return u.GetContentHash(ctx, v, path)
+		return u.hashes.getContentHash(ctx, v, path)
 	}
 	if err != nil {
 		return "", markFileFailure(ctx, err)
@@ -54,10 +63,10 @@ func (u *Texts) findVersionedHash(ctx context.Context, v domain.Vault, path stri
 	if err != nil || !hasVersions {
 		return "", err
 	}
-	return u.GetContentHash(ctx, v, path)
+	return u.hashes.getContentHash(ctx, v, path)
 }
 
-func (u *Texts) listRecords(ctx context.Context, v domain.Vault, path, contentHash string) ([]text.Record, error) {
+func (u textRecords) listRecords(ctx context.Context, v domain.Vault, path, contentHash string) ([]text.Record, error) {
 	reader, err := u.stores.OpenVersionReader(v)
 	if err != nil {
 		return nil, err
@@ -85,7 +94,7 @@ func (u *Texts) listRecords(ctx context.Context, v domain.Vault, path, contentHa
 	return records, nil
 }
 
-func (u *Texts) setRecordPath(ctx context.Context, v domain.Vault, reader textport.VersionReader, one text.Record, path string) error {
+func (u textRecords) setRecordPath(ctx context.Context, v domain.Vault, reader textport.VersionReader, one text.Record, path string) error {
 	if one.Version.Path != "" {
 		paths, err := reader.ListRootPaths(ctx, one.Root)
 		if err != nil || slices.Contains(paths, one.Version.Path) {
@@ -99,7 +108,7 @@ func (u *Texts) setRecordPath(ctx context.Context, v domain.Vault, reader textpo
 	return writer.SetVersionPath(ctx, one.Version.File, path)
 }
 
-func (u *Texts) takeFile(ctx context.Context, v domain.Vault, name, path string) (text.Record, error) {
+func (u textRecords) takeFile(ctx context.Context, v domain.Vault, name, path string) (text.Record, error) {
 	files, err := u.files.Open(v)
 	if err != nil {
 		return text.Record{}, err
@@ -123,7 +132,7 @@ func (u *Texts) takeFile(ctx context.Context, v domain.Vault, name, path string)
 	return record, writer.SaveVersion(ctx, record)
 }
 
-func (u *Texts) deleteRecords(ctx context.Context, v domain.Vault, records []text.Record) error {
+func (u textRecords) deleteRecords(ctx context.Context, v domain.Vault, records []text.Record) error {
 	if len(records) == 0 {
 		return nil
 	}
@@ -147,15 +156,6 @@ func (u *Texts) deleteRecords(ctx context.Context, v domain.Vault, records []tex
 		}
 	}
 	return errors.Join(failed...)
-}
-
-func (u *Texts) listVaultRecords(ctx context.Context, v domain.Vault) (textport.VersionReader, []text.Record, error) {
-	reader, err := u.stores.OpenVersionReader(v)
-	if err != nil {
-		return nil, nil, err
-	}
-	records, err := reader.ListVersionsUnder(ctx, "")
-	return reader, records, err
 }
 
 func listRecordPaths(ctx context.Context, reader textport.VersionReader, records []text.Record) ([]string, error) {

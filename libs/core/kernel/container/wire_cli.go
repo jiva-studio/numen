@@ -21,7 +21,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/operationresult"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugincommand"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 
 	searchusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 
@@ -72,8 +71,8 @@ func OpenCLI(
 			install := newPluginInstall(c, prefs, endpoints, res)
 			settingsDeps, _, vaultDeps := buildVaultSearch(c, exec, prefs, res, nil)
 			commands := newPluginCommands(settingswiring.GetWhenConfig(settingsDeps, exec.Runtime.Listing), vaultDeps, exec, nil)
-			plugins := getRunningExecution(exec, c.SafeMode).Runtime.Listing
-			return getCLIPluginCommands(commands, newCLIPluginWork(install, exec, r), plugins, vaultDeps, settingswiring.NewHistoryLimits(settingsDeps, c.HistorySize))
+			running := getRunningExecution(exec, c.SafeMode)
+			return getCLIPluginCommands(commands, newCLIPluginWork(install, exec, r), running, vaultDeps, settingswiring.NewHistoryLimits(settingsDeps, c.HistorySize))
 		},
 		OpenIdentity: func() (cli.Identity, error) {
 			_, _, vaultDeps := buildVaultSearch(c, exec, prefs, res, nil)
@@ -154,18 +153,17 @@ type cliPreparations struct {
 }
 
 func newCLIPreparations(index cliIndex, install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, plan vaultwiring.IndexPlan, vaultDeps vaultwiring.Parts) cliPreparations {
-	plugins := getRunningExecution(exec, install.SafeMode).Runtime.Listing
-	db := index.db
+	running, db := getRunningExecution(exec, install.SafeMode), index.db
 	prepareScan := func(ctx context.Context, v domain.Vault) (indexing.ReadWholeVault, error) {
-		ranking, storage := openIndexedVault(plan, vaultDeps, db, plugins)
+		ranking, storage := openIndexedVault(plan, vaultDeps, db, running)
 		return prepareCLIScan(index, ctx, v, ranking, storage)
 	}
 	prepareSearch := func(ctx context.Context, v domain.Vault) (searchusecase.Search, error) {
-		ranking, storage := openIndexedVault(plan, vaultDeps, db, plugins)
+		ranking, storage := openIndexedVault(plan, vaultDeps, db, running)
 		return prepareCLISearch(index, ctx, v, ranking, storage)
 	}
 	prepareQuery := func(ctx context.Context, v domain.Vault, notices modelcalls.ReportSetAside) (*searchqueryusecase.FindSearchResults, error) {
-		ranking, storage := openIndexedVault(plan, vaultDeps, db, plugins)
+		ranking, storage := openIndexedVault(plan, vaultDeps, db, running)
 		embedder, err := openCLISearchSource(index, ctx, v, storage)
 		if err != nil {
 			return nil, err
@@ -245,7 +243,7 @@ func openCLIEmbedder(closers *[]func() error, openSource vaultwiring.SourceOpene
 }
 
 func getCLIPluginCommands(
-	commands pluginCommandUseCases, openWork cliPluginWork, plugins textversion.TextPlugins, vaultDeps vaultwiring.Parts, limits history.Limits,
+	commands pluginCommandUseCases, openWork cliPluginWork, running *PluginExecution, vaultDeps vaultwiring.Parts, limits history.Limits,
 ) cli.PluginCommands {
 	ports, err := vaultwiring.OpenRegistry(vaultDeps.RegistryPath)
 	find := ports.Lookup
@@ -256,7 +254,7 @@ func getCLIPluginCommands(
 		List:   commands.List,
 		ByName: plugincommand.NewRunByName(find),
 		Open: func(ctx context.Context, v domain.Vault) (plugincommand.Runner, func() error, error) {
-			closeWork, err := openCLIPluginWork(openWork, ctx, v, plugins, vaultDeps, limits)
+			closeWork, err := openCLIPluginWork(openWork, ctx, v, running, vaultDeps, limits)
 			if err != nil {
 				return plugincommand.Runner{}, nil, err
 			}
@@ -266,14 +264,14 @@ func getCLIPluginCommands(
 }
 
 func openCLIPluginWork(
-	openWork cliPluginWork, ctx context.Context, v domain.Vault, plugins textversion.TextPlugins, vaultDeps vaultwiring.Parts, limits history.Limits,
+	openWork cliPluginWork, ctx context.Context, v domain.Vault, running *PluginExecution, vaultDeps vaultwiring.Parts, limits history.Limits,
 ) (func() error, error) {
 	db, err := vaultwiring.OpenIndex(vaultDeps, ctx)
 	if err != nil {
 		return nil, err
 	}
 	vaultDeps = vaultwiring.RecordHistory(vaultDeps, db, limits)
-	storage := openVaultTextVersions(vaultDeps, db, plugins, vaultDeps.ChunkPolicy)
+	storage := openVaultTextVersions(vaultDeps, db, running, vaultDeps.ChunkPolicy)
 	pluginWork, err := openWork.open(storage, db, v)
 	if err != nil {
 		return nil, errors.Join(err, db.Close())

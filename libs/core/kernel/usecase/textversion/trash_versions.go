@@ -48,13 +48,13 @@ func (u TrashVersions) DeleteUnder(ctx context.Context, v domain.Vault, path str
 	if err != nil || len(gone) == 0 {
 		return err
 	}
-	err = u.texts.deleteRecords(ctx, v, gone)
+	err = u.texts.records.deleteRecords(ctx, v, gone)
 	u.report(v.ID)
 	return err
 }
 
 func (u TrashVersions) listGoneVersions(ctx context.Context, v domain.Vault, path string, kept []string) ([]text.Record, error) {
-	reader, err := u.texts.stores.OpenVersionReader(v)
+	reader, err := u.texts.records.stores.OpenVersionReader(v)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func (u TrashVersions) listGoneVersions(ctx context.Context, v domain.Vault, pat
 	if err != nil {
 		return nil, err
 	}
-	vault, err := u.texts.readers.Open(v)
+	vault, err := u.texts.records.readers.Open(v)
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +94,7 @@ func (u TrashVersions) setCopyPath(ctx context.Context, v domain.Vault, reader t
 	if err != nil || len(paths) == 0 {
 		return false, err
 	}
-	writer, err := u.texts.stores.OpenVersionWriter(v)
+	writer, err := u.texts.records.stores.OpenVersionWriter(v)
 	if err != nil {
 		return false, err
 	}

@@ -11,12 +11,11 @@ import (
 type TextData struct {
 	texts   *Texts
 	changes versionReporter
-	report  VaultReport
 }
 
-// NewTextData returns the deletion over the texts. changes receives every file that lost its versions, and report the vault.
-func NewTextData(texts *Texts, changes *Changes, report VaultReport) *TextData {
-	return &TextData{texts: texts, changes: changes, report: report}
+// NewTextData returns the deletion over the texts. changes receives every file that lost its versions, and the vault.
+func NewTextData(texts *Texts, changes *Changes) *TextData {
+	return &TextData{texts: texts, changes: changes}
 }
 
 // RemoveData deletes every text of the vault with its record. The files are reported to the plugins as changed, so a
@@ -25,12 +24,16 @@ func (u *TextData) RemoveData(ctx context.Context, v domain.Vault) error {
 	if err := u.removeTexts(ctx, v); err != nil {
 		return fmt.Errorf("delete the texts of %s: %w", v.ID, err)
 	}
-	u.report(v.ID)
+	u.changes.ReportTextFiles(v.ID)
 	return nil
 }
 
 func (u *TextData) removeTexts(ctx context.Context, v domain.Vault) error {
-	reader, records, err := u.texts.listVaultRecords(ctx, v)
+	reader, err := u.texts.records.stores.OpenVersionReader(v)
+	if err != nil {
+		return err
+	}
+	records, err := reader.ListVersionsUnder(ctx, "")
 	if err != nil {
 		return err
 	}
@@ -38,13 +41,13 @@ func (u *TextData) removeTexts(ctx context.Context, v domain.Vault) error {
 	if err != nil {
 		return err
 	}
-	if err := u.texts.deleteRecords(ctx, v, records); err != nil {
+	if err := u.texts.records.deleteRecords(ctx, v, records); err != nil {
 		return err
 	}
 	if err := u.removeFilesWithoutRecord(ctx, v); err != nil {
 		return err
 	}
-	writer, err := u.texts.stores.OpenVersionWriter(v)
+	writer, err := u.texts.records.stores.OpenVersionWriter(v)
 	if err != nil {
 		return err
 	}
@@ -58,7 +61,7 @@ func (u *TextData) removeTexts(ctx context.Context, v domain.Vault) error {
 }
 
 func (u *TextData) removeFilesWithoutRecord(ctx context.Context, v domain.Vault) error {
-	files, err := u.texts.files.Open(v)
+	files, err := u.texts.records.files.Open(v)
 	if err != nil {
 		return err
 	}

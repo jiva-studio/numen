@@ -11,7 +11,6 @@ import (
 // PluginStoreReader reads one plugin's own folder in a vault's store, `.numen/<plugin id>/`. A name is a file
 // directly in that folder; one that holds a slash or begins with a dot gets vault.ErrOutside.
 type PluginStoreReader interface {
-	Read(ctx context.Context, name string) ([]byte, error)
 	List(ctx context.Context) ([]plugin.StoreFile, error)
 	Open(ctx context.Context, name string) (io.ReadSeekCloser, int64, error)
 }

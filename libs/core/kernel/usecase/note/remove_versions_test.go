@@ -5,11 +5,13 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textstore"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion/textversiontest"
 )
 
 func (c changeFixture) saveVersion(t *testing.T, path, key string) {
 	t.Helper()
-	textstore.NewStores(c.db, c.vault).PutText(t, path, "org.example.transcriber", key, "Heat flows downhill.")
+	versions := textversiontest.NewVersionsOfAnyPlugin(textstore.NewStores(c.db, c.vault).GetParts())
+	versions.PutText(t, c.vault, path, "org.example.transcriber", key, "Heat flows downhill.")
 }
 
 func (c changeFixture) getVersionKeys(t *testing.T, path string) []string {

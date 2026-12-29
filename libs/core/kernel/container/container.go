@@ -11,7 +11,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/devicelink"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/history"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultabsent"
 
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
@@ -228,7 +227,6 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 		ShouldRebuildIndex: c.ShouldRebuildIndex,
 		VaultReaders:       base.Readers, Writers: base.Writers, TextReaders: vaultwiring.GetTextReaders(res.TextReaders, texts), HandleError: settings.HandleError,
 	}
-	base.ReportTexts = getDataWake(exec)
 	base.FollowSetting = settingswiring.FollowSetting(settings)
 	base = setVaultSearch(base, plan.ChunkPolicy)
 	base.RecordLog = openOptionalRecordLog(base.IndexPath, res)
@@ -250,16 +248,16 @@ func setVaultSearch(v vaultwiring.Parts, chunks vaultwiring.ChunkPolicy) vaultwi
 	return v
 }
 
-func openIndexedVault(plan vaultwiring.IndexPlan, v vaultwiring.Parts, db *vaultwiring.Index, plugins textversion.TextPlugins) (vaultwiring.IndexPlan, vaultwiring.Parts) {
-	v = openVaultTextVersions(v, db, plugins, plan.ChunkPolicy)
+func openIndexedVault(plan vaultwiring.IndexPlan, v vaultwiring.Parts, db *vaultwiring.Index, exec *PluginExecution) (vaultwiring.IndexPlan, vaultwiring.Parts) {
+	v = openVaultTextVersions(v, db, exec, plan.ChunkPolicy)
 	plan.TextReaders = vaultwiring.GetTextReaders(plan.TextReaders, v.TextVersions)
 	return plan, v
 }
 
-func openVaultTextVersions(v vaultwiring.Parts, db *vaultwiring.Index, plugins textversion.TextPlugins, chunks vaultwiring.ChunkPolicy) vaultwiring.Parts {
+func openVaultTextVersions(v vaultwiring.Parts, db *vaultwiring.Index, exec *PluginExecution, chunks vaultwiring.ChunkPolicy) vaultwiring.Parts {
 	v.TextVersions = vaultwiring.NewTextVersions(vaultwiring.TextVersionDeps{
-		Options: v.Options, Clock: v.Clock, AbsentFiles: v.AbsentFiles, Report: v.ReportTexts,
-	}, plugins, db)
+		Options: v.Options, Clock: v.Clock, AbsentFiles: v.AbsentFiles, Report: getDataWake(exec),
+	}, exec.Runtime.Listing, db)
 	return setVaultSearch(v, chunks)
 }
 

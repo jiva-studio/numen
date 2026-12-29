@@ -19,17 +19,18 @@ import (
 // Texts reads the versions of vault files and their text, and tells which version is live for the
 // content a file has.
 type Texts struct {
-	stores  VersionStores
-	files   TextFileStores
-	readers vaultport.VaultReaders
-	clock   machineport.Clock
+	records textRecords
 	live    live
 }
 
 func NewTexts(
 	stores VersionStores, files TextFileStores, readers vaultport.VaultReaders, clock machineport.Clock,
 ) *Texts {
-	return &Texts{stores: stores, files: files, readers: readers, clock: clock, live: live{files: files, readers: readers}}
+	hashes := contentHasher{stores: stores, readers: readers, clock: clock}
+	return &Texts{
+		records: textRecords{stores: stores, files: files, readers: readers, hashes: hashes},
+		live:    live{files: files, readers: readers},
+	}
 }
 
 // LiveVersions is the versions recorded for a file and the live one among them, where there is one.
@@ -42,7 +43,7 @@ type LiveVersions struct {
 // FindLive lists the versions recorded for the file at the path and finds the live one among them, for
 // the content the file has now. A file with no versions has none live.
 func (u *Texts) FindLive(ctx context.Context, v domain.Vault, path string) (LiveVersions, error) {
-	versions, contentHash, err := u.listFileVersions(ctx, v, path)
+	versions, contentHash, err := u.records.listFileVersions(ctx, v, path)
 	if err != nil || len(versions) == 0 {
 		return LiveVersions{Versions: versions}, err
 	}
@@ -52,7 +53,7 @@ func (u *Texts) FindLive(ctx context.Context, v domain.Vault, path string) (Live
 
 // GetLiveText is the text of the file's live version, or textdomain.ErrNoText.
 func (u *Texts) GetLiveText(ctx context.Context, v domain.Vault, path, contentHash string) (domain.VersionText, error) {
-	versions, err := u.listContentVersions(ctx, v, path, contentHash)
+	versions, err := u.records.listContentVersions(ctx, v, path, contentHash)
 	if err != nil {
 		return domain.VersionText{}, err
 	}
@@ -70,7 +71,7 @@ func (u *Texts) GetLiveText(ctx context.Context, v domain.Vault, path, contentHa
 // plugin that made it is enabled. A version the file has not, or whose file
 // changed since it was recorded, is textdomain.ErrNoText.
 func (u *Texts) GetVersionText(ctx context.Context, v domain.Vault, path string, id domain.TextVersionID) (domain.VersionText, error) {
-	versions, _, err := u.listFileVersions(ctx, v, path)
+	versions, _, err := u.records.listFileVersions(ctx, v, path)
 	if err != nil {
 		return domain.VersionText{}, err
 	}
@@ -131,7 +132,7 @@ func (u *Texts) GetTextRange(ctx context.Context, v domain.Vault, path string, i
 }
 
 func (u *Texts) readText(ctx context.Context, v domain.Vault, version domain.TextVersion) (domain.VersionText, error) {
-	files, err := u.files.Open(v)
+	files, err := u.records.files.Open(v)
 	if err != nil {
 		return domain.VersionText{}, err
 	}

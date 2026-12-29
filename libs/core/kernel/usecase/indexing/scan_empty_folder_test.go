@@ -62,8 +62,9 @@ func TestScanKeepsTheIndexOfAVaultWhoseFolderIsEmpty(t *testing.T) {
 		t.Errorf("a scan of the empty folder in place of the vault removed %d notes from the index, want 0", res.Removed)
 	}
 	s.requireNoteCount(t, 2)
-	s.requirePresent(t, transcript)
-	s.requirePresent(t, lecture)
+	if records := s.texts.ListRecords(t, ""); len(records) != 2 {
+		t.Errorf("a scan of the empty folder in place of the vault left the text versions %+v, want both", records)
+	}
 
 	s.mount(t, drive)
 	if res := runScan(t, scan, s.v); res.Removed != 0 || res.Indexed != 0 {

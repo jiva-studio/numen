@@ -17,9 +17,10 @@ type liveKey struct {
 }
 
 // Changes reports to a listener the files whose versions changed, or whose live version changed with
-// the file's content or the note's properties.
+// the file's content or the note's properties, and the vaults whose files of texts changed.
 type Changes struct {
-	texts liveTexts
+	texts     liveTexts
+	textFiles VaultReport
 
 	mu       sync.Mutex
 	listener textdomain.VersionListener
@@ -32,10 +33,14 @@ type liveTexts interface {
 }
 
 // NewChanges returns the reporter of the files whose versions changed, over the texts that tell
-// which version is live. No listener is notified until SetListener is called.
-func NewChanges(texts *Texts) *Changes {
-	return &Changes{texts: texts, listener: noListener{}, lives: map[liveKey]domain.TextVersionID{}}
+// which version is live. No listener is notified until SetListener is called. textFiles receives the vaults whose files
+// of texts changed on this device.
+func NewChanges(texts *Texts, textFiles VaultReport) *Changes {
+	return &Changes{texts: texts, textFiles: textFiles, listener: noListener{}, lives: map[liveKey]domain.TextVersionID{}}
 }
+
+// ReportTextFiles reports the vault as one whose files of texts changed on this device.
+func (u *Changes) ReportTextFiles(vaultID domain.VaultID) { u.textFiles(vaultID) }
 
 type noListener struct{}
 

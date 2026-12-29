@@ -3,21 +3,17 @@
 package textstore
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/version"
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textfake"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion/textversiontest"
 )
 
 // Stores is the stores of the text versions of a vault.
@@ -44,36 +40,10 @@ func NewStores(db *index.DB, v domain.Vault) *Stores {
 	}
 }
 
-// NewTextVersions returns the use cases over the stores and the files of the vault on the disk, with the plugins enabled.
-func (s *Stores) NewTextVersions(plugins ...string) *textversiontest.TextVersions {
-	return textversiontest.NewTextVersions(s.Versions, s.Files, textfake.Plugins(plugins), vaultreader.Readers{}, s.clock)
-}
-
-// PutText puts a text the plugin made from the content the file at the path has.
-func (s *Stores) PutText(tb testing.TB, path, pluginID, key, words string) domain.TextVersion {
-	tb.Helper()
-	raw, err := os.ReadFile(filepath.Join(s.Vault.Path, filepath.FromSlash(path)))
-	if err != nil {
-		tb.Fatal(err)
-	}
-	return s.put(tb, pluginID, plugin.TextPut{Path: path, Key: key, InputHash: domain.HashContent(raw)}, words)
-}
-
-// PutPropertyText puts a text that follows the property from note to note and does not depend on the content of the note.
-func (s *Stores) PutPropertyText(tb testing.TB, path string, property domain.TextSourceProperty, pluginID, key, words string) domain.TextVersion {
-	tb.Helper()
-	return s.put(tb, pluginID, plugin.TextPut{Path: path, Key: key, SourceProperty: property}, words)
-}
-
-func (s *Stores) put(tb testing.TB, pluginID string, params plugin.TextPut, words string) domain.TextVersion {
-	tb.Helper()
-	params.Kind = "transcript"
-	params.Segments = []domain.TextSegment{{Text: words, Selector: `{"t":[0,4]}`}}
-	version, err := s.NewTextVersions(pluginID).PutVersion(tb.Context(), s.Vault, pluginID, params)
-	if err != nil {
-		tb.Fatal(err)
-	}
-	return version
+// GetParts returns what the use cases of the text versions are built over: the records, the files of the texts, the files
+// of the vault on the disk and a clock.
+func (s *Stores) GetParts() (version.IndexVersions, derivedfile.TextStores, vaultreader.Readers, *textfake.SteppingClock) {
+	return s.Versions, s.Files, vaultreader.Readers{}, s.clock
 }
 
 // ListRecords lists the records filed at the path or under it, and with the path "" every one of the vault.

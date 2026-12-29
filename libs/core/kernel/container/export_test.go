@@ -222,7 +222,7 @@ func indexPlanOf(c TestInstallation) vaultwiring.IndexPlan {
 // OpenIndexedVault is the index plan and the parts of an open vault, with the text versions of its files.
 func OpenIndexedVault(c TestInstallation, db *Index) (vaultwiring.IndexPlan, vaultwiring.Parts) {
 	_, plan, parts := buildVaultSearch(c.Config, c.Execution, c.Preferences, c.Resources, nil)
-	return openIndexedVault(plan, parts, db, getRunningExecution(c.Execution, c.SafeMode).Runtime.Listing)
+	return openIndexedVault(plan, parts, db, getRunningExecution(c.Execution, c.SafeMode))
 }
 
 func ReadWholeVault(c TestInstallation,

@@ -3,6 +3,9 @@
 package textversiontest
 
 import (
+	"testing"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
@@ -24,7 +27,47 @@ func NewTextVersions(
 	readers vaultport.VaultReaders, clock machineport.Clock,
 ) *TextVersions {
 	texts := textversion.NewTexts(stores, files, readers, clock)
-	changes := textversion.NewChanges(texts)
-	versions := textversion.NewVersions(texts, plugins, clock, changes, func(domain.VaultID) {})
+	changes := textversion.NewChanges(texts, func(domain.VaultID) {})
+	versions := textversion.NewVersions(texts, plugins, clock, changes)
 	return &TextVersions{Versions: versions, Texts: texts, Changes: changes}
+}
+
+type anyPlugin struct{}
+
+func (anyPlugin) IsEnabled(string) bool { return true }
+
+// NewVersionsOfAnyPlugin builds the use cases with every plugin enabled.
+func NewVersionsOfAnyPlugin(
+	stores textversion.VersionStores, files textversion.TextFileStores, readers vaultport.VaultReaders, clock machineport.Clock,
+) *TextVersions {
+	return NewTextVersions(stores, files, anyPlugin{}, readers, clock)
+}
+
+// PutText puts a text the plugin made from the content the file at the path has.
+func (t *TextVersions) PutText(tb testing.TB, v domain.Vault, path, pluginID, key, words string) domain.TextVersion {
+	tb.Helper()
+	hash, err := t.Texts.GetContentHash(tb.Context(), v, path)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return t.put(tb, v, pluginID, plugin.TextPut{Path: path, Key: key, InputHash: hash}, words)
+}
+
+// PutPropertyText puts a text that follows the property from note to note and does not depend on the content of the note.
+func (t *TextVersions) PutPropertyText(
+	tb testing.TB, v domain.Vault, path string, property domain.TextSourceProperty, pluginID, key, words string,
+) domain.TextVersion {
+	tb.Helper()
+	return t.put(tb, v, pluginID, plugin.TextPut{Path: path, Key: key, SourceProperty: property}, words)
+}
+
+func (t *TextVersions) put(tb testing.TB, v domain.Vault, pluginID string, params plugin.TextPut, words string) domain.TextVersion {
+	tb.Helper()
+	params.Kind = "transcript"
+	params.Segments = []domain.TextSegment{{Text: words, Selector: `{"t":[0,4]}`}}
+	version, err := t.PutVersion(tb.Context(), v, pluginID, params)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return version
 }
