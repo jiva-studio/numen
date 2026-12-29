@@ -11,9 +11,9 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/agents"
 )
 
-// listLimit is how long a program has to open the session its models are read from. It is under the 8 s the
+// listLimit is how long a program has to open the session its models are read from. It is under the 30 s the
 // core waits for a list, so a slow program lists no model and stays usable.
-const listLimit = 7 * time.Second
+const listLimit = 25 * time.Second
 
 // listLifetime is how long a listing stays current.
 const listLifetime = 10 * time.Minute

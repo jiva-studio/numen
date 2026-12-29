@@ -30,7 +30,9 @@ func (s *stubSettings) Get() settings.Values { return settings.Values{RequestTim
 
 type noModels struct{}
 
-func (noModels) List(context.Context, string, []string, []string) []model.Model { return nil }
+func (noModels) List(context.Context, string, []string, []string) ([]model.Model, bool) {
+	return nil, true
+}
 
 func TestRequestLimitIsTheSettingElseTwoMinutes(t *testing.T) {
 	values := new(stubSettings)
@@ -135,9 +137,30 @@ func (missingProgram) Answer(context.Context, connection.Call, string, string) (
 	return "", nil
 }
 
-type stubModels struct{ items []model.Model }
+type stubModels struct {
+	items      []model.Model
+	isFallback bool
+}
 
-func (m stubModels) List(context.Context, string, []string, []string) []model.Model { return m.items }
+func (m stubModels) List(context.Context, string, []string, []string) ([]model.Model, bool) {
+	return m.items, !m.isFallback
+}
+
+func TestAListOfFallbackModelsIsPartial(t *testing.T) {
+	for _, isFallback := range []bool{false, true} {
+		subject, err := New(Dependencies{
+			Settings: new(stubSettings), Answerer: slowProgram{},
+			Models: stubModels{items: model.GetFallback(), isFallback: isFallback},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		listed, err := subject.ListModels(t.Context(), connection.Call{}, connection.OptionsQuery{})
+		if err != nil || listed.IsPartial != isFallback {
+			t.Errorf("a list with isFallback %v = (%+v, %v)", isFallback, listed, err)
+		}
+	}
+}
 
 func TestCompleteValidationAndModelListing(t *testing.T) {
 	values := new(stubSettings)

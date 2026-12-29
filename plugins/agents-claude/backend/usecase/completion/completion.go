@@ -31,9 +31,10 @@ type Answerer interface {
 	Answer(ctx context.Context, call connection.Call, instructions, prompt string) (string, error)
 }
 
-// Models lists the models of the program on a command line.
+// Models lists the models of the program on a command line. It returns false for a list that does not come from the
+// program.
 type Models interface {
-	List(ctx context.Context, command string, extra, env []string) []model.Model
+	List(ctx context.Context, command string, extra, env []string) ([]model.Model, bool)
 }
 
 // Settings gives the settings in force.
@@ -95,7 +96,7 @@ func (c *Completion) Complete(
 
 // ListModels lists the models Claude Code offers.
 func (c *Completion) ListModels(ctx context.Context, _ connection.Call, _ connection.OptionsQuery) (connection.ListedOptions, error) {
-	programModels, err := c.getProgramModels(ctx)
+	programModels, isListed, err := c.getProgramModels(ctx)
 	if err != nil {
 		return connection.ListedOptions{}, err
 	}
@@ -107,13 +108,13 @@ func (c *Completion) ListModels(ctx context.Context, _ connection.Call, _ connec
 		}
 		models = append(models, connection.Option{Value: one.Value, Title: title})
 	}
-	return connection.ListedOptions{Options: models}, nil
+	return connection.ListedOptions{Options: models, IsPartial: !isListed}, nil
 }
 
 // ListReasoningLevels lists the levels of reasoning the model of the call takes, none for a model that
 // offers no choice.
 func (c *Completion) ListReasoningLevels(ctx context.Context, call connection.Call) ([]connection.Option, error) {
-	programModels, err := c.getProgramModels(ctx)
+	programModels, _, err := c.getProgramModels(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -136,12 +137,13 @@ func (c *Completion) getRequestLimit() time.Duration {
 	return defaultRequestLimit
 }
 
-func (c *Completion) getProgramModels(ctx context.Context) ([]model.Model, error) {
+func (c *Completion) getProgramModels(ctx context.Context) ([]model.Model, bool, error) {
 	program := c.deps.Answerer.FindProgram()
 	if program == "" {
-		return nil, connection.NewTryNextError(connection.ReasonUnavailable, 0)
+		return nil, false, connection.NewTryNextError(connection.ReasonUnavailable, 0)
 	}
-	return c.deps.Models.List(ctx, program, nil, c.deps.Answerer.GetEnvironment()), nil
+	models, isListed := c.deps.Models.List(ctx, program, nil, c.deps.Answerer.GetEnvironment())
+	return models, isListed, nil
 }
 
 func splitMessages(messages []*llm.Message) (instructions, prompt string, err error) {

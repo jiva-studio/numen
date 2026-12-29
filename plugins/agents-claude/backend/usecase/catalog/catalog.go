@@ -58,8 +58,8 @@ func (c *Catalog) Get(ctx context.Context, command, env []string) ([]model.Model
 }
 
 // List returns the models of the program. A program that is not installed, or does not answer, lists
-// the fallback models.
-func (c *Catalog) List(ctx context.Context, command string, extra, env []string) []model.Model {
+// the fallback models and false.
+func (c *Catalog) List(ctx context.Context, command string, extra, env []string) ([]model.Model, bool) {
 	var list []model.Model
 	var err error
 	if command == "" {
@@ -69,9 +69,9 @@ func (c *Catalog) List(ctx context.Context, command string, extra, env []string)
 	}
 	if err != nil {
 		c.report(err)
-		list = model.GetFallback()
+		return model.GetFallback(), false
 	}
-	return list
+	return list, true
 }
 
 // GetReasoning returns the depth of reasoning a run of the model is given: the requested one when

@@ -12,9 +12,9 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/agentmodel"
 )
 
-// listLimit is how long Codex has to list its models. It is under the 8 s the core waits for a list, so a
+// listLimit is how long Codex has to list its models. It is under the 30 s the core waits for a list, so a
 // slow program lists no model and stays usable.
-const listLimit = 7 * time.Second
+const listLimit = 25 * time.Second
 
 // failureBackoff is how long a command line that failed to list is left alone.
 const failureBackoff = 30 * time.Second

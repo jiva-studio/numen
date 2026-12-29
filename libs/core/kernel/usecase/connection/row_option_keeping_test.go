@@ -91,12 +91,12 @@ func TestTheReasoningLevelsMayTakeAsLongAsTheModelsTheyAreReadFrom(t *testing.T)
 			result <- err
 		}()
 
-		time.Sleep(7 * time.Second)
+		time.Sleep(29 * time.Second)
 		synctest.Wait()
 		s.world.Provider.ReleaseCalls(address)
 
 		if err := <-result; err != nil {
-			t.Errorf("the levels failed after 7 s: %v", err)
+			t.Errorf("the levels failed after 29 s: %v", err)
 		}
 	})
 }

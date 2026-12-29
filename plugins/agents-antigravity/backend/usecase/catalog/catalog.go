@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	// modelListLimit is under the 8 s the core waits for a list, so a slow program lists no model and stays usable.
-	modelListLimit = 7 * time.Second
+	// modelListLimit is under the 30 s the core waits for a list, so a slow program lists no model and stays usable.
+	modelListLimit = 25 * time.Second
 	listLifetime   = 10 * time.Minute
 	failureBackoff = 30 * time.Second
 )

@@ -15,9 +15,9 @@ import (
 // DefaultName is the model the program lists for the choice of its own.
 const DefaultName = "default"
 
-// Timeout is how long the program has to answer the request for its models. It is under the 8 s the core
+// Timeout is how long the program has to answer the request for its models. It is under the 30 s the core
 // waits for a list, so a slow program lists the fallback models.
-const Timeout = 7 * time.Second
+const Timeout = 25 * time.Second
 
 // Lifetime is how long a list of models stays current.
 const Lifetime = 10 * time.Minute

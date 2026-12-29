@@ -122,13 +122,13 @@ func TestTheModelsAreReadFromDiskAfterARestartOfThePlugin(t *testing.T) {
 	first := newCatalog(t, func(context.Context, []string, []string) ([]model.Model, error) {
 		return []model.Model{{Value: "m"}}, nil
 	})
-	if got := first.List(t.Context(), "claude", nil, nil); len(got) != 1 {
+	if got, isListed := first.List(t.Context(), "claude", nil, nil); len(got) != 1 || !isListed {
 		t.Fatalf("the first list is %v", got)
 	}
 
 	restarted := newCatalog(t, neverCalled(t))
 
-	if got := restarted.List(t.Context(), "claude", nil, nil); len(got) != 1 || got[0].Value != "m" {
+	if got, _ := restarted.List(t.Context(), "claude", nil, nil); len(got) != 1 || got[0].Value != "m" {
 		t.Errorf("the list after a restart is %v", got)
 	}
 }
@@ -137,7 +137,7 @@ func TestAProgramThatFailsListsTheFallbackModels(t *testing.T) {
 	c := newCatalog(t, func(context.Context, []string, []string) ([]model.Model, error) {
 		return nil, errors.New("the program lists no model")
 	})
-	if got := c.List(t.Context(), "claude", nil, nil); len(got) != len(model.GetFallback()) {
+	if got, isListed := c.List(t.Context(), "claude", nil, nil); len(got) != len(model.GetFallback()) || isListed {
 		t.Errorf("the models are %v", got)
 	}
 }
@@ -148,7 +148,7 @@ func TestAProgramThatIsNotInstalledListsTheFallbackModels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	list := c.List(t.Context(), "", nil, nil)
+	list, _ := c.List(t.Context(), "", nil, nil)
 	if reported == nil {
 		t.Error("expected List to report error when program is not installed")
 	}

@@ -24,8 +24,8 @@ func (f *fakeProgram) List(_ context.Context, command []string) ([]model.Model, 
 }
 
 func TestTheCacheKeepsTheListFor10MinutesAndTheFailureFor30Seconds(t *testing.T) {
-	if modelListLimit != 7*time.Second {
-		t.Errorf("modelListLimit = %v, want 7s", modelListLimit)
+	if modelListLimit != 25*time.Second {
+		t.Errorf("modelListLimit = %v, want 25s", modelListLimit)
 	}
 	if listLifetime != 10*time.Minute {
 		t.Errorf("listLifetime = %v, want 10m", listLifetime)

@@ -51,10 +51,12 @@ func askCodexModels(ctx context.Context, command []string) (models []agentmodel.
 		return nil, err
 	}
 	// A process that left the group of Codex survives its end and can hold the output open.
-	closeOutput := sync.OnceValue(out.Close)
-	context.AfterFunc(running, func() { _ = closeOutput() })
+	var outputErr error
+	closeOutput := sync.OnceFunc(func() { outputErr = out.Close() })
+	context.AfterFunc(running, closeOutput)
 	defer func() {
-		closeErr := errors.Join(in.Close(), closeOutput())
+		closeOutput()
+		closeErr := errors.Join(in.Close(), outputErr)
 		waitErr := WaitForExit(cmd, stop)
 		if isStopped(waitErr) {
 			waitErr = nil

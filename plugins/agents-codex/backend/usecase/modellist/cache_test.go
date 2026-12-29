@@ -19,8 +19,8 @@ func newTestCache(now Clock) *Cache {
 }
 
 func TestTheLimitsOfAListing(t *testing.T) {
-	if listLimit != 7*time.Second {
-		t.Errorf("listLimit = %v, want 7s", listLimit)
+	if listLimit != 25*time.Second {
+		t.Errorf("listLimit = %v, want 25s", listLimit)
 	}
 	if failureBackoff != 30*time.Second {
 		t.Errorf("failureBackoff = %v, want 30s", failureBackoff)

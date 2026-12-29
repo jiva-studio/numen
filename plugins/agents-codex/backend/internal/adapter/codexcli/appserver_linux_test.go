@@ -6,18 +6,23 @@ import (
 	"time"
 )
 
-func TestTheListingEndsAtItsDeadlineWhileAnotherProcessHoldsTheOutput(t *testing.T) {
+func TestAskCodexModelsDeadlineWithOpenOutput(t *testing.T) {
 	script := writeScript(t, "codex", "setsid sleep 20 &\nwait\n")
 	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 	defer cancel()
-	started := time.Now()
+	ended := make(chan error, 1)
 
-	_, err := askCodexModels(ctx, []string{script})
+	go func() {
+		_, err := askCodexModels(ctx, []string{script})
+		ended <- err
+	}()
 
-	if err == nil {
-		t.Error("a listing that was cut off reported no error")
-	}
-	if elapsed := time.Since(started); elapsed > 10*time.Second {
-		t.Errorf("the listing ended after %v, want about 1 s", elapsed)
+	select {
+	case err := <-ended:
+		if err == nil {
+			t.Error("a listing that was cut off reported no error")
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("the listing did not end at its deadline")
 	}
 }

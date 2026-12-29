@@ -48,13 +48,13 @@ const (
 )
 
 // modelReadTimeout is how long a read of the models may take, and of the reasoning levels, which a provider
-// can read from its list of models.
-const modelReadTimeout = 8 * time.Second
+// can read from its list of models. An agent program is slow to start while the application starts.
+const modelReadTimeout = 30 * time.Second
 
 // GrantedReadTimeout is how long a read of the options may take from a provider that holds a grant: it
 // can read options from the connections the grant reaches, each of which may first start its plugin (30 s
 // at most) and then read its models (modelReadTimeout).
-const GrantedReadTimeout = 40 * time.Second
+const GrantedReadTimeout = 70 * time.Second
 
 // ConfigRevisions names the configuration a plugin has now; equal revisions are one configuration.
 type ConfigRevisions interface {
