@@ -1,5 +1,5 @@
 // Package choicefile keeps, in the data folder the host grants the plugin, what the person chose on this device: the
-// identities that chose Numen Sync at each sync server address, and the declared data that is turned off.
+// identities that chose Numen Sync at each sync server address or whose choice ended there, and the declared data that is turned off.
 package choicefile
 
 import (
@@ -22,10 +22,11 @@ const (
 	dirMode  = 0o700
 )
 
-// document is the stored form: the account fingerprints that chose Numen Sync, and those whose deletion of the cloud data
-// waits for an answer, per normalized server address.
+// document is the stored form: the account fingerprints that chose Numen Sync, those whose choice was cleared, and those whose
+// deletion of the cloud data waits for an answer, per normalized server address.
 type document struct {
 	Servers   map[string][]string `json:"servers"`
+	Cleared   map[string][]string `json:"cleared,omitempty"`
 	Deletions map[string][]string `json:"deletions,omitempty"`
 }
 
@@ -66,14 +67,25 @@ func (c *Choices) IsChosen(_ context.Context, account string) (bool, error) {
 	return c.isListed(func(stored document) map[string][]string { return stored.Servers }, account)
 }
 
-// Choose records that the account chose Numen Sync at the server.
-func (c *Choices) Choose(_ context.Context, account string) error {
-	return c.file.change(func(stored *document) bool { return addAccount(stored.Servers, c.server, account) })
+// IsCleared reports whether the choice of the account at the server was cleared and not made again since.
+func (c *Choices) IsCleared(_ context.Context, account string) (bool, error) {
+	return c.isListed(func(stored document) map[string][]string { return stored.Cleared }, account)
 }
 
-// Clear forgets the choice of the account at the server.
+// Choose records that the account chose Numen Sync at the server.
+func (c *Choices) Choose(_ context.Context, account string) error {
+	return c.file.change(func(stored *document) bool {
+		isAdded := addAccount(stored.Servers, c.server, account)
+		return removeAccount(stored.Cleared, c.server, account) || isAdded
+	})
+}
+
+// Clear forgets the choice of the account at the server and records that it was cleared, also where none was recorded.
 func (c *Choices) Clear(_ context.Context, account string) error {
-	return c.file.change(func(stored *document) bool { return removeAccount(stored.Servers, c.server, account) })
+	return c.file.change(func(stored *document) bool {
+		isRemoved := removeAccount(stored.Servers, c.server, account)
+		return addAccount(stored.Cleared, c.server, account) || isRemoved
+	})
 }
 
 // MarkDeletion records that the device sent the deletion of the cloud data of the account at the server.
@@ -154,6 +166,9 @@ func (f *File) read() (document, error) {
 	if stored.Servers == nil {
 		stored.Servers = map[string][]string{}
 	}
+	if stored.Cleared == nil {
+		stored.Cleared = map[string][]string{}
+	}
 	if stored.Deletions == nil {
 		stored.Deletions = map[string][]string{}
 	}
@@ -196,11 +211,11 @@ func (f *File) getPath() (string, bool) {
 }
 
 func newDocument() document {
-	return document{Servers: map[string][]string{}, Deletions: map[string][]string{}}
+	return document{Servers: map[string][]string{}, Cleared: map[string][]string{}, Deletions: map[string][]string{}}
 }
 
 func cloneDocument(stored document) document {
-	return document{Servers: cloneServers(stored.Servers), Deletions: cloneServers(stored.Deletions)}
+	return document{Servers: cloneServers(stored.Servers), Cleared: cloneServers(stored.Cleared), Deletions: cloneServers(stored.Deletions)}
 }
 
 func cloneServers(servers map[string][]string) map[string][]string {

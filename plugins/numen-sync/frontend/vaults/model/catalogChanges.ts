@@ -10,10 +10,13 @@ const getCatalogKey = (change: StatusChange | undefined): string | undefined => 
     .filter((one) => one.state === 'connected')
     .map((one) => one.remoteId)
     .sort()
-  return [change.status.catalogChanges, ...synced].join(' ')
+  return [change.status.isSyncChosen, change.status.catalogChanges, ...synced].join(' ')
 }
 
-/** Refreshes the cloud vaults of the window when the catalog or the synced vaults change, not on the first status. */
+/**
+ * Refreshes the cloud vaults of the window when Numen Sync is chosen, or the catalog or the synced vaults change, not on
+ * the first status.
+ */
 export function followCatalogChanges(deps: {
   readonly store: Pick<StatusStore, 'change'>
   readonly vaults: Pick<VaultsHost, 'refreshCloud'> | undefined

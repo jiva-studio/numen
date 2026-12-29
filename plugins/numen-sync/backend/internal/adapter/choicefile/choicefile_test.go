@@ -69,20 +69,13 @@ func TestChoices_LastWhileThePluginRunsWhereTheHostGrantsNoFolder(t *testing.T) 
 	expectChosen(t, choicefile.New(cache.GetDataDir).GetChoices(server), "acct-1", false)
 }
 
-func TestChoices_HandlesDuplicateChooseLastClearAndMissingClear(t *testing.T) {
+func TestChoices_HandlesDuplicateChooseAndLastClear(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(cache.EnvDataDir, dir)
 	choices := choicefile.New(cache.GetDataDir)
 	c := choices.GetChoices(server)
 
-	if err := c.Clear(t.Context(), "missing"); err != nil {
-		t.Fatalf("Clear missing: %v", err)
-	}
 	path := filepath.Join(dir, "choices.json")
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("Clear missing should not write file, stat err = %v", err)
-	}
-
 	if err := c.Choose(t.Context(), "acct-1"); err != nil {
 		t.Fatal(err)
 	}
@@ -104,10 +97,34 @@ func TestChoices_HandlesDuplicateChooseLastClearAndMissingClear(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(raw), server) {
+	if !strings.Contains(string(raw), `"servers":{}`) {
 		t.Errorf("clearing last account should delete server key, got %s", string(raw))
 	}
 	expectChosen(t, c, "acct-1", false)
+}
+
+func TestChoices_RememberAClearedChoiceUntilItIsMadeAgain(t *testing.T) {
+	t.Setenv(cache.EnvDataDir, t.TempDir())
+	expectCleared := func(want bool) {
+		t.Helper()
+		isCleared, err := choicefile.New(cache.GetDataDir).GetChoices(server).IsCleared(t.Context(), "acct-1")
+		if err != nil || isCleared != want {
+			t.Errorf("IsCleared = (%v, %v), want %v", isCleared, err, want)
+		}
+	}
+	choices := choicefile.New(cache.GetDataDir).GetChoices(server)
+	expectCleared(false)
+
+	if err := choices.Clear(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+	expectCleared(true)
+
+	if err := choices.Choose(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+	expectCleared(false)
+	expectChosen(t, choices, "acct-1", true)
 }
 
 func TestChoices_InvalidAddressAndCorruptOrNullJSON(t *testing.T) {

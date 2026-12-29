@@ -2,10 +2,12 @@
  * The devices of the identity on the Account page, each with the line under its name, the removal of one, and the
  * deletion of the identity from this phone, after which the identity is read again. One runs at a time, and one
  * that failed is reported to `onFailure`, once for a removal that the server failed; why the devices could not be
- * listed is `problem`. `useJoinedDevices` adds the devices that joined the identity.
+ * listed is `problem`. The devices are read again while a removal is under way. `useJoinedDevices` adds the devices that
+ * joined the identity.
  */
 import { computed, ref } from 'vue'
 import type { Result } from '@numen/result'
+import type { Timer } from '@numen/mobile-ui'
 import { formatDay, getDateLocale, getNow } from '@numen/ui'
 import {
   createDevicesState,
@@ -20,6 +22,7 @@ import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFa
 import { t } from '@/shared/lib/t'
 import { takeFailedRemovals } from '../lib/removals'
 import { useJoinedDevices } from './useJoinedDevices'
+import { useRemovalRefresh } from './useRemovalRefresh'
 
 /** A device of the identity as the Account page shows it. */
 export interface DeviceRow {
@@ -49,6 +52,7 @@ export function useDevices(
   },
   preferences: DevicePreferences,
   state: DevicesState = createDevicesState(),
+  timer?: Timer,
 ) {
   const devices = state.list.current
   const problem = ref('')
@@ -65,9 +69,16 @@ export function useDevices(
     })),
   )
 
+  const refreshRemoval = useRemovalRefresh(
+    () => rows.value.some(({ isRemoving }) => isRemoving),
+    load,
+    timer,
+  )
+
   async function load(): Promise<void> {
     const listed = await state.list.update(() => identity.devices.list())
     problem.value = listed.ok ? '' : listed.error
+    refreshRemoval()
     await readSeenAt(state, preferences)
     for (const { name, removalDetail } of takeFailedRemovals(
       devices.value,

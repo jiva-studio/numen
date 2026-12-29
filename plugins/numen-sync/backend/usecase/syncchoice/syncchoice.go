@@ -5,9 +5,12 @@ package syncchoice
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync/atomic"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
@@ -47,11 +50,18 @@ func (u *Choose) Execute(ctx context.Context) error {
 	return nil
 }
 
-// GetDeps are what GetChoice reads. Host and Links are optional: without them only the recorded choice counts. Keeper
+// Cleared reports whether the choice of an account was cleared, as after the person deleted the account.
+type Cleared interface {
+	IsCleared(ctx context.Context, account string) (bool, error)
+}
+
+// GetDeps are what GetChoice reads. Host and Links are optional: without them no linked vault counts as the choice. Cleared
+// is optional: without it no restored identity counts as the choice. Keeper
 // is optional: it receives the request to keep the backend running while the choice holds, and Warn logs a failed request.
 type GetDeps struct {
 	Identity ports.Identity
 	Choice   ports.SyncChoice
+	Cleared  Cleared
 	Host     ports.Host
 	Links    ports.Links
 	Keeper   ports.ProcessKeeper
@@ -71,9 +81,9 @@ func NewGetChoice(deps GetDeps) *GetChoice {
 	return &GetChoice{deps: deps, turn: make(chan struct{}, 1), confirmed: atomic.Pointer[bool]{}}
 }
 
-// Execute reports whether the identity of this device chose Numen Sync at the server, or a vault of this device is linked
-// to the server, and tells the keeper when the answer differs from the last it took. A device with no identity gets
-// session.ErrNoIdentity.
+// Execute reports whether the identity of this device chose Numen Sync at the server, a restore from the recovery words added
+// this device to an account that exists and the choice was not cleared since, or a vault of this device is linked to the server.
+// It tells the keeper when the answer differs from the last it took. A device with no identity gets session.ErrNoIdentity.
 func (u *GetChoice) Execute(ctx context.Context) (bool, error) {
 	isChosen, err := u.readChoice(ctx)
 	if err != nil || u.deps.Keeper == nil || isSame(u.confirmed.Load(), isChosen) {
@@ -115,10 +125,31 @@ func (u *GetChoice) readChoice(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	isChosen, err := u.deps.Choice.IsChosen(ctx, public.AccountFingerprint)
-	if err != nil || isChosen || u.deps.Host == nil || u.deps.Links == nil {
+	if err != nil || isChosen {
 		return isChosen, err
 	}
+	if isRestored, err := u.isRestored(ctx, public); err != nil || isRestored {
+		return isRestored, err
+	}
+	if u.deps.Host == nil || u.deps.Links == nil {
+		return false, nil
+	}
 	return u.hasLinkedVault(ctx)
+}
+
+func (u *GetChoice) isRestored(ctx context.Context, public session.Identity) (bool, error) {
+	if u.deps.Cleared == nil {
+		return false, nil
+	}
+	chain, err := identity.ParseChain(public.Chain)
+	if err != nil {
+		return false, fmt.Errorf("read the devices of the identity: %w", err)
+	}
+	if !chain.GetRoster().IsAddedByRestore(public.DeviceSignKey) {
+		return false, nil
+	}
+	isCleared, err := u.deps.Cleared.IsCleared(ctx, public.AccountFingerprint)
+	return err == nil && !isCleared, err
 }
 
 func (u *GetChoice) hasLinkedVault(ctx context.Context) (bool, error) {

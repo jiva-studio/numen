@@ -64,6 +64,17 @@ describe('the cloud vaults of the window on a change of the catalog', () => {
     expect(vaults.countCloudRefreshes()).toBe(2)
   })
 
+  it('are read again once Numen Sync is chosen on this device', async () => {
+    const { change, vaults } = setup()
+    change.value = { ...answer(0), status: { ...answer(0).status, isSyncChosen: false } }
+    await nextTick()
+
+    change.value = answer(0)
+    await nextTick()
+
+    expect(vaults.countCloudRefreshes()).toBe(1)
+  })
+
   it('refresh the cloud vaults when the identity is removed and the count resets to zero', async () => {
     const { change, vaults } = setup()
     change.value = answer(5)
