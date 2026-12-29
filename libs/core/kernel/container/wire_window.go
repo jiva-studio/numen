@@ -22,6 +22,7 @@ import (
 	historydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/history"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/filebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
@@ -84,16 +85,17 @@ func (c Config) openWindow(
 	query := newFindSearchResults(openQueryPorts(install, exec, settingsDeps, vaultDeps), settingsDeps, search, db, launch.Source, reports)
 	runs := searchwiring.NewSearchRuns(plugins.Tasks, launch.Generations, query, getPluginNames(exec.Runtime.Resolver), exec.Runtime.Manifests, vaultDeps.Clock)
 	windowwiring.MountSearch(opened, session, search, install.Endpoints.lender, vaultDeps.Clock, runs)
-	windowwiring.MountVectorRecipes(opened, db, data.deletion)
-	mountServices(opened, install, exec, settingsDeps, vaultDeps, startup)
+	windowwiring.MountVectorRecipes(opened, db, data.vectors.DeleteRecipe)
+	mountServices(opened, install, exec, settingsDeps, vaultDeps, startup, data.vectors.VaultData)
 	licenseHandler := windowlicense.NewService(licenses)
 	opened.Installation.Mount(editor.NewRoute(windowlicense.NewRoute(licenseHandler, opened.Page.Gate.CountQuestions())))
 	mountIdentity(opened, install, exec, vaultDeps, res, editor.GetFrameDialog(startup.Frame))
 	mountKeyFile(opened, res)
 	mountLogs(opened, getLogEntries(res), install, settingsDeps, vaultDeps)
+	*data.built = windowkeptfiles.Window{Source: launch.Source.SearchSource, WriteWake: opened.Plugins.WriteWake}
+	data.files.ReadArrived(ctx)
 	opened.Start(ctx, startup.Vault, launch.Server, launch.Start, startup.Out)
 	trims.Start(ctx)
-	*data.built = windowkeptfiles.Window{Source: launch.Source.SearchSource, WriteWake: opened.Plugins.WriteWake}
 	data.files.Start(ctx)
 	installation, err := connectWindow(ctx, install, exec, vaultDeps, opened, startup)
 	indexsweep.RemoveAbsentSources(ctx, createSourceRemoval(install.Endpoints.lender), exec.Runtime.Listing, install.SafeMode, settingsDeps.HandleError)
@@ -153,10 +155,10 @@ func newTabKinds(exec *PluginExecution, settingsDeps settingswiring.Parts, vault
 
 func mountServices(
 	w *windowwiring.Routes, install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts,
-	startup windowwiring.Startup,
+	startup windowwiring.Startup, vectors textversion.DataRemoval,
 ) {
 	history := vaultwiring.NewHistoryData(vaultDeps, startup.DB, getDataWake(exec))
-	coreData := map[string]textversion.DataRemoval{historydomain.DataID: history}
+	coreData := map[string]textversion.DataRemoval{historydomain.DataID: history, vector.DataID: vectors}
 	windowwiring.MountPluginData(w, vaultDeps, servicebridge.NewStoreCleanup(exec.Runtime.Starter, exec.Runtime.Listing), func() textversion.SourceRemoval {
 		sources := GetPluginSources(install.Endpoints)
 		if sources == nil {

@@ -254,3 +254,19 @@ func TestCleanFiles_RemovesTheFileOfRemovedTexts(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoveData_DeletesTheFilesOfAVault(t *testing.T) {
+	d := openDevice(t)
+	saveBook(t, d, "heat flows")
+	d.flush(t)
+	files := derivedfile.DataFiles{}
+	deletion := vectorrecipe.NewDeleteVaultFiles(vectorrecipe.NewFilesLock(files), files, d.states, func(domain.VaultID) {})
+
+	if err := deletion.RemoveData(t.Context(), d.vault); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := d.listFiles(t); len(got) != 0 {
+		t.Errorf("the files %v are left, want none", got)
+	}
+}

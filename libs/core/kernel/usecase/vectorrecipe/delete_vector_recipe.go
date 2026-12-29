@@ -69,11 +69,16 @@ func (u *DeleteVectorRecipe) Execute(ctx context.Context, recipe string) error {
 }
 
 func (u *DeleteVectorRecipe) removeFiles(ctx context.Context, v domain.Vault, recipe string) error {
-	named, err := u.listFilesOf(ctx, v, recipe)
-	if err != nil || len(named) == 0 {
+	found, err := listVectorFiles(ctx, u.stored.Files, v)
+	if err != nil || len(found) == 0 {
 		return err
 	}
+	isRemoved := false
 	err = u.stored.Lock.claimAndRun(ctx, v, func() error {
+		named, err := u.listFilesOf(ctx, v, recipe)
+		if err != nil {
+			return err
+		}
 		for _, name := range named {
 			if err := u.stored.Files.Remove(ctx, v, name); err != nil && !errors.Is(err, edit.ErrNotExist) {
 				return err
@@ -81,18 +86,25 @@ func (u *DeleteVectorRecipe) removeFiles(ctx context.Context, v domain.Vault, re
 			if err := u.stored.States.ForgetFile(ctx, v.ID, name); err != nil {
 				return err
 			}
+			isRemoved = true
 		}
 		return nil
 	})
+	if isRemoved {
+		u.stored.Report(v.ID)
+	}
 	if err != nil {
 		return fmt.Errorf("delete the files of vectors of %s: %w", v.ID, err)
 	}
-	u.stored.Report(v.ID)
 	return nil
 }
 
 func (u *DeleteVectorRecipe) listFilesOf(ctx context.Context, v domain.Vault, recipe string) ([]string, error) {
 	found, err := listVectorFiles(ctx, u.stored.Files, v)
+	if err != nil {
+		return nil, err
+	}
+	states, err := u.stored.States.ListFiles(ctx, v.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +115,12 @@ func (u *DeleteVectorRecipe) listFilesOf(ctx context.Context, v domain.Vault, re
 		if err == nil {
 			file, err = u.stored.Format.DecodeFile(ctx, data)
 		}
-		if errors.Is(err, edit.ErrNotExist) || errors.Is(err, vector.ErrDamagedFile) || errors.Is(err, vector.ErrNewerFile) {
+		// A damaged file is of the recipe it was read with before.
+		if errors.Is(err, vector.ErrDamagedFile) {
+			state, _ := findState(states, one.Path)
+			file.Recipe.Key, err = state.Recipe, nil
+		}
+		if errors.Is(err, edit.ErrNotExist) || errors.Is(err, vector.ErrNewerFile) {
 			continue
 		}
 		if err != nil {

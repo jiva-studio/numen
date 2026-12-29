@@ -12,15 +12,27 @@ import (
 type Set struct {
 	keepers []Keeper
 	files   []*Files
+	report  window.ErrorHandler
 }
 
 // NewSet returns the keeping over the use cases. A failure goes to report.
 func NewSet(report window.ErrorHandler, keepers ...Keeper) *Set {
-	set := &Set{keepers: keepers}
+	set := &Set{keepers: keepers, report: report}
 	for _, keeper := range keepers {
 		set.files = append(set.files, NewFiles(keeper, report))
 	}
 	return set
+}
+
+// ReadArrived reads the files that came from other devices and are not read yet, before the keeping starts.
+func (s *Set) ReadArrived(ctx context.Context) {
+	for _, keeper := range s.keepers {
+		if reader, isReader := keeper.(interface {
+			ReadArrived(ctx context.Context, report window.ErrorHandler)
+		}); isReader {
+			reader.ReadArrived(ctx, s.report)
+		}
+	}
 }
 
 // Start starts every keeping.

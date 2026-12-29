@@ -5,15 +5,14 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/windowwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/history"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vectorrecipe"
 )
 
 // windowData is the keeping of the files of the history and the vectors beside a window. built is set once the window
 // is built, before the keeping starts.
 type windowData struct {
-	files    *windowkeptfiles.Set
-	deletion *vectorrecipe.DeleteVectorRecipe
-	built    *windowkeptfiles.Window
+	files   *windowkeptfiles.Set
+	vectors vaultwiring.VectorFiles
+	built   *windowkeptfiles.Window
 }
 
 func openWindowData(
@@ -21,10 +20,10 @@ func openWindowData(
 ) windowData {
 	built := &windowkeptfiles.Window{}
 	keepHistory := vaultwiring.NewKeepHistoryFiles(vaultDeps, startup.DB, startup.Ports.Vaults, limits, getDataWake(exec))
-	keepVectors, deletion := vaultwiring.NewVectorFiles(vaultDeps, startup.DB, startup.Ports.Vaults, built.GetCurrentRecipe,
+	vectors := vaultwiring.NewVectorFiles(vaultDeps, startup.DB, startup.Ports.Vaults, built.GetCurrentRecipe,
 		vaultwiring.VectorReports{Changed: getDataWake(exec), Imported: built.ReportImported})
-	files := windowkeptfiles.NewSet(getErrorHandler(c.IndexPath, res), keepHistory, keepVectors)
+	files := windowkeptfiles.NewSet(getErrorHandler(c.IndexPath, res), keepHistory, vectors.Keep)
 	startup.Closers, startup.Leaving = append(startup.Closers, files.Stop), append(startup.Leaving, files.Leave)
 	startup.WakeCoreData = files.Wake
-	return windowData{files: files, deletion: deletion, built: built}
+	return windowData{files: files, vectors: vectors, built: built}
 }

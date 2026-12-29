@@ -74,16 +74,27 @@ func (u *KeepFiles) Execute(ctx context.Context, report window.ErrorHandler) {
 	}
 }
 
-func (u *KeepFiles) keepAll(ctx context.Context, isWriteDue bool, report window.ErrorHandler) {
+// ReadArrived reads the files that are new or changed, so their vectors are in the index before a vector pass starts.
+func (u *KeepFiles) ReadArrived(ctx context.Context, report window.ErrorHandler) {
 	err := u.visitVaults(func(v domain.Vault) error {
 		skipped, err := u.read.Execute(ctx, v)
 		for _, one := range skipped {
 			report(one)
 		}
+		return err
+	})
+	if err != nil && ctx.Err() == nil {
+		report(err)
+	}
+}
+
+func (u *KeepFiles) keepAll(ctx context.Context, isWriteDue bool, report window.ErrorHandler) {
+	u.ReadArrived(ctx, report)
+	err := u.visitVaults(func(v domain.Vault) error {
 		if !isWriteDue {
-			return err
+			return nil
 		}
-		return errors.Join(err, u.write(ctx, v), u.clean(ctx, v))
+		return errors.Join(u.write(ctx, v), u.clean(ctx, v))
 	})
 	if err != nil && ctx.Err() == nil {
 		report(err)

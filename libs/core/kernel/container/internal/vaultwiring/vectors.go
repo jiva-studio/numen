@@ -13,11 +13,17 @@ type VectorReports struct {
 	Changed, Imported vectorrecipe.VaultReport
 }
 
-// NewVectorFiles returns the keeping of the files of vectors of the vaults of the list and the deletion of the vectors
-// of a recipe, which take one lock over the files.
+// VectorFiles are the use cases over the files of vectors, which take one lock over them.
+type VectorFiles struct {
+	Keep         *vectorrecipe.KeepFiles
+	DeleteRecipe *vectorrecipe.DeleteVectorRecipe
+	VaultData    *vectorrecipe.DeleteVaultFiles
+}
+
+// NewVectorFiles creates the use cases over the files of vectors of the vaults of the list.
 func NewVectorFiles(
 	c Parts, db *Index, vaults vaultport.VaultList, recipe vectorrecipe.CurrentRecipe, reports VectorReports,
-) (*vectorrecipe.KeepFiles, *vectorrecipe.DeleteVectorRecipe) {
+) VectorFiles {
 	states, files, format := db.Vaults().VectorFiles(), derivedfile.DataFiles{Options: c.Options}, vectorfile.Codec{}
 	lock := vectorrecipe.NewFilesLock(files)
 	read := vectorrecipe.NewReadFiles(vectorrecipe.ReadFilesDeps{
@@ -34,5 +40,9 @@ func NewVectorFiles(
 	deletion := vectorrecipe.NewDeleteVectorRecipe(db.Chunks().VectorIndex()).WithFiles(vectorrecipe.DeleteVectorRecipeDeps{
 		Vaults: vaults, Lock: lock, Files: files, Format: format, States: states, Report: reports.Changed,
 	})
-	return vectorrecipe.NewKeepFiles(vaults, read, write.Execute, clean.Execute, c.Clock), deletion
+	return VectorFiles{
+		Keep:         vectorrecipe.NewKeepFiles(vaults, read, write.Execute, clean.Execute, c.Clock),
+		DeleteRecipe: deletion,
+		VaultData:    vectorrecipe.NewDeleteVaultFiles(lock, files, states, reports.Changed),
+	}
 }

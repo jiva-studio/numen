@@ -80,6 +80,11 @@ func (u *ReadFiles) read(ctx context.Context, v domain.Vault) (skipped []error, 
 		return nil, err
 	}
 	added := 0
+	defer func() {
+		if added > 0 {
+			u.report(v.ID)
+		}
+	}()
 	for _, one := range found {
 		state, isKnown := findState(states, one.Path)
 		if isKnown && state.Size == one.Size && state.ModTime.Equal(one.ModTime) {
@@ -91,13 +96,10 @@ func (u *ReadFiles) read(ctx context.Context, v domain.Vault) (skipped []error, 
 			skipped = append(skipped, fmt.Errorf("skip the file of vectors %s of %s: %w", state.Name, v.ID, err))
 			err = u.states.SaveFile(ctx, v.ID, state, nil)
 		}
+		added += count
 		if err != nil {
 			return skipped, err
 		}
-		added += count
-	}
-	if added > 0 {
-		u.report(v.ID)
 	}
 	return skipped, nil
 }
