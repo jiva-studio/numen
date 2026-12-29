@@ -131,7 +131,8 @@ func readLogFiles(ctx context.Context, store ports.LogStore) ([]ports.Entry, err
 //
 // A run writes one file of its own and nothing else ever appends to it, which
 // is what makes two machines' histories merge by being put together: no file is
-// ever written by two of them.
+// ever written by two of them. The name is in lower case, as the names of the
+// files the manifest declares as data of the vault are.
 func (u Log) Open(_ context.Context, v domain.Vault, now time.Time) (*LogWriter, error) {
 	store, err := u.Stores.Open(v)
 	if err != nil {
@@ -141,7 +142,7 @@ func (u Log) Open(_ context.Context, v domain.Vault, now time.Time) (*LogWriter,
 	if err != nil {
 		return nil, err
 	}
-	return &LogWriter{mu: sync.Mutex{}, store: store, format: u.Format, run: id, stopped: nil}, nil
+	return &LogWriter{mu: sync.Mutex{}, store: store, format: u.Format, run: strings.ToLower(id), stopped: nil}, nil
 }
 
 // LogWriter is one session of review, and the file it appends to.

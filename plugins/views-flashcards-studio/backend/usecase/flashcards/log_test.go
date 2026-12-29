@@ -532,6 +532,9 @@ func TestARunIsKnownByTheFileItWrites(t *testing.T) {
 	if len(target) != 1 || target[0] != name+".jsonl" {
 		t.Errorf("the run is known as %q and the vault holds %v", name, target)
 	}
+	if name != strings.ToLower(name) {
+		t.Errorf("the run is known as %q, want a name in lower case", name)
+	}
 }
 
 // The history screen opens each run file once. The days behind and the days
