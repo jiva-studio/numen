@@ -60,7 +60,7 @@ func connectWindow(
 	access := opened.Plugins
 	exec.Runtime.pluginBinding.SetVaultPath(state.GetCurrentVault().Path)
 	hooks := pluginVaultHooks{WriteWake: access.WriteWake, ReportListed: state.ReportFilesListed, Notes: &access.Notes, Moves: access.Moves}
-	hooks.ListPlugins, hooks.WakePlugins = exec.Runtime.Listing.ListPlugins, getDataWake(exec)
+	hooks.ListPlugins, hooks.WakePlugins = exec.Runtime.Listing.ListPlugins, getFileWake(exec)
 	hooks.WakeCoreData = startup.WakeCoreData
 	if err := installPluginVault(install, vaultDeps, startup.Ports, startup.DB, state.GetShownVault, hooks); err != nil {
 		return nil, errors.Join(err, opened.Installation.CloseContext(ctx))
@@ -125,7 +125,7 @@ func (c Config) OpenShell(exec *PluginExecution, prefs *PluginPreferences, endpo
 	api.Vaults = &vaultList
 	api.ResolveLinks = query.NewResolveVaultLinks(ports.Vaults, query.NewResolveLinks(db.Notes().Queries()))
 	hooks := pluginVaultHooks{IndexState: api.EnsureIndexed, WatchMoves: api.WatchIndexChanges}
-	hooks.ListPlugins, hooks.WakePlugins = exec.Runtime.Listing.ListPlugins, getDataWake(exec)
+	hooks.ListPlugins, hooks.WakePlugins = exec.Runtime.Listing.ListPlugins, getFileWake(exec)
 	if err := installPluginVault(install, vaultDeps, ports, db, func() (domain.Vault, bool) { return domain.Vault{}, false }, hooks); err != nil {
 		return closers, err
 	}

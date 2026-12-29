@@ -43,7 +43,7 @@ type pluginVaultHooks struct {
 	Moves        note.TellMove
 	ListPlugins  func() []manifest.DiscoveredPlugin
 	CoreData     manifest.VaultDataList
-	WakePlugins  func(domain.VaultID)
+	WakePlugins  func(v domain.VaultID, name string)
 	WakeCoreData func(vaultID domain.VaultID, entryID string)
 }
 
@@ -99,15 +99,23 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 	index := hostvault.NewIndexRefresh(vaultwiring.CreateRefresh(vaultDeps, db, db.Notes().Repository())).UpdateIndex
 	useCases := vaultwiring.CreateNoteUseCases(vaultDeps, db, index, vaultwiring.NoteViews{Moves: hooks.Moves})
 	stores := derivedfile.PluginStores{Options: vaultconfig.Options{ServiceDir: install.ServiceDir}}
+	paths, data := newDataPaths(install, hooks), derivedfile.DataFiles(stores)
 	storeReaders := func(v domain.Vault, pluginID string) (pluginvault.StoreReader, error) {
 		return stores.Open(v, pluginID)
 	}
 	storeWriters := func(v domain.Vault, pluginID string) (pluginvault.StoreWriter, error) {
-		return stores.OpenWriter(v, pluginID)
+		writer, err := stores.OpenWriter(v, pluginID)
+		if err != nil {
+			return nil, err
+		}
+		return hostvault.NewReportingStore(writer, func(name string) {
+			if hooks.WakePlugins != nil && paths.IsDeclared(pluginID, name) {
+				hooks.WakePlugins(v.ID, pluginID+"/"+name)
+			}
+		}), nil
 	}
 	stat := file.NewHashFile(vaultDeps.Readers, vaultDeps.Writers)
 	scan := file.NewScanFiles(index)
-	paths, data := newDataPaths(install, hooks), derivedfile.DataFiles(stores)
 	return hostvault.NewAccess(
 		hostvault.Session{
 			GetCurrent: current,
@@ -230,4 +238,12 @@ func getInstalledPluginDir(listing installedPlugins, id string) (string, bool) {
 
 func getDataWake(exec *PluginExecution) func(domain.VaultID) {
 	return func(v domain.VaultID) { exec.Runtime.EmitFilesChanged(string(v), nil) }
+}
+
+// getFileWake wakes the plugins that take a file of the type of the changed file.
+func getFileWake(exec *PluginExecution) func(v domain.VaultID, name string) {
+	return func(v domain.VaultID, name string) {
+		content := exec.Watch.ContentTypeTable.GetContentType(name)
+		exec.Runtime.EmitFilesChanged(string(v), []domain.FileType{{Content: content}})
+	}
 }

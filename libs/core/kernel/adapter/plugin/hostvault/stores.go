@@ -57,3 +57,39 @@ func (s Stores) WriteCache(ctx context.Context, pluginID, name string, content [
 	}
 	return s.Cache.Write(ctx, pluginID, v.ID, name, content)
 }
+
+type reportingStore struct {
+	vault.StoreWriter
+	report func(name string)
+}
+
+// NewReportingStore returns the writer that passes the name of each file it changed to report.
+func NewReportingStore(writer vault.StoreWriter, report func(name string)) vault.StoreWriter {
+	return reportingStore{StoreWriter: writer, report: report}
+}
+
+func (s reportingStore) Append(ctx context.Context, name string, content []byte) error {
+	return s.reportAfter(s.StoreWriter.Append(ctx, name, content), name)
+}
+
+func (s reportingStore) Write(ctx context.Context, name string, content []byte) error {
+	return s.reportAfter(s.StoreWriter.Write(ctx, name, content), name)
+}
+
+func (s reportingStore) Delete(ctx context.Context, name string) error {
+	return s.reportAfter(s.StoreWriter.Delete(ctx, name), name)
+}
+
+func (s reportingStore) Rename(ctx context.Context, from, to string) error {
+	return s.reportAfter(s.StoreWriter.Rename(ctx, from, to), from, to)
+}
+
+func (s reportingStore) reportAfter(err error, names ...string) error {
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		s.report(name)
+	}
+	return nil
+}

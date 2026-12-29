@@ -119,7 +119,7 @@ type cliPluginWork struct {
 func newCLIPluginWork(install pluginInstall, exec *PluginExecution, r *cliRun) cliPluginWork {
 	open := func(vaultDeps vaultwiring.Parts, db *vaultwiring.Index, v domain.Vault) (*run.PluginWork, error) {
 		exec.Runtime.pluginBinding.SetVaultPath(v.Path)
-		hooks := pluginVaultHooks{ListPlugins: exec.Runtime.Listing.ListPlugins, WakePlugins: getDataWake(exec)}
+		hooks := pluginVaultHooks{ListPlugins: exec.Runtime.Listing.ListPlugins, WakePlugins: getFileWake(exec)}
 		if err := installCurrentVault(install, vaultDeps, db, v, hooks); err != nil {
 			return nil, err
 		}

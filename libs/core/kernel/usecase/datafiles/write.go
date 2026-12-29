@@ -14,15 +14,15 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
-// Report receives each declared file of a vault that was written or removed.
-type Report func(v domain.VaultID, entry vaultdata.Entry)
+// Report receives each declared file of a vault that was written or removed. name is relative to the service folder.
+type Report func(v domain.VaultID, entry vaultdata.Entry, name string)
 
 // NewReport returns a report that passes every file to wakePlugins and a file of the core to wakeCore also. Either
 // may be nil.
-func NewReport(wakePlugins func(domain.VaultID), wakeCore func(domain.VaultID, string)) Report {
-	return func(v domain.VaultID, entry vaultdata.Entry) {
+func NewReport(wakePlugins func(v domain.VaultID, name string), wakeCore func(domain.VaultID, string)) Report {
+	return func(v domain.VaultID, entry vaultdata.Entry, name string) {
 		if wakePlugins != nil {
-			wakePlugins(v)
+			wakePlugins(v, name)
 		}
 		if entry.Owner == "" && wakeCore != nil {
 			wakeCore(v, entry.ID)
@@ -144,7 +144,7 @@ func (u *Write) ExecuteRemove(ctx context.Context, v domain.Vault, path string, 
 	if err := u.writer.Remove(ctx, v, name); err != nil {
 		return 0, err
 	}
-	u.notify(v.ID, entry)
+	u.notify(v.ID, entry, name)
 	return 1, nil
 }
 
@@ -172,13 +172,13 @@ func (u *Write) write(
 	if err := u.writer.Write(ctx, v, name, from); err != nil {
 		return domain.FileStat{}, err
 	}
-	u.notify(v.ID, entry)
+	u.notify(v.ID, entry, name)
 	return stat(ctx, u.files, v, path, name)
 }
 
-func (u *Write) notify(v domain.VaultID, entry vaultdata.Entry) {
+func (u *Write) notify(v domain.VaultID, entry vaultdata.Entry, name string) {
 	if u.report != nil {
-		u.report(v, entry)
+		u.report(v, entry, name)
 	}
 }
 

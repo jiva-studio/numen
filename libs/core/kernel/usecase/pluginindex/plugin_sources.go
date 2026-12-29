@@ -248,7 +248,7 @@ func (u *PluginSources) canCommit(id domain.VaultID, update PluginPublication) b
 	state := u.active[collectionScope{vaultID: id, owner: key.Owner, collection: key.Collection}]
 	group := state.groups[key.GroupID]
 	return update.Generation != 0 && state.generation == update.Generation &&
-		update.Revision >= group.revision && (!group.isDeleted || update.IsDeleted)
+		update.Revision >= group.revision && (!group.isDeleted || update.IsDeleted || update.Revision > group.revision)
 }
 
 func (u *PluginSources) commit(ctx context.Context, id domain.VaultID, update PluginPublication, write func() error) error {
