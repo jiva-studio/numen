@@ -24,8 +24,6 @@ const (
 type Read struct {
 	paths Paths
 	files vaultport.DataReader
-	// known is the hash of each file a ranged read hashed, so that a big file read in many ranges is hashed once
-	// while its size and its modification time stay.
 	known sync.Map
 }
 
@@ -40,7 +38,7 @@ type knownHash struct {
 	hash  string
 }
 
-// NewRead returns the reads of the declared files of a vault.
+// NewRead takes the paths that limit every read to the declared files.
 func NewRead(paths Paths, files vaultport.DataReader) *Read {
 	return &Read{paths: paths, files: files}
 }
@@ -54,7 +52,7 @@ func (u *Read) Execute(ctx context.Context, v domain.Vault, path string) (domain
 	return stat(ctx, u.files, v, path, name)
 }
 
-// ExecuteContent returns the whole content of the file, with its stat.
+// ExecuteContent hashes the bytes it returns, so the hash matches them also when the file changes meanwhile.
 func (u *Read) ExecuteContent(ctx context.Context, v domain.Vault, path string) ([]byte, domain.FileStat, error) {
 	found, content, err := u.read(ctx, v, path, 0, math.MaxInt64)
 	if err != nil {

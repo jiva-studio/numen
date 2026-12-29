@@ -9,11 +9,9 @@ import (
 
 // VaultData is one set of files of the service folder that the core or a plugin declares as data of the vault.
 type VaultData struct {
-	// Owner is the plugin that declares the entry, empty for the core.
 	Owner string
 	ID    string
 	Title string
-	// Mask is a mask over paths of the vault, with wildcards in the last element only.
 	Mask  string
 	Files []domain.FileStat
 }

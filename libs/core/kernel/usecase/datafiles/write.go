@@ -15,7 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
-// Report is told of a declared file of a vault that was written or removed.
+// Report receives each declared file of a vault that was written or removed.
 type Report func(v domain.VaultID, entry vaultdata.Entry)
 
 // Write writes and removes declared files, and reports each change. Nothing is indexed, and a removed file does not

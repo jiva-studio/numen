@@ -8,8 +8,8 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// Listed is one declared entry and the files it names. The mask and the paths of the files are paths of the vault.
-type Listed struct {
+// EntryFiles is one declared entry and the files it names. The mask and the paths of the files are paths of the vault.
+type EntryFiles struct {
 	Entry vaultdata.Entry
 	Files []domain.FileStat
 }
@@ -26,17 +26,17 @@ func NewList(paths Paths, files vaultport.DataReader) *List {
 }
 
 // Execute returns the entries in the order they are declared, each with its files, without their hashes.
-func (u *List) Execute(ctx context.Context, v domain.Vault) ([]Listed, error) {
+func (u *List) Execute(ctx context.Context, v domain.Vault) ([]EntryFiles, error) {
 	if u.paths.ListEntries == nil {
 		return nil, nil
 	}
-	var out []Listed
+	var out []EntryFiles
 	for _, entry := range u.paths.ListEntries() {
 		found, err := u.files.List(ctx, v, entry.GetFolder())
 		if err != nil {
 			return nil, err
 		}
-		listed := Listed{Entry: entry}
+		listed := EntryFiles{Entry: entry}
 		listed.Entry.Mask = u.paths.getPath(entry.Mask)
 		for _, one := range found {
 			if entry.IsNaming(one.Path) {

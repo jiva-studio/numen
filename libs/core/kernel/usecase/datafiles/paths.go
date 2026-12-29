@@ -31,8 +31,6 @@ func (p Paths) IsInServiceFolder(path string) bool {
 	return strings.EqualFold(first, p.Folder)
 }
 
-// find returns the name in the service folder of the path, and the entry that names it. A path no entry names
-// returns vault.ErrOutside.
 func (p Paths) find(path string) (string, vaultdata.Entry, error) {
 	name, isInFolder := strings.CutPrefix(path, p.Folder+"/")
 	if isInFolder && p.ListEntries != nil {
@@ -47,7 +45,6 @@ func (p Paths) find(path string) (string, vaultdata.Entry, error) {
 
 func (p Paths) getPath(name string) string { return p.Folder + "/" + name }
 
-// stat returns the stat of the file at a declared path, with the hash of its content.
 func stat(
 	ctx context.Context, files vaultport.DataReader, v domain.Vault, path, name string,
 ) (_ domain.FileStat, err error) {
@@ -67,7 +64,6 @@ func stat(
 	return found, nil
 }
 
-// checkBaseline returns edit.ErrStale for a file that changed since the baseline. A zero baseline takes any file.
 func checkBaseline(
 	ctx context.Context, files vaultport.DataReader, v domain.Vault, path, name string, baseline domain.FileStat,
 ) error {

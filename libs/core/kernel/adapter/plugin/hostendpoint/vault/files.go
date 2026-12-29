@@ -276,10 +276,10 @@ func (e *filesCalls) ListVaultData(
 	return serve(ctx, e.calls, req,
 		func(code v1.ErrorCode) *v1.ListVaultDataResponse { return &v1.ListVaultDataResponse{Error: code} },
 		func(vault *Access) (*v1.ListVaultDataResponse, error) {
-			if vault.Data == nil {
+			if vault.Ranges == nil {
 				return nil, plugin.ErrNoVault
 			}
-			listed, err := vault.Data.ListVaultData(ctx)
+			listed, err := vault.Ranges.ListVaultData(ctx)
 			if err != nil {
 				return nil, err
 			}

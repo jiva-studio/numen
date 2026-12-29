@@ -31,8 +31,6 @@ type dataVault struct {
 	coreWoken []string
 }
 
-// openDataVault lends the vault of one installed plugin, which declares the files days/*.db of its folder, while
-// the core declares history/*.db.
 func openDataVault(t *testing.T) *dataVault {
 	t.Helper()
 	plugins := t.TempDir()
@@ -132,11 +130,11 @@ func TestAVaultProviderWritesReadsAndRemovesADeclaredFile(t *testing.T) {
 		t.Errorf("the plugins were woken %d times, want once for each write and removal", len(d.woken))
 	}
 	if len(d.coreWoken) != 0 {
-		t.Errorf("the core was told of %q, which is a file of a plugin", d.coreWoken)
+		t.Errorf("the core callback received %q for a file of a plugin, want none", d.coreWoken)
 	}
 }
 
-func TestAStagedFileIsPlacedAtADeclaredPathAndTheCoreIsTold(t *testing.T) {
+func TestAStagedFileIsPlacedAtADeclaredPathAndNotifiesTheCore(t *testing.T) {
 	d := openDataVault(t)
 	ctx := vaultdomain.WithVaultProvider(t.Context())
 	store, err := d.shared.Storage.OpenStoreWriter(journalPlugin)
@@ -156,7 +154,7 @@ func TestAStagedFileIsPlacedAtADeclaredPathAndTheCoreIsTold(t *testing.T) {
 		t.Errorf("the placed file has %q", got)
 	}
 	if !slices.Equal(d.coreWoken, []string{"history"}) || len(d.woken) != 1 {
-		t.Errorf("the core was told of %q and the plugins woken %d times", d.coreWoken, len(d.woken))
+		t.Errorf("the core callback received %q and the plugin callback ran %d times", d.coreWoken, len(d.woken))
 	}
 }
 
@@ -207,7 +205,7 @@ func TestOnlyAVaultProviderReachesADeclaredFile(t *testing.T) {
 	if _, err := d.shared.Writer.WriteFile(t.Context(), journalFile, []byte("theirs"), domain.FileStat{}); err == nil {
 		t.Error("a caller that is no vault provider wrote the file")
 	}
-	if _, err := d.shared.Data.ListVaultData(t.Context()); !errors.Is(err, vaultdomain.ErrOutside) {
+	if _, err := d.shared.Ranges.ListVaultData(t.Context()); !errors.Is(err, vaultdomain.ErrOutside) {
 		t.Errorf("the listing was %v, want ErrOutside", err)
 	}
 }
@@ -218,7 +216,7 @@ func TestTheListingHasEveryEntryAndTheFilesItNames(t *testing.T) {
 	d.put(t, ".numen/org.example.journal/days/notes.txt", "not named")
 	d.put(t, ".numen/org.example.journal/days/.monday.db.123", "a copy a write left")
 
-	listed, err := d.shared.Data.ListVaultData(vaultdomain.WithVaultProvider(t.Context()))
+	listed, err := d.shared.Ranges.ListVaultData(vaultdomain.WithVaultProvider(t.Context()))
 
 	if err != nil {
 		t.Fatal(err)

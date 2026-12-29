@@ -142,8 +142,7 @@ func (d *DerivedStore) Read(_ context.Context, name string) (_ []byte, err error
 	return raw, nil
 }
 
-// stat returns what the filesystem reports about a name of the store.
-func (d *DerivedStore) stat(name string) (_ fs.FileInfo, err error) {
+func statName(d *DerivedStore, name string) (_ fs.FileInfo, err error) {
 	target, err := d.getPath(name)
 	if err != nil {
 		return nil, err

@@ -35,7 +35,7 @@ func (f DataFiles) Stat(_ context.Context, v domain.Vault, name string) (domain.
 	if err != nil {
 		return domain.FileStat{}, err
 	}
-	info, err := store.stat(name)
+	info, err := statName(store, name)
 	if err != nil {
 		return domain.FileStat{}, err
 	}
@@ -93,7 +93,6 @@ func (f DataFiles) Write(ctx context.Context, v domain.Vault, name string, from 
 	return err
 }
 
-// Remove deletes the file.
 func (f DataFiles) Remove(ctx context.Context, v domain.Vault, name string) error {
 	store, err := f.open(v, name)
 	if err != nil {

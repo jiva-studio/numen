@@ -135,7 +135,7 @@ func (d *AppDeclaration) GetAppSettingGroups() []manifest.SettingGroup {
 }
 
 // GetVaultData returns the data of a vault that the owner app declares.
-func (d *AppDeclaration) GetVaultData() manifest.VaultDataList {
+func GetVaultData(d *AppDeclaration) manifest.VaultDataList {
 	return slices.Clone(d.manifest.VaultData)
 }
 
