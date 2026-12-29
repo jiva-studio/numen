@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -111,18 +112,24 @@ func TestSyncMakesABookSearchableWithoutItsReader(t *testing.T) {
 	const book, words = "Tides.epub", "The tide comes in twice a day and covers the path along the lower rocks."
 	reading := []string{epubReaderPlugin, embeddingsPlugin, llmConnectionsPlugin}
 	first, second := startSyncedPair(t, map[string]string{book: createBook(t, words)}, reading, reading[1:])
-	first.connectEmbeddings(t, startEmbeddingServer(t))
+	var isEmbedded atomic.Bool
+	// The address of the server is a part of the recipe of a vector, so both devices use one server.
+	server := startEmbeddingServer(t, func(text string) bool { return isEmbedded.Load() && strings.Contains(text, words) })
+	first.connectEmbeddings(t, server)
 	first.waitForVectors(t, "1")
 	// The core writes the vectors into their files when it ends.
 	first.restart(t)
 	second.waitForFileInCloud(t, book)
 	second.waitForDataFile(t, "texts/*.text.gz")
 	second.waitForDataFile(t, "embeddings/*.db")
-	second.connectEmbeddings(t, startEmbeddingServer(t, words))
+	// The core reads every file that arrived when it starts.
+	second.restart(t)
+	isEmbedded.Store(true)
+	second.connectEmbeddings(t, server)
 	second.waitForVectors(t, "1")
 
-	for _, query := range []string{"When does the ocean rise?", "lower rocks"} {
-		want, got := first.searchText(t, query), second.searchText(t, query)
+	for query, mode := range map[string]string{"When does the ocean rise?": "SEARCH_MODE_MEANING", "lower rocks": "SEARCH_MODE_WORDS"} {
+		want, got := first.searchText(t, query, mode), second.searchText(t, query, mode)
 		if len(got) == 0 || got[0].Path != book || !slices.Equal(got, want) {
 			t.Errorf("%q found %+v without the reader, want %+v", query, got, want)
 		}
@@ -138,12 +145,12 @@ type foundText struct {
 	Selector string `json:"selector"`
 }
 
-func (c *core) searchText(t *testing.T, query string) []foundText {
+func (c *core) searchText(t *testing.T, query, mode string) []foundText {
 	t.Helper()
 	var found struct {
 		Results []foundText `json:"results"`
 	}
-	if err := c.call(t.Context(), "numen.v1.SearchService/SearchText", map[string]any{"query": query}, &found); err != nil {
+	if err := c.call(t.Context(), "numen.v1.SearchService/SearchText", map[string]string{"query": query, "mode": mode}, &found); err != nil {
 		t.Fatal(err)
 	}
 	return found.Results

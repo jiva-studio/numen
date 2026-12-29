@@ -40,7 +40,7 @@ func TestNoteIsFoundByMeaningThroughAConnection(t *testing.T) {
 	}
 }
 
-func startEmbeddingServer(t *testing.T, known ...string) string {
+func startEmbeddingServer(t *testing.T, rejects ...func(text string) bool) string {
 	t.Helper()
 	seaVector := []float32{-0.5, -0.5, -0.5, -0.5, 0.5, 0.5, 0.5, 0.5}
 	otherVector := []float32{0.5, 0.5, 0.5, 0.5, -0.5, -0.5, -0.5, -0.5}
@@ -60,7 +60,7 @@ func startEmbeddingServer(t *testing.T, known ...string) string {
 		}
 		data := make([]embedding, len(request.Input))
 		for i, text := range request.Input {
-			if slices.ContainsFunc(known, func(one string) bool { return strings.Contains(text, one) }) {
+			if slices.ContainsFunc(rejects, func(isRejected func(string) bool) bool { return isRejected(text) }) {
 				t.Errorf("the server received %q, which has a vector", text)
 			}
 			data[i] = embedding{Index: i, Embedding: otherVector}
