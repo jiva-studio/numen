@@ -22,8 +22,8 @@ func TestQuoteWords_QuotesOnlyWordsWithPunctuation(t *testing.T) {
 		"NEAR(sea-tide moon, 3)":       `NEAR("sea-tide" moon, 3)`,
 		"NEAR(tide moon,3)":            "NEAR(tide moon,3)",
 		`"sea-tide moon" low-water`:    `"sea-tide moon" "low-water"`,
-		"grey + heron":                 "grey + heron",
-		"grey +heron":                  "grey +heron",
+		"gray + heron":                 "gray + heron",
+		"gray +heron":                  "gray +heron",
 		`"sea-tide`:                    `"sea-tide`,
 	} {
 		if got := wordmatch.QuoteWords(expression); got != want {
