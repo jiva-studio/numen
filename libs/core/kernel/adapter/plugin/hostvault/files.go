@@ -62,9 +62,6 @@ func (f Files) StatFile(ctx context.Context, path string) (domain.FileStat, erro
 	if err != nil {
 		return domain.FileStat{}, err
 	}
-	if f.isData(ctx, path) {
-		return f.Data.Read.Execute(ctx, v, path)
-	}
 	return f.Stat.Execute(ctx, v, path)
 }
 
@@ -72,9 +69,6 @@ func (f Files) Read(ctx context.Context, path string) ([]byte, domain.FileStat, 
 	v, err := f.session.open()
 	if err != nil {
 		return nil, domain.FileStat{}, err
-	}
-	if f.isData(ctx, path) {
-		return f.Data.Read.ExecuteContent(ctx, v, path)
 	}
 	res, err := f.ReadFile.Execute(ctx, v, path)
 	if err != nil {
@@ -89,9 +83,6 @@ func (f Files) ReadRange(ctx context.Context, path string, start, length int) (p
 	v, err := f.session.open()
 	if err != nil {
 		return plugin.FileRange{}, err
-	}
-	if f.isData(ctx, path) {
-		return f.Data.Read.ExecuteFileRange(ctx, v, path, start, length)
 	}
 	return f.RangeReader.ExecuteFileRange(ctx, v, path, start, length)
 }
@@ -149,9 +140,6 @@ func (f Files) ReadFileRange(ctx context.Context, path string, start, length int
 	v, err := f.session.open()
 	if err != nil {
 		return nil, domain.FileStat{}, err
-	}
-	if f.isData(ctx, path) {
-		return f.Data.Read.ExecuteBytes(ctx, v, path, start, length)
 	}
 	return f.Bytes.Execute(ctx, v, path, start, length)
 }

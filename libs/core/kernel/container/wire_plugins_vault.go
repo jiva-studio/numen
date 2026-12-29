@@ -124,7 +124,7 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 			RangeReader: file.Read{Readers: vaultDeps.Readers},
 			Data: hostvault.DataFiles{
 				Read:  datafiles.NewRead(paths, data),
-				Write: datafiles.NewWrite(paths, data, data, newDataReport(hooks)),
+				Write: datafiles.NewWrite(paths, data, data, datafiles.NewReport(hooks.WakePlugins, hooks.WakeCoreData)),
 				List:  datafiles.NewList(paths, data),
 			},
 		},
@@ -152,24 +152,17 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 
 func newDataPaths(install pluginInstall, hooks pluginVaultHooks) datafiles.Paths {
 	folder := vaultconfig.Options{ServiceDir: install.ServiceDir}.GetServiceDir()
+	core := hooks.CoreData
+	if core == nil {
+		core = settingsadapter.GetVaultData(settingsadapter.NewAppDeclaration())
+	}
 	return datafiles.Paths{Folder: folder, ListEntries: func() []vaultdata.Entry {
 		var plugins []manifest.DiscoveredPlugin
 		if hooks.ListPlugins != nil {
 			plugins = hooks.ListPlugins()
 		}
-		return vaultdata.ListEntries(hooks.CoreData, plugins)
+		return vaultdata.ListEntries(core, plugins)
 	}}
-}
-
-func newDataReport(hooks pluginVaultHooks) datafiles.Report {
-	return func(v domain.VaultID, entry vaultdata.Entry) {
-		if hooks.WakePlugins != nil {
-			hooks.WakePlugins(v)
-		}
-		if entry.Owner == "" && hooks.WakeCoreData != nil {
-			hooks.WakeCoreData(v, entry.ID)
-		}
-	}
 }
 
 func newArranger(
@@ -188,9 +181,6 @@ func newArranger(
 }
 
 func completeHooks(v vaultwiring.Parts, db *vaultwiring.Index, hooks pluginVaultHooks) pluginVaultHooks {
-	if hooks.CoreData == nil {
-		hooks.CoreData = settingsadapter.GetVaultData(settingsadapter.NewAppDeclaration())
-	}
 	if hooks.IndexState == nil {
 		hooks.IndexState = query.NewGetIndexState(db.Notes().Queries()).Execute
 	}

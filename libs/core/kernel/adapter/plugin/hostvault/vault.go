@@ -29,9 +29,15 @@ func NewAccess(
 		data := dataWriter{FileWriter: writer, FileOperations: writer, data: files.Data.Write, staged: writer, session: &session}
 		ops, writes = data, data
 	}
+	var reads vault.FileReader = files
+	var ranges vault.FileRanges = files
+	if files.Data.Read != nil {
+		data := dataReader{FileReader: files, FileRanges: files, data: files.Data.Read, session: &session}
+		reads, ranges = data, data
+	}
 	return &vault.Access{
 		Notes: lookups.Notes, Frontmatter: lookups.Changes, FileChanges: lookups.Changes, Links: lookups.Links,
-		Files: files, Ranges: files, Ops: ops, Writer: writes, Arranger: arranger, LinkEditor: LinkEditor{arranger},
+		Files: reads, Ranges: ranges, Ops: ops, Writer: writes, Arranger: arranger, LinkEditor: LinkEditor{arranger},
 		Watch: &session, Switch: &session, Storage: stores,
 		Locks: writer.Locks, Absent: writer.newAbsent(),
 	}

@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultdata"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
@@ -18,17 +17,30 @@ import (
 // Report receives each declared file of a vault that was written or removed.
 type Report func(v domain.VaultID, entry vaultdata.Entry)
 
+// NewReport returns a report that passes every file to wakePlugins and a file of the core to wakeCore also. Either
+// may be nil.
+func NewReport(wakePlugins func(domain.VaultID), wakeCore func(domain.VaultID, string)) Report {
+	return func(v domain.VaultID, entry vaultdata.Entry) {
+		if wakePlugins != nil {
+			wakePlugins(v)
+		}
+		if entry.Owner == "" && wakeCore != nil {
+			wakeCore(v, entry.ID)
+		}
+	}
+}
+
 // Write writes and removes declared files, and reports each change. Nothing is indexed, and a removed file does not
 // go to the trash.
 type Write struct {
 	paths  Paths
-	files  vaultport.DataReader
-	writer vaultport.DataWriter
+	files  DataReader
+	writer DataWriter
 	report Report
 }
 
 // NewWrite returns the writes of the declared files of a vault. report may be nil.
-func NewWrite(paths Paths, files vaultport.DataReader, writer vaultport.DataWriter, report Report) *Write {
+func NewWrite(paths Paths, files DataReader, writer DataWriter, report Report) *Write {
 	return &Write{paths: paths, files: files, writer: writer, report: report}
 }
 

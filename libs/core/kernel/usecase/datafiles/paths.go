@@ -12,7 +12,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultdata"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
@@ -46,7 +45,7 @@ func (p Paths) find(path string) (string, vaultdata.Entry, error) {
 func (p Paths) getPath(name string) string { return p.Folder + "/" + name }
 
 func stat(
-	ctx context.Context, files vaultport.DataReader, v domain.Vault, path, name string,
+	ctx context.Context, files DataReader, v domain.Vault, path, name string,
 ) (_ domain.FileStat, err error) {
 	found, err := files.Stat(ctx, v, name)
 	if err != nil {
@@ -65,7 +64,7 @@ func stat(
 }
 
 func checkBaseline(
-	ctx context.Context, files vaultport.DataReader, v domain.Vault, path, name string, baseline domain.FileStat,
+	ctx context.Context, files DataReader, v domain.Vault, path, name string, baseline domain.FileStat,
 ) error {
 	if baseline.IsZero() {
 		return nil

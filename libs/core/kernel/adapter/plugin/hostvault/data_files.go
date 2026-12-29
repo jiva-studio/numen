@@ -7,6 +7,7 @@ import (
 	"io"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/datafiles"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -20,10 +21,6 @@ type DataFiles struct {
 	Read  *datafiles.Read
 	Write *datafiles.Write
 	List  *datafiles.List
-}
-
-func (f Files) isData(ctx context.Context, path string) bool {
-	return f.Data.Read != nil && vaultdomain.IsVaultProvider(ctx) && f.Data.Read.IsInServiceFolder(path)
 }
 
 // ListVaultData returns every declared entry of files of the vault, with the files of each. A caller that is not
@@ -111,4 +108,61 @@ func (w dataWriter) PlaceFile(
 		return domain.FileStat{}, err
 	}
 	return placed, w.staged.dropStagedFile(ctx, v, pluginID, name)
+}
+
+// dataReader takes the reads of the declared files and hands every other one to the files of the vault.
+type dataReader struct {
+	vault.FileReader
+	vault.FileRanges
+
+	data    *datafiles.Read
+	session sessionAccess
+}
+
+func (r dataReader) isData(ctx context.Context, path string) bool {
+	return vaultdomain.IsVaultProvider(ctx) && r.data.IsInServiceFolder(path)
+}
+
+func (r dataReader) StatFile(ctx context.Context, path string) (domain.FileStat, error) {
+	if !r.isData(ctx, path) {
+		return r.FileReader.StatFile(ctx, path)
+	}
+	v, err := r.session.open()
+	if err != nil {
+		return domain.FileStat{}, err
+	}
+	return r.data.Execute(ctx, v, path)
+}
+
+func (r dataReader) Read(ctx context.Context, path string) ([]byte, domain.FileStat, error) {
+	if !r.isData(ctx, path) {
+		return r.FileReader.Read(ctx, path)
+	}
+	v, err := r.session.open()
+	if err != nil {
+		return nil, domain.FileStat{}, err
+	}
+	return r.data.ExecuteContent(ctx, v, path)
+}
+
+func (r dataReader) ReadRange(ctx context.Context, path string, start, length int) (plugin.FileRange, error) {
+	if !r.isData(ctx, path) {
+		return r.FileReader.ReadRange(ctx, path, start, length)
+	}
+	v, err := r.session.open()
+	if err != nil {
+		return plugin.FileRange{}, err
+	}
+	return r.data.ExecuteFileRange(ctx, v, path, start, length)
+}
+
+func (r dataReader) ReadFileRange(ctx context.Context, path string, start, length int64) ([]byte, domain.FileStat, error) {
+	if !r.isData(ctx, path) {
+		return r.FileRanges.ReadFileRange(ctx, path, start, length)
+	}
+	v, err := r.session.open()
+	if err != nil {
+		return nil, domain.FileStat{}, err
+	}
+	return r.data.ExecuteBytes(ctx, v, path, start, length)
 }

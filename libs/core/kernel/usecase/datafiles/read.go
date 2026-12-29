@@ -10,7 +10,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -23,7 +22,7 @@ const (
 // Read reads declared files.
 type Read struct {
 	paths Paths
-	files vaultport.DataReader
+	files DataReader
 	known sync.Map
 }
 
@@ -39,7 +38,7 @@ type knownHash struct {
 }
 
 // NewRead takes the paths that limit every read to the declared files.
-func NewRead(paths Paths, files vaultport.DataReader) *Read {
+func NewRead(paths Paths, files DataReader) *Read {
 	return &Read{paths: paths, files: files}
 }
 

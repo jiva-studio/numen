@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultdata"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -17,11 +16,11 @@ type EntryFiles struct {
 // List lists every declared entry, also one without files.
 type List struct {
 	paths Paths
-	files vaultport.DataReader
+	files DataReader
 }
 
 // NewList returns the listing of the declared files of a vault.
-func NewList(paths Paths, files vaultport.DataReader) *List {
+func NewList(paths Paths, files DataReader) *List {
 	return &List{paths: paths, files: files}
 }
 
