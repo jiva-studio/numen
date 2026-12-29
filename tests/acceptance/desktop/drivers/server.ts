@@ -19,6 +19,8 @@ import { applyEnvironment, type EnvironmentSetting, type EnvironmentTargets } fr
 import { KEY_FILE_SETTINGS, writeSeedKeys, type IdentityComputer, type IdentitySeed } from './identity-seed.js'
 import { placeCompilation } from './pdfium.js'
 import * as platform from './platform.js'
+import { markStorageOutdated } from './plugin-storage.js'
+import { assertProgramInstalled, installStandInProgram, silenceStandInProgram } from './programs.js'
 import type { Application } from './rules.js'
 import type { JsonObject } from '../../../e2e/desktop/tests/support/json.js'
 import { getPinnedServers, recordRequest } from './production-guard.js'
@@ -31,35 +33,8 @@ const BINARIES = {
 } as const
 const ARTICLE = path.join(REPO_ROOT, 'tests/e2e/desktop/fixtures/article.html')
 const HOST = '127.0.0.1'
-/** The seconds a stand-in program takes to list its models, about as long as the real programs take. */
-const LISTING_SECONDS = 1
-
-function createClaudeScript(models: readonly string[]): string {
-  const answer = JSON.stringify({
-    type: 'control_response',
-    response: {
-      subtype: 'success',
-      request_id: 'numen-models',
-      response: { models: models.map((name) => ({ value: name.toLowerCase(), displayName: name })) },
-    },
-  })
-  return `#!/bin/sh\nread -r request\nsleep ${LISTING_SECONDS}\nprintf '%s\\n' '${answer}'\n`
-}
-
-/** A program that is asked and gives no answer within a scenario. */
-const SILENT_SCRIPT = '#!/bin/sh\nexec sleep 120\n'
-/** The version and configuration of the plugins of the application before an update. */
-const EARLIER_VERSION = 'earlier'
-
 /** The connection of the Numen agent the chat answers through; its row names the stand-in model of the stand-in connection. */
 const STAND_IN_AGENT_CONNECTION = 'c57a4d101'
-/**
- * Each agent program a scenario installs: the place in the home folder it is put at, and the variable that names it to
- * its plugin, so that a program of the machine the run is on is never started, and the script of the stand-in.
- */
-const INSTALLED_PROGRAMS: Readonly<Record<string, { place: string; variable: string; script: string } | undefined>> = {
-  'Claude Code': { place: '.local/bin/claude', variable: 'NUMEN_CLAUDE_COMMAND', script: createClaudeScript(['Opus', 'Haiku']) },
-}
 /** The models and runtimes the application downloads; one folder for every live scenario, so they are fetched once. */
 const LIVE_MODELS_DIR = path.join(os.homedir(), '.cache', 'numen-acceptance', 'models')
 
@@ -229,26 +204,13 @@ export class Server {
   }
 
   private installProgram(name: string): void {
-    const program = INSTALLED_PROGRAMS[name]
-    if (program === undefined) {
-      throw new Error(`no stand-in of the program "${name}": use ${Object.keys(INSTALLED_PROGRAMS).join(', ')}`)
-    }
-    if (this.options.isLive) {
-      const command = path.basename(program.place)
-      if (!platform.isCommandOnPath(command)) throw new Error(`the program "${name}" is not installed on this computer: "${command}" is not on the PATH`)
-      return
-    }
-    const target = path.join(this.state, 'home', program.place)
-    fs.mkdirSync(path.dirname(target), { recursive: true })
-    fs.writeFileSync(target, program.script, { mode: 0o755 })
-    this.programVariables[program.variable] = target
+    if (this.options.isLive) assertProgramInstalled(name)
+    else Object.assign(this.programVariables, installStandInProgram(this.state, name))
   }
 
   /** The installed stand-in of the program runs and gives no answer from now on. */
   silenceProgram(name: string): void {
-    const target = this.programVariables[INSTALLED_PROGRAMS[name]?.variable ?? '']
-    if (target === undefined) throw new Error(`the program "${name}" has no stand-in: begin with the program "${name}" is installed on this computer`)
-    fs.writeFileSync(target, SILENT_SCRIPT, { mode: 0o755 })
+    silenceStandInProgram(this.state, name)
   }
 
   /** Puts the settings of the environment in force in the stand-ins of this server. */
@@ -268,7 +230,7 @@ export class Server {
   /** Ends the binary and starts it again over the same state, which opens the vault it had open. */
   async restart(): Promise<void> {
     await this.end()
-    if (this.isUpdatePlanned) this.writeEarlierVersion()
+    if (this.isUpdatePlanned) markStorageOutdated(this.state)
     this.isUpdatePlanned = false
     await this.launch(this.getStartFlags(false))
   }
@@ -276,22 +238,6 @@ export class Server {
   /** The next restart is the first start after an update: what the application kept is of an earlier version of it. */
   planUpdate(): void {
     this.isUpdatePlanned = true
-  }
-
-  private writeEarlierVersion(): void {
-    const storage = path.join(platform.getCacheFolder(this.state), 'plugin-storage')
-    for (const folder of ['connections', 'models']) {
-      for (const name of fs.readdirSync(path.join(storage, folder))) {
-        const file = path.join(storage, folder, name)
-        const kept: unknown = JSON.parse(fs.readFileSync(file, 'utf8'), (key, value: unknown) =>
-          key === 'pluginVersion' || key === 'configRevision' ? EARLIER_VERSION : value,
-        )
-        fs.writeFileSync(file, JSON.stringify(kept))
-      }
-    }
-    for (const plugin of fs.readdirSync(path.join(storage, 'plugins'))) {
-      fs.writeFileSync(path.join(storage, 'plugins', plugin, '.plugin-version'), EARLIER_VERSION)
-    }
   }
 
   /** Ends the binary and removes everything it kept. */
