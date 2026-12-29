@@ -146,7 +146,7 @@ func TestMatchDocumentsAnswersOnlyForThePathsAsked(t *testing.T) {
 	}
 }
 
-func TestInvalidArgumentsNameWhatTheFunctionTakes(t *testing.T) {
+func TestInvalidArgumentsReturnTheKeyAndParams(t *testing.T) {
 	cases := []struct {
 		name string
 		call searchfunctiontest.Call
