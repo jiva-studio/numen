@@ -24,7 +24,7 @@ const (
 	guideContent = "the guide, page one"
 )
 
-func openCloudVault(t *testing.T, files map[string]string) (domain.Vault, *container.Index, *vaultapi.Access) {
+func newCloudInstallation(t *testing.T) container.TestInstallation {
 	t.Helper()
 	plugins := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(plugins, "cloud"), 0o755); err != nil {
@@ -34,7 +34,7 @@ func openCloudVault(t *testing.T, files map[string]string) (domain.Vault, *conta
 	if err := os.WriteFile(filepath.Join(plugins, "cloud", "manifest.json"), []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg := container.NewTestInstallation(container.Config{
+	return container.NewTestInstallation(container.Config{
 		Absent: true,
 		Paths: container.Paths{
 			IndexPath:       indexfile.GetPath(t),
@@ -42,6 +42,11 @@ func openCloudVault(t *testing.T, files map[string]string) (domain.Vault, *conta
 			RegistryPath:    filepath.Join(t.TempDir(), "vaults.json"),
 		},
 	}, newExternalPluginHost(t, "desktop.notes", plugins))
+}
+
+func openCloudVault(t *testing.T, files map[string]string) (domain.Vault, *container.Index, *vaultapi.Access) {
+	t.Helper()
+	cfg := newCloudInstallation(t)
 	db, err := container.OpenIndex(cfg.Config, cfg.Resources, t.Context())
 	if err != nil {
 		t.Fatal(err)

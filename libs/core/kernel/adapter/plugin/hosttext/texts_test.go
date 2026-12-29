@@ -128,7 +128,6 @@ func newTexts(files textversion.TextFileStores, readers vaultport.VaultReaders, 
 	return hosttext.NewTexts(versions.Versions, versions.Texts)
 }
 
-// putMaps puts the text of the maps, and records the maps as a scan does.
 func putMaps(t *testing.T, readers vaultport.VaultReaders) *textstore.Stores {
 	t.Helper()
 	stores := textstore.Open(t, "v1")

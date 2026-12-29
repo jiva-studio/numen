@@ -219,6 +219,12 @@ func indexPlanOf(c TestInstallation) vaultwiring.IndexPlan {
 	return search
 }
 
+// OpenIndexedVault is the index plan and the parts of an open vault, with the text versions of its files.
+func OpenIndexedVault(c TestInstallation, db *Index) (vaultwiring.IndexPlan, vaultwiring.Parts) {
+	_, plan, parts := buildVaultSearch(c.Config, c.Execution, c.Preferences, c.Resources, nil)
+	return openIndexedVault(plan, parts, db, getRunningExecution(c.Execution, c.SafeMode).Runtime.Listing)
+}
+
 func ReadWholeVault(c TestInstallation,
 	ctx context.Context, db *Index, source searchsourceport.Source, v domain.Vault,
 ) (indexing.ReadWholeVault, error) {

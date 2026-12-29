@@ -165,7 +165,6 @@ func (h contentHashes) SaveContentHash(ctx context.Context, record textdomain.Co
 	return h.ContentHashes.SaveContentHash(ctx, record)
 }
 
-// faultyFiles is the files of the texts with the faults.
 type faultyFiles struct {
 	stores textversion.TextFileStores
 	faults *faults

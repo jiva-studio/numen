@@ -31,11 +31,11 @@ The plugin fetches the text when it makes the link. A run of `app:file.createTex
 
 The core keeps the text with the texts of files, in `.numen/texts/`. The rest is kept in the plugin's folder of the vault's store, `.numen/md.numen.tools.media.importer/`, under the hash of the address, `<key>`:
 
-| File          | What it holds                                                            |
-| ------------- | ------------------------------------------------------------------------ |
-| `<key>.json`  | how it was fetched: the address, the title, the tool, the kind, the copy |
-| `<key>.mp4`   | the copy of a video; `<key>.part` while the download is in progress      |
-| `<key>.html`  | the page that frames the site's player                                   |
+| File         | What it holds                                                            |
+| ------------ | ------------------------------------------------------------------------ |
+| `<key>.json` | how it was fetched: the address, the title, the tool, the kind, the copy |
+| `<key>.mp4`  | the copy of a video; `<key>.part` while the download is in progress      |
+| `<key>.html` | the page that frames the site's player                                   |
 
 A record of a kind with no text version is a text the person deleted. The text version is rooted in the note's `url`: an edit elsewhere in the note keeps it live, and a new `url` makes it not live.
 

@@ -23,7 +23,6 @@ func openIndex(t *testing.T) *index.DB {
 
 func getTime() time.Time { return time.Date(2026, 4, 2, 10, 0, 0, 123, time.UTC) }
 
-// newRecord returns the record of a text of content that is the path itself.
 func newRecord(path, pluginID, key string) text.Record {
 	return text.Record{
 		Version: domain.TextVersion{
@@ -94,7 +93,7 @@ func TestSaveVersionReplacesTheRecordOfItsFileInPlace(t *testing.T) {
 	}
 }
 
-func TestSaveVersionWithoutAPathLeavesTheVersionWhereItIs(t *testing.T) {
+func TestSaveVersionWithoutAPathKeepsTheStoredPath(t *testing.T) {
 	t.Parallel()
 	db := openIndex(t)
 	record := newRecord("a.mp3", "p.one", "k")
@@ -106,7 +105,7 @@ func TestSaveVersionWithoutAPathLeavesTheVersionWhereItIs(t *testing.T) {
 	requirePaths(t, db, "", "a.mp3")
 }
 
-func TestListVersionsUnderAFolderListsAFileAndAFolderAndNothingBesides(t *testing.T) {
+func TestListVersionsOfAFolderListsItsFilesAlone(t *testing.T) {
 	t.Parallel()
 	db := openIndex(t)
 	save(t, db,
@@ -134,7 +133,7 @@ func TestMoveVersionsFollowsAFileAndAFolder(t *testing.T) {
 	requirePaths(t, db, "", "archive/a.mp3", "lectures/old/b.mp3", "talks-old/c.mp3")
 }
 
-func TestReleaseVersionsLeavesTheVersionsOfAFolderWaiting(t *testing.T) {
+func TestReleaseVersionsClearsThePathsOfAFolder(t *testing.T) {
 	t.Parallel()
 	db := openIndex(t)
 	save(t, db, newRecord("talks/a.mp3", "p.one", "k"), newRecord("talks/old/b.mp3", "p.one", "k"), newRecord("talks-old/c.mp3", "p.one", "k"))

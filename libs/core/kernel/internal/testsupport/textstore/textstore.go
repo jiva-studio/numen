@@ -59,7 +59,7 @@ func (s *Stores) PutText(tb testing.TB, path, pluginID, key, words string) domai
 	return s.put(tb, pluginID, plugin.TextPut{Path: path, Key: key, InputHash: domain.HashContent(raw)}, words)
 }
 
-// PutPropertyText puts a text the plugin made from the property of the note at the path.
+// PutPropertyText puts a text that follows the property from note to note and does not depend on the content of the note.
 func (s *Stores) PutPropertyText(tb testing.TB, path string, property domain.TextSourceProperty, pluginID, key, words string) domain.TextVersion {
 	tb.Helper()
 	return s.put(tb, pluginID, plugin.TextPut{Path: path, Key: key, SourceProperty: property}, words)

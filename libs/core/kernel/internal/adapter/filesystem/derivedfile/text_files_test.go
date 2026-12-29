@@ -56,7 +56,7 @@ func pack(t *testing.T, lines string) []byte {
 	return packed.Bytes()
 }
 
-func TestAWrittenTextReadsBackWithItsRecord(t *testing.T) {
+func TestReadTextFileReturnsTheSegmentsAndTheRecord(t *testing.T) {
 	t.Parallel()
 	v := domain.Vault{ID: "v", Path: t.TempDir()}
 	files, record := openTextFiles(t, derivedfile.TextStores{}, v), newLecture()
@@ -89,7 +89,7 @@ func TestAWrittenTextReadsBackWithItsRecord(t *testing.T) {
 	}
 }
 
-func TestWritingTheSameTextAgainLeavesItsFile(t *testing.T) {
+func TestWriteTextFileKeepsTheFileOfTheSameText(t *testing.T) {
 	t.Parallel()
 	v := domain.Vault{ID: "v", Path: t.TempDir()}
 	files, record := openTextFiles(t, derivedfile.TextStores{}, v), newLecture()
