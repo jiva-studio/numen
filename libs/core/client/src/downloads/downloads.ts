@@ -12,6 +12,7 @@ import {
   getMessage,
   type Result,
 } from '@numen/result'
+import type { ProviderReason } from '../providerReason'
 
 /** The calls of FileService a window makes for downloads. */
 export type DownloadRpc = Pick<
@@ -26,9 +27,10 @@ export interface DownloadProgress {
   readonly bytesTotal: number
 }
 
-/** Why a download call did not succeed. */
+/** Why a download call did not succeed: the text of its code, and `reason` as the core or the provider gives it. */
 export interface DownloadFailure {
   readonly message: string
+  readonly reason?: ProviderReason
   readonly unmetRequirement: string
 }
 
@@ -44,6 +46,8 @@ export interface DownloadClient {
 
 const readDownloadAnswer = (answer: {
   readonly error?: ProtoErrorCode | undefined
+  readonly detail?: string | undefined
+  readonly params?: Readonly<Record<string, string>> | undefined
   readonly unmetRequirement?: string | undefined
 }): Result<null, DownloadFailure> => {
   const code = answer.error ?? ProtoErrorCode.UNSPECIFIED
@@ -51,6 +55,7 @@ const readDownloadAnswer = (answer: {
     return asFailure({
       message:
         code === ProtoErrorCode.NOT_FOUND ? getMessage('notFound') : formatErrorCodeMessage(code),
+      reason: { text: answer.detail ?? '', params: answer.params ?? {} },
       unmetRequirement: answer.unmetRequirement ?? '',
     })
   }

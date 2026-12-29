@@ -2,10 +2,10 @@ package filebridge
 
 import (
 	"context"
-	"errors"
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/shared/protocol/errorparams"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
@@ -49,11 +49,11 @@ func (p *Provider) DropDownload(ctx context.Context, v domain.Vault, path string
 		if err != nil {
 			return err
 		}
-		return readDropError(answer.Msg.GetError(), answer.Msg.GetDetail())
+		return readDropError(answer.Msg.GetError(), answer.Msg.GetDetail(), answer.Msg.GetParams())
 	})
 }
 
-func readDropError(code v1.ErrorCode, detail string) error {
+func readDropError(code v1.ErrorCode, detail string, params map[string]string) error {
 	switch code {
 	case v1.ErrorCode_ERROR_CODE_UNSPECIFIED:
 		return nil
@@ -61,22 +61,22 @@ func readDropError(code v1.ErrorCode, detail string) error {
 		if detail == "" {
 			detail = "the file has changes that are not sent"
 		}
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New(detail))
+		return errorparams.NewError(connect.CodeFailedPrecondition, detail, params)
 	case v1.ErrorCode_ERROR_CODE_NOT_FOUND:
 		if detail == "" {
 			detail = "file not found"
 		}
-		return connect.NewError(connect.CodeNotFound, errors.New(detail))
+		return errorparams.NewError(connect.CodeNotFound, detail, params)
 	case v1.ErrorCode_ERROR_CODE_UNAVAILABLE:
 		if detail == "" {
 			detail = "service unavailable"
 		}
-		return connect.NewError(connect.CodeUnavailable, errors.New(detail))
+		return errorparams.NewError(connect.CodeUnavailable, detail, params)
 	default:
 		if detail == "" {
 			detail = code.String()
 		}
-		return connect.NewError(connect.CodeFailedPrecondition, errors.New(detail))
+		return errorparams.NewError(connect.CodeFailedPrecondition, detail, params)
 	}
 }
 

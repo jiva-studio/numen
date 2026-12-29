@@ -154,7 +154,8 @@ export const DisconnectRemoteVaultResponseSchema: GenMessage<DisconnectRemoteVau
 /**
  * VaultProviderService is what a plugin that declares the vault.provider capability serves: the vaults it
  * keeps remotely, which this device can connect to a local folder. The core calls it for
- * RemoteVaultService, and names no plugin to do so.
+ * RemoteVaultService, and names no plugin to do so. The message of an error a person reads is a key of the locale files of
+ * the plugin, and a google.protobuf.Struct in the details of the error holds the values of the parameters of the key.
  *
  * @generated from service numen.v1.VaultProviderService
  */

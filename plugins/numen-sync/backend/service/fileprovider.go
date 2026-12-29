@@ -15,7 +15,7 @@ func (p fileProvider) FetchFile(ctx context.Context, vaultID, path string) error
 	_, err := handle(ctx, p.runtime, api.MethodFetchFile, func(b *Backend) (api.FetchFileResponse, error) {
 		return b.Downloads.FetchFile(ctx, api.FetchFileRequest{VaultID: vaultID, Path: path})
 	})
-	return providerwire.NewError(err)
+	return providerwire.NewActionError(err)
 }
 
 func (p fileProvider) DropDownload(ctx context.Context, vaultID, path string) error {

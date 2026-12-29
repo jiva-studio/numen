@@ -10,6 +10,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/shared/protocol/errorparams"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
@@ -49,11 +50,14 @@ func NewRoute(handler *Handler, counted connect.HandlerOption) (string, http.Han
 }
 
 // ListRemoteVaults lists the remote vaults the provider offers, and none when it offers none. A provider that
-// refuses to list answers FailedPrecondition with its reason.
+// refuses to list answers FailedPrecondition with the key and the params of its reason.
 func (h *Handler) ListRemoteVaults(
 	ctx context.Context, _ *connect.Request[v1.RemoteVaultServiceListRemoteVaultsRequest],
 ) (*connect.Response[v1.RemoteVaultServiceListRemoteVaultsResponse], error) {
 	listed, err := h.list.Execute(ctx)
+	if refused, ok := errors.AsType[vaultdomain.RemoteListRefusedError](err); ok {
+		return nil, errorparams.NewError(connect.CodeFailedPrecondition, refused.Reason, refused.Params)
+	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
@@ -84,15 +88,12 @@ func (h *Handler) OpenRemoteVault(
 	ctx context.Context, r *connect.Request[v1.OpenRemoteVaultRequest],
 ) (*connect.Response[v1.OpenRemoteVaultResponse], error) {
 	if r.Msg.GetRemoteId() == "" {
-		return connect.NewResponse(&v1.OpenRemoteVaultResponse{
-			Error:  v1.ErrorCode_ERROR_CODE_INVALID,
-			Detail: "the remote vault is not named",
-		}), nil
+		return connect.NewResponse(&v1.OpenRemoteVaultResponse{Error: v1.ErrorCode_ERROR_CODE_INVALID}), nil
 	}
 	id, err := h.open.Execute(ctx, r.Msg.GetRemoteId(), r.Msg.GetPath())
 	if err != nil {
 		if code, detail, ok := getOpenErrorCode(err); ok {
-			return connect.NewResponse(&v1.OpenRemoteVaultResponse{Error: code, Detail: detail}), nil
+			return connect.NewResponse(&v1.OpenRemoteVaultResponse{Error: code, Detail: detail, Params: errorparams.GetParams(err)}), nil
 		}
 		if answered, ok := errors.AsType[*connect.Error](err); ok {
 			return nil, answered
@@ -112,7 +113,7 @@ func (h *Handler) RemoveVaultCopy(
 		return connect.NewResponse(&v1.RemoveVaultCopyResponse{}), nil
 	}
 	if code, detail, ok := getRemoveErrorCode(err); ok {
-		return connect.NewResponse(&v1.RemoveVaultCopyResponse{Error: code, Detail: detail}), nil
+		return connect.NewResponse(&v1.RemoveVaultCopyResponse{Error: code, Detail: detail, Params: errorparams.GetParams(err)}), nil
 	}
 	return nil, rpcerror.NewInternalError(err)
 }

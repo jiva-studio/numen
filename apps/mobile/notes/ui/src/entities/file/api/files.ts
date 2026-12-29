@@ -1,6 +1,6 @@
 import { Code, ConnectError } from '@connectrpc/connect'
+import { getProviderText } from '@numen/plugin-host'
 import { asFailure, asValue, type Result } from '@numen/result'
-import { NOTE_ERROR_CODE } from '@numen/core-client'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatCallClause, formatCodeClause, logFailure } from '@/shared/api/errors'
 import { NumenCore, NO_APP, type NumenCorePlugin } from '@/shared/api/numenCore'
@@ -8,13 +8,21 @@ import { t } from '@/shared/lib/t'
 import { createFindSources, createFindText } from './search'
 import { compareVaultFiles, createVaultFile, type FileApi, type VaultFile } from '../lib/file'
 
-async function changeDownload(
-  call: () => Promise<{ readonly error: number; readonly detail: string }>,
-): Promise<Result<null>> {
+/** The capability of the plugin that keeps the bytes of the absent files. */
+const FILES_PROVIDER = 'files.provider'
+
+interface DownloadAnswer {
+  readonly error: number
+  readonly detail: string
+  readonly params: Readonly<Record<string, string>>
+}
+
+async function changeDownload(call: () => Promise<DownloadAnswer>): Promise<Result<null>> {
   try {
-    const { error, detail } = await call()
+    const { error, detail, params } = await call()
     if (!error) return asValue(null)
-    if (error === NOTE_ERROR_CODE.UNAVAILABLE && detail) return asFailure(detail)
+    const provided = getProviderText(FILES_PROVIDER, detail, params)
+    if (provided) return asFailure(provided)
     logFailure(detail)
     return asFailure(formatCodeClause(error))
   } catch (why) {
@@ -27,8 +35,8 @@ async function changeDownload(
 /**
  * The calls of the file service, and the search of the text of the files, over `clients`, in the window's own types. A
  * file opens in another app of the phone through `phone`, at its path under the folder of the open vault. The chats the
- * search finds are those of the plugin `chatHistory`. A provider that refuses a file answers UNAVAILABLE for
- * every reason, so its own words are given.
+ * search finds are those of the plugin `chatHistory`. A refusal of the provider of the files is given in its
+ * own words.
  */
 export function createFileApi(
   { files, search, vault }: Pick<MobileClients, 'files' | 'search' | 'vault'>,

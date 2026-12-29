@@ -301,11 +301,11 @@ func TestListRemoteVaults_ProviderFailsOrOffersNothing_ReturnsEmptyList(t *testi
 }
 
 func TestListRemoteVaults_ProviderRefuses_ReturnsTheReason(t *testing.T) {
-	provider := &fakeProvider{listFailure: fmt.Errorf("list: %w", vaultdomain.RemoteListRefusedError{Reason: "This device was removed from the account."})}
+	provider := &fakeProvider{listFailure: fmt.Errorf("list: %w", vaultdomain.RemoteListRefusedError{Reason: "error.deviceRemoved"})}
 
 	got, err := vaults.NewListRemoteVaults(provider).Execute(t.Context())
 
-	if refused, ok := errors.AsType[vaultdomain.RemoteListRefusedError](err); !ok || refused.Reason != "This device was removed from the account." {
+	if refused, ok := errors.AsType[vaultdomain.RemoteListRefusedError](err); !ok || refused.Reason != "error.deviceRemoved" {
 		t.Errorf("the error is %v, want the reason of the provider", err)
 	}
 	if got == nil || len(got) != 0 {

@@ -10,12 +10,14 @@ type CreateTranslator = (files: {
   readonly [language: string]: Texts
 }) => (key: string, params: Texts) => string
 
-/** The files as text: a read that answers the same files changes no text, so no command is registered again. */
+/** The files and capabilities as text: a read that answers the same ones changes no text, so no command is registered again. */
 const files = shallowRef('[]')
 
 const makeTranslator = shallowRef<CreateTranslator>(() => (key) => key)
 
-const plugins = computed(() => JSON.parse(files.value) as readonly (readonly [string, Texts])[])
+const plugins = computed(
+  () => JSON.parse(files.value) as readonly (readonly [string, Texts, readonly string[]])[],
+)
 
 const translators = computed(
   () =>
@@ -34,11 +36,17 @@ const translators = computed(
 )
 
 export function setPluginLocales(
-  plugins: readonly { readonly id: string; readonly locales: Texts }[],
+  plugins: readonly {
+    readonly id: string
+    readonly locales: Texts
+    readonly capabilities?: readonly string[]
+  }[],
   createTranslator: CreateTranslator,
 ): void {
   makeTranslator.value = createTranslator
-  files.value = JSON.stringify(plugins.map(({ id, locales }) => [id, locales]))
+  files.value = JSON.stringify(
+    plugins.map(({ id, locales, capabilities = [] }) => [id, locales, capabilities]),
+  )
 }
 
 /**
@@ -54,4 +62,20 @@ export function getPluginText(
     .map((id) => translators.value.get(id))
     .find((one) => one && Object.hasOwn(one.en, text))
   return owner ? owner.translate(text, params) : text
+}
+
+/**
+ * The sentence of a key in the current language, of the plugin that declares the capability; undefined for a text that is
+ * a key of no such plugin.
+ */
+export function getProviderText(
+  capability: string,
+  text: string,
+  params: Readonly<Record<string, string>>,
+): string | undefined {
+  return plugins.value
+    .filter(([, , capabilities]) => capabilities.includes(capability))
+    .map(([id]) => translators.value.get(id))
+    .find((one) => one && Object.hasOwn(one.en, text))
+    ?.translate(text, params)
 }

@@ -55,6 +55,7 @@ const reviewInParts = async ({ request, provider, systemPrompt, budget, limit })
   const audited =
     request.mode === 'diff' ? request.files.filter((file) => changed.has(file.path)) : request.files
   const parts = splitIntoParts(audited, budget)
+  if (parts.length === 0) throw new Error('the request holds no code to audit')
   const staticFindings = request.staticFindings ?? []
   const partPaths = parts.map((part) => new Set(part.map((piece) => piece.path)))
   // A static finding goes to every part that holds its file, and to the first part when none does.
@@ -104,7 +105,7 @@ const reviewInParts = async ({ request, provider, systemPrompt, budget, limit })
     if (staticVerdicts.get(verdict.id)?.verdict !== 'harmful')
       staticVerdicts.set(verdict.id, verdict)
   }
-  let summary = reviews[0]?.summary ?? 'No code to audit.'
+  let summary = reviews[0].summary
   if (reviews.length > 1) {
     const verdicts = reviews.map(
       (review, index) => `Verdict ${index + 1}: ${review.status}. ${review.summary}`,

@@ -100,19 +100,21 @@ describe('fetchFile and dropDownload', () => {
       ok: false,
       error: {
         message: 'service unavailable',
+        reason: { text: 'plugin md.numen.sync is not started: it requires identity', params: {} },
         unmetRequirement: 'identity',
       },
     })
   })
 
-  it('reads a DropDownload error response as the text of its code', async () => {
+  it('reads a DropDownload error response as the text of its code and the reason', async () => {
     const client = createDownloadClient({
       ...NO_DOWNLOADS,
       dropDownload: () =>
         Promise.resolve(
           create(DropDownloadResponseSchema, {
             error: ErrorCode.UNAVAILABLE,
-            detail: 'The file has changes that are not sent',
+            detail: 'error.changed',
+            params: { name: 'a.pdf' },
           }),
         ),
     })
@@ -123,6 +125,7 @@ describe('fetchFile and dropDownload', () => {
       ok: false,
       error: {
         message: 'service unavailable',
+        reason: { text: 'error.changed', params: { name: 'a.pdf' } },
         unmetRequirement: '',
       },
     })

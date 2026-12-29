@@ -50,7 +50,9 @@ const (
 // RemoteVaultServiceClient is a client for the numen.v1.RemoteVaultService service.
 type RemoteVaultServiceClient interface {
 	// ListRemoteVaults lists the remote vaults the provider offers. The list is empty when no enabled plugin
-	// provides remote vaults or the provider cannot answer; that is not an error.
+	// provides remote vaults or the provider cannot answer; that is not an error. A provider that refuses to list is
+	// FailedPrecondition: the message is a key of its locale files, and a google.protobuf.Struct in the details of the
+	// error holds the values of the parameters of the key.
 	ListRemoteVaults(context.Context, *connect.Request[v1.RemoteVaultServiceListRemoteVaultsRequest]) (*connect.Response[v1.RemoteVaultServiceListRemoteVaultsResponse], error)
 	// SuggestVaultPath names the folder a new vault of the name is made in.
 	SuggestVaultPath(context.Context, *connect.Request[v1.SuggestVaultPathRequest]) (*connect.Response[v1.SuggestVaultPathResponse], error)
@@ -134,7 +136,9 @@ func (c *remoteVaultServiceClient) RemoveVaultCopy(ctx context.Context, req *con
 // RemoteVaultServiceHandler is an implementation of the numen.v1.RemoteVaultService service.
 type RemoteVaultServiceHandler interface {
 	// ListRemoteVaults lists the remote vaults the provider offers. The list is empty when no enabled plugin
-	// provides remote vaults or the provider cannot answer; that is not an error.
+	// provides remote vaults or the provider cannot answer; that is not an error. A provider that refuses to list is
+	// FailedPrecondition: the message is a key of its locale files, and a google.protobuf.Struct in the details of the
+	// error holds the values of the parameters of the key.
 	ListRemoteVaults(context.Context, *connect.Request[v1.RemoteVaultServiceListRemoteVaultsRequest]) (*connect.Response[v1.RemoteVaultServiceListRemoteVaultsResponse], error)
 	// SuggestVaultPath names the folder a new vault of the name is made in.
 	SuggestVaultPath(context.Context, *connect.Request[v1.SuggestVaultPathRequest]) (*connect.Response[v1.SuggestVaultPathResponse], error)

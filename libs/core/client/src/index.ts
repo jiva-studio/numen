@@ -252,4 +252,5 @@ export {
   createRemoteVaultRpc,
 } from './remotevaults'
 export { createEmitter, type Emitter } from './emitter'
+export type { ProviderReason } from './providerReason'
 export { wait } from './wait'

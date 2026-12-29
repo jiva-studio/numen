@@ -8,6 +8,7 @@ import { readPluginVersion } from '../plugin-versions/version.mjs'
 import { listRevisionFiles, writeRevisionFiles } from '../plugin-registry/revision.mjs'
 import { readNetworkUse } from '../plugin-registry/network.mjs'
 import { readTextFile } from './files.mjs'
+import { prependAuditRecord } from './history.mjs'
 import { buildAgentPrompt } from './llm/prompt.mjs'
 import { stripComments } from './llm/strip.mjs'
 import { decideAuditMode, findBaseline } from './policy.mjs'
@@ -81,7 +82,8 @@ export function readInternalPlugin(root, folder, commit, dir) {
 /**
  * Plans the audit of one plugin: runs Layer 1, decides the mode and, unless the audit is
  * skipped, builds the request the review job sends to the agent. A `rescan` gives the latest
- * record of `prepared.history` the current `scannerVersion` and sends nothing to the agent.
+ * record of `prepared.history` the current `scannerVersion` and sends nothing to the agent. A
+ * `carry` files the last full audit, with its date and model, under the new version and commit.
  *
  * @returns {{ decision: { mode: string, reason: string }, prepared: object, request: object | null }}
  */
@@ -114,6 +116,7 @@ export function preparePlugin({
     records: history.records,
     changedFiles,
     changedShare: getChangedShare(plugin.dir, plugin.files, changedFiles ?? []),
+    files: plugin.files,
     binaryFiles,
     permissions: plugin.permissions,
     network: plugin.network,
@@ -130,6 +133,20 @@ export function preparePlugin({
       prepared: {
         pluginId: plugin.id,
         history: { ...history, records: [{ ...latest, scannerVersion }, ...older] },
+        record: null,
+        isHistoryChanged: true,
+      },
+      request: null,
+    }
+  }
+
+  if (decision.mode === 'carry') {
+    const record = { ...baseline, version: plugin.version, commit, scannerVersion }
+    return {
+      decision,
+      prepared: {
+        pluginId: plugin.id,
+        history: prependAuditRecord(history, record),
         record: null,
         isHistoryChanged: true,
       },
@@ -159,6 +176,7 @@ export function preparePlugin({
       mode: decision.mode,
       riskyFiles: staticResult.riskyFiles,
       changedFiles: knownChangedFiles,
+      previousAudit: decision.mode === 'diff' ? baseline : null,
       filePaths: files.map((file) => file.path),
       binaryFiles,
     }),

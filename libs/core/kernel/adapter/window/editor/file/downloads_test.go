@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/protocol/errorparams"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	filewindow "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor/file"
@@ -72,8 +73,8 @@ func TestDroppingADownloadAsksTheProviderForTheFileOfTheShownVault(t *testing.T)
 	}
 }
 
-func TestADownloadRefusedByTheProviderReturnsErrorCodeAndDetail(t *testing.T) {
-	refusal := connect.NewError(connect.CodeFailedPrecondition, errors.New("The file has changes that are not sent"))
+func TestADownloadRefusedByTheProviderReturnsErrorCodeKeyAndParams(t *testing.T) {
+	refusal := errorparams.NewError(connect.CodeFailedPrecondition, "error.changed", map[string]string{"name": "a.pdf"})
 	handler := newDownloadsHandler(window{vault: domain.Vault{ID: "v-1"}}, &provider{err: refusal})
 
 	answer, err := handler.DropDownload(t.Context(), connect.NewRequest(&v1.DropDownloadRequest{Path: "a.pdf"}))
@@ -81,8 +82,9 @@ func TestADownloadRefusedByTheProviderReturnsErrorCodeAndDetail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected status error: %v", err)
 	}
-	if answer.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNAVAILABLE || answer.Msg.GetDetail() != "The file has changes that are not sent" {
-		t.Errorf("answer = %v, want UNAVAILABLE with provider detail", answer.Msg)
+	if answer.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNAVAILABLE || answer.Msg.GetDetail() != "error.changed" ||
+		answer.Msg.GetParams()["name"] != "a.pdf" {
+		t.Errorf("answer = %v, want UNAVAILABLE with the key and the params of the provider", answer.Msg)
 	}
 }
 

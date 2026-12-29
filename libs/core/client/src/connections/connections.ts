@@ -125,9 +125,13 @@ export type ConnectionErrorCode =
   | 'providerUnavailable'
   | 'failed'
 
-/** A served refusal: `message` is the text of its code, and `detail` a key of the texts of the core or a technical text. */
+/**
+ * A served refusal: `message` is the text of its code, and `detail` a key of the texts of the core or a technical text.
+ * `params` are the values of the parameters of `detail`; the parameter `field` is the key of the refused field.
+ */
 export interface ConnectionFailure extends Failure<ConnectionErrorCode> {
   readonly detail?: string
+  readonly params?: Readonly<Record<string, string>>
 }
 
 /** The calls of ProviderConnectionService the connections are managed through. */
@@ -287,16 +291,23 @@ const readErrorCode = (code: ProtoErrorCode): ConnectionErrorCode | undefined =>
 const readFailure = (answer: {
   error: ProtoErrorCode
   detail: string
+  params?: Readonly<Record<string, string>>
 }): ConnectionFailure | undefined => {
   const error = readErrorCode(answer.error)
   return error === undefined
     ? undefined
-    : { error, message: formatErrorCodeMessage(answer.error), detail: answer.detail }
+    : {
+        error,
+        message: formatErrorCodeMessage(answer.error),
+        detail: answer.detail,
+        params: { ...answer.params },
+      }
 }
 
 const readAnswer = (answer: {
   error: ProtoErrorCode
   detail: string
+  params: Readonly<Record<string, string>>
   connection?: ProviderConnection | undefined
 }): Result<ConnectionInfo, ConnectionFailure> => {
   const failure = readFailure(answer)

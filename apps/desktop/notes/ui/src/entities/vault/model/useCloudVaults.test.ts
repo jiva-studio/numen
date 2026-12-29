@@ -1,5 +1,7 @@
 import { WIRE_ERROR_CODE } from '@numen/core-client'
-import { describe, expect, it, vi } from 'vitest'
+import { setPluginLocales } from '@numen/plugin-host'
+import { createTranslator } from '@numen/ui'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WindowClients } from '@/shared/api/clients'
 import { createRemoteVaults } from '../api/remoteVaults'
 import { useCloudVaults } from './useCloudVaults'
@@ -15,18 +17,49 @@ const createClient = (
   removeVaultCopy: vi.fn<RemoteVaultClient['removeVaultCopy']>(),
 })
 
+const REFUSED = {
+  ok: false,
+  error: {
+    error: 'unavailable',
+    message: 'not possible right now',
+    reason: { text: 'error.deviceRemoved', params: { name: 'Laptop' } },
+  },
+} as const
+
+beforeEach(() => {
+  setPluginLocales(
+    [
+      {
+        id: 'org.example.cloud',
+        capabilities: ['vault.provider'],
+        locales: { en: '{"error.deviceRemoved":"{name} was removed from the account."}' },
+      },
+    ],
+    createTranslator,
+  )
+})
+
+afterEach(() => setPluginLocales([], createTranslator))
+
 describe('createRemoteVaults', () => {
   it('answers a refused listing as a failure with the reason of the provider', async () => {
-    const remote = createRemoteVaults(
-      createClient(async () => ({
-        ok: false,
-        error: { error: 'unavailable', message: 'This device was removed from the account.' },
-      })),
-    )
+    const remote = createRemoteVaults(createClient(async () => REFUSED))
 
     expect(await remote.list()).toStrictEqual({
       ok: false,
-      error: 'This device was removed from the account.',
+      error: 'Laptop was removed from the account.',
+    })
+  })
+
+  it('answers a refused opening with the reason of the provider', async () => {
+    const client = {
+      ...createClient(async () => ({ ok: true, value: [] })),
+      openRemoteVault: vi.fn<RemoteVaultClient['openRemoteVault']>(async () => REFUSED),
+    }
+
+    expect(await createRemoteVaults(client).open('r-1', '/vaults/Sea')).toStrictEqual({
+      ok: false,
+      error: 'Laptop was removed from the account.',
     })
   })
 
@@ -61,19 +94,12 @@ describe('createRemoteVaults', () => {
 
 describe('useCloudVaults', () => {
   it('keeps the reason the provider gives for not listing the cloud vaults', async () => {
-    const cloud = useCloudVaults(
-      createRemoteVaults(
-        createClient(async () => ({
-          ok: false,
-          error: { error: 'unavailable', message: 'This device was removed from the account.' },
-        })),
-      ),
-    )
+    const cloud = useCloudVaults(createRemoteVaults(createClient(async () => REFUSED)))
 
     await cloud.refresh()
 
     expect(cloud.all.value).toStrictEqual([])
-    expect(cloud.problem.value).toBe('This device was removed from the account.')
+    expect(cloud.problem.value).toBe('Laptop was removed from the account.')
   })
 
   it('clears the reason once the cloud vaults are listed', async () => {

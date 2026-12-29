@@ -3,9 +3,11 @@
  * The switch runs over the real vault and identity calls; each test sets the answers of the core and checks the calls
  * sent to it.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { asFailure } from '@numen/result'
 import { WIRE_ERROR_CODE } from '@numen/core-client'
+import { setPluginLocales } from '@numen/plugin-host'
+import { createTranslator } from '@numen/ui'
 import { createIdentityApi } from '@/entities/identity'
 import { createVaultApi, type Vault } from '@/entities/vault'
 import { createWireIdentity } from '@/shared/testing/identityWire'
@@ -26,6 +28,21 @@ import { useVaultSwitch } from './useVaultSwitch'
 const IDENTITY = createWireIdentity()
 const NOT_CONNECTED = 'the vault is not connected to a synced vault'
 const NEW_VAULT = { id: 'vault-3', name: 'Vault', path: `${VAULTS_FOLDER}/Vault 2` }
+
+beforeEach(() => {
+  setPluginLocales(
+    [
+      {
+        id: 'org.example.cloud',
+        capabilities: ['vault.provider'],
+        locales: { en: JSON.stringify({ 'error.notConnected': NOT_CONNECTED }) },
+      },
+    ],
+    createTranslator,
+  )
+})
+
+afterEach(() => setPluginLocales([], createTranslator))
 
 function scriptCore() {
   return {
@@ -312,7 +329,7 @@ describe('a vault that is removed from the phone', () => {
     const core = scriptCore()
     core.removeVaultCopy.mockReturnValue({
       error: WIRE_ERROR_CODE.UNAVAILABLE,
-      detail: NOT_CONNECTED,
+      detail: 'error.notConnected',
     })
     const { vaults, opened } = await loadVaults(core)
 
@@ -343,7 +360,7 @@ describe('a vault that is removed from the phone', () => {
     const core = scriptCore()
     core.removeVaultCopy.mockReturnValue({
       error: WIRE_ERROR_CODE.UNAVAILABLE,
-      detail: NOT_CONNECTED,
+      detail: 'error.notConnected',
     })
     const { vaults } = await loadVaults(core)
 

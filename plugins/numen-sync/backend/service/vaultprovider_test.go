@@ -23,7 +23,7 @@ func TestVaultProvider_ListsNoVaultsWhileNoServerIsSet(t *testing.T) {
 	}
 }
 
-func TestVaultProvider_ConnectKeepsTheProductTextOfTheFailure(t *testing.T) {
+func TestVaultProvider_ConnectKeepsTheKeyOfTheFailure(t *testing.T) {
 	t.Parallel()
 	provider := newVaultProvider(newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)}))
 
@@ -31,12 +31,12 @@ func TestVaultProvider_ConnectKeepsTheProductTextOfTheFailure(t *testing.T) {
 	if err == nil {
 		t.Fatal("ConnectRemoteVault succeeded without a server")
 	}
-	if want := noServerText; !strings.Contains(err.Error(), want) {
+	if want := noServerKey; !strings.Contains(err.Error(), want) {
 		t.Errorf("ConnectRemoteVault failed with %q, want it to contain %q", err.Error(), want)
 	}
 }
 
-func TestVaultProvider_DisconnectKeepsTheProductTextOfTheFailure(t *testing.T) {
+func TestVaultProvider_DisconnectKeepsTheKeyOfTheFailure(t *testing.T) {
 	t.Parallel()
 	provider := newVaultProvider(newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)}))
 
@@ -44,7 +44,7 @@ func TestVaultProvider_DisconnectKeepsTheProductTextOfTheFailure(t *testing.T) {
 	if err == nil {
 		t.Fatal("DisconnectRemoteVault succeeded without a server")
 	}
-	if want := noServerText; !strings.Contains(err.Error(), want) {
+	if want := noServerKey; !strings.Contains(err.Error(), want) {
 		t.Errorf("DisconnectRemoteVault failed with %q, want it to contain %q", err.Error(), want)
 	}
 }

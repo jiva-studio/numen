@@ -55,12 +55,18 @@ export function createConnectionStore(api: ConnectionApi, notify: MessageWriter)
 
   const run = <T>(
     operation: () => Promise<Result<T, ConnectionFailure>>,
+    typeId?: string,
   ): Promise<Result<T, string>> =>
     remote.run(operation, {
       onValue: load,
       onFailure: async (failure) => {
         if (failure.error === 'staleRevision') await load()
       },
+      describe: (failure) =>
+        describeFailure(
+          failure,
+          translatedTypes.value.find((one) => one.id === typeId),
+        ),
     })
 
   const translatedTypes = computed(() => types.value.map(translateConnectionType))
@@ -77,10 +83,19 @@ export function createConnectionStore(api: ConnectionApi, notify: MessageWriter)
     load,
     reload,
     create: (draft: ConnectionDraft) =>
-      run(() =>
-        api.createConnection({ ...draft, name: draft.name.trim() || getDefaultName(draft.typeId) }),
+      run(
+        () =>
+          api.createConnection({
+            ...draft,
+            name: draft.name.trim() || getDefaultName(draft.typeId),
+          }),
+        draft.typeId,
       ),
-    update: (change: ConnectionChange) => run(() => api.updateConnection(change)),
+    update: (change: ConnectionChange) =>
+      run(
+        () => api.updateConnection(change),
+        connections.value.find((one) => one.id === change.id)?.typeId,
+      ),
     delete: (id: string) => run(() => api.deleteConnection(id)),
   }
 }

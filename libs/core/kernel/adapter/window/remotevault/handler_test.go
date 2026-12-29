@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/shared/protocol/errorparams"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
@@ -118,14 +119,15 @@ func TestAProviderThatIsNotAvailableIsAnEmptyListAndNoError(t *testing.T) {
 	}
 }
 
-func TestAProviderThatRefusesToListIsAFailedPreconditionWithItsReason(t *testing.T) {
+func TestAProviderThatRefusesToListIsAFailedPreconditionWithItsKeyAndParams(t *testing.T) {
 	f := newFixture(t)
-	f.provider.listFailure = vaultdomain.RemoteListRefusedError{Reason: "This device was removed from the account."}
+	f.provider.listFailure = vaultdomain.RemoteListRefusedError{Reason: "error.restricted", Params: map[string]string{"reason": "abuse"}}
 
 	_, err := f.client.ListRemoteVaults(t.Context(), connect.NewRequest(&v1.RemoteVaultServiceListRemoteVaultsRequest{}))
 
 	var failure *connect.Error
-	if !errors.As(err, &failure) || failure.Code() != connect.CodeFailedPrecondition || failure.Message() != "This device was removed from the account." {
+	if !errors.As(err, &failure) || failure.Code() != connect.CodeFailedPrecondition || failure.Message() != "error.restricted" ||
+		errorparams.GetParams(err)["reason"] != "abuse" {
 		t.Errorf("the call failed with %v, want a failed precondition with the reason of the provider", err)
 	}
 }
@@ -191,9 +193,9 @@ func TestAMissingRemoteVaultIsAnInvalidArgument(t *testing.T) {
 	}
 }
 
-func TestOpenRemoteVault_ProviderFailure_ReturnsItsCodeAndMessage(t *testing.T) {
+func TestOpenRemoteVault_ProviderFailure_ReturnsItsCodeKeyAndParams(t *testing.T) {
 	f := newFixture(t)
-	f.provider.connectError = connect.NewError(connect.CodeFailedPrecondition, errors.New("Sign in to open the vault"))
+	f.provider.connectError = errorparams.NewError(connect.CodeFailedPrecondition, "error.folderMissing", map[string]string{"name": "Garden"})
 	path := filepath.Join(f.parent, "Notes")
 
 	got, err := f.client.OpenRemoteVault(t.Context(), connect.NewRequest(&v1.OpenRemoteVaultRequest{RemoteId: "r-1", Path: path}))
@@ -201,8 +203,9 @@ func TestOpenRemoteVault_ProviderFailure_ReturnsItsCodeAndMessage(t *testing.T) 
 	if err != nil {
 		t.Fatalf("the call failed: %v", err)
 	}
-	if got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNAVAILABLE || got.Msg.GetDetail() != "Sign in to open the vault" || got.Msg.GetVaultId() != "" {
-		t.Errorf("the answer is %v, want ERROR_CODE_UNAVAILABLE with the provider message", got.Msg)
+	if got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNAVAILABLE || got.Msg.GetDetail() != "error.folderMissing" ||
+		got.Msg.GetParams()["name"] != "Garden" || got.Msg.GetVaultId() != "" {
+		t.Errorf("the answer is %v, want ERROR_CODE_UNAVAILABLE with the key and the params of the provider", got.Msg)
 	}
 	if _, statErr := os.Stat(path); !os.IsNotExist(statErr) {
 		t.Errorf("the folder of the failed call is still there: %v", statErr)
@@ -301,14 +304,15 @@ func TestRemovingTheCopyOfTheShownVaultIsRefusedWithItsCode(t *testing.T) {
 	}
 }
 
-func TestARefusedDisconnectionIsAnsweredWithItsMessageAndTheVaultStaysListed(t *testing.T) {
+func TestARefusedDisconnectionIsAnsweredWithItsKeyAndTheVaultStaysListed(t *testing.T) {
 	f := newFixture(t)
 	_, other := f.openTwoVaults(t)
-	f.provider.disconnectError = connect.NewError(connect.CodeFailedPrecondition, errors.New("Changes of this vault have not reached the cloud yet."))
+	f.provider.disconnectError = errorparams.NewError(connect.CodeFailedPrecondition, "error.unsentChanges", map[string]string{"name": "Garden"})
 
 	got, err := f.client.RemoveVaultCopy(t.Context(), connect.NewRequest(&v1.RemoveVaultCopyRequest{VaultId: string(other.ID)}))
 
-	if err != nil || got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNAVAILABLE || got.Msg.GetDetail() != "Changes of this vault have not reached the cloud yet." {
+	if err != nil || got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNAVAILABLE || got.Msg.GetDetail() != "error.unsentChanges" ||
+		got.Msg.GetParams()["name"] != "Garden" {
 		t.Errorf("the call answered %v, %v", got, err)
 	}
 	if _, found, err := f.registry.FindVault(string(other.ID)); err != nil || !found {

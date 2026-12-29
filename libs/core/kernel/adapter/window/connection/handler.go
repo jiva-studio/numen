@@ -113,7 +113,7 @@ func (h *Handler) CreateProviderConnection(
 		if !served {
 			return nil, rpcerror.NewInternalError(err)
 		}
-		return connect.NewResponse(&v1.CreateProviderConnectionResponse{Error: code, Detail: getDetail(err)}), nil
+		return connect.NewResponse(&v1.CreateProviderConnectionResponse{Error: code, Detail: getDetail(err), Params: getParams(err)}), nil
 	}
 	wired, err := writeConnection(entry)
 	if err != nil {
@@ -138,7 +138,7 @@ func (h *Handler) UpdateProviderConnection(
 		if !served {
 			return nil, rpcerror.NewInternalError(err)
 		}
-		return connect.NewResponse(&v1.UpdateProviderConnectionResponse{Error: code, Detail: getDetail(err)}), nil
+		return connect.NewResponse(&v1.UpdateProviderConnectionResponse{Error: code, Detail: getDetail(err), Params: getParams(err)}), nil
 	}
 	wired, err := writeConnection(entry)
 	if err != nil {
@@ -198,24 +198,23 @@ func getDetail(err error) string {
 }
 
 func getTextKey(err error) string {
-	switch {
-	case errors.Is(err, connections.ErrAddressNotURL):
-		return "connection.addressNotUrl"
-	case errors.Is(err, connections.ErrAddressScheme):
-		return "connection.addressScheme"
-	case errors.Is(err, connections.ErrAddressNoHost):
-		return "connection.addressNoHost"
-	case errors.Is(err, connections.ErrAddressCredentials):
-		return "connection.addressCredentials"
-	case errors.Is(err, connections.ErrAddressInsecure):
-		return "connection.addressInsecure"
-	case errors.Is(err, connections.ErrKeyMissing):
+	if errors.Is(err, connections.ErrKeyMissing) {
 		return "connection.keyMissing"
+	}
+	if invalid, isInvalid := errors.AsType[*connection.InvalidFieldError](err); isInvalid {
+		return invalid.Message
 	}
 	if failed, isFailed := errors.AsType[*connections.ProviderError](err); isFailed {
 		return getReasonKey(failed.Reason)
 	}
 	return ""
+}
+
+func getParams(err error) map[string]string {
+	if invalid, isInvalid := errors.AsType[*connection.InvalidFieldError](err); isInvalid {
+		return invalid.Params
+	}
+	return nil
 }
 
 func getReasonKey(reason connection.FailureReason) string {

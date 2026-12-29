@@ -2,6 +2,7 @@ package connection
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strconv"
 	"sync"
@@ -333,6 +334,26 @@ func TestAServedFailureIsAnErrorCodeAndNotAStatus(t *testing.T) {
 	unavailable, err := handler.CreateProviderConnection(t.Context(), connect.NewRequest(&v1.CreateProviderConnectionRequest{TypeId: "gone.plugin/x"}))
 	if err != nil || unavailable.Msg.GetError() != v1.ErrorCode_ERROR_CODE_TYPE_UNAVAILABLE {
 		t.Errorf("unavailable: response = %v, err = %v", unavailable.Msg, err)
+	}
+}
+
+func TestARefusedValueIsAKeyWithTheFieldAndTheLimit(t *testing.T) {
+	handler := newHandler(newKeys())
+	created := mustCreate(t, handler)
+	fields := map[string]*structpb.Value{"parallelRequests": structpb.NewNumberValue(64)}
+	want := map[string]string{"field": "parallelRequests", "max": "32"}
+
+	refused, err := handler.CreateProviderConnection(t.Context(), connect.NewRequest(&v1.CreateProviderConnectionRequest{
+		TypeId: "md.numen.connections.llm/openrouter", Fields: fields, Secrets: map[string]string{"apiKey": "k"},
+	}))
+	if err != nil || refused.Msg.GetDetail() != "connection.numberTooLarge" || !maps.Equal(refused.Msg.GetParams(), want) {
+		t.Errorf("create: response = %v, err = %v", refused.Msg, err)
+	}
+	unchanged, err := handler.UpdateProviderConnection(t.Context(), connect.NewRequest(&v1.UpdateProviderConnectionRequest{
+		Id: created.Msg.GetConnection().GetId(), Revision: created.Msg.GetConnection().GetRevision(), Fields: fields,
+	}))
+	if err != nil || unchanged.Msg.GetDetail() != "connection.numberTooLarge" || !maps.Equal(unchanged.Msg.GetParams(), want) {
+		t.Errorf("update: response = %v, err = %v", unchanged.Msg, err)
 	}
 }
 

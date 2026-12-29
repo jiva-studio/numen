@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/shared/protocol/errorparams"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
@@ -41,7 +42,7 @@ func (p *Provider) ListRemoteVaults(ctx context.Context) ([]vaultdomain.RemoteVa
 	err := call(ctx, p, "lease.listRemoteVaults", func(client numenv1connect.VaultProviderServiceClient) error {
 		answer, err := client.ListRemoteVaults(ctx, connect.NewRequest(&v1.ListRemoteVaultsRequest{}))
 		if failure, ok := errors.AsType[*connect.Error](err); ok && failure.Code() == connect.CodeFailedPrecondition {
-			return vaultdomain.RemoteListRefusedError{Reason: failure.Message()}
+			return vaultdomain.RemoteListRefusedError{Reason: failure.Message(), Params: errorparams.GetParams(err)}
 		}
 		if err != nil {
 			return err

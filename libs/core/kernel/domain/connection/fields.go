@@ -4,10 +4,23 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
+
+const (
+	messageNameTooLong    = "connection.nameTooLong"
+	messageNotAnOption    = "connection.notAnOption"
+	messageNumberTooSmall = "connection.numberTooSmall"
+	messageNumberTooLarge = "connection.numberTooLarge"
+	messageNumberOffStep  = "connection.numberOffStep"
+
+	paramField = "field"
+)
+
+func formatNumber(number float64) string { return strconv.FormatFloat(number, 'f', -1, 64) }
 
 func newInvalidFieldError(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalidField, fmt.Sprintf(format, args...))
@@ -91,7 +104,7 @@ func normalizeValue(field manifest.ConnectionField, value any) (cleaned any, isS
 			return nil, false, nil
 		}
 		if _, found := field.Options.Find(text); !found {
-			return nil, false, newInvalidFieldError("%q is not an option of %q", text, field.Key)
+			return nil, false, &InvalidFieldError{Message: messageNotAnOption, Params: map[string]string{paramField: field.Key}}
 		}
 		return text, true, nil
 	case manifest.ConnectionFieldNumber:
@@ -127,10 +140,14 @@ func normalizeNumber(field manifest.ConnectionField, value any) (float64, error)
 		return 0, newInvalidFieldError("%q is a finite number", field.Key)
 	}
 	if field.Min != nil && number < *field.Min {
-		return 0, newInvalidFieldError("%q is below %v", field.Key, *field.Min)
+		return 0, &InvalidFieldError{Message: messageNumberTooSmall, Params: map[string]string{
+			paramField: field.Key, "min": formatNumber(*field.Min),
+		}}
 	}
 	if field.Max != nil && number > *field.Max {
-		return 0, newInvalidFieldError("%q is above %v", field.Key, *field.Max)
+		return 0, &InvalidFieldError{Message: messageNumberTooLarge, Params: map[string]string{
+			paramField: field.Key, "max": formatNumber(*field.Max),
+		}}
 	}
 	if field.Step != nil && *field.Step > 0 {
 		base := 0.0
@@ -139,7 +156,9 @@ func normalizeNumber(field manifest.ConnectionField, value any) (float64, error)
 		}
 		steps := (number - base) / *field.Step
 		if math.Abs(steps-math.Round(steps)) > 1e-9 {
-			return 0, newInvalidFieldError("%q is not a multiple of %v", field.Key, *field.Step)
+			return 0, &InvalidFieldError{Message: messageNumberOffStep, Params: map[string]string{
+				paramField: field.Key, "step": formatNumber(*field.Step), "start": formatNumber(base),
+			}}
 		}
 	}
 	return number, nil
@@ -159,7 +178,7 @@ func CheckSecretKeys(declared manifest.ConnectionType, requested map[string]stri
 func NormalizeName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name != "" && !IsValidName(name) {
-		return "", newInvalidFieldError("the name is over %d characters", MaxNameLength)
+		return "", &InvalidFieldError{Message: messageNameTooLong, Params: map[string]string{"max": strconv.Itoa(MaxNameLength)}}
 	}
 	return name, nil
 }

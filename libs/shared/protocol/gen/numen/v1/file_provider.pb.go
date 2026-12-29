@@ -162,9 +162,12 @@ func (x *FileProviderServiceDropDownloadRequest) GetPath() string {
 }
 
 type FileProviderServiceDropDownloadResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Error         ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
-	Detail        string                 `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Error ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	// Why the download stays, as a key of the locale files of the plugin.
+	Detail string `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
+	// The values of the parameters of detail.
+	Params        map[string]string `protobuf:"bytes,3,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -211,6 +214,13 @@ func (x *FileProviderServiceDropDownloadResponse) GetDetail() string {
 		return x.Detail
 	}
 	return ""
+}
+
+func (x *FileProviderServiceDropDownloadResponse) GetParams() map[string]string {
+	if x != nil {
+		return x.Params
+	}
+	return nil
 }
 
 type FileProviderServiceGetDownloadProgressRequest struct {
@@ -336,10 +346,14 @@ const file_numen_v1_file_provider_proto_rawDesc = "" +
 	"$FileProviderServiceFetchFileResponse\"W\n" +
 	"&FileProviderServiceDropDownloadRequest\x12\x19\n" +
 	"\bvault_id\x18\x01 \x01(\tR\avaultId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"l\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"\xfe\x01\n" +
 	"'FileProviderServiceDropDownloadResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
-	"\x06detail\x18\x02 \x01(\tR\x06detail\"^\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail\x12U\n" +
+	"\x06params\x18\x03 \x03(\v2=.numen.v1.FileProviderServiceDropDownloadResponse.ParamsEntryR\x06params\x1a9\n" +
+	"\vParamsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"^\n" +
 	"-FileProviderServiceGetDownloadProgressRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x19\n" +
 	"\bvault_id\x18\x02 \x01(\tR\avaultId\"\x8b\x01\n" +
@@ -366,7 +380,7 @@ func file_numen_v1_file_provider_proto_rawDescGZIP() []byte {
 	return file_numen_v1_file_provider_proto_rawDescData
 }
 
-var file_numen_v1_file_provider_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_numen_v1_file_provider_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_numen_v1_file_provider_proto_goTypes = []any{
 	(*FileProviderServiceFetchFileRequest)(nil),            // 0: numen.v1.FileProviderServiceFetchFileRequest
 	(*FileProviderServiceFetchFileResponse)(nil),           // 1: numen.v1.FileProviderServiceFetchFileResponse
@@ -374,21 +388,23 @@ var file_numen_v1_file_provider_proto_goTypes = []any{
 	(*FileProviderServiceDropDownloadResponse)(nil),        // 3: numen.v1.FileProviderServiceDropDownloadResponse
 	(*FileProviderServiceGetDownloadProgressRequest)(nil),  // 4: numen.v1.FileProviderServiceGetDownloadProgressRequest
 	(*FileProviderServiceGetDownloadProgressResponse)(nil), // 5: numen.v1.FileProviderServiceGetDownloadProgressResponse
-	(ErrorCode)(0), // 6: numen.v1.ErrorCode
+	nil,            // 6: numen.v1.FileProviderServiceDropDownloadResponse.ParamsEntry
+	(ErrorCode)(0), // 7: numen.v1.ErrorCode
 }
 var file_numen_v1_file_provider_proto_depIdxs = []int32{
-	6, // 0: numen.v1.FileProviderServiceDropDownloadResponse.error:type_name -> numen.v1.ErrorCode
-	0, // 1: numen.v1.FileProviderService.FetchFile:input_type -> numen.v1.FileProviderServiceFetchFileRequest
-	2, // 2: numen.v1.FileProviderService.DropDownload:input_type -> numen.v1.FileProviderServiceDropDownloadRequest
-	4, // 3: numen.v1.FileProviderService.GetDownloadProgress:input_type -> numen.v1.FileProviderServiceGetDownloadProgressRequest
-	1, // 4: numen.v1.FileProviderService.FetchFile:output_type -> numen.v1.FileProviderServiceFetchFileResponse
-	3, // 5: numen.v1.FileProviderService.DropDownload:output_type -> numen.v1.FileProviderServiceDropDownloadResponse
-	5, // 6: numen.v1.FileProviderService.GetDownloadProgress:output_type -> numen.v1.FileProviderServiceGetDownloadProgressResponse
-	4, // [4:7] is the sub-list for method output_type
-	1, // [1:4] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	7, // 0: numen.v1.FileProviderServiceDropDownloadResponse.error:type_name -> numen.v1.ErrorCode
+	6, // 1: numen.v1.FileProviderServiceDropDownloadResponse.params:type_name -> numen.v1.FileProviderServiceDropDownloadResponse.ParamsEntry
+	0, // 2: numen.v1.FileProviderService.FetchFile:input_type -> numen.v1.FileProviderServiceFetchFileRequest
+	2, // 3: numen.v1.FileProviderService.DropDownload:input_type -> numen.v1.FileProviderServiceDropDownloadRequest
+	4, // 4: numen.v1.FileProviderService.GetDownloadProgress:input_type -> numen.v1.FileProviderServiceGetDownloadProgressRequest
+	1, // 5: numen.v1.FileProviderService.FetchFile:output_type -> numen.v1.FileProviderServiceFetchFileResponse
+	3, // 6: numen.v1.FileProviderService.DropDownload:output_type -> numen.v1.FileProviderServiceDropDownloadResponse
+	5, // 7: numen.v1.FileProviderService.GetDownloadProgress:output_type -> numen.v1.FileProviderServiceGetDownloadProgressResponse
+	5, // [5:8] is the sub-list for method output_type
+	2, // [2:5] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_file_provider_proto_init() }
@@ -403,7 +419,7 @@ func file_numen_v1_file_provider_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_file_provider_proto_rawDesc), len(file_numen_v1_file_provider_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

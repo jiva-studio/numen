@@ -111,11 +111,15 @@ type ConnectionErrorCode =
   | 'providerUnavailable'
   | 'failed'
 
-/** A served refusal: `message` is the text of its code, and `detail` a key of the texts of the core or a technical text. */
+/**
+ * A served refusal: `message` is the text of its code, and `detail` a key of the texts of the core or a technical text.
+ * `params` are the values of the parameters of `detail`; the parameter `field` is the key of the refused field.
+ */
 export interface ConnectionFailure {
   readonly error: ConnectionErrorCode
   readonly message: string
   readonly detail?: string
+  readonly params?: Readonly<Record<string, string>>
 }
 
 /** One value a row field can take, as the provider of the connection lists it. */

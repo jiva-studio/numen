@@ -3,10 +3,8 @@ package providerwire
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"math"
-	"strings"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/fileprovider"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -14,7 +12,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/rpcerror"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/vaultprovider"
-	numensync "github.com/jiva-studio/numen/plugins/numen-sync"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 	sessiondomain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 )
@@ -27,49 +24,45 @@ func NewDropError(
 		return nil
 	}
 	failure := describe(ctx, api.MethodDropDownload, err)
-	text := getEnglishText(failure)
 	switch {
 	case errors.Is(err, host.ErrChanged):
-		return fileprovider.NewDropError(fileprovider.CodeChanged, text)
+		return fileprovider.NewDropError(fileprovider.CodeChanged, failure.Message, failure.Params)
 	case errors.Is(err, host.ErrNotExist), failure.Code == server.CodeNotFound:
-		return fileprovider.NewDropError(fileprovider.CodeNotFound, text)
+		return fileprovider.NewDropError(fileprovider.CodeNotFound, failure.Message, failure.Params)
 	case failure.Code == server.CodeUnavailable:
-		return fileprovider.NewDropError(fileprovider.CodeUnavailable, text)
+		return fileprovider.NewDropError(fileprovider.CodeUnavailable, failure.Message, failure.Params)
 	case failure.Code == server.CodeFailedPrecondition:
-		return fileprovider.NewDropError(fileprovider.CodeFailed, text)
+		return fileprovider.NewDropError(fileprovider.CodeFailed, failure.Message, failure.Params)
 	default:
-		return NewError(failure)
+		return NewActionError(failure)
 	}
 }
 
-// NewError returns the failure the core reads for the error of a backend method. A provider answers the core with one
-// English text, not with a key.
+// NewActionError returns the failure the core reads for a refused download, connection or disconnection: unavailable for a
+// cloud out of reach, else a failed precondition, the codes whose key and params the core passes to the window.
+func NewActionError(err error) error {
+	failure, ok := errors.AsType[*server.APIError](err)
+	if !ok {
+		return err
+	}
+	if failure.Code == server.CodeUnavailable {
+		return newKeyError(rpcerror.Unavailable, failure)
+	}
+	return newKeyError(rpcerror.FailedPrecondition, failure)
+}
+
+// NewError returns the failure the core reads for the error of a backend method, with the key and the params of its
+// sentence.
 func NewError(err error) error {
 	failure, ok := errors.AsType[*server.APIError](err)
 	if !ok {
 		return err
 	}
-	return rpcerror.New(getRPCCode(failure.Code), errors.New(getEnglishText(failure)))
+	return newKeyError(getRPCCode(failure.Code), failure)
 }
 
-func getEnglishText(failure *server.APIError) string {
-	file, err := numensync.Files.ReadFile("locales/en.json")
-	if err != nil {
-		return failure.Message
-	}
-	var texts map[string]string
-	if err := json.Unmarshal(file, &texts); err != nil {
-		return failure.Message
-	}
-	text, isKey := texts[failure.Message]
-	if !isKey {
-		return failure.Message
-	}
-	pairs := make([]string, 0, 2*len(failure.Params))
-	for name, value := range failure.Params {
-		pairs = append(pairs, "{"+name+"}", value)
-	}
-	return strings.NewReplacer(pairs...).Replace(text)
+func newKeyError(code rpcerror.Code, failure *server.APIError) error {
+	return rpcerror.NewKeyError(code, failure.Message, failure.Params)
 }
 
 func getRPCCode(code server.ErrorCode) rpcerror.Code {
@@ -97,13 +90,13 @@ func IsOffline(err error) bool {
 }
 
 // GetListFailure returns the failure the core reads as the reason the cloud vaults are not listed: none for a cloud out
-// of reach, else a failed precondition with the text of err.
+// of reach, else a failed precondition with the key and the params of err.
 func GetListFailure(err error) error {
 	if IsOffline(err) {
 		return nil
 	}
 	if failure, ok := errors.AsType[*server.APIError](err); ok {
-		return rpcerror.New(rpcerror.FailedPrecondition, errors.New(getEnglishText(failure)))
+		return newKeyError(rpcerror.FailedPrecondition, failure)
 	}
 	return rpcerror.New(rpcerror.FailedPrecondition, err)
 }

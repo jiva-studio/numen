@@ -89,6 +89,7 @@
   "deviceLink.reasons.failed": "The link failed.",
   "vaults.title": "Vaults",
   "vaults.newVault": "New vault",
+  "vaults.newVaultButton": "New vault",
   "vaults.newVaultName": "Vault",
   "vaults.notOpened": "Vault “{name}” not opened",
   "vaults.notCreated": "Vault not created",

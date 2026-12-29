@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/remote_vault.proto.
  */
 export const file_numen_v1_remote_vault: GenFile = /*@__PURE__*/
-  fileDesc("ChtudW1lbi92MS9yZW1vdGVfdmF1bHQucHJvdG8SCG51bWVuLnYxIisKKVJlbW90ZVZhdWx0U2VydmljZUxpc3RSZW1vdGVWYXVsdHNSZXF1ZXN0IlMKKlJlbW90ZVZhdWx0U2VydmljZUxpc3RSZW1vdGVWYXVsdHNSZXNwb25zZRIlCgZ2YXVsdHMYASADKAsyFS5udW1lbi52MS5SZW1vdGVWYXVsdCI3ChdTdWdnZXN0VmF1bHRQYXRoUmVxdWVzdBIMCgRuYW1lGAEgASgJEg4KBmZvbGRlchgCIAEoCSJKChhTdWdnZXN0VmF1bHRQYXRoUmVzcG9uc2USDgoGZm9sZGVyGAEgASgJEgwKBHBhdGgYAiABKAkSEAoIaXNfdGFrZW4YAyABKAgiOQoWT3BlblJlbW90ZVZhdWx0UmVxdWVzdBIRCglyZW1vdGVfaWQYASABKAkSDAoEcGF0aBgCIAEoCSJfChdPcGVuUmVtb3RlVmF1bHRSZXNwb25zZRIQCgh2YXVsdF9pZBgBIAEoCRIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAyABKAkiKgoWUmVtb3ZlVmF1bHRDb3B5UmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCSJNChdSZW1vdmVWYXVsdENvcHlSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAiABKAkyngMKElJlbW90ZVZhdWx0U2VydmljZRJ9ChBMaXN0UmVtb3RlVmF1bHRzEjMubnVtZW4udjEuUmVtb3RlVmF1bHRTZXJ2aWNlTGlzdFJlbW90ZVZhdWx0c1JlcXVlc3QaNC5udW1lbi52MS5SZW1vdGVWYXVsdFNlcnZpY2VMaXN0UmVtb3RlVmF1bHRzUmVzcG9uc2USWQoQU3VnZ2VzdFZhdWx0UGF0aBIhLm51bWVuLnYxLlN1Z2dlc3RWYXVsdFBhdGhSZXF1ZXN0GiIubnVtZW4udjEuU3VnZ2VzdFZhdWx0UGF0aFJlc3BvbnNlElYKD09wZW5SZW1vdGVWYXVsdBIgLm51bWVuLnYxLk9wZW5SZW1vdGVWYXVsdFJlcXVlc3QaIS5udW1lbi52MS5PcGVuUmVtb3RlVmF1bHRSZXNwb25zZRJWCg9SZW1vdmVWYXVsdENvcHkSIC5udW1lbi52MS5SZW1vdmVWYXVsdENvcHlSZXF1ZXN0GiEubnVtZW4udjEuUmVtb3ZlVmF1bHRDb3B5UmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_shared, file_numen_v1_vault_provider]);
+  fileDesc("ChtudW1lbi92MS9yZW1vdGVfdmF1bHQucHJvdG8SCG51bWVuLnYxIisKKVJlbW90ZVZhdWx0U2VydmljZUxpc3RSZW1vdGVWYXVsdHNSZXF1ZXN0IlMKKlJlbW90ZVZhdWx0U2VydmljZUxpc3RSZW1vdGVWYXVsdHNSZXNwb25zZRIlCgZ2YXVsdHMYASADKAsyFS5udW1lbi52MS5SZW1vdGVWYXVsdCI3ChdTdWdnZXN0VmF1bHRQYXRoUmVxdWVzdBIMCgRuYW1lGAEgASgJEg4KBmZvbGRlchgCIAEoCSJKChhTdWdnZXN0VmF1bHRQYXRoUmVzcG9uc2USDgoGZm9sZGVyGAEgASgJEgwKBHBhdGgYAiABKAkSEAoIaXNfdGFrZW4YAyABKAgiOQoWT3BlblJlbW90ZVZhdWx0UmVxdWVzdBIRCglyZW1vdGVfaWQYASABKAkSDAoEcGF0aBgCIAEoCSLNAQoXT3BlblJlbW90ZVZhdWx0UmVzcG9uc2USEAoIdmF1bHRfaWQYASABKAkSIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGZGV0YWlsGAMgASgJEj0KBnBhcmFtcxgEIAMoCzItLm51bWVuLnYxLk9wZW5SZW1vdGVWYXVsdFJlc3BvbnNlLlBhcmFtc0VudHJ5Gi0KC1BhcmFtc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiKgoWUmVtb3ZlVmF1bHRDb3B5UmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCSK7AQoXUmVtb3ZlVmF1bHRDb3B5UmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGZGV0YWlsGAIgASgJEj0KBnBhcmFtcxgDIAMoCzItLm51bWVuLnYxLlJlbW92ZVZhdWx0Q29weVJlc3BvbnNlLlBhcmFtc0VudHJ5Gi0KC1BhcmFtc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEyngMKElJlbW90ZVZhdWx0U2VydmljZRJ9ChBMaXN0UmVtb3RlVmF1bHRzEjMubnVtZW4udjEuUmVtb3RlVmF1bHRTZXJ2aWNlTGlzdFJlbW90ZVZhdWx0c1JlcXVlc3QaNC5udW1lbi52MS5SZW1vdGVWYXVsdFNlcnZpY2VMaXN0UmVtb3RlVmF1bHRzUmVzcG9uc2USWQoQU3VnZ2VzdFZhdWx0UGF0aBIhLm51bWVuLnYxLlN1Z2dlc3RWYXVsdFBhdGhSZXF1ZXN0GiIubnVtZW4udjEuU3VnZ2VzdFZhdWx0UGF0aFJlc3BvbnNlElYKD09wZW5SZW1vdGVWYXVsdBIgLm51bWVuLnYxLk9wZW5SZW1vdGVWYXVsdFJlcXVlc3QaIS5udW1lbi52MS5PcGVuUmVtb3RlVmF1bHRSZXNwb25zZRJWCg9SZW1vdmVWYXVsdENvcHkSIC5udW1lbi52MS5SZW1vdmVWYXVsdENvcHlSZXF1ZXN0GiEubnVtZW4udjEuUmVtb3ZlVmF1bHRDb3B5UmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_shared, file_numen_v1_vault_provider]);
 
 /**
  * @generated from message numen.v1.RemoteVaultServiceListRemoteVaultsRequest
@@ -150,6 +150,14 @@ export type OpenRemoteVaultResponse = Message<"numen.v1.OpenRemoteVaultResponse"
    * @generated from field: string detail = 3;
    */
   detail: string;
+
+  /**
+   * The values of the parameters of detail, where it is a key of the locale files
+   * of the plugin that provides the remote vaults.
+   *
+   * @generated from field: map<string, string> params = 4;
+   */
+  params: { [key: string]: string };
 };
 
 /**
@@ -190,11 +198,20 @@ export type RemoveVaultCopyResponse = Message<"numen.v1.RemoveVaultCopyResponse"
   error: ErrorCode;
 
   /**
-   * The core's error text of a refused call.
+   * Why the call was refused: the text of the core, or a key of the locale files of
+   * the plugin that provides the remote vaults.
    *
    * @generated from field: string detail = 2;
    */
   detail: string;
+
+  /**
+   * The values of the parameters of detail, where it is a key of the locale files
+   * of the plugin that provides the remote vaults.
+   *
+   * @generated from field: map<string, string> params = 3;
+   */
+  params: { [key: string]: string };
 };
 
 /**
@@ -214,7 +231,9 @@ export const RemoveVaultCopyResponseSchema: GenMessage<RemoveVaultCopyResponse> 
 export const RemoteVaultService: GenService<{
   /**
    * ListRemoteVaults lists the remote vaults the provider offers. The list is empty when no enabled plugin
-   * provides remote vaults or the provider cannot answer; that is not an error.
+   * provides remote vaults or the provider cannot answer; that is not an error. A provider that refuses to list is
+   * FailedPrecondition: the message is a key of its locale files, and a google.protobuf.Struct in the details of the
+   * error holds the values of the parameters of the key.
    *
    * @generated from rpc numen.v1.RemoteVaultService.ListRemoteVaults
    */

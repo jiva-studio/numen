@@ -1,5 +1,6 @@
 /**
- * Audit scheduling policy: decides `skip`, `diff`, or `full` for a plugin revision.
+ * Audit scheduling policy: decides `skip`, `rescan`, `carry`, `diff`, or `full` for a plugin
+ * revision.
  *
  * A diff audit reviews every file changed since the last full audit, not since the last audit, so
  * a capability brought in over several small releases is reviewed as one change. The signals and
@@ -21,6 +22,9 @@
  * - Escalate to `full` when a dependency manifest, lock file, build script or binary file changed, or when
  *   permissions, network signals, process execution or the dependency list differ from the full
  *   audit.
+ * - Run `full` when files were only removed: a diff audit has no code to show the agent.
+ * - `carry` when no file changed since the full audit and the scanners find the same: a plugin
+ *   gets a new version when a module it is built from changes, and its verdict stays.
  */
 
 export const MAX_CHANGED_SHARE = 0.3
@@ -66,7 +70,7 @@ const setsDiffer = (a = [], b = []) => {
 }
 
 /**
- * Decides the audit mode (`skip`, `diff`, or `full`) and reason for a plugin revision.
+ * Decides the audit mode (`skip`, `rescan`, `carry`, `diff`, or `full`) and reason for a plugin revision.
  *
  * @param {object} input
  * @param {string} input.commit - current revision commit SHA
@@ -79,11 +83,12 @@ const setsDiffer = (a = [], b = []) => {
  * @param {string[] | null} [input.changedFiles] - files changed since the commit of the last full
  *   audit, null when they cannot be listed
  * @param {number} [input.changedShare] - the share of the plugin's bytes in `changedFiles`
+ * @param {string[] | null} [input.files] - the files of the revision, null when they are not read
  * @param {string[]} [input.binaryFiles] - the binary files of the revision
  * @param {string[]} [input.permissions] - current manifest permissions
  * @param {{ isNetworked?: boolean, hosts?: string[] }} [input.network] - current network signals
  * @param {{ hasExec?: boolean, dependencies?: string[] }} [input.signals] - current static signals
- * @returns {{ mode: 'skip' | 'rescan' | 'diff' | 'full', reason: string }}
+ * @returns {{ mode: 'skip' | 'rescan' | 'carry' | 'diff' | 'full', reason: string }}
  */
 export function decideAuditMode({
   commit,
@@ -94,6 +99,7 @@ export function decideAuditMode({
   records = [],
   changedFiles = [],
   changedShare = 0,
+  files = null,
   binaryFiles = [],
   permissions = [],
   network = { isNetworked: false, hosts: [] },
@@ -122,7 +128,10 @@ export function decideAuditMode({
     if (!setsDiffer(listStaticKeys(staticFindings), listStaticKeys(latest.findings ?? []))) {
       return { mode: 'rescan', reason: 'the changed scanners find what the audit recorded' }
     }
-    return { mode: 'full', reason: 'the changed scanners find other things than the audit recorded' }
+    return {
+      mode: 'full',
+      reason: 'the changed scanners find other things than the audit recorded',
+    }
   }
   const baseline = findBaseline(records)
   if (!baseline) {
@@ -178,6 +187,16 @@ export function decideAuditMode({
   }
   if (setsDiffer(signals?.dependencies ?? [], prevSignals.dependencies ?? [])) {
     return { mode: 'full', reason: 'dependencies changed' }
+  }
+
+  if (changedFiles.length === 0 && staticFindings !== null) {
+    if (setsDiffer(listStaticKeys(staticFindings), listStaticKeys(baseline.findings ?? []))) {
+      return { mode: 'full', reason: 'the scanners find other things than the full audit recorded' }
+    }
+    return { mode: 'carry', reason: 'no file changed since the full audit' }
+  }
+  if (files && changedFiles.length > 0 && !changedFiles.some((file) => files.includes(file))) {
+    return { mode: 'full', reason: 'files were only removed since the full audit' }
   }
 
   return { mode: 'diff', reason: 'changes since the full audit' }

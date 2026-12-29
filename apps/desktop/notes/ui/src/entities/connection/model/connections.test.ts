@@ -237,6 +237,53 @@ describe('createConnectionStore', () => {
     expect(answer).toStrictEqual({ ok: false, error })
   })
 
+  it('names a refused field by its title in the form, with the limit', async () => {
+    const en = JSON.stringify({ 'connection.numberTooLarge': '{field}: at most {max}' })
+    const garden = JSON.stringify({ 'beds.count': 'Number of beds' })
+    setPluginLocales(
+      [
+        { id: '', locales: { en } },
+        { id: 'a.b', locales: { en: garden } },
+      ],
+      createTranslator,
+    )
+    const field = {
+      key: 'count',
+      type: 'number',
+      title: 'beds.count',
+      description: '',
+      isRequired: false,
+      isAddress: false,
+      options: [],
+    } as const
+    const refuse = () =>
+      Promise.resolve(
+        asFailure({
+          error: 'invalidField',
+          message: 'invalid request argument',
+          detail: 'connection.numberTooLarge',
+          params: { field: 'count', max: '32' },
+        }),
+      )
+    const { store } = createStore(
+      createClient({
+        listTypes: () =>
+          Promise.resolve({ types: [typeInfo({ fields: [field] })], operations: [] }),
+        create: refuse,
+        update: refuse,
+      }),
+    )
+    await store.load()
+    const draft = { name: 'Work', fields: { count: 64 }, secrets: {} }
+
+    const created = await store.create({ ...draft, typeId: 'a.b/x' })
+    const updated = await store.update({ ...draft, id: 'c00000001', revision: 1 })
+
+    const refusal = { ok: false, error: 'Number of beds: at most 32' }
+    expect(created).toStrictEqual(refusal)
+    expect(updated).toStrictEqual(refusal)
+  })
+
   it('answers a call that could not reach the core with the reason', async () => {
     const { store } = createStore(
       createClient({ update: () => Promise.reject(new Error('core unreachable')) }),

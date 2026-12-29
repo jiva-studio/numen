@@ -16,6 +16,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/protocol/errorparams"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
@@ -35,6 +36,7 @@ type storage struct {
 	err        error
 	dropError  v1.ErrorCode
 	dropDetail string
+	dropParams map[string]string
 }
 
 func (s *storage) FetchFile(
@@ -48,7 +50,7 @@ func (s *storage) DropDownload(
 	_ context.Context, r *connect.Request[v1.FileProviderServiceDropDownloadRequest],
 ) (*connect.Response[v1.FileProviderServiceDropDownloadResponse], error) {
 	s.record("drop " + r.Msg.GetVaultId() + " " + r.Msg.GetPath())
-	return connect.NewResponse(&v1.FileProviderServiceDropDownloadResponse{Error: s.dropError, Detail: s.dropDetail}), s.err
+	return connect.NewResponse(&v1.FileProviderServiceDropDownloadResponse{Error: s.dropError, Detail: s.dropDetail, Params: s.dropParams}), s.err
 }
 
 func (s *storage) GetDownloadProgress(
@@ -128,8 +130,8 @@ func TestFetchingAFileCallsTheEnabledPluginThatProvidesFiles(t *testing.T) {
 	}
 }
 
-func TestDropDownload_PluginFailure_ReturnsTheError(t *testing.T) {
-	plugin := &storage{dropError: v1.ErrorCode_ERROR_CODE_CHANGED, dropDetail: "The file has changes that are not sent"}
+func TestDropDownload_PluginFailure_ReturnsTheKeyAndTheParams(t *testing.T) {
+	plugin := &storage{dropError: v1.ErrorCode_ERROR_CODE_CHANGED, dropDetail: "error.changed", dropParams: map[string]string{"name": "Guide"}}
 	host := startHost(t, providerManifest, func(mux *http.ServeMux) {
 		mux.Handle(numenv1connect.NewFileProviderServiceHandler(plugin))
 	})
@@ -137,7 +139,8 @@ func TestDropDownload_PluginFailure_ReturnsTheError(t *testing.T) {
 	err := newProvider(host).DropDownload(t.Context(), domain.Vault{ID: "v-1"}, "Books/Guide.pdf")
 
 	var refusal *connect.Error
-	if !errors.As(err, &refusal) || refusal.Code() != connect.CodeFailedPrecondition || refusal.Message() != "The file has changes that are not sent" {
+	if !errors.As(err, &refusal) || refusal.Code() != connect.CodeFailedPrecondition || refusal.Message() != "error.changed" ||
+		errorparams.GetParams(err)["name"] != "Guide" {
 		t.Errorf("the call failed with %v", err)
 	}
 	if got := plugin.getCalls(); len(got) != 1 || got[0] != "drop v-1 Books/Guide.pdf" {

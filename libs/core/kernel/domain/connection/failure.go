@@ -102,6 +102,19 @@ var (
 	ErrInvalidField = errors.New("invalid connection field")
 )
 
+// InvalidFieldError is a value the person entered that the type does not accept. Message is a key of the sentences of
+// the core with the values of Params. The parameter "field" holds the key of the field; no parameter holds a value of
+// a secret.
+type InvalidFieldError struct {
+	Message string
+	Params  map[string]string
+}
+
+func (e *InvalidFieldError) Error() string { return ErrInvalidField.Error() + ": " + e.Message }
+
+// Unwrap returns ErrInvalidField.
+func (e *InvalidFieldError) Unwrap() error { return ErrInvalidField }
+
 // SetAside is a connection a call set aside for a reason, and NextName, the name of the connection of a later
 // row that answered the call.
 type SetAside struct {

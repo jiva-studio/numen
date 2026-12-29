@@ -4,6 +4,8 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createBearerTransport } from '@numen/core-client'
+import { setPluginLocales } from '@numen/plugin-host'
+import { createTranslator } from '@numen/ui'
 import { createMobileClients } from '@/shared/api/clients'
 import { createFileApi } from './files'
 
@@ -33,6 +35,7 @@ function answerFileService(status: number, answer: object) {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  setPluginLocales([], createTranslator)
 })
 
 describe('createFileApi.fetchFile and dropDownload', () => {
@@ -63,18 +66,29 @@ describe('createFileApi.fetchFile and dropDownload', () => {
     expect(calls[0]?.body).toStrictEqual({ path: 'Books/Guide.pdf' })
   })
 
-  it('returns the detail for a DropDownload error code response', async () => {
+  it('returns the sentence of the provider for a DropDownload error code response', async () => {
+    setPluginLocales(
+      [
+        {
+          id: 'org.example.cloud',
+          capabilities: ['files.provider'],
+          locales: { en: '{"error.changed":"{name} has changes that are not sent"}' },
+        },
+      ],
+      createTranslator,
+    )
     const { api } = answerFileService(200, {
       error: 'ERROR_CODE_UNAVAILABLE',
-      detail: 'The file has changes that are not sent',
+      detail: 'error.changed',
+      params: { name: 'Guide.pdf' },
     })
 
     const answer = await api.dropDownload('Books/Guide.pdf')
 
-    expect(answer).toStrictEqual({ ok: false, error: 'The file has changes that are not sent' })
+    expect(answer).toStrictEqual({ ok: false, error: 'Guide.pdf has changes that are not sent' })
   })
 
-  it('returns the detail when no provider plugin is installed', async () => {
+  it('returns the text of the code when no provider plugin is installed', async () => {
     const { api } = answerFileService(200, {
       error: 'ERROR_CODE_UNAVAILABLE',
       detail: 'the plugin for files.provider is not installed',
@@ -84,7 +98,7 @@ describe('createFileApi.fetchFile and dropDownload', () => {
 
     expect(answer).toStrictEqual({
       ok: false,
-      error: 'the plugin for files.provider is not installed',
+      error: 'service unavailable',
     })
   })
 

@@ -16,6 +16,7 @@ import {
   type Failure,
   type Result,
 } from '@numen/result'
+import { readProviderReason, type ProviderReason } from '../providerReason'
 
 /** A vault a plugin keeps remotely. */
 export interface RemoteVault {
@@ -35,9 +36,13 @@ export interface VaultPathSuggestion {
 /** Why a call of the remote vaults failed. */
 export type RemoteVaultErrorCode = 'invalidPath' | 'unavailable' | 'failed'
 
-/** A failure with the reason the core gives, and `code` where the core answered one. */
+/**
+ * A failure with the text of its code, `code` where the core answered one, and `reason` as the core or the provider
+ * gives it.
+ */
 export interface RemoteVaultFailure extends Failure<RemoteVaultErrorCode> {
   readonly code?: ProtoErrorCode
+  readonly reason?: ProviderReason
 }
 
 /** The calls of RemoteVaultService the remote vaults are managed through. */
@@ -80,24 +85,31 @@ const readFailure = (thrown: unknown): RemoteVaultFailure => {
       return { error: 'invalidPath', message }
     case Code.FailedPrecondition:
     case Code.Unavailable:
-      return { error: 'unavailable', message }
+      return { error: 'unavailable', message, reason: readProviderReason(failure) }
     default:
       return { error: 'failed', message }
   }
 }
 
-const readOpenError = (code: ProtoErrorCode, detail: string): RemoteVaultFailure => {
-  const message = detail || formatErrorCodeMessage(code)
+interface RefusedAnswer {
+  readonly error: ProtoErrorCode
+  readonly detail: string
+  readonly params: Readonly<Record<string, string>>
+}
+
+const readOpenError = ({ error: code, detail, params }: RefusedAnswer): RemoteVaultFailure => {
+  const message = formatErrorCodeMessage(code)
+  const reason = { text: detail, params }
   switch (code) {
     case ProtoErrorCode.INVALID:
     case ProtoErrorCode.VAULT_OVERLAPS:
     case ProtoErrorCode.UNREADABLE:
     case ProtoErrorCode.VAULT_COPY:
-      return { error: 'invalidPath', message, code }
+      return { error: 'invalidPath', message, code, reason }
     case ProtoErrorCode.UNAVAILABLE:
-      return { error: 'unavailable', message, code }
+      return { error: 'unavailable', message, code, reason }
     default:
-      return { error: 'failed', message, code }
+      return { error: 'failed', message, code, reason }
   }
 }
 
@@ -122,7 +134,7 @@ export const createRemoteVaultClient = (calls: RemoteVaultCalls): RemoteVaultRpc
     try {
       const response = await calls.openRemoteVault({ remoteId, path })
       if (response.error !== ProtoErrorCode.UNSPECIFIED) {
-        return asFailure(readOpenError(response.error, response.detail))
+        return asFailure(readOpenError(response))
       }
       return asValue(response.vaultId)
     } catch (thrown) {
@@ -133,7 +145,7 @@ export const createRemoteVaultClient = (calls: RemoteVaultCalls): RemoteVaultRpc
     try {
       const response = await calls.removeVaultCopy({ vaultId })
       if (response.error !== ProtoErrorCode.UNSPECIFIED) {
-        return asFailure(readOpenError(response.error, response.detail))
+        return asFailure(readOpenError(response))
       }
       return asValue(undefined)
     } catch (thrown) {

@@ -89,6 +89,7 @@
   "deviceLink.reasons.failed": "Не удалось привязать устройство.",
   "vaults.title": "Хранилища",
   "vaults.newVault": "Новое хранилище",
+  "vaults.newVaultButton": "Создать",
   "vaults.newVaultName": "Хранилище",
   "vaults.notOpened": "Хранилище «{name}» не открыто",
   "vaults.notCreated": "Хранилище не создано",

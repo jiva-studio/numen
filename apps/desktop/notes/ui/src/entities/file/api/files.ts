@@ -7,6 +7,7 @@ import { asFailure, asValue, ReportedError, type ErrorCode, type Result } from '
 import type { WindowClients } from '@/shared/api/clients'
 import { mapMoveResult, mapNoteType } from '@/shared/api/wire'
 import type { Entry, FileKind, Movement, RemoveResult } from '@/shared/model/fileTypes'
+import { describeDownloadFailure } from './describeDownloadFailure'
 import { mapEntry } from './fileWords'
 
 /** The calls of the file service over `files`. */
@@ -23,7 +24,7 @@ export const createFileApi = (files: WindowClients['files']) => ({
   dropDownload: async (path: string): Promise<void> => {
     const answer = await createDownloadClient(files).dropDownload(path)
     if (!answer.ok) {
-      throw new ReportedError(answer.error.message)
+      throw new ReportedError(describeDownloadFailure(answer.error))
     }
   },
 

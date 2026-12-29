@@ -103,10 +103,24 @@ const parseStaticVerdicts = (value) => {
 }
 const VALID_SEVERITIES = new Set(['critical', 'warning', 'info'])
 
+/** The last full audit, which a diff audit updates: its summary and the agent's own findings. */
+const renderPreviousAudit = ({ version, summary, findings = [] }) => [
+  `The last full audit, of version ${version}, as JSON data:`,
+  JSON.stringify({
+    summary,
+    findings: findings
+      .filter((finding) => finding.layer === 'llm')
+      .map(({ severity, rule, file, line, message }) => ({ severity, rule, file, line, message })),
+  }),
+  'Write the summary of the whole plugin as it is now: keep what still holds in the summary above',
+  'and update it with the changed code. Repeat each finding above that still holds, at its current',
+  'line, and leave out the ones the changes removed. Do not mention versions or earlier audits.',
+]
+
 /**
  * Formats the prompt payload for a read-only agent auditing an isolated plugin directory.
  *
- * @param {{ pluginId: string, version: string, mode: string, riskyFiles: string[], changedFiles?: string[], filePaths: string[], binaryFiles?: string[] }} input
+ * @param {{ pluginId: string, version: string, mode: string, riskyFiles: string[], changedFiles?: string[], previousAudit?: { version: string, summary: string, findings?: object[] } | null, filePaths: string[], binaryFiles?: string[] }} input
  * @returns {string}
  */
 export function buildAgentPrompt({
@@ -115,6 +129,7 @@ export function buildAgentPrompt({
   mode,
   riskyFiles,
   changedFiles = [],
+  previousAudit = null,
   filePaths,
   binaryFiles = [],
 }) {
@@ -128,6 +143,7 @@ export function buildAgentPrompt({
       `Changed files since the last full audit (${changedFiles.length}): ${changedFiles.join(', ')}`,
     )
   }
+  if (previousAudit) lines.push(...renderPreviousAudit(previousAudit))
   lines.push(
     `Available files in workspace (${filePaths.length}):`,
     ...filePaths.map((file) => `- ${file}`),

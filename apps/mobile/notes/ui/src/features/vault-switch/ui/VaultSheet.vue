@@ -71,7 +71,7 @@ const items = computed<readonly SheetAction[]>(() =>
 const current = computed(() => choices.value.find((one) => one.isCurrent)?.id ?? '')
 const footActions = computed(() => [
   { id: 'settings', text: t('settings.title'), icon: Settings, testId: 'open-settings' },
-  { id: 'new', text: t('vaults.newVault'), icon: Plus },
+  { id: 'new', text: t('vaults.newVaultButton'), icon: Plus },
 ])
 const isLoading = computed(() => listing.isLoadingLocal.value || listing.isLoadingSync.value)
 

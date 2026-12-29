@@ -2,6 +2,7 @@
  * The vaults kept in the cloud, in the shape the window requests them.
  */
 import type { RemoteVaultFailure } from '@numen/core-client'
+import { getProviderText } from '@numen/plugin-host'
 import { formatErrorCodeMessage, type Result } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
 import type { WindowClients } from '@/shared/api/clients'
@@ -23,9 +24,14 @@ interface Failed {
   readonly error: RemoteVaultFailure
 }
 
+/** The capability of the plugin that keeps the cloud vaults. */
+const VAULT_PROVIDER = 'vault.provider'
+
 const NOT_LISTED: Result<readonly CloudVault[]> = { ok: true, value: [] }
 
-const describeFailure = ({ code, message }: RemoteVaultFailure): string => {
+const describeFailure = ({ code, message, reason }: RemoteVaultFailure): string => {
+  const provided = reason && getProviderText(VAULT_PROVIDER, reason.text, reason.params)
+  if (provided) return provided
   if (code === undefined) return message
   const error = VAULT_ERROR_CODES[code]
   return error ? t(`vaultErrors.${error}`) : formatErrorCodeMessage(code)

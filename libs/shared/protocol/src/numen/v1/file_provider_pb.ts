@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/file_provider.proto.
  */
 export const file_numen_v1_file_provider: GenFile = /*@__PURE__*/
-  fileDesc("ChxudW1lbi92MS9maWxlX3Byb3ZpZGVyLnByb3RvEghudW1lbi52MSJFCiNGaWxlUHJvdmlkZXJTZXJ2aWNlRmV0Y2hGaWxlUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJIiYKJEZpbGVQcm92aWRlclNlcnZpY2VGZXRjaEZpbGVSZXNwb25zZSJICiZGaWxlUHJvdmlkZXJTZXJ2aWNlRHJvcERvd25sb2FkUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJIl0KJ0ZpbGVQcm92aWRlclNlcnZpY2VEcm9wRG93bmxvYWRSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIOCgZkZXRhaWwYAiABKAkiTwotRmlsZVByb3ZpZGVyU2VydmljZUdldERvd25sb2FkUHJvZ3Jlc3NSZXF1ZXN0EgwKBHBhdGgYASABKAkSEAoIdmF1bHRfaWQYAiABKAkiawouRmlsZVByb3ZpZGVyU2VydmljZUdldERvd25sb2FkUHJvZ3Jlc3NSZXNwb25zZRIQCghpc19rbm93bhgBIAEoCBISCgpieXRlc19kb25lGAIgASgDEhMKC2J5dGVzX3RvdGFsGAMgASgDMoEDChNGaWxlUHJvdmlkZXJTZXJ2aWNlEmoKCUZldGNoRmlsZRItLm51bWVuLnYxLkZpbGVQcm92aWRlclNlcnZpY2VGZXRjaEZpbGVSZXF1ZXN0Gi4ubnVtZW4udjEuRmlsZVByb3ZpZGVyU2VydmljZUZldGNoRmlsZVJlc3BvbnNlEnMKDERyb3BEb3dubG9hZBIwLm51bWVuLnYxLkZpbGVQcm92aWRlclNlcnZpY2VEcm9wRG93bmxvYWRSZXF1ZXN0GjEubnVtZW4udjEuRmlsZVByb3ZpZGVyU2VydmljZURyb3BEb3dubG9hZFJlc3BvbnNlEogBChNHZXREb3dubG9hZFByb2dyZXNzEjcubnVtZW4udjEuRmlsZVByb3ZpZGVyU2VydmljZUdldERvd25sb2FkUHJvZ3Jlc3NSZXF1ZXN0GjgubnVtZW4udjEuRmlsZVByb3ZpZGVyU2VydmljZUdldERvd25sb2FkUHJvZ3Jlc3NSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_shared]);
+  fileDesc("ChxudW1lbi92MS9maWxlX3Byb3ZpZGVyLnByb3RvEghudW1lbi52MSJFCiNGaWxlUHJvdmlkZXJTZXJ2aWNlRmV0Y2hGaWxlUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJIiYKJEZpbGVQcm92aWRlclNlcnZpY2VGZXRjaEZpbGVSZXNwb25zZSJICiZGaWxlUHJvdmlkZXJTZXJ2aWNlRHJvcERvd25sb2FkUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJItsBCidGaWxlUHJvdmlkZXJTZXJ2aWNlRHJvcERvd25sb2FkUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDgoGZGV0YWlsGAIgASgJEk0KBnBhcmFtcxgDIAMoCzI9Lm51bWVuLnYxLkZpbGVQcm92aWRlclNlcnZpY2VEcm9wRG93bmxvYWRSZXNwb25zZS5QYXJhbXNFbnRyeRotCgtQYXJhbXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIk8KLUZpbGVQcm92aWRlclNlcnZpY2VHZXREb3dubG9hZFByb2dyZXNzUmVxdWVzdBIMCgRwYXRoGAEgASgJEhAKCHZhdWx0X2lkGAIgASgJImsKLkZpbGVQcm92aWRlclNlcnZpY2VHZXREb3dubG9hZFByb2dyZXNzUmVzcG9uc2USEAoIaXNfa25vd24YASABKAgSEgoKYnl0ZXNfZG9uZRgCIAEoAxITCgtieXRlc190b3RhbBgDIAEoAzKBAwoTRmlsZVByb3ZpZGVyU2VydmljZRJqCglGZXRjaEZpbGUSLS5udW1lbi52MS5GaWxlUHJvdmlkZXJTZXJ2aWNlRmV0Y2hGaWxlUmVxdWVzdBouLm51bWVuLnYxLkZpbGVQcm92aWRlclNlcnZpY2VGZXRjaEZpbGVSZXNwb25zZRJzCgxEcm9wRG93bmxvYWQSMC5udW1lbi52MS5GaWxlUHJvdmlkZXJTZXJ2aWNlRHJvcERvd25sb2FkUmVxdWVzdBoxLm51bWVuLnYxLkZpbGVQcm92aWRlclNlcnZpY2VEcm9wRG93bmxvYWRSZXNwb25zZRKIAQoTR2V0RG93bmxvYWRQcm9ncmVzcxI3Lm51bWVuLnYxLkZpbGVQcm92aWRlclNlcnZpY2VHZXREb3dubG9hZFByb2dyZXNzUmVxdWVzdBo4Lm51bWVuLnYxLkZpbGVQcm92aWRlclNlcnZpY2VHZXREb3dubG9hZFByb2dyZXNzUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_shared]);
 
 /**
  * @generated from message numen.v1.FileProviderServiceFetchFileRequest
@@ -81,9 +81,18 @@ export type FileProviderServiceDropDownloadResponse = Message<"numen.v1.FileProv
   error: ErrorCode;
 
   /**
+   * Why the download stays, as a key of the locale files of the plugin.
+   *
    * @generated from field: string detail = 2;
    */
   detail: string;
+
+  /**
+   * The values of the parameters of detail.
+   *
+   * @generated from field: map<string, string> params = 3;
+   */
+  params: { [key: string]: string };
 };
 
 /**
@@ -146,6 +155,8 @@ export const FileProviderServiceGetDownloadProgressResponseSchema: GenMessage<Fi
  * FileProviderService is what a plugin that declares the files.provider capability serves: it fills the
  * files its vaults list as absent and takes the bytes of its downloads off the device again. The core
  * calls it for FileService.FetchFile, FileService.DropDownload and FileService.GetDownloadProgress, and names no plugin to do so.
+ * The message of an error a person reads is a key of the locale files of the plugin, and a google.protobuf.Struct in the
+ * details of the error holds the values of the parameters of the key.
  *
  * @generated from service numen.v1.FileProviderService
  */

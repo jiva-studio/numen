@@ -14,6 +14,7 @@ import { Prose } from '@numen/ui'
 import { computed } from 'vue'
 import { finishMarks } from '@/shared/lib/markdown'
 import type { AnswerCardProps } from './AnswerCard.types'
+import AnswerCardAction from './AnswerCardAction.vue'
 import AnswerCardHead from './AnswerCardHead.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -64,16 +65,12 @@ function onAct(id: string): void {
     </div>
     <Transition name="answer-card-actions">
       <div v-if="actions.length > 0" class="answer-card__actions">
-        <button
+        <AnswerCardAction
           v-for="action in actions"
           :key="action.id"
-          type="button"
-          class="sheet-button-numen card-numen answer-card__action"
-          :class="{ 'answer-card__action--main': action.isMain }"
+          :action="action"
           @click="onAct(action.id)"
-        >
-          {{ action.text }}
-        </button>
+        />
       </div>
     </Transition>
   </div>
@@ -139,21 +136,6 @@ function onAct(id: string): void {
   display: flex;
   gap: 0.5rem;
   margin-block-start: 0.5rem;
-}
-
-.answer-card__action {
-  background: var(--numen-raised);
-  box-shadow: var(--numen-phone-button-shadow);
-}
-
-.answer-card__action--main {
-  border-color: var(--numen-phone-accent-edge);
-  background: var(--numen-accent);
-  color: var(--numen-accent-ink);
-}
-
-.answer-card__action:active {
-  background-image: var(--numen-press-layer);
 }
 
 .answer-card-actions-enter-active,

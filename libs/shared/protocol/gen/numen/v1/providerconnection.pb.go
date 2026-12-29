@@ -572,10 +572,13 @@ func (x *CreateProviderConnectionRequest) GetSecrets() map[string]string {
 }
 
 type CreateProviderConnectionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Connection    *ProviderConnection    `protobuf:"bytes,1,opt,name=connection,proto3" json:"connection,omitempty"`
-	Error         ErrorCode              `protobuf:"varint,2,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
-	Detail        string                 `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Connection *ProviderConnection    `protobuf:"bytes,1,opt,name=connection,proto3" json:"connection,omitempty"`
+	Error      ErrorCode              `protobuf:"varint,2,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	Detail     string                 `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
+	// params are the values of the parameters of detail, where it is a key of the texts of the core. The
+	// parameter field is the key of the field the value was refused for. No value of a secret is among them.
+	Params        map[string]string `protobuf:"bytes,4,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -629,6 +632,13 @@ func (x *CreateProviderConnectionResponse) GetDetail() string {
 		return x.Detail
 	}
 	return ""
+}
+
+func (x *CreateProviderConnectionResponse) GetParams() map[string]string {
+	if x != nil {
+		return x.Params
+	}
+	return nil
 }
 
 type UpdateProviderConnectionRequest struct {
@@ -711,10 +721,13 @@ func (x *UpdateProviderConnectionRequest) GetSecrets() map[string]string {
 }
 
 type UpdateProviderConnectionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Connection    *ProviderConnection    `protobuf:"bytes,1,opt,name=connection,proto3" json:"connection,omitempty"`
-	Error         ErrorCode              `protobuf:"varint,2,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
-	Detail        string                 `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Connection *ProviderConnection    `protobuf:"bytes,1,opt,name=connection,proto3" json:"connection,omitempty"`
+	Error      ErrorCode              `protobuf:"varint,2,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	Detail     string                 `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
+	// params are the values of the parameters of detail, where it is a key of the texts of the core. The
+	// parameter field is the key of the field the value was refused for. No value of a secret is among them.
+	Params        map[string]string `protobuf:"bytes,4,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -768,6 +781,13 @@ func (x *UpdateProviderConnectionResponse) GetDetail() string {
 		return x.Detail
 	}
 	return ""
+}
+
+func (x *UpdateProviderConnectionResponse) GetParams() map[string]string {
+	if x != nil {
+		return x.Params
+	}
+	return nil
 }
 
 type DeleteProviderConnectionRequest struct {
@@ -1077,13 +1097,17 @@ const file_numen_v1_providerconnection_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\x16.google.protobuf.ValueR\x05value:\x028\x01\x1a:\n" +
 	"\fSecretsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa3\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xae\x02\n" +
 	" CreateProviderConnectionResponse\x12<\n" +
 	"\n" +
 	"connection\x18\x01 \x01(\v2\x1c.numen.v1.ProviderConnectionR\n" +
 	"connection\x12)\n" +
 	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
-	"\x06detail\x18\x03 \x01(\tR\x06detail\"\x96\x03\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\x12N\n" +
+	"\x06params\x18\x04 \x03(\v26.numen.v1.CreateProviderConnectionResponse.ParamsEntryR\x06params\x1a9\n" +
+	"\vParamsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x96\x03\n" +
 	"\x1fUpdateProviderConnectionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x05R\brevision\x12\x12\n" +
@@ -1095,13 +1119,17 @@ const file_numen_v1_providerconnection_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\x16.google.protobuf.ValueR\x05value:\x028\x01\x1a:\n" +
 	"\fSecretsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa3\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xae\x02\n" +
 	" UpdateProviderConnectionResponse\x12<\n" +
 	"\n" +
 	"connection\x18\x01 \x01(\v2\x1c.numen.v1.ProviderConnectionR\n" +
 	"connection\x12)\n" +
 	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x16\n" +
-	"\x06detail\x18\x03 \x01(\tR\x06detail\"1\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\x12N\n" +
+	"\x06params\x18\x04 \x03(\v26.numen.v1.UpdateProviderConnectionResponse.ParamsEntryR\x06params\x1a9\n" +
+	"\vParamsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"1\n" +
 	"\x1fDeleteProviderConnectionRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\xa9\x01\n" +
 	" DeleteProviderConnectionResponse\x12)\n" +
@@ -1144,7 +1172,7 @@ func file_numen_v1_providerconnection_proto_rawDescGZIP() []byte {
 	return file_numen_v1_providerconnection_proto_rawDescData
 }
 
-var file_numen_v1_providerconnection_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_numen_v1_providerconnection_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_numen_v1_providerconnection_proto_goTypes = []any{
 	(*ProviderConnectionType)(nil),              // 0: numen.v1.ProviderConnectionType
 	(*ProviderConnection)(nil),                  // 1: numen.v1.ProviderConnection
@@ -1164,56 +1192,60 @@ var file_numen_v1_providerconnection_proto_goTypes = []any{
 	nil,                                         // 15: numen.v1.ProviderConnection.FieldsEntry
 	nil,                                         // 16: numen.v1.CreateProviderConnectionRequest.FieldsEntry
 	nil,                                         // 17: numen.v1.CreateProviderConnectionRequest.SecretsEntry
-	nil,                                         // 18: numen.v1.UpdateProviderConnectionRequest.FieldsEntry
-	nil,                                         // 19: numen.v1.UpdateProviderConnectionRequest.SecretsEntry
-	nil,                                         // 20: numen.v1.ListRowOptionsRequest.OptionsEntry
-	(*ManifestConnectionField)(nil),             // 21: numen.v1.ManifestConnectionField
-	(*ManifestOperation)(nil),                   // 22: numen.v1.ManifestOperation
-	(ErrorCode)(0),                              // 23: numen.v1.ErrorCode
-	(*Option)(nil),                              // 24: numen.v1.Option
-	(*structpb.Value)(nil),                      // 25: google.protobuf.Value
+	nil,                                         // 18: numen.v1.CreateProviderConnectionResponse.ParamsEntry
+	nil,                                         // 19: numen.v1.UpdateProviderConnectionRequest.FieldsEntry
+	nil,                                         // 20: numen.v1.UpdateProviderConnectionRequest.SecretsEntry
+	nil,                                         // 21: numen.v1.UpdateProviderConnectionResponse.ParamsEntry
+	nil,                                         // 22: numen.v1.ListRowOptionsRequest.OptionsEntry
+	(*ManifestConnectionField)(nil),             // 23: numen.v1.ManifestConnectionField
+	(*ManifestOperation)(nil),                   // 24: numen.v1.ManifestOperation
+	(ErrorCode)(0),                              // 25: numen.v1.ErrorCode
+	(*Option)(nil),                              // 26: numen.v1.Option
+	(*structpb.Value)(nil),                      // 27: google.protobuf.Value
 }
 var file_numen_v1_providerconnection_proto_depIdxs = []int32{
-	21, // 0: numen.v1.ProviderConnectionType.fields:type_name -> numen.v1.ManifestConnectionField
-	21, // 1: numen.v1.ProviderConnectionType.row_fields:type_name -> numen.v1.ManifestConnectionField
+	23, // 0: numen.v1.ProviderConnectionType.fields:type_name -> numen.v1.ManifestConnectionField
+	23, // 1: numen.v1.ProviderConnectionType.row_fields:type_name -> numen.v1.ManifestConnectionField
 	15, // 2: numen.v1.ProviderConnection.fields:type_name -> numen.v1.ProviderConnection.FieldsEntry
 	2,  // 3: numen.v1.ProviderConnection.uses:type_name -> numen.v1.ProviderConnectionUse
 	0,  // 4: numen.v1.ListProviderConnectionTypesResponse.types:type_name -> numen.v1.ProviderConnectionType
-	22, // 5: numen.v1.ListProviderConnectionTypesResponse.operations:type_name -> numen.v1.ManifestOperation
+	24, // 5: numen.v1.ListProviderConnectionTypesResponse.operations:type_name -> numen.v1.ManifestOperation
 	1,  // 6: numen.v1.ListProviderConnectionsResponse.connections:type_name -> numen.v1.ProviderConnection
 	16, // 7: numen.v1.CreateProviderConnectionRequest.fields:type_name -> numen.v1.CreateProviderConnectionRequest.FieldsEntry
 	17, // 8: numen.v1.CreateProviderConnectionRequest.secrets:type_name -> numen.v1.CreateProviderConnectionRequest.SecretsEntry
 	1,  // 9: numen.v1.CreateProviderConnectionResponse.connection:type_name -> numen.v1.ProviderConnection
-	23, // 10: numen.v1.CreateProviderConnectionResponse.error:type_name -> numen.v1.ErrorCode
-	18, // 11: numen.v1.UpdateProviderConnectionRequest.fields:type_name -> numen.v1.UpdateProviderConnectionRequest.FieldsEntry
-	19, // 12: numen.v1.UpdateProviderConnectionRequest.secrets:type_name -> numen.v1.UpdateProviderConnectionRequest.SecretsEntry
-	1,  // 13: numen.v1.UpdateProviderConnectionResponse.connection:type_name -> numen.v1.ProviderConnection
-	23, // 14: numen.v1.UpdateProviderConnectionResponse.error:type_name -> numen.v1.ErrorCode
-	23, // 15: numen.v1.DeleteProviderConnectionResponse.error:type_name -> numen.v1.ErrorCode
-	2,  // 16: numen.v1.DeleteProviderConnectionResponse.removed_uses:type_name -> numen.v1.ProviderConnectionUse
-	20, // 17: numen.v1.ListRowOptionsRequest.options:type_name -> numen.v1.ListRowOptionsRequest.OptionsEntry
-	24, // 18: numen.v1.ListRowOptionsResponse.options:type_name -> numen.v1.Option
-	23, // 19: numen.v1.ListRowOptionsResponse.error:type_name -> numen.v1.ErrorCode
-	25, // 20: numen.v1.ProviderConnection.FieldsEntry.value:type_name -> google.protobuf.Value
-	25, // 21: numen.v1.CreateProviderConnectionRequest.FieldsEntry.value:type_name -> google.protobuf.Value
-	25, // 22: numen.v1.UpdateProviderConnectionRequest.FieldsEntry.value:type_name -> google.protobuf.Value
-	3,  // 23: numen.v1.ProviderConnectionService.ListProviderConnectionTypes:input_type -> numen.v1.ListProviderConnectionTypesRequest
-	5,  // 24: numen.v1.ProviderConnectionService.ListProviderConnections:input_type -> numen.v1.ListProviderConnectionsRequest
-	7,  // 25: numen.v1.ProviderConnectionService.CreateProviderConnection:input_type -> numen.v1.CreateProviderConnectionRequest
-	9,  // 26: numen.v1.ProviderConnectionService.UpdateProviderConnection:input_type -> numen.v1.UpdateProviderConnectionRequest
-	11, // 27: numen.v1.ProviderConnectionService.DeleteProviderConnection:input_type -> numen.v1.DeleteProviderConnectionRequest
-	13, // 28: numen.v1.ProviderConnectionService.ListRowOptions:input_type -> numen.v1.ListRowOptionsRequest
-	4,  // 29: numen.v1.ProviderConnectionService.ListProviderConnectionTypes:output_type -> numen.v1.ListProviderConnectionTypesResponse
-	6,  // 30: numen.v1.ProviderConnectionService.ListProviderConnections:output_type -> numen.v1.ListProviderConnectionsResponse
-	8,  // 31: numen.v1.ProviderConnectionService.CreateProviderConnection:output_type -> numen.v1.CreateProviderConnectionResponse
-	10, // 32: numen.v1.ProviderConnectionService.UpdateProviderConnection:output_type -> numen.v1.UpdateProviderConnectionResponse
-	12, // 33: numen.v1.ProviderConnectionService.DeleteProviderConnection:output_type -> numen.v1.DeleteProviderConnectionResponse
-	14, // 34: numen.v1.ProviderConnectionService.ListRowOptions:output_type -> numen.v1.ListRowOptionsResponse
-	29, // [29:35] is the sub-list for method output_type
-	23, // [23:29] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	25, // 10: numen.v1.CreateProviderConnectionResponse.error:type_name -> numen.v1.ErrorCode
+	18, // 11: numen.v1.CreateProviderConnectionResponse.params:type_name -> numen.v1.CreateProviderConnectionResponse.ParamsEntry
+	19, // 12: numen.v1.UpdateProviderConnectionRequest.fields:type_name -> numen.v1.UpdateProviderConnectionRequest.FieldsEntry
+	20, // 13: numen.v1.UpdateProviderConnectionRequest.secrets:type_name -> numen.v1.UpdateProviderConnectionRequest.SecretsEntry
+	1,  // 14: numen.v1.UpdateProviderConnectionResponse.connection:type_name -> numen.v1.ProviderConnection
+	25, // 15: numen.v1.UpdateProviderConnectionResponse.error:type_name -> numen.v1.ErrorCode
+	21, // 16: numen.v1.UpdateProviderConnectionResponse.params:type_name -> numen.v1.UpdateProviderConnectionResponse.ParamsEntry
+	25, // 17: numen.v1.DeleteProviderConnectionResponse.error:type_name -> numen.v1.ErrorCode
+	2,  // 18: numen.v1.DeleteProviderConnectionResponse.removed_uses:type_name -> numen.v1.ProviderConnectionUse
+	22, // 19: numen.v1.ListRowOptionsRequest.options:type_name -> numen.v1.ListRowOptionsRequest.OptionsEntry
+	26, // 20: numen.v1.ListRowOptionsResponse.options:type_name -> numen.v1.Option
+	25, // 21: numen.v1.ListRowOptionsResponse.error:type_name -> numen.v1.ErrorCode
+	27, // 22: numen.v1.ProviderConnection.FieldsEntry.value:type_name -> google.protobuf.Value
+	27, // 23: numen.v1.CreateProviderConnectionRequest.FieldsEntry.value:type_name -> google.protobuf.Value
+	27, // 24: numen.v1.UpdateProviderConnectionRequest.FieldsEntry.value:type_name -> google.protobuf.Value
+	3,  // 25: numen.v1.ProviderConnectionService.ListProviderConnectionTypes:input_type -> numen.v1.ListProviderConnectionTypesRequest
+	5,  // 26: numen.v1.ProviderConnectionService.ListProviderConnections:input_type -> numen.v1.ListProviderConnectionsRequest
+	7,  // 27: numen.v1.ProviderConnectionService.CreateProviderConnection:input_type -> numen.v1.CreateProviderConnectionRequest
+	9,  // 28: numen.v1.ProviderConnectionService.UpdateProviderConnection:input_type -> numen.v1.UpdateProviderConnectionRequest
+	11, // 29: numen.v1.ProviderConnectionService.DeleteProviderConnection:input_type -> numen.v1.DeleteProviderConnectionRequest
+	13, // 30: numen.v1.ProviderConnectionService.ListRowOptions:input_type -> numen.v1.ListRowOptionsRequest
+	4,  // 31: numen.v1.ProviderConnectionService.ListProviderConnectionTypes:output_type -> numen.v1.ListProviderConnectionTypesResponse
+	6,  // 32: numen.v1.ProviderConnectionService.ListProviderConnections:output_type -> numen.v1.ListProviderConnectionsResponse
+	8,  // 33: numen.v1.ProviderConnectionService.CreateProviderConnection:output_type -> numen.v1.CreateProviderConnectionResponse
+	10, // 34: numen.v1.ProviderConnectionService.UpdateProviderConnection:output_type -> numen.v1.UpdateProviderConnectionResponse
+	12, // 35: numen.v1.ProviderConnectionService.DeleteProviderConnection:output_type -> numen.v1.DeleteProviderConnectionResponse
+	14, // 36: numen.v1.ProviderConnectionService.ListRowOptions:output_type -> numen.v1.ListRowOptionsResponse
+	31, // [31:37] is the sub-list for method output_type
+	25, // [25:31] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_providerconnection_proto_init() }
@@ -1229,7 +1261,7 @@ func file_numen_v1_providerconnection_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_providerconnection_proto_rawDesc), len(file_numen_v1_providerconnection_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   21,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

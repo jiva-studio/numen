@@ -21,7 +21,7 @@ const emit = defineEmits<{ act: [id: string] }>()
       @click="emit('act', action.id)"
     >
       <component :is="action.icon" :size="18" aria-hidden="true" />
-      {{ action.text }}
+      <span class="sheet-foot__text">{{ action.text }}</span>
     </button>
     <component :is="end" v-if="end" />
   </div>
@@ -32,5 +32,16 @@ const emit = defineEmits<{ act: [id: string] }>()
   display: flex;
   gap: var(--numen-sheet-inset);
   padding-block-start: var(--numen-sheet-inset);
+}
+
+.sheet-foot__button > svg {
+  flex: none;
+}
+
+.sheet-foot__text {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

@@ -56,8 +56,8 @@ func (a *adapter) DropDownload(
 	ctx context.Context, req *connect.Request[v1.FileProviderServiceDropDownloadRequest],
 ) (*connect.Response[v1.FileProviderServiceDropDownloadResponse], error) {
 	if err := a.h.DropDownload(ctx, req.Msg.GetVaultId(), req.Msg.GetPath()); err != nil {
-		if code, detail, ok := getDropErrorCode(err); ok {
-			return connect.NewResponse(&v1.FileProviderServiceDropDownloadResponse{Error: code, Detail: detail}), nil
+		if answer, ok := getDropAnswer(err); ok {
+			return connect.NewResponse(answer), nil
 		}
 		return nil, err
 	}
@@ -78,35 +78,45 @@ const (
 	CodeFailed
 )
 
-// DropError carries the negative result of DropDownload.
+// DropError carries the negative result of DropDownload. Detail is a key of the locale files of the plugin, and Params
+// holds the values of the parameters of the key.
 type DropError struct {
 	Code   DropErrorCode
 	Detail string
+	Params map[string]string
 }
 
 func (e *DropError) Error() string { return e.Detail }
 
-// NewDropError returns a DropDownload negative result with code and detail.
-func NewDropError(code DropErrorCode, detail string) error {
-	return &DropError{Code: code, Detail: detail}
+// NewDropError returns a DropDownload negative result with the code, the key of its reason and the params of the key.
+func NewDropError(code DropErrorCode, detail string, params map[string]string) error {
+	return &DropError{Code: code, Detail: detail, Params: params}
 }
 
-func getDropErrorCode(err error) (v1.ErrorCode, string, bool) {
+func getDropAnswer(err error) (*v1.FileProviderServiceDropDownloadResponse, bool) {
 	drop, ok := errors.AsType[*DropError](err)
 	if !ok {
-		return v1.ErrorCode_ERROR_CODE_UNSPECIFIED, "", false
+		return nil, false
 	}
-	switch drop.Code {
+	code := getDropErrorCode(drop.Code)
+	if code == v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return nil, false
+	}
+	return &v1.FileProviderServiceDropDownloadResponse{Error: code, Detail: drop.Detail, Params: drop.Params}, true
+}
+
+func getDropErrorCode(code DropErrorCode) v1.ErrorCode {
+	switch code {
 	case CodeChanged:
-		return v1.ErrorCode_ERROR_CODE_CHANGED, drop.Detail, true
+		return v1.ErrorCode_ERROR_CODE_CHANGED
 	case CodeNotFound:
-		return v1.ErrorCode_ERROR_CODE_NOT_FOUND, drop.Detail, true
+		return v1.ErrorCode_ERROR_CODE_NOT_FOUND
 	case CodeUnavailable:
-		return v1.ErrorCode_ERROR_CODE_UNAVAILABLE, drop.Detail, true
+		return v1.ErrorCode_ERROR_CODE_UNAVAILABLE
 	case CodeFailed:
-		return v1.ErrorCode_ERROR_CODE_INTERNAL, drop.Detail, true
+		return v1.ErrorCode_ERROR_CODE_INTERNAL
 	}
-	return v1.ErrorCode_ERROR_CODE_UNSPECIFIED, "", false
+	return v1.ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func (a *adapter) GetDownloadProgress(
