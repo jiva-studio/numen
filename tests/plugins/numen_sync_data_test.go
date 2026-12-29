@@ -21,6 +21,7 @@ const (
 func TestSyncSendsTheDataOfThePlugins(t *testing.T) {
 	// The importer asks this proxy for the title of the video, and gets none.
 	servePageThroughProxy(t, "http://compost.garden.test/winter", compostPage)
+	addFailingPrograms(t, "yt-dlp", "ffmpeg")
 	first, second := startTwoSyncedComputers(t, map[string]string{
 		"Term.md": termModel, "Plants.md": "---\ntype: deck\n---\n" + seedCard,
 	}, chatHistoryPlugin, flashcardsPlugin, relevancePlugin, importerPlugin, embeddingsPlugin, llmConnectionsPlugin)
@@ -59,6 +60,18 @@ func TestSyncSendsTheDataOfThePlugins(t *testing.T) {
 	}
 	first.waitForChatPeriod(t, forever)
 	first.waitForSearchFloor(t, "the automatic floor", func(floor searchFloor) bool { return floor.Source != "manual" })
+}
+
+func addFailingPrograms(t *testing.T, names ...string) {
+	t.Helper()
+	// A plugin starts when the programs it needs are on the machine, and the core of a test downloads none.
+	dir := t.TempDir()
+	for _, name := range names {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
 func (c *core) askAgent(t *testing.T, chat, question string) {

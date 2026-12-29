@@ -19,7 +19,7 @@ func TestCollectionReadRequiresTheHostAndMatchingVault(t *testing.T) {
 	const token = "history-test"
 	vaults := archive.NewVaults(func(string) ports.Records {
 		t.Fatal("collection read opened a vault")
-		return nil
+		return ports.Records{}
 	}, &clocktest.Fake{})
 	handler, err := server.NewLinkedHandler(map[string]string{hostcall.PluginTokenEnv: token}, func(s *server.Server) error {
 		h := &histories{vaults: vaults, registry: nil}
