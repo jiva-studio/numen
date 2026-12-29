@@ -62,8 +62,9 @@ function onChooseSource(id: string): void {
         v-if="search"
         :title="t('semanticSearch.source')"
         :value="sources.find((one) => one.id === search?.source)?.text ?? ''"
+        :is-busy="isBusy"
         data-testid="search-source"
-        @open="isSourceOpen = true"
+        @open="isSourceOpen = !isBusy"
       />
     </SettingsGroup>
     <p v-for="line in statusLines.slice(1)" :key="line" class="search-settings__note" role="status">

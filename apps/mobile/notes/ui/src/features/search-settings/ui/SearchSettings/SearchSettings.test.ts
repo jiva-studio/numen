@@ -99,4 +99,29 @@ describe('SearchSettings', () => {
     expect(page.text()).toContain('Indexed by meaning: 3 of 10')
     expect(page.text()).not.toContain('Waiting to index notes.')
   })
+
+  it('opens no choice of source while the switch is being written', async () => {
+    let finishWrite = (): void => undefined
+    const writeSettings = vi.fn<SearchAnswer<'writeSettings'>>(
+      () =>
+        new Promise((resolve) => {
+          finishWrite = () => resolve({})
+        }),
+    )
+    const page = await openPage({ writeSettings })
+
+    await page.get('[data-testid="semantic-search"] [role="switch"]').trigger('click')
+    await flushPromises()
+    await page.get('[data-testid="search-source"]').trigger('click')
+    await flushPromises()
+
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+
+    finishWrite()
+    await flushPromises()
+    await page.get('[data-testid="search-source"]').trigger('click')
+    await flushPromises()
+
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+  })
 })
