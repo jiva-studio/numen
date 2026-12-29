@@ -103,28 +103,29 @@ func TestChoices_HandlesDuplicateChooseAndLastClear(t *testing.T) {
 	expectChosen(t, c, "acct-1", false)
 }
 
-func TestChoices_RememberAClearedChoiceUntilItIsMadeAgain(t *testing.T) {
+func TestChoices_RecordTheRestoreOfADeviceOnceAtOneServer(t *testing.T) {
 	t.Setenv(cache.EnvDataDir, t.TempDir())
-	expectCleared := func(want bool) {
+	restore := func(address, device string) {
 		t.Helper()
-		isCleared, err := choicefile.New(cache.GetDataDir).GetChoices(server).IsCleared(t.Context(), "acct-1")
-		if err != nil || isCleared != want {
-			t.Errorf("IsCleared = (%v, %v), want %v", isCleared, err, want)
+		if err := choicefile.New(cache.GetDataDir).GetChoices(address).ChooseRestored(t.Context(), "acct-1", []byte(device)); err != nil {
+			t.Fatal(err)
 		}
 	}
-	choices := choicefile.New(cache.GetDataDir).GetChoices(server)
-	expectCleared(false)
+	choices := choicefile.New(cache.GetDataDir)
 
-	if err := choices.Clear(t.Context(), "acct-1"); err != nil {
+	restore(server, "device-1")
+	restore(other, "device-1")
+	expectChosen(t, choices.GetChoices(server), "acct-1", true)
+	expectChosen(t, choices.GetChoices(other), "acct-1", false)
+
+	if err := choices.GetChoices(server).Clear(t.Context(), "acct-1"); err != nil {
 		t.Fatal(err)
 	}
-	expectCleared(true)
+	restore(server, "device-1")
+	expectChosen(t, choices.GetChoices(server), "acct-1", false)
 
-	if err := choices.Choose(t.Context(), "acct-1"); err != nil {
-		t.Fatal(err)
-	}
-	expectCleared(false)
-	expectChosen(t, choices, "acct-1", true)
+	restore(server, "device-2")
+	expectChosen(t, choices.GetChoices(server), "acct-1", true)
 }
 
 func TestChoices_InvalidAddressAndCorruptOrNullJSON(t *testing.T) {

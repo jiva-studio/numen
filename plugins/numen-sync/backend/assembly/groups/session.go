@@ -16,7 +16,7 @@ import (
 
 // Session is what the sign-in of this device works with. Chains and Choices are optional; Report writes a failed sign-in to
 // the log. Choices keeps whether the person chose Numen Sync on this device, and a vault of Host that Links links to the
-// server counts as that choice, and so does a restored identity whose choice Cleared, optional, does not report as cleared.
+// server counts as that choice; Restored, optional, records the choice of a device a restore added to an account.
 // Keeper, optional, receives the request to keep the backend running while the choice holds, and Warn logs a failed request.
 // Forgetter and Errors, optional with Choices and Host, drop the links of the vaults and their sync errors once the server
 // refuses the sign-in because the account was deleted.
@@ -29,7 +29,7 @@ type Session struct {
 	Jitter    ports.Jitter
 	Report    func(ctx context.Context, err error)
 	Choices   ports.SyncChoice
-	Cleared   syncchoice.ClearedChoices
+	Restored  syncchoice.RestoredChoices
 	Host      ports.Host
 	Links     ports.Links
 	Keeper    ports.ProcessKeeper
@@ -66,5 +66,5 @@ func (g Session) newDeletedAccount() session.DeletedAccount {
 // NewGetChoice returns the use case that reads, on this device, whether the person chose Numen Sync on it. Choices must
 // be set. The readers of one runtime share one, which keeps the last answer the Keeper confirmed.
 func (g Session) NewGetChoice() *syncchoice.GetChoice {
-	return syncchoice.NewGetChoice(syncchoice.GetDeps{Identity: g.Identity, Choice: g.Choices, Cleared: g.Cleared, Host: g.Host, Links: g.Links, Keeper: g.Keeper, Warn: g.Warn})
+	return syncchoice.NewGetChoice(syncchoice.GetDeps{Identity: g.Identity, Choice: g.Choices, Restored: g.Restored, Host: g.Host, Links: g.Links, Keeper: g.Keeper, Warn: g.Warn})
 }
