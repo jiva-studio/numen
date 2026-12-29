@@ -61,7 +61,7 @@ func (c Config) openWindow(
 	startup.HandleError, startup.Profile.HasNoTrash = settingsDeps.HandleError, c.HasNoTrash
 	historyLimits := settingswiring.NewHistoryLimits(settingsDeps, c.HistorySize)
 	searchDeps.PluginReader = getPluginReader(install.Endpoints)
-	searchDeps.LostTexts = vaultwiring.NewLostTexts(vaultDeps, db, getRunningExecution(exec, c.SafeMode).Runtime.Listing)
+	searchDeps.DeleteLostTexts = vaultwiring.NewDeleteLostTexts(vaultDeps, db, getRunningExecution(exec, c.SafeMode).Runtime.Listing)
 	searchDeps, vaultDeps = recordHistory(searchDeps, vaultDeps, db, historyLimits)
 	trims := newHistoryTrims(c, res, vaultDeps, db, historyLimits)
 	startup.Closers = append(startup.Closers, trims.Stop)

@@ -32,20 +32,16 @@ type Index struct {
 	legibility         chunking.Legibility
 	shouldRebuildIndex bool
 
-	lostTexts    LostTexts
-	errorHandler window.ErrorHandler
-	readNote     func(ctx context.Context, v domain.Vault, path string) error
-}
-
-// LostTexts deletes the texts of the files that were deleted from a vault, once the index holds every file of it.
-type LostTexts interface {
-	Execute(ctx context.Context, v domain.Vault) error
+	removeLostTexts func(ctx context.Context, v domain.Vault) error
+	errorHandler    window.ErrorHandler
+	readNote        func(ctx context.Context, v domain.Vault, path string) error
 }
 
 // IndexDeps is what NewIndex takes: the vault readers, the source repository that stores sources and chunks,
 // the queries that report which sources the index records, which still need text and the text kept for the
 // ones that left, the text readers, the sizes and the legibility of a cut, and whether the index is rebuilt.
-// Nil Texts means no file has text, and nil LostTexts deletes no text.
+// Nil Texts means no file has text, and nil DeleteLostTexts deletes no text. DeleteLostTexts is called
+// once the index holds every file of a vault.
 type IndexDeps struct {
 	Readers vaultport.VaultReaders
 	Sources sourceport.SourceRepository
@@ -54,7 +50,7 @@ type IndexDeps struct {
 	Lookup  RemovalLookup
 	Texts   textport.Readers
 
-	LostTexts LostTexts
+	DeleteLostTexts func(ctx context.Context, v domain.Vault) error
 
 	Sizes              chunking.Sizes
 	Legibility         chunking.Legibility
@@ -65,7 +61,7 @@ type IndexDeps struct {
 // is cut; NewHandlingIndex adds both.
 func NewIndex(d IndexDeps) Index {
 	return Index{
-		readers: d.Readers, sources: d.Sources, texts: d.Texts, lostTexts: d.LostTexts,
+		readers: d.Readers, sources: d.Sources, texts: d.Texts, removeLostTexts: d.DeleteLostTexts,
 		sizes: d.Sizes, legibility: d.Legibility, shouldRebuildIndex: d.ShouldRebuildIndex,
 		queries: sourceQueries{records: d.Records, backlog: d.Backlog, lookup: d.Lookup},
 	}
@@ -116,10 +112,10 @@ func (u Index) run(
 }
 
 func (u Index) deleteLostTexts(ctx context.Context, v domain.Vault) error {
-	if u.lostTexts == nil {
+	if u.removeLostTexts == nil {
 		return nil
 	}
-	if err := u.lostTexts.Execute(ctx, v); err != nil {
+	if err := u.removeLostTexts(ctx, v); err != nil {
 		return fmt.Errorf("delete the texts of the removed files of %s: %w", v.Name, err)
 	}
 	return nil

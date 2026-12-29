@@ -104,10 +104,8 @@ func (u *Versions) replaceVersion(
 	if err != nil {
 		return domain.TextVersion{}, fmt.Errorf("save version %s of %s: %w", id, path, err)
 	}
-	if path == "" {
-		if err := u.setLost(ctx, v, saved); err != nil {
-			return domain.TextVersion{}, err
-		}
+	if err := u.setLost(ctx, v, saved); err != nil {
+		return domain.TextVersion{}, err
 	}
 	replaced := slices.DeleteFunc(slices.Clone(records), func(one text.Record) bool {
 		isWholeKept := record.Version.IsPartial && !one.Version.IsPartial
@@ -126,6 +124,9 @@ func (u *Versions) replaceVersion(
 }
 
 func (u *Versions) setLost(ctx context.Context, v domain.Vault, saved text.Record) error {
+	if saved.Version.Path != "" {
+		return nil
+	}
 	lost, err := u.texts.records.stores.OpenLostVersions(v)
 	if err != nil {
 		return err

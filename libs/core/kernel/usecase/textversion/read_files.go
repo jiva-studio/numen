@@ -102,7 +102,7 @@ func (u *ReadFiles) takeFiles(
 ) (added []text.Record, skipped SkippedFiles, err error) {
 	for _, file := range found {
 		record, isKnown := known[file.Path]
-		if isKnown && record.FileSize == file.Size && record.FileTime.Equal(file.ModTime) {
+		if isRecordOfFile(record, file) {
 			delete(known, file.Path)
 			continue
 		}
@@ -126,6 +126,10 @@ func (u *ReadFiles) takeFiles(
 		}
 	}
 	return added, skipped, nil
+}
+
+func isRecordOfFile(record text.Record, file domain.FileStat) bool {
+	return record.Version.File == file.Path && record.FileSize == file.Size && record.FileTime.Equal(file.ModTime)
 }
 
 func (u *ReadFiles) dropRecords(ctx context.Context, v domain.Vault, gone map[string]text.Record) ([]text.Record, error) {

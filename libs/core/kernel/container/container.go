@@ -251,7 +251,7 @@ func setVaultSearch(v vaultwiring.Parts, chunks vaultwiring.ChunkPolicy) vaultwi
 func openIndexedVault(plan vaultwiring.IndexPlan, v vaultwiring.Parts, db *vaultwiring.Index, exec *PluginExecution) (vaultwiring.IndexPlan, vaultwiring.Parts) {
 	v = openVaultTextVersions(v, db, exec, plan.ChunkPolicy)
 	plan.TextReaders = vaultwiring.GetTextReaders(plan.TextReaders, v.TextVersions)
-	plan.LostTexts = vaultwiring.NewLostTexts(v, db, exec.Runtime.Listing)
+	plan.DeleteLostTexts = vaultwiring.NewDeleteLostTexts(v, db, exec.Runtime.Listing)
 	return plan, v
 }
 

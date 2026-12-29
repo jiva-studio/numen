@@ -39,7 +39,7 @@ type AbsentFiles interface {
 	ListAbsentFiles(ctx context.Context, v domain.Vault) ([]vault.AbsentFile, error)
 }
 
-// FileLists tells whether the files a vault has are known on this device. While a plugin that lists absent files is
+// FileLists checks that this device knows the files a vault has. While a plugin that lists absent files is
 // installed, enabled or not, they are not: its list can be old, so a file it does not name can still be in the vault.
 type FileLists struct {
 	plugins InstalledPlugins
@@ -63,7 +63,7 @@ func (l FileLists) IsComplete(ctx context.Context, v domain.Vault) (bool, error)
 	return len(absent) == 0, err
 }
 
-// FileListCheck tells whether a file that is not in the index can still be in the vault.
+// FileListCheck reports false while a file that is not in the index can still be in the vault.
 type FileListCheck interface {
 	IsComplete(ctx context.Context, v domain.Vault) (bool, error)
 }

@@ -81,7 +81,6 @@ func (s *movedVersionsScene) searchDuringMove(ctx context.Context, t *testing.T,
 	}
 }
 
-// indexAt reads the note at the path the move gave it, and searches for lost texts again.
 func (s *movedVersionsScene) indexAt(t *testing.T, path string) {
 	t.Helper()
 	<-s.done

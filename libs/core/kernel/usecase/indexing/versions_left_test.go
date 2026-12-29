@@ -90,7 +90,7 @@ func (s *versionScene) indexTexts(t *testing.T) {
 	readers := vaultreader.Readers{}
 	texts := indexing.NewIndex(indexing.IndexDeps{
 		Readers: readers, Sources: s.db.Chunks().Sources(), Records: s.db.Chunks().Sources(), Backlog: s.db.Chunks().Sources(), Lookup: s.db.Chunks().Sources(),
-		Texts: testsupport.Texts{Readers: readers}, LostTexts: s.newLostTexts(),
+		Texts: testsupport.Texts{Readers: readers}, DeleteLostTexts: s.newLostTexts().Execute,
 	})
 	if _, err := texts.Execute(t.Context(), s.v); err != nil {
 		t.Fatal(err)

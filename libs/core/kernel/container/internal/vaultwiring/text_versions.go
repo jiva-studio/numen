@@ -8,7 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/datafiles"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultabsent"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -38,15 +37,15 @@ func NewTextVersions(deps TextVersionDeps, plugins textversion.TextPlugins, db *
 	return &TextVersions{Versions: textversion.NewVersions(texts, plugins, deps.Clock, changes), Texts: texts, Changes: changes}
 }
 
-// NewLostTexts returns the deletion of the texts whose files were deleted, or nil for a device without text versions.
-func NewLostTexts(c Parts, db *Index, plugins textversion.InstalledPlugins) indexing.LostTexts {
+// NewDeleteLostTexts returns the deletion of the texts whose files were deleted, or nil for a device without text versions.
+func NewDeleteLostTexts(c Parts, db *Index, plugins textversion.InstalledPlugins) func(context.Context, domain.Vault) error {
 	if c.TextVersions == nil {
 		return nil
 	}
 	return textversion.NewDeleteLostTexts(textversion.LostTextDeps{
 		Texts: c.TextVersions.Texts, Moves: c.Writers, Files: textversion.NewFileLists(plugins, db.Vaults().AbsentFiles()),
 		Clock: c.Clock, Report: c.TextVersions.Changes.ReportTextFiles,
-	})
+	}).Execute
 }
 
 func newTexts(deps TextVersionDeps, db *Index, decoded *derivedfile.DecodedTexts) *textversion.Texts {
