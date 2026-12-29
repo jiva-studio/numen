@@ -1,7 +1,7 @@
 /**
  * The search of the text of the vault, asked through the real search client of a SearchService held in memory.
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Code, ConnectError } from '@connectrpc/connect'
 import { SEARCH_MODE } from '@numen/core-client'
 import { createCoreTransport } from '@numen/core-client/testing'
@@ -243,6 +243,32 @@ describe('createFileApi.findText', () => {
     await search.findText('june', controller.signal, 'words')
 
     expect(cancelled).toStrictEqual([asked])
+  })
+
+  it('cancels both calls of a chat search when the caller stops waiting', async () => {
+    const asked: string[] = []
+    const cancelled: string[] = []
+    const answer = ({ searchId }: { searchId: string }) => {
+      asked.push(searchId)
+      return {}
+    }
+    const transport = createCoreTransport({
+      search: {
+        searchNames: answer,
+        searchText: answer,
+        cancelSearch: ({ searchId }) => {
+          cancelled.push(searchId)
+          return {}
+        },
+      },
+    })
+    const controller = new AbortController()
+    const search = createFileApi(createMobileClients(transport), 'test.history')
+    const result = search.findSources!('wolves', controller.signal, 'words', 'chats')
+    controller.abort()
+    await result
+    await vi.waitFor(() => expect(cancelled).toHaveLength(2))
+    await vi.waitFor(() => expect([...cancelled].sort()).toEqual([...asked].sort()))
   })
 
   it('answers the failure of the core as text', async () => {

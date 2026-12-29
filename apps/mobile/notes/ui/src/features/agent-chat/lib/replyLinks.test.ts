@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { readReplyDestination } from './replyLinks'
+import { createVaultFile } from '@/entities/file'
+import { getReplyLinkPieces, readReplyDestination } from './replyLinks'
 
 describe('a reply link on the phone', () => {
   it('distinguishes a chat, a message and a malformed address', () => {
@@ -30,5 +31,39 @@ describe('a reply link on the phone', () => {
       kind: 'file',
       path: 'library/A Book.pdf',
     })
+  })
+})
+
+describe('a wikilink in a reply', () => {
+  const FILES = [
+    'Peas.md',
+    'Tea: green.md',
+    'Beds/Kale.md',
+    'Beds/Ёлка.md'.normalize('NFD'),
+    'North/Plan.md',
+    'South/Plan.md',
+  ].map((path) => createVaultFile(path, true, false))
+
+  const follow = (text: string) =>
+    getReplyLinkPieces(text, FILES).map((piece) => {
+      const target = readReplyDestination(piece.href, FILES)
+      return [piece.text, target.kind === 'file' ? target.path : target.kind]
+    })
+
+  it.each([
+    ['a colon in the title', 'Drink: [[Tea: green]]', 'Tea: green', 'Tea: green.md'],
+    ['a heading', '[[Peas#Rows]]', 'Peas#Rows', 'Peas.md'],
+    ['a path without the extension', '[[Beds/Kale]]', 'Beds/Kale', 'Beds/Kale.md'],
+    ['another case', '[[peas]]', 'peas', 'Peas.md'],
+    ['another Unicode form', '[[Ёлка]]', 'Ёлка', 'Beds/Ёлка.md'.normalize('NFD')],
+    ['an empty alias', '[[Peas|]]', 'Peas', 'Peas.md'],
+    ['an alias with a colon', '[[Peas|Sow: peas]]', 'Sow: peas', 'Peas.md'],
+    ['a bar escaped in a table', '| [[Peas\\|sow]] |', 'sow', 'Peas.md'],
+  ])('opens the note by %s', (_name, text, shown, path) => {
+    expect(follow(text)).toStrictEqual([[shown, path]])
+  })
+
+  it('is no link when two notes have the title or none has', () => {
+    expect(follow('[[Plan]] and [[Radish]]')).toStrictEqual([])
   })
 })

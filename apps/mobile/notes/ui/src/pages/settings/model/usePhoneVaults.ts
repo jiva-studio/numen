@@ -6,22 +6,36 @@
  * time, and one that failed is reported to `onFailure`; why the vaults could not be listed is `problem`.
  */
 import { computed, ref, shallowRef, type Ref } from 'vue'
-import { getSyncLabel, type RemoteVault, type VaultSync } from '@/entities/synced-vault'
+import { getSyncLabel, getSyncValue, type RemoteVault, type VaultSync } from '@/entities/synced-vault'
 import type { IdentityApi } from '@/entities/identity'
 import type { Vault, VaultApi } from '@/entities/vault'
 import { useVaultSwitch, type VaultNaming } from '@/features/vault-switch'
-import { reportFailure, runInBackground } from '@numen/ui'
+import { getNow, reportFailure, runInBackground } from '@numen/ui'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
 import type { KnownValue } from '@/shared/model/knownValue'
 import type { SyncState } from './useSyncPage'
 
-/** A vault of the phone as the Sync page shows it; while its sync is not known, `isSynced` is undefined and it has no detail. */
+/**
+ * A vault of the phone as the Sync page shows it; while its sync is not known, `isSynced` is undefined and it has no
+ * words: `value` is short, for the row, and `detail` full, for the sheet. */
 export interface PhoneVaultRow {
   readonly id: string
   readonly name: string
+  readonly value: string
   readonly detail: string
   readonly isSynced: boolean | undefined
+}
+
+type SyncWords = Pick<PhoneVaultRow, 'value' | 'detail'>
+
+function getSyncWords(vault: Parameters<typeof getSyncLabel>[0]): SyncWords {
+  return { value: getSyncValue(vault, getNow()), detail: getSyncLabel(vault, getNow()) }
+}
+
+function getOffWords(): SyncWords {
+  const off = t('settings.sync.vaultOff')
+  return { value: off, detail: off }
 }
 
 export function usePhoneVaults(
@@ -41,13 +55,13 @@ export function usePhoneVaults(
   const phone = computed<readonly PhoneVaultRow[]>(() =>
     vaults.current.value.map((vault) => {
       const current = status.value
-      if (current === undefined) return { id: vault.id, name: vault.name, detail: '', isSynced: undefined }
+      if (current === undefined) return { id: vault.id, name: vault.name, value: '', detail: '', isSynced: undefined }
       const synced = current.vaults.find((one) => one.id === vault.id)
       const isSynced = synced?.state === 'connected' || synced?.state === 'received'
       return {
         id: vault.id,
         name: vault.name,
-        detail: isSynced ? getSyncLabel(synced, true) : t('settings.sync.vaultOff'),
+        ...(isSynced ? getSyncWords(synced) : getOffWords()),
         isSynced,
       }
     }),

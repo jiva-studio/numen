@@ -17,6 +17,5 @@ export interface ListRowProps {
   isAbsent?: boolean
   absentLabel?: string
   isSearchResult?: boolean
-  hasLeadingIcon?: boolean
   excerpt?: readonly { readonly text: string; readonly isMatch: boolean }[] | undefined
 }

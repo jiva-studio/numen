@@ -13,7 +13,6 @@ import {
   type Undo,
 } from '../lib/chat'
 import { createTurnEnd } from './endTurn'
-import type { ChatSearch } from '../lib/chatList'
 import { reserveTurn } from './saveTurn'
 import { createAnswerTasks } from './createAnswerTasks'
 import { createFirstTextMeasurement, recordTiming } from './measureTurn'
@@ -28,7 +27,6 @@ export interface ChatsOptions {
   readonly clock: Pick<Clock, 'now'>
   readonly undo: Undo
   readonly history: chathistory.ChatHistoryApi
-  readonly searchHistory?: ChatSearch | undefined
   readonly readRunReplies: ReadRunReplies
   readonly onRejected: (text: string, reason?: string) => void
 }

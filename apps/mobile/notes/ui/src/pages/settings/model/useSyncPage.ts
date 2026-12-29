@@ -1,5 +1,5 @@
 import { computed, ref, type ComputedRef, type Ref } from 'vue'
-import { reportFailure, runInBackground } from '@numen/ui'
+import { getNow, reportFailure, runInBackground } from '@numen/ui'
 import {
   createKnownIdentity,
   readIdentity,
@@ -7,7 +7,7 @@ import {
   type KnownIdentity,
   type PhoneIdentity,
 } from '@/entities/identity'
-import { createKnownSync, getSyncLabel, useSyncStatus, type KnownSync, type SyncApi } from '@/entities/synced-vault'
+import { createKnownSync, getSyncValue, useSyncStatus, type KnownSync, type SyncApi } from '@/entities/synced-vault'
 import { useIdentityCreate } from '@/features/identity-create'
 import { useIdentityRestore } from '@/features/identity-restore'
 import { useRecoveryWords } from '@/features/recovery-words'
@@ -63,7 +63,7 @@ function getFirstStage(identity: PhoneIdentity | null | undefined): SyncStage {
 }
 
 function readConnectedLabel(current: ReturnType<typeof useSyncStatus>['status']['value']): string {
-  return current?.vault === undefined || current.vault.state === 'notConnected' ? '' : getSyncLabel(current.vault)
+  return current?.vault === undefined || current.vault.state === 'notConnected' ? '' : getSyncValue(current.vault, getNow())
 }
 
 /**

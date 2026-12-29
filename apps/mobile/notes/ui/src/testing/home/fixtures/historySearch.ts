@@ -1,4 +1,3 @@
-import { asValue } from '@numen/result'
 import { createChatHistoryApi } from '@/features/agent-chat'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import { createPluginFetch } from '@/shared/testing/pluginFetch'
@@ -69,18 +68,6 @@ export function createHistoryAgent() {
     undo: agent.undo,
     listModels: agent.listModels,
     readRunReplies: agent.readRunReplies,
-    searchHistory: (query: string) =>
-      Promise.resolve(
-        asValue(
-          getHistoryResults(query).map((hit) => ({
-            chatId: hit.target.groupId,
-            messageId: hit.target.sourceId,
-            title: hit.title,
-            excerpt: hit.text,
-            ranges: hit.matchRanges,
-          })),
-        ),
-      ),
     createChatHistory: () =>
       createChatHistoryApi(caller, 'test.chat-history.service', () => 'notebook'),
   }

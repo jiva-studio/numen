@@ -56,7 +56,7 @@ function onCloudDone(vault: RemoteVault): void {
         v-for="vault in vaults.phone.value"
         :key="vault.id"
         :title="vault.name"
-        :value="vault.detail"
+        :value="vault.value"
         :is-busy="vault.isSynced === undefined"
         :busy-label="t('vaults.loading')"
         data-testid="phone-vault"

@@ -66,7 +66,7 @@ const { viewport } = useWholeViewport(useTemplateRef<HTMLElement>('foot'))
 const isComposing = ref(false)
 const { vaultName, words, fieldText, isFieldOpen } = useBarField(
   { naming, query, isSearching },
-  () => getBarWords(props.vault.name, props.page.kind === 'chat', props.newNote.isNaming),
+  () => getBarWords(props.vault.name, view.value, props.page.kind, props.newNote.isNaming),
 )
 const avatar = computed(() => ({
   ...getVaultAvatar(props.vault.id, props.vault.name),
@@ -220,8 +220,8 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
   flex-direction: column;
   gap: 0.75rem;
   box-sizing: border-box;
-  max-block-size: 100%;
-  padding-block-start: 2.5rem;
+  max-block-size: calc(100% - 1.5rem);
+  padding-block-start: var(--numen-float-fade);
   background: linear-gradient(transparent, var(--numen-surface) 60%);
   pointer-events: none;
 }

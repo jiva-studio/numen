@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createVaultFile } from '@/entities/file'
 import { findLinkChoices, findLinkTarget } from './noteLinks'
 
-const FILES = ['Peas.md', 'Beds/Beans.md', 'Beds/Kale and chard.md', 'Beds/plan.pdf', 'C#.md'].map(
+const FILES = ['Peas.md', 'Beds/Beans.md', 'Beds/Kale and chard.md', 'Beds/plan.pdf', 'C#.md', 'Tea: green.md'].map(
   (path) => createVaultFile(path, path.endsWith('.md'), false),
 )
 
@@ -18,6 +18,8 @@ describe('the note a wikilink names', () => {
     ['its path without the extension', 'name://Beds/Beans', 'Beds/Beans.md'],
     ['its title and a heading', 'name://Beans#Rows', 'Beds/Beans.md'],
     ['a title with a hash in it', 'name://C#', 'C#.md'],
+    ['a title with a colon in it', 'name://Tea: green', 'Tea: green.md'],
+    ['its title in another case', 'name://beans', 'Beds/Beans.md'],
   ])('is found by %s', (_name, address, path) => {
     expect(findPath(address)).toBe(path)
   })
@@ -37,6 +39,7 @@ describe('the file a Markdown link leads to', () => {
     ['in angle brackets', '<Kale and chard.md>', 'Beds', 'Beds/Kale and chard.md'],
     ['with a heading', 'Beans.md#rows', 'Beds', 'Beds/Beans.md'],
     ['that is no note', 'plan.pdf', 'Beds', 'Beds/plan.pdf'],
+    ['with a colon in its name', '<Tea: green.md>', '', 'Tea: green.md'],
   ])('is found %s', (_name, address, folder, path) => {
     expect(findPath(address, folder)).toBe(path)
   })

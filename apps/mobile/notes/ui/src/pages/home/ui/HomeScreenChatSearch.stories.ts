@@ -72,12 +72,10 @@ export const ChatList: Story = {
 export const ChatListSearch: Story = {
   play: async ({ canvasElement }) => {
     await openView(canvasElement, 'Chats')
-    await userEvent.type(
-      await within(canvasElement).findByRole('searchbox', { name: 'Search chats' }),
-      'offline',
-    )
+    await userEvent.click(getButton(canvasElement, 'Search chats'))
+    await userEvent.type(within(canvasElement).getByRole('searchbox'), 'offline')
     await waitFor(() =>
-      expect(within(canvasElement).getAllByText('Atlas field guide')).toHaveLength(2),
+      expect(canvasElement.querySelectorAll('.chats-view .chats-view__result')).toHaveLength(2),
     )
   },
 }

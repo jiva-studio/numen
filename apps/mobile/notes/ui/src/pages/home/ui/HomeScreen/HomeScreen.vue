@@ -63,7 +63,7 @@ const items = useVaultItems({
   onFocus: (path) => emit('focus', path),
   onFailure: notice.show,
 })
-const search = useSearch(props.files, items, props.device.timer, notice.show)
+const search = useSearch(props.files, { ...items, view }, props.device.timer, notice.show)
 const { openItem, focusItem } = search
 const newNote = useNewNote({
   notes: props.notes,
@@ -80,6 +80,7 @@ const { talk, ...agentTalk } = useAgentTalk({
   timer: props.device.timer,
   onError: (reason) => notice.show({ title: t('chat.chats'), reason }),
   openFile: openItem,
+  onChatsChanged: search.askAgain,
   vaultId: props.vault.id,
   identity: props.identity,
   stack: pages.stack,

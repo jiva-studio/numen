@@ -47,7 +47,7 @@ const actionsKey = computed(() => props.actions.map((one) => one.id).join(' '))
   inset-block-end: 0;
   display: flex;
   gap: 0.75rem;
-  padding: 2.5rem 1rem var(--numen-float-bottom);
+  padding: var(--numen-float-fade) 1rem var(--numen-float-bottom);
   background: linear-gradient(transparent, var(--numen-surface) 60%);
   pointer-events: none;
 }

@@ -1,7 +1,6 @@
 import { asValue, type Result } from '@numen/result'
 import type { acp } from '@numen/plugin-sdk/contracts'
 import { t } from '@/shared/lib/t'
-import type { ChatSearch } from './chatList'
 
 /** A note a reply changed, by the path it has now, or deleted, by the path it had. */
 export interface TurnChange {
@@ -210,7 +209,6 @@ export type ListModels = () => Promise<Result<readonly AgentModel[], string>>
 
 /** The agent a message is put to, the models it answers with, and the undo of a run that changed notes. */
 export interface Agent {
-  readonly searchHistory?: ChatSearch
   readonly ask: Ask
   readonly listModels: ListModels
   readonly undo: Undo

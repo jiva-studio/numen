@@ -2,8 +2,8 @@
 /**
  * The files of a vault under the title of the view, with a button that makes a note: the ones opened lately, then all
  * of them by title, with a note just made marked `fresh`. A query ranks files by title and text, shows excerpts from
- * the text matches, and hides the recent ones, and with a `newTitle` offers a row that makes a note called so, emitted
- * as `create`; one that finds nothing says so quietly. A vault with no files, once listed, says so and offers to make
+ * the text matches, and hides the recent ones, and with a `newTitle`, given while the title of a new note is asked for, offers a row that makes a note called so,
+ * emitted as `create`; one that finds nothing says so quietly. A vault with no files, once listed, says so and offers to make
  * the first one. Both buttons that make a note are emitted as `new-note`.
  */
 import { computed } from 'vue'

@@ -315,11 +315,21 @@ describe('the home screen', () => {
     ).toStrictEqual(['Recipes/Shakshuka.md'])
   })
 
-  it('makes a note from a search of the notes, closes the search and puts the note first in Recent, unopened', async () => {
+  it('offers no new note in a search of the notes', async () => {
+    const home = await mountHome({}, createStoryPhone(), AT_ONCE)
+    await tap(home, 'button[aria-label="Notes"]')
+    await search(home, 'Seed trays')
+
+    expect(home.find('[data-testid="create-note"]').exists()).toBe(false)
+  })
+
+  it('makes a note from Create note of the notes, closes the search and puts the note first in Recent, unopened', async () => {
     const phone = createStoryPhone()
     const home = await mountHome({}, phone, AT_ONCE)
     await tap(home, 'button[aria-label="Notes"]')
-    await search(home, 'Seed trays')
+    await tap(home, '.notes-view button[aria-label="Create note"]')
+    await home.get('.bar-input__input').setValue('Seed trays')
+    await flushPromises()
 
     await tap(home, '[data-testid="note-list"] [data-testid="create-note"]')
 

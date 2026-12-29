@@ -1,5 +1,5 @@
 /**
- * The devices of the identity on the Account page, each with the line under its name, the removal of one, and the
+ * The devices of the identity on the Account page, each with the day it was linked, the removal of one, and the
  * deletion of the identity from this phone, after which the identity is read again. One runs at a time, and one
  * that failed is reported to `onFailure`, once for a removal that the server failed; why the devices could not be
  * listed is `problem`. `useJoinedDevices` adds the devices that joined the identity.
@@ -21,21 +21,20 @@ import { t } from '@/shared/lib/t'
 import { takeFailedRemovals } from '../lib/removals'
 import { useJoinedDevices } from './useJoinedDevices'
 
-/** A device of the identity as the Account page shows it. */
+/** A device of the identity as the Account page shows it. `problem` says that it was removed, or could not be. */
 export interface DeviceRow {
   readonly name: string
   readonly fingerprint: string
-  readonly detail: string
+  readonly linked: string
+  readonly problem: string
   readonly isThis: boolean
   readonly isRemovable: boolean
   readonly isRemoving: boolean
 }
 
-function getDetail(device: PhoneDevice, now: number): string {
-  if (device.isThis) return t('settings.devices.this')
+function getProblem(device: PhoneDevice): string {
   if (device.isRevoked) return t('settings.devices.removed')
-  if (device.removal === 'failed') return t('settings.devices.removalFailed')
-  return t('settings.devices.linked', { date: formatDay(device.addedAt, now, getDateLocale()) })
+  return device.removal === 'failed' ? t('settings.devices.removalFailed') : ''
 }
 
 export function useDevices(
@@ -58,7 +57,10 @@ export function useDevices(
     devices.value.map((device) => ({
       name: device.name,
       fingerprint: device.fingerprint,
-      detail: getDetail(device, getNow()),
+      linked: t('settings.devices.linked', {
+        date: formatDay(device.addedAt, getNow(), getDateLocale()),
+      }),
+      problem: getProblem(device),
       isThis: device.isThis,
       isRemovable: !device.isThis && !device.isRevoked && device.removal === 'none',
       isRemoving: !device.isRevoked && device.removal !== 'none' && device.removal !== 'failed',

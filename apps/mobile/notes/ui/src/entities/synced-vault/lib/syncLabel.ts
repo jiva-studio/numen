@@ -1,4 +1,5 @@
 import { getDateLocale } from '@numen/ui'
+import { formatShortMoment } from '@/shared/lib/shortDate'
 import { t, type TextKey } from '@/shared/lib/t'
 import type { PhoneVault, SyncPhase } from './syncedVault'
 
@@ -12,17 +13,21 @@ const LABELS: Readonly<Record<Exclude<SyncPhase, 'none'>, TextKey>> = {
   synced: 'sync.synced',
 }
 
-function formatTime(time: string): string {
-  return new Intl.DateTimeFormat(getDateLocale(), { hour: '2-digit', minute: '2-digit' }).format(new Date(time))
-}
+const formatLastSync = ({ phase, lastSyncedAt }: PhoneVault, now: number): string =>
+  phase === 'synced' && lastSyncedAt !== ''
+    ? formatShortMoment(Date.parse(lastSyncedAt), now, getDateLocale())
+    : ''
 
 /**
- * The phase of the sync of a vault of the phone, in the words of the sync badge of the computer. A timed label says when
- * a synced vault last finished, such as "Synced at 09:40".
+ * The phase of the sync of a vault of the phone, in the words of the sync badge of the computer. That of a synced vault
+ * says when it last finished, such as "Synced 09:40".
  */
-export function getSyncLabel(vault: PhoneVault, isTimed = false): string {
+export function getSyncLabel(vault: PhoneVault, now: number): string {
   if (vault.phase === 'none') return ''
-  return isTimed && vault.phase === 'synced' && vault.lastSyncedAt !== ''
-    ? t('sync.syncedAt', { time: formatTime(vault.lastSyncedAt) })
-    : t(LABELS[vault.phase])
+  const time = formatLastSync(vault, now)
+  return time ? t('sync.syncedAt', { time }) : t(LABELS[vault.phase])
 }
+
+/** The label as the value of a row, short enough to leave room for its name: a synced vault shows the time alone. */
+export const getSyncValue = (vault: PhoneVault, now: number): string =>
+  formatLastSync(vault, now) || getSyncLabel(vault, now)

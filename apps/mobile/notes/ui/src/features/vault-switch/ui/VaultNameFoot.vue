@@ -59,7 +59,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  padding: 2.5rem 0.75rem calc(var(--numen-float-bottom) + var(--keyboard));
+  padding: var(--numen-float-fade) 0.75rem calc(var(--numen-float-bottom) + var(--keyboard));
   background: linear-gradient(transparent, var(--numen-surface) 60%);
   transition: padding-block-end var(--numen-motion) var(--numen-easing);
   pointer-events: none;

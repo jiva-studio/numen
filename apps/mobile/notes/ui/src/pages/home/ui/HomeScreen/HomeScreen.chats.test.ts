@@ -2,13 +2,14 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { chathistorytest } from '@numen/plugin-sdk/contracts/testing'
+import type { Timer } from '@numen/mobile-ui'
 import { asFailure, asValue } from '@numen/result'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import type { ChatHistoryApi } from '@/features/agent-chat'
 import { NO_PLUGINS, agent, createStoryPhone } from '@/testing/home'
 import HomeScreen from './HomeScreen.vue'
 
-const NO_TIMER = { start: () => 0, stop: () => undefined }
+const NO_TIMER: Timer = { start: () => 0, stop: () => undefined }
 const NO_KEYBOARD = { getInset: () => 0, watch: () => () => undefined }
 const QUESTION = 'Plan for the spring garden'
 
@@ -27,8 +28,8 @@ async function createArchive() {
   return archive
 }
 
-async function openChats(history: ChatHistoryApi) {
-  const phone = createStoryPhone()
+async function openChats(history: ChatHistoryApi, timer = NO_TIMER) {
+  const phone = createStoryPhone({ hasChatResults: true })
   const home = mount(HomeScreen, {
     attachTo: document.body,
     props: {
@@ -46,7 +47,7 @@ async function openChats(history: ChatHistoryApi) {
       watchVault: phone.watch,
       agent: { ...agent, createChatHistory: () => history },
       plugins: NO_PLUGINS,
-      device: { timer: NO_TIMER, keyboard: NO_KEYBOARD, storage: createMemoryStorage() },
+      device: { timer, keyboard: NO_KEYBOARD, storage: createMemoryStorage() },
     },
     slots: { plex: '<p>the plex</p>' },
   })
@@ -76,6 +77,30 @@ async function openMenu(home: Home): Promise<void> {
 
 afterEach(() => {
   document.body.innerHTML = ''
+})
+
+describe('the search of the bar over the chats', () => {
+  it('lists the messages found in place of the chats and keeps the query when one is opened', async () => {
+    const timer: Timer = {
+      start: (run) => {
+        run()
+        return 0
+      },
+      stop: () => undefined,
+    }
+    const home = await openChats(await createArchive(), timer)
+    await home.get('button[aria-label="Search chats"]').trigger('click')
+    await home.get('.bar-input__input').setValue('offline')
+    await flushPromises()
+
+    const found = home.findAll('.chats-view .chats-view__result')
+    expect(found).toHaveLength(2)
+    expect(home.find('.chats-view__row').exists()).toBe(false)
+
+    await found[0]!.trigger('click')
+    await flushPromises()
+    expect(home.get<HTMLInputElement>('.bar-input__input').element.value).toBe('offline')
+  })
 })
 
 describe('the menu of a chat', () => {

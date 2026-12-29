@@ -82,15 +82,14 @@ export const TheVaultsWithUsage: Story = {
   },
 }
 
-/** A search that finds nothing in the notes offers to make a note of that title. */
+/** A search of the notes that finds nothing says so, and offers no new note: the button of the list makes one. */
 export const ASearchThatFindsNothing: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await openView(canvasElement, 'Notes')
     await userEvent.click(getButton(canvasElement, 'Search Notebook'))
     await userEvent.type(canvas.getByRole('searchbox'), 'Blueberries')
-    const list = await canvas.findByTestId('note-list')
-    await waitFor(() => expect(within(list).queryAllByTestId('file-row')).toHaveLength(0))
-    await expect(within(list).getByTestId('create-note')).toHaveTextContent('Blueberries')
+    await expect(await canvas.findByTestId('notes-no-match')).toBeVisible()
+    await expect(canvas.queryByTestId('create-note')).toBeNull()
   },
 }

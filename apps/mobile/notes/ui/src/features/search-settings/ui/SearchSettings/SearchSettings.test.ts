@@ -73,7 +73,7 @@ describe('SearchSettings', () => {
       expect.stringContaining('Unnamed source'),
     ])
     expect(rows[0]?.text()).toContain('dimensions')
-    expect(rows[0]?.text()).toContain('In use')
+    expect(rows[0]?.text()).not.toContain('In use')
     expect(rows[0]?.element.tagName).not.toBe('BUTTON')
 
     await rows[1]?.trigger('click')
@@ -90,14 +90,14 @@ describe('SearchSettings', () => {
     expect(page.findAll('[data-testid="vector-recipe"]')).toHaveLength(1)
   })
 
-  it('says how far indexing by meaning is while semantic search is on', async () => {
+  it('says in the stored vectors how far indexing by meaning is while semantic search is on', async () => {
     const page = await openPage({
       getSettings: () => createSettingsAnswer({ enabled: true }),
       getIndexStats: () => ({ ...INDEX_STATS, vectorCount: 3n, chunkCount: 10n }),
     })
 
-    expect(page.text()).toContain('Indexed by meaning: 3 of 10')
-    expect(page.text()).not.toContain('Waiting to index notes.')
+    expect(page.get('[data-testid="vector-recipe"]').text()).toContain('Indexed by meaning: 3 of 10')
+    expect(page.get('[data-testid="semantic-search"]').text()).toBe('Semantic search')
   })
 
   it('opens no choice of source while the switch is being written', async () => {

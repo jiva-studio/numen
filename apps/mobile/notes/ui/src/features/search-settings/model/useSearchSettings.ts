@@ -12,7 +12,6 @@ import {
 import { formatCallClause, formatError } from '@/shared/api/errors'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
-import { getIndexLines } from '../lib/indexState'
 import { useIndexState } from './useIndexState'
 import { useSearchSwitches } from './useSearchSwitches'
 
@@ -43,8 +42,7 @@ function createSearchActions(api: SearchSettingsApi) {
  * The search settings screen: the plugin of semantic search and the state of the index are the last ones known in
  * `state` and are read again when it opens;
  * the switch turns semantic search on or off, its source is chosen, and a recipe is deleted and the list read again. Why
- * neither was done is reported to `onFailure`. `problem` is why the state could not be read, and the status lines say what
- * is unavailable and how far indexing is.
+ * neither was done is reported to `onFailure`. `problem` is why the state could not be read.
  */
 export function useSearchSettings(
   api: SearchSettingsApi,
@@ -108,13 +106,7 @@ export function useSearchSettings(
 
   const isBusy = computed(() => isLoading.value || isSwitching.value)
   const recipes = computed(() => index.value?.recipes ?? [])
-  const statusLines = computed(() => {
-    const isUnavailable = !isLoading.value && !search.value && !problem.value
-    return [
-      ...(isUnavailable ? [t('semanticSearch.unavailable')] : []),
-      ...getIndexLines(index.value, isSearchOn()),
-    ]
-  })
+  const progress = computed(() => index.value?.progress)
 
-  return { search, isBusy, recipes, deleting, problem, statusLines, switches, remove }
+  return { search, isBusy, recipes, deleting, problem, progress, switches, remove }
 }

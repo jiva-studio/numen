@@ -1,12 +1,13 @@
-import { computed, ref, watch, type WatchSource } from 'vue'
+import { computed, ref, watch, type Ref, type WatchSource } from 'vue'
 import { getChatMatches } from '@/features/agent-chat'
 import type { Timer } from '@numen/mobile-ui'
 import type { FileApi, SearchScope } from '@/entities/file'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { useTextSearch } from './useTextSearch'
 
-/** The files of the vault as they are listed, and the two ways to pick one: open it, or move the plex to it. */
+/** The view searched, the files of the vault as they are listed, and the two ways to pick one: open it, or move the plex to it. */
 interface SearchedItems {
+  readonly view: Readonly<Ref<string>>
   readonly files: WatchSource<unknown>
   readonly open: (path: string) => void
   readonly focus: (path: string) => void
@@ -15,7 +16,7 @@ interface SearchedItems {
 /**
  * The search over the bar: whether it is open, its query, which is cleared when it closes, and the excerpts from the files
  * whose text holds the query, asked again when the files of `items` change, as they are listed again on every change of
- * the vault. `openItem` and `focusItem` pick a file and close the search.
+ * the vault. The chats are searched for chats alone. `openItem` and `focusItem` pick a file and close the search.
  */
 export function useSearch(
   api: Pick<FileApi, 'findText' | 'findSources'>,
@@ -25,12 +26,16 @@ export function useSearch(
 ) {
   const query = ref('')
   const isSearching = ref(false)
-  const scope = ref<SearchScope>(api.findSources ? 'all' : 'files')
+  const getWholeScope = (): SearchScope => {
+    if (!api.findSources) return 'files'
+    return items.view.value === 'chats' ? 'chats' : 'all'
+  }
+  const scope = ref<SearchScope>(getWholeScope())
   const scrollTop = ref(0)
   watch(
-    query,
+    [query, items.view],
     () => {
-      if (api.findSources) scope.value = 'all'
+      scope.value = getWholeScope()
     },
     { flush: 'sync' },
   )
@@ -40,7 +45,7 @@ export function useSearch(
   watch(isSearching, (open) => {
     if (!open) {
       query.value = ''
-      scope.value = api.findSources ? 'all' : 'files'
+      scope.value = getWholeScope()
     }
   })
   const { excerpts, collections, isPending, askAgain } = useTextSearch({
@@ -72,5 +77,5 @@ export function useSearch(
     items.focus(path)
   }
 
-  return { query, isSearching, scope, scrollTop, textSearch, openItem, focusItem }
+  return { query, isSearching, scope, scrollTop, textSearch, askAgain, openItem, focusItem }
 }

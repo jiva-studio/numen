@@ -44,7 +44,6 @@ export function useChats(options: ChatsOptions) {
   // The history of the core keeps no list of the notes an undo kept, only that the run is undone.
   const undone = new Map<string, ReplyUndo>()
   const archive = useChatArchive(options.history, chats, {
-    search: options.searchHistory,
     readRunReplies: async (vaultRuns, since) =>
       addUndone(await options.readRunReplies(options.vaultId, vaultRuns, since), undone),
   })

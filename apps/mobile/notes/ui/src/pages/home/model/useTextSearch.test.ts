@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { Timer } from '@numen/mobile-ui'
-import type { FileApi, SearchExcerpt, TextSearchHits } from '@/entities/file'
+import type { FileApi, SearchExcerpt, SearchScope, TextSearchHits } from '@/entities/file'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { useTextSearch } from './useTextSearch'
 
@@ -256,6 +257,57 @@ describe('useTextSearch', () => {
     await nextTick()
     expect(held.count()).toBe(0)
     expect([...text.excerpts.value.keys()]).toStrictEqual([])
+  })
+
+  it('asks once for each scope of a query, and again after the vault changes', async () => {
+    const query = ref('')
+    const scope = ref<SearchScope>('all')
+    const held = createHeldTimer()
+    const asked: SearchScope[] = []
+    const effects = effectScope()
+    const text = effects.run(() =>
+      useTextSearch({
+        query,
+        scope,
+        timer: held.timer,
+        onFailure: ({ reason }) => {
+          throw new Error(reason)
+        },
+        search: {
+          findText: () => Promise.resolve(asValue(new Map())),
+          findSources: (_query, _signal, mode, selected) => {
+            if (mode === 'words') asked.push(selected)
+            const files = new Map([['Beds.md', excerpt('Marigolds')]])
+            return Promise.resolve(asValue({ files, collections: [] }))
+          },
+        },
+      }),
+    )!
+    query.value = 'marigolds'
+    await nextTick()
+    held.runAll()
+    await flushPromises()
+    const states: unknown[] = []
+    for (const selected of ['notes', 'all', 'notes'] as const) {
+      scope.value = selected
+      await nextTick()
+      states.push([selected, text.excerpts.value.size, text.isPending.value])
+      await flushPromises()
+    }
+    expect(states).toEqual([
+      ['notes', 1, false],
+      ['all', 1, false],
+      ['notes', 1, false],
+    ])
+    expect(asked).toEqual(['all', 'notes'])
+
+    text.askAgain()
+    held.runAll()
+    await flushPromises()
+    scope.value = 'all'
+    await flushPromises()
+    expect(asked).toEqual(['all', 'notes', 'notes', 'all'])
+    effects.stop()
   })
 
   it('stops waiting for a search the next query replaces', async () => {

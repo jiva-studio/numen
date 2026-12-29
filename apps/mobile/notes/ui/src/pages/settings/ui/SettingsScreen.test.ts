@@ -348,17 +348,10 @@ describe('SettingsScreen with the devices of the identity', () => {
     )
   })
 
-  it('lists this phone and the other device of the identity, with the day the other was linked', async () => {
+  it('lists each device by its name and the first and the last group of its fingerprint alone', async () => {
     const { screen } = await openAccount()
 
-    expect(screen.findAll('[data-testid="device"]').map((row) => row.text())).toEqual([
-      expect.stringContaining('This device'),
-      expect.stringContaining('Linked 12 March'),
-    ])
-  })
-
-  it('shows the first and the last group of the fingerprint of each device, this phone marked', async () => {
-    const { screen } = await openAccount()
+    expect(screen.findAll('[data-testid="device"] .value-row__detail')).toHaveLength(0)
 
     expect(
       screen.findAll('[data-testid="device"]').map((row) => row.get('.value-row__value').text()),
@@ -373,6 +366,7 @@ describe('SettingsScreen with the devices of the identity', () => {
     expect(document.body.querySelector('[data-testid="device-fingerprint"]')?.textContent).toBe(
       '1234 5678 9ABC DEF0\n1234 5678 9ABC DEF0',
     )
+    expect(document.body.textContent).toContain('This device')
     expect(document.body.textContent).not.toContain('Remove')
   })
 
@@ -391,6 +385,7 @@ describe('SettingsScreen with the devices of the identity', () => {
     expect(document.body.querySelector('[data-testid="device-fingerprint"]')?.textContent).toBe(
       '09B4 E71A 3C58 D0F2\n6A1E 94B7 2D0C F863',
     )
+    expect(document.body.querySelector('[data-testid="device-linked"]')?.textContent).toMatch(/^Linked /)
     await tap('Remove')
 
     await vi.waitFor(async () => {

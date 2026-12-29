@@ -5,7 +5,7 @@ import { reportFailure, runInBackground } from '@numen/ui'
 import { t } from '@/shared/lib/t'
 import type { Chat, ChatTurn, RunReplies } from '../lib/chat'
 import { isSameTranscript, restoreRuns } from './restoreRuns'
-import { formatChatDate, type ChatSearch } from '../lib/chatList'
+import { formatChatDate } from '../lib/chatList'
 import { useChatCatalogue } from './useChatCatalogue'
 
 type History = chathistory.ChatHistoryApi
@@ -107,11 +107,9 @@ export function useChatArchive(
   history: History,
   chats: Ref<readonly Chat[]>,
   sources: {
-    readonly search?: ChatSearch | undefined
     readonly readRunReplies: (runs: readonly string[], since: number) => Promise<RunReplies>
   },
 ) {
-  const { search } = sources
   const restore = (page: OpenPage): void =>
     runInBackground(restoreRuns(chats, page, sources.readRunReplies), reportFailure)
   const opened = shallowRef<MessageWindow | null>(null)
@@ -169,10 +167,6 @@ export function useChatArchive(
     catalogue,
     opened,
     append,
-    search: (query: string, signal: AbortSignal) =>
-      search
-        ? search(query, signal)
-        : Promise.resolve(asFailure({ error: 'unavailable', message: t('chat.chatUnavailable') })),
     open,
     readTarget: (
       target: { readonly chatId: string; readonly messageId?: string },

@@ -234,7 +234,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     focus,
     requestedTab: tabs.requested,
     identity,
-    agent: createMobileAgent(core, () => openVault.value.id, readLimitLine, clients.search),
+    agent: createMobileAgent(core, () => openVault.value.id, readLimitLine),
     dictation: createDictationApi(clients.connectionCalls, NumenCore, readLimitLine),
     sync,
     syncedData,

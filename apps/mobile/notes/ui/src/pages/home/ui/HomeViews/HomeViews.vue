@@ -76,6 +76,9 @@ function onOpenChat(id: string): void {
       <ChatsView
         :chats="chats.rows"
         :archive="chats.archive"
+        :query="notes.query"
+        :matches="notes.groups?.chats ?? []"
+        :is-search-pending="notes.isSearchPending"
         @open="onOpenChat"
         @target="emit('open-target', $event)"
         @new-chat="emit('new-chat')"

@@ -126,7 +126,7 @@ it('keeps the row of a failed removal short and reports the failure once', async
   await devices.load()
 
   expect(devices.rows.value[1]).toMatchObject({
-    detail: 'Not removed',
+    problem: 'Not removed',
     isRemoving: false,
     isRemovable: false,
   })
