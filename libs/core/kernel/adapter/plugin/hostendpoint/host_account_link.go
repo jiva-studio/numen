@@ -111,12 +111,12 @@ func (e *accountEndpoint) GetChainPublish(
 func (e *accountEndpoint) PutChainPublished(
 	ctx context.Context, req *connect.Request[v1.PutChainPublishedRequest],
 ) (*connect.Response[v1.PutChainPublishedResponse], error) {
-	_, chain, err := getPart(e.auth, req.Header(), e.calls.Chain)
+	pluginID, chain, err := getPart(e.auth, req.Header(), e.calls.Chain)
 	if err != nil {
 		return nil, err
 	}
 	// A revoke the core ended because the device to revoke added a device meanwhile is the answer to the courier, not a failure of it.
-	err = chain.PutChainPublished(ctx, req.Msg.GetAccepted(), req.Msg.GetLatest())
+	err = chain.PutChainPublished(ctx, pluginID, req.Msg.GetAccepted(), req.Msg.GetLatest())
 	if err != nil && !errors.Is(err, identitydomain.ErrRevokeRaced) {
 		if code, ok := getAccountErrorCode(err); ok {
 			return connect.NewResponse(&v1.PutChainPublishedResponse{Error: code}), nil

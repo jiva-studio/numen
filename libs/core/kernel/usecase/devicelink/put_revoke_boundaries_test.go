@@ -63,7 +63,11 @@ func TestRevokeBoundaries_StoresTheChainWithTheBoundariesOnceTheServerAcceptsIt(
 		t.Fatal(err)
 	}
 
-	if err := l.host.answered().Execute(t.Context(), true, nil); err != nil {
+	if pending := readPublish(t, l.host, publisherID); !pending.IsReady {
+		t.Fatalf("GetChainPublish() = %+v, want the revoke ready", pending)
+	}
+
+	if err := l.host.answered().Execute(t.Context(), publisherID, true, nil); err != nil {
 		t.Fatal(err)
 	}
 

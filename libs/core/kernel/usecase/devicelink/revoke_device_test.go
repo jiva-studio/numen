@@ -56,7 +56,7 @@ func TestRevokeDevice_TheNewKeysReplaceTheRecordOnlyAfterTheServerAcceptedTheCha
 	if string(l.host.readRecord(t).Wrapped.Bytes()) != string(before) || l.host.readChain(t).GetKeyHistory().Epoch() != 0 {
 		t.Error("the host kept the new keys or the new chain before the server accepted the chain")
 	}
-	if err := l.host.answered().Execute(t.Context(), true, nil); err != nil {
+	if err := l.host.answered().Execute(t.Context(), publisherID, true, nil); err != nil {
 		t.Fatal(err)
 	}
 	if string(l.host.readRecord(t).Wrapped.Bytes()) == string(before) || l.host.readChain(t).GetKeyHistory().Epoch() != 1 {

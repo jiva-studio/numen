@@ -821,6 +821,16 @@ func newTwoDevices(t *testing.T) (*account, identitylib.State) {
 	return a, state
 }
 
+const publisherID = "md.numen.account"
+
+func (a *account) offerRevoke(t *testing.T) {
+	t.Helper()
+	offered, err := NewGetChainPublish(a.deps).Execute(t.Context(), publisherID)
+	if err != nil || !offered.IsReady || len(offered.RevokedDevice) == 0 {
+		t.Fatalf("GetChainPublish() = %+v, %v, want a revoke ready to go out", offered, err)
+	}
+}
+
 func TestARevokeFailsWithTheRecord(t *testing.T) {
 	a, state := newTwoDevices(t)
 	noKeys := state
@@ -841,7 +851,7 @@ func TestARevokeFailsWithTheRecord(t *testing.T) {
 
 		err := NewRevokeDevice(a.withRecord(c.record)).Execute(t.Context(), target)
 
-		if err == nil || (c.want != nil && !errors.Is(err, c.want)) || a.revokes.revoke != nil {
+		if err == nil || (c.want != nil && !errors.Is(err, c.want)) || len(a.revokes.removals.pending) != 0 {
 			t.Errorf("%s: the error is %v, want %v and no revoke", name, err, c.want)
 		}
 	}
@@ -856,8 +866,8 @@ func TestARevokeIsAChangeOfTheLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if changes == 0 || a.revokes.revoke == nil {
-		t.Errorf("the links changed %d times and the revoke is %+v, want a change and a revoke", changes, a.revokes.revoke)
+	if changes == 0 || len(a.revokes.removals.pending) != 1 {
+		t.Errorf("the links changed %d times and the revokes are %+v, want a change and a revoke", changes, a.revokes.removals.pending)
 	}
 }
 
@@ -871,15 +881,17 @@ func TestARevokeIsBuiltAgainThreeTimesAtMost(t *testing.T) {
 	a.signal.subscribe(func() { changes++ })
 
 	for attempt := 1; attempt <= 3; attempt++ {
+		a.offerRevoke(t)
 		before := changes
-		if err := answer.Execute(t.Context(), false, state.Chain.Bytes()); err != nil {
+		if err := answer.Execute(t.Context(), publisherID, false, state.Chain.Bytes()); err != nil {
 			t.Fatalf("rejection %d: %v", attempt, err)
 		}
-		if a.revokes.revoke == nil || a.revokes.revoke.attempts != attempt || changes == before {
-			t.Fatalf("after rejection %d the revoke is %+v, want it built again", attempt, a.revokes.revoke)
+		if len(a.revokes.removals.pending) != 1 || a.revokes.removals.pending[0].attempts != attempt || changes == before {
+			t.Fatalf("after rejection %d the revokes are %+v, want it built again", attempt, a.revokes.removals.pending)
 		}
 	}
-	if err := answer.Execute(t.Context(), false, state.Chain.Bytes()); !errors.Is(err, identitydomain.ErrRevokeRaced) {
+	a.offerRevoke(t)
+	if err := answer.Execute(t.Context(), publisherID, false, state.Chain.Bytes()); !errors.Is(err, identitydomain.ErrRevokeRaced) {
 		t.Errorf("the fourth rejection: %v, want ErrRevokeRaced", err)
 	}
 }
@@ -906,13 +918,14 @@ func TestAnAnswerToARevokeFailsWithTheRecord(t *testing.T) {
 		if err := NewRevokeDevice(a.deps).Execute(t.Context(), a.joiner.Public().Fingerprint().String()); err != nil {
 			t.Fatal(err)
 		}
+		a.offerRevoke(t)
 
-		err := NewPutChainPublished(a.withRecord(c.record)).Execute(t.Context(), c.accepted, c.latest)
+		err := NewPutChainPublished(a.withRecord(c.record)).Execute(t.Context(), publisherID, c.accepted, c.latest)
 
 		if err == nil || (c.want != nil && !errors.Is(err, c.want)) {
 			t.Errorf("%s: the error is %v, want %v", name, err, c.want)
 		}
-		a.revokes.revoke = nil
+		a.revokes.clearLocked()
 	}
 }
 
@@ -921,12 +934,13 @@ func TestARevokeOfADeviceTheHeadNoLongerListsEnds(t *testing.T) {
 	if err := NewRevokeDevice(a.deps).Execute(t.Context(), a.joiner.Public().Fingerprint().String()); err != nil {
 		t.Fatal(err)
 	}
+	a.offerRevoke(t)
 	alone := a.state
 
-	err := NewPutChainPublished(a.withRecord(faultyRecord{IdentityRecord: a.record, adopted: &alone})).Execute(t.Context(), false, state.Chain.Bytes())
+	err := NewPutChainPublished(a.withRecord(faultyRecord{IdentityRecord: a.record, adopted: &alone})).Execute(t.Context(), publisherID, false, state.Chain.Bytes())
 
-	if err != nil || a.revokes.revoke != nil {
-		t.Errorf("the error is %v and the revoke %+v, want no error and no revoke", err, a.revokes.revoke)
+	if err != nil || len(a.revokes.removals.pending) != 0 {
+		t.Errorf("the error is %v and the revokes %+v, want no error and no revoke", err, a.revokes.removals.pending)
 	}
 }
 
@@ -978,7 +992,7 @@ func TestAnUnknownFingerprintIsNoDeviceOfTheAccount(t *testing.T) {
 
 	err := NewRevokeDevice(a.deps).Execute(t.Context(), "0000 0000 0000 0000 0000 0000 0000 0000")
 
-	if !errors.Is(err, identitydomain.ErrUnknownDevice) || a.revokes.revoke != nil {
+	if !errors.Is(err, identitydomain.ErrUnknownDevice) || len(a.revokes.removals.pending) != 0 {
 		t.Errorf("the error is %v, want ErrUnknownDevice and no revoke", err)
 	}
 }
@@ -1017,7 +1031,7 @@ func TestAnExpiredLinkRejectsTheAnswerOfTheServer(t *testing.T) {
 	a := newAccount(t)
 	a.startHost(identitydomain.LinkPhasePublishing).progress.StartedAt = getStart().Add(-11 * time.Minute)
 
-	if err := NewPutChainPublished(a.deps).Execute(t.Context(), true, nil); !errors.Is(err, identitydomain.ErrNoLink) {
+	if err := NewPutChainPublished(a.deps).Execute(t.Context(), publisherID, true, nil); !errors.Is(err, identitydomain.ErrNoLink) {
 		t.Errorf("the error is %v, want ErrNoLink", err)
 	}
 }

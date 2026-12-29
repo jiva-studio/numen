@@ -100,8 +100,8 @@ type AccountLink interface {
 type AccountChain interface {
 	// GetChainPublish returns the chain the server must hold before the core goes on, as the plugin pluginID sees it.
 	GetChainPublish(ctx context.Context, pluginID string) (identitydomain.ChainPublish, error)
-	// PutChainPublished tells the core the answer of the server.
-	PutChainPublished(ctx context.Context, accepted bool, latest []byte) error
+	// PutChainPublished tells the core the answer of the server to the chain the plugin pluginID published.
+	PutChainPublished(ctx context.Context, pluginID string, accepted bool, latest []byte) error
 	// AdoptChain gives the core a chain the server holds.
 	AdoptChain(ctx context.Context, chain []byte) error
 	// PutChainStale tells the core the length of a longer chain the server holds.

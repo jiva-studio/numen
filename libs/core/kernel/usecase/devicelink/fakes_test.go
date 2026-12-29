@@ -20,14 +20,15 @@ func getNow() time.Time { return time.Date(2026, time.November, 22, 12, 0, 0, 0,
 
 func newClock() *testsupport.ManualClock { return testsupport.NewClockAt(getNow()) }
 
-var errKeyRefused = errors.New("the key store refused the write")
+var errKeyRefused = errors.New("the key store refused the call")
 
 // fakeKeyStore is the key store of the machine kept in memory, with the answers of the real one: a missing key is
-// plugin.ErrNoKey. A write of the key named refused fails.
+// plugin.ErrNoKey. A write and a deletion of the key named refused fail, and a read of the key named locked.
 type fakeKeyStore struct {
 	mu      sync.Mutex
 	keys    map[string]string
 	refused string
+	locked  string
 }
 
 func newFakeKeyStore() *fakeKeyStore { return &fakeKeyStore{keys: make(map[string]string)} }
@@ -35,6 +36,9 @@ func newFakeKeyStore() *fakeKeyStore { return &fakeKeyStore{keys: make(map[strin
 func (s *fakeKeyStore) GetKey(_ context.Context, name string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if name == s.locked {
+		return "", errKeyRefused
+	}
 	value, ok := s.keys[name]
 	if !ok {
 		return "", plugindomain.ErrNoKey
@@ -55,6 +59,9 @@ func (s *fakeKeyStore) SetKey(_ context.Context, name, key string) error {
 func (s *fakeKeyStore) DeleteKey(_ context.Context, name string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if name == s.refused {
+		return errKeyRefused
+	}
 	if _, ok := s.keys[name]; !ok {
 		return plugindomain.ErrNoKey
 	}

@@ -9,6 +9,7 @@ import (
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/devicelink"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
@@ -77,7 +78,8 @@ func newLinkDevice(name string, clock *testsupport.ManualClock) *linkDevice {
 }
 
 func (d *linkDevice) getLinkDeps() devicelink.Deps {
-	return devicelink.NewDeps(identity.NewStoredIdentity(d.deps), d.names, d.clock, testsupport.GetMachineEntropy(), d.links).WithRevokeAnswerers(d.answerers)
+	return devicelink.NewDeps(identity.NewStoredIdentity(d.deps), d.names, d.clock, testsupport.GetMachineEntropy(), d.links).
+		WithKeys(func() pluginport.KeyStore { return d.keys }).WithRevokeAnswerers(d.answerers)
 }
 
 func (d *linkDevice) get() *identity.GetIdentity   { return identity.NewGetIdentity(d.deps) }
@@ -266,10 +268,10 @@ func (r *relay) publish(tb testing.TB, device *linkDevice) bool {
 	}
 	if chain.Len() > r.head.Len() && chain.IsExtensionOf(r.head) {
 		r.head = chain
-		r.published = append(r.published, device.answered().Execute(tb.Context(), true, nil))
+		r.published = append(r.published, device.answered().Execute(tb.Context(), publisherID, true, nil))
 		return true
 	}
-	r.published = append(r.published, device.answered().Execute(tb.Context(), false, r.head.Bytes()))
+	r.published = append(r.published, device.answered().Execute(tb.Context(), publisherID, false, r.head.Bytes()))
 	return true
 }
 

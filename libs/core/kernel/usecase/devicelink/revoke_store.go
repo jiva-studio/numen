@@ -1,17 +1,22 @@
 package devicelink
 
 import (
+	"bytes"
+	"context"
 	"sync"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
-// pendingRevoke is the revoke that waits for the server: its chain, the device it removes, the answers of the plugins that keep
-// logs of the account by plugin id, and how far it went at the server.
+// pendingRevoke is a revoke that waits for the server: the device it removes, its chain signed over the chain base, the answers of
+// the plugins that keep logs of the account by plugin id, and how far it went at the server. One read back from the key store has no
+// chain and no base until it is offered.
 type pendingRevoke struct {
-	chain    identitylib.Chain
 	device   []byte
+	chain    identitylib.Chain
+	base     []byte
 	attempts int
 	answers  map[string]revokeAnswer
 	progress identitydomain.RevokeProgress
@@ -23,41 +28,96 @@ type revokeAnswer struct {
 	isDeclined bool
 }
 
-// revokeHold is the revoke that waits for the server, which the use cases take under the lock of the store: hold waits for the
-// lock and returns the store with the function that gives it back. A use case that takes both stores takes the links first.
-type revokeHold interface {
-	hold() (*revokeStore, func())
+// revokeOffer is the revoke a plugin was last given to publish, which its next answer of the server is about.
+type revokeOffer struct {
+	device []byte
+	chain  identitylib.Chain
 }
 
-// revokeStore keeps the one revoke that waits for the server, the reason of each revoke that ended without the server taking
-// it by the key of its device, and the length of a longer chain the server holds.
+// revokeHold is the revokes that wait for the server, which the use cases take under the lock of the store: hold waits for the
+// lock, reads what an earlier run left and returns the store with the function that keeps its changes and gives it back. A use case
+// that takes both stores takes the links first.
+type revokeHold interface {
+	attach(keys func() pluginport.KeyStore)
+	hold(ctx context.Context) (*revokeStore, func())
+}
+
+// revokeStore keeps the removals of devices, the revoke each plugin was given, and the length of a longer chain the server holds.
 type revokeStore struct {
 	mu          sync.Mutex
-	revoke      *pendingRevoke
-	failures    map[string]string
+	removals    removalList
+	offers      map[string]revokeOffer
 	staleLength uint32
+	entry       removalEntry
 	signal      changeNotifier
 }
 
 func newRevokeStore(signal *changeSignal) *revokeStore {
-	return &revokeStore{revoke: nil, failures: map[string]string{}, staleLength: 0, signal: signal}
+	return &revokeStore{removals: newRemovalList(), offers: map[string]revokeOffer{}, signal: signal}
 }
 
-func (s *revokeStore) hold() (*revokeStore, func()) {
+func (s *revokeStore) attach(keys func() pluginport.KeyStore) {
 	s.mu.Lock()
-	return s, s.mu.Unlock
+	defer s.mu.Unlock()
+	if s.entry.keys == nil {
+		s.entry.keys = keys
+	}
+}
+
+func (s *revokeStore) hold(ctx context.Context) (*revokeStore, func()) {
+	s.mu.Lock()
+	s.loadRemovalsLocked(ctx)
+	return s, func() { s.releaseLocked(ctx) }
+}
+
+func (s *revokeStore) releaseLocked(ctx context.Context) {
+	defer s.mu.Unlock()
+	// A change the key store refused is written by the next release.
+	if err := s.saveRemovalsLocked(ctx); err != nil {
+		return
+	}
 }
 
 func (s *revokeStore) notifyLocked() { s.signal.notify() }
 
-func (s *revokeStore) failRevokeLocked(reason string) {
-	s.failures[string(s.revoke.device)] = reason
-	s.revoke = nil
+func (s *revokeStore) addRevokeLocked(ctx context.Context, revoke *pendingRevoke) error {
+	earlier := s.removals.clone()
+	s.removals.add(revoke)
+	if err := s.saveRemovalsLocked(ctx); err != nil {
+		s.removals = earlier
+		return err
+	}
+	s.notifyLocked()
+	return nil
+}
+
+func (s *revokeStore) failLocked(device []byte, reason string) {
+	s.removals.fail(device, reason)
 	s.notifyLocked()
 }
 
+func (s *revokeStore) clearLocked() {
+	hadWork := len(s.removals.pending) > 0
+	s.removals, s.offers = newRemovalList(), map[string]revokeOffer{}
+	if hadWork {
+		s.notifyLocked()
+	}
+}
+
+func (s *revokeStore) settleLocked(state identitylib.State) {
+	if !bytes.Equal(s.removals.owner, state.Record.Device.SignerKey()) || state.Status == identitylib.StatusRevoked {
+		s.clearLocked()
+		return
+	}
+	if s.removals.dropInactive(state.Chain.GetRoster()) {
+		s.notifyLocked()
+	}
+}
+
+func (p *pendingRevoke) isHeld() bool { return p.progress == identitydomain.RevokeHeld }
+
 func (p *pendingRevoke) endHold() {
-	if p.progress == identitydomain.RevokeHeld {
+	if p.isHeld() {
 		p.progress = identitydomain.RevokeSignedOut
 	}
 }

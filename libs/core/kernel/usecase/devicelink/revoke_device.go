@@ -20,9 +20,10 @@ func NewRevokeDevice(d Deps) *RevokeDevice {
 	return &RevokeDevice{revokes: d.revokes, revocation: d.getRevocation()}
 }
 
-// Execute makes the chain that revokes the device with the fingerprint and the keys of the next epoch, and keeps them in memory until the
-// server accepted the chain, in place of an earlier pending revoke; it forgets why an earlier revoke of the device failed. It never revokes
-// this device (ErrOwnDevice) and never leaves the account with no device (ErrLastDevice); a device that is not active is ErrUnknownDevice.
+// Execute signs the chain that revokes the device with the fingerprint and the keys of the next epoch, and keeps the removal of the
+// device beside the identity, behind the earlier ones, until a chain the server holds revokes it; it forgets why an earlier revoke of
+// the device failed. It never revokes this device (ErrOwnDevice) and never leaves the account with no device (ErrLastDevice); a device
+// that is not active is ErrUnknownDevice. A removal the key store refuses to keep is not started (ErrKeyStore).
 func (u *RevokeDevice) Execute(ctx context.Context, fingerprint string) error {
 	state, err := u.revocation.record.ReadState(ctx)
 	if err != nil {
@@ -31,20 +32,20 @@ func (u *RevokeDevice) Execute(ctx context.Context, fingerprint string) error {
 	if state.Status == identitylib.StatusRevoked {
 		return identitydomain.ErrDeviceRevoked
 	}
-	target, err := findActiveDevice(state.Chain, state.Record.Device.SignerKey(), fingerprint)
+	own := state.Record.Device.SignerKey()
+	target, err := findActiveDevice(state.Chain, own, fingerprint)
 	if err != nil {
 		return err
 	}
-	chain, err := u.revocation.makeChain(state, target)
-	if err != nil {
+	revoke := &pendingRevoke{device: target}
+	if err := u.revocation.signLocked(state, revoke, nil); err != nil {
 		return mapDeviceError(err)
 	}
-	store, release := u.revokes.hold()
+	store, release := u.revokes.hold(ctx)
 	defer release()
-	delete(store.failures, string(target))
-	store.revoke = &pendingRevoke{chain: chain, device: target}
-	store.notifyLocked()
-	return nil
+	store.settleLocked(state)
+	store.removals.owner = own
+	return store.addRevokeLocked(ctx, revoke)
 }
 
 func findActiveDevice(chain identitylib.Chain, own []byte, fingerprint string) ([]byte, error) {

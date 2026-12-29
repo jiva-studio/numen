@@ -25,7 +25,7 @@ func (u *PutChainStale) Execute(ctx context.Context, length uint32) error {
 	if int(length) <= state.Chain.Len() {
 		return nil
 	}
-	store, release := u.revokes.hold()
+	store, release := u.revokes.hold(ctx)
 	defer release()
 	if length > store.staleLength {
 		store.staleLength = length

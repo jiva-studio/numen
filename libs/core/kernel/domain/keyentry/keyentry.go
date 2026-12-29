@@ -11,6 +11,9 @@ import (
 // PendingRestore is the entry that holds the restore of an identity that waits for the account chain of a sync plugin.
 const PendingRestore = "pending-restore"
 
+// WaitingRemovals is the entry that holds the devices the person removed from the identity that the account server still lists.
+const WaitingRemovals = "waiting-removals"
+
 const (
 	licensePrefix        = "license/"
 	connectionPrefix     = "connection/"

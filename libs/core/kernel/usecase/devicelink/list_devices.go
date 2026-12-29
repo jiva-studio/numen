@@ -29,16 +29,10 @@ func (u *ListDevices) Execute(ctx context.Context) ([]identitydomain.Device, err
 	roster := state.Chain.GetRoster()
 	active := roster.ListActive()
 	listed := listDevices(roster, state.Record.Device.SignerKey())
-	store, release := u.revokes.hold()
+	store, release := u.revokes.hold(ctx)
 	defer release()
 	for at, device := range active {
-		if pending := store.revoke; pending != nil && bytes.Equal(device.Public.Sign, pending.device) {
-			listed[at].Removal = pending.getRemoval()
-			continue
-		}
-		if reason, isFailed := store.failures[string(device.Public.Sign)]; isFailed {
-			listed[at].Removal, listed[at].RemovalDetail = identitydomain.RemovalFailed, reason
-		}
+		listed[at].Removal, listed[at].RemovalDetail = store.removals.getRemoval(state.Record.Device.SignerKey(), device.Public.Sign)
 	}
 	return listed, nil
 }

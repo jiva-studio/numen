@@ -187,7 +187,7 @@ func TestDecideLink_TheHostStoresTheLongerChainOnlyAfterTheServerAcceptedIt(t *t
 	if err != nil || len(grant.Outbound) != 0 {
 		t.Errorf("the host sent %d blobs before the server accepted the chain: %v", len(grant.Outbound), err)
 	}
-	if err := host.answered().Execute(t.Context(), true, nil); err != nil {
+	if err := host.answered().Execute(t.Context(), publisherID, true, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := len(host.readChain(t).GetRoster().ListActive()); got != 2 {

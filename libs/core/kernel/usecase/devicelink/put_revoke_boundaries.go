@@ -22,36 +22,32 @@ func NewPutRevokeBoundaries(d Deps) *PutRevokeBoundaries {
 
 // Execute keeps the answer of the plugin pluginID to the pending revoke of the device, in place of an earlier answer of the same
 // plugin: the heads of the logs it keeps that hold an entry of the device, or a decline. The revoke is signed again with the
-// boundaries of every answer, one per log, and the chain to publish is returned, which replaces the pending one. An answer with
-// boundaries ends a hold. It returns ErrNoPendingRevoke when no revoke of the device waits for the server.
+// boundaries of every answer given over the chain of this device, one per log, and the chain to publish is returned, which replaces the
+// pending one. An answer with boundaries ends a hold. It returns ErrNoPendingRevoke when no revoke of the device waits for the server.
 func (u *PutRevokeBoundaries) Execute(
 	ctx context.Context, pluginID string, device []byte, boundaries []identitylib.LogPosition, isDeclined bool,
 ) ([]byte, error) {
-	store, release := u.revokes.hold()
+	store, release := u.revokes.hold(ctx)
 	defer release()
-	pending := store.revoke
-	if pending == nil || !bytes.Equal(pending.device, device) {
+	pending := store.removals.find(device)
+	if pending == nil {
 		return nil, identitydomain.ErrNoPendingRevoke
 	}
 	state, err := u.revocation.record.ReadState(ctx)
 	if err != nil {
 		return nil, err
 	}
-	keys, err := state.OpenAccountKeys()
-	if err != nil {
-		return nil, err
-	}
 	answers := make(map[string]revokeAnswer, len(pending.answers)+1)
-	maps.Copy(answers, pending.answers)
+	if bytes.Equal(pending.base, state.Chain.Bytes()) {
+		maps.Copy(answers, pending.answers)
+	}
 	answers[pluginID] = revokeAnswer{boundaries: boundaries, isDeclined: isDeclined}
-	chain, err := u.revocation.revokeWith(state, keys, device, mergeBoundaries(answers))
-	if err != nil {
+	if err := u.revocation.signLocked(state, pending, answers); err != nil {
 		return nil, err
 	}
-	pending.chain, pending.answers = chain, answers
 	if !isDeclined {
 		pending.endHold()
 	}
 	store.notifyLocked()
-	return chain.Bytes(), nil
+	return pending.chain.Bytes(), nil
 }

@@ -14,6 +14,8 @@ import {
   COMPUTER_WORDS,
   OTHER_DEVICE,
   RECOVERY_WORDS,
+  REMOVAL_FAILED,
+  REMOVAL_HELD,
   REMOVAL_PENDING,
   createWireIdentity,
   type IdentityAnswer,
@@ -397,6 +399,42 @@ describe('SettingsScreen with the devices of the identity', () => {
     expect(revokeDevice.mock.calls.map(([sent]) => sent.fingerprint)).toEqual([
       OTHER_DEVICE.fingerprint,
     ])
+  })
+
+  it('offers the removal again on the row of a device whose removal failed', async () => {
+    const addedAt = '2026-12-15T10:00:00Z'
+    const phone = { name: 'Pixel 8', fingerprint: '1234 5678', addedAt, isThis: true }
+    const failed = { ...OTHER_DEVICE, addedAt, removal: REMOVAL_FAILED, removalDetail: 'refused' }
+    const revokeDevice = vi.fn<IdentityAnswer<'revokeDevice'>>(() => ({}))
+    await openAccount({
+      identity: { listDevices: () => ({ devices: [phone, failed] }), revokeDevice },
+    })
+
+    await tap(/MacBook Air/)
+    await tap('Remove')
+
+    await vi.waitFor(() => {
+      expect(revokeDevice.mock.calls.map(([sent]) => sent.fingerprint)).toEqual([
+        OTHER_DEVICE.fingerprint,
+      ])
+    })
+  })
+
+  it('shows the whole reason of a hold on the row, with no spinner', async () => {
+    const addedAt = '2026-12-15T10:00:00Z'
+    const phone = { name: 'Pixel 8', fingerprint: '1234 5678', addedAt, isThis: true }
+    const held = { ...OTHER_DEVICE, addedAt, removal: REMOVAL_HELD }
+    const { screen } = await openAccount({
+      identity: { listDevices: () => ({ devices: [phone, held] }) },
+    })
+
+    const row = screen.findAll('[data-testid="device"]')[1]
+
+    expect(row?.get('.value-row__detail--wrapped').text()).toBe(
+      'To remove this device, turn on Numen Sync here, or remove it from a device where Numen Sync is on',
+    )
+    expect(row?.find('[role="status"]').exists()).toBe(false)
+    expect(row?.element.tagName).toBe('DIV')
   })
 
   it('deletes the identity from the phone after the sheet asks and forgets its subscription', async () => {

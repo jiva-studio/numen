@@ -62,7 +62,10 @@ func TestHasPendingWork_IsTrueWhileALinkOrRevocationWaits(t *testing.T) {
 	if !pair.host.links.HasPendingWork(t.Context()) {
 		t.Error("during the revocation HasPendingWork() = false, want true")
 	}
-	if err := pair.host.answered().Execute(t.Context(), true, nil); err != nil {
+	if pending := readPublish(t, pair.host, publisherID); !pending.IsReady {
+		t.Fatalf("GetChainPublish() = %+v, want the revocation ready", pending)
+	}
+	if err := pair.host.answered().Execute(t.Context(), publisherID, true, nil); err != nil {
 		t.Fatal(err)
 	}
 	if pair.host.links.HasPendingWork(t.Context()) {

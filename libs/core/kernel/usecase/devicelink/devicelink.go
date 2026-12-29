@@ -10,6 +10,7 @@ import (
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
@@ -66,6 +67,13 @@ func (d Deps) WithRevokeAnswerers(answerers RevokeAnswerers) Deps {
 	return d
 }
 
+// WithKeys returns the dependencies whose removals of devices are kept in the key store keys returns, so a restart of the app does
+// not end them. The links keep the first key store they are given.
+func (d Deps) WithKeys(keys func() pluginport.KeyStore) Deps {
+	d.revokes.attach(keys)
+	return d
+}
+
 func (d Deps) getHost() linkHost {
 	return linkHost{record: d.record, clock: d.clock}
 }
@@ -74,15 +82,15 @@ func (d Deps) getRevocation() revocation {
 	return revocation{record: d.record, clock: d.clock, random: d.random}
 }
 
-// Links keeps in memory the link and the revoke in progress. The use cases of the windows and of the plugins of one
-// installation share one.
+// Links keeps the link in progress, in memory alone, and the removals of devices that wait for the server. The use cases of the
+// windows and of the plugins of one installation share one.
 type Links struct {
 	store   linkHold
 	revokes revokeHold
 	signal  changeSource
 }
 
-// NewLinks returns links with no link and no revoke in progress.
+// NewLinks returns links with no link in progress and no removal that waits.
 func NewLinks() *Links {
 	signal := &changeSignal{}
 	return &Links{store: newLinkStore(signal), revokes: newRevokeStore(signal), signal: signal}
@@ -96,19 +104,28 @@ func (l *Links) IsPresent(_ context.Context) bool {
 }
 
 // HasPendingWork reports whether a link or a revocation waits for a plugin to carry it to the server, or a longer chain of the
-// server waits to be adopted.
-func (l *Links) HasPendingWork(_ context.Context) bool {
+// server waits to be adopted. A removal an earlier run left is read back from the key store.
+func (l *Links) HasPendingWork(ctx context.Context) bool {
 	store, release := l.store.hold()
 	defer release()
-	return (store.current != nil && !store.current.isEnded()) || l.hasRevokeWork()
+	return (store.current != nil && !store.current.isEnded()) || l.hasRevokeWork(ctx)
 }
 
-// OnChange sets a function that is called when the link or the revoke in progress changes. It is called while the
+// OnChange sets a function that is called when the link in progress or a pending revoke changes. It is called while the
 // lock of the links is held, so it returns at once and calls no link use case.
 func (l *Links) OnChange(listener func()) { l.signal.subscribe(listener) }
 
-func (l *Links) hasRevokeWork() bool {
-	revokes, release := l.revokes.hold()
+// ClearRemovals forgets the removals of devices that wait or failed, with what the key store keeps of them, once the identity they
+// belong to is deleted.
+func (l *Links) ClearRemovals(ctx context.Context) error {
+	revokes, release := l.revokes.hold(ctx)
 	defer release()
-	return revokes.revoke != nil || revokes.staleLength > 0
+	revokes.clearLocked()
+	return revokes.entry.erase(ctx)
+}
+
+func (l *Links) hasRevokeWork(ctx context.Context) bool {
+	revokes, release := l.revokes.hold(ctx)
+	defer release()
+	return len(revokes.removals.pending) > 0 || revokes.staleLength > 0
 }

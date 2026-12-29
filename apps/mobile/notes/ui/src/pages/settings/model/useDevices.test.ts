@@ -5,6 +5,8 @@ import { flushPromises } from '@vue/test-utils'
 import { createIdentityApi } from '@/entities/identity'
 import {
   NEW_IDENTITY,
+  REMOVAL_FAILED,
+  REMOVAL_HELD,
   REMOVAL_PENDING,
   createScriptedIdentityRpc,
   type IdentityAnswer,
@@ -121,7 +123,7 @@ it('leaves a dismissed device out after the next launch', async () => {
 })
 
 it('keeps the row of a failed removal short and reports the failure once', async () => {
-  const api = createApi({ ...IMAC, removal: 4, removalDetail: 'offline' })
+  const api = createApi({ ...IMAC, removal: REMOVAL_FAILED, removalDetail: 'offline' })
   const onFailure = vi.fn()
   const devices = useDevices(
     api,
@@ -135,11 +137,39 @@ it('keeps the row of a failed removal short and reports the failure once', async
   expect(devices.rows.value[1]).toMatchObject({
     problem: 'Not removed',
     isRemoving: false,
-    isRemovable: false,
+    isRemovable: true,
   })
   expect(onFailure.mock.calls).toStrictEqual([
     [{ title: 'Studio iMac not removed', reason: '' }],
   ])
+})
+
+it('asks the core again for a removal that failed', async () => {
+  let removal = REMOVAL_FAILED
+  const revokeDevice = vi.fn<IdentityAnswer<'revokeDevice'>>(() => {
+    removal = REMOVAL_PENDING
+    return {}
+  })
+  const api = createIdentityApi(
+    createScriptedIdentityRpc({
+      listDevices: () => ({ devices: [PHONE, { ...IMAC, removal, removalDetail: 'offline' }] }),
+      revokeDevice,
+    }),
+  )
+  const scope = effectScope()
+  const devices = scope.run(() =>
+    useDevices(api, { reloadIdentity: () => Promise.resolve() }, createMemoryStorage()),
+  )
+  if (!devices) throw new Error('no devices')
+  await devices.load()
+  const failed = devices.rows.value[1]
+  if (!failed?.isRemovable) throw new Error('the failed removal cannot be tried again')
+
+  await devices.remove(failed)
+
+  expect(revokeDevice.mock.calls[0]?.[0]).toMatchObject({ fingerprint: IMAC.fingerprint })
+  expect(devices.rows.value[1]).toMatchObject({ isRemoving: true, isRemovable: false })
+  scope.stop()
 })
 
 it('keeps the older device listed when a newer one is dismissed, also after the next launch', async () => {
@@ -160,10 +190,10 @@ it('keeps the older device listed when a newer one is dismissed, also after the 
 })
 
 describe('a removal under way', () => {
-  function openDevices() {
+  function openDevices(removal = REMOVAL_PENDING) {
     vi.useFakeTimers()
     const listDevices = vi.fn<IdentityAnswer<'listDevices'>>(() => ({
-      devices: [PHONE, { ...IMAC, removal: REMOVAL_PENDING }],
+      devices: [PHONE, { ...IMAC, removal }],
     }))
     const api = createIdentityApi(createScriptedIdentityRpc({ listDevices }))
     const scope = effectScope()
@@ -192,6 +222,23 @@ describe('a removal under way', () => {
 
     await wait(10_000)
     expect(listDevices).toHaveBeenCalledTimes(3)
+    scope.stop()
+  })
+
+  it('shows the reason of a hold without a spinner and is read again', async () => {
+    const { devices, listDevices, scope } = openDevices(REMOVAL_HELD)
+    await devices.load()
+    expect(devices.rows.value[1]).toMatchObject({
+      heldReason:
+        'To remove this device, turn on Numen Sync here, or remove it from a device where Numen Sync is on',
+      isRemoving: false,
+      isRemovable: false,
+    })
+
+    listDevices.mockReturnValue({ devices: [PHONE] })
+    await wait(2000)
+
+    expect(devices.rows.value.map(({ name }) => name)).toStrictEqual(['Pixel 8'])
     scope.stop()
   })
 

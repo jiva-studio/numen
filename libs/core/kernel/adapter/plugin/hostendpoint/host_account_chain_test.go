@@ -223,6 +223,9 @@ func TestAPluginPublishesTheChainOfARevokeAndTheCoreKeepsItOnceTheServerAccepted
 
 func TestAStaleRevokeIsBuiltAgainOnTheChainOfTheServerWhenAnotherDeviceAddedADevice(t *testing.T) {
 	s := newRevokeSetup(t)
+	if !s.getPendingChain(t).GetIsReady() {
+		t.Fatal("the revoke is not ready to go out")
+	}
 	head := s.addDevice(t, s.root)
 
 	if err := s.putPublished(t, false, head); err != nil {
@@ -241,6 +244,9 @@ func TestAStaleRevokeIsBuiltAgainOnTheChainOfTheServerWhenAnotherDeviceAddedADev
 
 func TestARevokeIsEndedWithoutAnErrorWhenTheRevokedDeviceAddedADeviceMeanwhile(t *testing.T) {
 	s := newRevokeSetup(t)
+	if !s.getPendingChain(t).GetIsReady() {
+		t.Fatal("the revoke is not ready to go out")
+	}
 	head := s.addDevice(t, s.phone)
 
 	if err := s.putPublished(t, false, head); err != nil {
@@ -262,6 +268,9 @@ func TestARevokeIsEndedWithoutAnErrorWhenTheRevokedDeviceAddedADeviceMeanwhile(t
 
 func TestAnAnswerWithNoRevokeWaitingAnswersErrorCodeNoLink(t *testing.T) {
 	s := newRevokeSetup(t)
+	if !s.getPendingChain(t).GetIsReady() {
+		t.Fatal("the revoke is not ready to go out")
+	}
 	if err := s.putPublished(t, true, nil); err != nil {
 		t.Fatal(err)
 	}

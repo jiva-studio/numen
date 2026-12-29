@@ -1,45 +1,46 @@
 package devicelink
 
 import (
-	"crypto/rand"
 	"errors"
 	"testing"
-	"time"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 )
 
 func TestRevocation_AnswerOfTheServerEndsTheRevoke(t *testing.T) {
-	now := time.Date(2026, time.November, 22, 12, 0, 0, 0, time.UTC)
-	record, state := createIdentity(t, now)
-	rev := revocation{record: record, clock: testsupport.NewClockAt(now), random: rand.Reader}
+	cases := map[string]struct {
+		attempts  int
+		accepted  bool
+		getLatest func(a *account) []byte
+		want      error
+		isPending bool
+	}{
+		"a chain that cannot be read": {
+			attempts: maxRevokeAttempts, getLatest: func(*account) []byte { return []byte("invalid-chain") }, isPending: true,
+		},
+		"the last attempt": {
+			attempts: maxRevokeAttempts, getLatest: func(a *account) []byte { return a.joined.Bytes() }, want: identitydomain.ErrRevokeRaced,
+		},
+		"an accepted chain": {accepted: true, getLatest: func(*account) []byte { return nil }},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			a, _ := newTwoDevices(t)
+			if err := NewRevokeDevice(a.deps).Execute(t.Context(), a.joiner.Public().Fingerprint().String()); err != nil {
+				t.Fatal(err)
+			}
+			pending := a.revokes.removals.pending[0]
+			pending.attempts = c.attempts
+			offer := revokeOffer{device: pending.device, chain: pending.chain}
 
-	t.Run("a chain that cannot be read", func(t *testing.T) {
-		store := newRevokeStore(&changeSignal{})
-		store.revoke = &pendingRevoke{chain: state.Chain, attempts: maxRevokeAttempts}
-		if err := rev.answerLocked(t.Context(), store, false, []byte("invalid-chain")); err == nil {
-			t.Error("answerLocked accepted the chain")
-		}
-		if store.revoke == nil {
-			t.Error("the revoke is no longer pending")
-		}
-	})
-	t.Run("the last attempt", func(t *testing.T) {
-		store := newRevokeStore(&changeSignal{})
-		store.revoke = &pendingRevoke{chain: state.Chain, attempts: maxRevokeAttempts}
-		if err := rev.answerLocked(t.Context(), store, false, state.Chain.Bytes()); !errors.Is(err, identitydomain.ErrRevokeRaced) {
-			t.Errorf("answerLocked = %v, want ErrRevokeRaced", err)
-		}
-		if store.revoke != nil {
-			t.Error("the revoke is still pending")
-		}
-	})
-	t.Run("an accepted chain", func(t *testing.T) {
-		store := newRevokeStore(&changeSignal{})
-		store.revoke = &pendingRevoke{chain: state.Chain}
-		if err := rev.answerLocked(t.Context(), store, true, nil); err != nil || store.revoke != nil {
-			t.Errorf("answerLocked = %v with the pending revoke %v", err, store.revoke)
-		}
-	})
+			err := a.deps.getRevocation().answerLocked(t.Context(), a.revokes, offer, c.accepted, c.getLatest(a))
+
+			if (err != nil) == c.accepted || (c.want != nil && !errors.Is(err, c.want)) {
+				t.Errorf("answerLocked = %v, want %v", err, c.want)
+			}
+			if isPending := len(a.revokes.removals.pending) == 1; isPending != c.isPending {
+				t.Errorf("the revoke is pending = %v, want %v", isPending, c.isPending)
+			}
+		})
+	}
 }

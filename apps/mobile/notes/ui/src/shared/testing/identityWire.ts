@@ -85,6 +85,12 @@ export const LINK_REASON = { declined: 1, cancelled: 4 } as const
 /** A removal of a device that waits for the plugins that carry it. */
 export const REMOVAL_PENDING = 1
 
+/** A removal of a device that waits for Numen Sync to be turned on. */
+export const REMOVAL_HELD = 3
+
+/** A removal of a device that ended without the account server taking it. */
+export const REMOVAL_FAILED = 4
+
 /** An identity of the phone whose backup is made, unless `overrides` say otherwise. */
 export const createWireIdentity = (
   overrides: { accountFingerprint?: string; deviceFingerprint?: string; isBackedUp?: boolean } = {},

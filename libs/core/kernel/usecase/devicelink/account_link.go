@@ -35,9 +35,9 @@ func (a *AccountLink) GetChainPublish(ctx context.Context, pluginID string) (ide
 	return NewGetChainPublish(a.deps).Execute(ctx, pluginID)
 }
 
-// PutChainPublished tells the core the answer of the server to the chain it published.
-func (a *AccountLink) PutChainPublished(ctx context.Context, accepted bool, latest []byte) error {
-	return NewPutChainPublished(a.deps).Execute(ctx, accepted, latest)
+// PutChainPublished tells the core the answer of the server to the chain the plugin pluginID published.
+func (a *AccountLink) PutChainPublished(ctx context.Context, pluginID string, accepted bool, latest []byte) error {
+	return NewPutChainPublished(a.deps).Execute(ctx, pluginID, accepted, latest)
 }
 
 // AdoptChain gives the core a chain the server holds.

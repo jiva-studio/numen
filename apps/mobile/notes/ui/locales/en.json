@@ -410,6 +410,7 @@
   "settings.devices.removing": "Removing",
   "settings.devices.removed": "Removed",
   "settings.devices.removalFailed": "Not removed",
+  "settings.devices.removalHeld": "To remove this device, turn on Numen Sync here, or remove it from a device where Numen Sync is on",
   "settings.devices.remove": "Remove",
   "settings.devices.removeTitle": "Remove this device?",
   "settings.devices.removeWarning": "{name} will lose access. The files on the device stay.",

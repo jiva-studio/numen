@@ -22,7 +22,8 @@ func newIdentityDeps(install pluginInstall, vaultDeps vaultwiring.Parts, res *Re
 	deps := identity.NewDeps(install.Keys.Store, getDeviceName(res), vaultDeps.Clock, entropy).
 		WithProgress(res.Stores.Progress).WithChains(res.Stores.Chains).WithCreateLock(install.Keys.CreateLock).
 		WithUserCheck(getUserCheck())
-	return deps, devicelink.NewDeps(identity.NewStoredIdentity(deps), getDeviceName(res), vaultDeps.Clock, entropy, res.links)
+	links := devicelink.NewDeps(identity.NewStoredIdentity(deps), getDeviceName(res), vaultDeps.Clock, entropy, res.links)
+	return deps, links.WithKeys(func() pluginport.KeyStore { return install.Keys.Store })
 }
 
 func openCLIIdentity(install pluginInstall, vaultDeps vaultwiring.Parts, res *Resources) (cli.Identity, error) {
@@ -48,7 +49,7 @@ func openIdentityUseCases(install pluginInstall, vaultDeps vaultwiring.Parts, re
 			Get:           identity.NewGetIdentity(deps),
 			GenerateWords: identity.NewGenerateRecoveryWords(deps),
 			Create:        identity.NewCreateIdentity(deps),
-			Delete:        identity.NewDeleteIdentity(deps),
+			Delete:        identity.NewDeleteIdentity(deps).WithCleanup(res.links.ClearRemovals),
 			StartRestore:  identity.NewStartRestore(deps),
 		},
 		Backup: identity.NewWordsBackup(deps),
@@ -75,7 +76,8 @@ func openAccount(res *Resources) *identity.Account {
 }
 
 func openAccountLink(res *Resources, account *identity.Account, registry *plugin.Registry) *devicelink.AccountLink {
-	deps := devicelink.NewDeps(identity.NewAccountIdentity(account), getDeviceName(res), GetClock(res), vaultwiring.GetEntropy(), res.links)
+	deps := devicelink.NewDeps(identity.NewAccountIdentity(account), getDeviceName(res), GetClock(res), vaultwiring.GetEntropy(), res.links).
+		WithKeys(func() pluginport.KeyStore { return res.Stores.Keys })
 	return devicelink.NewAccountLink(deps.WithRevokeAnswerers(devicelink.NewRevokeAnswerers(registry)))
 }
 

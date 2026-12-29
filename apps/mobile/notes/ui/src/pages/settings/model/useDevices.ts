@@ -2,7 +2,7 @@
  * The devices of the identity on the Account page, each with the day it was linked, the removal of one, and the
  * deletion of the identity from this phone, after which the identity is read again. One runs at a time, and one
  * that failed is reported to `onFailure`, once for a removal that the server failed; why the devices could not be
- * listed is `problem`. The devices are read again while a removal is under way. `useJoinedDevices` adds the devices that
+ * listed is `problem`. The devices are read again while a removal is under way or held. `useJoinedDevices` adds the devices that
  * joined the identity.
  */
 import { computed, ref } from 'vue'
@@ -24,7 +24,10 @@ import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFa
 import { t } from '@/shared/lib/t'
 import { useJoinedDevices } from './useJoinedDevices'
 
-/** A device of the identity as the Account page shows it. `problem` says that it was removed, or could not be. */
+/**
+ * A device of the identity as the Account page shows it. `problem` says that it was removed, or could not be. `heldReason` says what
+ * the person does for a held removal to go on; it is not one under way.
+ */
 export interface DeviceRow {
   readonly name: string
   readonly fingerprint: string
@@ -33,6 +36,7 @@ export interface DeviceRow {
   readonly isThis: boolean
   readonly isRemovable: boolean
   readonly isRemoving: boolean
+  readonly heldReason: string
 }
 
 function getProblem(device: PhoneDevice): string {
@@ -41,6 +45,7 @@ function getProblem(device: PhoneDevice): string {
 }
 
 function createDeviceRow(device: PhoneDevice): DeviceRow {
+  const removal = device.isRevoked ? undefined : device.removal
   return {
     name: device.name,
     fingerprint: device.fingerprint,
@@ -49,8 +54,9 @@ function createDeviceRow(device: PhoneDevice): DeviceRow {
     }),
     problem: getProblem(device),
     isThis: device.isThis,
-    isRemovable: !device.isThis && !device.isRevoked && device.removal === 'none',
-    isRemoving: !device.isRevoked && device.removal !== 'none' && device.removal !== 'failed',
+    isRemovable: !device.isThis && (removal === 'none' || removal === 'failed'),
+    isRemoving: removal === 'pending' || removal === 'signedOut',
+    heldReason: removal === 'held' ? t('settings.devices.removalHeld') : '',
   }
 }
 
@@ -75,7 +81,7 @@ export function useDevices(
   const rows = computed(() => devices.value.map(createDeviceRow))
 
   const refreshRemoval = useRemovalRefresh(
-    () => rows.value.some(({ isRemoving }) => isRemoving),
+    () => rows.value.some(({ isRemoving, heldReason }) => isRemoving || heldReason !== ''),
     load,
     timer,
   )
