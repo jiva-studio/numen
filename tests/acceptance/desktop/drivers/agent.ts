@@ -9,6 +9,8 @@ const ANSWER_LIMIT_MS = 20_000
 const LIVE_ANSWER_LIMIT_MS = 120_000
 /** An agent program lists its models within this time, the start of its plugin included. */
 const LISTING_LIMIT_MS = 15_000
+/** The choice that leaves the model to the agent program. */
+const DEFAULT_MODEL = 'Default model'
 /** What the agent says in place of an answer. */
 const NON_ANSWERS = ['The agent returned no answer.', 'Choose a model.']
 
@@ -35,7 +37,10 @@ export class AgentDriver {
     await this.getSend().click()
   }
 
-  /** The list the person chooses a model from has each model under the name of its agent. */
+  /**
+   * The list the person chooses a model from has each agent, its default model and the models of the table, in this order
+   * and no other: a plugin whose program does not answer lists models of its own.
+   */
   async expectModels(offered: readonly { agent: string; model: string }[]): Promise<void> {
     const { page } = this.scenario
     const picker = page.locator('.model-selector__pill').first()
@@ -43,13 +48,12 @@ export class AgentDriver {
     await picker.click()
     const list = page.getByRole('listbox', { name: 'Model', exact: true })
     await expect(list).toBeVisible()
-    for (const { agent, model } of offered) {
-      await expect(list.locator('.searchable-list__heading', { hasText: agent })).toHaveCount(1)
-      await expect(
-        list.getByRole('option', { name: model, exact: true }),
-        `the agent "${agent}" offers no model "${model}"`,
-      ).toBeVisible({ timeout: LISTING_LIMIT_MS })
-    }
+    const wanted = [...new Set(offered.map((one) => one.agent))].flatMap((agent) => [
+      agent,
+      DEFAULT_MODEL,
+      ...offered.filter((one) => one.agent === agent).map((one) => one.model),
+    ])
+    await expect(list.locator('.searchable-list__heading, .searchable-list__text')).toHaveText(wanted, { timeout: LISTING_LIMIT_MS })
     await page.keyboard.press('Escape')
     await expect(list).toHaveCount(0)
   }

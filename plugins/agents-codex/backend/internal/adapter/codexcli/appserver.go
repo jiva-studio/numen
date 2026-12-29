@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"sync"
 	"syscall"
 
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/agentmodel"
@@ -49,8 +50,11 @@ func askCodexModels(ctx context.Context, command []string) (models []agentmodel.
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
+	// A process that left the group of Codex survives its end and can hold the output open.
+	closeOutput := sync.OnceValue(out.Close)
+	context.AfterFunc(running, func() { _ = closeOutput() })
 	defer func() {
-		closeErr := errors.Join(in.Close(), out.Close())
+		closeErr := errors.Join(in.Close(), closeOutput())
 		waitErr := WaitForExit(cmd, stop)
 		if isStopped(waitErr) {
 			waitErr = nil
