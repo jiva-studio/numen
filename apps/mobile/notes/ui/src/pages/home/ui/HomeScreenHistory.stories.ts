@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, userEvent, within } from 'storybook/test'
 import { getButton, openView } from '@/testing/home'
 import { PHONE_STORY, type PhoneKnobs } from '@/testing/home/phoneStory'
 
@@ -12,13 +12,8 @@ const meta: Meta<PhoneKnobs> = {
 export default meta
 type Story = StoryObj<PhoneKnobs>
 
-const findHistory = (canvasElement: HTMLElement) =>
-  waitFor(() => {
-    const root = canvasElement.querySelector('.plugin-pane-md-numen-tools-history')?.shadowRoot
-    const page = root?.querySelector<HTMLElement>('[data-testid="history-page"]')
-    if (!page) throw new Error('the history is not drawn')
-    return within(page)
-  })
+const findHistory = async (canvasElement: HTMLElement) =>
+  within(await within(canvasElement).findByTestId('history-page'))
 
 const openHistory = async (canvasElement: HTMLElement) => {
   await openView(canvasElement, 'Notes')

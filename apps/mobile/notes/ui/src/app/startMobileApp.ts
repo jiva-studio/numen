@@ -155,6 +155,19 @@ async function readThemes(
   }
 }
 
+/** The account of the person, as the settings of the phone read and change it. */
+function createAccount(
+  core: Awaited<ReturnType<typeof startCore>>,
+  deps: Pick<MobileServices['account'], 'settings' | 'subscription' | 'purchases'>,
+): MobileServices['account'] {
+  return {
+    ...deps,
+    cloudData: createCloudDataApi(core.plugins, core.accountService),
+    legal: core.legal,
+    subscriptionsUrl: core.subscriptionsUrl,
+  }
+}
+
 /** Starts the native core once, wires the domain APIs over its single transport and starts the shipped plugins. */
 export async function startMobileApp(): Promise<MobileServices> {
   const core = await startCore()
@@ -227,14 +240,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     themes,
     words: createRecoveryWordsApi(),
     ...settingsServices,
-    account: {
-      settings: pluginSettings.api,
-      subscription,
-      purchases,
-      cloudData: createCloudDataApi(plugins, core.accountService),
-      legal: core.legal,
-      subscriptionsUrl: core.subscriptionsUrl,
-    },
+    account: createAccount(core, { settings: pluginSettings.api, subscription, purchases }),
     device: { timer: browserTimer, keyboard: browserKeyboard, storage },
   }
 }

@@ -9,8 +9,6 @@ import { t } from '../lib/t'
 import PhoneHistoryDay from './PhoneHistoryDay.vue'
 import PhoneHistoryStatus from './PhoneHistoryStatus.vue'
 
-defineOptions({ inheritAttrs: false })
-
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ state: HistoryTimeline }>()
 
