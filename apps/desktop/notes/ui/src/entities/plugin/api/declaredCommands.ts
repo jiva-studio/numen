@@ -255,7 +255,6 @@ interface WireItem {
   readonly params: Readonly<Record<string, string>>
 }
 
-/** The value of the parameter title may be a key itself: the kind in the title of a text version is one of its plugin. */
 const readItem = ({ id, pluginId, title, detail, params }: WireItem): CommandItem => {
   const values = params['title']
     ? { ...params, title: getPluginText(pluginId, params['title'], {}) }

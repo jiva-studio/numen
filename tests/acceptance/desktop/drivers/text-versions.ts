@@ -7,7 +7,6 @@ const TEXT_LAYER = 'text.pageText'
 
 export interface TextVersion {
   id: string
-  /** The key of the title of the kind; the kind itself where no plugin declares it. */
   titleKey: string
 }
 
