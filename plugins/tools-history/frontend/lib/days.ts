@@ -36,7 +36,6 @@ function addChange(files: readonly FileChange[], change: HistoryChange): readonl
   return files.map((file, index) => (index === at ? { ...file, first: change } : file))
 }
 
-/** The row the change goes to, or -1 for a new one. An edit on its own joins only the change listed right before it. */
 function findItem(
   items: readonly DayItem[],
   change: HistoryChange,
