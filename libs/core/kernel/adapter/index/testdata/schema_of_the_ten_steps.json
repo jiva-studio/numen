@@ -131,6 +131,11 @@
   },
   {
     "kind": "index",
+    "name": "vector_file_entry_by_hash",
+    "body": "CREATE INDEX vector_file_entry_by_hash ON vector_file_entry (vault_id, hash)"
+  },
+  {
+    "kind": "index",
     "name": "vectors_by_hash",
     "body": "CREATE UNIQUE INDEX vectors_by_hash ON vectors (hash, recipe)"
   },
@@ -368,6 +373,16 @@
     "kind": "table",
     "name": "vaults",
     "body": "CREATE TABLE vaults (\n    id         INTEGER PRIMARY KEY,\n    identifier TEXT NOT NULL UNIQUE\n)"
+  },
+  {
+    "kind": "table",
+    "name": "vector_file",
+    "body": "CREATE TABLE vector_file (\n    vault_id   TEXT    NOT NULL,\n    name       TEXT    NOT NULL,\n    recipe     TEXT    NOT NULL,\n    size       INTEGER NOT NULL,\n    modified   INTEGER NOT NULL,\n    is_own     INTEGER NOT NULL,\n    is_current INTEGER NOT NULL,\n    PRIMARY KEY (vault_id, name)\n)"
+  },
+  {
+    "kind": "table",
+    "name": "vector_file_entry",
+    "body": "CREATE TABLE vector_file_entry (\n    vault_id TEXT NOT NULL,\n    name     TEXT NOT NULL,\n    hash     BLOB NOT NULL,\n    PRIMARY KEY (vault_id, name, hash)\n) WITHOUT ROWID"
   },
   {
     "kind": "table",

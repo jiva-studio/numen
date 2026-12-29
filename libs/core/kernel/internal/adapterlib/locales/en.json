@@ -265,5 +265,7 @@
   "group.history": "History",
   "data.history": "History of changes",
   "data.history.description": "Earlier versions of your notes",
+  "data.embeddings": "Embeddings",
+  "data.embeddings.description": "Data for search by meaning",
   "group.speech": "Speech"
 }

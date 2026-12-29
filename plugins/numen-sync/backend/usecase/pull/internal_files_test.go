@@ -2,6 +2,7 @@ package pull
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -33,7 +34,9 @@ func addFile(w *pulltest.World, filePath, content string, modified time.Time) {
 
 func pullPage(t *testing.T, w *pulltest.World, revisions ...*note.StoredRevision) {
 	t.Helper()
-	w.Revisions.Pages = []note.RevisionPage{{Changes: revisions, NextSeq: revisions[len(revisions)-1].Seq}}
+	page := note.RevisionPage{Changes: revisions, NextSeq: revisions[len(revisions)-1].Seq}
+	// A pull from the start reads the page for the declared files and again for the notes.
+	w.Revisions.Pages = []note.RevisionPage{page, page}
 	if _, err := execute(t, w); err != nil {
 		t.Fatalf("Execute() err = %v", err)
 	}
@@ -177,13 +180,14 @@ func TestExecute_DownloadsTheFilesOfAnEntryThatIsBackAndRemovesTheOnesRemovedMea
 		{FileID: pulltest.MakeFileID(2), Path: stale, BaseHash: note.Hash([]byte("stale")), Version: 1},
 	}
 	stored, _ := w.MakeRevision(t, 9, pulltest.MakeFileID(1), 1, declaredPath, []byte("atlas"))
-	w.Revisions.Pages = []note.RevisionPage{{Changes: []*note.StoredRevision{stored}, NextSeq: 9, HeadSeq: 9}}
+	page := note.RevisionPage{Changes: []*note.StoredRevision{stored}, NextSeq: 9, HeadSeq: 9}
+	w.Revisions.Pages = []note.RevisionPage{page, page}
 
 	if _, err := execute(t, w); err != nil {
 		t.Fatalf("Execute() err = %v", err)
 	}
 
-	if len(w.Revisions.Since) != 1 || w.Revisions.Since[0] != 0 {
+	if !slices.Equal(w.Revisions.Since, []uint64{0, 0}) {
 		t.Errorf("Execute() read from %v, want the whole vault", w.Revisions.Since)
 	}
 	if got := string(w.Files.Created[declaredPath]); got != "atlas" {
@@ -360,5 +364,25 @@ func TestExecute_DownloadsAFileDeletedWhileItsEntryWasOff(t *testing.T) {
 				t.Errorf("Execute() wrote %q and removed %+v, want the file downloaded", got, w.Transfers.Removals)
 			}
 		})
+	}
+}
+
+func TestExecute_WritesTheDeclaredFilesOfTheWholeVaultBeforeItsNotes(t *testing.T) {
+	w := newDeclaredWorld(t)
+	noteRevision, _ := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "atlas.md", []byte("note"))
+	declared, _ := w.MakeRevision(t, 2, pulltest.MakeFileID(2), 1, declaredPath, []byte("atlas"))
+	first := note.RevisionPage{Changes: []*note.StoredRevision{noteRevision}, NextSeq: 1, HasMore: true, HeadSeq: 2}
+	last := note.RevisionPage{Changes: []*note.StoredRevision{declared}, NextSeq: 2, HeadSeq: 2}
+	w.Revisions.Pages = []note.RevisionPage{first, last}
+	lost := errors.New("the connection is lost")
+	w.Revisions.Errs = map[int]error{2: lost}
+
+	_, err := execute(t, w)
+
+	if !errors.Is(err, lost) {
+		t.Fatalf("Execute() err = %v, want %v", err, lost)
+	}
+	if got := string(w.Files.Created[declaredPath]); got != "atlas" {
+		t.Errorf("Execute() wrote %q before the first note, want the declared file", got)
 	}
 }

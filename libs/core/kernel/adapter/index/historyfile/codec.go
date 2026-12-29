@@ -11,12 +11,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"time"
 
-	// The driver registers itself under the name a connection opens it by.
-	_ "modernc.org/sqlite"
-
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlmemory"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/history"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -30,11 +27,6 @@ const (
 	contentsTable = "CREATE TABLE contents (hash TEXT PRIMARY KEY, data BLOB NOT NULL)"
 )
 
-type serializer interface {
-	Serialize() ([]byte, error)
-	Deserialize([]byte) error
-}
-
 // Codec reads and writes the files of the history.
 type Codec struct{}
 
@@ -43,7 +35,7 @@ type Codec struct{}
 // history.ErrDamagedFile.
 func (Codec) DecodeFile(ctx context.Context, data []byte, maxContentSize int64) (history.File, error) {
 	var file history.File
-	err := openInMemory(ctx, data, func(conn *sql.Conn) error {
+	err := sqlmemory.Open(ctx, data, func(conn *sql.Conn) error {
 		if _, err := conn.ExecContext(ctx, "PRAGMA query_only = ON"); err != nil {
 			return err
 		}
@@ -70,7 +62,7 @@ func (Codec) DecodeFile(ctx context.Context, data []byte, maxContentSize int64) 
 // a content the file holds already is left as it is.
 func (Codec) AppendToFile(ctx context.Context, data []byte, add history.File) ([]byte, error) {
 	var out []byte
-	err := openInMemory(ctx, data, func(conn *sql.Conn) (err error) {
+	err := sqlmemory.Open(ctx, data, func(conn *sql.Conn) (err error) {
 		if len(data) == 0 {
 			version := fmt.Sprintf("PRAGMA user_version = %d", history.FileVersion)
 			for _, statement := range []string{entriesTable, contentsTable, version} {
@@ -84,7 +76,7 @@ func (Codec) AppendToFile(ctx context.Context, data []byte, add history.File) ([
 		if err := insert(ctx, conn, add); err != nil {
 			return err
 		}
-		out, err = serialize(conn)
+		out, err = sqlmemory.Serialize(conn)
 		return err
 	})
 	if err != nil {
@@ -93,78 +85,18 @@ func (Codec) AppendToFile(ctx context.Context, data []byte, add history.File) ([
 	return out, nil
 }
 
-func serialize(conn *sql.Conn) (out []byte, err error) {
-	err = conn.Raw(func(raw any) (err error) {
-		db, ok := raw.(serializer)
-		if !ok {
-			return errors.New("the driver does not serialize a database")
-		}
-		out, err = db.Serialize()
-		return err
-	})
-	return out, err
-}
-
-func openInMemory(ctx context.Context, data []byte, run func(*sql.Conn) error) (err error) {
-	db, err := sql.Open("sqlite", ":memory:")
+func checkSchema(ctx context.Context, conn *sql.Conn) error {
+	version, err := sqlmemory.ReadVersion(ctx, conn)
 	if err != nil {
-		return err
-	}
-	defer func() { err = sqlwrite.JoinClose(err, db.Close()) }()
-	conn, err := db.Conn(ctx)
-	if err != nil {
-		return err
-	}
-	defer func() { err = sqlwrite.JoinClose(err, conn.Close()) }()
-	if _, err := conn.ExecContext(ctx, "PRAGMA trusted_schema = OFF"); err != nil {
-		return err
-	}
-	if len(data) > 0 {
-		if err := conn.Raw(func(raw any) error {
-			db, ok := raw.(serializer)
-			if !ok {
-				return errors.New("the driver does not deserialize a database")
-			}
-			return db.Deserialize(data)
-		}); err != nil {
-			return err
-		}
-	}
-	return run(conn)
-}
-
-func checkSchema(ctx context.Context, conn *sql.Conn) (err error) {
-	var version int
-	if err := conn.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
 	if version > history.FileVersion {
 		return history.ErrNewerFile
 	}
-	rows, err := conn.QueryContext(ctx, "SELECT type, sql FROM sqlite_schema WHERE sql IS NOT NULL")
-	if err != nil {
-		return err
-	}
-	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
-	var found []string
-	for rows.Next() {
-		var kind, statement string
-		if err := rows.Scan(&kind, &statement); err != nil {
-			return err
-		}
-		if kind != "table" {
-			return fmt.Errorf("the file holds a %s", kind)
-		}
-		found = append(found, statement)
-	}
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	slices.Sort(found)
-	if version != history.FileVersion || !slices.Equal(found, []string{contentsTable, entriesTable}) {
+	if version != history.FileVersion {
 		return errors.New("the tables are not those of the format")
 	}
-	return nil
+	return sqlmemory.CheckTables(ctx, conn, entriesTable, contentsTable)
 }
 
 func readEntries(ctx context.Context, conn *sql.Conn) (entries []history.SharedEntry, err error) {

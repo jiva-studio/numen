@@ -265,5 +265,7 @@
   "group.history": "История",
   "data.history": "История изменений",
   "data.history.description": "Прежние версии заметок",
+  "data.embeddings": "Эмбеддинги",
+  "data.embeddings.description": "Данные для поиска по смыслу",
   "group.speech": "Речь"
 }

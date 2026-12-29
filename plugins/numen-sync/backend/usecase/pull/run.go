@@ -111,7 +111,35 @@ func (r *run) reconcile(ctx context.Context) error {
 	return err
 }
 
+func (r *run) applyDeclaredFirst(ctx context.Context) error {
+	if !r.parts.Applier.HasDeclared() {
+		return nil
+	}
+	for pages, since := 1, uint64(0); ; pages++ {
+		current, err := r.parts.Pages.Fetch(ctx, since)
+		if err != nil || !r.progress.IsSame() {
+			return err
+		}
+		if err := r.parts.Applier.ApplyDeclared(ctx, current.Changes); err != nil {
+			return errors.Join(err, r.saveRecords(ctx))
+		}
+		if err := r.saveRecords(ctx); err != nil {
+			return err
+		}
+		if !current.HasMore {
+			return nil
+		}
+		if err := r.parts.Pages.CheckNext(pages, since, current); err != nil {
+			return err
+		}
+		since = current.NextSeq
+	}
+}
+
 func (r *run) reconcileListing(ctx context.Context) (bool, error) {
+	if err := r.applyDeclaredFirst(ctx); err != nil || !r.progress.IsSame() {
+		return false, err
+	}
 	present, isComplete, err := r.readListing(ctx)
 	if err != nil || !isComplete {
 		return false, err

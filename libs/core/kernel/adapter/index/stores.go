@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/operationresult"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/searchpolicy"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/vectorlog"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/version"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/revisions"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -117,6 +118,11 @@ func (s VaultStore) History() *historylog.Repository {
 // HistoryFiles is what the history holds of its files.
 func (s VaultStore) HistoryFiles() *historylog.FileRepository {
 	return historylog.NewFileRepository(s.read, s.write, s.historyChanges)
+}
+
+// VectorFiles is what the index holds of the files of vectors.
+func (s VaultStore) VectorFiles() *vectorlog.Repository {
+	return vectorlog.NewRepository(s.read, s.write)
 }
 
 // OpenTabs is the tabs the window has open on every vault. A rebuild of the index leaves them as they are.

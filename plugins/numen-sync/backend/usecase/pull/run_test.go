@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/pulltest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/apply"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/declared"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/page"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/pull/report"
@@ -35,7 +36,7 @@ func (b worldRuns) Build(state RunState) RunParts {
 		Vault: state.Input.VaultID, Remote: state.Remote, Link: state.Link, Progress: state.Progress,
 	})
 	b.w.Declared = state.Declared
-	return RunParts{Pages: pages, Applier: b.w.NewApplier(), Removals: b.w.NewRemovals(), Report: b.w.Report}
+	return RunParts{Pages: pages, Applier: apply.NewDeclaredFirst(b.w.NewApplier(), apply.DeclaredParts{Verifier: b.w.Verifier, Records: b.w.Records, Declared: state.Declared}), Removals: b.w.NewRemovals(), Report: b.w.Report}
 }
 
 // keptUploads keeps every upload.

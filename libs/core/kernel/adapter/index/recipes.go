@@ -17,6 +17,10 @@ func (d *VectorIndex) DeleteVectorsOfOtherRecipes(ctx context.Context, recipe st
 	if recipe == "" {
 		return 0, nil
 	}
+	// The files of vectors are read again, so the recipes they hold return.
+	if _, err := sqlwrite.Exec(ctx, d.write, `UPDATE vector_file SET size = -1 WHERE recipe <> ?`, recipe); err != nil {
+		return 0, fmt.Errorf("forget the vectors of every other recipe: %w", err)
+	}
 	res, err := sqlwrite.Exec(ctx, d.write, `DELETE FROM vectors WHERE recipe <> ?`, recipe)
 	if err != nil {
 		return 0, fmt.Errorf("forget the vectors of every other recipe: %w", err)

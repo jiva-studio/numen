@@ -5,6 +5,12 @@
       "files": "history/*.db",
       "title": "data.history",
       "description": "data.history.description"
+    },
+    {
+      "id": "embeddings",
+      "files": "embeddings/*.db",
+      "title": "data.embeddings",
+      "description": "data.embeddings.description"
     }
   ],
   "settingGroups": [

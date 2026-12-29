@@ -40,8 +40,11 @@ type Pages interface {
 	CheckNext(pages int, since uint64, page note.RevisionPage) error
 }
 
-// Applier applies one page of revisions to the vault.
+// Applier applies one page of revisions to the vault. ApplyDeclared applies only the declared files of a page, ahead of
+// ApplyPage, for a vault that HasDeclared.
 type Applier interface {
+	HasDeclared() bool
+	ApplyDeclared(ctx context.Context, page []*note.StoredRevision) error
 	ApplyPage(ctx context.Context, page []*note.StoredRevision) error
 }
 
@@ -156,7 +159,7 @@ func (u *PullChanges) Execute(ctx context.Context, in ports.PullInput) (restore.
 	if err = u.deps.Downloads.Sweep(ctx, in.VaultID); err != nil {
 		return state.Progress.GetResult(), err
 	}
-	read := r.execute
+	read := u.readChanges(r)
 	if isListingNeeded {
 		read = u.listAgain(r, in.VaultID)
 	}
@@ -164,6 +167,19 @@ func (u *PullChanges) Execute(ctx context.Context, in ports.PullInput) (restore.
 		err = errors.Join(r.parts.Report.ReportRollbacks(ctx), r.parts.Report.ReportJumps(ctx))
 	}
 	return state.Progress.GetResult(), err
+}
+
+// readChanges reads the changes after the position of the vault. A first pull takes the declared files of the whole
+// vault before its first note.
+func (u *PullChanges) readChanges(r *run) func(context.Context) error {
+	return func(ctx context.Context) error {
+		if r.link.ServerSeq == 0 {
+			if err := r.applyDeclaredFirst(ctx); err != nil || !r.progress.IsSame() {
+				return err
+			}
+		}
+		return r.execute(ctx)
+	}
 }
 
 func (u *PullChanges) listAgain(r *run, id domain.VaultID) func(context.Context) error {

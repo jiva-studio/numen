@@ -11,7 +11,7 @@ import (
 	windowconnection "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	windowhealth "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/health"
-	windowhistory "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/history"
+	windowkeptfiles "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/keptfiles"
 	windowlicense "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/license"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/connectionwiring"
@@ -62,10 +62,7 @@ func (c Config) openWindow(
 	searchDeps, vaultDeps = recordHistory(searchDeps, vaultDeps, db, historyLimits)
 	trims := newHistoryTrims(c, res, vaultDeps, db, historyLimits)
 	startup.Closers = append(startup.Closers, trims.Stop)
-	keep := vaultwiring.NewKeepHistoryFiles(vaultDeps, db, startup.Ports.Vaults, historyLimits, getDataWake(exec))
-	files := windowhistory.NewFiles(keep, getErrorHandler(c.IndexPath, res))
-	startup.Closers, startup.Leaving = append(startup.Closers, files.Stop), append(startup.Leaving, files.Leave)
-	startup.WakeCoreData = keep.Wake
+	data := openWindowData(c, exec, res, &startup, vaultDeps, historyLimits)
 	licenses, closeLicenses := openLicenseUseCases(install, settingsDeps, vaultDeps)
 	if closeLicenses != nil {
 		startup.Closers = append(startup.Closers, closeLicenses)
@@ -87,7 +84,7 @@ func (c Config) openWindow(
 	query := newFindSearchResults(openQueryPorts(install, exec, settingsDeps, vaultDeps), settingsDeps, search, db, launch.Source, reports)
 	runs := searchwiring.NewSearchRuns(plugins.Tasks, launch.Generations, query, getPluginNames(exec.Runtime.Resolver), exec.Runtime.Manifests, vaultDeps.Clock)
 	windowwiring.MountSearch(opened, session, search, install.Endpoints.lender, vaultDeps.Clock, runs)
-	windowwiring.MountVectorRecipes(opened, db)
+	windowwiring.MountVectorRecipes(opened, db, data.deletion)
 	mountServices(opened, install, exec, settingsDeps, vaultDeps, startup)
 	licenseHandler := windowlicense.NewService(licenses)
 	opened.Installation.Mount(editor.NewRoute(windowlicense.NewRoute(licenseHandler, opened.Page.Gate.CountQuestions())))
@@ -96,7 +93,8 @@ func (c Config) openWindow(
 	mountLogs(opened, getLogEntries(res), install, settingsDeps, vaultDeps)
 	opened.Start(ctx, startup.Vault, launch.Server, launch.Start, startup.Out)
 	trims.Start(ctx)
-	files.Start(ctx)
+	*data.built = windowkeptfiles.Window{Source: launch.Source.SearchSource, WriteWake: opened.Plugins.WriteWake}
+	data.files.Start(ctx)
 	installation, err := connectWindow(ctx, install, exec, vaultDeps, opened, startup)
 	indexsweep.RemoveAbsentSources(ctx, createSourceRemoval(install.Endpoints.lender), exec.Runtime.Listing, install.SafeMode, settingsDeps.HandleError)
 	return installation, err
