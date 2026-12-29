@@ -12,6 +12,8 @@ import { formatDay, getDateLocale, getNow } from '@numen/ui'
 import {
   createDevicesState,
   readSeenAt,
+  takeFailedRemovals,
+  useRemovalRefresh,
   type DevicesState,
   type IdentityApi,
   type PhoneDevice,
@@ -20,9 +22,7 @@ import type { DevicePreferences } from '@/shared/api/devicePreferences'
 import { logFailure } from '@/shared/api/errors'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
-import { takeFailedRemovals } from '../lib/removals'
 import { useJoinedDevices } from './useJoinedDevices'
-import { useRemovalRefresh } from './useRemovalRefresh'
 
 /** A device of the identity as the Account page shows it. `problem` says that it was removed, or could not be. */
 export interface DeviceRow {

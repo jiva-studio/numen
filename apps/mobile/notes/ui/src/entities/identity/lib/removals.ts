@@ -1,4 +1,4 @@
-import type { PhoneDevice } from '@/entities/identity'
+import type { PhoneDevice } from './devices'
 
 /** Lists the removals that failed and are not in `reported`, which keeps the failed ones only. */
 export function takeFailedRemovals(
