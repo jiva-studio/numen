@@ -18,7 +18,7 @@ type DeclaredFirst struct {
 	verifier Verifier
 	records  *transfer.Table
 	declared transfer.MaskSet
-	applied map[uint64]bool
+	applied  map[uint64]bool
 }
 
 // DeclaredParts are what tells the declared files of a page, and the masks the vault syncs.
