@@ -73,12 +73,11 @@ func (a *Archive) readCatalog(ctx context.Context) (conversation.Catalog, error)
 	return catalog, nil
 }
 
-// checkWaits returns the expired chats whose wait is over, and keeps the waits of the expired chats only.
 func checkWaits(ctx context.Context, a *Archive, catalog *conversation.Catalog, expired []string) ([]string, error) {
 	// The monotonic clock stops while the device sleeps, and Round removes it.
 	now := a.clock.Now().UTC().Round(0)
 	a.expiryRun = a.expiryRun.AddCheck(now)
-	waits := make(map[string]retention.Wait, len(expired))
+	waits := make(map[string]conversation.Wait, len(expired))
 	var due []string
 	for _, id := range expired {
 		waits[id] = catalog.Waits[id].AddCheck(now)

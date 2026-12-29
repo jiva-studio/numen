@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
-	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
 )
 
 type storedSummary struct {
@@ -123,9 +122,9 @@ func (catalog storedCatalog) decode() conversation.Catalog {
 		}
 		chats[id] = conversation.Chat{Summary: conversation.Summary(chat.Summary), Turns: refs}
 	}
-	waits := make(map[string]retention.Wait, len(catalog.Waits))
+	waits := make(map[string]conversation.Wait, len(catalog.Waits))
 	for id, wait := range catalog.Waits {
-		waits[id] = retention.Wait(wait)
+		waits[id] = conversation.Wait(wait)
 	}
 	return conversation.Catalog{Revision: catalog.Revision, Chats: chats, Deleted: catalog.Deleted, Waits: waits}
 }

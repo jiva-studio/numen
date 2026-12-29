@@ -57,7 +57,6 @@ func setPeriod(t *testing.T, a *archive.Archive, unit string, count int) {
 	}
 }
 
-// passMinutes checks the expiry at the start of each of three minutes, as a short run of the plugin does.
 func passMinutes(t *testing.T, a *archive.Archive, clock *clocktest.Fake) {
 	t.Helper()
 	for range 3 {
@@ -68,7 +67,6 @@ func passMinutes(t *testing.T, a *archive.Archive, clock *clocktest.Fake) {
 	}
 }
 
-// passWait finds the expired chats and deletes them after their day.
 func passWait(t *testing.T, a *archive.Archive, clock *clocktest.Fake) {
 	t.Helper()
 	passMinutes(t, a, clock)

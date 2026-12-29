@@ -5,8 +5,6 @@ import (
 	"errors"
 	"strings"
 	"time"
-
-	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
 )
 
 var (
@@ -50,7 +48,7 @@ type Catalog struct {
 	Revision uint64
 	Chats    map[string]Chat
 	Deleted  map[string]bool
-	Waits    map[string]retention.Wait
+	Waits    map[string]Wait
 }
 
 // Turn is the durable record of a question and the answer reserved for it.
