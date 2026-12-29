@@ -28,8 +28,7 @@ function ShowPlex() {
     : frame < actions.followJump ? 'Parent · See the bigger idea.'
     : frame < actions.back ? 'Jump · Follow a related idea across branches.'
     : frame < actions.drag ? 'Back to your starting point.'
-    : frame < actions.stay ? 'Drag down to create a child note.'
-    : frame < actions.open ? 'Stay on the original note.'
+    : frame < actions.open ? 'Drag down to create a child note.'
     : frame < actions.up ? 'Click the new note to open it.'
     : frame < actions.connection ? 'Drag up to link it to a broader idea.'
     : frame < actions.agent ? 'Say what the connection means.'
@@ -62,7 +61,6 @@ const lines = [
   { at: actions.followJump, file: 'home/plex-general', from: 614, to: 864, rate: 1.07 },
   { at: actions.back, file: 'home/plex-general', from: 874, to: 1047, rate: 1.07 },
   { at: actions.drag, file: 'home/plex-create', from: 0, to: 147 },
-  { at: actions.stay, file: 'home/plex-create', from: 166, to: 286 },
   { at: actions.open, file: 'home/plex-create', from: 315, to: 425 },
   { at: actions.up, file: 'home/plex-create', from: 439, to: 650, rate: 0.89 },
   { at: actions.connection - 15, file: 'home/voice', from: 805, to: 1035, rate: 0.89 },
