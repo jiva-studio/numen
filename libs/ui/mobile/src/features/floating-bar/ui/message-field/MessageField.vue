@@ -303,6 +303,7 @@ function isOnGrip({ target }: PointerEvent): boolean {
 }
 
 .message-field-waves-leave-active {
+  pointer-events: none;
   transition: opacity 400ms ease;
 }
 
