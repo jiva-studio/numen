@@ -29,6 +29,7 @@ type HistoryFiles interface {
 	Remove(ctx context.Context, v domain.Vault, name string) error
 }
 
+// HistoryEntries are dropped whole for a vault, the entries in no file of the history included.
 type HistoryEntries interface {
 	// ListVaultHashes returns every content hash an entry of the vault references.
 	ListVaultHashes(ctx context.Context, vaultID domain.VaultID) ([]string, error)
