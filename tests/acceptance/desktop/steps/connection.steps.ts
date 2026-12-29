@@ -25,6 +25,10 @@ Given('the program {string} is installed on this computer', ({ person }, name: s
   person.connections.installProgram(name)
 })
 
+Given('the program {string} does not answer', ({ person }, name: string) => {
+  person.connections.silenceProgram(name)
+})
+
 Given('the person has the following connections:', async ({ person }, connections: DataTable) => {
   await person.connections.giveAll(readConnectionEntries(connections.raw()))
 })

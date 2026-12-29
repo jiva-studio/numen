@@ -198,6 +198,10 @@ export class ConnectionsDriver {
     this.scenario.installProgram(name)
   }
 
+  silenceProgram(name: string): void {
+    this.scenario.getServer().silenceProgram(name)
+  }
+
   /** The connection is listed and is no button: a click opens no dialog. */
   async expectNotOpenable(name: string): Promise<void> {
     const panel = await this.settings.showConnections()

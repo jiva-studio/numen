@@ -30,3 +30,23 @@ Feature: Agents of the chat
       | agent       | model |
       | Claude Code | Opus  |
       | Claude Code | Haiku |
+
+  Scenario: The models of an agent are offered at once after the application is updated
+    Given the empty vault "Test"
+    And the program "Claude Code" is installed on this computer
+    And the application "editor" starts
+    And the person enables the plugin "Claude Code Agent"
+    And the person sets the setting "Agents" of the plugin "Agent Chat" to the following rows:
+      | connection  |
+      | Claude Code |
+    And the person runs the command "Open agent chat"
+    And the agent offers the following models:
+      | agent       | model |
+      | Claude Code | Opus  |
+      | Claude Code | Haiku |
+    And the program "Claude Code" does not answer
+    When the application "editor" is updated
+    Then the agent offers the following models:
+      | agent       | model |
+      | Claude Code | Opus  |
+      | Claude Code | Haiku |

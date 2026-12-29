@@ -46,6 +46,11 @@ function createClaudeScript(models: readonly string[]): string {
   return `#!/bin/sh\nread -r request\nsleep ${LISTING_SECONDS}\nprintf '%s\\n' '${answer}'\n`
 }
 
+/** A program that is asked and gives no answer within a scenario. */
+const SILENT_SCRIPT = '#!/bin/sh\nexec sleep 120\n'
+/** The version and configuration of the plugins of the application before an update. */
+const EARLIER_VERSION = 'earlier'
+
 /** The connection of the Numen agent the chat answers through; its row names the stand-in model of the stand-in connection. */
 const STAND_IN_AGENT_CONNECTION = 'c57a4d101'
 /**
@@ -128,6 +133,7 @@ export class Server {
   private baseURL = ''
   private publicKeyHash = ''
   private readonly programVariables: Record<string, string> = {}
+  private isUpdatePlanned = false
 
   private constructor(
     private readonly options: ServerOptions,
@@ -238,6 +244,13 @@ export class Server {
     this.programVariables[program.variable] = target
   }
 
+  /** The installed stand-in of the program runs and gives no answer from now on. */
+  silenceProgram(name: string): void {
+    const target = this.programVariables[INSTALLED_PROGRAMS[name]?.variable ?? '']
+    if (target === undefined) throw new Error(`the program "${name}" has no stand-in: begin with the program "${name}" is installed on this computer`)
+    fs.writeFileSync(target, SILENT_SCRIPT, { mode: 0o755 })
+  }
+
   /** Puts the settings of the environment in force in the stand-ins of this server. */
   async setEnvironment(settings: readonly EnvironmentSetting[]): Promise<void> {
     await applyEnvironment(settings, getTargets(this.state, this.getStandIns().updateUrl))
@@ -255,7 +268,30 @@ export class Server {
   /** Ends the binary and starts it again over the same state, which opens the vault it had open. */
   async restart(): Promise<void> {
     await this.end()
+    if (this.isUpdatePlanned) this.writeEarlierVersion()
+    this.isUpdatePlanned = false
     await this.launch(this.getStartFlags(false))
+  }
+
+  /** The next restart is the first start after an update: what the application kept is of an earlier version of it. */
+  planUpdate(): void {
+    this.isUpdatePlanned = true
+  }
+
+  private writeEarlierVersion(): void {
+    const storage = path.join(this.state, 'cache', 'numen', 'plugin-storage')
+    for (const folder of ['connections', 'models']) {
+      for (const name of fs.readdirSync(path.join(storage, folder))) {
+        const file = path.join(storage, folder, name)
+        const kept: unknown = JSON.parse(fs.readFileSync(file, 'utf8'), (key, value: unknown) =>
+          key === 'pluginVersion' || key === 'configRevision' ? EARLIER_VERSION : value,
+        )
+        fs.writeFileSync(file, JSON.stringify(kept))
+      }
+    }
+    for (const plugin of fs.readdirSync(path.join(storage, 'plugins'))) {
+      fs.writeFileSync(path.join(storage, 'plugins', plugin, '.plugin-version'), EARLIER_VERSION)
+    }
   }
 
   /** Ends the binary and removes everything it kept. */

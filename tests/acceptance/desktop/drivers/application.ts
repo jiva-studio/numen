@@ -59,6 +59,12 @@ export class ApplicationDriver {
     await this.startApplication(name)
   }
 
+  /** Ends the application and starts a newer version of it over the same vault and settings. */
+  async updateApplication(application: string): Promise<void> {
+    this.scenario.getServer().planUpdate()
+    await this.restartApplication(application)
+  }
+
   private async waitForTabsSaved(): Promise<void> {
     const { page } = this.scenario
     await expect

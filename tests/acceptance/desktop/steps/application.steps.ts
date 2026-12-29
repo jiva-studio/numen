@@ -10,6 +10,10 @@ When('the application {string} restarts', async ({ person }, name: string) => {
   await person.application.restartApplication(name)
 })
 
+When('the application {string} is updated', async ({ person }, name: string) => {
+  await person.application.updateApplication(name)
+})
+
 Given('the environment is set to the following:', async ({ person }, settings: DataTable) => {
   await person.setEnvironment(settings.raw())
 })
