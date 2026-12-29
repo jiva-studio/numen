@@ -15,7 +15,7 @@
       "onnx/model_quantized.onnx": "e5-small-graph",
       "tokenizer.json": "e5-small-tokenizer"
     },
-    "floorHint": 0.81,
+    "floorHint": 0.75,
     "tokenizer": "unigram"
   },
   {

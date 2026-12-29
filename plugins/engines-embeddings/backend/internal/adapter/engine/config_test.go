@@ -202,7 +202,7 @@ func getShippedProfiles() []model.Profile {
 	return []model.Profile{
 		{
 			ID: model.DefaultModel, Title: "E5 small", Tier: "default, CPU", SizeMB: 118, Dimensions: 384, MaxTokens: 512, Pooling: model.PoolMean,
-			QueryPrefix: "query: ", DocumentPrefix: "passage: ", OnnxFile: "onnx/model_quantized.onnx", FloorHint: 0.81, Tokenizer: model.TokenizerUnigram,
+			QueryPrefix: "query: ", DocumentPrefix: "passage: ", OnnxFile: "onnx/model_quantized.onnx", FloorHint: 0.75, Tokenizer: model.TokenizerUnigram,
 			Dependencies: map[string]string{"onnx/model_quantized.onnx": "e5-small-graph", model.TokenizerFile: "e5-small-tokenizer"},
 		},
 		{
