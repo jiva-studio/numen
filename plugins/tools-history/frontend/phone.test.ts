@@ -140,7 +140,7 @@ describe('the History plugin on the phone', () => {
     )
 
     const [single, inRun] = wrapper.findAll('[data-testid="history-row"]')
-    expect(single?.text()).toContain('12:00')
+    expect(single?.text()).toContain(' · 12:00')
     expect(inRun?.text()).not.toContain('12:00')
     expect(wrapper.get('[data-testid="history-run"]').text()).toContain('12:00')
   })

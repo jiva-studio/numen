@@ -90,7 +90,6 @@ function onCreate(): void {
         v-for="vault in vaults.cloud.value"
         :key="vault.remoteId"
         :title="vault.name"
-        :detail="t('vaults.notOnPhone')"
         data-testid="remote-vault"
         :data-vault-name="vault.name"
         @open="cloudAsked = vault"

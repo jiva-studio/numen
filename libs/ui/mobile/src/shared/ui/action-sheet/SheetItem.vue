@@ -2,7 +2,8 @@
 /**
  * One item of an action sheet: an action, a full-width button in the accent or alarm colour, or an option row with its
  * quieter line under its words where it has one. An option with a lead (an avatar) names a thing, so its words are
- * stronger; the current option carries a check, one not on the device yet a download mark.
+ * stronger. The current option has a ground, and a check too when it has no lead; one not on the device yet carries a
+ * download mark.
  */
 import { Check, CloudDownload } from '@lucide/vue'
 import type { SheetAction, SheetLead } from './ActionSheet.types'
@@ -13,11 +14,10 @@ withDefaults(
     item: SheetAction
     isOption: boolean
     isCurrent: boolean
-    currentLabel?: string
     awayLabel?: string
     lead?: SheetLead | undefined
   }>(),
-  { currentLabel: '', awayLabel: '', lead: undefined },
+  { awayLabel: '', lead: undefined },
 )
 
 /* --------------------------------- Events --------------------------------- */
@@ -30,8 +30,16 @@ const emit = defineEmits<{ act: [] }>()
     class="numen"
     :class="
       isOption
-        ? { 'sheet-option': true, 'sheet-option--current': isCurrent, 'sheet-option--named': !!lead }
-        : { 'sheet-button-numen': true, 'sheet-action': true, 'sheet-action--alarm': item.tone === 'alarm' }
+        ? {
+            'sheet-option': true,
+            'sheet-option--current': isCurrent,
+            'sheet-option--named': !!lead,
+          }
+        : {
+            'sheet-button-numen': true,
+            'sheet-action': true,
+            'sheet-action--alarm': item.tone === 'alarm',
+          }
     "
     :aria-current="isCurrent ? 'true' : undefined"
     @click="emit('act')"
@@ -41,15 +49,14 @@ const emit = defineEmits<{ act: [] }>()
       <span class="sheet-option__text">{{ item.text }}</span>
       <span v-if="isOption && item.detail" class="sheet-option__detail">{{ item.detail }}</span>
     </span>
-    <Check
-      v-if="isCurrent"
-      class="sheet-option__check"
+    <Check v-if="isCurrent && !lead" class="sheet-option__check" :size="20" aria-hidden="true" />
+    <CloudDownload
+      v-else-if="item.isAway"
+      class="sheet-option__away"
       :size="20"
-      :role="currentLabel ? 'img' : undefined"
-      :aria-label="currentLabel || undefined"
-      :aria-hidden="currentLabel ? undefined : 'true'"
+      role="img"
+      :aria-label="awayLabel"
     />
-    <CloudDownload v-else-if="item.isAway" class="sheet-option__away" :size="20" role="img" :aria-label="awayLabel" />
   </button>
 </template>
 

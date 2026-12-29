@@ -96,7 +96,6 @@
   "vaults.newVaultName": "Vault",
   "vaults.notOpened": "Vault “{name}” not opened",
   "vaults.notCreated": "Vault not created",
-  "vaults.openNow": "Open now",
   "vaults.notOnPhone": "Not on this phone",
   "vaults.turnOnSync": "Turn on sync",
   "vaults.turnOnSyncHint": "Save your notes so you don't lose them",

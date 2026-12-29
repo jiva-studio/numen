@@ -70,7 +70,13 @@ export const OptionsWithPreview: Story = {
     setup: () => {
       const width = ref('2')
       const opened = width.value
-      return { args, widths: WIDTHS, isOpen: ref(true), width, putBack: () => (width.value = opened) }
+      return {
+        args,
+        widths: WIDTHS,
+        isOpen: ref(true),
+        width,
+        putBack: () => (width.value = opened),
+      }
     },
     template: `
       <div style="position: relative; block-size: 100dvh">
@@ -120,7 +126,7 @@ export const Menu: Story = {
     template: `
       <div style="position: relative; block-size: 100dvh">
         <ActionSheet v-model:open="isOpen" title="Fences" :items="widths" current="2" is-menu
-          current-label="In use" @act="args.onAct?.($event)" />
+          @act="args.onAct?.($event)" />
       </div>
     `,
   }),
@@ -139,7 +145,10 @@ export const FarTooMany: Story = {
     setup: () => ({
       args,
       isOpen: ref(true),
-      beds: Array.from({ length: 40 }, (_, index) => ({ id: `bed-${index + 1}`, text: `Bed ${index + 1}` })),
+      beds: Array.from({ length: 40 }, (_, index) => ({
+        id: `bed-${index + 1}`,
+        text: `Bed ${index + 1}`,
+      })),
     }),
     template: `
       <div style="position: relative; block-size: 100dvh">

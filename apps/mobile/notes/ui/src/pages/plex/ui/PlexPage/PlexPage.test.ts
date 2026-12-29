@@ -35,6 +35,16 @@ describe('PlexPage', () => {
     expect(page.text()).toBe('Loading…')
   })
 
+  it('shows that it is loading until the note to open on is known', async () => {
+    const page = mount(PlexPage, { props: { kind: PLEX_KIND, path: null } })
+    expect(page.find('[data-testid="plex-loading"]').exists()).toBe(true)
+
+    await page.setProps({ path: 'Cooking.md' })
+
+    expect(page.find('[data-testid="plex-loading"]').exists()).toBe(false)
+    expect(page.find('[data-focus]').exists()).toBe(true)
+  })
+
   it('says that there is no plex, and why, once the loading ended without one', () => {
     const page = mount(PlexPage, {
       props: { kind: null, path: 'Cooking.md', failure: 'The plugin did not start within 30 s' },

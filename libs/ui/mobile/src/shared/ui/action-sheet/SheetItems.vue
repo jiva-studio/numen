@@ -8,7 +8,6 @@ withDefaults(
   defineProps<{
     items: readonly SheetAction[]
     current: string | null
-    currentLabel: string
     awayLabel: string
     lead?: SheetLead | undefined
   }>(),
@@ -26,7 +25,6 @@ const emit = defineEmits<{ act: [id: string] }>()
     :item="item"
     :is-option="current !== null"
     :is-current="item.id === current"
-    :current-label="currentLabel"
     :away-label="awayLabel"
     :lead="lead"
     @act="emit('act', item.id)"

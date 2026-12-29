@@ -96,7 +96,6 @@
   "vaults.newVaultName": "Хранилище",
   "vaults.notOpened": "Хранилище «{name}» не открыто",
   "vaults.notCreated": "Хранилище не создано",
-  "vaults.openNow": "Сейчас открыто",
   "vaults.notOnPhone": "Не на этом телефоне",
   "vaults.turnOnSync": "Включить синхронизацию",
   "vaults.turnOnSyncHint": "Сохраните заметки, чтобы не потерять их",

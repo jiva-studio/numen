@@ -4,7 +4,7 @@
  *
  * The first card holds, in order, the title, a quieter line, what the default slot draws (a preview, a field), and the
  * items full width, one under another. Given `current`, the items are options, each with its own quieter line where it
- * has one, and the current one is marked with a ground and a check. Otherwise they are actions, the one that removes
+ * has one, and the current one is marked with a ground, and with a check unless it has a lead. Otherwise they are actions, the one that removes
  * something in the alarm colour.
  *
  * One rule for the foot: a sheet that lists actions has them in the card and Cancel alone under it; a sheet that
@@ -34,7 +34,6 @@ const props = withDefaults(defineProps<ActionSheetProps>(), {
   doneLabel: '',
   doneTone: undefined,
   isMenu: false,
-  currentLabel: '',
   awayLabel: '',
   footActions: () => [],
 })
@@ -98,7 +97,6 @@ function onCancel(): void {
         <SheetItems
           :items="items"
           :current="current"
-          :current-label="currentLabel"
           :away-label="awayLabel"
           :lead="lead"
           @act="onAct"

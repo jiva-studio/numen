@@ -6,8 +6,13 @@ import { mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LoadingIndicator from './LoadingIndicator.vue'
 
+let start = 0
+
 beforeEach(() => {
+  // Each test starts long after the ring of the last one.
+  start += 60_000
   vi.useFakeTimers()
+  vi.advanceTimersByTime(start)
 })
 
 afterEach(() => {
@@ -40,6 +45,34 @@ describe('a pane that is loading', () => {
     const pane = mount(LoadingIndicator, { props: { label: 'Loading…', delay: 0 } })
     expect(pane.find('.spinner').exists()).toBe(true)
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('goes on at once with the ring of the pane it takes the place of', () => {
+    const first = mount(LoadingIndicator, { props: { label: 'Loading…', delay: 0 } })
+    first.unmount()
+
+    const second = mount(LoadingIndicator, { props: { label: 'Loading…', delay: 400 } })
+
+    expect(second.find('.spinner').exists()).toBe(true)
+  })
+
+  it('waits for its delay when the ring before it is long gone', async () => {
+    const first = mount(LoadingIndicator, { props: { label: 'Loading…', delay: 0 } })
+    first.unmount()
+    await vi.advanceTimersByTimeAsync(1000)
+
+    const second = mount(LoadingIndicator, { props: { label: 'Loading…', delay: 400 } })
+
+    expect(second.find('.spinner').exists()).toBe(false)
+  })
+
+  it('waits for its delay after a pane that drew no ring', () => {
+    const first = mount(LoadingIndicator, { props: { label: 'Loading…', delay: 400 } })
+    first.unmount()
+
+    const second = mount(LoadingIndicator, { props: { label: 'Loading…', delay: 400 } })
+
+    expect(second.find('.spinner').exists()).toBe(false)
   })
 
   it('writes the words it is given', () => {

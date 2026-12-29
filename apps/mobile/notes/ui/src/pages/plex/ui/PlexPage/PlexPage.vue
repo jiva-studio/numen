@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
  * The Plex tab: the pane of the tab kind a plugin registered, opened on `path`, the note last opened, and not moved
- * to a path it says it shows already, `shownPath`. While no kind is registered it shows that it is loading as long
- * as the plugins are, and then says that there is no plex, with the reason in `failure` when it is known.
+ * to a path it says it shows already, `shownPath`. Until `path` is known it shows that it is loading. While no kind is
+ * registered it shows the same as long as the plugins load, and then says that there is no plex, with the reason in `failure` when it is known.
  */
+import { computed } from 'vue'
 import { NoticeCard } from '@numen/mobile-ui'
 import type { AnyTabKind } from '@numen/plugin-host'
 import { LoadingIndicator } from '@numen/ui'
@@ -28,15 +29,16 @@ const { state } = usePluginTab(
   () => props.path,
   () => props.shownPath,
 )
+const isWaiting = computed(() => props.isLoading || props.kind !== null)
 </script>
 
 <template>
-  <div v-if="kind" class="plex" data-testid="plex">
-    <component :is="kind.pane" v-if="state" :state="state" />
+  <div v-if="kind && state" class="plex" data-testid="plex">
+    <component :is="kind.pane" :state="state" />
   </div>
-  <div v-else class="plex plex--empty" :aria-busy="isLoading">
+  <div v-else class="plex plex--empty" :aria-busy="isWaiting">
     <LoadingIndicator
-      v-if="isLoading"
+      v-if="isWaiting"
       :label="t('plex.loading')"
       :delay="0"
       data-testid="plex-loading"

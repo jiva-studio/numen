@@ -1,14 +1,13 @@
 <script setup lang="ts">
 /** A spinner and its label, drawn while a pane is loading its content. */
-import { useDelayedFlag } from '@/shared/model/useDelayedFlag'
 import { Spinner } from '../spinner'
+import { useLoadingRing } from './useLoadingRing'
 
 const props = withDefaults(defineProps<{ label: string; delay?: number }>(), {
   delay: 400,
 })
 
-// What arrives within the delay replaces an empty pane, so no ring flashes before it.
-const isShown = useDelayedFlag(() => props.delay)
+const isShown = useLoadingRing(() => props.delay)
 </script>
 
 <template>

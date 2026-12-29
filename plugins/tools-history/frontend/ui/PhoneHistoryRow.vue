@@ -39,7 +39,7 @@ function onOpen(): void {
     <span class="history-phone-row__text history-phone-row__title">{{ getTitle(file) }}</span>
     <span class="history-phone-row__end">
       <span class="history-phone-row__meta">{{ getFileMeta(file) }}</span>
-      <span v-if="!isInRun" class="history-phone-row__time">· {{ time }}</span>
+      <span v-if="!isInRun" class="history-phone-row__time">{{ ` · ${time}` }}</span>
     </span>
   </component>
 </template>

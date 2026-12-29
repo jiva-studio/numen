@@ -128,7 +128,6 @@ function getChoice(id: string): SheetChoice | undefined {
     :title="t('vaults.title')"
     :items="items"
     :current="current"
-    :current-label="t('vaults.openNow')"
     :away-label="t('vaults.notOnPhone')"
     :foot-actions="footActions"
     is-menu
