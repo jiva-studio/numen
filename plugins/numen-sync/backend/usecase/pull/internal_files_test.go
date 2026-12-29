@@ -219,3 +219,18 @@ func TestExecute_TakesTheFileOfTheServerWithoutARecordOrAtTheSameTime(t *testing
 		})
 	}
 }
+
+func TestExecute_CountsNoDeclaredFileInThePauseOfRemovals(t *testing.T) {
+	w := newDeclaredWorld(t)
+	addFile(w, "Atlas.md", "atlas", w.Clock.Time)
+	w.State.Records = []transfer.FileRecord{
+		{FileID: pulltest.MakeFileID(1), Path: "Atlas.md", BaseHash: note.Hash([]byte("atlas")), Version: 1},
+		{FileID: pulltest.MakeFileID(2), Path: declaredPath, BaseHash: "old", Version: 1},
+	}
+
+	pullPage(t, w, w.MakeRemoval(1, pulltest.MakeFileID(1), 2))
+
+	if len(w.Guard.Inputs) != 1 || w.Guard.Inputs[0].Tracked != 1 {
+		t.Errorf("Execute() asked the guard with %+v, want one tracked note", w.Guard.Inputs)
+	}
+}
