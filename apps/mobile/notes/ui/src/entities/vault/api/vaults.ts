@@ -4,11 +4,15 @@
  */
 import { Code, ConnectError } from '@connectrpc/connect'
 import { NOTE_ERROR_CODE, type RemoteVaultFailure } from '@numen/core-client'
+import { getProviderText } from '@numen/plugin-host'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatCallClause, formatCodeClause, formatError, logFailure } from '@/shared/api/errors'
 import { t, type TextKey } from '@/shared/lib/t'
 import type { SyncedVault, Vault, VaultApi } from '../lib/vault'
+
+/** The capability of the plugin that keeps the synced vaults. */
+const VAULT_PROVIDER = 'vault.provider'
 
 type VaultClients = Pick<MobileClients, 'vault' | 'vaults' | 'remoteVaults'>
 
@@ -24,10 +28,11 @@ function formatVaultClause(errorCode: number): string {
   return key ? t(key) : formatCodeClause(errorCode)
 }
 
-function formatRemoteFailure({ error, message, code }: RemoteVaultFailure): string {
-  if (code === NOTE_ERROR_CODE.UNAVAILABLE) return message
+function formatRemoteFailure({ error, message, code, reason }: RemoteVaultFailure): string {
+  const provided = reason && getProviderText(VAULT_PROVIDER, reason.text, reason.params)
+  if (provided) return provided
   if (code === undefined && error === 'failed') return message
-  logFailure(message)
+  logFailure(reason?.text ?? message)
   if (code !== undefined) return formatVaultClause(code)
   return formatError(
     new ConnectError('', error === 'invalidPath' ? Code.InvalidArgument : Code.FailedPrecondition),
@@ -45,10 +50,7 @@ async function answer<T>(
   }
 }
 
-/**
- * The calls of the vaults over `clients`. The provider of the synced vaults answers UNAVAILABLE for every refusal, so its
- * own words are given.
- */
+/** The calls of the vaults over `clients`. A refusal of the provider of the synced vaults is given in its own words. */
 export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
   const vaultsFolder = `${dir.replace(/\/+$/, '')}/vaults`
   async function suggestPath(name: string): Promise<Result<string, string>> {

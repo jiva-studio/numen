@@ -15,6 +15,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/protocol/errorparams"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
@@ -144,15 +145,15 @@ func TestConnectRemoteVault_PluginFailure_ReturnsTheError(t *testing.T) {
 	}
 }
 
-func TestListRemoteVaults_PluginRefuses_ReturnsTheReason(t *testing.T) {
-	plugin := &cloud{err: connect.NewError(connect.CodeFailedPrecondition, errors.New("This device was removed from the account."))}
+func TestListRemoteVaults_PluginRefuses_ReturnsTheReasonAndItsParams(t *testing.T) {
+	plugin := &cloud{err: errorparams.NewError(connect.CodeFailedPrecondition, "error.restricted", map[string]string{"reason": "abuse"})}
 	host := startHost(t, providerManifest, func(mux *http.ServeMux) {
 		mux.Handle(numenv1connect.NewVaultProviderServiceHandler(plugin))
 	})
 
 	_, err := newProvider(host).ListRemoteVaults(t.Context())
 
-	if refused, ok := errors.AsType[vaultdomain.RemoteListRefusedError](err); !ok || refused.Reason != "This device was removed from the account." {
+	if refused, ok := errors.AsType[vaultdomain.RemoteListRefusedError](err); !ok || refused.Reason != "error.restricted" || refused.Params["reason"] != "abuse" {
 		t.Errorf("the list failed with %v, want the refusal of the plugin", err)
 	}
 }

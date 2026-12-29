@@ -19,9 +19,9 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/settingswire"
 )
 
-const noServerText = "No sync server is set. Enter the server address in the settings."
+const noServerKey = "error.noServer"
 
-func TestFileProvider_AnswersAFailureOfTheMethodWithItsCodeAndPlainText(t *testing.T) {
+func TestFileProvider_AnswersAFailureOfTheMethodWithItsCodeAndKey(t *testing.T) {
 	t.Parallel()
 	r := newRuntime(parts{clock: clock.System{}, getDataDir: cache.GetDataDir, state: hoststore.New(nil)})
 	mux := http.NewServeMux()
@@ -56,7 +56,7 @@ func TestFileProvider_AnswersAFailureOfTheMethodWithItsCodeAndPlainText(t *testi
 		if want := string(server.CodeUnavailable); failure.Code != want {
 			t.Errorf("%s failed with code %q, want %q", method, failure.Code, want)
 		}
-		if want := noServerText; failure.Message != want {
+		if want := noServerKey; failure.Message != want {
 			t.Errorf("%s failed with %q, want %q", method, failure.Message, want)
 		}
 	}
@@ -86,7 +86,7 @@ func TestFileProvider_AnswersAFailureOfTheMethodWithItsCodeAndPlainText(t *testi
 	if dropAnswer.StatusCode != http.StatusOK || dropResponse.Error != "ERROR_CODE_UNAVAILABLE" {
 		t.Errorf("DropDownload status = %d, error = %q, want 200 and ERROR_CODE_UNAVAILABLE", dropAnswer.StatusCode, dropResponse.Error)
 	}
-	if want := noServerText; dropResponse.Detail != want {
+	if want := noServerKey; dropResponse.Detail != want {
 		t.Errorf("DropDownload detail = %q, want %q", dropResponse.Detail, want)
 	}
 }

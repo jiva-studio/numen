@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"testing"
 
@@ -122,15 +123,34 @@ func TestNewError_ReturnsTheCodeOfTheBackendFailure(t *testing.T) {
 	}
 }
 
-func TestNewError_ReturnsTheEnglishSentenceOfAKeyWithItsParams(t *testing.T) {
+func TestNewDropError_ReturnsTheKeyWithItsParams(t *testing.T) {
 	t.Parallel()
 	failure := &server.APIError{
 		Code: server.CodeFailedPrecondition, Message: "error.folderMissing", Params: map[string]string{"name": "Recipes", "path": "/notes/Recipes"},
 	}
-	want := "failed_precondition: The folder of the vault «Recipes» is missing: /notes/Recipes. Remove the vault from the list or restore the folder."
 
-	if err := NewError(failure); err == nil || err.Error() != want {
-		t.Errorf("NewError = %v, want %q", err, want)
+	err := NewDropError(t.Context(), errors.New("drop"), func(context.Context, string, error) *server.APIError { return failure })
+
+	drop, isDrop := errors.AsType[*fileprovider.DropError](err)
+	if !isDrop || drop.Detail != failure.Message || !maps.Equal(drop.Params, failure.Params) {
+		t.Errorf("NewDropError = %v, want the key and the params of the failure", err)
+	}
+}
+
+func TestNewActionError_ReturnsACodeTheCorePassesWithTheKey(t *testing.T) {
+	t.Parallel()
+	for code, want := range map[server.ErrorCode]string{
+		server.CodeUnavailable:        "unavailable: error.sample",
+		server.CodeFailedPrecondition: "failed_precondition: error.sample",
+		server.CodeInternal:           "failed_precondition: error.sample",
+		server.CodeNotFound:           "failed_precondition: error.sample",
+	} {
+		if err := NewActionError(server.NewAPIError(code, "error.sample")); err == nil || err.Error() != want {
+			t.Errorf("NewActionError(%s) = %v, want %q", code, err, want)
+		}
+	}
+	if err := NewActionError(nil); err != nil {
+		t.Errorf("NewActionError(nil) = %v, want none", err)
 	}
 }
 
@@ -151,8 +171,8 @@ func TestNewDropError_ReturnsTheFailureOfAnUnknownCodeWithItsText(t *testing.T) 
 
 	err := NewDropError(t.Context(), errors.New("drop"), describe)
 
-	if err == nil || err.Error() != "internal: The drop failed." {
-		t.Errorf("NewDropError = %v, want an internal failure with the text", err)
+	if err == nil || err.Error() != "failed_precondition: The drop failed." {
+		t.Errorf("NewDropError = %v, want a failed precondition with the text", err)
 	}
 }
 

@@ -2,8 +2,10 @@
  * What the vault calls of the phone send to the vault, vaults and remote vault services of the core, and what they make
  * of its answers.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WIRE_ERROR_CODE } from '@numen/core-client'
+import { setPluginLocales } from '@numen/plugin-host'
+import { createTranslator } from '@numen/ui'
 import {
   BOOKS,
   FIRST,
@@ -25,6 +27,8 @@ const createVaults = (answers: VaultAnswers, dir = '/data') =>
 
 const suggest = (path: string) =>
   vi.fn<VaultAnswer<'suggestVaultPath'>>(() => ({ folder: VAULTS_FOLDER, path }))
+
+afterEach(() => setPluginLocales([], createTranslator))
 
 describe('createVaultApi', () => {
   it('reads the vault the core shows', async () => {
@@ -254,17 +258,28 @@ describe('createVaultApi making a vault of a synced vault', () => {
   })
 
   it('gives the reason of the provider that refuses to connect the synced vault', async () => {
+    setPluginLocales(
+      [
+        {
+          id: 'org.example.cloud',
+          capabilities: ['vault.provider'],
+          locales: { en: '{"error.folderMissing":"The folder of {name} is missing"}' },
+        },
+      ],
+      createTranslator,
+    )
     const vaults = createVaults({
       suggestVaultPath: suggest(PATH),
       openRemoteVault: () => ({
         error: WIRE_ERROR_CODE.UNAVAILABLE,
-        detail: 'Numen Sync needs a subscription',
+        detail: 'error.folderMissing',
+        params: { name: 'Books' },
       }),
     })
 
     expect(await vaults.createSyncedVault(BOOKS)).toStrictEqual({
       ok: false,
-      error: 'Numen Sync needs a subscription',
+      error: 'The folder of Books is missing',
     })
   })
 })

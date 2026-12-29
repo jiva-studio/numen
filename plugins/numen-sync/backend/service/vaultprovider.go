@@ -15,7 +15,7 @@ type vaultProvider struct{ runtime *runtime }
 func newVaultProvider(r *runtime) vaultProvider { return vaultProvider{runtime: r} }
 
 // ListRemoteVaults returns the cloud vaults of the account. A cloud out of reach (no server, an unreachable or busy server)
-// and a device that has no identity or did not choose Numen Sync give none; any other failure is refused with its text.
+// and a device that has no identity or did not choose Numen Sync give none; any other failure is refused with the key of its text.
 func (p vaultProvider) ListRemoteVaults(ctx context.Context) ([]vaultprovider.RemoteVault, error) {
 	remote, err := handle(ctx, p.runtime, api.MethodListRemoteVaults, func(b *Backend) (api.ListRemoteVaultsResponse, error) {
 		listed, err := b.Vaults.ReadRemoteVaults(ctx, api.ListRemoteVaultsRequest{})
@@ -38,7 +38,7 @@ func (p vaultProvider) ConnectRemoteVault(ctx context.Context, remoteID string, 
 	_, err := handle(ctx, p.runtime, api.MethodConnectVault, func(b *Backend) (api.ConnectVaultResponse, error) {
 		return b.Vaults.ConnectVault(ctx, api.ConnectVaultRequest{VaultID: string(vaultID), Mode: api.ModeExisting, RemoteID: remoteID})
 	})
-	return providerwire.NewError(err)
+	return providerwire.NewActionError(err)
 }
 
 // operationDisconnect names the disconnection of a vault in the log of the failures.
@@ -50,5 +50,5 @@ func (p vaultProvider) DisconnectRemoteVault(ctx context.Context, vaultID domain
 	_, err := handle(ctx, p.runtime, operationDisconnect, func(b *Backend) (struct{}, error) {
 		return struct{}{}, b.Vaults.DisconnectVault(ctx, vaultID)
 	})
-	return providerwire.NewError(err)
+	return providerwire.NewActionError(err)
 }

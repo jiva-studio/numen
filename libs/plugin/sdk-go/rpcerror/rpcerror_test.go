@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/rpcerror"
+	"github.com/jiva-studio/numen/libs/shared/protocol/errorparams"
 )
 
 func TestAnErrorCarriesItsCodeAndItsCause(t *testing.T) {
@@ -18,6 +19,16 @@ func TestAnErrorCarriesItsCodeAndItsCause(t *testing.T) {
 	}
 	if !errors.Is(err, cause) {
 		t.Error("the cause is not reachable through the error")
+	}
+}
+
+func TestNewKeyError_ReturnsTheCodeTheKeyAndTheParams(t *testing.T) {
+	err := rpcerror.NewKeyError(rpcerror.FailedPrecondition, "error.folderMissing", map[string]string{"name": "Recipes"})
+	if err.Error() != "failed_precondition: error.folderMissing" {
+		t.Errorf("the error is %v, want a failed precondition with the key", err)
+	}
+	if got := errorparams.GetParams(err); len(got) != 1 || got["name"] != "Recipes" {
+		t.Errorf("the params are %v, want the name", got)
 	}
 }
 

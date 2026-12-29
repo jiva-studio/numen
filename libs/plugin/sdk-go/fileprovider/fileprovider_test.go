@@ -58,8 +58,8 @@ func TestTheHandlerPassesTheVaultAndThePathOfEachCallToThePlugin(t *testing.T) {
 	}
 }
 
-func TestAFailureOfThePluginReachesTheClientWithItsCodeAndMessage(t *testing.T) {
-	plugin := &recorder{err: NewDropError(CodeChanged, "The file has changes that are not sent")}
+func TestAFailureOfThePluginReachesTheClientWithItsCodeKeyAndParams(t *testing.T) {
+	plugin := &recorder{err: NewDropError(CodeChanged, "error.changed", map[string]string{"name": "a.pdf"})}
 	client := serve(t, plugin)
 
 	answer, err := client.DropDownload(t.Context(), connect.NewRequest(&v1.FileProviderServiceDropDownloadRequest{VaultId: "v-1", Path: "a.pdf"}))
@@ -67,8 +67,9 @@ func TestAFailureOfThePluginReachesTheClientWithItsCodeAndMessage(t *testing.T) 
 	if err != nil {
 		t.Fatalf("the call failed: %v", err)
 	}
-	if answer.Msg.GetError() != v1.ErrorCode_ERROR_CODE_CHANGED || answer.Msg.GetDetail() != "The file has changes that are not sent" {
-		t.Errorf("the answer is %v, want ERROR_CODE_CHANGED with the refusal message", answer.Msg)
+	if answer.Msg.GetError() != v1.ErrorCode_ERROR_CODE_CHANGED || answer.Msg.GetDetail() != "error.changed" ||
+		answer.Msg.GetParams()["name"] != "a.pdf" {
+		t.Errorf("the answer is %v, want ERROR_CODE_CHANGED with the key and its params", answer.Msg)
 	}
 }
 

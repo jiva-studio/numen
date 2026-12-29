@@ -12,7 +12,9 @@ option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen
 // calls the enabled plugin that declares the vault.provider capability, and names no plugin to do so.
 service RemoteVaultService {
   // ListRemoteVaults lists the remote vaults the provider offers. The list is empty when no enabled plugin
-  // provides remote vaults or the provider cannot answer; that is not an error.
+  // provides remote vaults or the provider cannot answer; that is not an error. A provider that refuses to list is
+  // FailedPrecondition: the message is a key of its locale files, and a google.protobuf.Struct in the details of the
+  // error holds the values of the parameters of the key.
   rpc ListRemoteVaults(RemoteVaultServiceListRemoteVaultsRequest) returns (RemoteVaultServiceListRemoteVaultsResponse);
 
   // SuggestVaultPath names the folder a new vault of the name is made in.
@@ -65,6 +67,10 @@ message OpenRemoteVaultResponse {
   string vault_id = 1;
   ErrorCode error = 2;
   string detail = 3;
+
+  // The values of the parameters of detail, where it is a key of the locale files
+  // of the plugin that provides the remote vaults.
+  map<string, string> params = 4;
 }
 
 message RemoveVaultCopyRequest {
@@ -75,6 +81,11 @@ message RemoveVaultCopyRequest {
 message RemoveVaultCopyResponse {
   // Set when the vault is still on this device, and why.
   ErrorCode error = 1;
-  // The core's error text of a refused call.
+  // Why the call was refused: the text of the core, or a key of the locale files of
+  // the plugin that provides the remote vaults.
   string detail = 2;
+
+  // The values of the parameters of detail, where it is a key of the locale files
+  // of the plugin that provides the remote vaults.
+  map<string, string> params = 3;
 }

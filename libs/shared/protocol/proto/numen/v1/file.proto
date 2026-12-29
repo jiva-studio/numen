@@ -212,10 +212,15 @@ message FetchFileResponse {
   // UNAVAILABLE, NOT_FOUND, ALREADY_EXISTS or INVALID for an expected failure; UNSPECIFIED when the
   // file was fetched.
   ErrorCode error = 1;
-  // User-facing reason when error is set.
+  // Why the call failed, when error is set: the text of the core, or a key of the locale
+  // files of the plugin that provides the files.
   string detail = 2;
   // The condition the file provider requires and does not hold, such as "identity". Empty otherwise.
   string unmet_requirement = 3;
+
+  // The values of the parameters of detail, where it is a key of the locale files
+  // of the plugin that provides the files.
+  map<string, string> params = 4;
 }
 
 message DropDownloadRequest {
@@ -227,10 +232,15 @@ message DropDownloadResponse {
   // UNAVAILABLE, NOT_FOUND, ALREADY_EXISTS or INVALID for an expected failure; UNSPECIFIED when the
   // download was dropped.
   ErrorCode error = 1;
-  // User-facing reason when error is set.
+  // Why the call failed, when error is set: the text of the core, or a key of the locale
+  // files of the plugin that provides the files.
   string detail = 2;
   // The condition the file provider requires and does not hold, such as "identity". Empty otherwise.
   string unmet_requirement = 3;
+
+  // The values of the parameters of detail, where it is a key of the locale files
+  // of the plugin that provides the files.
+  map<string, string> params = 4;
 }
 
 message GetDownloadProgressRequest {

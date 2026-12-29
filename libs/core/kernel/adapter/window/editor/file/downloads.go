@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/shared/protocol/errorparams"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -44,6 +45,7 @@ func (h *Downloads) FetchFile(
 				Error:            failure.code,
 				Detail:           failure.detail,
 				UnmetRequirement: failure.unmetRequirement,
+				Params:           errorparams.GetParams(err),
 			}), nil
 		}
 		return nil, newDownloadError(err)
@@ -65,6 +67,7 @@ func (h *Downloads) DropDownload(
 				Error:            failure.code,
 				Detail:           failure.detail,
 				UnmetRequirement: failure.unmetRequirement,
+				Params:           errorparams.GetParams(err),
 			}), nil
 		}
 		return nil, newDownloadError(err)

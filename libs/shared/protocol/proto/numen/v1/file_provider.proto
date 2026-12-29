@@ -9,6 +9,8 @@ option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen
 // FileProviderService is what a plugin that declares the files.provider capability serves: it fills the
 // files its vaults list as absent and takes the bytes of its downloads off the device again. The core
 // calls it for FileService.FetchFile, FileService.DropDownload and FileService.GetDownloadProgress, and names no plugin to do so.
+// The message of an error a person reads is a key of the locale files of the plugin, and a google.protobuf.Struct in the
+// details of the error holds the values of the parameters of the key.
 service FileProviderService {
   // FetchFile downloads the absent file at the path of the vault and fills it. It returns once the file
   // holds its bytes.
@@ -37,7 +39,11 @@ message FileProviderServiceDropDownloadRequest {
 
 message FileProviderServiceDropDownloadResponse {
   ErrorCode error = 1;
+  // Why the download stays, as a key of the locale files of the plugin.
   string detail = 2;
+
+  // The values of the parameters of detail.
+  map<string, string> params = 3;
 }
 
 message FileProviderServiceGetDownloadProgressRequest {

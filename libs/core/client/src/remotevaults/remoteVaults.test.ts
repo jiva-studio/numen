@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { create } from '@bufbuild/protobuf'
+import { StructSchema } from '@bufbuild/protobuf/wkt'
 import { Code, ConnectError } from '@connectrpc/connect'
 import {
   ErrorCode as ProtoErrorCode,
@@ -121,7 +122,7 @@ describe('createRemoteVaultClient', () => {
     expect(result).toEqual({ ok: true, value: 'v-9' })
   })
 
-  it('returns a path the core refuses as an invalid path with its message', async () => {
+  it('returns a path the core refuses as an invalid path with the text of its code and its reason', async () => {
     const client = createRemoteVaultClient(
       createCalls({
         openRemoteVault: () =>
@@ -140,8 +141,9 @@ describe('createRemoteVaultClient', () => {
       ok: false,
       error: {
         error: 'invalidPath',
-        message: '/docs/Notes is not empty',
+        message: 'invalid request argument',
         code: ProtoErrorCode.INVALID,
+        reason: { text: '/docs/Notes is not empty', params: {} },
       },
     })
   })
@@ -153,7 +155,8 @@ describe('createRemoteVaultClient', () => {
           Promise.resolve(
             create(OpenRemoteVaultResponseSchema, {
               error: ProtoErrorCode.UNAVAILABLE,
-              detail: 'Sign in to open the vault',
+              detail: 'error.folderMissing',
+              params: { name: 'Recipes' },
             }),
           ),
       }),
@@ -168,8 +171,9 @@ describe('createRemoteVaultClient', () => {
       ok: false,
       error: {
         error: 'unavailable',
-        message: 'Sign in to open the vault',
+        message: 'service unavailable',
         code: ProtoErrorCode.UNAVAILABLE,
+        reason: { text: 'error.folderMissing', params: { name: 'Recipes' } },
       },
     })
     expect(await broken.openRemoteVault('r-1', '/p')).toEqual({
@@ -202,6 +206,27 @@ describe('createRemoteVaultClient', () => {
     })
   })
 
+  it('returns a refused listing as unavailable with the key and the params of the provider', async () => {
+    const refusal = new ConnectError('error.restricted', Code.FailedPrecondition, undefined, [
+      {
+        desc: StructSchema,
+        value: { fields: { reason: { kind: { case: 'stringValue', value: 'abuse' } } } },
+      },
+    ])
+    const client = createRemoteVaultClient(
+      createCalls({ listRemoteVaults: () => Promise.reject(refusal) }),
+    )
+
+    expect(await client.listRemoteVaults()).toEqual({
+      ok: false,
+      error: {
+        error: 'unavailable',
+        message: 'not possible right now',
+        reason: { text: 'error.restricted', params: { reason: 'abuse' } },
+      },
+    })
+  })
+
   it('returns an unmapped error code as failed', async () => {
     const unknownCode = 999 as ProtoErrorCode
     const client = createRemoteVaultClient(
@@ -219,7 +244,12 @@ describe('createRemoteVaultClient', () => {
 
     expect(await client.openRemoteVault('r-1', '/docs/Notes')).toEqual({
       ok: false,
-      error: { error: 'failed', message: 'unexpected', code: unknownCode },
+      error: {
+        error: 'failed',
+        message: 'internal error',
+        code: unknownCode,
+        reason: { text: 'unexpected', params: {} },
+      },
     })
   })
 
@@ -239,7 +269,7 @@ describe('createRemoteVaultClient', () => {
           Promise.resolve(
             create(RemoveVaultCopyResponseSchema, {
               error: ProtoErrorCode.UNAVAILABLE,
-              detail: 'Changes of this vault have not reached the cloud yet.',
+              detail: 'error.unsentChanges',
             }),
           ),
       }),
@@ -251,8 +281,9 @@ describe('createRemoteVaultClient', () => {
       ok: false,
       error: {
         error: 'unavailable',
-        message: 'Changes of this vault have not reached the cloud yet.',
+        message: 'service unavailable',
         code: ProtoErrorCode.UNAVAILABLE,
+        reason: { text: 'error.unsentChanges', params: {} },
       },
     })
   })
