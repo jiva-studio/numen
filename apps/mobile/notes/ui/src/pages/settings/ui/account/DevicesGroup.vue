@@ -29,7 +29,6 @@ const emit = defineEmits<{ open: [device: DeviceRow]; link: [] }>()
     />
     <ValueRow
       :title="t('deviceLink.linkNewDevice')"
-      :detail="t('deviceLink.hostStep')"
       data-testid="link-device"
       @open="emit('link')"
     />

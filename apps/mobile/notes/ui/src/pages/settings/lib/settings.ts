@@ -12,7 +12,11 @@ export type SettingUnit = 's' | 'characters' | 'tokens'
 export type ListedOption =
   | string
   | number
-  | { readonly value: string | number | boolean; readonly title: TextKey; readonly detail?: TextKey }
+  | {
+      readonly value: string | number | boolean
+      readonly title: TextKey
+      readonly detail?: TextKey
+    }
 
 /**
  * A setting a section shows, named `<plugin id>/<key>`. What it does not give comes from the manifest: the title,
@@ -32,9 +36,10 @@ export interface ListedSetting {
   readonly preview?: string
 }
 
-/** A card of a section: the listed settings under an optional title. */
+/** A card of a section: the listed settings under an optional title, over an optional note. */
 export interface SectionGroup {
   readonly title?: TextKey
+  readonly note?: TextKey
   readonly settings: readonly ListedSetting[]
 }
 
@@ -46,7 +51,6 @@ type SectionBlock =
 export interface Section {
   readonly id: string
   readonly title: TextKey
-  readonly detail: TextKey
   readonly blocks?: readonly SectionBlock[]
   readonly groups?: readonly SectionGroup[]
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The page of the subscription, as Numen Account reads it. Without one, or after it expired: what Numen Sync gives and
- * the plans with the prices of Google Play, or, on a phone without an identity, the row that opens the page to create one.
+ * the plans with the prices of Google Play, or, on a phone without an identity, the row that starts the creation of one.
  * With one: its plan, the date it renews or ends, unless its payment failed, and the space used. One bought in
  * Google Play, unless another person pays it, has rows that open its page there: renewing a cancelled one, updating the
  * payment method after a failed payment, managing it, and cancelling it, which asks first. Nothing is changed in the app.
@@ -13,7 +13,7 @@
  * an identity, which has no allowance.
  * Changing the plan is not wired, so its row stays hidden; the page of plans is kept for it. Without a subscription, or
  * after it expired, a row restores a purchase, and a sheet gives the reason when nothing was restored; on a phone
- * without an identity the row opens the page to create one. The row is hidden while Google Play cannot be reached.
+ * without an identity the row opens the page of the identity. The row is hidden while Google Play cannot be reached.
  */
 import { computed, ref } from 'vue'
 import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
@@ -37,7 +37,7 @@ const props = defineProps<{
 }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [page: string]; 'open-link': [url: string] }>()
+const emit = defineEmits<{ open: [page: string]; create: []; 'open-link': [url: string] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const current = computed(() => props.sub.state.subscription.value)
@@ -48,15 +48,19 @@ const isBuying = computed(() => props.sub.isBuying.value)
 const isManagedInGooglePlay = computed(
   () => current.value?.store === 'googlePlay' && props.sub.state.choice.value?.role !== 'member',
 )
-const isPaymentFailed = computed(() => current.value?.state === 'paymentFailed' || current.value?.state === 'onHold')
+const isPaymentFailed = computed(
+  () => current.value?.state === 'paymentFailed' || current.value?.state === 'onHold',
+)
 const isCancelAsked = ref(false)
 const isPlanChoiceShown = false
 const planName = computed(() => props.sub.plan.value?.name ?? '')
 const { isBusy, isPaidForOtherIdentity, notice, restore } = props.sub.purchase
 const { notice: restoreNotice } = restore
-const isRestoreShown = computed(() => isBuying.value && !(notice.value && isStoreUnavailable(notice.value)))
+const isRestoreShown = computed(
+  () => isBuying.value && !(notice.value && isStoreUnavailable(notice.value)),
+)
 const restoreDetail = computed(() =>
-  isPaidForOtherIdentity.value ? t('settings.subscription.moveDetail') : t('settings.subscription.restorePurchasesDetail'),
+  isPaidForOtherIdentity.value ? t('settings.subscription.moveDetail') : '',
 )
 const date = computed(() => formatSubscriptionDate(current.value?.date ?? ''))
 const storage = computed(() =>
@@ -79,7 +83,10 @@ function onRestore(): void {
 }
 
 function onManage(): void {
-  emit('open-link', getManageAddress(props.subscriptionsUrl, props.sub.plan.value?.googlePlay?.productId ?? ''))
+  emit(
+    'open-link',
+    getManageAddress(props.subscriptionsUrl, props.sub.plan.value?.googlePlay?.productId ?? ''),
+  )
 }
 </script>
 
@@ -96,7 +103,11 @@ function onManage(): void {
     <ValueRow :title="t('settings.subscription.plan')" :value="planName" is-static />
     <ValueRow
       v-if="!isPaymentFailed"
-      :title="current.state === 'cancelled' ? t('settings.subscription.ends') : t('settings.subscription.renews')"
+      :title="
+        current.state === 'cancelled'
+          ? t('settings.subscription.ends')
+          : t('settings.subscription.renews')
+      "
       :detail="current.state === 'cancelled' ? t('settings.subscription.wontRenew') : ''"
       :value="date"
       is-static
@@ -109,23 +120,40 @@ function onManage(): void {
   <SubscriptionPlaceholder v-if="!isKnown" card="actions" />
   <template v-else-if="isBuying">
     <SettingsGroup v-if="sub.hasNoIdentity.value">
-      <ValueRow
-        :title="t('settings.identity.create')"
-        :detail="t('settings.identity.createDetail')"
-        @open="emit('open', 'account')"
-      />
+      <ValueRow :title="t('settings.identity.create')" @open="emit('create')" />
     </SettingsGroup>
     <SubscriptionPlans v-else :sub="sub" />
   </template>
-  <SettingsGroup v-else-if="isManagedInGooglePlay" :class="{ 'subscription-page__arrived': isAwaited }">
-    <ValueRow v-if="isPaymentFailed" :title="t('settings.subscription.updatePaymentMethod')" @open="onManage" />
-    <ValueRow v-if="current?.state === 'cancelled'" :title="t('settings.subscription.renewPlan', { name: planName })" @open="onManage" />
-    <ValueRow v-else-if="isPlanChoiceShown" :title="t('settings.subscription.changePlan')" @open="emit('open', 'plans')" />
+  <SettingsGroup
+    v-else-if="isManagedInGooglePlay"
+    :class="{ 'subscription-page__arrived': isAwaited }"
+  >
+    <ValueRow
+      v-if="isPaymentFailed"
+      :title="t('settings.subscription.updatePaymentMethod')"
+      @open="onManage"
+    />
+    <ValueRow
+      v-if="current?.state === 'cancelled'"
+      :title="t('settings.subscription.renewPlan', { name: planName })"
+      @open="onManage"
+    />
+    <ValueRow
+      v-else-if="isPlanChoiceShown"
+      :title="t('settings.subscription.changePlan')"
+      @open="emit('open', 'plans')"
+    />
     <ValueRow :title="t('settings.subscription.manageInStore')" @open="onManage" />
-    <ValueRow v-if="current?.state !== 'cancelled'" :title="t('settings.subscription.cancel')" @open="isCancelAsked = true" />
+    <ValueRow
+      v-if="current?.state !== 'cancelled'"
+      :title="t('settings.subscription.cancel')"
+      @open="isCancelAsked = true"
+    />
   </SettingsGroup>
 
-  <PageNote v-if="sub.state.problem.value" tone="alarm" role="alert">{{ sub.state.problem.value }}</PageNote>
+  <PageNote v-if="sub.state.problem.value" tone="alarm" role="alert">
+    {{ sub.state.problem.value }}
+  </PageNote>
 
   <SettingsGroup v-if="isRestoreShown" :class="{ 'subscription-page__arrived': isAwaited }">
     <ValueRow
@@ -139,8 +167,14 @@ function onManage(): void {
   </SettingsGroup>
   <RestoreNoticeSheet v-if="restoreNotice" :notice="restoreNotice" @close="restore.closeNotice()" />
   <SettingsGroup>
-    <ValueRow :title="t('settings.subscription.termsOfUse')" @open="emit('open-link', legal.terms)" />
-    <ValueRow :title="t('settings.subscription.privacyPolicy')" @open="emit('open-link', legal.privacy)" />
+    <ValueRow
+      :title="t('settings.subscription.termsOfUse')"
+      @open="emit('open-link', legal.terms)"
+    />
+    <ValueRow
+      :title="t('settings.subscription.privacyPolicy')"
+      @open="emit('open-link', legal.privacy)"
+    />
   </SettingsGroup>
 
   <ActionSheet

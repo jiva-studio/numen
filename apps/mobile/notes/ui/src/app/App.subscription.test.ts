@@ -74,7 +74,12 @@ vi.mock('@capacitor/preferences', () => ({
 }))
 
 const NO_SUBSCRIPTION = 'Your vaults on all your devices, with the Numen agent and dictation.'
-const OFFLINE = { subscription: NO_NETWORK, plans: NO_NETWORK, usage: NO_NETWORK, remoteVaults: NO_NETWORK }
+const OFFLINE = {
+  subscription: NO_NETWORK,
+  plans: NO_NETWORK,
+  usage: NO_NETWORK,
+  remoteVaults: NO_NETWORK,
+}
 
 const mounted: VueWrapper[] = []
 
@@ -137,7 +142,8 @@ async function wait(ms: number): Promise<void> {
   await flushPromises()
 }
 
-const has = (app: VueWrapper, testId: string): boolean => app.find(`[data-testid="${testId}"]`).exists()
+const has = (app: VueWrapper, testId: string): boolean =>
+  app.find(`[data-testid="${testId}"]`).exists()
 
 beforeEach(() => {
   phone.native.start = async () => STARTED_CORE
@@ -190,7 +196,7 @@ describe('a subscription never read', () => {
     expect(has(app, 'restore-purchases')).toBe(true)
     expect(has(app, 'subscription-placeholder')).toBe(false)
     await tap('Back')
-    expect(readLine(app, 'subscription')).toBe('Choose a plan')
+    expect(readLine(app, 'subscription')).toBe('No plan')
   })
 
   it('stays not known when the read fails, and the page says why', async () => {
@@ -210,7 +216,7 @@ describe('a subscription never read', () => {
 
     await openSettings()
 
-    expect(readLine(app, 'subscription')).not.toBe('Choose a plan')
+    expect(readLine(app, 'subscription')).not.toBe('No plan')
   })
 
   it('has no placeholder on a phone without an identity', async () => {
@@ -256,7 +262,11 @@ describe('the kept subscription', () => {
     const { core, app: first } = await startPhone()
     await openSettings()
     const app = await comeBack(first, core)
-    core.state.subscription = { ...createSubscription('active'), plan: 'max-year', usedBytes: 2 ** 30 }
+    core.state.subscription = {
+      ...createSubscription('active'),
+      plan: 'max-year',
+      usedBytes: 2 ** 30,
+    }
     const answers = core.hold('GetSubscription', 'ListPlans')
 
     await openSettings()
@@ -294,7 +304,7 @@ describe('the kept subscription', () => {
     core.hold('GetSubscription', 'ListPlans')
 
     await openSettings()
-    expect(readLine(app, 'subscription')).toBe('Choose a plan')
+    expect(readLine(app, 'subscription')).toBe('No plan')
     await tapTestId('settings-subscription')
 
     expect(app.text()).toContain(NO_SUBSCRIPTION)
@@ -339,7 +349,7 @@ describe('the kept subscription and another identity', () => {
     await tap(/^Delete identity/)
     await tap('Delete')
     await tap('Back')
-    expect(readLine(app, 'subscription')).toBe('Choose a plan')
+    expect(readLine(app, 'subscription')).toBe('No plan')
 
     core.state.identity = PHONE_IDENTITY
     core.hold('GetSubscription', 'ListPlans')
@@ -360,7 +370,7 @@ describe('the kept subscription and another identity', () => {
     await closeSettings(app)
     await openSettings()
 
-    expect(readLine(app, 'account')).toBe('Identity 5B8E … 5555')
+    expect(readLine(app, 'account')).toBe('5B8E … 5555')
     expect(readLine(app, 'subscription')).toBe('')
     await answers.answer()
     expect(readLine(app, 'subscription')).toBe('Plus')
@@ -373,15 +383,18 @@ describe('a subscription bought in Google Play', () => {
     ['cancelled', ['Renew Plus', 'Manage in the store']],
     ['paymentFailed', ['Update payment method', 'Manage in the store', 'Cancel subscription']],
     ['onHold', ['Update payment method', 'Manage in the store', 'Cancel subscription']],
-  ] as const)('that is %s has the rows of the store, which open its page there', async (state, rows) => {
-    const { app } = await openSubscription({ subscription: createPlaySubscription(state) })
-    expect(listStoreRows(app)).toEqual(rows)
+  ] as const)(
+    'that is %s has the rows of the store, which open its page there',
+    async (state, rows) => {
+      const { app } = await openSubscription({ subscription: createPlaySubscription(state) })
+      expect(listStoreRows(app)).toEqual(rows)
 
-    const opening = rows.filter((row) => row !== 'Cancel subscription')
-    for (const row of opening) await tap(row)
+      const opening = rows.filter((row) => row !== 'Cancel subscription')
+      for (const row of opening) await tap(row)
 
-    expect(openedLinks).toEqual(opening.map(() => PLUS_IN_GOOGLE_PLAY))
-  })
+      expect(openedLinks).toEqual(opening.map(() => PLUS_IN_GOOGLE_PLAY))
+    },
+  )
 
   it('opens the page of all subscriptions while its product is not known', async () => {
     await openSubscription({ subscription: createPlaySubscription('active'), plans: NO_NETWORK })
@@ -419,7 +432,9 @@ describe('a subscription bought in Google Play', () => {
   })
 
   it('shows its plan and storage without a date to renew after a failed payment', async () => {
-    const { app } = await openSubscription({ subscription: createPlaySubscription('paymentFailed') })
+    const { app } = await openSubscription({
+      subscription: createPlaySubscription('paymentFailed'),
+    })
 
     expect(readPlan(app)).toBe('Plus')
     expect(app.text()).toContain('12.4 GB of 20 GB')
@@ -432,7 +447,9 @@ describe('a subscription bought in Google Play', () => {
     await tap('Cancel subscription')
 
     expect(readSheet()).toContain('Cancel the subscription?')
-    expect(readSheet()).toContain('The vaults in the cloud can only be read. Nothing on your devices is deleted.')
+    expect(readSheet()).toContain(
+      'The vaults in the cloud can only be read. Nothing on your devices is deleted.',
+    )
     expect(readSheet()).not.toMatch(/until|2027/)
   })
 })
@@ -440,7 +457,10 @@ describe('a subscription bought in Google Play', () => {
 describe('a subscription with no row of a store', () => {
   it.each([
     ['bought on the website', { ...createSubscription('active'), store: 'website' }],
-    ['of the website whose payment failed', { ...createPlaySubscription('onHold'), store: 'website' }],
+    [
+      'of the website whose payment failed',
+      { ...createPlaySubscription('onHold'), store: 'website' },
+    ],
     ['bought in the App Store', { ...createSubscription('active'), store: 'appStore' }],
     ['of a store the phone does not know', { ...createSubscription('active'), store: 'other' }],
     ['of a server that sends no store', createSubscription('active')],

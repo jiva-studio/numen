@@ -3,39 +3,69 @@
     {
       "id": "account",
       "title": "settings.sections.account.title",
-      "detail": "settings.sections.account.detail",
       "blocks": ["account"]
     },
     {
       "id": "subscription",
       "title": "settings.sections.subscription.title",
-      "detail": "settings.sections.subscription.detail",
       "blocks": ["subscription"]
     },
     {
       "id": "appearance",
       "title": "settings.sections.appearance.title",
-      "detail": "settings.sections.appearance.detail",
       "blocks": ["theme", "language", "tabTransition"]
     },
     {
       "id": "plex",
       "title": "settings.sections.plex.title",
-      "detail": "settings.sections.plex.detail",
       "groups": [
         {
+          "title": "settings.plex.groups.links",
           "settings": [
             {
               "setting": "md.numen.views.plex.graph/references",
               "options": [
-                { "value": "off", "title": "settings.plex.references.off.title", "detail": "settings.plex.references.off.detail" },
-                { "value": "outgoing", "title": "settings.plex.references.outgoing.title", "detail": "settings.plex.references.outgoing.detail" },
-                { "value": "incoming", "title": "settings.plex.references.incoming.title", "detail": "settings.plex.references.incoming.detail" },
-                { "value": "both", "title": "settings.plex.references.both.title", "detail": "settings.plex.references.both.detail" }
+                {
+                  "value": "off",
+                  "title": "settings.plex.references.off.title",
+                  "detail": "settings.plex.references.off.detail"
+                },
+                {
+                  "value": "outgoing",
+                  "title": "settings.plex.references.outgoing.title",
+                  "detail": "settings.plex.references.outgoing.detail"
+                },
+                {
+                  "value": "incoming",
+                  "title": "settings.plex.references.incoming.title",
+                  "detail": "settings.plex.references.incoming.detail"
+                },
+                {
+                  "value": "both",
+                  "title": "settings.plex.references.both.title",
+                  "detail": "settings.plex.references.both.detail"
+                }
               ]
+            }
+          ]
+        },
+        {
+          "title": "settings.plex.groups.active",
+          "settings": [
+            {
+              "setting": "md.numen.views.plex.graph/activateCreated",
+              "title": "settings.plex.activateCreated"
             },
-            { "setting": "md.numen.views.plex.graph/activateCreated" },
-            { "setting": "md.numen.views.plex.graph/activateLinked" },
+            {
+              "setting": "md.numen.views.plex.graph/activateLinked",
+              "title": "settings.plex.activateLinked"
+            }
+          ]
+        },
+        {
+          "title": "settings.plex.groups.look",
+          "note": "settings.plex.groups.lookNote",
+          "settings": [
             {
               "setting": "md.numen.views.plex.graph/showPills",
               "editor": "options",
@@ -45,7 +75,6 @@
                 { "value": false, "title": "settings.plex.pills.off" }
               ]
             },
-            { "setting": "md.numen.views.plex.graph/alignToGrid" },
             {
               "setting": "md.numen.views.plex.graph/lineThickness",
               "preview": "plex",
@@ -65,7 +94,8 @@
                 { "value": 420, "title": "settings.plex.animation.normal" },
                 { "value": 800, "title": "settings.plex.animation.slow" }
               ]
-            }
+            },
+            { "setting": "md.numen.views.plex.graph/alignToGrid" }
           ]
         }
       ]
@@ -73,7 +103,6 @@
     {
       "id": "sync",
       "title": "settings.sections.sync.title",
-      "detail": "settings.sections.sync.detail",
       "blocks": ["sync"],
       "groups": [
         {
@@ -98,10 +127,10 @@
     {
       "id": "search",
       "title": "settings.sections.search.title",
-      "detail": "settings.sections.search.detail",
       "blocks": ["search"],
       "groups": [
         {
+          "note": "settings.search.piecesNote",
           "settings": [
             {
               "setting": "md.numen.engines.embeddings/minChunkLength",
@@ -126,12 +155,14 @@
     {
       "id": "chat-history",
       "title": "settings.sections.chats.title",
-      "detail": "settings.sections.chats.detail",
       "groups": [
         {
           "settings": [
             { "setting": "md.numen.agents.chat.history/searchEnabled" },
-            { "setting": "md.numen.agents.chat.history/toolsEnabled" }
+            {
+              "setting": "md.numen.agents.chat.history/toolsEnabled",
+              "title": "settings.chats.toolsEnabled"
+            }
           ]
         }
       ]
@@ -139,7 +170,6 @@
     {
       "id": "agent",
       "title": "settings.sections.agent.title",
-      "detail": "settings.sections.agent.detail",
       "groups": [
         {
           "settings": [
@@ -156,7 +186,6 @@
     {
       "id": "dictation",
       "title": "settings.sections.dictation.title",
-      "detail": "settings.sections.dictation.detail",
       "groups": [
         {
           "settings": [
@@ -169,7 +198,6 @@
             {
               "setting": "app/speech.language",
               "title": "settings.dictation.language.title",
-              "detail": "settings.dictation.language.detail",
               "editor": "page",
               "optionTexts": "dictation.languages"
             }

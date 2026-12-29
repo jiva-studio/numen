@@ -3,9 +3,8 @@
  * `sections.json` names, else the one its declared type implies (boolean: a switch; enum and range: options). A
  * setting of another type that names no editor is not drawn. A switch changes in its row; options open a sheet or a
  * page. The options are the ones `sections.json` lists, else the ones the manifest declares; a setting edited by
- * options that has none is an error in `sections.json`, or is not drawn when they come from the installation. Every
- * row has a second line: the one `sections.json` gives, else the description in the manifest; a listed setting with
- * neither is an error in `sections.json` too.
+ * options that has none is an error in `sections.json`, or is not drawn when they come from the installation. The
+ * detail, the one `sections.json` gives, else the description in the manifest, is shown in the sheet of the options.
  */
 import { getPluginText } from '@numen/plugin-host'
 import { getLanguage } from '@numen/ui'
@@ -53,7 +52,6 @@ export function getSettingRows(
 
 function getRow(one: ListedSetting, declared: DeclaredSetting, editor: SettingEditor): SettingRow {
   const detail = one.detail ? t(one.detail) : (declared.description ?? '')
-  if (!detail) throw new Error(`sections.json lists ${one.setting} with no second line`)
   const options = getOptions(one, declared)
   if (editor !== 'switch' && options.length === 0) {
     throw new Error(`sections.json lists ${one.setting} with no options`)
@@ -86,10 +84,11 @@ function translateSetting(pluginId: string, setting: DeclaredSetting): DeclaredS
     ...setting,
     title: getPluginText(pluginId, title, {}),
     description: getPluginText(pluginId, description, {}),
-    options: options?.map((one) => ({
-      ...one,
-      title: getPluginText(isProvider ? one.value : pluginId, one.title ?? one.value, {}),
-    })) ?? null,
+    options:
+      options?.map((one) => ({
+        ...one,
+        title: getPluginText(isProvider ? one.value : pluginId, one.title ?? one.value, {}),
+      })) ?? null,
   }
 }
 
@@ -124,7 +123,10 @@ function getOption(option: ListedOption, unit?: SettingUnit): RowOption {
     const detail = option.detail && t(option.detail)
     return { id: String(option.value), text: t(option.title), detail }
   }
-  return { id: String(option), text: typeof option === 'number' ? formatNumber(option, unit) : option }
+  return {
+    id: String(option),
+    text: typeof option === 'number' ? formatNumber(option, unit) : option,
+  }
 }
 
 function formatNumber(value: number, unit?: SettingUnit): string {

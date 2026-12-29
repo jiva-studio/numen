@@ -52,12 +52,15 @@ function onDelete(): void {
   <SettingsGroup>
     <ValueRow
       :title="t('settings.chats.keepChats')"
-      :detail="t('settings.chats.allVaults')"
       :value="periodText"
       :is-static="!choice"
       @open="isChoosing = true"
     />
-    <ValueRow :title="t('settings.chats.deleteData')" :detail="t('settings.chats.currentVault')" @open="onAskDelete" />
+    <ValueRow
+      :title="t('settings.chats.deleteData')"
+      :detail="t('settings.chats.currentVault')"
+      @open="onAskDelete"
+    />
   </SettingsGroup>
   <PageNote v-if="problem" tone="alarm" role="alert">{{ problem }}</PageNote>
 

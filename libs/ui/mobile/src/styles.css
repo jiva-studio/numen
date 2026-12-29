@@ -125,7 +125,7 @@
   align-items: center;
   box-sizing: border-box;
   inline-size: 100%;
-  min-block-size: var(--numen-sheet-row);
+  min-block-size: var(--settings-row-height, var(--numen-sheet-row));
   padding: 0.5rem var(--numen-sheet-row-pad);
   border: 0;
   border-radius: var(--numen-radius-sheet-row);

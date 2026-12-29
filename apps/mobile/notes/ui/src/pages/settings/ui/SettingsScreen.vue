@@ -15,11 +15,11 @@ import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
 import type { NavigationStack } from '@/shared/model/navigationStack'
 import SECTIONS from '../sections.json'
-import { getRootDetails, getSyncState } from '../lib/rootDetails'
 import { getSettingRows } from '../lib/settingRows'
 import type { Section } from '../lib/settings'
 import type { SettingsApis } from '../model/settingsApis'
 import { useAccountSteps } from '../model/useAccountSteps'
+import { useRootValues } from '../model/useRootValues'
 import { useSettingRows } from '../model/useSettingRows'
 import { useSettingsScreen } from '../model/useSettingsScreen'
 import AccountSubpage from './account/AccountSubpage.vue'
@@ -51,22 +51,19 @@ const sections = computed(() =>
 const page = nav.page
 const section = computed(() => sections.value.find((one) => one.id === page.value))
 const { shown: options, getValueText } = useSettingRows(sections, settings, page)
-const title = computed(() => options.value?.row.title ?? t(PAGE_TITLES[page.value] ?? section.value?.title ?? 'settings.title'))
+const title = computed(
+  () =>
+    options.value?.row.title ??
+    t(PAGE_TITLES[page.value] ?? section.value?.title ?? 'settings.title'),
+)
 const boughtPlan = computed(() => (page.value === 'thanks' ? subscription.plan.value : null))
 const footActions = computed(() =>
-  page.value === 'scan' && link.device.problem.value !== '' ? SCAN_AGAIN : getFootActions(page.value),
+  page.value === 'scan' && link.device.problem.value !== ''
+    ? SCAN_AGAIN
+    : getFootActions(page.value),
 )
-const details = computed(() => {
-  const identity = props.apis.state.identity.current.value
-  return getRootDetails({
-    identity,
-    plan: subscription.isBuying.value ? null : (subscription.plan.value ?? undefined),
-    themeName: getThemeName(themes),
-    syncLabel: getSyncState(identity, sync.connection.status.value !== undefined, sync.connection.label.value),
-    isSearchOn: search.isOn.value,
-    languageName: getValueText('app/speech.language'),
-  })
-})
+const hasNoIdentity = computed(() => props.apis.state.identity.current.value === null)
+const values = useRootValues(props.apis, screen, themes, () => getValueText('app/speech.language'))
 
 /* --------------------------------- Hooks ---------------------------------- */
 watch(
@@ -122,7 +119,9 @@ function getFootActions(shown: string) {
 
 function hasContent(one: Section): boolean {
   if ((one.blocks ?? []).length > 0 || !settings.isKnown.value) return true
-  return (one.groups ?? []).some((group) => getSettingRows(group.settings, settings.plugins.value).length > 0)
+  return (one.groups ?? []).some(
+    (group) => getSettingRows(group.settings, settings.plugins.value).length > 0,
+  )
 }
 </script>
 
@@ -139,7 +138,8 @@ function hasContent(one: Section): boolean {
         v-if="page === 'root'"
         :sections="sections"
         :problems="problems.shown.value"
-        :details="details"
+        :values="values"
+        :has-no-identity="hasNoIdentity"
         @open="nav.open"
         @open-problem="onOpenProblem"
         @dismiss="problems.dismiss"
@@ -158,11 +158,7 @@ function hasContent(one: Section): boolean {
       />
       <SubscriptionPlans v-else-if="page === 'plans'" :sub="subscription" />
       <ThemePage v-else-if="page === 'theme'" :themes="themes" />
-      <OptionsPage
-        v-else-if="options"
-        v-bind="options"
-        @write="onWrite"
-      />
+      <OptionsPage v-else-if="options" v-bind="options" @write="onWrite" />
       <SectionPage
         v-else-if="section"
         :key="section.id"

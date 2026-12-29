@@ -40,14 +40,14 @@ export async function closeSettings(app: VueWrapper): Promise<void> {
 }
 
 const TITLES = {
-  account: 'Account',
+  account: 'Identity',
   subscription: 'Subscription',
-  appearance: 'Appearance',
-  plex: 'Plex',
   sync: 'Sync',
-  search: 'Search',
-  agent: 'Numen Agent',
+  appearance: 'Appearance',
   dictation: 'Dictation',
+  plex: 'Plex',
+  search: 'Semantic search',
+  agent: 'Numen Agent',
 } as const
 
 export type SectionId = keyof typeof TITLES
@@ -63,12 +63,16 @@ export const listSections = (app: VueWrapper): string[] =>
   findRows(app).map((row) => getSectionId(row.attributes('data-testid')))
 
 /** The rows of the first page themselves, to tell a row that stays from one drawn anew. */
-export const listRowElements = (app: VueWrapper): Element[] => findRows(app).map((row) => row.element)
+export const listRowElements = (app: VueWrapper): Element[] =>
+  findRows(app).map((row) => row.element)
 
-/** The line under the name of a section; empty when its row stands without one. */
+/** What a section says beside its name; empty when its row stands without it. */
 export const readLine = (app: VueWrapper, id: SectionId): string =>
   app.get(`[data-testid="settings-${id}"]`).text().replace(TITLES[id], '').trim()
 
 /** The plan the subscription page names as the current one; empty while it names none. */
 export const readPlan = (app: VueWrapper): string =>
-  app.findAllComponents(ValueRow).find((row) => row.props('title') === 'Plan')?.props('value') ?? ''
+  app
+    .findAllComponents(ValueRow)
+    .find((row) => row.props('title') === 'Plan')
+    ?.props('value') ?? ''

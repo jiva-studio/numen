@@ -65,7 +65,6 @@ vi.mock('@capacitor/preferences', () => ({
 }))
 
 const PLUS_ON_HOLD = { ...createSubscription('readOnly'), plan: 'plus-month', role: 'owner', store: 'googlePlay', isPaymentFailed: true }
-const RESTORE_DETAIL = 'A subscription bought with this store account'
 const MOVE_DETAIL = 'Move the subscription of this Google account to this identity'
 const NO_CONNECTION = "Can't reach Google Play"
 const NOT_CONFIRMED = 'Paid, waiting for confirmation'
@@ -156,7 +155,7 @@ describe('the plans', () => {
     ])
     expect(app.text()).toContain('Save 25%')
     expect(app.text()).not.toContain('$')
-    expect(readRestoreRow(app)).toBe(`Restore purchases${RESTORE_DETAIL}`)
+    expect(readRestoreRow(app)).toBe('Restore purchases')
     await app.get('[role="radio"][value="yearly"]').trigger('click')
     expect(listPlans(app)[0]).toMatch(/^Light.*54,00 €per year$/)
   })
@@ -194,14 +193,22 @@ describe('the plans', () => {
     expect(app.text()).not.toMatch(/website|numen\.md/i)
   })
 
-  it.each([
-    ['creates one', /^Create identity/],
-    ['restores a purchase', /^Restore purchases/],
-  ])('are not shown on a phone without an identity, and the row that %s opens the Account page', async (_row, name) => {
+  it('are not shown on a phone without an identity, whose row shows the words of a new one at once', async () => {
+    const { app } = await openSubscription({ identity: undefined })
+    expect(findPlans(app)).toHaveLength(0)
+
+    await tap(/^Create identity/)
+
+    expect(has(app, 'recovery-words')).toBe(true)
+    await tap('Back')
+    expect(has(app, 'restore-purchases')).toBe(true)
+  })
+
+  it('are not shown on a phone without an identity, and Restore purchases opens the Account page', async () => {
     const { app, core } = await openSubscription({ identity: undefined }, { purchases: [PAID_BEFORE] })
     expect(findPlans(app)).toHaveLength(0)
 
-    await tap(name)
+    await tap(/^Restore purchases/)
 
     expect(has(app, 'restore-from-words')).toBe(true)
     expect(listRestores(core)).toEqual([])

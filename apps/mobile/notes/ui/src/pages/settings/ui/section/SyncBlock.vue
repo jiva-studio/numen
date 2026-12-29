@@ -7,7 +7,14 @@
  * its sheet asks.
  */
 import { ref, shallowRef } from 'vue'
-import { ActionSheet, PageNote, SettingsGroup, SwitchRow, TextField, ValueRow } from '@numen/mobile-ui'
+import {
+  ActionSheet,
+  PageNote,
+  SettingsGroup,
+  SwitchRow,
+  TextField,
+  ValueRow,
+} from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { RemoteVault, SyncedData } from '@/entities/synced-vault'
 import { t } from '@/shared/lib/t'
@@ -37,7 +44,10 @@ function onPhoneOpen(vault: PhoneVaultRow): void {
 function onPhoneDone(vault: PhoneVaultRow): void {
   phoneAsked.value = null
   const { act } = props.vaults
-  runInBackground(vault.isSynced ? act.removeFromPhone(vault) : act.turnOnSync(vault.id), reportFailure)
+  runInBackground(
+    vault.isSynced ? act.removeFromPhone(vault) : act.turnOnSync(vault.id),
+    reportFailure,
+  )
 }
 
 function onCloudDone(vault: RemoteVault): void {
@@ -58,7 +68,9 @@ function onCreate(): void {
 </script>
 
 <template>
-  <PageNote v-if="hasNoIdentity && sync.stage.value === 'noIdentity'" is-intro>{{ t('settings.identity.noIdentity') }}</PageNote>
+  <PageNote v-if="hasNoIdentity && sync.stage.value === 'noIdentity'" is-intro>
+    {{ t('settings.identity.noIdentity') }}
+  </PageNote>
   <template v-else-if="sync.stage.value === 'identity'">
     <SettingsGroup :title="t('settings.sync.onThisPhone')">
       <ValueRow
@@ -88,12 +100,15 @@ function onCreate(): void {
         :key="`${row.owner}/${row.id}`"
         :model-value="row.isOn"
         :title="row.title"
-        :detail="row.description"
         @update:model-value="data.toggle(row, $event)"
       />
     </SettingsGroup>
-    <PageNote v-if="data.problem.value" tone="alarm" role="alert">{{ data.problem.value }}</PageNote>
-    <PageNote v-if="vaults.problem.value" tone="alarm" role="alert">{{ vaults.problem.value }}</PageNote>
+    <PageNote v-if="data.problem.value" tone="alarm" role="alert">
+      {{ data.problem.value }}
+    </PageNote>
+    <PageNote v-if="vaults.problem.value" tone="alarm" role="alert">
+      {{ vaults.problem.value }}
+    </PageNote>
   </template>
 
   <ActionSheet
@@ -128,6 +143,11 @@ function onCreate(): void {
     @update:open="onNaming"
     @done="onCreate"
   >
-    <TextField v-model="newName" :label="t('settings.sync.vaultName')" is-selected-on-focus @enter="onCreate" />
+    <TextField
+      v-model="newName"
+      :label="t('settings.sync.vaultName')"
+      is-selected-on-focus
+      @enter="onCreate"
+    />
   </ActionSheet>
 </template>

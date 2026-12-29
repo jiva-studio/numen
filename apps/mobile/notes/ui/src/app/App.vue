@@ -125,6 +125,7 @@ function getLevel(): number {
           isFinishing: dictation.isFinishing.value,
           getLevel,
         },
+        dictationError: dictation.error.value,
       }"
       :plugins="{
         kinds: services.phone.kinds.value,

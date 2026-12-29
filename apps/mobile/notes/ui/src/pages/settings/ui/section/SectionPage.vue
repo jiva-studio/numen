@@ -4,13 +4,7 @@
  * each drawn from the declaration in its plugin's manifest, and the saved chats under the settings of Chats.
  */
 import { computed, ref } from 'vue'
-import {
-  ActionSheet,
-  PageNote,
-  SettingsGroup,
-  StatusCard,
-  ValueRow,
-} from '@numen/mobile-ui'
+import { ActionSheet, PageNote, SettingsGroup, StatusCard, ValueRow } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { SettingValue } from '@/entities/plugin-settings'
 import { SearchSettings } from '@/features/search-settings'
@@ -125,6 +119,7 @@ function onWrite(name: string, value: SettingValue): void {
       :subscriptions-url="apis.subscriptionsUrl"
       :usage="apis.usage"
       @open="emit('open', $event)"
+      @create="emit('create')"
       @open-link="apis.openLink"
     />
     <ThemeBlock
@@ -152,8 +147,11 @@ function onWrite(name: string, value: SettingValue): void {
       <SettingsGroup>
         <ValueRow
           :title="t('settings.appearance.tabTransition')"
-          :detail="t('settings.appearance.tabTransitionDetail')"
-          :value="tabTransition.isSimple.value ? t('settings.appearance.simple') : t('settings.appearance.standard')"
+          :value="
+            tabTransition.isSimple.value
+              ? t('settings.appearance.simple')
+              : t('settings.appearance.standard')
+          "
           data-testid="tab-transition"
           @open="isTransitionOpen = true"
         />
@@ -208,7 +206,6 @@ function onWrite(name: string, value: SettingValue): void {
   <ActionSheet
     v-model:open="isTransitionOpen"
     :title="t('settings.appearance.tabTransition')"
-    :detail="t('settings.appearance.tabTransitionDetail')"
     :items="transitions"
     :current="tabTransition.isSimple.value ? 'simple' : 'standard'"
     :cancel-label="t('common.cancel')"

@@ -10,12 +10,16 @@ import type { Agent, ChatHistoryApi } from '@/features/agent-chat'
 import type { FileTextApi } from '@/features/file-text'
 import type { StartedPlugins } from '../NotePage/NotePage.types'
 
-/** What the home screen takes of the device: its timer, its keyboard, and where the recent notes are kept. */
+/**
+ * What the home screen takes of the device: its timer, its keyboard, where the recent notes are kept, and the dictation
+ * with the reason the last one failed.
+ */
 interface HomeDevice {
   readonly timer: Timer
   readonly keyboard: Keyboard
   readonly storage: RecentStorage
   readonly dictation?: DictationStatus
+  readonly dictationError?: string | null
   readonly isSimpleTabTransition?: boolean
 }
 

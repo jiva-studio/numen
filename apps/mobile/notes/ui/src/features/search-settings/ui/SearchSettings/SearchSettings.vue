@@ -52,7 +52,7 @@ function onChooseSource(id: string): void {
       <SwitchRow
         :model-value="search?.isOn ?? false"
         :title="t('semanticSearch.title')"
-        :detail="statusLines[0] ?? t('semanticSearch.description')"
+        :detail="statusLines[0] ?? ''"
         :is-disabled="!search"
         :is-busy="isBusy"
         data-testid="semantic-search"

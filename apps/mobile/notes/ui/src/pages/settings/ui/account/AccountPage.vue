@@ -76,19 +76,16 @@ function onDeleteCloudData(): void {
     <SettingsGroup>
       <ValueRow
         :title="t('settings.identity.create')"
-        :detail="t('settings.identity.createDetail')"
         data-testid="create-identity"
         @open="emit('create')"
       />
       <ValueRow
         :title="t('settings.identity.restoreFromWords')"
-        :detail="t('settings.identity.restoreFromWordsDetail')"
         data-testid="restore-from-words"
         @open="emit('restore')"
       />
       <ValueRow
         :title="t('deviceLink.useExisting')"
-        :detail="t('deviceLink.joinHint')"
         data-testid="use-existing"
         @open="emit('scan')"
       />
@@ -98,7 +95,11 @@ function onDeleteCloudData(): void {
   <template v-else-if="identity">
     <CodeHeading :icon="Fingerprint" :title="t('settings.identity.title')" :code="code" />
     <SettingsGroup v-if="identity.isBackedUp" :title="t('settings.identity.recoveryWords')">
-      <ValueRow :title="t('settings.identity.wordsChecked')" :detail="t('identity.failures.noKeptWords')" is-static />
+      <ValueRow
+        :title="t('settings.identity.wordsChecked')"
+        :detail="t('identity.failures.noKeptWords')"
+        is-static
+      />
     </SettingsGroup>
     <template v-else>
       <SettingsGroup>
@@ -110,19 +111,18 @@ function onDeleteCloudData(): void {
         />
         <ValueRow
           :title="t('settings.identity.restoreFromWords')"
-          :detail="t('settings.identity.restoreFromWordsDetail')"
           data-testid="restore-from-words"
           @open="emit('restore')"
         />
       </SettingsGroup>
     </template>
-    <DevicesGroup
-      :devices="devices.rows.value"
-      @open="opened = $event"
-      @link="emit('link')"
-    />
-    <PageNote v-if="devices.problem.value" tone="alarm" role="alert">{{ devices.problem.value }}</PageNote>
-    <PageNote v-if="cloudData.isDeleted.value" role="status">{{ t('settings.identity.cloudDataDeleted') }}</PageNote>
+    <DevicesGroup :devices="devices.rows.value" @open="opened = $event" @link="emit('link')" />
+    <PageNote v-if="devices.problem.value" tone="alarm" role="alert">
+      {{ devices.problem.value }}
+    </PageNote>
+    <PageNote v-if="cloudData.isDeleted.value" role="status">
+      {{ t('settings.identity.cloudDataDeleted') }}
+    </PageNote>
     <SettingsGroup>
       <ValueRow
         v-if="cloudData.canDelete.value"
@@ -131,7 +131,11 @@ function onDeleteCloudData(): void {
         data-testid="delete-cloud-data"
         @open="isDeletingCloudData = true"
       />
-      <ValueRow :title="t('settings.identity.delete')" :detail="t('settings.identity.deleteDetail')" @open="isDeleting = true" />
+      <ValueRow
+        :title="t('settings.identity.delete')"
+        :detail="t('settings.identity.deleteDetail')"
+        @open="isDeleting = true"
+      />
     </SettingsGroup>
     <ActionSheet
       v-model:open="isDeletingCloudData"
@@ -152,9 +156,9 @@ function onDeleteCloudData(): void {
       :cancel-label="t('common.done')"
       @update:open="opened = null"
     >
-      <span class="account-page__fingerprint" data-testid="device-fingerprint">{{
-        breakFingerprint(opened.fingerprint)
-      }}</span>
+      <span class="account-page__fingerprint" data-testid="device-fingerprint">
+        {{ breakFingerprint(opened.fingerprint) }}
+      </span>
     </ActionSheet>
     <ActionSheet
       v-else-if="opened"
@@ -168,9 +172,9 @@ function onDeleteCloudData(): void {
       @update:open="opened = null"
       @done="onRemove(opened)"
     >
-      <span class="account-page__fingerprint" data-testid="device-fingerprint">{{
-        breakFingerprint(opened.fingerprint)
-      }}</span>
+      <span class="account-page__fingerprint" data-testid="device-fingerprint">
+        {{ breakFingerprint(opened.fingerprint) }}
+      </span>
     </ActionSheet>
     <ActionSheet
       v-model:open="isDeleting"

@@ -97,6 +97,7 @@ const root = useTemplateRef<HTMLButtonElement>('root')
 
 .floating-button--positive {
   background: var(--numen-positive);
+  box-shadow: var(--numen-panel-shadow);
   color: var(--numen-surface);
 }
 

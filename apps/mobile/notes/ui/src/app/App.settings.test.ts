@@ -121,7 +121,9 @@ describe('an action of the settings that fails', () => {
     await tap('5 minutes')
 
     const toasts = [...document.querySelectorAll('[role="alert"]')]
-    expect(toasts.map((toast) => toast.textContent)).toEqual(['Setting not savedNumen is not responding'])
+    expect(toasts.map((toast) => toast.textContent)).toEqual([
+      'Setting not savedNumen is not responding',
+    ])
     expect(app.get('[data-testid="settings-screen"] h1').text()).toBe('Sync')
   })
 })
@@ -134,16 +136,16 @@ describe('the first page of the settings', () => {
     await openSettings()
 
     expect(listSections(app)).toEqual(SECTION_IDS)
-    expect(readLine(app, 'account')).toBe('Identity 3F2A … 84D1')
-    expect(readLine(app, 'search')).toBe('Semantic search on')
+    expect(readLine(app, 'account')).toBe('3F2A … 84D1')
+    expect(readLine(app, 'search')).toBe('On')
     const rows = listRowElements(app)
 
     await answers.answer()
     await flushPromises()
 
     expect(listRowElements(app)).toEqual(rows)
-    expect(readLine(app, 'account')).toBe('Identity 3F2A … 84D1')
-    expect(readLine(app, 'search')).toBe('Semantic search on')
+    expect(readLine(app, 'account')).toBe('3F2A … 84D1')
+    expect(readLine(app, 'search')).toBe('On')
     expect(readLine(app, 'subscription')).toBe('Plus')
   })
 
@@ -154,7 +156,7 @@ describe('the first page of the settings', () => {
     await openSettings()
 
     expect(readLine(app, 'account')).toBe('Create identity')
-    expect(readLine(app, 'subscription')).toBe('Choose a plan')
+    expect(readLine(app, 'subscription')).toBe('No plan')
   })
 
   it('has no line for the identity and the subscription before the core answered at all', async () => {
@@ -168,7 +170,7 @@ describe('the first page of the settings', () => {
 
     await identity.answer()
     expect(readLine(app, 'account')).toBe('Create identity')
-    expect(readLine(app, 'subscription')).toBe('Choose a plan')
+    expect(readLine(app, 'subscription')).toBe('No plan')
   })
 
   it('keeps the identity it knows when a later read of it fails', async () => {
@@ -182,7 +184,7 @@ describe('the first page of the settings', () => {
 
     await openSettings()
 
-    expect(readLine(app, 'account')).toBe('Identity 3F2A … 84D1')
+    expect(readLine(app, 'account')).toBe('3F2A … 84D1')
   })
 
   it('stacks the missing backup of the identity at once', async () => {
@@ -201,7 +203,9 @@ describe('the first page of the settings', () => {
     await closeSettings(app)
     await tap(/, switch vault$/)
     await tap(/Garden/)
-    await vi.waitFor(() => expect(app.find('button[aria-label="Garden, switch vault"]').exists()).toBe(true))
+    await vi.waitFor(() =>
+      expect(app.find('button[aria-label="Garden, switch vault"]').exists()).toBe(true),
+    )
     core.hold()
 
     await openSettings()
@@ -250,10 +254,9 @@ describe('the sections of the settings before the core answers again', () => {
 
     await openSettings('sync')
 
-    expect(app.findAll('[data-testid="phone-vault"]').map((row) => row.attributes('data-vault-name'))).toEqual([
-      'numen',
-      'Garden',
-    ])
+    expect(
+      app.findAll('[data-testid="phone-vault"]').map((row) => row.attributes('data-vault-name')),
+    ).toEqual(['numen', 'Garden'])
     expect(app.text()).not.toContain('Only on this phone')
 
     await answers.answer()
@@ -314,7 +317,8 @@ describe('the sections of the settings before the core answers again', () => {
 })
 
 describe('the settings read again', () => {
-  const getInterval = (app: VueWrapper): string => app.get('[data-setting="md.numen.sync/syncIntervalSeconds"]').text()
+  const getInterval = (app: VueWrapper): string =>
+    app.get('[data-setting="md.numen.sync/syncIntervalSeconds"]').text()
 
   it('shows the last value of a setting at once and changes it in place', async () => {
     const { core, app } = await startPhone()
@@ -357,7 +361,7 @@ describe('the settings read again', () => {
     expect(isSearchSwitchOn(app)).toBe('false')
 
     await tap('Back')
-    expect(readLine(app, 'search')).toBe('Semantic search off')
+    expect(readLine(app, 'search')).toBe('Off')
   })
 
   it('does not bring back an identity deleted while a slower read waits', async () => {
@@ -373,7 +377,7 @@ describe('the settings read again', () => {
     expect(app.find('[data-testid="create-identity"]').exists()).toBe(true)
     await tap('Back')
     expect(readLine(app, 'account')).toBe('Create identity')
-    expect(readLine(app, 'subscription')).toBe('Choose a plan')
+    expect(readLine(app, 'subscription')).toBe('No plan')
   })
 })
 
