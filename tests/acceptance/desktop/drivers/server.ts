@@ -243,7 +243,7 @@ export class Server {
   /** Reads the goroutines of the application and of each of its plugin processes, which end. */
   readGoroutines(): Promise<ApplicationLog[]> {
     const certificate = fs.readFileSync(path.join(this.state, 'cert.pem'))
-    return readGoroutines({ baseURL: this.baseURL, certificate, pid: this.getPid(), readLog: () => this.readLog() })
+    return readGoroutines({ baseURL: this.baseURL, certificate, pid: this.getPid() })
   }
 
   /** Ends the binary and starts it again over the same state, which opens the vault it had open. */

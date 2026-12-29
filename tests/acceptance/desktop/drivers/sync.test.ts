@@ -7,7 +7,7 @@ import { ENV_OWN_STACK, OwnStack } from './own-stack.js'
 import type { Scenario } from './scenario.js'
 import { ENV_ACCOUNT_URL, ENV_ROOT_KEY, ENV_URL, NO_STACK_MESSAGE } from './sync-stack.js'
 import { getIntervalSeconds, parsePlans } from '../support/syncArguments.js'
-import { findBackendPids, findChildBackendPids, findPluginPids } from './backend-processes.js'
+import { findBackendPids, findChildBackendPids, findPlugins } from './backend-processes.js'
 import { SYNC_PLUGIN, SyncDriver } from './sync.js'
 
 const execFileMock = vi.hoisted(() => vi.fn())
@@ -52,8 +52,11 @@ describe('the plugin processes of one computer', () => {
   })
 
   it('finds the backends of all plugins of the selected computer', () => {
-    expect(findPluginPids(processes, 101)).toEqual([109, 105])
-    expect(findPluginPids(processes, 107)).toEqual([110])
+    expect(findPlugins(processes, 101)).toEqual([
+      { pid: 109, name: 'tools-logs' },
+      { pid: 105, name: 'numen-sync' },
+    ])
+    expect(findPlugins(processes, 107)).toEqual([{ pid: 110, name: 'numen-sync' }])
   })
 })
 
