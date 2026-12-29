@@ -102,6 +102,30 @@ describe('the History plugin on the phone', () => {
     expect(wrapper.text()).toContain('Tomatoes')
   })
 
+  it('shows the received changes after a retry of the read that failed', async () => {
+    let receive: () => void = vi.fn()
+    const listChanges = vi
+      .fn<HistoryHost['listChanges']>()
+      .mockResolvedValueOnce(asValue([change(1)]))
+      .mockResolvedValueOnce(asFailure({ error: 'notFound', message: '' }))
+      .mockResolvedValue(asValue([change(2, { path: 'Garden/Peppers.md' }), change(1)]))
+    const { wrapper } = await openPage({
+      ...createHistory(listChanges),
+      watchChanges: (_vaultId, handler) => {
+        receive = handler
+        return { dispose: () => undefined }
+      },
+    })
+    receive()
+    await flushPromises()
+
+    const retry = wrapper.findAll('button').find((one) => one.text() === 'Try again')
+    await retry!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Peppers')
+  })
+
   it('shows consecutive edits of one file as one row', async () => {
     const { wrapper } = await openPage(serve([change(2), change(1, { kind: 'create' })]))
 

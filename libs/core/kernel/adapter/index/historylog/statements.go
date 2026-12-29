@@ -47,6 +47,9 @@ var claimSQL string
 //go:embed sql/release.sql
 var releaseSQL string
 
+//go:embed sql/confirm.sql
+var confirmSQL string
+
 //go:embed sql/has_entry.sql
 var hasEntrySQL string
 

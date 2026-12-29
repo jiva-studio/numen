@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -27,6 +28,8 @@ type Unwritten interface {
 	ListUnwritten(ctx context.Context, vaultID domain.VaultID, until time.Time) ([]historydomain.SharedEntry, error)
 	// ClaimEntries puts the entries into the file, each no earlier than notBefore, and returns them as they then are.
 	ClaimEntries(ctx context.Context, ids []historydomain.EntryID, file string, notBefore time.Time) ([]historydomain.SharedEntry, error)
+	// ConfirmEntries records that the file holds the entries claimed for it.
+	ConfirmEntries(ctx context.Context, ids []historydomain.EntryID, file string) error
 	// ReleaseEntries takes the entries out of the file they were claimed for.
 	ReleaseEntries(ctx context.Context, ids []historydomain.EntryID) error
 }
@@ -79,9 +82,10 @@ func NewWriteFiles(deps WriteFilesDeps) *WriteFiles {
 // that is written is never merged with a later save. Entries past the size limit of the history, counted from the
 // newest, are written to no file. It writes nothing while another process writes.
 func (u *WriteFiles) Execute(ctx context.Context, v domain.Vault, isLeaving bool) error {
-	until := u.clock.Now()
+	// A wrong clock can put an entry ahead of now, and it is written when the application is left too.
+	until := time.Unix(0, math.MaxInt64)
 	if !isLeaving {
-		until = until.Add(-u.limits.GetLimits().MergeWindow)
+		until = u.clock.Now().Add(-u.limits.GetLimits().MergeWindow)
 	}
 	pending, err := u.entries.ListUnwritten(ctx, v.ID, until)
 	if err != nil || len(pending) == 0 {
@@ -125,10 +129,12 @@ func (u *WriteFiles) write(ctx context.Context, v domain.Vault, pending []histor
 	return nil
 }
 
-// openFile is a file the device adds to: its state and its bytes. A new file has no name and no bytes.
+// openFile is a file the device adds to: its state, its bytes and the size of its contents unpacked. A new file
+// has no name and no bytes.
 type openFile struct {
-	state historydomain.FileState
-	data  []byte
+	state   historydomain.FileState
+	data    []byte
+	decoded int
 }
 
 func (u *WriteFiles) openCurrent(ctx context.Context, v domain.Vault) (openFile, error) {
@@ -145,8 +151,9 @@ func (u *WriteFiles) openCurrent(ctx context.Context, v domain.Vault) (openFile,
 	if errors.Is(err, edit.ErrNotExist) {
 		return old, nil
 	}
+	var file historydomain.File
 	if err == nil {
-		_, err = u.format.DecodeFile(ctx, data, historydomain.MaxSharedContentSize)
+		file, err = u.format.DecodeFile(ctx, data, historydomain.MaxSharedContentSize)
 	}
 	if errors.Is(err, historydomain.ErrDamagedFile) || errors.Is(err, historydomain.ErrNewerFile) {
 		return old, nil
@@ -154,7 +161,7 @@ func (u *WriteFiles) openCurrent(ctx context.Context, v domain.Vault) (openFile,
 	if err != nil {
 		return openFile{}, err
 	}
-	return openFile{state: states[at], data: data}, nil
+	return openFile{state: states[at], data: data, decoded: countBytes(file.Contents)}, nil
 }
 
 func (u *WriteFiles) createName() (string, error) {
@@ -216,17 +223,20 @@ func (u *WriteFiles) appendEntries(
 	ctx context.Context, v domain.Vault, current openFile, pending []historydomain.SharedEntry,
 ) (openFile, error) {
 	name := current.state.Name
-	claimed, err := u.entries.ClaimEntries(ctx, listIDs(pending), name, current.state.LastTime)
+	claimed, err := u.entries.ClaimEntries(ctx, listIDs(pending), historydomain.PendingPrefix+name, current.state.LastTime)
 	if err != nil || len(claimed) == 0 {
 		return current, err
 	}
-	data, err := u.writeFile(ctx, v, current, claimed)
+	data, decoded, err := u.writeFile(ctx, v, current, claimed)
 	if err != nil {
 		return current, errors.Join(err, u.entries.ReleaseEntries(ctx, listIDs(claimed)))
 	}
+	if err := u.entries.ConfirmEntries(ctx, listIDs(claimed), name); err != nil {
+		return current, err
+	}
 	state := historydomain.FileState{
 		Name: name, Size: int64(len(data)), LastTime: current.state.LastTime,
-		IsCurrent: len(data) <= historydomain.FileSizeLimit,
+		IsCurrent: len(data) <= historydomain.FileSizeLimit && decoded <= historydomain.DecodedSizeLimit,
 	}
 	for _, one := range claimed {
 		if one.Entry.Time.After(state.LastTime) {
@@ -239,21 +249,29 @@ func (u *WriteFiles) appendEntries(
 	if !state.IsCurrent {
 		return openFile{state: historydomain.FileState{LastTime: state.LastTime}}, nil
 	}
-	return openFile{state: state, data: data}, nil
+	return openFile{state: state, data: data, decoded: decoded}, nil
 }
 
 func (u *WriteFiles) writeFile(
 	ctx context.Context, v domain.Vault, current openFile, claimed []historydomain.SharedEntry,
-) ([]byte, error) {
+) (data []byte, decoded int, err error) {
 	contents, err := u.readContents(ctx, claimed)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	data, err := u.format.AppendToFile(ctx, current.data, historydomain.File{Entries: claimed, Contents: contents})
+	data, err = u.format.AppendToFile(ctx, current.data, historydomain.File{Entries: claimed, Contents: contents})
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return data, u.files.Write(ctx, v, current.state.Name, bytes.NewReader(data))
+	return data, current.decoded + countBytes(contents), u.files.Write(ctx, v, current.state.Name, bytes.NewReader(data))
+}
+
+func countBytes(contents map[string][]byte) int {
+	total := 0
+	for _, one := range contents {
+		total += len(one)
+	}
+	return total
 }
 
 func (u *WriteFiles) readContents(ctx context.Context, entries []historydomain.SharedEntry) (map[string][]byte, error) {

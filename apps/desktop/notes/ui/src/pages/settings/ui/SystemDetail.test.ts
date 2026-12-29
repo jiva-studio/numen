@@ -913,10 +913,9 @@ describe('the deletion of the history of the shown vault', () => {
     const deletePluginData = vi.fn(() => Promise.resolve(''))
     const { wrapper } = createPage('system', DECLARATION, [], { deletePluginData })
     const tap = async (name: string) => {
-      await wrapper
-        .findAll('button')
-        .find((one) => one.text() === name)
-        ?.trigger('click')
+      const button = wrapper.findAll('button').find((one) => one.text() === name)
+      expect(button, name).toBeDefined()
+      await button!.trigger('click')
       await flushPromises()
     }
     return { wrapper, tap, deletePluginData }

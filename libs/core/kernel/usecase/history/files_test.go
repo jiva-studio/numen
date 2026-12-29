@@ -231,6 +231,26 @@ func TestAFilePastItsSizeIsClosedAndANewOneStarted(t *testing.T) {
 	}
 }
 
+func TestFlushWritesEntryOfUnfinishedWrite(t *testing.T) {
+	phone := openDevice(t)
+	phone.write(t.Context(), t, "Beds/Tomatoes.md", "Water at noon.\n")
+	states := phone.db.Vaults().HistoryFiles()
+	pending, err := states.ListUnwritten(t.Context(), phone.vault.ID, phone.clock.Now().Add(time.Hour))
+	if err != nil || len(pending) == 0 {
+		t.Fatalf("unwritten %v, %v", pending, err)
+	}
+	ids := []historydomain.EntryID{pending[0].Entry.ID}
+	if _, err := states.ClaimEntries(t.Context(), ids, historydomain.PendingPrefix+"history/lost.db", time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+
+	phone.flush(t)
+
+	if got := phone.fileEntries(t, "Beds/Tomatoes.md"); len(got) == 0 {
+		t.Error("the entry is in no file")
+	}
+}
+
 func TestADamagedFileIsReportedOnceAndTheOthersAreRead(t *testing.T) {
 	phone, laptop := openDevice(t), openDevice(t)
 	phone.write(t.Context(), t, "Beds/Tomatoes.md", "Water at noon.\n")

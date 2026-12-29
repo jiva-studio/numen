@@ -25,6 +25,14 @@ const (
 	MaxSharedContentSize = 100 << 20
 	// SkippedFile marks an entry that is written to no file.
 	SkippedFile = "-"
+	// PendingPrefix starts the file of an entry that is being written into it. Such an entry is written again: the
+	// write that claimed it did not finish.
+	PendingPrefix = "?"
+	// DecodedSizeLimit is the size of the contents of a file, unpacked, past which it is closed.
+	DecodedSizeLimit = 16 << 20
+	// MaxDecodedFileSize bounds the contents read of one file together: the two largest contents of one entry, and
+	// what the file held before that entry.
+	MaxDecodedFileSize = 2*MaxSharedContentSize + 2*DecodedSizeLimit
 )
 
 // ErrNewerFile is a file of the history in a format of a newer version.
@@ -86,27 +94,31 @@ func isHash(hash string) bool {
 }
 
 // SelectExpired returns the files to delete, oldest last entry first: those whose last entry is before cutoff, and
-// then the oldest ones until the rest takes at most size bytes. A zero cutoff expires no file by age, and a file
-// that was not read is neither selected nor counted.
+// then the oldest ones until the rest takes at most size bytes. A zero cutoff expires no file by age. The time of a
+// file with no entry read from it is the time it was written.
 func SelectExpired(files []FileState, cutoff time.Time, size int64) []FileState {
-	var read []FileState
+	oldest := slices.Clone(files)
 	var total int64
-	for _, one := range files {
-		if !one.LastTime.IsZero() {
-			read = append(read, one)
-			total += one.Size
-		}
+	for _, one := range oldest {
+		total += one.Size
 	}
-	slices.SortFunc(read, func(a, b FileState) int {
-		return cmp.Or(a.LastTime.Compare(b.LastTime), strings.Compare(a.Name, b.Name))
+	slices.SortFunc(oldest, func(a, b FileState) int {
+		return cmp.Or(a.getAge().Compare(b.getAge()), strings.Compare(a.Name, b.Name))
 	})
 	count := 0
-	for _, one := range read {
-		if !one.LastTime.Before(cutoff) && total <= size {
+	for _, one := range oldest {
+		if !one.getAge().Before(cutoff) && total <= size {
 			break
 		}
 		total -= one.Size
 		count++
 	}
-	return read[:count]
+	return oldest[:count]
+}
+
+func (s FileState) getAge() time.Time {
+	if s.LastTime.IsZero() {
+		return s.ModTime
+	}
+	return s.LastTime
 }

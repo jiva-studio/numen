@@ -201,6 +201,7 @@ func readContents(ctx context.Context, conn *sql.Conn, maxSize int64) (contents 
 	}
 	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
 	contents = map[string][]byte{}
+	left := int64(history.MaxDecodedFileSize)
 	for rows.Next() {
 		var (
 			hash   string
@@ -209,7 +210,7 @@ func readContents(ctx context.Context, conn *sql.Conn, maxSize int64) (contents 
 		if err := rows.Scan(&hash, &packed); err != nil {
 			return nil, err
 		}
-		content, err := decompress(packed, maxSize)
+		content, err := decompress(packed, min(maxSize, left))
 		if err != nil {
 			return nil, fmt.Errorf("the content %q: %w", hash, err)
 		}
@@ -217,6 +218,7 @@ func readContents(ctx context.Context, conn *sql.Conn, maxSize int64) (contents 
 			return nil, fmt.Errorf("the content %q does not match its hash", hash)
 		}
 		contents[hash] = content
+		left -= int64(len(content))
 	}
 	return contents, rows.Err()
 }

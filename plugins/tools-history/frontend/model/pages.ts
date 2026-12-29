@@ -3,6 +3,7 @@
  */
 import { ref, shallowRef } from 'vue'
 import {
+  asValue,
   formatErrorMessage,
   type HistoryChange,
   type HistoryHost,
@@ -19,19 +20,19 @@ async function listNewest(
   history: HistoryHost,
   query: PageQuery,
   { pageSize, wanted }: { pageSize: number; wanted: number },
-  isStale: () => boolean,
+  isOutdated: () => boolean,
 ) {
   let rows: readonly HistoryChange[] = []
   let isFull = true
   while (isFull && rows.length < wanted) {
     const before = rows.at(-1)?.id ?? 0
     const answer = await history.listChanges({ ...query, before, limit: pageSize })
-    if (isStale()) return undefined
-    if (!answer.ok) return { error: answer.error.error }
+    if (isOutdated()) return undefined
+    if (!answer.ok) return answer
     rows = [...rows, ...answer.value]
     isFull = answer.value.length === pageSize
   }
-  return { rows, isFull }
+  return asValue({ rows, isFull })
 }
 
 export function createChangePages(history: HistoryHost | undefined, pageSize: number) {
@@ -92,11 +93,11 @@ export function createChangePages(history: HistoryHost | undefined, pageSize: nu
     if (!listed) return
     isResetting = false
     isLoading.value = false
-    if (!listed.rows) {
-      showFailure(listed.error)
+    if (!listed.ok) {
+      showFailure(listed.error.error)
       return
     }
-    showPage(listed.rows, true, listed.isFull)
+    showPage(listed.value.rows, true, listed.value.isFull)
   }
 
   return {

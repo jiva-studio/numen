@@ -82,6 +82,22 @@ func (r *FileRepository) ClaimEntries(
 	return claimed, nil
 }
 
+// ConfirmEntries records that the file holds the entries claimed for it.
+func (r *FileRepository) ConfirmEntries(ctx context.Context, ids []history.EntryID, file string) error {
+	err := sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
+		for _, id := range ids {
+			if _, err := tx.ExecContext(ctx, confirmSQL, file, id); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("record the history of %s: %w", file, err)
+	}
+	return nil
+}
+
 // ReleaseEntries takes the entries out of the file they were claimed for.
 func (r *FileRepository) ReleaseEntries(ctx context.Context, ids []history.EntryID) error {
 	err := sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {

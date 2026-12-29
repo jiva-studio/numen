@@ -77,14 +77,14 @@ export function createHistoryTimeline(deps: {
       pages.requests.load({ vaultId, path: '', source: 'all' }, isReset),
       pages.requests.fail,
     )
+  const refresh = () =>
+    runInBackground(
+      pages.requests.refresh({ vaultId, path: '', source: 'all' }),
+      pages.requests.fail,
+    )
   const watchReceived = () => {
     received?.dispose()
-    received = deps.history?.watchChanges(vaultId, () =>
-      runInBackground(
-        pages.requests.refresh({ vaultId, path: '', source: 'all' }),
-        pages.requests.fail,
-      ),
-    )
+    received = deps.history?.watchChanges(vaultId, refresh)
   }
   const status = computed<TimelineStatus>(() => {
     if (pages.phase.value === 'unavailable') return 'unavailable'
@@ -108,7 +108,8 @@ export function createHistoryTimeline(deps: {
       loadOlder: () => {
         if (status.value === 'ready' && pages.hasMore.value) load(false)
       },
-      retry: () => load(pages.loaded.value.length === 0),
+      // A list that is there lacks the newest changes after a failed refresh, so it is listed again.
+      retry: () => (pages.loaded.value.length === 0 ? load(true) : refresh()),
       openFile: deps.openFile,
     },
     start: () => {

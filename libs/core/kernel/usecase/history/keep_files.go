@@ -63,21 +63,32 @@ func (u *KeepFiles) Wake(_ domain.VaultID, entryID string) {
 	}
 }
 
-// Execute writes, reads and trims now, every five minutes after and at each wake, until ctx ends. A vault that
-// fails goes to report, and the others go on.
+// Execute writes, reads and trims now and every five minutes after, and reads and trims at each wake, until ctx
+// ends. A vault that fails goes to report, and the others go on.
 func (u *KeepFiles) Execute(ctx context.Context, report window.ErrorHandler) {
+	next, isWriteDue := u.timer.StartTimer(writeInterval), true
 	for ctx.Err() == nil {
-		err := u.visitVaults(func(v domain.Vault) error {
-			return errors.Join(u.write.Execute(ctx, v, false), u.read.Execute(ctx, v, report), u.trim.Trim(ctx, v))
-		})
-		if err != nil && ctx.Err() == nil {
-			report(err)
-		}
+		u.keepAll(ctx, isWriteDue, report)
 		select {
 		case <-ctx.Done():
 		case <-u.wake:
-		case <-u.timer.StartTimer(writeInterval):
+			isWriteDue = false
+		case <-next:
+			next, isWriteDue = u.timer.StartTimer(writeInterval), true
 		}
+	}
+}
+
+func (u *KeepFiles) keepAll(ctx context.Context, isWriteDue bool, report window.ErrorHandler) {
+	err := u.visitVaults(func(v domain.Vault) error {
+		var written error
+		if isWriteDue {
+			written = u.write.Execute(ctx, v, false)
+		}
+		return errors.Join(written, u.read.Execute(ctx, v, report), u.trim.Trim(ctx, v))
+	})
+	if err != nil && ctx.Err() == nil {
+		report(err)
 	}
 }
 
