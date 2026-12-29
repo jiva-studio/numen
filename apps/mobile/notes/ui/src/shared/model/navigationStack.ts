@@ -16,12 +16,8 @@ export interface NavigationStack<T> {
   readonly onBack: (listener: () => void) => () => void
 }
 
-/**
- * A stack that also gives all its screens, the first opened first, and changes them in place with `update`, for one
- * that is known by another name now.
- */
+/** A stack that also changes the screens on it in place with `update`, for one that is known by another name now. */
 export interface OwnedNavigationStack<T> extends NavigationStack<T> {
-  readonly screens: Readonly<Ref<readonly T[]>>
   readonly update: (change: (screen: T) => T) => void
 }
 
@@ -37,7 +33,6 @@ export function createNavigationStack<T>(
   }
 
   return {
-    screens,
     top,
     depth: computed(() => screens.value.length),
     push: (screen) => {

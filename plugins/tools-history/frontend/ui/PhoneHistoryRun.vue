@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /** The files of one agent run or undo as one row that opens. */
 import { computed, useId } from 'vue'
-import { ChevronDown, MessageCircle, Undo2 } from '@lucide/vue'
+import { MessageCircle, Undo2 } from '@lucide/vue'
 import { getDateLocale } from '@numen/ui'
 import type { DayItem } from '../lib/days'
 import { formatClock, getRunTitle, getTitle } from '../lib/dayText'
 import { t } from '../lib/t'
 import PhoneHistoryRow from './PhoneHistoryRow.vue'
+import PhoneRunText from './PhoneRunText.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ item: DayItem; isOpen: boolean }>()
@@ -48,13 +49,7 @@ function onOpen(path: string): void {
       <span class="history-phone-row__icon">
         <component :is="icon" :size="18" aria-hidden="true" />
       </span>
-      <span class="history-phone-row__text">
-        <span class="history-phone-run__head">
-          <span class="history-phone-row__title">{{ getRunTitle(item) }}</span>
-          <ChevronDown class="history-phone-run__mark" :size="16" aria-hidden="true" />
-        </span>
-        <span class="history-phone-row__meta">{{ meta }}</span>
-      </span>
+      <PhoneRunText :title="getRunTitle(item)" :meta="meta" />
       <span class="history-phone-row__time">{{ time }}</span>
     </button>
     <div v-show="isOpen" :id="listId" class="history-phone-run__files">
@@ -76,12 +71,6 @@ function onOpen(path: string): void {
   border-radius: var(--numen-radius-sheet-row);
 }
 
-.history-phone-run__head {
-  display: flex;
-  gap: 0.375rem;
-  align-items: center;
-}
-
 .history-phone-run--open {
   background: var(--numen-raised);
 }
@@ -91,19 +80,4 @@ function onOpen(path: string): void {
   padding-inline-start: calc(1.125rem + var(--numen-sheet-row-pad));
 }
 
-.history-phone-run__mark {
-  flex: none;
-  color: var(--numen-hushed);
-  transition: rotate var(--numen-motion) var(--numen-easing);
-}
-
-.history-phone-run--open .history-phone-run__mark {
-  rotate: 180deg;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .history-phone-run__mark {
-    transition: none;
-  }
-}
 </style>

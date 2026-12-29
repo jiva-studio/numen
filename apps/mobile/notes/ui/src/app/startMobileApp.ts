@@ -1,6 +1,6 @@
 import { ref, shallowRef, type ShallowRef } from 'vue'
 import { browserKeyboard, browserTimer, type Keyboard, type Timer } from '@numen/mobile-ui'
-import { createPluginHistory, createRelations, type VaultChangeEvent } from '@numen/plugin-host'
+import { createRelations, type VaultChangeEvent } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createFileApi, type FileApi } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
@@ -55,7 +55,7 @@ import { createIdentityApis } from './createIdentityApis'
 import { createMobileAgent } from './createMobileAgent'
 import { createSettingsServices } from './createSettingsServices'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
-import { createPhoneVaults } from './plugins/createPhoneVaults'
+import { createPhoneTabServices } from './plugins/createPhoneTabServices'
 import { createPhoneWorkspace } from './plugins/createPhoneWorkspace'
 import { startShippedPlugins } from './plugins/startShippedPlugins'
 
@@ -72,6 +72,7 @@ interface MobileServices {
   readonly reportVaultChange: (event: VaultChangeEvent) => void
   readonly phone: PhonePluginHost
   readonly focus: ReturnType<typeof createFocus>
+  readonly requestedTab: ReturnType<typeof createPhoneTabServices>['requested']
   readonly identity: IdentityApi
   readonly agent: ReturnType<typeof createMobileAgent>
   readonly dictation: DictationApi
@@ -107,13 +108,11 @@ function createFocus() {
   const lastPath = ref<string | null>(null)
   const plexPath = ref<string | null>(null)
   const requested = shallowRef<NoteRequest | null>(null)
-  const requestedTab = shallowRef<{ readonly tab: string } | null>(null)
   const failure = shallowRef<ActionFailure | null>(null)
   return {
     lastPath,
     plexPath,
     requested,
-    requestedTab,
     failure,
     /** Sets the note for Plex to move to, so the note Plex moved to by itself is not the one it shows any more. */
     setLastPath: (path: string): void => {
@@ -130,7 +129,6 @@ function createFocus() {
       lastPath.value = null
       plexPath.value = null
       requested.value = null
-      requestedTab.value = null
       failure.value = null
     },
   }
@@ -175,6 +173,10 @@ export async function startMobileApp(): Promise<MobileServices> {
   const pluginSettings = createPluginSettingValues(
     createPluginSettingsApi(createSettingsClients(transport)),
   )
+  const tabs = createPhoneTabServices(
+    createAgentClients(transport).history,
+    () => openVault.value,
+  )
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
       lastPath: focus.lastPath,
@@ -191,11 +193,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     }),
     notes: createPhoneVaultNotes(clients.notes, notes, clients.search),
     relations: createRelations(clients.notes, () => Promise.resolve([])),
-    history: createPluginHistory(createAgentClients(transport).history),
-    vaults: createPhoneVaults(() => openVault.value),
-    openTab: (tab) => {
-      focus.requestedTab.value = { tab }
-    },
+    tabs,
     settings: pluginSettings,
     wire,
     onError: (_pluginId, error) => pluginFailures.reportError(error),
@@ -223,6 +221,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     reportVaultChange: createChangeReporter(phone, focus),
     phone,
     focus,
+    requestedTab: tabs.requested,
     identity,
     agent: createMobileAgent(core, () => openVault.value.id, readLimitLine, clients.search),
     dictation: createDictationApi(clients.connectionCalls, NumenCore, readLimitLine),

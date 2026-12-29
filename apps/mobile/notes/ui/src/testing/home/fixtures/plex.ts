@@ -5,7 +5,7 @@
  */
 import { shallowRef, type Ref } from 'vue'
 import { createCoreTransport } from '@numen/core-client/testing'
-import { createPluginHistory, createRelations, setPluginLocales } from '@numen/plugin-host'
+import { createRelations, setPluginLocales } from '@numen/plugin-host'
 import { asValue } from '@numen/result'
 import { createTranslator } from '@numen/ui'
 import { createNoteApi, createOpeningPathReader, createPhoneVaultNotes } from '@/entities/note'
@@ -15,7 +15,7 @@ import { createPluginFailureReporter } from '@/features/plugin-loading'
 import { createAgentClients, type MobileClients } from '@/shared/api/clients'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { createPhonePluginHost } from '@/app/plugins/createPhonePluginHost'
-import { createPhoneVaults } from '@/app/plugins/createPhoneVaults'
+import { createPhoneTabServices } from '@/app/plugins/createPhoneTabServices'
 import { createPhoneWorkspace } from '@/app/plugins/createPhoneWorkspace'
 import { startPhonePlugins } from '@/app/plugins/startPhonePlugins'
 import type { Entry } from './entries'
@@ -65,11 +65,13 @@ export async function startPlex(deps: PlexDeps, ids: readonly string[] = PLUGIN_
     commands: createNoteCommands(deps.askNewNote),
     notes: createPhoneVaultNotes(deps.clients.notes, notes, deps.clients.search),
     relations: createRelations(deps.clients.notes, () => Promise.resolve([])),
-    history: createPluginHistory(
-      createAgentClients(deps.transport ?? createCoreTransport({})).history,
-    ),
-    vaults: createPhoneVaults(deps.getVault ?? (() => ({ id: '', name: '' }))),
-    openTab: deps.openTab ?? (() => undefined),
+    tabs: {
+      ...createPhoneTabServices(
+        createAgentClients(deps.transport ?? createCoreTransport({})).history,
+        deps.getVault ?? (() => ({ id: '', name: '' })),
+      ),
+      open: deps.openTab ?? (() => undefined),
+    },
     settings,
     wire: createStoryWire(deps.getEntries),
     onError: (_pluginId, error) => pluginFailures.reportError(error),

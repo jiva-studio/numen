@@ -67,15 +67,17 @@ export function createChangePages(history: HistoryHost | undefined, pageSize: nu
     hasMore,
     isLoading,
     plugins,
-    load,
-    cancel: () => {
-      request++
-    },
-    fail: (error: unknown) => {
-      isResetting = false
-      isLoading.value = false
-      phase.value = 'failed'
-      failure.value = formatErrorMessage(error)
+    requests: {
+      load,
+      cancel: () => {
+        request++
+      },
+      fail: (error: unknown) => {
+        isResetting = false
+        isLoading.value = false
+        phase.value = 'failed'
+        failure.value = formatErrorMessage(error)
+      },
     },
   }
 }

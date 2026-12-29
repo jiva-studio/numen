@@ -132,7 +132,7 @@ function getLevel(): number {
         failure: services.phone.loading.noteFailure.value,
       }"
       :requested="services.focus.requested.value"
-      :requested-tab="services.focus.requestedTab.value"
+      :requested-tab="services.requestedTab.value"
       :slots="services.phone.slots"
       :plex-path="services.focus.lastPath.value"
       @focus="services.focus.setLastPath"

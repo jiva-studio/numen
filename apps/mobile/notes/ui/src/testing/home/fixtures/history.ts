@@ -1,3 +1,4 @@
+import { createCoreTransport } from '@numen/core-client/testing'
 import { getNow } from '@numen/ui'
 
 interface Write {
@@ -123,3 +124,13 @@ export const listHistory = (before: bigint, limit: number) => {
     .filter(({ id }) => before === 0n || id < before)
     .slice(0, limit)
 }
+
+/** A core that lists the changes of the notebook, and none of any other vault. */
+export const createHistoryTransport = () =>
+  createCoreTransport({
+    history: {
+      listChanges: (request) => ({
+        changes: request.vaultId === 'notebook' ? listHistory(request.before, request.limit) : [],
+      }),
+    },
+  })

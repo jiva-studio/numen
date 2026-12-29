@@ -31,7 +31,7 @@ watch(
 /* -------------------------------- Handlers -------------------------------- */
 function onScroll(): void {
   if (!scroller.value) return
-  props.state.place.scrollTop.value = scroller.value.scrollTop
+  props.state.place.scrollTo(scroller.value.scrollTop)
   loadNearEnd()
 }
 

@@ -130,8 +130,8 @@ export function createHistoryView(deps: {
     path: search.value,
     ...parseSourceChoice(source.value),
   })
-  const reload = () => pages.load(getQuery(), true)
-  const run = (task: Promise<void>) => runInBackground(task, pages.fail)
+  const reload = () => pages.requests.load(getQuery(), true)
+  const run = (task: Promise<void>) => runInBackground(task, pages.requests.fail)
   const undo = createUndo(deps.history, vaultId, reload, run)
   let watching: Disposable | undefined
 
@@ -166,7 +166,7 @@ export function createHistoryView(deps: {
         failure: pages.failure,
         items,
         hasMore: pages.hasMore,
-        loadMore: () => run(pages.load(getQuery(), false)),
+        loadMore: () => run(pages.requests.load(getQuery(), false)),
       },
       undo,
     },
@@ -181,7 +181,7 @@ export function createHistoryView(deps: {
     stop: () => {
       watching?.dispose()
       watching = undefined
-      pages.cancel()
+      pages.requests.cancel()
     },
   }
 }

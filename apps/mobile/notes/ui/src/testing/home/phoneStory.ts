@@ -21,6 +21,7 @@ import { createStoryUsage } from '@/testing/usage'
 import { createStoryThemes } from '@/testing/settings/storyThemes'
 import { createChatAgent } from './fixtures/chats'
 import type { StoryTrouble } from './fixtures/core'
+import { createHistoryTransport } from './fixtures/history'
 import { useListeningStandIn } from './fixtures/listening'
 import { startPlex } from './fixtures/plex'
 import { RECENT, type StoryVault } from './fixtures/vaults'
@@ -46,7 +47,7 @@ const loadPhone = async (
   })
   const plex = await startPlex({
     clients: phone.clients,
-    transport: phone.transport,
+    transport: createHistoryTransport(),
     getVault: () => vault.value,
     openTab: (tab) => {
       requestedTab.value = { tab }

@@ -68,7 +68,7 @@ export function usePluginTab(
   watch(
     () => [toValue(kind), toValue(path), toValue(opening)] as const,
     ([nextKind, nextPath, nextOpening], previous) => {
-      const isReopened = previous[2] !== undefined && previous[2] !== nextOpening
+      const isReopened = previous?.[2] !== undefined && previous[2] !== nextOpening
       if (tab.value !== null && (tab.value.kind !== nextKind || isReopened)) closeTab()
       if (nextKind === null || nextPath === null) return
       const open = tab.value

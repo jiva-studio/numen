@@ -12,7 +12,8 @@ export type TimelineStatus = 'loading' | 'failed' | 'unavailable' | 'empty' | 'r
 
 /** Where the person is in the list: the scroll position in pixels and the runs opened, by key. */
 interface TimelinePlace {
-  readonly scrollTop: Ref<number>
+  readonly scrollTop: Readonly<Ref<number>>
+  scrollTo(top: number): void
   readonly openRuns: Readonly<Ref<ReadonlySet<string>>>
   toggleRun(key: string): void
 }
@@ -37,8 +38,12 @@ export interface HistoryTimelineController {
 
 function createPlace(): TimelinePlace {
   const openRuns = shallowRef<ReadonlySet<string>>(new Set())
+  const scrollTop = ref(0)
   return {
-    scrollTop: ref(0),
+    scrollTop,
+    scrollTo: (top) => {
+      scrollTop.value = top
+    },
     openRuns,
     toggleRun: (key) => {
       const next = new Set(openRuns.value)
@@ -59,7 +64,7 @@ export function createHistoryTimeline(deps: {
   let watching: Disposable | undefined
 
   const load = (isReset: boolean) =>
-    runInBackground(pages.load({ vaultId, path: '', source: 'all' }, isReset), pages.fail)
+    runInBackground(pages.requests.load({ vaultId, path: '', source: 'all' }, isReset), pages.requests.fail)
   const status = computed<TimelineStatus>(() => {
     if (pages.phase.value === 'unavailable') return 'unavailable'
     if (pages.isLoading.value || pages.phase.value === 'loading') return 'loading'
@@ -90,7 +95,7 @@ export function createHistoryTimeline(deps: {
     stop: () => {
       watching?.dispose()
       watching = undefined
-      pages.cancel()
+      pages.requests.cancel()
     },
   }
 }
