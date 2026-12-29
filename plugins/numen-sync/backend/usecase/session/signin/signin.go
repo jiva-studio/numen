@@ -58,7 +58,9 @@ type Deps struct {
 // one of them waits and is canceled when the last one stops waiting. It counts the lifetime of a session on the clock of
 // the server, from the latest moment the server could have issued the challenge: the server gives a challenge 60 seconds
 // and writes its expiry rounded down to the second. It counts the deletions of the cloud data since the last sign-in that
-// succeeded. A sign-in that ran while the account was dropped keeps no token and signs in again.
+// succeeded. A sign-in that ran while the account was dropped keeps no token and signs in again. Where the core refuses the
+// chain of the server because a restored identity did not join its account yet, it waits for the core to have another chain and
+// signs in with that one.
 type SignIn struct {
 	deps Deps
 
@@ -152,27 +154,36 @@ func (s *SignIn) GetToken() string {
 }
 
 func (s *SignIn) open(ctx context.Context) (domain.Session, error) {
-	current, err := s.signInOnce(ctx)
+	current, presented, err := s.signInOnce(ctx)
 	stale, isStale := errors.AsType[domain.ChainStaleError](err)
 	if !isStale || s.deps.Chains == nil {
 		return current, err
 	}
 	if err := s.deps.Chains.AdoptChain(ctx, stale.Head); err != nil {
-		return domain.Session{}, err
+		if !isJoinPending(presented, stale.Head) {
+			return domain.Session{}, err
+		}
+		if waitErr := waitForOtherChain(ctx, s.deps.Identity, s.deps.Clock, presented); waitErr != nil {
+			return domain.Session{}, errors.Join(err, waitErr)
+		}
 	}
-	return s.signInOnce(ctx)
+	current, _, err = s.signInOnce(ctx)
+	return current, err
 }
 
-func (s *SignIn) signInOnce(ctx context.Context) (domain.Session, error) {
+func (s *SignIn) signInOnce(ctx context.Context) (current domain.Session, presented []byte, err error) {
 	s.mu.Lock()
 	initial := s.state
 	s.mu.Unlock()
-	identityCtx, cancelIdentity := context.WithTimeout(ctx, hostCallTimeout)
-	public, err := s.deps.Identity.GetPublicIdentity(identityCtx)
-	cancelIdentity()
+	public, err := readIdentity(ctx, s.deps.Identity)
 	if err != nil {
-		return domain.Session{}, err
+		return domain.Session{}, nil, err
 	}
+	current, err = s.signInAs(ctx, public, initial)
+	return current, public.Chain, err
+}
+
+func (s *SignIn) signInAs(ctx context.Context, public domain.Identity, initial domain.TokenState) (domain.Session, error) {
 	if err := checkChoice(ctx, s.deps.Choice); err != nil {
 		return domain.Session{}, err
 	}

@@ -14,15 +14,14 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/index"
-	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/policyfile"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
 )
 
 type histories struct {
-	vaults    *archive.Vaults
-	retention deviceRetention
+	vaults   *archive.Vaults
+	registry ports.VaultList
 }
 
 // App receives index events for the mounted archive.
@@ -36,15 +35,6 @@ func (a *App) Mount(s *server.Server) error {
 	if err != nil {
 		return err
 	}
-	directory, err := s.GetDataDir()
-	if err != nil {
-		return err
-	}
-	store := policyfile.New(directory)
-	policy, err := store.Read()
-	if err != nil {
-		return err
-	}
 	client := host.NewStoreClient(endpoint)
 	vaults := archive.NewVaults(func(id string) ports.Records {
 		return records.New(client.With(domain.VaultID(id)))
@@ -53,10 +43,8 @@ func (a *App) Mount(s *server.Server) error {
 	a.vaults = vaults
 	s.SetUpdateConfig(vaults.Configure)
 	vaults.SetIndex(context.Background(), index.New(host.NewCollectionClient(endpoint, chathistory.Collection)))
-	history := &histories{vaults: vaults, retention: deviceRetention{
-		registry: host.NewHost(endpoint).Vaults, store: store, confirmation: new(archive.DeviceConfirmation),
-	}}
-	history.restoreRetention(policy)
+	history := &histories{vaults: vaults, registry: host.NewHost(endpoint).Vaults}
+	go history.deleteExpired(context.Background())
 	host.MountStoreOwner(s, api.Service, vaults.PrepareClear, vaults.FinishClear)
 	s.RegisterAuthenticated(http.MethodPost+" "+collection.Path, http.HandlerFunc(history.readSources))
 	registry := tools.New()
@@ -79,22 +67,31 @@ func (a *App) Mount(s *server.Server) error {
 	return methods.Err()
 }
 
-// HandleEvent asks the publication worker to check the indexed collection.
+// HandleEvent asks the publication worker to check the indexed collection, and the archive to check its files.
 func (a *App) HandleEvent(ctx context.Context, event string) error {
-	id, ok := host.ReadIndexChangedEvent(event)
-	if !ok {
+	if a.vaults == nil {
 		return nil
 	}
-	if a.vaults != nil {
+	if id, ok := host.ReadIndexChangedEvent(event); ok {
 		a.vaults.CheckIndex(ctx, string(id))
+	}
+	if id, ok := host.ReadFilesChangedEvent(event); ok {
+		archive.CheckFiles(ctx, a.vaults, string(id))
 	}
 	return nil
 }
 
 func (h *histories) getArchive(ctx context.Context, requested string) (*archive.Archive, error) {
-	id := host.GetRequestVault(server.GetHeader(ctx))
-	if id == "" || id != domain.VaultID(requested) {
+	if host.GetRequestVault(server.GetHeader(ctx)) != domain.VaultID(requested) {
 		return nil, server.NewAPIError(server.CodeFailedPrecondition, "error.invalidRequest")
 	}
-	return h.vaults.GetArchive(ctx, requested), nil
+	return h.getOpenArchive(ctx)
+}
+
+func (h *histories) getOpenArchive(ctx context.Context) (*archive.Archive, error) {
+	id := host.GetRequestVault(server.GetHeader(ctx))
+	if id == "" {
+		return nil, server.NewAPIError(server.CodeFailedPrecondition, "error.invalidRequest")
+	}
+	return h.vaults.GetArchive(ctx, string(id)), nil
 }

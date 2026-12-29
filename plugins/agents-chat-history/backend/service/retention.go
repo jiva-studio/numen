@@ -6,26 +6,28 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
-	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/policyfile"
-	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/logging"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
 )
 
-type deviceRetention struct {
-	registry     ports.VaultList
-	store        policyfile.Store
-	confirmation *archive.DeviceConfirmation
-}
-
-func (h *histories) restoreRetention(policy retention.Policy) {
+func (h *histories) deleteExpired(ctx context.Context) {
 	// The host registry may become available after the plugin starts. Each vault checks its policy on access.
-	if err := archive.SetRetention(context.Background(), h.vaults, h.retention.registry, policy); err != nil {
-		policyfile.ReportRefreshError(err)
+	if err := archive.RefreshRetention(ctx, h.vaults, h.registry); err != nil {
+		logging.WriteFailure("chat retention refresh failed", err)
 	}
 }
 
-func (h *histories) getRetention(context.Context, struct{}) (api.RetentionSetting, error) {
-	unit, count := archive.GetRetention(h.vaults).GetSetting()
+func (h *histories) getRetention(ctx context.Context, _ struct{}) (api.RetentionSetting, error) {
+	chats, err := h.getOpenArchive(ctx)
+	if err != nil {
+		return api.RetentionSetting{}, err
+	}
+	policy, err := archive.GetRetention(ctx, chats)
+	if err != nil {
+		return api.RetentionSetting{}, getError(err)
+	}
+	unit, count := policy.GetSetting()
 	return api.RetentionSetting{Unit: unit, Count: count}, nil
 }
 
@@ -34,8 +36,12 @@ func (h *histories) getRetentionPreview(ctx context.Context, req api.RetentionSe
 	if err != nil || req.Unit == "" {
 		return api.PreviewRetentionResponse{}, getError(conversation.ErrInvalid)
 	}
-	device := &h.retention
-	token, count, err := device.confirmation.GetPreview(ctx, h.vaults, device.registry, policy, policyfile.CreateToken)
+	chats, err := h.getOpenArchive(ctx)
+	if err != nil {
+		return api.PreviewRetentionResponse{}, err
+	}
+	token := records.CreatePreviewToken()
+	count, err := archive.GetRetentionPreview(ctx, chats, policy, token)
 	if err != nil {
 		return api.PreviewRetentionResponse{}, getError(err)
 	}
@@ -43,13 +49,16 @@ func (h *histories) getRetentionPreview(ctx context.Context, req api.RetentionSe
 }
 
 func (h *histories) confirmRetention(ctx context.Context, req api.ConfirmRetentionRequest) (api.RetentionSetting, error) {
-	device := &h.retention
-	if err := device.confirmation.Confirm(ctx, h.vaults, device.registry, req.Token, device.store.Save); err != nil {
+	chats, err := h.getOpenArchive(ctx)
+	if err != nil {
+		return api.RetentionSetting{}, err
+	}
+	if err := archive.ConfirmRetention(ctx, chats, req.Token); err != nil {
 		return api.RetentionSetting{}, getError(err)
 	}
 	return h.getRetention(ctx, struct{}{})
 }
 
 func (h *histories) refreshRetention(ctx context.Context, _ struct{}) (struct{}, error) {
-	return struct{}{}, getError(archive.RefreshRetention(ctx, h.vaults, h.retention.registry))
+	return struct{}{}, getError(archive.RefreshRetention(ctx, h.vaults, h.registry))
 }

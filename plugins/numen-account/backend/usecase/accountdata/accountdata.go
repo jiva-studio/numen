@@ -17,7 +17,13 @@ type Deps struct {
 	Challenges ports.DeleteChallenges
 	Account    ports.AccountData
 	Deletion   ports.Deletion
+	Choices    Choices
 	Marks      Marks
+}
+
+// Choices holds the accounts whose person chose on this device to use the account server.
+type Choices interface {
+	ClearChoice(ctx context.Context, account string) error
 }
 
 // Marks keep, across restarts, the deletions of the cloud data that were sent and not answered yet.
@@ -56,7 +62,7 @@ type DeleteCloudData struct{ deps Deps }
 func NewDeleteCloudData(deps Deps) *DeleteCloudData { return &DeleteCloudData{deps: deps} }
 
 // Execute signs the delete challenge of the server with the key of this device, sends it, records that the cloud data is
-// deleted. At their next sign-in the other plugins get a refusal for the account and drop their data of it. A device with no identity gets
+// deleted and forgets the choice of the account server, so this device signs in to it no more until the person chooses it again. At their next sign-in the other plugins get a refusal for the account and drop their data of it. A device with no identity gets
 // session.ErrNoIdentity and the server is not asked. A deletion whose answer does not come is asked again at once: the
 // server answers a repeated deletion the same, and refuses the session of an account it deleted, so either ends it on this
 // device, as does a deletion the person repeats while an earlier one waits for its answer. A deletion still without an
@@ -168,6 +174,9 @@ func (d Deps) askAgain(ctx context.Context, public session.Identity) error {
 
 func (d Deps) finish(ctx context.Context, public session.Identity) error {
 	d.Deletion.SetDeleted()
+	if err := d.Choices.ClearChoice(ctx, public.AccountFingerprint); err != nil {
+		return err
+	}
 	if d.Marks == nil {
 		return nil
 	}

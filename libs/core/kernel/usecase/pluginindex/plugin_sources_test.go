@@ -156,6 +156,40 @@ func checkPluginTitle(t *testing.T, sources *pluginindex.PluginSources, v domain
 	}
 }
 
+func TestARemovedGroupReturnsWithANewerRevision(t *testing.T) {
+	ctx := t.Context()
+	db := openIndex(t)
+	reader := &pluginSourceReader{text: source.PluginText{Text: strings.Repeat("Wolves follow the trail. ", 10), Title: "Field notes"}}
+	sources := pluginindex.NewPluginSources(db.Chunks().Sources(), reader.Read, testsupport.GetMachine(), func() chunking.CutNotes {
+		return chunking.NewCutNotes(0)
+	}, nil)
+	vault := domain.Vault{ID: "writing"}
+	if err := db.Vaults().Repository().Register(ctx, vault.ID); err != nil {
+		t.Fatal(err)
+	}
+	key := source.PluginKey{Owner: "md.numen.test", Collection: "texts", GroupID: "one", SourceID: "message"}
+	path, err := source.BuildPluginPath(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	returned := publishPluginExample(t, sources, vault, key, reader.text)
+	remove := pluginindex.PluginPublication{Key: key, Generation: returned.Generation, Revision: 2, IsDeleted: true}
+	remove.Key.SourceID = ""
+	if err := sources.Publish(ctx, vault, remove); err != nil {
+		t.Fatal(err)
+	}
+
+	returned.Revision = remove.Revision
+	if err := sources.Publish(ctx, vault, returned); !errors.Is(err, source.ErrPluginSourceUnavailable) {
+		t.Fatalf("a publication of the removed revision: %v", err)
+	}
+	returned.Revision++
+	if err := sources.Publish(ctx, vault, returned); err != nil {
+		t.Fatalf("a publication after the removal: %v", err)
+	}
+	checkPluginChunks(t, db, vault, path, returned.Hash)
+}
+
 func TestPluginSourcesDetectMissingRecordsAndRejectStaleWrites(t *testing.T) {
 	ctx := t.Context()
 	db := openIndex(t)

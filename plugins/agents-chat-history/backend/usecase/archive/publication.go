@@ -40,12 +40,22 @@ type publicationSource struct {
 	mu          *sync.Mutex
 }
 
+// turns are the published turns, the one that has only its question included. isWithdrawn is set once the index
+// removed what an earlier revision of the chat published.
 type publicationState struct {
+	turns        []conversation.Reference
 	seenRevision uint64
 	title        string
 	nextTurn     int
 	hasQuestion  bool
-	isDeleted    bool
+	isWithdrawn  bool
+}
+
+func (s publicationState) isEmpty() bool { return s.isWithdrawn && s.title == "" }
+
+func (s publicationState) isStartOf(chat conversation.Chat) bool {
+	// Turns of another device can come between the published ones.
+	return len(s.turns) <= len(chat.Turns) && slices.Equal(s.turns, chat.Turns[:len(s.turns)])
 }
 
 type publication ports.Publication
@@ -90,13 +100,22 @@ func (q *publicationQueue) send(ctx context.Context, publish func(context.Contex
 	}
 	err := publish(ctx, job)
 	if errors.Is(err, conversation.ErrConflict) {
-		q.mu.Lock()
-		defer q.mu.Unlock()
-		if q.generation == job.Generation {
-			delete(q.accepted, job.ChatID)
-		}
+		forgetAccepted(q, job)
 	}
 	return err
+}
+
+func forgetAccepted(q *publicationQueue, job publication) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.generation != job.Generation {
+		return
+	}
+	delete(q.accepted, job.ChatID)
+	if job.IsDeleted {
+		// The index refuses the withdrawal of a chat it has at a newer revision, published after an earlier one.
+		q.accepted[job.ChatID] = getWithdrawnState(job.Revision)
+	}
 }
 
 func (q *publicationQueue) start(ctx context.Context) (context.Context, context.CancelFunc) {
@@ -128,14 +147,28 @@ func (q *publicationQueue) getNext(ctx context.Context) (publication, publicatio
 
 func (q *publicationQueue) getNextDeletion(ctx context.Context, catalog conversation.Catalog, generation uint64, accepted map[string]publicationState) (publication, publicationState, error) {
 	for _, id := range slices.Sorted(maps.Keys(catalog.Deleted)) {
-		if catalog.Deleted[id] && !accepted[id].isDeleted {
-			job := publication{VaultID: q.source.vaultID, ChatID: id, Generation: generation,
-				Revision: catalog.Revision, IsDeleted: true, Sources: nil}
-			return job, publicationState{seenRevision: catalog.Revision,
-				title: "", nextTurn: 0, hasQuestion: false, isDeleted: true}, nil
+		state := accepted[id]
+		chat, hasReturned := catalog.Chats[id]
+		if hasReturned && !state.isWithdrawn {
+			job, state := getWithdrawal(q.source.vaultID, id, generation, chat.Summary.Revision-1)
+			return job, state, nil
+		}
+		if !hasReturned && !state.isEmpty() {
+			job, state := getWithdrawal(q.source.vaultID, id, generation, catalog.Revision)
+			return job, state, nil
 		}
 	}
 	return q.getNextChat(ctx, catalog, generation, accepted)
+}
+
+func getWithdrawal(vaultID, id string, generation, revision uint64) (publication, publicationState) {
+	job := publication{VaultID: vaultID, ChatID: id, Generation: generation,
+		Revision: revision, IsDeleted: true, Sources: nil}
+	return job, getWithdrawnState(revision)
+}
+
+func getWithdrawnState(revision uint64) publicationState {
+	return publicationState{turns: nil, seenRevision: revision, title: "", nextTurn: 0, hasQuestion: false, isWithdrawn: true}
 }
 
 func (q *publicationQueue) getNextChat(ctx context.Context, catalog conversation.Catalog, generation uint64, accepted map[string]publicationState) (publication, publicationState, error) {
@@ -145,8 +178,12 @@ func (q *publicationQueue) getNextChat(ctx context.Context, catalog conversation
 		if state.seenRevision == chat.Summary.Revision {
 			continue
 		}
-		if state.isDeleted || state.seenRevision > chat.Summary.Revision || state.nextTurn > len(chat.Turns) {
+		if state.seenRevision > chat.Summary.Revision {
 			return publication{}, publicationState{}, conversation.ErrConflict
+		}
+		if !state.isStartOf(chat) {
+			job, state := getWithdrawal(q.source.vaultID, id, generation, chat.Summary.Revision-1)
+			return job, state, nil
 		}
 		job := publication{VaultID: q.source.vaultID, ChatID: id, Generation: generation,
 			Revision: chat.Summary.Revision, IsDeleted: false, Sources: nil}
@@ -185,9 +222,9 @@ func (q *publicationQueue) acknowledge(ctx context.Context, job publication, sta
 }
 
 func isCurrentPublication(job publication, catalog conversation.Catalog) bool {
-	if job.IsDeleted {
-		return catalog.Deleted[job.ChatID]
-	}
 	chat, ok := catalog.Chats[job.ChatID]
+	if job.IsDeleted {
+		return !ok || chat.Summary.Revision > job.Revision
+	}
 	return ok && chat.Summary.Revision == job.Revision
 }

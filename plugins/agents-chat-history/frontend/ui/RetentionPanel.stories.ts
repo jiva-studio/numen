@@ -1,4 +1,4 @@
-/** The Keep chats row of the settings of Chat History, over an invented device. */
+/** The Keep chats row of the settings of Chat History, over an invented vault. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, within } from 'storybook/test'
 import { createRetentionClient, type RetentionSetup } from '../testing/retentionClient'
@@ -39,9 +39,7 @@ export const AppliesAPeriod: Story = {
     const body = within(canvasElement.ownerDocument.body)
     await choose(canvasElement, '6 months')
     const dialog = await body.findByRole('alertdialog')
-    await expect(dialog).toHaveTextContent(
-      '3 chats will be deleted across all vaults on this device.',
-    )
+    await expect(dialog).toHaveTextContent('3 chats will be deleted from this vault.')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Apply' }))
     await expect(await body.findByText('6 months')).toBeVisible()
   },

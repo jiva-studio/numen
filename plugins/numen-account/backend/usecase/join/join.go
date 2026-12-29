@@ -38,7 +38,8 @@ type Chooser interface {
 }
 
 // Deps are what Join needs. Choose, Wake and Health are optional: Wake ends the wait of the chain loop, which signs in with the
-// joined identity, and Health shows the person a join the host refused.
+// joined identity, and Health shows the person a join the host refused. Choose wakes nothing by itself: the identity is not joined yet
+// when it runs.
 type Deps struct {
 	Identity Identity
 	Server   Server
@@ -54,8 +55,9 @@ type Join struct{ deps Deps }
 func NewJoin(deps Deps) *Join { return &Join{deps: deps} }
 
 // Execute gives the host the chain the server holds for the root of the restored identity, or none when the server holds no such
-// account, and reports whether there was a join to do. A join wakes the chain loop, and a join to an account the server holds
-// chooses the account server on this device. A chain the host refuses, older than the chain mark of the recovery kit or of another
+// account, and reports whether there was a join to do. A join wakes the chain loop. An account the server holds chooses the
+// account server on this device before the host completes the restore, which erases it: a choice that cannot be recorded keeps the
+// restore pending, and the next join records it. A chain the host refuses, older than the chain mark of the recovery kit or of another
 // history, is shown to the person as a warning until a join succeeds; the restored identity keeps working on this device either way.
 func (u *Join) Execute(ctx context.Context) (bool, error) {
 	pending, err := u.deps.Identity.GetPendingRestore(ctx)
@@ -76,6 +78,10 @@ func (u *Join) Execute(ctx context.Context) (bool, error) {
 	}
 	if !found {
 		chain = nil
+	} else if u.deps.Choose != nil {
+		if err := u.deps.Choose.Execute(ctx); err != nil {
+			return false, err
+		}
 	}
 	if err := u.deps.Identity.CompleteRestore(ctx, chain); err != nil {
 		return false, errors.Join(ignoreNoRestore(err), u.reportRefused(ctx, err))
@@ -83,13 +89,7 @@ func (u *Join) Execute(ctx context.Context) (bool, error) {
 	if u.deps.Wake != nil {
 		defer u.deps.Wake()
 	}
-	if err := u.clearRefused(ctx); err != nil {
-		return true, err
-	}
-	if found && u.deps.Choose != nil {
-		return true, u.deps.Choose.Execute(ctx)
-	}
-	return true, nil
+	return true, u.clearRefused(ctx)
 }
 
 func (u *Join) reportRefused(ctx context.Context, err error) error {

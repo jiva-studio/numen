@@ -14,6 +14,9 @@ import (
 // noIndexReason is why a vault is failed where nothing indexes it.
 const noIndexReason = "the index does not contain this vault"
 
+// closingReason is why a vault is failed where the window ends its runs.
+const closingReason = "the window is closing"
+
 type IndexVault func(ctx context.Context, v domain.Vault) error
 
 // VaultHolds checks the index for any note of a vault.
@@ -22,10 +25,12 @@ type VaultHolds interface {
 }
 
 // ClaimResult is the answer to a claim: Read is the indexing to start, or nil where none starts, and Closing ends the
-// run. Underway says an indexing of the vault runs now, and Reason why the last one failed.
+// run. Release is called once the indexing ended and was reported. Underway says an indexing of the vault runs now, and
+// Reason why the last one failed.
 type ClaimResult struct {
 	Read     IndexVault
 	Closing  <-chan struct{}
+	Release  func()
 	Underway bool
 	Reason   string
 }
@@ -94,6 +99,7 @@ func (u *Ensure) start(ctx context.Context, v domain.Vault) (underway bool, reas
 	isIndexed := u.isIndexed(ctx, v)
 	runCtx, cancel := context.WithCancel(plugin.WithBackground(context.WithoutCancel(ctx), plugin.WhoIndexing))
 	go func() {
+		defer claim.Release()
 		defer cancel()
 		if closing != nil {
 			go func() {
@@ -141,6 +147,9 @@ type Runs struct {
 	indexed  map[domain.VaultID]bool
 	running  map[domain.VaultID]bool
 	failures map[domain.VaultID]string
+
+	claims    sync.WaitGroup
+	isClosing bool
 }
 
 // NewRuns is the state of a window whose vaults are brought up to date by read, and whose runs end when
@@ -151,6 +160,14 @@ func NewRuns(ctx context.Context, read IndexVault) *Runs {
 		r.closing = ctx.Done()
 	}
 	return r
+}
+
+// CloseAndWait refuses further claims and waits until every claimed indexing was reported.
+func (r *Runs) CloseAndWait() {
+	r.mu.Lock()
+	r.isClosing = true
+	r.mu.Unlock()
+	r.claims.Wait()
 }
 
 // Clear implements RunState.
@@ -165,6 +182,9 @@ func (r *Runs) Clear(id domain.VaultID) {
 func (r *Runs) Claim(v domain.Vault) ClaimResult {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.isClosing {
+		return ClaimResult{Reason: closingReason}
+	}
 	if r.indexed[v.ID] {
 		return ClaimResult{}
 	}
@@ -181,7 +201,8 @@ func (r *Runs) Claim(v domain.Vault) ClaimResult {
 		r.running = make(map[domain.VaultID]bool)
 	}
 	r.running[v.ID] = true
-	return ClaimResult{Read: r.indexVault, Closing: r.closing, Underway: true}
+	r.claims.Add(1)
+	return ClaimResult{Read: r.indexVault, Closing: r.closing, Release: r.claims.Done, Underway: true}
 }
 
 // Record implements RunState.

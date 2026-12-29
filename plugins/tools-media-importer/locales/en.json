@@ -51,5 +51,7 @@
   "setting.downloadCaptionsAutomatically.description": "Download captions or the article of link notes without them",
   "setting.copyMaxSizeMb": "Maximum download size",
   "setting.copyMaxSizeMb.description": "Largest video to download, in MB; 0 for no limit",
-  "group.tools": "Tools"
+  "group.tools": "Tools",
+  "data.players": "Video players",
+  "data.players.description": "The pages that play the videos of your links"
 }

@@ -1,19 +1,22 @@
 package archive_test
 
 import (
-	"context"
 	"errors"
 	"testing"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
+)
+
+const (
+	previewToken  = "preview"
+	retentionFile = "chat-retention.json"
 )
 
 func getDayPolicy(t *testing.T) retention.Policy {
@@ -32,89 +35,246 @@ func finishQuestion(t *testing.T, a *archive.Archive, id string) {
 	}
 }
 
-func createRetentionVault(t *testing.T, id domain.VaultID) (*archive.Vaults, testsupport.VaultList, *clocktest.Fake) {
+func openWithDayPolicy(t *testing.T, store ports.Records, clock ports.Clock) *archive.Archive {
 	t.Helper()
-	_, store, clock := createArchive()
-	vaults := archive.NewVaults(func(string) ports.Records { return records.New(store) }, clock)
-	t.Cleanup(func() {
-		if err := vaults.Close(); err != nil {
-			t.Error(err)
+	if err := store.SavePolicy(t.Context(), getDayPolicy(t)); err != nil {
+		t.Fatal(err)
+	}
+	return archive.New(vaultID, store, clock)
+}
+
+func setPeriod(t *testing.T, a *archive.Archive, unit string, count int) {
+	t.Helper()
+	policy, err := retention.ReadPolicy(unit, count)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := archive.GetRetentionPreview(t.Context(), a, policy, previewToken); err != nil {
+		t.Fatal(err)
+	}
+	if err := archive.ConfirmRetention(t.Context(), a, previewToken); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func passMinutes(t *testing.T, a *archive.Archive, clock *clocktest.Fake) {
+	t.Helper()
+	for range 3 {
+		if err := archive.CheckExpiry(t.Context(), a); err != nil {
+			t.Fatal(err)
 		}
-	})
-	return vaults, testsupport.NewVaultList(id), clock
+		clock.Advance(time.Minute)
+	}
 }
 
-func keepPolicy(context.Context, retention.Policy) error {
-	return nil
+func passWait(t *testing.T, a *archive.Archive, clock *clocktest.Fake) {
+	t.Helper()
+	passMinutes(t, a, clock)
+	clock.Advance(24 * time.Hour)
+	passMinutes(t, a, clock)
 }
 
-func TestRetentionPreviewPreservesChats(t *testing.T) {
-	vaults, registry, clock := createRetentionVault(t, "writing")
-	a := vaults.GetArchive(t.Context(), "writing")
+func createExpiredChat(t *testing.T) (*archive.Archive, *testsupport.Folder, *clocktest.Fake) {
+	t.Helper()
+	a, store, clock := createArchive()
 	begin(t, a, createQuestion())
 	finishQuestion(t, a, chatID)
 	clock.Advance(24 * time.Hour)
-	plan, err := archive.GetDevicePreview(t.Context(), vaults, registry, getDayPolicy(t))
-	if err != nil || plan.GetCount() != 1 {
-		t.Fatalf("preview: %+v, %v", plan, err)
-	}
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	if err := archive.ApplyDevice(ctx, vaults, registry, plan, keepPolicy); !errors.Is(err, context.Canceled) {
-		t.Fatalf("cancel: %v", err)
+	return a, store, clock
+}
+
+func TestRetentionPreviewPreservesChats(t *testing.T) {
+	a, _, _ := createExpiredChat(t)
+	count, err := archive.GetRetentionPreview(t.Context(), a, getDayPolicy(t), previewToken)
+	if err != nil || count != 1 {
+		t.Fatalf("preview: %d, %v", count, err)
 	}
 	if got := getPage(t, a, archive.Selection{ChatID: chatID}); len(got.Messages) != 2 {
-		t.Fatalf("canceled preview: %+v", got)
+		t.Fatalf("after the preview: %+v", got)
 	}
-	if err := archive.ApplyDevice(t.Context(), vaults, registry, plan, keepPolicy); err != nil {
+	if err := archive.ConfirmRetention(t.Context(), a, previewToken); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := a.GetMessages(t.Context(), archive.Selection{ChatID: chatID, MessageID: answerID}); !errors.Is(err, conversation.ErrMissing) {
 		t.Fatalf("old link: %v", err)
 	}
-}
-
-func TestNewQuestionInvalidatesAnOldPreview(t *testing.T) {
-	vaults, registry, clock := createRetentionVault(t, "writing")
-	a := vaults.GetArchive(t.Context(), "writing")
-	begin(t, a, createQuestion())
-	finishQuestion(t, a, chatID)
-	clock.Advance(24 * time.Hour)
-	plan, err := archive.GetDevicePreview(t.Context(), vaults, registry, getDayPolicy(t))
-	if err != nil || plan.GetCount() != 1 {
-		t.Fatalf("preview: %+v, %v", plan, err)
-	}
-	begin(t, a, createContinuation())
-	if err := archive.ApplyDevice(t.Context(), vaults, registry, plan, keepPolicy); !errors.Is(err, conversation.ErrConflict) {
-		t.Fatalf("stale confirmation: %v", err)
-	}
-	if got := getPage(t, a, archive.Selection{ChatID: chatID}); len(got.Messages) != 4 {
-		t.Fatalf("continued chat: %+v", got)
+	if err := archive.ConfirmRetention(t.Context(), a, previewToken); !errors.Is(err, conversation.ErrConflict) {
+		t.Fatalf("a used token: %v", err)
 	}
 }
 
-func TestRetentionChecksTheVaultAndTheDeadlineAgain(t *testing.T) {
-	vaults, registry, clock := createRetentionVault(t, "writing")
-	a := vaults.GetArchive(t.Context(), "writing")
-	begin(t, a, createQuestion())
-	finishQuestion(t, a, chatID)
-	plan, err := archive.GetDevicePreview(t.Context(), vaults, registry, getDayPolicy(t))
-	if err != nil || plan.GetCount() != 0 {
-		t.Fatalf("preview: %+v, %v", plan, err)
+func TestAPeriodThatIsNotSavedDeletesNothing(t *testing.T) {
+	a, store, _ := createExpiredChat(t)
+	if _, err := archive.GetRetentionPreview(t.Context(), a, getDayPolicy(t), previewToken); err != nil {
+		t.Fatal(err)
 	}
-	other, otherRegistry, _ := createRetentionVault(t, "elsewhere")
-	if err := archive.ApplyDevice(t.Context(), other, otherRegistry, plan, keepPolicy); !errors.Is(err, conversation.ErrConflict) {
-		t.Fatalf("wrong vault: %v", err)
+	failure := errors.New("disk full")
+	store.SetError(retentionFile, failure)
+	if err := archive.ConfirmRetention(t.Context(), a, previewToken); !errors.Is(err, failure) {
+		t.Fatalf("confirm: %v", err)
 	}
+	store.SetError(retentionFile, nil)
+	if got := getPage(t, a, archive.Selection{ChatID: chatID}); len(got.Messages) != 2 {
+		t.Fatalf("chat: %+v", got)
+	}
+}
+
+func TestAChangeAfterThePreviewIsRejected(t *testing.T) {
+	changes := map[string]func(*testing.T, *archive.Archive, ports.Records, *clocktest.Fake){
+		"a new name": func(t *testing.T, a *archive.Archive, _ ports.Records, _ *clocktest.Fake) {
+			t.Helper()
+			if err := a.Rename(t.Context(), chatID, "Atlas"); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"a new question": func(t *testing.T, a *archive.Archive, _ ports.Records, _ *clocktest.Fake) {
+			t.Helper()
+			begin(t, a, createContinuation())
+		},
+		"a chat that expires": func(_ *testing.T, _ *archive.Archive, _ ports.Records, clock *clocktest.Fake) {
+			clock.Advance(24 * time.Hour)
+		},
+		"a period of another device": func(t *testing.T, _ *archive.Archive, store ports.Records, _ *clocktest.Fake) {
+			t.Helper()
+			policy, err := retention.ReadPolicy("months", 6)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := store.SavePolicy(t.Context(), policy); err != nil {
+				t.Fatal(err)
+			}
+		},
+	}
+	for name, change := range changes {
+		t.Run(name, func(t *testing.T) {
+			a, folder, clock := createArchive()
+			begin(t, a, createQuestion())
+			finishQuestion(t, a, chatID)
+			if _, err := archive.GetRetentionPreview(t.Context(), a, getDayPolicy(t), previewToken); err != nil {
+				t.Fatal(err)
+			}
+			change(t, a, records.New(folder), clock)
+			if err := archive.ConfirmRetention(t.Context(), a, previewToken); !errors.Is(err, conversation.ErrConflict) {
+				t.Fatalf("confirm: %v", err)
+			}
+			if got := getPage(t, a, archive.Selection{ChatID: chatID}); len(got.Messages) < 2 {
+				t.Fatalf("chat: %+v", got)
+			}
+		})
+	}
+}
+
+func TestADamagedSettingDeletesNothing(t *testing.T) {
+	for _, content := range []string{`{}`, `{"unit":"days"}`, `{"unit":"days","count":0}`, `{"unit":"weeks","count":1}`, `{"unit":"months","count":`} {
+		t.Run(content, func(t *testing.T) {
+			a, store, clock := createExpiredChat(t)
+			clock.Advance(24 * 365 * time.Hour)
+			if err := store.Write(t.Context(), retentionFile, []byte(content)); err != nil {
+				t.Fatal(err)
+			}
+			if err := archive.CheckExpiry(t.Context(), a); err != nil {
+				t.Fatal(err)
+			}
+			if got := getPage(t, a, archive.Selection{ChatID: chatID}); len(got.Messages) != 2 {
+				t.Fatalf("chat: %+v", got)
+			}
+			if policy, err := archive.GetRetention(t.Context(), a); err != nil || policy != (retention.Policy{}) {
+				t.Fatalf("setting: %+v, %v", policy, err)
+			}
+			setPeriod(t, a, "months", 6)
+			if list, err := a.ListChats(t.Context(), archive.Query{}); err != nil || len(list.Chats) != 0 {
+				t.Fatalf("after a new period: %+v, %v", list, err)
+			}
+		})
+	}
+}
+
+func TestAnUnreadableSettingDeletesNothing(t *testing.T) {
+	a, store, clock := createExpiredChat(t)
+	restarted := openWithDayPolicy(t, records.New(store), clock)
+	failure := errors.New("input/output error")
+	store.SetError(retentionFile, failure)
+	if err := archive.CheckExpiry(t.Context(), restarted); !errors.Is(err, failure) {
+		t.Fatalf("expiry: %v", err)
+	}
+	store.SetError(retentionFile, nil)
+	if err := store.Delete(t.Context(), retentionFile); err != nil {
+		t.Fatal(err)
+	}
+	if got := getPage(t, a, archive.Selection{ChatID: chatID}); len(got.Messages) != 2 {
+		t.Fatalf("chat: %+v", got)
+	}
+}
+
+func TestEachVaultExpiresByItsOwnPeriod(t *testing.T) {
+	_, _, clock := createArchive()
+	folders := map[string]*testsupport.Folder{"writing": testsupport.NewFolder(), "notes": testsupport.NewFolder(), "garden": testsupport.NewFolder()}
+	for id, folder := range folders {
+		a := archive.New(id, records.New(folder), clock)
+		begin(t, a, createQuestion())
+		finishQuestion(t, a, chatID)
+	}
+	setPeriod(t, archive.New("writing", records.New(folders["writing"]), clock), "days", 1)
+	setPeriod(t, archive.New("notes", records.New(folders["notes"]), clock), "months", 6)
 	clock.Advance(24 * time.Hour)
-	if err := archive.ApplyDevice(t.Context(), vaults, registry, plan, keepPolicy); !errors.Is(err, conversation.ErrConflict) {
-		t.Fatalf("newly expired chat: %v", err)
+	vaults := archive.NewVaults(func(id string) ports.Records { return records.New(folders[id]) }, clock)
+	t.Cleanup(func() {
+		if err := vaults.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+
+	for _, pause := range []time.Duration{0, 24 * time.Hour, time.Minute, time.Minute} {
+		clock.Advance(pause)
+		if err := archive.RefreshRetention(t.Context(), vaults, testsupport.NewVaultList("writing", "notes", "garden")); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for id, want := range map[string]int{"writing": 0, "notes": 1, "garden": 1} {
+		list, err := vaults.GetArchive(t.Context(), id).ListChats(t.Context(), archive.Query{})
+		if err != nil || len(list.Chats) != want {
+			t.Errorf("chats of %s: %+v, %v, want %d", id, list.Chats, err, want)
+		}
+	}
+}
+
+func TestRefreshPassesOverAMissingAndAFailingVault(t *testing.T) {
+	a, store, clock := createExpiredChat(t)
+	openWithDayPolicy(t, records.New(store), clock)
+	failure := errors.New("input/output error")
+	failing := testsupport.NewFolder()
+	failing.SetError(retentionFile, failure)
+	vaults := archive.NewVaults(func(id string) ports.Records {
+		switch id {
+		case "absent":
+			t.Error("the missing vault was opened")
+		case "failing":
+			return records.New(failing)
+		}
+		return records.New(store)
+	}, clock)
+	t.Cleanup(func() {
+		if err := vaults.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	listed := testsupport.NewVaultList("absent", "failing", vaultID)
+	listed[0].IsMissing = true
+	for _, pause := range []time.Duration{0, 24 * time.Hour, time.Minute, time.Minute} {
+		clock.Advance(pause)
+		if err := archive.RefreshRetention(t.Context(), vaults, listed); !errors.Is(err, failure) {
+			t.Fatalf("refresh: %v", err)
+		}
+	}
+	if _, err := a.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); err == nil {
+		t.Fatal("the expired chat stayed")
 	}
 }
 
 func TestActiveReplyIsProtectedUntilFinished(t *testing.T) {
 	_, store, clock := createArchive()
-	a := archive.NewWithRetention("writing", records.New(store), clock, getDayPolicy(t))
+	a := openWithDayPolicy(t, records.New(store), clock)
 	begin(t, a, createQuestion())
 	clock.Advance(24 * time.Hour)
 	if err := archive.CheckExpiry(t.Context(), a); err != nil {
@@ -123,6 +283,7 @@ func TestActiveReplyIsProtectedUntilFinished(t *testing.T) {
 	if err := a.FinishTurn(t.Context(), archive.Output{ChatID: chatID, RunID: runID, Sequence: 1, Status: conversation.Stopped}); err != nil {
 		t.Fatal(err)
 	}
+	passWait(t, a, clock)
 	list, err := a.ListChats(t.Context(), archive.Query{})
 	if err != nil || len(list.Chats) != 0 {
 		t.Fatalf("after settlement: %+v, %v", list, err)
@@ -142,7 +303,8 @@ func TestReadAfterRestartExpiresOnlyOldMessages(t *testing.T) {
 	begin(t, a, other)
 	finishQuestion(t, a, otherID)
 	clock.Advance(time.Hour)
-	restarted := archive.NewWithRetention("writing", records.New(store), clock, getDayPolicy(t))
+	restarted := openWithDayPolicy(t, records.New(store), clock)
+	passWait(t, restarted, clock)
 	list, err := restarted.ListChats(t.Context(), archive.Query{})
 	if err != nil || len(list.Chats) != 1 || list.Chats[0].ChatID != otherID {
 		t.Fatalf("reopened history: %+v, %v", list, err)
@@ -156,7 +318,8 @@ func TestAbandonedQuestionsExpireAfterRestart(t *testing.T) {
 	a, store, clock := createArchive()
 	begin(t, a, createQuestion())
 	clock.Advance(24 * time.Hour)
-	restarted := archive.NewWithRetention("writing", records.New(store), clock, getDayPolicy(t))
+	restarted := openWithDayPolicy(t, records.New(store), clock)
+	passWait(t, restarted, clock)
 	if _, err := restarted.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); !errors.Is(err, conversation.ErrMissing) {
 		t.Fatalf("abandoned question: %v", err)
 	}
@@ -167,12 +330,19 @@ func TestFailedExpiryCannotReturnOldMessagesAndRecoversAfterRestart(t *testing.T
 	begin(t, a, createQuestion())
 	finishQuestion(t, a, chatID)
 	clock.Advance(24 * time.Hour)
-	policy := getDayPolicy(t)
-	failed := archive.NewWithRetention("writing", records.New(&failingCatalog{Folder: store, writes: 0}), clock, policy)
+	// The writes are the start of the wait, its next day, the start of the deletion and its end.
+	failed := openWithDayPolicy(t, records.New(&failingCatalog{Folder: store, left: 4}), clock)
+	for _, pause := range []time.Duration{0, 24 * time.Hour, time.Minute} {
+		clock.Advance(pause)
+		if err := archive.CheckExpiry(t.Context(), failed); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clock.Advance(time.Minute)
 	if page, err := failed.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); err == nil || len(page.Messages) != 0 {
 		t.Fatalf("interrupted expiry: %+v, %v", page, err)
 	}
-	restarted := archive.NewWithRetention("writing", records.New(store), clock, policy)
+	restarted := openWithDayPolicy(t, records.New(store), clock)
 	if _, err := restarted.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); !errors.Is(err, conversation.ErrMissing) {
 		t.Fatalf("after recovery: %v", err)
 	}
@@ -200,7 +370,7 @@ func TestWatchChecksExpiryWhileTheVaultIsActive(t *testing.T) {
 		t.Fatal(err)
 	}
 	clock.Advance(24*time.Hour - time.Minute)
-	watched := archive.NewWithRetention("writing", records.New(store), expiryClock{clock}, getDayPolicy(t))
+	watched := openWithDayPolicy(t, records.New(store), expiryClock{clock})
 	revision, err := watched.Watch(t.Context(), list.Revision)
 	if err != nil || revision != list.Revision+1 {
 		t.Fatalf("expiry revision: %d, %v", revision, err)

@@ -3,7 +3,7 @@ import { t, type TextKey } from '@/shared/lib/t'
 
 type Policy = chathistory.RetentionPolicy
 
-/** The periods the phone keeps chats for, each with its text. */
+/** The periods chats are kept for, each with its text. */
 const PERIODS: readonly { readonly text: TextKey; readonly policy: Policy }[] = [
   { text: 'settings.chats.oneMonth', policy: { unit: 'months', count: 1 } },
   { text: 'settings.chats.sixMonths', policy: { unit: 'months', count: 6 } },

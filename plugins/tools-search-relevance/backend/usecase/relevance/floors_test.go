@@ -246,7 +246,7 @@ func TestTheRecordsAreStoredPerVaultAndPerRecipe(t *testing.T) {
 	if err != nil || !back.IsManual || back.ManualFloor != 0.6 {
 		t.Errorf("the first model read %+v, %v, want its manual floor again", back, err)
 	}
-	if names := slices.Collect(maps.Keys(shown.folder.Files)); len(names) != 1 || len(names[0]) != len("floor-")+16+len(".json") {
+	if names := slices.Collect(maps.Keys(shown.folder.Files)); len(names) != 1 || len(names[0]) != len("manual-")+16+len(".json") {
 		t.Errorf("the folder holds %v, want one 8-byte digest record", names)
 	}
 }
@@ -264,7 +264,7 @@ func TestAnUnreadableRecordIsAnErrorAndNotAnEmptyOne(t *testing.T) {
 	if len(names) != 1 {
 		t.Fatalf("the folder holds %v, want one record", names)
 	}
-	vault.folder.Files[names[0]] = []byte(`{"recipe":"other","isManual":true,"manualFloor":0.8}`)
+	vault.folder.Files[names[0]] = []byte(`{"recipe":"other","floor":0.8}`)
 	if got, found, err := records.Read(t.Context(), modelRecipe); err != nil || found || got.IsManual {
 		t.Errorf("mismatched recipe gave %+v, found=%v, err=%v", got, found, err)
 	}
@@ -277,7 +277,7 @@ func TestAnUnreadableRecordIsAnErrorAndNotAnEmptyOne(t *testing.T) {
 		t.Error("a broken record was read as an empty one")
 	}
 
-	if err := records.Write(t.Context(), relevance.Record{Recipe: modelRecipe, ManualFloor: math.NaN()}); err == nil || errors.Unwrap(err) == nil {
+	if err := records.Write(t.Context(), relevance.Record{Recipe: modelRecipe, IsManual: true, ManualFloor: math.NaN()}); err == nil || errors.Unwrap(err) == nil {
 		t.Errorf("a NaN floor write gave %v", err)
 	}
 	vault.folder.Err = host.ErrUnknownVault

@@ -2,9 +2,6 @@ package archive
 
 import (
 	"context"
-
-	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
-	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
 // PrepareClear invalidates live turns and stops publication while the catalog is being cleared.
@@ -28,16 +25,12 @@ func clearVault(ctx context.Context, v *Vaults, id string, prepare bool) error {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	store, ok := a.records.(ports.StoreCleanup)
-	if !ok {
-		return conversation.ErrConflict
-	}
 	if prepare {
-		if err := store.PrepareClear(ctx); err != nil {
+		if err := a.records.PrepareClear(ctx); err != nil {
 			return err
 		}
 		clear(a.active)
-	} else if err := store.FinishClear(ctx); err != nil {
+	} else if err := a.records.FinishClear(ctx); err != nil {
 		return err
 	}
 	if q != nil {

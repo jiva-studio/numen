@@ -92,7 +92,7 @@ export interface HistoryError {
   readonly message: string
 }
 
-/** A single policy applies to every vault on the device. */
+/** How long the chats of a vault are kept. */
 export type RetentionPolicy =
   | { readonly unit: 'forever'; readonly count: 0 }
   | { readonly unit: 'days' | 'months'; readonly count: number }

@@ -6,6 +6,14 @@
   "description": "plugin.description",
   "capabilities": ["tools"],
   "targets": ["desktop.notes", "desktop.cards"],
+  "vaultData": [
+    {
+      "id": "reviews",
+      "files": "*.jsonl",
+      "title": "data.reviews",
+      "description": "data.reviews.description"
+    }
+  ],
   "contributes": {
     "tabKinds": [
       {

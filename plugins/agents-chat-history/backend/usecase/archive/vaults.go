@@ -4,33 +4,26 @@ import (
 	"context"
 	"sync"
 
-	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
 // Vaults gives all windows of a vault the same write guard and change stream.
 type Vaults struct {
-	mu        sync.Mutex
-	stores    map[string]*Archive
-	open      func(string) ports.Records
-	clock     ports.Clock
-	done      chan struct{}
-	search    SearchPreference
-	index     ports.Index
-	queues    map[string]*publicationQueue
-	stop      func() bool
-	retention *deviceRetention
-}
-
-type deviceRetention struct {
 	mu     sync.Mutex
-	policy *retention.Policy
+	stores map[string]*Archive
+	open   func(string) ports.Records
+	clock  ports.Clock
+	done   chan struct{}
+	search SearchPreference
+	index  ports.Index
+	queues map[string]*publicationQueue
+	stop   func() bool
 }
 
 func NewVaults(open func(string) ports.Records, clock ports.Clock) *Vaults {
 	return &Vaults{mu: sync.Mutex{}, stores: map[string]*Archive{}, open: open, clock: clock, done: make(chan struct{}),
 		search: SearchPreference{IsEnabled: true, Revision: 0}, index: nil, queues: map[string]*publicationQueue{},
-		stop: nil, retention: &deviceRetention{mu: sync.Mutex{}, policy: nil}}
+		stop: nil}
 }
 
 func (v *Vaults) Close() error {
@@ -59,8 +52,6 @@ func stopPublications(v *Vaults) {
 }
 
 func (v *Vaults) GetArchive(ctx context.Context, id string) *Archive {
-	v.retention.mu.Lock()
-	defer v.retention.mu.Unlock()
 	return getArchive(ctx, v, id, true)
 }
 
@@ -68,7 +59,7 @@ func getArchive(ctx context.Context, v *Vaults, id string, activate bool) *Archi
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.stores[id] == nil {
-		v.stores[id] = NewWithRetention(id, v.open(id), v.clock, v.retention.getPolicy())
+		v.stores[id] = New(id, v.open(id), v.clock)
 		v.stores[id].done = v.done
 	}
 	a := v.stores[id]
@@ -126,6 +117,18 @@ func (v *Vaults) CheckIndex(ctx context.Context, id string) {
 	defer q.mu.Unlock()
 	close(q.changed)
 	q.changed = make(chan struct{})
+}
+
+// CheckFiles merges the chats another device changed in the files of this vault.
+func CheckFiles(ctx context.Context, v *Vaults, id string) {
+	requestMerge(v.GetArchive(ctx, id))
+}
+
+func requestMerge(a *Archive) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.records.RequestMerge()
+	a.notify()
 }
 
 func (v *Vaults) isClosed() bool {

@@ -137,7 +137,7 @@ func (h *reviewHandler) GetDeckNeighborhood(
 func (h *reviewHandler) WatchReloads(
 	ctx context.Context, _ *api.WatchReloadsRequest, send func(*api.WatchReloadsResponse) error,
 ) error {
-	err := reloads.WatchTicks(ctx, h.getHostVault("").Index, clock.Tickers{},
+	err := reloads.WatchTicks(ctx, h.getFlashReview().Reviews.GetMoves(h.getHostVault(""), clock.Tickers{}), clock.Tickers{},
 		func() { h.getFlashReview().Reviews.ReviewCards.InvalidateAll() },
 		func(reload bool) error { return send(&api.WatchReloadsResponse{Reload: reload}) })
 	return reviewwire.NewWatchError(err)

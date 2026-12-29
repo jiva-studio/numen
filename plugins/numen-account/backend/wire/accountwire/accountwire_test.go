@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/api"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/numen-account/backend/internal/adapter/datafile"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/usecase/accountdata"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/usecase/identitysetup"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/wire/accountwire"
@@ -130,6 +131,7 @@ func TestAccount_DeleteCloudDataAndExportAccountData(t *testing.T) {
 			Challenges: stubChallenges{},
 			Account:    stubAccountData{exportDoc: []byte(`{"ok":true}`)},
 			Deletion:   deletion,
+			Choices:    datafile.New(func() (string, error) { return t.TempDir(), nil }).GetChoices("https://account.example"),
 		}
 		acc.Use(accountdata.NewReadState(deps), accountdata.NewDeleteCloudData(deps), accountdata.NewExportAccount(deps))
 

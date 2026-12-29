@@ -61,9 +61,7 @@ describe('RetentionPanel', () => {
     const { client, panel } = await openPanel()
 
     await choose(panel, '1 year')
-    expect(getDialog()?.textContent).toContain(
-      '3 chats will be deleted across all vaults on this device.',
-    )
+    expect(getDialog()?.textContent).toContain('3 chats will be deleted from this vault.')
     expect(getSelect(panel).text()).toBe('Forever')
 
     await press('Apply')
@@ -99,9 +97,7 @@ describe('RetentionPanel', () => {
     await choose(panel, '1 month')
     expect(getDialog()).toBeNull()
     expect(getSelect(panel).text()).toBe('Forever')
-    expect(panel.get('[role="alert"]').text()).toBe(
-      'The count is incomplete. Make sure all vaults are available and try again.',
-    )
+    expect(panel.get('[role="alert"]').text()).toBe('Setting not saved: chat or message not found')
     expect(confirm).not.toHaveBeenCalled()
   })
 

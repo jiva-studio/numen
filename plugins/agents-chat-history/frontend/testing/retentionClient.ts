@@ -1,4 +1,4 @@
-/** The retention setting of an invented device, kept in memory; each period deletes `affectedCount` chats. */
+/** The retention setting of an invented vault, kept in memory; each period deletes `affectedCount` chats. */
 import { asFailure, asValue } from '@numen/plugin-sdk'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 import type { RetentionClient } from '../api/retention'

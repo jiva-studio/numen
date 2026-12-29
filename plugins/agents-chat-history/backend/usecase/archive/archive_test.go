@@ -3,6 +3,7 @@ package archive_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -21,6 +22,9 @@ const (
 	questionID = "00000000-0000-4000-8000-000000000003"
 	answerID   = "00000000-0000-4000-8000-000000000004"
 	runID      = "00000000-0000-4000-8000-000000000005"
+
+	pendingFile  = "pending-" + chatID + "-" + runID + ".json"
+	finishedFile = "chat-" + chatID + "-" + runID + ".json"
 )
 
 func createArchive() (*archive.Archive, *testsupport.Folder, *clocktest.Fake) {
@@ -87,15 +91,16 @@ func TestTwoWindowsCanDispatchAQuestionOnce(t *testing.T) {
 	}
 }
 
+// failingCatalog fails the write of the catalog that brings left to zero.
 type failingCatalog struct {
 	*testsupport.Folder
-	writes int
+	left int
 }
 
 func (s *failingCatalog) Write(ctx context.Context, name string, content []byte) error {
 	if name == "catalog.json" {
-		s.writes++
-		if s.writes == 2 {
+		s.left--
+		if s.left == 0 {
 			return errors.New("disk full")
 		}
 	}
@@ -104,7 +109,7 @@ func (s *failingCatalog) Write(ctx context.Context, name string, content []byte)
 
 func TestRetryAfterTheCatalogWriteFailsKeepsTheQuestion(t *testing.T) {
 	_, store, clock := createArchive()
-	a := archive.New("writing", records.New(&failingCatalog{Folder: store, writes: 0}), clock)
+	a := archive.New("writing", records.New(&failingCatalog{Folder: store, left: 1}), clock)
 	if _, err := a.BeginTurn(t.Context(), createQuestion()); err == nil {
 		t.Fatal("the missing catalog acknowledgment was accepted")
 	}
@@ -148,7 +153,7 @@ func TestOutputRejectsChangedReplayAndMissingSequence(t *testing.T) {
 	}
 }
 
-func TestFailedRunStoresTheFullAnswerOnceInOnePair(t *testing.T) {
+func TestFailedRunStoresTheFullAnswerOnceInOneFile(t *testing.T) {
 	a, store, clock := createArchive()
 	begin(t, a, createQuestion())
 	answer := strings.Repeat("волк🐾", 12000)
@@ -159,7 +164,7 @@ func TestFailedRunStoresTheFullAnswerOnceInOnePair(t *testing.T) {
 		}
 	}
 	files, err := store.List(t.Context())
-	if err != nil || len(files) != 2 || files[0].Name != "catalog.json" || files[1].Name != "turn-"+chatID+"-0000000000000000.json" {
+	if err != nil || len(files) != 2 || files[0].Name != "catalog.json" || files[1].Name != finishedFile {
 		t.Fatalf("archive files: %+v, %v", files, err)
 	}
 	restarted := archive.New("writing", records.New(store), clock)
@@ -172,15 +177,15 @@ func TestFailedRunStoresTheFullAnswerOnceInOnePair(t *testing.T) {
 
 func TestFailedFinalWritePreservesAnInterruptedQuestionForRetry(t *testing.T) {
 	_, store, clock := createArchive()
-	a := archive.NewWithRetention("writing", records.New(store), clock, getDayPolicy(t))
+	a := openWithDayPolicy(t, records.New(store), clock)
 	begin(t, a, createQuestion())
 	clock.Advance(24 * time.Hour)
-	store.SetError("turn-"+chatID+"-0000000000000000.json", errors.New("disk full"))
+	store.SetError(finishedFile, errors.New("disk full"))
 	output := archive.Output{ChatID: chatID, RunID: runID, Text: "first", Sequence: 1, Status: conversation.Completed}
 	if err := a.FinishTurn(t.Context(), output); err == nil {
 		t.Fatal("the failed write was accepted")
 	}
-	store.SetError("turn-"+chatID+"-0000000000000000.json", nil)
+	store.SetError(finishedFile, nil)
 	if err := archive.CheckExpiry(t.Context(), a); err != nil {
 		t.Fatal(err)
 	}
@@ -198,32 +203,47 @@ func TestFailedFinalWritePreservesAnInterruptedQuestionForRetry(t *testing.T) {
 	}
 }
 
-func TestMissingOrDamagedCatalogCannotRestoreOrphans(t *testing.T) {
-	a, store, _ := createArchive()
+func TestMissingOrDamagedCatalogIsBuiltFromTheFiles(t *testing.T) {
+	a, store, clock := createArchive()
 	begin(t, a, createQuestion())
+	finishQuestion(t, a, chatID)
+	clock.Advance(time.Minute)
+	if err := a.Rename(t.Context(), chatID, "Ravens"); err != nil {
+		t.Fatal(err)
+	}
+	clock.Advance(time.Minute)
+	begin(t, a, createContinuation())
+	want := getPage(t, a, archive.Selection{ChatID: chatID})
 	if err := store.Delete(t.Context(), "catalog.json"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.ListChats(t.Context(), archive.Query{}); !errors.Is(err, conversation.ErrCorrupt) {
-		t.Fatalf("missing catalog: %v", err)
-	}
+	checkRebuilt(t, a, want)
 	if err := store.Write(t.Context(), "catalog.json", []byte("{")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.ListChats(t.Context(), archive.Query{}); !errors.Is(err, conversation.ErrCorrupt) {
-		t.Fatalf("damaged catalog: %v", err)
+	checkRebuilt(t, a, want)
+}
+
+func checkRebuilt(t *testing.T, a *archive.Archive, want archive.Page) {
+	t.Helper()
+	got := getPage(t, a, archive.Selection{ChatID: chatID})
+	if got.Revision <= want.Revision || !slices.Equal(got.Messages, want.Messages) {
+		t.Fatalf("rebuilt messages: %+v, want %+v", got, want)
+	}
+	want.Summary.Revision = got.Summary.Revision
+	if got.Summary != want.Summary {
+		t.Fatalf("rebuilt summary: %+v, want %+v", got.Summary, want.Summary)
 	}
 }
 
 func TestInterruptedDeletionFinishesOnReopen(t *testing.T) {
 	a, store, clock := createArchive()
 	begin(t, a, createQuestion())
-	name := "turn-" + chatID + "-0000000000000000.json"
-	store.SetError(name, errors.New("file busy"))
+	store.SetError(pendingFile, errors.New("file busy"))
 	if err := a.Delete(t.Context(), chatID); err == nil {
 		t.Fatal("the unfinished deletion was accepted")
 	}
-	store.SetError(name, nil)
+	store.SetError(pendingFile, nil)
 	restarted := archive.New("writing", records.New(store), clock)
 	list, err := restarted.ListChats(t.Context(), archive.Query{})
 	if err != nil || len(list.Chats) != 0 {
@@ -259,7 +279,7 @@ func TestListReadsOnlyTheCatalogAndBindsTheCursor(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, file := range files {
-		if strings.HasPrefix(file.Name, "turn-") {
+		if file.Name != "catalog.json" {
 			store.SetError(file.Name, errors.New("unexpected transcript read"))
 		}
 	}

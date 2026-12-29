@@ -43,10 +43,24 @@ func (d *deletion) IsDeleted() bool { return d.isDeleted }
 
 func (d *deletion) SetDeleted() { d.isDeleted = true }
 
+// choices records the accounts whose choice was cleared.
+type choices struct {
+	cleared []string
+	err     error
+}
+
+func (c *choices) ClearChoice(_ context.Context, of string) error {
+	if c.err != nil {
+		return c.err
+	}
+	c.cleared = append(c.cleared, of)
+	return nil
+}
+
 func TestDeleteCloudData_RecordsTheDeletionAfterTheServerDeletedTheAccount(t *testing.T) {
 	t.Parallel()
 	deleted := &deletion{}
-	deps := accountdata.Deps{Identity: identity{}, Challenges: challenges{}, Account: server{}, Deletion: deleted}
+	deps := accountdata.Deps{Identity: identity{}, Challenges: challenges{}, Account: server{}, Deletion: deleted, Choices: &choices{}}
 
 	if err := accountdata.NewDeleteCloudData(deps).Execute(t.Context()); err != nil {
 		t.Fatal(err)
@@ -258,7 +272,7 @@ func (*lostReply) ExportAccount(context.Context) ([]byte, error) { return nil, n
 func TestDeleteCloudData_FinishesOnThisDeviceWhenTheAnswerOfTheServerIsLost(t *testing.T) {
 	t.Parallel()
 	deleted := &deletion{}
-	deps := accountdata.Deps{Identity: identity{}, Challenges: challenges{}, Account: &lostReply{}, Deletion: deleted}
+	deps := accountdata.Deps{Identity: identity{}, Challenges: challenges{}, Account: &lostReply{}, Deletion: deleted, Choices: &choices{}}
 
 	if err := accountdata.NewDeleteCloudData(deps).Execute(t.Context()); err != nil {
 		t.Fatalf("Execute = %v, want the deletion the server made finished on this device", err)
@@ -302,7 +316,7 @@ func (s *countingServer) DeleteAccount(context.Context, []byte, []byte) error {
 func (*countingServer) ExportAccount(context.Context) ([]byte, error) { return nil, nil }
 
 func newMarkedDeps(answer *countingServer, waiting *marks, deleted *deletion) accountdata.Deps {
-	return accountdata.Deps{Identity: identity{}, Challenges: challenges{}, Account: answer, Deletion: deleted, Marks: waiting}
+	return accountdata.Deps{Identity: identity{}, Challenges: challenges{}, Account: answer, Deletion: deleted, Choices: &choices{}, Marks: waiting}
 }
 
 func TestDeleteCloudData_KeepsTheDeletionWaitingWhileTheServerDoesNotAnswer(t *testing.T) {
@@ -362,6 +376,39 @@ func TestFinishCloudDeletion_FinishesTheDeletionThatWaitsAfterARestart(t *testin
 	}
 	if len(waiting.pending) != 0 {
 		t.Errorf("waiting deletions = %v, want none once finished", waiting.pending)
+	}
+}
+
+func TestDeleteCloudData_KeepsTheDeletionWaitingUntilTheChoiceOfTheServerIsCleared(t *testing.T) {
+	t.Parallel()
+	unwritable := errors.New("the data file cannot be written")
+	waiting, chosen := &marks{}, &choices{err: unwritable}
+	deps := newMarkedDeps(&countingServer{}, waiting, &deletion{})
+	deps.Choices = chosen
+
+	if err := accountdata.NewDeleteCloudData(deps).Execute(t.Context()); !errors.Is(err, unwritable) || !slices.Equal(waiting.pending, []string{account}) {
+		t.Fatalf("Execute = %v, waiting = %v; want the failure of the data file and the deletion kept for the next look", err, waiting.pending)
+	}
+	chosen.err = nil
+	if err := accountdata.NewFinishCloudDeletion(deps).Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(chosen.cleared, []string{account}) || len(waiting.pending) != 0 {
+		t.Errorf("cleared = %v, waiting = %v; want the choice of the account cleared and nothing waiting", chosen.cleared, waiting.pending)
+	}
+}
+
+func TestDeleteCloudData_KeepsTheChoiceOfADeletionTheServerRefuses(t *testing.T) {
+	t.Parallel()
+	refused, chosen := errors.New("the subscription cannot be canceled"), &choices{}
+	deps := newMarkedDeps(&countingServer{err: refused}, &marks{}, &deletion{})
+	deps.Choices = chosen
+
+	err := accountdata.NewDeleteCloudData(deps).Execute(t.Context())
+
+	if !errors.Is(err, refused) || len(chosen.cleared) != 0 {
+		t.Errorf("Execute = %v, cleared = %v; want the refusal and the choice kept", err, chosen.cleared)
 	}
 }
 

@@ -17,15 +17,17 @@ import (
 var ErrNoRun = errors.New("no run of that name is open")
 
 // RunRegistry is the run open on each vault, by the vault's identity. One session to a vault: opening
-// another releases the one before it, and the file that one wrote is never appended to again.
+// another releases the one before it, and the file that one wrote is never appended to again. It
+// remembers the names of all the runs it opened.
 type RunRegistry struct {
-	mu  sync.Mutex
-	run map[domain.VaultID]*LogWriter
+	mu    sync.Mutex
+	run   map[domain.VaultID]*LogWriter
+	names map[string]bool
 }
 
 // NewRunRegistry returns a registry in which no run is open.
 func NewRunRegistry() *RunRegistry {
-	return &RunRegistry{mu: sync.Mutex{}, run: make(map[domain.VaultID]*LogWriter)}
+	return &RunRegistry{mu: sync.Mutex{}, run: make(map[domain.VaultID]*LogWriter), names: map[string]bool{}}
 }
 
 // Open opens a new run on v at the time now gives and makes it the active run for v.
@@ -45,6 +47,13 @@ func (r *RunRegistry) Store(v domain.Vault, run *LogWriter) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.run[v.ID] = run
+	r.names[run.GetName()] = true
+}
+
+func (r *RunRegistry) isOpenedHere(name string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.names[name]
 }
 
 func (r *RunRegistry) GetRun(vault domain.VaultID, name string) (*LogWriter, error) {

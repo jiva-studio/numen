@@ -1,9 +1,11 @@
 // Package choicefile keeps, in the data folder the host grants the plugin, what the person chose on this device: the
-// identities that chose Numen Sync at each sync server address, and the declared data that is turned off.
+// identities that chose Numen Sync at each sync server address, the restored devices that counted as that choice, and the declared
+// data that is turned off.
 package choicefile
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,10 +24,11 @@ const (
 	dirMode  = 0o700
 )
 
-// document is the stored form: the account fingerprints that chose Numen Sync, and those whose deletion of the cloud data
-// waits for an answer, per normalized server address.
+// document is the stored form: the account fingerprints that chose Numen Sync and those whose deletion of the cloud data waits for
+// an answer, per normalized server address, and the signing keys in hex of the devices whose restore was recorded as a choice.
 type document struct {
 	Servers   map[string][]string `json:"servers"`
+	Restored  []string            `json:"restored,omitempty"`
 	Deletions map[string][]string `json:"deletions,omitempty"`
 }
 
@@ -69,6 +72,20 @@ func (c *Choices) IsChosen(_ context.Context, account string) (bool, error) {
 // Choose records that the account chose Numen Sync at the server.
 func (c *Choices) Choose(_ context.Context, account string) error {
 	return c.file.change(func(stored *document) bool { return addAccount(stored.Servers, c.server, account) })
+}
+
+// ChooseRestored records that the account chose Numen Sync at the server, the first time it is called for the device at any
+// server. A later call changes nothing, also after the choice was cleared.
+func (c *Choices) ChooseRestored(_ context.Context, account string, deviceSignKey []byte) error {
+	device := hex.EncodeToString(deviceSignKey)
+	return c.file.change(func(stored *document) bool {
+		if slices.Contains(stored.Restored, device) {
+			return false
+		}
+		stored.Restored = append(stored.Restored, device)
+		addAccount(stored.Servers, c.server, account)
+		return true
+	})
 }
 
 // Clear forgets the choice of the account at the server.
@@ -196,11 +213,11 @@ func (f *File) getPath() (string, bool) {
 }
 
 func newDocument() document {
-	return document{Servers: map[string][]string{}, Deletions: map[string][]string{}}
+	return document{Servers: map[string][]string{}, Restored: nil, Deletions: map[string][]string{}}
 }
 
 func cloneDocument(stored document) document {
-	return document{Servers: cloneServers(stored.Servers), Deletions: cloneServers(stored.Deletions)}
+	return document{Servers: cloneServers(stored.Servers), Restored: slices.Clone(stored.Restored), Deletions: cloneServers(stored.Deletions)}
 }
 
 func cloneServers(servers map[string][]string) map[string][]string {

@@ -26,9 +26,14 @@ const (
 
 func createPublicationQueue(t *testing.T) (*publicationQueue, *Archive) {
 	t.Helper()
+	return createPublicationQueueIn(t, testsupport.NewFolder())
+}
+
+func createPublicationQueueIn(t *testing.T, folder *testsupport.Folder) (*publicationQueue, *Archive) {
+	t.Helper()
 	clock := &clocktest.Fake{}
 	clock.Set(time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC))
-	a := New("writing", records.New(testsupport.NewFolder()), clock)
+	a := New("writing", records.New(folder), clock)
 	start := Start{ChatID: publicationChat, ParentID: "", Text: "Wolves\nDraft outline", Agent: "agent", Model: "",
 		Reference: conversation.Reference{QuestionID: publicationQuestion, AnswerID: publicationAnswer, RunID: publicationRun}}
 	if _, err := a.BeginTurn(t.Context(), start); err != nil {
@@ -48,10 +53,18 @@ func TestExpiredSourceIsWithdrawnBeforeReading(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.policy = policy
+	if err := a.records.SavePolicy(t.Context(), policy); err != nil {
+		t.Fatal(err)
+	}
 	clock := &clocktest.Fake{}
 	clock.Set(a.clock.Now().Add(24 * time.Hour))
 	a.clock = clock
+	for _, pause := range []time.Duration{0, 24 * time.Hour, time.Minute, time.Minute} {
+		clock.Advance(pause)
+		if err := CheckExpiry(t.Context(), a); err != nil {
+			t.Fatal(err)
+		}
+	}
 	locator := ports.Locator{ChatID: publicationChat, SourceID: publicationAnswer, Generation: 1, Hash: sha256.Sum256([]byte("answer"))}
 	if _, err := q.readSource(t.Context(), locator); !errors.Is(err, conversation.ErrConflict) {
 		t.Fatalf("expired source: %v", err)
@@ -359,5 +372,81 @@ func TestPublicationAcknowledgesOneTurnAtATime(t *testing.T) {
 	}
 	if worked, err := q.publishNext(t.Context(), nil); worked || err != nil {
 		t.Fatalf("published chat retried: worked=%v, error=%v", worked, err)
+	}
+}
+
+func dropFinishedTurn(t *testing.T, folder *testsupport.Folder, a *Archive) {
+	t.Helper()
+	if err := folder.Delete(t.Context(), "chat-"+publicationChat+"-"+publicationRun+".json"); err != nil {
+		t.Fatal(err)
+	}
+	requestMerge(a)
+}
+
+func continuePublicationChat(t *testing.T, a *Archive) Start {
+	t.Helper()
+	next := Start{ChatID: publicationChat, ParentID: publicationAnswer, Text: "Ravens", Agent: "agent", Model: "",
+		Reference: conversation.Reference{RunID: "00000000-0000-4000-8000-000000000005",
+			QuestionID: "00000000-0000-4000-8000-000000000006", AnswerID: "00000000-0000-4000-8000-000000000007"}}
+	if _, err := a.BeginTurn(t.Context(), next); err != nil {
+		t.Fatal(err)
+	}
+	return next
+}
+
+func TestPublicationWithdrawsTheTurnsAnotherDeviceDeleted(t *testing.T) {
+	folder := testsupport.NewFolder()
+	q, a := createPublicationQueueIn(t, folder)
+	finishPublication(t.Context(), t, a, "Visible reply", conversation.Completed, "")
+	next := continuePublicationChat(t, a)
+	sendPublication(t, q)
+	published := sendPublication(t, q)
+	dropFinishedTurn(t, folder, a)
+
+	withdrawn := sendPublication(t, q)
+	if !withdrawn.IsDeleted || withdrawn.Revision < published.Revision {
+		t.Fatalf("withdrawal: %+v", withdrawn)
+	}
+	returned := sendPublication(t, q)
+	if returned.IsDeleted || returned.Revision <= withdrawn.Revision || len(returned.Sources) != 2 ||
+		returned.Sources[1].ID != next.Reference.QuestionID {
+		t.Fatalf("publication after the withdrawal: %+v", returned)
+	}
+	if worked, err := q.publishNext(t.Context(), nil); worked || err != nil {
+		t.Fatalf("published chat retried: worked=%v, error=%v", worked, err)
+	}
+
+	restarted := newPublicationQueue(New(a.vaultID, a.records, a.clock))
+	restarted.setGeneration(1)
+	_, err := restarted.publishNext(t.Context(), func(_ context.Context, job publication) error {
+		if !job.IsDeleted {
+			t.Fatalf("first publication after a restart: %+v", job)
+		}
+		return conversation.ErrConflict
+	})
+	if !errors.Is(err, conversation.ErrConflict) {
+		t.Fatalf("refused withdrawal: %v", err)
+	}
+	if job := sendPublication(t, restarted); job.IsDeleted || len(job.Sources) != 2 {
+		t.Fatalf("publication after a refused withdrawal: %+v", job)
+	}
+}
+
+func TestPublicationRemovesAChatThatReturnedAndWasDeletedAgain(t *testing.T) {
+	folder := testsupport.NewFolder()
+	q, a := createPublicationQueueIn(t, folder)
+	finishPublication(t.Context(), t, a, "Visible reply", conversation.Completed, "")
+	continuePublicationChat(t, a)
+	dropFinishedTurn(t, folder, a)
+	sendPublication(t, q)
+	sendPublication(t, q)
+	if err := a.Delete(t.Context(), publicationChat); err != nil {
+		t.Fatal(err)
+	}
+	if job := sendPublication(t, q); !job.IsDeleted {
+		t.Fatalf("deletion: %+v", job)
+	}
+	if worked, err := q.publishNext(t.Context(), nil); worked || err != nil {
+		t.Fatalf("deletion retried: worked=%v, error=%v", worked, err)
 	}
 }

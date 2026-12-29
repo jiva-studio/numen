@@ -23,8 +23,8 @@ function createTransport(): Transport {
   }
 }
 
-describe('device retention', () => {
-  it('previews all vaults and confirms the same token without an open vault', async () => {
+describe('vault retention', () => {
+  it('confirms the token of the preview', async () => {
     const transport = createTransport()
     const client = createRetentionClient({
       call: async (method, request) => {

@@ -2,82 +2,56 @@ package archive
 
 import (
 	"context"
+	"errors"
 	"time"
 
-	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
-func (r *deviceRetention) getPolicy() retention.Policy {
-	if r.policy == nil {
-		return retention.Policy{}
-	}
-	return *r.policy
-}
-
-// GetRetention returns the confirmed device setting, including after a cleanup failure.
-func GetRetention(v *Vaults) retention.Policy {
-	v.retention.mu.Lock()
-	defer v.retention.mu.Unlock()
-	return v.retention.getPolicy()
-}
-
-// SetRetention restores the confirmed device setting before any vault opens.
-func SetRetention(ctx context.Context, v *Vaults, registry ports.VaultList, policy retention.Policy) error {
-	v.retention.mu.Lock()
-	defer v.retention.mu.Unlock()
-	v.mu.Lock()
-	if len(v.stores) != 0 || v.retention.policy != nil {
-		v.mu.Unlock()
-		return conversation.ErrConflict
-	}
-	if v.stop == nil {
-		v.stop = context.AfterFunc(ctx, func() { stopPublications(v) })
-	}
-	v.retention.policy = &policy
-	v.mu.Unlock()
-	return refreshRetention(ctx, v, registry)
-}
-
-// RefreshRetention checks all registered vaults when the app returns to the foreground.
+// RefreshRetention checks the expiry of the chats of every vault on the device, each by its own policy. A vault that fails
+// does not stop the others.
 func RefreshRetention(ctx context.Context, v *Vaults, registry ports.VaultList) error {
-	v.retention.mu.Lock()
-	defer v.retention.mu.Unlock()
-	return refreshRetention(ctx, v, registry)
-}
-
-func refreshRetention(ctx context.Context, v *Vaults, registry ports.VaultList) error {
-	if v.retention.getPolicy() == (retention.Policy{}) {
-		return nil
-	}
-	ids, err := getVaultIDs(ctx, registry)
+	entries, err := registry.GetVaultList(ctx)
 	if err != nil {
 		return err
 	}
-	for _, id := range ids {
-		if err := CheckExpiry(ctx, getArchive(ctx, v, id, true)); err != nil {
-			return err
+	var failures []error
+	for _, entry := range entries {
+		if !entry.IsMissing {
+			failures = append(failures, refreshVault(ctx, v, string(entry.ID)))
 		}
 	}
-	return nil
+	return errors.Join(failures...)
+}
+
+func refreshVault(ctx context.Context, v *Vaults, id string) error {
+	policy, err := readPolicy(ctx, getArchive(ctx, v, id, false).records)
+	if err != nil || policy == (retention.Policy{}) {
+		return err
+	}
+	return CheckExpiry(ctx, v.GetArchive(ctx, id))
 }
 
 func runExpiry(ctx context.Context, a *Archive) {
 	for ctx.Err() == nil {
+		select {
+		case <-a.done:
+			return
+		default:
+		}
 		a.mu.Lock()
 		changed := a.changed
-		isFinite := a.policy != (retention.Policy{})
 		a.mu.Unlock()
+		call, cancel := context.WithTimeout(ctx, time.Minute)
+		hasPeriod, err := checkExpiry(call, a)
+		cancel()
 		var tick <-chan time.Time
-		if isFinite {
-			call, cancel := context.WithTimeout(ctx, time.Minute)
-			err := CheckExpiry(call, a)
-			cancel()
-			if err != nil {
-				changed = nil
-			}
+		if hasPeriod || err != nil {
 			tick = a.clock.StartTimer(time.Minute)
+		}
+		if err != nil {
+			changed = nil
 		}
 		select {
 		case <-ctx.Done():

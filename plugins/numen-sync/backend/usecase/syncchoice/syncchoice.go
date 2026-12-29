@@ -5,9 +5,12 @@ package syncchoice
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync/atomic"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
@@ -47,11 +50,19 @@ func (u *Choose) Execute(ctx context.Context) error {
 	return nil
 }
 
-// GetDeps are what GetChoice reads. Host and Links are optional: without them only the recorded choice counts. Keeper
-// is optional: it receives the request to keep the backend running while the choice holds, and Warn logs a failed request.
+// RestoredChoices records the choice of a device that a restore from the recovery words added to an account.
+type RestoredChoices interface {
+	// ChooseRestored records the choice for the account the first time it is called for the device, and nothing after that.
+	ChooseRestored(ctx context.Context, account string, deviceSignKey []byte) error
+}
+
+// GetDeps are what GetChoice reads. Host and Links are optional: without them no linked vault counts as the choice. Restored
+// is optional: without it no restored identity counts as the choice. Keeper is optional: it receives the request to keep the
+// backend running while the choice holds, and Warn logs a failed request.
 type GetDeps struct {
 	Identity ports.Identity
 	Choice   ports.SyncChoice
+	Restored RestoredChoices
 	Host     ports.Host
 	Links    ports.Links
 	Keeper   ports.ProcessKeeper
@@ -71,9 +82,10 @@ func NewGetChoice(deps GetDeps) *GetChoice {
 	return &GetChoice{deps: deps, turn: make(chan struct{}, 1), confirmed: atomic.Pointer[bool]{}}
 }
 
-// Execute reports whether the identity of this device chose Numen Sync at the server, or a vault of this device is linked
-// to the server, and tells the keeper when the answer differs from the last it took. A device with no identity gets
-// session.ErrNoIdentity.
+// Execute reports whether the identity of this device chose Numen Sync at the server, or a vault of this device is linked to the
+// server. A restore from the recovery words that added this device to an account that exists is recorded as the choice at the server
+// of the first read after it, once: a choice cleared later stays cleared, and another server needs a choice of its own.
+// It tells the keeper when the answer differs from the last it took. A device with no identity gets session.ErrNoIdentity.
 func (u *GetChoice) Execute(ctx context.Context) (bool, error) {
 	isChosen, err := u.readChoice(ctx)
 	if err != nil || u.deps.Keeper == nil || isSame(u.confirmed.Load(), isChosen) {
@@ -114,11 +126,31 @@ func (u *GetChoice) readChoice(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	if err := u.recordRestore(ctx, public); err != nil {
+		return false, err
+	}
 	isChosen, err := u.deps.Choice.IsChosen(ctx, public.AccountFingerprint)
-	if err != nil || isChosen || u.deps.Host == nil || u.deps.Links == nil {
+	if err != nil || isChosen {
 		return isChosen, err
 	}
+	if u.deps.Host == nil || u.deps.Links == nil {
+		return false, nil
+	}
 	return u.hasLinkedVault(ctx)
+}
+
+func (u *GetChoice) recordRestore(ctx context.Context, public session.Identity) error {
+	if u.deps.Restored == nil {
+		return nil
+	}
+	chain, err := identity.ParseChain(public.Chain)
+	if err != nil {
+		return fmt.Errorf("read the devices of the identity: %w", err)
+	}
+	if !chain.GetRoster().IsAddedByRestore(public.DeviceSignKey) {
+		return nil
+	}
+	return u.deps.Restored.ChooseRestored(ctx, public.AccountFingerprint, public.DeviceSignKey)
 }
 
 func (u *GetChoice) hasLinkedVault(ctx context.Context) (bool, error) {

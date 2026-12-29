@@ -24,7 +24,7 @@ export interface VaultChats {
 
 export type ChatSettingsApi = ReturnType<typeof createChatSettingsApi>
 
-/** Creates the calls of the retention setting of the phone and of the deletion of the chats of a vault. */
+/** Creates the calls of the retention setting and of the deletion of the chats of the open vault. */
 export function createChatSettingsApi({ plugins, service, vaults, data }: ChatSettingsDeps) {
   const retention = chathistory.createRetentionClient({
     async call(method, request) {

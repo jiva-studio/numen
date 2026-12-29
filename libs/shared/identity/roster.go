@@ -183,3 +183,21 @@ func (r Roster) ListDeviceAdditions() []DeviceAddition {
 	}
 	return found
 }
+
+// IsAddedByRestore reports whether the recovery key added the device to a chain that listed another device before it, as a restore from
+// the recovery words does. The first device of a chain is not added by a restore.
+func (r Roster) IsAddedByRestore(sign ed25519.PublicKey) bool {
+	entries := r.chain.entries
+	hasDevice := false
+	for i := 1; i < len(entries); i++ {
+		entry := entries[i]
+		if entry.Kind != KindAddDevice || entry.AddDevice == nil {
+			continue
+		}
+		if bytes.Equal(entry.AddDevice.Device.Sign, sign) {
+			return hasDevice && bytes.Equal(entry.Signer, r.chain.Root().Sign)
+		}
+		hasDevice = true
+	}
+	return false
+}

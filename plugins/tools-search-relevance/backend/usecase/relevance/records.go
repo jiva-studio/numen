@@ -27,4 +27,5 @@ type Records interface {
 type Folder interface {
 	Read(ctx context.Context, name string) ([]byte, error)
 	Write(ctx context.Context, name string, content []byte) error
+	Delete(ctx context.Context, name string) error
 }

@@ -72,34 +72,31 @@ func (a *Archive) saveOutput(ctx context.Context, output Output) error {
 	if !ok {
 		return conversation.ErrMissing
 	}
-	pos := len(chat.Turns) - 1
-	if chat.Turns[pos].RunID != output.RunID {
+	if chat.FindTurn(output.RunID) < 0 {
 		return conversation.ErrConflict
 	}
-	turn, err := a.records.ReadTurn(ctx, output.ChatID, pos)
+	turn, err := a.records.ReadTurn(ctx, output.ChatID, output.RunID)
 	if err != nil {
 		return err
 	}
 	digest := output.getDigest()
-	if turn.Sequence == output.Sequence && digest == turn.FinishDigest {
+	if digest == turn.FinishDigest {
 		return nil
 	}
-	if turn.Status != conversation.Pending || turn.Sequence != 0 {
+	if turn.Status != conversation.Pending {
 		return conversation.ErrConflict
 	}
-	return a.save(ctx, catalog, pos, output.apply(turn, digest, a.clock.Now().UTC()))
+	return a.save(ctx, catalog, output.apply(turn, digest, a.clock.Now().UTC()))
 }
 
 func (o Output) apply(turn conversation.Turn, digest string, now time.Time) conversation.Turn {
 	if turn.AnsweredAt.IsZero() && o.Text != "" {
 		turn.AnsweredAt = now
-		turn.Summary.LastMessageAt = now
 	}
-	turn.Summary.LastModifiedAt = now
+	turn.ModifiedAt = now
 	turn.Answer = o.Text
 	turn.Status = o.Status
 	turn.Failure = o.Failure
-	turn.Sequence = o.Sequence
 	turn.FinishDigest = digest
 	if o.Agent != "" {
 		turn.Agent = o.Agent

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** The saved chats: how long the phone keeps them, chosen in a sheet, and the deletion of those of the open vault. */
+/** The saved chats: how long those of the open vault are kept, chosen in a sheet, and their deletion. */
 import { computed, onMounted, ref } from 'vue'
 import { ActionSheet, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
@@ -72,7 +72,7 @@ function onDelete(): void {
   <ActionSheet
     v-model:open="isChoosing"
     :title="t('settings.chats.keepChats')"
-    :detail="t('settings.chats.allVaults')"
+    :detail="t('settings.chats.thisVault')"
     :items="periods"
     :current="choice"
     :cancel-label="t('common.cancel')"

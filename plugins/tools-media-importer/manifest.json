@@ -6,6 +6,14 @@
   "description": "plugin.description",
   "capabilities": ["tools"],
   "targets": ["desktop.notes"],
+  "vaultData": [
+    {
+      "id": "players",
+      "files": "*.html",
+      "title": "data.players",
+      "description": "data.players.description"
+    }
+  ],
   "activationEvents": [
     {
       "event": "onFilesChanged:note:link",

@@ -1,6 +1,6 @@
 {
   "retention.keepChats": "Хранить чаты",
-  "retention.allVaults": "Все хранилища на этом устройстве",
+  "retention.thisVault": "Это хранилище",
   "retention.oneMonth": "1 месяц",
   "retention.sixMonths": "6 месяцев",
   "retention.oneYear": "1 год",
@@ -9,10 +9,9 @@
   "retention.cancel": "Отмена",
   "retention.close": "Закрыть",
   "retention.retry": "Повторить",
-  "retention.countIncomplete": "Не все чаты подсчитаны. Проверьте, что все хранилища доступны, и попробуйте ещё раз.",
   "retention.notLoaded": "Настройка не загружена: {reason}",
   "retention.notSaved": "Настройка не сохранена: {reason}",
-  "retention.affectedChats": "{count, plural, one {# чат будет удалён во всех хранилищах на этом устройстве.} few {# чата будут удалены во всех хранилищах на этом устройстве.} many {# чатов будут удалены во всех хранилищах на этом устройстве.} other {# чата будут удалены во всех хранилищах на этом устройстве.}}",
+  "retention.affectedChats": "{count, plural, one {# чат будет удалён из этого хранилища.} few {# чата будут удалены из этого хранилища.} many {# чатов будут удалены из этого хранилища.} other {# чата будут удалены из этого хранилища.}}",
   "error.invalidRequest": "неверный запрос к чату",
   "error.noChat": "чат или сообщение не найдены",
   "error.unknownVault": "хранилища нет в списке",
@@ -23,5 +22,7 @@
   "setting.searchEnabled": "Индексировать чаты",
   "setting.searchEnabled.description": "Добавляет историю чатов в поиск",
   "setting.toolsEnabled": "Показывать чаты агентам",
-  "setting.toolsEnabled.description": "Агенты могут получать список сохранённых чатов"
+  "setting.toolsEnabled.description": "Агенты могут получать список сохранённых чатов",
+  "data.chats": "Чаты",
+  "data.chats.description": "Ваши разговоры с агентами"
 }

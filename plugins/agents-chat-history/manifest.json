@@ -6,7 +6,18 @@
   "description": "plugin.description",
   "capabilities": ["search.collection", "store.owner", "tools"],
   "targets": ["desktop.notes", "mobile.notes"],
-  "activationEvents": [{ "event": "onIndexChanged" }],
+  "activationEvents": [
+    { "event": "onIndexChanged" },
+    { "event": "onFilesChanged:application/json" }
+  ],
+  "vaultData": [
+    {
+      "id": "chats",
+      "files": "chat-*.json",
+      "title": "data.chats",
+      "description": "data.chats.description"
+    }
+  ],
   "contributes": { "category": "agents" },
   "permissions": ["vault:read"],
   "services": ["md.numen.agents.chat.history"],

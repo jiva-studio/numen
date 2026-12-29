@@ -20,7 +20,10 @@ async function readSetting(answer: Promise<Reply<Setting>>): Promise<Reply<Reten
   return result.ok ? readRetentionPolicy(result.value) : result
 }
 
-/** Device settings have no active vault dependency. The server binds a confirmation to its preview. */
+/**
+ * Reads and changes the setting of the vault open in the window: the host names it in the header of each call. The server
+ * binds a confirmation to its preview.
+ */
 export function createRetentionClient(transport: Pick<Transport, 'call'>) {
   const api: ContractApi = {
     async call(method, input, read) {

@@ -36,34 +36,44 @@ func (r Reference) HasMessage(id string) bool {
 	return r.QuestionID == id || r.AnswerID == id
 }
 
-// Chat holds the metadata and the positions of the turns.
+// Chat holds the metadata and the turns in the order they were asked.
 type Chat struct {
 	Summary Summary
 	Turns   []Reference
 }
 
-// Catalog is the current revision of one vault.
+// Catalog is the current revision of one vault. Deleted has the chats that were removed, also one that returned with
+// the files of another device: it lost turns that were published. Waits has the expired chats that are not deleted yet.
 type Catalog struct {
 	Revision uint64
 	Chats    map[string]Chat
 	Deleted  map[string]bool
+	Waits    map[string]Wait
 }
 
 // Turn is the durable record of a question and the answer reserved for it.
 type Turn struct {
-	Summary      Summary
+	ChatID       string
 	Reference    Reference
 	ParentID     string
 	Question     string
 	WrittenAt    time.Time
 	Answer       string
 	AnsweredAt   time.Time
+	ModifiedAt   time.Time
 	Agent        string
 	Model        string
 	Status       string
 	Failure      string
-	Sequence     uint64
 	FinishDigest string
+}
+
+// GetSequence returns the number of the last output of the run. A run has one output, which finishes it.
+func (t Turn) GetSequence() uint64 {
+	if t.Status == Pending {
+		return 0
+	}
+	return 1
 }
 
 const (

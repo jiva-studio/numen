@@ -56,7 +56,7 @@ func newWork(p parts, address string, failures *errorwire.Failures) (*Backend, m
 	accountSide, subscriptions := serveradapter.NewAccount(remote, signIn), serveradapter.NewSubscriptionAPI(remote, signIn)
 	access := serveradapter.NewSubscriptionAccess(subscriptions)
 	uses, choosing := subscription.Deps{Subscriptions: access, Choose: nil}, subscription.Deps{Subscriptions: access, Choose: choose}
-	accountDeps := accountdata.Deps{Identity: p.identity, Challenges: remote, Account: accountSide, Deletion: signIn, Marks: p.data.GetDeletions(address)}
+	accountDeps := accountdata.Deps{Identity: p.identity, Challenges: remote, Account: accountSide, Deletion: signIn, Choices: choices, Marks: p.data.GetDeletions(address)}
 	backupDeps := backup.Deps{Identity: p.identity, Backups: accountSide}
 	purchases := serveradapter.NewStorePurchases(subscriptions)
 	backend := &Backend{
@@ -82,7 +82,8 @@ func newWork(p parts, address string, failures *errorwire.Failures) (*Backend, m
 		Core: p.core, Relay: serveradapter.NewRelay(remote), Health: p.health, Clock: p.clock, Jitter: jitter.NewSystem(), Server: address,
 		IsSameAddress: serveradapter.IsSameAddress, Choose: choose,
 	})
-	restore := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: remote, Choose: choose, Wake: wake, Health: p.health}), p.clock)
+	chooseForRestore := choice.NewChoose(choice.Deps{Identity: p.identity, Choices: choices, Wake: nil})
+	restore := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: remote, Choose: chooseForRestore, Wake: wake, Health: p.health}), p.clock)
 	finish := accountdata.NewFinishLoop(accountdata.NewFinishCloudDeletion(accountDeps), p.clock)
 	return backend, map[string]func(context.Context) error{
 		"chain": chain.Execute, "link": link.Execute, "restore": restore.Execute, "account-deletion": finish.Execute,

@@ -27,7 +27,7 @@ const (
 type dataVault struct {
 	vault     domain.Vault
 	shared    *vaultapi.Access
-	woken     []domain.VaultID
+	woken     []string
 	coreWoken []string
 }
 
@@ -38,7 +38,8 @@ func openDataVault(t *testing.T) *dataVault {
 		t.Fatal(err)
 	}
 	declared := `{"id": "` + journalPlugin + `", "name": "Journal", "version": "1.0.0", "targets": ["desktop.notes"],
-		"vaultData": [{"id": "days", "files": "days/*.db", "title": "data.days", "description": "data.days.description"}]}`
+		"vaultData": [{"id": "days", "files": "days/*.db", "title": "data.days", "description": "data.days.description"},
+			{"id": "moods", "files": "mood-*.json", "title": "data.moods", "description": "data.moods.description"}]}`
 	if err := os.WriteFile(filepath.Join(plugins, "journal", "manifest.json"), []byte(declared), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +62,7 @@ func openDataVault(t *testing.T) *dataVault {
 		container.PluginVaultHooks{
 			ListPlugins:  cfg.Execution.Runtime.Listing.ListPlugins,
 			CoreData:     manifest.VaultDataList{{ID: "history", Files: "history/*.db", Title: "data.history", Description: "data.history.description"}},
-			WakePlugins:  func(id domain.VaultID) { out.woken = append(out.woken, id) },
+			WakePlugins:  func(_ domain.VaultID, name string) { out.woken = append(out.woken, name) },
 			WakeCoreData: func(_ domain.VaultID, entry string) { out.coreWoken = append(out.coreWoken, entry) },
 		})
 	if err != nil {
@@ -126,8 +127,9 @@ func TestAVaultProviderWritesReadsAndRemovesADeclaredFile(t *testing.T) {
 	if _, ok := d.read(t, ".trash/"+journalFile); ok {
 		t.Error("a removed file of the data went to the trash")
 	}
-	if want := []domain.VaultID{d.vault.ID, d.vault.ID, d.vault.ID}; !slices.Equal(d.woken, want) {
-		t.Errorf("the plugins were woken %d times, want once for each write and removal", len(d.woken))
+	name := journalPlugin + "/days/monday.db"
+	if want := []string{name, name, name}; !slices.Equal(d.woken, want) {
+		t.Errorf("the plugins were woken for %q, want once for each write and removal", d.woken)
 	}
 	if len(d.coreWoken) != 0 {
 		t.Errorf("the core callback received %q for a file of a plugin, want none", d.coreWoken)
@@ -155,6 +157,38 @@ func TestAStagedFileIsPlacedAtADeclaredPathAndNotifiesTheCore(t *testing.T) {
 	}
 	if !slices.Equal(d.coreWoken, []string{"history"}) || len(d.woken) != 1 {
 		t.Errorf("the core callback received %q and the plugin callback ran %d times", d.coreWoken, len(d.woken))
+	}
+}
+
+func TestADeclaredFileAPluginChangesItselfWakesThePlugins(t *testing.T) {
+	d := openDataVault(t)
+	store, err := d.shared.Storage.OpenStoreWriter(journalPlugin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []func() error{
+		func() error { return store.Write(t.Context(), "mood-monday.json", []byte("calm")) },
+		func() error { return store.Append(t.Context(), "mood-monday.json", []byte("er")) },
+		func() error { return store.Write(t.Context(), "draft.json", []byte("busy")) },
+		func() error { return store.Rename(t.Context(), "draft.json", "mood-tuesday.json") },
+		func() error { return store.Delete(t.Context(), "mood-monday.json") },
+		func() error { return store.Rename(t.Context(), "mood-tuesday.json", "draft.json") },
+		func() error { return store.Delete(t.Context(), "draft.json") },
+	} {
+		if err := change(); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var want []string
+	for _, day := range []string{"monday", "monday", "tuesday", "monday", "tuesday"} {
+		want = append(want, journalPlugin+"/mood-"+day+".json")
+	}
+	if !slices.Equal(d.woken, want) {
+		t.Errorf("the plugins were woken for %q, want %q", d.woken, want)
+	}
+	if len(d.coreWoken) != 0 {
+		t.Errorf("the core callback received %q for the files of a plugin, want none", d.coreWoken)
 	}
 }
 
@@ -235,6 +269,7 @@ func TestTheListingHasEveryEntryAndTheFilesItNames(t *testing.T) {
 		" history data.history data.history.description .numen/history/*.db",
 		journalPlugin + " days data.days data.days.description .numen/org.example.journal/days/*.db",
 		journalFile,
+		journalPlugin + " moods data.moods data.moods.description .numen/org.example.journal/mood-*.json",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("listed %q, want %q", got, want)

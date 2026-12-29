@@ -46,7 +46,7 @@ func (a *Archive) BeginTurn(ctx context.Context, start Start) (Receipt, error) {
 	if err != nil {
 		return Receipt{}, err
 	}
-	if catalog.Deleted[start.ChatID] {
+	if catalog.IsDeleted(start.ChatID) {
 		return Receipt{}, conversation.ErrMissing
 	}
 	chat := catalog.Chats[start.ChatID]
@@ -54,18 +54,11 @@ func (a *Archive) BeginTurn(ctx context.Context, start Start) (Receipt, error) {
 	if isRetry, err := a.checkStart(ctx, start, chat); err != nil || isRetry {
 		return receipt, err
 	}
-	now := a.clock.Now().UTC()
-	summary := chat.Summary
-	if len(chat.Turns) == 0 {
-		summary = conversation.Summary{ChatID: start.ChatID, CreatedAt: now, Title: conversation.GetTitle(start.Text), LastMessageAt: now, LastModifiedAt: now, Revision: 0}
-	} else {
-		summary.LastMessageAt = now
-		summary.LastModifiedAt = now
-	}
-	turn := conversation.Turn{Summary: summary, Reference: start.Reference, ParentID: start.ParentID, Question: start.Text,
-		WrittenAt: now, Agent: start.Agent, Model: start.Model, Status: conversation.Pending,
-		Answer: "", AnsweredAt: time.Time{}, Sequence: 0, FinishDigest: "", Failure: ""}
-	if err := a.save(ctx, catalog, len(chat.Turns), turn); err != nil {
+	now := getTimeAfter(chat.Summary.LastMessageAt, a.clock.Now().UTC())
+	turn := conversation.Turn{ChatID: start.ChatID, Reference: start.Reference, ParentID: start.ParentID, Question: start.Text,
+		WrittenAt: now, ModifiedAt: now, Agent: start.Agent, Model: start.Model, Status: conversation.Pending,
+		Answer: "", AnsweredAt: time.Time{}, FinishDigest: "", Failure: ""}
+	if err := a.save(ctx, catalog, turn); err != nil {
 		return Receipt{}, err
 	}
 	receipt.IsStarted = true
@@ -74,10 +67,18 @@ func (a *Archive) BeginTurn(ctx context.Context, start Start) (Receipt, error) {
 	return receipt, nil
 }
 
+func getTimeAfter(last, now time.Time) time.Time {
+	// Every device orders the turns by their time, and the clock of the device that wrote the last one can be ahead.
+	if now.After(last) {
+		return now
+	}
+	return last.Add(time.Millisecond)
+}
+
 func (a *Archive) checkStart(ctx context.Context, start Start, chat conversation.Chat) (bool, error) {
-	for pos, ref := range chat.Turns {
+	for _, ref := range chat.Turns {
 		if ref.RunID == start.Reference.RunID {
-			return true, start.checkRetry(ctx, a.records, pos)
+			return true, start.checkRetry(ctx, a.records)
 		}
 		if ref.HasMessage(start.Reference.QuestionID) || ref.HasMessage(start.Reference.AnswerID) {
 			return false, conversation.ErrConflict
@@ -89,7 +90,7 @@ func (a *Archive) checkStart(ctx context.Context, start Start, chat conversation
 		}
 		return false, nil
 	}
-	previous, err := a.records.ReadTurn(ctx, start.ChatID, len(chat.Turns)-1)
+	previous, err := a.records.ReadTurn(ctx, start.ChatID, chat.Turns[len(chat.Turns)-1].RunID)
 	if err != nil {
 		return false, err
 	}
@@ -99,8 +100,8 @@ func (a *Archive) checkStart(ctx context.Context, start Start, chat conversation
 	return false, nil
 }
 
-func (s Start) checkRetry(ctx context.Context, records ports.Records, pos int) error {
-	saved, err := records.ReadTurn(ctx, s.ChatID, pos)
+func (s Start) checkRetry(ctx context.Context, records ports.RecordReader) error {
+	saved, err := records.ReadTurn(ctx, s.ChatID, s.Reference.RunID)
 	if err != nil {
 		return err
 	}

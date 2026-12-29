@@ -6,7 +6,18 @@
   "description": "plugin.description",
   "targets": ["desktop.notes"],
   "contributes": { "category": "tools", "icon": "sliders-horizontal" },
-  "activationEvents": [{ "event": "onIndexChanged" }],
+  "activationEvents": [
+    { "event": "onIndexChanged" },
+    { "event": "onFilesChanged:application/json" }
+  ],
+  "vaultData": [
+    {
+      "id": "threshold",
+      "files": "manual-*.json",
+      "title": "data.threshold",
+      "description": "data.threshold.description"
+    }
+  ],
   "permissions": ["index:read", "search:policy", "vault:read"],
   "services": ["md.numen.tools.search.relevance"],
   "backend": { "entrypoint": "bin/tools-search-relevance" },

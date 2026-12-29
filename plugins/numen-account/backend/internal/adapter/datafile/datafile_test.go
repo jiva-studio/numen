@@ -234,6 +234,34 @@ func TestFile_KeepsTheChoiceOfEachServerAcrossARestart(t *testing.T) {
 	}
 }
 
+func TestFile_ForgetsTheClearedChoiceOfOneAccountAtOneServer(t *testing.T) {
+	t.Setenv(cache.EnvDataDir, t.TempDir())
+	file := datafile.New(cache.GetDataDir)
+	server, other := file.GetChoices("https://account.example"), file.GetChoices("https://other.example")
+	for _, one := range []struct {
+		choices *datafile.Choices
+		account string
+	}{{server, "acct-1"}, {server, "acct-2"}, {other, "acct-1"}} {
+		if err := one.choices.Choose(t.Context(), one.account); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := server.ClearChoice(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+
+	after := datafile.New(cache.GetDataDir)
+	for _, one := range []struct {
+		address, account string
+		want             bool
+	}{{"https://account.example", "acct-1", false}, {"https://account.example", "acct-2", true}, {"https://other.example", "acct-1", true}} {
+		if isChosen, err := after.GetChoices(one.address).IsChosen(t.Context(), one.account); err != nil || isChosen != one.want {
+			t.Errorf("IsChosen of %s at %s = %v, %v; want %v", one.account, one.address, isChosen, err, one.want)
+		}
+	}
+}
+
 func TestFile_ReportsAChoiceItCannotReadWithTheCause(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(cache.EnvDataDir, dir)

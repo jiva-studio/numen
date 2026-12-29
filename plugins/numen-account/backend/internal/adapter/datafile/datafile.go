@@ -73,6 +73,11 @@ func (c *Choices) Choose(_ context.Context, account string) error {
 	return c.file.change(func(stored *document) bool { return addAccount(stored.Chosen, c.server, account) })
 }
 
+// ClearChoice forgets that the person chose to use the server for the account.
+func (c *Choices) ClearChoice(_ context.Context, account string) error {
+	return c.file.change(func(stored *document) bool { return removeAccount(stored.Chosen, c.server, account) })
+}
+
 // GetDeletions returns the deletions of the account server at the address.
 func (f *File) GetDeletions(address string) *Deletions {
 	return &Deletions{file: f, server: normalize(address)}
@@ -107,19 +112,21 @@ func (d *Deletions) IsDeletionPending(_ context.Context, account string) (bool, 
 
 // ClearDeletion is a no-op for an account with no deletion on record at this server.
 func (d *Deletions) ClearDeletion(_ context.Context, account string) error {
-	return d.file.change(func(stored *document) bool {
-		accounts := stored.Deletions[d.server]
-		if !slices.Contains(accounts, account) {
-			return false
-		}
-		// gomutants:disable-next-line CONDITIONALS_BOUNDARY,INTEGER_DECREMENT reason="an empty list of deletions at a server reads as no deletion there"
-		if left := slices.DeleteFunc(slices.Clone(accounts), func(one string) bool { return one == account }); len(left) > 0 {
-			stored.Deletions[d.server] = left
-		} else {
-			delete(stored.Deletions, d.server)
-		}
-		return true
-	})
+	return d.file.change(func(stored *document) bool { return removeAccount(stored.Deletions, d.server, account) })
+}
+
+func removeAccount(servers map[string][]string, server, account string) bool {
+	accounts := servers[server]
+	if !slices.Contains(accounts, account) {
+		return false
+	}
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,INTEGER_DECREMENT reason="an empty list of accounts at a server reads as no account there"
+	if left := slices.DeleteFunc(slices.Clone(accounts), func(one string) bool { return one == account }); len(left) > 0 {
+		servers[server] = left
+	} else {
+		delete(servers, server)
+	}
+	return true
 }
 
 func (f *File) change(apply func(stored *document) bool) error {

@@ -1,7 +1,14 @@
 /** The devices that joined the identity and the removals of them, over the devices the core lists. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { effectScope } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import { createIdentityApi } from '@/entities/identity'
-import { NEW_IDENTITY, createScriptedIdentityRpc } from '@/shared/testing/identityWire'
+import {
+  NEW_IDENTITY,
+  REMOVAL_PENDING,
+  createScriptedIdentityRpc,
+  type IdentityAnswer,
+} from '@/shared/testing/identityWire'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { useDevices } from './useDevices'
 
@@ -150,4 +157,51 @@ it('keeps the older device listed when a newer one is dismissed, also after the 
   const again = useDevices(api, { reloadIdentity: () => Promise.resolve() }, storage)
   await again.load()
   expect(again.joined.value.map(({ id }) => id)).toStrictEqual(older)
+})
+
+describe('a removal under way', () => {
+  function openDevices() {
+    vi.useFakeTimers()
+    const listDevices = vi.fn<IdentityAnswer<'listDevices'>>(() => ({
+      devices: [PHONE, { ...IMAC, removal: REMOVAL_PENDING }],
+    }))
+    const api = createIdentityApi(createScriptedIdentityRpc({ listDevices }))
+    const scope = effectScope()
+    const devices = scope.run(() =>
+      useDevices(api, { reloadIdentity: () => Promise.resolve() }, createMemoryStorage()),
+    )
+    if (!devices) throw new Error('no devices')
+    return { devices, listDevices, scope }
+  }
+
+  async function wait(ms: number): Promise<void> {
+    vi.advanceTimersByTime(ms)
+    await flushPromises()
+  }
+
+  it('ends in the list once the server took it, and the list is read no more', async () => {
+    const { devices, listDevices, scope } = openDevices()
+    await devices.load()
+    expect(devices.rows.value[1]?.isRemoving).toBe(true)
+
+    await wait(2000)
+    expect(devices.rows.value[1]?.isRemoving).toBe(true)
+    listDevices.mockReturnValue({ devices: [PHONE] })
+    await wait(2000)
+    expect(devices.rows.value.map(({ name }) => name)).toStrictEqual(['Pixel 8'])
+
+    await wait(10_000)
+    expect(listDevices).toHaveBeenCalledTimes(3)
+    scope.stop()
+  })
+
+  it('is read no more once the settings closed', async () => {
+    const { devices, listDevices, scope } = openDevices()
+    await devices.load()
+
+    scope.stop()
+    await wait(10_000)
+
+    expect(listDevices).toHaveBeenCalledTimes(1)
+  })
 })

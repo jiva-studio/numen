@@ -69,20 +69,13 @@ func TestChoices_LastWhileThePluginRunsWhereTheHostGrantsNoFolder(t *testing.T) 
 	expectChosen(t, choicefile.New(cache.GetDataDir).GetChoices(server), "acct-1", false)
 }
 
-func TestChoices_HandlesDuplicateChooseLastClearAndMissingClear(t *testing.T) {
+func TestChoices_HandlesDuplicateChooseAndLastClear(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(cache.EnvDataDir, dir)
 	choices := choicefile.New(cache.GetDataDir)
 	c := choices.GetChoices(server)
 
-	if err := c.Clear(t.Context(), "missing"); err != nil {
-		t.Fatalf("Clear missing: %v", err)
-	}
 	path := filepath.Join(dir, "choices.json")
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatalf("Clear missing should not write file, stat err = %v", err)
-	}
-
 	if err := c.Choose(t.Context(), "acct-1"); err != nil {
 		t.Fatal(err)
 	}
@@ -104,10 +97,35 @@ func TestChoices_HandlesDuplicateChooseLastClearAndMissingClear(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(raw), server) {
+	if !strings.Contains(string(raw), `"servers":{}`) {
 		t.Errorf("clearing last account should delete server key, got %s", string(raw))
 	}
 	expectChosen(t, c, "acct-1", false)
+}
+
+func TestChoices_RecordTheRestoreOfADeviceOnceAtOneServer(t *testing.T) {
+	t.Setenv(cache.EnvDataDir, t.TempDir())
+	restore := func(address, device string) {
+		t.Helper()
+		if err := choicefile.New(cache.GetDataDir).GetChoices(address).ChooseRestored(t.Context(), "acct-1", []byte(device)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	choices := choicefile.New(cache.GetDataDir)
+
+	restore(server, "device-1")
+	restore(other, "device-1")
+	expectChosen(t, choices.GetChoices(server), "acct-1", true)
+	expectChosen(t, choices.GetChoices(other), "acct-1", false)
+
+	if err := choices.GetChoices(server).Clear(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+	restore(server, "device-1")
+	expectChosen(t, choices.GetChoices(server), "acct-1", false)
+
+	restore(server, "device-2")
+	expectChosen(t, choices.GetChoices(server), "acct-1", true)
 }
 
 func TestChoices_InvalidAddressAndCorruptOrNullJSON(t *testing.T) {

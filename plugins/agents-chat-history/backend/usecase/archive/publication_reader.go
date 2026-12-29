@@ -99,7 +99,7 @@ func (q *publicationQueue) readSource(ctx context.Context, locator ports.Locator
 		return ports.SourceText{}, err
 	}
 	chat, ok := catalog.Chats[locator.ChatID]
-	if !ok || catalog.Deleted[locator.ChatID] {
+	if !ok {
 		return ports.SourceText{}, conversation.ErrConflict
 	}
 	if locator.SourceID == locator.ChatID {
@@ -112,16 +112,17 @@ func (q *publicationQueue) readSource(ctx context.Context, locator ports.Locator
 	return readMessageSource(ctx, a.records, chat, locator)
 }
 
-func readMessageSource(ctx context.Context, records ports.Records, chat conversation.Chat, locator ports.Locator) (ports.SourceText, error) {
+func readMessageSource(ctx context.Context, records ports.RecordReader, chat conversation.Chat, locator ports.Locator) (ports.SourceText, error) {
 	pos, err := getPosition(chat.Turns, locator.SourceID)
 	if err != nil {
 		return ports.SourceText{}, err
 	}
-	turn, err := records.ReadTurn(ctx, locator.ChatID, pos/2)
+	ref := chat.Turns[pos/2]
+	turn, err := records.ReadTurn(ctx, locator.ChatID, ref.RunID)
 	if err != nil {
 		return ports.SourceText{}, err
 	}
-	if turn.Reference != chat.Turns[pos/2] {
+	if turn.Reference != ref {
 		return ports.SourceText{}, conversation.ErrCorrupt
 	}
 	message := getQuestion(turn)

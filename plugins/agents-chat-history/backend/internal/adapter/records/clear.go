@@ -9,11 +9,11 @@ import (
 )
 
 // PrepareClear hides the archive and reserves all removed chat IDs in one replacement.
-// A missing or damaged catalog is replaced by one that reserves the IDs of the turn files.
+// A missing or damaged catalog is replaced by one that reserves the IDs of the files.
 func (s Store) PrepareClear(ctx context.Context) error {
-	pending, err := s.readStoredCatalog(ctx)
-	if errors.Is(err, host.ErrNotExist) || errors.Is(err, conversation.ErrCorrupt) {
-		pending, err = encodeCatalog(conversation.Catalog{Revision: 0, Chats: nil, Deleted: map[string]bool{}}), nil
+	pending, err := readStoredCatalog(ctx, s.folder)
+	if isMissing(err) {
+		pending, err = encodeCatalog(createCatalog()), nil
 	}
 	if err != nil || pending.IsClearing {
 		return err
@@ -23,23 +23,25 @@ func (s Store) PrepareClear(ctx context.Context) error {
 		return err
 	}
 	for _, file := range files {
-		if id, ok := parseTurnName(file.Name); ok {
-			pending.Deleted[id] = true
+		if found, isChat := parseFileName(file.Name); isChat {
+			pending.Deleted[found.chatID] = true
 		}
 	}
 	for id := range pending.Chats {
 		pending.Deleted[id] = true
 	}
 	clear(pending.Chats)
-	pending.Operation = nil
+	clear(pending.Waits)
+	pending.Deleting = ""
 	pending.Revision++
 	pending.IsClearing = true
-	return s.writeCatalog(ctx, pending)
+	return writeCatalog(ctx, s.folder, pending)
 }
 
-// FinishClear removes the pairs after the host has invalidated the index and provider state.
+// FinishClear removes the files of the chats after the host has invalidated the index and provider state. The setting
+// of how long chats are kept stays.
 func (s Store) FinishClear(ctx context.Context) error {
-	pending, err := s.readStoredCatalog(ctx)
+	pending, err := readStoredCatalog(ctx, s.folder)
 	if err != nil {
 		return err
 	}
@@ -51,13 +53,46 @@ func (s Store) FinishClear(ctx context.Context) error {
 		return err
 	}
 	for _, file := range files {
-		if file.Name == catalogFile {
+		if file.Name == catalogFile || file.Name == retentionFile {
 			continue
 		}
-		if err := s.folder.Delete(ctx, file.Name); err != nil && !errors.Is(err, host.ErrNotExist) {
+		if err := deleteFile(ctx, s.folder, file.Name); err != nil {
 			return err
 		}
 	}
 	pending.IsClearing = false
-	return s.writeCatalog(ctx, pending)
+	return writeCatalog(ctx, s.folder, pending)
+}
+
+// DeleteChat hides the chat before removing its files.
+func (s Store) DeleteChat(ctx context.Context, catalog conversation.Catalog, id string) error {
+	pending := encodeCatalog(catalog)
+	pending.Deleting = id
+	if err := writeCatalog(ctx, s.folder, pending); err != nil {
+		return err
+	}
+	return s.finishDeletion(ctx, pending)
+}
+
+func (s Store) finishDeletion(ctx context.Context, pending storedCatalog) error {
+	files, err := s.folder.List(ctx)
+	if err != nil {
+		return err
+	}
+	for _, file := range files {
+		if found, isChat := parseFileName(file.Name); isChat && found.chatID == pending.Deleting {
+			if err := deleteFile(ctx, s.folder, file.Name); err != nil {
+				return err
+			}
+		}
+	}
+	pending.Deleting = ""
+	return writeCatalog(ctx, s.folder, pending)
+}
+
+func deleteFile(ctx context.Context, folder Folder, name string) error {
+	if err := folder.Delete(ctx, name); err != nil && !errors.Is(err, host.ErrNotExist) {
+		return err
+	}
+	return nil
 }

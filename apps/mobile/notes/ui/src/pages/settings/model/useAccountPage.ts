@@ -28,7 +28,7 @@ export function useAccountPage(
   const { state } = apis
   const devices = useDevices(
     apis.identity,
-    { reloadIdentity: sync.steps.reload, onFailure },
+    { reloadIdentity: sync.steps.reload, onFailure, timer: apis.timer },
     state.devices.storage,
     state.devices,
   )

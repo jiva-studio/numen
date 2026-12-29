@@ -18,7 +18,7 @@ type failingClear struct {
 }
 
 func (s failingClear) Delete(ctx context.Context, name string) error {
-	if strings.HasPrefix(name, "turn-") {
+	if strings.HasPrefix(name, "pending-") {
 		return errors.New("disk full")
 	}
 	return s.Folder.Delete(ctx, name)
