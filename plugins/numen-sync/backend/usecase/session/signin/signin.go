@@ -2,7 +2,6 @@
 package signin
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"sync"
@@ -16,13 +15,7 @@ const (
 	hostCallTimeout   = 30 * time.Second
 	signInTimeout     = 2 * time.Minute
 	challengeLifetime = 60 * time.Second
-	// chainReadInterval and maxChainReads bound the wait for a restored identity to join the chain of its account. They
-	// outlast one retry of the join, which Numen Account makes every fifteen seconds.
-	chainReadInterval = 500 * time.Millisecond
-	maxChainReads     = 40
 )
-
-var errSameChain = errors.New("the identity of this device did not join the chain of its account")
 
 // Identity is the identity of this device, which the host keeps.
 type Identity interface {
@@ -69,7 +62,8 @@ type Deps struct {
 // chain the core cannot take, as before a restored identity joined its account, it waits for the core to have another chain
 // and signs in with that one.
 type SignIn struct {
-	deps Deps
+	deps     Deps
+	identity identityReader
 
 	mu      sync.Mutex
 	state   domain.TokenState
@@ -79,7 +73,7 @@ type SignIn struct {
 
 // NewSignIn returns the sign-in over the dependencies.
 func NewSignIn(deps Deps) *SignIn {
-	return &SignIn{deps: deps, mu: sync.Mutex{}, state: domain.TokenState{}, signIns: NewCount(), running: nil}
+	return &SignIn{deps: deps, identity: identityReader{identity: deps.Identity, clock: deps.Clock}, mu: sync.Mutex{}, state: domain.TokenState{}, signIns: NewCount(), running: nil}
 }
 
 // Execute signs in, or joins the sign-in that runs, and returns its session. Before the person chose Numen Sync on this
@@ -167,7 +161,7 @@ func (s *SignIn) open(ctx context.Context) (domain.Session, error) {
 		return current, err
 	}
 	if err := s.deps.Chains.AdoptChain(ctx, stale.Head); err != nil {
-		if waitErr := s.waitForOtherChain(ctx, presented); waitErr != nil {
+		if waitErr := s.identity.waitForOtherChain(ctx, presented); waitErr != nil {
 			return domain.Session{}, errors.Join(err, waitErr)
 		}
 	}
@@ -175,33 +169,11 @@ func (s *SignIn) open(ctx context.Context) (domain.Session, error) {
 	return current, err
 }
 
-func (s *SignIn) waitForOtherChain(ctx context.Context, presented []byte) error {
-	for range maxChainReads {
-		public, err := s.readIdentity(ctx)
-		if err != nil {
-			return err
-		}
-		if !bytes.Equal(public.Chain, presented) {
-			return nil
-		}
-		if err := s.deps.Clock.Wait(ctx, chainReadInterval); err != nil {
-			return err
-		}
-	}
-	return errSameChain
-}
-
-func (s *SignIn) readIdentity(ctx context.Context) (domain.Identity, error) {
-	ctx, cancel := context.WithTimeout(ctx, hostCallTimeout)
-	defer cancel()
-	return s.deps.Identity.GetPublicIdentity(ctx)
-}
-
 func (s *SignIn) signInOnce(ctx context.Context) (current domain.Session, presented []byte, err error) {
 	s.mu.Lock()
 	initial := s.state
 	s.mu.Unlock()
-	public, err := s.readIdentity(ctx)
+	public, err := s.identity.read(ctx)
 	if err != nil {
 		return domain.Session{}, nil, err
 	}

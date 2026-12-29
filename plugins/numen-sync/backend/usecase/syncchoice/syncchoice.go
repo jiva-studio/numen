@@ -56,8 +56,8 @@ type ClearedChoices interface {
 }
 
 // GetDeps are what GetChoice reads. Host and Links are optional: without them no linked vault counts as the choice. Cleared
-// is optional: without it no restored identity counts as the choice. Keeper
-// is optional: it receives the request to keep the backend running while the choice holds, and Warn logs a failed request.
+// is optional: without it no restored identity counts as the choice. Keeper is optional: it receives the request to keep the
+// backend running while the choice holds, and Warn logs a failed request.
 type GetDeps struct {
 	Identity ports.Identity
 	Choice   ports.SyncChoice
