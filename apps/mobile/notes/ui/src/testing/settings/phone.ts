@@ -8,7 +8,7 @@ import { useAppLanguage } from '@/features/app-language'
 import { useTabTransition } from '@/features/tab-transition'
 import { createIdentityApi } from '@/entities/identity'
 import { createSearchSettingsApi } from '@/entities/semantic-search'
-import { createSyncApi } from '@/entities/synced-vault'
+import { createSyncApi, createSyncedData } from '@/entities/synced-vault'
 import type { Vault } from '@/entities/vault'
 import { createCloudDataApi } from '@/entities/cloud-data'
 import { createUsageApi, type Usage } from '@/entities/usage'
@@ -130,6 +130,8 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
       return {}
     },
     ListPlans: { plans: PLANS },
+    ListSyncedData: { entries: [] },
+    SetSyncedData: {},
     GetUsage: () => setup.usage ?? NO_IDENTITY,
     ...setup.answers,
   }, setup.unansweredMethods)
@@ -139,13 +141,15 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
   const shown: Vault[] = []
   const settings = createPluginSettings(failingActions.includes('writeSettings'))
   const search = createSearchSettingsApi(createStorySearch())
+  const sync = createSyncApi(plugins, SYNC_SERVICE, () => PHONE_VAULT_ID)
   const subscriptionApi = createSubscriptionApi(plugins, 'test.account.service', { storage, identity: identityApi })
   reloads.push(() => subscriptionApi.reloadForIdentity())
   const usage = createUsageApi(plugins, 'test.compute.service', { storage, identity: identityApi, getNow: getStoryNow })
   const apis: SettingsApis = {
     state: createSettingsState({ identity: identityApi, vaults: vaults.api, settings, search, storage }),
     identity: identityApi,
-    sync: createSyncApi(plugins, SYNC_SERVICE, () => PHONE_VAULT_ID),
+    sync,
+    syncedData: createSyncedData(sync),
     vaults: vaults.api,
     words: setup.words ?? {
       checkScreenLock: () => Promise.resolve({ ok: true, value: true }),

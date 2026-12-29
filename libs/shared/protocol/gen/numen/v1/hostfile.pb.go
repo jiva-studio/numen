@@ -1424,10 +1424,10 @@ type VaultDataEntry struct {
 	Owner string `protobuf:"bytes,1,opt,name=owner,proto3" json:"owner,omitempty"`
 	// Unique for the owner.
 	Id string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
-	// The title as the owner declares it.
-	Title string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
-	// The description as the owner declares it.
-	Description string `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	// The title by language, from the locale files of the owner. English is always there.
+	Titles map[string]string `protobuf:"bytes,3,rep,name=titles,proto3" json:"titles,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The description by language, as the title.
+	Descriptions map[string]string `protobuf:"bytes,4,rep,name=descriptions,proto3" json:"descriptions,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// The mask over paths of the vault, with wildcards in the last element only.
 	Mask string `protobuf:"bytes,5,opt,name=mask,proto3" json:"mask,omitempty"`
 	// The files the mask names, with their path, size and modification time.
@@ -1480,18 +1480,18 @@ func (x *VaultDataEntry) GetId() string {
 	return ""
 }
 
-func (x *VaultDataEntry) GetTitle() string {
+func (x *VaultDataEntry) GetTitles() map[string]string {
 	if x != nil {
-		return x.Title
+		return x.Titles
 	}
-	return ""
+	return nil
 }
 
-func (x *VaultDataEntry) GetDescription() string {
+func (x *VaultDataEntry) GetDescriptions() map[string]string {
 	if x != nil {
-		return x.Description
+		return x.Descriptions
 	}
-	return ""
+	return nil
 }
 
 func (x *VaultDataEntry) GetMask() string {
@@ -1602,14 +1602,20 @@ const file_numen_v1_hostfile_proto_rawDesc = "" +
 	"\x14ListVaultDataRequest\"v\n" +
 	"\x15ListVaultDataResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x122\n" +
-	"\aentries\x18\x02 \x03(\v2\x18.numen.v1.VaultDataEntryR\aentries\"\xac\x01\n" +
+	"\aentries\x18\x02 \x03(\v2\x18.numen.v1.VaultDataEntryR\aentries\"\xfe\x02\n" +
 	"\x0eVaultDataEntry\x12\x14\n" +
 	"\x05owner\x18\x01 \x01(\tR\x05owner\x12\x0e\n" +
-	"\x02id\x18\x02 \x01(\tR\x02id\x12\x14\n" +
-	"\x05title\x18\x03 \x01(\tR\x05title\x12 \n" +
-	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x12\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12<\n" +
+	"\x06titles\x18\x03 \x03(\v2$.numen.v1.VaultDataEntry.TitlesEntryR\x06titles\x12N\n" +
+	"\fdescriptions\x18\x04 \x03(\v2*.numen.v1.VaultDataEntry.DescriptionsEntryR\fdescriptions\x12\x12\n" +
 	"\x04mask\x18\x05 \x01(\tR\x04mask\x12(\n" +
-	"\x05files\x18\x06 \x03(\v2\x12.numen.v1.FileStatR\x05files2\xf6\x06\n" +
+	"\x05files\x18\x06 \x03(\v2\x12.numen.v1.FileStatR\x05files\x1a9\n" +
+	"\vTitlesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a?\n" +
+	"\x11DescriptionsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x012\xf6\x06\n" +
 	"\x0fHostFileService\x12A\n" +
 	"\bStatFile\x12\x19.numen.v1.StatFileRequest\x1a\x1a.numen.v1.StatFileResponse\x12A\n" +
 	"\bReadFile\x12\x19.numen.v1.ReadFileRequest\x1a\x1a.numen.v1.ReadFileResponse\x12D\n" +
@@ -1637,7 +1643,7 @@ func file_numen_v1_hostfile_proto_rawDescGZIP() []byte {
 	return file_numen_v1_hostfile_proto_rawDescData
 }
 
-var file_numen_v1_hostfile_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_numen_v1_hostfile_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_numen_v1_hostfile_proto_goTypes = []any{
 	(*StatFileRequest)(nil),                   // 0: numen.v1.StatFileRequest
 	(*StatFileResponse)(nil),                  // 1: numen.v1.StatFileResponse
@@ -1664,62 +1670,66 @@ var file_numen_v1_hostfile_proto_goTypes = []any{
 	(*ListVaultDataRequest)(nil),              // 22: numen.v1.ListVaultDataRequest
 	(*ListVaultDataResponse)(nil),             // 23: numen.v1.ListVaultDataResponse
 	(*VaultDataEntry)(nil),                    // 24: numen.v1.VaultDataEntry
-	(ErrorCode)(0),                            // 25: numen.v1.ErrorCode
-	(*FileStat)(nil),                          // 26: numen.v1.FileStat
+	nil,                                       // 25: numen.v1.VaultDataEntry.TitlesEntry
+	nil,                                       // 26: numen.v1.VaultDataEntry.DescriptionsEntry
+	(ErrorCode)(0),                            // 27: numen.v1.ErrorCode
+	(*FileStat)(nil),                          // 28: numen.v1.FileStat
 }
 var file_numen_v1_hostfile_proto_depIdxs = []int32{
-	25, // 0: numen.v1.StatFileResponse.error:type_name -> numen.v1.ErrorCode
-	26, // 1: numen.v1.StatFileResponse.stat:type_name -> numen.v1.FileStat
-	25, // 2: numen.v1.ReadFileResponse.error:type_name -> numen.v1.ErrorCode
-	26, // 3: numen.v1.ReadFileResponse.stat:type_name -> numen.v1.FileStat
-	26, // 4: numen.v1.WriteFileRequest.baseline:type_name -> numen.v1.FileStat
-	25, // 5: numen.v1.WriteFileResponse.error:type_name -> numen.v1.ErrorCode
-	26, // 6: numen.v1.WriteFileResponse.stat:type_name -> numen.v1.FileStat
-	25, // 7: numen.v1.CreateFileResponse.error:type_name -> numen.v1.ErrorCode
-	25, // 8: numen.v1.ScanFilesResponse.error:type_name -> numen.v1.ErrorCode
+	27, // 0: numen.v1.StatFileResponse.error:type_name -> numen.v1.ErrorCode
+	28, // 1: numen.v1.StatFileResponse.stat:type_name -> numen.v1.FileStat
+	27, // 2: numen.v1.ReadFileResponse.error:type_name -> numen.v1.ErrorCode
+	28, // 3: numen.v1.ReadFileResponse.stat:type_name -> numen.v1.FileStat
+	28, // 4: numen.v1.WriteFileRequest.baseline:type_name -> numen.v1.FileStat
+	27, // 5: numen.v1.WriteFileResponse.error:type_name -> numen.v1.ErrorCode
+	28, // 6: numen.v1.WriteFileResponse.stat:type_name -> numen.v1.FileStat
+	27, // 7: numen.v1.CreateFileResponse.error:type_name -> numen.v1.ErrorCode
+	27, // 8: numen.v1.ScanFilesResponse.error:type_name -> numen.v1.ErrorCode
 	10, // 9: numen.v1.ListFileChangesRequest.since:type_name -> numen.v1.FileChangeCursor
-	25, // 10: numen.v1.ListFileChangesResponse.error:type_name -> numen.v1.ErrorCode
+	27, // 10: numen.v1.ListFileChangesResponse.error:type_name -> numen.v1.ErrorCode
 	13, // 11: numen.v1.ListFileChangesResponse.changes:type_name -> numen.v1.FileChange
 	10, // 12: numen.v1.ListFileChangesResponse.next:type_name -> numen.v1.FileChangeCursor
-	26, // 13: numen.v1.HostFileServiceMoveFileRequest.baseline:type_name -> numen.v1.FileStat
-	25, // 14: numen.v1.HostFileServiceMoveFileResponse.error:type_name -> numen.v1.ErrorCode
-	26, // 15: numen.v1.HostFileServiceRemoveFileRequest.baseline:type_name -> numen.v1.FileStat
-	25, // 16: numen.v1.HostFileServiceRemoveFileResponse.error:type_name -> numen.v1.ErrorCode
-	25, // 17: numen.v1.ReadFileRangeResponse.error:type_name -> numen.v1.ErrorCode
-	26, // 18: numen.v1.ReadFileRangeResponse.stat:type_name -> numen.v1.FileStat
-	26, // 19: numen.v1.PlaceFileRequest.baseline:type_name -> numen.v1.FileStat
-	25, // 20: numen.v1.PlaceFileResponse.error:type_name -> numen.v1.ErrorCode
-	26, // 21: numen.v1.PlaceFileResponse.stat:type_name -> numen.v1.FileStat
-	25, // 22: numen.v1.ListVaultDataResponse.error:type_name -> numen.v1.ErrorCode
+	28, // 13: numen.v1.HostFileServiceMoveFileRequest.baseline:type_name -> numen.v1.FileStat
+	27, // 14: numen.v1.HostFileServiceMoveFileResponse.error:type_name -> numen.v1.ErrorCode
+	28, // 15: numen.v1.HostFileServiceRemoveFileRequest.baseline:type_name -> numen.v1.FileStat
+	27, // 16: numen.v1.HostFileServiceRemoveFileResponse.error:type_name -> numen.v1.ErrorCode
+	27, // 17: numen.v1.ReadFileRangeResponse.error:type_name -> numen.v1.ErrorCode
+	28, // 18: numen.v1.ReadFileRangeResponse.stat:type_name -> numen.v1.FileStat
+	28, // 19: numen.v1.PlaceFileRequest.baseline:type_name -> numen.v1.FileStat
+	27, // 20: numen.v1.PlaceFileResponse.error:type_name -> numen.v1.ErrorCode
+	28, // 21: numen.v1.PlaceFileResponse.stat:type_name -> numen.v1.FileStat
+	27, // 22: numen.v1.ListVaultDataResponse.error:type_name -> numen.v1.ErrorCode
 	24, // 23: numen.v1.ListVaultDataResponse.entries:type_name -> numen.v1.VaultDataEntry
-	26, // 24: numen.v1.VaultDataEntry.files:type_name -> numen.v1.FileStat
-	0,  // 25: numen.v1.HostFileService.StatFile:input_type -> numen.v1.StatFileRequest
-	2,  // 26: numen.v1.HostFileService.ReadFile:input_type -> numen.v1.ReadFileRequest
-	4,  // 27: numen.v1.HostFileService.WriteFile:input_type -> numen.v1.WriteFileRequest
-	6,  // 28: numen.v1.HostFileService.CreateFile:input_type -> numen.v1.CreateFileRequest
-	8,  // 29: numen.v1.HostFileService.ScanFiles:input_type -> numen.v1.ScanFilesRequest
-	11, // 30: numen.v1.HostFileService.ListFileChanges:input_type -> numen.v1.ListFileChangesRequest
-	14, // 31: numen.v1.HostFileService.MoveFile:input_type -> numen.v1.HostFileServiceMoveFileRequest
-	16, // 32: numen.v1.HostFileService.RemoveFile:input_type -> numen.v1.HostFileServiceRemoveFileRequest
-	18, // 33: numen.v1.HostFileService.ReadFileRange:input_type -> numen.v1.ReadFileRangeRequest
-	20, // 34: numen.v1.HostFileService.PlaceFile:input_type -> numen.v1.PlaceFileRequest
-	22, // 35: numen.v1.HostFileService.ListVaultData:input_type -> numen.v1.ListVaultDataRequest
-	1,  // 36: numen.v1.HostFileService.StatFile:output_type -> numen.v1.StatFileResponse
-	3,  // 37: numen.v1.HostFileService.ReadFile:output_type -> numen.v1.ReadFileResponse
-	5,  // 38: numen.v1.HostFileService.WriteFile:output_type -> numen.v1.WriteFileResponse
-	7,  // 39: numen.v1.HostFileService.CreateFile:output_type -> numen.v1.CreateFileResponse
-	9,  // 40: numen.v1.HostFileService.ScanFiles:output_type -> numen.v1.ScanFilesResponse
-	12, // 41: numen.v1.HostFileService.ListFileChanges:output_type -> numen.v1.ListFileChangesResponse
-	15, // 42: numen.v1.HostFileService.MoveFile:output_type -> numen.v1.HostFileServiceMoveFileResponse
-	17, // 43: numen.v1.HostFileService.RemoveFile:output_type -> numen.v1.HostFileServiceRemoveFileResponse
-	19, // 44: numen.v1.HostFileService.ReadFileRange:output_type -> numen.v1.ReadFileRangeResponse
-	21, // 45: numen.v1.HostFileService.PlaceFile:output_type -> numen.v1.PlaceFileResponse
-	23, // 46: numen.v1.HostFileService.ListVaultData:output_type -> numen.v1.ListVaultDataResponse
-	36, // [36:47] is the sub-list for method output_type
-	25, // [25:36] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	25, // 24: numen.v1.VaultDataEntry.titles:type_name -> numen.v1.VaultDataEntry.TitlesEntry
+	26, // 25: numen.v1.VaultDataEntry.descriptions:type_name -> numen.v1.VaultDataEntry.DescriptionsEntry
+	28, // 26: numen.v1.VaultDataEntry.files:type_name -> numen.v1.FileStat
+	0,  // 27: numen.v1.HostFileService.StatFile:input_type -> numen.v1.StatFileRequest
+	2,  // 28: numen.v1.HostFileService.ReadFile:input_type -> numen.v1.ReadFileRequest
+	4,  // 29: numen.v1.HostFileService.WriteFile:input_type -> numen.v1.WriteFileRequest
+	6,  // 30: numen.v1.HostFileService.CreateFile:input_type -> numen.v1.CreateFileRequest
+	8,  // 31: numen.v1.HostFileService.ScanFiles:input_type -> numen.v1.ScanFilesRequest
+	11, // 32: numen.v1.HostFileService.ListFileChanges:input_type -> numen.v1.ListFileChangesRequest
+	14, // 33: numen.v1.HostFileService.MoveFile:input_type -> numen.v1.HostFileServiceMoveFileRequest
+	16, // 34: numen.v1.HostFileService.RemoveFile:input_type -> numen.v1.HostFileServiceRemoveFileRequest
+	18, // 35: numen.v1.HostFileService.ReadFileRange:input_type -> numen.v1.ReadFileRangeRequest
+	20, // 36: numen.v1.HostFileService.PlaceFile:input_type -> numen.v1.PlaceFileRequest
+	22, // 37: numen.v1.HostFileService.ListVaultData:input_type -> numen.v1.ListVaultDataRequest
+	1,  // 38: numen.v1.HostFileService.StatFile:output_type -> numen.v1.StatFileResponse
+	3,  // 39: numen.v1.HostFileService.ReadFile:output_type -> numen.v1.ReadFileResponse
+	5,  // 40: numen.v1.HostFileService.WriteFile:output_type -> numen.v1.WriteFileResponse
+	7,  // 41: numen.v1.HostFileService.CreateFile:output_type -> numen.v1.CreateFileResponse
+	9,  // 42: numen.v1.HostFileService.ScanFiles:output_type -> numen.v1.ScanFilesResponse
+	12, // 43: numen.v1.HostFileService.ListFileChanges:output_type -> numen.v1.ListFileChangesResponse
+	15, // 44: numen.v1.HostFileService.MoveFile:output_type -> numen.v1.HostFileServiceMoveFileResponse
+	17, // 45: numen.v1.HostFileService.RemoveFile:output_type -> numen.v1.HostFileServiceRemoveFileResponse
+	19, // 46: numen.v1.HostFileService.ReadFileRange:output_type -> numen.v1.ReadFileRangeResponse
+	21, // 47: numen.v1.HostFileService.PlaceFile:output_type -> numen.v1.PlaceFileResponse
+	23, // 48: numen.v1.HostFileService.ListVaultData:output_type -> numen.v1.ListVaultDataResponse
+	38, // [38:49] is the sub-list for method output_type
+	27, // [27:38] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_hostfile_proto_init() }
@@ -1738,7 +1748,7 @@ func file_numen_v1_hostfile_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_hostfile_proto_rawDesc), len(file_numen_v1_hostfile_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   25,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

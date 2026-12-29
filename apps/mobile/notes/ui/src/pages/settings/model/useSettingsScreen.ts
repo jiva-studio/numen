@@ -74,7 +74,9 @@ export function useSettingsScreen(
   watch(
     () => sync.stage.value === 'identity',
     (isShown) => {
-      if (isShown) runInBackground(phoneVaults.load(), reportFailure)
+      if (!isShown) return
+      runInBackground(phoneVaults.load(), reportFailure)
+      apis.syncedData.load()
     },
     { immediate: true },
   )

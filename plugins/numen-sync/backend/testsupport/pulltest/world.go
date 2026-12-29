@@ -106,7 +106,7 @@ func NewWorld(t *testing.T) *World {
 		Revisions: &Revisions{Pages: nil, Errs: map[int]error{}, Since: nil, Calls: 0},
 		Guard:     &Guard{Verdict: transfer.Go, Err: nil, Inputs: nil},
 		Moves:     &Moves{Paths: nil, Err: nil, Calls: 0},
-		Data:      &Data{Entries: nil, Kept: vaultlink.DataEntries{Masks: nil, IsListingNeeded: false}, ListErr: nil},
+		Data:      &Data{Entries: nil, Kept: vaultlink.DataEntries{Masks: nil, Sources: nil, IsListingNeeded: false}, Switches: nil, ListErr: nil},
 		Declared:  nil,
 		Remote:    remote, VaultKey: key,
 		Input:     ports.PullInput{VaultID: Vault, IsAuthor: func([]byte) bool { return true }, Shares: nil},

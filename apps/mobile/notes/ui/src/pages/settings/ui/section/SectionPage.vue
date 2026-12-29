@@ -165,6 +165,7 @@ function onWrite(name: string, value: SettingValue): void {
       v-else-if="block === 'sync'"
       :sync="sync"
       :vaults="screen.phoneVaults"
+      :data="apis.syncedData"
       :has-no-identity="hasNoIdentity"
     />
     <SearchSettings

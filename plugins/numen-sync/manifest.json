@@ -111,7 +111,10 @@
     }
   ],
   "settingsTabs": [{ "id": "sync", "title": "page.sync" }],
-  "settingsViews": [{ "id": "vaults", "title": "vaults.title", "tab": "sync" }],
+  "settingsViews": [
+    { "id": "vaults", "title": "vaults.title", "tab": "sync" },
+    { "id": "data", "title": "data.title", "tab": "sync" }
+  ],
   "legal": [
     { "id": "terms", "title": "Terms", "url": "https://numen.md/sync/terms" },
     { "id": "privacy", "title": "Privacy", "url": "https://numen.md/sync/privacy" },

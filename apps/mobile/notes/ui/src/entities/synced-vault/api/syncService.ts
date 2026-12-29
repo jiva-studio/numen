@@ -6,9 +6,10 @@ import { asFailure, asValue, type Result } from '@numen/result'
 import { getFailureText } from '@/shared/api/getFailureText'
 import type { PluginCaller } from '@/shared/api/pluginService'
 import type { ConnectRequest, RemoteVault, SyncStatus } from '../lib/syncedVault'
+import type { SyncedDataEntry } from '../lib/syncedData'
 import { getConnectProblem } from '../lib/connectProblem'
 import { getListingProblem } from '../lib/listingProblem'
-import { readDifferCount, readRemoteVaults, readStatusChange } from './wire'
+import { readDifferCount, readRemoteVaults, readStatusChange, readSyncedData } from './wire'
 
 export interface SyncApi {
   listRemoteVaults(): Promise<Result<readonly RemoteVault[], string>>
@@ -16,6 +17,9 @@ export interface SyncApi {
   getConnectPreview(vaultId: string, remoteId: string): Promise<Result<number, string>>
   /** The failure is the reason alone, for a caller that names what did not work. */
   connectVault(request: ConnectRequest): Promise<Result<undefined, string>>
+  /** What syncs beside the notes, with its switches on this phone. */
+  listSyncedData(): Promise<Result<readonly SyncedDataEntry[], string>>
+  setSyncedData(owner: string, id: string, isOn: boolean): Promise<Result<undefined, string>>
   /** Yields each status until the stream ends; returns why it failed, or null. */
   watchStatus(signal: AbortSignal): AsyncGenerator<SyncStatus, string | null>
 }
@@ -45,6 +49,22 @@ export function createSyncApi(
 
     async connectVault(request) {
       const answer = await plugins.call<ConnectRequest, unknown>(service, 'ConnectVault', request)
+      return answer.ok ? asValue(undefined) : asFailure(getFailureText(service, answer.error))
+    },
+
+    async listSyncedData() {
+      const answer = await plugins.call<object, unknown>(service, 'ListSyncedData', {})
+      return answer.ok
+        ? asValue(readSyncedData(answer.value))
+        : asFailure(getFailureText(service, answer.error))
+    },
+
+    async setSyncedData(owner, id, isOn) {
+      const answer = await plugins.call<object, unknown>(service, 'SetSyncedData', {
+        owner,
+        id,
+        isOn,
+      })
       return answer.ok ? asValue(undefined) : asFailure(getFailureText(service, answer.error))
     },
 

@@ -4,6 +4,7 @@ package declared
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -28,8 +29,8 @@ type ActivateEntries struct{ deps Deps }
 // NewActivateEntries returns the use case over the dependencies.
 func NewActivateEntries(deps Deps) *ActivateEntries { return &ActivateEntries{deps: deps} }
 
-// Execute returns the declared entries of the vault, and whether the vault is to be listed again for them. For an
-// entry the last pull did not find, it drops the records of the files that are not there, so they are downloaded and
+// Execute returns the declared entries of the vault that are on, and whether the vault is to be listed again for them. For an
+// entry the last pull did not find, or that was turned off since, it drops the records of the files that are not there, so they are downloaded and
 // not sent as removed, and marks the vault to be listed again. A vault that cannot be listed keeps the entries of the
 // last pull, and an added entry whose files cannot be looked at is left out until the next one.
 func (u *ActivateEntries) Execute(ctx context.Context, id domain.VaultID) (transfer.MaskSet, bool, error) {
@@ -41,25 +42,37 @@ func (u *ActivateEntries) Execute(ctx context.Context, id domain.VaultID) (trans
 	if err != nil {
 		return nil, false, err
 	}
+	switches, err := u.deps.Data.ReadSwitches(ctx)
+	if err != nil {
+		return nil, false, err
+	}
 	if listErr != nil {
 		u.deps.Health.Warn("the data of the vault was not listed", listErr)
-		return kept.Masks, false, nil
+		return kept.GetSyncingMasks(switches), false, nil
 	}
 	var masks transfer.MaskSet
+	sources := map[string]vaultlink.DataSource{}
 	for _, entry := range entries {
-		masks = append(masks, entry.Mask)
+		key := vaultlink.DataKey{Owner: entry.Owner, ID: entry.ID}
+		if current := switches[key]; !current.IsOff {
+			masks = append(masks, entry.Mask)
+			sources[entry.Mask] = vaultlink.DataSource{Key: key, Offs: current.Offs}
+		}
 	}
 	slices.Sort(masks)
-	if slices.Equal(masks, kept.Masks) {
+	if slices.Equal(masks, kept.Masks) && maps.Equal(sources, kept.Sources) {
 		return masks, kept.IsListingNeeded, nil
 	}
-	return u.activate(ctx, id, masks, kept)
+	return u.activate(ctx, id, masks, sources, kept)
 }
 
 func (u *ActivateEntries) activate(
-	ctx context.Context, id domain.VaultID, masks transfer.MaskSet, kept vaultlink.DataEntries,
+	ctx context.Context, id domain.VaultID, masks transfer.MaskSet, sources map[string]vaultlink.DataSource,
+	kept vaultlink.DataEntries,
 ) (transfer.MaskSet, bool, error) {
-	added := transfer.MaskSet(slices.DeleteFunc(slices.Clone(masks), transfer.MaskSet(kept.Masks).IsHeld))
+	added := transfer.MaskSet(slices.DeleteFunc(slices.Clone(masks), func(mask string) bool {
+		return transfer.MaskSet(kept.Masks).IsHeld(mask) && kept.Sources[mask].Offs == sources[mask].Offs
+	}))
 	if len(added) > 0 {
 		err := u.dropMissing(ctx, id, added)
 		if err != nil && ctx.Err() != nil {
@@ -71,7 +84,7 @@ func (u *ActivateEntries) activate(
 		}
 		kept.IsListingNeeded = true
 	}
-	kept.Masks = masks
+	kept.Masks, kept.Sources = masks, sources
 	return masks, kept.IsListingNeeded, u.deps.Data.WriteDataEntries(ctx, id, kept)
 }
 

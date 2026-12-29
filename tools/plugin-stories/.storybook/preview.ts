@@ -3,6 +3,7 @@ import { reachCheck, type Proof } from '../../../libs/ui/components/.storybook/c
 import { sharedPreview } from '../../../libs/ui/components/.storybook/sharedPreview'
 import { withWindowFrame } from './frame/frame'
 import '@numen/ui/styles.css'
+import '../../../libs/plugin/manager/src/styles.css'
 import 'virtual:plugin-utilities.css'
 import './preview.css'
 

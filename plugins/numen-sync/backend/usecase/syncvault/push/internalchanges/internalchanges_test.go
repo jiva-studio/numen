@@ -128,3 +128,24 @@ func TestExecute_WithOneDeclaredFileThatCannotBeRead(t *testing.T) {
 		t.Errorf("Execute() = %+v, %v, want %s and %v", found, err, atlas, host.ErrOutside)
 	}
 }
+
+func TestExecute_SendsNothingOfAnEntryThatIsOffOrWasOffSinceTheLastPull(t *testing.T) {
+	for name, current := range map[string]vaultlink.DataSwitch{
+		"off":                    {IsOff: true, Offs: 1},
+		"off since and on again": {IsOff: false, Offs: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			v := newVault()
+			v.add(atlas, "now")
+			key := vaultlink.DataKey{Owner: "demo", ID: "atlas"}
+			v.data.Kept.Sources = map[string]vaultlink.DataSource{mask: {Key: key, Offs: 0}}
+			v.data.Switches = map[vaultlink.DataKey]vaultlink.DataSwitch{key: current}
+
+			found := v.execute(t, transfer.FileRecord{Path: ".numen/demo/gone.db"})
+
+			if len(found.Changes)+len(found.Removals) != 0 {
+				t.Errorf("Execute() = %+v, want nothing", found)
+			}
+		})
+	}
+}

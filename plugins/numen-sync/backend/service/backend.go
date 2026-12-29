@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/unlink"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/datawire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/downloadwire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/identitywire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/invitewire"
@@ -29,6 +30,7 @@ type Backend struct {
 	catalogs       groups.Catalogs
 	Vaults         *vaultwire.Vaults
 	Downloads      *downloadwire.Downloads
+	Data           *datawire.Data
 	Shares         *sharewire.Shares
 	ReceivedShares *sharewire.ReceivedShares
 	Invites        *invitewire.Invites
@@ -41,7 +43,7 @@ func NewBackend(deps assembly.Deps) *Backend {
 	heads := listheads.NewListHeads(listheads.Deps{Keys: catalog.NewListVaultKeys(deps.Catalogs.NewCatalogDeps()), Heads: deps.Keys.NewListVaultHeads()})
 	listing, shares := deps.VaultList.NewListing(), deps.Shares.NewShareUses(deps.VaultList.Host)
 	return &Backend{
-		Lifecycle: lifecyclewire.New(), Downloads: nil, Invites: nil, listing: listing, catalogs: deps.Catalogs,
+		Lifecycle: lifecyclewire.New(), Downloads: nil, Data: nil, Invites: nil, listing: listing, catalogs: deps.Catalogs,
 		Vaults: vaultwire.New(
 			vaultwire.NewVaultList(deps.VaultList.NewVaultListUses(listing)),
 			vaultwire.NewConnections(deps.Catalogs.NewConnectionUses(heads)),

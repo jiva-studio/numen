@@ -2,6 +2,7 @@
  * The JSON messages of the Numen Sync plugin read into the types of the slice. The keys are those of
  * plugins/numen-sync/backend/api/api.go; a missing or mistyped field reads as empty.
  */
+import type { SyncedDataEntry } from '../lib/syncedData'
 import type { PhoneVault, RemoteVault, SyncPhase, SyncStatus } from '../lib/syncedVault'
 
 type Fields = Readonly<Record<string, unknown>>
@@ -45,6 +46,24 @@ export function readRemoteVaults(answer: unknown): readonly RemoteVault[] {
       remoteId: readText(vault.remoteId),
       name: readText(vault.name),
       isConnected: vault.isConnected === true,
+    }
+  })
+}
+
+const readTexts = (value: unknown): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    Object.entries(readFields(value)).map(([language, text]) => [language, readText(text)]),
+  )
+
+export function readSyncedData(answer: unknown): readonly SyncedDataEntry[] {
+  return readList(readFields(answer).entries).map((value) => {
+    const entry = readFields(value)
+    return {
+      owner: readText(entry.owner),
+      id: readText(entry.id),
+      titles: readTexts(entry.titles),
+      descriptions: readTexts(entry.descriptions),
+      isOn: entry.isOn === true,
     }
   })
 }

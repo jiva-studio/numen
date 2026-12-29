@@ -336,3 +336,37 @@ type GetOrCreateIdentityRequest struct {
 type GetOrCreateIdentityResponse struct {
 	IsBackedUp bool `json:"isBackedUp"`
 }
+
+// The methods about what syncs beside the notes.
+const (
+	MethodListSyncedData = "ListSyncedData"
+	MethodSetSyncedData  = "SetSyncedData"
+)
+
+// SyncedData is one declared entry of data that syncs beside the notes: its owner, empty for the core, its id, its
+// texts by language and whether it syncs on this device.
+type SyncedData struct {
+	Owner        string            `json:"owner"`
+	ID           string            `json:"id"`
+	Titles       map[string]string `json:"titles"`
+	Descriptions map[string]string `json:"descriptions"`
+	IsOn         bool              `json:"isOn"`
+}
+
+// ListSyncedDataRequest asks what syncs beside the notes.
+type ListSyncedDataRequest struct{}
+
+// ListSyncedDataResponse holds the entries of the core, then those of the plugins.
+type ListSyncedDataResponse struct {
+	Entries []SyncedData `json:"entries"`
+}
+
+// SetSyncedDataRequest turns an entry on or off for every vault of this device.
+type SetSyncedDataRequest struct {
+	Owner string `json:"owner"`
+	ID    string `json:"id"`
+	IsOn  bool   `json:"isOn"`
+}
+
+// SetSyncedDataResponse is the answer to a switch that was kept.
+type SetSyncedDataResponse struct{}

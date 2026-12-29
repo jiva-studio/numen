@@ -48,22 +48,30 @@ func NewFindChanges(deps Deps) *FindChanges {
 	return &FindChanges{deps: deps, mu: sync.Mutex{}, hashes: map[fileKey]fileHash{}}
 }
 
-// Execute returns the files to send and the records whose file was removed, among the entries that the last pull found
-// and the vault still declares. records are those of the files of the service folder. A file that cannot be looked at
+// Execute returns the files to send and the records whose file was removed, among the entries that are on, that the last
+// pull found and the vault still declares. records are those of the files of the service folder. A file that cannot be looked at
 // is left out, and its failure is returned beside the others that were found.
 func (u *FindChanges) Execute(
 	ctx context.Context, id domain.VaultID, records []transfer.FileRecord,
 ) (transfer.InternalChanges, error) {
 	var found transfer.InternalChanges
 	kept, err := u.deps.Data.ReadDataEntries(ctx, id)
-	if err != nil || len(kept.Masks) == 0 {
+	if err != nil {
 		return found, err
+	}
+	switches, err := u.deps.Data.ReadSwitches(ctx)
+	if err != nil {
+		return found, err
+	}
+	masks := kept.GetSyncingMasks(switches)
+	if len(masks) == 0 {
+		return found, nil
 	}
 	entries, err := u.deps.Data.ListVaultData(ctx, id)
 	if err != nil {
 		return found, fmt.Errorf("list the data of the vault: %w", err)
 	}
-	declared, files := getEntryFiles(entries, kept.Masks)
+	declared, files := getEntryFiles(entries, masks)
 	byPath := make(map[string]transfer.FileRecord, len(records))
 	for _, record := range records {
 		byPath[record.Path] = record

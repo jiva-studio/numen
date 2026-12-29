@@ -38,10 +38,12 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share/readshares"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/shareinvite"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncdata"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/round"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/vaultstatus"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/watchchanges"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/datawire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/downloadwire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/errorwire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/invitewire"
@@ -79,6 +81,7 @@ type runtime struct {
 	options  *settingswire.Options
 	failures *errorwire.Failures
 	choices  *choicefile.File
+	switches *choicefile.Switches
 }
 
 func newRuntime(p parts) *runtime {
@@ -86,6 +89,7 @@ func newRuntime(p parts) *runtime {
 	r := &runtime{
 		parts: p, wakes: loops.NewWakes(p.clock), settings: settingswire.New(p.health, logging.Warn, cloud.CheckAddress),
 		options: settingswire.NewOptions(defaultInterval, defaultRemovalDelay), failures: errorwire.NewFailures(), session: nil, choices: choicefile.New(p.getDataDir),
+		switches: choicefile.NewSwitches(p.getDataDir),
 	}
 	r.session = loops.NewSupervisor(r.start)
 	return r
@@ -176,13 +180,13 @@ func (r *runtime) newPassDeps(p parts, c clouds, s stores) assembly.PassDeps {
 			Notes: p.vaults, Pauses: s.removals, Epochs: c.restore, Health: health, Unrestored: s.links, Host: p.vaults, Sent: s.links},
 		Deletions: groups.Deletions{Pending: s.removals, Health: health, Clock: p.clock, Vaults: p.vaults},
 		Changes: groups.Changes{Host: p.vaults, State: s.links, Sightings: s.progress, Clock: p.clock, Absences: s.progress, RemovalDelay: r.options.GetRemovalDelay, Settle: r.wakes,
-			Data: hoststore.VaultData{Lister: p.vaults, Progress: s.progress}},
+			Data: hoststore.VaultData{Lister: p.vaults, Switches: r.switches, Progress: s.progress}},
 		Uploads: groups.Uploads{Clock: p.clock, Uploader: c.blobs, Encoder: cipher, Uploads: cloud.NewUploader(c.blobs, p.clock.Now), Entries: s.links, Digests: digest.Sha256{},
 			Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: s.checked, Crypto: id, Metas: syncformat.New(), Host: p.vaults, Random: loops.NewRandom(), Sent: s.links},
 		Downloads: groups.Downloads{Blobs: blobs, Parts: blobs, Decoder: cipher, Entries: s.links, Records: s.links, Host: p.vaults, Digests: digest.Sha256{}, Clock: p.clock, Progress: s.links},
 		Pull: groups.Pulls{Revisions: revisions, Format: cloud.RevisionFormat{}, Crypto: id, State: s.links, Unrestored: s.links, Guard: nil, Moves: nil,
 			Clock: p.clock, Health: health, Files: local.Source{Vaults: p.vaults, IsLazyHeavy: r.options.IsOnDemand(),
-				Data: hoststore.VaultData{Lister: p.vaults, Progress: s.progress}}, Retries: apply.NewRetries(r.wakes),
+				Data: hoststore.VaultData{Lister: p.vaults, Switches: r.switches, Progress: s.progress}}, Retries: apply.NewRetries(r.wakes),
 			Blobs: blobs, Openers: ports.Openers{Blobs: cipher, Metas: syncformat.New()}, Downloads: nil,
 			Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: p.vaults})},
 	}
@@ -219,6 +223,8 @@ func (r *runtime) start(ctx context.Context, addresses loops.Addresses) (*Backen
 		Crypto: p.identity, Host: p.vaults, State: s.links, Shares: deps.Shares.NewReadShares(), Identity: p.identity, Chain: c.account}, p.vaults, s.links, blobseal.GetReceivedBytes)
 	backend := NewBackend(deps).WithDeletions(s.removals, wired.Deletions.NewResolveDeletions()).WithTransfers(s.links, s.links).WithUnsent(syncvault.NewUnsent(pass))
 	backend.Downloads = downloadwire.New(downloadUses.Fetch, downloadUses.Drop, downloadUses.List, downloadUses.Progress)
+	switching := syncdata.Deps{Host: p.vaults, Data: p.vaults, Switches: r.switches, Waker: r.wakes}
+	backend.Data = datawire.New(syncdata.NewListEntries(switching), syncdata.NewSetEntry(switching))
 	answers := revokeanswer.NewLoop(revokeanswer.NewAnswer(revokeanswer.Deps{Core: p.client, Choice: chosen,
 		Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries()}), p.clock)
 	backend.Vaults.SetChooser(choose)

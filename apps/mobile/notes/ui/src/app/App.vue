@@ -62,6 +62,7 @@ const settingsApis = computed<SettingsApis | undefined>(() =>
         state: services.value.settingsState,
         identity: services.value.identity,
         sync: services.value.sync,
+        syncedData: services.value.syncedData,
         vaults: services.value.menu.vaults,
         words: services.value.words,
         settings: services.value.account.settings,

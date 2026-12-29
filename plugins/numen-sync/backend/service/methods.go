@@ -7,6 +7,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/datawire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/downloadwire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/identitywire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/invitewire"
@@ -24,6 +25,9 @@ func mountMethods(service *server.API, r *runtime) {
 		mountInviteMethods(service, r)
 	}
 	mountDownloadMethods(service, r)
+	data := func(b *Backend) *datawire.Data { return b.Data }
+	mountCall(service, r, api.MethodListSyncedData, data, (*datawire.Data).ListSyncedData)
+	mountCall(service, r, api.MethodSetSyncedData, data, (*datawire.Data).SetSyncedData)
 	life := func(b *Backend) *lifecyclewire.Lifecycle { return b.Lifecycle }
 	mountCall(service, r, api.MethodSuspend, life, (*lifecyclewire.Lifecycle).Suspend)
 	mountCall(service, r, api.MethodResume, life, (*lifecyclewire.Lifecycle).Resume)
