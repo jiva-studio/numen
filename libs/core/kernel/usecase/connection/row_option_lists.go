@@ -88,7 +88,7 @@ func (l *Lists) get(pluginID string, asked connection.OptionList) ([]modelcall.O
 	return nil, false
 }
 
-func (l *Lists) getOutdated(pluginID string, asked connection.OptionList) ([]modelcall.Option, bool) {
+func (l *Lists) getOutdatedList(pluginID string, asked connection.OptionList) ([]modelcall.Option, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	kept, _ := l.files.ReadOptionLists(pluginID)

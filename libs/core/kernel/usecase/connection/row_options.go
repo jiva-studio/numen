@@ -104,7 +104,7 @@ type request struct {
 // ListOptions returns the values the row field can take from the listing kept for the connection as it is
 // now, and asks the provider, which may start its plugin, only where none is kept. A listing kept for another
 // version or configuration of the plugin, as after an update of the application, is returned at once and read
-// again in the background. The ask runs in the
+// again in the background, one read of a field at a time; it stays where that read fails. The ask runs in the
 // background and outlives a caller that stops waiting: its listing is kept for the next caller, so a provider
 // whose plugin starts slower than its callers wait is listed all the same. options are the values
 // the row holds; only those of the row fields declared before the field are sent to the provider and
@@ -132,7 +132,7 @@ func (o *Options) ListOptions(
 		}
 		return background
 	}
-	if outdated, isKept := o.deps.Lists.getOutdated(resolved.PluginID, asked.key); isKept {
+	if outdated, isKept := o.deps.Lists.getOutdatedList(resolved.PluginID, asked.key); isKept {
 		asked.isFresh = true
 		o.refreshOutdated(withCaller, resolved, declared, asked)
 		return outdated, nil
@@ -151,8 +151,6 @@ func (o *Options) ListOptions(
 	}
 }
 
-// refreshOutdated reads the listing in the background and keeps it in place of the outdated one, which stays
-// where the read fails. While a read of the field runs, another is not started.
 func (o *Options) refreshOutdated(
 	withCaller func(context.Context) context.Context, resolved connection.Resolution, declared manifest.ConnectionField,
 	asked request,
@@ -163,7 +161,9 @@ func (o *Options) refreshOutdated(
 	}
 	o.deps.RunInBackground(func(ctx context.Context) {
 		defer o.deps.Lists.end(refresh)
-		_, _ = o.readOptions(withCaller(ctx), resolved, declared, asked)
+		if _, err := o.readOptions(withCaller(ctx), resolved, declared, asked); err != nil {
+			return
+		}
 	})
 }
 
