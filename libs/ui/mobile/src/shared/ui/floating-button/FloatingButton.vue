@@ -33,7 +33,7 @@ const root = useTemplateRef<HTMLButtonElement>('root')
     :aria-label="text ? undefined : label || undefined"
   >
     <slot />
-    <span v-if="text">{{ text }}</span>
+    <span v-if="text" class="floating-button__text">{{ text }}</span>
   </button>
 </template>
 
@@ -63,6 +63,16 @@ const root = useTemplateRef<HTMLButtonElement>('root')
   align-items: center;
   padding-inline: 1.125rem 1.375rem;
   white-space: nowrap;
+}
+
+.floating-button--pill > :slotted(svg) {
+  flex: none;
+}
+
+.floating-button__text {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .floating-button--pill:not(:has(> svg)) {

@@ -72,7 +72,7 @@ function onAct(id: string): void {
           :class="{ 'answer-card__action--main': action.isMain }"
           @click="onAct(action.id)"
         >
-          {{ action.text }}
+          <span class="answer-card__action-text">{{ action.text }}</span>
         </button>
       </div>
     </Transition>
@@ -144,6 +144,13 @@ function onAct(id: string): void {
 .answer-card__action {
   background: var(--numen-raised);
   box-shadow: var(--numen-phone-button-shadow);
+}
+
+.answer-card__action-text {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .answer-card__action--main {
