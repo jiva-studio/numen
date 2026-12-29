@@ -139,7 +139,8 @@ func TestListItemsListsTheVersionsOfACommandWithItemsAndNothingForOthers(t *test
 	if len(lists) != 4 {
 		t.Fatalf("%d lists for four commands", len(lists))
 	}
-	if got := lists[0].Items; len(got) != 2 || got[0].Title != "transcript (current)" || got[0].Detail != "org.example.ears · 2026-03-04" {
+	if got := lists[0].Items; len(got) != 2 || got[0].Title != "version.current" || got[0].Params["title"] != "transcript" ||
+		got[0].Detail != "version.makerAndDate" || got[0].Params["maker"] != "org.example.ears" {
 		t.Errorf("the items of the command with items are %+v", got)
 	}
 	if lists[1].Err != nil || len(lists[1].Items) != 0 {

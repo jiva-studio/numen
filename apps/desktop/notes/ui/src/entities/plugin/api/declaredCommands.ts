@@ -269,7 +269,9 @@ const readItemList = (
           value: answer.items.map((item) => ({
             id: item.id,
             title: getPluginText(request.pluginId, item.title, item.params),
-            ...(item.detail ? { detail: item.detail } : {}),
+            ...(item.detail
+              ? { detail: getPluginText(request.pluginId, item.detail, item.params) }
+              : {}),
           })),
         }
       : { ok: false, error: describeListFailure(request.pluginId, answer) },

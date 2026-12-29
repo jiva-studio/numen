@@ -1,10 +1,11 @@
 package plugincommand
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"strconv"
 	"sync"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -20,7 +21,8 @@ type CommandID struct {
 	Command  string
 }
 
-// Item is one thing a command with items runs over. Params are the values of Title where it is a key.
+// Item is one thing a command with items runs over. Params are the values of Title and Detail where they
+// are keys.
 type Item struct {
 	ID     string
 	Title  string
@@ -135,36 +137,50 @@ func (u ListItems) newList(versions []text.VersionItem, err error) ItemList {
 	}
 	items := make([]Item, 0, len(versions))
 	for _, one := range versions {
-		parts := u.list.commands.GetParts(one.PluginID)
-		items = append(items, Item{ID: string(one.Version), Title: getVersionTitle(one, parts), Detail: getVersionDetail(one, parts)})
+		items = append(items, newVersionItem(one, u.list.commands.GetParts(one.PluginID)))
 	}
 	return ItemList{Items: items}
 }
 
-func getVersionTitle(item text.VersionItem, parts plugin.Parts) string {
-	title := item.Kind
-	if declared, ok := parts.TextKinds[item.Kind]; ok {
-		title = declared
+const (
+	paramTitle = "title"
+	paramMaker = "maker"
+	paramDate  = "date"
+)
+
+func newVersionItem(item text.VersionItem, parts plugin.Parts) Item {
+	params := map[string]string{paramTitle: getKindTitle(item.Kind, parts), paramMaker: cmp.Or(parts.Name, item.PluginID)}
+	if !item.CreateTime.IsZero() {
+		params[paramDate] = strconv.FormatInt(item.CreateTime.UnixMilli(), 10)
 	}
-	if title == "" {
-		title = "text"
+	return Item{ID: string(item.Version), Title: getVersionTitle(item, params[paramTitle]), Detail: getVersionDetail(item, params[paramMaker]), Params: params}
+}
+
+func getKindTitle(kind string, parts plugin.Parts) string {
+	if declared, ok := parts.TextKinds[kind]; ok {
+		return declared
 	}
-	if item.IsLive {
-		return title + " (current)"
+	return kind
+}
+
+func getVersionTitle(item text.VersionItem, title string) string {
+	switch {
+	case title == "" && item.IsLive:
+		return "version.textCurrent"
+	case title == "":
+		return "version.text"
+	case item.IsLive:
+		return "version.current"
 	}
 	return title
 }
 
-func getVersionDetail(item text.VersionItem, parts plugin.Parts) string {
-	maker := parts.Name
-	if maker == "" {
-		maker = item.PluginID
-	}
-	if item.CreateTime.IsZero() {
+func getVersionDetail(item text.VersionItem, maker string) string {
+	switch {
+	case item.CreateTime.IsZero():
 		return maker
+	case maker == "":
+		return "version.date"
 	}
-	if maker == "" {
-		return item.CreateTime.Format(time.DateOnly)
-	}
-	return maker + " · " + item.CreateTime.Format(time.DateOnly)
+	return "version.makerAndDate"
 }

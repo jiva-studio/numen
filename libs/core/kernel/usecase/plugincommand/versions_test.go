@@ -23,7 +23,7 @@ type unnamedVersions struct {
 func (u *unnamedVersions) ListEveryVersion(context.Context, domain.Vault, string) ([]text.VersionItem, error) {
 	return []text.VersionItem{
 		{Version: "org.example.ears/ears", PluginID: "org.example.ears"},
-		{Version: "imported", CreateTime: time.Date(2026, 5, 6, 0, 0, 0, 0, time.UTC)},
+		{Version: "imported", IsLive: true, CreateTime: time.Date(2026, 5, 6, 0, 0, 0, 0, time.UTC)},
 	}, nil
 }
 
@@ -38,8 +38,8 @@ func TestDeleteTextListsAVersionOfNoKindAsTextAndOneOfNoPluginByItsDate(t *testi
 	lists := commands.ListItems.Execute(t.Context(), getVault(), "talks/a.mp3", []plugincommand.CommandID{{Command: text.DeleteCommand}})
 
 	want := []plugincommand.Item{
-		{ID: "org.example.ears/ears", Title: "text", Detail: "org.example.ears"},
-		{ID: "imported", Title: "text", Detail: "2026-05-06"},
+		{ID: "org.example.ears/ears", Title: "version.text", Detail: "org.example.ears", Params: map[string]string{"title": "", "maker": "org.example.ears"}},
+		{ID: "imported", Title: "version.textCurrent", Detail: "version.date", Params: map[string]string{"title": "", "maker": "", "date": "1778025600000"}},
 	}
 	if len(lists) != 1 || lists[0].Err != nil || !reflect.DeepEqual(lists[0].Items, want) {
 		t.Fatalf("lists = %+v, want the items %+v", lists, want)

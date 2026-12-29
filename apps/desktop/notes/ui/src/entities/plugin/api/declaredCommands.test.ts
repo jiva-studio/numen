@@ -2,8 +2,10 @@
  * The commands the plugins declare as the window reads them, and a run as the
  * window dispatches it and reads its result.
  */
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WIRE_ERROR_CODE } from '@numen/core-client'
+import { setPluginLocales } from '@numen/plugin-host'
+import { createTranslator } from '@numen/ui'
 import { createAnsweredClients } from '@/testing/coreAnswers'
 import { createDeclaredCommandsApi } from './declaredCommands'
 
@@ -575,6 +577,47 @@ describe('the handlers of shared commands', () => {
 })
 
 describe('the commands the application serves itself', () => {
+  afterEach(() => setPluginLocales([], createTranslator))
+
+  it('show the title and the detail of a text version as the sentences of their keys', async () => {
+    const en = JSON.stringify({
+      'version.current': '{title}, in use',
+      'version.makerAndDate': '{maker} on {date, date, long}',
+    })
+    setPluginLocales([{ id: '', locales: { en } }], createTranslator)
+    request.listVersionItems.mockResolvedValue({
+      items: [
+        {
+          id: 'org.example.ears/ears',
+          title: 'version.current',
+          detail: 'version.makerAndDate',
+          params: {
+            title: 'Transcript',
+            maker: 'Transcription',
+            date: String(Date.UTC(2026, 10, 8, 12)),
+          },
+        },
+      ],
+      error: WIRE_ERROR_CODE.UNSPECIFIED,
+      message: '',
+    })
+
+    const [list] = await listDeclaredItemLists('talks/a.mp3', [
+      { pluginId: '', command: 'app:version.delete' },
+    ])
+
+    expect(list?.result).toStrictEqual({
+      ok: true,
+      value: [
+        {
+          id: 'org.example.ears/ears',
+          title: 'Transcript, in use',
+          detail: 'Transcription on November 8, 2026',
+        },
+      ],
+    })
+  })
+
   it('list the text versions of the file through the text versions, with the commands of the plugins', async () => {
     request.listCommandItems.mockResolvedValue({
       lists: [

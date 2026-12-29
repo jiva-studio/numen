@@ -3,6 +3,7 @@ package command_test
 import (
 	"context"
 	"reflect"
+	"strconv"
 	"testing"
 	"time"
 
@@ -36,7 +37,7 @@ func TestListVersionItems_OfDeleteTextIsEveryVersionOfTheFile(t *testing.T) {
 	for _, one := range list.GetItems() {
 		titles = append(titles, one.GetId()+" "+one.GetTitle())
 	}
-	want := []string{"org.example.ears/ears transcript (current)", "org.example.viewer/edit-1 transcript"}
+	want := []string{"org.example.ears/ears version.current", "org.example.viewer/edit-1 transcript"}
 	if list.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || !reflect.DeepEqual(titles, want) {
 		t.Errorf("got %v %v, want %v", list.GetError(), titles, want)
 	}
@@ -98,11 +99,19 @@ func TestListVersionItems_OfDeleteTextNamesAVersionByItsDeclaredKindAndDetailsIt
 
 	list := listVersionItems(t, handler, "talks/a.mp3")
 
-	var got [][2]string
-	for _, one := range list.GetItems() {
-		got = append(got, [2]string{one.GetTitle(), one.GetDetail()})
+	type versionText struct {
+		title, detail string
+		params        map[string]string
 	}
-	want := [][2]string{{"Transcript (current)", "Transcription · 2026-11-08"}, {"edit", "org.example.viewer · 2026-11-08"}}
+	var got []versionText
+	for _, one := range list.GetItems() {
+		got = append(got, versionText{one.GetTitle(), one.GetDetail(), one.GetParams()})
+	}
+	date := strconv.FormatInt(time.Date(2026, time.November, 8, 10, 0, 0, 0, time.UTC).UnixMilli(), 10)
+	want := []versionText{
+		{"version.current", "version.makerAndDate", map[string]string{"title": "Transcript", "maker": "Transcription", "date": date}},
+		{"edit", "version.makerAndDate", map[string]string{"title": "edit", "maker": "org.example.viewer", "date": date}},
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
