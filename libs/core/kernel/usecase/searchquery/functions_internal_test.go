@@ -30,7 +30,7 @@ func TestFindReportsInvalidArgumentsAsAProblemOfTheQuery(t *testing.T) {
 	t.Parallel()
 	calls := newStubCalls(&stubSearchFunctions{
 		findFn: func(_ context.Context, _ searchquery.FunctionCall, _ int) (searchquery.FunctionAnswer, error) {
-			return searchquery.FunctionAnswer{}, searchquery.ErrInvalidFunctionArguments
+			return searchquery.FunctionAnswer{}, &searchquery.FunctionArgumentsError{Message: "searchQuery.takesArguments"}
 		},
 	})
 	if parseErr, ok := errors.AsType[*searchquery.ParseError](calls.find(t.Context())); !ok || parseErr == nil {

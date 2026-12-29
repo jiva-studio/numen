@@ -2,10 +2,11 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"slices"
+	"strconv"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/rpcerror"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchfunction"
 
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/domain/tags"
@@ -18,6 +19,12 @@ const (
 	functionHasTag    = "hasTag"
 	functionExactly   = "hasTagExactly"
 	argumentTag       = "tag"
+)
+
+// The keys of the sentences of a query in libs/shared/protocol/texts.
+const (
+	messageArguments = "searchQuery.takesArguments"
+	warningStale     = "searchQuery.functionWarning"
 )
 
 type listPaths func(ctx context.Context, id domain.VaultID, tag string) (paths []string, isStale bool, err error)
@@ -40,7 +47,9 @@ func readTagArgument(function string) func(searchfunction.Call) (string, error) 
 	return func(call searchfunction.Call) (string, error) {
 		tag, _ := call.Arguments.GetString(argumentTag)
 		if tag = tags.Clean(tag); tag == "" {
-			return "", fmt.Errorf("%w: %s needs a tag", searchfunction.ErrInvalidArguments, function)
+			return "", rpcerror.NewKeyError(rpcerror.InvalidArgument, messageArguments, map[string]string{
+				"function": function, "arguments": strconv.Quote(argumentTag),
+			})
 		}
 		return tag, nil
 	}
@@ -57,7 +66,7 @@ func newFunction(readTag func(searchfunction.Call) (string, error), listTagged l
 			return nil, "", err
 		}
 		if isStale {
-			return paths, fmt.Sprintf("the tags may be out of date (index generation %s)", call.IndexGeneration), nil
+			return paths, warningStale, nil
 		}
 		return paths, "", nil
 	}

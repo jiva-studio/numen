@@ -125,7 +125,7 @@ func TestStart(t *testing.T) {
 					IsRunning: true,
 					IsPartial: true,
 					Step:      "scanning",
-					Warnings:  []host.SearchWarning{{Message: "searchQuery.functionWarning", Params: map[string]string{"function": "shelved", "warning": "slow"}}},
+					Warnings:  []host.SearchWarning{{Message: "searchQuery.functionWarning", Params: map[string]string{"function": "shelved"}}},
 					Errors:    []host.SearchProblem{{Line: 1, Column: 2, Message: "bad", Suggestion: "fix"}},
 					Results: []host.SearchResult{
 						{Path: "notes/a.md", Kind: "note", Title: "A", PlaceLabel: "p1", Text: "hit", Start: 4, Length: 3, Score: &score, IsWholeFile: false},
@@ -168,7 +168,7 @@ func TestStart(t *testing.T) {
 			out.Results[1].URI != "numen:books%2Fb.pdf" {
 			t.Fatalf("unexpected results: %+v", out.Results)
 		}
-		if len(out.Errors) != 1 || out.Errors[0].Suggestion != "fix" || !slices.Equal(out.Warnings, []string{"shelved: slow"}) {
+		if len(out.Errors) != 1 || out.Errors[0].Suggestion != "fix" || !slices.Equal(out.Warnings, []string{"shelved: the results may be incomplete or out of date"}) {
 			t.Fatalf("unexpected errors/warnings: %+v", out)
 		}
 	})

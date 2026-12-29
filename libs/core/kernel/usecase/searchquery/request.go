@@ -13,7 +13,6 @@ const (
 	warningWordsStopped          = "searchQuery.wordsStopped"
 	warningTooManyPassages       = "searchQuery.tooManyPassages"
 	warningUnreadableFrontmatter = "searchQuery.unreadableFrontmatter"
-	warningFunction              = "searchQuery.functionWarning"
 )
 
 type warnings struct {

@@ -256,7 +256,8 @@ func (x *MatchDocumentsRequest) GetPaths() []string {
 type MatchDocumentsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Paths []string               `protobuf:"bytes,1,rep,name=paths,proto3" json:"paths,omitempty"`
-	// warning is a text the query shows with its results, such as an answer that may be out of date.
+	// warning is a key of the locale files in libs/shared/protocol/texts, whose
+	// parameter function is the name of the function; empty for no warning.
 	Warning       string `protobuf:"bytes,2,opt,name=warning,proto3" json:"warning,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

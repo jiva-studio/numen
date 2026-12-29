@@ -3,13 +3,13 @@ package searchfunction_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http/httptest"
 	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/rpcerror"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchfunction"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchfunction/searchfunctiontest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
@@ -27,7 +27,7 @@ func newShelfClient(t *testing.T, calls chan<- searchfunction.Call) *searchfunct
 			calls <- call
 			shelf, _ := call.Arguments.GetString("shelf")
 			if shelf == "" {
-				return searchfunction.MatchResult{}, fmt.Errorf("%w: shelved needs a shelf", searchfunction.ErrInvalidArguments)
+				return searchfunction.MatchResult{}, rpcerror.NewKeyError(rpcerror.InvalidArgument, "searchQuery.takesArguments", nil)
 			}
 			return searchfunction.MatchResult{Paths: append(slices.Clone(shelves[shelf]), "unasked.md"), Warning: "late"}, nil
 		},

@@ -19,6 +19,7 @@ const (
 	Internal
 	Unavailable
 	Unauthenticated
+	InvalidArgument
 )
 
 // New returns err as the failure of a call with the given code.
@@ -46,6 +47,8 @@ func getConnectCode(code Code) connect.Code {
 		return connect.CodeUnavailable
 	case Unauthenticated:
 		return connect.CodeUnauthenticated
+	case InvalidArgument:
+		return connect.CodeInvalidArgument
 	}
 	return connect.CodeUnknown
 }

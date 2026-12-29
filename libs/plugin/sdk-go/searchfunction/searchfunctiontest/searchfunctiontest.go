@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/internal/transport"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+	"github.com/jiva-studio/numen/libs/shared/protocol/errorparams"
 )
 
 // Client calls the functions a plugin serves at a base URL.
@@ -72,4 +73,9 @@ func (c *Client) FindDocuments(ctx context.Context, call Call, limit int32) (Fou
 		return FoundDocuments{}, err
 	}
 	return FoundDocuments{Paths: res.Msg.GetPaths(), EstimatedCount: res.Msg.GetEstimatedCount(), Warning: res.Msg.GetWarning()}, nil
+}
+
+// GetErrorParams returns the values of the parameters of the key a failed call answers, nil for none.
+func GetErrorParams(err error) map[string]string {
+	return errorparams.GetParams(err)
 }

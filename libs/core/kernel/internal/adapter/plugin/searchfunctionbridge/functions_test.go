@@ -20,6 +20,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/searchfunctionbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
+	"github.com/jiva-studio/numen/libs/shared/protocol/errorparams"
 )
 
 const shelfPlugin = "md.test.shelf"
@@ -36,7 +37,7 @@ func (s *shelfService) MatchDocuments(ctx context.Context, req *connect.Request[
 	s.calls <- req.Msg.GetCall()
 	shelf := req.Msg.GetCall().GetArguments()[0].GetStringValue()
 	if shelf == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("shelved needs a shelf"))
+		return nil, errorparams.NewError(connect.CodeInvalidArgument, "searchQuery.takesArguments", map[string]string{"function": "shelved"})
 	}
 	if s.block != nil {
 		select {
@@ -146,13 +147,14 @@ func TestFindReturnsAtMostTheLimitAndTheEstimatedCount(t *testing.T) {
 	}
 }
 
-func TestInvalidArgumentFromThePluginIsInvalidFunctionArguments(t *testing.T) {
+func TestInvalidArgumentFromThePluginIsAFunctionArgumentsErrorWithItsKeyAndParams(t *testing.T) {
 	host := serve(t, newShelves())
 
 	_, err := searchfunctionbridge.Open(host).MatchDocuments(t.Context(), callShelved(""), []string{"a.md"})
 
-	if !errors.Is(err, searchquery.ErrInvalidFunctionArguments) {
-		t.Errorf("err = %v, want ErrInvalidFunctionArguments", err)
+	refused, ok := errors.AsType[*searchquery.FunctionArgumentsError](err)
+	if !ok || refused.Message != "searchQuery.takesArguments" || refused.Params["function"] != "shelved" {
+		t.Errorf("err = %v, want a FunctionArgumentsError with the key and the function", err)
 	}
 }
 

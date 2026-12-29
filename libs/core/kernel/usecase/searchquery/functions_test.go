@@ -3,7 +3,7 @@ package searchquery_test
 import (
 	"context"
 	"errors"
-	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -205,7 +205,7 @@ func TestAWarningOfAPluginFunctionIsAQueryWarningOnceWithTheFunctionName(t *test
 	t.Parallel()
 	w := newShelfWorld(t)
 	plugin := newShelves()
-	plugin.warning = "the shelves may be out of date"
+	plugin.warning = "searchQuery.functionWarning"
 
 	got, err := w.newShelfFind(plugin).Execute(t.Context(), w.v, searchquerydomain.Request{Text: `shelved("west") && !shelved("east") && words("tide")`})
 	if err != nil {
@@ -213,7 +213,7 @@ func TestAWarningOfAPluginFunctionIsAQueryWarningOnceWithTheFunctionName(t *test
 	}
 
 	want := []searchquerydomain.Warning{{
-		Message: "searchQuery.functionWarning", Params: map[string]string{"function": "shelved", "warning": "the shelves may be out of date"},
+		Message: "searchQuery.functionWarning", Params: map[string]string{"function": "shelved"},
 	}}
 	if !reflect.DeepEqual(got.Warnings, want) {
 		t.Errorf("warnings = %v, want %v", got.Warnings, want)
@@ -224,14 +224,15 @@ func TestInvalidArgumentsOfAPluginFunctionAreAProblemAtTheCall(t *testing.T) {
 	t.Parallel()
 	w := newShelfWorld(t)
 	plugin := newShelves()
-	plugin.err = fmt.Errorf("%w: shelved needs a shelf", searchquerydomain.ErrInvalidFunctionArguments)
+	params := map[string]string{"function": "shelved", "arguments": "\"shelf\""}
+	plugin.err = &searchquerydomain.FunctionArgumentsError{Message: "searchQuery.takesArguments", Params: params}
 
 	_, err := w.newShelfFind(plugin).Execute(t.Context(), w.v, searchquerydomain.Request{Text: `words("tide") &&
   shelved("")`})
 
 	parseError, ok := errors.AsType[*searchquerydomain.ParseError](err)
 	if !ok || len(parseError.Problems) != 1 || parseError.Problems[0].Position != (searchquerydomain.Position{Line: 2, Column: 3}) ||
-		!strings.Contains(parseError.Problems[0].Message, "shelved needs a shelf") {
+		parseError.Problems[0].Message != "searchQuery.takesArguments" || !maps.Equal(parseError.Problems[0].Params, params) {
 		t.Fatalf("err = %v, want a problem at 2:3", err)
 	}
 }

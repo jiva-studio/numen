@@ -128,7 +128,8 @@ export type MatchDocumentsResponse = Message<"numen.v1.MatchDocumentsResponse"> 
   paths: string[];
 
   /**
-   * warning is a text the query shows with its results, such as an answer that may be out of date.
+   * warning is a key of the locale files in libs/shared/protocol/texts, whose
+   * parameter function is the name of the function; empty for no warning.
    *
    * @generated from field: string warning = 2;
    */

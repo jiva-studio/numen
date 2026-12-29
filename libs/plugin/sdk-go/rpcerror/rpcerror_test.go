@@ -40,6 +40,7 @@ func TestEveryCodeReadsAsTheCodeOfTheClient(t *testing.T) {
 		rpcerror.Internal:           connect.CodeInternal,
 		rpcerror.Unavailable:        connect.CodeUnavailable,
 		rpcerror.Unauthenticated:    connect.CodeUnauthenticated,
+		rpcerror.InvalidArgument:    connect.CodeInvalidArgument,
 	} {
 		if got := connect.CodeOf(rpcerror.New(code, errors.New("failed"))); got != want {
 			t.Errorf("%v reads as %v, want %v", code, got, want)

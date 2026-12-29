@@ -141,9 +141,11 @@ func (c *functionCalls) addWarning(function, warning string) {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	params := map[string]string{"function": function, "warning": warning}
-	if !slices.ContainsFunc(c.warning, func(one searchquery.Warning) bool { return maps.Equal(one.Params, params) }) {
-		c.warning = append(c.warning, searchquery.Warning{Message: warningFunction, Params: params})
+	params := map[string]string{"function": function}
+	if !slices.ContainsFunc(c.warning, func(one searchquery.Warning) bool {
+		return one.Message == warning && maps.Equal(one.Params, params)
+	}) {
+		c.warning = append(c.warning, searchquery.Warning{Message: warning, Params: params})
 	}
 }
 
@@ -167,8 +169,10 @@ func (c *functionCalls) getError(ctx context.Context, index int, err error) erro
 		return ctxErr
 	}
 	call := c.query.Calls[index]
-	if errors.Is(err, searchquery.ErrInvalidFunctionArguments) {
-		return &searchquery.ParseError{Problems: []searchquery.Problem{{Position: call.Position, Message: err.Error()}}}
+	if refused, ok := errors.AsType[*searchquery.FunctionArgumentsError](err); ok {
+		return &searchquery.ParseError{Problems: []searchquery.Problem{{
+			Position: call.Position, Message: refused.Message, Params: refused.Params,
+		}}}
 	}
 	return &searchquery.FunctionError{Function: call.Function, Err: err}
 }

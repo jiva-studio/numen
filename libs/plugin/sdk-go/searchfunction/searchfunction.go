@@ -78,8 +78,8 @@ func (a Arguments) GetBool(name string) (bool, bool) {
 	return value.BoolValue, true
 }
 
-// MatchResult are the paths among those asked about for which the function holds. Warning is a text the query
-// shows with its results, such as an answer that may be out of date.
+// MatchResult are the paths among those asked about for which the function holds. Warning is a key of
+// libs/shared/protocol/texts, whose parameter function is the name of the function; empty for no warning.
 //
 //numen:api
 type MatchResult struct {
@@ -97,7 +97,8 @@ type Found struct {
 }
 
 // Function answers one declared function: Match tells which of the paths it holds for, Find lists the paths
-// it holds for.
+// it holds for. A rpcerror.InvalidArgument with a key of libs/shared/protocol/texts answers that the arguments of the
+// call are wrong; the query shows its sentence at the call.
 //
 //numen:api
 type Function struct {
@@ -105,13 +106,8 @@ type Function struct {
 	Find  func(ctx context.Context, call Call, limit int) (Found, error)
 }
 
-var (
-	// ErrDuplicate is a second function added under a name.
-	ErrDuplicate = errors.New("a function of that name is already added")
-	// ErrInvalidArguments, wrapped in an error of Match or Find, answers that the arguments of the call are
-	// wrong; the query shows its message at the call.
-	ErrInvalidArguments = errors.New("invalid arguments")
-)
+// ErrDuplicate is a second function added under a name.
+var ErrDuplicate = errors.New("a function of that name is already added")
 
 // Registry is the functions one plugin answers. It serves SearchFunctionService.
 type Registry struct {
@@ -171,7 +167,7 @@ func (h handler) MatchDocuments(
 	asked := req.Msg.GetPaths()
 	matched, err := f.Match(ctx, call, asked)
 	if err != nil {
-		return nil, writeError(err)
+		return nil, err
 	}
 	isAsked := make(map[string]bool, len(asked))
 	for _, path := range asked {
@@ -195,17 +191,10 @@ func (h handler) FindDocuments(
 	limit := int(req.Msg.GetLimit())
 	found, err := f.Find(ctx, call, limit)
 	if err != nil {
-		return nil, writeError(err)
+		return nil, err
 	}
 	paths := found.Paths[:min(limit, len(found.Paths))]
 	return connect.NewResponse(&v1.FindDocumentsResponse{
 		Paths: paths, EstimatedCount: max(found.EstimatedCount, int64(len(paths))), Warning: found.Warning,
 	}), nil
-}
-
-func writeError(err error) error {
-	if errors.Is(err, ErrInvalidArguments) {
-		return connect.NewError(connect.CodeInvalidArgument, err)
-	}
-	return err
 }

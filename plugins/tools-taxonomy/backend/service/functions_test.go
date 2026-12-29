@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http/httptest"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchfunction/searchfunctiontest"
@@ -105,12 +104,12 @@ func TestHasTagWithoutATagIsInvalidArgument(t *testing.T) {
 
 	_, err := s.client.FindDocuments(t.Context(), callTags(" # "), 10)
 
-	if err == nil || !strings.Contains(err.Error(), "invalid_argument") || !strings.Contains(err.Error(), "hasTag needs a tag") {
+	if err == nil || err.Error() != "invalid_argument: searchQuery.takesArguments" || searchfunctiontest.GetErrorParams(err)["function"] != "hasTag" {
 		t.Errorf("err = %v, want InvalidArgument", err)
 	}
 }
 
-func TestTagsThatCannotBeUpdatedAnswerWithAWarningOfTheGeneration(t *testing.T) {
+func TestTagsThatCannotBeUpdatedAnswerWithAWarning(t *testing.T) {
 	s := newFunctionScene(t, getTagsVault())
 	if _, err := s.client.FindDocuments(t.Context(), callTags("a"), 10); err != nil {
 		t.Fatal(err)
@@ -123,7 +122,7 @@ func TestTagsThatCannotBeUpdatedAnswerWithAWarningOfTheGeneration(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	if !slices.Equal(found.Paths, []string{"a.md", "b.md", "c.md"}) || found.Warning != "the tags may be out of date (index generation g4)" {
+	if !slices.Equal(found.Paths, []string{"a.md", "b.md", "c.md"}) || found.Warning != "searchQuery.functionWarning" {
 		t.Errorf("found %v with %q, want the kept tags and a warning", found.Paths, found.Warning)
 	}
 }
@@ -192,7 +191,7 @@ func TestHasTagExactlyWithoutATagIsInvalidArgument(t *testing.T) {
 
 	_, err := s.client.FindDocuments(t.Context(), callFunction("hasTagExactly", " # "), 10)
 
-	if err == nil || !strings.Contains(err.Error(), "invalid_argument") || !strings.Contains(err.Error(), "hasTagExactly needs a tag") {
+	if err == nil || err.Error() != "invalid_argument: searchQuery.takesArguments" || searchfunctiontest.GetErrorParams(err)["function"] != "hasTagExactly" {
 		t.Errorf("err = %v, want InvalidArgument", err)
 	}
 }

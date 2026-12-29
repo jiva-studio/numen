@@ -1,12 +1,19 @@
 package searchquery
 
 import (
-	"errors"
 	"slices"
 )
 
-// ErrInvalidFunctionArguments is a call of a plugin function whose arguments the plugin rejects.
-var ErrInvalidFunctionArguments = errors.New("the function rejects these arguments")
+// FunctionArgumentsError is a call of a plugin function whose arguments the plugin rejects. Message is a key of the
+// sentences of libs/shared/protocol/texts with the values of Params.
+type FunctionArgumentsError struct {
+	Message string
+	Params  map[string]string
+}
+
+func (e *FunctionArgumentsError) Error() string {
+	return "the function rejects these arguments: " + e.Message
+}
 
 // FunctionError is a call of a plugin function that failed.
 type FunctionError struct {

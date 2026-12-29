@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http/httptest"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -147,20 +146,20 @@ func TestMatchDocumentsAnswersOnlyForThePathsAsked(t *testing.T) {
 	}
 }
 
-func TestInvalidArgumentsFailTheQueryWithAMessage(t *testing.T) {
+func TestInvalidArgumentsFailTheQueryWithTheArgumentsTheFunctionTakes(t *testing.T) {
 	cases := []struct {
 		name string
 		call searchfunctiontest.Call
 		want string
 	}{
-		{"bad date", call("hasTaskDueBefore", map[string]any{"date": "2026-13-45"}), "YYYY-MM-DD"},
-		{"empty date", call("hasTaskDueBefore", map[string]any{"date": ""}), "YYYY-MM-DD"},
-		{"negative days", call("hasTaskDueWithin", map[string]any{"days": int64(-1)}), "number of days from 0"},
-		{"empty project", call("hasTaskProject", map[string]any{"name": " + "}), "needs a name"},
-		{"empty context", call("hasTaskContext", map[string]any{"name": ""}), "needs a name"},
-		{"two letters", call("hasTaskPriority", map[string]any{"letter": "AB"}), "A to Z"},
-		{"a digit", call("hasTaskPriority", map[string]any{"letter": "1"}), "A to Z"},
-		{"empty text", call("hasTaskText", map[string]any{"text": "  "}), "needs text"},
+		{"bad date", call("hasTaskDueBefore", map[string]any{"date": "2026-13-45"}), `"YYYY-MM-DD"`},
+		{"empty date", call("hasTaskDueBefore", map[string]any{"date": ""}), `"YYYY-MM-DD"`},
+		{"negative days", call("hasTaskDueWithin", map[string]any{"days": int64(-1)}), "0, 1, 2…"},
+		{"empty project", call("hasTaskProject", map[string]any{"name": " + "}), `"name"`},
+		{"empty context", call("hasTaskContext", map[string]any{"name": ""}), `"name"`},
+		{"two letters", call("hasTaskPriority", map[string]any{"letter": "AB"}), `"A"…"Z"`},
+		{"a digit", call("hasTaskPriority", map[string]any{"letter": "1"}), `"A"…"Z"`},
+		{"empty text", call("hasTaskText", map[string]any{"text": "  "}), `"text"`},
 	}
 	client := newClient(t)
 	for _, c := range cases {
@@ -169,8 +168,10 @@ func TestInvalidArgumentsFailTheQueryWithAMessage(t *testing.T) {
 			_, findErr := client.FindDocuments(t.Context(), c.call, 10)
 
 			for _, err := range []error{matchErr, findErr} {
-				if err == nil || !strings.Contains(err.Error(), "invalid_argument") || !strings.Contains(err.Error(), c.want) {
-					t.Errorf("err = %v, want invalid_argument naming %q", err, c.want)
+				params := searchfunctiontest.GetErrorParams(err)
+				if err == nil || err.Error() != "invalid_argument: searchQuery.takesArguments" ||
+					params["function"] != c.call.Function || params["arguments"] != c.want {
+					t.Errorf("err = %v with %v, want the arguments %s", err, params, c.want)
 				}
 			}
 		})
@@ -196,7 +197,7 @@ func TestAnAnswerBeforeTheFirstScanCarriesAWarning(t *testing.T) {
 
 	_, warning, err := client.MatchDocuments(t.Context(), call("hasOpenTask", nil), []string{"a.md"})
 
-	if err != nil || !strings.Contains(warning, "still being built") {
+	if err != nil || warning != "searchQuery.functionWarning" {
 		t.Errorf("warning = %q, %v, want the not-ready warning", warning, err)
 	}
 }

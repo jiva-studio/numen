@@ -76,7 +76,7 @@
   "searchQuery.wordsStopped": "the search by words stopped at {limit} best passages and found {count} of the {total} asked for",
   "searchQuery.tooManyPassages": "the conditions found more than {count} passages; the query was applied to the first {count}",
   "searchQuery.unreadableFrontmatter": "{count} notes have frontmatter that cannot be read; property() and hasProperty() treat them as having no keys",
-  "searchQuery.functionWarning": "{function}: {warning}",
+  "searchQuery.functionWarning": "{function}: the results may be incomplete or out of date",
   "searchQuery.empty": "the query is empty",
   "searchQuery.canceled": "the search was canceled"
 }

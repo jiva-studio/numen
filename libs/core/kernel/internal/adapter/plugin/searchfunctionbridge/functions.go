@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
+	"github.com/jiva-studio/numen/libs/shared/protocol/errorparams"
 )
 
 // Functions calls the plugins that answer query functions. Each call holds a use lease on its plugin for
@@ -99,7 +100,7 @@ func readError(ctx context.Context, call searchquery.FunctionCall, err error) er
 		if failure, isConnect := errors.AsType[*connect.Error](err); isConnect {
 			message = failure.Message()
 		}
-		return fmt.Errorf("%w: %s", searchquery.ErrInvalidFunctionArguments, message)
+		return &searchquery.FunctionArgumentsError{Message: message, Params: errorparams.GetParams(err)}
 	}
 	return fmt.Errorf("plugin %s: %w", call.PluginID, err)
 }
