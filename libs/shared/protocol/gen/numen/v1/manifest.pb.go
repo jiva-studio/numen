@@ -268,6 +268,7 @@ type ManifestVaultData struct {
 	// files is a mask over the names in the folder of the owner.
 	Files         string `protobuf:"bytes,2,opt,name=files,proto3" json:"files,omitempty"`
 	Title         string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	Description   string `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -319,6 +320,13 @@ func (x *ManifestVaultData) GetFiles() string {
 func (x *ManifestVaultData) GetTitle() string {
 	if x != nil {
 		return x.Title
+	}
+	return ""
+}
+
+func (x *ManifestVaultData) GetDescription() string {
+	if x != nil {
+		return x.Description
 	}
 	return ""
 }
@@ -3697,11 +3705,12 @@ const file_numen_v1_manifest_proto_rawDesc = "" +
 	"\n" +
 	"vault_data\x18! \x03(\v2\x1b.numen.v1.ManifestVaultDataR\tvaultDataB\f\n" +
 	"\n" +
-	"_is_public\"O\n" +
+	"_is_public\"q\n" +
 	"\x11ManifestVaultData\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05files\x18\x02 \x01(\tR\x05files\x12\x14\n" +
-	"\x05title\x18\x03 \x01(\tR\x05title\"C\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12 \n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\"C\n" +
 	"\x17ManifestActivationEvent\x12\x14\n" +
 	"\x05event\x18\x01 \x01(\tR\x05event\x12\x12\n" +
 	"\x04when\x18\x02 \x01(\tR\x04when\"M\n" +

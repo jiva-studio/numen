@@ -198,7 +198,7 @@ func newLegalDocuments(wire []*v1.ManifestLegalDocument) []manifest.LegalDocumen
 func newVaultData(wire []*v1.ManifestVaultData) manifest.VaultDataList {
 	var out manifest.VaultDataList
 	for _, one := range wire {
-		out = append(out, manifest.VaultData{ID: one.GetId(), Files: one.GetFiles(), Title: one.GetTitle()})
+		out = append(out, manifest.VaultData{ID: one.GetId(), Files: one.GetFiles(), Title: one.GetTitle(), Description: one.GetDescription()})
 	}
 	return out
 }

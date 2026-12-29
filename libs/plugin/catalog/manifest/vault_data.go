@@ -11,11 +11,12 @@ import (
 var ErrInvalidVaultData = errors.New("invalid vault data")
 
 // VaultData names files that are a part of a vault. Files is a mask over the names in the folder of the owner,
-// with wildcards in the last element only.
+// with wildcards in the last element only. Title and Description are keys of the locales of the owner.
 type VaultData struct {
-	ID    string
-	Files string
-	Title string
+	ID          string
+	Files       string
+	Title       string
+	Description string
 }
 
 // VaultDataList are the entries of vault data of one owner.
@@ -35,6 +36,9 @@ func (l VaultDataList) ListIssues() []error {
 		observed[one.ID] = true
 		if strings.TrimSpace(one.Title) == "" || one.Title != strings.TrimSpace(one.Title) {
 			issues = append(issues, newVaultDataIssue("%q: title %q is empty or has surrounding space", one.ID, one.Title))
+		}
+		if strings.TrimSpace(one.Description) == "" || one.Description != strings.TrimSpace(one.Description) {
+			issues = append(issues, newVaultDataIssue("%q: description %q is empty or has surrounding space", one.ID, one.Description))
 		}
 		if !isVaultDataMask(one.Files) {
 			issues = append(issues, newVaultDataIssue(

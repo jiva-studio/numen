@@ -38,7 +38,7 @@ func openDataVault(t *testing.T) *dataVault {
 		t.Fatal(err)
 	}
 	declared := `{"id": "` + journalPlugin + `", "name": "Journal", "version": "1.0.0", "targets": ["desktop.notes"],
-		"vaultData": [{"id": "days", "files": "days/*.db", "title": "data.days"}]}`
+		"vaultData": [{"id": "days", "files": "days/*.db", "title": "data.days", "description": "data.days.description"}]}`
 	if err := os.WriteFile(filepath.Join(plugins, "journal", "manifest.json"), []byte(declared), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func openDataVault(t *testing.T) *dataVault {
 		func() (domain.Vault, bool) { return out.vault, true },
 		container.PluginVaultHooks{
 			ListPlugins:  cfg.Execution.Runtime.Listing.ListPlugins,
-			CoreData:     manifest.VaultDataList{{ID: "history", Files: "history/*.db", Title: "data.history"}},
+			CoreData:     manifest.VaultDataList{{ID: "history", Files: "history/*.db", Title: "data.history", Description: "data.history.description"}},
 			WakePlugins:  func(id domain.VaultID) { out.woken = append(out.woken, id) },
 			WakeCoreData: func(_ domain.VaultID, entry string) { out.coreWoken = append(out.coreWoken, entry) },
 		})
@@ -223,7 +223,7 @@ func TestTheListingHasEveryEntryAndTheFilesItNames(t *testing.T) {
 	}
 	var got []string
 	for _, one := range listed {
-		got = append(got, one.Entry.Owner+" "+one.Entry.ID+" "+one.Entry.Title+" "+one.Entry.Mask)
+		got = append(got, one.Entry.Owner+" "+one.Entry.ID+" "+one.Entry.Title+" "+one.Entry.Description+" "+one.Entry.Mask)
 		for _, file := range one.Files {
 			if file.Size != 6 || file.ModTime.IsZero() {
 				t.Errorf("the file was %+v", file)
@@ -232,8 +232,8 @@ func TestTheListingHasEveryEntryAndTheFilesItNames(t *testing.T) {
 		}
 	}
 	want := []string{
-		" history data.history .numen/history/*.db",
-		journalPlugin + " days data.days .numen/org.example.journal/days/*.db",
+		" history data.history data.history.description .numen/history/*.db",
+		journalPlugin + " days data.days data.days.description .numen/org.example.journal/days/*.db",
 		journalFile,
 	}
 	if !slices.Equal(got, want) {

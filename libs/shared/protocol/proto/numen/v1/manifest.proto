@@ -57,6 +57,7 @@ message ManifestVaultData {
   // files is a mask over the names in the folder of the owner.
   string files = 2;
   string title = 3;
+  string description = 4;
 }
 
 // ManifestActivationEvent is an event that starts the plugin's backend, while its condition holds.

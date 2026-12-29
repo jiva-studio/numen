@@ -1426,10 +1426,12 @@ type VaultDataEntry struct {
 	Id string `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
 	// The title as the owner declares it.
 	Title string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	// The description as the owner declares it.
+	Description string `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
 	// The mask over paths of the vault, with wildcards in the last element only.
-	Mask string `protobuf:"bytes,4,opt,name=mask,proto3" json:"mask,omitempty"`
+	Mask string `protobuf:"bytes,5,opt,name=mask,proto3" json:"mask,omitempty"`
 	// The files the mask names, with their path, size and modification time.
-	Files         []*FileStat `protobuf:"bytes,5,rep,name=files,proto3" json:"files,omitempty"`
+	Files         []*FileStat `protobuf:"bytes,6,rep,name=files,proto3" json:"files,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1481,6 +1483,13 @@ func (x *VaultDataEntry) GetId() string {
 func (x *VaultDataEntry) GetTitle() string {
 	if x != nil {
 		return x.Title
+	}
+	return ""
+}
+
+func (x *VaultDataEntry) GetDescription() string {
+	if x != nil {
+		return x.Description
 	}
 	return ""
 }
@@ -1593,13 +1602,14 @@ const file_numen_v1_hostfile_proto_rawDesc = "" +
 	"\x14ListVaultDataRequest\"v\n" +
 	"\x15ListVaultDataResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x122\n" +
-	"\aentries\x18\x02 \x03(\v2\x18.numen.v1.VaultDataEntryR\aentries\"\x8a\x01\n" +
+	"\aentries\x18\x02 \x03(\v2\x18.numen.v1.VaultDataEntryR\aentries\"\xac\x01\n" +
 	"\x0eVaultDataEntry\x12\x14\n" +
 	"\x05owner\x18\x01 \x01(\tR\x05owner\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x14\n" +
-	"\x05title\x18\x03 \x01(\tR\x05title\x12\x12\n" +
-	"\x04mask\x18\x04 \x01(\tR\x04mask\x12(\n" +
-	"\x05files\x18\x05 \x03(\v2\x12.numen.v1.FileStatR\x05files2\xf6\x06\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12 \n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x12\n" +
+	"\x04mask\x18\x05 \x01(\tR\x04mask\x12(\n" +
+	"\x05files\x18\x06 \x03(\v2\x12.numen.v1.FileStatR\x05files2\xf6\x06\n" +
 	"\x0fHostFileService\x12A\n" +
 	"\bStatFile\x12\x19.numen.v1.StatFileRequest\x1a\x1a.numen.v1.StatFileResponse\x12A\n" +
 	"\bReadFile\x12\x19.numen.v1.ReadFileRequest\x1a\x1a.numen.v1.ReadFileResponse\x12D\n" +

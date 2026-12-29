@@ -12,10 +12,11 @@ import (
 // Entry is one declared set of files of a vault. Owner is the plugin that declares it, empty for the core. Mask is a
 // mask over names in the service folder of the vault, with wildcards in the last element only.
 type Entry struct {
-	Owner string
-	ID    string
-	Title string
-	Mask  string
+	Owner       string
+	ID          string
+	Title       string
+	Description string
+	Mask        string
 }
 
 // GetFolder returns the folder of the service folder the files of the entry are in.
@@ -46,12 +47,12 @@ func ListEntries(core manifest.VaultDataList, plugins []manifest.DiscoveredPlugi
 		if !isInFolder || strings.Contains(area, ".") {
 			continue
 		}
-		entries = append(entries, Entry{ID: one.ID, Title: one.Title, Mask: one.Files})
+		entries = append(entries, Entry{ID: one.ID, Title: one.Title, Description: one.Description, Mask: one.Files})
 	}
 	for _, plugin := range plugins {
 		id := plugin.Manifest.ID
 		for _, one := range plugin.Manifest.VaultData {
-			entries = append(entries, Entry{Owner: id, ID: one.ID, Title: one.Title, Mask: id + "/" + one.Files})
+			entries = append(entries, Entry{Owner: id, ID: one.ID, Title: one.Title, Description: one.Description, Mask: id + "/" + one.Files})
 		}
 	}
 	return entries

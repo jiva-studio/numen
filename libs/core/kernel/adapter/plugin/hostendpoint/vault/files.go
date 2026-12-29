@@ -285,7 +285,9 @@ func (e *filesCalls) ListVaultData(
 			}
 			out := &v1.ListVaultDataResponse{}
 			for _, one := range listed {
-				entry := &v1.VaultDataEntry{Owner: one.Entry.Owner, Id: one.Entry.ID, Title: one.Entry.Title, Mask: one.Entry.Mask}
+				entry := &v1.VaultDataEntry{
+					Owner: one.Entry.Owner, Id: one.Entry.ID, Title: one.Entry.Title, Description: one.Entry.Description, Mask: one.Entry.Mask,
+				}
 				for _, file := range one.Files {
 					entry.Files = append(entry.Files, writeFileStat(file))
 				}
