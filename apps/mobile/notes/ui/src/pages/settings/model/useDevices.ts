@@ -40,6 +40,20 @@ function getProblem(device: PhoneDevice): string {
   return device.removal === 'failed' ? t('settings.devices.removalFailed') : ''
 }
 
+function createDeviceRow(device: PhoneDevice): DeviceRow {
+  return {
+    name: device.name,
+    fingerprint: device.fingerprint,
+    linked: t('settings.devices.linked', {
+      date: formatDay(device.addedAt, getNow(), getDateLocale()),
+    }),
+    problem: getProblem(device),
+    isThis: device.isThis,
+    isRemovable: !device.isThis && !device.isRevoked && device.removal === 'none',
+    isRemoving: !device.isRevoked && device.removal !== 'none' && device.removal !== 'failed',
+  }
+}
+
 export function useDevices(
   identity: IdentityApi,
   {
@@ -58,19 +72,7 @@ export function useDevices(
   const problem = ref('')
   const reportFailed = createFailureReporter(onFailure)
   const isBusy = ref(false)
-  const rows = computed<readonly DeviceRow[]>(() =>
-    devices.value.map((device) => ({
-      name: device.name,
-      fingerprint: device.fingerprint,
-      linked: t('settings.devices.linked', {
-        date: formatDay(device.addedAt, getNow(), getDateLocale()),
-      }),
-      problem: getProblem(device),
-      isThis: device.isThis,
-      isRemovable: !device.isThis && !device.isRevoked && device.removal === 'none',
-      isRemoving: !device.isRevoked && device.removal !== 'none' && device.removal !== 'failed',
-    })),
-  )
+  const rows = computed(() => devices.value.map(createDeviceRow))
 
   const refreshRemoval = useRemovalRefresh(
     () => rows.value.some(({ isRemoving }) => isRemoving),
