@@ -44,6 +44,8 @@ type RecordReader interface {
 type RecordWriter interface {
 	SaveTurn(context.Context, conversation.Catalog, conversation.Turn) error
 	SaveName(ctx context.Context, catalog conversation.Catalog, chatID string, name conversation.Name) error
+	// SaveCatalog keeps the waits of the expired chats.
+	SaveCatalog(context.Context, conversation.Catalog) error
 	// DeleteChat removes the files of a chat that the catalog lists as deleted.
 	DeleteChat(context.Context, conversation.Catalog, string) error
 }

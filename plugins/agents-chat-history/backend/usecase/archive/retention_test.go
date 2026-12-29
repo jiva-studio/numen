@@ -57,6 +57,25 @@ func setPeriod(t *testing.T, a *archive.Archive, unit string, count int) {
 	}
 }
 
+// passMinutes checks the expiry at the start of each of three minutes, as a short run of the plugin does.
+func passMinutes(t *testing.T, a *archive.Archive, clock *clocktest.Fake) {
+	t.Helper()
+	for range 3 {
+		if err := archive.CheckExpiry(t.Context(), a); err != nil {
+			t.Fatal(err)
+		}
+		clock.Advance(time.Minute)
+	}
+}
+
+// passWait finds the expired chats and deletes them after their day.
+func passWait(t *testing.T, a *archive.Archive, clock *clocktest.Fake) {
+	t.Helper()
+	passMinutes(t, a, clock)
+	clock.Advance(24 * time.Hour)
+	passMinutes(t, a, clock)
+}
+
 func createExpiredChat(t *testing.T) (*archive.Archive, *testsupport.Folder, *clocktest.Fake) {
 	t.Helper()
 	a, store, clock := createArchive()
@@ -207,8 +226,11 @@ func TestEachVaultExpiresByItsOwnPeriod(t *testing.T) {
 		}
 	})
 
-	if err := archive.RefreshRetention(t.Context(), vaults, testsupport.NewVaultList("writing", "notes", "garden")); err != nil {
-		t.Fatal(err)
+	for _, pause := range []time.Duration{0, 24 * time.Hour, time.Minute, time.Minute} {
+		clock.Advance(pause)
+		if err := archive.RefreshRetention(t.Context(), vaults, testsupport.NewVaultList("writing", "notes", "garden")); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	for id, want := range map[string]int{"writing": 0, "notes": 1, "garden": 1} {
@@ -241,8 +263,11 @@ func TestRefreshPassesOverAMissingAndAFailingVault(t *testing.T) {
 	})
 	listed := testsupport.NewVaultList("absent", "failing", vaultID)
 	listed[0].IsMissing = true
-	if err := archive.RefreshRetention(t.Context(), vaults, listed); !errors.Is(err, failure) {
-		t.Fatalf("refresh: %v", err)
+	for _, pause := range []time.Duration{0, 24 * time.Hour, time.Minute, time.Minute} {
+		clock.Advance(pause)
+		if err := archive.RefreshRetention(t.Context(), vaults, listed); !errors.Is(err, failure) {
+			t.Fatalf("refresh: %v", err)
+		}
 	}
 	if _, err := a.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); err == nil {
 		t.Fatal("the expired chat stayed")
@@ -260,6 +285,7 @@ func TestActiveReplyIsProtectedUntilFinished(t *testing.T) {
 	if err := a.FinishTurn(t.Context(), archive.Output{ChatID: chatID, RunID: runID, Sequence: 1, Status: conversation.Stopped}); err != nil {
 		t.Fatal(err)
 	}
+	passWait(t, a, clock)
 	list, err := a.ListChats(t.Context(), archive.Query{})
 	if err != nil || len(list.Chats) != 0 {
 		t.Fatalf("after settlement: %+v, %v", list, err)
@@ -280,6 +306,7 @@ func TestReadAfterRestartExpiresOnlyOldMessages(t *testing.T) {
 	finishQuestion(t, a, otherID)
 	clock.Advance(time.Hour)
 	restarted := openWithDayPolicy(t, records.New(store), clock)
+	passWait(t, restarted, clock)
 	list, err := restarted.ListChats(t.Context(), archive.Query{})
 	if err != nil || len(list.Chats) != 1 || list.Chats[0].ChatID != otherID {
 		t.Fatalf("reopened history: %+v, %v", list, err)
@@ -294,6 +321,7 @@ func TestAbandonedQuestionsExpireAfterRestart(t *testing.T) {
 	begin(t, a, createQuestion())
 	clock.Advance(24 * time.Hour)
 	restarted := openWithDayPolicy(t, records.New(store), clock)
+	passWait(t, restarted, clock)
 	if _, err := restarted.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); !errors.Is(err, conversation.ErrMissing) {
 		t.Fatalf("abandoned question: %v", err)
 	}
@@ -304,7 +332,15 @@ func TestFailedExpiryCannotReturnOldMessagesAndRecoversAfterRestart(t *testing.T
 	begin(t, a, createQuestion())
 	finishQuestion(t, a, chatID)
 	clock.Advance(24 * time.Hour)
-	failed := openWithDayPolicy(t, records.New(&failingCatalog{Folder: store, left: 2}), clock)
+	// The writes are the start of the wait, its next day, the start of the deletion and its end.
+	failed := openWithDayPolicy(t, records.New(&failingCatalog{Folder: store, left: 4}), clock)
+	for _, pause := range []time.Duration{0, 24 * time.Hour, time.Minute} {
+		clock.Advance(pause)
+		if err := archive.CheckExpiry(t.Context(), failed); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clock.Advance(time.Minute)
 	if page, err := failed.GetMessages(t.Context(), archive.Selection{ChatID: chatID}); err == nil || len(page.Messages) != 0 {
 		t.Fatalf("interrupted expiry: %+v, %v", page, err)
 	}

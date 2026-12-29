@@ -74,7 +74,7 @@ type catalogFileData struct {
 }
 
 func createCatalog() conversation.Catalog {
-	return conversation.Catalog{Revision: 0, Chats: map[string]conversation.Chat{}, Deleted: map[string]bool{}}
+	return conversation.Catalog{Revision: 0, Chats: map[string]conversation.Chat{}, Deleted: map[string]bool{}, Waits: nil}
 }
 
 func isMissing(err error) bool {
@@ -170,6 +170,11 @@ func (s Store) SaveTurn(ctx context.Context, catalog conversation.Catalog, turn 
 
 func (s Store) SaveName(ctx context.Context, catalog conversation.Catalog, chatID string, name conversation.Name) error {
 	return s.save(ctx, catalog, getFinishedName(chatID, nameKey), storedName(name), catalog.Chats[chatID].SetName(name))
+}
+
+// SaveCatalog writes the list alone, for a change that no file of a chat has.
+func (s Store) SaveCatalog(ctx context.Context, catalog conversation.Catalog) error {
+	return writeCatalog(ctx, s.folder, encodeCatalog(catalog))
 }
 
 func (s Store) save(ctx context.Context, catalog conversation.Catalog, name string, value any, chat conversation.Chat) error {

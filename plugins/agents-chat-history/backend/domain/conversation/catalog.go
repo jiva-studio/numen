@@ -82,6 +82,7 @@ func (c Chat) HasTurnsOf(other Chat) bool {
 func (c *Catalog) RemoveChat(id string) {
 	c.Revision++
 	delete(c.Chats, id)
+	delete(c.Waits, id)
 	c.Deleted[id] = true
 }
 

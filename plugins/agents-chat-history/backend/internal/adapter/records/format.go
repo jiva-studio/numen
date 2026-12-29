@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
 )
 
 type storedSummary struct {
@@ -27,6 +28,12 @@ type storedCatalog struct {
 	Revision   uint64                `json:"revision"`
 	Chats      map[string]storedChat `json:"chats"`
 	Deleted    map[string]bool       `json:"deleted"`
+	Waits      map[string]storedWait `json:"waits,omitempty"`
+}
+
+type storedWait struct {
+	FoundAt time.Time `json:"foundAt"`
+	SeenAt  time.Time `json:"seenAt"`
 }
 
 type storedChat struct {
@@ -100,7 +107,11 @@ func encodeCatalog(catalog conversation.Catalog) storedCatalog {
 		}
 		chats[id] = storedChat{Summary: storedSummary(chat.Summary), Turns: refs}
 	}
-	return storedCatalog{IsClearing: false, Deleting: "", Revision: catalog.Revision, Chats: chats, Deleted: catalog.Deleted}
+	waits := make(map[string]storedWait, len(catalog.Waits))
+	for id, wait := range catalog.Waits {
+		waits[id] = storedWait(wait)
+	}
+	return storedCatalog{IsClearing: false, Deleting: "", Revision: catalog.Revision, Chats: chats, Deleted: catalog.Deleted, Waits: waits}
 }
 
 func (catalog storedCatalog) decode() conversation.Catalog {
@@ -112,5 +123,9 @@ func (catalog storedCatalog) decode() conversation.Catalog {
 		}
 		chats[id] = conversation.Chat{Summary: conversation.Summary(chat.Summary), Turns: refs}
 	}
-	return conversation.Catalog{Revision: catalog.Revision, Chats: chats, Deleted: catalog.Deleted}
+	waits := make(map[string]retention.Wait, len(catalog.Waits))
+	for id, wait := range catalog.Waits {
+		waits[id] = retention.Wait(wait)
+	}
+	return conversation.Catalog{Revision: catalog.Revision, Chats: chats, Deleted: catalog.Deleted, Waits: waits}
 }

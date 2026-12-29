@@ -29,13 +29,20 @@ type device struct {
 func createDevice(t *testing.T, clock *clocktest.Fake) *device {
 	t.Helper()
 	d := &device{folder: testsupport.NewFolder(), vaults: nil, synced: nil}
-	d.vaults = archive.NewVaults(func(string) ports.Records { return records.New(d.folder) }, clock)
-	t.Cleanup(func() {
-		if err := d.vaults.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	d.start(clock)
+	t.Cleanup(func() { d.stop(t) })
 	return d
+}
+
+func (d *device) start(clock *clocktest.Fake) {
+	d.vaults = archive.NewVaults(func(string) ports.Records { return records.New(d.folder) }, clock)
+}
+
+func (d *device) stop(t *testing.T) {
+	t.Helper()
+	if err := d.vaults.Close(); err != nil {
+		t.Error(err)
+	}
 }
 
 func createDevices(t *testing.T) (*device, *device, *clocktest.Fake) {
@@ -307,7 +314,117 @@ func TestAPeriodSetOnOneDeviceIsUsedOnTheOther(t *testing.T) {
 		t.Fatalf("chats before the deadline: %q", got)
 	}
 	clock.Advance(24 * time.Hour)
+	if got := listTitles(t, desktop); !slices.Equal(got, []string{"Wolves"}) {
+		t.Fatalf("chats in the day after the deadline: %q", got)
+	}
+	passWait(t, desktop.getArchive(t), clock)
 	if got := listTitles(t, desktop); len(got) != 0 {
+		t.Fatalf("chats: %q", got)
+	}
+}
+
+const week = 7 * 24 * time.Hour
+
+func TestATurnThatArrivesAfterAnAbsenceKeepsTheChat(t *testing.T) {
+	laptop, phone, clock := createDevices(t)
+	finish(t, laptop.getArchive(t), createQuestion(), "A pack")
+	setPeriod(t, laptop.getArchive(t), "months", 1)
+	syncDevices(t, laptop, phone)
+	laptop.stop(t)
+	clock.Advance(3 * week)
+	next := createContinuation()
+	next.Text = "How many?"
+	finish(t, phone.getArchive(t), next, "Seven")
+	clock.Advance(2 * week)
+
+	laptop.start(clock)
+	passMinutes(t, laptop.getArchive(t), clock)
+	syncDevices(t, laptop, phone)
+	passWait(t, laptop.getArchive(t), clock)
+	syncDevices(t, laptop, phone)
+
+	for _, d := range []*device{laptop, phone} {
+		if got := listTexts(t, d); !slices.Equal(got, []string{createQuestion().Text, "A pack", "How many?", "Seven"}) {
+			t.Errorf("messages: %q", got)
+		}
+	}
+}
+
+func TestAPeriodThatArrivesAfterAnAbsenceKeepsTheChats(t *testing.T) {
+	laptop, phone, clock := createDevices(t)
+	finish(t, laptop.getArchive(t), createQuestion(), "A pack")
+	setPeriod(t, laptop.getArchive(t), "months", 1)
+	syncDevices(t, laptop, phone)
+	laptop.stop(t)
+	setPeriod(t, phone.getArchive(t), "forever", 0)
+	clock.Advance(5 * week)
+
+	laptop.start(clock)
+	passMinutes(t, laptop.getArchive(t), clock)
+	copySetting(t, phone, laptop)
+	passWait(t, laptop.getArchive(t), clock)
+	syncDevices(t, laptop, phone)
+
+	for _, d := range []*device{laptop, phone} {
+		if got := listTitles(t, d); !slices.Equal(got, []string{"Wolves"}) {
+			t.Errorf("chats: %q", got)
+		}
+	}
+}
+
+func createDeviceWithExpiredChat(t *testing.T) (*device, *clocktest.Fake) {
+	t.Helper()
+	laptop, _, clock := createDevices(t)
+	finish(t, laptop.getArchive(t), createQuestion(), "A pack")
+	setPeriod(t, laptop.getArchive(t), "days", 1)
+	clock.Advance(24 * time.Hour)
+	passMinutes(t, laptop.getArchive(t), clock)
+	return laptop, clock
+}
+
+func TestAnAbsenceStartsTheDayOfWaitingAgain(t *testing.T) {
+	laptop, clock := createDeviceWithExpiredChat(t)
+	laptop.stop(t)
+	clock.Advance(5 * week)
+
+	laptop.start(clock)
+	passMinutes(t, laptop.getArchive(t), clock)
+
+	if got := listTitles(t, laptop); !slices.Equal(got, []string{"Wolves"}) {
+		t.Fatalf("chats after the absence: %q", got)
+	}
+	passWait(t, laptop.getArchive(t), clock)
+	if got := listTitles(t, laptop); len(got) != 0 {
+		t.Fatalf("chats: %q", got)
+	}
+}
+
+func TestANewTurnEndsTheWait(t *testing.T) {
+	laptop, clock := createDeviceWithExpiredChat(t)
+	clock.Advance(12 * time.Hour)
+	finish(t, laptop.getArchive(t), createContinuation(), "Seven")
+
+	for _, pause := range []time.Duration{12 * time.Hour, 13 * time.Hour} {
+		clock.Advance(pause)
+		passMinutes(t, laptop.getArchive(t), clock)
+		if got := listTitles(t, laptop); !slices.Equal(got, []string{"Wolves"}) {
+			t.Fatalf("chats: %q", got)
+		}
+	}
+}
+
+func TestAChatExpiresInShortDailyRuns(t *testing.T) {
+	laptop, clock := createDeviceWithExpiredChat(t)
+	laptop.stop(t)
+	clock.Advance(26 * time.Hour)
+
+	laptop.start(clock)
+	if got := listTitles(t, laptop); !slices.Equal(got, []string{"Wolves"}) {
+		t.Fatalf("chats at the start of the run: %q", got)
+	}
+	passMinutes(t, laptop.getArchive(t), clock)
+
+	if got := listTitles(t, laptop); len(got) != 0 {
 		t.Fatalf("chats: %q", got)
 	}
 }

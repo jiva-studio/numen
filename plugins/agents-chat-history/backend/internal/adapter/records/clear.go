@@ -31,6 +31,7 @@ func (s Store) PrepareClear(ctx context.Context) error {
 		pending.Deleted[id] = true
 	}
 	clear(pending.Chats)
+	clear(pending.Waits)
 	pending.Deleting = ""
 	pending.Revision++
 	pending.IsClearing = true

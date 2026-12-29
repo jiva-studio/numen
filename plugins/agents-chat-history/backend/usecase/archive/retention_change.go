@@ -30,7 +30,7 @@ func GetRetentionPreview(ctx context.Context, a *Archive, policy retention.Polic
 	return len(plan.Expired), nil
 }
 
-// ConfirmRetention saves the policy of the preview and deletes the expired chats. It returns ErrConflict where the
+// ConfirmRetention saves the policy of the preview and deletes its chats at once. It returns ErrConflict where the
 // setting or the chats changed after the preview.
 func ConfirmRetention(ctx context.Context, a *Archive, token string) error {
 	a.mu.Lock()
@@ -51,6 +51,9 @@ func ConfirmRetention(ctx context.Context, a *Archive, token string) error {
 		return err
 	}
 	a.notify()
-	_, err = a.readCatalog(ctx)
-	return err
+	catalog, err := a.records.ReadCatalog(ctx)
+	if err != nil {
+		return err
+	}
+	return deleteExpired(ctx, a, &catalog, plan.Expired)
 }

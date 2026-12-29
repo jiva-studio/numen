@@ -16,6 +16,14 @@ A chat that is deleted or expires on one device is deleted on the others. A turn
 
 `chat-retention.json` is the **Keep chats** setting of the vault, common to its devices, and the last change wins. Without the file, and with a damaged one, chats are kept forever. Each check of the expiry reads the file again. **Delete data** keeps it.
 
+An expired chat is not deleted at once: newer turns or a longer period from another device may not have arrived yet. The service notes in `catalog.json` when it first found the chat expired, and deletes it when all of these hold:
+
+- the chat is still expired by the turns and the setting of that moment. The note is removed when it is not;
+- the note is at least 24 hours old. It starts again when the device made no check for more than 48 hours;
+- the service has checked the chats for at least two minutes without a pause. A sleep of the device or a stop of the service starts this time again.
+
+The chat stays in the list meanwhile. A period that a person confirms in **Keep chats** deletes the counted chats at once.
+
 The service serializes changes for each vault within the plugin process. Multiple independent writers to one vault require host-level exclusion.
 
 ## Service

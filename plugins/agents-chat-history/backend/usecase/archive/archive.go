@@ -21,6 +21,7 @@ type Archive struct {
 	done          chan struct{}
 	active        map[string]activeRun
 	appliedPolicy retention.Policy
+	expiryRun     retention.Run
 	proposal      *retentionProposal
 	isOpen        bool
 }
@@ -32,7 +33,7 @@ type activeRun struct {
 
 func New(vaultID string, records ports.Records, clock ports.Clock) *Archive {
 	return &Archive{mu: sync.Mutex{}, vaultID: vaultID, records: records, clock: clock, changed: make(chan struct{}), done: nil,
-		active: map[string]activeRun{}, appliedPolicy: retention.Policy{}, proposal: nil, isOpen: false}
+		active: map[string]activeRun{}, appliedPolicy: retention.Policy{}, expiryRun: retention.Run{}, proposal: nil, isOpen: false}
 }
 
 func (a *Archive) notify() {

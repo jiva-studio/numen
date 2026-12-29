@@ -9,7 +9,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
-// RefreshRetention deletes the expired chats of every vault on the device, each by its own policy. A vault that fails
+// RefreshRetention checks the expiry of the chats of every vault on the device, each by its own policy. A vault that fails
 // does not stop the others.
 func RefreshRetention(ctx context.Context, v *Vaults, registry ports.VaultList) error {
 	entries, err := registry.GetVaultList(ctx)
@@ -35,6 +35,11 @@ func refreshVault(ctx context.Context, v *Vaults, id string) error {
 
 func runExpiry(ctx context.Context, a *Archive) {
 	for ctx.Err() == nil {
+		select {
+		case <-a.done:
+			return
+		default:
+		}
 		a.mu.Lock()
 		changed := a.changed
 		a.mu.Unlock()

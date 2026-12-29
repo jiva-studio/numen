@@ -3,6 +3,7 @@ package archive
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -58,17 +59,38 @@ func (a *Archive) readCatalog(ctx context.Context) (conversation.Catalog, error)
 	if err != nil {
 		return conversation.Catalog{}, err
 	}
-	if a.appliedPolicy == (retention.Policy{}) {
-		return catalog, nil
-	}
 	expired, err := getExpiredChatIDs(ctx, a, catalog, a.appliedPolicy)
 	if err != nil {
 		return conversation.Catalog{}, err
 	}
-	if err := deleteExpired(ctx, a, &catalog, expired); err != nil {
+	due, err := checkWaits(ctx, a, &catalog, expired)
+	if err != nil {
+		return conversation.Catalog{}, err
+	}
+	if err := deleteExpired(ctx, a, &catalog, due); err != nil {
 		return conversation.Catalog{}, err
 	}
 	return catalog, nil
+}
+
+// checkWaits returns the expired chats whose wait is over, and keeps the waits of the expired chats only.
+func checkWaits(ctx context.Context, a *Archive, catalog *conversation.Catalog, expired []string) ([]string, error) {
+	// The monotonic clock stops while the device sleeps, and Round removes it.
+	now := a.clock.Now().UTC().Round(0)
+	a.expiryRun = a.expiryRun.AddCheck(now)
+	waits := make(map[string]retention.Wait, len(expired))
+	var due []string
+	for _, id := range expired {
+		waits[id] = catalog.Waits[id].AddCheck(now)
+		if waits[id].IsOver(now) && a.expiryRun.IsSettled() {
+			due = append(due, id)
+		}
+	}
+	if maps.Equal(waits, catalog.Waits) {
+		return due, nil
+	}
+	catalog.Waits = waits
+	return due, a.records.SaveCatalog(ctx, *catalog)
 }
 
 func getExpiredChatIDs(ctx context.Context, a *Archive, catalog conversation.Catalog, policy retention.Policy) ([]string, error) {

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
 )
 
 var (
@@ -43,11 +45,12 @@ type Chat struct {
 }
 
 // Catalog is the current revision of one vault. Deleted has the chats that were removed, also one that returned with
-// the files of another device: it lost turns that were published.
+// the files of another device: it lost turns that were published. Waits has the expired chats that are not deleted yet.
 type Catalog struct {
 	Revision uint64
 	Chats    map[string]Chat
 	Deleted  map[string]bool
+	Waits    map[string]retention.Wait
 }
 
 // Turn is the durable record of a question and the answer reserved for it.
