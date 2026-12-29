@@ -29,7 +29,6 @@ type SettingsOwners = Readonly<Record<string, Readonly<Record<string, unknown>> 
 
 type WriteSettings = (pluginId: string, values: Readonly<Record<string, unknown>>) => Promise<void>
 
-/** Writes the connection to Numen Compute as the source, beside `values`; the failure is the text the person reads. */
 async function writeConnection(
   connectionCalls: ReturnType<typeof createConnectionCallClient>,
   write: WriteSettings,

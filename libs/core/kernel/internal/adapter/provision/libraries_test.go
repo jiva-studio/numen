@@ -7,7 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
-func TestARuntimeTheApplicationShipsIsReadyUnderItsName(t *testing.T) {
+func TestResolveShippedRuntime(t *testing.T) {
 	t.Parallel()
 	provisioner := NewFileProvisioner(Config{
 		Libraries: map[string]string{"sample-runtime": "libsample.so"}, Dir: t.TempDir(), Offline: true,

@@ -84,7 +84,7 @@ func (p *FileProvisioner) Provision(
 	if onProgress == nil {
 		onProgress = func(plugin.DependencyStatus) {}
 	}
-	if shipped, ok := p.findShipped(req); ok {
+	if shipped, ok := p.getShippedLibrary(req); ok {
 		return shipped, nil
 	}
 	if found := findInSearch(req.Search, p.cfg.GetEnv); found != "" {
@@ -264,7 +264,7 @@ func newResolvedDependency(req manifest.DependencyRequirement, root, primary str
 	}
 }
 
-func (p *FileProvisioner) findShipped(req manifest.DependencyRequirement) (plugin.ResolvedDependency, bool) {
+func (p *FileProvisioner) getShippedLibrary(req manifest.DependencyRequirement) (plugin.ResolvedDependency, bool) {
 	name, ok := p.cfg.Libraries[req.ID]
 	if !ok || req.Kind != manifest.DependencyKindRuntime {
 		return plugin.ResolvedDependency{}, false
@@ -285,7 +285,7 @@ func GetEnvName(req manifest.DependencyRequirement) string {
 // machine and the folder only: it takes no lock, fetches nothing and leaves the errors of a missing
 // source, an offline machine and a failed download to Provision.
 func (p *FileProvisioner) Resolve(req manifest.DependencyRequirement) (plugin.ResolvedDependency, plugin.DependencyState, error) {
-	if shipped, ok := p.findShipped(req); ok {
+	if shipped, ok := p.getShippedLibrary(req); ok {
 		return shipped, plugin.DependencyStateReady, nil
 	}
 	if found := findInSearch(req.Search, p.cfg.GetEnv); found != "" {
