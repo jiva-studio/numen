@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/datafiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 )
@@ -17,6 +18,8 @@ type Files struct {
 	ReadFile    *file.ReadFile
 	RangeReader file.Read
 	Bytes       *file.ReadBytes
+	Data        *datafiles.Read
+	List        *datafiles.List
 
 	session sessionAccess
 }
@@ -52,6 +55,7 @@ type Writer struct {
 	Place        filePlacer
 	StoreReaders func(v domain.Vault, pluginID string) (vault.StoreReader, error)
 	StoreWriters func(v domain.Vault, pluginID string) (vault.StoreWriter, error)
+	Data         *datafiles.Write
 
 	session sessionAccess
 }
@@ -61,6 +65,9 @@ func (f Files) StatFile(ctx context.Context, path string) (domain.FileStat, erro
 	if err != nil {
 		return domain.FileStat{}, err
 	}
+	if f.isData(ctx, path) {
+		return f.Data.Execute(ctx, v, path)
+	}
 	return f.Stat.Execute(ctx, v, path)
 }
 
@@ -68,6 +75,9 @@ func (f Files) Read(ctx context.Context, path string) ([]byte, domain.FileStat, 
 	v, err := f.session.open()
 	if err != nil {
 		return nil, domain.FileStat{}, err
+	}
+	if f.isData(ctx, path) {
+		return f.Data.ExecuteContent(ctx, v, path)
 	}
 	res, err := f.ReadFile.Execute(ctx, v, path)
 	if err != nil {
@@ -83,6 +93,9 @@ func (f Files) ReadRange(ctx context.Context, path string, start, length int) (p
 	if err != nil {
 		return plugin.FileRange{}, err
 	}
+	if f.isData(ctx, path) {
+		return f.Data.ExecuteFileRange(ctx, v, path, start, length)
+	}
 	return f.RangeReader.ExecuteFileRange(ctx, v, path, start, length)
 }
 
@@ -94,6 +107,9 @@ func (w Writer) WriteFile(
 	if err != nil {
 		return domain.FileStat{}, err
 	}
+	if w.isData(ctx, path) {
+		return w.Data.Execute(ctx, v, path, content, baseline)
+	}
 	written, err := w.Write.Execute(ctx, v, path, content, baseline)
 	w.session.ReportWrites(v.ID, err)
 	return written.FileStat, err
@@ -103,6 +119,9 @@ func (w Writer) CreateFile(ctx context.Context, path string, content []byte) err
 	v, err := w.session.open()
 	if err != nil {
 		return err
+	}
+	if w.isData(ctx, path) {
+		return w.Data.ExecuteCreate(ctx, v, path, content)
 	}
 	err = w.Create.Execute(ctx, v, path, content)
 	w.session.ReportWrites(v.ID, err)
@@ -139,6 +158,9 @@ func (f Files) ReadFileRange(ctx context.Context, path string, start, length int
 	v, err := f.session.open()
 	if err != nil {
 		return nil, domain.FileStat{}, err
+	}
+	if f.isData(ctx, path) {
+		return f.Data.ExecuteBytes(ctx, v, path, start, length)
 	}
 	return f.Bytes.Execute(ctx, v, path, start, length)
 }

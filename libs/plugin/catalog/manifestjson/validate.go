@@ -30,6 +30,7 @@ func listIssues(m manifest.Manifest) []error {
 	issues = append(issues, m.Settings.ListIssues()...)
 	issues = append(issues, listOptionDependencyIssues(m)...)
 	issues = append(issues, m.Legal.ListIssues()...)
+	issues = append(issues, m.VaultData.ListIssues()...)
 	return append(issues, listServiceNameIssues(m)...)
 }
 

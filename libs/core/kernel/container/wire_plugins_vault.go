@@ -5,10 +5,14 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	pluginvault "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
+	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultdata"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/datafiles"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
@@ -37,6 +41,14 @@ type pluginVaultHooks struct {
 	WatchMoves   func(ctx context.Context) (<-chan struct{}, error)
 	Notes        *hostvault.NoteChanges
 	Moves        note.TellMove
+	// ListPlugins returns the installed plugins, whose declared files the vault has.
+	ListPlugins func() []manifest.DiscoveredPlugin
+	// CoreData are the files of the service folder the core declares as data of a vault.
+	CoreData manifest.VaultDataList
+	// WakePlugins wakes the plugins after a declared file of a vault was written or removed.
+	WakePlugins func(domain.VaultID)
+	// WakeCoreData tells the core that a declared file of its own entry was written or removed.
+	WakeCoreData func(vaultID domain.VaultID, entryID string)
 }
 
 func installPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
@@ -99,6 +111,7 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 	}
 	stat := file.NewHashFile(vaultDeps.Readers, vaultDeps.Writers)
 	scan := file.NewScanFiles(index)
+	paths, data := newDataPaths(install, hooks), derivedfile.DataFiles{Options: stores.Options}
 	return hostvault.NewAccess(
 		hostvault.Session{
 			GetCurrent: current,
@@ -113,6 +126,8 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 			Bytes:       file.NewReadBytes(vaultDeps.Readers, stat),
 			ReadFile:    file.NewReadFile(vaultDeps.Readers, vaultDeps.Writers),
 			RangeReader: file.Read{Readers: vaultDeps.Readers},
+			Data:        datafiles.NewRead(paths, data),
+			List:        datafiles.NewList(paths, data),
 		},
 		hostvault.Writer{
 			Write:        file.NewWriteFile(vaultDeps.Writers, index),
@@ -123,6 +138,7 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 			Move:         note.NewMoveChecked(note.NewMoveFile(useCases.Place.Move, db.Chunks().Sources(), nil).WithAbsent(vaultDeps.AbsentFiles), vaultDeps.Readers),
 			Remove:       note.NewRemoveChecked(note.NewRemoveFile(&useCases.Place.Remove), vaultDeps.Readers),
 			Place:        file.NewPlaceStaged(stat, scan, vaultDeps.Writers),
+			Data:         datafiles.NewWrite(paths, data, data, newDataReport(hooks)),
 			StoreReaders: storeReaders, StoreWriters: storeWriters,
 			Absent: hostvault.NewAbsent(file.NewAbsent(vaultDeps.Readers, vaultDeps.AbsentFiles, vaultDeps.Writers, index, hooks.ReportListed, storeReaders)),
 		},
@@ -134,6 +150,28 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 			Cache:        cache,
 		},
 	), nil
+}
+
+func newDataPaths(install pluginInstall, hooks pluginVaultHooks) datafiles.Paths {
+	folder := vaultconfig.Options{ServiceDir: install.ServiceDir}.GetServiceDir()
+	return datafiles.Paths{Folder: folder, ListEntries: func() []vaultdata.Entry {
+		var plugins []manifest.DiscoveredPlugin
+		if hooks.ListPlugins != nil {
+			plugins = hooks.ListPlugins()
+		}
+		return vaultdata.ListEntries(hooks.CoreData, plugins)
+	}}
+}
+
+func newDataReport(hooks pluginVaultHooks) datafiles.Report {
+	return func(v domain.VaultID, entry vaultdata.Entry) {
+		if hooks.WakePlugins != nil {
+			hooks.WakePlugins(v)
+		}
+		if entry.Owner == "" && hooks.WakeCoreData != nil {
+			hooks.WakeCoreData(v, entry.ID)
+		}
+	}
 }
 
 func newArranger(
@@ -152,6 +190,9 @@ func newArranger(
 }
 
 func completeHooks(v vaultwiring.Parts, db *vaultwiring.Index, hooks pluginVaultHooks) pluginVaultHooks {
+	if hooks.CoreData == nil {
+		hooks.CoreData = settingsadapter.NewAppDeclaration().GetVaultData()
+	}
 	if hooks.IndexState == nil {
 		hooks.IndexState = query.NewGetIndexState(db.Notes().Queries()).Execute
 	}
@@ -196,4 +237,9 @@ func getInstalledPluginDir(listing installedPlugins, id string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// getDataWake wakes the plugins that take any changed file: a declared file has no type of the vault.
+func getDataWake(exec *PluginExecution) func(domain.VaultID) {
+	return func(v domain.VaultID) { exec.Runtime.EmitFilesChanged(string(v), nil) }
 }

@@ -27,6 +27,9 @@ func (w Writer) RemoveFile(ctx context.Context, path string, baseline *domain.Fi
 	if err != nil {
 		return 0, err
 	}
+	if w.isData(ctx, path) {
+		return w.Data.ExecuteRemove(ctx, v, path, baseline)
+	}
 	count, err := w.Remove.Execute(ctx, v, path, baseline)
 	w.session.ReportWrites(v.ID, err)
 	return count, err
@@ -42,7 +45,9 @@ func (w Writer) PlaceFile(
 	}
 	in := file.PlaceInput{Path: path, ExpectedHash: expectedHash, Baseline: baseline}
 	stat, err := w.place(ctx, v, pluginID, name, in)
-	w.session.ReportWrites(v.ID, err)
+	if !w.isData(ctx, path) {
+		w.session.ReportWrites(v.ID, err)
+	}
 	if err != nil {
 		return domain.FileStat{}, err
 	}
@@ -68,6 +73,9 @@ func (w Writer) place(
 		return domain.FileStat{}, err
 	}
 	defer func() { err = errors.Join(err, staged.Close()) }()
+	if w.isData(ctx, in.Path) {
+		return w.Data.ExecutePlace(ctx, v, in.Path, staged, in.ExpectedHash, in.Baseline)
+	}
 	in.Staged = staged
 	return w.Place.Execute(ctx, v, in)
 }

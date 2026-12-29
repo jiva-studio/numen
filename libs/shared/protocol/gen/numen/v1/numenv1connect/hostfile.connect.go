@@ -63,6 +63,9 @@ const (
 	// HostFileServicePlaceFileProcedure is the fully-qualified name of the HostFileService's PlaceFile
 	// RPC.
 	HostFileServicePlaceFileProcedure = "/numen.v1.HostFileService/PlaceFile"
+	// HostFileServiceListVaultDataProcedure is the fully-qualified name of the HostFileService's
+	// ListVaultData RPC.
+	HostFileServiceListVaultDataProcedure = "/numen.v1.HostFileService/ListVaultData"
 )
 
 // HostFileServiceClient is a client for the numen.v1.HostFileService service.
@@ -96,6 +99,10 @@ type HostFileServiceClient interface {
 	// PlaceFile moves a file of the plugin's own store folder to a path of the
 	// vault in one atomic rename. It needs vault:write.
 	PlaceFile(context.Context, *connect.Request[v1.PlaceFileRequest]) (*connect.Response[v1.PlaceFileResponse], error)
+	// ListVaultData returns every set of files of the service folder that the core and the installed plugins
+	// declare as data of the vault, also one without files. The file calls of a vault provider read and write
+	// those files. It needs vault:read and the capability vault.provider.
+	ListVaultData(context.Context, *connect.Request[v1.ListVaultDataRequest]) (*connect.Response[v1.ListVaultDataResponse], error)
 }
 
 // NewHostFileServiceClient constructs a client for the numen.v1.HostFileService service. By
@@ -169,6 +176,12 @@ func NewHostFileServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(hostFileServiceMethods.ByName("PlaceFile")),
 			connect.WithClientOptions(opts...),
 		),
+		listVaultData: connect.NewClient[v1.ListVaultDataRequest, v1.ListVaultDataResponse](
+			httpClient,
+			baseURL+HostFileServiceListVaultDataProcedure,
+			connect.WithSchema(hostFileServiceMethods.ByName("ListVaultData")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -184,6 +197,7 @@ type hostFileServiceClient struct {
 	removeFile      *connect.Client[v1.HostFileServiceRemoveFileRequest, v1.HostFileServiceRemoveFileResponse]
 	readFileRange   *connect.Client[v1.ReadFileRangeRequest, v1.ReadFileRangeResponse]
 	placeFile       *connect.Client[v1.PlaceFileRequest, v1.PlaceFileResponse]
+	listVaultData   *connect.Client[v1.ListVaultDataRequest, v1.ListVaultDataResponse]
 }
 
 // StatFile calls numen.v1.HostFileService.StatFile.
@@ -236,6 +250,11 @@ func (c *hostFileServiceClient) PlaceFile(ctx context.Context, req *connect.Requ
 	return c.placeFile.CallUnary(ctx, req)
 }
 
+// ListVaultData calls numen.v1.HostFileService.ListVaultData.
+func (c *hostFileServiceClient) ListVaultData(ctx context.Context, req *connect.Request[v1.ListVaultDataRequest]) (*connect.Response[v1.ListVaultDataResponse], error) {
+	return c.listVaultData.CallUnary(ctx, req)
+}
+
 // HostFileServiceHandler is an implementation of the numen.v1.HostFileService service.
 type HostFileServiceHandler interface {
 	// StatFile returns the current FileStat of a file, or NOT_FOUND.
@@ -267,6 +286,10 @@ type HostFileServiceHandler interface {
 	// PlaceFile moves a file of the plugin's own store folder to a path of the
 	// vault in one atomic rename. It needs vault:write.
 	PlaceFile(context.Context, *connect.Request[v1.PlaceFileRequest]) (*connect.Response[v1.PlaceFileResponse], error)
+	// ListVaultData returns every set of files of the service folder that the core and the installed plugins
+	// declare as data of the vault, also one without files. The file calls of a vault provider read and write
+	// those files. It needs vault:read and the capability vault.provider.
+	ListVaultData(context.Context, *connect.Request[v1.ListVaultDataRequest]) (*connect.Response[v1.ListVaultDataResponse], error)
 }
 
 // NewHostFileServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -336,6 +359,12 @@ func NewHostFileServiceHandler(svc HostFileServiceHandler, opts ...connect.Handl
 		connect.WithSchema(hostFileServiceMethods.ByName("PlaceFile")),
 		connect.WithHandlerOptions(opts...),
 	)
+	hostFileServiceListVaultDataHandler := connect.NewUnaryHandler(
+		HostFileServiceListVaultDataProcedure,
+		svc.ListVaultData,
+		connect.WithSchema(hostFileServiceMethods.ByName("ListVaultData")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.v1.HostFileService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case HostFileServiceStatFileProcedure:
@@ -358,6 +387,8 @@ func NewHostFileServiceHandler(svc HostFileServiceHandler, opts ...connect.Handl
 			hostFileServiceReadFileRangeHandler.ServeHTTP(w, r)
 		case HostFileServicePlaceFileProcedure:
 			hostFileServicePlaceFileHandler.ServeHTTP(w, r)
+		case HostFileServiceListVaultDataProcedure:
+			hostFileServiceListVaultDataHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -405,4 +436,8 @@ func (UnimplementedHostFileServiceHandler) ReadFileRange(context.Context, *conne
 
 func (UnimplementedHostFileServiceHandler) PlaceFile(context.Context, *connect.Request[v1.PlaceFileRequest]) (*connect.Response[v1.PlaceFileResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostFileService.PlaceFile is not implemented"))
+}
+
+func (UnimplementedHostFileServiceHandler) ListVaultData(context.Context, *connect.Request[v1.ListVaultDataRequest]) (*connect.Response[v1.ListVaultDataResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostFileService.ListVaultData is not implemented"))
 }

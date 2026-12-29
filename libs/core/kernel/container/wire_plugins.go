@@ -35,13 +35,15 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-func installCurrentVault(install pluginInstall, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, v domain.Vault) error {
+func installCurrentVault(
+	install pluginInstall, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, v domain.Vault, hooks pluginVaultHooks,
+) error {
 	registry, err := vaultwiring.OpenRegistry(vaultDeps.RegistryPath)
 	if err != nil {
 		return err
 	}
 	current := func() (domain.Vault, bool) { return v, true }
-	return installPluginVault(install, vaultDeps, registry, db, current, pluginVaultHooks{})
+	return installPluginVault(install, vaultDeps, registry, db, current, hooks)
 }
 
 type installedPlugins interface {
