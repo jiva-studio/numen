@@ -2,12 +2,12 @@
 
 Chat History keeps a conversation in the plugin store of the vault where the question was asked. The history service saves the question before dispatch and writes the full answer when the run ends. Only the first successful start grants permission to send the question.
 
-| File | Contents | Written |
-| --- | --- | --- |
-| `chat-<chatId>-<runId>.json` | a question and its answer | once, when the answer ends |
-| `chat-<chatId>-name.json` | the name a person gave the chat | on each rename |
-| `pending-<chatId>-<runId>.json` | a question without its answer | when it is asked, and removed when the answer ends |
-| `catalog.json` | the list of the chats: titles, dates, message identities and deletion records | on each change |
+| File                            | Contents                                                                      | Written                                            |
+| ------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------- |
+| `chat-<chatId>-<runId>.json`    | a question and its answer                                                     | once, when the answer ends                         |
+| `chat-<chatId>-name.json`       | the name a person gave the chat                                               | on each rename                                     |
+| `pending-<chatId>-<runId>.json` | a question without its answer                                                 | when it is asked, and removed when the answer ends |
+| `catalog.json`                  | the list of the chats: titles, dates, message identities and deletion records | on each change                                     |
 
 The manifest declares the `chat-*.json` files as data of the vault, so they are on every device with the vault. Two devices never write the same turn, and the turns of a chat are ordered by the time of the question. The other files belong to one device. The service compares the catalogue with the files when it opens a vault, after a failed write and when the host reports changed files, and builds a missing or damaged catalogue again. A deletion that was interrupted is finished on the next read.
 
