@@ -8,6 +8,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	connectiondomain "github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	modelcalldomain "github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
@@ -34,16 +35,56 @@ func TestAnEmptyOrPartialListIsReturnedAndNotStored(t *testing.T) {
 	}
 }
 
-func TestAListIsReadAgainOnceItsPluginIsConfiguredOtherwise(t *testing.T) {
-	s := newOptionsSetup(t)
-	s.mustListModels(t)
+func TestAnOutdatedListIsReturnedAtOnceAndReadAgain(t *testing.T) {
+	for name, change := range map[string]func(*optionsSetup){
+		"another version of the plugin": func(s *optionsSetup) {
+			s.world.SetPluginVersion(modelcalltest.ProviderPluginID, "2.0.0")
+		},
+		"another configuration of the plugin": func(s *optionsSetup) {
+			s.configs.set(modelcalltest.ProviderPluginID, "executable at another path")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s := newOptionsSetup(t)
+				s.mustListModels(t)
+				change(s)
+				s.world.Provider.SetListedOptions(address, modelcalldomain.ListedOptions{Options: []modelcalldomain.Option{{Value: "model-new"}}})
+				s.world.Provider.Block(address)
 
-	s.configs.set(modelcalltest.ProviderPluginID, "executable at another path")
-	s.mustListModels(t)
+				outdated, err := s.listModels(t.Context(), modelcalltest.EmbedOperation)
+				if err != nil || len(outdated) != 2 || outdated[0].Value != "model-1" {
+					t.Fatalf("options = %v, %v, want the outdated two while the provider lists", outdated, err)
+				}
+				s.mustListModels(t)
+				synctest.Wait()
+				s.world.Provider.ReleaseCalls(address)
+				synctest.Wait()
 
-	if calls := s.countCalls(); calls != 2 {
-		t.Errorf("the provider was asked %d times, want twice", calls)
+				listed, err := s.listModels(t.Context(), modelcalltest.EmbedOperation)
+				if err != nil || len(listed) != 1 || listed[0].Value != "model-new" || s.countCalls() != 2 {
+					t.Errorf("options = %v, %v, calls = %d, want the new list after one more read", listed, err, s.countCalls())
+				}
+			})
+		})
 	}
+}
+
+func TestAnOutdatedListStaysWhenTheProviderFails(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newOptionsSetup(t)
+		s.mustListModels(t)
+		s.configs.set(modelcalltest.ProviderPluginID, "another build")
+		s.world.Provider.Fail(address, &connectiondomain.TryNextError{Reason: connectiondomain.FailureReasonUnavailable})
+
+		for range 2 {
+			options, err := s.listModels(t.Context(), modelcalltest.EmbedOperation)
+			synctest.Wait()
+			if err != nil || len(options) != 2 {
+				t.Errorf("options = %v, %v, want the outdated two", options, err)
+			}
+		}
+	})
 }
 
 func TestAListOfAProviderWithAGrantIsReadAgainOnceTheConnectionsItReachesChange(t *testing.T) {

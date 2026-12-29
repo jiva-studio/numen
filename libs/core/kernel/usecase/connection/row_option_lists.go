@@ -25,9 +25,9 @@ type RunningProviders interface {
 }
 
 // Lists keeps the option lists through files, for every Options of the host. A listing counts only for
-// the connection as it was read then: a change of its revision, its fields, the version or configuration of
-// its plugin, or the connections its plugin reaches through its grants makes it count as none, and a new
-// listing of the connection drops it. A listing read for an earlier revision of the connection than one
+// the connection as it was read then: a change of its revision, its fields or the connections its plugin
+// reaches through its grants makes it count as none, a change of the version or configuration of its plugin
+// makes it outdated, and a new listing of the connection drops it. A listing read for an earlier revision of the connection than one
 // kept is not kept.
 type Lists struct {
 	files      ListFiles
@@ -88,6 +88,20 @@ func (l *Lists) get(pluginID string, asked connection.OptionList) ([]modelcall.O
 	return nil, false
 }
 
+func (l *Lists) getOutdated(pluginID string, asked connection.OptionList) ([]modelcall.Option, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	kept, _ := l.files.ReadOptionLists(pluginID)
+	for _, one := range kept {
+		current := one
+		current.PluginVersion, current.ConfigRevision = asked.PluginVersion, asked.ConfigRevision
+		if len(one.Options) > 0 && isSameRequest(one, asked) && isSameState(current, asked) {
+			return slices.Clone(one.Options), true
+		}
+	}
+	return nil, false
+}
+
 func (l *Lists) put(pluginID string, listed connection.OptionList) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -131,18 +145,18 @@ func (l *Lists) listRequests(pluginID, connectionID string) []connection.OptionL
 	return requests
 }
 
-func (l *Lists) begin(connectionID string) bool {
+func (l *Lists) begin(refresh string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.refreshing[connectionID] {
+	if l.refreshing[refresh] {
 		return false
 	}
-	l.refreshing[connectionID] = true
+	l.refreshing[refresh] = true
 	return true
 }
 
-func (l *Lists) end(connectionID string) {
+func (l *Lists) end(refresh string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	delete(l.refreshing, connectionID)
+	delete(l.refreshing, refresh)
 }

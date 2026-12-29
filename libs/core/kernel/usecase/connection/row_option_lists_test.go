@@ -131,9 +131,6 @@ func TestListOptionsAsksTheProviderWhenNoListIsStored(t *testing.T) {
 			t.Helper()
 			s.entry = s.world.Edit(t, s.entry, "First renamed")
 		},
-		"for another version of its plugin": func(_ *testing.T, s *optionsSetup) {
-			s.world.SetPluginVersion(modelcalltest.ProviderPluginID, "2.0.0")
-		},
 	} {
 		s := newOptionsSetup(t)
 		s.mustListModels(t)
