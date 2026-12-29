@@ -43,7 +43,6 @@ export const findChildBackendPids = (processes: string, root: number, backend: s
 
 export interface PluginProcess {
   readonly pid: number
-  /** The folder of the plugin. */
   readonly name: string
 }
 
@@ -51,5 +50,5 @@ export interface PluginProcess {
 export const findPlugins = (processes: string, root: number): PluginProcess[] =>
   listDescendants(processes, root).flatMap((line) => {
     const found = PLUGIN_PROGRAM.exec(line ?? '')
-    return found?.[1] === undefined || found[2] === undefined ? [] : [{ pid: Number(found[1]), name: found[2] }]
+    return found === null ? [] : [{ pid: Number(found[1]), name: found[2] }]
   })
