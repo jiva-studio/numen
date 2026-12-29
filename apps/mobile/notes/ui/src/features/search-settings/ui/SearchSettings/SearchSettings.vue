@@ -15,6 +15,7 @@ import {
 } from '@/entities/semantic-search'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
+import { useProblemNotices } from '@/shared/model/useProblemNotices'
 import { useSearchSettings } from '../../model/useSearchSettings'
 import VectorRecipeList from '../VectorRecipeList/VectorRecipeList.vue'
 
@@ -35,6 +36,12 @@ const sources = computed(() => [
   { id: 'local', text: t('semanticSearch.localModel') },
   { id: 'connection', text: t('semanticSearch.connection') },
 ])
+
+/* --------------------------------- Hooks ---------------------------------- */
+useProblemNotices(
+  () => [problem.value],
+  (failure) => emit('failure', failure),
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onChooseSource(id: string): void {
@@ -79,9 +86,6 @@ function onChooseSource(id: string): void {
       :cancel-label="t('common.cancel')"
       @act="onChooseSource"
     />
-    <p v-if="problem" class="search-settings__note search-settings__problem" role="alert">
-      {{ problem }}
-    </p>
   </section>
 </template>
 
@@ -96,9 +100,5 @@ function onChooseSource(id: string): void {
   color: var(--numen-hushed);
   font-size: var(--numen-text-2);
   line-height: var(--numen-line-height-relaxed);
-}
-
-.search-settings__problem {
-  color: var(--numen-alarm);
 }
 </style>

@@ -7,17 +7,9 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { COMPUTE_LIMIT } from '@/testing/home'
 import { createSubscription, type createSettingsPhone } from '@/testing/settings/phone'
-import {
-  chooseInSheet,
-  getCanvas,
-  SETTINGS_STORY,
-  type SettingsKnobs,
-} from '@/testing/settings/settingsStory'
+import { chooseInSheet, getCanvas, SETTINGS_STORY, type SettingsKnobs } from '@/testing/settings/settingsStory'
 
-const meta: Meta<SettingsKnobs> = {
-  title: 'Screens/Phone/Settings/Settings screen',
-  ...SETTINGS_STORY,
-}
+const meta: Meta<SettingsKnobs> = { title: 'Screens/Phone/Settings/Settings screen', ...SETTINGS_STORY }
 export default meta
 type Story = StoryObj<SettingsKnobs>
 
@@ -39,9 +31,7 @@ export const RootWithProblemsSpread: Story = {
   play: async ({ canvasElement }) => {
     const canvas = getCanvas(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: '+2 more' }))
-    await waitFor(() =>
-      expect(canvas.getByText(/bring it back if this phone is lost\.$/)).toBeVisible(),
-    )
+    await waitFor(() => expect(canvas.getByText(/bring it back if this phone is lost\.$/)).toBeVisible())
   },
 }
 
@@ -56,9 +46,7 @@ export const AccountJoined: Story = {
   args: { setup: { hasJoinedDevice: true }, start: ['account'] },
   play: async ({ canvasElement }) => {
     await expect(
-      await getCanvas(canvasElement).findByText(
-        /^Studio iMac joined the identity \d{1,2} \w+( \d{4})?/,
-      ),
+      await getCanvas(canvasElement).findByText(/^Studio iMac joined the identity \d{1,2} \w+( \d{4})?/),
     ).toBeVisible()
   },
 }
@@ -88,9 +76,7 @@ export const AccountDeleteIdentity: Story = {
 export const AccountDeleteCloudData: Story = {
   args: { start: ['account'] },
   play: async ({ canvasElement }) => {
-    await userEvent.click(
-      await getCanvas(canvasElement).findByRole('button', { name: /Delete cloud data/ }),
-    )
+    await userEvent.click(await getCanvas(canvasElement).findByRole('button', { name: /Delete cloud data/ }))
     const remove = await within(document.body).findByRole('button', { name: 'Delete' })
     await waitFor(() => expect(remove).toBeVisible())
   },
@@ -103,9 +89,7 @@ export const AccountCloudDataDeleted: Story = {
     await AccountDeleteCloudData.play?.(context)
     await userEvent.click(within(document.body).getByRole('button', { name: 'Delete' }))
     await expect(
-      await getCanvas(context.canvasElement).findByText(
-        'The cloud data of this identity is deleted. Syncing is stopped.',
-      ),
+      await getCanvas(context.canvasElement).findByText('The cloud data of this identity is deleted. Syncing is stopped.'),
     ).toBeVisible()
   },
 }
@@ -163,9 +147,7 @@ export const AccountLinkAsks: Story = {
     const phone = context.loaded['phone'] as Awaited<ReturnType<typeof createSettingsPhone>>
     phone.core.link.scanByNewDevice()
     const body = within(document.body)
-    await waitFor(() => expect(body.getByRole('button', { name: 'Link device' })).toBeVisible(), {
-      timeout: 3000,
-    })
+    await waitFor(() => expect(body.getByRole('button', { name: 'Link device' })).toBeVisible(), { timeout: 3000 })
   },
 }
 
@@ -198,9 +180,7 @@ export const AppearanceTabTransition: Story = {
     const canvas = getCanvas(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: /Tab transition/ }))
     await chooseInSheet('Standard')
-    await waitFor(() =>
-      expect(canvas.getByRole('button', { name: /Tab transition/ })).toHaveTextContent('Standard'),
-    )
+    await waitFor(() => expect(canvas.getByRole('button', { name: /Tab transition/ })).toHaveTextContent('Standard'))
   },
 }
 
@@ -240,9 +220,7 @@ export const PlexLineThickness: Story = {
     const canvas = getCanvas(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: /Line thickness/ }))
     await userEvent.click(await within(document.body).findByRole('button', { name: 'Heavy' }))
-    await waitFor(() =>
-      expect(within(document.body).getByRole('button', { name: 'Done' })).toBeVisible(),
-    )
+    await waitFor(() => expect(within(document.body).getByRole('button', { name: 'Done' })).toBeVisible())
   },
 }
 
@@ -253,9 +231,7 @@ export const MaxSteps: Story = {
     const canvas = getCanvas(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: /Max Steps/ }))
     await chooseInSheet('50')
-    await waitFor(() =>
-      expect(canvas.getByRole('button', { name: /Max Steps/ })).toHaveTextContent('50'),
-    )
+    await waitFor(() => expect(canvas.getByRole('button', { name: /Max Steps/ })).toHaveTextContent('50'))
   },
 }
 
@@ -270,3 +246,4 @@ export const Dictation: Story = { args: { start: ['dictation'] } }
 
 /** The languages of the dictation, the current one marked. */
 export const DictationLanguage: Story = { args: { start: ['dictation', 'app/speech.language'] } }
+

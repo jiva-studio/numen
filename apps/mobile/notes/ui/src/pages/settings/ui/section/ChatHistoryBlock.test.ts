@@ -123,7 +123,9 @@ describe('the period the phone keeps chats for', () => {
       answers: { GetRetention: new PluginRefusal('unavailable', 'the core stopped') },
     })
 
-    expect(block.get('[role="alert"]').text()).toBe('Setting not loaded: the core stopped')
+    expect(block.emitted('failure')).toEqual([
+      [{ title: 'Setting not loaded: the core stopped', reason: '' }],
+    ])
     expect(block.get('.value-row').element.tagName).toBe('DIV')
   })
 })

@@ -4,14 +4,16 @@
  * each drawn from the declaration in its plugin's manifest, and the saved chats under the settings of Chats.
  */
 import { computed, ref } from 'vue'
-import { ActionSheet, PageNote, SettingsGroup, StatusCard, ValueRow } from '@numen/mobile-ui'
+import { ActionSheet, SettingsGroup, StatusCard, ValueRow } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { SettingValue } from '@/entities/plugin-settings'
 import { SearchSettings } from '@/features/search-settings'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
+import { useProblemNotices } from '@/shared/model/useProblemNotices'
 import type { SettingsApis } from '../../model/settingsApis'
 import type { SettingsScreenState } from '../../model/useSettingsScreen'
+import { getSectionProblems } from '../../model/sectionProblems'
 import { getSettingRows } from '../../lib/settingRows'
 import type { Section } from '../../lib/settings'
 import AccountPage from '../account/AccountPage.vue'
@@ -62,6 +64,12 @@ const transitions = computed(() => [
   { id: 'standard', text: t('settings.appearance.standard') },
   { id: 'simple', text: t('settings.appearance.simple') },
 ])
+
+/* --------------------------------- Hooks ---------------------------------- */
+useProblemNotices(
+  () => getSectionProblems(props.section, props.screen, props.apis),
+  (failure) => emit('failure', failure),
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onLeaveAccount(): void {
@@ -139,9 +147,6 @@ function onWrite(name: string, value: SettingValue): void {
           @open="isAppLanguageOpen = true"
         />
       </SettingsGroup>
-      <PageNote v-if="appLanguage.error.value" tone="alarm" role="alert">
-        {{ appLanguage.error.value }}
-      </PageNote>
     </template>
     <template v-else-if="block === 'tabTransition'">
       <SettingsGroup>
@@ -156,9 +161,6 @@ function onWrite(name: string, value: SettingValue): void {
           @open="isTransitionOpen = true"
         />
       </SettingsGroup>
-      <PageNote v-if="tabTransition.error.value" tone="alarm" role="alert">
-        {{ tabTransition.error.value }}
-      </PageNote>
     </template>
     <template v-else-if="block === 'sync'">
       <SyncBlock
@@ -186,9 +188,6 @@ function onWrite(name: string, value: SettingValue): void {
     @open="emit('open', $event)"
     @write="onWrite"
   />
-  <PageNote v-if="settings.problem.value && section.groups" tone="alarm" role="alert">
-    {{ settings.problem.value }}
-  </PageNote>
   <ChatHistoryBlock
     v-if="section.id === 'chat-history'"
     :api="apis.chatSettings"

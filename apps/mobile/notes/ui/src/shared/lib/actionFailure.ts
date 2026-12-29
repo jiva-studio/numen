@@ -4,7 +4,8 @@ export interface ActionFailure {
   readonly reason: string
 }
 
-function getSentence(clause: string): string {
+/** The clause that says what does not work as a sentence without a full stop. */
+export function getSentence(clause: string): string {
   const text = clause.trim().replace(/\.$/, '')
   return text.charAt(0).toUpperCase() + text.slice(1)
 }

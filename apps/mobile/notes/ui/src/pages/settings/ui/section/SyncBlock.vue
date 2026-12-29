@@ -83,12 +83,6 @@ function onCloudDone(vault: RemoteVault): void {
         @update:model-value="data.toggle(row, $event)"
       />
     </SettingsGroup>
-    <PageNote v-if="data.problem.value" tone="alarm" role="alert">
-      {{ data.problem.value }}
-    </PageNote>
-    <PageNote v-if="vaults.problem.value" tone="alarm" role="alert">
-      {{ vaults.problem.value }}
-    </PageNote>
   </template>
 
   <ActionSheet

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 /** The saved chats: how long the phone keeps them, chosen in a sheet, and the deletion of those of the open vault. */
 import { computed, onMounted, ref } from 'vue'
-import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
+import { ActionSheet, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { ChatSettingsApi } from '@/features/agent-chat'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
+import { useProblemNotices } from '@/shared/model/useProblemNotices'
 import { getChatPeriods } from '../../lib/chatPeriods'
 import { useChatDeletion } from '../../model/useChatDeletion'
 import { useChatRetention } from '../../model/useChatRetention'
@@ -25,6 +26,11 @@ const isChoosing = ref(false)
 const periods = computed(getChatPeriods)
 const periodText = computed(
   () => periods.value.find((one) => one.id === choice.value)?.text ?? choice.value,
+)
+
+useProblemNotices(
+  () => [problem.value],
+  (failure) => emit('failure', failure),
 )
 
 /* --------------------------------- Hooks ---------------------------------- */
@@ -62,7 +68,6 @@ function onDelete(): void {
       @open="onAskDelete"
     />
   </SettingsGroup>
-  <PageNote v-if="problem" tone="alarm" role="alert">{{ problem }}</PageNote>
 
   <ActionSheet
     v-model:open="isChoosing"

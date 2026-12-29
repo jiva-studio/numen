@@ -793,7 +793,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
     expect(getAlerts(screen)).toEqual([])
   })
 
-  it('keeps the reason on the page while the vaults of the phone cannot be listed', async () => {
+  it('reports the reason once when the vaults of the phone cannot be listed', async () => {
     const { apis } = createSettingsPhone()
     const screen = mount(SettingsScreen, {
       props: {
@@ -811,8 +811,8 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
     mounted.push(screen)
     await flushPromises()
 
-    expect(getAlerts(screen)).toEqual(['the vault index is closed'])
-    expect(getFailures(screen)).toEqual([])
+    expect(getAlerts(screen)).toEqual([])
+    expect(getFailures(screen)).toEqual([{ title: 'The vault index is closed', reason: '' }])
   })
 
   it('gets a vault in the cloud onto the phone after the sheet confirms it', async () => {
@@ -965,7 +965,8 @@ describe('SettingsScreen with the subscription', () => {
     )
 
     expect(screen.text()).toContain('12.4 GB of 20 GB')
-    expect(getAlerts(screen)).toEqual(['the plans could not be read'])
+    expect(getAlerts(screen)).toEqual([])
+    expect(getFailures(screen)).toEqual([{ title: 'The plans could not be read', reason: '' }])
   })
 
   it('opens the terms and the privacy policy in the browser', async () => {

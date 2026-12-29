@@ -151,10 +151,6 @@ function onManage(): void {
     />
   </SettingsGroup>
 
-  <PageNote v-if="sub.state.problem.value" tone="alarm" role="alert">
-    {{ sub.state.problem.value }}
-  </PageNote>
-
   <SettingsGroup v-if="isRestoreShown" :class="{ 'subscription-page__arrived': isAwaited }">
     <ValueRow
       :title="t('settings.subscription.restorePurchases')"

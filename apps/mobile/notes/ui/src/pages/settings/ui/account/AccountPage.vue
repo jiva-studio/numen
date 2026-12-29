@@ -117,9 +117,6 @@ function onDeleteCloudData(): void {
       </SettingsGroup>
     </template>
     <DevicesGroup :devices="devices.rows.value" @open="opened = $event" @link="emit('link')" />
-    <PageNote v-if="devices.problem.value" tone="alarm" role="alert">
-      {{ devices.problem.value }}
-    </PageNote>
     <PageNote v-if="cloudData.isDeleted.value" role="status">
       {{ t('settings.identity.cloudDataDeleted') }}
     </PageNote>

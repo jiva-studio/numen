@@ -5,7 +5,7 @@
  * current plan is marked and not offered. A tap on another asks first, in a sheet that says the price, that the
  * subscription renews by itself and how to cancel it; its button starts the purchase, and no plan takes a tap while one
  * runs. The prices are of Google Play: a placeholder stands for the plans until they are known, and a card says why none
- * can be bought. A Google account that already pays for another identity is offered no plans.
+ * can be bought, unless the phone cannot buy at all. A Google account that already pays for another identity is offered no plans.
  */
 import { computed, shallowRef } from 'vue'
 import { ActionSheet, SegmentedControl, SettingsGroup, ValueRow } from '@numen/mobile-ui'
@@ -44,6 +44,12 @@ const period = computed({
   },
 })
 const hasPlans = computed(() => !notice.value && !isPaidForOtherIdentity.value)
+/** A phone Google Play sells nothing on gets no card; a purchase it then refuses does. */
+const shownNotice = computed(() =>
+  notice.value?.reason === 'billingUnavailable' && plans.value.length === 0
+    ? undefined
+    : notice.value,
+)
 const askedName = computed(() => asked.value?.name ?? '')
 
 /* --------------------------------- Hooks ---------------------------------- */
@@ -88,7 +94,7 @@ function isCurrent(plan: OfferedPlan): boolean {
       />
     </SettingsGroup>
   </template>
-  <PurchaseNoticeCard v-if="notice" :notice="notice" />
+  <PurchaseNoticeCard v-if="shownNotice" :notice="shownNotice" />
 
   <ActionSheet
     v-if="asked"
