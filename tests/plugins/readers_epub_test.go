@@ -14,7 +14,7 @@ const (
 )
 
 func TestPictureOfABookIsServed(t *testing.T) {
-	c := startCore(t, map[string]string{"Garden.epub": createBook(t)}, map[string]map[string]any{epubReaderPlugin: nil})
+	c := startCore(t, map[string]string{"Garden.epub": createBook(t, "The plan of the beds.")}, map[string]map[string]any{epubReaderPlugin: nil})
 
 	address := "http://numen/plugin/md.numen.readers.epub/entries/OEBPS/plan.svg?path=Garden.epub"
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, address, nil)
@@ -39,7 +39,7 @@ func TestPictureOfABookIsServed(t *testing.T) {
 	}
 }
 
-func createBook(t *testing.T) string {
+func createBook(t *testing.T, words string) string {
 	t.Helper()
 	var book bytes.Buffer
 	archive := zip.NewWriter(&book)
@@ -50,7 +50,7 @@ func createBook(t *testing.T) string {
 		{"OEBPS/content.opf", `<package version="3.0" xmlns="http://www.idpf.org/2007/opf"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">` +
 			`<dc:title>Garden</dc:title></metadata><manifest><item id="beds" href="beds.xhtml" media-type="application/xhtml+xml"/>` +
 			`<item id="plan" href="plan.svg" media-type="image/svg+xml"/></manifest><spine><itemref idref="beds"/></spine></package>`},
-		{"OEBPS/beds.xhtml", `<html xmlns="http://www.w3.org/1999/xhtml"><body><p>The plan of the beds.</p><img src="plan.svg" alt="Plan"/></body></html>`},
+		{"OEBPS/beds.xhtml", `<html xmlns="http://www.w3.org/1999/xhtml"><body><p>` + words + `</p><img src="plan.svg" alt="Plan"/></body></html>`},
 		{"OEBPS/plan.svg", bedPlan},
 	} {
 		file, err := archive.CreateHeader(&zip.FileHeader{Name: entry.name, Method: zip.Store})
