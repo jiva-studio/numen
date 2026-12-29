@@ -36,8 +36,7 @@ type Switches struct {
 	getDir func() (string, error)
 }
 
-// NewSwitches opens nothing: getDir is called at each read and write.
-func NewSwitches(getDir func() (string, error)) *Switches {
+func newSwitches(getDir func() (string, error)) *Switches {
 	return &Switches{mu: sync.Mutex{}, memory: switchesDocument{Entries: nil}, getDir: getDir}
 }
 

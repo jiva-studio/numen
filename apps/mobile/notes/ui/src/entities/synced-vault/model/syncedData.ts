@@ -3,7 +3,7 @@ import { getLanguage, runInBackground, reportFailure } from '@numen/ui'
 import type { SyncApi } from '../api/syncService'
 import type { SyncedDataEntry } from '../lib/syncedData'
 
-export interface SyncedDataRow {
+interface SyncedDataRow {
   readonly owner: string
   readonly id: string
   readonly title: string
@@ -18,10 +18,11 @@ export interface SyncedData {
   toggle(row: SyncedDataRow, isOn: boolean): void
 }
 
-const getText = (texts: SyncedDataEntry['titles']): string =>
-  texts[getLanguage()] ?? texts['en']
+const getText = (texts: SyncedDataEntry['titles']): string => texts[getLanguage()] ?? texts['en']
 
-export function createSyncedData(api: Pick<SyncApi, 'listSyncedData' | 'setSyncedData'>): SyncedData {
+export function createSyncedData(
+  api: Pick<SyncApi, 'listSyncedData' | 'setSyncedData'>,
+): SyncedData {
   const entries = shallowRef<readonly SyncedDataEntry[]>([])
   const problem = ref('')
   let latest = 0

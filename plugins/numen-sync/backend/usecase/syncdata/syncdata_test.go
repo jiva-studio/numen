@@ -37,7 +37,7 @@ func newDeps(t *testing.T, data *pulltest.Data, ids ...domain.VaultID) (syncdata
 	}
 	woken := &waker{woken: nil}
 	return syncdata.Deps{
-		Host: vaults{Host: &pulltest.Host{}, list: list}, Data: data, Switches: choicefile.NewSwitches(cache.GetDataDir), Waker: woken,
+		Host: vaults{Host: &pulltest.Host{}, list: list}, Data: data, Switches: choicefile.New(cache.GetDataDir).GetSwitches(), Waker: woken,
 	}, woken
 }
 

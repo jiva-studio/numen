@@ -1,7 +1,7 @@
 export { createSyncApi, type SyncApi } from './api/syncService'
 export { getConnectProblem } from './lib/connectProblem'
 export { getSyncLabel } from './lib/syncLabel'
-export { createSyncedData, type SyncedData, type SyncedDataRow } from './model/syncedData'
+export { createSyncedData, type SyncedData } from './model/syncedData'
 export type { ConnectRequest, RemoteVault } from './lib/syncedVault'
 export { useSyncStatus } from './model/useSyncStatus'
 export { createKnownSync, type KnownSync } from './model/knownSync'

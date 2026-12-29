@@ -32,15 +32,19 @@ type document struct {
 // File is the file of the choices. It reads the data folder from getDir at each call, so the folder the host grants is
 // the one in force; where the host grants none, the choices last as long as the plugin runs.
 type File struct {
-	mu     sync.Mutex
-	memory document
-	getDir func() (string, error)
+	mu       sync.Mutex
+	memory   document
+	getDir   func() (string, error)
+	switches *Switches
 }
 
 // New opens nothing: getDir is called at each read and write.
 func New(getDir func() (string, error)) *File {
-	return &File{mu: sync.Mutex{}, memory: newDocument(), getDir: getDir}
+	return &File{mu: sync.Mutex{}, memory: newDocument(), getDir: getDir, switches: newSwitches(getDir)}
 }
+
+// GetSwitches returns the switches of the declared data, one for all the servers.
+func (f *File) GetSwitches() *Switches { return f.switches }
 
 // GetChoices returns the choices made at the sync server at the address.
 func (f *File) GetChoices(address string) *Choices {

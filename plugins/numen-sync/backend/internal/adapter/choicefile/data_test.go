@@ -17,7 +17,7 @@ func TestSwitches_KeepEachEntryAndCountItsTurningsOffAcrossARestart(t *testing.T
 			}
 			t.Setenv(cache.EnvDataDir, path)
 			key := vaultlink.DataKey{Owner: "sample.search", ID: "embeddings"}
-			switches := choicefile.NewSwitches(cache.GetDataDir)
+			switches := choicefile.New(cache.GetDataDir).GetSwitches()
 			for _, isOn := range []bool{true, false, false, true, false} {
 				if err := switches.SetSwitch(t.Context(), key, isOn); err != nil {
 					t.Fatal(err)
@@ -25,7 +25,7 @@ func TestSwitches_KeepEachEntryAndCountItsTurningsOffAcrossARestart(t *testing.T
 			}
 
 			if isGranted {
-				switches = choicefile.NewSwitches(cache.GetDataDir)
+				switches = choicefile.New(cache.GetDataDir).GetSwitches()
 			}
 			got, err := switches.ReadSwitches(t.Context())
 
