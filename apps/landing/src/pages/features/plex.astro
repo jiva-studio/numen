@@ -3,7 +3,7 @@ import { getEntry } from 'astro:content'
 import Page from '../../layouts/Page.astro'
 import SiteHeader from '../../components/page/SiteHeader.astro'
 import SiteFooter from '../../components/page/SiteFooter.astro'
-import ArticleDownload from '../../components/blog/ArticleDownload.astro'
+import DownloadBand from '../../components/page/DownloadBand.astro'
 import BlogVideo from '../../components/blog/BlogVideo.astro'
 import '../../styles/blog.css'
 
@@ -16,76 +16,78 @@ const description =
 
 <Page title={title} description={description}>
   <SiteHeader sub="Plex" downloadHref="#get" />
-  <main class="blog-page">
-    <div class="blog-wrap blog-wrap--article">
-      <header class="blog-article__head">
-        <h1 class="blog-article__title">A knowledge graph you can navigate</h1>
-        <p class="blog-article__desc">
-          Open a note in Plex. You’ll see the ideas that led to it, the details that grew out of it
-          and the connections to other topics. Every click brings a new note into focus.
-        </p>
-      </header>
+  <main>
+    <div class="blog-page">
+      <div class="blog-wrap blog-wrap--article">
+        <header class="blog-article__head">
+          <h1 class="blog-article__title">A knowledge graph you can navigate</h1>
+          <p class="blog-article__desc">
+            Open a note in Plex. You’ll see the ideas that led to it, the details that grew out of it
+            and the connections to other topics. Every click brings a new note into focus.
+          </p>
+        </header>
 
-      {video && <BlogVideo video={video} />}
+        {video && <BlogVideo video={video} />}
 
-      <div class="blog-prose">
-        <h2>Find your way from a question to its source</h2>
-        <p>
-          Suppose you have a note about the heat released when you erase a bit of information.
-          You want to know where that claim came from. Look above the note for the paper you read.
-          Click it to see the paper’s own connections.
-        </p>
-        <p>
-          If you only remember a phrase from the paper, see
-          <a href="/blog/how-to-find-old-notes-in-a-large-knowledge-graph/">how to find an old note in a crowded graph</a>.
-        </p>
-        <ul>
-          <li><strong>Parent.</strong> Go up to a broader topic or the source of an idea.</li>
-          <li><strong>Child.</strong> Go down to an example, a question or a detail you want to explore.</li>
-          <li><strong>Jump.</strong> Follow a side link to a related topic in another branch.</li>
-        </ul>
-        <p>
-          A note can have more than one parent. You can reach the same example from the paper
-          that inspired it and from the topic you’re studying.
-        </p>
+        <div class="blog-prose">
+          <h2>Find your way from a question to its source</h2>
+          <p>
+            Suppose you have a note about the heat released when you erase a bit of information.
+            You want to know where that claim came from. Look above the note for the paper you read.
+            Click it to see the paper’s own connections.
+          </p>
+          <p>
+            If you only remember a phrase from the paper, see
+            <a href="/blog/how-to-find-old-notes-in-a-large-knowledge-graph/">how to find an old note in a crowded graph</a>.
+          </p>
+          <ul>
+            <li><strong>Parent.</strong> Go up to a broader topic or the source of an idea.</li>
+            <li><strong>Child.</strong> Go down to an example, a question or a detail you want to explore.</li>
+            <li><strong>Jump.</strong> Follow a side link to a related topic in another branch.</li>
+          </ul>
+          <p>
+            A note can have more than one parent. You can reach the same example from the paper
+            that inspired it and from the topic you’re studying.
+          </p>
 
-        <h2>Read and navigate side by side</h2>
-        <p>
-          Right-click a tab and choose <strong>Link with tab</strong>. Link Files, Plex and your note.
-          When you click a node in Plex, Numen opens the note beside the graph and selects the file
-          in the tree. You can also start from the file tree.
-        </p>
-        <p>
-          Write <code>[[Heat]]</code> in your note. With outgoing references enabled, the link
-          appears in Plex. You can follow it from either the text or the graph.
-        </p>
+          <h2>Read and navigate side by side</h2>
+          <p>
+            Right-click a tab and choose <strong>Link with tab</strong>. Link Files, Plex and your note.
+            When you click a node in Plex, Numen opens the note beside the graph and selects the file
+            in the tree. You can also start from the file tree.
+          </p>
+          <p>
+            Write <code>[[Heat]]</code> in your note. With outgoing references enabled, the link
+            appears in Plex. You can follow it from either the text or the graph.
+          </p>
 
-        <h2>Show why two notes belong together</h2>
-        <p>
-          Drag down from the <strong>+</strong> on a node to create a child. Drag up to connect it
-          to a broader idea. Right-click a line to add an arrow and a label such as <em>Example of</em>.
-          Add a tag such as <em>Source</em> to spot the original paper at a glance.
-        </p>
-        <p>
-          Numen stores these relationships in the <code>links</code> property of your Markdown files.
-          You can read them in a text editor.
-        </p>
+          <h2>Show why two notes belong together</h2>
+          <p>
+            Drag down from the <strong>+</strong> on a node to create a child. Drag up to connect it
+            to a broader idea. Right-click a line to add an arrow and a label such as <em>Example of</em>.
+            Add a tag such as <em>Source</em> to spot the original paper at a glance.
+          </p>
+          <p>
+            Numen stores these relationships in the <code>links</code> property of your Markdown files.
+            You can read them in a text editor.
+          </p>
 
-        <h2>Ask an agent to build a branch</h2>
-        <p>
-          Open the agent beside Plex. Ask it to read the paper, create two child notes and connect
-          them with a jump. As the agent writes, you can see the new files in the tree and their
-          connections in the graph.
-        </p>
+          <h2>Ask an agent to build a branch</h2>
+          <p>
+            Open the agent beside Plex. Ask it to read the paper, create two child notes and connect
+            them with a jump. As the agent writes, you can see the new files in the tree and their
+            connections in the graph.
+          </p>
 
-        <h2>Try Plex with a note you remember</h2>
-        <p>
-          Open your Markdown folder in Numen and pick a note you’ve returned to more than once.
-          Choose <strong>Show in plex</strong> and follow one connection back to the source.
-        </p>
+          <h2>Try Plex with a note you remember</h2>
+          <p>
+            Open your Markdown folder in Numen and pick a note you’ve returned to more than once.
+            Choose <strong>Show in plex</strong> and follow one connection back to the source.
+          </p>
+        </div>
       </div>
-      <ArticleDownload />
     </div>
+    <DownloadBand />
   </main>
   <SiteFooter product="numen" />
   <script>

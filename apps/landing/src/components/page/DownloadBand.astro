@@ -1,14 +1,37 @@
 ---
-import DownloadTable from './DownloadTable.astro'
+import LucideIcon from './LucideIcon.astro'
+import { BUILDS, GOOGLE_PLAY, LATEST_DOWNLOADS } from './site'
 
 type Text = { key: string; text: string }
 
 interface Props {
-  title: Text
-  lede: Text
+  title?: Text
+  lede?: Text
 }
 
-const { title, lede } = Astro.props
+const {
+  title = { key: 'close_title', text: 'Download Numen.' },
+  lede = {
+    key: 'close_lede',
+    text: 'Free for macOS, Windows, Linux, and Android. The desktop download includes both Numen Notes and Numen Cards.',
+  },
+} = Astro.props
+
+/** The icon of each platform: a screen for the systems with a window, a prompt for Linux. */
+const PLATFORM_ICONS: Readonly<Record<string, string>> = {
+  macos: 'monitor',
+  windows: 'monitor',
+  linux: 'terminal',
+}
+
+/** The phones of the application. A phone without a store page is announced as coming soon. */
+const PHONES: readonly { name: string; store?: { name: string; url: string } }[] = [
+  { name: 'iOS' },
+  {
+    name: 'Android',
+    store: { name: 'Google Play', url: GOOGLE_PLAY },
+  },
+]
 ---
 
 <section class="evidence band" id="get">
@@ -21,7 +44,77 @@ const { title, lede } = Astro.props
       </div>
 
       <div class="resource-action">
-        <DownloadTable />
+        <table class="builds">
+          <thead>
+            <tr>
+              <th>Platform</th>
+              <th>File</th>
+              <th class="builds__size">Size</th>
+            </tr>
+          </thead>
+          <tbody>
+            {
+              BUILDS.map((build) =>
+                build.takes.map((take, at) => (
+                  <tr class:list={{ 'builds__first': at === 0 }} data-file={take.file}>
+                    <th scope="row" class="builds__os">
+                      {at === 0 && (
+                        <>
+                          <LucideIcon name={PLATFORM_ICONS[build.id] ?? 'monitor'} />
+                          {build.name}
+                        </>
+                      )}
+                    </th>
+                    <td>
+                      <a class="builds__link" href={`${LATEST_DOWNLOADS}/${take.file}`} download>
+                        <b>{take.name}</b>
+                        <span>{take.note}</span>
+                      </a>
+                    </td>
+                    <td class="builds__size" />
+                  </tr>
+                )),
+              )
+            }
+            {
+              PHONES.map((phone) => (
+                <tr class="builds__first">
+                  <th scope="row" class="builds__os">
+                    <LucideIcon name="smartphone" />
+                    {phone.name}
+                  </th>
+                  <td>
+                    {phone.store && (
+                      <a class="builds__link" href={phone.store.url}>
+                        <b>{phone.store.name}</b>
+                      </a>
+                    )}
+                  </td>
+                  <td class="builds__size">
+                    {!phone.store && <span class="builds__soon">Soon</span>}
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+
+        <div class="builds__foot">
+          <p class="version-note" hidden></p>
+          <div
+            class="channels"
+            role="group"
+            aria-label="Channel"
+          >
+            <button type="button" data-channel="latest" aria-pressed="true">
+              Stable
+            </button>
+            <span aria-hidden="true">·</span>
+            <button type="button" data-channel="nightly" aria-pressed="false">
+              Nightly
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </div>

@@ -7,7 +7,7 @@ import { render } from 'astro:content'
 import Page from '../../layouts/Page.astro'
 import SiteHeader from '../../components/page/SiteHeader.astro'
 import SiteFooter from '../../components/page/SiteFooter.astro'
-import ArticleDownload from '../../components/blog/ArticleDownload.astro'
+import DownloadBand from '../../components/page/DownloadBand.astro'
 import BlogVideo from '../../components/blog/BlogVideo.astro'
 import { STUDIO } from '../../components/page/site'
 import { buildTechArticleJsonLd, formatPostDate } from '../../components/blog/feed'
@@ -49,54 +49,56 @@ const videoData = video ? [{
 
   <SiteHeader sub="Blog" downloadHref={video ? '#get' : undefined} />
 
-  <main class="blog-page">
-    <div class="blog-wrap blog-wrap--article">
-      <a class="blog-back" href="/blog/">← All posts</a>
+  <main>
+    <div class="blog-page">
+      <div class="blog-wrap blog-wrap--article">
+        <a class="blog-back" href="/blog/">← All posts</a>
 
-      <article>
-        <header class="blog-article__head">
-          <h1 class="blog-article__title">{meta.title}</h1>
-          <p class="blog-article__desc">{meta.description}</p>
-          <div class="blog-article__meta">
-            <time datetime={meta.publishedAt.toISOString()}>{formatPostDate(meta.publishedAt)}</time>
-            {
-              meta.updatedAt && (
-                <>
-                  <span class="blog-article__sep" aria-hidden="true">·</span>
-                  <span>
-                    Updated{' '}
-                    <time datetime={meta.updatedAt.toISOString()}>
-                      {formatPostDate(meta.updatedAt)}
-                    </time>
-                  </span>
-                </>
-              )
-            }
-            <span class="blog-article__sep" aria-hidden="true">·</span>
-            <span>{meta.author}</span>
+        <article>
+          <header class="blog-article__head">
+            <h1 class="blog-article__title">{meta.title}</h1>
+            <p class="blog-article__desc">{meta.description}</p>
+            <div class="blog-article__meta">
+              <time datetime={meta.publishedAt.toISOString()}>{formatPostDate(meta.publishedAt)}</time>
+              {
+                meta.updatedAt && (
+                  <>
+                    <span class="blog-article__sep" aria-hidden="true">·</span>
+                    <span>
+                      Updated{' '}
+                      <time datetime={meta.updatedAt.toISOString()}>
+                        {formatPostDate(meta.updatedAt)}
+                      </time>
+                    </span>
+                  </>
+                )
+              }
+              <span class="blog-article__sep" aria-hidden="true">·</span>
+              <span>{meta.author}</span>
+            </div>
+          </header>
+
+          {video && <BlogVideo video={video} />}
+
+          <div class="blog-prose">
+            <Content />
           </div>
-        </header>
 
-        {video && <BlogVideo video={video} />}
-
-        <div class="blog-prose">
-          <Content />
-        </div>
-
-        {video && <ArticleDownload />}
-        <footer class="blog-article__foot">
-          <a class="blog-back" href="/blog/">← All posts</a>
-          <a class="blog-rss" href="/blog/rss.xml">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 11a9 9 0 0 1 9 9" />
-              <path d="M4 4a16 16 0 0 1 16 16" />
-              <circle cx="5" cy="19" r="1" />
-            </svg>
-            <span>RSS feed</span>
-          </a>
-        </footer>
-      </article>
+          <footer class="blog-article__foot">
+            <a class="blog-back" href="/blog/">← All posts</a>
+            <a class="blog-rss" href="/blog/rss.xml">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 11a9 9 0 0 1 9 9" />
+                <path d="M4 4a16 16 0 0 1 16 16" />
+                <circle cx="5" cy="19" r="1" />
+              </svg>
+              <span>RSS feed</span>
+            </a>
+          </footer>
+        </article>
+      </div>
     </div>
+    {video && <DownloadBand />}
   </main>
 
   <SiteFooter product={video ? 'numen' : undefined} />
