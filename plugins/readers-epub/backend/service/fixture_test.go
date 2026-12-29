@@ -17,7 +17,6 @@ func newTextSpace(t *testing.T) (*testsupport.Space, *texts.Writer) {
 	writer := texts.NewWriter(
 		func(id domain.VaultID) texts.Vault { return spaces.Get(id).Vault },
 		func(id domain.VaultID) host.TextVersions { return spaces.Get(id).Texts },
-		func(id domain.VaultID) host.StoreWriter { return spaces.Get(id).Folder },
 		testsupport.NewQueue(), func(what string, err error) { t.Errorf("%s: %v", what, err) })
 	t.Cleanup(writer.Close)
 	return space, writer

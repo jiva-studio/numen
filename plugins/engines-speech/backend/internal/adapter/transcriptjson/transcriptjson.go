@@ -11,9 +11,9 @@ import (
 )
 
 type state struct {
-	MS      int    `json:"ms,omitempty"`
-	Size    int64  `json:"size,omitempty"`
-	Failure string `json:"failure,omitempty"`
+	MS           int    `json:"ms,omitempty"`
+	SegmentCount int    `json:"segments,omitempty"`
+	Failure      string `json:"failure,omitempty"`
 }
 
 // timeSelector locates a segment in a recording: T is [start, end] in seconds from the start of
@@ -31,12 +31,12 @@ func (Codec) ParseState(raw []byte) (transcript.State, error) {
 	if err := json.Unmarshal(raw, &stored); err != nil {
 		return transcript.State{}, err
 	}
-	return transcript.State{MS: stored.MS, Size: stored.Size, Failure: stored.Failure}, nil
+	return transcript.State{MS: stored.MS, SegmentCount: stored.SegmentCount, Failure: stored.Failure}, nil
 }
 
 // EncodeState returns the bytes ParseState reads.
 func (Codec) EncodeState(s transcript.State) ([]byte, error) {
-	return json.Marshal(state{MS: s.MS, Size: s.Size, Failure: s.Failure})
+	return json.Marshal(state{MS: s.MS, SegmentCount: s.SegmentCount, Failure: s.Failure})
 }
 
 // EncodeSelector returns the selector of the span between two milliseconds of the recording.

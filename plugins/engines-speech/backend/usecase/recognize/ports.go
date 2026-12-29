@@ -16,7 +16,8 @@ type Files interface {
 	ReadFile(ctx context.Context, vault domain.VaultID, path string) ([]byte, error)
 }
 
-// Vault is where the transcripts of one vault are kept: the plugin's folder in its store and its text versions.
+// Vault is where a transcription of one vault is kept: its state in the plugin's folder, and its transcript in the text
+// versions.
 type Vault struct {
 	Folder ports.Folder
 	Texts  host.TextVersions

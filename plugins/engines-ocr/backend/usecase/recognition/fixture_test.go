@@ -2,9 +2,11 @@ package recognition
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"image"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -30,7 +32,33 @@ const (
 var errBoom = errors.New("boom")
 
 func getBookRecordName() string { return progress.GetRecordName(book) }
-func getBookFileName() string   { return progress.GetVersionName(book) }
+
+// getTextLines returns the segments as JSON, one a line.
+func getTextLines(t *testing.T, segments []domain.TextSegment) string {
+	t.Helper()
+	var lines strings.Builder
+	for _, segment := range segments {
+		line, err := json.Marshal(struct {
+			Text     string          `json:"text"`
+			Heading  string          `json:"heading,omitempty"`
+			Selector json.RawMessage `json:"selector"`
+		}{segment.Text, segment.Heading, json.RawMessage(segment.Selector)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines.Write(append(line, '\n'))
+	}
+	return lines.String()
+}
+
+func (s *scene) getPutLines(t *testing.T) string {
+	t.Helper()
+	puts := s.space.Texts.ListPuts()
+	if len(puts) == 0 {
+		t.Fatal("no version was put")
+	}
+	return getTextLines(t, puts[len(puts)-1].Segments)
+}
 
 // drawnScans opens every file as a document of the pages, each drawn as a square of 200 pixels.
 type drawnScans struct {

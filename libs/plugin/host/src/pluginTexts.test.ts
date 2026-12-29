@@ -9,7 +9,7 @@ const version = {
   key: 'k',
   sourceVersionId: '',
   kind: 'transcript',
-  file: 'k.jsonl',
+  isPartial: false,
   createTimeUnixMs: 1_700_000_000_000n,
 }
 

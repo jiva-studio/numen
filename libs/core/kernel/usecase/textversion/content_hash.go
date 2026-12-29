@@ -21,6 +21,7 @@ const racyWindow = 2 * time.Second
 // GetContentHash returns domain.HashContent of the file at the path as it is now.
 // A recorded hash whose stat equals the file's is returned without opening the
 // file; otherwise the file is hashed from a stream and recorded with the stat.
+// A file the vault lists and does not hold has the hash it is listed with.
 // A file the vault ignores has no index row and is hashed without a record.
 // The record is a cache: a hash that cannot be recorded is returned all the same.
 func (u *Texts) GetContentHash(ctx context.Context, v domain.Vault, path string) (string, error) {
@@ -34,6 +35,9 @@ func (u *Texts) GetContentHash(ctx context.Context, v domain.Vault, path string)
 	}
 	if err != nil {
 		return "", markFileFailure(ctx, err)
+	}
+	if stat.Hash != "" {
+		return stat.Hash, nil
 	}
 	hashes, err := u.stores.OpenContentHashes(v)
 	if err != nil {

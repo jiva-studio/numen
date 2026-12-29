@@ -39,9 +39,14 @@ func TestTheTextLayerOfAFileIsAVersionMadeFromTheFile(t *testing.T) {
 	space, raw := writeLayerOf(t, "books/tiny.pdf", "tiny.pdf")
 
 	hash := domain.HashContent(raw)
-	want := host.TextPut{Path: "books/tiny.pdf", Key: "layer", Kind: "page-text", InputHash: hash, File: hash + ".jsonl"}
-	if puts := space.Texts.ListPuts(); !slices.Equal(puts, []host.TextPut{want}) {
-		t.Errorf("the versions are %+v, want %+v", puts, want)
+	want := host.TextPut{Path: "books/tiny.pdf", Key: "layer", Kind: "page-text", InputHash: hash}
+	puts := space.Texts.ListPuts()
+	if len(puts) != 1 {
+		t.Fatalf("the versions are %+v, want one", puts)
+	}
+	want.Segments = puts[0].Segments
+	if !reflect.DeepEqual(puts[0], want) {
+		t.Errorf("the version is %+v, want %+v", puts[0], want)
 	}
 	text := testsupport.ReadPutText(t, space, "books/tiny.pdf")
 	if want := "Alpha beta gamma\nDelta epsilon zeta\n"; text.Text != want {

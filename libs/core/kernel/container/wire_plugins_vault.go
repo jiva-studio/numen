@@ -36,7 +36,7 @@ import (
 // pluginVaultHooks is what a window adds to the vault it lets the plugins work.
 type pluginVaultHooks struct {
 	WriteWake    indexing.WriteWake
-	ReportListed func(domain.VaultID, []string)
+	ReportListed func(ctx context.Context, v domain.Vault, paths []string)
 	IndexState   func(ctx context.Context, v domain.Vault) (plugindomain.IndexState, error)
 	WatchMoves   func(ctx context.Context) (<-chan struct{}, error)
 	Notes        *hostvault.NoteChanges

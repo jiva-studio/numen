@@ -5,12 +5,16 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"errors"
 	"fmt"
 	"time"
 	"unicode/utf8"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/changefeed"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -24,102 +28,162 @@ func getStatement(name string) string { return sqlfile.Read(files, "sql", name) 
 type Repository struct {
 	read  *sql.DB
 	write *sql.DB
+	feed  *changefeed.Changes
 }
 
-// NewRepository is the versions over the index database's two pools.
-func NewRepository(read, write *sql.DB) *Repository {
-	return &Repository{read: read, write: write}
+// NewRepository is the versions over the index database's two pools. feed is told of each change stored in the change feed.
+func NewRepository(read, write *sql.DB, feed *changefeed.Changes) *Repository {
+	return &Repository{read: read, write: write, feed: feed}
 }
 
-// GetVersions is the versions of one file, in the order they were first recorded.
-func (r *Repository) GetVersions(ctx context.Context, vaultID domain.VaultID, path string) ([]domain.TextVersion, error) {
-	return r.query(ctx, getPathSQL, string(vaultID), path)
+// ListContentVersions is the versions made from the content of the hash, the oldest first.
+func (r *Repository) ListContentVersions(ctx context.Context, vaultID domain.VaultID, hash string) ([]text.Record, error) {
+	return r.query(ctx, listContentSQL, string(vaultID), hash)
 }
 
-// GetVersionsUnder is the versions of a file, or of everything under a folder, in the order they were first recorded.
-// The folder "" is the whole vault.
-func (r *Repository) GetVersionsUnder(ctx context.Context, vaultID domain.VaultID, path string) ([]domain.TextVersion, error) {
+// ListNoteVersions is the versions made from a property the index holds of the note at the path, and those made from
+// a property that are filed at it, the oldest first.
+func (r *Repository) ListNoteVersions(ctx context.Context, vaultID domain.VaultID, path string) ([]text.Record, error) {
+	return r.query(ctx, listNoteSQL, string(vaultID), path)
+}
+
+// ListVersionsUnder is the versions filed at a file, or at everything under a folder, the oldest first.
+// The folder "" is the whole vault, with the versions filed at no file.
+func (r *Repository) ListVersionsUnder(ctx context.Context, vaultID domain.VaultID, path string) ([]text.Record, error) {
 	if path == "" {
-		return r.ListVersions(ctx, vaultID)
+		return r.query(ctx, listSQL, string(vaultID))
 	}
 	first, past := getRangeUnder(path)
 	return r.query(ctx, listUnderSQL, string(vaultID), path, first, past)
 }
 
-// ListVersions is the versions of every file of a vault, in the order they were first recorded.
-func (r *Repository) ListVersions(ctx context.Context, vaultID domain.VaultID) ([]domain.TextVersion, error) {
-	return r.query(ctx, listSQL, string(vaultID))
+// HasContentSize reports whether a version was made from content of the size.
+func (r *Repository) HasContentSize(ctx context.Context, vaultID domain.VaultID, size int64) (bool, error) {
+	var isThere bool
+	if err := r.read.QueryRowContext(ctx, hasSizeSQL, string(vaultID), size).Scan(&isThere); err != nil {
+		return false, fmt.Errorf("find versions of the size %d: %w", size, err)
+	}
+	return isThere, nil
 }
 
-// SaveVersion records a version, replacing the record of the same path, plugin and key in its place.
-func (r *Repository) SaveVersion(ctx context.Context, vaultID domain.VaultID, v domain.TextVersion) error {
+// ListRootPaths is the files of the vault that have the root, held or listed. A file of the size of the root whose
+// hash the index does not hold is one of them.
+func (r *Repository) ListRootPaths(ctx context.Context, vaultID domain.VaultID, root text.Root) (paths []string, err error) {
+	query, args := listContentPathsSQL, []any{string(vaultID), root.Size, root.Hash}
+	if root.IsProperty() {
+		query, args = listPropertyPathsSQL, []any{string(vaultID), root.Property.Key, root.Property.Value}
+	}
+	rows, err := r.read.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("find the files of a text: %w", err)
+	}
+	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, fmt.Errorf("find the files of a text: %w", err)
+		}
+		paths = append(paths, path)
+	}
+	return paths, rows.Err()
+}
+
+// SaveVersion records a version, replacing the record of the same file. A version with no path keeps the one its file was filed at.
+func (r *Repository) SaveVersion(ctx context.Context, vaultID domain.VaultID, one text.Record) error {
+	v, root := one.Version, one.Root
 	_, err := sqlwrite.Exec(ctx, r.write, getStatement("save"),
-		string(vaultID), v.Path, v.PluginID, v.Key, string(v.Source), v.SourceProperty.Key, v.SourceProperty.Value, string(v.Kind), v.File,
-		v.InputHash, v.TextHash, v.CreateTime.UnixNano())
+		string(vaultID), v.File, one.FileSize, one.FileTime.UnixNano(), v.Path, v.PluginID, v.Key, string(v.Source), string(v.Kind),
+		v.InputHash, v.TextHash, root.Size, root.Hash, root.Property.Key, root.Property.Value, v.IsPartial,
+		v.CreateTime.UnixNano(), one.WriteTime.UnixNano())
 	if err != nil {
 		return fmt.Errorf("save version %s of %s: %w", v.GetID(), v.Path, err)
 	}
 	return nil
 }
 
-// RemoveVersion removes the record of a version. A version that is not there is removed.
-func (r *Repository) RemoveVersion(ctx context.Context, vaultID domain.VaultID, path, pluginID, key string) error {
-	if _, err := sqlwrite.Exec(ctx, r.write, getStatement("remove"), string(vaultID), path, pluginID, key); err != nil {
-		return fmt.Errorf("remove version %s/%s of %s: %w", pluginID, key, path, err)
+// RemoveVersion removes the record of a file. A record that is not there is removed.
+func (r *Repository) RemoveVersion(ctx context.Context, vaultID domain.VaultID, file string) error {
+	if _, err := sqlwrite.Exec(ctx, r.write, getStatement("remove"), string(vaultID), file); err != nil {
+		return fmt.Errorf("remove the version of the file %s: %w", file, err)
 	}
 	return nil
 }
 
-// RemovePluginVersions removes every version a plugin made in a vault, and
-// returns the records it removed.
-func (r *Repository) RemovePluginVersions(ctx context.Context, vaultID domain.VaultID, pluginID string) ([]domain.TextVersion, error) {
-	var removed []domain.TextVersion
+// FileVersion files the version of a file at the path.
+func (r *Repository) FileVersion(ctx context.Context, vaultID domain.VaultID, file, path string) error {
+	if _, err := sqlwrite.Exec(ctx, r.write, getStatement("file_at"), path, string(vaultID), file); err != nil {
+		return fmt.Errorf("file the version of the file %s at %s: %w", file, path, err)
+	}
+	return nil
+}
+
+// ClearReading has the next pass over the vault read the text of the files at the paths again.
+func (r *Repository) ClearReading(ctx context.Context, vaultID domain.VaultID, paths []string) error {
+	return sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
+		for _, path := range paths {
+			if _, err := tx.ExecContext(ctx, getStatement("clear_reading"), string(vaultID), path); err != nil {
+				return fmt.Errorf("read %s again: %w", path, err)
+			}
+		}
+		return nil
+	})
+}
+
+// RecordFilesChanged stores the event of a change of each file in the change feed of the vault, so the plugins that
+// follow it look at the files again. A path the index holds no file at is left out.
+func (r *Repository) RecordFilesChanged(ctx context.Context, vaultID domain.VaultID, paths []string) error {
 	err := sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
-		listed, err := scan(tx.QueryContext(ctx, getStatement("list_plugin"), string(vaultID), pluginID))
-		if err != nil {
-			return err
+		for _, path := range paths {
+			var vault, source int64
+			err := tx.QueryRowContext(ctx, getStatement("source_row"), string(vaultID), path).Scan(&vault, &source)
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			}
+			if err != nil {
+				return fmt.Errorf("find the source at %s: %w", path, err)
+			}
+			if err := changefeed.Record(ctx, tx, vault, source, manifest.EventFileChanged); err != nil {
+				return err
+			}
 		}
-		if _, err := tx.ExecContext(ctx, getStatement("remove_plugin"), string(vaultID), pluginID); err != nil {
-			return fmt.Errorf("remove the versions of %s: %w", pluginID, err)
-		}
-		removed = listed
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return removed, nil
+	r.feed.Publish(vaultID)
+	return nil
 }
 
-// MoveVersions re-files the versions of what was at one path, and of everything
-// under it, at the path it now has. The versions of whatever was at the
-// destination are removed.
+// MoveVersions files the versions of what was at one path, and of everything
+// under it, at the path it now has.
 func (r *Repository) MoveVersions(ctx context.Context, vaultID domain.VaultID, from, to string) error {
-	if from == to {
-		return nil
-	}
 	return sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
 		return MoveVersionsInTx(ctx, tx, vaultID, from, to)
 	})
 }
 
-// MoveVersionsInTx re-files the versions of what was at one path, and of
+// MoveVersionsInTx files the versions of what was at one path, and of
 // everything under it, at the path it now has inside an open write transaction.
 func MoveVersionsInTx(ctx context.Context, tx *sqlwrite.Transaction, vaultID domain.VaultID, from, to string) error {
 	if from == to {
 		return nil
 	}
-	toFirst, toPast := getRangeUnder(to)
-	fromFirst, fromPast := getRangeUnder(from)
-	if _, err := tx.ExecContext(ctx, getStatement("clear_target"),
-		string(vaultID), to, toFirst, toPast, from, fromFirst, fromPast); err != nil {
-		return fmt.Errorf("clear the versions at %s: %w", to, err)
-	}
+	first, past := getRangeUnder(from)
 	// substr counts characters from one.
 	fromLen := utf8.RuneCountInString(from) + 1
-	if _, err := tx.ExecContext(ctx, getStatement("move"),
-		to, fromLen, string(vaultID), from, fromFirst, fromPast); err != nil {
+	if _, err := tx.ExecContext(ctx, getStatement("move"), to, fromLen, string(vaultID), from, first, past); err != nil {
 		return fmt.Errorf("move the versions of %s to %s: %w", from, to, err)
+	}
+	return nil
+}
+
+// ReleaseVersions files the versions of the path, and of everything under it, at no file: they wait for a file that
+// has their root.
+func (r *Repository) ReleaseVersions(ctx context.Context, vaultID domain.VaultID, path string) error {
+	first, past := getRangeUnder(path)
+	if _, err := sqlwrite.Exec(ctx, r.write, getStatement("release"), string(vaultID), path, first, past); err != nil {
+		return fmt.Errorf("release the versions of %s: %w", path, err)
 	}
 	return nil
 }
@@ -128,27 +192,33 @@ func getRangeUnder(folder string) (first, past string) {
 	return folder + "/", folder + "0"
 }
 
-func (r *Repository) query(ctx context.Context, query string, args ...any) ([]domain.TextVersion, error) {
+func (r *Repository) query(ctx context.Context, query string, args ...any) ([]text.Record, error) {
 	return scan(r.read.QueryContext(ctx, query, args...))
 }
 
-func scan(rows *sql.Rows, queryErr error) (out []domain.TextVersion, err error) {
+func scan(rows *sql.Rows, queryErr error) (out []text.Record, err error) {
 	if queryErr != nil {
 		return nil, fmt.Errorf("read versions: %w", queryErr)
 	}
 	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
 	for rows.Next() {
-		var v domain.TextVersion
-		var source, kind string
-		var created int64
-		if err := rows.Scan(&v.Path, &v.PluginID, &v.Key, &source, &v.SourceProperty.Key, &v.SourceProperty.Value, &kind, &v.File, &v.InputHash, &v.TextHash, &created); err != nil {
+		var one text.Record
+		var fileTime, created, written int64
+		v, root := &one.Version, &one.Root
+		if err := rows.Scan(&v.File, &one.FileSize, &fileTime, &v.Path, &v.PluginID, &v.Key, &v.Source, &v.Kind, &v.InputHash, &v.TextHash,
+			&root.Size, &root.Hash, &root.Property.Key, &root.Property.Value, &v.IsPartial, &created, &written); err != nil {
 			return nil, fmt.Errorf("read versions: %w", err)
 		}
-		v.Source, v.Kind, v.CreateTime = domain.TextVersionID(source), domain.TextKind(kind), time.Unix(0, created).UTC()
-		out = append(out, v)
+		if v.Source == "" {
+			v.SourceProperty = root.Property
+		}
+		one.FileTime, one.WriteTime, v.CreateTime = getTime(fileTime), getTime(written), getTime(created)
+		out = append(out, one)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("read versions: %w", err)
 	}
 	return out, nil
 }
+
+func getTime(nanos int64) time.Time { return time.Unix(0, nanos).UTC() }

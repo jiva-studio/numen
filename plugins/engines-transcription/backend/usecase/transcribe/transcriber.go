@@ -1,6 +1,5 @@
-// Package transcribe transcribes the recordings a user requests, writes the transcripts into the
-// plugin's own folder of the vault's store in the common format of text versions, and records each
-// with the host as a version of kind "transcript".
+// Package transcribe transcribes the recordings a user requests and puts each transcript to the host as a
+// version of kind "transcript".
 package transcribe
 
 import (

@@ -36,10 +36,10 @@ func TestFetchTextRecordsWhatFetchedTheText(t *testing.T) {
 func TestAFetchOfTheTextThatFailsReturnsTheErrorAndLetsTheNextRun(t *testing.T) {
 	boom := errors.New("the host is away")
 	for name, fail := range map[string]func(s *stubbedLinks, key string, err error){
-		"the site":    func(s *stubbedLinks, _ string, err error) { s.fetcher.textErr = err },
-		"the record":  func(s *stubbedLinks, key string, err error) { s.space.Folder.SetError("Read "+key+recordExt, err) },
-		"the file":    func(s *stubbedLinks, key string, err error) { s.space.Folder.SetError("Write "+key+textExt, err) },
-		"the version": func(s *stubbedLinks, _ string, err error) { s.space.Texts.SetError("PutVersion", err) },
+		"the site":                func(s *stubbedLinks, _ string, err error) { s.fetcher.textErr = err },
+		"the read of the record":  func(s *stubbedLinks, key string, err error) { s.space.Folder.SetError("Read "+key+recordExt, err) },
+		"the write of the record": func(s *stubbedLinks, key string, err error) { s.space.Folder.SetError("Write "+key+recordExt, err) },
+		"the version":             func(s *stubbedLinks, _ string, err error) { s.space.Texts.SetError("PutVersion", err) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newStubbedLinks(t)

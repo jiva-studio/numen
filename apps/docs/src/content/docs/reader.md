@@ -7,7 +7,7 @@ A PDF that is scans of paper has no text. The Document OCR plugin reads its page
 
 It reads a scan when you ask: **Recognise the text with Document OCR** in the [commands](/commands/), under **File**, or the [agent](/agent/) asked to read it. With **Recognize automatically** on, off by default, it also reads by itself every `.pdf`, `.png`, `.jpg`, `.jpeg`, `.gif` or `.webp` whose pages contain no text and that has no text yet.
 
-The result is stored in the OCR plugin's folder inside the vault's own `.numen/` folder, `.numen/md.numen.engines.ocr/`, one file per document.
+The result is stored inside the vault's own `.numen/` folder, in `.numen/texts/`, one file per document.
 
 The three models are the plugin's own dependencies, which numen fetches for it.
 

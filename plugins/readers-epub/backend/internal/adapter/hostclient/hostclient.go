@@ -60,11 +60,6 @@ func (h *Host) OpenTexts(id domain.VaultID) host.TextVersions {
 	return h.texts.With(id)
 }
 
-// OpenStore returns the plugin's store in a vault.
-func (h *Host) OpenStore(id domain.VaultID) host.StoreWriter {
-	return h.store.With(id)
-}
-
 func (h *Host) GetQueue() host.Queue {
 	return h.queue
 }

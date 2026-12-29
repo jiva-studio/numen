@@ -16,8 +16,7 @@ var (
 	errUnreadable = errors.New("cannot be opened")
 )
 
-// transcription runs one claimed recording through the model into the plugin's folder and the text
-// versions of its vault, and reports its progress as a task.
+// transcription runs one claimed recording through the model into the text versions of its vault, and reports its progress as a task.
 type transcription struct {
 	getFolder func(domain.VaultID) Folder
 	getTexts  func(domain.VaultID) host.TextVersions
@@ -59,7 +58,7 @@ type job struct {
 	path     string
 	key      string
 	fileHash string
-	store    transcripts
+	states   states
 	texts    host.TextVersions
 	turn     host.Turn
 }
@@ -70,22 +69,21 @@ func (t *transcription) run(ctx context.Context, vault domain.VaultID, path stri
 		return fmt.Errorf("read %s: %w", path, err)
 	}
 	fileHash := domain.HashContent(raw)
-	stores, texts := t.getFolder(vault), t.getTexts(vault)
 	j := &job{
 		vault: vault, path: path, key: selected.getKey(fileHash), fileHash: fileHash,
-		store: transcripts{store: stores, format: t.format}, texts: texts, turn: nil,
+		states: states{store: t.getFolder(vault), format: t.format}, texts: t.getTexts(vault), turn: nil,
 	}
 	unlock, err := t.tasks.LockContent(ctx, vault, j.key, func() { t.reportWaiting(ctx, j) })
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	isWhole, err := j.store.hasWhole(ctx, j.key)
+	isWhole, err := j.hasVersion(ctx, false)
 	if err != nil {
 		return err
 	}
 	if isWhole {
-		return recordWhole(ctx, j)
+		return j.states.deleteState(ctx, j.key)
 	}
 
 	if isSkipped, err := t.settleFailure(ctx, j); err != nil || isSkipped {
@@ -109,35 +107,21 @@ func (t *transcription) run(ctx context.Context, vault domain.VaultID, path stri
 	if err := t.recognizeJob(ctx, j, model, raw); err != nil {
 		return rememberFailure(ctx, j, err)
 	}
-	err = j.store.writeWhole(ctx, j.key)
-	if errors.Is(err, host.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	return recordWhole(ctx, j)
-}
-
-func recordWhole(ctx context.Context, j *job) error {
-	if err := putWholeVersion(ctx, j); err != nil {
-		return err
-	}
-	return j.store.deletePartial(ctx, j.key)
+	return j.putWhole(ctx)
 }
 
 func (t *transcription) settleFailure(ctx context.Context, j *job) (bool, error) {
 	if t.tasks.IsBackground(getTaskID(j.vault, j.path)) {
-		return j.store.hasFailed(ctx, j.key)
+		return j.states.hasFailed(ctx, j.key)
 	}
-	return false, j.store.clearFailure(ctx, j.key)
+	return false, j.states.clearFailure(ctx, j.key)
 }
 
 func rememberFailure(ctx context.Context, j *job, err error) error {
 	if errors.Is(err, context.Canceled) {
 		return err
 	}
-	return errors.Join(err, j.store.writeFailure(ctx, j.key, err))
+	return errors.Join(err, j.states.writeFailure(ctx, j.key, err))
 }
 
 func (t *transcription) recognizeJob(ctx context.Context, j *job, model ports.Recognizer, raw []byte) (err error) {
@@ -147,26 +131,6 @@ func (t *transcription) recognizeJob(ctx context.Context, j *job, model ports.Re
 	}
 	defer func() { err = errors.Join(err, recording.Close()) }()
 	return t.recognizeSegments(ctx, j, model, recording)
-}
-
-func putWholeVersion(ctx context.Context, j *job) error {
-	listing, err := j.texts.ListVersions(ctx, j.path)
-	if err != nil {
-		return err
-	}
-	for _, version := range listing.Versions {
-		if version.Key == j.key && version.PluginID == PluginID && isWholeFile(version) {
-			return nil
-		}
-	}
-	return putVersion(ctx, j, getFileName(j.key))
-}
-
-func putVersion(ctx context.Context, j *job, file string) error {
-	_, err := j.texts.PutVersion(ctx, host.TextPut{
-		Path: j.path, Key: j.key, Source: "", Kind: textKind, InputHash: j.fileHash, File: file,
-	})
-	return err
 }
 
 func (t *transcription) takeTurn(ctx context.Context, j *job) error {
@@ -188,7 +152,7 @@ func (t *transcription) reportWaiting(ctx context.Context, j *job) {
 }
 
 func (t *transcription) recognizeSegments(ctx context.Context, j *job, model ports.Recognizer, recording ports.Recording) error {
-	from, err := j.store.readProgress(ctx, j.key)
+	from, err := j.readProgress(ctx)
 	if err != nil {
 		return err
 	}
@@ -202,13 +166,10 @@ func (t *transcription) recognizeSegments(ctx context.Context, j *job, model por
 		if reached <= from {
 			return nil
 		}
-		if err := j.store.appendBatch(ctx, j.key, cues, reached); err != nil {
+		if err := j.putBatch(ctx, cues, reached); err != nil {
 			return err
 		}
 		from = reached
-		if err := putVersion(ctx, j, getPartialName(j.key)); err != nil {
-			return err
-		}
 		if err := t.yieldTurn(ctx, j); err != nil {
 			return err
 		}

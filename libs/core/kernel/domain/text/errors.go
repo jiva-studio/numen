@@ -8,9 +8,9 @@ var (
 	// version whose file changed since it was recorded.
 	ErrNoText        = errors.New("there is no such text")
 	ErrNotTextPlugin = errors.New("the plugin makes no text")
-	// ErrInvalidVersion is a version with no key, no kind or no file, a file
-	// that is not there or is not JSON Lines of segments, or a source that is
-	// no other version of the file.
+	// ErrInvalidVersion is a version with no key or no kind, one that keeps more
+	// segments than are stored, one made from other content than the file has, or
+	// a source that is no other version of the file.
 	ErrInvalidVersion = errors.New("the version is not valid")
 	// ErrFileUnreadable wraps the failure to stat, open or read the file whose hash is requested. A failure
 	// of the vault, of the index or of the context is returned without it.

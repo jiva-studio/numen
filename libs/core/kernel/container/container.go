@@ -228,6 +228,7 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 		ShouldRebuildIndex: c.ShouldRebuildIndex,
 		VaultReaders:       base.Readers, Writers: base.Writers, TextReaders: vaultwiring.GetTextReaders(res.TextReaders, texts), HandleError: settings.HandleError,
 	}
+	base.ReportTexts = getDataWake(exec)
 	base.FollowSetting = settingswiring.FollowSetting(settings)
 	base = setVaultSearch(base, plan.ChunkPolicy)
 	base.RecordLog = openOptionalRecordLog(base.IndexPath, res)
@@ -256,7 +257,9 @@ func openIndexedVault(plan vaultwiring.IndexPlan, v vaultwiring.Parts, db *vault
 }
 
 func openVaultTextVersions(v vaultwiring.Parts, db *vaultwiring.Index, plugins textversion.TextPlugins, chunks vaultwiring.ChunkPolicy) vaultwiring.Parts {
-	v.TextVersions = vaultwiring.NewTextVersions(v.Options, plugins, v.Clock, db)
+	v.TextVersions = vaultwiring.NewTextVersions(vaultwiring.TextVersionDeps{
+		Options: v.Options, Clock: v.Clock, AbsentFiles: v.AbsentFiles, Report: v.ReportTexts,
+	}, plugins, db)
 	return setVaultSearch(v, chunks)
 }
 

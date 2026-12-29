@@ -6,7 +6,6 @@ import (
 	"maps"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -28,14 +27,11 @@ func TestARecordingIsSentAsItIsAndItsTranscriptIsRecorded(t *testing.T) {
 	}
 	hash := domain.HashContent([]byte(lectureSound))
 	put := host.TextPut{
-		Path: lecture, Key: hash + "-en", Source: "", SourceProperty: domain.TextSourceProperty{}, Kind: "transcript", InputHash: hash, File: hash + "-en.jsonl",
+		Path: lecture, Key: hash + "-en", Source: "", SourceProperty: domain.TextSourceProperty{}, Kind: "transcript", InputHash: hash,
+		Segments: []domain.TextSegment{{Text: "The spring tide comes twice a month.\n", Selector: "[240,2500]"}},
 	}
-	if puts := s.space.Texts.ListPuts(); len(puts) != 1 || puts[0] != put {
+	if puts := s.space.Texts.ListPuts(); !reflect.DeepEqual(puts, []host.TextPut{put}) {
 		t.Errorf("the versions put are %+v, want %+v", puts, put)
-	}
-	text := s.space.Folder.GetFile(put.File)
-	if strings.Count(text, "\n") != 1 || !strings.Contains(text, `"The spring tide comes twice a month.\n"`) || !strings.Contains(text, "240,2500") {
-		t.Errorf("the transcript is %s, want the one cue with words, without the spaces around them", text)
 	}
 	s.checkNoTask(t)
 	s.checkReports(t)
@@ -56,7 +52,7 @@ func TestARecordingIsTranscribedAgainInAnotherLanguage(t *testing.T) {
 		t.Errorf("the server got %d requests, want one for each language", len(sent))
 	}
 	hash := domain.HashContent([]byte(lectureSound))
-	if puts := s.space.Texts.ListPuts(); len(puts) != 2 || puts[1].File != hash+"-ru.jsonl" || puts[1].InputHash != hash {
+	if puts := s.space.Texts.ListPuts(); len(puts) != 2 || puts[1].Key != hash+"-ru" || puts[1].InputHash != hash {
 		t.Errorf("the versions put are %+v, want the second of the Russian transcript", puts)
 	}
 }
@@ -119,9 +115,7 @@ func TestASpanTheFormatCannotEncodeFailsTheTaskAndWritesNoTranscript(t *testing.
 	s.transcribe(t, lecture)
 
 	s.checkFailure(t, lecture, "error.notTranscribed")
-	if names := s.space.Folder.ListNames(); len(names) != 0 {
-		t.Errorf("the folder holds %q, want no transcript", names)
-	}
+	s.checkPutPaths(t)
 }
 
 func TestATranscriptionReturnsTheErrorOfEachCallOfTheHost(t *testing.T) {
@@ -132,8 +126,7 @@ func TestATranscriptionReturnsTheErrorOfEachCallOfTheHost(t *testing.T) {
 		sent int
 	}{
 		{"the read of the recording", func(s *scene) { s.space.Vault.SetError("Read", errHost) }, "read " + lecture + ": the host went away", 0},
-		{"the lookup of the transcript", func(s *scene) { s.space.Folder.SetError("Read", errHost) }, "the host went away", 0},
-		{"the write of the transcript", func(s *scene) { s.space.Folder.SetError("Write", errHost) }, "the host went away", 1},
+		{"the lookup of the transcript", func(s *scene) { s.space.Texts.SetError("ListVersions", errHost) }, "the host went away", 0},
 		{"the put of the version", func(s *scene) { s.space.Texts.SetError("PutVersion", errHost) }, "the host went away", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

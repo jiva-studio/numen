@@ -3,79 +3,81 @@ package transcribe
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/transcript"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/transcriptjson"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/testsupport"
 )
 
-const heardLine = `{"text":"heard before\n","selector":{"t":[0,1]}}` + "\n"
+const stateName = "k.state.json"
 
-func newTranscripts() (transcripts, *testsupport.Folder) {
-	folder := testsupport.NewSpace("Lectures").Folder
-	return transcripts{store: folder, format: transcriptjson.Codec{}}, folder
+func newJob(state string) (*job, *testsupport.Space) {
+	space := testsupport.NewSpace("Lectures")
+	if state != "" {
+		space.Folder.SetFile(stateName, state)
+	}
+	return &job{
+		vault: "Lectures", path: lecture, key: "k", fileHash: "hash",
+		states: states{store: space.Folder, format: transcriptjson.Codec{}}, texts: space.Texts,
+	}, space
 }
 
-func TestAppendBatchAddsTheCuesAndRecordsTheProgress(t *testing.T) {
-	store, folder := newTranscripts()
-	folder.SetFile("k.state.json", `{"failure":"the model crashed"}`)
+func setPartial(space *testsupport.Space) {
+	space.Texts.SetText(lecture, "k", heardBefore())
+	space.Texts.SetVersions(lecture, "", domain.TextVersion{Path: lecture, PluginID: PluginID, Key: "k", IsPartial: true})
+}
 
-	if err := store.appendBatch(t.Context(), "k", []transcript.Cue{{Text: "heard before", From: 0, To: 1000}}, 1500); err != nil {
+func TestPutBatchAddsTheCuesAndRecordsTheProgress(t *testing.T) {
+	work, space := newJob(`{"ms":1000,"segments":1,"failure":"the model crashed"}`)
+	setPartial(space)
+
+	if err := work.putBatch(t.Context(), []transcript.Cue{{Text: "heard now", From: 1000, To: 1500}}, 1500); err != nil {
 		t.Fatal(err)
 	}
 
-	if got := folder.GetFile("k.partial.jsonl"); got != heardLine {
-		t.Errorf("the partial transcript holds %q, want %q", got, heardLine)
+	if got, want := space.Texts.GetText(lecture, "k"), "heard before\nheard now\n"; got != want {
+		t.Errorf("the partial transcript reads %q, want %q", got, want)
 	}
-	if got, want := folder.GetFile("k.state.json"), `{"ms":1500,"size":49,"failure":"the model crashed"}`; got != want {
+	if got, want := space.Folder.GetFile(stateName), `{"ms":1500,"segments":2,"failure":"the model crashed"}`; got != want {
 		t.Errorf("the state reads %s, want %s", got, want)
 	}
 }
 
-func TestReadProgressRepairsTheFilesOfAnInterruptedRun(t *testing.T) {
+func TestReadProgressStartsAgainWithoutAStateOrAPartialTranscript(t *testing.T) {
 	for _, tc := range []struct {
-		name        string
-		partial     string
-		state       string
-		wantMS      int
-		wantPartial string
-		wantState   string
+		name       string
+		hasPartial bool
+		state      string
+		wantMS     int
+		wantState  string
 	}{
 		{name: "nothing"},
-		{name: "a partial transcript without a state", partial: heardLine},
-		{name: "a state that cannot be read", partial: heardLine, state: "{broken"},
-		{name: "progress without its partial transcript", state: `{"ms":500,"size":10}`},
+		{name: "a partial transcript without a state", hasPartial: true},
+		{name: "a state that cannot be read", hasPartial: true, state: "{broken"},
+		{name: "progress without its partial transcript", state: `{"ms":500,"segments":1}`},
 		{
-			name: "progress and a failure without the partial transcript", state: `{"ms":500,"size":10,"failure":"the model crashed"}`,
+			name: "progress and a failure without the partial transcript", state: `{"ms":500,"segments":1,"failure":"the model crashed"}`,
 			wantState: `{"failure":"the model crashed"}`,
 		},
-		{name: "a state of negative size", partial: heardLine, state: `{"ms":500,"size":-5}`},
-		{name: "a partial transcript shorter than its state", partial: heardLine, state: `{"ms":500,"size":200}`},
 		{
-			name: "a partial transcript longer than its state", partial: heardLine + `{"text":"a batch that did not la`, state: `{"ms":1000,"size":49}`,
-			wantMS: 1000, wantPartial: heardLine, wantState: `{"ms":1000,"size":49}`,
+			name: "a partial transcript and its state", hasPartial: true, state: heardState,
+			wantMS: 1000, wantState: heardState,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			store, folder := newTranscripts()
-			if tc.partial != "" {
-				folder.SetFile("k.partial.jsonl", tc.partial)
-			}
-			if tc.state != "" {
-				folder.SetFile("k.state.json", tc.state)
+			work, space := newJob(tc.state)
+			if tc.hasPartial {
+				setPartial(space)
 			}
 
-			ms, err := store.readProgress(t.Context(), "k")
+			ms, err := work.readProgress(t.Context())
 
 			if ms != tc.wantMS || err != nil {
 				t.Errorf("readProgress = (%d, %v), want (%d, nil)", ms, err, tc.wantMS)
 			}
-			if got := folder.GetFile("k.partial.jsonl"); got != tc.wantPartial {
-				t.Errorf("the partial transcript holds %q, want %q", got, tc.wantPartial)
-			}
-			if got := folder.GetFile("k.state.json"); got != tc.wantState {
+			if got := space.Folder.GetFile(stateName); got != tc.wantState {
 				t.Errorf("the state reads %q, want %q", got, tc.wantState)
 			}
 		})
@@ -84,96 +86,69 @@ func TestReadProgressRepairsTheFilesOfAnInterruptedRun(t *testing.T) {
 
 func TestClearFailureKeepsTheProgressAlone(t *testing.T) {
 	for _, tc := range []struct{ name, state, want string }{
-		{"a failure after progress", `{"ms":500,"size":10,"failure":"the model crashed"}`, `{"ms":500,"size":10}`},
+		{"a failure after progress", `{"ms":500,"segments":10,"failure":"the model crashed"}`, `{"ms":500,"segments":10}`},
 		{"a failure without progress", `{"failure":"the model crashed"}`, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			store, folder := newTranscripts()
-			folder.SetFile("k.state.json", tc.state)
+			work, space := newJob(tc.state)
 
-			if err := store.clearFailure(t.Context(), "k"); err != nil {
+			if err := work.states.clearFailure(t.Context(), "k"); err != nil {
 				t.Fatal(err)
 			}
 
-			if got := folder.GetFile("k.state.json"); got != tc.want {
+			if got := space.Folder.GetFile(stateName); got != tc.want {
 				t.Errorf("the state reads %q, want %q", got, tc.want)
 			}
 		})
 	}
 }
 
-func TestDeletePartialKeepsTheWholeTranscript(t *testing.T) {
-	store, folder := newTranscripts()
-	folder.SetFile("k.jsonl", heardLine)
-	folder.SetFile("k.partial.jsonl", heardLine)
-	folder.SetFile("k.state.json", `{"ms":1000,"size":49}`)
-
-	if err := store.deletePartial(t.Context(), "k"); err != nil {
-		t.Fatal(err)
-	}
-
-	if names := folder.ListNames(); !slices.Equal(names, []string{"k.jsonl"}) {
-		t.Errorf("the folder holds %v, want the whole transcript alone", names)
-	}
-}
-
-func TestTheErrorsOfTheFolderAreReturned(t *testing.T) {
-	const progress = `{"ms":500,"size":2}`
-	hasWhole := func(ctx context.Context, store transcripts) error {
-		isWhole, err := store.hasWhole(ctx, "k")
-		if isWhole {
-			return errors.New("a whole transcript was found")
-		}
-		return err
-	}
-	readProgress := func(ctx context.Context, store transcripts) error {
-		ms, err := store.readProgress(ctx, "k")
+func TestTheErrorsOfTheHostAreReturned(t *testing.T) {
+	readProgress := func(ctx context.Context, work *job) error {
+		ms, err := work.readProgress(ctx)
 		if ms != 0 {
 			return errors.New("progress was returned")
 		}
 		return err
 	}
-	appendBatch := func(ctx context.Context, store transcripts) error {
-		return store.appendBatch(ctx, "k", []transcript.Cue{{Text: "hi", From: 0, To: 100}}, 100)
+	putBatch := func(ctx context.Context, work *job) error {
+		return work.putBatch(ctx, []transcript.Cue{{Text: "hi", From: 0, To: 100}}, 100)
 	}
-	writeWhole := func(ctx context.Context, store transcripts) error { return store.writeWhole(ctx, "k") }
-	deletePartial := func(ctx context.Context, store transcripts) error { return store.deletePartial(ctx, "k") }
-	for _, tc := range []struct {
-		name  string
-		call  func(ctx context.Context, store transcripts) error
-		fails string
+	putWhole := func(ctx context.Context, work *job) error { return work.putWhole(ctx) }
+	errDisk := errors.New("disk error")
+	failFolder := func(call string) func(*testsupport.Space) {
+		return func(space *testsupport.Space) { space.Folder.SetError(call+" "+stateName, errDisk) }
+	}
+	failTexts := func(call string) func(*testsupport.Space) {
+		return func(space *testsupport.Space) { space.Texts.SetError(call, errDisk) }
+	}
+	for name, tc := range map[string]struct {
+		call  func(ctx context.Context, work *job) error
+		fail  func(space *testsupport.Space)
 		state string
 	}{
-		{"hasWhole", hasWhole, "Read k.jsonl", progress},
-		{"readProgress", readProgress, "Read k.state.json", progress},
-		{"readProgress", readProgress, "Read k.partial.jsonl", progress},
-		{"readProgress", readProgress, "Write k.partial.jsonl", progress},
-		{"readProgress of a broken state", readProgress, "Delete k.partial.jsonl", "{broken"},
-		{"readProgress of a broken state", readProgress, "Delete k.state.json", "{broken"},
-		{"readProgress of a short partial transcript", readProgress, "Delete k.partial.jsonl", `{"ms":500,"size":200}`},
-		{"appendBatch", appendBatch, "Read k.state.json", progress},
-		{"appendBatch", appendBatch, "Append k.partial.jsonl", progress},
-		{"appendBatch", appendBatch, "Read k.partial.jsonl", progress},
-		{"appendBatch", appendBatch, "Write k.state.json", progress},
-		{"writeWhole", writeWhole, "Read k.partial.jsonl", progress},
-		{"writeWhole", writeWhole, "Write k.jsonl", progress},
-		{"deletePartial", deletePartial, "Delete k.partial.jsonl", progress},
-		{"deletePartial", deletePartial, "Delete k.state.json", progress},
-		{"hasFailed", func(ctx context.Context, store transcripts) error {
-			_, err := store.hasFailed(ctx, "k")
+		"readProgress, the state":             {readProgress, failFolder("Read"), heardState},
+		"readProgress, the versions":          {readProgress, failTexts("ListVersions"), heardState},
+		"readProgress of a broken state":      {readProgress, failFolder("Delete"), "{broken"},
+		"putBatch, the read of the state":     {putBatch, failFolder("Read"), heardState},
+		"putBatch, the version":               {putBatch, failTexts("PutVersion partial"), heardState},
+		"putBatch, the write of the state":    {putBatch, failFolder("Write"), heardState},
+		"putWhole, the read of the state":     {putWhole, failFolder("Read"), heardState},
+		"putWhole, the version":               {putWhole, failTexts("PutVersion whole"), heardState},
+		"putWhole, the deletion of the state": {putWhole, failFolder("Delete"), heardState},
+		"hasFailed": {func(ctx context.Context, work *job) error {
+			_, err := work.states.hasFailed(ctx, "k")
 			return err
-		}, "Read k.state.json", progress},
-		{"writeFailure", func(ctx context.Context, store transcripts) error { return store.writeFailure(ctx, "k", errBoom) }, "Read k.state.json", progress},
-		{"clearFailure", func(ctx context.Context, store transcripts) error { return store.clearFailure(ctx, "k") }, "Read k.state.json", progress},
+		}, failFolder("Read"), heardState},
+		"writeFailure": {func(ctx context.Context, work *job) error { return work.states.writeFailure(ctx, "k", errBoom) }, failFolder("Read"), heardState},
+		"clearFailure": {func(ctx context.Context, work *job) error { return work.states.clearFailure(ctx, "k") }, failFolder("Read"), heardState},
 	} {
-		t.Run(tc.name+" "+tc.fails, func(t *testing.T) {
-			store, folder := newTranscripts()
-			folder.SetFile("k.partial.jsonl", "12345")
-			folder.SetFile("k.state.json", tc.state)
-			errDisk := errors.New("disk error")
-			folder.SetError(tc.fails, errDisk)
+		t.Run(name, func(t *testing.T) {
+			work, space := newJob(tc.state)
+			setPartial(space)
+			tc.fail(space)
 
-			if err := tc.call(t.Context(), store); !errors.Is(err, errDisk) {
+			if err := tc.call(t.Context(), work); !errors.Is(err, errDisk) {
 				t.Errorf("the call returned %v, want %v", err, errDisk)
 			}
 		})

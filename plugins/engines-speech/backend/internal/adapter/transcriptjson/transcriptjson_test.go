@@ -8,7 +8,7 @@ import (
 )
 
 func TestParseStateReadsWhatEncodeStateEncoded(t *testing.T) {
-	want := transcript.State{MS: 61000, Size: 2048, Failure: "the model crashed"}
+	want := transcript.State{MS: 61000, SegmentCount: 2048, Failure: "the model crashed"}
 
 	raw, err := transcriptjson.Codec{}.EncodeState(want)
 	if err != nil {
@@ -25,12 +25,12 @@ func TestParseStateReadsWhatEncodeStateEncoded(t *testing.T) {
 }
 
 func TestAStateKeepsTheNamesOfItsKeys(t *testing.T) {
-	raw, err := transcriptjson.Codec{}.EncodeState(transcript.State{MS: 500, Size: 10, Failure: "the model crashed"})
+	raw, err := transcriptjson.Codec{}.EncodeState(transcript.State{MS: 500, SegmentCount: 10, Failure: "the model crashed"})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if want := `{"ms":500,"size":10,"failure":"the model crashed"}`; string(raw) != want {
+	if want := `{"ms":500,"segments":10,"failure":"the model crashed"}`; string(raw) != want {
 		t.Errorf("EncodeState = %s, want %s", raw, want)
 	}
 }

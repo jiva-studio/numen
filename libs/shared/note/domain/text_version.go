@@ -30,10 +30,11 @@ type TextSourceProperty struct {
 }
 
 // A TextVersion is the core record of one text of a vault file: who made it,
-// from what, of which kind, and the file in the maker folder.
+// from what, of which kind, and the name of its file in the folder of the texts of the vault.
 // A version has one root: Source (InputHash is its TextHash), SourceProperty
 // (InputHash empty), or neither (the file; InputHash is HashContent of the file).
-// TextHash is HashContent of File bytes. Hashes are as of when the version was made.
+// TextHash is HashContent of the encoded segments. Hashes are as of when the version was made.
+// A partial version is the beginning of a text its plugin is still making.
 type TextVersion struct {
 	Path           string
 	PluginID       string
@@ -44,6 +45,7 @@ type TextVersion struct {
 	File           string
 	InputHash      string
 	TextHash       string
+	IsPartial      bool
 	CreateTime     time.Time
 }
 

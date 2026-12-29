@@ -28,7 +28,6 @@ type Scan struct {
 	indexedVal  FileStats
 	maintenance IndexMaintenance
 	sources     ScanSources
-	versions    OrphanVersions
 
 	Cut chunking.CutNotes
 
@@ -62,15 +61,8 @@ func NewScan(
 ) Scan {
 	return Scan{
 		readers: readers, vaults: vaults, notes: notes,
-		indexedVal: queries, maintenance: maintenance, sources: sources, versions: noOrphanVersions{},
+		indexedVal: queries, maintenance: maintenance, sources: sources,
 	}
-}
-
-// NewScanWithVersions returns base deleting the text versions of every note it removes, and of what
-// lies under its path.
-func NewScanWithVersions(base Scan, versions OrphanVersions) Scan {
-	base.versions = versions
-	return base
 }
 
 // ScanWithProgress runs Execute with onProgress reporting each group when non-nil.
@@ -323,10 +315,6 @@ func (u Scan) removeGoneFiles(
 		return fmt.Errorf("the deleted notes of %s cannot be removed from the index: %w", v.Name, err)
 	}
 	res.Removed = len(removed)
-	// A note the walk listed is in the vault, though it is not on this device.
-	if err := deleteOrphanVersions(ctx, u.versions, v, getUnlistedPaths(removed, walk.found)); err != nil {
-		return fmt.Errorf("the text versions of the deleted notes of %s cannot be removed: %w", v.Name, err)
-	}
 	return nil
 }
 

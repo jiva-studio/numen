@@ -189,7 +189,7 @@ func (d *DB) Feed() FeedStore { return FeedStore{read: d.read, changes: d.feed} 
 
 // Vaults is the registry of the vaults and the records the index keeps for each of them.
 func (d *DB) Vaults() VaultStore {
-	return VaultStore{write: d.write, read: d.read, cache: d.noteCache, historyChanges: d.historyChanges}
+	return VaultStore{write: d.write, read: d.read, cache: d.noteCache, feed: d.feed, historyChanges: d.historyChanges}
 }
 
 // Maintenance writes, so it takes the pool that is allowed to.

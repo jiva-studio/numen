@@ -15,8 +15,7 @@ export const file_numen_v1_textsegment: GenFile = /*@__PURE__*/
   fileDesc("ChpudW1lbi92MS90ZXh0c2VnbWVudC5wcm90bxIIbnVtZW4udjEiPgoLVGV4dFNlZ21lbnQSDAoEdGV4dBgBIAEoCRIPCgdoZWFkaW5nGAIgASgJEhAKCHNlbGVjdG9yGAMgASgJQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw");
 
 /**
- * TextSegment is one segment of a text. A version file holds one segment per
- * line as JSON: {"text", "heading"?, "selector"?}.
+ * TextSegment is one segment of a text.
  *
  * heading is the heading the segment opens, and empty for a segment inside one.
  * selector locates the segment in the file the text was made from, as JSON; it

@@ -1,6 +1,5 @@
-// Package transcribe transcribes the recordings of a vault through the Compute server, writes each transcript into
-// the plugin's own folder of the vault's store in the common format of text versions, and records it with the host
-// as a version of kind "transcript".
+// Package transcribe transcribes the recordings of a vault through the Compute server and puts each transcript to
+// the host as a version of kind "transcript".
 package transcribe
 
 import (
@@ -70,12 +69,6 @@ type Files interface {
 	ReadFile(ctx context.Context, vault domain.VaultID, path string) ([]byte, error)
 	// GetShownVaultID returns the vault the window of the host shows.
 	GetShownVaultID(ctx context.Context) (domain.VaultID, error)
-}
-
-// Folder is the plugin's folder in the store of a vault, as the transcripts use it.
-type Folder interface {
-	host.StoreWriter
-	Read(ctx context.Context, name string) ([]byte, error)
 }
 
 // Tasks is the list of tasks of the host.
@@ -300,8 +293,8 @@ func (t *Transcriber) run(ctx context.Context, ref recordingRef, check versionCh
 	}
 	hash := domain.HashContent(raw)
 	j := job{path: ref.path, hash: hash, key: hash + "-" + ref.language, vault: t.deps.Host.GetVault(ref.vault)}
-	isKept, err := j.putKeptVersion(ctx)
-	if err != nil || isKept {
+	isMade, err := j.hasTranscript(ctx)
+	if err != nil || isMade {
 		return err
 	}
 	contentType, isListed := recording.GetContentType(ref.path)
@@ -316,10 +309,7 @@ func (t *Transcriber) run(ctx context.Context, ref recordingRef, check versionCh
 	if err != nil {
 		return err
 	}
-	if err := host.WriteText(ctx, j.vault.Folder, j.getFileName(), segments); err != nil {
-		return err
-	}
-	return j.putVersion(ctx)
+	return j.putVersion(ctx, segments)
 }
 
 func (t *Transcriber) transcribeRecording(ctx context.Context, rec transcript.Recording) ([]transcript.Cue, error) {

@@ -2,6 +2,8 @@ package testsupport
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -39,6 +41,24 @@ func (t *Texts) AddLiveVersion(version domain.TextVersion, segments []domain.Tex
 	listing := t.Versions[version.Path]
 	t.Versions[version.Path] = host.TextVersionList{Versions: append(listing.Versions, version), Live: version.GetID()}
 	t.Pages[VersionAddress{Path: version.Path, ID: version.GetID()}] = map[string]host.TextPage{"": {Segments: segments, NextCursor: ""}}
+}
+
+// GetPutText returns the segments of the last version the plugin put as JSON, one a line, and nothing where it put none.
+func (t *Texts) GetPutText() string {
+	if len(t.Puts) == 0 {
+		return ""
+	}
+	var lines strings.Builder
+	encoder := json.NewEncoder(&lines)
+	encoder.SetEscapeHTML(false)
+	for _, segment := range t.Puts[len(t.Puts)-1].Segments {
+		_ = encoder.Encode(struct {
+			Text     string          `json:"text"`
+			Heading  string          `json:"heading,omitempty"`
+			Selector json.RawMessage `json:"selector,omitempty"`
+		}{segment.Text, segment.Heading, json.RawMessage(segment.Selector)})
+	}
+	return lines.String()
 }
 
 func (t *Texts) ListVersions(ctx context.Context, path string) (host.TextVersionList, error) {

@@ -267,5 +267,7 @@
   "data.history.description": "Earlier versions of your notes",
   "data.embeddings": "Embeddings",
   "data.embeddings.description": "Data for search by meaning",
+  "data.texts": "Texts of files",
+  "data.texts.description": "Texts of books, scans and recordings",
   "group.speech": "Speech"
 }

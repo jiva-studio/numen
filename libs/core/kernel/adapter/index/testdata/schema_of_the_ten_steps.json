@@ -126,8 +126,28 @@
   },
   {
     "kind": "index",
-    "name": "text_versions_by_plugin",
-    "body": "CREATE INDEX text_versions_by_plugin ON text_versions (vault, plugin_id)"
+    "name": "sources_by_size",
+    "body": "CREATE INDEX sources_by_size ON sources (vault_id, size)"
+  },
+  {
+    "kind": "index",
+    "name": "text_versions_by_content",
+    "body": "CREATE INDEX text_versions_by_content ON text_versions (vault, root_hash)"
+  },
+  {
+    "kind": "index",
+    "name": "text_versions_by_path",
+    "body": "CREATE INDEX text_versions_by_path ON text_versions (vault, path)"
+  },
+  {
+    "kind": "index",
+    "name": "text_versions_by_property",
+    "body": "CREATE INDEX text_versions_by_property ON text_versions (vault, root_property_key, root_property_value)"
+  },
+  {
+    "kind": "index",
+    "name": "text_versions_by_size",
+    "body": "CREATE INDEX text_versions_by_size ON text_versions (vault, root_size)"
   },
   {
     "kind": "index",
@@ -337,7 +357,7 @@
   {
     "kind": "table",
     "name": "text_versions",
-    "body": "CREATE TABLE text_versions (\n    id                    INTEGER PRIMARY KEY,\n    vault                 TEXT NOT NULL,\n    path                  TEXT NOT NULL,\n    plugin_id             TEXT NOT NULL,\n    key                   TEXT NOT NULL,\n    source_version_id     TEXT NOT NULL,\n    source_property_key   TEXT NOT NULL DEFAULT '',\n    source_property_value TEXT NOT NULL DEFAULT '',\n    kind                  TEXT NOT NULL,\n    file                  TEXT NOT NULL,\n    input_hash            TEXT NOT NULL,\n    text_hash             TEXT NOT NULL,\n    create_time           INTEGER NOT NULL,\n    UNIQUE (vault, path, plugin_id, key)\n)"
+    "body": "CREATE TABLE text_versions (\n    id                  INTEGER PRIMARY KEY,\n    vault               TEXT    NOT NULL,\n    file                TEXT    NOT NULL,\n    file_size           INTEGER NOT NULL,\n    file_modified       INTEGER NOT NULL,\n    path                TEXT    NOT NULL,\n    plugin_id           TEXT    NOT NULL,\n    key                 TEXT    NOT NULL,\n    source_version_id   TEXT    NOT NULL,\n    kind                TEXT    NOT NULL,\n    input_hash          TEXT    NOT NULL,\n    text_hash           TEXT    NOT NULL,\n    root_size           INTEGER NOT NULL,\n    root_hash           TEXT    NOT NULL,\n    root_property_key   TEXT    NOT NULL,\n    root_property_value TEXT    NOT NULL,\n    is_partial          INTEGER NOT NULL,\n    create_time         INTEGER NOT NULL,\n    write_time          INTEGER NOT NULL,\n    UNIQUE (vault, file)\n)"
   },
   {
     "kind": "table",

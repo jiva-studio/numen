@@ -2,7 +2,6 @@ package indexing
 
 import (
 	"context"
-	"errors"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
@@ -28,25 +27,12 @@ type VaultOpener struct {
 	scan     Rebuildable
 	Buffered WriteRecorder
 	Refresh  Refresher
-	sweep    sweeper
+	temps    TempFiles
 }
 
 // TempFiles deletes the temporary copies that saves which did not finish left in a vault.
 type TempFiles interface {
 	RemoveTempFiles(ctx context.Context, v domain.Vault) error
-}
-
-type sweeper interface {
-	removeLeftovers(ctx context.Context, v domain.Vault) error
-}
-
-type vaultSweep struct {
-	versions *SweepVersions
-	temps    TempFiles
-}
-
-func (s vaultSweep) removeLeftovers(ctx context.Context, v domain.Vault) error {
-	return errors.Join(s.versions.Execute(ctx, v), s.temps.RemoveTempFiles(ctx, v))
 }
 
 // Rebuildable is the walk of a vault, which can be set to rebuild the index instead of trusting it.
@@ -55,16 +41,16 @@ type Rebuildable interface {
 }
 
 // ConfigureVaultOpener constructs a VaultOpener with the given watcher, scan, buffered repository, refresh,
-// sweep and temporary copies.
+// and temporary copies.
 func ConfigureVaultOpener(
-	watcher VaultWatcher, scan Rebuildable, buffered WriteRecorder, refresh Refresher, sweep *SweepVersions, temps TempFiles,
+	watcher VaultWatcher, scan Rebuildable, buffered WriteRecorder, refresh Refresher, temps TempFiles,
 ) *VaultOpener {
 	return &VaultOpener{
 		watcher:  watcher,
 		scan:     scan,
 		Buffered: buffered,
 		Refresh:  refresh,
-		sweep:    vaultSweep{versions: sweep, temps: temps},
+		temps:    temps,
 	}
 }
 
@@ -85,7 +71,7 @@ func (o *VaultOpener) Begin(
 		buffered:     o.Buffered,
 		refresh:      o.Refresh,
 		scan:         scan,
-		sweep:        o.sweep,
+		temps:        o.temps,
 		vault:        v,
 		errorHandler: errorHandler,
 	}
@@ -102,7 +88,7 @@ type OpenVault struct {
 	buffered     WriteRecorder
 	refresh      Refresher
 	scan         progressScanner
-	sweep        sweeper
+	temps        TempFiles
 	vault        domain.Vault
 	errorHandler window.ErrorHandler
 	watching     runner
@@ -129,8 +115,8 @@ func (o *OpenVault) GetUnwatchedReason() error { return o.unwatched }
 // GetUnwatchedFolders yields why folders of a followed vault are not watched.
 func (o *OpenVault) GetUnwatchedFolders() <-chan error { return o.unwatchedFolders }
 
-// Read traverses the vault into the index and returns what the walk did. It then deletes the text versions of the
-// paths the index and the vault no longer hold, and the temporary copies saves that did not finish left.
+// Read traverses the vault into the index and returns what the walk did. It then deletes the
+// temporary copies saves that did not finish left.
 func (o *OpenVault) Read(ctx context.Context, during func()) (vaultreading.ScanResult, error) {
 	o.buffered.StartRecording()
 
@@ -147,7 +133,7 @@ func (o *OpenVault) Read(ctx context.Context, during func()) (vaultreading.ScanR
 	if _, err := o.refresh.Execute(ctx, o.vault, recSession); err != nil {
 		o.handleError(err)
 	}
-	if err := o.sweep.removeLeftovers(ctx, o.vault); err != nil {
+	if err := o.temps.RemoveTempFiles(ctx, o.vault); err != nil {
 		o.handleError(err)
 	}
 	return res, nil

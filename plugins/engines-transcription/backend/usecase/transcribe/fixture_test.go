@@ -1,9 +1,7 @@
 package transcribe
 
 import (
-	"bufio"
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -189,6 +187,31 @@ func (s *scene) connect(t *testing.T, h Host) {
 	s.requests = NewRequests(s.transcriber, func(id domain.VaultID) Vault { return s.spaces.Get(id).Vault }, h.GetTexts)
 }
 
+// heardBefore is the text an interrupted run kept of the first second of a recording.
+func heardBefore() domain.TextSegment {
+	return domain.TextSegment{Text: "heard before\n", Selector: `{"t":[0,1]}`}
+}
+
+// heardState is the state beside the text of heardBefore.
+const heardState = `{"ms":1000,"segments":1}`
+
+func newOwnVersion(isPartial bool) domain.TextVersion {
+	return domain.TextVersion{Path: lecture, PluginID: PluginID, Key: getLectureKey(), Kind: textKind, InputHash: getLectureKey(), IsPartial: isPartial}
+}
+
+func (s *scene) interruptRun() {
+	s.space.Texts.SetText(lecture, getLectureKey(), heardBefore())
+	s.space.Texts.SetVersions(lecture, "", newOwnVersion(true))
+	s.space.Folder.SetFile(getStateName(getLectureKey()), heardState)
+}
+
+func (s *scene) checkNoFile(t *testing.T) {
+	t.Helper()
+	if names := s.space.Folder.ListNames(); len(names) != 0 {
+		t.Errorf("the folder holds %v, want nothing", names)
+	}
+}
+
 func (s *scene) getReportedErrors() []string {
 	s.reportedMu.Lock()
 	defer s.reportedMu.Unlock()
@@ -237,27 +260,12 @@ func checkTranscript(t *testing.T, space *testsupport.Space, path, want string) 
 		t.Fatalf("no version of %s was put", path)
 	}
 	last := puts[len(puts)-1]
-	if last.File != getFileName(last.Key) {
-		t.Errorf("the last version of %s is in %s, want the whole transcript", path, last.File)
+	if last.IsPartial {
+		t.Errorf("the last version of %s is partial, want the whole transcript", path)
 	}
-	if got := readText(t, space.Folder.GetFile(last.File)); got != want {
+	if got := space.Texts.GetText(path, last.Key); got != want {
 		t.Errorf("the transcript of %s reads %q, want %q", path, got, want)
 	}
-}
-
-func readText(t *testing.T, content string) string {
-	t.Helper()
-	var text strings.Builder
-	for lines := bufio.NewScanner(strings.NewReader(content)); lines.Scan(); {
-		var segment struct {
-			Text string `json:"text"`
-		}
-		if err := json.Unmarshal(lines.Bytes(), &segment); err != nil {
-			t.Fatalf("read %q: %v", lines.Text(), err)
-		}
-		text.WriteString(segment.Text)
-	}
-	return text.String()
 }
 
 func waitUntil(t *testing.T, what string, condition func() bool) {

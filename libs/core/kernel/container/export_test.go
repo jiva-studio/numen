@@ -291,7 +291,9 @@ func GetRefresh(c TestInstallation, db *Index) indexing.Refresh {
 }
 
 func (c TestInstallation) openTextVersions(db *Index) *vaultwiring.TextVersions {
-	return vaultwiring.NewTextVersions(vaultconfig.Options{ServiceDir: c.ServiceDir}, getRunningExecution(c.Execution, c.SafeMode).Runtime.Listing, GetClock(c.Resources), db)
+	return vaultwiring.NewTextVersions(vaultwiring.TextVersionDeps{
+		Options: vaultconfig.Options{ServiceDir: c.ServiceDir}, Clock: GetClock(c.Resources), AbsentFiles: db.Vaults().AbsentFiles(),
+	}, getRunningExecution(c.Execution, c.SafeMode).Runtime.Listing, db)
 }
 
 // These aliases let external container tests inspect the composition they exercise.

@@ -196,9 +196,9 @@ func newSceneOf(t *testing.T, format transcribe.TextFormat) *scene {
 			Files: hostfiles.New(func(id domain.VaultID) hostfiles.Vault { return spaces.Get(id).Vault }),
 			GetVault: func(id domain.VaultID) transcribe.Vault {
 				if vault := spaces.Get(id); vault != space {
-					return transcribe.Vault{Folder: vault.Folder, Texts: vault.Texts, Format: format}
+					return transcribe.Vault{Texts: vault.Texts, Format: format}
 				}
-				return transcribe.Vault{Folder: space.Folder, Texts: s.texts, Format: format}
+				return transcribe.Vault{Texts: s.texts, Format: format}
 			},
 			Tasks: s.tasks, NotifyRunEnd: s.recordRunEnd,
 		},
@@ -299,13 +299,8 @@ func (s *scene) checkPutPaths(t *testing.T, want ...string) {
 	}
 }
 
-func getTranscriptFile(content string) string {
-	return domain.HashContent([]byte(content)) + "-en.jsonl"
-}
-
 func newTranscriptVersion(path, content string) domain.TextVersion {
-	key := domain.HashContent([]byte(content)) + "-en"
-	return domain.TextVersion{Path: path, PluginID: transcribe.PluginID, Key: key, File: key + ".jsonl"}
+	return domain.TextVersion{Path: path, PluginID: transcribe.PluginID, Key: domain.HashContent([]byte(content)) + "-en", Kind: "transcript"}
 }
 
 func checkErrorText(t *testing.T, err error, want string) {

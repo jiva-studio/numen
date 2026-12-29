@@ -97,16 +97,16 @@ func (t *TextFetch) fetchText(ctx context.Context, saved records, link Link) err
 	if err != nil {
 		return err
 	}
-	if err := saved.writeText(ctx, link.Key, segments, rec); err != nil {
+	if err := saved.writeRecord(ctx, link.Key, rec); err != nil {
 		return err
 	}
-	return t.putVersion(ctx, link, rec.Kind)
+	return t.putVersion(ctx, link, rec.Kind, segments)
 }
 
-func (t *TextFetch) putVersion(ctx context.Context, link Link, kind domain.TextKind) error {
+func (t *TextFetch) putVersion(ctx context.Context, link Link, kind domain.TextKind, segments []domain.TextSegment) error {
 	_, err := t.getTexts(link.Vault).PutVersion(ctx, host.TextPut{
 		Path: link.Path, Key: link.Key, SourceProperty: domain.TextSourceProperty{Key: urlKey, Value: link.URL},
-		Kind: kind, File: link.Key + textExt,
+		Kind: kind, Segments: segments,
 	})
 	return err
 }

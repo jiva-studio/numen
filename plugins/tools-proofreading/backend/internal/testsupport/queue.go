@@ -1,3 +1,5 @@
+// Package testsupport holds the stubs of the host the tests of the plugin are built with. Like every call to the
+// host, a call with a canceled context returns the error of the context.
 package testsupport
 
 import (

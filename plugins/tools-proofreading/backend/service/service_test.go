@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
@@ -24,15 +23,13 @@ const scanPath = "books/flywheel.pdf"
 
 // scene is the host of the proofreading with one text version of a scan.
 type scene struct {
-	folder *testsupport.Folder
-	texts  *testsupport.Texts
-	host   proofread.Host
+	texts *testsupport.Texts
+	host  proofread.Host
 }
 
 func newScene() *scene {
-	s := &scene{folder: testsupport.NewFolder(), texts: testsupport.NewTexts()}
+	s := &scene{texts: testsupport.NewTexts()}
 	s.host = proofread.Host{
-		Store:    func(domain.VaultID) host.StoreWriter { return s.folder },
 		GetTexts: func(domain.VaultID) proofread.Texts { return s.texts },
 		Queue:    &testsupport.Queue{},
 	}
@@ -58,7 +55,7 @@ func (s *scene) readPutText(t *testing.T) string {
 	if len(s.texts.Puts) == 0 {
 		t.Fatal("no version was put")
 	}
-	return string(s.folder.Files[s.texts.Puts[len(s.texts.Puts)-1].File])
+	return s.texts.GetPutText()
 }
 
 func answerWith(text string) model.Completer {
@@ -142,9 +139,8 @@ func TestACommandWithNoConnectionFailsWithNoVersion(t *testing.T) {
 func TestMountAndHostValidation(t *testing.T) {
 	s := newScene()
 	for _, incomplete := range []proofread.Host{
-		{GetTexts: s.host.GetTexts, Queue: s.host.Queue},
-		{Store: s.host.Store, Queue: s.host.Queue},
-		{Store: s.host.Store, GetTexts: s.host.GetTexts},
+		{Queue: s.host.Queue},
+		{GetTexts: s.host.GetTexts},
 	} {
 		if err := mount(server.New(), incomplete, failWith(connection.ErrNoConnection)); !errors.Is(err, errIncompleteHost) {
 			t.Errorf("incomplete host got %v, want %v", err, errIncompleteHost)
@@ -156,7 +152,7 @@ func TestMountAndHostValidation(t *testing.T) {
 	}
 
 	opened := openHostAt(hostcall.Endpoint{BaseURL: "http://127.0.0.1:1", Token: "tok"})
-	if opened.Store("v") == nil || opened.GetTexts("v") == nil || opened.Queue == nil {
+	if opened.GetTexts("v") == nil || opened.Queue == nil {
 		t.Errorf("openHostAt returned nil field: %+v", opened)
 	}
 

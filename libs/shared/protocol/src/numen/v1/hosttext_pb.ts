@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/hosttext.proto.
  */
 export const file_numen_v1_hosttext: GenFile = /*@__PURE__*/
-  fileDesc("ChdudW1lbi92MS9ob3N0dGV4dC5wcm90bxIIbnVtZW4udjEiMAoSVGV4dFNvdXJjZVByb3BlcnR5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCSL5AQoLVGV4dFZlcnNpb24SCgoCaWQYASABKAkSDAoEcGF0aBgCIAEoCRIRCglwbHVnaW5faWQYAyABKAkSCwoDa2V5GAQgASgJEhkKEXNvdXJjZV92ZXJzaW9uX2lkGAUgASgJEgwKBGtpbmQYBiABKAkSEgoKaW5wdXRfaGFzaBgHIAEoCRIRCgl0ZXh0X2hhc2gYCCABKAkSGwoTY3JlYXRlX3RpbWVfdW5peF9tcxgJIAEoAxIMCgRmaWxlGAogASgJEjUKD3NvdXJjZV9wcm9wZXJ0eRgLIAEoCzIcLm51bWVuLnYxLlRleHRTb3VyY2VQcm9wZXJ0eSK0AQoVUHV0VGV4dFZlcnNpb25SZXF1ZXN0EgwKBHBhdGgYASABKAkSCwoDa2V5GAIgASgJEhkKEXNvdXJjZV92ZXJzaW9uX2lkGAMgASgJEgwKBGtpbmQYBCABKAkSEgoKaW5wdXRfaGFzaBgFIAEoCRIMCgRmaWxlGAYgASgJEjUKD3NvdXJjZV9wcm9wZXJ0eRgHIAEoCzIcLm51bWVuLnYxLlRleHRTb3VyY2VQcm9wZXJ0eSJkChZQdXRUZXh0VmVyc2lvblJlc3BvbnNlEiYKB3ZlcnNpb24YASABKAsyFS5udW1lbi52MS5UZXh0VmVyc2lvbhIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSInChdMaXN0VGV4dFZlcnNpb25zUmVxdWVzdBIMCgRwYXRoGAEgASgJIoABChhMaXN0VGV4dFZlcnNpb25zUmVzcG9uc2USJwoIdmVyc2lvbnMYASADKAsyFS5udW1lbi52MS5UZXh0VmVyc2lvbhIXCg9saXZlX3ZlcnNpb25faWQYAiABKAkSIgoFZXJyb3IYAyABKA4yEy5udW1lbi52MS5FcnJvckNvZGUidgoPUmVhZFRleHRSZXF1ZXN0EgwKBHBhdGgYASABKAkSEgoKdmVyc2lvbl9pZBgCIAEoCRISCgpwYWdlX3Rva2VuGAMgASgJEg0KBXN0YXJ0GAQgASgDEhMKBmxlbmd0aBgFIAEoA0gAiAEBQgkKB19sZW5ndGgilQEKEFJlYWRUZXh0UmVzcG9uc2USJwoIc2VnbWVudHMYASADKAsyFS5udW1lbi52MS5UZXh0U2VnbWVudBIXCg9uZXh0X3BhZ2VfdG9rZW4YAiABKAkSIgoFZXJyb3IYAyABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSDQoFc3RhcnQYBCABKAMSDAoEc2l6ZRgFIAEoAzKEAgoPSG9zdFRleHRTZXJ2aWNlElMKDlB1dFRleHRWZXJzaW9uEh8ubnVtZW4udjEuUHV0VGV4dFZlcnNpb25SZXF1ZXN0GiAubnVtZW4udjEuUHV0VGV4dFZlcnNpb25SZXNwb25zZRJZChBMaXN0VGV4dFZlcnNpb25zEiEubnVtZW4udjEuTGlzdFRleHRWZXJzaW9uc1JlcXVlc3QaIi5udW1lbi52MS5MaXN0VGV4dFZlcnNpb25zUmVzcG9uc2USQQoIUmVhZFRleHQSGS5udW1lbi52MS5SZWFkVGV4dFJlcXVlc3QaGi5udW1lbi52MS5SZWFkVGV4dFJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_numen_v1_shared, file_numen_v1_textsegment]);
+  fileDesc("ChdudW1lbi92MS9ob3N0dGV4dC5wcm90bxIIbnVtZW4udjEiMAoSVGV4dFNvdXJjZVByb3BlcnR5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCSL/AQoLVGV4dFZlcnNpb24SCgoCaWQYASABKAkSDAoEcGF0aBgCIAEoCRIRCglwbHVnaW5faWQYAyABKAkSCwoDa2V5GAQgASgJEhkKEXNvdXJjZV92ZXJzaW9uX2lkGAUgASgJEgwKBGtpbmQYBiABKAkSEgoKaW5wdXRfaGFzaBgHIAEoCRIRCgl0ZXh0X2hhc2gYCCABKAkSGwoTY3JlYXRlX3RpbWVfdW5peF9tcxgJIAEoAxI1Cg9zb3VyY2VfcHJvcGVydHkYCyABKAsyHC5udW1lbi52MS5UZXh0U291cmNlUHJvcGVydHkSEgoKaXNfcGFydGlhbBgMIAEoCCKbAgoVUHV0VGV4dFZlcnNpb25SZXF1ZXN0EgwKBHBhdGgYASABKAkSCwoDa2V5GAIgASgJEhkKEXNvdXJjZV92ZXJzaW9uX2lkGAMgASgJEgwKBGtpbmQYBCABKAkSEgoKaW5wdXRfaGFzaBgFIAEoCRI1Cg9zb3VyY2VfcHJvcGVydHkYByABKAsyHC5udW1lbi52MS5UZXh0U291cmNlUHJvcGVydHkSJwoIc2VnbWVudHMYCCADKAsyFS5udW1lbi52MS5UZXh0U2VnbWVudBIfChJrZXB0X3NlZ21lbnRfY291bnQYCSABKANIAIgBARISCgppc19wYXJ0aWFsGAogASgIQhUKE19rZXB0X3NlZ21lbnRfY291bnQiZAoWUHV0VGV4dFZlcnNpb25SZXNwb25zZRImCgd2ZXJzaW9uGAEgASgLMhUubnVtZW4udjEuVGV4dFZlcnNpb24SIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiJwoXTGlzdFRleHRWZXJzaW9uc1JlcXVlc3QSDAoEcGF0aBgBIAEoCSKAAQoYTGlzdFRleHRWZXJzaW9uc1Jlc3BvbnNlEicKCHZlcnNpb25zGAEgAygLMhUubnVtZW4udjEuVGV4dFZlcnNpb24SFwoPbGl2ZV92ZXJzaW9uX2lkGAIgASgJEiIKBWVycm9yGAMgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlInYKD1JlYWRUZXh0UmVxdWVzdBIMCgRwYXRoGAEgASgJEhIKCnZlcnNpb25faWQYAiABKAkSEgoKcGFnZV90b2tlbhgDIAEoCRINCgVzdGFydBgEIAEoAxITCgZsZW5ndGgYBSABKANIAIgBAUIJCgdfbGVuZ3RoIpUBChBSZWFkVGV4dFJlc3BvbnNlEicKCHNlZ21lbnRzGAEgAygLMhUubnVtZW4udjEuVGV4dFNlZ21lbnQSFwoPbmV4dF9wYWdlX3Rva2VuGAIgASgJEiIKBWVycm9yGAMgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEg0KBXN0YXJ0GAQgASgDEgwKBHNpemUYBSABKAMyhAIKD0hvc3RUZXh0U2VydmljZRJTCg5QdXRUZXh0VmVyc2lvbhIfLm51bWVuLnYxLlB1dFRleHRWZXJzaW9uUmVxdWVzdBogLm51bWVuLnYxLlB1dFRleHRWZXJzaW9uUmVzcG9uc2USWQoQTGlzdFRleHRWZXJzaW9ucxIhLm51bWVuLnYxLkxpc3RUZXh0VmVyc2lvbnNSZXF1ZXN0GiIubnVtZW4udjEuTGlzdFRleHRWZXJzaW9uc1Jlc3BvbnNlEkEKCFJlYWRUZXh0EhkubnVtZW4udjEuUmVhZFRleHRSZXF1ZXN0GhoubnVtZW4udjEuUmVhZFRleHRSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_shared, file_numen_v1_textsegment]);
 
 /**
  * TextSourceProperty is a frontmatter property of a note that a text version
@@ -48,9 +48,9 @@ export const TextSourcePropertySchema: GenMessage<TextSourceProperty> = /*@__PUR
  * input_hash is the hash of that version. source_property names a property of
  * the note: the version is live while the note's frontmatter holds the key as
  * that string, and input_hash is empty. With neither, the version is made from
- * the file, and input_hash is the SHA-256, in hex, of the file's bytes. file
- * is the name of the version's file in the folder of the plugin that made it;
- * text_hash is the SHA-256 of that file's bytes.
+ * the file, and input_hash is the SHA-256, in hex, of the file's bytes.
+ * text_hash is the SHA-256 of the segments as JSON Lines. is_partial is set
+ * while the plugin still makes the text.
  * kind is what the text is, as the plugin that made it names it;
  * the host compares it as an opaque string.
  *
@@ -103,14 +103,14 @@ export type TextVersion = Message<"numen.v1.TextVersion"> & {
   createTimeUnixMs: bigint;
 
   /**
-   * @generated from field: string file = 10;
-   */
-  file: string;
-
-  /**
    * @generated from field: numen.v1.TextSourceProperty source_property = 11;
    */
   sourceProperty?: TextSourceProperty | undefined;
+
+  /**
+   * @generated from field: bool is_partial = 12;
+   */
+  isPartial: boolean;
 };
 
 /**
@@ -150,19 +150,33 @@ export type PutTextVersionRequest = Message<"numen.v1.PutTextVersionRequest"> & 
   inputHash: string;
 
   /**
-   * file is the name of the version's file in the calling plugin's folder.
-   *
-   * @generated from field: string file = 6;
-   */
-  file: string;
-
-  /**
    * source_property is set for a version made from a property of the note,
    * with no source_version_id and no input_hash.
    *
    * @generated from field: numen.v1.TextSourceProperty source_property = 7;
    */
   sourceProperty?: TextSourceProperty | undefined;
+
+  /**
+   * @generated from field: repeated numen.v1.TextSegment segments = 8;
+   */
+  segments: TextSegment[];
+
+  /**
+   * The text is this many first segments of the version stored under the key,
+   * followed by segments. More than the version has is ERROR_CODE_INVALID, and
+   * so is a put with neither this count nor segments.
+   *
+   * @generated from field: optional int64 kept_segment_count = 9;
+   */
+  keptSegmentCount?: bigint | undefined;
+
+  /**
+   * is_partial is set while the plugin still makes the text.
+   *
+   * @generated from field: bool is_partial = 10;
+   */
+  isPartial: boolean;
 };
 
 /**
@@ -344,10 +358,8 @@ export const ReadTextResponseSchema: GenMessage<ReadTextResponse> = /*@__PURE__*
  */
 export const HostTextService: GenService<{
   /**
-   * PutTextVersion records a version of the calling plugin, or replaces the
-   * record it has under the key. The plugin writes the version's file into its
-   * folder first; the host reads the file and records its hash. Every put
-   * reindexes the file.
+   * PutTextVersion stores the text of a version of the calling plugin, or replaces
+   * the one it has under the key. Every put reindexes the file.
    *
    * @generated from rpc numen.v1.HostTextService.PutTextVersion
    */
@@ -367,8 +379,7 @@ export const HostTextService: GenService<{
     output: typeof ListTextVersionsResponseSchema;
   },
   /**
-   * ReadText returns one page of any version's segments, read by the host from
-   * the version's file.
+   * ReadText returns one page of any version's segments.
    *
    * @generated from rpc numen.v1.HostTextService.ReadText
    */

@@ -100,12 +100,14 @@ func scan(s scanner) (vault.AbsentFile, error) {
 	return f, nil
 }
 
-// RemoveAbsentFilesOfProviders deletes the entries of the providers in every vault.
+// RemoveAbsentFilesOfProviders deletes the entries of the providers in every vault. The text versions of the files stay.
 func (r *Repository) RemoveAbsentFilesOfProviders(ctx context.Context, providers []string) error {
 	err := sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
 		for _, provider := range providers {
-			if _, err := tx.ExecContext(ctx, removeProviderSQL, provider); err != nil {
-				return fmt.Errorf("remove the entries of %s: %w", provider, err)
+			for _, statement := range []string{releaseTextsSQL, removeProviderSQL} {
+				if _, err := tx.ExecContext(ctx, statement, provider); err != nil {
+					return fmt.Errorf("remove the entries of %s: %w", provider, err)
+				}
 			}
 		}
 		return nil

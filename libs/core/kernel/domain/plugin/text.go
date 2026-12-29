@@ -2,8 +2,8 @@ package plugin
 
 import "github.com/jiva-studio/numen/libs/shared/note/domain"
 
-// TextPut is what a plugin reports of one of its text versions. File is
-// the name of the version's file in the plugin's folder.
+// TextPut is one of the text versions of a plugin. The text is the first KeptSegmentCount segments of the version
+// stored under the key, followed by Segments.
 type TextPut struct {
 	Path           string
 	Key            string
@@ -11,7 +11,10 @@ type TextPut struct {
 	SourceProperty domain.TextSourceProperty
 	Kind           domain.TextKind
 	InputHash      string
-	File           string
+
+	KeptSegmentCount int
+	Segments         []domain.TextSegment
+	IsPartial        bool
 }
 
 // TextVersionList is the versions of a file and the live one, which is empty

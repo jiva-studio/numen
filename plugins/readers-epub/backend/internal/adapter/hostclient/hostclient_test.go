@@ -34,9 +34,6 @@ func TestOpenFromEnvAndAccessors(t *testing.T) {
 	if h.OpenTexts(vid) == nil {
 		t.Fatal("OpenTexts returned nil")
 	}
-	if h.OpenStore(vid) == nil {
-		t.Fatal("OpenStore returned nil")
-	}
 	if h.GetQueue() == nil {
 		t.Fatal("GetQueue returned nil")
 	}

@@ -114,7 +114,8 @@ func (u Remove) moveFilesToTrash(ctx context.Context, v domain.Vault, path strin
 
 func (u Remove) moveVersions(ctx context.Context, v domain.Vault, path, target string) error {
 	if target == "" {
-		return nil
+		// A file that was only listed is in no trash. A device that holds it deletes its text when the trash is emptied.
+		return u.filer.ReleaseVersions(ctx, v.ID, path)
 	}
 	// The text versions of a recording, a scan or a proofread text travel with
 	// the file, so moving it out of the trash brings them back.

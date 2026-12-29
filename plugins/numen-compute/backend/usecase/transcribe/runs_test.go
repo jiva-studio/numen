@@ -103,7 +103,7 @@ func TestAUserRequestGoesBeforeWaitingRecordingsAfterTheFirstRequestFails(t *tes
 
 func (s *scene) checkOrder(t *testing.T, want ...string) {
 	t.Helper()
-	if got := s.texts.listPaths(); !slices.Equal(got, want) {
+	if got := slices.Compact(s.texts.listPaths()); !slices.Equal(got, want) {
 		t.Errorf("listed the versions of %q, want %q", got, want)
 	}
 	if got := s.space.Vault.ListReads(); !slices.Equal(got, want) {

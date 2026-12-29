@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/linkrecord"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/linkjson"
@@ -51,8 +50,8 @@ func TestAnErrorOfTheFolderIsReturned(t *testing.T) {
 	}
 	stub.SetError("Read", nil)
 	stub.SetError("Write", boom)
-	if err := kept.writeText(t.Context(), "k", []domain.TextSegment{{Text: "hi"}}, linkrecord.Record{}); !errors.Is(err, boom) {
-		t.Errorf("writeText = %v, want %v", err, boom)
+	if err := kept.writeRecord(t.Context(), "k", linkrecord.Record{}); !errors.Is(err, boom) {
+		t.Errorf("writeRecord = %v, want %v", err, boom)
 	}
 	stub.SetError("Write", nil)
 	stub.SetError("List", boom)

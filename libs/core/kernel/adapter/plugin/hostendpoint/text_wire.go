@@ -6,6 +6,14 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
+func readSegments(segments []*v1.TextSegment) []domain.TextSegment {
+	out := make([]domain.TextSegment, 0, len(segments))
+	for _, s := range segments {
+		out = append(out, domain.TextSegment{Text: s.GetText(), Heading: s.GetHeading(), Selector: domain.Selector(s.GetSelector())})
+	}
+	return out
+}
+
 func writeSegments(segments []domain.TextSegment) []*v1.TextSegment {
 	out := make([]*v1.TextSegment, 0, len(segments))
 	for _, s := range segments {
@@ -25,7 +33,7 @@ func writeVersion(v domain.TextVersion) *v1.TextVersion {
 		InputHash:        v.InputHash,
 		TextHash:         v.TextHash,
 		CreateTimeUnixMs: v.CreateTime.UnixMilli(),
-		File:             v.File,
+		IsPartial:        v.IsPartial,
 		SourceProperty:   writeSourceProperty(v.SourceProperty),
 	}
 }

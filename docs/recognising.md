@@ -1,6 +1,6 @@
 # How a document's pages are read
 
-What a model reads off the pages of a scanned document, where it is kept, and what is done to it afterwards. Recognition is the plugin `engines-ocr` (`md.numen.engines.ocr`): it keeps each recognition in its own folder of the vault's store, `.numen/md.numen.engines.ocr/`, and gives it to the core as a positioned text version of the file, which is what the window shows and the index splits into chunks. The core keeps the record of the version in its own folder, `.numen/core/`; the plugin keeps the text.
+What a model reads off the pages of a scanned document, where it is kept, and what is done to it afterwards. Recognition is the plugin `engines-ocr` (`md.numen.engines.ocr`): it gives each recognition to the core as a positioned text version of the file, which is what the window shows and the index splits into chunks. The core keeps the text in `.numen/texts/`; the plugin keeps the progress of a recognition that has not ended in its own folder of the vault's store, `.numen/md.numen.engines.ocr/`.
 
 ## The record of one recognition
 
@@ -19,12 +19,12 @@ A recognition is one file, `<hash>.json`, where the hash is the SHA-256 of the f
 graph TD
     FILE["the scanned file"]
     RECORD[".numen/md.numen.engines.ocr/*.json<br/>pages, parts, rectangles"]
-    VERSION[".numen/core/<br/>the record of the version"]
+    VERSION[".numen/texts/<br/>the text version"]
     TEXT["the text a chunk is a place in"]
 
     FILE -->|"engines-ocr reads it"| RECORD
-    RECORD -->|"PutVersion: key recognition, format positioned"| VERSION
-    VERSION -->|"the core reads the text from the plugin"| TEXT
+    RECORD -->|"PutVersion: key recognition, with its text"| VERSION
+    VERSION -->|"the core reads the text"| TEXT
 ```
 
 ## What the text holds

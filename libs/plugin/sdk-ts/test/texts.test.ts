@@ -11,7 +11,7 @@ function createVersion(id: string): TextVersion {
     key,
     sourceVersionId: '',
     kind: 'transcript',
-    file: `${key}.jsonl`,
+    isPartial: false,
     createTime: new Date(0),
   }
 }

@@ -4,12 +4,12 @@ package transcript
 // as the millisecond of the recording and the size of the partial file at that moment, and the
 // reason its last run failed. The zero State keeps nothing.
 type State struct {
-	MS      int
-	Size    int64
-	Failure string
+	MS           int
+	SegmentCount int
+	Failure      string
 }
 
 // HasProgress reports whether the state records a partial transcript.
 func (s State) HasProgress() bool {
-	return s.MS > 0 || s.Size > 0
+	return s.MS > 0 || s.SegmentCount > 0
 }

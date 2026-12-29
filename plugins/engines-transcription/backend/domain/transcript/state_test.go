@@ -14,7 +14,7 @@ func TestStateHasProgress(t *testing.T) {
 		{transcript.State{}, false},
 		{transcript.State{Failure: "the model crashed"}, false},
 		{transcript.State{MS: 1000}, true},
-		{transcript.State{Size: 10}, true},
+		{transcript.State{SegmentCount: 10}, true},
 	}
 	for _, c := range cases {
 		if got := c.state.HasProgress(); got != c.want {

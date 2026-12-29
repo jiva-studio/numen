@@ -46,7 +46,7 @@ type TextVersionServiceClient interface {
 	// ListVersionItems lists every text version of a file as the items of a menu: its id, what a person reads
 	// it as and a second line.
 	ListVersionItems(context.Context, *connect.Request[v1.ListVersionItemsRequest]) (*connect.Response[v1.ListVersionItemsResponse], error)
-	// DeleteVersion deletes a text version of a file, its record and its file, and reports the file in
+	// DeleteVersion deletes a text version of a file, its record and its text, and reports the file in
 	// WatchVaultChangesResponse.version_paths.
 	DeleteVersion(context.Context, *connect.Request[v1.DeleteVersionRequest]) (*connect.Response[v1.DeleteVersionResponse], error)
 }
@@ -98,7 +98,7 @@ type TextVersionServiceHandler interface {
 	// ListVersionItems lists every text version of a file as the items of a menu: its id, what a person reads
 	// it as and a second line.
 	ListVersionItems(context.Context, *connect.Request[v1.ListVersionItemsRequest]) (*connect.Response[v1.ListVersionItemsResponse], error)
-	// DeleteVersion deletes a text version of a file, its record and its file, and reports the file in
+	// DeleteVersion deletes a text version of a file, its record and its text, and reports the file in
 	// WatchVaultChangesResponse.version_paths.
 	DeleteVersion(context.Context, *connect.Request[v1.DeleteVersionRequest]) (*connect.Response[v1.DeleteVersionResponse], error)
 }

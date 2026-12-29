@@ -53,7 +53,7 @@ type Space struct {
 
 func NewSpace(id domain.VaultID, pluginID string) *Space {
 	folder := NewFolder()
-	return &Space{Vault: NewVault(id), Feed: NewFeed(), Folder: folder, Texts: NewTexts(pluginID, folder)}
+	return &Space{Vault: NewVault(id), Feed: NewFeed(), Folder: folder, Texts: NewTexts(pluginID)}
 }
 
 // Spaces are the vaults of the host by id. The empty id names the vault the host shows, which is the first. The ids

@@ -77,9 +77,10 @@ func failText(code v1.ErrorCode) error {
 }
 
 func (c *TextClient) PutVersion(ctx context.Context, params TextPut) (domain.TextVersion, error) {
+	kept := int64(params.KeptSegmentCount)
 	res, err := c.rpc.PutTextVersion(ctx, newTextRequest(c, &v1.PutTextVersionRequest{
 		Path: params.Path, Key: params.Key, SourceVersionId: string(params.Source), Kind: string(params.Kind),
-		InputHash: params.InputHash, File: params.File,
+		InputHash: params.InputHash, KeptSegmentCount: &kept, Segments: writeTextSegments(params.Segments), IsPartial: params.IsPartial,
 		SourceProperty: writeSourceProperty(params.SourceProperty),
 	}))
 	if err != nil {
@@ -120,7 +121,7 @@ func (c *TextClient) ReadText(ctx context.Context, path string, id domain.TextVe
 func readTextVersion(v *v1.TextVersion) domain.TextVersion {
 	return domain.TextVersion{
 		Path: v.GetPath(), PluginID: v.GetPluginId(), Key: v.GetKey(), Source: domain.TextVersionID(v.GetSourceVersionId()),
-		Kind: domain.TextKind(v.GetKind()), File: v.GetFile(), InputHash: v.GetInputHash(), TextHash: v.GetTextHash(),
+		Kind: domain.TextKind(v.GetKind()), IsPartial: v.GetIsPartial(), InputHash: v.GetInputHash(), TextHash: v.GetTextHash(),
 		CreateTime:     time.UnixMilli(v.GetCreateTimeUnixMs()),
 		SourceProperty: domain.TextSourceProperty{Key: v.GetSourceProperty().GetKey(), Value: v.GetSourceProperty().GetValue()},
 	}
@@ -131,6 +132,14 @@ func writeSourceProperty(p domain.TextSourceProperty) *v1.TextSourceProperty {
 		return nil
 	}
 	return &v1.TextSourceProperty{Key: p.Key, Value: p.Value}
+}
+
+func writeTextSegments(segments []domain.TextSegment) []*v1.TextSegment {
+	out := make([]*v1.TextSegment, 0, len(segments))
+	for _, s := range segments {
+		out = append(out, &v1.TextSegment{Text: s.Text, Heading: s.Heading, Selector: string(s.Selector)})
+	}
+	return out
 }
 
 func readTextSegments(segments []*v1.TextSegment) []domain.TextSegment {

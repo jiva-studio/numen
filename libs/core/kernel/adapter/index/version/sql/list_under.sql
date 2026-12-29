@@ -1,6 +1,7 @@
--- The versions of a file, or of everything under a folder.
+-- The versions filed at a path, or at everything under it.
 -- Arguments: vault, the path, the range under the path.
-SELECT path, plugin_id, key, source_version_id, source_property_key, source_property_value, kind, file, input_hash, text_hash, create_time
+SELECT file, file_size, file_modified, path, plugin_id, key, source_version_id, kind, input_hash, text_hash,
+       root_size, root_hash, root_property_key, root_property_value, is_partial, create_time, write_time
 FROM text_versions
 WHERE vault = ? AND (path = ? OR (path >= ? AND path < ?))
-ORDER BY id;
+ORDER BY create_time, id;

@@ -27,6 +27,8 @@ func (fileOpsIndex) GetSourcesUnder(context.Context, domain.VaultID, string) ([]
 	return nil, nil
 }
 
+func (fileOpsIndex) ReleaseVersions(context.Context, domain.VaultID, string) error { return nil }
+
 func (fileOpsIndex) MoveVersions(context.Context, domain.VaultID, string, string) error {
 	return nil
 }

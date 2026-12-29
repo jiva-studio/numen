@@ -18,10 +18,10 @@ type sourceQueries struct {
 }
 
 // discoverer is the first pass: it records every file of the vault by its path, size and modification time,
-// and moves or removes the sources of the files that went, with the text versions of those removed.
+// and moves or removes the sources of the files that went. Their text versions stay: a file the walk did not meet
+// need not be deleted from the vault.
 type discoverer struct {
 	sources       sourceport.SourceRepository
-	versions      OrphanVersions
 	records       SourceRecords
 	lookup        RemovalLookup
 	shouldRebuild bool
@@ -29,7 +29,7 @@ type discoverer struct {
 
 func newDiscoverer(u Index) discoverer {
 	return discoverer{
-		sources: u.sources, versions: u.versions, records: u.queries.records, lookup: u.queries.lookup,
+		sources: u.sources, records: u.queries.records, lookup: u.queries.lookup,
 		shouldRebuild: u.shouldRebuildIndex,
 	}
 }
@@ -98,15 +98,8 @@ func (u discoverer) walkAndRecord(
 		switch ref.Kind {
 		case domain.KindFile:
 			found[ref.Path] = true
-			if ref.IsAbsent {
-				// The plugin that listed it sends its events; the row of a file that was held stays.
-				return nil
-			}
-			return u.recordFile(ctx, v, stats, ref, res)
+			return u.recordFile(ctx, v, on, stats, ref, res)
 		case domain.KindNote:
-			if ref.IsAbsent {
-				return nil
-			}
 			hasCut, err := u.checkNote(ctx, on, noteStats, ref, res)
 			if err != nil {
 				return err
@@ -125,21 +118,62 @@ func (u discoverer) walkAndRecord(
 func (u discoverer) recordFile(
 	ctx context.Context,
 	v domain.Vault,
+	on openVault,
 	stats map[string]domain.FileStat,
 	ref domain.FileStat,
 	res *vaultreading.IndexResult,
 ) error {
 	previous, isKnown := stats[ref.Path]
+	if ref.IsAbsent && !isKnown {
+		// The row of a file with no text would hide the arrival of its bytes from the plugins that make texts.
+		hasText, err := on.texts.IsTextSource(ctx, ref.Path)
+		if err != nil {
+			return fmt.Errorf("find the text of %s: %w", ref.Path, err)
+		}
+		if !hasText {
+			return nil
+		}
+	}
 	res.Seen++
-	if isKnown && !u.shouldRebuild && previous.IsUnchanged(ref) {
-		res.Unchanged++
-		return nil
+	if isKnown && !u.shouldRebuild {
+		isSame, err := u.hasSameContent(ctx, v, on, previous, ref)
+		if err != nil {
+			return err
+		}
+		if isSame {
+			res.Unchanged++
+			return nil
+		}
 	}
 	if err := u.sources.SaveSource(ctx, v.ID, domain.Source{FileStat: ref}); err != nil {
 		return fmt.Errorf("record %s: %w", ref.Path, err)
 	}
 	res.Recorded++
 	return nil
+}
+
+// hasSameContent reports whether the file is the one the index read. A file of the same size and another time has the
+// same content where its hash is the recorded one, as a listed file has after its bytes came.
+func (u discoverer) hasSameContent(ctx context.Context, v domain.Vault, on openVault, previous, ref domain.FileStat) (bool, error) {
+	if previous.IsUnchanged(ref) {
+		return true, nil
+	}
+	if previous.Size != ref.Size {
+		return false, nil
+	}
+	recorded, isKnown, err := u.lookup.GetSourceText(ctx, v.ID, ref.Path)
+	if err != nil {
+		return false, fmt.Errorf("read the index of %s: %w", ref.Path, err)
+	}
+	if !isKnown || recorded.ContentHash == "" {
+		return false, nil
+	}
+	hash, err := on.texts.GetContentHash(ctx, ref.Path)
+	if err != nil {
+		// The pass that cuts the file reports why it cannot be read.
+		return false, ctx.Err()
+	}
+	return hash == recorded.ContentHash, nil
 }
 
 func (u discoverer) checkNote(
@@ -196,9 +230,6 @@ func (u discoverer) removeGoneFiles(
 	slices.Sort(paths)
 	if err := u.sources.RemoveSources(ctx, v.ID, domain.KindFile, paths); err != nil {
 		return fmt.Errorf("remove: %w", err)
-	}
-	if err := deleteOrphanVersions(ctx, u.versions, v, paths); err != nil {
-		return fmt.Errorf("remove the text versions: %w", err)
 	}
 	res.Removed += len(paths)
 	return nil

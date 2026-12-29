@@ -21,10 +21,8 @@ import (
 const PluginID = "md.numen.tools.proofreading"
 
 func openHostAt(endpoint hostcall.Endpoint) proofread.Host {
-	store := host.NewStoreClient(endpoint)
 	texts := host.NewTextClient(endpoint)
 	return proofread.Host{
-		Store:    func(id domain.VaultID) host.StoreWriter { return store.With(id) },
 		GetTexts: func(id domain.VaultID) proofread.Texts { return texts.With(id) },
 		Queue:    host.NewQueueClient(endpoint),
 	}
@@ -45,10 +43,10 @@ func Mount(s *server.Server) error {
 	return mount(s, openHostAt(endpoint), chooseCompleter(model.NewCompleter(client)))
 }
 
-var errIncompleteHost = errors.New("proofreading needs the store, the texts and the queue of the host")
+var errIncompleteHost = errors.New("proofreading needs the texts and the queue of the host")
 
 func mount(s *server.Server, h proofread.Host, complete model.Completer) error {
-	if h.Store == nil || h.GetTexts == nil || h.Queue == nil {
+	if h.GetTexts == nil || h.Queue == nil {
 		return errIncompleteHost
 	}
 	current := settings.NewStore()

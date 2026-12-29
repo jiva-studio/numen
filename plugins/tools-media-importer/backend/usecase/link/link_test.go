@@ -4,9 +4,10 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
-	"slices"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -173,15 +174,37 @@ func (w *world) readProperty(t *testing.T, path, key string) string {
 func (w *world) requireVersion(t *testing.T, made link.Link, kind domain.TextKind, text string) {
 	t.Helper()
 	want := host.TextPut{
-		Path: made.Path, Key: made.Key, SourceProperty: domain.TextSourceProperty{Key: "url", Value: made.URL}, Kind: kind, File: made.Key + ".jsonl",
+		Path: made.Path, Key: made.Key, SourceProperty: domain.TextSourceProperty{Key: "url", Value: made.URL}, Kind: kind,
 	}
-	if puts := w.texts.ListPuts(); !slices.Equal(puts, []host.TextPut{want}) {
-		t.Errorf("the versions put are %+v, want %+v", puts, want)
+	puts := w.texts.ListPuts()
+	if len(puts) != 1 {
+		t.Fatalf("the versions put are %+v, want one", puts)
 	}
-	content, err := w.store.Read(t.Context(), want.File)
-	if err != nil || string(content) != text {
-		t.Errorf("the text is %s (%v), want %s", content, err, text)
+	want.Segments = puts[0].Segments
+	if !reflect.DeepEqual(puts[0], want) {
+		t.Errorf("the version put is %+v, want %+v", puts[0], want)
 	}
+	if content := getTextLines(t, want.Segments); content != text {
+		t.Errorf("the text is %s, want %s", content, text)
+	}
+}
+
+// getTextLines returns the segments as JSON, one a line.
+func getTextLines(t *testing.T, segments []domain.TextSegment) string {
+	t.Helper()
+	var lines strings.Builder
+	for _, segment := range segments {
+		line, err := json.Marshal(struct {
+			Text     string          `json:"text"`
+			Heading  string          `json:"heading,omitempty"`
+			Selector json.RawMessage `json:"selector,omitempty"`
+		}{segment.Text, segment.Heading, json.RawMessage(segment.Selector)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines.Write(append(line, '\n'))
+	}
+	return lines.String()
 }
 
 func TestCreateMakesANoteOfTypeLinkWithTheAddress(t *testing.T) {
@@ -316,7 +339,7 @@ func TestCopyDeletesThePartialFileOnFailure(t *testing.T) {
 	}
 }
 
-func TestTheTextIsStoredInTheCommonFormatAlone(t *testing.T) {
+func TestTheFolderKeepsTheRecordsOfTheTextsAlone(t *testing.T) {
 	w := newWorld(t)
 	for _, made := range []link.Link{w.create(t, articleAddress), w.create(t, videoAddress)} {
 		if err := w.links.FetchText(t.Context(), made); err != nil {
@@ -328,7 +351,7 @@ func TestTheTextIsStoredInTheCommonFormatAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, one := range files {
-		if !strings.HasSuffix(one.Name, ".jsonl") && !strings.HasSuffix(one.Name, ".json") {
+		if !strings.HasSuffix(one.Name, ".json") {
 			t.Errorf("the folder keeps %s", one.Name)
 		}
 	}
@@ -338,9 +361,6 @@ func TestFetchTextFetchesADeletedTextAgain(t *testing.T) {
 	w := newWorld(t)
 	made := w.create(t, articleAddress)
 	if err := w.links.FetchText(t.Context(), made); err != nil {
-		t.Fatal(err)
-	}
-	if err := w.store.Delete(t.Context(), made.Key+".jsonl"); err != nil {
 		t.Fatal(err)
 	}
 	w.texts.RemoveVersions(made.Path)

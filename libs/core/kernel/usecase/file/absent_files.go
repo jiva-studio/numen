@@ -44,10 +44,10 @@ type EvictWriters interface {
 type PutAbsentFiles struct {
 	readers      vaultport.VaultReaders
 	absent       vaultport.AbsentFiles
-	reportListed func(domain.VaultID, []string)
+	reportListed func(ctx context.Context, v domain.Vault, paths []string)
 }
 
-func NewPutAbsentFiles(readers vaultport.VaultReaders, absent vaultport.AbsentFiles, reportListed func(domain.VaultID, []string)) *PutAbsentFiles {
+func NewPutAbsentFiles(readers vaultport.VaultReaders, absent vaultport.AbsentFiles, reportListed func(ctx context.Context, v domain.Vault, paths []string)) *PutAbsentFiles {
 	return &PutAbsentFiles{readers: readers, absent: absent, reportListed: reportListed}
 }
 
@@ -76,7 +76,7 @@ func (u *PutAbsentFiles) Execute(ctx context.Context, v domain.Vault, files []va
 		for i, entry := range listed {
 			paths[i] = entry.Path
 		}
-		u.reportListed(v.ID, paths)
+		u.reportListed(ctx, v, paths)
 	}
 	return nil
 }
@@ -296,7 +296,7 @@ func (u *FillFromStore) Execute(ctx context.Context, v domain.Vault, pluginID, p
 
 // NewAbsent returns the use cases over the registry, or nil where there is no registry. openStore opens the store of the calling plugin in the vault of each fill.
 func NewAbsent[S StoreOpener](
-	readers vaultport.VaultReaders, registry vaultport.AbsentFiles, writers AbsentWriters, index edit.IndexUpdater, reportListed func(domain.VaultID, []string),
+	readers vaultport.VaultReaders, registry vaultport.AbsentFiles, writers AbsentWriters, index edit.IndexUpdater, reportListed func(ctx context.Context, v domain.Vault, paths []string),
 	openStore func(v domain.Vault, pluginID string) (S, error),
 ) *Absent {
 	if registry == nil {

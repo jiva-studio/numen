@@ -81,9 +81,9 @@ func (x *TextSourceProperty) GetValue() string {
 // input_hash is the hash of that version. source_property names a property of
 // the note: the version is live while the note's frontmatter holds the key as
 // that string, and input_hash is empty. With neither, the version is made from
-// the file, and input_hash is the SHA-256, in hex, of the file's bytes. file
-// is the name of the version's file in the folder of the plugin that made it;
-// text_hash is the SHA-256 of that file's bytes.
+// the file, and input_hash is the SHA-256, in hex, of the file's bytes.
+// text_hash is the SHA-256 of the segments as JSON Lines. is_partial is set
+// while the plugin still makes the text.
 // kind is what the text is, as the plugin that made it names it;
 // the host compares it as an opaque string.
 type TextVersion struct {
@@ -97,8 +97,8 @@ type TextVersion struct {
 	InputHash        string                 `protobuf:"bytes,7,opt,name=input_hash,json=inputHash,proto3" json:"input_hash,omitempty"`
 	TextHash         string                 `protobuf:"bytes,8,opt,name=text_hash,json=textHash,proto3" json:"text_hash,omitempty"`
 	CreateTimeUnixMs int64                  `protobuf:"varint,9,opt,name=create_time_unix_ms,json=createTimeUnixMs,proto3" json:"create_time_unix_ms,omitempty"`
-	File             string                 `protobuf:"bytes,10,opt,name=file,proto3" json:"file,omitempty"`
 	SourceProperty   *TextSourceProperty    `protobuf:"bytes,11,opt,name=source_property,json=sourceProperty,proto3" json:"source_property,omitempty"`
+	IsPartial        bool                   `protobuf:"varint,12,opt,name=is_partial,json=isPartial,proto3" json:"is_partial,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -196,18 +196,18 @@ func (x *TextVersion) GetCreateTimeUnixMs() int64 {
 	return 0
 }
 
-func (x *TextVersion) GetFile() string {
-	if x != nil {
-		return x.File
-	}
-	return ""
-}
-
 func (x *TextVersion) GetSourceProperty() *TextSourceProperty {
 	if x != nil {
 		return x.SourceProperty
 	}
 	return nil
+}
+
+func (x *TextVersion) GetIsPartial() bool {
+	if x != nil {
+		return x.IsPartial
+	}
+	return false
 }
 
 type PutTextVersionRequest struct {
@@ -217,13 +217,18 @@ type PutTextVersionRequest struct {
 	SourceVersionId string                 `protobuf:"bytes,3,opt,name=source_version_id,json=sourceVersionId,proto3" json:"source_version_id,omitempty"`
 	Kind            string                 `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
 	InputHash       string                 `protobuf:"bytes,5,opt,name=input_hash,json=inputHash,proto3" json:"input_hash,omitempty"`
-	// file is the name of the version's file in the calling plugin's folder.
-	File string `protobuf:"bytes,6,opt,name=file,proto3" json:"file,omitempty"`
 	// source_property is set for a version made from a property of the note,
 	// with no source_version_id and no input_hash.
 	SourceProperty *TextSourceProperty `protobuf:"bytes,7,opt,name=source_property,json=sourceProperty,proto3" json:"source_property,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	Segments       []*TextSegment      `protobuf:"bytes,8,rep,name=segments,proto3" json:"segments,omitempty"`
+	// The text is this many first segments of the version stored under the key,
+	// followed by segments. More than the version has is ERROR_CODE_INVALID, and
+	// so is a put with neither this count nor segments.
+	KeptSegmentCount *int64 `protobuf:"varint,9,opt,name=kept_segment_count,json=keptSegmentCount,proto3,oneof" json:"kept_segment_count,omitempty"`
+	// is_partial is set while the plugin still makes the text.
+	IsPartial     bool `protobuf:"varint,10,opt,name=is_partial,json=isPartial,proto3" json:"is_partial,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PutTextVersionRequest) Reset() {
@@ -291,18 +296,32 @@ func (x *PutTextVersionRequest) GetInputHash() string {
 	return ""
 }
 
-func (x *PutTextVersionRequest) GetFile() string {
-	if x != nil {
-		return x.File
-	}
-	return ""
-}
-
 func (x *PutTextVersionRequest) GetSourceProperty() *TextSourceProperty {
 	if x != nil {
 		return x.SourceProperty
 	}
 	return nil
+}
+
+func (x *PutTextVersionRequest) GetSegments() []*TextSegment {
+	if x != nil {
+		return x.Segments
+	}
+	return nil
+}
+
+func (x *PutTextVersionRequest) GetKeptSegmentCount() int64 {
+	if x != nil && x.KeptSegmentCount != nil {
+		return *x.KeptSegmentCount
+	}
+	return 0
+}
+
+func (x *PutTextVersionRequest) GetIsPartial() bool {
+	if x != nil {
+		return x.IsPartial
+	}
+	return false
 }
 
 type PutTextVersionResponse struct {
@@ -631,7 +650,7 @@ const file_numen_v1_hosttext_proto_rawDesc = "" +
 	"\x17numen/v1/hosttext.proto\x12\bnumen.v1\x1a\x15numen/v1/shared.proto\x1a\x1anumen/v1/textsegment.proto\"<\n" +
 	"\x12TextSourceProperty\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value\"\xe6\x02\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\"\xf1\x02\n" +
 	"\vTextVersion\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1b\n" +
@@ -642,19 +661,24 @@ const file_numen_v1_hosttext_proto_rawDesc = "" +
 	"\n" +
 	"input_hash\x18\a \x01(\tR\tinputHash\x12\x1b\n" +
 	"\ttext_hash\x18\b \x01(\tR\btextHash\x12-\n" +
-	"\x13create_time_unix_ms\x18\t \x01(\x03R\x10createTimeUnixMs\x12\x12\n" +
-	"\x04file\x18\n" +
-	" \x01(\tR\x04file\x12E\n" +
-	"\x0fsource_property\x18\v \x01(\v2\x1c.numen.v1.TextSourcePropertyR\x0esourceProperty\"\xf7\x01\n" +
+	"\x13create_time_unix_ms\x18\t \x01(\x03R\x10createTimeUnixMs\x12E\n" +
+	"\x0fsource_property\x18\v \x01(\v2\x1c.numen.v1.TextSourcePropertyR\x0esourceProperty\x12\x1d\n" +
+	"\n" +
+	"is_partial\x18\f \x01(\bR\tisPartial\"\xff\x02\n" +
 	"\x15PutTextVersionRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12*\n" +
 	"\x11source_version_id\x18\x03 \x01(\tR\x0fsourceVersionId\x12\x12\n" +
 	"\x04kind\x18\x04 \x01(\tR\x04kind\x12\x1d\n" +
 	"\n" +
-	"input_hash\x18\x05 \x01(\tR\tinputHash\x12\x12\n" +
-	"\x04file\x18\x06 \x01(\tR\x04file\x12E\n" +
-	"\x0fsource_property\x18\a \x01(\v2\x1c.numen.v1.TextSourcePropertyR\x0esourceProperty\"t\n" +
+	"input_hash\x18\x05 \x01(\tR\tinputHash\x12E\n" +
+	"\x0fsource_property\x18\a \x01(\v2\x1c.numen.v1.TextSourcePropertyR\x0esourceProperty\x121\n" +
+	"\bsegments\x18\b \x03(\v2\x15.numen.v1.TextSegmentR\bsegments\x121\n" +
+	"\x12kept_segment_count\x18\t \x01(\x03H\x00R\x10keptSegmentCount\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"is_partial\x18\n" +
+	" \x01(\bR\tisPartialB\x15\n" +
+	"\x13_kept_segment_count\"t\n" +
 	"\x16PutTextVersionResponse\x12/\n" +
 	"\aversion\x18\x01 \x01(\v2\x15.numen.v1.TextVersionR\aversion\x12)\n" +
 	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"-\n" +
@@ -706,29 +730,30 @@ var file_numen_v1_hosttext_proto_goTypes = []any{
 	(*ListTextVersionsResponse)(nil), // 5: numen.v1.ListTextVersionsResponse
 	(*ReadTextRequest)(nil),          // 6: numen.v1.ReadTextRequest
 	(*ReadTextResponse)(nil),         // 7: numen.v1.ReadTextResponse
-	(ErrorCode)(0),                   // 8: numen.v1.ErrorCode
-	(*TextSegment)(nil),              // 9: numen.v1.TextSegment
+	(*TextSegment)(nil),              // 8: numen.v1.TextSegment
+	(ErrorCode)(0),                   // 9: numen.v1.ErrorCode
 }
 var file_numen_v1_hosttext_proto_depIdxs = []int32{
 	0,  // 0: numen.v1.TextVersion.source_property:type_name -> numen.v1.TextSourceProperty
 	0,  // 1: numen.v1.PutTextVersionRequest.source_property:type_name -> numen.v1.TextSourceProperty
-	1,  // 2: numen.v1.PutTextVersionResponse.version:type_name -> numen.v1.TextVersion
-	8,  // 3: numen.v1.PutTextVersionResponse.error:type_name -> numen.v1.ErrorCode
-	1,  // 4: numen.v1.ListTextVersionsResponse.versions:type_name -> numen.v1.TextVersion
-	8,  // 5: numen.v1.ListTextVersionsResponse.error:type_name -> numen.v1.ErrorCode
-	9,  // 6: numen.v1.ReadTextResponse.segments:type_name -> numen.v1.TextSegment
-	8,  // 7: numen.v1.ReadTextResponse.error:type_name -> numen.v1.ErrorCode
-	2,  // 8: numen.v1.HostTextService.PutTextVersion:input_type -> numen.v1.PutTextVersionRequest
-	4,  // 9: numen.v1.HostTextService.ListTextVersions:input_type -> numen.v1.ListTextVersionsRequest
-	6,  // 10: numen.v1.HostTextService.ReadText:input_type -> numen.v1.ReadTextRequest
-	3,  // 11: numen.v1.HostTextService.PutTextVersion:output_type -> numen.v1.PutTextVersionResponse
-	5,  // 12: numen.v1.HostTextService.ListTextVersions:output_type -> numen.v1.ListTextVersionsResponse
-	7,  // 13: numen.v1.HostTextService.ReadText:output_type -> numen.v1.ReadTextResponse
-	11, // [11:14] is the sub-list for method output_type
-	8,  // [8:11] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	8,  // 2: numen.v1.PutTextVersionRequest.segments:type_name -> numen.v1.TextSegment
+	1,  // 3: numen.v1.PutTextVersionResponse.version:type_name -> numen.v1.TextVersion
+	9,  // 4: numen.v1.PutTextVersionResponse.error:type_name -> numen.v1.ErrorCode
+	1,  // 5: numen.v1.ListTextVersionsResponse.versions:type_name -> numen.v1.TextVersion
+	9,  // 6: numen.v1.ListTextVersionsResponse.error:type_name -> numen.v1.ErrorCode
+	8,  // 7: numen.v1.ReadTextResponse.segments:type_name -> numen.v1.TextSegment
+	9,  // 8: numen.v1.ReadTextResponse.error:type_name -> numen.v1.ErrorCode
+	2,  // 9: numen.v1.HostTextService.PutTextVersion:input_type -> numen.v1.PutTextVersionRequest
+	4,  // 10: numen.v1.HostTextService.ListTextVersions:input_type -> numen.v1.ListTextVersionsRequest
+	6,  // 11: numen.v1.HostTextService.ReadText:input_type -> numen.v1.ReadTextRequest
+	3,  // 12: numen.v1.HostTextService.PutTextVersion:output_type -> numen.v1.PutTextVersionResponse
+	5,  // 13: numen.v1.HostTextService.ListTextVersions:output_type -> numen.v1.ListTextVersionsResponse
+	7,  // 14: numen.v1.HostTextService.ReadText:output_type -> numen.v1.ReadTextResponse
+	12, // [12:15] is the sub-list for method output_type
+	9,  // [9:12] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_hosttext_proto_init() }
@@ -738,6 +763,7 @@ func file_numen_v1_hosttext_proto_init() {
 	}
 	file_numen_v1_shared_proto_init()
 	file_numen_v1_textsegment_proto_init()
+	file_numen_v1_hosttext_proto_msgTypes[2].OneofWrappers = []any{}
 	file_numen_v1_hosttext_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/trash"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/check"
 	vaultregistry "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
@@ -40,6 +41,8 @@ type Parts struct {
 	ChunkPolicy   ChunkPolicy
 	RecordLog     index.QueryLogFunc
 	AbsentFiles   vaultport.AbsentFiles
+	// ReportTexts receives a vault whose files of texts changed on this device. Nil tells nobody.
+	ReportTexts textversion.VaultReport
 }
 
 // Locations are the files and folders the vaults of an installation are opened with.

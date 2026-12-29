@@ -18,11 +18,11 @@ type Set struct {
 	keepers []Keeper
 	files   []*Files
 	report  window.ErrorHandler
-	arrived ArrivedReader
+	arrived []ArrivedReader
 }
 
-// NewSet returns the keeping over the use cases. arrived is read when ReadArrived is called. A failure goes to report.
-func NewSet(report window.ErrorHandler, arrived ArrivedReader, keepers ...Keeper) *Set {
+// NewSet returns the keeping over the use cases. arrived are read in their order when ReadArrived is called. A failure goes to report.
+func NewSet(report window.ErrorHandler, arrived []ArrivedReader, keepers ...Keeper) *Set {
 	set := &Set{keepers: keepers, report: report, arrived: arrived}
 	for _, keeper := range keepers {
 		set.files = append(set.files, NewFiles(keeper, report))
@@ -32,7 +32,9 @@ func NewSet(report window.ErrorHandler, arrived ArrivedReader, keepers ...Keeper
 
 // ReadArrived reads the files that came from other devices and are not read yet, before the keeping starts.
 func (s *Set) ReadArrived(ctx context.Context) {
-	s.arrived.ReadArrived(ctx, s.report)
+	for _, one := range s.arrived {
+		one.ReadArrived(ctx, s.report)
+	}
 }
 
 // Start starts every keeping.

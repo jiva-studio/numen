@@ -399,6 +399,8 @@ func TestDestroyingReportsAFileThatCannotBeRemoved(t *testing.T) {
 
 func (s trashSources) MoveVersions(context.Context, domain.VaultID, string, string) error { return nil }
 
+func (s trashSources) ReleaseVersions(context.Context, domain.VaultID, string) error { return nil }
+
 // A removal the index did not follow keeps the file in the trash and says the index is outdated.
 func TestRemoveFile_ReportsTheIndexDidNotFollow(t *testing.T) {
 	t.Parallel()

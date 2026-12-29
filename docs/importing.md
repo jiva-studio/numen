@@ -29,16 +29,15 @@ An address dragged out of a browser onto the files tree is the same gesture: the
 
 The plugin fetches the text when it makes the link. A run of `app:file.createText` (**Download captions**) fetches the text of one link note. With the setting `downloadCaptionsAutomatically` on, the plugin reads the file change feed of the vault from the cursor it keeps in its store folder (`links.cursor.json`), on its start, when a setting changes and on each `onFilesChanged` event of the vault, and fetches, one note at a time, the text of each link note added or given another address since that has no text version of the plugin from the address it holds. A moved note keeps its text. When the feed resets, and when the setting is turned on, it does so over every link note of the vault. Deleting the text version through the file's menu keeps the text deleted until **Download captions** fetches it again, or the address of the note changes.
 
-Everything is kept in the plugin's folder of the vault's store, `.numen/md.numen.tools.media.importer/`. The text is kept under the hash of the address, `<key>`, and so are the copy and the page:
+The core keeps the text with the texts of files, in `.numen/texts/`. The rest is kept in the plugin's folder of the vault's store, `.numen/md.numen.tools.media.importer/`, under the hash of the address, `<key>`:
 
 | File          | What it holds                                                            |
 | ------------- | ------------------------------------------------------------------------ |
-| `<key>.jsonl` | the text, in the common format of text versions                          |
 | `<key>.json`  | how it was fetched: the address, the title, the tool, the kind, the copy |
 | `<key>.mp4`   | the copy of a video; `<key>.part` while the download is in progress      |
 | `<key>.html`  | the page that frames the site's player                                   |
 
-A record of a kind whose `.jsonl` is gone is a text the person deleted. The text version is rooted in the note's `url`: an edit elsewhere in the note keeps it live, and a new `url` makes it not live.
+A record of a kind with no text version is a text the person deleted. The text version is rooted in the note's `url`: an edit elsewhere in the note keeps it live, and a new `url` makes it not live.
 
 ## What a search returns
 

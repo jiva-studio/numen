@@ -85,9 +85,14 @@ func (e *textEndpoint) PutTextVersion(
 		return connect.NewResponse(&v1.PutTextVersionResponse{Error: noTexts}), nil
 	}
 	m := req.Msg
+	if m.KeptSegmentCount == nil && len(m.GetSegments()) == 0 {
+		// A plugin built before the text went with the call sends neither.
+		return connect.NewResponse(&v1.PutTextVersionResponse{Error: v1.ErrorCode_ERROR_CODE_INVALID}), nil
+	}
 	version, err := call.texts.PutVersion(ctx, call.vault, call.pluginID, plugin.TextPut{
 		Path: m.GetPath(), Key: m.GetKey(), Source: domain.TextVersionID(m.GetSourceVersionId()),
-		Kind: domain.TextKind(m.GetKind()), InputHash: m.GetInputHash(), File: m.GetFile(),
+		Kind: domain.TextKind(m.GetKind()), InputHash: m.GetInputHash(), IsPartial: m.GetIsPartial(),
+		KeptSegmentCount: int(m.GetKeptSegmentCount()), Segments: readSegments(m.GetSegments()),
 		SourceProperty: domain.TextSourceProperty{Key: m.GetSourceProperty().GetKey(), Value: m.GetSourceProperty().GetValue()},
 	})
 	code, err := answerText(ctx, err)

@@ -28,14 +28,13 @@ const textKey = "text"
 // Kind is the TextKind of the text versions the plugin produces.
 const Kind domain.TextKind = "book-text"
 
-// Writer writes the text of the vault's EPUB books into the plugin's folder as text versions,
+// Writer writes the text of the vault's EPUB books as text versions,
 // each named section opened where it begins and each segment selected by the CFI of the character
 // it begins at. The text and its offsets are the ones the reader sets the book with. Each text is
 // written as background work in the host's queue.
 type Writer struct {
 	getVault func(domain.VaultID) Vault
 	getTexts func(domain.VaultID) host.TextVersions
-	store    func(domain.VaultID) host.StoreWriter
 	queue    host.Queue
 	report   func(what string, err error)
 
@@ -54,14 +53,13 @@ type Request struct {
 	Path  string
 }
 
-// NewWriter is the texts of the books read through vaults, written into store and reported to
-// texts, each written in a turn of queue. report receives the failures of the background work.
+// NewWriter is the texts of the books read through vaults and put to texts, each written in a turn of queue. report receives the failures of the background work.
 func NewWriter(
-	getVault func(domain.VaultID) Vault, texts func(domain.VaultID) host.TextVersions, store func(domain.VaultID) host.StoreWriter, queue host.Queue,
+	getVault func(domain.VaultID) Vault, texts func(domain.VaultID) host.TextVersions, queue host.Queue,
 	report func(what string, err error),
 ) *Writer {
 	return &Writer{
-		getVault: getVault, getTexts: texts, store: store, queue: queue, report: report,
+		getVault: getVault, getTexts: texts, queue: queue, report: report,
 		wg:       sync.WaitGroup{},
 		mu:       sync.Mutex{},
 		isClosed: false,
@@ -205,7 +203,7 @@ func (s *Writer) putText(ctx context.Context, req Request, task host.Task) (err 
 	if err := s.queue.ReportTask(ctx, task); err != nil {
 		return err
 	}
-	files, texts, store := s.getVault(req.Vault), s.getTexts(req.Vault), s.store(req.Vault)
+	files, texts := s.getVault(req.Vault), s.getTexts(req.Vault)
 	read, err := s.readBook(ctx, files, req.Path)
 	if isUnreadable(err) {
 		return nil
@@ -216,12 +214,8 @@ func (s *Writer) putText(ctx context.Context, req Request, task host.Task) (err 
 	if strings.TrimSpace(read.text) == "" {
 		return nil
 	}
-	file := read.hash + ".jsonl"
-	if err := host.WriteText(ctx, store, file, read.segments); err != nil {
-		return err
-	}
 	_, err = texts.PutVersion(ctx, host.TextPut{
-		Path: req.Path, Key: textKey, Source: "", Kind: Kind, InputHash: read.hash, File: file,
+		Path: req.Path, Key: textKey, Source: "", Kind: Kind, InputHash: read.hash, KeptSegmentCount: 0, Segments: read.segments, IsPartial: false,
 	})
 	return err
 }

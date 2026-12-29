@@ -267,5 +267,7 @@
   "data.history.description": "Прежние версии заметок",
   "data.embeddings": "Эмбеддинги",
   "data.embeddings.description": "Данные для поиска по смыслу",
+  "data.texts": "Тексты файлов",
+  "data.texts.description": "Тексты книг, сканов и записей",
   "group.speech": "Речь"
 }

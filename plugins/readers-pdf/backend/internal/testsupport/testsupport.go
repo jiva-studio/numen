@@ -95,7 +95,6 @@ func NewReportingWriter(
 	writer := extract.NewWriter(
 		func(id domain.VaultID) extract.Files { return spaces.Get(id).Vault },
 		func(id domain.VaultID) host.TextVersions { return spaces.Get(id).Texts },
-		func(id domain.VaultID) host.StoreWriter { return spaces.Get(id).Folder },
 		queue, engine, report)
 	tb.Cleanup(writer.Close)
 	return writer

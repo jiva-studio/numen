@@ -1,6 +1,5 @@
-// Package recognize runs one transcription: it recognizes the speech of a recording, writes the transcript into the
-// plugin's own folder of the vault's store in the common format of text versions, and records it with the host as a
-// version of kind "transcript", which grows as the transcript is written.
+// Package recognize runs one transcription: it recognizes the speech of a recording and puts the transcript to
+// the host as a version of kind "transcript", which grows as the recording is recognized.
 package recognize
 
 import (
@@ -49,19 +48,19 @@ func (r *Recognition) Transcribe(ctx context.Context, job ports.Job) error {
 	vault := r.deps.GetVault(job.Vault)
 	w := &work{
 		job: job, fileHash: fileHash, texts: vault.Texts, tasks: r.deps.Tasks, turn: nil, length: 0,
-		store: transcripts{folder: vault.Folder, format: r.deps.Format, key: fileHash + "-" + job.Spoken.Tag},
+		state: stateFile{folder: vault.Folder, format: r.deps.Format, key: fileHash + "-" + job.Spoken.Tag},
 	}
-	unlock, err := r.deps.LockContent(ctx, job.Vault, w.store.key, func() { r.deps.Tasks.ShowQueued(ctx, job) })
+	unlock, err := r.deps.LockContent(ctx, job.Vault, w.state.key, func() { r.deps.Tasks.ShowQueued(ctx, job) })
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	isWhole, err := w.store.hasWhole(ctx)
+	isWhole, err := w.hasVersion(ctx, false)
 	if err != nil {
 		return err
 	}
 	if isWhole {
-		return w.recordWhole(ctx)
+		return w.state.deleteState(ctx)
 	}
 	if isSkipped, err := w.settleFailure(ctx); err != nil || isSkipped {
 		return err
@@ -115,14 +114,11 @@ func (r *Recognition) transcribeInTurn(ctx context.Context, w *work) (err error)
 	if err := r.recognize(ctx, w, model, raw); err != nil {
 		return w.keepFailure(ctx, err)
 	}
-	if err := w.store.writeWhole(ctx); err != nil {
-		return err
-	}
-	return w.recordWhole(ctx)
+	return w.storeWhole(ctx)
 }
 
 func (r *Recognition) recognize(ctx context.Context, w *work, model ports.Recognizer, raw []byte) (err error) {
-	from, err := w.store.readProgress(ctx)
+	from, err := w.readProgress(ctx)
 	if err != nil {
 		return err
 	}

@@ -30,6 +30,6 @@ func getText(format RecordFormat, rec *progress.Record) (domain.VersionText, err
 	}
 	return domain.NewVersionText(domain.TextVersion{
 		Path: "", PluginID: "", Key: "", Source: "", Kind: progress.TextKind, File: "",
-		InputHash: "", TextHash: "", CreateTime: time.Time{},
+		InputHash: "", TextHash: "", IsPartial: false, CreateTime: time.Time{},
 	}, segments), nil
 }

@@ -23,8 +23,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// TextSegment is one segment of a text. A version file holds one segment per
-// line as JSON: {"text", "heading"?, "selector"?}.
+// TextSegment is one segment of a text.
 //
 // heading is the heading the segment opens, and empty for a segment inside one.
 // selector locates the segment in the file the text was made from, as JSON; it

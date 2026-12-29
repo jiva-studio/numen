@@ -47,8 +47,8 @@ type TextServiceClient interface {
 	// with no live version returns no version and no segments.
 	ReadLiveText(context.Context, *connect.Request[v1.ReadLiveTextRequest]) (*connect.Response[v1.ReadLiveTextResponse], error)
 	// CreateTextEdit records a person's edit of a version as a new version made
-	// from it. The host writes the segments into the folder of the plugin whose
-	// view the person edits in, and the new version becomes the live one.
+	// from it, of the plugin whose view the person edits in. The new version
+	// becomes the live one.
 	CreateTextEdit(context.Context, *connect.Request[v1.CreateTextEditRequest]) (*connect.Response[v1.CreateTextEditResponse], error)
 }
 
@@ -100,8 +100,8 @@ type TextServiceHandler interface {
 	// with no live version returns no version and no segments.
 	ReadLiveText(context.Context, *connect.Request[v1.ReadLiveTextRequest]) (*connect.Response[v1.ReadLiveTextResponse], error)
 	// CreateTextEdit records a person's edit of a version as a new version made
-	// from it. The host writes the segments into the folder of the plugin whose
-	// view the person edits in, and the new version becomes the live one.
+	// from it, of the plugin whose view the person edits in. The new version
+	// becomes the live one.
 	CreateTextEdit(context.Context, *connect.Request[v1.CreateTextEditRequest]) (*connect.Response[v1.CreateTextEditResponse], error)
 }
 

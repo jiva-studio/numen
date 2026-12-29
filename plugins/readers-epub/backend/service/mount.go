@@ -47,7 +47,7 @@ func (a *App) HandleEvent(ctx context.Context, event string) error {
 func mount(s *server.Server, connected *hostclient.Host) (*texts.Follower, error) {
 	reader := books.NewReader(connected.OpenFiles)
 	methods := bookwire.NewMethods(reader)
-	writer := texts.NewWriter(connected.OpenVault, connected.OpenTexts, connected.OpenStore, connected.GetQueue(), connected.ReportError)
+	writer := texts.NewWriter(connected.OpenVault, connected.OpenTexts, connected.GetQueue(), connected.ReportError)
 	follower := texts.NewFollower(writer, connected.OpenFeed, connected.ReportError)
 	// gomutants:disable-next-line STATEMENT_REMOVE reason="server close hook releases cached books"
 	s.AddCloser(func() error {

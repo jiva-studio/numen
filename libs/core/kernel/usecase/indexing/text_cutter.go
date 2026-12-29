@@ -260,9 +260,6 @@ func (u cutter) statTextSource(
 	if err != nil {
 		return domain.FileStat{}, false, fmt.Errorf("stat %s: %w", path, err)
 	}
-	if ref.IsAbsent {
-		return ref, true, nil
-	}
 	isRecorded, err := u.recordIfWithoutText(ctx, v, on, ref, sizes)
 	return ref, isRecorded, err
 }
@@ -279,6 +276,12 @@ func (u cutter) recordIfWithoutText(
 	}
 	if hasText {
 		return false, nil
+	}
+	if ref.IsAbsent {
+		// The row of a listed file with no text would hide the arrival of its bytes from the plugins that make texts.
+		if _, isKnown, err := u.lookup.GetSourceText(ctx, v.ID, ref.Path); err != nil || !isKnown {
+			return true, err
+		}
 	}
 	source := domain.Source{FileStat: ref, Recipe: chunking.GetTextVersionRecipe(sizes)}
 	if err := u.sources.SaveExtraction(ctx, v.ID, domain.SourceChunks{Source: source}); err != nil {

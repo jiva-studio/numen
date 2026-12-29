@@ -5,9 +5,6 @@ import { formatCallClause, formatCodeClause, formatError } from '@/shared/api/er
 
 const CREATE_TEXT = 'app:file.createText'
 
-/** Ends the file of a transcript that is still being written, in the common format of text versions. */
-const PARTIAL_EXTENSION = '.partial.jsonl'
-
 /** A transcript as far as it is written. */
 interface Transcript {
   readonly text: string
@@ -39,7 +36,7 @@ export function createFileTextApi({ commands, texts }: FileTextClients) {
             .map((segment) => segment.text.trim())
             .filter(Boolean)
             .join('\n\n'),
-          isWhole: !answer.version.file.endsWith(PARTIAL_EXTENSION),
+          isWhole: !answer.version.isPartial,
         }
         return asValue(transcript)
       } catch (error) {

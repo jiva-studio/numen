@@ -25,7 +25,6 @@ func newReportingWriter(t *testing.T, spaces *testsupport.Spaces, queue host.Que
 	writer := texts.NewWriter(
 		func(id domain.VaultID) texts.Vault { return spaces.Get(id).Vault },
 		func(id domain.VaultID) host.TextVersions { return spaces.Get(id).Texts },
-		func(id domain.VaultID) host.StoreWriter { return spaces.Get(id).Folder },
 		queue, report)
 	t.Cleanup(writer.Close)
 	return writer
@@ -61,9 +60,14 @@ func TestTheTextOfABookIsAVersionMadeFromTheFile(t *testing.T) {
 	space, text := writeTextOf(t, raw)
 
 	hash := domain.HashContent(raw)
-	want := host.TextPut{Path: "book.epub", Key: "text", Kind: "book-text", InputHash: hash, File: hash + ".jsonl"}
-	if puts := space.Texts.ListPuts(); !slices.Equal(puts, []host.TextPut{want}) {
-		t.Errorf("the versions are %+v, want %+v", puts, want)
+	want := host.TextPut{Path: "book.epub", Key: "text", Kind: "book-text", InputHash: hash}
+	puts := space.Texts.ListPuts()
+	if len(puts) != 1 {
+		t.Fatalf("the versions are %+v, want one", puts)
+	}
+	want.Segments = puts[0].Segments
+	if !reflect.DeepEqual(puts[0], want) {
+		t.Errorf("the version is %+v, want %+v", puts[0], want)
 	}
 	if text.Text != book.Text {
 		t.Errorf("text %q, want the text the reader sets the book with, %q", text.Text, book.Text)

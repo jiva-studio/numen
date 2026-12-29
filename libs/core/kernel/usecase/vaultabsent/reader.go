@@ -132,7 +132,9 @@ func getStat(entry vault.AbsentFile) domain.FileStat {
 	if domain.IsNoteFile(entry.Path) {
 		kind = domain.KindNote
 	}
-	return domain.FileStat{Path: entry.Path, Kind: kind, Size: entry.Size, ModTime: entry.Mtime, IsAbsent: true}
+	return domain.FileStat{
+		Path: entry.Path, Kind: kind, Size: entry.Size, ModTime: entry.Mtime, Hash: strings.ToLower(entry.Hash), IsAbsent: true,
+	}
 }
 
 func mergeFolder(entries []domain.Entry, absent []vault.AbsentFile, folder string) []domain.Entry {

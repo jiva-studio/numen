@@ -130,11 +130,11 @@ func TestCreateAfterCloseIsRejected(t *testing.T) {
 
 func TestCreateStartsNothingOnlyWhenTheLiveVersionIsMadeFromTheWholeTranscript(t *testing.T) {
 	key := getLectureKey()
-	whole := domain.TextVersion{Path: lecture, PluginID: PluginID, Key: key, Kind: textKind, File: key + ".jsonl"}
+	whole := domain.TextVersion{Path: lecture, PluginID: PluginID, Key: key, Kind: textKind}
 	partial := whole
-	partial.File = key + ".partial.jsonl"
+	partial.IsPartial = true
 	proofread := domain.TextVersion{
-		Path: lecture, PluginID: "md.numen.tools.proofreading", Key: "proofread-1", Source: whole.GetID(), Kind: textKind, File: "proofread-1.jsonl",
+		Path: lecture, PluginID: "md.numen.tools.proofreading", Key: "proofread-1", Source: whole.GetID(), Kind: textKind,
 	}
 	proofreadFile, foreign, cycle := proofread, whole, proofread
 	proofreadFile.Source = ""
@@ -158,7 +158,6 @@ func TestCreateStartsNothingOnlyWhenTheLiveVersionIsMadeFromTheWholeTranscript(t
 		t.Run(tc.name, func(t *testing.T) {
 			s := newScene(t)
 			s.space.Texts.SetVersions(lecture, tc.live, tc.versions...)
-			s.space.Folder.SetFile(key+".jsonl", heardLine)
 
 			out := s.create(t, "Lectures", lecture)
 			s.wait()
@@ -181,7 +180,7 @@ func TestCreateStartsNothingOnlyWhenTheLiveVersionIsMadeFromTheWholeTranscript(t
 func TestCreateDuringARunReportsItRunningOverAWholeTranscript(t *testing.T) {
 	s := newScene(t)
 	key := getLectureKey()
-	whole := domain.TextVersion{Path: lecture, PluginID: PluginID, Key: key, File: key + ".jsonl"}
+	whole := domain.TextVersion{Path: lecture, PluginID: PluginID, Key: key}
 	s.space.Texts.SetVersions(lecture, whole.GetID(), whole)
 	started, release := s.blockModel()
 	if _, err := s.transcriber.Start(t.Context(), "", lecture); err != nil {
@@ -202,7 +201,7 @@ func TestCreateLooksForTheVersionInTheVaultOfTheRequest(t *testing.T) {
 	s := newScene(t)
 	s.chemistry.Vault.SetFile(lecture, lectureSound)
 	key := getLectureKey()
-	whole := domain.TextVersion{Path: lecture, PluginID: PluginID, Key: key, File: key + ".jsonl"}
+	whole := domain.TextVersion{Path: lecture, PluginID: PluginID, Key: key}
 	s.chemistry.Texts.SetVersions(lecture, whole.GetID(), whole)
 
 	inChemistry, inLectures := s.create(t, "Chemistry", lecture), s.create(t, "Lectures", lecture)
@@ -277,7 +276,7 @@ func (q endingQueue) FinishTask(ctx context.Context, id string) error {
 func TestCreateWhenTheTaskEndsReturnsTheVersion(t *testing.T) {
 	s := newScene(t)
 	key := getLectureKey()
-	whole := domain.TextVersion{Path: lecture, PluginID: PluginID, Key: key, File: key + ".jsonl"}
+	whole := domain.TextVersion{Path: lecture, PluginID: PluginID, Key: key}
 	hosted := s.newHost()
 	var states []string
 	hosted.Queue = endingQueue{Queue: s.queue, onFinish: func() {

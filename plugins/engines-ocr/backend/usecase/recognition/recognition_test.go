@@ -16,7 +16,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
 )
 
-// The lines of a version file the model of the tests makes of each page.
+// The segments the model of the tests makes of each page.
 const (
 	firstPageLines = `{"text":"Heading\n\n","heading":"Heading","selector":{"page":1}}
 {"text":"line one ","selector":{"page":1,"boxes":[[0,0,1,0.5]]}}
@@ -36,16 +36,17 @@ func TestARunWritesThePositionedTextAndRecordsItsVersion(t *testing.T) {
 	if err != nil || res != (Result{Pages: 2}) {
 		t.Fatalf("the run returned %+v, %v, want two pages", res, err)
 	}
+	if got := s.getPutLines(t); got != firstPageLines+secondPageLines {
+		t.Errorf("the text is\n%s\nwant\n%s", got, firstPageLines+secondPageLines)
+	}
+	puts := s.space.Texts.ListPuts()
 	want := []host.TextPut{{
-		Path: book, Key: "recognition", Kind: "recognition", InputHash: domain.HashContent([]byte(bookContent)), File: getBookFileName(),
+		Path: book, Key: "recognition", Kind: "recognition", InputHash: domain.HashContent([]byte(bookContent)), Segments: puts[0].Segments,
 	}}
-	if puts := s.space.Texts.ListPuts(); !slices.Equal(puts, want) {
+	if !reflect.DeepEqual(puts, want) {
 		t.Errorf("the versions put are %+v, want %+v", puts, want)
 	}
-	if got := s.space.Folder.GetFile(getBookFileName()); got != firstPageLines+secondPageLines {
-		t.Errorf("the file holds\n%s\nwant\n%s", got, firstPageLines+secondPageLines)
-	}
-	s.checkFolder(t, getBookFileName())
+	s.checkFolder(t)
 	s.checkNoTask(t)
 	if !slices.Equal(s.scans.drawnAt, []int{72, 72}) {
 		t.Errorf("the pages were drawn at %v dpi, want the 72 of the model", s.scans.drawnAt)
@@ -88,10 +89,10 @@ func TestARunResumesOnlyFromTheRecordOfTheSameFileAndModel(t *testing.T) {
 			if got := s.model.getReadCount(); got != tc.reads {
 				t.Errorf("%d pages were read, want %d", got, tc.reads)
 			}
-			if got := s.space.Folder.GetFile(getBookFileName()); got != tc.text {
+			if got := s.getPutLines(t); got != tc.text {
 				t.Errorf("the file holds\n%s\nwant\n%s", got, tc.text)
 			}
-			s.checkFolder(t, getBookFileName())
+			s.checkFolder(t)
 		})
 	}
 }
@@ -147,7 +148,7 @@ func TestAFailedRunKeepsThePagesReadAndTheReason(t *testing.T) {
 		t.Errorf("%d pages were read, want the second page alone read again", got)
 	}
 	s.checkNoTask(t)
-	s.checkFolder(t, getBookFileName())
+	s.checkFolder(t)
 }
 
 func TestAFailedFileIsReadAgainOnceItChangedOrAPersonAsks(t *testing.T) {
@@ -321,7 +322,6 @@ func TestARunReturnsTheErrorAndShowsItOnItsTask(t *testing.T) {
 			s.scans.pages = 8
 			s.space.Folder.SetError("Write "+getBookRecordName(), errBoom)
 		}, "keep the progress of the recognition of books/scan.pdf: boom"},
-		{"the text cannot be written", func(s *scene) { s.space.Folder.SetError("Write "+getBookFileName(), errBoom) }, "boom"},
 		{"the version cannot be put", func(s *scene) { s.space.Texts.SetError("PutVersion", errBoom) }, "report the recognition of books/scan.pdf: boom"},
 		{"the record cannot be deleted", func(s *scene) { s.space.Folder.SetError("Delete", errBoom) }, "boom"},
 		{"the reason of a blank scan cannot be kept", func(s *scene) {
@@ -560,7 +560,7 @@ func TestRunsOfOnePathInTwoVaultsHaveTheirOwnTasksAndTexts(t *testing.T) {
 	<-physicsEnd
 	<-chemistryEnd
 	for _, space := range []*testsupport.Space{s.space, s.chemistry} {
-		if puts := space.Texts.ListPuts(); len(puts) != 1 || !strings.HasPrefix(space.Folder.GetFile(puts[0].File), firstPageLines) {
+		if puts := space.Texts.ListPuts(); len(puts) != 1 || !strings.HasPrefix(getTextLines(t, puts[0].Segments), firstPageLines) {
 			t.Errorf("the versions put in a vault are %+v, want its recognition", puts)
 		}
 	}

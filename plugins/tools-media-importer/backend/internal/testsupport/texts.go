@@ -1,9 +1,7 @@
 package testsupport
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"slices"
 	"sync"
 
@@ -12,18 +10,17 @@ import (
 )
 
 // Texts records the versions the plugin puts, lists them with the last one of a note as the live one, and reads the
-// text of a version from its file in the folder. The other calls of the reader are not implemented.
+// text of a version put. The other calls of the reader are not implemented.
 type Texts struct {
 	host.TextReader
 	*callErrors
 	pluginID string
-	folder   *Folder
 	mu       sync.Mutex
 	puts     []host.TextPut
 }
 
-func NewTexts(pluginID string, folder *Folder) *Texts {
-	return &Texts{TextReader: nil, callErrors: newCallErrors(), pluginID: pluginID, folder: folder, mu: sync.Mutex{}, puts: nil}
+func NewTexts(pluginID string) *Texts {
+	return &Texts{TextReader: nil, callErrors: newCallErrors(), pluginID: pluginID, mu: sync.Mutex{}, puts: nil}
 }
 
 // ListPuts returns the versions put, in order.
@@ -70,33 +67,14 @@ func (x *Texts) ReadText(ctx context.Context, path string, id domain.TextVersion
 	}
 	for _, put := range x.ListPuts() {
 		if put.Path == path && x.newVersion(put).GetID() == id {
-			return x.readPage(ctx, put.File)
+			return host.TextPage{Segments: put.Segments, NextCursor: ""}, nil
 		}
 	}
 	return host.TextPage{}, host.ErrNotExist
 }
 
-func (x *Texts) readPage(ctx context.Context, name string) (host.TextPage, error) {
-	content, err := x.folder.Read(ctx, name)
-	if err != nil {
-		return host.TextPage{}, err
-	}
-	var page host.TextPage
-	lines := json.NewDecoder(bytes.NewReader(content))
-	for lines.More() {
-		var line struct {
-			Text string `json:"text"`
-		}
-		if err := lines.Decode(&line); err != nil {
-			return host.TextPage{}, err
-		}
-		page.Segments = append(page.Segments, domain.TextSegment{Text: line.Text})
-	}
-	return page, nil
-}
-
 func (x *Texts) newVersion(put host.TextPut) domain.TextVersion {
 	return domain.TextVersion{
-		Path: put.Path, PluginID: x.pluginID, Key: put.Key, SourceProperty: put.SourceProperty, Kind: put.Kind, File: put.File,
+		Path: put.Path, PluginID: x.pluginID, Key: put.Key, SourceProperty: put.SourceProperty, Kind: put.Kind, IsPartial: put.IsPartial,
 	}
 }

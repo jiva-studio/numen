@@ -59,8 +59,8 @@ func (f moveFollower) readKeys(ctx context.Context, recorded []source.FileKey, a
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		key := source.FileKey{Path: ref.Path, Kind: ref.Kind, Size: ref.Size}
-		if isMatchable(recorded, ref) {
+		key := source.FileKey{Path: ref.Path, Kind: ref.Kind, Size: ref.Size, Hash: ref.Hash}
+		if key.Hash == "" && isMatchable(recorded, ref) {
 			// A file that cannot be read keeps no identifier and no hash, so it pairs
 			// with nothing; the pass that indexes it reports the failure.
 			key = f.readKey(ctx, key)

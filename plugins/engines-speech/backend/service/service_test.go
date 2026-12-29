@@ -5,7 +5,6 @@ import (
 	"errors"
 	"runtime"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -197,9 +196,7 @@ func (w *world) waitForRuns() {
 }
 
 func (w *world) hasTranscript() bool {
-	return slices.ContainsFunc(w.space.Folder.ListNames(), func(name string) bool {
-		return strings.HasSuffix(name, ".jsonl") && !strings.HasSuffix(name, ".partial.jsonl")
-	})
+	return slices.ContainsFunc(w.space.Texts.ListPuts(), func(put host.TextPut) bool { return !put.IsPartial })
 }
 
 func TestAnEventTranscribesTheVaultOnlyWithTheAutomaticTranscriptionOn(t *testing.T) {
@@ -212,7 +209,7 @@ func TestAnEventTranscribesTheVaultOnlyWithTheAutomaticTranscriptionOn(t *testin
 		}
 		w.waitForRuns()
 		if w.hasTranscript() != isOn {
-			t.Errorf("with the setting %v the folder keeps %v", isOn, w.space.Folder.ListNames())
+			t.Errorf("with the setting %v the versions put are %+v", isOn, w.space.Texts.ListPuts())
 		}
 	}
 }

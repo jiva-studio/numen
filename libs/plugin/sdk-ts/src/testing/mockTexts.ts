@@ -51,7 +51,7 @@ export function createMockVaultTexts(pluginId = 'org.example.view'): MockVaultTe
         key,
         sourceVersionId,
         kind: current.version.kind,
-        file: `${key}.jsonl`,
+        isPartial: false,
         createTime: new Date(count),
       }
       live.set(path, { version, segments })

@@ -1,9 +1,7 @@
 package testsupport
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"slices"
 	"strconv"
 	"sync"
@@ -112,33 +110,17 @@ func newVersion(put host.TextPut) domain.TextVersion {
 	var version domain.TextVersion
 	version.Path, version.PluginID, version.Key = put.Path, PluginID, put.Key
 	version.Source, version.SourceProperty, version.Kind = put.Source, put.SourceProperty, put.Kind
-	version.File, version.InputHash = put.File, put.InputHash
+	version.IsPartial, version.InputHash = put.IsPartial, put.InputHash
 	return version
 }
 
-// ReadPutText returns the text of the last version the plugin put for the file, read from the file it wrote.
+// ReadPutText returns the text of the last version the plugin put for the file.
 func ReadPutText(tb testing.TB, space *Space, path string) domain.VersionText {
 	tb.Helper()
 	puts := slices.DeleteFunc(space.Texts.ListPuts(), func(put host.TextPut) bool { return put.Path != path })
 	if len(puts) == 0 {
 		tb.Fatalf("no version of %s was put", path)
 	}
-	version := newVersion(puts[len(puts)-1])
-	content, err := space.Folder.Read(tb.Context(), version.File)
-	if err != nil {
-		tb.Fatalf("read %s: %v", version.File, err)
-	}
-	var segments []domain.TextSegment
-	for lines := json.NewDecoder(bytes.NewReader(content)); lines.More(); {
-		var line struct {
-			Text     string          `json:"text"`
-			Heading  string          `json:"heading"`
-			Selector json.RawMessage `json:"selector"`
-		}
-		if err := lines.Decode(&line); err != nil {
-			tb.Fatalf("read a line of %s: %v", version.File, err)
-		}
-		segments = append(segments, domain.TextSegment{Text: line.Text, Heading: line.Heading, Selector: domain.Selector(line.Selector)})
-	}
-	return domain.NewVersionText(version, segments)
+	last := puts[len(puts)-1]
+	return domain.NewVersionText(newVersion(last), last.Segments)
 }

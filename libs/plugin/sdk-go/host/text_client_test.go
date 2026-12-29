@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
@@ -35,7 +36,7 @@ func (h *textHost) PutTextVersion(_ context.Context, req *connect.Request[v1.Put
 	}
 	return connect.NewResponse(&v1.PutTextVersionResponse{Version: &v1.TextVersion{
 		Id: "p/" + req.Msg.GetKey(), Path: req.Msg.GetPath(), PluginId: "p", Key: req.Msg.GetKey(),
-		Kind: req.Msg.GetKind(), File: req.Msg.GetFile(), CreateTimeUnixMs: 1_700_000_000_000,
+		Kind: req.Msg.GetKind(), IsPartial: req.Msg.GetIsPartial(), CreateTimeUnixMs: 1_700_000_000_000,
 	}}), nil
 }
 
@@ -70,14 +71,22 @@ func TestTextClientSavesListsAndReadsThroughTheHost(t *testing.T) {
 	h := &textHost{}
 	client := newTextClient(t, h)
 
-	version, err := client.PutVersion(ctx, host.TextPut{Path: "a.pdf", Key: "k", Source: "q/x", Kind: "transcript", InputHash: "i", File: "k.jsonl"})
+	version, err := client.PutVersion(ctx, host.TextPut{
+		Path: "a.pdf", Key: "k", Source: "q/x", Kind: "transcript", InputHash: "i", KeptSegmentCount: 3, IsPartial: true,
+		Segments: []domain.TextSegment{{Text: "Kepler ", Heading: "Orbits", Selector: `{"t":[1.5,2]}`}},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h.request.GetKind() != "transcript" || h.request.GetSourceVersionId() != "q/x" || h.request.GetFile() != "k.jsonl" || h.auth != "Bearer tok" {
+	if h.request.GetKind() != "transcript" || h.request.GetSourceVersionId() != "q/x" || !h.request.GetIsPartial() || h.auth != "Bearer tok" {
 		t.Fatalf("the host received %v with %q", h.request, h.auth)
 	}
-	if version.GetID() != "p/k" || version.Kind != "transcript" || version.File != "k.jsonl" || !version.CreateTime.Equal(time.UnixMilli(1_700_000_000_000)) {
+	segments := h.request.GetSegments()
+	if h.request.GetKeptSegmentCount() != 3 || len(segments) != 1 || segments[0].GetText() != "Kepler " ||
+		segments[0].GetHeading() != "Orbits" || segments[0].GetSelector() != `{"t":[1.5,2]}` {
+		t.Fatalf("the host received the text %v after %d segments", segments, h.request.GetKeptSegmentCount())
+	}
+	if version.GetID() != "p/k" || version.Kind != "transcript" || !version.IsPartial || !version.CreateTime.Equal(time.UnixMilli(1_700_000_000_000)) {
 		t.Fatalf("version %+v", version)
 	}
 
@@ -88,6 +97,16 @@ func TestTextClientSavesListsAndReadsThroughTheHost(t *testing.T) {
 	text, err := host.ReadWholeText(ctx, client, listing.Versions[0])
 	if err != nil || text.Text != "one two" || text.GetSelector(0) != `{"t":[1.5,2]}` {
 		t.Fatalf("read %q (%v)", text.Text, err)
+	}
+}
+
+func TestTheTextClientSendsTheKeptCountOfAnEmptyText(t *testing.T) {
+	h := &textHost{}
+	if _, err := newTextClient(t, h).PutVersion(t.Context(), host.TextPut{Path: "a.pdf", Key: "k", Kind: "transcript"}); err != nil {
+		t.Fatal(err)
+	}
+	if h.request.KeptSegmentCount == nil {
+		t.Error("the host cannot tell an empty text from a call that sends none")
 	}
 }
 
@@ -111,7 +130,7 @@ func TestATextClientOfAnotherVaultNamesItOnEveryCall(t *testing.T) {
 	client := newTextClient(t, h)
 	chemistry := client.With("Chemistry")
 
-	if _, err := chemistry.PutVersion(ctx, host.TextPut{Path: "a.pdf", Key: "k", Kind: "transcript", File: "k.jsonl"}); err != nil {
+	if _, err := chemistry.PutVersion(ctx, host.TextPut{Path: "a.pdf", Key: "k", Kind: "transcript"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := chemistry.ListVersions(ctx, "a.pdf"); err != nil {

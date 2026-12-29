@@ -8,10 +8,9 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 )
 
-// Host provides the host services a proofreading uses: the store folder for corrected texts, the
-// text versions it reads and reports, and the queue it runs in.
+// Host provides the host services a proofreading uses: the text versions it reads and puts, and the
+// queue it runs in.
 type Host struct {
-	Store    func(domain.VaultID) host.StoreWriter
 	GetTexts func(domain.VaultID) Texts
 	Queue    host.Queue
 }

@@ -2,7 +2,6 @@ package transcribe_test
 
 import (
 	"errors"
-	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -14,8 +13,8 @@ const subtitles = "md.numen.example.subtitles"
 
 func TestCreateStartsNothingOnlyWhenTheLiveVersionIsATranscriptOfThisPluginOrMadeFromOne(t *testing.T) {
 	transcript := newTranscriptVersion(lecture, lectureSound)
-	edited := domain.TextVersion{Path: lecture, PluginID: subtitles, Key: "edited", File: "edited.jsonl", Source: transcript.GetID()}
-	heard := domain.TextVersion{Path: lecture, PluginID: "org.example.heron", Key: "heard", Kind: "transcript", File: "heard.jsonl"}
+	edited := domain.TextVersion{Path: lecture, PluginID: subtitles, Key: "edited", Source: transcript.GetID()}
+	heard := domain.TextVersion{Path: lecture, PluginID: "org.example.heron", Key: "heard", Kind: "transcript"}
 	for _, tc := range []struct {
 		name     string
 		live     domain.TextVersionID
@@ -29,11 +28,11 @@ func TestCreateStartsNothingOnlyWhenTheLiveVersionIsATranscriptOfThisPluginOrMad
 		{"the transcript of another plugin is live", heard.GetID(), []domain.TextVersion{heard}, transcribe.StateDone},
 		{
 			"the subtitles of another plugin are live", edited.GetID(),
-			[]domain.TextVersion{{Path: lecture, PluginID: subtitles, Key: "edited", File: "edited.jsonl"}, transcript}, transcribe.StateStarted,
+			[]domain.TextVersion{{Path: lecture, PluginID: subtitles, Key: "edited"}, transcript}, transcribe.StateStarted,
 		},
 		{
 			"another text of this plugin is live", domain.TextVersion{Path: lecture, PluginID: transcribe.PluginID, Key: "summary"}.GetID(),
-			[]domain.TextVersion{{Path: lecture, PluginID: transcribe.PluginID, Key: "summary", File: "summary.md"}, transcript}, transcribe.StateStarted,
+			[]domain.TextVersion{{Path: lecture, PluginID: transcribe.PluginID, Key: "summary", Kind: "summary"}, transcript}, transcribe.StateStarted,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -79,11 +78,8 @@ func TestATranscriptionWritesOnlyInTheVaultOfTheRequest(t *testing.T) {
 	s.waitUntilNoRunIn(t, concerts, lecture)
 
 	s.checkSent(t, talk)
-	if puts, names := s.concerts.Texts.ListPuts(), s.concerts.Folder.ListNames(); len(puts) != 1 || !slices.Equal(names, []string{getTranscriptFile(talk)}) {
-		t.Errorf("Concerts got the versions %+v and the files %v, want one of each", puts, names)
-	}
-	if names := s.space.Folder.ListNames(); len(names) != 0 {
-		t.Errorf("the shown vault got the files %v", names)
+	if puts := s.concerts.Texts.ListPuts(); len(puts) != 1 || puts[0].InputHash != domain.HashContent([]byte(talk)) {
+		t.Errorf("Concerts got the versions %+v, want the transcript of its recording", puts)
 	}
 	s.checkPutPaths(t)
 }
@@ -102,48 +98,48 @@ func TestNothingStartsWhenTheVersionsOfTheRecordingCannotBeListed(t *testing.T) 
 	s.checkSent(t)
 }
 
-func TestAStoredTranscriptIsNotRequestedAgainAndItsMissingVersionIsRecorded(t *testing.T) {
+func TestARecordingWithAWholeTranscriptOfThisPluginIsNotSentAgain(t *testing.T) {
 	version := newTranscriptVersion(lecture, lectureSound)
-	otherPlugin, otherFile := version, version
-	otherPlugin.PluginID, otherFile.File = subtitles, "summary.md"
+	otherPlugin, partial := version, version
+	otherPlugin.PluginID, partial.IsPartial = subtitles, true
 	for _, tc := range []struct {
-		name     string
-		versions []domain.TextVersion
-		want     []string
+		name    string
+		version domain.TextVersion
+		isSent  bool
 	}{
-		{"the host has the version", []domain.TextVersion{version}, nil},
-		{"the host has none", nil, []string{lecture}},
-		{"the host has the version of another plugin", []domain.TextVersion{otherPlugin}, []string{lecture}},
-		{"the host has another file under the key", []domain.TextVersion{otherFile}, []string{lecture}},
+		{"the transcript", version, false},
+		{"the version of another plugin", otherPlugin, true},
+		{"a partial transcript", partial, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newScene(t)
-			s.space.Folder.SetFile(getTranscriptFile(lectureSound), "{}")
-			s.space.Texts.SetVersions(lecture, "", tc.versions...)
+			s.space.Texts.SetVersions(lecture, "", tc.version)
 
 			s.transcribe(t, lecture)
 
-			s.checkSent(t)
-			s.checkPutPaths(t, tc.want...)
+			if sent := s.server.listContents(); (len(sent) == 1) != tc.isSent {
+				t.Errorf("the server got %q, want the recording sent: %v", sent, tc.isSent)
+			}
 			s.checkNoTask(t)
 		})
 	}
 }
 
-func TestAStoredTranscriptWhoseVersionsCannotBeListedFailsTheTask(t *testing.T) {
+func TestARecordingWhoseVersionsCannotBeListedFailsTheTask(t *testing.T) {
 	s := newScene(t)
-	s.space.Folder.SetFile(getTranscriptFile(lectureSound), "{}")
 	s.space.Texts.SetError("ListVersions", errHost)
 
 	s.transcribe(t, lecture)
 
 	s.checkFailure(t, lecture, "error.notTranscribed")
+	s.checkSent(t)
 }
 
 func TestTwoRecordingsWithTheSameBytesStartedTogetherAreSentOnce(t *testing.T) {
 	const lectureCopy = "Lectures/spring-tide (copy).mp3"
 	s := newScene(t)
 	s.space.Vault.SetFile(lectureCopy, lectureSound)
+	s.space.Texts.SetCopy(lecture, lectureCopy)
 	release := s.server.hold()
 	defer release()
 
@@ -154,5 +150,7 @@ func TestTwoRecordingsWithTheSameBytesStartedTogetherAreSentOnce(t *testing.T) {
 	s.waitUntilNoRun(t, lectureCopy)
 
 	s.checkSent(t, lectureSound)
-	s.checkPutPaths(t, lecture, lectureCopy)
+	if puts := s.space.Texts.ListPuts(); len(puts) != 1 {
+		t.Errorf("the versions put are %+v, want one for both recordings", puts)
+	}
 }

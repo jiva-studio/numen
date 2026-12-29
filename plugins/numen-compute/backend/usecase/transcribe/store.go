@@ -2,7 +2,6 @@ package transcribe
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -10,13 +9,9 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/transcript"
 )
 
-// fileExtension ends the name of a transcript in the plugin's folder: `<hash of the recording>.jsonl`.
-const fileExtension = ".jsonl"
-
-// Vault is where the transcripts of one vault are kept: the plugin's folder in its store, its text
-// versions and the format of the selectors of the transcripts.
+// Vault is where the transcripts of one vault are kept: its text versions and the format of the selectors
+// of the transcripts.
 type Vault struct {
-	Folder Folder
 	Texts  host.TextVersions
 	Format TextFormat
 }
@@ -46,9 +41,6 @@ func (v Vault) findDoneVersion(ctx context.Context, path string) (domain.TextVer
 }
 
 func isTranscript(version domain.TextVersion) bool {
-	if version.PluginID == PluginID {
-		return version.File == version.Key+fileExtension
-	}
 	return version.Kind == textKind
 }
 
@@ -60,40 +52,23 @@ type job struct {
 	vault Vault
 }
 
-func (j job) getFileName() string { return j.key + fileExtension }
-
 func (j job) hasTranscript(ctx context.Context) (bool, error) {
-	_, err := j.vault.Folder.Read(ctx, j.getFileName())
-	if errors.Is(err, host.ErrNotExist) {
-		return false, nil
-	}
-	return err == nil, err
-}
-
-func (j job) putKeptVersion(ctx context.Context) (bool, error) {
-	isKept, err := j.hasTranscript(ctx)
-	if err != nil || !isKept {
-		return false, err
-	}
-	return true, j.putVersionOnce(ctx)
-}
-
-func (j job) putVersionOnce(ctx context.Context) error {
 	listing, err := j.vault.Texts.ListVersions(ctx, j.path)
 	if err != nil {
-		return err
+		return false, err
 	}
 	for _, version := range listing.Versions {
-		if version.Key == j.key && version.PluginID == PluginID && version.File == j.getFileName() {
-			return nil
+		if version.Key == j.key && version.PluginID == PluginID && !version.IsPartial {
+			return true, nil
 		}
 	}
-	return j.putVersion(ctx)
+	return false, nil
 }
 
-func (j job) putVersion(ctx context.Context) error {
+func (j job) putVersion(ctx context.Context, segments []domain.TextSegment) error {
 	_, err := j.vault.Texts.PutVersion(ctx, host.TextPut{
-		Path: j.path, Key: j.key, Source: "", SourceProperty: domain.TextSourceProperty{}, Kind: textKind, InputHash: j.hash, File: j.getFileName(),
+		Path: j.path, Key: j.key, Source: "", SourceProperty: domain.TextSourceProperty{}, Kind: textKind, InputHash: j.hash,
+		KeptSegmentCount: 0, Segments: segments, IsPartial: false,
 	})
 	return err
 }

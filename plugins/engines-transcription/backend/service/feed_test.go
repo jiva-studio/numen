@@ -45,16 +45,12 @@ func (r heldReader) Read(ctx context.Context, path string) ([]byte, domain.FileS
 	}
 }
 
-// The folder has the whole transcript of both editions, so a run needs no model.
 func TestTheMountedPluginTranscribesARecordingAgainThatChangedDuringItsRun(t *testing.T) {
 	const changedSound = "RIFF the bytes of the second edition"
 	space, queue := testsupport.NewSpace("Lectures"), testsupport.NewQueue()
 	space.Vault.SetFile(lecture, lectureSound)
 	setFeed(space, lecture)
 	want := []string{domain.HashContent([]byte(lectureSound)), domain.HashContent([]byte(changedSound))}
-	for _, key := range want {
-		space.Folder.SetFile(key+".jsonl", `{"text":"first words"}`+"\n")
-	}
 	startCh, releaseCh := make(chan struct{}), make(chan struct{})
 	started, release := sync.OnceFunc(func() { close(startCh) }), sync.OnceFunc(func() { close(releaseCh) })
 	hosted := newStubHost(space, queue)
@@ -97,7 +93,7 @@ func TestTheMountedPluginTranscribesARecordingAgainThatChangedDuringItsRun(t *te
 func listWholeKeys(space *testsupport.Space) []string {
 	var keys []string
 	for _, put := range space.Texts.ListPuts() {
-		if put.Path == lecture && put.File == put.Key+".jsonl" && !slices.Contains(keys, put.Key) {
+		if put.Path == lecture && !put.IsPartial && !slices.Contains(keys, put.Key) {
 			keys = append(keys, put.Key)
 		}
 	}
@@ -126,7 +122,7 @@ func TestTheRunsOfTheFeedReportTheStateOfTheRequest(t *testing.T) {
 	if isRunning, err := runs.IsRunning(t.Context(), "Lectures", lecture); err != nil || isRunning {
 		t.Errorf("IsRunning after the run = %v, %v, want false", isRunning, err)
 	}
-	whole := domain.TextVersion{Path: lecture, PluginID: transcribe.PluginID, Key: "k", File: "k.jsonl"}
+	whole := domain.TextVersion{Path: lecture, PluginID: transcribe.PluginID, Key: "k"}
 	w.space.Texts.SetVersions(lecture, whole.GetID(), whole)
 	if state, err := runs.Start(t.Context(), "Lectures", lecture); err != nil || state != feed.StateDone {
 		t.Errorf("a start over the live transcript = %v, %v, want done", state, err)

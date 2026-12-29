@@ -19,28 +19,18 @@ func TestRecordIsForChecksHashAndRecipe(t *testing.T) {
 	}
 }
 
-func TestRecordAndVersionNamesHashThePath(t *testing.T) {
+func TestRecordNamesHashThePath(t *testing.T) {
 	recName := GetRecordName("books/scan.pdf")
-	verName := GetVersionName("books/scan.pdf")
 	if len(recName) != 64+len(".progress.json") {
 		t.Fatalf("GetRecordName length = %d (%q)", len(recName), recName)
-	}
-	if len(verName) != 64+len(".jsonl") {
-		t.Fatalf("GetVersionName length = %d (%q)", len(verName), verName)
-	}
-	if recName[:64] != verName[:64] {
-		t.Fatalf("hash prefix mismatch: record %q vs version %q", recName, verName)
 	}
 	if GetRecordName("books/other.pdf") == recName {
 		t.Fatal("different paths produced the same record name")
 	}
-	if GetVersionName("books/other.pdf") == verName {
-		t.Fatal("different paths produced the same version name")
-	}
 	if !IsRecordName(recName) {
 		t.Fatalf("IsRecordName(%q) = false, want true", recName)
 	}
-	if IsRecordName(verName) || IsRecordName("feed.pending.json") {
+	if IsRecordName(recName[:64]+".jsonl") || IsRecordName("feed.pending.json") {
 		t.Fatal("IsRecordName matched a non-progress file")
 	}
 }

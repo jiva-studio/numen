@@ -78,7 +78,7 @@ func (p *Proofreader) Proofread(ctx context.Context, req Request) (Result, error
 }
 
 func (p *Proofreader) proofread(ctx context.Context, req Request, task *host.Task) (result Result, err error) {
-	store, texts := p.host.Store(req.Vault), p.host.GetTexts(req.Vault)
+	texts := p.host.GetTexts(req.Vault)
 	source, err := p.findSource(ctx, texts, req.Path, req.Source)
 	if err != nil {
 		return Result{}, err
@@ -106,12 +106,9 @@ func (p *Proofreader) proofread(ctx context.Context, req Request, task *host.Tas
 	corrected := numbered.ApplyCorrections(p.selectors, parts, corrections)
 
 	key := getVersionKey(source.GetID())
-	if err := host.WriteText(ctx, store, getFileName(key), corrected); err != nil {
-		return Result{}, err
-	}
 	version, err := texts.PutVersion(ctx, host.TextPut{
 		Path: req.Path, Key: key, Source: source.GetID(), Kind: ProofreadingKind,
-		InputHash: source.TextHash, File: getFileName(key),
+		InputHash: source.TextHash, KeptSegmentCount: 0, Segments: corrected, IsPartial: false,
 	})
 	if err != nil {
 		return Result{}, fmt.Errorf("report the proofreading of %s: %w", req.Path, err)
@@ -221,5 +218,3 @@ func getVersionKey(source domain.TextVersionID) string {
 	sum := sha256.Sum256([]byte(source))
 	return keyPrefix + hex.EncodeToString(sum[:8])
 }
-
-func getFileName(key string) string { return key + ".jsonl" }

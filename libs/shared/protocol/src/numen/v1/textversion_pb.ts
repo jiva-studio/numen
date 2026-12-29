@@ -131,7 +131,7 @@ export const TextVersionService: GenService<{
     output: typeof ListVersionItemsResponseSchema;
   },
   /**
-   * DeleteVersion deletes a text version of a file, its record and its file, and reports the file in
+   * DeleteVersion deletes a text version of a file, its record and its text, and reports the file in
    * WatchVaultChangesResponse.version_paths.
    *
    * @generated from rpc numen.v1.TextVersionService.DeleteVersion

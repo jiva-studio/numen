@@ -11,30 +11,27 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/speech"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/testsupport"
 )
 
-func getLecturePut(file string) host.TextPut {
-	return host.TextPut{Path: lecture, Key: getLectureKey(), Kind: "transcript", InputHash: getLectureKey(), File: file}
-}
-
-func TestARunWritesTheTranscriptInTheCommonFormatAndRecordsItsVersions(t *testing.T) {
+func TestARunPutsTheTranscriptBatchByBatchAndThenWhole(t *testing.T) {
 	s := newScene(t)
 	key := getLectureKey()
 
 	s.transcribe(t)
 
-	want := []host.TextPut{getLecturePut(key + ".partial.jsonl"), getLecturePut(key + ".jsonl")}
-	if puts := s.space.Texts.ListPuts(); !slices.Equal(puts, want) {
+	segments := []domain.TextSegment{
+		{Text: "first words\n", Selector: `{"t":[0,1]}`},
+		{Text: "second words\n", Selector: `{"t":[1,2.5]}`},
+	}
+	batch := host.TextPut{Path: lecture, Key: key, Kind: "transcript", InputHash: key, Segments: segments, IsPartial: true}
+	whole := host.TextPut{Path: lecture, Key: key, Kind: "transcript", InputHash: key, KeptSegmentCount: 2}
+	if puts, want := s.space.Texts.ListPuts(), []host.TextPut{batch, whole}; !reflect.DeepEqual(puts, want) {
 		t.Errorf("the versions put are %+v, want %+v", puts, want)
 	}
-	lines := `{"text":"first words\n","selector":{"t":[0,1]}}` + "\n" + `{"text":"second words\n","selector":{"t":[1,2.5]}}` + "\n"
-	if got := s.space.Folder.GetFile(key + ".jsonl"); got != lines {
-		t.Errorf("the file holds\n%s\nwant\n%s", got, lines)
+	if got := s.space.Texts.ListSegments(lecture, key); !slices.Equal(got, segments) {
+		t.Errorf("the text is %+v, want %+v", got, segments)
 	}
-	if names := s.space.Folder.ListNames(); !slices.Equal(names, []string{key + ".jsonl"}) {
-		t.Errorf("the folder holds %v, want the whole transcript alone", names)
-	}
+	s.checkNoFile(t)
 }
 
 func TestARunOfASilentRecordingRecordsAnEmptyTranscript(t *testing.T) {
@@ -75,55 +72,43 @@ func TestALongRecordingIsTranscribedInBatchesOfSixteenSegments(t *testing.T) {
 	}
 }
 
-func TestARunWithAWholeTranscriptRecordsItWithoutTheModel(t *testing.T) {
-	s := newScene(t)
-	key := getLectureKey()
-	s.space.Folder.SetFile(key+".jsonl", heardLine)
-	s.space.Folder.SetFile(key+".partial.jsonl", heardLine)
-	s.space.Folder.SetFile(key+".state.json", `{"ms":1000,"size":49}`)
-
-	s.transcribe(t)
-
-	checkTranscript(t, s.space, lecture, "heard before\n")
-	if opened := s.model.getOpenedCount(); opened != 0 {
-		t.Errorf("the recording was opened %d times, want never", opened)
-	}
-	if names := s.space.Folder.ListNames(); !slices.Equal(names, []string{key + ".jsonl"}) {
-		t.Errorf("the folder holds %v, want the whole transcript alone", names)
-	}
-}
-
-func TestAWholeTranscriptIsRecordedUnlessTheHostHasItsVersion(t *testing.T) {
-	key := getLectureKey()
+func TestARunIsSkippedOnlyOverItsOwnWholeTranscript(t *testing.T) {
+	otherKey, otherPlugin := newOwnVersion(false), newOwnVersion(false)
+	otherKey.Key, otherPlugin.PluginID = "other", "md.numen.other"
 	for _, tc := range []struct {
-		name  string
-		held  domain.TextVersion
-		isPut bool
+		name      string
+		held      domain.TextVersion
+		isSkipped bool
 	}{
-		{"the whole transcript", domain.TextVersion{PluginID: PluginID, Key: key, File: key + ".jsonl"}, false},
-		{"the partial transcript", domain.TextVersion{PluginID: PluginID, Key: key, File: key + ".partial.jsonl"}, true},
-		{"the version of another recording", domain.TextVersion{PluginID: PluginID, Key: "other", File: "other.jsonl"}, true},
-		{"the version of another plugin", domain.TextVersion{PluginID: "md.numen.other", Key: key, File: key + ".jsonl"}, true},
+		{"the whole transcript", newOwnVersion(false), true},
+		{"the partial transcript", newOwnVersion(true), false},
+		{"the version of another recording", otherKey, false},
+		{"the version of another plugin", otherPlugin, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newScene(t)
-			s.space.Folder.SetFile(key+".jsonl", heardLine)
+			s.space.Texts.SetText(lecture, tc.held.Key, heardBefore())
 			s.space.Texts.SetVersions(lecture, tc.held.GetID(), tc.held)
+			s.space.Folder.SetFile(getStateName(getLectureKey()), heardState)
 
 			s.transcribe(t)
 
-			if puts := s.space.Texts.ListPuts(); (len(puts) == 1) != tc.isPut {
-				t.Errorf("the versions put are %+v, want the whole transcript put: %v", puts, tc.isPut)
+			if opened := s.model.getOpenedCount(); (opened == 0) != tc.isSkipped {
+				t.Errorf("the recording was opened %d times, want it skipped: %v", opened, tc.isSkipped)
 			}
+			if puts := s.space.Texts.ListPuts(); (len(puts) == 0) != tc.isSkipped {
+				t.Errorf("the versions put are %+v, want none: %v", puts, tc.isSkipped)
+			}
+			s.checkNoFile(t)
 		})
 	}
 }
 
 func TestARunResumesFromThePartialTranscript(t *testing.T) {
 	s := newScene(t)
-	key := getLectureKey()
-	s.space.Folder.SetFile(key+".partial.jsonl", heardLine+`{"text":"a batch that did not la`)
-	s.space.Folder.SetFile(key+".state.json", `{"ms":1000,"size":49}`)
+	s.interruptRun()
+	unfinished := domain.TextSegment{Text: "a batch the state does not count\n"}
+	s.space.Texts.SetText(lecture, getLectureKey(), heardBefore(), unfinished)
 
 	s.transcribe(t)
 
@@ -131,6 +116,18 @@ func TestARunResumesFromThePartialTranscript(t *testing.T) {
 		t.Errorf("the recording was asked for segments from %v, want from 1000 first", starts)
 	}
 	checkTranscript(t, s.space, lecture, "heard before\nsecond words\n")
+}
+
+func TestARunWhosePartialTranscriptIsGoneStartsFromTheBeginning(t *testing.T) {
+	s := newScene(t)
+	s.space.Folder.SetFile(getStateName(getLectureKey()), heardState)
+
+	s.transcribe(t)
+
+	if starts := s.model.segmentStarts; len(starts) == 0 || starts[0] != 0 {
+		t.Errorf("the recording was asked for segments from %v, want from 0 first", starts)
+	}
+	checkTranscript(t, s.space, lecture, lectureText)
 }
 
 func TestARunRecordsItsVersionsInTheVaultOfTheRequest(t *testing.T) {
@@ -147,41 +144,6 @@ func TestARunRecordsItsVersionsInTheVaultOfTheRequest(t *testing.T) {
 	}
 }
 
-// checkedFolder calls check after every change of the folder.
-type checkedFolder struct {
-	*testsupport.Folder
-	check func(change string)
-}
-
-func (f checkedFolder) Write(ctx context.Context, name string, content []byte) error {
-	err := f.Folder.Write(ctx, name, content)
-	f.check("write " + name)
-	return err
-}
-
-func (f checkedFolder) Delete(ctx context.Context, name string) error {
-	err := f.Folder.Delete(ctx, name)
-	f.check("delete " + name)
-	return err
-}
-
-func TestTheFileOfTheLastVersionIsThereWhileTheRunEnds(t *testing.T) {
-	s := newScene(t)
-	folder := checkedFolder{Folder: s.space.Folder, check: func(change string) {
-		puts := s.space.Texts.ListPuts()
-		if len(puts) > 0 && !slices.Contains(s.space.Folder.ListNames(), puts[len(puts)-1].File) {
-			t.Errorf("after %s the file %s of the last version is gone", change, puts[len(puts)-1].File)
-		}
-	}}
-	hosted := s.newHost()
-	hosted.GetFolder = func(domain.VaultID) Folder { return folder }
-	s.connect(t, hosted)
-
-	s.transcribe(t)
-
-	checkTranscript(t, s.space, lecture, lectureText)
-}
-
 func TestARunReturnsTheErrorAndShowsItOnItsTask(t *testing.T) {
 	key := getLectureKey()
 	for _, tc := range []struct {
@@ -191,16 +153,13 @@ func TestARunReturnsTheErrorAndShowsItOnItsTask(t *testing.T) {
 		reason string
 	}{
 		{"the recording cannot be read", func(s *scene) { s.space.Vault.SetError("Read", errBoom) }, 0, "error.notTranscribed"},
-		{"the folder cannot be read", func(s *scene) { s.space.Folder.SetError("Read "+key+".jsonl", errBoom) }, 0, "error.notTranscribed"},
 		{"the state cannot be read", func(s *scene) { s.space.Folder.SetError("Read "+key+".state.json", errBoom) }, 0, "error.notTranscribed"},
 		{"the queue gives no turn", func(s *scene) { s.queue.SetError("EnqueueWork", errBoom) }, 0, "error.notTranscribed"},
 		{"the model cannot be opened", func(s *scene) { s.modelErr = errBoom }, 0, "error.modelUnavailable"},
 		{"the recording cannot be opened", func(s *scene) { s.model.openErr = errBoom }, 0, "error.unreadableRecording"},
-		{"the partial transcript cannot be deleted", func(s *scene) { s.space.Folder.SetError("Delete "+key+".partial.jsonl", errBoom) }, 0, "error.notTranscribed"},
 		{"the recording cannot be cut", func(s *scene) { s.model.segmentErr = errBoom }, 0, "error.notTranscribed"},
 		{"a segment cannot be transcribed", func(s *scene) { s.model.transcribeErr = errBoom }, 0, "error.notTranscribed"},
-		{"the batch cannot be written", func(s *scene) { s.space.Folder.SetError("Append", errBoom) }, 0, "error.notTranscribed"},
-		{"the partial version cannot be put", func(s *scene) { s.space.Texts.SetError("PutVersion "+key+".partial.jsonl", errBoom) }, 0, "error.notTranscribed"},
+		{"the partial version cannot be put", func(s *scene) { s.space.Texts.SetError("PutVersion partial", errBoom) }, 0, "error.notTranscribed"},
 		{"the turn cannot be given back to other work", func(s *scene) {
 			s.queue.SetContended()
 			s.queue.SetError("Release", errBoom)
@@ -209,9 +168,9 @@ func TestARunReturnsTheErrorAndShowsItOnItsTask(t *testing.T) {
 			s.queue.SetContended()
 			s.model.onTranscribe = func() { s.queue.SetError("EnqueueWork", errBoom) }
 		}, 1, "error.notTranscribed"},
-		{"the whole transcript cannot be written", func(s *scene) { s.space.Folder.SetError("Write "+key+".jsonl", errBoom) }, 1, "error.notTranscribed"},
-		{"the versions cannot be listed", func(s *scene) { s.space.Texts.SetError("ListVersions", errBoom) }, 1, "error.notTranscribed"},
-		{"the whole version cannot be put", func(s *scene) { s.space.Texts.SetError("PutVersion "+key+".jsonl", errBoom) }, 1, "error.notTranscribed"},
+		{"the state cannot be written", func(s *scene) { s.space.Folder.SetError("Write", errBoom) }, 1, "error.notTranscribed"},
+		{"the versions cannot be listed", func(s *scene) { s.space.Texts.SetError("ListVersions", errBoom) }, 0, "error.notTranscribed"},
+		{"the whole version cannot be put", func(s *scene) { s.space.Texts.SetError("PutVersion whole", errBoom) }, 1, "error.notTranscribed"},
 		{"the recording cannot be closed", func(s *scene) { s.model.closeErr = errBoom }, 1, "error.notTranscribed"},
 		{"the state cannot be deleted", func(s *scene) { s.space.Folder.SetError("Delete "+key+".state.json", errBoom) }, 2, "error.notTranscribed"},
 		{"the turn ended with an error", func(s *scene) { s.queue.SetError("Release", errBoom) }, 2, "error.notTranscribed"},
@@ -496,6 +455,7 @@ func TestTwoCopiesOfOneRecordingShareOneRun(t *testing.T) {
 	const backup = "backup/lecture.wav"
 	s := newScene(t)
 	s.space.Vault.SetFile(backup, lectureSound)
+	s.space.Texts.SetCopy(lecture, backup)
 	text := s.model.setSegments(2*batchSize + 4)
 	release := s.queue.Hold()
 
@@ -513,14 +473,16 @@ func TestTwoCopiesOfOneRecordingShareOneRun(t *testing.T) {
 	if opened := s.model.getOpenedCount(); opened != 1 {
 		t.Errorf("two copies of one recording were transcribed %d times, want one transcription", opened)
 	}
-	checkTranscript(t, s.space, lecture, text)
-	checkTranscript(t, s.space, backup, text)
+	for _, path := range []string{lecture, backup} {
+		if got := s.space.Texts.GetText(path, getLectureKey()); got != text {
+			t.Errorf("the transcript of %s reads %q, want %q", path, got, text)
+		}
+	}
 }
 
 func (s *scene) failAfterFirstBatch(t *testing.T) {
 	t.Helper()
-	s.space.Folder.SetFile(getLectureKey()+".partial.jsonl", heardLine)
-	s.space.Folder.SetFile(getLectureKey()+".state.json", `{"ms":1000,"size":49}`)
+	s.interruptRun()
 	s.model.transcribeErr = errBoom
 	if err := s.run(t, "Lectures", lecture); !errors.Is(err, errBoom) {
 		t.Fatalf("the failing run returned %v, want %v", err, errBoom)
@@ -534,8 +496,8 @@ func TestAFailedRunKeepsItsProgressAndTheReason(t *testing.T) {
 	s.failAfterFirstBatch(t)
 
 	key := getLectureKey()
-	if names := s.space.Folder.ListNames(); !slices.Equal(names, []string{key + ".partial.jsonl", key + ".state.json"}) {
-		t.Fatalf("the folder holds %v, want the partial transcript and its state", names)
+	if names := s.space.Folder.ListNames(); !slices.Equal(names, []string{key + ".state.json"}) {
+		t.Fatalf("the folder holds %v, want the state alone", names)
 	}
 	var state struct {
 		MS      int    `json:"ms"`
@@ -572,9 +534,7 @@ func TestOnlyAPersonStartsAFailedRecordingAgain(t *testing.T) {
 		t.Errorf("the recording was asked for segments from %v, want from 1000 first", starts)
 	}
 	checkTranscript(t, s.space, lecture, "heard before\nsecond words\n")
-	if names := s.space.Folder.ListNames(); !slices.Equal(names, []string{getLectureKey() + ".jsonl"}) {
-		t.Errorf("the folder holds %v, want the transcript alone", names)
-	}
+	s.checkNoFile(t)
 }
 
 func TestThePluginStartsAFailedRecordingAgainOnceItChanged(t *testing.T) {

@@ -84,6 +84,11 @@ func (s sources) MoveVersions(ctx context.Context, vaultID domain.VaultID, from,
 	return s.versions.MoveVersions(ctx, vaultID, from, to)
 }
 
+// ReleaseVersions files the text versions of the path, and of everything under it, at no file.
+func (s sources) ReleaseVersions(ctx context.Context, vaultID domain.VaultID, path string) error {
+	return s.versions.ReleaseVersions(ctx, vaultID, path)
+}
+
 // GetSourcesUnder is every source the vault holds at a path and beneath it.
 func (s queries) GetSourcesUnder(ctx context.Context, vaultID domain.VaultID, path string) ([]domain.FileStat, error) {
 	return s.files.GetSourcesUnder(ctx, vaultID, path)
@@ -202,6 +207,7 @@ func newChunkSource(s domain.Source) chunk.Source {
 		ContentHash: s.ContentHash,
 		Recipe:      s.Recipe,
 		Producer:    s.Producer,
+		IsListed:    s.FileStat.IsAbsent,
 	}
 }
 

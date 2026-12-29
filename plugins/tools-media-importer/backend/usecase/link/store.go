@@ -13,11 +13,9 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/selector"
 )
 
-// What is kept for a link in the plugin's folder of the vault's store. The text is kept under the
-// key of the link's address, and so are the copy and the page.
+// What is kept for a link in the plugin's folder of the vault's store, under the key of the link's
+// address. The host keeps the text, as a version under the same key.
 //
-//   - `<key>.jsonl` is the text, in the common format of text versions. The host deletes it with
-//     the version.
 //   - `<key>.json` records what fetched the text and what kind it is. A record whose text is gone
 //     marks a version the user deleted.
 //   - `<key>.part` is a copy arriving, and `<key>.video<ext>` or `<key>.audio<ext>` a copy whole. One
@@ -25,7 +23,6 @@ import (
 //     once no link note refers to it.
 //   - `<key>.html` is the page that frames the player of the video.
 const (
-	textExt   = ".jsonl"
 	recordExt = ".json"
 	partExt   = ".part"
 )
@@ -41,7 +38,7 @@ type folder struct {
 	store Folder
 }
 
-// records is the text and the record kept for the links of one vault.
+// records is the records kept for the links of one vault.
 type records struct {
 	store Folder
 	files TextFiles
@@ -68,13 +65,6 @@ func getSegments(files TextFiles, fetched fetch.Text) ([]domain.TextSegment, err
 		segments[i] = domain.TextSegment{Text: cue.Text + "\n", Heading: "", Selector: locator}
 	}
 	return segments, nil
-}
-
-func (f records) writeText(ctx context.Context, key string, segments []domain.TextSegment, rec linkrecord.Record) error {
-	if err := host.WriteText(ctx, f.store.Writer, key+textExt, segments); err != nil {
-		return err
-	}
-	return f.writeRecord(ctx, key, rec)
 }
 
 func (f records) writeRecord(ctx context.Context, key string, rec linkrecord.Record) error {

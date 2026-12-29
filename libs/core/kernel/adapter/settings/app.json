@@ -11,6 +11,12 @@
       "files": "embeddings/*.db",
       "title": "data.embeddings",
       "description": "data.embeddings.description"
+    },
+    {
+      "id": "texts",
+      "files": "texts/*.text.gz",
+      "title": "data.texts",
+      "description": "data.texts.description"
     }
   ],
   "settingGroups": [

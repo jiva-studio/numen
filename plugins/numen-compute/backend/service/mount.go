@@ -209,7 +209,7 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 type hostClients struct {
 	files    transcribe.Files
 	getFeed  func(domain.VaultID) host.FileChangeLister
-	getStore func(domain.VaultID) transcribe.Folder
+	getStore func(domain.VaultID) changes.Store
 	getTexts func(domain.VaultID) host.TextVersions
 	tasks    transcribe.Tasks
 	report   func(what string, err error)
@@ -222,7 +222,7 @@ func openHost(endpoint hostcall.Endpoint) hostClients {
 	return hostClients{
 		files:    hostfiles.NewFromHost(client),
 		getFeed:  func(id domain.VaultID) host.FileChangeLister { return client.Files.With(id) },
-		getStore: func(id domain.VaultID) transcribe.Folder { return store.With(id) },
+		getStore: func(id domain.VaultID) changes.Store { return store.With(id) },
 		getTexts: func(id domain.VaultID) host.TextVersions { return texts.With(id) },
 		tasks:    host.NewQueueClient(endpoint),
 		report:   stderr.ReportError,
@@ -235,7 +235,7 @@ func buildTranscription(built services, getLanguage func() string, clients hostC
 		Host: transcribe.Host{
 			Files: clients.files,
 			GetVault: func(id domain.VaultID) transcribe.Vault {
-				return transcribe.Vault{Folder: clients.getStore(id), Texts: clients.getTexts(id), Format: transcriptjson.Codec{}}
+				return transcribe.Vault{Texts: clients.getTexts(id), Format: transcriptjson.Codec{}}
 			},
 			Tasks:        clients.tasks,
 			NotifyRunEnd: func(ctx context.Context, vault domain.VaultID, path string) { auto.HandleRunEnd(ctx, vault, path) },

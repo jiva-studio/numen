@@ -42,6 +42,7 @@ type Source struct {
 	Recipe      string
 
 	Producer string
+	IsListed bool
 }
 
 // ConvertNanosToTime and ConvertTimeToNanos are the source row's modification
@@ -137,6 +138,9 @@ func saveSourceRow(ctx context.Context, tx *sqlwrite.Transaction, vault int64, s
 	row, err := writeSourceRow(ctx, tx, vault, s)
 	if err != nil {
 		return 0, err
+	}
+	if s.IsListed {
+		return row, nil
 	}
 	return row, changefeed.RecordSaved(ctx, tx, vault, s.Path, before)
 }

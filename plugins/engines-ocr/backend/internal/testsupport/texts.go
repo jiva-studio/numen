@@ -36,7 +36,7 @@ func (x *Texts) ListPuts() []host.TextPut {
 }
 
 func (x *Texts) PutVersion(ctx context.Context, params host.TextPut) (domain.TextVersion, error) {
-	if err := x.check(ctx, "PutVersion", params.File); err != nil {
+	if err := x.check(ctx, "PutVersion", params.Path); err != nil {
 		return domain.TextVersion{}, err
 	}
 	x.mu.Lock()

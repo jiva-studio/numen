@@ -75,7 +75,6 @@ func mountClients(
 			return vaultFiles{vaults.Files.With(id), vaults.Vaults.With(id)}
 		},
 		func(id domain.VaultID) host.TextVersions { return texts.With(id) },
-		func(id domain.VaultID) host.StoreWriter { return store.With(id) },
 		queue, workers, pdfium.ReportError,
 	)
 	follower := extract.NewFollower(writer, func(id domain.VaultID) extract.Feed {

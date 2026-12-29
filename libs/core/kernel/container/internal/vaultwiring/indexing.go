@@ -70,10 +70,10 @@ func setNoteCut(c ChunkPolicy, scan *indexing.Scan) {
 
 func SearchScan(c IndexPlan, db *Index) indexing.Scan {
 	walking := vaultreader.IdentifiedReaders{Readers: c.VaultReaders, Options: c.Writers.Options}
-	return createScan(walking, db, c.ChunkPolicy, newOrphanVersions(c.VaultReaders, c.Writers, db)).SetRebuild(c.ShouldRebuildIndex)
+	return createScan(walking, db, c.ChunkPolicy).SetRebuild(c.ShouldRebuildIndex)
 }
 
-func createScan(walking vaultport.VaultReaders, db *Index, chunks ChunkPolicy, orphans indexing.OrphanVersions) indexing.Scan {
+func createScan(walking vaultport.VaultReaders, db *Index, chunks ChunkPolicy) indexing.Scan {
 	scan := indexing.NewScan(
 		walking,
 		db.Vaults().Repository(),
@@ -84,7 +84,7 @@ func createScan(walking vaultport.VaultReaders, db *Index, chunks ChunkPolicy, o
 	)
 	setNoteCut(chunks, &scan)
 	scan.Walks = &db.Walks
-	return indexing.NewScanWithVersions(scan, orphans)
+	return scan
 }
 
 func ReadWholeVault(c IndexPlan,
@@ -124,7 +124,6 @@ func IndexTexts(
 	index := indexing.NewIndex(indexing.IndexDeps{
 		Readers: c.VaultReaders, Sources: db.Chunks().Sources(), Records: db.Chunks().Sources(), Backlog: db.Chunks().Sources(), Lookup: db.Chunks().Sources(),
 		Texts: c.TextReaders, Sizes: cutter.Sizes, Legibility: cutter.Legibility, ShouldRebuildIndex: c.ShouldRebuildIndex,
-		Versions: newOrphanVersions(c.VaultReaders, c.Writers, db),
 	})
 	return indexing.NewHandlingIndex(index, c.HandleError, readNote), nil
 }

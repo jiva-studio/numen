@@ -3,6 +3,7 @@ package textversion
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -38,15 +39,11 @@ type LiveVersions struct {
 }
 
 // FindLive lists the versions recorded for the file at the path and finds the live one among them, for
-// the content the file has now. A file with no versions has none live and its content is not read.
+// the content the file has now. A file with no versions has none live.
 func (u *Texts) FindLive(ctx context.Context, v domain.Vault, path string) (LiveVersions, error) {
-	versions, err := getVersions(ctx, u.stores, v, path)
+	versions, contentHash, err := u.listFileVersions(ctx, v, path)
 	if err != nil || len(versions) == 0 {
 		return LiveVersions{Versions: versions}, err
-	}
-	contentHash, err := u.GetContentHash(ctx, v, path)
-	if err != nil {
-		return LiveVersions{Versions: versions}, fmt.Errorf("read %s: %w", path, err)
 	}
 	live, hasLive, err := u.live.find(ctx, v, path, versions, contentHash)
 	return LiveVersions{Versions: versions, Live: live, HasLive: hasLive}, err
@@ -54,7 +51,7 @@ func (u *Texts) FindLive(ctx context.Context, v domain.Vault, path string) (Live
 
 // GetLiveText is the text of the file's live version, or textdomain.ErrNoText.
 func (u *Texts) GetLiveText(ctx context.Context, v domain.Vault, path, contentHash string) (domain.VersionText, error) {
-	versions, err := getVersions(ctx, u.stores, v, path)
+	versions, err := u.listContentVersions(ctx, v, path, contentHash)
 	if err != nil {
 		return domain.VersionText{}, err
 	}
@@ -72,11 +69,11 @@ func (u *Texts) GetLiveText(ctx context.Context, v domain.Vault, path, contentHa
 // plugin that made it is enabled. A version the file has not, or whose file
 // changed since it was recorded, is textdomain.ErrNoText.
 func (u *Texts) GetVersionText(ctx context.Context, v domain.Vault, path string, id domain.TextVersionID) (domain.VersionText, error) {
-	versions, err := getVersions(ctx, u.stores, v, path)
+	versions, _, err := u.listFileVersions(ctx, v, path)
 	if err != nil {
 		return domain.VersionText{}, err
 	}
-	i := indexOf(versions, id)
+	i := slices.IndexFunc(versions, func(one domain.TextVersion) bool { return one.GetID() == id })
 	if i < 0 {
 		return domain.VersionText{}, fmt.Errorf("%w: version %s of %s", textdomain.ErrNoText, id, path)
 	}
@@ -137,7 +134,7 @@ func (u *Texts) readText(ctx context.Context, v domain.Vault, version domain.Tex
 	if err != nil {
 		return domain.VersionText{}, err
 	}
-	file, err := files.ReadTextFile(ctx, version.PluginID, version.File)
+	file, err := files.ReadTextFile(ctx, version.File)
 	if err != nil {
 		return domain.VersionText{}, fmt.Errorf("read text %s of %s: %w", version.GetID(), version.Path, err)
 	}

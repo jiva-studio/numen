@@ -2,7 +2,6 @@ package version
 
 import (
 	"context"
-	"strings"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
@@ -36,25 +35,44 @@ type vaultVersions struct {
 	vault domain.VaultID
 }
 
-func (r vaultVersions) GetVersions(ctx context.Context, path string) ([]domain.TextVersion, error) {
-	return r.repo.GetVersions(ctx, r.vault, path)
+func (r vaultVersions) ListContentVersions(ctx context.Context, hash string) ([]text.Record, error) {
+	return r.repo.ListContentVersions(ctx, r.vault, hash)
 }
 
-func (r vaultVersions) GetVersionsUnder(ctx context.Context, path string) ([]domain.TextVersion, error) {
-	return r.repo.GetVersionsUnder(ctx, r.vault, path)
+func (r vaultVersions) ListNoteVersions(ctx context.Context, path string) ([]text.Record, error) {
+	return r.repo.ListNoteVersions(ctx, r.vault, path)
 }
 
-func (r vaultVersions) SaveVersion(ctx context.Context, v domain.TextVersion) error {
-	return r.repo.SaveVersion(ctx, r.vault, v)
+func (r vaultVersions) ListVersionsUnder(ctx context.Context, path string) ([]text.Record, error) {
+	return r.repo.ListVersionsUnder(ctx, r.vault, path)
 }
 
-func (r vaultVersions) RemoveVersion(ctx context.Context, path string, id domain.TextVersionID) error {
-	pluginID, key, _ := strings.Cut(string(id), "/")
-	return r.repo.RemoveVersion(ctx, r.vault, path, pluginID, key)
+func (r vaultVersions) HasContentSize(ctx context.Context, size int64) (bool, error) {
+	return r.repo.HasContentSize(ctx, r.vault, size)
 }
 
-func (r vaultVersions) RemovePluginVersions(ctx context.Context, pluginID string) ([]domain.TextVersion, error) {
-	return r.repo.RemovePluginVersions(ctx, r.vault, pluginID)
+func (r vaultVersions) ListRootPaths(ctx context.Context, root text.Root) ([]string, error) {
+	return r.repo.ListRootPaths(ctx, r.vault, root)
+}
+
+func (r vaultVersions) SaveVersion(ctx context.Context, version text.Record) error {
+	return r.repo.SaveVersion(ctx, r.vault, version)
+}
+
+func (r vaultVersions) RemoveVersion(ctx context.Context, file string) error {
+	return r.repo.RemoveVersion(ctx, r.vault, file)
+}
+
+func (r vaultVersions) FileVersion(ctx context.Context, file, path string) error {
+	return r.repo.FileVersion(ctx, r.vault, file, path)
+}
+
+func (r vaultVersions) ClearReading(ctx context.Context, paths []string) error {
+	return r.repo.ClearReading(ctx, r.vault, paths)
+}
+
+func (r vaultVersions) RecordFilesChanged(ctx context.Context, paths []string) error {
+	return r.repo.RecordFilesChanged(ctx, r.vault, paths)
 }
 
 func (r vaultVersions) FindContentHash(ctx context.Context, path string) (text.ContentHash, bool, error) {

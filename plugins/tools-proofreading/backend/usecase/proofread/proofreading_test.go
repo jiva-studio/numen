@@ -30,9 +30,8 @@ const (
 )
 
 // scene is the proofreading over the versions other plugins made of a scan and a recording. vaults has the vault of
-// every call for a folder or for texts.
+// every call for texts.
 type scene struct {
-	folder *testsupport.Folder
 	texts  *testsupport.Texts
 	queue  *testsupport.Queue
 	vaults []domain.VaultID
@@ -44,17 +43,12 @@ type scene struct {
 func newScene(t *testing.T) *scene {
 	t.Helper()
 	s := &scene{
-		folder: testsupport.NewFolder(),
 		texts:  testsupport.NewTexts(),
 		queue:  &testsupport.Queue{},
 		model:  newReplyModel(""),
 		config: settings.DefaultConfig(),
 	}
 	s.run = New(Host{
-		Store: func(id domain.VaultID) host.StoreWriter {
-			s.vaults = append(s.vaults, id)
-			return s.folder
-		},
 		GetTexts: func(id domain.VaultID) Texts {
 			s.vaults = append(s.vaults, id)
 			return s.texts
@@ -93,11 +87,7 @@ func (s *scene) readPutText(t *testing.T) string {
 	if len(s.texts.Puts) != 1 {
 		t.Fatalf("the versions put are %+v, want one", s.texts.Puts)
 	}
-	content, isThere := s.folder.Files[s.texts.Puts[0].File]
-	if !isThere {
-		t.Fatalf("the folder has no file %s", s.texts.Puts[0].File)
-	}
-	return string(content)
+	return s.texts.GetPutText()
 }
 
 func getRows(prompt string, replace func(number, text string) string) string {
@@ -132,9 +122,9 @@ func TestProofreadAddsTheVersionMadeFromTheScan(t *testing.T) {
 	}
 	wantPut := host.TextPut{
 		Path: scanPath, Key: "proofread-68a61ef65fa44fc3", Source: "md.test.alpha/recognition", Kind: ProofreadingKind,
-		InputHash: "hash of the scan text", File: "proofread-68a61ef65fa44fc3.jsonl",
+		InputHash: "hash of the scan text", Segments: s.texts.Puts[0].Segments,
 	}
-	if !slices.Equal(s.texts.Puts, []host.TextPut{wantPut}) {
+	if !reflect.DeepEqual(s.texts.Puts, []host.TextPut{wantPut}) {
 		t.Errorf("the versions put are %+v, want %+v", s.texts.Puts, wantPut)
 	}
 	wantText := `{"text":"A flywheel keeps energy ","heading":"Storage","selector":{"page":1,"boxes":[[0.1,0.1,0.9,0.2]]}}
@@ -274,8 +264,8 @@ func TestAFailureOfTheModelIsShownAsATask(t *testing.T) {
 	if last := s.queue.Reports[len(s.queue.Reports)-1]; !reflect.DeepEqual(last, want) || len(s.queue.Finished) != 0 {
 		t.Errorf("the last report is %+v with the finished tasks %v, want %+v and none", last, s.queue.Finished, want)
 	}
-	if len(s.texts.Puts) != 0 || len(s.folder.Files) != 0 {
-		t.Errorf("a failed proofreading put %+v and wrote %v", s.texts.Puts, s.folder.Files)
+	if len(s.texts.Puts) != 0 {
+		t.Errorf("a failed proofreading put %+v", s.texts.Puts)
 	}
 }
 
@@ -317,8 +307,8 @@ func TestProofreadReadsAndWritesInTheVaultTheRequestNames(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if want := []domain.VaultID{"Chemistry", "Chemistry"}; !slices.Equal(s.vaults, want) {
-		t.Errorf("the folder and the texts are of the vaults %v, want %v", s.vaults, want)
+	if want := []domain.VaultID{"Chemistry"}; !slices.Equal(s.vaults, want) {
+		t.Errorf("the texts are of the vaults %v, want %v", s.vaults, want)
 	}
 	if want := []string{"proofread:Chemistry:" + scanPath}; !slices.Equal(s.queue.Finished, want) {
 		t.Errorf("the finished tasks are %v, want %v", s.queue.Finished, want)
@@ -364,7 +354,6 @@ func TestAnErrorOfTheHostEndsTheProofreading(t *testing.T) {
 		"the first report":        {path: scanPath, fail: func(s *scene) { s.queue.ReportErr, s.queue.ReportErrAt = hostErr, 1 }},
 		"the report of a page":    {path: scanPath, fail: func(s *scene) { s.queue.ReportErr, s.queue.ReportErrAt = hostErr, 2 }},
 		"the report of a window":  {path: talkPath, fail: func(s *scene) { s.queue.ReportErr, s.queue.ReportErrAt = hostErr, 2 }},
-		"the file":                {path: scanPath, fail: func(s *scene) { s.folder.Err = hostErr }},
 		"the version":             {path: scanPath, fail: func(s *scene) { s.texts.PutErr = hostErr }},
 		"the end of the turn":     {path: scanPath, fail: func(s *scene) { s.queue.ReleaseErr = hostErr }, wantPuts: 1},
 		"the finish of the tasks": {path: scanPath, fail: func(s *scene) { s.queue.FinishErr = hostErr }, wantPuts: 1},

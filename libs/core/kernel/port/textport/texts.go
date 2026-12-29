@@ -7,8 +7,7 @@ import (
 )
 
 // Texts is the text of one vault's files, as the index, the search and the
-// highlighting read it: the text of a version, read from the plugin that made
-// it. contentHash is domain.HashContent of the file as it is now.
+// highlighting read it. contentHash is domain.HashContent of the file as it is now.
 type Texts interface {
 	// FindLiveVersion is the file's live version, or text.ErrNoText where none is live.
 	FindLiveVersion(ctx context.Context, path, contentHash string) (domain.TextVersionID, error)

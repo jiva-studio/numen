@@ -67,9 +67,6 @@ func TestAFailureToWriteALayerIsReturnedAndShownInItsTask(t *testing.T) {
 		"the turn is not released": {
 			func(_ *testsupport.Space, queue *testsupport.Queue) { queue.SetError("Release", errDisk) },
 		},
-		"the text is not written": {
-			func(space *testsupport.Space, _ *testsupport.Queue) { space.Folder.SetError("Write", errDisk) },
-		},
 		"the version is not recorded": {
 			func(space *testsupport.Space, _ *testsupport.Queue) { space.Texts.SetError("PutVersion", errDisk) },
 		},
@@ -247,7 +244,6 @@ func TestCloseWaitsForTheRunningLayer(t *testing.T) {
 	writer := extract.NewWriter(
 		func(domain.VaultID) extract.Files { return files },
 		func(domain.VaultID) host.TextVersions { return space.Texts },
-		func(domain.VaultID) host.StoreWriter { return space.Folder },
 		testsupport.NewQueue(), newStubEngine(), func(what string, err error) { t.Errorf("%s: %v", what, err) })
 	if err := writer.CreateText(t.Context(), extract.Request{Vault: "vault", Path: "a.pdf"}); err != nil {
 		t.Fatal(err)
@@ -289,7 +285,6 @@ func TestAFileRemovedBeforeItsTurnIsNoError(t *testing.T) {
 	writer := extract.NewWriter(
 		func(domain.VaultID) extract.Files { return files },
 		func(domain.VaultID) host.TextVersions { return space.Texts },
-		func(domain.VaultID) host.StoreWriter { return space.Folder },
 		queue, newStubEngine(), func(what string, err error) { t.Errorf("%s: %v", what, err) })
 	t.Cleanup(writer.Close)
 

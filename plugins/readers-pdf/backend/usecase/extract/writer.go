@@ -1,4 +1,4 @@
-// Package extract writes the text layer of a PDF file into the plugin's folder as a text version.
+// Package extract writes the text layer of a PDF file as a text version.
 package extract
 
 import (
@@ -32,13 +32,11 @@ type layerSource interface {
 	getSegments(read layer) ([]domain.TextSegment, error)
 }
 
-// Writer writes the text layer of the vault's PDF files into the plugin's folder as text
-// versions: every word with its page and the rectangle it covers in its selector. Each layer is
+// Writer writes the text layer of the vault's PDF files as text versions: every word with its page and the rectangle it covers in its selector. Each layer is
 // written as background work in the host's queue.
 type Writer struct {
 	getVault func(domain.VaultID) Files
 	getTexts func(domain.VaultID) host.TextVersions
-	store    func(domain.VaultID) host.StoreWriter
 	queue    host.Queue
 	report   func(what string, err error)
 
@@ -58,15 +56,15 @@ type Request struct {
 	Path  string
 }
 
-// NewWriter returns the writer of the text layers of the files read through vaults, written into
-// store and reported to texts, each written in a turn of queue. report receives the failures of the
+// NewWriter returns the writer of the text layers of the files read through vaults and put to
+// texts, each written in a turn of queue. report receives the failures of the
 // background work.
 func NewWriter(
-	getVault func(domain.VaultID) Files, texts func(domain.VaultID) host.TextVersions, store func(domain.VaultID) host.StoreWriter, queue host.Queue, engine Engine,
+	getVault func(domain.VaultID) Files, texts func(domain.VaultID) host.TextVersions, queue host.Queue, engine Engine,
 	report func(what string, err error),
 ) *Writer {
 	return &Writer{
-		getVault: getVault, getTexts: texts, store: store, queue: queue, report: report,
+		getVault: getVault, getTexts: texts, queue: queue, report: report,
 		wg: sync.WaitGroup{}, mu: sync.Mutex{}, isClosed: false,
 		running: map[string]context.CancelFunc{}, layers: newLayerReader(engine),
 	}
@@ -173,7 +171,7 @@ func (s *Writer) putLayer(ctx context.Context, req Request, task host.Task) (err
 	if err := s.queue.ReportTask(ctx, task); err != nil {
 		return err
 	}
-	files, texts, store := s.getVault(req.Vault), s.getTexts(req.Vault), s.store(req.Vault)
+	files, texts := s.getVault(req.Vault), s.getTexts(req.Vault)
 	read, err := s.readLayer(ctx, files, req.Path)
 	if errors.Is(err, pdf.ErrNotPDF) || errors.Is(err, pdf.ErrEncrypted) {
 		return nil
@@ -188,12 +186,8 @@ func (s *Writer) putLayer(ctx context.Context, req Request, task host.Task) (err
 	if err != nil {
 		return fmt.Errorf("%w: read the words of %s: %w", errUnreadable, req.Path, err)
 	}
-	file := read.hash + ".jsonl"
-	if err := host.WriteText(ctx, store, file, segments); err != nil {
-		return err
-	}
 	_, err = texts.PutVersion(ctx, host.TextPut{
-		Path: req.Path, Key: textKey, Source: "", Kind: TextKind, InputHash: read.hash, File: file,
+		Path: req.Path, Key: textKey, Source: "", Kind: TextKind, InputHash: read.hash, KeptSegmentCount: 0, Segments: segments, IsPartial: false,
 	})
 	return err
 }

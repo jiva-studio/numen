@@ -59,7 +59,7 @@ It is offered where an enabled plugin proofreads timed text. The proofread trans
 
 ## Where it is kept
 
-The transcript is a [JSON Lines](https://jsonlines.org/) file in the transcription plugin's folder, `.numen/md.numen.engines.transcription/`, named after the bytes of the recording: one line per spoken passage, its words and the seconds of the recording it covers. Move or rename the recording and its transcript follows it; keep two copies of one recording and they share it.
+The transcript is a compressed [JSON Lines](https://jsonlines.org/) file in `.numen/texts/`: a first line that describes it, then one line per spoken passage, its words and the seconds of the recording it covers. Move or rename the recording and its transcript follows it; keep two copies of one recording and they share it.
 
 ## From a terminal
 

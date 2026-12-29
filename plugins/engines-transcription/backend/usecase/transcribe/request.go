@@ -131,7 +131,7 @@ func (r *Requests) findLiveVersionOfWholeTranscript(ctx context.Context, vault d
 		if !isFound {
 			return domain.TextVersion{}, false, nil
 		}
-		if version.PluginID == PluginID && isWholeFile(version) {
+		if version.PluginID == PluginID && !version.IsPartial {
 			return live, true, nil
 		}
 		delete(byID, id)

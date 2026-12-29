@@ -78,7 +78,7 @@ func (s ChunkStore) Sources() sources {
 		db:       s.write,
 		feed:     s.feed,
 		write:    s.Repository(),
-		versions: version.NewRepository(s.read, s.write),
+		versions: version.NewRepository(s.read, s.write, s.feed),
 	}
 }
 
@@ -99,6 +99,7 @@ type VaultStore struct {
 	write          *sql.DB
 	read           *sql.DB
 	cache          *note.Cache
+	feed           *changefeed.Changes
 	historyChanges *revisions.Counter[domain.VaultID]
 }
 
@@ -108,7 +109,9 @@ func (s VaultStore) Repository() *vault.Repository {
 
 // TextVersions is the text versions of every vault. A rebuild of the index reads the vaults again and leaves them as
 // they are.
-func (s VaultStore) TextVersions() *version.Repository { return version.NewRepository(s.read, s.write) }
+func (s VaultStore) TextVersions() *version.Repository {
+	return version.NewRepository(s.read, s.write, s.feed)
+}
 
 // History is the writes through the core to the files of every vault. A rebuild of the index leaves it as it is.
 func (s VaultStore) History() *historylog.Repository {

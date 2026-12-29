@@ -21,7 +21,7 @@ type activeVaultProvider interface {
 	GetActiveVaultID(ctx context.Context) (domain.VaultID, error)
 }
 
-// Folder is the plugin's folder in the store of a vault, as the transcripts use it.
+// Folder is the plugin's folder in the store of a vault, as the states of the transcriptions use it.
 type Folder interface {
 	host.StoreWriter
 	Read(ctx context.Context, name string) ([]byte, error)

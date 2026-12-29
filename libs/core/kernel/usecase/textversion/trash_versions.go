@@ -3,13 +3,12 @@ package textversion
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 )
 
 // MoveExclusion keeps the deletion of text versions apart from the moves of the app, which file the versions
@@ -19,65 +18,50 @@ type MoveExclusion interface {
 	ExcludeMoves(ctx context.Context, v domain.Vault) (release func(), err error)
 }
 
-// TrashVersions deletes the text versions of files that are gone for good. It deletes them while no move of
+// TrashVersions deletes the text versions of files that were deleted from the vault. It deletes them while no move of
 // the app is in progress, and keeps the versions of a path the vault holds something at by then: whoever
-// found the path gone may have looked before a move filed versions at it.
+// found the path gone may have looked before a move filed versions at it. A version is kept while a file of the vault
+// has its root, on this device or only listed, and so is one that is filed at no file.
 type TrashVersions struct {
-	stores  VersionStores
-	files   TextFileStores
-	readers vaultport.VaultReaders
-	moves   MoveExclusion
+	texts  *Texts
+	moves  MoveExclusion
+	report VaultReport
 }
 
-func NewTrashVersions(stores VersionStores, files TextFileStores, readers vaultport.VaultReaders, moves MoveExclusion) TrashVersions {
-	return TrashVersions{stores: stores, files: files, readers: readers, moves: moves}
+// NewTrashVersions returns the deletion over the texts, whose readers list every file of a vault. report receives a
+// vault that lost a text.
+func NewTrashVersions(texts *Texts, moves MoveExclusion, report VaultReport) TrashVersions {
+	return TrashVersions{texts: texts, moves: moves, report: report}
 }
 
-// DeleteUnder deletes the records and the files of the versions of everything
+// DeleteUnder deletes the records and the texts of the versions of the file at a path, or of everything
 // under a folder, except those of the paths in kept and of what lies under them.
-// The folder "" is the whole vault. A version that cannot be deleted does not
-// stop the others; the failures are joined.
-func (u TrashVersions) DeleteUnder(ctx context.Context, v domain.Vault, folder string, kept []string) error {
+// A version that cannot be deleted does not stop the others; the failures are joined.
+func (u TrashVersions) DeleteUnder(ctx context.Context, v domain.Vault, path string, kept []string) error {
 	release, err := u.moves.ExcludeMoves(ctx, v)
 	if err != nil {
 		return err
 	}
 	defer release()
-	versions, err := u.getGoneVersions(ctx, v, folder, kept)
-	if err != nil {
+	gone, err := u.listGoneVersions(ctx, v, path, kept)
+	if err != nil || len(gone) == 0 {
 		return err
 	}
-	writer, err := u.stores.OpenVersionWriter(v)
-	if err != nil {
-		return err
-	}
-	files, err := u.files.Open(v)
-	if err != nil {
-		return err
-	}
-	var failed []error
-	for _, one := range versions {
-		if err := writer.RemoveVersion(ctx, one.Path, one.GetID()); err != nil {
-			failed = append(failed, fmt.Errorf("remove version %s of %s: %w", one.GetID(), one.Path, err))
-			continue
-		}
-		if err := files.DeleteTextFile(ctx, one.PluginID, one.File); err != nil {
-			failed = append(failed, fmt.Errorf("delete the file %s of %s: %w", one.File, one.PluginID, err))
-		}
-	}
-	return errors.Join(failed...)
+	err = u.texts.deleteRecords(ctx, v, gone)
+	u.report(v.ID)
+	return err
 }
 
-func (u TrashVersions) getGoneVersions(ctx context.Context, v domain.Vault, folder string, kept []string) ([]domain.TextVersion, error) {
-	reader, err := u.stores.OpenVersionReader(v)
+func (u TrashVersions) listGoneVersions(ctx context.Context, v domain.Vault, path string, kept []string) ([]text.Record, error) {
+	reader, err := u.texts.stores.OpenVersionReader(v)
 	if err != nil {
 		return nil, err
 	}
-	versions, err := reader.GetVersionsUnder(ctx, folder)
+	records, err := reader.ListVersionsUnder(ctx, path)
 	if err != nil {
 		return nil, err
 	}
-	vault, err := u.readers.Open(v)
+	vault, err := u.texts.readers.Open(v)
 	if err != nil {
 		return nil, err
 	}
@@ -85,15 +69,21 @@ func (u TrashVersions) getGoneVersions(ctx context.Context, v domain.Vault, fold
 	for _, path := range kept {
 		retained[path] = true
 	}
-	var gone []domain.TextVersion
-	for _, one := range versions {
-		if isRetained(one.Path, retained) {
+	var gone []text.Record
+	for _, one := range records {
+		if one.Version.Path == "" || isRetained(one.Version.Path, retained) {
 			continue
 		}
-		if _, err := vault.StatFile(ctx, one.Path); !errors.Is(err, edit.ErrNotExist) {
+		if _, err := vault.StatFile(ctx, one.Version.Path); !errors.Is(err, edit.ErrNotExist) {
 			continue
 		}
-		gone = append(gone, one)
+		paths, err := reader.ListRootPaths(ctx, one.Root)
+		if err != nil {
+			return nil, err
+		}
+		if len(paths) == 0 {
+			gone = append(gone, one)
+		}
 	}
 	return gone, nil
 }

@@ -10,7 +10,7 @@ const transcript = {
   key: 'k',
   sourceVersionId: '',
   kind: 'transcript',
-  file: 'k.jsonl',
+  isPartial: false,
   createTime: new Date(0),
 }
 

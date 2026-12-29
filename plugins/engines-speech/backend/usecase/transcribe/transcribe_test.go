@@ -175,14 +175,22 @@ func (s *scene) getKey(tag string) string {
 	return domain.HashContent([]byte(s.space.Vault.GetContent(heron))) + "-" + tag
 }
 
-func (s *scene) getText(name string) string {
+func (s *scene) getText(key string) string {
 	var words []string
-	for line := range strings.Lines(s.space.Folder.GetFile(name)) {
-		_, rest, _ := strings.Cut(line, `"text":"`)
-		text, _, _ := strings.Cut(rest, `\n`)
-		words = append(words, text)
+	for _, segment := range s.space.Texts.ListSegments(heron, key) {
+		words = append(words, strings.TrimSpace(segment.Text))
 	}
 	return strings.Join(words, ", ")
+}
+
+func (s *scene) checkSelectors(t *testing.T, want ...domain.Selector) {
+	t.Helper()
+	segments := s.space.Texts.ListSegments(heron, s.getKey("ru"))
+	for _, one := range want {
+		if !slices.ContainsFunc(segments, func(segment domain.TextSegment) bool { return segment.Selector == one }) {
+			t.Errorf("no segment has the time %s: %+v", one, segments)
+		}
+	}
 }
 
 const wholeText = "second 1, second 2, second 3, second 4, second 5, second 6, second 7, second 8, second 9, second 10"
@@ -193,24 +201,21 @@ func TestARecordingBecomesATranscriptThatGrowsDuringTheRun(t *testing.T) {
 	s.transcribe(t)
 
 	key := s.getKey("ru")
-	if got := s.getText(key + ".jsonl"); got != wholeText {
+	if got := s.getText(key); got != wholeText {
 		t.Errorf("the transcript is %q", got)
 	}
-	if first := s.space.Folder.GetFile(key + ".jsonl"); !strings.Contains(first, `"t":[0.1,0.9]`) {
-		t.Errorf("the first segment has no time of its own: %s", first)
-	}
-	var files []string
+	s.checkSelectors(t, `{"t":[0.1,0.9]}`)
+	var partials []bool
 	for _, put := range s.space.Texts.ListPuts() {
-		files = append(files, put.File)
+		partials = append(partials, put.IsPartial)
 		if put.Kind != "transcript" || put.Path != heron || put.Key != key || put.InputHash+"-ru" != key {
 			t.Errorf("the version is %+v", put)
 		}
 	}
-	partial := key + ".partial.jsonl"
-	if want := []string{partial, partial, partial, key + ".jsonl"}; !slices.Equal(files, want) {
-		t.Errorf("the versions name %v, want %v", files, want)
+	if want := []bool{true, true, true, false}; !slices.Equal(partials, want) {
+		t.Errorf("the versions are partial: %v, want %v", partials, want)
 	}
-	if names := s.space.Folder.ListNames(); !slices.Equal(names, []string{key + ".jsonl"}) {
+	if names := s.space.Folder.ListNames(); len(names) != 0 {
 		t.Errorf("the folder keeps %v", names)
 	}
 	if tasks := s.queue.ListTasks(); len(tasks) != 0 {
@@ -230,7 +235,7 @@ func TestARecordingAtAnotherRateIsHeardWhole(t *testing.T) {
 
 	s.transcribe(t)
 
-	if got := s.getText(s.getKey("ru") + ".jsonl"); got != wholeText {
+	if got := s.getText(s.getKey("ru")); got != wholeText {
 		t.Errorf("the transcript is %q", got)
 	}
 }
@@ -278,7 +283,7 @@ func TestARunThatStoppedGoesOnFromItsLastStoredPieceInTheNextProcess(t *testing.
 	<-reached
 	s.runs.Close()
 	key := s.getKey("ru")
-	if got := s.getText(key + ".partial.jsonl"); got != "second 1, second 2, second 3, second 4" {
+	if got := s.getText(key); got != "second 1, second 2, second 3, second 4" {
 		t.Fatalf("the stopped run kept %q", got)
 	}
 
@@ -291,13 +296,11 @@ func TestARunThatStoppedGoesOnFromItsLastStoredPieceInTheNextProcess(t *testing.
 
 	// The recognizer counts from where the run went on.
 	want := "second 1, second 2, second 3, second 4, second 1, second 2, second 3, second 4, second 5, second 6"
-	if got := s.getText(key + ".jsonl"); got != want {
+	if got := s.getText(key); got != want {
 		t.Errorf("the transcript is %q, want %q", got, want)
 	}
-	if file := s.space.Folder.GetFile(key + ".jsonl"); !strings.Contains(file, `"t":[4.1,4.9]`) || !strings.Contains(file, `"t":[9.1,9.9]`) {
-		t.Errorf("the times do not go on from the stored piece: %s", file)
-	}
-	if names := s.space.Folder.ListNames(); !slices.Equal(names, []string{key + ".jsonl"}) {
+	s.checkSelectors(t, `{"t":[4.1,4.9]}`, `{"t":[9.1,9.9]}`)
+	if names := s.space.Folder.ListNames(); len(names) != 0 {
 		t.Errorf("the folder keeps %v", names)
 	}
 }
@@ -323,7 +326,7 @@ func TestARecordingWaitsBetweenPiecesWhileADictationRuns(t *testing.T) {
 		}
 		endDictation()
 		<-s.ended
-		if got := s.getText(s.getKey("ru") + ".jsonl"); got != wholeText {
+		if got := s.getText(s.getKey("ru")); got != wholeText {
 			t.Errorf("the transcript is %q", got)
 		}
 	})
@@ -341,14 +344,12 @@ func TestARunReleasesItsTurnToWaitingWorkAfterEachBatch(t *testing.T) {
 }
 
 func TestAnAutomaticRunSkipsARecordingWithATranscriptOfAnyPlugin(t *testing.T) {
-	for file, want := range map[string]transcribe.State{
-		"abc.jsonl": transcribe.StateDone, "abc.partial.jsonl": transcribe.StateStarted,
-	} {
+	for isPartial, want := range map[bool]transcribe.State{false: transcribe.StateDone, true: transcribe.StateStarted} {
 		s := newScene(t)
-		s.space.Texts.SetVersions(heron, "", domain.TextVersion{PluginID: "org.example.other", Key: "abc", Kind: "transcript", File: file})
+		s.space.Texts.SetVersions(heron, "", domain.TextVersion{PluginID: "org.example.other", Key: "abc", Kind: "transcript", IsPartial: isPartial})
 		state, err := s.StartInBackground(t.Context(), lectures, heron, nil)
 		if state != want || err != nil {
-			t.Errorf("with %s the start is %v, %v, want %v", file, state, err, want)
+			t.Errorf("with a partial transcript %v the start is %v, %v, want %v", isPartial, state, err, want)
 		}
 	}
 }
@@ -356,7 +357,7 @@ func TestAnAutomaticRunSkipsARecordingWithATranscriptOfAnyPlugin(t *testing.T) {
 func TestAResumedRunSkipsARecordingWithATranscriptOfAnotherPlugin(t *testing.T) {
 	s := newScene(t)
 	s.space.Folder.SetFile("requests.json", `{"requests":[{"path":"`+heron+`","language":"ru"}]}`)
-	s.space.Texts.SetVersions(heron, "", domain.TextVersion{PluginID: "org.example.other", Key: "abc", Kind: "transcript", File: "abc.jsonl"})
+	s.space.Texts.SetVersions(heron, "", domain.TextVersion{PluginID: "org.example.other", Key: "abc", Kind: "transcript"})
 
 	if err := s.Resume(t.Context(), lectures); err != nil {
 		t.Fatal(err)
@@ -488,8 +489,8 @@ func TestAFailedRecordingIsTranscribedAgainOnlyWhenAPersonAsks(t *testing.T) {
 	}
 
 	s.transcribe(t)
-	if s.space.Folder.GetFile(s.getKey("ru")+".jsonl") == "" {
-		t.Error("the run a person asked for wrote no transcript")
+	if s.getText(s.getKey("ru")) != wholeText {
+		t.Error("the run a person asked for wrote no whole transcript")
 	}
 }
 
@@ -501,7 +502,7 @@ func TestCreateReportsWhatIsThereAndWaitsForTheModel(t *testing.T) {
 		t.Fatalf("Create = %+v, %v, want a run that waits for the model", out, err)
 	}
 	<-s.ended
-	s.space.Texts.SetVersions(heron, "proofread", domain.TextVersion{PluginID: "org.example.other", Key: "abc", Kind: "transcript", File: "abc.jsonl"})
+	s.space.Texts.SetVersions(heron, "proofread", domain.TextVersion{PluginID: "org.example.other", Key: "abc", Kind: "transcript"})
 	if out, err := s.Create(t.Context(), lectures, heron); err != nil || out.State != transcribe.StateDone || out.Version != "proofread" {
 		t.Errorf("Create = %+v, %v, want the version that is read", out, err)
 	}
