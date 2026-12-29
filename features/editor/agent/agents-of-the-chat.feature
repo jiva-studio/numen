@@ -16,3 +16,17 @@ Feature: Agents of the chat
       | Claude Code | Claude Code |
     And the connection "Claude Code" shows "Discovered"
     And the connection "Claude Code" cannot be opened
+
+  Scenario: The models of an agent found on this computer are offered in the chat
+    Given the empty vault "Test"
+    And the program "Claude Code" is installed on this computer
+    And the application "editor" starts
+    And the person enables the plugin "Claude Code Agent"
+    And the person sets the setting "Agents" of the plugin "Agent Chat" to the following rows:
+      | connection  |
+      | Claude Code |
+    When the person runs the command "Open agent chat"
+    Then the agent offers the following models:
+      | agent       | model |
+      | Claude Code | Opus  |
+      | Claude Code | Haiku |
