@@ -269,19 +269,9 @@ func TestTheLinkedHandlerServesTheProviderService(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The plugin reads the models of a program in the background and lists none until they are read.
-	deadline := time.After(5 * time.Second)
-	for {
-		answer := callModels(t, web.URL, cfgProgram)
-		// The done frame is the encoded list of options, which holds the titles as they are.
-		if bytes.Contains(readDoneFrame(t, answer), []byte("Model Two")) {
-			return
-		}
-		select {
-		case <-deadline:
-			t.Fatalf("the service answered %q", answer)
-		case <-time.After(20 * time.Millisecond):
-		}
+	// The core stops a plugin it only asked for its models once it has the answer, so the first answer has them.
+	if answer := callModels(t, web.URL, cfgProgram); !bytes.Contains(readDoneFrame(t, answer), []byte("Model Two")) {
+		t.Fatalf("the service answered %q", answer)
 	}
 }
 

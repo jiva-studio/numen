@@ -212,8 +212,7 @@ func TestTheProviderServesCompleteTheListsOfModelsAndReasoningLevelsAndTasks(t *
 	}
 }
 
-// The plugin linked into a host reads the models of the program in the background and lists none until
-// they are read.
+// The core stops a plugin it only asked for its models once it has the answer, so the first answer has them.
 func TestTheLinkedHandlerServesTheProviderService(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	program := writeScript(t, "agy", modelListing)
@@ -229,17 +228,8 @@ func TestTheLinkedHandlerServesTheProviderService(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	deadline := time.After(5 * time.Second)
-	for {
-		answer := callModels(t, web.URL)
-		if bytes.Contains(readDoneFrame(answer), []byte("Plain")) {
-			return
-		}
-		select {
-		case <-deadline:
-			t.Fatalf("the service answered %q", answer)
-		case <-time.After(20 * time.Millisecond):
-		}
+	if answer := callModels(t, web.URL); !bytes.Contains(readDoneFrame(answer), []byte("Plain")) {
+		t.Fatalf("the service answered %q", answer)
 	}
 }
 

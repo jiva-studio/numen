@@ -7,6 +7,8 @@ const COMPOSER = 'Ask about the vault'
 const ANSWER_LIMIT_MS = 20_000
 /** A real model answers within this time. */
 const LIVE_ANSWER_LIMIT_MS = 120_000
+/** An agent program lists its models within this time, the start of its plugin included. */
+const LISTING_LIMIT_MS = 15_000
 /** What the agent says in place of an answer. */
 const NON_ANSWERS = ['The agent returned no answer.', 'Choose a model.']
 
@@ -31,6 +33,25 @@ export class AgentDriver {
     await field.fill(message)
     await expect(this.getSend()).toBeEnabled()
     await this.getSend().click()
+  }
+
+  /** The list the person chooses a model from has each model under the name of its agent. */
+  async expectModels(offered: readonly { agent: string; model: string }[]): Promise<void> {
+    const { page } = this.scenario
+    const picker = page.locator('.model-selector__pill').first()
+    await expect(picker, 'the composer of the agent is not shown: open the Agent tab first').toBeEnabled({ timeout: LISTING_LIMIT_MS })
+    await picker.click()
+    const list = page.getByRole('listbox', { name: 'Model', exact: true })
+    await expect(list).toBeVisible()
+    for (const { agent, model } of offered) {
+      await expect(list.locator('.searchable-list__heading', { hasText: agent })).toHaveCount(1)
+      await expect(
+        list.getByRole('option', { name: model, exact: true }),
+        `the agent "${agent}" offers no model "${model}"`,
+      ).toBeVisible({ timeout: LISTING_LIMIT_MS })
+    }
+    await page.keyboard.press('Escape')
+    await expect(list).toHaveCount(0)
   }
 
   async stop(): Promise<void> {

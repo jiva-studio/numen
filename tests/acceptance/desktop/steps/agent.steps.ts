@@ -1,3 +1,4 @@
+import type { DataTable } from 'playwright-bdd'
 import { Then, When } from '../support/bdd.js'
 
 When('the person sends the message {string} to the agent', async ({ person }, message: string) => {
@@ -18,6 +19,10 @@ Then('the composer of the agent cannot send', async ({ person }) => {
 
 Then('the composer of the agent has {string}', async ({ person }, text: string) => {
   await person.agent.expectText(text)
+})
+
+Then('the agent offers the following models:', async ({ person }, models: DataTable) => {
+  await person.agent.expectModels(models.hashes().map(({ agent = '', model = '' }) => ({ agent, model })))
 })
 
 Then('the agent has answered', async ({ person }) => {

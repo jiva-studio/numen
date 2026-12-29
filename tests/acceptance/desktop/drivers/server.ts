@@ -31,15 +31,30 @@ const BINARIES = {
 } as const
 const ARTICLE = path.join(REPO_ROOT, 'tests/e2e/desktop/fixtures/article.html')
 const HOST = '127.0.0.1'
+/** The seconds a stand-in program takes to list its models, about as long as the real programs take. */
+const LISTING_SECONDS = 1
+
+/** A Claude Code that lists the models when its control protocol asks for them, and does nothing else. */
+function createClaudeScript(models: readonly string[]): string {
+  const answer = JSON.stringify({
+    type: 'control_response',
+    response: {
+      subtype: 'success',
+      request_id: 'numen-models',
+      response: { models: models.map((name) => ({ value: name.toLowerCase(), displayName: name })) },
+    },
+  })
+  return `#!/bin/sh\nread -r request\nsleep ${LISTING_SECONDS}\nprintf '%s\\n' '${answer}'\n`
+}
+
 /** The connection of the Numen agent the chat answers through; its row names the stand-in model of the stand-in connection. */
 const STAND_IN_AGENT_CONNECTION = 'c57a4d101'
 /**
  * Each agent program a scenario installs: the place in the home folder it is put at, and the variable that names it to
- * its plugin, so that a program of the machine the run is on is never started. The stand-in answers nothing: only its
- * presence is looked for.
+ * its plugin, so that a program of the machine the run is on is never started, and the script of the stand-in.
  */
-const INSTALLED_PROGRAMS: Readonly<Record<string, { place: string; variable: string } | undefined>> = {
-  'Claude Code': { place: '.local/bin/claude', variable: 'NUMEN_CLAUDE_COMMAND' },
+const INSTALLED_PROGRAMS: Readonly<Record<string, { place: string; variable: string; script: string } | undefined>> = {
+  'Claude Code': { place: '.local/bin/claude', variable: 'NUMEN_CLAUDE_COMMAND', script: createClaudeScript(['Opus', 'Haiku']) },
 }
 /** The models and runtimes the application downloads; one folder for every live scenario, so they are fetched once. */
 const LIVE_MODELS_DIR = path.join(os.homedir(), '.cache', 'numen-acceptance', 'models')
@@ -220,7 +235,7 @@ export class Server {
     }
     const target = path.join(this.state, 'home', program.place)
     fs.mkdirSync(path.dirname(target), { recursive: true })
-    fs.writeFileSync(target, '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+    fs.writeFileSync(target, program.script, { mode: 0o755 })
     this.programVariables[program.variable] = target
   }
 
