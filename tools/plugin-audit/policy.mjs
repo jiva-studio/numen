@@ -23,7 +23,7 @@
  *   permissions, network signals, process execution or the dependency list differ from the full
  *   audit.
  * - Run `full` when files were only removed: a diff audit has no code to show the agent.
- * - `carry` when no file changed since the full audit and the scanners find what it holds: a plugin
+ * - `carry` when no file changed since the full audit and the scanners find the same: a plugin
  *   gets a new version when a module it is built from changes, and its verdict stays.
  */
 
