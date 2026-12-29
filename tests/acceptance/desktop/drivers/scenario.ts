@@ -18,6 +18,8 @@ import {
   pickVault,
   type Application,
 } from './rules.js'
+import type { ApplicationLog } from './applications.js'
+import { CallLog } from './call-log.js'
 import type { EnvironmentSetting } from './environment.js'
 import { Palette } from './components/Palette.js'
 import type { IdentityComputer, IdentitySeed } from './identity-seed.js'
@@ -49,6 +51,7 @@ export class Scenario {
   private browser: Browser | undefined
   private currentPage: Page
   private readonly pendingCalls = new Set<Request>()
+  private readonly calls = new CallLog()
   private environment: EnvironmentSetting[] = []
   private readonly programs: string[] = []
   private readonly pluginSettings: Record<string, Record<string, string | number | boolean>> = {}
@@ -202,6 +205,7 @@ export class Scenario {
   }
 
   private followCalls(page: Page): void {
+    this.calls.follow(page)
     this.pendingCalls.clear()
     page.on('request', (request) => {
       if (isUnaryCall(request)) this.pendingCalls.add(request)
@@ -220,6 +224,15 @@ export class Scenario {
 
   readServerLog(): string | undefined {
     return this.server?.readLog()
+  }
+
+  /** The calls of the window and the goroutines of the application and of its plugins; the plugin processes end. */
+  async readFailureState(): Promise<ApplicationLog[]> {
+    if (this.server === undefined) return []
+    const calls = { name: 'calls', log: this.calls.format() }
+    const application = { name: 'goroutines', log: await this.server.readGoroutines().catch(String) }
+    const plugins = await this.server.dumpPlugins().catch((error: unknown) => new Map([['plugins', String(error)]]))
+    return [calls, application, ...[...plugins].map(([plugin, log]) => ({ name: `${plugin}-goroutines`, log }))]
   }
 
   /** Ends the window, the server and the world, in this order, and removes every folder they made. */

@@ -49,3 +49,11 @@ func TestNewHandlerServesFetchScript(t *testing.T) {
 		t.Errorf("%d %q", rec.Code, rec.Body.String())
 	}
 }
+
+func TestNewHandlerServesGoroutines(t *testing.T) {
+	rec := httptest.NewRecorder()
+	newHandler(http.NotFoundHandler()).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, goroutinesRoute, nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "TestNewHandlerServesGoroutines") {
+		t.Errorf("%d %q", rec.Code, rec.Body.String())
+	}
+}

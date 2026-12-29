@@ -14,6 +14,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { STAND_IN_CONNECTION, STAND_IN_MODEL, startStandIns } from '../../../e2e/desktop/scripts/stand-ins.mjs'
+import { dumpPlugins } from './goroutine-dumps.js'
 import { freeFromRemoval, holdForRemoval } from './reaper.js'
 import { applyEnvironment, type EnvironmentSetting, type EnvironmentTargets } from './environment.js'
 import { KEY_FILE_SETTINGS, writeSeedKeys, type IdentityComputer, type IdentitySeed } from './identity-seed.js'
@@ -31,6 +32,7 @@ const BINARIES = {
 } as const
 const ARTICLE = path.join(REPO_ROOT, 'tests/e2e/desktop/fixtures/article.html')
 const HOST = '127.0.0.1'
+const GOROUTINES_ROUTE = '/numen-debug/goroutines'
 /** The connection of the Numen agent the chat answers through; its row names the stand-in model of the stand-in connection. */
 const STAND_IN_AGENT_CONNECTION = 'c57a4d101'
 /**
@@ -236,6 +238,30 @@ export class Server {
 
   readLog(): string {
     return platform.readApplicationLog(this.state)
+  }
+
+  /** The goroutines of the application, which goes on running. */
+  readGoroutines(): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const ca = fs.readFileSync(path.join(this.state, 'cert.pem'))
+      const call = https.get(`${this.baseURL}${GOROUTINES_ROUTE}`, { ca }, (answer) => {
+        let text = ''
+        answer.setEncoding('utf8')
+        answer.on('data', (chunk: string) => {
+          text += chunk
+        })
+        answer.on('end', () => resolve(text))
+        answer.on('error', reject)
+      })
+      call.setTimeout(10_000, () => call.destroy(new Error('the application gave no goroutines in 10 s')))
+      call.on('error', reject)
+    })
+  }
+
+  /** The goroutines of each plugin process by the id of the plugin; every plugin process ends. */
+  async dumpPlugins(): Promise<Map<string, string>> {
+    const pid = this.getPid()
+    return pid === undefined ? new Map() : dumpPlugins(pid, () => this.readLog())
   }
 
   /** Ends the binary and starts it again over the same state, which opens the vault it had open. */

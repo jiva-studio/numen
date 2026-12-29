@@ -7,7 +7,7 @@ import { ENV_OWN_STACK, OwnStack } from './own-stack.js'
 import type { Scenario } from './scenario.js'
 import { ENV_ACCOUNT_URL, ENV_ROOT_KEY, ENV_URL, NO_STACK_MESSAGE } from './sync-stack.js'
 import { getIntervalSeconds, parsePlans } from '../support/syncArguments.js'
-import { findBackendPids, findChildBackendPids } from './backend-processes.js'
+import { findBackendPids, findChildBackendPids, findPluginPids } from './backend-processes.js'
 import { SYNC_PLUGIN, SyncDriver } from './sync.js'
 
 const execFileMock = vi.hoisted(() => vi.fn())
@@ -35,20 +35,25 @@ describe('findBackendPids', () => {
   })
 })
 
-describe('findChildBackendPids', () => {
-  it('finds only the sync backend started by the selected computer', () => {
-    const processes = [
-      ' 105 102 /tmp/first/plugins/numen-sync/bin/numen-sync --flag',
-      ' 102 101 /tmp/first/numen-notes-debug',
-      ' 110 107 /tmp/second/plugins/numen-sync/bin/numen-sync',
-      ' 107 1 /tmp/second/numen-notes-debug',
-      ' 109 101 /tmp/first/plugins/tools-logs/bin/tools-logs',
-      ' 101 1 /tmp/first/numen-notes-debug',
-    ].join('\n')
+describe('the plugin processes of one computer', () => {
+  const processes = [
+    ' 105 102 /tmp/first/plugins/numen-sync/bin/numen-sync --flag',
+    ' 102 101 /tmp/first/numen-notes-debug',
+    ' 110 107 /tmp/second/plugins/numen-sync/bin/numen-sync',
+    ' 107 1 /tmp/second/numen-notes-debug',
+    ' 109 101 /tmp/first/plugins/tools-logs/bin/tools-logs',
+    ' 101 1 /tmp/first/numen-notes-debug',
+  ].join('\n')
 
+  it('finds only the sync backend started by the selected computer', () => {
     expect(findChildBackendPids(processes, 101, 'numen-sync')).toEqual([105])
     expect(findChildBackendPids(processes, 107, 'numen-sync')).toEqual([110])
     expect(findChildBackendPids(processes, 200, 'numen-sync')).toEqual([])
+  })
+
+  it('finds the backends of all plugins of the selected computer', () => {
+    expect(findPluginPids(processes, 101)).toEqual([109, 105])
+    expect(findPluginPids(processes, 107)).toEqual([110])
   })
 })
 

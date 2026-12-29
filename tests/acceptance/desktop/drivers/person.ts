@@ -136,6 +136,11 @@ export class Person {
     return this.applications.readLogs()
   }
 
+  /** Returns the calls and the goroutines of every application the scenario started, and ends their plugin processes. */
+  readFailureStates(): Promise<ApplicationLog[]> {
+    return this.applications.readFailureStates()
+  }
+
   /** Leaves the vault as the scenario found it; a scenario with a world of its own removes the world and its server. */
   async removeNotes(): Promise<void> {
     this.services.stopAll()

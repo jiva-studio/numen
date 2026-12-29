@@ -8,12 +8,19 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"runtime/pprof"
 	"strconv"
 	"strings"
 )
 
 // fetchRoute is where the page finds the script that sends its calls as PUT.
 const fetchRoute = "/numen-debug/fetch.js"
+
+// goroutinesRoute is where the acceptance driver reads the stacks of all goroutines after a failed scenario.
+const goroutinesRoute = "/numen-debug/goroutines"
+
+// stackDebugLevel makes the goroutine profile the text a panic prints, with the state and the wait of each goroutine.
+const stackDebugLevel = 2
 
 //go:embed fetch.js
 var fetchScript []byte
@@ -24,6 +31,11 @@ func newHandler(handler http.Handler) http.Handler {
 		case r.URL.Path == fetchRoute:
 			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 			writeBody(w, fetchScript)
+		case r.URL.Path == goroutinesRoute:
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			if err := pprof.Lookup("goroutine").WriteTo(w, stackDebugLevel); err != nil {
+				return
+			}
 		case r.Method == http.MethodPut:
 			r.Method = http.MethodPost
 			handler.ServeHTTP(w, r)

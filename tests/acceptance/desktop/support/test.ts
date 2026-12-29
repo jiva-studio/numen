@@ -19,7 +19,9 @@ export const test = bdd.extend<{ person: Person }>({
       if (isStand) await person.sync.prepareStand()
       await use(person)
       if (testInfo.status !== testInfo.expectedStatus) {
-        for (const { name, log } of person.readServerLogs()) await testInfo.attach(name, { body: log, contentType: 'text/plain' })
+        const logs = person.readServerLogs()
+        if (isStand) logs.push(...(await person.readFailureStates()))
+        for (const { name, log } of logs) await testInfo.attach(name, { body: log, contentType: 'text/plain' })
       }
     } finally {
       try {
