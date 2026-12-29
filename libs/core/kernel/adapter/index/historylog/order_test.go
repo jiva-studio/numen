@@ -9,8 +9,6 @@ import (
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 )
 
-// openBackdatedFixture records Heat.md, then Steam.md with the clock an hour back, so the order by row is not the
-// order by time.
 func openBackdatedFixture(t *testing.T) historyFixture {
 	t.Helper()
 	f := openHistoryFixture(t, map[string]string{"Heat.md": heatBefore})
