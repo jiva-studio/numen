@@ -15,3 +15,5 @@ export function createSyncServices(
     vaultSync: createVaultSync(sync, storage),
   }
 }
+
+export type SyncServices = ReturnType<typeof createSyncServices>
