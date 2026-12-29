@@ -15,42 +15,36 @@ import openTrack from './home/plex-manual-open.json'
 
 const questionFrames = 230
 const answerFrames = 144
-const HOOK_FRAMES = questionFrames + answerFrames
-const syncFrames = 380
+const syncFrames = answerFrames + 380
+const leadStart = questionFrames + syncFrames
 const leadFrames = 180
 const routeFrames = 1080
 const childFrames = 307
 const openFrames = 368
 const outroFrames = 245
-const routeStart = HOOK_FRAMES + syncFrames + leadFrames
+const routeStart = leadStart + leadFrames
 const childStart = routeStart + routeFrames
 const openStart = childStart + childFrames
 const labelStart = openStart + openFrames
 const outroStart = labelStart + agentFrames
 const total = outroStart + outroFrames
 
-function ShowAnswer() {
-  const frame = useCurrentFrame()
-  const opacity = interpolate(frame, [answerFrames - 16, answerFrames], [1, 0])
-  return <AbsoluteFill style={{ opacity }}>
-    <Title frame={frame} line="Plex helps you find it." />
-  </AbsoluteFill>
-}
-
 function ShowSync() {
   const frame = useCurrentFrame()
-  const headline = frame < 217 ? 'Explore related ideas.'
-    : frame < 332 ? 'Add a link in your note.'
+  const headline = frame < 92 ? 'Plex helps you find it.'
+    : frame < 244 ? 'Pick a note you remember.'
+    : frame < 361 ? 'Explore related ideas.'
+    : frame < 476 ? 'Add a link in your note.'
     : 'See it appear in Plex.'
   return <WindowScene spec={{
     place: PLEX_PLACE, video: 'plex-jump', label: 'Plex', track: syncTrack, frames: syncFrames,
     times: [
-      [0, 360], [50, 814], [92, 1547], [173, 3157], [212, 3870],
-      [245, 5770], [309, 7380], [328, 7870], [346, 8890], [378, 9634], [380, 9660],
+      [0, 0], [92, 814], [190, 1547], [317, 3157], [356, 3870],
+      [389, 5770], [453, 7380], [472, 7870], [490, 8890], [522, 9634], [syncFrames, 9660],
     ],
     hasNext: true,
-    pointerFrom: 15,
-    headline: frame < 100 ? 'Pick a note you remember.' : headline,
+    pointerFrom: 80,
+    headline,
   }} />
 }
 
@@ -116,13 +110,12 @@ const voice = [
 
 function PlexManual() {
   const frame = useCurrentFrame()
-  const backgroundFrame = interpolate(frame, [0, HOOK_FRAMES, total], [0, questionFrames, total - answerFrames])
+  const backgroundFrame = interpolate(frame, [0, questionFrames + answerFrames, total], [0, questionFrames, total - answerFrames])
   const music = interpolate(frame, [0, 25, total-110, total-1], [0, .16, .16, 0])
   return <AbsoluteFill>
     <Freeze frame={backgroundFrame}><Backdrop driftFrames={4655} /></Freeze>
     <Series>
       <Series.Sequence durationInFrames={questionFrames}><HookScene isPlex /></Series.Sequence>
-      <Series.Sequence durationInFrames={answerFrames}><ShowAnswer /></Series.Sequence>
       <Series.Sequence durationInFrames={syncFrames}><ShowSync /></Series.Sequence>
       <Series.Sequence durationInFrames={leadFrames}><ShowLead /></Series.Sequence>
       <Series.Sequence durationInFrames={routeFrames}><ShowRoute /></Series.Sequence>
@@ -138,7 +131,7 @@ function PlexManual() {
     <Sequence from={questionFrames - 9} durationInFrames={346}>
       <Audio src={staticFile('agent/opening2.mp3')} />
     </Sequence>
-    <Sequence from={HOOK_FRAMES + 221} durationInFrames={339}>
+    <Sequence from={questionFrames + answerFrames + 221} durationInFrames={339}>
       <Audio src={staticFile('home/plex-wide.mp3')} startFrom={206} />
     </Sequence>
     <Sequence from={routeStart + 5} durationInFrames={1052}>
