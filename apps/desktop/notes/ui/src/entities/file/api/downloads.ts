@@ -6,7 +6,7 @@ import { createDownloadClient } from '@numen/core-client'
 import { ReportedError } from '@numen/result'
 import type { WindowClients } from '@/shared/api/clients'
 import { t } from '@/shared/lib/t'
-import { describeDownloadFailure } from '../lib/describeDownloadFailure'
+import { describeDownloadFailure } from './describeDownloadFailure'
 
 /** The condition the core names when the sync plugin does not start because the device has no identity. */
 const IDENTITY_REQUIREMENT = 'identity'

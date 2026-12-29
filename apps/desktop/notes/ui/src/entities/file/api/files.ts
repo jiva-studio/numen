@@ -7,7 +7,7 @@ import { asFailure, asValue, ReportedError, type ErrorCode, type Result } from '
 import type { WindowClients } from '@/shared/api/clients'
 import { mapMoveResult, mapNoteType } from '@/shared/api/wire'
 import type { Entry, FileKind, Movement, RemoveResult } from '@/shared/model/fileTypes'
-import { describeDownloadFailure } from '../lib/describeDownloadFailure'
+import { describeDownloadFailure } from './describeDownloadFailure'
 import { mapEntry } from './fileWords'
 
 /** The calls of the file service over `files`. */
