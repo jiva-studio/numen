@@ -10,6 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/pulltest"
 )
 
@@ -311,5 +312,53 @@ func TestExecute_WithAnAbsentDeclaredFileThatCannotBeRemoved(t *testing.T) {
 
 	if w.State.Link.ServerSeq != 7 || !w.Data.Kept.IsListingNeeded {
 		t.Errorf("Execute() position = %d, listing needed %v, want 7 and true", w.State.Link.ServerSeq, w.Data.Kept.IsListingNeeded)
+	}
+}
+
+func turnOff(w *pulltest.World) {
+	w.Data.Switches = map[vaultlink.DataKey]vaultlink.DataSwitch{{Owner: "demo", ID: "atlas"}: {IsOff: true, Offs: 1}}
+}
+
+func TestExecute_ReceivesAndRemovesNothingOfAnEntryThatIsTurnedOff(t *testing.T) {
+	w := newDeclaredWorld(t)
+	turnOff(w)
+	addFile(w, declaredPath, "kept", w.Clock.Time)
+	w.State.Records = []transfer.FileRecord{{FileID: pulltest.MakeFileID(1), Path: declaredPath, BaseHash: note.Hash([]byte("kept")), Version: 1}}
+	added, _ := w.MakeRevision(t, 1, pulltest.MakeFileID(2), 1, ".numen/demo/new.db", []byte("theirs"))
+
+	pullPage(t, w, added, w.MakeRemoval(2, pulltest.MakeFileID(1), 2))
+
+	if len(w.Files.Created)+len(w.Files.Written)+len(w.Transfers.Removals) != 0 {
+		t.Errorf("Execute() wrote %v %v and removed %+v, want nothing", w.Files.Created, w.Files.Written, w.Transfers.Removals)
+	}
+	if len(w.State.Records) != 1 {
+		t.Errorf("Execute() records = %+v, want the record kept", w.State.Records)
+	}
+}
+
+func TestExecute_DownloadsAFileDeletedWhileItsEntryWasOff(t *testing.T) {
+	for name, isPulledWhileOff := range map[string]bool{"with a pull while off": true, "with no pull while off": false} {
+		t.Run(name, func(t *testing.T) {
+			w := newDeclaredWorld(t)
+			w.State.Records = []transfer.FileRecord{{FileID: pulltest.MakeFileID(1), Path: declaredPath, BaseHash: note.Hash([]byte("atlas")), Version: 1}}
+			stored, _ := w.MakeRevision(t, 9, pulltest.MakeFileID(1), 1, declaredPath, []byte("atlas"))
+			page := note.RevisionPage{Changes: []*note.StoredRevision{stored}, NextSeq: 9, HeadSeq: 9}
+			w.Revisions.Pages = []note.RevisionPage{page, page}
+			turnOff(w)
+			if isPulledWhileOff {
+				if _, err := execute(t, w); err != nil {
+					t.Fatalf("Execute() err = %v", err)
+				}
+			}
+			w.Data.Switches = map[vaultlink.DataKey]vaultlink.DataSwitch{{Owner: "demo", ID: "atlas"}: {IsOff: false, Offs: 1}}
+
+			if _, err := execute(t, w); err != nil {
+				t.Fatalf("Execute() err = %v", err)
+			}
+
+			if got := string(w.Files.Created[declaredPath]); got != "atlas" || len(w.Transfers.Removals) != 0 {
+				t.Errorf("Execute() wrote %q and removed %+v, want the file downloaded", got, w.Transfers.Removals)
+			}
+		})
 	}
 }

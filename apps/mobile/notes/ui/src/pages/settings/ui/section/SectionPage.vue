@@ -163,7 +163,12 @@ function onWrite(name: string, value: SettingValue): void {
       </PageNote>
     </template>
     <template v-else-if="block === 'sync'">
-      <SyncBlock :sync="sync" :vaults="screen.phoneVaults" :has-no-identity="hasNoIdentity" />
+      <SyncBlock
+        :sync="sync"
+        :vaults="screen.phoneVaults"
+        :data="apis.syncedData"
+        :has-no-identity="hasNoIdentity"
+      />
       <HistoryDataBlock :api="apis.historyData" @failure="emit('failure', $event)" />
     </template>
     <SearchSettings

@@ -38,10 +38,12 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/contact"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share/readshares"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/shareinvite"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncdata"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/round"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/vaultstatus"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/watchchanges"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/datawire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/downloadwire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/errorwire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/invitewire"
@@ -112,26 +114,6 @@ func (r *runtime) configure(values map[string]string) {
 	r.session.Configure(addresses, settingswire.GetSessionOptions(values))
 }
 
-// clouds are the APIs of the sync server and, for the chain and the subscription, of the sign-in server.
-type clouds struct {
-	catalog      *cloud.CatalogAPI
-	revisions    *cloud.RevisionAPI
-	blobs        *cloud.BlobAPI
-	account      *cloud.AccountAPI
-	subscription *cloud.SubscriptionAPI
-	restore      *cloud.RestoreAPI
-	shares       *cloud.ShareAPI
-	watch        *cloud.WatchAPI
-	hints        *cloud.SubscriptionHints
-}
-
-func newClouds(cfg cloud.Config) clouds {
-	return clouds{
-		catalog: cloud.NewCatalogAPI(cfg), revisions: cloud.NewRevisionAPI(cfg), blobs: cloud.NewBlobAPI(cfg), account: cloud.NewAccountAPI(cfg),
-		subscription: cloud.NewSubscriptionAPI(cfg), restore: cloud.NewRestoreAPI(cfg), shares: cloud.NewShareAPI(cfg), watch: cloud.NewWatchAPI(cfg), hints: nil,
-	}
-}
-
 // stores are what this device keeps for the sync server at one address: the vault files and how the last call ended.
 type stores struct {
 	links    *hoststore.Links
@@ -142,47 +124,47 @@ type stores struct {
 	checked  ports.Identity
 }
 
-func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c clouds, s stores, chosen vaultstatus.Choice, choose interface{ Execute(context.Context) error }) assembly.Deps {
-	catalogSide, shares, revisions := cloud.NewCatalog(c.catalog, c.catalog), cloud.NewShares(c.shares, c.blobs), cloud.NewRevisions(c.revisions)
+func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c assembly.Clouds, s stores, chosen vaultstatus.Choice, choose interface{ Execute(context.Context) error }) assembly.Deps {
+	catalogSide, shares, revisions := cloud.NewCatalog(c.Catalog, c.Catalog), cloud.NewShares(c.Shares, c.Blobs), cloud.NewRevisions(c.Revisions)
 	id, health, random, format, catalogFormat := p.identity, p.reports, loops.NewRandom(), cloud.RevisionFormat{}, cloud.CatalogFormat{}
 	sealed, bodies := syncformat.New(), syncformat.NewCatalogBodies()
 	return assembly.Deps{Choose: choose,
-		Catalogs: groups.Catalogs{Log: cataloglog.Deps{Catalog: catalogSide, Format: catalogFormat, Bodies: bodies, Chain: c.account, Crypto: id, Identity: s.checked, Journals: s.account, Core: p.client},
+		Catalogs: groups.Catalogs{Log: cataloglog.Deps{Catalog: catalogSide, Format: catalogFormat, Bodies: bodies, Chain: c.Account, Crypto: id, Identity: s.checked, Journals: s.account, Core: p.client},
 			Host: p.vaults, Links: s.links, Cloud: catalogSide, Challenges: serverSide, Forget: s.links, Health: health, Random: random, Locker: s.links, Vaults: p.vaults, Errors: p.reports},
 		VaultList: groups.VaultList{Host: p.vaults, State: s.links, Statuses: s.progress, Crypto: id, Identity: s.checked,
-			Choice: chosen, Contact: s.contact, Errors: p.reports, Subscription: c.hints, Transfers: s.links},
-		Keys: groups.Keys{Catalog: catalogSide, CatalogFormat: catalogFormat, Bodies: bodies, Chain: c.account, Crypto: id, Identity: s.checked, Host: p.vaults, Links: s.links,
+			Choice: chosen, Contact: s.contact, Errors: p.reports, Subscription: c.Hints, Transfers: s.links},
+		Keys: groups.Keys{Catalog: catalogSide, CatalogFormat: catalogFormat, Bodies: bodies, Chain: c.Account, Crypto: id, Identity: s.checked, Host: p.vaults, Links: s.links,
 			Random: random, Revisions: revisions, RevisionFormat: format, Metas: sealed, Shares: shares, ShareFormat: cloud.ShareFormat{}, Core: p.client},
-		Shares: groups.Shares{ReaderChains: cloud.NewReaderChains(c.shares), Revisions: revisions, RevisionFormat: format,
-			Metas: sealed, Entries: sealed, Chain: c.account, Health: health, Describe: r.failures.NewDescriber("read the keys of the readers"), Clock: p.clock, Locker: s.links,
+		Shares: groups.Shares{ReaderChains: cloud.NewReaderChains(c.Shares), Revisions: revisions, RevisionFormat: format,
+			Metas: sealed, Entries: sealed, Chain: c.Account, Health: health, Describe: r.failures.NewDescriber("read the keys of the readers"), Clock: p.clock, Locker: s.links,
 			Read: readshares.Deps{Shares: shares, OwnedShares: s.account, ShareFormat: cloud.ShareFormat{}, Crypto: id, Identity: s.checked, Links: s.links,
 				States: s.progress, Positions: sealed, Codec: sealed, Random: random}},
 		ReceivedShares: groups.ReceivedShares{Shares: shares, ShareFormat: cloud.ShareFormat{}, RevisionFormat: format,
 			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.New(), Metas: sealed}, Logs: sealed}, Crypto: id, Box: id,
 			Identity: s.checked, Host: p.vaults, Notes: p.vaults, State: s.links, Statuses: s.progress, Vaults: p.vaults, Clock: p.clock, Locker: s.links,
 			Folders: folders.NewReceivedFolders(r.options.GetReceivedFolder)},
-		Subscription: groups.Subscription{Subscriptions: cloud.NewSubscriptionAccess(c.subscription), Identity: s.checked, Health: health, Creator: p.identity,
+		Subscription: groups.Subscription{Subscriptions: cloud.NewSubscriptionAccess(c.Subscription), Identity: s.checked, Health: health, Creator: p.identity,
 			AccountPluginID: accountprotocol.AccountPluginID},
-		Recovery: groups.Recovery{Epochs: c.restore, Mirror: s.account, Catalog: catalogSide, CatalogFormat: catalogFormat,
-			BlobLocations: cloud.NewBlobs(c.blobs), Unrestored: s.links, Chain: c.account, Identity: s.checked, Revisions: revisions, RevisionFormat: format, Metas: sealed, Crypto: id,
+		Recovery: groups.Recovery{Epochs: c.Restore, Mirror: s.account, Catalog: catalogSide, CatalogFormat: catalogFormat,
+			BlobLocations: cloud.NewBlobs(c.Blobs), Unrestored: s.links, Chain: c.Account, Identity: s.checked, Revisions: revisions, RevisionFormat: format, Metas: sealed, Crypto: id,
 			Host: p.vaults, State: s.links, Clock: p.clock},
 	}
 }
 
-func (r *runtime) newPassDeps(p parts, c clouds, s stores) assembly.PassDeps {
-	revisions, id, health, blobs, cipher := cloud.NewRevisions(c.revisions), p.identity, p.reports, cloud.NewBlobs(c.blobs), blobseal.New()
+func (r *runtime) newPassDeps(p parts, c assembly.Clouds, s stores) assembly.PassDeps {
+	revisions, id, health, blobs, cipher := cloud.NewRevisions(c.Revisions), p.identity, p.reports, cloud.NewBlobs(c.Blobs), blobseal.New()
 	return assembly.PassDeps{
-		Passes: groups.Passes{Locker: s.links, State: s.links, Progress: s.progress, Clock: p.clock, Crypto: id, Forget: s.links, Identity: s.checked, Chain: c.account,
-			Notes: p.vaults, Pauses: s.removals, Epochs: c.restore, Health: health, Unrestored: s.links, Host: p.vaults, Sent: s.links},
+		Passes: groups.Passes{Locker: s.links, State: s.links, Progress: s.progress, Clock: p.clock, Crypto: id, Forget: s.links, Identity: s.checked, Chain: c.Account,
+			Notes: p.vaults, Pauses: s.removals, Epochs: c.Restore, Health: health, Unrestored: s.links, Host: p.vaults, Sent: s.links},
 		Deletions: groups.Deletions{Pending: s.removals, Health: health, Clock: p.clock, Vaults: p.vaults},
 		Changes: groups.Changes{Host: p.vaults, State: s.links, Sightings: s.progress, Clock: p.clock, Absences: s.progress, RemovalDelay: r.options.GetRemovalDelay, Settle: r.wakes,
-			Data: hoststore.VaultData{Lister: p.vaults, Progress: s.progress}},
-		Uploads: groups.Uploads{Clock: p.clock, Uploader: c.blobs, Encoder: cipher, Uploads: cloud.NewUploader(c.blobs, p.clock.Now), Entries: s.links, Digests: digest.Sha256{},
+			Data: hoststore.VaultData{Lister: p.vaults, Switches: r.choices.GetSwitches(), Progress: s.progress}},
+		Uploads: groups.Uploads{Clock: p.clock, Uploader: c.Blobs, Encoder: cipher, Uploads: cloud.NewUploader(c.Blobs, p.clock.Now), Entries: s.links, Digests: digest.Sha256{},
 			Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: s.checked, Crypto: id, Metas: syncformat.New(), Host: p.vaults, Random: loops.NewRandom(), Sent: s.links},
 		Downloads: groups.Downloads{Blobs: blobs, Parts: blobs, Decoder: cipher, Entries: s.links, Records: s.links, Host: p.vaults, Digests: digest.Sha256{}, Clock: p.clock, Progress: s.links},
 		Pull: groups.Pulls{Revisions: revisions, Format: cloud.RevisionFormat{}, Crypto: id, State: s.links, Unrestored: s.links, Guard: nil, Moves: nil,
 			Clock: p.clock, Health: health, Files: local.Source{Vaults: p.vaults, IsLazyHeavy: r.options.IsOnDemand(),
-				Data: hoststore.VaultData{Lister: p.vaults, Progress: s.progress}}, Retries: apply.NewRetries(r.wakes),
+				Data: hoststore.VaultData{Lister: p.vaults, Switches: r.choices.GetSwitches(), Progress: s.progress}}, Retries: apply.NewRetries(r.wakes),
 			Blobs: blobs, Openers: ports.Openers{Blobs: cipher, Metas: syncformat.New()}, Downloads: nil,
 			Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: p.vaults})},
 	}
@@ -200,12 +182,12 @@ func (r *runtime) start(ctx context.Context, addresses loops.Addresses) (*Backen
 	keep, signIn, choose := signIns.NewChoosingKeep(s.contact, chosen)
 	roots, rootsErr := cloud.GetRoots(address, r.options.GetEpochRoot())
 	r.settings.ReportEpochRoot(ctx, rootsErr)
-	c, snapshot := newClouds(cloud.Config{Address: address, SignInAddress: addresses.SignIn, HTTP: newHTTPClient(), Token: signIn.GetToken, Refresh: keep.Refresh,
+	c, snapshot := assembly.NewClouds(cloud.Config{Address: address, SignInAddress: addresses.SignIn, HTTP: newHTTPClient(), Token: signIn.GetToken, Refresh: keep.Refresh,
 		Stream: newStreamHTTPClient(), Storage: nil,
 		StorageTimeout: storageIdleTimeout, Clock: p.clock, Jitter: jitter.NewSystem(), Roots: roots, Now: p.clock.Now, Serials: cloud.NewSerials(s.account, address)}), cloud.NewSnapshot(p.clock.Now)
-	snapshot.Serve(c.account, c.catalog, c.subscription, c.shares, c.revisions)
-	c.hints = cloud.NewSubscriptionHints(snapshot)
-	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: c.watch, SignIns: signIn.GetSignIns(), Host: p.vaults, Links: s.links, Waker: r.wakes, Snapshot: c.hints,
+	snapshot.Serve(c.Account, c.Catalog, c.Subscription, c.Shares, c.Revisions)
+	c.Hints = cloud.NewSubscriptionHints(snapshot)
+	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: c.Watch, SignIns: signIn.GetSignIns(), Host: p.vaults, Links: s.links, Waker: r.wakes, Snapshot: c.Hints,
 		Chain: p.client, Clock: p.clock, Jitter: jitter.NewSystem()})
 	s.checked = signIns.NewIdentityCheck(signIn, push, snapshot)
 	deps, wired := r.newSyncDeps(p, serverSide, c, s, chosen, choose), r.newPassDeps(p, c, s)
@@ -216,9 +198,11 @@ func (r *runtime) start(ctx context.Context, addresses loops.Addresses) (*Backen
 	loop := syncvault.NewRunSync(syncvault.RunDeps{Round: rounds, Clock: p.clock, Jitter: jitter.NewSystem(), Interval: r.options.GetInterval, Wakes: r.wakes,
 		Work: wired.Changes.NewReadChanges(), Links: s.links, Stream: snapshot, SignIns: signIn.GetSignIns()})
 	downloadUses := assembly.NewDownloadUses(groups.Fetch{Stage: wired.Pull.Downloads, Revisions: wired.Pull.Revisions, Format: wired.Pull.Format, Openers: wired.Pull.Openers, Blobs: wired.Pull.Blobs,
-		Crypto: p.identity, Host: p.vaults, State: s.links, Shares: deps.Shares.NewReadShares(), Identity: p.identity, Chain: c.account}, p.vaults, s.links, blobseal.GetReceivedBytes)
+		Crypto: p.identity, Host: p.vaults, State: s.links, Shares: deps.Shares.NewReadShares(), Identity: p.identity, Chain: c.Account}, p.vaults, s.links, blobseal.GetReceivedBytes)
 	backend := NewBackend(deps).WithDeletions(s.removals, wired.Deletions.NewResolveDeletions()).WithTransfers(s.links, s.links).WithUnsent(syncvault.NewUnsent(pass))
 	backend.Downloads = downloadwire.New(downloadUses.Fetch, downloadUses.Drop, downloadUses.List, downloadUses.Progress)
+	switching := syncdata.Deps{Host: p.vaults, Data: p.vaults, Switches: r.choices.GetSwitches(), Waker: r.wakes}
+	backend.Data = datawire.New(syncdata.NewListEntries(switching), syncdata.NewSetEntry(switching))
 	answers := revokeanswer.NewLoop(revokeanswer.NewAnswer(revokeanswer.Deps{Core: p.client, Choice: chosen,
 		Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries()}), p.clock)
 	backend.Vaults.SetChooser(choose)

@@ -70,6 +70,12 @@ func getContracts() map[string]plugintest.MessageContract {
 		api.MethodDeleteCloudVault: {
 			CreateRequest: func() any { return &api.DeleteCloudVaultRequest{} }, CreateResponse: func() any { return &api.DeleteCloudVaultResponse{} },
 		},
+		api.MethodListSyncedData: {
+			CreateRequest: func() any { return &api.ListSyncedDataRequest{} }, CreateResponse: func() any { return &api.ListSyncedDataResponse{} },
+		},
+		api.MethodSetSyncedData: {
+			CreateRequest: func() any { return &api.SetSyncedDataRequest{} }, CreateResponse: func() any { return &api.SetSyncedDataResponse{} },
+		},
 		api.MethodStopSyncingVault: {
 			CreateRequest: func() any { return &api.StopSyncingVaultRequest{} }, CreateResponse: func() any { return &api.StopSyncingVaultResponse{} },
 		},

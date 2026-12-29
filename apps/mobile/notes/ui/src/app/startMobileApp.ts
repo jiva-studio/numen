@@ -22,7 +22,7 @@ import type { SearchSettingsApi } from '@/entities/semantic-search'
 import { createPluginHealthApi, type PluginHealthApi } from '@/entities/plugin-health'
 import { createCloudDataApi, type CloudDataApi } from '@/entities/cloud-data'
 import type { SubscriptionApi } from '@/entities/subscription'
-import { createSyncApi, type SyncApi } from '@/entities/synced-vault'
+import { createSyncApi, createSyncedData, type SyncApi, type SyncedData } from '@/entities/synced-vault'
 import type { UsageApi } from '@/entities/usage'
 import { createThemeSource, type ThemeSource } from '@/entities/theme'
 import {
@@ -77,6 +77,7 @@ interface MobileServices {
   readonly agent: ReturnType<typeof createMobileAgent>
   readonly dictation: DictationApi
   readonly sync: SyncApi
+  readonly syncedData: SyncedData
   readonly words: RecoveryWordsApi
   readonly menu: {
     readonly vaults: VaultApi
@@ -218,6 +219,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     settings: pluginSettings.api,
     storage,
   })
+  const sync = createSyncApi(plugins, core.syncService, () => openVault.value.id)
   return {
     wire,
     close: async (): Promise<void> => {
@@ -237,7 +239,8 @@ export async function startMobileApp(): Promise<MobileServices> {
     identity,
     agent: createMobileAgent(core, () => openVault.value.id, readLimitLine, clients.search),
     dictation: createDictationApi(clients.connectionCalls, NumenCore, readLimitLine),
-    sync: createSyncApi(plugins, core.syncService, () => openVault.value.id),
+    sync,
+    syncedData: createSyncedData(sync),
     menu: { vaults, health, usage, subscription },
     openVault,
     themes,

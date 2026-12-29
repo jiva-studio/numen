@@ -8,13 +8,14 @@ import (
 )
 
 // VaultData is one set of files of the service folder that the core or a plugin declares as data of the vault.
+// Titles and Descriptions are its texts by language; English is always there.
 type VaultData struct {
-	Owner       string
-	ID          string
-	Title       string
-	Description string
-	Mask        string
-	Files       []domain.FileStat
+	Owner        string
+	ID           string
+	Titles       map[string]string
+	Descriptions map[string]string
+	Mask         string
+	Files        []domain.FileStat
 }
 
 // ListVaultData returns every declared entry, also one without files, with the files of each. The file calls of
@@ -30,7 +31,7 @@ func (c *FileClient) ListVaultData(ctx context.Context) ([]VaultData, error) {
 	out := make([]VaultData, 0, len(res.Msg.GetEntries()))
 	for _, one := range res.Msg.GetEntries() {
 		entry := VaultData{
-			Owner: one.GetOwner(), ID: one.GetId(), Title: one.GetTitle(), Description: one.GetDescription(), Mask: one.GetMask(),
+			Owner: one.GetOwner(), ID: one.GetId(), Titles: one.GetTitles(), Descriptions: one.GetDescriptions(), Mask: one.GetMask(),
 		}
 		for _, file := range one.GetFiles() {
 			entry.Files = append(entry.Files, readFileStat(file))

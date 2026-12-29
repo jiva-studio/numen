@@ -361,9 +361,40 @@ func (f UploadFailure) IsWaiting(hash string, now time.Time) bool {
 	return f.Hash == hash && now.Before(time.Unix(f.FailedAt, 0).Add(UploadRetryAfter))
 }
 
-// DataEntries is what the sync keeps of the declared files of the service folder of a vault: the masks that sync, and
-// whether the next pull reads the whole vault again.
+// DataEntries is what the sync keeps of the declared files of the service folder of a vault: the masks that sync, the
+// entry of each, and whether the next pull reads the whole vault again.
 type DataEntries struct {
 	Masks           []string
+	Sources         map[string]DataSource
 	IsListingNeeded bool
+}
+
+// GetSyncingMasks returns the masks whose entry is on and was not turned off since the mask was kept.
+func (e DataEntries) GetSyncingMasks(switches map[DataKey]DataSwitch) []string {
+	var masks []string
+	for _, mask := range e.Masks {
+		source := e.Sources[mask]
+		if current := switches[source.Key]; !current.IsOff && current.Offs == source.Offs {
+			masks = append(masks, mask)
+		}
+	}
+	return masks
+}
+
+// DataKey names a declared entry of the data of a vault: its owner, empty for the core, and its id.
+type DataKey struct {
+	Owner string
+	ID    string
+}
+
+// DataSwitch is whether an entry syncs on this device, and how many times it was turned off.
+type DataSwitch struct {
+	IsOff bool
+	Offs  int
+}
+
+// DataSource is the entry a kept mask is of, and how many times it was turned off when the mask was kept.
+type DataSource struct {
+	Key  DataKey
+	Offs int
 }

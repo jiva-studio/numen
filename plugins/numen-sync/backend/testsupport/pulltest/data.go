@@ -11,9 +11,14 @@ import (
 
 // Data is the declared entries of the vault of a world, and which of them sync.
 type Data struct {
-	Entries []host.VaultData
-	Kept    vaultlink.DataEntries
-	ListErr error
+	Entries  []host.VaultData
+	Kept     vaultlink.DataEntries
+	Switches map[vaultlink.DataKey]vaultlink.DataSwitch
+	ListErr  error
+}
+
+func (f *Data) ReadSwitches(context.Context) (map[vaultlink.DataKey]vaultlink.DataSwitch, error) {
+	return f.Switches, nil
 }
 
 func (f *Data) ListVaultData(context.Context, domain.VaultID) ([]host.VaultData, error) {

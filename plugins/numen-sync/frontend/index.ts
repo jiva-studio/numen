@@ -13,6 +13,7 @@ import { GLOBAL_TIMER } from './api/polling'
 import { createAcceptDialog, createShareDialog, createSharingClients } from './shares'
 import { canSendChanges, subscriptionClient } from './subscription'
 import { createSharesPage } from './ui/sharesPage'
+import { createDataView } from './ui/dataView'
 import { registerUnsync } from './ui/unsyncCommand'
 import { createVaultsView } from './ui/vaultsView'
 import {
@@ -28,6 +29,7 @@ import {
   startSync,
   statusClient,
   vaultsClient,
+  dataClient,
   type RemoteVault,
   type StatusStore,
 } from './vaults'
@@ -38,6 +40,7 @@ declare const __NUMEN_SHARING__: boolean
 
 export const SYNC_VIEW = 'sync'
 export const VAULTS_VIEW = 'vaults'
+const DATA_VIEW = 'data'
 const SHARES_VIEW = 'shares'
 const SHARE_COMMAND = 'share.open'
 export const SYNC_COMMAND = 'vault.sync'
@@ -295,6 +298,10 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
   plugin.register.addSettingsView({
     id: VAULTS_VIEW,
     component: createVaultsView(host, status),
+  })
+  plugin.register.addSettingsView({
+    id: DATA_VIEW,
+    component: createDataView(host, dataClient, status),
   })
   const sharing = __NUMEN_SHARING__ ? registerSharing(plugin, host, openIdentity) : undefined
   const flags = host.ui.vaultFlags

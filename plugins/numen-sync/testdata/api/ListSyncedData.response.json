@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "owner": "",
+      "id": "history",
+      "titles": { "en": "History of changes", "ru": "История изменений" },
+      "descriptions": { "en": "Earlier versions of your notes", "ru": "Прежние версии заметок" },
+      "isOn": true
+    },
+    {
+      "owner": "sample.search",
+      "id": "embeddings",
+      "titles": { "en": "Embeddings" },
+      "descriptions": { "en": "Data for search by meaning" },
+      "isOn": false
+    }
+  ]
+}

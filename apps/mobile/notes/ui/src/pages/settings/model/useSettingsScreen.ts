@@ -24,6 +24,16 @@ import { useSubscriptionRefresh } from './useSubscriptionRefresh'
 import { usePhoneVaults } from './usePhoneVaults'
 import { useSyncPage } from './useSyncPage'
 
+function watchIdentityPage(sync: ReturnType<typeof useSyncPage>, load: () => Promise<void>): void {
+  watch(
+    () => sync.stage.value === 'identity',
+    (isShown) => {
+      if (isShown) runInBackground(load(), reportFailure)
+    },
+    { immediate: true },
+  )
+}
+
 export function useSettingsScreen(
   apis: SettingsApis,
   stack: NavigationStack<string>,
@@ -44,7 +54,8 @@ export function useSettingsScreen(
   )
   onScopeDispose(
     apis.purchases.watchConfirmed(() => {
-      if (!subscription.plan.value || subscription.isBuying.value || nav.page.value === 'thanks') return
+      if (!subscription.plan.value || subscription.isBuying.value || nav.page.value === 'thanks')
+        return
       nav.open('subscription')
       nav.open('thanks')
     }),
@@ -71,13 +82,10 @@ export function useSettingsScreen(
   })
   settings.problem.value = ''
   runInBackground(settings.load(), reportFailure)
-  watch(
-    () => sync.stage.value === 'identity',
-    (isShown) => {
-      if (isShown) runInBackground(phoneVaults.load(), reportFailure)
-    },
-    { immediate: true },
-  )
+  watchIdentityPage(sync, async () => {
+    apis.syncedData.load()
+    await phoneVaults.load()
+  })
   watch(
     () => sync.phoneIdentity.value?.accountFingerprint,
     (fingerprint) => {

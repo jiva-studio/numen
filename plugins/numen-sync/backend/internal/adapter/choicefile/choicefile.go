@@ -1,5 +1,5 @@
-// Package choicefile keeps, in the data folder the host grants the plugin, the identities that chose Numen Sync on this
-// device at each sync server address.
+// Package choicefile keeps, in the data folder the host grants the plugin, what the person chose on this device: the
+// identities that chose Numen Sync at each sync server address, and the declared data that is turned off.
 package choicefile
 
 import (
@@ -32,15 +32,19 @@ type document struct {
 // File is the file of the choices. It reads the data folder from getDir at each call, so the folder the host grants is
 // the one in force; where the host grants none, the choices last as long as the plugin runs.
 type File struct {
-	mu     sync.Mutex
-	memory document
-	getDir func() (string, error)
+	mu       sync.Mutex
+	memory   document
+	getDir   func() (string, error)
+	switches *Switches
 }
 
 // New opens nothing: getDir is called at each read and write.
 func New(getDir func() (string, error)) *File {
-	return &File{mu: sync.Mutex{}, memory: newDocument(), getDir: getDir}
+	return &File{mu: sync.Mutex{}, memory: newDocument(), getDir: getDir, switches: newSwitches(getDir)}
 }
+
+// GetSwitches returns the switches of the declared data, one for all the servers.
+func (f *File) GetSwitches() *Switches { return f.switches }
 
 // GetChoices returns the choices made at the sync server at the address.
 func (f *File) GetChoices(address string) *Choices {
@@ -166,17 +170,21 @@ func (f *File) write(stored document) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
-		return fmt.Errorf("write the choices of Numen Sync: %w", err)
-	}
-	temporary := path + ".tmp"
-	if err := os.WriteFile(temporary, content, fileMode); err != nil {
-		return fmt.Errorf("write the choices of Numen Sync: %w", err)
-	}
-	if err := os.Rename(temporary, path); err != nil {
+	if err := replaceFile(path, content); err != nil {
 		return fmt.Errorf("write the choices of Numen Sync: %w", err)
 	}
 	return nil
+}
+
+func replaceFile(path string, content []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
+		return err
+	}
+	temporary := path + ".tmp"
+	if err := os.WriteFile(temporary, content, fileMode); err != nil {
+		return err
+	}
+	return os.Rename(temporary, path)
 }
 
 func (f *File) getPath() (string, bool) {

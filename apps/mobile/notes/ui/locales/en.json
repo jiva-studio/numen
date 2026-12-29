@@ -350,6 +350,7 @@
   "settings.dictation.language.detail": "The language you speak",
   "settings.sync.onThisPhone": "On this phone",
   "settings.sync.inTheCloud": "In the cloud",
+  "settings.sync.syncedData": "Synced data",
   "settings.sync.onlyOnPhone": "Only on this phone",
   "settings.sync.removeFromPhone": "Remove from this phone",
   "settings.sync.vaultName": "Vault",

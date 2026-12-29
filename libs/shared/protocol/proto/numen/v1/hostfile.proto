@@ -251,10 +251,10 @@ message VaultDataEntry {
   string owner = 1;
   // Unique for the owner.
   string id = 2;
-  // The title as the owner declares it.
-  string title = 3;
-  // The description as the owner declares it.
-  string description = 4;
+  // The title by language, from the locale files of the owner. English is always there.
+  map<string, string> titles = 3;
+  // The description by language, as the title.
+  map<string, string> descriptions = 4;
   // The mask over paths of the vault, with wildcards in the last element only.
   string mask = 5;
   // The files the mask names, with their path, size and modification time.

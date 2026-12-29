@@ -350,6 +350,7 @@
   "settings.dictation.language.detail": "Язык, на котором вы говорите",
   "settings.sync.onThisPhone": "На этом телефоне",
   "settings.sync.inTheCloud": "В облаке",
+  "settings.sync.syncedData": "Синхронизируемые данные",
   "settings.sync.onlyOnPhone": "Только на этом телефоне",
   "settings.sync.removeFromPhone": "Удалить с этого телефона",
   "settings.sync.vaultName": "Хранилище",

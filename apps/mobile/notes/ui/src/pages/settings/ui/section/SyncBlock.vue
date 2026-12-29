@@ -7,15 +7,20 @@
  * its sheet asks.
  */
 import { ref, shallowRef } from 'vue'
-import { ActionSheet, PageNote, SettingsGroup, TextField, ValueRow } from '@numen/mobile-ui'
+import { ActionSheet, PageNote, SettingsGroup, SwitchRow, TextField, ValueRow } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
-import type { RemoteVault } from '@/entities/synced-vault'
+import type { RemoteVault, SyncedData } from '@/entities/synced-vault'
 import { t } from '@/shared/lib/t'
 import type { PhoneVaultRow, PhoneVaults } from '../../model/usePhoneVaults'
 import type { SyncState } from '../../model/useSyncPage'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ sync: SyncState; vaults: PhoneVaults; hasNoIdentity: boolean }>()
+const props = defineProps<{
+  sync: SyncState
+  vaults: PhoneVaults
+  hasNoIdentity: boolean
+  data: SyncedData
+}>()
 
 /* --------------------------------- State ---------------------------------- */
 const phoneAsked = shallowRef<PhoneVaultRow | null>(null)
@@ -77,6 +82,17 @@ function onCreate(): void {
         @open="cloudAsked = vault"
       />
     </SettingsGroup>
+    <SettingsGroup v-if="data.rows.value.length > 0" :title="t('settings.sync.syncedData')">
+      <SwitchRow
+        v-for="row in data.rows.value"
+        :key="`${row.owner}/${row.id}`"
+        :model-value="row.isOn"
+        :title="row.title"
+        :detail="row.description"
+        @update:model-value="data.toggle(row, $event)"
+      />
+    </SettingsGroup>
+    <PageNote v-if="data.problem.value" tone="alarm" role="alert">{{ data.problem.value }}</PageNote>
     <PageNote v-if="vaults.problem.value" tone="alarm" role="alert">{{ vaults.problem.value }}</PageNote>
   </template>
 
