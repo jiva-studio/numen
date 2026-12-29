@@ -112,6 +112,7 @@ func run(cfg container.Config, services platform.Installation, debugOpts debugOp
 			return container.StopPlugins(services.Execution.Watch, context.Background())
 		}, shutdown.Print(os.Stderr, appName, "plugins")),
 		started.CloseVaults,
+		started.CloseRuns,
 		shutdown.Report(started.CloseIndex, shutdown.Print(os.Stderr, appName, "")),
 	)
 	defer target.Run()

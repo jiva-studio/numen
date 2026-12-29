@@ -146,3 +146,66 @@ func TestClosingTheWindowEndsTheIndexingOfItsVault(t *testing.T) {
 		}
 	})
 }
+
+// reportingTasks holds the report of a failed indexing until it is released, as a write to the log on a slow disk does.
+type reportingTasks struct {
+	windowTasks
+	release chan struct{}
+}
+
+func (s *reportingTasks) AddTask(task work.Task) {
+	if task.Error != "" {
+		<-s.release
+	}
+	s.windowTasks.AddTask(task)
+}
+
+func TestClosingTheRunsWaitsForTheReportOfAnEndedIndexing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		window, closeWindow := context.WithCancel(t.Context())
+		read := func(ctx context.Context, _ domain.Vault) error {
+			<-ctx.Done()
+			return ctx.Err()
+		}
+		tasks := &reportingTasks{release: make(chan struct{})}
+		runs := ensureindexed.NewRuns(window, read)
+		ensure := ensureindexed.New(runs, &vaultIndex{}, tasks, &ensureindexed.Changes{})
+		if _, err := ensure.Execute(t.Context(), getUnreadVault()); err != nil {
+			t.Fatal(err)
+		}
+		closeWindow()
+
+		closed := make(chan struct{})
+		go func() {
+			runs.CloseAndWait()
+			close(closed)
+		}()
+		synctest.Wait()
+		select {
+		case <-closed:
+			t.Error("the runs closed before the ended indexing was reported")
+		default:
+		}
+
+		close(tasks.release)
+		<-closed
+		if _, isListed := tasks.get("indexing\tunread"); !isListed {
+			t.Error("the runs closed without the report of the ended indexing")
+		}
+	})
+}
+
+func TestClosedRunsStartNoIndexing(t *testing.T) {
+	runs := ensureindexed.NewRuns(t.Context(), func(context.Context, domain.Vault) error {
+		t.Error("a vault was indexed after the runs closed")
+		return nil
+	})
+	ensure := ensureindexed.New(runs, &vaultIndex{}, &windowTasks{}, &ensureindexed.Changes{})
+	runs.CloseAndWait()
+
+	state, err := ensure.Execute(t.Context(), getUnreadVault())
+
+	if err != nil || state != (plugin.IndexState{Status: plugin.IndexFailed, Reason: "the window is closing"}) {
+		t.Errorf("state %+v, err %v, want failed because the window is closing", state, err)
+	}
+}

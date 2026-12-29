@@ -73,10 +73,12 @@ func connectWindow(
 }
 
 // Shell is what a shell window closes when it ends: CloseVaults waits until nothing is still writing to the
-// index, CloseIndex closes it, and Themes is why the themes could not be loaded, or nil.
+// index, CloseRuns waits until the indexing of every vault was reported, which writes to the log beside the index, CloseIndex
+// closes the index, and Themes is why the themes could not be loaded, or nil.
 type Shell struct {
 	API         *shell.API
 	CloseVaults func()
+	CloseRuns   func()
 	CloseIndex  func() error
 	Themes      error
 }
@@ -116,6 +118,7 @@ func (c Config) OpenShell(exec *PluginExecution, prefs *PluginPreferences, endpo
 	vaults := vaultwiring.OpenVaults(vaultDeps, db, log.Out, log.Label, reads.ReportRead)
 	closers := Shell{API: api, CloseVaults: vaults.CloseAndWait, CloseIndex: db.Close}
 	api.Runs = ensureindexed.NewRuns(ctx, vaults.IndexVault)
+	closers.CloseRuns = api.Runs.CloseAndWait
 	reads.Report = ensureindexed.NewReportRead(api.Runs, &api.Changes)
 	api.Ensure = ensureindexed.New(api.Runs, db.Notes().Queries(), api.Window, &api.Changes)
 	vaultList := vaultregistry.NewList(ports.Vaults)

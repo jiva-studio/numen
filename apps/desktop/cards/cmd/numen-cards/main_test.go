@@ -63,6 +63,7 @@ func openShell(t *testing.T, install testInstallation) *shell.API {
 	}
 	t.Cleanup(func() {
 		started.CloseVaults()
+		started.CloseRuns()
 		if err := started.CloseIndex(); err != nil {
 			t.Error(err)
 		}
