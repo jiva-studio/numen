@@ -22,9 +22,7 @@ const icon = computed(() => (newest.value?.revertsChangeSet ? Undo2 : MessageCir
 const meta = computed(() =>
   newest.value?.isReverted ? t('phone.undone') : props.item.files.map(getTitle).join(', '),
 )
-const time = computed(() =>
-  newest.value ? formatClock(newest.value.time, getDateLocale()) : '',
-)
+const time = computed(() => (newest.value ? formatClock(newest.value.time, getDateLocale()) : ''))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onToggle(): void {
@@ -79,5 +77,4 @@ function onOpen(path: string): void {
   padding-block-end: 0.125rem;
   padding-inline-start: calc(1.125rem + var(--numen-sheet-row-pad));
 }
-
 </style>

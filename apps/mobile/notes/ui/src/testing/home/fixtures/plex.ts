@@ -12,7 +12,7 @@ import { createNoteApi, createOpeningPathReader, createPhoneVaultNotes } from '@
 import { createPluginSettingValues } from '@/entities/plugin-settings'
 import { createNoteCommands } from '@/features/note-create'
 import { createPluginFailureReporter } from '@/features/plugin-loading'
-import { createAgentClients, type MobileClients } from '@/shared/api/clients'
+import type { createAgentClients, MobileClients } from '@/shared/api/clients'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { createPhonePluginHost } from '@/app/plugins/createPhonePluginHost'
 import { createPhoneTabServices } from '@/app/plugins/createPhoneTabServices'
@@ -67,7 +67,7 @@ export async function startPlex(deps: PlexDeps, ids: readonly string[] = PLUGIN_
     relations: createRelations(deps.clients.notes, () => Promise.resolve([])),
     tabs: {
       ...createPhoneTabServices(
-        createAgentClients(deps.transport ?? createCoreTransport({})).history,
+        deps.transport ?? createCoreTransport({}),
         deps.getVault ?? (() => ({ id: '', name: '' })),
       ),
       open: deps.openTab ?? (() => undefined),

@@ -5,7 +5,7 @@
 import { shallowRef, watch } from 'vue'
 import { createPluginHistory } from '@numen/plugin-host'
 import type { HistoryHost, VaultsHost, VaultSummary } from '@numen/plugin-sdk'
-import type { AgentClients } from '@/shared/api/clients'
+import { createAgentClients, type AgentClients } from '@/shared/api/clients'
 
 /** The calls of the history the core of the phone serves. */
 type PhoneHistoryClient = AgentClients['history']
@@ -39,13 +39,13 @@ function createPhoneVaults(getVault: () => VaultSummary): VaultsHost {
 }
 
 export function createPhoneTabServices(
-  client: PhoneHistoryClient,
+  transport: Parameters<typeof createAgentClients>[0],
   getVault: () => VaultSummary,
 ) {
   const requested = shallowRef<{ readonly tab: string } | null>(null)
   return {
     requested,
-    history: createPhoneHistory(client),
+    history: createPhoneHistory(createAgentClients(transport).history),
     vaults: createPhoneVaults(getVault),
     open: (tab: string): void => {
       requested.value = { tab }

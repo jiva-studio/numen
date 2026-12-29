@@ -20,7 +20,6 @@ import { createNoteApi, createPhoneVaultNotes } from '@/entities/note'
 import { createPluginSettingsApi, createPluginSettingValues } from '@/entities/plugin-settings'
 import { createNoteCommands } from '@/features/note-create'
 import {
-  createAgentClients,
   createMobileClients,
   createSettingsClients,
 } from '@/shared/api/clients'
@@ -137,7 +136,7 @@ async function startPlex(
     }),
     notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes), clients.search),
     relations: createRelations(clients.notes, async () => []),
-    tabs: createPhoneTabServices(createAgentClients(transport).history, () => ({
+    tabs: createPhoneTabServices(transport, () => ({
       id: 'garden',
       name: 'Garden',
     })),

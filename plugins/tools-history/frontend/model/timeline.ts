@@ -64,7 +64,10 @@ export function createHistoryTimeline(deps: {
   let watching: Disposable | undefined
 
   const load = (isReset: boolean) =>
-    runInBackground(pages.requests.load({ vaultId, path: '', source: 'all' }, isReset), pages.requests.fail)
+    runInBackground(
+      pages.requests.load({ vaultId, path: '', source: 'all' }, isReset),
+      pages.requests.fail,
+    )
   const status = computed<TimelineStatus>(() => {
     if (pages.phase.value === 'unavailable') return 'unavailable'
     if (pages.isLoading.value || pages.phase.value === 'loading') return 'loading'

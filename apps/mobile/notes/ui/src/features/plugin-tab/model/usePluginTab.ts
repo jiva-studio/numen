@@ -60,6 +60,10 @@ export function usePluginTab(
     }
   }
 
+  /** Says whether the open tab is of another kind than `next`, or was opened before the page was opened anew. */
+  const isStale = (next: AnyTabKind | null, was: unknown, now: unknown): boolean =>
+    tab.value !== null && (tab.value.kind !== next || (was !== undefined && was !== now))
+
   const moveTab = (open: OpenTab, to: string): void => {
     const moving = open.kind.address?.navigate?.(open.state, to, createNoteRow(to).title)
     runInBackground(Promise.resolve(moving), reportFailure)
@@ -68,8 +72,7 @@ export function usePluginTab(
   watch(
     () => [toValue(kind), toValue(path), toValue(opening)] as const,
     ([nextKind, nextPath, nextOpening], previous) => {
-      const isReopened = previous?.[2] !== undefined && previous[2] !== nextOpening
-      if (tab.value !== null && (tab.value.kind !== nextKind || isReopened)) closeTab()
+      if (isStale(nextKind, previous?.[2], nextOpening)) closeTab()
       if (nextKind === null || nextPath === null) return
       const open = tab.value
       if (open === null) openTab(nextKind, nextPath)

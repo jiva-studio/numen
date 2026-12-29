@@ -41,7 +41,6 @@ import { createPluginFailureReporter } from '@/features/plugin-loading'
 import type { StorePurchases } from '@/features/store-purchase'
 import type { SettingsState } from '@/features/settings-state'
 import {
-  createAgentClients,
   createFileTextClients,
   createMobileClients,
   createSettingsClients,
@@ -173,10 +172,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   const pluginSettings = createPluginSettingValues(
     createPluginSettingsApi(createSettingsClients(transport)),
   )
-  const tabs = createPhoneTabServices(
-    createAgentClients(transport).history,
-    () => openVault.value,
-  )
+  const tabs = createPhoneTabServices(transport, () => openVault.value)
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({
       lastPath: focus.lastPath,

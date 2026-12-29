@@ -4,13 +4,22 @@
  * pages opened over it, so the page is drawn again as it was left, and it is closed once another page follows it.
  */
 import { computed, markRaw, onBeforeUnmount, shallowRef, watch } from 'vue'
-import { SLOT, type SlotView } from '@numen/plugin-sdk'
+import type { AnyTabKind } from '@numen/plugin-host'
+import { SLOT, type SlotHost, type SlotView } from '@numen/plugin-sdk'
+import type { NoteRequest } from '@/entities/note'
 import { usePluginTab } from '@/features/plugin-tab'
 import type { HomePage } from '../lib/home'
-import type { HomeScreenProps } from '../ui/HomeScreen/HomeScreen.types'
 import type { useNavigationStack } from './useNavigationStack'
 
 type TabPage = Extract<HomePage, { kind: 'tab' }>
+
+/** What the home screen gets from the plugins: their slots and tab kinds, and what they asked to open last. */
+interface PluginSources {
+  readonly slots?: SlotHost | undefined
+  readonly plugins: { readonly kinds: readonly AnyTabKind[] }
+  readonly requested?: NoteRequest | null | undefined
+  readonly requestedTab?: { readonly tab: string } | null | undefined
+}
 
 /** What a note a plugin asks for reaches. */
 interface NoteRequests {
@@ -18,7 +27,7 @@ interface NoteRequests {
   readonly createNote: () => void
 }
 
-function useRecentActions(slots: HomeScreenProps['slots']) {
+function useRecentActions(slots: SlotHost | undefined) {
   const views = shallowRef<readonly SlotView[]>([])
   const watching = slots?.watchEntries(SLOT.recentNotesActions, (entries) => {
     views.value = entries.filter((one) => one.kind === 'view')
@@ -27,7 +36,7 @@ function useRecentActions(slots: HomeScreenProps['slots']) {
   return views
 }
 
-function usePluginPage(props: HomeScreenProps, pages: ReturnType<typeof useNavigationStack>) {
+function usePluginPage(props: PluginSources, pages: ReturnType<typeof useNavigationStack>) {
   const opened = shallowRef<{ readonly page: TabPage; readonly depth: number } | null>(null)
   const page = computed(() => {
     if (opened.value) return opened.value.page
@@ -57,7 +66,7 @@ function usePluginPage(props: HomeScreenProps, pages: ReturnType<typeof useNavig
 }
 
 export function useHomePlugins(
-  props: HomeScreenProps,
+  props: PluginSources,
   pages: ReturnType<typeof useNavigationStack>,
   notes: NoteRequests,
 ) {

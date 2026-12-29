@@ -14,7 +14,7 @@ type Story = StoryObj<PhoneKnobs>
 
 const findHistory = (canvasElement: HTMLElement) =>
   waitFor(() => {
-    const root = canvasElement.querySelector('.plugin-pane-wrapper')?.shadowRoot
+    const root = canvasElement.querySelector('.plugin-pane-md-numen-tools-history')?.shadowRoot
     const page = root?.querySelector<HTMLElement>('[data-testid="history-page"]')
     if (!page) throw new Error('the history is not drawn')
     return within(page)

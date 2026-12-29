@@ -17,10 +17,7 @@ import { asValue } from '@numen/result'
 import { createNoteApi, createPhoneVaultNotes } from '@/entities/note'
 import { createPluginSettingValues } from '@/entities/plugin-settings'
 import { createNoteCommands } from '@/features/note-create'
-import {
-  createAgentClients,
-  createMobileClients,
-} from '@/shared/api/clients'
+import { createAgentClients, createMobileClients } from '@/shared/api/clients'
 import { createPhonePluginHost } from './createPhonePluginHost'
 import { createPhoneTabServices } from './createPhoneTabServices'
 import { createPhoneWorkspace } from './createPhoneWorkspace'
@@ -79,7 +76,7 @@ async function startTwoPlugins() {
     commands: createNoteCommands(() => undefined),
     notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes), clients.search),
     relations: createRelations(clients.notes, async () => []),
-    tabs: createPhoneTabServices(createAgentClients(createCoreTransport({})).history, () => ({
+    tabs: createPhoneTabServices(createCoreTransport({}), () => ({
       id: 'garden',
       name: 'Garden',
     })),
