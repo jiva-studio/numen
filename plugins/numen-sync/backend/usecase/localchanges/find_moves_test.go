@@ -98,7 +98,7 @@ func TestFindMovesReturnsTheErrorOfTheScan(t *testing.T) {
 	}
 }
 
-func TestFindMoves_TakesNoRecordOfTheServiceFolder(t *testing.T) {
+func TestFindMoves_WithARecordOfTheServiceFolder(t *testing.T) {
 	f := newFindFixture()
 	f.add("Groceries.md", "milk", f.scan.clock.now.Add(-time.Hour))
 

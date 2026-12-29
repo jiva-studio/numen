@@ -195,7 +195,7 @@ func TestExecute_DownloadsTheFilesOfAnEntryThatIsBackAndRemovesTheOnesRemovedMea
 	}
 }
 
-func TestExecute_TakesTheFileOfTheServerWithoutARecordOrAtTheSameTime(t *testing.T) {
+func TestExecute_WithoutARecordOrAtTheSameTime(t *testing.T) {
 	for name, tc := range map[string]struct {
 		age      time.Duration
 		isSynced bool
