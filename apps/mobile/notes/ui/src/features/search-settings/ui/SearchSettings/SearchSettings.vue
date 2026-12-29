@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The search settings of the phone: the switch "Semantic search" with how far indexing the notes and indexing them
- * by meaning are under it, the source of the vectors, and the recipes the index keeps vectors of with the deletion of the ones search does not use.
+ * The search settings of the phone: the switch "Semantic search", the source of the vectors, and the recipes the index
+ * keeps vectors of, with how far the vault is indexed and the deletion of the ones search does not use.
  * What `state` holds from the last opening is shown until it is read again.
  */
 import { computed, ref } from 'vue'
@@ -29,8 +29,9 @@ const props = withDefaults(
 const emit = defineEmits<{ failure: [failure: ActionFailure] }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { search, isBusy, recipes, deleting, problem, statusLines, switches, remove } =
+const { search, isBusy, recipes, deleting, problem, progress, switches, remove } =
   useSearchSettings(props.api, props.timer, props.state, (failure) => emit('failure', failure))
+const isUnavailable = computed(() => !isBusy.value && !search.value && !problem.value)
 const isSourceOpen = ref(false)
 const sources = computed(() => [
   { id: 'local', text: t('semanticSearch.localModel') },
@@ -59,7 +60,7 @@ function onChooseSource(id: string): void {
       <SwitchRow
         :model-value="search?.isOn ?? false"
         :title="t('semanticSearch.title')"
-        :detail="statusLines[0] ?? ''"
+        :detail="isUnavailable ? t('semanticSearch.unavailable') : ''"
         :is-disabled="!search"
         :is-busy="isBusy"
         data-testid="semantic-search"
@@ -74,10 +75,7 @@ function onChooseSource(id: string): void {
         @open="isSourceOpen = !isBusy"
       />
     </SettingsGroup>
-    <p v-for="line in statusLines.slice(1)" :key="line" class="search-settings__note" role="status">
-      {{ line }}
-    </p>
-    <VectorRecipeList :recipes="recipes" :deleting="deleting" @delete="remove" />
+    <VectorRecipeList :recipes="recipes" :progress="progress" :deleting="deleting" @delete="remove" />
     <ActionSheet
       v-model:open="isSourceOpen"
       :title="t('semanticSearch.source')"
@@ -93,12 +91,5 @@ function onChooseSource(id: string): void {
 .search-settings {
   max-inline-size: 36rem;
   margin: 0 auto;
-}
-
-.search-settings__note {
-  margin: -1rem var(--numen-sheet-row-pad) 1.5rem;
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
-  line-height: var(--numen-line-height-relaxed);
 }
 </style>

@@ -10,6 +10,7 @@
   /* The offset of the floating bar from the bottom edge, clear of the home
      indicator, and the offset of a card above the bar. */
   --numen-float-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  --numen-float-fade: 1rem;
   --numen-float-above: calc(var(--numen-float-bottom) + var(--numen-float-size) + 0.75rem);
   /* A row of a sheet: its least height, and the column its avatar or icon
      sits in, so the names of all rows start on one line. */

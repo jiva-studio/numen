@@ -47,6 +47,7 @@ function onScope(id: string): void {
         @update:model-value="onScope"
       />
     </template>
+    <slot />
     <ListRow
       v-for="row in chats"
       :key="row.target.chatId + '/' + (row.target.messageId ?? '')"
@@ -57,7 +58,6 @@ function onScope(id: string): void {
       is-search-result
       @open="emit('target', row.target)"
     />
-    <slot />
   </ScrollPane>
 </template>
 

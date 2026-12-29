@@ -1,11 +1,10 @@
-import { createAgentApi, createChatHistoryApi, createChatSearch } from '@/features/agent-chat'
-import { createAgentClients, type MobileClients, type startCore } from '@/shared/api/clients'
+import { createAgentApi, createChatHistoryApi } from '@/features/agent-chat'
+import { createAgentClients, type startCore } from '@/shared/api/clients'
 
 export function createMobileAgent(
   core: Awaited<ReturnType<typeof startCore>>,
   getVaultId: () => string,
   readLimitLine: () => Promise<string | undefined>,
-  search: MobileClients['search'],
 ) {
   const agent = createAgentApi(createAgentClients(core.transport), readLimitLine)
   return {
@@ -15,6 +14,5 @@ export function createMobileAgent(
     readRunReplies: agent.readRunReplies,
     createChatHistory: () =>
       createChatHistoryApi(core.plugins, core.chatHistoryService, getVaultId),
-    searchHistory: createChatSearch(search, core.chatHistoryService),
   }
 }

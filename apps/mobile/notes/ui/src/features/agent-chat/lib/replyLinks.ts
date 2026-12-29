@@ -1,5 +1,5 @@
 import { chataddress } from '@numen/plugin-sdk/contracts'
-import type { VaultFile } from '@/entities/file'
+import { findNamedFiles, type VaultFile } from '@/entities/file'
 
 const VAULT_SCHEME = 'numen:'
 
@@ -22,38 +22,40 @@ export function readReplyDestination(href: string, files: readonly VaultFile[]):
   const address = isVaultLink ? href.slice(VAULT_SCHEME.length) : href
   const [encoded = ''] = address.split(/[?#]/u, 1)
   const path = decodeReplyPath(encoded)
-  return path && (isVaultLink || files.some((file) => file.path === path))
-    ? { kind: 'file', path }
-    : { kind: 'other' }
+  if (path === undefined) return { kind: 'other' }
+  const isListed = files.some((file) => file.path === path)
+  return isListed || (isVaultLink && isPlainPath(path)) ? { kind: 'file', path } : { kind: 'other' }
 }
 
 export function getReplyLinkPieces(text: string, files: readonly VaultFile[]) {
-  const byPath = new Set(files.map(({ path }) => path))
-  const byTitle = new Map<string, string | undefined>()
-  for (const file of files) {
-    if (file.isNote) byTitle.set(file.title, byTitle.has(file.title) ? undefined : file.path)
-  }
-  return Array.from(text.matchAll(/\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]/gu)).flatMap(
-    ([raw, address = '', label]) => {
-      const name = address.trim()
-      const path = byPath.has(name) ? name : byTitle.get(name)
-      return path
-        ? [{ raw, href: VAULT_SCHEME + encodeURIComponent(path), text: label || name }]
+  return Array.from(text.matchAll(/\[\[([^\]|\n]+)(?:\|([^\]\n]*))?\]\]/gu)).flatMap(
+    ([written, address = '', label]) => {
+      const name = address.replace(/\\$/u, '').trim()
+      const named = findNamedFiles(files, name)
+      // The bar is escaped in a table, and the cell holds it without the backslash.
+      const raw = written.replace('\\|', '|')
+      return named.length === 1
+        ? named.map(({ path }) => ({
+            raw,
+            href: VAULT_SCHEME + encodeURIComponent(path),
+            text: label || name,
+          }))
         : []
     },
   )
 }
 
 function decodeReplyPath(encoded: string): string | undefined {
-  let path: string
   try {
-    path = decodeURIComponent(encoded).replace(/^\.\//u, '')
+    return decodeURIComponent(encoded).replace(/^\.\//u, '')
   } catch {
     return undefined
   }
-  if (/[\\:\p{Cc}]/u.test(path)) return undefined
-  const segments = path.split('/')
-  return segments.every((segment) => segment !== '' && segment !== '.' && segment !== '..')
-    ? path
-    : undefined
+}
+
+function isPlainPath(path: string): boolean {
+  return (
+    !/[\\:\p{Cc}]/u.test(path) &&
+    path.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..')
+  )
 }

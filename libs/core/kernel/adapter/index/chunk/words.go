@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/wordmatch"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -15,6 +16,7 @@ import (
 
 // FindWords returns the leaf chunks of one vault whose text matches the FTS5 expression, with their negated
 // bm25, best first, within q.Paths when set, else within q.PathPrefixes and q.SourceKinds, at most q.Limit.
+// A word with punctuation in it is searched as it is written.
 // An expression FTS5 cannot parse returns source.ErrInvalidWords.
 func (q *Search) FindWords(ctx context.Context, vaultID domain.VaultID, query searchquery.WordQuery) ([]searchquery.WordMatch, error) {
 	vault, err := getVaultRow(ctx, q.db, vaultID)
@@ -24,13 +26,14 @@ func (q *Search) FindWords(ctx context.Context, vaultID domain.VaultID, query se
 	if err != nil {
 		return nil, err
 	}
+	expression := wordmatch.QuoteWords(query.Expression)
 	var rows *sql.Rows
 	if len(query.Paths) > 0 {
 		paths, err := json.Marshal(query.Paths)
 		if err != nil {
 			return nil, err
 		}
-		rows, err = q.db.QueryContext(ctx, wordsPathsSQL, query.Expression, vault, string(paths), query.Limit)
+		rows, err = q.db.QueryContext(ctx, wordsPathsSQL, expression, vault, string(paths), query.Limit)
 		if err != nil {
 			return nil, getWordsError(err)
 		}
@@ -40,7 +43,7 @@ func (q *Search) FindWords(ctx context.Context, vaultID domain.VaultID, query se
 	if err != nil {
 		return nil, err
 	}
-	rows, err = q.db.QueryContext(ctx, wordsSQL, query.Expression, vault, composed, decomposed, formatKinds(query.SourceKinds), query.Limit)
+	rows, err = q.db.QueryContext(ctx, wordsSQL, expression, vault, composed, decomposed, formatKinds(query.SourceKinds), query.Limit)
 	if err != nil {
 		return nil, getWordsError(err)
 	}
@@ -61,7 +64,7 @@ func (q *Search) GetWordScores(ctx context.Context, _ domain.VaultID, expression
 		}
 		ids[i] = row
 	}
-	rows, err := q.db.QueryContext(ctx, wordScoresSQL, expression, formatInt64s(ids))
+	rows, err := q.db.QueryContext(ctx, wordScoresSQL, wordmatch.QuoteWords(expression), formatInt64s(ids))
 	if err != nil {
 		return nil, getWordsError(err)
 	}

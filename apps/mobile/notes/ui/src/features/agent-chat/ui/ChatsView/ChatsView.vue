@@ -1,19 +1,22 @@
 <script setup lang="ts">
+/** The chats of a vault, or while `query` is typed in the bar the `matches` of it. */
 import { computed, useTemplateRef } from 'vue'
-import { SlidersHorizontal } from '@lucide/vue'
-import { EmptyState, ListRow, TextField, ViewHeader } from '@numen/mobile-ui'
+import { MessagesSquare, SlidersHorizontal } from '@lucide/vue'
+import { EmptyState, ListRow, ViewHeader } from '@numen/mobile-ui'
 import { t } from '@/shared/lib/t'
-import type { ChatListRow } from '../../lib/chatList'
+import type { ChatListRow, getChatMatches } from '../../lib/chatList'
 import type { ChatTarget } from '../../lib/replyLinks'
 import type { useChatArchive } from '../../model/useChatArchive'
 import { useChatListLoading } from '../../model/useChatListLoading'
-import { useChatSearch } from '../../model/useChatSearch'
 import NoChats from './NoChats.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
   chats: readonly ChatListRow[]
   archive: ReturnType<typeof useChatArchive>
+  query: string
+  matches: ReturnType<typeof getChatMatches>
+  isSearchPending?: boolean | undefined
 }>()
 
 /* --------------------------------- Events --------------------------------- */
@@ -26,16 +29,16 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { query, term, rows, pending, error } = useChatSearch(props)
+const term = computed(() => props.query.trim())
+const rows = computed(() => (term.value ? props.matches : []))
 const { check: onScroll } = useChatListLoading(
   useTemplateRef<HTMLElement>('scroller'),
   () => props.archive,
   term,
 )
 const failure = computed(() =>
-  term.value ? error.value : props.archive.catalogue.error.value?.message,
+  term.value ? undefined : props.archive.catalogue.error.value?.message,
 )
-const hasControls = computed(() => props.chats.length > 0 || Boolean(term.value))
 const isListEmpty = computed(
   () => !rows.value.length && (Boolean(term.value) || !props.chats.length),
 )
@@ -59,7 +62,7 @@ function onMenu(row: ChatListRow): void {
       @new="emit('new-chat')"
     >
       <button
-        v-if="hasControls"
+        v-if="chats.length > 0"
         type="button"
         class="chats-view__options"
         :aria-label="t('chat.chatOptions')"
@@ -68,28 +71,21 @@ function onMenu(row: ChatListRow): void {
         <SlidersHorizontal :size="19" aria-hidden="true" />
       </button>
     </ViewHeader>
-    <TextField
-      v-if="hasControls"
-      v-model="query"
-      is-search
-      :label="t('chat.searchChats')"
-      :placeholder="t('chat.searchChats')"
-    />
     <div
       class="chats-view__list"
       :class="{ 'chats-view__list--empty': isListEmpty }"
-      :aria-busy="pending"
+      :aria-busy="isSearchPending && term !== ''"
       aria-live="polite"
     >
       <EmptyState class="chats-view__note" v-if="failure" :title="failure" />
-      <button v-if="failure && !term" type="button" @click="archive.catalogue.load()">
+      <button v-if="failure" type="button" class="chats-view__retry" @click="archive.catalogue.load()">
         {{ t('chat.retry') }}
       </button>
       <ListRow
         v-for="row in rows"
         :key="row.target.chatId + '/' + (row.target.messageId ?? '')"
         class="chats-view__result"
-        :has-leading-icon="false"
+        :icon="MessagesSquare"
         :title="row.title"
         :excerpt="row.excerpt"
         is-search-result
@@ -97,21 +93,20 @@ function onMenu(row: ChatListRow): void {
       />
       <EmptyState
         class="chats-view__note"
-        v-if="term && !pending && !failure && !rows.length"
+        v-if="term && !isSearchPending && !rows.length"
         :title="t('common.noMatches')"
       />
-      <button
+      <ListRow
         v-for="chat in term ? [] : chats"
         :key="chat.id"
-        type="button"
         class="chats-view__row"
-        @click="onOpen(chat.id)"
+        :title="chat.title"
+        :when="chat.when"
+        :icon="MessagesSquare"
+        @open="onOpen(chat.id)"
         @contextmenu.prevent="onMenu(chat)"
         @keydown.shift.f10.prevent="onMenu(chat)"
-      >
-        <span class="chats-view__name">{{ chat.title }}</span>
-        <span class="chats-view__when">{{ chat.when }}</span>
-      </button>
+      />
       <NoChats
         v-if="!term && archive.catalogue.page.value && !chats.length && !failure"
         class="chats-view__note"
@@ -129,15 +124,16 @@ function onMenu(row: ChatListRow): void {
   block-size: 100%;
   overflow-y: auto;
   touch-action: pan-y;
-  padding: 2.5rem 1.25rem calc(var(--numen-float-above) + 2rem);
+  padding: 2.5rem 0.5rem calc(var(--numen-float-above) + 2rem);
 }
 
 .chats-view__header {
   margin-block-end: 1.25rem;
+  padding-inline: 0.75rem;
 }
 
 .chats-view__options,
-.chats-view__list > button {
+.chats-view__retry {
   border: 0;
   border-radius: var(--numen-radius-sheet-row);
   background: transparent;
@@ -151,10 +147,6 @@ function onMenu(row: ChatListRow): void {
   place-items: center;
   inline-size: 2.25rem;
   block-size: 2.25rem;
-}
-
-.chats-view__list {
-  margin-block-start: 1rem;
 }
 
 /* With no chat to list, the message of the list is centred in the space left on the screen. */
@@ -172,37 +164,13 @@ function onMenu(row: ChatListRow): void {
   padding-inline: 0.75rem;
 }
 
-.chats-view__list,
-.chats-view__row {
+.chats-view__list {
   display: flex;
   flex-direction: column;
 }
 
 .chats-view__row {
-  gap: 0.25rem;
-  padding: 0.875rem 0.75rem;
-  font-size: var(--numen-phone-text);
-  text-align: start;
-}
-
-.chats-view__row:active {
-  background: var(--numen-selection-match);
-}
-
-.chats-view__row:focus-visible {
-  outline: var(--numen-ring-width) solid var(--numen-ring);
-  outline-offset: calc(-1 * var(--numen-ring-width));
-}
-
-.chats-view__name {
-  overflow: hidden;
-  font-weight: var(--numen-weight-semibold);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chats-view__when {
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
+  --list-row-height: var(--numen-phone-list-row);
+  --list-row-icon: var(--numen-phone-list-icon);
 }
 </style>

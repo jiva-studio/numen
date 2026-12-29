@@ -18,7 +18,6 @@ const props = withDefaults(defineProps<ListRowProps>(), {
   kind: 'text',
   isAbsent: false,
   absentLabel: '',
-  hasLeadingIcon: true,
 })
 
 /* --------------------------------- Events --------------------------------- */
@@ -40,7 +39,7 @@ function onClick(): void {
     :class="{ 'list-row--search': isSearchResult }"
     @click="onClick"
   >
-    <span v-if="hasLeadingIcon" class="list-row__kind">
+    <span class="list-row__kind">
       <component :is="shownIcon" :size="18" aria-hidden="true" />
     </span>
     <span class="list-row__text">

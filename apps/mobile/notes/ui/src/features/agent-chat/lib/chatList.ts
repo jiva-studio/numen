@@ -1,23 +1,10 @@
 import type { chathistory } from '@numen/plugin-sdk/contracts'
-import type { Failure, Result } from '@numen/result'
 import { chataddress } from '@numen/plugin-sdk/contracts'
 import { getDateLocale } from '@numen/ui'
-import { getSearchExcerpt, type CollectionHit } from '@/entities/file'
+import type { CollectionHit } from '@/entities/file'
+import { createShortDateFormats, formatShortDate } from '@/shared/lib/shortDate'
 
 export type ChatSort = chathistory.ChatQuery['sort']
-
-export interface ChatHit {
-  readonly chatId: string
-  readonly messageId?: string
-  readonly title: string
-  readonly excerpt: string
-  readonly ranges: readonly { readonly start: number; readonly end: number }[]
-}
-
-export type ChatSearch = (
-  query: string,
-  signal: AbortSignal,
-) => Promise<Result<readonly ChatHit[], Failure>>
 
 export interface ChatListRow {
   readonly id: string
@@ -34,26 +21,21 @@ export function formatChatDate(instant: string): string {
 export function getChatRows(
   summaries: readonly chathistory.ChatSummary[],
   sort: ChatSort,
+  now: number,
 ): readonly ChatListRow[] {
+  const dateFormats = createShortDateFormats(getDateLocale())
   return summaries.map((chat) => ({
     id: chat.chatId,
     title: chat.title,
-    when: formatChatDate(chat[sort]),
+    when: formatShortDate(Date.parse(chat[sort]), now, dateFormats),
   }))
 }
 
-export function getHitRows(hits: readonly ChatHit[]) {
-  return hits.map(({ chatId, messageId, title, excerpt, ranges }) => {
-    return {
-      target: { kind: 'chat' as const, chatId, ...(messageId ? { messageId } : {}) },
-      title,
-      excerpt: getSearchExcerpt(excerpt, ranges),
-    }
-  })
-}
-
+/** The chats a search found: first those whose title matches, then the messages that do. */
 export function getChatMatches(hits: readonly CollectionHit[]) {
-  return hits.flatMap((hit) => {
+  const isTitle = (hit: CollectionHit): boolean => hit.sourceId === hit.groupId
+  const ordered = [...hits.filter(isTitle), ...hits.filter((hit) => !isTitle(hit))]
+  return ordered.flatMap((hit) => {
     if (hit.collection !== 'chats') return []
     const address = hit.sourceId !== hit.groupId ? hit.groupId + '/' + hit.sourceId : hit.groupId
     const target = chataddress.parse('numen://chat/' + address)

@@ -21,6 +21,6 @@ export function useNotesView(
     groups: search.textSearch.value.groups,
     isSearchPending: search.textSearch.value.isPending,
     downloading: items.downloading.value,
-    newTitle: newNote.title.value,
+    newTitle: newNote.shown.value.isNaming ? newNote.title.value : '',
   }))
 }

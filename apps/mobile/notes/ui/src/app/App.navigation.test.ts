@@ -235,20 +235,6 @@ describe.each(WAYS)('going back with $way', ({ goBack }) => {
           ...agent,
           createChatHistory: () =>
             createChatHistoryApi(caller, 'test.chat-history', () => 'garden'),
-          searchHistory: async (query: string) =>
-            asValue(
-              query === 'answer'
-                ? [
-                    {
-                      chatId,
-                      messageId: second,
-                      title: 'Draft',
-                      excerpt: 'Second answer',
-                      ranges: [{ start: 7, end: 13 }],
-                    },
-                  ]
-                : [],
-            ),
         },
       },
     })
@@ -267,15 +253,6 @@ describe.each(WAYS)('going back with $way', ({ goBack }) => {
     })
     await goBack()
     expect(getScreen(app)).toBe('home')
-    await app.get('.chats-view input').setValue('answer')
-    await vi.waitFor(() => expect(app.get('.chats-view .list-row strong').text()).toBe('answer'))
-    await click(app, '.chats-view .list-row')
-    expect(app.get('[aria-current="true"][data-message-id]').attributes('data-message-id')).toBe(
-      second,
-    )
-    expect(app.find('.chat-page__search').exists()).toBe(false)
-    await goBack()
-    expect(app.get('.chats-view input').element).toHaveProperty('value', 'answer')
   })
 
   it('leads from the settings a message opened over a note to the note', async () => {

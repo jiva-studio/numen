@@ -5,9 +5,12 @@ import { asValue } from '@numen/result'
 import type { FileApi, SearchScope, SourceHits, TextSearchMode } from '@/entities/file'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
+import { createAnswerCache, hasHits } from '../lib/searchAnswers'
 
 /** How long the typing pauses before the text is searched, in milliseconds. */
 const PAUSE = 250
+
+const NO_HITS: SourceHits = { files: new Map(), collections: [] }
 
 interface TextSearchDeps {
   readonly search: Pick<FileApi, 'findText' | 'findSources'>
@@ -57,22 +60,46 @@ async function readHits(
   return result.ok ? asValue({ files: result.value, collections: [] }) : result
 }
 
+async function readBothModes(
+  search: TextSearchDeps['search'],
+  query: { words: string; scope: SearchScope },
+  signal: AbortSignal,
+  tell: { readonly hits: (hits: SourceHits) => void; readonly failure: (reason: string) => void },
+): Promise<{ hits: SourceHits; hasFailed: boolean }> {
+  let hits = NO_HITS
+  let hasFailed = false
+  const read = async (mode: TextSearchMode): Promise<void> => {
+    const answer = await readHits(search, query, signal, mode)
+    if (signal.aborted) return
+    if (!answer.ok) {
+      hasFailed = true
+      tell.failure(answer.error)
+      return
+    }
+    hits = appendMatches(hits, answer.value, mode)
+    tell.hits(hits)
+  }
+  await Promise.all([read('words'), read('meaning')])
+  return { hits, hasFailed }
+}
+
 /**
  * The matching file excerpts, asked of the core once the typing pauses, and again after the same pause when `askAgain`
  * says the vault changed. A query asked again keeps its shown hits until both of its answers are in, and then shows
- * only those; one that fails keeps them.
+ * only those; one that fails keeps them. The answers are kept until the field is empty: a scope shown before is shown
+ * again without asking, and another scope of the same query shows what is known of it and is asked at once.
  */
 export function useTextSearch({ search, query, scope, timer, onFailure }: TextSearchDeps) {
   const reportFailed = createFailureReporter(onFailure)
-  const empty: SourceHits = { files: new Map(), collections: [] }
   const source = computed(() => scope?.value ?? 'all')
   const wordsTyped = computed(() => query.value.trim())
   const found = shallowRef<SearchResponse>({
     query: '',
     scope: source.value,
-    hits: empty,
+    hits: NO_HITS,
     isPending: false,
   })
+  const cache = createAnswerCache()
   let waiting: number | null = null
   let asking: AbortController | null = null
 
@@ -86,30 +113,25 @@ export function useTextSearch({ search, query, scope, timer, onFailure }: TextSe
   const ask = async (words: string, isAgain: boolean): Promise<void> => {
     const controller = new AbortController()
     asking = controller
-    let hits = empty
-    let hasFailed = false
-    const publish = async (mode: TextSearchMode): Promise<void> => {
-      const answer = await readHits(search, { words, scope: source.value }, controller.signal, mode)
-      if (controller.signal.aborted) return
-      if (!answer.ok) {
-        hasFailed = true
-        reportFailed(t('home.searchFailed'), answer.error)
-        return
-      }
-      hits = appendMatches(hits, answer.value, mode)
-      if (!isAgain) found.value = { ...found.value, hits }
+    const scopeAsked = source.value
+    const publish = (hits: SourceHits): void => {
+      if (isAgain) return
+      found.value = { ...found.value, hits }
+      cache.set(words, scopeAsked, { hits, isDone: false })
     }
     try {
-      await Promise.all([publish('words'), publish('meaning')])
+      const query = { words, scope: scopeAsked }
+      const { hits, hasFailed } = await readBothModes(search, query, controller.signal, {
+        hits: publish,
+        failure: (reason) => reportFailed(t('home.searchFailed'), reason),
+      })
+      if (controller.signal.aborted) return
+      if (isAgain && !hasFailed) found.value = { ...found.value, hits }
+      cache.set(words, scopeAsked, { hits: found.value.hits, isDone: !hasFailed })
     } finally {
       if (!controller.signal.aborted) {
         asking = null
-        const isReplaced = isAgain && !hasFailed
-        found.value = {
-          ...found.value,
-          hits: isReplaced ? hits : found.value.hits,
-          isPending: false,
-        }
+        found.value = { ...found.value, isPending: false }
       }
     }
   }
@@ -121,20 +143,36 @@ export function useTextSearch({ search, query, scope, timer, onFailure }: TextSe
     }, PAUSE)
   }
 
-  watch([wordsTyped, source], ([words, selected]) => {
+  const showScope = (words: string, selected: SearchScope): void => {
+    const own = cache.get(words, selected)
+    const start = own ?? cache.getAll(words)
+    const hits = start?.hits ?? NO_HITS
+    const isDone = own?.isDone === true
+    const isPending = !isDone && !(start?.isDone === true && hasHits(hits, selected))
+    found.value = { query: words, scope: selected, hits, isPending }
+    if (!isDone) runInBackground(ask(words, hasHits(hits, selected)), reportFailure)
+  }
+
+  watch([wordsTyped, source], ([words, selected], [previous]) => {
     stop()
-    found.value = { query: words, scope: selected, hits: empty, isPending: words !== '' }
+    if (words === '') cache.clear()
+    if (words !== '' && (words === previous || cache.get(words, selected)?.isDone)) {
+      showScope(words, selected)
+      return
+    }
+    found.value = { query: words, scope: selected, hits: NO_HITS, isPending: words !== '' }
     if (words) askAfterPause(words, false)
   })
   const askAgain = (): void => {
     const words = wordsTyped.value
     if (!words) return
+    cache.expire()
     stop()
     askAfterPause(words, found.value.query === words && !found.value.isPending)
   }
   onScopeDispose(stop)
 
-  const { excerpts, collections, isPending } = useVisibleHits(found, wordsTyped, source, empty)
+  const { excerpts, collections, isPending } = useVisibleHits(found, wordsTyped, source)
   return { excerpts, collections, isPending, askAgain }
 }
 
@@ -142,12 +180,11 @@ function useVisibleHits(
   found: Readonly<Ref<SearchResponse>>,
   wordsTyped: Readonly<Ref<string>>,
   source: Readonly<Ref<SearchScope>>,
-  empty: SourceHits,
 ) {
   const hits = computed(() =>
     found.value.query === wordsTyped.value && found.value.scope === source.value
       ? found.value.hits
-      : empty,
+      : NO_HITS,
   )
   const isPending = computed(
     () =>

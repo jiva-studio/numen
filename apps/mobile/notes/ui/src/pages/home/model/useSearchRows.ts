@@ -20,6 +20,8 @@ interface SearchRow {
   readonly excerpt?: SearchExcerpt | undefined
 }
 
+const SCOPES: readonly SearchScope[] = ['all', 'notes', 'files', 'chats']
+
 export function useSearchRows(props: SearchRows, titleLimit?: number) {
   const scope = computed(() => props.groups?.scope ?? 'all')
   const files = computed(() => {
@@ -43,15 +45,24 @@ export function useSearchRows(props: SearchRows, titleLimit?: number) {
   const scopes = computed<SearchScope[]>((previous) => {
     if (!props.groups || !props.query.trim()) return []
     if (props.groups.scope !== 'all' && previous?.includes(props.groups.scope)) return previous
-    const available: SearchScope[] = ['all']
-    const matches = findItems(props.files, props.query, props.textHits)
-    if (matches.some((file) => file.isNote)) available.push('notes')
-    if (matches.some((file) => !file.isNote)) available.push('files')
-    if (props.groups.chats.length) available.push('chats')
-    return available
+    return findScopes(props, props.groups.chats.length > 0, previous ?? [])
   })
   const found = computed(() => result.value.rows)
   return { found, scope, scopes }
+}
+
+function findScopes(
+  props: SearchRows,
+  hasChats: boolean,
+  previous: readonly SearchScope[],
+): SearchScope[] {
+  const matches = findItems(props.files, props.query, props.textHits)
+  // A scope found before stays offered until the search under way has ended without it.
+  const available = new Set<SearchScope>(['all', ...(props.isSearchPending ? previous : [])])
+  if (matches.some((file) => file.isNote)) available.add('notes')
+  if (matches.some((file) => !file.isNote)) available.add('files')
+  if (hasChats) available.add('chats')
+  return SCOPES.filter((scope) => available.has(scope))
 }
 
 function updateRows(

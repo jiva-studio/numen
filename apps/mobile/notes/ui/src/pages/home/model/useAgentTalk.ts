@@ -1,5 +1,5 @@
 import { computed, onMounted, shallowReactive, watch, type Ref } from 'vue'
-import { browserClock, reportFailure, runInBackground } from '@numen/ui'
+import { browserClock, getNow, reportFailure, runInBackground } from '@numen/ui'
 import { asValue } from '@numen/result'
 import type { Timer } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
@@ -32,6 +32,7 @@ interface AgentTalkOptions {
   readonly timer: Timer
   readonly onError: (reason: string) => void
   readonly openFile: (path: string) => void
+  readonly onChatsChanged: () => void
   readonly vaultId: string
   readonly identity: IdentityApi
   readonly stack: NavigationStack<HomePage>
@@ -54,7 +55,6 @@ export function useAgentTalk(options: AgentTalkOptions) {
   const history = options.agent.createChatHistory()
   const talk = useChats({
     history,
-    searchHistory: options.agent.searchHistory,
     ask: options.agent.ask,
     undo: options.agent.undo,
     readRunReplies: options.agent.readRunReplies,
@@ -72,6 +72,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
   })
   const { archive } = talk
   useChatUpdates(options, archive, history)
+  watch(() => archive.catalogue.page.value?.revision, options.onChatsChanged)
   const navigation = createChatNavigation(options, talk)
   /** The sheets over the list of chats: whether its options are open, and the chat whose menu is. */
   const sheets = shallowReactive<{ isOptionsOpen: boolean; row?: ChatListRow | undefined }>({
@@ -82,6 +83,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
     rows: getChatRows(
       archive.catalogue.page.value?.chats ?? [],
       archive.catalogue.order.value.sort,
+      getNow(),
     ),
     archive,
   }))

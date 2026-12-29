@@ -4,7 +4,7 @@ import type { Timer } from '@numen/mobile-ui'
 import type { FileApi, SearchScope } from '@/entities/file'
 import { useSearch } from './useSearch'
 
-const NO_ITEMS = { files: ref([]), open: () => undefined, focus: () => undefined }
+const NO_ITEMS = { view: ref('notes'), files: ref([]), open: () => undefined, focus: () => undefined }
 const NO_TIMER: Timer = { start: () => 0, stop: () => undefined }
 const NO_TEXTS: Pick<FileApi, 'findText'> = {
   findText: () => Promise.resolve({ ok: true, value: new Map() }),
@@ -52,6 +52,23 @@ describe('useSearch', () => {
       'all',
     ])
     effects.stop()
+  })
+
+  it('searches only the chats over their list, and everything over another view', async () => {
+    const view = ref('chats')
+    const api: Pick<FileApi, 'findText' | 'findSources'> = {
+      ...NO_TEXTS,
+      findSources: () =>
+        Promise.resolve({ ok: true, value: { files: new Map(), collections: [] } }),
+    }
+    const search = useSearch(api, { ...NO_ITEMS, view }, NO_TIMER, () => undefined)
+    search.query.value = 'offline'
+    await nextTick()
+    expect(search.scope.value).toBe('chats')
+
+    view.value = 'plex'
+    await nextTick()
+    expect(search.scope.value).toBe('all')
   })
 
   it('clears the query when the search closes', async () => {

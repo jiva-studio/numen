@@ -6,7 +6,7 @@
  * once the backup is done (until then the words open from the problem of the screen that asks for the backup, or from
  * a row here while the screen does not show that problem, and the identity may be replaced by a restore from the 12
  * words, once a sheet asked); the devices of the identity, each with the first and the last group of its fingerprint
- * and this one marked, each opening a sheet with its whole fingerprint, in lines of four groups, and, for another
+ * each opening a sheet with its whole fingerprint, in lines of four groups, the day it was linked and, for another
  * device, its removal; with the link of a new one; the deletion of the cloud data of the identity on the account
  * server, offered while the account server is chosen on this phone and the cloud data is not deleted, and the note
  * that it is deleted once it is; and the deletion of the identity from this phone. Removing a device and deleting the
@@ -21,6 +21,7 @@ import { t } from '@/shared/lib/t'
 import { breakFingerprint } from '../../lib/fingerprint'
 import type { CloudDataState } from '../../model/useCloudData'
 import type { DeviceRow, Devices } from '../../model/useDevices'
+import DeviceFacts from './DeviceFacts.vue'
 import DevicesGroup from './DevicesGroup.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -148,14 +149,12 @@ function onDeleteCloudData(): void {
       v-if="opened?.isThis"
       open
       :title="opened.name"
-      :detail="opened.detail"
+      :detail="t('settings.devices.this')"
       :items="[]"
       :cancel-label="t('common.done')"
       @update:open="opened = null"
     >
-      <span class="account-page__fingerprint" data-testid="device-fingerprint">
-        {{ breakFingerprint(opened.fingerprint) }}
-      </span>
+      <DeviceFacts :device="opened" />
     </ActionSheet>
     <ActionSheet
       v-else-if="opened"
@@ -169,9 +168,7 @@ function onDeleteCloudData(): void {
       @update:open="opened = null"
       @done="onRemove(opened)"
     >
-      <span class="account-page__fingerprint" data-testid="device-fingerprint">
-        {{ breakFingerprint(opened.fingerprint) }}
-      </span>
+      <DeviceFacts :device="opened" />
     </ActionSheet>
     <ActionSheet
       v-model:open="isDeleting"
@@ -196,14 +193,3 @@ function onDeleteCloudData(): void {
     />
   </template>
 </template>
-
-<style scoped>
-.account-page__fingerprint {
-  color: var(--numen-hushed);
-  font-family: var(--numen-font-mono);
-  font-size: 1.0625rem;
-  letter-spacing: var(--numen-tracking-code);
-  text-align: center;
-  white-space: pre;
-}
-</style>

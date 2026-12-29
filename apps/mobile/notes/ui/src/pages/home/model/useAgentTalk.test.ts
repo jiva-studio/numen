@@ -48,6 +48,7 @@ async function openTalk(options: TalkOptions = {}) {
             timer: { start: () => 0, stop: () => undefined },
             onError: (reason) => errors.push(reason),
             openFile: () => undefined,
+            onChatsChanged: () => undefined,
             vaultId: 'garden',
             identity: { ...createStoryPhone().identity, getIdentity },
             stack,

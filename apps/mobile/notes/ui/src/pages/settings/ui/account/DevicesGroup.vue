@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * The devices of the identity, each with the first and the last group of its fingerprint, and the link of a new one.
+ * The devices of the identity, each on one line with the first and the last group of its fingerprint, or with its
+ * problem in place of it, and the link of a new one.
  * A device whose removal is under way turns a spinner instead, and one that cannot be opened is static.
  */
 import { SettingsGroup, ValueRow } from '@numen/mobile-ui'
@@ -18,9 +19,8 @@ const emit = defineEmits<{ open: [device: DeviceRow]; link: [] }>()
       v-for="device in devices"
       :key="device.fingerprint"
       :title="device.name"
-      :detail="device.detail"
-      :value="shortenFingerprint(device.fingerprint)"
-      is-mono
+      :value="device.problem || shortenFingerprint(device.fingerprint)"
+      :is-mono="device.problem === ''"
       :is-busy="device.isRemoving"
       :busy-label="t('settings.devices.removing')"
       :is-static="!device.isThis && !device.isRemovable"

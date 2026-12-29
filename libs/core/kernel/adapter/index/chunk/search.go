@@ -13,6 +13,7 @@ import (
 	sqlite3 "modernc.org/sqlite/lib"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/wordmatch"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -62,7 +63,7 @@ type resultStatements struct {
 
 func getExpression(query source.LexicalQuery) string {
 	if query.IsRaw {
-		return strings.TrimSpace(query.Text)
+		return wordmatch.QuoteWords(strings.TrimSpace(query.Text))
 	}
 	return BuildExpression(query.Text, query.IsGrowing)
 }
