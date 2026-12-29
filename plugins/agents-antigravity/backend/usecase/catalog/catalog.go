@@ -12,7 +12,9 @@ import (
 )
 
 const (
-	modelListLimit = 15 * time.Second
+	// modelListLimit is under the 8 s the core waits for a list, so a slow program lists no model and stays usable.
+	modelListLimit = 7 * time.Second
+	listLifetime   = 10 * time.Minute
 	failureBackoff = 30 * time.Second
 )
 
@@ -27,15 +29,17 @@ type Catalog struct {
 	models *cache.Cache[[]model.Model]
 }
 
-// New returns a catalog. With a background, a list that is not cached is loaded in the background.
-func New(lister Lister, background func(run func())) *Catalog {
+// New returns a catalog that keeps the lists on disk, so a plugin that starts again within listLifetime
+// reads them from there.
+func New(lister Lister) *Catalog {
 	return &Catalog{
 		lister: lister,
 		models: cache.New[[]model.Model](
 			"models",
 			cache.WithTimeout(modelListLimit),
 			cache.WithFailureBackoff(failureBackoff),
-			cache.WithBackground(background),
+			cache.WithTTL(listLifetime),
+			cache.WithDisk(true),
 		),
 	}
 }

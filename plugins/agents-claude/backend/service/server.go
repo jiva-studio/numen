@@ -26,15 +26,14 @@ type agent struct {
 // parts are what differs between the plugin process, a host that links the plugin in, and a test.
 // Tools is nil where the plugin has no host to list the tools on.
 type parts struct {
-	environment     ports.Environment
-	tools           task.Tools
-	runInBackground func(run func())
+	environment ports.Environment
+	tools       task.Tools
 }
 
 func newAgent(p parts) (*agent, error) {
 	values := new(hostsettings.Store)
 	lister := process.Lister{}
-	models, err := catalog.New(lister, lister.ReportError, p.runInBackground)
+	models, err := catalog.New(lister, lister.ReportError)
 	if err != nil {
 		return nil, err
 	}

@@ -11,8 +11,12 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/agents"
 )
 
-// listLimit is how long a program has to open the session its models are read from.
-const listLimit = 15 * time.Second
+// listLimit is how long a program has to open the session its models are read from. It is under the 8 s the
+// core waits for a list, so a slow program lists no model and stays usable.
+const listLimit = 7 * time.Second
+
+// listLifetime is how long a listing stays current.
+const listLifetime = 10 * time.Minute
 
 // failureBackoff is how long a program that failed to list is left alone.
 const failureBackoff = 30 * time.Second
@@ -28,8 +32,9 @@ type Lister struct {
 	listings *cache.Cache[acp.SessionModels]
 }
 
-// New returns a Lister that reads the listings of programs with models. With a background, a program whose listing is not kept yet is listed with none and read in the background.
-func New(models Models, source cache.Clock, background func(run func())) (*Lister, error) {
+// New returns a Lister that reads the listings of programs with models. It keeps them on disk,
+// so a plugin that starts again within listLifetime reads them from there.
+func New(models Models, source cache.Clock) (*Lister, error) {
 	if models == nil || source == nil {
 		return nil, errors.New("listing: a reader of models and a clock are required")
 	}
@@ -37,7 +42,8 @@ func New(models Models, source cache.Clock, background func(run func())) (*Liste
 		"models",
 		cache.WithTimeout(listLimit),
 		cache.WithFailureBackoff(failureBackoff),
-		cache.WithBackground(background),
+		cache.WithTTL(listLifetime),
+		cache.WithDisk(true),
 		cache.WithClock(source),
 	)
 	return &Lister{models: models, listings: listings}, nil

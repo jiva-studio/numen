@@ -42,7 +42,13 @@ func (e *ProviderError) Unwrap() error { return ErrProviderUnavailable }
 // it got, or the reason it got nothing.
 const ReadTimeout = 2 * time.Second
 
-const modelOptionsOperation = "llm.models"
+const (
+	modelOptionsOperation     = "llm.models"
+	reasoningOptionsOperation = "llm.reasoning"
+)
+
+// modelReadTimeout is how long a read of the models may take, and of the reasoning levels, which a provider
+// can read from its list of models.
 const modelReadTimeout = 8 * time.Second
 
 // GrantedReadTimeout is how long a read of the options may take from a provider that holds a grant: it
@@ -261,7 +267,7 @@ func (o *Options) newRequest(
 	timeout := ReadTimeout
 	if isGranted {
 		timeout = GrantedReadTimeout
-	} else if field.OptionsFrom == modelOptionsOperation {
+	} else if field.OptionsFrom == modelOptionsOperation || field.OptionsFrom == reasoningOptionsOperation {
 		timeout = modelReadTimeout
 	}
 	return request{key: key, timeout: timeout}, nil

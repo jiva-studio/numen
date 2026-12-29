@@ -81,6 +81,26 @@ func TestARefreshAsksThePluginPastItsOwnList(t *testing.T) {
 	})
 }
 
+func TestTheReasoningLevelsMayTakeAsLongAsTheModelsTheyAreReadFrom(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newOptionsSetup(t)
+		s.world.Provider.Block(address)
+		result := make(chan error, 1)
+		go func() {
+			_, err := s.listReasoningLevels(t.Context(), "model-1")
+			result <- err
+		}()
+
+		time.Sleep(7 * time.Second)
+		synctest.Wait()
+		s.world.Provider.ReleaseCalls(address)
+
+		if err := <-result; err != nil {
+			t.Errorf("the levels failed after 7 s: %v", err)
+		}
+	})
+}
+
 func TestAProviderWithAGrantHasTheLongerReadTimeout(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := newOptionsSetup(t)

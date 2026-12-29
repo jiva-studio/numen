@@ -11,6 +11,7 @@ import (
 	"time"
 
 	sdkclock "github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/plugintest"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/agents"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/acpclient"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/ports"
@@ -109,16 +110,16 @@ func TestNewRequiresLauncherAndClock(t *testing.T) {
 	launcher := &stubLauncher{}
 	clock := newFakeClock()
 
-	if _, err := New(nil, clock, nil); err == nil {
+	if _, err := New(nil, clock); err == nil {
 		t.Fatal("New(nil launcher) = nil, want error")
 	}
-	if _, err := New(modelsOf(launcher), nil, nil); err == nil {
+	if _, err := New(modelsOf(launcher), nil); err == nil {
 		t.Fatal("New(nil clock) = nil, want error")
 	}
-	if _, err := New(nil, nil, nil); err == nil {
+	if _, err := New(nil, nil); err == nil {
 		t.Fatal("New(nil, nil) = nil, want error")
 	}
-	lister, err := New(modelsOf(launcher), clock, nil)
+	lister, err := New(modelsOf(launcher), clock)
 	if err != nil {
 		t.Fatalf("New(valid) = %v, want nil", err)
 	}
@@ -154,7 +155,7 @@ func TestGetListingReadsAndCachesModels(t *testing.T) {
 		},
 	}
 	clock := newFakeClock()
-	lister, err := New(modelsOf(launcher), clock, nil)
+	lister, err := New(modelsOf(launcher), clock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +182,7 @@ func TestGetListingReturnsEmptyOnOpenFailureAndBacksOff(t *testing.T) {
 		},
 	}
 	clock := newFakeClock()
-	lister, err := New(modelsOf(launcher), clock, nil)
+	lister, err := New(modelsOf(launcher), clock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +212,7 @@ func TestGetListingJoinsCloseError(t *testing.T) {
 		},
 	}
 	clock := newFakeClock()
-	lister, err := New(modelsOf(launcher), clock, nil)
+	lister, err := New(modelsOf(launcher), clock)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,32 +224,29 @@ func TestGetListingJoinsCloseError(t *testing.T) {
 	}
 }
 
-func TestGetListingWithABackgroundReturnsEmptyThenPopulates(t *testing.T) {
+func TestTheListingIsReadFromDiskAfterARestartUntilItsLifetimeEnds(t *testing.T) {
+	plugintest.GrantStorage(t)
 	launcher := &stubLauncher{
 		fn: func(context.Context, string, []string) (ports.Process, error) {
 			return newStubProcess(`{"sessionId":"s1","models":{"currentModelId":"m1","availableModels":[{"modelId":"m1","name":"M1"}]}}`, nil), nil
 		},
 	}
 	clock := newFakeClock()
-	loads := make(chan func(), 1)
-	lister, err := New(modelsOf(launcher), clock, func(run func()) { loads <- run })
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	agent := agents.Agent{Type: "acp", Command: []string{"async-agent"}}
-	first := lister.GetListing(t.Context(), agent)
-	if len(first.Models) != 0 {
-		t.Fatalf("first GetListing = %+v, want empty", first)
-	}
-
-	(<-loads)()
-
-	second := lister.GetListing(t.Context(), agent)
-	if len(second.Models) != 1 || second.Current != "m1" {
-		t.Fatalf("second GetListing = %+v, want m1", second)
-	}
-	if calls := launcher.calls.Load(); calls != 1 {
-		t.Fatalf("launcher calls = %d, want 1", calls)
+	agent := agents.Agent{Type: "acp", Command: []string{"kept-agent"}}
+	for _, one := range []struct {
+		passed time.Duration
+		calls  int32
+	}{{0, 1}, {listLifetime - time.Second, 1}, {time.Second, 2}} {
+		clock.advance(one.passed)
+		restarted, err := New(modelsOf(launcher), clock)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := restarted.GetListing(t.Context(), agent); len(got.Models) != 1 || got.Current != "m1" {
+			t.Fatalf("GetListing = %+v, want m1", got)
+		}
+		if calls := launcher.calls.Load(); calls != one.calls {
+			t.Errorf("launcher calls = %d after %v more, want %d", calls, one.passed, one.calls)
+		}
 	}
 }

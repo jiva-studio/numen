@@ -71,8 +71,8 @@ func TestAnswerToAnotherRequestOrWithoutModelsIsAnError(t *testing.T) {
 }
 
 func TestModelConstantsLevelsAndParseEdgeCases(t *testing.T) {
-	if Timeout != 30*time.Second {
-		t.Errorf("Timeout = %v, want 30s", Timeout)
+	if Timeout != 7*time.Second {
+		t.Errorf("Timeout = %v, want 7s", Timeout)
 	}
 	if Lifetime != 10*time.Minute {
 		t.Errorf("Lifetime = %v, want 10m", Lifetime)

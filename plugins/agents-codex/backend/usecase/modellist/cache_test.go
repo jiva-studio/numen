@@ -2,7 +2,6 @@ package modellist
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,8 +19,8 @@ func newTestCache(now Clock) *Cache {
 }
 
 func TestTheLimitsOfAListing(t *testing.T) {
-	if listLimit != 15*time.Second {
-		t.Errorf("listLimit = %v, want 15s", listLimit)
+	if listLimit != 7*time.Second {
+		t.Errorf("listLimit = %v, want 7s", listLimit)
 	}
 	if failureBackoff != 30*time.Second {
 		t.Errorf("failureBackoff = %v, want 30s", failureBackoff)
@@ -207,14 +206,14 @@ type gatedSource struct {
 	release chan struct{}
 	entered chan struct{}
 	models  []agentmodel.Model
-	err     error
+	stored  []agentmodel.Model
 }
 
 func (g *gatedSource) List(context.Context, []string) ([]agentmodel.Model, error) {
 	g.mu.Lock()
 	g.calls++
 	release, entered := g.release, g.entered
-	models, err := g.models, g.err
+	models := g.models
 	g.mu.Unlock()
 	if entered != nil {
 		entered <- struct{}{}
@@ -222,10 +221,10 @@ func (g *gatedSource) List(context.Context, []string) ([]agentmodel.Model, error
 	if release != nil {
 		<-release
 	}
-	return models, err
+	return models, nil
 }
 
-func (g *gatedSource) ReadStored() []agentmodel.Model { return nil }
+func (g *gatedSource) ReadStored() []agentmodel.Model { return g.stored }
 
 func (g *gatedSource) getCalls() int {
 	g.mu.Lock()
@@ -251,10 +250,16 @@ func TestCacheEmptyKeyBackoffAndInFlightDeduplication(t *testing.T) {
 
 	// Async in-flight deduplication and cleanup after completion.
 	release := make(chan struct{})
-	asyncSrc := &gatedSource{release: release, entered: make(chan struct{}, 2), err: errors.New("boom")}
+	asyncSrc := &gatedSource{
+		release: release, entered: make(chan struct{}, 2),
+		models: []agentmodel.Model{{Name: "listed"}}, stored: []agentmodel.Model{{Name: "stored"}},
+	}
 	asyncCache := NewCache(asyncSrc, now, true)
-	asyncCache.Get(t.Context(), []string{"async-cmd"})
-	asyncCache.Get(t.Context(), []string{"async-cmd"})
+	for range 2 {
+		if got := asyncCache.Get(t.Context(), []string{"async-cmd"}); len(got) != 1 || got[0].Name != "stored" {
+			t.Fatalf("Get while Codex lists = %v, want [stored]", got)
+		}
+	}
 
 	select {
 	case <-asyncSrc.entered:
@@ -266,23 +271,17 @@ func TestCacheEmptyKeyBackoffAndInFlightDeduplication(t *testing.T) {
 	}
 
 	close(release)
-	waitFor(t, 5*time.Second, func() bool {
-		asyncCache.mu.Lock()
-		defer asyncCache.mu.Unlock()
-		return !asyncCache.inFlight["async-cmd"] && asyncCache.failedKey == "async-cmd"
-	})
-
-	// A failed command line is listed again after failureBackoff.
-	now.Advance(failureBackoff)
-	asyncSrc.mu.Lock()
-	asyncSrc.release = nil
-	asyncSrc.err = nil
-	asyncSrc.models = []agentmodel.Model{{Name: "recovered"}}
-	asyncSrc.mu.Unlock()
-
-	asyncCache.Get(t.Context(), []string{"async-cmd"})
 	waitFor(t, 5*time.Second, asyncCache.hasCached)
-	if got := asyncCache.Get(t.Context(), []string{"async-cmd"}); len(got) != 1 || got[0].Name != "recovered" || asyncSrc.getCalls() != 2 {
-		t.Fatalf("after backoff Get = %v, calls = %d, want [recovered] and 2 calls", got, asyncSrc.getCalls())
+	if got := asyncCache.Get(t.Context(), []string{"async-cmd"}); len(got) != 1 || got[0].Name != "listed" {
+		t.Fatalf("Get after the background listing = %v, want [listed]", got)
+	}
+}
+
+func TestAnAsynchronousCacheWithNoStoredListWaitsForTheProgram(t *testing.T) {
+	src := &gatedSource{models: []agentmodel.Model{{Name: "listed"}}}
+	cache := NewCache(src, newFakeClock(time.Unix(1000, 0)), true)
+
+	if got := cache.Get(t.Context(), []string{"codex"}); len(got) != 1 || got[0].Name != "listed" {
+		t.Errorf("the first Get = %v, want [listed]", got)
 	}
 }

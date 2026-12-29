@@ -12,8 +12,9 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/agentmodel"
 )
 
-// listLimit is how long Codex has to list its models.
-const listLimit = 15 * time.Second
+// listLimit is how long Codex has to list its models. It is under the 8 s the core waits for a list, so a
+// slow program lists no model and stays usable.
+const listLimit = 7 * time.Second
 
 // failureBackoff is how long a command line that failed to list is left alone.
 const failureBackoff = 30 * time.Second
@@ -46,7 +47,7 @@ func GetModels(ctx context.Context, source Source, command []string) ([]agentmod
 
 // Cache caches what the source listed, for as long as the command line stays the same. A failure
 // caches nothing, and the command line that failed is not retried for a while. An asynchronous cache
-// answers with the stored list at once and lists in the background.
+// answers with the stored list at once and lists in the background; with no stored list it waits for Codex.
 type Cache struct {
 	mu        sync.Mutex
 	key       string
@@ -86,9 +87,11 @@ func (c *Cache) Get(ctx context.Context, command []string) []agentmodel.Model {
 		return nil
 	}
 	if c.isAsync {
-		c.startBackgroundFetch(ctx, key, command)
-		c.mu.Unlock()
-		return c.source.ReadStored()
+		if stored := c.source.ReadStored(); len(stored) > 0 {
+			c.startBackgroundFetch(ctx, key, command)
+			c.mu.Unlock()
+			return stored
+		}
 	}
 	c.mu.Unlock()
 	return c.fetchAndStore(ctx, key, command)
