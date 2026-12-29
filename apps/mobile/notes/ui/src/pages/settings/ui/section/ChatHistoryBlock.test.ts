@@ -40,7 +40,7 @@ const getSheet = (): string => document.querySelector('[role="dialog"]')?.textCo
 
 const getPeriodRow = (block: VueWrapper): string => block.get('.value-row').text()
 
-describe('the period the phone keeps chats for', () => {
+describe('the period the chats of the open vault are kept for', () => {
   it('offers four periods and no field, forever by default', async () => {
     const { block } = await openBlock()
     expect(getPeriodRow(block)).toContain('Forever')
@@ -55,7 +55,7 @@ describe('the period the phone keeps chats for', () => {
     const { block, plugin } = await openBlock()
 
     await choose('1 year')
-    expect(getSheet()).toContain('3 chats will be deleted across all vaults on this device.')
+    expect(getSheet()).toContain('3 chats will be deleted from this vault.')
     expect(getPeriodRow(block)).toContain('Forever')
 
     await tap('Apply')
@@ -99,7 +99,7 @@ describe('the period the phone keeps chats for', () => {
       [
         {
           title: 'Setting not saved',
-          reason: 'Make sure all vaults are available',
+          reason: 'Chat or message not found',
         },
       ],
     ])

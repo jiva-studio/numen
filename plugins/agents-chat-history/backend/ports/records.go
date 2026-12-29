@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
 )
 
 // Clock supplies timestamps for changes to the archive.
@@ -21,9 +22,11 @@ type VaultList interface {
 }
 
 // Records holds the chats of a single vault.
-type Records interface {
+type Records struct {
 	RecordReader
 	RecordWriter
+	Policies
+	StoreCleanup
 }
 
 // RecordReader reads the chats of a vault.
@@ -43,6 +46,12 @@ type RecordWriter interface {
 	SaveName(ctx context.Context, catalog conversation.Catalog, chatID string, name conversation.Name) error
 	// DeleteChat removes the files of a chat that the catalog lists as deleted.
 	DeleteChat(context.Context, conversation.Catalog, string) error
+}
+
+// Policies keeps how long the chats of a vault are kept.
+type Policies interface {
+	ReadPolicy(context.Context) (retention.Policy, error)
+	SavePolicy(context.Context, retention.Policy) error
 }
 
 // StoreCleanup fences writes until the owner completes vault-wide deletion.

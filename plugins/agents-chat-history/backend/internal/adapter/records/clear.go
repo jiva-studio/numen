@@ -37,7 +37,8 @@ func (s Store) PrepareClear(ctx context.Context) error {
 	return s.writeCatalog(ctx, pending)
 }
 
-// FinishClear removes the files after the host has invalidated the index and provider state.
+// FinishClear removes the files of the chats after the host has invalidated the index and provider state. The setting
+// of how long chats are kept stays.
 func (s Store) FinishClear(ctx context.Context) error {
 	pending, err := s.readStoredCatalog(ctx)
 	if err != nil {
@@ -51,7 +52,7 @@ func (s Store) FinishClear(ctx context.Context) error {
 		return err
 	}
 	for _, file := range files {
-		if file.Name == catalogFile {
+		if file.Name == catalogFile || file.Name == retentionFile {
 			continue
 		}
 		if err := s.deleteFile(ctx, file.Name); err != nil {

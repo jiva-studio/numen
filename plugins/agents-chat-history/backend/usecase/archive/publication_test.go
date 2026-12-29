@@ -53,7 +53,9 @@ func TestExpiredSourceIsWithdrawnBeforeReading(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.policy = policy
+	if err := a.records.SavePolicy(t.Context(), policy); err != nil {
+		t.Fatal(err)
+	}
 	clock := &clocktest.Fake{}
 	clock.Set(a.clock.Now().Add(24 * time.Hour))
 	a.clock = clock
@@ -372,7 +374,7 @@ func dropFinishedTurn(t *testing.T, folder *testsupport.Folder, a *Archive) {
 	if err := folder.Delete(t.Context(), "chat-"+publicationChat+"-"+publicationRun+".json"); err != nil {
 		t.Fatal(err)
 	}
-	a.checkFiles()
+	requestMerge(a)
 }
 
 func continuePublicationChat(t *testing.T, a *Archive) Start {

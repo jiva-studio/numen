@@ -6,9 +6,9 @@ import { t } from '@/shared/lib/t'
 import { findPolicy, getPolicyId } from '../lib/chatPeriods'
 
 /**
- * How long the phone keeps chats. A period that deletes chats waits in `preview` for `apply` or `cancel`; one that
- * deletes none is saved at once. `choice` stays the period in force until another one is saved. `problem` is why the
- * setting was not read; a period that was not saved is reported to `onFailure`.
+ * How long the chats of the open vault are kept. A period that deletes chats waits in `preview` for `apply` or
+ * `cancel`; one that deletes none is saved at once. `choice` stays the period in force until another one is saved.
+ * `problem` is why the setting was not read; a period that was not saved is reported to `onFailure`.
  */
 export function useChatRetention(
   api: ChatSettingsApi['retention'],
@@ -54,7 +54,7 @@ export function useChatRetention(
     if (!next || id === choice.value) return
     await run(async () => {
       const counted = await api.previewRetention(next)
-      if (!counted.ok) reportFailed(t('settings.notSaved'), t('settings.chats.countIncomplete'))
+      if (!counted.ok) reportFailed(t('settings.notSaved'), counted.error.message)
       else if (counted.value.affectedCount > 0) preview.value = counted.value
       else await save(counted.value.token)
     })

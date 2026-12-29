@@ -3,7 +3,7 @@ import { chathistory } from '@numen/plugin-sdk/contracts'
 
 export type RetentionClient = ReturnType<typeof chathistory.createRetentionClient>
 
-/** Creates the client of the retention setting, one for all vaults on this device. */
+/** Creates the client of the retention setting, one for each vault. */
 export function createRetentionApi(): RetentionClient {
   return chathistory.createRetentionClient(createApi(chathistory.PLUGIN_ID))
 }

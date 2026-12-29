@@ -11,51 +11,68 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
-// RetentionPlan binds a preview to the vault, policy and revision that produced it.
-type RetentionPlan struct {
-	vaultID  string
+// retentionPlan binds a preview to the policy and the revision that produced it.
+type retentionPlan struct {
 	current  retention.Policy
 	proposed retention.Policy
 	revision uint64
 	expired  []string
 }
 
-// GetCount returns the number of chats that would be removed now.
-func (p RetentionPlan) GetCount() int {
-	return len(p.expired)
+func (p retentionPlan) isEqual(other retentionPlan) bool {
+	return p.current == other.current && p.proposed == other.proposed && p.revision == other.revision &&
+		slices.Equal(p.expired, other.expired)
 }
 
-// GetRetentionPreview checks the proposed policy without changing it or deleting chats.
-func GetRetentionPreview(ctx context.Context, a *Archive, policy retention.Policy) (RetentionPlan, error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return readRetentionPreview(ctx, a, policy)
-}
-
-func readRetentionPreview(ctx context.Context, a *Archive, policy retention.Policy) (RetentionPlan, error) {
+func getRetentionPlan(ctx context.Context, a *Archive, policy retention.Policy) (retentionPlan, error) {
+	current, err := readPolicy(ctx, a.records)
+	if err != nil {
+		return retentionPlan{}, err
+	}
 	catalog, err := a.records.ReadCatalog(ctx)
 	if err != nil {
-		return RetentionPlan{}, err
+		return retentionPlan{}, err
 	}
 	expired, err := getExpiredChatIDs(ctx, a, catalog, policy)
 	if err != nil {
-		return RetentionPlan{}, err
+		return retentionPlan{}, err
 	}
-	return RetentionPlan{vaultID: a.vaultID, current: a.policy, proposed: policy, revision: catalog.Revision, expired: expired}, nil
+	return retentionPlan{current: current, proposed: policy, revision: catalog.Revision, expired: expired}, nil
+}
+
+func readPolicy(ctx context.Context, policies ports.Policies) (retention.Policy, error) {
+	policy, err := policies.ReadPolicy(ctx)
+	if errors.Is(err, conversation.ErrCorrupt) {
+		return retention.Policy{}, nil
+	}
+	return policy, err
 }
 
 // CheckExpiry runs the same check as a history read for a foreground or scheduled refresh.
 func CheckExpiry(ctx context.Context, a *Archive) error {
+	_, err := checkExpiry(ctx, a)
+	return err
+}
+
+func checkExpiry(ctx context.Context, a *Archive) (bool, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	_, err := a.readCatalog(ctx)
-	return err
+	return a.policy != (retention.Policy{}), err
 }
 
 func (a *Archive) readCatalog(ctx context.Context) (conversation.Catalog, error) {
 	catalog, err := a.records.ReadCatalog(ctx)
-	if err != nil || a.policy == (retention.Policy{}) {
-		return catalog, err
+	if err != nil {
+		return conversation.Catalog{}, err
+	}
+	// Another device can change the setting at any time, so each check reads it again.
+	a.policy, err = readPolicy(ctx, a.records)
+	if err != nil {
+		return conversation.Catalog{}, err
+	}
+	if a.policy == (retention.Policy{}) {
+		return catalog, nil
 	}
 	expired, err := getExpiredChatIDs(ctx, a, catalog, a.policy)
 	if err != nil {

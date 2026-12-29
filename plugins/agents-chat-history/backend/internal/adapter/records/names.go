@@ -7,13 +7,14 @@ import (
 )
 
 // The files of a chat. The manifest declares finishedPrefix files as data of the vault: a synced file is written by
-// one device and has a complete turn, or the name of a chat. The other files belong to one device.
+// one device and has a complete turn, the name of a chat, or how long the chats are kept. The other files belong to one device.
 const (
 	catalogFile    = "catalog.json"
 	finishedPrefix = "chat-"
 	pendingPrefix  = "pending-"
 	fileExt        = ".json"
 	nameKey        = "name"
+	retentionFile  = finishedPrefix + "retention" + fileExt
 )
 
 const idLength = 36

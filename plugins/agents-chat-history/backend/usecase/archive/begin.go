@@ -67,9 +67,8 @@ func (a *Archive) BeginTurn(ctx context.Context, start Start) (Receipt, error) {
 	return receipt, nil
 }
 
-// getTimeAfter returns now, or the moment after the last message where the clock of the device that wrote it is ahead.
-// Every device orders the turns of a chat by their time.
 func getTimeAfter(last, now time.Time) time.Time {
+	// Every device orders the turns by their time, and the clock of the device that wrote the last one can be ahead.
 	if now.After(last) {
 		return now
 	}

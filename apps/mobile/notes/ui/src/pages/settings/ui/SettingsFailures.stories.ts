@@ -42,7 +42,7 @@ async function expectToast(
   await expect(within(toast).getByText(reason)).toBeVisible()
 }
 
-/** A period that was not saved because the chats of a vault could not be counted; the row shows the period in force. */
+/** A period that was not saved because the chats of the vault could not be counted; the row shows the period in force. */
 export const ChatPeriodNotSaved: Story = {
   parameters: {
     trouble: { health: [] },
@@ -53,6 +53,6 @@ export const ChatPeriodNotSaved: Story = {
   play: async ({ canvasElement }) => {
     await openSection(canvasElement, 'chat-history')
     await act(canvasElement, /^Keep chats/, /^1 month/)
-    await expectToast(canvasElement, 'Setting not saved', 'Make sure all vaults are available')
+    await expectToast(canvasElement, 'Setting not saved', 'Chat or message not found')
   },
 }

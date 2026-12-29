@@ -40,38 +40,42 @@ type storedName struct {
 }
 
 type storedTurn struct {
-	ChatID       string          `json:"chatId"`
-	Reference    storedReference `json:"reference"`
-	ParentID     string          `json:"parentId"`
-	Question     string          `json:"question"`
-	WrittenAt    time.Time       `json:"writtenAt"`
-	Answer       string          `json:"answer"`
-	AnsweredAt   time.Time       `json:"answeredAt"`
-	ModifiedAt   time.Time       `json:"modifiedAt"`
-	Agent        string          `json:"agent"`
-	Model        string          `json:"model"`
-	Status       string          `json:"status"`
-	Failure      string          `json:"failure"`
-	Sequence     uint64          `json:"sequence"`
-	FinishDigest string          `json:"finishDigest"`
+	ChatID     string          `json:"chatId"`
+	Reference  storedReference `json:"reference"`
+	ParentID   string          `json:"parentId"`
+	Question   string          `json:"question"`
+	WrittenAt  time.Time       `json:"writtenAt"`
+	Answer     string          `json:"answer"`
+	AnsweredAt time.Time       `json:"answeredAt"`
+	ModifiedAt time.Time       `json:"modifiedAt"`
+	Agent      string          `json:"agent"`
+	Model      string          `json:"model"`
+	Status     string          `json:"status"`
+	Failure    string          `json:"failure"`
+	Finish     storedFinish    `json:"finish"`
+}
+
+// storedFinish identifies the last output of an answer, so a retry of it is not another change.
+type storedFinish struct {
+	Sequence uint64 `json:"sequence"`
+	Digest   string `json:"digest"`
 }
 
 func encodeTurn(turn conversation.Turn) storedTurn {
 	return storedTurn{
-		ChatID:       turn.ChatID,
-		Reference:    storedReference(turn.Reference),
-		ParentID:     turn.ParentID,
-		Question:     turn.Question,
-		WrittenAt:    turn.WrittenAt,
-		Answer:       turn.Answer,
-		AnsweredAt:   turn.AnsweredAt,
-		ModifiedAt:   turn.ModifiedAt,
-		Agent:        turn.Agent,
-		Model:        turn.Model,
-		Status:       turn.Status,
-		Failure:      turn.Failure,
-		Sequence:     turn.Sequence,
-		FinishDigest: turn.FinishDigest,
+		ChatID:     turn.ChatID,
+		Reference:  storedReference(turn.Reference),
+		ParentID:   turn.ParentID,
+		Question:   turn.Question,
+		WrittenAt:  turn.WrittenAt,
+		Answer:     turn.Answer,
+		AnsweredAt: turn.AnsweredAt,
+		ModifiedAt: turn.ModifiedAt,
+		Agent:      turn.Agent,
+		Model:      turn.Model,
+		Status:     turn.Status,
+		Failure:    turn.Failure,
+		Finish:     storedFinish{Sequence: turn.Sequence, Digest: turn.FinishDigest},
 	}
 }
 
@@ -89,8 +93,8 @@ func (turn storedTurn) decode() conversation.Turn {
 		Model:        turn.Model,
 		Status:       turn.Status,
 		Failure:      turn.Failure,
-		Sequence:     turn.Sequence,
-		FinishDigest: turn.FinishDigest,
+		Sequence:     turn.Finish.Sequence,
+		FinishDigest: turn.Finish.Digest,
 	}
 }
 

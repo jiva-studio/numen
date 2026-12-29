@@ -11,12 +11,12 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
 )
 
-type reportingRecords struct {
-	records.Store
+type reportingReader struct {
+	ports.RecordReader
 	reported map[string]bool
 }
 
-func (r *reportingRecords) ReportSkipped(chatID string, _ error) {
+func (r *reportingReader) ReportSkipped(chatID string, _ error) {
 	r.reported[chatID] = true
 }
 
@@ -33,8 +33,10 @@ func TestAnUnreadableExpiredChatDoesNotBlockTheVault(t *testing.T) {
 		t.Fatal(err)
 	}
 	clock.Advance(time.Hour)
-	reporting := &reportingRecords{Store: records.New(store), reported: map[string]bool{}}
-	restarted := archive.NewWithRetention("writing", reporting, clock, getDayPolicy(t))
+	opened := records.New(store)
+	reporting := &reportingReader{RecordReader: opened.RecordReader, reported: map[string]bool{}}
+	opened.RecordReader = reporting
+	restarted := openWithDayPolicy(t, opened, clock)
 	if _, err := restarted.ListChats(t.Context(), archive.Query{}); err != nil {
 		t.Fatalf("list: %v", err)
 	}

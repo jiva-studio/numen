@@ -51,11 +51,10 @@ type publicationState struct {
 	isWithdrawn  bool
 }
 
-// isEmpty reports whether the index has nothing of the chat.
 func (s publicationState) isEmpty() bool { return s.isWithdrawn && s.title == "" }
 
-// isStartOf reports whether the chat begins with the published turns. Turns of another device can come between them.
 func (s publicationState) isStartOf(chat conversation.Chat) bool {
+	// Turns of another device can come between the published ones.
 	return len(s.turns) <= len(chat.Turns) && slices.Equal(s.turns, chat.Turns[:len(s.turns)])
 }
 
@@ -101,17 +100,22 @@ func (q *publicationQueue) send(ctx context.Context, publish func(context.Contex
 	}
 	err := publish(ctx, job)
 	if errors.Is(err, conversation.ErrConflict) {
-		q.mu.Lock()
-		defer q.mu.Unlock()
-		if q.generation == job.Generation {
-			delete(q.accepted, job.ChatID)
-			if job.IsDeleted {
-				// The index refuses the withdrawal of a chat it has at a newer revision, published after an earlier one.
-				q.accepted[job.ChatID] = getWithdrawnState(job.Revision)
-			}
-		}
+		forgetAccepted(q, job)
 	}
 	return err
+}
+
+func forgetAccepted(q *publicationQueue, job publication) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.generation != job.Generation {
+		return
+	}
+	delete(q.accepted, job.ChatID)
+	if job.IsDeleted {
+		// The index refuses the withdrawal of a chat it has at a newer revision, published after an earlier one.
+		q.accepted[job.ChatID] = getWithdrawnState(job.Revision)
+	}
 }
 
 func (q *publicationQueue) start(ctx context.Context) (context.Context, context.CancelFunc) {
@@ -146,19 +150,19 @@ func (q *publicationQueue) getNextDeletion(ctx context.Context, catalog conversa
 		state := accepted[id]
 		chat, hasReturned := catalog.Chats[id]
 		if hasReturned && !state.isWithdrawn {
-			job, state := q.getWithdrawal(id, generation, chat.Summary.Revision-1)
+			job, state := getWithdrawal(q.source.vaultID, id, generation, chat.Summary.Revision-1)
 			return job, state, nil
 		}
 		if !hasReturned && !state.isEmpty() {
-			job, state := q.getWithdrawal(id, generation, catalog.Revision)
+			job, state := getWithdrawal(q.source.vaultID, id, generation, catalog.Revision)
 			return job, state, nil
 		}
 	}
 	return q.getNextChat(ctx, catalog, generation, accepted)
 }
 
-func (q *publicationQueue) getWithdrawal(id string, generation, revision uint64) (publication, publicationState) {
-	job := publication{VaultID: q.source.vaultID, ChatID: id, Generation: generation,
+func getWithdrawal(vaultID, id string, generation, revision uint64) (publication, publicationState) {
+	job := publication{VaultID: vaultID, ChatID: id, Generation: generation,
 		Revision: revision, IsDeleted: true, Sources: nil}
 	return job, getWithdrawnState(revision)
 }
@@ -178,7 +182,7 @@ func (q *publicationQueue) getNextChat(ctx context.Context, catalog conversation
 			return publication{}, publicationState{}, conversation.ErrConflict
 		}
 		if !state.isStartOf(chat) {
-			job, state := q.getWithdrawal(id, generation, chat.Summary.Revision-1)
+			job, state := getWithdrawal(q.source.vaultID, id, generation, chat.Summary.Revision-1)
 			return job, state, nil
 		}
 		job := publication{VaultID: q.source.vaultID, ChatID: id, Generation: generation,

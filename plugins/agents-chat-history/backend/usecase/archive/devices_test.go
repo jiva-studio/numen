@@ -50,7 +50,7 @@ func (d *device) getArchive(t *testing.T) *archive.Archive {
 	return d.vaults.GetArchive(t.Context(), vaultID)
 }
 
-func (d *device) listDeclared(t *testing.T) []string {
+func (d *device) listDeclaredFiles(t *testing.T) []string {
 	t.Helper()
 	files, err := d.folder.List(t.Context())
 	if err != nil {
@@ -65,10 +65,9 @@ func (d *device) listDeclared(t *testing.T) []string {
 	return names
 }
 
-// syncDevices brings the declared files of both devices together, as Numen Sync does: a file one device removed since
-// the last call is removed on the other, and a file one device has is copied.
 func syncDevices(t *testing.T, one, other *device) {
 	t.Helper()
+	// A file one device removed since the last call is removed on the other, and a file one device has is copied.
 	for _, pair := range [][2]*device{{one, other}, {other, one}} {
 		removeLost(t, pair[0], pair[1])
 	}
@@ -76,14 +75,14 @@ func syncDevices(t *testing.T, one, other *device) {
 		copyNew(t, pair[0], pair[1])
 	}
 	for _, d := range []*device{one, other} {
-		d.synced = d.listDeclared(t)
-		d.vaults.CheckFiles(t.Context(), vaultID)
+		d.synced = d.listDeclaredFiles(t)
+		archive.CheckFiles(t.Context(), d.vaults, vaultID)
 	}
 }
 
 func removeLost(t *testing.T, from, to *device) {
 	t.Helper()
-	left := from.listDeclared(t)
+	left := from.listDeclaredFiles(t)
 	for _, name := range from.synced {
 		if slices.Contains(left, name) {
 			continue
@@ -96,7 +95,7 @@ func removeLost(t *testing.T, from, to *device) {
 
 func copyNew(t *testing.T, from, to *device) {
 	t.Helper()
-	for _, name := range from.listDeclared(t) {
+	for _, name := range from.listDeclaredFiles(t) {
 		content, err := from.folder.Read(t.Context(), name)
 		if err != nil {
 			t.Fatal(err)
@@ -162,7 +161,7 @@ func TestChatsOfTwoDevicesAreOnBoth(t *testing.T) {
 	}
 }
 
-func TestTurnsTwoDevicesAddToOneChatAreBothKept(t *testing.T) {
+func TestOneChatKeepsTheTurnsOfTwoDevices(t *testing.T) {
 	laptop, desktop, clock := createDevices(t)
 	finish(t, laptop.getArchive(t), createQuestion(), "A pack")
 	syncDevices(t, laptop, desktop)
@@ -281,5 +280,71 @@ func TestAnOpenChatListSeesAChatThatArrives(t *testing.T) {
 	}
 	if got := listTitles(t, desktop); !slices.Equal(got, []string{"Wolves"}) {
 		t.Fatalf("chats: %q", got)
+	}
+}
+
+func copySetting(t *testing.T, from, to *device) {
+	t.Helper()
+	content, err := from.folder.Read(t.Context(), retentionFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := to.folder.Write(t.Context(), retentionFile, content); err != nil {
+		t.Fatal(err)
+	}
+	archive.CheckFiles(t.Context(), to.vaults, vaultID)
+}
+
+func TestAPeriodSetOnOneDeviceIsUsedOnTheOther(t *testing.T) {
+	laptop, desktop, clock := createDevices(t)
+	finish(t, laptop.getArchive(t), createQuestion(), "A pack")
+	syncDevices(t, laptop, desktop)
+	setPeriod(t, laptop.getArchive(t), "days", 1)
+
+	syncDevices(t, laptop, desktop)
+
+	if got := listTitles(t, desktop); !slices.Equal(got, []string{"Wolves"}) {
+		t.Fatalf("chats before the deadline: %q", got)
+	}
+	clock.Advance(24 * time.Hour)
+	if got := listTitles(t, desktop); len(got) != 0 {
+		t.Fatalf("chats: %q", got)
+	}
+}
+
+func TestTheLastPeriodOfTwoDevicesIsUsedOnBoth(t *testing.T) {
+	laptop, desktop, clock := createDevices(t)
+	finish(t, laptop.getArchive(t), createQuestion(), "A pack")
+	syncDevices(t, laptop, desktop)
+	setPeriod(t, laptop.getArchive(t), "days", 1)
+	setPeriod(t, desktop.getArchive(t), "forever", 0)
+
+	copySetting(t, desktop, laptop)
+
+	clock.Advance(24 * 365 * time.Hour)
+	for _, d := range []*device{laptop, desktop} {
+		if got := listTitles(t, d); !slices.Equal(got, []string{"Wolves"}) {
+			t.Errorf("chats: %q", got)
+		}
+	}
+}
+
+func TestTheDeletionOfTheChatsKeepsThePeriod(t *testing.T) {
+	laptop, _, _ := createDevices(t)
+	a := laptop.getArchive(t)
+	finish(t, a, createQuestion(), "A pack")
+	setPeriod(t, a, "months", 6)
+	want, err := archive.GetRetention(t.Context(), a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := laptop.vaults.PrepareClear(t.Context(), vaultID); err != nil {
+		t.Fatal(err)
+	}
+	if err := laptop.vaults.FinishClear(t.Context(), vaultID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := archive.GetRetention(t.Context(), a); err != nil || got != want {
+		t.Fatalf("period: %+v, %v, want %+v", got, err, want)
 	}
 }

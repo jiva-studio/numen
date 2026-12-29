@@ -33,7 +33,7 @@ func TestSearchPreferenceDoesNotAffectArchiveOrReviveOldResults(t *testing.T) {
 
 func TestSearchPreferenceKeepsDisabledStateOnPartialConfiguration(t *testing.T) {
 	_, _, clock := createArchive()
-	vaults := archive.NewVaults(func(string) ports.Records { return nil }, clock)
+	vaults := archive.NewVaults(func(string) ports.Records { return ports.Records{} }, clock)
 	vaults.Configure(map[string]string{"searchEnabled": "false"})
 	disabled := vaults.GetSearchPreference()
 	vaults.Configure(map[string]string{})

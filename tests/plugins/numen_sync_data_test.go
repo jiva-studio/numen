@@ -32,6 +32,8 @@ func TestSyncSendsTheDataOfThePlugins(t *testing.T) {
 	second.askAgent(t, seedsChat, "Which seeds are left?")
 	first.answerCard(t, "Plants.md")
 	first.setSearchFloor(t, true, manualFloor)
+	sixMonths := chatPeriod{Unit: "months", Count: 6}
+	first.setChatPeriod(t, sixMonths)
 	page := first.createVideoLink(t)
 
 	for _, c := range []*core{first, second} {
@@ -41,6 +43,7 @@ func TestSyncSendsTheDataOfThePlugins(t *testing.T) {
 	second.waitForSearchFloor(t, "the manual floor", func(floor searchFloor) bool {
 		return floor.Source == "manual" && floor.Floor == manualFloor
 	})
+	second.waitForChatPeriod(t, sixMonths)
 	second.waitForNote(t, page, readNote(t, first, page))
 
 	deleted := map[string]string{"vaultId": second.getVaultState(t).ID, "chatId": bedsChat}
@@ -48,10 +51,13 @@ func TestSyncSendsTheDataOfThePlugins(t *testing.T) {
 		t.Fatal(err)
 	}
 	second.setSearchFloor(t, false, 0)
+	forever := chatPeriod{Unit: "forever", Count: 0}
+	second.setChatPeriod(t, forever)
 
 	for _, c := range []*core{first, second} {
 		c.waitForChats(t, "Which seeds are left?")
 	}
+	first.waitForChatPeriod(t, forever)
 	first.waitForSearchFloor(t, "the automatic floor", func(floor searchFloor) bool { return floor.Source != "manual" })
 }
 
@@ -94,6 +100,38 @@ func (c *core) waitForChats(t *testing.T, want ...string) {
 		slices.Sort(titles)
 		if !slices.Equal(titles, want) {
 			return fmt.Errorf("the chats are %q", titles)
+		}
+		return nil
+	})
+}
+
+type chatPeriod struct {
+	Unit  string `json:"unit"`
+	Count int    `json:"count"`
+}
+
+func (c *core) setChatPeriod(t *testing.T, period chatPeriod) {
+	t.Helper()
+	var preview struct {
+		Token string `json:"token"`
+	}
+	if err := c.call(t.Context(), chatHistoryService+"PreviewRetention", period, &preview); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.call(t.Context(), chatHistoryService+"ConfirmRetention", preview, &struct{}{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (c *core) waitForChatPeriod(t *testing.T, want chatPeriod) {
+	t.Helper()
+	waitFor(t, "the period the chats are kept for", func(ctx context.Context) error {
+		var period chatPeriod
+		if err := c.call(ctx, chatHistoryService+"GetRetention", struct{}{}, &period); err != nil {
+			return err
+		}
+		if period != want {
+			return fmt.Errorf("the period is %+v", period)
 		}
 		return nil
 	})
@@ -154,7 +192,6 @@ func (c *core) waitForSearchFloor(t *testing.T, subject string, isWanted func(se
 	})
 }
 
-// createVideoLink returns the path of the player page of the new link note.
 func (c *core) createVideoLink(t *testing.T) string {
 	t.Helper()
 	var created struct {

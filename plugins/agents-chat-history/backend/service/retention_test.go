@@ -1,72 +1,103 @@
 package service
 
 import (
-	"errors"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
-	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/policyfile"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
 )
 
-func createRetentionService(t *testing.T, dir string) *histories {
+func createRetentionHandler(t *testing.T) http.Handler {
 	t.Helper()
-	registry := testsupport.NewVaultList("writing")
-	vaults := archive.NewVaults(func(string) ports.Records { return records.New(testsupport.NewFolder()) }, &clocktest.Fake{})
+	folders := map[string]*testsupport.Folder{"writing": testsupport.NewFolder(), "notes": testsupport.NewFolder()}
+	vaults := archive.NewVaults(func(id string) ports.Records { return records.New(folders[id]) }, &clocktest.Fake{})
 	t.Cleanup(func() {
 		if err := vaults.Close(); err != nil {
 			t.Error(err)
 		}
 	})
-	store := policyfile.New(dir)
-	policy, err := store.Read()
+	h := &histories{vaults: vaults, registry: testsupport.NewVaultList("writing", "notes")}
+	handler, err := server.NewLinkedHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": "api-token"}, func(s *server.Server) error {
+		methods := s.NewAPI(api.Service)
+		server.Handle(methods, api.MethodGetRetention, h.getRetention)
+		server.Handle(methods, api.MethodPreviewRetention, h.getRetentionPreview)
+		server.Handle(methods, api.MethodConfirmRetention, h.confirmRetention)
+		server.Handle(methods, api.MethodRefreshRetention, h.refreshRetention)
+		return methods.Err()
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &histories{vaults: vaults, retention: deviceRetention{
-		registry: registry, store: store, confirmation: new(archive.DeviceConfirmation),
-	}}
-	h.restoreRetention(policy)
-	return h
+	return handler
 }
 
-func TestRetentionRequiresTheLatestPreviewAndRestoresTheConfirmedSetting(t *testing.T) {
-	dir := t.TempDir()
-	h := createRetentionService(t, dir)
-	ctx := t.Context()
-	previous, err := h.getRetentionPreview(ctx, api.RetentionSetting{Unit: "days", Count: 1})
-	if err != nil {
-		t.Fatal(err)
+func callRetention[Res any](t *testing.T, handler http.Handler, vault, method, request string) (int, Res) {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/"+api.Service+"/"+method, strings.NewReader(request))
+	req.Header.Set("Authorization", "Bearer api-token")
+	if vault != "" {
+		req.Header.Set("Numen-Vault", vault)
+	}
+	recorded := httptest.NewRecorder()
+	handler.ServeHTTP(recorded, req)
+	var got Res
+	if err := json.Unmarshal(recorded.Body.Bytes(), &got); err != nil {
+		t.Fatalf("%s: %q, %v", method, recorded.Body, err)
+	}
+	return recorded.Code, got
+}
+
+func TestAPeriodIsConfirmedForTheVaultOfTheWindow(t *testing.T) {
+	handler := createRetentionHandler(t)
+	_, previous := callRetention[api.PreviewRetentionResponse](t, handler, "writing", api.MethodPreviewRetention, `{"unit":"days","count":1}`)
+	_, preview := callRetention[api.PreviewRetentionResponse](t, handler, "writing", api.MethodPreviewRetention, `{"unit":"months","count":6}`)
+	if preview.Token == "" || preview.AffectedCount != 0 {
+		t.Fatalf("preview: %+v", preview)
+	}
+	for name, sent := range map[string]struct{ vault, token string }{
+		"the previous preview": {vault: "writing", token: previous.Token},
+		"another vault":        {vault: "notes", token: preview.Token},
+	} {
+		code, refused := callRetention[server.APIError](t, handler, sent.vault, api.MethodConfirmRetention, `{"token":"`+sent.token+`"}`)
+		if code != http.StatusPreconditionFailed || refused.Message != "error.chatChanged" {
+			t.Errorf("%s: %d, %+v", name, code, refused)
+		}
 	}
 	want := api.RetentionSetting{Unit: "months", Count: 6}
-	preview, err := h.getRetentionPreview(ctx, want)
-	if err != nil || preview.Token == "" || preview.AffectedCount != 0 {
-		t.Fatalf("preview: %+v, %v", preview, err)
+	if _, got := callRetention[api.RetentionSetting](t, handler, "writing", api.MethodConfirmRetention, `{"token":"`+preview.Token+`"}`); got != want {
+		t.Fatalf("confirmed setting: %+v", got)
 	}
-	_, err = h.confirmRetention(ctx, api.ConfirmRetentionRequest{Token: previous.Token})
-	if failure, ok := errors.AsType[*server.APIError](err); !ok || failure.Code != server.CodeFailedPrecondition || failure.Message != "error.chatChanged" {
-		t.Fatalf("the previous preview: %v, want failed_precondition and error.chatChanged", err)
+	for vault, want := range map[string]api.RetentionSetting{"writing": want, "notes": {Unit: "forever", Count: 0}} {
+		if _, got := callRetention[api.RetentionSetting](t, handler, vault, api.MethodGetRetention, `{}`); got != want {
+			t.Errorf("setting of %s: %+v, want %+v", vault, got, want)
+		}
 	}
-	if got, err := h.getRetention(ctx, struct{}{}); err != nil || got.Unit != "forever" {
-		t.Fatalf("unconfirmed setting: %+v, %v", got, err)
+}
+
+func TestAPeriodNeedsAVaultAndAKnownUnit(t *testing.T) {
+	handler := createRetentionHandler(t)
+	for method, request := range map[string]string{
+		api.MethodGetRetention: `{}`, api.MethodPreviewRetention: `{"unit":"days","count":1}`, api.MethodConfirmRetention: `{"token":"preview"}`,
+	} {
+		if code, refused := callRetention[server.APIError](t, handler, "", method, request); code != http.StatusPreconditionFailed {
+			t.Errorf("%s without a vault: %d, %+v", method, code, refused)
+		}
 	}
-	request := api.ConfirmRetentionRequest{Token: preview.Token}
-	if got, err := h.confirmRetention(ctx, request); err != nil || got != want {
-		t.Fatalf("confirmed setting: %+v, %v", got, err)
+	for _, request := range []string{`{}`, `{"unit":"weeks","count":1}`, `{"unit":"days","count":0}`} {
+		if code, refused := callRetention[server.APIError](t, handler, "writing", api.MethodPreviewRetention, request); code != http.StatusBadRequest {
+			t.Errorf("preview of %s: %d, %+v", request, code, refused)
+		}
 	}
-	if _, err := h.confirmRetention(ctx, request); err == nil {
-		t.Fatal("accepted a used token")
-	}
-	restarted := createRetentionService(t, dir)
-	if got, err := restarted.getRetention(ctx, struct{}{}); err != nil || got != want {
-		t.Fatalf("restored setting: %+v, %v", got, err)
-	}
-	if _, err := restarted.refreshRetention(ctx, struct{}{}); err != nil {
-		t.Fatal(err)
+	if code, _ := callRetention[struct{}](t, handler, "", api.MethodRefreshRetention, `{}`); code != http.StatusOK {
+		t.Errorf("refresh: %d", code)
 	}
 }

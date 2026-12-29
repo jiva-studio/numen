@@ -177,7 +177,7 @@ func TestFailedRunStoresTheFullAnswerOnceInOneFile(t *testing.T) {
 
 func TestFailedFinalWritePreservesAnInterruptedQuestionForRetry(t *testing.T) {
 	_, store, clock := createArchive()
-	a := archive.NewWithRetention("writing", records.New(store), clock, getDayPolicy(t))
+	a := openWithDayPolicy(t, records.New(store), clock)
 	begin(t, a, createQuestion())
 	clock.Advance(24 * time.Hour)
 	store.SetError(finishedFile, errors.New("disk full"))

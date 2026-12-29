@@ -20,8 +20,10 @@ type Archive struct {
 	changed chan struct{}
 	done    chan struct{}
 	active  map[string]activeRun
-	policy  retention.Policy
-	isOpen  bool
+	// policy is the one the last read of the catalog applied.
+	policy   retention.Policy
+	proposal *retentionProposal
+	isOpen   bool
 }
 
 type activeRun struct {
@@ -30,14 +32,7 @@ type activeRun struct {
 }
 
 func New(vaultID string, records ports.Records, clock ports.Clock) *Archive {
-	return &Archive{mu: sync.Mutex{}, vaultID: vaultID, records: records, clock: clock, changed: make(chan struct{}), done: nil, active: map[string]activeRun{}, policy: retention.Policy{}, isOpen: false}
-}
-
-// NewWithRetention opens a vault with its confirmed retention policy.
-func NewWithRetention(vaultID string, records ports.Records, clock ports.Clock, policy retention.Policy) *Archive {
-	a := New(vaultID, records, clock)
-	a.policy = policy
-	return a
+	return &Archive{mu: sync.Mutex{}, vaultID: vaultID, records: records, clock: clock, changed: make(chan struct{}), done: nil, active: map[string]activeRun{}, policy: retention.Policy{}, proposal: nil, isOpen: false}
 }
 
 func (a *Archive) notify() {
@@ -48,14 +43,6 @@ func (a *Archive) notify() {
 func (a *Archive) save(ctx context.Context, catalog conversation.Catalog, turn conversation.Turn) error {
 	defer a.notify()
 	return a.records.SaveTurn(ctx, catalog, turn)
-}
-
-// checkFiles makes the next read of the catalog compare it with the files of the vault.
-func (a *Archive) checkFiles() {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.records.RequestMerge()
-	a.notify()
 }
 
 // Watch returns the latest catalog revision when it differs from the caller's revision.

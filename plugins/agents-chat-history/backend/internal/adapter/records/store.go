@@ -13,6 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/ports"
 )
 
 // Folder is one plugin store bound to a vault.
@@ -30,10 +31,11 @@ type Store struct {
 	needsMerge *atomic.Bool
 }
 
-func New(folder Folder) Store {
+// New returns the records of the vault the folder belongs to.
+func New(folder Folder) ports.Records {
 	store := Store{folder: folder, reported: new(sync.Map), needsMerge: new(atomic.Bool)}
 	store.RequestMerge()
-	return store
+	return ports.Records{RecordReader: store, RecordWriter: store, Policies: store, StoreCleanup: store}
 }
 
 // RequestMerge makes the next ReadCatalog compare the catalog with the files.
@@ -166,7 +168,6 @@ func (s Store) SaveTurn(ctx context.Context, catalog conversation.Catalog, turn 
 	return nil
 }
 
-// SaveName writes the name of the chat, then the catalog.
 func (s Store) SaveName(ctx context.Context, catalog conversation.Catalog, chatID string, name conversation.Name) error {
 	return s.save(ctx, catalog, getFinishedName(chatID, nameKey), storedName(name), catalog.Chats[chatID].SetName(name))
 }

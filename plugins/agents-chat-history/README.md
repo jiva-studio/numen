@@ -7,11 +7,14 @@ Chat History keeps a conversation in the plugin store of the vault where the que
 | `chat-<chatId>-<runId>.json`    | a question and its answer                                                     | once, when the answer ends                         |
 | `chat-<chatId>-name.json`       | the name a person gave the chat                                               | on each rename                                     |
 | `pending-<chatId>-<runId>.json` | a question without its answer                                                 | when it is asked, and removed when the answer ends |
+| `chat-retention.json`           | how long the chats are kept: `{"unit": "months", "count": 6}`                 | when a person changes the setting                  |
 | `catalog.json`                  | the list of the chats: titles, dates, message identities and deletion records | on each change                                     |
 
 The manifest declares the `chat-*.json` files as data of the vault, so they are on every device with the vault. Two devices never write the same turn, and the turns of a chat are ordered by the time of the question. The other files belong to one device. The service compares the catalogue with the files when it opens a vault, after a failed write and when the host reports changed files, and builds a missing or damaged catalogue again. A deletion that was interrupted is finished on the next read.
 
 A chat that is deleted or expires on one device is deleted on the others. A turn added on another device in the meantime stays, as a chat of that turn.
+
+`chat-retention.json` is the **Keep chats** setting of the vault, common to its devices, and the last change wins. Without the file, and with a damaged one, chats are kept forever. Each check of the expiry reads the file again. **Delete data** keeps it.
 
 The service serializes changes for each vault within the plugin process. Multiple independent writers to one vault require host-level exclusion.
 

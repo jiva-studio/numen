@@ -38,7 +38,7 @@ function onApply(): void {
     <div class="retention__row">
       <div class="retention__label">
         <span class="retention__name">{{ t('retention.keepChats') }}</span>
-        <span class="retention__detail">{{ t('retention.allVaults') }}</span>
+        <span class="retention__detail">{{ t('retention.thisVault') }}</span>
       </div>
       <Select
         :model-value="choice"

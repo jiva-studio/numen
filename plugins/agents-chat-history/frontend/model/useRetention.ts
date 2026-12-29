@@ -5,8 +5,8 @@ import { findPolicy, getPolicyId } from '../lib/periods'
 import { getErrorText, t } from '../lib/t'
 
 /**
- * How long chats are kept on this device. A period that deletes chats waits in `preview` for `apply` or `cancel`; one
- * that deletes none is saved at once. `choice` stays the period in force until another one is saved.
+ * How long the chats of the open vault are kept. A period that deletes chats waits in `preview` for `apply` or
+ * `cancel`; one that deletes none is saved at once. `choice` stays the period in force until another one is saved.
  */
 export function useRetention(api: RetentionClient = createRetentionApi()) {
   const policy = shallowRef<chathistory.RetentionPolicy>()
@@ -27,13 +27,17 @@ export function useRetention(api: RetentionClient = createRetentionApi()) {
     }
   }
 
+  function reportNotSaved(error: chathistory.HistoryError): void {
+    getProblem.value = () => t('retention.notSaved', { reason: getErrorText(error) })
+  }
+
   async function save(token: string): Promise<void> {
     const saved = await api.confirmRetention(token)
     if (saved.ok) {
       policy.value = saved.value
       return
     }
-    getProblem.value = () => t('retention.notSaved', { reason: getErrorText(saved.error) })
+    reportNotSaved(saved.error)
     // The backend can store the period and then fail to delete the expired chats.
     const current = await api.getRetention()
     if (current.ok) policy.value = current.value
@@ -51,7 +55,7 @@ export function useRetention(api: RetentionClient = createRetentionApi()) {
     if (!next || id === choice.value) return
     await run(async () => {
       const counted = await api.previewRetention(next)
-      if (!counted.ok) getProblem.value = () => t('retention.countIncomplete')
+      if (!counted.ok) reportNotSaved(counted.error)
       else if (counted.value.affectedCount > 0) preview.value = counted.value
       else await save(counted.value.token)
     })

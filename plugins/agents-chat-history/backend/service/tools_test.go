@@ -45,7 +45,7 @@ func createChatTools(t *testing.T) *chatTools {
 			t.Error(err)
 		}
 	})
-	fixture.history = &histories{vaults: vaults, retention: deviceRetention{}}
+	fixture.history = &histories{vaults: vaults, registry: nil}
 	if err := fixture.history.registerTools(fixture.registry, server.New().Lifecycle()); err != nil {
 		t.Fatal(err)
 	}

@@ -23,7 +23,6 @@ func (f chatFiles) listRuns() []string {
 	return slices.Sorted(maps.Keys(runs))
 }
 
-// listFinishedPending returns the runs whose pending turn was finished and not removed.
 func (f chatFiles) listFinishedPending() []string {
 	var runs []string
 	for _, run := range slices.Sorted(maps.Keys(f.pending)) {
@@ -72,7 +71,6 @@ func (s Store) listChats(ctx context.Context) (map[string]chatFiles, error) {
 	return chats, nil
 }
 
-// mergeFiles brings the catalog to the files of the vault, which another device or an interrupted write changed.
 func (s Store) mergeFiles(ctx context.Context, catalog conversation.Catalog) (conversation.Catalog, error) {
 	files, err := s.listChats(ctx)
 	if err != nil {
@@ -172,9 +170,8 @@ func (s Store) deleteFinishedPending(ctx context.Context, files map[string]chatF
 	return nil
 }
 
-// moveRevisions starts the revisions of a catalog built from the files after those of the one it replaces, which
-// grew by one for each change.
 func moveRevisions(catalog conversation.Catalog) conversation.Catalog {
+	// The revisions of the catalog this one replaces grew by one for each change, so a time is after all of them.
 	var start uint64
 	for _, chat := range catalog.Chats {
 		if modified := chat.Summary.LastModifiedAt.UnixMilli(); modified > 0 {
