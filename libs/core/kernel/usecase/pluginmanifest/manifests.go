@@ -211,7 +211,7 @@ func listTextKinds(plugin manifest.DiscoveredPlugin) map[string]string {
 	}
 	titles := make(map[string]string, len(plugin.Manifest.Contributes.TextKinds))
 	for _, one := range plugin.Manifest.Contributes.TextKinds {
-		titles[one.Kind] = plugin.EnglishTexts.GetText(one.Title)
+		titles[one.Kind] = one.Title
 	}
 	return titles
 }

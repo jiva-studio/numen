@@ -7,6 +7,7 @@ const MANIFESTS = import.meta.glob<{ readonly id: string }>(
     '../../../../../../../../plugins/views-plex-graph/manifest.json',
     '../../../../../../../../plugins/tools-taxonomy/manifest.json',
     '../../../../../../../../plugins/notes/manifest.json',
+    '../../../../../../../../plugins/tools-history/manifest.json',
   ],
   { eager: true, import: 'default' },
 )
@@ -15,6 +16,7 @@ const LOCALES = import.meta.glob<string>(
     '../../../../../../../../plugins/views-plex-graph/locales/*.json',
     '../../../../../../../../plugins/tools-taxonomy/locales/*.json',
     '../../../../../../../../plugins/notes/locales/*.json',
+    '../../../../../../../../plugins/tools-history/locales/*.json',
   ],
   { eager: true, query: '?raw', import: 'default' },
 )
@@ -22,6 +24,7 @@ const MODULES = import.meta.glob<object>([
   '../../../../../../../../plugins/views-plex-graph/frontend/index.ts',
   '../../../../../../../../plugins/tools-taxonomy/frontend/index.ts',
   '../../../../../../../../plugins/notes/frontend/index.ts',
+  '../../../../../../../../plugins/tools-history/frontend/index.ts',
 ])
 
 /** The id of the plugin Notes, which draws a note. */

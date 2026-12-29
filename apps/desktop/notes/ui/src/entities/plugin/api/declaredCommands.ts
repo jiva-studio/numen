@@ -246,18 +246,33 @@ const describeListFailure = (
   return getMessage(error === WIRE_ERROR_CODE.UNAVAILABLE ? 'serviceUnavailable' : 'internalError')
 }
 
+/** One item as the core lists it. */
+interface WireItem {
+  readonly id: string
+  readonly pluginId: string
+  readonly title: string
+  readonly detail: string
+  readonly params: Readonly<Record<string, string>>
+}
+
+const readItem = ({ id, pluginId, title, detail, params }: WireItem): CommandItem => {
+  const values = params['title']
+    ? { ...params, title: getPluginText(pluginId, params['title'], {}) }
+    : params
+  return {
+    id,
+    title: getPluginText(pluginId, title, values),
+    ...(detail ? { detail: getPluginText(pluginId, detail, values) } : {}),
+  }
+}
+
 const readItemList = (
   request: ItemListRequest,
   answer: {
     readonly error: CommandErrorValue
     readonly message: string
     readonly hasDefaultItem?: boolean
-    readonly items: readonly {
-      readonly id: string
-      readonly title: string
-      readonly detail: string
-      readonly params: Readonly<Record<string, string>>
-    }[]
+    readonly items: readonly WireItem[]
   },
 ): ItemListAnswer => ({
   ...request,
@@ -266,13 +281,7 @@ const readItemList = (
     answer.error === WIRE_ERROR_CODE.UNSPECIFIED
       ? {
           ok: true,
-          value: answer.items.map((item) => ({
-            id: item.id,
-            title: getPluginText(request.pluginId, item.title, item.params),
-            ...(item.detail
-              ? { detail: getPluginText(request.pluginId, item.detail, item.params) }
-              : {}),
-          })),
+          value: answer.items.map(readItem),
         }
       : { ok: false, error: describeListFailure(request.pluginId, answer) },
 })

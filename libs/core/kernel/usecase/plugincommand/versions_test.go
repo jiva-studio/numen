@@ -38,7 +38,7 @@ func TestDeleteTextListsAVersionOfNoKindAsTextAndOneOfNoPluginByItsDate(t *testi
 	lists := commands.ListItems.Execute(t.Context(), getVault(), "talks/a.mp3", []plugincommand.CommandID{{Command: text.DeleteCommand}})
 
 	want := []plugincommand.Item{
-		{ID: "org.example.ears/ears", Title: "version.text", Detail: "org.example.ears", Params: map[string]string{"title": "", "maker": "org.example.ears"}},
+		{ID: "org.example.ears/ears", PluginID: "org.example.ears", Title: "version.text", Detail: "org.example.ears", Params: map[string]string{"title": "", "maker": "org.example.ears"}},
 		{ID: "imported", Title: "version.textCurrent", Detail: "version.date", Params: map[string]string{"title": "", "maker": "", "date": "1778025600000"}},
 	}
 	if len(lists) != 1 || lists[0].Err != nil || !reflect.DeepEqual(lists[0].Items, want) {

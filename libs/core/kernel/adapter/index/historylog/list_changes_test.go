@@ -144,24 +144,24 @@ func TestHasChangeAfterCountsAWriteToThePathAndAMoveFromIt(t *testing.T) {
 	history := f.db.Vaults().History()
 
 	cases := []struct {
-		path string
-		id   historydomain.EntryID
-		want bool
+		path  string
+		after historydomain.Position
+		want  bool
 	}{
-		{"Heat.md", heatWrite.ID, true},
-		{"Lab/Cold.md", coldWrite.ID, false},
-		{"Physics/Heat.md", listed[0].ID, false},
+		{"Heat.md", heatWrite.GetPosition(), true},
+		{"Lab/Cold.md", coldWrite.GetPosition(), false},
+		{"Physics/Heat.md", listed[0].GetPosition(), false},
 	}
 	for _, c := range cases {
-		got, err := history.HasChangeAfter(t.Context(), f.vault.ID, c.path, c.id)
+		got, err := history.HasChangeAfter(t.Context(), f.vault.ID, c.path, c.after)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if got != c.want {
-			t.Errorf("a change of %s after %d: %v, want %v", c.path, c.id, got, c.want)
+			t.Errorf("a change of %s after %d: %v, want %v", c.path, c.after.ID, got, c.want)
 		}
 	}
-	if got, err := history.HasChangeAfter(t.Context(), otherVault, "Heat.md", heatWrite.ID); err != nil || got {
+	if got, err := history.HasChangeAfter(t.Context(), otherVault, "Heat.md", heatWrite.GetPosition()); err != nil || got {
 		t.Errorf("a change of Heat.md in another vault: %v, %v", got, err)
 	}
 }
@@ -175,10 +175,10 @@ func TestHasChangeAfterCountsAMoveOfAFolderAboveThePath(t *testing.T) {
 	cold, ice := f.fileEntries(t, "Lab/Cold.md"), f.fileEntries(t, "Laboratory/Ice.md")
 	history := f.db.Vaults().History()
 
-	if got, err := history.HasChangeAfter(t.Context(), f.vault.ID, "Lab/Cold.md", cold[0].ID); err != nil || !got {
+	if got, err := history.HasChangeAfter(t.Context(), f.vault.ID, "Lab/Cold.md", cold[0].GetPosition()); err != nil || !got {
 		t.Errorf("a move of the folder Lab after the write of Lab/Cold.md: %v, %v", got, err)
 	}
-	if got, err := history.HasChangeAfter(t.Context(), f.vault.ID, "Laboratory/Ice.md", ice[0].ID); err != nil || got {
+	if got, err := history.HasChangeAfter(t.Context(), f.vault.ID, "Laboratory/Ice.md", ice[0].GetPosition()); err != nil || got {
 		t.Errorf("a move of the folder Lab counts for Laboratory/Ice.md: %v, %v", got, err)
 	}
 }

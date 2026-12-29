@@ -2,21 +2,21 @@
 import type { APIRequestContext } from 'playwright/test'
 import { callRPC } from '../../../e2e/desktop/tests/support/vault.js'
 
-/** The title of the version a file has before any plugin makes text of it. */
-const TEXT_LAYER = 'Text layer'
+/** The title of the kind of the version a file has before any plugin makes text of it, as PDF Reader declares it. */
+const TEXT_LAYER = 'text.pageText'
 
 export interface TextVersion {
   id: string
-  title: string
+  titleKey: string
 }
 
 interface VersionItems {
-  items?: (TextVersion & { params?: { title?: string } })[]
+  items?: { id: string; params?: { title?: string } }[]
 }
 
 export const listVersions = async (request: APIRequestContext, filePath: string): Promise<TextVersion[]> => {
   const answer = (await callRPC(request, 'TextVersionService/ListVersionItems', { path: filePath })) as VersionItems
-  return (answer.items ?? []).map(({ id, title, params }) => ({ id, title: params?.title || title }))
+  return (answer.items ?? []).map(({ id, params }) => ({ id, titleKey: params?.title ?? '' }))
 }
 
 export const listVersionIds = async (request: APIRequestContext, filePath: string): Promise<string[]> =>
@@ -27,10 +27,10 @@ export const deleteVersion = async (request: APIRequestContext, filePath: string
 }
 
 export const hasMadeText = async (request: APIRequestContext, filePath: string): Promise<boolean> =>
-  (await listVersions(request, filePath)).some((one) => !one.title.startsWith(TEXT_LAYER))
+  (await listVersions(request, filePath)).some((one) => one.titleKey !== TEXT_LAYER)
 
 export const hasVersions = async (request: APIRequestContext, filePath: string): Promise<boolean> =>
   (await listVersions(request, filePath)).length > 0
 
 export const hasTextLayerVersion = async (request: APIRequestContext, filePath: string): Promise<boolean> =>
-  (await listVersions(request, filePath)).some((one) => one.title.startsWith(TEXT_LAYER))
+  (await listVersions(request, filePath)).some((one) => one.titleKey === TEXT_LAYER)

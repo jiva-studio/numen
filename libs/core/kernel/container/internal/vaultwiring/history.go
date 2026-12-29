@@ -16,7 +16,7 @@ func openHistoryContents(indexPath string) *historyobjects.Objects {
 
 // RecordHistory returns c with writers that record every write into the history of db within the limits in force.
 func RecordHistory(c Parts, db *Index, limits history.Limits) Parts {
-	c.Writers.History = historylog.NewRecorder(db.Vaults().History(), openHistoryContents(c.IndexPath), c.Clock, limits)
+	c.Writers.History = historylog.NewRecorder(db.Vaults().History(), openHistoryContents(c.IndexPath), c.Clock, GetEntropy(), limits)
 	return c
 }
 

@@ -17,8 +17,8 @@ import (
 type ChangeEntries interface {
 	// FindEntry returns the entry of the vault with the id, or history.ErrEntryNotFound.
 	FindEntry(ctx context.Context, vaultID domain.VaultID, id historydomain.EntryID) (historydomain.Entry, error)
-	// HasChangeAfter reports whether an entry after id wrote the path, or moved or removed the file or a folder above it.
-	HasChangeAfter(ctx context.Context, vaultID domain.VaultID, path string, id historydomain.EntryID) (bool, error)
+	// HasChangeAfter reports whether an entry after the position wrote the path, or moved or removed the file or a folder above it.
+	HasChangeAfter(ctx context.Context, vaultID domain.VaultID, path string, after historydomain.Position) (bool, error)
 }
 
 // FileCreator creates files of a vault.
@@ -111,7 +111,7 @@ func (u *RestoreChange) findVault(vaultID domain.VaultID) (domain.Vault, error) 
 }
 
 func (u *RestoreChange) checkLatest(ctx context.Context, vaultID domain.VaultID, entry historydomain.Entry) error {
-	isChanged, err := u.entries.HasChangeAfter(ctx, vaultID, entry.Path, entry.ID)
+	isChanged, err := u.entries.HasChangeAfter(ctx, vaultID, entry.Path, entry.GetPosition())
 	if err != nil {
 		return err
 	}

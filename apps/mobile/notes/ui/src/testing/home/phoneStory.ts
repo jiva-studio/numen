@@ -21,6 +21,7 @@ import { createStoryUsage } from '@/testing/usage'
 import { createStoryThemes } from '@/testing/settings/storyThemes'
 import { createChatAgent } from './fixtures/chats'
 import type { StoryTrouble } from './fixtures/core'
+import { createHistoryTransport } from './fixtures/history'
 import { useListeningStandIn } from './fixtures/listening'
 import { startPlex } from './fixtures/plex'
 import { RECENT, type StoryVault } from './fixtures/vaults'
@@ -36,6 +37,7 @@ const loadPhone = async (
   const lastPath = ref<string | null>(null)
   const plexPath = ref<string | null>(null)
   const requested = shallowRef<NoteRequest | null>(null)
+  const requestedTab = shallowRef<{ readonly tab: string } | null>(null)
   // The app reads the settings, which set the texts of the plugins, before it starts the plugins.
   const settingsPhone = createSettingsPhone({
     themes: createStoryThemes(),
@@ -45,6 +47,11 @@ const loadPhone = async (
   })
   const plex = await startPlex({
     clients: phone.clients,
+    transport: createHistoryTransport(),
+    getVault: () => vault.value,
+    openTab: (tab) => {
+      requestedTab.value = { tab }
+    },
     getEntries: phone.getEntries,
     lastPath,
     plexPath,
@@ -66,6 +73,7 @@ const loadPhone = async (
     lastPath,
     plexPath,
     requested,
+    requestedTab,
     device,
     ...plex,
     settings: settingsPhone,
@@ -133,7 +141,7 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
     template: `
       <div data-testid="phone" style="position: relative; block-size: 100dvh; overflow: hidden">
         <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
-          :menu="{ vaults, health, usage, subscription }" :identity="identity" :watch-vault="watch" :device="device" :agent="agent" :plugins="{ kinds: phone.kinds.value, styles: phone.styles, isLoading: false, failure: '' }" :requested="requested" :plex-path="plexPath"
+          :menu="{ vaults, health, usage, subscription }" :identity="identity" :watch-vault="watch" :device="device" :agent="agent" :plugins="{ kinds: phone.kinds.value, styles: phone.styles, isLoading: false, failure: '', slots: phone.slots, requestedTab }" :requested="requested" :plex-path="plexPath"
           @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">
           <template #plex="{ showFailure }">
             <PlexTab :key="vault.id" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath"

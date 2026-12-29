@@ -36,10 +36,24 @@ const (
 	KindRemove Kind = "remove"
 )
 
-// EntryID is the place of an entry in the history of the vaults.
+// EntryID is the row of an entry in the history of the vaults.
 type EntryID int64
 
-// Entry is one write through the core to a file of a vault, with ID its place in the history. Path is where the file
+// Position is the sort key of an entry in the history: its time, then its row.
+type Position struct {
+	Time time.Time
+	ID   EntryID
+}
+
+// IsAfter reports whether p is later in the history than other.
+func (p Position) IsAfter(other Position) bool {
+	if !p.Time.Equal(other.Time) {
+		return p.Time.After(other.Time)
+	}
+	return p.ID > other.ID
+}
+
+// Entry is one write through the core to a file of a vault, with ID its row in the history. Path is where the file
 // is after the write; PathBefore is where a move or a removal found it, and empty for a write and a creation. A hash
 // is the SHA-256 of the content, and empty where there was no file. Caller is the plugin that made the write, empty
 // for the person. ChangeSet is what the entry was written together with, empty for a write on its own, and
@@ -58,6 +72,9 @@ type Entry struct {
 	RevertsChangeSet string
 	IsReverted       bool
 }
+
+// GetPosition returns the sort key of the entry.
+func (e Entry) GetPosition() Position { return Position{Time: e.Time, ID: e.ID} }
 
 // Source is who made the entries a listing keeps.
 type Source string

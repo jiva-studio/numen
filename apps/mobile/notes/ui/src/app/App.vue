@@ -130,6 +130,8 @@ function getLevel(): number {
         styles: services.phone.styles,
         isLoading: services.phone.loading.isLoading.value,
         failure: services.phone.loading.noteFailure.value,
+        slots: services.phone.slots,
+        requestedTab: services.requestedTab.value,
       }"
       :requested="services.focus.requested.value"
       :plex-path="services.focus.lastPath.value"

@@ -5,16 +5,12 @@
 import { computed, ref, shallowRef, type ComputedRef, type Ref } from 'vue'
 import { runInBackground } from '@numen/ui'
 import {
-  formatErrorMessage,
   type Disposable,
-  type HistoryChange,
   type HistoryHost,
-  type HistoryQuery,
   type VaultSummary,
   type VaultsHost,
 } from '@numen/plugin-sdk'
 import {
-  addPlugins,
   describeHistoryFailure,
   describeRestoreFailure,
   describeSetOutcome,
@@ -23,13 +19,12 @@ import {
   parseSourceChoice,
   type TimeFormat,
 } from '../lib/changes'
+import { createChangePages, type HistoryPhase, type PageQuery } from './pages'
 import type { HistoryItem, Choice } from '../types'
 import { t } from '../lib/t'
 
 /** How many changes one page holds. */
 export const PAGE_SIZE = 100
-
-type HistoryPhase = 'loading' | 'ready' | 'failed' | 'unavailable'
 
 /** The vaults the tab can show and the one it shows. */
 interface VaultChoice {
@@ -75,68 +70,6 @@ export interface HistoryController {
   readonly view: HistoryView
   start(): void
   stop(): void
-}
-
-/** Where the pages of changes are read from, and the vault and filter they are read for. */
-type PageQuery = Omit<HistoryQuery, 'before' | 'limit'>
-
-function createChangePages(history: HistoryHost | undefined, format: TimeFormat, pageSize: number) {
-  const loaded = shallowRef<readonly HistoryChange[]>([])
-  const plugins = shallowRef<ReadonlyMap<string, string>>(new Map())
-  const phase = ref<HistoryPhase>(history ? 'loading' : 'unavailable')
-  const failure = ref('')
-  const hasMore = ref(false)
-  let request = 0
-  let isResetting = false
-
-  const startReset = (): number => {
-    isResetting = true
-    hasMore.value = false
-    return ++request
-  }
-
-  const showPage = (page: readonly HistoryChange[], isReset: boolean) => {
-    loaded.value = isReset ? page : [...loaded.value, ...page]
-    plugins.value = addPlugins(plugins.value, page)
-    hasMore.value = page.length === pageSize
-    phase.value = 'ready'
-  }
-
-  const getPageCursor = (isReset: boolean): number => (isReset ? 0 : (loaded.value.at(-1)?.id ?? 0))
-
-  const load = async (query: PageQuery, isReset: boolean): Promise<void> => {
-    if (!history || query.vaultId === '' || (!isReset && isResetting)) return
-    const asked = isReset ? startReset() : ++request
-    const answer = await history.listChanges({
-      ...query,
-      before: getPageCursor(isReset),
-      limit: pageSize,
-    })
-    if (asked !== request) return
-    isResetting = false
-    if (!answer.ok) {
-      phase.value = 'failed'
-      failure.value = describeHistoryFailure(answer.error.error)
-      return
-    }
-    showPage(answer.value, isReset)
-  }
-
-  return {
-    phase,
-    failure,
-    items: computed(() => groupChanges(loaded.value, format)),
-    hasMore,
-    plugins,
-    load,
-    cancel: () => {
-      request++
-    },
-    fail: (error: unknown) => {
-      phase.value = 'failed'
-      failure.value = formatErrorMessage(error)
-    },
-  }
 }
 
 function createUndo(
@@ -190,18 +123,15 @@ export function createHistoryView(deps: {
   const vaultId = ref('')
   const source = ref('all')
   const search = ref('')
-  const pages = createChangePages(
-    deps.vaults ? deps.history : undefined,
-    deps.format,
-    deps.pageSize,
-  )
+  const pages = createChangePages(deps.vaults ? deps.history : undefined, deps.pageSize)
+  const items = computed(() => groupChanges(pages.loaded.value, deps.format))
   const getQuery = (): PageQuery => ({
     vaultId: vaultId.value,
     path: search.value,
     ...parseSourceChoice(source.value),
   })
-  const reload = () => pages.load(getQuery(), true)
-  const run = (task: Promise<void>) => runInBackground(task, pages.fail)
+  const reload = () => pages.requests.load(getQuery(), true)
+  const run = (task: Promise<void>) => runInBackground(task, pages.requests.fail)
   const undo = createUndo(deps.history, vaultId, reload, run)
   let watching: Disposable | undefined
 
@@ -234,9 +164,9 @@ export function createHistoryView(deps: {
       changes: {
         phase: pages.phase,
         failure: pages.failure,
-        items: pages.items,
+        items,
         hasMore: pages.hasMore,
-        loadMore: () => run(pages.load(getQuery(), false)),
+        loadMore: () => run(pages.requests.load(getQuery(), false)),
       },
       undo,
     },
@@ -251,7 +181,7 @@ export function createHistoryView(deps: {
     stop: () => {
       watching?.dispose()
       watching = undefined
-      pages.cancel()
+      pages.requests.cancel()
     },
   }
 }

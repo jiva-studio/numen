@@ -271,9 +271,9 @@ type savingAfterCheck struct {
 }
 
 func (s savingAfterCheck) HasChangeAfter(
-	ctx context.Context, vaultID domain.VaultID, path string, id historydomain.EntryID,
+	ctx context.Context, vaultID domain.VaultID, path string, after historydomain.Position,
 ) (bool, error) {
-	isChanged, err := s.ChangeEntries.HasChangeAfter(ctx, vaultID, path, id)
+	isChanged, err := s.ChangeEntries.HasChangeAfter(ctx, vaultID, path, after)
 	s.save()
 	return isChanged, err
 }

@@ -5,7 +5,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// Parts is what one plugin has and whether the host runs it. TextKinds holds the English titles by kind.
+// Parts is what one plugin has and whether the host runs it. TextKinds holds the declared titles by kind.
 type Parts struct {
 	HasBackend          bool
 	HasFrontend         bool

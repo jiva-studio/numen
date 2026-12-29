@@ -19,6 +19,7 @@ import { createPluginSettingValues } from '@/entities/plugin-settings'
 import { createNoteCommands } from '@/features/note-create'
 import { createMobileClients } from '@/shared/api/clients'
 import { createPhonePluginHost } from './createPhonePluginHost'
+import { createPluginTabServices } from '@/features/plugin-tab'
 import { createPhoneWorkspace } from './createPhoneWorkspace'
 import { startPhonePlugins } from './startPhonePlugins'
 
@@ -75,6 +76,10 @@ async function startTwoPlugins() {
     commands: createNoteCommands(() => undefined),
     notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes), clients.search),
     relations: createRelations(clients.notes, async () => []),
+    tabs: createPluginTabServices(createCoreTransport({}), () => ({
+      id: 'garden',
+      name: 'Garden',
+    })),
     settings: createPluginSettingValues({
       read: () => Promise.resolve(asValue([])),
       write: () => Promise.resolve(asValue(undefined)),
