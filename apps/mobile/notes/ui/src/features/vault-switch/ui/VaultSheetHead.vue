@@ -3,8 +3,8 @@
  * The head of the vault list, nothing while it has nothing to say: the `problems` slot; once the phone is known to
  * have no identity, "Turn on sync"; and what the list itself says when it is empty or not read.
  */
-import { computed } from 'vue'
-import { Cloud } from '@lucide/vue'
+import { computed, useId } from 'vue'
+import { CloudUpload } from '@lucide/vue'
 import { t } from '@/shared/lib/t'
 import type { useVaultListing } from '../model/useVaultListing'
 import VaultListStatus from './VaultListStatus.vue'
@@ -18,6 +18,8 @@ const emit = defineEmits<{ 'open-settings': [] }>()
 defineSlots<{ problems?: () => unknown }>()
 
 /* --------------------------------- State ---------------------------------- */
+const titleId = useId()
+const hintId = useId()
 const isUnlinked = computed(() => props.listing.phoneIdentity.value === undefined)
 const problem = computed(() => props.listing.localProblem.value)
 const isEmpty = computed(
@@ -29,17 +31,26 @@ const isLoading = computed(
 </script>
 
 <template>
-  <div v-if="isUnlinked || $slots.problems || isEmpty || problem" class="vault-sheet-head">
+  <div
+    v-if="isUnlinked || $slots.problems || isEmpty || problem"
+    class="vault-sheet-head"
+    :class="{ 'vault-sheet-head--unlinked': isUnlinked }"
+  >
     <slot name="problems" />
     <button
       v-if="isUnlinked"
       type="button"
       class="vault-sheet-head__row"
       data-testid="turn-on-sync"
+      :aria-labelledby="titleId"
+      :aria-describedby="hintId"
       @click="emit('open-settings')"
     >
-      <Cloud class="vault-sheet-head__lead" :size="20" aria-hidden="true" />
-      {{ t('vaults.turnOnSync') }}
+      <CloudUpload class="vault-sheet-head__lead" :size="24" aria-hidden="true" />
+      <span>
+        <span :id="titleId" class="vault-sheet-head__title">{{ t('vaults.turnOnSync') }}</span>
+        <span :id="hintId" class="vault-sheet-head__hint">{{ t('vaults.turnOnSyncHint') }}</span>
+      </span>
     </button>
     <VaultListStatus
       v-if="isEmpty || problem"
@@ -57,7 +68,11 @@ const isLoading = computed(
   gap: 0.25rem;
 }
 
-.vault-sheet-head::after {
+.vault-sheet-head--unlinked {
+  margin-block-end: var(--numen-sheet-inset);
+}
+
+.vault-sheet-head:not(.vault-sheet-head--unlinked)::after {
   margin: 0.25rem 0.75rem 0.5rem;
   border-block-start: 1px solid var(--numen-rule);
   content: '';
@@ -73,10 +88,9 @@ const isLoading = computed(
   padding: 0.5rem 0.75rem;
   border: 0;
   border-radius: var(--numen-radius-sheet-row);
-  background: transparent;
+  background: var(--numen-selection-match);
   color: var(--numen-ink);
   font: inherit;
-  font-weight: var(--numen-weight-semibold);
   text-align: start;
   cursor: pointer;
 }
@@ -89,5 +103,18 @@ const isLoading = computed(
 .vault-sheet-head__lead {
   flex: none;
   inline-size: var(--numen-sheet-lead);
+  color: var(--numen-accent);
+}
+
+.vault-sheet-head__title {
+  display: block;
+  font-weight: var(--numen-weight-semibold);
+}
+
+.vault-sheet-head__hint {
+  display: block;
+  margin-block-start: 0.125rem;
+  color: var(--numen-hushed);
+  font-size: var(--numen-text-2);
 }
 </style>

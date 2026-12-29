@@ -3,7 +3,7 @@
  * The sheet of vaults that the avatar opens, listed each time it opens: the vaults of the phone with the open one
  * marked, the synced vaults that are not on the phone yet, "Settings" (emitted as
  * `open-settings`) and "New vault". Above them `VaultSheetHead` draws the `problems` slot and "Turn on sync", emitted
- * as `open-settings` too. What the sheet reads of the identity and the synced vaults is emitted as `sync-read` once each read is over: the
+ * as `open-settings` with the account. What the sheet reads of the identity and the synced vaults is emitted as `sync-read` once each read is over: the
  * identity, undefined for none and null while it is not read, why they could not be read, empty when they were, and
  * whether a vault of the phone is synced. The vault the core opened from a choice is emitted as `opened`; a
  * vault that does not open is emitted as `failure`. `busy` is true while a vault opens, when the vault on
@@ -40,7 +40,7 @@ const emit = defineEmits<{
   opened: [vault: Vault]
   failure: [failure: ActionFailure]
   busy: [isBusy: boolean]
-  'open-settings': [section?: 'subscription']
+  'open-settings': [section?: 'account' | 'subscription']
   'sync-read': [identity: PhoneIdentity | null | undefined, problem: string, isVaultSynced: boolean]
 }>()
 
@@ -103,7 +103,7 @@ function onFoot(id: string): void {
 
 function onOpenFromHead(): void {
   isOpen.value = false
-  emit('open-settings')
+  emit('open-settings', 'account')
 }
 
 function onOpenUsage(): void {
