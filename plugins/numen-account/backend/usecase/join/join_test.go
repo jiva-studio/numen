@@ -165,11 +165,49 @@ func TestJoin_ShowsNothingWhileTheServerIsAway(t *testing.T) {
 }
 
 // chooser counts the choices of the account server.
-type chooser struct{ count int }
+type chooser struct {
+	count int
+	err   error
+}
 
 func (c *chooser) Execute(context.Context) error {
 	c.count++
-	return nil
+	return c.err
+}
+
+// brokenHealth shows nothing: each call fails.
+type brokenHealth struct{ err error }
+
+func (h brokenHealth) Report(context.Context, health.Item) error { return h.err }
+
+func (h brokenHealth) Clear(context.Context, string) error { return h.err }
+
+func TestJoin_KeepsTheChoiceWhenTheWarningCannotBeCleared(t *testing.T) {
+	t.Parallel()
+	unreachable, chosen := errors.New("the host does not answer"), &chooser{}
+	pending := &restore{isPending: true}
+	use := join.NewJoin(join.Deps{Identity: pending, Server: &server{chain: []byte("chain"), isFound: true}, Choose: chosen, Health: brokenHealth{err: unreachable}})
+
+	isJoined, err := use.Execute(t.Context())
+
+	if !errors.Is(err, unreachable) || !isJoined || !pending.isCompleted || chosen.count != 1 {
+		t.Errorf("Execute = %v, %v, completed %v, chosen %d times; want the join done and the server chosen", isJoined, err, pending.isCompleted, chosen.count)
+	}
+}
+
+func TestJoin_KeepsTheRestorePendingUntilTheChoiceIsRecorded(t *testing.T) {
+	t.Parallel()
+	unwritable, woken := errors.New("the data file cannot be written"), 0
+	pending, chosen := &restore{isPending: true}, &chooser{err: unwritable}
+	use := join.NewJoin(join.Deps{Identity: pending, Server: &server{chain: []byte("chain"), isFound: true}, Choose: chosen, Wake: func() { woken++ }})
+
+	if isJoined, err := use.Execute(t.Context()); !errors.Is(err, unwritable) || isJoined || pending.isCompleted || woken != 0 {
+		t.Fatalf("Execute = %v, %v, completed %v, woken %d times; want the restore kept for the next join", isJoined, err, pending.isCompleted, woken)
+	}
+	chosen.err = nil
+	if isJoined, err := use.Execute(t.Context()); err != nil || !isJoined || !pending.isCompleted || woken != 1 {
+		t.Errorf("Execute = %v, %v, completed %v, woken %d times; want the restore completed", isJoined, err, pending.isCompleted, woken)
+	}
 }
 
 func TestJoin_ChoosesTheServerOnlyForAKnownAccount(t *testing.T) {
