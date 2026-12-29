@@ -25,6 +25,7 @@ type modelLoader[S any] struct {
 	ports    loaderPorts[S]
 	embedder ports.Embedder
 	opening  *modelLoad
+	isClosed bool
 }
 
 // modelLoad is one load of the model, which runs on its own goroutine so that a download holds no lock
@@ -42,12 +43,12 @@ type modelLoad struct {
 var errSuperseded = errors.New("the model was changed while it opened")
 
 func newModelLoader[S any](lock sync.Locker, ports loaderPorts[S]) *modelLoader[S] {
-	return &modelLoader[S]{lock: lock, ports: ports, embedder: nil, opening: nil}
+	return &modelLoader[S]{lock: lock, ports: ports, embedder: nil, opening: nil, isClosed: false}
 }
 
 // Get returns the loaded model. A call that finds none starts the load with start, which runs with
 // the lock held, and waits for it; a call that finds a load in progress waits for that one. A load
-// outlives the call that started it.
+// outlives the call that started it. A closed loader starts no load and returns ports.ErrClosed.
 func (l *modelLoader[S]) Get(ctx context.Context, start func() S) (ports.Embedder, error) {
 	for {
 		emb, err := l.wait(ctx, start)
@@ -59,6 +60,10 @@ func (l *modelLoader[S]) Get(ctx context.Context, start func() S) (ports.Embedde
 
 func (l *modelLoader[S]) wait(ctx context.Context, start func() S) (ports.Embedder, error) {
 	l.lock.Lock()
+	if l.isClosed {
+		l.lock.Unlock()
+		return nil, ports.ErrClosed
+	}
 	if l.embedder != nil {
 		emb := l.embedder
 		l.lock.Unlock()
@@ -142,6 +147,7 @@ func (l *modelLoader[S]) IsOpening() bool {
 // model that load opened late.
 func (l *modelLoader[S]) Close() error {
 	l.lock.Lock()
+	l.isClosed = true
 	op := l.opening
 	if op != nil {
 		op.isAwaited = true
