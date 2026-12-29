@@ -13,13 +13,19 @@ const createEntry = (owner: string, id: string, title: string, description: stri
   isOn: true,
 })
 
-const answers = {
-  ListSyncedData: {
-    entries: [
-      createEntry('', 'history', 'History of changes', 'Earlier versions of your notes'),
-      createEntry('sample.search', 'embeddings', 'Embeddings', 'Data for search by meaning'),
-    ],
-  },
+function createAnswers() {
+  let entries = [
+    createEntry('', 'history', 'History of changes', 'Earlier versions of your notes'),
+    createEntry('sample.search', 'embeddings', 'Embeddings', 'Data for search by meaning'),
+  ]
+  return {
+    ListSyncedData: () => ({ entries }),
+    SetSyncedData: (body: unknown) => {
+      const sent = body as { id: string; isOn: boolean }
+      entries = entries.map((one) => (one.id === sent.id ? { ...one, isOn: sent.isOn } : one))
+      return {}
+    },
+  }
 }
 
 const meta: Meta = {
@@ -27,7 +33,10 @@ const meta: Meta = {
   component: SettingsScreen,
   parameters: { layout: 'fullscreen' },
   loaders: [
-    () => Promise.resolve({ phone: createSettingsPhone({ themes: createStoryThemes(), answers }) }),
+    () => {
+      const setup = { themes: createStoryThemes(), answers: createAnswers() }
+      return Promise.resolve({ phone: createSettingsPhone(setup) })
+    },
   ],
   render: (_, { loaded }) => ({
     components: { SettingsScreen },
