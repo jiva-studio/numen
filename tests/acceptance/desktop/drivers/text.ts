@@ -3,7 +3,7 @@ import path from 'node:path'
 import { expect } from 'playwright/test'
 import type { ApplicationDriver } from './application.js'
 import type { WindowDriver } from './window.js'
-import { getLinkNotePath, getCurrentVersionLabel, getVersionTitle, MOCKED_SPEECH_MODEL, type TabKindChoice, type TextKind } from './rules.js'
+import { getLinkNotePath, getCurrentVersionLabel, getVersionKey, MOCKED_SPEECH_MODEL, type TabKindChoice, type TextKind } from './rules.js'
 import { TabPanel } from './components/TabPanel.js'
 import type { Scenario } from './scenario.js'
 import type { TabDriver } from './tabs.js'
@@ -59,14 +59,14 @@ export class TextDriver {
   async expectVersion(filePath: string, kind: TextKind): Promise<void> {
     const { request } = this.scenario.page
     await expect
-      .poll(async () => (await listVersions(request, filePath)).some((one) => one.title.startsWith(getVersionTitle(kind))))
+      .poll(async () => (await listVersions(request, filePath)).some((one) => one.titleKey === getVersionKey(kind)))
       .toBe(true)
   }
 
   async expectNoVersion(filePath: string, kind: TextKind): Promise<void> {
     const { request } = this.scenario.page
     await expect
-      .poll(async () => (await listVersions(request, filePath)).some((one) => one.title.startsWith(getVersionTitle(kind))))
+      .poll(async () => (await listVersions(request, filePath)).some((one) => one.titleKey === getVersionKey(kind)))
       .toBe(false)
   }
 

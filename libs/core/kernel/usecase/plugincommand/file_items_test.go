@@ -52,7 +52,7 @@ func TestFileCommandListsItemsOverMatchingFileAndRunsPickedItem(t *testing.T) {
 
 	got := list.Execute(t.Context(), getVault(), audio, commands)
 	want := []plugincommand.ItemList{{CommandID: command, Items: []plugincommand.Item{
-		{ID: "device", Title: "command.onThisDevice", Params: map[string]string{"model": "Parakeet"}, Detail: "Ears"},
+		{ID: "device", PluginID: earsID, Title: "command.onThisDevice", Params: map[string]string{"model": "Parakeet"}, Detail: "Ears"},
 	}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("items for %q = %+v, want %+v", audio, got, want)

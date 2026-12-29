@@ -79,17 +79,17 @@ func TestGetParts_ReadsNoListingOfThePlugins(t *testing.T) {
 	}
 }
 
-func TestGetParts_ReadsTheNameAndTheEnglishTitlesOfTheTextKindsOfThePlugin(t *testing.T) {
+func TestGetParts_ReadsTheNameAndTheTitlesOfTheTextKindsOfThePlugin(t *testing.T) {
 	host := &manifestHost{plugins: []manifest.DiscoveredPlugin{
 		{Manifest: manifest.Manifest{
 			ID: "md.numen.ears", Name: "Transcription", Backend: manifest.Backend{Entrypoint: "bin/ears"},
 			Contributes: manifest.Contributes{TextKinds: []manifest.TextKind{{Kind: "transcript", Title: "text.transcript"}}},
-		}, EnglishTexts: manifest.EnglishTexts{"text.transcript": "Transcript"}},
+		}},
 	}}
 
 	parts := New(host).GetParts("md.numen.ears")
 
-	if parts.Name != "Transcription" || parts.TextKinds["transcript"] != "Transcript" {
+	if parts.Name != "Transcription" || parts.TextKinds["transcript"] != "text.transcript" {
 		t.Fatalf("got %+v", parts)
 	}
 }

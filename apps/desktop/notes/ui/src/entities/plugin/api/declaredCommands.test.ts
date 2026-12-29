@@ -17,6 +17,9 @@ const request = {
   deleteVersion: vi.fn(),
 }
 
+/** An item from the core always carries its plugin and its values, empty where it has none. */
+const ITEM = { pluginId: '', detail: '', params: {} }
+
 interface Listed {
   commands?: object[]
   slots?: { entry?: object }[]
@@ -414,7 +417,7 @@ describe('the items of a command', () => {
         {
           pluginId: 'org.example.ink',
           command: 'ink.proofread',
-          items: [{ id: 'org.example.ears/ears', title: 'transcript (live)' }],
+          items: [{ ...ITEM, id: 'org.example.ears/ears', title: 'transcript (live)' }],
           error: WIRE_ERROR_CODE.UNSPECIFIED,
           message: '',
         },
@@ -579,23 +582,42 @@ describe('the handlers of shared commands', () => {
 describe('the commands the application serves itself', () => {
   afterEach(() => setPluginLocales([], createTranslator))
 
-  it('show the title and the detail of a text version as the sentences of their keys', async () => {
-    const en = JSON.stringify({
+  it('show a text version with the kind its own plugin declares, in a sentence of the core', async () => {
+    const core = JSON.stringify({
       'version.current': '{title}, in use',
       'version.makerAndDate': '{maker} on {date, date, long}',
     })
-    setPluginLocales([{ id: '', locales: { en } }], createTranslator)
+    setPluginLocales(
+      [
+        { id: '', locales: { en: core } },
+        { id: 'org.example.ears', locales: { en: '{"text.transcript":"Heard words"}' } },
+        { id: 'org.example.viewer', locales: { en: '{"text.transcript":"Typed words"}' } },
+      ],
+      createTranslator,
+    )
+    const params = { maker: 'Transcription', date: String(Date.UTC(2026, 10, 8, 12)) }
     request.listVersionItems.mockResolvedValue({
       items: [
         {
           id: 'org.example.ears/ears',
+          pluginId: 'org.example.ears',
           title: 'version.current',
           detail: 'version.makerAndDate',
-          params: {
-            title: 'Transcript',
-            maker: 'Transcription',
-            date: String(Date.UTC(2026, 10, 8, 12)),
-          },
+          params: { ...params, title: 'text.transcript' },
+        },
+        {
+          id: 'org.example.viewer/edit-1',
+          pluginId: 'org.example.viewer',
+          title: 'text.transcript',
+          detail: 'version.makerAndDate',
+          params: { ...params, title: 'text.transcript' },
+        },
+        {
+          id: 'org.example.gone/gone',
+          pluginId: 'org.example.gone',
+          title: 'version.current',
+          detail: 'org.example.gone',
+          params: { title: 'transcript', maker: 'org.example.gone' },
         },
       ],
       error: WIRE_ERROR_CODE.UNSPECIFIED,
@@ -606,13 +628,16 @@ describe('the commands the application serves itself', () => {
       { pluginId: '', command: 'app:version.delete' },
     ])
 
+    const detail = 'Transcription on November 8, 2026'
     expect(list?.result).toStrictEqual({
       ok: true,
       value: [
+        { id: 'org.example.ears/ears', title: 'Heard words, in use', detail },
+        { id: 'org.example.viewer/edit-1', title: 'Typed words', detail },
         {
-          id: 'org.example.ears/ears',
-          title: 'Transcript, in use',
-          detail: 'Transcription on November 8, 2026',
+          id: 'org.example.gone/gone',
+          title: 'transcript, in use',
+          detail: 'org.example.gone',
         },
       ],
     })
@@ -624,14 +649,21 @@ describe('the commands the application serves itself', () => {
         {
           pluginId: 'org.example.ink',
           command: 'ink.proofread',
-          items: [{ id: 'org.example.ears/ears', title: 'transcript (live)' }],
+          items: [{ ...ITEM, id: 'org.example.ears/ears', title: 'transcript (live)' }],
           error: WIRE_ERROR_CODE.UNSPECIFIED,
           message: '',
         },
       ],
     })
     request.listVersionItems.mockResolvedValue({
-      items: [{ id: 'org.example.viewer/edit-1', title: 'transcript', detail: 'edited' }],
+      items: [
+        {
+          ...ITEM,
+          id: 'org.example.viewer/edit-1',
+          title: 'transcript',
+          detail: 'edited',
+        },
+      ],
       error: WIRE_ERROR_CODE.UNSPECIFIED,
       message: '',
     })

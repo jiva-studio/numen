@@ -21,13 +21,14 @@ type CommandID struct {
 	Command  string
 }
 
-// Item is one thing a command with items runs over. Params are the values of Title and Detail where they
-// are keys.
+// Item is one thing a command with items runs over. PluginID names the plugin whose locale files Title belongs
+// to. Params are the values of Title and Detail where they are keys.
 type Item struct {
-	ID     string
-	Title  string
-	Params map[string]string
-	Detail string
+	ID       string
+	PluginID string
+	Title    string
+	Params   map[string]string
+	Detail   string
 }
 
 // ItemList is the items one command offers, or why they cannot be listed.
@@ -122,7 +123,7 @@ func (u ListItems) listFileItems(ctx context.Context, entry plugin.CommandEntry,
 	items := make([]Item, 0, len(listed))
 	parts := u.list.commands.GetParts(entry.PluginID)
 	for _, one := range listed {
-		items = append(items, Item{ID: one.ID, Title: one.Title, Params: one.Params, Detail: parts.Name})
+		items = append(items, Item{ID: one.ID, PluginID: entry.PluginID, Title: one.Title, Params: one.Params, Detail: parts.Name})
 	}
 	return ItemList{Items: items}
 }
@@ -153,7 +154,10 @@ func newVersionItem(item text.VersionItem, parts plugin.Parts) Item {
 	if !item.CreateTime.IsZero() {
 		params[paramDate] = strconv.FormatInt(item.CreateTime.UnixMilli(), 10)
 	}
-	return Item{ID: string(item.Version), Title: getVersionTitle(item, params[paramTitle]), Detail: getVersionDetail(item, params[paramMaker]), Params: params}
+	return Item{
+		ID: string(item.Version), PluginID: item.PluginID, Params: params,
+		Title: getVersionTitle(item, params[paramTitle]), Detail: getVersionDetail(item, params[paramMaker]),
+	}
 }
 
 func getKindTitle(kind string, parts plugin.Parts) string {

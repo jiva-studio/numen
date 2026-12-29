@@ -91,7 +91,7 @@ func (namingPlugins) GetParts(pluginID string) plugin.Parts {
 	if pluginID != "org.example.ears" {
 		return plugin.Parts{}
 	}
-	return plugin.Parts{Name: "Transcription", TextKinds: map[string]string{"transcript": "Transcript"}}
+	return plugin.Parts{Name: "Transcription", TextKinds: map[string]string{"transcript": "text.transcript"}}
 }
 
 func TestListVersionItems_OfDeleteTextNamesAVersionByItsDeclaredKindAndDetailsItsPluginAndDate(t *testing.T) {
@@ -100,17 +100,17 @@ func TestListVersionItems_OfDeleteTextNamesAVersionByItsDeclaredKindAndDetailsIt
 	list := listVersionItems(t, handler, "talks/a.mp3")
 
 	type versionText struct {
-		title, detail string
-		params        map[string]string
+		pluginID, title, detail string
+		params                  map[string]string
 	}
 	var got []versionText
 	for _, one := range list.GetItems() {
-		got = append(got, versionText{one.GetTitle(), one.GetDetail(), one.GetParams()})
+		got = append(got, versionText{one.GetPluginId(), one.GetTitle(), one.GetDetail(), one.GetParams()})
 	}
 	date := strconv.FormatInt(time.Date(2026, time.November, 8, 10, 0, 0, 0, time.UTC).UnixMilli(), 10)
 	want := []versionText{
-		{"version.current", "version.makerAndDate", map[string]string{"title": "Transcript", "maker": "Transcription", "date": date}},
-		{"edit", "version.makerAndDate", map[string]string{"title": "edit", "maker": "org.example.viewer", "date": date}},
+		{"org.example.ears", "version.current", "version.makerAndDate", map[string]string{"title": "text.transcript", "maker": "Transcription", "date": date}},
+		{"org.example.viewer", "edit", "version.makerAndDate", map[string]string{"title": "edit", "maker": "org.example.viewer", "date": date}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
