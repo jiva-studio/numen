@@ -17,17 +17,14 @@ option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen
 // A version made by the calling plugin is named by its key; any version is
 // named by its id, which is the plugin id and the key joined by "/".
 service HostTextService {
-  // PutTextVersion records a version of the calling plugin, or replaces the
-  // record it has under the key. The plugin writes the version's file into its
-  // folder first; the host reads the file and records its hash. Every put
-  // reindexes the file.
+  // PutTextVersion stores the text of a version of the calling plugin, or replaces
+  // the one it has under the key. Every put reindexes the file.
   rpc PutTextVersion(PutTextVersionRequest) returns (PutTextVersionResponse);
 
   // ListTextVersions lists the versions of a file and names the live one.
   rpc ListTextVersions(ListTextVersionsRequest) returns (ListTextVersionsResponse);
 
-  // ReadText returns one page of any version's segments, read by the host from
-  // the version's file.
+  // ReadText returns one page of any version's segments.
   rpc ReadText(ReadTextRequest) returns (ReadTextResponse);
 }
 
@@ -44,9 +41,9 @@ message TextSourceProperty {
 // input_hash is the hash of that version. source_property names a property of
 // the note: the version is live while the note's frontmatter holds the key as
 // that string, and input_hash is empty. With neither, the version is made from
-// the file, and input_hash is the SHA-256, in hex, of the file's bytes. file
-// is the name of the version's file in the folder of the plugin that made it;
-// text_hash is the SHA-256 of that file's bytes.
+// the file, and input_hash is the SHA-256, in hex, of the file's bytes.
+// text_hash is the SHA-256 of the segments as JSON Lines. is_partial is set
+// while the plugin still makes the text.
 // kind is what the text is, as the plugin that made it names it;
 // the host compares it as an opaque string.
 message TextVersion {
@@ -59,8 +56,8 @@ message TextVersion {
   string input_hash = 7;
   string text_hash = 8;
   int64 create_time_unix_ms = 9;
-  string file = 10;
   TextSourceProperty source_property = 11;
+  bool is_partial = 12;
 }
 
 message PutTextVersionRequest {
@@ -69,11 +66,16 @@ message PutTextVersionRequest {
   string source_version_id = 3;
   string kind = 4;
   string input_hash = 5;
-  // file is the name of the version's file in the calling plugin's folder.
-  string file = 6;
   // source_property is set for a version made from a property of the note,
   // with no source_version_id and no input_hash.
   TextSourceProperty source_property = 7;
+  repeated TextSegment segments = 8;
+  // The text is this many first segments of the version stored under the key,
+  // followed by segments. More than the version has is ERROR_CODE_INVALID, and
+  // so is a put with neither this count nor segments.
+  optional int64 kept_segment_count = 9;
+  // is_partial is set while the plugin still makes the text.
+  bool is_partial = 10;
 }
 
 message PutTextVersionResponse {

@@ -14,7 +14,7 @@ service TextVersionService {
   // it as and a second line.
   rpc ListVersionItems(ListVersionItemsRequest) returns (ListVersionItemsResponse);
 
-  // DeleteVersion deletes a text version of a file, its record and its file, and reports the file in
+  // DeleteVersion deletes a text version of a file, its record and its text, and reports the file in
   // WatchVaultChangesResponse.version_paths.
   rpc DeleteVersion(DeleteVersionRequest) returns (DeleteVersionResponse);
 }
