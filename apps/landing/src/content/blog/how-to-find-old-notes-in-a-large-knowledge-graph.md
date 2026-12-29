@@ -17,7 +17,7 @@ video:
   src: https://dl.numen.md/promo/numen-plex-research.mp4
   poster: https://dl.numen.md/promo/plex-cover.webp
   captions: /blog/plex/numen-plex-research.en.vtt
-  duration: 86
+  duration: 86.7
 ---
 
 You remember reading that erasing a single bit of information releases heat. You want the original paper. Was it in your lecture notes, a reading list, or a folder on computing? You remember one word from the day you read it. **Entropy.**
