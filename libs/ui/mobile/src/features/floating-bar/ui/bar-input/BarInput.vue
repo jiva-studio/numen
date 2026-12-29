@@ -110,7 +110,7 @@ function close(): void {
   position: absolute;
   inset-block: 0;
   inset-inline-start: 0;
-  inline-size: calc(var(--numen-float-size) - 2px);
+  inline-size: calc(var(--numen-float-size) - 0.125rem);
   padding: 0;
   border: 0;
   border-radius: var(--numen-radius-pill);

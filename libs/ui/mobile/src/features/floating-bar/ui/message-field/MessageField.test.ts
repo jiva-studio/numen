@@ -7,7 +7,7 @@ import DictationPreview from './DictationPreview.vue'
 import DictationWaves from './DictationWaves.vue'
 import MessageField from './MessageField.vue'
 
-const IDLE = { error: null, isRecording: false, isFinishing: false }
+const IDLE = { isRecording: false, isFinishing: false }
 const RECORDING = { ...IDLE, isRecording: true }
 const FINISHING = { ...IDLE, isFinishing: true }
 
@@ -214,9 +214,9 @@ describe('a dictation', () => {
     expect(getLabels({ open: false, modelValue: 'peas' })).toEqual(['Ask'])
   })
 
-  it('can be started again after it ended with an error', async () => {
+  it('can be started again after it ended', async () => {
     const { field, getButton, onRecord } = createMessageField({ open: true, dictation: RECORDING })
-    await field.setProps({ dictation: { ...IDLE, error: 'Could not use the microphone.' } })
+    await field.setProps({ dictation: IDLE })
     expect(field.findComponent(DictationWaves).exists()).toBe(false)
     await getButton('Start dictation').trigger('click')
     expect(onRecord.mock.calls).toEqual([['start']])
@@ -238,6 +238,15 @@ describe('Back in the field', () => {
 
   it('is not offered in a pinned field', () => {
     expect(createMessageField({ isPinned: true }).hasButton('Back')).toBe(false)
+  })
+
+  it('gives its place to the button of the lead slot', () => {
+    const field = mount(MessageField, {
+      props: { open: true, words: BAR_WORDS.message },
+      slots: { lead: '<button type="button" aria-label="Attach" />' },
+    })
+    expect(field.find('button[aria-label="Attach"]').exists()).toBe(true)
+    expect(field.find('button[aria-label="Back"]').exists()).toBe(false)
   })
 })
 

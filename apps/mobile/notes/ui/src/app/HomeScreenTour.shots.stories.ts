@@ -68,7 +68,6 @@ const meta: Meta = {
       const device = computed(() => ({
         ...base,
         dictation: {
-          error: null,
           recognition: recognition.value,
           isRecording: isRecording.value,
           isFinishing: false,

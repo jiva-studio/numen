@@ -58,7 +58,6 @@ function onChoose(role: NoteRole): void {
 }
 
 /* -------------------------------- Helpers --------------------------------- */
-/** The sentence `key` in pieces, the two titles apart from the words around them. */
 function getPieces(
   key: 'noteCreate.asParentOf' | 'noteCreate.asChildOf' | 'noteCreate.asJumpFrom',
 ) {

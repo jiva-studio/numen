@@ -120,7 +120,6 @@ function getLevel(): number {
         ...services.device,
         isSimpleTabTransition: tabTransition.isSimple.value,
         dictation: {
-          error: dictation.error.value,
           recognition: dictation.recognition.value,
           isRecording: dictation.isRecording.value,
           isFinishing: dictation.isFinishing.value,

@@ -11,7 +11,6 @@ export function createManualDictation() {
   let before = ''
 
   const status = computed<DictationStatus>(() => ({
-    error: null,
     isRecording: stage.value === 'recording',
     isFinishing: stage.value === 'finishing',
     ...(recognition.value && { recognition: recognition.value }),

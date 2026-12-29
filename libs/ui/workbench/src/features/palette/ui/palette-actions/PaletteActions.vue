@@ -10,7 +10,7 @@
  * and `search`. An action is an option.
  */
 import { useTemplateRef } from 'vue'
-import ActionRow from './ActionRow.vue'
+import PaletteActionRow from './PaletteActionRow.vue'
 import type { ActionWords } from '../../lib/actions'
 import type { PaletteAction } from '../../lib/item'
 import { useActionPanel } from '../../model/useActionPanel'
@@ -67,7 +67,7 @@ const {
       role="listbox"
       :aria-label="words.name"
     >
-      <ActionRow
+      <PaletteActionRow
         v-for="row in actions"
         :id="getActionName(row.at)"
         :ref="(element) => holdRow(row.action.id, element)"

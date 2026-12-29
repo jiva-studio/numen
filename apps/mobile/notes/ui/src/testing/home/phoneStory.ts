@@ -111,7 +111,6 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
       const device = computed(() => ({
         ...phone.device,
         dictation: {
-          error: null,
           recognition: recognition.value,
           isRecording: isRecording.value,
           isFinishing: false,

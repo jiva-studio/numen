@@ -27,7 +27,7 @@ interface Knobs {
   onSend?: (text: string) => void
 }
 
-const SILENT: VoiceScene = { stage: 'idle', text: '', error: null }
+const SILENT: VoiceScene = { stage: 'idle', text: '' }
 
 const meta: Meta<Knobs> = {
   title: 'Components/Phone/Bar/Floating bar',

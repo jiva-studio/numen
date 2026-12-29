@@ -119,7 +119,7 @@ describe('dictation feedback', () => {
     const bar = mountBar({ composing: true })
     await bar.get('[aria-label="Start dictation"]').trigger('click')
     await bar.setProps({
-      device: { dictation: { error: null, isRecording: true, isFinishing: false } },
+      device: { dictation: { isRecording: true, isFinishing: false } },
     })
     await bar.get('[aria-label="Stop dictation"]').trigger('click')
     expect(bar.emitted('record')).toEqual([['start'], ['stop']])
@@ -129,7 +129,7 @@ describe('dictation feedback', () => {
     const manual = createManualTimer()
     const getDevice = (isRecording: boolean) => ({
       timer: manual.timer,
-      dictation: { error: null, isRecording, isFinishing: false },
+      dictation: { isRecording, isFinishing: false },
     })
     const bar = mountBar({ device: getDevice(false) })
     await bar.get('.message-field__agent').trigger('pointerdown', { button: 0, pointerId: 1 })

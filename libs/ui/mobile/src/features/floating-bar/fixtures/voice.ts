@@ -14,7 +14,6 @@ type Stage = 'idle' | 'recording' | 'finishing'
 export interface VoiceScene {
   readonly stage: Stage
   readonly text: string
-  readonly error: string | null
 }
 
 interface SpokenWord {
@@ -96,7 +95,6 @@ export function useSimulatedVoice(message: Ref<string>, scene: VoiceScene) {
   onBeforeUnmount(stop)
 
   const status = computed<DictationStatus>(() => ({
-    error: scene.error,
     isRecording: stage.value === 'recording',
     isFinishing: stage.value === 'finishing',
     getLevel: () => level.value,

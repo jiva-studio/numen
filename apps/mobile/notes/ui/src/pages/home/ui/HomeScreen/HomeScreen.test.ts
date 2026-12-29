@@ -132,7 +132,7 @@ describe('a dictation left behind', () => {
         timer: NO_TIMER,
         keyboard: NO_KEYBOARD,
         storage: home.storage,
-        dictation: { error: null, isRecording: true, isFinishing: false },
+        dictation: { isRecording: true, isFinishing: false },
       },
     })
     expect(home.emitted('record')).toBeUndefined()
@@ -343,7 +343,9 @@ describe('the home screen', () => {
     await tap(home, 'button[aria-label="Notes"]')
 
     await tap(home, '[data-testid="notes-empty"] button')
-    expect(home.get('button[aria-label="Close search"]').attributes('aria-expanded')).toBe('true')
+    expect(home.get('.bar-input button[aria-label="Back"]').attributes('aria-expanded')).toBe(
+      'true',
+    )
     await home.get('.bar-input__input').setValue('First steps')
     await flushPromises()
     await tap(home, '[data-testid="note-list"] [data-testid="create-note"]')
@@ -364,7 +366,9 @@ describe('the home screen', () => {
     await home.setProps({ requested: { isNewNote: true } })
     await flushPromises()
 
-    expect(home.get('button[aria-label="Close search"]').attributes('aria-expanded')).toBe('true')
+    expect(home.get('.bar-input button[aria-label="Back"]').attributes('aria-expanded')).toBe(
+      'true',
+    )
   })
 
   it('offers no note named after a note the vault has', async () => {
@@ -466,6 +470,9 @@ describe('the home screen', () => {
     await tap(home, '.home-foot [data-testid="create-note"]')
     expect(phone.getEntries().some((entry) => entry.path === 'Seed trays.md')).toBe(false)
     expect(document.activeElement).toBe(home.get('[data-testid="create-parent"]').element)
+    expect(home.get('[data-testid="create-child"]').text()).toContain(
+      'Create “Seed trays” as a child of “Atlas”',
+    )
 
     await tap(home, '[data-testid="create-child"]')
 
@@ -510,6 +517,19 @@ describe('the home screen', () => {
     expect(home.find('[data-testid="back"]').exists()).toBe(false)
     await tap(home, '[data-testid="sync-screen"]')
     expect(home.find('[data-testid="sync-screen"]').exists()).toBe(false)
+  })
+
+  it('opens the Account page from "Turn on sync" on a phone without an identity', async () => {
+    const identity = createIdentityApi(createScriptedIdentityRpc({ getIdentity: () => ({}) }))
+    const home = await mountHome({ identity })
+    await tap(home, 'button[aria-label="Notebook, switch vault"]')
+    document
+      .querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="turn-on-sync"]')
+      ?.click()
+    await flushPromises()
+
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(home.get('[data-testid="sync-screen"]').attributes('data-page')).toBe('account')
   })
 
   it('shows the used allowance in the sheet of vaults and opens the subscription from it', async () => {

@@ -46,7 +46,7 @@ const meta: Meta<Knobs> = {
       const isOpen = ref(args.isOpen)
       const { status, record } = args.dictation
         ? args.dictation.connect(text)
-        : useSimulatedVoice(text, { stage: 'idle', text: '', error: null })
+        : useSimulatedVoice(text, { stage: 'idle', text: '' })
       const onRecord = (step: 'start' | 'stop' | 'cancel') => {
         record(step)
         args.onRecord?.(step)

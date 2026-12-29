@@ -158,7 +158,7 @@ function isOnGrip({ target }: PointerEvent): boolean {
       @pointerdown="onDragStart"
     >
       <div v-if="$slots.lead" class="message-field__lead"><slot name="lead" /></div>
-      <Transition name="message-field-waves">
+      <Transition v-else name="message-field-waves">
         <FieldBack
           v-if="hasBack && state.isOpen"
           class="message-field__lead"
