@@ -147,7 +147,7 @@ func TestFindReturnsAtMostTheLimitAndTheEstimatedCount(t *testing.T) {
 	}
 }
 
-func TestInvalidArgumentFromThePluginIsAFunctionArgumentsErrorWithItsKeyAndParams(t *testing.T) {
+func TestInvalidArgumentFromThePluginKeepsItsKeyAndParams(t *testing.T) {
 	host := serve(t, newShelves())
 
 	_, err := searchfunctionbridge.Open(host).MatchDocuments(t.Context(), callShelved(""), []string{"a.md"})
