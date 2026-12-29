@@ -83,6 +83,7 @@ async function mountHome(
         health: phone.health,
         usage: phone.usage,
         subscription: phone.subscription,
+        sync: phone.sync,
       },
       identity: phone.identity,
       watchVault: phone.watch,
@@ -540,6 +541,7 @@ describe('the home screen', () => {
       health: phone.health,
       usage: usage.api,
       subscription: phone.subscription,
+      sync: phone.sync,
     }
     const home = await mountHome({ menu }, phone)
     expect(usage.countReads()).toBe(0)
@@ -716,7 +718,13 @@ describe('the home screen', () => {
       },
     }
     const home = await mountHome({
-      menu: { vaults, health: phone.health, usage: phone.usage, subscription: phone.subscription },
+      menu: {
+        vaults,
+        health: phone.health,
+        usage: phone.usage,
+        subscription: phone.subscription,
+        sync: phone.sync,
+      },
     })
     await tap(home, 'button[aria-label="Notebook, switch vault"]')
     const family = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(

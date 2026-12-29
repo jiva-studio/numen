@@ -9,7 +9,10 @@ type ServiceAnswers<Name extends keyof CoreAnswers> = NonNullable<CoreAnswers[Na
 
 /** How a test answers each call. A call left out is unimplemented, which rejects it. */
 export type VaultAnswers = Pick<ServiceAnswers<'vault'>, 'getVaultState'> &
-  Pick<ServiceAnswers<'vaultsService'>, 'listVaults' | 'openVault' | 'addVault'> &
+  Pick<
+    ServiceAnswers<'vaultsService'>,
+    'listVaults' | 'openVault' | 'addVault' | 'renameVault' | 'removeVault'
+  > &
   ServiceAnswers<'remoteVaults'> &
   Pick<ServiceAnswers<'identity'>, 'getIdentity'>
 

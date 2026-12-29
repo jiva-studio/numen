@@ -3,7 +3,8 @@
  * The input of the bar, for a search or for what an action asks, such as the title of a new note.
  * One pill that is a round button with a magnifier while closed, resting where the bar puts it, and stretches to
  * both ends of the bar when opened: the magnifier fades into Back at its start and the field appears inside it.
- * Opening moves focus into the field; Back or Escape closes it, empties it and gives focus to the button.
+ * Opening moves focus into the field; Back or Escape closes it, empties it and gives focus to the button. The Enter
+ * key, which the keyboard of the phone names by `enterKey`, is emitted as `enter`.
  */
 import { ChevronLeft, Search } from '@lucide/vue'
 import { useTemplateRef, watch } from 'vue'
@@ -14,13 +15,16 @@ withDefaults(
     closeLabel: string
     placeholder: string
     restInset?: string
+    enterKey?: 'search' | 'done' | undefined
   }>(),
-  { restInset: '0rem' },
+  { restInset: '0rem', enterKey: 'search' },
 )
 
 const query = defineModel<string>({ default: '' })
 
 const isOpen = defineModel<boolean>('open', { default: false })
+
+const emit = defineEmits<{ enter: [] }>()
 
 const field = useTemplateRef<HTMLInputElement>('field')
 const button = useTemplateRef<HTMLButtonElement>('button')
@@ -39,6 +43,7 @@ function onToggle(): void {
 }
 
 function onKeyDown(event: KeyboardEvent): void {
+  if (event.key === 'Enter' && !event.isComposing) emit('enter')
   if (event.key !== 'Escape') return
   event.preventDefault()
   close()
@@ -61,7 +66,7 @@ function close(): void {
           v-model="query"
           class="bar-input__input"
           type="search"
-          enterkeyhint="search"
+          :enterkeyhint="enterKey"
           :placeholder="placeholder"
           @keydown="onKeyDown"
         />

@@ -5,6 +5,7 @@
 import { createFileApi } from '@/entities/file'
 import type { IdentityApi, PhoneLink } from '@/entities/identity'
 import { createNoteApi } from '@/entities/note'
+import type { VaultSync } from '@/entities/synced-vault'
 import { createVaultApi, type WatchVaultChanges } from '@/entities/vault'
 import { createFileTextApi } from '@/features/file-text'
 import { createFileTextClients } from '@/shared/api/clients'
@@ -113,6 +114,22 @@ const createIdentity = (isBackedUp: boolean): IdentityApi => ({
   },
 })
 
+/** The switch of the sync of the vaults: the vault named syncs from the start when `isVaultSynced` is set. */
+function createStoryVaultSync(vaultId: string, isVaultSynced: boolean): VaultSync {
+  const synced = new Set(isVaultSynced ? [vaultId] : [])
+  return {
+    getState: (id) => Promise.resolve(asValue({ kind: synced.has(id) ? 'on' : 'off', copyId: '' })),
+    turnOn: (id) => {
+      synced.add(id)
+      return Promise.resolve(asValue(undefined))
+    },
+    turnOff: (id) => {
+      synced.delete(id)
+      return Promise.resolve(asValue(undefined))
+    },
+  }
+}
+
 /**
  * The calls the home screen makes, answered by a core in memory that opens with the first vault on the phone, the
  * notebook by default, and has the trouble.
@@ -140,6 +157,7 @@ export function createStoryPhone(
     },
     vaults: createVaultApi(core.clients, '/phone'),
     identity,
+    sync: createStoryVaultSync(core.getVault().id, trouble.isVaultSynced ?? false),
     subscription: createStorySubscription(identity, trouble.subscription),
     health: createPluginHealthApi(core.transport),
     usage: createStoryUsage().api,

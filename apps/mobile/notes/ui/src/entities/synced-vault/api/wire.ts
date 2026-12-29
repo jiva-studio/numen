@@ -3,7 +3,7 @@
  * plugins/numen-sync/backend/api/api.go; a missing or mistyped field reads as empty.
  */
 import type { SyncedDataEntry } from '../lib/syncedData'
-import type { PhoneVault, RemoteVault, SyncPhase, SyncStatus } from '../lib/syncedVault'
+import type { PhoneVault, RemoteVault, SyncPhase, SyncStatus, VaultLink } from '../lib/syncedVault'
 
 type Fields = Readonly<Record<string, unknown>>
 
@@ -79,6 +79,14 @@ function readPhoneVault(value: unknown): PhoneVault {
     phase: readPhase(vault.phase),
     lastSyncedAt: readText(vault.lastSyncedAt),
   }
+}
+
+/** How the vault `vaultId` of an answer of ListVaults stands to the synced vaults, undefined for one it does not list. */
+export function readVaultLink(answer: unknown, vaultId: string): VaultLink | undefined {
+  const vault = readList(readFields(answer).vaults)
+    .map(readFields)
+    .find((one) => one.id === vaultId)
+  return vault && { state: readState(vault.state), remoteId: readText(vault.remoteId) }
 }
 
 /** A message of WatchStatus, with every vault of the phone and the one whose id is `vaultId`: the vault the phone shows. */

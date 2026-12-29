@@ -30,11 +30,14 @@ export interface VaultApi {
   createVault(name: string): Promise<Result<string, string>>
   /** Makes a vault in a new folder of the phone, connects it to the synced vault and returns its id. */
   createSyncedVault(vault: SyncedVault): Promise<Result<string, string>>
+  /** Gives a vault of the phone another name. A name another vault has is refused. */
+  renameVault(id: string, name: string): Promise<Result<undefined, string>>
   /**
-   * Removes a vault of the phone that syncs from the phone: its folder is deleted and the synced vault stays, offered
-   * again as not on the phone. The open vault and a vault with changes the cloud does not hold are refused.
+   * Removes a vault from the phone with its folder. Of one that syncs the synced vault stays, offered again as not on the
+   * phone; one with changes the cloud does not hold is refused. One that does not sync is deleted for good. The open vault
+   * and the last one are refused.
    */
-  removeVaultCopy(id: string): Promise<Result<undefined, string>>
+  removeVault(id: string, isSynced: boolean): Promise<Result<undefined, string>>
 }
 
 const HUES: readonly Hue[] = [1, 2, 3, 4, 5, 6, 7, 8]

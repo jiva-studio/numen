@@ -4,6 +4,7 @@ import type { IdentityApi } from '@/entities/identity'
 import type { NoteApi, NoteRequest, RecentStorage } from '@/entities/note'
 import type { PluginHealthApi } from '@/entities/plugin-health'
 import type { SubscriptionApi } from '@/entities/subscription'
+import type { VaultSync } from '@/entities/synced-vault'
 import type { UsageApi } from '@/entities/usage'
 import type { Vault, VaultApi, WatchVaultChanges } from '@/entities/vault'
 import type { Agent, ChatHistoryApi } from '@/features/agent-chat'
@@ -25,13 +26,14 @@ interface HomeDevice {
 
 /**
  * What the sheet of vaults reads: the vaults of the phone, the health items of the plugins, the usage of the
- * allowance, and the subscription.
+ * allowance, the subscription, and the switch of the sync of a vault.
  */
 interface VaultMenu {
   readonly vaults: VaultApi
   readonly health: PluginHealthApi
   readonly usage: UsageApi
   readonly subscription: SubscriptionApi
+  readonly sync: VaultSync
 }
 
 /** What the home screen is drawn from: the vault the core opened and the calls that read and change it. */

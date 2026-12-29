@@ -70,9 +70,11 @@ type Config struct {
 	ShouldRebuildIndex bool
 	SafeMode           bool
 	Absent             bool
-	Scales             Scales
-	HistorySize        int64
-	machine            Machine
+	// HasNoTrash is a device whose person cannot open a trash, such as a phone: the folder of an erased vault is deleted.
+	HasNoTrash  bool
+	Scales      Scales
+	HistorySize int64
+	machine     Machine
 }
 
 // Resources holds the services shared by the parts of one installation.
@@ -226,7 +228,7 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 		ShouldRebuildIndex: c.ShouldRebuildIndex,
 		VaultReaders:       base.Readers, Writers: base.Writers, TextReaders: vaultwiring.GetTextReaders(res.TextReaders, texts), HandleError: settings.HandleError,
 	}
-	base.FollowSetting = settingswiring.FollowSetting(settings)
+	base.FollowSetting, base.HasNoTrash = settingswiring.FollowSetting(settings), c.HasNoTrash
 	base = setVaultSearch(base, plan.ChunkPolicy)
 	base.RecordLog = openOptionalRecordLog(base.IndexPath, res)
 	return settings, plan, base

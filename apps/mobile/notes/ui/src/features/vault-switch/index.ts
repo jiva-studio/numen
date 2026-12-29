@@ -1,2 +1,6 @@
 export { default as VaultSheet } from './ui/VaultSheet.vue'
+export { default as VaultNameCard } from './ui/VaultNameCard.vue'
+export { default as VaultNameFoot } from './ui/VaultNameFoot.vue'
+export { getNamingWords, type VaultNaming } from './lib/vaultNaming'
+export { useVaultNaming } from './model/useVaultNaming'
 export { useVaultSwitch } from './model/useVaultSwitch'

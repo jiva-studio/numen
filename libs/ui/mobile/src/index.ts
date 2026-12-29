@@ -54,6 +54,7 @@ export {
   MessageField,
   BarInput,
   ViewCapsule,
+  useKeyboardInset,
   type BarAvatar,
   type BarView,
   type FloatingBarWords,

@@ -67,6 +67,7 @@ async function startPhone({ setup = {}, home = {} }: { setup?: PhoneSetup; home?
       health: phone.health,
       usage: usage.api,
       subscription: phone.subscription,
+      sync: phone.sync,
     },
     identity: phone.identity,
     watchVault: phone.watch,

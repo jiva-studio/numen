@@ -144,7 +144,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 	if c.platform.DeviceName.GetInstanceName() != "" {
 		res.Stores.Names = c.platform.DeviceName
 	}
-	// The first vault of the phone, the folder "vault", is on the list from the first start and is then the vault
+	// The first vault of the phone, the folder "vault", is put on the list at the first start and is then the vault
 	// shown last. The phone opens the vault it showed last.
 	if err := registerFirstVault(cfg, res, dir); err != nil {
 		return 0, err
@@ -504,6 +504,7 @@ func makeConfig(dir string) container.Config {
 	return container.Config{
 		Paths:       container.Paths{IndexPath: filepath.Join(dir, "index.db"), RegistryPath: filepath.Join(dir, "vaults.json"), ThemesPath: filepath.Join(dir, "themes")},
 		Absent:      true,
+		HasNoTrash:  true,
 		HistorySize: phoneHistorySize,
 	}
 }
@@ -520,11 +521,16 @@ func makeResources(out io.Writer) *container.Resources {
 }
 
 func registerFirstVault(cfg container.Config, res *container.Resources, dir string) error {
+	if err := os.MkdirAll(filepath.Join(dir, vaultsFolder), 0o755); err != nil {
+		return err
+	}
+	// A list that is there names every vault of the phone: a first vault the person deleted does not return.
+	if _, err := os.Stat(cfg.RegistryPath); err == nil {
+		return nil
+	}
 	root := filepath.Join(dir, "vault")
-	for _, folder := range []string{root, filepath.Join(dir, vaultsFolder)} {
-		if err := os.MkdirAll(folder, 0o755); err != nil {
-			return err
-		}
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return err
 	}
 	_, err := registerVault(cfg, res, root)
 	return err

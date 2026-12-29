@@ -1,15 +1,16 @@
 /**
  * The vaults of the Sync page: every vault of the phone, each with how it syncs, and the synced vaults of the identity
  * not on the phone. A vault of the phone that is not synced becomes a new synced vault; a vault in the cloud is made on
- * the phone; a new vault is made on the phone under the name given and becomes a new synced vault; a synced vault is
+ * the phone; a new vault is made on the phone under the name `naming` asks for and becomes a new synced vault; a synced vault is
  * removed from the phone, and the vault the core opens in place of the open one goes to `onVaultOpen`. One runs at a
  * time, and one that failed is reported to `onFailure`; why the vaults could not be listed is `problem`.
  */
-import { computed, ref, type Ref } from 'vue'
-import { getSyncLabel, type RemoteVault, type SyncApi } from '@/entities/synced-vault'
+import { computed, ref, shallowRef, type Ref } from 'vue'
+import { getSyncLabel, type RemoteVault, type VaultSync } from '@/entities/synced-vault'
 import type { IdentityApi } from '@/entities/identity'
 import type { Vault, VaultApi } from '@/entities/vault'
-import { useVaultSwitch } from '@/features/vault-switch'
+import { useVaultSwitch, type VaultNaming } from '@/features/vault-switch'
+import { reportFailure, runInBackground } from '@numen/ui'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
 import type { KnownValue } from '@/shared/model/knownValue'
@@ -24,7 +25,7 @@ export interface PhoneVaultRow {
 }
 
 export function usePhoneVaults(
-  apis: { vaults: VaultApi; sync: SyncApi; identity: IdentityApi; onVaultOpen: (vault: Vault) => void },
+  apis: { vaults: VaultApi; vaultSync: VaultSync; identity: IdentityApi; onVaultOpen: (vault: Vault) => void },
   sync: SyncState,
   vaults: KnownValue<readonly Vault[]>,
   onFailure: (failure: ActionFailure) => void,
@@ -33,7 +34,7 @@ export function usePhoneVaults(
   const reportFailed = createFailureReporter(onFailure)
   const problem = ref('')
   const isBusy = ref(false)
-  const isNaming = ref(false)
+  const naming = shallowRef<VaultNaming | null>(null)
   const { status } = sync.connection
   const remote: Ref<readonly RemoteVault[]> = sync.connection.connect.remote
 
@@ -70,7 +71,7 @@ export function usePhoneVaults(
   }
 
   async function connectVault(id: string): Promise<void> {
-    const connected = await apis.sync.connectVault({ vaultId: id, mode: 'new' })
+    const connected = await apis.vaultSync.turnOn(id)
     if (!connected.ok) reportFailed(t('settings.sync.notTurnedOn'), connected.error)
   }
 
@@ -88,22 +89,27 @@ export function usePhoneVaults(
   async function removeFromPhone(vault: PhoneVaultRow): Promise<void> {
     await switcher.listing.load()
     const open = await apis.vaults.getOpenVault()
-    const removed = open.ok ? await switcher.removeFromPhone(vault.id, open.value.id) : open
+    const removed = open.ok ? await switcher.removeFromPhone(vault.id, open.value.id, true) : open
     if (!removed.ok) reportFailed(t('settings.sync.vaultNotRemoved', { name: vault.name }), removed.error)
     await Promise.all([load(), sync.connection.connect.load()])
+  }
+
+  function askName(): void {
+    const apply = (name: string): void => runInBackground(run(() => create(name)), reportFailure)
+    naming.value = { kind: 'new', name: '', apply }
   }
 
   return {
     phone,
     cloud,
     problem,
-    isNaming,
+    naming,
+    askName,
     load,
     act: {
       removeFromPhone,
       turnOnSync: (id: string): Promise<void> => run(() => connectVault(id)),
       getFromCloud: (vault: RemoteVault): Promise<void> => run(() => getFromCloud(vault)),
-      create: (name: string): Promise<void> => run(() => create(name)),
     },
   }
 }

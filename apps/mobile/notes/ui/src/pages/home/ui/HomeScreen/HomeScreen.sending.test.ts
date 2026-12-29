@@ -57,6 +57,7 @@ async function openChat(archive: chathistorytest.MemoryArchive, chatAgent: Agent
         health: phone.health,
         usage: phone.usage,
         subscription: phone.subscription,
+        sync: phone.sync,
       },
       identity: phone.identity,
       watchVault: phone.watch,

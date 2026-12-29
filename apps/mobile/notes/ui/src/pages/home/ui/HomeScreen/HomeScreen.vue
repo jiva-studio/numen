@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { AlertToast, ScreenSwitch } from '@numen/mobile-ui'
 import { useRecentNotes } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
 import { ChatActions, ChatPage } from '@/features/agent-chat'
 import { FileTextPage } from '@/features/file-text'
 import { ProblemRows } from '@/features/problems'
-import { VaultSheet } from '@/features/vault-switch'
+import { VaultSheet, type VaultNaming } from '@/features/vault-switch'
 import { t } from '@/shared/lib/t'
 import { findPageFile, getAgentScreen, getFootPage } from '../../lib/home'
 import { useChatPage } from '../../model/useChatPage'
@@ -37,6 +37,7 @@ const message = defineModel<string>('message', { default: '' })
 const emit = defineEmits<{
   focus: [path: string]
   'vault-opened': [vault: Vault]
+  'vault-renamed': [vault: Vault]
   record: [step: 'start' | 'stop' | 'cancel']
   'open-link': [url: string]
 }>()
@@ -44,6 +45,7 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const view = ref('plex')
 const isVaultsOpen = ref(false)
+const naming = shallowRef<VaultNaming | null>(null)
 const isSwitching = ref(false)
 const footHeight = ref(0)
 const notice = useNotice(props.device.timer, () => props.device.dictationError)
@@ -182,6 +184,7 @@ function onOpenSettings(page = 'root'): void {
       v-model:query="search.query.value"
       v-model:searching="search.isSearching.value"
       v-model:message="message"
+      v-model:naming="naming"
       :inert="isSwitching || undefined"
       :vault="vault"
       :files="items.files.value"
@@ -212,11 +215,12 @@ function onOpenSettings(page = 'root'): void {
   </Transition>
   <VaultSheet
     v-model:open="isVaultsOpen"
-    :vaults="menu.vaults"
+    v-bind="menu"
     :identity="identity"
     :open-id="vault.id"
-    :usage="menu.usage"
     @opened="emit('vault-opened', $event)"
+    @renamed="emit('vault-renamed', $event)"
+    @name="naming = $event"
     @busy="isSwitching = $event"
     @failure="notice.show"
     @sync-read="problems.setSync"

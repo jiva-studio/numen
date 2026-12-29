@@ -62,6 +62,7 @@ const settingsApis = computed<SettingsApis | undefined>(() =>
         state: services.value.settingsState,
         identity: services.value.identity,
         sync: services.value.sync,
+        vaultSync: services.value.menu.sync,
         syncedData: services.value.syncedData,
         vaults: services.value.menu.vaults,
         words: services.value.words,
@@ -95,6 +96,10 @@ function onVaultOpened(vault: Vault): void {
   services.value.focus.clear()
   services.value.settingsState.clearVault()
   services.value.openVault.value = vault
+}
+
+function onVaultRenamed(vault: Vault): void {
+  if (services.value) services.value.openVault.value = vault
 }
 
 /* -------------------------------- Helpers --------------------------------- */
@@ -139,6 +144,7 @@ function getLevel(): number {
       :plex-path="services.focus.lastPath.value"
       @focus="services.focus.setLastPath"
       @vault-opened="onVaultOpened"
+      @vault-renamed="onVaultRenamed"
       @record="dictation.record"
       @open-link="openLink"
     >

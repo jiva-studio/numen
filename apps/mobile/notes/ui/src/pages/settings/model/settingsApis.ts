@@ -3,7 +3,7 @@ import type { Timer } from '@numen/mobile-ui'
 import type { ScannerCamera } from '@numen/ui'
 import type { IdentityApi } from '@/entities/identity'
 import type { SearchSettingsApi } from '@/entities/semantic-search'
-import type { SyncApi, SyncedData } from '@/entities/synced-vault'
+import type { SyncApi, SyncedData, VaultSync } from '@/entities/synced-vault'
 import type { Vault, VaultApi } from '@/entities/vault'
 import type { useAppLanguage } from '@/features/app-language'
 import type { ChatSettingsApi } from '@/features/agent-chat'
@@ -30,6 +30,7 @@ export interface SettingsApis {
   readonly state: SettingsState
   readonly identity: IdentityApi
   readonly sync: SyncApi
+  readonly vaultSync: VaultSync
   readonly syncedData: SyncedData
   readonly vaults: VaultApi
   readonly words: RecoveryWordsApi

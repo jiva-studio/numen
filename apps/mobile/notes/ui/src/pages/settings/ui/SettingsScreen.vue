@@ -3,13 +3,14 @@
  * The settings of the phone. The first page stacks what does not work, then one row for each section of
  * `sections.json` that has something to show on this phone, and every row until the settings of the plugins are read. A section page draws its own blocks, then the settings
  * the file lists, each drawn from the declaration in its plugin's manifest; a setting the file does not list is not
- * shown. The pages of the identity float their actions beside Back; Back leads to the screen the person came from.
+ * shown. New vault of the Sync page turns the foot into the field that asks for its name. The pages of the identity float their actions beside Back; Back leads to the screen the person came from.
  */
 import { computed, watch } from 'vue'
 import { PageFoot, PageStack, SettingsPage } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { SettingValue } from '@/entities/plugin-settings'
 import { formatSubscriptionDate } from '@/entities/subscription'
+import { VaultNameFoot } from '@/features/vault-switch'
 import { SubscriptionThanks } from '@/features/subscription-thanks'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { t } from '@/shared/lib/t'
@@ -87,7 +88,7 @@ function onFootAct(id: string): void {
   else if (id === 'copy') runInBackground(account.copy(), reportFailure)
   else if (id === 'confirm') runInBackground(account.confirm(), reportFailure)
   else if (id === 'scan-again') runInBackground(link.scanAgain(), reportFailure)
-  else if (id === 'new-vault') phoneVaults.isNaming.value = true
+  else if (id === 'new-vault') phoneVaults.askName()
 }
 
 function onWrite(name: string, value: SettingValue): void {
@@ -180,8 +181,9 @@ function hasContent(one: Section): boolean {
     </SettingsPage>
 
     <template #chrome>
+      <VaultNameFoot v-if="phoneVaults.naming.value" v-model:naming="phoneVaults.naming.value" />
       <PageFoot
-        v-if="!boughtPlan"
+        v-else-if="!boughtPlan"
         :back-label="t('common.back')"
         :actions="footActions"
         @back="stack.back"

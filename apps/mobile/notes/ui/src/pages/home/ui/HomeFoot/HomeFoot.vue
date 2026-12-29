@@ -3,7 +3,8 @@
  * The foot of the home screen: the floating bar, and above it one card: the files a search on the plex finds with the
  * button that makes `newNote`, the choice of what that note is to the focus while `newNote` waits for it, or the answer
  * the agent gave outside its chat, with a button for each of its actions and OK after them. The avatar of the vault
- * opens the vaults; on a page the bar offers Back, and Edit or Done for a note; a chat has Back in the message field.
+ * opens the vaults; `naming` turns the field of the search into the one that asks for the name of a vault, with its
+ * button in the card; on a page the bar offers Back, and Edit or Done for a note; a chat has Back in the message field.
  * `resize` gives the height of the foot in pixels.
  */
 import { computed, ref, useTemplateRef, watch } from 'vue'
@@ -20,8 +21,10 @@ import {
   readReplyDestination,
 } from '@/features/agent-chat'
 import { NoteRoleChoice } from '@/features/note-create'
+import { VaultNameCard, type VaultNaming } from '@/features/vault-switch'
 import { t } from '@/shared/lib/t'
 import { getBarWords } from '../../lib/barWords'
+import { useBarField } from '../../model/useBarField'
 import { VIEWS } from '../../model/screens'
 import ChatBack from '../ChatBack/ChatBack.vue'
 import PageButtons from '../PageButtons/PageButtons.vue'
@@ -35,6 +38,7 @@ const view = defineModel<string>('view', { default: 'plex' })
 const query = defineModel<string>('query', { default: '' })
 const isSearching = defineModel<boolean>('searching', { default: false })
 const message = defineModel<string>('message', { default: '' })
+const naming = defineModel<VaultNaming | null>('naming', { default: null })
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
@@ -60,8 +64,9 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const { viewport } = useWholeViewport(useTemplateRef<HTMLElement>('foot'))
 const isComposing = ref(false)
-const words = computed(() =>
-  getBarWords(props.vault.name, props.page.kind === 'chat', props.newNote.isNaming),
+const { vaultName, words, fieldText, isFieldOpen } = useBarField(
+  { naming, query, isSearching },
+  () => getBarWords(props.vault.name, props.page.kind === 'chat', props.newNote.isNaming),
 )
 const avatar = computed(() => ({
   ...getVaultAvatar(props.vault.id, props.vault.name),
@@ -127,8 +132,15 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       @click="onLeaveMessage"
     />
     <RiseTransition mode="out-in">
+      <VaultNameCard
+        v-if="naming && vaultName.button.value"
+        key="vault-name"
+        :kind="naming.kind"
+        :button="vaultName.button.value"
+        @apply="vaultName.apply"
+      />
       <NoteRoleChoice
-        v-if="isPlexSearch && newNote.isChoosing"
+        v-else-if="isPlexSearch && newNote.isChoosing"
         key="roles"
         :title="newNote.title"
         :linked-title="newNote.linkedTitle"
@@ -151,7 +163,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         @scroll="emit('search-scroll', $event)"
       />
       <AnswerCard
-        v-else-if="answer"
+        v-else-if="answer && !naming"
         key="answer"
         :title="answer.note ?? t('chat.agent')"
         :text="answer.text"
@@ -168,8 +180,8 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
     </RiseTransition>
     <FloatingBar
       v-model:view="view"
-      v-model:query="query"
-      v-model:searching="isSearching"
+      v-model:query="fieldText"
+      v-model:searching="isFieldOpen"
       v-model:message="message"
       v-model:composing="isComposing"
       :views="VIEWS"
@@ -179,6 +191,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       :is-pinned="page.kind === 'chat'"
       :device="device"
       @open-avatar="emit('open-vaults')"
+      @enter="vaultName.apply"
       @send="onSend"
       @record="onRecord"
     >

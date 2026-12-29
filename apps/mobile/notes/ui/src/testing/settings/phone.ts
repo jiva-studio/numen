@@ -8,7 +8,7 @@ import { useAppLanguage } from '@/features/app-language'
 import { useTabTransition } from '@/features/tab-transition'
 import { createIdentityApi } from '@/entities/identity'
 import { createSearchSettingsApi } from '@/entities/semantic-search'
-import { createSyncApi, createSyncedData } from '@/entities/synced-vault'
+import { createSyncApi, createVaultSync, createSyncedData } from '@/entities/synced-vault'
 import type { Vault } from '@/entities/vault'
 import { createCloudDataApi } from '@/entities/cloud-data'
 import { createUsageApi, type Usage } from '@/entities/usage'
@@ -152,6 +152,7 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
     state: createSettingsState({ identity: identityApi, vaults: vaults.api, settings, search, storage }),
     identity: identityApi,
     sync,
+    vaultSync: createVaultSync(sync, storage),
     syncedData: createSyncedData(sync),
     vaults: vaults.api,
     words: setup.words ?? {

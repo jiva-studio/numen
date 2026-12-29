@@ -24,6 +24,12 @@ export interface PhoneVault {
   readonly lastSyncedAt: string
 }
 
+/** How a vault of the phone stands to the synced vaults, and the synced vault it is connected to, empty for none. */
+export interface VaultLink {
+  readonly state: PhoneVault['state']
+  readonly remoteId: string
+}
+
 /**
  * The state of Numen Sync on the phone, of the vault the phone shows (`vault`) and of every vault of the phone Numen Sync
  * knows (`vaults`).

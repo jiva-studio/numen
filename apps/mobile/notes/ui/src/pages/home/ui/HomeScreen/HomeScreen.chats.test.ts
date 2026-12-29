@@ -40,6 +40,7 @@ async function openChats(history: ChatHistoryApi) {
         health: phone.health,
         usage: phone.usage,
         subscription: phone.subscription,
+        sync: phone.sync,
       },
       identity: phone.identity,
       watchVault: phone.watch,

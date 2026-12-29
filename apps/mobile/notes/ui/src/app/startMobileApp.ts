@@ -21,7 +21,7 @@ import type { SearchSettingsApi } from '@/entities/semantic-search'
 import { createPluginHealthApi, type PluginHealthApi } from '@/entities/plugin-health'
 import { createCloudDataApi, type CloudDataApi } from '@/entities/cloud-data'
 import type { SubscriptionApi } from '@/entities/subscription'
-import { createSyncApi, createSyncedData, type SyncApi, type SyncedData } from '@/entities/synced-vault'
+import type { SyncApi, SyncedData, VaultSync } from '@/entities/synced-vault'
 import type { UsageApi } from '@/entities/usage'
 import { createThemeSource, type ThemeSource } from '@/entities/theme'
 import {
@@ -52,6 +52,7 @@ import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/reco
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { createIdentityApis } from './createIdentityApis'
 import { createMobileAgent } from './createMobileAgent'
+import { createSyncServices } from './createSyncServices'
 import { createSettingsServices } from './createSettingsServices'
 import { createPhonePluginHost, type PhonePluginHost } from './plugins/createPhonePluginHost'
 import { createPluginTabServices } from '@/features/plugin-tab'
@@ -83,6 +84,7 @@ interface MobileServices extends Pick<ReturnType<typeof createSettingsServices>,
     readonly health: PluginHealthApi
     readonly usage: UsageApi
     readonly subscription: SubscriptionApi
+    readonly sync: VaultSync
   }
   readonly searchSettings: SearchSettingsApi
   readonly chatSettings: ChatSettingsApi
@@ -217,7 +219,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     settings: pluginSettings.api,
     storage,
   })
-  const sync = createSyncApi(plugins, core.syncService, () => openVault.value.id)
+  const { sync, syncedData, vaultSync } = createSyncServices(core, () => openVault.value.id, storage)
   return {
     wire,
     close: async (): Promise<void> => {
@@ -238,8 +240,8 @@ export async function startMobileApp(): Promise<MobileServices> {
     agent: createMobileAgent(core, () => openVault.value.id, readLimitLine, clients.search),
     dictation: createDictationApi(clients.connectionCalls, NumenCore, readLimitLine),
     sync,
-    syncedData: createSyncedData(sync),
-    menu: { vaults, health, usage, subscription },
+    syncedData,
+    menu: { vaults, health, usage, subscription, sync: vaultSync },
     openVault,
     themes,
     words: createRecoveryWordsApi(),

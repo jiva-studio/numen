@@ -65,6 +65,7 @@ async function openList(timer = NO_TIMER) {
         health: phone.health,
         usage: phone.usage,
         subscription: phone.subscription,
+        sync: phone.sync,
       },
       identity: phone.identity,
       watchVault: core.watch,

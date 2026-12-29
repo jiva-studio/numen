@@ -21,11 +21,18 @@ const VAULT_CLAUSES: Readonly<Partial<Record<number, TextKey>>> = {
   [NOTE_ERROR_CODE.UNREADABLE]: 'vaults.folderUnreadable',
   [NOTE_ERROR_CODE.INVALID]: 'vaults.folderInvalid',
   [NOTE_ERROR_CODE.NOT_FOUND]: 'vaults.missing',
+  [NOTE_ERROR_CODE.ALREADY_EXISTS]: 'vaults.nameTaken',
 }
 
 function formatVaultClause(errorCode: number): string {
   const key = VAULT_CLAUSES[errorCode]
   return key ? t(key) : formatCodeClause(errorCode)
+}
+
+function readRefusal(answered: { error: number; detail: string }): Result<undefined, string> {
+  if (!answered.error) return asValue(undefined)
+  logFailure(answered.detail)
+  return asFailure(formatVaultClause(answered.error))
 }
 
 function formatRemoteFailure({ error, message, code, reason }: RemoteVaultFailure): string {
@@ -86,11 +93,7 @@ export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
 
     async openVault(id) {
       const opened = await answer(() => clients.vaults.openVault({ id }), formatCallClause)
-      if (!opened.ok) return opened
-      const { error, detail } = opened.value
-      if (!error) return asValue(undefined)
-      logFailure(detail)
-      return asFailure(formatVaultClause(error))
+      return opened.ok ? readRefusal(opened.value) : opened
     },
 
     async createVault(name) {
@@ -111,9 +114,21 @@ export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
       return opened.ok ? opened : asFailure(formatRemoteFailure(opened.error))
     },
 
-    async removeVaultCopy(id) {
-      const removed = await clients.remoteVaults.removeVaultCopy(id)
-      return removed.ok ? removed : asFailure(formatRemoteFailure(removed.error))
+    async renameVault(id, name) {
+      const renamed = await answer(() => clients.vaults.renameVault({ id, name }), formatCallClause)
+      return renamed.ok ? readRefusal(renamed.value) : renamed
+    },
+
+    async removeVault(id, isSynced) {
+      if (isSynced) {
+        const removed = await clients.remoteVaults.removeVaultCopy(id)
+        return removed.ok ? removed : asFailure(formatRemoteFailure(removed.error))
+      }
+      const deleted = await answer(
+        () => clients.vaults.removeVault({ id, isFolderTrashed: true }),
+        formatCallClause,
+      )
+      return deleted.ok ? readRefusal(deleted.value) : deleted
     },
   }
 }

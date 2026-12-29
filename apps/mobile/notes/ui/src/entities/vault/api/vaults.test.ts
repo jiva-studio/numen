@@ -83,7 +83,7 @@ describe('createVaultApi', () => {
   it('removes the vault of the id from the phone', async () => {
     const removeVaultCopy = vi.fn<VaultAnswer<'removeVaultCopy'>>(() => ({}))
 
-    expect(await createVaults({ removeVaultCopy }).removeVaultCopy(GARDEN.id)).toStrictEqual({
+    expect(await createVaults({ removeVaultCopy }).removeVault(GARDEN.id, true)).toStrictEqual({
       ok: true,
       value: undefined,
     })
@@ -98,7 +98,7 @@ describe('createVaultApi', () => {
       }),
     })
 
-    expect(await vaults.removeVaultCopy(FIRST.id)).toStrictEqual({
+    expect(await vaults.removeVault(FIRST.id, true)).toStrictEqual({
       ok: false,
       error: 'vault is currently open',
     })

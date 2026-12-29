@@ -212,7 +212,7 @@ describe('a vault that is chosen or made', () => {
     core.getVaultState.mockReturnValue(NEW_VAULT)
     const { vaults, opened } = await loadVaults(core)
 
-    await vaults.create()
+    await vaults.create('Vault')
 
     expect(core.addVault.mock.calls.map(([{ path, name }]) => ({ path, name }))).toStrictEqual([
       { path: NEW_VAULT.path, name: 'Vault' },
@@ -269,7 +269,7 @@ describe('a vault that is chosen or made', () => {
     core[method].mockImplementation(failWithClosedIndex)
     const { vaults, opened, failures } = await loadVaults(core)
 
-    await vaults.create()
+    await vaults.create('Vault')
 
     expect(failures).toStrictEqual([{ title, reason: 'Not possible right now' }])
     expect(opened).toStrictEqual([])
@@ -312,7 +312,7 @@ describe('a vault that is removed from the phone', () => {
     core.listVaults.mockReturnValue({ vaults: [FIRST] })
     core.listRemoteVaults.mockReturnValue({ vaults: [{ ...SYNCED_GARDEN, vaultId: '' }] })
 
-    expect(await vaults.removeFromPhone(GARDEN.id, GARDEN.id)).toMatchObject({ ok: true })
+    expect(await vaults.removeFromPhone(GARDEN.id, GARDEN.id, true)).toMatchObject({ ok: true })
 
     expect(getOpenedIds(core)).toStrictEqual([FIRST.id])
     expect(getRemovedIds(core)).toStrictEqual([GARDEN.id])
@@ -333,7 +333,7 @@ describe('a vault that is removed from the phone', () => {
     })
     const { vaults, opened } = await loadVaults(core)
 
-    const removed = await vaults.removeFromPhone(GARDEN.id, GARDEN.id)
+    const removed = await vaults.removeFromPhone(GARDEN.id, GARDEN.id, true)
 
     expect(removed).toStrictEqual(asFailure(NOT_CONNECTED))
     expect(getOpenedIds(core)).toStrictEqual([FIRST.id, GARDEN.id])
@@ -348,7 +348,7 @@ describe('a vault that is removed from the phone', () => {
     core.removeVaultCopy.mockReturnValue({ error: WIRE_ERROR_CODE.VAULT_CURRENT, detail })
     const { vaults } = await loadVaults(core)
 
-    const removed = await vaults.removeFromPhone(GARDEN.id, GARDEN.id)
+    const removed = await vaults.removeFromPhone(GARDEN.id, GARDEN.id, true)
 
     expect(getRemovedIds(core)).toStrictEqual([GARDEN.id])
     expect(removed).toStrictEqual(asFailure('vault is currently open'))
@@ -364,7 +364,7 @@ describe('a vault that is removed from the phone', () => {
     })
     const { vaults } = await loadVaults(core)
 
-    const removed = await vaults.removeFromPhone(GARDEN.id, FIRST.id)
+    const removed = await vaults.removeFromPhone(GARDEN.id, FIRST.id, true)
 
     expect(removed).toStrictEqual(asFailure(NOT_CONNECTED))
     expect(core.openVault).not.toHaveBeenCalled()

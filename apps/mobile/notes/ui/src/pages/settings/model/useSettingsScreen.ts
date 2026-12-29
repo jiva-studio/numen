@@ -44,6 +44,9 @@ export function useSettingsScreen(
   const nav = useSettingsNav(stack)
   const sync = useSyncPage(apis, state, onFailure)
   const phoneVaults = usePhoneVaults(apis, sync, state.vaults, onFailure)
+  nav.onBack(() => {
+    phoneVaults.naming.value = null
+  })
   const subscription = useSubscription(
     apis.subscription,
     useStorePurchase({

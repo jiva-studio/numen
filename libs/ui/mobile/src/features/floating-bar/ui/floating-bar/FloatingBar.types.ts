@@ -9,6 +9,7 @@ export interface FloatingBarWords {
   readonly search: string
   readonly closeSearch: string
   readonly searchPlaceholder: string
+  readonly searchEnterKey?: 'search' | 'done'
   readonly message: MessageFieldWords
 }
 

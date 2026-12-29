@@ -661,6 +661,17 @@ describe('SettingsScreen with an identity without backup that nothing depends on
 })
 
 describe('SettingsScreen syncing the vaults of the phone', () => {
+  async function nameNewVault(vaultName: string): Promise<void> {
+    await tap('New vault')
+    const name = document.body.querySelector<HTMLInputElement>(
+      'input[placeholder="Enter a vault name"]',
+    )
+    if (!name) throw new Error('no name field')
+    name.value = vaultName
+    name.dispatchEvent(new Event('input'))
+    await tap(`Create vault “${vaultName}”`)
+  }
+
   async function openSync(setup: PhoneSetup = {}) {
     const opened = await openSettings(setup, ['sync'])
     await vi.waitFor(async () => {
@@ -760,14 +771,13 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
     Object.assign(apis.vaults, {
       createSyncedVault: refuse,
       createVault: refuse,
-      removeVaultCopy: refuse,
+      removeVault: refuse,
     })
 
     await screen.get('[data-testid="remote-vault"][data-vault-name="Reading"]').trigger('click')
     await flushPromises()
     await tap('Turn on sync')
-    await tap('New vault')
-    await tap('Create')
+    await nameNewVault('Seeds')
     await screen.get('[data-testid="phone-vault"][data-vault-name="Recipes"]').trigger('click')
     await flushPromises()
     await tap('Remove from this phone')
@@ -857,12 +867,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
   it('makes a new synced vault under the name given at the foot of the page', async () => {
     const { screen, plugin } = await openSync()
 
-    await tap('New vault')
-    const name = document.body.querySelector<HTMLInputElement>('input[aria-label="Vault"]')
-    if (!name) throw new Error('no name field')
-    name.value = 'Seeds'
-    name.dispatchEvent(new Event('input'))
-    await tap('Create')
+    await nameNewVault('Seeds')
 
     expect(
       plugin.requests.filter((one) => one.method === 'ConnectVault').map((one) => one.body),

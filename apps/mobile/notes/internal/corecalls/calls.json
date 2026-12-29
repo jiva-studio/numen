@@ -7,7 +7,9 @@
     "numen.v1.VaultsService": {
       "ListVaults": true,
       "AddVault": true,
-      "OpenVault": true
+      "OpenVault": true,
+      "RenameVault": true,
+      "RemoveVault": true
     },
     "numen.v1.RemoteVaultService": {
       "ListRemoteVaults": true,
@@ -94,10 +96,6 @@
     }
   },
   "refused": {
-    "numen.v1.VaultsService": [
-      "RenameVault",
-      "RemoveVault"
-    ],
     "numen.v1.NoteService": [
       "ResolveAddresses",
       "ListHeadings",

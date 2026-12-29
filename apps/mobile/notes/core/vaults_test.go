@@ -150,12 +150,6 @@ func TestTheVaultsOfThePhoneStayInItsFolder(t *testing.T) {
 			t.Errorf("%s of a folder outside the phone answered %d", call.method, status)
 		}
 	}
-	for _, method := range []string{"RemoveVault", "RenameVault"} {
-		status, _ := phoneCall(t, running, "VaultsService", method, map[string]any{"id": "x"})
-		if status != http.StatusNotFound {
-			t.Errorf("%s answered %d", method, status)
-		}
-	}
 	if _, err := os.Stat(filepath.Join(dir, "vault")); err != nil {
 		t.Fatalf("the first vault is gone: %v", err)
 	}
@@ -209,5 +203,44 @@ func TestAVaultThatSyncsNothingIsNotRemovedAsACopy(t *testing.T) {
 	listed := asList(t, askPhone(t, running, "VaultsService", "ListVaults", map[string]any{})["vaults"])
 	if len(listed) != 2 {
 		t.Errorf("the phone lists %d vaults, want 2", len(listed))
+	}
+}
+
+func TestAVaultIsRenamedOnThePhone(t *testing.T) {
+	dir := t.TempDir()
+	running := startVaultsCore(t, dir)
+	t.Cleanup(func() { stopVaultsCore(t, running) })
+	id := createPhoneVault(t, running, dir, "Garden")
+	askPhone(t, running, "VaultsService", "OpenVault", map[string]any{"id": id})
+
+	if answer := askPhone(t, running, "VaultsService", "RenameVault", map[string]any{"id": id, "name": "Allotment"}); answer["error"] != nil {
+		t.Fatalf("renaming the vault answered %v", answer)
+	}
+
+	if got := getOpenVaultName(t, running); got != "Allotment" {
+		t.Errorf("the open vault is %q, want Allotment", got)
+	}
+}
+
+func TestADeletedFirstVaultLeavesNoFolderAndDoesNotReturn(t *testing.T) {
+	dir := t.TempDir()
+	running := startVaultsCore(t, dir)
+	first := asString(t, askPhone(t, running, "VaultService", "GetVaultState", map[string]any{})["id"])
+	id := createPhoneVault(t, running, dir, "Garden")
+	askPhone(t, running, "VaultsService", "OpenVault", map[string]any{"id": id})
+
+	if answer := askPhone(t, running, "VaultsService", "RemoveVault", map[string]any{"id": first, "isFolderTrashed": true}); answer["error"] != nil {
+		t.Fatalf("deleting the vault answered %v", answer)
+	}
+
+	if _, err := os.Stat(filepath.Join(dir, "vault")); !os.IsNotExist(err) {
+		t.Errorf("the folder of the vault is still there: %v", err)
+	}
+	stopVaultsCore(t, running)
+	again := startVaultsCore(t, dir)
+	t.Cleanup(func() { stopVaultsCore(t, again) })
+	listed := asList(t, askPhone(t, again, "VaultsService", "ListVaults", map[string]any{})["vaults"])
+	if len(listed) != 1 || getOpenVaultName(t, again) != "Garden" {
+		t.Errorf("after a restart the phone lists %v, want Garden alone", listed)
 	}
 }

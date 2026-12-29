@@ -2,19 +2,11 @@
 /**
  * The vaults of Numen Sync: every vault of this phone with how it syncs, and the synced vaults of the identity in the
  * cloud that are not on the phone. A tap on a vault of the phone that is not synced turns sync on for it; a tap on a
- * vault in the cloud gets it onto the phone; each asks first in a sheet. New vault, at the foot of the page, asks for a
- * name and makes a synced vault of it. A vault of the phone whose sync is not known yet has a spinner in place of it and opens no sheet. A synced vault of the phone is removed from it after
+ * vault in the cloud gets it onto the phone; each asks first in a sheet. A vault of the phone whose sync is not known yet has a spinner in place of it and opens no sheet. A synced vault of the phone is removed from it after
  * its sheet asks.
  */
-import { ref, shallowRef } from 'vue'
-import {
-  ActionSheet,
-  PageNote,
-  SettingsGroup,
-  SwitchRow,
-  TextField,
-  ValueRow,
-} from '@numen/mobile-ui'
+import { shallowRef } from 'vue'
+import { ActionSheet, PageNote, SettingsGroup, SwitchRow, ValueRow } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { RemoteVault, SyncedData } from '@/entities/synced-vault'
 import { t } from '@/shared/lib/t'
@@ -32,8 +24,6 @@ const props = defineProps<{
 /* --------------------------------- State ---------------------------------- */
 const phoneAsked = shallowRef<PhoneVaultRow | null>(null)
 const cloudAsked = shallowRef<RemoteVault | null>(null)
-const newName = ref(t('vaults.newVaultName'))
-const { isNaming } = props.vaults
 
 /* -------------------------------- Handlers -------------------------------- */
 function onPhoneOpen(vault: PhoneVaultRow): void {
@@ -53,17 +43,6 @@ function onPhoneDone(vault: PhoneVaultRow): void {
 function onCloudDone(vault: RemoteVault): void {
   cloudAsked.value = null
   runInBackground(props.vaults.act.getFromCloud(vault), reportFailure)
-}
-
-function onNaming(isOpen: boolean): void {
-  if (isOpen) newName.value = t('vaults.newVaultName')
-  isNaming.value = isOpen
-}
-
-function onCreate(): void {
-  const name = newName.value.trim()
-  isNaming.value = false
-  if (name) runInBackground(props.vaults.act.create(name), reportFailure)
 }
 </script>
 
@@ -135,20 +114,4 @@ function onCreate(): void {
     @update:open="cloudAsked = null"
     @done="onCloudDone(cloudAsked)"
   />
-  <ActionSheet
-    :open="isNaming"
-    :title="t('vaults.newVault')"
-    :items="[]"
-    :cancel-label="t('common.cancel')"
-    :done-label="t('settings.create')"
-    @update:open="onNaming"
-    @done="onCreate"
-  >
-    <TextField
-      v-model="newName"
-      :label="t('settings.sync.vaultName')"
-      is-selected-on-focus
-      @enter="onCreate"
-    />
-  </ActionSheet>
 </template>

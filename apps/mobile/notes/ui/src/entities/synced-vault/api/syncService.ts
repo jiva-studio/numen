@@ -5,11 +5,17 @@
 import { asFailure, asValue, type Result } from '@numen/result'
 import { getFailureText } from '@/shared/api/getFailureText'
 import type { PluginCaller } from '@/shared/api/pluginService'
-import type { ConnectRequest, RemoteVault, SyncStatus } from '../lib/syncedVault'
+import type { ConnectRequest, RemoteVault, SyncStatus, VaultLink } from '../lib/syncedVault'
 import type { SyncedDataEntry } from '../lib/syncedData'
 import { getConnectProblem } from '../lib/connectProblem'
 import { getListingProblem } from '../lib/listingProblem'
-import { readDifferCount, readRemoteVaults, readStatusChange, readSyncedData } from './wire'
+import {
+  readDifferCount,
+  readRemoteVaults,
+  readStatusChange,
+  readSyncedData,
+  readVaultLink,
+} from './wire'
 
 export interface SyncApi {
   listRemoteVaults(): Promise<Result<readonly RemoteVault[], string>>
@@ -17,6 +23,10 @@ export interface SyncApi {
   getConnectPreview(vaultId: string, remoteId: string): Promise<Result<number, string>>
   /** The failure is the reason alone, for a caller that names what did not work. */
   connectVault(request: ConnectRequest): Promise<Result<undefined, string>>
+  /** How a vault of the phone stands to the synced vaults, undefined for one Numen Sync does not list. */
+  getVaultLink(vaultId: string): Promise<Result<VaultLink | undefined, string>>
+  /** Ends the sync of a vault on this phone. Its notes and its synced vault stay. */
+  stopSyncingVault(vaultId: string): Promise<Result<undefined, string>>
   /** What syncs beside the notes, with its switches on this phone. */
   listSyncedData(): Promise<Result<readonly SyncedDataEntry[], string>>
   setSyncedData(owner: string, id: string, isOn: boolean): Promise<Result<undefined, string>>
@@ -49,6 +59,21 @@ export function createSyncApi(
 
     async connectVault(request) {
       const answer = await plugins.call<ConnectRequest, unknown>(service, 'ConnectVault', request)
+      return answer.ok ? asValue(undefined) : asFailure(getFailureText(service, answer.error))
+    },
+
+    async getVaultLink(vaultId) {
+      const answer = await plugins.call<object, unknown>(service, 'ListVaults', {})
+      return answer.ok
+        ? asValue(readVaultLink(answer.value, vaultId))
+        : asFailure(getFailureText(service, answer.error))
+    },
+
+    async stopSyncingVault(vaultId) {
+      const answer = await plugins.call<object, unknown>(service, 'StopSyncingVault', {
+        vaultId,
+        deleteCloudCopy: false,
+      })
       return answer.ok ? asValue(undefined) : asFailure(getFailureText(service, answer.error))
     },
 

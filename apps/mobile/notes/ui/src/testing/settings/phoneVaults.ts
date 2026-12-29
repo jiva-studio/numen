@@ -32,10 +32,15 @@ export function createPhoneVaults() {
       openId = id
       return Promise.resolve(asValue(undefined))
     },
-    removeVaultCopy: (id) => {
+    removeVault: (id) => {
       const index = vaults.findIndex((one) => one.id === id)
       if (id === openId) return Promise.resolve(asFailure(`${vaults[index]?.name ?? id} is the vault the window shows`))
       vaults.splice(index, 1)
+      return Promise.resolve(asValue(undefined))
+    },
+    renameVault: (id, name) => {
+      const index = vaults.findIndex((one) => one.id === id)
+      vaults.splice(index, 1, { id, name })
       return Promise.resolve(asValue(undefined))
     },
     createVault: add,
