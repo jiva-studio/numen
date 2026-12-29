@@ -12,7 +12,6 @@ const findProgramPids = (processes: string, isWanted: (program: string) => boole
 export const findBackendPids = (processes: string, backend: string): number[] =>
   findProgramPids(processes, (program) => program.endsWith(`/bin/${backend}`))
 
-/** Lists the descendants of the process, each as its id and its program. */
 const listDescendants = (processes: string, root: number): string => {
   const children = new Map<number, number[]>()
   const programs = new Map<number, string>()

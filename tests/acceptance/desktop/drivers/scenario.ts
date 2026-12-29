@@ -230,9 +230,7 @@ export class Scenario {
   async readFailureState(): Promise<ApplicationLog[]> {
     if (this.server === undefined) return []
     const calls = { name: 'calls', log: this.calls.format() }
-    const application = { name: 'goroutines', log: await this.server.readGoroutines().catch(String) }
-    const plugins = await this.server.dumpPlugins().catch((error: unknown) => new Map([['plugins', String(error)]]))
-    return [calls, application, ...[...plugins].map(([plugin, log]) => ({ name: `${plugin}-goroutines`, log }))]
+    return [calls, ...(await this.server.readGoroutines())]
   }
 
   /** Ends the window, the server and the world, in this order, and removes every folder they made. */
