@@ -105,17 +105,20 @@ func TestAPeriodThatIsNotSavedDeletesNothing(t *testing.T) {
 func TestAChangeAfterThePreviewIsRejected(t *testing.T) {
 	changes := map[string]func(*testing.T, *archive.Archive, ports.Records, *clocktest.Fake){
 		"a new name": func(t *testing.T, a *archive.Archive, _ ports.Records, _ *clocktest.Fake) {
+			t.Helper()
 			if err := a.Rename(t.Context(), chatID, "Atlas"); err != nil {
 				t.Fatal(err)
 			}
 		},
 		"a new question": func(t *testing.T, a *archive.Archive, _ ports.Records, _ *clocktest.Fake) {
+			t.Helper()
 			begin(t, a, createContinuation())
 		},
 		"a chat that expires": func(_ *testing.T, _ *archive.Archive, _ ports.Records, clock *clocktest.Fake) {
 			clock.Advance(24 * time.Hour)
 		},
 		"a period of another device": func(t *testing.T, _ *archive.Archive, store ports.Records, _ *clocktest.Fake) {
+			t.Helper()
 			policy, err := retention.ReadPolicy("months", 6)
 			if err != nil {
 				t.Fatal(err)

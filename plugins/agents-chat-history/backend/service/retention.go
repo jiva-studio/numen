@@ -2,19 +2,19 @@ package service
 
 import (
 	"context"
-	"crypto/rand"
-	"log/slog"
 
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/domain/retention"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/logging"
+	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/internal/adapter/records"
 	"github.com/jiva-studio/numen/plugins/agents-chat-history/backend/usecase/archive"
 )
 
 func (h *histories) deleteExpired(ctx context.Context) {
 	// The host registry may become available after the plugin starts. Each vault checks its policy on access.
 	if err := archive.RefreshRetention(ctx, h.vaults, h.registry); err != nil {
-		slog.Warn("chat retention refresh failed", "error", err)
+		logging.WriteFailure("chat retention refresh failed", err)
 	}
 }
 
@@ -40,7 +40,7 @@ func (h *histories) getRetentionPreview(ctx context.Context, req api.RetentionSe
 	if err != nil {
 		return api.PreviewRetentionResponse{}, err
 	}
-	token := rand.Text()
+	token := records.CreatePreviewToken()
 	count, err := archive.GetRetentionPreview(ctx, chats, policy, token)
 	if err != nil {
 		return api.PreviewRetentionResponse{}, getError(err)

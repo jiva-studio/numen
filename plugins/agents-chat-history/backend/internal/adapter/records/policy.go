@@ -2,6 +2,7 @@ package records
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -51,4 +52,9 @@ func encodePolicy(policy retention.Policy) storedPolicy {
 // SavePolicy writes a file for the policy that keeps every chat too, so it replaces a period set on another device.
 func (s Store) SavePolicy(ctx context.Context, policy retention.Policy) error {
 	return writeValue(ctx, s.folder, retentionFile, encodePolicy(policy))
+}
+
+// CreatePreviewToken returns a new random token, which binds a confirmation to one preview.
+func CreatePreviewToken() string {
+	return rand.Text()
 }

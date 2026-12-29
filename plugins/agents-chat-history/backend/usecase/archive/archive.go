@@ -13,17 +13,16 @@ import (
 
 // Archive serializes catalog reads and commits within the plugin process.
 type Archive struct {
-	vaultID string
-	records ports.Records
-	clock   ports.Clock
-	mu      sync.Mutex
-	changed chan struct{}
-	done    chan struct{}
-	active  map[string]activeRun
-	// policy is the one the last read of the catalog applied.
-	policy   retention.Policy
-	proposal *retentionProposal
-	isOpen   bool
+	vaultID       string
+	records       ports.Records
+	clock         ports.Clock
+	mu            sync.Mutex
+	changed       chan struct{}
+	done          chan struct{}
+	active        map[string]activeRun
+	appliedPolicy retention.Policy
+	proposal      *retentionProposal
+	isOpen        bool
 }
 
 type activeRun struct {
@@ -32,7 +31,7 @@ type activeRun struct {
 }
 
 func New(vaultID string, records ports.Records, clock ports.Clock) *Archive {
-	return &Archive{mu: sync.Mutex{}, vaultID: vaultID, records: records, clock: clock, changed: make(chan struct{}), done: nil, active: map[string]activeRun{}, policy: retention.Policy{}, proposal: nil, isOpen: false}
+	return &Archive{mu: sync.Mutex{}, vaultID: vaultID, records: records, clock: clock, changed: make(chan struct{}), done: nil, active: map[string]activeRun{}, appliedPolicy: retention.Policy{}, proposal: nil, isOpen: false}
 }
 
 func (a *Archive) notify() {
@@ -52,7 +51,7 @@ func (a *Archive) Watch(ctx context.Context, revision uint64) (uint64, error) {
 		catalog, err := a.readCatalog(ctx)
 		changed := a.changed
 		var tick <-chan time.Time
-		if err == nil && catalog.Revision == revision && a.policy != (retention.Policy{}) {
+		if err == nil && catalog.Revision == revision && a.appliedPolicy != (retention.Policy{}) {
 			tick = a.clock.StartTimer(time.Minute)
 		}
 		a.mu.Unlock()

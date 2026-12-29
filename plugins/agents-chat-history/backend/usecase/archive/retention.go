@@ -58,7 +58,7 @@ func checkExpiry(ctx context.Context, a *Archive) (bool, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	_, err := a.readCatalog(ctx)
-	return a.policy != (retention.Policy{}), err
+	return a.appliedPolicy != (retention.Policy{}), err
 }
 
 func (a *Archive) readCatalog(ctx context.Context) (conversation.Catalog, error) {
@@ -67,14 +67,14 @@ func (a *Archive) readCatalog(ctx context.Context) (conversation.Catalog, error)
 		return conversation.Catalog{}, err
 	}
 	// Another device can change the setting at any time, so each check reads it again.
-	a.policy, err = readPolicy(ctx, a.records)
+	a.appliedPolicy, err = readPolicy(ctx, a.records)
 	if err != nil {
 		return conversation.Catalog{}, err
 	}
-	if a.policy == (retention.Policy{}) {
+	if a.appliedPolicy == (retention.Policy{}) {
 		return catalog, nil
 	}
-	expired, err := getExpiredChatIDs(ctx, a, catalog, a.policy)
+	expired, err := getExpiredChatIDs(ctx, a, catalog, a.appliedPolicy)
 	if err != nil {
 		return conversation.Catalog{}, err
 	}
