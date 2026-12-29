@@ -111,10 +111,11 @@ async function openSettings(page, section) {
   await page.locator(byTestId(`settings-${section}`)).click()
 }
 
+// Closed settings stay drawn, inert, while their screen slides away.
 /** @param {Page} page */
 async function closeSettings(page) {
-  const back = page.locator(`button[aria-label="Back"]`).last()
-  while (await isShown(page.locator(SETTINGS))) {
+  const back = page.locator(`${SETTINGS} button[aria-label="Back"]`).last()
+  while (await isCurrent(page, 'Page')) {
     await back.click()
     await page.waitForTimeout(400)
   }
