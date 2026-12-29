@@ -22,9 +22,11 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// Window is the window the list is answered for: the vault it shows now.
+// Window is the window the list is answered for: the vault it shows now, of which it keeps a copy.
 type Window interface {
 	GetCurrentVault() domain.Vault
+	// ReplaceVault replaces the copy of the vault v. A window that shows another vault stays as it is.
+	ReplaceVault(v domain.Vault)
 }
 
 // Remover takes a vault off the list, and trashes its folder when asked.
@@ -163,6 +165,7 @@ func (s *Handler) RenameVault(
 		}
 		return connect.NewResponse(&v1.RenameVaultResponse{Error: reason}), nil
 	}
+	s.window.ReplaceVault(renamed.Vault)
 	return connect.NewResponse(&v1.RenameVaultResponse{Vault: convertVaultToWire(renamed)}), nil
 }
 

@@ -42,6 +42,23 @@ func TestPublishVaultChange_ChecksVaultID(t *testing.T) {
 	runtime.PublishVaultChange("first", notice, publisher)
 }
 
+func TestReplaceVault_ChangesTheShownVaultOnly(t *testing.T) {
+	var runtime Runtime
+	garden := domain.Vault{ID: "garden", Path: "/vaults/Garden", Name: "Garden"}
+	runtime.SetVault(garden)
+
+	runtime.ReplaceVault(domain.Vault{ID: "home", Path: "/vaults/Home", Name: "Home"})
+	if shown := runtime.GetCurrentVault(); shown != garden {
+		t.Errorf("after a change of another vault the window shows %+v, want %+v", shown, garden)
+	}
+
+	renamed := domain.Vault{ID: "garden", Path: "/vaults/Garden", Name: "Allotment"}
+	runtime.ReplaceVault(renamed)
+	if shown := runtime.GetCurrentVault(); shown != renamed {
+		t.Errorf("the window shows %+v, want %+v", shown, renamed)
+	}
+}
+
 func TestUpdateVault_PublishesAReloadOfTheShownVaultOnly(t *testing.T) {
 	var runtime Runtime
 	managed := domain.Vault{ID: "food", Path: "/vaults/Food", ManagedBy: "md.numen.sync"}

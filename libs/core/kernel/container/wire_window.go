@@ -57,7 +57,7 @@ func (c Config) openWindow(
 	install := newPluginInstall(c, prefs, endpoints, res)
 	versions := getWindowVersions(c, exec, res, startup)
 	settingsDeps, searchDeps, vaultDeps := buildVaultSearch(c, exec, prefs, res, versions)
-	startup.HandleError = settingsDeps.HandleError
+	startup.HandleError, startup.Profile.HasNoTrash = settingsDeps.HandleError, c.HasNoTrash
 	historyLimits := settingswiring.NewHistoryLimits(settingsDeps, c.HistorySize)
 	searchDeps.PluginReader = getPluginReader(install.Endpoints)
 	searchDeps, vaultDeps = recordHistory(searchDeps, vaultDeps, db, historyLimits)

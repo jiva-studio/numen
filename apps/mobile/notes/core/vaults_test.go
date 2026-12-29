@@ -222,7 +222,7 @@ func TestAVaultIsRenamedOnThePhone(t *testing.T) {
 	}
 }
 
-func TestADeletedFirstVaultLeavesNoFolderAndDoesNotReturn(t *testing.T) {
+func TestTheFirstVaultStaysDeletedAfterARestart(t *testing.T) {
 	dir := t.TempDir()
 	running := startVaultsCore(t, dir)
 	first := asString(t, askPhone(t, running, "VaultService", "GetVaultState", map[string]any{})["id"])
@@ -242,5 +242,8 @@ func TestADeletedFirstVaultLeavesNoFolderAndDoesNotReturn(t *testing.T) {
 	listed := asList(t, askPhone(t, again, "VaultsService", "ListVaults", map[string]any{})["vaults"])
 	if len(listed) != 1 || getOpenVaultName(t, again) != "Garden" {
 		t.Errorf("after a restart the phone lists %v, want Garden alone", listed)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "vault")); !os.IsNotExist(err) {
+		t.Errorf("the restart made the folder of the deleted vault again: %v", err)
 	}
 }

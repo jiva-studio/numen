@@ -179,7 +179,7 @@ func newCLIPreparations(index cliIndex, install pluginInstall, exec *PluginExecu
 
 func newCLIIndexed(ports registry.Ports, db *vaultwiring.Index, vaultDeps vaultwiring.Parts, prepare cliPreparations, notices modelcalls.ReportSetAside) cli.IndexRun {
 	find := ports.Lookup
-	change := vaultwiring.CreateVaultUseCases(vaultDeps, ports, db).Change
+	change := vaultwiring.CreateVaultUseCases(vaultDeps, vaultwiring.CreateTrash(vaultDeps.Clock), ports, db).Change
 	return cli.IndexRun{
 		Changes: cli.VaultChanges{
 			Rename:     vault.NewRenameByName(find, change.Rename),

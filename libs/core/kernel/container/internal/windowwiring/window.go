@@ -125,7 +125,7 @@ func Build(
 	}}
 	tellMove := note.NewTellMoveInShownVault(state.GetShownVault, CreateView(state.Notices))
 	notes, pluginNotes := newWindowNotes(vaultDeps, db, vaultwiring.NoteViews{Moves: tellMove, Admission: page.Writes.AdmitWrite}, current, writeWake)
-	moves := vaultwiring.CreateVaultUseCases(vaultDeps, ports, db)
+	moves := vaultwiring.CreateVaultUseCases(vaultDeps, getTrash(s.Profile, vaultDeps.Clock), ports, db)
 
 	diag := windowsession.NewDiagnostics(s.Out, page.Window)
 	runner := windowsession.NewPassRunner(windowsession.PassRunnerConfig{

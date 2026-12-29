@@ -136,6 +136,14 @@ func (f *onTheList) GetCurrentVault() domain.Vault {
 	return f.current
 }
 
+func (f *onTheList) ReplaceVault(v domain.Vault) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.current.ID == v.ID {
+		f.current = v
+	}
+}
+
 func (f *onTheList) Execute(_ context.Context, v domain.Vault, _ *windowsession.PluginOpen) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -374,6 +382,23 @@ func TestAVaultIsCalledWhatThePersonCallsIt(t *testing.T) {
 	}
 	if got := onList(t, f.getList(t), string(f.second.ID)).GetName(); got != "journal" {
 		t.Errorf("the list calls it %q", got)
+	}
+}
+
+func TestTheWindowReadsTheNewNameOfTheVaultItShows(t *testing.T) {
+	f := onAList(t)
+
+	if _, err := f.client.RenameVault(t.Context(), connect.NewRequest(&v1.RenameVaultRequest{
+		Id:   string(f.first.ID),
+		Name: "journal",
+	})); err != nil {
+		t.Fatal(err)
+	}
+
+	want := f.first
+	want.Name = "journal"
+	if got := f.GetCurrentVault(); got != want {
+		t.Errorf("the window shows %+v, want %+v", got, want)
 	}
 }
 

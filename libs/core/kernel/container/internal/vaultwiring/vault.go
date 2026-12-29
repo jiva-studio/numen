@@ -40,7 +40,6 @@ type Parts struct {
 	ChunkPolicy   ChunkPolicy
 	RecordLog     index.QueryLogFunc
 	AbsentFiles   vaultport.AbsentFiles
-	HasNoTrash    bool
 }
 
 // Locations are the files and folders the vaults of an installation are opened with.
@@ -87,18 +86,14 @@ func CreateIdentity(options vaultconfig.Options) vaultport.VaultIdentity {
 
 func CreateTrash(clock machineport.Clock) vault.Trash { return trash.New(clock) }
 
-func getTrash(c Parts) vault.Trash {
-	if c.HasNoTrash {
-		return trash.Deletion{}
-	}
-	return CreateTrash(c.Clock)
-}
+// CreateDeletion is the trash of a device that has none: a folder moved to it is deleted.
+func CreateDeletion() vault.Trash { return trash.Deletion{} }
 
-func CreateVaultUseCases(c Parts, registry vaultregistry.Ports, db *Index) VaultUseCases {
+func CreateVaultUseCases(c Parts, bin vault.Trash, registry vaultregistry.Ports, db *Index) VaultUseCases {
 	// Erase is Unregister and a folder that goes, so the two hold one Unregister.
 	unregister := vault.NewUnregister(registry.Vaults, registry.Remover, db.Vaults().Repository())
 	identity := CreateIdentity(c.Options)
-	erase := vault.NewErase(identity, getTrash(c), unregister)
+	erase := vault.NewErase(identity, bin, unregister)
 	return VaultUseCases{
 		Change: VaultListUseCases{
 			Add:        NewAddVault(identity, c.Clock, registry),

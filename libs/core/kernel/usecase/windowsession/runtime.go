@@ -62,6 +62,15 @@ func (r *Runtime) SetVault(v domain.Vault) {
 	r.vault.Store(&v)
 }
 
+// ReplaceVault replaces the copy of the vault v. A window that has another vault open stays as it is.
+func (r *Runtime) ReplaceVault(v domain.Vault) {
+	r.vaultMu.Lock()
+	defer r.vaultMu.Unlock()
+	if r.GetCurrentVault().ID == v.ID {
+		r.vault.Store(&v)
+	}
+}
+
 // PublishVaultChange sends a change for the vault the window has open.
 func (r *Runtime) PublishVaultChange(id domain.VaultID, change window.Change, changes Changes) {
 	r.vaultMu.Lock()
