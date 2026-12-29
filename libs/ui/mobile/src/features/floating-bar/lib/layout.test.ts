@@ -30,11 +30,20 @@ describe('where the parts of the bar stand', () => {
   })
 
   it('sinks the capsule and the search and raises the page buttons under a page', () => {
-    expect(getBarPlaces({ isSearching: false, isComposing: true, hasPage: true })).toEqual({
+    expect(getBarPlaces({ isSearching: false, isComposing: false, hasPage: true })).toEqual({
       capsule: 'sunk',
       search: 'sunk',
       agent: 'shown',
       page: 'shown',
+    })
+  })
+
+  it('moves the page buttons aside for a message under a page', () => {
+    expect(getBarPlaces({ isSearching: false, isComposing: true, hasPage: true })).toEqual({
+      capsule: 'sunk',
+      search: 'sunk',
+      agent: 'shown',
+      page: 'aside',
     })
   })
 })

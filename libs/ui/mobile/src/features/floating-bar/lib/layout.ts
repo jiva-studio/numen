@@ -34,12 +34,15 @@ export interface BarPlaces {
 
 /**
  * The places of the parts in a mode. A page over the views sinks the capsule
- * and the search and raises the page's own buttons; a search moves the
- * capsule and the agent button aside; a message moves the capsule and the
- * search aside.
+ * and the search and raises the page's own buttons, which a message moves
+ * aside; a search moves the capsule and the agent button aside; a message
+ * moves the capsule and the search aside.
  */
 export function getBarPlaces(mode: BarMode): BarPlaces {
-  if (mode.hasPage) return { capsule: 'sunk', search: 'sunk', agent: 'shown', page: 'shown' }
+  if (mode.hasPage) {
+    const page = mode.isComposing ? 'aside' : 'shown'
+    return { capsule: 'sunk', search: 'sunk', agent: 'shown', page }
+  }
   if (mode.isSearching) return { capsule: 'aside', search: 'shown', agent: 'aside', page: 'sunk' }
   if (mode.isComposing) return { capsule: 'aside', search: 'aside', agent: 'shown', page: 'sunk' }
   return { capsule: 'shown', search: 'shown', agent: 'shown', page: 'sunk' }

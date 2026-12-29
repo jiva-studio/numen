@@ -121,6 +121,9 @@ export const AMessageOfSeveralLines: Story = {
 /** Under a page: Back and Edit rise, the agent button stays. */
 export const UnderAPage: Story = { args: { hasPage: true } }
 
+/** A message open under a page: Back and Edit move aside for the field. */
+export const MessageUnderAPage: Story = { args: { hasPage: true, isComposing: true } }
+
 /** Under a chat page: the message field open from the start, with Back in it. */
 export const UnderAChat: Story = {
   args: { hasPage: true, isPinned: true },

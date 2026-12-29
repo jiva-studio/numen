@@ -94,6 +94,14 @@ describe('a bar under a page', () => {
     expect(isReachable(bar, '.message-field__agent')).toBe(true)
   })
 
+  it('puts the page buttons out of reach while a message is open, and back after it', async () => {
+    const bar = mountBar({ hasPage: true, composing: true })
+    expect(bar.get('.floating-bar__page').attributes('inert')).toBeDefined()
+
+    await bar.setProps({ composing: false })
+    expect(bar.get('.floating-bar__page').attributes('inert')).toBeUndefined()
+  })
+
   it('gives the whole bar to a pinned message field', () => {
     const bar = mountBar({ hasPage: true, isPinned: true })
     expect(bar.get('.message-field__box').attributes('inert')).toBeUndefined()
