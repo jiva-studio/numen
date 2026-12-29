@@ -86,7 +86,8 @@ func (c Config) openWindow(
 	runs := searchwiring.NewSearchRuns(plugins.Tasks, launch.Generations, query, getPluginNames(exec.Runtime.Resolver), exec.Runtime.Manifests, vaultDeps.Clock)
 	windowwiring.MountSearch(opened, session, search, install.Endpoints.lender, vaultDeps.Clock, runs)
 	windowwiring.MountVectorRecipes(opened, db, data.vectors.DeleteRecipe)
-	mountServices(opened, install, exec, settingsDeps, vaultDeps, startup, data.vectors.VaultData)
+	mountPluginData(opened, install, exec, vaultDeps, startup.DB, data.vectors.VaultData)
+	mountServices(opened, install, exec, settingsDeps, vaultDeps, startup)
 	licenseHandler := windowlicense.NewService(licenses)
 	opened.Installation.Mount(editor.NewRoute(windowlicense.NewRoute(licenseHandler, opened.Page.Gate.CountQuestions())))
 	mountIdentity(opened, install, exec, vaultDeps, res, editor.GetFrameDialog(startup.Frame))
@@ -153,11 +154,11 @@ func newTabKinds(exec *PluginExecution, settingsDeps settingswiring.Parts, vault
 	}
 }
 
-func mountServices(
-	w *windowwiring.Routes, install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts,
-	startup windowwiring.Startup, vectors textversion.DataRemoval,
+func mountPluginData(
+	w *windowwiring.Routes, install pluginInstall, exec *PluginExecution, vaultDeps vaultwiring.Parts, db *vaultwiring.Index,
+	vectors textversion.DataRemoval,
 ) {
-	history := vaultwiring.NewHistoryData(vaultDeps, startup.DB, getDataWake(exec))
+	history := vaultwiring.NewHistoryData(vaultDeps, db, getDataWake(exec))
 	coreData := map[string]textversion.DataRemoval{historydomain.DataID: history, vector.DataID: vectors}
 	windowwiring.MountPluginData(w, vaultDeps, servicebridge.NewStoreCleanup(exec.Runtime.Starter, exec.Runtime.Listing), func() textversion.SourceRemoval {
 		sources := GetPluginSources(install.Endpoints)
@@ -166,6 +167,12 @@ func mountServices(
 		}
 		return sources
 	}, coreData)
+}
+
+func mountServices(
+	w *windowwiring.Routes, install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts,
+	startup windowwiring.Startup,
+) {
 	windowwiring.MountSettings(w, settingsDeps, editor.GetFrameDialog(startup.Frame))
 	windowwiring.MountMedia(w, vaultDeps)
 	mountCommand(w, install, exec, settingsDeps, vaultDeps)
