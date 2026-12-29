@@ -263,5 +263,7 @@
   "group.limits": "Query limits",
   "group.performance": "Performance",
   "group.history": "History",
+  "data.history": "History of changes",
+  "data.history.description": "Earlier versions of your notes",
   "group.speech": "Speech"
 }

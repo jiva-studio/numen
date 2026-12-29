@@ -42,6 +42,9 @@ const (
 	// HistoryServiceRestoreChangeProcedure is the fully-qualified name of the HistoryService's
 	// RestoreChange RPC.
 	HistoryServiceRestoreChangeProcedure = "/numen.v1.HistoryService/RestoreChange"
+	// HistoryServiceWatchChangesProcedure is the fully-qualified name of the HistoryService's
+	// WatchChanges RPC.
+	HistoryServiceWatchChangesProcedure = "/numen.v1.HistoryService/WatchChanges"
 )
 
 // HistoryServiceClient is a client for the numen.v1.HistoryService service.
@@ -67,6 +70,12 @@ type HistoryServiceClient interface {
 	// place a move goes back to ALREADY_EXISTS. The writes of the restore are the
 	// person's.
 	RestoreChange(context.Context, *connect.Request[v1.RestoreChangeRequest]) (*connect.Response[v1.RestoreChangeResponse], error)
+	// WatchChanges sends a count of the changes of the history of a vault that
+	// did not come from a write on this device: entries received from another
+	// device, expired or deleted. It sends the count at once, on every change and
+	// again while nothing changes. A reader lists the changes again where the
+	// count differs from the last one it got.
+	WatchChanges(context.Context, *connect.Request[v1.WatchChangesRequest]) (*connect.ServerStreamForClient[v1.WatchChangesResponse], error)
 }
 
 // NewHistoryServiceClient constructs a client for the numen.v1.HistoryService service. By default,
@@ -98,6 +107,12 @@ func NewHistoryServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(historyServiceMethods.ByName("RestoreChange")),
 			connect.WithClientOptions(opts...),
 		),
+		watchChanges: connect.NewClient[v1.WatchChangesRequest, v1.WatchChangesResponse](
+			httpClient,
+			baseURL+HistoryServiceWatchChangesProcedure,
+			connect.WithSchema(historyServiceMethods.ByName("WatchChanges")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -106,6 +121,7 @@ type historyServiceClient struct {
 	undoChangeSet *connect.Client[v1.UndoChangeSetRequest, v1.UndoChangeSetResponse]
 	listChanges   *connect.Client[v1.ListChangesRequest, v1.ListChangesResponse]
 	restoreChange *connect.Client[v1.RestoreChangeRequest, v1.RestoreChangeResponse]
+	watchChanges  *connect.Client[v1.WatchChangesRequest, v1.WatchChangesResponse]
 }
 
 // UndoChangeSet calls numen.v1.HistoryService.UndoChangeSet.
@@ -121,6 +137,11 @@ func (c *historyServiceClient) ListChanges(ctx context.Context, req *connect.Req
 // RestoreChange calls numen.v1.HistoryService.RestoreChange.
 func (c *historyServiceClient) RestoreChange(ctx context.Context, req *connect.Request[v1.RestoreChangeRequest]) (*connect.Response[v1.RestoreChangeResponse], error) {
 	return c.restoreChange.CallUnary(ctx, req)
+}
+
+// WatchChanges calls numen.v1.HistoryService.WatchChanges.
+func (c *historyServiceClient) WatchChanges(ctx context.Context, req *connect.Request[v1.WatchChangesRequest]) (*connect.ServerStreamForClient[v1.WatchChangesResponse], error) {
+	return c.watchChanges.CallServerStream(ctx, req)
 }
 
 // HistoryServiceHandler is an implementation of the numen.v1.HistoryService service.
@@ -146,6 +167,12 @@ type HistoryServiceHandler interface {
 	// place a move goes back to ALREADY_EXISTS. The writes of the restore are the
 	// person's.
 	RestoreChange(context.Context, *connect.Request[v1.RestoreChangeRequest]) (*connect.Response[v1.RestoreChangeResponse], error)
+	// WatchChanges sends a count of the changes of the history of a vault that
+	// did not come from a write on this device: entries received from another
+	// device, expired or deleted. It sends the count at once, on every change and
+	// again while nothing changes. A reader lists the changes again where the
+	// count differs from the last one it got.
+	WatchChanges(context.Context, *connect.Request[v1.WatchChangesRequest], *connect.ServerStream[v1.WatchChangesResponse]) error
 }
 
 // NewHistoryServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -173,6 +200,12 @@ func NewHistoryServiceHandler(svc HistoryServiceHandler, opts ...connect.Handler
 		connect.WithSchema(historyServiceMethods.ByName("RestoreChange")),
 		connect.WithHandlerOptions(opts...),
 	)
+	historyServiceWatchChangesHandler := connect.NewServerStreamHandler(
+		HistoryServiceWatchChangesProcedure,
+		svc.WatchChanges,
+		connect.WithSchema(historyServiceMethods.ByName("WatchChanges")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.v1.HistoryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case HistoryServiceUndoChangeSetProcedure:
@@ -181,6 +214,8 @@ func NewHistoryServiceHandler(svc HistoryServiceHandler, opts ...connect.Handler
 			historyServiceListChangesHandler.ServeHTTP(w, r)
 		case HistoryServiceRestoreChangeProcedure:
 			historyServiceRestoreChangeHandler.ServeHTTP(w, r)
+		case HistoryServiceWatchChangesProcedure:
+			historyServiceWatchChangesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -200,4 +235,8 @@ func (UnimplementedHistoryServiceHandler) ListChanges(context.Context, *connect.
 
 func (UnimplementedHistoryServiceHandler) RestoreChange(context.Context, *connect.Request[v1.RestoreChangeRequest]) (*connect.Response[v1.RestoreChangeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HistoryService.RestoreChange is not implemented"))
+}
+
+func (UnimplementedHistoryServiceHandler) WatchChanges(context.Context, *connect.Request[v1.WatchChangesRequest], *connect.ServerStream[v1.WatchChangesResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HistoryService.WatchChanges is not implemented"))
 }

@@ -383,6 +383,7 @@ export const SERVICE_RULES: RulesOf<GuardedParts> = {
   },
   history: {
     listChanges: requirePermissionsResult(HISTORY_READ),
+    watchChanges: requirePermissions(HISTORY_READ),
     restoreChange: requirePermissionsResult(HISTORY_WRITE),
     undoChangeSet: requirePermissionsResult(HISTORY_WRITE),
   },

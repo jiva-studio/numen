@@ -12,11 +12,11 @@ type HistoryLimits struct {
 	Limits historydomain.Limits
 }
 
-// NewHistoryLimits returns the default limits: 500 MB of contents, entries kept without end, saves 10 s apart
+// NewHistoryLimits returns the default limits: 100 MB of contents, entries kept without end, saves 10 s apart
 // merged, and notes up to 1 MB kept.
 func NewHistoryLimits() *HistoryLimits {
 	return &HistoryLimits{Limits: historydomain.Limits{
-		Size: 500 << 20, MergeWindow: 10 * time.Second, MaxContentSize: 1 << 20,
+		Size: 100 << 20, MergeWindow: 10 * time.Second, MaxContentSize: 1 << 20,
 	}}
 }
 

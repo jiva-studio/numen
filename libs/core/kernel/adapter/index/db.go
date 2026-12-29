@@ -25,6 +25,8 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/revisions"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // DB owns the connections.
@@ -33,14 +35,15 @@ import (
 // sized to the cores: in WAL mode a reader never waits for the writer.
 // Several processes may open the one file; see sqlwrite for the retry.
 type DB struct {
-	write       *sql.DB
-	read        *sql.DB
-	version     *sql.DB
-	minimum     chunk.Minimum
-	applied     appliedMinimum
-	frontmatter *note.FrontmatterChanges
-	feed        *changefeed.Changes
-	noteCache   *note.Cache
+	write          *sql.DB
+	read           *sql.DB
+	version        *sql.DB
+	minimum        chunk.Minimum
+	applied        appliedMinimum
+	frontmatter    *note.FrontmatterChanges
+	feed           *changefeed.Changes
+	noteCache      *note.Cache
+	historyChanges *revisions.Counter[domain.VaultID]
 }
 
 // busyTimeout waits for a writer, up to five seconds, before SQLITE_BUSY. The check of the file before the pool
@@ -139,12 +142,13 @@ func Open(ctx context.Context, path string, opts ...Option) (*DB, error) {
 	noteCache := note.NewCache(note.WithDataVersion(version))
 	feed.SetPublishHandler(noteCache.Invalidate)
 	return &DB{
-		write:       write,
-		read:        read,
-		version:     version,
-		frontmatter: &note.FrontmatterChanges{},
-		feed:        feed,
-		noteCache:   noteCache,
+		historyChanges: revisions.NewCounter[domain.VaultID](),
+		write:          write,
+		read:           read,
+		version:        version,
+		frontmatter:    &note.FrontmatterChanges{},
+		feed:           feed,
+		noteCache:      noteCache,
 	}, nil
 }
 
@@ -184,7 +188,9 @@ func (d *DB) Chunks() ChunkStore {
 func (d *DB) Feed() FeedStore { return FeedStore{read: d.read, changes: d.feed} }
 
 // Vaults is the registry of the vaults and the records the index keeps for each of them.
-func (d *DB) Vaults() VaultStore { return VaultStore{write: d.write, read: d.read, cache: d.noteCache} }
+func (d *DB) Vaults() VaultStore {
+	return VaultStore{write: d.write, read: d.read, cache: d.noteCache, historyChanges: d.historyChanges}
+}
 
 // Maintenance writes, so it takes the pool that is allowed to.
 func (d *DB) Maintenance() DatabaseMaintenance { return DatabaseMaintenance{d.write} }

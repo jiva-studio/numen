@@ -32,6 +32,7 @@ const change = (id: number, fields: Partial<HistoryChange> = {}): HistoryChange 
 
 const createHistory = (listChanges: HistoryHost['listChanges']): HistoryHost => ({
   listChanges,
+  watchChanges: () => ({ dispose: () => undefined }),
   restoreChange: async () => asValue(undefined),
   undoChangeSet: async () => asValue({ undone: [], kept: [] }),
 })

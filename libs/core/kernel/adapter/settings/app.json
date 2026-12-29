@@ -1,4 +1,12 @@
 {
+  "vaultData": [
+    {
+      "id": "history",
+      "files": "history/*.db",
+      "title": "data.history",
+      "description": "data.history.description"
+    }
+  ],
   "settingGroups": [
     { "id": "interface", "title": "group.interface" },
     { "id": "general", "title": "group.general" },
@@ -423,7 +431,7 @@
       "type": "number",
       "title": "setting.history.size",
       "description": "setting.history.size.description",
-      "default": 500,
+      "default": 100,
       "min": 10,
       "max": 100000,
       "step": 1

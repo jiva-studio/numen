@@ -6,6 +6,7 @@
 import { useTemplateRef } from 'vue'
 import type { HistoryTimeline } from '../model/timeline'
 import { useHistoryScroll } from '../model/useHistoryScroll'
+import { useKeptPlace } from '../model/useKeptPlace'
 import { t } from '../lib/t'
 import PhoneHistoryDay from './PhoneHistoryDay.vue'
 import PhoneHistoryStatus from './PhoneHistoryStatus.vue'
@@ -17,6 +18,7 @@ const props = defineProps<{ state: HistoryTimeline }>()
 const scroller = useTemplateRef<HTMLElement>('scroller')
 
 const { onScroll } = useHistoryScroll(scroller, () => props.state)
+useKeptPlace(scroller, () => props.state.days.value)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onToggle(run: string): void {
@@ -58,6 +60,7 @@ function onRetry(): void {
   box-sizing: border-box;
   block-size: 100%;
   overflow-y: auto;
+  overflow-anchor: none;
   touch-action: pan-y;
   padding: 2.5rem 1.25rem calc(var(--numen-float-above) + 2rem);
   color: var(--numen-ink);

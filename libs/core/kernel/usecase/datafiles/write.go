@@ -38,6 +38,16 @@ type Write struct {
 	files  DataReader
 	writer DataWriter
 	report Report
+	drop   Drop
+}
+
+// Drop drops what the application keeps of a declared file of its own before the file is removed. name is relative
+// to the service folder.
+type Drop func(ctx context.Context, v domain.VaultID, entryID, name string) error
+
+// WithDrop returns the writes that call drop before a file of the core is removed. drop may be nil.
+func (u *Write) WithDrop(drop Drop) *Write {
+	return &Write{turn: u.turn, paths: u.paths, files: u.files, writer: u.writer, report: u.report, drop: drop}
 }
 
 // NewWrite returns the writes of the declared files of a vault. report may be nil.
@@ -123,6 +133,11 @@ func (u *Write) ExecuteRemove(ctx context.Context, v domain.Vault, path string, 
 	}
 	if baseline != nil {
 		if err := checkBaseline(ctx, u.files, v, path, name, *baseline); err != nil {
+			return 0, err
+		}
+	}
+	if entry.Owner == "" && u.drop != nil {
+		if err := u.drop(ctx, v.ID, entry.ID, name); err != nil {
 			return 0, err
 		}
 	}

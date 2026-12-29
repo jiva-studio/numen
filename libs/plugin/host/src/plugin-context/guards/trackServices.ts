@@ -7,6 +7,7 @@ import type {
   ConnectionHost,
   DialogHost,
   EditorExtensionHost,
+  HistoryHost,
   LogHost,
   OpenBuffer,
   ProcessHost,
@@ -42,6 +43,17 @@ export function trackOpenBuffer(buffer: OpenBuffer, add: Track): OpenBuffer {
       buffer.discard()
       tracked.dispose()
     },
+  }
+}
+
+export function trackHistory(
+  history: HistoryHost | undefined,
+  add: Track,
+): HistoryHost | undefined {
+  if (!history) return undefined
+  return {
+    ...history,
+    watchChanges: (vaultId, handler) => add(history.watchChanges(vaultId, handler)),
   }
 }
 

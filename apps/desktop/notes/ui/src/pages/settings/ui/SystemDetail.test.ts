@@ -907,3 +907,44 @@ describe('a list setting of the shell', () => {
     ).toStrictEqual([{ at: ['app', 'search', 'ignoredFolders'], value: ['templates', 'drafts'] }])
   })
 })
+
+describe('the deletion of the history of the shown vault', () => {
+  const openPage = () => {
+    const deletePluginData = vi.fn(() => Promise.resolve(''))
+    const { wrapper } = createPage('system', DECLARATION, [], { deletePluginData })
+    const tap = async (name: string) => {
+      await wrapper
+        .findAll('button')
+        .find((one) => one.text() === name)
+        ?.trigger('click')
+      await flushPromises()
+    }
+    return { wrapper, tap, deletePluginData }
+  }
+
+  it('deletes it after the question that says it goes everywhere', async () => {
+    const { wrapper, tap, deletePluginData } = openPage()
+
+    await tap('Delete data')
+    expect(wrapper.text()).toContain('With sync on, it is deleted on all devices.')
+    expect(deletePluginData).not.toHaveBeenCalled()
+    await tap('Delete')
+
+    expect(deletePluginData).toHaveBeenCalledWith('history')
+  })
+
+  it('deletes nothing when it is kept', async () => {
+    const { tap, deletePluginData } = openPage()
+
+    await tap('Delete data')
+    await tap('Keep')
+
+    expect(deletePluginData).not.toHaveBeenCalled()
+  })
+
+  it('is not on the other pages', () => {
+    const { wrapper } = createPage('appearance')
+
+    expect(wrapper.text()).not.toContain('History of this vault')
+  })
+})

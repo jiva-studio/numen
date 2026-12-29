@@ -100,3 +100,13 @@ func (f DataFiles) Remove(ctx context.Context, v domain.Vault, name string) erro
 	}
 	return store.Remove(ctx, name)
 }
+
+// Claim holds the folder of the service folder for the writer of its files until the returned function is called,
+// and fails with vault.ErrClaimed while another caller holds it, in this process or another.
+func (f DataFiles) Claim(ctx context.Context, v domain.Vault, folder string) (func() error, error) {
+	store, err := f.open(v, folder+"/")
+	if err != nil {
+		return nil, err
+	}
+	return store.ClaimName(ctx, folder+"/write")
+}

@@ -1,3 +1,4 @@
+import { createHistoryDataApi } from '@/features/history-data'
 import { createSearchSettingsApi } from '@/entities/semantic-search'
 import { createChatSettingsApi } from '@/features/agent-chat'
 import { createSettingsState } from '@/features/settings-state'
@@ -10,7 +11,7 @@ type SettingsCore = Pick<
   'transport' | 'plugins' | 'chatHistoryService'
 >
 
-/** Creates the calls of semantic search and of the saved chats, and the state of the settings, which starts to read. */
+/** Creates the calls of semantic search, of the saved chats and of the history, and the state of the settings, which starts to read. */
 export function createSettingsServices(
   core: SettingsCore,
   clients: MobileClients,
@@ -29,7 +30,9 @@ export function createSettingsServices(
     vaults: apis.vaults,
     data: settings.pluginData,
   })
+  const historyData = createHistoryDataApi({ vaults: apis.vaults, data: settings.pluginData })
   return {
+    historyData,
     searchSettings,
     chatSettings,
     settingsState: createSettingsState({ ...apis, search: searchSettings }),

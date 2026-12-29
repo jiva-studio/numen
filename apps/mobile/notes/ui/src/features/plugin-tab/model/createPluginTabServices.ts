@@ -17,6 +17,7 @@ type PhoneHistoryClient = AgentClients['history']
 function createPhoneHistory(client: PhoneHistoryClient): HistoryHost {
   return createPluginHistory({
     listChanges: client.listChanges,
+    watchChanges: client.watchChanges,
     undoChangeSet: client.undoChangeSet,
     restoreChange: () => Promise.reject(new Error('the phone does not restore a change')),
   })

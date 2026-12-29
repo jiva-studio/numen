@@ -134,11 +134,14 @@ export function createHistoryView(deps: {
   const run = (task: Promise<void>) => runInBackground(task, pages.requests.fail)
   const undo = createUndo(deps.history, vaultId, reload, run)
   let watching: Disposable | undefined
+  let received: Disposable | undefined
 
   const selectVault = (id: string) => {
     if (id === vaultId.value) return
     vaultId.value = id
     run(reload())
+    received?.dispose()
+    received = deps.history?.watchChanges(id, () => run(pages.requests.refresh(getQuery())))
   }
 
   return {
@@ -181,6 +184,8 @@ export function createHistoryView(deps: {
     stop: () => {
       watching?.dispose()
       watching = undefined
+      received?.dispose()
+      received = undefined
       pages.requests.cancel()
     },
   }

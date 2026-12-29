@@ -29,9 +29,23 @@ const change = (id: number, fields: Partial<HistoryChange> = {}): HistoryChange 
   ...fields,
 })
 
-const createHost = (changes: readonly HistoryChange[]) => {
+const createHost = (first: readonly HistoryChange[]) => {
+  let changes = first
   const queries: HistoryQuery[] = []
+  const watched = new Map<string, () => void>()
+  const receive = (more: readonly HistoryChange[]) => {
+    changes = [...more, ...changes]
+    for (const handler of watched.values()) handler()
+  }
   const host: HistoryHost = {
+    watchChanges: (vaultId, handler) => {
+      watched.set(vaultId, handler)
+      return {
+        dispose: () => {
+          watched.delete(vaultId)
+        },
+      }
+    },
     listChanges: async (query) => {
       queries.push(query)
       const older = changes.filter((one) => query.before === 0 || one.id < (query.before ?? 0))
@@ -42,7 +56,7 @@ const createHost = (changes: readonly HistoryChange[]) => {
       asValue({ undone: ['Garden/Bed 2.md'], kept: ['Garden/Bed 3.md'] }),
     ),
   }
-  return { host, queries }
+  return { host, queries, receive, watched }
 }
 
 const createVaults = (state: VaultsState) => ({
@@ -70,6 +84,22 @@ const open = async (
 }
 
 describe('the History tab', () => {
+  it('shows the changes received from another device, with as many as were loaded', async () => {
+    const stored = [change(5), change(4), change(3), change(2), change(1)]
+    const { host, receive } = createHost(stored)
+    const view = await open(host)
+    view.changes.loadMore()
+    await settle()
+    const loaded = view.changes.items.value.length
+
+    receive([change(6)])
+    await settle()
+
+    expect(view.changes.items.value.map((one) => one.key)).toContain('change:6')
+    expect(view.changes.items.value.length).toBeGreaterThanOrEqual(loaded)
+    expect(view.changes.phase.value).toBe('ready')
+  })
+
   it('lists the changes of the vault the window shows', async () => {
     const { host, queries } = createHost([change(3, { changeSet: RUN }), change(2)])
 

@@ -13,6 +13,8 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/searchpolicy"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/version"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/revisions"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // NoteStore hands out the repositories of the notes. A write takes the write pool; a query takes the pool that does
@@ -93,9 +95,10 @@ func (s FeedStore) Files() *changefeed.Feed { return changefeed.NewFeed(s.read) 
 
 // VaultStore hands out the registry of the vaults and the records the index keeps for each of them.
 type VaultStore struct {
-	write *sql.DB
-	read  *sql.DB
-	cache *note.Cache
+	write          *sql.DB
+	read           *sql.DB
+	cache          *note.Cache
+	historyChanges *revisions.Counter[domain.VaultID]
 }
 
 func (s VaultStore) Repository() *vault.Repository {
@@ -109,6 +112,11 @@ func (s VaultStore) TextVersions() *version.Repository { return version.NewRepos
 // History is the writes through the core to the files of every vault. A rebuild of the index leaves it as it is.
 func (s VaultStore) History() *historylog.Repository {
 	return historylog.NewRepository(s.read, s.write)
+}
+
+// HistoryFiles is what the history holds of its files.
+func (s VaultStore) HistoryFiles() *historylog.FileRepository {
+	return historylog.NewFileRepository(s.read, s.write, s.historyChanges)
 }
 
 // OpenTabs is the tabs the window has open on every vault. A rebuild of the index leaves them as they are.

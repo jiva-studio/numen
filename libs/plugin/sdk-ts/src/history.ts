@@ -1,5 +1,7 @@
 import type { Failure, Result } from '@numen/result'
 
+import type { Disposable } from './types'
+
 // HistoryKind is what a change did to a file.
 export type HistoryKind = 'write' | 'create' | 'move' | 'remove'
 
@@ -64,6 +66,10 @@ export interface HistoryHost {
   listChanges(
     query: HistoryQuery,
   ): Promise<Result<readonly HistoryChange[], Failure<HistoryErrorCode>>>
+  // Calls the handler when the history of the vault may have changed by something other than a write
+  // on this device: changes received from another device, expired or deleted. It is also called once
+  // the watch is in place. Requires `history:read`.
+  watchChanges(vaultId: string, handler: () => void): Disposable
   // Gives the file the state it had before the change, when the change is the latest of its file.
   // The writes of the restore are the person's. Requires `history:write`.
   restoreChange(vaultId: string, id: number): Promise<Result<void, Failure<RestoreErrorCode>>>

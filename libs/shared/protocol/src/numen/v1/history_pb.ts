@@ -12,7 +12,41 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/history.proto.
  */
 export const file_numen_v1_history: GenFile = /*@__PURE__*/
-  fileDesc("ChZudW1lbi92MS9oaXN0b3J5LnByb3RvEghudW1lbi52MSI8ChRVbmRvQ2hhbmdlU2V0UmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRISCgpjaGFuZ2Vfc2V0GAIgASgJIlkKFVVuZG9DaGFuZ2VTZXRSZXNwb25zZRIOCgZ1bmRvbmUYASADKAkSDAoEa2VwdBgCIAMoCRIiCgVlcnJvchgDIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSKMAQoSTGlzdENoYW5nZXNSZXF1ZXN0EhAKCHZhdWx0X2lkGAEgASgJEg4KBmJlZm9yZRgCIAEoAxINCgVsaW1pdBgDIAEoBRIMCgRwYXRoGAQgASgJEicKBnNvdXJjZRgFIAEoDjIXLm51bWVuLnYxLkhpc3RvcnlTb3VyY2USDgoGY2FsbGVyGAYgASgJIswBCg1IaXN0b3J5Q2hhbmdlEgoKAmlkGAEgASgDEhQKDHRpbWVfdW5peF9tcxgCIAEoAxIMCgRraW5kGAMgASgJEgwKBHBhdGgYBCABKAkSEwoLcGF0aF9iZWZvcmUYBSABKAkSDgoGY2FsbGVyGAYgASgJEhIKCmNoYW5nZV9zZXQYByABKAkSEwoLY2FsbGVyX25hbWUYCCABKAkSGgoScmV2ZXJ0c19jaGFuZ2Vfc2V0GAkgASgJEhMKC2lzX3JldmVydGVkGAogASgIImMKE0xpc3RDaGFuZ2VzUmVzcG9uc2USKAoHY2hhbmdlcxgBIAMoCzIXLm51bWVuLnYxLkhpc3RvcnlDaGFuZ2USIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiNAoUUmVzdG9yZUNoYW5nZVJlcXVlc3QSEAoIdmF1bHRfaWQYASABKAkSCgoCaWQYAiABKAMiOwoVUmVzdG9yZUNoYW5nZVJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlKn8KDUhpc3RvcnlTb3VyY2USHgoaSElTVE9SWV9TT1VSQ0VfVU5TUEVDSUZJRUQQABIZChVISVNUT1JZX1NPVVJDRV9QRVJTT04QARIYChRISVNUT1JZX1NPVVJDRV9BR0VOVBACEhkKFUhJU1RPUllfU09VUkNFX1BMVUdJThADMoACCg5IaXN0b3J5U2VydmljZRJQCg1VbmRvQ2hhbmdlU2V0Eh4ubnVtZW4udjEuVW5kb0NoYW5nZVNldFJlcXVlc3QaHy5udW1lbi52MS5VbmRvQ2hhbmdlU2V0UmVzcG9uc2USSgoLTGlzdENoYW5nZXMSHC5udW1lbi52MS5MaXN0Q2hhbmdlc1JlcXVlc3QaHS5udW1lbi52MS5MaXN0Q2hhbmdlc1Jlc3BvbnNlElAKDVJlc3RvcmVDaGFuZ2USHi5udW1lbi52MS5SZXN0b3JlQ2hhbmdlUmVxdWVzdBofLm51bWVuLnYxLlJlc3RvcmVDaGFuZ2VSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_shared]);
+  fileDesc("ChZudW1lbi92MS9oaXN0b3J5LnByb3RvEghudW1lbi52MSInChNXYXRjaENoYW5nZXNSZXF1ZXN0EhAKCHZhdWx0X2lkGAEgASgJIigKFFdhdGNoQ2hhbmdlc1Jlc3BvbnNlEhAKCHJldmlzaW9uGAEgASgEIjwKFFVuZG9DaGFuZ2VTZXRSZXF1ZXN0EhAKCHZhdWx0X2lkGAEgASgJEhIKCmNoYW5nZV9zZXQYAiABKAkiWQoVVW5kb0NoYW5nZVNldFJlc3BvbnNlEg4KBnVuZG9uZRgBIAMoCRIMCgRrZXB0GAIgAygJEiIKBWVycm9yGAMgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIowBChJMaXN0Q2hhbmdlc1JlcXVlc3QSEAoIdmF1bHRfaWQYASABKAkSDgoGYmVmb3JlGAIgASgDEg0KBWxpbWl0GAMgASgFEgwKBHBhdGgYBCABKAkSJwoGc291cmNlGAUgASgOMhcubnVtZW4udjEuSGlzdG9yeVNvdXJjZRIOCgZjYWxsZXIYBiABKAkizAEKDUhpc3RvcnlDaGFuZ2USCgoCaWQYASABKAMSFAoMdGltZV91bml4X21zGAIgASgDEgwKBGtpbmQYAyABKAkSDAoEcGF0aBgEIAEoCRITCgtwYXRoX2JlZm9yZRgFIAEoCRIOCgZjYWxsZXIYBiABKAkSEgoKY2hhbmdlX3NldBgHIAEoCRITCgtjYWxsZXJfbmFtZRgIIAEoCRIaChJyZXZlcnRzX2NoYW5nZV9zZXQYCSABKAkSEwoLaXNfcmV2ZXJ0ZWQYCiABKAgiYwoTTGlzdENoYW5nZXNSZXNwb25zZRIoCgdjaGFuZ2VzGAEgAygLMhcubnVtZW4udjEuSGlzdG9yeUNoYW5nZRIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSI0ChRSZXN0b3JlQ2hhbmdlUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRIKCgJpZBgCIAEoAyI7ChVSZXN0b3JlQ2hhbmdlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUqfwoNSGlzdG9yeVNvdXJjZRIeChpISVNUT1JZX1NPVVJDRV9VTlNQRUNJRklFRBAAEhkKFUhJU1RPUllfU09VUkNFX1BFUlNPThABEhgKFEhJU1RPUllfU09VUkNFX0FHRU5UEAISGQoVSElTVE9SWV9TT1VSQ0VfUExVR0lOEAMy0QIKDkhpc3RvcnlTZXJ2aWNlElAKDVVuZG9DaGFuZ2VTZXQSHi5udW1lbi52MS5VbmRvQ2hhbmdlU2V0UmVxdWVzdBofLm51bWVuLnYxLlVuZG9DaGFuZ2VTZXRSZXNwb25zZRJKCgtMaXN0Q2hhbmdlcxIcLm51bWVuLnYxLkxpc3RDaGFuZ2VzUmVxdWVzdBodLm51bWVuLnYxLkxpc3RDaGFuZ2VzUmVzcG9uc2USUAoNUmVzdG9yZUNoYW5nZRIeLm51bWVuLnYxLlJlc3RvcmVDaGFuZ2VSZXF1ZXN0Gh8ubnVtZW4udjEuUmVzdG9yZUNoYW5nZVJlc3BvbnNlEk8KDFdhdGNoQ2hhbmdlcxIdLm51bWVuLnYxLldhdGNoQ2hhbmdlc1JlcXVlc3QaHi5udW1lbi52MS5XYXRjaENoYW5nZXNSZXNwb25zZTABQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_numen_v1_shared]);
+
+/**
+ * @generated from message numen.v1.WatchChangesRequest
+ */
+export type WatchChangesRequest = Message<"numen.v1.WatchChangesRequest"> & {
+  /**
+   * @generated from field: string vault_id = 1;
+   */
+  vaultId: string;
+};
+
+/**
+ * Describes the message numen.v1.WatchChangesRequest.
+ * Use `create(WatchChangesRequestSchema)` to create a new message.
+ */
+export const WatchChangesRequestSchema: GenMessage<WatchChangesRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_history, 0);
+
+/**
+ * @generated from message numen.v1.WatchChangesResponse
+ */
+export type WatchChangesResponse = Message<"numen.v1.WatchChangesResponse"> & {
+  /**
+   * @generated from field: uint64 revision = 1;
+   */
+  revision: bigint;
+};
+
+/**
+ * Describes the message numen.v1.WatchChangesResponse.
+ * Use `create(WatchChangesResponseSchema)` to create a new message.
+ */
+export const WatchChangesResponseSchema: GenMessage<WatchChangesResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_history, 1);
 
 /**
  * @generated from message numen.v1.UndoChangeSetRequest
@@ -37,7 +71,7 @@ export type UndoChangeSetRequest = Message<"numen.v1.UndoChangeSetRequest"> & {
  * Use `create(UndoChangeSetRequestSchema)` to create a new message.
  */
 export const UndoChangeSetRequestSchema: GenMessage<UndoChangeSetRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_history, 0);
+  messageDesc(file_numen_v1_history, 2);
 
 /**
  * @generated from message numen.v1.UndoChangeSetResponse
@@ -69,7 +103,7 @@ export type UndoChangeSetResponse = Message<"numen.v1.UndoChangeSetResponse"> & 
  * Use `create(UndoChangeSetResponseSchema)` to create a new message.
  */
 export const UndoChangeSetResponseSchema: GenMessage<UndoChangeSetResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_history, 1);
+  messageDesc(file_numen_v1_history, 3);
 
 /**
  * @generated from message numen.v1.ListChangesRequest
@@ -120,7 +154,7 @@ export type ListChangesRequest = Message<"numen.v1.ListChangesRequest"> & {
  * Use `create(ListChangesRequestSchema)` to create a new message.
  */
 export const ListChangesRequestSchema: GenMessage<ListChangesRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_history, 2);
+  messageDesc(file_numen_v1_history, 4);
 
 /**
  * HistoryChange is one write through the core to a file of a vault.
@@ -205,7 +239,7 @@ export type HistoryChange = Message<"numen.v1.HistoryChange"> & {
  * Use `create(HistoryChangeSchema)` to create a new message.
  */
 export const HistoryChangeSchema: GenMessage<HistoryChange> = /*@__PURE__*/
-  messageDesc(file_numen_v1_history, 3);
+  messageDesc(file_numen_v1_history, 5);
 
 /**
  * @generated from message numen.v1.ListChangesResponse
@@ -229,7 +263,7 @@ export type ListChangesResponse = Message<"numen.v1.ListChangesResponse"> & {
  * Use `create(ListChangesResponseSchema)` to create a new message.
  */
 export const ListChangesResponseSchema: GenMessage<ListChangesResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_history, 4);
+  messageDesc(file_numen_v1_history, 6);
 
 /**
  * @generated from message numen.v1.RestoreChangeRequest
@@ -251,7 +285,7 @@ export type RestoreChangeRequest = Message<"numen.v1.RestoreChangeRequest"> & {
  * Use `create(RestoreChangeRequestSchema)` to create a new message.
  */
 export const RestoreChangeRequestSchema: GenMessage<RestoreChangeRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_history, 5);
+  messageDesc(file_numen_v1_history, 7);
 
 /**
  * @generated from message numen.v1.RestoreChangeResponse
@@ -268,7 +302,7 @@ export type RestoreChangeResponse = Message<"numen.v1.RestoreChangeResponse"> & 
  * Use `create(RestoreChangeResponseSchema)` to create a new message.
  */
 export const RestoreChangeResponseSchema: GenMessage<RestoreChangeResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_history, 6);
+  messageDesc(file_numen_v1_history, 8);
 
 /**
  * HistorySource is who made the changes a listing keeps.
@@ -363,6 +397,20 @@ export const HistoryService: GenService<{
     methodKind: "unary";
     input: typeof RestoreChangeRequestSchema;
     output: typeof RestoreChangeResponseSchema;
+  },
+  /**
+   * WatchChanges sends a count of the changes of the history of a vault that
+   * did not come from a write on this device: entries received from another
+   * device, expired or deleted. It sends the count at once, on every change and
+   * again while nothing changes. A reader lists the changes again where the
+   * count differs from the last one it got.
+   *
+   * @generated from rpc numen.v1.HistoryService.WatchChanges
+   */
+  watchChanges: {
+    methodKind: "server_streaming";
+    input: typeof WatchChangesRequestSchema;
+    output: typeof WatchChangesResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_numen_v1_history, 0);

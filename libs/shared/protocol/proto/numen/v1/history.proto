@@ -32,6 +32,21 @@ service HistoryService {
   // place a move goes back to ALREADY_EXISTS. The writes of the restore are the
   // person's.
   rpc RestoreChange(RestoreChangeRequest) returns (RestoreChangeResponse);
+
+  // WatchChanges sends a count of the changes of the history of a vault that
+  // did not come from a write on this device: entries received from another
+  // device, expired or deleted. It sends the count at once, on every change and
+  // again while nothing changes. A reader lists the changes again where the
+  // count differs from the last one it got.
+  rpc WatchChanges(WatchChangesRequest) returns (stream WatchChangesResponse);
+}
+
+message WatchChangesRequest {
+  string vault_id = 1;
+}
+
+message WatchChangesResponse {
+  uint64 revision = 1;
 }
 
 message UndoChangeSetRequest {

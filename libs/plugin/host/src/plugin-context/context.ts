@@ -37,6 +37,7 @@ import {
   trackDialogs,
   trackEditorExtensions,
   trackFiles,
+  trackHistory,
   trackLogs,
   trackOpenBuffer,
   trackProcesses,
@@ -271,7 +272,7 @@ function createHostServices(scope: PartsScope, host: PluginContextHost): HostSer
   const { pluginId } = target
   const rules = SERVICE_RULES
   const search = host.vault.getSearch()
-  const history = host.vault.getHistory()
+  const history = trackHistory(host.vault.getHistory(), add)
   return pickDefinedParts<HostServices>({
     vault: guardService(createVault(pluginId, host, add), rules.vault, { check }),
     tabs: guardService(createTabs(host), rules.tabs, { check }),

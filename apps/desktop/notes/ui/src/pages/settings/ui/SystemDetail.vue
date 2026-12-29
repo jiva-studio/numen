@@ -9,6 +9,7 @@
 import { computed } from 'vue'
 import { SettingsPage } from '@numen/plugin-manager'
 import { PluginSettings, type InstallationSettings } from '@/features/plugin-settings'
+import HistoryData from './HistoryData.vue'
 import PluginConnectionSections from './plugins/PluginConnectionSections.vue'
 import SearchVectorRecipes from './SearchVectorRecipes.vue'
 import { getAppSettingPage, type AppSettingPage } from '../lib/appSettingPage'
@@ -75,6 +76,8 @@ function onBack(): void {
         :marked="[]"
         :focused="null"
       />
+
+      <HistoryData v-if="props.section === 'system'" :files="props.manager.files" />
 
       <SearchVectorRecipes v-if="props.section === 'search'" :api="props.vectorRecipes" />
 

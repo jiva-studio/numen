@@ -1,7 +1,12 @@
 /**
  * The history of the vaults, read and restored by plugins over HistoryService.
  */
-import { HISTORY_SOURCE, WIRE_ERROR_CODE, type HistoryClient } from '@numen/core-client'
+import {
+  createStreamReader,
+  HISTORY_SOURCE,
+  WIRE_ERROR_CODE,
+  type HistoryClient,
+} from '@numen/core-client'
 import type {
   HistoryChange,
   HistoryHost,
@@ -50,6 +55,24 @@ const getFailure = (code: number) =>
     ? asFailure({ error: 'notFound' as const, message: 'the vault is not on the list' })
     : asFailure({ error: 'invalid' as const, message: 'the request is invalid' })
 
+function watchRevisions(client: HistoryClient, vaultId: string, handler: () => void) {
+  const controller = new AbortController()
+  const follow = createStreamReader({
+    isOpen: () => !controller.signal.aborted,
+    setLost: () => undefined,
+  })
+  let seen: bigint | undefined
+  follow(
+    () => client.watchChanges({ vaultId }, { signal: controller.signal }),
+    ({ revision }) => {
+      if (revision === seen) return
+      seen = revision
+      handler()
+    },
+  ).catch(() => undefined)
+  return { dispose: () => controller.abort() }
+}
+
 /** The history a plugin reads and restores, over the client of the window. */
 export const createPluginHistory = (client: HistoryClient): HistoryHost => ({
   listChanges: async (query) => {
@@ -77,6 +100,7 @@ export const createPluginHistory = (client: HistoryClient): HistoryHost => ({
       })),
     )
   },
+  watchChanges: (vaultId, handler) => watchRevisions(client, vaultId, handler),
   restoreChange: async (vaultId, id) => {
     const answer = await client.restoreChange({ vaultId, id: BigInt(id) })
     if (answer.error === WIRE_ERROR_CODE.UNSPECIFIED) return asValue(undefined)

@@ -70,12 +70,22 @@ export function createHistoryTimeline(deps: {
   const clock = createDayClock()
   let vaultId = ''
   let watching: Disposable | undefined
+  let received: Disposable | undefined
 
   const load = (isReset: boolean) =>
     runInBackground(
       pages.requests.load({ vaultId, path: '', source: 'all' }, isReset),
       pages.requests.fail,
     )
+  const watchReceived = () => {
+    received?.dispose()
+    received = deps.history?.watchChanges(vaultId, () =>
+      runInBackground(
+        pages.requests.refresh({ vaultId, path: '', source: 'all' }),
+        pages.requests.fail,
+      ),
+    )
+  }
   const status = computed<TimelineStatus>(() => {
     if (pages.phase.value === 'unavailable') return 'unavailable'
     if (pages.isLoading.value || pages.phase.value === 'loading') return 'loading'
@@ -107,12 +117,15 @@ export function createHistoryTimeline(deps: {
         if (!current || current.id === vaultId) return
         vaultId = current.id
         load(true)
+        watchReceived()
       })
     },
     stop: () => {
       clock.stop()
       watching?.dispose()
       watching = undefined
+      received?.dispose()
+      received = undefined
       pages.requests.cancel()
     },
   }

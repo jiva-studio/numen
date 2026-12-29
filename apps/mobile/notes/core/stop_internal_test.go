@@ -159,6 +159,8 @@ type refusingCloser struct {
 
 func (c refusingCloser) Execute(context.Context) error { return c.err }
 
+func (refusingCloser) Leave(context.Context) error { return nil }
+
 func TestStopAnswersTheErrorOfAWindowThatWillNotClose(t *testing.T) {
 	core := NewCore()
 	startIn(t, core, t.TempDir())
@@ -391,6 +393,11 @@ func (c recordingCloser) Execute(context.Context) error {
 	return nil
 }
 
+func (c recordingCloser) Leave(context.Context) error {
+	*c.order = append(*c.order, "leave")
+	return nil
+}
+
 // The plugins take the changes still queued for them when they stop, and a plugin such as Taxonomy reads them from
 // the change feed of the vault.
 func TestStopStopsThePluginsBeforeItClosesTheVault(t *testing.T) {
@@ -409,7 +416,7 @@ func TestStopStopsThePluginsBeforeItClosesTheVault(t *testing.T) {
 	if err := core.Stop(); err != nil {
 		t.Fatalf("Stop() = %v", err)
 	}
-	if !slices.Equal(order, []string{"plugins", "vault"}) {
+	if !slices.Equal(order, []string{"leave", "plugins", "vault"}) {
 		t.Errorf("Stop closed %v, want the plugins stopped before the vault closes", order)
 	}
 }

@@ -38,7 +38,7 @@ function onUndoChangeSet(changeSet: string) {
         <th scope="col" :aria-label="t('undo.change')"></th>
       </tr>
     </thead>
-    <tbody v-for="item in items" :key="item.key">
+    <tbody v-for="item in items" :key="item.key" :data-anchor="item.key">
       <template v-if="item.kind === 'changeSet'">
         <ChangeSetRow :item="item" :result="results.get(item.key) ?? ''" @undo="onUndoChangeSet" />
         <ChangeRow

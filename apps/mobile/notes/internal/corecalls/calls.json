@@ -89,7 +89,8 @@
     },
     "numen.v1.HistoryService": {
       "UndoChangeSet": true,
-      "ListChanges": true
+      "ListChanges": true,
+      "WatchChanges": true
     }
   },
   "refused": {

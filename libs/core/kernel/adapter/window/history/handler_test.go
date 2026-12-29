@@ -18,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/revisions"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	historyusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/history"
@@ -54,12 +55,45 @@ func openGarden(t *testing.T) (numenv1connect.HistoryServiceClient, domain.Vault
 		Vaults: vaultList{v}, Entries: db.Vaults().History(), Contents: objects,
 		Readers: vaultreader.Readers{}, Writers: writers, Creator: writers,
 	})
-	handler := windowhistory.NewHandler(historyusecase.NewListChanges(db.Vaults().History(), func(id string) string { return id }), restore, note.NewUndoVaultChangeSet(vaultList{v}, undo))
+	list := historyusecase.NewListChanges(db.Vaults().History(), func(id string) string { return id })
+	handler := windowhistory.NewHandler(list, restore,
+		note.NewUndoVaultChangeSet(vaultList{v}, undo), revisions.NewCounter[domain.VaultID]())
 	mux := http.NewServeMux()
 	mux.Handle(windowhistory.NewRoute(handler, connect.WithInterceptors()))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	return numenv1connect.NewHistoryServiceClient(server.Client(), server.URL), v, writers
+}
+
+func TestWatchChangesSendsTheCountAtOnceAndOnAChange(t *testing.T) {
+	changes := revisions.NewCounter[domain.VaultID]()
+	handler := windowhistory.NewHandler(nil, nil, nil, changes)
+	mux := http.NewServeMux()
+	mux.Handle(windowhistory.NewRoute(handler, connect.WithInterceptors()))
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	client := numenv1connect.NewHistoryServiceClient(server.Client(), server.URL)
+	stream, err := client.WatchChanges(t.Context(), connect.NewRequest(&v1.WatchChangesRequest{VaultId: "garden"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := stream.Close(); err != nil {
+			t.Log(err)
+		}
+	})
+	if !stream.Receive() || stream.Msg().GetRevision() != 0 {
+		t.Fatalf("the watch did not start at no change: %v", stream.Err())
+	}
+
+	changes.Report("garden")
+
+	for stream.Receive() {
+		if stream.Msg().GetRevision() == 1 {
+			return
+		}
+	}
+	t.Fatalf("the change was not sent: %v", stream.Err())
 }
 
 func TestUndoRunRestoresTheNotesOfTheRunAndNamesThem(t *testing.T) {

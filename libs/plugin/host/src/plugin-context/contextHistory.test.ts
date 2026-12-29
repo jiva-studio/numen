@@ -37,9 +37,14 @@ const UNDONE: Partial<Answer<'undoChangeSet'>> = {
   kept: [],
 }
 
+const REVISED = { revision: 1n }
+
 const createContext = (permissions: readonly string[]) => {
   const client: HistoryClient = {
     listChanges: vi.fn(async () => LISTED as Answer<'listChanges'>),
+    watchChanges: vi.fn(async function* () {
+      yield REVISED as never
+    }),
     restoreChange: vi.fn(async () => REFUSED as Answer<'restoreChange'>),
     undoChangeSet: vi.fn(async () => UNDONE as Answer<'undoChangeSet'>),
   }
@@ -103,6 +108,27 @@ describe('the history of a plugin', () => {
       },
     })
     expect(client.listChanges).not.toHaveBeenCalled()
+  })
+
+  it('calls the watcher of a vault with history:read', async () => {
+    const { context, client } = createContext(['history:read'])
+    const handler = vi.fn()
+
+    const watching = context.host.history!.watchChanges('garden', handler)
+    await vi.waitFor(() => expect(handler).toHaveBeenCalledOnce())
+    watching.dispose()
+
+    expect(client.watchChanges).toHaveBeenCalledWith(
+      { vaultId: 'garden' },
+      { signal: expect.any(AbortSignal) },
+    )
+  })
+
+  it('refuses a watch without history:read and does not ask the core', () => {
+    const { context, client } = createContext([])
+
+    expect(() => context.host.history!.watchChanges('garden', vi.fn())).toThrow('history:read')
+    expect(client.watchChanges).not.toHaveBeenCalled()
   })
 
   it('refuses to restore a change or undo a run with history:read alone', async () => {

@@ -1,5 +1,5 @@
-// Package history serves a window's HistoryService: the list of the changes of a vault, the restore of one change
-// and the undo of a change set.
+// Package history serves a window's HistoryService: the list of the changes of a vault, the restore of one change,
+// the undo of a change set and the watch of the changes from elsewhere.
 package history
 
 import (
@@ -11,6 +11,7 @@ import (
 	historydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/history"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 	historyusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/history"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -23,12 +24,53 @@ type Handler struct {
 	list    *historyusecase.ListChanges
 	restore *note.RestoreChange
 	undo    *note.UndoVaultChangeSet
+	changes Changes
+}
+
+// Changes counts the changes of the history of each vault that did not come from a write on this device.
+type Changes interface {
+	// GetRevision returns the count of the vault and a channel that closes at the next change of any vault.
+	GetRevision(vaultID domain.VaultID) (uint64, <-chan struct{})
 }
 
 // NewHandler serves the history of the vaults the core lists; a vault taken off the list keeps its history, which
 // ListChanges still answers.
-func NewHandler(list *historyusecase.ListChanges, restore *note.RestoreChange, undo *note.UndoVaultChangeSet) *Handler {
-	return &Handler{list: list, restore: restore, undo: undo}
+func NewHandler(
+	list *historyusecase.ListChanges, restore *note.RestoreChange, undo *note.UndoVaultChangeSet, changes Changes,
+) *Handler {
+	return &Handler{list: list, restore: restore, undo: undo, changes: changes}
+}
+
+// WatchChanges sends the count of the changes of the vault the request names at once, on every change and again
+// every watchstream.ResendInterval, until the client disconnects, which a failed write reports.
+func (h *Handler) WatchChanges(
+	ctx context.Context, r *connect.Request[v1.WatchChangesRequest], out *connect.ServerStream[v1.WatchChangesResponse],
+) error {
+	vaultID := domain.VaultID(r.Msg.GetVaultId())
+	run := func(ctx context.Context, send func(*v1.WatchChangesResponse) error) error {
+		return h.sendChanges(ctx, vaultID, send)
+	}
+	return watchstream.RunWatch(ctx, out, watchstream.ResendInterval, watchstream.GetLastOrEmpty, run)
+}
+
+func (h *Handler) sendChanges(
+	ctx context.Context, vaultID domain.VaultID, send func(*v1.WatchChangesResponse) error,
+) error {
+	var sent uint64
+	for isFirst := true; ; isFirst = false {
+		revision, changed := h.changes.GetRevision(vaultID)
+		if isFirst || revision != sent {
+			if err := send(&v1.WatchChangesResponse{Revision: revision}); err != nil {
+				return err
+			}
+			sent = revision
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-changed:
+		}
+	}
 }
 
 func getSource(source v1.HistorySource) (historydomain.Source, bool) {

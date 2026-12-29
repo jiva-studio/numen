@@ -126,10 +126,10 @@ export type NoteErrorCodeValue = ProtoErrorCode
 /** The calls of TextService the texts are read and edited through. */
 export type TextClient = Pick<Client<typeof TextService>, 'readLiveText' | 'createTextEdit'>
 
-/** The calls of HistoryService the history of the vaults is listed, restored and undone through. */
+/** The calls of HistoryService the history of the vaults is listed, watched, restored and undone through. */
 export type HistoryClient = Pick<
   Client<typeof HistoryService>,
-  'listChanges' | 'restoreChange' | 'undoChangeSet'
+  'listChanges' | 'restoreChange' | 'undoChangeSet' | 'watchChanges'
 >
 
 /** The search calls available to the plugin host. */

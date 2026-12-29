@@ -24,6 +24,7 @@ import AccountPage from '../account/AccountPage.vue'
 import ThemeBlock from '../appearance/ThemeBlock.vue'
 import SubscriptionPage from '../subscription/SubscriptionPage.vue'
 import ChatHistoryBlock from './ChatHistoryBlock.vue'
+import HistoryDataBlock from './HistoryDataBlock.vue'
 import SettingGroups from './SettingGroups.vue'
 import SyncBlock from './SyncBlock.vue'
 
@@ -161,12 +162,10 @@ function onWrite(name: string, value: SettingValue): void {
         {{ tabTransition.error.value }}
       </PageNote>
     </template>
-    <SyncBlock
-      v-else-if="block === 'sync'"
-      :sync="sync"
-      :vaults="screen.phoneVaults"
-      :has-no-identity="hasNoIdentity"
-    />
+    <template v-else-if="block === 'sync'">
+      <SyncBlock :sync="sync" :vaults="screen.phoneVaults" :has-no-identity="hasNoIdentity" />
+      <HistoryDataBlock :api="apis.historyData" @failure="emit('failure', $event)" />
+    </template>
     <SearchSettings
       v-else-if="block === 'search'"
       :api="apis.search"

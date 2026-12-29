@@ -18,7 +18,7 @@ import (
 
 // expectedVersion is the schema version of this build. The numbering skips 10, which the build before the collapse left,
 // and an index of that build is not read by this one.
-const expectedVersion = 12
+const expectedVersion = 13
 
 type catalogEntry struct{ kind, name, body string }
 

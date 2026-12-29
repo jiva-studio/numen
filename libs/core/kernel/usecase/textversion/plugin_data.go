@@ -17,6 +17,19 @@ type PluginData struct {
 	stores     pluginport.PluginStores
 	cleanup    StoreCleanup
 	getSources func() SourceRemoval
+	coreData   map[string]DataRemoval
+}
+
+// DataRemoval deletes one kind of data the application keeps of a vault.
+type DataRemoval interface {
+	RemoveData(ctx context.Context, v domain.Vault) error
+}
+
+// WithCoreData includes the data of the application in Delete data, by the id it is declared under.
+func (u *PluginData) WithCoreData(removals map[string]DataRemoval) *PluginData {
+	out := *u
+	out.coreData = removals
+	return &out
 }
 
 // SourceRemoval removes one plugin's indexed sources from a vault.
@@ -31,7 +44,9 @@ type StoreCleanup interface {
 }
 
 func (u *PluginData) WithCleanup(cleanup StoreCleanup) *PluginData {
-	return &PluginData{versions: u.versions, stores: u.stores, cleanup: cleanup, getSources: u.getSources}
+	out := *u
+	out.cleanup = cleanup
+	return &out
 }
 
 // versionDeleter deletes the records of the versions a plugin made.
@@ -42,12 +57,14 @@ type versionDeleter interface {
 // NewPluginData is the plugin folders opened through stores, with the text
 // versions recorded in versions.
 func NewPluginData(versions *Versions, stores pluginport.PluginStores) *PluginData {
-	return &PluginData{versions: versions, stores: stores, cleanup: nil, getSources: nil}
+	return &PluginData{versions: versions, stores: stores, cleanup: nil, getSources: nil, coreData: nil}
 }
 
 // WithSourceRemoval includes the plugin's indexed sources in Delete data.
 func (u *PluginData) WithSourceRemoval(get func() SourceRemoval) *PluginData {
-	return &PluginData{versions: u.versions, stores: u.stores, cleanup: u.cleanup, getSources: get}
+	out := *u
+	out.getSources = get
+	return &out
 }
 
 // GetPluginData is the size of the plugin's folder in the vault.
@@ -67,7 +84,7 @@ func (u *PluginData) GetPluginData(ctx context.Context, v domain.Vault, pluginID
 	return size, nil
 }
 
-// DeletePluginData deletes the plugin's folder in the vault and the records of
+// DeletePluginData deletes the data of the application under the id, or the plugin's folder in the vault and the records of
 // its text versions. The files whose versions changed are reported to the
 // listener, which reindexes them.
 func (u *PluginData) DeletePluginData(ctx context.Context, v domain.Vault, pluginID string) error {
@@ -76,6 +93,9 @@ func (u *PluginData) DeletePluginData(ctx context.Context, v domain.Vault, plugi
 
 // DeleteConfirmed requires a vault-bound confirmation for protected stores.
 func (u *PluginData) DeleteConfirmed(ctx context.Context, v domain.Vault, pluginID string, isConfirmed bool) error {
+	if removal, isCore := u.coreData[pluginID]; isCore {
+		return removal.RemoveData(ctx, v)
+	}
 	if u.cleanup != nil && u.cleanup.IsOwner(pluginID) {
 		if !isConfirmed {
 			return plugin.ErrStoreCleanup

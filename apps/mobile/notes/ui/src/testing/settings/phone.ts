@@ -28,6 +28,8 @@ import {
 } from '@/shared/testing/syncWire'
 import { browserTimer } from '@numen/mobile-ui'
 import { markRaw } from 'vue'
+import { createHistoryDataApi } from '@/features/history-data'
+import { createStoryHistoryData } from './historyData'
 import { createStoryHealth, type StoryHealthItem } from '../health'
 import StoryPlexPreview from './StoryPlexPreview.vue'
 import { getStoryNow, NO_IDENTITY } from '../usage'
@@ -91,7 +93,7 @@ export interface PhoneSetup {
   readonly health?: readonly StoryHealthItem[]
   readonly play?: PlayStoreSetup
   readonly unansweredMethods?: readonly string[]
-  readonly failingActions?: readonly ('writeSettings' | 'deleteChats')[]
+  readonly failingActions?: readonly ('writeSettings' | 'deleteChats' | 'deleteHistory')[]
 }
 
 /** The phone of a story, with the APIs the settings screen takes and what a story can change while it runs. */
@@ -113,6 +115,7 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
   const isConnected = setup.isConnected !== false && setup.hasNoSyncedVault !== true
   const status = createWiredStatus(isConnected, setup.hasNoSyncedVault)
   const chat = createStoryChats(failingActions.includes('deleteChats'))
+  const history = createStoryHistoryData(failingActions.includes('deleteHistory'))
   const plugin = createPluginFetch({
     ...chat.answers,
     ListRemoteVaults: () => ({
@@ -154,6 +157,7 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
     },
     settings,
     chatSettings: createChatSettingsApi({ plugins, service: CHAT_HISTORY_SERVICE, vaults: vaults.api, data: chat.data }),
+    historyData: createHistoryDataApi({ vaults: vaults.api, data: history.data }),
     subscription: subscriptionApi,
     purchases: createStoryPurchases({ plugins, subscription: subscriptionApi, usage }, setup.play),
     usage,
@@ -177,5 +181,5 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
       stream.send(createStatusChange({ vaults: status.vaults }))
     })
     .catch(() => undefined)
-  return { apis, opened, shown, plugin, core: identity }
+  return { apis, opened, shown, plugin, core: identity, deletedHistories: history.deleted }
 }

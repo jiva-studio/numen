@@ -263,5 +263,7 @@
   "group.limits": "Пределы запроса",
   "group.performance": "Производительность",
   "group.history": "История",
+  "data.history": "История изменений",
+  "data.history.description": "Прежние версии заметок",
   "group.speech": "Речь"
 }

@@ -156,12 +156,12 @@ func (r *Repository) listEntries(ctx context.Context, query string, args ...any)
 
 func (r *Repository) addEntry(ctx context.Context, vaultID domain.VaultID, entry history.Entry, uid string, window time.Duration) error {
 	err := sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
-		id, last, err := scan(tx.QueryRowContext(ctx, lastOfFileSQL, string(vaultID), entry.Path))
-		switch {
-		case err == nil && history.CanMerge(last, entry, window):
-			_, err = tx.ExecContext(ctx, mergeSQL, entry.HashAfter, entry.Time.UnixNano(), id)
+		entry, err := limitTime(ctx, tx, vaultID, entry)
+		if err != nil {
 			return err
-		case err != nil && !errors.Is(err, sql.ErrNoRows):
+		}
+		isMerged, err := mergeEntry(ctx, tx, vaultID, entry, window)
+		if err != nil || isMerged {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, addSQL, string(vaultID), string(entry.Kind), entry.Path, entry.PathBefore,
@@ -173,6 +173,41 @@ func (r *Repository) addEntry(ctx context.Context, vaultID domain.VaultID, entry
 		return fmt.Errorf("record the %s of %s in %s: %w", entry.Kind, entry.Path, vaultID, err)
 	}
 	return nil
+}
+
+func limitTime(
+	ctx context.Context, tx *sqlwrite.Transaction, vaultID domain.VaultID, entry history.Entry,
+) (history.Entry, error) {
+	var last int64
+	err := tx.QueryRowContext(ctx, lastTimeOfCurrentFileSQL, string(vaultID)).Scan(&last)
+	if errors.Is(err, sql.ErrNoRows) {
+		return entry, nil
+	}
+	if err != nil {
+		return history.Entry{}, err
+	}
+	if entry.Time.UnixNano() < last {
+		entry.Time = time.Unix(0, last).UTC()
+	}
+	return entry, nil
+}
+
+func mergeEntry(
+	ctx context.Context, tx *sqlwrite.Transaction, vaultID domain.VaultID, entry history.Entry, window time.Duration,
+) (bool, error) {
+	id, last, err := scan(tx.QueryRowContext(ctx, lastOfFileSQL, string(vaultID), entry.Path))
+	if errors.Is(err, sql.ErrNoRows) || err == nil && !history.CanMerge(last, entry, window) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	merged, err := tx.ExecContext(ctx, mergeSQL, entry.HashAfter, entry.Time.UnixNano(), id)
+	if err != nil {
+		return false, err
+	}
+	count, err := merged.RowsAffected()
+	return count > 0, err
 }
 
 type scanner interface{ Scan(dest ...any) error }

@@ -14,6 +14,7 @@ import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import type { PluginSettingsApi } from '@/entities/plugin-settings'
 import type { PluginHealthApi } from '@/entities/plugin-health'
 import type { CloudDataApi } from '@/entities/cloud-data'
+import type { HistoryDataApi } from '@/features/history-data'
 import type { SubscriptionApi } from '@/entities/subscription'
 import type { ThemeSource } from '@/entities/theme'
 import type { UsageApi } from '@/entities/usage'
@@ -37,6 +38,7 @@ export interface SettingsApis {
   readonly cloudData: CloudDataApi
   readonly search: SearchSettingsApi
   readonly chatSettings: ChatSettingsApi
+  readonly historyData: HistoryDataApi
   readonly timer: Timer
   readonly tabTransition: ReturnType<typeof useTabTransition>
   readonly appLanguage: ReturnType<typeof useAppLanguage>

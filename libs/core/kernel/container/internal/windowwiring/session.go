@@ -24,6 +24,7 @@ type windowParts struct {
 	closeEmbedder func() error
 	closeIndex    func() error
 	closers       []windowsession.CloseFunc
+	leaving       []windowsession.CloseFunc
 	shouldRebuild bool
 }
 
@@ -83,7 +84,7 @@ func newWindowSession(
 			shutdown: windowShutdown{
 				flush:         windowsession.NewFlushPending(guard, flush, closes),
 				flushKeepOpen: windowsession.NewFlushKeepOpen(guard, flush, closes),
-				close:         windowsession.NewCloseWindow(page.Gate, session, closers...),
+				close:         windowsession.NewCloseWindow(page.Gate, session, closers...).WithLeaving(parts.leaving...),
 			},
 		},
 		tools: windowTools{

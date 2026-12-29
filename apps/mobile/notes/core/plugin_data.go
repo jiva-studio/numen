@@ -3,6 +3,7 @@ package core
 import (
 	"net/http"
 
+	historydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/history"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 	chatapi "github.com/jiva-studio/numen/plugins/agents-chat-history/backend/api"
@@ -18,7 +19,7 @@ func limitPluginDataCalls(token string, next http.Handler) http.Handler {
 		if !readSmallRequest(w, r, request) {
 			return
 		}
-		if request.GetPluginId() != chatapi.Service {
+		if id := request.GetPluginId(); id != chatapi.Service && id != historydomain.DataID {
 			http.NotFound(w, r)
 			return
 		}

@@ -46,9 +46,11 @@ type FinalFlush interface {
 	IsClosed() bool
 }
 
-// Closer stops the passes behind the vault and closes what the window holds open.
+// Closer stops the passes behind the vault and closes what the window holds open. Leave does what is due when the
+// application is left, with the window still open.
 type Closer interface {
 	Execute(ctx context.Context) error
+	Leave(ctx context.Context) error
 }
 
 // Importer copies files dropped onto the window into a folder of the vault.
@@ -130,6 +132,10 @@ func (o *Installation) Mount(routes ...Route) { o.pages.routes = append(o.pages.
 
 // GetThemes returns the themes the window offers.
 func (o *Installation) GetThemes() numenv1connect.ThemeServiceHandler { return o.pages.themes }
+
+// Leave does what is due when the application is left, before the plugins do their last work: it writes what only
+// the core holds for other devices.
+func (o *Installation) Leave(ctx context.Context) error { return o.lifecycle.Close.Leave(ctx) }
 
 // Start opens the first vault, follows the model of the embedder and serves
 // recordings over the loopback socket.

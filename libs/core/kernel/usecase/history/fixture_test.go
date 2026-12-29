@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -33,6 +34,11 @@ type historyFixture struct {
 
 func openHistoryFixture(t *testing.T, notes map[string]string) historyFixture {
 	t.Helper()
+	return openHistoryFixtureWith(t, notes, testsupport.NewEntropy())
+}
+
+func openHistoryFixtureWith(t *testing.T, notes map[string]string, entropy machineport.Entropy) historyFixture {
+	t.Helper()
 	v := vaulttest.NewVault(t, notes)
 	indexPath := indexfile.GetPath(t)
 	db, err := index.Open(t.Context(), indexPath, index.DisableSync())
@@ -43,7 +49,7 @@ func openHistoryFixture(t *testing.T, notes map[string]string) historyFixture {
 	historyDir := filepath.Join(filepath.Dir(indexPath), "history")
 	objects := historyobjects.New(historyDir)
 	clock := testsupport.NewClock()
-	recorder := historylog.NewRecorder(db.Vaults().History(), objects, clock, testsupport.NewEntropy(), testsupport.NewHistoryLimits())
+	recorder := historylog.NewRecorder(db.Vaults().History(), objects, clock, entropy, testsupport.NewHistoryLimits())
 	return historyFixture{
 		db: db, vault: v, historyDir: historyDir, objects: objects, clock: clock,
 		writers: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks(), History: recorder},

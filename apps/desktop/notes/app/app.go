@@ -208,8 +208,10 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 func newShutdownSequence(
 	stop func(), plugins *shutdown.Sequence, installation *editor.Installation, reportClose func(error),
 ) *shutdown.Sequence {
-	// The plugins take the events still queued for them as they stop, and read the index to handle them.
-	return shutdown.NewSequence(stop, plugins.Run, shutdown.Report(installation.Close, reportClose))
+	leave := func() error { return installation.Leave(context.Background()) }
+	// What the core holds for other devices is written before the plugins do their last work. The plugins take the
+	// events still queued for them as they stop, and read the index to handle them.
+	return shutdown.NewSequence(stop, shutdown.Report(leave, reportClose), plugins.Run, shutdown.Report(installation.Close, reportClose))
 }
 
 type shownInstallation struct {

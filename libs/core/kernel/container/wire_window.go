@@ -11,6 +11,7 @@ import (
 	windowconnection "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	windowhealth "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/health"
+	windowhistory "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/history"
 	windowlicense "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/license"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/connectionwiring"
@@ -18,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/windowwiring"
+	historydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/history"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
@@ -60,6 +62,10 @@ func (c Config) openWindow(
 	searchDeps, vaultDeps = recordHistory(searchDeps, vaultDeps, db, historyLimits)
 	trims := newHistoryTrims(c, res, vaultDeps, db, historyLimits)
 	startup.Closers = append(startup.Closers, trims.Stop)
+	keep := vaultwiring.NewKeepHistoryFiles(vaultDeps, db, startup.Ports.Vaults, historyLimits, getDataWake(exec))
+	files := windowhistory.NewFiles(keep, getErrorHandler(c.IndexPath, res))
+	startup.Closers, startup.Leaving = append(startup.Closers, files.Stop), append(startup.Leaving, files.Leave)
+	startup.WakeCoreData = keep.Wake
 	licenses, closeLicenses := openLicenseUseCases(install, settingsDeps, vaultDeps)
 	if closeLicenses != nil {
 		startup.Closers = append(startup.Closers, closeLicenses)
@@ -82,7 +88,7 @@ func (c Config) openWindow(
 	runs := searchwiring.NewSearchRuns(plugins.Tasks, launch.Generations, query, getPluginNames(exec.Runtime.Resolver), exec.Runtime.Manifests, vaultDeps.Clock)
 	windowwiring.MountSearch(opened, session, search, install.Endpoints.lender, vaultDeps.Clock, runs)
 	windowwiring.MountVectorRecipes(opened, db)
-	mountServices(opened, install, exec, settingsDeps, vaultDeps, editor.GetFrameDialog(startup.Frame))
+	mountServices(opened, install, exec, settingsDeps, vaultDeps, startup)
 	licenseHandler := windowlicense.NewService(licenses)
 	opened.Installation.Mount(editor.NewRoute(windowlicense.NewRoute(licenseHandler, opened.Page.Gate.CountQuestions())))
 	mountIdentity(opened, install, exec, vaultDeps, res, editor.GetFrameDialog(startup.Frame))
@@ -90,6 +96,7 @@ func (c Config) openWindow(
 	mountLogs(opened, getLogEntries(res), install, settingsDeps, vaultDeps)
 	opened.Start(ctx, startup.Vault, launch.Server, launch.Start, startup.Out)
 	trims.Start(ctx)
+	files.Start(ctx)
 	installation, err := connectWindow(ctx, install, exec, vaultDeps, opened, startup)
 	indexsweep.RemoveAbsentSources(ctx, createSourceRemoval(install.Endpoints.lender), exec.Runtime.Listing, install.SafeMode, settingsDeps.HandleError)
 	return installation, err
@@ -146,15 +153,20 @@ func newTabKinds(exec *PluginExecution, settingsDeps settingswiring.Parts, vault
 	}
 }
 
-func mountServices(w *windowwiring.Routes, install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, dialog editor.PathDialog) {
+func mountServices(
+	w *windowwiring.Routes, install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts,
+	startup windowwiring.Startup,
+) {
+	history := vaultwiring.NewHistoryData(vaultDeps, startup.DB, getDataWake(exec))
+	coreData := map[string]textversion.DataRemoval{historydomain.DataID: history}
 	windowwiring.MountPluginData(w, vaultDeps, servicebridge.NewStoreCleanup(exec.Runtime.Starter, exec.Runtime.Listing), func() textversion.SourceRemoval {
 		sources := GetPluginSources(install.Endpoints)
 		if sources == nil {
 			return nil
 		}
 		return sources
-	})
-	windowwiring.MountSettings(w, settingsDeps, dialog)
+	}, coreData)
+	windowwiring.MountSettings(w, settingsDeps, editor.GetFrameDialog(startup.Frame))
 	windowwiring.MountMedia(w, vaultDeps)
 	mountCommand(w, install, exec, settingsDeps, vaultDeps)
 	connectionHandler := windowconnection.NewService(connectionwiring.OpenConnectionUseCases(getConnectionPlugins(install, exec), settingsDeps, vaultDeps))

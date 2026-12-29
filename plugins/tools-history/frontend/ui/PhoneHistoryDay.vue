@@ -32,6 +32,7 @@ function getRunKey(key: string): string {
       <PhoneHistoryRun
         v-if="item.isSet"
         :item="item"
+        :data-anchor="item.key"
         :is-open="openRuns.has(getRunKey(item.key))"
         @toggle="onToggle(item.key)"
         @open="onOpen"
@@ -40,6 +41,7 @@ function getRunKey(key: string): string {
         v-for="file in item.isSet ? [] : item.files"
         :key="file.change.id"
         :file="file"
+        :data-anchor="`change:${file.change.id}`"
         @open="onOpen"
       />
     </template>

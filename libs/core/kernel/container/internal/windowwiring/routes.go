@@ -136,6 +136,7 @@ func mountHistory(w *Routes, ports registry.Ports, vaultDeps vaultwiring.Parts, 
 		vaultwiring.NewListChanges(db, names),
 		vaultwiring.NewRestoreChange(vaultDeps, db, ports.Vaults, moveFile, removeFile),
 		vaultwiring.NewUndoVaultChangeSet(vaultDeps, db, ports.Vaults, moveFile, removeFile),
+		db.Vaults().HistoryFiles(),
 	)
 	w.Installation.Mount(editor.NewRoute(windowhistory.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
@@ -182,10 +183,14 @@ func MountSettings(w *Routes, settingsDeps settingswiring.Parts, dialog editor.P
 	w.Installation.Mount(editor.NewRoute(windowsettings.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
 
-func MountPluginData(w *Routes, vaultDeps vaultwiring.Parts, cleanup textversion.StoreCleanup, getSources func() textversion.SourceRemoval) {
+func MountPluginData(
+	w *Routes, vaultDeps vaultwiring.Parts, cleanup textversion.StoreCleanup,
+	getSources func() textversion.SourceRemoval, coreData map[string]textversion.DataRemoval,
+) {
 	folders := windowsettings.NewUnavailablePluginData()
 	if data := vaultwiring.OpenPluginData(vaultDeps.Options, vaultDeps.TextVersions); data != nil {
-		folders = windowsettings.NewPluginFolders(data.WithCleanup(cleanup).WithSourceRemoval(getSources), &w.Session.Runtime)
+		data = data.WithCleanup(cleanup).WithSourceRemoval(getSources).WithCoreData(coreData)
+		folders = windowsettings.NewPluginFolders(data, &w.Session.Runtime)
 	}
 	w.Installation.Mount(editor.NewRoute(windowsettings.NewPluginDataRoute(folders, w.Page.Gate.CountQuestions())))
 }

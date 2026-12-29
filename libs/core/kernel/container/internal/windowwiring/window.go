@@ -57,14 +57,16 @@ type Launch struct {
 // Startup is the window to open: the vault it shows, the output, the frame, and the registry and index it opens over.
 // HandleError receives the causes of its failed tasks.
 type Startup struct {
-	Profile     Profile
-	Vault       domain.Vault
-	Out         io.Writer
-	Frame       editor.Frame
-	Ports       registry.Ports
-	DB          *vaultwiring.Index
-	Closers     []windowsession.CloseFunc
-	HandleError func(error)
+	Profile      Profile
+	Vault        domain.Vault
+	Out          io.Writer
+	Frame        editor.Frame
+	Ports        registry.Ports
+	DB           *vaultwiring.Index
+	Closers      []windowsession.CloseFunc
+	Leaving      []windowsession.CloseFunc
+	WakeCoreData func(vaultID domain.VaultID, entryID string)
+	HandleError  func(error)
 }
 
 // Events emits an event to the plugins.
@@ -136,7 +138,7 @@ func Build(
 		shouldRebuild: searchDeps.ShouldRebuildIndex,
 		indexer:       indexer, embedding: embedding,
 		recordOpen: ports.Recorder, lookup: ports.Lookup, importFiles: moves.Tree.Import, diagnostics: diag,
-		embedderError: why, closeEmbedder: closeEmbedder, closeIndex: db.Close, closers: s.Closers,
+		embedderError: why, closeEmbedder: closeEmbedder, closeIndex: db.Close, closers: s.Closers, leaving: s.Leaving,
 	}
 	session := newWindowSession(parts, plugins.Vault, runner, vaultDeps, state, page)
 	openFile := file.NewOpenVaultFile(ports.Lookup, file.NewOpenFile(vaultDeps.Readers), vaultwiring.OpenPluginFile(vaultDeps.Options), vaultwiring.GetMediaType(), plugins.ReaderTypes)

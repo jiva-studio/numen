@@ -150,3 +150,21 @@ func (o *Objects) RemoveContent(ctx context.Context, hash string) error {
 func (o *Objects) getPath(hash string) string {
 	return filepath.Join(o.dir, "objects", hash[:2], hash[2:])
 }
+
+// GetContentSize returns the bytes the kept content takes on disk, and zero for one that is not kept.
+func (o *Objects) GetContentSize(ctx context.Context, hash string) (int64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	if len(hash) < 3 {
+		return 0, nil
+	}
+	info, err := os.Stat(o.getPath(hash))
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, fmt.Errorf("size the content %s: %w", hash, err)
+	}
+	return info.Size(), nil
+}

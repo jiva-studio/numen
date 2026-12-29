@@ -20,6 +20,11 @@ func (c recordingCloser) Execute(context.Context) error {
 	return c.err
 }
 
+func (c recordingCloser) Leave(context.Context) error {
+	*c.order = append(*c.order, "leave")
+	return nil
+}
+
 func TestTheVaultClosesAfterTheBackgroundWorkAndThePluginsStop(t *testing.T) {
 	var order []string
 	mark := func(step string) func() { return func() { order = append(order, step) } }
@@ -29,7 +34,7 @@ func TestTheVaultClosesAfterTheBackgroundWorkAndThePluginsStop(t *testing.T) {
 
 	newShutdownSequence(mark("background work"), shutdown.NewSequence(mark("plugins")), installation, func(err error) { reported = err }).Run()
 
-	if want := []string{"background work", "plugins", "vault"}; !slices.Equal(order, want) {
+	if want := []string{"background work", "leave", "plugins", "vault"}; !slices.Equal(order, want) {
 		t.Errorf("the shutdown stopped %v, want %v", order, want)
 	}
 	if !errors.Is(reported, stuck) {

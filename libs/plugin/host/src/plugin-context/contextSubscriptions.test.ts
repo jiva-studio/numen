@@ -34,6 +34,7 @@ const SUBSCRIPTIONS: Readonly<Record<SubscriptionPath, (services: HostServices) 
   'vault.files.watchDownloads': (s) => s.vault.files!.watchDownloads!(vi.fn()),
   'vault.buffers.addFlushHandler': (s) => s.vault.buffers!.addFlushHandler(() => Promise.resolve()),
   'vault.vaults.watch': (s) => s.vault.vaults!.watch(vi.fn()),
+  'history.watchChanges': (s) => s.history!.watchChanges('01HV', vi.fn()),
   'ui.window.watch': (s) => s.ui.window!.watch(vi.fn()),
   'ui.commands.watch': (s) => s.ui.commands!.watch(vi.fn()),
   'ui.slots.watchEntries': (s) => s.ui.slots.watchEntries('titleBar', vi.fn()),
@@ -66,6 +67,9 @@ function createTrackingHost() {
   }
   const vaults: any = {
     watch: vi.fn(() => createDisposable()),
+  }
+  const history: any = {
+    watchChanges: vi.fn(() => createDisposable()),
   }
   const windowHost: any = {
     watch: vi.fn(() => createDisposable()),
@@ -103,6 +107,7 @@ function createTrackingHost() {
       getFiles: () => files,
       getBuffers: () => buffers,
       getVaults: () => vaults,
+      getHistory: () => history,
     },
     window: {
       getWindow: () => windowHost,

@@ -3,6 +3,7 @@ import { browserKeyboard, browserTimer, type Keyboard, type Timer } from '@numen
 import { createRelations, type VaultChangeEvent } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createFileApi, type FileApi } from '@/entities/file'
+import type { HistoryDataApi } from '@/features/history-data'
 import type { IdentityApi } from '@/entities/identity'
 import {
   createNoteApi,
@@ -85,6 +86,7 @@ interface MobileServices {
   }
   readonly searchSettings: SearchSettingsApi
   readonly chatSettings: ChatSettingsApi
+  readonly historyData: HistoryDataApi
   readonly settingsState: SettingsState
   readonly themes: ThemeSource | undefined
   readonly account: {

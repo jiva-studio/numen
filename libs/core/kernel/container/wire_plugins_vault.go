@@ -123,9 +123,10 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 			ReadFile:    file.NewReadFile(vaultDeps.Readers, vaultDeps.Writers),
 			RangeReader: file.Read{Readers: vaultDeps.Readers},
 			Data: hostvault.DataFiles{
-				Read:  datafiles.NewRead(paths, data),
-				Write: datafiles.NewWrite(paths, data, data, datafiles.NewReport(hooks.WakePlugins, hooks.WakeCoreData)),
-				List:  datafiles.NewList(paths, data),
+				Read: datafiles.NewRead(paths, data),
+				Write: datafiles.NewWrite(paths, data, data, datafiles.NewReport(hooks.WakePlugins, hooks.WakeCoreData)).
+					WithDrop(vaultwiring.NewHistoryDrop(db)),
+				List: datafiles.NewList(paths, data),
 			},
 		},
 		hostvault.Writer{

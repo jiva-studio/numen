@@ -79,6 +79,94 @@ func (HistorySource) EnumDescriptor() ([]byte, []int) {
 	return file_numen_v1_history_proto_rawDescGZIP(), []int{0}
 }
 
+type WatchChangesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	VaultId       string                 `protobuf:"bytes,1,opt,name=vault_id,json=vaultId,proto3" json:"vault_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchChangesRequest) Reset() {
+	*x = WatchChangesRequest{}
+	mi := &file_numen_v1_history_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchChangesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchChangesRequest) ProtoMessage() {}
+
+func (x *WatchChangesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_history_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchChangesRequest.ProtoReflect.Descriptor instead.
+func (*WatchChangesRequest) Descriptor() ([]byte, []int) {
+	return file_numen_v1_history_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *WatchChangesRequest) GetVaultId() string {
+	if x != nil {
+		return x.VaultId
+	}
+	return ""
+}
+
+type WatchChangesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Revision      uint64                 `protobuf:"varint,1,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchChangesResponse) Reset() {
+	*x = WatchChangesResponse{}
+	mi := &file_numen_v1_history_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchChangesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchChangesResponse) ProtoMessage() {}
+
+func (x *WatchChangesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_history_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchChangesResponse.ProtoReflect.Descriptor instead.
+func (*WatchChangesResponse) Descriptor() ([]byte, []int) {
+	return file_numen_v1_history_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *WatchChangesResponse) GetRevision() uint64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
 type UndoChangeSetRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	VaultId string                 `protobuf:"bytes,1,opt,name=vault_id,json=vaultId,proto3" json:"vault_id,omitempty"`
@@ -91,7 +179,7 @@ type UndoChangeSetRequest struct {
 
 func (x *UndoChangeSetRequest) Reset() {
 	*x = UndoChangeSetRequest{}
-	mi := &file_numen_v1_history_proto_msgTypes[0]
+	mi := &file_numen_v1_history_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -103,7 +191,7 @@ func (x *UndoChangeSetRequest) String() string {
 func (*UndoChangeSetRequest) ProtoMessage() {}
 
 func (x *UndoChangeSetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_history_proto_msgTypes[0]
+	mi := &file_numen_v1_history_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -116,7 +204,7 @@ func (x *UndoChangeSetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoChangeSetRequest.ProtoReflect.Descriptor instead.
 func (*UndoChangeSetRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_history_proto_rawDescGZIP(), []int{0}
+	return file_numen_v1_history_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *UndoChangeSetRequest) GetVaultId() string {
@@ -147,7 +235,7 @@ type UndoChangeSetResponse struct {
 
 func (x *UndoChangeSetResponse) Reset() {
 	*x = UndoChangeSetResponse{}
-	mi := &file_numen_v1_history_proto_msgTypes[1]
+	mi := &file_numen_v1_history_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -159,7 +247,7 @@ func (x *UndoChangeSetResponse) String() string {
 func (*UndoChangeSetResponse) ProtoMessage() {}
 
 func (x *UndoChangeSetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_history_proto_msgTypes[1]
+	mi := &file_numen_v1_history_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -172,7 +260,7 @@ func (x *UndoChangeSetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoChangeSetResponse.ProtoReflect.Descriptor instead.
 func (*UndoChangeSetResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_history_proto_rawDescGZIP(), []int{1}
+	return file_numen_v1_history_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *UndoChangeSetResponse) GetUndone() []string {
@@ -215,7 +303,7 @@ type ListChangesRequest struct {
 
 func (x *ListChangesRequest) Reset() {
 	*x = ListChangesRequest{}
-	mi := &file_numen_v1_history_proto_msgTypes[2]
+	mi := &file_numen_v1_history_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -227,7 +315,7 @@ func (x *ListChangesRequest) String() string {
 func (*ListChangesRequest) ProtoMessage() {}
 
 func (x *ListChangesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_history_proto_msgTypes[2]
+	mi := &file_numen_v1_history_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -240,7 +328,7 @@ func (x *ListChangesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChangesRequest.ProtoReflect.Descriptor instead.
 func (*ListChangesRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_history_proto_rawDescGZIP(), []int{2}
+	return file_numen_v1_history_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListChangesRequest) GetVaultId() string {
@@ -316,7 +404,7 @@ type HistoryChange struct {
 
 func (x *HistoryChange) Reset() {
 	*x = HistoryChange{}
-	mi := &file_numen_v1_history_proto_msgTypes[3]
+	mi := &file_numen_v1_history_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -328,7 +416,7 @@ func (x *HistoryChange) String() string {
 func (*HistoryChange) ProtoMessage() {}
 
 func (x *HistoryChange) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_history_proto_msgTypes[3]
+	mi := &file_numen_v1_history_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -341,7 +429,7 @@ func (x *HistoryChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryChange.ProtoReflect.Descriptor instead.
 func (*HistoryChange) Descriptor() ([]byte, []int) {
-	return file_numen_v1_history_proto_rawDescGZIP(), []int{3}
+	return file_numen_v1_history_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *HistoryChange) GetId() int64 {
@@ -425,7 +513,7 @@ type ListChangesResponse struct {
 
 func (x *ListChangesResponse) Reset() {
 	*x = ListChangesResponse{}
-	mi := &file_numen_v1_history_proto_msgTypes[4]
+	mi := &file_numen_v1_history_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -437,7 +525,7 @@ func (x *ListChangesResponse) String() string {
 func (*ListChangesResponse) ProtoMessage() {}
 
 func (x *ListChangesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_history_proto_msgTypes[4]
+	mi := &file_numen_v1_history_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -450,7 +538,7 @@ func (x *ListChangesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChangesResponse.ProtoReflect.Descriptor instead.
 func (*ListChangesResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_history_proto_rawDescGZIP(), []int{4}
+	return file_numen_v1_history_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListChangesResponse) GetChanges() []*HistoryChange {
@@ -477,7 +565,7 @@ type RestoreChangeRequest struct {
 
 func (x *RestoreChangeRequest) Reset() {
 	*x = RestoreChangeRequest{}
-	mi := &file_numen_v1_history_proto_msgTypes[5]
+	mi := &file_numen_v1_history_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -489,7 +577,7 @@ func (x *RestoreChangeRequest) String() string {
 func (*RestoreChangeRequest) ProtoMessage() {}
 
 func (x *RestoreChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_history_proto_msgTypes[5]
+	mi := &file_numen_v1_history_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -502,7 +590,7 @@ func (x *RestoreChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreChangeRequest.ProtoReflect.Descriptor instead.
 func (*RestoreChangeRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_history_proto_rawDescGZIP(), []int{5}
+	return file_numen_v1_history_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *RestoreChangeRequest) GetVaultId() string {
@@ -528,7 +616,7 @@ type RestoreChangeResponse struct {
 
 func (x *RestoreChangeResponse) Reset() {
 	*x = RestoreChangeResponse{}
-	mi := &file_numen_v1_history_proto_msgTypes[6]
+	mi := &file_numen_v1_history_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -540,7 +628,7 @@ func (x *RestoreChangeResponse) String() string {
 func (*RestoreChangeResponse) ProtoMessage() {}
 
 func (x *RestoreChangeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_history_proto_msgTypes[6]
+	mi := &file_numen_v1_history_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -553,7 +641,7 @@ func (x *RestoreChangeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreChangeResponse.ProtoReflect.Descriptor instead.
 func (*RestoreChangeResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_history_proto_rawDescGZIP(), []int{6}
+	return file_numen_v1_history_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RestoreChangeResponse) GetError() ErrorCode {
@@ -567,7 +655,11 @@ var File_numen_v1_history_proto protoreflect.FileDescriptor
 
 const file_numen_v1_history_proto_rawDesc = "" +
 	"\n" +
-	"\x16numen/v1/history.proto\x12\bnumen.v1\x1a\x15numen/v1/shared.proto\"P\n" +
+	"\x16numen/v1/history.proto\x12\bnumen.v1\x1a\x15numen/v1/shared.proto\"0\n" +
+	"\x13WatchChangesRequest\x12\x19\n" +
+	"\bvault_id\x18\x01 \x01(\tR\avaultId\"2\n" +
+	"\x14WatchChangesResponse\x12\x1a\n" +
+	"\brevision\x18\x01 \x01(\x04R\brevision\"P\n" +
 	"\x14UndoChangeSetRequest\x12\x19\n" +
 	"\bvault_id\x18\x01 \x01(\tR\avaultId\x12\x1d\n" +
 	"\n" +
@@ -612,11 +704,12 @@ const file_numen_v1_history_proto_rawDesc = "" +
 	"\x1aHISTORY_SOURCE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15HISTORY_SOURCE_PERSON\x10\x01\x12\x18\n" +
 	"\x14HISTORY_SOURCE_AGENT\x10\x02\x12\x19\n" +
-	"\x15HISTORY_SOURCE_PLUGIN\x10\x032\x80\x02\n" +
+	"\x15HISTORY_SOURCE_PLUGIN\x10\x032\xd1\x02\n" +
 	"\x0eHistoryService\x12P\n" +
 	"\rUndoChangeSet\x12\x1e.numen.v1.UndoChangeSetRequest\x1a\x1f.numen.v1.UndoChangeSetResponse\x12J\n" +
 	"\vListChanges\x12\x1c.numen.v1.ListChangesRequest\x1a\x1d.numen.v1.ListChangesResponse\x12P\n" +
-	"\rRestoreChange\x12\x1e.numen.v1.RestoreChangeRequest\x1a\x1f.numen.v1.RestoreChangeResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"\rRestoreChange\x12\x1e.numen.v1.RestoreChangeRequest\x1a\x1f.numen.v1.RestoreChangeResponse\x12O\n" +
+	"\fWatchChanges\x12\x1d.numen.v1.WatchChangesRequest\x1a\x1e.numen.v1.WatchChangesResponse0\x01BHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_history_proto_rawDescOnce sync.Once
@@ -631,35 +724,39 @@ func file_numen_v1_history_proto_rawDescGZIP() []byte {
 }
 
 var file_numen_v1_history_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_numen_v1_history_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_numen_v1_history_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_numen_v1_history_proto_goTypes = []any{
 	(HistorySource)(0),            // 0: numen.v1.HistorySource
-	(*UndoChangeSetRequest)(nil),  // 1: numen.v1.UndoChangeSetRequest
-	(*UndoChangeSetResponse)(nil), // 2: numen.v1.UndoChangeSetResponse
-	(*ListChangesRequest)(nil),    // 3: numen.v1.ListChangesRequest
-	(*HistoryChange)(nil),         // 4: numen.v1.HistoryChange
-	(*ListChangesResponse)(nil),   // 5: numen.v1.ListChangesResponse
-	(*RestoreChangeRequest)(nil),  // 6: numen.v1.RestoreChangeRequest
-	(*RestoreChangeResponse)(nil), // 7: numen.v1.RestoreChangeResponse
-	(ErrorCode)(0),                // 8: numen.v1.ErrorCode
+	(*WatchChangesRequest)(nil),   // 1: numen.v1.WatchChangesRequest
+	(*WatchChangesResponse)(nil),  // 2: numen.v1.WatchChangesResponse
+	(*UndoChangeSetRequest)(nil),  // 3: numen.v1.UndoChangeSetRequest
+	(*UndoChangeSetResponse)(nil), // 4: numen.v1.UndoChangeSetResponse
+	(*ListChangesRequest)(nil),    // 5: numen.v1.ListChangesRequest
+	(*HistoryChange)(nil),         // 6: numen.v1.HistoryChange
+	(*ListChangesResponse)(nil),   // 7: numen.v1.ListChangesResponse
+	(*RestoreChangeRequest)(nil),  // 8: numen.v1.RestoreChangeRequest
+	(*RestoreChangeResponse)(nil), // 9: numen.v1.RestoreChangeResponse
+	(ErrorCode)(0),                // 10: numen.v1.ErrorCode
 }
 var file_numen_v1_history_proto_depIdxs = []int32{
-	8, // 0: numen.v1.UndoChangeSetResponse.error:type_name -> numen.v1.ErrorCode
-	0, // 1: numen.v1.ListChangesRequest.source:type_name -> numen.v1.HistorySource
-	4, // 2: numen.v1.ListChangesResponse.changes:type_name -> numen.v1.HistoryChange
-	8, // 3: numen.v1.ListChangesResponse.error:type_name -> numen.v1.ErrorCode
-	8, // 4: numen.v1.RestoreChangeResponse.error:type_name -> numen.v1.ErrorCode
-	1, // 5: numen.v1.HistoryService.UndoChangeSet:input_type -> numen.v1.UndoChangeSetRequest
-	3, // 6: numen.v1.HistoryService.ListChanges:input_type -> numen.v1.ListChangesRequest
-	6, // 7: numen.v1.HistoryService.RestoreChange:input_type -> numen.v1.RestoreChangeRequest
-	2, // 8: numen.v1.HistoryService.UndoChangeSet:output_type -> numen.v1.UndoChangeSetResponse
-	5, // 9: numen.v1.HistoryService.ListChanges:output_type -> numen.v1.ListChangesResponse
-	7, // 10: numen.v1.HistoryService.RestoreChange:output_type -> numen.v1.RestoreChangeResponse
-	8, // [8:11] is the sub-list for method output_type
-	5, // [5:8] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	10, // 0: numen.v1.UndoChangeSetResponse.error:type_name -> numen.v1.ErrorCode
+	0,  // 1: numen.v1.ListChangesRequest.source:type_name -> numen.v1.HistorySource
+	6,  // 2: numen.v1.ListChangesResponse.changes:type_name -> numen.v1.HistoryChange
+	10, // 3: numen.v1.ListChangesResponse.error:type_name -> numen.v1.ErrorCode
+	10, // 4: numen.v1.RestoreChangeResponse.error:type_name -> numen.v1.ErrorCode
+	3,  // 5: numen.v1.HistoryService.UndoChangeSet:input_type -> numen.v1.UndoChangeSetRequest
+	5,  // 6: numen.v1.HistoryService.ListChanges:input_type -> numen.v1.ListChangesRequest
+	8,  // 7: numen.v1.HistoryService.RestoreChange:input_type -> numen.v1.RestoreChangeRequest
+	1,  // 8: numen.v1.HistoryService.WatchChanges:input_type -> numen.v1.WatchChangesRequest
+	4,  // 9: numen.v1.HistoryService.UndoChangeSet:output_type -> numen.v1.UndoChangeSetResponse
+	7,  // 10: numen.v1.HistoryService.ListChanges:output_type -> numen.v1.ListChangesResponse
+	9,  // 11: numen.v1.HistoryService.RestoreChange:output_type -> numen.v1.RestoreChangeResponse
+	2,  // 12: numen.v1.HistoryService.WatchChanges:output_type -> numen.v1.WatchChangesResponse
+	9,  // [9:13] is the sub-list for method output_type
+	5,  // [5:9] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_history_proto_init() }
@@ -674,7 +771,7 @@ func file_numen_v1_history_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_history_proto_rawDesc), len(file_numen_v1_history_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   7,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

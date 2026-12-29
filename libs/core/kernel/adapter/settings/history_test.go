@@ -63,7 +63,7 @@ func TestTheHistoryLimitsKeepTheSizeGivenOverTheFile(t *testing.T) {
 func TestTheHistoryLimitsOfAnUnreadableFileAreTheDefaults(t *testing.T) {
 	t.Parallel()
 	limits, _, reported := openHistoryLimits(t, `{"app": `, 0)
-	want := historydomain.Limits{Size: 500 << 20, MergeWindow: 10 * time.Second, MaxContentSize: 1 << 20}
+	want := historydomain.Limits{Size: 100 << 20, MergeWindow: 10 * time.Second, MaxContentSize: 1 << 20}
 
 	if got := limits.GetLimits(); got != want {
 		t.Errorf("the limits are %+v, want the defaults %+v", got, want)

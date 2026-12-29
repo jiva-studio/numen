@@ -3,8 +3,10 @@
  * The History tab: the vault and the filter above, the table of changes, and the button that
  * loads older ones.
  */
+import { useTemplateRef } from 'vue'
 import { Button, Select } from '@numen/ui'
 import type { HistoryView } from '../model/history'
+import { useKeptPlace } from '../model/useKeptPlace'
 import { t } from '../lib/t'
 import HistoryTable from './HistoryTable.vue'
 
@@ -12,6 +14,11 @@ import HistoryTable from './HistoryTable.vue'
 const props = defineProps<{
   state: HistoryView
 }>()
+
+/* --------------------------------- State ---------------------------------- */
+const body = useTemplateRef<HTMLElement>('body')
+
+useKeptPlace(body, () => props.state.changes.items.value)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onSearchInput(event: Event) {
@@ -76,7 +83,7 @@ function onUndoChangeSet(changeSet: string) {
     <p v-else-if="state.changes.items.value.length === 0" class="history-tab__notice">
       {{ t('history.empty') }}
     </p>
-    <div v-else class="history-tab__body">
+    <div v-else ref="body" class="history-tab__body">
       <HistoryTable
         :items="state.changes.items.value"
         :results="state.undo.results.value"

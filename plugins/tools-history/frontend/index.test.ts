@@ -49,6 +49,7 @@ const CHANGES: readonly HistoryChange[] = [
 
 const createHistory = (): HistoryHost => ({
   listChanges: async () => asValue(CHANGES),
+  watchChanges: () => ({ dispose: () => undefined }),
   restoreChange: vi.fn(async () => asFailure({ error: 'contentNotKept' as const, message: '' })),
   undoChangeSet: vi.fn(async () =>
     asValue({ undone: ['Garden/Basil.md'], kept: ['Garden/Peppers.md'] }),

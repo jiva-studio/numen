@@ -351,6 +351,7 @@ func (c *Core) closeServer() error {
 	err := shutdownServer(ctx, current.server)
 	current.inFlight.Wait()
 	current.stop()
+	err = errors.Join(err, current.leave(context.Background()))
 	// The plugins take the changes still queued for them as they stop, and read them from the vault.
 	if current.stopPlugins != nil {
 		err = errors.Join(err, current.stopPlugins(context.Background()))
