@@ -43,7 +43,7 @@ function getDataFolder(state: string): string {
   return process.platform === 'linux' ? path.join(state, 'data', 'numen') : getSettingsFolder(state)
 }
 
-function getCacheFolder(state: string): string {
+export function getCacheFolder(state: string): string {
   if (process.platform === 'darwin') return path.join(state, 'home', 'Library', 'Caches', 'numen')
   return path.join(state, process.platform === 'win32' ? 'data' : 'cache', 'numen')
 }

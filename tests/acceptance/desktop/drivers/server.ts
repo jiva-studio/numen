@@ -279,7 +279,7 @@ export class Server {
   }
 
   private writeEarlierVersion(): void {
-    const storage = path.join(this.state, 'cache', 'numen', 'plugin-storage')
+    const storage = path.join(platform.getCacheFolder(this.state), 'plugin-storage')
     for (const folder of ['connections', 'models']) {
       for (const name of fs.readdirSync(path.join(storage, folder))) {
         const file = path.join(storage, folder, name)
