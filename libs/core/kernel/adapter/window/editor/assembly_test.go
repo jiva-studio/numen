@@ -183,15 +183,7 @@ func (w readingParts) OpenVaultWith(
 	w.setNoteCut(&scan)
 	scan.Walks = db.Walks()
 	buffered := &indexnote.BufferedNoteRepository{NoteRepository: db.Stores.Notes}
-	return indexing.ConfigureVaultOpener(watcher, scan, buffered, w.makeRefresh(db, buffered),
-		indexing.NewSweepVersions(w.GetVaultReaders(), db.Source.SourceRecords, retainedVersions{}, ".trash"), vaultwriter.VaultWriters{})
-}
-
-// retainedVersions deletes no text versions.
-type retainedVersions struct{}
-
-func (retainedVersions) DeleteUnder(context.Context, domain.Vault, string, []string) error {
-	return nil
+	return indexing.ConfigureVaultOpener(watcher, scan, buffered, w.makeRefresh(db, buffered), vaultwriter.VaultWriters{})
 }
 
 // ReadWholeVault reads the notes, cuts the file texts and makes the vectors of a vault.

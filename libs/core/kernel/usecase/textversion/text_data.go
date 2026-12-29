@@ -41,7 +41,7 @@ func (u *TextData) removeTexts(ctx context.Context, v domain.Vault) error {
 	if err := u.texts.deleteRecords(ctx, v, records); err != nil {
 		return err
 	}
-	if err := u.removeUnrecorded(ctx, v); err != nil {
+	if err := u.removeFilesWithoutRecord(ctx, v); err != nil {
 		return err
 	}
 	writer, err := u.texts.stores.OpenVersionWriter(v)
@@ -57,8 +57,7 @@ func (u *TextData) removeTexts(ctx context.Context, v domain.Vault) error {
 	return writer.RecordFilesChanged(ctx, paths)
 }
 
-// removeUnrecorded deletes the files no record is made of: the damaged ones and those of a newer version.
-func (u *TextData) removeUnrecorded(ctx context.Context, v domain.Vault) error {
+func (u *TextData) removeFilesWithoutRecord(ctx context.Context, v domain.Vault) error {
 	files, err := u.texts.files.Open(v)
 	if err != nil {
 		return err

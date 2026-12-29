@@ -100,7 +100,7 @@ func TestTextClientSavesListsAndReadsThroughTheHost(t *testing.T) {
 	}
 }
 
-func TestTheTextClientSendsTheKeptCountOfAnEmptyText(t *testing.T) {
+func TestTextClientSendsStoredSegmentCountOfEmptyText(t *testing.T) {
 	h := &textHost{}
 	if _, err := newTextClient(t, h).PutVersion(t.Context(), host.TextPut{Path: "a.pdf", Key: "k", Kind: "transcript"}); err != nil {
 		t.Fatal(err)

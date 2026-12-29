@@ -41,8 +41,7 @@ type Parts struct {
 	ChunkPolicy   ChunkPolicy
 	RecordLog     index.QueryLogFunc
 	AbsentFiles   vaultport.AbsentFiles
-	// ReportTexts receives a vault whose files of texts changed on this device. Nil tells nobody.
-	ReportTexts textversion.VaultReport
+	ReportTexts   textversion.VaultReport
 }
 
 // Locations are the files and folders the vaults of an installation are opened with.

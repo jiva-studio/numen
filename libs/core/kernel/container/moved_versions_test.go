@@ -2,19 +2,15 @@ package container
 
 import (
 	"context"
-	"errors"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
-	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textstore"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
@@ -29,7 +25,7 @@ type movedVersionsScene struct {
 	wiring  vaultwiring.Parts
 	db      *vaultwiring.Index
 	v       domain.Vault
-	files   textport.TextFiles
+	texts   *textstore.Stores
 	version domain.TextVersion
 	refresh indexing.Refresh
 	done    chan struct{}
@@ -45,31 +41,19 @@ func newMovedVersionsScene(t *testing.T) *movedVersionsScene {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
-	v := vaulttest.NewVault(t, map[string]string{entropyTalk: "---\ntitle: Entropy\n---\n\n# Talk on entropy\n"})
-	files, err := derivedfile.TextStores{Options: wiring.Options}.Open(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := &movedVersionsScene{wiring: wiring, db: db, v: v, files: files, done: make(chan struct{}), held: make(chan struct{})}
-	s.version = domain.TextVersion{
-		Path: entropyTalk, PluginID: "md.example.transcriber", Key: "transcript", Kind: "transcript", File: "transcript.jsonl",
-		InputHash: "input", TextHash: "text", CreateTime: time.Date(2026, 4, 2, 10, 0, 0, 0, time.UTC),
-	}
-	if _, err := files.WriteTextFile(t.Context(), s.version.PluginID, s.version.File, []domain.TextSegment{{Text: "Heat flows downhill."}}); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Vaults().TextVersions().SaveVersion(t.Context(), v.ID, s.version); err != nil {
-		t.Fatal(err)
-	}
+	v := vaulttest.NewVault(t, map[string]string{entropyTalk: "---\nurl: https://example.org/talks/entropy\n---\n\n# Talk on entropy\n"})
+	s := &movedVersionsScene{wiring: wiring, db: db, v: v, texts: textstore.NewStores(db.DB, v), done: make(chan struct{}), held: make(chan struct{})}
 	s.refresh = indexing.NewRefreshFrom(indexing.RefreshDeps{
 		Readers: wiring.Readers, Vaults: db.Vaults().Repository(), Notes: db.Notes().Repository(), Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: wiring.Clock,
 		Ledger: db.Ledger, Versions: textversion.NewTrashVersions(
-			db.Versions, derivedfile.TextStores{Options: wiring.Options}, wiring.Readers, heldMoves{VaultWriters: wiring.Writers, held: s.held},
+			s.texts.NewTextVersions().Texts, heldMoves{VaultWriters: wiring.Writers, held: s.held}, func(domain.VaultID) {},
 		),
 	})
 	if _, err := s.refresh.Execute(t.Context(), v, []string{entropyTalk}); err != nil {
 		t.Fatal(err)
 	}
+	link := domain.TextSourceProperty{Key: "url", Value: "https://example.org/talks/entropy"}
+	s.version = s.texts.PutPropertyText(t, entropyTalk, link, "md.example.transcriber", "transcript", "Heat flows downhill.")
 	return s
 }
 
@@ -90,15 +74,12 @@ func (s *movedVersionsScene) refreshDuringMove(ctx context.Context, t *testing.T
 func (s *movedVersionsScene) requireVersionAt(t *testing.T, path string) {
 	t.Helper()
 	<-s.done
-	found, err := s.db.Vaults().TextVersions().GetVersions(t.Context(), s.v.ID, path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(found) != 1 || found[0].GetID() != s.version.GetID() {
+	found := s.texts.ListRecords(t, path)
+	if len(found) != 1 || found[0].Version.GetID() != s.version.GetID() {
 		t.Errorf("%s has the text versions %+v, want the transcript of %s", path, found, entropyTalk)
 	}
-	if _, err := s.files.ReadTextFile(t.Context(), s.version.PluginID, s.version.File); errors.Is(err, textdomain.ErrNoText) {
-		t.Errorf("the folder of %s lost the transcript of %s", s.version.PluginID, entropyTalk)
+	if files := s.texts.ListFiles(t); len(files) != 1 {
+		t.Errorf("the files of the texts are %v, want the transcript of %s", files, entropyTalk)
 	}
 }
 

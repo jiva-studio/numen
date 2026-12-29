@@ -113,10 +113,10 @@ func TestStoreAbsentFilesReportsTheListingAfterItIsVisible(t *testing.T) {
 		t.Fatalf("got %+v (%v), want the root to be empty before the listing", before, err)
 	}
 	reports := 0
-	put := file.NewPutAbsentFiles(p.readers, p.absent, func(id domain.VaultID, paths []string) {
+	put := file.NewPutAbsentFiles(p.readers, p.absent, func(_ context.Context, v domain.Vault, paths []string) {
 		reports++
-		if id != p.vault.ID || len(paths) != 1 || paths[0] != guidePath {
-			t.Errorf("reported vault %s and paths %v, want %s and %s", id, paths, p.vault.ID, guidePath)
+		if v.ID != p.vault.ID || len(paths) != 1 || paths[0] != guidePath {
+			t.Errorf("reported vault %s and paths %v, want %s and %s", v.ID, paths, p.vault.ID, guidePath)
 		}
 		root, err := reader.List(t.Context(), "")
 		if err != nil || len(root) != 1 || root[0].Path != "Books" || !root[0].IsFolder {

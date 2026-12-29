@@ -4,18 +4,18 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/searchwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textstore"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 )
@@ -27,30 +27,7 @@ const (
 
 func putTranscript(t *testing.T, db *Index, v domain.Vault, words string) domain.TextVersion {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join(v.Path, talkPath))
-	if err != nil {
-		t.Fatal(err)
-	}
-	files, err := derivedfile.TextStores{}.Open(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	hash, err := files.WriteTextFile(t.Context(), transcriber, "talk.jsonl", []domain.TextSegment{{Text: words, Selector: `{"t":[0,4]}`}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	version := domain.TextVersion{
-		Path: talkPath, PluginID: transcriber, Key: "talk", Kind: "transcript", File: "talk.jsonl",
-		InputHash: domain.HashContent(raw), TextHash: hash, CreateTime: time.Date(2026, 5, 1, 8, 0, 0, 0, time.UTC),
-	}
-	repo, err := db.Versions.OpenVersionWriter(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := repo.SaveVersion(t.Context(), version); err != nil {
-		t.Fatal(err)
-	}
-	return version
+	return textstore.NewStores(db.DB, v).PutText(t, talkPath, transcriber, "talk", words)
 }
 
 func readIntoIndex(t *testing.T, s vaultwiring.IndexPlan, db *Index, v domain.Vault) {
@@ -132,11 +109,7 @@ func TestRebuildingTheIndexKeepsTheTextVersions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	raw, err := os.ReadFile(filepath.Join(v.Path, talkPath))
-	if err != nil {
-		t.Fatal(err)
-	}
-	listing, err := versions.Texts.ListVersions(t.Context(), v, talkPath, domain.HashContent(raw))
+	listing, err := versions.Texts.ListFileVersions(t.Context(), v, talkPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,18 +138,14 @@ func TestRenamingAFileKeepsItsTextVersions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	raw, err := os.ReadFile(filepath.Join(v.Path, renamed))
-	if err != nil {
-		t.Fatal(err)
-	}
-	listing, err := versions.Texts.ListVersions(t.Context(), v, renamed, domain.HashContent(raw))
+	listing, err := versions.Texts.ListFileVersions(t.Context(), v, renamed)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(listing.Versions) != 1 || listing.Live != version.GetID() || listing.Versions[0].Path != renamed {
 		t.Fatalf("after the rename the talk has %+v, want its transcript live at the new path", listing)
 	}
-	if old, err := versions.Texts.ListVersions(t.Context(), v, talkPath, domain.HashContent(raw)); err != nil || len(old.Versions) != 0 {
+	if old, err := versions.Texts.ListFileVersions(t.Context(), v, talkPath); err != nil || len(old.Versions) != 0 {
 		t.Fatalf("the old path still has %+v (%v)", old, err)
 	}
 }
@@ -218,22 +187,15 @@ func TestDeletingAFileOnDiskRemovesItsTextVersions(t *testing.T) {
 	t.Parallel()
 	talk := newTalkIndex(t)
 	s, vaultDeps, db, v := talk.plan, talk.parts, talk.db, talk.vault
-	raw, err := os.ReadFile(filepath.Join(v.Path, talkPath))
-	if err != nil {
-		t.Fatal(err)
-	}
 	if err := os.Remove(filepath.Join(v.Path, talkPath)); err != nil {
 		t.Fatal(err)
 	}
 
 	refreshPaths(t, vaultDeps, db, v, talkPath)
 
-	listing, err := vaultDeps.TextVersions.Texts.ListVersions(t.Context(), v, talkPath, domain.HashContent(raw))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(listing.Versions) != 0 {
-		t.Fatalf("after the delete the talk's path has %+v, want no versions", listing)
+	stores := textstore.NewStores(db.DB, v)
+	if records, files := stores.ListRecords(t, ""), stores.ListFiles(t); len(records) != 0 || len(files) != 0 {
+		t.Fatalf("after the delete the vault has the texts %+v in %v, want none", records, files)
 	}
 	found, err := searchwiring.NewSearch(vaultwiring.NewTextSearch(s, 0), db, nil, search.SourceStatus{}).Execute(t.Context(), v, "heron", search.Parameters{})
 	if err != nil {
@@ -264,29 +226,17 @@ func TestDeletingPluginDataRemovesItsFolderAndVersions(t *testing.T) {
 	talk := newTalkIndex(t)
 	s, vaultDeps, db, v := talk.plan, talk.parts, talk.db, talk.vault
 	const other = "org.example.subtitles"
-	files, err := derivedfile.TextStores{}.Open(v)
-	if err != nil {
-		t.Fatal(err)
+	stores := textstore.NewStores(db.DB, v)
+	for _, pluginID := range []string{transcriber, other} {
+		folder, err := stores.Folders.OpenWriter(v, pluginID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := folder.Write(t.Context(), "progress.json", []byte("{}")); err != nil {
+			t.Fatal(err)
+		}
 	}
-	hash, err := files.WriteTextFile(t.Context(), other, "notes.jsonl", []domain.TextSegment{{Text: "A kingfisher dives.\n"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, err := os.ReadFile(filepath.Join(v.Path, talkPath))
-	if err != nil {
-		t.Fatal(err)
-	}
-	subtitles := domain.TextVersion{
-		Path: talkPath, PluginID: other, Key: "notes", Kind: "subtitles", File: "notes.jsonl",
-		InputHash: domain.HashContent(raw), TextHash: hash, CreateTime: time.Date(2026, 4, 1, 8, 0, 0, 0, time.UTC),
-	}
-	repo, err := db.Versions.OpenVersionWriter(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := repo.SaveVersion(t.Context(), subtitles); err != nil {
-		t.Fatal(err)
-	}
+	subtitles := stores.PutText(t, talkPath, other, "notes", "A kingfisher dives.\n")
 	extract, err := vaultwiring.IndexTexts(s, db, v, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -301,10 +251,13 @@ func TestDeletingPluginDataRemovesItsFolderAndVersions(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(v.Path, ".numen", transcriber)); !os.IsNotExist(err) {
 		t.Fatalf("the transcriber's folder is still there (%v)", err)
 	}
-	if _, err := os.Stat(filepath.Join(v.Path, ".numen", other, "notes.jsonl")); err != nil {
+	if _, err := os.Stat(filepath.Join(v.Path, ".numen", other, "progress.json")); err != nil {
 		t.Fatalf("the other plugin's file is gone: %v", err)
 	}
-	listing, err := vaultDeps.TextVersions.Texts.ListVersions(t.Context(), v, talkPath, domain.HashContent(raw))
+	if files := stores.ListFiles(t); !slices.Equal(files, []string{subtitles.File}) {
+		t.Fatalf("the files of the texts are %v, want the other plugin's %s alone", files, subtitles.File)
+	}
+	listing, err := vaultDeps.TextVersions.Texts.ListFileVersions(t.Context(), v, talkPath)
 	if err != nil || len(listing.Versions) != 1 || listing.Live != subtitles.GetID() {
 		t.Fatalf("after the delete the talk has %+v (%v), want the other plugin's version alone and live", listing, err)
 	}

@@ -152,8 +152,6 @@ func (u discoverer) recordFile(
 	return nil
 }
 
-// hasSameContent reports whether the file is the one the index read. A file of the same size and another time has the
-// same content where its hash is the recorded one, as a listed file has after its bytes came.
 func (u discoverer) hasSameContent(ctx context.Context, v domain.Vault, on openVault, previous, ref domain.FileStat) (bool, error) {
 	if previous.IsUnchanged(ref) {
 		return true, nil

@@ -37,8 +37,8 @@ func TestDeleteVersionRemovesTheRecordAndTheFileOfTheVersionAndReportsTheFile(t 
 	if _, isListed := s.findVersion(t, s.getReaderVersion()); isListed {
 		t.Error("the deleted version is still listed")
 	}
-	if s.folders.has(pdfReader + "/" + version.File) {
-		t.Errorf("the file %s of the deleted version is still in the folder of %s", version.File, pdfReader)
+	if s.hasFile(t, version.File) {
+		t.Errorf("the file %s of the deleted version is still there", version.File)
 	}
 	if got := s.listener.take(); !slices.Equal(got, []string{scanPath}) {
 		t.Errorf("reported %v, want %s", got, scanPath)
@@ -60,7 +60,7 @@ func TestDeleteVersionDeletesAnEditOfAPluginWithNoBackend(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, isListed := s.findVersion(t, edit.GetID()); isListed || s.folders.has("org.example.viewer/"+edit.File) {
+	if _, isListed := s.findVersion(t, edit.GetID()); isListed || s.hasFile(t, edit.File) {
 		t.Error("the edit is still there")
 	}
 }

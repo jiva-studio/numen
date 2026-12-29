@@ -48,7 +48,7 @@ const readVersion = (one: TextVersionMessage): TextVersion => ({
     ? {}
     : { sourceProperty: { key: one.sourceProperty.key, value: one.sourceProperty.value } }),
   kind: one.kind,
-  file: one.file,
+  isPartial: one.isPartial,
   createTime: new Date(Number(one.createTimeUnixMs)),
 })
 
@@ -58,7 +58,7 @@ const writeSegment = (one: TextSegment) => ({
   selector: one.selector === undefined ? '' : JSON.stringify(one.selector),
 })
 
-/** The texts a plugin's views read, and edit in the plugin's folder. */
+/** The texts a plugin's views read and edit. */
 export const createPluginTexts = (client: TextClient, pluginId: string): VaultTexts => ({
   readLiveText: async (path): Promise<LiveText | null> => {
     const answer = await client.readLiveText({ path })
@@ -77,6 +77,9 @@ export const createPluginTexts = (client: TextClient, pluginId: string): VaultTe
     }
     return answer.error === WIRE_ERROR_CODE.NOT_FOUND
       ? asFailure({ error: 'notFound', message: `no live version ${sourceVersionId} at ${path}` })
-      : asFailure({ error: 'invalid', message: `the segments of the edit of ${path} are not valid` })
+      : asFailure({
+          error: 'invalid',
+          message: `the segments of the edit of ${path} are not valid`,
+        })
   },
 })

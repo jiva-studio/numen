@@ -9,7 +9,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 )
 
 func (s *versionScene) unmount(t *testing.T) string {
@@ -53,7 +52,7 @@ func TestScanKeepsTheIndexOfAVaultWhoseFolderIsEmpty(t *testing.T) {
 	lecture := s.putVersion(t, "Links/Lecture.md", importerPlugin, "lecture")
 	drive := s.unmount(t)
 
-	scan := indexing.NewScanWithVersions(scanner(vaultreader.Readers{}, s.db), s.orphans)
+	scan := scanner(vaultreader.Readers{}, s.db)
 	res, err := scan.Execute(t.Context(), s.v)
 
 	if !errors.Is(err, vault.ErrUnavailable) {
@@ -87,6 +86,5 @@ func TestScanEmptiesTheIndexOfAVaultWhoseNotesWereAllDeleted(t *testing.T) {
 	s.scan(t)
 
 	s.requireNoteCount(t, 0)
-	s.requireGone(t, "Links/Talk.md", transcript)
-	s.requireGone(t, "Links/Lecture.md", lecture)
+	s.requireFiles(t, transcript, lecture)
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textstore"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
@@ -132,25 +133,47 @@ func (c *setClock) set(now time.Time) {
 type lookup struct {
 	vault    domain.Vault
 	files    *statVault
-	repo     *memoryVersions
+	stores   *textstore.Stores
 	clock    *setClock
 	versions *textversiontest.TextVersions
 }
 
 func newLookup(t *testing.T) *lookup {
 	t.Helper()
+	stores := textstore.Open(t, "v1")
 	l := &lookup{
-		vault: domain.Vault{ID: "v1", Name: "v1"},
+		vault:  stores.Vault,
+		stores: stores,
 		files: &statVault{files: map[string]*statFile{
 			atlasPath: {raw: getAtlasContent(), modTime: getAtlasTime(), id: 4242},
 		}},
-		repo:  &memoryVersions{},
 		clock: &setClock{now: getAtlasTime().Add(time.Minute)},
 	}
-	l.repo.addScannedSource(l.vault.ID, atlasPath, int64(len(getAtlasContent())), getAtlasTime())
-	versions := textversiontest.NewTextVersions(l.repo, &memoryFiles{}, &plugins{}, l.files, l.clock)
+	saveScannedSource(t, stores, atlasPath, int64(len(getAtlasContent())))
+	versions := textversiontest.NewTextVersions(stores.Versions, stores.Files, &plugins{}, l.files, l.clock)
 	l.versions = versions
 	return l
+}
+
+func saveScannedSource(t *testing.T, stores *textstore.Stores, path string, size int64) {
+	t.Helper()
+	stores.SaveSource(t, domain.Source{FileStat: domain.FileStat{Path: path, Size: size, ModTime: getAtlasTime()}})
+}
+
+func (l *lookup) saveHash(t *testing.T, record text.ContentHash) {
+	t.Helper()
+	if err := l.stores.Index.Vaults().TextVersions().SaveContentHash(t.Context(), l.vault.ID, record); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (l *lookup) findHash(t *testing.T, path string) (text.ContentHash, bool) {
+	t.Helper()
+	record, ok, err := l.stores.Index.Vaults().TextVersions().FindContentHash(t.Context(), l.vault.ID, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return record, ok
 }
 
 func (l *lookup) getHash(t *testing.T) string {
@@ -216,7 +239,7 @@ func TestALookupReadsAFileReplacedAtTheSamePath(t *testing.T) {
 
 func TestARecordWithoutAHashTimeIsCheckedByContent(t *testing.T) {
 	l := newLookup(t)
-	l.repo.addSource(l.vault.ID, text.ContentHash{
+	l.saveHash(t, text.ContentHash{
 		Path: atlasPath, Hash: domain.HashContent(getAtlasContent()), Size: int64(len(getAtlasContent())),
 		ModTime: getAtlasTime(), FileID: 4242,
 	})
@@ -266,7 +289,7 @@ func TestATouchedFileWithTheSameContentHasItsNewStatRecorded(t *testing.T) {
 
 	l.getHash(t)
 	l.checkAccesses(t, 2)
-	row, ok := l.repo.getSource(l.vault.ID, atlasPath)
+	row, ok := l.findHash(t, atlasPath)
 	if !ok || !row.ModTime.Equal(touched) || row.Hash != domain.HashContent(getAtlasContent()) {
 		t.Fatalf("the row is %+v (%v), want the hash of the atlas at %s", row, ok, touched)
 	}
@@ -279,7 +302,7 @@ func TestATouchedFileWithTheSameContentHasItsNewStatRecorded(t *testing.T) {
 func TestAChangedFileKeepsTheRowStatAndGetsTheNewHash(t *testing.T) {
 	l := newLookup(t)
 	l.getHash(t)
-	before, ok := l.repo.getSource(l.vault.ID, atlasPath)
+	before, ok := l.findHash(t, atlasPath)
 	if !ok || before.Hash == "" {
 		t.Fatalf("the first lookup left the row %+v (%v), want its hash recorded", before, ok)
 	}
@@ -293,7 +316,7 @@ func TestAChangedFileKeepsTheRowStatAndGetsTheNewHash(t *testing.T) {
 	if got, want := l.getHash(t), domain.HashContent(second); got != want {
 		t.Fatalf("the changed file gives %s, want %s", got, want)
 	}
-	after, _ := l.repo.getSource(l.vault.ID, atlasPath)
+	after, _ := l.findHash(t, atlasPath)
 	if after.Hash != before.Hash || after.Size != before.Size || !after.ModTime.Equal(before.ModTime) ||
 		after.FileID != before.FileID || !after.HashTime.Equal(before.HashTime) {
 		t.Fatalf("the row became %+v, want it kept as %+v", after, before)
@@ -315,7 +338,7 @@ func TestAFileWithNoRowIsHashedOnEveryLookupAndNothingIsSaved(t *testing.T) {
 	if opens, reads := l.files.getAccesses(); opens != 2 || reads != 0 {
 		t.Fatalf("a file with no row was opened %d times and read whole %d times, want 2 opens", opens, reads)
 	}
-	if row, ok := l.repo.getSource(l.vault.ID, loose); ok {
+	if row, ok := l.findHash(t, loose); ok {
 		t.Fatalf("a row %+v was saved for a file the scan did not record", row)
 	}
 }
@@ -422,9 +445,9 @@ func TestAOneGigabyteFileIsHashedFromAStreamWithBoundedMemory(t *testing.T) {
 	}
 	const path = "recordings/lecture.wav"
 	files := &generatedVault{t: t, path: path}
-	repo := &memoryVersions{}
-	repo.addScannedSource("v1", path, gigabyte, getAtlasTime())
-	versions := textversiontest.NewTextVersions(repo, &memoryFiles{}, &plugins{}, files, &setClock{now: getAtlasTime().Add(time.Minute)})
+	stores := textstore.Open(t, "v1")
+	saveScannedSource(t, stores, path, gigabyte)
+	versions := textversiontest.NewTextVersions(stores.Versions, stores.Files, &plugins{}, files, &setClock{now: getAtlasTime().Add(time.Minute)})
 	sum := sha256.New()
 	if _, err := io.Copy(sum, newGeneratedFile(gigabyte)); err != nil {
 		t.Fatal(err)
@@ -434,7 +457,7 @@ func TestAOneGigabyteFileIsHashedFromAStreamWithBoundedMemory(t *testing.T) {
 	var before, after runtime.MemStats
 	runtime.GC()
 	runtime.ReadMemStats(&before)
-	got, err := versions.Texts.GetContentHash(t.Context(), domain.Vault{ID: "v1", Name: "v1"}, path)
+	got, err := versions.Texts.GetContentHash(t.Context(), stores.Vault, path)
 	runtime.ReadMemStats(&after)
 
 	if err != nil || got != want {
@@ -471,13 +494,13 @@ func TestChangeWithinRacyWindowIsDetectedByContent(t *testing.T) {
 func TestAFileTheVaultIgnoresIsHashedFromAStreamAndNotRecorded(t *testing.T) {
 	l := newLookup(t)
 	l.files.change(atlasPath, func(f *statFile) { f.isIgnored = true })
-	before, _ := l.repo.getSource(l.vault.ID, atlasPath)
+	before, _ := l.findHash(t, atlasPath)
 
 	if got, want := l.getHash(t), domain.HashContent(getAtlasContent()); got != want {
 		t.Fatalf("an ignored file gives %s, want %s", got, want)
 	}
 	l.checkAccesses(t, 1)
-	if after, _ := l.repo.getSource(l.vault.ID, atlasPath); after != before {
+	if after, _ := l.findHash(t, atlasPath); after != before {
 		t.Fatalf("the row of an ignored file became %+v, want it kept as %+v", after, before)
 	}
 }

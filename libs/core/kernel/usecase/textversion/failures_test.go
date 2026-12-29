@@ -14,16 +14,15 @@ import (
 )
 
 func (s *scene) putOCRVersion(ctx context.Context) (domain.TextVersion, error) {
-	if _, err := s.folders.WriteTextFile(ctx, ocr, "k.jsonl", []domain.TextSegment{{Text: "one"}}); err != nil {
-		return domain.TextVersion{}, err
-	}
 	return s.versions.PutVersion(ctx, s.vault, ocr, plugin.TextPut{
-		Path: scanPath, Key: "k", Kind: kindRecognition, InputHash: s.getContentHash(), File: "k.jsonl",
+		Path: scanPath, Key: "k", Kind: kindRecognition, InputHash: s.getContentHash(), Segments: []domain.TextSegment{{Text: "one"}},
 	})
 }
 
 func TestRecordingAVersionFailsWithTheStoreThatFails(t *testing.T) {
-	for _, operation := range []string{"open reader", "get versions", "open files", "open writer", "save version"} {
+	for _, operation := range []string{
+		"open reader", "find size", "get versions", "open files", "write file", "read record", "read file", "open writer", "save version", "get versions under",
+	} {
 		s, broken := newFaultyScene(t)
 		broken.fail(operation)
 
@@ -45,11 +44,7 @@ func TestANewVersionIsDatedByTheClock(t *testing.T) {
 
 func TestAVersionWithoutAPathIsInvalid(t *testing.T) {
 	s := newScene(t)
-	if _, err := s.folders.WriteTextFile(t.Context(), ocr, "k.jsonl", []domain.TextSegment{{Text: "one"}}); err != nil {
-		t.Fatal(err)
-	}
-
-	_, err := s.versions.PutVersion(t.Context(), s.vault, ocr, plugin.TextPut{Key: "k", Kind: kindRecognition, File: "k.jsonl"})
+	_, err := s.versions.PutVersion(t.Context(), s.vault, ocr, plugin.TextPut{Key: "k", Kind: kindRecognition})
 
 	if !errors.Is(err, textdomain.ErrInvalidVersion) {
 		t.Errorf("err = %v, want ErrInvalidVersion", err)
@@ -60,12 +55,9 @@ func TestAPropertyVersionWithASourceVersionIsInvalid(t *testing.T) {
 	s := newScene(t)
 	s.files[talkPath] = []byte(talkNote)
 	source := s.putTalkVersion(t, "article", "The article.")
-	if _, err := s.folders.WriteTextFile(t.Context(), ocr, "fixed.jsonl", []domain.TextSegment{{Text: "Fixed."}}); err != nil {
-		t.Fatal(err)
-	}
 
 	_, err := s.versions.PutVersion(t.Context(), s.vault, ocr, plugin.TextPut{
-		Path: talkPath, Key: "fixed", Kind: kindRecognition, File: "fixed.jsonl", Source: source.GetID(),
+		Path: talkPath, Key: "fixed", Kind: kindRecognition, Segments: []domain.TextSegment{{Text: "Fixed."}}, Source: source.GetID(),
 		SourceProperty: domain.TextSourceProperty{Key: "url", Value: talkURL},
 	})
 
@@ -89,7 +81,7 @@ func TestDeleteVersionFailsWithTheStoreThatFails(t *testing.T) {
 }
 
 func TestDeletePluginVersionsFailsWithTheStoreThatFails(t *testing.T) {
-	for _, operation := range []string{"open writer", "remove plugin versions"} {
+	for _, operation := range []string{"get versions under", "open files", "open writer", "delete file", "remove version"} {
 		s, broken := newFaultyScene(t)
 		s.requestText(t)
 		broken.fail(operation)
@@ -102,6 +94,7 @@ func TestDeletePluginVersionsFailsWithTheStoreThatFails(t *testing.T) {
 
 func TestDeletingThePluginVersionsReportsEachFileOnce(t *testing.T) {
 	s := newScene(t)
+	s.recordScan(t)
 	s.runEntry(t, ocr)
 	if _, err := s.putOCRVersion(t.Context()); err != nil {
 		t.Fatal(err)
@@ -165,7 +158,7 @@ func TestReadingTextFailsWithTheStoreThatFails(t *testing.T) {
 		_, liveErr := texts.GetLiveText(t.Context(), s.vault, scanPath, s.getContentHash())
 		_, versionErr := texts.GetVersionText(t.Context(), s.vault, scanPath, s.getReaderVersion())
 
-		if operation != "read file" && !errors.Is(liveErr, errBroken) {
+		if !errors.Is(liveErr, errBroken) {
 			t.Errorf("%s: GetLiveText err = %v, want the failure of the store", operation, liveErr)
 		}
 		if !errors.Is(versionErr, errBroken) {

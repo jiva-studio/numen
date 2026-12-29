@@ -189,7 +189,6 @@ func (w *world) requireVersion(t *testing.T, made link.Link, kind domain.TextKin
 	}
 }
 
-// getTextLines returns the segments as JSON, one a line.
 func getTextLines(t *testing.T, segments []domain.TextSegment) string {
 	t.Helper()
 	var lines strings.Builder

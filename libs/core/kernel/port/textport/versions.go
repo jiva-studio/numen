@@ -31,8 +31,8 @@ type VersionWriter interface {
 	SaveVersion(ctx context.Context, version text.Record) error
 	// RemoveVersion removes a version. A version that is not there is removed.
 	RemoveVersion(ctx context.Context, file string) error
-	// FileVersion files the version of a file at the path.
-	FileVersion(ctx context.Context, file, path string) error
+	// SetVersionPath files the version of a file at the path.
+	SetVersionPath(ctx context.Context, file, path string) error
 	// ClearReading has the next pass over the vault read the text of the files at the paths again.
 	ClearReading(ctx context.Context, paths []string) error
 	// RecordFilesChanged reports the files as changed to the plugins that follow the changes of the vault.

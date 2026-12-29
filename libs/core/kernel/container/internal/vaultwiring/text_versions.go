@@ -22,7 +22,7 @@ type TextVersions struct {
 }
 
 // TextVersionDeps are what the text versions are made over. Report receives a vault whose files of texts changed on
-// this device; nil tells nobody.
+// this device, and may be nil.
 type TextVersionDeps struct {
 	Options     vaultconfig.Options
 	Clock       Clock
@@ -38,8 +38,6 @@ func NewTextVersions(deps TextVersionDeps, plugins textversion.TextPlugins, db *
 	return &TextVersions{Versions: versions, Texts: texts, Changes: changes, report: report}
 }
 
-// newTexts reads every file a vault lists, whether or not the plugin that lists it can fetch it now: a text belongs
-// to the content of a file of the vault, on this device or not.
 func newTexts(deps TextVersionDeps, db *Index, decoded *derivedfile.DecodedTexts) *textversion.Texts {
 	readers := vaultabsent.Wrap(vaultreader.Readers{Options: deps.Options}, deps.AbsentFiles, nil)
 	return textversion.NewTexts(db.Versions, derivedfile.TextStores{Options: deps.Options, Decoded: decoded}, readers, deps.Clock)

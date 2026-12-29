@@ -12,6 +12,7 @@ import (
 	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion/textversiontest"
 )
 
@@ -56,123 +57,159 @@ func (f *faults) check(operation string, path ...string) error {
 	return nil
 }
 
-// faultyStores is the version stores of memoryVersions with the faults.
+// faultyStores is the version stores of the index with the faults.
 type faultyStores struct {
-	store  *memoryVersions
+	stores textversion.VersionStores
 	faults *faults
-}
-
-func (s faultyStores) getRepo(v domain.Vault) faultyRepo {
-	return faultyRepo{repo: memoryRepo{store: s.store, vault: v.ID}, faults: s.faults}
 }
 
 func (s faultyStores) OpenVersionReader(v domain.Vault) (textport.VersionReader, error) {
 	if err := s.faults.check("open reader"); err != nil {
 		return nil, err
 	}
-	return s.getRepo(v), nil
+	inner, err := s.stores.OpenVersionReader(v)
+	return versionReader{VersionReader: inner, faults: s.faults}, err
 }
 
 func (s faultyStores) OpenVersionWriter(v domain.Vault) (textport.VersionWriter, error) {
 	if err := s.faults.check("open writer"); err != nil {
 		return nil, err
 	}
-	return s.getRepo(v), nil
+	inner, err := s.stores.OpenVersionWriter(v)
+	return versionWriter{VersionWriter: inner, faults: s.faults}, err
 }
 
 func (s faultyStores) OpenContentHashes(v domain.Vault) (textport.ContentHashes, error) {
 	if err := s.faults.check("open hashes"); err != nil {
 		return nil, err
 	}
-	return s.getRepo(v), nil
+	inner, err := s.stores.OpenContentHashes(v)
+	return contentHashes{ContentHashes: inner, faults: s.faults}, err
 }
 
-type faultyRepo struct {
-	repo   memoryRepo
+type versionReader struct {
+	textport.VersionReader
 	faults *faults
 }
 
-func (r faultyRepo) GetVersions(ctx context.Context, path string) ([]domain.TextVersion, error) {
+func (r versionReader) ListContentVersions(ctx context.Context, hash string) ([]textdomain.Record, error) {
+	if err := r.faults.check("get versions"); err != nil {
+		return nil, err
+	}
+	return r.VersionReader.ListContentVersions(ctx, hash)
+}
+
+func (r versionReader) ListNoteVersions(ctx context.Context, path string) ([]textdomain.Record, error) {
 	if err := r.faults.check("get versions", path); err != nil {
 		return nil, err
 	}
-	return r.repo.GetVersions(ctx, path)
+	return r.VersionReader.ListNoteVersions(ctx, path)
 }
 
-func (r faultyRepo) GetVersionsUnder(ctx context.Context, path string) ([]domain.TextVersion, error) {
+func (r versionReader) ListVersionsUnder(ctx context.Context, path string) ([]textdomain.Record, error) {
 	if err := r.faults.check("get versions under"); err != nil {
 		return nil, err
 	}
-	return r.repo.GetVersionsUnder(ctx, path)
+	return r.VersionReader.ListVersionsUnder(ctx, path)
 }
 
-func (r faultyRepo) SaveVersion(ctx context.Context, version domain.TextVersion) error {
-	if err := r.faults.check("save version"); err != nil {
-		return err
+func (r versionReader) HasContentSize(ctx context.Context, size int64) (bool, error) {
+	if err := r.faults.check("find size"); err != nil {
+		return false, err
 	}
-	return r.repo.SaveVersion(ctx, version)
+	return r.VersionReader.HasContentSize(ctx, size)
 }
 
-func (r faultyRepo) RemoveVersion(ctx context.Context, path string, id domain.TextVersionID) error {
-	if err := r.faults.check("remove version", path); err != nil {
-		return err
-	}
-	return r.repo.RemoveVersion(ctx, path, id)
-}
-
-func (r faultyRepo) RemovePluginVersions(ctx context.Context, pluginID string) ([]domain.TextVersion, error) {
-	if err := r.faults.check("remove plugin versions"); err != nil {
+func (r versionReader) ListRootPaths(ctx context.Context, root textdomain.Root) ([]string, error) {
+	if err := r.faults.check("list paths"); err != nil {
 		return nil, err
 	}
-	return r.repo.RemovePluginVersions(ctx, pluginID)
+	return r.VersionReader.ListRootPaths(ctx, root)
 }
 
-func (r faultyRepo) FindContentHash(ctx context.Context, path string) (textdomain.ContentHash, bool, error) {
-	if err := r.faults.check("find hash"); err != nil {
-		return textdomain.ContentHash{}, false, err
-	}
-	return r.repo.FindContentHash(ctx, path)
-}
-
-func (r faultyRepo) SaveContentHash(ctx context.Context, record textdomain.ContentHash) error {
-	if err := r.faults.check("save hash"); err != nil {
-		return err
-	}
-	return r.repo.SaveContentHash(ctx, record)
-}
-
-// faultyFiles is the version files of memoryFiles with the faults.
-type faultyFiles struct {
-	files  *memoryFiles
+type versionWriter struct {
+	textport.VersionWriter
 	faults *faults
 }
 
-func (f faultyFiles) Open(domain.Vault) (textport.TextFiles, error) {
+func (w versionWriter) SaveVersion(ctx context.Context, record textdomain.Record) error {
+	if err := w.faults.check("save version"); err != nil {
+		return err
+	}
+	return w.VersionWriter.SaveVersion(ctx, record)
+}
+
+func (w versionWriter) RemoveVersion(ctx context.Context, file string) error {
+	if err := w.faults.check("remove version", file); err != nil {
+		return err
+	}
+	return w.VersionWriter.RemoveVersion(ctx, file)
+}
+
+type contentHashes struct {
+	textport.ContentHashes
+	faults *faults
+}
+
+func (h contentHashes) FindContentHash(ctx context.Context, path string) (textdomain.ContentHash, bool, error) {
+	if err := h.faults.check("find hash"); err != nil {
+		return textdomain.ContentHash{}, false, err
+	}
+	return h.ContentHashes.FindContentHash(ctx, path)
+}
+
+func (h contentHashes) SaveContentHash(ctx context.Context, record textdomain.ContentHash) error {
+	if err := h.faults.check("save hash"); err != nil {
+		return err
+	}
+	return h.ContentHashes.SaveContentHash(ctx, record)
+}
+
+// faultyFiles is the files of the texts with the faults.
+type faultyFiles struct {
+	stores textversion.TextFileStores
+	faults *faults
+}
+
+func (f faultyFiles) Open(v domain.Vault) (textport.TextFiles, error) {
 	if err := f.faults.check("open files"); err != nil {
 		return nil, err
 	}
-	return f, nil
+	inner, err := f.stores.Open(v)
+	return textFiles{TextFiles: inner, faults: f.faults}, err
 }
 
-func (f faultyFiles) ReadTextFile(ctx context.Context, pluginID, name string) (textdomain.File, error) {
+type textFiles struct {
+	textport.TextFiles
+	faults *faults
+}
+
+func (f textFiles) ReadTextRecord(ctx context.Context, name string) (textdomain.Record, error) {
+	if err := f.faults.check("read record"); err != nil {
+		return textdomain.Record{}, err
+	}
+	return f.TextFiles.ReadTextRecord(ctx, name)
+}
+
+func (f textFiles) ReadTextFile(ctx context.Context, name string) (textdomain.File, error) {
 	if err := f.faults.check("read file"); err != nil {
 		return textdomain.File{}, err
 	}
-	return f.files.ReadTextFile(ctx, pluginID, name)
+	return f.TextFiles.ReadTextFile(ctx, name)
 }
 
-func (f faultyFiles) WriteTextFile(ctx context.Context, pluginID, name string, segments []domain.TextSegment) (string, error) {
+func (f textFiles) WriteTextFile(ctx context.Context, record textdomain.Record, segments []domain.TextSegment) (string, error) {
 	if err := f.faults.check("write file"); err != nil {
 		return "", err
 	}
-	return f.files.WriteTextFile(ctx, pluginID, name, segments)
+	return f.TextFiles.WriteTextFile(ctx, record, segments)
 }
 
-func (f faultyFiles) DeleteTextFile(ctx context.Context, pluginID, name string) error {
-	if err := f.faults.check("delete file", pluginID+"/"+name); err != nil {
+func (f textFiles) DeleteTextFile(ctx context.Context, name string) error {
+	if err := f.faults.check("delete file", name); err != nil {
 		return err
 	}
-	return f.files.DeleteTextFile(ctx, pluginID, name)
+	return f.TextFiles.DeleteTextFile(ctx, name)
 }
 
 type faultyReaders struct {
@@ -243,7 +280,7 @@ func newFaultyScene(t *testing.T) (*scene, *faults) {
 	broken := &faults{}
 	readers := faultyReaders{readers: readCounter{fileReaders: s.files, reads: &s.reads}, faults: broken}
 	versions := textversiontest.NewTextVersions(
-		faultyStores{store: s.repo, faults: broken}, faultyFiles{files: s.folders, faults: broken}, s.plugins, readers, steppingClock(),
+		faultyStores{stores: s.stores.Versions, faults: broken}, faultyFiles{stores: s.stores.Files, faults: broken}, s.plugins, readers, steppingClock(),
 	)
 	s.versions = versions
 	versions.Changes.SetListener(s.listener)

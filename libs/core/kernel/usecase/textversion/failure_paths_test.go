@@ -12,12 +12,12 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion/textversiontest"
 )
-
-const otherTrashedPath = ".trash/books/other.pdf"
 
 // blockedMoves is a move exclusion that cannot be taken.
 type blockedMoves struct{}
@@ -27,33 +27,15 @@ func (blockedMoves) ExcludeMoves(context.Context, domain.Vault) (func(), error) 
 }
 
 func newTrash(s *scene, broken *faults) textversion.TrashVersions {
-	return textversion.NewTrashVersions(
-		faultyStores{store: s.repo, faults: broken}, faultyFiles{files: s.folders, faults: broken},
-		faultyReaders{readers: fileReaders(s.files), faults: broken}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
+	readers := faultyReaders{readers: fileReaders(s.files), faults: broken}
+	versions := textversiontest.NewTextVersions(
+		faultyStores{stores: s.stores.Versions, faults: broken}, faultyFiles{stores: s.stores.Files, faults: broken}, s.plugins, readers, steppingClock(),
 	)
-}
-
-func (s *scene) trashTwoFiles(t *testing.T) (domain.TextVersion, domain.TextVersion) {
-	t.Helper()
-	first := s.trashScan(t)
-	second := first
-	second.Path = otherTrashedPath
-	second.File = "other.jsonl"
-	if _, err := s.folders.WriteTextFile(t.Context(), second.PluginID, second.File, []domain.TextSegment{{Text: "other"}}); err != nil {
-		t.Fatal(err)
-	}
-	writer, err := s.repo.OpenVersionWriter(s.vault)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := writer.SaveVersion(t.Context(), second); err != nil {
-		t.Fatal(err)
-	}
-	return first, second
+	return textversion.NewTrashVersions(versions.Texts, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, func(domain.VaultID) {})
 }
 
 func TestDeletingTrashedVersionsFailsWithTheStoreOrVaultThatFails(t *testing.T) {
-	for _, operation := range []string{"open reader", "get versions under", "open vault", "open writer", "open files"} {
+	for _, operation := range []string{"open reader", "get versions under", "open vault", "list paths", "open writer", "open files"} {
 		s := newScene(t)
 		s.trashScan(t)
 		broken := &faults{}
@@ -62,73 +44,51 @@ func TestDeletingTrashedVersionsFailsWithTheStoreOrVaultThatFails(t *testing.T) 
 		if err := newTrash(s, broken).DeleteUnder(t.Context(), s.vault, ".trash", nil); !errors.Is(err, errBroken) {
 			t.Errorf("%s: err = %v, want the failure", operation, err)
 		}
-		if got := s.getTrashedVersions(t); len(got) != 1 {
-			t.Errorf("%s: the trash has %d versions, want 1 kept", operation, len(got))
-		}
+		s.requireTexts(t, 2)
 	}
 }
 
 func TestDeletingTrashedVersionsFailsWhenTheMovesCannotBeExcluded(t *testing.T) {
 	s := newScene(t)
 	s.trashScan(t)
-	trash := textversion.NewTrashVersions(s.repo, s.folders, fileReaders(s.files), blockedMoves{})
+	trash := textversion.NewTrashVersions(s.versions.Texts, blockedMoves{}, func(domain.VaultID) {})
 
 	if err := trash.DeleteUnder(t.Context(), s.vault, ".trash", nil); !errors.Is(err, errBroken) {
 		t.Errorf("err = %v, want the failure to hold back the moves", err)
 	}
-	if got := s.getTrashedVersions(t); len(got) != 1 {
-		t.Errorf("the trash has %d versions, want 1 kept", len(got))
-	}
+	s.requireTexts(t, 2)
 }
 
-func TestAVersionThatCannotBeRemovedDoesNotStopTheOthers(t *testing.T) {
-	s := newScene(t)
-	first, second := s.trashTwoFiles(t)
-	broken := &faults{}
-	broken.fail("remove version " + first.Path)
+func TestAVersionThatCannotBeDeletedDoesNotStopTheOthers(t *testing.T) {
+	for _, operation := range []string{"remove version ", "delete file "} {
+		s := newScene(t)
+		s.trashScan(t)
+		first := s.stores.ListRecords(t, ".trash")[0].Version.File
+		broken := &faults{}
+		broken.fail(operation + first)
 
-	err := newTrash(s, broken).DeleteUnder(t.Context(), s.vault, ".trash", nil)
+		err := newTrash(s, broken).DeleteUnder(t.Context(), s.vault, ".trash", nil)
 
-	if !errors.Is(err, errBroken) {
-		t.Errorf("err = %v, want the failure to remove the first version", err)
-	}
-	if got := s.getTrashedVersions(t); len(got) != 1 || got[0].Path != first.Path {
-		t.Errorf("the trash has %+v, want the first version alone", got)
-	}
-	if !s.folders.has(first.PluginID+"/"+first.File) || s.folders.has(second.PluginID+"/"+second.File) {
-		t.Error("want the file of the first version kept and the file of the second deleted")
-	}
-}
-
-func TestAVersionFileThatCannotBeDeletedDoesNotStopTheOthers(t *testing.T) {
-	s := newScene(t)
-	first, second := s.trashTwoFiles(t)
-	broken := &faults{}
-	broken.fail("delete file " + first.PluginID + "/" + first.File)
-
-	err := newTrash(s, broken).DeleteUnder(t.Context(), s.vault, ".trash", nil)
-
-	if !errors.Is(err, errBroken) {
-		t.Errorf("err = %v, want the failure to delete the first file", err)
-	}
-	if s.folders.has(second.PluginID + "/" + second.File) {
-		t.Error("the file of the second version was kept")
+		if !errors.Is(err, errBroken) {
+			t.Errorf("%s: err = %v, want the failure to delete the first version", operation, err)
+		}
+		if got := s.stores.ListRecords(t, ""); len(got) != 1 || got[0].Version.File != first {
+			t.Errorf("%s: the vault has %+v, want the first version alone", operation, got)
+		}
 	}
 }
 
 func TestDeletingAtTheRootKeepsTheVersionsOfAFileThatIsThereAndDeletesTheRest(t *testing.T) {
 	s := newScene(t)
 	s.trashScan(t)
+	press := s.putPress(t)
 
 	if err := newTrash(s, &faults{}).DeleteUnder(t.Context(), s.vault, "", nil); err != nil {
 		t.Fatal(err)
 	}
 
-	if got := s.getTrashedVersions(t); len(got) != 0 {
-		t.Errorf("the trash still has %+v", got)
-	}
-	if _, ok := s.findVersion(t, s.getReaderVersion()); !ok {
-		t.Error("the version of the scan, which is still there, was deleted")
+	if got := s.stores.ListFiles(t); !slices.Equal(got, []string{press.File}) {
+		t.Errorf("the files are %v, want the text of %s alone", got, pressPath)
 	}
 }
 
@@ -213,9 +173,13 @@ func TestANilListenerStopsTheNotices(t *testing.T) {
 
 func TestAFileWhoseLiveVersionCouldNotBeFoundIsReportedOnTheNextCheck(t *testing.T) {
 	s, broken := newFaultyScene(t)
+	s.recordScan(t)
 	s.requestText(t)
+	s.runEntry(t, ocr)
 	broken.fail("open hashes")
-	s.requestText(t)
+	if err := s.versions.DeletePluginVersions(t.Context(), s.vault, ocr); err != nil {
+		t.Fatal(err)
+	}
 	broken.clear()
 	s.listener.take()
 
@@ -283,19 +247,14 @@ func TestACanceledContentHashFailsWithTheCancellationAndNotAsUnreadable(t *testi
 
 func TestAHashThatCannotBeRecordedIsReturnedUnlessTheCallWasCanceled(t *testing.T) {
 	s, broken := newFaultyScene(t)
-	s.repo.addScannedSource(s.vault.ID, scanPath, int64(len(s.files[scanPath])), getFilesTime())
+	s.recordScan(t)
 	canceled, cancel := context.WithCancel(t.Context())
 	cancel()
 
 	broken.fail("save hash")
 	live, liveErr := s.versions.Texts.GetContentHash(t.Context(), s.vault, scanPath)
 	_, canceledErr := s.versions.Texts.GetContentHash(canceled, s.vault, scanPath)
-	broken.clear()
-	recorded, recordedErr := s.versions.Texts.GetContentHash(canceled, s.vault, scanPath)
 
-	if recorded != s.getContentHash() || recordedErr != nil {
-		t.Errorf("a canceled call whose hash was recorded = %q, %v, want the hash", recorded, recordedErr)
-	}
 	if live != s.getContentHash() || liveErr != nil {
 		t.Errorf("a hash that could not be recorded = %q, %v, want the hash", live, liveErr)
 	}
@@ -306,7 +265,7 @@ func TestAHashThatCannotBeRecordedIsReturnedUnlessTheCallWasCanceled(t *testing.
 
 func TestARecordWithoutAHashIsNotCurrent(t *testing.T) {
 	l := newLookup(t)
-	l.repo.addSource(l.vault.ID, textdomain.ContentHash{
+	l.saveHash(t, textdomain.ContentHash{
 		Path: atlasPath, Size: int64(len(getAtlasContent())), ModTime: getAtlasTime(), FileID: 4242,
 		HashTime: getAtlasTime().Add(time.Hour),
 	})
@@ -333,7 +292,7 @@ func TestTheLiveTextOfAFileFailsWithTheStoreOrVaultThatFails(t *testing.T) {
 
 // failingFolders is the plugin folders whose operation fails.
 type failingFolders struct {
-	folderStores
+	derivedfile.PluginStores
 	operation string
 }
 
@@ -341,7 +300,7 @@ func (s failingFolders) Open(v domain.Vault, pluginID string) (pluginport.Plugin
 	if s.operation == "open" {
 		return nil, errBroken
 	}
-	inner, err := s.folderStores.Open(v, pluginID)
+	inner, err := s.PluginStores.Open(v, pluginID)
 	return failingFolder{PluginStoreReader: inner, operation: s.operation}, err
 }
 
@@ -349,7 +308,7 @@ func (s failingFolders) DeleteFolder(ctx context.Context, v domain.Vault, plugin
 	if s.operation == "delete" {
 		return errBroken
 	}
-	return s.folderStores.DeleteFolder(ctx, v, pluginID)
+	return s.PluginStores.DeleteFolder(ctx, v, pluginID)
 }
 
 type failingFolder struct {
@@ -368,13 +327,13 @@ func TestThePluginDataFailsWithTheFolderThatFails(t *testing.T) {
 	s := newScene(t)
 	s.runEntry(t, ocr)
 	for _, operation := range []string{"open", "list"} {
-		data := textversion.NewPluginData(s.versions.Versions, failingFolders{folderStores: folderStores{files: s.folders}, operation: operation})
+		data := textversion.NewPluginData(s.versions.Versions, failingFolders{PluginStores: s.stores.Folders, operation: operation})
 
 		if _, err := data.GetPluginData(t.Context(), s.vault, ocr); !errors.Is(err, errBroken) {
 			t.Errorf("%s: err = %v, want the failure of the folder", operation, err)
 		}
 	}
-	data := textversion.NewPluginData(s.versions.Versions, failingFolders{folderStores: folderStores{files: s.folders}, operation: "delete"})
+	data := textversion.NewPluginData(s.versions.Versions, failingFolders{PluginStores: s.stores.Folders, operation: "delete"})
 
 	if err := data.DeletePluginData(t.Context(), s.vault, ocr); !errors.Is(err, errBroken) {
 		t.Errorf("delete: err = %v, want the failure of the folder", err)

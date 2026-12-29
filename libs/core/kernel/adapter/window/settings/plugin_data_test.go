@@ -12,6 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textfake"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textstore"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion/textversiontest"
 )
@@ -60,25 +61,29 @@ const transcription = "org.example.transcription"
 
 func newFolders(t *testing.T, current shownVault) (*PluginFolders, *textversiontest.TextVersions) {
 	t.Helper()
+	stores := textstore.Open(t, current.ID)
+	current.Path = stores.Vault.Path
 	files := textfake.Readers{"talk.mp3": []byte("audio")}
-	folders := &textfake.Folders{}
 	versions := textversiontest.NewTextVersions(
-		&textfake.Versions{}, folders, textfake.Plugins{transcription}, files, textfake.NewSteppingClock(),
+		stores.Versions, stores.Files, textfake.Plugins{transcription}, files, textfake.NewSteppingClock(),
 	)
-	segments := []domain.TextSegment{{Text: "Hello.\n"}}
-	if _, err := folders.WriteTextFile(t.Context(), transcription, "unrelated.jsonl", segments); err != nil {
+	folder, err := stores.Folders.OpenWriter(stores.Vault, transcription)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := folders.WriteTextFile(t.Context(), transcription, "k.jsonl", segments); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"progress.json", "models.json"} {
+		if err := folder.Write(t.Context(), name, []byte("{}")); err != nil {
+			t.Fatal(err)
+		}
 	}
 	report := plugin.TextPut{
-		Path: "talk.mp3", Key: "k", Kind: "transcript", File: "k.jsonl", InputHash: domain.HashContent(files["talk.mp3"]),
+		Path: "talk.mp3", Key: "k", Kind: "transcript", InputHash: domain.HashContent(files["talk.mp3"]),
+		Segments: []domain.TextSegment{{Text: "Hello.\n"}},
 	}
 	if _, err := versions.PutVersion(t.Context(), domain.Vault(current), transcription, report); err != nil {
 		t.Fatal(err)
 	}
-	data := textversion.NewPluginData(versions.Versions, textfake.PluginFolders{Files: folders})
+	data := textversion.NewPluginData(versions.Versions, stores.Folders)
 	return NewPluginFolders(data, current), versions
 }
 

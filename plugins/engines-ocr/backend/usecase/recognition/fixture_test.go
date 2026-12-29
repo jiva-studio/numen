@@ -33,7 +33,6 @@ var errBoom = errors.New("boom")
 
 func getBookRecordName() string { return progress.GetRecordName(book) }
 
-// getTextLines returns the segments as JSON, one a line.
 func getTextLines(t *testing.T, segments []domain.TextSegment) string {
 	t.Helper()
 	var lines strings.Builder

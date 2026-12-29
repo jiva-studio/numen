@@ -32,14 +32,14 @@ func newMemoryTexts() *memoryTexts {
 }
 
 func (m *memoryTexts) PutVersion(_ context.Context, v domain.Vault, pluginID string, params plugin.TextPut) (domain.TextVersion, error) {
-	if params.Key == "" || params.Kind == "" || params.File == "" {
+	if params.Key == "" || params.Kind == "" || params.InputHash == "" {
 		return domain.TextVersion{}, text.ErrInvalidVersion
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	version := domain.TextVersion{
 		Path: params.Path, PluginID: pluginID, Key: params.Key, Source: params.Source, Kind: params.Kind,
-		InputHash: params.InputHash, File: params.File,
+		InputHash: params.InputHash, IsPartial: params.IsPartial,
 	}
 	m.versions[v.ID] = append(m.versions[v.ID], version)
 	return version, nil
@@ -89,7 +89,7 @@ func TestHostEndpointSavesListsAndReadsVersions(t *testing.T) {
 	client := newTextClient(t, fakeCallers, "token-a")
 
 	put, err := client.PutTextVersion(ctx, connect.NewRequest(&v1.PutTextVersionRequest{
-		Path: "a.pdf", Key: "k", Kind: "recognition", InputHash: "f", File: "k.jsonl",
+		Path: "a.pdf", Key: "k", Kind: "recognition", InputHash: "f", Segments: []*v1.TextSegment{{Text: "A scanned page."}},
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -150,7 +150,7 @@ func TestHostText_ErrorWithoutVaultOrPermission(t *testing.T) {
 	}
 	fakeCallers.texts = newMemoryTexts()
 	_, err = newTextClient(t, fakeCallers, "token-b").PutTextVersion(t.Context(), connect.NewRequest(&v1.PutTextVersionRequest{
-		Path: "a.pdf", Key: "k", Kind: "article", File: "k.jsonl",
+		Path: "a.pdf", Key: "k", Kind: "article",
 	}))
 	if code := readCode(t, err); code != connect.CodePermissionDenied {
 		t.Fatalf("a plugin without the permission got %v", code)
@@ -185,7 +185,7 @@ func TestTextCallsUseVaultFromHeader(t *testing.T) {
 	fakeCallers.texts = texts
 	client := newTextClient(t, fakeCallers, "token-a")
 
-	putRequest := connect.NewRequest(&v1.PutTextVersionRequest{Path: "a.pdf", Key: "k", Kind: "recognition", InputHash: "f", File: "k.jsonl"})
+	putRequest := connect.NewRequest(&v1.PutTextVersionRequest{Path: "a.pdf", Key: "k", Kind: "recognition", InputHash: "f"})
 	putRequest.Header().Set("Numen-Vault", "v2")
 	if _, err := client.PutTextVersion(ctx, putRequest); err != nil {
 		t.Fatal(err)

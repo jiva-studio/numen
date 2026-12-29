@@ -32,7 +32,7 @@ interface TextSourceProperty {
 // TextVersion is the host's record of one text of a file. `sourceVersionId` is empty for a version
 // made from the file itself or from a note property. `sourceProperty` is set for a version made from
 // a property of the note, and the version is live while the note holds the key as that string.
-// `file` is the version's file in the folder of the plugin that made it.
+// `isPartial` is true while the plugin is still making the text.
 export interface TextVersion {
   readonly id: TextVersionId
   readonly path: string
@@ -41,7 +41,7 @@ export interface TextVersion {
   readonly sourceVersionId: TextVersionId
   readonly sourceProperty?: TextSourceProperty
   readonly kind: TextKind
-  readonly file: string
+  readonly isPartial: boolean
   readonly createTime: Date
 }
 
@@ -60,8 +60,8 @@ export type TextErrorCode = 'notFound' | 'invalid' | 'permissionDenied'
 export interface VaultTexts {
   // The live version of a file and its segments, and null where none is live.
   readLiveText(path: string): Promise<LiveText | null>
-  // Records a user edit as a new version derived from `sourceVersionId`, in the
-  // folder of the plugin whose view is being edited. The new version becomes the live one.
+  // Records a user edit as a new version derived from `sourceVersionId`, made by the
+  // plugin whose view is being edited. The new version becomes the live one.
   createEdit(
     path: string,
     sourceVersionId: TextVersionId,

@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/filechange"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textstore"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -148,29 +149,17 @@ func TestAScanKeepsTheTextVersionsOfALinkNoteMovedWhileTheAppWasOff(t *testing.T
 	})
 	db := openIndex(t)
 	runScan(t, scanner(vaultreader.Readers{}, db), v)
-	transcript := domain.TextVersion{
-		Path: "Links/Talk.md", PluginID: "md.example.importer", Key: "transcript", Kind: "transcript", File: "transcript.jsonl",
-		InputHash: "input", TextHash: "text", CreateTime: time.Date(2026, 4, 2, 10, 0, 0, 0, time.UTC),
-	}
-	if err := db.Vaults().TextVersions().SaveVersion(t.Context(), v.ID, transcript); err != nil {
-		t.Fatal(err)
-	}
+	texts := textstore.NewStores(db.DB, v)
+	url := domain.TextSourceProperty{Key: "url", Value: "https://example.org/talks/entropy"}
+	transcript := texts.PutPropertyText(t, "Links/Talk.md", url, "md.example.importer", "transcript", "Heat flows downhill.")
 
 	moveFile(t, v, "Links/Talk.md", "Archive/Talk.md")
 	runScan(t, scanner(vaultreader.Readers{}, db), v)
 
-	moved, err := db.Vaults().TextVersions().GetVersions(t.Context(), v.ID, "Archive/Talk.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(moved) != 1 || moved[0].GetID() != transcript.GetID() {
+	if moved := texts.ListRecords(t, "Archive/Talk.md"); len(moved) != 1 || moved[0].Version.GetID() != transcript.GetID() {
 		t.Errorf("the moved note has the text versions %+v, want its transcript", moved)
 	}
-	left, err := db.Vaults().TextVersions().GetVersions(t.Context(), v.ID, "Links/Talk.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(left) != 0 {
+	if left := texts.ListRecords(t, "Links/Talk.md"); len(left) != 0 {
 		t.Errorf("the old path keeps the text versions %+v", left)
 	}
 }

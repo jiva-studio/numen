@@ -1,166 +1,247 @@
 package version_test
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/version"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/filechange"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-const vault domain.VaultID = "01VAULT0000000000000000000"
+const vaultID domain.VaultID = "01VAULT0000000000000000000"
 
-func openRepository(t *testing.T) *version.Repository {
+func openIndex(t *testing.T) *index.DB {
 	t.Helper()
-	db, err := index.Open(t.Context(), indexfile.GetPath(t), index.DisableSync())
-	if err != nil {
-		t.Fatal(err)
-	}
-	testsupport.CloseAfter(t, db)
-	return db.Vaults().TextVersions()
+	return indexfile.Open(t, domain.Vault{ID: vaultID})
 }
 
-func newVersion(path, pluginID, key string) domain.TextVersion {
-	return domain.TextVersion{
-		Path: path, PluginID: pluginID, Key: key, Kind: "transcript", File: key + ".jsonl",
-		InputHash: "s", TextHash: "h", CreateTime: time.Date(2026, 4, 2, 10, 0, 0, 123, time.UTC),
+func getTime() time.Time { return time.Date(2026, 4, 2, 10, 0, 0, 123, time.UTC) }
+
+// newRecord returns the record of a text of content that is the path itself.
+func newRecord(path, pluginID, key string) text.Record {
+	return text.Record{
+		Version: domain.TextVersion{
+			Path: path, PluginID: pluginID, Key: key, Kind: "transcript", File: pluginID + "-" + key + "-" + path,
+			InputHash: "hash of " + path, TextHash: "h", CreateTime: getTime(),
+		},
+		Root: text.Root{Size: int64(len(path)), Hash: "hash of " + path}, WriteTime: getTime().Add(time.Hour),
+		FileSize: 77, FileTime: getTime().Add(2 * time.Hour),
 	}
 }
 
-func save(t *testing.T, repo *version.Repository, versions ...domain.TextVersion) {
+func newPropertyRecord(path, value string) text.Record {
+	property := domain.TextSourceProperty{Key: "url", Value: value}
+	record := newRecord(path, "p.link", value)
+	record.Version.InputHash, record.Version.SourceProperty, record.Root = "", property, text.Root{Property: property}
+	return record
+}
+
+func save(t *testing.T, db *index.DB, records ...text.Record) {
 	t.Helper()
-	for _, v := range versions {
-		if err := repo.SaveVersion(t.Context(), vault, v); err != nil {
+	for _, one := range records {
+		if err := db.Vaults().TextVersions().SaveVersion(t.Context(), vaultID, one); err != nil {
 			t.Fatal(err)
 		}
 	}
 }
 
-func getIDs(t *testing.T, repo *version.Repository, path string) []domain.TextVersionID {
+func listPaths(t *testing.T, db *index.DB, under string) []string {
 	t.Helper()
-	versions, err := repo.GetVersions(t.Context(), vault, path)
+	found, err := db.Vaults().TextVersions().ListVersionsUnder(t.Context(), vaultID, under)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var ids []domain.TextVersionID
-	for _, v := range versions {
-		ids = append(ids, v.GetID())
+	var paths []string
+	for _, one := range found {
+		paths = append(paths, one.Version.Path)
 	}
-	return ids
+	return paths
 }
 
-func TestSaveVersionKeepsTheOrderAndReplacesInPlace(t *testing.T) {
-	repo := openRepository(t)
-	first, second := newVersion("a.mp3", "p.one", "k"), newVersion("a.mp3", "p.two", "k")
-	first.SourceProperty, first.InputHash = domain.TextSourceProperty{Key: "url", Value: "https://example.com/talk"}, ""
-	second.Source = first.GetID()
-	save(t, repo, first, second)
+func requirePaths(t *testing.T, db *index.DB, under string, want ...string) {
+	t.Helper()
+	if got := listPaths(t, db, under); !slices.Equal(got, want) {
+		t.Errorf("under %q there are the versions of %v, want %v", under, got, want)
+	}
+}
 
-	first.TextHash, first.File = "h2", "k2.jsonl"
-	save(t, repo, first)
-	got, err := repo.GetVersions(t.Context(), vault, "a.mp3")
-	if err != nil {
+func saveFile(t *testing.T, db *index.DB, path, hash string, size int64) {
+	t.Helper()
+	source := domain.Source{FileStat: domain.FileStat{Path: path, Kind: domain.KindFile, Size: size, ModTime: getTime()}, ContentHash: hash}
+	if err := db.Chunks().Sources().SaveSource(t.Context(), vaultID, source); err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got[0] != first || got[1] != second {
-		t.Fatalf("got %+v, want the replaced first version still first", got)
+}
+
+func TestSaveVersionReplacesTheRecordOfItsFileInPlace(t *testing.T) {
+	t.Parallel()
+	db := openIndex(t)
+	first, second := newRecord("a.mp3", "p.one", "k"), newPropertyRecord("a.mp3", "https://example.com/talk")
+	save(t, db, first, second)
+
+	first.Version.TextHash, first.Version.IsPartial = "h2", true
+	save(t, db, first)
+
+	got, err := db.Vaults().TextVersions().ListVersionsUnder(t.Context(), vaultID, "a.mp3")
+	if err != nil || !reflect.DeepEqual(got, []text.Record{first, second}) {
+		t.Errorf("got %+v (%v), want %+v", got, err, []text.Record{first, second})
 	}
+}
+
+func TestSaveVersionWithoutAPathLeavesTheVersionWhereItIs(t *testing.T) {
+	t.Parallel()
+	db := openIndex(t)
+	record := newRecord("a.mp3", "p.one", "k")
+	save(t, db, record)
+
+	record.Version.Path = ""
+	save(t, db, record)
+
+	requirePaths(t, db, "", "a.mp3")
+}
+
+func TestListVersionsUnderAFolderListsAFileAndAFolderAndNothingBesides(t *testing.T) {
+	t.Parallel()
+	db := openIndex(t)
+	save(t, db,
+		newRecord(".trash/talks/a.mp3", "p.one", "k"), newRecord(".trash/b.pdf", "p.one", "k"),
+		newRecord(".trash-old/c.mp3", "p.one", "k"), newRecord("", "p.one", "k"),
+	)
+
+	requirePaths(t, db, ".trash", ".trash/talks/a.mp3", ".trash/b.pdf")
+	requirePaths(t, db, "", ".trash/talks/a.mp3", ".trash/b.pdf", ".trash-old/c.mp3", "")
 }
 
 func TestMoveVersionsFollowsAFileAndAFolder(t *testing.T) {
-	repo := openRepository(t)
-	save(t, repo,
-		newVersion("talks/a.mp3", "p.one", "k"),
-		newVersion("talks/old/b.mp3", "p.one", "k"),
-		newVersion("talks-old/c.mp3", "p.one", "k"),
-		newVersion("archive/a.mp3", "p.one", "stale"),
-	)
+	t.Parallel()
+	db := openIndex(t)
+	save(t, db, newRecord("talks/a.mp3", "p.one", "k"), newRecord("talks/old/b.mp3", "p.one", "k"), newRecord("talks-old/c.mp3", "p.one", "k"))
+	repo := db.Vaults().TextVersions()
 
-	if err := repo.MoveVersions(t.Context(), vault, "talks/a.mp3", "archive/a.mp3"); err != nil {
+	if err := repo.MoveVersions(t.Context(), vaultID, "talks/a.mp3", "archive/a.mp3"); err != nil {
 		t.Fatal(err)
 	}
-	if got := getIDs(t, repo, "archive/a.mp3"); !slices.Equal(got, []domain.TextVersionID{"p.one/k"}) {
-		t.Fatalf("the moved file has %v, want its own version alone", got)
-	}
-	if err := repo.MoveVersions(t.Context(), vault, "talks", "lectures"); err != nil {
+	if err := repo.MoveVersions(t.Context(), vaultID, "talks", "lectures"); err != nil {
 		t.Fatal(err)
 	}
-	if got := getIDs(t, repo, "lectures/old/b.mp3"); len(got) != 1 {
-		t.Fatalf("a file under the moved folder has %v", got)
+
+	requirePaths(t, db, "", "archive/a.mp3", "lectures/old/b.mp3", "talks-old/c.mp3")
+}
+
+func TestReleaseVersionsLeavesTheVersionsOfAFolderWaiting(t *testing.T) {
+	t.Parallel()
+	db := openIndex(t)
+	save(t, db, newRecord("talks/a.mp3", "p.one", "k"), newRecord("talks/old/b.mp3", "p.one", "k"), newRecord("talks-old/c.mp3", "p.one", "k"))
+
+	if err := db.Vaults().TextVersions().ReleaseVersions(t.Context(), vaultID, "talks"); err != nil {
+		t.Fatal(err)
 	}
-	if got := getIDs(t, repo, "talks-old/c.mp3"); len(got) != 1 {
-		t.Fatalf("a folder beside the moved one lost its versions: %v", got)
+
+	requirePaths(t, db, "", "", "", "talks-old/c.mp3")
+}
+
+func TestRemoveVersionRemovesTheRecordOfOneFile(t *testing.T) {
+	t.Parallel()
+	db := openIndex(t)
+	first := newRecord("a.mp3", "p.one", "k")
+	save(t, db, first, newRecord("b.mp3", "p.one", "k"))
+
+	for range 2 {
+		if err := db.Vaults().TextVersions().RemoveVersion(t.Context(), vaultID, first.Version.File); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	requirePaths(t, db, "", "b.mp3")
+}
+
+func TestTheVersionsOfContentAreFoundByItsHashAndSize(t *testing.T) {
+	t.Parallel()
+	db := openIndex(t)
+	record := newRecord("a.mp3", "p.one", "k")
+	save(t, db, record, newRecord("other.mp3", "p.one", "k"), newPropertyRecord("Talk.md", "https://example.com/talk"))
+	repo := db.Vaults().TextVersions()
+
+	got, err := repo.ListContentVersions(t.Context(), vaultID, record.Root.Hash)
+	if err != nil || !reflect.DeepEqual(got, []text.Record{record}) {
+		t.Errorf("got %+v (%v), want %+v", got, err, record)
+	}
+	for size, want := range map[int64]bool{record.Root.Size: true, 0: false, 1000: false} {
+		if has, err := repo.HasContentSize(t.Context(), vaultID, size); err != nil || has != want {
+			t.Errorf("a version of the size %d: %v (%v), want %v", size, has, err, want)
+		}
 	}
 }
 
-func TestRemovePluginVersionsReturnsWhatItRemoved(t *testing.T) {
-	repo := openRepository(t)
-	save(t, repo, newVersion("a.mp3", "p.one", "k"), newVersion("b.pdf", "p.one", "k"), newVersion("a.mp3", "p.two", "k"))
+func TestTheRootPathsOfContentAreTheFilesHeldAndListedThatCanHaveIt(t *testing.T) {
+	t.Parallel()
+	db := openIndex(t)
+	saveFile(t, db, "held.pdf", "aa", 10)
+	saveFile(t, db, "hash not known.pdf", "", 10)
+	saveFile(t, db, "other content.pdf", "bb", 10)
+	saveFile(t, db, "other size.pdf", "", 11)
+	listed := []vault.AbsentFile{
+		{Path: "listed.pdf", Size: 10, Hash: "AA", Mtime: getTime(), Provider: "org.example.sync"},
+		{Path: "listed, other content.pdf", Size: 10, Hash: "bb", Mtime: getTime(), Provider: "org.example.sync"},
+	}
+	if err := db.Vaults().AbsentFiles().PutAbsentFiles(t.Context(), domain.Vault{ID: vaultID}, listed); err != nil {
+		t.Fatal(err)
+	}
 
-	removed, err := repo.RemovePluginVersions(t.Context(), vault, "p.one")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(removed) != 2 || removed[0].Path != "a.mp3" || removed[1].Path != "b.pdf" {
-		t.Fatalf("removed %+v", removed)
-	}
-	all, err := repo.ListVersions(t.Context(), vault)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(all) != 1 || all[0].PluginID != "p.two" {
-		t.Fatalf("left %+v, want the other plugin's version", all)
-	}
-	if err := repo.RemoveVersion(t.Context(), vault, "a.mp3", "p.two", "k"); err != nil {
-		t.Fatal(err)
-	}
-	if got := getIDs(t, repo, "a.mp3"); len(got) != 0 {
-		t.Fatalf("left %v", got)
+	got, err := db.Vaults().TextVersions().ListRootPaths(t.Context(), vaultID, text.Root{Size: 10, Hash: "aa"})
+
+	if want := []string{"hash not known.pdf", "held.pdf", "listed.pdf"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("got %v (%v), want %v", got, err, want)
 	}
 }
 
-func TestGetVersionsByPrefixReturnsAFileAndAFolder(t *testing.T) {
-	repo := openRepository(t)
-	save(t, repo,
-		newVersion(".trash/talks/a.mp3", "p.one", "k"),
-		newVersion(".trash/b.pdf", "p.one", "k"),
-		newVersion(".trash-old/c.mp3", "p.one", "k"),
-		newVersion("talks/a.mp3", "p.one", "k"),
-	)
-
-	found, err := repo.GetVersionsUnder(t.Context(), vault, ".trash")
-	if err != nil {
+func TestTheVersionsOfANoteAreThoseOfItsPropertyAndThoseMadeForIt(t *testing.T) {
+	t.Parallel()
+	db := openIndex(t)
+	const talk = "https://example.com/talk"
+	note := domain.Note{FileStat: domain.FileStat{Path: "Talk.md", Kind: domain.KindNote, Size: 20, ModTime: getTime()}, Frontmatter: map[string]any{"url": talk}}
+	if err := db.Notes().Repository().Save(t.Context(), vaultID, []domain.NoteChunks{{Note: note}}); err != nil {
 		t.Fatal(err)
 	}
-	var paths []string
-	for _, v := range found {
-		paths = append(paths, v.Path)
+	received, made := newPropertyRecord("", talk), newPropertyRecord("Talk.md", "https://example.com/old")
+	save(t, db, received, made, newPropertyRecord("Other.md", "https://example.com/other"))
+	repo := db.Vaults().TextVersions()
+
+	got, err := repo.ListNoteVersions(t.Context(), vaultID, "Talk.md")
+	if err != nil || !reflect.DeepEqual(got, []text.Record{received, made}) {
+		t.Errorf("got %+v (%v), want %+v", got, err, []text.Record{received, made})
 	}
-	if !slices.Equal(paths, []string{".trash/talks/a.mp3", ".trash/b.pdf"}) {
-		t.Errorf("the trash holds the versions of %v", paths)
+	paths, err := repo.ListRootPaths(t.Context(), vaultID, received.Root)
+	if err != nil || !slices.Equal(paths, []string{"Talk.md"}) {
+		t.Errorf("the notes with the property are %v (%v), want Talk.md", paths, err)
 	}
 }
 
-func TestGetVersionsAtTheRootReturnsEveryVersionOfTheVault(t *testing.T) {
-	repo := openRepository(t)
-	save(t, repo,
-		newVersion("talks/a.mp3", "p.one", "k"),
-		newVersion("b.pdf", "p.one", "k"),
-	)
-
-	found, err := repo.GetVersionsUnder(t.Context(), vault, "")
+func TestRecordFilesChangedStoresAnEventOfEachFileOfTheIndex(t *testing.T) {
+	t.Parallel()
+	db := openIndex(t)
+	saveFile(t, db, "a.pdf", "aa", 10)
+	saveFile(t, db, "b.pdf", "bb", 10)
+	head, err := db.Feed().Files().GetHead(t.Context(), vaultID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var paths []string
-	for _, v := range found {
-		paths = append(paths, v.Path)
+
+	if err := db.Vaults().TextVersions().RecordFilesChanged(t.Context(), vaultID, []string{"a.pdf", "not indexed.pdf"}); err != nil {
+		t.Fatal(err)
 	}
-	if !slices.Equal(paths, []string{"talks/a.mp3", "b.pdf"}) {
-		t.Errorf("the vault holds the versions of %v", paths)
+
+	changes, err := db.Feed().Files().ListFileChanges(t.Context(), vaultID, filechange.GetEvents(), head.Cursor.Seq, head.Cursor.Seq+10, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(changes) != 1 || changes[0].Path != "a.pdf" || changes[0].Event != "file.changed" {
+		t.Errorf("the feed has %+v, want one change of a.pdf", changes)
 	}
 }

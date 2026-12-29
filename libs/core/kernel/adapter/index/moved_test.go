@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 )
 
 func chunksOf(t *testing.T, db *DB, vault domain.Vault, path string) []int64 {
@@ -37,15 +39,12 @@ func TestMoveSourcesRollsBackWhenVersionMoveFails(t *testing.T) {
 	db := openDB(t)
 	v := getFirstVault()
 	saveNamedNote(t, db, v, "physics/Entropy.md", "Entropy")
-	err := db.Vaults().TextVersions().SaveVersion(t.Context(), v.ID, domain.TextVersion{
-		Path:       "physics/Entropy.md",
-		PluginID:   "p.one",
-		Key:        "k",
-		Kind:       "transcript",
-		File:       "k.jsonl",
-		InputHash:  "s",
-		TextHash:   "h",
-		CreateTime: time.Date(2026, 4, 2, 10, 0, 0, 0, time.UTC),
+	err := db.Vaults().TextVersions().SaveVersion(t.Context(), v.ID, text.Record{
+		Version: domain.TextVersion{
+			Path: "physics/Entropy.md", PluginID: "p.one", Key: "k", Kind: "transcript", File: "k.text.gz", InputHash: "s", TextHash: "h",
+			CreateTime: time.Date(2026, 4, 2, 10, 0, 0, 0, time.UTC),
+		},
+		Root: text.Root{Size: 3, Hash: "s"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -74,14 +73,14 @@ func TestMoveSourcesRollsBackWhenVersionMoveFails(t *testing.T) {
 	if got := getPathsUnder(t, db, v, "science/physics"); len(got) != 0 {
 		t.Errorf("new path holds %v, want empty", got)
 	}
-	oldVersions, err := db.Vaults().TextVersions().GetVersions(t.Context(), v.ID, "physics/Entropy.md")
+	oldVersions, err := db.Vaults().TextVersions().ListVersionsUnder(t.Context(), v.ID, "physics/Entropy.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(oldVersions) != 1 {
 		t.Errorf("old path has %d versions, want 1", len(oldVersions))
 	}
-	newVersions, err := db.Vaults().TextVersions().GetVersions(t.Context(), v.ID, "science/physics/Entropy.md")
+	newVersions, err := db.Vaults().TextVersions().ListVersionsUnder(t.Context(), v.ID, "science/physics/Entropy.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +100,7 @@ func TestMoveSourcesRollsBackWhenVersionMoveFails(t *testing.T) {
 	if got := getPathsUnder(t, db, v, "science/physics"); !slices.Equal(got, []string{"science/physics/Entropy.md"}) {
 		t.Errorf("new path holds %v, want [science/physics/Entropy.md]", got)
 	}
-	movedVersions, err := db.Vaults().TextVersions().GetVersions(t.Context(), v.ID, "science/physics/Entropy.md")
+	movedVersions, err := db.Vaults().TextVersions().ListVersionsUnder(t.Context(), v.ID, "science/physics/Entropy.md")
 	if err != nil {
 		t.Fatal(err)
 	}

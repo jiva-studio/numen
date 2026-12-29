@@ -2,6 +2,8 @@ package textversion_test
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,7 +13,9 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textstore"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/textfile"
 )
 
 const (
@@ -38,19 +42,18 @@ type scene struct {
 	fixer    *fakeProvider
 	files    map[string][]byte
 	reads    int
-	folders  *memoryFiles
-	repo     *memoryVersions
+	stores   *textstore.Stores
 	byID     map[string]*fakeProvider
 }
 
 func newScene(t *testing.T) *scene {
 	t.Helper()
+	stores := textstore.Open(t, "v1")
 	s := &scene{
-		vault:    domain.Vault{ID: "v1", Name: "v1"},
+		vault:    stores.Vault,
+		stores:   stores,
 		listener: &listener{},
 		files:    map[string][]byte{scanPath: []byte("%PDF scan, first printing")},
-		folders:  &memoryFiles{},
-		repo:     &memoryVersions{},
 		plugins:  &plugins{all: []string{ocr, pdfReader, proofreader}},
 	}
 	page := func(word string, n int) domain.TextSegment {
@@ -70,13 +73,29 @@ func newScene(t *testing.T) *scene {
 		}}
 	s.byID = map[string]*fakeProvider{pdfReader: s.reader, ocr: s.ocr, proofreader: s.fixer}
 	readers := readCounter{fileReaders: s.files, reads: &s.reads}
-	versions := textversiontest.NewTextVersions(s.repo, s.folders, s.plugins, readers, steppingClock())
+	versions := textversiontest.NewTextVersions(stores.Versions, stores.Files, s.plugins, readers, steppingClock())
 	s.versions = versions
 	versions.Changes.SetListener(s.listener)
 	for _, p := range []*fakeProvider{s.reader, s.ocr, s.fixer} {
-		p.versions, p.vault, p.folders = versions, s.vault, s.folders
+		p.versions, p.vault = versions, s.vault
 	}
 	return s
+}
+
+func (s *scene) recordScan(t *testing.T) {
+	t.Helper()
+	s.stores.SaveSource(t, domain.Source{FileStat: domain.FileStat{
+		Path: scanPath, Size: int64(len(s.files[scanPath])), ModTime: getFilesTime(),
+	}})
+}
+
+func (s *scene) getTextPath(name string) string {
+	return filepath.Join(s.vault.Path, ".numen", textdomain.FilesFolder, name)
+}
+
+func (s *scene) hasFile(t *testing.T, name string) bool {
+	t.Helper()
+	return slices.Contains(s.stores.ListFiles(t), name)
 }
 
 func (s *scene) getContentHash() string { return domain.HashContent(s.files[scanPath]) }
@@ -174,7 +193,10 @@ func TestAVersionWhoseFileChangedIsNotLive(t *testing.T) {
 	s.requestText(t)
 	s.runEntry(t, proofreader)
 	b := getProofreadingOf(s.getReaderVersion())
-	s.folders.write(proofreader+"/"+strings.TrimPrefix(string(b), proofreader+"/")+".jsonl", []byte(`{"text":"tampered"}`+"\n"))
+	proofread, _ := s.findVersion(t, b)
+	if err := os.WriteFile(s.getTextPath(proofread.File), []byte("tampered"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	s.requireLive(t, "after B's file changed", s.getReaderVersion(), "layer thw ")
 	if _, err := s.versions.Texts.GetVersionText(t.Context(), s.vault, scanPath, b); !errors.Is(err, textdomain.ErrNoText) {
@@ -182,7 +204,7 @@ func TestAVersionWhoseFileChangedIsNotLive(t *testing.T) {
 	}
 }
 
-func TestCreateEditMakesANewLiveVersionInTheEditingPluginsFolder(t *testing.T) {
+func TestCreateEditMakesANewLiveVersionOfTheEditingPlugin(t *testing.T) {
 	s := newScene(t)
 	s.requestText(t)
 	a := s.getReaderVersion()
@@ -195,8 +217,8 @@ func TestCreateEditMakesANewLiveVersionInTheEditingPluginsFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if edit.PluginID != player || edit.Source != a || edit.Kind != kindPage || !s.folders.has(player+"/"+edit.File) {
-		t.Fatalf("the edit is %+v, want a %s version of %s in the player's folder", edit, kindPage, a)
+	if edit.PluginID != player || edit.Source != a || edit.Kind != kindPage || !s.hasFile(t, edit.File) {
+		t.Fatalf("the edit is %+v, want a %s version of %s made by the player", edit, kindPage, a)
 	}
 	s.requireLive(t, "after the edit", edit.GetID(), "layer the ")
 	if got := s.listener.take(); !slices.Equal(got, []string{scanPath}) {
@@ -254,6 +276,7 @@ func TestReplacingTheFileMakesItsVersionsStale(t *testing.T) {
 
 func TestDeletePluginVersionsRemovesTheRecordsAndReportsTheFiles(t *testing.T) {
 	s := newScene(t)
+	s.recordScan(t)
 	s.runEntry(t, ocr)
 	s.listener.take()
 
@@ -275,11 +298,9 @@ func TestDeletePluginVersionsRemovesTheRecordsAndReportsTheFiles(t *testing.T) {
 func TestRecordVersionRejectsInvalidVersions(t *testing.T) {
 	s := newScene(t)
 	ctx := t.Context()
-	if _, err := s.folders.WriteTextFile(ctx, ocr, "k.jsonl", []domain.TextSegment{{Text: "x"}}); err != nil {
-		t.Fatal(err)
+	valid := plugin.TextPut{
+		Path: scanPath, Key: "k", Kind: kindRecognition, InputHash: s.getContentHash(), Segments: []domain.TextSegment{{Text: "x"}},
 	}
-	s.folders.write(ocr+"/vtt.jsonl", []byte("WEBVTT\n"))
-	valid := plugin.TextPut{Path: scanPath, Key: "k", Kind: kindRecognition, File: "k.jsonl"}
 	with := func(change func(*plugin.TextPut)) plugin.TextPut {
 		params := valid
 		change(&params)
@@ -293,9 +314,10 @@ func TestRecordVersionRejectsInvalidVersions(t *testing.T) {
 		"a plugin that makes no text": {"org.numen.other", valid, textdomain.ErrNotTextPlugin},
 		"no key":                      {ocr, with(func(p *plugin.TextPut) { p.Key = "" }), textdomain.ErrInvalidVersion},
 		"no kind":                     {ocr, with(func(p *plugin.TextPut) { p.Kind = "" }), textdomain.ErrInvalidVersion},
-		"no file":                     {ocr, with(func(p *plugin.TextPut) { p.File = "" }), textdomain.ErrInvalidVersion},
-		"a file that is not there":    {ocr, with(func(p *plugin.TextPut) { p.File = "gone.jsonl" }), textdomain.ErrInvalidVersion},
-		"a file that is not segments": {ocr, with(func(p *plugin.TextPut) { p.File = "vtt.jsonl" }), textdomain.ErrInvalidVersion},
+		"no path":                     {ocr, with(func(p *plugin.TextPut) { p.Path = "" }), textdomain.ErrInvalidVersion},
+		"a file that is not there":    {ocr, with(func(p *plugin.TextPut) { p.Path = "books/gone.pdf" }), textdomain.ErrInvalidVersion},
+		"other content":               {ocr, with(func(p *plugin.TextPut) { p.InputHash = "ab12" }), textdomain.ErrInvalidVersion},
+		"segments of no version kept": {ocr, with(func(p *plugin.TextPut) { p.KeptSegmentCount = 1 }), textdomain.ErrInvalidVersion},
 		"a source that is not there":  {ocr, with(func(p *plugin.TextPut) { p.Source = "x/y" }), textdomain.ErrInvalidVersion},
 		"itself as its source":        {ocr, with(func(p *plugin.TextPut) { p.Source = domain.NewTextVersionID(ocr, "k") }), textdomain.ErrInvalidVersion},
 	}
@@ -313,18 +335,15 @@ func TestRecordVersionRejectsAPropertyWithAnotherRoot(t *testing.T) {
 	s := newScene(t)
 	ctx := t.Context()
 	s.files[talkPath] = []byte(talkNote)
-	if _, err := s.folders.WriteTextFile(ctx, ocr, "k.jsonl", []domain.TextSegment{{Text: "x"}}); err != nil {
-		t.Fatal(err)
-	}
 	other := s.putTalkVersion(t, "other", "")
 	property := domain.TextSourceProperty{Key: "url", Value: talkURL}
 	cases := map[string]plugin.TextPut{
 		"a property and a source": {
-			Path: talkPath, Key: "k", Kind: kindRecognition, File: "k.jsonl",
+			Path: talkPath, Key: "k", Kind: kindRecognition,
 			SourceProperty: property, Source: other.GetID(), InputHash: other.TextHash,
 		},
 		"a property and a source hash": {
-			Path: talkPath, Key: "k", Kind: kindRecognition, File: "k.jsonl",
+			Path: talkPath, Key: "k", Kind: kindRecognition,
 			SourceProperty: property, InputHash: domain.HashContent(s.files[talkPath]),
 		},
 	}
@@ -344,11 +363,8 @@ const (
 func (s *scene) putTalkVersion(t *testing.T, key, text string) domain.TextVersion {
 	t.Helper()
 	ctx := t.Context()
-	if _, err := s.folders.WriteTextFile(ctx, ocr, key+".jsonl", []domain.TextSegment{{Text: text}}); err != nil {
-		t.Fatal(err)
-	}
 	version, err := s.versions.PutVersion(ctx, s.vault, ocr, plugin.TextPut{
-		Path: talkPath, Key: key, Kind: kindRecognition, File: key + ".jsonl",
+		Path: talkPath, Key: key, Kind: kindRecognition, Segments: []domain.TextSegment{{Text: text}},
 		SourceProperty: domain.TextSourceProperty{Key: "url", Value: talkURL},
 	})
 	if err != nil {
@@ -401,29 +417,37 @@ func TestAPropertyVersionIsNotLiveOnceThePropertyChanges(t *testing.T) {
 	}
 }
 
-func TestRecordVersionStoresTheFileHashAndCreateTime(t *testing.T) {
+func TestRecordVersionStoresTheTextHashAndCreateTime(t *testing.T) {
 	s := newScene(t)
 	ctx := t.Context()
-	params := plugin.TextPut{Path: scanPath, Key: "k", Kind: kindRecognition, InputHash: s.getContentHash(), File: "k.jsonl"}
-	firstHash, err := s.folders.WriteTextFile(ctx, ocr, params.File, []domain.TextSegment{{Text: "one"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	params := plugin.TextPut{Path: scanPath, Key: "k", Kind: kindRecognition, InputHash: s.getContentHash()}
+	params.Segments = []domain.TextSegment{{Text: "one"}}
+	firstHash := getTextHash(t, params.Segments)
 	first, err := s.versions.PutVersion(ctx, s.vault, ocr, params)
 	if err != nil {
 		t.Fatal(err)
 	}
-	secondHash, err := s.folders.WriteTextFile(ctx, ocr, params.File, []domain.TextSegment{{Text: "one"}, {Text: "two"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	params.Segments = append(params.Segments, domain.TextSegment{Text: "two"})
+	secondHash := getTextHash(t, params.Segments)
 	second, err := s.versions.PutVersion(ctx, s.vault, ocr, params)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if first.TextHash != firstHash || second.TextHash != secondHash || !second.CreateTime.Equal(first.CreateTime) {
-		t.Fatalf("versions %+v then %+v, want the file's hash each time and the first time", first, second)
+		t.Fatalf("versions %+v then %+v, want the text's hash each time and the first time", first, second)
 	}
+	if got := s.stores.ListFiles(t); !slices.Equal(got, []string{second.File}) {
+		t.Fatalf("the files are %v, want that of the second text alone", got)
+	}
+}
+
+func getTextHash(t *testing.T, segments []domain.TextSegment) string {
+	t.Helper()
+	lines, err := textfile.Encode(segments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return domain.HashContent(lines)
 }
 
 func TestGetTextPageReadsTheVersionFileInPages(t *testing.T) {

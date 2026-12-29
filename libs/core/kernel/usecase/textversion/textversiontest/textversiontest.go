@@ -6,6 +6,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // TextVersions are the use cases over the text versions of vault files, built the way the container builds them:
@@ -24,6 +25,6 @@ func NewTextVersions(
 ) *TextVersions {
 	texts := textversion.NewTexts(stores, files, readers, clock)
 	changes := textversion.NewChanges(texts)
-	versions := textversion.NewVersions(stores, files, plugins, clock, changes)
+	versions := textversion.NewVersions(texts, plugins, clock, changes, func(domain.VaultID) {})
 	return &TextVersions{Versions: versions, Texts: texts, Changes: changes}
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 )
 
 // MoveExclusion keeps the deletion of text versions apart from the moves of the app, which file the versions
@@ -21,7 +22,7 @@ type MoveExclusion interface {
 // TrashVersions deletes the text versions of files that were deleted from the vault. It deletes them while no move of
 // the app is in progress, and keeps the versions of a path the vault holds something at by then: whoever
 // found the path gone may have looked before a move filed versions at it. A version is kept while a file of the vault
-// has its root, on this device or only listed, and so is one that is filed at no file.
+// has its root, on this device or only listed, and is filed at that file. So is one that is filed at no file.
 type TrashVersions struct {
 	texts  *Texts
 	moves  MoveExclusion
@@ -77,15 +78,27 @@ func (u TrashVersions) listGoneVersions(ctx context.Context, v domain.Vault, pat
 		if _, err := vault.StatFile(ctx, one.Version.Path); !errors.Is(err, edit.ErrNotExist) {
 			continue
 		}
-		paths, err := reader.ListRootPaths(ctx, one.Root)
+		isKept, err := u.setCopyPath(ctx, v, reader, one)
 		if err != nil {
 			return nil, err
 		}
-		if len(paths) == 0 {
+		if !isKept {
 			gone = append(gone, one)
 		}
 	}
 	return gone, nil
+}
+
+func (u TrashVersions) setCopyPath(ctx context.Context, v domain.Vault, reader textport.VersionReader, one text.Record) (bool, error) {
+	paths, err := reader.ListRootPaths(ctx, one.Root)
+	if err != nil || len(paths) == 0 {
+		return false, err
+	}
+	writer, err := u.texts.stores.OpenVersionWriter(v)
+	if err != nil {
+		return false, err
+	}
+	return true, writer.SetVersionPath(ctx, one.Version.File, paths[0])
 }
 
 func isRetained(path string, retained map[string]bool) bool {

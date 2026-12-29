@@ -2,6 +2,7 @@ package textversion
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -135,6 +136,9 @@ func (u *Texts) readText(ctx context.Context, v domain.Vault, version domain.Tex
 		return domain.VersionText{}, err
 	}
 	file, err := files.ReadTextFile(ctx, version.File)
+	if errors.Is(err, textdomain.ErrDamagedFile) || errors.Is(err, textdomain.ErrNewerFile) {
+		return domain.VersionText{}, fmt.Errorf("%w: %w", textdomain.ErrNoText, err)
+	}
 	if err != nil {
 		return domain.VersionText{}, fmt.Errorf("read text %s of %s: %w", version.GetID(), version.Path, err)
 	}

@@ -107,7 +107,7 @@ func (u *Versions) replaceVersion(
 		isWholeKept := record.Version.IsPartial && !one.Version.IsPartial
 		return one.Version.GetID() != id || one.Root != record.Root || one.Version.File == name || isWholeKept
 	})
-	outdated, err := u.listOutdated(ctx, v, record)
+	outdated, err := u.listOldVersions(ctx, v, record)
 	if err != nil {
 		return domain.TextVersion{}, err
 	}
@@ -121,8 +121,7 @@ func (u *Versions) replaceVersion(
 	return saved.Version, nil
 }
 
-// listOutdated lists the versions the plugin made under the key from content the file had before, and no file has now.
-func (u *Versions) listOutdated(ctx context.Context, v domain.Vault, record text.Record) ([]text.Record, error) {
+func (u *Versions) listOldVersions(ctx context.Context, v domain.Vault, record text.Record) ([]text.Record, error) {
 	reader, err := u.texts.stores.OpenVersionReader(v)
 	if err != nil {
 		return nil, err
@@ -147,8 +146,6 @@ func (u *Versions) listOutdated(ctx context.Context, v domain.Vault, record text
 	return outdated, nil
 }
 
-// readKeptSegments reads the segments a version keeps of the text it replaces: the partial text of this device, and
-// where there is none the chosen one.
 func (u *Versions) readKeptSegments(
 	ctx context.Context, v domain.Vault, records, chosen []text.Record, record text.Record, count int,
 ) ([]domain.TextSegment, error) {

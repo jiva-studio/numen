@@ -187,7 +187,6 @@ func (s *scene) connect(t *testing.T, h Host) {
 	s.requests = NewRequests(s.transcriber, func(id domain.VaultID) Vault { return s.spaces.Get(id).Vault }, h.GetTexts)
 }
 
-// heardBefore is the text an interrupted run kept of the first second of a recording.
 func heardBefore() domain.TextSegment {
 	return domain.TextSegment{Text: "heard before\n", Selector: `{"t":[0,1]}`}
 }

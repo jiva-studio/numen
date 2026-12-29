@@ -63,8 +63,8 @@ func (r vaultVersions) RemoveVersion(ctx context.Context, file string) error {
 	return r.repo.RemoveVersion(ctx, r.vault, file)
 }
 
-func (r vaultVersions) FileVersion(ctx context.Context, file, path string) error {
-	return r.repo.FileVersion(ctx, r.vault, file, path)
+func (r vaultVersions) SetVersionPath(ctx context.Context, file, path string) error {
+	return r.repo.SetVersionPath(ctx, r.vault, file, path)
 }
 
 func (r vaultVersions) ClearReading(ctx context.Context, paths []string) error {

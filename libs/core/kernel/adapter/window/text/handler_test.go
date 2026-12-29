@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textfake"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textstore"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion/textversiontest"
 )
@@ -24,16 +25,16 @@ func (s shownVault) GetCurrentVault() domain.Vault { return s.v }
 type scene struct {
 	vault    domain.Vault
 	files    textfake.Readers
-	folders  *textfake.Folders
 	versions *textversiontest.TextVersions
 	handler  *Handler
 }
 
 func newScene(t *testing.T, files textfake.Readers) *scene {
 	t.Helper()
-	s := &scene{vault: domain.Vault{ID: "v1", Name: "v1"}, files: files, folders: &textfake.Folders{}}
+	stores := textstore.Open(t, "v1")
+	s := &scene{vault: stores.Vault, files: files}
 	versions := textversiontest.NewTextVersions(
-		&textfake.Versions{}, s.folders, textfake.Plugins{"p.t", "p.link"}, files, textfake.NewSteppingClock(),
+		stores.Versions, stores.Files, textfake.Plugins{"p.t", "p.link"}, files, textfake.NewSteppingClock(),
 	)
 	fileText := textversion.NewFileText(versions.Texts, versions.Versions)
 	s.versions = versions
@@ -44,10 +45,7 @@ func newScene(t *testing.T, files textfake.Readers) *scene {
 func (s *scene) record(t *testing.T, pluginID, path string, report plugin.TextPut, segments []domain.TextSegment) {
 	t.Helper()
 	report.Path = path
-	report.File = report.Key + ".jsonl"
-	if _, err := s.folders.WriteTextFile(t.Context(), pluginID, report.File, segments); err != nil {
-		t.Fatal(err)
-	}
+	report.Segments = segments
 	if _, err := s.versions.PutVersion(t.Context(), s.vault, pluginID, report); err != nil {
 		t.Fatal(err)
 	}

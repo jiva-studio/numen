@@ -26,7 +26,6 @@ type TextStores struct {
 	Decoded *DecodedTexts
 }
 
-// Open is the files of the texts of one vault.
 func (s TextStores) Open(v domain.Vault) (textport.TextFiles, error) {
 	return textFiles{vault: v, files: DataFiles{Options: s.Options}, decoded: s.Decoded}, nil
 }

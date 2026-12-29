@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion/textversiontest"
 	"io"
 	"io/fs"
 	"os"
@@ -20,14 +19,17 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textfake"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textstore"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion/textversiontest"
 )
 
 const (
-	mapsPath   = "library/maps.pdf"
-	pdfReader  = "org.numen.readers-pdf"
-	textOfMaps = "text-of-maps"
+	mapsPath  = "library/maps.pdf"
+	pdfReader = "org.numen.readers-pdf"
 )
 
 func getMapsContent() []byte { return []byte("%PDF maps of the coast") }
@@ -85,102 +87,74 @@ type memoryFile struct{ *bytes.Reader }
 
 func (memoryFile) Close() error { return nil }
 
-// mapsVersions is the one version of the maps and the row a scan wrote for them.
-type mapsVersions struct {
-	source      text.ContentHash
-	hasRow      bool
+// failingHashes is stores whose content hashes fail to be found or saved.
+type failingHashes struct {
+	textversion.VersionStores
 	findFailure error
 	saveFailure error
 }
 
-func (m *mapsVersions) OpenVersionReader(domain.Vault) (textport.VersionReader, error) { return m, nil }
-
-func (m *mapsVersions) OpenVersionWriter(domain.Vault) (textport.VersionWriter, error) { return m, nil }
-
-func (m *mapsVersions) OpenContentHashes(domain.Vault) (textport.ContentHashes, error) { return m, nil }
-
-func (m *mapsVersions) GetVersions(_ context.Context, path string) ([]domain.TextVersion, error) {
-	if path != mapsPath {
-		return nil, nil
-	}
-	return []domain.TextVersion{{
-		Path: mapsPath, PluginID: pdfReader, Key: "pages", Kind: "page-text", File: "pages.jsonl",
-		InputHash: domain.HashContent(getMapsContent()), TextHash: textOfMaps, CreateTime: getMapsTime(),
-	}}, nil
+func (s failingHashes) OpenContentHashes(v domain.Vault) (textport.ContentHashes, error) {
+	inner, err := s.VersionStores.OpenContentHashes(v)
+	return hashes{ContentHashes: inner, failing: s}, err
 }
 
-func (m *mapsVersions) SaveVersion(context.Context, domain.TextVersion) error { return nil }
-
-func (m *mapsVersions) RemoveVersion(context.Context, string, domain.TextVersionID) error { return nil }
-
-func (m *mapsVersions) RemovePluginVersions(context.Context, string) ([]domain.TextVersion, error) {
-	return nil, nil
+type hashes struct {
+	textport.ContentHashes
+	failing failingHashes
 }
 
-func (m *mapsVersions) FindContentHash(_ context.Context, path string) (text.ContentHash, bool, error) {
-	if m.findFailure != nil {
-		return text.ContentHash{}, false, m.findFailure
+func (h hashes) FindContentHash(ctx context.Context, path string) (text.ContentHash, bool, error) {
+	if h.failing.findFailure != nil {
+		return text.ContentHash{}, false, h.failing.findFailure
 	}
-	if path != mapsPath || !m.hasRow {
-		return text.ContentHash{}, false, nil
-	}
-	return m.source, true, nil
+	return h.ContentHashes.FindContentHash(ctx, path)
 }
 
-func (m *mapsVersions) SaveContentHash(_ context.Context, record text.ContentHash) error {
-	if m.saveFailure != nil {
-		return m.saveFailure
+func (h hashes) SaveContentHash(ctx context.Context, record text.ContentHash) error {
+	if h.failing.saveFailure != nil {
+		return h.failing.saveFailure
 	}
-	if record.Path != mapsPath || !m.hasRow {
-		return nil
-	}
-	isSameStat := m.source.Size == record.Size && m.source.ModTime.Equal(record.ModTime)
-	if isSameStat || (m.source.Hash != "" && m.source.Hash == record.Hash) {
-		m.source = record
-	}
-	return nil
+	return h.ContentHashes.SaveContentHash(ctx, record)
 }
-
-// textFiles contains the text file of every version, unchanged since it was recorded.
-type textFiles struct{}
-
-func (textFiles) Open(domain.Vault) (textport.TextFiles, error) { return textFiles{}, nil }
-
-func (textFiles) DeleteTextFile(context.Context, string, string) error { return nil }
-
-func (textFiles) ReadTextFile(context.Context, string, string) (text.File, error) {
-	return text.File{TextHash: textOfMaps}, nil
-}
-
-func (textFiles) WriteTextFile(context.Context, string, string, []domain.TextSegment) (string, error) {
-	return textOfMaps, nil
-}
-
-type noPlugins struct{}
-
-func (noPlugins) IsEnabled(string) bool { return false }
 
 type fixedClock struct{ now time.Time }
 
 func (c fixedClock) Now() time.Time { return c.now }
 
-func newTexts(t *testing.T, readers vaultport.VaultReaders, repo *mapsVersions) hosttext.Texts {
-	t.Helper()
-	versions := textversiontest.NewTextVersions(repo, textFiles{}, noPlugins{}, readers, fixedClock{now: getMapsTime().Add(time.Hour)})
+func newTexts(files textversion.TextFileStores, readers vaultport.VaultReaders, stores textversion.VersionStores) hosttext.Texts {
+	clock := fixedClock{now: getMapsTime().Add(time.Hour)}
+	versions := textversiontest.NewTextVersions(stores, files, textfake.Plugins{pdfReader}, readers, clock)
 	return hosttext.NewTexts(versions.Versions, versions.Texts)
+}
+
+// putMaps puts the text of the maps, and records the maps as a scan does.
+func putMaps(t *testing.T, readers vaultport.VaultReaders) *textstore.Stores {
+	t.Helper()
+	stores := textstore.Open(t, "v1")
+	if _, err := newTexts(stores.Files, readers, stores.Versions).PutVersion(t.Context(), stores.Vault, pdfReader, plugin.TextPut{
+		Path: mapsPath, Key: "pages", Kind: "page-text", InputHash: domain.HashContent(getMapsContent()),
+		Segments: []domain.TextSegment{{Text: "The coast from north to south."}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	stores.SaveSource(t, domain.Source{FileStat: domain.FileStat{Path: mapsPath, Size: int64(len(getMapsContent())), ModTime: getMapsTime()}})
+	return stores
 }
 
 func TestListVersionsReturnsTheReaderFailure(t *testing.T) {
 	var opened []domain.VaultID
-	texts := newTexts(t, openFailure{opened: &opened}, &mapsVersions{})
-	if _, err := texts.ListVersions(t.Context(), domain.Vault{ID: "v1"}, "talk.mp3"); err == nil || errors.Is(err, text.ErrNoText) {
+	stores := textstore.Open(t, "v1")
+	texts := newTexts(stores.Files, openFailure{opened: &opened}, stores.Versions)
+	if _, err := texts.ListVersions(t.Context(), stores.Vault, "talk.mp3"); err == nil || errors.Is(err, text.ErrNoText) {
 		t.Fatalf("got %v, want the reader's failure", err)
 	}
 }
 
 func TestListVersionsReadsTheVaultItIsGiven(t *testing.T) {
 	var opened []domain.VaultID
-	texts := newTexts(t, openFailure{opened: &opened}, &mapsVersions{})
+	stores := textstore.Open(t, "v1")
+	texts := newTexts(stores.Files, openFailure{opened: &opened}, stores.Versions)
 	if _, err := texts.ListVersions(t.Context(), domain.Vault{ID: "v2"}, "talk.mp3"); err == nil {
 		t.Error("expected the reader's failure")
 	}
@@ -192,15 +166,12 @@ func TestListVersionsReadsTheVaultItIsGiven(t *testing.T) {
 // library_read lists the versions of a book on every call; an unchanged book is
 // opened for its hash once.
 func TestListingTheVersionsOfAnUnchangedPDFTwiceOpensItOnce(t *testing.T) {
+	stores := putMaps(t, &mapsVault{})
 	files := &mapsVault{}
-	repo := &mapsVersions{hasRow: true, source: text.ContentHash{
-		Path: mapsPath, Size: int64(len(getMapsContent())), ModTime: getMapsTime(),
-	}}
-	texts := newTexts(t, files, repo)
-	vault := domain.Vault{ID: "v1", Name: "v1"}
+	texts := newTexts(stores.Files, files, stores.Versions)
 
 	for i := range 2 {
-		listing, err := texts.ListVersions(t.Context(), vault, mapsPath)
+		listing, err := texts.ListVersions(t.Context(), stores.Vault, mapsPath)
 		if err != nil || len(listing.Versions) != 1 || listing.Live != listing.Versions[0].GetID() {
 			t.Fatalf("listing %d is %+v (%v), want the one version live", i+1, listing, err)
 		}
@@ -208,10 +179,6 @@ func TestListingTheVersionsOfAnUnchangedPDFTwiceOpensItOnce(t *testing.T) {
 	if files.opens != 1 {
 		t.Fatalf("the PDF was opened or read %d times over two listings, want once", files.opens)
 	}
-}
-
-func getScannedMaps() text.ContentHash {
-	return text.ContentHash{Path: mapsPath, Size: int64(len(getMapsContent())), ModTime: getMapsTime()}
 }
 
 func assertLive(t *testing.T, listing plugin.TextVersionList, err error) {
@@ -223,19 +190,19 @@ func assertLive(t *testing.T, listing plugin.TextVersionList, err error) {
 
 // The recorded hash is a cache: a hash that cannot be recorded still decides the live version.
 func TestListVersionsListsLiveVersionWhenHashCannotBeRecorded(t *testing.T) {
-	repo := &mapsVersions{hasRow: true, source: getScannedMaps(), saveFailure: errors.New("database is locked")}
-	texts := newTexts(t, &mapsVault{}, repo)
+	stores := putMaps(t, &mapsVault{})
+	texts := newTexts(stores.Files, &mapsVault{}, failingHashes{VersionStores: stores.Versions, saveFailure: errors.New("database is locked")})
 
-	listing, err := texts.ListVersions(t.Context(), domain.Vault{ID: "v1", Name: "v1"}, mapsPath)
+	listing, err := texts.ListVersions(t.Context(), stores.Vault, mapsPath)
 	assertLive(t, listing, err)
 }
 
 func TestListVersionsReturnsAFailureOfTheIndexAsItIs(t *testing.T) {
 	failure := errors.New("database is locked")
-	repo := &mapsVersions{hasRow: true, source: getScannedMaps(), findFailure: failure}
-	texts := newTexts(t, &mapsVault{}, repo)
+	stores := putMaps(t, &mapsVault{})
+	texts := newTexts(stores.Files, &mapsVault{}, failingHashes{VersionStores: stores.Versions, findFailure: failure})
 
-	_, err := texts.ListVersions(t.Context(), domain.Vault{ID: "v1", Name: "v1"}, mapsPath)
+	_, err := texts.ListVersions(t.Context(), stores.Vault, mapsPath)
 	if !errors.Is(err, failure) || errors.Is(err, text.ErrNoText) {
 		t.Fatalf("got %v, want the index's failure, not ErrNoText", err)
 	}
@@ -261,12 +228,9 @@ func TestListVersionsOfAPDFInAnIgnoredFolderListsItsLiveVersion(t *testing.T) {
 	if err := os.WriteFile(target, getMapsContent(), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	texts := newTexts(t, dirReaders{root: root, opts: vaultconfig.Options{Ignore: []string{"library/"}}}, &mapsVersions{})
+	readers := dirReaders{root: root, opts: vaultconfig.Options{Ignore: []string{"library/"}}}
+	stores := putMaps(t, readers)
 
-	listing, err := texts.ListVersions(t.Context(), domain.Vault{ID: "v1", Name: "v1"}, mapsPath)
+	listing, err := newTexts(stores.Files, readers, stores.Versions).ListVersions(t.Context(), stores.Vault, mapsPath)
 	assertLive(t, listing, err)
-}
-
-func (m *mapsVersions) GetVersionsUnder(context.Context, string) ([]domain.TextVersion, error) {
-	return nil, nil
 }

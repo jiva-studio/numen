@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/speech"
 )
 
-func TestARunPutsTheTranscriptBatchByBatchAndThenWhole(t *testing.T) {
+func TestARunSavesTheTranscriptInBatchesAndThenWhole(t *testing.T) {
 	s := newScene(t)
 	key := getLectureKey()
 
@@ -118,7 +118,7 @@ func TestARunResumesFromThePartialTranscript(t *testing.T) {
 	checkTranscript(t, s.space, lecture, "heard before\nsecond words\n")
 }
 
-func TestARunWhosePartialTranscriptIsGoneStartsFromTheBeginning(t *testing.T) {
+func TestARunWithoutItsPartialTranscriptStartsFromTheBeginning(t *testing.T) {
 	s := newScene(t)
 	s.space.Folder.SetFile(getStateName(getLectureKey()), heardState)
 

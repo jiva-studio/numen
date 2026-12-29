@@ -1,19 +1,16 @@
 package indexing_test
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
-	"time"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/version"
-	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textfake"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textstore"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -26,67 +23,48 @@ const (
 	lectureNote    = "---\nid: 01JF8ZQ3WG4E7NTRPY5B2KD6CD\nurl: https://example.org/lectures/heat\n---\n\n# Lecture on heat\n"
 )
 
-// versionScene is a vault, its index, and the text versions recorded for its files with the files
-// the plugins keep for them.
+// versionScene is a vault, its index, and the text versions of its files.
 type versionScene struct {
 	db      *scanIndex
 	v       domain.Vault
-	folders *textfake.Folders
+	texts   *textstore.Stores
 	orphans textversion.TrashVersions
 }
 
 func newVersionScene(t *testing.T, notes map[string]string) *versionScene {
 	t.Helper()
-	db := openIndex(t)
-	folders := &textfake.Folders{}
-	return &versionScene{
-		db: db, v: vaulttest.NewVault(t, notes), folders: folders,
-		orphans: textversion.NewTrashVersions(
-			version.NewIndexVersions(db.Vaults().TextVersions()), folders, vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
-		),
-	}
+	db, v := openIndex(t), vaulttest.NewVault(t, notes)
+	texts := textstore.NewStores(db.DB, v)
+	return &versionScene{db: db, v: v, texts: texts, orphans: newOrphans(texts)}
+}
+
+func newOrphans(texts *textstore.Stores) textversion.TrashVersions {
+	writers := vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}
+	return textversion.NewTrashVersions(texts.NewTextVersions().Texts, writers, func(domain.VaultID) {})
 }
 
 func (s *versionScene) putVersion(t *testing.T, path, pluginID, key string) domain.TextVersion {
 	t.Helper()
-	file := key + ".jsonl"
-	if _, err := s.folders.WriteTextFile(t.Context(), pluginID, file, []domain.TextSegment{{Text: "The heat death of the universe."}}); err != nil {
-		t.Fatal(err)
-	}
-	textVersion := domain.TextVersion{
-		Path: path, PluginID: pluginID, Key: key, Kind: domain.TextKind(key), File: file,
-		InputHash: "input", TextHash: "text", CreateTime: time.Date(2026, 4, 2, 10, 0, 0, 0, time.UTC),
-	}
-	if err := s.db.Vaults().TextVersions().SaveVersion(t.Context(), s.v.ID, textVersion); err != nil {
-		t.Fatal(err)
-	}
-	return textVersion
+	return s.texts.PutText(t, path, pluginID, key, "The heat death of the universe, "+key+".")
 }
 
 func (s *versionScene) getVersions(t *testing.T, path string) []domain.TextVersion {
 	t.Helper()
-	found, err := s.db.Vaults().TextVersions().GetVersions(t.Context(), s.v.ID, path)
-	if err != nil {
-		t.Fatal(err)
+	var found []domain.TextVersion
+	for _, one := range s.texts.ListRecords(t, path) {
+		found = append(found, one.Version)
 	}
 	return found
 }
 
 func (s *versionScene) hasFile(t *testing.T, textVersion domain.TextVersion) bool {
 	t.Helper()
-	_, err := s.folders.ReadTextFile(t.Context(), textVersion.PluginID, textVersion.File)
-	if errors.Is(err, textdomain.ErrNoText) {
-		return false
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	return true
+	return slices.Contains(s.texts.ListFiles(t), textVersion.File)
 }
 
 func (s *versionScene) scan(t *testing.T) {
 	t.Helper()
-	runScan(t, indexing.NewScanWithVersions(scanner(vaultreader.Readers{}, s.db), s.orphans), s.v)
+	runScan(t, scanner(vaultreader.Readers{}, s.db), s.v)
 }
 
 func (s *versionScene) refresh(t *testing.T, paths ...string) {
@@ -106,7 +84,7 @@ func (s *versionScene) indexTexts(t *testing.T) {
 	readers := vaultreader.Readers{}
 	texts := indexing.NewIndex(indexing.IndexDeps{
 		Readers: readers, Sources: s.db.Chunks().Sources(), Records: s.db.Chunks().Sources(), Backlog: s.db.Chunks().Sources(), Lookup: s.db.Chunks().Sources(),
-		Texts: testsupport.Texts{Readers: readers}, Versions: s.orphans,
+		Texts: testsupport.Texts{Readers: readers},
 	})
 	if _, err := texts.Execute(t.Context(), s.v); err != nil {
 		t.Fatal(err)
@@ -127,7 +105,16 @@ func (s *versionScene) requireGone(t *testing.T, path string, textVersion ...dom
 	}
 	for _, one := range textVersion {
 		if s.hasFile(t, one) {
-			t.Errorf("the folder of %s keeps the file %s of the version %s of %s", one.PluginID, one.File, one.Key, path)
+			t.Errorf("the text %s of %s is still there", one.GetID(), path)
+		}
+	}
+}
+
+func (s *versionScene) requireFiles(t *testing.T, textVersions ...domain.TextVersion) {
+	t.Helper()
+	for _, one := range textVersions {
+		if !s.hasFile(t, one) {
+			t.Errorf("the text %s is gone", one.GetID())
 		}
 	}
 }
@@ -138,11 +125,11 @@ func (s *versionScene) requirePresent(t *testing.T, textVersion domain.TextVersi
 		t.Errorf("%s has the text versions %+v, want its %s", textVersion.Path, found, textVersion.Key)
 	}
 	if !s.hasFile(t, textVersion) {
-		t.Errorf("the folder of %s lost the file %s of %s", textVersion.PluginID, textVersion.File, textVersion.Path)
+		t.Errorf("the text %s of %s is gone", textVersion.GetID(), textVersion.Path)
 	}
 }
 
-func TestAScanRemovesTheTextVersionsOfANoteDeletedWhileTheAppWasOff(t *testing.T) {
+func TestAScanKeepsTheTextsOfANoteItDidNotMeet(t *testing.T) {
 	t.Parallel()
 	s := newVersionScene(t, map[string]string{"Links/Talk.md": talkNote, "Links/Lecture.md": lectureNote})
 	s.scan(t)
@@ -153,8 +140,7 @@ func TestAScanRemovesTheTextVersionsOfANoteDeletedWhileTheAppWasOff(t *testing.T
 	s.remove(t, "Links/Talk.md")
 	s.scan(t)
 
-	s.requireGone(t, "Links/Talk.md", transcript, article)
-	s.requirePresent(t, lecture)
+	s.requireFiles(t, transcript, article, lecture)
 }
 
 func TestARefreshRemovesTheTextVersionsOfANoteDeletedDuringASession(t *testing.T) {
@@ -188,7 +174,7 @@ func TestARefreshRemovesTheTextVersionsOfEveryFileInARemovedFolder(t *testing.T)
 	s.requirePresent(t, lecture)
 }
 
-func TestAScanRemovesTheTextVersionsAtTheOldPathOfAMoveItDidNotRecognize(t *testing.T) {
+func TestAScanFilesNoTextVersionsAtANoteItDidNotRecognizeAsMoved(t *testing.T) {
 	t.Parallel()
 	s := newVersionScene(t, map[string]string{"Inbox/Lecture.md": "# Lecture\n\nNotes on the second law.\n"})
 	s.scan(t)
@@ -198,7 +184,7 @@ func TestAScanRemovesTheTextVersionsAtTheOldPathOfAMoveItDidNotRecognize(t *test
 	writeFile(t, s.v, "Lectures/Lecture.md", "# Lecture\n\nNotes on the second law, revised.\n")
 	s.scan(t)
 
-	s.requireGone(t, "Inbox/Lecture.md", transcript)
+	s.requireFiles(t, transcript)
 	if found := s.getVersions(t, "Lectures/Lecture.md"); len(found) != 0 {
 		t.Errorf("the note at the new path has the text versions %+v", found)
 	}
@@ -244,7 +230,7 @@ func TestAFileRenamedOnDiskKeepsItsTextVersions(t *testing.T) {
 	}
 }
 
-func TestTextDiscoveryRemovesTheTextVersionsOfAFileDeletedWhileTheAppWasOff(t *testing.T) {
+func TestTextDiscoveryKeepsTheTextsOfAFileItDidNotMeet(t *testing.T) {
 	t.Parallel()
 	s := newVersionScene(t, map[string]string{"Index.md": "# Index\n"})
 	writeFile(t, s.v, "Scans/a.pdf", "%PDF-1.7 the first scanned page")
@@ -257,29 +243,25 @@ func TestTextDiscoveryRemovesTheTextVersionsOfAFileDeletedWhileTheAppWasOff(t *t
 	s.remove(t, "Scans/a.pdf")
 	s.indexTexts(t)
 
-	s.requireGone(t, "Scans/a.pdf", first)
-	s.requirePresent(t, second)
+	s.requireFiles(t, first, second)
 }
 
-func TestTheSweepRemovesTheTextVersionsOfPathsMissingFromTheIndex(t *testing.T) {
+func TestDeletingOneOfTwoCopiesKeepsTheTextUntilTheOtherIsDeleted(t *testing.T) {
 	t.Parallel()
-	s := newVersionScene(t, map[string]string{"Links/Lecture.md": lectureNote})
-	writeFile(t, s.v, "Scans/new.pdf", "%PDF-1.7 a scan no pass has recorded yet")
+	s := newVersionScene(t, map[string]string{"Index.md": "# Index\n"})
+	const page = "%PDF-1.7 a page scanned once and filed twice"
+	writeFile(t, s.v, "Scans/a.pdf", page)
+	writeFile(t, s.v, "Scans/b.pdf", page)
 	s.scan(t)
-	orphan := s.putVersion(t, "Links/Talk.md", importerPlugin, "transcript")
-	folderOrphan := s.putVersion(t, "Talks/2025/Keynote.md", readerPlugin, "article")
-	lecture := s.putVersion(t, "Links/Lecture.md", importerPlugin, "lecture")
-	unrecorded := s.putVersion(t, "Scans/new.pdf", readerPlugin, "recognition")
-	trashed := s.putVersion(t, ".trash/Links/Old.md", importerPlugin, "old")
+	s.indexTexts(t)
+	recognition := s.putVersion(t, "Scans/a.pdf", readerPlugin, "recognition")
 
-	sweep := indexing.NewSweepVersions(vaultreader.Readers{}, s.db.Chunks().Sources(), s.orphans, ".trash")
-	if err := sweep.Execute(t.Context(), s.v); err != nil {
-		t.Fatal(err)
-	}
+	s.remove(t, "Scans/a.pdf")
+	s.refresh(t, "Scans/a.pdf")
+	recognition.Path = "Scans/b.pdf"
+	s.requirePresent(t, recognition)
 
-	s.requireGone(t, "Links/Talk.md", orphan)
-	s.requireGone(t, "Talks/2025/Keynote.md", folderOrphan)
-	s.requirePresent(t, lecture)
-	s.requirePresent(t, unrecorded)
-	s.requirePresent(t, trashed)
+	s.remove(t, "Scans/b.pdf")
+	s.refresh(t, "Scans/b.pdf")
+	s.requireGone(t, "Scans", recognition)
 }

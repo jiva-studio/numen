@@ -4,58 +4,34 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 )
 
-// folderStores is the plugin folders of memoryFiles, each a plugin store.
-type folderStores struct{ files *memoryFiles }
-
-func (s folderStores) Open(_ domain.Vault, pluginID string) (pluginport.PluginStoreReader, error) {
-	return folderStore{files: s.files, pluginID: pluginID}, nil
-}
-
-func (s folderStores) DeleteFolder(_ context.Context, _ domain.Vault, pluginID string) error {
-	s.files.mu.Lock()
-	defer s.files.mu.Unlock()
-	for key := range s.files.files {
-		if strings.HasPrefix(key, pluginID+"/") {
-			delete(s.files.files, key)
-		}
+func (s *scene) writePluginFile(t *testing.T, pluginID string) {
+	t.Helper()
+	folder, err := s.stores.Folders.OpenWriter(s.vault, pluginID)
+	if err != nil {
+		t.Fatal(err)
 	}
-	return nil
-}
-
-type folderStore struct {
-	pluginport.PluginStoreReader
-	files    *memoryFiles
-	pluginID string
-}
-
-func (s folderStore) List(context.Context) ([]plugin.StoreFile, error) {
-	s.files.mu.Lock()
-	defer s.files.mu.Unlock()
-	var out []plugin.StoreFile
-	for key, raw := range s.files.files {
-		if name, ok := strings.CutPrefix(key, s.pluginID+"/"); ok {
-			out = append(out, plugin.StoreFile{Name: name, Size: int64(len(raw))})
-		}
+	if err := folder.Write(t.Context(), "progress.json", []byte("{}")); err != nil {
+		t.Fatal(err)
 	}
-	return out, nil
 }
 
 func TestDeletePluginDataRemovesTheFolderAndTheRecords(t *testing.T) {
 	s := newScene(t)
+	s.recordScan(t)
+	s.writePluginFile(t, pdfReader)
+	s.writePluginFile(t, ocr)
 	s.requestText(t)
 	s.runEntry(t, ocr)
 	s.listener.take()
-	data := textversion.NewPluginData(s.versions.Versions, folderStores{files: s.folders})
+	data := textversion.NewPluginData(s.versions.Versions, s.stores.Folders)
 	size, err := data.GetPluginData(t.Context(), s.vault, ocr)
 	if err != nil || size.FileCount != 1 || size.ByteCount == 0 {
 		t.Fatalf("the recognizer's folder holds %+v (%v), want one file", size, err)
@@ -93,8 +69,9 @@ func (protectedStore) Delete(context.Context, domain.VaultID, string, func() err
 
 func TestOwnerRequiresCoordinatedDeletion(t *testing.T) {
 	s := newScene(t)
+	s.writePluginFile(t, ocr)
 	s.runEntry(t, ocr)
-	data := textversion.NewPluginData(s.versions.Versions, folderStores{files: s.folders})
+	data := textversion.NewPluginData(s.versions.Versions, s.stores.Folders)
 
 	protected := data.WithCleanup(protectedStore{})
 	if err := protected.DeletePluginData(t.Context(), s.vault, ocr); !errors.Is(err, plugin.ErrStoreCleanup) {

@@ -9,15 +9,13 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/version"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textfake"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textstore"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -32,15 +30,14 @@ func openIndexedVault(t *testing.T, notes map[string]string) (*scanIndex, domain
 
 func newOpener(db *scanIndex, readers vaultport.VaultReaders, watcher indexing.VaultWatcher) *indexing.VaultOpener {
 	files, writers := vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}
-	orphans := textversion.NewTrashVersions(version.NewIndexVersions(db.Vaults().TextVersions()), &textfake.Folders{}, files, writers)
+	orphans := newOrphans(textstore.NewStores(db.DB, domain.Vault{}))
 	buffered := &note.BufferedNoteRepository{NoteRepository: db.Notes().Repository()}
 	refresh := indexing.NewRefreshFrom(indexing.RefreshDeps{
 		Readers: files, Vaults: db.Vaults().Repository(), Notes: buffered,
 		Queries: db.Chunks().Sources(), Sources: db.Chunks().Sources(), Now: testsupport.GetMachine(),
 		Ledger: indexing.NewLedger(), Versions: orphans,
 	})
-	sweep := indexing.NewSweepVersions(files, db.Chunks().Sources(), orphans, ".trash")
-	return indexing.ConfigureVaultOpener(watcher, scanner(readers, db), buffered, refresh, sweep, writers)
+	return indexing.ConfigureVaultOpener(watcher, scanner(readers, db), buffered, refresh, writers)
 }
 
 func getTitle(t *testing.T, db *scanIndex, v domain.Vault, path string) string {

@@ -31,14 +31,14 @@ func TestTargetVersionsMarkTheSourceOfTheLiveVersionValid(t *testing.T) {
 	}
 }
 
-func TestAVersionOfAFileThatChangedIsNotValid(t *testing.T) {
+func TestAFileThatChangedHasNoVersionsOfItsOldContent(t *testing.T) {
 	s := newScene(t)
 	s.runEntry(t, ocr)
 	s.files[scanPath] = []byte("%PDF scan, second printing")
 
 	got := s.listTargetVersions(t)
 
-	if len(got) != 1 || got[0].IsValid || got[0].IsLive {
-		t.Errorf("versions %+v, want the recognition neither valid nor live", got)
+	if len(got) != 0 {
+		t.Errorf("versions %+v, want none", got)
 	}
 }

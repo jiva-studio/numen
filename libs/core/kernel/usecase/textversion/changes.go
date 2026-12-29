@@ -71,7 +71,7 @@ func (u *Changes) notify(v domain.Vault, path string) {
 // ReportFilesChanged reports to the listener each changed file whose live version is not the one last
 // found for it: a version became live or stopped being live because the file's content or the
 // note's properties changed. A file with versions whose live version was not found before is
-// reported; a file with no versions is not.
+// reported; a file that has no versions and had none live is not.
 func (u *Changes) ReportFilesChanged(ctx context.Context, v domain.Vault, paths []string) error {
 	var failures []error
 	for _, path := range paths {
@@ -96,9 +96,10 @@ func (u *Changes) updateLiveVersion(ctx context.Context, v domain.Vault, path st
 	key := liveKey{vault: v.ID, path: path}
 	if len(versions) == 0 {
 		u.mu.Lock()
+		defer u.mu.Unlock()
+		previous := u.lives[key]
 		delete(u.lives, key)
-		u.mu.Unlock()
-		return false, nil
+		return previous != "", nil
 	}
 	var liveID domain.TextVersionID
 	if hasLive {

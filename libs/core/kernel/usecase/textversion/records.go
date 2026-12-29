@@ -13,8 +13,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 )
 
-// listFileVersions lists the versions of the file at the path as it is now, and the hash of its content, which is empty
-// where no version was made from content of its size.
 func (u *Texts) listFileVersions(ctx context.Context, v domain.Vault, path string) ([]domain.TextVersion, string, error) {
 	contentHash, err := u.findVersionedHash(ctx, v, path)
 	if err != nil {
@@ -59,8 +57,6 @@ func (u *Texts) findVersionedHash(ctx context.Context, v domain.Vault, path stri
 	return u.GetContentHash(ctx, v, path)
 }
 
-// listRecords lists the records of the versions of the file at the path, for the content of the hash, and files at the
-// path those that are filed at no file that has their root.
 func (u *Texts) listRecords(ctx context.Context, v domain.Vault, path, contentHash string) ([]text.Record, error) {
 	reader, err := u.stores.OpenVersionReader(v)
 	if err != nil {
@@ -81,7 +77,7 @@ func (u *Texts) listRecords(ctx context.Context, v domain.Vault, path, contentHa
 		if one.Version.Path == path {
 			continue
 		}
-		if err := u.fileRecord(ctx, v, reader, one, path); err != nil {
+		if err := u.setRecordPath(ctx, v, reader, one, path); err != nil {
 			return nil, err
 		}
 		records[i].Version.Path = path
@@ -89,7 +85,7 @@ func (u *Texts) listRecords(ctx context.Context, v domain.Vault, path, contentHa
 	return records, nil
 }
 
-func (u *Texts) fileRecord(ctx context.Context, v domain.Vault, reader textport.VersionReader, one text.Record, path string) error {
+func (u *Texts) setRecordPath(ctx context.Context, v domain.Vault, reader textport.VersionReader, one text.Record, path string) error {
 	if one.Version.Path != "" {
 		paths, err := reader.ListRootPaths(ctx, one.Root)
 		if err != nil || slices.Contains(paths, one.Version.Path) {
@@ -100,11 +96,9 @@ func (u *Texts) fileRecord(ctx context.Context, v domain.Vault, reader textport.
 	if err != nil {
 		return err
 	}
-	return writer.FileVersion(ctx, one.Version.File, path)
+	return writer.SetVersionPath(ctx, one.Version.File, path)
 }
 
-// takeFile records the version of the file of a text from the file itself, filed at the path. The device that made
-// the text and one that received it both record it here.
 func (u *Texts) takeFile(ctx context.Context, v domain.Vault, name, path string) (text.Record, error) {
 	files, err := u.files.Open(v)
 	if err != nil {
@@ -164,7 +158,6 @@ func (u *Texts) listVaultRecords(ctx context.Context, v domain.Vault) (textport.
 	return reader, records, err
 }
 
-// listRecordPaths lists each file of the vault that has the root of one of the records once.
 func listRecordPaths(ctx context.Context, reader textport.VersionReader, records []text.Record) ([]string, error) {
 	roots := map[text.Root]bool{}
 	var paths []string

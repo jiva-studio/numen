@@ -29,7 +29,7 @@ func setPartial(space *testsupport.Space) {
 	space.Texts.SetVersions(lecture, "", domain.TextVersion{Path: lecture, PluginID: PluginID, Key: "k", IsPartial: true})
 }
 
-func TestPutBatchAddsTheCuesAndRecordsTheProgress(t *testing.T) {
+func TestABatchAddsItsCuesAndRecordsTheProgress(t *testing.T) {
 	work, space := newJob(`{"ms":1000,"segments":1,"failure":"the model crashed"}`)
 	setPartial(space)
 

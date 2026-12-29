@@ -11,7 +11,7 @@ import (
 )
 
 // PluginData is the folders plugins keep in a vault's store, `.numen/<plugin id>/`,
-// and the records of the text versions whose files they hold.
+// and the text versions they made.
 type PluginData struct {
 	versions   versionDeleter
 	stores     pluginport.PluginStores
@@ -49,7 +49,7 @@ func (u *PluginData) WithCleanup(cleanup StoreCleanup) *PluginData {
 	return &out
 }
 
-// versionDeleter deletes the records of the versions a plugin made.
+// versionDeleter deletes the versions a plugin made.
 type versionDeleter interface {
 	DeletePluginVersions(ctx context.Context, v domain.Vault, pluginID string) error
 }
@@ -84,7 +84,7 @@ func (u *PluginData) GetPluginData(ctx context.Context, v domain.Vault, pluginID
 	return size, nil
 }
 
-// DeletePluginData deletes the data of the application under the id, or the plugin's folder in the vault and the records of
+// DeletePluginData deletes the data of the application under the id, or the plugin's folder in the vault and
 // its text versions. The files whose versions changed are reported to the
 // listener, which reindexes them.
 func (u *PluginData) DeletePluginData(ctx context.Context, v domain.Vault, pluginID string) error {

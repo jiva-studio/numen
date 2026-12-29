@@ -31,7 +31,7 @@ type Repository struct {
 	feed  *changefeed.Changes
 }
 
-// NewRepository is the versions over the index database's two pools. feed is told of each change stored in the change feed.
+// NewRepository is the versions over the index database's two pools. feed receives each change stored in the change feed.
 func NewRepository(read, write *sql.DB, feed *changefeed.Changes) *Repository {
 	return &Repository{read: read, write: write, feed: feed}
 }
@@ -109,9 +109,9 @@ func (r *Repository) RemoveVersion(ctx context.Context, vaultID domain.VaultID, 
 	return nil
 }
 
-// FileVersion files the version of a file at the path.
-func (r *Repository) FileVersion(ctx context.Context, vaultID domain.VaultID, file, path string) error {
-	if _, err := sqlwrite.Exec(ctx, r.write, getStatement("file_at"), path, string(vaultID), file); err != nil {
+// SetVersionPath files the version at the path, where the moves and the deletions of the vault find it.
+func (r *Repository) SetVersionPath(ctx context.Context, vaultID domain.VaultID, file, path string) error {
+	if _, err := sqlwrite.Exec(ctx, r.write, getStatement("set_path"), path, string(vaultID), file); err != nil {
 		return fmt.Errorf("file the version of the file %s at %s: %w", file, path, err)
 	}
 	return nil
