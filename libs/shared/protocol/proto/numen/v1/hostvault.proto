@@ -45,7 +45,9 @@ service HostVaultService {
 
   // PutAbsentFiles lists files whose bytes are not on this device, replacing the entry of each path.
   // The tree shows them and a read of one fails with FILE_ABSENT. A path with a file of another
-  // content hash is refused. It needs vault:write.
+  // content hash is refused. A plugin puts an empty list for a vault it serves before anything of the
+  // vault arrives: from the first call on, the host keeps the texts of the files that are gone until the
+  // plugin calls CompleteAbsentFiles. It needs vault:write.
   rpc PutAbsentFiles(PutAbsentFilesRequest) returns (PutAbsentFilesResponse);
 
   // ListAbsentFiles lists the files put absent in the vault. It needs vault:read.

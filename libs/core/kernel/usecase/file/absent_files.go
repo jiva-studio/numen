@@ -41,22 +41,28 @@ type EvictWriters interface {
 }
 
 // PutAbsentFiles lists files whose bytes are not on this device. It refuses a path that holds a file
-// of another hash.
+// of another hash. From the first call on, also one with no file, the provider lists files of the vault.
 type PutAbsentFiles struct {
 	readers      vaultport.VaultReaders
 	absent       vaultport.AbsentFiles
+	lists        FileLists
 	reportListed func(ctx context.Context, v domain.Vault, paths []string)
 }
 
-func NewPutAbsentFiles(readers vaultport.VaultReaders, absent vaultport.AbsentFiles, reportListed func(ctx context.Context, v domain.Vault, paths []string)) *PutAbsentFiles {
-	return &PutAbsentFiles{readers: readers, absent: absent, reportListed: reportListed}
+func NewPutAbsentFiles(
+	readers vaultport.VaultReaders, absent vaultport.AbsentFiles, lists FileLists, reportListed func(ctx context.Context, v domain.Vault, paths []string),
+) *PutAbsentFiles {
+	return &PutAbsentFiles{readers: readers, absent: absent, lists: lists, reportListed: reportListed}
 }
 
 // Execute lists the files, or lists none and returns vault.ErrFilePresent when a path holds a file
 // with other content. A path that holds the same content is not listed.
-func (u *PutAbsentFiles) Execute(ctx context.Context, v domain.Vault, files []vault.AbsentFile) error {
+func (u *PutAbsentFiles) Execute(ctx context.Context, v domain.Vault, provider string, files []vault.AbsentFile) error {
 	reader, err := u.readers.Open(v)
 	if err != nil {
+		return err
+	}
+	if err := u.lists.PutFileList(ctx, v, provider); err != nil {
 		return err
 	}
 	listed := make([]vault.AbsentFile, 0, len(files))
@@ -66,6 +72,7 @@ func (u *PutAbsentFiles) Execute(ctx context.Context, v domain.Vault, files []va
 			return err
 		}
 		if !isHeld {
+			entry.Provider = provider
 			listed = append(listed, entry)
 		}
 	}
@@ -258,6 +265,11 @@ func (u *ListAbsentFiles) Execute(ctx context.Context, v domain.Vault) ([]vault.
 	return u.absent.ListAbsentFiles(ctx, v)
 }
 
+// FileLists records which providers list files of a vault.
+type FileLists interface {
+	PutFileList(ctx context.Context, v domain.Vault, provider string) error
+}
+
 // FileListTimes records since when the files the providers list of a vault are complete.
 type FileListTimes interface {
 	PutCompleteTime(ctx context.Context, v domain.Vault, provider string, at time.Time) error
@@ -306,6 +318,7 @@ type Absent struct {
 type AbsentDeps struct {
 	Readers        vaultport.VaultReaders
 	Registry       vaultport.AbsentFiles
+	Lists          FileLists
 	Times          FileListTimes
 	Writers        AbsentWriters
 	Index          edit.IndexUpdater
@@ -342,7 +355,7 @@ func NewAbsent[S StoreOpener](deps AbsentDeps, openStore func(v domain.Vault, pl
 		return nil
 	}
 	return &Absent{
-		Put:   NewPutAbsentFiles(deps.Readers, deps.Registry, deps.ReportListed),
+		Put:   NewPutAbsentFiles(deps.Readers, deps.Registry, deps.Lists, deps.ReportListed),
 		List:  NewListAbsentFiles(deps.Registry),
 		Evict: NewEvictFile(deps.Readers, deps.Registry, deps.Writers),
 		Fill: NewFillFromStore(openStoreOpener(openStore), func(store StoreFiles) *FillFile {

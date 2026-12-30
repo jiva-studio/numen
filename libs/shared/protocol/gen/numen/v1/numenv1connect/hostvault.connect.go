@@ -96,7 +96,9 @@ type HostVaultServiceClient interface {
 	WatchIndexChanges(context.Context, *connect.Request[v1.WatchIndexChangesRequest]) (*connect.ServerStreamForClient[v1.WatchIndexChangesResponse], error)
 	// PutAbsentFiles lists files whose bytes are not on this device, replacing the entry of each path.
 	// The tree shows them and a read of one fails with FILE_ABSENT. A path with a file of another
-	// content hash is refused. It needs vault:write.
+	// content hash is refused. A plugin puts an empty list for a vault it serves before anything of the
+	// vault arrives: from the first call on, the host keeps the texts of the files that are gone until the
+	// plugin calls CompleteAbsentFiles. It needs vault:write.
 	PutAbsentFiles(context.Context, *connect.Request[v1.PutAbsentFilesRequest]) (*connect.Response[v1.PutAbsentFilesResponse], error)
 	// ListAbsentFiles lists the files put absent in the vault. It needs vault:read.
 	ListAbsentFiles(context.Context, *connect.Request[v1.ListAbsentFilesRequest]) (*connect.Response[v1.ListAbsentFilesResponse], error)
@@ -302,7 +304,9 @@ type HostVaultServiceHandler interface {
 	WatchIndexChanges(context.Context, *connect.Request[v1.WatchIndexChangesRequest], *connect.ServerStream[v1.WatchIndexChangesResponse]) error
 	// PutAbsentFiles lists files whose bytes are not on this device, replacing the entry of each path.
 	// The tree shows them and a read of one fails with FILE_ABSENT. A path with a file of another
-	// content hash is refused. It needs vault:write.
+	// content hash is refused. A plugin puts an empty list for a vault it serves before anything of the
+	// vault arrives: from the first call on, the host keeps the texts of the files that are gone until the
+	// plugin calls CompleteAbsentFiles. It needs vault:write.
 	PutAbsentFiles(context.Context, *connect.Request[v1.PutAbsentFilesRequest]) (*connect.Response[v1.PutAbsentFilesResponse], error)
 	// ListAbsentFiles lists the files put absent in the vault. It needs vault:read.
 	ListAbsentFiles(context.Context, *connect.Request[v1.ListAbsentFilesRequest]) (*connect.Response[v1.ListAbsentFilesResponse], error)

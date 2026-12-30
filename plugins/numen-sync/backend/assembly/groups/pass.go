@@ -91,7 +91,7 @@ func (g Passes) NewPush(
 
 // NewSyncVault returns the pass over one vault, run under the lock of the vault, over its steps.
 func (g Passes) NewSyncVault(steps syncvault.Steps) *syncvault.SyncVault {
-	return syncvault.NewSyncVault(syncvault.Deps{Locker: g.Locker, Links: g.State, Steps: steps, Progress: g.Progress, Clock: g.Clock})
+	return syncvault.NewSyncVault(syncvault.Deps{Locker: g.Locker, Links: g.State, Host: g.Host, Steps: steps, Progress: g.Progress, Clock: g.Clock})
 }
 
 // Deletions is what the pause before many removals and the answers of the person to it work with.

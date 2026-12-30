@@ -100,11 +100,12 @@ func scan(s scanner) (vault.AbsentFile, error) {
 	return f, nil
 }
 
-// RemoveAbsentFilesOfProviders deletes the entries of the providers and since when they are complete, in every vault. The text versions of the files stay.
+// RemoveAbsentFilesOfProviders deletes the entries of the providers in every vault. The text versions of the files stay, and so do
+// the lists of the providers: a text of a file that only they listed is not deleted.
 func (r *Repository) RemoveAbsentFilesOfProviders(ctx context.Context, providers []string) error {
 	err := sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
 		for _, provider := range providers {
-			for _, statement := range []string{releaseTextsSQL, removeProviderSQL, removeCompleteTimesSQL} {
+			for _, statement := range []string{releaseTextsSQL, removeProviderSQL} {
 				if _, err := tx.ExecContext(ctx, statement, provider); err != nil {
 					return fmt.Errorf("remove the entries of %s: %w", provider, err)
 				}
@@ -118,6 +119,14 @@ func (r *Repository) RemoveAbsentFilesOfProviders(ctx context.Context, providers
 	return nil
 }
 
+// PutFileList records that the provider lists files of the vault. A list that is recorded keeps its time.
+func (r *Repository) PutFileList(ctx context.Context, v domain.Vault, provider string) error {
+	if _, err := r.write.ExecContext(ctx, putFileListSQL, string(v.ID), provider); err != nil {
+		return fmt.Errorf("put the list of the files %s lists of %s: %w", provider, v.ID, err)
+	}
+	return nil
+}
+
 // PutCompleteTime replaces the time since when the files the provider lists of the vault are complete.
 func (r *Repository) PutCompleteTime(ctx context.Context, v domain.Vault, provider string, at time.Time) error {
 	if _, err := r.write.ExecContext(ctx, putCompleteTimeSQL, string(v.ID), provider, at.UnixNano()); err != nil {
@@ -126,7 +135,8 @@ func (r *Repository) PutCompleteTime(ctx context.Context, v domain.Vault, provid
 	return nil
 }
 
-// ListCompleteTimes returns the time of each provider that has one for the vault, by its id.
+// ListCompleteTimes returns the time of each provider that lists files of the vault, by its id. The time of a list that
+// was never complete is zero.
 func (r *Repository) ListCompleteTimes(ctx context.Context, v domain.Vault) (times map[string]time.Time, err error) {
 	rows, err := r.read.QueryContext(ctx, listCompleteTimesSQL, string(v.ID))
 	if err != nil {
@@ -140,7 +150,10 @@ func (r *Repository) ListCompleteTimes(ctx context.Context, v domain.Vault) (tim
 		if err := rows.Scan(&provider, &at); err != nil {
 			return nil, fmt.Errorf("list the times of the file lists of %s: %w", v.ID, err)
 		}
-		times[provider] = time.Unix(0, at).UTC()
+		times[provider] = time.Time{}
+		if at != 0 {
+			times[provider] = time.Unix(0, at).UTC()
+		}
 	}
 	return times, rows.Err()
 }

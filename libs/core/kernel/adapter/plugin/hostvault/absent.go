@@ -31,10 +31,7 @@ func (a absentFiles) PutAbsentFiles(ctx context.Context, pluginID string, files 
 	if err != nil {
 		return err
 	}
-	for i := range files {
-		files[i].Provider = pluginID
-	}
-	return a.cases.Put.Execute(ctx, v, files)
+	return a.cases.Put.Execute(ctx, v, pluginID, files)
 }
 
 func (a absentFiles) ListAbsentFiles(ctx context.Context) ([]vaultdomain.AbsentFile, error) {

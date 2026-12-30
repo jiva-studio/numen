@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/absent"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem"
@@ -29,12 +30,15 @@ import (
 const (
 	guidePath    = "Books/Guide.pdf"
 	guideContent = "the guide, page one"
+
+	cloudProvider = "org.example.cloud"
 )
 
 // phone is a vault on disk with the registry and the readers of a phone.
 type phone struct {
 	vault   domain.Vault
 	absent  vaultport.AbsentFiles
+	lists   *absent.Repository
 	readers vaultport.VaultReaders
 }
 
@@ -47,7 +51,7 @@ func newPhone(t *testing.T, held map[string]string) phone {
 	}
 	testsupport.CloseAfter(t, db)
 	return phone{
-		vault: v, absent: db.Vaults().AbsentFiles(),
+		vault: v, absent: db.Vaults().AbsentFiles(), lists: db.Vaults().AbsentFiles(),
 		readers: vaultabsent.NewReaders(vaultreader.Readers{Options: vaultconfig.Options{}}, db.Vaults().AbsentFiles()),
 	}
 }
@@ -60,13 +64,13 @@ func getHash(content string) string {
 func getGuideEntry(content string) vault.AbsentFile {
 	return vault.AbsentFile{
 		Path: guidePath, Size: int64(len(content)), Mtime: time.Date(2026, time.November, 20, 9, 30, 0, 0, time.UTC),
-		Hash: getHash(content), Provider: "numen-sync",
+		Hash: getHash(content), Provider: cloudProvider,
 	}
 }
 
 func (p phone) putEntry(t *testing.T, entry vault.AbsentFile) {
 	t.Helper()
-	if err := file.NewPutAbsentFiles(p.readers, p.absent, nil).Execute(t.Context(), p.vault, []vault.AbsentFile{entry}); err != nil {
+	if err := file.NewPutAbsentFiles(p.readers, p.absent, p.lists, nil).Execute(t.Context(), p.vault, cloudProvider, []vault.AbsentFile{entry}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -102,6 +106,19 @@ func TestStoreAbsentFilesListsTheFileInTheRegistry(t *testing.T) {
 	}
 }
 
+func TestAnEmptyListTellsThatTheProviderListsFilesOfTheVault(t *testing.T) {
+	p := newPhone(t, nil)
+
+	if err := file.NewPutAbsentFiles(p.readers, p.absent, p.lists, nil).Execute(t.Context(), p.vault, cloudProvider, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	times, err := p.lists.ListCompleteTimes(t.Context(), p.vault)
+	if at, isListing := times[cloudProvider]; err != nil || len(times) != 1 || !isListing || !at.IsZero() {
+		t.Errorf("the lists are %v (%v), want one of %s without a time", times, err, cloudProvider)
+	}
+}
+
 func TestStoreAbsentFilesReportsTheListingAfterItIsVisible(t *testing.T) {
 	p := newPhone(t, nil)
 	reader, err := p.readers.Open(p.vault)
@@ -113,7 +130,7 @@ func TestStoreAbsentFilesReportsTheListingAfterItIsVisible(t *testing.T) {
 		t.Fatalf("got %+v (%v), want the root to be empty before the listing", before, err)
 	}
 	reports := 0
-	put := file.NewPutAbsentFiles(p.readers, p.absent, func(ctx context.Context, v domain.Vault, paths []string) {
+	put := file.NewPutAbsentFiles(p.readers, p.absent, p.lists, func(ctx context.Context, v domain.Vault, paths []string) {
 		reports++
 		if v.ID != p.vault.ID || len(paths) != 1 || paths[0] != guidePath {
 			t.Errorf("reported vault %s and paths %v, want %s and %s", v.ID, paths, p.vault.ID, guidePath)
@@ -127,7 +144,7 @@ func TestStoreAbsentFilesReportsTheListingAfterItIsVisible(t *testing.T) {
 			t.Errorf("got %+v (%v), want the cloud file visible when the change is reported", books, err)
 		}
 	})
-	if err := put.Execute(t.Context(), p.vault, []vault.AbsentFile{getGuideEntry(guideContent)}); err != nil {
+	if err := put.Execute(t.Context(), p.vault, cloudProvider, []vault.AbsentFile{getGuideEntry(guideContent)}); err != nil {
 		t.Fatal(err)
 	}
 	if reports != 1 {
@@ -140,7 +157,7 @@ func TestStoreAbsentFilesReportsTheListingAfterItIsVisible(t *testing.T) {
 
 func TestStoreAbsentFilesRefusesAPathWithAFileOfAnotherHash(t *testing.T) {
 	p := newPhone(t, map[string]string{guidePath: "my own notes in a file"})
-	err := file.NewPutAbsentFiles(p.readers, p.absent, nil).Execute(t.Context(), p.vault, []vault.AbsentFile{getGuideEntry(guideContent)})
+	err := file.NewPutAbsentFiles(p.readers, p.absent, p.lists, nil).Execute(t.Context(), p.vault, cloudProvider, []vault.AbsentFile{getGuideEntry(guideContent)})
 	if !errors.Is(err, vault.ErrFilePresent) {
 		t.Fatalf("got %v, want ErrFilePresent", err)
 	}
@@ -196,14 +213,14 @@ func TestFillFileOfAPathWithoutAnEntryPlacesNothing(t *testing.T) {
 
 func TestEvictFileDeletesTheBytesAndListsTheFile(t *testing.T) {
 	p := newPhone(t, map[string]string{guidePath: guideContent})
-	if err := p.newEvict().Execute(t.Context(), p.vault, guidePath, getHash(guideContent), "numen-sync"); err != nil {
+	if err := p.newEvict().Execute(t.Context(), p.vault, guidePath, getHash(guideContent), cloudProvider); err != nil {
 		t.Fatal(err)
 	}
 	if p.hasBytes(guidePath) {
 		t.Fatal("the bytes are still on the disk")
 	}
 	entries := p.getEntries(t)
-	if len(entries) != 1 || entries[0].Path != guidePath || entries[0].Hash != getHash(guideContent) || entries[0].Provider != "numen-sync" {
+	if len(entries) != 1 || entries[0].Path != guidePath || entries[0].Hash != getHash(guideContent) || entries[0].Provider != cloudProvider {
 		t.Fatalf("got %+v, want an entry of the file with its hash and the provider", entries)
 	}
 	if _, err := os.Stat(filepath.Join(p.vault.Path, vaultconfig.DefaultServiceDir, "trash")); err == nil {
@@ -213,7 +230,7 @@ func TestEvictFileDeletesTheBytesAndListsTheFile(t *testing.T) {
 
 func TestEvictFileRefusesAFileWithChanges(t *testing.T) {
 	p := newPhone(t, map[string]string{guidePath: guideContent + ", then my notes"})
-	err := p.newEvict().Execute(t.Context(), p.vault, guidePath, getHash(guideContent), "numen-sync")
+	err := p.newEvict().Execute(t.Context(), p.vault, guidePath, getHash(guideContent), cloudProvider)
 	if !errors.Is(err, vault.ErrChanged) {
 		t.Fatalf("got %v, want ErrChanged", err)
 	}
@@ -227,7 +244,7 @@ func TestEvictFileRefusesAFileWithChanges(t *testing.T) {
 
 func TestEvictThenFillRestoresTheFile(t *testing.T) {
 	p := newPhone(t, map[string]string{guidePath: guideContent})
-	if err := p.newEvict().Execute(t.Context(), p.vault, guidePath, getHash(guideContent), "numen-sync"); err != nil {
+	if err := p.newEvict().Execute(t.Context(), p.vault, guidePath, getHash(guideContent), cloudProvider); err != nil {
 		t.Fatal(err)
 	}
 	if err := p.newFill().Execute(t.Context(), p.vault, guidePath, writeStoreFile(t, guideContent)); err != nil {
@@ -258,13 +275,13 @@ func TestCompleteAbsentFilesReportsTheVaultOnceItsTimeIsRecorded(t *testing.T) {
 	var reported []domain.VaultID
 	complete := file.NewCompleteAbsentFiles(times, func(ctx context.Context, v domain.Vault) {
 		recorded, err := times.ListCompleteTimes(ctx, v)
-		if err != nil || !recorded["org.example.cloud"].Equal(at) {
+		if err != nil || !recorded[cloudProvider].Equal(at) {
 			t.Errorf("reported with the times %v (%v), want %v", recorded, err, at)
 		}
 		reported = append(reported, v.ID)
 	})
 
-	if err := complete.Execute(t.Context(), v, "org.example.cloud", at); err != nil {
+	if err := complete.Execute(t.Context(), v, cloudProvider, at); err != nil {
 		t.Fatal(err)
 	}
 	if len(reported) != 1 || reported[0] != v.ID {
@@ -273,7 +290,7 @@ func TestCompleteAbsentFilesReportsTheVaultOnceItsTimeIsRecorded(t *testing.T) {
 
 	ended, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := complete.Execute(ended, v, "org.example.cloud", at); err == nil || len(reported) != 1 {
+	if err := complete.Execute(ended, v, cloudProvider, at); err == nil || len(reported) != 1 {
 		t.Errorf("a time that was not recorded gave %v and the reports %v, want an error and no report", err, reported)
 	}
 }

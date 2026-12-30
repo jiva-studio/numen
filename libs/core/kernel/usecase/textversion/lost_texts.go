@@ -39,7 +39,8 @@ type AbsentFiles interface {
 	ListAbsentFiles(ctx context.Context, v domain.Vault) ([]vault.AbsentFile, error)
 }
 
-// CompleteTimes is since when the files each plugin lists of a vault are complete, by the id of the plugin.
+// CompleteTimes is since when the files each plugin lists of a vault are complete, by the id of the plugin. A plugin that
+// never listed files of the vault has no entry, and one whose list was never complete has the zero time.
 type CompleteTimes interface {
 	ListCompleteTimes(ctx context.Context, v domain.Vault) (map[string]time.Time, error)
 }
@@ -56,7 +57,7 @@ func NewFileLists(plugins InstalledPlugins, absent AbsentFiles, times CompleteTi
 }
 
 // FileListState is what is known of the files a vault has and this device does not hold. CompleteTime is the time all of
-// them were listed at, and is zero where no plugin lists files.
+// them were listed at, and is zero where no plugin lists files of the vault.
 type FileListState struct {
 	IsComplete   bool
 	CompleteTime time.Time
@@ -69,9 +70,9 @@ func (s FileListState) isCompleteSince(lost, now time.Time) bool {
 	return s.CompleteTime.IsZero() || s.CompleteTime.After(lost) && !s.CompleteTime.After(now)
 }
 
-// ReadState returns the time of the oldest list of the installed plugins that list files. The lists are not complete while
-// the plugins are not known, while one that lists files is disabled or has stated no time, and while a file is listed by
-// a plugin that is not installed.
+// ReadState returns the time of the oldest list of the installed plugins that list files of the vault. The lists are not
+// complete while the plugins are not known, while one that listed files of the vault is disabled or has stated no time, and
+// while a file is listed by a plugin that is not installed.
 func (l FileLists) ReadState(ctx context.Context, v domain.Vault) (FileListState, error) {
 	times, isComplete, err := l.readProviderTimes(ctx, v)
 	if err != nil || !isComplete {
@@ -104,13 +105,14 @@ func (l FileLists) readProviderTimes(ctx context.Context, v domain.Vault) (map[s
 	times := map[string]time.Time{}
 	for _, one := range plugins {
 		id := one.Manifest.ID
-		if !slices.Contains(one.Manifest.Capabilities, filesProvider) {
+		at, isListing := stated[id]
+		if !isListing || !slices.Contains(one.Manifest.Capabilities, filesProvider) {
 			continue
 		}
-		if stated[id].IsZero() || !l.plugins.IsPluginEnabled(id) {
+		if at.IsZero() || !l.plugins.IsPluginEnabled(id) {
 			return nil, false, nil
 		}
-		times[id] = stated[id]
+		times[id] = at
 	}
 	return times, true, nil
 }

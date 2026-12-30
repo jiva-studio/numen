@@ -26,5 +26,5 @@ var putCompleteTimeSQL string
 //go:embed sql/list_complete_times.sql
 var listCompleteTimesSQL string
 
-//go:embed sql/remove_complete_times.sql
-var removeCompleteTimesSQL string
+//go:embed sql/put_file_list.sql
+var putFileListSQL string

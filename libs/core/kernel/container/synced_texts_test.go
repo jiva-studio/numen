@@ -131,7 +131,9 @@ func openSyncedDevice(t *testing.T, model shoreModel, files map[string]string, c
 
 func openReadingComputer(t *testing.T) *syncedDevice {
 	t.Helper()
-	return openReadingDevice(t, fileLister)
+	computer := openReadingDevice(t, fileLister)
+	computer.putFileList(t)
+	return computer
 }
 
 func openReadingDevice(t *testing.T, capabilities ...string) *syncedDevice {
@@ -150,7 +152,9 @@ func openReadingDevice(t *testing.T, capabilities ...string) *syncedDevice {
 
 func openPhone(t *testing.T, files map[string]string) *syncedDevice {
 	t.Helper()
-	return openSyncedDevice(t, shoreModel{t: t, isAlone: true}, files, fileLister)
+	phone := openSyncedDevice(t, shoreModel{t: t, isAlone: true}, files, fileLister)
+	phone.putFileList(t)
+	return phone
 }
 
 func (d *syncedDevice) index(t *testing.T) vaultreading.IndexResult {
@@ -185,6 +189,13 @@ func (d *syncedDevice) list(t *testing.T, provider string, files map[string]stri
 		})
 	}
 	if err := d.parts.AbsentFiles.PutAbsentFiles(t.Context(), d.vault, entries); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (d *syncedDevice) putFileList(t *testing.T) {
+	t.Helper()
+	if err := d.db.Vaults().AbsentFiles().PutFileList(t.Context(), d.vault, cloudPlugin); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -565,6 +576,34 @@ func TestTheTextOfADeletedBookIsDeletedOnADeviceWithoutAFileList(t *testing.T) {
 
 	computer.requireTexts(t, "the book is deleted", 1)
 	computer.requireFound(t, "heron", heronPath)
+}
+
+func TestTheTextOfADeletedBookIsDeletedInAVaultTheProviderNeverListed(t *testing.T) {
+	t.Parallel()
+	computer := openReadingDevice(t, fileLister)
+
+	computer.deleteBook(t)
+
+	computer.requireTexts(t, "the book is deleted", 1)
+	computer.requireFound(t, "heron", heronPath)
+}
+
+func TestTheTextOfADeletedBookStaysAfterTheIdentityWasRemoved(t *testing.T) {
+	t.Parallel()
+	computer := openReadingComputer(t)
+	computer.completeList(t)
+	if err := computer.parts.AbsentFiles.RemoveAbsentFilesOfProviders(t.Context(), []string{cloudPlugin}); err != nil {
+		t.Fatal(err)
+	}
+
+	computer.deleteBook(t)
+	computer.clock.Advance(time.Hour)
+	computer.index(t)
+	computer.requireTexts(t, "without the identity", 2)
+
+	computer.completeList(t)
+	computer.index(t)
+	computer.requireTexts(t, "the identity is back and all files are listed", 1)
 }
 
 func TestATextRecordedRightBeforeAQuitIsReadByTheNextPass(t *testing.T) {

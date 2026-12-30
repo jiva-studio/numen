@@ -162,13 +162,42 @@ func TestSyncDeletesTheTextOfADeletedBookOnBothComputers(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, c := range []*core{first, second} {
-		waitFor(t, "the end of the text of the book", func(context.Context) error {
-			if texts := c.listTextFiles(t); len(texts) != 0 {
-				return fmt.Errorf("the texts are %v", texts)
+		c.waitForNoTexts(t)
+	}
+}
+
+func TestTheTextOfADeletedBookIsDeletedInAVaultNumenSyncDoesNotServe(t *testing.T) {
+	for name, hasIdentity := range map[string]bool{"without an identity": false, "with an identity that did not choose Numen Sync": true} {
+		t.Run(name, func(t *testing.T) {
+			const book = "Tides.epub"
+			c := startCore(t, map[string]string{book: createBook(t, "The tide comes in twice a day.")}, map[string]map[string]any{
+				syncPlugin:       {"server": "http://sync.garden.test", "signInServer": "http://account.garden.test"},
+				epubReaderPlugin: nil, embeddingsPlugin: nil, llmConnectionsPlugin: nil,
+			})
+			if hasIdentity {
+				c.createIdentity(t)
+				c.restart(t)
 			}
-			return nil
+			c.connectEmbeddings(t, startEmbeddingServer(t))
+			c.waitForDataFile(t, "texts/*.text.gz")
+
+			if err := os.Remove(filepath.Join(c.vault, book)); err != nil {
+				t.Fatal(err)
+			}
+
+			c.waitForNoTexts(t)
 		})
 	}
+}
+
+func (c *core) waitForNoTexts(t *testing.T) {
+	t.Helper()
+	waitFor(t, "the end of the texts", func(context.Context) error {
+		if texts := c.listTextFiles(t); len(texts) != 0 {
+			return fmt.Errorf("the texts are %v", texts)
+		}
+		return nil
+	})
 }
 
 func (c *core) listTextFiles(t *testing.T) []string {

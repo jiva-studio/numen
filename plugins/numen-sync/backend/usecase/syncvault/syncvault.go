@@ -5,6 +5,7 @@ package syncvault
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -68,10 +69,12 @@ type Reporter interface {
 	ReportFileList(ctx context.Context, id domain.VaultID, at time.Time) error
 }
 
-// Deps are what a pass needs: the lock and the link of the vault, its steps, and where it keeps how it ended.
+// Deps are what a pass needs: the lock and the link of the vault, the host that is told of it, its steps, and where it
+// keeps how it ended.
 type Deps struct {
 	Locker   ports.VaultLocker
 	Links    ports.Links
+	Host     ports.Host
 	Steps    Steps
 	Progress ports.Statuses
 	Clock    ports.Clock
@@ -187,6 +190,10 @@ func (u *SyncVault) executeLocked(ctx context.Context, id domain.VaultID, isSend
 	link, err := u.deps.Links.ReadLink(ctx, id)
 	if err != nil {
 		return err
+	}
+	// From here on the host keeps the text of a file that is gone, since the server can have the file.
+	if err := u.deps.Host.GetAbsent(id).PutAbsentFiles(ctx, nil); err != nil {
+		return fmt.Errorf("list the vault at the host: %w", err)
 	}
 	if link.Kind == vaultlink.KindReceived {
 		return u.deps.Steps.Received.Execute(ctx, id)

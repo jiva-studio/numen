@@ -72,6 +72,13 @@ func (l *lostScene) requireTexts(t *testing.T, step string, want int) {
 	}
 }
 
+func (l *lostScene) putFileList(t *testing.T) {
+	t.Helper()
+	if err := l.stores.Index.Vaults().AbsentFiles().PutFileList(t.Context(), l.vault, textversiontest.InstalledPluginID); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (l *lostScene) putCompleteTime(t *testing.T, at time.Time) {
 	t.Helper()
 	if err := l.stores.Index.Vaults().AbsentFiles().PutCompleteTime(t.Context(), l.vault, textversiontest.InstalledPluginID, at); err != nil {
@@ -92,6 +99,21 @@ func TestTheTextsOfADeletedFileAreDeleted(t *testing.T) {
 	l.requireTexts(t, "after the pass", 0)
 	if !slices.Equal(l.reported, []domain.VaultID{l.vault.ID}) {
 		t.Errorf("reported %v, want the vault once", l.reported)
+	}
+}
+
+func TestAPluginThatNeverListedFilesOfTheVaultKeepsNoText(t *testing.T) {
+	provider := textversiontest.InstalledPlugins{"files.provider"}
+	for name, plugins := range map[string]textversion.InstalledPlugins{"enabled": provider, "disabled": disabledPlugins{provider}} {
+		t.Run(name, func(t *testing.T) {
+			l := newLostScene(t)
+			l.deps.Files = l.newFileLists(plugins)
+			l.deleteScan(t)
+
+			l.deleteLostTexts(t)
+
+			l.requireTexts(t, "after the pass", 0)
+		})
 	}
 }
 
@@ -132,6 +154,7 @@ func TestAFileWithTheContentGetsTheLostTextsBack(t *testing.T) {
 	l := newLostScene(t)
 	size := int64(len(l.files[scanPath]))
 	l.useProvider()
+	l.putFileList(t)
 	l.deleteScan(t)
 	l.deleteLostTexts(t)
 	l.stores.SaveSource(t, domain.Source{FileStat: domain.FileStat{Path: copyPath, Size: size, ModTime: getFilesTime()}})
@@ -150,7 +173,11 @@ func TestAFileWithTheContentGetsTheLostTextsBack(t *testing.T) {
 
 func TestNoTextIsDeletedWhileTheFilesOfTheVaultAreNotKnown(t *testing.T) {
 	for name, change := range map[string]func(t *testing.T, l *lostScene){
-		"a plugin that lists files stated no time": func(_ *testing.T, l *lostScene) { l.useProvider() },
+		"a plugin that lists files stated no time": func(t *testing.T, l *lostScene) {
+			t.Helper()
+			l.useProvider()
+			l.putFileList(t)
+		},
 		"a plugin that lists files is disabled": func(t *testing.T, l *lostScene) {
 			t.Helper()
 			l.deps.Files = l.newFileLists(disabledPlugins{textversiontest.InstalledPlugins{"files.provider"}})

@@ -30,7 +30,9 @@ type AbsentFile struct {
 // to a device with little room uses it.
 type AbsentFiles interface {
 	// PutAbsentFiles lists the files, replacing the entry of each path. A path that holds a file of
-	// another hash returns ErrFilePresent and none is listed.
+	// another hash returns ErrFilePresent and none is listed. A plugin puts an empty list for a vault it serves
+	// before anything of the vault arrives: from the first call on, the host keeps the texts of the files that are
+	// gone until CompleteAbsentFiles.
 	PutAbsentFiles(ctx context.Context, files []AbsentFile) error
 	// ListAbsentFiles returns the files listed.
 	ListAbsentFiles(ctx context.Context) ([]AbsentFile, error)

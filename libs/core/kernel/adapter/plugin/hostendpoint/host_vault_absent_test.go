@@ -102,7 +102,7 @@ func newPhoneVault(t *testing.T, held map[string]string) phoneVault {
 			RangeReader: file.Read{Readers: readers},
 		},
 		hostvault.Writer{Absent: hostvault.NewAbsent(file.NewAbsent(file.AbsentDeps{
-			Readers: readers, Registry: registry, Times: registry, Writers: writers, Index: noIndex,
+			Readers: readers, Registry: registry, Lists: registry, Times: registry, Writers: writers, Index: noIndex,
 		}, storeReaders))},
 		hostvault.Lookups{}, hostvault.Arranger{}, hostvault.Stores{},
 	)

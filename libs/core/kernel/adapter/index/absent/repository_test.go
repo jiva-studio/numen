@@ -131,8 +131,30 @@ func TestCompleteTimesBelongToOneProviderAndVault(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	requireCompleteTimes(t, repo, getHomeVault(), map[string]time.Time{"org.example.disk": first})
+	requireCompleteTimes(t, repo, getHomeVault(), map[string]time.Time{"org.example.cloud": first.Add(time.Hour), "org.example.disk": first})
+	requireCompleteTimes(t, repo, getOtherVault(), map[string]time.Time{"org.example.cloud": first})
+}
+
+func TestAFileListHasNoTimeUntilItIsComplete(t *testing.T) {
+	repo := openRepository(t)
+	at := time.Date(2026, time.December, 1, 9, 0, 0, 500, time.UTC)
+	putFileList := func() {
+		t.Helper()
+		if err := repo.PutFileList(t.Context(), getHomeVault(), "org.example.cloud"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	requireCompleteTimes(t, repo, getHomeVault(), map[string]time.Time{})
+
+	putFileList()
+	requireCompleteTimes(t, repo, getHomeVault(), map[string]time.Time{"org.example.cloud": {}})
 	requireCompleteTimes(t, repo, getOtherVault(), map[string]time.Time{})
+
+	if err := repo.PutCompleteTime(t.Context(), getHomeVault(), "org.example.cloud", at); err != nil {
+		t.Fatal(err)
+	}
+	putFileList()
+	requireCompleteTimes(t, repo, getHomeVault(), map[string]time.Time{"org.example.cloud": at})
 }
 
 func requireCompleteTimes(t *testing.T, repo *absent.Repository, v domain.Vault, want map[string]time.Time) {
