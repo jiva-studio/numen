@@ -542,15 +542,18 @@ func TestAMoveOfAPathThatContainsNothingIsNoNote(t *testing.T) {
 	isolate(t)
 	f := openFiling(t, map[string]string{"physics/Entropy.md": "# Entropy\n"})
 
-	moved, err := f.move().Execute(t.Context(), f.vault, "physics/Missing.md", "archive/Missing.md")
+	moved, err := f.move().Execute(t.Context(), f.vault, "physics/Missing.md", "archive/2026/Missing.md")
 	if !errors.Is(err, edit.ErrNoNote) {
 		t.Fatalf("got %v", err)
 	}
 	if moved.IsMoved {
 		t.Error("the move says it landed")
 	}
-	if moved.From != "physics/Missing.md" || moved.To != "archive/Missing.md" {
+	if moved.From != "physics/Missing.md" || moved.To != "archive/2026/Missing.md" {
 		t.Errorf("the rejection names the move as %q to %q", moved.From, moved.To)
+	}
+	if f.exists("archive") {
+		t.Error("moving a missing note created the archive folder")
 	}
 }
 

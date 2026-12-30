@@ -44,11 +44,14 @@ func TestMoveFileWithHashKeepsTheSourceWhenCanceled(t *testing.T) {
 			if err := writer.Create(t.Context(), "n.md", []byte(example.content)); err != nil {
 				t.Fatal(err)
 			}
+			if err := os.Mkdir(filepath.Join(root, "archive"), 0o755); err != nil {
+				t.Fatal(err)
+			}
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			canceling := &cancelAfterChecks{Context: ctx, cancel: cancel, cancelOnCheck: example.cancelOnCheck}
 
-			err := writer.MoveFileWithHash(canceling, "n.md", "next.md", domain.HashContent([]byte(example.content)), false)
+			err := writer.MoveFileWithHash(canceling, "n.md", "archive/2026/next.md", domain.HashContent([]byte(example.content)), false)
 
 			if !errors.Is(err, context.Canceled) {
 				t.Errorf("move returned %v, want context.Canceled", err)
@@ -56,8 +59,11 @@ func TestMoveFileWithHashKeepsTheSourceWhenCanceled(t *testing.T) {
 			if got, err := os.ReadFile(filepath.Join(root, "n.md")); err != nil || string(got) != example.content {
 				t.Errorf("source read returned %d bytes, %v, want %d bytes", len(got), err, len(example.content))
 			}
-			if _, err := os.Stat(filepath.Join(root, "next.md")); !errors.Is(err, fs.ErrNotExist) {
-				t.Errorf("target stat returned %v, want no file", err)
+			if _, err := os.Stat(filepath.Join(root, "archive")); err != nil {
+				t.Errorf("the existing archive folder was lost: %v", err)
+			}
+			if _, err := os.Stat(filepath.Join(root, "archive", "2026")); !errors.Is(err, fs.ErrNotExist) {
+				t.Errorf("archive/2026 stat returned %v, want no folder", err)
 			}
 		})
 	}

@@ -14,7 +14,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
-	"github.com/jiva-studio/numen/libs/shared/atomicfile"
 )
 
 // VaultWriter changes one vault on disk.
@@ -123,7 +122,7 @@ type moveEnds struct {
 
 func (r recording) moveRecorded(ctx context.Context, root *os.Root, ends moveEnds, hasBaseline bool) error {
 	found, recorded := r.readPrior(ctx, root, ends.leaves, ends.from, ends.to)
-	if err := renameToTarget(ctx, root, ends.leaves, ends.arrives, ends.to, hasBaseline); err != nil {
+	if err := renameToTarget(ctx, root, ends, hasBaseline); err != nil {
 		return err
 	}
 	if recorded {
@@ -145,18 +144,6 @@ func checkMove(ctx context.Context, root *os.Root, from, to string, hash *string
 		}
 	}
 	return checkMoveTarget(root, from, to, from, to, false)
-}
-
-func renameToTarget(ctx context.Context, root *os.Root, leaves, arrives, to string, hasBaseline bool) error {
-	if err := createParents(root, filepath.Dir(arrives), to); err != nil {
-		return err
-	}
-	if hasBaseline {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-	}
-	return atomicfile.Rename(ctx, root, leaves, arrives)
 }
 
 // CheckMoveTarget returns ErrAlreadyExists when a file other than the one at from is at to.
