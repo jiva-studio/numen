@@ -53,7 +53,7 @@ async function openEmptyVault() {
   const core = createPhoneCore()
   const sync = createPluginFetch()
   const files: string[] = []
-  let sendChange: (message: object) => void = () => undefined
+  const followers: ((message: object) => void)[] = []
   const getOpeningNote = () => files.filter((path) => path.endsWith('.md')).map(createNote)[0]
   const answers: Record<string, (body: { paths?: string[] }) => object> = {
     ListFiles: () => ({
@@ -70,7 +70,7 @@ async function openEmptyVault() {
     if (method === 'WatchStatus') return sync.fetch(input, init)
     if (method === 'WatchVaultChanges') {
       return answerOpenStream(init?.signal ?? new AbortController().signal, (send) => {
-        sendChange = send
+        followers.push(send)
       })
     }
     const answer = answers[method]
@@ -90,7 +90,9 @@ async function openEmptyVault() {
         .get('section[aria-label="Plex"]')
         .findAll('*')
         .some((one) => one.text() === text && one.isVisible()),
-    reportChange: (path: string) => sendChange({ paths: [path] }),
+    reportChange: (path: string) => {
+      for (const send of followers) send({ paths: [path] })
+    },
     tell: async (vault: Partial<WireVault>) => {
       sync.streams.at(-1)?.send(
         createStatusChange({ vaults: [createWireVault({ id: 'vault-1', ...vault })] }),
@@ -127,7 +129,7 @@ afterEach(() => {
 })
 
 describe('Plex of a vault with no notes on the phone', () => {
-  it('does not say that the vault has no notes before Numen Sync tells how it is', async () => {
+  it('does not show an empty vault before Numen Sync reports the status', async () => {
     const plex = await openEmptyVault()
 
     expect(plex.isShown(NO_NOTES)).toBe(false)
