@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Privacy Policy
-updated: 23 December 2026
+updated: 30 December 2026
 ---
 
 Capitalised terms have the meaning given in the [Terms of Service](/sync/terms). The Identity and the account server are described in clause 3 of the [Privacy Policy](/privacy) of the Numen application.
@@ -65,11 +65,13 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **7.2** The Subscription data are deleted 180 days after the Subscription ended. The Cloud Data of a Subscription that ended are deleted on day 60, as clause 5 of the Terms states. The Identity data are deleted with the Identity, as clause 3.4 of the [Privacy Policy](/privacy) states: an Identity that only reads shares is deleted 12 months after its last use and loses its access to the shares it reads. The Subscription data of a Subscription that a license key opens is kept as clause 7.4 states. The record of a restriction is kept as clause 7.3.2 states.
 
-**7.3** If you delete the Identity and its Cloud Data with Delete cloud data, the Cloud Data and the Identity data are deleted without delay, and backup copies within 16 days. Every link between the Identity and the Subscription and the payer is removed. The record of a restriction is kept as clause 7.3.2 states. Server logs, which contain only a pseudonym of the Identity, are deleted after 30 days.
+**7.3** If you delete the Identity and its Cloud Data with Delete cloud data, the Cloud Data and the Identity data are deleted without delay, and backup copies within 16 days. Every link between the Identity and the Subscription and the payer is removed. The record of a restriction is kept as clause 7.3.2 states, and the record of the deletion and of removed devices as clause 7.3.3 states. Server logs, which contain only a pseudonym of the Identity, are deleted after 30 days.
 
 **7.3.1** The counts in clause 2.4.1 are part of the server logs and are deleted after 30 days.
 
 **7.3.2** The record of a restriction is kept after the Identity is deleted, until 24 months after the restriction ends, to protect the Service from abuse.
+
+**7.3.3** After the Identity is deleted, its fingerprint and the time of the deletion are kept for 12 months, so that a device that was offline does not open the Identity again. The public keys of the devices removed from the Identity, with the time of the removal, are kept without a time limit, so that a removed device cannot open the Identity again by itself. You can add the device again: it then gets a new key.
 
 **7.4** The hash of a license key and the Subscription data of the Subscription it opens are deleted 400 days after the last Paid Period ends.
 

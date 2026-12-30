@@ -1,6 +1,6 @@
 ---
 title: Delete Your Data
-updated: 23 December 2026
+updated: 30 December 2026
 ---
 
 This page describes how to ask for the deletion of the data of Numen Notes, the Android application of {{seller.brand}} on Google Play, and of the Numen application.
@@ -42,6 +42,8 @@ This page describes how to ask for the deletion of the data of Numen Notes, the 
 **3.3** Your email to us is kept for 12 months after the matter is closed.
 
 **3.4** Google Play keeps the records of a purchase made in Google Play under its own privacy policy. Where the law requires us to keep a record of a purchase, we keep it for the period that law requires.
+
+**3.5** The fingerprint of the Identity with the time of the deletion, and the public keys of the devices removed from the Identity, are kept as clause 7.3.3 of the [Privacy Policy of Numen Sync](/sync/privacy) states.
 
 ## 4. Data on your devices
 
