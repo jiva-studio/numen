@@ -30,6 +30,11 @@ func NewDevice(t *testing.T) *Device {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return newDevice(t, recovery)
+}
+
+func newDevice(t *testing.T, recovery identity.RecoveryKey) *Device {
+	t.Helper()
 	keys, err := identity.NewAccountKeys(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -78,6 +83,32 @@ func (d *Device) AddDevice(t *testing.T) *Device {
 	}
 	d.AdoptChain(t, chain)
 	return &Device{recovery: d.recovery, state: state}
+}
+
+// RestoreDevice returns a device restored from the recovery words of the account. It holds a chain and keys of its own until join
+// gives it the chain of this device with the restored device in it and the keys of a new epoch.
+func (d *Device) RestoreDevice(t *testing.T) (restored *Device, join func()) {
+	t.Helper()
+	restored = newDevice(t, d.recovery)
+	return restored, func() {
+		t.Helper()
+		added := restored.state.Record.Device
+		chain, err := d.state.Chain.AppendDevice(d.recovery, added.Public(), "Restored device", GetNow())
+		if err != nil {
+			t.Fatal(err)
+		}
+		chain, _, err = chain.RotateKeys(d.recovery, d.openAccountKeys(t), rand.Reader, GetNow())
+		if err != nil {
+			t.Fatal(err)
+		}
+		wrapped, isAdded := chain.GetKeyHistory().GetWrappedFor(added.SignerKey())
+		if !isAdded {
+			t.Fatal("the new epoch has no keys for the restored device")
+		}
+		if restored.state, err = identity.NewState(identity.Record{Device: added, Wrapped: wrapped, Words: nil}, chain); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // GetIdentity returns what this device holds now: its record and its chain.

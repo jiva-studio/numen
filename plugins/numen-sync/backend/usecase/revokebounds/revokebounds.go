@@ -34,7 +34,7 @@ func NewReadBoundaries(deps Deps) *ReadBoundaries { return &ReadBoundaries{deps:
 // ones too. Each log is verified before its head is returned, because this device vouches for what the revoke records; a log that
 // does not verify stops the read with its error.
 func (u *ReadBoundaries) Execute(ctx context.Context, device []byte) ([]identity.LogPosition, error) {
-	authors, err := u.readAuthors(ctx)
+	authors, err := ports.ReadAuthors(ctx, u.deps.Identity, u.deps.Chain)
 	if err != nil {
 		return nil, err
 	}
@@ -56,18 +56,6 @@ func (u *ReadBoundaries) Execute(ctx context.Context, device []byte) ([]identity
 		}
 	}
 	return boundaries, nil
-}
-
-func (u *ReadBoundaries) readAuthors(ctx context.Context) (trust.Authors, error) {
-	own, err := u.deps.Identity.GetPublicIdentity(ctx)
-	if err != nil {
-		return trust.Authors{}, err
-	}
-	stored, err := u.deps.Chain.GetAccountChain(ctx)
-	if err != nil {
-		return trust.Authors{}, err
-	}
-	return trust.NewAuthors(own.Chain, stored)
 }
 
 func (u *ReadBoundaries) readCatalog(ctx context.Context, authors trust.Authors, device []byte) ([]identity.LogPosition, error) {

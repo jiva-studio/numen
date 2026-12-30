@@ -7,7 +7,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
@@ -65,7 +64,7 @@ func (u *OpenVault) Execute(ctx context.Context, id domain.VaultID, link vaultli
 	if _, err := u.deps.Rename.Execute(ctx, id); err != nil {
 		return opened, false, err
 	}
-	authors, err := u.getAuthors(ctx)
+	authors, err := ports.ReadAuthors(ctx, u.deps.Identity, u.deps.Chain)
 	if err != nil {
 		return opened, false, err
 	}
@@ -88,18 +87,6 @@ func (u *OpenVault) isForeign(ctx context.Context, link vaultlink.Link) (bool, e
 		return false, err
 	}
 	return ports.IsKeyForeign(ctx, u.deps.Crypto, link)
-}
-
-func (u *OpenVault) getAuthors(ctx context.Context) (trust.Authors, error) {
-	own, err := u.deps.Identity.GetPublicIdentity(ctx)
-	if err != nil {
-		return trust.Authors{}, err
-	}
-	stored, err := u.deps.Chain.GetAccountChain(ctx)
-	if err != nil {
-		return trust.Authors{}, err
-	}
-	return trust.NewAuthors(own.Chain, stored)
 }
 
 func (u *OpenVault) dropForeign(ctx context.Context, id domain.VaultID, isForeign bool, err error) error {

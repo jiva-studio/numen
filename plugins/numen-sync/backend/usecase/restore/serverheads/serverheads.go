@@ -36,7 +36,7 @@ func NewReader(deps Deps) *Reader { return &Reader{deps: deps} }
 // Read reads every page of the vault from the first revision. A revision that does not verify drops the head of
 // its file, and a restore announced while the pages are read fails the read.
 func (r *Reader) Read(ctx context.Context, vault transfer.Vault) (domain.ServerHeads, error) {
-	authors, err := readAuthors(ctx, r.deps.Identity, r.deps.Chain)
+	authors, err := ports.ReadAuthors(ctx, r.deps.Identity, r.deps.Chain)
 	if err != nil {
 		return domain.ServerHeads{}, err
 	}
@@ -85,18 +85,6 @@ func addHeads(found domain.ServerHeads, vault transfer.Vault, authors trust.Auth
 			found.Blobs[string(rev.FileID)] = rev.BlobID
 		}
 	}
-}
-
-func readAuthors(ctx context.Context, device ports.Identity, chain ports.Chain) (trust.Authors, error) {
-	own, err := device.GetPublicIdentity(ctx)
-	if err != nil {
-		return trust.Authors{}, err
-	}
-	stored, err := chain.GetAccountChain(ctx)
-	if err != nil {
-		return trust.Authors{}, err
-	}
-	return trust.NewAuthors(own.Chain, stored)
 }
 
 // ListVaultHeads lists the heads of the live files of a synced vault the way a recovery reads them.

@@ -49,15 +49,7 @@ func (l *Log) Read(ctx context.Context) ([]*vaultlink.CatalogEntry, error) {
 
 // ReadVerified returns the entries of the catalog that the account chain vouches for, and writes nothing.
 func (l *Log) ReadVerified(ctx context.Context) ([]*vaultlink.CatalogEntry, error) {
-	own, err := l.deps.Identity.GetPublicIdentity(ctx)
-	if err != nil {
-		return nil, err
-	}
-	stored, err := l.deps.Chain.GetAccountChain(ctx)
-	if err != nil {
-		return nil, err
-	}
-	authors, err := trust.NewAuthors(own.Chain, stored)
+	authors, err := ports.ReadAuthors(ctx, l.deps.Identity, l.deps.Chain)
 	if err != nil {
 		return nil, err
 	}
