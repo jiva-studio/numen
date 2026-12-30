@@ -39,6 +39,7 @@ type evictionTimer interface {
 // when the host enters safe mode, and all of them when the host shuts down.
 type Teardown struct {
 	mode      *Mode
+	scan      scanHold
 	stopper   *supervision.Stopper
 	evictor   evictionTimer
 	events    eventCloser
@@ -52,6 +53,7 @@ type Teardown struct {
 // TeardownDeps are what a Teardown stops and closes.
 type TeardownDeps struct {
 	Mode      *Mode
+	Scan      scanHold
 	Stopper   *supervision.Stopper
 	Evictor   *supervision.Evictor
 	Events    eventCloser
@@ -63,7 +65,7 @@ type TeardownDeps struct {
 
 func NewTeardown(d TeardownDeps) *Teardown {
 	return &Teardown{
-		mode: d.Mode, stopper: d.Stopper, evictor: d.Evictor, events: d.Events, listeners: d.Listeners, starts: d.Starts,
+		mode: d.Mode, scan: d.Scan, stopper: d.Stopper, evictor: d.Evictor, events: d.Events, listeners: d.Listeners, starts: d.Starts,
 		health: d.Health, report: d.Report, releases: &sync.WaitGroup{},
 	}
 }
@@ -71,6 +73,17 @@ func NewTeardown(d TeardownDeps) *Teardown {
 // StopPlugin stops the process of the plugin, if one runs, and forgets its endpoint.
 func (t *Teardown) StopPlugin(ctx context.Context, pluginID string) error {
 	return t.stopper.StopPlugin(ctx, pluginID)
+}
+
+// RunStopped stops the process of the plugin and calls run while no plugin can start, neither for the keeper nor for a
+// call. It first waits for the starts in progress. run must not call a plugin: that call would wait for ever.
+func (t *Teardown) RunStopped(ctx context.Context, pluginID string, run func() error) error {
+	t.scan.holdScan()
+	defer t.scan.releaseScan()
+	if err := t.stopper.StopPlugin(ctx, pluginID); err != nil {
+		return err
+	}
+	return run()
 }
 
 // EvictIdle stops the plugins that hold no lease and have been idle for longer than their idle limit.

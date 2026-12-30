@@ -104,19 +104,29 @@ func (l *pluginFileList) IsListing(context.Context, domain.Vault, string) (bool,
 	return l.isListing, nil
 }
 
-func (l *pluginFileList) StopPlugin(_ context.Context, pluginID string) error {
-	l.record("stop", pluginID)
-	return l.stopErr
+func (l *pluginFileList) RunStopped(ctx context.Context, pluginID string, run func() error) error {
+	l.record(ctx, "stop", pluginID)
+	if l.stopErr != nil {
+		return l.stopErr
+	}
+	err := run()
+	l.record(ctx, "start", pluginID)
+	return err
 }
 
-func (l *pluginFileList) Execute(_ context.Context, _ domain.Vault, pluginID string) error {
-	l.record("remove the list", pluginID)
+func (l *pluginFileList) Remove(ctx context.Context, _ domain.Vault, pluginID string) ([]string, error) {
+	l.record(ctx, "remove the list", pluginID)
+	return []string{scanPath}, nil
+}
+
+func (l *pluginFileList) Report(_ context.Context, _ domain.Vault, paths []string) error {
+	l.steps = append(l.steps, fmt.Sprintf("report %q", paths))
 	return nil
 }
 
-func (l *pluginFileList) record(step, pluginID string) {
+func (l *pluginFileList) record(ctx context.Context, step, pluginID string) {
 	l.t.Helper()
-	size, err := textversion.NewPluginData(l.scene.versions.Versions, l.scene.stores.Folders).GetPluginData(l.t.Context(), l.scene.vault, pluginID)
+	size, err := textversion.NewPluginData(l.scene.versions.Versions, l.scene.stores.Folders).GetPluginData(ctx, l.scene.vault, pluginID)
 	if err != nil {
 		l.t.Fatal(err)
 	}
@@ -124,7 +134,8 @@ func (l *pluginFileList) record(step, pluginID string) {
 }
 
 func TestDeletePluginDataRemovesTheFileListAfterTheRecords(t *testing.T) {
-	const stopped, removed = "stop with 1 files", "remove the list with 0 files"
+	const stopped = "stop with 1 files"
+	removed := []string{stopped, "remove the list with 0 files", "start with 0 files", fmt.Sprintf("report %q", []string{scanPath})}
 	for name, one := range map[string]struct {
 		isListing bool
 		stopErr   error
@@ -132,10 +143,10 @@ func TestDeletePluginDataRemovesTheFileListAfterTheRecords(t *testing.T) {
 		want      []string
 		wantErr   error
 	}{
-		"a plugin that lists files":               {isListing: true, want: []string{stopped, removed}},
+		"a plugin that lists files":               {isListing: true, want: removed},
 		"a plugin that lists none":                {},
 		"a plugin that does not stop":             {isListing: true, stopErr: errBroken, want: []string{stopped}, wantErr: errBroken},
-		"a plugin whose folder cannot be deleted": {isListing: true, operation: "delete", want: []string{stopped}, wantErr: errBroken},
+		"a plugin whose folder cannot be deleted": {isListing: true, operation: "delete", want: []string{stopped, "start with 1 files"}, wantErr: errBroken},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newScene(t)

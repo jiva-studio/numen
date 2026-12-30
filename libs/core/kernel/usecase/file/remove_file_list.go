@@ -34,7 +34,7 @@ func NewRemoveFileList(deps RemoveFileListDeps) *RemoveFileList {
 	return &RemoveFileList{deps: deps}
 }
 
-// IsListing reports whether the provider lists files of the vault.
+// IsListing also finds a provider that only evicted files: an eviction lists a file without recording a list.
 func (u *RemoveFileList) IsListing(ctx context.Context, v domain.Vault, provider string) (bool, error) {
 	times, err := u.deps.Lists.ListCompleteTimes(ctx, v)
 	if err != nil {
@@ -47,23 +47,26 @@ func (u *RemoveFileList) IsListing(ctx context.Context, v domain.Vault, provider
 	return len(paths) > 0, err
 }
 
-// Execute removes the list of the provider and takes its files out of the index. The provider must have no record of
-// these files: it would take a file that is in neither the vault nor the list for a deleted one.
-func (u *RemoveFileList) Execute(ctx context.Context, v domain.Vault, provider string) error {
+// Remove deletes the list of the provider and returns the paths that were in it, for Report. The provider must have no
+// record of these files: it would take a file that is in neither the vault nor the list for a deleted one.
+func (u *RemoveFileList) Remove(ctx context.Context, v domain.Vault, provider string) ([]string, error) {
 	paths, err := u.listPaths(ctx, v, provider)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err := u.deps.Lists.RemoveFileList(ctx, v, provider); err != nil {
-		return err
-	}
+	return paths, u.deps.Lists.RemoveFileList(ctx, v, provider)
+}
+
+// Report takes the paths that Remove returned out of the index and tells that the files of the vault changed.
+func (u *RemoveFileList) Report(ctx context.Context, v domain.Vault, paths []string) error {
+	var err error
 	if len(paths) > 0 {
 		err = u.deps.Index(ctx, v, paths)
 		u.deps.ReportFiles(v.ID, paths)
 	}
 	u.deps.ReportComplete(ctx, v)
 	if err != nil {
-		return fmt.Errorf("take the files %s listed of %s out of the index: %w", provider, v.ID, err)
+		return fmt.Errorf("take the files a plugin listed of %s out of the index: %w", v.ID, err)
 	}
 	return nil
 }

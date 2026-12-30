@@ -602,7 +602,11 @@ func TestTheTextsOfTheFilesOfAProviderAreDeletedWithItsList(t *testing.T) {
 		phone.parts, phone.db, textversiontest.InstalledPlugins{fileLister},
 		func(_ domain.VaultID, paths []string) { reported = append(reported, paths...) }, func(domain.VaultID) { isWoken = true },
 	)
-	if err := remove.Execute(t.Context(), phone.vault, removed); err != nil {
+	paths, err := remove.Remove(t.Context(), phone.vault, removed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := remove.Report(t.Context(), phone.vault, paths); err != nil {
 		t.Fatal(err)
 	}
 	if !isWoken || !slices.Equal(reported, []string{tidesPath}) {

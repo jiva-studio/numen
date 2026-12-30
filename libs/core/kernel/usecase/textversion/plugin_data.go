@@ -30,16 +30,17 @@ type DataRemoval interface {
 // FileListRemoval removes the files a plugin lists of a vault and this device does not hold.
 type FileListRemoval interface {
 	IsListing(ctx context.Context, v domain.Vault, pluginID string) (bool, error)
-	Execute(ctx context.Context, v domain.Vault, pluginID string) error
+	Remove(ctx context.Context, v domain.Vault, pluginID string) ([]string, error)
+	Report(ctx context.Context, v domain.Vault, paths []string) error
 }
 
-// PluginStopper stops the process of a plugin, if one runs.
+// PluginStopper stops a plugin, calls run and lets the plugin start only after run has returned.
 type PluginStopper interface {
-	StopPlugin(ctx context.Context, pluginID string) error
+	RunStopped(ctx context.Context, pluginID string, run func() error) error
 }
 
-// WithFileLists includes the files the plugin lists of the vault in Delete data. A plugin that lists files is stopped
-// before its folder is deleted: a write in progress would put a record of these files back.
+// WithFileLists includes the files the plugin lists of the vault in Delete data. A plugin that lists files stays
+// stopped until its folder and the list are gone: it would put a record of these files back.
 func (u *PluginData) WithFileLists(lists FileListRemoval, stopper PluginStopper) *PluginData {
 	out := *u
 	out.fileLists, out.stopper = lists, stopper
@@ -143,20 +144,30 @@ func (u *PluginData) deleteFolder(ctx context.Context, v domain.Vault, pluginID 
 	if err != nil {
 		return err
 	}
-	if isListing {
-		if err := u.stopper.StopPlugin(ctx, pluginID); err != nil {
-			return err
+	remove := func() error {
+		if err := u.stores.DeleteFolder(ctx, v, pluginID); err != nil {
+			return fmt.Errorf("delete the folder of %s: %w", pluginID, err)
 		}
-	}
-	if err := u.stores.DeleteFolder(ctx, v, pluginID); err != nil {
-		return fmt.Errorf("delete the folder of %s: %w", pluginID, err)
-	}
-	if !isListing {
 		return nil
 	}
-	// The list goes after the records in the folder: a plugin takes a file it has a record of, and that is neither in
-	// the vault nor listed, for a deleted one.
-	return u.fileLists.Execute(ctx, v, pluginID)
+	if !isListing {
+		return remove()
+	}
+	var paths []string
+	err = u.stopper.RunStopped(ctx, pluginID, func() error {
+		if err := remove(); err != nil {
+			return err
+		}
+		// The list goes after the records in the folder: a plugin takes a file it has a record of, and that is
+		// neither in the vault nor listed, for a deleted one.
+		var err error
+		paths, err = u.fileLists.Remove(ctx, v, pluginID)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	return u.fileLists.Report(ctx, v, paths)
 }
 
 func (u *PluginData) isListingFiles(ctx context.Context, v domain.Vault, pluginID string) (bool, error) {

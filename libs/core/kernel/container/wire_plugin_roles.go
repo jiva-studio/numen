@@ -107,7 +107,7 @@ func newPluginRoles(clock PluginClock, target, build string, dirs ...string) (*P
 		Activation: activation,
 		Retry:      plugin.NewRetry(plugin.RetryDeps{Set: set, Failures: failures, Activation: activation, Listeners: listeners}),
 		Teardown: plugin.NewTeardown(plugin.TeardownDeps{
-			Mode: mode, Stopper: stopper, Evictor: evictor, Events: events, Listeners: listeners, Starts: keeper, Health: sink,
+			Mode: mode, Scan: scan, Stopper: stopper, Evictor: evictor, Events: events, Listeners: listeners, Starts: keeper, Health: sink,
 			Report: errs.Report,
 		}),
 		Settings: plugin.NewSettings(plugin.SettingsDeps{

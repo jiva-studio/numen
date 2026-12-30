@@ -408,3 +408,30 @@ func TestAPersistentPluginOfAnotherVersionIsStartedAgainWhenTheKeeperKeepsItAgai
 		t.Errorf("launches = %d, want 2", got)
 	}
 }
+
+func TestNoPluginStartsWhileOneIsKeptStopped(t *testing.T) {
+	host := newKeptHost(t)
+	host.Management.Keeper.KeepAll(t.Context())
+	host.waitForRunning(t, keptPlugin)
+	var called <-chan startResult
+
+	err := host.Management.Teardown.RunStopped(t.Context(), keptPlugin, func() error {
+		called = startInBackground(t, host.Host, keptPlugin)
+		host.checkNoLaunchPast(t, 1)
+		if host.isRunning(keptPlugin) {
+			t.Error("the plugin runs before the change has ended")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if result := receive(t, "the end of the call", called); result.err != nil {
+		t.Errorf("the call after the change failed: %v", result.err)
+	}
+	host.waitForRunning(t, keptPlugin)
+	if got := host.launcher.launches.Load(); got != 2 {
+		t.Errorf("launches = %d, want one more after the change", got)
+	}
+}

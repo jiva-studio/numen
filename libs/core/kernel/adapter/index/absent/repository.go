@@ -108,7 +108,6 @@ func (r *Repository) PutFileList(ctx context.Context, v domain.Vault, provider s
 	return nil
 }
 
-// RemoveFileList deletes the entries of the provider in the vault and the record that it lists files of the vault.
 func (r *Repository) RemoveFileList(ctx context.Context, v domain.Vault, provider string) error {
 	err := sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
 		for _, statement := range []string{removeProviderSQL, removeFileListSQL} {

@@ -53,9 +53,9 @@ type settingDeclarations interface {
 	GetPluginSettingDeclarations(pluginID string) ([]manifest.Setting, bool)
 }
 
-// pluginLifecycle stops one plugin, stops all when the host shuts down, and starts the ones that stay running.
+// pluginLifecycle keeps one plugin stopped during a change, stops all when the host shuts down, and starts the ones that stay running.
 type pluginLifecycle interface {
-	StopPlugin(ctx context.Context, pluginID string) error
+	RunStopped(ctx context.Context, pluginID string, run func() error) error
 	TeardownAll(ctx context.Context, gracePeriod time.Duration) error
 	KeepAll(ctx context.Context)
 }

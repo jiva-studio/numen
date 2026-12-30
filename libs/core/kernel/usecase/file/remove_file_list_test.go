@@ -25,7 +25,11 @@ func TestRemoveFileListReportsTheVaultWhenItsIndexFails(t *testing.T) {
 		t.Fatalf("the provider lists files: %v (%v), want true", isListing, err)
 	}
 
-	if err := remove.Execute(t.Context(), p.vault, cloudProvider); !errors.Is(err, errIndex) {
+	paths, err := remove.Remove(t.Context(), p.vault, cloudProvider)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := remove.Report(t.Context(), p.vault, paths); !errors.Is(err, errIndex) {
 		t.Fatalf("err = %v, want the failure of the index", err)
 	}
 
