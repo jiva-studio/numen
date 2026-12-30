@@ -15,4 +15,5 @@ export interface NotesViewProps {
   readonly isSearchPending?: boolean
   readonly downloading: string
   readonly newTitle: string
+  readonly footHeight?: number
 }

@@ -88,7 +88,7 @@ const box = useTemplateRef<HTMLElement>('box')
   align-content: end;
   box-sizing: border-box;
   min-block-size: var(--numen-float-size);
-  padding: 0.875rem 3.625rem 1rem 1.25rem;
+  padding: 0.9375rem 3.625rem 0.9375rem 1.25rem;
   border: 1px solid transparent;
   border-radius: 1.75rem;
   --shown: max(0, 1 - 2 * var(--closing));

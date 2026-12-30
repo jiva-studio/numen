@@ -161,7 +161,7 @@ function close(): void {
   display: flex;
   align-items: center;
   box-sizing: border-box;
-  padding: 0 1.125rem 0.125rem 2.5rem;
+  padding: 0 1.125rem 0 2.5rem;
   opacity: 0;
   transition: opacity var(--numen-motion-hover) ease;
 }

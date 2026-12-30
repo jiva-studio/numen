@@ -170,7 +170,7 @@ describe('the notes of a vault', () => {
     const view = mountView({ query: 'kale', newTitle: 'kale' })
     expect(view.text()).not.toContain('No matches')
 
-    await view.get('[data-testid="note-list"] [data-testid="create-note"]').trigger('click')
+    await view.get('.notes-view [data-testid="create-note"]').trigger('click')
 
     expect(view.emitted('create')).toHaveLength(1)
   })

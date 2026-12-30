@@ -58,6 +58,7 @@ function onScope(id: string): void {
       is-search-result
       @open="emit('target', row.target)"
     />
+    <template #foot><slot name="foot" /></template>
   </ScrollPane>
 </template>
 

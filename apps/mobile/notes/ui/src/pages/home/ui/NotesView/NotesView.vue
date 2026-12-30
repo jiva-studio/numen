@@ -21,7 +21,7 @@ import FileRow from '../FileRow/FileRow.vue'
 import type { NotesViewProps } from './NotesView.types'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<NotesViewProps>()
+const props = withDefaults(defineProps<NotesViewProps>(), { footHeight: 0 })
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
@@ -101,7 +101,8 @@ function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: 
 <template>
   <SearchGroups
     class="notes-view"
-    :class="{ 'notes-view--search': hasQuery }"
+    :class="{ 'notes-view--search': hasQuery, 'notes-view--naming': showCreate }"
+    :style="{ '--foot': `${footHeight}px` }"
     :scope="scope"
     :scopes="scopes"
     :groups="hasQuery ? groups : undefined"
@@ -148,7 +149,7 @@ function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: 
       />
     </section>
     <section
-      v-if="found.length > 0 || showCreate"
+      v-if="found.length > 0"
       class="notes-view__section"
       :aria-label="listTitle"
       data-testid="note-list"
@@ -177,14 +178,16 @@ function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: 
           @drop="onDrop"
         />
       </TransitionGroup>
+    </section>
+    <template #foot>
       <NewNoteButton
         v-if="showCreate"
         class="search-create"
-        :class="{ 'search-create--separated': found.length }"
+        :class="{ 'search-create--separated': found.length || groups?.chats.length }"
         :title="newTitle"
         @create="onCreate"
       />
-    </section>
+    </template>
   </SearchGroups>
 </template>
 
@@ -200,6 +203,11 @@ function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: 
 
 .notes-view--search {
   padding-inline: 1.25rem;
+}
+
+/* The button that makes the note stays over the foot, which rises above the on-screen keyboard. */
+.notes-view--naming {
+  padding-block-end: max(var(--numen-float-above), var(--foot));
 }
 
 .notes-view__header {

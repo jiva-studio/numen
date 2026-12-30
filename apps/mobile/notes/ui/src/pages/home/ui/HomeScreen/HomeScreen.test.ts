@@ -331,7 +331,7 @@ describe('the home screen', () => {
     await home.get('.bar-input__input').setValue('Seed trays')
     await flushPromises()
 
-    await tap(home, '[data-testid="note-list"] [data-testid="create-note"]')
+    await tap(home, '.notes-view [data-testid="create-note"]')
 
     expect(phone.getEntries().find((entry) => entry.path === 'Seed trays.md')).toBeDefined()
     expect(readRecent(home)).toStrictEqual(['Seed trays.md'])
@@ -359,7 +359,7 @@ describe('the home screen', () => {
     )
     await home.get('.bar-input__input').setValue('First steps')
     await flushPromises()
-    await tap(home, '[data-testid="note-list"] [data-testid="create-note"]')
+    await tap(home, '.notes-view [data-testid="create-note"]')
 
     expect(phone.getEntries().map((entry) => entry.path)).toStrictEqual(['First steps.md'])
     expect(home.find('[data-testid="notes-empty"]').exists()).toBe(false)

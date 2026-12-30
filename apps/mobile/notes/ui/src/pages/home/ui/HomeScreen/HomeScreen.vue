@@ -120,7 +120,7 @@ function onOpenSettings(page = 'root'): void {
     <template #views>
       <HomeViews
         v-model="view"
-        :notes="{ ...notesView, recentActions: plugged.recentActions.value }"
+        :notes="{ ...notesView, footHeight, recentActions: plugged.recentActions.value }"
         :chats="agentTalk.list.value"
         :is-simple-transition="device.isSimpleTabTransition"
         @open-item="openItem"

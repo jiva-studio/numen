@@ -87,13 +87,15 @@ function onCreate(): void {
         @open="onOpen(item.path)"
       />
     </TransitionGroup>
-    <NewNoteButton
-      v-if="showCreate"
-      class="search-create"
-      :class="{ 'search-create--separated': hasRows }"
-      :title="newTitle"
-      @create="onCreate"
-    />
+    <template #foot>
+      <NewNoteButton
+        v-if="showCreate"
+        class="search-create"
+        :class="{ 'search-create--separated': hasRows }"
+        :title="newTitle"
+        @create="onCreate"
+      />
+    </template>
   </SearchGroups>
 </template>
 

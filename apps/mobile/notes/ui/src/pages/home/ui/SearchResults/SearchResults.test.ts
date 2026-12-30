@@ -139,4 +139,21 @@ describe('the results of a search', () => {
     expect(results.text()).toContain('No matches')
     expect(results.find('[data-testid="create-note"]').exists()).toBe(false)
   })
+
+  it('puts the new note after the chats found', () => {
+    const chat = {
+      target: { kind: 'chat' as const, chatId: 'march' },
+      title: 'What to plant in March',
+      when: '',
+      excerpt: [],
+    }
+    const groups = { scope: 'all' as const, chats: [chat], scrollTop: 0 }
+    const results = mount(SearchResults, {
+      props: { ...PROPS, query: 'pea', newTitle: 'pea', groups },
+    })
+
+    const buttons = results.findAll('button').map((button) => button.text())
+    expect(buttons.at(-2)).toContain('What to plant in March')
+    expect(buttons.at(-1)).toBe('Create note “pea”')
+  })
 })

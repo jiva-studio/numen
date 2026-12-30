@@ -46,6 +46,7 @@ function onScroll(): void {
     >
       <div ref="content" class="scroll-pane__content"><slot /></div>
     </div>
+    <slot name="foot" />
   </div>
 </template>
 
