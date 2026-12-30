@@ -40,7 +40,7 @@ type VaultChanges struct {
 	Assets       []string
 }
 
-// ShouldReadAssets reports whether any asset needs reading: an asset changed, or
+// ShouldReadAssets reports whether the assets need reading: one changed or was removed, or
 // the whole vault is scanned again, which includes every asset.
 func (m VaultChanges) ShouldReadAssets() bool { return m.ShouldReload || len(m.Assets) > 0 }
 
@@ -88,7 +88,7 @@ func (f *Watch) Run(ctx context.Context) {
 			}
 			f.failed = nil
 			f.handleError(nil)
-			f.reportChanges(VaultChanges{Paths: res.GetChangedPaths(), Assets: res.Assets})
+			f.reportChanges(getVaultChanges(res))
 
 		case <-f.lostChan:
 			// More changed at once than could be tracked, or the watcher lost track of the
@@ -103,6 +103,14 @@ func (f *Watch) Run(ctx context.Context) {
 			// finds.
 			f.reportChanges(VaultChanges{ShouldReload: true})
 		}
+	}
+}
+
+func getVaultChanges(res RefreshResult) VaultChanges {
+	isAsset := func(path string) bool { return slices.Contains(res.RemovedAssets, path) }
+	return VaultChanges{
+		Paths:  slices.DeleteFunc(res.GetChangedPaths(), isAsset),
+		Assets: slices.Concat(res.Assets, res.RemovedAssets),
 	}
 }
 

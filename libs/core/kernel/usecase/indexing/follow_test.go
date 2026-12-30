@@ -153,6 +153,36 @@ func TestABookThatChangedIsNotANoteThatMoved(t *testing.T) {
 	}
 }
 
+func TestARemovedBookIsReportedAsAnAsset(t *testing.T) {
+	t.Parallel()
+	const book = "library/A Book.epub"
+	for name, removed := range map[string]string{"the book": book, "its folder": "library"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			watcher := newManualWatcher()
+			f := newFollowedVault(t, map[string]string{"Note.md": "# Note\n"}, watcher)
+			vaulttest.WriteBook(t, f.vault.Path, book)
+			stat, err := os.Stat(filepath.Join(f.vault.Path, book))
+			if err != nil {
+				t.Fatal(err)
+			}
+			row := domain.Source{FileStat: domain.FileStat{Path: book, Kind: domain.KindFile, Size: stat.Size(), ModTime: stat.ModTime()}}
+			if err := f.index.Chunks().Sources().SaveSource(t.Context(), f.vault.ID, row); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.RemoveAll(filepath.Join(f.vault.Path, removed)); err != nil {
+				t.Fatal(err)
+			}
+
+			watcher.changes <- []string{removed}
+
+			if got := next(t, f.moved); !slices.Equal(got.Assets, []string{book}) || slices.Contains(got.Paths, book) {
+				t.Errorf("reported %+v, want the book as an asset", got)
+			}
+		})
+	}
+}
+
 // Not knowing what changed is answered by looking at everything, books included.
 func TestWhatCannotBeFollowedConsumesTheBooksWithIt(t *testing.T) {
 	t.Parallel()
