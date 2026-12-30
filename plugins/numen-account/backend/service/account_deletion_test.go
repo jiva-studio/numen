@@ -73,7 +73,7 @@ func startPlugin(t *testing.T, host *accounttest.Fake, remote *signintest.Server
 	return startedPlugin{
 		choices: choices,
 		remove: accountdata.NewDeleteCloudData(accountdata.Deps{
-			Core: device, Identity: device, Challenges: deletion, Account: deletion, Deletion: signIn, Choices: choices, Marks: data.GetDeletions(remote.URL),
+			Core: device, Identity: device, Challenges: deletion, Account: deletion, Deletion: signIn, Marks: data.GetDeletions(remote.URL),
 		}),
 		adopt: chaincourier.NewAdopt(chaincourier.Deps{Identity: device, Core: core, Chain: serveradapter.NewAccount(server, signIn)}),
 	}

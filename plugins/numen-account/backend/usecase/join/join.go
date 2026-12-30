@@ -4,6 +4,7 @@
 package join
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"time"
@@ -80,7 +81,7 @@ func (u *Join) Execute(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if err := u.prepare(ctx, account); err != nil {
+	if err := u.prepare(ctx, pending, account); err != nil {
 		return false, err
 	}
 	var chain []byte
@@ -96,7 +97,7 @@ func (u *Join) Execute(ctx context.Context) (bool, error) {
 	return true, u.clearRefused(ctx)
 }
 
-func (u *Join) prepare(ctx context.Context, account session.AccountChain) error {
+func (u *Join) prepare(ctx context.Context, pending session.PendingRestore, account session.AccountChain) error {
 	if account.IsFound {
 		if u.deps.Choose == nil {
 			return nil
@@ -109,6 +110,10 @@ func (u *Join) prepare(ctx context.Context, account session.AccountChain) error 
 	public, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return err
+	}
+	// The person may have replaced the identity while the server answered.
+	if !bytes.Equal(public.DeviceSignKey, pending.DeviceSignKey) {
+		return nil
 	}
 	return u.deps.Identity.PutAccountDeleted(ctx, public.AccountFingerprint)
 }

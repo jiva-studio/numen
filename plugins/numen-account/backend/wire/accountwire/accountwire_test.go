@@ -128,7 +128,7 @@ func TestAccount_DeleteCloudDataAndExportAccountData(t *testing.T) {
 	boom := errors.New("boom")
 
 	t.Run("delete succeeds and returns error on failure", func(t *testing.T) {
-		deletion := &stubDeletion{}
+		deletion, dir := &stubDeletion{}, t.TempDir()
 		acc := accountwire.New(nil)
 		deps := accountdata.Deps{
 			Core:       stubCore{},
@@ -136,7 +136,7 @@ func TestAccount_DeleteCloudDataAndExportAccountData(t *testing.T) {
 			Challenges: stubChallenges{},
 			Account:    stubAccountData{exportDoc: []byte(`{"ok":true}`)},
 			Deletion:   deletion,
-			Choices:    datafile.New(func() (string, error) { return t.TempDir(), nil }).GetChoices("https://account.example"),
+			Marks:      datafile.New(func() (string, error) { return dir, nil }).GetDeletions("https://account.example"),
 		}
 		acc.Use(accountdata.NewReadState(deps), accountdata.NewDeleteCloudData(deps), accountdata.NewExportAccount(deps))
 
@@ -157,12 +157,13 @@ func TestAccount_DeleteCloudDataAndExportAccountData(t *testing.T) {
 	})
 
 	t.Run("delete and export propagate errors", func(t *testing.T) {
-		acc := accountwire.New(nil)
+		acc, dir := accountwire.New(nil), t.TempDir()
 		deps := accountdata.Deps{
 			Identity:   stubIdentity{id: session.Identity{AccountFingerprint: "acct-fp"}},
 			Challenges: stubChallenges{},
 			Account:    stubAccountData{deleteErr: boom, exportErr: boom},
 			Deletion:   &stubDeletion{},
+			Marks:      datafile.New(func() (string, error) { return dir, nil }).GetDeletions("https://account.example"),
 		}
 		acc.Use(accountdata.NewReadState(deps), accountdata.NewDeleteCloudData(deps), accountdata.NewExportAccount(deps))
 

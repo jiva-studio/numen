@@ -21,10 +21,11 @@ type restore struct {
 	completeErr error
 	deleted     []string
 	deletedErr  error
+	replacedBy  []byte
 }
 
 func (r *restore) GetPendingRestore(context.Context) (session.PendingRestore, error) {
-	return session.PendingRestore{IsPending: r.isPending, RootSignKey: getRoot()}, nil
+	return session.PendingRestore{IsPending: r.isPending, RootSignKey: getRoot(), DeviceSignKey: []byte("restored")}, nil
 }
 
 func (r *restore) SignAsRecovery(_ context.Context, message []byte) ([]byte, error) {
@@ -32,7 +33,10 @@ func (r *restore) SignAsRecovery(_ context.Context, message []byte) ([]byte, err
 }
 
 func (r *restore) GetPublicIdentity(context.Context) (session.Identity, error) {
-	return session.Identity{AccountFingerprint: "acct-1"}, nil
+	if r.replacedBy != nil {
+		return session.Identity{AccountFingerprint: "acct-2", DeviceSignKey: r.replacedBy}, nil
+	}
+	return session.Identity{AccountFingerprint: "acct-1", DeviceSignKey: []byte("restored")}, nil
 }
 
 func (r *restore) PutAccountDeleted(_ context.Context, account string) error {
@@ -90,6 +94,15 @@ func TestJoin_TheRestoreIsPendingWhileTheHostRefusesTheDeletion(t *testing.T) {
 
 	if !errors.Is(err, locked) || isJoined || pending.isCompleted {
 		t.Errorf("Execute = %v, %v, completed %v; want the failure of the host and the restore kept", isJoined, err, pending.isCompleted)
+	}
+}
+
+func TestJoin_ADeletionIsNotReportedForAnIdentityThatReplacedTheRestoredOne(t *testing.T) {
+	t.Parallel()
+	pending := &restore{isPending: true, replacedBy: []byte("another")}
+
+	if _, err := join.NewJoin(join.Deps{Identity: pending, Server: &server{isDeleted: true}}).Execute(t.Context()); err != nil || len(pending.deleted) != 0 {
+		t.Errorf("Execute = %v, deleted %v; want no deletion put for the other account", err, pending.deleted)
 	}
 }
 

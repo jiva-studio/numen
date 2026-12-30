@@ -25,6 +25,9 @@ const (
 	dirMode  = 0o700
 )
 
+// unknownDevice stands for the device key of a sign-in before a restore, which an earlier version did not record.
+const unknownDevice = "unknown"
+
 // document is the stored form: the account fingerprints that chose Numen Sync and those whose deletion of the cloud data waits for
 // an answer, per normalized server address, and the signing keys in hex of the devices whose restore was recorded as a choice.
 // SignedIn holds, per server address and account, the signing key in hex of the device that signed in last since the choice:
@@ -87,7 +90,9 @@ func (c *Choices) ChooseRestored(_ context.Context, account string, deviceSignKe
 			return false
 		}
 		stored.Restored = append(stored.Restored, device)
-		stored.addChoice(c.server, account)
+		if _, isRecorded := stored.SignedIn[c.server][account]; !stored.addChoice(c.server, account) && !isRecorded {
+			stored.setSignedIn(c.server, account, unknownDevice)
+		}
 		return true
 	})
 }

@@ -220,17 +220,26 @@ func (s *SignIn) signInAs(ctx context.Context, public domain.Identity, initial d
 	if err != nil {
 		return domain.Session{}, err
 	}
-	if err := recordSignIn(ctx, s.deps.Record, public); err != nil {
+	if err := s.acceptSignIn(ctx, public, initial, current.Token); err != nil {
 		return domain.Session{}, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if err := s.state.SetToken(initial, current.Token); err != nil {
-		return domain.Session{}, err
-	}
-	s.signIns.AddSignIn()
 	current.ExpiresAt = started.Add(current.ExpiresAt.Sub(getIssuedBy(challenge)))
 	return current, nil
+}
+
+func (s *SignIn) acceptSignIn(ctx context.Context, public domain.Identity, initial domain.TokenState, token string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	accepted := s.state
+	if err := accepted.SetToken(initial, token); err != nil {
+		return err
+	}
+	if err := recordSignIn(ctx, s.deps.Record, public); err != nil {
+		return err
+	}
+	s.state = accepted
+	s.signIns.AddSignIn()
+	return nil
 }
 
 func isNewChoice(ctx context.Context, record SignInRecord, account string) (bool, error) {

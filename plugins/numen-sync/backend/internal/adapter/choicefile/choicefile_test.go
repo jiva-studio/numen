@@ -258,6 +258,26 @@ func TestChoices_AChoiceOfAnEarlierVersionIsForgottenWithTheDeletedAccount(t *te
 	expectChosen(t, choices, "acct-1", false)
 }
 
+func TestChoices_ARestoreRenewsAChoiceOfAnEarlierVersionOnceTheDeletedAccountIsForgotten(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(cache.EnvDataDir, dir)
+	if err := os.WriteFile(filepath.Join(dir, "choices.json"), []byte(`{"servers":{"`+server+`":["acct-1"]}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	choices := choicefile.New(cache.GetDataDir).GetChoices(server)
+	if err := choices.ChooseRestored(t.Context(), "acct-1", []byte("device-2")); err != nil {
+		t.Fatal(err)
+	}
+	expectNewChoice(t, choices, false, "after the restore: the links of the old account are not forgotten yet")
+
+	if err := choices.ForgetDeleted(t.Context(), "acct-1", []byte("device-2")); err != nil {
+		t.Fatal(err)
+	}
+
+	expectChosen(t, choices, "acct-1", true)
+	expectNewChoice(t, choices, true, "after the deleted account was forgotten")
+}
+
 func TestChoices_ForgetDeletedKeepsTheChoiceOfAnIdentityRestoredSinceOnce(t *testing.T) {
 	t.Setenv(cache.EnvDataDir, t.TempDir())
 	choices := choicefile.New(cache.GetDataDir).GetChoices(server)

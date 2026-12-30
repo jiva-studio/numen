@@ -2,6 +2,7 @@ package signin_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -64,5 +65,43 @@ func TestSignIn_DoesNotKeepTheTokenOfASignInThatRanWhileTheAccountWasDropped(t *
 
 	if err != nil || current.Token != "token-2" || use.GetToken() != "token-2" {
 		t.Errorf("Execute = (%q, %v) and token %q, want the session of the sign-in after the drop", current.Token, err, use.GetToken())
+	}
+}
+
+// failingRecord counts the sign-ins it records, or fails to record them.
+type failingRecord struct {
+	signIns int
+	err     error
+}
+
+func (*failingRecord) IsNewChoice(context.Context, string) (bool, error) { return true, nil }
+
+func (r *failingRecord) RecordSignIn(context.Context, string, []byte) error {
+	r.signIns++
+	return r.err
+}
+
+func TestSignIn_RecordsOnlyTheSignInWhoseTokenItKeeps(t *testing.T) {
+	t.Parallel()
+	signing, record := &identityDroppedWhileSigning{}, &failingRecord{}
+	use := signin.NewSignIn(signin.Deps{Identity: signing, Server: &numberedServer{}, Clock: wallClock{}, Record: record})
+	signing.use = use
+
+	if _, err := use.Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if signing.signs != 2 || record.signIns != 1 {
+		t.Errorf("%d sign-ins recorded of %d, want only the one after the drop", record.signIns, signing.signs)
+	}
+}
+
+func TestSignIn_ASignInThatCannotBeRecordedOpensNoSession(t *testing.T) {
+	t.Parallel()
+	unwritable := errors.New("the data file cannot be written")
+	use := signin.NewSignIn(signin.Deps{Identity: identity{}, Server: &server{}, Clock: wallClock{}, Record: &failingRecord{err: unwritable}})
+
+	if _, err := use.Execute(t.Context()); !errors.Is(err, unwritable) || use.GetToken() != "" {
+		t.Errorf("Execute = %v and token %q, want the failure and no session", err, use.GetToken())
 	}
 }

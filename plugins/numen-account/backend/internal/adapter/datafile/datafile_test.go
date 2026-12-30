@@ -234,7 +234,7 @@ func TestFile_KeepsTheChoiceOfEachServerAcrossARestart(t *testing.T) {
 	}
 }
 
-func TestFile_ForgetsTheClearedChoiceOfOneAccountAtOneServer(t *testing.T) {
+func TestFile_AConfirmedDeletionForgetsTheChoiceOfOneAccountAtOneServer(t *testing.T) {
 	t.Setenv(cache.EnvDataDir, t.TempDir())
 	file := datafile.New(cache.GetDataDir)
 	server, other := file.GetChoices("https://account.example"), file.GetChoices("https://other.example")
@@ -247,8 +247,20 @@ func TestFile_ForgetsTheClearedChoiceOfOneAccountAtOneServer(t *testing.T) {
 		}
 	}
 
-	if err := server.ClearChoice(t.Context(), "acct-1"); err != nil {
+	deletions := file.GetDeletions("https://account.example")
+	if err := errors.Join(deletions.MarkDeletion(t.Context(), "acct-1"), deletions.ConfirmDeletion(t.Context(), "acct-1")); err != nil {
 		t.Fatal(err)
+	}
+	isPending, pendingErr := deletions.IsDeletionPending(t.Context(), "acct-1")
+	isConfirmed, confirmedErr := deletions.IsDeletionConfirmed(t.Context(), "acct-1")
+	if pendingErr != nil || confirmedErr != nil || isPending || !isConfirmed {
+		t.Errorf("pending %v, confirmed %v (%v, %v); want the deletion confirmed", isPending, isConfirmed, pendingErr, confirmedErr)
+	}
+	if err := deletions.ClearDeletion(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+	if isConfirmed, err := deletions.IsDeletionConfirmed(t.Context(), "acct-1"); err != nil || isConfirmed {
+		t.Errorf("after the end of the deletion: confirmed %v, %v; want none", isConfirmed, err)
 	}
 
 	after := datafile.New(cache.GetDataDir)

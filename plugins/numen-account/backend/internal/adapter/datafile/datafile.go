@@ -27,9 +27,11 @@ const (
 
 // document is the stored form. SignedIn holds, per server address and chosen account, the signing key in hex of the device that
 // signed in last since the choice: empty for none yet, absent for a choice an earlier version recorded.
+// Deletions are those without an answer of the server, Confirmed those the core does not know of yet.
 type document struct {
 	Chosen    map[string][]string          `json:"chosen,omitempty"`
 	Deletions map[string][]string          `json:"deletions,omitempty"`
+	Confirmed map[string][]string          `json:"confirmed,omitempty"`
 	SignedIn  map[string]map[string]string `json:"signedIn,omitempty"`
 }
 
@@ -122,17 +124,12 @@ func (c *Choices) ForgetDeleted(_ context.Context, account string, deviceSignKey
 	})
 }
 
-// ClearChoice forgets that the person chose to use the server for the account.
-func (c *Choices) ClearChoice(_ context.Context, account string) error {
-	return c.file.change(func(stored *document) bool { return stored.removeChoice(c.server, account) })
-}
-
 // GetDeletions returns the deletions of the account server at the address.
 func (f *File) GetDeletions(address string) *Deletions {
 	return &Deletions{file: f, server: normalize(address)}
 }
 
-// Deletions are the deletions of accounts sent to one server and not answered yet.
+// Deletions are the deletions of accounts sent to one server and not finished on this device yet.
 type Deletions struct {
 	file   *File
 	server string
@@ -166,7 +163,7 @@ func addAccount(servers map[string][]string, server, account string) bool {
 	return true
 }
 
-// IsDeletionPending reports whether a deletion of the account waits to be finished.
+// IsDeletionPending reports whether a deletion of the account waits for the answer of the server.
 func (d *Deletions) IsDeletionPending(_ context.Context, account string) (bool, error) {
 	d.file.mu.Lock()
 	defer d.file.mu.Unlock()
@@ -174,9 +171,29 @@ func (d *Deletions) IsDeletionPending(_ context.Context, account string) (bool, 
 	return slices.Contains(stored.Deletions[d.server], account), err
 }
 
+// ConfirmDeletion records that the server deleted the account and forgets the choice of the server for it.
+func (d *Deletions) ConfirmDeletion(_ context.Context, account string) error {
+	return d.file.change(func(stored *document) bool {
+		isWaiting := removeAccount(stored.Deletions, d.server, account)
+		isChosen := stored.removeChoice(d.server, account)
+		return addAccount(stored.Confirmed, d.server, account) || isWaiting || isChosen
+	})
+}
+
+// IsDeletionConfirmed reports whether the server deleted the account and the core does not know of it yet.
+func (d *Deletions) IsDeletionConfirmed(_ context.Context, account string) (bool, error) {
+	d.file.mu.Lock()
+	defer d.file.mu.Unlock()
+	stored, err := d.file.read()
+	return slices.Contains(stored.Confirmed[d.server], account), err
+}
+
 // ClearDeletion is a no-op for an account with no deletion on record at this server.
 func (d *Deletions) ClearDeletion(_ context.Context, account string) error {
-	return d.file.change(func(stored *document) bool { return removeAccount(stored.Deletions, d.server, account) })
+	return d.file.change(func(stored *document) bool {
+		isWaiting := removeAccount(stored.Deletions, d.server, account)
+		return removeAccount(stored.Confirmed, d.server, account) || isWaiting
+	})
 }
 
 func removeAccount(servers map[string][]string, server, account string) bool {
@@ -230,6 +247,9 @@ func (f *File) read() (document, error) {
 	if stored.Deletions == nil {
 		stored.Deletions = map[string][]string{}
 	}
+	if stored.Confirmed == nil {
+		stored.Confirmed = map[string][]string{}
+	}
 	if stored.SignedIn == nil {
 		stored.SignedIn = map[string]map[string]string{}
 	}
@@ -269,7 +289,7 @@ func (f *File) getPath() (string, bool) {
 }
 
 func newDocument() document {
-	return document{Chosen: map[string][]string{}, Deletions: map[string][]string{}, SignedIn: map[string]map[string]string{}}
+	return document{Chosen: map[string][]string{}, Deletions: map[string][]string{}, Confirmed: map[string][]string{}, SignedIn: map[string]map[string]string{}}
 }
 
 func cloneDocument(stored document) document {
@@ -277,7 +297,7 @@ func cloneDocument(stored document) document {
 	for server, devices := range stored.SignedIn {
 		signedIn[server] = maps.Clone(devices)
 	}
-	return document{Chosen: cloneServers(stored.Chosen), Deletions: cloneServers(stored.Deletions), SignedIn: signedIn}
+	return document{Chosen: cloneServers(stored.Chosen), Deletions: cloneServers(stored.Deletions), Confirmed: cloneServers(stored.Confirmed), SignedIn: signedIn}
 }
 
 func cloneServers(servers map[string][]string) map[string][]string {
