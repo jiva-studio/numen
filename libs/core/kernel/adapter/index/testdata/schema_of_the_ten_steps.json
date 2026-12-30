@@ -256,6 +256,11 @@
   },
   {
     "kind": "table",
+    "name": "file_lists",
+    "body": "CREATE TABLE file_lists (\n    vault_id      TEXT    NOT NULL,\n    provider      TEXT    NOT NULL,\n    complete_time INTEGER NOT NULL,\n    PRIMARY KEY (vault_id, provider)\n) WITHOUT ROWID"
+  },
+  {
+    "kind": "table",
     "name": "headings",
     "body": "CREATE TABLE headings (\n    id       INTEGER PRIMARY KEY,\n    note_id  INTEGER NOT NULL REFERENCES notes(source_id) ON DELETE CASCADE,\n    line     INTEGER NOT NULL,\n    level    INTEGER NOT NULL,\n    text     TEXT NOT NULL,\n\n    UNIQUE (note_id, line)\n)"
   },

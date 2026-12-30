@@ -3,6 +3,7 @@ package listvaults
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -17,6 +18,8 @@ type fakeAbsent struct {
 }
 
 func (f *fakeAbsent) PutAbsentFiles(context.Context, []host.AbsentFile) error { return nil }
+
+func (f *fakeAbsent) CompleteAbsentFiles(context.Context, time.Time) error { return nil }
 func (f *fakeAbsent) ListAbsentFiles(context.Context) ([]host.AbsentFile, error) {
 	return f.files, f.err
 }

@@ -118,3 +118,24 @@ func TestEmptyTrashAllowsThePluginThatManagesTheVault(t *testing.T) {
 		t.Errorf("error = %v, trash emptied %d times, want none and one", err, calls)
 	}
 }
+
+func TestEmptyTrashReportsTheVaultOnceTheTrashIsEmptied(t *testing.T) {
+	t.Parallel()
+	calls := 0
+	var reported []domain.VaultID
+	writers := trashWriterProviderStub{writer: trashWriterStub{calls: &calls}}
+	empty := note.NewEmptyTrash(writers, nil).WithReport(func(id domain.VaultID) {
+		if calls != 1 {
+			t.Errorf("reported after %d clearings, want 1", calls)
+		}
+		reported = append(reported, id)
+	})
+
+	if _, err := empty.Execute(t.Context(), domain.Vault{ID: "garden"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(reported, []domain.VaultID{"garden"}) {
+		t.Errorf("reported %v, want the vault once", reported)
+	}
+}

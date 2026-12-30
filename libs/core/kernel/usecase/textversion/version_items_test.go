@@ -58,6 +58,19 @@ func (r fileReader) StatFile(_ context.Context, path string) (domain.FileStat, e
 	return domain.FileStat{Path: path, Kind: domain.KindFile, Size: int64(len(raw)), ModTime: getFilesTime()}, nil
 }
 
+func (r fileReader) WalkFiles(ctx context.Context, report func(domain.FileStat) error) error {
+	for path := range r.files {
+		stat, err := r.StatFile(ctx, path)
+		if err != nil {
+			return err
+		}
+		if err := report(stat); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func getFilesTime() time.Time { return time.Date(2026, 2, 1, 8, 0, 0, 0, time.UTC) }
 
 // memoryFile is a file stored in memory, with nothing to release.

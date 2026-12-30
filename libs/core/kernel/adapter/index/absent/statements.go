@@ -19,3 +19,12 @@ var releaseTextsSQL string
 
 //go:embed sql/remove_provider.sql
 var removeProviderSQL string
+
+//go:embed sql/put_complete_time.sql
+var putCompleteTimeSQL string
+
+//go:embed sql/list_complete_times.sql
+var listCompleteTimesSQL string
+
+//go:embed sql/remove_complete_times.sql
+var removeCompleteTimesSQL string

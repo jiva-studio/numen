@@ -89,6 +89,7 @@ func Mount(mux *http.ServeMux, auth Authority, source Source, options ...connect
 	addUnary(vault, numenv1connect.HostVaultServiceListAbsentFilesProcedure, "ListAbsentFiles", absent.ListAbsentFiles)
 	addUnary(vault, numenv1connect.HostVaultServiceFillFileProcedure, "FillFile", absent.FillFile)
 	addUnary(vault, numenv1connect.HostVaultServiceEvictFileProcedure, "EvictFile", absent.EvictFile)
+	addUnary(vault, numenv1connect.HostVaultServiceCompleteAbsentFilesProcedure, "CompleteAbsentFiles", absent.CompleteAbsentFiles)
 	vault.mount(mux)
 
 	list := newRouter(v1.File_numen_v1_vaults_proto, numenv1connect.VaultsServiceName, options)

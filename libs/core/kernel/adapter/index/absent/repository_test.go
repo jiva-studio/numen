@@ -107,3 +107,38 @@ func TestRemoveAbsentFilesDeletesOnlyTheNamedPaths(t *testing.T) {
 		t.Fatalf("the other entry is gone: %v, %v", isAtlas, err)
 	}
 }
+
+func TestPutCompleteTimeReplacesTheTimeOfTheProviderInOneVault(t *testing.T) {
+	repo := openRepository(t)
+	first := time.Date(2026, time.December, 1, 9, 0, 0, 500, time.UTC)
+	for _, one := range []struct {
+		vault    domain.Vault
+		provider string
+		at       time.Time
+	}{
+		{getHomeVault(), "org.example.cloud", first},
+		{getHomeVault(), "org.example.cloud", first.Add(time.Hour)},
+		{getHomeVault(), "org.example.disk", first},
+		{getOtherVault(), "org.example.cloud", first},
+	} {
+		if err := repo.PutCompleteTime(t.Context(), one.vault, one.provider, one.at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	requireCompleteTimes(t, repo, getHomeVault(), map[string]time.Time{"org.example.cloud": first.Add(time.Hour), "org.example.disk": first})
+
+	if err := repo.RemoveAbsentFilesOfProviders(t.Context(), []string{"org.example.cloud"}); err != nil {
+		t.Fatal(err)
+	}
+
+	requireCompleteTimes(t, repo, getHomeVault(), map[string]time.Time{"org.example.disk": first})
+	requireCompleteTimes(t, repo, getOtherVault(), map[string]time.Time{})
+}
+
+func requireCompleteTimes(t *testing.T, repo *absent.Repository, v domain.Vault, want map[string]time.Time) {
+	t.Helper()
+	got, err := repo.ListCompleteTimes(t.Context(), v)
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("the times of %s are %v (%v), want %v", v.ID, got, err, want)
+	}
+}

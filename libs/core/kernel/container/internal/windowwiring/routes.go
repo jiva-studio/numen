@@ -103,10 +103,12 @@ func MountVectorRecipes(w *Routes, db *vaultwiring.Index, deletion *vectorrecipe
 	w.Installation.Mount(editor.NewRoute(windowvectorrecipe.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
 
-// textWrites is what a whole text file written by the window updates: the index, and the vector pass.
+// textWrites is what a file written or deleted by the window updates: the index, the vector pass, and the pass over the
+// texts of the files.
 type textWrites struct {
-	index edit.IndexUpdater
-	wake  indexing.WriteWake
+	index   edit.IndexUpdater
+	wake    indexing.WriteWake
+	sources func(domain.VaultID)
 }
 
 func mountFile(w *Routes, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, plugins Plugins, placing *vaultwiring.NotePlacementUseCases, writes textWrites) {
@@ -118,8 +120,8 @@ func mountFile(w *Routes, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, pl
 		file.NewCreateFolder(vaultDeps.Writers, w.Page.Writes.AdmitWrite),
 	)
 	moveFile := note.NewMoveFile(placing.Move, db.Chunks().Sources(), w.Page.Writes.AdmitWrite).WithAbsent(vaultDeps.AbsentFiles)
-	removeFile := note.NewRemoveFile(&placing.Remove)
-	changes := filewindow.NewChanges(&w.Session.Runtime, w.Session.Notices, &moveFile, &removeFile, &placing.EmptyTrash, w.Page.Writes.ReportIndex)
+	removeFile, emptyTrash := note.NewRemoveFile(&placing.Remove), placing.EmptyTrash.WithReport(writes.sources)
+	changes := filewindow.NewChanges(&w.Session.Runtime, w.Session.Notices, &moveFile, &removeFile, &emptyTrash, w.Page.Writes.ReportIndex)
 	downloads := filewindow.NewDownloads(&w.Session.Runtime, file.NewFetchFile(files), file.NewDropDownload(files), file.NewGetDownloadProgress(files))
 	save := file.NewSaveText(file.NewReadFile(readers, vaultDeps.Writers), vaultDeps.Writers, writes.index, vaultDeps.Clock, w.Page.Writes.AdmitWrite)
 	texts := filewindow.NewTexts(&w.Session.Runtime, file.NewReadText(readers, vaultDeps.Writers), &save, w.Page.Writes.ReportIndex, writes.wake)

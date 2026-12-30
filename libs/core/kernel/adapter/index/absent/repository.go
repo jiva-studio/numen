@@ -100,11 +100,11 @@ func scan(s scanner) (vault.AbsentFile, error) {
 	return f, nil
 }
 
-// RemoveAbsentFilesOfProviders deletes the entries of the providers in every vault. The text versions of the files stay.
+// RemoveAbsentFilesOfProviders deletes the entries of the providers and since when they are complete, in every vault. The text versions of the files stay.
 func (r *Repository) RemoveAbsentFilesOfProviders(ctx context.Context, providers []string) error {
 	err := sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
 		for _, provider := range providers {
-			for _, statement := range []string{releaseTextsSQL, removeProviderSQL} {
+			for _, statement := range []string{releaseTextsSQL, removeProviderSQL, removeCompleteTimesSQL} {
 				if _, err := tx.ExecContext(ctx, statement, provider); err != nil {
 					return fmt.Errorf("remove the entries of %s: %w", provider, err)
 				}
@@ -116,4 +116,31 @@ func (r *Repository) RemoveAbsentFilesOfProviders(ctx context.Context, providers
 		return fmt.Errorf("remove absent files of providers: %w", err)
 	}
 	return nil
+}
+
+// PutCompleteTime replaces the time since when the files the provider lists of the vault are complete.
+func (r *Repository) PutCompleteTime(ctx context.Context, v domain.Vault, provider string, at time.Time) error {
+	if _, err := r.write.ExecContext(ctx, putCompleteTimeSQL, string(v.ID), provider, at.UnixNano()); err != nil {
+		return fmt.Errorf("put the time of the files %s lists of %s: %w", provider, v.ID, err)
+	}
+	return nil
+}
+
+// ListCompleteTimes returns the time of each provider that has one for the vault, by its id.
+func (r *Repository) ListCompleteTimes(ctx context.Context, v domain.Vault) (times map[string]time.Time, err error) {
+	rows, err := r.read.QueryContext(ctx, listCompleteTimesSQL, string(v.ID))
+	if err != nil {
+		return nil, fmt.Errorf("list the times of the file lists of %s: %w", v.ID, err)
+	}
+	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
+	times = map[string]time.Time{}
+	for rows.Next() {
+		var provider string
+		var at int64
+		if err := rows.Scan(&provider, &at); err != nil {
+			return nil, fmt.Errorf("list the times of the file lists of %s: %w", v.ID, err)
+		}
+		times[provider] = time.Unix(0, at).UTC()
+	}
+	return times, rows.Err()
 }

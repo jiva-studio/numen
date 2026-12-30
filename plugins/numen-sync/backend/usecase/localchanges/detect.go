@@ -38,7 +38,8 @@ type key struct {
 
 // Execute returns the moves and the removals of the records from seen. A move is a record whose file is gone and a
 // settled file without a record that has its hash and size, when both are the only ones with them. A removal is a
-// record whose file stayed gone for the removal delay, or at once when the input asks for it. A file the vault lists
+// record whose file stayed gone for the removal delay, or at once when the input asks for it, once every file with its
+// content is on the server: a device never sees the vault without a file that moved. A file the vault lists
 // as absent has no sighting and is no gone record; when it is renamed, the listed file no record names takes the place
 // of the file without a record, and listed files of one content are paired in the order of their paths, since they
 // are interchangeable.
@@ -63,7 +64,7 @@ func (u *DetectMoves) Execute(ctx context.Context, in transfer.ScanInput, seen m
 	if err != nil {
 		return transfer.Scan{}, err
 	}
-	scan.Removals = removals
+	scan.Removals = u.excludeUnsent(in, seen, removals)
 	if maps.Equal(since, kept) {
 		return scan, nil
 	}
@@ -123,6 +124,20 @@ func (u *DetectMoves) findRemovals(
 		}
 	}
 	return removals, kept, nil
+}
+
+func (u *DetectMoves) excludeUnsent(in transfer.ScanInput, seen map[string]note.FileSnapshot, removals []transfer.FileRecord) []transfer.FileRecord {
+	unsent := map[key]bool{}
+	for path, one := range seen {
+		if note.IsSyncable(path) && in.Bases[path] != one.Hash {
+			unsent[key{one.Hash, one.Size}] = true
+		}
+	}
+	isUnsent := func(record transfer.FileRecord) bool { return unsent[key{record.BaseHash, record.Size}] }
+	if slices.ContainsFunc(removals, isUnsent) {
+		wakeAt(u.deps.Settle, in.VaultID, u.deps.Clock.Now().Add(u.deps.Delay()))
+	}
+	return slices.DeleteFunc(removals, isUnsent)
 }
 
 func (u *DetectMoves) isGone(ctx context.Context, in transfer.ScanInput, sighted map[string]bool, record transfer.FileRecord) (bool, error) {
@@ -193,6 +208,7 @@ func (u *DetectMoves) getRenameCandidates(ctx context.Context, in transfer.ScanI
 }
 
 func matchMoves(gone []transfer.FileRecord, fresh map[string]note.FileSnapshot, listed []host.AbsentFile) []transfer.Move {
+	moves, gone, fresh := matchRespelled(gone, fresh)
 	goneCount, freshCount, listedCount := map[key]int{}, map[key]int{}, map[key]int{}
 	for _, record := range gone {
 		goneCount[key{record.BaseHash, record.Size}]++
@@ -203,7 +219,6 @@ func matchMoves(gone []transfer.FileRecord, fresh map[string]note.FileSnapshot, 
 	for _, one := range listed {
 		listedCount[key{strings.ToLower(one.Hash), one.Size}]++
 	}
-	var moves []transfer.Move
 	for _, record := range gone {
 		k := key{record.BaseHash, record.Size}
 		if goneCount[k] != 1 || freshCount[k] != 1 || listedCount[k] != 0 {
@@ -218,6 +233,30 @@ func matchMoves(gone []transfer.FileRecord, fresh map[string]note.FileSnapshot, 
 	moves = append(moves, matchListed(gone, listed, goneCount, freshCount)...)
 	slices.SortFunc(moves, func(a, b transfer.Move) int { return strings.Compare(a.To, b.To) })
 	return moves
+}
+
+// matchRespelled finds the files whose path changed in case or composition only, and returns the records and the files left.
+// The server takes no second file at such a path, so the two are one file also when others have their content.
+func matchRespelled(
+	gone []transfer.FileRecord, fresh map[string]note.FileSnapshot,
+) (moves []transfer.Move, goneLeft []transfer.FileRecord, freshLeft map[string]note.FileSnapshot) {
+	byPathKey := map[string]string{}
+	for path := range fresh {
+		byPathKey[note.GetPathKey(path)] = path
+	}
+	freshLeft = maps.Clone(fresh)
+	for _, record := range gone {
+		pathKey := note.GetPathKey(record.Path)
+		path, isFound := byPathKey[pathKey]
+		if one := fresh[path]; !isFound || (key{one.Hash, one.Size}) != (key{record.BaseHash, record.Size}) {
+			goneLeft = append(goneLeft, record)
+			continue
+		}
+		moves = append(moves, transfer.Move{Record: record, To: path})
+		delete(freshLeft, path)
+		delete(byPathKey, pathKey)
+	}
+	return moves, goneLeft, freshLeft
 }
 
 func matchListed(gone []transfer.FileRecord, listed []host.AbsentFile, goneCount, freshCount map[key]int) []transfer.Move {

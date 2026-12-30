@@ -2,6 +2,7 @@ package hostvault
 
 import (
 	"context"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
@@ -64,6 +65,14 @@ func (a absentFiles) EvictFile(ctx context.Context, pluginID, path, expectedHash
 	err = a.Absent.Evict.Execute(ctx, v, path, expectedHash, pluginID)
 	a.session.ReportWrites(v.ID, err)
 	return err
+}
+
+func (a absentFiles) CompleteAbsentFiles(ctx context.Context, pluginID string, at time.Time) error {
+	v, err := a.session.open()
+	if err != nil {
+		return err
+	}
+	return a.Absent.Complete.Execute(ctx, v, pluginID, at)
 }
 
 // NewAbsent returns the absent files over the use cases, or nil where there are none.

@@ -21,6 +21,7 @@ type absentHost struct {
 	put     []*v1.HostAbsentFile
 	filled  *v1.FillFileRequest
 	evicted *v1.EvictFileRequest
+	time    int64
 	vault   string
 }
 
@@ -41,6 +42,13 @@ func (a *absentHost) FillFile(_ context.Context, req *connect.Request[v1.FillFil
 func (a *absentHost) EvictFile(_ context.Context, req *connect.Request[v1.EvictFileRequest]) (*connect.Response[v1.EvictFileResponse], error) {
 	a.evicted = req.Msg
 	return connect.NewResponse(&v1.EvictFileResponse{Error: a.code}), nil
+}
+
+func (a *absentHost) CompleteAbsentFiles(
+	_ context.Context, req *connect.Request[v1.CompleteAbsentFilesRequest],
+) (*connect.Response[v1.CompleteAbsentFilesResponse], error) {
+	a.time, a.vault = req.Msg.GetCompleteUnixMs(), req.Header().Get("Numen-Vault")
+	return connect.NewResponse(&v1.CompleteAbsentFilesResponse{Error: a.code}), nil
 }
 
 func clientToAbsent(t *testing.T, a *absentHost) *host.Host {
@@ -87,13 +95,24 @@ func TestFillFileAndEvictFileSendTheirArguments(t *testing.T) {
 	}
 }
 
+func TestCompleteAbsentFilesSendsTheTimeAndTheVaultOfTheClient(t *testing.T) {
+	a := &absentHost{}
+	if err := clientToAbsent(t, a).With("v1").Files.CompleteAbsentFiles(t.Context(), time.UnixMilli(1_700_000_000_123)); err != nil {
+		t.Fatal(err)
+	}
+	if a.time != 1_700_000_000_123 || a.vault != "v1" {
+		t.Errorf("got the time %d for the vault %q", a.time, a.vault)
+	}
+}
+
 func TestTheClientReturnsTheErrorCodeOfEachCallOfAbsentFiles(t *testing.T) {
 	client := clientToAbsent(t, &absentHost{code: v1.ErrorCode_ERROR_CODE_FILE_PRESENT})
 
 	for call, err := range map[string]error{
-		"put":   client.Files.PutAbsentFiles(t.Context(), nil),
-		"fill":  client.Files.FillFile(t.Context(), "a.pdf", "a.part"),
-		"evict": client.Files.EvictFile(t.Context(), "a.pdf", "ff"),
+		"put":      client.Files.PutAbsentFiles(t.Context(), nil),
+		"fill":     client.Files.FillFile(t.Context(), "a.pdf", "a.part"),
+		"evict":    client.Files.EvictFile(t.Context(), "a.pdf", "ff"),
+		"complete": client.Files.CompleteAbsentFiles(t.Context(), time.UnixMilli(1)),
 	} {
 		if !errors.Is(err, host.ErrFilePresent) {
 			t.Errorf("%s: got %v, want %v", call, err, host.ErrFilePresent)

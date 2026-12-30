@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/vaultnames"
@@ -44,7 +45,8 @@ func TestNotes_RemovesANoteOfADecomposedNameByItsComposedName(t *testing.T) {
 
 type absentStub struct {
 	ports.Absent
-	path, hash string
+	path, hash  string
+	completedAt time.Time
 }
 
 func (a *absentStub) EvictFile(_ context.Context, path, expectedHash string) error {
@@ -66,5 +68,23 @@ func TestAbsent_EvictsAFileOfADecomposedNameByItsComposedName(t *testing.T) {
 
 	if stub.path != "" || stub.hash != "hash of the note" {
 		t.Errorf("the host holds %q and was given the hash %q, want the file evicted by its hash", stub.path, stub.hash)
+	}
+}
+
+func (a *absentStub) CompleteAbsentFiles(_ context.Context, at time.Time) error {
+	a.completedAt = at
+	return nil
+}
+
+func TestAbsent_StatesTheTimeOfACompleteListToTheHost(t *testing.T) {
+	stub, at := &absentStub{}, time.Date(2026, time.March, 15, 10, 0, 0, 0, time.UTC)
+	absent := vaultnames.New().GetAbsent(vaultID, createPagedFeed(t, newDiskStub(nil)), stub)
+
+	if err := absent.CompleteAbsentFiles(t.Context(), at); err != nil {
+		t.Fatal(err)
+	}
+
+	if !stub.completedAt.Equal(at) {
+		t.Errorf("the host was given %v, want %v", stub.completedAt, at)
 	}
 }

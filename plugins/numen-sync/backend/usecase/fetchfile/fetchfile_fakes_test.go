@@ -11,6 +11,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -274,6 +275,8 @@ func (f *fakeAbsent) FillFile(ctx context.Context, path, storeName string) error
 	f.mu.Unlock()
 	return nil
 }
+
+func (f *fakeAbsent) CompleteAbsentFiles(context.Context, time.Time) error { return nil }
 
 func (f *fakeAbsent) EvictFile(ctx context.Context, _, _ string) error {
 	return nil

@@ -245,6 +245,8 @@ func (a *fakeAbsent) FillFile(context.Context, string, string) error {
 	return nil
 }
 
+func (a *fakeAbsent) CompleteAbsentFiles(context.Context, time.Time) error { return nil }
+
 func (a *fakeAbsent) EvictFile(context.Context, string, string) error {
 	a.changes++
 	return nil

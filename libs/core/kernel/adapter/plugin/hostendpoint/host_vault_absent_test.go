@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -25,6 +26,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultabsent"
 )
@@ -71,6 +73,8 @@ type phoneVault struct {
 	client hostendpoint.HostVaultClient
 	root   string
 	store  memoryStore
+	vault  domain.Vault
+	times  vaultport.FileListTimes
 }
 
 func newPhoneVault(t *testing.T, held map[string]string) phoneVault {
@@ -97,10 +101,12 @@ func newPhoneVault(t *testing.T, held map[string]string) phoneVault {
 			ReadFile:    file.NewReadFile(readers, writers),
 			RangeReader: file.Read{Readers: readers},
 		},
-		hostvault.Writer{Absent: hostvault.NewAbsent(file.NewAbsent(readers, registry, writers, noIndex, nil, storeReaders))},
+		hostvault.Writer{Absent: hostvault.NewAbsent(file.NewAbsent(file.AbsentDeps{
+			Readers: readers, Registry: registry, Times: registry, Writers: writers, Index: noIndex,
+		}, storeReaders))},
 		hostvault.Lookups{}, hostvault.Arranger{}, hostvault.Stores{},
 	)
-	return phoneVault{client: openReadEndpoint(t, access), root: v.Path, store: store}
+	return phoneVault{client: openReadEndpoint(t, access), root: v.Path, store: store, vault: v, times: registry}
 }
 
 func (p phoneVault) put(t *testing.T, content string) *v1.PutAbsentFilesResponse {
@@ -210,5 +216,19 @@ func TestAHostWithoutAbsentFilesListsNone(t *testing.T) {
 
 	if err != nil || len(listed.Msg.GetFiles()) != 0 {
 		t.Errorf("got %v (%v), want an empty list", listed.Msg, err)
+	}
+}
+
+func TestTheTimeOfACompleteListIsRecordedForThePluginThatCalls(t *testing.T) {
+	p := newPhoneVault(t, nil)
+	at := time.UnixMilli(1_700_000_000_123).UTC()
+
+	res, err := p.client.CompleteAbsentFiles(t.Context(), connect.NewRequest(&v1.CompleteAbsentFilesRequest{CompleteUnixMs: at.UnixMilli()}))
+
+	if err != nil || res.Msg.GetError() != 0 {
+		t.Fatalf("the call was answered %v (%v)", res, err)
+	}
+	if times, err := p.times.ListCompleteTimes(t.Context(), p.vault); err != nil || len(times) != 1 || !times["md.numen.a"].Equal(at) {
+		t.Errorf("the times are %v (%v), want %v of the plugin that called", times, err, at)
 	}
 }

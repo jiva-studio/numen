@@ -247,3 +247,33 @@ func (p phone) newFill() *file.FillFile {
 func (p phone) newEvict() *file.EvictFile {
 	return file.NewEvictFile(p.readers, p.absent, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()})
 }
+
+func TestCompleteAbsentFilesReportsTheVaultOnceItsTimeIsRecorded(t *testing.T) {
+	db, err := index.Open(t.Context(), indexfile.GetPath(t), index.DisableSync())
+	if err != nil {
+		t.Fatal(err)
+	}
+	testsupport.CloseAfter(t, db)
+	times, v, at := db.Vaults().AbsentFiles(), domain.Vault{ID: "01VAULT0000000000000000000"}, testsupport.GetEpoch()
+	var reported []domain.VaultID
+	complete := file.NewCompleteAbsentFiles(times, func(ctx context.Context, v domain.Vault) {
+		recorded, err := times.ListCompleteTimes(ctx, v)
+		if err != nil || !recorded["org.example.cloud"].Equal(at) {
+			t.Errorf("reported with the times %v (%v), want %v", recorded, err, at)
+		}
+		reported = append(reported, v.ID)
+	})
+
+	if err := complete.Execute(t.Context(), v, "org.example.cloud", at); err != nil {
+		t.Fatal(err)
+	}
+	if len(reported) != 1 || reported[0] != v.ID {
+		t.Errorf("reported %v, want the vault once", reported)
+	}
+
+	ended, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := complete.Execute(ended, v, "org.example.cloud", at); err == nil || len(reported) != 1 {
+		t.Errorf("a time that was not recorded gave %v and the reports %v, want an error and no report", err, reported)
+	}
+}

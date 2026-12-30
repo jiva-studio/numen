@@ -2,6 +2,7 @@ package vaultnames
 
 import (
 	"context"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -33,4 +34,8 @@ func (a *absent) FillFile(ctx context.Context, path, storeName string) error {
 func (a *absent) EvictFile(ctx context.Context, path, expectedHash string) error {
 	_, err := run(ctx, a.names, path, func(name string) (struct{}, error) { return struct{}{}, a.inner.EvictFile(ctx, name, expectedHash) })
 	return err
+}
+
+func (a *absent) CompleteAbsentFiles(ctx context.Context, at time.Time) error {
+	return a.inner.CompleteAbsentFiles(ctx, at)
 }

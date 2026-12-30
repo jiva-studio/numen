@@ -97,3 +97,25 @@ func TestDetectMovesFindsNoRemovalForAnIgnoredFileWhenAFileWithItsNameInAnotherC
 		t.Errorf("after the delay moves = %+v, removals = %+v, want neither for a file the vault ignores", waited.Moves, waited.Removals)
 	}
 }
+
+func TestDetectMovesFindsTheCaseOnlyRenamesOfFilesWithOneContent(t *testing.T) {
+	df := newDetectFixture()
+	records := []transfer.FileRecord{makeDetectRecord(1, "Notes/Plan.md", "buy milk"), makeDetectRecord(2, "Notes/Copy.md", "buy milk")}
+	for _, path := range []string{"notes/Plan.md", "notes/Copy.md"} {
+		df.state.sightings[path] = makeSettledSnapshot(df.clock.now, "buy milk")
+	}
+
+	found, err := df.uc.Execute(t.Context(), transfer.ScanInput{VaultID: "v1", Records: records}, df.state.sightings)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(found.Moves) != 2 || len(found.Removals) != 0 {
+		t.Fatalf("moves = %+v, removals = %+v, want two moves", found.Moves, found.Removals)
+	}
+	for i, want := range []string{"Notes/Copy.md", "Notes/Plan.md"} {
+		if move := found.Moves[i]; move.Record.Path != want || move.To != "n"+want[1:] {
+			t.Errorf("move = %s to %s, want %s to n%s", move.Record.Path, move.To, want, want[1:])
+		}
+	}
+}

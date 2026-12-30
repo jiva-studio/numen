@@ -52,7 +52,7 @@ func newMovedVersionsScene(t *testing.T) *movedVersionsScene {
 	texts := textversiontest.NewVersionsOfAnyPlugin(s.texts.Versions, s.texts.Files, s.texts.Readers, s.texts.Clock)
 	s.lost = textversion.LostTextDeps{
 		Texts: texts.Texts, Moves: heldMoves{VaultWriters: wiring.Writers, held: s.held},
-		Files: textversion.NewFileLists(textversiontest.InstalledPlugins{}, db.Vaults().AbsentFiles()), Clock: wiring.Clock, Report: func(domain.VaultID) {},
+		Files: textversion.NewFileLists(textversiontest.InstalledPlugins{}, db.Vaults().AbsentFiles(), db.Vaults().AbsentFiles()), Clock: wiring.Clock, Report: func(domain.VaultID) {},
 	}
 	if _, err := s.refresh.Execute(t.Context(), v, []string{entropyTalk}); err != nil {
 		t.Fatal(err)

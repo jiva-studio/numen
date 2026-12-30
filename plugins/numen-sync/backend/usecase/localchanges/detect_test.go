@@ -74,6 +74,8 @@ func (f *detectFakeAbsent) ListAbsentFiles(_ context.Context) ([]host.AbsentFile
 func (f *detectFakeAbsent) FillFile(_ context.Context, _, _ string) error  { return nil }
 func (f *detectFakeAbsent) EvictFile(_ context.Context, _, _ string) error { return nil }
 
+func (f *detectFakeAbsent) CompleteAbsentFiles(context.Context, time.Time) error { return nil }
+
 type detectFakeHost struct {
 	files  *detectFakeFiles
 	absent *detectFakeAbsent
@@ -605,5 +607,56 @@ func TestDetectMoves_ListsAFileReplacedByAFolderOfItsNameAsRemovedOnceTheDelayPa
 
 	if err != nil || len(found.Removals) != 1 || found.Removals[0].Path != "Projects" {
 		t.Errorf("Execute() = (%+v, %v), want the file Projects removed", found.Removals, err)
+	}
+}
+
+func TestDetectMoves_HoldsARemovalUntilTheFileWithItsContentIsSent(t *testing.T) {
+	const content = "pdf bytes"
+	for name, one := range map[string]note.FileSnapshot{
+		"a settled file": makeSettledSnapshot(newDetectFixture().clock.now, content),
+		"a file written now": {
+			Hash: note.Hash([]byte(content)), Size: int64(len(content)), ModifiedAt: newDetectFixture().clock.now.UnixNano(),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			df := newDetectFixture()
+			records := []transfer.FileRecord{makeDetectRecord(1, "Papers/A.pdf", content), makeDetectRecord(2, "Papers/B.pdf", content)}
+			since := df.clock.now.Add(-df.delay).UnixNano()
+			df.state.absences["Papers/A.pdf"], df.state.absences["Papers/B.pdf"] = since, since
+			df.state.sightings["Archive/C.pdf"] = one
+			in := transfer.ScanInput{VaultID: "v1", Records: records, Bases: transfer.GetBases(records)}
+
+			before, err := df.uc.Execute(t.Context(), in, df.state.sightings)
+			if err != nil {
+				t.Fatal(err)
+			}
+			in.Records = append(in.Records, makeDetectRecord(3, "Archive/C.pdf", content))
+			in.Bases = transfer.GetBases(in.Records)
+			after, err := df.uc.Execute(t.Context(), in, df.state.sightings)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if len(before.Moves) != 0 || len(before.Removals) != 0 {
+				t.Errorf("before the file is sent: moves = %+v, removals = %+v, want neither", before.Moves, before.Removals)
+			}
+			if len(after.Removals) != 2 {
+				t.Errorf("once the file is sent: removals = %+v, want both files", after.Removals)
+			}
+		})
+	}
+}
+
+func TestDetectMoves_HoldsARemovalWhileItsContentWaitsAtThePathOfAnotherFile(t *testing.T) {
+	df := newDetectFixture()
+	records := []transfer.FileRecord{makeDetectRecord(1, "Papers/Draft.pdf", "the final text"), makeDetectRecord(2, "Papers/Report.pdf", "the first text")}
+	df.state.absences["Papers/Draft.pdf"] = df.clock.now.Add(-df.delay).UnixNano()
+	df.state.sightings["Papers/Report.pdf"] = makeSettledSnapshot(df.clock.now, "the final text")
+	in := transfer.ScanInput{VaultID: "v1", Records: records, Bases: transfer.GetBases(records)}
+
+	found, err := df.uc.Execute(t.Context(), in, df.state.sightings)
+
+	if err != nil || len(found.Moves) != 0 || len(found.Removals) != 0 {
+		t.Errorf("Execute() = (%+v, %v), want no move and no removal", found, err)
 	}
 }

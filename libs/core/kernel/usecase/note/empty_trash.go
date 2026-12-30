@@ -13,10 +13,17 @@ import (
 type EmptyTrash struct {
 	writers   TrashEmptiers
 	admission vaultport.WriteAdmission
+	report    func(domain.VaultID)
 }
 
 func NewEmptyTrash(writers TrashEmptiers, admission vaultport.WriteAdmission) EmptyTrash {
-	return EmptyTrash{writers: writers, admission: admission}
+	return EmptyTrash{writers: writers, admission: admission, report: func(domain.VaultID) {}}
+}
+
+// WithReport returns the use case with report receiving each vault whose trash was emptied.
+func (u EmptyTrash) WithReport(report func(domain.VaultID)) EmptyTrash {
+	u.report = report
+	return u
 }
 
 // Execute deletes the trash content permanently and returns the paths it could
@@ -34,5 +41,7 @@ func (u EmptyTrash) Execute(ctx context.Context, v domain.Vault) ([]string, erro
 	if err != nil {
 		return nil, err
 	}
-	return writer.ClearTrash(ctx)
+	undeleted, err := writer.ClearTrash(ctx)
+	u.report(v.ID)
+	return undeleted, err
 }

@@ -1302,6 +1302,95 @@ func (x *EvictFileResponse) GetError() ErrorCode {
 	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
+type CompleteAbsentFilesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// When the plugin started to read the list of files, not when it finished, in milliseconds since the Unix epoch.
+	CompleteUnixMs int64 `protobuf:"varint,1,opt,name=complete_unix_ms,json=completeUnixMs,proto3" json:"complete_unix_ms,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CompleteAbsentFilesRequest) Reset() {
+	*x = CompleteAbsentFilesRequest{}
+	mi := &file_numen_v1_hostvault_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompleteAbsentFilesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompleteAbsentFilesRequest) ProtoMessage() {}
+
+func (x *CompleteAbsentFilesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_hostvault_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompleteAbsentFilesRequest.ProtoReflect.Descriptor instead.
+func (*CompleteAbsentFilesRequest) Descriptor() ([]byte, []int) {
+	return file_numen_v1_hostvault_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *CompleteAbsentFilesRequest) GetCompleteUnixMs() int64 {
+	if x != nil {
+		return x.CompleteUnixMs
+	}
+	return 0
+}
+
+type CompleteAbsentFilesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Error         ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompleteAbsentFilesResponse) Reset() {
+	*x = CompleteAbsentFilesResponse{}
+	mi := &file_numen_v1_hostvault_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompleteAbsentFilesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompleteAbsentFilesResponse) ProtoMessage() {}
+
+func (x *CompleteAbsentFilesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_hostvault_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompleteAbsentFilesResponse.ProtoReflect.Descriptor instead.
+func (*CompleteAbsentFilesResponse) Descriptor() ([]byte, []int) {
+	return file_numen_v1_hostvault_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *CompleteAbsentFilesResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
 var File_numen_v1_hostvault_proto protoreflect.FileDescriptor
 
 const file_numen_v1_hostvault_proto_rawDesc = "" +
@@ -1373,12 +1462,16 @@ const file_numen_v1_hostvault_proto_rawDesc = "" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12#\n" +
 	"\rexpected_hash\x18\x02 \x01(\tR\fexpectedHash\">\n" +
 	"\x11EvictFileResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"F\n" +
+	"\x1aCompleteAbsentFilesRequest\x12(\n" +
+	"\x10complete_unix_ms\x18\x01 \x01(\x03R\x0ecompleteUnixMs\"H\n" +
+	"\x1bCompleteAbsentFilesResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error*\x8c\x01\n" +
 	"\x0eHostIndexState\x12 \n" +
 	"\x1cHOST_INDEX_STATE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18HOST_INDEX_STATE_INDEXED\x10\x01\x12\x1d\n" +
 	"\x19HOST_INDEX_STATE_INDEXING\x10\x02\x12\x1b\n" +
-	"\x17HOST_INDEX_STATE_FAILED\x10\x032\x8e\a\n" +
+	"\x17HOST_INDEX_STATE_FAILED\x10\x032\xf2\a\n" +
 	"\x10HostVaultService\x12M\n" +
 	"\fGetHostVault\x12\x1d.numen.v1.GetHostVaultRequest\x1a\x1e.numen.v1.GetHostVaultResponse\x12G\n" +
 	"\n" +
@@ -1391,7 +1484,8 @@ const file_numen_v1_hostvault_proto_rawDesc = "" +
 	"\x0ePutAbsentFiles\x12\x1f.numen.v1.PutAbsentFilesRequest\x1a .numen.v1.PutAbsentFilesResponse\x12V\n" +
 	"\x0fListAbsentFiles\x12 .numen.v1.ListAbsentFilesRequest\x1a!.numen.v1.ListAbsentFilesResponse\x12A\n" +
 	"\bFillFile\x12\x19.numen.v1.FillFileRequest\x1a\x1a.numen.v1.FillFileResponse\x12D\n" +
-	"\tEvictFile\x12\x1a.numen.v1.EvictFileRequest\x1a\x1b.numen.v1.EvictFileResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"\tEvictFile\x12\x1a.numen.v1.EvictFileRequest\x1a\x1b.numen.v1.EvictFileResponse\x12b\n" +
+	"\x13CompleteAbsentFiles\x12$.numen.v1.CompleteAbsentFilesRequest\x1a%.numen.v1.CompleteAbsentFilesResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_hostvault_proto_rawDescOnce sync.Once
@@ -1406,78 +1500,83 @@ func file_numen_v1_hostvault_proto_rawDescGZIP() []byte {
 }
 
 var file_numen_v1_hostvault_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_numen_v1_hostvault_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_numen_v1_hostvault_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_numen_v1_hostvault_proto_goTypes = []any{
-	(HostIndexState)(0),               // 0: numen.v1.HostIndexState
-	(*IndexVaultRequest)(nil),         // 1: numen.v1.IndexVaultRequest
-	(*IndexVaultResponse)(nil),        // 2: numen.v1.IndexVaultResponse
-	(*WatchIndexChangesRequest)(nil),  // 3: numen.v1.WatchIndexChangesRequest
-	(*WatchIndexChangesResponse)(nil), // 4: numen.v1.WatchIndexChangesResponse
-	(*GetHostVaultRequest)(nil),       // 5: numen.v1.GetHostVaultRequest
-	(*GetHostVaultResponse)(nil),      // 6: numen.v1.GetHostVaultResponse
-	(*LockVaultRequest)(nil),          // 7: numen.v1.LockVaultRequest
-	(*LockVaultResponse)(nil),         // 8: numen.v1.LockVaultResponse
-	(*UnlockVaultRequest)(nil),        // 9: numen.v1.UnlockVaultRequest
-	(*UnlockVaultResponse)(nil),       // 10: numen.v1.UnlockVaultResponse
-	(*ListParseProblemsRequest)(nil),  // 11: numen.v1.ListParseProblemsRequest
-	(*HostParseProblem)(nil),          // 12: numen.v1.HostParseProblem
-	(*ListParseProblemsResponse)(nil), // 13: numen.v1.ListParseProblemsResponse
-	(*ListVaultProblemsRequest)(nil),  // 14: numen.v1.ListVaultProblemsRequest
-	(*HostVaultProblem)(nil),          // 15: numen.v1.HostVaultProblem
-	(*ListVaultProblemsResponse)(nil), // 16: numen.v1.ListVaultProblemsResponse
-	(*HostAbsentFile)(nil),            // 17: numen.v1.HostAbsentFile
-	(*PutAbsentFilesRequest)(nil),     // 18: numen.v1.PutAbsentFilesRequest
-	(*PutAbsentFilesResponse)(nil),    // 19: numen.v1.PutAbsentFilesResponse
-	(*ListAbsentFilesRequest)(nil),    // 20: numen.v1.ListAbsentFilesRequest
-	(*ListAbsentFilesResponse)(nil),   // 21: numen.v1.ListAbsentFilesResponse
-	(*FillFileRequest)(nil),           // 22: numen.v1.FillFileRequest
-	(*FillFileResponse)(nil),          // 23: numen.v1.FillFileResponse
-	(*EvictFileRequest)(nil),          // 24: numen.v1.EvictFileRequest
-	(*EvictFileResponse)(nil),         // 25: numen.v1.EvictFileResponse
-	(ErrorCode)(0),                    // 26: numen.v1.ErrorCode
+	(HostIndexState)(0),                 // 0: numen.v1.HostIndexState
+	(*IndexVaultRequest)(nil),           // 1: numen.v1.IndexVaultRequest
+	(*IndexVaultResponse)(nil),          // 2: numen.v1.IndexVaultResponse
+	(*WatchIndexChangesRequest)(nil),    // 3: numen.v1.WatchIndexChangesRequest
+	(*WatchIndexChangesResponse)(nil),   // 4: numen.v1.WatchIndexChangesResponse
+	(*GetHostVaultRequest)(nil),         // 5: numen.v1.GetHostVaultRequest
+	(*GetHostVaultResponse)(nil),        // 6: numen.v1.GetHostVaultResponse
+	(*LockVaultRequest)(nil),            // 7: numen.v1.LockVaultRequest
+	(*LockVaultResponse)(nil),           // 8: numen.v1.LockVaultResponse
+	(*UnlockVaultRequest)(nil),          // 9: numen.v1.UnlockVaultRequest
+	(*UnlockVaultResponse)(nil),         // 10: numen.v1.UnlockVaultResponse
+	(*ListParseProblemsRequest)(nil),    // 11: numen.v1.ListParseProblemsRequest
+	(*HostParseProblem)(nil),            // 12: numen.v1.HostParseProblem
+	(*ListParseProblemsResponse)(nil),   // 13: numen.v1.ListParseProblemsResponse
+	(*ListVaultProblemsRequest)(nil),    // 14: numen.v1.ListVaultProblemsRequest
+	(*HostVaultProblem)(nil),            // 15: numen.v1.HostVaultProblem
+	(*ListVaultProblemsResponse)(nil),   // 16: numen.v1.ListVaultProblemsResponse
+	(*HostAbsentFile)(nil),              // 17: numen.v1.HostAbsentFile
+	(*PutAbsentFilesRequest)(nil),       // 18: numen.v1.PutAbsentFilesRequest
+	(*PutAbsentFilesResponse)(nil),      // 19: numen.v1.PutAbsentFilesResponse
+	(*ListAbsentFilesRequest)(nil),      // 20: numen.v1.ListAbsentFilesRequest
+	(*ListAbsentFilesResponse)(nil),     // 21: numen.v1.ListAbsentFilesResponse
+	(*FillFileRequest)(nil),             // 22: numen.v1.FillFileRequest
+	(*FillFileResponse)(nil),            // 23: numen.v1.FillFileResponse
+	(*EvictFileRequest)(nil),            // 24: numen.v1.EvictFileRequest
+	(*EvictFileResponse)(nil),           // 25: numen.v1.EvictFileResponse
+	(*CompleteAbsentFilesRequest)(nil),  // 26: numen.v1.CompleteAbsentFilesRequest
+	(*CompleteAbsentFilesResponse)(nil), // 27: numen.v1.CompleteAbsentFilesResponse
+	(ErrorCode)(0),                      // 28: numen.v1.ErrorCode
 }
 var file_numen_v1_hostvault_proto_depIdxs = []int32{
-	26, // 0: numen.v1.IndexVaultResponse.error:type_name -> numen.v1.ErrorCode
+	28, // 0: numen.v1.IndexVaultResponse.error:type_name -> numen.v1.ErrorCode
 	0,  // 1: numen.v1.IndexVaultResponse.state:type_name -> numen.v1.HostIndexState
-	26, // 2: numen.v1.GetHostVaultResponse.error:type_name -> numen.v1.ErrorCode
-	26, // 3: numen.v1.LockVaultResponse.error:type_name -> numen.v1.ErrorCode
-	26, // 4: numen.v1.ListParseProblemsResponse.error:type_name -> numen.v1.ErrorCode
+	28, // 2: numen.v1.GetHostVaultResponse.error:type_name -> numen.v1.ErrorCode
+	28, // 3: numen.v1.LockVaultResponse.error:type_name -> numen.v1.ErrorCode
+	28, // 4: numen.v1.ListParseProblemsResponse.error:type_name -> numen.v1.ErrorCode
 	12, // 5: numen.v1.ListParseProblemsResponse.problems:type_name -> numen.v1.HostParseProblem
-	26, // 6: numen.v1.ListVaultProblemsResponse.error:type_name -> numen.v1.ErrorCode
+	28, // 6: numen.v1.ListVaultProblemsResponse.error:type_name -> numen.v1.ErrorCode
 	15, // 7: numen.v1.ListVaultProblemsResponse.problems:type_name -> numen.v1.HostVaultProblem
 	17, // 8: numen.v1.PutAbsentFilesRequest.files:type_name -> numen.v1.HostAbsentFile
-	26, // 9: numen.v1.PutAbsentFilesResponse.error:type_name -> numen.v1.ErrorCode
-	26, // 10: numen.v1.ListAbsentFilesResponse.error:type_name -> numen.v1.ErrorCode
+	28, // 9: numen.v1.PutAbsentFilesResponse.error:type_name -> numen.v1.ErrorCode
+	28, // 10: numen.v1.ListAbsentFilesResponse.error:type_name -> numen.v1.ErrorCode
 	17, // 11: numen.v1.ListAbsentFilesResponse.files:type_name -> numen.v1.HostAbsentFile
-	26, // 12: numen.v1.FillFileResponse.error:type_name -> numen.v1.ErrorCode
-	26, // 13: numen.v1.EvictFileResponse.error:type_name -> numen.v1.ErrorCode
-	5,  // 14: numen.v1.HostVaultService.GetHostVault:input_type -> numen.v1.GetHostVaultRequest
-	1,  // 15: numen.v1.HostVaultService.IndexVault:input_type -> numen.v1.IndexVaultRequest
-	7,  // 16: numen.v1.HostVaultService.LockVault:input_type -> numen.v1.LockVaultRequest
-	9,  // 17: numen.v1.HostVaultService.UnlockVault:input_type -> numen.v1.UnlockVaultRequest
-	11, // 18: numen.v1.HostVaultService.ListParseProblems:input_type -> numen.v1.ListParseProblemsRequest
-	14, // 19: numen.v1.HostVaultService.ListVaultProblems:input_type -> numen.v1.ListVaultProblemsRequest
-	3,  // 20: numen.v1.HostVaultService.WatchIndexChanges:input_type -> numen.v1.WatchIndexChangesRequest
-	18, // 21: numen.v1.HostVaultService.PutAbsentFiles:input_type -> numen.v1.PutAbsentFilesRequest
-	20, // 22: numen.v1.HostVaultService.ListAbsentFiles:input_type -> numen.v1.ListAbsentFilesRequest
-	22, // 23: numen.v1.HostVaultService.FillFile:input_type -> numen.v1.FillFileRequest
-	24, // 24: numen.v1.HostVaultService.EvictFile:input_type -> numen.v1.EvictFileRequest
-	6,  // 25: numen.v1.HostVaultService.GetHostVault:output_type -> numen.v1.GetHostVaultResponse
-	2,  // 26: numen.v1.HostVaultService.IndexVault:output_type -> numen.v1.IndexVaultResponse
-	8,  // 27: numen.v1.HostVaultService.LockVault:output_type -> numen.v1.LockVaultResponse
-	10, // 28: numen.v1.HostVaultService.UnlockVault:output_type -> numen.v1.UnlockVaultResponse
-	13, // 29: numen.v1.HostVaultService.ListParseProblems:output_type -> numen.v1.ListParseProblemsResponse
-	16, // 30: numen.v1.HostVaultService.ListVaultProblems:output_type -> numen.v1.ListVaultProblemsResponse
-	4,  // 31: numen.v1.HostVaultService.WatchIndexChanges:output_type -> numen.v1.WatchIndexChangesResponse
-	19, // 32: numen.v1.HostVaultService.PutAbsentFiles:output_type -> numen.v1.PutAbsentFilesResponse
-	21, // 33: numen.v1.HostVaultService.ListAbsentFiles:output_type -> numen.v1.ListAbsentFilesResponse
-	23, // 34: numen.v1.HostVaultService.FillFile:output_type -> numen.v1.FillFileResponse
-	25, // 35: numen.v1.HostVaultService.EvictFile:output_type -> numen.v1.EvictFileResponse
-	25, // [25:36] is the sub-list for method output_type
-	14, // [14:25] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	28, // 12: numen.v1.FillFileResponse.error:type_name -> numen.v1.ErrorCode
+	28, // 13: numen.v1.EvictFileResponse.error:type_name -> numen.v1.ErrorCode
+	28, // 14: numen.v1.CompleteAbsentFilesResponse.error:type_name -> numen.v1.ErrorCode
+	5,  // 15: numen.v1.HostVaultService.GetHostVault:input_type -> numen.v1.GetHostVaultRequest
+	1,  // 16: numen.v1.HostVaultService.IndexVault:input_type -> numen.v1.IndexVaultRequest
+	7,  // 17: numen.v1.HostVaultService.LockVault:input_type -> numen.v1.LockVaultRequest
+	9,  // 18: numen.v1.HostVaultService.UnlockVault:input_type -> numen.v1.UnlockVaultRequest
+	11, // 19: numen.v1.HostVaultService.ListParseProblems:input_type -> numen.v1.ListParseProblemsRequest
+	14, // 20: numen.v1.HostVaultService.ListVaultProblems:input_type -> numen.v1.ListVaultProblemsRequest
+	3,  // 21: numen.v1.HostVaultService.WatchIndexChanges:input_type -> numen.v1.WatchIndexChangesRequest
+	18, // 22: numen.v1.HostVaultService.PutAbsentFiles:input_type -> numen.v1.PutAbsentFilesRequest
+	20, // 23: numen.v1.HostVaultService.ListAbsentFiles:input_type -> numen.v1.ListAbsentFilesRequest
+	22, // 24: numen.v1.HostVaultService.FillFile:input_type -> numen.v1.FillFileRequest
+	24, // 25: numen.v1.HostVaultService.EvictFile:input_type -> numen.v1.EvictFileRequest
+	26, // 26: numen.v1.HostVaultService.CompleteAbsentFiles:input_type -> numen.v1.CompleteAbsentFilesRequest
+	6,  // 27: numen.v1.HostVaultService.GetHostVault:output_type -> numen.v1.GetHostVaultResponse
+	2,  // 28: numen.v1.HostVaultService.IndexVault:output_type -> numen.v1.IndexVaultResponse
+	8,  // 29: numen.v1.HostVaultService.LockVault:output_type -> numen.v1.LockVaultResponse
+	10, // 30: numen.v1.HostVaultService.UnlockVault:output_type -> numen.v1.UnlockVaultResponse
+	13, // 31: numen.v1.HostVaultService.ListParseProblems:output_type -> numen.v1.ListParseProblemsResponse
+	16, // 32: numen.v1.HostVaultService.ListVaultProblems:output_type -> numen.v1.ListVaultProblemsResponse
+	4,  // 33: numen.v1.HostVaultService.WatchIndexChanges:output_type -> numen.v1.WatchIndexChangesResponse
+	19, // 34: numen.v1.HostVaultService.PutAbsentFiles:output_type -> numen.v1.PutAbsentFilesResponse
+	21, // 35: numen.v1.HostVaultService.ListAbsentFiles:output_type -> numen.v1.ListAbsentFilesResponse
+	23, // 36: numen.v1.HostVaultService.FillFile:output_type -> numen.v1.FillFileResponse
+	25, // 37: numen.v1.HostVaultService.EvictFile:output_type -> numen.v1.EvictFileResponse
+	27, // 38: numen.v1.HostVaultService.CompleteAbsentFiles:output_type -> numen.v1.CompleteAbsentFilesResponse
+	27, // [27:39] is the sub-list for method output_type
+	15, // [15:27] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_hostvault_proto_init() }
@@ -1492,7 +1591,7 @@ func file_numen_v1_hostvault_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_hostvault_proto_rawDesc), len(file_numen_v1_hostvault_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   25,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

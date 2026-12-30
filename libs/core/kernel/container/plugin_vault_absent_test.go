@@ -1,6 +1,7 @@
 package container_test
 
 import (
+	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
@@ -24,13 +25,17 @@ const (
 	guideContent = "the guide, page one"
 )
 
-func newCloudInstallation(t *testing.T) container.TestInstallation {
+func newCloudInstallation(t *testing.T, capabilities ...string) container.TestInstallation {
 	t.Helper()
+	declared, err := json.Marshal(append([]string{}, capabilities...))
+	if err != nil {
+		t.Fatal(err)
+	}
 	plugins := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(plugins, "cloud"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"id": "` + cloudPlugin + `", "name": "Cloud", "version": "1.0.0", "targets": ["desktop.notes"]}`
+	manifest := `{"id": "` + cloudPlugin + `", "name": "Cloud", "version": "1.0.0", "targets": ["desktop.notes"], "capabilities": ` + string(declared) + `}`
 	if err := os.WriteFile(filepath.Join(plugins, "cloud", "manifest.json"), []byte(manifest), 0o600); err != nil {
 		t.Fatal(err)
 	}

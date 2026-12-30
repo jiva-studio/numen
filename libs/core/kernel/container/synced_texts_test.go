@@ -31,7 +31,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textstore"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion/textversiontest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -43,6 +42,7 @@ const (
 	tidesWords = "The tide comes in twice a day and covers the path along the lower rocks."
 	heronWords = "The heron stands in the reeds until a fish passes."
 	notePath   = "Reading list.md"
+	fileLister = "files.provider"
 )
 
 func getSharedFiles() map[string]string {
@@ -100,11 +100,14 @@ type syncedDevice struct {
 	parts   vaultwiring.Parts
 	vectors vaultwiring.VectorFiles
 	source  *sourcefake.Source
+	clock   *testsupport.ManualClock
 }
 
-func openSyncedDevice(t *testing.T, model shoreModel, files map[string]string) *syncedDevice {
+func openSyncedDevice(t *testing.T, model shoreModel, files map[string]string, capabilities ...string) *syncedDevice {
 	t.Helper()
-	cfg := newCloudInstallation(t)
+	cfg := newCloudInstallation(t, capabilities...)
+	clock := testsupport.NewClockAt(testsupport.GetMachine().Now())
+	cfg.SetClock(clock)
 	db, err := container.OpenIndex(cfg.Config, cfg.Resources, t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -112,7 +115,7 @@ func openSyncedDevice(t *testing.T, model shoreModel, files map[string]string) *
 	testsupport.CloseAfter(t, db)
 	content := map[string]string{notePath: "# Reading list\n\nTo read in the garden.\n"}
 	maps.Copy(content, files)
-	d := &syncedDevice{db: db, vault: vaulttest.NewVault(t, content)}
+	d := &syncedDevice{db: db, vault: vaulttest.NewVault(t, content), clock: clock}
 	d.plan, d.parts = container.OpenIndexedVault(cfg, db)
 	d.source = sourcefake.Wrap(model).UseNearest(search.NewFindNearest(db.Chunks().Search()).Execute)
 	d.source.Queries = embedQueries
@@ -128,7 +131,12 @@ func openSyncedDevice(t *testing.T, model shoreModel, files map[string]string) *
 
 func openReadingComputer(t *testing.T) *syncedDevice {
 	t.Helper()
-	computer := openSyncedDevice(t, shoreModel{t: t}, getSharedFiles())
+	return openReadingDevice(t, fileLister)
+}
+
+func openReadingDevice(t *testing.T, capabilities ...string) *syncedDevice {
+	t.Helper()
+	computer := openSyncedDevice(t, shoreModel{t: t}, getSharedFiles(), capabilities...)
 	stores := textstore.NewStores(computer.db.DB, computer.vault)
 	texts := textversiontest.NewVersionsOfAnyPlugin(stores.Versions, stores.Files, stores.Readers, stores.Clock)
 	texts.PutText(t, computer.vault, tidesPath, bookReader, "book", tidesWords)
@@ -142,7 +150,7 @@ func openReadingComputer(t *testing.T) *syncedDevice {
 
 func openPhone(t *testing.T, files map[string]string) *syncedDevice {
 	t.Helper()
-	return openSyncedDevice(t, shoreModel{t: t, isAlone: true}, files)
+	return openSyncedDevice(t, shoreModel{t: t, isAlone: true}, files, fileLister)
 }
 
 func (d *syncedDevice) index(t *testing.T) vaultreading.IndexResult {
@@ -178,6 +186,23 @@ func (d *syncedDevice) list(t *testing.T, provider string, files map[string]stri
 	}
 	if err := d.parts.AbsentFiles.PutAbsentFiles(t.Context(), d.vault, entries); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// completeList states that the provider listed every file of the vault now.
+func (d *syncedDevice) completeList(t *testing.T) {
+	t.Helper()
+	at := d.clock.Advance(time.Minute)
+	if err := d.db.Vaults().AbsentFiles().PutCompleteTime(t.Context(), d.vault, cloudPlugin, at); err != nil {
+		t.Fatal(err)
+	}
+	d.clock.Advance(time.Minute)
+}
+
+func (d *syncedDevice) requireTexts(t *testing.T, step string, want int) {
+	t.Helper()
+	if got := d.listTexts(t); len(got) != want {
+		t.Errorf("%s: the texts are %v, want %d", step, got, want)
 	}
 }
 
@@ -477,18 +502,7 @@ func (d *syncedDevice) deleteBook(t *testing.T) {
 	d.index(t)
 }
 
-func (d *syncedDevice) deleteTextsLostTwoDaysAgo(t *testing.T, plugins textversiontest.InstalledPlugins) {
-	t.Helper()
-	lost := textversion.NewDeleteLostTexts(textversion.LostTextDeps{
-		Texts: d.parts.TextVersions.Texts, Moves: d.parts.Writers, Files: textversion.NewFileLists(plugins, d.parts.AbsentFiles),
-		Clock: testsupport.NewClockAt(d.parts.Clock.Now().Add(48 * time.Hour)), Report: func(domain.VaultID) {},
-	})
-	if err := lost.Execute(t.Context(), d.vault); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// A device with a plugin that lists files does not know whether another device still has the book.
+// The list of the provider is not known to be complete, so another device can still have the book.
 func TestABookDeletedOnOneDeviceIsFoundOnTheOtherThatHasIt(t *testing.T) {
 	t.Parallel()
 	first, second := openReadingComputer(t), openPhone(t, getSharedFiles())
@@ -496,7 +510,6 @@ func TestABookDeletedOnOneDeviceIsFoundOnTheOtherThatHasIt(t *testing.T) {
 	second.index(t)
 	second.deleteBook(t)
 
-	second.deleteTextsLostTwoDaysAgo(t, textversiontest.InstalledPlugins{"files.provider"})
 	first.receive(t, second)
 	first.index(t)
 
@@ -509,16 +522,49 @@ func TestABookDeletedOnOneDeviceIsFoundOnTheOtherThatHasIt(t *testing.T) {
 	}
 }
 
+func TestTheTextOfADeletedBookIsDeletedOnBothDevices(t *testing.T) {
+	t.Parallel()
+	first, second := openReadingComputer(t), openPhone(t, getSharedFiles())
+	second.receive(t, first)
+	second.index(t)
+	second.completeList(t)
+	second.deleteBook(t)
+	second.requireTexts(t, "the list is older than the loss", 2)
+	first.deleteBook(t)
+	first.requireTexts(t, "the provider never listed all files", 2)
+
+	second.completeList(t)
+	second.index(t)
+	second.requireTexts(t, "the device that listed all files", 1)
+	first.receive(t, second)
+	first.index(t)
+
+	first.requireTexts(t, "the other device", 1)
+	first.requireFound(t, "heron", heronPath)
+	second.requireFound(t, "heron", heronPath)
+}
+
+func TestTheTextOfAListedFileStaysAfterACompleteList(t *testing.T) {
+	t.Parallel()
+	computer, phone := openReadingComputer(t), openPhone(t, nil)
+	phone.list(t, cloudPlugin, getSharedFiles())
+	phone.receive(t, computer)
+	phone.index(t)
+
+	phone.completeList(t)
+	phone.index(t)
+
+	phone.requireTexts(t, "both files are listed", 2)
+	phone.requireFound(t, "tide", tidesPath)
+}
+
 func TestTheTextOfADeletedBookIsDeletedOnADeviceWithoutAFileList(t *testing.T) {
 	t.Parallel()
-	computer := openReadingComputer(t)
+	computer := openReadingDevice(t)
+
 	computer.deleteBook(t)
 
-	computer.deleteTextsLostTwoDaysAgo(t, textversiontest.InstalledPlugins{})
-
-	if got := computer.listTexts(t); len(got) != 1 {
-		t.Errorf("the texts are %v, want the one of the recording", got)
-	}
+	computer.requireTexts(t, "the book is deleted", 1)
 	computer.requireFound(t, "heron", heronPath)
 }
 
@@ -583,9 +629,13 @@ func TestARenamedFileKeepsTheFileOfItsText(t *testing.T) {
 		t.Fatal(err)
 	}
 	phone.list(t, cloudPlugin, map[string]string{renamed: getSharedFiles()[tidesPath]})
+	for _, one := range []*syncedDevice{computer, phone} {
+		one.completeList(t)
+	}
 	phone.receive(t, computer)
 	phone.index(t)
 	computer.receive(t, phone)
+	computer.index(t)
 
 	if after := statTexts(t, computer); !slices.Equal(after, before) {
 		t.Errorf("the files of the texts are %v after the rename, want %v", after, before)

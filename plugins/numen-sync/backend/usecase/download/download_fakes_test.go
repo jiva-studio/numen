@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"slices"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -136,6 +137,8 @@ func (a *fakeAbsent) ListAbsentFiles(_ context.Context) ([]host.AbsentFile, erro
 
 func (a *fakeAbsent) FillFile(_ context.Context, _, _ string) error  { return nil }
 func (a *fakeAbsent) EvictFile(_ context.Context, _, _ string) error { return nil }
+
+func (a *fakeAbsent) CompleteAbsentFiles(context.Context, time.Time) error { return nil }
 
 type fakeHost struct {
 	stores  map[domain.VaultID]*fakeStore

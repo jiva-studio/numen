@@ -68,8 +68,9 @@ func NewSyncVaultReading(deps Deps, pass PassDeps, shares SharesReader) *syncvau
 		Push: steps.NewPush(
 			pass.Changes.NewReadChanges(), guard, commit.NewCommitMoves(commits), commit.NewCommitRemovals(commits), commit.NewCommitRevisions(commits), keys,
 		),
-		Pull:    pulls,
-		Reports: reports,
+		Pull:     pulls,
+		Reports:  reports,
+		FileList: steps.NewReportCompleteList(pass.Changes.Sightings),
 	})
 }
 

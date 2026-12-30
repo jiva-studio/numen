@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/download"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/localchanges"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/filelist"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/open"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/prepare"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/push"
@@ -66,6 +67,11 @@ func (g Passes) NewPrepare(sweep prepare.Sweeper, pull prepare.Puller, recovery 
 		Forget: g.Forget, Register: register, Settle: settle, Health: g.Health,
 		Unrestored: unrestored.NewReportUnrestoredFiles(unrestored.Deps{Unrestored: g.Unrestored, Records: g.State, Health: g.Health, Clock: g.Clock}),
 	})
+}
+
+// NewReportCompleteList returns the step that tells the host when it knows every file of a vault.
+func (g Passes) NewReportCompleteList(sightings ports.Sightings) *filelist.ReportCompleteList {
+	return filelist.NewReportCompleteList(filelist.Deps{Host: g.Host, Records: g.State, Sightings: sightings})
 }
 
 // NewSyncReceivedShares returns the pass over a vault that receives a share, which pulls with receive.

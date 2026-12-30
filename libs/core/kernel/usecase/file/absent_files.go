@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
@@ -257,6 +258,29 @@ func (u *ListAbsentFiles) Execute(ctx context.Context, v domain.Vault) ([]vault.
 	return u.absent.ListAbsentFiles(ctx, v)
 }
 
+// CompleteAbsentFiles records since when the files a provider lists of a vault are complete.
+type CompleteAbsentFiles struct {
+	times  vaultport.FileListTimes
+	report func(ctx context.Context, v domain.Vault)
+}
+
+// NewCompleteAbsentFiles returns the use case over the times. report, which may be nil, receives the vault once its time
+// is recorded.
+func NewCompleteAbsentFiles(times vaultport.FileListTimes, report func(ctx context.Context, v domain.Vault)) *CompleteAbsentFiles {
+	return &CompleteAbsentFiles{times: times, report: report}
+}
+
+// Execute records that at the time every file the vault had was on this device or listed by the provider.
+func (u *CompleteAbsentFiles) Execute(ctx context.Context, v domain.Vault, provider string, at time.Time) error {
+	if err := u.times.PutCompleteTime(ctx, v, provider, at); err != nil {
+		return err
+	}
+	if u.report != nil {
+		u.report(ctx, v)
+	}
+	return nil
+}
+
 // AbsentWriters opens a vault to place a file and to delete the bytes of one.
 type AbsentWriters interface {
 	vaultport.FolderWriters
@@ -265,10 +289,23 @@ type AbsentWriters interface {
 
 // Absent is the use cases over the registry of the absent files of the vaults of a host.
 type Absent struct {
-	Put   *PutAbsentFiles
-	List  *ListAbsentFiles
-	Evict *EvictFile
-	Fill  *FillFromStore
+	Put      *PutAbsentFiles
+	List     *ListAbsentFiles
+	Evict    *EvictFile
+	Fill     *FillFromStore
+	Complete *CompleteAbsentFiles
+}
+
+// AbsentDeps are what the use cases over the absent files are made over. ReportListed receives the paths that were listed
+// and ReportComplete a vault whose list is complete; both may be nil.
+type AbsentDeps struct {
+	Readers        vaultport.VaultReaders
+	Registry       vaultport.AbsentFiles
+	Times          vaultport.FileListTimes
+	Writers        AbsentWriters
+	Index          edit.IndexUpdater
+	ReportListed   func(ctx context.Context, v domain.Vault, paths []string)
+	ReportComplete func(ctx context.Context, v domain.Vault)
 }
 
 // StoreOpeners opens the store of one plugin in a vault.
@@ -295,20 +332,18 @@ func (u *FillFromStore) Execute(ctx context.Context, v domain.Vault, pluginID, p
 }
 
 // NewAbsent returns the use cases over the registry, or nil where there is no registry. openStore opens the store of the calling plugin in the vault of each fill.
-func NewAbsent[S StoreOpener](
-	readers vaultport.VaultReaders, registry vaultport.AbsentFiles, writers AbsentWriters, index edit.IndexUpdater, reportListed func(ctx context.Context, v domain.Vault, paths []string),
-	openStore func(v domain.Vault, pluginID string) (S, error),
-) *Absent {
-	if registry == nil {
+func NewAbsent[S StoreOpener](deps AbsentDeps, openStore func(v domain.Vault, pluginID string) (S, error)) *Absent {
+	if deps.Registry == nil {
 		return nil
 	}
 	return &Absent{
-		Put:   NewPutAbsentFiles(readers, registry, reportListed),
-		List:  NewListAbsentFiles(registry),
-		Evict: NewEvictFile(readers, registry, writers),
+		Put:   NewPutAbsentFiles(deps.Readers, deps.Registry, deps.ReportListed),
+		List:  NewListAbsentFiles(deps.Registry),
+		Evict: NewEvictFile(deps.Readers, deps.Registry, deps.Writers),
 		Fill: NewFillFromStore(openStoreOpener(openStore), func(store StoreFiles) *FillFile {
-			return NewFillFile(readers, registry, writers, store, index)
+			return NewFillFile(deps.Readers, deps.Registry, deps.Writers, store, deps.Index)
 		}),
+		Complete: NewCompleteAbsentFiles(deps.Times, deps.ReportComplete),
 	}
 }
 

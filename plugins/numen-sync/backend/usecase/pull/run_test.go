@@ -569,11 +569,49 @@ func TestExecute_StopsThePositionBeforeTheRemovalsThatWaitForTheAnswer(t *testin
 	w.Files.Stats["a.md"] = domain.FileStat{Path: "a.md", Hash: "h1"}
 	w.Revisions.Pages = []note.RevisionPage{{Changes: []*note.StoredRevision{w.MakeRemoval(12, queued.FileID, 2)}, NextSeq: 12, HeadSeq: 12}}
 
-	if _, err := execute(t, w); err != nil {
+	res, err := execute(t, w)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if res.IsComplete {
+		t.Error("the pull is complete while a removal waits")
 	}
 	if len(w.Transfers.Removals) != 0 || len(w.State.Records) != 1 || w.State.Link.ServerSeq != 11 {
 		t.Errorf("removals = %+v, records = %+v, ServerSeq = %d, want the file kept and the position before its removal",
 			w.Transfers.Removals, w.State.Records, w.State.Link.ServerSeq)
+	}
+}
+
+func TestExecute_IsCompleteOnlyWhenEveryChangeWasReadAndApplied(t *testing.T) {
+	for name, tc := range map[string]struct {
+		set  func(w *pulltest.World, page *note.RevisionPage)
+		want bool
+	}{
+		"every change was applied": {set: func(*pulltest.World, *note.RevisionPage) {}, want: true},
+		"nothing changed":          {set: func(_ *pulltest.World, page *note.RevisionPage) { page.Changes = nil }, want: true},
+		"the server went back": {set: func(w *pulltest.World, page *note.RevisionPage) {
+			w.State.Link.HighSeq, page.HeadSeq = 10, 9
+		}},
+		"the server holds more and the next page did not come": {set: func(w *pulltest.World, page *note.RevisionPage) {
+			page.HasMore = true
+			w.Format.CheckPageErr = note.ErrPageStuck
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := pulltest.NewWorld(t)
+			plan, _ := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "Plan.md", []byte("tea"))
+			page := note.RevisionPage{Changes: []*note.StoredRevision{plan}, NextSeq: 1, HeadSeq: 1}
+			tc.set(w, &page)
+			w.Revisions.Pages = []note.RevisionPage{page}
+
+			res, err := execute(t, w)
+			if err != nil && !errors.Is(err, note.ErrPageStuck) {
+				t.Fatal(err)
+			}
+
+			if res.IsComplete != tc.want {
+				t.Errorf("IsComplete = %v, want %v", res.IsComplete, tc.want)
+			}
+		})
 	}
 }

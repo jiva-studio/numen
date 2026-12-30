@@ -106,7 +106,7 @@ type attempt struct {
 // another history, does not go on. A pull that held revisions it could not open reads the keys of
 // the vault from the server again and pulls once more when a key of this device changed.
 func (u *Prepare) Execute(ctx context.Context, in ports.PullInput) (restore.PullResult, bool, error) {
-	a := &attempt{in: in, pulled: restore.PullResult{Verdict: 0, EpochID: nil, Applied: nil, Conflicts: nil, Unverified: 0, Resolved: nil, Unsaved: nil}, resolved: nil}
+	a := &attempt{in: in, pulled: restore.PullResult{Verdict: 0, EpochID: nil, Applied: nil, Conflicts: nil, Unverified: 0, Resolved: nil, Unsaved: nil, IsComplete: false}, resolved: nil}
 	if err := u.deps.Sweep.Sweep(ctx, in.VaultID); err != nil {
 		return a.pulled, false, err
 	}

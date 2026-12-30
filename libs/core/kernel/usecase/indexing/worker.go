@@ -119,6 +119,15 @@ func NewWorker(cfg Config) *Worker {
 // WakeSources leaves one pass over the file texts waiting.
 func (w *Worker) WakeSources() { w.wakes.Load().wakeSources() }
 
+// WakeVaultSources leaves one pass over the file texts of the vault waiting, where it is the vault being indexed. A pass
+// over another vault runs when it opens.
+func (w *Worker) WakeVaultSources(id domain.VaultID) {
+	signals := w.wakes.Load()
+	if signals.vault == id {
+		signals.wakeSources()
+	}
+}
+
 // WakeNotes leaves one pass over the notes' vectors waiting. Several changes at
 // once are one pass.
 func (w *Worker) WakeNotes() { w.wakes.Load().wakeNotes() }

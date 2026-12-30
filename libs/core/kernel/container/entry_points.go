@@ -62,6 +62,7 @@ func connectWindow(
 	hooks := pluginVaultHooks{WriteWake: access.WriteWake, ReportListed: vaultwiring.NewListingReport(vaultDeps.TextVersions, state.ReportFilesListed), Notes: &access.Notes, Moves: access.Moves}
 	hooks.ListPlugins, hooks.WakePlugins = exec.Runtime.Listing.ListPlugins, getFileWake(exec)
 	hooks.WakeCoreData = startup.WakeCoreData
+	hooks.ReportComplete = vaultwiring.NewCompleteListReport(vaultDeps, startup.DB, exec.Runtime.Listing, access.SourcesWake)
 	if err := installPluginVault(install, vaultDeps, startup.Ports, startup.DB, state.GetShownVault, hooks); err != nil {
 		return nil, errors.Join(err, opened.Installation.CloseContext(ctx))
 	}

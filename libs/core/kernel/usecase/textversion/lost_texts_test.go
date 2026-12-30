@@ -45,8 +45,9 @@ func newLostScene(t *testing.T) *lostScene {
 	return l
 }
 
-func (s *scene) newFileLists(plugins textversiontest.InstalledPlugins) textversion.FileLists {
-	return textversion.NewFileLists(plugins, s.stores.Index.Vaults().AbsentFiles())
+func (s *scene) newFileLists(plugins textversion.InstalledPlugins) textversion.FileLists {
+	lists := s.stores.Index.Vaults().AbsentFiles()
+	return textversion.NewFileLists(plugins, lists, lists)
 }
 
 func (l *lostScene) deleteScan(t *testing.T) {
@@ -71,36 +72,71 @@ func (l *lostScene) requireTexts(t *testing.T, step string, want int) {
 	}
 }
 
-func TestTheTextsOfADeletedFileAreDeletedADayLater(t *testing.T) {
+func (l *lostScene) putCompleteTime(t *testing.T, at time.Time) {
+	t.Helper()
+	if err := l.stores.Index.Vaults().AbsentFiles().PutCompleteTime(t.Context(), l.vault, textversiontest.InstalledPluginID, at); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (l *lostScene) useProvider() {
+	l.deps.Files = l.newFileLists(textversiontest.InstalledPlugins{"files.provider"})
+}
+
+func TestTheTextsOfADeletedFileAreDeleted(t *testing.T) {
 	l := newLostScene(t)
 	l.deleteScan(t)
 
 	l.deleteLostTexts(t)
-	l.requireTexts(t, "on the first day", 2)
-	for _, one := range l.stores.ListRecords(t, "") {
-		if one.Version.Path != "" || !one.LostTime.Equal(l.clock.Now()) {
-			t.Errorf("the record is %+v, want it at no file since %v", one, l.clock.Now())
-		}
-	}
-	l.clock.Advance(24*time.Hour - time.Second)
-	l.deleteLostTexts(t)
-	l.requireTexts(t, "a second before a day passed", 2)
-	l.clock.Advance(time.Second)
-	l.deleteLostTexts(t)
 
-	l.requireTexts(t, "after a day", 0)
+	l.requireTexts(t, "after the pass", 0)
 	if !slices.Equal(l.reported, []domain.VaultID{l.vault.ID}) {
 		t.Errorf("reported %v, want the vault once", l.reported)
+	}
+}
+
+func TestTheLostTextsWaitForAListThatBeganAfterTheyWereLost(t *testing.T) {
+	l := newLostScene(t)
+	l.useProvider()
+	l.putCompleteTime(t, l.clock.Now().Add(-time.Minute))
+	l.deleteScan(t)
+
+	l.deleteLostTexts(t)
+	lostTime := l.clock.Now()
+	for _, one := range l.stores.ListRecords(t, "") {
+		if one.Version.Path != "" || !one.LostTime.Equal(lostTime) {
+			t.Errorf("the record is %+v, want it at no file since %v", one, lostTime)
+		}
+	}
+	for _, step := range []struct {
+		name string
+		at   time.Time
+		want int
+	}{
+		{"a list of before", lostTime.Add(-time.Minute), 2},
+		{"a list that began when the texts were lost", lostTime, 2},
+		{"a list of a time that did not come", lostTime.Add(time.Hour), 2},
+		{"a list that began after", lostTime.Add(time.Second), 0},
+	} {
+		l.clock.Advance(time.Second)
+		l.putCompleteTime(t, step.at)
+		if hasDeletable, err := textversion.NewDeleteLostTexts(l.deps).HasDeletable(t.Context(), l.vault); err != nil || hasDeletable != (step.want == 0) {
+			t.Errorf("%s: a text can be deleted: %v (%v), want %v", step.name, hasDeletable, err, step.want == 0)
+		}
+		l.deleteLostTexts(t)
+		l.requireTexts(t, step.name, step.want)
 	}
 }
 
 func TestAFileWithTheContentGetsTheLostTextsBack(t *testing.T) {
 	l := newLostScene(t)
 	size := int64(len(l.files[scanPath]))
+	l.useProvider()
 	l.deleteScan(t)
 	l.deleteLostTexts(t)
 	l.stores.SaveSource(t, domain.Source{FileStat: domain.FileStat{Path: copyPath, Size: size, ModTime: getFilesTime()}})
-	l.clock.Advance(48 * time.Hour)
+	l.clock.Advance(time.Hour)
+	l.putCompleteTime(t, l.clock.Now())
 
 	l.deleteLostTexts(t)
 
@@ -114,13 +150,16 @@ func TestAFileWithTheContentGetsTheLostTextsBack(t *testing.T) {
 
 func TestNoTextIsDeletedWhileTheFilesOfTheVaultAreNotKnown(t *testing.T) {
 	for name, change := range map[string]func(t *testing.T, l *lostScene){
-		"a plugin that lists files is installed": func(_ *testing.T, l *lostScene) {
-			l.deps.Files = l.newFileLists(textversiontest.InstalledPlugins{"files.provider"})
+		"a plugin that lists files stated no time": func(_ *testing.T, l *lostScene) { l.useProvider() },
+		"a plugin that lists files is disabled": func(t *testing.T, l *lostScene) {
+			t.Helper()
+			l.deps.Files = l.newFileLists(disabledPlugins{textversiontest.InstalledPlugins{"files.provider"}})
+			l.putCompleteTime(t, l.clock.Now().Add(30*time.Minute))
 		},
 		"the plugins are not known": func(_ *testing.T, l *lostScene) {
 			l.deps.Files = l.newFileLists(nil)
 		},
-		"a file is listed and not here": func(t *testing.T, l *lostScene) {
+		"a file is listed by a plugin that is not installed": func(t *testing.T, l *lostScene) {
 			t.Helper()
 			l.list(t, "books/other.pdf", domain.HashContent([]byte("other")), 5)
 		},
@@ -131,16 +170,23 @@ func TestNoTextIsDeletedWhileTheFilesOfTheVaultAreNotKnown(t *testing.T) {
 			l.deleteScan(t)
 
 			l.deleteLostTexts(t)
-			l.clock.Advance(48 * time.Hour)
+			l.clock.Advance(time.Hour)
 			l.deleteLostTexts(t)
 
-			l.requireTexts(t, "two days later", 2)
+			l.requireTexts(t, "an hour later", 2)
 			if len(l.reported) != 0 {
 				t.Errorf("reported %v, want nothing", l.reported)
 			}
 		})
 	}
 }
+
+// disabledPlugins is an installation whose plugins are disabled.
+type disabledPlugins struct {
+	textversiontest.InstalledPlugins
+}
+
+func (disabledPlugins) IsPluginEnabled(string) bool { return false }
 
 func (l *lostScene) list(t *testing.T, path, hash string, size int64) {
 	t.Helper()
@@ -195,10 +241,8 @@ func TestTheTextsOfAFileInTheTrashAreNotLost(t *testing.T) {
 	l.deleteScan(t)
 
 	l.deleteLostTexts(t)
-	l.clock.Advance(48 * time.Hour)
-	l.deleteLostTexts(t)
 
-	l.requireTexts(t, "two days later", 2)
+	l.requireTexts(t, "after the pass", 2)
 	if got := l.stores.ListRecords(t, scanPath); len(got) != 2 {
 		t.Errorf("the file in the trash has the texts %+v, want both", got)
 	}
@@ -220,8 +264,6 @@ func TestATextThatWaitsForItsFileIsNotLost(t *testing.T) {
 	}
 	readArrivedFiles(t, l.scene, l.newReadFiles())
 
-	l.deleteLostTexts(t)
-	l.clock.Advance(48 * time.Hour)
 	l.deleteLostTexts(t)
 
 	if !l.hasFile(t, name) {
@@ -250,8 +292,6 @@ func TestDeletingLostTextsFailsWithTheStoreOrVaultThatFails(t *testing.T) {
 	for _, operation := range []string{"open writer", "open files", "delete file", "remove version"} {
 		l := newLostScene(t)
 		l.deleteScan(t)
-		l.deleteLostTexts(t)
-		l.clock.Advance(24 * time.Hour)
 		l.faults.fail(operation)
 
 		if err := textversion.NewDeleteLostTexts(l.deps).Execute(t.Context(), l.vault); !errors.Is(err, errBroken) {
@@ -272,5 +312,58 @@ func TestNoTextIsLostWhileTheMovesCannotBeExcluded(t *testing.T) {
 	}
 	if got := l.stores.ListRecords(t, scanPath); len(got) != 2 {
 		t.Errorf("%s has the texts %+v, want both", scanPath, got)
+	}
+}
+
+func TestATextStaysWhileAFileThatCannotBeReadCanHaveItsContent(t *testing.T) {
+	l := newLostScene(t)
+	size := len(l.files[scanPath])
+	l.deleteScan(t)
+	l.files[copyPath] = make([]byte, size)
+	l.faults.fail("stat " + copyPath)
+
+	l.deleteLostTexts(t)
+
+	l.requireTexts(t, "with a file that cannot be read", 2)
+}
+
+func TestTheReportOfACompleteListWakesAPassThatCanDeleteAText(t *testing.T) {
+	for name, tc := range map[string]struct {
+		change func(t *testing.T, l *lostScene)
+		want   int
+	}{
+		"nothing is lost": {func(t *testing.T, l *lostScene) { t.Helper(); l.putCompleteTime(t, l.clock.Now()) }, 0},
+		"a text is lost": {func(t *testing.T, l *lostScene) {
+			t.Helper()
+			l.deleteScan(t)
+			l.deleteLostTexts(t)
+			l.clock.Advance(time.Second)
+			l.putCompleteTime(t, l.clock.Now())
+		}, 1},
+		"the list is older than the loss": {func(t *testing.T, l *lostScene) {
+			t.Helper()
+			l.putCompleteTime(t, l.clock.Now().Add(-time.Second))
+			l.deleteScan(t)
+			l.deleteLostTexts(t)
+		}, 0},
+		"the texts cannot be read": {func(t *testing.T, l *lostScene) {
+			t.Helper()
+			l.putCompleteTime(t, l.clock.Now())
+			l.faults.fail("open reader")
+		}, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			l := newLostScene(t)
+			l.useProvider()
+			tc.change(t, l)
+			var woken []domain.VaultID
+
+			report := textversion.NewCompleteListReport(textversion.NewDeleteLostTexts(l.deps), func(id domain.VaultID) { woken = append(woken, id) })
+			report.Report(t.Context(), l.vault)
+
+			if len(woken) != tc.want {
+				t.Errorf("woken for %v, want %d", woken, tc.want)
+			}
+		})
 	}
 }

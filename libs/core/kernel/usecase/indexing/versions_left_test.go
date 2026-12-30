@@ -3,9 +3,9 @@ package indexing_test
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
@@ -43,7 +43,7 @@ func (s *versionScene) newLostTexts() *textversion.DeleteLostTexts {
 	return textversion.NewDeleteLostTexts(textversion.LostTextDeps{
 		Texts:  textversiontest.NewVersionsOfAnyPlugin(s.texts.Versions, s.texts.Files, s.texts.Readers, s.texts.Clock).Texts,
 		Moves:  vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
-		Files:  textversion.NewFileLists(textversiontest.InstalledPlugins{}, s.db.Vaults().AbsentFiles()),
+		Files:  textversion.NewFileLists(textversiontest.InstalledPlugins{}, s.db.Vaults().AbsentFiles(), s.db.Vaults().AbsentFiles()),
 		Clock:  s.clock,
 		Report: func(domain.VaultID) {},
 	})
@@ -95,13 +95,6 @@ func (s *versionScene) indexTexts(t *testing.T) {
 	if _, err := texts.Execute(t.Context(), s.v); err != nil {
 		t.Fatal(err)
 	}
-}
-
-func (s *versionScene) indexTextsOnTwoDays(t *testing.T) {
-	t.Helper()
-	s.indexTexts(t)
-	s.clock.Advance(24 * time.Hour)
-	s.indexTexts(t)
 }
 
 func (s *versionScene) remove(t *testing.T, path string) {
@@ -156,7 +149,7 @@ func TestAScanKeepsTheTextsOfANoteItDidNotMeet(t *testing.T) {
 	s.requireFiles(t, transcript, article, lecture)
 }
 
-func TestTheTextsOfADeletedNoteAreDeletedADayLater(t *testing.T) {
+func TestTheTextsOfADeletedNoteAreDeletedByTheNextPass(t *testing.T) {
 	t.Parallel()
 	s := newVersionScene(t, map[string]string{"Links/Talk.md": talkNote, "Links/Lecture.md": lectureNote})
 	s.scan(t)
@@ -168,7 +161,7 @@ func TestTheTextsOfADeletedNoteAreDeletedADayLater(t *testing.T) {
 	s.refresh(t, "Links/Talk.md")
 	s.requireFiles(t, transcript, article)
 
-	s.indexTextsOnTwoDays(t)
+	s.indexTexts(t)
 
 	s.requireGone(t, "Links/Talk.md", transcript, article)
 	s.requirePresent(t, lecture)
@@ -186,7 +179,7 @@ func TestTheTextsOfTheFilesOfADeletedFolderAreDeletedWithoutAnEventOfThem(t *tes
 
 	s.remove(t, "Scans")
 	s.scan(t)
-	s.indexTextsOnTwoDays(t)
+	s.indexTexts(t)
 
 	s.requireGone(t, "Scans/2026/page.pdf", recognition)
 	s.requirePresent(t, lecture)
@@ -245,7 +238,7 @@ func TestATextStaysWhileAFileOfTheVaultHasItsContent(t *testing.T) {
 
 			tc.move(t, s)
 			s.requireFiles(t, recognition)
-			s.indexTextsOnTwoDays(t)
+			s.indexTexts(t)
 
 			s.requireFiles(t, recognition)
 			if live := s.findLiveText(t, tc.want); live != recognition.GetID() {
@@ -321,7 +314,7 @@ func TestAFileRenamedOnDiskKeepsItsTextVersions(t *testing.T) {
 	}
 }
 
-func TestTextDiscoveryKeepsTheTextsOfAFileItDidNotMeet(t *testing.T) {
+func TestTheTextOfAFileDeletedWithoutAnEventIsDeletedByThePass(t *testing.T) {
 	t.Parallel()
 	s := newVersionScene(t, map[string]string{"Index.md": "# Index\n"})
 	writeFile(t, s.v, "Scans/a.pdf", "%PDF-1.7 the first scanned page")
@@ -334,7 +327,92 @@ func TestTextDiscoveryKeepsTheTextsOfAFileItDidNotMeet(t *testing.T) {
 	s.remove(t, "Scans/a.pdf")
 	s.indexTexts(t)
 
-	s.requireFiles(t, first, second)
+	s.requireGone(t, "Scans/a.pdf", first)
+	s.requirePresent(t, second)
+}
+
+func (s *versionScene) putMadeText(t *testing.T, path string) domain.TextVersion {
+	t.Helper()
+	if !domain.IsNoteFile(path) {
+		return s.putVersion(t, path, readerPlugin, "made")
+	}
+	texts := textversiontest.NewVersionsOfAnyPlugin(s.texts.Versions, s.texts.Files, s.texts.Readers, s.texts.Clock)
+	link := domain.TextSourceProperty{Key: "url", Value: "https://example.org/talks/entropy"}
+	return texts.PutPropertyText(t, s.v, path, link, importerPlugin, "Heat flows downhill.")
+}
+
+// The watcher tells the removal of the old path before the file at the new one is read.
+func TestAMovedFileKeepsItsTextWhileTheIndexHasItAtNeitherPath(t *testing.T) {
+	t.Parallel()
+	for name, move := range map[string]struct{ from, to, content string }{
+		"a scan": {"Scans/a.pdf", "Birds/a.pdf", "%PDF-1.7 a scanned page about herons"},
+		"a note": {"Links/Talk.md", "Archive/Talk.md", talkNote},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := newVersionScene(t, map[string]string{"Index.md": "# Index\n"})
+			writeFile(t, s.v, move.from, move.content)
+			s.scan(t)
+			s.indexTexts(t)
+			made := s.putMadeText(t, move.from)
+			moveFile(t, s.v, move.from, move.to)
+			s.refresh(t, move.from)
+
+			if err := s.newLostTexts().Execute(t.Context(), s.v); err != nil {
+				t.Fatal(err)
+			}
+
+			s.requireFiles(t, made)
+		})
+	}
+}
+
+func TestNoTextIsDeletedWhenTheVaultCannotBeReadWhole(t *testing.T) {
+	t.Parallel()
+	for name, hide := range map[string]func(t *testing.T, s *versionScene){
+		"a folder cannot be listed": func(t *testing.T, s *versionScene) {
+			t.Helper()
+			if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+				t.Skip("chmod 000 does not deny read on Windows or as root")
+			}
+			locked := filepath.Join(s.v.Path, "Locked")
+			if err := os.Mkdir(locked, 0o000); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := os.Chmod(locked, 0o700); err != nil {
+					t.Error(err)
+				}
+			})
+			s.remove(t, "Scans/a.pdf")
+		},
+		"the folder of the vault is empty, as a disk that is not mounted": func(t *testing.T, s *versionScene) {
+			t.Helper()
+			away := filepath.Join(t.TempDir(), "disk")
+			if err := os.Rename(s.v.Path, away); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(s.v.Path, 0o700); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := newVersionScene(t, map[string]string{"Index.md": "# Index\n"})
+			writeFile(t, s.v, "Scans/a.pdf", "%PDF-1.7 the first scanned page")
+			s.scan(t)
+			s.indexTexts(t)
+			s.putVersion(t, "Scans/a.pdf", readerPlugin, "first")
+
+			hide(t, s)
+			s.indexTexts(t)
+
+			if left := s.getVersions(t, ""); len(left) != 1 {
+				t.Errorf("the vault has the text versions %+v, want the one of the scan", left)
+			}
+		})
+	}
 }
 
 func TestDeletingOneOfTwoCopiesKeepsTheTextUntilTheOtherIsDeleted(t *testing.T) {
@@ -349,11 +427,11 @@ func TestDeletingOneOfTwoCopiesKeepsTheTextUntilTheOtherIsDeleted(t *testing.T) 
 
 	s.remove(t, "Scans/a.pdf")
 	s.refresh(t, "Scans/a.pdf")
-	s.indexTextsOnTwoDays(t)
+	s.indexTexts(t)
 	s.requireFiles(t, recognition)
 
 	s.remove(t, "Scans/b.pdf")
 	s.refresh(t, "Scans/b.pdf")
-	s.indexTextsOnTwoDays(t)
+	s.indexTexts(t)
 	s.requireGone(t, "Scans", recognition)
 }

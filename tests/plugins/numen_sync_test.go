@@ -139,6 +139,47 @@ func TestSyncMakesABookSearchableWithoutItsReader(t *testing.T) {
 	}
 }
 
+func TestSyncDeletesTheTextOfADeletedBookOnBothComputers(t *testing.T) {
+	const book, moved = "Tides.epub", "Low tide.epub"
+	reading := []string{epubReaderPlugin, embeddingsPlugin, llmConnectionsPlugin}
+	notes := map[string]string{book: createBook(t, "The tide comes in twice a day and covers the path along the lower rocks.")}
+	first, second := startSyncedPair(t, notes, reading, nil)
+	first.connectEmbeddings(t, startEmbeddingServer(t))
+	second.waitForFileInCloud(t, book)
+	second.waitForDataFile(t, "texts/*.text.gz")
+
+	if err := os.Rename(filepath.Join(first.vault, book), filepath.Join(first.vault, moved)); err != nil {
+		t.Fatal(err)
+	}
+	second.waitForFileInCloud(t, moved)
+	for _, c := range []*core{first, second} {
+		if texts := c.listTextFiles(t); len(texts) != 1 {
+			t.Fatalf("the texts after the move are %v, want the one of the book", texts)
+		}
+	}
+
+	if err := os.Remove(filepath.Join(first.vault, moved)); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []*core{first, second} {
+		waitFor(t, "the end of the text of the book", func(context.Context) error {
+			if texts := c.listTextFiles(t); len(texts) != 0 {
+				return fmt.Errorf("the texts are %v", texts)
+			}
+			return nil
+		})
+	}
+}
+
+func (c *core) listTextFiles(t *testing.T) []string {
+	t.Helper()
+	names, err := filepath.Glob(filepath.Join(c.vault, ".numen/texts/*.text.gz"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return names
+}
+
 type foundText struct {
 	Path     string `json:"path"`
 	Text     string `json:"text"`

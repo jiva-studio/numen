@@ -241,6 +241,9 @@ type TestInstallation struct {
 	*Resources
 }
 
+// SetClock makes the use cases assembled for the installation read the clock.
+func (c TestInstallation) SetClock(clock vaultwiring.Clock) { c.Resources.now = clock }
+
 func NewTestInstallation(c Config, host *TestPlugins) TestInstallation {
 	if host == nil {
 		host = &TestPlugins{}

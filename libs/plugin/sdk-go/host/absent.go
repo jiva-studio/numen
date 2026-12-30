@@ -41,6 +41,9 @@ type AbsentFiles interface {
 	// EvictFile deletes the bytes of the file and lists it, when its SHA-256 is expectedHash, else it
 	// returns ErrChanged. The eviction is no removal the feed reports.
 	EvictFile(ctx context.Context, path, expectedHash string) error
+	// CompleteAbsentFiles states that at the time at, when the plugin started to read the list of the files of the vault,
+	// every file the vault had was on this device or listed. The host deletes the texts of the files that were gone before.
+	CompleteAbsentFiles(ctx context.Context, at time.Time) error
 }
 
 var _ AbsentFiles = (*FileClient)(nil)
@@ -82,6 +85,14 @@ func (c *FileClient) FillFile(ctx context.Context, path, storeName string) error
 
 func (c *FileClient) EvictFile(ctx context.Context, path, expectedHash string) error {
 	res, err := c.vaults.EvictFile(ctx, request(c.vault, &v1.EvictFileRequest{Path: path, ExpectedHash: expectedHash}))
+	if err != nil {
+		return readError(err)
+	}
+	return fail(res.Msg.GetError())
+}
+
+func (c *FileClient) CompleteAbsentFiles(ctx context.Context, at time.Time) error {
+	res, err := c.vaults.CompleteAbsentFiles(ctx, request(c.vault, &v1.CompleteAbsentFilesRequest{CompleteUnixMs: at.UnixMilli()}))
 	if err != nil {
 		return readError(err)
 	}

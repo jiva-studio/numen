@@ -35,16 +35,17 @@ import (
 
 // pluginVaultHooks is what a window adds to the vault it lets the plugins work.
 type pluginVaultHooks struct {
-	WriteWake    indexing.WriteWake
-	ReportListed func(ctx context.Context, v domain.Vault, paths []string)
-	IndexState   func(ctx context.Context, v domain.Vault) (plugindomain.IndexState, error)
-	WatchMoves   func(ctx context.Context) (<-chan struct{}, error)
-	Notes        *hostvault.NoteChanges
-	Moves        note.TellMove
-	ListPlugins  func() []manifest.DiscoveredPlugin
-	CoreData     manifest.VaultDataList
-	WakePlugins  func(v domain.VaultID, name string)
-	WakeCoreData func(vaultID domain.VaultID, entryID string)
+	WriteWake      indexing.WriteWake
+	ReportListed   func(ctx context.Context, v domain.Vault, paths []string)
+	ReportComplete func(ctx context.Context, v domain.Vault)
+	IndexState     func(ctx context.Context, v domain.Vault) (plugindomain.IndexState, error)
+	WatchMoves     func(ctx context.Context) (<-chan struct{}, error)
+	Notes          *hostvault.NoteChanges
+	Moves          note.TellMove
+	ListPlugins    func() []manifest.DiscoveredPlugin
+	CoreData       manifest.VaultDataList
+	WakePlugins    func(v domain.VaultID, name string)
+	WakeCoreData   func(vaultID domain.VaultID, entryID string)
 }
 
 func installPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
@@ -144,7 +145,10 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 			Remove:       note.NewRemoveChecked(note.NewRemoveFile(&useCases.Place.Remove), vaultDeps.Readers),
 			Place:        file.NewPlaceStaged(stat, scan, vaultDeps.Writers),
 			StoreReaders: storeReaders, StoreWriters: storeWriters,
-			Absent: hostvault.NewAbsent(file.NewAbsent(vaultDeps.Readers, vaultDeps.AbsentFiles, vaultDeps.Writers, index, hooks.ReportListed, storeReaders)),
+			Absent: hostvault.NewAbsent(file.NewAbsent(file.AbsentDeps{
+				Readers: vaultDeps.Readers, Registry: vaultDeps.AbsentFiles, Times: db.Vaults().AbsentFiles(), Writers: vaultDeps.Writers, Index: index,
+				ReportListed: hooks.ReportListed, ReportComplete: hooks.ReportComplete,
+			}, storeReaders)),
 		},
 		vaultwiring.GetPluginLookups(db),
 		newArranger(useCases, db, hooks.Notes, current, hooks.WriteWake),

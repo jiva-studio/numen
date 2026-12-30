@@ -3,6 +3,7 @@ package textversion
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"time"
 
@@ -15,9 +16,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 )
-
-// lostPeriod is how long a text no file has is kept before it is deleted.
-const lostPeriod = 24 * time.Hour
 
 // filesProvider is the capability of a plugin that lists files of a vault this device does not hold.
 const filesProvider = "files.provider"
@@ -32,6 +30,7 @@ type MoveExclusion interface {
 // InstalledPlugins lists the plugins of the installation, disabled ones included. A list that is not known is empty.
 type InstalledPlugins interface {
 	ListPlugins() []manifest.DiscoveredPlugin
+	IsPluginEnabled(id string) bool
 }
 
 // AbsentFiles lists the files a vault has and this device does not hold.
@@ -39,49 +38,99 @@ type AbsentFiles interface {
 	ListAbsentFiles(ctx context.Context, v domain.Vault) ([]vault.AbsentFile, error)
 }
 
-// FileLists checks that this device knows the files a vault has. While a plugin that lists absent files is
-// installed, enabled or not, they are not: its list can be old, so a file it does not name can still be in the vault.
+// CompleteTimes is since when the files each plugin lists of a vault are complete, by the id of the plugin.
+type CompleteTimes interface {
+	ListCompleteTimes(ctx context.Context, v domain.Vault) (map[string]time.Time, error)
+}
+
+// FileLists reads since when this device knows every file a vault has.
 type FileLists struct {
 	plugins InstalledPlugins
 	absent  AbsentFiles
+	times   CompleteTimes
 }
 
-func NewFileLists(plugins InstalledPlugins, absent AbsentFiles) FileLists {
-	return FileLists{plugins: plugins, absent: absent}
+func NewFileLists(plugins InstalledPlugins, absent AbsentFiles, times CompleteTimes) FileLists {
+	return FileLists{plugins: plugins, absent: absent, times: times}
 }
 
-// IsComplete reports whether every file of the vault is held on this device.
-func (l FileLists) IsComplete(ctx context.Context, v domain.Vault) (bool, error) {
-	plugins := l.plugins.ListPlugins()
-	hasProvider := slices.ContainsFunc(plugins, func(one manifest.DiscoveredPlugin) bool {
-		return slices.Contains(one.Manifest.Capabilities, filesProvider)
-	})
-	if len(plugins) == 0 || hasProvider {
-		return false, nil
+// FileListState is what is known of the files a vault has and this device does not hold. CompleteTime is the time all of
+// them were listed at, and is zero where no plugin lists files.
+type FileListState struct {
+	IsComplete   bool
+	CompleteTime time.Time
+}
+
+func (s FileListState) isCompleteSince(lost, now time.Time) bool {
+	if !s.IsComplete || lost.IsZero() {
+		return false
+	}
+	return s.CompleteTime.IsZero() || s.CompleteTime.After(lost) && !s.CompleteTime.After(now)
+}
+
+// ReadState returns the time of the oldest list of the installed plugins that list files. The lists are not complete while
+// the plugins are not known, while one that lists files is disabled or has stated no time, and while a file is listed by
+// a plugin that is not installed.
+func (l FileLists) ReadState(ctx context.Context, v domain.Vault) (FileListState, error) {
+	times, isComplete, err := l.readProviderTimes(ctx, v)
+	if err != nil || !isComplete {
+		return FileListState{}, err
 	}
 	absent, err := l.absent.ListAbsentFiles(ctx, v)
-	return len(absent) == 0, err
+	if err != nil {
+		return FileListState{}, err
+	}
+	isOfOther := func(one vault.AbsentFile) bool { return times[one.Provider].IsZero() }
+	if slices.ContainsFunc(absent, isOfOther) {
+		return FileListState{}, nil
+	}
+	state := FileListState{IsComplete: true}
+	if len(times) > 0 {
+		state.CompleteTime = slices.MinFunc(slices.Collect(maps.Values(times)), time.Time.Compare)
+	}
+	return state, nil
 }
 
-// FileListCheck reports false while a file that is not in the index can still be in the vault.
-type FileListCheck interface {
-	IsComplete(ctx context.Context, v domain.Vault) (bool, error)
+func (l FileLists) readProviderTimes(ctx context.Context, v domain.Vault) (map[string]time.Time, bool, error) {
+	plugins := l.plugins.ListPlugins()
+	if len(plugins) == 0 {
+		return nil, false, nil
+	}
+	stated, err := l.times.ListCompleteTimes(ctx, v)
+	if err != nil {
+		return nil, false, err
+	}
+	times := map[string]time.Time{}
+	for _, one := range plugins {
+		id := one.Manifest.ID
+		if !slices.Contains(one.Manifest.Capabilities, filesProvider) {
+			continue
+		}
+		if stated[id].IsZero() || !l.plugins.IsPluginEnabled(id) {
+			return nil, false, nil
+		}
+		times[id] = stated[id]
+	}
+	return times, true, nil
+}
+
+// FileListReader reads since when the files of a vault are known.
+type FileListReader interface {
+	ReadState(ctx context.Context, v domain.Vault) (FileListState, error)
 }
 
 // LostTextDeps are what NewDeleteLostTexts builds the use case over. Report receives a vault that lost a text.
 type LostTextDeps struct {
 	Texts  *Texts
 	Moves  MoveExclusion
-	Files  FileListCheck
+	Files  FileListReader
 	Clock  machineport.Clock
 	Report VaultReport
 }
 
 // DeleteLostTexts deletes the texts of files that were deleted from a vault. A text whose root no file of the vault has is
-// filed at no file, and deleted a day later if no file has its root by then. A text that waits for a file this device never
-// had is kept.
-//
-// No text is deleted while the files of the vault are not known.
+// filed at no file with the time it was lost at, and is deleted once every file of the vault is known since a later time. A
+// text that waits for a file this device never had is kept.
 type DeleteLostTexts struct{ deps LostTextDeps }
 
 func NewDeleteLostTexts(deps LostTextDeps) *DeleteLostTexts { return &DeleteLostTexts{deps: deps} }
@@ -93,6 +142,11 @@ func (u *DeleteLostTexts) Execute(ctx context.Context, v domain.Vault) error {
 		return err
 	}
 	defer release()
+	// The state comes first: a file that is listed after the texts were looked for is not in it.
+	state, err := u.deps.Files.ReadState(ctx, v)
+	if err != nil {
+		return err
+	}
 	lost, err := u.deps.Texts.records.stores.OpenLostVersions(v)
 	if err != nil {
 		return err
@@ -104,10 +158,29 @@ func (u *DeleteLostTexts) Execute(ctx context.Context, v domain.Vault) error {
 	if err := u.setFoundPaths(ctx, v, missing); err != nil {
 		return err
 	}
-	if err := u.markTexts(ctx, v, lost, missing); err != nil {
+	if missing, err = u.markTexts(ctx, v, lost, missing); err != nil {
 		return err
 	}
-	return u.deleteOldTexts(ctx, v, missing)
+	return u.deleteTexts(ctx, v, u.chooseDeletable(missing, state))
+}
+
+// HasDeletable reports whether the vault has a lost text and every file of the vault is known since a later time.
+func (u *DeleteLostTexts) HasDeletable(ctx context.Context, v domain.Vault) (bool, error) {
+	state, err := u.deps.Files.ReadState(ctx, v)
+	if err != nil || !state.IsComplete {
+		return false, err
+	}
+	reader, err := u.deps.Texts.records.stores.OpenVersionReader(v)
+	if err != nil {
+		return false, err
+	}
+	records, err := reader.ListVersionsUnder(ctx, "")
+	return len(u.chooseDeletable(records, state)) > 0, err
+}
+
+func (u *DeleteLostTexts) chooseDeletable(records []text.Record, state FileListState) []text.Record {
+	now := u.deps.Clock.Now()
+	return slices.DeleteFunc(slices.Clone(records), func(one text.Record) bool { return !state.isCompleteSince(one.LostTime, now) })
 }
 
 func (u *DeleteLostTexts) setFoundPaths(ctx context.Context, v domain.Vault, missing []text.Record) error {
@@ -146,12 +219,13 @@ func (u *DeleteLostTexts) setFoundPath(ctx context.Context, v domain.Vault, read
 	return writer.SetVersionPath(ctx, one.Version.File, paths[0])
 }
 
-func (u *DeleteLostTexts) markTexts(ctx context.Context, v domain.Vault, lost textport.LostVersions, missing []text.Record) error {
+func (u *DeleteLostTexts) markTexts(ctx context.Context, v domain.Vault, lost textport.LostVersions, missing []text.Record) ([]text.Record, error) {
 	files, err := u.deps.Texts.records.readers.Open(v)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	for _, one := range missing {
+	marked := slices.Clone(missing)
+	for i, one := range marked {
 		if one.Version.Path == "" {
 			continue
 		}
@@ -159,26 +233,24 @@ func (u *DeleteLostTexts) markTexts(ctx context.Context, v domain.Vault, lost te
 		if _, err := files.StatFile(ctx, one.Version.Path); err != nil && !errors.Is(err, edit.ErrNotExist) {
 			continue
 		}
-		if err := lost.SetVersionLost(ctx, one.Version.File, u.deps.Clock.Now()); err != nil {
-			return err
+		lostTime := u.deps.Clock.Now()
+		if err := lost.SetVersionLost(ctx, one.Version.File, lostTime); err != nil {
+			return nil, err
 		}
+		marked[i].Version.Path, marked[i].LostTime = "", lostTime
 	}
-	return nil
+	return marked, nil
 }
 
-func (u *DeleteLostTexts) deleteOldTexts(ctx context.Context, v domain.Vault, missing []text.Record) error {
-	now := u.deps.Clock.Now()
-	old := slices.DeleteFunc(slices.Clone(missing), func(one text.Record) bool {
-		return one.LostTime.IsZero() || now.Sub(one.LostTime) < lostPeriod
-	})
-	if len(old) == 0 {
+func (u *DeleteLostTexts) deleteTexts(ctx context.Context, v domain.Vault, records []text.Record) error {
+	if len(records) == 0 {
 		return nil
 	}
-	isComplete, err := u.deps.Files.IsComplete(ctx, v)
-	if err != nil || !isComplete {
+	gone, err := vaultRoots{texts: u.deps.Texts}.excludeHeld(ctx, v, records)
+	if err != nil || len(gone) == 0 {
 		return err
 	}
-	err = u.deps.Texts.records.deleteRecords(ctx, v, old)
+	err = u.deps.Texts.records.deleteRecords(ctx, v, gone)
 	u.deps.Report(v.ID)
 	return err
 }

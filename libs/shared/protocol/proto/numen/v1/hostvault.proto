@@ -60,6 +60,12 @@ service HostVaultService {
   // absent. It writes no removal event and no trash entry. A file of another hash is refused with
   // CHANGED. It needs vault:write.
   rpc EvictFile(EvictFileRequest) returns (EvictFileResponse);
+
+  // CompleteAbsentFiles states that at the time given every file the vault had was on this device or put absent by the
+  // plugin. The host deletes the texts of a file that was gone before that time and that is in neither. The time replaces
+  // the one the plugin gave before. A plugin that did not read the whole list of files does not call it. It needs
+  // vault:write.
+  rpc CompleteAbsentFiles(CompleteAbsentFilesRequest) returns (CompleteAbsentFilesResponse);
 }
 
 enum HostIndexState {
@@ -188,5 +194,14 @@ message EvictFileRequest {
 }
 
 message EvictFileResponse {
+  ErrorCode error = 1;
+}
+
+message CompleteAbsentFilesRequest {
+  // When the plugin started to read the list of files, not when it finished, in milliseconds since the Unix epoch.
+  int64 complete_unix_ms = 1;
+}
+
+message CompleteAbsentFilesResponse {
   ErrorCode error = 1;
 }

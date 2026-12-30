@@ -42,10 +42,24 @@ func NewDeleteLostTexts(c Parts, db *Index, plugins textversion.InstalledPlugins
 	if c.TextVersions == nil {
 		return nil
 	}
+	return newLostTexts(c, db, plugins).Execute
+}
+
+// NewCompleteListReport returns the report of a vault whose files are known, or nil for a device without text versions.
+// wake asks for a pass over the texts of the vault.
+func NewCompleteListReport(c Parts, db *Index, plugins textversion.InstalledPlugins, wake textversion.VaultReport) func(context.Context, domain.Vault) {
+	if c.TextVersions == nil {
+		return nil
+	}
+	return textversion.NewCompleteListReport(newLostTexts(c, db, plugins), wake).Report
+}
+
+func newLostTexts(c Parts, db *Index, plugins textversion.InstalledPlugins) *textversion.DeleteLostTexts {
+	files := db.Vaults().AbsentFiles()
 	return textversion.NewDeleteLostTexts(textversion.LostTextDeps{
-		Texts: c.TextVersions.Texts, Moves: c.Writers, Files: textversion.NewFileLists(plugins, db.Vaults().AbsentFiles()),
+		Texts: c.TextVersions.Texts, Moves: c.Writers, Files: textversion.NewFileLists(plugins, files, files),
 		Clock: c.Clock, Report: c.TextVersions.Changes.ReportTextFiles,
-	}).Execute
+	})
 }
 
 func newTexts(deps TextVersionDeps, db *Index, decoded *derivedfile.DecodedTexts) *textversion.Texts {

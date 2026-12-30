@@ -35,6 +35,8 @@ type fakeAbsent struct {
 }
 
 func (f *fakeAbsent) PutAbsentFiles(context.Context, []host.AbsentFile) error { return nil }
+
+func (f *fakeAbsent) CompleteAbsentFiles(context.Context, time.Time) error { return nil }
 func (f *fakeAbsent) ListAbsentFiles(context.Context) ([]host.AbsentFile, error) {
 	return f.files, f.err
 }

@@ -21,6 +21,7 @@ type AbsentFiles interface {
 	ListAbsentFiles(ctx context.Context) ([]vaultdomain.AbsentFile, error)
 	FillFile(ctx context.Context, pluginID, path, storeName string) error
 	EvictFile(ctx context.Context, pluginID, path, expectedHash string) error
+	CompleteAbsentFiles(ctx context.Context, pluginID string, at time.Time) error
 }
 
 func serveAbsent[Q, R any](
@@ -105,4 +106,18 @@ func (e *absentCalls) EvictFile(
 		func(pluginID string, absent AbsentFiles) (*v1.EvictFileResponse, error) {
 			return &v1.EvictFileResponse{}, absent.EvictFile(ctx, pluginID, req.Msg.GetPath(), req.Msg.GetExpectedHash())
 		})
+}
+
+func (e *absentCalls) CompleteAbsentFiles(
+	ctx context.Context, req *connect.Request[v1.CompleteAbsentFilesRequest],
+) (*connect.Response[v1.CompleteAbsentFilesResponse], error) {
+	return serveAbsent(ctx, e.calls, req,
+		func(code v1.ErrorCode) *v1.CompleteAbsentFilesResponse {
+			return &v1.CompleteAbsentFilesResponse{Error: code}
+		},
+		func(pluginID string, absent AbsentFiles) (*v1.CompleteAbsentFilesResponse, error) {
+			at := time.UnixMilli(req.Msg.GetCompleteUnixMs())
+			return &v1.CompleteAbsentFilesResponse{}, absent.CompleteAbsentFiles(ctx, pluginID, at)
+		},
+		func() *v1.CompleteAbsentFilesResponse { return &v1.CompleteAbsentFilesResponse{} })
 }

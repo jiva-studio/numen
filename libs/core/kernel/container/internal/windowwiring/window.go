@@ -39,11 +39,12 @@ type Routes struct {
 }
 
 type PluginAccess struct {
-	WriteWake indexing.WriteWake
-	Notes     hostvault.NoteChanges
-	Moves     note.TellMove
-	Vaults    pluginvault.ListAccess
-	ShowTab   windowsession.ShowTab
+	WriteWake   indexing.WriteWake
+	SourcesWake func(domain.VaultID)
+	Notes       hostvault.NoteChanges
+	Moves       note.TellMove
+	Vaults      pluginvault.ListAccess
+	ShowTab     windowsession.ShowTab
 }
 
 type Launch struct {
@@ -152,13 +153,13 @@ func Build(
 	window.Installation.Mount(editor.NewRoute(windowvault.NewRoute(handler, window.Page.Gate.CountQuestions())))
 	mountWorkspace(window, db)
 	window.Installation.Mount(editor.NewRoute(windowstate.NewRoute(window.Page.Window, window.Page.Gate.CountQuestions())))
-	mountFile(window, vaultDeps, db, plugins, &notes.Place, textWrites{index: indexing.NewUpdateIndex(current.Get).Execute, wake: writeWake})
+	mountFile(window, vaultDeps, db, plugins, &notes.Place, textWrites{index: indexing.NewUpdateIndex(current.Get).Execute, wake: writeWake, sources: indexer.WakeVaultSources})
 	mountNote(window, &notes, db, plugins.Kinds.List, writeWake)
 	mountHistory(window, ports, vaultDeps, db, &notes.Place, plugins.GetPluginName)
 	mountVaults(window, ports, vaultDeps.Readers, moves.Change, session.open, editor.GetFrameDialog(s.Frame))
 	mountRemoteVaults(window, ports, moves.Change, vaultwiring.CreateIdentity(vaultDeps.Options), plugins, vaultDeps.Clock)
 	window.Plugins = PluginAccess{
-		WriteWake: writeWake, Notes: pluginNotes, Moves: tellMove,
+		WriteWake: writeWake, SourcesWake: indexer.WakeVaultSources, Notes: pluginNotes, Moves: tellMove,
 		Vaults: newPluginVaultList(state, moves.Change, ports, vaultDeps.Readers, session.cases.openPlugin), ShowTab: session.tools.showTab,
 	}
 	return window, Launch{

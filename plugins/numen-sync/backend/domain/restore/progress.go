@@ -8,13 +8,14 @@ type Progress struct {
 	next    uint64
 	holdSeq uint64
 	isHeld  bool
+	isRead  bool
 }
 
 // NewProgress returns the progress of a pull that has read nothing.
 func NewProgress() *Progress {
 	return &Progress{
-		result: PullResult{Verdict: Same, EpochID: nil, Applied: nil, Conflicts: nil, Unverified: 0, Resolved: nil, Unsaved: nil},
-		next:   0, holdSeq: 0, isHeld: false,
+		result: PullResult{Verdict: Same, EpochID: nil, Applied: nil, Conflicts: nil, Unverified: 0, Resolved: nil, Unsaved: nil, IsComplete: false},
+		next:   0, holdSeq: 0, isHeld: false, isRead: false,
 	}
 }
 
@@ -71,10 +72,15 @@ func (p *Progress) IsSame() bool {
 	return p.result.Verdict == Same
 }
 
+// FinishReading records that the pull read every change of the server and settled the removals.
+func (p *Progress) FinishReading() { p.isRead = true }
+
 // GetResult returns the files the pull applied, settled, left in conflict or left unsaved, and the verdict of the
 // server.
 func (p *Progress) GetResult() PullResult {
-	return p.result
+	result := p.result
+	result.IsComplete = p.isRead && !p.isHeld && p.IsSame() && len(result.Conflicts)+len(result.Unsaved)+result.Unverified == 0
+	return result
 }
 
 // Advance moves the position to the end of the page read.

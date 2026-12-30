@@ -33,15 +33,21 @@ func NewTextVersions(
 	return &TextVersions{Versions: versions, Texts: texts, Changes: changes}
 }
 
-// InstalledPlugins is an installation with one plugin that has the capabilities, and no known plugin where it is nil.
+// InstalledPluginID is the plugin of InstalledPlugins.
+const InstalledPluginID = "org.example.garden"
+
+// InstalledPlugins is an installation with one enabled plugin that has the capabilities, and no known plugin where it is
+// nil.
 type InstalledPlugins manifest.Capabilities
 
 func (p InstalledPlugins) ListPlugins() []manifest.DiscoveredPlugin {
 	if p == nil {
 		return nil
 	}
-	return []manifest.DiscoveredPlugin{{Manifest: manifest.Manifest{ID: "org.example.garden", Capabilities: manifest.Capabilities(p)}}}
+	return []manifest.DiscoveredPlugin{{Manifest: manifest.Manifest{ID: InstalledPluginID, Capabilities: manifest.Capabilities(p)}}}
 }
+
+func (p InstalledPlugins) IsPluginEnabled(id string) bool { return p != nil && id == InstalledPluginID }
 
 type anyPlugin struct{}
 

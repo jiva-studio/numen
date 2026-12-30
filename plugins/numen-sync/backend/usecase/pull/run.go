@@ -77,6 +77,9 @@ func (r *run) finish(ctx context.Context) error {
 			return err
 		}
 	}
+	if _, isWaiting := r.parts.Removals.GetFloor(); !isWaiting {
+		r.progress.FinishReading()
+	}
 	if err := r.parts.Report.ReportUnsaved(ctx); err != nil {
 		return err
 	}

@@ -66,6 +66,9 @@ const (
 	// HostVaultServiceEvictFileProcedure is the fully-qualified name of the HostVaultService's
 	// EvictFile RPC.
 	HostVaultServiceEvictFileProcedure = "/numen.v1.HostVaultService/EvictFile"
+	// HostVaultServiceCompleteAbsentFilesProcedure is the fully-qualified name of the
+	// HostVaultService's CompleteAbsentFiles RPC.
+	HostVaultServiceCompleteAbsentFilesProcedure = "/numen.v1.HostVaultService/CompleteAbsentFiles"
 )
 
 // HostVaultServiceClient is a client for the numen.v1.HostVaultService service.
@@ -105,6 +108,11 @@ type HostVaultServiceClient interface {
 	// absent. It writes no removal event and no trash entry. A file of another hash is refused with
 	// CHANGED. It needs vault:write.
 	EvictFile(context.Context, *connect.Request[v1.EvictFileRequest]) (*connect.Response[v1.EvictFileResponse], error)
+	// CompleteAbsentFiles states that at the time given every file the vault had was on this device or put absent by the
+	// plugin. The host deletes the texts of a file that was gone before that time and that is in neither. The time replaces
+	// the one the plugin gave before. A plugin that did not read the whole list of files does not call it. It needs
+	// vault:write.
+	CompleteAbsentFiles(context.Context, *connect.Request[v1.CompleteAbsentFilesRequest]) (*connect.Response[v1.CompleteAbsentFilesResponse], error)
 }
 
 // NewHostVaultServiceClient constructs a client for the numen.v1.HostVaultService service. By
@@ -184,22 +192,29 @@ func NewHostVaultServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(hostVaultServiceMethods.ByName("EvictFile")),
 			connect.WithClientOptions(opts...),
 		),
+		completeAbsentFiles: connect.NewClient[v1.CompleteAbsentFilesRequest, v1.CompleteAbsentFilesResponse](
+			httpClient,
+			baseURL+HostVaultServiceCompleteAbsentFilesProcedure,
+			connect.WithSchema(hostVaultServiceMethods.ByName("CompleteAbsentFiles")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // hostVaultServiceClient implements HostVaultServiceClient.
 type hostVaultServiceClient struct {
-	getHostVault      *connect.Client[v1.GetHostVaultRequest, v1.GetHostVaultResponse]
-	indexVault        *connect.Client[v1.IndexVaultRequest, v1.IndexVaultResponse]
-	lockVault         *connect.Client[v1.LockVaultRequest, v1.LockVaultResponse]
-	unlockVault       *connect.Client[v1.UnlockVaultRequest, v1.UnlockVaultResponse]
-	listParseProblems *connect.Client[v1.ListParseProblemsRequest, v1.ListParseProblemsResponse]
-	listVaultProblems *connect.Client[v1.ListVaultProblemsRequest, v1.ListVaultProblemsResponse]
-	watchIndexChanges *connect.Client[v1.WatchIndexChangesRequest, v1.WatchIndexChangesResponse]
-	putAbsentFiles    *connect.Client[v1.PutAbsentFilesRequest, v1.PutAbsentFilesResponse]
-	listAbsentFiles   *connect.Client[v1.ListAbsentFilesRequest, v1.ListAbsentFilesResponse]
-	fillFile          *connect.Client[v1.FillFileRequest, v1.FillFileResponse]
-	evictFile         *connect.Client[v1.EvictFileRequest, v1.EvictFileResponse]
+	getHostVault        *connect.Client[v1.GetHostVaultRequest, v1.GetHostVaultResponse]
+	indexVault          *connect.Client[v1.IndexVaultRequest, v1.IndexVaultResponse]
+	lockVault           *connect.Client[v1.LockVaultRequest, v1.LockVaultResponse]
+	unlockVault         *connect.Client[v1.UnlockVaultRequest, v1.UnlockVaultResponse]
+	listParseProblems   *connect.Client[v1.ListParseProblemsRequest, v1.ListParseProblemsResponse]
+	listVaultProblems   *connect.Client[v1.ListVaultProblemsRequest, v1.ListVaultProblemsResponse]
+	watchIndexChanges   *connect.Client[v1.WatchIndexChangesRequest, v1.WatchIndexChangesResponse]
+	putAbsentFiles      *connect.Client[v1.PutAbsentFilesRequest, v1.PutAbsentFilesResponse]
+	listAbsentFiles     *connect.Client[v1.ListAbsentFilesRequest, v1.ListAbsentFilesResponse]
+	fillFile            *connect.Client[v1.FillFileRequest, v1.FillFileResponse]
+	evictFile           *connect.Client[v1.EvictFileRequest, v1.EvictFileResponse]
+	completeAbsentFiles *connect.Client[v1.CompleteAbsentFilesRequest, v1.CompleteAbsentFilesResponse]
 }
 
 // GetHostVault calls numen.v1.HostVaultService.GetHostVault.
@@ -257,6 +272,11 @@ func (c *hostVaultServiceClient) EvictFile(ctx context.Context, req *connect.Req
 	return c.evictFile.CallUnary(ctx, req)
 }
 
+// CompleteAbsentFiles calls numen.v1.HostVaultService.CompleteAbsentFiles.
+func (c *hostVaultServiceClient) CompleteAbsentFiles(ctx context.Context, req *connect.Request[v1.CompleteAbsentFilesRequest]) (*connect.Response[v1.CompleteAbsentFilesResponse], error) {
+	return c.completeAbsentFiles.CallUnary(ctx, req)
+}
+
 // HostVaultServiceHandler is an implementation of the numen.v1.HostVaultService service.
 type HostVaultServiceHandler interface {
 	// GetHostVault names the vault the host is showing. A host showing none answers
@@ -294,6 +314,11 @@ type HostVaultServiceHandler interface {
 	// absent. It writes no removal event and no trash entry. A file of another hash is refused with
 	// CHANGED. It needs vault:write.
 	EvictFile(context.Context, *connect.Request[v1.EvictFileRequest]) (*connect.Response[v1.EvictFileResponse], error)
+	// CompleteAbsentFiles states that at the time given every file the vault had was on this device or put absent by the
+	// plugin. The host deletes the texts of a file that was gone before that time and that is in neither. The time replaces
+	// the one the plugin gave before. A plugin that did not read the whole list of files does not call it. It needs
+	// vault:write.
+	CompleteAbsentFiles(context.Context, *connect.Request[v1.CompleteAbsentFilesRequest]) (*connect.Response[v1.CompleteAbsentFilesResponse], error)
 }
 
 // NewHostVaultServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -369,6 +394,12 @@ func NewHostVaultServiceHandler(svc HostVaultServiceHandler, opts ...connect.Han
 		connect.WithSchema(hostVaultServiceMethods.ByName("EvictFile")),
 		connect.WithHandlerOptions(opts...),
 	)
+	hostVaultServiceCompleteAbsentFilesHandler := connect.NewUnaryHandler(
+		HostVaultServiceCompleteAbsentFilesProcedure,
+		svc.CompleteAbsentFiles,
+		connect.WithSchema(hostVaultServiceMethods.ByName("CompleteAbsentFiles")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.v1.HostVaultService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case HostVaultServiceGetHostVaultProcedure:
@@ -393,6 +424,8 @@ func NewHostVaultServiceHandler(svc HostVaultServiceHandler, opts ...connect.Han
 			hostVaultServiceFillFileHandler.ServeHTTP(w, r)
 		case HostVaultServiceEvictFileProcedure:
 			hostVaultServiceEvictFileHandler.ServeHTTP(w, r)
+		case HostVaultServiceCompleteAbsentFilesProcedure:
+			hostVaultServiceCompleteAbsentFilesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -444,4 +477,8 @@ func (UnimplementedHostVaultServiceHandler) FillFile(context.Context, *connect.R
 
 func (UnimplementedHostVaultServiceHandler) EvictFile(context.Context, *connect.Request[v1.EvictFileRequest]) (*connect.Response[v1.EvictFileResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.EvictFile is not implemented"))
+}
+
+func (UnimplementedHostVaultServiceHandler) CompleteAbsentFiles(context.Context, *connect.Request[v1.CompleteAbsentFilesRequest]) (*connect.Response[v1.CompleteAbsentFilesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostVaultService.CompleteAbsentFiles is not implemented"))
 }
