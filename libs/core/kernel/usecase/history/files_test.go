@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/historyfile"
 	historydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/history"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	historyusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/history"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
@@ -150,6 +151,55 @@ func TestOfflineEditsOfTwoDevicesEndUpInBothHistoriesOnce(t *testing.T) {
 		if got := one.fileEntries(t, "Beds/Tomatoes.md"); len(got) != 2 {
 			t.Errorf("the %s has %d entries, want 2", name, len(got))
 		}
+	}
+}
+
+func TestTwoVaultsOfOneIndexReadTheSameFiles(t *testing.T) {
+	phone, laptop := openDevice(t), openDevice(t)
+	phone.write(t.Context(), t, "Beds/Tomatoes.md", "Water every evening.\n")
+	phone.flush(t)
+	second := laptop
+	second.vault = vaulttest.NewVault(t, map[string]string{"Beds/Tomatoes.md": "Water every evening.\n"})
+
+	for _, one := range []device{laptop, second} {
+		phone.sendTo(t, one)
+		one.receive(t.Context(), t)
+	}
+
+	want := phone.fileEntries(t, "Beds/Tomatoes.md")[0].HashAfter
+	for name, one := range map[string]device{"first": laptop, "second": second} {
+		if got := one.fileEntries(t, "Beds/Tomatoes.md"); len(got) != 1 || got[0].HashAfter != want {
+			t.Errorf("the %s vault has the entries %+v, want the one of the file", name, got)
+		}
+	}
+}
+
+func TestReadingTheCurrentFileAgainAddsNoEntryAndKeepsItCurrent(t *testing.T) {
+	phone := openDevice(t)
+	phone.write(t.Context(), t, "Beds/Tomatoes.md", "Water every evening.\n")
+	phone.flush(t)
+	states := phone.db.Vaults().HistoryFiles()
+	before, err := states.ListFiles(t.Context(), phone.vault.ID)
+	if err != nil || len(before) != 1 || !before[0].IsCurrent {
+		t.Fatalf("files %+v, %v, want one that is current", before, err)
+	}
+	state := before[0]
+	state.ModTime = time.Unix(0, -1)
+	if err := states.SaveFile(t.Context(), phone.vault.ID, state); err != nil {
+		t.Fatal(err)
+	}
+
+	phone.receive(t.Context(), t)
+
+	after, err := states.ListFiles(t.Context(), phone.vault.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(after, before) {
+		t.Errorf("the state is %+v, want %+v", after, before)
+	}
+	if got := phone.fileEntries(t, "Beds/Tomatoes.md"); len(got) != 1 {
+		t.Errorf("%d entries after reading the file again, want one", len(got))
 	}
 }
 

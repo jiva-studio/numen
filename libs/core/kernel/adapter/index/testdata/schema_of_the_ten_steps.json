@@ -72,7 +72,7 @@
   {
     "kind": "index",
     "name": "history_by_ulid",
-    "body": "CREATE UNIQUE INDEX history_by_ulid ON history (ulid)"
+    "body": "CREATE UNIQUE INDEX history_by_ulid ON history (vault_id, ulid)"
   },
   {
     "kind": "index",
