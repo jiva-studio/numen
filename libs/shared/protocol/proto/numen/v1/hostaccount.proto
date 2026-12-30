@@ -7,8 +7,8 @@ import "numen/v1/shared.proto";
 option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
 
 // HostAccountService serves the identity of this device to the plugins. The host identifies the plugin
-// by its token, and every call needs the permission identity, except the link, chain and restore calls, which need identity:link, and
-// PutRevokeBoundaries, which needs identity:revoke. No call returns or accepts a secret key.
+// by its token, and every call needs the permission identity, except the link, chain, restore and deletion calls, which need
+// identity:link, and PutRevokeBoundaries, which needs identity:revoke. No call returns or accepts a secret key.
 //
 // A device with no identity sets ERROR_CODE_NO_IDENTITY on the response.
 service HostAccountService {
@@ -50,6 +50,12 @@ service HostAccountService {
   // its own chain when the server has no such account. A chain that does not verify, does not belong to
   // the words or is older than the chain mark sets ERROR_CODE_INVALID_CHAIN on the response.
   rpc CompleteRestore(CompleteRestoreRequest) returns (CompleteRestoreResponse);
+
+  // PutAccountDeleted tells the core that the server deleted the account of the fingerprint: the server confirmed a deletion
+  // this device asked for, or answered the restore that the account was deleted. The core forgets how long the chain of the
+  // account was, so it accepts the shorter chain of a new account of the same root. The identity stays. A fingerprint of
+  // another account changes nothing.
+  rpc PutAccountDeleted(PutAccountDeletedRequest) returns (PutAccountDeletedResponse);
 
   // GetLinkWork returns what the courier of a link carries: the channel to make or use, the blobs to post to
   // the other side and whether the link ended. It returns at once when the version differs from since_version,
@@ -200,6 +206,15 @@ message CompleteRestoreRequest {
 }
 
 message CompleteRestoreResponse {
+  ErrorCode error = 1;
+}
+
+message PutAccountDeletedRequest {
+  // account_fingerprint is written as in GetPublicIdentityResponse.
+  string account_fingerprint = 1;
+}
+
+message PutAccountDeletedResponse {
   ErrorCode error = 1;
 }
 

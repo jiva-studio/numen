@@ -24,12 +24,15 @@ type Identity interface {
 	GetPendingRestore(ctx context.Context) (session.PendingRestore, error)
 	SignAsRecovery(ctx context.Context, message []byte) ([]byte, error)
 	CompleteRestore(ctx context.Context, chain []byte) error
+	GetPublicIdentity(ctx context.Context) (session.Identity, error)
+	// PutAccountDeleted tells the host that the server deleted the account, so it accepts that no chain is left.
+	PutAccountDeleted(ctx context.Context, account string) error
 }
 
 // Server is the account server, which gives the chain of an account to the holder of its recovery key.
 type Server interface {
 	GetChainReadChallenge(ctx context.Context, rootSignKey []byte) (session.Challenge, error)
-	GetAccountChainByRoot(ctx context.Context, challengeID, rootSignKey, signature []byte) ([]byte, bool, error)
+	GetAccountChainByRoot(ctx context.Context, challengeID, rootSignKey, signature []byte) (session.AccountChain, error)
 }
 
 // Chooser records that the person chose on this device to use the account server.
@@ -57,7 +60,8 @@ func NewJoin(deps Deps) *Join { return &Join{deps: deps} }
 // Execute gives the host the chain the server holds for the root of the restored identity, or none when the server holds no such
 // account, and reports whether there was a join to do. A join wakes the chain loop. An account the server holds chooses the
 // account server on this device before the host completes the restore, which erases it: a choice that cannot be recorded keeps the
-// restore pending, and the next join records it. A chain the host refuses, older than the chain mark of the recovery kit or of another
+// restore pending, and the next join records it. The host receives the deletion of an account first and then accepts that no
+// chain is left. A chain the host refuses, older than the chain mark of the recovery kit or of another
 // history, is shown to the person as a warning until a join succeeds; the restored identity keeps working on this device either way.
 func (u *Join) Execute(ctx context.Context) (bool, error) {
 	pending, err := u.deps.Identity.GetPendingRestore(ctx)
@@ -72,16 +76,16 @@ func (u *Join) Execute(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, ignoreNoRestore(err)
 	}
-	chain, found, err := u.deps.Server.GetAccountChainByRoot(ctx, challenge.ID, pending.RootSignKey, signature)
+	account, err := u.deps.Server.GetAccountChainByRoot(ctx, challenge.ID, pending.RootSignKey, signature)
 	if err != nil {
 		return false, err
 	}
-	if !found {
-		chain = nil
-	} else if u.deps.Choose != nil {
-		if err := u.deps.Choose.Execute(ctx); err != nil {
-			return false, err
-		}
+	if err := u.prepare(ctx, account); err != nil {
+		return false, err
+	}
+	var chain []byte
+	if account.IsFound {
+		chain = account.Chain
 	}
 	if err := u.deps.Identity.CompleteRestore(ctx, chain); err != nil {
 		return false, errors.Join(ignoreNoRestore(err), u.reportRefused(ctx, err))
@@ -90,6 +94,23 @@ func (u *Join) Execute(ctx context.Context) (bool, error) {
 		defer u.deps.Wake()
 	}
 	return true, u.clearRefused(ctx)
+}
+
+func (u *Join) prepare(ctx context.Context, account session.AccountChain) error {
+	if account.IsFound {
+		if u.deps.Choose == nil {
+			return nil
+		}
+		return u.deps.Choose.Execute(ctx)
+	}
+	if !account.IsDeleted {
+		return nil
+	}
+	public, err := u.deps.Identity.GetPublicIdentity(ctx)
+	if err != nil {
+		return err
+	}
+	return u.deps.Identity.PutAccountDeleted(ctx, public.AccountFingerprint)
 }
 
 func (u *Join) reportRefused(ctx context.Context, err error) error {

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/hostaccount.proto.
  */
 export const file_numen_v1_hostaccount: GenFile = /*@__PURE__*/
-  fileDesc("ChpudW1lbi92MS9ob3N0YWNjb3VudC5wcm90bxIIbnVtZW4udjEiJgoTU2lnbkFzRGV2aWNlUmVxdWVzdBIPCgdtZXNzYWdlGAEgASgMIk0KFFNpZ25Bc0RldmljZVJlc3BvbnNlEhEKCXNpZ25hdHVyZRgBIAEoDBIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIaChhHZXRQdWJsaWNJZGVudGl0eVJlcXVlc3Qi8wEKGUdldFB1YmxpY0lkZW50aXR5UmVzcG9uc2USGwoTYWNjb3VudF9maW5nZXJwcmludBgBIAEoCRIaChJkZXZpY2VfZmluZ2VycHJpbnQYAiABKAkSFwoPZGV2aWNlX3NpZ25fa2V5GAMgASgMEg0KBWNoYWluGAQgASgMEhEKCWtleV9lcG9jaBgFIAEoDRIUCgxjaGFpbl9sZW5ndGgYBiABKA0SEgoKaXNfcmV2b2tlZBgHIAEoCBIiCgVlcnJvchgIIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIUCgxpc19iYWNrZWRfdXAYCSABKAgiLgosSG9zdEFjY291bnRTZXJ2aWNlR2V0T3JDcmVhdGVJZGVudGl0eVJlcXVlc3QihwIKLUhvc3RBY2NvdW50U2VydmljZUdldE9yQ3JlYXRlSWRlbnRpdHlSZXNwb25zZRIbChNhY2NvdW50X2ZpbmdlcnByaW50GAEgASgJEhoKEmRldmljZV9maW5nZXJwcmludBgCIAEoCRIXCg9kZXZpY2Vfc2lnbl9rZXkYAyABKAwSDQoFY2hhaW4YBCABKAwSEQoJa2V5X2Vwb2NoGAUgASgNEhQKDGNoYWluX2xlbmd0aBgGIAEoDRISCgppc19yZXZva2VkGAcgASgIEiIKBWVycm9yGAggASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEhQKDGlzX2JhY2tlZF91cBgJIAEoCCIxCg9TZWFsRGF0YVJlcXVlc3QSDwoHY29udGV4dBgBIAEoDBINCgVwbGFpbhgCIAEoDCJGChBTZWFsRGF0YVJlc3BvbnNlEg4KBnNlYWxlZBgBIAEoDBIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIyCg9PcGVuRGF0YVJlcXVlc3QSDwoHY29udGV4dBgBIAEoDBIOCgZzZWFsZWQYAiABKAwiRQoQT3BlbkRhdGFSZXNwb25zZRINCgVwbGFpbhgBIAEoDBIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSI3ChRPcGVuU2VhbGVkQm94UmVxdWVzdBIPCgdjb250ZXh0GAEgASgMEg4KBnNlYWxlZBgCIAEoDCJKChVPcGVuU2VhbGVkQm94UmVzcG9uc2USDQoFcGxhaW4YASABKAwSIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiGgoYR2V0UGVuZGluZ1Jlc3RvcmVSZXF1ZXN0IoMBChlHZXRQZW5kaW5nUmVzdG9yZVJlc3BvbnNlEhIKCmlzX3BlbmRpbmcYASABKAgSFQoNcm9vdF9zaWduX2tleRgCIAEoDBIXCg9kZXZpY2Vfc2lnbl9rZXkYAyABKAwSIgoFZXJyb3IYBCABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiKAoVU2lnbkFzUmVjb3ZlcnlSZXF1ZXN0Eg8KB21lc3NhZ2UYASABKAwiTwoWU2lnbkFzUmVjb3ZlcnlSZXNwb25zZRIRCglzaWduYXR1cmUYASABKAwSIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiJwoWQ29tcGxldGVSZXN0b3JlUmVxdWVzdBINCgVjaGFpbhgBIAEoDCI9ChdDb21wbGV0ZVJlc3RvcmVSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSJBChJHZXRMaW5rV29ya1JlcXVlc3QSFQoNc2luY2VfdmVyc2lvbhgBIAEoBBIUCgx3YWl0X3NlY29uZHMYAiABKA0i0AEKE0dldExpbmtXb3JrUmVzcG9uc2USDwoHdmVyc2lvbhgBIAEoBBIRCglpc19hY3RpdmUYAiABKAgSFQoNd2FudHNfY2hhbm5lbBgDIAEoCBISCgpjaGFubmVsX2lkGAQgASgMEg4KBnNlcnZlchgFIAEoCRIQCghvdXRib3VuZBgGIAMoDBIRCglpc19jbG9zZWQYByABKAgSEQoJaXNfam9pbmVkGAggASgIEiIKBWVycm9yGAkgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIisKFVNldExpbmtDaGFubmVsUmVxdWVzdBISCgpjaGFubmVsX2lkGAEgASgMIjwKFlNldExpbmtDaGFubmVsUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiJQoVUHV0TGlua0luYm91bmRSZXF1ZXN0EgwKBGJsb2IYASABKAwiPAoWUHV0TGlua0luYm91bmRSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIYChZHZXRDaGFpblB1Ymxpc2hSZXF1ZXN0Io0CChdHZXRDaGFpblB1Ymxpc2hSZXNwb25zZRISCgppc19wZW5kaW5nGAEgASgIEg0KBWNoYWluGAIgASgMEiIKBWVycm9yGAMgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEhAKCGlzX3JlYWR5GAQgASgIEhIKCmlzX2JvdW5kZWQYBSABKAgSHwoXcmV2b2tlZF9kZXZpY2Vfc2lnbl9rZXkYBiABKAwSFQoNaXNfYW5zd2VyX2R1ZRgHIAEoCBIxCg9yZXZva2VfcHJvZ3Jlc3MYCCABKA4yGC5udW1lbi52MS5SZXZva2VQcm9ncmVzcxIaChJzdGFsZV9jaGFpbl9sZW5ndGgYCSABKA0ibwoYUHV0UmV2b2tlUHJvZ3Jlc3NSZXF1ZXN0EhcKD2RldmljZV9zaWduX2tleRgBIAEoDBIqCghwcm9ncmVzcxgCIAEoDjIYLm51bWVuLnYxLlJldm9rZVByb2dyZXNzEg4KBmRldGFpbBgDIAEoCSI/ChlQdXRSZXZva2VQcm9ncmVzc1Jlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIiwKFFB1dENoYWluU3RhbGVSZXF1ZXN0EhQKDGNoYWluX2xlbmd0aBgBIAEoDSI7ChVQdXRDaGFpblN0YWxlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiPAoYUHV0Q2hhaW5QdWJsaXNoZWRSZXF1ZXN0EhAKCGFjY2VwdGVkGAEgASgIEg4KBmxhdGVzdBgCIAEoDCI/ChlQdXRDaGFpblB1Ymxpc2hlZFJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIiIKEUFkb3B0Q2hhaW5SZXF1ZXN0Eg0KBWNoYWluGAEgASgMIjgKEkFkb3B0Q2hhaW5SZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSI5CgtMb2dQb3NpdGlvbhILCgNsb2cYASABKAwSDwoHdmVyc2lvbhgCIAEoBBIMCgRoYXNoGAMgASgMInUKGlB1dFJldm9rZUJvdW5kYXJpZXNSZXF1ZXN0EhcKD2RldmljZV9zaWduX2tleRgBIAEoDBIpCgpib3VuZGFyaWVzGAIgAygLMhUubnVtZW4udjEuTG9nUG9zaXRpb24SEwoLaXNfZGVjbGluZWQYAyABKAgiUAobUHV0UmV2b2tlQm91bmRhcmllc1Jlc3BvbnNlEg0KBWNoYWluGAEgASgMEiIKBWVycm9yGAIgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlKqsBCg5SZXZva2VQcm9ncmVzcxIfChtSRVZPS0VfUFJPR1JFU1NfVU5TUEVDSUZJRUQQABIeChpSRVZPS0VfUFJPR1JFU1NfU0lHTkVEX09VVBABEhgKFFJFVk9LRV9QUk9HUkVTU19IRUxEEAISIgoeUkVWT0tFX1BST0dSRVNTX0JPVU5EQVJZX1NUQUxFEAMSGgoWUkVWT0tFX1BST0dSRVNTX0ZBSUxFRBAEMrYMChJIb3N0QWNjb3VudFNlcnZpY2USTQoMU2lnbkFzRGV2aWNlEh0ubnVtZW4udjEuU2lnbkFzRGV2aWNlUmVxdWVzdBoeLm51bWVuLnYxLlNpZ25Bc0RldmljZVJlc3BvbnNlElwKEUdldFB1YmxpY0lkZW50aXR5EiIubnVtZW4udjEuR2V0UHVibGljSWRlbnRpdHlSZXF1ZXN0GiMubnVtZW4udjEuR2V0UHVibGljSWRlbnRpdHlSZXNwb25zZRKGAQoTR2V0T3JDcmVhdGVJZGVudGl0eRI2Lm51bWVuLnYxLkhvc3RBY2NvdW50U2VydmljZUdldE9yQ3JlYXRlSWRlbnRpdHlSZXF1ZXN0GjcubnVtZW4udjEuSG9zdEFjY291bnRTZXJ2aWNlR2V0T3JDcmVhdGVJZGVudGl0eVJlc3BvbnNlEkEKCFNlYWxEYXRhEhkubnVtZW4udjEuU2VhbERhdGFSZXF1ZXN0GhoubnVtZW4udjEuU2VhbERhdGFSZXNwb25zZRJBCghPcGVuRGF0YRIZLm51bWVuLnYxLk9wZW5EYXRhUmVxdWVzdBoaLm51bWVuLnYxLk9wZW5EYXRhUmVzcG9uc2USUAoNT3BlblNlYWxlZEJveBIeLm51bWVuLnYxLk9wZW5TZWFsZWRCb3hSZXF1ZXN0Gh8ubnVtZW4udjEuT3BlblNlYWxlZEJveFJlc3BvbnNlElwKEUdldFBlbmRpbmdSZXN0b3JlEiIubnVtZW4udjEuR2V0UGVuZGluZ1Jlc3RvcmVSZXF1ZXN0GiMubnVtZW4udjEuR2V0UGVuZGluZ1Jlc3RvcmVSZXNwb25zZRJTCg5TaWduQXNSZWNvdmVyeRIfLm51bWVuLnYxLlNpZ25Bc1JlY292ZXJ5UmVxdWVzdBogLm51bWVuLnYxLlNpZ25Bc1JlY292ZXJ5UmVzcG9uc2USVgoPQ29tcGxldGVSZXN0b3JlEiAubnVtZW4udjEuQ29tcGxldGVSZXN0b3JlUmVxdWVzdBohLm51bWVuLnYxLkNvbXBsZXRlUmVzdG9yZVJlc3BvbnNlEkoKC0dldExpbmtXb3JrEhwubnVtZW4udjEuR2V0TGlua1dvcmtSZXF1ZXN0Gh0ubnVtZW4udjEuR2V0TGlua1dvcmtSZXNwb25zZRJTCg5TZXRMaW5rQ2hhbm5lbBIfLm51bWVuLnYxLlNldExpbmtDaGFubmVsUmVxdWVzdBogLm51bWVuLnYxLlNldExpbmtDaGFubmVsUmVzcG9uc2USUwoOUHV0TGlua0luYm91bmQSHy5udW1lbi52MS5QdXRMaW5rSW5ib3VuZFJlcXVlc3QaIC5udW1lbi52MS5QdXRMaW5rSW5ib3VuZFJlc3BvbnNlElYKD0dldENoYWluUHVibGlzaBIgLm51bWVuLnYxLkdldENoYWluUHVibGlzaFJlcXVlc3QaIS5udW1lbi52MS5HZXRDaGFpblB1Ymxpc2hSZXNwb25zZRJcChFQdXRDaGFpblB1Ymxpc2hlZBIiLm51bWVuLnYxLlB1dENoYWluUHVibGlzaGVkUmVxdWVzdBojLm51bWVuLnYxLlB1dENoYWluUHVibGlzaGVkUmVzcG9uc2USRwoKQWRvcHRDaGFpbhIbLm51bWVuLnYxLkFkb3B0Q2hhaW5SZXF1ZXN0GhwubnVtZW4udjEuQWRvcHRDaGFpblJlc3BvbnNlEmIKE1B1dFJldm9rZUJvdW5kYXJpZXMSJC5udW1lbi52MS5QdXRSZXZva2VCb3VuZGFyaWVzUmVxdWVzdBolLm51bWVuLnYxLlB1dFJldm9rZUJvdW5kYXJpZXNSZXNwb25zZRJcChFQdXRSZXZva2VQcm9ncmVzcxIiLm51bWVuLnYxLlB1dFJldm9rZVByb2dyZXNzUmVxdWVzdBojLm51bWVuLnYxLlB1dFJldm9rZVByb2dyZXNzUmVzcG9uc2USUAoNUHV0Q2hhaW5TdGFsZRIeLm51bWVuLnYxLlB1dENoYWluU3RhbGVSZXF1ZXN0Gh8ubnVtZW4udjEuUHV0Q2hhaW5TdGFsZVJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_numen_v1_shared]);
+  fileDesc("ChpudW1lbi92MS9ob3N0YWNjb3VudC5wcm90bxIIbnVtZW4udjEiJgoTU2lnbkFzRGV2aWNlUmVxdWVzdBIPCgdtZXNzYWdlGAEgASgMIk0KFFNpZ25Bc0RldmljZVJlc3BvbnNlEhEKCXNpZ25hdHVyZRgBIAEoDBIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIaChhHZXRQdWJsaWNJZGVudGl0eVJlcXVlc3Qi8wEKGUdldFB1YmxpY0lkZW50aXR5UmVzcG9uc2USGwoTYWNjb3VudF9maW5nZXJwcmludBgBIAEoCRIaChJkZXZpY2VfZmluZ2VycHJpbnQYAiABKAkSFwoPZGV2aWNlX3NpZ25fa2V5GAMgASgMEg0KBWNoYWluGAQgASgMEhEKCWtleV9lcG9jaBgFIAEoDRIUCgxjaGFpbl9sZW5ndGgYBiABKA0SEgoKaXNfcmV2b2tlZBgHIAEoCBIiCgVlcnJvchgIIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIUCgxpc19iYWNrZWRfdXAYCSABKAgiLgosSG9zdEFjY291bnRTZXJ2aWNlR2V0T3JDcmVhdGVJZGVudGl0eVJlcXVlc3QihwIKLUhvc3RBY2NvdW50U2VydmljZUdldE9yQ3JlYXRlSWRlbnRpdHlSZXNwb25zZRIbChNhY2NvdW50X2ZpbmdlcnByaW50GAEgASgJEhoKEmRldmljZV9maW5nZXJwcmludBgCIAEoCRIXCg9kZXZpY2Vfc2lnbl9rZXkYAyABKAwSDQoFY2hhaW4YBCABKAwSEQoJa2V5X2Vwb2NoGAUgASgNEhQKDGNoYWluX2xlbmd0aBgGIAEoDRISCgppc19yZXZva2VkGAcgASgIEiIKBWVycm9yGAggASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEhQKDGlzX2JhY2tlZF91cBgJIAEoCCIxCg9TZWFsRGF0YVJlcXVlc3QSDwoHY29udGV4dBgBIAEoDBINCgVwbGFpbhgCIAEoDCJGChBTZWFsRGF0YVJlc3BvbnNlEg4KBnNlYWxlZBgBIAEoDBIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIyCg9PcGVuRGF0YVJlcXVlc3QSDwoHY29udGV4dBgBIAEoDBIOCgZzZWFsZWQYAiABKAwiRQoQT3BlbkRhdGFSZXNwb25zZRINCgVwbGFpbhgBIAEoDBIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSI3ChRPcGVuU2VhbGVkQm94UmVxdWVzdBIPCgdjb250ZXh0GAEgASgMEg4KBnNlYWxlZBgCIAEoDCJKChVPcGVuU2VhbGVkQm94UmVzcG9uc2USDQoFcGxhaW4YASABKAwSIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiGgoYR2V0UGVuZGluZ1Jlc3RvcmVSZXF1ZXN0IoMBChlHZXRQZW5kaW5nUmVzdG9yZVJlc3BvbnNlEhIKCmlzX3BlbmRpbmcYASABKAgSFQoNcm9vdF9zaWduX2tleRgCIAEoDBIXCg9kZXZpY2Vfc2lnbl9rZXkYAyABKAwSIgoFZXJyb3IYBCABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiKAoVU2lnbkFzUmVjb3ZlcnlSZXF1ZXN0Eg8KB21lc3NhZ2UYASABKAwiTwoWU2lnbkFzUmVjb3ZlcnlSZXNwb25zZRIRCglzaWduYXR1cmUYASABKAwSIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiJwoWQ29tcGxldGVSZXN0b3JlUmVxdWVzdBINCgVjaGFpbhgBIAEoDCI9ChdDb21wbGV0ZVJlc3RvcmVSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSI3ChhQdXRBY2NvdW50RGVsZXRlZFJlcXVlc3QSGwoTYWNjb3VudF9maW5nZXJwcmludBgBIAEoCSI/ChlQdXRBY2NvdW50RGVsZXRlZFJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIkEKEkdldExpbmtXb3JrUmVxdWVzdBIVCg1zaW5jZV92ZXJzaW9uGAEgASgEEhQKDHdhaXRfc2Vjb25kcxgCIAEoDSLQAQoTR2V0TGlua1dvcmtSZXNwb25zZRIPCgd2ZXJzaW9uGAEgASgEEhEKCWlzX2FjdGl2ZRgCIAEoCBIVCg13YW50c19jaGFubmVsGAMgASgIEhIKCmNoYW5uZWxfaWQYBCABKAwSDgoGc2VydmVyGAUgASgJEhAKCG91dGJvdW5kGAYgAygMEhEKCWlzX2Nsb3NlZBgHIAEoCBIRCglpc19qb2luZWQYCCABKAgSIgoFZXJyb3IYCSABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiKwoVU2V0TGlua0NoYW5uZWxSZXF1ZXN0EhIKCmNoYW5uZWxfaWQYASABKAwiPAoWU2V0TGlua0NoYW5uZWxSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIlChVQdXRMaW5rSW5ib3VuZFJlcXVlc3QSDAoEYmxvYhgBIAEoDCI8ChZQdXRMaW5rSW5ib3VuZFJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIhgKFkdldENoYWluUHVibGlzaFJlcXVlc3QijQIKF0dldENoYWluUHVibGlzaFJlc3BvbnNlEhIKCmlzX3BlbmRpbmcYASABKAgSDQoFY2hhaW4YAiABKAwSIgoFZXJyb3IYAyABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSEAoIaXNfcmVhZHkYBCABKAgSEgoKaXNfYm91bmRlZBgFIAEoCBIfChdyZXZva2VkX2RldmljZV9zaWduX2tleRgGIAEoDBIVCg1pc19hbnN3ZXJfZHVlGAcgASgIEjEKD3Jldm9rZV9wcm9ncmVzcxgIIAEoDjIYLm51bWVuLnYxLlJldm9rZVByb2dyZXNzEhoKEnN0YWxlX2NoYWluX2xlbmd0aBgJIAEoDSJvChhQdXRSZXZva2VQcm9ncmVzc1JlcXVlc3QSFwoPZGV2aWNlX3NpZ25fa2V5GAEgASgMEioKCHByb2dyZXNzGAIgASgOMhgubnVtZW4udjEuUmV2b2tlUHJvZ3Jlc3MSDgoGZGV0YWlsGAMgASgJIj8KGVB1dFJldm9rZVByb2dyZXNzUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiLAoUUHV0Q2hhaW5TdGFsZVJlcXVlc3QSFAoMY2hhaW5fbGVuZ3RoGAEgASgNIjsKFVB1dENoYWluU3RhbGVSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSI8ChhQdXRDaGFpblB1Ymxpc2hlZFJlcXVlc3QSEAoIYWNjZXB0ZWQYASABKAgSDgoGbGF0ZXN0GAIgASgMIj8KGVB1dENoYWluUHVibGlzaGVkUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiIgoRQWRvcHRDaGFpblJlcXVlc3QSDQoFY2hhaW4YASABKAwiOAoSQWRvcHRDaGFpblJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlIjkKC0xvZ1Bvc2l0aW9uEgsKA2xvZxgBIAEoDBIPCgd2ZXJzaW9uGAIgASgEEgwKBGhhc2gYAyABKAwidQoaUHV0UmV2b2tlQm91bmRhcmllc1JlcXVlc3QSFwoPZGV2aWNlX3NpZ25fa2V5GAEgASgMEikKCmJvdW5kYXJpZXMYAiADKAsyFS5udW1lbi52MS5Mb2dQb3NpdGlvbhITCgtpc19kZWNsaW5lZBgDIAEoCCJQChtQdXRSZXZva2VCb3VuZGFyaWVzUmVzcG9uc2USDQoFY2hhaW4YASABKAwSIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUqqwEKDlJldm9rZVByb2dyZXNzEh8KG1JFVk9LRV9QUk9HUkVTU19VTlNQRUNJRklFRBAAEh4KGlJFVk9LRV9QUk9HUkVTU19TSUdORURfT1VUEAESGAoUUkVWT0tFX1BST0dSRVNTX0hFTEQQAhIiCh5SRVZPS0VfUFJPR1JFU1NfQk9VTkRBUllfU1RBTEUQAxIaChZSRVZPS0VfUFJPR1JFU1NfRkFJTEVEEAQylA0KEkhvc3RBY2NvdW50U2VydmljZRJNCgxTaWduQXNEZXZpY2USHS5udW1lbi52MS5TaWduQXNEZXZpY2VSZXF1ZXN0Gh4ubnVtZW4udjEuU2lnbkFzRGV2aWNlUmVzcG9uc2USXAoRR2V0UHVibGljSWRlbnRpdHkSIi5udW1lbi52MS5HZXRQdWJsaWNJZGVudGl0eVJlcXVlc3QaIy5udW1lbi52MS5HZXRQdWJsaWNJZGVudGl0eVJlc3BvbnNlEoYBChNHZXRPckNyZWF0ZUlkZW50aXR5EjYubnVtZW4udjEuSG9zdEFjY291bnRTZXJ2aWNlR2V0T3JDcmVhdGVJZGVudGl0eVJlcXVlc3QaNy5udW1lbi52MS5Ib3N0QWNjb3VudFNlcnZpY2VHZXRPckNyZWF0ZUlkZW50aXR5UmVzcG9uc2USQQoIU2VhbERhdGESGS5udW1lbi52MS5TZWFsRGF0YVJlcXVlc3QaGi5udW1lbi52MS5TZWFsRGF0YVJlc3BvbnNlEkEKCE9wZW5EYXRhEhkubnVtZW4udjEuT3BlbkRhdGFSZXF1ZXN0GhoubnVtZW4udjEuT3BlbkRhdGFSZXNwb25zZRJQCg1PcGVuU2VhbGVkQm94Eh4ubnVtZW4udjEuT3BlblNlYWxlZEJveFJlcXVlc3QaHy5udW1lbi52MS5PcGVuU2VhbGVkQm94UmVzcG9uc2USXAoRR2V0UGVuZGluZ1Jlc3RvcmUSIi5udW1lbi52MS5HZXRQZW5kaW5nUmVzdG9yZVJlcXVlc3QaIy5udW1lbi52MS5HZXRQZW5kaW5nUmVzdG9yZVJlc3BvbnNlElMKDlNpZ25Bc1JlY292ZXJ5Eh8ubnVtZW4udjEuU2lnbkFzUmVjb3ZlcnlSZXF1ZXN0GiAubnVtZW4udjEuU2lnbkFzUmVjb3ZlcnlSZXNwb25zZRJWCg9Db21wbGV0ZVJlc3RvcmUSIC5udW1lbi52MS5Db21wbGV0ZVJlc3RvcmVSZXF1ZXN0GiEubnVtZW4udjEuQ29tcGxldGVSZXN0b3JlUmVzcG9uc2USXAoRUHV0QWNjb3VudERlbGV0ZWQSIi5udW1lbi52MS5QdXRBY2NvdW50RGVsZXRlZFJlcXVlc3QaIy5udW1lbi52MS5QdXRBY2NvdW50RGVsZXRlZFJlc3BvbnNlEkoKC0dldExpbmtXb3JrEhwubnVtZW4udjEuR2V0TGlua1dvcmtSZXF1ZXN0Gh0ubnVtZW4udjEuR2V0TGlua1dvcmtSZXNwb25zZRJTCg5TZXRMaW5rQ2hhbm5lbBIfLm51bWVuLnYxLlNldExpbmtDaGFubmVsUmVxdWVzdBogLm51bWVuLnYxLlNldExpbmtDaGFubmVsUmVzcG9uc2USUwoOUHV0TGlua0luYm91bmQSHy5udW1lbi52MS5QdXRMaW5rSW5ib3VuZFJlcXVlc3QaIC5udW1lbi52MS5QdXRMaW5rSW5ib3VuZFJlc3BvbnNlElYKD0dldENoYWluUHVibGlzaBIgLm51bWVuLnYxLkdldENoYWluUHVibGlzaFJlcXVlc3QaIS5udW1lbi52MS5HZXRDaGFpblB1Ymxpc2hSZXNwb25zZRJcChFQdXRDaGFpblB1Ymxpc2hlZBIiLm51bWVuLnYxLlB1dENoYWluUHVibGlzaGVkUmVxdWVzdBojLm51bWVuLnYxLlB1dENoYWluUHVibGlzaGVkUmVzcG9uc2USRwoKQWRvcHRDaGFpbhIbLm51bWVuLnYxLkFkb3B0Q2hhaW5SZXF1ZXN0GhwubnVtZW4udjEuQWRvcHRDaGFpblJlc3BvbnNlEmIKE1B1dFJldm9rZUJvdW5kYXJpZXMSJC5udW1lbi52MS5QdXRSZXZva2VCb3VuZGFyaWVzUmVxdWVzdBolLm51bWVuLnYxLlB1dFJldm9rZUJvdW5kYXJpZXNSZXNwb25zZRJcChFQdXRSZXZva2VQcm9ncmVzcxIiLm51bWVuLnYxLlB1dFJldm9rZVByb2dyZXNzUmVxdWVzdBojLm51bWVuLnYxLlB1dFJldm9rZVByb2dyZXNzUmVzcG9uc2USUAoNUHV0Q2hhaW5TdGFsZRIeLm51bWVuLnYxLlB1dENoYWluU3RhbGVSZXF1ZXN0Gh8ubnVtZW4udjEuUHV0Q2hhaW5TdGFsZVJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_numen_v1_shared]);
 
 /**
  * @generated from message numen.v1.SignAsDeviceRequest
@@ -480,6 +480,42 @@ export const CompleteRestoreResponseSchema: GenMessage<CompleteRestoreResponse> 
   messageDesc(file_numen_v1_hostaccount, 17);
 
 /**
+ * @generated from message numen.v1.PutAccountDeletedRequest
+ */
+export type PutAccountDeletedRequest = Message<"numen.v1.PutAccountDeletedRequest"> & {
+  /**
+   * account_fingerprint is written as in GetPublicIdentityResponse.
+   *
+   * @generated from field: string account_fingerprint = 1;
+   */
+  accountFingerprint: string;
+};
+
+/**
+ * Describes the message numen.v1.PutAccountDeletedRequest.
+ * Use `create(PutAccountDeletedRequestSchema)` to create a new message.
+ */
+export const PutAccountDeletedRequestSchema: GenMessage<PutAccountDeletedRequest> = /*@__PURE__*/
+  messageDesc(file_numen_v1_hostaccount, 18);
+
+/**
+ * @generated from message numen.v1.PutAccountDeletedResponse
+ */
+export type PutAccountDeletedResponse = Message<"numen.v1.PutAccountDeletedResponse"> & {
+  /**
+   * @generated from field: numen.v1.ErrorCode error = 1;
+   */
+  error: ErrorCode;
+};
+
+/**
+ * Describes the message numen.v1.PutAccountDeletedResponse.
+ * Use `create(PutAccountDeletedResponseSchema)` to create a new message.
+ */
+export const PutAccountDeletedResponseSchema: GenMessage<PutAccountDeletedResponse> = /*@__PURE__*/
+  messageDesc(file_numen_v1_hostaccount, 19);
+
+/**
  * @generated from message numen.v1.GetLinkWorkRequest
  */
 export type GetLinkWorkRequest = Message<"numen.v1.GetLinkWorkRequest"> & {
@@ -501,7 +537,7 @@ export type GetLinkWorkRequest = Message<"numen.v1.GetLinkWorkRequest"> & {
  * Use `create(GetLinkWorkRequestSchema)` to create a new message.
  */
 export const GetLinkWorkRequestSchema: GenMessage<GetLinkWorkRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 18);
+  messageDesc(file_numen_v1_hostaccount, 20);
 
 /**
  * @generated from message numen.v1.GetLinkWorkResponse
@@ -570,7 +606,7 @@ export type GetLinkWorkResponse = Message<"numen.v1.GetLinkWorkResponse"> & {
  * Use `create(GetLinkWorkResponseSchema)` to create a new message.
  */
 export const GetLinkWorkResponseSchema: GenMessage<GetLinkWorkResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 19);
+  messageDesc(file_numen_v1_hostaccount, 21);
 
 /**
  * @generated from message numen.v1.SetLinkChannelRequest
@@ -587,7 +623,7 @@ export type SetLinkChannelRequest = Message<"numen.v1.SetLinkChannelRequest"> & 
  * Use `create(SetLinkChannelRequestSchema)` to create a new message.
  */
 export const SetLinkChannelRequestSchema: GenMessage<SetLinkChannelRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 20);
+  messageDesc(file_numen_v1_hostaccount, 22);
 
 /**
  * @generated from message numen.v1.SetLinkChannelResponse
@@ -604,7 +640,7 @@ export type SetLinkChannelResponse = Message<"numen.v1.SetLinkChannelResponse"> 
  * Use `create(SetLinkChannelResponseSchema)` to create a new message.
  */
 export const SetLinkChannelResponseSchema: GenMessage<SetLinkChannelResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 21);
+  messageDesc(file_numen_v1_hostaccount, 23);
 
 /**
  * @generated from message numen.v1.PutLinkInboundRequest
@@ -621,7 +657,7 @@ export type PutLinkInboundRequest = Message<"numen.v1.PutLinkInboundRequest"> & 
  * Use `create(PutLinkInboundRequestSchema)` to create a new message.
  */
 export const PutLinkInboundRequestSchema: GenMessage<PutLinkInboundRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 22);
+  messageDesc(file_numen_v1_hostaccount, 24);
 
 /**
  * @generated from message numen.v1.PutLinkInboundResponse
@@ -638,7 +674,7 @@ export type PutLinkInboundResponse = Message<"numen.v1.PutLinkInboundResponse"> 
  * Use `create(PutLinkInboundResponseSchema)` to create a new message.
  */
 export const PutLinkInboundResponseSchema: GenMessage<PutLinkInboundResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 23);
+  messageDesc(file_numen_v1_hostaccount, 25);
 
 /**
  * @generated from message numen.v1.GetChainPublishRequest
@@ -651,7 +687,7 @@ export type GetChainPublishRequest = Message<"numen.v1.GetChainPublishRequest"> 
  * Use `create(GetChainPublishRequestSchema)` to create a new message.
  */
 export const GetChainPublishRequestSchema: GenMessage<GetChainPublishRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 24);
+  messageDesc(file_numen_v1_hostaccount, 26);
 
 /**
  * @generated from message numen.v1.GetChainPublishResponse
@@ -723,7 +759,7 @@ export type GetChainPublishResponse = Message<"numen.v1.GetChainPublishResponse"
  * Use `create(GetChainPublishResponseSchema)` to create a new message.
  */
 export const GetChainPublishResponseSchema: GenMessage<GetChainPublishResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 25);
+  messageDesc(file_numen_v1_hostaccount, 27);
 
 /**
  * @generated from message numen.v1.PutRevokeProgressRequest
@@ -752,7 +788,7 @@ export type PutRevokeProgressRequest = Message<"numen.v1.PutRevokeProgressReques
  * Use `create(PutRevokeProgressRequestSchema)` to create a new message.
  */
 export const PutRevokeProgressRequestSchema: GenMessage<PutRevokeProgressRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 26);
+  messageDesc(file_numen_v1_hostaccount, 28);
 
 /**
  * @generated from message numen.v1.PutRevokeProgressResponse
@@ -769,7 +805,7 @@ export type PutRevokeProgressResponse = Message<"numen.v1.PutRevokeProgressRespo
  * Use `create(PutRevokeProgressResponseSchema)` to create a new message.
  */
 export const PutRevokeProgressResponseSchema: GenMessage<PutRevokeProgressResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 27);
+  messageDesc(file_numen_v1_hostaccount, 29);
 
 /**
  * @generated from message numen.v1.PutChainStaleRequest
@@ -788,7 +824,7 @@ export type PutChainStaleRequest = Message<"numen.v1.PutChainStaleRequest"> & {
  * Use `create(PutChainStaleRequestSchema)` to create a new message.
  */
 export const PutChainStaleRequestSchema: GenMessage<PutChainStaleRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 28);
+  messageDesc(file_numen_v1_hostaccount, 30);
 
 /**
  * @generated from message numen.v1.PutChainStaleResponse
@@ -805,7 +841,7 @@ export type PutChainStaleResponse = Message<"numen.v1.PutChainStaleResponse"> & 
  * Use `create(PutChainStaleResponseSchema)` to create a new message.
  */
 export const PutChainStaleResponseSchema: GenMessage<PutChainStaleResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 29);
+  messageDesc(file_numen_v1_hostaccount, 31);
 
 /**
  * @generated from message numen.v1.PutChainPublishedRequest
@@ -829,7 +865,7 @@ export type PutChainPublishedRequest = Message<"numen.v1.PutChainPublishedReques
  * Use `create(PutChainPublishedRequestSchema)` to create a new message.
  */
 export const PutChainPublishedRequestSchema: GenMessage<PutChainPublishedRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 30);
+  messageDesc(file_numen_v1_hostaccount, 32);
 
 /**
  * @generated from message numen.v1.PutChainPublishedResponse
@@ -846,7 +882,7 @@ export type PutChainPublishedResponse = Message<"numen.v1.PutChainPublishedRespo
  * Use `create(PutChainPublishedResponseSchema)` to create a new message.
  */
 export const PutChainPublishedResponseSchema: GenMessage<PutChainPublishedResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 31);
+  messageDesc(file_numen_v1_hostaccount, 33);
 
 /**
  * @generated from message numen.v1.AdoptChainRequest
@@ -863,7 +899,7 @@ export type AdoptChainRequest = Message<"numen.v1.AdoptChainRequest"> & {
  * Use `create(AdoptChainRequestSchema)` to create a new message.
  */
 export const AdoptChainRequestSchema: GenMessage<AdoptChainRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 32);
+  messageDesc(file_numen_v1_hostaccount, 34);
 
 /**
  * @generated from message numen.v1.AdoptChainResponse
@@ -880,7 +916,7 @@ export type AdoptChainResponse = Message<"numen.v1.AdoptChainResponse"> & {
  * Use `create(AdoptChainResponseSchema)` to create a new message.
  */
 export const AdoptChainResponseSchema: GenMessage<AdoptChainResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 33);
+  messageDesc(file_numen_v1_hostaccount, 35);
 
 /**
  * LogPosition is an entry of a log a plugin keeps outside the chain: the id of the log (1 to 32 bytes), the version of the entry
@@ -910,7 +946,7 @@ export type LogPosition = Message<"numen.v1.LogPosition"> & {
  * Use `create(LogPositionSchema)` to create a new message.
  */
 export const LogPositionSchema: GenMessage<LogPosition> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 34);
+  messageDesc(file_numen_v1_hostaccount, 36);
 
 /**
  * @generated from message numen.v1.PutRevokeBoundariesRequest
@@ -941,7 +977,7 @@ export type PutRevokeBoundariesRequest = Message<"numen.v1.PutRevokeBoundariesRe
  * Use `create(PutRevokeBoundariesRequestSchema)` to create a new message.
  */
 export const PutRevokeBoundariesRequestSchema: GenMessage<PutRevokeBoundariesRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 35);
+  messageDesc(file_numen_v1_hostaccount, 37);
 
 /**
  * @generated from message numen.v1.PutRevokeBoundariesResponse
@@ -963,7 +999,7 @@ export type PutRevokeBoundariesResponse = Message<"numen.v1.PutRevokeBoundariesR
  * Use `create(PutRevokeBoundariesResponseSchema)` to create a new message.
  */
 export const PutRevokeBoundariesResponseSchema: GenMessage<PutRevokeBoundariesResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_hostaccount, 36);
+  messageDesc(file_numen_v1_hostaccount, 38);
 
 /**
  * RevokeProgress is how the revoke of a device goes at the server.
@@ -1013,8 +1049,8 @@ export const RevokeProgressSchema: GenEnum<RevokeProgress> = /*@__PURE__*/
 
 /**
  * HostAccountService serves the identity of this device to the plugins. The host identifies the plugin
- * by its token, and every call needs the permission identity, except the link, chain and restore calls, which need identity:link, and
- * PutRevokeBoundaries, which needs identity:revoke. No call returns or accepts a secret key.
+ * by its token, and every call needs the permission identity, except the link, chain, restore and deletion calls, which need
+ * identity:link, and PutRevokeBoundaries, which needs identity:revoke. No call returns or accepts a secret key.
  *
  * A device with no identity sets ERROR_CODE_NO_IDENTITY on the response.
  *
@@ -1122,6 +1158,19 @@ export const HostAccountService: GenService<{
     methodKind: "unary";
     input: typeof CompleteRestoreRequestSchema;
     output: typeof CompleteRestoreResponseSchema;
+  },
+  /**
+   * PutAccountDeleted tells the core that the server deleted the account of the fingerprint: the server confirmed a deletion
+   * this device asked for, or answered the restore that the account was deleted. The core forgets how long the chain of the
+   * account was, so it accepts the shorter chain of a new account of the same root. The identity stays. A fingerprint of
+   * another account changes nothing.
+   *
+   * @generated from rpc numen.v1.HostAccountService.PutAccountDeleted
+   */
+  putAccountDeleted: {
+    methodKind: "unary";
+    input: typeof PutAccountDeletedRequestSchema;
+    output: typeof PutAccountDeletedResponseSchema;
   },
   /**
    * GetLinkWork returns what the courier of a link carries: the channel to make or use, the blobs to post to

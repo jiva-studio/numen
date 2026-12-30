@@ -27,6 +27,10 @@ func (s stubIdentity) SignAsDevice(context.Context, []byte) ([]byte, error) {
 	return []byte("sig"), s.signErr
 }
 
+type stubCore struct{}
+
+func (stubCore) PutAccountDeleted(context.Context, string) error { return nil }
+
 type stubDeletion struct {
 	deleted bool
 }
@@ -127,6 +131,7 @@ func TestAccount_DeleteCloudDataAndExportAccountData(t *testing.T) {
 		deletion := &stubDeletion{}
 		acc := accountwire.New(nil)
 		deps := accountdata.Deps{
+			Core:       stubCore{},
 			Identity:   stubIdentity{id: session.Identity{AccountFingerprint: "acct-fp", DeviceSignKey: []byte("k")}},
 			Challenges: stubChallenges{},
 			Account:    stubAccountData{exportDoc: []byte(`{"ok":true}`)},

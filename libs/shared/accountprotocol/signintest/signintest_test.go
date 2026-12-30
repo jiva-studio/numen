@@ -88,3 +88,31 @@ func TestTheServerRefusesAChallengeThatExpired(t *testing.T) {
 		t.Errorf("errors %v and %v after %d sign-ins, want the expired challenge refused and the fresh one accepted", expired, err, server.CountSignIns())
 	}
 }
+
+func TestTheServerRefusesADeletedAccountUntilASignInOpensItAgain(t *testing.T) {
+	public, private, err := ed25519.GenerateKey(bytes.NewReader(bytes.Repeat([]byte{3}, 64)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := signintest.NewServer(t, getNoon, func(key, message, signature []byte) bool {
+		return ed25519.Verify(key, message, signature)
+	}, "session-1")
+	server.DeleteAccount()
+	signIn := client.NewSignInClient(server.URL, http.DefaultClient, getNoon)
+
+	var errs []error
+	for _, isReopening := range []bool{false, true, false} {
+		challenge, err := signIn.GetChallenge(t.Context(), public)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = signIn.SignIn(t.Context(), client.Proof{
+			ChallengeID: challenge.ID, DeviceSignKey: public, Signature: ed25519.Sign(private, challenge.Message), IsReopening: isReopening,
+		})
+		errs = append(errs, err)
+	}
+
+	if !errors.Is(errs[0], accountprotocol.ErrAccountDeleted) || errs[1] != nil || errs[2] != nil || server.CountReopenings() != 1 {
+		t.Errorf("sign-ins ended with %v after %d reopenings, want the first refused as deleted and the account opened once", errs, server.CountReopenings())
+	}
+}

@@ -47,6 +47,7 @@ func (s *Server) SignIn(ctx context.Context, proof session.Proof) (session.Sessi
 	}
 	opened, err := client.SignIn(ctx, accountclient.Proof{
 		ChallengeID: proof.ChallengeID, DeviceSignKey: proof.DeviceSignKey, Signature: proof.Signature, Chain: proof.Chain,
+		IsReopening: proof.IsReopening,
 	})
 	if err != nil {
 		return session.Session{}, readError(err)
@@ -67,6 +68,7 @@ func readError(err error) error {
 		return errors.Join(session.SignInLimitedError{RetryAfter: limited.RetryAfter}, err)
 	}
 	for _, item := range []struct{ wire, domain error }{
+		{accountprotocol.ErrAccountDeleted, session.ErrUnauthenticated},
 		{accountprotocol.ErrUpdateRequired, session.ErrUpdateRequired},
 		{accountprotocol.ErrUnauthenticated, session.ErrUnauthenticated},
 		{accountprotocol.ErrUnreachable, session.ErrUnreachable},

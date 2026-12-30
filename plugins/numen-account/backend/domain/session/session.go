@@ -18,6 +18,9 @@ var (
 	ErrUpdateRequired = errors.New("the account server needs another version of Numen")
 	// ErrUnauthenticated means the server refused the sign-in.
 	ErrUnauthenticated = errors.New("the account server refused the sign-in")
+	// ErrAccountDeleted means the server refused the sign-in because the account was deleted and the person did not choose to open
+	// it again.
+	ErrAccountDeleted = errors.New("the account was deleted")
 	// ErrUnreachable means the server did not answer.
 	ErrUnreachable = errors.New("the account server could not be reached")
 	// ErrInsecureAddress means the server cannot be contacted without sending the session in clear text.
@@ -103,6 +106,7 @@ type Proof struct {
 	DeviceSignKey []byte
 	Signature     []byte
 	Chain         []byte
+	IsReopening   bool
 }
 
 // Session is a session of the server. It lives in memory only and prints as [session], so its token reaches no log.
@@ -125,4 +129,12 @@ type PendingRestore struct {
 	IsPending     bool
 	RootSignKey   []byte
 	DeviceSignKey []byte
+}
+
+// AccountChain is what the server answers about the account of a root key: its stored chain, or that it has no such account.
+// IsDeleted says that the account was deleted.
+type AccountChain struct {
+	Chain     []byte
+	IsFound   bool
+	IsDeleted bool
 }

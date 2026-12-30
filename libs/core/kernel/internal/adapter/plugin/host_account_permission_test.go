@@ -50,6 +50,10 @@ func (signingAccount) CompleteRestore(context.Context, string, []byte) error {
 	return nil
 }
 
+func (signingAccount) PutAccountDeleted(context.Context, string) error {
+	return nil
+}
+
 // The core refuses an account call of a plugin whose manifest does not declare identity.
 func TestAnAccountCallWithoutTheIdentityPermissionIsRefusedByTheCore(t *testing.T) {
 	host := createManifestedHost(t, map[string]string{

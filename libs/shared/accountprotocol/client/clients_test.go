@@ -33,6 +33,7 @@ type stubServer struct {
 	asked      [][]byte
 	ended      [][]byte
 	backedUpAt int64
+	isDeleted  bool
 }
 
 func (s *stubServer) record(header http.Header) error {
@@ -59,7 +60,7 @@ func (s *stubServer) GetAccountChainByRoot(_ context.Context, req *connect.Reque
 	if err := s.record(req.Header()); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&accountv1.GetAccountChainByRootResponse{Found: len(s.chain) > 0, Chain: s.chain}), nil
+	return connect.NewResponse(&accountv1.GetAccountChainByRootResponse{Found: len(s.chain) > 0, Chain: s.chain, IsDeleted: s.isDeleted}), nil
 }
 
 func (s *stubServer) AppendChain(_ context.Context, req *connect.Request[accountv1.AppendChainRequest]) (*connect.Response[accountv1.AppendChainResponse], error) {
@@ -143,7 +144,7 @@ func callEveryAccountMethod(ctx context.Context, account *accountclient.AccountC
 	key := bytes.Repeat([]byte{3}, 32)
 	errs := map[string]error{}
 	_, errs["GetAccountChain"] = account.GetAccountChain(ctx)
-	_, _, errs["GetAccountChainByRoot"] = account.GetAccountChainByRoot(ctx, bytes.Repeat([]byte{1}, 16), key, bytes.Repeat([]byte{8}, 64))
+	_, errs["GetAccountChainByRoot"] = account.GetAccountChainByRoot(ctx, bytes.Repeat([]byte{1}, 16), key, bytes.Repeat([]byte{8}, 64))
 	_, errs["AppendChain"] = account.AppendChain(ctx, []byte("chain"))
 	_, errs["GetRevokeBoundaries"] = account.GetRevokeBoundaries(ctx, key)
 	errs["EndDeviceSessions"] = account.EndDeviceSessions(ctx, key)
@@ -270,14 +271,19 @@ func TestGetAccountChainByRootReportsWhetherTheAccountExists(t *testing.T) {
 	account := accountclient.NewAccountClient(address, http.DefaultClient, func() string { return "" })
 	id, root, signature := bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{3}, 32), bytes.Repeat([]byte{8}, 64)
 
-	chain, found, err := account.GetAccountChainByRoot(t.Context(), id, root, signature)
-	if err != nil || found || len(chain) != 0 {
-		t.Errorf("unknown root: chain = %x, found = %v, error = %v, want none", chain, found, err)
+	unknown, err := account.GetAccountChainByRoot(t.Context(), id, root, signature)
+	if err != nil || unknown.IsFound || unknown.IsDeleted || len(unknown.Chain) != 0 {
+		t.Errorf("unknown root: %+v, error = %v, want none", unknown, err)
 	}
-	stub.chain = []byte("chain bytes")
-	chain, found, err = account.GetAccountChainByRoot(t.Context(), id, root, signature)
-	if err != nil || !found || string(chain) != "chain bytes" {
-		t.Errorf("known root: chain = %q, found = %v, error = %v, want the chain", chain, found, err)
+	stub.isDeleted = true
+	deleted, err := account.GetAccountChainByRoot(t.Context(), id, root, signature)
+	if err != nil || deleted.IsFound || !deleted.IsDeleted {
+		t.Errorf("root of a deleted account: %+v, error = %v, want it deleted", deleted, err)
+	}
+	stub.isDeleted, stub.chain = false, []byte("chain bytes")
+	known, err := account.GetAccountChainByRoot(t.Context(), id, root, signature)
+	if err != nil || !known.IsFound || known.IsDeleted || string(known.Chain) != "chain bytes" {
+		t.Errorf("known root: %+v, error = %v, want the chain", known, err)
 	}
 }
 
@@ -544,10 +550,10 @@ func TestGetAccountChainByRootFindsNoAccountWhenTheCallFails(t *testing.T) {
 	stub.fail = connect.NewError(connect.CodeUnauthenticated, errors.New("the signature does not verify"))
 
 	account := accountclient.NewAccountClient(address, http.DefaultClient, func() string { return "" })
-	_, found, err := account.GetAccountChainByRoot(t.Context(), bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{3}, 32), bytes.Repeat([]byte{8}, 64))
+	answer, err := account.GetAccountChainByRoot(t.Context(), bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{3}, 32), bytes.Repeat([]byte{8}, 64))
 
-	if err == nil || found {
-		t.Errorf("GetAccountChainByRoot = found %v, %v, want an error and no account", found, err)
+	if err == nil || answer.IsFound {
+		t.Errorf("GetAccountChainByRoot = %+v, %v, want an error and no account", answer, err)
 	}
 }
 

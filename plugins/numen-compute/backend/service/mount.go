@@ -166,12 +166,13 @@ type machine struct {
 // service of the Compute server, the offer of its tools to the agent, the service of the plugin and the search of the
 // web.
 type services struct {
-	provider *provider
-	sessions ports.AccessSessions
-	speech   ports.SpeechServer
-	offer    *agentoffer.Offer
-	usage    *usagewire.Usage
-	web      *websearch.Web
+	provider       *provider
+	personSessions ports.AccessSessions
+	sessions       ports.AccessSessions
+	speech         ports.SpeechServer
+	offer          *agentoffer.Offer
+	usage          *usagewire.Usage
+	web            *websearch.Web
 }
 
 func build(machine machine, settings *hostsettings.Store, httpClient, streamClient, fileClient *http.Client) services {
@@ -188,20 +189,21 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 	offer := agentoffer.New(agentoffer.Deps{
 		Sessions: signIn, Identity: machine.identity, Store: machine.offers, Tools: machine.tools, Report: agentoffer.ReportFault(machine.report),
 	})
-	sessions := recordedSessions{sessions: signIn, offer: offer}
+	sessions := recordedSessions{sessions: signIn, offer: offer, isForPerson: false}
+	personSessions := recordedSessions{sessions: signIn, offer: offer, isForPerson: true}
 	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: compute.New(httpClient), Clock: machine.clock})
 	streams := compute.New(streamClient)
-	chats := chat.New(chat.Deps{Sessions: sessions, Live: sessions, Server: streams, IsChosen: offer.IsAvailable})
+	chats := chat.New(chat.Deps{Sessions: personSessions, Live: sessions, Server: streams, IsChosen: offer.IsAvailable})
 	limits := limitnotice.New(machine.health, machine.report)
 	allowance := usage.New(usage.Deps{Sessions: usageSignIn, Server: compute.New(httpClient)})
-	recognition := dictate.New(dictate.Deps{Sessions: sessions, Audio: machine.audio, Listener: streams, Usage: allowance, Limits: limits, GetLanguage: settings.GetLanguage})
+	recognition := dictate.New(dictate.Deps{Sessions: personSessions, Audio: machine.audio, Listener: streams, Usage: allowance, Limits: limits, GetLanguage: settings.GetLanguage})
 	return services{
 		provider: &provider{embed: embeddings, chat: chats, dictate: recognition, limits: limits, server: settings.GetServer, logFailure: machine.logFailure},
-		sessions: sessions,
-		speech:   limitnotice.NewSpeechServer(compute.New(fileClient), limits),
-		offer:    offer,
-		usage:    usagewire.New(allowance, machine.logFailure),
-		web:      websearch.New(websearch.Deps{Sessions: sessions, Server: limitnotice.NewWebServer(compute.New(httpClient), limits)}),
+		sessions: sessions, personSessions: personSessions,
+		speech: limitnotice.NewSpeechServer(compute.New(fileClient), limits),
+		offer:  offer,
+		usage:  usagewire.New(allowance, machine.logFailure),
+		web:    websearch.New(websearch.Deps{Sessions: personSessions, Server: limitnotice.NewWebServer(compute.New(httpClient), limits)}),
 	}
 }
 
@@ -240,7 +242,12 @@ func buildTranscription(built services, getLanguage func() string, clients hostC
 			Tasks:        clients.tasks,
 			NotifyRunEnd: func(ctx context.Context, vault domain.VaultID, path string) { auto.HandleRunEnd(ctx, vault, path) },
 		},
-		Sessions:    built.sessions,
+		GetSessions: func(isUserStarted bool) ports.AccessSessions {
+			if isUserStarted {
+				return built.personSessions
+			}
+			return built.sessions
+		},
 		Server:      built.speech,
 		GetLanguage: getLanguage,
 		Report:      clients.report,

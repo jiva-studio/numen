@@ -37,8 +37,8 @@ type failingServer struct {
 	readErr error
 }
 
-func (s *failingServer) GetAccountChainByRoot(context.Context, []byte, []byte, []byte) ([]byte, bool, error) {
-	return []byte("chain"), true, s.readErr
+func (s *failingServer) GetAccountChainByRoot(context.Context, []byte, []byte, []byte) (session.AccountChain, error) {
+	return session.AccountChain{Chain: []byte("chain"), IsFound: true}, s.readErr
 }
 
 func TestJoin_ReturnsWhatStopsTheRestoreAndKeepsItPending(t *testing.T) {

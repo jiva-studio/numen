@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/transcriptjson"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/transcribe"
 )
 
@@ -266,6 +267,28 @@ func TestATaskIsStartedByAPersonOnlyWhenAPersonRequestedIt(t *testing.T) {
 		}) {
 			t.Errorf("the tasks are %+v, want that of %s started by a person: %v", tasks, want.path, want.isUserStarted)
 		}
+	}
+}
+
+func TestEachTranscriptionUsesTheSessionsOfItsStarter(t *testing.T) {
+	s := newScene(t)
+	personSessions := &scriptedSessions{answers: []accessAnswer{newAccess("session-of-the-person")}}
+	s.deps.GetSessions = func(isUserStarted bool) ports.AccessSessions {
+		if isUserStarted {
+			return personSessions
+		}
+		return s.sessions
+	}
+	s.restart(t)
+
+	s.start(t, lecture)
+	s.startInBackground(t, neapTide, nil)
+	s.waitUntilNoRun(t, lecture)
+	s.waitUntilNoRun(t, neapTide)
+
+	sent := s.server.listRequests()
+	if len(sent) != 2 || sent[0].token != "session-of-the-person" || sent[1].token != "session-1" {
+		t.Errorf("the server got %+v, want the lecture with the session of the person and the other recording with that of the device", sent)
 	}
 }
 

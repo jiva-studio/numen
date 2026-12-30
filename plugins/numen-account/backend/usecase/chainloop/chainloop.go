@@ -81,7 +81,8 @@ func NewLoop(deps Deps) *Loop {
 // of its doubling backoff up to one minute, or at least the Retry-After of a rate-limited answer; a failed publish is logged and
 // shown to the person until a round publishes again. A round that fails with a terminal session error waits for the next sign-in
 // that succeeds and resets the backoff. A round on a device without an identity, or before the person chose to use the
-// account server, did not reach the server and is no failure. An adopt that did not finish, for want of an identity or of
+// account server, did not reach the server and is no failure. A deleted account is shown as no failed publish: nothing waits to be
+// saved in it. An adopt that did not finish, for want of an identity or of
 // the choice or for a failure, runs again at the next round; one that
 // finished runs again after adoptInterval, at the next sign-in, at the next report of a longer chain or at the next hint.
 func (u *Loop) Execute(ctx context.Context) error {
@@ -170,7 +171,7 @@ func ignoreUnsent(err error) error {
 }
 
 func (u *Loop) reportPublish(ctx context.Context, published error) {
-	if published == nil {
+	if published == nil || errors.Is(published, session.ErrAccountDeleted) {
 		if u.health != healthClear && u.deps.Health.Clear(ctx, publishFailedKey) == nil {
 			u.health = healthClear
 		}

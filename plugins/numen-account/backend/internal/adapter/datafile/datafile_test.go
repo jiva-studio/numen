@@ -310,3 +310,96 @@ func TestFile_RecordsADeletionInADataFileWhoseListsAreNull(t *testing.T) {
 		t.Errorf("IsDeletionPending = %v, %v; want the deletion waiting", isPending, err)
 	}
 }
+
+func TestFile_AChoiceIsNewUntilADeviceSignsIn(t *testing.T) {
+	t.Setenv(cache.EnvDataDir, t.TempDir())
+	device := []byte("device-1")
+	expectNew := func(when string, want bool) {
+		t.Helper()
+		if isNew, err := datafile.New(cache.GetDataDir).GetChoices("https://account.example").IsNewChoice(t.Context(), "acct-1"); err != nil || isNew != want {
+			t.Errorf("%s: IsNewChoice = %v, %v; want %v", when, isNew, err, want)
+		}
+	}
+	choices := datafile.New(cache.GetDataDir).GetChoices("https://account.example")
+	expectNew("before the choice", false)
+	if err := choices.RecordSignIn(t.Context(), "acct-1", device); err != nil {
+		t.Fatal(err)
+	}
+	expectNew("after a sign-in without a choice", false)
+	if err := choices.Choose(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+	expectNew("after the choice", true)
+	if err := choices.RecordSignIn(t.Context(), "acct-1", device); err != nil {
+		t.Fatal(err)
+	}
+	expectNew("after the sign-in", false)
+	if err := choices.Choose(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+	expectNew("after the same choice again", false)
+}
+
+func TestFile_AChoiceOfAnEarlierVersionIsNotNew(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(cache.EnvDataDir, dir)
+	if err := os.WriteFile(filepath.Join(dir, "account.json"), []byte(`{"chosen":{"https://account.example":["acct-1"]}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	choices := datafile.New(cache.GetDataDir).GetChoices("https://account.example")
+
+	isNew, err := choices.IsNewChoice(t.Context(), "acct-1")
+	forgetErr := choices.ForgetDeleted(t.Context(), "acct-1", []byte("device-1"))
+	isChosen, readErr := choices.IsChosen(t.Context(), "acct-1")
+
+	if err != nil || forgetErr != nil || readErr != nil || isNew || isChosen {
+		t.Errorf("IsNewChoice = %v, then chosen %v (%v, %v, %v); want a choice that opens no deleted account and is forgotten with it", isNew, isChosen, err, forgetErr, readErr)
+	}
+}
+
+func TestFile_ForgetDeletedChangesNoChoiceWhileADeletionOfThisDeviceWaits(t *testing.T) {
+	t.Setenv(cache.EnvDataDir, t.TempDir())
+	file := datafile.New(cache.GetDataDir)
+	choices := file.GetChoices("https://account.example")
+	if err := errors.Join(choices.Choose(t.Context(), "acct-1"), file.GetDeletions("https://account.example").MarkDeletion(t.Context(), "acct-1")); err != nil {
+		t.Fatal(err)
+	}
+
+	err := choices.ForgetDeleted(t.Context(), "acct-1", []byte("device-1"))
+
+	if isChosen, readErr := choices.IsChosen(t.Context(), "acct-1"); err != nil || readErr != nil || !isChosen {
+		t.Errorf("chosen %v (%v, %v), want the choice left to the end of the deletion", isChosen, err, readErr)
+	}
+}
+
+func TestFile_ForgetDeletedKeepsAChoiceOnlyForAnIdentityRestoredSince(t *testing.T) {
+	for name, one := range map[string]struct {
+		signedIn, forgottenBy string
+		want                  bool
+	}{
+		"the device that signed in":               {signedIn: "device-1", forgottenBy: "device-1", want: false},
+		"a device restored since":                 {signedIn: "device-1", forgottenBy: "device-2", want: true},
+		"a new choice the server refused as well": {signedIn: "", forgottenBy: "device-1", want: false},
+	} {
+		t.Setenv(cache.EnvDataDir, t.TempDir())
+		choices := datafile.New(cache.GetDataDir).GetChoices("https://account.example")
+		if err := choices.Choose(t.Context(), "acct-1"); err != nil {
+			t.Fatal(err)
+		}
+		if one.signedIn != "" {
+			if err := choices.RecordSignIn(t.Context(), "acct-1", []byte(one.signedIn)); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		if err := choices.ForgetDeleted(t.Context(), "acct-1", []byte(one.forgottenBy)); err != nil {
+			t.Fatal(err)
+		}
+
+		isChosen, err := choices.IsChosen(t.Context(), "acct-1")
+		isNew, newErr := choices.IsNewChoice(t.Context(), "acct-1")
+		if err != nil || newErr != nil || isChosen != one.want || isNew != one.want {
+			t.Errorf("%s: chosen %v, new %v (%v, %v); want %v for both", name, isChosen, isNew, err, newErr, one.want)
+		}
+	}
+}

@@ -66,7 +66,8 @@ func NewForget(deps Deps) *Forget {
 }
 
 // Execute tells the person that the account was deleted, forgets the link of every vault linked to this sync server and
-// then the choice of Numen Sync, so the device signs in no more. A link it cannot forget keeps the choice and is
+// then the choice of Numen Sync, so the device signs in no more. After a restore of the identity on this device the choice stays
+// as a new one, so the next sign-in opens the account again. A link it cannot forget keeps the choice and is
 // returned, so the next refusal tries again. A device with no identity gets session.ErrNoIdentity.
 func (u *Forget) Execute(ctx context.Context) error {
 	public, err := u.deps.Identity.GetPublicIdentity(ctx)
@@ -80,7 +81,7 @@ func (u *Forget) Execute(ctx context.Context) error {
 	if err := u.forgetLinks(ctx); err != nil {
 		return err
 	}
-	if err := u.deps.Choice.Clear(ctx, public.AccountFingerprint); err != nil {
+	if err := u.deps.Choice.ForgetDeleted(ctx, public.AccountFingerprint, public.DeviceSignKey); err != nil {
 		return fmt.Errorf("forget the choice of Numen Sync: %w", err)
 	}
 	return nil

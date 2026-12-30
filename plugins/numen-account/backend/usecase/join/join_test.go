@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
@@ -18,6 +19,8 @@ type restore struct {
 	completed   [][]byte
 	isCompleted bool
 	completeErr error
+	deleted     []string
+	deletedErr  error
 }
 
 func (r *restore) GetPendingRestore(context.Context) (session.PendingRestore, error) {
@@ -28,6 +31,18 @@ func (r *restore) SignAsRecovery(_ context.Context, message []byte) ([]byte, err
 	return append([]byte("signed:"), message...), nil
 }
 
+func (r *restore) GetPublicIdentity(context.Context) (session.Identity, error) {
+	return session.Identity{AccountFingerprint: "acct-1"}, nil
+}
+
+func (r *restore) PutAccountDeleted(_ context.Context, account string) error {
+	if r.isCompleted {
+		return errors.New("the account was put as deleted after the restore was completed")
+	}
+	r.deleted = append(r.deleted, account)
+	return r.deletedErr
+}
+
 func (r *restore) CompleteRestore(_ context.Context, chain []byte) error {
 	r.completed, r.isCompleted = append(r.completed, chain), true
 	return r.completeErr
@@ -36,6 +51,7 @@ func (r *restore) CompleteRestore(_ context.Context, chain []byte) error {
 type server struct {
 	chain      []byte
 	isFound    bool
+	isDeleted  bool
 	err        error
 	challenges int
 	signatures [][]byte
@@ -46,9 +62,44 @@ func (s *server) GetChainReadChallenge(context.Context, []byte) (session.Challen
 	return session.Challenge{ID: []byte("challenge"), Message: []byte("read-chain")}, s.err
 }
 
-func (s *server) GetAccountChainByRoot(_ context.Context, _, _, signature []byte) ([]byte, bool, error) {
+func (s *server) GetAccountChainByRoot(_ context.Context, _, _, signature []byte) (session.AccountChain, error) {
 	s.signatures = append(s.signatures, signature)
-	return s.chain, s.isFound, nil
+	return session.AccountChain{Chain: s.chain, IsFound: s.isFound, IsDeleted: s.isDeleted}, nil
+}
+
+func TestJoin_TellsTheHostOfADeletedAccountBeforeItCompletesTheRestore(t *testing.T) {
+	t.Parallel()
+	pending, chosen := &restore{isPending: true}, &chooser{}
+
+	isJoined, err := join.NewJoin(join.Deps{Identity: pending, Server: &server{isDeleted: true}, Choose: chosen}).Execute(t.Context())
+
+	if err != nil || !isJoined || !slices.Equal(pending.deleted, []string{"acct-1"}) || len(pending.completed) != 1 || pending.completed[0] != nil {
+		t.Errorf("Execute = %v, %v, deleted %v, completed %q; want the account put as deleted and the restore completed with no chain", isJoined, err, pending.deleted, pending.completed)
+	}
+	if chosen.count != 0 {
+		t.Errorf("the server was chosen %d times, want no choice for an account that is gone", chosen.count)
+	}
+}
+
+func TestJoin_TheRestoreIsPendingWhileTheHostRefusesTheDeletion(t *testing.T) {
+	t.Parallel()
+	locked := errors.New("the keychain is locked")
+	pending := &restore{isPending: true, deletedErr: locked}
+
+	isJoined, err := join.NewJoin(join.Deps{Identity: pending, Server: &server{isDeleted: true}}).Execute(t.Context())
+
+	if !errors.Is(err, locked) || isJoined || pending.isCompleted {
+		t.Errorf("Execute = %v, %v, completed %v; want the failure of the host and the restore kept", isJoined, err, pending.isCompleted)
+	}
+}
+
+func TestJoin_AnAccountTheServerDoesNotKnowIsNoDeletion(t *testing.T) {
+	t.Parallel()
+	pending := &restore{isPending: true}
+
+	if _, err := join.NewJoin(join.Deps{Identity: pending, Server: &server{}}).Execute(t.Context()); err != nil || len(pending.deleted) != 0 {
+		t.Errorf("Execute = %v, deleted %v; want no deletion put: the server says only that it holds no account", err, pending.deleted)
+	}
 }
 
 func TestJoin_CompletesTheRestoreWithTheChainOfTheAccount(t *testing.T) {

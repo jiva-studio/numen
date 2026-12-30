@@ -112,6 +112,7 @@ func (s *Server) SignIn(ctx context.Context, proof session.Proof) (session.Sessi
 	}
 	opened, err := client.SignIn(ctx, accountclient.Proof{
 		ChallengeID: proof.ChallengeID, DeviceSignKey: proof.DeviceSignKey, Signature: proof.Signature, Chain: proof.Chain,
+		IsReopening: proof.IsReopening,
 	})
 	if err != nil {
 		return session.Session{}, readError(err)
@@ -119,15 +120,14 @@ func (s *Server) SignIn(ctx context.Context, proof session.Proof) (session.Sessi
 	return session.Session{Token: opened.Token, ExpiresAt: opened.ExpiresAt}, nil
 }
 
-// GetAccountChainByRoot returns the chain the server stores for the account of the root key, and false when it has no
-// such account.
-func (s *Server) GetAccountChainByRoot(ctx context.Context, challengeID, rootSignKey, signature []byte) ([]byte, bool, error) {
+// GetAccountChainByRoot needs no session: the recovery key signs the challenge.
+func (s *Server) GetAccountChainByRoot(ctx context.Context, challengeID, rootSignKey, signature []byte) (session.AccountChain, error) {
 	address, err := s.getAddress()
 	if err != nil {
-		return nil, false, err
+		return session.AccountChain{}, err
 	}
-	chain, found, err := accountclient.NewAccountClient(address, s.getRPC(), func() string { return "" }).GetAccountChainByRoot(ctx, challengeID, rootSignKey, signature)
-	return chain, found, readError(err)
+	account, err := accountclient.NewAccountClient(address, s.getRPC(), func() string { return "" }).GetAccountChainByRoot(ctx, challengeID, rootSignKey, signature)
+	return session.AccountChain{Chain: account.Chain, IsFound: account.IsFound, IsDeleted: account.IsDeleted}, readError(err)
 }
 
 // IsSameAddress compares the normalized addresses of two servers.

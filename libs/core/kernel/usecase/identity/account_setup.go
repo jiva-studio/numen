@@ -7,8 +7,8 @@ import (
 )
 
 // AccountSetup is what a plugin with the identity permission may ask to set up the identity of this device: its
-// creation where there is none, and the join of a restored identity to a chain of its root. It reads the
-// stores of the Account it is made from when a call is made.
+// creation where there is none, the join of a restored identity to a chain of its root, and what the core forgets of an
+// account the server deleted. It reads the stores of the Account it is made from when a call is made.
 type AccountSetup struct {
 	stores accountStores
 }
@@ -54,4 +54,13 @@ func (s *AccountSetup) CompleteRestore(ctx context.Context, pluginID string, cha
 		return err
 	}
 	return NewCompleteRestore(deps).Execute(ctx, pluginID, chain)
+}
+
+// PutAccountDeleted forgets the chain length kept of the account of the fingerprint (ForgetDeletedAccount).
+func (s *AccountSetup) PutAccountDeleted(ctx context.Context, fingerprint string) error {
+	deps, err := s.stores.open()
+	if err != nil {
+		return err
+	}
+	return NewForgetDeletedAccount(deps).Execute(ctx, fingerprint)
 }

@@ -26,10 +26,10 @@ func callEverySignInMethod(t *testing.T, remote *server.Server) map[string]error
 	_, errs["GetChainReadChallenge"] = remote.GetChainReadChallenge(t.Context(), key)
 	_, errs["GetAccountDeleteChallenge"] = remote.GetAccountDeleteChallenge(t.Context(), key)
 	_, errs["SignIn"] = remote.SignIn(t.Context(), session.Proof{ChallengeID: make([]byte, 16), DeviceSignKey: key, Signature: make([]byte, 64)})
-	chain, isFound, err := remote.GetAccountChainByRoot(t.Context(), make([]byte, 16), key, make([]byte, 64))
+	account, err := remote.GetAccountChainByRoot(t.Context(), make([]byte, 16), key, make([]byte, 64))
 	errs["GetAccountChainByRoot"] = err
-	if err != nil && (isFound || chain != nil) {
-		t.Errorf("GetAccountChainByRoot = %q, found %v with the error %v; want no chain", chain, isFound, err)
+	if err != nil && (account.IsFound || account.IsDeleted || account.Chain != nil) {
+		t.Errorf("GetAccountChainByRoot = %+v with the error %v; want no chain", account, err)
 	}
 	return errs
 }

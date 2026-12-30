@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
 // LinkWork is what the courier of a link carries between the core of this device and the relay.
@@ -174,17 +175,17 @@ func (c *Client) PutRevokeBoundaries(ctx context.Context, device []byte, boundar
 	for _, boundary := range boundaries {
 		positions = append(positions, &v1.LogPosition{Log: boundary.Log, Version: boundary.Version, Hash: boundary.Hash[:]})
 	}
-	return c.answerRevoke(ctx, &v1.PutRevokeBoundariesRequest{DeviceSignKey: device, Boundaries: positions})
+	return answerRevoke(ctx, c.rpc, &v1.PutRevokeBoundariesRequest{DeviceSignKey: device, Boundaries: positions})
 }
 
 // DeclineRevoke answers the pending revoke of the device that this plugin keeps no logs of the account on this device, so its answer
 // bounds nothing. It needs the permission identity:revoke and returns ErrNoPendingRevoke where no revoke of the device is pending.
 func (c *Client) DeclineRevoke(ctx context.Context, device []byte) ([]byte, error) {
-	return c.answerRevoke(ctx, &v1.PutRevokeBoundariesRequest{DeviceSignKey: device, IsDeclined: true})
+	return answerRevoke(ctx, c.rpc, &v1.PutRevokeBoundariesRequest{DeviceSignKey: device, IsDeclined: true})
 }
 
-func (c *Client) answerRevoke(ctx context.Context, answer *v1.PutRevokeBoundariesRequest) ([]byte, error) {
-	response, err := c.rpc.PutRevokeBoundaries(ctx, connect.NewRequest(answer))
+func answerRevoke(ctx context.Context, rpc numenv1connect.HostAccountServiceClient, answer *v1.PutRevokeBoundariesRequest) ([]byte, error) {
+	response, err := rpc.PutRevokeBoundaries(ctx, connect.NewRequest(answer))
 	if err != nil {
 		return nil, err
 	}

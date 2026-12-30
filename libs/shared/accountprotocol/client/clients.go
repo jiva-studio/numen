@@ -51,16 +51,23 @@ func (c *AccountClient) GetAccountChain(ctx context.Context) ([]byte, error) {
 	return response.Msg.GetChain(), nil
 }
 
-// GetAccountChainByRoot returns the stored chain of the account with the root key, for a caller that signed
-// accountprotocol.GetChainReadMessage of the challenge with the recovery key. found is false when no account has this root.
-func (c *AccountClient) GetAccountChainByRoot(ctx context.Context, challengeID, rootSignKey, signature []byte) (chain []byte, found bool, err error) {
+// AccountChain is what the server answers about the account of a root key: its stored chain, or that no account has the root.
+// IsDeleted says that the server has no account of the root because the account was deleted.
+type AccountChain struct {
+	Chain     []byte
+	IsFound   bool
+	IsDeleted bool
+}
+
+// GetAccountChainByRoot needs no session: the signature is of accountprotocol.GetChainReadMessage with the recovery key.
+func (c *AccountClient) GetAccountChainByRoot(ctx context.Context, challengeID, rootSignKey, signature []byte) (AccountChain, error) {
 	response, err := c.rpc.GetAccountChainByRoot(ctx, connect.NewRequest(&accountv1.GetAccountChainByRootRequest{
 		ChallengeId: challengeID, RootSignKey: rootSignKey, Signature: signature,
 	}))
 	if err != nil {
-		return nil, false, accountprotocol.ReadAccountError(err)
+		return AccountChain{}, accountprotocol.ReadAccountError(err)
 	}
-	return response.Msg.GetChain(), response.Msg.GetFound(), nil
+	return AccountChain{Chain: response.Msg.GetChain(), IsFound: response.Msg.GetFound(), IsDeleted: response.Msg.GetIsDeleted()}, nil
 }
 
 // AppendChain presents a longer chain and returns the chain the server stores after the call. A chain that does not extend

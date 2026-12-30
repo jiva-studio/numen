@@ -51,18 +51,25 @@ func New(deps Deps) *SignIn {
 // caller sends the token to those addresses even when the settings change after. It signs in first when there is no
 // session, it ends within a minute, it was opened for other server addresses than the settings hold now or for another
 // identity than the one of this device: a session never goes to a server it was not opened for and never counts on
-// another account. Where the device holds no identity, the host creates one first.
+// another account. Where the device holds no identity, the host creates one first. An account that was deleted stays deleted: the
+// sign-in gets session.ErrUnauthenticated.
 func (s *SignIn) GetAccess(ctx context.Context) (session.Access, error) {
-	return s.getAccessFor(ctx, s.deps.Identity.GetOrCreateIdentity)
+	return s.getAccessFor(ctx, s.deps.Identity.GetOrCreateIdentity, false)
+}
+
+// GetAccessForPerson returns what GetAccess does for a request the person made just now, such as a message to the chat: its
+// sign-in opens an account again that was deleted.
+func (s *SignIn) GetAccessForPerson(ctx context.Context) (session.Access, error) {
+	return s.getAccessFor(ctx, s.deps.Identity.GetOrCreateIdentity, true)
 }
 
 // GetExistingAccess returns what GetAccess does for the identity this device holds, and session.ErrNoIdentity where it
 // holds none: it creates no identity.
 func (s *SignIn) GetExistingAccess(ctx context.Context) (session.Access, error) {
-	return s.getAccessFor(ctx, s.deps.Identity.GetPublicIdentity)
+	return s.getAccessFor(ctx, s.deps.Identity.GetPublicIdentity, false)
 }
 
-func (s *SignIn) getAccessFor(ctx context.Context, read func(context.Context) (session.Identity, error)) (session.Access, error) {
+func (s *SignIn) getAccessFor(ctx context.Context, read func(context.Context) (session.Identity, error), isReopening bool) (session.Access, error) {
 	if err := s.lock(ctx); err != nil {
 		return session.Access{}, err
 	}
@@ -72,7 +79,7 @@ func (s *SignIn) getAccessFor(ctx context.Context, read func(context.Context) (s
 		return session.Access{}, err
 	}
 	if !s.isUsable(public.AccountFingerprint) {
-		if err := s.signIn(ctx, public); err != nil {
+		if err := s.signIn(ctx, public, isReopening); err != nil {
 			return session.Access{}, err
 		}
 	}
@@ -102,7 +109,8 @@ func (s *SignIn) GetLiveAccess(ctx context.Context) (session.Access, error) {
 }
 
 // Refresh signs in again after a server refused the failed token. It returns at once when the session changed
-// since and lasts a minute more.
+// since and lasts a minute more. It opens no deleted account again, whoever made the request: a session is also refused because the account
+// was deleted while the request ran.
 func (s *SignIn) Refresh(ctx context.Context, failed string) error {
 	if err := s.lock(ctx); err != nil {
 		return err
@@ -115,7 +123,7 @@ func (s *SignIn) Refresh(ctx context.Context, failed string) error {
 	if s.current.Token != failed && s.isUsable(public.AccountFingerprint) {
 		return nil
 	}
-	return s.signIn(ctx, public)
+	return s.signIn(ctx, public, false)
 }
 
 func (s *SignIn) readIdentity(ctx context.Context, read func(context.Context) (session.Identity, error)) (session.Identity, error) {
@@ -142,7 +150,7 @@ func (s *SignIn) lock(ctx context.Context) error {
 
 func (s *SignIn) unlock() { <-s.turn }
 
-func (s *SignIn) signIn(ctx context.Context, public session.Identity) error {
+func (s *SignIn) signIn(ctx context.Context, public session.Identity, isReopening bool) error {
 	s.current = session.Session{Token: "", ExpiresAt: time.Time{}}
 	addresses := s.deps.Servers.GetAddresses()
 	started := s.deps.Clock.Now()
@@ -156,6 +164,7 @@ func (s *SignIn) signIn(ctx context.Context, public session.Identity) error {
 	}
 	opened, err := s.deps.Server.SignIn(ctx, session.Proof{
 		ChallengeID: challenge.ID, DeviceSignKey: public.DeviceSignKey, Signature: signature, Chain: public.Chain,
+		IsReopening: isReopening,
 	})
 	if err != nil {
 		return err

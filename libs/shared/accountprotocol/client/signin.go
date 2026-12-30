@@ -28,6 +28,7 @@ type Proof struct {
 	DeviceSignKey []byte
 	Signature     []byte
 	Chain         []byte
+	IsReopening   bool
 }
 
 // Session is the session the server opened for a sign-in.
@@ -99,6 +100,7 @@ func (c *SignInClient) getChallenge(ctx context.Context, deviceSignKey []byte, g
 func (c *SignInClient) SignIn(ctx context.Context, proof Proof) (Session, error) {
 	response, err := c.rpc.SignIn(ctx, connect.NewRequest(&accountv1.SignInRequest{
 		ChallengeId: proof.ChallengeID, DeviceSignKey: proof.DeviceSignKey, Signature: proof.Signature, Chain: proof.Chain,
+		ReopenDeletedAccount: proof.IsReopening,
 	}))
 	if err != nil {
 		return Session{}, accountprotocol.ReadError(err)

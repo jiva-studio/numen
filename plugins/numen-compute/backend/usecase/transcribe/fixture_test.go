@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/hostfiles"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/transcriptjson"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/testsupport"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/transcribe"
 )
 
@@ -204,7 +205,7 @@ func newSceneOf(t *testing.T, format transcribe.TextFormat) *scene {
 			},
 			Tasks: s.tasks, NotifyRunEnd: s.recordRunEnd,
 		},
-		Sessions: s.sessions, Server: s.server, GetLanguage: func() string { return s.language }, Report: s.report,
+		GetSessions: func(bool) ports.AccessSessions { return s.sessions }, Server: s.server, GetLanguage: func() string { return s.language }, Report: s.report,
 	}
 	s.restart(t)
 	return s

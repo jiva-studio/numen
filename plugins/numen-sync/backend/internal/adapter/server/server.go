@@ -46,6 +46,7 @@ func (s *Server) GetChallenge(ctx context.Context, deviceSignKey []byte) (sessio
 func (s *Server) SignIn(ctx context.Context, proof session.Proof) (session.Session, error) {
 	opened, err := s.client.SignIn(ctx, accountclient.Proof{
 		ChallengeID: proof.ChallengeID, DeviceSignKey: proof.DeviceSignKey, Signature: proof.Signature, Chain: proof.Chain,
+		IsReopening: proof.IsReopening,
 	})
 	if err != nil {
 		return session.Session{}, readError(err)

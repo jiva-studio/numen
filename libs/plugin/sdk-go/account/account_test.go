@@ -192,3 +192,14 @@ func TestCompleteRestore_SendsTheChain(t *testing.T) {
 		t.Errorf("error = %v for the chain %q, want the chain sent", err, received.GetChain())
 	}
 }
+
+func TestClient_SendsTheFingerprintOfADeletedAccount(t *testing.T) {
+	var received *v1.PutAccountDeletedRequest
+	client := dialHost(t, numenv1connect.HostAccountServicePutAccountDeletedProcedure, &v1.PutAccountDeletedResponse{}, &received)
+
+	err := client.PutAccountDeleted(t.Context(), "3F2A 91C0")
+
+	if err != nil || received.GetAccountFingerprint() != "3F2A 91C0" {
+		t.Errorf("error = %v for the fingerprint %q, want the fingerprint sent", err, received.GetAccountFingerprint())
+	}
+}

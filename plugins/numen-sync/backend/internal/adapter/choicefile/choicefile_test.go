@@ -48,7 +48,7 @@ func TestChoices_ClearForgetsOnlyTheAccountAtTheServer(t *testing.T) {
 		}
 	}
 
-	if err := choices.GetChoices(server).Clear(t.Context(), "acct-1"); err != nil {
+	if err := choices.GetChoices(server).ForgetDeleted(t.Context(), "acct-1", []byte("device-1")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -86,11 +86,11 @@ func TestChoices_HandlesDuplicateChooseAndLastClear(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Count(string(raw), "acct-1") != 1 {
+	if !strings.Contains(string(raw), `["acct-1"]`) {
 		t.Errorf("duplicate Choose wrote %s", string(raw))
 	}
 
-	if err := c.Clear(t.Context(), "acct-1"); err != nil {
+	if err := c.ForgetDeleted(t.Context(), "acct-1", []byte("device-1")); err != nil {
 		t.Fatal(err)
 	}
 	raw, err = os.ReadFile(path)
@@ -118,7 +118,7 @@ func TestChoices_RecordTheRestoreOfADeviceOnceAtOneServer(t *testing.T) {
 	expectChosen(t, choices.GetChoices(server), "acct-1", true)
 	expectChosen(t, choices.GetChoices(other), "acct-1", false)
 
-	if err := choices.GetChoices(server).Clear(t.Context(), "acct-1"); err != nil {
+	if err := choices.GetChoices(server).ForgetDeleted(t.Context(), "acct-1", []byte("device-1")); err != nil {
 		t.Fatal(err)
 	}
 	restore(server, "device-1")
@@ -215,4 +215,67 @@ func TestChoices_KeepADeletionThatWaitsAcrossARestartApartFromTheChoice(t *testi
 	}
 	expectPending(t, choicefile.New(cache.GetDataDir).GetChoices(server), "acct-1", false)
 	expectChosen(t, choicefile.New(cache.GetDataDir).GetChoices(server), "acct-1", true)
+}
+
+func expectNewChoice(t *testing.T, choices *choicefile.Choices, want bool, when string) {
+	t.Helper()
+	if isNew, err := choices.IsNewChoice(t.Context(), "acct-1"); err != nil || isNew != want {
+		t.Errorf("%s: IsNewChoice = %v, %v; want %v", when, isNew, err, want)
+	}
+}
+
+func TestChoices_AChoiceIsNewUntilADeviceSignsIn(t *testing.T) {
+	t.Setenv(cache.EnvDataDir, t.TempDir())
+	choices := choicefile.New(cache.GetDataDir).GetChoices(server)
+	expectNewChoice(t, choices, false, "before the choice")
+	if err := choices.Choose(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+	expectNewChoice(t, choices, true, "after the choice")
+	if err := choices.RecordSignIn(t.Context(), "acct-1", []byte("device-1")); err != nil {
+		t.Fatal(err)
+	}
+	expectNewChoice(t, choicefile.New(cache.GetDataDir).GetChoices(server), false, "after the sign-in and a restart")
+	if err := choices.Choose(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+	expectNewChoice(t, choices, false, "after the same choice again")
+}
+
+func TestChoices_AChoiceOfAnEarlierVersionIsForgottenWithTheDeletedAccount(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(cache.EnvDataDir, dir)
+	if err := os.WriteFile(filepath.Join(dir, "choices.json"), []byte(`{"servers":{"`+server+`":["acct-1"]}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	choices := choicefile.New(cache.GetDataDir).GetChoices(server)
+	expectNewChoice(t, choices, false, "after an update")
+
+	if err := choices.ForgetDeleted(t.Context(), "acct-1", []byte("device-1")); err != nil {
+		t.Fatal(err)
+	}
+
+	expectChosen(t, choices, "acct-1", false)
+}
+
+func TestChoices_ForgetDeletedKeepsTheChoiceOfAnIdentityRestoredSinceOnce(t *testing.T) {
+	t.Setenv(cache.EnvDataDir, t.TempDir())
+	choices := choicefile.New(cache.GetDataDir).GetChoices(server)
+	if err := choices.Choose(t.Context(), "acct-1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := choices.RecordSignIn(t.Context(), "acct-1", []byte("device-1")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := choices.ForgetDeleted(t.Context(), "acct-1", []byte("device-2")); err != nil {
+		t.Fatal(err)
+	}
+	expectChosen(t, choices, "acct-1", true)
+	expectNewChoice(t, choices, true, "after the account was deleted under a restored identity")
+
+	if err := choices.ForgetDeleted(t.Context(), "acct-1", []byte("device-2")); err != nil {
+		t.Fatal(err)
+	}
+	expectChosen(t, choices, "acct-1", false)
 }

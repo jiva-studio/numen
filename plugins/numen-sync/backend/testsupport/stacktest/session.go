@@ -98,7 +98,7 @@ func (s *Session) SignIn(ctx context.Context) error {
 		return err
 	}
 	opened, err := s.Sessions.SignIn(ctx, domainsession.Proof{
-		ChallengeID: challenge.ID, DeviceSignKey: public.DeviceSignKey, Signature: signature, Chain: public.Chain,
+		ChallengeID: challenge.ID, DeviceSignKey: public.DeviceSignKey, Signature: signature, Chain: public.Chain, IsReopening: false,
 	})
 	if err != nil {
 		return err

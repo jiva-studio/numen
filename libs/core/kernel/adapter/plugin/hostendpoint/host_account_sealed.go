@@ -120,6 +120,22 @@ func (e *accountEndpoint) CompleteRestore(
 	return connect.NewResponse(&v1.CompleteRestoreResponse{}), nil
 }
 
+func (e *accountEndpoint) PutAccountDeleted(
+	ctx context.Context, req *connect.Request[v1.PutAccountDeletedRequest],
+) (*connect.Response[v1.PutAccountDeletedResponse], error) {
+	_, setup, err := getPart(e.auth, req.Header(), e.calls.Setup)
+	if err != nil {
+		return nil, err
+	}
+	if err := setup.PutAccountDeleted(ctx, req.Msg.GetAccountFingerprint()); err != nil {
+		if code, ok := getAccountErrorCode(err); ok {
+			return connect.NewResponse(&v1.PutAccountDeletedResponse{Error: code}), nil
+		}
+		return nil, connect.NewError(connect.CodeInternal, errAccountFailure)
+	}
+	return connect.NewResponse(&v1.PutAccountDeletedResponse{}), nil
+}
+
 func (e *accountEndpoint) OpenSealedBox(
 	ctx context.Context, req *connect.Request[v1.OpenSealedBoxRequest],
 ) (*connect.Response[v1.OpenSealedBoxResponse], error) {

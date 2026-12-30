@@ -47,7 +47,7 @@ func TestGetChoice_CountsARestoreToAnExistingAccountAsTheChoiceOnce(t *testing.T
 	expectChoice(t, restored, server, true, "an identity restored from the words")
 	expectChoice(t, restored, server, true, "the same identity at the next read")
 	expectChoice(t, restored, other, false, "the same identity at another server")
-	if err := server.Clear(t.Context(), restored.AccountFingerprint); err != nil {
+	if err := server.ForgetDeleted(t.Context(), restored.AccountFingerprint, []byte("device-1")); err != nil {
 		t.Fatal(err)
 	}
 	expectChoice(t, restored, server, false, "the same identity after the choice was cleared")

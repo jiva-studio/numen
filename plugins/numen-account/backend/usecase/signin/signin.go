@@ -5,6 +5,7 @@ package signin
 import (
 	"bytes"
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -26,13 +27,24 @@ type Server interface {
 	GetAddress() string
 }
 
+// Choices are the accounts whose person chose on this device to use the account server.
+type Choices interface {
+	IsChosen(ctx context.Context, account string) (bool, error)
+	// IsNewChoice reports whether no device signed in for the account since the choice.
+	IsNewChoice(ctx context.Context, account string) (bool, error)
+	RecordSignIn(ctx context.Context, account string, deviceSignKey []byte) error
+	// ForgetDeleted forgets the choice of an account the server deleted, or makes it new after a restore of the identity. It changes
+	// nothing while a deletion this device sent waits for its answer: accountdata.FinishCloudDeletion ends that one.
+	ForgetDeleted(ctx context.Context, account string, deviceSignKey []byte) error
+}
+
 // Deps are what the sign-in needs. Choices hold whether the person chose to use the server for the identity: it signs
-// in only after the choice.
+// in only after the choice, and only the first sign-in after it opens a deleted account again.
 type Deps struct {
 	Identity ports.Identity
 	Server   Server
 	Clock    ports.Clock
-	Choices  ports.Choices
+	Choices  Choices
 }
 
 // SignIn keeps the session of this device. One sign-in runs at a time; a caller that waits for it uses the session it
@@ -68,7 +80,9 @@ func New(deps Deps) *SignIn {
 
 // GetToken returns the token of the session, signing in first when there is none, it ends within a minute, it was
 // opened at another server address than the setting holds now or by another identity than the device holds now. Before
-// the person chose to use the server for the identity it signs in to nothing and returns session.ErrNotChosen.
+// the person chose to use the server for the identity it signs in to nothing and returns session.ErrNotChosen. A deleted
+// account gets session.ErrAccountDeleted once and its choice is forgotten, so this device opens it again only after the
+// person chooses the server or restores the identity.
 func (s *SignIn) GetToken(ctx context.Context) (string, error) {
 	if err := s.lock(ctx); err != nil {
 		return "", err
@@ -161,6 +175,10 @@ func (s *SignIn) signIn(ctx context.Context, public session.Identity) (string, e
 	if !isChosen {
 		return "", session.ErrNotChosen
 	}
+	isNewChoice, err := s.deps.Choices.IsNewChoice(ctx, public.AccountFingerprint)
+	if err != nil {
+		return "", err
+	}
 	address := s.deps.Server.GetAddress()
 	started := s.deps.Clock.Now()
 	challenge, err := s.deps.Server.GetChallenge(ctx, public.DeviceSignKey)
@@ -173,8 +191,15 @@ func (s *SignIn) signIn(ctx context.Context, public session.Identity) (string, e
 	}
 	opened, err := s.deps.Server.SignIn(ctx, session.Proof{
 		ChallengeID: challenge.ID, DeviceSignKey: public.DeviceSignKey, Signature: signature, Chain: public.Chain,
+		IsReopening: isNewChoice,
 	})
+	if errors.Is(err, session.ErrAccountDeleted) {
+		return "", errors.Join(err, s.deps.Choices.ForgetDeleted(ctx, public.AccountFingerprint, public.DeviceSignKey))
+	}
 	if err != nil {
+		return "", err
+	}
+	if err := s.deps.Choices.RecordSignIn(ctx, public.AccountFingerprint, public.DeviceSignKey); err != nil {
 		return "", err
 	}
 	issuedBy := challenge.ExpiresAt.Add(time.Second - challengeLifetime)

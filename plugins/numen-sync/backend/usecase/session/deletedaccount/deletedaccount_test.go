@@ -70,7 +70,11 @@ func (f *fakeChoice) Choose(_ context.Context, account string) error {
 	return nil
 }
 
-func (f *fakeChoice) Clear(_ context.Context, account string) error {
+func (f *fakeChoice) IsNewChoice(context.Context, string) (bool, error) { return false, nil }
+
+func (f *fakeChoice) RecordSignIn(context.Context, string, []byte) error { return nil }
+
+func (f *fakeChoice) ForgetDeleted(_ context.Context, account string, _ []byte) error {
 	delete(f.chosen, account)
 	return nil
 }

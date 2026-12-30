@@ -170,8 +170,13 @@ type SyncChoice interface {
 	IsChosen(ctx context.Context, account string) (bool, error)
 	// Choose records the choice for the account. Writing a choice already recorded changes nothing.
 	Choose(ctx context.Context, account string) error
-	// Clear forgets the choice of the account.
-	Clear(ctx context.Context, account string) error
+	// IsNewChoice reports whether no device signed in for the account since the choice.
+	IsNewChoice(ctx context.Context, account string) (bool, error)
+	// RecordSignIn records that the device of the key signed in for the account.
+	RecordSignIn(ctx context.Context, account string, deviceSignKey []byte) error
+	// ForgetDeleted forgets the choice of an account that was deleted, or makes it new where the identity was restored on this
+	// device since the last sign-in.
+	ForgetDeleted(ctx context.Context, account string, deviceSignKey []byte) error
 }
 
 // Clock reads the time and waits.

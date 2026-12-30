@@ -65,6 +65,11 @@ func (a *Identity) CompleteRestore(ctx context.Context, chain []byte) error {
 	return readError(a.client.CompleteRestore(ctx, chain))
 }
 
+// PutAccountDeleted tells the host that the server deleted the account of the fingerprint.
+func (a *Identity) PutAccountDeleted(ctx context.Context, fingerprint string) error {
+	return readError(a.client.PutAccountDeleted(ctx, fingerprint))
+}
+
 func readError(err error) error {
 	switch {
 	case errors.Is(err, sdk.ErrNoIdentity):

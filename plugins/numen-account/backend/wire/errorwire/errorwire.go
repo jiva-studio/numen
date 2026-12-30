@@ -36,6 +36,7 @@ func getEntries() []entry {
 		{session.ErrNoIdentity, server.CodeFailedPrecondition, "error.noIdentity"},
 		{session.ErrKeyStore, server.CodeFailedPrecondition, "error.keyStoreFailed"},
 		{session.ErrUnauthenticated, server.CodeFailedPrecondition, "error.signInRefused"},
+		{session.ErrAccountDeleted, server.CodeFailedPrecondition, "cloudData.deleted"},
 		{session.ErrUpdateRequired, server.CodeFailedPrecondition, "error.updateRequired"},
 	}
 }

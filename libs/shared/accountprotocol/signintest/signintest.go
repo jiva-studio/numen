@@ -1,6 +1,6 @@
 // Package signintest is the sign-in service of an account server for the tests of a client that signs in: it gives
-// challenges as the server does, opens a session only for a signature its verifier accepts, and hands out the
-// tokens it is given.
+// challenges as the server does, opens a session only for a signature its verifier accepts, hands out the
+// tokens it is given, and refuses the sign-ins to an account that was deleted.
 package signintest
 
 import (
@@ -46,6 +46,8 @@ type Server struct {
 	signIns    int
 	issued     uint64
 	limitedFor time.Duration
+	isDeleted  bool
+	reopenings int
 }
 
 // NewServer starts a service that opens sessions with the tokens in order, the last one again once they run out,
@@ -79,6 +81,21 @@ func (s *Server) LimitChallenges(retryAfter time.Duration) {
 	s.limitedFor = retryAfter
 }
 
+// DeleteAccount deletes the account of the service: a sign-in is refused with accountprotocol.ErrAccountDeleted until one says
+// that the person opens the account again.
+func (s *Server) DeleteAccount() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.isDeleted = true
+}
+
+// CountReopenings returns how many sign-ins opened a deleted account again.
+func (s *Server) CountReopenings() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.reopenings
+}
+
 // GetChallenge gives a challenge for the key, valid for a minute, that names the address of the service, unless
 // LimitChallenges refuses it.
 func (s *Server) GetChallenge(_ context.Context, req *connect.Request[accountv1.GetChallengeRequest]) (*connect.Response[accountv1.GetChallengeResponse], error) {
@@ -106,9 +123,24 @@ func (s *Server) SignIn(_ context.Context, req *connect.Request[accountv1.SignIn
 	if !isIssued || !s.now().Before(time.Unix(challenge.GetExpiresAt(), 0)) || !s.verify(key, accountprotocol.GetSignInMessage(challenge, key, accountprotocol.Version), req.Msg.GetSignature()) {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("the sign-in failed"))
 	}
+	if s.isDeleted {
+		if !req.Msg.GetReopenDeletedAccount() {
+			return nil, newAccountDeletedError()
+		}
+		s.isDeleted = false
+		s.reopenings++
+	}
 	token := s.tokens[min(s.signIns, len(s.tokens)-1)]
 	s.signIns++
 	return connect.NewResponse(&accountv1.SignInResponse{SessionToken: token, ExpiresAt: s.now().Add(SessionLifetime).Unix()}), nil
+}
+
+func newAccountDeletedError() error {
+	failure := connect.NewError(connect.CodeUnauthenticated, errors.New("the account was deleted"))
+	if detail, err := connect.NewErrorDetail(&accountv1.AccountDeleted{}); err == nil {
+		failure.AddDetail(detail)
+	}
+	return failure
 }
 
 func newRateLimitedError(wait time.Duration) error {

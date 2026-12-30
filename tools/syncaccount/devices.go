@@ -48,15 +48,15 @@ func readDevices(ctx context.Context, server string, root identity.RecoveryKey) 
 		return nil, err
 	}
 	signature := root.SignForRecovery(accountprotocol.AccountPluginID, challenge.Message)
-	raw, found, err := accountclient.NewAccountClient(server, client, func() string { return "" }).GetAccountChainByRoot(ctx, challenge.ID, rootSignKey, signature[:])
+	account, err := accountclient.NewAccountClient(server, client, func() string { return "" }).GetAccountChainByRoot(ctx, challenge.ID, rootSignKey, signature[:])
 	if err != nil {
 		return nil, err
 	}
 	fingerprints := []string{}
-	if !found {
+	if !account.IsFound {
 		return fingerprints, nil
 	}
-	chain, err := identity.ParseChain(raw)
+	chain, err := identity.ParseChain(account.Chain)
 	if err != nil {
 		return nil, fmt.Errorf("read the chain the server holds: %w", err)
 	}

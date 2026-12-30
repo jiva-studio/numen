@@ -211,6 +211,17 @@ func (c *Client) CompleteRestore(ctx context.Context, chain []byte) error {
 	return readErrorCode(response.Msg.GetError())
 }
 
+// PutAccountDeleted tells the core that the server deleted the account of the fingerprint, as GetPublicIdentity writes it. A plugin
+// calls it once the server confirmed a deletion this device asked for, or answered the restore that the account was deleted. The
+// core then accepts the shorter chain of a new account of the same root. It returns ErrNoIdentity where the device holds none.
+func (c *Client) PutAccountDeleted(ctx context.Context, fingerprint string) error {
+	response, err := c.rpc.PutAccountDeleted(ctx, connect.NewRequest(&v1.PutAccountDeletedRequest{AccountFingerprint: fingerprint}))
+	if err != nil {
+		return err
+	}
+	return readErrorCode(response.Msg.GetError())
+}
+
 func readErrorCode(code v1.ErrorCode) error {
 	switch code {
 	case v1.ErrorCode_ERROR_CODE_UNSPECIFIED:

@@ -11,7 +11,7 @@ import (
 var (
 	// ErrNoIdentity means this device holds no identity yet.
 	ErrNoIdentity = errors.New("no identity on this device")
-	// ErrUnauthenticated means a server refused the sign-in or the session.
+	// ErrUnauthenticated means a server refused the sign-in or the session, also for an account that was deleted.
 	ErrUnauthenticated = errors.New("the server refused the session of this device")
 	// ErrUnreachable means a server did not answer.
 	ErrUnreachable = errors.New("the server could not be reached")
@@ -79,6 +79,7 @@ type Proof struct {
 	DeviceSignKey []byte
 	Signature     []byte
 	Chain         []byte
+	IsReopening   bool
 }
 
 // Session is a session of the sign-in server. It lives in memory only and prints as [session], so its token

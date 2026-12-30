@@ -66,8 +66,8 @@ type Account interface {
 }
 
 // AccountSetup is what a plugin with the identity permission may ask to set up the identity of this device: its
-// creation where there is none, and the restore of an identity that waits for the chain of the server. The calls of
-// the restore return identity.ErrNoPendingRestore when none is pending.
+// creation where there is none, the restore of an identity that waits for the chain of the server, and the deletion of
+// its account at the server. The calls of the restore return identity.ErrNoPendingRestore when none is pending.
 type AccountSetup interface {
 	// GetOrCreateIdentity returns what is public of the identity of this device, creating the identity where there is none.
 	GetOrCreateIdentity(ctx context.Context) (identitydomain.Public, error)
@@ -77,6 +77,8 @@ type AccountSetup interface {
 	SignAsRecovery(ctx context.Context, pluginID string, message []byte) ([]byte, error)
 	// CompleteRestore joins the restored identity to the chain of the server, or keeps its own chain with none.
 	CompleteRestore(ctx context.Context, pluginID string, chain []byte) error
+	// PutAccountDeleted tells the core that the server deleted the account of the fingerprint.
+	PutAccountDeleted(ctx context.Context, fingerprint string) error
 }
 
 // AccountLink is what a plugin may ask of the link in progress and tell of the pending revoke of a device. The link calls carry

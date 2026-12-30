@@ -42,7 +42,11 @@ type everyChosen struct{}
 
 func (everyChosen) IsChosen(context.Context, string) (bool, error) { return true, nil }
 
-func (everyChosen) Choose(context.Context, string) error { return nil }
+func (everyChosen) IsNewChoice(context.Context, string) (bool, error) { return false, nil }
+
+func (everyChosen) RecordSignIn(context.Context, string, []byte) error { return nil }
+
+func (everyChosen) ForgetDeleted(context.Context, string, []byte) error { return nil }
 
 func (d device) SignAsDevice(_ context.Context, message []byte) ([]byte, error) {
 	return ed25519.Sign(d.key, message), nil
@@ -551,11 +555,12 @@ func TestGetToken_SignsInOnlyAfterThePersonChoseTheServer(t *testing.T) {
 }
 
 // unreadableChoices are choices whose data file cannot be read.
-type unreadableChoices struct{ err error }
+type unreadableChoices struct {
+	everyChosen
+	err error
+}
 
 func (c unreadableChoices) IsChosen(context.Context, string) (bool, error) { return false, c.err }
-
-func (c unreadableChoices) Choose(context.Context, string) error { return c.err }
 
 func TestGetToken_ReturnsTheFailureToReadTheChoiceAndSignsInNowhere(t *testing.T) {
 	t.Parallel()

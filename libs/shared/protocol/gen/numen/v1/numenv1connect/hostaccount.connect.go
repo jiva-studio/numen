@@ -60,6 +60,9 @@ const (
 	// HostAccountServiceCompleteRestoreProcedure is the fully-qualified name of the
 	// HostAccountService's CompleteRestore RPC.
 	HostAccountServiceCompleteRestoreProcedure = "/numen.v1.HostAccountService/CompleteRestore"
+	// HostAccountServicePutAccountDeletedProcedure is the fully-qualified name of the
+	// HostAccountService's PutAccountDeleted RPC.
+	HostAccountServicePutAccountDeletedProcedure = "/numen.v1.HostAccountService/PutAccountDeleted"
 	// HostAccountServiceGetLinkWorkProcedure is the fully-qualified name of the HostAccountService's
 	// GetLinkWork RPC.
 	HostAccountServiceGetLinkWorkProcedure = "/numen.v1.HostAccountService/GetLinkWork"
@@ -121,6 +124,11 @@ type HostAccountServiceClient interface {
 	// its own chain when the server has no such account. A chain that does not verify, does not belong to
 	// the words or is older than the chain mark sets ERROR_CODE_INVALID_CHAIN on the response.
 	CompleteRestore(context.Context, *connect.Request[v1.CompleteRestoreRequest]) (*connect.Response[v1.CompleteRestoreResponse], error)
+	// PutAccountDeleted tells the core that the server deleted the account of the fingerprint: the server confirmed a deletion
+	// this device asked for, or answered the restore that the account was deleted. The core forgets how long the chain of the
+	// account was, so it accepts the shorter chain of a new account of the same root. The identity stays. A fingerprint of
+	// another account changes nothing.
+	PutAccountDeleted(context.Context, *connect.Request[v1.PutAccountDeletedRequest]) (*connect.Response[v1.PutAccountDeletedResponse], error)
 	// GetLinkWork returns what the courier of a link carries: the channel to make or use, the blobs to post to
 	// the other side and whether the link ended. It returns at once when the version differs from since_version,
 	// otherwise after wait_seconds (at most 20) or the next change.
@@ -219,6 +227,12 @@ func NewHostAccountServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(hostAccountServiceMethods.ByName("CompleteRestore")),
 			connect.WithClientOptions(opts...),
 		),
+		putAccountDeleted: connect.NewClient[v1.PutAccountDeletedRequest, v1.PutAccountDeletedResponse](
+			httpClient,
+			baseURL+HostAccountServicePutAccountDeletedProcedure,
+			connect.WithSchema(hostAccountServiceMethods.ByName("PutAccountDeleted")),
+			connect.WithClientOptions(opts...),
+		),
 		getLinkWork: connect.NewClient[v1.GetLinkWorkRequest, v1.GetLinkWorkResponse](
 			httpClient,
 			baseURL+HostAccountServiceGetLinkWorkProcedure,
@@ -287,6 +301,7 @@ type hostAccountServiceClient struct {
 	getPendingRestore   *connect.Client[v1.GetPendingRestoreRequest, v1.GetPendingRestoreResponse]
 	signAsRecovery      *connect.Client[v1.SignAsRecoveryRequest, v1.SignAsRecoveryResponse]
 	completeRestore     *connect.Client[v1.CompleteRestoreRequest, v1.CompleteRestoreResponse]
+	putAccountDeleted   *connect.Client[v1.PutAccountDeletedRequest, v1.PutAccountDeletedResponse]
 	getLinkWork         *connect.Client[v1.GetLinkWorkRequest, v1.GetLinkWorkResponse]
 	setLinkChannel      *connect.Client[v1.SetLinkChannelRequest, v1.SetLinkChannelResponse]
 	putLinkInbound      *connect.Client[v1.PutLinkInboundRequest, v1.PutLinkInboundResponse]
@@ -341,6 +356,11 @@ func (c *hostAccountServiceClient) SignAsRecovery(ctx context.Context, req *conn
 // CompleteRestore calls numen.v1.HostAccountService.CompleteRestore.
 func (c *hostAccountServiceClient) CompleteRestore(ctx context.Context, req *connect.Request[v1.CompleteRestoreRequest]) (*connect.Response[v1.CompleteRestoreResponse], error) {
 	return c.completeRestore.CallUnary(ctx, req)
+}
+
+// PutAccountDeleted calls numen.v1.HostAccountService.PutAccountDeleted.
+func (c *hostAccountServiceClient) PutAccountDeleted(ctx context.Context, req *connect.Request[v1.PutAccountDeletedRequest]) (*connect.Response[v1.PutAccountDeletedResponse], error) {
+	return c.putAccountDeleted.CallUnary(ctx, req)
 }
 
 // GetLinkWork calls numen.v1.HostAccountService.GetLinkWork.
@@ -420,6 +440,11 @@ type HostAccountServiceHandler interface {
 	// its own chain when the server has no such account. A chain that does not verify, does not belong to
 	// the words or is older than the chain mark sets ERROR_CODE_INVALID_CHAIN on the response.
 	CompleteRestore(context.Context, *connect.Request[v1.CompleteRestoreRequest]) (*connect.Response[v1.CompleteRestoreResponse], error)
+	// PutAccountDeleted tells the core that the server deleted the account of the fingerprint: the server confirmed a deletion
+	// this device asked for, or answered the restore that the account was deleted. The core forgets how long the chain of the
+	// account was, so it accepts the shorter chain of a new account of the same root. The identity stays. A fingerprint of
+	// another account changes nothing.
+	PutAccountDeleted(context.Context, *connect.Request[v1.PutAccountDeletedRequest]) (*connect.Response[v1.PutAccountDeletedResponse], error)
 	// GetLinkWork returns what the courier of a link carries: the channel to make or use, the blobs to post to
 	// the other side and whether the link ended. It returns at once when the version differs from since_version,
 	// otherwise after wait_seconds (at most 20) or the next change.
@@ -514,6 +539,12 @@ func NewHostAccountServiceHandler(svc HostAccountServiceHandler, opts ...connect
 		connect.WithSchema(hostAccountServiceMethods.ByName("CompleteRestore")),
 		connect.WithHandlerOptions(opts...),
 	)
+	hostAccountServicePutAccountDeletedHandler := connect.NewUnaryHandler(
+		HostAccountServicePutAccountDeletedProcedure,
+		svc.PutAccountDeleted,
+		connect.WithSchema(hostAccountServiceMethods.ByName("PutAccountDeleted")),
+		connect.WithHandlerOptions(opts...),
+	)
 	hostAccountServiceGetLinkWorkHandler := connect.NewUnaryHandler(
 		HostAccountServiceGetLinkWorkProcedure,
 		svc.GetLinkWork,
@@ -588,6 +619,8 @@ func NewHostAccountServiceHandler(svc HostAccountServiceHandler, opts ...connect
 			hostAccountServiceSignAsRecoveryHandler.ServeHTTP(w, r)
 		case HostAccountServiceCompleteRestoreProcedure:
 			hostAccountServiceCompleteRestoreHandler.ServeHTTP(w, r)
+		case HostAccountServicePutAccountDeletedProcedure:
+			hostAccountServicePutAccountDeletedHandler.ServeHTTP(w, r)
 		case HostAccountServiceGetLinkWorkProcedure:
 			hostAccountServiceGetLinkWorkHandler.ServeHTTP(w, r)
 		case HostAccountServiceSetLinkChannelProcedure:
@@ -649,6 +682,10 @@ func (UnimplementedHostAccountServiceHandler) SignAsRecovery(context.Context, *c
 
 func (UnimplementedHostAccountServiceHandler) CompleteRestore(context.Context, *connect.Request[v1.CompleteRestoreRequest]) (*connect.Response[v1.CompleteRestoreResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostAccountService.CompleteRestore is not implemented"))
+}
+
+func (UnimplementedHostAccountServiceHandler) PutAccountDeleted(context.Context, *connect.Request[v1.PutAccountDeletedRequest]) (*connect.Response[v1.PutAccountDeletedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostAccountService.PutAccountDeleted is not implemented"))
 }
 
 func (UnimplementedHostAccountServiceHandler) GetLinkWork(context.Context, *connect.Request[v1.GetLinkWorkRequest]) (*connect.Response[v1.GetLinkWorkResponse], error) {

@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
+	"time"
 
 	domain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/choicefile"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/backoff"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/failure"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/session/signin"
@@ -150,5 +153,99 @@ func TestKeep_ForgetsADeletedAccountRefusedAtARefreshBeforeAnotherSignIn(t *test
 	}
 	if len(h.server.challengeKeys) != 1 || h.signIn.GetToken() != "" {
 		t.Errorf("challenges = %d, token = %q: want no sign-in to the new account", len(h.server.challengeKeys), h.signIn.GetToken())
+	}
+}
+
+const deletedAccount = "acct-1"
+
+// chosenAccount reads and forgets the choice of one account in a real choice file.
+type chosenAccount struct {
+	choices *choicefile.Choices
+	device  *string
+	forgets int
+}
+
+func (c *chosenAccount) isChosen(ctx context.Context) (bool, error) {
+	return c.choices.IsChosen(ctx, deletedAccount)
+}
+
+func (c *chosenAccount) Execute(ctx context.Context) error {
+	c.forgets++
+	return c.choices.ForgetDeleted(ctx, deletedAccount, []byte(*c.device))
+}
+
+func (*chosenAccount) ClearItem(context.Context) {}
+
+type choiceFunc func(ctx context.Context) (bool, error)
+
+func (f choiceFunc) Execute(ctx context.Context) (bool, error) { return f(ctx) }
+
+func newKeepOfChosenAccount(t *testing.T, device *string) (*keepHarness, *chosenAccount) {
+	t.Helper()
+	dir := t.TempDir()
+	account := &chosenAccount{choices: choicefile.New(func() (string, error) { return dir, nil }).GetChoices("https://sync.example.org"), device: device}
+	h := newKeepHarness()
+	h.identity.getFn = func(context.Context) (domain.Identity, error) {
+		return domain.Identity{AccountFingerprint: deletedAccount, DeviceSignKey: []byte(*device), Chain: []byte("dev-chain")}, nil
+	}
+	h.signIn = signin.NewSignIn(signin.Deps{
+		Identity: h.identity, Server: h.server, Clock: h.clock, Chains: h.chains, Choice: choiceFunc(account.isChosen), Record: account.choices,
+	})
+	failures := failure.NewFailures(failure.Deps{Health: h.health, Jitter: h.jitter, Report: func(context.Context, error) {}})
+	h.keep = NewKeep(Deps{SignIn: h.signIn, Failures: failures, Backoff: backoff.New(h.clock), Clock: h.clock, Chains: h.chains, Contact: h.contact, Deleted: account})
+	if err := account.choices.Choose(t.Context(), deletedAccount); err != nil {
+		t.Fatal(err)
+	}
+	h.keep.signIn(t.Context())
+	// Another device deletes the account after the first sign-in.
+	isDeleted := true
+	h.server.signInFn = func(_ context.Context, proof domain.Proof) (domain.Session, error) {
+		if isDeleted && !proof.IsReopening {
+			return domain.Session{}, domain.ErrAccountDeleted
+		}
+		isDeleted = false
+		return domain.Session{Token: "tok-2", ExpiresAt: getFixedNow().Add(10 * time.Minute)}, nil
+	}
+	return h, account
+}
+
+func listReopenings(h *keepHarness) []bool {
+	var asked []bool
+	for _, proof := range h.server.proofs {
+		asked = append(asked, proof.IsReopening)
+	}
+	return asked
+}
+
+func TestKeep_OpensADeletedAccountAgainOnlyAfterThePersonChoosesNumenSyncAgain(t *testing.T) {
+	device := "device-1"
+	h, account := newKeepOfChosenAccount(t, &device)
+
+	h.keep.signIn(t.Context())
+	h.keep.signIn(t.Context())
+	if asked := listReopenings(h); !slices.Equal(asked, []bool{true, false}) || account.forgets != 1 {
+		t.Fatalf("the sign-ins asked to open the account %v and it was forgotten %d times, want the first after the choice only and once", asked, account.forgets)
+	}
+	if err := account.choices.Choose(t.Context(), deletedAccount); err != nil {
+		t.Fatal(err)
+	}
+	h.keep.signIn(t.Context())
+	h.keep.signIn(t.Context())
+
+	if asked := listReopenings(h); !slices.Equal(asked, []bool{true, false, true, false}) || h.signIn.GetToken() != "tok-2" {
+		t.Errorf("the sign-ins asked to open the account %v with the token %q, want one more after the new choice", asked, h.signIn.GetToken())
+	}
+}
+
+func TestKeep_OpensADeletedAccountAgainAfterARestoreOnceItForgotTheOldOne(t *testing.T) {
+	device := "device-1"
+	h, account := newKeepOfChosenAccount(t, &device)
+	device = "device-2"
+
+	h.keep.signIn(t.Context())
+	h.keep.signIn(t.Context())
+
+	if asked := listReopenings(h); !slices.Equal(asked, []bool{true, false, true}) || account.forgets != 1 || h.signIn.GetToken() != "tok-2" {
+		t.Errorf("the sign-ins asked to open the account %v, forgotten %d times, token %q; want the old account forgotten and then the new one opened", asked, account.forgets, h.signIn.GetToken())
 	}
 }

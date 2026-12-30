@@ -9,15 +9,21 @@ import (
 )
 
 // recordedSessions are the sessions of this device, whose every sign-in the offer of the tools of Compute to the agent
-// takes.
+// takes. With isForPerson they serve requests the person made just now, which open a deleted account again; without it, work the
+// plugin or the application started on its own, which does not.
 type recordedSessions struct {
-	sessions *signin.SignIn
-	offer    *agentoffer.Offer
+	sessions    *signin.SignIn
+	offer       *agentoffer.Offer
+	isForPerson bool
 }
 
 // GetAccess returns the access of a live session, signing in where needed, and records the outcome.
 func (r recordedSessions) GetAccess(ctx context.Context) (session.Access, error) {
-	access, err := r.sessions.GetAccess(ctx)
+	getAccess := r.sessions.GetAccess
+	if r.isForPerson {
+		getAccess = r.sessions.GetAccessForPerson
+	}
+	access, err := getAccess(ctx)
 	r.offer.Record(ctx, err)
 	return access, err
 }

@@ -5,10 +5,12 @@ package datafile
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -23,9 +25,12 @@ const (
 	dirMode  = 0o700
 )
 
+// document is the stored form. SignedIn holds, per server address and chosen account, the signing key in hex of the device that
+// signed in last since the choice: empty for none yet, absent for a choice an earlier version recorded.
 type document struct {
-	Chosen    map[string][]string `json:"chosen,omitempty"`
-	Deletions map[string][]string `json:"deletions,omitempty"`
+	Chosen    map[string][]string          `json:"chosen,omitempty"`
+	Deletions map[string][]string          `json:"deletions,omitempty"`
+	SignedIn  map[string]map[string]string `json:"signedIn,omitempty"`
 }
 
 // File is the data file of the plugin. It reads the data folder from getDir at each call, so the folder the host grants
@@ -70,12 +75,56 @@ func (c *Choices) IsChosen(_ context.Context, account string) (bool, error) {
 
 // Choose records that the person chose to use the server for the account.
 func (c *Choices) Choose(_ context.Context, account string) error {
-	return c.file.change(func(stored *document) bool { return addAccount(stored.Chosen, c.server, account) })
+	return c.file.change(func(stored *document) bool {
+		if !addAccount(stored.Chosen, c.server, account) {
+			return false
+		}
+		stored.setSignedIn(c.server, account, "")
+		return true
+	})
+}
+
+// IsNewChoice reports whether no device signed in for the account since the person chose the server for it.
+func (c *Choices) IsNewChoice(_ context.Context, account string) (bool, error) {
+	c.file.mu.Lock()
+	defer c.file.mu.Unlock()
+	stored, err := c.file.read()
+	device, isRecorded := stored.SignedIn[c.server][account]
+	return isRecorded && device == "", err
+}
+
+// RecordSignIn records that the device of the key signed in for the account. It changes nothing for an account that is not chosen.
+func (c *Choices) RecordSignIn(_ context.Context, account string, deviceSignKey []byte) error {
+	device := hex.EncodeToString(deviceSignKey)
+	return c.file.change(func(stored *document) bool {
+		if !slices.Contains(stored.Chosen[c.server], account) || stored.SignedIn[c.server][account] == device {
+			return false
+		}
+		stored.setSignedIn(c.server, account, device)
+		return true
+	})
+}
+
+// ForgetDeleted forgets the choice of an account the server deleted. A choice that another device key signed in with stays, as a
+// new one: the identity was restored on this device since, which opens the account again. While a deletion this device sent waits for
+// its answer nothing changes.
+func (c *Choices) ForgetDeleted(_ context.Context, account string, deviceSignKey []byte) error {
+	device := hex.EncodeToString(deviceSignKey)
+	return c.file.change(func(stored *document) bool {
+		if slices.Contains(stored.Deletions[c.server], account) {
+			return false
+		}
+		if last := stored.SignedIn[c.server][account]; last != "" && last != device {
+			stored.setSignedIn(c.server, account, "")
+			return true
+		}
+		return stored.removeChoice(c.server, account)
+	})
 }
 
 // ClearChoice forgets that the person chose to use the server for the account.
 func (c *Choices) ClearChoice(_ context.Context, account string) error {
-	return c.file.change(func(stored *document) bool { return removeAccount(stored.Chosen, c.server, account) })
+	return c.file.change(func(stored *document) bool { return stored.removeChoice(c.server, account) })
 }
 
 // GetDeletions returns the deletions of the account server at the address.
@@ -92,6 +141,21 @@ type Deletions struct {
 // MarkDeletion records that the device sent the deletion of the account.
 func (d *Deletions) MarkDeletion(_ context.Context, account string) error {
 	return d.file.change(func(stored *document) bool { return addAccount(stored.Deletions, d.server, account) })
+}
+
+func (d *document) setSignedIn(server, account, device string) {
+	if d.SignedIn[server] == nil {
+		d.SignedIn[server] = map[string]string{}
+	}
+	d.SignedIn[server][account] = device
+}
+
+func (d *document) removeChoice(server, account string) bool {
+	delete(d.SignedIn[server], account)
+	if len(d.SignedIn[server]) == 0 {
+		delete(d.SignedIn, server)
+	}
+	return removeAccount(d.Chosen, server, account)
 }
 
 func addAccount(servers map[string][]string, server, account string) bool {
@@ -166,6 +230,9 @@ func (f *File) read() (document, error) {
 	if stored.Deletions == nil {
 		stored.Deletions = map[string][]string{}
 	}
+	if stored.SignedIn == nil {
+		stored.SignedIn = map[string]map[string]string{}
+	}
 	return stored, nil
 }
 
@@ -202,11 +269,15 @@ func (f *File) getPath() (string, bool) {
 }
 
 func newDocument() document {
-	return document{Chosen: map[string][]string{}, Deletions: map[string][]string{}}
+	return document{Chosen: map[string][]string{}, Deletions: map[string][]string{}, SignedIn: map[string]map[string]string{}}
 }
 
 func cloneDocument(stored document) document {
-	return document{Chosen: cloneServers(stored.Chosen), Deletions: cloneServers(stored.Deletions)}
+	signedIn := make(map[string]map[string]string, len(stored.SignedIn))
+	for server, devices := range stored.SignedIn {
+		signedIn[server] = maps.Clone(devices)
+	}
+	return document{Chosen: cloneServers(stored.Chosen), Deletions: cloneServers(stored.Deletions), SignedIn: signedIn}
 }
 
 func cloneServers(servers map[string][]string) map[string][]string {

@@ -52,7 +52,11 @@ func (s *stubChoice) Choose(_ context.Context, account string) error {
 	return nil
 }
 
-func (s *stubChoice) Clear(_ context.Context, account string) error {
+func (*stubChoice) IsNewChoice(context.Context, string) (bool, error) { return false, nil }
+
+func (*stubChoice) RecordSignIn(context.Context, string, []byte) error { return nil }
+
+func (s *stubChoice) ForgetDeleted(_ context.Context, account string, _ []byte) error {
 	delete(s.chosen, account)
 	return nil
 }
@@ -312,7 +316,7 @@ func TestGetChoice_TellsTheKeeperEachAnswerThatChanged(t *testing.T) {
 	}
 	read()
 	read()
-	if err := choice.Clear(t.Context(), "acct-1"); err != nil {
+	if err := choice.ForgetDeleted(t.Context(), "acct-1", []byte("device-1")); err != nil {
 		t.Fatal(err)
 	}
 	read()
@@ -373,7 +377,11 @@ func (p *pausedChoice) IsChosen(context.Context, string) (bool, error) {
 
 func (p *pausedChoice) Choose(context.Context, string) error { return nil }
 
-func (p *pausedChoice) Clear(context.Context, string) error { return nil }
+func (*pausedChoice) IsNewChoice(context.Context, string) (bool, error) { return false, nil }
+
+func (*pausedChoice) RecordSignIn(context.Context, string, []byte) error { return nil }
+
+func (p *pausedChoice) ForgetDeleted(context.Context, string, []byte) error { return nil }
 
 func TestGetChoice_TellsTheKeeperNoAnswerOfAReadThatANewerReadOvertook(t *testing.T) {
 	choice := &pausedChoice{reads: 0, entered: make(chan struct{}), release: make(chan struct{})}
@@ -443,7 +451,11 @@ func (g *gatedChoice) holdNextRead(before, after chan struct{}) {
 
 func (g *gatedChoice) Choose(context.Context, string) error { g.set(true); return nil }
 
-func (g *gatedChoice) Clear(context.Context, string) error { g.set(false); return nil }
+func (*gatedChoice) IsNewChoice(context.Context, string) (bool, error) { return false, nil }
+
+func (*gatedChoice) RecordSignIn(context.Context, string, []byte) error { return nil }
+
+func (g *gatedChoice) ForgetDeleted(context.Context, string, []byte) error { g.set(false); return nil }
 
 type scriptedKeeper struct {
 	keeps  []bool

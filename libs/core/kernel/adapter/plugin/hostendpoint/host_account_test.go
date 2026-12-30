@@ -31,6 +31,7 @@ type accountOperations struct {
 	dataContexts [][]byte
 	plains       [][]byte
 	chains       [][]byte
+	deleted      []string
 	sealed       []byte
 	opened       []byte
 	pending      identitydomain.PendingRestore
@@ -96,6 +97,13 @@ func (a *accountOperations) CompleteRestore(_ context.Context, pluginID string, 
 	defer a.mu.Unlock()
 	a.pluginIDs = append(a.pluginIDs, pluginID)
 	a.chains = append(a.chains, bytes.Clone(chain))
+	return a.err
+}
+
+func (a *accountOperations) PutAccountDeleted(_ context.Context, fingerprint string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.deleted = append(a.deleted, fingerprint)
 	return a.err
 }
 
@@ -317,6 +325,10 @@ func TestLinkChainAndRestoreCallsNeedThePermissionIdentityLinkAndNotIdentity(t *
 		},
 		"CompleteRestore": func() error {
 			_, err := client.CompleteRestore(t.Context(), connect.NewRequest(&v1.CompleteRestoreRequest{}))
+			return err
+		},
+		"PutAccountDeleted": func() error {
+			_, err := client.PutAccountDeleted(t.Context(), connect.NewRequest(&v1.PutAccountDeletedRequest{}))
 			return err
 		},
 	}

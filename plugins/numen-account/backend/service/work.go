@@ -56,7 +56,7 @@ func newWork(p parts, address string, failures *errorwire.Failures) (*Backend, m
 	accountSide, subscriptions := serveradapter.NewAccount(remote, signIn), serveradapter.NewSubscriptionAPI(remote, signIn)
 	access := serveradapter.NewSubscriptionAccess(subscriptions)
 	uses, choosing := subscription.Deps{Subscriptions: access, Choose: nil}, subscription.Deps{Subscriptions: access, Choose: choose}
-	accountDeps := accountdata.Deps{Identity: p.identity, Challenges: remote, Account: accountSide, Deletion: signIn, Choices: choices, Marks: p.data.GetDeletions(address)}
+	accountDeps := accountdata.Deps{Core: p.identity, Identity: p.identity, Challenges: remote, Account: accountSide, Deletion: signIn, Choices: choices, Marks: p.data.GetDeletions(address)}
 	backupDeps := backup.Deps{Identity: p.identity, Backups: accountSide}
 	purchases := serveradapter.NewStorePurchases(subscriptions)
 	backend := &Backend{

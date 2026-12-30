@@ -42,7 +42,7 @@ type Session struct {
 // keeps, which holds the token of the session, and the use case that records the choice of Numen Sync and starts the
 // sign-in that waits for it. The sign-ins read the choice from choice and record in met how they ended.
 func (g Session) NewChoosingKeep(met *contact.Contact, choice signin.Choice) (*session.Keep, *signin.SignIn, *syncchoice.Choose) {
-	signIn := signin.NewSignIn(signin.Deps{Identity: g.Identity, Server: g.Server, Clock: g.Clock, Chains: g.Chains, Choice: choice})
+	signIn := signin.NewSignIn(signin.Deps{Identity: g.Identity, Server: g.Server, Clock: g.Clock, Chains: g.Chains, Choice: choice, Record: g.Choices})
 	keep := session.NewKeep(session.Deps{
 		SignIn: signIn, Failures: failure.NewFailures(failure.Deps{Health: g.Health, Jitter: g.Jitter, Report: g.Report}), Backoff: backoff.New(g.Clock), Clock: g.Clock, Chains: g.Chains, Contact: met,
 		Deleted: g.newDeletedAccount(),

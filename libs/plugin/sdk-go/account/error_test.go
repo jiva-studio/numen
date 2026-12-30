@@ -79,6 +79,11 @@ func listHostCalls() map[string]hostCall {
 		"CompleteRestore": newHostCall[v1.CompleteRestoreRequest](numenv1connect.HostAccountServiceCompleteRestoreProcedure,
 			func(code v1.ErrorCode) *v1.CompleteRestoreResponse { return &v1.CompleteRestoreResponse{Error: code} },
 			func(ctx context.Context, c *account.Client) error { return c.CompleteRestore(ctx, message) }),
+		"PutAccountDeleted": newHostCall[v1.PutAccountDeletedRequest](numenv1connect.HostAccountServicePutAccountDeletedProcedure,
+			func(code v1.ErrorCode) *v1.PutAccountDeletedResponse {
+				return &v1.PutAccountDeletedResponse{Error: code}
+			},
+			func(ctx context.Context, c *account.Client) error { return c.PutAccountDeleted(ctx, "3F2A 91C0") }),
 		"GetLinkWork": newHostCall[v1.GetLinkWorkRequest](numenv1connect.HostAccountServiceGetLinkWorkProcedure,
 			func(code v1.ErrorCode) *v1.GetLinkWorkResponse { return &v1.GetLinkWorkResponse{Error: code} },
 			func(ctx context.Context, c *account.Client) error { _, err := c.GetLinkWork(ctx, 0, 0); return err }),

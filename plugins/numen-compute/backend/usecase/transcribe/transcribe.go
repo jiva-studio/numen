@@ -96,11 +96,12 @@ type Host struct {
 	NotifyRunEnd func(ctx context.Context, vault domain.VaultID, path string)
 }
 
-// Deps are what the transcriptions need: the host, the sessions of this device, the Compute server, the language of
-// the speech as a BCP-47 tag, and where the failures of the background work go.
+// Deps are what the transcriptions need: the host, the sessions of this device for a transcription a person asked for or for one the
+// plugin starts on its own, the Compute server, the language of the speech as a BCP-47 tag, and where the failures of the background
+// work go.
 type Deps struct {
 	Host        Host
-	Sessions    ports.AccessSessions
+	GetSessions func(isUserStarted bool) ports.AccessSessions
 	Server      ports.SpeechServer
 	GetLanguage func() string
 	Report      func(what string, err error)
@@ -249,7 +250,7 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 		return false, err
 	}
 	t.runs.start(context.WithoutCancel(ctx), taskID, isUserStarted, func(runCtx context.Context) {
-		err := t.run(runCtx, recordingRef{vault: vault, path: path, language: language}, options.check)
+		err := t.run(runCtx, recordingRef{vault: vault, path: path, language: language, isUserStarted: isUserStarted}, options.check)
 		if err != nil && runCtx.Err() != nil && options.retry != nil {
 			options.retry()
 		}
@@ -275,9 +276,10 @@ func (t *Transcriber) endTask(ctx context.Context, task host.Task, err error) {
 }
 
 type recordingRef struct {
-	vault    domain.VaultID
-	path     string
-	language string
+	vault         domain.VaultID
+	path          string
+	language      string
+	isUserStarted bool
 }
 
 func (t *Transcriber) run(ctx context.Context, ref recordingRef, check versionCheck) error {
@@ -303,7 +305,7 @@ func (t *Transcriber) run(ctx context.Context, ref recordingRef, check versionCh
 	if isMade {
 		return j.deleteAnswer(ctx)
 	}
-	cues, err := t.getAnswer(ctx, j, ref.language, raw)
+	cues, err := t.getAnswer(ctx, j, ref, raw)
 	if err != nil {
 		return err
 	}
@@ -317,7 +319,7 @@ func (t *Transcriber) run(ctx context.Context, ref recordingRef, check versionCh
 	return j.deleteAnswer(ctx)
 }
 
-func (t *Transcriber) getAnswer(ctx context.Context, j job, language string, raw []byte) ([]transcript.Cue, error) {
+func (t *Transcriber) getAnswer(ctx context.Context, j job, ref recordingRef, raw []byte) ([]transcript.Cue, error) {
 	cues, isKept, err := j.readAnswer(ctx)
 	if err != nil || isKept {
 		return cues, err
@@ -326,7 +328,7 @@ func (t *Transcriber) getAnswer(ctx context.Context, j job, language string, raw
 	if !isListed {
 		contentType = unknownContentType
 	}
-	cues, err = t.transcribeRecording(ctx, transcript.Recording{Content: raw, ContentType: contentType, Language: language})
+	cues, err = t.transcribeRecording(ctx, t.deps.GetSessions(ref.isUserStarted), transcript.Recording{Content: raw, ContentType: contentType, Language: ref.language})
 	if err != nil {
 		return nil, err
 	}
@@ -339,8 +341,8 @@ func (t *Transcriber) getAnswer(ctx context.Context, j job, language string, raw
 	return cues, nil
 }
 
-func (t *Transcriber) transcribeRecording(ctx context.Context, rec transcript.Recording) ([]transcript.Cue, error) {
-	access, err := t.deps.Sessions.GetAccess(ctx)
+func (t *Transcriber) transcribeRecording(ctx context.Context, sessions ports.AccessSessions, rec transcript.Recording) ([]transcript.Cue, error) {
+	access, err := sessions.GetAccess(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -348,10 +350,10 @@ func (t *Transcriber) transcribeRecording(ctx context.Context, rec transcript.Re
 	if !errors.Is(err, session.ErrUnauthenticated) {
 		return cues, err
 	}
-	if err := t.deps.Sessions.Refresh(ctx, access.Token); err != nil {
+	if err := sessions.Refresh(ctx, access.Token); err != nil {
 		return nil, err
 	}
-	if access, err = t.deps.Sessions.GetAccess(ctx); err != nil {
+	if access, err = sessions.GetAccess(ctx); err != nil {
 		return nil, err
 	}
 	return t.deps.Server.TranscribeRecording(ctx, access.Addresses.Server, access.Token, rec)

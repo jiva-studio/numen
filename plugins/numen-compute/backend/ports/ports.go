@@ -60,8 +60,7 @@ type LiveSession interface {
 // AccessSessions gives the token of a live session of this device with the server addresses it was opened for.
 type AccessSessions interface {
 	// GetAccess returns the token of a session that lasts at least a minute more with the server addresses it was opened
-	// for, signing in for one if needed and creating the identity of the device where there is none. It is called for a
-	// request a person made.
+	// for, signing in for one if needed and creating the identity of the device where there is none.
 	GetAccess(ctx context.Context) (session.Access, error)
 	// Refresh signs in again after the server refused the failed token, unless the session changed since.
 	Refresh(ctx context.Context, failed string) error

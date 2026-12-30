@@ -60,6 +60,7 @@ func getHostPermissions() map[string]string {
 		numenv1connect.HostAccountServiceGetPendingRestoreProcedure:   manifest.PermissionIdentityLink,
 		numenv1connect.HostAccountServiceSignAsRecoveryProcedure:      manifest.PermissionIdentityLink,
 		numenv1connect.HostAccountServiceCompleteRestoreProcedure:     manifest.PermissionIdentityLink,
+		numenv1connect.HostAccountServicePutAccountDeletedProcedure:   manifest.PermissionIdentityLink,
 		numenv1connect.HostAccountServiceGetLinkWorkProcedure:         manifest.PermissionIdentityLink,
 		numenv1connect.HostAccountServiceSetLinkChannelProcedure:      manifest.PermissionIdentityLink,
 		numenv1connect.HostAccountServicePutLinkInboundProcedure:      manifest.PermissionIdentityLink,

@@ -45,13 +45,23 @@ type Choice interface {
 	Execute(ctx context.Context) (bool, error)
 }
 
-// Deps are what the sign-in needs. Chains and Choice are optional: without Choice every identity may sign in.
+// SignInRecord keeps whether a device signed in since the person chose Numen Sync.
+type SignInRecord interface {
+	// IsNewChoice reports whether no device signed in for the account since the choice.
+	IsNewChoice(ctx context.Context, account string) (bool, error)
+	// RecordSignIn records that the device of the key signed in for the account.
+	RecordSignIn(ctx context.Context, account string, deviceSignKey []byte) error
+}
+
+// Deps are what the sign-in needs. Chains, Choice and Record are optional: without Choice every identity may sign in, and without
+// Record no sign-in opens a deleted account again.
 type Deps struct {
 	Identity Identity
 	Server   Server
 	Clock    ports.Clock
 	Chains   Chains
 	Choice   Choice
+	Record   SignInRecord
 }
 
 // SignIn signs in and keeps the token of the session. Callers of the same moment share one sign-in, which runs while
@@ -76,7 +86,8 @@ func NewSignIn(deps Deps) *SignIn {
 }
 
 // Execute signs in, or joins the sign-in that runs, and returns its session. Before the person chose Numen Sync on this
-// device it returns session.ErrSyncNotChosen and asks the server nothing. A joined sign-in that read the choice before the
+// device it returns session.ErrSyncNotChosen and asks the server nothing. Only the first sign-in after the choice opens an account
+// again that was deleted; any other gets session.ErrAccountDeleted. A joined sign-in that read the choice before the
 // person made it is followed by one more.
 func (s *SignIn) Execute(ctx context.Context) (domain.Session, error) {
 	current, err := s.join(ctx)
@@ -187,6 +198,10 @@ func (s *SignIn) signInAs(ctx context.Context, public domain.Identity, initial d
 	if err := checkChoice(ctx, s.deps.Choice); err != nil {
 		return domain.Session{}, err
 	}
+	isReopening, err := isNewChoice(ctx, s.deps.Record, public.AccountFingerprint)
+	if err != nil {
+		return domain.Session{}, err
+	}
 	started := s.deps.Clock.Now()
 	challenge, err := s.deps.Server.GetChallenge(ctx, public.DeviceSignKey)
 	if err != nil {
@@ -200,8 +215,12 @@ func (s *SignIn) signInAs(ctx context.Context, public domain.Identity, initial d
 	}
 	current, err := s.deps.Server.SignIn(ctx, domain.Proof{
 		ChallengeID: challenge.ID, DeviceSignKey: public.DeviceSignKey, Signature: signature, Chain: public.Chain,
+		IsReopening: isReopening,
 	})
 	if err != nil {
+		return domain.Session{}, err
+	}
+	if err := recordSignIn(ctx, s.deps.Record, public); err != nil {
 		return domain.Session{}, err
 	}
 	s.mu.Lock()
@@ -212,6 +231,20 @@ func (s *SignIn) signInAs(ctx context.Context, public domain.Identity, initial d
 	s.signIns.AddSignIn()
 	current.ExpiresAt = started.Add(current.ExpiresAt.Sub(getIssuedBy(challenge)))
 	return current, nil
+}
+
+func isNewChoice(ctx context.Context, record SignInRecord, account string) (bool, error) {
+	if record == nil {
+		return false, nil
+	}
+	return record.IsNewChoice(ctx, account)
+}
+
+func recordSignIn(ctx context.Context, record SignInRecord, public domain.Identity) error {
+	if record == nil {
+		return nil
+	}
+	return record.RecordSignIn(ctx, public.AccountFingerprint, public.DeviceSignKey)
 }
 
 func checkChoice(ctx context.Context, choice Choice) error {

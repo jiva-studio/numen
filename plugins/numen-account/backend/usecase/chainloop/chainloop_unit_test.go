@@ -1020,3 +1020,18 @@ func TestLoop_AdoptsNoMoreOnceTheCoreNamesNoLongerChain(t *testing.T) {
 		t.Errorf("adopt ran %d times in 5 rounds, want 1: the longer chain was named from the start", adopt.calls)
 	}
 }
+
+func TestLoop_ShowsNoFailedPublishForADeletedAccount(t *testing.T) {
+	t.Parallel()
+	publish := &fakeCourier{failOn: func(int) error { return session.ErrAccountDeleted }}
+	shown, clock := &fakeHealth{}, &fakeClock{stopAt: 2}
+
+	err := NewLoop(Deps{Publish: publish, Stale: noStale{}, Adopt: &fakeCourier{}, Clock: clock, Jitter: stubJitter{}, SignIns: stubSignIns{}, Health: shown}).Execute(t.Context())
+
+	if !errors.Is(err, errFakeWaitStop) || len(shown.reported) != 0 {
+		t.Errorf("Execute = %v, reported %+v; want no item about a chain that was not saved", err, shown.reported)
+	}
+	if !slices.Equal(clock.waits, []time.Duration{time.Second, 2 * time.Second}) {
+		t.Errorf("waits = %v, want the server asked less and less", clock.waits)
+	}
+}

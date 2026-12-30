@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"sync"
 	"testing"
 
@@ -34,6 +35,7 @@ type Fake struct {
 	failure           error
 	isKeyStoreFailing bool
 	created           int
+	deleted           []string
 }
 
 // NewFake starts a host with an identity, serving a plugin of the id, and stops it when the test ends.
@@ -107,6 +109,13 @@ func (f *Fake) CreateCount() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.created
+}
+
+// ListDeletedAccounts returns the fingerprints of the accounts the plugin put as deleted.
+func (f *Fake) ListDeletedAccounts() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.deleted)
 }
 
 // Public is what is public of the identity of the host now. It is the zero value where the host has none.
@@ -186,6 +195,20 @@ func (s *service) AdoptChain(_ context.Context, req *connect.Request[v1.AdoptCha
 	}
 	f.state = &adopted
 	return connect.NewResponse(&v1.AdoptChainResponse{}), nil
+}
+
+func (s *service) PutAccountDeleted(_ context.Context, req *connect.Request[v1.PutAccountDeletedRequest]) (*connect.Response[v1.PutAccountDeletedResponse], error) {
+	f := s.fake
+	_, code, err := f.read()
+	if err != nil {
+		return nil, err
+	}
+	if code == v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.deleted = append(f.deleted, req.Msg.GetAccountFingerprint())
+	}
+	return connect.NewResponse(&v1.PutAccountDeletedResponse{Error: code}), nil
 }
 
 func adoptChain(state identity.State, chainBytes []byte) (identity.State, bool) {

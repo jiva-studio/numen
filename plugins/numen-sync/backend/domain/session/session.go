@@ -94,6 +94,7 @@ type Proof struct {
 	DeviceSignKey []byte
 	Signature     []byte
 	Chain         []byte
+	IsReopening   bool
 }
 
 // Session is a session of the server. It lives in memory only and prints as [session], so its token

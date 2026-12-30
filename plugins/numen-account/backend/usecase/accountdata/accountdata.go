@@ -13,12 +13,19 @@ import (
 // Deps are what the use cases need. Deletion is kept by the sign-in. Marks is optional: without it a deletion without an answer
 // is not finished after a restart.
 type Deps struct {
+	Core       Core
 	Identity   ports.Identity
 	Challenges ports.DeleteChallenges
 	Account    ports.AccountData
 	Deletion   ports.Deletion
 	Choices    Choices
 	Marks      Marks
+}
+
+// Core is the core of this device, which holds how long the chain of the account was.
+type Core interface {
+	// PutAccountDeleted tells the core that the server deleted the account, so it accepts the shorter chain of a new one.
+	PutAccountDeleted(ctx context.Context, account string) error
 }
 
 // Choices holds the accounts whose person chose on this device to use the account server.
@@ -62,7 +69,7 @@ type DeleteCloudData struct{ deps Deps }
 func NewDeleteCloudData(deps Deps) *DeleteCloudData { return &DeleteCloudData{deps: deps} }
 
 // Execute signs the delete challenge of the server with the key of this device, sends it, records that the cloud data is
-// deleted and forgets the choice of the account server, so this device signs in to it no more until the person chooses it again. At their next sign-in the other plugins get a refusal for the account and drop their data of it. A device with no identity gets
+// deleted, forgets the choice of the account server, so this device signs in to it no more until the person chooses it again, and tells the core. At their next sign-in the other plugins get a refusal for the account and drop their data of it. A device with no identity gets
 // session.ErrNoIdentity and the server is not asked. A deletion whose answer does not come is asked again at once: the
 // server answers a repeated deletion the same, and refuses the session of an account it deleted, so either ends it on this
 // device, as does a deletion the person repeats while an earlier one waits for its answer. A deletion still without an
@@ -80,7 +87,7 @@ func (u *DeleteCloudData) Execute(ctx context.Context) error {
 		return err
 	}
 	if isWaiting {
-		err = u.deps.askAgain(ctx, public)
+		err = u.deps.askWaiting(ctx, public)
 	} else if err = u.deps.deleteOnServer(ctx, public); isUnanswered(err) {
 		err = u.deps.askAgain(ctx, public)
 	}
@@ -110,7 +117,7 @@ func (u *FinishCloudDeletion) Execute(ctx context.Context) error {
 	if err != nil || !isWaiting {
 		return err
 	}
-	if err := u.deps.askAgain(ctx, public); err != nil {
+	if err := u.deps.askWaiting(ctx, public); err != nil {
 		return errors.Join(err, u.deps.unmarkRefused(ctx, public.AccountFingerprint, err))
 	}
 	return u.deps.finish(ctx, public)
@@ -158,10 +165,23 @@ func (d Deps) deleteOnServer(ctx context.Context, public session.Identity) error
 	if err != nil {
 		return err
 	}
-	if err := d.Account.DeleteAccount(ctx, challenge.ID, signature); err != nil {
+	err = d.Account.DeleteAccount(ctx, challenge.ID, signature)
+	if errors.Is(err, session.ErrAccountDeleted) {
+		return nil
+	}
+	if err != nil {
 		return refusalError{err: err}
 	}
 	return nil
+}
+
+func (d Deps) askWaiting(ctx context.Context, public session.Identity) error {
+	err := d.askAgain(ctx, public)
+	// The choice of the server is forgotten only once the deletion is confirmed.
+	if errors.Is(err, session.ErrNotChosen) {
+		return nil
+	}
+	return err
 }
 
 func (d Deps) askAgain(ctx context.Context, public session.Identity) error {
@@ -175,6 +195,10 @@ func (d Deps) askAgain(ctx context.Context, public session.Identity) error {
 func (d Deps) finish(ctx context.Context, public session.Identity) error {
 	d.Deletion.SetDeleted()
 	if err := d.Choices.ClearChoice(ctx, public.AccountFingerprint); err != nil {
+		return err
+	}
+	// A device whose identity was removed since has no chain length to forget: a restore learns of the deletion from the server.
+	if err := d.Core.PutAccountDeleted(ctx, public.AccountFingerprint); err != nil && !errors.Is(err, session.ErrNoIdentity) {
 		return err
 	}
 	if d.Marks == nil {
