@@ -65,13 +65,7 @@ func TestSyncSendsANoteCreatedRightBeforeSuspend(t *testing.T) {
 	second.waitForNote(t, "Beds.md", "Rows of beans.\n")
 
 	const text = "Water the beans.\n"
-	var saved struct {
-		Error string `json:"error"`
-	}
-	note := map[string]string{"path": "Today.md", "text": text}
-	if err := second.call(t.Context(), "numen.v1.FileService/WriteTextFile", note, &saved); err != nil || saved.Error != "" {
-		t.Fatalf("the note was not saved: %v %s", err, saved.Error)
-	}
+	second.writeNote(t, "Today.md", text)
 	// The application of a phone calls Suspend. Only its last pass sends a note younger than ten seconds.
 	second.suspend(t)
 	second.stop()
@@ -105,6 +99,87 @@ func TestSyncDoesNotSendADownloadedFileAgain(t *testing.T) {
 
 	if after := stand.readSequence(t, remoteID); after != before {
 		t.Errorf("the last change of the synced vault was %s before the download and is %s after it", before, after)
+	}
+}
+
+func TestSyncKeepsAFileInTheCloudAfterTheIdentityIsRestored(t *testing.T) {
+	for name, restore := range map[string]func(c *core, t *testing.T){
+		"while Numen Sync runs":          (*core).reinstateIdentity,
+		"while Numen Sync is turned off": (*core).reinstateIdentityWithoutSync,
+	} {
+		t.Run(name, func(t *testing.T) {
+			const heavy, text = "Harvest.csv", "beans,40\npeas,25\n"
+			first, second := startTwoSyncedComputers(t, map[string]string{"Beds.md": "Rows of beans.\n", heavy: text})
+			second.waitForNote(t, "Beds.md", "Rows of beans.\n")
+			second.waitForFileInCloud(t, heavy)
+			second.suspend(t)
+
+			restore(second, t)
+			second.writeNote(t, "Today.md", "Water the beans.\n")
+			second.suspend(t)
+			first.waitForNote(t, "Today.md", "Water the beans.\n")
+			first.suspend(t)
+
+			if got, err := os.ReadFile(filepath.Join(first.vault, heavy)); err != nil || string(got) != text {
+				t.Errorf("the other computer holds %q (%v), want %q", got, err, text)
+			}
+			second.waitForFileInCloud(t, heavy)
+		})
+	}
+}
+
+func (c *core) reinstateIdentity(t *testing.T) {
+	t.Helper()
+	c.deleteIdentity(t)
+	c.startRestore(t)
+	c.waitForPaidPlan(t)
+}
+
+func (c *core) reinstateIdentityWithoutSync(t *testing.T) {
+	t.Helper()
+	c.deleteIdentity(t)
+	c.stop()
+	repo, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings, plugins := filepath.Join(c.state, "numen.json"), getSyncPlugins(readSyncStand(t), nil)
+	writeSettings(t, repo, settings, map[string]map[string]any{accountPlugin: plugins[accountPlugin]})
+	c.restart(t)
+	c.startRestore(t)
+	c.waitForPaidPlan(t)
+	c.stop()
+	writeSettings(t, repo, settings, plugins)
+	c.restart(t)
+}
+
+func (c *core) deleteIdentity(t *testing.T) {
+	t.Helper()
+	if err := c.call(t.Context(), "numen.v1.IdentityService/DeleteIdentity", struct{}{}, &struct{}{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (c *core) startRestore(t *testing.T) {
+	t.Helper()
+	var started struct {
+		Error  string `json:"error"`
+		Detail string `json:"detail"`
+	}
+	request := map[string]any{"words": strings.Fields(c.words), "confirmUnmarked": true}
+	if err := c.call(t.Context(), "numen.v1.IdentityService/StartRestore", request, &started); err != nil || started.Error != "" {
+		t.Fatalf("the identity was not restored: %v %+v", err, started)
+	}
+}
+
+func (c *core) writeNote(t *testing.T, path, text string) {
+	t.Helper()
+	var saved struct {
+		Error string `json:"error"`
+	}
+	note := map[string]string{"path": path, "text": text}
+	if err := c.call(t.Context(), "numen.v1.FileService/WriteTextFile", note, &saved); err != nil || saved.Error != "" {
+		t.Fatalf("the note was not saved: %v %s", err, saved.Error)
 	}
 }
 
@@ -318,6 +393,11 @@ func (c *core) buyPlan(t *testing.T, stand syncStand) {
 		t.Fatal(err)
 	}
 	stand.pay(t, checkout.CheckoutURL)
+	c.waitForPaidPlan(t)
+}
+
+func (c *core) waitForPaidPlan(t *testing.T) {
+	t.Helper()
 	waitFor(t, "the paid plan", func(ctx context.Context) error {
 		var subscription struct {
 			Phase string `json:"phase"`

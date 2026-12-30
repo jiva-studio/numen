@@ -36,6 +36,7 @@ const (
 type core struct {
 	vault         string
 	state         string
+	words         string
 	client        *http.Client
 	createCommand func(ctx context.Context, args ...string) *exec.Cmd
 	stop          func()

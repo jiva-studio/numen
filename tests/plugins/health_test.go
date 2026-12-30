@@ -58,7 +58,8 @@ func (c *core) createIdentity(t *testing.T) string {
 	out := c.runIdentityCommand(t, "create", "")
 	for line := range strings.Lines(out) {
 		if words, isWords := strings.CutPrefix(line, "words "); isWords {
-			return strings.TrimSpace(words)
+			c.words = strings.TrimSpace(words)
+			return c.words
 		}
 	}
 	t.Fatalf("numen identity create printed no recovery words:\n%s", out)
@@ -67,6 +68,7 @@ func (c *core) createIdentity(t *testing.T) string {
 
 func (c *core) restoreIdentity(t *testing.T, words string) {
 	t.Helper()
+	c.words = words
 	c.runIdentityCommand(t, "restore", words)
 }
 
