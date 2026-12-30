@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Support
-updated: 23 December 2026
+updated: 30 December 2026
 ---
 
 ## 1. Contact
@@ -15,7 +15,7 @@ updated: 23 December 2026
 
 **2.1** A description of what happened and what you expected, the version of Numen and your operating system.
 
-**2.2** For a question about a payment: the email address used for the payment, or the receipt. For a purchase in Google Play: the order number, which starts with GPA.
+**2.2** For a question about a payment: the email address used for the payment, or the receipt. For a purchase in Google Play: the order number, which starts with GPA. For a purchase in the App Store: the order ID on the receipt from Apple.
 
 **2.3** Never send your Recovery Words. We do not need them and will never ask for them.
 
@@ -29,7 +29,9 @@ updated: 23 December 2026
 
 **3.3.1** Cancel a Subscription bought in Google Play in Google Play, under Payments and subscriptions. The row Manage in the store in Numen Notes opens it. Removing the application does not cancel the Subscription.
 
-**3.4** After a cancellation, the Identity is read-only from the end of the Paid Period, as clause 5.1 of the [Terms of Service](/sync/terms) states. You can read and export the Cloud Data and cannot write to it. We delete the Cloud Data on day 60. After a failed payment there are 7 days of read and write access first. After a refund, the release of a key or a move with Restore purchases the days count from that date, as clause 5.1 of the Terms states.
+**3.3.2** Cancel a Subscription bought in the App Store in the settings of the iPhone: tap your name, then Subscriptions. The row Manage in the store in Numen Notes opens it. [Apple Support](https://support.apple.com/118428) describes how to cancel on another device. We cannot cancel such a Subscription for you. Removing the application or deleting the cloud data does not cancel it.
+
+**3.4** After a cancellation, the Identity is read-only from the end of the Paid Period, as clause 5.1 of the [Terms of Service](/sync/terms) states. You can read and export the Cloud Data and cannot write to it. We delete the Cloud Data on day 60. After a failed payment there are 7 days of read and write access first, or 3 days for a Subscription bought in the App Store. After a refund, the release of a key or a move with Restore purchases the days count from that date, as clause 5.1 of the Terms states.
 
 ## 4. Lost Recovery Words
 
@@ -39,7 +41,7 @@ updated: 23 December 2026
 
 **4.3** A new Identity can be created in the Numen application. Save the Recovery Kit when it is created.
 
-**4.4** You can move a Subscription bought in Google Play to the new Identity. Create the Identity on a phone with the same Google account and choose Restore purchases in Numen Notes.
+**4.4** You can move a Subscription bought in Google Play or in the App Store to the new Identity. Create the Identity on a phone with the same Google account or, for the App Store, the same Apple Account, and choose Restore purchases in Numen Notes.
 
 ## 5. Security reports
 
@@ -79,7 +81,9 @@ updated: 23 December 2026
 
 **9.1.1** For a purchase in Google Play, choose Restore purchases in Numen Notes on a phone with the same Google account.
 
-**9.2** If the Subscription still does not show, write to [{{seller.email}}](mailto:{{seller.email}}) with the Paddle transaction ID or the email address used for the payment, or with the order number of Google Play.
+**9.1.2** For a purchase in the App Store, choose Restore purchases in Numen Notes on an iPhone with the same Apple Account.
+
+**9.2** If the Subscription still does not show, write to [{{seller.email}}](mailto:{{seller.email}}) with the Paddle transaction ID or the email address used for the payment, with the order number of Google Play, or with the order ID on the receipt from Apple.
 
 ## 10. Limit or restriction on an Identity
 

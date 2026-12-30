@@ -1,6 +1,6 @@
 ---
 title: Numen Compute Terms of Service
-updated: 28 December 2026
+updated: 30 December 2026
 ---
 
 ## 1. Parties and definitions
@@ -21,7 +21,7 @@ updated: 28 December 2026
 
 **2.1** Each Identity has a free allowance to try the Service. No payment details are needed for it.
 
-**2.2** A Subscription includes a monthly allowance, the size of which depends on the Plan. “Subscription” and “Plan” have the meaning given in the [Numen Sync Terms of Service](/sync/terms), which also state the prices, the renewal and the cancellation. The [Refund Policy](/sync/refunds) applies to the payment.
+**2.2** A Subscription includes a monthly allowance, the size of which depends on the Plan. “Subscription” and “Plan” have the meaning given in the [Numen Sync Terms of Service](/sync/terms), which also state the prices, the renewal and the cancellation. The [Refund Policy](/sync/refunds) applies to the payment and states who refunds a purchase in the App Store.
 
 **2.3** The allowance is shared by all parts of the Service: transcription and dictation, chat requests, search by meaning, and the search of the web. How much of it a request uses depends on the length of the request and on the model. A long recording or a long conversation uses more than a short one.
 
@@ -39,7 +39,9 @@ updated: 28 December 2026
 
 **3.3** We may limit, suspend or end access to the Service for an Identity that breaches clause 3.1, or where a court or the law requires it.
 
-**3.4** We may discontinue the Service or a part of it. We publish a notice on numen.md where this is practicable. If this ends an allowance you paid for, we refund the part of the price for the remaining Paid Period.
+**3.4** We may discontinue the Service or a part of it. We publish a notice on numen.md where this is practicable. If this ends an allowance you paid for through Paddle or in Google Play, we refund the part of the price for the remaining Paid Period.
+
+**3.4.1** Apple alone decides on and pays the refund of a Subscription bought in the App Store. If clause 3.4 ends an allowance you paid for there, ask Apple for the refund, as clause 3.1.2 of the [Refund Policy](/sync/refunds) describes. We cannot promise that Apple approves the request. This clause does not limit the rights that mandatory consumer law gives you against us.
 
 ## 4. Results
 
@@ -51,7 +53,7 @@ updated: 28 December 2026
 
 **5.1** We provide the Service with reasonable care. We do not guarantee that it is available without interruption, or that every request is answered. The free allowance is provided as is.
 
-**5.1.1** If the Service is materially unavailable to you during a Paid Period, clause 2 of the [Refund Policy](/sync/refunds) applies.
+**5.1.1** If the Service is materially unavailable to you during a Paid Period, clause 2 of the [Refund Policy](/sync/refunds) applies or, for a Subscription bought in the App Store, clause 1.4 of that policy.
 
 **5.2** To the extent the law allows, we are not liable for any loss arising out of or in connection with the use of the free allowance. For the use under a Subscription, the liability clause of the [Numen Sync Terms of Service](/sync/terms) applies.
 

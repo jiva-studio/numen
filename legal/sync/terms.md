@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Terms of Service
-updated: 23 December 2026
+updated: 30 December 2026
 ---
 
 ## 1. Parties and definitions
@@ -16,13 +16,13 @@ updated: 23 December 2026
 - “Cloud Data” means the data that you choose to synchronise, as stored by the Service in encrypted form;
 - “Plan” means a package of storage, a monthly allowance of Numen Compute and a price, described in clause 3;
 - “Subscription” means your paid subscription to a Plan;
-- “Buyer” means the person who paid for a Subscription, through Paddle or in Google Play. A Buyer who paid through Paddle chooses the Identity that receives the Subscription: the Buyer’s own Identity, or another person’s Identity by giving that person the license key. Clause 3.3.7 states which Identity receives a Subscription bought in Google Play. The Buyer makes the payment and any request to cancel or refund the Subscription;
+- “Buyer” means the person who paid for a Subscription, through Paddle, in Google Play or in the App Store. A Buyer who paid through Paddle chooses the Identity that receives the Subscription: the Buyer’s own Identity, or another person’s Identity by giving that person the license key. Clause 3.3.7 states which Identity receives a Subscription bought in Google Play or in the App Store. The Buyer makes the payment and any request to cancel or refund the Subscription;
 - “Paid Period” means the period for which a payment has been made;
 - “Paddle” means Paddle.com Market Limited, or the other Paddle entity that the Paddle Buyer Terms name for the country of the Buyer, the merchant of record and authorised reseller that sells the Subscriptions bought on the website or in the Numen desktop application and processes their payments.
 
 **1.4** The Service is an optional paid addition to the Numen application. The Numen application is free software licensed under the AGPL-3.0 and is not governed by these Terms.
 
-**1.5** You agree to these Terms when you buy a Subscription, enter a license key in the Numen application, or turn on Numen Sync. By purchasing a Subscription through Paddle you also agree to the [Paddle Buyer Terms](https://www.paddle.com/legal/buyer-terms). A purchase in Google Play is made under the [Google Play Terms of Service](https://play.google.com/about/play-terms/).
+**1.5** You agree to these Terms when you buy a Subscription, enter a license key in the Numen application, or turn on Numen Sync. By purchasing a Subscription through Paddle you also agree to the [Paddle Buyer Terms](https://www.paddle.com/legal/buyer-terms). A purchase in Google Play is made under the [Google Play Terms of Service](https://play.google.com/about/play-terms/), and a purchase in the App Store under the [Apple Media Services Terms and Conditions](https://www.apple.com/legal/internet-services/itunes/).
 
 ## 2. Identity and Recovery Words
 
@@ -47,7 +47,7 @@ updated: 23 December 2026
 
 **3.2** A Subscription covers one Identity. The storage limit of the Plan applies to all Cloud Data of the Identity together. The Identity may be used on any number of devices, subject to clause 9.
 
-**3.3** A Plan is purchased on the website numen.md or in the Numen desktop application, where Paddle sells it, or in Numen Notes for Android, where Google Play takes the payment. A purchase made on the website is linked to an Identity with the license key that we issue with it.
+**3.3** A Plan is purchased on the website numen.md or in the Numen desktop application, where Paddle sells it, in Numen Notes for Android, where Google Play takes the payment, or in Numen Notes for iPhone, where Apple takes the payment. A purchase made on the website is linked to an Identity with the license key that we issue with it.
 
 **3.3.1** Enter the key in the Numen desktop application. The Subscription is available on supported devices linked to the same Identity.
 
@@ -61,17 +61,21 @@ updated: 23 December 2026
 
 **3.3.6** If the limit in clause 3.3.4 is reached, the Numen application tells you that the key cannot be linked now, and the key is not linked. To ask us to clear the limit, write to [{{seller.email}}](mailto:{{seller.email}}) with the Paddle transaction ID or the email address used at checkout. We may ask you to show that you control the Identity, as the Privacy Policy describes.
 
-**3.3.7** A Subscription bought in Google Play belongs to the Identity on the phone that bought it and has no license key. Restore purchases in Numen Notes moves it to another Identity on a phone with the same Google account, as often as you want. The Identity that had it loses the Subscription at once and is read-only from the day of the move, as clause 5.1 states. Clause 5.1.1 does not apply to a move. The limits of clause 3.3.4 are for license keys only.
+**3.3.7** A Subscription bought in Google Play or in the App Store belongs to the Identity on the phone that bought it and has no license key. Restore purchases in Numen Notes moves it to another Identity on a phone with the same Google account or, for the App Store, the same Apple Account, as often as you want. The Identity that had it loses the Subscription at once and is read-only from the day of the move, as clause 5.1 states. Clause 5.1.1 does not apply to a move. The limits of clause 3.3.4 are for license keys only.
 
 **3.4** In countries where prices are shown to consumers with tax, the prices include value-added tax and similar sales taxes. In countries where prices are shown before tax, such as the United States and Canada, Paddle adds the tax at checkout. You see the total before you pay.
 
 **3.4.1** Google Play shows the price in the currency of your store account. It can differ from the price in clause 3.1 and on the website.
 
+**3.4.2** The App Store shows the price in the currency of the country or region of your Apple Account. It can differ from the price in clause 3.1 and on the website. Apple charges the applicable taxes under its own terms.
+
 **3.5** Subscriptions bought on the website or in the Numen desktop application are sold by Paddle as merchant of record and reseller. We provide the Service. Paddle collects the payment, remits the applicable taxes and issues the receipt. The Paddle Buyer Terms apply to the purchase.
 
 **3.5.1** For a Subscription bought in Numen Notes for Android, Google Play takes the payment. The [Google Play Terms of Service](https://play.google.com/about/play-terms/) apply to the purchase.
 
-**3.6** A Subscription renews every month, or every year if you chose yearly billing, on the day of the first purchase, at the price of the Subscription, and is charged to the payment method you provided, until you cancel it. Google Play charges a Subscription bought there until it is cancelled in Google Play.
+**3.5.2** For a Subscription bought in Numen Notes for iPhone, Apple takes the payment. The [Apple Media Services Terms and Conditions](https://www.apple.com/legal/internet-services/itunes/) of your country or region apply to the purchase.
+
+**3.6** A Subscription renews every month, or every year if you chose yearly billing, on the day of the first purchase, at the price of the Subscription, and is charged to the payment method you provided, until you cancel it. Google Play charges a Subscription bought there until it is cancelled in Google Play. Apple charges a Subscription bought in the App Store until you cancel it there, and may charge a renewal up to 24 hours before the new period starts.
 
 **3.7** We may change the prices and the Plans. A change applies only to Subscriptions purchased after it. An existing Subscription keeps its Plan and its price.
 
@@ -81,18 +85,22 @@ updated: 23 December 2026
 
 **4.1.1** You may cancel a Subscription bought in Google Play at any time in Google Play, under Payments and subscriptions. The row Manage in the store in Numen Notes opens it. Removing the application does not cancel the Subscription.
 
+**4.1.2** You may cancel a Subscription bought in the App Store at any time in the settings of the iPhone: tap your name, then Subscriptions. The row Manage in the store in Numen Notes opens it. Only you can cancel such a Subscription: we cannot do it for you. Cancel at least 24 hours before the end of the Paid Period, because Apple may charge the next period during those 24 hours. Removing the application does not cancel the Subscription.
+
 **4.2** A cancellation takes effect at the end of the Paid Period. Until then you continue to have access to the Service under your Plan.
 
 **4.3** A cancellation stops further charges. It does not entitle you to a refund of the Paid Period, except as provided in the [Refund Policy](/sync/refunds).
 
 ## 5. End of the Subscription
 
-**5.1** For cancellation or failed payment, count the days below from the end of the Paid Period. For a refund, count them from the date of the refund. A payment dispute (chargeback) ends the Subscription as a refund does: count the days from the date of the dispute. When an Identity releases a key under clause 3.3.5, count them from the date of the release. When a Subscription moves to another Identity under clause 3.3.7, count them for the Identity that had it from the date of the move. The Identity is read-only until the Cloud Data is deleted, subject to clause 5.1.1:
+**5.1** For cancellation or failed payment, count the days below from the end of the Paid Period. For a refund, count them from the date of the refund. A payment dispute (chargeback) ends the Subscription as a refund does: count the days from the date of the dispute. When an Identity releases a key under clause 3.3.5, count them from the date of the release. When a Subscription moves to another Identity under clause 3.3.7, count them for the Identity that had it from the date of the move. The Identity is read-only until the Cloud Data is deleted, subject to clauses 5.1.1 and 5.1.2:
 
 - on days 1 to 59, you can read and export the Cloud Data, and cannot write to it;
 - on day 60, we delete the Cloud Data.
 
 **5.1.1** Where a Subscription ends because a payment failed, you also have read and write access on days 1 to 7, and the Identity is read-only on days 8 to 59. No other reason for the end of a Subscription gives read and write access after it ends.
+
+**5.1.2** For a Subscription bought in the App Store, the read and write access of clause 5.1.1 lasts for the grace period in which Apple tries the payment again, which is days 1 to 3, and the Identity is read-only on days 4 to 59.
 
 **5.2** You are responsible for ensuring, before the Cloud Data is deleted, that you hold a complete copy of your data. Copies on your devices are not affected by the deletion.
 
@@ -100,7 +108,7 @@ updated: 23 December 2026
 
 ## 6. Deleting Cloud Data
 
-**6.1** You may delete the Cloud Data of your Identity at any time in the Numen application with Delete cloud data. The Cloud Data is then deleted without delay and cannot be restored, and any backup copies are deleted within 16 days. We cancel Subscriptions purchased in the application by that Identity, and the Subscription bought in Google Play that it holds. Delete cloud data also releases a website license key that the Identity holds. The Buyer can cancel the website Subscription as described in clause 4.1. Deleting Cloud Data does not entitle you to a refund of the Paid Period, except as provided in the Refund Policy.
+**6.1** You may delete the Cloud Data of your Identity at any time in the Numen application with Delete cloud data. The Cloud Data is then deleted without delay and cannot be restored, and any backup copies are deleted within 16 days. We cancel Subscriptions purchased through Paddle in the application by that Identity, and the Subscription bought in Google Play that it holds. We cannot cancel a Subscription bought in the App Store: Apple continues to charge it until you cancel it as clause 4.1.2 describes. Delete cloud data also releases a website license key that the Identity holds. The Buyer can cancel the website Subscription as described in clause 4.1. Deleting Cloud Data does not entitle you to a refund of the Paid Period, except as provided in the Refund Policy.
 
 **6.2** After a key is released with Unlink key or Delete cloud data, the Buyer may link an active website Subscription to another Identity using the same license key, subject to clause 3.3.4.
 
@@ -132,7 +140,9 @@ updated: 23 December 2026
 
 **9.9** A restriction under clause 9.5 does not replace clause 9.2. We may suspend or terminate access to an Identity for a repeated or serious breach as clause 9.2 states, with or without an earlier restriction.
 
-**9.10** We may discontinue the Service on at least 60 days’ notice. In that case we refund the unused part of the Paid Period.
+**9.10** We may discontinue the Service on at least 60 days’ notice. In that case we refund the unused part of the Paid Period of a Subscription bought through Paddle or in Google Play.
+
+**9.10.1** Apple alone decides on and pays the refund of a Subscription bought in the App Store. If we discontinue the Service, ask Apple to refund the unused part of the Paid Period, as clause 3.1.2 of the [Refund Policy](/sync/refunds) describes. We cannot promise that Apple approves the request. This clause does not limit the rights that mandatory consumer law gives you against us.
 
 ## 10. Quality of the Service and liability
 
@@ -150,7 +160,7 @@ updated: 23 December 2026
 
 ## 12. General
 
-**12.1** These Terms, the Refund Policy and the Privacy Policy are the whole agreement between you and us about the Service. A purchase through Paddle is also governed by the [Paddle Buyer Terms](https://www.paddle.com/legal/buyer-terms), and a purchase in Google Play by the [Google Play Terms of Service](https://play.google.com/about/play-terms/). Those terms prevail on purchase, payment, taxes, refunds and withdrawal.
+**12.1** These Terms, the Refund Policy and the Privacy Policy are the whole agreement between you and us about the Service. A purchase through Paddle is also governed by the [Paddle Buyer Terms](https://www.paddle.com/legal/buyer-terms), a purchase in Google Play by the [Google Play Terms of Service](https://play.google.com/about/play-terms/), and a purchase in the App Store by the [Apple Media Services Terms and Conditions](https://www.apple.com/legal/internet-services/itunes/). Those terms prevail on purchase, payment, taxes, refunds and withdrawal.
 
 **12.2** If a provision of these Terms is invalid, the other provisions remain in force.
 

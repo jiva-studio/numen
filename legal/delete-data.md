@@ -3,7 +3,7 @@ title: Delete Your Data
 updated: 30 December 2026
 ---
 
-This page describes how to ask for the deletion of the data of Numen Notes, the Android application of {{seller.brand}} on Google Play, and of the Numen application.
+This page describes how to ask for the deletion of the data of Numen Notes, the application of {{seller.brand}} for Android on Google Play and for iPhone in the App Store, and of the Numen application.
 
 ## Summary
 
@@ -19,9 +19,11 @@ This page describes how to ask for the deletion of the data of Numen Notes, the 
 
 **1.3** Never send your Recovery Words. We do not need them and will never ask for them.
 
-**1.4** In the Numen desktop application you can delete the data of the Identity yourself: open Settings, go to Identity and licenses and choose Delete cloud data in the menu of the Subscription card of Numen Account. In Numen Notes on Android, open Settings, go to Account and choose Delete cloud data.
+**1.4** In the Numen desktop application you can delete the data of the Identity yourself: open Settings, go to Identity and licenses and choose Delete cloud data in the menu of the Subscription card of Numen Account. In Numen Notes on Android or iPhone, open Settings, go to Account and choose Delete cloud data.
 
 **1.5** Delete cloud data also cancels a Subscription bought in Google Play. Removing the application or the Identity from the phone does not: Google Play continues to charge the Subscription until you cancel it in Google Play, under Payments and subscriptions.
+
+**1.6** Nothing in clauses 1.1 to 1.5 cancels a Subscription bought in the App Store, and we cannot cancel it for you. Apple continues to charge it until you cancel it in the settings of the iPhone: tap your name, then Subscriptions.
 
 ## 2. What is deleted
 
@@ -41,7 +43,7 @@ This page describes how to ask for the deletion of the data of Numen Notes, the 
 
 **3.3** Your email to us is kept for 12 months after the matter is closed.
 
-**3.4** Google Play keeps the records of a purchase made in Google Play under its own privacy policy. Where the law requires us to keep a record of a purchase, we keep it for the period that law requires.
+**3.4** Google Play keeps the records of a purchase made in Google Play, and Apple those of a purchase made in the App Store, each under its own privacy policy. Where the law requires us to keep a record of a purchase, we keep it for the period that law requires.
 
 **3.5** The fingerprint of the Identity with the time of the deletion, and the public keys of the devices removed from the Identity, are kept as clause 7.3.3 of the [Privacy Policy of Numen Sync](/sync/privacy) states.
 
