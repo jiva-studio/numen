@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds onnxruntime.xcframework, for a device and for the simulator of an Apple silicon Mac, at the path given.
 # Microsoft publishes ONNX Runtime for iOS as a static library, and the core opens a dynamic one, so the pinned release
-# is linked into a dynamic framework, with the license in it and the symbols in a dSYM beside it.
+# is linked into a dynamic framework, with the license and the privacy manifest in it and the symbols in a dSYM beside it.
 # IPHONEOS_DEPLOYMENT_TARGET is the minimum iOS of the framework.
 set -euo pipefail
 output=$1
@@ -27,7 +27,7 @@ link_framework() {
 		-install_name @rpath/onnxruntime.framework/onnxruntime -o "$framework/onnxruntime"
 	xcrun dsymutil "$framework/onnxruntime" -o "$framework.dSYM"
 	xcrun strip -x "$framework/onnxruntime"
-	cp "$static/Info.plist" "$work/LICENSE" "$work/ThirdPartyNotices.txt" "$framework/"
+	cp "$static/Info.plist" "$work/LICENSE" "$work/ThirdPartyNotices.txt" "$(dirname "$0")/PrivacyInfo.xcprivacy" "$framework/"
 	# App Store Connect refuses a framework whose minimum iOS is not the one its binary was linked for.
 	plutil -replace MinimumOSVersion -string "$IPHONEOS_DEPLOYMENT_TARGET" "$framework/Info.plist"
 	frameworks+=(-framework "$framework" -debug-symbols "$framework.dSYM")
