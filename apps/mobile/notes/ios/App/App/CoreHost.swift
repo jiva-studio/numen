@@ -42,6 +42,11 @@ final class CoreHost {
         try await run { [core] in try core.stop() }
     }
 
+    /// Returns the audio sessions of the core, valid across `stop` and `start`.
+    func getAudio() -> AudioReceiver {
+        CoreAudioReceiver(audio: core.getAudio()!)
+    }
+
     private func run<Value>(_ operation: @escaping () throws -> Value) async throws -> Value {
         try await withCheckedThrowingContinuation { continuation in
             queue.async { continuation.resume(with: Result { try operation() }) }
