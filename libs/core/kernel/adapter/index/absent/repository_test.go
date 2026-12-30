@@ -108,7 +108,7 @@ func TestRemoveAbsentFilesDeletesOnlyTheNamedPaths(t *testing.T) {
 	}
 }
 
-func TestPutCompleteTimeKeepsOneTimePerProviderAndVault(t *testing.T) {
+func TestCompleteTimesBelongToOneProviderAndVault(t *testing.T) {
 	repo := openRepository(t)
 	first := time.Date(2026, time.December, 1, 9, 0, 0, 500, time.UTC)
 	for _, one := range []struct {
