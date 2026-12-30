@@ -16,3 +16,9 @@ export function createPlaySubscription(state: keyof typeof PLAY_PHASES) {
     isPaymentFailed: state === 'paymentFailed' || state === 'onHold',
   }
 }
+
+/** The subscription bought in the App Store, as the account server answers it. */
+export const createAppStoreSubscription = (state: keyof typeof PLAY_PHASES) => ({
+  ...createPlaySubscription(state),
+  store: 'appStore',
+})

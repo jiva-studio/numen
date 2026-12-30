@@ -1,7 +1,7 @@
 /**
  * The subscription in the whole application: the last one read is kept on the phone for its identity, shown at once
- * and changed in place, and a subscription that is not known is not shown as none; one bought in Google Play is managed
- * there. The native half, the preferences of the phone, its opener of an address and the core behind `fetch` are stood in
+ * and changed in place, and a subscription that is not known is not shown as none; one bought in the store of the phone is
+ * managed there. The native half, with the stores, the preferences of the phone, its opener of an address and the core behind `fetch` are stood in
  * for; a restart is a new application over the same preferences.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -27,7 +27,7 @@ import {
   type PhoneCore,
   type PhoneCoreState,
 } from '@/testing/settings/phoneCore'
-import { createPlaySubscription } from '@/testing/settings/playSubscription'
+import { createAppStoreSubscription, createPlaySubscription } from '@/testing/settings/playSubscription'
 import App from './App.vue'
 
 /** The addresses the page gave to the phone to open. */
@@ -44,7 +44,13 @@ vi.mock('@numen/ui', async (importOriginal) => {
   return { ...ui, win }
 })
 
+/** The calls of the page to the App Store: what it opens there, with the address given for a phone without the sheet. */
+const openedInAppStore = vi.hoisted((): string[] => [])
+/** What the App Store waits for before it says that its sheet was closed. */
+const sheet = vi.hoisted(() => ({ closing: Promise.resolve() }))
+
 const phone = vi.hoisted(() => ({
+  platform: 'android',
   preferences: new Map<string, string>(),
   native: {
     addListener: async () => ({ remove: async () => undefined }),
@@ -53,14 +59,30 @@ const phone = vi.hoisted(() => ({
     setDarkMode: async () => undefined,
     start: async () => ({}),
   },
+  appStore: {
+    addListener: async () => ({ remove: async () => undefined }),
+    getPurchases: async () => ({ purchases: [] }),
+    getOffers: async () => ({ offers: [] }),
+    openManagement: async ({ subscriptionsUrl }: { subscriptionsUrl: string }) => {
+      openedInAppStore.push(`subscriptions ${subscriptionsUrl}`)
+      await sheet.closing
+    },
+    openPaymentMethod: async () => {
+      openedInAppStore.push('payment method')
+    },
+  },
 }))
 
 vi.mock('@capacitor/core', async (importOriginal) => {
   const original = await importOriginal<typeof Capacitor>()
   return {
     ...original,
-    Capacitor: { ...original.Capacitor, isNativePlatform: () => true },
-    registerPlugin: () => phone.native,
+    Capacitor: {
+      ...original.Capacitor,
+      isNativePlatform: () => true,
+      getPlatform: () => phone.platform,
+    },
+    registerPlugin: (name: string) => (name === 'AppStore' ? phone.appStore : phone.native),
   }
 })
 
@@ -110,6 +132,7 @@ async function restartPhone(state: Partial<PhoneCoreState> = {}) {
 
 const STORE_ROW = /^(Update payment method|Renew .+|Manage in the store|Cancel subscription)$/
 const ALL_SUBSCRIPTIONS = 'https://play.google.com/store/account/subscriptions'
+const APPLE_SUBSCRIPTIONS = 'https://apps.apple.com/account/subscriptions'
 const PLUS_IN_GOOGLE_PLAY = `${ALL_SUBSCRIPTIONS}?sku=plus&package=md.numen.notes`
 
 const listStoreRows = (app: VueWrapper): string[] =>
@@ -142,13 +165,21 @@ async function wait(ms: number): Promise<void> {
   await flushPromises()
 }
 
+function startAsIPhone(): void {
+  phone.platform = 'ios'
+  phone.native.start = async () => ({ ...STARTED_CORE, subscriptionsUrl: APPLE_SUBSCRIPTIONS })
+}
+
 const has = (app: VueWrapper, testId: string): boolean =>
   app.find(`[data-testid="${testId}"]`).exists()
 
 beforeEach(() => {
+  phone.platform = 'android'
   phone.native.start = async () => STARTED_CORE
   phone.preferences.clear()
   openedLinks.length = 0
+  openedInAppStore.length = 0
+  sheet.closing = Promise.resolve()
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T12:00:00Z') })
 })
 
@@ -474,6 +505,111 @@ describe('a subscription with no row of a store', () => {
   })
 })
 
+describe('a subscription bought in the App Store on an iPhone', () => {
+  const MANAGEMENT = `subscriptions ${APPLE_SUBSCRIPTIONS}`
+
+  beforeEach(startAsIPhone)
+
+  it.each([
+    ['active', ['Manage in the store', 'Cancel subscription'], [MANAGEMENT]],
+    ['cancelled', ['Renew Plus', 'Manage in the store'], [MANAGEMENT, MANAGEMENT]],
+    [
+      'paymentFailed',
+      ['Update payment method', 'Manage in the store', 'Cancel subscription'],
+      ['payment method', MANAGEMENT],
+    ],
+    [
+      'onHold',
+      ['Update payment method', 'Manage in the store', 'Cancel subscription'],
+      ['payment method', MANAGEMENT],
+    ],
+  ] as const)(
+    'that is %s has the rows of the store, which open its pages there',
+    async (state, rows, opened) => {
+      const { app } = await openSubscription({ subscription: createAppStoreSubscription(state) })
+      expect(listStoreRows(app)).toEqual(rows)
+
+      for (const row of rows.filter((one) => one !== 'Cancel subscription')) await tap(row)
+
+      expect(openedInAppStore).toEqual(opened)
+      expect(openedLinks).toEqual([])
+    },
+  )
+
+  it('is cancelled in the App Store, which only the confirmed sheet opens', async () => {
+    await openSubscription({ subscription: createAppStoreSubscription('active') })
+
+    await tap('Cancel subscription')
+    expect(openedInAppStore).toEqual([])
+    await tap('Cancel subscription')
+
+    expect(openedInAppStore).toEqual([MANAGEMENT])
+  })
+
+  it('is read when the sheet of the App Store closes, and once more 10 seconds later', async () => {
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout'],
+      now: new Date('2026-12-23T12:00:00Z'),
+    })
+    const { core, app } = await openSubscription({
+      subscription: createAppStoreSubscription('active'),
+    })
+    const count = core.countCalls('test.account.service/GetSubscription')
+    const countReads = (): number =>
+      core.countCalls('test.account.service/GetSubscription') - count
+    let closeSheet = (): void => undefined
+    sheet.closing = new Promise((resolve) => {
+      closeSheet = resolve
+    })
+    await tap('Manage in the store')
+    expect(countReads()).toBe(0)
+
+    core.state.subscription = createAppStoreSubscription('cancelled')
+    closeSheet()
+    await flushPromises()
+
+    expect(countReads()).toBe(1)
+    expect(listStoreRows(app)).toEqual(['Renew Plus', 'Manage in the store'])
+    await wait(10_000)
+    expect(countReads()).toBe(2)
+  })
+})
+
+describe('a subscription of another store on an iPhone', () => {
+  beforeEach(startAsIPhone)
+
+  it.each([
+    ['active in Google Play', createPlaySubscription('active')],
+    ['cancelled in Google Play', createPlaySubscription('cancelled')],
+    ['of Google Play whose payment failed', createPlaySubscription('paymentFailed')],
+    ['of Google Play on hold', createPlaySubscription('onHold')],
+    ['bought on the website', { ...createSubscription('active'), store: 'website' }],
+    [
+      'of the App Store that another person pays',
+      { ...createAppStoreSubscription('active'), role: 'member' },
+    ],
+  ])('that is %s shows its plan, storage and usage, and no store', async (_kind, subscription) => {
+    const { app } = await openSubscription({ subscription })
+
+    expect(readPlan(app)).toBe('Plus')
+    expect(app.text()).toContain('12.4 GB of 20 GB')
+    expect(app.get('[data-testid="usage"]').text()).toContain('42%')
+    expect(listStoreRows(app)).toEqual([])
+    expect(has(app, 'restore-purchases')).toBe(false)
+    expect(document.body.textContent).not.toMatch(/Google|Play Store|in the store|website/i)
+  })
+
+  it('opens the terms and the privacy policy, and no other address', async () => {
+    await openSubscription({ subscription: createPlaySubscription('active') })
+
+    await tap('Terms of Use')
+    await tap('Privacy Policy')
+
+    expect(openedLinks).toEqual([STARTED_CORE.termsUrl, STARTED_CORE.privacyUrl])
+    expect(openedInAppStore).toEqual([])
+  })
+})
+
 describe('a return to the app from Google Play', () => {
   const READ = 'test.account.service/GetSubscription'
 
@@ -514,6 +650,15 @@ describe('a return to the app from Google Play', () => {
     expect(readSheet()).toBe('')
     await wait(60_000)
     expect(core.countCalls(READ)).toBe(reads + 1)
+  })
+
+  it('is what reads the subscription: the opening of Google Play does not', async () => {
+    const { countReads } = await openPage()
+
+    await tap('Manage in the store')
+    await wait(10_000)
+
+    expect(countReads()).toBe(0)
   })
 
   it('reads the subscription again while the settings are open', async () => {

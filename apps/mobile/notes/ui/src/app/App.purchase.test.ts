@@ -1,11 +1,13 @@
 /**
- * Buying the subscription in Google Play in the whole application: the paths from a tap to the page. The rules of a
- * purchase are tested in `features/store-purchase`. The native half, Google Play (`playStore.ts`), the preferences of the
- * phone and the core behind `fetch` are stood in for; a restart is a new application over the same preferences.
+ * Buying the subscription in the store of the phone in the whole application: the paths from a tap to the page, the same
+ * in Google Play and in the App Store. The rules of a purchase are tested in `features/store-purchase`. The native half,
+ * the stores (`playStore.ts`, `appStore.ts`), the preferences of the phone and the core behind `fetch` are stood in for; a
+ * restart is a new application over the same preferences.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
+import { COMPUTER_WORDS } from '@/shared/testing/identityWire'
 import { returnToApp, setVisibility } from '@/shared/testing/screen'
 import { openSettings, readPlan, tap, tapTestId } from '@/testing/settings/appScreen'
 import { createSubscription } from '@/testing/settings/phone'
@@ -16,16 +18,15 @@ import {
   type PhoneCore,
   type PhoneCoreState,
 } from '@/testing/settings/phoneCore'
-import {
-  createPlayStore,
-  type PlayStore,
-  type PlayStoreSetup,
-} from '@/testing/settings/playStore'
+import { createAppStore, getPurchaseId } from '@/testing/settings/appStore'
+import type { MemoryStoreSetup } from '@/testing/settings/memoryStore'
+import { createPlayStore } from '@/testing/settings/playStore'
 import {
   acceptPurchases,
   answerRestores,
-  createReport,
+  createReport as createPlayReport,
   failReports,
+  failReportsWith,
   listReports,
   listRestores,
   MAX_ON_WEBSITE,
@@ -33,25 +34,32 @@ import {
   PAID,
   PAID_BEFORE,
   PLUS_IN_PLAY,
+  PURCHASER,
 } from '@/testing/settings/purchasePhone'
 import App from './App.vue'
 
 const phone = vi.hoisted(() => ({
+  platform: 'android',
   preferences: new Map<string, string>(),
   native: {
     addListener: async () => ({ remove: async () => undefined }),
     setDarkMode: async () => undefined,
     start: async () => ({}),
   },
-  play: {},
+  stores: { PlayBilling: {}, AppStore: {} },
 }))
 
 vi.mock('@capacitor/core', async (importOriginal) => {
   const original = await importOriginal<typeof Capacitor>()
   return {
     ...original,
-    Capacitor: { ...original.Capacitor, isNativePlatform: () => true },
-    registerPlugin: (name: string) => (name === 'PlayBilling' ? phone.play : phone.native),
+    Capacitor: {
+      ...original.Capacitor,
+      isNativePlatform: () => true,
+      getPlatform: () => phone.platform,
+    },
+    registerPlugin: (name: string) =>
+      name === 'PlayBilling' || name === 'AppStore' ? phone.stores[name] : phone.native,
   }
 })
 
@@ -64,11 +72,57 @@ vi.mock('@capacitor/preferences', () => ({
   },
 }))
 
-const PLUS_ON_HOLD = { ...createSubscription('readOnly'), plan: 'plus-month', role: 'owner', store: 'googlePlay', isPaymentFailed: true }
-const MOVE_DETAIL = 'Move the subscription of this Google account to this identity'
-const NO_CONNECTION = "Can't reach Google Play"
+const PLUS_ON_HOLD = { ...createSubscription('readOnly'), plan: 'plus-month', role: 'owner', isPaymentFailed: true }
 const NOT_CONFIRMED = 'Paid, waiting for confirmation'
 const NOT_FOUND = 'No subscription found'
+
+const GOOGLE_PLAY = {
+  title: 'Google Play',
+  name: 'googlePlay',
+  platform: 'android',
+  plugin: 'PlayBilling',
+  createStore: createPlayStore,
+  moveDetail: 'Move the subscription of this Google account to this identity',
+  noConnection: "Can't reach Google Play",
+  noPlans: 'No plans in Google Play',
+  otherAccount: 'If you paid with another Google account, switch to it in the Play Store and try again.',
+  otherStore: /Apple|App Store/,
+} as const
+
+const APP_STORE = {
+  title: 'the App Store',
+  name: 'appStore',
+  platform: 'ios',
+  plugin: 'AppStore',
+  createStore: createAppStore,
+  moveDetail: 'Move the subscription of this Apple Account to this identity',
+  noConnection: "Can't reach the App Store",
+  noPlans: 'No plans in the App Store',
+  otherAccount: 'If you paid with another Apple Account, sign in to it in the App Store and try again.',
+  otherStore: /Google|Play Store/,
+} as const
+
+type PhoneStore = typeof GOOGLE_PLAY | typeof APP_STORE
+
+let phoneStore: PhoneStore = GOOGLE_PLAY
+
+/** Runs the tests on a phone of each store. */
+function describeInEachStore(name: string, listTests: (store: PhoneStore) => void): void {
+  describe.each([GOOGLE_PLAY, APP_STORE])(`${name} in $title`, (store) => {
+    beforeEach(() => {
+      phoneStore = store
+      phone.platform = store.platform
+    })
+    listTests(store)
+  })
+}
+
+const createReport = (purchaseToken: string): object => ({
+  ...createPlayReport(purchaseToken),
+  store: phoneStore.name,
+})
+
+const getPlus = () => ({ ...PLUS_IN_PLAY, store: phoneStore.name })
 
 const mounted: VueWrapper[] = []
 
@@ -77,27 +131,42 @@ function closeApps(): void {
   document.body.innerHTML = ''
 }
 
-async function startApp(core: PhoneCore, store: PlayStore): Promise<VueWrapper> {
+async function startApp(
+  core: PhoneCore,
+  store: { readonly plugin: object },
+): Promise<VueWrapper> {
   closeApps()
   vi.stubGlobal('fetch', core.fetch)
-  Object.assign(phone.play, store.plugin)
+  Object.assign(phone.stores[phoneStore.plugin], store.plugin)
   const app = mount(App, { attachTo: document.body })
   mounted.push(app)
   await flushPromises()
   return app
 }
 
-async function startPhone(state: Partial<PhoneCoreState> = {}, play: PlayStoreSetup = {}) {
-  const store = createPlayStore(play)
+async function startPhone(state: Partial<PhoneCoreState> = {}, setup: MemoryStoreSetup = {}) {
+  const store = phoneStore.createStore(setup)
   const core = createPhoneCore({ subscription: NO_SUBSCRIPTION, ...state })
-  acceptPurchases(core, store)
+  acceptPurchases(core, store, getPlus())
   return { core, store, app: await startApp(core, store) }
 }
 
-async function openSubscription(state: Partial<PhoneCoreState> = {}, play: PlayStoreSetup = {}) {
-  const started = await startPhone(state, play)
+async function openSubscription(state: Partial<PhoneCoreState> = {}, setup: MemoryStoreSetup = {}) {
+  const started = await startPhone(state, setup)
   await openSettings('subscription')
   return started
+}
+
+/** An iPhone over the App Store, `act` before the application starts. */
+async function startIPhone(
+  state: Partial<PhoneCoreState> = {},
+  act: (store: ReturnType<typeof createAppStore>) => void = () => undefined,
+) {
+  const store = createAppStore()
+  const core = createPhoneCore({ subscription: NO_SUBSCRIPTION, ...state })
+  acceptPurchases(core, store, getPlus())
+  act(store)
+  return { core, store, app: await startApp(core, store) }
 }
 
 const findPlans = (app: VueWrapper) => app.findAll('[data-testid="plan"]')
@@ -123,6 +192,8 @@ async function showAppAgain(): Promise<void> {
 }
 
 beforeEach(() => {
+  phoneStore = GOOGLE_PLAY
+  phone.platform = GOOGLE_PLAY.platform
   phone.native.start = async () => STARTED_CORE
   phone.preferences.clear()
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T12:00:00Z') })
@@ -135,8 +206,8 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('the plans', () => {
-  it('replace their placeholder with the names of the server and the prices of Google, by the month and by the year', async () => {
+describeInEachStore('the plans', ({ noConnection, noPlans, otherStore }) => {
+  it('replace their placeholder with the names of the server and the prices of the store, by the month and by the year', async () => {
     const { app, store } = await startPhone()
     const answer = store.holdOffers()
     await openSettings('subscription')
@@ -160,37 +231,39 @@ describe('the plans', () => {
     expect(listPlans(app)[0]).toMatch(/^Light.*54,00 €per year$/)
   })
 
-  it('give way to the reason of Google Play, without the row that restores, until a return to the app loads them', async () => {
+  it('give way to the reason of the store, without the row that restores, until a return to the app loads them', async () => {
     const { app, store } = await openSubscription({}, { failure: 'noConnection' })
-    expect(app.text()).toContain(NO_CONNECTION)
+    expect(app.text()).toContain(noConnection)
     expect(findPlans(app)).toHaveLength(0)
     expect(has(app, 'restore-purchases')).toBe(false)
     store.state.failure = undefined
 
     await showAppAgain()
 
-    expect(app.text()).not.toContain(NO_CONNECTION)
+    expect(app.text()).not.toContain(noConnection)
     expect(findPlans(app)).toHaveLength(4)
     expect(has(app, 'restore-purchases')).toBe(true)
   })
 
-  it('leave the row that restores in place when Google Play sells none of them', async () => {
+  it('leave the row that restores in place when the store sells none of them', async () => {
     const { app } = await openSubscription({}, { offers: [] })
 
-    expect(app.text()).toContain('No plans in Google Play')
+    expect(app.text()).toContain(noPlans)
     expect(has(app, 'restore-purchases')).toBe(true)
   })
 
   it.each([
     ['bought on the website', MAX_ON_WEBSITE],
-    ['on hold', PLUS_ON_HOLD],
-  ])('are not shown, nor the row that restores, with a subscription %s', async (_kind, subscription) => {
+    ['of the store on hold', PLUS_ON_HOLD],
+  ])('are not shown, nor the row that restores, with a subscription %s', async (_kind, bought) => {
+    const subscription = { store: phoneStore.name, ...bought }
     const { app } = await openSubscription({ subscription }, { purchases: [PAID_BEFORE] })
 
     expect(app.text()).toContain('Current plan')
     expect(findPlans(app)).toHaveLength(0)
     expect(has(app, 'restore-purchases')).toBe(false)
     expect(app.text()).not.toMatch(/website|numen\.md/i)
+    expect(app.text()).not.toMatch(otherStore)
   })
 
   it('are not shown on a phone without an identity, whose row shows the words of a new one at once', async () => {
@@ -215,7 +288,7 @@ describe('the plans', () => {
   })
 })
 
-describe('a purchase', () => {
+describeInEachStore('a purchase', () => {
   it.each([
     ['without a subscription', NO_SUBSCRIPTION, '14,00 € / month'],
     ['with an expired one for a year', createSubscription('readOnly'), '117,60 € / year'],
@@ -254,7 +327,7 @@ describe('a purchase', () => {
     expect(store.requests).toHaveLength(1)
   })
 
-  it('is dropped when the settings are closed before Google opens', async () => {
+  it('is dropped when the settings are closed before the store opens', async () => {
     const { core, store } = await openSubscription()
     const prepare = core.hold('PrepareStorePurchase')
     await subscribeToPlus()
@@ -275,7 +348,7 @@ describe('a purchase', () => {
     await openSettings('subscription')
     expect(app.text()).toContain(NOT_CONFIRMED)
     expect(findPlans(app)).toHaveLength(0)
-    acceptPurchases(core, store)
+    acceptPurchases(core, store, getPlus())
     await showAppAgain()
 
     expect(app.text()).toContain('You now have the Plus plan')
@@ -285,7 +358,7 @@ describe('a purchase', () => {
   })
 })
 
-describe('a purchase confirmed later', () => {
+describeInEachStore('a purchase confirmed later', () => {
   it('is reported at the start of the app, and its plan is shown', async () => {
     const { app, core } = await startPhone({}, { purchases: [PAID] })
 
@@ -321,7 +394,7 @@ describe('a purchase confirmed later', () => {
       ...core.state.storePurchase,
       report: (purchaseToken) => {
         store.acknowledge(purchaseToken)
-        return { subscription: PLUS_IN_PLAY }
+        return { subscription: getPlus() }
       },
     }
 
@@ -332,11 +405,11 @@ describe('a purchase confirmed later', () => {
   })
 })
 
-describe('a restore', () => {
+describeInEachStore('a restore', ({ moveDetail, otherAccount }) => {
   it('moves the subscription of another identity, which is offered in place of the plans', async () => {
     const { app, core } = await openSubscription({}, { purchases: [PAID_BEFORE] })
-    answerRestores(core, { 'invented-paid': PLUS_IN_PLAY })
-    expect(readRestoreRow(app)).toBe(`Restore purchases${MOVE_DETAIL}`)
+    answerRestores(core, { 'invented-paid': getPlus() })
+    expect(readRestoreRow(app)).toBe(`Restore purchases${moveDetail}`)
     expect(findPlans(app)).toHaveLength(0)
     expect(app.text()).not.toContain('Yearly')
     expect(has(app, 'plans-placeholder')).toBe(false)
@@ -354,6 +427,7 @@ describe('a restore', () => {
 
     await restorePurchases()
     expect(readSheet()).toContain(NOT_FOUND)
+    expect(readSheet()).toContain(otherAccount)
     await tap('OK')
 
     expect(readSheet()).toBe('')
@@ -364,7 +438,7 @@ describe('a restore', () => {
   it('is dropped when the identity is deleted', async () => {
     const purchases = [{ ...PAID_BEFORE, purchasedAt: 2 }, { ...PAID_BEFORE, purchaseToken: 'invented-second', purchasedAt: 1 }]
     const { core } = await openSubscription({}, { purchases })
-    answerRestores(core, { 'invented-paid': 'ended', 'invented-second': PLUS_IN_PLAY })
+    answerRestores(core, { 'invented-paid': 'ended', 'invented-second': getPlus() })
     const restore = core.hold('RestoreStorePurchase')
     await restorePurchases()
 
@@ -375,5 +449,195 @@ describe('a restore', () => {
     await restore.answer()
 
     expect(listRestores(core)).toEqual([createReport('invented-paid')])
+  })
+})
+
+describe('an iPhone', () => {
+  beforeEach(() => {
+    phoneStore = APP_STORE
+    phone.platform = APP_STORE.platform
+  })
+
+  it('orders the product with the id of the account server, and finishes the purchase after its answer', async () => {
+    const { core, store } = await startIPhone()
+    await openSettings('subscription')
+    const report = core.hold('ReportStorePurchase')
+
+    await subscribeToPlus()
+
+    expect(core.getRequests('PrepareStorePurchase')).toEqual([{ plan: 'plus-month', store: 'appStore' }])
+    expect(store.requests).toEqual([{ productId: 'numen_plus_monthly', purchaserId: PURCHASER }])
+    expect(store.finished).toEqual([])
+    await report.answer()
+    expect(store.finished).toEqual([getPurchaseId('invented-token-1')])
+  })
+
+  it.each([
+    ['alreadySubscribed', 1],
+    ['otherIdentity', 1],
+    ['ended', 1],
+    ['unknownPurchase', 0],
+  ])('finishes a purchase answered with %s %i times', async (error, count) => {
+    const { core, store } = await startIPhone()
+    await openSettings('subscription')
+    failReportsWith(core, error)
+
+    await subscribeToPlus()
+
+    expect(listReports(core)).toHaveLength(1)
+    expect(store.finished).toHaveLength(count)
+  })
+
+  it('leaves a purchase unfinished while the account server does not answer', async () => {
+    const { core, store } = await startIPhone()
+    await openSettings('subscription')
+    failReports(core)
+
+    await subscribeToPlus()
+
+    expect(listReports(core)).toHaveLength(1)
+    expect(store.finished).toEqual([])
+  })
+
+  it('says that a purchase waits for approval, and takes it once it is approved', async () => {
+    const { app, core, store } = await startIPhone()
+    await openSettings('subscription')
+    store.state.dialogEnd = 'waits'
+
+    await subscribeToPlus()
+
+    expect(app.text()).toContain('Waiting for approval')
+    expect(app.text()).toContain('The subscription starts here once the purchase is approved.')
+    expect(findPlans(app)).toHaveLength(0)
+    expect(listReports(core)).toEqual([])
+    store.pay('invented-paid')
+    store.tellOfChange()
+    await flushPromises()
+    expect(app.text()).toContain('You now have the Plus plan')
+  })
+
+  it('asks the App Store again for the purchases only on a tap that restores, and once', async () => {
+    const { app, core, store } = await startIPhone()
+    await openSettings('subscription')
+    await showAppAgain()
+    expect(store.countCalls('syncPurchases')).toBe(0)
+    store.unsynced.push(PAID_BEFORE)
+    answerRestores(core, { 'invented-paid': getPlus() })
+
+    await restorePurchases()
+
+    expect(store.countCalls('syncPurchases')).toBe(1)
+    expect(readPlan(app)).toBe('Plus')
+  })
+
+  it('syncs no purchases when the App Store lists one', async () => {
+    const { core, store } = await startIPhone({}, (started) => {
+      started.state.purchases = [PAID_BEFORE]
+    })
+    await openSettings('subscription')
+    answerRestores(core, { 'invented-paid': getPlus() })
+
+    await restorePurchases()
+
+    expect(listRestores(core)).toHaveLength(1)
+    expect(store.countCalls('syncPurchases')).toBe(0)
+  })
+})
+
+describe('a plan chosen on the page of the app in the App Store', () => {
+  const PLUS_YEARLY = 'numen_plus_yearly'
+  const QUESTION = '117,60 € / year, renewed automatically'
+
+  beforeEach(() => {
+    phoneStore = APP_STORE
+    phone.platform = APP_STORE.platform
+  })
+
+  async function choosePlan(store: ReturnType<typeof createAppStore>): Promise<void> {
+    store.choosePlan(PLUS_YEARLY)
+    await flushPromises()
+  }
+
+  it('opens the subscription page and asks about the plan, whose purchase starts with the button', async () => {
+    const { app, core, store } = await startIPhone()
+
+    await choosePlan(store)
+
+    expect(has(app, 'restore-purchases')).toBe(true)
+    expect(readSheet()).toContain(QUESTION)
+    expect(store.requests).toEqual([])
+    expect(core.countCalls('PrepareStorePurchase')).toBe(0)
+    await tap('Subscribe')
+    expect(core.getRequests('PrepareStorePurchase')).toEqual([{ plan: 'plus-year', store: 'appStore' }])
+    expect(store.requests).toEqual([{ productId: PLUS_YEARLY, purchaserId: PURCHASER }])
+  })
+
+  it('is asked about when the choice started the app', async () => {
+    await startIPhone({}, (store) => store.choosePlan(PLUS_YEARLY))
+
+    expect(readSheet()).toContain(QUESTION)
+  })
+
+  it('is asked about over another page of the settings, and once', async () => {
+    const { app, store } = await startIPhone()
+    await openSettings('appearance')
+
+    await choosePlan(store)
+    expect(readSheet()).toContain(QUESTION)
+    await tap('Cancel')
+    await showAppAgain()
+
+    expect(readSheet()).toBe('')
+    expect(findPlans(app)).toHaveLength(4)
+    expect(store.requests).toEqual([])
+  })
+
+  it('waits for the App Store to give its price', async () => {
+    const { store } = await startIPhone({}, (started) => {
+      started.state.failure = 'noConnection'
+    })
+    await choosePlan(store)
+    expect(readSheet()).toBe('')
+    store.state.failure = undefined
+
+    await showAppAgain()
+
+    expect(readSheet()).toContain(QUESTION)
+  })
+
+  it('is forgotten when the person leaves the page', async () => {
+    const { store } = await startIPhone({}, (started) => {
+      started.state.failure = 'noConnection'
+    })
+    await choosePlan(store)
+    await tap('Back')
+    store.state.failure = undefined
+
+    await openSettings('subscription')
+
+    expect(readSheet()).toBe('')
+  })
+
+  it('opens the page of a running subscription and asks nothing', async () => {
+    const { app, store } = await startIPhone({ subscription: getPlus() })
+
+    await choosePlan(store)
+
+    expect(readPlan(app)).toBe('Plus')
+    expect(readSheet()).toBe('')
+  })
+
+  it('is asked about once the phone has an identity', async () => {
+    const { app, store } = await startIPhone({ identity: undefined })
+    await choosePlan(store)
+    expect(readSheet()).toBe('')
+
+    await restorePurchases()
+    await tap(/^Restore from words/)
+    await app.get('textarea').setValue(COMPUTER_WORDS.join(' '))
+    await tap('Restore')
+    await tap('Back')
+
+    expect(readSheet()).toContain(QUESTION)
   })
 })

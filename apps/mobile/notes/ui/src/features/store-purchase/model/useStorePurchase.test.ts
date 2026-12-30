@@ -5,10 +5,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { effectScope, nextTick, shallowRef } from 'vue'
+import { asValue } from '@numen/result'
 import { NO_NETWORK } from '@/testing/settings/phoneCore'
 import {
   acceptPurchases,
   answerRestores,
+  createPlayApi,
   createPurchasePhone,
   createReport,
   failReports,
@@ -28,8 +30,8 @@ const SERVER_FAILED = { reason: 'serverFailed', message: NO_NETWORK.message }
 
 const scopes: ReturnType<typeof effectScope>[] = []
 
-async function startPurchases(...[state, play]: Parameters<typeof createPurchasePhone>) {
-  const phone = await createPurchasePhone(state, play)
+async function startPurchases(...setup: Parameters<typeof createPurchasePhone>) {
+  const phone = await createPurchasePhone(...setup)
   const account = shallowRef<string | undefined>('invented-account')
   const scope = effectScope()
   scopes.push(scope)
@@ -209,6 +211,21 @@ describe('a purchase', () => {
     await purchasePlus(phone.purchase)
 
     expect(listReports(phone.core)).toHaveLength(1)
+  })
+
+  it('that waits for an approval has a notice and no report, until a later load', async () => {
+    const phone = await startPurchases({}, {}, (play) => ({
+      ...createPlayApi(play),
+      purchase: async () => asValue({ result: 'pending' as const }),
+    }))
+    await phone.purchase.loadOffers()
+
+    await purchasePlus(phone.purchase)
+
+    expect(phone.purchase.notice.value).toStrictEqual({ reason: 'pending' })
+    expect(listReports(phone.core)).toStrictEqual([])
+    await phone.purchase.loadOffers()
+    expectPlansOffered(phone)
   })
 
   it.each(PLAY_FAILURES)('has the reason of Google Play when a purchase fails with %s', async (failure) => {

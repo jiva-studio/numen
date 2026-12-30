@@ -16,7 +16,8 @@ import {
   type PhoneCore,
   type PhoneCoreState,
 } from './phoneCore'
-import { createPlayStore, type PlayStore, type PlayStoreSetup } from './playStore'
+import type { MemoryStoreSetup } from './memoryStore'
+import { createPlayStore, type PlayStore } from './playStore'
 
 type StoreApi = ReturnType<typeof createPlayBillingApi>
 
@@ -63,14 +64,18 @@ export const listReports = (core: PhoneCore): readonly object[] =>
 export const listRestores = (core: PhoneCore): readonly object[] =>
   core.getRequests('RestoreStorePurchase')
 
-/** The account server prepares each purchase, and gives Plus to the identity for each report. */
-export function acceptPurchases(core: PhoneCore, store: PlayStore): void {
+/** The account server prepares each purchase, and gives `bought` to the identity for each report. */
+export function acceptPurchases(
+  core: PhoneCore,
+  store: Pick<PlayStore, 'acknowledge'>,
+  bought: object = PLUS_IN_PLAY,
+): void {
   core.state.storePurchase = {
     prepare: () => ({ purchaserId: PURCHASER }),
     report: (purchaseToken) => {
       store.acknowledge(purchaseToken)
-      core.state.subscription = PLUS_IN_PLAY
-      return { subscription: PLUS_IN_PLAY }
+      core.state.subscription = bought
+      return { subscription: bought }
     },
   }
 }
@@ -121,7 +126,7 @@ export const createPlayApi = ({ plugin }: PlayStore): StoreApi =>
  */
 export async function createPurchasePhone(
   state: Partial<PhoneCoreState> = {},
-  play: PlayStoreSetup = {},
+  play: MemoryStoreSetup = {},
   createApi: (store: PlayStore) => StoreApi = createPlayApi,
 ) {
   const store = createPlayStore(play)

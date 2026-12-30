@@ -33,7 +33,8 @@ import { createStoryHistoryData } from './historyData'
 import { createStoryHealth, type StoryHealthItem } from '../health'
 import StoryPlexPreview from './StoryPlexPreview.vue'
 import { getStoryNow, NO_IDENTITY } from '../usage'
-import { createStoryPurchases, type PlayStoreSetup } from './playStore'
+import type { MemoryStoreSetup } from './memoryStore'
+import { createStoryPurchases } from './playStore'
 import { createPhoneVaults, createWiredStatus } from './phoneVaults'
 import { createPluginSettings } from './pluginSettings'
 import { CHAT_HISTORY_SERVICE, createStoryChats } from './chatSettings'
@@ -43,16 +44,21 @@ import type { ScannerCamera } from '@numen/ui'
 
 const GB = 2 ** 30
 
+const listStoreProducts = (size: string, period: 'monthly' | 'yearly') => [
+  { store: 'googlePlay', productId: size, basePlanId: period },
+  { store: 'appStore', productId: `numen_${size}_${period}`, basePlanId: '' },
+]
+
 /** The plans the account server sells: three sizes, by the month and by the year. */
 export const PLANS = [
-  { id: 'light-month', name: 'Light', quotaBytes: 2 * GB, usageMultiple: 1, priceCents: 500, currency: 'USD', period: 'month', storeProducts: [{ store: 'googlePlay', productId: 'light', basePlanId: 'monthly' }] },
-  { id: 'plus-month', name: 'Plus', quotaBytes: 20 * GB, usageMultiple: 5, priceCents: 1200, currency: 'USD', period: 'month', storeProducts: [{ store: 'googlePlay', productId: 'plus', basePlanId: 'monthly' }] },
-  { id: 'max-month', name: 'Max', quotaBytes: 100 * GB, usageMultiple: 10, priceCents: 2500, currency: 'USD', period: 'month', storeProducts: [{ store: 'googlePlay', productId: 'max', basePlanId: 'monthly' }] },
-  { id: 'ultra-month', name: 'Ultra', quotaBytes: 250 * GB, usageMultiple: 20, priceCents: 5000, currency: 'USD', period: 'month', storeProducts: [{ store: 'googlePlay', productId: 'ultra', basePlanId: 'monthly' }] },
-  { id: 'light-year', name: 'Light', quotaBytes: 2 * GB, usageMultiple: 1, priceCents: 4800, currency: 'USD', period: 'year', storeProducts: [{ store: 'googlePlay', productId: 'light', basePlanId: 'yearly' }] },
-  { id: 'plus-year', name: 'Plus', quotaBytes: 20 * GB, usageMultiple: 5, priceCents: 12000, currency: 'USD', period: 'year', storeProducts: [{ store: 'googlePlay', productId: 'plus', basePlanId: 'yearly' }] },
-  { id: 'max-year', name: 'Max', quotaBytes: 100 * GB, usageMultiple: 10, priceCents: 24000, currency: 'USD', period: 'year', storeProducts: [{ store: 'googlePlay', productId: 'max', basePlanId: 'yearly' }] },
-  { id: 'ultra-year', name: 'Ultra', quotaBytes: 250 * GB, usageMultiple: 20, priceCents: 48000, currency: 'USD', period: 'year', storeProducts: [{ store: 'googlePlay', productId: 'ultra', basePlanId: 'yearly' }] },
+  { id: 'light-month', name: 'Light', quotaBytes: 2 * GB, usageMultiple: 1, priceCents: 500, currency: 'USD', period: 'month', storeProducts: listStoreProducts('light', 'monthly') },
+  { id: 'plus-month', name: 'Plus', quotaBytes: 20 * GB, usageMultiple: 5, priceCents: 1200, currency: 'USD', period: 'month', storeProducts: listStoreProducts('plus', 'monthly') },
+  { id: 'max-month', name: 'Max', quotaBytes: 100 * GB, usageMultiple: 10, priceCents: 2500, currency: 'USD', period: 'month', storeProducts: listStoreProducts('max', 'monthly') },
+  { id: 'ultra-month', name: 'Ultra', quotaBytes: 250 * GB, usageMultiple: 20, priceCents: 5000, currency: 'USD', period: 'month', storeProducts: listStoreProducts('ultra', 'monthly') },
+  { id: 'light-year', name: 'Light', quotaBytes: 2 * GB, usageMultiple: 1, priceCents: 4800, currency: 'USD', period: 'year', storeProducts: listStoreProducts('light', 'yearly') },
+  { id: 'plus-year', name: 'Plus', quotaBytes: 20 * GB, usageMultiple: 5, priceCents: 12000, currency: 'USD', period: 'year', storeProducts: listStoreProducts('plus', 'yearly') },
+  { id: 'max-year', name: 'Max', quotaBytes: 100 * GB, usageMultiple: 10, priceCents: 24000, currency: 'USD', period: 'year', storeProducts: listStoreProducts('max', 'yearly') },
+  { id: 'ultra-year', name: 'Ultra', quotaBytes: 250 * GB, usageMultiple: 20, priceCents: 48000, currency: 'USD', period: 'year', storeProducts: listStoreProducts('ultra', 'yearly') },
 ] as const
 
 /** The subscription of the identity as the account server answers it. */
@@ -92,7 +98,7 @@ export interface PhoneSetup {
   readonly hasJoinedDevice?: boolean
   readonly usage?: Usage
   readonly health?: readonly StoryHealthItem[]
-  readonly play?: PlayStoreSetup
+  readonly play?: MemoryStoreSetup
   readonly storeName?: StoreName
   readonly unansweredMethods?: readonly string[]
   readonly failingActions?: readonly ('writeSettings' | 'deleteChats' | 'deleteHistory')[]
