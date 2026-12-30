@@ -84,6 +84,57 @@ describe('a line drawn by a finger on the phone', () => {
   })
 })
 
+describe('a quick link from a related note', () => {
+  async function openQuickLink() {
+    const { host } = createHost({ opening: 'Ontology.md' })
+    const { kind } = createPlexKind(
+      host,
+      () => viewOn('Ontology.md', ['Axiom.md']).view,
+      PlexGraphView,
+    )
+    const state = kind.open!('Ontology.md', 'plex:1')
+    const tab = mount(PlexGraphView, { props: { state }, attachTo: document.body })
+    await settle()
+    const from = state.canvas.picture.value!.nodes.find((node) => node.title === 'Axiom')!.id
+    state.quickLink.openQuickLink({ from, relation: 'child', at: { x: 10, y: 10 } })
+    await settle()
+    const input = tab.getComponent(PlexQuickLinkPopover).get('input')
+    await input.setValue('A new theorem')
+    return { tab, state, input }
+  }
+
+  it('keeps the typed title when a new note appears and closes when the source disappears', async () => {
+    const { tab, state } = await openQuickLink()
+    const { view } = state.canvas
+    view.noteGraph.value = viewOn('Ontology.md', ['Axiom.md', 'Category.md']).view.noteGraph.value
+    await settle()
+    expect(tab.getComponent(PlexQuickLinkPopover).get('input').element.value).toBe('A new theorem')
+
+    view.noteGraph.value = viewOn('Ontology.md', ['Category.md']).view.noteGraph.value
+    await settle()
+    expect(tab.findComponent(PlexQuickLinkPopover).exists()).toBe(false)
+    tab.unmount()
+  })
+
+  it('closes on a focus change even when the source is still visible', async () => {
+    const { tab, state } = await openQuickLink()
+    const { view } = state.canvas
+    view.here.value = 'Category.md'
+    view.noteGraph.value = viewOn('Category.md', ['Axiom.md']).view.noteGraph.value
+    await settle()
+    expect(tab.findComponent(PlexQuickLinkPopover).exists()).toBe(false)
+    tab.unmount()
+  })
+
+  it('closes when Escape is pressed in the title field', async () => {
+    const { tab, input } = await openQuickLink()
+    await input.trigger('keydown', { key: 'Escape' })
+    await settle()
+    expect(tab.findComponent(PlexQuickLinkPopover).exists()).toBe(false)
+    tab.unmount()
+  })
+})
+
 describe('the link inspector over a picture that changes', () => {
   it('stays open while its connection is drawn as it was opened, and closes once it is not', async () => {
     const { host } = createHost({ opening: 'Ontology.md' })
