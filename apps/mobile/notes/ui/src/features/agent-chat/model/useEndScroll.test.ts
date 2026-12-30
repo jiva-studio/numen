@@ -23,17 +23,27 @@ async function mountChat(scrollTop?: number) {
     },
   )
   const space = ref(100)
+  const replyHeight = ref(0)
   let height = 400
   const chat = mount(
     defineComponent(() => {
       const scroller = shallowRef<HTMLElement | null>(null)
-      useEndScroll(scroller, () => space.value)
-      return () => h('div', { ref: scroller, 'data-space': space.value })
+      useEndScroll(scroller, () => space.value, {
+        getTarget: () => undefined,
+        getRow: () => undefined,
+        getTurns: () => [],
+        getHeaderHeight: () => 0,
+        getLive: () => replyHeight.value,
+      })
+      return () =>
+        h('div', { ref: scroller, 'data-space': space.value, 'data-reply': replyHeight.value })
     }),
   )
   const element: HTMLElement = chat.element
   Object.defineProperties(element, {
-    scrollHeight: { get: () => TURNS + Number(element.dataset['space']) },
+    scrollHeight: {
+      get: () => TURNS + Number(element.dataset['space']) + Number(element.dataset['reply']),
+    },
     clientHeight: { get: () => height },
   })
   const setHeight = async (next: number): Promise<void> => {
@@ -48,13 +58,27 @@ async function mountChat(scrollTop?: number) {
   }
   await setHeight(height)
   if (scrollTop !== undefined) element.scrollTop = scrollTop
-  return { element, space, setHeight }
+  return { element, space, replyHeight, setHeight }
 }
 
 describe('a chat at its end', () => {
   it('opens there', async () => {
     const { element } = await mountChat()
     expect(element.scrollTop).toBe(element.scrollHeight)
+  })
+
+  it('stays there while a reply grows', async () => {
+    const { element, replyHeight } = await mountChat(700)
+    replyHeight.value = 60
+    await flushPromises()
+    expect(element.scrollTop).toBe(element.scrollHeight)
+  })
+
+  it('stays where the person scrolled while a reply grows', async () => {
+    const { element, replyHeight } = await mountChat(300)
+    replyHeight.value = 60
+    await flushPromises()
+    expect(element.scrollTop).toBe(300)
   })
 
   it('stays there when the message field grows', async () => {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * A chat with the agent, opened over the views: its title at the top, and its turns, which scroll under the title, the
- * latest last. While the agent answers in this chat, its reply grows under the turns with the step it runs now. A tap
+ * latest last. While the agent answers in this chat, its reply grows under the turns, with the step it runs now under the reply. A tap
  * on Undo is emitted as `undo` with the run of the reply. The turns end above the foot of the screen, which is
  * `footHeight` pixels high.
  * Scrolled near an end of the turns with more of the chat past it, the page emits `earlier` or `later`.
@@ -36,6 +36,7 @@ useEndScroll(turns, () => props.footHeight, {
   getTarget: () => (isTouched.value ? undefined : props.target),
   getTurns: () => props.chat.turns,
   getHeaderHeight: () => headerSize.value.height,
+  getLive: () => props.live,
   getRow: (id) => turns.value?.querySelector<HTMLElement>(`[data-message-id="${id}"]`) ?? undefined,
 })
 
@@ -97,10 +98,6 @@ function onUndo(run: string | undefined): void {
         @follow-chat="emit('follow-chat', $event)"
         @undo="onUndo(turn.run)"
       />
-      <p v-if="live?.isRunning" class="chat-page__step">
-        <Spinner />
-        <span>{{ live.step }}</span>
-      </p>
       <ChatTurn
         v-if="live?.text"
         :turn="{ isMine: false, text: live.text }"
@@ -109,6 +106,10 @@ function onUndo(run: string | undefined): void {
         @open="onOpen"
         @follow-chat="emit('follow-chat', $event)"
       />
+      <p v-if="live?.isRunning" class="chat-page__step">
+        <Spinner />
+        <span>{{ live.step }}</span>
+      </p>
     </div>
   </div>
 </template>

@@ -74,6 +74,9 @@ describe('a chat page', () => {
     })
     expect(page.get('.chat-page__step').text()).toBe('search Beds')
     expect(page.get('.chat-turn__prose').text()).toBe('Peas go')
+    expect(page.get('.chat-page__turns').element.lastElementChild?.className).toBe(
+      'chat-page__step',
+    )
   })
 
   it('keeps finished markup while the streamed turn completes a vault link', async () => {

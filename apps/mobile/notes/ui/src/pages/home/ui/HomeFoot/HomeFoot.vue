@@ -16,6 +16,7 @@ import { getVaultAvatar } from '@/entities/vault'
 import {
   getActionButtons,
   getReplyLinkPieces,
+  getUnresolvedReplyLinks,
   isExternalReplyLink,
   readReplyDestination,
 } from '@/features/agent-chat'
@@ -84,6 +85,7 @@ const answerButtons = computed(() => {
   return buttons.length > 0 ? [...buttons, { id: 'ok', text: t('common.ok'), isMain: true }] : []
 })
 const answerLinks = computed(() => getReplyLinkPieces(props.answer?.text ?? '', props.files))
+const unresolvedLinks = computed(() => getUnresolvedReplyLinks(answerLinks.value))
 
 /* --------------------------------- Hooks ---------------------------------- */
 watch(viewport, ({ height }) => emit('resize', height))
@@ -156,6 +158,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         :title="answer.note ?? t('chat.agent')"
         :text="answer.text"
         :links="answerLinks"
+        :unresolved="unresolvedLinks"
         :step="answerStep"
         :is-running="answer.isRunning"
         :open-label="t('chat.openChat')"

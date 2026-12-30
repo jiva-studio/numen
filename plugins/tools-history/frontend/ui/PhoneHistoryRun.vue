@@ -50,14 +50,16 @@ function onOpen(path: string): void {
       <PhoneRunText :title="getRunTitle(item)" :meta="meta" />
       <span class="history-phone-row__time">{{ time }}</span>
     </button>
-    <div v-show="isOpen" :id="listId" class="history-phone-run__files">
-      <PhoneHistoryRow
-        v-for="file in item.files"
-        :key="file.change.id"
-        :file="file"
-        is-in-run
-        @open="onOpen"
-      />
+    <div :id="listId" class="history-phone-run__area">
+      <div class="history-phone-run__files">
+        <PhoneHistoryRow
+          v-for="file in item.files"
+          :key="file.change.id"
+          :file="file"
+          is-in-run
+          @open="onOpen"
+        />
+      </div>
     </div>
   </div>
 </template>
@@ -67,14 +69,49 @@ function onOpen(path: string): void {
 <style scoped>
 .history-phone-run {
   border-radius: var(--numen-radius-sheet-row);
+  transition-duration: var(--numen-motion-page);
+  transition-property: margin, background-color;
+  transition-timing-function: var(--numen-easing-screen);
 }
 
+/* The gap is only under an open run, so the row that was tapped stays where it is. */
 .history-phone-run--open {
+  margin-block-end: 0.5rem;
   background: var(--numen-raised);
 }
 
+/* The files open and close by their height, and closed ones cannot be reached. */
+.history-phone-run__area {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition-duration: var(--numen-motion-page);
+  transition-property: grid-template-rows, visibility;
+  transition-timing-function: var(--numen-easing-screen);
+}
+
+.history-phone-run--open .history-phone-run__area {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+
 .history-phone-run__files {
-  padding-block-end: 0.125rem;
+  min-block-size: 0;
+  overflow: hidden;
   padding-inline-start: calc(var(--numen-phone-list-icon) + var(--numen-sheet-row-pad));
+}
+
+/* Space under the last file that, unlike a padding, is hidden with the files. */
+.history-phone-run__files::after {
+  content: '';
+  display: block;
+  block-size: 0.125rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .history-phone-run,
+  .history-phone-run__area {
+    transition: none;
+  }
 }
 </style>

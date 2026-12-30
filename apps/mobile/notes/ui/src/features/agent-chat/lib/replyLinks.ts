@@ -2,6 +2,7 @@ import { chataddress } from '@numen/plugin-sdk/contracts'
 import { findNamedFiles, type VaultFile } from '@/entities/file'
 
 const VAULT_SCHEME = 'numen:'
+const NAME_SCHEME = 'name://'
 
 export type ChatTarget = Extract<chataddress.Address, { kind: 'chat' }>
 
@@ -27,23 +28,27 @@ export function readReplyDestination(href: string, files: readonly VaultFile[]):
   return isListed || (isVaultLink && isPlainPath(path)) ? { kind: 'file', path } : { kind: 'other' }
 }
 
+/** Every wikilink of the text as a link. One whose name no file has gets an address that opens nothing. */
 export function getReplyLinkPieces(text: string, files: readonly VaultFile[]) {
-  return Array.from(text.matchAll(/\[\[([^\]|\n]+)(?:\|([^\]\n]*))?\]\]/gu)).flatMap(
+  return Array.from(text.matchAll(/\[\[([^\]|\n]+)(?:\|([^\]\n]*))?\]\]/gu)).map(
     ([written, address = '', label]) => {
       const name = address.replace(/\\$/u, '').trim()
-      const named = findNamedFiles(files, name)
+      const path = findNamedFiles(files, name).at(0)?.path
       // The bar is escaped in a table, and the cell holds it without the backslash.
       const raw = written.replace('\\|', '|')
-      return named.length === 1
-        ? named.map(({ path }) => ({
-            raw,
-            href: VAULT_SCHEME + encodeURIComponent(path),
-            text: label || name,
-          }))
-        : []
+      const href =
+        path === undefined
+          ? NAME_SCHEME + encodeURIComponent(name)
+          : VAULT_SCHEME + encodeURIComponent(path)
+      return { raw, href, text: label || name }
     },
   )
 }
+
+/** The addresses of the links whose name no file has. */
+export const getUnresolvedReplyLinks = (
+  links: ReturnType<typeof getReplyLinkPieces>,
+): readonly string[] => links.map(({ href }) => href).filter((href) => href.startsWith(NAME_SCHEME))
 
 function decodeReplyPath(encoded: string): string | undefined {
   try {

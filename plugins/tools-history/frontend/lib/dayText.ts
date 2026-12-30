@@ -1,5 +1,5 @@
 /** The texts of the rows of the History tab of the phone. */
-import { getFileKind, getFilePath, type DayItem, type FileChange } from './days'
+import { getFileKind, getFilePath, getFilePathBefore, type DayItem, type FileChange } from './days'
 import { t } from './t'
 
 const getFolder = (path: string): string => path.slice(0, Math.max(path.lastIndexOf('/'), 0))
@@ -29,7 +29,8 @@ export const formatClock = (time: number, locale: string): string =>
 function getActionText(file: FileChange): string {
   const kind = getFileKind(file)
   if (kind !== 'move') return t(`phone.${kind}`)
-  const { path, pathBefore } = file.change
+  const { path } = file.change
+  const pathBefore = getFilePathBefore(file)
   return getFolder(path) === getFolder(pathBefore)
     ? t('phone.renamed', { name: getFileName(pathBefore) })
     : t('phone.moved', { folder: getFolder(pathBefore) || t('phone.topFolder') })

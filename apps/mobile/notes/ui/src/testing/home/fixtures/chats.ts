@@ -46,6 +46,12 @@ const PLAN = [
   'The reasons are in [[Atlas decisions]]. The conflict screen is the only open question in [[Offline sync design]]: Anna wants it before the beta, and Marco would add it after.',
 ].join('\n')
 
+const RENAMED = [
+  'I renamed [[Atlas draft]] to [[Atlas]] and deleted [[Old packing list]].',
+  '',
+  'The open points are in [[Launch checklist|the checklist]] now, next to [[Atlas decisions]].',
+].join('\n')
+
 const ADDED_PLAN: Reply = {
   text: PLAN,
   changes: [{ path: CHECKLIST }],
@@ -144,6 +150,7 @@ export const createChatAgent = (
   ask: (question, show) => {
     show({ step: 'search Notebook', text: '', isRunning: true })
     if (/still open/i.test(question.text)) return streamPlan(show, { text: PLAN }, timer)
+    if (/^tidy/i.test(question.text)) return Promise.resolve(asValue({ text: RENAMED }))
     if (/^add a plan/i.test(question.text)) return streamPlan(show, addRun(ADDED_PLAN), timer)
     return Promise.resolve(asValue(answer(question.text)))
   },

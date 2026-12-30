@@ -11,7 +11,12 @@ import type { VaultFile } from '@/entities/file'
 import { t } from '@/shared/lib/t'
 import { getActionButtons } from '../../lib/actionButtons'
 import { getNoteName, getReplyActions, getReplyChanges, type ChatTurn } from '../../lib/chat'
-import { getReplyLinkPieces, isExternalReplyLink, readReplyDestination } from '../../lib/replyLinks'
+import {
+  getReplyLinkPieces,
+  getUnresolvedReplyLinks,
+  isExternalReplyLink,
+  readReplyDestination,
+} from '../../lib/replyLinks'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ turn: ChatTurn; files: readonly VaultFile[]; isArriving?: boolean }>()
@@ -21,6 +26,7 @@ const emit = defineEmits<{ open: [path: string]; 'follow-chat': [href: string]; 
 
 /* --------------------------------- State ---------------------------------- */
 const links = computed(() => getReplyLinkPieces(props.turn.text, props.files))
+const unresolved = computed(() => getUnresolvedReplyLinks(links.value))
 const buttons = computed(() => getActionButtons(getReplyActions(props.turn)))
 const changes = computed(() =>
   getReplyChanges(props.turn).map(({ path, isDeleted = false }) => ({
@@ -74,6 +80,7 @@ function getTitle(path: string): string {
       :text="turn.text"
       :is-arriving="isArriving === true"
       :links="links"
+      :unresolved="unresolved"
       @follow="onFollow"
     />
   </ReplyText>

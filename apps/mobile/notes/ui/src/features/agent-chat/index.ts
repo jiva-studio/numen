@@ -11,6 +11,7 @@ export { getActionButtons } from './lib/actionButtons'
 export type { Agent, AgentScreenContext, Chat, ReplyAction } from './lib/chat'
 export {
   getReplyLinkPieces,
+  getUnresolvedReplyLinks,
   isExternalReplyLink,
   readReplyDestination,
   type ChatTarget,

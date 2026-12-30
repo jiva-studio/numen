@@ -29,7 +29,7 @@ defineProps<{ title: string; meta: string }>()
 .history-phone-run__mark {
   flex: none;
   color: var(--numen-hushed);
-  transition: rotate var(--numen-motion) var(--numen-easing);
+  transition: rotate var(--numen-motion-page) var(--numen-easing-screen);
 }
 
 .history-phone-run--open .history-phone-run__mark {

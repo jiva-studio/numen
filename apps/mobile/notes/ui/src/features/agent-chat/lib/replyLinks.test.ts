@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createVaultFile } from '@/entities/file'
-import { getReplyLinkPieces, readReplyDestination } from './replyLinks'
+import { getReplyLinkPieces, getUnresolvedReplyLinks, readReplyDestination } from './replyLinks'
 
 describe('a reply link on the phone', () => {
   it('distinguishes a chat, a message and a malformed address', () => {
@@ -27,7 +27,9 @@ describe('a reply link on the phone', () => {
   })
 
   it('keeps the file path of a book passage', () => {
-    expect(readReplyDestination('numen:library%2FA%20Book.pdf?start=62690&length=1246', [])).toStrictEqual({
+    expect(
+      readReplyDestination('numen:library%2FA%20Book.pdf?start=62690&length=1246', []),
+    ).toStrictEqual({
       kind: 'file',
       path: 'library/A Book.pdf',
     })
@@ -63,7 +65,13 @@ describe('a wikilink in a reply', () => {
     expect(follow(text)).toStrictEqual([[shown, path]])
   })
 
-  it('is no link when two notes have the title or none has', () => {
-    expect(follow('[[Plan]] and [[Radish]]')).toStrictEqual([])
+  it('opens the first of the notes that share the title', () => {
+    expect(follow('[[Plan]]')).toStrictEqual([['Plan', 'North/Plan.md']])
+  })
+
+  it('is a link that opens nothing when no note has the title', () => {
+    const links = getReplyLinkPieces('[[Radish]] and [[Peas]]', FILES)
+    expect(follow('[[Radish]]')).toStrictEqual([['Radish', 'other']])
+    expect(getUnresolvedReplyLinks(links)).toStrictEqual([links[0]?.href])
   })
 })

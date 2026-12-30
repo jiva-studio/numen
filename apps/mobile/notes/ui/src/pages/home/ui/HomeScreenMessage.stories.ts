@@ -91,3 +91,31 @@ export const TheEndOfAChatAboveALongMessage: Story = {
     )
   },
 }
+
+const askInChat = async (canvasElement: HTMLElement, message: string) => {
+  const canvas = within(canvasElement)
+  await openView(canvasElement, 'Chats')
+  await userEvent.click(canvas.getByRole('button', { name: /What we decided about sync/ }))
+  await userEvent.type(canvas.getByRole('textbox', { name: 'Message to Numen' }), message, {
+    delay: null,
+  })
+  await userEvent.click(getButton(canvasElement, 'Send to Numen'))
+  return within(await canvas.findByRole('region', { name: 'Page' }))
+}
+
+/** The answer grows in the chat, and the spinner with the step of the agent stays under its last line. */
+export const AnAnswerArrivesInAChat: Story = {
+  play: async ({ canvasElement }) => {
+    const page = await askInChat(canvasElement, 'What is still open before the beta?')
+    await expect(await page.findByText('note read Launch checklist')).toBeVisible()
+  },
+}
+
+/** A wikilink whose note was renamed or deleted is a link with a broken line under it. */
+export const LinksOfAnAnswer: Story = {
+  play: async ({ canvasElement }) => {
+    const page = await askInChat(canvasElement, 'Tidy up the drafts')
+    const dead = await page.findByRole('link', { name: 'Old packing list' })
+    await expect(dead).toHaveAttribute('data-reaches', 'nothing')
+  },
+}

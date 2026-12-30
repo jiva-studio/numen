@@ -40,7 +40,17 @@ export const AnAgentRunOpened: Story = {
   play: async ({ canvasElement }) => {
     const page = await openHistory(canvasElement)
     await userEvent.click(await page.findByRole('button', { name: /^Numen changed 3 files/ }))
-    await expect(page.getByRole('button', { name: /^Launch checklist/ })).toBeVisible()
+    await expect(await page.findByRole('button', { name: /^Launch checklist/ })).toBeVisible()
+  },
+}
+
+/** The agent run of today and the two of yesterday are open, with a gap between them. */
+export const SeveralRunsOpened: Story = {
+  play: async ({ canvasElement }) => {
+    const page = await openHistory(canvasElement)
+    await page.findByRole('region', { name: 'Yesterday' })
+    for (const run of page.getAllByTestId('history-run')) await userEvent.click(run)
+    await expect(await page.findAllByRole('button', { name: /^Anna Weber/ })).toHaveLength(1)
   },
 }
 
@@ -48,9 +58,9 @@ export const BackFromANote: Story = {
   play: async ({ canvasElement }) => {
     const page = await openHistory(canvasElement)
     await userEvent.click(await page.findByRole('button', { name: /^Numen changed 3 files/ }))
-    await userEvent.click(page.getByRole('button', { name: /^Launch checklist/ }))
+    await userEvent.click(await page.findByRole('button', { name: /^Launch checklist/ }))
     await userEvent.click(getButton(canvasElement, 'Back'))
     const again = await findHistory(canvasElement)
-    await expect(again.getByRole('button', { name: /^Launch checklist/ })).toBeVisible()
+    await expect(await again.findByRole('button', { name: /^Launch checklist/ })).toBeVisible()
   },
 }

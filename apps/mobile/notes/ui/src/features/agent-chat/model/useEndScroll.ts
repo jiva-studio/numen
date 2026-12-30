@@ -10,6 +10,8 @@ interface MessageFocus {
   readonly getRow: (messageId: string) => HTMLElement | undefined
   readonly getTurns: () => readonly { readonly messageId?: string }[]
   readonly getHeaderHeight: () => number
+  /** The reply that is arriving: a new value each time it grows. */
+  readonly getLive?: () => unknown
 }
 
 function revealRow(scroller: HTMLElement, row: HTMLElement, header: number, foot: number): void {
@@ -76,7 +78,7 @@ function preservePosition(scroller: Readonly<Ref<HTMLElement | null>>, focus: Me
 }
 
 /**
- * Opens a scroller at its end, unless it opens at a message, and keeps one that is at its end there when the space under its content changes, and when the scroller gets lower,
+ * Opens a scroller at its end, unless it opens at a message, and keeps one that is at its end there when the space under its content changes, when the arriving reply grows, and when the scroller gets lower,
  * as it does over the keyboard of a phone that makes the page smaller.
  */
 export function useEndScroll(
@@ -98,15 +100,18 @@ export function useEndScroll(
     { flush: 'post' },
   )
 
-  watch([getSpace, () => viewport.value.height], async ([, height], [, previousHeight]) => {
-    if (focus?.getTarget()?.messageId) return
-    const element = scroller.value
-    if (!element) return
-    const lost = Math.max(0, previousHeight - height)
-    const distance = element.scrollHeight - element.scrollTop - element.clientHeight - lost
-    if (distance > TOLERANCE) return
-    await nextTick()
-    if (focus?.getTarget()?.messageId) return
-    element.scrollTop = element.scrollHeight
-  })
+  watch(
+    [getSpace, () => viewport.value.height, () => focus?.getLive?.()],
+    async ([, height], [, previousHeight]) => {
+      if (focus?.getTarget()?.messageId) return
+      const element = scroller.value
+      if (!element) return
+      const lost = Math.max(0, previousHeight - height)
+      const distance = element.scrollHeight - element.scrollTop - element.clientHeight - lost
+      if (distance > TOLERANCE) return
+      await nextTick()
+      if (focus?.getTarget()?.messageId) return
+      element.scrollTop = element.scrollHeight
+    },
+  )
 }

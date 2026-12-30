@@ -20,6 +20,7 @@ import AnswerCardHead from './AnswerCardHead.vue'
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<AnswerCardProps>(), {
   links: () => [],
+  unresolved: () => [],
   actions: () => [],
   step: '',
   isRunning: false,
@@ -60,7 +61,13 @@ function onAct(id: string): void {
         @dismiss="emit('dismiss')"
       />
       <div v-if="text" class="answer-card__text">
-        <Prose :text="shownText" :is-arriving="isRunning" :links="links" @follow="onFollow" />
+        <Prose
+          :text="shownText"
+          :is-arriving="isRunning"
+          :links="links"
+          :unresolved="unresolved"
+          @follow="onFollow"
+        />
       </div>
     </div>
     <Transition name="answer-card-actions">

@@ -1,6 +1,6 @@
 /**
- * The changes of the history by day: the changes of one change set under one row, and consecutive
- * edits of one file as one row.
+ * The changes of the history by day: the changes of one change set under one row with a row for each
+ * file, and consecutive edits of one file as one row.
  */
 import type { HistoryChange, HistoryKind } from '@numen/plugin-sdk'
 
@@ -30,8 +30,18 @@ const canJoin = (newer: HistoryChange, older: HistoryChange): boolean =>
   newer.kind === 'write' &&
   (older.kind === 'write' || older.kind === 'create')
 
+const getPathBefore = ({ kind, path, pathBefore }: HistoryChange): string =>
+  kind === 'move' || kind === 'remove' ? pathBefore || path : path
+
+/** Whether `older` left the file that `newer` changed: the same path, followed through moves. */
+function isSameFile(newer: HistoryChange, older: HistoryChange): boolean {
+  const path = getPathBefore(newer)
+  if (older.kind === 'remove' && older.pathBefore === path) return true
+  return newer.kind !== 'create' && older.path === path
+}
+
 function addChange(files: readonly FileChange[], change: HistoryChange): readonly FileChange[] {
-  const at = files.findIndex(({ first }) => canJoin(first, change))
+  const at = files.findIndex(({ first }) => isSameFile(first, change))
   if (at < 0) return [...files, { change, first: change }]
   return files.map((file, index) => (index === at ? { ...file, first: change } : file))
 }
@@ -73,8 +83,16 @@ export function groupByDay(changes: readonly HistoryChange[]): readonly HistoryD
   return [...days].map(([start, made]) => ({ start, items: groupDay(made) }))
 }
 
-export const getFileKind = ({ change, first }: FileChange): HistoryKind =>
-  first.kind === 'create' ? 'create' : change.kind
+/** The path the file had before the changes the row stands for. */
+export const getFilePathBefore = ({ first }: FileChange): string => getPathBefore(first)
+
+/** What the changes of the row did to the file together. */
+export function getFileKind(file: FileChange): HistoryKind {
+  const { change, first } = file
+  if (change === first || change.kind === 'remove') return change.kind
+  if (first.kind === 'create') return 'create'
+  return getFilePathBefore(file) === change.path ? 'write' : 'move'
+}
 
 export const getFilePath = ({ change }: FileChange): string =>
   change.kind === 'remove' ? change.pathBefore || change.path : change.path
