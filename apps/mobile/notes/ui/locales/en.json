@@ -100,7 +100,7 @@
   "vaults.empty": "No vaults yet",
   "vaults.loading": "Loading vaults",
   "vaults.plan": "Numen {name}",
-  "vaults.freePlan": "Free plan",
+  "vaults.noPlan": "Numen",
   "vaults.used": "{percent}% used",
   "vaults.usedUp": "100% until {day}",
   "vaults.folderUnreadable": "the folder cannot be read",

@@ -42,16 +42,16 @@ describe('the tile of the account', () => {
   it.each<[string, Subscription | null]>([
     ['without a subscription', null],
     ['with an expired one', { ...PRO, state: 'expired' }],
-  ])('has no storage on the free plan of an identity %s', (_name, subscription) => {
+  ])('names the app alone and no storage for an identity %s', (_name, subscription) => {
     const tile = getAccountTile({ identity, subscription, planName: 'Pro', usage: USED })
 
-    expect(tile).toMatchObject({ title: 'Free plan', detail: '38% used' })
+    expect(tile).toMatchObject({ title: 'Numen', detail: '38% used' })
   })
 
   it('names no plan while the subscription is not known', () => {
     const tile = getAccountTile({ identity, subscription: undefined, planName: '', usage: undefined })
 
-    expect(tile).toMatchObject({ title: 'Subscription', detail: '' })
+    expect(tile).toMatchObject({ title: 'Numen', detail: '' })
   })
 
   it('offers sync on a phone without an identity', () => {

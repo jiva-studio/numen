@@ -34,6 +34,6 @@ function onOpen(problem: Problem): void {
 .problem-rows {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--numen-sheet-inset);
 }
 </style>

@@ -159,7 +159,7 @@ function onCancel(): void {
 }
 
 .action-sheet--menu .action-sheet__card {
-  gap: 0;
+  gap: var(--numen-sheet-inset);
   padding: var(--numen-sheet-inset);
   box-shadow: var(--numen-panel-shadow);
 }

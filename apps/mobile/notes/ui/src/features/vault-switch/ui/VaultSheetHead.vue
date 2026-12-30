@@ -41,7 +41,6 @@ const isLoading = computed(
 .vault-sheet-head {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  margin-block-end: var(--numen-sheet-inset);
+  gap: var(--numen-sheet-inset);
 }
 </style>

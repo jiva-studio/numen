@@ -100,7 +100,7 @@
   "vaults.empty": "Хранилищ пока нет",
   "vaults.loading": "Загрузка хранилищ",
   "vaults.plan": "Numen {name}",
-  "vaults.freePlan": "Бесплатный тариф",
+  "vaults.noPlan": "Numen",
   "vaults.used": "{percent}% лимита",
   "vaults.usedUp": "100% до {day}",
   "vaults.folderUnreadable": "папку не удаётся прочитать",

@@ -25,7 +25,10 @@ export interface AccountTile {
 
 const isAllowanceUsedUp = (usage: Usage | undefined): boolean => usage !== undefined && usage.percent >= 100
 
-/** The plan of the identity with its used allowance and storage, or the offer to sync on a phone without an identity. */
+/**
+ * The paid plan of the identity, or the name of the app without one, with the used allowance and storage. A phone
+ * without an identity gets the offer to sync.
+ */
 export function getAccountTile({ identity, subscription, planName, usage }: AccountSources): AccountTile {
   if (identity === undefined) {
     return { title: t('vaults.turnOnSync'), detail: t('vaults.turnOnSyncHint'), isUsedUp: false, section: 'account' }
@@ -33,16 +36,11 @@ export function getAccountTile({ identity, subscription, planName, usage }: Acco
   const paid = subscription && subscription.state !== 'expired' ? subscription : null
   const storage = paid ? formatBytesOf(paid.usedBytes, paid.quotaBytes) : ''
   return {
-    title: getTitle(subscription, paid === null, planName),
+    title: paid && planName !== '' ? t('vaults.plan', { name: planName }) : t('vaults.noPlan'),
     detail: [getUsageText(usage), storage].filter((one) => one !== '').join(' · '),
     isUsedUp: isAllowanceUsedUp(usage),
     section: 'subscription',
   }
-}
-
-function getTitle(subscription: Subscription | null | undefined, isFree: boolean, planName: string): string {
-  if (subscription !== undefined && isFree) return t('vaults.freePlan')
-  return planName === '' ? t('settings.sections.subscription.title') : t('vaults.plan', { name: planName })
 }
 
 function getUsageText(usage: Usage | undefined): string {
