@@ -64,7 +64,7 @@ func TestCreateRemovesTheFileWhenTheCopyFails(t *testing.T) {
 	checkFolder(t, dir, map[string]string{})
 }
 
-func TestCreateRefusesATakenNameBeforeReadingTheSource(t *testing.T) {
+func TestCreateReportsATakenNameBeforeReadingTheSource(t *testing.T) {
 	dir := t.TempDir()
 	root := openTestRoot(t, dir)
 	if err := root.WriteFile("Nile.md", []byte("theirs"), 0o600); err != nil {
@@ -75,8 +75,8 @@ func TestCreateRefusesATakenNameBeforeReadingTheSource(t *testing.T) {
 		return nil
 	})
 	err := Create(t.Context(), root, "Nile.md", source, 0o644)
-	var refusal *fs.PathError
-	if !errors.Is(err, fs.ErrExist) || !errors.As(err, &refusal) || refusal.Op != "create" || refusal.Path != "Nile.md" {
+	var pathErr *fs.PathError
+	if !errors.Is(err, fs.ErrExist) || !errors.As(err, &pathErr) || pathErr.Op != "create" || pathErr.Path != "Nile.md" {
 		t.Errorf("create returned %v, want a create error for the taken name", err)
 	}
 	checkFolder(t, dir, map[string]string{"Nile.md": "theirs"})
@@ -135,12 +135,12 @@ func TestCreateReportsTheDirectorySyncErrorAfterPublishing(t *testing.T) {
 	checkFolder(t, dir, map[string]string{"Nile.md": "source"})
 }
 
-func TestCreateFallsBackWhenTheFilesystemRefusesRenameOrLink(t *testing.T) {
+func TestCreateFallsBackWhenRenameOrLinkIsUnavailable(t *testing.T) {
 	for _, cause := range []error{syscall.EINVAL, syscall.EPERM, syscall.EACCES} {
 		dir := t.TempDir()
 		root := openTestRoot(t, dir)
-		refuse := func(string, string) error { return cause }
-		calls := publishCalls{rename: refuse, link: refuse}
+		fail := func(string, string) error { return cause }
+		calls := publishCalls{rename: fail, link: fail}
 		if err := create(root, "Nile.md", strings.NewReader("source"), 0o644, calls, (*os.File).Sync); err != nil {
 			t.Fatalf("create after %v returned %v", cause, err)
 		}
