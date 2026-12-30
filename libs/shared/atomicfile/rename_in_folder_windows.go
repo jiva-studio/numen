@@ -27,7 +27,7 @@ func renameInFolder(folder *os.File, from, to string) (err error) {
 	}
 	copy(info.fileName[:], target.Slice())
 
-	file, err := openForRename(folder, from)
+	file, err := openForChange(folder, from, 0)
 	if err != nil {
 		return err
 	}
@@ -37,7 +37,7 @@ func renameInFolder(folder *os.File, from, to string) (err error) {
 	))
 }
 
-func openForRename(folder *os.File, name string) (windows.Handle, error) {
+func openForChange(folder *os.File, name string, options uint32) (windows.Handle, error) {
 	objectName, err := windows.NewNTUnicodeString(name)
 	if err != nil {
 		return 0, err
@@ -48,7 +48,7 @@ func openForRename(folder *os.File, name string) (windows.Handle, error) {
 	err = windows.NtCreateFile(
 		&file, windows.SYNCHRONIZE|windows.DELETE, &attributes, &windows.IO_STATUS_BLOCK{}, nil, 0,
 		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, windows.FILE_OPEN,
-		windows.FILE_OPEN_REPARSE_POINT|windows.FILE_SYNCHRONOUS_IO_NONALERT, 0, 0,
+		windows.FILE_OPEN_REPARSE_POINT|windows.FILE_SYNCHRONOUS_IO_NONALERT|options, 0, 0,
 	)
 	return file, getWindowsError(err)
 }

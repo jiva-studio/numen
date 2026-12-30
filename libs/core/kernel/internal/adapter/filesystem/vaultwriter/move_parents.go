@@ -86,7 +86,7 @@ func removeMoveParents(root *os.Root, created []moveParent) error {
 		if !info.IsDir() || !os.SameFile(dir.info, info) {
 			return nil
 		}
-		if err := root.Remove(dir.path); !isGone(err) {
+		if err := atomicfile.RemoveEmptyFolder(root, dir.path); !isGone(err) {
 			return err
 		}
 	}
