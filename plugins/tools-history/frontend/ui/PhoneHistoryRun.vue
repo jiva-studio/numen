@@ -74,7 +74,7 @@ function onOpen(path: string): void {
   transition-timing-function: var(--numen-easing-screen);
 }
 
-/* The gap is only under an open run, so the row that was tapped stays where it is. */
+/* The gap is only under an open run: a gap above it moves the row that was tapped. */
 .history-phone-run--open {
   margin-block-end: 0.5rem;
   background: var(--numen-raised);
