@@ -363,13 +363,18 @@ mobile_fe:
   - '!apps/mobile/notes/go.sum'
   - '!**/*.md'
 
-# The iOS app holds the core and the page.
+# The iOS app itself. It also holds the core and the page, and the nightly builds it after a change to those.
 mobile_ios:
-  - *mobile_files
-  - *mobile_fe_files
+  - *ci_router
   - .github/workflows/notes-ios.yml
-  - '!apps/mobile/notes/android/**'
-  - '!apps/mobile/notes/fastlane/**'
+  - apps/mobile/notes/ios/**
+  - apps/mobile/notes/core/**
+  - apps/mobile/notes/go.mod
+  - apps/mobile/notes/Makefile
+  - apps/mobile/notes/ui/capacitor.config.ts
+  - apps/mobile/notes/ui/package.json
+  - plugins/engines-speech/native/**
+  - '!apps/mobile/notes/core/**/*_test.go'
   - '!**/*.md'
 
 # ---------------------------------------------------------------- Plugins

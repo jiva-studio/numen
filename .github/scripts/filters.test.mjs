@@ -81,7 +81,6 @@ describe('the filters of the changed areas', () => {
       'shared_go',
       'desktop',
       'mobile',
-      'mobile_ios',
       'plugins_core',
       'workflows',
     ])
@@ -89,7 +88,6 @@ describe('the filters of the changed areas', () => {
       'ui',
       'desktop_fe',
       'mobile_fe',
-      'mobile_ios',
       'plugins_all',
       'plugin_stories',
       'workflows',
@@ -102,7 +100,6 @@ describe('the filters of the changed areas', () => {
       'shared_go',
       'desktop',
       'mobile',
-      'mobile_ios',
       'plugins_all',
       'plugins_core',
       'code',
@@ -113,7 +110,6 @@ describe('the filters of the changed areas', () => {
       'ui',
       'desktop_fe',
       'mobile_fe',
-      'mobile_ios',
       'plugins_all',
       'plugin_stories',
       'docs',
@@ -238,7 +234,6 @@ describe('the filters of the changed areas', () => {
       'structure',
       'desktop',
       'mobile',
-      'mobile_ios',
       'plugins_core',
       'code',
       'narrative',
@@ -303,7 +298,7 @@ describe('the filters of the changed areas', () => {
     assert.ok(!getAreas('apps/mobile/notes/ui/src/App.vue').includes('mobile'))
   })
 
-  it('builds the iOS app for a change to its project, its core or its page', () => {
+  it('builds the iOS app for a change to the app itself', () => {
     for (const file of [
       'apps/mobile/notes/ios/App/App.xcodeproj/project.pbxproj',
       'apps/mobile/notes/ios/App/AppUITests/LaunchTests.swift',
@@ -311,14 +306,28 @@ describe('the filters of the changed areas', () => {
       'apps/mobile/notes/core/mobile.go',
       'apps/mobile/notes/go.mod',
       'apps/mobile/notes/ui/capacitor.config.ts',
-      'apps/mobile/notes/ui/src/app/App.vue',
-      'libs/ui/mobile/src/index.ts',
+      'apps/mobile/notes/ui/package.json',
       'plugins/engines-speech/native/build.sh',
       '.github/workflows/notes-ios.yml',
     ]) {
       assert.ok(getAreas(file).includes('mobile_ios'), file)
     }
-    for (const file of ['apps/mobile/notes/README.md', 'apps/desktop/notes/app/app.go', 'plugins/readers-pdf/frontend/View.vue']) {
+  })
+
+  it('leaves the iOS app to the nightly for a change to what it shares with other apps', () => {
+    for (const file of [
+      'apps/mobile/notes/README.md',
+      'apps/mobile/notes/android/app/build.gradle',
+      'apps/mobile/notes/core/mobile_test.go',
+      'apps/mobile/notes/fastlane/Fastfile',
+      'apps/mobile/notes/ui/src/app/App.vue',
+      'apps/desktop/notes/app/app.go',
+      'go.work',
+      'libs/core/kernel/usecase/search/search.go',
+      'libs/ui/mobile/src/index.ts',
+      'plugins/numen-sync/backend/service/service.go',
+      'tsconfig.base.json',
+    ]) {
       assert.ok(!getAreas(file).includes('mobile_ios'), file)
     }
   })

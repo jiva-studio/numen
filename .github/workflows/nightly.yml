@@ -247,9 +247,19 @@ jobs:
     permissions:
       contents: read
 
+  ios:
+    name: iOS
+    needs: [changes]
+    if: ${{ needs.changes.outputs.mobile == 'true' && github.ref_name == github.event.repository.default_branch }}
+    uses: ./.github/workflows/notes-ios.yml
+    with:
+      mobile_ios: true
+    permissions:
+      contents: read
+
   notify:
     name: Notify
-    needs: [changes, tests, live-guests, report, release, prune, android]
+    needs: [changes, tests, live-guests, report, release, prune, android, ios]
     if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
