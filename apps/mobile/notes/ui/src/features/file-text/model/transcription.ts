@@ -33,14 +33,18 @@ export function createTranscription(
     stopReading()
   }
 
+  function showReadFailure(message: string, isFollowing: boolean): void {
+    if (!isFollowing) stop()
+    show({ kind: 'error', message, text, isFollowing })
+  }
+
   async function read(phase: 'opening' | 'running' | 'final'): Promise<void> {
     reading = new AbortController()
     const { signal } = reading
     const result = await api.readTranscript(source.path, signal)
     if (signal.aborted) return
     if (!result.ok) {
-      if (phase !== 'running') stop()
-      show({ kind: 'error', message: result.error, text, isFollowing: phase === 'running' })
+      showReadFailure(result.error, phase === 'running')
       return
     }
     const transcript = result.value
