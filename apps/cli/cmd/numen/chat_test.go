@@ -36,3 +36,13 @@ func TestCLIChatEncodesTheUserQuestionAndDecodesTheAnswer(t *testing.T) {
 		t.Errorf("answer = %q, %v, want %q", got, err, answer)
 	}
 }
+
+func TestCLIChatReportsAnInvalidQuestionAndAnIncompleteFrame(t *testing.T) {
+	chat := getChat()
+	if _, err := chat.EncodeText("\xff"); err == nil {
+		t.Error("encoding a question with invalid UTF-8 returned no error")
+	}
+	if _, err := chat.DecodeAnswer([]byte{0x0a}); err == nil {
+		t.Error("decoding a frame without the length of its text returned no error")
+	}
+}
