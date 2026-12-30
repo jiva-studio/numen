@@ -6,27 +6,27 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// DeletableTexts reports whether a vault has a text that can be deleted.
-type DeletableTexts interface {
-	HasDeletable(ctx context.Context, v domain.Vault) (bool, error)
+// LostTextPass reports whether the pass over the texts of a vault would mark or delete a lost text.
+type LostTextPass interface {
+	IsPassNeeded(ctx context.Context, v domain.Vault) (bool, error)
 }
 
-// CompleteListReport asks for a pass over a vault once its list of files lets a lost text be deleted.
+// CompleteListReport asks for a pass over a vault with a lost text once the files of the vault are known.
 type CompleteListReport struct {
-	lost DeletableTexts
+	pass LostTextPass
 	wake VaultReport
 }
 
-// NewCompleteListReport returns the report over the lost texts and the wake of the pass that runs it.
-func NewCompleteListReport(lost DeletableTexts, wake VaultReport) CompleteListReport {
-	return CompleteListReport{lost: lost, wake: wake}
+// NewCompleteListReport returns the report over the pass and its wake.
+func NewCompleteListReport(pass LostTextPass, wake VaultReport) CompleteListReport {
+	return CompleteListReport{pass: pass, wake: wake}
 }
 
-// Report wakes the pass when a text of the vault can be deleted. A vault that cannot be checked is woken too: its pass
+// Report wakes the pass when it is needed. A vault that cannot be checked is woken too: its pass
 // shows why.
 func (u CompleteListReport) Report(ctx context.Context, v domain.Vault) {
-	hasDeletable, err := u.lost.HasDeletable(ctx, v)
-	if err == nil && !hasDeletable {
+	isNeeded, err := u.pass.IsPassNeeded(ctx, v)
+	if err == nil && !isNeeded {
 		return
 	}
 	u.wake(v.ID)

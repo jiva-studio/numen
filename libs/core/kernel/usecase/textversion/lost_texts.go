@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
 // filesProvider is the capability of a plugin that lists files of a vault this device does not hold.
@@ -164,18 +165,36 @@ func (u *DeleteLostTexts) Execute(ctx context.Context, v domain.Vault) error {
 	return u.deleteTexts(ctx, v, u.chooseDeletable(missing, state))
 }
 
-// HasDeletable reports whether the vault has a lost text and every file of the vault is known since a later time.
-func (u *DeleteLostTexts) HasDeletable(ctx context.Context, v domain.Vault) (bool, error) {
+// IsPassNeeded reports whether every file of the vault is known and Execute would mark or delete a text.
+func (u *DeleteLostTexts) IsPassNeeded(ctx context.Context, v domain.Vault) (bool, error) {
 	state, err := u.deps.Files.ReadState(ctx, v)
 	if err != nil || !state.IsComplete {
 		return false, err
 	}
-	reader, err := u.deps.Texts.records.stores.OpenVersionReader(v)
+	lost, err := u.deps.Texts.records.stores.OpenLostVersions(v)
 	if err != nil {
 		return false, err
 	}
-	records, err := reader.ListVersionsUnder(ctx, "")
-	return len(u.chooseDeletable(records, state)) > 0, err
+	missing, err := lost.ListVersionsWithoutFile(ctx)
+	if err != nil || len(missing) == 0 {
+		return false, err
+	}
+	files, err := u.deps.Texts.records.readers.Open(v)
+	if err != nil {
+		return false, err
+	}
+	isUnmarked := func(one text.Record) bool { return isPathGone(ctx, files, one) }
+	return slices.ContainsFunc(missing, isUnmarked) || len(u.chooseDeletable(missing, state)) > 0, nil
+}
+
+// isPathGone reports whether nothing is at the path the text is filed at. A file in the trash or one the vault ignores is
+// there and is not in the index.
+func isPathGone(ctx context.Context, files vaultport.VaultReader, one text.Record) bool {
+	if one.Version.Path == "" {
+		return false
+	}
+	_, err := files.StatFile(ctx, one.Version.Path)
+	return err == nil || errors.Is(err, edit.ErrNotExist)
 }
 
 func (u *DeleteLostTexts) chooseDeletable(records []text.Record, state FileListState) []text.Record {
@@ -226,11 +245,7 @@ func (u *DeleteLostTexts) markTexts(ctx context.Context, v domain.Vault, lost te
 	}
 	marked := slices.Clone(missing)
 	for i, one := range marked {
-		if one.Version.Path == "" {
-			continue
-		}
-		// A file in the trash or one the vault ignores is there and is not in the index.
-		if _, err := files.StatFile(ctx, one.Version.Path); err != nil && !errors.Is(err, edit.ErrNotExist) {
+		if !isPathGone(ctx, files, one) {
 			continue
 		}
 		lostTime := u.deps.Clock.Now()

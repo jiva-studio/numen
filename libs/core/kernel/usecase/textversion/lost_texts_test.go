@@ -120,8 +120,8 @@ func TestTheLostTextsWaitForAListThatBeganAfterTheyWereLost(t *testing.T) {
 	} {
 		l.clock.Advance(time.Second)
 		l.putCompleteTime(t, step.at)
-		if hasDeletable, err := textversion.NewDeleteLostTexts(l.deps).HasDeletable(t.Context(), l.vault); err != nil || hasDeletable != (step.want == 0) {
-			t.Errorf("%s: a text can be deleted: %v (%v), want %v", step.name, hasDeletable, err, step.want == 0)
+		if isNeeded, err := textversion.NewDeleteLostTexts(l.deps).IsPassNeeded(t.Context(), l.vault); err != nil || isNeeded != (step.want == 0) {
+			t.Errorf("%s: a pass is needed: %v (%v), want %v", step.name, isNeeded, err, step.want == 0)
 		}
 		l.deleteLostTexts(t)
 		l.requireTexts(t, step.name, step.want)
@@ -326,12 +326,23 @@ func TestATextStaysWhileAFileThatCannotBeReadCanHaveItsContent(t *testing.T) {
 	l.requireTexts(t, "with a file that cannot be read", 2)
 }
 
-func TestTheReportOfACompleteListWakesAPassThatCanDeleteAText(t *testing.T) {
+func TestTheReportOfACompleteListWakesAPassOverALostText(t *testing.T) {
 	for name, tc := range map[string]struct {
 		change func(t *testing.T, l *lostScene)
 		want   int
 	}{
 		"nothing is lost": {func(t *testing.T, l *lostScene) { t.Helper(); l.putCompleteTime(t, l.clock.Now()) }, 0},
+		"a file was deleted and its text is not marked": {func(t *testing.T, l *lostScene) {
+			t.Helper()
+			l.putCompleteTime(t, l.clock.Now())
+			l.deleteScan(t)
+		}, 1},
+		"a file is in the trash": {func(t *testing.T, l *lostScene) {
+			t.Helper()
+			l.putCompleteTime(t, l.clock.Now())
+			l.deleteScan(t)
+			l.faults.fail("stat " + scanPath)
+		}, 0},
 		"a text is lost": {func(t *testing.T, l *lostScene) {
 			t.Helper()
 			l.deleteScan(t)
@@ -348,7 +359,7 @@ func TestTheReportOfACompleteListWakesAPassThatCanDeleteAText(t *testing.T) {
 		"the texts cannot be read": {func(t *testing.T, l *lostScene) {
 			t.Helper()
 			l.putCompleteTime(t, l.clock.Now())
-			l.faults.fail("open reader")
+			l.faults.fail("open lost")
 		}, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
