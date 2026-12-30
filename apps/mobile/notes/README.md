@@ -114,4 +114,4 @@ The list below is run by hand on a real device before the release. Each line say
 6. Low storage: fill the device, open a file larger than the room left. The phone warns and no part of the file is in the vault.
 7. Camera link (#2575): scan the code of a computer. The phone shows the synced vault.
 
-The iOS list is this list, to be run once the iOS application keeps the keys of the identity.
+The iOS list is this list.

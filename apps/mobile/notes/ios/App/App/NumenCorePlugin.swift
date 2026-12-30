@@ -12,7 +12,24 @@ final class NumenCorePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setDarkMode", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openAudio", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "closeAudio", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "checkScreenLock", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shareText", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "copySensitiveText", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openFile", returnType: CAPPluginReturnPromise),
     ]
+
+    var screenLock = ScreenLock()
+    var clipboard = SensitiveClipboard()
+    lazy var getViewController: () -> UIViewController? = { [weak self] in self?.bridge?.viewController }
+    var createShareSheet: ([Any]) -> UIActivityViewController = {
+        UIActivityViewController(activityItems: $0, applicationActivities: nil)
+    }
+    var presentOpenInMenu: (UIDocumentInteractionController, CGRect, UIView) -> Bool = {
+        $0.presentOpenInMenu(from: $1, in: $2, animated: true)
+    }
+
+    // The system does not keep the controller of the menu it shows.
+    private var openInMenu: UIDocumentInteractionController?
 
     private let microphone: MicrophoneStream
 
@@ -74,6 +91,71 @@ final class NumenCorePlugin: CAPPlugin, CAPBridgedPlugin {
 
     private func sendEvent(_ name: String, _ data: [String: Any]) {
         DispatchQueue.main.async { [weak self] in self?.notifyListeners(name, data: data) }
+    }
+
+    /// Resolves once the screen lock passed, at once on a phone with none. The system shows the description.
+    @objc func checkScreenLock(_ call: CAPPluginCall) {
+        guard let reason = call.getString("description"), !reason.isEmpty else {
+            return call.reject("The reason to ask for the screen lock is missing.")
+        }
+        Task { [screenLock] in
+            do {
+                switch try await screenLock.check(reason) {
+                case .passed: call.resolve()
+                case .canceled: call.reject("The screen lock was canceled.", "screen-lock-canceled")
+                }
+            } catch {
+                call.reject(error.localizedDescription, nil, error)
+            }
+        }
+    }
+
+    /// Opens the share sheet with the text.
+    @objc func shareText(_ call: CAPPluginCall) {
+        let text = call.getString("text", "")
+        DispatchQueue.main.async { [self] in
+            guard let controller = getViewController(), let view = controller.view else {
+                return call.reject("The app is not on screen.")
+            }
+            let sheet = createShareSheet([text])
+            sheet.popoverPresentationController?.sourceView = view
+            sheet.popoverPresentationController?.sourceRect = Self.getMenuAnchor(in: view)
+            controller.present(sheet, animated: true)
+            call.resolve()
+        }
+    }
+
+    /// Copies the text to the clipboard of this device for a minute.
+    @objc func copySensitiveText(_ call: CAPPluginCall) {
+        let text = call.getString("text", "")
+        DispatchQueue.main.async { [clipboard] in
+            clipboard.copy(text)
+            call.resolve()
+        }
+    }
+
+    /// Offers the apps that take the file at the absolute path. Rejects with "no-app" when none does, and with no code
+    /// when the file is outside the vaults.
+    @objc func openFile(_ call: CAPPluginCall) {
+        let path = call.getString("path", "")
+        guard VaultFile.isInVault(path) else {
+            return call.reject("The file is not in a vault.")
+        }
+        DispatchQueue.main.async { [self] in
+            guard let view = getViewController()?.view else {
+                return call.reject("The app is not on screen.")
+            }
+            let menu = UIDocumentInteractionController(url: URL(fileURLWithPath: path))
+            guard presentOpenInMenu(menu, Self.getMenuAnchor(in: view), view) else {
+                return call.reject("No app opens the file.", "no-app")
+            }
+            openInMenu = menu
+            call.resolve()
+        }
+    }
+
+    private static func getMenuAnchor(in view: UIView) -> CGRect {
+        CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
     }
 
     private func answer(_ call: CAPPluginCall, with operation: @escaping () async throws -> [String: Any]) {

@@ -27,11 +27,11 @@ export interface NumenCorePlugin {
   }>
   /**
    * Resolves once the screen lock passed, at once on a phone with none, and rejects when it did not pass, with
-   * `SCREEN_LOCK_CANCELED` when the person canceled it. The system shows `title` and `description`.
+   * `SCREEN_LOCK_CANCELED` when the person canceled it. Android shows `title` and `description`, iOS `description` alone.
    */
   checkScreenLock(request: { title: string; description: string }): Promise<void>
   shareText(request: { text: string }): Promise<void>
-  /** Copies the text marked sensitive; `label` is the name the system knows the clip by. */
+  /** Copies the text marked sensitive; `label` is the name Android knows the clip by. */
   copySensitiveText(request: { text: string; label: string }): Promise<void>
   /** Shows the file at the absolute `path` in the app of the phone for its kind; rejects with `NO_APP` when none takes it. */
   openFile(request: { path: string }): Promise<void>

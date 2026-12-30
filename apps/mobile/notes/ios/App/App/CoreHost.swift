@@ -1,14 +1,17 @@
-import Foundation
 import Numen
+import UIKit
 
 /// The one core of the process. Its calls run one after another, off the main thread.
 final class CoreHost {
     static let shared = CoreHost()
+    static let dataFolder = URL.applicationSupportDirectory.appending(path: "numen", directoryHint: .isDirectory)
 
     private let core: CoreCore = CoreNewCore()!
     private let queue = DispatchQueue(label: "md.numen.notes.core", qos: .userInitiated)
 
     private init() {
+        core.setKeyVault(KeychainKeyVault(service: "md.numen.notes", folder: Self.dataFolder))
+        core.setBuild(Self.getBuild())
         #if DEBUG
             if let file = ProcessInfo.processInfo.environment["NUMEN_SETTINGS_FILE"] {
                 core.setSettingsFile(file)
@@ -18,8 +21,10 @@ final class CoreHost {
 
     /// Starts the core and returns what the page needs to call it. A running core keeps its port.
     func start() async throws -> [String: Any] {
-        try await run { [core] in
+        let deviceName = await UIDevice.current.name
+        return try await run { [core] in
             let folder = try Self.createDataFolder()
+            core.setDeviceName(deviceName)
             var port = 0
             try core.start(folder.path, ret0_: &port)
             return [
@@ -54,8 +59,16 @@ final class CoreHost {
     }
 
     private static func createDataFolder() throws -> URL {
-        let folder = URL.applicationSupportDirectory.appending(path: "numen", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return folder
+        try FileManager.default.createDirectory(at: dataFolder, withIntermediateDirectories: true)
+        return dataFolder
+    }
+
+    // The store requires a new build number for every upload; the time the app was written tells apart the builds that
+    // are put on the phone under one number.
+    private static func getBuild() -> String {
+        let number = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        let values = try? Bundle.main.executableURL?.resourceValues(forKeys: [.contentModificationDateKey])
+        let time = values?.contentModificationDate.map { String(Int($0.timeIntervalSince1970)) }
+        return [number, time].compactMap { $0 }.joined(separator: "-")
     }
 }

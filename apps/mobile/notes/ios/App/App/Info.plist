@@ -24,6 +24,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Numen Notes uses the camera to scan the code that links another device.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Numen Notes uses Face ID before it shows your recovery words.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Numen Notes uses the microphone to write text from your voice.</string>
 	<key>UIApplicationSceneManifest</key>
