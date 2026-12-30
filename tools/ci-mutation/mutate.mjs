@@ -303,6 +303,17 @@ const writeVitestConfig = (target) => {
   return relative(root, path)
 }
 
+/** The workspace CLI reads target paths relative to the repository root. */
+export const createStrykerCommand = () => ({
+  command: 'node',
+  args: [
+    join(import.meta.dirname, 'node_modules/@stryker-mutator/core/bin/stryker.js'),
+    'run',
+    join(import.meta.dirname, 'stryker.config.mjs'),
+  ],
+  cwd: root,
+})
+
 const runTs = (target, [index, count], { report, cache }, file) => {
   const sources = file
     ? [file]
@@ -324,14 +335,11 @@ const runTs = (target, [index, count], { report, cache }, file) => {
     html: relative(root, report.replace(/\.json$/, '.html')),
     incrementalFile: file ? null : relative(root, cache),
   }
-  const status = run(
-    'npx',
-    ['stryker', 'run', join(root, 'tools/ci-mutation/stryker.config.mjs')],
-    {
-      cwd: root,
-      env: { ...process.env, NUMEN_MUTATION: JSON.stringify(settings) },
-    },
-  )
+  const { command, args, cwd } = createStrykerCommand()
+  const status = run(command, args, {
+    cwd,
+    env: { ...process.env, NUMEN_MUTATION: JSON.stringify(settings) },
+  })
   // Stryker reports every file its incremental file holds; the shard reports the files it mutated.
   if (existsSync(report)) {
     writeFileSync(

@@ -35,6 +35,7 @@ import {
 import {
   collectGoPackages,
   createGoArgs,
+  createStrykerCommand,
   findTarget,
   formatSurvivors,
   getRunName,
@@ -323,6 +324,19 @@ test('plugin frontend source is told apart from tests, stories, barrels and test
   assert.equal(isMutatedSource('plugins/notes/frontend/testing/noLayout.ts'), false)
   assert.equal(isMutatedSource('plugins/notes/frontend/editor/ui/Editor.vue'), false)
   assert.equal(isMutatedSource('plugins/views-plex-graph/vite.config.ts'), false)
+})
+
+test('the TypeScript run uses the workspace Stryker CLI from the repository root', () => {
+  const workspace = join(root, 'tools', 'ci-mutation')
+  assert.deepEqual(createStrykerCommand(), {
+    command: 'node',
+    args: [
+      join(workspace, 'node_modules', '@stryker-mutator', 'core', 'bin', 'stryker.js'),
+      'run',
+      join(workspace, 'stryker.config.mjs'),
+    ],
+    cwd: root,
+  })
 })
 
 test('the generated Vitest config keeps the projects that do not run in a browser', () => {
