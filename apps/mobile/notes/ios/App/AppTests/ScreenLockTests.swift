@@ -8,6 +8,12 @@ import XCTest
 final class ScreenLockTests: XCTestCase {
     private let request = ["title": "Recovery words", "description": "Unlock to see the words"]
 
+    /// The first context waits until a new simulator has started the service of the screen lock.
+    override class func setUp() {
+        super.setUp()
+        _ = LAContext()
+    }
+
     func testTheCallResolvesOnlyAfterTheScreenLockPassed() async throws {
         let context = PromptContext()
         let asked = expectation(description: "the system asks for the screen lock")
