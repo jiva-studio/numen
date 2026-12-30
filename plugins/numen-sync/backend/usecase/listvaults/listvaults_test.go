@@ -222,7 +222,7 @@ func (f fakeFailures) GetFailure(id domain.VaultID) (string, map[string]string) 
 	return f[id], map[string]string{"minutes": "2"}
 }
 
-func TestListVaults_GivesTheFailureOfTheLastPassOverEachSyncedVault(t *testing.T) {
+func TestListVaults_ReturnsTheFailureOfEachSyncedVault(t *testing.T) {
 	t.Parallel()
 	r := newRig()
 	r.host.vaults = []domain.Vault{{ID: "v1", Name: "Garden"}, {ID: "v2", Name: "Plain"}, {ID: "v3", Name: "Recipes"}}
@@ -235,11 +235,11 @@ func TestListVaults_GivesTheFailureOfTheLastPassOverEachSyncedVault(t *testing.T
 		t.Fatalf("Execute: %v", err)
 	}
 	garden, plain, recipes := listing.Vaults[0], listing.Vaults[1], listing.Vaults[2]
-	if garden.Failure != "health.serverBusyWait" || garden.FailureParams["minutes"] != "2" {
-		t.Errorf("Garden = %q %v, want the failure of its pass", garden.Failure, garden.FailureParams)
+	if garden.Failure.Text != "health.serverBusyWait" || garden.Failure.Params["minutes"] != "2" {
+		t.Errorf("Garden = %q %v, want the failure of its pass", garden.Failure.Text, garden.Failure.Params)
 	}
-	if plain.Failure != "" || recipes.Failure != "" {
-		t.Errorf("failures = %q of a vault that is not synced, %q of one that did not fail, want none", plain.Failure, recipes.Failure)
+	if plain.Failure.Text != "" || recipes.Failure.Text != "" {
+		t.Errorf("failures = %q of a vault that is not synced, %q of one that did not fail, want none", plain.Failure.Text, recipes.Failure.Text)
 	}
 }
 

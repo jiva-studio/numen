@@ -67,7 +67,7 @@ export const TheNotesOfAVaultNotDownloaded: Story = {
   play: async ({ canvasElement }) => {
     await openView(canvasElement, 'Notes')
     const failure = await within(canvasElement).findByTestId('notes-not-downloaded')
-    await expect(failure).toHaveTextContent('not downloaded')
+    await expect(failure).toHaveTextContent('Vault not downloaded')
     await expect(failure).toHaveTextContent('Check your internet connection')
   },
 }

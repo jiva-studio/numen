@@ -243,6 +243,7 @@
   "home.absentMeta": "not downloaded",
   "home.downloading": "downloading",
   "home.notesDownloading": "Downloading notes…",
+  "home.vaultNotDownloaded": "Vault not downloaded",
   "home.emptyTitle": "No notes in this vault",
   "home.emptyHint": "Create a note to see it here.",
   "home.emptyCreate": "Create note",

@@ -16,9 +16,8 @@ import { useVaultFiles } from './useVaultFiles'
 
 /** The calls of the vault and the parts of the screen that opening a file reaches. */
 interface VaultItemsDeps {
-  readonly files: FileApi
+  readonly files: FileApi & { readonly syncStatus: Pick<SyncApi, 'watchStatus'> }
   readonly notes: NoteApi
-  readonly syncStatus: Pick<SyncApi, 'watchStatus'>
   readonly timer: Timer
   readonly watch: WatchVaultChanges
   readonly pages: Pick<ReturnType<typeof useNavigationStack>, 'stack' | 'followRenames'>
@@ -32,7 +31,7 @@ interface VaultItemsDeps {
  * note open on the page, a file opened in an app of the phone, and the removal of a download. Each note opened is passed to `onOpenNote`. The note the
  * vault opens with, `openingPath`, becomes the focus once the screen is drawn; a vault with no note gives an empty
  * focus, so Plex can say the vault is empty. `firstDownload` is followed while the vault has no files, is unknown until they are listed,
- * and lists them once more when it ends, so a vault is known to be empty only from what it holds then.
+ * and lists them once more when it ends, so the notes that came last are listed before the vault is shown as empty.
  */
 export function useVaultItems(deps: VaultItemsDeps) {
   const reportFailed = createFailureReporter(deps.onFailure)
@@ -44,7 +43,7 @@ export function useVaultItems(deps: VaultItemsDeps) {
     followRenames(event, [openingPath])
   })
   const syncedDownload = useFirstDownload(
-    deps.syncStatus,
+    deps.files.syncStatus,
     () => !listing.isLoading.value && listing.files.value.length === 0,
   )
   watch(

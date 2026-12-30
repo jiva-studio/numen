@@ -45,7 +45,6 @@ async function askAgent() {
       },
       identity: phone.identity,
       watchVault: phone.watch,
-      syncStatus: phone.syncStatus,
       agent: { ...agent, ask: () => Promise.resolve(asValue({ text: ANSWER })) },
       plugins: NO_PLUGINS,
       device: {

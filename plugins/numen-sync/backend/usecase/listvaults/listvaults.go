@@ -40,8 +40,7 @@ type PausedRemovals struct {
 }
 
 // Vault is a vault of the installation, Local, with its state. LastSyncedAt is zero when it never synced. Problem is why
-// the state of the vault could not be read; nil when it was read. Failure is why its last pass failed, as a key of the
-// locale files with its params; empty when it did not.
+// the state of the vault could not be read; nil when it was read. Failure is why its last pass failed.
 type Vault struct {
 	Local    domain.Vault
 	State    State
@@ -51,9 +50,13 @@ type Vault struct {
 	Status   ports.Status
 	Progress transfer.Progress
 	Problem  error
+	Failure  Failure
+}
 
-	Failure       string
-	FailureParams map[string]string
+// Failure is why a pass failed, Text as a key of the locale files with its Params; empty when the pass did not fail.
+type Failure struct {
+	Text   string
+	Params map[string]string
 }
 
 func (v *Vault) isSynced() bool {
@@ -154,7 +157,7 @@ func (u *ListVaults) getVault(ctx context.Context, vault domain.Vault, holders m
 		Local: vault, State: StateNotConnected, Phase: syncphase.None, RemoteID: "", Paused: nil,
 		Status:   ports.Status{LastSyncedAt: time.Time{}, ConflictCount: 0, IsKeyPending: false},
 		Progress: transfer.NewProgress(nil, nil, nil, false), Problem: nil,
-		Failure: "", FailureParams: nil,
+		Failure: Failure{Text: "", Params: nil},
 	}
 	link, err := u.deps.Links.ReadLink(ctx, vault.ID)
 	if errors.Is(err, vaultlink.ErrNotConnected) {
@@ -178,7 +181,7 @@ func (u *ListVaults) getVault(ctx context.Context, vault domain.Vault, holders m
 		one.RemoteID = link.RemoteVaultID
 	}
 	if u.deps.Failures != nil {
-		one.Failure, one.FailureParams = u.deps.Failures.GetFailure(vault.ID)
+		one.Failure.Text, one.Failure.Params = u.deps.Failures.GetFailure(vault.ID)
 	}
 	status, err := u.deps.Statuses.ReadStatus(ctx, vault.ID)
 	if err != nil {

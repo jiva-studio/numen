@@ -57,7 +57,7 @@ const listActions = computed(() =>
 )
 const listTitle = computed(() => (hasQuery.value ? t('home.notes') : t('home.allNotes')))
 const emptyVault = computed(() =>
-  props.files.length === 0 && !hasQuery.value ? props.firstDownload.state : undefined,
+  props.files.length === 0 && !hasQuery.value ? (props.firstDownload?.state ?? 'ended') : undefined,
 )
 const isNoMatch = computed(
   () =>
@@ -130,8 +130,8 @@ function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: 
     >
       <NoticeCard
         class="notes-view__notice"
-        :title="t('settings.sync.vaultNotDownloaded', { name: vaultName })"
-        :text="firstDownload.reason"
+        :title="t('home.vaultNotDownloaded')"
+        :text="firstDownload?.reason ?? ''"
       />
     </div>
     <EmptyState

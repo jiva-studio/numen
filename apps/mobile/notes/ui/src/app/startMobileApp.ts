@@ -66,7 +66,7 @@ interface MobileServices extends Pick<SyncServices, 'sync' | 'syncedData'>, Pick
   readonly wire: { readonly origin: string; readonly token: string }
   readonly close: () => Promise<void>
   readonly notes: NoteApi
-  readonly files: FileApi & { readonly text: FileTextApi }
+  readonly files: FileApi & { readonly text: FileTextApi; readonly syncStatus: SyncServices['sync'] }
   readonly watchVault: WatchVaultChanges
   readonly reportVaultChange: (event: VaultChangeEvent) => void
   readonly phone: PhonePluginHost
@@ -225,6 +225,7 @@ export async function startMobileApp(): Promise<MobileServices> {
     files: {
       ...createFileApi(clients, core.chatHistoryService),
       text: createFileTextApi(createFileTextClients(transport)),
+      syncStatus: sync,
     },
     watchVault: (signal) => watchVaultChanges(clients.vault, signal),
     reportVaultChange: createChangeReporter(phone, focus),

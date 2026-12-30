@@ -103,8 +103,8 @@ type Vault struct {
 	OnDemandBytes   uint64           `json:"onDemandBytes"`
 	Problem         string           `json:"problem"`
 
-	Failure       string            `json:"failure"`
-	FailureParams map[string]string `json:"failureParams"`
+	Failure       string            `json:"failure,omitempty"`
+	FailureParams map[string]string `json:"failureParams,omitempty"`
 }
 
 // ListVaultsRequest asks for every vault of the installation.

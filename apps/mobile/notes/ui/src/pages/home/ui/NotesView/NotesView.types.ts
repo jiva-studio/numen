@@ -6,8 +6,7 @@ import type { SearchGroups } from '../SearchResults/SearchGroups.types'
 /** What the list of the files of a vault is drawn from. */
 export interface NotesViewProps {
   readonly files: readonly VaultFile[]
-  readonly vaultName: string
-  readonly firstDownload: FirstDownload
+  readonly firstDownload?: FirstDownload
   readonly recent: readonly string[]
   readonly recentActions?: readonly SlotView[]
   readonly fresh: string

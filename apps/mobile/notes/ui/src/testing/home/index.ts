@@ -154,15 +154,15 @@ export function createStoryPhone(
             : Promise.resolve(),
       }),
       text: createFileTextApi(createFileTextClients(core.transport)),
+      syncStatus: createStorySyncStatus(
+        core.getVault().id,
+        trouble.syncedVault ??
+          (trouble.isVaultSynced ? { state: 'connected', lastSyncedAt: '2026-12-21T09:40:00Z' } : {}),
+      ),
     },
     vaults: createVaultApi(core.clients, '/phone'),
     identity,
     sync: createStoryVaultSync(core.getVault().id, trouble.isVaultSynced ?? false),
-    syncStatus: createStorySyncStatus(
-      core.getVault().id,
-      trouble.syncedVault ??
-        (trouble.isVaultSynced ? { state: 'connected', lastSyncedAt: '2026-12-21T09:40:00Z' } : {}),
-    ),
     subscription: createStorySubscription(identity, trouble.subscription),
     health: createPluginHealthApi(core.transport),
     usage: createStoryUsage().api,

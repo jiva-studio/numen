@@ -43,6 +43,8 @@ export interface Vault {
   readonly onDemandBytes: number
   readonly remoteId: string
   readonly problem: string
+  readonly failure?: string
+  readonly failureParams?: Readonly<Record<string, string>>
 }
 
 export interface RemoteVault {

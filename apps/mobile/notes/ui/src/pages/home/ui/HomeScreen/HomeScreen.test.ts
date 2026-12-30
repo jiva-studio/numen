@@ -87,7 +87,6 @@ async function mountHome(
       },
       identity: phone.identity,
       watchVault: phone.watch,
-      syncStatus: phone.syncStatus,
       agent,
       plugins,
       device: { timer, keyboard: NO_KEYBOARD, storage },

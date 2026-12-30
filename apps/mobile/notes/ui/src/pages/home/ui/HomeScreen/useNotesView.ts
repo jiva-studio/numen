@@ -11,7 +11,7 @@ export function useNotesView(
   search: ReturnType<typeof useSearch>,
   newNote: ReturnType<typeof useNewNote>,
 ) {
-  return computed<Omit<NotesViewProps, 'vaultName'>>(() => ({
+  return computed<NotesViewProps>(() => ({
     files: items.files.value,
     firstDownload: items.firstDownload.value,
     recent: recent.recent.value,

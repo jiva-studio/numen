@@ -46,8 +46,6 @@ const HISTORY_ACTION: SlotView = {
 }
 
 const EMPTY = {
-  vaultName: 'Garden',
-  firstDownload: { state: 'ended', reason: '' } as const,
   recent: [],
   fresh: '',
   query: '',
@@ -188,7 +186,7 @@ describe('the notes of a vault', () => {
     expect(view.emitted('new-note')).toHaveLength(1)
   })
 
-  it('says nothing of an empty vault until it is known what it holds', () => {
+  it('says nothing of an empty vault while its first download is unknown', () => {
     const view = mountView({ files: [], firstDownload: UNKNOWN_DOWNLOAD })
     expect(view.find('[data-testid="notes-empty"]').exists()).toBe(false)
   })

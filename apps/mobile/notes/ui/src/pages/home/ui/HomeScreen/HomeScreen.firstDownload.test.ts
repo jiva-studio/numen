@@ -24,7 +24,7 @@ const PEAS = { path: 'Peas.md', title: 'Peas', folder: '', kind: 'text', isNote:
 
 const NO_NOTES = 'No notes in this vault'
 const DOWNLOADING = 'Downloading notes…'
-const NOT_DOWNLOADED = 'not downloaded'
+const NOT_DOWNLOADED = 'Vault not downloaded'
 
 async function openEmptyVault(plugin = createPluginFetch()) {
   const phone = createStoryPhone({}, EMPTY_VAULTS)
@@ -36,7 +36,15 @@ async function openEmptyVault(plugin = createPluginFetch()) {
     props: {
       vault,
       notes: phone.notes,
-      files: { ...phone.files, listVaultFiles: () => Promise.resolve([...listed]) },
+      files: {
+        ...phone.files,
+        listVaultFiles: () => Promise.resolve([...listed]),
+        syncStatus: createSyncApi(
+          createPluginCaller('http://127.0.0.1:1', 't0ken', plugin.fetch),
+          SYNC_SERVICE,
+          () => vault.id,
+        ),
+      },
       menu: {
         vaults: phone.vaults,
         health: phone.health,
@@ -45,11 +53,6 @@ async function openEmptyVault(plugin = createPluginFetch()) {
       },
       identity: phone.identity,
       watchVault: changes.watch,
-      syncStatus: createSyncApi(
-        createPluginCaller('http://127.0.0.1:1', 't0ken', plugin.fetch),
-        SYNC_SERVICE,
-        () => vault.id,
-      ),
       agent,
       plugins: NO_PLUGINS,
       device: {
@@ -66,7 +69,7 @@ async function openEmptyVault(plugin = createPluginFetch()) {
     stream.send(createStatusChange({ ...status, vaults: [createWireVault({ id: vault.id, ...state })] }))
     await flushPromises()
   }
-  return { vault, changes, listed, readNotes, tell }
+  return { changes, listed, readNotes, tell }
 }
 
 enableAutoUnmount(afterEach)
@@ -115,7 +118,7 @@ describe('the notes of a vault with no notes on the phone', () => {
     expect(home.readNotes()).not.toContain(DOWNLOADING)
   })
 
-  it('show the notes the download brought when it ends before the vault tells of them', async () => {
+  it('list the files again when the download ends', async () => {
     const home = await openEmptyVault()
     await home.tell({ state: 'connected', phase: 'syncing' })
     home.listed.push(PEAS)
@@ -156,7 +159,7 @@ describe('the notes of a vault with no notes on the phone', () => {
 
     await home.tell({ state: 'connected', ...vault }, status)
 
-    expect(home.readNotes()).toContain(`${home.vault.name}” ${NOT_DOWNLOADED}`)
+    expect(home.readNotes()).toContain(NOT_DOWNLOADED)
     expect(home.readNotes()).toContain(reason)
     expect(home.readNotes()).not.toContain(NO_NOTES)
   })

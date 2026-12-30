@@ -666,7 +666,7 @@ type failedPass struct {
 
 func (f failedPass) GetFailure(domain.VaultID) (string, map[string]string) { return f.text, f.params }
 
-func TestVaultList_ReadStatusChangeGivesWhyTheLastPassOverAVaultFailed(t *testing.T) {
+func TestVaultList_ReadStatusChangeReturnsTheFailureOfAVault(t *testing.T) {
 	t.Parallel()
 	rig := newVaultWireRig()
 	rig.host.vaults = []domain.Vault{{ID: "garden", Name: "Garden"}}

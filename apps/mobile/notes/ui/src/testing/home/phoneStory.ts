@@ -108,12 +108,17 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
       const createAgent = parameters['createAgent'] as ((notes: NoteApi) => Agent) | undefined
       const heard = parameters['heard'] as string | undefined
       const timer = parameters['timer'] as Timer | undefined
-      const { listen, recognition, isRecording } = useListeningStandIn(message, heard, timer)
+      const { listen, recognition, isRecording, getLevel } = useListeningStandIn(
+        message,
+        heard,
+        timer,
+      )
       const device = computed(() => ({
         ...phone.device,
         dictation: {
           recognition: recognition.value,
           isRecording: isRecording.value,
+          getLevel,
           isFinishing: false,
         },
       }))
@@ -141,7 +146,7 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
     template: `
       <div data-testid="phone" style="position: relative; block-size: 100dvh; overflow: hidden">
         <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
-          :menu="{ vaults, health, usage, subscription }" :identity="identity" :watch-vault="watch" :sync-status="syncStatus" :device="device" :agent="agent" :plugins="{ kinds: phone.kinds.value, styles: phone.styles, isLoading: false, failure: '', slots: phone.slots, requestedTab }" :requested="requested" :plex-path="plexPath"
+          :menu="{ vaults, health, usage, subscription }" :identity="identity" :watch-vault="watch" :device="device" :agent="agent" :plugins="{ kinds: phone.kinds.value, styles: phone.styles, isLoading: false, failure: '', slots: phone.slots, requestedTab }" :requested="requested" :plex-path="plexPath"
           @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">
           <template #plex="{ showFailure }">
             <PlexTab :key="vault.id" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath"

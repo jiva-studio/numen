@@ -39,11 +39,13 @@ interface VaultMenu {
 export interface HomeScreenProps {
   readonly vault: Vault
   readonly notes: NoteApi
-  readonly files: FileApi & { readonly text: FileTextApi }
+  readonly files: FileApi & {
+    readonly text: FileTextApi
+    readonly syncStatus: Pick<SyncApi, 'watchStatus'>
+  }
   readonly menu: VaultMenu
   readonly identity: IdentityApi
   readonly watchVault: WatchVaultChanges
-  readonly syncStatus: Pick<SyncApi, 'watchStatus'>
   readonly device: HomeDevice
   readonly agent: Agent & {
     readonly createChatHistory: () => ChatHistoryApi
