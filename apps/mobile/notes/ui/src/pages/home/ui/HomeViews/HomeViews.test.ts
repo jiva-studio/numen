@@ -4,6 +4,7 @@ import { asValue } from '@numen/result'
 import { browserClock } from '@numen/ui'
 import { chathistorytest } from '@numen/plugin-sdk/contracts/testing'
 import { useChats } from '@/features/agent-chat'
+import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import HomeViews from './HomeViews.vue'
 
 const CHATS = [{ id: 'march', title: 'March', when: 'Now', turns: [] }]
@@ -27,6 +28,7 @@ const { archive } = useChats({
   now: 'Now',
   vaultId: 'garden',
   clock: browserClock,
+  storage: createMemoryStorage(),
 })
 const PROPS = { notes: NOTES, chats: { rows: CHATS, archive } }
 

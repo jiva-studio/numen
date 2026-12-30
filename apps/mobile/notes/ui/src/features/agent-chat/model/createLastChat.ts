@@ -11,7 +11,7 @@ export interface LastChat {
   readonly forget: () => void
 }
 
-async function readStored(storage: DevicePreferences, key: string): Promise<string> {
+async function readStoredChatId(storage: DevicePreferences, key: string): Promise<string> {
   try {
     return (await storage.getItem(key)) ?? ''
   } catch (error) {
@@ -22,7 +22,7 @@ async function readStored(storage: DevicePreferences, key: string): Promise<stri
 
 export function createLastChat(vaultId: string, storage: DevicePreferences): LastChat {
   const key = `numen.last-chat.${vaultId}`
-  const stored = readStored(storage, key)
+  const stored = readStoredChatId(storage, key)
   let current: string | undefined
 
   function save(chatId: string): void {
