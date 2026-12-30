@@ -18,6 +18,9 @@ import (
 // VaultRegistry is the list of vaults, kept in one file that every write
 // rewrites whole. The mutex is held from reading that file to writing it back,
 // so two writes in this process are one after the other.
+//
+// A vault inside the folder of that file is kept with a path relative to it: iOS
+// gives the folder another path when the app is updated.
 type VaultRegistry struct {
 	mu   sync.Mutex
 	path string
@@ -38,6 +41,16 @@ func OpenAt(path string) *VaultRegistry { return &VaultRegistry{path: path} }
 
 func (r *VaultRegistry) Path() string { return r.path }
 
+// resolveFolder returns the folder of the file with its links resolved, as they
+// are in the path of an added vault.
+func (r *VaultRegistry) resolveFolder() (string, error) {
+	folder, err := filepath.Abs(filepath.Dir(r.path))
+	if err != nil {
+		return "", err
+	}
+	return filepath.EvalSymlinks(folder)
+}
+
 func (r *VaultRegistry) load() (registryFile, error) {
 	raw, err := os.ReadFile(r.path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -53,12 +66,31 @@ func (r *VaultRegistry) load() (registryFile, error) {
 	if f.Version == 0 {
 		f.Version = 1
 	}
+	folder, err := r.resolveFolder()
+	if err != nil {
+		return registryFile{}, err
+	}
+	for i, v := range f.Vaults {
+		if relative := filepath.FromSlash(v.Path); filepath.IsLocal(relative) {
+			f.Vaults[i].Path = filepath.Join(folder, relative)
+		}
+	}
 	return f, nil
 }
 
 func (r *VaultRegistry) save(f registryFile) error {
 	if err := os.MkdirAll(filepath.Dir(r.path), privateDirMode); err != nil {
 		return err
+	}
+	folder, err := r.resolveFolder()
+	if err != nil {
+		return err
+	}
+	f.Vaults = slices.Clone(f.Vaults)
+	for i, v := range f.Vaults {
+		if relative, err := filepath.Rel(folder, v.Path); err == nil && filepath.IsLocal(relative) {
+			f.Vaults[i].Path = filepath.ToSlash(relative)
+		}
 	}
 	raw, err := json.MarshalIndent(f, "", "  ")
 	if err != nil {
