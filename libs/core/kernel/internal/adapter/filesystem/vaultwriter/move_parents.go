@@ -37,7 +37,6 @@ type moveParent struct {
 	info fs.FileInfo
 }
 
-// Only a successful Mkdir gives this move a folder to remove on failure.
 func createMoveParents(root *os.Root, dir, target string) ([]moveParent, error) {
 	if dir == "." {
 		return nil, nil
