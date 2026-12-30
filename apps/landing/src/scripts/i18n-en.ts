@@ -71,6 +71,7 @@ export const EN: Record<string, string> = {
   plugin_slot_titleBar_status: 'Title bar',
   plugin_slot_statusBar_left: 'Status bar, left',
   plugin_slot_statusBar_right: 'Status bar, right',
+  plugin_slot_recentNotes_actions: 'Recent notes on the phone',
   plugin_slot_tabStrip_context: 'Tab menu',
   plugin_slot_palette_searchResult: 'Search result in the palette',
   plugin_slot_palette_note: 'Command palette',
