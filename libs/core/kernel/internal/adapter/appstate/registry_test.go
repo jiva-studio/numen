@@ -316,7 +316,6 @@ func readVaultPathsInFile(t *testing.T, file string) map[string]string {
 	return paths
 }
 
-// makeResolvedFolder makes a folder whose path has no links in it, as the path of an added vault has none.
 func makeResolvedFolder(t *testing.T) string {
 	t.Helper()
 	folder, err := filepath.EvalSymlinks(t.TempDir())
@@ -405,7 +404,7 @@ func TestTheFileKeepsOnlyAVaultInItsFolderRelative(t *testing.T) {
 
 // The path of an added vault has its links resolved, and the path of the list may go through one: on iOS /var is a link
 // to /private/var.
-func TestAVaultInTheFolderOfAListReachedThroughALinkIsKeptRelative(t *testing.T) {
+func TestSaveWritesARelativePathWhenTheFolderIsALink(t *testing.T) {
 	parent := makeResolvedFolder(t)
 	folder := filepath.Join(parent, "private", "numen")
 	if err := os.MkdirAll(filepath.Join(folder, "vault"), 0o755); err != nil {
@@ -427,7 +426,7 @@ func TestAVaultInTheFolderOfAListReachedThroughALinkIsKeptRelative(t *testing.T)
 	expectVaults(t, r, v)
 }
 
-func TestAVaultOutsideTheFolderOfTheListStaysWhereItIsWhenTheFolderMoves(t *testing.T) {
+func TestListReturnsTheAbsolutePathOfAVaultOutsideTheMovedFolder(t *testing.T) {
 	list := newMovableList(t)
 	outside := []domain.Vault{
 		{ID: "01AAA", Name: "elsewhere", Path: filepath.Join(filepath.Dir(list.folder), "notes")},
