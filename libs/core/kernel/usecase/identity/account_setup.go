@@ -56,7 +56,7 @@ func (s *AccountSetup) CompleteRestore(ctx context.Context, pluginID string, cha
 	return NewCompleteRestore(deps).Execute(ctx, pluginID, chain)
 }
 
-// PutAccountDeleted forgets the chain length kept of the account of the fingerprint (ForgetDeletedAccount).
+// PutAccountDeleted forgets the chain length and the chain mark kept of the account of the fingerprint (ForgetDeletedAccount).
 func (s *AccountSetup) PutAccountDeleted(ctx context.Context, fingerprint string) error {
 	deps, err := s.stores.open()
 	if err != nil {

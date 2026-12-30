@@ -119,6 +119,6 @@ func (c restoreCompletion) start(ctx context.Context, store *pendingStore, secre
 	if err := c.records.writeNewState(ctx, state.Record, state.Chain); err != nil {
 		return errors.Join(err, store.discardLocked(ctx))
 	}
-	store.replaceLocked(&pendingRestore{recovery: recovery, device: device, mark: mark})
+	store.replaceLocked(&pendingRestore{secret: secret, recovery: recovery, device: device, mark: mark})
 	return nil
 }

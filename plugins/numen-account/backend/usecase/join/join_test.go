@@ -216,6 +216,37 @@ func TestJoin_ShowsAWarningWhileTheHostRefusesTheChainAndClearsItAfterAJoin(t *t
 	}
 }
 
+// kitRestore is a restore from a kit that names a chain mark: the host refuses to complete it without a chain until it hears of the
+// deletion of the account.
+type kitRestore struct{ restore }
+
+func (r *kitRestore) CompleteRestore(ctx context.Context, chain []byte) error {
+	if len(chain) == 0 && len(r.deleted) == 0 {
+		return session.ErrInvalidChain
+	}
+	return r.restore.CompleteRestore(ctx, chain)
+}
+
+func TestJoin_CompletesARestoreFromTheKitOfADeletedAccountAndLeavesNoWarning(t *testing.T) {
+	t.Parallel()
+	pending, remote, shown := &kitRestore{restore: restore{isPending: true}}, &server{}, &shownHealth{}
+	use := join.NewJoin(join.Deps{Identity: pending, Server: remote, Health: shown})
+
+	if isJoined, err := use.Execute(t.Context()); isJoined || !errors.Is(err, session.ErrInvalidChain) || len(shown.items) != 1 {
+		t.Fatalf("Execute = %v, %v with the warnings %v; want ErrInvalidChain and one warning while no deletion is known", isJoined, err, shown.items)
+	}
+	remote.isDeleted = true
+
+	isJoined, err := use.Execute(t.Context())
+
+	if err != nil || !isJoined || !pending.isCompleted || !slices.Equal(pending.deleted, []string{"acct-1"}) {
+		t.Errorf("Execute = %v, %v, completed %v, deleted %v; want the restore completed after the deletion was put", isJoined, err, pending.isCompleted, pending.deleted)
+	}
+	if len(shown.items) != 0 {
+		t.Errorf("health shows %v after the join, want nothing", shown.items)
+	}
+}
+
 func TestJoin_ShowsNothingWhileTheServerIsAway(t *testing.T) {
 	shown := &shownHealth{}
 	use := join.NewJoin(join.Deps{Identity: &restore{isPending: true}, Server: &server{err: session.ErrUnreachable}, Health: shown})

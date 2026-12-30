@@ -13,6 +13,7 @@ import (
 // pendingRestore is the join a restore from the recovery words leaves behind: the identity of the words is written, and the
 // recovery key waits to append this device to a chain an identity:link plugin may read for the same root.
 type pendingRestore struct {
+	secret   identitylib.RecoverySecret
 	recovery identitylib.RecoveryKey
 	device   identitylib.DeviceKey
 	mark     identitylib.Mark
@@ -95,7 +96,7 @@ func readPendingRestore(value string) (*pendingRestore, bool) {
 	if err != nil {
 		return nil, false
 	}
-	return &pendingRestore{recovery: recovery, device: pending.Device, mark: pending.Mark}, true
+	return &pendingRestore{secret: pending.Secret, recovery: recovery, device: pending.Device, mark: pending.Mark}, true
 }
 
 func (s *pendingStore) forgetLocked(ctx context.Context) error {
