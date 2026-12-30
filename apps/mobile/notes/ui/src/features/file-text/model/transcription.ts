@@ -14,18 +14,18 @@ interface Recording {
 export function createTranscription(
   api: FileTextApi,
   timer: Timer,
-  recording: Recording,
+  source: Recording,
   show: (state: FileTextState) => void,
 ) {
   let controller = new AbortController()
   let reading: AbortController | undefined
   let text = ''
   let hasRun = false
-  const polling = createReadTimer(timer, () => read('running'))
+  const refresh = createReadTimer(timer, () => read('running'))
 
   function stopReading(): void {
     reading?.abort()
-    polling.stop()
+    refresh.stop()
   }
 
   function stop(): void {
@@ -36,7 +36,7 @@ export function createTranscription(
   async function read(phase: 'opening' | 'running' | 'final'): Promise<void> {
     reading = new AbortController()
     const { signal } = reading
-    const result = await api.readTranscript(recording.path, signal)
+    const result = await api.readTranscript(source.path, signal)
     if (signal.aborted) return
     if (!result.ok) {
       stop()
@@ -57,7 +57,7 @@ export function createTranscription(
     await read(isRequested ? 'running' : 'opening')
     const isStopped = (): boolean => signal.aborted
     if (isStopped()) return
-    for await (const status of api.watchTranscription(recording.vaultId, recording.path, signal)) {
+    for await (const status of api.watchTranscription(source.vaultId, source.path, signal)) {
       if (isStopped()) return
       if (!status.ok) {
         stopReading()
@@ -66,9 +66,9 @@ export function createTranscription(
       }
       if (status.value) {
         hasRun = true
-        if (!polling.isActive()) {
+        if (!refresh.isActive()) {
           show(getTextState(text, false, false, hasRun))
-          polling.start()
+          refresh.start()
         }
         continue
       }
@@ -83,7 +83,7 @@ export function createTranscription(
     stop()
     controller = new AbortController()
     const { signal } = controller
-    const result = await api.transcribe(recording.path, signal)
+    const result = await api.transcribe(source.path, signal)
     if (signal.aborted) return
     if (!result.ok) return result
     hasRun = true

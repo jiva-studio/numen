@@ -25,7 +25,7 @@ interface Recording {
 export function useFileText(
   api: FileTextApi,
   timer: Timer,
-  recording: Recording,
+  source: Recording,
   onFailure: (failure: ActionFailure) => void = () => undefined,
 ) {
   const reportFailed = createFailureReporter(onFailure)
@@ -33,7 +33,7 @@ export function useFileText(
   let active: ReturnType<typeof createTranscription> | undefined
 
   watch(
-    [recording.vaultId, recording.path],
+    [source.vaultId, source.path],
     ([vaultId, path], _previous, onCleanup) => {
       active = undefined
       if (!vaultId || !path) return

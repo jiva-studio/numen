@@ -10,7 +10,7 @@ import { t } from '@/shared/lib/t'
 const CREATE_TEXT = 'app:file.createText'
 
 /** A transcript as far as it is written. */
-export interface Transcript {
+interface Transcript {
   readonly text: string
   readonly isWhole: boolean
 }

@@ -8,7 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// ReadTaskSubject returns the text a task produces.
+// ReadTaskSubject returns the zero value for an absent message.
 func ReadTaskSubject(subject *v1.TextTaskSubject) work.TextSubject {
 	return work.TextSubject{
 		VaultID: domain.VaultID(subject.GetVaultId()), Path: subject.GetPath(), Kind: domain.TextKind(subject.GetKind()),

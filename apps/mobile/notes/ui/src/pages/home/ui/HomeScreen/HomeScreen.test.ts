@@ -214,7 +214,7 @@ describe('the home screen', () => {
     expect(new Set(getScrollers(home).map((element) => element.scrollTop))).toEqual(new Set([0]))
   })
 
-  it('offers to transcribe again beside the partial text of a stopped recording', async () => {
+  it('shows the partial transcript and offers a retry after transcription stops', async () => {
     const path = 'Talks/Spring tide.mp3'
     const phone = createStoryPhone()
     let isWhole = false
