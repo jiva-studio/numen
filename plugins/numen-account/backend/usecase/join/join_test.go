@@ -216,7 +216,7 @@ func TestJoin_ShowsAWarningWhileTheHostRefusesTheChainAndClearsItAfterAJoin(t *t
 	}
 }
 
-// kitRestore is a restore from a kit that names a chain mark: the host refuses to complete it without a chain until it hears of the
+// kitRestore is a restore from a kit that names a chain mark: the host refuses to complete it without a chain until it receives the
 // deletion of the account.
 type kitRestore struct{ restore }
 
@@ -227,7 +227,7 @@ func (r *kitRestore) CompleteRestore(ctx context.Context, chain []byte) error {
 	return r.restore.CompleteRestore(ctx, chain)
 }
 
-func TestJoin_CompletesARestoreFromTheKitOfADeletedAccountAndLeavesNoWarning(t *testing.T) {
+func TestJoin_CompletesARestoreFromTheKitOfADeletedAccount(t *testing.T) {
 	t.Parallel()
 	pending, remote, shown := &kitRestore{restore: restore{isPending: true}}, &server{}, &shownHealth{}
 	use := join.NewJoin(join.Deps{Identity: pending, Server: remote, Health: shown})
