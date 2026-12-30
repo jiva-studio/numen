@@ -37,8 +37,7 @@ export interface PlexMenuState {
   /** The icon a node is drawn with, and nothing for an ordinary note. */
   getNodeIcon(node: string): Component | null
   openMenu(request: MenuRequest): void
-  close(): void
-  dismiss(): void
+  dismiss(reason?: 'graph' | 'explicit'): void
   chooseMenuItem(id: string): void
   /** Creates a note in the vault root and shows it. */
   makeNote(): Promise<void>

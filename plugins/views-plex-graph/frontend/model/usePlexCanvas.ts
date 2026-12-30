@@ -17,7 +17,10 @@ export function usePlexCanvas(options: PlexCanvasOptions) {
 
   watch(
     [state.canvas.picture, state.canvas.view.here],
-    () => state.quickLink.dismissOutdatedQuickLink(state.canvas.picture.value),
+    ([graph]) => {
+      state.quickLink.dismissOutdatedQuickLink(graph)
+      if (!graph) state.menu.dismiss('graph')
+    },
     { immediate: true },
   )
 

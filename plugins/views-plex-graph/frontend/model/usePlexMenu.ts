@@ -29,7 +29,7 @@ export function usePlexMenu(options: {
   getType: (node: string) => NoteType
   getTabKind: (node: string) => string | undefined
   showCreated: (path: string) => Promise<void>
-  dismissOthers: () => void
+  dismissOthers: (reason: 'graph' | 'explicit') => void
 }) {
   const { map, tabDeps: deps, getName, getType, getTabKind, showCreated, dismissOthers } = options
   const reportFailure = createFailureReporter(deps)
@@ -61,9 +61,9 @@ export function usePlexMenu(options: {
 
   const close = () => nodeMenu.close()
 
-  const dismiss = () => {
+  const dismiss = (reason: 'graph' | 'explicit' = 'explicit') => {
     close()
-    dismissOthers()
+    dismissOthers(reason)
   }
 
   const openMenu = (menuRequest: MenuRequest) => {
@@ -108,7 +108,6 @@ export function usePlexMenu(options: {
     getMenuIcon,
     getNodeIcon,
     openMenu,
-    close,
     dismiss,
     chooseMenuItem,
     makeNote,
