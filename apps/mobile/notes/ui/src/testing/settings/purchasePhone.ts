@@ -5,11 +5,7 @@
 import { asValue } from '@numen/result'
 import { createSubscriptionApi } from '@/entities/subscription'
 import { createUsageApi } from '@/entities/usage'
-import {
-  createPlayBillingApi,
-  createStorePurchases,
-  type StoreApi,
-} from '@/features/store-purchase'
+import { createPlayBillingApi, createStorePurchases } from '@/features/store-purchase'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createSubscription } from './phone'
