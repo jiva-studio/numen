@@ -1,17 +1,20 @@
 <script setup lang="ts">
 /**
  * The three views of a vault side by side like desktops: Plex, the default slot, then the notes, then the chats.
+ * An empty Plex is hidden until the first download of the vault ended, and the state of the download is drawn in its place.
  * A swipe sideways goes to the next view. Create note in an empty vault is emitted as `new-note`.
  */
+import { computed } from 'vue'
 import { ScreenSwitch } from '@numen/mobile-ui'
 import { ChatsView, type ChatListRow, type ChatTarget } from '@/features/agent-chat'
 import type { SearchScope } from '@/entities/file'
 import { VIEWS } from '../../model/screens'
+import EmptyNotes from '../EmptyNotes/EmptyNotes.vue'
 import NotesView from '../NotesView/NotesView.vue'
 import type { HomeViewsProps } from './HomeViews.types'
 
 /* --------------------------------- Props ---------------------------------- */
-defineProps<HomeViewsProps>()
+const props = defineProps<HomeViewsProps>()
 
 const view = defineModel<string>({ default: 'plex' })
 
@@ -28,6 +31,12 @@ const emit = defineEmits<{
   'chat-options': []
   'chat-menu': [row: ChatListRow]
 }>()
+
+/* --------------------------------- State ---------------------------------- */
+const plexDownload = computed(() => {
+  const download = props.isPlexEmpty ? props.notes.firstDownload : undefined
+  return download?.state === 'ended' ? undefined : download
+})
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpenItem(path: string): void {
@@ -54,7 +63,10 @@ function onOpenChat(id: string): void {
     :screens="VIEWS"
     :motion="isSimpleTransition ? 'simple' : 'standard'"
   >
-    <template #plex><slot /></template>
+    <template #plex>
+      <EmptyNotes v-if="plexDownload" v-bind="plexDownload" class="home-views__plex-download" />
+      <div v-show="!plexDownload"><slot /></div>
+    </template>
     <template #notes>
       <NotesView
         v-bind="notes"
@@ -87,5 +99,10 @@ function onOpenChat(id: string): void {
 .home-views {
   --screen-duration: 550ms;
   --screen-scale: 0.91;
+}
+
+.home-views__plex-download {
+  position: absolute;
+  inset: 0;
 }
 </style>
