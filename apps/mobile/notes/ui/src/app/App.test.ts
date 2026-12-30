@@ -276,23 +276,6 @@ describe('App startup and page wiring', () => {
     expect(app.get('section[aria-label="Views"]').attributes('inert')).toBeUndefined()
   })
 
-  it('marks a file that is not downloaded', async () => {
-    answerWith({
-      ListFiles: (body) =>
-        body.path === 'Books'
-          ? { entries: [{ path: 'Books/Guide.pdf', name: 'Guide.pdf', isAbsent: true }] }
-          : { entries: [note('Cooking.md'), { path: 'Books', name: 'Books', isFolder: true }] },
-    })
-    const app = mount(App, { attachTo: document.body })
-    await flushPromises()
-
-    const getRow = (path: string) =>
-      app.get(`[data-testid="note-list"] [data-testid="file-row"][data-path="${path}"]`)
-    expect(getRow('Books/Guide.pdf').find('[aria-label="Not downloaded"]').exists()).toBe(true)
-    expect(getRow('Cooking.md').find('[aria-label="Not downloaded"]').exists()).toBe(false)
-    app.unmount()
-  })
-
   it('downloads Books/Guide.pdf and opens it in the app of the phone, not as the previous note in Plex', async () => {
     const core = answerWith({
       GetVaultState: { id: 'vault-1', name: 'Garden', path: '/data/vaults/Garden' },
@@ -347,20 +330,6 @@ describe('App startup and page wiring', () => {
       'Guide.pdf not openedNo app on this phone opens this file',
     )
     expect(app.get('section[aria-label="Notes"]').attributes('aria-hidden')).toBe('false')
-    app.unmount()
-  })
-
-  it('removes the download of a file and keeps listing it as not downloaded', async () => {
-    const core = answerWith({ ListFiles: { entries: [{ path: 'Guide.pdf', name: 'Guide.pdf' }] } })
-    const app = mount(App, { attachTo: document.body })
-    await flushPromises()
-
-    await tap(app, '[data-testid="drop-download"][data-path="Guide.pdf"]')
-
-    expect(core.getBodies('DropDownload')).toStrictEqual([{ path: 'Guide.pdf' }])
-    const row = app.get('[data-testid="note-list"] [data-testid="file-row"][data-path="Guide.pdf"]')
-    expect(row.find('[aria-label="Not downloaded"]').exists()).toBe(true)
-    expect(app.find('[data-testid="drop-download"]').exists()).toBe(false)
     app.unmount()
   })
 

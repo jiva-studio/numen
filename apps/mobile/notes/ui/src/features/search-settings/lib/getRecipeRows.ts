@@ -3,12 +3,17 @@ import type { IndexState, VectorRecipe } from '@/entities/semantic-search'
 import { t } from '@/shared/lib/t'
 import type { VectorRecipeRow } from './searchSettings'
 
-function getProgressText({ size }: VectorRecipe, progress: IndexState['progress']): string {
-  if (progress === undefined) return ''
+function getDetail(
+  { isCurrent, size }: VectorRecipe,
+  progress: IndexState['progress'],
+  numbers: Intl.NumberFormat,
+): string {
+  if (!isCurrent || progress === undefined) return formatBytes(size)
   if (size === 0) return t('semanticSearch.waitingForVectors')
-  return t('semanticSearch.indexedByMeaning', {
-    vectors: progress.vectorCount,
-    chunks: progress.chunkCount,
+  return t('semanticSearch.storedOf', {
+    vectors: numbers.format(progress.vectorCount),
+    chunks: numbers.format(progress.chunkCount),
+    size: formatBytes(size),
   })
 }
 
@@ -22,14 +27,11 @@ export function getRecipeRows(
     .sort((first, second) => Number(second.isCurrent) - Number(first.isCurrent))
     .map((one) => {
       const width = numbers.format(one.width)
-      const size = formatBytes(one.size)
       return {
         recipe: one.recipe,
         name: one.name === '' ? t('semanticSearch.unnamed') : one.name,
-        detail:
-          (one.isCurrent && getProgressText(one, progress)) || t('semanticSearch.dimensions', { width }),
-        size,
-        deletion: t('semanticSearch.vectorDetail', { width, size }),
+        detail: getDetail(one, progress, numbers),
+        deletion: t('semanticSearch.vectorDetail', { width, size: formatBytes(one.size) }),
         isCurrent: one.isCurrent,
       }
     })

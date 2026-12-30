@@ -265,7 +265,7 @@
   "group.history": "History",
   "data.history": "History of changes",
   "data.history.description": "Earlier versions of your notes",
-  "data.embeddings": "Embeddings",
+  "data.embeddings": "Semantic search",
   "data.embeddings.description": "Data for search by meaning",
   "data.texts": "Texts of files",
   "data.texts.description": "Texts of books, scans and recordings",

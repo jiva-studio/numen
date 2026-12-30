@@ -15,6 +15,7 @@ import { useVaultConnect } from '@/features/vault-connect'
 import { formatError } from '@/shared/api/errors'
 import type { RecoveryWordsApi } from '@/shared/api/recoveryWords'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
+import { t } from '@/shared/lib/t'
 
 /**
  * Where the screen stands: reading the identity, offering to make one, making or restoring it, asking before a restore
@@ -63,7 +64,10 @@ function getFirstStage(identity: PhoneIdentity | null | undefined): SyncStage {
 }
 
 function readConnectedLabel(current: ReturnType<typeof useSyncStatus>['status']['value']): string {
-  return current?.vault === undefined || current.vault.state === 'notConnected' ? '' : getSyncValue(current.vault, getNow())
+  if (current?.vault === undefined || current.vault.state === 'notConnected') return ''
+  // The value of the row "Sync", which would say the word twice.
+  if (current.vault.phase === 'syncing') return t('settings.sync.inProgress')
+  return getSyncValue(current.vault, getNow())
 }
 
 /**

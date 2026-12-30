@@ -2,10 +2,10 @@
 /**
  * The page of the identity, empty while it is not known whether the phone has one. With none: what Numen Sync needs,
  * and the three ways to get one, each a page (create it, restore it from the 12 words, or use the identity of another
- * device by its QR code). With one: its fingerprint in lines of four groups; that the recovery words were checked
- * once the backup is done (until then the words open from the problem of the screen that asks for the backup, or from
- * a row here while the screen does not show that problem, and the identity may be replaced by a restore from the 12
- * words, once a sheet asked); the devices of the identity, each with the first and the last group of its fingerprint
+ * device by its QR code). With one: its fingerprint in lines of four groups; until its backup is done, the
+ * recovery words, which open from the problem of the screen that asks for the backup, or from a row here while the
+ * screen does not show that problem, and a restore from the 12 words, which may replace the identity once a sheet
+ * asked; the devices of the identity, each with the first and the last group of its fingerprint
  * each opening a sheet with its whole fingerprint, in lines of four groups, the day it was linked and, for another
  * device, its removal; with the link of a new one; the deletion of the cloud data of the identity on the account
  * server, offered while the account server is chosen on this phone and the cloud data is not deleted, and the note
@@ -95,28 +95,19 @@ function onDeleteCloudData(): void {
 
   <template v-else-if="identity">
     <CodeHeading :icon="Fingerprint" :title="t('settings.identity.title')" :code="code" />
-    <SettingsGroup v-if="identity.isBackedUp" :title="t('settings.identity.recoveryWords')">
+    <SettingsGroup v-if="!identity.isBackedUp">
       <ValueRow
-        :title="t('settings.identity.wordsChecked')"
-        :detail="t('identity.failures.noKeptWords')"
-        is-static
+        v-if="!isBackupAsked"
+        :title="t('settings.identity.recoveryWords')"
+        data-testid="show-recovery-words"
+        @open="emit('words')"
+      />
+      <ValueRow
+        :title="t('settings.identity.restoreFromWords')"
+        data-testid="restore-from-words"
+        @open="emit('restore')"
       />
     </SettingsGroup>
-    <template v-else>
-      <SettingsGroup>
-        <ValueRow
-          v-if="!isBackupAsked"
-          :title="t('settings.identity.recoveryWords')"
-          data-testid="show-recovery-words"
-          @open="emit('words')"
-        />
-        <ValueRow
-          :title="t('settings.identity.restoreFromWords')"
-          data-testid="restore-from-words"
-          @open="emit('restore')"
-        />
-      </SettingsGroup>
-    </template>
     <DevicesGroup :devices="devices.rows.value" @open="opened = $event" @link="emit('link')" />
     <PageNote v-if="cloudData.isDeleted.value" role="status">
       {{ t('settings.identity.cloudDataDeleted') }}

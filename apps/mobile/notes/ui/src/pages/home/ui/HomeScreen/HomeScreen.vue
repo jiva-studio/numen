@@ -124,7 +124,6 @@ function onOpenSettings(page = 'root'): void {
         :chats="agentTalk.list.value"
         :is-simple-transition="device.isSimpleTabTransition"
         @open-item="openItem"
-        @drop-item="items.drop"
         @create-note="newNote.create"
         @new-note="newNote.ask"
         @open-chat="agentTalk.openChat"

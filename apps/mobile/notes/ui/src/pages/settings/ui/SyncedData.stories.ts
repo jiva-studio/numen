@@ -16,7 +16,7 @@ const createEntry = (owner: string, id: string, title: string, description: stri
 function createAnswers() {
   let entries = [
     createEntry('', 'history', 'History of changes', 'Earlier versions of your notes'),
-    createEntry('sample.search', 'embeddings', 'Embeddings', 'Data for search by meaning'),
+    createEntry('sample.search', 'embeddings', 'Semantic search', 'Data for search by meaning'),
   ]
   return {
     ListSyncedData: () => ({ entries }),
@@ -60,7 +60,7 @@ type Story = StoryObj
 
 export const Sync: Story = {
   play: async ({ canvasElement }) => {
-    const embeddings = await within(canvasElement).findByRole('switch', { name: 'Embeddings' })
+    const embeddings = await within(canvasElement).findByRole('switch', { name: 'Semantic search' })
     await userEvent.click(embeddings)
     await expect(embeddings).not.toBeChecked()
     await userEvent.click(embeddings)

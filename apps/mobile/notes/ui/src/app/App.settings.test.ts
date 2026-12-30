@@ -263,14 +263,14 @@ describe('the sections of the settings before the core answers again', () => {
     expect(
       app.findAll('[data-testid="phone-vault"]').map((row) => row.attributes('data-vault-name')),
     ).toEqual(['numen', 'Garden'])
-    expect(app.text()).not.toContain('Sync off')
+    expect(app.text()).not.toContain('Offline')
     expect(listBusyVaults(app)).toEqual(['numen', 'Garden'])
 
     await answers.answer()
     await vi.waitFor(() =>
       expect(readRows(app, 'phone-vault')).toEqual([
         expect.stringContaining('Synced'),
-        expect.stringContaining('Sync off'),
+        expect.stringContaining('Offline'),
       ]),
     )
     expect(listBusyVaults(app)).toEqual([])
@@ -421,13 +421,13 @@ describe('the start of the app', () => {
     await openSettings()
     expect(readLine(app, 'dictation')).toBe('English')
     await tapTestId('settings-dictation')
-    expect(app.get('[data-setting="app/speech.provider"]').text()).toContain('On this device')
+    expect(app.get('[data-setting="app/speech.provider"]').text()).toContain('Local')
     await tap(/^Speech recognition/)
-    await tap('Numen Compute')
+    await tap('Numen Pro')
     expect(readWritten().at(-1)).toEqual([
       { keyPath: ['app', 'speech', 'provider'], value: '"md.numen.compute"' },
     ])
-    expect(app.get('[data-setting="app/speech.provider"]').text()).toContain('Numen Compute')
+    expect(app.get('[data-setting="app/speech.provider"]').text()).toContain('Numen Pro')
     app.get<HTMLButtonElement>('[data-setting="app/speech.language"]').element.click()
     await flushPromises()
     expect(app.get('[data-testid="settings-screen"] h1').text()).toBe('Dictation language')
