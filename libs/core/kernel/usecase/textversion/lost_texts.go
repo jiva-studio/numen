@@ -187,12 +187,11 @@ func (u *DeleteLostTexts) IsPassNeeded(ctx context.Context, v domain.Vault) (boo
 	return slices.ContainsFunc(missing, isUnmarked) || len(u.chooseDeletable(missing, state)) > 0, nil
 }
 
-// isPathGone reports whether nothing is at the path the text is filed at. A file in the trash or one the vault ignores is
-// there and is not in the index.
 func isPathGone(ctx context.Context, files vaultport.VaultReader, one text.Record) bool {
 	if one.Version.Path == "" {
 		return false
 	}
+	// Any other error is a file that is there: one in the trash, one the vault ignores or one that cannot be read.
 	_, err := files.StatFile(ctx, one.Version.Path)
 	return err == nil || errors.Is(err, edit.ErrNotExist)
 }
