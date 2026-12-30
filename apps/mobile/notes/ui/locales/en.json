@@ -238,8 +238,6 @@
   "home.recent": "Recent",
   "home.edit": "Edit",
   "home.noEditor": "The note editor is not loaded",
-  "home.absent": "Not downloaded",
-  "home.removeDownload": "Remove download, {title}",
   "home.absentMeta": "not downloaded",
   "home.downloading": "downloading",
   "home.emptyTitle": "No notes in this vault",

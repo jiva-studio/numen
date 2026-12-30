@@ -81,8 +81,6 @@ function onCreate(): void {
         :meta="getItemMeta(item, marks, item.path === downloading)"
         :excerpt="excerpt"
         :kind="item.kind"
-        :is-absent="item.isAbsent"
-        :absent-label="t('home.absent')"
         is-search-result
         @open="onOpen(item.path)"
       />

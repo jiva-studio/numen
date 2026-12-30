@@ -56,6 +56,13 @@ describe('the results of a search', () => {
     expect(results.emitted('open')).toEqual([['Peas.md']])
   })
 
+  it('omits the download icon of a file that is not on the phone', () => {
+    const files = [{ ...FILES[0]!, isAbsent: true }]
+    const results = mount(SearchResults, { props: { ...PROPS, files, query: 'pea' } })
+    expect(results.findAll('.list-row')).toHaveLength(1)
+    expect(results.find('[aria-label="Not downloaded"]').exists()).toBe(false)
+  })
+
   it('offer to make a note named after the query under the files found', async () => {
     const results = mount(SearchResults, { props: { ...PROPS, query: 'pea', newTitle: 'pea' } })
     expect(results.findAll('.list-row__title').map((row) => row.text())).toEqual(['Peas'])

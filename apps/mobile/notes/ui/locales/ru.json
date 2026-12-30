@@ -238,8 +238,6 @@
   "home.recent": "Недавние",
   "home.edit": "Редактировать",
   "home.noEditor": "Редактор заметок не загружен",
-  "home.absent": "Не скачано",
-  "home.removeDownload": "Удалить скачанную копию, {title}",
   "home.absentMeta": "не скачано",
   "home.downloading": "скачивается",
   "home.emptyTitle": "В этом хранилище нет заметок",
