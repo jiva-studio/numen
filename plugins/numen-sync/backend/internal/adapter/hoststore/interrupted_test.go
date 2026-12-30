@@ -122,6 +122,8 @@ func newInterruptedHost(t *testing.T) *interruptedHost {
 	if err := links.WriteRecords(t.Context(), vaultID, records); err != nil {
 		t.Fatal(err)
 	}
+	host.Stores[vaultID].Files["feed.json"] = []byte("{}")
+	host.Stores[vaultID].Files["notes.json"] = []byte("{}")
 	return host
 }
 
@@ -145,7 +147,7 @@ func (h *interruptedHost) findRemovals(t *testing.T, records []transfer.FileReco
 	return scan.Removals
 }
 
-func TestForgetVault_LeavesNoRemovalToSendWhenInterrupted(t *testing.T) {
+func TestForgetVault_ProducesNoRemovalsToSendWhenInterrupted(t *testing.T) {
 	for steps := 0; ; steps++ {
 		host := newInterruptedHost(t)
 		err := host.forgetVault(t, steps)
@@ -170,6 +172,10 @@ func TestForgetVault_LeavesNoRemovalToSendWhenInterrupted(t *testing.T) {
 		}
 		if len(records) == 0 && link.ServerSeq != 0 {
 			t.Errorf("after %d steps the vault has no records and the position %d, want 0", steps, link.ServerSeq)
+		}
+		files := host.Stores[vaultID].Files
+		if files["feed.json"] != nil && files["notes.json"] == nil {
+			t.Errorf("after %d steps the vault has the feed position without the sightings, so a change can be missed", steps)
 		}
 	}
 }

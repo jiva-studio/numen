@@ -289,21 +289,43 @@ func (s *Links) WriteRecords(ctx context.Context, id domain.VaultID, records []t
 	return s.state.write(ctx, id, recordsFile, recordsDocument{Files: mapSlice(records, toFileRecord)})
 }
 
-// ForgetVault takes the files the vault lists and does not hold off its list, then deletes the files of the vault in
-// its store folder that belong to the vault itself, its link last, so a failure in between leaves a vault that is still
-// linked. The pinned keys and the journals of the account stay.
+// ForgetVault takes the files the vault lists and does not hold off its list, and deletes the files of the vault in
+// its store folder that belong to the vault itself. The link goes last, so a failure in between leaves a vault that is
+// still linked. Its position and its records go before the list: a record of a file that is neither held nor listed is
+// a removal to send, and a pass without them reads the vault from the start. The pinned keys and the journals of the
+// account stay.
 func (s *Links) ForgetVault(ctx context.Context, id domain.VaultID) error {
+	if err := s.state.resetPosition(ctx, id); err != nil {
+		return err
+	}
+	if err := s.state.delete(ctx, id, recordsFile); err != nil {
+		return err
+	}
 	if err := s.state.removeAbsentFiles(ctx, id); err != nil {
 		return err
 	}
+	// Without the feed position the next scan reads every file again, so it goes before the sightings.
 	for _, name := range []string{
-		recordsFile, statusFile, sightingsFile, feedFile, uploadsFile, downloadsFile, pendingFile, absencesFile, unrestoredFile, sharesFile, linkFile,
+		statusFile, feedFile, sightingsFile, uploadsFile, downloadsFile, pendingFile, absencesFile, unrestoredFile, sharesFile, linkFile,
 	} {
 		if err := s.state.delete(ctx, id, name); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (s *State) resetPosition(ctx context.Context, id domain.VaultID) error {
+	files := s.getVault(id)
+	files.mu.Lock()
+	defer files.mu.Unlock()
+	var record linkRecord
+	found, err := s.readUnderLock(ctx, id, files, linkFile, &record)
+	if err != nil || !found || record.ServerSeq == 0 {
+		return err
+	}
+	record.ServerSeq = 0
+	return s.writeUnderLock(ctx, id, files, linkFile, record)
 }
 
 func (s *State) removeAbsentFiles(ctx context.Context, id domain.VaultID) error {
