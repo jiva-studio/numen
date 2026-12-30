@@ -5,27 +5,24 @@ package storetest
 import (
 	"bytes"
 	"context"
-	"errors"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
 
-// Host is a list of vaults that list no absent file, with a store folder each. PutLists are the vaults an empty list of
-// absent files was put for. The calls of
+// Host is a list of vaults that list no absent file, with a store folder each. The calls of
 // ports.Host for the files and the transfers of a vault are not set, and a test that makes one panics.
 type Host struct {
 	ports.Host
 	Vaults    []domain.Vault
 	VaultsErr error
 	Stores    map[domain.VaultID]*Store
-	PutLists  []domain.VaultID
 }
 
 // NewHost returns the host of the vaults with these identities, each with an empty store folder.
 func NewHost(ids ...domain.VaultID) *Host {
-	h := &Host{Host: nil, Vaults: nil, VaultsErr: nil, Stores: map[domain.VaultID]*Store{}, PutLists: nil}
+	h := &Host{Host: nil, Vaults: nil, VaultsErr: nil, Stores: map[domain.VaultID]*Store{}}
 	for _, id := range ids {
 		h.Vaults = append(h.Vaults, domain.Vault{ID: id, Name: string(id), Path: "/vaults/" + string(id), ManagedBy: ""})
 		h.Stores[id] = NewStore()
@@ -40,25 +37,11 @@ func (h *Host) GetVaults(ctx context.Context) ([]domain.Vault, error) {
 	return h.Vaults, h.VaultsErr
 }
 
-func (h *Host) GetAbsent(id domain.VaultID) ports.Absent {
-	return noAbsentFiles{Absent: nil, host: h, id: id}
-}
+func (h *Host) GetAbsent(domain.VaultID) ports.Absent { return noAbsentFiles{Absent: nil} }
 
 func (h *Host) Store(id domain.VaultID) ports.Store { return h.Stores[id] }
 
-type noAbsentFiles struct {
-	ports.Absent
-	host *Host
-	id   domain.VaultID
-}
-
-func (a noAbsentFiles) PutAbsentFiles(_ context.Context, files []host.AbsentFile) error {
-	if len(files) > 0 {
-		return errors.New("the vaults of this host list no absent file")
-	}
-	a.host.PutLists = append(a.host.PutLists, a.id)
-	return nil
-}
+type noAbsentFiles struct{ ports.Absent }
 
 func (noAbsentFiles) ListAbsentFiles(context.Context) ([]host.AbsentFile, error) { return nil, nil }
 

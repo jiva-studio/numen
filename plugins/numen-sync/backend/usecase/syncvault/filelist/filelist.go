@@ -4,6 +4,7 @@ package filelist
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -25,6 +26,14 @@ type ReportCompleteList struct{ deps Deps }
 
 // NewReportCompleteList returns the use case over the dependencies.
 func NewReportCompleteList(deps Deps) *ReportCompleteList { return &ReportCompleteList{deps: deps} }
+
+// PutFileList tells the host that the server can have files of the vault that are not on this device.
+func (u *ReportCompleteList) PutFileList(ctx context.Context, id domain.VaultID) error {
+	if err := u.deps.Host.GetAbsent(id).PutAbsentFiles(ctx, nil); err != nil {
+		return fmt.Errorf("put an empty list of absent files: %w", err)
+	}
+	return nil
+}
 
 // Execute states the time at which a pass that pulled everything started. It states nothing while the vault here has not the
 // files of the server: a removal or a change that is not sent yet, or a file that is neither held nor listed.

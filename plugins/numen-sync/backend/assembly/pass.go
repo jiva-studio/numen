@@ -81,6 +81,10 @@ type passReports struct {
 	files *filelist.ReportCompleteList
 }
 
+func (r passReports) PutFileList(ctx context.Context, id domain.VaultID) error {
+	return r.files.PutFileList(ctx, id)
+}
+
 func (r passReports) ReportFileList(ctx context.Context, id domain.VaultID, at time.Time) error {
 	return r.files.Execute(ctx, id, at)
 }

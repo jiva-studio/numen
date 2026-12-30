@@ -27,13 +27,12 @@ func (o blockingOpener) Execute(ctx context.Context, _ domain.VaultID, _ vaultli
 }
 
 func TestSyncVault_PreemptedPassReturnsErrPassCanceled(t *testing.T) {
-	links, host, id := newLinkedVault(t, vaultlink.Link{RemoteVaultID: "00"})
+	links, id := newLinkedVault(t, vaultlink.Link{RemoteVaultID: "00"})
 	opener := blockingOpener{started: make(chan struct{}), err: errors.New("stream aborted")}
 	uc := syncvault.NewSyncVault(syncvault.Deps{
 		Locker: links,
 		Links:  links,
-		Host:   host,
-		Steps:  syncvault.Steps{Open: opener},
+		Steps:  syncvault.Steps{Open: opener, Reports: &fileLists{}},
 	})
 
 	done := make(chan error, 1)
@@ -62,13 +61,12 @@ func TestSyncVault_PreemptedPassReturnsErrPassCanceled(t *testing.T) {
 }
 
 func TestSyncVault_ParentContextCancelIsNotMaskedAsErrPassCanceled(t *testing.T) {
-	links, host, id := newLinkedVault(t, vaultlink.Link{RemoteVaultID: "00"})
+	links, id := newLinkedVault(t, vaultlink.Link{RemoteVaultID: "00"})
 	opener := blockingOpener{started: make(chan struct{})}
 	uc := syncvault.NewSyncVault(syncvault.Deps{
 		Locker: links,
 		Links:  links,
-		Host:   host,
-		Steps:  syncvault.Steps{Open: opener},
+		Steps:  syncvault.Steps{Open: opener, Reports: &fileLists{}},
 	})
 
 	ctx, cancel := context.WithCancel(t.Context())

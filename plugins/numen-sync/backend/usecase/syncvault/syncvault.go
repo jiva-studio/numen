@@ -5,7 +5,6 @@ package syncvault
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -60,21 +59,21 @@ type Puller interface {
 	Execute(ctx context.Context, in ports.PullInput) (restore.PullResult, error)
 }
 
-// Reporter keeps the warnings of a pass. ReportFileList tells the host that at the time it knew every file of the vault,
-// unless one is missing.
+// Reporter keeps the warnings of a pass. PutFileList tells the host that the server can have files of the vault that are
+// not on this device, so the host keeps the texts of the files that are gone until a list is complete. ReportFileList
+// tells the host that at the time it knew every file of the vault, unless one is missing.
 type Reporter interface {
 	Settle(ctx context.Context, id domain.VaultID, err error) error
 	Report(ctx context.Context, id domain.VaultID, found ports.PassFindings) error
 	ClearRefused(ctx context.Context) error
+	PutFileList(ctx context.Context, id domain.VaultID) error
 	ReportFileList(ctx context.Context, id domain.VaultID, at time.Time) error
 }
 
-// Deps are what a pass needs: the lock and the link of the vault, the host that is told of it, its steps, and where it
-// keeps how it ended.
+// Deps are what a pass needs: the lock and the link of the vault, its steps, and where it keeps how it ended.
 type Deps struct {
 	Locker   ports.VaultLocker
 	Links    ports.Links
-	Host     ports.Host
 	Steps    Steps
 	Progress ports.Statuses
 	Clock    ports.Clock
@@ -82,7 +81,7 @@ type Deps struct {
 
 // Steps are the use cases a pass runs. Received alone runs the pass over a vault that receives a share; the others run
 // in the order Open, Prepare, Keys, VaultKey, Push, Pull, and Reports warns of what they found and tells the
-// host of the files after a pass that pulled and sent everything.
+// host of the vault before the first step and of the files after a pass that pulled and sent everything.
 type Steps struct {
 	Received ReceivedSyncer
 	Open     Opener
@@ -191,9 +190,8 @@ func (u *SyncVault) executeLocked(ctx context.Context, id domain.VaultID, isSend
 	if err != nil {
 		return err
 	}
-	// From here on the host keeps the text of a file that is gone, since the server can have the file.
-	if err := u.deps.Host.GetAbsent(id).PutAbsentFiles(ctx, nil); err != nil {
-		return fmt.Errorf("list the vault at the host: %w", err)
+	if err := u.deps.Steps.Reports.PutFileList(ctx, id); err != nil {
+		return err
 	}
 	if link.Kind == vaultlink.KindReceived {
 		return u.deps.Steps.Received.Execute(ctx, id)

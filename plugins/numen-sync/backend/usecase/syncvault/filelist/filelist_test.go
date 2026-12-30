@@ -105,3 +105,21 @@ func TestReportCompleteList_StatesNothingWhenTheListCannotBeRead(t *testing.T) {
 		t.Errorf("err = %v, stated at %v, want the failure and nothing stated", err, absent.CompletedAt)
 	}
 }
+
+func TestPutFileList_PutsAnEmptyListOfAbsentFiles(t *testing.T) {
+	t.Parallel()
+	absent := &pulltest.Absent{}
+	report := filelist.NewReportCompleteList(filelist.Deps{Host: &listingHost{absent: absent}})
+
+	if err := report.PutFileList(t.Context(), "garden"); err != nil {
+		t.Fatal(err)
+	}
+	if absent.PutCount != 1 || len(absent.Put) != 0 {
+		t.Errorf("PutAbsentFiles ran %d times with %v, want once with no file", absent.PutCount, absent.Put)
+	}
+
+	absent.PutErr = errors.New("the vault is closed")
+	if err := report.PutFileList(t.Context(), "garden"); !errors.Is(err, absent.PutErr) {
+		t.Errorf("PutFileList() = %v, want the error of the host", err)
+	}
+}

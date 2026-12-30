@@ -17,6 +17,8 @@ import (
 
 type statedTimes struct{ Times []time.Time }
 
+func (*statedTimes) PutFileList(context.Context, domain.VaultID) error { return nil }
+
 func (f *statedTimes) ReportFileList(_ context.Context, _ domain.VaultID, at time.Time) error {
 	f.Times = append(f.Times, at)
 	return nil

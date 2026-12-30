@@ -205,6 +205,7 @@ func copyStat(stat *domain.FileStat) *domain.FileStat {
 type Absent struct {
 	Listed      []host.AbsentFile
 	Put         []host.AbsentFile
+	PutCount    int
 	ListErr     error
 	PutErr      error
 	EvictErr    error
@@ -212,6 +213,7 @@ type Absent struct {
 }
 
 func (f *Absent) PutAbsentFiles(_ context.Context, files []host.AbsentFile) error {
+	f.PutCount++
 	if f.PutErr != nil {
 		return f.PutErr
 	}

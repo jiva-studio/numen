@@ -372,6 +372,7 @@ func TestTheReportOfACompleteListWakesAPassOverALostText(t *testing.T) {
 		}, 0},
 		"a text is lost": {func(t *testing.T, l *lostScene) {
 			t.Helper()
+			l.putFileList(t)
 			l.deleteScan(t)
 			l.deleteLostTexts(t)
 			l.clock.Advance(time.Second)
