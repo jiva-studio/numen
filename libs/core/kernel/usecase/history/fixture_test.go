@@ -3,7 +3,6 @@ package history_test
 import (
 	"context"
 	"errors"
-	"io/fs"
 	"math/rand/v2"
 	"path/filepath"
 	"strings"
@@ -49,7 +48,7 @@ func openHistoryFixtureWith(t *testing.T, notes map[string]string, entropy machi
 	testsupport.CloseAfter(t, db)
 	historyDir := filepath.Join(filepath.Dir(indexPath), "history")
 	clock := testsupport.NewClock()
-	objects := historyobjects.New(historyDir, clock)
+	objects := historyobjects.New(historyDir, testsupport.GetMachine())
 	recorder := historylog.NewRecorder(db.Vaults().History(), objects, clock, entropy, testsupport.NewHistoryLimits())
 	return historyFixture{
 		db: db, indexPath: indexPath, vault: v, historyDir: historyDir, objects: objects, clock: clock,
@@ -91,23 +90,13 @@ func (f historyFixture) isContentKept(t *testing.T, hash string) bool {
 
 func (f historyFixture) getHistorySize(t *testing.T) int64 {
 	t.Helper()
-	var size int64
-	err := filepath.WalkDir(f.historyDir, func(_ string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil {
-			return err
-		}
-		size += info.Size()
-		return nil
-	})
+	contents, err := f.objects.ListContents(t.Context())
 	if err != nil {
 		t.Fatal(err)
+	}
+	var size int64
+	for _, content := range contents {
+		size += content.Size
 	}
 	return size
 }

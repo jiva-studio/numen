@@ -3,8 +3,6 @@ package history_test
 import (
 	"context"
 	"errors"
-	"io/fs"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -14,15 +12,9 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/history"
 )
 
-func (f historyFixture) isHistoryEmpty() bool {
-	empty := true
-	err := filepath.WalkDir(f.historyDir, func(_ string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			empty = false
-		}
-		return err
-	})
-	return err == nil && empty
+func (f historyFixture) isHistoryEmpty(ctx context.Context) bool {
+	contents, err := f.objects.ListContents(ctx)
+	return err == nil && len(contents) == 0
 }
 
 func TestContentIsTrimmedWhenTheWindowStartsAndEveryHourAfter(t *testing.T) {
@@ -41,11 +33,11 @@ func TestContentIsTrimmedWhenTheWindowStartsAndEveryHourAfter(t *testing.T) {
 		keep.Execute(ctx, func(err error) { t.Errorf("trim: %v", err) })
 	})
 
-	testsupport.WaitFor(t, f.isHistoryEmpty)
+	testsupport.WaitFor(t, func() bool { return f.isHistoryEmpty(ctx) })
 	f.write(t.Context(), t, "Beta.md", getProse(12))
 	testsupport.WaitFor(t, func() bool {
 		f.clock.Advance(time.Hour)
-		return f.isHistoryEmpty()
+		return f.isHistoryEmpty(ctx)
 	})
 }
 
@@ -86,11 +78,11 @@ func TestContentIsTrimmedAnHourAfterATrimFails(t *testing.T) {
 	if err := <-reported; !errors.Is(err, errUnreadable) {
 		t.Fatalf("reported %v, want %v", err, errUnreadable)
 	}
-	if f.isHistoryEmpty() {
+	if f.isHistoryEmpty(ctx) {
 		t.Fatal("the history was trimmed before the hour passed")
 	}
 	testsupport.WaitFor(t, func() bool {
 		f.clock.Advance(time.Hour)
-		return f.isHistoryEmpty()
+		return f.isHistoryEmpty(ctx)
 	})
 }
