@@ -1,4 +1,7 @@
-/** The home screen as the Google Play listing shows it: tools/store-shots takes a picture of each story. */
+/**
+ * The home screen as the store listings show it, with nothing to warn about: tools/store-shots takes a picture of each
+ * story.
+ */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { focusInPlex, getButton, openNote, openView } from '@/testing/home'
@@ -7,6 +10,7 @@ import { PHONE_STORY, type PhoneKnobs } from '@/testing/home/phoneStory'
 const meta: Meta<PhoneKnobs> = {
   title: 'Screenshots/Phone/Google Play/Home screen',
   ...PHONE_STORY,
+  parameters: { trouble: { health: [] } },
 }
 
 export default meta
@@ -45,7 +49,7 @@ export const ANote: Story = {
   },
 }
 
-/** A chat opened from the list: its turns, and the message field open from the start. */
+/** A chat opened from the list, at its first question, with the message field open from the start. */
 export const AChat: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -62,6 +66,9 @@ export const AChat: Story = {
     await expect(
       canvas.getByRole('textbox', { name: 'Message to Numen' }).closest('[inert]'),
     ).toBeNull()
+    const question = page.getByText('What did we decide about offline sync?')
+    question.scrollIntoView({ block: 'center' })
+    await waitFor(() => expect(question).toBeVisible())
   },
 }
 

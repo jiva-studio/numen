@@ -1,0 +1,1 @@
+Ask an agent about your notes, see how they connect, and dictate instead of typing. Every note is a plain Markdown file that stays yours.

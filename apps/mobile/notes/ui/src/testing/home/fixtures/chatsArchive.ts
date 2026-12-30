@@ -1,17 +1,30 @@
 /** Chats of a story or a test in the history of the phone kept in memory. */
 import { chathistorytest } from '@numen/plugin-sdk/contracts/testing'
 import { asValue } from '@numen/result'
-import { reportFailure, runInBackground } from '@numen/ui'
+import { getNow, reportFailure, runInBackground } from '@numen/ui'
 import type { Chat } from '@/features/agent-chat'
+
+const FIRST_TIME = Date.parse('2026-01-01T00:00:00Z')
 
 /**
  * The history with these chats in it, each a question and its reply in turns, under their titles. It keeps the text of
- * each turn; what a run changed is read by the agent, as the app reads it from the history of the core.
+ * each turn; what a run changed is read by the agent, as the app reads it from the history of the core. `days` gives a
+ * chat its day of January in this year by its id; the other chats have the time of the archive.
  */
-export function createChatsArchive(chats: readonly Chat[]): chathistorytest.MemoryArchive {
-  const archive = chathistorytest.createMemoryArchive()
-  // The memory archive takes a turn as it is called, so every chat is there once this returns.
-  runInBackground(Promise.all(chats.flatMap((chat) => seedChat(archive, chat))), reportFailure)
+export function createChatsArchive(
+  chats: readonly Chat[],
+  days: Readonly<Partial<Record<string, number>>> = {},
+): chathistorytest.MemoryArchive {
+  const year = new Date(getNow()).getFullYear()
+  let time = FIRST_TIME
+  const archive = chathistorytest.createMemoryArchive(() => time)
+  // The memory archive takes a turn and its time as it is called, so every chat is there once this returns.
+  const seeded = chats.flatMap((chat) => {
+    const day = days[chat.id]
+    time = day === undefined ? FIRST_TIME : new Date(year, 0, day, 12).getTime()
+    return seedChat(archive, chat)
+  })
+  runInBackground(Promise.all(seeded), reportFailure)
   const getTitle = <T extends { readonly chatId: string; readonly title: string }>(summary: T) => ({
     ...summary,
     title: chats.find((chat) => chat.id === summary.chatId)?.title ?? summary.title,

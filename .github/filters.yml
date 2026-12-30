@@ -464,6 +464,8 @@ references:
   - tools/ci-stories/**
   - tools/shoot/**
   - tools/store-shots/**
+  - apps/mobile/notes/fastlane/metadata/ios/**
+  - apps/mobile/notes/fastlane/screenshots/ios/**
 
 # ---------------------------------------------------------------- Repository
 

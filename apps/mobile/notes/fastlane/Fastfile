@@ -24,6 +24,17 @@ def write_step_output(name, value)
   File.write(ENV["GITHUB_OUTPUT"], "#{name}=#{value}\n", mode: "a") if ENV["GITHUB_OUTPUT"]
 end
 
+# The key of App Store Connect from the environment; its text is the p8 file, plain or in base64.
+def read_app_store_connect_key
+  key = ENV.fetch("APPLE_STORE_CONNECT_API_KEY")
+  app_store_connect_api_key(
+    key_id: ENV.fetch("APPLE_STORE_CONNECT_API_KEY_ID"),
+    issuer_id: ENV.fetch("APPLE_STORE_CONNECT_API_KEY_ISSUER"),
+    key_content: key,
+    is_key_content_base64: !key.include?("PRIVATE KEY"),
+  )
+end
+
 default_platform(:android)
 
 platform :android do
@@ -70,13 +81,7 @@ end
 platform :ios do
   desc "Upload the signed app NUMEN_IOS_IPA to TestFlight; the build goes to no tester and to no review"
   lane :beta do
-    key = ENV.fetch("APPLE_STORE_CONNECT_API_KEY")
-    api_key = app_store_connect_api_key(
-      key_id: ENV.fetch("APPLE_STORE_CONNECT_API_KEY_ID"),
-      issuer_id: ENV.fetch("APPLE_STORE_CONNECT_API_KEY_ISSUER"),
-      key_content: key,
-      is_key_content_base64: !key.include?("PRIVATE KEY"),
-    )
+    api_key = read_app_store_connect_key
     # With no changelog the lane ends at the upload and changes nothing in App Store Connect after it.
     upload_to_testflight(
       api_key: api_key,
@@ -84,6 +89,37 @@ platform :ios do
       skip_submission: true,
       distribute_external: false,
       skip_waiting_for_build_processing: true,
+    )
+  end
+
+  desc "Check the App Store listing of metadata/ios and screenshots/ios; validate_only:false also sends it, with no build and no review"
+  lane :listing do |options|
+    api_key = read_app_store_connect_key
+    metadata = File.expand_path("metadata/ios", __dir__)
+    screenshots = File.expand_path("screenshots/ios", __dir__)
+    UI.user_error!("#{screenshots} holds no screenshots") if Deliver::Loader.load_app_screenshots(screenshots, false).empty?
+
+    identifier = CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier)
+    app = Spaceship::ConnectAPI::App.find(identifier)
+    UI.user_error!("App Store Connect holds no app #{identifier}") unless app
+    # deliver sends the name and the subtitle only in a language the app already has.
+    UI.user_error!("There is no listing in #{app.primary_locale}, the primary language of the app") unless Dir.exist?(File.join(metadata, app.primary_locale))
+    version = app.get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS)
+    UI.user_error!("No version of the app can be edited: create one in App Store Connect") unless version
+    UI.success("The listing can be sent to version #{version.version_string}")
+    next if options[:validate_only].to_s != "false"
+
+    upload_to_app_store(
+      api_key: api_key,
+      platform: "ios",
+      metadata_path: metadata,
+      screenshots_path: screenshots,
+      overwrite_screenshots: true,
+      skip_binary_upload: true,
+      skip_app_version_update: true,
+      submit_for_review: false,
+      run_precheck_before_submit: false,
+      force: true,
     )
   end
 end

@@ -1,15 +1,15 @@
 /* global document */
 /**
- * Takes the phone screenshots of the Google Play listing from the stories and frames each under
- * its caption.
+ * Takes the phone screenshots of the Google Play or the App Store listing from the stories and frames
+ * each under its caption.
  *
- * Usage: node tools/store-shots/make.mjs [--locale <code>] [--scene <name>]... [--frame-only]
+ * Usage: node tools/store-shots/make.mjs [--store google-play|app-store] [--locale <code>] [--scene <name>]... [--frame-only]
  *
- * Each scene of `scenes.json` is drawn in its Storybook, in its theme, on a phone of 1080 by 2340
- * pixels and written to `out/raw/<locale>/`, then drawn into `frame/template.html` under its two-line
- * caption of `captions.json`, 1080 by 1920, and written to the listing folder fastlane reads. A full
- * run also draws the feature graphic, 1024 by 500, from the title and the short description of the
- * listing, and removes the pictures of the listing folder that no scene writes. `--frame-only`
+ * Each scene of `scenes.json` is drawn in its Storybook, in its theme, on the phone of the store and
+ * written to `out/raw/<store>/<locale>/`, then drawn into `frame/template.html` under its two-line
+ * caption of `captions.json`, in the size of the store, and written to the listing folder fastlane
+ * reads. A full run for Google Play also draws the feature graphic, 1024 by 500, from the title and the
+ * short description of the listing. A full run removes the pictures of the listing folder that no scene writes. `--frame-only`
  * frames the raw pictures already taken, without starting Storybook, and stops when one is missing.
  * `CHROME_PATH` names the browser; Playwright's own Chromium is used without it.
  */
@@ -21,23 +21,19 @@ import { chromium } from 'playwright'
 import { openBooks } from '../shoot/books.mjs'
 import { root } from '../shared/modules.mjs'
 import {
-  CANVAS,
   DEFAULT_LOCALE,
   FEATURE,
   FEATURE_GRAPHIC,
   getBadgeFaults,
+  getBadgeTop,
   getFaults,
   getFileName,
-  getFolder,
   getStaleFiles,
-  LISTING,
-  METADATA,
-  RAW,
   readScenes,
-  SCREEN,
   SHORT_DESCRIPTION_FILE,
   TITLE_FILE,
 } from './scenes.mjs'
+import { DEFAULT_STORE, getFolder, METADATA, STORES } from './stores.mjs'
 
 const PATIENCE = 120_000
 /** How many colours the badges take turns in, so that the badges of one picture differ. */
@@ -47,15 +43,17 @@ const SETTLING = 2_500
 const FONT = import.meta.resolve('@fontsource-variable/nunito-sans/wght.css')
 const TEMPLATE = new URL('frame/template.html', import.meta.url).href
 
-const takeScreen = async (browser, base, scene, locale, path) => {
+const takeScreen = async (browser, base, scene, { screen, insets }, locale, path) => {
   const theme = scene.theme ?? 'light'
   const page = await browser.newPage({
-    viewport: { width: SCREEN.width, height: SCREEN.height },
-    deviceScaleFactor: SCREEN.scale,
+    viewport: { width: screen.width, height: screen.height },
+    deviceScaleFactor: screen.scale,
     colorScheme: theme,
     locale,
   })
   try {
+    const devtools = await page.context().newCDPSession(page)
+    await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets })
     await page.goto(`${base}/iframe.html?id=${scene.story}&viewMode=story&globals=theme:${theme}`, {
       waitUntil: 'networkidle',
     })
@@ -83,13 +81,14 @@ const takeScreen = async (browser, base, scene, locale, path) => {
   }
 }
 
-const frameScreen = async (browser, caption, sceneBadges, raw, path) => {
+const frameScreen = async (browser, { canvas, frame }, theme, caption, sceneBadges, raw, path) => {
   const page = await browser.newPage({
-    viewport: { width: CANVAS.width, height: CANVAS.height },
-    deviceScaleFactor: CANVAS.scale,
+    viewport: { width: canvas.width, height: canvas.height },
+    deviceScaleFactor: canvas.scale,
   })
   try {
-    await page.goto(TEMPLATE)
+    await page.goto(`${TEMPLATE}${frame}`)
+    await page.evaluate((name) => document.body.classList.add(`is-${name}`), theme)
     await page.addStyleTag({ url: FONT })
     await page.locator('#caption').evaluate((node, text) => {
       for (const [index, part] of text.split('*').entries()) {
@@ -200,12 +199,18 @@ const readListingText = async (locale, file) =>
 
 const { values } = parseArgs({
   options: {
+    store: { type: 'string', default: DEFAULT_STORE },
     locale: { type: 'string', default: DEFAULT_LOCALE },
     scene: { type: 'string', multiple: true, default: [] },
     'frame-only': { type: 'boolean', default: false },
   },
 })
 const { locale } = values
+const store = STORES[values.store]
+if (!store) {
+  process.stderr.write(`store-shots: no store named ${values.store}\n`)
+  process.exit(1)
+}
 
 const { scenes: all, captions, badges } = await readScenes()
 const faults = [...getFaults(all, captions, locale), ...getBadgeFaults(all, badges, locale)]
@@ -219,8 +224,8 @@ if (unknown.length > 0) {
   process.exit(1)
 }
 
-const listing = join(root, getFolder(LISTING, locale))
-const raws = join(root, getFolder(RAW, locale))
+const listing = join(root, getFolder(store.listing, locale))
+const raws = join(root, getFolder(store.raw, locale))
 await mkdir(listing, { recursive: true })
 await mkdir(raws, { recursive: true })
 
@@ -239,7 +244,7 @@ if (values['frame-only']) {
   }
   if (missing.length > 0) {
     process.stderr.write(
-      `store-shots: no screen taken in ${getFolder(RAW, locale)} for ${missing.join(', ')}; run without --frame-only first\n`,
+      `store-shots: no screen taken in ${getFolder(store.raw, locale)} for ${missing.join(', ')}; run without --frame-only first\n`,
     )
     process.exit(1)
   }
@@ -254,8 +259,8 @@ try {
     try {
       for (const { scene, file } of picked) {
         try {
-          await takeScreen(browser, books.getBase(scene.book), scene, locale, join(raws, file))
-          process.stdout.write(`${getFolder(RAW, locale)}/${file}\n`)
+          await takeScreen(browser, books.getBase(scene.book), scene, store, locale, join(raws, file))
+          process.stdout.write(`${getFolder(store.raw, locale)}/${file}\n`)
         } catch (error) {
           failed.push(`${scene.name}: ${error instanceof Error ? error.message : String(error)}`)
         }
@@ -269,9 +274,12 @@ try {
     try {
       await frameScreen(
         browser,
+        store,
+        scene.theme ?? 'light',
         captions[scene.name][locale],
         (badges[scene.name] ?? []).map((badge, place) => ({
           ...badge,
+          top: getBadgeTop(badge, values.store),
           text: badge.text[locale],
           sub: badge.sub?.[locale],
           tone: (all.indexOf(scene) * 2 + place) % TONES,
@@ -279,12 +287,12 @@ try {
         join(raws, file),
         join(listing, file),
       )
-      process.stdout.write(`${getFolder(LISTING, locale)}/${file}\n`)
+      process.stdout.write(`${getFolder(store.listing, locale)}/${file}\n`)
     } catch (error) {
       failed.push(`${scene.name}: ${error instanceof Error ? error.message : String(error)}`)
     }
   }
-  if (values.scene.length === 0) {
+  if (values.scene.length === 0 && store.hasFeatureGraphic) {
     const feature = join(root, getFolder(FEATURE_GRAPHIC, locale))
     await mkdir(dirname(feature), { recursive: true })
     const texts = {
@@ -302,7 +310,7 @@ if (values.scene.length === 0) {
   const expected = all.map((scene, index) => getFileName(index, scene))
   for (const name of getStaleFiles(await readdir(listing), expected)) {
     await rm(join(listing, name))
-    process.stdout.write(`removed ${getFolder(LISTING, locale)}/${name}\n`)
+    process.stdout.write(`removed ${getFolder(store.listing, locale)}/${name}\n`)
   }
 }
 

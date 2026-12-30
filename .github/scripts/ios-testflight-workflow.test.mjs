@@ -145,10 +145,11 @@ describe('the TestFlight workflow', () => {
       /fastlane ios (\w+)/,
     )
     assert.ok(ios.includes(`lane :${lane} do`), `the Fastfile has no lane ${lane}`)
-    assert.match(ios, /upload_to_testflight\(/)
-    assert.match(ios, /skip_submission: true/)
-    assert.match(ios, /distribute_external: false/)
-    assert.doesNotMatch(ios, /upload_to_app_store|deliver|submit_for_review|groups:|changelog:/)
+    const body = ios.slice(ios.indexOf(`lane :${lane} do`)).split('\n  end\n')[0]
+    assert.match(body, /upload_to_testflight\(/)
+    assert.match(body, /skip_submission: true/)
+    assert.match(body, /distribute_external: false/)
+    assert.doesNotMatch(body, /upload_to_app_store|deliver|submit_for_review|groups:|changelog:/)
   })
 })
 

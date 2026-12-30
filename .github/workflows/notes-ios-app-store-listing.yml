@@ -1,0 +1,51 @@
+name: Numen Notes / iOS / App Store listing
+run-name: Numen Notes for iOS store listing to the App Store
+
+# The store listing of Numen Notes for iOS, from metadata/ios and screenshots/ios of apps/mobile/notes/fastlane, sent to
+# the version that App Store Connect holds open for changes. It sends no build and nothing to App Review.
+on:
+  workflow_dispatch:
+    inputs:
+      validate_only:
+        description: Check the listing and change nothing in App Store Connect
+        type: boolean
+        default: true
+
+concurrency:
+  group: app-store-listing
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  listing:
+    name: Store listing
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+
+      - name: Check the texts and the screenshots
+        run: node tools/store-shots/checkListing.mjs
+
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          working-directory: apps/mobile/notes/fastlane
+          bundler-cache: true
+
+      - name: Check or send the store listing
+        working-directory: apps/mobile/notes/fastlane
+        env:
+          APPLE_STORE_CONNECT_API_KEY: ${{ secrets.APPLE_STORE_CONNECT_API_KEY }}
+          APPLE_STORE_CONNECT_API_KEY_ID: ${{ secrets.APPLE_STORE_CONNECT_API_KEY_ID }}
+          APPLE_STORE_CONNECT_API_KEY_ISSUER: ${{ secrets.APPLE_STORE_CONNECT_API_KEY_ISSUER }}
+          VALIDATE_ONLY: ${{ inputs.validate_only }}
+        run: bundle exec fastlane ios listing "validate_only:$VALIDATE_ONLY"

@@ -1,5 +1,5 @@
 /**
- * The phone as the Play listing shows it, over the same core in memory as the other stories of the home screen: a
+ * The phone as the store listings show it, over the same core in memory as the other stories of the home screen: a
  * message dictated over an open note, the vaults over the chats with nothing to warn about, and the QR code
  * that links a new device to the identity.
  */

@@ -1,0 +1,24 @@
+Numen Notes keeps your notes as plain Markdown files. Nothing is locked in a database: with Numen Sync the same files are in a folder on your computer, where Numen or any text editor opens them.
+
+What you can do:
+• Ask the agent about your notes. It answers with links to the notes it read, and it adds to a note when you ask; Undo takes the change back.
+• See how your notes connect in Plex: the note you are on with its parents, its children and the notes it links to, and the labels you gave the links.
+• Tap the microphone and speak; your words are written into the message as you talk.
+• Read and edit any note, and follow its links to other notes.
+• Find notes by their title or by what they say.
+• Keep several vaults, such as one for work and one for the family, and switch between them.
+• Open the PDFs, photos and voice memos of a synced vault next to its notes.
+
+Numen Sync keeps your vaults the same on your phone and your computers. It is end-to-end encrypted: your files are encrypted on the device before they are uploaded, and you sign in with the identity of your device, without an email or a password.
+
+Numen Notes is free. Numen Pro is an optional subscription: it turns on Numen Sync and raises the monthly allowance of the agent and of cloud transcription.
+• Plans: Light, Plus, Max and Ultra, each for one month or one year. They differ in storage and in the monthly allowance.
+• The app shows the price of each plan in your currency before you buy.
+• The payment is charged to your Apple Account when you confirm the purchase.
+• The subscription renews automatically for the same period and price unless you cancel it at least 24 hours before the current period ends.
+• You can change or cancel it in the subscription settings of your Apple Account.
+
+Terms: https://numen.md/in-app/sync/terms/
+Privacy: https://numen.md/in-app/privacy/
+
+Numen is open source under the AGPL-3.0 licence and also runs on Mac, Windows and Linux computers.

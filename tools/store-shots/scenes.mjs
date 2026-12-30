@@ -1,6 +1,6 @@
 /**
- * The scenes of the Google Play listing: the story each is taken from, the caption it is framed
- * under in each locale, and the folders the raw and the framed pictures are written into.
+ * The scenes of the store listings: the story each is taken from, and the caption it is framed under in
+ * each locale.
  *
  * `scenes.json` lists the scenes in the order the listing shows them, each in the light theme unless
  * it names another; `captions.json` holds the caption of each scene by locale, its words to stress between
@@ -8,30 +8,16 @@
  */
 import { readFile } from 'node:fs/promises'
 import { BOOKS } from '../ci-stories/stories.mjs'
+import { METADATA, STORES } from './stores.mjs'
 
-/** The folder of a locale fastlane reads the listing from, relative to the repository. */
-export const METADATA = 'apps/mobile/notes/fastlane/metadata/android/{locale}'
-
-/** The folder fastlane reads the phone screenshots of a locale from. */
-export const LISTING = `${METADATA}/images/phoneScreenshots`
-
-/** The feature graphic of a locale, which shows the title and the short description of its listing. */
+/** The feature graphic of a locale, which shows the title and the short description of its Google Play listing. */
 export const FEATURE_GRAPHIC = `${METADATA}/images/featureGraphic.png`
 
 /** The listing texts the feature graphic shows, in the folder of the locale. */
 export const TITLE_FILE = 'title.txt'
 export const SHORT_DESCRIPTION_FILE = 'short_description.txt'
 
-/** The folder the unframed screens of a locale are written into, relative to the repository. */
-export const RAW = 'tools/store-shots/out/raw/{locale}'
-
 export const DEFAULT_LOCALE = 'en-US'
-
-/** The phone a scene is drawn on: 396 by 858 CSS pixels, 9 by 19.5, at 30/11 device pixels, 1080 by 2340. */
-export const SCREEN = { width: 396, height: 858, scale: 30 / 11 }
-
-/** The framed picture: 360 by 640 CSS pixels at 3 device pixels, 1080 by 1920. */
-export const CANVAS = { width: 360, height: 640, scale: 3 }
 
 /** The feature graphic: 512 by 250 CSS pixels at 2 device pixels, 1024 by 500. */
 export const FEATURE = { width: 512, height: 250, scale: 2 }
@@ -56,9 +42,6 @@ const getCaptionFaults = (marked) => {
 }
 
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/
-
-/** The folder of a pattern for one locale. */
-export const getFolder = (pattern, locale) => pattern.replaceAll('{locale}', locale)
 
 /** The file a scene is written to: its place in the listing, counted from 01, then its name. */
 export const getFileName = (index, scene) =>
@@ -103,6 +86,11 @@ export const getFaults = (scenes, captions, locale) => {
 
 const SIDES = new Set(['left', 'right'])
 
+const isShareOfPhone = (top) => typeof top === 'number' && top >= 0 && top <= 1
+
+/** The height of a badge on the phone of a store: its own for the store, else the one for every store. */
+export const getBadgeTop = (badge, store) => badge.tops?.[store] ?? badge.top
+
 /** What is wrong with the badges of the scenes in one locale; empty when nothing is. */
 export const getBadgeFaults = (scenes, badges, locale) => {
   const names = new Set(scenes.map((scene) => scene.name))
@@ -111,7 +99,10 @@ export const getBadgeFaults = (scenes, badges, locale) => {
     if (!names.has(name)) faults.push(`badges ${name}: no scene of that name`)
     for (const badge of list) {
       if (!SIDES.has(badge.side)) faults.push(`badges ${name}: unknown side ${badge.side}`)
-      if (typeof badge.top !== 'number' || badge.top < 0 || badge.top > 1) {
+      for (const store of Object.keys(badge.tops ?? {})) {
+        if (!(store in STORES)) faults.push(`badges ${name}: unknown store ${store}`)
+      }
+      if (Object.keys(STORES).some((store) => !isShareOfPhone(getBadgeTop(badge, store)))) {
         faults.push(`badges ${name}: top is not between 0 and 1`)
       }
       if (typeof badge.text?.[locale] !== 'string' || badge.text[locale].trim() === '') {
