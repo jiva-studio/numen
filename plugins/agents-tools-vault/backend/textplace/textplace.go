@@ -6,10 +6,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 )
+
+// linkSyntax has the characters that end or change the path of an address or the target of a markdown link.
+const linkSyntax = "%?#()<>[]\\\"'`&|@"
 
 // Selector has the keys of a segment's selector that identify a location: a page of a PDF counted from 1,
 // the position in a book, and the span of a recording in seconds.
@@ -172,10 +179,49 @@ func CheckRead(page, start, length int) error {
 
 // FormatAddress writes the address of the passage of the source, which a markdown link targets.
 func FormatAddress(source string, start, length int) string {
-	return fmt.Sprintf("numen:%s?start=%d&length=%d", url.PathEscape(source), start, length)
+	return fmt.Sprintf("numen:%s?start=%d&length=%d", escapePath(source), start, length)
 }
 
 // FormatFileAddress writes the address of a whole source file.
 func FormatFileAddress(source string) string {
-	return "numen:" + url.PathEscape(source)
+	return "numen:" + escapePath(source)
+}
+
+func escapePath(source string) string {
+	var out []byte
+	for rest := source; rest != ""; {
+		size := norm.NFC.NextBoundaryInString(rest, true)
+		if segment := rest[:size]; norm.NFC.IsNormalString(segment) {
+			out = appendReadable(out, segment)
+		} else {
+			// The composed form of the letter names another file.
+			out = appendEscaped(out, segment)
+		}
+		rest = rest[size:]
+	}
+	return string(out)
+}
+
+func appendReadable(out []byte, text string) []byte {
+	for text != "" {
+		char, size := utf8.DecodeRuneInString(text)
+		if isReadable(char) {
+			out = append(out, text[:size]...)
+		} else {
+			out = appendEscaped(out, text[:size])
+		}
+		text = text[size:]
+	}
+	return out
+}
+
+func appendEscaped(out []byte, text string) []byte {
+	for _, one := range []byte(text) {
+		out = fmt.Appendf(out, "%%%02X", one)
+	}
+	return out
+}
+
+func isReadable(char rune) bool {
+	return char != ' ' && char != utf8.RuneError && unicode.IsPrint(char) && !strings.ContainsRune(linkSyntax, char)
 }

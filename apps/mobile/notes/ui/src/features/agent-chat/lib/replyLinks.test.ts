@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { createVaultFile } from '@/entities/file'
-import { getReplyLinkPieces, getUnresolvedReplyLinks, readReplyDestination } from './replyLinks'
+import {
+  findNoteAddresses,
+  getReplyLinkPieces,
+  getUnresolvedReplyLinks,
+  readReplyDestination,
+} from './replyLinks'
 
 describe('a reply link on the phone', () => {
   it('distinguishes a chat, a message and a malformed address', () => {
@@ -67,6 +72,34 @@ describe('a wikilink in a reply', () => {
 
   it('opens the first of the notes that share the title', () => {
     expect(follow('[[Plan]]')).toStrictEqual([['Plan', 'North/Plan.md']])
+  })
+
+  it('opens the note of an identifier and shows its title or the alias', () => {
+    const paths = new Map([['note://01PLAN', 'South/Plan.md']])
+    const text = '[[note://01PLAN]] [[note://01PLAN|the plan]] | [[note://01PLAN\\|bed]] |'
+    const pieces = getReplyLinkPieces(text, FILES, paths)
+
+    expect(pieces.map((piece) => piece.text)).toStrictEqual(['Plan', 'the plan', 'bed'])
+    for (const { href } of pieces)
+      expect(readReplyDestination(href, FILES)).toStrictEqual({
+        kind: 'file',
+        path: 'South/Plan.md',
+      })
+    expect(getUnresolvedReplyLinks(pieces)).toStrictEqual([])
+  })
+
+  it('is a link that opens nothing when no note has the identifier', () => {
+    const pieces = getReplyLinkPieces('[[note://01GONE]]', FILES, new Map())
+
+    expect(pieces.map((piece) => piece.text)).toStrictEqual(['note://01GONE'])
+    expect(getUnresolvedReplyLinks(pieces)).toStrictEqual([pieces[0]?.href])
+  })
+
+  it('names the identifiers of a text and no title', () => {
+    expect(findNoteAddresses('[[Peas]] [[note://01A|a]] [[note://01B]] note://01C')).toStrictEqual([
+      'note://01A',
+      'note://01B',
+    ])
   })
 
   it('is a link that opens nothing when no note has the title', () => {

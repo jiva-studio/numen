@@ -53,6 +53,8 @@ export interface NoteApi {
     prose: string,
     baseline: NoteBaseline | null,
   ): Promise<Result<NoteStamp | null> | MissingNote>
+  /** The paths of the notes at the `note://` addresses, by address; an address that reaches no note has none. */
+  findNotePaths(addresses: readonly string[]): Promise<ReadonlyMap<string, string>>
   /** Makes a note called `title` at the top of the vault and returns where it is filed. */
   createNote(title: string): Promise<Result<string>>
   /** Makes a note called `title` that is the `role` of the note at `from`, and returns where it is filed. */

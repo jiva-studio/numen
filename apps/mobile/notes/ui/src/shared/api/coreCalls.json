@@ -28,7 +28,8 @@
     "DeleteNoteConnection": true,
     "CreateNoteConnectionSide": true,
     "CreateRelatedNote": true,
-    "ListBacklinks": true
+    "ListBacklinks": true,
+    "ResolveAddresses": true
   },
   "numen.v1.FileService": {
     "ListFiles": true,

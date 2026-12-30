@@ -48,6 +48,7 @@ interface FootNewNote {
 export interface HomeFootProps {
   readonly vault: Vault
   readonly files: readonly VaultFile[]
+  readonly notePaths: ReadonlyMap<string, string>
   readonly textSearch: FootTextSearch
   readonly answer: FootAnswer | null
   readonly page: FootPage

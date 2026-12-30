@@ -19,6 +19,7 @@ export {
 export { createAgentModel } from './model/createAgentModel'
 export { useChatSubscription } from './model/useChatSubscription'
 export { useChats } from './model/useChats'
+export { useNotePaths } from './model/useNotePaths'
 export { useRetentionRefresh } from './model/useRetentionRefresh'
 export { default as ChatActions } from './ui/ChatsView/ChatActions.vue'
 export { default as ChatPage } from './ui/ChatPage/ChatPage.vue'

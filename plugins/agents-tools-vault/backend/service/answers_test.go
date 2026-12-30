@@ -261,13 +261,13 @@ func getLibraryCases() []toolCase {
 		arguments: `{"query":"heron","kinds":["file","note"],"folder":"./library","limit":500}`,
 		answer: `{"query":"heron","matches":[
 			{"path":"library/Bird Guide.pdf","title":"Bird Guide","place":{"page":2},"text":"The heron waits.",
-				"start":6,"length":16,"line":1,"uri":"numen:library%2FBird%20Guide.pdf?start=6&length=16"},
+				"start":6,"length":16,"line":1,"uri":"numen:library/Bird%20Guide.pdf?start=6&length=16"},
 			{"path":"Rocks/Basalt.md","title":"Flood Basalt","text":"A volcanic rock.",
-				"start":9,"length":16,"line":2,"uri":"numen:Rocks%2FBasalt.md?start=9&length=16"},
+				"start":9,"length":16,"line":2,"uri":"numen:Rocks/Basalt.md?start=9&length=16"},
 			{"path":"library/Marsh.epub","title":"Marsh","place":{"cfi":"epubcfi(/6/4)","chapter":"The Reed Beds"},"text":"Reeds.",
-				"start":0,"length":6,"line":1,"uri":"numen:library%2FMarsh.epub?start=0&length=6"},
+				"start":0,"length":6,"line":1,"uri":"numen:library/Marsh.epub?start=0&length=6"},
 			{"path":"library/Talk.mp3","title":"Talk","place":{"positionSeconds":0,"endSeconds":4.5},"text":"Welcome.",
-				"start":0,"length":8,"line":1,"uri":"numen:library%2FTalk.mp3?start=0&length=8"}]}`,
+				"start":0,"length":8,"line":1,"uri":"numen:library/Talk.mp3?start=0&length=8"}]}`,
 		calls: []testsupport.Call{{"SearchText", host.SearchResultQuery{
 			Query: "heron", Limit: 500, PathPrefix: "library/", Kinds: []domain.SourceKind{domain.KindFile, domain.KindNote},
 		}}},
@@ -316,8 +316,8 @@ func getLibraryCases() []toolCase {
 		answer: `{"id":"search-1","isRunning":false,"isPartial":false,"isStale":false,"progress":{"step":""},"errors":[],"warnings":[],
 			"totalResults":21,"nextPageToken":"page-2","results":[
 			{"path":"books/Tides.pdf","kind":"pdf","title":"Tides","place":"page 3","text":"the tide turns",
-				"uri":"numen:books%2FTides.pdf?start=40&length=20","score":0.8},
-			{"path":"books/Moon.pdf","kind":"pdf","title":"Moon","uri":"numen:books%2FMoon.pdf","isWholeFile":true}]}`,
+				"uri":"numen:books/Tides.pdf?start=40&length=20","score":0.8},
+			{"path":"books/Moon.pdf","kind":"pdf","title":"Moon","uri":"numen:books/Moon.pdf","isWholeFile":true}]}`,
 		calls: []testsupport.Call{
 			{"StartSearch", host.SearchStart{Query: `words("tide")`, Priority: host.SearchPriorityInteractive}},
 			{"GetSearch", "search-1", host.SearchRead{Wait: 2 * time.Second, PageSize: 20}},

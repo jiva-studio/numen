@@ -20,7 +20,7 @@ A task receives the instruction sentences of the tools it is given before the pr
 
 A note an answer mentions is named as `[[Harmonic oscillator]]` — the same brackets a note is written with, resolved the same way, and pressing one opens the note in a tab next to the active tab. A name that matches no note is rendered as an unresolved link, and pressing it opens nothing. `[[note://<identifier>]]` identifies one note where a title is shared. See [Links](links.md).
 
-A passage of a book is named as `[the Remuna episode](numen:library%2FA%20Book.pdf?start=62690&length=1246)`: a document's path, percent-encoded, and the text range the search returned. Pressing one opens the document there, with the other passages of that answer highlighted.
+A passage of a book is named as `[the Remuna episode](numen:library/A%20Book.pdf?start=62690&length=1246)`: a document's path, in which white space and the characters of link syntax are percent-encoded, and the text range the search returned. Pressing one opens the document there, with the other passages of that answer highlighted.
 
 The flashcard review window opens neither link type: an answer there cites its sources in plain text, because a link cannot be opened there.
 

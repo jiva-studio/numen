@@ -33,6 +33,19 @@ describe('a turn of a chat', () => {
     expect(turn.emitted('open')).toEqual([['Seeds.md']])
   })
 
+  it.each([
+    'numen:Книги/Морской%20атлас%20%282%29.pdf?start=40&length=20',
+    `numen:${encodeURIComponent('Книги/Морской атлас (2).pdf')}?start=40&length=20`,
+  ])('opens the book at %s', async (address) => {
+    const turn = mount(ChatTurn, {
+      props: { turn: { isMine: false, text: `See [the reefs](${address}).` }, files: FILES },
+    })
+
+    await turn.get('a').trigger('click')
+
+    expect(turn.emitted('open')).toEqual([['Книги/Морской атлас (2).pdf']])
+  })
+
   it('keeps active HTML and unsafe link schemes inert', () => {
     const turn = mount(ChatTurn, {
       props: {

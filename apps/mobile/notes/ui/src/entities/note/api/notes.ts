@@ -2,7 +2,12 @@ import type { Ref } from 'vue'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatCodeClause } from '@/shared/api/errors'
 import { t } from '@/shared/lib/t'
-import { NOTE_ERROR_CODE, NOTE_ROLE, type NoteRoleCode } from '@numen/core-client'
+import {
+  NOTE_ERROR_CODE,
+  NOTE_ROLE,
+  resolveTextLinks,
+  type NoteRoleCode,
+} from '@numen/core-client'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { NoteApi, NoteRole, NoteStamp } from '../lib/note'
 
@@ -53,6 +58,13 @@ export function createNoteApi(notes: MobileClients['notes']): NoteApi {
       })
       if (answer.error) return mapNoteError(answer.error)
       return { ok: true, value: mapStamp(answer.fileStat) }
+    },
+    async findNotePaths(addresses) {
+      const text = addresses.map((address) => `[[${address}]]`).join('\n')
+      const links = await resolveTextLinks(notes, { text })
+      return new Map(
+        links.filter(({ path }) => path !== '').map(({ raw, path }) => [raw.slice(2, -2), path]),
+      )
     },
     async createNote(title) {
       return readMadePath(await notes.createNote({ title, path: '' }))

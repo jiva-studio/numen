@@ -19,13 +19,18 @@ import {
 } from '../../lib/replyLinks'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ turn: ChatTurn; files: readonly VaultFile[]; isArriving?: boolean }>()
+const props = defineProps<{
+  turn: ChatTurn
+  files: readonly VaultFile[]
+  notePaths?: ReadonlyMap<string, string>
+  isArriving?: boolean
+}>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ open: [path: string]; 'follow-chat': [href: string]; undo: [] }>()
 
 /* --------------------------------- State ---------------------------------- */
-const links = computed(() => getReplyLinkPieces(props.turn.text, props.files))
+const links = computed(() => getReplyLinkPieces(props.turn.text, props.files, props.notePaths))
 const unresolved = computed(() => getUnresolvedReplyLinks(links.value))
 const buttons = computed(() => getActionButtons(getReplyActions(props.turn)))
 const changes = computed(() =>

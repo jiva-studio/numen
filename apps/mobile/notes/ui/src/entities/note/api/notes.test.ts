@@ -163,6 +163,23 @@ describe('createNoteApi.writeNote', () => {
   })
 })
 
+describe('createNoteApi.findNotePaths', () => {
+  it('returns the path of each address that reaches a note', async () => {
+    const { api, requests } = answerWith({
+      links: [
+        { raw: '[[note://01PEAS]]', address: 'note://01PEAS', text: 'note://01PEAS' },
+        { raw: '[[note://01GONE]]', address: 'note://01GONE', text: 'note://01GONE' },
+      ],
+      resolvedAddresses: [{ address: 'note://01PEAS', path: 'Beds/Peas.md' }],
+    })
+
+    expect(await api.findNotePaths(['note://01PEAS', 'note://01GONE'])).toStrictEqual(
+      new Map([['note://01PEAS', 'Beds/Peas.md']]),
+    )
+    expect(requests).toStrictEqual([{ text: '[[note://01PEAS]]\n[[note://01GONE]]' }])
+  })
+})
+
 describe('createNoteApi.createNote', () => {
   it('makes the note at the top of the vault and returns where it is filed', async () => {
     const { api, requests } = answerWith({ path: 'Tomatoes.md' })

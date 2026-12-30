@@ -3,6 +3,8 @@ package textplace_test
 import (
 	"encoding/json"
 	"errors"
+	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -227,10 +229,36 @@ func TestGetNextStartAndCheckStart(t *testing.T) {
 }
 
 func TestFormatAddresses(t *testing.T) {
-	if got := textplace.FormatAddress("books/my book.pdf", 12, 34); got != "numen:books%2Fmy%20book.pdf?start=12&length=34" {
+	if got := textplace.FormatAddress("books/my book.pdf", 12, 34); got != "numen:books/my%20book.pdf?start=12&length=34" {
 		t.Errorf("FormatAddress = %q, want escaped passage address", got)
 	}
-	if got := textplace.FormatFileAddress("books/my book.pdf"); got != "numen:books%2Fmy%20book.pdf" {
+	if got := textplace.FormatFileAddress("books/my book.pdf"); got != "numen:books/my%20book.pdf" {
 		t.Errorf("FormatFileAddress = %q, want escaped file address", got)
+	}
+}
+
+func TestFormatFileAddressKeepsLettersAndEscapesLinkSyntax(t *testing.T) {
+	for _, tc := range []struct {
+		name, source, want string
+	}{
+		{"letters of another language", "Книги/Морской атлас.pdf", "numen:Книги/Морской%20атлас.pdf"},
+		{"letters with combining marks", "पुस्तकें/ज्वार.pdf", "numen:पुस्तकें/ज्वार.pdf"},
+		{"parentheses and brackets", "Tides (2nd) [scan].pdf", "numen:Tides%20%282nd%29%20%5Bscan%5D.pdf"},
+		{"address delimiters", "100%?#.pdf", "numen:100%25%3F%23.pdf"},
+		{"quotes, angles and a backslash", "a\"'`<b>\\.pdf", "numen:a%22%27%60%3Cb%3E%5C.pdf"},
+		{"an entity, a table bar and an at sign", "@a&amp;|b.pdf", "numen:%40a%26amp;%7Cb.pdf"},
+		{"white space and control characters", "a\u00a0b\tc\u200bd.pdf", "numen:a%C2%A0b%09c%E2%80%8Bd.pdf"},
+		{"a decomposed letter", "\u0438\u0306од.pdf", "numen:%D0%B8%CC%86од.pdf"},
+		{"bytes that are not UTF-8", "a\xffb.pdf", "numen:a%FFb.pdf"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := textplace.FormatFileAddress(tc.source)
+			if got != tc.want {
+				t.Errorf("FormatFileAddress(%q) = %q, want %q", tc.source, got, tc.want)
+			}
+			if path, err := url.PathUnescape(strings.TrimPrefix(got, "numen:")); err != nil || path != tc.source {
+				t.Errorf("%q decodes to %q, %v, want %q", got, path, err, tc.source)
+			}
+		})
 	}
 }

@@ -15,7 +15,11 @@ import { useEndScroll } from '../../model/useEndScroll'
 import ChatTurn from '../ChatTurn/ChatTurn.vue'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = withDefaults(defineProps<ChatPageProps>(), { live: null, footHeight: 0 })
+const props = withDefaults(defineProps<ChatPageProps>(), {
+  live: null,
+  footHeight: 0,
+  notePaths: () => new Map(),
+})
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
@@ -94,6 +98,7 @@ function onUndo(run: string | undefined): void {
         tabindex="-1"
         :turn="turn"
         :files="files"
+        :note-paths="notePaths"
         @open="onOpen"
         @follow-chat="emit('follow-chat', $event)"
         @undo="onUndo(turn.run)"
@@ -102,6 +107,7 @@ function onUndo(run: string | undefined): void {
         v-if="live?.text"
         :turn="{ isMine: false, text: live.text }"
         :files="files"
+        :note-paths="notePaths"
         :is-arriving="live.isRunning"
         @open="onOpen"
         @follow-chat="emit('follow-chat', $event)"

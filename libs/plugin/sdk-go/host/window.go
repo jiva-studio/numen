@@ -25,8 +25,8 @@ type OpenTab struct {
 
 // ByteSpan is a byte range in a file's text version, as a text search returns it. A span
 // address has the form numen:<path>?start=<bytes>&length=<bytes>: the path relative to the vault,
-// percent-encoded as one path segment (url.PathEscape), and start and length the byte range of the
-// span in the file's text version.
+// with at least white space and the characters of link syntax percent-encoded, and start and length the
+// byte range of the span in the file's text version.
 type ByteSpan struct{ Start, Length int }
 
 // Window is the main window of the plugin's vault. Every call needs window:focus. A path with no file

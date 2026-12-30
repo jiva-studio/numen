@@ -164,8 +164,8 @@ func TestStart(t *testing.T) {
 			t.Fatalf("unexpected running output: %+v", out)
 		}
 		if len(out.Results) != 2 ||
-			out.Results[0].URI != "numen:notes%2Fa.md?start=4&length=3" ||
-			out.Results[1].URI != "numen:books%2Fb.pdf" {
+			out.Results[0].URI != "numen:notes/a.md?start=4&length=3" ||
+			out.Results[1].URI != "numen:books/b.pdf" {
 			t.Fatalf("unexpected results: %+v", out.Results)
 		}
 		if len(out.Errors) != 1 || out.Errors[0].Suggestion != "fix" || !slices.Equal(out.Warnings, []string{"shelved: the results may be incomplete or out of date"}) {

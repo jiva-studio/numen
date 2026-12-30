@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { AlertToast, ScreenSwitch } from '@numen/mobile-ui'
 import { useRecentNotes } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
-import { ChatActions, ChatPage } from '@/features/agent-chat'
+import { ChatActions, ChatPage, useNotePaths } from '@/features/agent-chat'
 import { FileTextPage } from '@/features/file-text'
 import { ProblemRows } from '@/features/problems'
 import { VaultSheet } from '@/features/vault-switch'
@@ -89,6 +89,7 @@ const { talk, ...agentTalk } = useAgentTalk({
   saveNote: items.note.saveEdits,
   leaveNote: items.note.leaving.save,
 })
+const notePaths = useNotePaths(props.notes, talk, items.files)
 const { goBack } = items.note.leaving
 const settingsStack = useSettingsStack(pages.stack, goBack)
 const noteFile = computed(() => findPageFile(items.files.value, pages.shown.value))
@@ -161,6 +162,7 @@ function onOpenSettings(page = 'root'): void {
         :key="chat.chat.id"
         v-bind="chat"
         :files="items.files.value"
+        :note-paths="notePaths"
         :live="agentTalk.getLive(chat.chat.id)"
         :foot-height="footHeight"
         @open="openItem"
@@ -186,6 +188,7 @@ function onOpenSettings(page = 'root'): void {
       :inert="isSwitching || undefined"
       :vault="vault"
       :files="items.files.value"
+      :note-paths="notePaths"
       :text-search="{ ...search.textSearch.value, downloading: items.downloading.value }"
       :answer="talk.card.value"
       :page="footPage"

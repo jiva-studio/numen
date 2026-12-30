@@ -93,6 +93,49 @@ func TestThePlexOfThePhoneShowsTheChildOfTheOpenNote(t *testing.T) {
 	t.Fatalf("the plex of Cooking has no child before the stream ended: %v", stream.Err())
 }
 
+func TestThePhoneFindsTheNoteOfAnIdentifierInAText(t *testing.T) {
+	core := NewCore()
+	dir := t.TempDir()
+	const id = "01M02ACGM0FYMSXNDP29C90JNR"
+	port := startIn(t, core, dir)
+	address := fmt.Sprintf("http://127.0.0.1:%d", port)
+	notes := numenv1connect.NewNoteServiceClient(http.DefaultClient, address)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	stream, err := numenv1connect.NewVaultServiceClient(http.DefaultClient, address).
+		WatchVaultChanges(ctx, withToken(core, &v1.WatchVaultChangesRequest{}))
+	if err != nil {
+		t.Fatalf("WatchVaultChanges: %v", err)
+	}
+	t.Cleanup(func() {
+		if closeErr := stream.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	})
+	if !stream.Receive() {
+		t.Fatalf("WatchVaultChanges closed before its first message: %v", stream.Err())
+	}
+
+	writeNotes(t, filepath.Join(dir, "vault"), map[string]string{
+		"Bread.md": "---\ntitle: Bread\nid: " + id + "\n---\n\nflour\n",
+	})
+
+	for stream.Receive() {
+		answer, err := notes.ResolveAddresses(ctx, withToken(core, &v1.ResolveAddressesRequest{Text: "[[note://" + id + "]]"}))
+		if err != nil {
+			t.Fatalf("ResolveAddresses: %v", err)
+		}
+		for _, one := range answer.Msg.GetResolvedAddresses() {
+			if one.GetAddress() != "note://"+id || one.GetPath() != "Bread.md" {
+				t.Errorf("the identifier of Bread resolves to %v", one)
+			}
+			return
+		}
+	}
+	t.Fatalf("the identifier of Bread names no note before the stream ended: %v", stream.Err())
+}
+
 func TestANoteThatSyncWritesIntoTheVaultIsReportedToThePhone(t *testing.T) {
 	core := NewCore()
 	dir := t.TempDir()

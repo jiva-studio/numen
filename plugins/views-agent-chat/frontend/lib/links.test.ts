@@ -31,6 +31,17 @@ describe('a link to a target', () => {
     })
   })
 
+  it('reads the path from an address with readable letters and from one escaped whole', () => {
+    const target = { path: 'Книги/Морской атлас (2).pdf', start: 40, length: 20 }
+    const readable = 'numen:Книги/Морской%20атлас%20%282%29.pdf?start=40&length=20'
+    const escaped = `numen:${encodeURIComponent(target.path)}?start=40&length=20`
+
+    for (const href of [readable, encodeURI(decodeURI(readable)), escaped]) {
+      expect(parseLinkTarget(href)).toStrictEqual(target)
+    }
+    expect(extractLinkTargets(`See [the reefs](${readable}).`)).toStrictEqual([target])
+  })
+
   it('is nothing where the link is not one of ours', () => {
     for (const href of ['https://example.com/page', 'notes/entropy.md', '']) {
       expect(parseLinkTarget(href)).toBeNull()
