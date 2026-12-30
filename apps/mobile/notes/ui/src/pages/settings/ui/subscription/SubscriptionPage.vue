@@ -20,9 +20,13 @@ import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui
 import { formatBytes, reportFailure, runInBackground } from '@numen/ui'
 import { formatSubscriptionDate } from '@/entities/subscription'
 import { useUsage, type UsageApi } from '@/entities/usage'
-import { isStoreUnavailable, RestoreNoticeSheet, type StoreApi } from '@/features/store-purchase'
+import {
+  createStoreManagement,
+  isStoreUnavailable,
+  RestoreNoticeSheet,
+  type StoreApi,
+} from '@/features/store-purchase'
 import { t } from '@/shared/lib/t'
-import { useStoreManagement } from '../../model/useStoreManagement'
 import type { SubscriptionState } from '../../model/useSubscription'
 import SubscriptionPlaceholder from './SubscriptionPlaceholder.vue'
 import SubscriptionPlans from './SubscriptionPlans.vue'
@@ -55,7 +59,7 @@ const isPaymentFailed = computed(
 const isCancelAsked = ref(false)
 const isPlanChoiceShown = false
 const planName = computed(() => props.sub.plan.value?.name ?? '')
-const management = useStoreManagement(
+const management = createStoreManagement(
   props.store,
   () => props.sub.plan.value?.storeProduct?.productId ?? '',
 )
