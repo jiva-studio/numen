@@ -16,6 +16,7 @@ const SUBSCRIPTION = {
   usedBytes: 12.4 * 2 ** 30,
   quotaBytes: 20 * 2 ** 30,
   state: 'active',
+  isCanceled: false,
   store: 'googlePlay',
 } as const
 const RECORD: SubscriptionRecord = {
@@ -41,6 +42,10 @@ describe('isSubscriptionRecord', () => {
   it.each([
     ['no account', omit(RECORD, 'accountFingerprint')],
     ['no plans', omit(RECORD, 'plans')],
+    [
+      'a subscription without its cancellation',
+      { ...RECORD, subscription: omit(SUBSCRIPTION, 'isCanceled') },
+    ],
     ['a subscription without a store', { ...RECORD, subscription: omit(SUBSCRIPTION, 'store') }],
     ['a subscription in an unknown state', { ...RECORD, subscription: { ...SUBSCRIPTION, state: 'grace' } }],
     ['a choice without a role', { ...RECORD, choice: { isChosen: true } }],

@@ -11,6 +11,7 @@ const PRO: Subscription = {
   usedBytes: 4.2 * GB,
   quotaBytes: 20 * GB,
   state: 'active',
+  isCanceled: false,
   store: 'website',
 }
 

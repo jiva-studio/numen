@@ -73,6 +73,7 @@ describe('readSubscription', () => {
       usedBytes: 12.4 * GB,
       quotaBytes: 100 * GB,
       state: 'active',
+      isCanceled: false,
       store: '',
     })
   })

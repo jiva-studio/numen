@@ -12,7 +12,7 @@ import { createSyncApi, createVaultSync, createSyncedData } from '@/entities/syn
 import type { Vault } from '@/entities/vault'
 import { createCloudDataApi } from '@/entities/cloud-data'
 import { createUsageApi, type Usage } from '@/entities/usage'
-import { createSubscriptionApi } from '@/entities/subscription'
+import { createSubscriptionApi, type StoreName } from '@/entities/subscription'
 import { createSettingsState } from '@/features/settings-state'
 import type { SettingsApis } from '@/pages/settings'
 import { createPluginCaller } from '@/shared/api/pluginService'
@@ -75,7 +75,8 @@ export function createSubscription(phase: 'none' | 'active' | 'grace' | 'readOnl
  * What a story starts the phone with; with `hasNoSyncedVault` no vault of the phone is synced; `answers` replace the
  * answers of the plugin service, by method, and `identity` those of the identity calls of the core; `hasJoinedDevice`
  * adds a device that joined the identity yesterday. A call of a method `unansweredMethods` names gets no answer, and
- * the actions in `failingActions` do not work. `play` is what Google Play sells and what its account pays for.
+ * the actions in `failingActions` do not work. `play` is what Google Play sells and what its account pays for, and
+ * `storeName` is the store of the phone, Google Play when none is given.
  */
 export interface PhoneSetup {
   readonly hasIdentity?: boolean
@@ -92,13 +93,14 @@ export interface PhoneSetup {
   readonly usage?: Usage
   readonly health?: readonly StoryHealthItem[]
   readonly play?: PlayStoreSetup
+  readonly storeName?: StoreName
   readonly unansweredMethods?: readonly string[]
   readonly failingActions?: readonly ('writeSettings' | 'deleteChats' | 'deleteHistory')[]
 }
 
 /** The phone of a story, with the APIs the settings screen takes and what a story can change while it runs. */
 export function createSettingsPhone(setup: PhoneSetup = {}) {
-  const { failingActions = [] } = setup
+  const { failingActions = [], storeName = 'googlePlay' } = setup
   const identity = createStoryIdentity({
     hasIdentity: setup.hasIdentity !== false,
     isBackedUp: setup.isBackedUp !== false,
@@ -150,7 +152,7 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
   const settings = createPluginSettings(failingActions.includes('writeSettings'))
   const search = createSearchSettingsApi(createStorySearch())
   const sync = createSyncApi(plugins, SYNC_SERVICE, () => PHONE_VAULT_ID)
-  const subscriptionApi = createSubscriptionApi(plugins, 'test.account.service', { storage, identity: identityApi, storeName: 'googlePlay' })
+  const subscriptionApi = createSubscriptionApi(plugins, 'test.account.service', { storage, identity: identityApi, storeName })
   reloads.push(() => subscriptionApi.reloadForIdentity())
   const usage = createUsageApi(plugins, 'test.compute.service', { storage, identity: identityApi, getNow: getStoryNow })
   const apis: SettingsApis = {
@@ -171,7 +173,7 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
     subscription: subscriptionApi,
     purchases: createStoryPurchases(
       { plugins, subscription: subscriptionApi, usage },
-      { subscriptionsUrl: 'https://example.com/subscriptions', openLink },
+      { subscriptionsUrl: 'https://example.com/subscriptions', openLink, storeName },
       setup.play,
     ),
     usage,

@@ -46,6 +46,16 @@ describe('an action sheet', () => {
     expect(sheet.emitted('update:open')).toEqual([[false]])
   })
 
+  it('stays open on the secondary action and confirms nothing', async () => {
+    const sheet = mountSheet({ items: [], doneLabel: 'Done', secondaryLabel: 'Read more' })
+    await flushPromises()
+    getButton('Read more')?.click()
+    await flushPromises()
+    expect(sheet.emitted('secondary')).toHaveLength(1)
+    expect(sheet.emitted('done')).toBeUndefined()
+    expect(sheet.emitted('update:open')).toBeUndefined()
+  })
+
   it('closes with cancel and passes nothing on', async () => {
     const sheet = mountSheet({ doneLabel: 'Done' })
     await flushPromises()

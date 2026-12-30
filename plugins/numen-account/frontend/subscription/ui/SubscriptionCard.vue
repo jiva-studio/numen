@@ -13,7 +13,7 @@ import { ServerOff, Settings, TriangleAlert, UserRound } from '@lucide/vue'
 import { CardAction, EmptyBlock, IslandCard } from '@numen/ui'
 import { getOfferLine, START_PICK, type PlanOffer, type PlanPick } from '../lib/subscriptionView'
 import { runAfterBackup, useSubscription } from '../model/subscription'
-import { isPaymentFailed } from '../model/subscriptionAccount'
+import { isChargedAgain, isPaymentFailed } from '../model/subscriptionAccount'
 import { t } from '../../lib/t'
 import AccountActions from './AccountActions.vue'
 import BuyPlanDialog from './BuyPlanDialog.vue'
@@ -174,6 +174,8 @@ function onOpenPage(url: string): void {
         :can-unlink="canUnlink"
         :is-exporting="accountData?.state.isExporting.value === true"
         :role="billing.role"
+        :store="billing.store"
+        :is-charged-again="isChargedAgain(session.account)"
         :offers="changeOffers"
         :saving="saving"
         :current-id="currentOffer?.id ?? ''"

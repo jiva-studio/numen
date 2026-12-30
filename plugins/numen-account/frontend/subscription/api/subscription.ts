@@ -7,12 +7,9 @@ import { ReportedError, type Api, type ApiError } from '@numen/plugin-sdk'
 
 import { read } from '../../api/call'
 import { getErrorText } from '../../lib/t'
-import type { SubscriptionRole } from '../../types'
+import type { SubscriptionRole, SubscriptionStore } from '../../types'
 
 import type { BillingPeriod, SubscriptionPhase } from '../lib/subscriptionView'
-
-/** Where the subscription was bought and is managed; other is a store this version does not know. */
-type SubscriptionStore = 'website' | 'googlePlay' | 'appStore' | 'other'
 
 export type SubscriptionAction = 'changePlan' | 'openBillingPortal' | 'unlink' | 'resume'
 

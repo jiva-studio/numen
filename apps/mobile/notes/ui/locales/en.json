@@ -395,7 +395,7 @@
   "settings.identity.notDeleted": "Identity not deleted",
   "settings.identity.deleteCloudData": "Delete cloud data",
   "settings.identity.deleteCloudDataDetail": "Your account and vault copies on our servers",
-  "settings.identity.deleteCloudDataWarning": "{role, select, owner {The cloud copies of your vaults are deleted now. They cannot be restored. Your notes stay on your devices. Your subscription is cancelled now and is not charged again.} member {The cloud copies of your vaults are deleted now. They cannot be restored. Your notes stay on your devices. Your key is released and can be linked to another identity. The buyer’s subscription continues.} other {The cloud copies of your vaults are deleted now. They cannot be restored. Your notes stay on your devices.}}",
+  "settings.identity.deleteCloudDataWarning": "{role, select, owner {The cloud copies of your vaults are deleted now. They cannot be restored. Your notes stay on your devices. {isChargedByAppStore, select, true {The App Store goes on charging your subscription until you cancel it there.} other {Your subscription is cancelled now and is not charged again.}}} member {The cloud copies of your vaults are deleted now. They cannot be restored. Your notes stay on your devices. Your key is released and can be linked to another identity. The buyer’s subscription continues.} other {The cloud copies of your vaults are deleted now. They cannot be restored. Your notes stay on your devices.}}",
   "settings.identity.cloudDataDeleted": "The cloud data of this identity is deleted. Syncing is stopped.",
   "settings.identity.cloudDataNotDeleted": "Cloud data not deleted",
   "settings.devices.title": "Devices",

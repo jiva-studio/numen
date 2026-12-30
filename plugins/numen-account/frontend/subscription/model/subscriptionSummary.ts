@@ -14,6 +14,7 @@ import {
   isChosen,
   isInGooglePlay,
   isPaymentFailed,
+  isRunning,
   type SubscriptionAccount,
 } from './subscriptionAccount'
 
@@ -90,9 +91,7 @@ export function useSubscriptionSummary(
   const billingLine = computed(() => {
     if (status.value !== 'ready') return ''
     if (account.billing.value.role === 'member') return t('billing.keyOwner')
-    const isRunning =
-      phase.value === 'active' || phase.value === 'grace' || isPaymentFailed(account)
-    return isInGooglePlay(account) && isRunning ? t('billing.googlePlay') : ''
+    return isInGooglePlay(account) && isRunning(account) ? t('billing.googlePlay') : ''
   })
 
   return { view, planLine, planRow, usage, usedPercent, isFull, validity, billingLine }

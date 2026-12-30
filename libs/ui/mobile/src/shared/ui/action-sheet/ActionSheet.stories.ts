@@ -1,7 +1,7 @@
 /** Every sheet of a phone: a card with the items, and Cancel apart under it; with Done, a choice is confirmed. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { ref } from 'vue'
-import { expect, fn, userEvent, within } from 'storybook/test'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import ActionSheet from './ActionSheet.vue'
 import type { SheetAction } from './ActionSheet.types'
 
@@ -115,6 +115,27 @@ export const Confirms: Story = {
     const body = within(canvasElement.ownerDocument.body)
     await userEvent.click(await body.findByRole('button', { name: 'Dig over' }))
     await expect(args.onAct).toHaveBeenCalledWith('dig')
+  },
+}
+
+/** One thing to confirm beside a second action, which leaves the sheet open. */
+export const ConfirmsWithSecondaryAction: Story = {
+  render: (args) => ({
+    components: { ActionSheet },
+    setup: () => ({ args, isOpen: ref(true) }),
+    template: `
+      <div style="position: relative; block-size: 100dvh">
+        <ActionSheet v-model:open="isOpen" title="Herb bed" detail="Its plants go with it" :items="[]"
+          cancel-label="Cancel" done-label="Dig over" done-tone="alarm" secondary-label="Show the plants"
+          @secondary="args.onAct?.('show')" />
+      </div>
+    `,
+  }),
+  play: async ({ args, canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(await body.findByRole('button', { name: 'Show the plants' }))
+    await expect(args.onAct).toHaveBeenCalledWith('show')
+    await waitFor(() => expect(body.getByRole('button', { name: 'Dig over' })).toBeVisible())
   },
 }
 

@@ -6,7 +6,7 @@ import { DeleteCloudDataDialog, useAccountData, type AccountClient } from '../ac
 import type { SaveFile } from '../account/api/saveFile'
 import { SubscriptionCard } from '../subscription'
 import type { SubscriptionClient } from '../subscription/api/subscription'
-import type { SubscriptionRole } from '../types'
+import type { DeleteDialogProps } from '../types'
 
 type SubscriptionResponse = Awaited<ReturnType<SubscriptionClient['getSubscription']>>
 
@@ -108,17 +108,13 @@ const render = async (state: AccountStateResponse, subscription = ACTIVE) => {
       now: () => new Date('2026-11-23T12:00:00Z'),
     },
     slots: {
-      'delete-dialog': (slotProps: {
-        role: SubscriptionRole | undefined
-        onConfirm: () => void
-        onCancel: () => void
-      }) => h(DeleteCloudDataDialog, slotProps),
+      'delete-dialog': (slotProps: DeleteDialogProps) => h(DeleteCloudDataDialog, slotProps),
     },
     attachTo: document.body,
   })
   mounted.push(wrapper)
   await flushPromises()
-  return { wrapper, client, accountClient, saveFile, accountData, answer }
+  return { wrapper, client, accountClient, saveFile, accountData, answer, openExternal }
 }
 
 const findButton = (text: string) =>
@@ -339,18 +335,90 @@ describe('SubscriptionCard account actions', () => {
     expect(wrapper.text()).not.toContain('1 GB of 100 GB')
   })
 
-  it('asks the same question before it deletes the cloud data of a Google Play subscription', async () => {
-    const { accountClient } = await render(createState(), {
+  const CANCELLED = 'Your subscription is cancelled now and is not charged again.'
+  const STILL_CHARGED =
+    'The App Store goes on charging your subscription until you cancel it there.'
+  const BUYER_PAYS = 'The buyer’s subscription continues.'
+  const OUTCOMES = [CANCELLED, STILL_CHARGED, BUYER_PAYS]
+  const CONFIRM_ONLY = ['Cancel', 'Delete cloud data']
+  const WITH_STORE = ['Manage in the store', 'Cancel', 'Delete cloud data']
+
+  const getDialogButtons = (): (string | undefined)[] =>
+    Array.from(document.body.querySelectorAll('[role="alertdialog"] button'))
+      .filter((one) => !one.hasAttribute('aria-label'))
+      .map((one) => one.textContent?.trim())
+
+  it.each([
+    ['website', 'owner', CANCELLED, CONFIRM_ONLY],
+    ['googlePlay', 'owner', CANCELLED, CONFIRM_ONLY],
+    ['appStore', 'owner', STILL_CHARGED, WITH_STORE],
+    ['appStore', 'member', BUYER_PAYS, CONFIRM_ONLY],
+  ] as const)(
+    'says what the deletion does to a subscription of %s for its %s and deletes',
+    async (store, role, outcome, buttons) => {
+      const { accountClient } = await render(createState(), {
+        ...ACTIVE,
+        store,
+        role,
+        actions: [],
+      })
+      await pressMenu('Delete cloud data')
+
+      const text = getDialogText()
+      expect(OUTCOMES.filter((one) => text.includes(one))).toEqual([outcome])
+      expect(getDialogButtons()).toEqual(buttons)
+      await pressInDialog('Delete cloud data')
+      expect(accountClient.deleteCloudData).toHaveBeenCalledOnce()
+    },
+  )
+
+  it.each([
+    ['a renewed one', { phase: 'active' }, STILL_CHARGED, WITH_STORE],
+    ['one cancelled in the store', { phase: 'active', isCanceled: true }, CANCELLED, CONFIRM_ONLY],
+    ['one in its grace period', { phase: 'grace' }, STILL_CHARGED, WITH_STORE],
+    [
+      'one with a failed payment in its grace period',
+      { phase: 'grace', isPaymentFailed: true },
+      STILL_CHARGED,
+      WITH_STORE,
+    ],
+    [
+      'one the store ended in its grace period',
+      { phase: 'grace', isCanceled: true },
+      CANCELLED,
+      CONFIRM_ONLY,
+    ],
+    [
+      'one on hold after a failed payment',
+      { phase: 'readOnly', isPaymentFailed: true },
+      STILL_CHARGED,
+      WITH_STORE,
+    ],
+    ['an ended one', { phase: 'readOnly' }, CANCELLED, CONFIRM_ONLY],
+  ] as const)(
+    'says that the App Store goes on charging only when it charges again: %s',
+    async (_name, state, outcome, buttons) => {
+      await render(createState(), { ...ACTIVE, store: 'appStore', actions: [], ...state })
+      await pressMenu('Delete cloud data')
+
+      const text = getDialogText()
+      expect(OUTCOMES.filter((one) => text.includes(one))).toEqual([outcome])
+      expect(getDialogButtons()).toEqual(buttons)
+    },
+  )
+
+  it('opens the subscriptions of the App Store and keeps the question open', async () => {
+    const { accountClient, openExternal } = await render(createState(), {
       ...ACTIVE,
-      store: 'googlePlay',
+      store: 'appStore',
       actions: [],
     })
     await pressMenu('Delete cloud data')
 
-    expect(getDialogText()).toContain(
-      'Your subscription is cancelled now and is not charged again.',
-    )
-    await pressInDialog('Delete cloud data')
-    expect(accountClient.deleteCloudData).toHaveBeenCalledOnce()
+    await pressInDialog('Manage in the store')
+
+    expect(openExternal.mock.calls).toEqual([['https://apps.apple.com/account/subscriptions']])
+    expect(getDialogText()).toContain(STILL_CHARGED)
+    expect(accountClient.deleteCloudData).not.toHaveBeenCalled()
   })
 })

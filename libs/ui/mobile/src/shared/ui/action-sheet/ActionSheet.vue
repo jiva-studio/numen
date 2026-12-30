@@ -13,7 +13,7 @@
  * (`doneTone`), the alarm colour. No label wraps. An options list without a preview applies a tap and closes, with
  * Cancel alone under it. A tap on an item passes it on and closes the sheet, unless the sheet confirms: then it stays
  * open so a preview can follow the choice, the confirming button emits `done` and closes it, and Cancel tells the caller to put
- * back what it had. Cancel, Escape or a tap outside closes the sheet with `cancel`.
+ * back what it had. Given `secondaryLabel`, a button between the two emits `secondary` and leaves the sheet open. Cancel, Escape or a tap outside closes the sheet with `cancel`.
  *
  * `isMenu` makes it the menu the floating bar opens: one card rising from the bar, the title for a screen reader only,
  * the items with the lead the `lead` slot draws, the foot actions inside the card (emitted as `foot`), and no Cancel.
@@ -32,6 +32,7 @@ const props = withDefaults(defineProps<ActionSheetProps>(), {
   current: null,
   doneLabel: '',
   doneTone: undefined,
+  secondaryLabel: '',
   isMenu: false,
   awayLabel: '',
   footActions: () => [],
@@ -44,6 +45,7 @@ const emit = defineEmits<{
   act: [id: string]
   foot: [id: string]
   done: []
+  secondary: []
   cancel: []
 }>()
 
@@ -116,6 +118,14 @@ function onCancel(): void {
         @click="onDone"
       >
         {{ doneLabel }}
+      </button>
+      <button
+        v-if="secondaryLabel"
+        type="button"
+        class="sheet-button-numen card-numen action-sheet__cancel"
+        @click="emit('secondary')"
+      >
+        {{ secondaryLabel }}
       </button>
       <button
         v-if="cancelLabel"

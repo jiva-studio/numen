@@ -17,9 +17,9 @@ import { Fingerprint } from '@lucide/vue'
 import { ActionSheet, CodeHeading, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { PhoneIdentity } from '@/entities/identity'
+import { DeleteCloudDataSheet, type CloudDataState } from '@/features/cloud-data-deletion'
 import { t } from '@/shared/lib/t'
 import { breakFingerprint } from '../../lib/fingerprint'
-import type { CloudDataState } from '../../model/useCloudData'
 import type { DeviceRow, Devices } from '../../model/useDevices'
 import DeviceFacts from './DeviceFacts.vue'
 import DevicesGroup from './DevicesGroup.vue'
@@ -64,10 +64,6 @@ function onRemove(device: DeviceRow): void {
 
 function onDelete(): void {
   runInBackground(props.devices.deleteIdentity(), reportFailure)
-}
-
-function onDeleteCloudData(): void {
-  runInBackground(props.cloudData.remove(), reportFailure)
 }
 </script>
 
@@ -126,16 +122,7 @@ function onDeleteCloudData(): void {
         @open="isDeleting = true"
       />
     </SettingsGroup>
-    <ActionSheet
-      v-model:open="isDeletingCloudData"
-      :title="t('settings.identity.deleteCloudData')"
-      :detail="t('settings.identity.deleteCloudDataWarning', { role: cloudData.role.value })"
-      :items="[]"
-      :cancel-label="t('common.cancel')"
-      :done-label="t('common.delete')"
-      done-tone="alarm"
-      @done="onDeleteCloudData"
-    />
+    <DeleteCloudDataSheet v-model:open="isDeletingCloudData" :cloud-data="cloudData" />
     <ActionSheet
       v-if="opened?.isThis"
       open

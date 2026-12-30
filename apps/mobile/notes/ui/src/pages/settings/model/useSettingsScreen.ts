@@ -59,7 +59,7 @@ export function useSettingsScreen(
       nav.open('thanks')
     }),
   )
-  const account = useAccountPage(apis, sync, nav, { choice: subscription.state.choice, onFailure })
+  const account = useAccountPage(apis, sync, nav, { subscription, onFailure })
   const shownByPlugins = useProblems(apis, () => ({
     identity: sync.phoneIdentity.value,
     isVaultSynced: phoneVaults.phone.value.some((one) => one.isSynced === true),

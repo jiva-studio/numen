@@ -1,5 +1,5 @@
 import type { LegalDocument } from '@numen/plugin-sdk'
-import type { SubscriptionRole } from '../../types'
+import type { SubscriptionRole, SubscriptionStore } from '../../types'
 import type { PlanOffer } from '../lib/subscriptionView'
 
 export interface AccountActionsProps {
@@ -10,6 +10,8 @@ export interface AccountActionsProps {
   canUnlink: boolean
   isExporting: boolean
   role: SubscriptionRole | undefined
+  store: SubscriptionStore | undefined
+  isChargedAgain: boolean
   offers: readonly PlanOffer[]
   saving: string
   currentId: string

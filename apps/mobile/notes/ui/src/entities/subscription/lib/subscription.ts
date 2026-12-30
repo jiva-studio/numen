@@ -22,8 +22,8 @@ export interface SubscriptionPlan {
  * The subscription of the identity in Numen Account: its plan, the RFC 3339 time it renews or ends, the space
  * used, and its state. A cancelled one stays active until its date; one whose payment failed keeps syncing until the date; an
  * expired one leaves the vaults in the cloud read only, and so does one on hold, whose failed payment the store may still
- * charge; both dates are the day the cloud deletes the vaults. `store` is where it was bought, empty when the server did
- * not say.
+ * charge; both dates are the day the cloud deletes the vaults. `isCanceled` is whether it does not renew, in any state.
+ * `store` is where it was bought, empty when the server did not say.
  */
 export interface Subscription {
   readonly planId: string
@@ -31,6 +31,7 @@ export interface Subscription {
   readonly usedBytes: number
   readonly quotaBytes: number
   readonly state: 'active' | 'cancelled' | 'paymentFailed' | 'onHold' | 'expired'
+  readonly isCanceled: boolean
   readonly store: ServedStore | ''
 }
 
@@ -137,8 +138,14 @@ export function readSubscription(served: ServedSubscription): Subscription | nul
     usedBytes: served.usedBytes,
     quotaBytes: served.quotaBytes,
     state,
+    isCanceled: served.isCanceled === true,
     store: served.store ?? '',
   }
+}
+
+/** Whether the subscription is charged again: it renews, or its store still tries to collect a failed payment. */
+export function isChargedAgain(subscription: Subscription): boolean {
+  return !subscription.isCanceled && subscription.state !== 'expired'
 }
 
 /** The choice of the account server; a phone with no identity has chosen nothing. */

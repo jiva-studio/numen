@@ -83,6 +83,14 @@ describe('ConfirmDialog', () => {
     expect(dialog.emitted('confirm')).toBeUndefined()
   })
 
+  it('emits only secondary from the secondary button', async () => {
+    const dialog = mountDialog({ secondaryText: 'Read more' })
+    await getButton('Read more').trigger('click')
+    expect(dialog.emitted('secondary')).toHaveLength(1)
+    expect(dialog.emitted('confirm')).toBeUndefined()
+    expect(dialog.emitted('cancel')).toBeUndefined()
+  })
+
   it('does not cancel on a press inside the box', async () => {
     const dialog = mountDialog()
     await getBody().get('.confirm-dialog__text').trigger('click')

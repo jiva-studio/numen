@@ -37,7 +37,8 @@ const isSubscription = (value: unknown): value is Subscription =>
   isObject(value) &&
   hasTexts(value, ['planId', 'date', 'store']) &&
   hasNumbers(value, ['usedBytes', 'quotaBytes']) &&
-  STATES.includes(value['state'])
+  STATES.includes(value['state']) &&
+  typeof value['isCanceled'] === 'boolean'
 
 const isChoice = (value: unknown): value is AccountChoice =>
   isObject(value) && typeof value['isChosen'] === 'boolean' && hasTexts(value, ['role'])

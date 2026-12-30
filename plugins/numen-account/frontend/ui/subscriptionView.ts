@@ -7,7 +7,7 @@ import {
   type AccountClient,
 } from '../account'
 import { SubscriptionCard } from '../subscription'
-import type { SubscriptionRole } from '../types'
+import type { DeleteDialogProps } from '../types'
 import './settings.css'
 
 const MOBILE_TARGET = 'mobile.notes'
@@ -50,11 +50,7 @@ export function createSubscriptionView(
             openSettings,
           },
           {
-            'delete-dialog': (slotProps: {
-              role: SubscriptionRole | undefined
-              onConfirm: () => void
-              onCancel: () => void
-            }) => h(DeleteCloudDataDialog, slotProps),
+            'delete-dialog': (slotProps: DeleteDialogProps) => h(DeleteCloudDataDialog, slotProps),
           },
         )
     },

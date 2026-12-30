@@ -12,6 +12,7 @@ interface Knobs {
   tone: 'danger' | 'default'
   onConfirm: () => void
   onCancel: () => void
+  onSecondary: () => void
 }
 
 const meta: Meta<Knobs> = {
@@ -27,6 +28,7 @@ const meta: Meta<Knobs> = {
     tone: 'danger',
     onConfirm: fn(),
     onCancel: fn(),
+    onSecondary: fn(),
   },
   render: (args) => ({
     components: { ConfirmDialog },
@@ -61,5 +63,20 @@ export const Confirming: Story = {
     await userEvent.click(within(document.body).getByRole('button', { name: 'Delete' }))
     await expect(args.onConfirm).toHaveBeenCalledTimes(1)
     await expect(args.onCancel).not.toHaveBeenCalled()
+  },
+}
+
+/** A third action at the start of the row leaves the question open. */
+export const WithSecondaryAction: Story = {
+  render: (args) => ({
+    components: { ConfirmDialog },
+    setup: () => ({ args }),
+    template: `<ConfirmDialog :text="args.text" :tone="args.tone" label="Delete page" close-label="Close" @confirm="args.onConfirm" @cancel="args.onCancel" @secondary="args.onSecondary" confirm-text="Delete" cancel-text="Cancel" secondary-text="Show the page" />`,
+  }),
+  play: async ({ args }) => {
+    const canvas = within(document.body)
+    await userEvent.click(canvas.getByRole('button', { name: 'Show the page' }))
+    await expect(args.onSecondary).toHaveBeenCalledTimes(1)
+    await expect(canvas.getByRole('alertdialog')).toBeVisible()
   },
 }

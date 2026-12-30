@@ -493,6 +493,109 @@ describe('SettingsScreen with the cloud data of the identity', () => {
     expect(hasDeleteRow(screen)).toBe(false)
   })
 
+  const CANCELLED = 'Your subscription is cancelled now and is not charged again.'
+  const STILL_CHARGED =
+    'The App Store goes on charging your subscription until you cancel it there.'
+  const BUYER_PAYS = 'The buyer’s subscription continues.'
+  const OUTCOMES = [CANCELLED, STILL_CHARGED, BUYER_PAYS]
+  const CONFIRM_ONLY = ['Delete', 'Cancel']
+  const WITH_STORE = ['Delete', 'Manage in the store', 'Cancel']
+
+  const createBought = (store: string, role: string) => ({
+    ...createSubscription('active'),
+    store,
+    role,
+  })
+
+  const getSheet = (): Element => {
+    const sheet = document.querySelector('[role="dialog"]')
+    if (!sheet) throw new Error('no sheet')
+    return sheet
+  }
+
+  const getSheetButtons = (): string[] =>
+    [...getSheet().querySelectorAll('button')].map((one) => one.textContent.trim())
+
+  it.each([
+    ['googlePlay', 'website', 'owner', CANCELLED, CONFIRM_ONLY],
+    ['googlePlay', 'googlePlay', 'owner', CANCELLED, CONFIRM_ONLY],
+    ['googlePlay', 'appStore', 'owner', STILL_CHARGED, CONFIRM_ONLY],
+    ['googlePlay', 'appStore', 'member', BUYER_PAYS, CONFIRM_ONLY],
+    ['appStore', 'website', 'owner', CANCELLED, CONFIRM_ONLY],
+    ['appStore', 'googlePlay', 'owner', CANCELLED, CONFIRM_ONLY],
+    ['appStore', 'appStore', 'owner', STILL_CHARGED, WITH_STORE],
+    ['appStore', 'appStore', 'member', BUYER_PAYS, CONFIRM_ONLY],
+  ] as const)(
+    'says on a phone of %s what the deletion does to a subscription of %s for its %s',
+    async (storeName, store, role, outcome, buttons) => {
+      await openAccount({ storeName, subscription: createBought(store, role) })
+
+      await tap(/Delete cloud data/)
+
+      const text = getSheet().textContent
+      expect(OUTCOMES.filter((one) => text.includes(one))).toEqual([outcome])
+      expect(text).toContain('Your notes stay on your devices.')
+      expect(getSheetButtons()).toEqual(buttons)
+    },
+  )
+
+  it.each([
+    ['a renewed one', { phase: 'active' }, STILL_CHARGED, WITH_STORE],
+    ['one cancelled in the store', { phase: 'active', isCanceled: true }, CANCELLED, CONFIRM_ONLY],
+    ['one in its grace period', { phase: 'grace' }, STILL_CHARGED, WITH_STORE],
+    [
+      'one with a failed payment in its grace period',
+      { phase: 'grace', isPaymentFailed: true },
+      STILL_CHARGED,
+      WITH_STORE,
+    ],
+    [
+      'one the store ended in its grace period',
+      { phase: 'grace', isCanceled: true },
+      CANCELLED,
+      CONFIRM_ONLY,
+    ],
+    [
+      'one on hold after a failed payment',
+      { phase: 'readOnly', isPaymentFailed: true },
+      STILL_CHARGED,
+      WITH_STORE,
+    ],
+    ['an ended one', { phase: 'readOnly' }, CANCELLED, CONFIRM_ONLY],
+  ] as const)(
+    'says that the App Store goes on charging only when it charges again: %s',
+    async (_name, state, outcome, buttons) => {
+      await openAccount({
+        storeName: 'appStore',
+        subscription: { ...createBought('appStore', 'owner'), ...state },
+      })
+
+      await tap(/Delete cloud data/)
+
+      const text = getSheet().textContent
+      expect(OUTCOMES.filter((one) => text.includes(one))).toEqual([outcome])
+      expect(getSheetButtons()).toEqual(buttons)
+    },
+  )
+
+  it('opens the management of the store over the question and still deletes after it', async () => {
+    const { opened, plugin } = await openAccount({
+      storeName: 'appStore',
+      subscription: createBought('appStore', 'owner'),
+    })
+    await tap(/Delete cloud data/)
+
+    await tap('Manage in the store')
+
+    expect(opened).toHaveLength(1)
+    expect(opened[0]).toContain('https://example.com/subscriptions')
+    expect(plugin.getRequests('DeleteCloudData')).toHaveLength(0)
+    await tap('Delete')
+    await vi.waitFor(() => {
+      expect(plugin.getRequests('DeleteCloudData')).toHaveLength(1)
+    })
+  })
+
   it('asks nothing of the account server when the person cancels the sheet', async () => {
     const { screen, plugin } = await openAccount()
 

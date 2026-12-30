@@ -20,6 +20,7 @@ const createSubscription = (state: Subscription['state']): Subscription => ({
   usedBytes: 2 ** 30,
   quotaBytes: 20 * 2 ** 30,
   state,
+  isCanceled: false,
   store: '',
 })
 
