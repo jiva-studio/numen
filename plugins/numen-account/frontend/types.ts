@@ -2,14 +2,10 @@ import type { Ref } from 'vue'
 
 export type SubscriptionRole = 'owner' | 'member'
 
-/** Where the subscription was bought and is managed; other is a store this version does not know. */
-export type SubscriptionStore = 'website' | 'googlePlay' | 'appStore' | 'other'
-
 /** What the card gives the question it asks before it deletes the cloud data. */
 export interface DeleteDialogProps {
   readonly role: SubscriptionRole | undefined
-  readonly store: SubscriptionStore | undefined
-  readonly isChargedAgain: boolean
+  readonly isChargedByAppStore: boolean
   readonly onConfirm: () => void
   readonly onCancel: () => void
   readonly onOpenPage: (url: string) => void

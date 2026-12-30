@@ -99,8 +99,7 @@ function onOpenPage(url: string): void {
   <slot
     v-if="isConfirmingDelete"
     :role="role"
-    :store="store"
-    :is-charged-again="isChargedAgain"
+    :is-charged-by-app-store="isChargedByAppStore"
     :on-confirm="onConfirmDelete"
     :on-cancel="onCancelDelete"
     :on-open-page="onOpenPage"

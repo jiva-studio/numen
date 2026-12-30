@@ -7,14 +7,13 @@
  */
 import { computed } from 'vue'
 import { ConfirmDialog } from '@numen/ui'
-import type { SubscriptionRole, SubscriptionStore } from '../../types'
+import type { SubscriptionRole } from '../../types'
 import { t } from '../../lib/t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
   role?: SubscriptionRole | undefined
-  store?: SubscriptionStore | undefined
-  isChargedAgain: boolean
+  isChargedByAppStore: boolean
 }>()
 
 const emit = defineEmits<{
@@ -25,9 +24,7 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const APP_STORE_SUBSCRIPTIONS = 'https://apps.apple.com/account/subscriptions'
-const isChargedByAppStore = computed(
-  () => props.role === 'owner' && props.store === 'appStore' && props.isChargedAgain,
-)
+const isStillCharged = computed(() => props.role === 'owner' && props.isChargedByAppStore)
 </script>
 
 <template>
@@ -37,7 +34,7 @@ const isChargedByAppStore = computed(
     :close-label="t('dialog.close')"
     :confirm-text="t('cloudData.delete')"
     :cancel-text="t('dialog.cancel')"
-    :secondary-text="isChargedByAppStore ? t('cloudData.manageInStore') : ''"
+    :secondary-text="isStillCharged ? t('cloudData.manageInStore') : ''"
     @confirm="emit('confirm')"
     @cancel="emit('cancel')"
     @secondary="emit('open-page', APP_STORE_SUBSCRIPTIONS)"
@@ -45,7 +42,7 @@ const isChargedByAppStore = computed(
     <div class="subscription__delete">
       <p>{{ t('cloudData.deleteWhen') }}</p>
       <p>{{ t('cloudData.deleteLocal') }}</p>
-      <p v-if="isChargedByAppStore">{{ t('cloudData.deleteAppStoreSubscription') }}</p>
+      <p v-if="isStillCharged">{{ t('cloudData.deleteAppStoreSubscription') }}</p>
       <p v-else-if="role === 'owner'">{{ t('cloudData.deleteSubscription') }}</p>
       <p v-else-if="role === 'member'">{{ t('cloudData.deleteMemberKey') }}</p>
     </div>

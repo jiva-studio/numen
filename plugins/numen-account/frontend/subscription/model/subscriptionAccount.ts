@@ -83,9 +83,10 @@ export function isRunning(account: SubscriptionAccount): boolean {
   return phase === 'active' || phase === 'grace' || isPaymentFailed(account)
 }
 
-/** Whether the subscription is charged again: it runs and was not canceled. */
-export function isChargedAgain(account: SubscriptionAccount): boolean {
-  return isRunning(account) && account.billing.value.isCanceled !== true
+/** Whether the App Store charges the subscription again: it was bought there, runs and was not canceled. */
+export function isChargedByAppStore(account: SubscriptionAccount): boolean {
+  const { store, isCanceled } = account.billing.value
+  return store === 'appStore' && isRunning(account) && isCanceled !== true
 }
 
 /** Takes the answer of the server: an account without an identity has no phase, plan or space. */
