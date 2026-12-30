@@ -180,3 +180,15 @@ Play refuses an upload through its API until the first bundle of an app was uplo
 The store listing goes in fastlane's layout, `metadata/android/<locale>/` of `apps/mobile/notes/fastlane`, which has no listing yet, and `notes-android-google-play-listing.yml` sends it (`fastlane android listing`); with `validate_only` on, Play checks it and keeps nothing. Play ties a listing to a release, so the lane takes the newest bundle of the internal track, and fails while the track holds none.
 
 fastlane runs on the Ruby of `apps/mobile/notes/fastlane/.ruby-version`, which the development shell of `flake.nix` also provides, with the gems of `Gemfile.lock` there.
+
+## TestFlight
+
+Numen Notes for iOS (`md.numen.notes`) goes to TestFlight through `notes-ios-testflight.yml`, which a person starts by hand: Actions, Numen Notes / iOS / TestFlight, Run workflow, or `gh workflow run notes-ios-testflight.yml -f commit=<hash>`. It builds the head of the chosen branch, or the commit given in `commit`, which the branch must hold. No pull request, push or nightly starts it.
+
+The page and the libraries come from the jobs of `notes-ios.yml`, with the libraries built for a device. One job archives the release build without a signature. The next one runs nothing of the chosen commit: it signs the archive with the App Store profile, checks the signature and uploads the app with its symbols (`bundle exec fastlane ios testflight` in `apps/mobile/notes/fastlane`). The certificate stays in a keychain of the run, which the last step deletes after a failure too.
+
+The build number is the number of minutes since the start of 2026, like the version code of Android, and the runs go one at a time. The version is `<year>.<month>.<run number>`.
+
+The lane ends at the upload. It sends nothing to App Review and gives the build to no tester. `Info.plist` has no `ITSAppUsesNonExemptEncryption`, so App Store Connect asks about encryption for each build, and nobody can install the build until a person answers there.
+
+The workflow reads the repository secrets `APPLE_DISTRIBUTION_CERTIFICATE` (a p12 file in base64), `APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD` and `APPLE_NOTES_PROVISIONING_PROFILE` (the profile in base64), and the organization secrets `APPLE_STORE_TEAM_ID`, `APPLE_STORE_CONNECT_API_KEY` (the p8 file, as text or in base64), `APPLE_STORE_CONNECT_API_KEY_ID` and `APPLE_STORE_CONNECT_API_KEY_ISSUER`.

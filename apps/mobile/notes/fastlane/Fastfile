@@ -66,3 +66,24 @@ platform :android do
     )
   end
 end
+
+platform :ios do
+  desc "Upload the signed app NUMEN_IOS_IPA to TestFlight; the build goes to no tester and to no review"
+  lane :testflight do
+    key = ENV.fetch("APPLE_STORE_CONNECT_API_KEY")
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("APPLE_STORE_CONNECT_API_KEY_ID"),
+      issuer_id: ENV.fetch("APPLE_STORE_CONNECT_API_KEY_ISSUER"),
+      key_content: key,
+      is_key_content_base64: !key.include?("PRIVATE KEY"),
+    )
+    # With no changelog the lane ends at the upload and changes nothing in App Store Connect after it.
+    upload_to_testflight(
+      api_key: api_key,
+      ipa: ENV.fetch("NUMEN_IOS_IPA"),
+      skip_submission: true,
+      distribute_external: false,
+      skip_waiting_for_build_processing: true,
+    )
+  end
+end

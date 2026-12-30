@@ -1,20 +1,33 @@
 name: Numen Notes / iOS
 
 # Numen Notes for iOS, built for the simulator with no certificate and tested there: the app starts the core, and the
-# page shows what the core answers. Called by ci.yml when the core, the page or the iOS project changed.
+# page shows what the core answers. Called by ci.yml when the core, the page or the iOS project changed, and by
+# notes-ios-testflight.yml for the page and the libraries of a device.
 on:
   workflow_call:
     inputs:
       mobile_ios:
         type: boolean
         required: true
+      ref:
+        description: The commit to build; empty is the commit of the run
+        type: string
+        default: ''
+      targets:
+        description: The gomobile targets of the libraries
+        type: string
+        default: iossimulator/arm64
+      test:
+        description: Build the app and test it in the simulator
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
-  IOS_TARGETS: iossimulator/arm64
+  IOS_TARGETS: ${{ inputs.targets }}
 
 jobs:
   # `cap sync ios` needs no Mac, and a Linux runner restores the builds of the UI libraries that main saved.
@@ -26,6 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -69,20 +83,21 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       - id: go
         uses: ./.github/actions/setup-go
         with:
           go-version-file: apps/mobile/notes/go.mod
-          cache-key: ios
+          cache-key: ${{ inputs.targets }}
 
-      # The library is a function of its sources, the toolchain they pin and Xcode.
+      # The library is a function of its sources, the toolchain they pin, its targets and Xcode.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: speech
         with:
           path: apps/mobile/notes/ios/App/NumenNative/NumenSpeech.xcframework
-          key: ios-speech-${{ env.DEVELOPER_DIR }}-${{ hashFiles('plugins/engines-speech/native/**', 'apps/mobile/notes/Makefile') }}
+          key: ios-speech-${{ inputs.targets }}-${{ env.DEVELOPER_DIR }}-${{ hashFiles('plugins/engines-speech/native/**', 'apps/mobile/notes/Makefile') }}
 
       - name: Build the speech library
         if: steps.speech.outputs.cache-hit != 'true'
@@ -114,11 +129,13 @@ jobs:
   app:
     name: iOS App
     needs: [page, libraries]
+    if: inputs.test
     runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
 
       # The first boot of a simulator takes minutes, so it goes on beside the build.

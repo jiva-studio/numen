@@ -2,3 +2,6 @@ for_platform :android do
   package_name("md.numen.notes")
   json_key_data_raw(ENV["GOOGLE_PLAY_JSON_KEY"])
 end
+for_platform :ios do
+  app_identifier("md.numen.notes")
+end

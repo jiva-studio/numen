@@ -516,6 +516,7 @@ workflows:
   - .github/**
   - tests/server/**
   - apps/mobile/notes/go.mod
+  - apps/mobile/notes/fastlane/Fastfile
   - tools/checks/rules.json
   - tools/checks/lib/changed.mjs
 staging:

@@ -31,7 +31,7 @@ make ios_interface             # builds the page and copies it into the project
 open ios/App/App.xcodeproj
 ```
 
-`IOS_TARGETS=iossimulator/arm64` builds the libraries for the simulator alone. The tests of the scheme `App` run in the simulator with every server on a closed port. CI runs them in `.github/workflows/notes-ios.yml`. A debug build reads the settings file that the environment variable `NUMEN_SETTINGS_FILE` names.
+`IOS_TARGETS=iossimulator/arm64` builds the libraries for the simulator alone. The tests of the scheme `App` run in the simulator with every server on a closed port. CI runs them in `.github/workflows/notes-ios.yml`. `notes-ios-testflight.yml` signs the app and uploads it to TestFlight (`docs/publishing.md`). A debug build reads the settings file that the environment variable `NUMEN_SETTINGS_FILE` names.
 
 ## Developing in a desktop browser
 

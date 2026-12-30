@@ -56,17 +56,10 @@ jobs:
           VERSION_NAME: ${{ inputs.version-name }}
         run: |
           set -euo pipefail
-          if [ -n "$VERSION_NAME" ]; then
-            name="$VERSION_NAME"
-          elif [ "$REF_TYPE" = tag ]; then
-            name="${REF_NAME#notes-android-v}"
-          else
-            name="$(date -u +%Y.%-m).$RUN"
+          if [ -z "$VERSION_NAME" ] && [ "$REF_TYPE" = tag ]; then
+            VERSION_NAME="${REF_NAME#notes-android-v}"
           fi
-          {
-            echo "code=$(( ($(date -u +%s) - $(date -u -d 2026-01-01T00:00:00Z +%s)) / 60 ))"
-            echo "name=$name"
-          } >> "$GITHUB_OUTPUT"
+          .github/scripts/name-mobile-build.sh >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
