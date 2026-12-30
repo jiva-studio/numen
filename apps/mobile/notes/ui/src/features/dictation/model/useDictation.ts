@@ -1,7 +1,7 @@
 import { computed, onScopeDispose, ref, shallowRef, type Ref } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { t } from '@/shared/lib/t'
-import type { DictationApi } from '../api/dictation'
+import { NOT_ALLOWED, type DictationApi } from '../api/dictation'
 import {
   applyRecordingFrame,
   createRecordingSession,
@@ -15,16 +15,27 @@ import { useMicrophone } from './useMicrophone'
 
 type RecordStep = 'start' | 'stop' | 'cancel'
 
+function createOutcome() {
+  const error = ref<string | null>(null)
+  const refused = shallowRef<object | null>(null)
+  const report = (reason: string): void => {
+    if (reason === NOT_ALLOWED) refused.value = {}
+    else error.value = reason
+  }
+  return { error, refused, report }
+}
+
 /**
  * Fills the message with live speech and keeps the typed text when dictation is cancelled. `level` is the loudness of
- * the microphone from 0 to 1, and 0 while no dictation records.
+ * the microphone from 0 to 1, and 0 while no dictation records. A dictation refused because speech may not leave the
+ * phone gives no error but a new `refused`.
  */
 export function useDictation(
   message: Ref<string>,
   getApi: () => DictationApi | undefined,
   getLanguage: () => string = () => '',
 ) {
-  const error = ref<string | null>(null)
+  const { error, refused, report } = createOutcome()
   const stage = ref<'idle' | 'recording' | 'finishing'>('idle')
   const isRecording = computed(() => stage.value === 'recording')
   const isFinishing = computed(() => stage.value === 'finishing')
@@ -46,7 +57,7 @@ export function useDictation(
     }
     session.interim = ''
     message.value = getDictationText(session)
-    error.value = reason
+    report(reason)
     discard(session)
   }
 
@@ -104,5 +115,5 @@ export function useDictation(
     if (step === 'cancel') cancel()
   }
 
-  return { error, recognition, isRecording, isFinishing, level, record }
+  return { error, refused, recognition, isRecording, isFinishing, level, record }
 }

@@ -74,6 +74,8 @@ vi.mock('@numen/ui', async (importOriginal) => ({
 
 type Answer = object | ((body: Record<string, unknown>) => object | Promise<object>)
 
+const ALLOWED = { state: 'allowed' }
+
 /** The streams of the core that send nothing here: the vault, the health of the plugins and the recognized speech. */
 const OPEN_STREAMS = new Set(['WatchVaultChanges', 'WatchHealth', 'Call'])
 
@@ -88,7 +90,7 @@ function answerWith(answers: Record<string, Answer>) {
     const text = await request.text()
     const body = (text === '' ? {} : JSON.parse(text)) as Record<string, unknown>
     requests.push({ method, body })
-    const handler = answers[method]
+    const handler = answers[method] ?? (method === 'GetPermission' ? ALLOWED : undefined)
     const payload = typeof handler === 'function' ? await handler(body) : (handler ?? {})
     return new Response(JSON.stringify(payload), {
       headers: { 'content-type': 'application/json' },

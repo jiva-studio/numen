@@ -8,4 +8,5 @@ export {
   type MessageFieldWords,
   type DictationStatus,
 } from './ui/message-field'
+export type { AgentLock, AgentTap } from './lib/agent'
 export type { BarAvatar, BarView } from './types'

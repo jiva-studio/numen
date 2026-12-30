@@ -10,6 +10,7 @@ import { PageFoot, PageStack, SettingsPage } from '@numen/mobile-ui'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { SettingValue } from '@/entities/plugin-settings'
 import { formatSubscriptionDate } from '@/entities/subscription'
+import { useAiServicesSwitch } from '@/features/ai-permission'
 import { VaultNameFoot } from '@/features/vault-switch'
 import { SubscriptionThanks } from '@/features/subscription-thanks'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
@@ -42,8 +43,7 @@ const emit = defineEmits<{ failure: [failure: ActionFailure] }>()
 /* --------------------------------- State ---------------------------------- */
 const screen = useSettingsScreen(props.apis, props.stack, (failure) => emit('failure', failure))
 const themes = useThemeChoice(props.apis.themes)
-const { nav, sync, phoneVaults, settings, subscription, problems, search } = screen
-const { link } = screen.account
+const { nav, sync, phoneVaults, settings, subscription, problems, search, account: { link } } = screen
 const account = useAccountSteps(sync, nav)
 nav.onBack(endStep)
 const sections = computed(() =>
@@ -63,6 +63,7 @@ const footActions = computed(() =>
     ? SCAN_AGAIN
     : getFootActions(page.value),
 )
+const isAiOn = useAiServicesSwitch(props.apis.aiPermission, (failure) => emit('failure', failure))
 const hasNoIdentity = computed(() => props.apis.state.identity.current.value === null)
 const values = useRootValues(props.apis, screen, themes, () => getValueText('app/speech.language'))
 
@@ -136,6 +137,7 @@ function hasContent(one: Section): boolean {
     <SettingsPage v-else :heading="title">
       <RootPage
         v-if="page === 'root'"
+        v-model:ai-on="isAiOn"
         :sections="sections"
         :problems="problems.shown.value"
         :values="values"

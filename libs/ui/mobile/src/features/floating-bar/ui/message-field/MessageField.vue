@@ -13,6 +13,8 @@
  * it into the button. A swipe down or Escape closes the field, stops a running
  * dictation and keeps the text as a draft; while the final words of a dictation
  * arrive neither closes it.
+ * A tap the `lock` keeps from its action is reported as `locked` and changes nothing; with every tap locked the
+ * button is grey.
  * Clear, under a long text, empties it. A pinned field stays open. The `lead`
  * slot is a button at the start of the field, beside Clear under a long text; without it a field of one line has Back
  * there, which closes it, and a long text has the grip instead.
@@ -21,7 +23,7 @@ import { ArrowUp, MessageCircle, Mic, Square } from '@lucide/vue'
 import { computed, useTemplateRef } from 'vue'
 import { browserTimer, type Timer } from '@/shared/api/timer'
 import { FloatingButton } from '@/shared/ui/floating-button'
-import { getAgentLabel } from '../../lib/agent'
+import { getAgentLabel, type AgentLock, type AgentTap } from '../../lib/agent'
 import { useClearedText } from '../../model/useClearedText'
 import { useCloseDrag } from '../../model/useCloseDrag'
 import { useMessageField } from '../../model/useMessageField'
@@ -43,11 +45,13 @@ const props = withDefaults(
     words: MessageFieldWords
     timer?: Timer | undefined
     dictation?: DictationStatus | undefined
+    lock?: AgentLock | undefined
   }>(),
   {
     isPinned: false,
     startInset: '0rem',
     timer: () => browserTimer,
+    lock: 'none',
   },
 )
 
@@ -56,7 +60,11 @@ const text = defineModel<string>({ default: '' })
 const isOpen = defineModel<boolean>('open', { default: false })
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ send: [text: string]; record: [step: 'start' | 'stop' | 'cancel'] }>()
+const emit = defineEmits<{
+  send: [text: string]
+  record: [step: 'start' | 'stop' | 'cancel']
+  locked: [tap: AgentTap]
+}>()
 
 /* --------------------------------- State ---------------------------------- */
 const card = useTemplateRef<InstanceType<typeof FieldCard>>('card')
@@ -69,9 +77,11 @@ const message = useMessageField({
   isPinned: () => props.isPinned,
   isRecording: () => props.dictation?.isRecording === true,
   isFinishing: () => props.dictation?.isFinishing === true,
+  getLock: () => props.lock,
   timer: props.timer,
   send: (words) => emit('send', words),
   record: (step) => emit('record', step),
+  reportLocked: (tap) => emit('locked', tap),
 })
 
 const { agentPress, microphonePress, state, icon, tone, isFinishing } = message
@@ -210,6 +220,7 @@ function isOnGrip({ target }: PointerEvent): boolean {
     <FloatingButton
       ref="agent"
       class="message-field__agent"
+      :class="{ 'message-field__agent--off': lock === 'all' && !state.isRecording }"
       :tone="tone"
       :label="agentLabel"
       :disabled="isFinishing"
@@ -364,6 +375,14 @@ function isOnGrip({ target }: PointerEvent): boolean {
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+
+.message-field .message-field__agent--off {
+  color: var(--numen-hushed);
+}
+
+.message-field--open .message-field__agent--off {
+  background: var(--numen-bubble-bg);
 }
 
 .message-field--dragged .message-field__more,

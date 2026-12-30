@@ -34,6 +34,7 @@ const loadPhone = async (
 ) => {
   const phone = createStoryPhone(trouble, onPhone)
   if (trouble.subscription) await phone.subscription.read()
+  if (trouble.aiPermission) await phone.aiPermission.load()
   const vault = shallowRef<Vault>(phone.getVault())
   const lastPath = ref<string | null>(null)
   const plexPath = ref<string | null>(null)
@@ -138,7 +139,11 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
         device,
         usage,
         message,
-        agent: { ...createChatAgent(timer), ...createAgent?.(phone.notes) },
+        agent: {
+          ...createChatAgent(timer),
+          ...createAgent?.(phone.notes),
+          permission: phone.aiPermission,
+        },
         listen,
         onVaultOpened,
       }
@@ -153,7 +158,7 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
               :shown-path="plexPath" :watch="watch" :plugin-failure="failure" @change="phone.emitVaultChange" @plugin-failed="showFailure" />
           </template>
           <template #sync="{ stack, showFailure }">
-            <SettingsScreen :apis="{ ...settings.apis, usage, health }" :stack="stack" @failure="showFailure" />
+            <SettingsScreen :apis="{ ...settings.apis, usage, health, aiPermission }" :stack="stack" @failure="showFailure" />
           </template>
         </HomeScreen>
       </div>

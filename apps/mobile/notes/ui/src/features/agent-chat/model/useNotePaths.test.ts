@@ -40,11 +40,14 @@ function openReplies(saved: string) {
   const files = shallowRef<readonly VaultFile[]>([createVaultFile('Peas.md', true, false)])
   const talk = {
     chats,
-    live: computed(() => ({
-      chatId: 'beds',
-      run: 1,
-      turn: { step: '', text: live.value, isRunning: true },
-    })),
+    answers: {
+      live: computed(() => ({
+        chatId: 'beds',
+        run: 1,
+        turn: { step: '', text: live.value, isRunning: true },
+      })),
+      stop: () => undefined,
+    },
     card: computed(() => null),
   }
   const scope = effectScope()

@@ -25,6 +25,10 @@ function getPageId(page: HomePage): string {
   return page.kind === 'sync' ? page.page : page.path
 }
 
+/** Names what is on the screen: the view, and the page open over it. */
+export const getPlace = (view: string, page: HomePage | null): string =>
+  page ? [view, page.kind, getPageId(page)].join(' ') : view
+
 export const isSamePage = (one: HomePage, other: HomePage): boolean =>
   one.kind === other.kind && getPageId(one) === getPageId(other)
 

@@ -68,9 +68,10 @@ function createField(
   capture = createCapture(),
   getLanguage?: () => string,
   readLimitLine: () => Promise<string | undefined> = () => Promise.resolve(undefined),
+  isAllowed?: () => boolean,
 ) {
   const client = createMobileClients(createCoreTransport(answers)).connectionCalls
-  const api = createDictationApi(client, capture, readLimitLine)
+  const api = createDictationApi(client, capture, readLimitLine, isAllowed)
   const message = ref('Buy ')
   const scope = effectScope()
   scopes.push(scope)
@@ -305,6 +306,66 @@ describe('dictating into the phone message', () => {
     await flushPromises()
 
     expect(field.error.value).toBe('Could not start dictation.')
+  })
+
+  it.each([
+    ['refused, with no error, while speech may not leave the phone', false, null],
+    ['an error once speech may leave it', true, 'The model is downloading'],
+  ])('is %s', async (_name, isAllowed, error) => {
+    const field = createField(
+      {
+        connectionCalls: {
+          async *call() {
+            yield {
+              frame: {
+                case: 'failure',
+                value: {
+                  error: WIRE_ERROR_CODE.ALL_FAILED,
+                  failures: [
+                    { connectionName: 'On this device', reason: 'no model', code: UNAVAILABLE, retryAfterMs: 5000n },
+                    { connectionName: 'Numen Compute', reason: 'not allowed', code: UNAVAILABLE },
+                  ],
+                },
+              },
+            }
+          },
+        },
+      },
+      createCapture(),
+      undefined,
+      undefined,
+      () => isAllowed,
+    )
+    field.record('start')
+    await flushPromises()
+
+    expect(field.refused.value !== null).toBe(!isAllowed)
+    expect(field.error.value).toBe(error)
+    expect(field.isRecording.value).toBe(false)
+    expect(field.message.value).toBe('Buy ')
+    expect(field.capture.closeAudio).toHaveBeenCalledOnce()
+  })
+
+  it('goes on without the permission while the phone recognizes the speech itself', async () => {
+    const field = createField(
+      {
+        connectionCalls: {
+          async *call() {
+            yield frame('milk', true)
+            yield DONE
+          },
+        },
+      },
+      createCapture(),
+      undefined,
+      undefined,
+      () => false,
+    )
+    field.record('start')
+    await flushPromises()
+
+    expect(field.message.value).toBe('Buy milk')
+    expect(field.refused.value).toBeNull()
   })
 
   it.each([

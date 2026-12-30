@@ -1,4 +1,4 @@
-import { ref, shallowRef, type ShallowRef } from 'vue'
+import { shallowRef, type ShallowRef } from 'vue'
 import { browserKeyboard, browserTimer, type Keyboard, type Timer } from '@numen/mobile-ui'
 import { createRelations, type VaultChangeEvent } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
@@ -9,7 +9,6 @@ import {
   createOpeningPathReader,
   createPhoneVaultNotes,
   type NoteApi,
-  type NoteRequest,
   type RecentStorage,
 } from '@/entities/note'
 import {
@@ -48,7 +47,7 @@ import {
 } from '@/shared/api/clients'
 import { NumenCore } from '@/shared/api/numenCore'
 import { createRecoveryWordsApi, type RecoveryWordsApi } from '@/shared/api/recoveryWords'
-import type { ActionFailure } from '@/shared/lib/actionFailure'
+import { createFocus } from './createFocus'
 import { createIdentityApis } from './createIdentityApis'
 import { createMobileAgent } from './createMobileAgent'
 import { createSyncServices, type SyncServices } from './createSyncServices'
@@ -92,43 +91,13 @@ interface MobileServices extends Pick<SyncServices, 'sync' | 'syncedData'>, Pick
     readonly subscription: SubscriptionApi
     readonly purchases: StorePurchases
     readonly cloudData: CloudDataApi
-    readonly legal: { readonly terms: string; readonly privacy: string }
+    readonly legal: Awaited<ReturnType<typeof startCore>>['legal']
   }
   readonly openVault: ShallowRef<Vault>
   readonly device: {
     readonly timer: Timer
     readonly keyboard: Keyboard
     readonly storage: RecentStorage
-  }
-}
-
-function createFocus() {
-  const lastPath = ref<string | null>(null)
-  const plexPath = ref<string | null>(null)
-  const requested = shallowRef<NoteRequest | null>(null)
-  const failure = shallowRef<ActionFailure | null>(null)
-  return {
-    lastPath,
-    plexPath,
-    requested,
-    failure,
-    /** Sets the note for Plex to move to, so the note Plex moved to by itself is not the one it shows any more. */
-    setLastPath: (path: string): void => {
-      lastPath.value = path
-      plexPath.value = null
-    },
-    open: (path: string): void => {
-      requested.value = { path }
-    },
-    showFailure: (next: ActionFailure): void => {
-      failure.value = next
-    },
-    clear: (): void => {
-      lastPath.value = null
-      plexPath.value = null
-      requested.value = null
-      failure.value = null
-    },
   }
 }
 
@@ -167,6 +136,15 @@ function createAccount(
   }
 }
 
+function createDictation(
+  clients: ReturnType<typeof createMobileClients>,
+  agent: MobileServices['agent'],
+  readLimitLine: () => Promise<string | undefined>,
+): MobileServices['dictation'] {
+  const isAllowed = () => agent.permission.state.value === 'allowed'
+  return createDictationApi(clients.connectionCalls, NumenCore, readLimitLine, isAllowed)
+}
+
 /** Starts the native core once, wires the domain APIs over its single transport and starts the shipped plugins. */
 export async function startMobileApp(): Promise<MobileServices> {
   const core = await startCore()
@@ -177,6 +155,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   const readLimitLine = () => health.readHealthText(core.computeService, LIMIT_KEY)
   const vaults = createVaultApi(clients, dir)
   const openVault = shallowRef<Vault>(await readOpenVault(vaults))
+  const agent = createMobileAgent(core, () => openVault.value.id, readLimitLine)
   const themes = await readThemes(transport)
   const notes = createNoteApi(clients.notes)
   const focus = createFocus()
@@ -233,8 +212,8 @@ export async function startMobileApp(): Promise<MobileServices> {
     focus,
     requestedTab: tabs.requested,
     identity,
-    agent: createMobileAgent(core, () => openVault.value.id, readLimitLine),
-    dictation: createDictationApi(clients.connectionCalls, NumenCore, readLimitLine),
+    agent,
+    dictation: createDictation(clients, agent, readLimitLine),
     sync,
     syncedData,
     menu: { vaults, health, usage, subscription, sync: vaultSync },

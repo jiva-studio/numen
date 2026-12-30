@@ -4,6 +4,9 @@ import type { reserveTurn } from './saveTurn'
 
 type Writer = Extract<Awaited<ReturnType<typeof reserveTurn>>, { ok: true }>['value']
 
+/** Why an answer whose chat was deleted stops. */
+const DELETED = new Error('the chat was deleted')
+
 /** The answers the agent is giving now, each stopped once its chat is deleted. */
 export function createAnswerTasks(
   ask: Ask,
@@ -37,7 +40,7 @@ export function createAnswerTasks(
       if (turn.isRunning) writer.remember(turn.text)
     }
     const answered = await ask(question, showAndKeep, stop.signal)
-    const isDeleted = stop.signal.aborted
+    const isDeleted = stop.signal.reason === DELETED
     const saved = isDeleted ? undefined : await writer.finish(answered)
     tasks.delete(stop)
     return { answered, saved, isDeleted }
@@ -46,9 +49,14 @@ export function createAnswerTasks(
   async function stopDeletedChats(): Promise<void> {
     for (const [stop, chatId] of tasks) {
       const page = await history.getMessages({ chatId, limit: 1 })
-      if (!page.ok && page.error.code === 'not_found') stop.abort()
+      if (!page.ok && page.error.code === 'not_found') stop.abort(DELETED)
     }
   }
 
-  return { answer, stopDeletedChats, claim, release }
+  /** Stops every answer; what the agent wrote so far is saved. */
+  function stopAnswers(): void {
+    for (const stop of tasks.keys()) stop.abort()
+  }
+
+  return { answer, stopDeletedChats, stopAnswers, claim, release }
 }

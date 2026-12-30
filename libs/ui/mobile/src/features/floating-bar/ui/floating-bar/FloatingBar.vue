@@ -11,6 +11,7 @@
  */
 import { computed } from 'vue'
 import { browserKeyboard } from '@/shared/api/keyboard'
+import type { AgentTap } from '../../lib/agent'
 import { getBarPlaces, getSearchRest } from '../../lib/layout'
 import { useKeyboardInset } from '../../model/useKeyboardInset'
 import { MessageField } from '../message-field'
@@ -21,6 +22,7 @@ import type { FloatingBarProps } from './FloatingBar.types'
 const props = withDefaults(defineProps<FloatingBarProps>(), {
   hasPage: false,
   isPinned: false,
+  agentLock: 'none',
 })
 
 const view = defineModel<string>('view', { default: '' })
@@ -33,6 +35,7 @@ const emit = defineEmits<{
   'open-avatar': []
   send: [text: string]
   record: [step: 'start' | 'stop' | 'cancel']
+  locked: [tap: AgentTap]
 }>()
 
 const places = computed(() =>
@@ -57,6 +60,10 @@ function onSend(text: string): void {
 
 function onRecord(step: 'start' | 'stop' | 'cancel'): void {
   emit('record', step)
+}
+
+function onLocked(tap: AgentTap): void {
+  emit('locked', tap)
 }
 </script>
 
@@ -108,8 +115,10 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       :words="words.message"
       :timer="device?.timer"
       :dictation="device?.dictation"
+      :lock="agentLock"
       @send="onSend"
       @record="onRecord"
+      @locked="onLocked"
     >
       <template v-if="$slots.lead" #lead><slot name="lead" /></template>
     </MessageField>

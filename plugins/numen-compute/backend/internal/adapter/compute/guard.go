@@ -78,7 +78,6 @@ func isWithoutContent(request *http.Request) bool {
 		(strings.HasSuffix(request.URL.Path, modelsPath) || strings.HasSuffix(request.URL.Path, usagePath))
 }
 
-// follow runs end once withdrawn closes, unless the returned function is called before.
 func follow(withdrawn <-chan struct{}, end func()) func() {
 	stopped := make(chan struct{})
 	go func() {
@@ -93,7 +92,7 @@ func follow(withdrawn <-chan struct{}, end func()) func() {
 
 func readGuardedError(withdrawn <-chan struct{}, err error) error {
 	if isClosed(withdrawn) {
-		return errors.Join(permission.ErrNotAllowed, err)
+		return permission.ErrNotAllowed
 	}
 	return err
 }

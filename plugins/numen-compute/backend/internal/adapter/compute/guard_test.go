@@ -23,21 +23,24 @@ type openGate chan struct{}
 
 func (g openGate) Open() (<-chan struct{}, error) { return g, nil }
 
-func send(t *testing.T, client *http.Client, method, address string) (*http.Response, error) {
+func send(t *testing.T, client *http.Client, method, address string, onAnswer func()) (err error) {
 	t.Helper()
 	request, err := http.NewRequestWithContext(t.Context(), method, address, strings.NewReader("content"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	response, err := client.Do(request)
-	if err == nil {
-		t.Cleanup(func() {
-			if err := response.Body.Close(); err != nil {
-				t.Error(err)
-			}
-		})
+	if err != nil {
+		return err
 	}
-	return response, err
+	defer func() {
+		if closeErr := response.Body.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	}()
+	onAnswer()
+	_, err = io.ReadAll(response.Body)
+	return err
 }
 
 func TestAClosedGatePassesOnlyTheModelsAndTheUsage(t *testing.T) {
@@ -58,7 +61,7 @@ func TestAClosedGatePassesOnlyTheModelsAndTheUsage(t *testing.T) {
 		{http.MethodPost, "/v1/anything-new", false},
 	} {
 		got.Store(0)
-		_, err := send(t, client, one.method, server.URL+one.path)
+		err := send(t, client, one.method, server.URL+one.path, func() {})
 		if isPassed := got.Load() == 1; isPassed != one.isPassed || errors.Is(err, permission.ErrNotAllowed) == one.isPassed {
 			t.Errorf("%s %s reached the server: %v, with %v; want %v", one.method, one.path, isPassed, err, one.isPassed)
 		}
@@ -77,14 +80,14 @@ func TestAWithdrawnPermissionEndsTheAnswerThatIsRead(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	gate := make(openGate)
-	response, err := send(t, compute.Guard(server.Client(), gate), http.MethodPost, server.URL+"/v1/chat/completions")
-	if err != nil {
-		t.Fatal(err)
-	}
+	isAnswered := false
 
-	close(gate)
+	err := send(t, compute.Guard(server.Client(), gate), http.MethodPost, server.URL+"/v1/chat/completions", func() {
+		isAnswered = true
+		close(gate)
+	})
 
-	if _, err := io.ReadAll(response.Body); !errors.Is(err, permission.ErrNotAllowed) {
+	if !isAnswered || !errors.Is(err, permission.ErrNotAllowed) {
 		t.Errorf("reading the answer ended with %v, want %v", err, permission.ErrNotAllowed)
 	}
 }
@@ -100,7 +103,7 @@ func TestAWithdrawnPermissionEndsTheRequestThatWaits(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	_, err := send(t, compute.Guard(server.Client(), gate), http.MethodPost, server.URL+"/v1/listen")
+	err := send(t, compute.Guard(server.Client(), gate), http.MethodPost, server.URL+"/v1/listen", func() {})
 
 	if !errors.Is(err, permission.ErrNotAllowed) {
 		t.Errorf("the request ended with %v, want %v", err, permission.ErrNotAllowed)

@@ -1,6 +1,7 @@
 import type { Component, ShallowRef } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
 import type { ScannerCamera } from '@numen/ui'
+import type { AiPermissionApi } from '@/entities/ai-permission'
 import type { IdentityApi } from '@/entities/identity'
 import type { SearchSettingsApi } from '@/entities/semantic-search'
 import type { SyncApi, SyncedData, VaultSync } from '@/entities/synced-vault'
@@ -22,7 +23,7 @@ import type { UsageApi } from '@/entities/usage'
 /**
  * What the settings of the phone read and change, what they showed last (`state`), the opener of a web page in the
  * browser of the phone, the window that shows the vault the core opened or renamed, the addresses of the terms and the privacy
- * policy of Numen Account, the purchases in the store of the phone, the plan chosen on the page of the app there, the usage of the allowance, the health items of the plugins, the camera that reads the QR code of another device, the one
+ * policy of Numen Account, the purchases in the store of the phone, the plan chosen on the page of the app there, the usage of the allowance, the permission of the AI services, the health items of the plugins, the camera that reads the QR code of another device, the one
  * of the phone when none is given, and the previews a setting may name, drawn above the options of its sheet.
  */
 export interface SettingsApis {
@@ -50,6 +51,7 @@ export interface SettingsApis {
   readonly onVaultRename: (vault: Vault) => void
   readonly legal: { readonly terms: string; readonly privacy: string }
   readonly usage: UsageApi
+  readonly aiPermission: AiPermissionApi
   readonly health: PluginHealthApi
   readonly camera?: ScannerCamera
   readonly previews?: Readonly<Partial<Record<string, Component>>>

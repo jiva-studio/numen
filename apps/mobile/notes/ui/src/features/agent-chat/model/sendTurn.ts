@@ -205,7 +205,7 @@ export function createTurnSender(
     await sendTurn(text, target, sending)
   }
 
-  return { sendTo, stopDeletedChats: tasks.stopDeletedChats }
+  return { sendTo, stopDeletedChats: tasks.stopDeletedChats, stopAnswers: tasks.stopAnswers }
 }
 
 function addScreenContext(

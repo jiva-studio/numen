@@ -12,17 +12,18 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account/accounttest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm/llmtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/plugintest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools/toolstest"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/permission"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/fakecompute"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/httpclient"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/permissionfile"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
 	gate "github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/permission"
@@ -38,7 +39,7 @@ func newAskingWorld(t *testing.T) askingWorld {
 	t.Helper()
 	dir := t.TempDir()
 	permitted := gate.New(permissionfile.New(func() (string, error) { return dir, nil }))
-	w := newTranscriptionInWorld(t, newWorldWithGate(t, permitted, newHTTPClient(), isSignedForCompute, "session-1"))
+	w := newTranscriptionInWorld(t, newWorldWithGate(t, permitted, httpclient.New(), isSignedForCompute, "session-1"))
 	return askingWorld{transcription: w, gate: permitted}
 }
 
@@ -49,7 +50,6 @@ func (w askingWorld) decide(t *testing.T, state permission.State) {
 	}
 }
 
-// listContentPaths returns the paths of the requests the Compute server got, without those that carry no content.
 func (w askingWorld) listContentPaths() []string {
 	var paths []string
 	for _, one := range w.stand.ListBearers() {
@@ -124,7 +124,7 @@ func listContentUses() []contentUse {
 	}
 }
 
-func TestNoContentLeavesTheDeviceWithoutThePermissionOfThePerson(t *testing.T) {
+func TestContentIsNotSentWithoutPermission(t *testing.T) {
 	for _, use := range listContentUses() {
 		for _, decision := range []permission.State{permission.Undecided, permission.Off} {
 			t.Run(use.name+" while "+string(decision), func(t *testing.T) {
@@ -173,9 +173,8 @@ func TestACallWithoutThePermissionLetsTheNextConnectionAnswer(t *testing.T) {
 
 	_, err := chatWith(t, w.world, map[string]string{}, newChatRequest("Where does the heron nest?"))
 
-	failed, isAllFailed := errors.AsType[*connection.AllFailedError](err)
-	if !isAllFailed || failed.Failures[0].Code != connection.ReasonUnavailable || failed.Failures[0].RetryAfter != 0 {
-		t.Errorf("err = %v, want the connection unavailable without a wait", err)
+	if retryAfter, isTryNext := connection.IsTryNext(err); !isTryNext || retryAfter != 0 {
+		t.Errorf("err = %v asking to wait %v, want the next connection at once", err, retryAfter)
 	}
 }
 
@@ -270,7 +269,7 @@ func TestSwitchingOffEndsTheRunningTranscription(t *testing.T) {
 	}
 }
 
-func mountAsking(t *testing.T, app *App) string {
+func mountApp(t *testing.T, app *App, dataDir string) string {
 	t.Helper()
 	identityHost, toolsHost := accounttest.NewFake(t, pluginID), toolstest.NewHost(t)
 	hostServer := httptest.NewServer(newHostOf(t, map[string]map[string]string{
@@ -279,7 +278,7 @@ func mountAsking(t *testing.T, app *App) string {
 	}))
 	t.Cleanup(hostServer.Close)
 	port := hostServer.URL[strings.LastIndex(hostServer.URL, ":")+1:]
-	handler, err := servertest.NewHandler(map[string]string{hostcall.PluginTokenEnv: mountedToken, hostcall.HostPortEnv: port}, app.Mount)
+	handler, err := servertest.NewHandler(map[string]string{hostcall.PluginTokenEnv: mountedToken, hostcall.HostPortEnv: port, cache.EnvDataDir: dataDir}, app.Mount)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -324,8 +323,8 @@ func callPermission(t *testing.T, address, method, body string) (int, permission
 }
 
 func TestTheDecisionOfThePersonOutlivesTheProcess(t *testing.T) {
-	plugintest.GrantStorage(t)
-	first := mountAsking(t, NewAppWithPermission())
+	dataDir := t.TempDir()
+	first := mountApp(t, NewAppWithPermission(), dataDir)
 	if status, answer := callPermission(t, first, "GetPermission", "{}"); status != http.StatusOK || answer.State != "undecided" {
 		t.Fatalf("GetPermission before a decision answered %d %+v", status, answer)
 	}
@@ -334,15 +333,14 @@ func TestTheDecisionOfThePersonOutlivesTheProcess(t *testing.T) {
 		t.Fatalf("SetPermission answered %d %+v", status, answer)
 	}
 
-	second := mountAsking(t, NewAppWithPermission())
+	second := mountApp(t, NewAppWithPermission(), dataDir)
 	if status, answer := callPermission(t, second, "GetPermission", "{}"); status != http.StatusOK || answer.State != "allowed" {
 		t.Errorf("GetPermission of the next process answered %d %+v, want allowed", status, answer)
 	}
 }
 
 func TestAnUnknownDecisionIsRefused(t *testing.T) {
-	plugintest.GrantStorage(t)
-	address := mountAsking(t, NewAppWithPermission())
+	address := mountApp(t, NewAppWithPermission(), t.TempDir())
 
 	if status, answer := callPermission(t, address, "SetPermission", `{"state":"undecided"}`); status != http.StatusBadRequest || answer.Code != "invalid_argument" {
 		t.Errorf("SetPermission answered %d %+v, want an invalid argument", status, answer)
@@ -350,9 +348,7 @@ func TestAnUnknownDecisionIsRefused(t *testing.T) {
 }
 
 func TestAnAppThatAsksNothingServesNoPermission(t *testing.T) {
-	plugintest.GrantStorage(t)
-
-	if status, _ := callPermission(t, mountAsking(t, NewApp()), "GetPermission", "{}"); status != http.StatusNotFound {
+	if status, _ := callPermission(t, mountApp(t, NewApp(), t.TempDir()), "GetPermission", "{}"); status != http.StatusNotFound {
 		t.Errorf("GetPermission answered %d, want it not served", status)
 	}
 }

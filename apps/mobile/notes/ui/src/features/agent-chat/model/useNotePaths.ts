@@ -11,14 +11,14 @@ import type { useChats } from './useChats'
  */
 export function useNotePaths(
   notes: Pick<NoteApi, 'findNotePaths'>,
-  talk: Pick<ReturnType<typeof useChats>, 'chats' | 'live' | 'card'>,
+  talk: Pick<ReturnType<typeof useChats>, 'chats' | 'answers' | 'card'>,
   files: Readonly<Ref<readonly VaultFile[]>>,
 ): Readonly<Ref<ReadonlyMap<string, string>>> {
   const paths = shallowRef<ReadonlyMap<string, string>>(new Map())
   const addresses = computed<readonly string[]>((previous) => {
     const texts = [
       ...talk.chats.value.flatMap(({ turns }) => turns.filter(({ isMine }) => !isMine)),
-      talk.live.value?.turn,
+      talk.answers.live.value?.turn,
       talk.card.value,
     ].map((reply) => reply?.text ?? '')
     const found = [...new Set(texts.flatMap(findNoteAddresses))]

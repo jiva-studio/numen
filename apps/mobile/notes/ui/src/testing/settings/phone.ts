@@ -10,6 +10,7 @@ import { createIdentityApi } from '@/entities/identity'
 import { createSearchSettingsApi } from '@/entities/semantic-search'
 import { createSyncApi, createVaultSync, createSyncedData } from '@/entities/synced-vault'
 import type { Vault } from '@/entities/vault'
+import { createAiPermissionApi, type AiPermissionState } from '@/entities/ai-permission'
 import { createCloudDataApi } from '@/entities/cloud-data'
 import { createUsageApi, type Usage } from '@/entities/usage'
 import { createSubscriptionApi, type StoreName } from '@/entities/subscription'
@@ -32,6 +33,7 @@ import { createHistoryDataApi } from '@/features/history-data'
 import { createStoryHistoryData } from './historyData'
 import { createStoryHealth, type StoryHealthItem } from '../health'
 import StoryPlexPreview from './StoryPlexPreview.vue'
+import { createPermissionAnswers, POLICY_URL } from '../aiPermission'
 import { getStoryNow, NO_IDENTITY } from '../usage'
 import type { MemoryStoreSetup } from './memoryStore'
 import { createStoryPurchases } from './storyPurchases'
@@ -40,7 +42,7 @@ import { createPluginSettings } from './pluginSettings'
 import { CHAT_HISTORY_SERVICE, createStoryChats } from './chatSettings'
 import { createStoryIdentity } from './identityCore'
 import { createStorySearch } from './searchCore'
-import type { ScannerCamera } from '@numen/ui'
+import { reportFailure, runInBackground, type ScannerCamera } from '@numen/ui'
 
 const GB = 2 ** 30
 
@@ -97,6 +99,7 @@ export interface PhoneSetup {
   readonly themes?: SettingsApis['themes']
   readonly hasJoinedDevice?: boolean
   readonly usage?: Usage
+  readonly aiPermission?: AiPermissionState
   readonly health?: readonly StoryHealthItem[]
   readonly play?: MemoryStoreSetup
   readonly storeName?: StoreName
@@ -145,6 +148,7 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
     ListSyncedData: { entries: [] },
     SetSyncedData: {},
     GetUsage: () => setup.usage ?? NO_IDENTITY,
+    ...createPermissionAnswers(setup.aiPermission),
     ...setup.answers,
   }, setup.unansweredMethods)
   const plugins = createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch)
@@ -161,6 +165,8 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
   const subscriptionApi = createSubscriptionApi(plugins, 'test.account.service', { storage, identity: identityApi, storeName })
   reloads.push(() => subscriptionApi.reloadForIdentity())
   const usage = createUsageApi(plugins, 'test.compute.service', { storage, identity: identityApi, getNow: getStoryNow })
+  const aiPermission = createAiPermissionApi(plugins, 'test.compute.service', POLICY_URL)
+  runInBackground(aiPermission.load(), reportFailure)
   const apis: SettingsApis = {
     state: createSettingsState({ identity: identityApi, vaults: vaults.api, settings, search, storage }),
     identity: identityApi,
@@ -184,6 +190,7 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
     ),
     chosenPlan: shallowRef(null),
     usage,
+    aiPermission,
     health: createStoryHealth(setup.health ?? []),
     cloudData: createCloudDataApi(plugins, 'test.account.service'),
     search,

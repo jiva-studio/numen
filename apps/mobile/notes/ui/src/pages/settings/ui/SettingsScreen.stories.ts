@@ -35,6 +35,16 @@ export const RootWithProblemsSpread: Story = {
   },
 }
 
+/** The AI services switched off, in the group AI. */
+export const RootWithAiServicesOff: Story = {
+  args: { setup: { aiPermission: 'off' } },
+  play: async ({ canvasElement }) => {
+    const toggle = await getCanvas(canvasElement).findByRole('switch', { name: 'AI services' })
+    toggle.scrollIntoView({ block: 'center' })
+    await expect(toggle).not.toBeChecked()
+  },
+}
+
 /** No identity: what Numen Sync needs, and the pages that create it or restore it. */
 export const AccountNone: Story = { args: { setup: { hasIdentity: false }, start: ['account'] } }
 

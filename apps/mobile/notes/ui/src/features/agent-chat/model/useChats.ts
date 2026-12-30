@@ -97,7 +97,8 @@ export function useChats(options: ChatsOptions) {
     chats,
     archive,
     card: computed(() => shown.value && createCard(shown.value, chats.value)),
-    live: computed(() => live.value),
+    /** The answer the agent is giving now, and the stop of every answer, which keeps what the agent wrote. */
+    answers: { live: computed(() => live.value), stop: sender.stopAnswers },
     send: (text: string, inChat: string | null, snapshot: SendSnapshot = {}): void =>
       runInBackground(sender.sendTo(text, inChat, snapshot), reportFailure),
     /** Starts an empty chat, which ends the one before it, and returns its id. */

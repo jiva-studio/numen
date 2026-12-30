@@ -15,6 +15,7 @@ const DEV_CORE = {
   chatHistoryService: 'test.chat-history.service',
   termsUrl: 'https://example.com/terms',
   privacyUrl: 'https://example.com/privacy',
+  computePrivacyUrl: 'https://example.com/compute/privacy',
   subscriptionsUrl: 'https://example.com/subscriptions',
 }
 const DEV_CORE_LINE = JSON.stringify(DEV_CORE)

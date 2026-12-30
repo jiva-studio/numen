@@ -3,6 +3,8 @@ package service
 import (
 	"sync/atomic"
 	"testing"
+
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/httpclient"
 )
 
 func (w world) useCompute(t *testing.T) {
@@ -26,7 +28,7 @@ func TestTheToolIsOfferedOnceTheDeviceIsSignedInToCompute(t *testing.T) {
 
 func TestTheOfferEndsWhenTheSignInServerStopsGivingSessions(t *testing.T) {
 	var isRefused atomic.Bool
-	w := newWorldSignedBy(t, newHTTPClient(), func(key, message, signature []byte) bool {
+	w := newWorldSignedBy(t, httpclient.New(), func(key, message, signature []byte) bool {
 		return !isRefused.Load() && isSignedForCompute(key, message, signature)
 	}, "session-1")
 	w.useCompute(t)

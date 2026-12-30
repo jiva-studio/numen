@@ -43,7 +43,7 @@ func TestTheGateIsOpenOnlyWhileThePersonAllows(t *testing.T) {
 	}
 }
 
-func TestADecisionIsKeptAndWithdrawingItEndsWhatRuns(t *testing.T) {
+func TestSetStateStoresTheDecisionAndOffEndsRunningRequests(t *testing.T) {
 	store := &memoryStore{state: permission.Undecided}
 	g := gate.New(store)
 	if err := g.SetState(permission.Allowed); err != nil {
@@ -79,7 +79,7 @@ func TestADecisionIsKeptAndWithdrawingItEndsWhatRuns(t *testing.T) {
 	}
 }
 
-func TestAPermissionThatCannotBeKeptIsNotTaken(t *testing.T) {
+func TestAPermissionThatIsNotStoredIsNotGranted(t *testing.T) {
 	g := gate.New(&memoryStore{state: permission.Undecided, err: errDiskFull})
 
 	if err := g.SetState(permission.Allowed); !errors.Is(err, errDiskFull) || g.GetState() != permission.Undecided {
@@ -87,7 +87,7 @@ func TestAPermissionThatCannotBeKeptIsNotTaken(t *testing.T) {
 	}
 }
 
-func TestAWithdrawalThatCannotBeKeptClosesTheGate(t *testing.T) {
+func TestOffClosesTheGateEvenWhenItIsNotStored(t *testing.T) {
 	g := gate.New(&memoryStore{state: permission.Allowed, err: errDiskFull})
 
 	if err := g.SetState(permission.Off); !errors.Is(err, errDiskFull) || isOpen(g) {

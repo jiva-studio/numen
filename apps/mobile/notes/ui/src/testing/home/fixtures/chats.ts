@@ -1,6 +1,8 @@
 /** Two chats with the agent about the notebook, and an agent that answers from a few made-up rules with two models. */
 import { browserTimer, type Timer } from '@numen/mobile-ui'
 import { asValue } from '@numen/result'
+import type { AiPermissionApi } from '@/entities/ai-permission'
+import { createStoryAiPermission } from '@/testing/aiPermission'
 import type { Agent, Chat, ChatHistoryApi } from '@/features/agent-chat'
 import { createChatsArchive } from './chatsArchive'
 
@@ -148,7 +150,11 @@ const MOCKUPS = {
  */
 export const createChatAgent = (
   timer: Timer = browserTimer,
-): Agent & { readonly createChatHistory: () => ChatHistoryApi } => ({
+): Agent & {
+  readonly createChatHistory: () => ChatHistoryApi
+  readonly permission: AiPermissionApi
+} => ({
+  permission: createStoryAiPermission(),
   createChatHistory: () => createChatsArchive(CHATS, CHAT_DAYS),
   ask: (question, show) => {
     show({ step: 'search Notebook', text: '', isRunning: true })

@@ -1007,6 +1007,7 @@ function createAgentOfTheCore(
     agent: {
       ...createAgentApi(createAgentClients(transport), () => Promise.resolve(undefined)),
       createChatHistory: () => chathistorytest.createMemoryArchive(),
+      permission: agent.permission,
     },
   }
 }

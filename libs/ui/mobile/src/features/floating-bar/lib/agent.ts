@@ -14,6 +14,17 @@ export interface AgentState {
 /** What a tap on the agent button does: open the message field, start or stop a dictation, or send the text. */
 export type AgentTap = 'open' | 'start' | 'stop' | 'send'
 
+/**
+ * Which taps on the agent button only report that they were made, for the caller to ask the person something first:
+ * none, the one that sends the text, or all but the one that stops a dictation. With all, the button looks switched off.
+ */
+export type AgentLock = 'none' | 'send' | 'all'
+
+/** Whether the lock keeps a tap from its action. */
+export function isTapLocked(lock: AgentLock, tap: AgentTap): boolean {
+  return lock === 'all' ? tap !== 'stop' : lock === tap
+}
+
 /** The icon of the agent button in a state. */
 export function getAgentIcon(state: AgentState): AgentIcon {
   if (state.isRecording) return 'stop'

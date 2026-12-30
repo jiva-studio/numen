@@ -20,8 +20,14 @@ export interface DictationFrame {
   readonly openText: string
 }
 
+/** The failure of a dictation that has to leave the phone without the permission for it. */
+export const NOT_ALLOWED = 'not-allowed'
+
 /** The line Numen Compute reports about its reached limit, or nothing when it reports none. */
 type ReadLimitLine = () => Promise<string | undefined>
+
+const isUnavailable = ({ error, failures }: ConnectionCallFailure): boolean =>
+  error !== 'noConnection' && failures.at(-1)?.code === 'unavailable'
 
 const isModelMissing = ({ failures }: ConnectionCallFailure): boolean =>
   failures.every((one) => one.code === 'unavailable') &&
@@ -40,13 +46,17 @@ async function getFailureLine(
 
 /**
  * Opens the native microphone and reads the recognition through a core connection. An unavailable connection that
- * gives the time to ask again is one whose speech model is downloading.
+ * gives the time to ask again is one whose speech model is downloading. While `isAllowed` says that speech may not leave
+ * the phone, a recognition with no connection available fails with `NOT_ALLOWED`.
  */
 export function createDictationApi(
   rpc: MobileClients['connectionCalls'],
   capture: Pick<NumenCorePlugin, 'openAudio' | 'closeAudio' | 'addListener'>,
   readLimitLine: ReadLimitLine,
+  isAllowed: () => boolean = () => true,
 ) {
+  const getFailure = async (failure: ConnectionCallFailure): Promise<string> =>
+    !isAllowed() && isUnavailable(failure) ? NOT_ALLOWED : getFailureLine(failure, readLimitLine)
   const client = createConnectionCallClient(rpc)
   return {
     async open() {
@@ -98,7 +108,7 @@ export function createDictationApi(
           if (next.done)
             return next.value.ok
               ? asValue(null)
-              : asFailure(await getFailureLine(next.value.error, readLimitLine))
+              : asFailure(await getFailure(next.value.error))
           const { text, isFinal, openText } = fromBinary(speech.DictateFrameSchema, next.value)
           onFrame({ text, isFinal, openText })
         }

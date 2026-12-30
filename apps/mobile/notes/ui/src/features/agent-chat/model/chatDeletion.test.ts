@@ -1,6 +1,6 @@
 /**
- * A chat deleted while the agent answers in it, from the chats over an archive in memory to the calls of
- * ConnectionCallService held in memory.
+ * A chat deleted while the agent answers in it, and an answer stopped by the switch of the AI services, from the chats
+ * over an archive in memory to the calls of ConnectionCallService held in memory.
  */
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -83,8 +83,8 @@ function openChats(archive: chathistorytest.MemoryArchive) {
     const count = core.tasks.length
     talk.send(text, null)
     await vi.waitFor(() => expect(core.tasks).toHaveLength(count + 1))
-    await vi.waitFor(() => expect(talk.live.value?.turn.text).toBe('Half'))
-    return talk.live.value!.chatId
+    await vi.waitFor(() => expect(talk.answers.live.value?.turn.text).toBe('Half'))
+    return talk.answers.live.value!.chatId
   }
   return { ...core, talk, send }
 }
@@ -100,7 +100,7 @@ describe('a chat deleted while the agent answers', () => {
     await flushPromises()
 
     expect(chats.talk.card.value).toBeNull()
-    expect(chats.talk.live.value).toBeNull()
+    expect(chats.talk.answers.live.value).toBeNull()
     expect(chats.talk.chats.value).toEqual([])
     expect(chats.talk.archive!.catalogue.error.value).toBeNull()
   })
@@ -119,5 +119,20 @@ describe('a chat deleted while the agent answers', () => {
 
     expect(chats.canceled).toEqual([chats.tasks[0]!.callId])
     expect(chats.talk.card.value?.chatId).toBe(kept)
+  })
+})
+
+describe('an answer stopped while the agent gives it', () => {
+  it('cancels the task and keeps what the agent wrote', async () => {
+    const archive = chathistorytest.createMemoryArchive()
+    const chats = openChats(archive)
+    const chatId = await chats.send('Turn the compost')
+
+    chats.talk.answers.stop()
+    await vi.waitFor(() => expect(archive.chats.get(chatId)?.at(-1)?.status).toBe('stopped'))
+
+    expect(chats.canceled).toEqual([chats.tasks[0]!.callId])
+    expect(archive.chats.get(chatId)?.at(-1)?.text).toContain('Half')
+    expect(chats.talk.answers.live.value).toBeNull()
   })
 })

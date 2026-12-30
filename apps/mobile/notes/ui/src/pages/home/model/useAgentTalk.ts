@@ -125,11 +125,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
 
   return {
     talk,
-    /** The reply the agent is giving now in the chat, if it is giving one there. */
-    getLive: (chatId: string) => {
-      const live = talk.live.value
-      return live?.chatId === chatId ? live.turn : null
-    },
+    getModel: model.getModel,
     send: (text: string): void => runInBackground(sendTo(text), reportFailure),
     /**
      * Opens the chat on the page in place of the card once the open note is left. The chat keeps what was on the screen,
@@ -190,7 +186,7 @@ function createChatNavigation(
       if (
         local &&
         !target.messageId &&
-        (local.turns.length === 0 || talk.live.value?.chatId === target.chatId)
+        (local.turns.length === 0 || talk.answers.live.value?.chatId === target.chatId)
       ) {
         return Promise.resolve(asValue(undefined))
       }

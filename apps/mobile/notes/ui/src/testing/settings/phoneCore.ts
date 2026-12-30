@@ -21,6 +21,7 @@ export const STARTED_CORE = {
   chatHistoryService: 'test.chat-history.service',
   termsUrl: 'https://example.com/terms',
   privacyUrl: 'https://example.com/privacy',
+  computePrivacyUrl: 'https://example.com/compute/privacy',
   subscriptionsUrl: 'https://play.google.com/store/account/subscriptions',
 } as const
 
@@ -60,6 +61,7 @@ export interface PhoneCoreState {
   storePurchase: { readonly prepare: () => object; readonly report: (purchaseToken: string) => object }
   restorePurchase: (purchaseToken: string) => object
   usage: object | Failure
+  aiPermission: string
   remoteVaults: object | Failure
   isCloudDataDeleted: boolean
   isVaultSynced: boolean
@@ -155,6 +157,11 @@ function createHandlers(state: PhoneCoreState): Readonly<Partial<Record<string, 
       return {}
     },
     'test.compute.service/GetUsage': () => state.usage,
+    'test.compute.service/GetPermission': () => ({ state: state.aiPermission }),
+    'test.compute.service/SetPermission': (body) => {
+      state.aiPermission = String(body['state'])
+      return {}
+    },
   }
 }
 
@@ -165,6 +172,7 @@ export function createPhoneCore(overrides: Partial<PhoneCoreState> = {}) {
     plans: { plans: PLANS },
     storePurchase: { prepare: () => NO_NETWORK, report: () => NO_NETWORK },
     restorePurchase: () => NO_NETWORK,
+    aiPermission: 'allowed',
     usage: { percent: 42, resetsAt: '2027-01-13T21:38:47Z' },
     remoteVaults: { vaults: [createRemoteVault('Recipes')] },
     isCloudDataDeleted: false,

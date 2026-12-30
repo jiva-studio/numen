@@ -76,6 +76,7 @@ const meta: Meta = {
       const tourAgent = {
         ...createTourAgent(tour.clients, agent.listModels),
         createChatHistory: () => createChatsArchive([]),
+        permission: tour.aiPermission,
       }
       return { ...tour, message, listen, device, tourAgent }
     },

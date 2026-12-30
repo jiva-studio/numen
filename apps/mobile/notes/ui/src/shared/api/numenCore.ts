@@ -23,6 +23,7 @@ export interface NumenCorePlugin {
     chatHistoryService: string
     termsUrl: string
     privacyUrl: string
+    computePrivacyUrl: string
     subscriptionsUrl: string
   }>
   /**

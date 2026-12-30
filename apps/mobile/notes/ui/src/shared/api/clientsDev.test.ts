@@ -15,6 +15,7 @@ const DEV_CORE = {
   chatHistoryService: 'test.chat-history.service',
   termsUrl: 'https://example.com/terms',
   privacyUrl: 'https://example.com/privacy',
+  computePrivacyUrl: 'https://example.com/compute/privacy',
   subscriptionsUrl: 'https://example.com/subscriptions',
 }
 
@@ -65,7 +66,11 @@ describe('startCore in a desktop browser', () => {
       accountService: DEV_CORE.accountService,
       computeService: DEV_CORE.computeService,
       chatHistoryService: DEV_CORE.chatHistoryService,
-      legal: { terms: DEV_CORE.termsUrl, privacy: DEV_CORE.privacyUrl },
+      legal: {
+        terms: DEV_CORE.termsUrl,
+        privacy: DEV_CORE.privacyUrl,
+        computePrivacy: DEV_CORE.computePrivacyUrl,
+      },
       subscriptionsUrl: DEV_CORE.subscriptionsUrl,
     })
     expect(request).toEqual([

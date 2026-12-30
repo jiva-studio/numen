@@ -1256,3 +1256,46 @@ describe('SettingsScreen with the settings of the plugins', () => {
     expect(document.body.textContent).toContain('Width of the lines between notes')
   })
 })
+
+describe('the switch of the AI services', () => {
+  const getSwitch = (screen: VueWrapper) => screen.get('[role="switch"]')
+
+  it.each([
+    ['undecided', 'false'],
+    ['off', 'false'],
+    ['allowed', 'true'],
+  ] as const)('shows the permission %s', async (aiPermission, isChecked) => {
+    const { screen } = await openSettings({ aiPermission })
+    expect(screen.text()).toContain('Sends your data to AI companies')
+    expect(getSwitch(screen).attributes('aria-checked')).toBe(isChecked)
+  })
+
+  it('gives the permission and takes it back', async () => {
+    const { apis, plugin, screen } = await openSettings({ aiPermission: 'undecided' })
+    await getSwitch(screen).trigger('click')
+    await flushPromises()
+    expect(apis.aiPermission.state.value).toBe('allowed')
+
+    await getSwitch(screen).trigger('click')
+    await flushPromises()
+    expect(apis.aiPermission.state.value).toBe('off')
+    expect(plugin.getRequests('SetPermission').map((one) => one.body)).toEqual([
+      { state: 'allowed' },
+      { state: 'off' },
+    ])
+  })
+
+  it('stays off and says so when the phone could not keep the permission', async () => {
+    const { screen } = await openSettings({
+      aiPermission: 'undecided',
+      answers: { SetPermission: new PluginRefusal('unavailable', 'the choice could not be saved', 503) },
+    })
+    await getSwitch(screen).trigger('click')
+    await flushPromises()
+
+    expect(getSwitch(screen).attributes('aria-checked')).toBe('false')
+    expect(getFailures(screen)).toEqual([
+      { title: 'AI services', reason: 'The choice could not be saved' },
+    ])
+  })
+})

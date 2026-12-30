@@ -38,7 +38,7 @@ func NewOpen() *Gate {
 func (g *Gate) GetState() permission.State {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.readLocked()
+	g.load()
 	return g.state
 }
 
@@ -50,15 +50,15 @@ func (g *Gate) SetState(state permission.State) error {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.readLocked()
+	g.load()
 	if state == permission.Off {
-		g.takeLocked(state)
+		g.apply(state)
 		return g.store.Write(state)
 	}
 	if err := g.store.Write(state); err != nil {
 		return err
 	}
-	g.takeLocked(state)
+	g.apply(state)
 	return nil
 }
 
@@ -67,19 +67,22 @@ func (g *Gate) SetState(state permission.State) error {
 func (g *Gate) Open() (<-chan struct{}, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.readLocked()
+	g.load()
+	if g.state != permission.Allowed {
+		return nil, permission.ErrNotAllowed
+	}
 	return g.withdrawn, nil
 }
 
-func (g *Gate) readLocked() {
+func (g *Gate) load() {
 	if g.isRead {
 		return
 	}
 	g.isRead = true
-	g.takeLocked(g.store.Read())
+	g.apply(g.store.Read())
 }
 
-func (g *Gate) takeLocked(state permission.State) {
+func (g *Gate) apply(state permission.State) {
 	if state == g.state {
 		return
 	}

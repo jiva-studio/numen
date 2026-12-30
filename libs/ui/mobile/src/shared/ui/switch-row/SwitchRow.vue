@@ -1,12 +1,15 @@
 <script setup lang="ts">
-/** A row of a settings group that is on or off: its name, a quieter line under it, and the switch at its end. */
+/**
+ * A row of a settings group that is on or off: its name, a quieter line under it, and the switch at its end. A detail
+ * that must be read whole goes on over more lines.
+ */
 import { useId } from 'vue'
 import { Switch } from '@numen/ui'
 
 /* --------------------------------- Props ---------------------------------- */
 withDefaults(
-  defineProps<{ title: string; detail?: string; isBusy?: boolean; isDisabled?: boolean }>(),
-  { detail: '', isBusy: false, isDisabled: false },
+  defineProps<{ title: string; detail?: string; isBusy?: boolean; isDisabled?: boolean; isDetailWhole?: boolean }>(),
+  { detail: '', isBusy: false, isDisabled: false, isDetailWhole: false },
 )
 
 const isOn = defineModel<boolean>({ default: false })
@@ -19,7 +22,7 @@ const titleId = useId()
   <label class="numen settings-row-numen switch-row">
     <span class="switch-row__text">
       <span :id="titleId" class="switch-row__title">{{ title }}</span>
-      <span v-if="detail" class="switch-row__detail">{{ detail }}</span>
+      <span v-if="detail" class="switch-row__detail" :class="{ 'switch-row__detail--whole': isDetailWhole }">{{ detail }}</span>
     </span>
     <Switch v-model="isOn" :is-busy="isBusy" :is-disabled="isDisabled" :aria-labelledby="titleId" />
   </label>
@@ -47,5 +50,9 @@ const titleId = useId()
   margin-block-start: 0.125rem;
   color: var(--numen-hushed);
   font-size: var(--numen-text-2);
+}
+
+.switch-row__detail--whole {
+  white-space: normal;
 }
 </style>

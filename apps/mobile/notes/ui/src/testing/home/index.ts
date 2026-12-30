@@ -13,6 +13,7 @@ import { NO_APP } from '@/shared/api/numenCore'
 import { createPluginHealthApi } from '@/entities/plugin-health'
 import { asFailure, asValue } from '@numen/result'
 import { createPluginStyles, type VaultChangeEvent } from '@numen/plugin-host'
+import { createStoryAiPermission } from '@/testing/aiPermission'
 import { createStorySubscription } from '@/testing/subscription'
 import { createStoryUsage } from '@/testing/usage'
 import { createStoryCore, type StoryTrouble } from './fixtures/core'
@@ -166,6 +167,7 @@ export function createStoryPhone(
     subscription: createStorySubscription(identity, trouble.subscription),
     health: createPluginHealthApi(core.transport),
     usage: createStoryUsage().api,
+    aiPermission: createStoryAiPermission(trouble.aiPermission),
     watch: watchCore(core.listen),
   }
 }

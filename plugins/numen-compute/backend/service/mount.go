@@ -26,6 +26,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/feedruns"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/hostaudio"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/hostfiles"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/httpclient"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/offerfile"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/pendingjson"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/permissionfile"
@@ -49,13 +50,9 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/wire/usagewire"
 )
 
-const (
-	// requestTimeout bounds one call of a server that sends and answers little.
-	requestTimeout = time.Minute
-	// identityReadInterval is how often the identity of this device is read for a change that decides the offer of the
-	// tools of Compute to the agent; the host sends no event for it.
-	identityReadInterval = time.Minute
-)
+// identityReadInterval is how often the identity of this device is read for a change that decides the offer of the tools
+// of Compute to the agent; the host sends no event for it.
+const identityReadInterval = time.Minute
 
 // App is the backend of the plugin: Mount registers its services, and HandleEvent transcribes the recordings the
 // file change feed names on each onFilesChanged event while hostsettings.Store.IsTranscriptionAutomatic.
@@ -102,7 +99,7 @@ func (a *App) Mount(s *server.Server) error {
 		report:     stderr.ReportError,
 		logFailure: stderr.ReportError,
 		gate:       gate,
-	}, settings, newHTTPClient(), newStreamHTTPClient(), newStreamHTTPClient())
+	}, settings, httpclient.New(), httpclient.NewStream(), httpclient.NewStream())
 	transcriber, auto := buildTranscription(built, settings.GetLanguage, openHost(endpoint))
 	a.auto = auto
 	lifetime := context.Background()
@@ -149,22 +146,6 @@ func (a *App) Mount(s *server.Server) error {
 		return nil
 	})
 	return nil
-}
-
-func newHTTPClient() *http.Client {
-	return &http.Client{
-		Timeout: requestTimeout,
-		// A session sent to an https address never goes on to another address in clear text.
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
-}
-
-func newStreamHTTPClient() *http.Client {
-	// No timeout: a chat streams for as long as the model writes, and the chat bounds how long the server stays silent;
-	// a dictation streams for as long as the session is written, and a recording of hours takes hours to send.
-	return &http.Client{
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
 }
 
 // machine is the adapters of the host and of this machine.

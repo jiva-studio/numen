@@ -39,6 +39,7 @@ export {
 export { MessageBubble } from './shared/ui/message-bubble'
 export { ReplyText } from './shared/ui/reply-text'
 export { AnswerCard, type AnswerAction } from './shared/ui/answer-card'
+export { PermissionCard, type PermissionRow } from './shared/ui/permission-card'
 export { SheetStatus } from './shared/ui/sheet-status'
 export { RiseTransition } from './shared/ui/rise-transition'
 export { EmptyState } from './shared/ui/empty-state'
@@ -55,6 +56,8 @@ export {
   BarInput,
   ViewCapsule,
   useKeyboardInset,
+  type AgentLock,
+  type AgentTap,
   type BarAvatar,
   type BarView,
   type FloatingBarWords,

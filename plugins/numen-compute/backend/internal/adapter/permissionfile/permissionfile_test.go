@@ -50,7 +50,7 @@ func TestADamagedFileIsNoDecision(t *testing.T) {
 	}
 }
 
-func TestWithoutADataFolderNoDecisionIsKept(t *testing.T) {
+func TestADecisionIsNotStoredWithoutADataFolder(t *testing.T) {
 	file := permissionfile.New(func() (string, error) { return "", errNoFolder })
 
 	if err := file.Write(permission.Allowed); !errors.Is(err, errNoFolder) {

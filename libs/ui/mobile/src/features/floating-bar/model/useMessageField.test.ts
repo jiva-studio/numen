@@ -1,9 +1,10 @@
 import { effectScope, nextTick, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { createManualTimer } from '@/shared/fixtures/timer'
+import type { AgentLock } from '../lib/agent'
 import { useMessageField } from './useMessageField'
 
-const createField = (text = '', isOpen = false, isPinned = false) => {
+const createField = (text = '', isOpen = false, isPinned = false, lock: AgentLock = 'none') => {
   const manual = createManualTimer()
   const isRecording = ref(false)
   const isFinishing = ref(false)
@@ -14,6 +15,8 @@ const createField = (text = '', isOpen = false, isPinned = false) => {
     isPinned: () => isPinned,
     isRecording: () => isRecording.value,
     isFinishing: () => isFinishing.value,
+    getLock: () => lock,
+    reportLocked: vi.fn(),
     send: vi.fn(),
     record: vi.fn((step: 'start' | 'stop') => {
       isRecording.value = step === 'start'
@@ -223,4 +226,45 @@ it('clears the text and leaves the field open', () => {
   field.clear()
   expect(ports.text.value).toBe('')
   expect(ports.isOpen.value).toBe(true)
+})
+
+describe('a tap the lock keeps from its action', () => {
+  it('reports the sending and keeps the text and the field', () => {
+    const { ports, field } = createField('peas in March', true, false, 'send')
+    tap(field.agentPress)
+    expect(ports.reportLocked).toHaveBeenCalledExactlyOnceWith('send')
+    expect(ports.send).not.toHaveBeenCalled()
+    expect(ports.text.value).toBe('peas in March')
+    expect(ports.isOpen.value).toBe(true)
+  })
+
+  it('leaves the other taps their actions while only the sending is locked', () => {
+    const { ports, field } = createField('', false, false, 'send')
+    tap(field.agentPress)
+    expect(ports.isOpen.value).toBe(true)
+    tap(field.agentPress)
+    expect(ports.record).toHaveBeenCalledExactlyOnceWith('start')
+    expect(ports.reportLocked).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['open', false],
+    ['start', true],
+  ] as const)('reports %s while every tap is locked', (name, isOpen) => {
+    const { ports, field } = createField('', isOpen, false, 'all')
+    tap(field.agentPress)
+    expect(ports.reportLocked).toHaveBeenCalledExactlyOnceWith(name)
+    expect(ports.isOpen.value).toBe(isOpen)
+    expect(ports.record).not.toHaveBeenCalled()
+  })
+
+  it('stops a running dictation and dictates on a long press while every tap is locked', () => {
+    const { ports, field, manual } = createField('', false, false, 'all')
+    pressDown(field.agentPress)
+    manual.fire()
+    expect(ports.record).toHaveBeenLastCalledWith('start')
+    lift()
+    expect(ports.record).toHaveBeenLastCalledWith('stop')
+    expect(ports.reportLocked).not.toHaveBeenCalled()
+  })
 })

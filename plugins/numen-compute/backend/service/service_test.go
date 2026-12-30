@@ -31,6 +31,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/fakecompute"
 	accountadapter "github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/hostaudio"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/httpclient"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/offerfile"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/permission"
@@ -67,7 +68,7 @@ func isSignedForCompute(deviceSignKey, message, signature []byte) bool {
 
 func newWorld(t *testing.T, tokens ...string) world {
 	t.Helper()
-	return newWorldWithHTTPClient(t, newHTTPClient(), tokens...)
+	return newWorldWithHTTPClient(t, httpclient.New(), tokens...)
 }
 
 func newWorldWithHTTPClient(t *testing.T, httpClient *http.Client, tokens ...string) world {
@@ -117,7 +118,7 @@ func newWorldWithGate(t *testing.T, gate *permission.Gate, httpClient *http.Clie
 	}
 	audioHost := audiotest.NewHost(t)
 	host.audio = hostaudio.New(audioHost.NewClient(t))
-	built := build(host, settings, httpClient, newStreamHTTPClient(), newStreamHTTPClient())
+	built := build(host, settings, httpClient, httpclient.NewStream(), httpclient.NewStream())
 	return world{
 		provider: built.provider, built: built, caller: llmtest.NewCaller(built.provider.roles(), newComputeCall()),
 		stand: stand, standURL: listener.URL, signIn: signIn, settings: settings, health: healthHost, now: now, audio: audioHost,
@@ -202,7 +203,7 @@ func newWorldWhereTheServerChangesDuringTheSignIn(t *testing.T) (world, *fakecom
 	t.Cleanup(elsewhereListener.Close)
 	var settings *hostsettings.Store
 	var signInURL string
-	httpClient := newHTTPClient()
+	httpClient := httpclient.New()
 	httpClient.Transport = afterSignIn{next: http.DefaultTransport, run: func() {
 		settings.Apply(map[string]string{hostsettings.SettingServer: elsewhereListener.URL, hostsettings.SettingSignInServer: signInURL})
 	}}

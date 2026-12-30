@@ -16,6 +16,7 @@ interface DevCore {
   readonly chatHistoryService: string
   readonly termsUrl: string
   readonly privacyUrl: string
+  readonly computePrivacyUrl: string
   readonly subscriptionsUrl: string
 }
 
@@ -34,6 +35,7 @@ const TEXTS = [
   'chatHistoryService',
   'termsUrl',
   'privacyUrl',
+  'computePrivacyUrl',
   'subscriptionsUrl',
 ] as const satisfies readonly (keyof DevCore)[]
 

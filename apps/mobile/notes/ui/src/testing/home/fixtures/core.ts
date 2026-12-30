@@ -7,6 +7,7 @@
  */
 import { Code, ConnectError } from '@connectrpc/connect'
 import { NOTE_ERROR_CODE, NOTE_ROLE, SEARCH_MODE, type NoteRoleCode } from '@numen/core-client'
+import type { AiPermissionState } from '@/entities/ai-permission'
 import type { StoryHealthItem } from '@/testing/health'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { asFailure, asValue } from '@numen/result'
@@ -70,6 +71,7 @@ export interface StoryTrouble {
   readonly syncedVault?: Partial<WireVault>
   readonly hasNoBackup?: boolean
   readonly subscription?: 'grace' | 'readOnly'
+  readonly aiPermission?: AiPermissionState
   readonly failing?: readonly ('saveNote' | 'openFile' | 'search' | 'openVault')[]
 }
 

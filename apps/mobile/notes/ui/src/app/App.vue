@@ -73,6 +73,7 @@ const settingsApis = computed<SettingsApis | undefined>(() =>
         purchases: services.value.account.purchases,
         chosenPlan,
         usage: services.value.menu.usage,
+        aiPermission: services.value.agent.permission,
         health: services.value.menu.health,
         cloudData: services.value.account.cloudData,
         search: services.value.searchSettings,
@@ -130,6 +131,7 @@ function getLevel(): number {
           getLevel,
         },
         dictationError: dictation.error.value,
+        refusedDictation: dictation.refused.value,
         subscriptionRequest: chosenPlan,
       }"
       :plugins="{

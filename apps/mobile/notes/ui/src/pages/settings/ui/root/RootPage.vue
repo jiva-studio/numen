@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
  * The first page of the settings: what does not work, stacked, then the identity on a card of its own, and the other
- * sections in groups, each a row with its icon and its current value.
+ * sections in groups, each a row with its icon and its current value. The group of the AI starts with the switch of the
+ * services that send data to AI companies.
  */
 import { computed, ref } from 'vue'
-import { SettingsGroup, StatusStack, ValueRow } from '@numen/mobile-ui'
+import { SettingsGroup, StatusStack, SwitchRow, ValueRow } from '@numen/mobile-ui'
 import type { Problem } from '@/features/problems'
 import { t } from '@/shared/lib/t'
 import type { Section } from '../../lib/settings'
@@ -18,6 +19,7 @@ const props = defineProps<{
   values: Readonly<Partial<Record<string, string>>>
   hasNoIdentity: boolean
 }>()
+const isAiOn = defineModel<boolean>('aiOn', { required: true })
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
@@ -28,13 +30,14 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const groups = computed(() =>
-  ROOT_GROUPS.map(({ title, icons }) => ({
+  ROOT_GROUPS.map(({ title, icons, hasAiSwitch = false }) => ({
+    hasAiSwitch,
     title: title ? t(title) : '',
     rows: Object.entries(icons).flatMap(([id, icon]) => {
       const section = props.sections.find((one) => one.id === id)
       return section ? [{ id, icon, title: t(section.title), value: props.values[id] ?? '' }] : []
     }),
-  })).filter((group) => group.rows.length > 0),
+  })).filter((group) => group.hasAiSwitch || group.rows.length > 0),
 )
 const isSpread = ref(false)
 const cards = computed(() =>
@@ -58,7 +61,14 @@ const cards = computed(() =>
     :is-missing="hasNoIdentity"
     @open="emit('open', 'account')"
   />
-  <SettingsGroup v-for="group in groups" :key="group.rows[0]?.id" :title="group.title">
+  <SettingsGroup v-for="group in groups" :key="group.title" :title="group.title">
+    <SwitchRow
+      v-if="group.hasAiSwitch"
+      v-model="isAiOn"
+      :title="t('settings.aiServices')"
+      :detail="t('settings.aiServicesDetail')"
+      is-detail-whole
+    />
     <ValueRow
       v-for="row in group.rows"
       :key="row.id"

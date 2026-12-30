@@ -145,11 +145,11 @@ describe('useChats', () => {
     talk.send('When do peas go out?', null)
     await flushPromises()
     talk.dismiss()
-    expect(talk.live.value?.turn).toMatchObject({ step: 'search Beds', isRunning: true })
+    expect(talk.answers.live.value?.turn).toMatchObject({ step: 'search Beds', isRunning: true })
     agent.finish()
     await flushPromises()
     expect(talk.card.value).toBeNull()
-    expect(talk.live.value).toBeNull()
+    expect(talk.answers.live.value).toBeNull()
     expect(talk.chats.value[0]?.turns.at(-1)).toMatchObject({ text: 'Peas go out in March' })
   })
 
@@ -187,7 +187,7 @@ describe('useChats', () => {
     await flushPromises()
     ends[0]?.()
     await flushPromises()
-    expect(talk.live.value?.turn).toStrictEqual({ step: '', text: '', isRunning: true })
+    expect(talk.answers.live.value?.turn).toStrictEqual({ step: '', text: '', isRunning: true })
   })
 
   it('gives the chats of two phones different ids', async () => {

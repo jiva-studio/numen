@@ -29,6 +29,7 @@ const phone = vi.hoisted(() => ({
       chatHistoryService: 'test.chat-history.service',
       termsUrl: 'https://example.com/terms',
       privacyUrl: 'https://example.com/privacy',
+      computePrivacyUrl: 'https://example.com/compute/privacy',
       subscriptionsUrl: 'https://example.com/subscriptions',
     }),
   },
