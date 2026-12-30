@@ -58,8 +58,8 @@ function openReplies(saved: string) {
   return { requests, noteFiles, files, paths, write }
 }
 
-describe('the notes the replies link by identifier', () => {
-  it('are not asked for while no reply links one', async () => {
+describe('useNotePaths', () => {
+  it('sends no call while no reply links a note by identifier', async () => {
     const replies = openReplies('See [[Peas]]')
 
     await replies.write('Sow [[Beans]] and [peas](numen:Peas.md)')
@@ -67,7 +67,7 @@ describe('the notes the replies link by identifier', () => {
     expect(replies.requests).toEqual([])
   })
 
-  it('are asked for once while the words of an answer arrive', async () => {
+  it('sends one call for a new identifier in an arriving answer', async () => {
     const replies = openReplies(`See [[${PEAS}]]`)
     await flushPromises()
     expect(replies.requests).toEqual([`[[${PEAS}]]`])
@@ -84,7 +84,7 @@ describe('the notes the replies link by identifier', () => {
     )
   })
 
-  it('are asked for again when the files of the vault change', async () => {
+  it('sends the call again when the files of the vault change', async () => {
     const replies = openReplies(`See [[${PEAS}]]`)
     await flushPromises()
 
