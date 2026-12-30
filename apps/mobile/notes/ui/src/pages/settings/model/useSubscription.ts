@@ -6,9 +6,16 @@
  */
 import { computed, ref, watch } from 'vue'
 import type { SubscriptionApi } from '@/entities/subscription'
-import { createStoreManagement, type StoreApi, type StorePurchaseState } from '@/features/store-purchase'
+import { createStoreManagement, useStorePurchase, type StorePurchases } from '@/features/store-purchase'
 
-export function useSubscription(api: SubscriptionApi, purchase: StorePurchaseState, store: StoreApi) {
+/** `getAccount` returns the fingerprint of the identity of the phone now, undefined without one. */
+export function useSubscription(
+  api: SubscriptionApi,
+  purchases: StorePurchases,
+  getAccount: () => string | undefined,
+) {
+  const { store } = purchases
+  const purchase = useStorePurchase({ purchases, subscription: api, getAccount })
   const subscription = api.current
   const choice = computed(() => api.known.value?.choice ?? null)
   const plans = computed(() => api.known.value?.plans ?? [])

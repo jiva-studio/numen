@@ -11,7 +11,6 @@ import { reportFailure, runInBackground } from '@numen/ui'
 import { readSearch } from '@/entities/semantic-search'
 import { usePaymentRefresh } from '@/entities/subscription'
 import { useProblems } from '@/features/problems'
-import { useStorePurchase } from '@/features/store-purchase'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import type { NavigationStack } from '@/shared/model/navigationStack'
 import type { SettingsApis } from './settingsApis'
@@ -49,12 +48,8 @@ export function useSettingsScreen(
   })
   const subscription = useSubscription(
     apis.subscription,
-    useStorePurchase({
-      purchases: apis.purchases,
-      subscription: apis.subscription,
-      getAccount: () => sync.phoneIdentity.value?.accountFingerprint,
-    }),
-    apis.purchases.store,
+    apis.purchases,
+    () => sync.phoneIdentity.value?.accountFingerprint,
   )
   onScopeDispose(
     apis.purchases.watchConfirmed(() => {
