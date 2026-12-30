@@ -65,6 +65,12 @@ func TestCheckVaultPathRefusesSensitiveFolders(t *testing.T) {
 		{"macos private var db", "/private/var/db", posixHome},
 		{"macos private var folders root", "/private/var/folders", posixHome},
 		{"macos private var tmp root", "/private/var/tmp", posixHome},
+		{"ios folder of the user", "/var/mobile/Library/Notes", posixHome},
+		{"ios private folder of the user", "/private/var/mobile/Library/Notes", posixHome},
+		{"ios containers root", "/var/mobile/Containers", posixHome},
+		{"ios private containers root", "/private/var/mobile/Containers", posixHome},
+		{"ios private containers root with trailing slash", "/private/var/mobile/Containers/", posixHome},
+		{"ios containers near-miss", "/private/var/mobile/ContainersOld/notes", posixHome},
 		{"windows folder", `C:\Windows`, windowsHome},
 		{"windows system32", `C:\Windows\System32`, windowsHome},
 		{"windows lowercase", `c:\windows\system32`, windowsHome},
@@ -92,6 +98,7 @@ func TestCheckVaultPathAllowsOrdinaryFolders(t *testing.T) {
 	t.Parallel()
 	const posixHome = "/home/alice"
 	const windowsHome = `C:\Users\alice`
+	const iosHome = "/var/mobile/Containers/Data/Application/6F1B2C3D-0000-4000-8000-000000000000"
 
 	cases := []struct {
 		name string
@@ -108,6 +115,8 @@ func TestCheckVaultPathAllowsOrdinaryFolders(t *testing.T) {
 		{"macos private var folders temp dir", "/private/var/folders/ab/cd/T/TestVault/notes", posixHome},
 		{"var tmp subdir", "/var/tmp/TestVault/notes", posixHome},
 		{"private var tmp subdir", "/private/var/tmp/TestVault/notes", posixHome},
+		{"ios app data", iosHome + "/Library/Application Support/numen/vault", iosHome},
+		{"ios private app data", "/private" + iosHome + "/Library/Application Support/numen/vault", "/private" + iosHome},
 		{"dev shm subdir", "/dev/shm/TestVault/notes", posixHome},
 		{"system prefix near-miss etcetera", "/etcetera", posixHome},
 		{"system prefix near-miss variable", "/variable/notes", posixHome},

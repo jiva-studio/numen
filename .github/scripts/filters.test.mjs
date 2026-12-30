@@ -36,6 +36,7 @@ const AREAS = [
   'ui',
   'desktop_fe',
   'mobile_fe',
+  'mobile_ios',
   'plugins_all',
   'plugin_files',
   'plugin_stories',
@@ -80,6 +81,7 @@ describe('the filters of the changed areas', () => {
       'shared_go',
       'desktop',
       'mobile',
+      'mobile_ios',
       'plugins_core',
       'workflows',
     ])
@@ -87,6 +89,7 @@ describe('the filters of the changed areas', () => {
       'ui',
       'desktop_fe',
       'mobile_fe',
+      'mobile_ios',
       'plugins_all',
       'plugin_stories',
       'workflows',
@@ -99,6 +102,7 @@ describe('the filters of the changed areas', () => {
       'shared_go',
       'desktop',
       'mobile',
+      'mobile_ios',
       'plugins_all',
       'plugins_core',
       'code',
@@ -109,6 +113,7 @@ describe('the filters of the changed areas', () => {
       'ui',
       'desktop_fe',
       'mobile_fe',
+      'mobile_ios',
       'plugins_all',
       'plugin_stories',
       'docs',
@@ -233,6 +238,7 @@ describe('the filters of the changed areas', () => {
       'structure',
       'desktop',
       'mobile',
+      'mobile_ios',
       'plugins_core',
       'code',
       'narrative',
@@ -291,10 +297,30 @@ describe('the filters of the changed areas', () => {
   })
 
   it('splits the mobile module into its Go binding and its screens', () => {
-    assert.deepEqual(getAreas('apps/mobile/notes/core/mobile.go'), ['structure', 'mobile', 'code', 'narrative', 'go'])
+    assert.deepEqual(getAreas('apps/mobile/notes/core/mobile.go'), ['structure', 'mobile', 'mobile_ios', 'code', 'narrative', 'go'])
     assert.ok(getAreas('libs/core/kernel/adapter/keychain/keychain.go').includes('structure'))
     assert.ok(getAreas('apps/mobile/notes/ui/src/App.vue').includes('mobile_fe'))
     assert.ok(!getAreas('apps/mobile/notes/ui/src/App.vue').includes('mobile'))
+  })
+
+  it('builds the iOS app for a change to its project, its core or its page', () => {
+    for (const file of [
+      'apps/mobile/notes/ios/App/App.xcodeproj/project.pbxproj',
+      'apps/mobile/notes/ios/App/AppUITests/LaunchTests.swift',
+      'apps/mobile/notes/Makefile',
+      'apps/mobile/notes/core/mobile.go',
+      'apps/mobile/notes/go.mod',
+      'apps/mobile/notes/ui/capacitor.config.ts',
+      'apps/mobile/notes/ui/src/app/App.vue',
+      'libs/ui/mobile/src/index.ts',
+      'plugins/engines-speech/native/build.sh',
+      '.github/workflows/notes-ios.yml',
+    ]) {
+      assert.ok(getAreas(file).includes('mobile_ios'), file)
+    }
+    for (const file of ['apps/mobile/notes/README.md', 'apps/desktop/notes/app/app.go', 'plugins/readers-pdf/frontend/View.vue']) {
+      assert.ok(!getAreas(file).includes('mobile_ios'), file)
+    }
   })
 
   it('runs the mobile module for a change to each plugin it requires', () => {
