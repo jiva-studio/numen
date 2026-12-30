@@ -151,6 +151,36 @@ func TestAFileListHasNoTimeUntilItIsComplete(t *testing.T) {
 	requireCompleteTimes(t, repo, getHomeVault(), map[string]time.Time{"org.example.cloud": at})
 }
 
+func TestRemoveFileListForgetsOneProviderInOneVault(t *testing.T) {
+	repo := openRepository(t)
+	at := time.Date(2026, time.December, 1, 9, 0, 0, 0, time.UTC)
+	guide, atlas := getGuide(), getGuide()
+	guide.Provider = "org.example.cloud"
+	atlas.Path, atlas.Provider = "Books/Atlas.pdf", "org.example.disk"
+	for _, v := range []domain.Vault{getHomeVault(), getOtherVault()} {
+		if err := repo.PutAbsentFiles(t.Context(), v, []vault.AbsentFile{guide, atlas}); err != nil {
+			t.Fatal(err)
+		}
+		for _, provider := range []string{"org.example.cloud", "org.example.disk"} {
+			if err := repo.PutCompleteTime(t.Context(), v, provider, at); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	if err := repo.RemoveFileList(t.Context(), getHomeVault(), "org.example.cloud"); err != nil {
+		t.Fatal(err)
+	}
+
+	requireCompleteTimes(t, repo, getHomeVault(), map[string]time.Time{"org.example.disk": at})
+	requireCompleteTimes(t, repo, getOtherVault(), map[string]time.Time{"org.example.cloud": at, "org.example.disk": at})
+	for v, want := range map[domain.Vault][]vault.AbsentFile{getHomeVault(): {atlas}, getOtherVault(): {atlas, guide}} {
+		if got, err := repo.ListAbsentFiles(t.Context(), v); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("the vault %s lists %+v (%v), want %+v", v.ID, got, err, want)
+		}
+	}
+}
+
 func requireCompleteTimes(t *testing.T, repo *absent.Repository, v domain.Vault, want map[string]time.Time) {
 	t.Helper()
 	got, err := repo.ListCompleteTimes(t.Context(), v)

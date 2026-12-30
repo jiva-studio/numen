@@ -101,7 +101,8 @@ export const PluginDataService: GenService<{
   /**
    * DeletePluginData deletes the folder of a plugin in the vault the window
    * shows and the records of the text versions the plugin made there. The
-   * files those versions were of are indexed again.
+   * files those versions were of are indexed again. The files the plugin put
+   * absent in the vault are removed from it.
    *
    * @generated from rpc numen.v1.PluginDataService.DeletePluginData
    */

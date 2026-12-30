@@ -184,13 +184,21 @@ func MountSettings(w *Routes, settingsDeps settingswiring.Parts, dialog editor.P
 	w.Installation.Mount(editor.NewRoute(windowsettings.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
 
-func MountPluginData(
-	w *Routes, vaultDeps vaultwiring.Parts, cleanup textversion.StoreCleanup,
-	getSources func() textversion.SourceRemoval, coreData map[string]textversion.DataRemoval,
-) {
+// PluginDataRemovals are what Delete data uses to remove what a plugin keeps outside its folder.
+type PluginDataRemovals struct {
+	Cleanup    textversion.StoreCleanup
+	GetSources func() textversion.SourceRemoval
+	CoreData   map[string]textversion.DataRemoval
+	Plugins    textversion.InstalledPlugins
+	Stopper    textversion.PluginStopper
+}
+
+func MountPluginData(w *Routes, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, removals PluginDataRemovals) {
 	folders := windowsettings.NewUnavailablePluginData()
 	if data := vaultwiring.OpenPluginData(vaultDeps.Options, vaultDeps.TextVersions); data != nil {
-		data = data.WithCleanup(cleanup).WithSourceRemoval(getSources).WithCoreData(coreData)
+		lists := vaultwiring.NewRemoveFileList(vaultDeps, db, removals.Plugins, w.Session.ReportFilesListed, w.Plugins.WakeSources)
+		data = data.WithCleanup(removals.Cleanup).WithSourceRemoval(removals.GetSources).WithCoreData(removals.CoreData).
+			WithFileLists(lists, removals.Stopper)
 		folders = windowsettings.NewPluginFolders(data, &w.Session.Runtime)
 	}
 	w.Installation.Mount(editor.NewRoute(windowsettings.NewPluginDataRoute(folders, w.Page.Gate.CountQuestions())))

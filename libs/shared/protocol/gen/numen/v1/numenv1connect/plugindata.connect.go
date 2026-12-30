@@ -48,7 +48,8 @@ type PluginDataServiceClient interface {
 	GetPluginData(context.Context, *connect.Request[v1.GetPluginDataRequest]) (*connect.Response[v1.GetPluginDataResponse], error)
 	// DeletePluginData deletes the folder of a plugin in the vault the window
 	// shows and the records of the text versions the plugin made there. The
-	// files those versions were of are indexed again.
+	// files those versions were of are indexed again. The files the plugin put
+	// absent in the vault are removed from it.
 	DeletePluginData(context.Context, *connect.Request[v1.DeletePluginDataRequest]) (*connect.Response[v1.DeletePluginDataResponse], error)
 }
 
@@ -101,7 +102,8 @@ type PluginDataServiceHandler interface {
 	GetPluginData(context.Context, *connect.Request[v1.GetPluginDataRequest]) (*connect.Response[v1.GetPluginDataResponse], error)
 	// DeletePluginData deletes the folder of a plugin in the vault the window
 	// shows and the records of the text versions the plugin made there. The
-	// files those versions were of are indexed again.
+	// files those versions were of are indexed again. The files the plugin put
+	// absent in the vault are removed from it.
 	DeletePluginData(context.Context, *connect.Request[v1.DeletePluginDataRequest]) (*connect.Response[v1.DeletePluginDataResponse], error)
 }
 

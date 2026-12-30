@@ -138,6 +138,9 @@ func (Settings) CheckPluginSetting(string, string, any) error { return nil }
 // SetPersistHandler is accepted and ignored.
 func (Settings) SetPersistHandler(plugindomain.PersistHandler) {}
 
+// StopPlugin has no plugin to stop.
+func (Settings) StopPlugin(context.Context, string) error { return nil }
+
 // TeardownAll has no plugin to stop.
 func (Settings) TeardownAll(context.Context, time.Duration) error { return nil }
 

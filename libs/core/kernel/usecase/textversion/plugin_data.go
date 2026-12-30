@@ -18,11 +18,32 @@ type PluginData struct {
 	cleanup    StoreCleanup
 	getSources func() SourceRemoval
 	coreData   map[string]DataRemoval
+	fileLists  FileListRemoval
+	stopper    PluginStopper
 }
 
 // DataRemoval deletes one kind of data the application keeps of a vault.
 type DataRemoval interface {
 	RemoveData(ctx context.Context, v domain.Vault) error
+}
+
+// FileListRemoval removes the files a plugin lists of a vault and this device does not hold.
+type FileListRemoval interface {
+	IsListing(ctx context.Context, v domain.Vault, pluginID string) (bool, error)
+	Execute(ctx context.Context, v domain.Vault, pluginID string) error
+}
+
+// PluginStopper stops the process of a plugin, if one runs.
+type PluginStopper interface {
+	StopPlugin(ctx context.Context, pluginID string) error
+}
+
+// WithFileLists includes the files the plugin lists of the vault in Delete data. A plugin that lists files is stopped
+// before its folder is deleted: a write in progress would put a record of these files back.
+func (u *PluginData) WithFileLists(lists FileListRemoval, stopper PluginStopper) *PluginData {
+	out := *u
+	out.fileLists, out.stopper = lists, stopper
+	return &out
 }
 
 // WithCoreData includes the data of the application in Delete data, by the id it is declared under.
@@ -57,7 +78,7 @@ type versionDeleter interface {
 // NewPluginData is the plugin folders opened through stores, with the text
 // versions recorded in versions.
 func NewPluginData(versions *Versions, stores pluginport.PluginStores) *PluginData {
-	return &PluginData{versions: versions, stores: stores, cleanup: nil, getSources: nil, coreData: nil}
+	return &PluginData{versions: versions, stores: stores, cleanup: nil, getSources: nil, coreData: nil, fileLists: nil, stopper: nil}
 }
 
 // WithSourceRemoval includes the plugin's indexed sources in Delete data.
@@ -84,8 +105,8 @@ func (u *PluginData) GetPluginData(ctx context.Context, v domain.Vault, pluginID
 	return size, nil
 }
 
-// DeletePluginData deletes the data of the application under the id, or the plugin's folder in the vault and
-// its text versions. The files whose versions changed are reported to the
+// DeletePluginData deletes the data of the application under the id, or the plugin's folder in the vault, the files
+// it lists of the vault and its text versions. The files whose versions changed are reported to the
 // listener, which reindexes them.
 func (u *PluginData) DeletePluginData(ctx context.Context, v domain.Vault, pluginID string) error {
 	return u.DeleteConfirmed(ctx, v, pluginID, false)
@@ -108,13 +129,41 @@ func (u *PluginData) DeleteConfirmed(ctx context.Context, v domain.Vault, plugin
 		}
 		return u.versions.DeletePluginVersions(ctx, v, pluginID)
 	}
-	if err := u.stores.DeleteFolder(ctx, v, pluginID); err != nil {
-		return fmt.Errorf("delete the folder of %s: %w", pluginID, err)
+	if err := u.deleteFolder(ctx, v, pluginID); err != nil {
+		return err
 	}
 	if err := u.removeSources(ctx, v, pluginID); err != nil {
 		return err
 	}
 	return u.versions.DeletePluginVersions(ctx, v, pluginID)
+}
+
+func (u *PluginData) deleteFolder(ctx context.Context, v domain.Vault, pluginID string) error {
+	isListing, err := u.isListingFiles(ctx, v, pluginID)
+	if err != nil {
+		return err
+	}
+	if isListing {
+		if err := u.stopper.StopPlugin(ctx, pluginID); err != nil {
+			return err
+		}
+	}
+	if err := u.stores.DeleteFolder(ctx, v, pluginID); err != nil {
+		return fmt.Errorf("delete the folder of %s: %w", pluginID, err)
+	}
+	if !isListing {
+		return nil
+	}
+	// The list goes after the records in the folder: a plugin takes a file it has a record of, and that is neither in
+	// the vault nor listed, for a deleted one.
+	return u.fileLists.Execute(ctx, v, pluginID)
+}
+
+func (u *PluginData) isListingFiles(ctx context.Context, v domain.Vault, pluginID string) (bool, error) {
+	if u.fileLists == nil {
+		return false, nil
+	}
+	return u.fileLists.IsListing(ctx, v, pluginID)
 }
 
 func (u *PluginData) removeSources(ctx context.Context, v domain.Vault, pluginID string) error {

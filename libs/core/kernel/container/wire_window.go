@@ -167,13 +167,17 @@ func mountPluginData(
 	if vaultDeps.TextVersions != nil {
 		coreData[text.DataID] = vaultwiring.NewTextData(vaultDeps.TextVersions)
 	}
-	windowwiring.MountPluginData(w, vaultDeps, servicebridge.NewStoreCleanup(exec.Runtime.Starter, exec.Runtime.Listing), func() textversion.SourceRemoval {
+	getSources := func() textversion.SourceRemoval {
 		sources := GetPluginSources(install.Endpoints)
 		if sources == nil {
 			return nil
 		}
 		return sources
-	}, coreData)
+	}
+	windowwiring.MountPluginData(w, vaultDeps, db, windowwiring.PluginDataRemovals{
+		Cleanup: servicebridge.NewStoreCleanup(exec.Runtime.Starter, exec.Runtime.Listing), GetSources: getSources, CoreData: coreData,
+		Plugins: exec.Runtime.Listing, Stopper: exec.Watch,
+	})
 }
 
 func mountServices(

@@ -586,6 +586,37 @@ func TestTheTextOfADeletedBookIsDeletedInAVaultTheProviderNeverListed(t *testing
 	computer.requireFound(t, "heron", heronPath)
 }
 
+func TestTheTextsOfTheFilesOfAProviderAreDeletedWithItsList(t *testing.T) {
+	t.Parallel()
+	const removed = "org.example.removed"
+	computer := openReadingComputer(t)
+	phone := openSyncedDevice(t, shoreModel{t: t, isAlone: true}, map[string]string{heronPath: getSharedFiles()[heronPath]}, fileLister)
+	phone.list(t, removed, map[string]string{tidesPath: getSharedFiles()[tidesPath]})
+	phone.receive(t, computer)
+	phone.index(t)
+	phone.requireTexts(t, "the removed provider lists the book", 2)
+
+	var reported []string
+	isWoken := false
+	remove := vaultwiring.NewRemoveFileList(
+		phone.parts, phone.db, textversiontest.InstalledPlugins{fileLister},
+		func(_ domain.VaultID, paths []string) { reported = append(reported, paths...) }, func(domain.VaultID) { isWoken = true },
+	)
+	if err := remove.Execute(t.Context(), phone.vault, removed); err != nil {
+		t.Fatal(err)
+	}
+	if !isWoken || !slices.Equal(reported, []string{tidesPath}) {
+		t.Errorf("the pass was woken: %v, and the files %q were reported, want %s", isWoken, reported, tidesPath)
+	}
+	if found := phone.listFound(t, "tide"); slices.Contains(found, tidesPath) {
+		t.Error("the book is found after its list was removed")
+	}
+	phone.index(t)
+
+	phone.requireTexts(t, "the list is removed", 1)
+	phone.requireFound(t, "heron", heronPath)
+}
+
 func TestATextRecordedRightBeforeAQuitIsReadByTheNextPass(t *testing.T) {
 	t.Parallel()
 	computer, phone := openReadingComputer(t), openPhone(t, getSharedFiles())

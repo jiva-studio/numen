@@ -108,6 +108,22 @@ func (r *Repository) PutFileList(ctx context.Context, v domain.Vault, provider s
 	return nil
 }
 
+// RemoveFileList deletes the entries of the provider in the vault and the record that it lists files of the vault.
+func (r *Repository) RemoveFileList(ctx context.Context, v domain.Vault, provider string) error {
+	err := sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
+		for _, statement := range []string{removeProviderSQL, removeFileListSQL} {
+			if _, err := tx.ExecContext(ctx, statement, string(v.ID), provider); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("remove the list of the files %s lists of %s: %w", provider, v.ID, err)
+	}
+	return nil
+}
+
 // PutCompleteTime replaces the time since when the files the provider lists of the vault are complete.
 func (r *Repository) PutCompleteTime(ctx context.Context, v domain.Vault, provider string, at time.Time) error {
 	if _, err := r.write.ExecContext(ctx, putCompleteTimeSQL, string(v.ID), provider, at.UnixNano()); err != nil {

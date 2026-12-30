@@ -263,6 +263,44 @@ func TestSyncDeletesTheTextOfADeletedBookOnBothComputers(t *testing.T) {
 	}
 }
 
+func TestSyncSendsNoRemovalAfterItsDataIsDeletedOnAComputer(t *testing.T) {
+	const book = "Tides.epub"
+	reading := []string{epubReaderPlugin, embeddingsPlugin, llmConnectionsPlugin}
+	notes := map[string]string{book: createBook(t, "The tide comes in twice a day and covers the path along the lower rocks.")}
+	first, second := startSyncedPair(t, notes, reading, nil)
+	first.connectEmbeddings(t, startEmbeddingServer(t))
+	second.waitForFileInCloud(t, book)
+	second.waitForDataFile(t, "texts/*.text.gz")
+	stand, remoteID := readSyncStand(t), second.waitForSyncedVault(t, "garden")
+	first.suspend(t)
+	first.stop()
+	second.suspend(t)
+	before := stand.readSequence(t, remoteID)
+
+	if err := second.call(t.Context(), "numen.v1.PluginDataService/DeletePluginData", map[string]string{"pluginId": "md.numen.sync"}, &struct{}{}); err != nil {
+		t.Fatal(err)
+	}
+	if files, err := second.listFiles(t.Context()); err != nil || slices.ContainsFunc(files, func(one listedFile) bool { return one.Path == book }) {
+		t.Errorf("the folder holds %+v (%v), want no file in the cloud", files, err)
+	}
+	second.waitForNoTexts(t)
+	second.connectVault(t, map[string]any{"mode": "new"})
+	second.writeNote(t, "Today.md", "Water the beans.\n")
+	second.suspend(t)
+
+	if after := stand.readSequence(t, remoteID); after != before {
+		t.Errorf("the last change of the synced vault was %s before the data was deleted and is %s after it", before, after)
+	}
+	first.restart(t)
+	first.suspend(t)
+	if _, err := os.Stat(filepath.Join(first.vault, book)); err != nil {
+		t.Errorf("the other computer lost the book: %v", err)
+	}
+	if texts := first.listTextFiles(t); len(texts) != 1 {
+		t.Errorf("the texts of the other computer are %v, want the one of the book", texts)
+	}
+}
+
 func TestTheTextOfADeletedBookIsDeletedInAVaultNumenSyncDoesNotServe(t *testing.T) {
 	for name, hasIdentity := range map[string]bool{"without an identity": false, "with an identity that did not choose Numen Sync": true} {
 		t.Run(name, func(t *testing.T) {

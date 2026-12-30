@@ -8,6 +8,8 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/datafiles"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultabsent"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -52,6 +54,18 @@ func NewCompleteListReport(c Parts, db *Index, plugins textversion.InstalledPlug
 		return nil
 	}
 	return textversion.NewCompleteListReport(newLostTexts(c, db, plugins), wake).Report
+}
+
+// NewRemoveFileList returns the removal of the files a plugin lists of a vault, which takes them out of the index. report
+// receives their paths, and wake asks for a pass over the texts of the vault.
+func NewRemoveFileList(
+	c Parts, db *Index, plugins textversion.InstalledPlugins, report func(domain.VaultID, []string), wake textversion.VaultReport,
+) *file.RemoveFileList {
+	refresh := func() indexing.Refresher { return CreateRefresh(c, db, db.Notes().Repository()) }
+	return file.NewRemoveFileList(file.RemoveFileListDeps{
+		Lists: db.Vaults().AbsentFiles(), Index: indexing.NewUpdateIndex(refresh).Execute,
+		ReportFiles: report, ReportComplete: textversion.NewCompleteListReport(newLostTexts(c, db, plugins), wake).Report,
+	})
 }
 
 func newLostTexts(c Parts, db *Index, plugins textversion.InstalledPlugins) *textversion.DeleteLostTexts {
