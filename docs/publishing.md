@@ -183,7 +183,7 @@ fastlane runs on the Ruby of `apps/mobile/notes/fastlane/.ruby-version`, which t
 
 ## TestFlight
 
-Numen Notes for iOS (`md.numen.notes`) goes to TestFlight through `notes-ios-testflight.yml`, which a person starts by hand: Actions, Numen Notes / iOS / TestFlight, Run workflow, or `gh workflow run notes-ios-testflight.yml -f commit=<hash>`. It builds the head of the chosen branch, or the commit given in `commit`, which the branch must hold. No pull request, push or nightly starts it.
+Numen Notes for iOS (`md.numen.notes`), an app for the iPhone only, goes to TestFlight through `notes-ios-testflight.yml`, which a person starts by hand: Actions, Numen Notes / iOS / TestFlight, Run workflow, or `gh workflow run notes-ios-testflight.yml -f commit=<hash>`. It builds the head of the chosen branch, or the commit given in `commit`, which the branch must hold. No pull request, push or nightly starts it.
 
 The page and the libraries come from the jobs of `notes-ios.yml`, with the libraries built for a device. One job archives the release build without a signature. The next one runs nothing of the chosen commit: it signs the archive with the App Store profile, checks the signature and uploads the app with its symbols (`bundle exec fastlane ios beta` in `apps/mobile/notes/fastlane`). The certificate stays in a keychain of the run, which the last step deletes after a failure too.
 

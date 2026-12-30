@@ -517,6 +517,9 @@ workflows:
   - tests/server/**
   - apps/mobile/notes/go.mod
   - apps/mobile/notes/fastlane/Fastfile
+  - apps/mobile/notes/ios/App/App.xcodeproj/project.pbxproj
+  - apps/mobile/notes/ios/App/App/Info.plist
+  - apps/mobile/notes/ios/App/App/Assets.xcassets/**
   - tools/checks/rules.json
   - tools/checks/lib/changed.mjs
 staging:
