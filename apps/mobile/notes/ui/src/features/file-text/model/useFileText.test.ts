@@ -108,6 +108,47 @@ describe('useFileText', () => {
     expect(page.state.value).toStrictEqual({ kind: 'text', text: 'All of it.' })
   })
 
+  it('reads the next part after a temporary error during a run', async () => {
+    const waiting: (() => void)[] = []
+    const timer: Timer = { start: (run) => waiting.push(run), stop: () => undefined }
+    const end = createDeferred<void>()
+    const reads = [
+      asValue({ text: 'First.', isWhole: false }),
+      asFailure('Connection lost'),
+      asValue({ text: 'First. Second.', isWhole: false }),
+      asValue({ text: 'First. Second. Third.', isWhole: true }),
+    ]
+    const { page } = await openRecording(
+      {
+        readTranscript: async () => reads.shift() ?? asValue(null),
+        async *watchTranscription() {
+          yield asValue(true)
+          await end.promise
+          yield asValue(false)
+        },
+      },
+      timer,
+    )
+
+    waiting.shift()?.()
+    await flushPromises()
+    expect(page.state.value).toStrictEqual({
+      kind: 'error',
+      message: 'Connection lost',
+      text: 'First.',
+      isFollowing: true,
+    })
+    page.transcribe()
+    await flushPromises()
+    expect(waiting).toHaveLength(1)
+    waiting.shift()?.()
+    await flushPromises()
+    expect(page.state.value).toStrictEqual({ kind: 'text', text: 'First. Second.' })
+    end.resolve()
+    await flushPromises()
+    expect(page.state.value).toStrictEqual({ kind: 'text', text: 'First. Second. Third.' })
+  })
+
   it('stops reading a partial transcript after the run ends and lets the person retry', async () => {
     const waiting: (() => void)[] = []
     const timer: Timer = {
@@ -325,6 +366,7 @@ describe('useFileText', () => {
       kind: 'error',
       message: 'request timed out',
       text: '',
+      isFollowing: false,
     })
     expect(failures).toStrictEqual([])
   })

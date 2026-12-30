@@ -11,7 +11,12 @@ export type FileTextState =
   | { readonly kind: 'loading' | 'ready' | 'pending' }
   | { readonly kind: 'text'; readonly text: string }
   | { readonly kind: 'stopped'; readonly text: string }
-  | { readonly kind: 'error'; readonly message: string; readonly text?: string }
+  | {
+      readonly kind: 'error'
+      readonly message: string
+      readonly text?: string
+      readonly isFollowing?: boolean
+    }
 
 interface Recording {
   readonly vaultId: Readonly<Ref<string>>
@@ -52,6 +57,7 @@ export function useFileText(
     const session = active
     const previous = state.value
     if (!session || !['ready', 'error', 'stopped'].includes(previous.kind)) return
+    if (previous.kind === 'error' && previous.isFollowing) return
     state.value = { kind: 'pending' }
     const result = await session.start()
     if (result) {

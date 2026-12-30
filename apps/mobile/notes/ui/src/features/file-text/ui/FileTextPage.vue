@@ -29,7 +29,12 @@ const emit = defineEmits<{ transcribe: [] }>()
       >
         {{ state.text }}
       </p>
-      <button class="file-text-page__action" type="button" @click="emit('transcribe')">
+      <button
+        v-if="state.kind !== 'error' || !state.isFollowing"
+        class="file-text-page__action"
+        type="button"
+        @click="emit('transcribe')"
+      >
         {{ state.kind === 'stopped' ? t('fileText.retry') : t('fileText.transcribe') }}
       </button>
     </template>

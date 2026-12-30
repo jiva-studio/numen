@@ -39,8 +39,8 @@ export function createTranscription(
     const result = await api.readTranscript(source.path, signal)
     if (signal.aborted) return
     if (!result.ok) {
-      stop()
-      show({ kind: 'error', message: result.error, text })
+      if (phase !== 'running') stop()
+      show({ kind: 'error', message: result.error, text, isFollowing: phase === 'running' })
       return
     }
     const transcript = result.value
