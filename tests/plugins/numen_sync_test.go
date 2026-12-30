@@ -149,6 +149,8 @@ func TestSyncKeepsAFileInTheCloudAfterTheIndexIsLost(t *testing.T) {
 	second.waitForFileInCloud(t, heavy)
 
 	second.removeFile(t, heavy)
+	second.resume(t)
+	first.resume(t)
 	first.waitForNoFile(t, heavy)
 }
 
@@ -200,10 +202,14 @@ func (c *core) removeFile(t *testing.T, path string) {
 func (c *core) waitForNoFile(t *testing.T, path string) {
 	t.Helper()
 	waitFor(t, "the removal of "+path, func(context.Context) error {
-		if _, err := os.Stat(filepath.Join(c.vault, path)); !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("the file is still on the disk (%v)", err)
+		_, err := os.Stat(filepath.Join(c.vault, path))
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
 		}
-		return nil
+		if err == nil {
+			return errors.New("the file is still on the disk")
+		}
+		return err
 	})
 }
 
@@ -542,6 +548,13 @@ func sendToStand(t *testing.T, request *http.Request) []byte {
 func (c *core) suspend(t *testing.T) {
 	t.Helper()
 	if err := c.call(t.Context(), "md.numen.sync/Suspend", struct{}{}, &struct{}{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (c *core) resume(t *testing.T) {
+	t.Helper()
+	if err := c.call(t.Context(), "md.numen.sync/Resume", struct{}{}, &struct{}{}); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -169,7 +169,7 @@ func TestScanLocalChangesListsTheMissingFilesAgainAfterAFailure(t *testing.T) {
 	}
 }
 
-func TestScanLocalChangesListsNoFileTheNewIndexHolds(t *testing.T) {
+func TestScanLocalChangesDoesNotListAnIndexedFile(t *testing.T) {
 	f := newLostListFixture("feed-2")
 	added := host.FileChange{Event: host.EventFileAdded, Path: f.record.Path, Hash: f.record.BaseHash, Seq: 1, SourceID: 1}
 	listFeed := f.files.listFn
