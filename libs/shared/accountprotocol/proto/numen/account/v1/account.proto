@@ -77,6 +77,9 @@ message GetAccountChainByRootResponse {
   bool found = 1;
   // chain is set when found.
   bytes chain = 2;
+  // is_deleted is true when the account of this root was deleted: from the deletion request until 12 months after the
+  // server erased the account, or until a sign-in opened it again. found is false then.
+  bool is_deleted = 3;
 }
 
 message AppendChainRequest {
@@ -148,9 +151,10 @@ message DeviceRevoked {
   bytes chain = 1;
 }
 
-// AccountDeleted is the detail of the UNAUTHENTICATED answer to a sign-in of an account with a deletion request, until
-// the server erased it. The device then drops its vault links and its choice of Numen Sync, and signs in no more on its
-// own. A sign-in after the erasure opens a new account.
+// AccountDeleted is the detail of the UNAUTHENTICATED answer to a sign-in to a deleted account, from the deletion request
+// until 12 months after the server erased the account. The device then drops its vault links and the choice to use the
+// account, and signs in no more on its own. A sign-in with SignInRequest.reopen_deleted_account after the erasure opens a
+// new account.
 message AccountDeleted {}
 
 message DeleteAccountRequest {

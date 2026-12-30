@@ -13,8 +13,8 @@ service SignInService {
   rpc GetChallenge(GetChallengeRequest) returns (GetChallengeResponse);
 
   // SignIn completes it: the device proves it holds the device key, and gets a session. Any failure is
-  // UNAUTHENTICATED, which says nothing more than that the sign-in failed, except for an account with a deletion
-  // request: its refusal carries the detail AccountDeleted until the server erased the account.
+  // UNAUTHENTICATED, which says nothing more than that the sign-in failed, except for a deleted account: its refusal
+  // carries the detail AccountDeleted, from the deletion request until 12 months after the server erased the account.
   rpc SignIn(SignInRequest) returns (SignInResponse);
 }
 
@@ -44,6 +44,10 @@ message SignInRequest {
   // chain is the signed device chain of the account. It lets the server open the account and check that
   // the device is in it.
   bytes chain = 4;
+  // reopen_deleted_account is true when the person chose to use the account again, or restored the identity from its
+  // recovery words, since this device last signed in. The server then opens an account it erased again, in place of the
+  // refusal with AccountDeleted. While the server still erases the account it refuses the sign-in all the same.
+  bool reopen_deleted_account = 5;
 }
 
 message SignInResponse {

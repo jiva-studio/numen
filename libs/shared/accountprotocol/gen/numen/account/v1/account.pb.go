@@ -218,7 +218,10 @@ type GetAccountChainByRootResponse struct {
 	// found is false when no account has this root.
 	Found bool `protobuf:"varint,1,opt,name=found,proto3" json:"found,omitempty"`
 	// chain is set when found.
-	Chain         []byte `protobuf:"bytes,2,opt,name=chain,proto3" json:"chain,omitempty"`
+	Chain []byte `protobuf:"bytes,2,opt,name=chain,proto3" json:"chain,omitempty"`
+	// is_deleted is true when the account of this root was deleted: from the deletion request until 12 months after the
+	// server erased the account, or until a sign-in opened it again. found is false then.
+	IsDeleted     bool `protobuf:"varint,3,opt,name=is_deleted,json=isDeleted,proto3" json:"is_deleted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -265,6 +268,13 @@ func (x *GetAccountChainByRootResponse) GetChain() []byte {
 		return x.Chain
 	}
 	return nil
+}
+
+func (x *GetAccountChainByRootResponse) GetIsDeleted() bool {
+	if x != nil {
+		return x.IsDeleted
+	}
+	return false
 }
 
 type AppendChainRequest struct {
@@ -893,9 +903,10 @@ func (x *DeviceRevoked) GetChain() []byte {
 	return nil
 }
 
-// AccountDeleted is the detail of the UNAUTHENTICATED answer to a sign-in of an account with a deletion request, until
-// the server erased it. The device then drops its vault links and its choice of Numen Sync, and signs in no more on its
-// own. A sign-in after the erasure opens a new account.
+// AccountDeleted is the detail of the UNAUTHENTICATED answer to a sign-in to a deleted account, from the deletion request
+// until 12 months after the server erased the account. The device then drops its vault links and the choice to use the
+// account, and signs in no more on its own. A sign-in with SignInRequest.reopen_deleted_account after the erasure opens a
+// new account.
 type AccountDeleted struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1180,10 +1191,12 @@ const file_numen_account_v1_account_proto_rawDesc = "" +
 	"\x1cGetAccountChainByRootRequest\x12!\n" +
 	"\fchallenge_id\x18\x01 \x01(\fR\vchallengeId\x12\"\n" +
 	"\rroot_sign_key\x18\x02 \x01(\fR\vrootSignKey\x12\x1c\n" +
-	"\tsignature\x18\x03 \x01(\fR\tsignature\"K\n" +
+	"\tsignature\x18\x03 \x01(\fR\tsignature\"j\n" +
 	"\x1dGetAccountChainByRootResponse\x12\x14\n" +
 	"\x05found\x18\x01 \x01(\bR\x05found\x12\x14\n" +
-	"\x05chain\x18\x02 \x01(\fR\x05chain\"*\n" +
+	"\x05chain\x18\x02 \x01(\fR\x05chain\x12\x1d\n" +
+	"\n" +
+	"is_deleted\x18\x03 \x01(\bR\tisDeleted\"*\n" +
 	"\x12AppendChainRequest\x12\x14\n" +
 	"\x05chain\x18\x01 \x01(\fR\x05chain\"G\n" +
 	"\x13AppendChainResponse\x12\x1a\n" +

@@ -148,9 +148,13 @@ type SignInRequest struct {
 	Signature []byte `protobuf:"bytes,3,opt,name=signature,proto3" json:"signature,omitempty"`
 	// chain is the signed device chain of the account. It lets the server open the account and check that
 	// the device is in it.
-	Chain         []byte `protobuf:"bytes,4,opt,name=chain,proto3" json:"chain,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Chain []byte `protobuf:"bytes,4,opt,name=chain,proto3" json:"chain,omitempty"`
+	// reopen_deleted_account is true when the person chose to use the account again, or restored the identity from its
+	// recovery words, since this device last signed in. The server then opens an account it erased again, in place of the
+	// refusal with AccountDeleted. While the server still erases the account it refuses the sign-in all the same.
+	ReopenDeletedAccount bool `protobuf:"varint,5,opt,name=reopen_deleted_account,json=reopenDeletedAccount,proto3" json:"reopen_deleted_account,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *SignInRequest) Reset() {
@@ -209,6 +213,13 @@ func (x *SignInRequest) GetChain() []byte {
 		return x.Chain
 	}
 	return nil
+}
+
+func (x *SignInRequest) GetReopenDeletedAccount() bool {
+	if x != nil {
+		return x.ReopenDeletedAccount
+	}
+	return false
 }
 
 type SignInResponse struct {
@@ -377,12 +388,13 @@ const file_numen_account_v1_signin_proto_rawDesc = "" +
 	"\x05nonce\x18\x02 \x01(\fR\x05nonce\x12\x1d\n" +
 	"\n" +
 	"expires_at\x18\x03 \x01(\x03R\texpiresAt\x12\x1a\n" +
-	"\baudience\x18\x04 \x01(\tR\baudience\"\x8e\x01\n" +
+	"\baudience\x18\x04 \x01(\tR\baudience\"\xc4\x01\n" +
 	"\rSignInRequest\x12!\n" +
 	"\fchallenge_id\x18\x01 \x01(\fR\vchallengeId\x12&\n" +
 	"\x0fdevice_sign_key\x18\x02 \x01(\fR\rdeviceSignKey\x12\x1c\n" +
 	"\tsignature\x18\x03 \x01(\fR\tsignature\x12\x14\n" +
-	"\x05chain\x18\x04 \x01(\fR\x05chain\"\x85\x01\n" +
+	"\x05chain\x18\x04 \x01(\fR\x05chain\x124\n" +
+	"\x16reopen_deleted_account\x18\x05 \x01(\bR\x14reopenDeletedAccount\"\x85\x01\n" +
 	"\x0eSignInResponse\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x1d\n" +
 	"\n" +

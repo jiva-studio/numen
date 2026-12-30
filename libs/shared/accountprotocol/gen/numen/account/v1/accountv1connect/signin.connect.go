@@ -45,8 +45,8 @@ type SignInServiceClient interface {
 	// GetChallenge starts a sign-in: the server answers with a single-use challenge.
 	GetChallenge(context.Context, *connect.Request[v1.GetChallengeRequest]) (*connect.Response[v1.GetChallengeResponse], error)
 	// SignIn completes it: the device proves it holds the device key, and gets a session. Any failure is
-	// UNAUTHENTICATED, which says nothing more than that the sign-in failed, except for an account with a deletion
-	// request: its refusal carries the detail AccountDeleted until the server erased the account.
+	// UNAUTHENTICATED, which says nothing more than that the sign-in failed, except for a deleted account: its refusal
+	// carries the detail AccountDeleted, from the deletion request until 12 months after the server erased the account.
 	SignIn(context.Context, *connect.Request[v1.SignInRequest]) (*connect.Response[v1.SignInResponse], error)
 }
 
@@ -97,8 +97,8 @@ type SignInServiceHandler interface {
 	// GetChallenge starts a sign-in: the server answers with a single-use challenge.
 	GetChallenge(context.Context, *connect.Request[v1.GetChallengeRequest]) (*connect.Response[v1.GetChallengeResponse], error)
 	// SignIn completes it: the device proves it holds the device key, and gets a session. Any failure is
-	// UNAUTHENTICATED, which says nothing more than that the sign-in failed, except for an account with a deletion
-	// request: its refusal carries the detail AccountDeleted until the server erased the account.
+	// UNAUTHENTICATED, which says nothing more than that the sign-in failed, except for a deleted account: its refusal
+	// carries the detail AccountDeleted, from the deletion request until 12 months after the server erased the account.
 	SignIn(context.Context, *connect.Request[v1.SignInRequest]) (*connect.Response[v1.SignInResponse], error)
 }
 

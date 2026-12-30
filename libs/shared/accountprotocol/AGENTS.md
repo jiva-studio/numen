@@ -24,9 +24,11 @@ The module requires `connectrpc.com/connect`, `google.golang.org/protobuf`, `gol
 
 `Version` is the one protocol version of the account server and of the sync server. Every request carries it in `Numen-Sync-Protocol`, set by `NewVersionInterceptor` on the client and checked by `NewVersionHandlerInterceptor` on the server. A mismatch is `FAILED_PRECONDITION` with an `UpdateRequired` detail and `ErrUpdateRequired` on the client.
 
-## An account being deleted
+## A deleted account
 
-From the deletion request of an account until the server erased it, the account server refuses a sign-in to it with `UNAUTHENTICATED` and the detail `AccountDeleted`, read as `ErrAccountDeleted`. A sign-in after the erasure opens a new account.
+From the deletion request of an account until 12 months after the server erased it, the account server refuses a sign-in to it with `UNAUTHENTICATED` and the detail `AccountDeleted`, read as `ErrAccountDeleted`, so a device that was away during the deletion opens no new account by itself. A sign-in with `reopen_deleted_account` after the erasure opens a new account and ends the refusals. A client sets the field only after an action of the person that uses the account again and after a restore from the recovery words, never for a sign-in it makes on its own.
+
+`GetAccountChainByRoot` answers `is_deleted` for the same time, with `found` false.
 
 ## Error details live in one package
 

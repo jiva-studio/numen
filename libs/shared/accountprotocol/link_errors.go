@@ -21,8 +21,8 @@ type DeviceRevokedError struct{ Chain []byte }
 
 func (DeviceRevokedError) Error() string { return "this device was revoked" }
 
-// ErrAccountDeleted means the server refused the sign-in because the person deleted the account and the server has not
-// erased it yet.
+// ErrAccountDeleted means the server refused the sign-in because the account was deleted and the sign-in did not ask to
+// open it again, or the server has not erased the account yet.
 var ErrAccountDeleted = errors.New("the account was deleted")
 
 // ErrRevokeBoundaryStale means a revoke in the presented chain leaves out a log that holds an entry of the revoked device, or names a
