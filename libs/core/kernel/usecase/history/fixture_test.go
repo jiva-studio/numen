@@ -25,6 +25,7 @@ import (
 // content files, with a clock the test moves.
 type historyFixture struct {
 	db         *index.DB
+	indexPath  string
 	vault      domain.Vault
 	historyDir string
 	objects    *historyobjects.Objects
@@ -47,11 +48,11 @@ func openHistoryFixtureWith(t *testing.T, notes map[string]string, entropy machi
 	}
 	testsupport.CloseAfter(t, db)
 	historyDir := filepath.Join(filepath.Dir(indexPath), "history")
-	objects := historyobjects.New(historyDir)
 	clock := testsupport.NewClock()
+	objects := historyobjects.New(historyDir, clock)
 	recorder := historylog.NewRecorder(db.Vaults().History(), objects, clock, entropy, testsupport.NewHistoryLimits())
 	return historyFixture{
-		db: db, vault: v, historyDir: historyDir, objects: objects, clock: clock,
+		db: db, indexPath: indexPath, vault: v, historyDir: historyDir, objects: objects, clock: clock,
 		writers: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks(), History: recorder},
 	}
 }

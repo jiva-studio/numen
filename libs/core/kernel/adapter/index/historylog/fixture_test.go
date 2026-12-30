@@ -46,8 +46,8 @@ func openHistoryFixture(t *testing.T, notes map[string]string) historyFixture {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
-	objects := historyobjects.New(filepath.Join(filepath.Dir(indexPath), "history"))
 	clock := testsupport.NewClock()
+	objects := historyobjects.New(filepath.Join(filepath.Dir(indexPath), "history"), clock)
 	limits := testsupport.NewHistoryLimits()
 	recorder := historylog.NewRecorder(db.Vaults().History(), objects, clock, testsupport.NewEntropy(), limits)
 	return historyFixture{

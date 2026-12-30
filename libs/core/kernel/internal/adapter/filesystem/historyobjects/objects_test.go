@@ -42,7 +42,7 @@ func countObjects(t *testing.T, dir string) int {
 
 func TestContentIsStoredGzippedByItsHash(t *testing.T) {
 	dir := t.TempDir()
-	objects := historyobjects.New(dir)
+	objects := historyobjects.New(dir, testsupport.NewClock())
 
 	hash, err := objects.PutContent(t.Context(), []byte(heat))
 	if err != nil {
@@ -68,7 +68,7 @@ func TestContentIsStoredGzippedByItsHash(t *testing.T) {
 }
 
 func TestStoredContentReadsBack(t *testing.T) {
-	objects := historyobjects.New(t.TempDir())
+	objects := historyobjects.New(t.TempDir(), testsupport.NewClock())
 	hash, err := objects.PutContent(t.Context(), []byte(heat))
 	if err != nil {
 		t.Fatal(err)
@@ -83,7 +83,7 @@ func TestStoredContentReadsBack(t *testing.T) {
 
 func TestEqualContentIsStoredOnce(t *testing.T) {
 	dir := t.TempDir()
-	objects := historyobjects.New(dir)
+	objects := historyobjects.New(dir, testsupport.NewClock())
 
 	for range 3 {
 		if _, err := objects.PutContent(t.Context(), []byte(heat)); err != nil {
@@ -100,7 +100,7 @@ func TestEqualContentIsStoredOnce(t *testing.T) {
 }
 
 func TestMissingContentReadsAsNotStored(t *testing.T) {
-	objects := historyobjects.New(t.TempDir())
+	objects := historyobjects.New(t.TempDir(), testsupport.NewClock())
 
 	_, err := objects.ReadContent(t.Context(), domain.HashContent([]byte(heat)))
 
@@ -111,7 +111,7 @@ func TestMissingContentReadsAsNotStored(t *testing.T) {
 
 func TestTornContentReadsAsNotStored(t *testing.T) {
 	dir := t.TempDir()
-	objects := historyobjects.New(dir)
+	objects := historyobjects.New(dir, testsupport.NewClock())
 	hash, err := objects.PutContent(t.Context(), []byte(heat))
 	if err != nil {
 		t.Fatal(err)
@@ -134,7 +134,7 @@ func TestTornContentReadsAsNotStored(t *testing.T) {
 
 func TestContentThatDoesNotMatchItsHashReadsAsNotStored(t *testing.T) {
 	dir := t.TempDir()
-	objects := historyobjects.New(dir)
+	objects := historyobjects.New(dir, testsupport.NewClock())
 	hash, err := objects.PutContent(t.Context(), []byte(heat))
 	if err != nil {
 		t.Fatal(err)

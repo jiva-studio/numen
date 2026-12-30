@@ -12,6 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/fileclaim"
 	"github.com/jiva-studio/numen/libs/shared/atomicfile"
 	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
@@ -34,7 +35,7 @@ func (d *DerivedStore) ClaimName(_ context.Context, name string) (func() error, 
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		return nil, err
 	}
-	return acquireFileLock(target)
+	return fileclaim.Acquire(target)
 }
 
 // List returns the files directly under a name, as names of this store,

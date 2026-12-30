@@ -9,8 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 )
 
-// unreferencedAge is how long a content no entry references is kept. The windows and the command line share the
-// index, and another process may have kept a content whose entry it has not added yet.
+// unreferencedAge is how long a content no entry references is kept.
 const unreferencedAge = time.Hour
 
 // ContentReferences lists the contents the entries of the history reference.
@@ -21,6 +20,7 @@ type ContentReferences interface {
 
 // ContentStore is the folder the trim removes contents from, with the size and time of each.
 type ContentStore interface {
+	RunLocked(ctx context.Context, run func() error) error
 	ListContents(ctx context.Context) ([]historydomain.StoredContent, error)
 	RemoveContent(ctx context.Context, hash string) error
 }
@@ -71,6 +71,10 @@ func (u *TrimContent) Execute(ctx context.Context) error {
 			return fmt.Errorf("trim the history: %w", err)
 		}
 	}
+	return u.contents.RunLocked(ctx, func() error { return u.trimContents(ctx, limits.Size) })
+}
+
+func (u *TrimContent) trimContents(ctx context.Context, limit int64) error {
 	stored, err := u.contents.ListContents(ctx)
 	if err != nil {
 		return fmt.Errorf("trim the history: %w", err)
@@ -85,7 +89,7 @@ func (u *TrimContent) Execute(ctx context.Context) error {
 	}
 	total := left.total
 	for _, hash := range referenced {
-		if total <= limits.Size {
+		if total <= limit {
 			return nil
 		}
 		size, ok := left.sizes[hash]

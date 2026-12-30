@@ -56,8 +56,8 @@ func openUndoFixture(t *testing.T, notes map[string]string) undoFixture {
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}
-	objects := historyobjects.New(filepath.Join(filepath.Dir(indexPath), "history"))
 	clock := testsupport.NewClock()
+	objects := historyobjects.New(filepath.Join(filepath.Dir(indexPath), "history"), clock)
 	recorder := historylog.NewRecorder(db.Vaults().History(), objects, clock, testsupport.NewEntropy(), testsupport.NewHistoryLimits())
 	return undoFixture{
 		indexPath: indexPath,

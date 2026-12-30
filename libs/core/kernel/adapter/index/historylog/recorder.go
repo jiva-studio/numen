@@ -14,6 +14,7 @@ import (
 
 // Contents keeps the content of a version under its hash.
 type Contents interface {
+	RunLocked(ctx context.Context, run func() error) error
 	PutContent(ctx context.Context, content []byte) (string, error)
 }
 
@@ -50,18 +51,25 @@ func (r *Recorder) IsContentKept(path string, size int64) bool {
 // Record keeps the contents of the change, then adds its entry, so an entry never names a content that was not
 // written.
 func (r *Recorder) Record(ctx context.Context, change history.Change) error {
+	if err := r.contents.RunLocked(ctx, func() error { return r.record(ctx, change) }); err != nil {
+		return fmt.Errorf("record the %s of %s: %w", change.Kind, change.Path, err)
+	}
+	return nil
+}
+
+func (r *Recorder) record(ctx context.Context, change history.Change) error {
 	for _, version := range []history.Version{change.Before, change.After} {
 		if !version.HasContent {
 			continue
 		}
 		if _, err := r.contents.PutContent(ctx, version.Content); err != nil {
-			return fmt.Errorf("record the %s of %s: %w", change.Kind, change.Path, err)
+			return err
 		}
 	}
 	now := r.clock.Now()
 	uid, err := r.ids.NewID(now)
 	if err != nil {
-		return fmt.Errorf("record the %s of %s: %w", change.Kind, change.Path, err)
+		return err
 	}
 	return r.repo.addEntry(ctx, change.Vault, history.Entry{
 		Kind: change.Kind, Path: change.Path, PathBefore: change.PathBefore,
