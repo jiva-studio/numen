@@ -41,13 +41,12 @@ func OpenAt(path string) *VaultRegistry { return &VaultRegistry{path: path} }
 
 func (r *VaultRegistry) Path() string { return r.path }
 
-// resolveFolder returns the folder of the file with its links resolved, as they
-// are in the path of an added vault.
 func (r *VaultRegistry) resolveFolder() (string, error) {
 	folder, err := filepath.Abs(filepath.Dir(r.path))
 	if err != nil {
 		return "", err
 	}
+	// The path of an added vault has its links resolved, so the two compare as strings.
 	return filepath.EvalSymlinks(folder)
 }
 
