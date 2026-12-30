@@ -12,7 +12,10 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -174,9 +177,44 @@ func TestFittingToAnotherWidthKeepsWhatWasMade(t *testing.T) {
 	}
 }
 
+func TestSearchByMeaningWithAPartialLastByte(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := openDB(t)
+	vault := getFirstVault()
+	const dims = 300
+	index := db.Chunks().VectorIndex()
+	if err := index.FitVectors(ctx, dims, narrowRecipe(dims), "test model"); err != nil {
+		t.Fatal(err)
+	}
+	query := embedAtWidth(t, db, vault, dims)
+	nearest := search.NewFindNearest(db.Chunks().Search())
+	checkSearch := func() {
+		t.Helper()
+		matches, err := nearest.Execute(ctx, vault.ID, source.NearestQuery{
+			Recipe: narrowRecipe(dims), Vector: query, Limit: 1, Floor: 0.99,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(matches) != 1 {
+			t.Fatalf("got %d matches for the stored vector, want 1", len(matches))
+		}
+	}
+	checkSearch()
+
+	if err := index.FitVectors(ctx, 384, narrowRecipe(384), "other model"); err != nil {
+		t.Fatal(err)
+	}
+	if err := index.FitVectors(ctx, dims, narrowRecipe(dims), "test model"); err != nil {
+		t.Fatal(err)
+	}
+	checkSearch()
+}
+
 func narrowRecipe(dims int) string { return "model/" + strconv.Itoa(dims) }
 
-func embedAtWidth(t *testing.T, db *DB, vault domain.Vault, dims int) {
+func embedAtWidth(t *testing.T, db *DB, vault domain.Vault, dims int) []float32 {
 	t.Helper()
 	ctx := t.Context()
 
@@ -200,6 +238,9 @@ func embedAtWidth(t *testing.T, db *DB, vault domain.Vault, dims int) {
 	if len(unembedded) == 0 {
 		t.Fatal("nothing needs a vector, so this proves nothing")
 	}
+	query := make([]float32, dims)
+	query[dims-1] = 1
+	quantized := vector.QuantizeBytes(query)
 	vectors := make([]chunk.Vector, 0, len(unembedded))
 	for _, p := range unembedded {
 		// A vector is found by the address of the text the chunk holds, which
@@ -210,12 +251,13 @@ func embedAtWidth(t *testing.T, db *DB, vault domain.Vault, dims int) {
 		}
 		vectors = append(vectors, chunk.Vector{
 			Chunk: p.Chunk, Hash: hash, Recipe: narrowRecipe(dims),
-			Value: make([]byte, dims), Coarse: make([]byte, dims/8),
+			Value: vector.Pack(quantized), Coarse: vector.QuantizeCoarse(quantized),
 		})
 	}
 	if err := db.Chunks().Repository().SaveVectors(ctx, vectors); err != nil {
 		t.Fatalf("a %d-dimension vector could not be written: %v", dims, err)
 	}
+	return query
 }
 
 // An index opened to skip the flush does not wait for the disk on any
