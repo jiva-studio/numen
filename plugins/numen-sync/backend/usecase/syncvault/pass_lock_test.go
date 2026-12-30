@@ -96,6 +96,36 @@ func TestSyncVault_PassesOverAReceivedShareWithTheStepOfReceivedShares(t *testin
 	}
 }
 
+// countedPusher counts the calls that look for changes to send.
+type countedPusher struct{ calls int }
+
+func (p *countedPusher) Execute(context.Context, ports.PushInput) (ports.PushResult, error) {
+	p.calls++
+	return ports.PushResult{}, nil
+}
+
+func (p *countedPusher) HasUnsent(context.Context, ports.PushInput) (ports.PushResult, bool, error) {
+	p.calls++
+	return ports.PushResult{}, false, nil
+}
+
+func TestSyncVault_SendsNoChangeOfAReceivedShare(t *testing.T) {
+	t.Parallel()
+	links, id := newLinkedVault(t, vaultlink.Link{RemoteVaultID: "00", Kind: vaultlink.KindReceived})
+	received, pusher := &countedReceived{}, &countedPusher{}
+	uc := syncvault.NewSyncVault(syncvault.Deps{Locker: links, Links: links, Steps: syncvault.Steps{Received: received, Push: pusher, Reports: &fileLists{}}})
+
+	for name, run := range map[string]func(context.Context, domain.VaultID) error{"Execute": uc.Execute, "Flush": uc.Flush, "Pull": uc.Pull} {
+		if err := run(t.Context(), id); err != nil {
+			t.Fatalf("%s() = %v", name, err)
+		}
+	}
+
+	if received.calls != 3 || pusher.calls != 0 {
+		t.Errorf("the share was pulled %d times and searched for changes %d times, want 3 and 0", received.calls, pusher.calls)
+	}
+}
+
 func TestSyncVault_SendsTheFileListOfAConnectedVaultBeforeItsFirstStep(t *testing.T) {
 	t.Parallel()
 	links, id := newLinkedVault(t, vaultlink.Link{RemoteVaultID: "00"})

@@ -74,9 +74,10 @@ func (g Passes) NewReportCompleteList(sightings ports.Sightings) *filelist.Repor
 	return filelist.NewReportCompleteList(filelist.Deps{Host: g.Host, Records: g.State, Sightings: sightings})
 }
 
-// NewSyncReceivedShares returns the pass over a vault that receives a share, which pulls with receive.
-func (g Passes) NewSyncReceivedShares(receive received.Receiver) *received.SyncReceivedShares {
-	return received.NewSyncReceivedShares(received.Deps{Receive: receive, Health: g.Health, Progress: g.Progress, Clock: g.Clock})
+// NewSyncReceivedShares returns the pass over a vault that receives a share, which pulls with receive and tells
+// the host of the files of the share through files.
+func (g Passes) NewSyncReceivedShares(receive received.Receiver, files received.FileList) *received.SyncReceivedShares {
+	return received.NewSyncReceivedShares(received.Deps{Receive: receive, Files: files, Health: g.Health, Progress: g.Progress, Clock: g.Clock})
 }
 
 // NewPush returns the step that sends the changes of a vault, asking guard before it sends removals.

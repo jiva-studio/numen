@@ -67,7 +67,11 @@ func (r pageRun) execute(ctx context.Context) error {
 		if err := r.save(ctx, page.NextSeq); err != nil {
 			return errors.Join(append(failures, err)...)
 		}
-		if isStopped || !page.HasMore {
+		if isStopped {
+			return errors.Join(failures...)
+		}
+		if !page.HasMore {
+			r.state.progress.FinishReading()
 			return errors.Join(failures...)
 		}
 		if err := r.format.CheckPage(pages, since, page.NextSeq, page.HasMore); err != nil {
@@ -120,7 +124,11 @@ func (r pageRun) removeAbsent(ctx context.Context, present map[string]bool, next
 	if err := r.applier.RemoveAbsent(ctx, present); err != nil {
 		return errors.Join(err, r.records.WriteRecords(ctx, r.id, r.state.records.List()))
 	}
-	return r.save(ctx, next)
+	if err := r.save(ctx, next); err != nil {
+		return err
+	}
+	r.state.progress.FinishReading()
+	return nil
 }
 
 func (r pageRun) applyPage(ctx context.Context, page note.SharePage) (bool, []error, error) {

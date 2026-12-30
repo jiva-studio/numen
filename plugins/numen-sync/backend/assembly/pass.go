@@ -61,8 +61,9 @@ func NewSyncVaultReading(deps Deps, pass PassDeps, shares SharesReader) *syncvau
 		Account: deps.Recovery.NewRecoverAccount(), Keys: rotatevaultkeys.NewReconcileVaultKeys(deps.Keys.NewRotateDeps()), Vault: restore.NewRecoverVault(recovery),
 	}
 	steps := pass.Passes
+	files := steps.NewReportCompleteList(pass.Changes.Sightings)
 	return steps.NewSyncVault(syncvault.Steps{
-		Received: steps.NewSyncReceivedShares(deps.ReceivedShares.NewPullShare()),
+		Received: steps.NewSyncReceivedShares(deps.ReceivedShares.NewPullShare(), files),
 		Open:     steps.NewOpen(register, catalog.NewRenameRemoteVault(catalogDeps), shares, reports),
 		Prepare:  steps.NewPrepare(pulling.Downloads, pulls, recoverers, register, reports),
 		Keys:     keys,
@@ -71,7 +72,7 @@ func NewSyncVaultReading(deps Deps, pass PassDeps, shares SharesReader) *syncvau
 			pass.Changes.NewReadChanges(), guard, commit.NewCommitMoves(commits), commit.NewCommitRemovals(commits), commit.NewCommitRevisions(commits), keys,
 		),
 		Pull:    pulls,
-		Reports: passReports{Reporter: reports, files: steps.NewReportCompleteList(pass.Changes.Sightings)},
+		Reports: passReports{Reporter: reports, files: files},
 	})
 }
 

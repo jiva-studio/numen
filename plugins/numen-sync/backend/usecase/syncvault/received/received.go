@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -28,9 +29,15 @@ type Receiver interface {
 	Execute(ctx context.Context, id domain.VaultID) (restore.PullResult, error)
 }
 
+// FileList tells the host that it holds every file of a received share.
+type FileList interface {
+	ExecuteReceived(ctx context.Context, id domain.VaultID, at time.Time) error
+}
+
 // Deps are what a pass over a received share needs.
 type Deps struct {
 	Receive  Receiver
+	Files    FileList
 	Health   ports.Health
 	Progress ports.Statuses
 	Clock    ports.Clock
@@ -39,6 +46,7 @@ type Deps struct {
 // SyncReceivedShares runs one pass over a vault that receives a share.
 type SyncReceivedShares struct {
 	receive  Receiver
+	files    FileList
 	health   ports.Health
 	progress ports.Statuses
 	clock    ports.Clock
@@ -46,12 +54,14 @@ type SyncReceivedShares struct {
 
 // NewSyncReceivedShares returns the use case over the dependencies.
 func NewSyncReceivedShares(deps Deps) *SyncReceivedShares {
-	return &SyncReceivedShares{receive: deps.Receive, health: deps.Health, progress: deps.Progress, clock: deps.Clock}
+	return &SyncReceivedShares{receive: deps.Receive, files: deps.Files, health: deps.Health, progress: deps.Progress, clock: deps.Clock}
 }
 
 // Execute brings the files of the share into the vault, keeps its warnings and the time of the pass. It returns
-// share.ErrEnded, with the warning raised, once the owner ended the share.
+// share.ErrEnded, with the warning raised, once the owner ended the share. A pass that read every change of the share tells the
+// host so, with the time the pass started.
 func (u *SyncReceivedShares) Execute(ctx context.Context, id domain.VaultID) error {
+	startedAt := u.clock.Now()
 	result, err := u.receive.Execute(ctx, id)
 	if errors.Is(err, share.ErrEnded) {
 		return errors.Join(err, u.raise(ctx, getKey(keyShareEnded, id), textShareEnded, nil))
@@ -65,7 +75,11 @@ func (u *SyncReceivedShares) Execute(ctx context.Context, id domain.VaultID) err
 	if err := u.reportUnsaved(ctx, id, result.Unsaved); err != nil {
 		return err
 	}
-	return u.progress.WriteStatus(ctx, id, ports.Status{LastSyncedAt: u.clock.Now(), ConflictCount: len(result.Conflicts), IsKeyPending: false})
+	status := ports.Status{LastSyncedAt: u.clock.Now(), ConflictCount: len(result.Conflicts), IsKeyPending: false}
+	if err := u.progress.WriteStatus(ctx, id, status); err != nil || !result.IsComplete {
+		return err
+	}
+	return u.files.ExecuteReceived(ctx, id, startedAt)
 }
 
 func getKey(key string, id domain.VaultID) string { return healthkey.Create(key, string(id)) }

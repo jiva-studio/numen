@@ -70,6 +70,12 @@ func (u *ReportCompleteList) Execute(ctx context.Context, id domain.VaultID, at 
 	return absent.CompleteAbsentFiles(ctx, at)
 }
 
+// ExecuteReceived states the time at which a pass that read every change of a received share started. A pass placed every recorded
+// file here, so one that is gone was deleted here, and this device sends no change of a received share.
+func (u *ReportCompleteList) ExecuteReceived(ctx context.Context, id domain.VaultID, at time.Time) error {
+	return u.deps.Host.GetAbsent(id).CompleteAbsentFiles(ctx, at)
+}
+
 func (u *ReportCompleteList) isHeld(ctx context.Context, id domain.VaultID, record transfer.FileRecord) (bool, error) {
 	stat, err := u.deps.Host.GetFiles(id).StatFile(ctx, record.Path)
 	// A file the vault ignores is on the disk.
