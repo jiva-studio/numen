@@ -128,6 +128,28 @@ func TestSyncKeepsAFileInTheCloudAfterTheIdentityIsRestored(t *testing.T) {
 	}
 }
 
+func TestSyncDropsTheFilesInTheCloudOfAnotherIdentity(t *testing.T) {
+	const heavy, text = "Harvest.csv", "beans,40\npeas,25\n"
+	first, second := startTwoSyncedComputers(t, map[string]string{"Beds.md": "Rows of beans.\n", heavy: text})
+	second.waitForFileInCloud(t, heavy)
+
+	second.deleteIdentity(t)
+	second.stop()
+	second.createIdentity(t)
+	second.restart(t)
+	second.buyPlan(t, readSyncStand(t))
+	// Numen Sync drops the vault of the first identity and syncs it again as a new one.
+	second.waitForSyncedVault(t, "garden")
+
+	if files, err := second.listFiles(t.Context()); err != nil || slices.ContainsFunc(files, func(one listedFile) bool { return one.Path == heavy }) {
+		t.Errorf("the folder holds %+v (%v), want no file of the first identity in the cloud", files, err)
+	}
+	first.suspend(t)
+	if got := readNote(t, first, heavy); got != text {
+		t.Errorf("the other computer holds %q, want %q", got, text)
+	}
+}
+
 func (c *core) reinstateIdentity(t *testing.T) {
 	t.Helper()
 	c.deleteIdentity(t)
@@ -470,22 +492,30 @@ func (c *core) suspend(t *testing.T) {
 func (c *core) waitForFileInCloud(t *testing.T, path string) {
 	t.Helper()
 	waitFor(t, path+" in the cloud", func(ctx context.Context) error {
-		var folder struct {
-			Entries []struct {
-				Path     string `json:"path"`
-				IsAbsent bool   `json:"isAbsent"`
-			} `json:"entries"`
-		}
-		if err := c.call(ctx, "numen.v1.FileService/ListFiles", struct{}{}, &folder); err != nil {
+		files, err := c.listFiles(ctx)
+		if err != nil {
 			return err
 		}
-		for _, entry := range folder.Entries {
+		for _, entry := range files {
 			if entry.Path == path && entry.IsAbsent {
 				return nil
 			}
 		}
-		return fmt.Errorf("the folder holds %+v", folder.Entries)
+		return fmt.Errorf("the folder holds %+v", files)
 	})
+}
+
+type listedFile struct {
+	Path     string `json:"path"`
+	IsAbsent bool   `json:"isAbsent"`
+}
+
+func (c *core) listFiles(ctx context.Context) ([]listedFile, error) {
+	var folder struct {
+		Entries []listedFile `json:"entries"`
+	}
+	err := c.call(ctx, "numen.v1.FileService/ListFiles", struct{}{}, &folder)
+	return folder.Entries, err
 }
 
 func (c *core) waitForIndexedExtension(t *testing.T, extension string) {

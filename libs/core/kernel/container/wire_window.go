@@ -92,7 +92,7 @@ func (c Config) openWindow(
 	mountServices(opened, install, exec, settingsDeps, vaultDeps, startup)
 	licenseHandler := windowlicense.NewService(licenses)
 	opened.Installation.Mount(editor.NewRoute(windowlicense.NewRoute(licenseHandler, opened.Page.Gate.CountQuestions())))
-	mountIdentity(opened, install, exec, vaultDeps, res, editor.GetFrameDialog(startup.Frame))
+	mountIdentity(opened, install, vaultDeps, res, editor.GetFrameDialog(startup.Frame))
 	mountKeyFile(opened, res)
 	mountLogs(opened, getLogEntries(res), install, settingsDeps, vaultDeps)
 	*data.built = windowkeptfiles.Window{Source: launch.Source.SearchSource, WriteWake: opened.Plugins.WriteWake}

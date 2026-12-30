@@ -126,12 +126,6 @@ func TestCompleteTimesBelongToOneProviderAndVault(t *testing.T) {
 		}
 	}
 	requireCompleteTimes(t, repo, getHomeVault(), map[string]time.Time{"org.example.cloud": first.Add(time.Hour), "org.example.disk": first})
-
-	if err := repo.RemoveAbsentFilesOfProviders(t.Context(), []string{"org.example.cloud"}); err != nil {
-		t.Fatal(err)
-	}
-
-	requireCompleteTimes(t, repo, getHomeVault(), map[string]time.Time{"org.example.cloud": first.Add(time.Hour), "org.example.disk": first})
 	requireCompleteTimes(t, repo, getOtherVault(), map[string]time.Time{"org.example.cloud": first})
 }
 

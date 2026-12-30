@@ -459,13 +459,11 @@ func TestAnUnknownListOfFilesDeletesNoText(t *testing.T) {
 			t.Helper()
 			phone.list(t, "org.example.removed", getSharedFiles())
 		},
-		"the identity was deleted": func(t *testing.T, phone *syncedDevice) {
+		"the provider stopped serving": func(t *testing.T, phone *syncedDevice) {
 			t.Helper()
 			phone.list(t, cloudPlugin, getSharedFiles())
 			phone.index(t)
-			if err := phone.parts.AbsentFiles.RemoveAbsentFilesOfProviders(t.Context(), []string{cloudPlugin}); err != nil {
-				t.Fatal(err)
-			}
+			phone.list(t, "org.example.removed", getSharedFiles())
 		},
 		"the vault was unlinked": func(t *testing.T, phone *syncedDevice) {
 			t.Helper()
@@ -586,24 +584,6 @@ func TestTheTextOfADeletedBookIsDeletedInAVaultTheProviderNeverListed(t *testing
 
 	computer.requireTexts(t, "the book is deleted", 1)
 	computer.requireFound(t, "heron", heronPath)
-}
-
-func TestTheTextOfADeletedBookStaysAfterTheIdentityWasRemoved(t *testing.T) {
-	t.Parallel()
-	computer := openReadingComputer(t)
-	computer.completeList(t)
-	if err := computer.parts.AbsentFiles.RemoveAbsentFilesOfProviders(t.Context(), []string{cloudPlugin}); err != nil {
-		t.Fatal(err)
-	}
-
-	computer.deleteBook(t)
-	computer.clock.Advance(time.Hour)
-	computer.index(t)
-	computer.requireTexts(t, "without the identity", 2)
-
-	computer.completeList(t)
-	computer.index(t)
-	computer.requireTexts(t, "the identity is back and all files are listed", 1)
 }
 
 func TestATextRecordedRightBeforeAQuitIsReadByTheNextPass(t *testing.T) {

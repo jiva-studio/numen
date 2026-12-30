@@ -59,7 +59,7 @@ func NewOpenVault(deps Deps) *OpenVault {
 // sealed is registered again with a fresh key and warned of, and the pass ends there.
 func (u *OpenVault) Execute(ctx context.Context, id domain.VaultID, link vaultlink.Link) (ports.OpenedVault, bool, error) {
 	var opened ports.OpenedVault
-	if isForeign, err := ports.IsKeyForeign(ctx, u.deps.Crypto, link); isForeign || err != nil {
+	if isForeign, err := u.isForeign(ctx, link); isForeign || err != nil {
 		return opened, false, u.dropForeign(ctx, id, isForeign, err)
 	}
 	if _, err := u.deps.Rename.Execute(ctx, id); err != nil {
@@ -77,6 +77,17 @@ func (u *OpenVault) Execute(ctx context.Context, id domain.VaultID, link vaultli
 		return opened, false, err
 	}
 	return ports.OpenedVault{Authors: authors, Shares: shares}, true, nil
+}
+
+func (u *OpenVault) isForeign(ctx context.Context, link vaultlink.Link) (bool, error) {
+	if isForeign, err := ports.IsKeyForeign(ctx, u.deps.Crypto, link); !isForeign || err != nil {
+		return false, err
+	}
+	// A restored identity has other keys until it joins the chain of its account. A call to the server waits for the join.
+	if _, err := u.deps.Chain.GetAccountChain(ctx); err != nil {
+		return false, err
+	}
+	return ports.IsKeyForeign(ctx, u.deps.Crypto, link)
 }
 
 func (u *OpenVault) getAuthors(ctx context.Context) (trust.Authors, error) {

@@ -81,14 +81,6 @@ func openAccountLink(res *Resources, account *identity.Account, registry *plugin
 	return devicelink.NewAccountLink(deps.WithRevokeAnswerers(devicelink.NewRevokeAnswerers(registry)))
 }
 
-func openWindowIdentityUseCases(install pluginInstall, exec *PluginExecution, vaultDeps vaultwiring.Parts, res *Resources, dialog editor.PathDialog) *windowidentity.UseCases {
-	use := openIdentityUseCases(install, vaultDeps, res, dialog)
-	if use != nil {
-		use.Identity.Delete = use.Identity.Delete.WithCleanup(identity.NewRemoveAbsentFiles(exec.Runtime.Listing, vaultDeps.AbsentFiles).Execute)
-	}
-	return use
-}
-
 func getDeviceName(res *Resources) identity.DeviceName {
 	if res.Stores.Names != nil {
 		return res.Stores.Names

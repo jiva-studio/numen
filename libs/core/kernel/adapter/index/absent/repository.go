@@ -100,25 +100,6 @@ func scan(s scanner) (vault.AbsentFile, error) {
 	return f, nil
 }
 
-// RemoveAbsentFilesOfProviders deletes the entries of the providers in every vault. The text versions of the files stay, and so do
-// the lists of the providers: a text of a file that only they listed is not deleted.
-func (r *Repository) RemoveAbsentFilesOfProviders(ctx context.Context, providers []string) error {
-	err := sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
-		for _, provider := range providers {
-			for _, statement := range []string{releaseTextsSQL, removeProviderSQL} {
-				if _, err := tx.ExecContext(ctx, statement, provider); err != nil {
-					return fmt.Errorf("remove the entries of %s: %w", provider, err)
-				}
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return fmt.Errorf("remove absent files of providers: %w", err)
-	}
-	return nil
-}
-
 // PutFileList records that the provider lists files of the vault. A list that is recorded keeps its time.
 func (r *Repository) PutFileList(ctx context.Context, v domain.Vault, provider string) error {
 	if _, err := r.write.ExecContext(ctx, putFileListSQL, string(v.ID), provider); err != nil {

@@ -90,6 +90,18 @@ type openFixture struct {
 	crypto   *receivetest.Crypto
 	identity *receivetest.Identity
 	chain    *receivetest.Chain
+	onChain  func()
+}
+
+// joiningChain runs onRead when the chain of the server is read, as the sign-in for the read waits for the join.
+type joiningChain struct {
+	*receivetest.Chain
+	onRead func()
+}
+
+func (c joiningChain) GetAccountChain(ctx context.Context) ([]byte, error) {
+	c.onRead()
+	return c.Chain.GetAccountChain(ctx)
 }
 
 func newOpenFixture(t *testing.T) *openFixture {
@@ -99,6 +111,7 @@ func newOpenFixture(t *testing.T) *openFixture {
 		log: &stepLog{}, person: person, crypto: &receivetest.Crypto{},
 		identity: &receivetest.Identity{Pub: session.Identity{Chain: person.Chain.Bytes()}},
 		chain:    &receivetest.Chain{Bytes: person.Chain.Bytes()},
+		onChain:  func() {},
 	}
 }
 
@@ -106,7 +119,7 @@ func (f *openFixture) execute(t *testing.T) (ports.OpenedVault, bool, error) {
 	t.Helper()
 	return open.NewOpenVault(open.Deps{
 		Crypto: f.crypto, Forget: stubForget{f.log}, Register: stubRegister{f.log}, Rename: stubRename{f.log},
-		Identity: f.identity, Chain: f.chain, Notes: stubNotes{log: f.log},
+		Identity: f.identity, Chain: joiningChain{Chain: f.chain, onRead: f.onChain}, Notes: stubNotes{log: f.log},
 		Shares: stubShares{log: f.log, shares: []share.Root{{Folder: "Soups"}}}, Warnings: stubWarnings{f.log},
 	}).Execute(t.Context(), recipes, vaultlink.Link{RemoteVaultID: "0d0d", SealedKey: []byte("sealed key")})
 }
@@ -146,6 +159,22 @@ func TestOpenVault_RegistersAgainAVaultWhoseKeyAnotherIdentitySealed(t *testing.
 	}
 }
 
+func TestOpenVault_KeepsAVaultWhoseKeyOpensAfterTheJoin(t *testing.T) {
+	t.Parallel()
+	f := newOpenFixture(t)
+	f.crypto.OpenErr = session.ErrCannotOpen
+	f.onChain = func() { f.crypto.OpenErr = nil }
+
+	_, isOpen, err := f.execute(t)
+
+	if err != nil || !isOpen {
+		t.Errorf("OpenVault = (%t, %v), want an open vault", isOpen, err)
+	}
+	if want := []string{"rename", "index", "shares"}; !slices.Equal(f.log.steps, want) {
+		t.Errorf("steps = %v, want %v", f.log.steps, want)
+	}
+}
+
 func TestOpenVault_StopsAtTheStepThatFails(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -159,6 +188,9 @@ func TestOpenVault_StopsAtTheStepThatFails(t *testing.T) {
 		{"the chain of the server", func(f *openFixture) { f.chain.Err = errStep }, []string{"rename"}},
 		{"the index", func(f *openFixture) { f.log.failing = "index" }, []string{"rename", "index"}},
 		{"the shares", func(f *openFixture) { f.log.failing = "shares" }, []string{"rename", "index", "shares"}},
+		{"the server is away for a key that does not open", func(f *openFixture) {
+			f.crypto.OpenErr, f.chain.Err = session.ErrCannotOpen, errStep
+		}, nil},
 		{"the vault of another identity is not forgotten", func(f *openFixture) {
 			f.crypto.OpenErr, f.log.failing = session.ErrCannotOpen, "forget"
 		}, []string{"forget"}},

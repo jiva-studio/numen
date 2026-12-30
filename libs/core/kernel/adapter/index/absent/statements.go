@@ -14,12 +14,6 @@ var getSQL string
 //go:embed sql/remove.sql
 var removeSQL string
 
-//go:embed sql/release_texts.sql
-var releaseTextsSQL string
-
-//go:embed sql/remove_provider.sql
-var removeProviderSQL string
-
 //go:embed sql/put_complete_time.sql
 var putCompleteTimeSQL string
 
