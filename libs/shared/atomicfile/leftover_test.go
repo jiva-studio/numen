@@ -48,3 +48,44 @@ func TestGetTempTargetReadsTheTargetOfACopy(t *testing.T) {
 		}
 	}
 }
+
+func TestGetTempTargetAcceptsASingleLetterAndTheLargestSuffix(t *testing.T) {
+	for _, name := range []string{".a.0", ".a.4294967295"} {
+		if target, ok := GetTempTarget(name); !ok || target != "a" {
+			t.Errorf("%s gives the target %q (%v), want a", name, target, ok)
+		}
+	}
+	for _, name := range []string{"..1", ".a.", ".a.4294967296"} {
+		if _, ok := GetTempTarget(name); ok {
+			t.Errorf("%s is taken for the name of a copy", name)
+		}
+	}
+}
+
+func TestRemoveLeftoverKeepsFoldersAndAcceptsAnAbsentCopy(t *testing.T) {
+	root := openTestRoot(t, t.TempDir())
+	if err := root.Mkdir("archive", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := root.Mkdir("archive/.Nile.md.1", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"archive/.Nile.md.1", "archive/.Nile.md.2"} {
+		if err := RemoveLeftover(root, name); err != nil {
+			t.Errorf("remove %s returned %v", name, err)
+		}
+	}
+	if _, err := root.Stat("archive/.Nile.md.1"); err != nil {
+		t.Errorf("the folder was removed: %v", err)
+	}
+}
+
+func TestRemoveLeftoverReportsAClosedRoot(t *testing.T) {
+	root := openTestRoot(t, t.TempDir())
+	if err := root.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := RemoveLeftover(root, ".Nile.md.1"); !errors.Is(err, os.ErrClosed) {
+		t.Errorf("remove returned %v, want os.ErrClosed", err)
+	}
+}

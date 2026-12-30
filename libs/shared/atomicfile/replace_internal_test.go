@@ -179,3 +179,23 @@ func TestSyncDirectoryAndIgnoreSyncError(t *testing.T) {
 		}
 	}
 }
+
+func TestReplaceKeepsTheTemporaryFilePrivateUntilItIsSynced(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no Unix permission bits")
+	}
+	root := openTestRoot(t, t.TempDir())
+	sync := func(file *os.File) error {
+		info, err := file.Stat()
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() && info.Mode().Perm() != 0o600 {
+			t.Errorf("temporary mode = %v, want 0600", info.Mode().Perm())
+		}
+		return nil
+	}
+	if _, err := replace(root, "Nile.md", strings.NewReader("source"), 0o644, root.Rename, sync); err != nil {
+		t.Fatal(err)
+	}
+}
