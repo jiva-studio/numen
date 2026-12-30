@@ -1,0 +1,30 @@
+{
+  "version": "1.0",
+  "added_tokens": [
+    { "id": 0, "content": "<s>", "special": true },
+    { "id": 1, "content": "<pad>", "special": true },
+    { "id": 2, "content": "</s>", "special": true },
+    { "id": 3, "content": "<unk>", "special": true }
+  ],
+  "normalizer": null,
+  "pre_tokenizer": {
+    "type": "Sequence",
+    "pretokenizers": [
+      { "type": "WhitespaceSplit" },
+      { "type": "Metaspace", "replacement": "▁", "add_prefix_space": true }
+    ]
+  },
+  "post_processor": null,
+  "model": {
+    "type": "Unigram",
+    "unk_id": 3,
+    "vocab": [
+      ["<s>", 0],
+      ["<pad>", 0],
+      ["</s>", 0],
+      ["<unk>", 0],
+      ["▁heron", -1],
+      ["▁wetland", -1]
+    ]
+  }
+}

@@ -57,6 +57,21 @@
             value = "http://127.0.0.1:9"
             isEnabled = "YES">
          </EnvironmentVariable>
+         <EnvironmentVariable
+            key = "NUMEN_EMBEDDING_DIR"
+            value = "$(SRCROOT)/Fixtures/EmbeddingModel"
+            isEnabled = "YES">
+         </EnvironmentVariable>
+         <EnvironmentVariable
+            key = "NUMEN_EMBEDDING_FILE"
+            value = "model.onnx"
+            isEnabled = "YES">
+         </EnvironmentVariable>
+         <EnvironmentVariable
+            key = "NUMEN_EMBEDDING_DIMENSIONS"
+            value = "8"
+            isEnabled = "YES">
+         </EnvironmentVariable>
       </EnvironmentVariables>
       <Testables>
          <TestableReference
