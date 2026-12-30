@@ -33,7 +33,6 @@ const canJoin = (newer: HistoryChange, older: HistoryChange): boolean =>
 const getPathBefore = ({ kind, path, pathBefore }: HistoryChange): string =>
   kind === 'move' || kind === 'remove' ? pathBefore || path : path
 
-/** Whether `older` left the file that `newer` changed: the same path, followed through moves. */
 function isSameFile(newer: HistoryChange, older: HistoryChange): boolean {
   const path = getPathBefore(newer)
   if (older.kind === 'remove' && older.pathBefore === path) return true

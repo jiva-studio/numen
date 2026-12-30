@@ -10,7 +10,6 @@ interface MessageFocus {
   readonly getRow: (messageId: string) => HTMLElement | undefined
   readonly getTurns: () => readonly { readonly messageId?: string }[]
   readonly getHeaderHeight: () => number
-  /** The reply that is arriving: a new value each time it grows. */
   readonly getLive?: () => unknown
 }
 
