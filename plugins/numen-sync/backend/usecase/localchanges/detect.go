@@ -40,7 +40,8 @@ type key struct {
 // Execute returns the moves and the removals of the records from seen. A move is a record whose file is gone and a
 // settled file without a record that has its hash and size, when both are the only ones with them. A removal is a
 // record whose file stayed gone for the removal delay, or at once when the input asks for it, once every file with its
-// content is on the server: a device never sees the vault without a file that moved. A file the vault lists
+// content is on the server: a device never sees the vault without a file that moved. A file on the list of absent files
+// is no removal even when a stat does not find it: the host hides it while the plugin that serves it is disabled. A file the vault lists
 // as absent has no sighting and is no gone record; when it is renamed, the listed file no record names takes the place
 // of the file without a record, and listed files of one content are paired in the order of their paths, since they
 // are interchangeable.
@@ -201,7 +202,6 @@ func (u *DetectMoves) listAbsentFiles(ctx context.Context, id domain.VaultID, go
 	return u.deps.Host.GetAbsent(id).ListAbsentFiles(ctx)
 }
 
-// The host hides a listed file while the plugin that serves it is disabled, so a stat alone does not tell that the file is gone.
 func excludeListed(records []transfer.FileRecord, listed []host.AbsentFile) []transfer.FileRecord {
 	isListed := map[string]bool{}
 	for _, one := range listed {
