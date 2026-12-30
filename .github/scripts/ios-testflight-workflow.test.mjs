@@ -141,7 +141,9 @@ describe('the TestFlight workflow', () => {
       'utf8',
     )
     const ios = fastfile.slice(fastfile.indexOf('platform :ios do'))
-    const [, lane] = getStep('testflight', 'Upload the app to TestFlight').run.match(/fastlane ios (\w+)/)
+    const [, lane] = getStep('testflight', 'Upload the app to TestFlight').run.match(
+      /fastlane ios (\w+)/,
+    )
     assert.ok(ios.includes(`lane :${lane} do`), `the Fastfile has no lane ${lane}`)
     assert.match(ios, /upload_to_testflight\(/)
     assert.match(ios, /skip_submission: true/)
