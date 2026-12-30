@@ -1,14 +1,14 @@
 /**
- * The purchases of the phone, one for the whole application: Google Play, and what the plugin Numen Account asks its
+ * The purchases of the phone, one for the whole application: the store, and what the plugin Numen Account asks its
  * server about a purchase.
  */
 import { computed, shallowRef, type Ref } from 'vue'
 import { asFailure, asValue, type Result } from '@numen/result'
-import type { SubscriptionApi } from '@/entities/subscription'
+import type { StoreName, SubscriptionApi } from '@/entities/subscription'
 import type { UsageApi } from '@/entities/usage'
 import { getFailureText } from '@/shared/api/getFailureText'
 import type { PluginCaller } from '@/shared/api/pluginService'
-import type { PlayBillingApi, PlayBillingFailure, StorePurchase } from './playBilling'
+import type { PurchaseReference, StoreApi, StoreFailure, StorePurchase } from './store'
 
 /** Why the server did not give the subscription of a paid purchase to the identity. */
 type StorePurchaseError = 'alreadySubscribed' | 'otherIdentity' | 'ended' | 'unknownPurchase'
@@ -22,30 +22,32 @@ type RestoreResult = Result<StoreRestoreError | undefined, string>
 
 /** `isUnconfirmed` is true while a paid purchase has no answer of the account server, or the server does not know it yet. */
 export interface StorePurchases {
-  readonly play: PlayBillingApi
+  readonly store: StoreApi
   readonly isUnconfirmed: Readonly<Ref<boolean>>
-  /** Chooses the account server and returns the id to give to Google with a purchase of the plan. */
+  /** Chooses the account server and returns the id to give to the store with a purchase of the plan. */
   prepare(planId: string): Promise<Result<string, string>>
   /**
-   * Reports a paid purchase and, when the server gave it to an identity, reads the subscription and the usage again. A
-   * token whose report waits for its answer is not reported again: the caller gets that answer.
+   * Reports a paid purchase, finishes it in the store unless the server does not know it yet, and, when the server gave
+   * it to an identity, reads the subscription and the usage again. A purchase whose report waits for its answer is not
+   * reported again: the caller gets that answer.
    */
-  report(purchaseToken: string): Promise<ReportResult>
+  report(purchase: PurchaseReference): Promise<ReportResult>
   /**
-   * Returns the purchases Google lists. An acknowledged one whose report still runs is returned after the subscription
+   * Returns the purchases the store lists. An acknowledged one whose report still runs is returned after the subscription
    * was read again.
    */
-  getPurchases(): Promise<Result<readonly StorePurchase[], PlayBillingFailure>>
+  getPurchases(): Promise<Result<readonly StorePurchase[], StoreFailure>>
   /**
-   * Reports each purchase Google lists as not acknowledged, and returns the listed ones but those the server says are
-   * over. Asks the account server nothing when Google lists none.
+   * Reports each purchase the store lists as not acknowledged, and returns the listed ones but those the server says are
+   * over. Asks the account server nothing when the store lists none.
    */
-  reportUnfinished(): Promise<Result<readonly StorePurchase[], PlayBillingFailure>>
+  reportUnfinished(): Promise<Result<readonly StorePurchase[], StoreFailure>>
   /**
-   * Moves the subscription of a purchase to the identity of the phone, also from another identity, and then reads the
-   * subscription and the usage again. Only the person asks for it.
+   * Moves the subscription of a purchase to the identity of the phone, also from another identity, and then finishes the
+   * purchase in the store and reads the subscription and the usage again. A purchase that did not move is left to its
+   * report. Only the person asks for it.
    */
-  restore(purchaseToken: string): Promise<RestoreResult>
+  restore(purchase: PurchaseReference): Promise<RestoreResult>
   /**
    * Calls `listener` each time the server confirmed a new purchase and gave the subscription again; a restore does not
    * call it. Returns the stop.
@@ -56,22 +58,26 @@ export interface StorePurchases {
 export interface StorePurchaseDeps {
   readonly plugins: PluginCaller
   readonly service: string
-  readonly play: PlayBillingApi
+  readonly store: StoreApi
   readonly subscription: SubscriptionApi
   readonly usage: UsageApi
 }
 
-const STORE = 'googlePlay'
+/** A purchase as the account server takes it. */
+interface ServedPurchase {
+  readonly store: StoreName
+  readonly purchaseToken: string
+}
 
 async function sendPrepare(
   plugins: PluginCaller,
   service: string,
-  planId: string,
+  order: { readonly plan: string; readonly store: StoreName },
 ): Promise<Result<string, string>> {
   const answer = await plugins.call<object, { purchaserId: string }>(
     service,
     'PrepareStorePurchase',
-    { plan: planId, store: STORE },
+    order,
   )
   return answer.ok
     ? asValue(answer.value.purchaserId)
@@ -81,35 +87,35 @@ async function sendPrepare(
 async function sendRestore(
   plugins: PluginCaller,
   service: string,
-  purchaseToken: string,
+  purchase: ServedPurchase,
 ): Promise<RestoreResult> {
   const answer = await plugins.call<object, { error?: StoreRestoreError }>(
     service,
     'RestoreStorePurchase',
-    { store: STORE, purchaseToken },
+    purchase,
   )
   return answer.ok ? asValue(answer.value.error) : asFailure(getFailureText(service, answer.error))
 }
 
 async function getSettledPurchases(
-  play: PlayBillingApi,
+  store: StoreApi,
   reports: ReadonlyMap<string, Promise<ReportResult>>,
-): Promise<Result<readonly StorePurchase[], PlayBillingFailure>> {
-  const listed = await play.getPurchases()
+): Promise<Result<readonly StorePurchase[], StoreFailure>> {
+  const listed = await store.getPurchases()
   if (!listed.ok) return listed
   const acknowledged = listed.value.filter((one) => one.isAcknowledged)
-  await Promise.all(acknowledged.flatMap((one) => reports.get(one.purchaseToken) ?? []))
+  await Promise.all(acknowledged.flatMap((one) => reports.get(one.purchaseId) ?? []))
   return listed
 }
 
-function createUnconfirmedTokens() {
+function createUnconfirmedIds() {
   const unconfirmed = shallowRef<ReadonlySet<string>>(new Set())
 
-  function setUnconfirmed(purchaseToken: string, isWaiting: boolean): void {
-    const tokens = new Set(unconfirmed.value)
-    if (isWaiting) tokens.add(purchaseToken)
-    else tokens.delete(purchaseToken)
-    unconfirmed.value = tokens
+  function setUnconfirmed(purchaseId: string, isWaiting: boolean): void {
+    const ids = new Set(unconfirmed.value)
+    if (isWaiting) ids.add(purchaseId)
+    else ids.delete(purchaseId)
+    unconfirmed.value = ids
   }
 
   return { unconfirmed, setUnconfirmed }
@@ -131,11 +137,11 @@ function createListeners() {
 export function createStorePurchases({
   plugins,
   service,
-  play,
+  store,
   subscription,
   usage,
 }: StorePurchaseDeps): StorePurchases {
-  const { unconfirmed, setUnconfirmed } = createUnconfirmedTokens()
+  const { unconfirmed, setUnconfirmed } = createUnconfirmedIds()
   const running = new Map<string, Promise<ReportResult>>()
   const confirmations = createListeners()
 
@@ -148,65 +154,72 @@ export function createStorePurchases({
     if (subscription.isConfirmed.value) confirmations.notify()
   }
 
-  async function sendReport(purchaseToken: string): Promise<ReportResult> {
+  async function sendReport({
+    purchaseId,
+    purchaseToken,
+  }: PurchaseReference): Promise<ReportResult> {
     const answer = await plugins.call<object, { error?: StorePurchaseError }>(
       service,
       'ReportStorePurchase',
-      { store: STORE, purchaseToken },
+      { store: store.name, purchaseToken },
     )
-    setUnconfirmed(purchaseToken, !answer.ok || answer.value.error === 'unknownPurchase')
+    const isFinal = answer.ok && answer.value.error !== 'unknownPurchase'
+    setUnconfirmed(purchaseId, !isFinal)
     if (!answer.ok) return asFailure(getFailureText(service, answer.error))
+    if (isFinal) await store.finishPurchase(purchaseId)
     if (answer.value.error === undefined) await finishConfirmed()
     return asValue(answer.value.error)
   }
 
-  function report(purchaseToken: string): Promise<ReportResult> {
-    const known = running.get(purchaseToken)
+  function report(purchase: PurchaseReference): Promise<ReportResult> {
+    const { purchaseId } = purchase
+    const known = running.get(purchaseId)
     if (known) return known
-    const sent = sendReport(purchaseToken).finally(() => running.delete(purchaseToken))
-    running.set(purchaseToken, sent)
+    const sent = sendReport(purchase).finally(() => running.delete(purchaseId))
+    running.set(purchaseId, sent)
     return sent
   }
 
-  async function restore(purchaseToken: string): Promise<RestoreResult> {
-    const restored = await sendRestore(plugins, service, purchaseToken)
+  async function restore({ purchaseId, purchaseToken }: PurchaseReference): Promise<RestoreResult> {
+    const restored = await sendRestore(plugins, service, { store: store.name, purchaseToken })
     if (!restored.ok || restored.value !== undefined) return restored
-    setUnconfirmed(purchaseToken, false)
+    setUnconfirmed(purchaseId, false)
+    await store.finishPurchase(purchaseId)
     await readAgain()
     return restored
   }
 
-  /** Forgets, of the ones `known` before Google was asked, the purchases Google no longer lists, and those the server confirmed in an answer that was lost. */
+  /** Forgets, of the ones `known` before the store was asked, the purchases it no longer lists, and those the server confirmed in an answer that was lost. */
   async function forgetSettled(
     known: ReadonlySet<string>,
     listed: readonly StorePurchase[],
   ): Promise<void> {
-    const open = listed.filter((one) => !one.isAcknowledged).map((one) => one.purchaseToken)
-    const settled = [...known].filter((token) => !open.includes(token))
-    for (const token of settled) setUnconfirmed(token, false)
-    if (listed.some((one) => settled.includes(one.purchaseToken))) await finishConfirmed()
+    const open = listed.filter((one) => !one.isAcknowledged).map((one) => one.purchaseId)
+    const settled = [...known].filter((id) => !open.includes(id))
+    for (const id of settled) setUnconfirmed(id, false)
+    if (listed.some((one) => settled.includes(one.purchaseId))) await finishConfirmed()
   }
 
   return {
-    play,
+    store,
     isUnconfirmed: computed(() => unconfirmed.value.size > 0),
-    prepare: (planId) => sendPrepare(plugins, service, planId),
+    prepare: (planId) => sendPrepare(plugins, service, { plan: planId, store: store.name }),
     report,
-    getPurchases: () => getSettledPurchases(play, running),
+    getPurchases: () => getSettledPurchases(store, running),
     async reportUnfinished() {
       const known = unconfirmed.value
-      const listed = await play.getPurchases()
+      const listed = await store.getPurchases()
       if (!listed.ok) return listed
       await forgetSettled(known, listed.value)
       const ended = new Set<string>()
       await Promise.all(
-        listed.value.map(async ({ purchaseToken, isAcknowledged }) => {
-          if (isAcknowledged) return
-          const answer = await report(purchaseToken)
-          if (answer.ok && answer.value === 'ended') ended.add(purchaseToken)
+        listed.value.map(async (purchase) => {
+          if (purchase.isAcknowledged) return
+          const answer = await report(purchase)
+          if (answer.ok && answer.value === 'ended') ended.add(purchase.purchaseId)
         }),
       )
-      return asValue(listed.value.filter((one) => !ended.has(one.purchaseToken)))
+      return asValue(listed.value.filter((one) => !ended.has(one.purchaseId)))
     },
     restore,
     watchConfirmed: confirmations.watch,

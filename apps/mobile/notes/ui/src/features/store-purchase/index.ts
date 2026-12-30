@@ -1,4 +1,5 @@
 export { createPlayBillingApi } from './api/playBilling'
+export type { StoreApi } from './api/store'
 export { createStorePurchases, type StorePurchases } from './api/storePurchases'
 export type { OfferedPlan } from './lib/offeredPlans'
 export { isStoreUnavailable } from './model/purchaseNotice'

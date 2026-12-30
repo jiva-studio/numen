@@ -6,8 +6,8 @@ import { getDateLocale } from '@numen/ui'
 
 /**
  * A plan Numen Account sells, for one period: its id, its name, its storage, and its usage as a multiple of the
- * smallest plan (0 when the server does not tell it). `googlePlay` names it in Google Play, null for a plan that is not
- * sold there.
+ * smallest plan (0 when the server does not tell it). `storeProduct` names it in the store of the phone, null for a plan
+ * that is not sold there.
  */
 export interface SubscriptionPlan {
   readonly id: string
@@ -15,7 +15,7 @@ export interface SubscriptionPlan {
   readonly quotaBytes: number
   readonly usageMultiple: number
   readonly isYearly: boolean
-  readonly googlePlay: { readonly productId: string; readonly basePlanId: string } | null
+  readonly storeProduct: { readonly productId: string; readonly basePlanId: string } | null
 }
 
 /**
@@ -51,6 +51,9 @@ export interface SubscriptionRead {
 
 /** Where a subscription is bought; `other` is a store Numen Account does not know. */
 type ServedStore = 'website' | 'googlePlay' | 'appStore' | 'other'
+
+/** A store a phone buys in. */
+export type StoreName = Extract<ServedStore, 'googlePlay' | 'appStore'>
 
 /** A plan as the plugin answers it: the price is for one period in cents of the currency. */
 export interface ServedPlan {
@@ -94,20 +97,20 @@ export function formatSubscriptionDate(time: string): string {
   return new Intl.DateTimeFormat(getDateLocale(), { day: '2-digit', month: '2-digit', year: 'numeric' }).format(at)
 }
 
-function readGooglePlay(plan: ServedPlan): SubscriptionPlan['googlePlay'] {
-  const product = plan.storeProducts?.find((one) => one.store === 'googlePlay')
+function readStoreProduct(plan: ServedPlan, storeName: StoreName): SubscriptionPlan['storeProduct'] {
+  const product = plan.storeProducts?.find((one) => one.store === storeName)
   return product ? { productId: product.productId, basePlanId: product.basePlanId } : null
 }
 
-/** The plans for the settings. */
-export function readPlans(plans: readonly ServedPlan[]): readonly SubscriptionPlan[] {
+/** The plans for the settings, each with its product in the store of the phone. */
+export function readPlans(plans: readonly ServedPlan[], storeName: StoreName): readonly SubscriptionPlan[] {
   return plans.map((one) => ({
     id: one.id,
     name: one.name.replace(SELLER_PREFIX, ''),
     quotaBytes: one.quotaBytes,
     usageMultiple: one.usageMultiple ?? 0,
     isYearly: one.period === 'year',
-    googlePlay: readGooglePlay(one),
+    storeProduct: readStoreProduct(one, storeName),
   }))
 }
 

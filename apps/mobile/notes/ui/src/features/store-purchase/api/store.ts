@@ -1,0 +1,59 @@
+/** The store of the phone: what it sells, the purchases of its account, and its pages for a subscription. */
+import type { Result } from '@numen/result'
+import type { StoreName } from '@/entities/subscription'
+import type { PlanOffer } from '../lib/offeredPlans'
+
+/**
+ * Why the store did not answer: it cannot be reached, it allows no purchases on this phone or for this account, it does
+ * not sell the product here, or a reason that is not known.
+ */
+export type StoreFailure = 'noConnection' | 'billingUnavailable' | 'notOffered' | 'failed'
+
+/** The offer to buy, and the id of the account server that the store keeps with the purchase. */
+export interface PurchaseRequest {
+  readonly productId: string
+  readonly basePlanId: string
+  readonly purchaserId: string
+}
+
+/**
+ * Names a purchase: `purchaseId` stays the same for as long as the subscription runs, `purchaseToken` is what the account
+ * server checks with the store and may differ between two reads of one purchase.
+ */
+export interface PurchaseReference {
+  readonly purchaseId: string
+  readonly purchaseToken: string
+}
+
+/** A paid subscription of the store account, one on hold too; `purchasedAt` is in Unix milliseconds. */
+export interface StorePurchase extends PurchaseReference {
+  readonly isAcknowledged: boolean
+  readonly purchasedAt: number
+}
+
+/** How a purchase ended; a `pending` one waits for an approval outside the app. */
+export type PurchaseResult =
+  | { readonly result: 'purchased'; readonly purchase: PurchaseReference }
+  | { readonly result: 'pending' }
+  | { readonly result: 'cancelled' }
+
+export interface StoreApi {
+  readonly name: StoreName
+  /** Leaves out a product the store does not return. */
+  getOffers(productIds: readonly string[]): Promise<Result<PlanOffer[], StoreFailure>>
+  purchase(request: PurchaseRequest): Promise<Result<PurchaseResult, StoreFailure>>
+  getPurchases(): Promise<Result<StorePurchase[], StoreFailure>>
+  /** Asks the store again for the purchases of its account. The store may ask for a password. */
+  syncPurchases(): Promise<Result<undefined, StoreFailure>>
+  /** Tells the store that the purchase was handled. Never rejects. */
+  finishPurchase(purchaseId: string): Promise<void>
+  /**
+   * Opens where the person changes or cancels the subscription of the product, or all their subscriptions when the
+   * product is not known (empty). Resolves when they are back, or at once when that is not known.
+   */
+  openManagement(productId: string): Promise<Result<undefined, StoreFailure>>
+  /** Opens where the person changes how the subscription of the product is paid; resolves as `openManagement` does. */
+  openPaymentMethod(productId: string): Promise<Result<undefined, StoreFailure>>
+  /** Calls `listener` on each purchase no running `purchase` waits for; returns the stop of the watch. */
+  watchPurchases(listener: () => void): () => void
+}

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { setLanguage } from '@numen/ui'
-import { formatSubscriptionDate, readChoice, readPlans, readSubscription, type ServedSubscription } from './subscription'
+import { formatSubscriptionDate, readChoice, readPlans, readSubscription, type ServedSubscription, type StoreName } from './subscription'
 
 const GB = 2 ** 30
 
@@ -39,7 +39,7 @@ describe('readPlans', () => {
     const plans = readPlans([
       { id: 'plus-month', name: 'Numen Plus', quotaBytes: 100 * GB, priceCents: 500, currency: 'USD', period: 'month', usageMultiple: 5 },
       { id: 'plus-year', name: 'Plus', quotaBytes: 100 * GB, priceCents: 4850, currency: 'CHF', period: 'year' },
-    ])
+    ], 'googlePlay')
 
     expect(plans.map((one) => [one.name, one.quotaBytes, one.usageMultiple, one.isYearly])).toEqual([
       ['Plus', 100 * GB, 5, false],
@@ -47,18 +47,21 @@ describe('readPlans', () => {
     ])
   })
 
-  it('reads the product of a plan in Google Play, and none for a plan that is not sold there', () => {
+  it('reads the product of a plan in the store of the phone, and none for a plan that is not sold there', () => {
     const sold = { name: 'Plus', quotaBytes: 100 * GB, priceCents: 500, currency: 'USD', period: 'month' } as const
     const appStore = { store: 'appStore', productId: 'plus.monthly', basePlanId: '' } as const
     const googlePlay = { store: 'googlePlay', productId: 'plus', basePlanId: 'monthly' } as const
 
-    const plans = readPlans([
+    const served = [
       { ...sold, id: 'both', storeProducts: [appStore, googlePlay] },
       { ...sold, id: 'app-store', storeProducts: [appStore] },
       { ...sold, id: 'website' },
-    ])
+    ]
+    const readProducts = (store: StoreName) => readPlans(served, store).map((one) => one.storeProduct)
 
-    expect(plans.map((one) => one.googlePlay)).toEqual([{ productId: 'plus', basePlanId: 'monthly' }, null, null])
+    expect(readProducts('googlePlay')).toEqual([{ productId: 'plus', basePlanId: 'monthly' }, null, null])
+    const inAppStore = { productId: 'plus.monthly', basePlanId: '' }
+    expect(readProducts('appStore')).toEqual([inAppStore, inAppStore, null])
   })
 })
 

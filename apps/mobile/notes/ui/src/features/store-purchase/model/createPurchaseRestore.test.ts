@@ -2,9 +2,11 @@
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
+import { asFailure, asValue } from '@numen/result'
 import { NO_NETWORK } from '@/testing/settings/phoneCore'
 import {
   answerRestores,
+  createPlayApi,
   createPurchasePhone,
   createReport,
   listRestores,
@@ -12,6 +14,7 @@ import {
   PAID_BEFORE,
   PLUS_IN_PLAY,
 } from '@/testing/settings/purchasePhone'
+import type { StoreApi } from '../api/store'
 import { createPurchaseRestore } from './createPurchaseRestore'
 import type { PurchaseNotice } from './purchaseNotice'
 
@@ -131,5 +134,55 @@ describe('a restore', () => {
 
     expect(listRestores(core)).toStrictEqual([createReport('first')])
     expect(notice.value).toBeUndefined()
+  })
+})
+
+describe('a restore from a store that lists no purchase', () => {
+  /** A phone whose store lists the purchase of its account only after a sync, which ends with `answer`. */
+  async function createSyncedRestore(answer: Awaited<ReturnType<StoreApi['syncPurchases']>>) {
+    let syncs = 0
+    const phone = await createPurchasePhone({}, {}, (play) => ({
+      ...createPlayApi(play),
+      syncPurchases: async () => {
+        syncs += 1
+        if (answer.ok) play.state.purchases = [PAID_BEFORE]
+        return answer
+      },
+    }))
+    answerRestores(phone.core, { 'invented-paid': PLUS_IN_PLAY })
+    const notice = ref<PurchaseNotice>()
+    const restore = createPurchaseRestore(phone.purchases, phone.subscription, notice)
+    return { ...phone, notice, restore, countSyncs: () => syncs }
+  }
+
+  it('syncs the purchases once and restores the one it lists then', async () => {
+    const { core, notice, restore, countSyncs } = await createSyncedRestore(asValue(undefined))
+
+    await restore(isDropped)
+    await restore(isDropped)
+
+    expect(countSyncs()).toBe(1)
+    expect(listRestores(core)).toStrictEqual([
+      createReport('invented-paid'),
+      createReport('invented-paid'),
+    ])
+    expect(notice.value).toBeUndefined()
+  })
+
+  it('has the reason of the store when the sync fails', async () => {
+    const { core, notice, restore } = await createSyncedRestore(asFailure('noConnection'))
+
+    await restore(isDropped)
+
+    expect(notice.value).toStrictEqual({ reason: 'noConnection' })
+    expect(listRestores(core)).toStrictEqual([])
+  })
+
+  it('syncs nothing once it is dropped', async () => {
+    const { restore, countSyncs } = await createSyncedRestore(asValue(undefined))
+
+    await restore(() => true)
+
+    expect(countSyncs()).toBe(0)
   })
 })

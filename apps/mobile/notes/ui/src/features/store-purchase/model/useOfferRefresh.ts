@@ -15,7 +15,7 @@ export function useOfferRefresh(
   const load = (): void => runInBackground(purchase.loadOffers(), reportFailure)
   const getProducts = (): string =>
     getPlans()
-      .map((one) => one.googlePlay?.productId ?? '')
+      .map((one) => one.storeProduct?.productId ?? '')
       .join()
   watch(getProducts, load, { immediate: true })
   onScopeDispose(watchScreenShown(load))

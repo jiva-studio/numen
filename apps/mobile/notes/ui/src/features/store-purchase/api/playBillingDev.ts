@@ -1,9 +1,10 @@
 /** The PlayBilling plugin in a desktop browser under `npm run dev`, which has no Google Play: every call
  * rejects as on a phone without it. */
 import { WebPlugin } from '@capacitor/core'
-import type { PlayBillingFailure, PlayBillingPlugin } from './playBilling'
+import type { PlayBillingPlugin } from './playBilling'
+import type { StoreFailure } from './store'
 
-const FAILURE: PlayBillingFailure = 'billingUnavailable'
+const FAILURE: StoreFailure = 'billingUnavailable'
 
 const reject = (): Promise<never> =>
   Promise.reject(Object.assign(new Error(FAILURE), { code: FAILURE }))

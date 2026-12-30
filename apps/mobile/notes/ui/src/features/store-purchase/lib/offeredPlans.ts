@@ -1,6 +1,6 @@
 import type { SubscriptionPlan } from '@/entities/subscription'
 
-/** A base plan Google sells: `price` as Google formatted it, `priceMicros` in millionths of `currency`. */
+/** An offer of the store: `price` as the store formatted it, `priceMicros` in millionths of `currency`. */
 export interface PlanOffer {
   readonly productId: string
   readonly basePlanId: string
@@ -9,7 +9,7 @@ export interface PlanOffer {
   readonly currency: string
 }
 
-/** A plan Google sells: `price` as Google formatted it, `priceMicros` in millionths of `currency`. */
+/** A plan the store sells: `price` as the store formatted it, `priceMicros` in millionths of `currency`. */
 export interface OfferedPlan extends SubscriptionPlan {
   readonly price: string
   readonly priceMicros: number
@@ -24,8 +24,8 @@ export function getOfferedPlans(
   return plans.flatMap((plan) => {
     const offer = offers.find(
       (one) =>
-        one.productId === plan.googlePlay?.productId &&
-        one.basePlanId === plan.googlePlay.basePlanId,
+        one.productId === plan.storeProduct?.productId &&
+        one.basePlanId === plan.storeProduct.basePlanId,
     )
     if (offer === undefined) return []
     const { price, priceMicros, currency } = offer

@@ -20,6 +20,7 @@ export function createStorySubscription(
   })
   const plugins = createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch)
   return createSubscriptionApi(plugins, 'test.account.service', {
+    storeName: 'googlePlay',
     storage: createMemoryStorage(),
     identity,
   })

@@ -1,6 +1,7 @@
 /**
  * The subscription of the identity with the choice of the account server, and the plans, which the plugin Numen Account
- * asks its server for. The last ones read are kept on the phone for the identity they belong to.
+ * asks its server for, with their products in the store of the phone. The last ones read are kept on the phone for the
+ * identity they belong to.
  */
 import { computed, shallowRef, type Ref } from 'vue'
 import { asFailure, asValue, type Result } from '@numen/result'
@@ -14,6 +15,7 @@ import {
   readSubscription,
   type ServedPlan,
   type ServedSubscription,
+  type StoreName,
   type Subscription,
   type SubscriptionPlan,
   type SubscriptionRead,
@@ -60,7 +62,7 @@ interface ServerRead {
 export function createSubscriptionApi(
   plugins: PluginCaller,
   service: string,
-  device: AccountRecordDevice,
+  device: AccountRecordDevice & { readonly storeName: StoreName },
 ): SubscriptionApi {
   const store = createAccountRecordStore<SubscriptionRecord>(device, {
     key: 'numen.subscription',
@@ -96,7 +98,7 @@ export function createSubscriptionApi(
       read: isAnswered
         ? { subscription: readSubscription(served.value), choice: readChoice(served.value) }
         : undefined,
-      plans: listed.ok ? readPlans(listed.value.plans ?? []) : undefined,
+      plans: listed.ok ? readPlans(listed.value.plans ?? [], device.storeName) : undefined,
       problem: [...new Set(errors)].join(' '),
     }
   }

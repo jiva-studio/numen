@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { SubscriptionPlan } from '@/entities/subscription'
 import { getOfferedPlans, type PlanOffer } from './offeredPlans'
 
-const plan = (id: string, googlePlay: SubscriptionPlan['googlePlay']): SubscriptionPlan => ({
+const plan = (id: string, storeProduct: SubscriptionPlan['storeProduct']): SubscriptionPlan => ({
   id,
   name: id,
   quotaBytes: 20 * 2 ** 30,
   usageMultiple: 5,
   isYearly: false,
-  googlePlay,
+  storeProduct,
 })
 
 const offer = (productId: string, basePlanId: string, units: number): PlanOffer => ({

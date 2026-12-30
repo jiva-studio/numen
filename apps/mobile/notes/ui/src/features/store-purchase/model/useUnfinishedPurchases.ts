@@ -4,8 +4,8 @@ import { watchScreenShown } from '@/shared/api/screen'
 import type { StorePurchases } from '../api/storePurchases'
 
 /**
- * Reports the purchases Google lists as not acknowledged: once `getPurchases` gives the purchases of a started core, on
- * each return to the app, and when Google tells of a change, which it listens to before the first list. Asks the account
+ * Reports the purchases the store lists as not acknowledged: once `getPurchases` gives the purchases of a started core, on
+ * each return to the app, and when the store tells of a change, which it listens to before the first list. Asks the account
  * server nothing when there is none. Stops with the scope that called it.
  */
 export function useUnfinishedPurchases(getPurchases: () => StorePurchases | undefined): void {
@@ -20,8 +20,8 @@ export function useUnfinishedPurchases(getPurchases: () => StorePurchases | unde
     getPurchases,
     (purchases) => {
       stopWatchingStore()
-      // Google keeps no event sent while no listener is added.
-      stopWatchingStore = purchases?.play.watchPurchases(check) ?? (() => undefined)
+      // Google Play keeps no event sent while no listener is added.
+      stopWatchingStore = purchases?.store.watchPurchases(check) ?? (() => undefined)
       check()
     },
     { immediate: true },

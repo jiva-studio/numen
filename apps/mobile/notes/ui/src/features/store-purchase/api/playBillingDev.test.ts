@@ -4,6 +4,7 @@ import { createPlayBillingApi } from './playBilling'
 import { createDevPlayBilling } from './playBillingDev'
 
 const REQUEST = { productId: 'sync_100gb', basePlanId: 'monthly', purchaserId: 'purchaser-1' }
+const PAGES = { subscriptionsUrl: 'https://example.com/subscriptions', openLink: () => undefined }
 const REJECTION = { message: 'billingUnavailable', code: 'billingUnavailable' }
 
 describe('createDevPlayBilling', () => {
@@ -24,7 +25,7 @@ describe('createDevPlayBilling', () => {
 
 describe('PlayBilling in a desktop browser', () => {
   it('fails to read the offers', async () => {
-    expect(await createPlayBillingApi().getOffers(['sync_100gb'])).toStrictEqual({
+    expect(await createPlayBillingApi(PAGES).getOffers(['sync_100gb'])).toStrictEqual({
       ok: false,
       error: 'billingUnavailable',
     })

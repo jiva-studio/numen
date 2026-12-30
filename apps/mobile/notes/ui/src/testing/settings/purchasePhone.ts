@@ -5,7 +5,11 @@
 import { asValue } from '@numen/result'
 import { createSubscriptionApi } from '@/entities/subscription'
 import { createUsageApi } from '@/entities/usage'
-import { createPlayBillingApi, createStorePurchases } from '@/features/store-purchase'
+import {
+  createPlayBillingApi,
+  createStorePurchases,
+  type StoreApi,
+} from '@/features/store-purchase'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createSubscription } from './phone'
@@ -42,6 +46,12 @@ export const PAID_BEFORE = { ...PAID, isAcknowledged: true }
 const createErrorAnswer = (error: string): object => ({
   subscription: { hasIdentity: false, phase: '' },
   error,
+})
+
+/** The names of a purchase of Google Play, whose token is its id. */
+export const createReference = (purchaseToken: string) => ({
+  purchaseId: purchaseToken,
+  purchaseToken,
 })
 
 export const createReport = (purchaseToken: string): object => ({
@@ -100,25 +110,38 @@ export function answerRestores(
   }
 }
 
-/** The purchases of a phone without a subscription that read its plans, and the core and the Google Play under them. */
+/** Google Play as the store of the phone, over the stand-in for its plugin. */
+export const createPlayApi = ({ plugin }: PlayStore): StoreApi =>
+  createPlayBillingApi(
+    { subscriptionsUrl: STARTED_CORE.subscriptionsUrl, openLink: () => undefined },
+    plugin,
+  )
+
+/**
+ * The purchases of a phone without a subscription that read its plans, and the core and the Google Play under them.
+ * `createApi` replaces the store of the phone.
+ */
 export async function createPurchasePhone(
   state: Partial<PhoneCoreState> = {},
   play: PlayStoreSetup = {},
+  createApi: (store: PlayStore) => StoreApi = createPlayApi,
 ) {
   const store = createPlayStore(play)
   const core = createPhoneCore({ subscription: NO_SUBSCRIPTION, ...state })
   acceptPurchases(core, store)
+  const api = createApi(store)
   const plugins = createPluginCaller('http://127.0.0.1:41234', 't0ken', core.fetch)
   const device = {
     storage: createMemoryStorage(),
     identity: { getIdentity: () => Promise.resolve(asValue(core.state.identity)) },
     getNow: () => Date.parse('2026-12-23T12:00:00Z'),
+    storeName: api.name,
   }
   const subscription = createSubscriptionApi(plugins, STARTED_CORE.accountService, device)
   const storePurchases = createStorePurchases({
     plugins,
     service: STARTED_CORE.accountService,
-    play: createPlayBillingApi(store.plugin),
+    store: api,
     subscription,
     usage: createUsageApi(plugins, STARTED_CORE.computeService, device),
   })

@@ -6,6 +6,7 @@ import { createPlayBillingApi, createStorePurchases } from '@/features/store-pur
 import type { MobileClients } from '@/shared/api/clients'
 import { createDevicePreferences } from '@/shared/api/devicePreferences'
 import type { PluginCaller } from '@/shared/api/pluginService'
+import { openLink } from './links'
 
 /**
  * Creates the calls of the identity and what the phone keeps for it in its storage: the usage of the allowance, the
@@ -18,9 +19,11 @@ export function createIdentityApis(
     readonly plugins: PluginCaller
     readonly accountService: string
     readonly computeService: string
+    readonly subscriptionsUrl: string
   },
 ) {
   const storage = createDevicePreferences()
+  const store = createPlayBillingApi({ subscriptionsUrl: core.subscriptionsUrl, openLink })
   const identity = createIdentityApi(clients.identity, () => {
     usage.reloadForIdentity()
     subscription.reloadForIdentity()
@@ -29,12 +32,13 @@ export function createIdentityApis(
   const subscription = createSubscriptionApi(core.plugins, core.accountService, {
     storage,
     identity,
+    storeName: store.name,
   })
   runInBackground(subscription.refresh(), reportFailure)
   const storePurchases = createStorePurchases({
     plugins: core.plugins,
     service: core.accountService,
-    play: createPlayBillingApi(),
+    store,
     subscription,
     usage,
   })

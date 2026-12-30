@@ -42,7 +42,7 @@ const isSubscription = (value: unknown): value is Subscription =>
 const isChoice = (value: unknown): value is AccountChoice =>
   isObject(value) && typeof value['isChosen'] === 'boolean' && hasTexts(value, ['role'])
 
-const isGooglePlayProduct = (value: unknown): value is SubscriptionPlan['googlePlay'] =>
+const isStoreProduct = (value: unknown): value is SubscriptionPlan['storeProduct'] =>
   value === null || (isObject(value) && hasTexts(value, ['productId', 'basePlanId']))
 
 const isPlan = (value: unknown): value is SubscriptionPlan =>
@@ -50,7 +50,7 @@ const isPlan = (value: unknown): value is SubscriptionPlan =>
   hasTexts(value, ['id', 'name']) &&
   hasNumbers(value, ['quotaBytes', 'usageMultiple']) &&
   typeof value['isYearly'] === 'boolean' &&
-  isGooglePlayProduct(value['googlePlay'])
+  isStoreProduct(value['storeProduct'])
 
 /** Whether a stored value is a record of the subscription. */
 export const isSubscriptionRecord = (value: unknown): value is SubscriptionRecord =>

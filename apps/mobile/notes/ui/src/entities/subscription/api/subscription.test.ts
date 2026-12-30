@@ -52,6 +52,7 @@ function createPhone(answers: Parameters<typeof createPluginFetch>[0]) {
       {
         storage,
         identity: { getIdentity: () => Promise.resolve(phone.identity) },
+        storeName: 'googlePlay',
       },
     )
   return Object.assign(phone, { plugin, start })

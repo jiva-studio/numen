@@ -93,7 +93,6 @@ interface MobileServices extends Pick<SyncServices, 'sync' | 'syncedData'>, Pick
     readonly purchases: StorePurchases
     readonly cloudData: CloudDataApi
     readonly legal: { readonly terms: string; readonly privacy: string }
-    readonly subscriptionsUrl: string
   }
   readonly openVault: ShallowRef<Vault>
   readonly device: {
@@ -165,7 +164,6 @@ function createAccount(
     purchases: deps.purchases,
     cloudData: createCloudDataApi(core.plugins, core.accountService),
     legal: core.legal,
-    subscriptionsUrl: core.subscriptionsUrl,
   }
 }
 

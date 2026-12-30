@@ -1,7 +1,7 @@
 /** What the page gets from Google Play: the answers of the native plugin as results, and the watch of its event. */
 import { describe, expect, it, vi } from 'vitest'
 import type { PlanOffer } from '../lib/offeredPlans'
-import { createPlayBillingApi, type PlayBillingPlugin, type StorePurchase } from './playBilling'
+import { createPlayBillingApi, type PlayBillingPlugin } from './playBilling'
 
 const OFFER: PlanOffer = {
   productId: 'sync_100gb',
@@ -10,7 +10,7 @@ const OFFER: PlanOffer = {
   priceMicros: 4_990_000,
   currency: 'EUR',
 }
-const PURCHASE: StorePurchase = {
+const PURCHASE = {
   purchaseToken: 'token-1',
   isAcknowledged: false,
   purchasedAt: 1_700_000_000_000,
@@ -20,6 +20,7 @@ const REQUEST: Parameters<PlayBillingPlugin['purchase']>[0] = {
   basePlanId: 'monthly',
   purchaserId: 'purchaser-1',
 }
+const SUBSCRIPTIONS = 'https://play.google.com/store/account/subscriptions'
 const FAILED = { ok: false, error: 'failed' }
 
 const createRejection = (code: string): Error => Object.assign(new Error(code), { code })
@@ -40,7 +41,9 @@ function createPlugin() {
     }),
   }
   const reportPurchase = (): void => listeners.forEach((listener) => listener())
-  return { plugin, listeners, reportPurchase, api: createPlayBillingApi(plugin) }
+  const openLink = vi.fn<(url: string) => void>()
+  const api = createPlayBillingApi({ subscriptionsUrl: SUBSCRIPTIONS, openLink }, plugin)
+  return { plugin, listeners, reportPurchase, openLink, api }
 }
 
 describe('createPlayBillingApi getOffers', () => {
@@ -65,13 +68,16 @@ describe('createPlayBillingApi getOffers', () => {
 })
 
 describe('createPlayBillingApi purchase', () => {
-  it('returns the token of the purchase and gives Google the purchaser', async () => {
+  it('returns the token of the purchase, also as its id, and gives Google the purchaser', async () => {
     const { api, plugin } = createPlugin()
     plugin.purchase.mockResolvedValue({ result: 'purchased', purchaseToken: 'token-1' })
 
     expect(await api.purchase(REQUEST)).toStrictEqual({
       ok: true,
-      value: { result: 'purchased', purchaseToken: 'token-1' },
+      value: {
+        result: 'purchased',
+        purchase: { purchaseId: 'token-1', purchaseToken: 'token-1' },
+      },
     })
     expect(plugin.purchase).toHaveBeenCalledExactlyOnceWith(REQUEST)
   })
@@ -91,10 +97,13 @@ describe('createPlayBillingApi purchase', () => {
 })
 
 describe('createPlayBillingApi getPurchases', () => {
-  it('returns the purchases of the Google account', async () => {
+  it('returns the purchases of the Google account with their tokens as ids', async () => {
     const { api } = createPlugin()
 
-    expect(await api.getPurchases()).toStrictEqual({ ok: true, value: [PURCHASE] })
+    expect(await api.getPurchases()).toStrictEqual({
+      ok: true,
+      value: [{ ...PURCHASE, purchaseId: 'token-1' }],
+    })
   })
 
   it('fails when the phone rejects the call', async () => {
@@ -102,6 +111,52 @@ describe('createPlayBillingApi getPurchases', () => {
     plugin.getPurchases.mockRejectedValue(new Error('failed'))
 
     expect(await api.getPurchases()).toStrictEqual(FAILED)
+  })
+})
+
+describe.each(['openManagement', 'openPaymentMethod'] as const)(
+  'createPlayBillingApi %s',
+  (open) => {
+    it('opens the page of the product and the app', async () => {
+      const { api, openLink } = createPlugin()
+
+      expect(await api[open]('plus')).toStrictEqual({ ok: true, value: undefined })
+
+      expect(openLink).toHaveBeenCalledExactlyOnceWith(
+        'https://play.google.com/store/account/subscriptions?sku=plus&package=md.numen.notes',
+      )
+    })
+
+    it('encodes the product', async () => {
+      const { api, openLink } = createPlugin()
+
+      await api[open]('plus&package=a b')
+
+      const { searchParams } = new URL(openLink.mock.calls[0]?.[0] ?? '')
+      expect([...searchParams]).toEqual([
+        ['sku', 'plus&package=a b'],
+        ['package', 'md.numen.notes'],
+      ])
+    })
+
+    it('opens the page of all subscriptions when the product is not known', async () => {
+      const { api, openLink } = createPlugin()
+
+      await api[open]('')
+
+      expect(openLink).toHaveBeenCalledExactlyOnceWith(SUBSCRIPTIONS)
+    })
+  },
+)
+
+describe('createPlayBillingApi with nothing to do in Google Play', () => {
+  it('asks the phone nothing to sync the purchases or to finish one', async () => {
+    const { api, plugin } = createPlugin()
+
+    expect(await api.syncPurchases()).toStrictEqual({ ok: true, value: undefined })
+    await api.finishPurchase('token-1')
+
+    for (const call of Object.values(plugin)) expect(call).not.toHaveBeenCalled()
   })
 })
 

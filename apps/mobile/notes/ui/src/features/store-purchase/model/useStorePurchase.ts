@@ -1,5 +1,6 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import type { SubscriptionApi } from '@/entities/subscription'
+import type { PurchaseReference } from '../api/store'
 import type { StorePurchases } from '../api/storePurchases'
 import type { OfferedPlan } from '../lib/offeredPlans'
 import { createPurchaseRestore } from './createPurchaseRestore'
@@ -14,8 +15,8 @@ export interface StorePurchaseApis {
 }
 
 /**
- * `offers` are the plans Google sells, undefined until they were read once. `notice` is why no plan can be bought now,
- * `isPaidForOtherIdentity` is true while the Google account pays for a subscription this identity does not have, and
+ * `offers` are the plans the store sells, undefined until they were read once. `notice` is why no plan can be bought now,
+ * `isPaidForOtherIdentity` is true while the store account pays for a subscription this identity does not have, and
  * `restore.notice` is why the last restore moved nothing.
  */
 export interface StorePurchaseState {
@@ -25,12 +26,12 @@ export interface StorePurchaseState {
   readonly isBusy: Readonly<Ref<boolean>>
   /** Buys the plan. */
   start(plan: OfferedPlan): Promise<void>
-  /** Reads the offers and the purchases of the Google account, and asks the account server only about an unconfirmed one. */
+  /** Reads the offers and the purchases of the store account, and asks the account server only about an unconfirmed one. */
   loadOffers(): Promise<void>
   readonly restore: {
     readonly notice: Readonly<Ref<PurchaseNotice | undefined>>
     /**
-     * Moves a subscription the Google account pays for to the identity of the phone: the purchases are tried from the
+     * Moves a subscription the store account pays for to the identity of the phone: the purchases are tried from the
      * newest, past those that ended or that the store does not know. Does nothing while a purchase or another restore
      * runs.
      */
@@ -58,7 +59,7 @@ function createPurchaseSteps(
     return known !== undefined && known !== null && known.state !== 'expired'
   }
 
-  /** Whether the Google account pays for nothing, so a purchase cannot be refused or paid twice. */
+  /** Whether the store account pays for nothing, so a purchase cannot be refused or paid twice. */
   async function checkAccount(): Promise<boolean> {
     const held = await purchases.reportUnfinished()
     if (!held.ok) {
@@ -72,16 +73,16 @@ function createPurchaseSteps(
     return false
   }
 
-  async function reportPaid(purchaseToken: string): Promise<void> {
-    const reported = await purchases.report(purchaseToken)
+  async function reportPaid(purchase: PurchaseReference): Promise<void> {
+    const reported = await purchases.report(purchase)
     if (reported.ok && reported.value === undefined) return
     await subscription.read()
     if (reported.ok && reported.value === 'otherIdentity') hasOtherPurchase.value = true
   }
 
   async function purchasePlan(order: PlanOrder): Promise<void> {
-    const { id, googlePlay } = order.plan
-    if (googlePlay === null || isDropped(order)) return
+    const { id, storeProduct } = order.plan
+    if (storeProduct === null || isDropped(order)) return
     const prepared = await purchases.prepare(id)
     if (!prepared.ok) {
       await subscription.read()
@@ -89,16 +90,16 @@ function createPurchaseSteps(
       return
     }
     if (isDropped(order)) return
-    const bought = await purchases.play.purchase({ ...googlePlay, purchaserId: prepared.value })
+    const bought = await purchases.store.purchase({ ...storeProduct, purchaserId: prepared.value })
     if (!bought.ok) problem.value = { reason: bought.error }
-    else if (bought.value.result === 'purchased') await reportPaid(bought.value.purchaseToken)
+    else if (bought.value.result === 'purchased') await reportPaid(bought.value.purchase)
   }
 
   return { checkAccount, purchasePlan }
 }
 
 /**
- * A purchase in the store, kept with the settings screen. It is dropped before the dialog of Google opens when the scope
+ * A purchase in the store, kept with the settings screen. It is dropped before the dialog of the store opens when the scope
  * that called this ends or the phone has another identity.
  */
 export function useStorePurchase(apis: StorePurchaseApis): StorePurchaseState {

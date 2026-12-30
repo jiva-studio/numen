@@ -2,15 +2,13 @@
  * Google Play in memory in place of the native plugin PlayBilling: the plans it sells in euros, the dialog of a purchase
  * and the subscriptions the Google account pays for. The tokens and the prices are invented.
  */
-import { createPlayBillingApi, createStorePurchases, type StorePurchases } from '@/features/store-purchase'
+import { createPlayBillingApi, createStorePurchases, type StoreApi, type StorePurchases } from '@/features/store-purchase'
 
-type PlayBillingPlugin = NonNullable<Parameters<typeof createPlayBillingApi>[0]>
+type PlayPages = Parameters<typeof createPlayBillingApi>[0]
+type PlayBillingPlugin = NonNullable<Parameters<typeof createPlayBillingApi>[1]>
 type PlanOffer = Awaited<ReturnType<PlayBillingPlugin['getOffers']>>['offers'][number]
-type PlayBillingFailure = Extract<
-  Awaited<ReturnType<ReturnType<typeof createPlayBillingApi>['getPurchases']>>,
-  { ok: false }
->['error']
-type StorePurchase = Awaited<ReturnType<PlayBillingPlugin['getPurchases']>>['purchases'][number]
+type StoreFailure = Extract<Awaited<ReturnType<StoreApi['getPurchases']>>, { ok: false }>['error']
+type PlayPurchase = Awaited<ReturnType<PlayBillingPlugin['getPurchases']>>['purchases'][number]
 
 const MICROS = 1_000_000
 
@@ -40,13 +38,13 @@ export const MIXED_OFFERS: readonly PlanOffer[] = PLAY_OFFERS.map((one) =>
 )
 
 /** What the person does in the dialog of Google, or the failure the plugin rejects the purchase with. */
-type DialogEnd = 'pays' | 'closes' | PlayBillingFailure
+type DialogEnd = 'pays' | 'closes' | StoreFailure
 
 /** What Google Play sells and what its account pays for; `failure` rejects every call. */
 export interface PlayStoreSetup {
   readonly offers?: readonly PlanOffer[]
-  readonly purchases?: readonly StorePurchase[]
-  readonly failure?: PlayBillingFailure
+  readonly purchases?: readonly PlayPurchase[]
+  readonly failure?: StoreFailure
 }
 
 function createGate() {
@@ -63,7 +61,7 @@ export function createPlayStore(setup: PlayStoreSetup = {}) {
     purchases: [...(setup.purchases ?? [])],
     failure: setup.failure,
     /** Rejects only the list of the purchases. */
-    purchasesFailure: undefined as PlayBillingFailure | undefined,
+    purchasesFailure: undefined as StoreFailure | undefined,
     dialogEnd: 'pays' as DialogEnd,
   }
   const calls: string[] = []
@@ -73,7 +71,7 @@ export function createPlayStore(setup: PlayStoreSetup = {}) {
   let heldOffers: Promise<undefined> | undefined
   let heldPurchases: Promise<undefined> | undefined
 
-  const reject = (failure: PlayBillingFailure): Promise<never> =>
+  const reject = (failure: StoreFailure): Promise<never> =>
     Promise.reject(Object.assign(new Error(failure), { code: failure }))
 
   const addPurchase = (purchaseToken: string): void => {
@@ -166,10 +164,11 @@ export type PlayStore = ReturnType<typeof createPlayStore>
 /** The purchases of the phone of a story, over a Google Play of its own. */
 export const createStoryPurchases = (
   phone: Pick<Parameters<typeof createStorePurchases>[0], 'plugins' | 'subscription' | 'usage'>,
+  pages: PlayPages,
   setup?: PlayStoreSetup,
 ): StorePurchases =>
   createStorePurchases({
     ...phone,
     service: 'test.account.service',
-    play: createPlayBillingApi(createPlayStore(setup).plugin),
+    store: createPlayBillingApi(pages, createPlayStore(setup).plugin),
   })

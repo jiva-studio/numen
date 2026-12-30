@@ -4,8 +4,8 @@
  * list, the yearly one with its saving, and the prices change in place. Each plan says what it gives in a month; the
  * current plan is marked and not offered. A tap on another asks first, in a sheet that says the price, that the
  * subscription renews by itself and how to cancel it; its button starts the purchase, and no plan takes a tap while one
- * runs. The prices are of Google Play: a placeholder stands for the plans until they are known, and a card says why none
- * can be bought, unless the phone cannot buy at all. A Google account that already pays for another identity is offered no plans.
+ * runs. The prices are of the store: a placeholder stands for the plans until they are known, and a card says why none
+ * can be bought, unless the phone cannot buy at all. A store account that already pays for another identity is offered no plans.
  */
 import { computed, shallowRef } from 'vue'
 import { ActionSheet, SegmentedControl, SettingsGroup, ValueRow } from '@numen/mobile-ui'
@@ -31,7 +31,7 @@ const asked = shallowRef<OfferedPlan | null>(null)
 const isChange = computed(() => props.sub.state.subscription.value?.state === 'active')
 const shown = computed(() => plans.value.filter((one) => one.isYearly === isYearly.value))
 const awaitedCount = computed(
-  () => props.sub.state.plans.value.filter((one) => one.googlePlay && one.isYearly === isYearly.value).length,
+  () => props.sub.state.plans.value.filter((one) => one.storeProduct && one.isYearly === isYearly.value).length,
 )
 const periods = computed(() => [
   { id: 'monthly', text: t('settings.subscription.monthly') },
@@ -44,7 +44,7 @@ const period = computed({
   },
 })
 const hasPlans = computed(() => !notice.value && !isPaidForOtherIdentity.value)
-/** A phone Google Play sells nothing on gets no card; a purchase it then refuses does. */
+/** A phone the store sells nothing on gets no card; a purchase it then refuses does. */
 const shownNotice = computed(() =>
   notice.value?.reason === 'billingUnavailable' && plans.value.length === 0
     ? undefined

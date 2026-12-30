@@ -10,7 +10,7 @@ const plan = (quotaBytes: number, isYearly: boolean, price: number, currency = '
   quotaBytes,
   usageMultiple: 0,
   isYearly,
-  googlePlay: null,
+  storeProduct: null,
   price: '',
   priceMicros: price * 1_000_000,
   currency,

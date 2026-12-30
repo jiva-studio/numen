@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
  * The page of the subscription, as Numen Account reads it. Without one, or after it expired: what Numen Sync gives and
- * the plans with the prices of Google Play, or, on a phone without an identity, the row that starts the creation of one.
- * With one: its plan, the date it renews or ends, unless its payment failed, and the space used. One bought in
- * Google Play, unless another person pays it, has rows that open its page there: renewing a cancelled one, updating the
+ * the plans with the prices of the store, or, on a phone without an identity, the row that starts the creation of one.
+ * With one: its plan, the date it renews or ends, unless its payment failed, and the space used. One bought in the store
+ * of the phone, unless another person pays it, has rows that open its page there: renewing a cancelled one, updating the
  * payment method after a failed payment, managing it, and cancelling it, which asks first. Nothing is changed in the app.
- * A subscription bought elsewhere has no such row, and the page does not say where it is managed: Google Play forbids
+ * A subscription bought elsewhere has no such row, and the page does not say where it is managed: the stores forbid
  * leading to another way to pay. Always: the terms and the privacy policy, which open in the browser.
  * While it is not known whether there is a subscription, cards of the final size with skeletons stand in place of the
  * plan and of the rows under it, and what arrives after them fades in. The usage of the allowance is read when the page
@@ -13,16 +13,15 @@
  * an identity, which has no allowance.
  * Changing the plan is not wired, so its row stays hidden; the page of plans is kept for it. Without a subscription, or
  * after it expired, a row restores a purchase, and a sheet gives the reason when nothing was restored; on a phone
- * without an identity the row opens the page of the identity. The row is hidden while Google Play cannot be reached.
+ * without an identity the row opens the page of the identity. The row is hidden while the store cannot be reached.
  */
 import { computed, ref } from 'vue'
 import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import { formatBytes, reportFailure, runInBackground } from '@numen/ui'
 import { formatSubscriptionDate } from '@/entities/subscription'
 import { useUsage, type UsageApi } from '@/entities/usage'
-import { isStoreUnavailable, RestoreNoticeSheet } from '@/features/store-purchase'
+import { isStoreUnavailable, RestoreNoticeSheet, type StoreApi } from '@/features/store-purchase'
 import { t } from '@/shared/lib/t'
-import { getManageAddress } from '../../lib/googlePlay'
 import type { SubscriptionState } from '../../model/useSubscription'
 import SubscriptionPlaceholder from './SubscriptionPlaceholder.vue'
 import SubscriptionPlans from './SubscriptionPlans.vue'
@@ -32,7 +31,7 @@ import UsageCard from './UsageCard.vue'
 const props = defineProps<{
   sub: SubscriptionState
   legal: { readonly terms: string; readonly privacy: string }
-  subscriptionsUrl: string
+  store: StoreApi
   usage: UsageApi
 }>()
 
@@ -45,8 +44,9 @@ const { usage: used } = useUsage(props.usage, ref(true))
 const isKnown = computed(() => current.value !== undefined)
 const isAwaited = !isKnown.value
 const isBuying = computed(() => props.sub.isBuying.value)
-const isManagedInGooglePlay = computed(
-  () => current.value?.store === 'googlePlay' && props.sub.state.choice.value?.role !== 'member',
+const isManagedHere = computed(
+  () =>
+    current.value?.store === props.store.name && props.sub.state.choice.value?.role !== 'member',
 )
 const isPaymentFailed = computed(
   () => current.value?.state === 'paymentFailed' || current.value?.state === 'onHold',
@@ -54,6 +54,7 @@ const isPaymentFailed = computed(
 const isCancelAsked = ref(false)
 const isPlanChoiceShown = false
 const planName = computed(() => props.sub.plan.value?.name ?? '')
+const productId = computed(() => props.sub.plan.value?.storeProduct?.productId ?? '')
 const { isBusy, isPaidForOtherIdentity, notice, restore } = props.sub.purchase
 const { notice: restoreNotice } = restore
 const isRestoreShown = computed(
@@ -83,10 +84,19 @@ function onRestore(): void {
 }
 
 function onManage(): void {
-  emit(
-    'open-link',
-    getManageAddress(props.subscriptionsUrl, props.sub.plan.value?.googlePlay?.productId ?? ''),
-  )
+  watchOpening(props.store.openManagement(productId.value))
+}
+
+function onUpdatePaymentMethod(): void {
+  watchOpening(props.store.openPaymentMethod(productId.value))
+}
+
+/* -------------------------------- Helpers --------------------------------- */
+function watchOpening(opening: ReturnType<StoreApi['openManagement']>): void {
+  const opened = opening.then((answer) => {
+    if (!answer.ok) throw new Error(answer.error)
+  })
+  runInBackground(opened, reportFailure)
 }
 </script>
 
@@ -124,14 +134,11 @@ function onManage(): void {
     </SettingsGroup>
     <SubscriptionPlans v-else :sub="sub" />
   </template>
-  <SettingsGroup
-    v-else-if="isManagedInGooglePlay"
-    :class="{ 'subscription-page__arrived': isAwaited }"
-  >
+  <SettingsGroup v-else-if="isManagedHere" :class="{ 'subscription-page__arrived': isAwaited }">
     <ValueRow
       v-if="isPaymentFailed"
       :title="t('settings.subscription.updatePaymentMethod')"
-      @open="onManage"
+      @open="onUpdatePaymentMethod"
     />
     <ValueRow
       v-if="current?.state === 'cancelled'"

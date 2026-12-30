@@ -142,12 +142,13 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
   const plugins = createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch)
   const storage = createMemoryStorage()
   const opened: string[] = []
+  const openLink = (url: string): void => void opened.push(url)
   const shown: Vault[] = []
   const renamed: Vault[] = []
   const settings = createPluginSettings(failingActions.includes('writeSettings'))
   const search = createSearchSettingsApi(createStorySearch())
   const sync = createSyncApi(plugins, SYNC_SERVICE, () => PHONE_VAULT_ID)
-  const subscriptionApi = createSubscriptionApi(plugins, 'test.account.service', { storage, identity: identityApi })
+  const subscriptionApi = createSubscriptionApi(plugins, 'test.account.service', { storage, identity: identityApi, storeName: 'googlePlay' })
   reloads.push(() => subscriptionApi.reloadForIdentity())
   const usage = createUsageApi(plugins, 'test.compute.service', { storage, identity: identityApi, getNow: getStoryNow })
   const apis: SettingsApis = {
@@ -166,7 +167,11 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
     chatSettings: createChatSettingsApi({ plugins, service: CHAT_HISTORY_SERVICE, vaults: vaults.api, data: chat.data }),
     historyData: createHistoryDataApi({ vaults: vaults.api, data: history.data }),
     subscription: subscriptionApi,
-    purchases: createStoryPurchases({ plugins, subscription: subscriptionApi, usage }, setup.play),
+    purchases: createStoryPurchases(
+      { plugins, subscription: subscriptionApi, usage },
+      { subscriptionsUrl: 'https://example.com/subscriptions', openLink },
+      setup.play,
+    ),
     usage,
     health: createStoryHealth(setup.health ?? []),
     cloudData: createCloudDataApi(plugins, 'test.account.service'),
@@ -176,11 +181,10 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
     appLanguage: useAppLanguage(storage),
     themes: setup.themes,
     previews: { plex: markRaw(StoryPlexPreview) },
-    openLink: (url) => opened.push(url),
+    openLink,
     onVaultOpen: (vault) => shown.push(vault),
     onVaultRename: (vault) => renamed.push(vault),
     legal: { terms: 'https://example.com/terms', privacy: 'https://example.com/privacy' },
-    subscriptionsUrl: 'https://example.com/subscriptions',
     ...(setup.camera === undefined ? {} : { camera: setup.camera }),
   }
   waitForStream(plugin)
