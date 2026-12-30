@@ -2,7 +2,7 @@ package history_test
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"testing"
 	"time"
 
@@ -49,7 +49,7 @@ func (r *contentRace) interrupt(ctx context.Context, second func() error) error 
 	case <-r.waiting:
 		return nil
 	case err := <-r.result:
-		return fmt.Errorf("second operation finished before the first released the claim: %v", err)
+		return errors.Join(errors.New("second operation finished before the first released the claim"), err)
 	case <-ctx.Done():
 		return ctx.Err()
 	}
