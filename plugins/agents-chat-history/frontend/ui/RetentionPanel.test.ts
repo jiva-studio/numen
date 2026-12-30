@@ -110,6 +110,19 @@ describe('RetentionPanel', () => {
     expect(panel.get('[role="alert"]').text()).toBe('Setting not saved: chat changed')
   })
 
+  it('keeps the last known period when both saving and reading it back fail', async () => {
+    const { client, panel } = await openPanel({ saveFailure: 'error.chatChanged' })
+    vi.spyOn(client, 'getRetention').mockResolvedValueOnce({
+      ok: false,
+      error: { code: 'unavailable', message: 'the plugin is stopped' },
+    })
+
+    await choose(panel, '1 month')
+    await press('Apply')
+    expect(getSelect(panel).text()).toBe('Forever')
+    expect(panel.get('[role="alert"]').text()).toBe('Setting not saved: chat changed')
+  })
+
   it('shows the stored period when the save fails after the period was stored', async () => {
     const { client, panel } = await openPanel()
     const { confirmRetention } = client
