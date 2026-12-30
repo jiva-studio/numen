@@ -258,15 +258,20 @@ func (u *ListAbsentFiles) Execute(ctx context.Context, v domain.Vault) ([]vault.
 	return u.absent.ListAbsentFiles(ctx, v)
 }
 
+// FileListTimes records since when the files the providers list of a vault are complete.
+type FileListTimes interface {
+	PutCompleteTime(ctx context.Context, v domain.Vault, provider string, at time.Time) error
+}
+
 // CompleteAbsentFiles records since when the files a provider lists of a vault are complete.
 type CompleteAbsentFiles struct {
-	times  vaultport.FileListTimes
+	times  FileListTimes
 	report func(ctx context.Context, v domain.Vault)
 }
 
 // NewCompleteAbsentFiles returns the use case over the times. report, which may be nil, receives the vault once its time
 // is recorded.
-func NewCompleteAbsentFiles(times vaultport.FileListTimes, report func(ctx context.Context, v domain.Vault)) *CompleteAbsentFiles {
+func NewCompleteAbsentFiles(times FileListTimes, report func(ctx context.Context, v domain.Vault)) *CompleteAbsentFiles {
 	return &CompleteAbsentFiles{times: times, report: report}
 }
 
@@ -301,7 +306,7 @@ type Absent struct {
 type AbsentDeps struct {
 	Readers        vaultport.VaultReaders
 	Registry       vaultport.AbsentFiles
-	Times          vaultport.FileListTimes
+	Times          FileListTimes
 	Writers        AbsentWriters
 	Index          edit.IndexUpdater
 	ReportListed   func(ctx context.Context, v domain.Vault, paths []string)

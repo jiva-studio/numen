@@ -7,11 +7,26 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/report"
 )
+
+type statedTimes struct{ Times []time.Time }
+
+func (f *statedTimes) ReportFileList(_ context.Context, _ domain.VaultID, at time.Time) error {
+	f.Times = append(f.Times, at)
+	return nil
+}
+
+// passReports keeps the warnings with the real reporter.
+type passReports struct {
+	*report.Reporter
+	*statedTimes
+}
 
 var errBrokenPass = errors.New("the server is away")
 

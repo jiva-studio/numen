@@ -51,7 +51,7 @@ type passFixture struct {
 	files      *syncvaulttest.HostFiles
 	vaultKey   *syncvaulttest.VaultKey
 	unrestored *syncvaulttest.UnrestoredStore
-	fileList   *syncvaulttest.FileList
+	fileList   *statedTimes
 }
 
 func newPassFixture(t *testing.T) *passFixture {
@@ -66,7 +66,7 @@ func newPassFixture(t *testing.T) *passFixture {
 		progress: &syncvaulttest.Progress{}, health: syncvaulttest.NewHealth(),
 		clock: &syncvaulttest.Clock{Time: time.Date(2026, time.January, 15, 10, 30, 0, 0, time.UTC)}, epochs: &syncvaulttest.Epochs{},
 		transfers: &syncvaulttest.HostTransfers{Ranges: map[string]host.ByteRange{}, ReadErr: map[string]error{}},
-		vaultKey:  &syncvaulttest.VaultKey{}, unrestored: &syncvaulttest.UnrestoredStore{}, fileList: &syncvaulttest.FileList{},
+		vaultKey:  &syncvaulttest.VaultKey{}, unrestored: &syncvaulttest.UnrestoredStore{}, fileList: &statedTimes{},
 		files: &syncvaulttest.HostFiles{Stats: map[string]domain.FileStat{}, StatErr: map[string]error{}},
 	}
 	f.use = f.newSyncVault()
@@ -91,7 +91,7 @@ func (f *passFixture) newSyncVault() *SyncVault {
 			Guard:   &syncvaulttest.Guard{Verdict: transfer.Go}, Move: &syncvaulttest.Move{}, Remove: &syncvaulttest.Remove{}, Keys: keys,
 			Commit: push.NewLoggedCommitter(f.commit, func(_ string, err error) { f.warned = append(f.warned, err) }),
 		}),
-		Pull: f.pull, Reports: reports, FileList: f.fileList,
+		Pull: f.pull, Reports: passReports{Reporter: reports, statedTimes: f.fileList},
 	}
 	return NewSyncVault(Deps{Links: f.state, Progress: f.progress, Clock: f.clock, Steps: steps})
 }

@@ -6,14 +6,19 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
+// DeletableTexts reports whether a vault has a text that can be deleted.
+type DeletableTexts interface {
+	HasDeletable(ctx context.Context, v domain.Vault) (bool, error)
+}
+
 // CompleteListReport asks for a pass over a vault once its list of files lets a lost text be deleted.
 type CompleteListReport struct {
-	lost *DeleteLostTexts
+	lost DeletableTexts
 	wake VaultReport
 }
 
-// NewCompleteListReport returns the report over the deletion of the lost texts and the wake of the pass that runs it.
-func NewCompleteListReport(lost *DeleteLostTexts, wake VaultReport) CompleteListReport {
+// NewCompleteListReport returns the report over the lost texts and the wake of the pass that runs it.
+func NewCompleteListReport(lost DeletableTexts, wake VaultReport) CompleteListReport {
 	return CompleteListReport{lost: lost, wake: wake}
 }
 

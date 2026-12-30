@@ -157,7 +157,7 @@ func TestNoTextIsDeletedWhileTheFilesOfTheVaultAreNotKnown(t *testing.T) {
 			l.putCompleteTime(t, l.clock.Now().Add(30*time.Minute))
 		},
 		"the plugins are not known": func(_ *testing.T, l *lostScene) {
-			l.deps.Files = l.newFileLists(nil)
+			l.deps.Files = l.newFileLists(textversiontest.InstalledPlugins(nil))
 		},
 		"a file is listed by a plugin that is not installed": func(t *testing.T, l *lostScene) {
 			t.Helper()
@@ -181,7 +181,6 @@ func TestNoTextIsDeletedWhileTheFilesOfTheVaultAreNotKnown(t *testing.T) {
 	}
 }
 
-// disabledPlugins is an installation whose plugins are disabled.
 type disabledPlugins struct {
 	textversiontest.InstalledPlugins
 }

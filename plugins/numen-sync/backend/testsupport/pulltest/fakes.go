@@ -203,12 +203,11 @@ func copyStat(stat *domain.FileStat) *domain.FileStat {
 
 // Absent is the files the vault lists without their content.
 type Absent struct {
-	Listed   []host.AbsentFile
-	Put      []host.AbsentFile
-	ListErr  error
-	PutErr   error
-	EvictErr error
-	// CompletedAt is the times the list was stated complete at.
+	Listed      []host.AbsentFile
+	Put         []host.AbsentFile
+	ListErr     error
+	PutErr      error
+	EvictErr    error
 	CompletedAt []time.Time
 }
 

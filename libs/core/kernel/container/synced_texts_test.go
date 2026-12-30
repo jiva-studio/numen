@@ -189,7 +189,6 @@ func (d *syncedDevice) list(t *testing.T, provider string, files map[string]stri
 	}
 }
 
-// completeList states that the provider listed every file of the vault now.
 func (d *syncedDevice) completeList(t *testing.T) {
 	t.Helper()
 	at := d.clock.Advance(time.Minute)

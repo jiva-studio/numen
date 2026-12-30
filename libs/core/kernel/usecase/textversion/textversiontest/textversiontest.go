@@ -33,7 +33,6 @@ func NewTextVersions(
 	return &TextVersions{Versions: versions, Texts: texts, Changes: changes}
 }
 
-// InstalledPluginID is the plugin of InstalledPlugins.
 const InstalledPluginID = "org.example.garden"
 
 // InstalledPlugins is an installation with one enabled plugin that has the capabilities, and no known plugin where it is

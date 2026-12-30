@@ -40,7 +40,7 @@ type Routes struct {
 
 type PluginAccess struct {
 	WriteWake   indexing.WriteWake
-	SourcesWake func(domain.VaultID)
+	WakeSources func(domain.VaultID)
 	Notes       hostvault.NoteChanges
 	Moves       note.TellMove
 	Vaults      pluginvault.ListAccess
@@ -117,7 +117,7 @@ func Build(
 	counts := indexing.NewVectorCounts(embedding, &state.Runtime).Execute
 	indexEvents := windowsession.NewIndexEvents(&state.Runtime, page.Window, s.Out, vaultDeps.RecordLog)
 	indexer := s.newIndexWorker(searchDeps, vaultDeps, source.SearchSource, counts, indexEvents, editor.NewIndexChanges(generations, events).ReportIndexChanged)
-	writeWake := indexing.WriteWake(indexer.WakeWrittenVault)
+	writeWake, wakeSources := indexing.WriteWake(indexer.WakeWrittenVault), indexing.NewSourcesWake(indexer)
 
 	// A note saved by the user is refreshed in the index before the save returns,
 	// so the vault reflects its content without waiting for the watcher.
@@ -153,13 +153,13 @@ func Build(
 	window.Installation.Mount(editor.NewRoute(windowvault.NewRoute(handler, window.Page.Gate.CountQuestions())))
 	mountWorkspace(window, db)
 	window.Installation.Mount(editor.NewRoute(windowstate.NewRoute(window.Page.Window, window.Page.Gate.CountQuestions())))
-	mountFile(window, vaultDeps, db, plugins, &notes.Place, textWrites{index: indexing.NewUpdateIndex(current.Get).Execute, wake: writeWake, sources: indexer.WakeVaultSources})
+	mountFile(window, vaultDeps, db, plugins, &notes.Place, textWrites{index: indexing.NewUpdateIndex(current.Get).Execute, wake: writeWake, wakeSources: wakeSources})
 	mountNote(window, &notes, db, plugins.Kinds.List, writeWake)
 	mountHistory(window, ports, vaultDeps, db, &notes.Place, plugins.GetPluginName)
 	mountVaults(window, ports, vaultDeps.Readers, moves.Change, session.open, editor.GetFrameDialog(s.Frame))
 	mountRemoteVaults(window, ports, moves.Change, vaultwiring.CreateIdentity(vaultDeps.Options), plugins, vaultDeps.Clock)
 	window.Plugins = PluginAccess{
-		WriteWake: writeWake, SourcesWake: indexer.WakeVaultSources, Notes: pluginNotes, Moves: tellMove,
+		WriteWake: writeWake, WakeSources: wakeSources, Notes: pluginNotes, Moves: tellMove,
 		Vaults: newPluginVaultList(state, moves.Change, ports, vaultDeps.Readers, session.cases.openPlugin), ShowTab: session.tools.showTab,
 	}
 	return window, Launch{

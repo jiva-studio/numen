@@ -610,7 +610,7 @@ func TestDetectMoves_ListsAFileReplacedByAFolderOfItsNameAsRemovedOnceTheDelayPa
 	}
 }
 
-func TestDetectMoves_HoldsARemovalUntilTheFileWithItsContentIsSent(t *testing.T) {
+func TestDetectMoves_FindsNoRemovalWithAnUnsentCopy(t *testing.T) {
 	const content = "pdf bytes"
 	for name, one := range map[string]note.FileSnapshot{
 		"a settled file": makeSettledSnapshot(newDetectFixture().clock.now, content),
@@ -647,7 +647,7 @@ func TestDetectMoves_HoldsARemovalUntilTheFileWithItsContentIsSent(t *testing.T)
 	}
 }
 
-func TestDetectMoves_HoldsARemovalWhileItsContentWaitsAtThePathOfAnotherFile(t *testing.T) {
+func TestDetectMoves_FindsNoRemovalWithAnUnsentCopyOverAnotherFile(t *testing.T) {
 	df := newDetectFixture()
 	records := []transfer.FileRecord{makeDetectRecord(1, "Papers/Draft.pdf", "the final text"), makeDetectRecord(2, "Papers/Report.pdf", "the first text")}
 	df.state.absences["Papers/Draft.pdf"] = df.clock.now.Add(-df.delay).UnixNano()

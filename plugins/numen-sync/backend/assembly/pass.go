@@ -3,6 +3,7 @@ package assembly
 
 import (
 	"context"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/assembly/groups"
@@ -13,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/rotatevaultkeys"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/filelist"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/report"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/sharekeys"
 )
@@ -68,10 +70,19 @@ func NewSyncVaultReading(deps Deps, pass PassDeps, shares SharesReader) *syncvau
 		Push: steps.NewPush(
 			pass.Changes.NewReadChanges(), guard, commit.NewCommitMoves(commits), commit.NewCommitRemovals(commits), commit.NewCommitRevisions(commits), keys,
 		),
-		Pull:     pulls,
-		Reports:  reports,
-		FileList: steps.NewReportCompleteList(pass.Changes.Sightings),
+		Pull:    pulls,
+		Reports: passReports{Reporter: reports, files: steps.NewReportCompleteList(pass.Changes.Sightings)},
 	})
+}
+
+// passReports keeps the warnings of a pass and tells the host of the files of the vault.
+type passReports struct {
+	*report.Reporter
+	files *filelist.ReportCompleteList
+}
+
+func (r passReports) ReportFileList(ctx context.Context, id domain.VaultID, at time.Time) error {
+	return r.files.Execute(ctx, id, at)
 }
 
 // registerAgain registers a vault as a new synced vault with a fresh key.

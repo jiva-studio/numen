@@ -59,18 +59,6 @@ func (f *Pull) Execute(ctx context.Context, in ports.PullInput) (restore.PullRes
 	return f.Result, f.Err
 }
 
-// FileList records the times the list of the files was stated complete at, and answers with Err.
-type FileList struct {
-	Times []time.Time
-	Err   error
-}
-
-func (f *FileList) Execute(ctx context.Context, _ domain.VaultID, at time.Time) error {
-	_ = ctx
-	f.Times = append(f.Times, at)
-	return f.Err
-}
-
 // Scan records the scans and lists Changes and Sightings.
 type Scan struct {
 	Inputs    []transfer.ScanInput

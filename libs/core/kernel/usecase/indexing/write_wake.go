@@ -33,3 +33,14 @@ func (w *Worker) WakeWrittenVault(id domain.VaultID) {
 		signals.wakeNotes()
 	}
 }
+
+// NewSourcesWake returns the wake that leaves one pass over the file texts of a vault waiting, where it is the vault the
+// worker indexes. A pass over another vault runs when it opens.
+func NewSourcesWake(w *Worker) func(domain.VaultID) {
+	return func(id domain.VaultID) {
+		signals := w.wakes.Load()
+		if signals.vault == id {
+			signals.wakeSources()
+		}
+	}
+}

@@ -1,9 +1,7 @@
 package textversion
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -43,7 +41,6 @@ func (u vaultRoots) excludeHeld(ctx context.Context, v domain.Vault, records []t
 	return u.excludeWithoutFile(ctx, v, gone)
 }
 
-// excludeWithoutFile leaves out the texts whose own file is not in the vault, as when the disk of the vault is not there.
 func (u vaultRoots) excludeWithoutFile(ctx context.Context, v domain.Vault, records []text.Record) ([]text.Record, error) {
 	files, err := u.texts.records.files.Open(v)
 	if err != nil {
@@ -53,6 +50,7 @@ func (u vaultRoots) excludeWithoutFile(ctx context.Context, v domain.Vault, reco
 	if err != nil {
 		return nil, err
 	}
+	// The folder of a disk that is not mounted has neither the files nor their texts.
 	return slices.DeleteFunc(records, func(one text.Record) bool {
 		return !slices.ContainsFunc(found, func(file domain.FileStat) bool { return file.Path == one.Version.File })
 	}), nil
@@ -91,43 +89,28 @@ func (u vaultRoots) readRoots(
 		}
 	}
 	if stat.Kind == domain.KindNote && isWanted(true) {
-		if hasProperty, err = readProperties(ctx, reader, stat); err != nil {
-			return nil, err
-		}
+		hasProperty = readProperties(ctx, reader, stat)
 	}
 	return func(root text.Root) bool {
 		if root.IsProperty() {
 			return hasProperty(root.Property)
 		}
 		return root.Size == stat.Size && (hash == "" || strings.EqualFold(hash, root.Hash))
-	}, nil
+	}, ctx.Err()
 }
 
-func readProperties(ctx context.Context, reader vaultport.VaultReader, stat domain.FileStat) (func(domain.TextSourceProperty) bool, error) {
+func readProperties(ctx context.Context, reader vaultport.VaultReader, stat domain.FileStat) func(domain.TextSourceProperty) bool {
 	raw, err := reader.Read(ctx, stat.Path)
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
-	}
 	if err != nil {
-		return func(domain.TextSourceProperty) bool { return true }, nil
+		return func(domain.TextSourceProperty) bool { return true }
 	}
 	note := markdown.Parse(stat, raw)
 	return func(property domain.TextSourceProperty) bool {
 		if note.FrontmatterErr != "" {
-			return bytes.Contains(raw, []byte(property.Value))
+			return strings.Contains(string(raw), property.Value)
 		}
 		value, isSet := note.Frontmatter[property.Key]
-		return isSet && writeProperty(value) == property.Value
-	}, nil
-}
-
-func writeProperty(value any) string {
-	if written, isText := value.(string); isText {
-		return written
+		written, isText := value.(string)
+		return isSet && (!isText || written == property.Value)
 	}
-	raw, err := json.Marshal(value)
-	if err != nil {
-		return ""
-	}
-	return strings.Trim(string(raw), `"`)
 }

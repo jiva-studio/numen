@@ -11,9 +11,7 @@ import (
 
 // Absent lists, fills and evicts the files a vault shows and does not hold. A host that holds every
 // file has none.
-type Absent struct {
-	file.Absent
-}
+type Absent struct{ cases file.Absent }
 
 // absentFiles is Absent over the vault of a call.
 type absentFiles struct {
@@ -36,7 +34,7 @@ func (a absentFiles) PutAbsentFiles(ctx context.Context, pluginID string, files 
 	for i := range files {
 		files[i].Provider = pluginID
 	}
-	return a.Absent.Put.Execute(ctx, v, files)
+	return a.cases.Put.Execute(ctx, v, files)
 }
 
 func (a absentFiles) ListAbsentFiles(ctx context.Context) ([]vaultdomain.AbsentFile, error) {
@@ -44,7 +42,7 @@ func (a absentFiles) ListAbsentFiles(ctx context.Context) ([]vaultdomain.AbsentF
 	if err != nil {
 		return nil, err
 	}
-	return a.Absent.List.Execute(ctx, v)
+	return a.cases.List.Execute(ctx, v)
 }
 
 func (a absentFiles) FillFile(ctx context.Context, pluginID, path, storeName string) error {
@@ -52,7 +50,7 @@ func (a absentFiles) FillFile(ctx context.Context, pluginID, path, storeName str
 	if err != nil {
 		return err
 	}
-	err = a.Absent.Fill.Execute(ctx, v, pluginID, path, storeName)
+	err = a.cases.Fill.Execute(ctx, v, pluginID, path, storeName)
 	a.session.ReportWrites(v.ID, err)
 	return err
 }
@@ -62,7 +60,7 @@ func (a absentFiles) EvictFile(ctx context.Context, pluginID, path, expectedHash
 	if err != nil {
 		return err
 	}
-	err = a.Absent.Evict.Execute(ctx, v, path, expectedHash, pluginID)
+	err = a.cases.Evict.Execute(ctx, v, path, expectedHash, pluginID)
 	a.session.ReportWrites(v.ID, err)
 	return err
 }
@@ -72,7 +70,7 @@ func (a absentFiles) CompleteAbsentFiles(ctx context.Context, pluginID string, a
 	if err != nil {
 		return err
 	}
-	return a.Absent.Complete.Execute(ctx, v, pluginID, at)
+	return a.cases.Complete.Execute(ctx, v, pluginID, at)
 }
 
 // NewAbsent returns the absent files over the use cases, or nil where there are none.
@@ -80,5 +78,5 @@ func NewAbsent(cases *file.Absent) *Absent {
 	if cases == nil {
 		return nil
 	}
-	return &Absent{Absent: *cases}
+	return &Absent{cases: *cases}
 }

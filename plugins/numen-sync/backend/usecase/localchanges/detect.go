@@ -235,11 +235,10 @@ func matchMoves(gone []transfer.FileRecord, fresh map[string]note.FileSnapshot, 
 	return moves
 }
 
-// matchRespelled finds the files whose path changed in case or composition only, and returns the records and the files left.
-// The server takes no second file at such a path, so the two are one file also when others have their content.
 func matchRespelled(
 	gone []transfer.FileRecord, fresh map[string]note.FileSnapshot,
 ) (moves []transfer.Move, goneLeft []transfer.FileRecord, freshLeft map[string]note.FileSnapshot) {
+	// The server takes no second file at a path that differs in case or composition only.
 	byPathKey := map[string]string{}
 	for path := range fresh {
 		byPathKey[note.GetPathKey(path)] = path

@@ -14,11 +14,12 @@ func TestTheTextsOfAVaultWakeOnlyThePassOverIt(t *testing.T) {
 	worker := NewWorker(Config{})
 	shown := worker.newPass(newVaultSession(worker, domain.Vault{ID: "shown"}), false)
 
-	worker.WakeVaultSources("other")
+	wake := NewSourcesWake(worker)
+	wake("other")
 	if shown.waits.hasWakes() {
 		t.Error("the texts of another vault woke the pass")
 	}
-	worker.WakeVaultSources("shown")
+	wake("shown")
 	if len(shown.waits.getSourcesWake()) != 1 {
 		t.Error("the texts of the shown vault left no pass waiting")
 	}
