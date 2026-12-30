@@ -1,4 +1,4 @@
-import { onScopeDispose, shallowRef, watch, type Ref, type ShallowRef } from 'vue'
+import { onScopeDispose, ref, shallowRef, watch, type Ref, type ShallowRef } from 'vue'
 import type { SyncApi } from '../api/syncService'
 import type { SyncStatus } from '../lib/syncedVault'
 
@@ -8,13 +8,15 @@ const RETRY_MS = 1000
 /**
  * Follows the status of Numen Sync while `isActive` is true, and again a second after the stream ended. Stops when
  * `isActive` turns false and when the scope that called it ends. `status` is the last status, undefined before the
- * first; a caller that keeps the last status passes the ref that holds it.
+ * first; a caller that keeps the last status passes the ref that holds it. `isUnavailable` is whether the last stream ended without
+ * a status.
  */
 export function useSyncStatus(
-  api: SyncApi,
+  api: Pick<SyncApi, 'watchStatus'>,
   isActive: () => boolean,
   status: ShallowRef<SyncStatus | undefined> = shallowRef(),
-): { status: Readonly<Ref<SyncStatus | undefined>> } {
+): { status: Readonly<Ref<SyncStatus | undefined>>; isUnavailable: Readonly<Ref<boolean>> } {
+  const isUnavailable = ref(false)
   let following: AbortController | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
 
@@ -25,10 +27,13 @@ export function useSyncStatus(
     retry = undefined
   }
 
-  async function follow(signal: AbortSignal): Promise<void> {
+  async function follow(
+    signal: AbortSignal,
+    onStatus: (status: SyncStatus) => void,
+  ): Promise<void> {
     const stream = api.watchStatus(signal)
     for (let next = await stream.next(); next.done !== true; next = await stream.next()) {
-      status.value = next.value
+      onStatus(next.value)
     }
   }
 
@@ -37,13 +42,21 @@ export function useSyncStatus(
     if (!isActive()) return
     const controller = new AbortController()
     following = controller
-    const scheduleRetry = (): void => {
-      if (!controller.signal.aborted) retry = setTimeout(start, RETRY_MS)
+    let hasStatus = false
+    const onStatus = (next: SyncStatus): void => {
+      hasStatus = true
+      isUnavailable.value = false
+      status.value = next
     }
-    follow(controller.signal).then(scheduleRetry, scheduleRetry)
+    const scheduleRetry = (): void => {
+      if (controller.signal.aborted) return
+      isUnavailable.value = !hasStatus
+      retry = setTimeout(start, RETRY_MS)
+    }
+    follow(controller.signal, onStatus).then(scheduleRetry, scheduleRetry)
   }
 
   watch(isActive, start, { immediate: true })
   onScopeDispose(stop)
-  return { status }
+  return { status, isUnavailable }
 }

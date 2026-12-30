@@ -17,6 +17,8 @@ export interface WireVault {
   readonly pausedDeletions: { readonly id: string } | null
   readonly remoteId: string
   readonly problem: string
+  readonly failure: string
+  readonly failureParams: Readonly<Record<string, string>> | null
 }
 
 export const PHONE_VAULT_ID = 'vault-phone'
@@ -36,6 +38,8 @@ export function createWireVault(overrides: Partial<WireVault> = {}): WireVault {
     pausedDeletions: null,
     remoteId: '',
     problem: '',
+    failure: '',
+    failureParams: null,
     ...overrides,
   }
 }
@@ -46,6 +50,7 @@ interface StatusOverrides {
   readonly isReachable?: boolean
   readonly phase?: WirePhase
   readonly stopReason?: string
+  readonly params?: Readonly<Record<string, string>>
   readonly vaults?: readonly WireVault[]
 }
 
@@ -57,6 +62,7 @@ export function createStatusChange(overrides: StatusOverrides = {}) {
       isSyncChosen: overrides.isSyncChosen ?? true,
       isReachable: overrides.isReachable ?? true,
       stopReason: overrides.stopReason ?? '',
+      params: overrides.params ?? null,
       subscriptionChanges: 0,
       catalogChanges: 0,
     },

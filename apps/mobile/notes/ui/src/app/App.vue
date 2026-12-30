@@ -117,6 +117,7 @@ function getLevel(): number {
       :identity="services.identity"
       :agent="services.agent"
       :watch-vault="services.watchVault"
+      :sync-status="services.sync"
       :device="{
         ...services.device,
         isSimpleTabTransition: tabTransition.isSimple.value,

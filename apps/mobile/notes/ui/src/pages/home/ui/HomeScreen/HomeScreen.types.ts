@@ -5,6 +5,7 @@ import type { NoteApi, NoteRequest, RecentStorage } from '@/entities/note'
 import type { PluginHealthApi } from '@/entities/plugin-health'
 import type { SubscriptionApi } from '@/entities/subscription'
 import type { UsageApi } from '@/entities/usage'
+import type { SyncApi } from '@/entities/synced-vault'
 import type { Vault, VaultApi, WatchVaultChanges } from '@/entities/vault'
 import type { Agent, ChatHistoryApi } from '@/features/agent-chat'
 import type { FileTextApi } from '@/features/file-text'
@@ -42,6 +43,7 @@ export interface HomeScreenProps {
   readonly menu: VaultMenu
   readonly identity: IdentityApi
   readonly watchVault: WatchVaultChanges
+  readonly syncStatus: Pick<SyncApi, 'watchStatus'>
   readonly device: HomeDevice
   readonly agent: Agent & {
     readonly createChatHistory: () => ChatHistoryApi

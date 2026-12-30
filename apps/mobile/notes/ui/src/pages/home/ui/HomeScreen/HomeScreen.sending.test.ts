@@ -61,6 +61,7 @@ async function openChat(archive: chathistorytest.MemoryArchive, chatAgent: Agent
       },
       identity: phone.identity,
       watchVault: phone.watch,
+      syncStatus: phone.syncStatus,
       agent: { ...chatAgent, createChatHistory: () => archive },
       plugins: NO_PLUGINS,
       device: { timer: NO_TIMER, keyboard: NO_KEYBOARD, storage: createMemoryStorage() },

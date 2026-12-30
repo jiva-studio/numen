@@ -96,6 +96,17 @@ type failure struct {
 	err   error
 }
 
+// GetFailure returns why the last pass over the vault failed, as Describe says it, empty when it did not fail.
+func (r *Round) GetFailure(id domain.VaultID) (text string, params map[string]string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	failed, isFailed := r.failed[id]
+	if !isFailed {
+		return "", nil
+	}
+	return r.warnings.describe(failed.err)
+}
+
 // RaiseVaultLimited warns of a pass the server refused to keep its limits, with wait as the time before the next pass.
 func (r *Round) RaiseVaultLimited(ctx context.Context, limited ports.LimitedPass, wait time.Duration) error {
 	return r.warnings.raiseFailed(ctx, limited.Vault, sessiondomain.RateLimitedError{RetryAfter: wait, Cause: limited.Err})

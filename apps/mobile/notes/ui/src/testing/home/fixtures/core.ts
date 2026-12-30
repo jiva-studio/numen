@@ -10,6 +10,7 @@ import { NOTE_ERROR_CODE, NOTE_ROLE, SEARCH_MODE, type NoteRoleCode } from '@num
 import type { StoryHealthItem } from '@/testing/health'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { asFailure, asValue } from '@numen/result'
+import type { WireVault } from '@/shared/testing/syncWire'
 import { createMobileClients, type MobileClients } from '@/shared/api/clients'
 import type { VaultChangeEvent } from '@numen/plugin-host'
 import { findSources, findTitles, getGraph } from './reading'
@@ -58,7 +59,7 @@ export const SUBSCRIPTION_NEEDED: StoryHealthItem = {
 
 /**
  * What the core of the phone says does not work, why the synced vaults are not listed, whether the first vault of the
- * phone is synced, whether the identity has no backup, the phase of the subscription, and the actions that fail; the
+ * phone is synced, how Numen Sync tells of it where that is more to say, whether the identity has no backup, the phase of the subscription, and the actions that fail; the
  * monthly limit alone by default.
  */
 export interface StoryTrouble {
@@ -66,6 +67,7 @@ export interface StoryTrouble {
   readonly health?: readonly StoryHealthItem[]
   readonly listing?: string
   readonly isVaultSynced?: boolean
+  readonly syncedVault?: Partial<WireVault>
   readonly hasNoBackup?: boolean
   readonly subscription?: 'grace' | 'readOnly'
   readonly failing?: readonly ('saveNote' | 'openFile' | 'search' | 'openVault')[]

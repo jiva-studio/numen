@@ -45,6 +45,7 @@ async function openChats(history: ChatHistoryApi, timer = NO_TIMER) {
       },
       identity: phone.identity,
       watchVault: phone.watch,
+      syncStatus: phone.syncStatus,
       agent: { ...agent, createChatHistory: () => history },
       plugins: NO_PLUGINS,
       device: { timer, keyboard: NO_KEYBOARD, storage: createMemoryStorage() },

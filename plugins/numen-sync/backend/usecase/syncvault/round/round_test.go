@@ -258,6 +258,35 @@ func TestRoundFinishVault(t *testing.T) {
 	})
 }
 
+func TestRound_KeepsTheFailureOfEachVaultUntilAPassOverItSucceeds(t *testing.T) {
+	f := newRoundFixture()
+	f.links.Links["garden"], f.links.Links["recipes"] = vaultlink.Link{}, vaultlink.Link{}
+	failures := map[domain.VaultID]error{"garden": sessiondomain.ErrUnreachable, "recipes": errors.New("disk is full")}
+	f.pass.Run = func(_ context.Context, id domain.VaultID) error { return failures[id] }
+	pass := func(id domain.VaultID) {
+		t.Helper()
+		if _, err := f.uc.PassVault(t.Context(), domain.Vault{ID: id, Name: string(id)}, true, false); err != nil {
+			t.Fatalf("PassVault(%s): %v", id, err)
+		}
+	}
+	check := func(id domain.VaultID, want string) {
+		t.Helper()
+		if text, _ := f.uc.GetFailure(id); text != want {
+			t.Errorf("GetFailure(%s) = %q, want %q", id, text, want)
+		}
+	}
+	check("garden", "")
+	pass("garden")
+	pass("recipes")
+	check("garden", "desc:"+sessiondomain.ErrUnreachable.Error())
+	check("recipes", "desc:disk is full")
+
+	delete(failures, "garden")
+	pass("garden")
+	check("garden", "")
+	check("recipes", "desc:disk is full")
+}
+
 func TestRoundListVaultsAndPassVault(t *testing.T) {
 	t.Run("ListVaults handles GetVaults error", func(t *testing.T) {
 		f := newRoundFixture()

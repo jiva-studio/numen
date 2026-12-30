@@ -16,6 +16,7 @@ import { createPluginStyles, type VaultChangeEvent } from '@numen/plugin-host'
 import { createStorySubscription } from '@/testing/subscription'
 import { createStoryUsage } from '@/testing/usage'
 import { createStoryCore, type StoryTrouble } from './fixtures/core'
+import { createStorySyncStatus } from './fixtures/syncStatus'
 import { VAULTS, type StoryVault } from './fixtures/vaults'
 
 export { CHATS, agent } from './fixtures/chats'
@@ -157,6 +158,11 @@ export function createStoryPhone(
     vaults: createVaultApi(core.clients, '/phone'),
     identity,
     sync: createStoryVaultSync(core.getVault().id, trouble.isVaultSynced ?? false),
+    syncStatus: createStorySyncStatus(
+      core.getVault().id,
+      trouble.syncedVault ??
+        (trouble.isVaultSynced ? { state: 'connected', lastSyncedAt: '2026-12-21T09:40:00Z' } : {}),
+    ),
     subscription: createStorySubscription(identity, trouble.subscription),
     health: createPluginHealthApi(core.transport),
     usage: createStoryUsage().api,

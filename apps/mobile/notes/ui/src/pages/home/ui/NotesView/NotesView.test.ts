@@ -3,6 +3,7 @@ import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
 import type { SlotView } from '@numen/plugin-host'
 import type { SearchExcerpt, TextSearchHits, VaultFile } from '@/entities/file'
+import { UNKNOWN_DOWNLOAD, type FirstDownload } from '@/entities/synced-vault'
 import NotesView from './NotesView.vue'
 
 const FILES: readonly VaultFile[] = [
@@ -45,6 +46,8 @@ const HISTORY_ACTION: SlotView = {
 }
 
 const EMPTY = {
+  vaultName: 'Garden',
+  firstDownload: { state: 'ended', reason: '' } as const,
   recent: [],
   fresh: '',
   query: '',
@@ -63,7 +66,7 @@ const mountView = (
     query: string
     textHits: TextSearchHits
     isSearchPending: boolean
-    isListing: boolean
+    firstDownload: FirstDownload
     files: readonly VaultFile[]
     downloading: string
     newTitle: string
@@ -185,8 +188,8 @@ describe('the notes of a vault', () => {
     expect(view.emitted('new-note')).toHaveLength(1)
   })
 
-  it('says nothing of an empty vault while its files are being listed', () => {
-    const view = mountView({ files: [], isListing: true })
+  it('says nothing of an empty vault until it is known what it holds', () => {
+    const view = mountView({ files: [], firstDownload: UNKNOWN_DOWNLOAD })
     expect(view.find('[data-testid="notes-empty"]').exists()).toBe(false)
   })
 

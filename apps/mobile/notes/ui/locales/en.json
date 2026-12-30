@@ -242,6 +242,7 @@
   "home.noEditor": "The note editor is not loaded",
   "home.absentMeta": "not downloaded",
   "home.downloading": "downloading",
+  "home.notesDownloading": "Downloading notes…",
   "home.emptyTitle": "No notes in this vault",
   "home.emptyHint": "Create a note to see it here.",
   "home.emptyCreate": "Create note",

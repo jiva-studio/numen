@@ -32,3 +32,8 @@ func (v *testVaults) SetDeletions(pending ports.PausedStore, resolve *deletions.
 	v.SetList(listvaults.NewListVaults(v.listing))
 	v.SetResolver(resolve)
 }
+
+func (v *testVaults) SetFailures(failures listvaults.Failures) {
+	v.listing.Failures = failures
+	v.SetList(listvaults.NewListVaults(v.listing))
+}

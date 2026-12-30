@@ -163,6 +163,7 @@ describe('createSyncApi.watchStatus', () => {
       state: 'connected',
       phase: 'paused',
       lastSyncedAt: '2026-12-21T09:40:00Z',
+      failure: '',
     })
     abort.abort()
     expect((await watching.next()).done).toBe(true)
@@ -267,8 +268,17 @@ describe('createSyncApi reading the answers of another version of the plugin', (
     expect(status).toStrictEqual({
       hasIdentity: false,
       isSyncChosen: false,
-      vaults: [{ id: PHONE_VAULT_ID, state: 'connected', phase: 'none', lastSyncedAt: '' }],
-      vault: { id: PHONE_VAULT_ID, state: 'connected', phase: 'none', lastSyncedAt: '' },
+      stopReason: '',
+      vaults: [
+        { id: PHONE_VAULT_ID, state: 'connected', phase: 'none', lastSyncedAt: '', failure: '' },
+      ],
+      vault: {
+        id: PHONE_VAULT_ID,
+        state: 'connected',
+        phase: 'none',
+        lastSyncedAt: '',
+        failure: '',
+      },
     })
   })
 })

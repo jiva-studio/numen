@@ -1,8 +1,9 @@
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import type { Timer } from '@numen/mobile-ui'
 import type { FileApi, VaultFile } from '@/entities/file'
 import type { NoteApi } from '@/entities/note'
+import { UNKNOWN_DOWNLOAD, useFirstDownload, type SyncApi } from '@/entities/synced-vault'
 import { followRenames, type WatchVaultChanges } from '@/entities/vault'
 import { formatCallClause } from '@/shared/api/errors'
 import { createFailureReporter, type ActionFailure } from '@/shared/lib/actionFailure'
@@ -17,6 +18,7 @@ import { useVaultFiles } from './useVaultFiles'
 interface VaultItemsDeps {
   readonly files: FileApi
   readonly notes: NoteApi
+  readonly syncStatus: Pick<SyncApi, 'watchStatus'>
   readonly timer: Timer
   readonly watch: WatchVaultChanges
   readonly pages: Pick<ReturnType<typeof useNavigationStack>, 'stack' | 'followRenames'>
@@ -29,7 +31,8 @@ interface VaultItemsDeps {
  * The files of the vault and the opening of one: the listing, the download of a file that is not on the phone, the
  * note open on the page, a file opened in an app of the phone, and the removal of a download. Each note opened is passed to `onOpenNote`. The note the
  * vault opens with, `openingPath`, becomes the focus once the screen is drawn; a vault with no note gives an empty
- * focus, so Plex can say the vault is empty. `isListing` holds until the files are first listed.
+ * focus, so Plex can say the vault is empty. `firstDownload` is followed while the vault has no files, is unknown until they are listed,
+ * and lists them once more when it ends, so a vault is known to be empty only from what it holds then.
  */
 export function useVaultItems(deps: VaultItemsDeps) {
   const reportFailed = createFailureReporter(deps.onFailure)
@@ -40,6 +43,16 @@ export function useVaultItems(deps: VaultItemsDeps) {
     deps.pages.followRenames(event)
     followRenames(event, [openingPath])
   })
+  const syncedDownload = useFirstDownload(
+    deps.syncStatus,
+    () => !listing.isLoading.value && listing.files.value.length === 0,
+  )
+  watch(
+    () => syncedDownload.value.state,
+    (state, previous) => {
+      if (state === 'ended' && previous !== 'unknown') listing.reload()
+    },
+  )
   const downloads = useDownload(deps.files, deps.onFailure)
 
   async function openInPhoneApp(file: VaultFile): Promise<void> {
@@ -85,7 +98,9 @@ export function useVaultItems(deps: VaultItemsDeps) {
 
   return {
     files: listing.files,
-    isListing: listing.isLoading,
+    firstDownload: computed(() =>
+      listing.isLoading.value ? UNKNOWN_DOWNLOAD : syncedDownload.value,
+    ),
     openingPath,
     downloading: downloads.downloading,
     note,

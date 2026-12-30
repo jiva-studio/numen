@@ -54,6 +54,7 @@ const recent = useRecentNotes(props.vault.id, props.device.storage, props.device
 const items = useVaultItems({
   files: props.files,
   notes: props.notes,
+  syncStatus: props.syncStatus,
   timer: props.device.timer,
   watch: props.watchVault,
   pages,
@@ -120,7 +121,7 @@ function onOpenSettings(page = 'root'): void {
     <template #views>
       <HomeViews
         v-model="view"
-        :notes="{ ...notesView, footHeight, recentActions: plugged.recentActions.value }"
+        :notes="{ ...notesView, vaultName: vault.name, footHeight, recentActions: plugged.recentActions.value }"
         :chats="agentTalk.list.value"
         :is-simple-transition="device.isSimpleTabTransition"
         @open-item="openItem"

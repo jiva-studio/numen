@@ -71,13 +71,18 @@ export function readSyncedData(answer: unknown): readonly SyncedDataEntry[] {
 export const readDifferCount = (answer: unknown): number =>
   readNumber(readFields(answer).differCount)
 
-function readPhoneVault(value: unknown): PhoneVault {
+/** Gives the sentence of a text of Numen Sync, which is a key of its locale files with the values of its placeholders. */
+type GetText = (message: string, params: Readonly<Record<string, string>>) => string
+
+function readPhoneVault(value: unknown, getText: GetText): PhoneVault {
   const vault = readFields(value)
+  const failure = readText(vault.failure) || readText(vault.problem)
   return {
     id: readText(vault.id),
     state: readState(vault.state),
     phase: readPhase(vault.phase),
     lastSyncedAt: readText(vault.lastSyncedAt),
+    failure: failure && getText(failure, readTexts(vault.failureParams)),
   }
 }
 
@@ -90,13 +95,15 @@ export function readVaultLink(answer: unknown, vaultId: string): VaultLink | und
 }
 
 /** A message of WatchStatus, with every vault of the phone and the one whose id is `vaultId`: the vault the phone shows. */
-export function readStatusChange(change: unknown, vaultId: string): SyncStatus {
+export function readStatusChange(change: unknown, vaultId: string, getText: GetText): SyncStatus {
   const fields = readFields(change)
   const status = readFields(fields.status)
-  const vaults = readList(fields.vaults).map(readPhoneVault)
+  const vaults = readList(fields.vaults).map((vault) => readPhoneVault(vault, getText))
+  const stopReason = readText(status.stopReason)
   return {
     hasIdentity: status.hasIdentity === true,
     isSyncChosen: status.isSyncChosen === true,
+    stopReason: stopReason && getText(stopReason, readTexts(status.params)),
     vault: vaults.find((one) => one.id === vaultId),
     vaults,
   }

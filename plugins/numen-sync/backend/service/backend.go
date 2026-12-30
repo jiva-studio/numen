@@ -71,6 +71,13 @@ func (b *Backend) WithTransfers(downloads ports.DownloadEntries, uploads ports.U
 	return b
 }
 
+// WithFailures gives the backend the failures of the last passes, which the list reads.
+func (b *Backend) WithFailures(failures listvaults.Failures) *Backend {
+	b.listing.Failures = failures
+	b.Vaults.SetList(listvaults.NewListVaults(b.listing))
+	return b
+}
+
 // WithUnsent sets the check of unsent changes that the disconnection of a vault runs before its files are deleted.
 func (b *Backend) WithUnsent(unsent unlink.UnsentChanges) *Backend {
 	b.Vaults.SetDisconnect(b.catalogs.NewDisconnect(unsent))

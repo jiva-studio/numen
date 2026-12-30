@@ -87,11 +87,11 @@ type VaultList struct {
 	Transfers    ports.TransferProgress
 }
 
-// NewListing returns the dependencies of the list of the vaults, with no pause and no transfers.
+// NewListing returns the dependencies of the list of the vaults, with no pause, no transfers and no failures.
 func (g VaultList) NewListing() listvaults.Deps {
 	return listvaults.Deps{
 		Status: g.newStatus(), Host: g.Host, Links: g.State, Records: g.State, Statuses: g.Statuses, Crypto: g.Crypto,
-		Pending: nil, Downloads: nil, Uploads: nil, Transfers: g.Transfers,
+		Pending: nil, Downloads: nil, Uploads: nil, Transfers: g.Transfers, Failures: nil,
 	}
 }
 

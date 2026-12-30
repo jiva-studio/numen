@@ -48,6 +48,11 @@ export function useVaultFiles(
   return {
     files,
     isLoading,
+    /** Lists the files again; `isLoading` holds until they are listed. */
+    reload: (): void => {
+      isLoading.value = true
+      listInBackground()
+    },
     /** Marks whether the file at `path` is on the phone, until the next listing says otherwise. */
     setAbsent: (path: string, isAbsent: boolean): void => {
       files.value = files.value.map((file) => (file.path === path ? { ...file, isAbsent } : file))

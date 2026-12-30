@@ -16,12 +16,14 @@ export type SyncPhase =
   | 'syncing'
   | 'synced'
 
-/** The vault of the phone and how it syncs; `lastSyncedAt` is an RFC 3339 time, empty before the first sync. */
+/** The vault of the phone and how it syncs; `lastSyncedAt` is an RFC 3339 time, empty before the first sync.
+ * `failure` is why the last pass over it failed, or why its state could not be read, empty when neither did. */
 export interface PhoneVault {
   readonly id: string
   readonly state: 'notConnected' | 'connected' | 'copy' | 'received'
   readonly phase: SyncPhase
   readonly lastSyncedAt: string
+  readonly failure: string
 }
 
 /** How a vault of the phone stands to the synced vaults, and the synced vault it is connected to, empty for none. */
@@ -32,11 +34,12 @@ export interface VaultLink {
 
 /**
  * The state of Numen Sync on the phone, of the vault the phone shows (`vault`) and of every vault of the phone Numen Sync
- * knows (`vaults`).
+ * knows (`vaults`). `stopReason` is the error that stops the sync, empty while none does.
  */
 export interface SyncStatus {
   readonly hasIdentity: boolean
   readonly isSyncChosen: boolean
+  readonly stopReason: string
   readonly vault: PhoneVault | undefined
   readonly vaults: readonly PhoneVault[]
 }

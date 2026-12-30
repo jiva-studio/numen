@@ -1,5 +1,6 @@
 /**
- * A phone whose one vault holds nothing yet: what Plex and the notes say then, and the first note made from Plex.
+ * A phone whose one vault holds nothing yet: what Plex and the notes say then, and the first note made from Plex. The notes
+ * of a synced vault say whether they are downloading, or why they are not.
  * Create note asks for the title in the search, as every note made on the phone is named.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
@@ -38,6 +39,36 @@ export const TheNotesOfAnEmptyVault: Story = {
     const empty = await within(canvasElement).findByTestId('notes-empty')
     await expect(empty).toHaveTextContent('No notes in this vault')
     await expect(within(empty).getByRole('button', { name: 'Create note' })).toBeVisible()
+  },
+}
+
+/** A synced vault whose first download runs. */
+export const TheNotesOfADownloadingVault: Story = {
+  parameters: { trouble: { syncedVault: { state: 'connected', phase: 'syncing' } } },
+  play: async ({ canvasElement }) => {
+    await openView(canvasElement, 'Notes')
+    const notes = within(within(canvasElement).getByRole('region', { name: 'Notes' }))
+    await expect(await notes.findByText('Downloading notes…')).toBeVisible()
+    await expect(notes.queryByText('No notes in this vault')).toBeNull()
+  },
+}
+
+/** A synced vault whose first download failed, with the reason. */
+export const TheNotesOfAVaultNotDownloaded: Story = {
+  parameters: {
+    trouble: {
+      syncedVault: {
+        state: 'connected',
+        phase: 'waiting',
+        failure: "Can't connect right now. Check your internet connection and try again.",
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await openView(canvasElement, 'Notes')
+    const failure = await within(canvasElement).findByTestId('notes-not-downloaded')
+    await expect(failure).toHaveTextContent('not downloaded')
+    await expect(failure).toHaveTextContent('Check your internet connection')
   },
 }
 

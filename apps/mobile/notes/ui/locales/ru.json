@@ -242,6 +242,7 @@
   "home.noEditor": "Редактор заметок не загружен",
   "home.absentMeta": "не скачано",
   "home.downloading": "скачивается",
+  "home.notesDownloading": "Заметки скачиваются…",
   "home.emptyTitle": "В этом хранилище нет заметок",
   "home.emptyHint": "Создайте заметку, и она появится здесь.",
   "home.emptyCreate": "Создать заметку",

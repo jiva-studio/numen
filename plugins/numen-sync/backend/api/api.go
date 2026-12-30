@@ -85,7 +85,7 @@ const (
 )
 
 // Vault is a vault of this installation. Problem is the key of why the state of the vault could not be read; empty when
-// it was.
+// it was. Failure is the key of why the last pass over the vault failed, with its params; empty when it did not.
 type Vault struct {
 	ID              string           `json:"id"`
 	Name            string           `json:"name"`
@@ -102,6 +102,9 @@ type Vault struct {
 	OnDemandFiles   int              `json:"onDemandFiles"`
 	OnDemandBytes   uint64           `json:"onDemandBytes"`
 	Problem         string           `json:"problem"`
+
+	Failure       string            `json:"failure"`
+	FailureParams map[string]string `json:"failureParams"`
 }
 
 // ListVaultsRequest asks for every vault of the installation.

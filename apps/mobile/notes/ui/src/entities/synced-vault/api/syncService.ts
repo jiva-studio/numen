@@ -3,6 +3,7 @@
  * phone to one of them or as a new one, and the status of the sync.
  */
 import { asFailure, asValue, type Result } from '@numen/result'
+import { getPluginText } from '@numen/plugin-host'
 import { getFailureText } from '@/shared/api/getFailureText'
 import type { PluginCaller } from '@/shared/api/pluginService'
 import type { ConnectRequest, RemoteVault, SyncStatus, VaultLink } from '../lib/syncedVault'
@@ -99,7 +100,9 @@ export function createSyncApi(
         const next = await stream.next()
         if (next.done === true)
           return next.value === null ? null : getFailureText(service, next.value)
-        yield readStatusChange(next.value, getVaultId())
+        yield readStatusChange(next.value, getVaultId(), (message, params) =>
+          getPluginText(service, message, params),
+        )
       }
     },
   }

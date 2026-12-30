@@ -69,6 +69,7 @@ async function openList(timer = NO_TIMER) {
       },
       identity: phone.identity,
       watchVault: core.watch,
+      syncStatus: phone.syncStatus,
       agent: linking,
       plugins,
       device: {

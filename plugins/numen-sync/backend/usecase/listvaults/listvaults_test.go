@@ -49,7 +49,7 @@ func newRig() *rig {
 	}
 	r.deps = Deps{
 		Status: r.status, Host: r.host, Links: r.state, Records: r.state, Statuses: r.progress, Crypto: r.crypto,
-		Pending: nil, Downloads: nil, Uploads: nil, Transfers: r.moves,
+		Pending: nil, Downloads: nil, Uploads: nil, Transfers: r.moves, Failures: nil,
 	}
 	return r
 }
@@ -210,6 +210,36 @@ func TestListVaults_ListsAVaultWhoseStateCannotBeReadWithTheProblemAndTheOtherVa
 				t.Errorf("v2 = %+v, want it connected with its 2 conflicts and no problem", vaults[1])
 			}
 		})
+	}
+}
+
+type fakeFailures map[domain.VaultID]string
+
+func (f fakeFailures) GetFailure(id domain.VaultID) (string, map[string]string) {
+	if f[id] == "" {
+		return "", nil
+	}
+	return f[id], map[string]string{"minutes": "2"}
+}
+
+func TestListVaults_GivesTheFailureOfTheLastPassOverEachSyncedVault(t *testing.T) {
+	t.Parallel()
+	r := newRig()
+	r.host.vaults = []domain.Vault{{ID: "v1", Name: "Garden"}, {ID: "v2", Name: "Plain"}, {ID: "v3", Name: "Recipes"}}
+	r.state.links["v1"] = vaultlink.Link{RemoteVaultID: "0102"}
+	r.state.links["v3"] = vaultlink.Link{RemoteVaultID: "0304"}
+	r.deps.Failures = fakeFailures{"v1": "health.serverBusyWait", "v2": "health.serverBusyWait"}
+
+	listing, err := NewListVaults(r.deps).Execute(t.Context())
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	garden, plain, recipes := listing.Vaults[0], listing.Vaults[1], listing.Vaults[2]
+	if garden.Failure != "health.serverBusyWait" || garden.FailureParams["minutes"] != "2" {
+		t.Errorf("Garden = %q %v, want the failure of its pass", garden.Failure, garden.FailureParams)
+	}
+	if plain.Failure != "" || recipes.Failure != "" {
+		t.Errorf("failures = %q of a vault that is not synced, %q of one that did not fail, want none", plain.Failure, recipes.Failure)
 	}
 }
 

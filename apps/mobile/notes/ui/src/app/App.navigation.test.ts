@@ -71,6 +71,7 @@ async function startPhone({ setup = {}, home = {} }: { setup?: PhoneSetup; home?
     },
     identity: phone.identity,
     watchVault: phone.watch,
+    syncStatus: phone.syncStatus,
     agent,
     plugins,
     device: {

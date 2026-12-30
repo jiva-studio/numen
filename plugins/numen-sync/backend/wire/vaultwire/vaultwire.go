@@ -142,6 +142,7 @@ func getAPIVault(one listvaults.Vault) api.Vault {
 		ID: string(one.Local.ID), Name: one.Local.Name, Path: one.Local.Path, State: api.State(one.State), Phase: api.SyncPhase(one.Phase), LastSyncedAt: lastSynced,
 		ConflictCount: one.Status.ConflictCount, PausedDeletions: paused, RemoteID: one.RemoteID, SyncedBytes: one.Progress.SyncedBytes, TotalBytes: one.Progress.TotalBytes,
 		PendingFiles: one.Progress.PendingFiles, OnDemandFiles: one.Progress.OnDemandFiles, OnDemandBytes: one.Progress.OnDemandBytes, Problem: "",
+		Failure: one.Failure, FailureParams: one.FailureParams,
 	}
 }
 

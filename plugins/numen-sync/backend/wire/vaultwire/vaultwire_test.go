@@ -658,6 +658,31 @@ func TestVaultList_ListVaultsEncodesTheStateOfTheVault(t *testing.T) {
 	}
 }
 
+// failedPass is the failure of the last pass over every vault.
+type failedPass struct {
+	text   string
+	params map[string]string
+}
+
+func (f failedPass) GetFailure(domain.VaultID) (string, map[string]string) { return f.text, f.params }
+
+func TestVaultList_ReadStatusChangeGivesWhyTheLastPassOverAVaultFailed(t *testing.T) {
+	t.Parallel()
+	rig := newVaultWireRig()
+	rig.host.vaults = []domain.Vault{{ID: "garden", Name: "Garden"}}
+	rig.state.links["garden"] = vaultlink.Link{RemoteVaultID: "0102", SealedKey: []byte("own-key")}
+	rig.vaults.SetFailures(failedPass{text: "health.serverBusyWait", params: map[string]string{"minutes": "2"}})
+
+	change, err := rig.vaults.ReadStatusChange(t.Context())
+
+	if err != nil || len(change.Vaults) != 1 {
+		t.Fatalf("ReadStatusChange = (%+v, %v), want 1 vault", change, err)
+	}
+	if garden := change.Vaults[0]; garden.Failure != "health.serverBusyWait" || garden.FailureParams["minutes"] != "2" {
+		t.Errorf("Garden = %q %v, want the failure of its pass", garden.Failure, garden.FailureParams)
+	}
+}
+
 func TestVaultList_GetStatusEncodesTheStatusOfTheDevice(t *testing.T) {
 	t.Parallel()
 	rig := newVaultWireRig()

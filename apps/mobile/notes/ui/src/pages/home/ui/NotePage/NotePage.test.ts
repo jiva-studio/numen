@@ -64,6 +64,7 @@ async function openNote(
       },
       identity: phone.identity,
       watchVault: core.watch,
+      syncStatus: phone.syncStatus,
       agent,
       plugins: options.plugins ?? plugins,
       device: {
