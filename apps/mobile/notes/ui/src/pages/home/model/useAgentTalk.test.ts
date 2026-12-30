@@ -1,10 +1,14 @@
 /** What a message to the agent waits for and carries, and where it goes back, with an agent that answers at once. */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { acp } from '@numen/plugin-sdk/contracts'
+import { chathistorytest } from '@numen/plugin-sdk/contracts/testing'
 import { asFailure, asValue } from '@numen/result'
+import { getNow } from '@numen/ui'
 import type { IdentityApi, PhoneIdentity } from '@/entities/identity'
 import type { Agent, AgentScreenContext } from '@/features/agent-chat'
+import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { agent, createStoryPhone } from '@/testing/home'
 import { useAgentTalk } from './useAgentTalk'
 import { useNavigationStack } from './useNavigationStack'
@@ -21,6 +25,10 @@ const mounted: VueWrapper[] = []
 interface TalkOptions {
   readonly hasIdentity?: boolean
   readonly listModels?: Agent['listModels']
+  readonly ask?: Agent['ask']
+  readonly archive?: chathistorytest.MemoryArchive
+  readonly storage?: ReturnType<typeof createMemoryStorage>
+  readonly vaultId?: string
 }
 
 async function openTalk(options: TalkOptions = {}) {
@@ -31,7 +39,9 @@ async function openTalk(options: TalkOptions = {}) {
     identity: options.hasIdentity === false ? undefined : IDENTITY,
     screen: NOTE,
   }
-  const ask = vi.fn(agent.ask)
+  const ask = vi.fn(options.ask ?? agent.ask)
+  const archive = options.archive ?? chathistorytest.createMemoryArchive(getNow)
+  const storage = options.storage ?? createMemoryStorage()
   const listModels = vi.fn(options.listModels ?? agent.listModels)
   const saveNote = vi.fn(() => Promise.resolve(true))
   const leaveNote = vi.fn(() => Promise.resolve(true))
@@ -44,12 +54,13 @@ async function openTalk(options: TalkOptions = {}) {
       defineComponent({
         setup() {
           talk = useAgentTalk({
-            agent: { ...agent, ask, listModels },
+            agent: { ...agent, ask, listModels, createChatHistory: () => archive },
             timer: { start: () => 0, stop: () => undefined },
+            storage,
             onError: (reason) => errors.push(reason),
             openFile: () => undefined,
             onChatsChanged: () => undefined,
-            vaultId: 'garden',
+            vaultId: options.vaultId ?? 'garden',
             identity: { ...createStoryPhone().identity, getIdentity },
             stack,
             message,
@@ -70,6 +81,8 @@ async function openTalk(options: TalkOptions = {}) {
   const getQuestions = () => ask.mock.calls.map(([question]) => question)
   return {
     talk,
+    archive,
+    storage,
     stack,
     message,
     errors,
@@ -108,22 +121,6 @@ describe('a message to the agent', () => {
     expect(getQuestions()).toMatchObject([{ text: 'Add a list of tools here', screen: NOTE }])
   })
 
-  it('starts a chat over the views and goes to the chat open on the page', async () => {
-    const { stack, send, getQuestions } = await openTalk()
-    await send('When do peas go out?')
-    const chatId = getQuestions()[0]?.chatId ?? ''
-    stack.push({ kind: 'chat', id: chatId })
-    await flushPromises()
-
-    await send('And beans?')
-    stack.pop()
-    await send('And kale?')
-
-    const ids = getQuestions().map((question) => question.chatId)
-    expect(ids[1]).toBe(chatId)
-    expect(ids[2]).not.toBe(chatId)
-  })
-
   it('goes back to the bar, and asks nothing, when the edits of the open note cannot be saved', async () => {
     const { message, saveNote, send, getQuestions } = await openTalk()
     saveNote.mockResolvedValueOnce(false)
@@ -145,6 +142,299 @@ describe('a message to the agent', () => {
     expect(message.value).toBe('Water the peas\nAnd the beans?')
     expect(errors).toEqual(['No network'])
     expect(getQuestions()).toEqual([])
+  })
+})
+
+const NOTE_PAGE = { kind: 'note', path: 'Seeds.md' } as const
+const MINUTE = 60_000
+
+const answerInWords: Agent['ask'] = ({ text }) => Promise.resolve(asValue({ text: `Re: ${text}` }))
+
+function createHeldAgent() {
+  const finishes: (() => void)[] = []
+  const ask: Agent['ask'] = async (question, show) => {
+    await new Promise<void>((resolve) => finishes.push(resolve))
+    return answerInWords(question, show)
+  }
+  return {
+    ask,
+    finish: async () => {
+      finishes.shift()?.()
+      await flushPromises()
+    },
+  }
+}
+
+const openWords = (options: TalkOptions = {}) => openTalk({ ask: answerInWords, ...options })
+
+type Talk = Awaited<ReturnType<typeof openTalk>>
+
+const listChatIds = ({ getQuestions }: Talk) => getQuestions().map((question) => question.chatId)
+
+const listEarlier = ({ getQuestions }: Talk) =>
+  getQuestions().map((question) =>
+    (question.earlier ?? []).map(
+      ({ role, text }) => `${role === acp.HistoryRole.PERSON ? 'person' : 'agent'}: ${text}`,
+    ),
+  )
+
+async function addTurn(archive: chathistorytest.MemoryArchive, chatId: string, text: string) {
+  const runId = crypto.randomUUID()
+  await archive.turns.beginTurn({
+    chatId,
+    runId,
+    questionId: crypto.randomUUID(),
+    answerId: crypto.randomUUID(),
+    parentId: archive.chats.get(chatId)?.at(-1)?.messageId ?? '',
+    text,
+    agent: 'numen-agent',
+    model: 'example/heron',
+  })
+  await archive.turns.finishTurn({
+    chatId,
+    runId,
+    sequence: 1,
+    text: `Re: ${text}`,
+    status: 'completed',
+  })
+  await flushPromises()
+}
+
+describe('a message sent outside a chat page', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-03-01T09:00:00Z') })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+  const wait = (time: number) => vi.setSystemTime(getNow() + time)
+
+  it('continues the chat of the message sent on its page before', async () => {
+    const opened = await openWords()
+    opened.stack.push(NOTE_PAGE)
+    opened.talk.newChat()
+    await flushPromises()
+    expect(opened.stack.top.value?.kind).toBe('chat')
+
+    await opened.send('Plan the beds')
+    opened.stack.pop()
+    await flushPromises()
+    await opened.send('Yes, add it')
+    await opened.send('And the beans')
+
+    expect(new Set(listChatIds(opened)).size).toBe(1)
+    expect(listEarlier(opened)).toEqual([
+      [],
+      ['person: Plan the beds', 'agent: Re: Plan the beds'],
+      [
+        'person: Plan the beds',
+        'agent: Re: Plan the beds',
+        'person: Yes, add it',
+        'agent: Re: Yes, add it',
+      ],
+    ])
+    expect(opened.getQuestions().at(-1)?.screen).toEqual(NOTE)
+  })
+
+  it('shows its answer in the card, and the card opens the whole chat', async () => {
+    const opened = await openWords()
+    await opened.send('Plan the beds')
+    await opened.send('Yes, add it')
+
+    const { card } = opened.talk.talk
+    expect(card.value).toMatchObject({ text: 'Re: Yes, add it', isRunning: false })
+    opened.talk.openChat(card.value?.chatId ?? '')
+    await flushPromises()
+
+    expect(opened.talk.talk.chats.value[0]?.turns.map((turn) => turn.text)).toEqual([
+      'Plan the beds',
+      'Re: Plan the beds',
+      'Yes, add it',
+      'Re: Yes, add it',
+    ])
+  })
+
+  it('goes to the chat open on the page, whatever its age, which is then the last one', async () => {
+    const opened = await openWords()
+    await opened.send('Plan the beds')
+    opened.talk.newChat()
+    await flushPromises()
+    await opened.send('Order peas')
+    opened.stack.pop()
+    wait(120 * MINUTE)
+    const [first = ''] = listChatIds(opened)
+    opened.talk.openChat(first)
+    await flushPromises()
+
+    await opened.send('And in April?')
+    opened.stack.pop()
+    await opened.send('Yes, add it')
+
+    expect(listChatIds(opened).slice(2)).toEqual([first, first])
+  })
+
+  it('starts a chat after the new chat action', async () => {
+    const opened = await openWords()
+    await opened.send('Plan the beds')
+    opened.talk.newChat()
+    await flushPromises()
+    opened.stack.pop()
+
+    await opened.send('Order peas')
+
+    const [first, second] = listChatIds(opened)
+    expect(second).not.toBe(first)
+    expect(listEarlier(opened)[1]).toEqual([])
+  })
+
+  it('continues the chat after its card is closed or its page is opened', async () => {
+    const opened = await openWords()
+    await opened.send('Plan the beds')
+    opened.talk.talk.dismiss()
+    await opened.send('Yes, add it')
+    opened.talk.openChat(listChatIds(opened)[0] ?? '')
+    await flushPromises()
+    opened.stack.pop()
+    await opened.send('And the beans')
+
+    expect(new Set(listChatIds(opened)).size).toBe(1)
+  })
+
+  it.each([
+    ['here', (opened: Talk, id: string) => opened.talk.talk.archive.catalogue.deleteChat(id)],
+    ['on another device', (opened: Talk, id: string) => opened.archive.deleteChat(id)],
+  ])('starts a chat when the last one was deleted %s', async (_, remove) => {
+    const opened = await openWords()
+    await opened.send('Plan the beds')
+    const [first = ''] = listChatIds(opened)
+    await remove(opened, first)
+    await flushPromises()
+
+    await opened.send('Order peas')
+
+    expect(listChatIds(opened)[1]).not.toBe(first)
+    expect(opened.archive.chats.has(first)).toBe(false)
+    expect(opened.talk.talk.card.value).toMatchObject({ text: 'Re: Order peas' })
+    expect(opened.errors).toEqual([])
+  })
+
+  it('leaves a newer chat of another device alone', async () => {
+    const opened = await openWords()
+    await opened.send('Plan the beds')
+    wait(MINUTE)
+    await addTurn(opened.archive, 'elsewhere', 'Order peas')
+
+    await opened.send('Yes, add it')
+
+    const [first, second] = listChatIds(opened)
+    expect(second).toBe(first)
+  })
+
+  it('follows the messages another device added to the chat', async () => {
+    const opened = await openWords()
+    await opened.send('Plan the beds')
+    await addTurn(opened.archive, listChatIds(opened)[0] ?? '', 'And the paths?')
+
+    await opened.send('Yes, add it')
+
+    expect(opened.errors).toEqual([])
+    expect(listEarlier(opened)[1]?.at(-1)).toBe('agent: Re: And the paths?')
+  })
+
+  it('follows the last message while an older page of the chat is loaded', async () => {
+    const opened = await openWords()
+    await opened.send('Plan the beds')
+    const [chatId = ''] = listChatIds(opened)
+    for (let index = 0; index < 45; index++) await addTurn(opened.archive, chatId, `q${index}`)
+    const { archive } = opened.talk.talk
+    await archive.open({ chatId })
+    for (let page = 0; page < 3; page++) await archive.loadEarlier()
+    expect(archive.opened.value?.hasLater).toBe(true)
+
+    await opened.send('Yes, add it')
+
+    expect(opened.errors).toEqual([])
+    expect(listEarlier(opened)[1]?.at(-1)).toBe('agent: Re: q44')
+  })
+
+  it('continues the chat after a restart, in the vault it was sent in', async () => {
+    const before = await openWords()
+    await before.send('Plan the beds')
+    const { archive, storage } = before
+    const after = await openWords({ archive, storage })
+    const other = await openWords({ storage, vaultId: 'notebook' })
+
+    await after.send('Yes, add it')
+    await other.send('Order peas')
+
+    const [first] = listChatIds(before)
+    expect(listChatIds(after)).toEqual([first])
+    expect(listEarlier(after)[0]).toEqual(['person: Plan the beds', 'agent: Re: Plan the beds'])
+    expect(listChatIds(other)).not.toEqual([first])
+  })
+
+  it.each([
+    ['continues the chat 30 minutes after its last message', 30 * MINUTE, true],
+    ['starts a chat later than 30 minutes after its last message', 30 * MINUTE + 1, false],
+  ])('%s, which is the answer', async (_, time, isContinued) => {
+    const held = createHeldAgent()
+    const opened = await openTalk({ ask: held.ask })
+    await opened.send('Plan the beds')
+    wait(10 * MINUTE)
+    await held.finish()
+    wait(time)
+
+    await opened.send('Yes, add it')
+
+    const [first, second] = listChatIds(opened)
+    expect(second === first).toBe(isContinued)
+  })
+
+  it('counts the 30 minutes to the moment it was sent', async () => {
+    const opened = await openWords()
+    await opened.send('Plan the beds')
+    wait(30 * MINUTE)
+    opened.saveNote.mockImplementationOnce(() => {
+      wait(MINUTE)
+      return Promise.resolve(true)
+    })
+
+    await opened.send('Yes, add it')
+
+    const [first, second] = listChatIds(opened)
+    expect(second).toBe(first)
+  })
+
+  it('counts no reading of the chat as a message', async () => {
+    const opened = await openWords()
+    await opened.send('Plan the beds')
+    wait(20 * MINUTE)
+    opened.talk.openChat(listChatIds(opened)[0] ?? '')
+    await flushPromises()
+    opened.stack.pop()
+    wait(20 * MINUTE)
+
+    await opened.send('Order peas')
+
+    const [first, second] = listChatIds(opened)
+    expect(second).not.toBe(first)
+  })
+
+  it('goes back to the bar while the chat is being answered, also after 30 minutes', async () => {
+    const held = createHeldAgent()
+    const opened = await openTalk({ ask: held.ask })
+    await opened.send('Plan the beds')
+    wait(40 * MINUTE)
+
+    await opened.send('Yes, add it')
+
+    expect(opened.message.value).toBe('Yes, add it')
+    expect(opened.getQuestions()).toHaveLength(1)
+    expect(opened.talk.talk.card.value?.isRunning).toBe(true)
+    await held.finish()
+    await opened.send('Yes, add it')
+    const [first, second] = listChatIds(opened)
+    expect(second).toBe(first)
   })
 })
 

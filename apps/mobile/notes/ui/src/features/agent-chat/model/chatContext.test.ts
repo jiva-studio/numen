@@ -4,6 +4,7 @@ import { asFailure, asValue } from '@numen/result'
 import { browserClock } from '@numen/ui'
 import { acp } from '@numen/plugin-sdk/contracts'
 import { chathistorytest } from '@numen/plugin-sdk/contracts/testing'
+import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import type { ChatHistoryApi } from '../index'
 import type { Ask } from '../lib/chat'
 import { useChats } from './useChats'
@@ -29,6 +30,7 @@ function openChats(history: ChatHistoryApi, answer: Ask = answerInWords) {
     now: 'Now',
     vaultId: 'garden',
     clock: browserClock,
+    storage: createMemoryStorage(),
     getModel: () =>
       Promise.resolve(asValue({ connectionId: 'numen', value: 'local', title: 'Local' })),
   })

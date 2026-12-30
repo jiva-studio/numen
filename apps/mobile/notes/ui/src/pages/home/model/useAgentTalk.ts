@@ -15,6 +15,7 @@ import {
   type ChatListRow,
   type ChatTarget,
 } from '@/features/agent-chat'
+import type { DevicePreferences } from '@/shared/api/devicePreferences'
 import { t } from '@/shared/lib/t'
 import type { NavigationStack } from '@/shared/model/navigationStack'
 import { getPageChatId, type HomePage } from '../lib/home'
@@ -30,6 +31,7 @@ interface AgentTalkOptions {
     readonly createChatHistory: () => ChatHistoryApi
   }
   readonly timer: Timer
+  readonly storage: DevicePreferences
   readonly onError: (reason: string) => void
   readonly openFile: (path: string) => void
   readonly onChatsChanged: () => void
@@ -44,10 +46,10 @@ interface AgentTalkOptions {
 
 /**
  * The chats with the agent on the home screen and the model it answers with. A message goes to the chat open on the
- * page, if any, and only once the phone holds an identity, which Numen Compute needs; on a phone with none Numen
- * Sync opens, where the identity is made, and the message goes back to the bar. The edits of the open note are saved
- * before the agent is asked, and the message goes back to the bar when they cannot be. A message carries what was on
- * the screen when it was sent.
+ * page, or without one to the chat of the last message sent on this phone while it is recent, and only once the phone
+ * holds an identity, which Numen Compute needs; on a phone with none Numen Sync opens, where the identity is made, and
+ * the message goes back to the bar. The edits of the open note are saved before the agent is asked, and the message
+ * goes back to the bar when they cannot be. A message carries what was on the screen when it was sent.
  */
 export function useAgentTalk(options: AgentTalkOptions) {
   const { stack } = options
@@ -69,6 +71,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
     vaultId: options.vaultId,
     getModel: model.getModel,
     clock: browserClock,
+    storage: options.storage,
   })
   const { archive } = talk
   useChatUpdates(options, archive, history)
@@ -104,6 +107,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
 
   async function sendTo(text: string): Promise<void> {
     const startedAt = browserClock.now()
+    const sentAt = getNow()
     const inChat = getPageChatId(stack.top.value)
     const screen = options.getScreen()
     if (!(await options.saveNote())) {
@@ -116,7 +120,7 @@ export function useAgentTalk(options: AgentTalkOptions) {
       if (await options.leaveNote()) stack.push({ kind: 'sync', page: 'root' })
       return
     }
-    talk.send(text, inChat, { startedAt, screen })
+    talk.send(text, inChat, { startedAt, sentAt, screen })
   }
 
   return {
@@ -195,16 +199,10 @@ function createChatNavigation(
   })
 
   const openTarget = (target: ChatTarget) => runInBackground(opener.open(target), reportFailure)
-  function newChat(): void {
-    const id = crypto.randomUUID()
-    const chat = { id, title: '', turns: [], when: '' }
-    archive.append(chat)
-    openTarget({ kind: 'chat', chatId: id })
-  }
 
   return {
     openTarget,
-    newChat,
+    newChat: (): void => openTarget({ kind: 'chat', chatId: talk.startChat() }),
     openChat: (chatId: string): void => openTarget({ kind: 'chat', chatId }),
     follow: (href: string, files: readonly VaultFile[]) =>
       runInBackground(opener.follow(href, files), reportFailure),

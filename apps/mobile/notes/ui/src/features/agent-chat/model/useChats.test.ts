@@ -4,6 +4,7 @@ import { asFailure, asValue, type Result } from '@numen/result'
 import { browserClock } from '@numen/ui'
 import { acp } from '@numen/plugin-sdk/contracts'
 import { chathistorytest } from '@numen/plugin-sdk/contracts/testing'
+import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import type { AgentModel, Ask, LiveTurn, ReadRunReplies, Undo } from '../lib/chat'
 import { getReplyActions } from '../lib/chat'
 import { createAgentModel } from './createAgentModel'
@@ -35,6 +36,7 @@ function startChats(
     vaultId: 'garden',
     getModel,
     clock: browserClock,
+    storage: createMemoryStorage(),
   })
   return { ...talk, history, rejected }
 }
@@ -180,6 +182,7 @@ describe('useChats', () => {
     const talk = startChats(ask)
     talk.send('First', null)
     await flushPromises()
+    talk.startChat()
     talk.send('Second', null)
     await flushPromises()
     ends[0]?.()
@@ -187,7 +190,7 @@ describe('useChats', () => {
     expect(talk.live.value?.turn).toStrictEqual({ step: '', text: '', isRunning: true })
   })
 
-  it('starts each new chat under an id no other chat has', async () => {
+  it('gives the chats of two phones different ids', async () => {
     const agent = createAgent(asValue({ text: 'Peas' }))
     startChats(agent.ask).send('Add peas', null)
     startChats(agent.ask).send('Add beans', null)
@@ -253,9 +256,18 @@ describe('the undo of a reply', () => {
   })
 
   it('shows only the next answer in the card, without the actions of the one before it', async () => {
-    const talk = await sendPeas()
+    let finish: () => void = () => undefined
+    const talk = startChats(async (question, show) => {
+      if (question.text === 'Thanks') await new Promise<void>((resolve) => (finish = resolve))
+      return askAboutPeas(question, show)
+    })
+    talk.send('Add peas', null)
+    await flushPromises()
+    expect(talk.card.value?.actions).toEqual(['undo'])
     talk.send('Thanks', null)
+    await flushPromises()
     expect(talk.card.value).toMatchObject({ text: '', isRunning: true, actions: [] })
+    finish()
     await flushPromises()
     expect(talk.card.value).toMatchObject({ text: 'Thanks', isRunning: false, actions: [] })
   })

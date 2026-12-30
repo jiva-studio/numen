@@ -12,6 +12,7 @@ import {
   type ReplyAction,
   type ReplyUndo,
 } from '../lib/chat'
+import { createLastChat } from './createLastChat'
 import { createTurnSender, type ChatsOptions, type SendSnapshot } from './sendTurn'
 import { useChatArchive } from './useChatArchive'
 
@@ -37,7 +38,7 @@ interface Live {
 
 /**
  * A question is reserved in the history before dispatch. The answer card and the chat share its run.
- * Each new question outside a chat starts its own conversation.
+ * A question outside a chat continues the chat of the last message sent on this phone while it is recent.
  */
 export function useChats(options: ChatsOptions) {
   const chats = ref<readonly Chat[]>([])
@@ -78,7 +79,17 @@ export function useChats(options: ChatsOptions) {
     if (live.value?.run === run) live.value = null
     if (isShownOn(run)) shown.value = null
   }
-  const sender = createTurnSender(options, chats, archive, { start, showTurn, settle, drop })
+  const lastChat = createLastChat(options.vaultId, options.storage)
+  const sender = createTurnSender(options, chats, archive, {
+    answer: { start, showTurn, settle, drop },
+    lastChat,
+  })
+  const startChat = (): string => {
+    const id = crypto.randomUUID()
+    lastChat.forget()
+    archive.append({ id, title: '', turns: [], when: '' })
+    return id
+  }
   // Each reading of the chat list checks that the chats being answered are still there.
   watch(archive.catalogue.page, () => runInBackground(sender.stopDeletedChats(), reportFailure))
 
@@ -89,6 +100,8 @@ export function useChats(options: ChatsOptions) {
     live: computed(() => live.value),
     send: (text: string, inChat: string | null, snapshot: SendSnapshot = {}): void =>
       runInBackground(sender.sendTo(text, inChat, snapshot), reportFailure),
+    /** Starts an empty chat, which ends the one before it, and returns its id. */
+    startChat,
     dismiss: (): void => {
       shown.value = null
     },

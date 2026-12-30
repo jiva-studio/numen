@@ -4,6 +4,7 @@ import { asFailure, asValue } from '@numen/result'
 import { browserClock } from '@numen/ui'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import { createPluginFetch, PluginRefusal } from '@/shared/testing/pluginFetch'
+import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createChatHistoryApi } from '../api/history'
 import type { Ask } from '../lib/chat'
 import { useChats } from './useChats'
@@ -70,6 +71,7 @@ function createTalk(
     now: 'Now',
     vaultId: 'garden',
     clock: browserClock,
+    storage: createMemoryStorage(),
     getModel: async () => {
       await beforeModel
       return asValue({ connectionId: 'numen', value: 'local', title: 'Local' })

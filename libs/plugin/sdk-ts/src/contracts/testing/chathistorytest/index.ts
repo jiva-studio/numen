@@ -10,7 +10,7 @@ import type {
 } from '../../chathistory'
 
 const PAGE_SIZE = 20
-const AT = '2026-01-01T00:00:00Z'
+const AT = Date.parse('2026-01-01T00:00:00Z')
 const MISSING = asFailure({ code: 'not_found', message: 'the chat does not exist' })
 const CONFLICT = asFailure({ code: 'failed_precondition', message: 'the chat has changed' })
 
@@ -20,8 +20,11 @@ export interface MemoryArchive extends ChatHistoryApi {
   readonly chats: ReadonlyMap<string, readonly SavedMessage[]>
 }
 
-/** Creates an empty archive that a test fills through its turns. */
-export function createMemoryArchive(): MemoryArchive {
+/**
+ * Creates an empty archive that a test fills through its turns. A question has the time it was reserved at, and an
+ * answer with text the time it was finished at; getNow gives both in milliseconds since the epoch.
+ */
+export function createMemoryArchive(getNow: () => number = () => AT): MemoryArchive {
   const chats = new Map<string, SavedMessage[]>()
   const reads: MessageQuery[] = []
   const waiting = new Set<() => void>()
@@ -39,14 +42,21 @@ export function createMemoryArchive(): MemoryArchive {
       signal.addEventListener('abort', () => resolve(), { once: true })
     })
 
-  const createSummary = (chatId: string) => ({
-    chatId,
-    title: chats.get(chatId)?.[0]?.text ?? '',
-    sourceRevision: chats.get(chatId)?.length ?? 0,
-    createdAt: AT,
-    lastMessageAt: AT,
-    lastModifiedAt: AT,
-  })
+  const formatNow = () => new Date(getNow()).toISOString()
+
+  const createSummary = (chatId: string) => {
+    const messages = chats.get(chatId) ?? []
+    const times = messages.map((message) => message.at ?? '').sort()
+    const lastMessageAt = times.at(-1) ?? ''
+    return {
+      chatId,
+      title: messages[0]?.text ?? '',
+      sourceRevision: messages.length,
+      createdAt: times[0] ?? '',
+      lastMessageAt,
+      lastModifiedAt: lastMessageAt,
+    }
+  }
 
   return {
     reads,
@@ -70,7 +80,7 @@ export function createMemoryArchive(): MemoryArchive {
         if (previous?.status === 'pending' || (previous?.messageId ?? '') !== start.parentId) {
           return Promise.resolve(CONFLICT)
         }
-        chats.set(start.chatId, [...messages, ...createTurn(start)])
+        chats.set(start.chatId, [...messages, ...createTurn(start, formatNow())])
         publishChange()
         const { chatId, runId, answerId } = start
         return Promise.resolve(asValue({ chatId, runId, answerId, revision, isStarted: true }))
@@ -78,7 +88,7 @@ export function createMemoryArchive(): MemoryArchive {
       finishTurn: (end) => {
         const messages = chats.get(end.chatId)
         if (!messages) return Promise.resolve(MISSING)
-        chats.set(end.chatId, finishAnswer(messages, end))
+        chats.set(end.chatId, finishAnswer(messages, end, formatNow()))
         publishChange()
         return Promise.resolve(asValue(undefined))
       },
@@ -101,9 +111,9 @@ export function createMemoryArchive(): MemoryArchive {
   }
 }
 
-function createTurn(start: TurnStart): readonly SavedMessage[] {
+function createTurn(start: TurnStart, at: string): readonly SavedMessage[] {
   const { runId, questionId, answerId, parentId, text, agent, model } = start
-  const shared = { runId, isInterrupted: false, at: AT, error: '' }
+  const shared = { runId, isInterrupted: false, at, error: '' }
   return [
     {
       ...shared,
@@ -130,11 +140,11 @@ function createTurn(start: TurnStart): readonly SavedMessage[] {
   ]
 }
 
-function finishAnswer(messages: readonly SavedMessage[], end: TurnEnd): SavedMessage[] {
+function finishAnswer(messages: readonly SavedMessage[], end: TurnEnd, at: string): SavedMessage[] {
   const { runId, sequence, text, status, error = '' } = end
   return messages.map((message) =>
     message.runId === runId && message.role === 'assistant'
-      ? { ...message, sequence, text, status, error }
+      ? { ...message, sequence, text, status, error, ...(text ? { at } : {}) }
       : message,
   )
 }

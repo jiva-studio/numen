@@ -12,6 +12,7 @@ import { chathistorytest } from '@numen/plugin-sdk/contracts/testing'
 import { asValue } from '@numen/result'
 import { browserClock } from '@numen/ui'
 import { createAgentClients } from '@/shared/api/clients'
+import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createAgentApi } from '../api/agent'
 import { useChats } from './useChats'
 import { useChatSubscription } from './useChatSubscription'
@@ -66,6 +67,7 @@ function openChats(archive: chathistorytest.MemoryArchive) {
           now: 'Now',
           vaultId: 'garden',
           clock: browserClock,
+          storage: createMemoryStorage(),
           getModel: async () => asValue({ connectionId: 'numen', value: 'local', title: 'Local' }),
         })
         useChatSubscription(archive, talk.archive!, {
@@ -107,6 +109,7 @@ describe('a chat deleted while the agent answers', () => {
     const archive = chathistorytest.createMemoryArchive()
     const chats = openChats(archive)
     const deleted = await chats.send('Turn the compost')
+    chats.talk.startChat()
     const kept = await chats.send('Order peas')
 
     await archive.deleteChat(deleted)

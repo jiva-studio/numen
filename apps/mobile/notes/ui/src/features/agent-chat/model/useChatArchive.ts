@@ -102,6 +102,27 @@ async function loadAdjacent(window: OpenWindow, side: 'earlier' | 'later'): Prom
   restore(result.value)
 }
 
+async function readLatest(
+  window: OpenWindow,
+  chatId: string,
+  since: number,
+): Promise<Result<readonly ChatTurn[] | undefined, string>> {
+  const { history, chats, opened, getRequest, show, restore } = window
+  const request = getRequest()
+  const current = opened.value
+  const result = await history.getMessages({ chatId, limit: PAGE_SIZE })
+  if (!result.ok)
+    return result.error.code === 'not_found' ? asValue(undefined) : asFailure(result.error.message)
+  const page = result.value
+  if (Date.parse(page.chat.lastMessageAt) < since) return asValue(undefined)
+  const chat = readChat(page, chats.value)
+  if (request === getRequest() && current === opened.value) {
+    show(chat, page.hasEarlier, page.hasLater)
+    restore(page)
+  }
+  return asValue(chat.turns)
+}
+
 /** A list request reads only summaries. A transcript is fetched for the selected chat. */
 export function useChatArchive(
   history: History,
@@ -172,6 +193,11 @@ export function useChatArchive(
       target: { readonly chatId: string; readonly messageId?: string },
       isCurrent: () => boolean,
     ) => readTarget(open, target, isCurrent),
+    /**
+     * Reads the latest messages of the chat and shows them unless another chat was opened meanwhile. Resolves to
+     * undefined when the chat was deleted or its last message is older than `since`, in milliseconds since the epoch.
+     */
+    readLatest: (chatId: string, since: number) => readLatest(window, chatId, since),
     loadEarlier: () => loadAdjacent(window, 'earlier'),
     loadLater: () => loadAdjacent(window, 'later'),
   }
