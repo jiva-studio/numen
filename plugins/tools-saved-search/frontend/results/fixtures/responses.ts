@@ -106,8 +106,7 @@ export const FAILED_LAST_RUN: GetResultsResponse = {
 }
 
 /** The error of a run whose reranking service did not answer. */
-export const RERANKER_BUSY =
-  'reranking through Local reranker failed: the service is busy'
+export const RERANKER_BUSY = 'reranking through Local reranker failed: the service is busy'
 
 /** A last run that failed at 09:41 UTC on a busy reranking service; the results are those of 09:30. */
 export const FAILED_ON_RERANKER: GetResultsResponse = {

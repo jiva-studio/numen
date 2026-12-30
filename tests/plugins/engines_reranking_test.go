@@ -72,7 +72,7 @@ func TestQueryNamesTheLocalRerankerWithoutItsModelFiles(t *testing.T) {
 	}
 	a.callTool(t, "library_query", arguments{"query": `words("beans").rerank()`}, &answer)
 
-	want := "no reranking service answered: Local reranker: unavailable"
+	want := "reranking through Local reranker failed: no answer"
 	if answer.IsRunning || len(answer.Errors) != 1 || answer.Errors[0].Message != want {
 		t.Errorf("library_query returned %+v, want the error %q", answer, want)
 	}
