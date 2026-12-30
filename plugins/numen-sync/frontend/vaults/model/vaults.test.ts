@@ -678,6 +678,31 @@ describe('useVaults with the status store of the window', () => {
     stop()
   })
 
+  it('shows a vault once when its connection arrives after the cloud list', async () => {
+    const client = createClient()
+    client.listRemoteVaults.mockResolvedValue({
+      vaults: [
+        { remoteId: 'aa11', name: 'Test', isConnected: false, sizeBytes: 0 },
+        { remoteId: 'bb22', name: 'Test', isConnected: false, sizeBytes: 0 },
+      ],
+    })
+    const store = createStore()
+    const model = useVaults({ client, now: () => NOW, store })
+    const stop = model.actions.watch()
+    await vi.waitFor(() => expect(model.state.status.value).toBe('ready'))
+
+    store.change.value = {
+      status: await client.getStatus(),
+      phase: 'synced',
+      vaults: [createVault({ state: 'connected', remoteId: 'aa11' })],
+    }
+
+    await vi.waitFor(() => expect(model.state.rows.value[0]?.isSynced).toBe(true))
+    stop()
+    expect(model.state.rows.value.map((row) => row.remoteId)).toStrictEqual(['aa11', 'bb22'])
+    expect(model.state.cloudVaults.value.map((vault) => vault.remoteId)).toStrictEqual(['bb22'])
+  })
+
   it('shows the vaults the store sends once the first read failed', async () => {
     const client = createClient([createVault({ id: 'a', state: 'connected' })])
     client.getStatus.mockRejectedValueOnce(new ReportedError('The vaults could not be read.'))

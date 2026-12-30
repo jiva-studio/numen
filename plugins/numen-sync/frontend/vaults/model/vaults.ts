@@ -179,6 +179,13 @@ function followStore(
   }
 }
 
+function getCloudVaults(vaults: readonly Vault[], remote: readonly RemoteVault[]): RemoteVault[] {
+  const connected = new Set(
+    vaults.filter((one) => one.state === 'connected').map((one) => one.remoteId),
+  )
+  return remote.filter((one) => !one.isConnected && !connected.has(one.remoteId))
+}
+
 /**
  * The vaults of this device and of the cloud as the views show them. Reads and changes of the store overlap, so only the
  * latest one started is shown: an answer that arrives after a newer read or change began is dropped.
@@ -202,7 +209,7 @@ export function useVaults(options: UseVaultsOptions) {
   const hasIdentity = ref(true)
   const isReachable = ref(true)
 
-  const cloudVaults = computed(() => remote.value.filter((one) => !one.isConnected))
+  const cloudVaults = computed(() => getCloudVaults(vaults.value, remote.value))
   const rows = computed(() => [
     ...getVaultRows(vaults.value, now(), remote.value),
     ...cloudVaults.value.map(getCloudRow),
