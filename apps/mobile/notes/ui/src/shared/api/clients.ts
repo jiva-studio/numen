@@ -125,7 +125,7 @@ const getOrigin = (port: number): string => `http://127.0.0.1:${port}`
  * Starts the core through the native plugin and returns the loopback transport for its port and the caller of the
  * services of its plugins, the wire the plugin frontends call their backends over, the service names of the Sync,
  * the Account and the Compute plugins, the addresses of the terms and the privacy policy of Numen Account, and the
- * address of the page of Google Play where a person manages their subscriptions.
+ * address of the page where a person manages their subscriptions in the store of the phone.
  */
 export async function startCore(): Promise<{
   readonly port: number

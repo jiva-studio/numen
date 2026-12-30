@@ -86,7 +86,7 @@ export function createMemoryStore<Order>(sold: readonly PlanOffer[], setup: Memo
   let heldOffers: Promise<undefined> | undefined
   let heldPurchases: Promise<undefined> | undefined
 
-  const pay = (purchaseToken: string): void => {
+  const addPurchase = (purchaseToken: string): void => {
     state.purchases.push({ purchaseToken, isAcknowledged: false, purchasedAt: 0 })
   }
 
@@ -95,7 +95,7 @@ export function createMemoryStore<Order>(sold: readonly PlanOffer[], setup: Memo
     if (state.dialogEnd === 'closes') return { result: 'cancelled' }
     if (state.dialogEnd === 'waits') return { result: 'pending' }
     if (state.dialogEnd !== 'pays') return rejectWith(state.dialogEnd)
-    pay(purchaseToken)
+    addPurchase(purchaseToken)
     return { result: 'purchased', purchaseToken }
   }
 
@@ -132,7 +132,7 @@ export function createMemoryStore<Order>(sold: readonly PlanOffer[], setup: Memo
     },
     countCalls: (name: string): number => calls.filter((one) => one === name).length,
     /** Pays for a subscription outside a running purchase. */
-    pay,
+    pay: addPurchase,
     tellOfChange: (): void => {
       for (const listener of listeners) listener()
     },

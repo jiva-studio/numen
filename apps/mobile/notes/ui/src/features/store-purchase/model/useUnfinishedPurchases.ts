@@ -21,7 +21,7 @@ export function useUnfinishedPurchases(getPurchases: () => StorePurchases | unde
     (purchases) => {
       stopWatchingStore()
       // Google Play keeps no event sent while no listener is added.
-      stopWatchingStore = purchases?.store.watchPurchases(check) ?? (() => undefined)
+      stopWatchingStore = purchases?.store.events.watchPurchases(check) ?? (() => undefined)
       check()
     },
     { immediate: true },

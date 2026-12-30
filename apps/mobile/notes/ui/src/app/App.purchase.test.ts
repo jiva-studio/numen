@@ -106,7 +106,6 @@ type PhoneStore = typeof GOOGLE_PLAY | typeof APP_STORE
 
 let phoneStore: PhoneStore = GOOGLE_PLAY
 
-/** Runs the tests on a phone of each store. */
 function describeInEachStore(name: string, listTests: (store: PhoneStore) => void): void {
   describe.each([GOOGLE_PLAY, APP_STORE])(`${name} in $title`, (store) => {
     beforeEach(() => {
@@ -157,15 +156,14 @@ async function openSubscription(state: Partial<PhoneCoreState> = {}, setup: Memo
   return started
 }
 
-/** An iPhone over the App Store, `act` before the application starts. */
 async function startIPhone(
   state: Partial<PhoneCoreState> = {},
-  act: (store: ReturnType<typeof createAppStore>) => void = () => undefined,
+  prepareStore: (store: ReturnType<typeof createAppStore>) => void = () => undefined,
 ) {
   const store = createAppStore()
   const core = createPhoneCore({ subscription: NO_SUBSCRIPTION, ...state })
   acceptPurchases(core, store, getPlus())
-  act(store)
+  prepareStore(store)
   return { core, store, app: await startApp(core, store) }
 }
 
@@ -572,13 +570,13 @@ describe('a plan chosen on the page of the app in the App Store', () => {
     expect(store.requests).toEqual([{ productId: PLUS_YEARLY, purchaserId: PURCHASER }])
   })
 
-  it('is asked about when the choice started the app', async () => {
+  it('opens the question when the choice started the app', async () => {
     await startIPhone({}, (store) => store.choosePlan(PLUS_YEARLY))
 
     expect(readSheet()).toContain(QUESTION)
   })
 
-  it('is asked about over another page of the settings, and once', async () => {
+  it('opens the question over another page of the settings, and only once', async () => {
     const { app, store } = await startIPhone()
     await openSettings('appearance')
 
@@ -627,7 +625,7 @@ describe('a plan chosen on the page of the app in the App Store', () => {
     expect(readSheet()).toBe('')
   })
 
-  it('is asked about once the phone has an identity', async () => {
+  it('opens the question once the phone has an identity', async () => {
     const { app, store } = await startIPhone({ identity: undefined })
     await choosePlan(store)
     expect(readSheet()).toBe('')

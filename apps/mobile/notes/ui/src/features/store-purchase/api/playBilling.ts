@@ -4,17 +4,10 @@
  * the pages of Google Play where a subscription is managed.
  */
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
-import { asFailure, asValue, type Result } from '@numen/result'
+import { asValue, type Result } from '@numen/result'
 import type { PlanOffer } from '../lib/offeredPlans'
+import { createStop, readAnswer } from './pluginAnswer'
 import type { PurchaseRequest, StoreApi, StoreFailure } from './store'
-
-/** The codes the native plugin rejects with, `FailureReason` of PlayBillingMapping.java. */
-const PLAY_BILLING_FAILURES: readonly StoreFailure[] = [
-  'noConnection',
-  'billingUnavailable',
-  'notOffered',
-  'failed',
-]
 
 type PlayPurchaseResult =
   | { readonly result: 'purchased'; readonly purchaseToken: string }
@@ -48,15 +41,6 @@ const PlayBilling = registerPlugin<PlayBillingPlugin>('PlayBilling', {
     ? () => import('./playBillingDev').then((dev) => dev.createDevPlayBilling())
     : undefined,
 })
-
-function readFailure(rejection: unknown): StoreFailure {
-  const code = rejection instanceof Error && 'code' in rejection ? rejection.code : undefined
-  return PLAY_BILLING_FAILURES.find((one) => one === code) ?? 'failed'
-}
-
-function readAnswer<T>(answer: Promise<T>): Promise<Result<T, StoreFailure>> {
-  return answer.then(asValue, (rejection: unknown) => asFailure(readFailure(rejection)))
-}
 
 const addPurchaseId = <T extends { readonly purchaseToken: string }>(purchase: T) => ({
   ...purchase,
@@ -101,13 +85,11 @@ export function createPlayBillingApi(
     finishPurchase: () => Promise.resolve(),
     openManagement: openProductPage,
     openPaymentMethod: openProductPage,
-    watchPurchases(listener) {
-      const adding = plugin.addListener('purchasesChanged', listener)
+    events: {
       // getPurchases still returns a purchase whose event was not heard.
-      adding.catch(() => undefined)
-      return () => {
-        adding.then((handle) => handle.remove()).catch(() => undefined)
-      }
+      watchPurchases: (listener) => createStop(plugin.addListener('purchasesChanged', listener)),
+      // Google Play sells no plan of the app outside it.
+      watchPlanChoices: () => () => undefined,
     },
   }
 }

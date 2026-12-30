@@ -11,8 +11,8 @@ import type { FileTextApi } from '@/features/file-text'
 import type { StartedPlugins } from '../NotePage/NotePage.types'
 
 /**
- * What the home screen takes of the device: its timer, its keyboard, where the recent notes are kept, and the dictation
- * with the reason the last one failed.
+ * What the home screen takes of the device: its timer, its keyboard, where the recent notes are kept, the dictation with
+ * the reason the last one failed, and the last request for the page of the subscription, which opens for each new one.
  */
 interface HomeDevice {
   readonly timer: Timer
@@ -21,6 +21,7 @@ interface HomeDevice {
   readonly dictation?: DictationStatus
   readonly dictationError?: string | null
   readonly isSimpleTabTransition?: boolean
+  readonly subscriptionRequest?: object | null
 }
 
 /**

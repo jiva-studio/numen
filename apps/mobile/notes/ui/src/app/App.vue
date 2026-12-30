@@ -4,7 +4,8 @@
  * the plugins and the settings of the phone in it, whose sheets of the plex settings draw the plex in small. Once the core opened another vault the home
  * screen is drawn again for it, so every part asks for the new vault. A core that the phone unloaded while the app
  * was away is started again when the app is shown, and the screen is drawn over it anew; a core that does not start
- * fills the screen with the reason and Try again.
+ * fills the screen with the reason and Try again. A plan chosen on the page of the app in the store opens the page of the
+ * subscription.
  */
 import { computed, defineComponent, h, markRaw, ref } from 'vue'
 import { Unplug } from '@lucide/vue'
@@ -15,7 +16,7 @@ import { useRetentionRefresh } from '@/features/agent-chat'
 import { useAppLanguage } from '@/features/app-language'
 import { useAppStart } from '@/features/app-start'
 import { useDictation, useDictationLanguage } from '@/features/dictation'
-import { useUnfinishedPurchases } from '@/features/store-purchase'
+import { useChosenPlan, useUnfinishedPurchases } from '@/features/store-purchase'
 import { useTabTransition } from '@/features/tab-transition'
 import { HomeScreen } from '@/pages/home'
 import { PlexPreview, PlexTab } from '@/pages/plex'
@@ -42,6 +43,7 @@ const appLanguage = useAppLanguage()
 useUsageRefresh(() => services.value?.menu.usage)
 useRetentionRefresh(() => services.value?.chatSettings)
 useUnfinishedPurchases(() => services.value?.account.purchases)
+const chosenPlan = useChosenPlan(() => services.value?.account.purchases.store)
 const dictation = useDictation(message, () => services.value?.dictation, getLanguage)
 const plexPreview = markRaw(
   defineComponent(() => () => {
@@ -69,6 +71,7 @@ const settingsApis = computed<SettingsApis | undefined>(() =>
         settings: services.value.account.settings,
         subscription: services.value.account.subscription,
         purchases: services.value.account.purchases,
+        chosenPlan,
         usage: services.value.menu.usage,
         health: services.value.menu.health,
         cloudData: services.value.account.cloudData,
@@ -127,6 +130,7 @@ function getLevel(): number {
           getLevel,
         },
         dictationError: dictation.error.value,
+        subscriptionRequest: chosenPlan,
       }"
       :plugins="{
         kinds: services.phone.kinds.value,

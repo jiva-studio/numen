@@ -1,5 +1,5 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
-import type { SubscriptionApi } from '@/entities/subscription'
+import type { StoreName, SubscriptionApi } from '@/entities/subscription'
 import type { PurchaseReference } from '../api/store'
 import type { StorePurchases } from '../api/storePurchases'
 import type { OfferedPlan } from '../lib/offeredPlans'
@@ -15,11 +15,12 @@ export interface StorePurchaseApis {
 }
 
 /**
- * `offers` are the plans the store sells, undefined until they were read once. `notice` is why no plan can be bought now,
+ * `storeName` is the store of the phone. `offers` are the plans it sells, undefined until they were read once. `notice` is why no plan can be bought now,
  * `isPaidForOtherIdentity` is true while the store account pays for a subscription this identity does not have, and
  * `restore.notice` is why the last restore moved nothing.
  */
 export interface StorePurchaseState {
+  readonly storeName: StoreName
   readonly offers: Readonly<Ref<readonly OfferedPlan[] | undefined>>
   readonly notice: Readonly<Ref<PurchaseNotice | undefined>>
   readonly isPaidForOtherIdentity: Readonly<Ref<boolean>>
@@ -92,6 +93,7 @@ function createPurchaseSteps(
     if (isDropped(order)) return
     const bought = await purchases.store.purchase({ ...storeProduct, purchaserId: prepared.value })
     if (!bought.ok) problem.value = { reason: bought.error }
+    else if (bought.value.result === 'pending') problem.value = { reason: 'pending' }
     else if (bought.value.result === 'purchased') await reportPaid(bought.value.purchase)
   }
 
@@ -147,6 +149,7 @@ export function useStorePurchase(apis: StorePurchaseApis): StorePurchaseState {
   })
 
   return {
+    storeName: apis.purchases.store.name,
     offers,
     notice,
     isPaidForOtherIdentity,

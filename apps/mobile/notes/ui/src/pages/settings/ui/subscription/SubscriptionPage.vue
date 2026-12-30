@@ -49,13 +49,13 @@ const isPaymentFailed = computed(
 const isCancelAsked = ref(false)
 const isPlanChoiceShown = false
 const planName = computed(() => props.sub.plan.value?.name ?? '')
-const { isBusy, isPaidForOtherIdentity, notice, restore } = props.sub.purchase
+const { storeName, isBusy, isPaidForOtherIdentity, notice, restore } = props.sub.purchase
 const { notice: restoreNotice } = restore
 const isRestoreShown = computed(
   () => isBuying.value && !(notice.value && isStoreUnavailable(notice.value)),
 )
 const restoreDetail = computed(() =>
-  isPaidForOtherIdentity.value ? t('settings.subscription.moveDetail') : '',
+  isPaidForOtherIdentity.value ? t('settings.subscription.moveDetail', { store: storeName }) : '',
 )
 const date = computed(() => formatSubscriptionDate(current.value?.date ?? ''))
 const storage = computed(() =>
@@ -157,7 +157,12 @@ function onUpdatePaymentMethod(): void {
       @open="onRestore"
     />
   </SettingsGroup>
-  <RestoreNoticeSheet v-if="restoreNotice" :notice="restoreNotice" @close="restore.closeNotice()" />
+  <RestoreNoticeSheet
+    v-if="restoreNotice"
+    :notice="restoreNotice"
+    :store="storeName"
+    @close="restore.closeNotice()"
+  />
   <SettingsGroup>
     <ValueRow
       :title="t('settings.subscription.termsOfUse')"

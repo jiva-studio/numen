@@ -19,7 +19,6 @@ import { useAccountPage } from './useAccountPage'
 import { useProblemStack } from './useProblemStack'
 import { useSettingsNav } from './useSettingsNav'
 import { useSubscription } from './useSubscription'
-import { useSubscriptionRefresh } from './useSubscriptionRefresh'
 import { usePhoneVaults } from './usePhoneVaults'
 import { useSyncPage } from './useSyncPage'
 
@@ -46,11 +45,10 @@ export function useSettingsScreen(
   nav.onBack(() => {
     phoneVaults.names.naming.value = null
   })
-  const subscription = useSubscription(
-    apis.subscription,
-    apis.purchases,
-    () => sync.phoneIdentity.value?.accountFingerprint,
-  )
+  const subscription = useSubscription(apis, () => sync.phoneIdentity.value?.accountFingerprint)
+  nav.onBack(() => {
+    if (nav.page.value === 'subscription') apis.chosenPlan.value = null
+  })
   onScopeDispose(
     apis.purchases.watchConfirmed(() => {
       if (!subscription.plan.value || subscription.isBuying.value || nav.page.value === 'thanks')
@@ -92,7 +90,6 @@ export function useSettingsScreen(
     },
     { immediate: true },
   )
-  useSubscriptionRefresh(subscription.load, apis.timer)
   usePaymentRefresh(apis.subscription, () => true, apis.timer)
   return {
     nav,

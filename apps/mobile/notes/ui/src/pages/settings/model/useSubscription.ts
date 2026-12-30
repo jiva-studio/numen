@@ -1,17 +1,23 @@
 /**
  * The last known subscription of the identity in Numen Account with the plans and the choice of the account server,
- * which `load` reads again, the period the plans are shown for, the purchase of a plan, and the pages of the store of the
- * phone, where the person manages a subscription that has `isManagedHere`: one they bought there themselves. `subscription`
- * is undefined while it is not known whether there is one, and null when there is none, as on a phone without an identity.
+ * which `load` reads again, also when the person is back from the store, the period the plans are shown for, the purchase
+ * of a plan, and the pages of the store of the phone, where the person manages a subscription that has `isManagedHere`: one
+ * they bought there themselves. `subscription` is undefined while it is not known whether there is one, and null when there
+ * is none, as on a phone without an identity.
  */
 import { computed, ref, watch } from 'vue'
-import type { SubscriptionApi } from '@/entities/subscription'
-import { createStoreManagement, useStorePurchase, type StorePurchases } from '@/features/store-purchase'
+import { createStoreManagement, useStorePurchase } from '@/features/store-purchase'
+import type { SettingsApis } from './settingsApis'
+import { useSubscriptionRefresh } from './useSubscriptionRefresh'
 
 /** `getAccount` returns the fingerprint of the identity of the phone now, undefined without one. */
 export function useSubscription(
-  api: SubscriptionApi,
-  purchases: StorePurchases,
+  {
+    subscription: api,
+    purchases,
+    chosenPlan,
+    timer,
+  }: Pick<SettingsApis, 'subscription' | 'purchases' | 'chosenPlan' | 'timer'>,
   getAccount: () => string | undefined,
 ) {
   const { store } = purchases
@@ -29,7 +35,11 @@ export function useSubscription(
 
   const plan = computed(() => plans.value.find((one) => one.id === subscription.value?.planId) ?? null)
 
-  const management = createStoreManagement(store, () => plan.value?.storeProduct?.productId ?? '')
+  const management = createStoreManagement(
+    store,
+    () => plan.value?.storeProduct?.productId ?? '',
+    useSubscriptionRefresh(load, timer),
+  )
 
   watch(
     plan,
@@ -44,7 +54,7 @@ export function useSubscription(
   }
 
   return {
-    state: { subscription, choice, plans, isYearly, problem },
+    state: { subscription, choice, plans, isYearly, problem, chosenPlan },
     hasNoIdentity: api.hasNoIdentity,
     plan,
     isBuying,

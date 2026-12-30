@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { AlertToast, ScreenSwitch } from '@numen/mobile-ui'
 import { useRecentNotes } from '@/entities/note'
 import type { Vault } from '@/entities/vault'
@@ -99,6 +99,7 @@ const footPage = computed(() => getFootPage(pages.stack.top.value, items.note.is
 /* --------------------------------- Hooks ---------------------------------- */
 useAndroidBack(pages.stack, goBack)
 const plugged = useHomePlugins(props, pages, { open: openItem, createNote: newNote.ask })
+watch(() => props.device.subscriptionRequest, (one) => one && onOpenSettings('subscription'), { immediate: true })
 
 /* -------------------------------- Handlers -------------------------------- */
 function onOpenSettings(page = 'root'): void {

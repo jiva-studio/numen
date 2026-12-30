@@ -1,12 +1,23 @@
+import { Capacitor } from '@capacitor/core'
 import { getNow, reportFailure, runInBackground } from '@numen/ui'
 import { createIdentityApi } from '@/entities/identity'
 import { createSubscriptionApi } from '@/entities/subscription'
 import { createUsageApi } from '@/entities/usage'
-import { createPlayBillingApi, createStorePurchases } from '@/features/store-purchase'
+import {
+  createAppStoreApi,
+  createPlayBillingApi,
+  createStorePurchases,
+} from '@/features/store-purchase'
 import type { MobileClients } from '@/shared/api/clients'
 import { createDevicePreferences } from '@/shared/api/devicePreferences'
 import type { PluginCaller } from '@/shared/api/pluginService'
 import { openLink } from './links'
+
+function createStoreApi(subscriptionsUrl: string) {
+  return Capacitor.getPlatform() === 'ios'
+    ? createAppStoreApi(subscriptionsUrl)
+    : createPlayBillingApi({ subscriptionsUrl, openLink })
+}
 
 /**
  * Creates the calls of the identity and what the phone keeps for it in its storage: the usage of the allowance, the
@@ -23,7 +34,7 @@ export function createIdentityApis(
   },
 ) {
   const storage = createDevicePreferences()
-  const store = createPlayBillingApi({ subscriptionsUrl: core.subscriptionsUrl, openLink })
+  const store = createStoreApi(core.subscriptionsUrl)
   const identity = createIdentityApi(clients.identity, () => {
     usage.reloadForIdentity()
     subscription.reloadForIdentity()

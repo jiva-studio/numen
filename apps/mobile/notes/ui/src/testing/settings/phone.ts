@@ -27,14 +27,14 @@ import {
   createStatusChange,
 } from '@/shared/testing/syncWire'
 import { browserTimer } from '@numen/mobile-ui'
-import { markRaw } from 'vue'
+import { markRaw, shallowRef } from 'vue'
 import { createHistoryDataApi } from '@/features/history-data'
 import { createStoryHistoryData } from './historyData'
 import { createStoryHealth, type StoryHealthItem } from '../health'
 import StoryPlexPreview from './StoryPlexPreview.vue'
 import { getStoryNow, NO_IDENTITY } from '../usage'
 import type { MemoryStoreSetup } from './memoryStore'
-import { createStoryPurchases } from './playStore'
+import { createStoryPurchases } from './storyPurchases'
 import { createPhoneVaults, createWiredStatus } from './phoneVaults'
 import { createPluginSettings } from './pluginSettings'
 import { CHAT_HISTORY_SERVICE, createStoryChats } from './chatSettings'
@@ -81,8 +81,8 @@ export function createSubscription(phase: 'none' | 'active' | 'grace' | 'readOnl
  * What a story starts the phone with; with `hasNoSyncedVault` no vault of the phone is synced; `answers` replace the
  * answers of the plugin service, by method, and `identity` those of the identity calls of the core; `hasJoinedDevice`
  * adds a device that joined the identity yesterday. A call of a method `unansweredMethods` names gets no answer, and
- * the actions in `failingActions` do not work. `play` is what Google Play sells and what its account pays for, and
- * `storeName` is the store of the phone, Google Play when none is given.
+ * the actions in `failingActions` do not work. `play` is what the store of the phone sells and what its account pays for,
+ * and `storeName` is that store, Google Play when none is given.
  */
 export interface PhoneSetup {
   readonly hasIdentity?: boolean
@@ -182,6 +182,7 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
       { subscriptionsUrl: 'https://example.com/subscriptions', openLink, storeName },
       setup.play,
     ),
+    chosenPlan: shallowRef(null),
     usage,
     health: createStoryHealth(setup.health ?? []),
     cloudData: createCloudDataApi(plugins, 'test.account.service'),

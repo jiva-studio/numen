@@ -3,6 +3,7 @@
  * subscriptions the Apple Account pays for and the sheet that manages them. A purchase is unfinished until the page
  * finishes it. The tokens and the prices are invented.
  */
+import type { createAppStoreApi } from '@/features/store-purchase'
 import {
   addListenerTo,
   createGate,
@@ -13,41 +14,12 @@ import {
   type MemoryStoreSetup,
 } from './memoryStore'
 
+type AppStorePlugin = NonNullable<Parameters<typeof createAppStoreApi>[1]>
+type AppStoreRequest = Parameters<AppStorePlugin['purchase']>[0]
 type PlanOffer = ReturnType<typeof createOffer>
-
-interface AppStoreReference {
-  readonly purchaseId: string
-  readonly purchaseToken: string
-  readonly purchaserId: string
-}
-
-interface AppStoreRequest {
-  readonly productId: string
-  readonly purchaserId: string
-}
 
 interface PlanChoiceEvent {
   readonly productId: string
-}
-
-interface AppStorePlugin {
-  getOffers(request: { productIds: readonly string[] }): Promise<{ offers: PlanOffer[] }>
-  purchase(
-    request: AppStoreRequest,
-  ): Promise<
-    | { readonly result: 'purchased'; readonly purchase: AppStoreReference }
-    | { readonly result: 'cancelled' }
-    | { readonly result: 'pending' }
-  >
-  getPurchases(): Promise<{ purchases: (AppStoreReference & MemoryPurchase)[] }>
-  syncPurchases(): Promise<object>
-  finishPurchase(request: { purchaseId: string }): Promise<object>
-  openManagement(request: { subscriptionsUrl: string }): Promise<object>
-  openPaymentMethod(): Promise<object>
-  addListener(
-    event: 'purchasesChanged' | 'purchaseIntent',
-    listener: (event: PlanChoiceEvent) => void,
-  ): ReturnType<typeof addListenerTo>
 }
 
 /** Every plan of `PLANS` at the prices of `PLAY_OFFERS`. */
@@ -62,7 +34,6 @@ const APP_OFFERS: readonly PlanOffer[] = [
   createOffer('numen_light_monthly', '', 6),
 ]
 
-/** The id of the purchase that has the token. */
 export const getPurchaseId = (purchaseToken: string): string => `id-of-${purchaseToken}`
 
 /** `openLink` opens an address outside the app. */
@@ -79,7 +50,7 @@ export function createAppStore(
   let keptChoice: PlanChoiceEvent | undefined
   let openSheet: Promise<undefined> | undefined
 
-  const createReference = (purchaseToken: string): AppStoreReference => ({
+  const createReference = (purchaseToken: string) => ({
     purchaseId: getPurchaseId(purchaseToken),
     purchaseToken,
     purchaserId: 'invented-purchaser',
@@ -119,7 +90,10 @@ export function createAppStore(
       calls.push('openPaymentMethod')
       return Promise.resolve({})
     },
-    addListener: (event, listener) => {
+    addListener: (
+      event: 'purchasesChanged' | 'purchaseIntent',
+      listener: (event: PlanChoiceEvent) => void,
+    ) => {
       if (event === 'purchasesChanged') {
         return answers.watchPurchases(() => listener({ productId: '' }))
       }

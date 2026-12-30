@@ -194,7 +194,7 @@ describe('createPlayBillingApi watchPurchases', () => {
     const { api, plugin, listeners, reportPurchase } = createPlugin()
     const onChange = vi.fn<() => void>()
 
-    const stop = api.watchPurchases(onChange)
+    const stop = api.events.watchPurchases(onChange)
     await vi.waitFor(() => expect(listeners.size).toBe(1))
     reportPurchase()
     reportPurchase()
@@ -223,7 +223,7 @@ describe('createPlayBillingApi watchPurchases', () => {
         }),
     )
 
-    const stop = api.watchPurchases(() => undefined)
+    const stop = api.events.watchPurchases(() => undefined)
     stop()
     finishAdding()
 
@@ -238,7 +238,7 @@ describe('createPlayBillingApi watchPurchases', () => {
     plugin.addListener.mockRejectedValue(new Error('not implemented'))
 
     try {
-      const stop = api.watchPurchases(() => undefined)
+      const stop = api.events.watchPurchases(() => undefined)
       stop()
       await new Promise((resolve) => setTimeout(resolve, 0))
     } finally {

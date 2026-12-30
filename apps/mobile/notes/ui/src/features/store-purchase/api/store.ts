@@ -32,10 +32,18 @@ export interface StorePurchase extends PurchaseReference {
 }
 
 /** How a purchase ended; a `pending` one waits for an approval outside the app. */
-type PurchaseResult =
+export type PurchaseResult =
   | { readonly result: 'purchased'; readonly purchase: PurchaseReference }
   | { readonly result: 'pending' }
   | { readonly result: 'cancelled' }
+
+/** What the store tells the app by itself; each watch returns its stop. */
+interface StoreEvents {
+  /** Calls `listener` on each purchase no running `purchase` waits for. */
+  watchPurchases(listener: () => void): () => void
+  /** Calls `listener` with the product of each plan chosen on the page of the app in the store. */
+  watchPlanChoices(listener: (productId: string) => void): () => void
+}
 
 export interface StoreApi {
   readonly name: StoreName
@@ -49,11 +57,10 @@ export interface StoreApi {
   finishPurchase(purchaseId: string): Promise<void>
   /**
    * Opens where the person changes or cancels the subscription of the product, or all their subscriptions when the
-   * product is not known (empty). Resolves when they are back, or at once when that is not known.
+   * product is not known (empty). Resolves with `returned` when they are back, or at once when that is not known.
    */
-  openManagement(productId: string): Promise<Result<undefined, StoreFailure>>
-  /** Opens where the person changes how the subscription of the product is paid; resolves as `openManagement` does. */
+  openManagement(productId: string): Promise<Result<'returned' | undefined, StoreFailure>>
+  /** Opens where the person changes how the subscription of the product is paid; resolves at once. */
   openPaymentMethod(productId: string): Promise<Result<undefined, StoreFailure>>
-  /** Calls `listener` on each purchase no running `purchase` waits for; returns the stop of the watch. */
-  watchPurchases(listener: () => void): () => void
+  readonly events: StoreEvents
 }

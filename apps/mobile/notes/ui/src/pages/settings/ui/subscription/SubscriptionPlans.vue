@@ -4,14 +4,16 @@
  * list, the yearly one with its saving, and the prices change in place. Each plan says what it gives in a month; the
  * current plan is marked and not offered. A tap on another asks first, in a sheet that says the price, that the
  * subscription renews by itself and how to cancel it; its button starts the purchase, and no plan takes a tap while one
- * runs. The prices are of the store: a placeholder stands for the plans until they are known, and a card says why none
- * can be bought, unless the phone cannot buy at all. A store account that already pays for another identity is offered no plans.
+ * runs. A plan chosen on the page of the app in the store is asked about in the same way, once it can be bought. The
+ * prices are of the store: a placeholder stands for the plans until they are known, and a card says why none can be
+ * bought, unless the phone cannot buy at all. A store account that already pays for another identity is offered no plans.
  */
-import { computed, shallowRef } from 'vue'
+import { computed, watch } from 'vue'
 import { ActionSheet, SegmentedControl, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import { formatBytes, reportFailure, runInBackground } from '@numen/ui'
 import {
   PurchaseNoticeCard,
+  useAskedPlan,
   useOfferRefresh,
   type OfferedPlan,
 } from '@/features/store-purchase'
@@ -24,10 +26,10 @@ import PlansPlaceholder from './PlansPlaceholder.vue'
 const props = defineProps<{ sub: SubscriptionState }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { isYearly } = props.sub.state
-const { offers, notice, isPaidForOtherIdentity, isBusy } = props.sub.purchase
+const { isYearly, chosenPlan } = props.sub.state
+const { storeName, offers, notice, isPaidForOtherIdentity, isBusy } = props.sub.purchase
 const plans = computed(() => offers.value ?? [])
-const asked = shallowRef<OfferedPlan | null>(null)
+const asked = useAskedPlan(props.sub.purchase, chosenPlan)
 const isChange = computed(() => props.sub.state.subscription.value?.state === 'active')
 const shown = computed(() => plans.value.filter((one) => one.isYearly === isYearly.value))
 const awaitedCount = computed(
@@ -54,6 +56,13 @@ const askedName = computed(() => asked.value?.name ?? '')
 
 /* --------------------------------- Hooks ---------------------------------- */
 useOfferRefresh(props.sub.purchase, () => props.sub.state.plans.value)
+watch(
+  asked,
+  (plan) => {
+    if (plan) isYearly.value = plan.isYearly
+  },
+  { immediate: true },
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onChoose(plan: OfferedPlan): void {
@@ -94,7 +103,7 @@ function isCurrent(plan: OfferedPlan): boolean {
       />
     </SettingsGroup>
   </template>
-  <PurchaseNoticeCard v-if="shownNotice" :notice="shownNotice" />
+  <PurchaseNoticeCard v-if="shownNotice" :notice="shownNotice" :store="storeName" />
 
   <ActionSheet
     v-if="asked"

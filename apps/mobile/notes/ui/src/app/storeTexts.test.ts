@@ -8,7 +8,6 @@ const PARAMETER = /\{(\w+)\s*[,}]/g
 
 const KEYS = Object.keys(en).filter(isTextKey)
 
-/** Every text of the language on a phone of the store, over a subscription bought there. */
 function listTexts(language: string, store: string): string[] {
   setLanguage(language)
   const known = { store, role: 'owner', isChargedByAppStore: String(store === 'appStore') }

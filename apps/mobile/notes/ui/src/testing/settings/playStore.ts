@@ -2,11 +2,9 @@
  * Google Play in memory in place of the native plugin PlayBilling: the plans it sells in euros, the dialog of a purchase
  * and the subscriptions the Google account pays for. The tokens and the prices are invented.
  */
-import type { StoreName } from '@/entities/subscription'
-import { createPlayBillingApi, createStorePurchases, type StorePurchases } from '@/features/store-purchase'
+import type { createPlayBillingApi } from '@/features/store-purchase'
 import { createMemoryStore, createOffer, rejectWith, type MemoryStoreSetup } from './memoryStore'
 
-type PlayPages = Parameters<typeof createPlayBillingApi>[0]
 type PlayBillingPlugin = NonNullable<Parameters<typeof createPlayBillingApi>[1]>
 type PlayRequest = Parameters<PlayBillingPlugin['purchase']>[0]
 type PlanOffer = Awaited<ReturnType<PlayBillingPlugin['getOffers']>>['offers'][number]
@@ -55,18 +53,3 @@ export function createPlayStore(setup: MemoryStoreSetup = {}) {
 }
 
 export type PlayStore = ReturnType<typeof createPlayStore>
-
-/**
- * The purchases of the phone of a story, over a Google Play of its own. A phone of the App Store answers the same under
- * the name of that store.
- */
-export const createStoryPurchases = (
-  phone: Pick<Parameters<typeof createStorePurchases>[0], 'plugins' | 'subscription' | 'usage'>,
-  { storeName, ...pages }: PlayPages & { readonly storeName: StoreName },
-  setup?: MemoryStoreSetup,
-): StorePurchases =>
-  createStorePurchases({
-    ...phone,
-    service: 'test.account.service',
-    store: { ...createPlayBillingApi(pages, createPlayStore(setup).plugin), name: storeName },
-  })
