@@ -224,7 +224,7 @@ jobs:
           APPLE_STORE_CONNECT_API_KEY_ID: ${{ secrets.APPLE_STORE_CONNECT_API_KEY_ID }}
           APPLE_STORE_CONNECT_API_KEY_ISSUER: ${{ secrets.APPLE_STORE_CONNECT_API_KEY_ISSUER }}
           NUMEN_IOS_IPA: ${{ steps.app.outputs.ipa }}
-        run: bundle exec fastlane ios testflight
+        run: bundle exec fastlane ios beta
 
       - name: Name the uploaded build
         env:
