@@ -14,7 +14,7 @@ func RemoveEmptyFolder(root *os.Root, name string) (err error) {
 	if !filepath.IsLocal(name) || clean == "." {
 		return &os.PathError{Op: "rmdir", Path: name, Err: fs.ErrInvalid}
 	}
-	parent, err := root.Open(filepath.Dir(clean))
+	parent, err := openFolder(root, filepath.Dir(clean))
 	if err != nil {
 		return err
 	}

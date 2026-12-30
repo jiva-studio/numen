@@ -22,7 +22,7 @@ func TestRemoveEmptyFolderRemovesOnlyAnEmptyDirectory(t *testing.T) {
 	if err := root.WriteFile("archive/2026", []byte("notes"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"archive/2026", "archive"} {
+	for _, name := range []string{"archive/2026", "archive", "archive/2026/June"} {
 		if err := atomicfile.RemoveEmptyFolder(root, name); err == nil {
 			t.Errorf("removed %s", name)
 		}
