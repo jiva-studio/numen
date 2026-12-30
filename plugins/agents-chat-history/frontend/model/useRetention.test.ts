@@ -1,8 +1,25 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRetentionClient } from '../testing/retentionClient'
 import { useRetention } from './useRetention'
 
 describe('useRetention', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('reads the period from the chat history service by default', async () => {
+    const fetch = vi.fn(() => Promise.resolve(Response.json({ unit: 'months', count: 6 })))
+    vi.stubGlobal('fetch', fetch)
+    const retention = useRetention()
+
+    await retention.load()
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(/\/md\.numen\.agents\.chat\.history\/GetRetention$/),
+      expect.objectContaining({ method: 'POST' }),
+    )
+    expect(retention.choice.value).toBe('6 months')
+  })
+
   it('has no choice before loading and skips unknown and current periods', async () => {
     const client = createRetentionClient()
     const preview = vi.spyOn(client, 'previewRetention')
