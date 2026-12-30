@@ -379,6 +379,7 @@ const main = () => {
     target.kind === 'go' && existsSync(paths.cache)
       ? readGoCosts(JSON.parse(readFileSync(paths.cache, 'utf8')))
       : new Map()
+  console.log('Fresh flag:', process.env.NUMEN_MUTATION_FRESH, 'cache exists:', existsSync(paths.cache))
   if (process.env.NUMEN_MUTATION_FRESH === 'true') rmSync(paths.cache, { force: true })
   const status =
     target.kind === 'go'
