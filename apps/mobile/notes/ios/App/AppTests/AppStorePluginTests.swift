@@ -149,6 +149,32 @@ final class AppStorePluginTests: XCTestCase {
         try await waitUntilStore("keeps the purchase unfinished") { await getUnfinished().count == 1 }
     }
 
+    func testAPurchaseThatArrivesDuringItsCallIsNotReported() async throws {
+        stand.transactions.beginPurchase()
+        let bought = try await stand.session.buyProduct(identifier: "numen_plus_monthly")
+        try await waitUntilStore("has the purchase") { await getUnfinished().count == 1 }
+        await stand.transactions.handleUnfinished()
+
+        stand.transactions.endPurchase(transactionId: bought.id)
+        await stand.transactions.handleUnfinished()
+
+        await stand.deliverEvents()
+        XCTAssertEqual(stand.changeCount, 0)
+    }
+
+    func testAnotherPurchaseThatArrivesDuringACallIsReportedAfterIt() async throws {
+        stand.transactions.beginPurchase()
+        _ = try await stand.session.buyProduct(identifier: "numen_plus_monthly")
+        try await waitUntilStore("has the purchase") { await getUnfinished().count == 1 }
+        await stand.transactions.handleUnfinished()
+        await stand.deliverEvents()
+        XCTAssertEqual(stand.changeCount, 0)
+
+        stand.transactions.endPurchase(transactionId: nil)
+
+        try await waitUntilStore("tells of the purchase") { stand.changeCount == 1 }
+    }
+
     // MARK: Ask to Buy
 
     func testAPurchaseThatIsApprovedLaterTellsThePage() async throws {
@@ -161,6 +187,7 @@ final class AppStorePluginTests: XCTestCase {
         XCTAssertEqual(stand.changeCount, 0)
         let request = try XCTUnwrap(stand.session.allTransactions().first { $0.pendingAskToBuyConfirmation })
         try stand.session.approveAskToBuyTransaction(identifier: request.identifier)
+        try await waitUntilStore("has the approved purchase") { await getUnfinished().count == 1 }
         try await waitUntilStore("tells of the approved purchase") { stand.changeCount > 0 }
         let listed = try await stand.waitForPurchases("lists the approved purchase") { $0.count == 1 }
         XCTAssertEqual(listed.map(\.isAcknowledged), [false])
@@ -274,6 +301,7 @@ final class AppStorePluginTests: XCTestCase {
     func testAPurchaseMadeOutsideTheAppIsReportedWithoutAnId() async throws {
         _ = try await stand.session.buyProduct(identifier: "numen_plus_monthly")
 
+        try await waitUntilStore("has the purchase") { await getUnfinished().count == 1 }
         try await waitUntilStore("tells of the purchase") { stand.changeCount > 0 }
         let listed = try await stand.waitForPurchases("lists the purchase") { $0.count == 1 }
         XCTAssertEqual(listed.map(\.purchaserId), [""])
@@ -384,14 +412,33 @@ final class AppStoreLaunchTests: XCTestCase {
     }
 
     func testTheAppFinishesARenewalFromItsLaunch() async throws {
-        let bought = try await stand.session.buyProduct(identifier: "numen_plus_monthly")
-        await bought.finish()
-        try await waitUntilStore("has finished the purchase") { await getUnfinished().isEmpty }
+        try await buyAndFinish("numen_plus_monthly")
 
         try stand.session.forceRenewalOfSubscription(productIdentifier: "numen_plus_monthly")
 
         try await waitForRenewal(of: "numen_plus_monthly")
         try await waitUntilStore("has finished the renewal") { await getUnfinished().isEmpty }
+    }
+
+    func testTheAppFinishesARenewalLoadedByAQuery() async throws {
+        try await buyAndFinish("numen_plus_monthly")
+        try stand.session.forceRenewalOfSubscription(productIdentifier: "numen_plus_monthly")
+        try stand.session.forceRenewalOfSubscription(productIdentifier: "numen_plus_monthly")
+        let first = try XCTUnwrap(stand.session.allTransactions().map(\.identifier).sorted().dropFirst().first)
+
+        // The App Store forgets its transactions, and the next query loads them again without an update.
+        try stand.session.deleteTransaction(identifier: first)
+
+        try await waitForRenewal(of: "numen_plus_monthly")
+        try await waitUntilStore("has finished the renewal") { await getUnfinished().isEmpty }
+    }
+
+    /// Finishes the purchase after the App Store has loaded it; one finished during the load stays unfinished.
+    private func buyAndFinish(_ productId: String) async throws {
+        let bought = try await stand.session.buyProduct(identifier: productId)
+        try await waitUntilStore("has the purchase") { await getUnfinished().count == 1 }
+        await bought.finish()
+        try await waitUntilStore("has finished the purchase") { await getUnfinished().isEmpty }
     }
 
     func testThePageCanCallTheAppStore() {

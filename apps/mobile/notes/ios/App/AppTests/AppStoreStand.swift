@@ -44,8 +44,12 @@ final class AppStoreStand {
     /// The default state ends the billing retry of a subscription with a renewal, so the subscription goes first.
     private static func reset(_ session: SKTestSession) async throws {
         session.clearTransactions()
+        // A transaction the App Store loads while the session clears it stays listed until the next clear.
         try await waitUntilStore("has no transactions") {
-            for await _ in Transaction.all { return false }
+            for await _ in Transaction.all {
+                session.clearTransactions()
+                return false
+            }
             return true
         }
         session.resetToDefaultState()

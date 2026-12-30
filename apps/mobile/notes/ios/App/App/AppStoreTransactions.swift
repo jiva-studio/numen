@@ -6,7 +6,7 @@ import StoreKit
 final class AppStoreTransactions {
     static let shared = AppStoreTransactions()
 
-    /// Receives each verified, unfinished transaction that is not a renewal.
+    /// Called once for each verified, unfinished purchase that no purchase call returned.
     var onChange: (() -> Void)?
 
     /// Receives the product of each purchase intent. The last intent that came earlier is received at once.
@@ -18,6 +18,9 @@ final class AppStoreTransactions {
         }
     }
 
+    private(set) var isPurchasing = false
+    /// The purchases the page knows: reported by `onChange` or returned by a purchase call.
+    private var knownPurchases: Set<UInt64> = []
     private var pendingIntent: String?
     private var listeners: [Task<Void, Never>] = []
 
@@ -28,7 +31,12 @@ final class AppStoreTransactions {
     func start() {
         listeners = [
             Task { [weak self] in
-                for await update in Transaction.updates { await self?.receiveUpdate(update) }
+                for await _ in Transaction.updates { await self?.handleUnfinished() }
+            },
+            // A transaction the App Store loads for a query changes the status and sends no transaction update.
+            Task { [weak self] in
+                await self?.handleUnfinished()
+                for await _ in Product.SubscriptionInfo.Status.updates { await self?.handleUnfinished() }
             },
             Task { [weak self] in
                 for await intent in PurchaseIntent.intents { self?.receiveIntent(productId: intent.product.id) }
@@ -36,25 +44,30 @@ final class AppStoreTransactions {
         ]
     }
 
+    /// Holds back the reports until `endPurchase`: the App Store can send a transaction before the call returns it.
+    func beginPurchase() {
+        isPurchasing = true
+    }
+
+    /// Reports the purchases that arrived during the call, except the one it returned.
+    func endPurchase(transactionId: UInt64?) {
+        isPurchasing = false
+        if let transactionId { knownPurchases.insert(transactionId) }
+        Task { await handleUnfinished() }
+    }
+
     func receiveIntent(productId: String) {
         if let onIntent { onIntent(productId) } else { pendingIntent = productId }
     }
 
-    private func receiveUpdate(_ update: VerificationResult<Transaction>) async {
-        guard case .verified(let transaction) = update else { return }
-        if transaction.reason == .renewal {
-            // The App Store tells the account server of a renewal by itself.
-            await transaction.finish()
-        } else if await Self.isUnfinished(transaction) {
-            onChange?()
+    /// Finishes the renewals, of which the App Store tells the account server by itself, and reports the new purchases.
+    func handleUnfinished() async {
+        for await case .verified(let transaction) in Transaction.unfinished {
+            if transaction.reason == .renewal {
+                await transaction.finish()
+            } else if let onChange, !isPurchasing, knownPurchases.insert(transaction.id).inserted {
+                onChange()
+            }
         }
-    }
-
-    /// A renewal also sends the finished purchase it follows.
-    private static func isUnfinished(_ transaction: Transaction) async -> Bool {
-        for await unfinished in Transaction.unfinished where unfinished.unsafePayloadValue.id == transaction.id {
-            return true
-        }
-        return false
     }
 }

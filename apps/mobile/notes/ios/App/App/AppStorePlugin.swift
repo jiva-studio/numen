@@ -23,7 +23,6 @@ final class AppStorePlugin: CAPPlugin, CAPBridgedPlugin {
 
     private let transactions: AppStoreTransactions
     private let pages: AppStorePages
-    @MainActor private var isPurchasing = false
 
     init(transactions: AppStoreTransactions, pages: AppStorePages) {
         self.transactions = transactions
@@ -54,10 +53,11 @@ final class AppStorePlugin: CAPPlugin, CAPBridgedPlugin {
         let productId = call.getString("productId", "")
         let purchaserId = UUID(uuidString: call.getString("purchaserId", ""))
         answer(call) { [self] in
-            guard let purchaserId, !isPurchasing else { throw AppStoreFailure.failed }
-            isPurchasing = true
-            defer { isPurchasing = false }
-            return try await buyProduct(productId, purchaserId: purchaserId)
+            guard let purchaserId, !transactions.isPurchasing else { throw AppStoreFailure.failed }
+            var transactionId: UInt64?
+            transactions.beginPurchase()
+            defer { transactions.endPurchase(transactionId: transactionId) }
+            return try await buyProduct(productId, purchaserId: purchaserId) { transactionId = $0 }
         }
     }
 
@@ -103,13 +103,16 @@ final class AppStorePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @MainActor
-    private func buyProduct(_ productId: String, purchaserId: UUID) async throws -> [String: Any] {
+    private func buyProduct(
+        _ productId: String, purchaserId: UUID, onTransaction: (UInt64) -> Void
+    ) async throws -> [String: Any] {
         guard AppStore.canMakePayments else { throw AppStoreFailure.billingUnavailable }
         guard let product = try await Product.products(for: [productId]).first else { throw AppStoreFailure.notOffered }
         guard let scene = getScene() else { throw AppStoreFailure.failed }
         switch try await product.purchase(confirmIn: scene, options: [.appAccountToken(purchaserId)]) {
         case .success(let result):
             guard case .verified(let transaction) = result else { throw AppStoreFailure.failed }
+            onTransaction(transaction.id)
             let purchase = AppStoreMapping.createReference(transaction, token: result.jwsRepresentation)
             return ["result": "purchased", "purchase": purchase]
         case .pending: return ["result": "pending"]
@@ -119,23 +122,22 @@ final class AppStorePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private static func listPurchases() async -> [[String: Any]] {
+        var paid: [VerificationResult<Transaction>] = []
+        for await (_, statuses) in Product.SubscriptionInfo.Status.all {
+            paid += statuses.filter { AppStoreMapping.isPaid($0.state) }.map(\.transaction)
+        }
+        // Read after the statuses: the App Store can load a purchase between the two.
         var unreported: Set<UInt64> = []
         for await case .verified(let transaction) in Transaction.unfinished where transaction.reason == .purchase {
             unreported.insert(transaction.originalID)
         }
-        var purchases: [[String: Any]] = []
-        for await (_, statuses) in Product.SubscriptionInfo.Status.all {
-            for status in statuses where AppStoreMapping.isPaid(status.state) {
-                guard case .verified(let transaction) = status.transaction, transaction.ownershipType == .purchased
-                else { continue }
-                purchases.append(
-                    AppStoreMapping.createPurchase(
-                        transaction,
-                        token: status.transaction.jwsRepresentation,
-                        isAcknowledged: !unreported.contains(transaction.originalID)))
-            }
+        return paid.compactMap { result in
+            guard case .verified(let transaction) = result, transaction.ownershipType == .purchased else { return nil }
+            return AppStoreMapping.createPurchase(
+                transaction,
+                token: result.jwsRepresentation,
+                isAcknowledged: !unreported.contains(transaction.originalID))
         }
-        return purchases
     }
 
     /// Returns false when the sheet cannot be shown here.
