@@ -22,6 +22,8 @@ import {
 } from './phoneCore'
 import { createPlayStore, type PlayStore, type PlayStoreSetup } from './playStore'
 
+type StoreApi = ReturnType<typeof createPlayBillingApi>
+
 export const PURCHASER = 'invented-purchaser'
 
 export const NO_SUBSCRIPTION = createSubscription('none')

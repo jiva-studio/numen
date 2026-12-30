@@ -2,8 +2,9 @@
  * Google Play in memory in place of the native plugin PlayBilling: the plans it sells in euros, the dialog of a purchase
  * and the subscriptions the Google account pays for. The tokens and the prices are invented.
  */
-import { createPlayBillingApi, createStorePurchases, type StoreApi, type StorePurchases } from '@/features/store-purchase'
+import { createPlayBillingApi, createStorePurchases, type StorePurchases } from '@/features/store-purchase'
 
+type StoreApi = ReturnType<typeof createPlayBillingApi>
 type PlayPages = Parameters<typeof createPlayBillingApi>[0]
 type PlayBillingPlugin = NonNullable<Parameters<typeof createPlayBillingApi>[1]>
 type PlanOffer = Awaited<ReturnType<PlayBillingPlugin['getOffers']>>['offers'][number]
