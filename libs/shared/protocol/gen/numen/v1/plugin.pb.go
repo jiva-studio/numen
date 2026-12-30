@@ -1753,8 +1753,8 @@ func (x *PluginProcess) GetParams() map[string]string {
 	return nil
 }
 
-// ProcessDetail is one line a plugin reports about its process: a label and its value, both
-// finished text.
+// ProcessDetail is one line a plugin reports about its process: a label, which is a key of the
+// locale files of the plugin, and its value, which is finished text.
 type ProcessDetail struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Label         string                 `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"`

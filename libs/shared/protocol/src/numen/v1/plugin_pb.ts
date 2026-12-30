@@ -865,8 +865,8 @@ export const PluginProcessSchema: GenMessage<PluginProcess> = /*@__PURE__*/
   messageDesc(file_numen_v1_plugin, 23);
 
 /**
- * ProcessDetail is one line a plugin reports about its process: a label and its value, both
- * finished text.
+ * ProcessDetail is one line a plugin reports about its process: a label, which is a key of the
+ * locale files of the plugin, and its value, which is finished text.
  *
  * @generated from message numen.v1.ProcessDetail
  */
