@@ -175,7 +175,6 @@ describe('the restore of a purchase', () => {
   })
 })
 
-/** A phone whose store lists one purchase, with another token on each read, and keeps it open until it is finished. */
 async function createChangingTokenPhone() {
   const finished: string[] = []
   let reads = 0
@@ -265,8 +264,8 @@ describe('a purchase whose token differs between two reads', () => {
   })
 })
 
-describe('the store', () => {
-  it('is told of a handled purchase after the server gave it to the identity', async () => {
+describe('the end of a purchase in the store', () => {
+  it('follows the answer that gave it to the identity', async () => {
     const { core, finished, purchases } = await createChangingTokenPhone()
     const held = core.hold('ReportStorePurchase')
     const report = purchases.report(BOUGHT)
@@ -280,7 +279,7 @@ describe('the store', () => {
   })
 
   it.each(['alreadySubscribed', 'otherIdentity', 'ended'])(
-    'is told of a handled purchase after the answer %s',
+    'follows the answer %s',
     async (error) => {
       const { core, finished, purchases } = await createChangingTokenPhone()
       failReportsWith(core, error)
@@ -294,7 +293,7 @@ describe('the store', () => {
   it.each([
     ['does not know it', failUnknownPurchase],
     ['did not answer', failReports],
-  ])('is not told of a purchase while the account server %s', async (_answer, answerReports) => {
+  ])('does not come while the account server %s', async (_answer, answerReports) => {
     const { core, finished, purchases } = await createChangingTokenPhone()
     answerReports(core)
 
@@ -303,7 +302,7 @@ describe('the store', () => {
     expect(finished).toStrictEqual([])
   })
 
-  it('is told of a restored purchase', async () => {
+  it('follows a restore that moved it', async () => {
     const { core, finished, purchases } = await createChangingTokenPhone()
     answerRestores(core, { 'invented-token': PLUS_IN_PLAY })
 
@@ -315,7 +314,7 @@ describe('the store', () => {
   it.each([
     ['ended', 'ended'],
     ['gave no answer', NO_NETWORK],
-  ])('is not told of a purchase whose restore %s', async (_end, answer) => {
+  ])('does not follow a restore that %s', async (_end, answer) => {
     const { core, finished, purchases } = await createChangingTokenPhone()
     answerRestores(core, { 'invented-token': answer })
 

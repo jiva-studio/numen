@@ -32,7 +32,7 @@ export interface StorePurchase extends PurchaseReference {
 }
 
 /** How a purchase ended; a `pending` one waits for an approval outside the app. */
-export type PurchaseResult =
+type PurchaseResult =
   | { readonly result: 'purchased'; readonly purchase: PurchaseReference }
   | { readonly result: 'pending' }
   | { readonly result: 'cancelled' }

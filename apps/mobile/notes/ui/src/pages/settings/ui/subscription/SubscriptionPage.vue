@@ -22,6 +22,7 @@ import { formatSubscriptionDate } from '@/entities/subscription'
 import { useUsage, type UsageApi } from '@/entities/usage'
 import { isStoreUnavailable, RestoreNoticeSheet, type StoreApi } from '@/features/store-purchase'
 import { t } from '@/shared/lib/t'
+import { useStoreManagement } from '../../model/useStoreManagement'
 import type { SubscriptionState } from '../../model/useSubscription'
 import SubscriptionPlaceholder from './SubscriptionPlaceholder.vue'
 import SubscriptionPlans from './SubscriptionPlans.vue'
@@ -54,7 +55,10 @@ const isPaymentFailed = computed(
 const isCancelAsked = ref(false)
 const isPlanChoiceShown = false
 const planName = computed(() => props.sub.plan.value?.name ?? '')
-const productId = computed(() => props.sub.plan.value?.storeProduct?.productId ?? '')
+const management = useStoreManagement(
+  props.store,
+  () => props.sub.plan.value?.storeProduct?.productId ?? '',
+)
 const { isBusy, isPaidForOtherIdentity, notice, restore } = props.sub.purchase
 const { notice: restoreNotice } = restore
 const isRestoreShown = computed(
@@ -84,19 +88,11 @@ function onRestore(): void {
 }
 
 function onManage(): void {
-  watchOpening(props.store.openManagement(productId.value))
+  management.openManagement()
 }
 
 function onUpdatePaymentMethod(): void {
-  watchOpening(props.store.openPaymentMethod(productId.value))
-}
-
-/* -------------------------------- Helpers --------------------------------- */
-function watchOpening(opening: ReturnType<StoreApi['openManagement']>): void {
-  const opened = opening.then((answer) => {
-    if (!answer.ok) throw new Error(answer.error)
-  })
-  runInBackground(opened, reportFailure)
+  management.openPaymentMethod()
 }
 </script>
 

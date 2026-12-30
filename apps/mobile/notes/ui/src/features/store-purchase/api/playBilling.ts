@@ -58,9 +58,9 @@ function readAnswer<T>(answer: Promise<T>): Promise<Result<T, StoreFailure>> {
   return answer.then(asValue, (rejection: unknown) => asFailure(readFailure(rejection)))
 }
 
-/** Google keeps the token of a purchase for as long as the subscription runs. */
 const addPurchaseId = <T extends { readonly purchaseToken: string }>(purchase: T) => ({
   ...purchase,
+  // Google keeps the token of a purchase for as long as the subscription runs.
   purchaseId: purchase.purchaseToken,
 })
 

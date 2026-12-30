@@ -108,6 +108,21 @@ async function getSettledPurchases(
   return listed
 }
 
+async function reportOpenPurchases(
+  listed: readonly StorePurchase[],
+  report: StorePurchases['report'],
+): Promise<readonly StorePurchase[]> {
+  const ended = new Set<string>()
+  await Promise.all(
+    listed.map(async (purchase) => {
+      if (purchase.isAcknowledged) return
+      const answer = await report(purchase)
+      if (answer.ok && answer.value === 'ended') ended.add(purchase.purchaseId)
+    }),
+  )
+  return listed.filter((one) => !ended.has(one.purchaseId))
+}
+
 function createUnconfirmedIds() {
   const unconfirmed = shallowRef<ReadonlySet<string>>(new Set())
 
@@ -211,15 +226,7 @@ export function createStorePurchases({
       const listed = await store.getPurchases()
       if (!listed.ok) return listed
       await forgetSettled(known, listed.value)
-      const ended = new Set<string>()
-      await Promise.all(
-        listed.value.map(async (purchase) => {
-          if (purchase.isAcknowledged) return
-          const answer = await report(purchase)
-          if (answer.ok && answer.value === 'ended') ended.add(purchase.purchaseId)
-        }),
-      )
-      return asValue(listed.value.filter((one) => !ended.has(one.purchaseId)))
+      return asValue(await reportOpenPurchases(listed.value, report))
     },
     restore,
     watchConfirmed: confirmations.watch,

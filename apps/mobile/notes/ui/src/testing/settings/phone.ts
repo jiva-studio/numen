@@ -142,7 +142,9 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
   const plugins = createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch)
   const storage = createMemoryStorage()
   const opened: string[] = []
-  const openLink = (url: string): void => void opened.push(url)
+  const openLink = (url: string): void => {
+    opened.push(url)
+  }
   const shown: Vault[] = []
   const renamed: Vault[] = []
   const settings = createPluginSettings(failingActions.includes('writeSettings'))
