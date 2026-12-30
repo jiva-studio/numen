@@ -1,5 +1,7 @@
+import type { Ref } from 'vue'
 import { createHistoryDataApi } from '@/features/history-data'
 import { createSearchSettingsApi } from '@/entities/semantic-search'
+import { createRenameFollower, type Vault } from '@/entities/vault'
 import { createChatSettingsApi } from '@/features/agent-chat'
 import { createSettingsState } from '@/features/settings-state'
 import { createSettingsClients, type MobileClients, type startCore } from '@/shared/api/clients'
@@ -11,10 +13,11 @@ type SettingsCore = Pick<
   'transport' | 'plugins' | 'chatHistoryService'
 >
 
-/** Creates the calls of semantic search, of the saved chats and of the history, and the state of the settings, which starts to read. */
+/** Creates the calls of semantic search, of the saved chats and of the history, what renames the open vault, and the state of the settings, which starts to read. */
 export function createSettingsServices(
   core: SettingsCore,
   clients: MobileClients,
+  openVault: Ref<Vault>,
   apis: StateApis,
 ) {
   const settings = createSettingsClients(core.transport)
@@ -33,6 +36,7 @@ export function createSettingsServices(
   const historyData = createHistoryDataApi({ vaults: apis.vaults, data: settings.pluginData })
   return {
     historyData,
+    onVaultRename: createRenameFollower(openVault),
     searchSettings,
     chatSettings,
     settingsState: createSettingsState({ ...apis, search: searchSettings }),

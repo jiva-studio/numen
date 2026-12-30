@@ -8,6 +8,7 @@ export {
   type Vault,
   type VaultApi,
 } from './lib/vault'
+export { createRenameFollower } from './model/createRenameFollower'
 export { followRenames } from './model/followRenames'
 export { readOpenVault } from './model/readOpenVault'
 export { useVaultChanges, type WatchVaultChanges } from './model/useVaultChanges'
