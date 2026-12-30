@@ -3,7 +3,7 @@
  * target's issue.
  */
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -40,6 +40,7 @@ import {
   formatSurvivors,
   getRunName,
   pickGoFiles,
+  prepareCache,
   renderVitestConfig,
   selectShardItems,
 } from './mutate.mjs'
@@ -831,6 +832,25 @@ const goCache = (entries, toolchain = 'go1.26.0') => ({
 })
 
 const entry = (rel_file, status) => ({ rel_file, line: 1, col: 1, type: 'NEGATE', status })
+
+test('a fresh run keeps Go shard weights and removes the previous results of both tools', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mutation-fresh-'))
+  try {
+    const path = join(dir, 'cache.json')
+    const cached = goCache([{ ...entry('a.go', 'LIVED'), duration_ms: 42 }])
+    writeFileSync(path, JSON.stringify(cached))
+    assert.deepEqual(prepareCache(go, path, false), new Map([['a.go', 42]]))
+    assert.ok(existsSync(path))
+    assert.deepEqual(prepareCache(go, path, true), new Map([['a.go', 42]]))
+    assert.equal(existsSync(path), false)
+    assert.deepEqual(prepareCache(go, path, true), new Map())
+    writeFileSync(path, JSON.stringify({ files: {} }))
+    assert.deepEqual(prepareCache(ts, path, true), new Map())
+    assert.equal(existsSync(path), false)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
 
 test('a Go cache takes each file from the shard that holds it', () => {
   const [first, second] = ['pkg0/a.go', 'pkg1/a.go']

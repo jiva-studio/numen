@@ -362,6 +362,19 @@ export const formatSurvivors = (mutants) =>
         `${one.path}:${one.line} ${one.status === 'NoCoverage' ? 'not covered' : 'survived'} ${one.mutator}: ${one.original} → ${one.replacement}`,
     )
 
+/** Reads the Go shard weights before a fresh run discards the previous results. */
+export const prepareCache = (target, path, isFresh) => {
+  const hasCache = existsSync(path)
+  const costs =
+    target.kind === 'go' && hasCache
+      ? readGoCosts(JSON.parse(readFileSync(path, 'utf8')))
+      : new Map()
+  if (isFresh && hasCache) rmSync(path)
+  const action = !hasCache ? 'absent' : isFresh ? 'deleted' : 'retained'
+  console.log(`${target.name}: fresh=${isFresh}, mutation cache ${action}`)
+  return costs
+}
+
 const main = () => {
   const { target, shard, file, packages } = parseArgs(process.argv.slice(2))
   const name = file ? `file-${file.replaceAll('/', '-')}` : getRunName(target, shard)
@@ -375,11 +388,7 @@ const main = () => {
     runPaths: join(root, OUTPUT, 'cache', getRunPathsFile(name)),
   }
   rmSync(report, { force: true })
-  const costs =
-    target.kind === 'go' && existsSync(paths.cache)
-      ? readGoCosts(JSON.parse(readFileSync(paths.cache, 'utf8')))
-      : new Map()
-  if (process.env.NUMEN_MUTATION_FRESH === 'true') rmSync(paths.cache, { force: true })
+  const costs = prepareCache(target, paths.cache, process.env.NUMEN_MUTATION_FRESH === 'true')
   const status =
     target.kind === 'go'
       ? runGo(target, shard, paths, file, packages, costs)
