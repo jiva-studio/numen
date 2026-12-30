@@ -557,6 +557,31 @@ func TestDetectMovesRemovalDelayAndAbsenceLifecycle(t *testing.T) {
 	})
 }
 
+func TestDetectMoves_FindsTheRemovalOfAHiddenFileOnceItIsOffTheList(t *testing.T) {
+	df := newDetectFixture()
+	record := makeDetectRecord(1, "Harvest.csv", "beans,40")
+	// The host hides a listed file while the plugin that serves it is disabled.
+	df.absent.files = []host.AbsentFile{{Path: record.Path, Hash: record.BaseHash, Size: record.Size}}
+	in := transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{record}, ScanMode: transfer.ScanMode{IsSettlingListed: true}}
+
+	hidden, err := df.uc.Execute(t.Context(), in, df.state.sightings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	df.absent.files = nil
+	removed, err := df.uc.Execute(t.Context(), in, df.state.sightings)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(hidden.Removals) != 0 {
+		t.Errorf("removals of a listed file = %+v, want none", hidden.Removals)
+	}
+	if len(removed.Removals) != 1 {
+		t.Errorf("removals of a file off the list = %+v, want the file", removed.Removals)
+	}
+}
+
 func TestDetectMoves_FindsNoMoveWithoutOneMissingAndOneNewFileOfTheSameContent(t *testing.T) {
 	tests := map[string]struct {
 		missing map[string]string
