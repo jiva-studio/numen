@@ -7,7 +7,7 @@ import PlexLinkInspectorPopover from './PlexLinkInspectorPopover.vue'
 import PlexQuickLinkPopover from './PlexQuickLinkPopover.vue'
 import { createLine, settle, viewOn, type RelatedNoteInput } from '../fixtures'
 import { createHost } from '../fixtures/host'
-import { NODE_MENU } from '../fixtures/plexTab'
+import { NODE_MENU, readLookOf } from '../fixtures/plexTab'
 import { createPlexKind } from '../model/kind'
 import { LONG_PRESS_DELAY } from '../plex/model/interaction/longPress'
 import { t } from '../lib/t'
@@ -29,6 +29,8 @@ const touch = (type: string, x: number, y: number) =>
     cancelable: true,
   })
 
+let resize: (width: number, height: number) => void
+
 beforeEach(() => {
   Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: 5 })
   vi.stubGlobal(
@@ -37,8 +39,11 @@ beforeEach(() => {
       constructor(private readonly took: ResizeObserverCallback) {}
       observe(target: Element) {
         if (!target.classList.contains('plex-frame')) return
-        const contentRect = { width: 1200, height: 800 } as DOMRectReadOnly
-        this.took([{ contentRect } as ResizeObserverEntry], this as unknown as ResizeObserver)
+        resize = (width, height) => {
+          const contentRect = { width, height } as DOMRectReadOnly
+          this.took([{ contentRect } as ResizeObserverEntry], this as unknown as ResizeObserver)
+        }
+        resize(1200, 800)
       }
       disconnect = () => undefined
     },
@@ -89,7 +94,7 @@ describe('a quick link from a related note', () => {
   async function openQuickLink() {
     const { host } = createHost({ opening: 'Ontology.md' })
     const { kind } = createPlexKind(
-      host,
+      { ...host, look: readLookOf({ animationLength: 0 }) },
       () => viewOn('Ontology.md', ['Axiom.md']).view,
       PlexGraphView,
     )
@@ -123,6 +128,20 @@ describe('a quick link from a related note', () => {
     view.here.value = 'Category.md'
     view.noteGraph.value = viewOn('Category.md', ['Axiom.md']).view.noteGraph.value
     await settle()
+    expect(tab.findComponent(PlexQuickLinkPopover).exists()).toBe(false)
+    tab.unmount()
+  })
+
+  it('keeps the title on resize until the source no longer fits', async () => {
+    const { tab, state } = await openQuickLink()
+    resize(1400, 900)
+    await settle()
+    expect(tab.getComponent(PlexQuickLinkPopover).get('input').element.value).toBe('A new theorem')
+
+    resize(160, 100)
+    await settle()
+    expect(state.canvas.picture.value!.nodes).toHaveLength(2)
+    expect(tab.find('.plex-frame__overflow').exists()).toBe(true)
     expect(tab.findComponent(PlexQuickLinkPopover).exists()).toBe(false)
     tab.unmount()
   })

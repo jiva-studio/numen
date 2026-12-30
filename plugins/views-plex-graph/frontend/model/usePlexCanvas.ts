@@ -12,14 +12,21 @@ export interface PlexCanvasOptions {
 export function usePlexCanvas(options: PlexCanvasOptions) {
   const { state } = options
   const rootElement = useTemplateRef<HTMLElement>('rootElement')
-  const picture = useTemplateRef<{ focusNode: (id: string) => void }>('picture')
+  const picture = useTemplateRef<{
+    focusNode: (id: string) => void
+    getNodeIds: () => ReadonlySet<string> | undefined
+  }>('picture')
   const lastPointer = ref<{ x: number; y: number }>({ x: 300, y: 300 })
 
   watch(
-    [state.canvas.picture, state.canvas.view.here],
-    ([graph]) => {
-      state.quickLink.dismissOutdatedQuickLink(graph)
-      if (!graph) state.menu.dismiss('graph')
+    [state.canvas.picture, state.canvas.view.here, () => picture.value?.getNodeIds()],
+    ([graph, , nodeIds]) => {
+      if (!graph) {
+        state.quickLink.dismissQuickLink()
+        state.menu.dismiss('graph')
+        return
+      }
+      state.quickLink.dismissOutdatedQuickLink(nodeIds)
     },
     { immediate: true },
   )

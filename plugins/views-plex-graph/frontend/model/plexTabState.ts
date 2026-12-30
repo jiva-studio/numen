@@ -62,7 +62,7 @@ export interface PlexQuickLinkState {
   readonly quickLink: Ref<QuickLinkRequest | null>
   openQuickLink(request: QuickLinkRequest): void
   dismissQuickLink(): void
-  dismissOutdatedQuickLink(picture: PlexGraph | null): void
+  dismissOutdatedQuickLink(nodeIds: ReadonlySet<string> | undefined): void
   confirmQuickLink(titleOrPath: string, isExisting: boolean): Promise<void>
   searchNotes(query: string): Promise<readonly { path: string; title: string }[]>
 }
