@@ -294,6 +294,187 @@ func TestTheFileNamesTheVaultOpenedLast(t *testing.T) {
 	}
 }
 
+func readVaultPathsInFile(t *testing.T, file string) map[string]string {
+	t.Helper()
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed struct {
+		Vaults []struct {
+			ID   string `json:"id"`
+			Path string `json:"path"`
+		} `json:"vaults"`
+	}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		t.Fatalf("not valid JSON: %v", err)
+	}
+	paths := make(map[string]string, len(parsed.Vaults))
+	for _, v := range parsed.Vaults {
+		paths[v.ID] = v.Path
+	}
+	return paths
+}
+
+// makeResolvedFolder makes a folder whose path has no links in it, as the path of an added vault has none.
+func makeResolvedFolder(t *testing.T) string {
+	t.Helper()
+	folder, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return folder
+}
+
+// movableList is a list of vaults in a folder that can be renamed.
+type movableList struct {
+	*appstate.VaultRegistry
+	folder string
+}
+
+func newMovableList(t *testing.T) *movableList {
+	t.Helper()
+	folder := filepath.Join(makeResolvedFolder(t), "container-1")
+	return &movableList{VaultRegistry: appstate.OpenAt(filepath.Join(folder, "vaults.json")), folder: folder}
+}
+
+func (l *movableList) move(t *testing.T) {
+	t.Helper()
+	moved := filepath.Join(filepath.Dir(l.folder), "container-2")
+	if err := os.Rename(l.folder, moved); err != nil {
+		t.Fatal(err)
+	}
+	l.VaultRegistry, l.folder = appstate.OpenAt(filepath.Join(moved, "vaults.json")), moved
+}
+
+func expectVaults(t *testing.T, r *appstate.VaultRegistry, want ...domain.Vault) {
+	t.Helper()
+	if got, err := r.List(); err != nil || !slices.Equal(got, want) {
+		t.Errorf("list = %v %v, want %v", got, err, want)
+	}
+}
+
+func TestAVaultInTheFolderOfTheListIsReadAtTheNewPathOfTheFolder(t *testing.T) {
+	list := newMovableList(t)
+	v := domain.Vault{ID: "01AAA", Name: "Garden", Path: filepath.Join(list.folder, "vaults", "Garden"), ManagedBy: "md.example.sync"}
+	if err := list.Save(v); err != nil {
+		t.Fatal(err)
+	}
+	if err := list.RecordOpened(v.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	list.move(t)
+
+	v.Path = filepath.Join(list.folder, "vaults", "Garden")
+	expectVaults(t, list.VaultRegistry, v)
+	if got, found, err := list.GetLastVault(); err != nil || !found || got != v {
+		t.Errorf("last = %v %v %v, want %v", got, found, err, v)
+	}
+	for _, input := range []string{"01AAA", "garden", v.Path} {
+		if got, found, err := list.FindVault(input); err != nil || !found || got != v {
+			t.Errorf("%q found %v %v %v, want %v", input, got, found, err, v)
+		}
+	}
+}
+
+func TestTheFileKeepsOnlyAVaultInItsFolderRelative(t *testing.T) {
+	parent := makeResolvedFolder(t)
+	folder := filepath.Join(parent, "numen")
+	file := filepath.Join(folder, "vaults.json")
+	for _, c := range []struct{ name, path, kept string }{
+		{"a folder beside the list", filepath.Join(folder, "vault"), "vault"},
+		{"a folder deeper in the folder of the list", filepath.Join(folder, "vaults", "Garden"), "vaults/Garden"},
+		{"a folder elsewhere", filepath.Join(parent, "notes"), filepath.Join(parent, "notes")},
+		{"a sibling whose name begins with the name of the folder", filepath.Join(parent, "numen-notes"), filepath.Join(parent, "numen-notes")},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := appstate.OpenAt(file)
+			v := domain.Vault{ID: "01AAA", Name: "personal", Path: c.path}
+			if err := r.Save(v); err != nil {
+				t.Fatal(err)
+			}
+
+			if got := readVaultPathsInFile(t, file)["01AAA"]; got != c.kept {
+				t.Errorf("the file keeps the path %q, want %q", got, c.kept)
+			}
+			expectVaults(t, r, v)
+		})
+	}
+}
+
+// The path of an added vault has its links resolved, and the path of the list may go through one: on iOS /var is a link
+// to /private/var.
+func TestAVaultInTheFolderOfAListReachedThroughALinkIsKeptRelative(t *testing.T) {
+	parent := makeResolvedFolder(t)
+	folder := filepath.Join(parent, "private", "numen")
+	if err := os.MkdirAll(filepath.Join(folder, "vault"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(parent, "private"), filepath.Join(parent, "link")); err != nil {
+		t.Skipf("no links here: %v", err)
+	}
+	file := filepath.Join(parent, "link", "numen", "vaults.json")
+	r := appstate.OpenAt(file)
+	v := domain.Vault{ID: "01AAA", Name: "personal", Path: filepath.Join(folder, "vault")}
+	if err := r.Save(v); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := readVaultPathsInFile(t, file)["01AAA"]; got != "vault" {
+		t.Errorf("the file keeps the path %q, want %q", got, "vault")
+	}
+	expectVaults(t, r, v)
+}
+
+func TestAVaultOutsideTheFolderOfTheListStaysWhereItIsWhenTheFolderMoves(t *testing.T) {
+	list := newMovableList(t)
+	outside := []domain.Vault{
+		{ID: "01AAA", Name: "elsewhere", Path: filepath.Join(filepath.Dir(list.folder), "notes")},
+		{ID: "01BBB", Name: "sibling", Path: list.folder + "-notes"},
+	}
+	for _, v := range outside {
+		if err := list.Save(v); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	list.move(t)
+
+	expectVaults(t, list.VaultRegistry, outside...)
+}
+
+func TestVaultsAreRemovedAndChosenAfterTheFolderOfTheListMoved(t *testing.T) {
+	list := newMovableList(t)
+	garden := domain.Vault{ID: "01AAA", Name: "Garden", Path: filepath.Join(list.folder, "vaults", "Garden")}
+	kitchen := domain.Vault{ID: "01BBB", Name: "Kitchen", Path: filepath.Join(list.folder, "vaults", "Kitchen")}
+	for _, v := range []domain.Vault{garden, kitchen} {
+		if err := list.Save(v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := list.RecordOpened(kitchen.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	list.move(t)
+
+	garden.Path = filepath.Join(list.folder, "vaults", "Garden")
+	if err := list.Remove(kitchen.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, found, err := list.GetLastVault(); err != nil || found {
+		t.Errorf("last = %v %v %v after its vault was removed, want nothing", got, found, err)
+	}
+	if err := list.RecordOpened(garden.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, found, err := list.GetLastVault(); err != nil || !found || got != garden {
+		t.Errorf("last = %v %v %v, want %v", got, found, err, garden)
+	}
+	expectVaults(t, list.VaultRegistry, garden)
+}
+
 func TestConcurrentWritesLoseNothing(t *testing.T) {
 	// Every write rewrites the whole file, so two of them starting from the same
 	// list is one list saved. The palette, the agent's tools and the command

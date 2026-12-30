@@ -135,6 +135,60 @@ func TestTheNewVaultOpensAndStaysOpenAfterARestart(t *testing.T) {
 	}
 }
 
+func TestTheVaultsOfThePhoneOpenAfterItsFolderMoved(t *testing.T) {
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "container-1")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const closedServer = "http://127.0.0.1:9"
+	writeSettingsFile(t, dir, fmt.Sprintf(
+		`{"v":1,%[2]q:{"server":%[1]q},%[3]q:{"server":%[1]q,"signInServer":%[1]q},%[4]q:{"server":%[1]q,"signInServer":%[1]q}}`,
+		closedServer, accountPlugin, syncPlugin, computePlugin))
+	running := startVaultsCore(t, dir)
+	first := getOpenVaultName(t, running)
+	createNote := func(title string) string {
+		t.Helper()
+		return asString(t, askPhone(t, running, "NoteService", "CreateNote", map[string]any{"title": title})["path"])
+	}
+	firstNote := createNote("Shopping list")
+	garden := createPhoneVault(t, running, dir, "Garden")
+	askPhone(t, running, "VaultsService", "OpenVault", map[string]any{"id": garden})
+	gardenNote := createNote("Marigolds")
+	stopVaultsCore(t, running)
+	moved := filepath.Join(parent, "container-2")
+	if err := os.Rename(dir, moved); err != nil {
+		t.Fatal(err)
+	}
+
+	again := startVaultsCore(t, moved)
+	t.Cleanup(func() { stopVaultsCore(t, again) })
+
+	expectOpenVault := func(name, note string) {
+		t.Helper()
+		if got := getOpenVaultName(t, again); got != name {
+			t.Errorf("the open vault is %q, want %q", got, name)
+		}
+		status, read := phoneCall(t, again, "NoteService", "ReadNote", map[string]any{"path": note})
+		if status != http.StatusOK || read["error"] != nil {
+			t.Errorf("reading %s of the vault %s answered %d %v", note, name, status, read)
+		}
+	}
+	expectOpenVault("Garden", gardenNote)
+	var firstID string
+	for _, one := range asList(t, askPhone(t, again, "VaultsService", "ListVaults", map[string]any{})["vaults"]) {
+		vault := asMap(t, one)
+		if vault["isMissing"] == true {
+			t.Errorf("the vault %v is missing at %v", vault["name"], vault["path"])
+		}
+		if vault["name"] == first {
+			firstID = asString(t, vault["id"])
+		}
+	}
+	askPhone(t, again, "VaultsService", "OpenVault", map[string]any{"id": firstID})
+	expectOpenVault(first, firstNote)
+}
+
 func TestTheVaultsOfThePhoneStayInItsFolder(t *testing.T) {
 	dir := t.TempDir()
 	running := startVaultsCore(t, dir)
