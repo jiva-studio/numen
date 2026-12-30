@@ -8,7 +8,7 @@ A phone showing one of its vaults. The core is the one the window uses: `gomobil
 - `ui/` — the npm package `@numen/mobile-notes`: the page, its build and `capacitor.config.ts`, which points Capacitor at `../android` and `../ios`. `npm run build` and `npx cap sync` run there.
 - `cmd/dev/` — the phone core on a computer for `npm run dev`, built only with the tag `numen_debug`: a key file, the host name and a settings file stand in for what Android gives the core.
 - `android/app/src/main/java/md/numen/notes/NumenCorePlugin.java` — the Capacitor plugin. It passes the core the folder the platform gave the application and passes the port to the page.
-- `ios/App/` — the iOS project. `App/NumenCorePlugin.swift` is the same plugin for iOS, with one class per service of the platform, and `App/CoreHost.swift` holds the core. Xcode takes every file of `App`, `AppTests` and `AppUITests` from the folder, so a new Swift file needs no change of the project. `NumenNative` is the package of the bound core and the speech library, `CapApp-SPM` the package of Capacitor and its plugins, which `cap sync ios` writes.
+- `ios/App/` — the iOS project. `App/NumenCorePlugin.swift` is the same plugin for iOS, with one class per service of the platform, and `App/CoreHost.swift` holds the core. Xcode takes every file of `App`, `AppTests` and `AppUITests` from the folder, so a new Swift file needs no change of the project. `NumenNative` is the package of the bound core, the speech library and ONNX Runtime, `CapApp-SPM` the package of Capacitor and its plugins, which `cap sync ios` writes.
 - `ui/src/core.ts` — the page's side: it reads the port, then creates a generated client.
 - `ui/src/app/App.vue` — the vault the core opened, named at the top of the Notes tab, where the list of the vaults of the phone opens; the note it shows first, and three tabs: Notes, every note of the vault, listed again when the vault changes; Plex, the plex of the note opened last; Files, every file of the vault, where a large file is downloaded when it is opened and its download can be removed.
 - `ui/scripts/shipPlugins.ts` — the plugin frontends the page package carries (`SHIPPED_PLUGINS` in `ui/vite.config.ts`). The build copies each built plugin to `plugin/<id>/` of the page, where `@numen/plugin-host` fetches it, and builds the host modules (`/sdk/*.js`) the plugin bundles import. A plugin is built before the page: `make interface` builds `libs/ui/components`, then `plugins/views-plex-graph` and `plugins/notes`, then the page.
@@ -26,7 +26,7 @@ make run                       # binds, builds, installs, opens
 The iOS application needs a Mac with Xcode, Rust with `rustup`, and `gomobile` and `gobind` on `PATH`:
 
 ```
-make ios_libraries             # builds the speech library and binds the core
+make ios_libraries             # builds the speech library and ONNX Runtime and binds the core
 make ios_interface             # builds the page and copies it into the project
 open ios/App/App.xcodeproj
 ```
@@ -51,7 +51,11 @@ A fresh start is deleting the folder. `npx vite` in `ui/` serves the page alone,
 
 ## What runs on a phone and what does not
 
-The model of search by meaning runs on the phone with ONNX Runtime, which the application carries as `libonnxruntime.so` from `com.microsoft.onnxruntime:onnxruntime-android`; the core is told its name in `core/libraries_android.go`. The model itself is downloaded when the person chooses it.
+The model of search by meaning runs on the phone with ONNX Runtime, which the application carries; the core is told its name in `core/libraries.go`. The model itself is downloaded when the person chooses it.
+
+On Android it is `libonnxruntime.so` from `com.microsoft.onnxruntime:onnxruntime-android`. On iOS it is `onnxruntime.framework`, which `ios/onnxruntime/build.sh` links from the static library of the release that `ios/onnxruntime/onnxruntime.pin` names by version and SHA-256. ONNX Runtime is under the MIT license; the framework holds the license and the notices of its parts.
+
+The test of search by meaning in the iOS project runs the model of `ios/App/Fixtures/EmbeddingModel`, which `create.py` there writes.
 
 The whole of `libs/core/kernel` compiles for `android/arm64` with the NDK, OCR included. Nothing is cut for this build.
 

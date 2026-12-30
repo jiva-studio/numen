@@ -104,6 +104,18 @@ jobs:
         working-directory: apps/mobile/notes
         run: make ios_speech
 
+      # The framework is a function of the release it is linked from, the script and Xcode.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: onnxruntime
+        with:
+          path: apps/mobile/notes/ios/App/NumenNative/onnxruntime.xcframework
+          key: ios-onnxruntime-${{ env.DEVELOPER_DIR }}-${{ hashFiles('apps/mobile/notes/ios/onnxruntime/**', 'apps/mobile/notes/Makefile') }}
+
+      - name: Build ONNX Runtime
+        if: steps.onnxruntime.outputs.cache-hit != 'true'
+        working-directory: apps/mobile/notes
+        run: make ios_onnxruntime
+
       # gomobile and gobind of the golang.org/x/mobile the module requires.
       - name: Bind the core
         working-directory: apps/mobile/notes

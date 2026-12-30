@@ -4,7 +4,6 @@ package service
 
 import (
 	"context"
-	"runtime"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	modelprocess "github.com/jiva-studio/numen/libs/plugin/sdk-go/process"
@@ -21,7 +20,7 @@ func openLocal(s *server.Server, queue host.InferenceQueue, sessions *modelproce
 
 func newLocalModelOpener(library *onnx.Library, fetch engine.Fetch, queue host.InferenceQueue, sessions *modelprocess.ModelSessions) ports.OpenEmbedder {
 	return func(ctx context.Context, info model.ModelInfo, local model.LocalModel) (ports.Embedder, error) {
-		local = limitToDevice(local, getDeviceLimits(runtime.GOOS))
+		local = engine.LimitToDevice(local)
 		if local.Provider == "" {
 			local.Provider = string(onnx.GetProvider(sessions.GetCompute().Provider))
 		}
