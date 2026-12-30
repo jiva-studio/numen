@@ -76,6 +76,7 @@ type devCore struct {
 	ChatHistoryService string `json:"chatHistoryService"`
 	TermsURL           string `json:"termsUrl"`
 	PrivacyURL         string `json:"privacyUrl"`
+	ComputePrivacyURL  string `json:"computePrivacyUrl"`
 	SubscriptionsURL   string `json:"subscriptionsUrl"`
 
 	input  *io.PipeWriter

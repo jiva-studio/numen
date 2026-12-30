@@ -33,6 +33,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/hostaudio"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/offerfile"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/permission"
 )
 
 // fixedClock is the clock of this machine at one moment.
@@ -76,6 +77,11 @@ func newWorldWithHTTPClient(t *testing.T, httpClient *http.Client, tokens ...str
 
 func newWorldSignedBy(t *testing.T, httpClient *http.Client, verify signintest.Verify, tokens ...string) world {
 	t.Helper()
+	return newWorldWithGate(t, permission.NewOpen(), httpClient, verify, tokens...)
+}
+
+func newWorldWithGate(t *testing.T, gate *permission.Gate, httpClient *http.Client, verify signintest.Verify, tokens ...string) world {
+	t.Helper()
 	plugintest.GrantStorage(t)
 	identityHost := accounttest.NewFake(t, pluginID)
 	endpoint, err := hostcall.ReadVars(identityHost.BuildVars("plugin-token"))
@@ -107,6 +113,7 @@ func newWorldSignedBy(t *testing.T, httpClient *http.Client, verify signintest.V
 	host := machine{
 		identity: accountadapter.New(account.NewClient(endpoint)), clock: clock, health: health.NewClient(healthEndpoint), report: reportFault, logFailure: failures.add,
 		offers: offerfile.New(cache.GetDataDir), tools: tools.NewHostClient(toolsEndpoint),
+		gate: gate,
 	}
 	audioHost := audiotest.NewHost(t)
 	host.audio = hostaudio.New(audioHost.NewClient(t))

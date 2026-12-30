@@ -5,6 +5,7 @@ import (
 	"math"
 	"strconv"
 
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/permission"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/speechlanguage"
 )
@@ -30,6 +31,7 @@ func GetFailureText(path string, err error) (key string, params map[string]strin
 		key    string
 	}{
 		{errClosed, "error.closed"},
+		{permission.ErrNotAllowed, "error.notAllowed"},
 		{speechlanguage.ErrUnsupported, "error.unsupportedLanguage"},
 		{session.ErrNoIdentity, "error.noIdentity"},
 		{session.ErrUnauthenticated, "error.sessionRefused"},

@@ -37,6 +37,7 @@ final class CoreHost {
                 "chatHistoryService": core.getServiceName("chatHistory"),
                 "termsUrl": core.getLegalURL("terms"),
                 "privacyUrl": core.getLegalURL("privacy"),
+                "computePrivacyUrl": core.getLegalURL("computePrivacy"),
                 "subscriptionsUrl": core.getSubscriptionsURL(),
             ]
         }

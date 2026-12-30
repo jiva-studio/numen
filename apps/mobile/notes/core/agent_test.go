@@ -69,6 +69,13 @@ func startPhoneWithoutIdentityOnCompute(t *testing.T, stand computeStandIn) *pho
 
 func startPhoneOnCompute(t *testing.T, stand computeStandIn) (*phone, numenv1connect.ConnectionCallServiceClient) {
 	t.Helper()
+	p, client := startUndecidedPhoneOnCompute(t, stand)
+	p.setPermission(t, "allowed")
+	return p, client
+}
+
+func startUndecidedPhoneOnCompute(t *testing.T, stand computeStandIn) (*phone, numenv1connect.ConnectionCallServiceClient) {
+	t.Helper()
 	p := startPhoneWithoutIdentityOnCompute(t, stand)
 	createIdentity(t, p)
 	client := numenv1connect.NewConnectionCallServiceClient(

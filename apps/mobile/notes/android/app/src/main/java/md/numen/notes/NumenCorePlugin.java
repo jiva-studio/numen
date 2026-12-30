@@ -101,6 +101,7 @@ public class NumenCorePlugin extends Plugin {
                 said.put("chatHistoryService", core.getServiceName("chatHistory"));
                 said.put("termsUrl", core.getLegalURL("terms"));
                 said.put("privacyUrl", core.getLegalURL("privacy"));
+                said.put("computePrivacyUrl", core.getLegalURL("computePrivacy"));
                 said.put("subscriptionsUrl", core.getSubscriptionsURL());
                 call.resolve(said);
             } catch (Exception why) {

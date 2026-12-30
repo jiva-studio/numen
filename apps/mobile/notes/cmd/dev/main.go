@@ -49,6 +49,7 @@ type servingLine struct {
 	ChatHistoryService string `json:"chatHistoryService"`
 	TermsURL           string `json:"termsUrl"`
 	PrivacyURL         string `json:"privacyUrl"`
+	ComputePrivacyURL  string `json:"computePrivacyUrl"`
 	SubscriptionsURL   string `json:"subscriptionsUrl"`
 }
 
@@ -92,7 +93,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		Port: port, Token: core.Token(), Dir: opts.dir,
 		SyncService: core.GetServiceName("sync"), AccountService: core.GetServiceName("account"), ComputeService: core.GetServiceName("compute"),
 		ChatHistoryService: core.GetServiceName("chatHistory"),
-		TermsURL:           core.GetLegalURL("terms"), PrivacyURL: core.GetLegalURL("privacy"), SubscriptionsURL: core.GetSubscriptionsURL(),
+		TermsURL:           core.GetLegalURL("terms"), PrivacyURL: core.GetLegalURL("privacy"), ComputePrivacyURL: core.GetLegalURL("computePrivacy"),
+		SubscriptionsURL: core.GetSubscriptionsURL(),
 	})
 	if err == nil {
 		_, err = fmt.Fprintf(stdout, "%s\n", line)

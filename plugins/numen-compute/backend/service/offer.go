@@ -5,6 +5,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/agentoffer"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/permission"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/signin"
 )
 
@@ -14,11 +15,16 @@ import (
 type recordedSessions struct {
 	sessions    *signin.SignIn
 	offer       *agentoffer.Offer
+	gate        *permission.Gate
 	isForPerson bool
 }
 
-// GetAccess returns the access of a live session, signing in where needed, and records the outcome.
+// GetAccess returns the access of a live session, signing in where needed, and records the outcome. The access is for a
+// request with content, so without the permission of the person it neither signs in nor creates an identity.
 func (r recordedSessions) GetAccess(ctx context.Context) (session.Access, error) {
+	if _, err := r.gate.Open(); err != nil {
+		return session.Access{}, err
+	}
 	getAccess := r.sessions.GetAccess
 	if r.isForPerson {
 		getAccess = r.sessions.GetAccessForPerson

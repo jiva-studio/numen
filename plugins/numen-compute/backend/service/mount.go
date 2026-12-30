@@ -28,6 +28,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/hostfiles"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/offerfile"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/pendingjson"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/permissionfile"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/signinserver"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/stderr"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/internal/adapter/transcriptjson"
@@ -39,10 +40,12 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/hostsettings"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/limitnotice"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/permission"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/signin"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/transcribe"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/usage"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/websearch"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/wire/permissionwire"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/wire/usagewire"
 )
 
@@ -57,11 +60,16 @@ const (
 // App is the backend of the plugin: Mount registers its services, and HandleEvent transcribes the recordings the
 // file change feed names on each onFilesChanged event while hostsettings.Store.IsTranscriptionAutomatic.
 type App struct {
-	auto *feed.Automatic
+	auto                 *feed.Automatic
+	isPermissionRequired bool
 }
 
 // NewApp returns the backend before Mount.
-func NewApp() *App { return &App{auto: nil} }
+func NewApp() *App { return &App{auto: nil, isPermissionRequired: false} }
+
+// NewAppWithPermission returns the backend, before Mount, of an app that asks the person first: no content goes to the
+// Compute server until SetPermission of the service of the plugin allows it.
+func NewAppWithPermission() *App { return &App{auto: nil, isPermissionRequired: true} }
 
 // HandleEvent transcribes the recordings the feed of the vault an onFilesChanged event names.
 func (a *App) HandleEvent(ctx context.Context, event string) error {
@@ -80,6 +88,10 @@ func (a *App) Mount(s *server.Server) error {
 		return err
 	}
 	settings := &hostsettings.Store{}
+	gate := permission.NewOpen()
+	if a.isPermissionRequired {
+		gate = permission.New(permissionfile.New(s.GetDataDir))
+	}
 	built := build(machine{
 		identity:   accountadapter.New(account.NewClient(endpoint)),
 		audio:      hostaudio.New(audio.NewClient(endpoint)),
@@ -89,6 +101,7 @@ func (a *App) Mount(s *server.Server) error {
 		tools:      tools.NewHostClient(endpoint),
 		report:     stderr.ReportError,
 		logFailure: stderr.ReportError,
+		gate:       gate,
 	}, settings, newHTTPClient(), newStreamHTTPClient(), newStreamHTTPClient())
 	transcriber, auto := buildTranscription(built, settings.GetLanguage, openHost(endpoint))
 	a.auto = auto
@@ -118,9 +131,13 @@ func (a *App) Mount(s *server.Server) error {
 		// gomutants:disable-next-line RETURN_ERROR_NIL reason="the tool spec is constant and valid, so newTools never fails and this return never runs"
 		return err
 	}
-	// gomutants:disable-next-line BRANCH_IF reason="the names of the service and of its method are constant and valid, so the mount never fails and the branch never runs"
-	if err := built.usage.Mount(s.NewAPI(api.Service)); err != nil {
-		// gomutants:disable-next-line RETURN_ERROR_NIL reason="the names of the service and of its method are constant and valid, so the mount never fails and this return never runs"
+	service := s.NewAPI(api.Service)
+	if a.isPermissionRequired {
+		permissionwire.New(gate, stderr.ReportError).Mount(service)
+	}
+	// gomutants:disable-next-line BRANCH_IF reason="the names of the service and of its methods are constant and valid, so the mount never fails and the branch never runs"
+	if err := built.usage.Mount(service); err != nil {
+		// gomutants:disable-next-line RETURN_ERROR_NIL reason="the names of the service and of its methods are constant and valid, so the mount never fails and this return never runs"
 		return err
 	}
 	connection.Mount(s, built.provider.roles())
@@ -160,6 +177,7 @@ type machine struct {
 	tools      agentoffer.Tools
 	report     limitnotice.ReportFault
 	logFailure func(what string, err error)
+	gate       *permission.Gate
 }
 
 // services is what build makes: the provider of the connection type, the sessions of this device, the transcription
@@ -189,21 +207,22 @@ func build(machine machine, settings *hostsettings.Store, httpClient, streamClie
 	offer := agentoffer.New(agentoffer.Deps{
 		Sessions: signIn, Identity: machine.identity, Store: machine.offers, Tools: machine.tools, Report: agentoffer.ReportFault(machine.report),
 	})
-	sessions := recordedSessions{sessions: signIn, offer: offer, isForPerson: false}
-	personSessions := recordedSessions{sessions: signIn, offer: offer, isForPerson: true}
-	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: compute.New(httpClient), Clock: machine.clock})
-	streams := compute.New(streamClient)
+	sessions := recordedSessions{sessions: signIn, offer: offer, gate: machine.gate, isForPerson: false}
+	personSessions := recordedSessions{sessions: signIn, offer: offer, gate: machine.gate, isForPerson: true}
+	requests := compute.New(compute.Guard(httpClient, machine.gate))
+	embeddings := embed.New(embed.Deps{Sessions: sessions, Server: requests, Clock: machine.clock})
+	streams := compute.New(compute.Guard(streamClient, machine.gate))
 	chats := chat.New(chat.Deps{Sessions: personSessions, Live: sessions, Server: streams, IsChosen: offer.IsAvailable})
 	limits := limitnotice.New(machine.health, machine.report)
-	allowance := usage.New(usage.Deps{Sessions: usageSignIn, Server: compute.New(httpClient)})
+	allowance := usage.New(usage.Deps{Sessions: usageSignIn, Server: requests})
 	recognition := dictate.New(dictate.Deps{Sessions: personSessions, Audio: machine.audio, Listener: streams, Usage: allowance, Limits: limits, GetLanguage: settings.GetLanguage})
 	return services{
 		provider: &provider{embed: embeddings, chat: chats, dictate: recognition, limits: limits, server: settings.GetServer, logFailure: machine.logFailure},
 		sessions: sessions, personSessions: personSessions,
-		speech: limitnotice.NewSpeechServer(compute.New(fileClient), limits),
+		speech: limitnotice.NewSpeechServer(compute.New(compute.Guard(fileClient, machine.gate)), limits),
 		offer:  offer,
 		usage:  usagewire.New(allowance, machine.logFailure),
-		web:    websearch.New(websearch.Deps{Sessions: personSessions, Server: limitnotice.NewWebServer(compute.New(httpClient), limits)}),
+		web:    websearch.New(websearch.Deps{Sessions: personSessions, Server: limitnotice.NewWebServer(requests, limits)}),
 	}
 }
 

@@ -11,7 +11,9 @@ const fixtureDir = "../../testdata/api"
 
 func getContracts() map[string]plugintest.MessageContract {
 	return map[string]plugintest.MessageContract{
-		api.MethodGetUsage: {CreateRequest: func() any { return &api.GetUsageRequest{} }, CreateResponse: func() any { return &api.GetUsageResponse{} }},
+		api.MethodGetPermission: {CreateRequest: func() any { return &api.GetPermissionRequest{} }, CreateResponse: func() any { return &api.GetPermissionResponse{} }},
+		api.MethodSetPermission: {CreateRequest: func() any { return &api.SetPermissionRequest{} }, CreateResponse: func() any { return &api.SetPermissionResponse{} }},
+		api.MethodGetUsage:      {CreateRequest: func() any { return &api.GetUsageRequest{} }, CreateResponse: func() any { return &api.GetUsageResponse{} }},
 	}
 }
 

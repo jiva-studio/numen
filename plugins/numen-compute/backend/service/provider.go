@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/chatmodel"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/embedding"
+	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/permission"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/chat"
 	"github.com/jiva-studio/numen/plugins/numen-compute/backend/usecase/dictate"
@@ -120,7 +121,7 @@ func (p *provider) getFailure(ctx context.Context, err error) error {
 			return connection.NewStopError(connection.ReasonInvalidRequest)
 		}
 	}
-	for _, unavailable := range []error{session.ErrUnreachable, session.ErrUnauthenticated, session.ErrNoIdentity} {
+	for _, unavailable := range []error{permission.ErrNotAllowed, session.ErrUnreachable, session.ErrUnauthenticated, session.ErrNoIdentity} {
 		if errors.Is(err, unavailable) {
 			return connection.NewTryNextError(connection.ReasonUnavailable, 0)
 		}

@@ -329,7 +329,7 @@ func serveVaultToolsPlugin(vars map[string]string) (http.Handler, error) {
 }
 
 func serveComputePlugin(vars map[string]string) (http.Handler, error) {
-	app := computeservice.NewApp()
+	app := computeservice.NewAppWithPermission()
 	return server.NewLinkedHandlerWithOptions(vars, app.Mount, server.WithEventHandler(app.HandleEvent))
 }
 

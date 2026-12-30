@@ -253,6 +253,7 @@ func TestSemanticSearchThroughComputeCreatesTheIdentityAtItsFirstEmbedding(t *te
 		computePlugin, stand.url, stand.signIn.URL, searchPlugin, computeConnection,
 	))
 	p := startPhone(t, dir, newMemoryKeyVault())
+	p.setPermission(t, "allowed")
 	clients := newPhoneClients(p)
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
