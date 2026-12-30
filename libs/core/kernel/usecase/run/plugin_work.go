@@ -108,6 +108,7 @@ func (w *PluginWork) ReportTask(pluginID string, task plugin.Task) {
 	w.mu.Unlock()
 	w.tasks.Set(work.Task{
 		ID:            getPluginTaskID(pluginID, task.ID),
+		TextSubject:   task.TextSubject,
 		Title:         task.Title,
 		About:         task.About,
 		Count:         task.Done,

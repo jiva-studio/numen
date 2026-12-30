@@ -214,6 +214,43 @@ describe('the home screen', () => {
     expect(new Set(getScrollers(home).map((element) => element.scrollTop))).toEqual(new Set([0]))
   })
 
+  it('offers to transcribe again beside the partial text of a stopped recording', async () => {
+    const path = 'Talks/Spring tide.mp3'
+    const phone = createStoryPhone()
+    let isWhole = false
+    const home = await mountHome(
+      {
+        files: {
+          ...phone.files,
+          listVaultFiles: () => Promise.resolve([createVaultFile(path, false, false)]),
+          text: {
+            ...phone.files.text,
+            readTranscript: async () =>
+              asValue({ text: isWhole ? 'The whole talk.' : 'The first part.', isWhole }),
+            async *watchTranscription() {
+              yield asValue(false)
+            },
+            transcribe: async () => {
+              isWhole = true
+              return asValue(null)
+            },
+          },
+        },
+      },
+      phone,
+    )
+    await tap(home, 'button[aria-label="Notes"]')
+    await tap(home, '[data-testid="file-row"][data-path="Talks/Spring tide.mp3"]')
+    const page = home.get('[data-testid="file-text-page"]')
+    expect(page.get('[role="alert"]').text()).toBe('Transcription stopped.')
+    expect(page.text()).toContain('The first part.')
+    expect(page.get('button').text()).toBe('Transcribe again')
+    await tap(home, '[data-testid="file-text-page"] button')
+    expect(page.text()).toContain('The whole talk.')
+    expect(page.find('button').exists()).toBe(false)
+    home.unmount()
+  })
+
   it('transcribes a vault recording and shows the live text on its page', async () => {
     const path = 'Talks/Spring tide.mp3'
     const commands: Array<{ command: string; path: string; pluginId: string }> = []
@@ -237,6 +274,15 @@ describe('the home screen', () => {
                 pluginId: request.pluginId,
               })
               return {}
+            },
+          },
+          windowService: {
+            async *watchTasks(request, context) {
+              yield {
+                textSubject: request.textSubject,
+                tasks: commands.length ? [{ id: 'transcription' }] : [],
+              }
+              await new Promise((resolve) => context.signal.addEventListener('abort', resolve))
             },
           },
           texts: {

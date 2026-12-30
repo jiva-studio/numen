@@ -83,6 +83,9 @@
   "numen.v1.TextService": {
     "ReadLiveText": true
   },
+  "numen.v1.WindowService": {
+    "WatchTasks": true
+  },
   "numen.v1.ThemeService": {
     "ListThemes": true,
     "ReadTheme": true,

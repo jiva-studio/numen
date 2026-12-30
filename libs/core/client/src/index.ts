@@ -199,6 +199,7 @@ export {
 } from './themes'
 export {
   createTaskClient,
+  createTaskWatchClient,
   type CoreTaskUnit,
   type CoreTaskProgress,
   type CoreTaskSource,

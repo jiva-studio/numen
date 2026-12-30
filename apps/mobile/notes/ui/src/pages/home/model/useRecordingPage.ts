@@ -10,10 +10,15 @@ interface RecordingPages {
   readonly shown: Readonly<Ref<HomePage | null>>
 }
 
+interface RecordingSource {
+  readonly files: { readonly text: FileTextApi }
+  readonly device: { readonly timer: Timer }
+  readonly vault: { readonly id: string }
+}
+
 /** The recording shown on the page and the text followed while that page is open. */
 export function useRecordingPage(
-  api: FileTextApi,
-  timer: Timer,
+  source: RecordingSource,
   pages: RecordingPages,
   onFailure: (failure: ActionFailure) => void,
 ) {
@@ -22,6 +27,11 @@ export function useRecordingPage(
   )
   const { top } = pages.stack
   const path = computed(() => (top.value?.kind === 'recording' ? top.value.path : ''))
-  const fileText = useFileText(api, timer, path, onFailure)
+  const fileText = useFileText(
+    source.files.text,
+    source.device.timer,
+    { vaultId: computed(() => source.vault.id), path },
+    onFailure,
+  )
   return { recording, fileText }
 }

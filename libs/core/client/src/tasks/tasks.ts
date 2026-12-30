@@ -2,7 +2,7 @@
  * The background tasks of the core and the plugins, in the terms of the windows: what each counts,
  * who started it, and whether it can be cancelled.
  */
-import type { Client } from '@connectrpc/connect'
+import { Code, ConnectError, type Client } from '@connectrpc/connect'
 import type { WindowService } from '@numen/protocol'
 import { TASK_KIND, TASK_UNIT, type TaskUnitCode } from '../clients'
 
@@ -67,11 +67,31 @@ const COUNTED: Record<TaskUnitCode, CoreTaskUnit> = {
 const getCountingUnit = (unit: number): CoreTaskUnit =>
   (COUNTED as Partial<Record<number, CoreTaskUnit>>)[unit] ?? 'items'
 
-/** The tasks of the window of that name, over the window service. */
-export function createTaskClient(rpc: TaskRpc, windowId: string): TaskClient {
+interface TextSubject {
+  readonly vaultId: string
+  readonly path: string
+  readonly kind: string
+}
+
+/** The tasks of a window, optionally limited to the work on one text. */
+export function createTaskWatchClient(
+  rpc: Pick<TaskRpc, 'watchTasks'>,
+  windowId: string,
+  textSubject?: TextSubject,
+): Pick<TaskClient, 'watchTasks'> {
   return {
     watchTasks: async function* (signal) {
-      for await (const update of rpc.watchTasks({ windowId }, { signal })) {
+      const request = textSubject ? { windowId, textSubject } : { windowId }
+      for await (const update of rpc.watchTasks(request, { signal })) {
+        const confirmed = update.textSubject
+        if (
+          textSubject &&
+          (confirmed?.vaultId !== textSubject.vaultId ||
+            confirmed.path !== textSubject.path ||
+            confirmed.kind !== textSubject.kind)
+        ) {
+          throw new ConnectError('The core did not confirm the requested text', Code.Unimplemented)
+        }
         yield update.tasks.map((task) => ({
           id: task.id,
           label: task.title,
@@ -93,6 +113,13 @@ export function createTaskClient(rpc: TaskRpc, windowId: string): TaskClient {
         }))
       }
     },
+  }
+}
+
+/** The tasks of the window of that name, over the window service. */
+export function createTaskClient(rpc: TaskRpc, windowId: string): TaskClient {
+  return {
+    watchTasks: createTaskWatchClient(rpc, windowId).watchTasks,
     cancelTask: async (id) => {
       await rpc.cancelTask({ windowId, id })
     },

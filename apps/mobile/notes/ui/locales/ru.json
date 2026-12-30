@@ -25,6 +25,8 @@
   "note.notOpened": "Заметка не открыта",
   "note.notSaved": "Заметка не сохранена",
   "fileText.transcribe": "Расшифровать",
+  "fileText.stopped": "Расшифровка остановилась.",
+  "fileText.retry": "Расшифровать снова",
   "fileText.loading": "Загрузка расшифровки…",
   "fileText.pending": "Расшифровка запрошена…",
   "fileText.notTranscribed": "Не удалось расшифровать",

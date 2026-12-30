@@ -94,6 +94,61 @@ func runTranscribe(ctx context.Context, t *testing.T, commands numenv1connect.Co
 	}
 }
 
+func TestThePhoneFollowsTheTaskOfOneRecording(t *testing.T) {
+	stand := startComputeStandIn(t)
+	allow := make(chan struct{})
+	release := sync.OnceFunc(func() { close(allow) })
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == fakecompute.ListenPath {
+			select {
+			case <-allow:
+			case <-r.Context().Done():
+				return
+			}
+		}
+		stand.compute.ServeHTTP(w, r)
+	}))
+	t.Cleanup(server.Close)
+	stand.url = server.URL
+	p, _ := startPhoneOnCompute(t, stand)
+	defer release()
+	writeRecording(t, p, recordingPath, recordingBytes)
+	client, address := newPhoneClient(p)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	runTranscribe(ctx, t, numenv1connect.NewCommandServiceClient(client, address), recordingPath)
+	window := numenv1connect.NewWindowServiceClient(client, address, connect.WithProtoJSON())
+	stream, err := window.WatchTasks(ctx, connect.NewRequest(&v1.WatchTasksRequest{
+		WindowId:    "editor",
+		TextSubject: &v1.TextTaskSubject{VaultId: getOpenVaultID(t, p), Path: recordingPath, Kind: "transcript"},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := stream.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	if !stream.Receive() {
+		t.Fatalf("the task stream ended: %v", stream.Err())
+	}
+	tasks := stream.Msg().GetTasks()
+	if len(tasks) != 1 || tasks[0].GetPluginId() != computePlugin || tasks[0].GetFailureReason() != "" {
+		t.Fatalf("got %v, want the running transcription", tasks)
+	}
+	release()
+	for stream.Receive() {
+		if len(stream.Msg().GetTasks()) == 0 {
+			if stream.Msg().GetTextSubject().GetPath() != recordingPath {
+				t.Errorf("the final snapshot names %v, want %s", stream.Msg().GetTextSubject(), recordingPath)
+			}
+			return
+		}
+	}
+	t.Fatalf("the task stream ended before the transcription: %v", stream.Err())
+}
+
 // The server counts every recording it is sent, so the transcript of a recording that was renamed meanwhile belongs to
 // the renamed file, and a second Transcribe sends nothing.
 func TestARecordingRenamedWhileNumenComputeTranscribesItIsSentOnce(t *testing.T) {
@@ -151,6 +206,10 @@ func TestThePhoneServesNoOtherCommandOrTextCall(t *testing.T) {
 		numenv1connect.CommandServiceRunPluginCommandProcedure:     map[string]any{"pluginId": computePlugin, "command": "sync.now"},
 		numenv1connect.TextServiceCreateTextEditProcedure:          map[string]any{"path": recordingPath},
 		numenv1connect.TextVersionServiceListVersionItemsProcedure: map[string]any{"path": recordingPath},
+		numenv1connect.WindowServiceCancelTaskProcedure:            map[string]any{"windowId": "editor"},
+		numenv1connect.WindowServiceGetCurrentVaultProcedure:       map[string]any{"windowId": "editor"},
+		numenv1connect.WindowServiceWatchWindowCloseProcedure:      map[string]any{"windowId": "editor"},
+		numenv1connect.WindowServiceReportPendingWorkProcedure:     map[string]any{"windowId": "editor"},
 	}
 	for path, body := range refused {
 		if status, answer := p.send(t, path, body, true); status != http.StatusNotFound {

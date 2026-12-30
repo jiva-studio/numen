@@ -19,6 +19,11 @@ import (
 
 func openTaskStream(t *testing.T, tasks *run.Tasks) *connect.ServerStreamForClient[v1.WatchTasksResponse] {
 	t.Helper()
+	return openTaskStreamFor(t, tasks, &v1.WatchTasksRequest{WindowId: Editor})
+}
+
+func openTaskStreamFor(t *testing.T, tasks *run.Tasks, request *v1.WatchTasksRequest) *connect.ServerStreamForClient[v1.WatchTasksResponse] {
+	t.Helper()
 
 	route, handler := numenv1connect.NewWindowServiceHandler(&Window{Name: Editor, Tasks: tasks})
 	mux := http.NewServeMux()
@@ -30,12 +35,50 @@ func openTaskStream(t *testing.T, tasks *run.Tasks) *connect.ServerStreamForClie
 	t.Cleanup(stop)
 
 	client := numenv1connect.NewWindowServiceClient(server.Client(), server.URL)
-	stream, err := client.WatchTasks(ctx, connect.NewRequest(&v1.WatchTasksRequest{WindowId: Editor}))
+	stream, err := client.WatchTasks(ctx, connect.NewRequest(request))
 	if err != nil {
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, stream)
 	return stream
+}
+
+func TestWatchTasksFollowsOnlyTheRequestedText(t *testing.T) {
+	tasks := run.NewTasks()
+	wanted := work.TextSubject{VaultID: "notes", Path: "Talk.mp3", Kind: "transcript"}
+	tasks.Set(work.Task{ID: "notice", About: wanted.Path})
+	tasks.Set(work.Task{ID: "elsewhere", TextSubject: work.TextSubject{VaultID: "family", Path: wanted.Path, Kind: wanted.Kind}})
+	tasks.Set(work.Task{ID: "other file", TextSubject: work.TextSubject{VaultID: wanted.VaultID, Path: "Other.mp3", Kind: wanted.Kind}})
+	tasks.Set(work.Task{ID: "other kind", TextSubject: work.TextSubject{VaultID: wanted.VaultID, Path: wanted.Path, Kind: "summary"}})
+	tasks.Set(work.Task{ID: "work", TextSubject: wanted})
+	stream := openTaskStreamFor(t, tasks, &v1.WatchTasksRequest{
+		WindowId: Editor, TextSubject: &v1.TextTaskSubject{VaultId: "notes", Path: "Talk.mp3", Kind: "transcript"},
+	})
+	list := receiveTasks(t, stream)
+	if len(list) != 1 || list[0].GetId() != "work" || list[0].GetTextSubject().GetPath() != wanted.Path {
+		t.Fatalf("got %v, want the one task of the requested text", list)
+	}
+	tasks.Remove("work")
+	if list := receiveTasks(t, stream); len(list) != 0 {
+		t.Fatalf("got %v after the task ended, want no tasks", list)
+	}
+	subject := stream.Msg().GetTextSubject()
+	if subject.GetVaultId() != "notes" || subject.GetPath() != "Talk.mp3" || subject.GetKind() != "transcript" {
+		t.Fatalf("empty snapshot confirms %v, want the requested text", subject)
+	}
+}
+
+func TestWatchTasksRejectsAnIncompleteSubject(t *testing.T) {
+	tasks := run.NewTasks()
+	tasks.Set(work.Task{ID: "notice"})
+	for _, subject := range []*v1.TextTaskSubject{
+		{}, {Path: "Talk.mp3", Kind: "transcript"}, {VaultId: "notes", Kind: "transcript"}, {VaultId: "notes", Path: "Talk.mp3"},
+	} {
+		stream := openTaskStreamFor(t, tasks, &v1.WatchTasksRequest{WindowId: Editor, TextSubject: subject})
+		if stream.Receive() || connect.CodeOf(stream.Err()) != connect.CodeInvalidArgument {
+			t.Fatalf("incomplete subject %v answered %v, %v", subject, stream.Msg(), stream.Err())
+		}
+	}
 }
 
 func receiveTasks(t *testing.T, stream *connect.ServerStreamForClient[v1.WatchTasksResponse]) []*v1.Task {

@@ -2,10 +2,26 @@
 package textwire
 
 import (
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
+
+// ReadTaskSubject returns the text a task produces.
+func ReadTaskSubject(subject *v1.TextTaskSubject) work.TextSubject {
+	return work.TextSubject{
+		VaultID: domain.VaultID(subject.GetVaultId()), Path: subject.GetPath(), Kind: domain.TextKind(subject.GetKind()),
+	}
+}
+
+// WriteTaskSubject omits the subject of a task without a text.
+func WriteTaskSubject(subject work.TextSubject) *v1.TextTaskSubject {
+	if subject == (work.TextSubject{}) {
+		return nil
+	}
+	return &v1.TextTaskSubject{VaultId: string(subject.VaultID), Path: subject.Path, Kind: string(subject.Kind)}
+}
 
 // ReadSegments returns the segments a request holds.
 func ReadSegments(segments []*v1.TextSegment) []domain.TextSegment {

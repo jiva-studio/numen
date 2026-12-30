@@ -20,6 +20,7 @@ import {
   createVaultRpc,
   createVaultsRpc,
   createVectorRecipeRpc,
+  createWindowRpc,
   type Transport,
 } from '@numen/core-client'
 import type coreCalls from './coreCalls.json'
@@ -67,11 +68,16 @@ export function createMobileClients(transport: Transport): MobileClients {
 export interface FileTextClients {
   readonly commands: Served<'numen.v1.CommandService', typeof createCommandRpc>
   readonly texts: Served<'numen.v1.TextService', typeof createTextRpc>
+  readonly tasks: Served<'numen.v1.WindowService', typeof createWindowRpc>
 }
 
 /** The clients used to create and read the text of a file. */
 export function createFileTextClients(transport: Transport): FileTextClients {
-  return { commands: createCommandRpc(transport), texts: createTextRpc(transport) }
+  return {
+    commands: createCommandRpc(transport),
+    texts: createTextRpc(transport),
+    tasks: createWindowRpc(transport),
+  }
 }
 
 export interface AgentClients {

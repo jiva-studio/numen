@@ -408,6 +408,8 @@ func TestAPanicEndsTheRunAsAFailedTaskAndIsNotResumed(t *testing.T) {
 
 	if tasks := s.queue.ListTasks(); len(tasks) != 1 || tasks[0].FailureReason != "error.notTranscribed" {
 		t.Errorf("the tasks are %+v, want one that failed", tasks)
+	} else if tasks[0].TextSubject != (host.TextSubject{VaultID: lectures, Path: heron, Kind: "transcript"}) {
+		t.Errorf("the failed task names %v, want the transcript of %s", tasks[0].TextSubject, heron)
 	}
 	if names := s.space.Folder.ListNames(); slices.Contains(names, "requests.json") {
 		t.Errorf("the request stays in %v", names)

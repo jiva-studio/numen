@@ -239,6 +239,7 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 	}
 	task := host.Task{
 		ID: taskID, Title: taskTitle, Detail: path, IsUserStarted: isUserStarted,
+		TextSubject:    host.TextSubject{VaultID: vault, Path: path, Kind: textKind},
 		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "",
 	}
 	reportCtx, cancelReport := context.WithTimeout(ctx, taskReportTimeout)

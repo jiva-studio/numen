@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/window.proto.
  */
 export const file_numen_v1_window: GenFile = /*@__PURE__*/
-  fileDesc("ChVudW1lbi92MS93aW5kb3cucHJvdG8SCG51bWVuLnYxIiYKEVdhdGNoVGFza3NSZXF1ZXN0EhEKCXdpbmRvd19pZBgBIAEoCSIzChJXYXRjaFRhc2tzUmVzcG9uc2USHQoFdGFza3MYASADKAsyDi5udW1lbi52MS5UYXNrIusCCgRUYXNrEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEg4KBmRldGFpbBgDIAEoCRIXCg9jb21wbGV0ZWRfY291bnQYBCABKAMSEwoLdG90YWxfY291bnQYBSABKAMSFgoOZmFpbHVyZV9yZWFzb24YBiABKAkSFwoPaXNfdXNlcl9zdGFydGVkGAcgASgIEhwKBHVuaXQYCCABKA4yDi5udW1lbi52MS5Vbml0EhEKCXBsdWdpbl9pZBgJIAEoCRITCgtwbHVnaW5fbmFtZRgKIAEoCRIWCg5pc19jYW5jZWxsYWJsZRgLIAEoCBIgCgRraW5kGAwgASgOMhIubnVtZW4udjEuVGFza0tpbmQSKgoGcGFyYW1zGA0gAygLMhoubnVtZW4udjEuVGFzay5QYXJhbXNFbnRyeRotCgtQYXJhbXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIiwKF1dhdGNoV2luZG93Q2xvc2VSZXF1ZXN0EhEKCXdpbmRvd19pZBgBIAEoCSJEChhXYXRjaFdpbmRvd0Nsb3NlUmVzcG9uc2USDQoFdG9rZW4YASABKAkSGQoRaXNfZmx1c2hfcmVxdWlyZWQYAiABKAgiYwoYUmVwb3J0UGVuZGluZ1dvcmtSZXF1ZXN0EhEKCXdpbmRvd19pZBgBIAEoCRINCgV0b2tlbhgCIAEoCRIlCgZyZXN1bHQYAyABKA4yFS5udW1lbi52MS5GbHVzaFJlc3VsdCIbChlSZXBvcnRQZW5kaW5nV29ya1Jlc3BvbnNlIisKFkdldEN1cnJlbnRWYXVsdFJlcXVlc3QSEQoJd2luZG93X2lkGAEgASgJIisKF0dldEN1cnJlbnRWYXVsdFJlc3BvbnNlEhAKCHZhdWx0X2lkGAEgASgJIjIKEUNhbmNlbFRhc2tSZXF1ZXN0EhEKCXdpbmRvd19pZBgBIAEoCRIKCgJpZBgCIAEoCSIUChJDYW5jZWxUYXNrUmVzcG9uc2UqOwoIVGFza0tpbmQSGQoVVEFTS19LSU5EX1VOU1BFQ0lGSUVEEAASFAoQVEFTS19LSU5EX05PVElDRRABKk8KBFVuaXQSFAoQVU5JVF9VTlNQRUNJRklFRBAAEg8KC1VOSVRfVEhJTkdTEAESDgoKVU5JVF9CWVRFUxACEhAKDFVOSVRfU0VDT05EUxADKnkKC0ZsdXNoUmVzdWx0EhwKGEZMVVNIX1JFU1VMVF9VTlNQRUNJRklFRBAAEhgKFEZMVVNIX1JFU1VMVF9OT1RISU5HEAESGAoURkxVU0hfUkVTVUxUX1dSSVRURU4QAhIYChRGTFVTSF9SRVNVTFRfVU5TQVZFRBADMrYDCg1XaW5kb3dTZXJ2aWNlEkkKCldhdGNoVGFza3MSGy5udW1lbi52MS5XYXRjaFRhc2tzUmVxdWVzdBocLm51bWVuLnYxLldhdGNoVGFza3NSZXNwb25zZTABElsKEFdhdGNoV2luZG93Q2xvc2USIS5udW1lbi52MS5XYXRjaFdpbmRvd0Nsb3NlUmVxdWVzdBoiLm51bWVuLnYxLldhdGNoV2luZG93Q2xvc2VSZXNwb25zZTABElwKEVJlcG9ydFBlbmRpbmdXb3JrEiIubnVtZW4udjEuUmVwb3J0UGVuZGluZ1dvcmtSZXF1ZXN0GiMubnVtZW4udjEuUmVwb3J0UGVuZGluZ1dvcmtSZXNwb25zZRJWCg9HZXRDdXJyZW50VmF1bHQSIC5udW1lbi52MS5HZXRDdXJyZW50VmF1bHRSZXF1ZXN0GiEubnVtZW4udjEuR2V0Q3VycmVudFZhdWx0UmVzcG9uc2USRwoKQ2FuY2VsVGFzaxIbLm51bWVuLnYxLkNhbmNlbFRhc2tSZXF1ZXN0GhwubnVtZW4udjEuQ2FuY2VsVGFza1Jlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw");
+  fileDesc("ChVudW1lbi92MS93aW5kb3cucHJvdG8SCG51bWVuLnYxIlcKEVdhdGNoVGFza3NSZXF1ZXN0EhEKCXdpbmRvd19pZBgBIAEoCRIvCgx0ZXh0X3N1YmplY3QYAiABKAsyGS5udW1lbi52MS5UZXh0VGFza1N1YmplY3QiZAoSV2F0Y2hUYXNrc1Jlc3BvbnNlEh0KBXRhc2tzGAEgAygLMg4ubnVtZW4udjEuVGFzaxIvCgx0ZXh0X3N1YmplY3QYAiABKAsyGS5udW1lbi52MS5UZXh0VGFza1N1YmplY3QiPwoPVGV4dFRhc2tTdWJqZWN0EhAKCHZhdWx0X2lkGAEgASgJEgwKBHBhdGgYAiABKAkSDAoEa2luZBgDIAEoCSKcAwoEVGFzaxIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRIOCgZkZXRhaWwYAyABKAkSFwoPY29tcGxldGVkX2NvdW50GAQgASgDEhMKC3RvdGFsX2NvdW50GAUgASgDEhYKDmZhaWx1cmVfcmVhc29uGAYgASgJEhcKD2lzX3VzZXJfc3RhcnRlZBgHIAEoCBIcCgR1bml0GAggASgOMg4ubnVtZW4udjEuVW5pdBIRCglwbHVnaW5faWQYCSABKAkSEwoLcGx1Z2luX25hbWUYCiABKAkSFgoOaXNfY2FuY2VsbGFibGUYCyABKAgSIAoEa2luZBgMIAEoDjISLm51bWVuLnYxLlRhc2tLaW5kEioKBnBhcmFtcxgNIAMoCzIaLm51bWVuLnYxLlRhc2suUGFyYW1zRW50cnkSLwoMdGV4dF9zdWJqZWN0GA4gASgLMhkubnVtZW4udjEuVGV4dFRhc2tTdWJqZWN0Gi0KC1BhcmFtc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiLAoXV2F0Y2hXaW5kb3dDbG9zZVJlcXVlc3QSEQoJd2luZG93X2lkGAEgASgJIkQKGFdhdGNoV2luZG93Q2xvc2VSZXNwb25zZRINCgV0b2tlbhgBIAEoCRIZChFpc19mbHVzaF9yZXF1aXJlZBgCIAEoCCJjChhSZXBvcnRQZW5kaW5nV29ya1JlcXVlc3QSEQoJd2luZG93X2lkGAEgASgJEg0KBXRva2VuGAIgASgJEiUKBnJlc3VsdBgDIAEoDjIVLm51bWVuLnYxLkZsdXNoUmVzdWx0IhsKGVJlcG9ydFBlbmRpbmdXb3JrUmVzcG9uc2UiKwoWR2V0Q3VycmVudFZhdWx0UmVxdWVzdBIRCgl3aW5kb3dfaWQYASABKAkiKwoXR2V0Q3VycmVudFZhdWx0UmVzcG9uc2USEAoIdmF1bHRfaWQYASABKAkiMgoRQ2FuY2VsVGFza1JlcXVlc3QSEQoJd2luZG93X2lkGAEgASgJEgoKAmlkGAIgASgJIhQKEkNhbmNlbFRhc2tSZXNwb25zZSo7CghUYXNrS2luZBIZChVUQVNLX0tJTkRfVU5TUEVDSUZJRUQQABIUChBUQVNLX0tJTkRfTk9USUNFEAEqTwoEVW5pdBIUChBVTklUX1VOU1BFQ0lGSUVEEAASDwoLVU5JVF9USElOR1MQARIOCgpVTklUX0JZVEVTEAISEAoMVU5JVF9TRUNPTkRTEAMqeQoLRmx1c2hSZXN1bHQSHAoYRkxVU0hfUkVTVUxUX1VOU1BFQ0lGSUVEEAASGAoURkxVU0hfUkVTVUxUX05PVEhJTkcQARIYChRGTFVTSF9SRVNVTFRfV1JJVFRFThACEhgKFEZMVVNIX1JFU1VMVF9VTlNBVkVEEAMytgMKDVdpbmRvd1NlcnZpY2USSQoKV2F0Y2hUYXNrcxIbLm51bWVuLnYxLldhdGNoVGFza3NSZXF1ZXN0GhwubnVtZW4udjEuV2F0Y2hUYXNrc1Jlc3BvbnNlMAESWwoQV2F0Y2hXaW5kb3dDbG9zZRIhLm51bWVuLnYxLldhdGNoV2luZG93Q2xvc2VSZXF1ZXN0GiIubnVtZW4udjEuV2F0Y2hXaW5kb3dDbG9zZVJlc3BvbnNlMAESXAoRUmVwb3J0UGVuZGluZ1dvcmsSIi5udW1lbi52MS5SZXBvcnRQZW5kaW5nV29ya1JlcXVlc3QaIy5udW1lbi52MS5SZXBvcnRQZW5kaW5nV29ya1Jlc3BvbnNlElYKD0dldEN1cnJlbnRWYXVsdBIgLm51bWVuLnYxLkdldEN1cnJlbnRWYXVsdFJlcXVlc3QaIS5udW1lbi52MS5HZXRDdXJyZW50VmF1bHRSZXNwb25zZRJHCgpDYW5jZWxUYXNrEhsubnVtZW4udjEuQ2FuY2VsVGFza1JlcXVlc3QaHC5udW1lbi52MS5DYW5jZWxUYXNrUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z");
 
 /**
  * @generated from message numen.v1.WatchTasksRequest
@@ -29,6 +29,13 @@ export type WatchTasksRequest = Message<"numen.v1.WatchTasksRequest"> & {
    * @generated from field: string window_id = 1;
    */
   windowId: string;
+
+  /**
+   * Set to follow only work on this text. All three fields are required when set.
+   *
+   * @generated from field: numen.v1.TextTaskSubject text_subject = 2;
+   */
+  textSubject?: TextTaskSubject | undefined;
 };
 
 /**
@@ -49,6 +56,13 @@ export type WatchTasksResponse = Message<"numen.v1.WatchTasksResponse"> & {
    * @generated from field: repeated numen.v1.Task tasks = 1;
    */
   tasks: Task[];
+
+  /**
+   * The filter applied to this snapshot, including an empty snapshot.
+   *
+   * @generated from field: numen.v1.TextTaskSubject text_subject = 2;
+   */
+  textSubject?: TextTaskSubject | undefined;
 };
 
 /**
@@ -57,6 +71,35 @@ export type WatchTasksResponse = Message<"numen.v1.WatchTasksResponse"> & {
  */
 export const WatchTasksResponseSchema: GenMessage<WatchTasksResponse> = /*@__PURE__*/
   messageDesc(file_numen_v1_window, 1);
+
+/**
+ * TextTaskSubject identifies the text a task produces for a file.
+ *
+ * @generated from message numen.v1.TextTaskSubject
+ */
+export type TextTaskSubject = Message<"numen.v1.TextTaskSubject"> & {
+  /**
+   * @generated from field: string vault_id = 1;
+   */
+  vaultId: string;
+
+  /**
+   * @generated from field: string path = 2;
+   */
+  path: string;
+
+  /**
+   * @generated from field: string kind = 3;
+   */
+  kind: string;
+};
+
+/**
+ * Describes the message numen.v1.TextTaskSubject.
+ * Use `create(TextTaskSubjectSchema)` to create a new message.
+ */
+export const TextTaskSubjectSchema: GenMessage<TextTaskSubject> = /*@__PURE__*/
+  messageDesc(file_numen_v1_window, 2);
 
 /**
  * Task is one piece of work the application runs for the window.
@@ -151,6 +194,13 @@ export type Task = Message<"numen.v1.Task"> & {
    * @generated from field: map<string, string> params = 13;
    */
   params: { [key: string]: string };
+
+  /**
+   * Set for work that produces a text of a file.
+   *
+   * @generated from field: numen.v1.TextTaskSubject text_subject = 14;
+   */
+  textSubject?: TextTaskSubject | undefined;
 };
 
 /**
@@ -158,7 +208,7 @@ export type Task = Message<"numen.v1.Task"> & {
  * Use `create(TaskSchema)` to create a new message.
  */
 export const TaskSchema: GenMessage<Task> = /*@__PURE__*/
-  messageDesc(file_numen_v1_window, 2);
+  messageDesc(file_numen_v1_window, 3);
 
 /**
  * @generated from message numen.v1.WatchWindowCloseRequest
@@ -178,7 +228,7 @@ export type WatchWindowCloseRequest = Message<"numen.v1.WatchWindowCloseRequest"
  * Use `create(WatchWindowCloseRequestSchema)` to create a new message.
  */
 export const WatchWindowCloseRequestSchema: GenMessage<WatchWindowCloseRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_window, 3);
+  messageDesc(file_numen_v1_window, 4);
 
 /**
  * @generated from message numen.v1.WatchWindowCloseResponse
@@ -205,7 +255,7 @@ export type WatchWindowCloseResponse = Message<"numen.v1.WatchWindowCloseRespons
  * Use `create(WatchWindowCloseResponseSchema)` to create a new message.
  */
 export const WatchWindowCloseResponseSchema: GenMessage<WatchWindowCloseResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_window, 4);
+  messageDesc(file_numen_v1_window, 5);
 
 /**
  * @generated from message numen.v1.ReportPendingWorkRequest
@@ -240,7 +290,7 @@ export type ReportPendingWorkRequest = Message<"numen.v1.ReportPendingWorkReques
  * Use `create(ReportPendingWorkRequestSchema)` to create a new message.
  */
 export const ReportPendingWorkRequestSchema: GenMessage<ReportPendingWorkRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_window, 5);
+  messageDesc(file_numen_v1_window, 6);
 
 /**
  * @generated from message numen.v1.ReportPendingWorkResponse
@@ -253,7 +303,7 @@ export type ReportPendingWorkResponse = Message<"numen.v1.ReportPendingWorkRespo
  * Use `create(ReportPendingWorkResponseSchema)` to create a new message.
  */
 export const ReportPendingWorkResponseSchema: GenMessage<ReportPendingWorkResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_window, 6);
+  messageDesc(file_numen_v1_window, 7);
 
 /**
  * @generated from message numen.v1.GetCurrentVaultRequest
@@ -273,7 +323,7 @@ export type GetCurrentVaultRequest = Message<"numen.v1.GetCurrentVaultRequest"> 
  * Use `create(GetCurrentVaultRequestSchema)` to create a new message.
  */
 export const GetCurrentVaultRequestSchema: GenMessage<GetCurrentVaultRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_window, 7);
+  messageDesc(file_numen_v1_window, 8);
 
 /**
  * @generated from message numen.v1.GetCurrentVaultResponse
@@ -294,7 +344,7 @@ export type GetCurrentVaultResponse = Message<"numen.v1.GetCurrentVaultResponse"
  * Use `create(GetCurrentVaultResponseSchema)` to create a new message.
  */
 export const GetCurrentVaultResponseSchema: GenMessage<GetCurrentVaultResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_window, 8);
+  messageDesc(file_numen_v1_window, 9);
 
 /**
  * @generated from message numen.v1.CancelTaskRequest
@@ -321,7 +371,7 @@ export type CancelTaskRequest = Message<"numen.v1.CancelTaskRequest"> & {
  * Use `create(CancelTaskRequestSchema)` to create a new message.
  */
 export const CancelTaskRequestSchema: GenMessage<CancelTaskRequest> = /*@__PURE__*/
-  messageDesc(file_numen_v1_window, 9);
+  messageDesc(file_numen_v1_window, 10);
 
 /**
  * @generated from message numen.v1.CancelTaskResponse
@@ -334,7 +384,7 @@ export type CancelTaskResponse = Message<"numen.v1.CancelTaskResponse"> & {
  * Use `create(CancelTaskResponseSchema)` to create a new message.
  */
 export const CancelTaskResponseSchema: GenMessage<CancelTaskResponse> = /*@__PURE__*/
-  messageDesc(file_numen_v1_window, 10);
+  messageDesc(file_numen_v1_window, 11);
 
 /**
  * @generated from enum numen.v1.TaskKind

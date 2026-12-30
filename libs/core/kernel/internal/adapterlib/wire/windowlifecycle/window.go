@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/locales"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/textwire"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 )
 
@@ -56,28 +57,45 @@ func (w *Window) WatchTasks(
 	if err := w.checkWindowName(r.Msg.GetWindowId()); err != nil {
 		return err
 	}
+	filter := r.Msg.GetTextSubject()
+	subject := textwire.ReadTaskSubject(filter)
+	if filter != nil && !subject.IsComplete() {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("a text subject requires a vault, path and kind"))
+	}
 	if w.Tasks == nil {
 		// A window that does nothing behind itself still answers, so a client
 		// has one thing to listen to.
-		return out.Send(&v1.WatchTasksResponse{})
+		return out.Send(&v1.WatchTasksResponse{TextSubject: filter})
 	}
 
-	return watchstream.RunWatch(ctx, out, watchstream.ResendInterval, watchstream.GetLastOrEmpty, func(ctx context.Context, send func(*v1.WatchTasksResponse) error) error {
-		watch := w.Tasks.Watch(ctx)
-		for {
-			select {
-			case <-ctx.Done():
+	keepalive := func(last *v1.WatchTasksResponse) *v1.WatchTasksResponse {
+		if last == nil {
+			return &v1.WatchTasksResponse{TextSubject: filter}
+		}
+		return last
+	}
+	return watchstream.RunWatch(ctx, out, watchstream.ResendInterval, keepalive, func(ctx context.Context, send func(*v1.WatchTasksResponse) error) error {
+		return sendTaskUpdates(ctx, w.Tasks.Watch(ctx), subject, send)
+	})
+}
+
+func sendTaskUpdates(
+	ctx context.Context, watch <-chan []work.Task, subject work.TextSubject, send func(*v1.WatchTasksResponse) error,
+) error {
+	filter := textwire.WriteTaskSubject(subject)
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case list, ok := <-watch:
+			if !ok {
 				return nil
-			case list, ok := <-watch:
-				if !ok {
-					return nil
-				}
-				if err := send(&v1.WatchTasksResponse{Tasks: describeTasks(list)}); err != nil {
-					return err
-				}
+			}
+			if err := send(&v1.WatchTasksResponse{TextSubject: filter, Tasks: describeTasks(subject.SelectTasks(list))}); err != nil {
+				return err
 			}
 		}
-	})
+	}
 }
 
 // WatchWindowClose streams quit notifications until the client disconnects.
@@ -235,6 +253,7 @@ func describeTasks(list []work.Task) []*v1.Task {
 	for _, item := range list {
 		out = append(out, &v1.Task{
 			Id:             item.ID,
+			TextSubject:    textwire.WriteTaskSubject(item.TextSubject),
 			Title:          item.Title,
 			Detail:         item.About,
 			CompletedCount: item.Count,

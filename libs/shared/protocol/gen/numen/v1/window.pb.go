@@ -193,7 +193,9 @@ type WatchTasksRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The window this is asked of. A question naming another window than the one
 	// answering it is not answered.
-	WindowId      string `protobuf:"bytes,1,opt,name=window_id,json=windowId,proto3" json:"window_id,omitempty"`
+	WindowId string `protobuf:"bytes,1,opt,name=window_id,json=windowId,proto3" json:"window_id,omitempty"`
+	// Set to follow only work on this text. All three fields are required when set.
+	TextSubject   *TextTaskSubject `protobuf:"bytes,2,opt,name=text_subject,json=textSubject,proto3" json:"text_subject,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -235,11 +237,20 @@ func (x *WatchTasksRequest) GetWindowId() string {
 	return ""
 }
 
+func (x *WatchTasksRequest) GetTextSubject() *TextTaskSubject {
+	if x != nil {
+		return x.TextSubject
+	}
+	return nil
+}
+
 type WatchTasksResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Reported tasks and notices, ordered by when the window first received each
 	// one. Each message carries the full list.
-	Tasks         []*Task `protobuf:"bytes,1,rep,name=tasks,proto3" json:"tasks,omitempty"`
+	Tasks []*Task `protobuf:"bytes,1,rep,name=tasks,proto3" json:"tasks,omitempty"`
+	// The filter applied to this snapshot, including an empty snapshot.
+	TextSubject   *TextTaskSubject `protobuf:"bytes,2,opt,name=text_subject,json=textSubject,proto3" json:"text_subject,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -281,6 +292,74 @@ func (x *WatchTasksResponse) GetTasks() []*Task {
 	return nil
 }
 
+func (x *WatchTasksResponse) GetTextSubject() *TextTaskSubject {
+	if x != nil {
+		return x.TextSubject
+	}
+	return nil
+}
+
+// TextTaskSubject identifies the text a task produces for a file.
+type TextTaskSubject struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	VaultId       string                 `protobuf:"bytes,1,opt,name=vault_id,json=vaultId,proto3" json:"vault_id,omitempty"`
+	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Kind          string                 `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TextTaskSubject) Reset() {
+	*x = TextTaskSubject{}
+	mi := &file_numen_v1_window_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TextTaskSubject) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TextTaskSubject) ProtoMessage() {}
+
+func (x *TextTaskSubject) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_window_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TextTaskSubject.ProtoReflect.Descriptor instead.
+func (*TextTaskSubject) Descriptor() ([]byte, []int) {
+	return file_numen_v1_window_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *TextTaskSubject) GetVaultId() string {
+	if x != nil {
+		return x.VaultId
+	}
+	return ""
+}
+
+func (x *TextTaskSubject) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *TextTaskSubject) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
 // Task is one piece of work the application runs for the window.
 type Task struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -310,14 +389,16 @@ type Task struct {
 	Kind TaskKind `protobuf:"varint,12,opt,name=kind,proto3,enum=numen.v1.TaskKind" json:"kind,omitempty"`
 	// The values of the parameters of title and failure_reason, where these are
 	// keys of the locale files of the plugin.
-	Params        map[string]string `protobuf:"bytes,13,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Params map[string]string `protobuf:"bytes,13,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Set for work that produces a text of a file.
+	TextSubject   *TextTaskSubject `protobuf:"bytes,14,opt,name=text_subject,json=textSubject,proto3" json:"text_subject,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Task) Reset() {
 	*x = Task{}
-	mi := &file_numen_v1_window_proto_msgTypes[2]
+	mi := &file_numen_v1_window_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -329,7 +410,7 @@ func (x *Task) String() string {
 func (*Task) ProtoMessage() {}
 
 func (x *Task) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_window_proto_msgTypes[2]
+	mi := &file_numen_v1_window_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -342,7 +423,7 @@ func (x *Task) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Task.ProtoReflect.Descriptor instead.
 func (*Task) Descriptor() ([]byte, []int) {
-	return file_numen_v1_window_proto_rawDescGZIP(), []int{2}
+	return file_numen_v1_window_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Task) GetId() string {
@@ -436,6 +517,13 @@ func (x *Task) GetParams() map[string]string {
 	return nil
 }
 
+func (x *Task) GetTextSubject() *TextTaskSubject {
+	if x != nil {
+		return x.TextSubject
+	}
+	return nil
+}
+
 type WatchWindowCloseRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The window this is asked of. A question naming another window than the one
@@ -447,7 +535,7 @@ type WatchWindowCloseRequest struct {
 
 func (x *WatchWindowCloseRequest) Reset() {
 	*x = WatchWindowCloseRequest{}
-	mi := &file_numen_v1_window_proto_msgTypes[3]
+	mi := &file_numen_v1_window_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -459,7 +547,7 @@ func (x *WatchWindowCloseRequest) String() string {
 func (*WatchWindowCloseRequest) ProtoMessage() {}
 
 func (x *WatchWindowCloseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_window_proto_msgTypes[3]
+	mi := &file_numen_v1_window_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -472,7 +560,7 @@ func (x *WatchWindowCloseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchWindowCloseRequest.ProtoReflect.Descriptor instead.
 func (*WatchWindowCloseRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_window_proto_rawDescGZIP(), []int{3}
+	return file_numen_v1_window_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *WatchWindowCloseRequest) GetWindowId() string {
@@ -495,7 +583,7 @@ type WatchWindowCloseResponse struct {
 
 func (x *WatchWindowCloseResponse) Reset() {
 	*x = WatchWindowCloseResponse{}
-	mi := &file_numen_v1_window_proto_msgTypes[4]
+	mi := &file_numen_v1_window_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -507,7 +595,7 @@ func (x *WatchWindowCloseResponse) String() string {
 func (*WatchWindowCloseResponse) ProtoMessage() {}
 
 func (x *WatchWindowCloseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_window_proto_msgTypes[4]
+	mi := &file_numen_v1_window_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -520,7 +608,7 @@ func (x *WatchWindowCloseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchWindowCloseResponse.ProtoReflect.Descriptor instead.
 func (*WatchWindowCloseResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_window_proto_rawDescGZIP(), []int{4}
+	return file_numen_v1_window_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *WatchWindowCloseResponse) GetToken() string {
@@ -553,7 +641,7 @@ type ReportPendingWorkRequest struct {
 
 func (x *ReportPendingWorkRequest) Reset() {
 	*x = ReportPendingWorkRequest{}
-	mi := &file_numen_v1_window_proto_msgTypes[5]
+	mi := &file_numen_v1_window_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -565,7 +653,7 @@ func (x *ReportPendingWorkRequest) String() string {
 func (*ReportPendingWorkRequest) ProtoMessage() {}
 
 func (x *ReportPendingWorkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_window_proto_msgTypes[5]
+	mi := &file_numen_v1_window_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -578,7 +666,7 @@ func (x *ReportPendingWorkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPendingWorkRequest.ProtoReflect.Descriptor instead.
 func (*ReportPendingWorkRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_window_proto_rawDescGZIP(), []int{5}
+	return file_numen_v1_window_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ReportPendingWorkRequest) GetWindowId() string {
@@ -610,7 +698,7 @@ type ReportPendingWorkResponse struct {
 
 func (x *ReportPendingWorkResponse) Reset() {
 	*x = ReportPendingWorkResponse{}
-	mi := &file_numen_v1_window_proto_msgTypes[6]
+	mi := &file_numen_v1_window_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -622,7 +710,7 @@ func (x *ReportPendingWorkResponse) String() string {
 func (*ReportPendingWorkResponse) ProtoMessage() {}
 
 func (x *ReportPendingWorkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_window_proto_msgTypes[6]
+	mi := &file_numen_v1_window_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -635,7 +723,7 @@ func (x *ReportPendingWorkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportPendingWorkResponse.ProtoReflect.Descriptor instead.
 func (*ReportPendingWorkResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_window_proto_rawDescGZIP(), []int{6}
+	return file_numen_v1_window_proto_rawDescGZIP(), []int{7}
 }
 
 type GetCurrentVaultRequest struct {
@@ -649,7 +737,7 @@ type GetCurrentVaultRequest struct {
 
 func (x *GetCurrentVaultRequest) Reset() {
 	*x = GetCurrentVaultRequest{}
-	mi := &file_numen_v1_window_proto_msgTypes[7]
+	mi := &file_numen_v1_window_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -661,7 +749,7 @@ func (x *GetCurrentVaultRequest) String() string {
 func (*GetCurrentVaultRequest) ProtoMessage() {}
 
 func (x *GetCurrentVaultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_window_proto_msgTypes[7]
+	mi := &file_numen_v1_window_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -674,7 +762,7 @@ func (x *GetCurrentVaultRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCurrentVaultRequest.ProtoReflect.Descriptor instead.
 func (*GetCurrentVaultRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_window_proto_rawDescGZIP(), []int{7}
+	return file_numen_v1_window_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetCurrentVaultRequest) GetWindowId() string {
@@ -696,7 +784,7 @@ type GetCurrentVaultResponse struct {
 
 func (x *GetCurrentVaultResponse) Reset() {
 	*x = GetCurrentVaultResponse{}
-	mi := &file_numen_v1_window_proto_msgTypes[8]
+	mi := &file_numen_v1_window_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -708,7 +796,7 @@ func (x *GetCurrentVaultResponse) String() string {
 func (*GetCurrentVaultResponse) ProtoMessage() {}
 
 func (x *GetCurrentVaultResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_window_proto_msgTypes[8]
+	mi := &file_numen_v1_window_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -721,7 +809,7 @@ func (x *GetCurrentVaultResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCurrentVaultResponse.ProtoReflect.Descriptor instead.
 func (*GetCurrentVaultResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_window_proto_rawDescGZIP(), []int{8}
+	return file_numen_v1_window_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetCurrentVaultResponse) GetVaultId() string {
@@ -744,7 +832,7 @@ type CancelTaskRequest struct {
 
 func (x *CancelTaskRequest) Reset() {
 	*x = CancelTaskRequest{}
-	mi := &file_numen_v1_window_proto_msgTypes[9]
+	mi := &file_numen_v1_window_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -756,7 +844,7 @@ func (x *CancelTaskRequest) String() string {
 func (*CancelTaskRequest) ProtoMessage() {}
 
 func (x *CancelTaskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_window_proto_msgTypes[9]
+	mi := &file_numen_v1_window_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -769,7 +857,7 @@ func (x *CancelTaskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelTaskRequest.ProtoReflect.Descriptor instead.
 func (*CancelTaskRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_window_proto_rawDescGZIP(), []int{9}
+	return file_numen_v1_window_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CancelTaskRequest) GetWindowId() string {
@@ -794,7 +882,7 @@ type CancelTaskResponse struct {
 
 func (x *CancelTaskResponse) Reset() {
 	*x = CancelTaskResponse{}
-	mi := &file_numen_v1_window_proto_msgTypes[10]
+	mi := &file_numen_v1_window_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -806,7 +894,7 @@ func (x *CancelTaskResponse) String() string {
 func (*CancelTaskResponse) ProtoMessage() {}
 
 func (x *CancelTaskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_window_proto_msgTypes[10]
+	mi := &file_numen_v1_window_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -819,18 +907,24 @@ func (x *CancelTaskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelTaskResponse.ProtoReflect.Descriptor instead.
 func (*CancelTaskResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_window_proto_rawDescGZIP(), []int{10}
+	return file_numen_v1_window_proto_rawDescGZIP(), []int{11}
 }
 
 var File_numen_v1_window_proto protoreflect.FileDescriptor
 
 const file_numen_v1_window_proto_rawDesc = "" +
 	"\n" +
-	"\x15numen/v1/window.proto\x12\bnumen.v1\"0\n" +
+	"\x15numen/v1/window.proto\x12\bnumen.v1\"n\n" +
 	"\x11WatchTasksRequest\x12\x1b\n" +
-	"\twindow_id\x18\x01 \x01(\tR\bwindowId\":\n" +
+	"\twindow_id\x18\x01 \x01(\tR\bwindowId\x12<\n" +
+	"\ftext_subject\x18\x02 \x01(\v2\x19.numen.v1.TextTaskSubjectR\vtextSubject\"x\n" +
 	"\x12WatchTasksResponse\x12$\n" +
-	"\x05tasks\x18\x01 \x03(\v2\x0e.numen.v1.TaskR\x05tasks\"\xfd\x03\n" +
+	"\x05tasks\x18\x01 \x03(\v2\x0e.numen.v1.TaskR\x05tasks\x12<\n" +
+	"\ftext_subject\x18\x02 \x01(\v2\x19.numen.v1.TextTaskSubjectR\vtextSubject\"T\n" +
+	"\x0fTextTaskSubject\x12\x19\n" +
+	"\bvault_id\x18\x01 \x01(\tR\avaultId\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\"\xbb\x04\n" +
 	"\x04Task\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x16\n" +
@@ -847,7 +941,8 @@ const file_numen_v1_window_proto_rawDesc = "" +
 	"pluginName\x12%\n" +
 	"\x0eis_cancellable\x18\v \x01(\bR\risCancellable\x12&\n" +
 	"\x04kind\x18\f \x01(\x0e2\x12.numen.v1.TaskKindR\x04kind\x122\n" +
-	"\x06params\x18\r \x03(\v2\x1a.numen.v1.Task.ParamsEntryR\x06params\x1a9\n" +
+	"\x06params\x18\r \x03(\v2\x1a.numen.v1.Task.ParamsEntryR\x06params\x12<\n" +
+	"\ftext_subject\x18\x0e \x01(\v2\x19.numen.v1.TextTaskSubjectR\vtextSubject\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"6\n" +
@@ -905,45 +1000,49 @@ func file_numen_v1_window_proto_rawDescGZIP() []byte {
 }
 
 var file_numen_v1_window_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_numen_v1_window_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_numen_v1_window_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_numen_v1_window_proto_goTypes = []any{
 	(TaskKind)(0),                     // 0: numen.v1.TaskKind
 	(Unit)(0),                         // 1: numen.v1.Unit
 	(FlushResult)(0),                  // 2: numen.v1.FlushResult
 	(*WatchTasksRequest)(nil),         // 3: numen.v1.WatchTasksRequest
 	(*WatchTasksResponse)(nil),        // 4: numen.v1.WatchTasksResponse
-	(*Task)(nil),                      // 5: numen.v1.Task
-	(*WatchWindowCloseRequest)(nil),   // 6: numen.v1.WatchWindowCloseRequest
-	(*WatchWindowCloseResponse)(nil),  // 7: numen.v1.WatchWindowCloseResponse
-	(*ReportPendingWorkRequest)(nil),  // 8: numen.v1.ReportPendingWorkRequest
-	(*ReportPendingWorkResponse)(nil), // 9: numen.v1.ReportPendingWorkResponse
-	(*GetCurrentVaultRequest)(nil),    // 10: numen.v1.GetCurrentVaultRequest
-	(*GetCurrentVaultResponse)(nil),   // 11: numen.v1.GetCurrentVaultResponse
-	(*CancelTaskRequest)(nil),         // 12: numen.v1.CancelTaskRequest
-	(*CancelTaskResponse)(nil),        // 13: numen.v1.CancelTaskResponse
-	nil,                               // 14: numen.v1.Task.ParamsEntry
+	(*TextTaskSubject)(nil),           // 5: numen.v1.TextTaskSubject
+	(*Task)(nil),                      // 6: numen.v1.Task
+	(*WatchWindowCloseRequest)(nil),   // 7: numen.v1.WatchWindowCloseRequest
+	(*WatchWindowCloseResponse)(nil),  // 8: numen.v1.WatchWindowCloseResponse
+	(*ReportPendingWorkRequest)(nil),  // 9: numen.v1.ReportPendingWorkRequest
+	(*ReportPendingWorkResponse)(nil), // 10: numen.v1.ReportPendingWorkResponse
+	(*GetCurrentVaultRequest)(nil),    // 11: numen.v1.GetCurrentVaultRequest
+	(*GetCurrentVaultResponse)(nil),   // 12: numen.v1.GetCurrentVaultResponse
+	(*CancelTaskRequest)(nil),         // 13: numen.v1.CancelTaskRequest
+	(*CancelTaskResponse)(nil),        // 14: numen.v1.CancelTaskResponse
+	nil,                               // 15: numen.v1.Task.ParamsEntry
 }
 var file_numen_v1_window_proto_depIdxs = []int32{
-	5,  // 0: numen.v1.WatchTasksResponse.tasks:type_name -> numen.v1.Task
-	1,  // 1: numen.v1.Task.unit:type_name -> numen.v1.Unit
-	0,  // 2: numen.v1.Task.kind:type_name -> numen.v1.TaskKind
-	14, // 3: numen.v1.Task.params:type_name -> numen.v1.Task.ParamsEntry
-	2,  // 4: numen.v1.ReportPendingWorkRequest.result:type_name -> numen.v1.FlushResult
-	3,  // 5: numen.v1.WindowService.WatchTasks:input_type -> numen.v1.WatchTasksRequest
-	6,  // 6: numen.v1.WindowService.WatchWindowClose:input_type -> numen.v1.WatchWindowCloseRequest
-	8,  // 7: numen.v1.WindowService.ReportPendingWork:input_type -> numen.v1.ReportPendingWorkRequest
-	10, // 8: numen.v1.WindowService.GetCurrentVault:input_type -> numen.v1.GetCurrentVaultRequest
-	12, // 9: numen.v1.WindowService.CancelTask:input_type -> numen.v1.CancelTaskRequest
-	4,  // 10: numen.v1.WindowService.WatchTasks:output_type -> numen.v1.WatchTasksResponse
-	7,  // 11: numen.v1.WindowService.WatchWindowClose:output_type -> numen.v1.WatchWindowCloseResponse
-	9,  // 12: numen.v1.WindowService.ReportPendingWork:output_type -> numen.v1.ReportPendingWorkResponse
-	11, // 13: numen.v1.WindowService.GetCurrentVault:output_type -> numen.v1.GetCurrentVaultResponse
-	13, // 14: numen.v1.WindowService.CancelTask:output_type -> numen.v1.CancelTaskResponse
-	10, // [10:15] is the sub-list for method output_type
-	5,  // [5:10] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	5,  // 0: numen.v1.WatchTasksRequest.text_subject:type_name -> numen.v1.TextTaskSubject
+	6,  // 1: numen.v1.WatchTasksResponse.tasks:type_name -> numen.v1.Task
+	5,  // 2: numen.v1.WatchTasksResponse.text_subject:type_name -> numen.v1.TextTaskSubject
+	1,  // 3: numen.v1.Task.unit:type_name -> numen.v1.Unit
+	0,  // 4: numen.v1.Task.kind:type_name -> numen.v1.TaskKind
+	15, // 5: numen.v1.Task.params:type_name -> numen.v1.Task.ParamsEntry
+	5,  // 6: numen.v1.Task.text_subject:type_name -> numen.v1.TextTaskSubject
+	2,  // 7: numen.v1.ReportPendingWorkRequest.result:type_name -> numen.v1.FlushResult
+	3,  // 8: numen.v1.WindowService.WatchTasks:input_type -> numen.v1.WatchTasksRequest
+	7,  // 9: numen.v1.WindowService.WatchWindowClose:input_type -> numen.v1.WatchWindowCloseRequest
+	9,  // 10: numen.v1.WindowService.ReportPendingWork:input_type -> numen.v1.ReportPendingWorkRequest
+	11, // 11: numen.v1.WindowService.GetCurrentVault:input_type -> numen.v1.GetCurrentVaultRequest
+	13, // 12: numen.v1.WindowService.CancelTask:input_type -> numen.v1.CancelTaskRequest
+	4,  // 13: numen.v1.WindowService.WatchTasks:output_type -> numen.v1.WatchTasksResponse
+	8,  // 14: numen.v1.WindowService.WatchWindowClose:output_type -> numen.v1.WatchWindowCloseResponse
+	10, // 15: numen.v1.WindowService.ReportPendingWork:output_type -> numen.v1.ReportPendingWorkResponse
+	12, // 16: numen.v1.WindowService.GetCurrentVault:output_type -> numen.v1.GetCurrentVaultResponse
+	14, // 17: numen.v1.WindowService.CancelTask:output_type -> numen.v1.CancelTaskResponse
+	13, // [13:18] is the sub-list for method output_type
+	8,  // [8:13] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_window_proto_init() }
@@ -957,7 +1056,7 @@ func file_numen_v1_window_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_window_proto_rawDesc), len(file_numen_v1_window_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -22,8 +22,15 @@ const emit = defineEmits<{ transcribe: [] }>()
     <p v-else-if="state.kind === 'pending'" role="status">{{ t('fileText.pending') }}</p>
     <template v-else>
       <p v-if="state.kind === 'error'" role="alert">{{ state.message }}</p>
+      <p v-if="state.kind === 'stopped'" role="alert">{{ t('fileText.stopped') }}</p>
+      <p
+        v-if="(state.kind === 'stopped' || state.kind === 'error') && state.text"
+        class="file-text-page__prose"
+      >
+        {{ state.text }}
+      </p>
       <button class="file-text-page__action" type="button" @click="emit('transcribe')">
-        {{ t('fileText.transcribe') }}
+        {{ state.kind === 'stopped' ? t('fileText.retry') : t('fileText.transcribe') }}
       </button>
     </template>
   </article>

@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/textwire"
 )
 
 var errNoQueue = errors.New("the host keeps no queue for plugins")
@@ -103,6 +104,7 @@ func (e *queueEndpoint) ReportTask(
 	task := req.Msg.GetTask()
 	work.ReportTask(pluginID, plugin.Task{
 		ID:            task.GetId(),
+		TextSubject:   textwire.ReadTaskSubject(task.GetTextSubject()),
 		Title:         task.GetTitle(),
 		About:         task.GetDetail(),
 		Done:          task.GetCompletedCount(),

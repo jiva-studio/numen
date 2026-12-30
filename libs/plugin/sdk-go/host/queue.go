@@ -7,6 +7,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/internal/transport"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
@@ -54,6 +55,7 @@ type Turn interface {
 // the locale files of the plugin, and Params holds the values of their parameters.
 type Task struct {
 	ID             string
+	TextSubject    TextSubject
 	Title          string
 	Detail         string
 	CompletedCount int64
@@ -62,6 +64,13 @@ type Task struct {
 	FailureReason  string
 	Params         map[string]string
 	IsUserStarted  bool
+}
+
+// TextSubject identifies the text a task produces. Its zero value describes work without a text.
+type TextSubject struct {
+	VaultID domain.VaultID
+	Path    string
+	Kind    domain.TextKind
 }
 
 // Unit is what a task counts.
@@ -136,6 +145,7 @@ func (c *QueueClient) EnqueueWork(ctx context.Context, work Work) (Turn, error) 
 func (c *QueueClient) ReportTask(ctx context.Context, task Task) error {
 	_, err := c.rpc.ReportTask(ctx, connect.NewRequest(&v1.ReportTaskRequest{Task: &v1.Task{
 		Id:             task.ID,
+		TextSubject:    writeTaskSubject(task.TextSubject),
 		Title:          task.Title,
 		Detail:         task.Detail,
 		CompletedCount: task.CompletedCount,
@@ -146,6 +156,13 @@ func (c *QueueClient) ReportTask(ctx context.Context, task Task) error {
 		IsUserStarted:  task.IsUserStarted,
 	}}))
 	return err
+}
+
+func writeTaskSubject(subject TextSubject) *v1.TextTaskSubject {
+	if subject == (TextSubject{}) {
+		return nil
+	}
+	return &v1.TextTaskSubject{VaultId: string(subject.VaultID), Path: subject.Path, Kind: string(subject.Kind)}
 }
 
 func (c *QueueClient) FinishTask(ctx context.Context, id string) error {

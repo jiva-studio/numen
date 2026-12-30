@@ -1,7 +1,11 @@
 // Package work is the unit of work the core shows the user while it runs.
 package work
 
-import "context"
+import (
+	"context"
+
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+)
 
 // What each pass behind a window is called in the list of what is being done. One name each, so a
 // pass that reports itself again replaces itself.
@@ -16,7 +20,8 @@ const (
 // A Task is one unit of work as presented to the user. Error is the key of the sentence that says why it failed, and
 // Cause is the technical error behind it, which goes to the log.
 type Task struct {
-	ID string
+	ID          string
+	TextSubject TextSubject
 
 	Title string
 	About string
@@ -37,6 +42,32 @@ type Task struct {
 	PluginID, PluginName string
 
 	Cancel context.CancelFunc
+}
+
+// TextSubject identifies the text a task produces. Its zero value describes work without a text.
+type TextSubject struct {
+	VaultID domain.VaultID
+	Path    string
+	Kind    domain.TextKind
+}
+
+// IsComplete reports whether the subject specifies one text.
+func (s TextSubject) IsComplete() bool {
+	return s.VaultID != "" && s.Path != "" && s.Kind != ""
+}
+
+// SelectTasks returns the work for this subject. The zero value selects every task.
+func (s TextSubject) SelectTasks(tasks []Task) []Task {
+	if s == (TextSubject{}) {
+		return tasks
+	}
+	var selected []Task
+	for _, task := range tasks {
+		if task.TextSubject == s {
+			selected = append(selected, task)
+		}
+	}
+	return selected
 }
 
 // Kind is what an entry of the list of tasks is.

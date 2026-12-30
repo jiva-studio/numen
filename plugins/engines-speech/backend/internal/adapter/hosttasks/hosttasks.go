@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/transcript"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/ports"
 )
 
@@ -73,6 +74,7 @@ func (t Tasks) show(ctx context.Context, task host.Task) {
 func newTask(job ports.Job, title string) host.Task {
 	return host.Task{
 		ID: job.GetTaskID(), Title: title, Detail: job.Path, IsUserStarted: job.Origin != ports.Automatic,
+		TextSubject:    host.TextSubject{VaultID: job.Vault, Path: job.Path, Kind: transcript.TextKind},
 		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "",
 	}
 }

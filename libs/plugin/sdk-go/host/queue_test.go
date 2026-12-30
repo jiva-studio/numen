@@ -126,6 +126,7 @@ func TestQueueClientReportsAndFinishesTasks(t *testing.T) {
 	client, q := newQueueClient(t)
 
 	task := host.Task{ID: "a.mp3", Title: "task.transcribe", Params: map[string]string{"file": "a.mp3"}, Detail: "a.mp3", CompletedCount: 4, TotalCount: 60, Unit: host.UnitSeconds, IsUserStarted: true}
+	task.TextSubject = host.TextSubject{VaultID: "notes", Path: "a.mp3", Kind: "transcript"}
 	if err := client.ReportTask(t.Context(), task); err != nil {
 		t.Fatal(err)
 	}
@@ -136,6 +137,10 @@ func TestQueueClientReportsAndFinishesTasks(t *testing.T) {
 		t.Fatalf("the host received %d tasks, want 1", len(q.reported))
 	}
 	got := q.reported[0]
+	subject := got.GetTextSubject()
+	if subject.GetVaultId() != "notes" || subject.GetPath() != "a.mp3" || subject.GetKind() != "transcript" {
+		t.Errorf("the host received subject %v", subject)
+	}
 	if got.GetId() != "a.mp3" || got.GetTitle() != "task.transcribe" || !maps.Equal(got.GetParams(), task.Params) || got.GetDetail() != "a.mp3" || got.GetCompletedCount() != 4 ||
 		got.GetTotalCount() != 60 || got.GetUnit() != v1.Unit_UNIT_SECONDS || !got.GetIsUserStarted() {
 		t.Errorf("the host received %v", got)

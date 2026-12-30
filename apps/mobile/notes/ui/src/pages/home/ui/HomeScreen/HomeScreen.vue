@@ -51,7 +51,7 @@ const footHeight = ref(0)
 const notice = useNotice(props.device.timer, () => props.device.dictationError)
 const problems = useVaultListProblems(props.menu, isVaultsOpen, props.device.storage, notice.show)
 const pages = useNavigationStack()
-const audio = useRecordingPage(props.files.text, props.device.timer, pages, notice.show)
+const audio = useRecordingPage(props, pages, notice.show)
 const recent = useRecentNotes(props.vault.id, props.device.storage, props.device.timer)
 const items = useVaultItems({
   files: props.files,

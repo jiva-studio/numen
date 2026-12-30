@@ -84,6 +84,9 @@
     "numen.v1.TextService": {
       "ReadLiveText": true
     },
+    "numen.v1.WindowService": {
+      "WatchTasks": true
+    },
     "numen.v1.ThemeService": {
       "ListThemes": true,
       "ReadTheme": true,
@@ -135,6 +138,12 @@
     "numen.v1.TextService": [
       "CreateTextEdit"
     ],
+    "numen.v1.WindowService": [
+      "WatchWindowClose",
+      "ReportPendingWork",
+      "GetCurrentVault",
+      "CancelTask"
+    ],
     "numen.v1.ThemeService": [
       "WatchThemes"
     ],
@@ -180,7 +189,6 @@
     "numen.v1.SearchSourceService",
     "numen.v1.TextVersionService",
     "numen.v1.VaultProviderService",
-    "numen.v1.WindowService",
     "numen.v1.WorkspaceService"
   ]
 }

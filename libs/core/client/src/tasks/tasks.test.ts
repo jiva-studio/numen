@@ -4,7 +4,7 @@ import { create } from '@bufbuild/protobuf'
 import { WatchTasksResponseSchema } from '@numen/protocol'
 import { TASK_KIND, TASK_UNIT, createWindowRpc } from '../clients'
 import { createCoreTransport, createLostConnection } from '../testing'
-import { createTaskClient, type TaskRpc } from './tasks'
+import { createTaskClient, createTaskWatchClient, type TaskRpc } from './tasks'
 
 const request = { watchTasks: vi.fn(), cancelTask: vi.fn() }
 
@@ -112,5 +112,39 @@ describe('a cancel', () => {
     request.cancelTask.mockRejectedValue(createLostConnection('not found'))
 
     await expect(tasks.cancelTask('gone')).rejects.toThrow('not found')
+  })
+})
+
+describe('the tasks of a text', () => {
+  const textSubject = { vaultId: 'library', path: 'Talks/Spring tide.mp3', kind: 'transcript' }
+  const client = createTaskWatchClient(
+    createWindowRpc(createCoreTransport({ windowService: request })),
+    'editor',
+    textSubject,
+  )
+
+  it('reads the empty list once the core confirms the requested text', async () => {
+    request.watchTasks.mockImplementation(async function* () {
+      yield { textSubject, tasks: [] }
+    })
+
+    expect(await readAll(client.watchTasks(new AbortController().signal))).toStrictEqual([[]])
+    expect(request.watchTasks.mock.lastCall?.[0]).toMatchObject({ windowId: 'editor', textSubject })
+  })
+
+  it.each([
+    undefined,
+    { ...textSubject, vaultId: 'other' },
+    { ...textSubject, path: 'Talks/Other.mp3' },
+    { ...textSubject, kind: 'recognition' },
+  ])('rejects a later snapshot with a different or missing subject %s', async (subject) => {
+    request.watchTasks.mockImplementation(async function* () {
+      yield { textSubject, tasks: [] }
+      yield { textSubject: subject, tasks: [] }
+    })
+    const updates = client.watchTasks(new AbortController().signal)
+
+    expect((await updates.next()).value).toStrictEqual([])
+    await expect(updates.next()).rejects.toThrow('The core did not confirm the requested text')
   })
 })

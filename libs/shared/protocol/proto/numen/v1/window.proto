@@ -41,12 +41,25 @@ message WatchTasksRequest {
   // The window this is asked of. A question naming another window than the one
   // answering it is not answered.
   string window_id = 1;
+
+  // Set to follow only work on this text. All three fields are required when set.
+  TextTaskSubject text_subject = 2;
 }
 
 message WatchTasksResponse {
   // Reported tasks and notices, ordered by when the window first received each
   // one. Each message carries the full list.
   repeated Task tasks = 1;
+
+  // The filter applied to this snapshot, including an empty snapshot.
+  TextTaskSubject text_subject = 2;
+}
+
+// TextTaskSubject identifies the text a task produces for a file.
+message TextTaskSubject {
+  string vault_id = 1;
+  string path = 2;
+  string kind = 3;
 }
 
 // Task is one piece of work the application runs for the window.
@@ -87,6 +100,9 @@ message Task {
   // The values of the parameters of title and failure_reason, where these are
   // keys of the locale files of the plugin.
   map<string, string> params = 13;
+
+  // Set for work that produces a text of a file.
+  TextTaskSubject text_subject = 14;
 }
 
 enum TaskKind {

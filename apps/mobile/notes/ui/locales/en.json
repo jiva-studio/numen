@@ -25,6 +25,8 @@
   "note.notOpened": "Note not opened",
   "note.notSaved": "Note not saved",
   "fileText.transcribe": "Transcribe",
+  "fileText.stopped": "Transcription stopped.",
+  "fileText.retry": "Transcribe again",
   "fileText.loading": "Reading transcript…",
   "fileText.pending": "Transcription requested…",
   "fileText.notTranscribed": "Transcription failed",
