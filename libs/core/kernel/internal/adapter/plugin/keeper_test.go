@@ -409,7 +409,7 @@ func TestAPersistentPluginOfAnotherVersionIsStartedAgainWhenTheKeeperKeepsItAgai
 	}
 }
 
-func TestNoPluginStartsWhileOneIsKeptStopped(t *testing.T) {
+func TestRunStoppedDelaysTheStartsOfPlugins(t *testing.T) {
 	host := newKeptHost(t)
 	host.Management.Keeper.KeepAll(t.Context())
 	host.waitForRunning(t, keptPlugin)

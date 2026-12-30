@@ -3,13 +3,13 @@ package vaultwiring
 import (
 	"context"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/datafiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultabsent"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -61,9 +61,9 @@ func NewCompleteListReport(c Parts, db *Index, plugins textversion.InstalledPlug
 func NewRemoveFileList(
 	c Parts, db *Index, plugins textversion.InstalledPlugins, report func(domain.VaultID, []string), wake textversion.VaultReport,
 ) *file.RemoveFileList {
-	refresh := func() indexing.Refresher { return CreateRefresh(c, db, db.Notes().Repository()) }
+	refresh := hostvault.NewIndexRefresh(CreateRefresh(c, db, db.Notes().Repository()))
 	return file.NewRemoveFileList(file.RemoveFileListDeps{
-		Lists: db.Vaults().AbsentFiles(), Index: indexing.NewUpdateIndex(refresh).Execute,
+		Lists: db.Vaults().AbsentFiles(), Index: refresh.UpdateIndex,
 		ReportFiles: report, ReportComplete: textversion.NewCompleteListReport(newLostTexts(c, db, plugins), wake).Report,
 	})
 }
