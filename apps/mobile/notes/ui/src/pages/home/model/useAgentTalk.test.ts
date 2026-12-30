@@ -165,6 +165,31 @@ function createHeldAgent() {
   }
 }
 
+function createHeldArchive() {
+  const archive = chathistorytest.createMemoryArchive(getNow)
+  let hold: Promise<void> | undefined
+  return {
+    archive: {
+      ...archive,
+      getMessages: async (query: Parameters<typeof archive.getMessages>[0]) => {
+        await hold
+        return archive.getMessages(query)
+      },
+    },
+    /** Holds the reads that start while `run` runs, and returns what lets them end. */
+    holdReads: async (run: () => Promise<void>) => {
+      let release: () => void = () => undefined
+      hold = new Promise<void>((resolve) => (release = resolve))
+      await run()
+      hold = undefined
+      return async () => {
+        release()
+        await flushPromises()
+      }
+    },
+  }
+}
+
 const openWords = (options: TalkOptions = {}) => openTalk({ ask: answerInWords, ...options })
 
 type Talk = Awaited<ReturnType<typeof openTalk>>
@@ -387,7 +412,50 @@ describe('a message sent outside a chat page', () => {
     await opened.send('Yes, add it')
 
     const [first, second] = listChatIds(opened)
+    expect(opened.getQuestions()).toHaveLength(2)
     expect(second === first).toBe(isContinued)
+    expect(listEarlier(opened)[1]).toHaveLength(isContinued ? 2 : 0)
+  })
+
+  it('leaves the chat started while the age of the last one was read', async () => {
+    const { archive, holdReads } = createHeldArchive()
+    const opened = await openWords({ archive })
+    await opened.send('Plan the beds')
+    wait(31 * MINUTE)
+    const release = await holdReads(() => opened.send('Order peas'))
+    opened.talk.newChat()
+    await flushPromises()
+    const shown = opened.talk.talk.chats.value
+    await release()
+
+    expect(opened.getQuestions()).toHaveLength(2)
+    expect(opened.talk.talk.chats.value).toEqual(shown)
+    expect(opened.talk.talk.card.value).toBeNull()
+
+    opened.stack.pop()
+    await opened.send('Buy a hose')
+    expect(new Set(listChatIds(opened)).size).toBe(3)
+  })
+
+  it('continues the chat written to on its page while the age of the last one was read', async () => {
+    const { archive, holdReads } = createHeldArchive()
+    const opened = await openWords({ archive })
+    await opened.send('Plan the beds')
+    wait(31 * MINUTE)
+    const release = await holdReads(() => opened.send('Order peas'))
+    opened.talk.newChat()
+    await flushPromises()
+    await opened.send('Buy a hose')
+    await release()
+    opened.stack.pop()
+
+    await opened.send('A long one')
+
+    const questions = opened.getQuestions()
+    const getChatId = (text: string) => questions.find((question) => question.text === text)?.chatId
+    expect(questions).toHaveLength(4)
+    expect(getChatId('A long one')).toBe(getChatId('Buy a hose'))
+    expect(getChatId('Order peas')).not.toBe(getChatId('Buy a hose'))
   })
 
   it('counts the 30 minutes to the moment it was sent', async () => {
@@ -417,7 +485,9 @@ describe('a message sent outside a chat page', () => {
     await opened.send('Order peas')
 
     const [first, second] = listChatIds(opened)
+    expect(opened.getQuestions()).toHaveLength(2)
     expect(second).not.toBe(first)
+    expect(listEarlier(opened)[1]).toEqual([])
   })
 
   it('goes back to the bar while the chat is being answered, also after 30 minutes', async () => {

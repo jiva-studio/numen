@@ -152,23 +152,29 @@ export function createTurnSender(
 
   const { saveTurn, finish, reject } = createTurnEnd(options, chats, archive, { answer, tasks })
 
+  const moveToNewChat = (previousId: string, run: number): TurnTarget => {
+    const target = createNewTarget()
+    tasks.release(previousId, run)
+    tasks.claim(target.chatId, run)
+    lastChat.replace(previousId, target.chatId)
+    answer.showTurn(target.chatId, run, { step: '', text: '', isRunning: true })
+    return target
+  }
+
   const sendTurn = async (
     text: string,
-    target: TurnTarget,
+    requested: TurnTarget,
     snapshot: SendSnapshot & { readonly startedAt: number; readonly sentAt: number },
   ): Promise<void> => {
     const { startedAt, sentAt, screen } = snapshot
-    const { chatId, isCard } = target
     const run = (runs += 1)
-    if (!tasks.claim(chatId, run)) return options.onRejected(text)
-    lastChat.remember(chatId)
-    answer.start(chatId, run, isCard)
+    if (!tasks.claim(requested.chatId, run)) return options.onRejected(text)
+    lastChat.remember(requested.chatId)
+    answer.start(requested.chatId, run, requested.isCard)
     const selected = archive.opened.value
-    const previous = await readPrevious(archive, chats, target, sentAt)
-    if (previous.ok && !previous.value) {
-      tasks.release(chatId, run)
-      return sendTurn(text, createNewTarget(), snapshot)
-    }
+    const previous = await readPrevious(archive, chats, requested, sentAt)
+    const target = previous.ok && !previous.value ? moveToNewChat(requested.chatId, run) : requested
+    const { chatId } = target
     const prepared = await prepareTurn({ options, history }, { chatId, text, screen }, previous)
     const readyAt = clock.now()
     recordTiming('request-ready', startedAt, readyAt)
