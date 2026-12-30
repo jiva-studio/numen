@@ -9,6 +9,7 @@ import type * as Capacitor from '@capacitor/core'
 import type { HostServices, PluginContext } from '@numen/plugin-host'
 import { startMobileApp } from './startMobileApp'
 import { startPhonePlugins } from './plugins/startPhonePlugins'
+import { createEnvelope } from '@/shared/testing/openStream'
 import { PHONE_VAULT_ID, createStatusChange, createWireVault } from '@/shared/testing/syncWire'
 
 const native = vi.hoisted(() => ({
@@ -70,17 +71,6 @@ function answerCore(replies: Replies = {}): string[] {
     return new Response('{}', { headers: { 'content-type': 'application/json' } })
   })
   return called
-}
-
-const encoder = new TextEncoder()
-
-function createEnvelope(message: object, isEnd = false): Uint8Array {
-  const body = encoder.encode(JSON.stringify(message))
-  const envelope = new Uint8Array(5 + body.length)
-  envelope[0] = isEnd ? 2 : 0
-  new DataView(envelope.buffer).setUint32(1, body.length)
-  envelope.set(body, 5)
-  return envelope
 }
 
 const createCoreStream = (messages: readonly object[]) => (): Response => {

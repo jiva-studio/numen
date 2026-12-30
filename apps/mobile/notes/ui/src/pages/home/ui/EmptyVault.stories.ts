@@ -1,6 +1,6 @@
 /**
- * A phone whose one vault holds nothing yet: what Plex and the notes say then, and the first note made from Plex. The notes
- * of a synced vault say whether they are downloading, or why they are not.
+ * A phone whose one vault holds nothing yet: what Plex and the notes say then, and the first note made from Plex. Both say
+ * of a synced vault whether its notes are downloading, or why they are not.
  * Create note asks for the title in the search, as every note made on the phone is named.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
@@ -17,6 +17,12 @@ const meta: Meta = {
 export default meta
 type Story = StoryObj
 
+const FAILED_DOWNLOAD = {
+  state: 'connected',
+  phase: 'waiting',
+  failure: "Can't connect right now. Check your internet connection and try again.",
+} as const
+
 const typeTitle = async (canvas: HTMLElement, title: string) => {
   const field = within(canvas).getByRole('searchbox')
   await waitFor(() => expect(field).toHaveFocus())
@@ -29,6 +35,26 @@ export const AnEmptyVault: Story = {
     const plex = within(within(canvasElement).getByRole('region', { name: 'Plex' }))
     await expect(await plex.findByText('No notes in this vault')).toBeVisible()
     await expect(plex.getByRole('button', { name: 'Create note' })).toBeVisible()
+  },
+}
+
+/** Plex of a synced vault whose first download runs. */
+export const ThePlexOfADownloadingVault: Story = {
+  parameters: { trouble: { syncedVault: { state: 'connected', phase: 'syncing' } } },
+  play: async ({ canvasElement }) => {
+    const plex = within(within(canvasElement).getByRole('region', { name: 'Plex' }))
+    await expect(await plex.findByText('Downloading notes…')).toBeVisible()
+    await expect(plex.queryByRole('button', { name: 'Create note' })).toBeNull()
+  },
+}
+
+/** Plex of a synced vault whose first download failed, with the reason. */
+export const ThePlexOfAVaultNotDownloaded: Story = {
+  parameters: { trouble: { syncedVault: FAILED_DOWNLOAD } },
+  play: async ({ canvasElement }) => {
+    const plex = within(within(canvasElement).getByRole('region', { name: 'Plex' }))
+    await expect(await plex.findByText('Vault not downloaded')).toBeVisible()
+    await expect(plex.getByText(FAILED_DOWNLOAD.failure)).toBeVisible()
   },
 }
 
@@ -55,18 +81,11 @@ export const TheNotesOfADownloadingVault: Story = {
 
 /** A synced vault whose first download failed, with the reason. */
 export const TheNotesOfAVaultNotDownloaded: Story = {
-  parameters: {
-    trouble: {
-      syncedVault: {
-        state: 'connected',
-        phase: 'waiting',
-        failure: "Can't connect right now. Check your internet connection and try again.",
-      },
-    },
-  },
+  parameters: { trouble: { syncedVault: FAILED_DOWNLOAD } },
   play: async ({ canvasElement }) => {
     await openView(canvasElement, 'Notes')
-    const failure = await within(canvasElement).findByTestId('notes-not-downloaded')
+    const notes = within(within(canvasElement).getByRole('region', { name: 'Notes' }))
+    const failure = await notes.findByTestId('notes-not-downloaded')
     await expect(failure).toHaveTextContent('Vault not downloaded')
     await expect(failure).toHaveTextContent('Check your internet connection')
   },
