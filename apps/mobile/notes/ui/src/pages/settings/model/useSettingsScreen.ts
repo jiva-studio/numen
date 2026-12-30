@@ -54,6 +54,7 @@ export function useSettingsScreen(
       subscription: apis.subscription,
       getAccount: () => sync.phoneIdentity.value?.accountFingerprint,
     }),
+    apis.purchases.store,
   )
   onScopeDispose(
     apis.purchases.watchConfirmed(() => {

@@ -20,12 +20,7 @@ import { ActionSheet, PageNote, SettingsGroup, ValueRow } from '@numen/mobile-ui
 import { formatBytes, reportFailure, runInBackground } from '@numen/ui'
 import { formatSubscriptionDate } from '@/entities/subscription'
 import { useUsage, type UsageApi } from '@/entities/usage'
-import {
-  createStoreManagement,
-  isStoreUnavailable,
-  RestoreNoticeSheet,
-  type StoreApi,
-} from '@/features/store-purchase'
+import { isStoreUnavailable, RestoreNoticeSheet } from '@/features/store-purchase'
 import { t } from '@/shared/lib/t'
 import type { SubscriptionState } from '../../model/useSubscription'
 import SubscriptionPlaceholder from './SubscriptionPlaceholder.vue'
@@ -36,7 +31,6 @@ import UsageCard from './UsageCard.vue'
 const props = defineProps<{
   sub: SubscriptionState
   legal: { readonly terms: string; readonly privacy: string }
-  store: StoreApi
   usage: UsageApi
 }>()
 
@@ -49,20 +43,12 @@ const { usage: used } = useUsage(props.usage, ref(true))
 const isKnown = computed(() => current.value !== undefined)
 const isAwaited = !isKnown.value
 const isBuying = computed(() => props.sub.isBuying.value)
-const isManagedHere = computed(
-  () =>
-    current.value?.store === props.store.name && props.sub.state.choice.value?.role !== 'member',
-)
 const isPaymentFailed = computed(
   () => current.value?.state === 'paymentFailed' || current.value?.state === 'onHold',
 )
 const isCancelAsked = ref(false)
 const isPlanChoiceShown = false
 const planName = computed(() => props.sub.plan.value?.name ?? '')
-const management = createStoreManagement(
-  props.store,
-  () => props.sub.plan.value?.storeProduct?.productId ?? '',
-)
 const { isBusy, isPaidForOtherIdentity, notice, restore } = props.sub.purchase
 const { notice: restoreNotice } = restore
 const isRestoreShown = computed(
@@ -92,11 +78,11 @@ function onRestore(): void {
 }
 
 function onManage(): void {
-  management.openManagement()
+  props.sub.management.openManagement()
 }
 
 function onUpdatePaymentMethod(): void {
-  management.openPaymentMethod()
+  props.sub.management.openPaymentMethod()
 }
 </script>
 
@@ -134,7 +120,10 @@ function onUpdatePaymentMethod(): void {
     </SettingsGroup>
     <SubscriptionPlans v-else :sub="sub" />
   </template>
-  <SettingsGroup v-else-if="isManagedHere" :class="{ 'subscription-page__arrived': isAwaited }">
+  <SettingsGroup
+    v-else-if="sub.isManagedHere.value"
+    :class="{ 'subscription-page__arrived': isAwaited }"
+  >
     <ValueRow
       v-if="isPaymentFailed"
       :title="t('settings.subscription.updatePaymentMethod')"

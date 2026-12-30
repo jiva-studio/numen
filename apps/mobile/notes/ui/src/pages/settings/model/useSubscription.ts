@@ -1,22 +1,28 @@
 /**
  * The last known subscription of the identity in Numen Account with the plans and the choice of the account server,
- * which `load` reads again, the period the plans are shown for, and the purchase of a plan. `subscription` is undefined while it is not known
- * whether there is one, and null when there is none, as on a phone without an identity.
+ * which `load` reads again, the period the plans are shown for, the purchase of a plan, and the pages of the store of the
+ * phone, where the person manages a subscription that has `isManagedHere`: one they bought there themselves. `subscription`
+ * is undefined while it is not known whether there is one, and null when there is none, as on a phone without an identity.
  */
 import { computed, ref, watch } from 'vue'
 import type { SubscriptionApi } from '@/entities/subscription'
-import type { StorePurchaseState } from '@/features/store-purchase'
+import { createStoreManagement, type StoreApi, type StorePurchaseState } from '@/features/store-purchase'
 
-export function useSubscription(api: SubscriptionApi, purchase: StorePurchaseState) {
+export function useSubscription(api: SubscriptionApi, purchase: StorePurchaseState, store: StoreApi) {
   const subscription = api.current
   const choice = computed(() => api.known.value?.choice ?? null)
   const plans = computed(() => api.known.value?.plans ?? [])
   /** Whether the identity has no plan in force: it never had one, or the subscription expired. */
   const isBuying = computed(() => subscription.value === null || subscription.value?.state === 'expired')
+  const isManagedHere = computed(
+    () => subscription.value?.store === store.name && choice.value?.role !== 'member',
+  )
   const isYearly = ref(false)
   const problem = ref('')
 
   const plan = computed(() => plans.value.find((one) => one.id === subscription.value?.planId) ?? null)
+
+  const management = createStoreManagement(store, () => plan.value?.storeProduct?.productId ?? '')
 
   watch(
     plan,
@@ -35,6 +41,8 @@ export function useSubscription(api: SubscriptionApi, purchase: StorePurchaseSta
     hasNoIdentity: api.hasNoIdentity,
     plan,
     isBuying,
+    isManagedHere,
+    management,
     purchase,
     load,
   }
