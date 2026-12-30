@@ -30,11 +30,12 @@ func (d *VectorIndex) FitVectors(ctx context.Context, dims int, recipe, name str
 	if err != nil {
 		return err
 	}
-	filledBy, recorded, err := readCoarseRecipe(ctx, d.write)
+	filledBy, modelWidth, err := readCoarseRecipe(ctx, d.write)
 	if err != nil {
 		return err
 	}
-	if target == dims && recorded && filledBy == recipe {
+	coarseWidth := 8 * vector.GetCoarseByteCount(dims)
+	if target == coarseWidth && modelWidth == dims && filledBy == recipe {
 		if _, err := sqlwrite.Exec(ctx, d.write, recordRecipe, recipe, name, dims); err != nil {
 			return fmt.Errorf("record the name of the recipe: %w", err)
 		}
@@ -42,18 +43,18 @@ func (d *VectorIndex) FitVectors(ctx context.Context, dims int, recipe, name str
 	}
 
 	return sqlwrite.RunInTransaction(ctx, d.write, func(tx *sqlwrite.Transaction) error {
-		return rebuildCoarse(ctx, tx, dims, recipe, name)
+		return rebuildCoarse(ctx, tx, dims, coarseWidth, recipe, name)
 	})
 }
 
-func rebuildCoarse(ctx context.Context, tx *sqlwrite.Transaction, dims int, recipe, name string) error {
+func rebuildCoarse(ctx context.Context, tx *sqlwrite.Transaction, dims, coarseWidth int, recipe, name string) error {
 	for _, statement := range []string{
 		`DROP TABLE IF EXISTS chunks_vec`,
 		fmt.Sprintf(`CREATE VIRTUAL TABLE chunks_vec USING vec0 (
 			chunk_id integer primary key,
 			vault_id integer,
 			coarse   bit[%d]
-		)`, dims),
+		)`, coarseWidth),
 	} {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return fmt.Errorf("fit the vector index to %d dimensions: %w", dims, err)
@@ -76,16 +77,19 @@ func rebuildCoarse(ctx context.Context, tx *sqlwrite.Transaction, dims int, reci
 const recordRecipe = `INSERT INTO vector_recipes (recipe, name, width) VALUES (?, ?, ?)
 	ON CONFLICT (recipe) DO UPDATE SET name = excluded.name, width = excluded.width`
 
-func readCoarseRecipe(ctx context.Context, db *sql.DB) (string, bool, error) {
+func readCoarseRecipe(ctx context.Context, db *sql.DB) (string, int, error) {
 	var recipe string
-	err := db.QueryRowContext(ctx, `SELECT recipe FROM coarse_recipe WHERE id = 1`).Scan(&recipe)
+	var width int
+	err := db.QueryRowContext(ctx, `SELECT c.recipe, COALESCE(r.width, 0)
+		FROM coarse_recipe c LEFT JOIN vector_recipes r ON r.recipe = c.recipe
+		WHERE c.id = 1`).Scan(&recipe, &width)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", false, nil
+		return "", 0, nil
 	}
 	if err != nil {
-		return "", false, fmt.Errorf("which recipe filled the vector index: %w", err)
+		return "", 0, fmt.Errorf("which recipe filled the vector index: %w", err)
 	}
-	return recipe, true, nil
+	return recipe, width, nil
 }
 
 func fillCoarse(ctx context.Context, tx *sqlwrite.Transaction, dims int, recipe string) (err error) {

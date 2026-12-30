@@ -41,7 +41,7 @@ func TestAFitThatFailsPreservesTheVectorIndexAsItWas(t *testing.T) {
 		breaks func(string) bool
 	}{
 		{"reading the width", containing("name = 'chunks_vec'")},
-		{"reading the recipe", containing("SELECT recipe FROM coarse_recipe")},
+		{"reading the recipe", containing("FROM coarse_recipe c")},
 		{"beginning the transaction", func(query string) bool { return query == "BEGIN" }},
 		{"dropping the old index", containing("DROP TABLE IF EXISTS chunks_vec")},
 		{"reading the vectors the recipe holds", containing("FROM vectors v JOIN chunks")},
@@ -141,8 +141,36 @@ func TestTheNarrowestWidthIsFitted(t *testing.T) {
 	if err := db.Chunks().VectorIndex().FitVectors(t.Context(), 1, testRecipe, "test model"); err != nil {
 		t.Fatal(err)
 	}
-	if width, _ := readWidth(t, db); width != 1 {
-		t.Errorf("the vector index holds width %d, want 1", width)
+	if width, _ := readWidth(t, db); width != 8 {
+		t.Errorf("the coarse index holds %d bits, want 8", width)
+	}
+	if _, width, err := readCoarseRecipe(t.Context(), db.write); err != nil || width != 1 {
+		t.Errorf("the recipe holds width %d, error %v, want 1", width, err)
+	}
+}
+
+func TestFittingWidthsThatShareTheSameByteCount(t *testing.T) {
+	t.Parallel()
+	db, faults := openBreakingDB(t)
+	index := db.Chunks().VectorIndex()
+	const dims = 300
+	recipe := narrowRecipe(dims)
+	if err := index.FitVectors(t.Context(), dims, recipe, "test model"); err != nil {
+		t.Fatal(err)
+	}
+	embedAtWidth(t, db, getFirstVault(), dims)
+
+	faults.breakOn(t, "DROP TABLE IF EXISTS chunks_vec")
+	err := index.FitVectors(t.Context(), dims, recipe, "renamed model")
+	faults.stop()
+	if err != nil {
+		t.Fatalf("refitting the same width rebuilt the index: %v", err)
+	}
+	if err := index.FitVectors(t.Context(), 304, recipe, "wider model"); err != nil {
+		t.Fatal(err)
+	}
+	if rows := countRows(t, db, `SELECT count(*) FROM chunks_vec`); rows != 0 {
+		t.Errorf("got %d rows for the wider model, want 0", rows)
 	}
 }
 
@@ -193,11 +221,11 @@ func TestAWidthThatCannotBeReadIsNothing(t *testing.T) {
 func TestARecipeThatCannotBeReadIsReported(t *testing.T) {
 	t.Parallel()
 	db, faults := openBreakingDB(t)
-	faults.breakOn(t, "SELECT recipe FROM coarse_recipe")
-	recipe, recorded, err := readCoarseRecipe(t.Context(), db.write)
+	faults.breakOn(t, "FROM coarse_recipe c")
+	recipe, width, err := readCoarseRecipe(t.Context(), db.write)
 	faults.stop()
-	if !errors.Is(err, errBroken) || recipe != "" || recorded {
-		t.Errorf("got %q, %v, %v", recipe, recorded, err)
+	if !errors.Is(err, errBroken) || recipe != "" || width != 0 {
+		t.Errorf("got %q, %d, %v", recipe, width, err)
 	}
 }
 

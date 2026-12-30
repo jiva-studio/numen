@@ -2,13 +2,18 @@ package vector
 
 import "math"
 
+// GetCoarseByteCount includes the last byte even when only some of its bits hold dimensions.
+func GetCoarseByteCount(dimensions int) int {
+	return (dimensions + 7) / 8
+}
+
 // QuantizeBits keeps one bit per dimension: the sign, which is the coarse pass's whole
 // question. Dimension i is bit 7-i%8 of byte i/8, so the first dimension is the
 // most significant bit of the first byte and a bit string reads left to right.
 //
 // A dimension that is exactly zero is stored as a zero bit.
 func QuantizeBits(v []float32) []byte {
-	out := make([]byte, (len(v)+7)/8)
+	out := make([]byte, GetCoarseByteCount(len(v)))
 	for i, x := range v {
 		if x > 0 {
 			out[i/8] |= 1 << (7 - uint(i)%8)
@@ -23,7 +28,7 @@ func QuantizeBits(v []float32) []byte {
 //
 // A dimension that quantized to zero is stored as a zero bit.
 func QuantizeCoarse(q []int8) []byte {
-	out := make([]byte, (len(q)+7)/8)
+	out := make([]byte, GetCoarseByteCount(len(q)))
 	for i, x := range q {
 		if x > 0 {
 			out[i/8] |= 1 << (7 - uint(i)%8)

@@ -149,8 +149,8 @@ func TestAnIndexThatRecordsNoRecipeIsFilledOnceAndThenRecorded(t *testing.T) {
 			t.Errorf("chunk %d still holds %x", id, got[:2])
 		}
 	}
-	if got, recorded, err := readCoarseRecipe(t.Context(), db.write); err != nil || !recorded || got != testRecipe {
-		t.Errorf("recorded recipe = %q, %v, %v", got, recorded, err)
+	if got, width, err := readCoarseRecipe(t.Context(), db.write); err != nil || width != 1024 || got != testRecipe {
+		t.Errorf("recorded recipe = %q, width = %d, error = %v", got, width, err)
 	}
 }
 
@@ -176,8 +176,8 @@ func TestAChunkTheNewRecipeContainsNoVectorForGetsNoCoarseRow(t *testing.T) {
 func TestAFreshIndexContainsTheRecipeTableAndNoRecipe(t *testing.T) {
 	t.Parallel()
 	db := openDB(t)
-	if _, recorded, err := readCoarseRecipe(t.Context(), db.write); err != nil || recorded {
-		t.Errorf("a fresh index records %v, %v", recorded, err)
+	if recipe, width, err := readCoarseRecipe(t.Context(), db.write); err != nil || recipe != "" || width != 0 {
+		t.Errorf("a fresh index records %q, width = %d, error = %v", recipe, width, err)
 	}
 }
 
