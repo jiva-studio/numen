@@ -12,7 +12,9 @@ struct ScreenLock {
     /// Shows the reason and waits for the person. A phone with no passcode passes, and a lock that did not pass throws.
     func check(_ reason: String) async throws -> Outcome {
         do {
-            try await createContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
+            let hasPassed = try await createContext().evaluatePolicy(
+                .deviceOwnerAuthentication, localizedReason: reason)
+            guard hasPassed else { throw LAError(.authenticationFailed) }
             return .passed
         } catch LAError.passcodeNotSet {
             return .passed
