@@ -79,15 +79,11 @@ function canShowQuestion(archive: Archive, target: TurnTarget, selected: Message
 
 type PreviousTurns = Result<readonly ChatTurn[] | undefined, string>
 
-async function readPrevious(
+async function readPageTurns(
   archive: Archive,
   chats: Ref<readonly Chat[]>,
-  target: TurnTarget,
-  sentAt: number,
+  chatId: string,
 ): Promise<PreviousTurns> {
-  const { chatId, isCard, isNewChat } = target
-  if (isNewChat) return asValue([])
-  if (isCard) return archive.readLatest(chatId, sentAt - CONTINUATION_MS)
   const page = archive.opened.value
   const turns = chats.value.find((chat) => chat.id === chatId)?.turns ?? []
   if (page?.chatId === chatId && (page.hasLater || turns.at(-1)?.hasSaveError)) {
@@ -95,6 +91,17 @@ async function readPrevious(
     return latest.ok ? asValue(latest.value.turns) : latest
   }
   return asValue(turns)
+}
+
+async function readPrevious(
+  archive: Archive,
+  chats: Ref<readonly Chat[]>,
+  target: TurnTarget,
+  sentAt: number,
+): Promise<PreviousTurns> {
+  if (target.isNewChat) return asValue([])
+  if (target.isCard) return archive.readLatest(target.chatId, sentAt - CONTINUATION_MS)
+  return readPageTurns(archive, chats, target.chatId)
 }
 
 const createContextualHistory = (history: chathistory.ChatHistoryApi) => ({
