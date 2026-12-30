@@ -2,7 +2,7 @@
 /**
  * Writes the mutation score of every plugin target whose shards all reported, as a measurement
  * of `tools/shared/plugin-quality.mjs`. A target with a missing shard report is left out, so the
- * stored file keeps its previous score.
+ * stored file keeps its previous score. A target with unmeasured efficacy also keeps its score.
  *
  *   node tools/ci-mutation/quality.mjs [--reports <dir>] [--out <file>]
  */

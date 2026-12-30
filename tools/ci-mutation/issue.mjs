@@ -7,7 +7,7 @@
  *
  * The issue is found by the marker in its body. Its body is rewritten on every
  * run; a comment is added only when a mutant survives that did not survive
- * before. Once efficacy reaches `MIN_EFFICACY` (or no survivor is left) the
+ * before. Once efficacy reaches `MIN_EFFICACY` (or no survivor or timeout is left) the
  * issue is closed. A closed issue is never reopened: dropping below the
  * threshold again opens a new issue that names the closed one. `--dry-run`
  * prints the body and touches no issue.
@@ -15,7 +15,7 @@
  * Needs `gh` and `GH_TOKEN`; reads `GITHUB_REPOSITORY`, `GITHUB_SHA`,
  * `GITHUB_SERVER_URL` and `GITHUB_RUN_ID`.
  */
-import { listReports, readMutants, getSurvivors, summarize } from './report.mjs'
+import { formatEfficacy, listReports, readMutants, getSurvivors, summarize } from './report.mjs'
 import { getTarget } from './targets.mjs'
 import { execTool } from '../shared/tools.mjs'
 
@@ -100,7 +100,7 @@ export const renderBody = ({
   previous = null,
   follows = null,
 }) => {
-  const { counts, total, efficacy } = summary
+  const { counts, total } = summary
   const rows = Object.entries(counts)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([status, count]) => `| ${status} | ${count} |`)
@@ -120,7 +120,7 @@ export const renderBody = ({
     'Kill one with a new or stronger test that fails on it, in a `test` pull request that changes test files only.',
     "An equivalent mutant gets the tool's inline directive with the reason; dead code is removed in a separate `refactor` pull request. Production code does not change in a `test` pull request.",
     '',
-    `Last run: ${runUrl} — ${total} mutants, efficacy ${efficacy === null ? 'n/a' : `${efficacy.toFixed(1)}%`}.`,
+    `Last run: ${runUrl} — ${total} mutants, efficacy ${formatEfficacy(summary)}.`,
     '',
     '| Outcome | Mutants |',
     '|---|---|',
@@ -142,10 +142,11 @@ export const renderBody = ({
  * nothing, and the survivors that are new since the body was last written. A
  * new issue after a closed one `follows` the closed one's number.
  */
-export const planIssue = (existing, survivors, efficacy = null) => {
+export const planIssue = (existing, survivors, efficacy = null, timeouts = 0) => {
   const before = existing ? readKeys(existing.body) : new Set()
   const fresh = survivors.filter((one) => !before.has(shorten(one.key)))
   const isOpen = existing?.state === 'OPEN'
+  if (survivors.length === 0 && timeouts > 0 && efficacy === null) return { action: 'none', fresh }
   if (survivors.length === 0 || (efficacy !== null && efficacy >= MIN_EFFICACY))
     return { action: isOpen ? 'close' : 'none', fresh }
   if (isOpen) return { action: 'update', fresh }
@@ -191,7 +192,8 @@ const main = () => {
   const runUrl = `${server}/${repo}/actions/runs/${runId}`
 
   if (isDryRun) {
-    const { action, fresh } = planIssue(undefined, survivors, summary.efficacy)
+    const plan = planIssue(undefined, survivors, summary.efficacy, summary.counts.Timeout)
+    const { action, fresh } = plan
     console.log(
       `${target.name}: ${survivors.length} survivors, ${fresh.length} new, issue ${action}\n`,
     )
@@ -226,7 +228,7 @@ const main = () => {
   const existing = issues
     .filter((one) => isTargetIssue(target.name, one.body))
     .sort((a, b) => (b.state === 'OPEN') - (a.state === 'OPEN') || b.number - a.number)[0]
-  const plan = planIssue(existing, survivors, summary.efficacy)
+  const plan = planIssue(existing, survivors, summary.efficacy, summary.counts.Timeout)
   const { action, fresh } = plan
   const isRewrite = existing && action !== 'create'
   const previous = isRewrite ? readCount(existing.body) : null
@@ -263,9 +265,9 @@ const main = () => {
   if (action === 'close') {
     gh(['issue', 'edit', number, '--body-file', '-'], body)
     const reason =
-      survivors.length === 0
-        ? `Every mutant is killed or silenced as of ${runUrl}.`
-        : `Efficacy reached ${summary.efficacy.toFixed(1)}% (threshold ${MIN_EFFICACY}%) as of ${runUrl}.`
+      survivors.length === 0 && !summary.counts.Timeout
+        ? `No survivors or timeouts as of ${runUrl}.`
+        : `Efficacy reached ${formatEfficacy(summary)} (threshold ${MIN_EFFICACY}%) as of ${runUrl}.`
     gh(['issue', 'close', number, '--comment', reason])
     return
   }

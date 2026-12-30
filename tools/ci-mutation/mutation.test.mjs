@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { calculateMutationScore } from './badge.mjs'
 import {
   getGoCommonPrefix,
   keepFiles,
@@ -469,12 +470,58 @@ test('a Go mutant is placed by the module path its id carries', () => {
   assert.equal(one.path, 'libs/core/kernel/internal/cardid/cardid.go')
 })
 
-test('efficacy counts killed and timed-out mutants against the survivors only', () => {
-  const statuses = ['Killed', 'Killed', 'Timeout', 'Survived', 'NoCoverage', 'CompileError']
+test('a timeout contributes to the denominator and never to the detected count', () => {
+  const statuses = [
+    ...Array(18).fill('Killed'),
+    'Timeout',
+    'Survived',
+    'Survived',
+    'NoCoverage',
+    'CompileError',
+  ]
   const summary = summarize(statuses.map((status) => ({ status })))
-  assert.equal(summary.efficacy, 75)
-  assert.equal(summary.total, 6)
+  assert.equal(summary.efficacy, (100 * 18) / 21)
+  assert.equal(summary.total, 23)
   assert.equal(summary.counts.CompileError, 1)
+})
+
+test('a timeout share of five percent or more leaves efficacy unmeasured', () => {
+  const mutants = [...Array(19).fill({ status: 'Killed' }), { status: 'Timeout' }]
+  assert.equal(summarize(mutants).efficacy, null)
+  assert.equal(summarize(mutants).lowerBound, 95)
+  assert.match(renderSummary('identity', mutants), /1 timed out, .*efficacy not measured/)
+  const body = renderBody({
+    name: 'libs-shared-identity',
+    summary: summarize(mutants),
+    survivors: [],
+    link,
+    runUrl: 'https://example.test/runs/1',
+  })
+  assert.match(body, /efficacy not measured \(at least 95% killed\)/)
+})
+
+test('the badge counts only kills and reports excessive timeouts as unmeasured', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'mutation-badge-'))
+  try {
+    const mutants = [{ status: 'Killed' }, { status: 'Timeout' }, { status: 'NoCoverage' }]
+    writeFileSync(join(dir, 'identity.json'), JSON.stringify(report('', mutants)))
+    assert.deepEqual(calculateMutationScore(dir), {
+      detected: 1,
+      undetected: 0,
+      total: 2,
+      efficacy: null,
+    })
+    const kills = Array(200).fill({ status: 'Killed' })
+    writeFileSync(join(dir, 'other.json'), JSON.stringify(report('', kills)))
+    assert.deepEqual(calculateMutationScore(dir), {
+      detected: 201,
+      undetected: 0,
+      total: 202,
+      efficacy: 99,
+    })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 /* ---------------------------------- Issue --------------------------------- */
@@ -590,6 +637,14 @@ test('reaching the efficacy threshold closes an open issue and leaves others unt
     follows: 7,
   })
   assert.equal(planIssue(undefined, one, MIN_EFFICACY - 0.1).action, 'create')
+})
+
+test('a run with timeouts alone keeps an open issue until the mutants are measured', () => {
+  const open = { state: 'OPEN', body: bodyWith(['aaaaaa1111']) }
+  assert.equal(planIssue(open, [], null, 1).action, 'none')
+  assert.equal(planIssue(undefined, [], null, 1).action, 'none')
+  assert.equal(planIssue(open, [survivor('aaaaaa1111')], null, 1).action, 'update')
+  assert.equal(planIssue(undefined, [survivor('aaaaaa1111')], null, 1).action, 'create')
 })
 
 test('gh passes a buffer large enough for every target issue body', () => {
@@ -729,7 +784,7 @@ test('the job summary counts the outcomes and lists the unnoticed mutants', () =
     [
       '### libs-ui-2-of-3',
       '',
-      '3 mutants, 1 killed, 1 survived, 1 not covered, efficacy 50.0%.',
+      '3 mutants, 1 killed, 1 survived, 0 timed out, 1 not covered, efficacy 50.0%.',
       '',
       '```text',
       'libs/ui/components/src/lib/span.ts:4 not covered EqualityOperator: a > b → a >= b',
@@ -930,6 +985,13 @@ test('the merge keys a shard cache by module paths with the paths its run wrote 
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('a targeted package run measures timed-out mutants again and reuses kills', () => {
+  const cache = goCache([entry('slip39/a.go', 'TIMED OUT'), entry('slip39/b.go', 'KILLED')])
+  const runPaths = { 'a.go': 'slip39/a.go', 'b.go': 'slip39/b.go' }
+  assert.deepEqual(toGoRunCache(cache, runPaths, true).entries, [entry('b.go', 'KILLED')])
+  assert.equal(toGoRunCache(cache, runPaths).entries.length, 2)
 })
 
 const TS_FIRST = 'libs/ui/components/src/lib/file0.ts'

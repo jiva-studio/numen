@@ -93,12 +93,13 @@ export const mapGoRunPaths = (packages) => {
 }
 
 /** A module-keyed gomutants cache reduced to the files of a run and keyed as the run keys them. */
-export const toGoRunCache = (cache, runPaths) => {
+export const toGoRunCache = (cache, runPaths, isTargeted = false) => {
   const byFile = new Map(Object.entries(runPaths).map(([runPath, file]) => [file, runPath]))
   return {
     ...cache,
     entries: (cache.entries ?? [])
       .filter((entry) => byFile.has(entry.rel_file))
+      .filter((entry) => !isTargeted || entry.status !== 'TIMED OUT')
       .map((entry) => ({ ...entry, rel_file: byFile.get(entry.rel_file) })),
   }
 }
