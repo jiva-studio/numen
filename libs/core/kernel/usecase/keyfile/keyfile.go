@@ -41,12 +41,7 @@ func NewGetState(file File) *GetState { return &GetState{file: file} }
 
 // Execute returns how the key file is kept now.
 func (u *GetState) Execute(ctx context.Context) (domainkeyfile.State, error) {
-	state, err := u.file.GetState(ctx)
-	if err != nil {
-		return domainkeyfile.State{}, err
-	}
-	state.Warning = domainkeyfile.GetWarning(state.IsInUse, state.Mode)
-	return state, nil
+	return u.file.GetState(ctx)
 }
 
 // Choose sets how the key file keeps the keys and remembers it for the next start.

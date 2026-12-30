@@ -42,7 +42,6 @@ const createCore = (mode: KeyFileState['mode']) => {
     mode,
     isChoiceNeeded: mode === 'unset',
     isLocked: false,
-    warning: '',
   }
   return {
     getState: vi.fn(() => Promise.resolve(state)),
@@ -195,7 +194,7 @@ describe('the page while it reads how the keys are kept', () => {
     expect(tab.get('[role="status"]').text()).toBe('Loading…')
     expect(getCards(tab)).toStrictEqual([])
 
-    answer({ isInUse: true, mode: 'unset', isChoiceNeeded: true, isLocked: false, warning: '' })
+    answer({ isInUse: true, mode: 'unset', isChoiceNeeded: true, isLocked: false })
     await flushPromises()
 
     expect(tab.find('[role="status"]').exists()).toBe(false)

@@ -174,6 +174,11 @@ func TestARerankWithNoRowOrWithEveryRowFailingIsAQueryError(t *testing.T) {
 	if want := "no reranking service answered: First: unavailable; Second: invalid request"; err.Error() != want {
 		t.Errorf("the error reads %q, want %q", err.Error(), want)
 	}
+	for i, want := range []string{"searchQuery.rerankFailed.unavailable", "searchQuery.rerankFailed.invalidRequest"} {
+		if got := rerankError.Failures[i].Message; got != want {
+			t.Errorf("failure %d has the key %q, want %q", i, got, want)
+		}
+	}
 }
 
 func TestASecondRunReusesTheScoresAndAChangedChunkIsSentAlone(t *testing.T) {

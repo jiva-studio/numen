@@ -8,7 +8,6 @@ const NO_KEYCHAIN: KeyFileState = {
   mode: 'unset',
   isChoiceNeeded: true,
   isLocked: false,
-  warning: 'No keychain.',
 }
 
 const LOCKED: KeyFileState = {

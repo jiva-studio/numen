@@ -9,7 +9,6 @@ export interface KeyFileState {
   readonly mode: KeyFileMode
   readonly isChoiceNeeded: boolean
   readonly isLocked: boolean
-  readonly warning: string
 }
 
 /** A refusal of the core with the reason it gives. */

@@ -35,6 +35,10 @@ export const createProcessHost = (
           latest.processes.map((one) => ({
             ...one,
             healthText: getPluginText(one.pluginId, one.healthText, one.params),
+            details: one.details.map(({ label, value }) => ({
+              label: getPluginText(one.pluginId, label, {}),
+              value,
+            })),
             startedBy: translateHolder(one.pluginId, one.startedBy),
             holders: one.holders.map((holder) => translateHolder(one.pluginId, holder)),
           })),

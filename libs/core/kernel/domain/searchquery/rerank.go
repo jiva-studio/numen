@@ -11,10 +11,13 @@ import (
 // ErrNoReranker is a rerank stage in an installation whose Reranking setting has no row.
 var ErrNoReranker = errors.New("no reranking service is set; add one on the Search page of the settings, under Reranking")
 
-// RerankFailure is one row of the Reranking setting that did not answer.
+// RerankFailure is one row of the Reranking setting that did not answer. Reason is the English words of an error, and
+// Message a key of the sentences of libs/shared/protocol/texts with the values of Params.
 type RerankFailure struct {
 	ConnectionName string
 	Reason         string
+	Message        string
+	Params         map[string]string
 }
 
 // RerankError is a rerank stage that every row of the Reranking setting failed.
@@ -23,16 +26,11 @@ type RerankError struct {
 }
 
 func (e *RerankError) Error() string {
-	return "no reranking service answered: " + e.FormatFailures()
-}
-
-// FormatFailures returns "connection: reason" of each row, joined with a semicolon.
-func (e *RerankError) FormatFailures() string {
 	parts := make([]string, len(e.Failures))
 	for i, f := range e.Failures {
 		parts[i] = f.ConnectionName + ": " + f.Reason
 	}
-	return strings.Join(parts, "; ")
+	return "no reranking service answered: " + strings.Join(parts, "; ")
 }
 
 // RerankReport says which row answered one rerank stage, how many chunks were sent to it and how many

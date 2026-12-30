@@ -224,9 +224,9 @@ func (c *Calls) checkRow(row connection.Row, operation string) (connection.Resol
 	resolved, err := c.resolve(row.ConnectionID)
 	switch {
 	case errors.Is(err, connection.ErrNotFound):
-		return resolved, newSkip(row.ConnectionID, "connection missing"), nil
+		return resolved, newSkip(row.ConnectionID, connection.SkippedConnectionMissing), nil
 	case errors.Is(err, connection.ErrTypeUnavailable):
-		return resolved, newSkip(row.ConnectionID, "type unavailable"), nil
+		return resolved, newSkip(row.ConnectionID, connection.SkippedTypeUnavailable), nil
 	case err != nil:
 		return resolved, nil, err
 	}
@@ -269,15 +269,15 @@ func decideFailure(resolved connection.Resolution, err error) failureDecision {
 	case errors.As(err, &midStream):
 		return decideMidStreamFailure(resolved.Name, midStream.err)
 	case errors.Is(err, errQueueTimeout):
-		return failureDecision{isSkipped: true, skip: newSkip(resolved.Name, "busy")}
+		return failureDecision{isSkipped: true, skip: newSkip(resolved.Name, connection.SkippedBusy)}
 	case errors.As(err, &unavailable):
 		return failureDecision{isSkipped: true, skip: newSkip(resolved.Name, connection.FailureReasonUnavailable.String())}
 	case errors.Is(err, connection.ErrSecretMissing):
-		return failureDecision{isSkipped: true, skip: newSkip(resolved.Name, "key missing")}
+		return failureDecision{isSkipped: true, skip: newSkip(resolved.Name, connection.SkippedKeyMissing)}
 	case errors.Is(err, connection.ErrKeyStore):
-		return failureDecision{isSkipped: true, skip: newSkip(resolved.Name, "key store failed")}
+		return failureDecision{isSkipped: true, skip: newSkip(resolved.Name, connection.SkippedKeyStoreFailed)}
 	case errors.Is(err, connection.ErrStaleRevision):
-		return failureDecision{isSkipped: true, isStale: true, skip: newSkip(resolved.Name, "changed during the call")}
+		return failureDecision{isSkipped: true, isStale: true, skip: newSkip(resolved.Name, connection.SkippedConnectionChanged)}
 	case errors.As(err, &stopError):
 		return failureDecision{err: &connection.StoppedError{ConnectionName: resolved.Name, Reason: stopError.Reason.String(), Code: stopError.Reason}}
 	case errors.As(err, &tryNext):

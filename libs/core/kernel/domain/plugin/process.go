@@ -6,7 +6,8 @@ import (
 	"time"
 )
 
-// ProcessDetail is one line a plugin reports about its process: a label and its value, both finished text.
+// ProcessDetail is one line a plugin reports about its process: a label, which is a key of the locale files of the
+// plugin, and its value, which is finished text.
 type ProcessDetail struct {
 	Label string
 	Value string

@@ -39,8 +39,8 @@ func NewModelSessions(s *server.Server, report func(string, error)) *ModelSessio
 	return m
 }
 
-// Track adds the stages of one successfully opened model; stages holds, by stage, the text that names the
-// execution provider of the stage to a person. The returned function removes them on close.
+// Track adds the stages of one successfully opened model; stages holds, by the key of the
+// name of the stage in the locale files of the plugin, the text that names its execution provider to a person. The returned function removes them on close.
 func (m *ModelSessions) Track(ctx context.Context, stages map[string]string) func() {
 	rows := make([]modelProvider, 0, len(stages))
 	for stage, title := range stages {

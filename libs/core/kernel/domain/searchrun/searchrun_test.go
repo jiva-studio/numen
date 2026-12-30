@@ -113,8 +113,10 @@ func TestReadProblemsNamesWhyAValidQueryFailed(t *testing.T) {
 			searchrun.Problem{Message: "searchQuery.tooManyDocuments", Params: map[string]string{"count": "5"}},
 		},
 		"no answer to a rerank stage": {
-			&searchquery.RerankError{Failures: []searchquery.RerankFailure{{ConnectionName: "Local", Reason: "timeout"}}},
-			searchrun.Problem{Message: "searchQuery.rerankFailed", Params: map[string]string{"failures": "Local: timeout"}},
+			&searchquery.RerankError{Failures: []searchquery.RerankFailure{{
+				ConnectionName: "Local", Reason: "busy", Message: "searchQuery.rerankFailed.busy", Params: map[string]string{"name": "Local"},
+			}}},
+			searchrun.Problem{Message: "searchQuery.rerankFailed.busy", Params: map[string]string{"name": "Local"}},
 		},
 		"a plugin function": {
 			&searchquery.FunctionError{Function: "shelved", Err: errors.New("unavailable")},

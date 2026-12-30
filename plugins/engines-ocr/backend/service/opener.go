@@ -20,7 +20,7 @@ func newOpener(library *onnx.Library, fetch engine.FetchDependency, sessions *mo
 			return nil, err
 		}
 		cpu := onnx.GetProviderTitle(onnx.ProviderCPU)
-		stages := map[string]string{"Layout": onnx.GetProviderTitle(model.LayoutProvider), "OCR detection": cpu, "OCR recognition": cpu}
+		stages := map[string]string{"process.layout": onnx.GetProviderTitle(model.LayoutProvider), "process.detection": cpu, "process.recognition": cpu}
 		return activeRecognizer{Recognizer: model, release: sessions.Track(ctx, stages)}, nil
 	}
 }

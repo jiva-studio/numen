@@ -19,5 +19,9 @@
   "setting.model.parakeetV2": "Parakeet TDT 0.6B v2",
   "setting.model.parakeetV2.detail": "English, 660 MB",
   "setting.transcribeAutomatically": "Transcribe automatically",
-  "setting.transcribeAutomatically.description": "Transcribe every recording in the vault that has no transcript"
+  "setting.transcribeAutomatically.description": "Transcribe every recording in the vault that has no transcript",
+  "process.encoder": "Transcription encoder",
+  "process.decoder": "Transcription decoder",
+  "process.joiner": "Transcription joiner",
+  "process.segmenter": "Transcription segmenter"
 }

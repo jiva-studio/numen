@@ -40,5 +40,8 @@
   "setting.dpi.400": "400 dpi",
   "setting.dpi.600": "600 dpi",
   "setting.recognizeAutomatically": "Recognize automatically",
-  "setting.recognizeAutomatically.description": "Recognize every PDF and image in the vault that has no text"
+  "setting.recognizeAutomatically.description": "Recognize every PDF and image in the vault that has no text",
+  "process.layout": "Layout",
+  "process.detection": "OCR detection",
+  "process.recognition": "OCR recognition"
 }

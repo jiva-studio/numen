@@ -19,6 +19,16 @@ type Failure struct {
 	RetryAfter     time.Duration
 }
 
+// The reasons in words of a row set aside for a reason outside FailureReason.
+const (
+	SkippedConnectionMissing = "connection missing"
+	SkippedTypeUnavailable   = "type unavailable"
+	SkippedBusy              = "busy"
+	SkippedKeyMissing        = "key missing"
+	SkippedKeyStoreFailed    = "key store failed"
+	SkippedConnectionChanged = "changed during the call"
+)
+
 // AllFailedError is every row of a plugin set aside or failed.
 type AllFailedError struct{ Failures []Failure }
 

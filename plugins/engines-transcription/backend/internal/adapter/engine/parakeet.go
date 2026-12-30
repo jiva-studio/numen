@@ -128,18 +128,19 @@ func Open(ctx context.Context, runtime Runtime, cfg settings.Config, fetch Fetch
 		dst     **ort.Session
 		path    string
 		kind    string
+		label   string
 		threads int
 	}{
-		{&out.encoder, found.encoder, "encoder", threads.encoder},
-		{&out.decoder, found.decoder, "decoder", threads.decoder},
-		{&out.joiner, found.joiner, "joiner", threads.joiner},
-		{&out.segmenter, found.segmenter, "segmenter", threads.segmenter},
+		{&out.encoder, found.encoder, "encoder", "process.encoder", threads.encoder},
+		{&out.decoder, found.decoder, "decoder", "process.decoder", threads.decoder},
+		{&out.joiner, found.joiner, "joiner", "process.joiner", threads.joiner},
+		{&out.segmenter, found.segmenter, "segmenter", "process.segmenter", threads.segmenter},
 	} {
 		session, actual, err := openSession(runtime.library, engine, one.path, one.threads, cfg.Provider)
 		if err != nil {
 			return nil, errors.Join(fmt.Errorf("the %s %s: %w", one.kind, one.path, err), out.Close())
 		}
-		out.Providers["Transcription "+one.kind] = onnx.GetProviderTitle(actual)
+		out.Providers[one.label] = onnx.GetProviderTitle(actual)
 		*one.dst = session
 	}
 	out.cutter = segmenter.New(out.segmenter, cfg.Segmenter, &out.mu, runtime.runner)

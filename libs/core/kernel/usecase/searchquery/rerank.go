@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
@@ -62,27 +61,65 @@ func (rr reranker) score(ctx context.Context, in rerankInput) (rerankResult, err
 		if err == nil {
 			return res, nil
 		}
-		failures = append(failures, searchquery.RerankFailure{ConnectionName: row.ConnectionName, Reason: getFailureReason(err)})
+		failures = append(failures, newRerankFailure(row.ConnectionName, err))
 	}
 	return rerankResult{}, &searchquery.RerankError{Failures: failures}
 }
 
 const rerankBatchSize = 32
 
+const (
+	messageRerankFailed      = "searchQuery.rerankFailed"
+	messageRerankUnavailable = "searchQuery.rerankFailed.unavailable"
+)
+
 var errUnavailable = errors.New("not available")
 
-func getFailureReason(err error) string {
-	if failed, ok := errors.AsType[*connection.AllFailedError](err); ok {
-		reasons := make([]string, len(failed.Failures))
-		for i, one := range failed.Failures {
-			reasons[i] = one.Reason
-		}
-		return strings.Join(reasons, "; ")
+func newRerankFailure(name string, err error) searchquery.RerankFailure {
+	failure := searchquery.RerankFailure{
+		ConnectionName: name, Reason: err.Error(), Message: messageRerankFailed, Params: map[string]string{"name": name},
+	}
+	if errors.Is(err, errUnavailable) {
+		failure.Message = messageRerankUnavailable
+		return failure
 	}
 	if stopped, ok := errors.AsType[*connection.StoppedError](err); ok {
-		return stopped.Reason
+		failure.Reason, failure.Message = stopped.Reason, getRerankMessage(stopped.Code, stopped.Reason)
+		return failure
 	}
-	return err.Error()
+	// A rerank asks one row at a time, so the error holds the failure of that row.
+	if failed, ok := errors.AsType[*connection.AllFailedError](err); ok && len(failed.Failures) > 0 {
+		last := failed.Failures[len(failed.Failures)-1]
+		failure.Reason, failure.Message = last.Reason, getRerankMessage(last.Code, last.Reason)
+		return failure
+	}
+	failure.Params["reason"] = failure.Reason
+	return failure
+}
+
+func getRerankMessage(code connection.FailureReason, reason string) string {
+	switch code {
+	case connection.FailureReasonRejectedKey:
+		return "searchQuery.rerankFailed.rejectedKey"
+	case connection.FailureReasonPaymentRequired:
+		return "searchQuery.rerankFailed.paymentRequired"
+	case connection.FailureReasonRateLimited:
+		return "searchQuery.rerankFailed.rateLimited"
+	case connection.FailureReasonInvalidRequest:
+		return "searchQuery.rerankFailed.invalidRequest"
+	case connection.FailureReasonUnavailable:
+	}
+	switch reason {
+	case connection.SkippedKeyMissing:
+		return "searchQuery.rerankFailed.keyMissing"
+	case connection.SkippedKeyStoreFailed:
+		return "searchQuery.rerankFailed.keyStoreFailed"
+	case connection.SkippedBusy:
+		return "searchQuery.rerankFailed.busy"
+	case connection.SkippedConnectionChanged:
+		return "searchQuery.rerankFailed.connectionChanged"
+	}
+	return messageRerankUnavailable
 }
 
 func (rr reranker) scoreWith(ctx context.Context, row modelcall.Row, in rerankInput) (rerankResult, error) {

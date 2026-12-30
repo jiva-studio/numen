@@ -25,7 +25,6 @@ export interface KeyFileState {
   readonly mode: KeyFileMode
   readonly isChoiceNeeded: boolean
   readonly isLocked: boolean
-  readonly warning: string
 }
 
 /** Why a call of the key file was refused. */
@@ -94,7 +93,6 @@ export const createKeyFileClient = (rpc: KeyFileRpc): KeyFileClient => ({
       mode: readMode(state.mode),
       isChoiceNeeded: state.isChoiceNeeded,
       isLocked: state.isLocked,
-      warning: state.warning,
     }
   },
   choose: async (mode, passphrase) =>
