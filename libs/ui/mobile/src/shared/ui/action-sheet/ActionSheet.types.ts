@@ -32,7 +32,6 @@ export interface ActionSheetProps {
   doneTone?: 'alarm' | undefined
   isMenu?: boolean
   awayLabel?: string
-  moreLabel?: string
   footActions?: readonly SheetFootAction[]
 }
 
@@ -61,11 +60,9 @@ export interface SheetSection {
 export type SheetLead = FunctionalComponent<{ item: SheetAction }>
 
 /**
- * What the caller draws in an action sheet: under the title (a preview, a field), at the start of each item, and after
- * the foot actions.
+ * What the caller draws in an action sheet: under the title (a preview, a field), and at the start of each item.
  */
 export interface ActionSheetSlots {
   default?(): VNode[]
   lead?(props: { item: SheetAction }): VNode[]
-  'foot-end'?(): VNode[]
 }

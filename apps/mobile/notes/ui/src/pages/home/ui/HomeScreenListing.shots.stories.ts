@@ -31,7 +31,8 @@ export const ADictation: Story = {
 
 /** The vaults on the phone and in Numen Sync over the chats, with nothing to warn about. */
 export const TheVaultsInSync: Story = {
-  parameters: { trouble: { health: [] } },
+  args: { usedPercent: 38 },
+  parameters: { trouble: { health: [], subscription: 'active' } },
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body)
     await openView(canvasElement, 'Chats')

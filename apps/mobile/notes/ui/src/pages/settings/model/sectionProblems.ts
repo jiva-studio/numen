@@ -15,8 +15,7 @@ export function getSectionProblems(
     ...(blocks.includes('subscription') ? [screen.subscription.state.problem.value] : []),
     ...(blocks.includes('language') ? [apis.appLanguage.error.value] : []),
     ...(blocks.includes('tabTransition') ? [apis.tabTransition.error.value] : []),
-    ...(blocks.includes('sync')
-      ? [apis.syncedData.problem.value, screen.phoneVaults.problem.value]
-      : []),
+    ...(blocks.includes('vaults') ? [screen.phoneVaults.problem.value] : []),
+    ...(blocks.includes('sync') ? [apis.syncedData.problem.value] : []),
   ]
 }

@@ -19,10 +19,16 @@ export const AccountRemoveDevice: Story = {
   play: ({ canvasElement }) => openSheet(canvasElement, /MacBook Air/, 'Remove'),
 }
 
-/** A synced vault of the phone offers its removal from the phone, in the alarm colour. */
-export const SyncVaultActions: Story = {
-  args: { start: ['sync'] },
+/** What can be done with a synced vault of the phone, its removal in the alarm colour. */
+export const VaultActions: Story = {
+  args: { start: ['vaults'] },
   play: ({ canvasElement }) => openSheet(canvasElement, /Garden/, 'Remove from this phone'),
+}
+
+/** A tap on a vault in the cloud asks to get it onto this phone. */
+export const VaultFromCloud: Story = {
+  args: { start: ['vaults'] },
+  play: ({ canvasElement }) => openSheet(canvasElement, /Work/, 'Turn on sync'),
 }
 
 /** Pill background draws the plex in small above its options. */

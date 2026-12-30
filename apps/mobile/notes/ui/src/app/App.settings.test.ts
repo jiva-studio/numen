@@ -258,7 +258,7 @@ describe('the sections of the settings before the core answers again', () => {
     const { core, app } = await startPhone()
     const answers = core.hold()
 
-    await openSettings('sync')
+    await openSettings('vaults')
 
     expect(
       app.findAll('[data-testid="phone-vault"]').map((row) => row.attributes('data-vault-name')),
@@ -278,12 +278,12 @@ describe('the sections of the settings before the core answers again', () => {
 
   it('lists the vaults in the cloud it listed on the last opening', async () => {
     const { core, app } = await startPhone()
-    await openSettings('sync')
+    await openSettings('vaults')
     expect(readRows(app, 'remote-vault')).toEqual([expect.stringContaining('Recipes')])
     await closeSettings(app)
     core.hold()
 
-    await openSettings('sync')
+    await openSettings('vaults')
 
     expect(readRows(app, 'remote-vault')).toEqual([expect.stringContaining('Recipes')])
   })

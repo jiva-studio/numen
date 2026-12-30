@@ -20,6 +20,8 @@ type Story = StoryObj<PhoneKnobs>
  * plugin the tags of each under its node.
  */
 export const APhone: Story = {
+  args: { usedPercent: 38 },
+  parameters: { trouble: { health: [], subscription: 'active' } },
   play: async ({ canvasElement }) => {
     const plex = within(within(canvasElement).getByRole('region', { name: 'Plex' }))
     for (const text of ['Home', 'Work', '2027 goals', 'Lisbon in April', 'goals', 'travel']) {
@@ -60,17 +62,29 @@ export const TheVaults: Story = {
   },
 }
 
-/** The used allowance in a square after the actions; a tap opens the subscription, and Back there the views. */
+/** The tile of the plan in the alarm colour once the allowance is used up. */
+export const TheVaultsWithNoAllowance: Story = {
+  args: { usedPercent: 100 },
+  parameters: { trouble: { health: [], subscription: 'active' } },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body)
+    await userEvent.click(getButton(canvasElement, 'Notebook, switch vault'))
+    const sheet = await body.findByRole('dialog', { name: 'Vaults' })
+    await waitFor(() => expect(within(sheet).getByText(/^100% until 12 January/)).toBeVisible())
+  },
+}
+
+/** The plan with the used allowance and storage over the vaults; a tap opens the subscription, and Back there the views. */
 export const TheVaultsWithUsage: Story = {
   args: { usedPercent: 50 },
-  parameters: { trouble: { health: [] } },
+  parameters: { trouble: { health: [], subscription: 'active' } },
   play: async ({ canvasElement }) => {
     const body = within(canvasElement.ownerDocument.body)
     await userEvent.click(getButton(canvasElement, 'Notebook, switch vault'))
     const sheet = await body.findByRole('dialog', { name: 'Vaults' })
     await userEvent.click(
       await within(sheet).findByRole('button', {
-        name: 'Subscription, 50% used, resets 12 January',
+        name: /50% used/,
       }),
     )
     const canvas = within(canvasElement)

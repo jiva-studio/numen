@@ -51,7 +51,7 @@ export const PAGE_TITLES: Readonly<Partial<Record<string, TextKey>>> = {
 }
 
 export const FOOT_ACTIONS: Readonly<Partial<Record<string, readonly FootAction[]>>> = {
-  sync: [
+  vaults: [
     {
       id: 'new-vault',
       get label() {

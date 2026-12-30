@@ -24,11 +24,11 @@ import { useSubscriptionRefresh } from './useSubscriptionRefresh'
 import { usePhoneVaults } from './usePhoneVaults'
 import { useSyncPage } from './useSyncPage'
 
-function watchIdentityPage(sync: ReturnType<typeof useSyncPage>, load: () => Promise<void>): void {
+function watchIdentityPage(sync: ReturnType<typeof useSyncPage>, load: () => void): void {
   watch(
     () => sync.stage.value === 'identity',
     (isShown) => {
-      if (isShown) runInBackground(load(), reportFailure)
+      if (isShown) load()
     },
     { immediate: true },
   )
@@ -43,9 +43,9 @@ export function useSettingsScreen(
   const settings = { ...state.settings, writes: createSettingWrites(apis, onFailure) }
   const nav = useSettingsNav(stack)
   const sync = useSyncPage(apis, state, onFailure)
-  const phoneVaults = usePhoneVaults(apis, sync, state.vaults, onFailure)
+  const phoneVaults = usePhoneVaults(apis, sync, state, onFailure)
   nav.onBack(() => {
-    phoneVaults.naming.value = null
+    phoneVaults.names.naming.value = null
   })
   const subscription = useSubscription(
     apis.subscription,
@@ -85,9 +85,9 @@ export function useSettingsScreen(
   })
   settings.problem.value = ''
   runInBackground(settings.load(), reportFailure)
-  watchIdentityPage(sync, async () => {
+  runInBackground(phoneVaults.load(), reportFailure)
+  watchIdentityPage(sync, () => {
     apis.syncedData.load()
-    await phoneVaults.load()
   })
   watch(
     () => sync.phoneIdentity.value?.accountFingerprint,

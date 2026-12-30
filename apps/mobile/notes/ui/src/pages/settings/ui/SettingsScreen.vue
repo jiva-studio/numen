@@ -3,7 +3,7 @@
  * The settings of the phone. The first page stacks what does not work, then one row for each section of
  * `sections.json` that has something to show on this phone, and every row until the settings of the plugins are read. A section page draws its own blocks, then the settings
  * the file lists, each drawn from the declaration in its plugin's manifest; a setting the file does not list is not
- * shown. New vault of the Sync page turns the foot into the field that asks for its name. The pages of the identity float their actions beside Back; Back leads to the screen the person came from.
+ * shown. The page Vaults turns the foot into the field that asks for the name of a vault. The pages of the identity float their actions beside Back; Back leads to the screen the person came from.
  */
 import { computed, watch } from 'vue'
 import { PageFoot, PageStack, SettingsPage } from '@numen/mobile-ui'
@@ -88,7 +88,7 @@ function onFootAct(id: string): void {
   else if (id === 'copy') runInBackground(account.copy(), reportFailure)
   else if (id === 'confirm') runInBackground(account.confirm(), reportFailure)
   else if (id === 'scan-again') runInBackground(link.scanAgain(), reportFailure)
-  else if (id === 'new-vault') phoneVaults.askName()
+  else if (id === 'new-vault') phoneVaults.names.askNew()
 }
 
 function onWrite(name: string, value: SettingValue): void {
@@ -114,7 +114,6 @@ function endStep(): void {
 }
 
 function getFootActions(shown: string) {
-  if (shown === 'sync' && sync.stage.value !== 'identity') return []
   return FOOT_ACTIONS[shown] ?? []
 }
 
@@ -181,7 +180,10 @@ function hasContent(one: Section): boolean {
     </SettingsPage>
 
     <template #chrome>
-      <VaultNameFoot v-if="phoneVaults.naming.value" v-model:naming="phoneVaults.naming.value" />
+      <VaultNameFoot
+        v-if="phoneVaults.names.naming.value"
+        v-model:naming="phoneVaults.names.naming.value"
+      />
       <PageFoot
         v-else-if="!boughtPlan"
         :back-label="t('common.back')"

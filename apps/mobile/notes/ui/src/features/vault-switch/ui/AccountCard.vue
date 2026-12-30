@@ -1,0 +1,132 @@
+<script setup lang="ts">
+/**
+ * The tile over the vaults: the plan with the used allowance and storage, or the offer to sync, which a tap opens in the
+ * settings, and the button that opens the settings. It takes the alarm colour once the allowance is used up.
+ */
+import { CloudUpload, Settings } from '@lucide/vue'
+import { t } from '@/shared/lib/t'
+import type { AccountTile } from '../lib/accountTile'
+
+/* --------------------------------- Props ---------------------------------- */
+defineProps<{ tile: AccountTile }>()
+
+/* --------------------------------- Events --------------------------------- */
+const emit = defineEmits<{ 'open-settings': [section?: AccountTile['section']] }>()
+</script>
+
+<template>
+  <div class="account-card" :class="{ 'account-card--used-up': tile.isUsedUp }">
+    <button
+      type="button"
+      class="account-card__open"
+      :data-testid="tile.section === 'account' ? 'turn-on-sync' : 'open-subscription'"
+      @click="emit('open-settings', tile.section)"
+    >
+      <CloudUpload
+        v-if="tile.section === 'account'"
+        class="account-card__icon"
+        :size="20"
+        aria-hidden="true"
+      />
+      <span class="account-card__text">
+        <span class="account-card__title">{{ tile.title }}</span>
+        <span v-if="tile.detail" class="account-card__detail">{{ tile.detail }}</span>
+      </span>
+    </button>
+    <button
+      type="button"
+      class="account-card__settings"
+      :aria-label="t('settings.title')"
+      data-testid="open-settings"
+      @click="emit('open-settings')"
+    >
+      <Settings :size="20" aria-hidden="true" />
+    </button>
+  </div>
+</template>
+
+<style scoped>
+.account-card {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding-inline-end: 0.25rem;
+  border-radius: var(--numen-radius-sheet-row);
+  background: var(--numen-phone-sheet-button);
+  color: var(--numen-ink);
+}
+
+.account-card--used-up {
+  background: color-mix(in srgb, var(--numen-alarm) 50%, var(--numen-raised));
+}
+
+.account-card__open,
+.account-card__settings {
+  padding: 0;
+  border: 0;
+  border-radius: var(--numen-radius-sheet-row);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.account-card__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.75rem;
+  min-block-size: 3.75rem;
+  min-inline-size: 0;
+  padding-inline: 0.75rem;
+  text-align: start;
+}
+
+.account-card__settings {
+  display: grid;
+  flex: none;
+  place-items: center;
+  block-size: 2.75rem;
+  inline-size: 2.75rem;
+}
+
+.account-card:active {
+  background-image: var(--numen-press-layer);
+}
+
+.account-card__open:focus-visible,
+.account-card__settings:focus-visible {
+  outline: var(--numen-ring-width) solid var(--numen-ring);
+  outline-offset: calc(-1 * var(--numen-ring-width));
+}
+
+.account-card__icon {
+  flex: none;
+}
+
+.account-card__text {
+  min-inline-size: 0;
+}
+
+.account-card__title,
+.account-card__detail {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-card__title {
+  font-weight: var(--numen-weight-semibold);
+}
+
+.account-card__detail {
+  color: var(--numen-hushed);
+  font-size: var(--numen-text-2);
+}
+
+.account-card--used-up .account-card__detail {
+  color: inherit;
+}
+</style>

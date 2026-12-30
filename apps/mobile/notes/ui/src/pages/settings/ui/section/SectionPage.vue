@@ -23,6 +23,7 @@ import ChatHistoryBlock from './ChatHistoryBlock.vue'
 import HistoryDataBlock from './HistoryDataBlock.vue'
 import SettingGroups from './SettingGroups.vue'
 import SyncBlock from './SyncBlock.vue'
+import VaultsBlock from './VaultsBlock.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -130,6 +131,7 @@ function onWrite(name: string, value: SettingValue): void {
       @create="emit('create')"
       @open-link="apis.openLink"
     />
+    <VaultsBlock v-else-if="block === 'vaults'" :vaults="screen.phoneVaults" />
     <ThemeBlock
       v-else-if="block === 'theme'"
       :theme-name="themeName"
@@ -165,7 +167,6 @@ function onWrite(name: string, value: SettingValue): void {
     <template v-else-if="block === 'sync'">
       <SyncBlock
         :sync="sync"
-        :vaults="screen.phoneVaults"
         :data="apis.syncedData"
         :has-no-identity="hasNoIdentity"
       />

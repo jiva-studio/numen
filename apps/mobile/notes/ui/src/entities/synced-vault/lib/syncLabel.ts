@@ -19,15 +19,10 @@ const formatLastSync = ({ phase, lastSyncedAt }: PhoneVault, now: number): strin
     : ''
 
 /**
- * The phase of the sync of a vault of the phone, in the words of the sync badge of the computer. That of a synced vault
- * says when it last finished, such as "Synced 09:40".
+ * The phase of the sync of a vault of the phone as the value of a row, in the words of the sync badge of the computer. A
+ * synced vault shows when it last finished, such as "09:40".
  */
-export function getSyncLabel(vault: PhoneVault, now: number): string {
+export function getSyncValue(vault: PhoneVault, now: number): string {
   if (vault.phase === 'none') return ''
-  const time = formatLastSync(vault, now)
-  return time ? t('sync.syncedAt', { time }) : t(LABELS[vault.phase])
+  return formatLastSync(vault, now) || t(LABELS[vault.phase])
 }
-
-/** The label as the value of a row, short enough to leave room for its name: a synced vault shows the time alone. */
-export const getSyncValue = (vault: PhoneVault, now: number): string =>
-  formatLastSync(vault, now) || getSyncLabel(vault, now)

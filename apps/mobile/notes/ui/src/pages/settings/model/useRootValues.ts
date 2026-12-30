@@ -7,7 +7,7 @@ import type { SettingsScreenState } from './useSettingsScreen'
 /** The value each row of the first page shows, read from the state of the screen. */
 export function useRootValues(
   apis: SettingsApis,
-  { sync, subscription, search }: SettingsScreenState,
+  { sync, subscription, phoneVaults, search }: SettingsScreenState,
   themes: ReturnType<typeof useThemeChoice>,
   getLanguageName: () => string,
 ): ComputedRef<ReturnType<typeof getRootValues>> {
@@ -16,6 +16,7 @@ export function useRootValues(
     return getRootValues({
       identity,
       plan: subscription.isBuying.value ? null : (subscription.plan.value ?? undefined),
+      vaultCount: phoneVaults.phone.value.length + phoneVaults.cloud.value.length,
       themeName: getThemeName(themes),
       syncLabel: getSyncState(
         identity,

@@ -11,6 +11,11 @@
       "blocks": ["subscription"]
     },
     {
+      "id": "vaults",
+      "title": "vaults.title",
+      "blocks": ["vaults"]
+    },
+    {
       "id": "appearance",
       "title": "settings.sections.appearance.title",
       "blocks": ["theme", "language", "tabTransition"]

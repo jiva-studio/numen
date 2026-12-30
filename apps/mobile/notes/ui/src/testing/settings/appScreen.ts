@@ -42,9 +42,10 @@ export async function closeSettings(app: VueWrapper): Promise<void> {
 const TITLES = {
   account: 'Identity',
   subscription: 'Subscription',
-  sync: 'Sync',
+  vaults: 'Vaults',
   appearance: 'Appearance',
   dictation: 'Dictation',
+  sync: 'Sync',
   plex: 'Plex',
   search: 'Semantic search',
   agent: 'Numen Agent',

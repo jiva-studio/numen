@@ -81,6 +81,7 @@ const settingsApis = computed<SettingsApis | undefined>(() =>
         themes: services.value.themes,
         openLink,
         onVaultOpen: onVaultOpened,
+        onVaultRename: onVaultRenamed,
         legal: services.value.account.legal,
         subscriptionsUrl: services.value.account.subscriptionsUrl,
         previews: { plex: plexPreview },
@@ -96,6 +97,10 @@ function onVaultOpened(vault: Vault): void {
   services.value.focus.clear()
   services.value.settingsState.clearVault()
   services.value.openVault.value = vault
+}
+
+function onVaultRenamed(vault: Vault): void {
+  if (services.value?.openVault.value.id === vault.id) services.value.openVault.value = vault
 }
 
 /* -------------------------------- Helpers --------------------------------- */
@@ -140,7 +145,6 @@ function getLevel(): number {
       :plex-path="services.focus.lastPath.value"
       @focus="services.focus.setLastPath"
       @vault-opened="onVaultOpened"
-      @vault-renamed="services.openVault.value = $event"
       @record="dictation.record"
       @open-link="openLink"
     >
