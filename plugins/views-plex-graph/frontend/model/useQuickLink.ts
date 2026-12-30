@@ -7,16 +7,27 @@ import type { NodeIdMap } from '../lib/nodeIdMap'
 import { findRole } from '../lib/roles'
 import type { PlexTabDeps } from './plexDeps'
 import type { QuickLinkRequest } from '../lib/plexRequests'
+import type { PlexGraph } from '../lib/plexGraph'
 import type { PlexView } from './plexTabState'
 
 export function useQuickLink(view: PlexView, deps: PlexTabDeps, map: NodeIdMap) {
   const quickLink = ref<QuickLinkRequest | null>(null)
+  let openedFocus = ''
   const openQuickLink = (request: QuickLinkRequest) => {
+    openedFocus = view.here.value
     quickLink.value = request
   }
 
   const dismissQuickLink = () => {
     quickLink.value = null
+  }
+
+  const dismissOutdatedQuickLink = (picture: PlexGraph | null) => {
+    const open = quickLink.value
+    if (!open) return
+    if (view.here.value !== openedFocus || !picture?.nodes.some((node) => node.id === open.from)) {
+      dismissQuickLink()
+    }
   }
 
   const searchNotes = async (
@@ -55,6 +66,7 @@ export function useQuickLink(view: PlexView, deps: PlexTabDeps, map: NodeIdMap) 
     quickLink,
     openQuickLink,
     dismissQuickLink,
+    dismissOutdatedQuickLink,
     searchNotes,
     confirmQuickLink,
   }

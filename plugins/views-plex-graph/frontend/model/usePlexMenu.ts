@@ -108,6 +108,7 @@ export function usePlexMenu(options: {
     getMenuIcon,
     getNodeIcon,
     openMenu,
+    close,
     dismiss,
     chooseMenuItem,
     makeNote,

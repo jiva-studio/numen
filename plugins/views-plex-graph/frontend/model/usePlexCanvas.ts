@@ -2,7 +2,7 @@
  * Canvas interaction and viewport gestures for the plex graph view.
  */
 import { measureRect } from '@numen/ui'
-import { ref, useTemplateRef } from 'vue'
+import { ref, useTemplateRef, watch } from 'vue'
 import type { PlexTabState } from './plexTabState'
 
 export interface PlexCanvasOptions {
@@ -14,6 +14,12 @@ export function usePlexCanvas(options: PlexCanvasOptions) {
   const rootElement = useTemplateRef<HTMLElement>('rootElement')
   const picture = useTemplateRef<{ focusNode: (id: string) => void }>('picture')
   const lastPointer = ref<{ x: number; y: number }>({ x: 300, y: 300 })
+
+  watch(
+    [state.canvas.picture, state.canvas.view.here],
+    () => state.quickLink.dismissOutdatedQuickLink(state.canvas.picture.value),
+    { immediate: true },
+  )
 
   function onPointerDown(event: PointerEvent) {
     const target = event.target
