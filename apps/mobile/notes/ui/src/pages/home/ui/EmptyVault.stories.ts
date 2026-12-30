@@ -33,7 +33,7 @@ const typeTitle = async (canvas: HTMLElement, title: string) => {
 export const AnEmptyVault: Story = {
   play: async ({ canvasElement }) => {
     const plex = within(within(canvasElement).getByRole('region', { name: 'Plex' }))
-    await expect(await plex.findByText('No notes in this vault')).toBeVisible()
+    await waitFor(() => expect(plex.getByText('No notes in this vault')).toBeVisible())
     await expect(plex.getByRole('button', { name: 'Create note' })).toBeVisible()
   },
 }
