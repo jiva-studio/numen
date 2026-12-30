@@ -116,6 +116,9 @@
             ReferencedContainer = "container:App.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
+      <StoreKitConfigurationFileReference
+         identifier = "../../AppTests/Numen.storekit">
+      </StoreKitConfigurationFileReference>
    </LaunchAction>
    <ArchiveAction
       buildConfiguration = "Release"

@@ -150,11 +150,12 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
 
-      # The first boot of a simulator takes minutes, so it goes on beside the build.
+      # The first boot of a simulator takes minutes, so it goes on beside the build. xcodebuild opens no StoreKit test
+      # session on iOS 26.4 and an incomplete one on iOS 26.5.
       - name: Start a new simulator
         run: |
           set -euo pipefail
-          udid=$(xcrun simctl create numen "iPhone 17")
+          udid=$(xcrun simctl create numen "iPhone 17" com.apple.CoreSimulator.SimRuntime.iOS-26-2)
           xcrun simctl boot "$udid"
           echo "UDID=$udid" >> "$GITHUB_ENV"
 
@@ -185,6 +186,7 @@ jobs:
           set -euo pipefail
           xcrun simctl bootstatus "$UDID"
           xcodebuild test-without-building -project App.xcodeproj -scheme App \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
             -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/app" \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/swift-packages" -resultBundlePath "$RUNNER_TEMP/tests.xcresult"
 

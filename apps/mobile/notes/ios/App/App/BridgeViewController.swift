@@ -6,5 +6,6 @@ final class BridgeViewController: CAPBridgeViewController {
 
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(NumenCorePlugin())
+        bridge?.registerPluginInstance(AppStorePlugin(transactions: .shared, pages: AppStorePages()))
     }
 }

@@ -1,1 +1,4 @@
 CAPACITOR_DEBUG = true
+
+// The simulator sells the products of a test session only to an app signed for development.
+CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*] = ../Simulator.entitlements
