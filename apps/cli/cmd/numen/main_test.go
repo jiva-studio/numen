@@ -35,11 +35,13 @@ func TestConfigureLocations(t *testing.T) {
 		Paths: container.Paths{
 			IndexPath:    filepath.Join(dir, "default.db"),
 			SettingsPath: filepath.Join(dir, "numen.json"),
+			SocketPath:   filepath.Join(dir, "serve.sock"),
 		},
 	}
 
 	where := cli.Locations{
 		Index:      filepath.Join(dir, "override.db"),
+		Socket:     filepath.Join(dir, "override.sock"),
 		Registry:   filepath.Join(dir, "vaults.json"),
 		ServiceDir: filepath.Join(dir, "service"),
 		SafeMode:   true,
@@ -54,6 +56,13 @@ func TestConfigureLocations(t *testing.T) {
 	got := configureLocations(base, services.Execution, where)
 	if got.IndexPath != where.Index {
 		t.Errorf("IndexPath = %q, want %q", got.IndexPath, where.Index)
+	}
+	if got.SocketPath != where.Socket {
+		t.Errorf("SocketPath = %q, want %q", got.SocketPath, where.Socket)
+	}
+	where.Socket = ""
+	if got := configureLocations(base, services.Execution, where); got.SocketPath != base.SocketPath {
+		t.Errorf("SocketPath without --socket = %q, want %q", got.SocketPath, base.SocketPath)
 	}
 	if got.RegistryPath != where.Registry {
 		t.Errorf("RegistryPath = %q, want %q", got.RegistryPath, where.Registry)
