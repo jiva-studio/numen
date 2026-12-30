@@ -74,12 +74,11 @@ const getTitles = (view: ReturnType<typeof mountView>) =>
   view.findAll('.list-row__title').map((row) => row.text())
 
 describe('the notes of a vault', () => {
-  it('lists the recent files, then every file by title, each with its folder and its mark', () => {
+  it('lists the recent files, then every file by title, each with its folder', () => {
     const view = mountView({ files: [...FILES, KALE], recent: ['Peas.md'] })
     expect(getTitles(view)).toEqual(['Peas', 'Beans', 'bed.jpg', 'catalog.pdf', 'Kale', 'Peas'])
     expect(view.findAll('.list-row__kind')).toHaveLength(6)
     expect(view.get('[data-path="catalog.pdf"] .list-row__end').text()).toBe('Plans')
-    expect(view.find('[data-path="catalog.pdf"] [aria-label="Not downloaded"]').exists()).toBe(true)
   })
 
   it('shows the folder and the date of the last change at the end of a row', () => {
@@ -197,30 +196,10 @@ describe('the notes of a vault', () => {
     expect(view.emitted('open')).toEqual([['Beans.md']])
   })
 
-  it('offers to remove the download of a file other than a note that is on the phone', async () => {
+  it('omits the download icons of a file', () => {
     const view = mountView()
-    const dropping = view.findAll('[data-testid="drop-download"]')
-    expect(dropping.map((button) => button.attributes('data-path'))).toEqual(['bed.jpg'])
-    expect(dropping[0]?.attributes('aria-label')).toBe('Remove download, bed.jpg')
 
-    await dropping[0]?.trigger('click')
-
-    expect(view.emitted('drop')).toEqual([['bed.jpg']])
-    expect(view.emitted('open')).toBeUndefined()
-  })
-
-  it('offers to remove the download of a text file that is no note', () => {
-    const list = {
-      path: 'list.txt',
-      title: 'list.txt',
-      folder: '',
-      kind: 'text' as const,
-      isNote: false,
-      isAbsent: false,
-    }
-    const view = mount(NotesView, {
-      props: { ...EMPTY, files: [list] },
-    })
-    expect(view.find('[data-testid="drop-download"][data-path="list.txt"]').exists()).toBe(true)
+    expect(view.findAll('.list-row')).not.toHaveLength(0)
+    expect(view.find('[aria-label="Not downloaded"], [data-testid="drop-download"]').exists()).toBe(false)
   })
 })

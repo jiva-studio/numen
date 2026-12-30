@@ -277,7 +277,7 @@ describe('SettingsScreen making an identity', () => {
       answers[0]?.map(({ position }) => RECOVERY_WORDS[position - 1]),
     )
     expect(getTitle(screen)).toBe('Account')
-    expect(screen.text()).toContain('Recovery words checked')
+    expect(screen.text()).not.toContain('Recovery words')
   })
 
   it('restores the identity of the computer from its 12 words', async () => {
@@ -722,7 +722,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
     expect(phone).toEqual([
       expect.stringContaining('Garden'),
       expect.stringContaining('Recipes'),
-      expect.stringContaining('Sync off'),
+      expect.stringContaining('Offline'),
     ])
     expect(
       screen
@@ -765,7 +765,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
     await recipes.trigger('click')
     await flushPromises()
 
-    expect(recipes.text()).toContain('Sync off')
+    expect(recipes.text()).toContain('Offline')
     expect(document.body.textContent).not.toContain('Remove from this phone')
   })
 
@@ -796,7 +796,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
       { title: 'Sync not turned on', reason: 'The sync server could not be reached' },
     ])
     expect(getAlerts(screen)).toEqual([])
-    expect(screen.get('[data-vault-name="Journal"]').text()).toContain('Sync off')
+    expect(screen.get('[data-vault-name="Journal"]').text()).toContain('Offline')
   })
 
   it('reports each step of getting, making and removing a vault that did not work', async () => {

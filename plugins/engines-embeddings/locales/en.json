@@ -28,5 +28,6 @@
   "setting.minChunkLength.description": "Fewest characters a piece of text needs for a vector",
   "setting.minChunkLength.details": "The fewest characters a piece of text needs to get a vector. Shorter pieces are found by their words only.",
   "setting.chunkTokens": "Longest chunk of a note, in tokens",
-  "setting.chunkTokens.description": "Largest piece of a note, in tokens, that gets one vector"
+  "setting.chunkTokens.description": "Largest piece of a note, in tokens, that gets one vector",
+  "process.embeddings": "Embeddings"
 }

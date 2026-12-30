@@ -18,7 +18,6 @@ const view = defineModel<string>({ default: 'plex' })
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
   'open-item': [path: string]
-  'drop-item': [path: string]
   'create-note': []
   'new-note': []
   'open-chat': [id: string]
@@ -33,10 +32,6 @@ const emit = defineEmits<{
 /* -------------------------------- Handlers -------------------------------- */
 function onOpenItem(path: string): void {
   emit('open-item', path)
-}
-
-function onDropItem(path: string): void {
-  emit('drop-item', path)
 }
 
 function onCreateNote(): void {
@@ -67,7 +62,6 @@ function onOpenChat(id: string): void {
         @target="emit('open-target', $event)"
         @scope="emit('search-scope', $event)"
         @scroll="emit('search-scroll', $event)"
-        @drop="onDropItem"
         @create="onCreateNote"
         @new-note="onNewNote"
       />

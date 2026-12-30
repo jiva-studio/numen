@@ -40,5 +40,8 @@
   "setting.dpi.400": "400 dpi",
   "setting.dpi.600": "600 dpi",
   "setting.recognizeAutomatically": "Распознавать автоматически",
-  "setting.recognizeAutomatically.description": "Распознавать все PDF и изображения в хранилище, у которых нет текста"
+  "setting.recognizeAutomatically.description": "Распознавать все PDF и изображения в хранилище, у которых нет текста",
+  "process.layout": "Разметка страницы",
+  "process.detection": "Поиск текста",
+  "process.recognition": "Распознавание текста"
 }

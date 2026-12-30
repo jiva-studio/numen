@@ -3,7 +3,6 @@ export interface VectorRecipeRow {
   readonly recipe: string
   readonly name: string
   readonly detail: string
-  readonly size: string
   readonly deletion: string
   readonly isCurrent: boolean
 }

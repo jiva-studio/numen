@@ -52,7 +52,7 @@ func TestGetKeyFileStateAsksForAChoiceWhileNoneIsMade(t *testing.T) {
 
 	got, err := newHandler(file, new([]domainkeyfile.Mode)).GetKeyFileState(t.Context(), connect.NewRequest(&v1.GetKeyFileStateRequest{}))
 
-	if err != nil || !got.Msg.GetIsChoiceNeeded() || !got.Msg.GetIsInUse() || got.Msg.GetWarning() != domainkeyfile.WarningUnset {
+	if err != nil || !got.Msg.GetIsChoiceNeeded() || !got.Msg.GetIsInUse() {
 		t.Fatalf("answer %v, err %v", got.Msg, err)
 	}
 }
@@ -66,7 +66,7 @@ func TestGetKeyFileStateAsksForNothingWhereTheKeychainWorks(t *testing.T) {
 }
 
 func TestGetKeyFileStateReportsALockedFile(t *testing.T) {
-	file := &fakeFile{state: domainkeyfile.State{IsInUse: true, Mode: domainkeyfile.Passphrase, Warning: "", IsLocked: true}}
+	file := &fakeFile{state: domainkeyfile.State{IsInUse: true, Mode: domainkeyfile.Passphrase, IsLocked: true}}
 
 	got, err := newHandler(file, new([]domainkeyfile.Mode)).GetKeyFileState(t.Context(), connect.NewRequest(&v1.GetKeyFileStateRequest{}))
 	if err != nil {

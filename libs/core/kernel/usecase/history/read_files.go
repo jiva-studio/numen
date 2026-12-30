@@ -18,9 +18,9 @@ import (
 
 // EntryAdder adds the entries of a file to the history.
 type EntryAdder interface {
-	// ListUnknown returns the entries whose ULID the history does not hold.
-	ListUnknown(ctx context.Context, entries []historydomain.SharedEntry) ([]historydomain.SharedEntry, error)
-	// AddShared adds to the vault the entries of the file the history does not hold.
+	// ListUnknown returns the entries whose ULID the history of the vault does not hold.
+	ListUnknown(ctx context.Context, vaultID domain.VaultID, entries []historydomain.SharedEntry) ([]historydomain.SharedEntry, error)
+	// AddShared adds to the vault the entries of the file its history does not hold.
 	AddShared(ctx context.Context, vaultID domain.VaultID, file string, entries []historydomain.SharedEntry) error
 }
 
@@ -152,7 +152,7 @@ func (u *ReadFiles) addEntries(ctx context.Context, v domain.Vault, name string,
 	recent := slices.DeleteFunc(slices.Clone(file.Entries), func(one historydomain.SharedEntry) bool {
 		return one.Entry.Time.Before(cutoff)
 	})
-	unknown, err := u.entries.ListUnknown(ctx, recent)
+	unknown, err := u.entries.ListUnknown(ctx, v.ID, recent)
 	if err != nil || len(unknown) == 0 {
 		return err
 	}

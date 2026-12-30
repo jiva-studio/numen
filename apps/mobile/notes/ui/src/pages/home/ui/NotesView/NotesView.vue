@@ -26,7 +26,6 @@ const props = withDefaults(defineProps<NotesViewProps>(), { footHeight: 0 })
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
   open: [path: string]
-  drop: [path: string]
   create: []
   'new-note': []
   scope: [scope: SearchScope]
@@ -73,10 +72,6 @@ function onScroll(offset: number): void {
 
 function onOpen(path: string): void {
   emit('open', path)
-}
-
-function onDrop(path: string): void {
-  emit('drop', path)
 }
 
 function onCreate(): void {
@@ -145,7 +140,6 @@ function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: 
         v-bind="getRowWords(file)"
         :is-fresh="file.path === fresh"
         @open="onOpen"
-        @drop="onDrop"
       />
     </section>
     <section
@@ -175,7 +169,6 @@ function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: 
           :is-fresh="file.path === fresh"
           :is-search-result="hasQuery"
           @open="onOpen"
-          @drop="onDrop"
         />
       </TransitionGroup>
     </section>

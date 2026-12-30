@@ -19,5 +19,9 @@
   "setting.model.parakeetV2": "Parakeet TDT 0.6B v2",
   "setting.model.parakeetV2.detail": "Английский, 660 МБ",
   "setting.transcribeAutomatically": "Расшифровывать автоматически",
-  "setting.transcribeAutomatically.description": "Расшифровывать все записи в хранилище, у которых нет расшифровки"
+  "setting.transcribeAutomatically.description": "Расшифровывать все записи в хранилище, у которых нет расшифровки",
+  "process.encoder": "Расшифровка: энкодер",
+  "process.decoder": "Расшифровка: декодер",
+  "process.joiner": "Расшифровка: объединение",
+  "process.segmenter": "Расшифровка: сегментация"
 }

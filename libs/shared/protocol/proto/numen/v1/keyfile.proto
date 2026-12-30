@@ -39,8 +39,6 @@ message GetKeyFileStateResponse {
   bool is_choice_needed = 3;
   // is_locked is true while the file is protected by a passphrase this run has not been given.
   bool is_locked = 4;
-  // warning is plain text for the person, empty when there is nothing to warn about.
-  string warning = 5;
 }
 
 message ChooseKeyFileRequest {

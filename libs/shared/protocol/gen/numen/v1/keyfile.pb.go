@@ -119,9 +119,7 @@ type GetKeyFileStateResponse struct {
 	// is_choice_needed is true while the file is in use and the person has not chosen how it keeps keys.
 	IsChoiceNeeded bool `protobuf:"varint,3,opt,name=is_choice_needed,json=isChoiceNeeded,proto3" json:"is_choice_needed,omitempty"`
 	// is_locked is true while the file is protected by a passphrase this run has not been given.
-	IsLocked bool `protobuf:"varint,4,opt,name=is_locked,json=isLocked,proto3" json:"is_locked,omitempty"`
-	// warning is plain text for the person, empty when there is nothing to warn about.
-	Warning       string `protobuf:"bytes,5,opt,name=warning,proto3" json:"warning,omitempty"`
+	IsLocked      bool `protobuf:"varint,4,opt,name=is_locked,json=isLocked,proto3" json:"is_locked,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -182,13 +180,6 @@ func (x *GetKeyFileStateResponse) GetIsLocked() bool {
 		return x.IsLocked
 	}
 	return false
-}
-
-func (x *GetKeyFileStateResponse) GetWarning() string {
-	if x != nil {
-		return x.Warning
-	}
-	return ""
 }
 
 type ChooseKeyFileRequest struct {
@@ -382,13 +373,12 @@ var File_numen_v1_keyfile_proto protoreflect.FileDescriptor
 const file_numen_v1_keyfile_proto_rawDesc = "" +
 	"\n" +
 	"\x16numen/v1/keyfile.proto\x12\bnumen.v1\x1a\x15numen/v1/shared.proto\"\x18\n" +
-	"\x16GetKeyFileStateRequest\"\xc1\x01\n" +
+	"\x16GetKeyFileStateRequest\"\xa7\x01\n" +
 	"\x17GetKeyFileStateResponse\x12\x1a\n" +
 	"\tis_in_use\x18\x01 \x01(\bR\aisInUse\x12)\n" +
 	"\x04mode\x18\x02 \x01(\x0e2\x15.numen.v1.KeyFileModeR\x04mode\x12(\n" +
 	"\x10is_choice_needed\x18\x03 \x01(\bR\x0eisChoiceNeeded\x12\x1b\n" +
-	"\tis_locked\x18\x04 \x01(\bR\bisLocked\x12\x18\n" +
-	"\awarning\x18\x05 \x01(\tR\awarning\"f\n" +
+	"\tis_locked\x18\x04 \x01(\bR\bisLocked\"f\n" +
 	"\x14ChooseKeyFileRequest\x12)\n" +
 	"\x04mode\x18\x01 \x01(\x0e2\x15.numen.v1.KeyFileModeR\x04mode\x12#\n" +
 	"\n" +

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * The recipes the index keeps vectors of, one row each: the name of the search source, the space its vectors take, and
- * their width. The recipe search uses now is first and has how far the vault is indexed; a tap on any other row opens a
- * sheet that deletes its vectors, emitted as `delete`. `deleting` is the recipe being deleted, empty while none is.
+ * The recipes the index keeps vectors of, one row each: the name of the search source and the space its vectors take.
+ * The recipe search uses now is first and has how far the vault is indexed; a tap on any other row opens a sheet
+ * that deletes its vectors, emitted as `delete`. `deleting` is the recipe being deleted, empty while none is.
  */
 import { computed, ref } from 'vue'
 import { ActionSheet, SettingsGroup, ValueRow } from '@numen/mobile-ui'
@@ -32,8 +32,7 @@ const asked = ref<VectorRecipeRow | null>(null)
       v-for="row in rows"
       :key="row.recipe"
       :title="row.name"
-      :detail="row.detail"
-      :value="props.deleting === row.recipe ? t('semanticSearch.deleting') : row.size"
+      :detail="props.deleting === row.recipe ? t('semanticSearch.deleting') : row.detail"
       :is-static="row.isCurrent || props.deleting !== ''"
       data-testid="vector-recipe"
       @open="asked = row"

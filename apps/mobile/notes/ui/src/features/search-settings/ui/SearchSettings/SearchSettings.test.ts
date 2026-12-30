@@ -72,7 +72,7 @@ describe('SearchSettings', () => {
       expect.stringContaining('Numen Compute'),
       expect.stringContaining('Unnamed source'),
     ])
-    expect(rows[0]?.text()).toContain('dimensions')
+    expect(rows[0]?.text()).not.toContain('dimensions')
     expect(rows[0]?.text()).not.toContain('In use')
     expect(rows[0]?.element.tagName).not.toBe('BUTTON')
 
@@ -96,7 +96,7 @@ describe('SearchSettings', () => {
       getIndexStats: () => ({ ...INDEX_STATS, vectorCount: 3n, chunkCount: 10n }),
     })
 
-    expect(page.get('[data-testid="vector-recipe"]').text()).toContain('Indexed by meaning: 3 of 10')
+    expect(page.get('[data-testid="vector-recipe"]').text()).toContain('3 of 10 · ')
     expect(page.get('[data-testid="semantic-search"]').text()).toBe('Semantic search')
   })
 

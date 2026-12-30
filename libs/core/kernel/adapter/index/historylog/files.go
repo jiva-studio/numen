@@ -114,13 +114,15 @@ func (r *FileRepository) ReleaseEntries(ctx context.Context, ids []history.Entry
 	return nil
 }
 
-// ListUnknown returns the entries whose ULID the history does not hold.
-func (r *FileRepository) ListUnknown(ctx context.Context, entries []history.SharedEntry) ([]history.SharedEntry, error) {
+// ListUnknown returns the entries whose ULID the history of the vault does not hold.
+func (r *FileRepository) ListUnknown(
+	ctx context.Context, vaultID domain.VaultID, entries []history.SharedEntry,
+) ([]history.SharedEntry, error) {
 	var unknown []history.SharedEntry
 	for _, one := range entries {
 		var isKnown bool
-		if err := r.read.QueryRowContext(ctx, hasEntrySQL, one.UID).Scan(&isKnown); err != nil {
-			return nil, fmt.Errorf("find the change %s: %w", one.UID, err)
+		if err := r.read.QueryRowContext(ctx, hasEntrySQL, string(vaultID), one.UID).Scan(&isKnown); err != nil {
+			return nil, fmt.Errorf("find the change %s in %s: %w", one.UID, vaultID, err)
 		}
 		if !isKnown {
 			unknown = append(unknown, one)

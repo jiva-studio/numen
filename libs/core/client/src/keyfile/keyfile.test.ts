@@ -16,7 +16,6 @@ const createRpc = (overrides: Partial<KeyFileRpc> = {}): KeyFileRpc => ({
         isInUse: true,
         mode: KeyFileMode.UNSET,
         isChoiceNeeded: true,
-        warning: 'No system keychain.',
       }),
     ),
   chooseKeyFile: () => Promise.resolve(create(ChooseKeyFileResponseSchema, {})),
@@ -33,7 +32,6 @@ describe('createKeyFileClient', () => {
       mode: 'unset',
       isChoiceNeeded: true,
       isLocked: false,
-      warning: 'No system keychain.',
     })
   })
 

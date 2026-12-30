@@ -45,7 +45,6 @@ func (u *GetState) Execute(ctx context.Context) (domainkeyfile.State, error) {
 	if err != nil {
 		return domainkeyfile.State{}, err
 	}
-	state.Warning = domainkeyfile.GetWarning(state.IsInUse, state.Mode)
 	return state, nil
 }
 

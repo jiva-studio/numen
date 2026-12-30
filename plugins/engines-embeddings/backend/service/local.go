@@ -28,7 +28,7 @@ func newLocalModelOpener(library *onnx.Library, fetch engine.Fetch, queue host.I
 		if err != nil {
 			return nil, err
 		}
-		return activeEmbedder{Embedder: emb, release: sessions.Track(ctx, map[string]string{"Embeddings": onnx.GetProviderTitle(emb.Provider)})}, nil
+		return activeEmbedder{Embedder: emb, release: sessions.Track(ctx, map[string]string{"process.embeddings": onnx.GetProviderTitle(emb.Provider)})}, nil
 	}
 }
 

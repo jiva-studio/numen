@@ -50,7 +50,6 @@ func (h *Handler) GetKeyFileState(
 		Mode:           writeMode(state.Mode),
 		IsChoiceNeeded: state.IsInUse && state.Mode == domainkeyfile.Unset,
 		IsLocked:       state.IsLocked,
-		Warning:        state.Warning,
 	}), nil
 }
 

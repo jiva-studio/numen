@@ -311,8 +311,8 @@ message PluginProcess {
   map<string, string> params = 13;
 }
 
-// ProcessDetail is one line a plugin reports about its process: a label and its value, both
-// finished text.
+// ProcessDetail is one line a plugin reports about its process: a label, which is a key of the
+// locale files of the plugin, and its value, which is finished text.
 message ProcessDetail {
   string label = 1;
   string value = 2;
