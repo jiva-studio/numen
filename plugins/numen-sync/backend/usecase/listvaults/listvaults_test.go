@@ -215,11 +215,8 @@ func TestListVaults_ListsAVaultWhoseStateCannotBeReadWithTheProblemAndTheOtherVa
 
 type fakeFailures map[domain.VaultID]string
 
-func (f fakeFailures) GetFailure(id domain.VaultID) (string, map[string]string) {
-	if f[id] == "" {
-		return "", nil
-	}
-	return f[id], map[string]string{"minutes": "2"}
+func (f fakeFailures) GetFailure(id domain.VaultID) syncphase.Failure {
+	return syncphase.Failure{Text: f[id], Params: map[string]string{"minutes": "2"}}
 }
 
 func TestListVaults_ReturnsTheFailureOfEachSyncedVault(t *testing.T) {

@@ -16,6 +16,7 @@ import (
 	sessiondomain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	subscriptiondomain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/subscription"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/syncphase"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
@@ -97,14 +98,15 @@ type failure struct {
 }
 
 // GetFailure returns why the last pass over the vault failed, as Describe says it, empty when it did not fail.
-func (r *Round) GetFailure(id domain.VaultID) (text string, params map[string]string) {
+func (r *Round) GetFailure(id domain.VaultID) syncphase.Failure {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	failed, isFailed := r.failed[id]
 	if !isFailed {
-		return "", nil
+		return syncphase.Failure{Text: "", Params: nil}
 	}
-	return r.warnings.describe(failed.err)
+	text, params := r.warnings.describe(failed.err)
+	return syncphase.Failure{Text: text, Params: params}
 }
 
 // RaiseVaultLimited warns of a pass the server refused to keep its limits, with wait as the time before the next pass.

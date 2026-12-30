@@ -20,6 +20,7 @@ import (
 	sessiondomain "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/session"
 	domainshare "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	domaintransfer "github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/syncphase"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
@@ -659,19 +660,16 @@ func TestVaultList_ListVaultsEncodesTheStateOfTheVault(t *testing.T) {
 }
 
 // failedPass is the failure of the last pass over every vault.
-type failedPass struct {
-	text   string
-	params map[string]string
-}
+type failedPass syncphase.Failure
 
-func (f failedPass) GetFailure(domain.VaultID) (string, map[string]string) { return f.text, f.params }
+func (f failedPass) GetFailure(domain.VaultID) syncphase.Failure { return syncphase.Failure(f) }
 
 func TestVaultList_ReadStatusChangeReturnsTheFailureOfAVault(t *testing.T) {
 	t.Parallel()
 	rig := newVaultWireRig()
 	rig.host.vaults = []domain.Vault{{ID: "garden", Name: "Garden"}}
 	rig.state.links["garden"] = vaultlink.Link{RemoteVaultID: "0102", SealedKey: []byte("own-key")}
-	rig.vaults.SetFailures(failedPass{text: "health.serverBusyWait", params: map[string]string{"minutes": "2"}})
+	rig.vaults.SetFailures(failedPass{Text: "health.serverBusyWait", Params: map[string]string{"minutes": "2"}})
 
 	change, err := rig.vaults.ReadStatusChange(t.Context())
 

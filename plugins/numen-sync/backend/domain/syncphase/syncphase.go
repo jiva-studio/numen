@@ -37,6 +37,12 @@ type Device struct {
 	CatalogChanges      uint64
 }
 
+// Failure is why a pass over a vault failed, Text as a key of the locale files with its Params; empty when it did not fail.
+type Failure struct {
+	Text   string
+	Params map[string]string
+}
+
 // Vault is what a synced vault is in, several at once.
 type Vault struct {
 	IsKeyPending   bool

@@ -271,8 +271,8 @@ func TestRound_KeepsTheFailureOfEachVaultUntilAPassOverItSucceeds(t *testing.T) 
 	}
 	check := func(id domain.VaultID, want string) {
 		t.Helper()
-		if text, _ := f.uc.GetFailure(id); text != want {
-			t.Errorf("GetFailure(%s) = %q, want %q", id, text, want)
+		if got := f.uc.GetFailure(id); got.Text != want {
+			t.Errorf("GetFailure(%s) = %q, want %q", id, got.Text, want)
 		}
 	}
 	check("garden", "")

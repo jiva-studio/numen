@@ -50,13 +50,7 @@ type Vault struct {
 	Status   ports.Status
 	Progress transfer.Progress
 	Problem  error
-	Failure  Failure
-}
-
-// Failure is why a pass failed, Text as a key of the locale files with its Params; empty when the pass did not fail.
-type Failure struct {
-	Text   string
-	Params map[string]string
+	Failure  syncphase.Failure
 }
 
 func (v *Vault) isSynced() bool {
@@ -87,7 +81,7 @@ type Status interface {
 
 // Failures tells why the last pass over a vault failed, empty when it did not.
 type Failures interface {
-	GetFailure(id domain.VaultID) (text string, params map[string]string)
+	GetFailure(id domain.VaultID) syncphase.Failure
 }
 
 // Deps are what the list reads. Pending, Downloads, Uploads, Transfers and Failures may be nil.
@@ -157,7 +151,7 @@ func (u *ListVaults) getVault(ctx context.Context, vault domain.Vault, holders m
 		Local: vault, State: StateNotConnected, Phase: syncphase.None, RemoteID: "", Paused: nil,
 		Status:   ports.Status{LastSyncedAt: time.Time{}, ConflictCount: 0, IsKeyPending: false},
 		Progress: transfer.NewProgress(nil, nil, nil, false), Problem: nil,
-		Failure: Failure{Text: "", Params: nil},
+		Failure: syncphase.Failure{Text: "", Params: nil},
 	}
 	link, err := u.deps.Links.ReadLink(ctx, vault.ID)
 	if errors.Is(err, vaultlink.ErrNotConnected) {
@@ -181,7 +175,7 @@ func (u *ListVaults) getVault(ctx context.Context, vault domain.Vault, holders m
 		one.RemoteID = link.RemoteVaultID
 	}
 	if u.deps.Failures != nil {
-		one.Failure.Text, one.Failure.Params = u.deps.Failures.GetFailure(vault.ID)
+		one.Failure = u.deps.Failures.GetFailure(vault.ID)
 	}
 	status, err := u.deps.Statuses.ReadStatus(ctx, vault.ID)
 	if err != nil {

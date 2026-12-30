@@ -7,9 +7,7 @@
  * once its first download ended; until then it says that the notes are downloading, or why they are not. Both buttons that make a note are emitted as `new-note`.
  */
 import { computed } from 'vue'
-import { Inbox } from '@lucide/vue'
-import { EmptyState, GroupHeading, NoticeCard, ViewHeader } from '@numen/mobile-ui'
-import { LoadingIndicator } from '@numen/ui'
+import { EmptyState, GroupHeading, ViewHeader } from '@numen/mobile-ui'
 import type { SearchScope, VaultFile } from '@/entities/file'
 import type { ChatTarget } from '@/features/agent-chat'
 import SearchGroups from '../SearchResults/SearchGroups.vue'
@@ -18,6 +16,7 @@ import { t } from '@/shared/lib/t'
 import { findRecent, getItemMeta } from '../../lib/home'
 import { useFileDate } from '../../model/useFileDate'
 import { useSearchRows } from '../../model/useSearchRows'
+import EmptyNotes from '../EmptyNotes/EmptyNotes.vue'
 import FileRow from '../FileRow/FileRow.vue'
 import type { NotesViewProps } from './NotesView.types'
 
@@ -56,9 +55,7 @@ const listActions = computed(() =>
   hasQuery.value || recentFiles.value.length > 0 ? [] : props.recentActions,
 )
 const listTitle = computed(() => (hasQuery.value ? t('home.notes') : t('home.allNotes')))
-const emptyVault = computed(() =>
-  props.files.length === 0 && !hasQuery.value ? (props.firstDownload?.state ?? 'ended') : undefined,
-)
+const isVaultEmpty = computed(() => props.files.length === 0 && !hasQuery.value)
 const isNoMatch = computed(
   () =>
     hasQuery.value &&
@@ -115,36 +112,13 @@ function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: 
       :new-label="t('home.emptyCreate')"
       @new="onNewNote"
     />
-    <div
-      v-if="emptyVault === 'running'"
-      class="notes-view__empty notes-view__download"
-      aria-busy="true"
-      data-testid="notes-downloading"
-    >
-      <LoadingIndicator :label="t('home.notesDownloading')" :delay="0" />
-    </div>
-    <div
-      v-else-if="emptyVault === 'failed'"
-      class="notes-view__empty notes-view__download"
-      data-testid="notes-not-downloaded"
-    >
-      <NoticeCard
-        class="notes-view__notice"
-        :title="t('home.vaultNotDownloaded')"
-        :text="firstDownload?.reason ?? ''"
-      />
-    </div>
-    <EmptyState
-      v-else-if="emptyVault === 'ended'"
+    <EmptyNotes
+      v-if="isVaultEmpty"
       class="notes-view__empty"
-      :title="t('home.emptyTitle')"
-      :hint="t('home.emptyHint')"
-      :action-label="t('home.emptyCreate')"
-      data-testid="notes-empty"
-      @act="onNewNote"
-    >
-      <template #icon><Inbox /></template>
-    </EmptyState>
+      :state="firstDownload?.state ?? 'ended'"
+      :reason="firstDownload?.reason ?? ''"
+      @new-note="onNewNote"
+    />
     <EmptyState v-else-if="isNoMatch" :title="t('common.noMatches')" data-testid="notes-no-match" />
     <section
       v-if="recentFiles.length > 0"
@@ -233,16 +207,6 @@ function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: 
 .notes-view__empty {
   flex: 1;
   min-block-size: 0;
-}
-
-.notes-view__download {
-  display: grid;
-  place-items: center;
-  padding: 1.25rem;
-}
-
-.notes-view__notice {
-  margin: 0;
 }
 
 .notes-view__section {
