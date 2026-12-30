@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -37,12 +38,12 @@ func TestCLIChatEncodesTheUserQuestionAndDecodesTheAnswer(t *testing.T) {
 	}
 }
 
-func TestCLIChatReportsAnInvalidQuestionAndAnIncompleteFrame(t *testing.T) {
+func TestCLIChatPreservesTheCauseOfEachCodecError(t *testing.T) {
 	chat := getChat()
-	if _, err := chat.EncodeText("\xff"); err == nil {
-		t.Error("encoding a question with invalid UTF-8 returned no error")
+	if _, err := chat.EncodeText("\xff"); errors.Unwrap(err) == nil {
+		t.Errorf("encoding invalid UTF-8 returned %v, want a wrapped error", err)
 	}
-	if _, err := chat.DecodeAnswer([]byte{0x0a}); err == nil {
-		t.Error("decoding a frame without the length of its text returned no error")
+	if _, err := chat.DecodeAnswer([]byte{0x0a}); errors.Unwrap(err) == nil {
+		t.Errorf("decoding an incomplete frame returned %v, want a wrapped error", err)
 	}
 }
