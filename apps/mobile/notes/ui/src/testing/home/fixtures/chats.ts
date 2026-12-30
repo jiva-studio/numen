@@ -64,6 +64,9 @@ const addRun = (reply: Reply): Reply => ({ ...reply, run: crypto.randomUUID() })
 /** The time between two words of an answer that arrives in parts, in milliseconds. */
 const WORD_INTERVAL = 60
 
+/** The day of January of each chat: the one about the sync follows the journal of 14 January that it quotes. */
+const CHAT_DAYS = { sync: 15, dinner: 9 }
+
 export const CHATS: readonly Chat[] = [
   {
     id: 'sync',
@@ -146,7 +149,7 @@ const MOCKUPS = {
 export const createChatAgent = (
   timer: Timer = browserTimer,
 ): Agent & { readonly createChatHistory: () => ChatHistoryApi } => ({
-  createChatHistory: () => createChatsArchive(CHATS),
+  createChatHistory: () => createChatsArchive(CHATS, CHAT_DAYS),
   ask: (question, show) => {
     show({ step: 'search Notebook', text: '', isRunning: true })
     if (/still open/i.test(question.text)) return streamPlan(show, { text: PLAN }, timer)

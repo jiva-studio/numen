@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Takes the phone screenshots of the Google Play listing from the stories of the phone and frames each under its caption.",
+  "description": "Takes the phone screenshots of the Google Play and App Store listings from the stories of the phone, frames each under its caption and checks the App Store listing.",
   "dependencies": {
     "@fontsource-variable/nunito-sans": "^5.3.1",
     "playwright": "^1.66.1"

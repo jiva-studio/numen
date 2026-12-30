@@ -3,6 +3,7 @@
     {
       "side": "right",
       "top": 0.08,
+      "tops": { "app-store": 0.115 },
       "emoji": "🕸️",
       "text": {
         "en-US": "See how ideas link"
@@ -14,6 +15,7 @@
     {
       "side": "left",
       "top": 0.215,
+      "tops": { "app-store": 0.225 },
       "emoji": "🏷️",
       "text": {
         "en-US": "Tags at a glance"
@@ -24,6 +26,7 @@
     {
       "side": "left",
       "top": 0.69,
+      "tops": { "app-store": 0.665 },
       "emoji": "🎙️",
       "text": {
         "en-US": "Talk, it writes"
@@ -37,6 +40,7 @@
     {
       "side": "right",
       "top": 0.04,
+      "tops": { "app-store": 0.665 },
       "emoji": "📄",
       "text": {
         "en-US": "Plain Markdown files"
@@ -49,7 +53,8 @@
   "notes": [
     {
       "side": "right",
-      "top": 0.215,
+      "top": 0.353,
+      "tops": { "app-store": 0.35 },
       "emoji": "🕘",
       "text": {
         "en-US": "Recent on top"
@@ -83,6 +88,7 @@
     {
       "side": "right",
       "top": 0.66,
+      "tops": { "app-store": 0.648 },
       "emoji": "🔒",
       "text": {
         "en-US": "Only you can read"
@@ -90,7 +96,7 @@
     },
     {
       "side": "left",
-      "top": 0.8,
+      "top": 0.767,
       "emoji": "🌍",
       "text": {
         "en-US": "Same notes everywhere"

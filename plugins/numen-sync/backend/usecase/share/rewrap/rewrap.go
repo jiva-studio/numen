@@ -85,7 +85,7 @@ func (r *Rewrap) open(ctx context.Context, id domain.VaultID, root domainshare.R
 	if err != nil {
 		return nil, err
 	}
-	authors, err := r.getAuthors(ctx)
+	authors, err := ports.ReadAuthors(ctx, r.deps.Identity, r.deps.Chain)
 	if err != nil {
 		return nil, err
 	}
@@ -101,18 +101,6 @@ func (r *Rewrap) open(ctx context.Context, id domain.VaultID, root domainshare.R
 		random: r.deps.Random, metas: r.deps.Metas, format: r.deps.RevisionFormat, remote: remote, vaultKeys: keys, shareKey: shareKey, root: root, authors: authors,
 		author: own.DeviceSignKey,
 	}, nil
-}
-
-func (r *Rewrap) getAuthors(ctx context.Context) (trust.Authors, error) {
-	own, err := r.deps.Identity.GetPublicIdentity(ctx)
-	if err != nil {
-		return trust.Authors{}, err
-	}
-	stored, err := r.deps.Chain.GetAccountChain(ctx)
-	if err != nil {
-		return trust.Authors{}, err
-	}
-	return trust.NewAuthors(own.Chain, stored)
 }
 
 func (r *Rewrap) readHeads(ctx context.Context, remote []byte) ([]*note.StoredRevision, error) {

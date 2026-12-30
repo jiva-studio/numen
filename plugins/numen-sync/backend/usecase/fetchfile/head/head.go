@@ -41,7 +41,7 @@ func NewReadHead(deps Deps) *ReadHead { return &ReadHead{deps: deps} }
 // Execute returns the head revision of the file and its metadata, opened with the keys of the vault or of the share it
 // belongs to. It returns transfer.ErrHeadChanged when the head is deleted, does not open, or names another hash.
 func (u *ReadHead) Execute(ctx context.Context, file ports.AbsentHead, keys []vaultlink.VaultKey) (*note.Revision, note.Meta, error) {
-	authors, err := u.getAuthors(ctx)
+	authors, err := ports.ReadAuthors(ctx, u.deps.Identity, u.deps.Chain)
 	if err != nil {
 		return nil, note.Meta{}, err
 	}
@@ -94,18 +94,6 @@ func (u *ReadHead) findHead(ctx context.Context, file ports.AbsentHead, keys []v
 		return headFound{rev: rev, meta: meta, isFound: true}, nil
 	}
 	return headFound{rev: nil, meta: none, isFound: false}, nil
-}
-
-func (u *ReadHead) getAuthors(ctx context.Context) (trust.Authors, error) {
-	own, err := u.deps.Identity.GetPublicIdentity(ctx)
-	if err != nil {
-		return trust.Authors{}, err
-	}
-	stored, err := u.deps.Chain.GetAccountChain(ctx)
-	if err != nil {
-		return trust.Authors{}, err
-	}
-	return trust.NewAuthors(own.Chain, stored)
 }
 
 func (u *ReadHead) openSharedMeta(ctx context.Context, id domain.VaultID, rev *note.Revision) (note.Meta, bool, error) {

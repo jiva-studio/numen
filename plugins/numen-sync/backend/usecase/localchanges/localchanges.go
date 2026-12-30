@@ -26,11 +26,13 @@ const (
 
 // Deps are what the use case needs. Settle is notified at the time a change it leaves for later is old enough to send,
 // by the rule of note.FileSnapshot.IsSettled, and a minute after a scan that could not read a changed file; it may be nil.
+// Pending holds the removals that wait for an answer.
 type Deps struct {
-	Host   ports.Host
-	State  ports.Sightings
-	Clock  ports.Clock
-	Settle ports.SettleWaker
+	Host    ports.Host
+	State   ports.Sightings
+	Pending ports.PausedStore
+	Clock   ports.Clock
+	Settle  ports.SettleWaker
 }
 
 // ScanLocalChanges follows the file change feed of a vault and lists the notes that are not what their base says.
@@ -41,7 +43,8 @@ func NewScanLocalChanges(deps Deps) *ScanLocalChanges { return &ScanLocalChanges
 
 // Execute returns the changed notes in the order of their paths and the sightings it read and wrote. A note listed
 // once is listed again until its base is its hash; a note written less than ten seconds ago is listed once it is
-// older, or at once when the input asks for it.
+// older, or at once when the input asks for it. A host whose index was built anew has lost its list of the absent files, so
+// the scan first lists every recorded file that is not on this device, except those the person removed in a pause.
 func (u *ScanLocalChanges) Execute(ctx context.Context, in transfer.ScanInput) ([]transfer.Change, map[string]note.FileSnapshot, error) {
 	seen, err := u.deps.State.ReadSightings(ctx, in.VaultID)
 	if err != nil {
@@ -49,7 +52,7 @@ func (u *ScanLocalChanges) Execute(ctx context.Context, in transfer.ScanInput) (
 	}
 	before := maps.Clone(seen)
 	files := u.deps.Host.GetFiles(in.VaultID)
-	if seen, err = u.follow(ctx, in.VaultID, files, seen); err != nil {
+	if seen, err = u.follow(ctx, in, files, seen); err != nil {
 		return nil, nil, err
 	}
 	found, err := u.list(ctx, files, seen, in)
@@ -65,25 +68,39 @@ func (u *ScanLocalChanges) Execute(ctx context.Context, in transfer.ScanInput) (
 	return found, seen, nil
 }
 
-func (u *ScanLocalChanges) follow(ctx context.Context, id domain.VaultID, files ports.Files, seen map[string]note.FileSnapshot) (map[string]note.FileSnapshot, error) {
+func (u *ScanLocalChanges) follow(
+	ctx context.Context, in transfer.ScanInput, files ports.Files, seen map[string]note.FileSnapshot,
+) (map[string]note.FileSnapshot, error) {
 	events := []string{host.EventFileAdded, host.EventFileChanged, host.EventFileMoved, host.EventFileRemoved}
-	from := changes.Source{Feed: files, Store: u.deps.Host.Store(id), CursorFile: cursorFile}
+	from := changes.Source{Feed: files, Store: u.deps.Host.Store(in.VaultID), CursorFile: cursorFile}
 	apply := func(ctx context.Context, batch []host.FileChange) error {
 		applyChanges(seen, batch)
-		return u.deps.State.WriteSightings(ctx, id, seen)
+		return u.deps.State.WriteSightings(ctx, in.VaultID, seen)
 	}
-	review := func(ctx context.Context) error {
-		clear(seen)
-		keep := func(_ context.Context, batch []host.FileChange) error {
-			applyChanges(seen, batch)
-			return nil
-		}
-		if _, err := changes.ReadAll(ctx, files, keep); err != nil {
+	review := func(ctx context.Context) error { return u.review(ctx, in, from, seen) }
+	return seen, changes.Follow(ctx, from, events, apply, review)
+}
+
+func (u *ScanLocalChanges) review(ctx context.Context, in transfer.ScanInput, from changes.Source, seen map[string]note.FileSnapshot) error {
+	clear(seen)
+	last, err := changes.ReadCursor(ctx, from)
+	if err != nil {
+		return err
+	}
+	end, err := changes.ReadAll(ctx, from.Feed, func(_ context.Context, batch []host.FileChange) error {
+		applyChanges(seen, batch)
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	// The id of the feed is made with the index, which holds the list of the absent files too.
+	if last.FeedID != "" && last.FeedID != end.FeedID {
+		if err := u.listMissingFiles(ctx, in, seen); err != nil {
 			return err
 		}
-		return u.deps.State.WriteSightings(ctx, id, seen)
 	}
-	return seen, changes.Follow(ctx, from, events, apply, review)
+	return u.deps.State.WriteSightings(ctx, in.VaultID, seen)
 }
 
 func (u *ScanLocalChanges) list(ctx context.Context, files ports.Files, seen map[string]note.FileSnapshot, in transfer.ScanInput) ([]transfer.Change, error) {

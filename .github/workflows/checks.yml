@@ -158,7 +158,7 @@ jobs:
         if: ${{ !cancelled() && inputs.references }}
         run: node --test tools/shoot/*.test.mjs
 
-      - name: Test the Play listing screenshot tool
+      - name: Test the store listing tool
         if: ${{ !cancelled() && inputs.references }}
         run: node --test tools/store-shots/*.test.mjs
 

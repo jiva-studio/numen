@@ -156,7 +156,7 @@ func (u *RecoverAccount) checkAuthors(ctx context.Context, cache domain.Journal)
 		}
 		entries[i] = entry
 	}
-	authors, err := getAuthors(ctx, u.deps.Identity, u.deps.Chain)
+	authors, err := ports.ReadAuthors(ctx, u.deps.Identity, u.deps.Chain)
 	if err != nil {
 		return err
 	}
@@ -174,16 +174,4 @@ func (u *RecoverAccount) dropForeign(ctx context.Context, cause error) error {
 		return err
 	}
 	return cause
-}
-
-func getAuthors(ctx context.Context, device ports.Identity, chain ports.Chain) (trust.Authors, error) {
-	own, err := device.GetPublicIdentity(ctx)
-	if err != nil {
-		return trust.Authors{}, err
-	}
-	stored, err := chain.GetAccountChain(ctx)
-	if err != nil {
-		return trust.Authors{}, err
-	}
-	return trust.NewAuthors(own.Chain, stored)
 }

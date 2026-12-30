@@ -128,6 +128,32 @@ func TestSyncKeepsAFileInTheCloudAfterTheIdentityIsRestored(t *testing.T) {
 	}
 }
 
+func TestSyncKeepsAFileInTheCloudAfterTheIndexIsLost(t *testing.T) {
+	const heavy, text = "Harvest.csv", "beans,40\npeas,25\n"
+	first, second := startTwoSyncedComputers(t, map[string]string{"Beds.md": "Rows of beans.\n", heavy: text})
+	second.waitForNote(t, "Beds.md", "Rows of beans.\n")
+	second.waitForFileInCloud(t, heavy)
+	second.suspend(t)
+
+	second.stop()
+	second.deleteIndex(t)
+	second.restart(t)
+	second.writeNote(t, "Today.md", "Water the beans.\n")
+	second.suspend(t)
+	first.waitForNote(t, "Today.md", "Water the beans.\n")
+	first.suspend(t)
+
+	if got, err := os.ReadFile(filepath.Join(first.vault, heavy)); err != nil || string(got) != text {
+		t.Errorf("the other computer holds %q (%v), want %q", got, err, text)
+	}
+	second.waitForFileInCloud(t, heavy)
+
+	second.removeFile(t, heavy)
+	second.resume(t)
+	first.resume(t)
+	first.waitForNoFile(t, heavy)
+}
+
 func TestSyncDropsTheFilesInTheCloudOfAnotherIdentity(t *testing.T) {
 	const heavy, text = "Harvest.csv", "beans,40\npeas,25\n"
 	first, second := startTwoSyncedComputers(t, map[string]string{"Beds.md": "Rows of beans.\n", heavy: text})
@@ -148,6 +174,43 @@ func TestSyncDropsTheFilesInTheCloudOfAnotherIdentity(t *testing.T) {
 	if got := readNote(t, first, heavy); got != text {
 		t.Errorf("the other computer holds %q, want %q", got, text)
 	}
+}
+
+func (c *core) deleteIndex(t *testing.T) {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(c.state, "index.db*"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("the index files are %v: %v", files, err)
+	}
+	for _, file := range files {
+		if err := os.Remove(file); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func (c *core) removeFile(t *testing.T, path string) {
+	t.Helper()
+	var removed struct {
+		Error string `json:"error"`
+	}
+	if err := c.call(t.Context(), "numen.v1.FileService/RemoveFile", map[string]string{"path": path}, &removed); err != nil || removed.Error != "" {
+		t.Fatalf("the file was not removed: %v %s", err, removed.Error)
+	}
+}
+
+func (c *core) waitForNoFile(t *testing.T, path string) {
+	t.Helper()
+	waitFor(t, "the removal of "+path, func(context.Context) error {
+		_, err := os.Stat(filepath.Join(c.vault, path))
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err == nil {
+			return errors.New("the file is still on the disk")
+		}
+		return err
+	})
 }
 
 func (c *core) reinstateIdentity(t *testing.T) {
@@ -523,6 +586,13 @@ func sendToStand(t *testing.T, request *http.Request) []byte {
 func (c *core) suspend(t *testing.T) {
 	t.Helper()
 	if err := c.call(t.Context(), "md.numen.sync/Suspend", struct{}{}, &struct{}{}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (c *core) resume(t *testing.T) {
+	t.Helper()
+	if err := c.call(t.Context(), "md.numen.sync/Resume", struct{}{}, &struct{}{}); err != nil {
 		t.Fatal(err)
 	}
 }

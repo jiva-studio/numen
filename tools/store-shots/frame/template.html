@@ -8,7 +8,7 @@
   </head>
   <body>
     <script>
-      if (location.search === '?feature') document.body.classList.add('is-feature')
+      if (location.search) document.body.classList.add(`is-${location.search.slice(1)}`)
     </script>
     <div class="backdrop" aria-hidden="true">
       <div class="page is-far" id="page-free-energy">
@@ -83,11 +83,55 @@
         <blockquote>Skip the appendix the first time.</blockquote>
         <p>Ask Anna for her notes.</p>
       </div>
+      <div class="page is-far is-tall" id="page-arrow">
+        <h2>The arrow of time</h2>
+        <p>The laws of motion run both ways. The count of arrangements grows one way only.</p>
+        <li>an egg breaks, and does not mend</li>
+        <li>milk mixes into coffee</li>
+        <blockquote>Later is where there are more ways to be.</blockquote>
+      </div>
+      <div class="page is-far is-tall" id="page-landauer">
+        <h2>Landauer's limit</h2>
+        <p>Erasing one bit gives off a little heat, however good the machine is.</p>
+        <li>kT times the logarithm of two</li>
+        <li>1961, at IBM</li>
+        <p>See the note on the demon.</p>
+      </div>
+      <div class="page is-tall" id="page-ice">
+        <h2>Ice in water</h2>
+        <p>The ice gains more disorder than the warm water loses.</p>
+        <li>melting takes heat at zero degrees</li>
+        <li>the sum of both changes is positive</li>
+      </div>
       <div class="wash"></div>
       <div class="grain"></div>
     </div>
     <h1 id="caption"></h1>
-    <div class="phone"><img id="screen" alt="" /></div>
+    <div class="phone"><img id="screen" alt="" />
+      <div class="system" aria-hidden="true">
+        <span class="clock">9:41</span>
+        <span class="island"></span>
+        <span class="signs">
+          <svg class="signal" viewBox="0 0 19 12">
+            <rect x="0" y="7.5" width="3.2" height="4.5" rx="0.8" />
+            <rect x="5.1" y="5" width="3.2" height="7" rx="0.8" />
+            <rect x="10.2" y="2.5" width="3.2" height="9.5" rx="0.8" />
+            <rect x="15.3" y="0" width="3.2" height="12" rx="0.8" />
+          </svg>
+          <svg class="wifi" viewBox="0 0 17 12">
+            <path d="M1.1 4.5a10.6 10.6 0 0 1 14.8 0" />
+            <path d="M3.7 7.2a6.9 6.9 0 0 1 9.6 0" />
+            <path class="dot" d="M8.5 12 6 9.4a3.6 3.6 0 0 1 5 0Z" />
+          </svg>
+          <svg class="battery" viewBox="0 0 28 13">
+            <rect class="case" x="0.5" y="0.5" width="24" height="12" rx="3.8" />
+            <rect x="2" y="2" width="21" height="9" rx="2.5" />
+            <path class="case-end" d="M26 4.4v4.2a2.2 2.2 0 0 0 0-4.2Z" />
+          </svg>
+        </span>
+        <span class="home"></span>
+      </div>
+    </div>
     <div class="feature">
       <img id="icon" src="../../../apps/landing/public/favicon.svg" alt="" />
       <div>

@@ -1,0 +1,216 @@
+{
+  "appPolicies" : {
+    "eula" : "",
+    "policies" : [
+      {
+        "locale" : "en_US",
+        "policyText" : "",
+        "policyURL" : ""
+      }
+    ]
+  },
+  "identifier" : "4E554D45",
+  "nonRenewingSubscriptions" : [],
+  "products" : [],
+  "settings" : {
+    "_askToBuyEnabled" : false,
+    "_billingGracePeriodEnabled" : true,
+    "_billingIssuesEnabled" : false,
+    "_disableDialogs" : false,
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_renewalBillingIssuesEnabled" : false,
+    "_storefront" : "USA",
+    "_storeKitErrors" : [],
+    "_timeRate" : 0
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "22783034",
+      "localizations" : [],
+      "name" : "Numen",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "50.00",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "4E554D01",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "",
+              "displayName" : "Ultra, Monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "numen_ultra_monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Ultra Monthly",
+          "subscriptionGroupID" : "22783034",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "479.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "4E554D02",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "",
+              "displayName" : "Ultra, Yearly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "numen_ultra_yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Ultra Yearly",
+          "subscriptionGroupID" : "22783034",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "25.00",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "4E554D03",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "",
+              "displayName" : "Max, Monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "numen_max_monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Max Monthly",
+          "subscriptionGroupID" : "22783034",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "239.99",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "4E554D04",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "",
+              "displayName" : "Max, Yearly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "numen_max_yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Max Yearly",
+          "subscriptionGroupID" : "22783034",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "12.00",
+          "familyShareable" : false,
+          "groupNumber" : 3,
+          "internalID" : "4E554D05",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "",
+              "displayName" : "Plus, Monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "numen_plus_monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Plus Monthly",
+          "subscriptionGroupID" : "22783034",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "119.99",
+          "familyShareable" : false,
+          "groupNumber" : 3,
+          "internalID" : "4E554D06",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "",
+              "displayName" : "Plus, Yearly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "numen_plus_yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Plus Yearly",
+          "subscriptionGroupID" : "22783034",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "5.00",
+          "familyShareable" : false,
+          "groupNumber" : 4,
+          "internalID" : "4E554D07",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "",
+              "displayName" : "Light, Monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "numen_light_monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Light Monthly",
+          "subscriptionGroupID" : "22783034",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "48.00",
+          "familyShareable" : false,
+          "groupNumber" : 4,
+          "internalID" : "4E554D08",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "",
+              "displayName" : "Light, Yearly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "numen_light_yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Light Yearly",
+          "subscriptionGroupID" : "22783034",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : []
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

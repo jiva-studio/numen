@@ -20,10 +20,10 @@ func openLocal(s *server.Server, queue host.InferenceQueue, sessions *modelproce
 
 func newLocalModelOpener(library *onnx.Library, fetch engine.Fetch, queue host.InferenceQueue, sessions *modelprocess.ModelSessions) ports.OpenEmbedder {
 	return func(ctx context.Context, info model.ModelInfo, local model.LocalModel) (ports.Embedder, error) {
+		local = engine.LimitToDevice(local)
 		if local.Provider == "" {
 			local.Provider = string(onnx.GetProvider(sessions.GetCompute().Provider))
 		}
-		local = limitBatch(local, deviceBatchTexts)
 		emb, err := engine.Open(ctx, library, info, local, fetch, queue)
 		if err != nil {
 			return nil, err
@@ -49,13 +49,6 @@ func getModelFetch(s *server.Server) engine.Fetch {
 			return host.NewDependencyClient(endpoint).FetchModelFile(ctx, address, sum)
 		},
 	}
-}
-
-func limitBatch(local model.LocalModel, limit int) model.LocalModel {
-	if limit > 0 {
-		local.BatchTexts = min(local.BatchTexts, limit)
-	}
-	return local
 }
 
 type activeEmbedder struct {

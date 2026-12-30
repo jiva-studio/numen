@@ -118,14 +118,15 @@ func (g Deletions) getDeps() deletions.Deps {
 }
 
 // Changes is what reading the changes of a vault on this device works with. Absences keeps the files missed before
-// their removal is sent, and RemovalDelay is how long they are missed first. Settle is notified when a change left for
-// later is old enough to send; it may be nil.
+// their removal is sent, and RemovalDelay is how long they are missed first. Pending holds the removals that wait for an
+// answer. Settle is notified when a change left for later is old enough to send; it may be nil.
 type Changes struct {
 	Host         ports.Host
 	State        State
 	Sightings    ports.Sightings
 	Clock        ports.Clock
 	Absences     ports.Absences
+	Pending      ports.PausedStore
 	RemovalDelay func() time.Duration
 	Settle       ports.SettleWaker
 	Data         ports.Data
@@ -147,7 +148,7 @@ func (g Changes) NewFindMoves() *localchanges.FindMoves {
 }
 
 func (g Changes) newScan() *localchanges.ScanLocalChanges {
-	return localchanges.NewScanLocalChanges(localchanges.Deps{Host: g.Host, State: g.Sightings, Clock: g.Clock, Settle: g.Settle})
+	return localchanges.NewScanLocalChanges(localchanges.Deps{Host: g.Host, State: g.Sightings, Pending: g.Pending, Clock: g.Clock, Settle: g.Settle})
 }
 
 func (g Changes) newDetect() *localchanges.DetectMoves {

@@ -1,14 +1,17 @@
 /*
  * The backdrop of the Numen Pro promo video (tools/promo/pro/src/components/Backdrop.tsx), held still: a sage desk with
- * pages of notes, a light middle and the grain of paper. --u is one pixel of the video; both pictures keep the video's
- * page size against their short side. The tall picture holds more pages than the video, laid out as the video lays
- * them; the feature graphic has the video's six where the video has them.
+ * pages of notes, a light middle and the grain of paper. --u is one pixel of the video; every picture keeps
+ * the video's page size against its short side. --v is a hundredth of the height of the picture for Google Play, and the
+ * same part of the width in the taller one for the App Store. The tall pictures hold more pages than the video, laid out
+ * as the video lays them, and the App Store one three more at its foot; the feature graphic has the video's six where the video has them.
  */
 :root {
   --u: calc(100vw / 1080);
+  --v: calc(100vw / 56.25);
   --ink: #221e1b;
   --muted: #49423b;
   --deep: #191715;
+  --island: #000;
   --field: linear-gradient(120deg, #c2cebf, #a5b5a4);
   --stress: #a85424;
   --glow-strong: rgb(228 235 224 / 0.5);
@@ -129,6 +132,15 @@
 #page-shannon { --x: -210; --y: 860; --angle: 6deg; }
 #page-engines { --x: 130; --y: 1130; --angle: -3deg; }
 #page-reading { --x: -240; --y: 1420; --angle: -7deg; }
+
+/* The foot of the App Store picture. */
+#page-arrow { --x: 710; --y: 1960; --angle: -5deg; }
+#page-landauer { --x: 230; --y: 1830; --angle: 4deg; }
+#page-ice { --x: -190; --y: 2060; --angle: 5deg; }
+
+body:not(.is-app-store) .page.is-tall {
+  display: none;
+}
 
 /* The feature graphic. */
 .is-feature #page-free-energy { --x: -250; --y: 300; --angle: 5deg; }

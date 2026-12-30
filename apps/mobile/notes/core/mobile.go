@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -269,7 +270,7 @@ func openPluginHost(dir, build string, cfg container.Config, res *container.Reso
 		return mobilePlugins{}, err
 	}
 	management, supervision, err := container.OpenPluginRoles(res, container.PluginHostRequest{
-		Target: mobileTarget, IndexPath: cfg.IndexPath, Report: res.ErrorHandler, Build: build, Libraries: getShippedLibraries(),
+		Target: mobileTarget, IndexPath: cfg.IndexPath, Report: res.ErrorHandler, Build: build, Libraries: getShippedLibraries(runtime.GOOS),
 		OnAccount: func(follow func(context.Context)) { followAccount = follow },
 		RegisterBuiltIn: func(registrar container.BuiltInRegistrar) error {
 			return errors.Join(

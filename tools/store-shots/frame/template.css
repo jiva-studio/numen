@@ -20,7 +20,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding-block-start: 3.6vh;
+  padding-block-start: calc(3.6 * var(--v));
   background: var(--field);
   color: var(--ink);
   font-family: 'Nunito Sans Variable', sans-serif;
@@ -36,7 +36,7 @@ body {
 
 #caption {
   inline-size: 90vw;
-  font-size: 4.5vh;
+  font-size: calc(4.5 * var(--v));
   font-weight: 800;
   line-height: 1.04;
   letter-spacing: -0.035em;
@@ -47,7 +47,7 @@ body {
 #caption::before {
   content: '';
   position: absolute;
-  inset: -4vh -8vw;
+  inset: calc(-4 * var(--v)) -8vw;
   z-index: -1;
   background: radial-gradient(closest-side, var(--glow-strong), var(--glow-soft) 50%, var(--glow-none));
   backdrop-filter: blur(5px);
@@ -61,13 +61,13 @@ body {
 
 .phone {
   position: relative;
-  margin-block-start: 3.6vh;
-  padding: 0.9vh;
-  border-radius: 4.8vh;
+  margin-block-start: calc(3.6 * var(--v));
+  padding: calc(0.9 * var(--v));
+  border-radius: calc(4.8 * var(--v));
   background: var(--deep);
   box-shadow:
-    0 3.5vh 7vh -1vh var(--shadow-deep),
-    0 1vh 2.5vh var(--shadow-near);
+    0 calc(3.5 * var(--v)) calc(7 * var(--v)) calc(-1 * var(--v)) var(--shadow-deep),
+    0 calc(1 * var(--v)) calc(2.5 * var(--v)) var(--shadow-near);
 }
 
 .badge {
@@ -76,51 +76,51 @@ body {
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: 1vh;
-  padding: 0.8vh 1.8vh 0.8vh 0.8vh;
-  border: 0.35vh solid var(--badge-rim);
+  gap: calc(1 * var(--v));
+  padding: calc(0.8 * var(--v)) calc(1.8 * var(--v)) calc(0.8 * var(--v)) calc(0.8 * var(--v));
+  border: calc(0.35 * var(--v)) solid var(--badge-rim);
   border-radius: 999px;
   background: var(--tone);
   color: var(--tone-ink);
   box-shadow:
-    0 0.45vh 0 var(--badge-edge),
-    0 1.4vh 2.4vh -0.6vh var(--badge-drop);
+    0 calc(0.45 * var(--v)) 0 var(--badge-edge),
+    0 calc(1.4 * var(--v)) calc(2.4 * var(--v)) calc(-0.6 * var(--v)) var(--badge-drop);
   white-space: nowrap;
 }
 
 .badge:has(small) {
-  border-radius: 2.4vh;
+  border-radius: calc(2.4 * var(--v));
 }
 
 .badge .disc {
   display: grid;
   place-items: center;
   flex: none;
-  inline-size: 4.4vh;
-  block-size: 4.4vh;
+  inline-size: calc(4.4 * var(--v));
+  block-size: calc(4.4 * var(--v));
   border-radius: 50%;
   background: var(--disc);
 }
 
 .badge .glyph {
-  inline-size: 2.6vh;
-  block-size: 2.6vh;
+  inline-size: calc(2.6 * var(--v));
+  block-size: calc(2.6 * var(--v));
 }
 
 .badge .body {
   display: flex;
   flex-direction: column;
-  gap: 0.2vh;
+  gap: calc(0.2 * var(--v));
 }
 
 .badge strong {
-  font-size: 2.05vh;
+  font-size: calc(2.05 * var(--v));
   font-weight: 800;
   letter-spacing: -0.01em;
 }
 
 .badge small {
-  font-size: 1.45vh;
+  font-size: calc(1.45 * var(--v));
   font-weight: 600;
   opacity: 0.85;
 }
@@ -142,13 +142,13 @@ body {
 .is-tone-3 { --tone: var(--tone-3); --tone-ink: var(--tone-3-ink); }
 .is-tone-4 { --tone: var(--tone-4); --tone-ink: var(--tone-4-ink); }
 
-.phone::after {
+body:not(.is-app-store) .phone::after {
   content: '';
   position: absolute;
-  inset-block-start: 2vh;
+  inset-block-start: calc(2 * var(--v));
   inset-inline-start: 50%;
-  inline-size: 1.1vh;
-  block-size: 1.1vh;
+  inline-size: calc(1.1 * var(--v));
+  block-size: calc(1.1 * var(--v));
   border-radius: 50%;
   background: var(--deep);
   transform: translateX(-50%);
@@ -156,10 +156,137 @@ body {
 
 #screen {
   display: block;
-  block-size: 77vh;
+  block-size: calc(77 * var(--v));
   aspect-ratio: 9 / 19.5;
-  border-radius: 3.9vh;
+  border-radius: calc(3.9 * var(--v));
   object-fit: cover;
+}
+
+.system {
+  display: none;
+}
+
+/*
+ * The App Store picture: a larger phone on a taller desk, whole and with even space above the caption, below it and
+ * below the phone. The phone is an iPhone with its status bar, Dynamic Island and home indicator. --p is --v at the
+ * scale of the phone, and --pt is one point of its screen of 402 by 874 points.
+ */
+.is-app-store {
+  --p: calc(1.19 * var(--v));
+  padding-block-start: calc(5.6 * var(--v));
+}
+
+.is-app-store #caption {
+  font-size: calc(5 * var(--v));
+}
+
+.is-app-store .phone {
+  --pt: calc(77 * var(--p) / 874);
+  margin-block-start: calc(5.6 * var(--v));
+  padding: calc(0.9 * var(--p));
+  border-radius: calc(4.8 * var(--p));
+}
+
+.is-app-store #screen {
+  block-size: calc(77 * var(--p));
+  aspect-ratio: 402 / 874;
+  border-radius: calc(3.9 * var(--p));
+}
+
+.is-app-store .badge.is-left {
+  inset-inline-start: -7vw;
+}
+
+.is-app-store .badge.is-right {
+  inset-inline-end: -7vw;
+}
+
+.is-app-store .system {
+  position: absolute;
+  inset: calc(0.9 * var(--p));
+  z-index: 1;
+  display: block;
+  color: var(--deep);
+  font-family: -apple-system, 'Inter Variable', sans-serif;
+}
+
+.is-app-store.is-dark .system {
+  color: var(--badge-rim);
+}
+
+.island {
+  position: absolute;
+  inset-block-start: calc(14 * var(--pt));
+  inset-inline-start: calc(138 * var(--pt));
+  inline-size: calc(126 * var(--pt));
+  block-size: calc(37 * var(--pt));
+  border-radius: 999px;
+  background: var(--island);
+}
+
+.clock,
+.signs {
+  position: absolute;
+  inset-block-start: calc(21 * var(--pt));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  block-size: calc(23 * var(--pt));
+}
+
+.clock {
+  inset-inline-start: calc(24 * var(--pt));
+  inline-size: calc(100 * var(--pt));
+  font-size: calc(17 * var(--pt));
+  font-weight: 600;
+}
+
+.signs {
+  inset-inline-end: calc(24 * var(--pt));
+  inline-size: calc(100 * var(--pt));
+  gap: calc(6 * var(--pt));
+}
+
+.signs svg {
+  fill: currentColor;
+}
+
+.signal {
+  block-size: calc(12 * var(--pt));
+}
+
+.wifi {
+  block-size: calc(12.3 * var(--pt));
+}
+
+.wifi path:not(.dot) {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+}
+
+.battery {
+  block-size: calc(13 * var(--pt));
+}
+
+.battery .case {
+  fill: none;
+  stroke: currentColor;
+  opacity: 0.35;
+}
+
+.battery .case-end {
+  opacity: 0.4;
+}
+
+.home {
+  position: absolute;
+  inset-block-end: calc(8 * var(--pt));
+  inset-inline-start: calc(131.5 * var(--pt));
+  inline-size: calc(139 * var(--pt));
+  block-size: calc(5 * var(--pt));
+  border-radius: 999px;
+  background: currentColor;
 }
 
 /* The feature graphic: the icon of the landing page beside the title and the short description, centred. */

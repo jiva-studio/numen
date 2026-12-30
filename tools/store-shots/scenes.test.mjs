@@ -3,7 +3,15 @@
  */
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { getFaults, getFileName, getFolder, getStaleFiles, LISTING, readScenes } from './scenes.mjs'
+import {
+  getBadgeFaults,
+  getBadgeTop,
+  getFaults,
+  getFileName,
+  getStaleFiles,
+  readScenes,
+} from './scenes.mjs'
+import { getFolder, STORES } from './stores.mjs'
 
 const PLEX = { name: 'plex', story: 'screenshots-phone-google-play-home-screen--a-note-in-plex', book: 'phoneScreens' }
 const NOTES = { name: 'notes', story: 'screenshots-phone-google-play-home-screen--the-notes', book: 'phoneScreens' }
@@ -15,9 +23,39 @@ test('a scene file is named by its place in the listing and its name', () => {
 
 test('the listing folder of a locale is the fastlane folder of its phone screenshots', () => {
   assert.equal(
-    getFolder(LISTING, 'de-DE'),
+    getFolder(STORES['google-play'].listing, 'de-DE'),
     'apps/mobile/notes/fastlane/metadata/android/de-DE/images/phoneScreenshots',
   )
+  assert.equal(
+    getFolder(STORES['app-store'].listing, 'de-DE'),
+    'apps/mobile/notes/fastlane/screenshots/ios/de-DE',
+  )
+})
+
+test('the pictures have the size their store takes', () => {
+  const getSize = ({ canvas }) => [canvas.width * canvas.scale, canvas.height * canvas.scale]
+  assert.deepEqual(getSize(STORES['google-play']), [1080, 1920])
+  assert.deepEqual(getSize(STORES['app-store']), [1320, 2868])
+})
+
+test('the stores keep their unframed screens apart', () => {
+  const folders = Object.values(STORES).map(({ raw }) => raw)
+  assert.equal(new Set(folders).size, folders.length)
+})
+
+test('a badge has one height for every store unless it names another for a store', () => {
+  const badge = { side: 'right', top: 0.04, tops: { 'app-store': 0.08 }, emoji: '📄', text: { 'en-US': 'Files' } }
+  assert.equal(getBadgeTop(badge, 'google-play'), 0.04)
+  assert.equal(getBadgeTop(badge, 'app-store'), 0.08)
+  assert.deepEqual(getBadgeFaults([PLEX], { plex: [badge] }, 'en-US'), [])
+})
+
+test('the badge check refuses a height for an unknown store and one outside of the phone', () => {
+  const badge = { side: 'right', top: 0.04, tops: { 'web-store': 0.1, 'app-store': 2 }, emoji: '📄', text: { 'en-US': 'Files' } }
+  assert.deepEqual(getBadgeFaults([PLEX], { plex: [badge] }, 'en-US'), [
+    'badges plex: unknown store web-store',
+    'badges plex: top is not between 0 and 1',
+  ])
 })
 
 test('scenes with a caption each in the locale have no faults', () => {

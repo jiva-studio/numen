@@ -177,7 +177,7 @@ The workflow is given the organization secrets `GOOGLE_PLAY_KEYSTORE_BASE64`, `G
 
 Play refuses an upload through its API until the first bundle of an app was uploaded in the console: that one is downloaded from the artifact of a run with `upload` off and uploaded by hand under Testing, Internal testing.
 
-The store listing goes in fastlane's layout, `metadata/android/<locale>/` of `apps/mobile/notes/fastlane`, which has no listing yet, and `notes-android-google-play-listing.yml` sends it (`fastlane android listing`); with `validate_only` on, Play checks it and keeps nothing. Play ties a listing to a release, so the lane takes the newest bundle of the internal track, and fails while the track holds none.
+The store listing goes in fastlane's layout, `metadata/android/<locale>/` of `apps/mobile/notes/fastlane`, and `notes-android-google-play-listing.yml` sends it (`fastlane android listing`); with `validate_only` on, Play checks it and keeps nothing. Play ties a listing to a release, so the lane takes the newest bundle of the internal track, and fails while the track holds none.
 
 fastlane runs on the Ruby of `apps/mobile/notes/fastlane/.ruby-version`, which the development shell of `flake.nix` also provides, with the gems of `Gemfile.lock` there.
 
@@ -192,3 +192,13 @@ The build number is the number of minutes since the start of 2026, like the vers
 The lane ends at the upload. It sends nothing to App Review and gives the build to no tester. `Info.plist` has no `ITSAppUsesNonExemptEncryption`, so App Store Connect asks about encryption for each build, and nobody can install the build until a person answers there.
 
 The workflow reads the repository secrets `APPLE_DISTRIBUTION_CERTIFICATE` (a p12 file in base64), `APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD` and `APPLE_NOTES_PROVISIONING_PROFILE` (the profile in base64), and the organization secrets `APPLE_STORE_TEAM_ID`, `APPLE_STORE_CONNECT_API_KEY` (the p8 file, as text or in base64), `APPLE_STORE_CONNECT_API_KEY_ID` and `APPLE_STORE_CONNECT_API_KEY_ISSUER`.
+
+## The App Store listing
+
+The texts of Numen Notes in the App Store are `metadata/ios/<locale>/` of `apps/mobile/notes/fastlane`, with `copyright.txt` one folder up, and its screenshots are `screenshots/ios/<locale>/`, which `tools/store-shots` makes. `notes-ios-app-store-listing.yml` sends both. A person starts it by hand: Actions, Numen Notes / iOS / App Store listing, Run workflow.
+
+With `validate_only` on, as it is by default, a run changes nothing. It checks the length of the texts, the names and addresses in them and the size of the screenshots (`node tools/store-shots/checkListing.mjs`). Then it asks App Store Connect whether the app has a version that can be edited and a listing here for its primary language. With `validate_only` off, it makes the same checks and then replaces the texts and all the screenshots of that version (`bundle exec fastlane ios listing validate_only:false`).
+
+A run sends no build, changes no version number, subscription or price, and sends nothing to App Review. fastlane turns off the phased release of the version when it sends the texts, so turn it on afterwards. The categories, the age rating, the privacy answers and the subscriptions are filled in by hand in App Store Connect.
+
+The workflow reads the organization secrets `APPLE_STORE_CONNECT_API_KEY` (the p8 file, as text or in base64), `APPLE_STORE_CONNECT_API_KEY_ID` and `APPLE_STORE_CONNECT_API_KEY_ISSUER`.

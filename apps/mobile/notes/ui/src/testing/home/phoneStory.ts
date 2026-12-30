@@ -108,12 +108,17 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
       const createAgent = parameters['createAgent'] as ((notes: NoteApi) => Agent) | undefined
       const heard = parameters['heard'] as string | undefined
       const timer = parameters['timer'] as Timer | undefined
-      const { listen, recognition, isRecording } = useListeningStandIn(message, heard, timer)
+      const { listen, recognition, isRecording, getLevel } = useListeningStandIn(
+        message,
+        heard,
+        timer,
+      )
       const device = computed(() => ({
         ...phone.device,
         dictation: {
           recognition: recognition.value,
           isRecording: isRecording.value,
+          getLevel,
           isFinishing: false,
         },
       }))

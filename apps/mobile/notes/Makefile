@@ -30,7 +30,7 @@ ROOT := $(abspath ../../..)
 LIBC_VERSION = $(shell go list -m -f '{{.Version}}' modernc.org/libc)
 LIBC_PATCHES = $(ROOT)/patches/modernc.org/libc@$(LIBC_VERSION)
 
-.PHONY: core speech libc check_libc libraries page interface apk install run ios_libraries ios_core ios_speech ios_interface clean
+.PHONY: core speech libc check_libc libraries page interface apk install run ios_libraries ios_core ios_speech ios_onnxruntime ios_interface clean
 
 ## core binds the Go core as an Android library.
 # gomobile runs in build/android so that it finds the workspace there; GOWORK would also reach the build of the module
@@ -92,7 +92,7 @@ run: install
 	adb shell am start -n md.numen.notes/.MainActivity
 
 ## ios_libraries builds the libraries the iOS project links.
-ios_libraries: ios_speech ios_core
+ios_libraries: ios_speech ios_onnxruntime ios_core
 
 ## ios_core binds the Go core as a framework for the iOS project. iOS has no FSEvents, so the core watches its files with
 ## kqueue.
@@ -106,6 +106,10 @@ ios_speech:
 	rm -rf ios/App/NumenNative/NumenSpeech.xcframework
 	xcodebuild -create-xcframework -output ios/App/NumenNative/NumenSpeech.xcframework \
 		$(foreach target,$(IOS_SPEECH_TARGETS),-library $(ROOT)/plugins/engines-speech/library/$(target)/libnumen_speech.a)
+
+## ios_onnxruntime builds the framework of ONNX Runtime the app carries, for a device and for the simulator.
+ios_onnxruntime:
+	IPHONEOS_DEPLOYMENT_TARGET=$(IOS_VERSION) ios/onnxruntime/build.sh ios/App/NumenNative/onnxruntime.xcframework
 
 ## ios_interface builds the page and what it imports, and copies it into the iOS project.
 ios_interface: libraries page

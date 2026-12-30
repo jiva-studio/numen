@@ -157,7 +157,7 @@ func (r *runtime) newPassDeps(p parts, c assembly.Clouds, s stores) assembly.Pas
 		Passes: groups.Passes{Locker: s.links, State: s.links, Progress: s.progress, Clock: p.clock, Crypto: id, Forget: s.links, Identity: s.checked, Chain: c.Account,
 			Notes: p.vaults, Pauses: s.removals, Epochs: c.Restore, Health: health, Unrestored: s.links, Host: p.vaults, Sent: s.links},
 		Deletions: groups.Deletions{Pending: s.removals, Health: health, Clock: p.clock, Vaults: p.vaults},
-		Changes: groups.Changes{Host: p.vaults, State: s.links, Sightings: s.progress, Clock: p.clock, Absences: s.progress, RemovalDelay: r.options.GetRemovalDelay, Settle: r.wakes,
+		Changes: groups.Changes{Host: p.vaults, State: s.links, Sightings: s.progress, Clock: p.clock, Absences: s.progress, Pending: s.removals, RemovalDelay: r.options.GetRemovalDelay, Settle: r.wakes,
 			Data: hoststore.VaultData{Lister: p.vaults, Switches: r.choices.GetSwitches(), Progress: s.progress}},
 		Uploads: groups.Uploads{Clock: p.clock, Uploader: c.Blobs, Encoder: cipher, Uploads: cloud.NewUploader(c.Blobs, p.clock.Now), Entries: s.links, Digests: digest.Sha256{},
 			Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: s.checked, Crypto: id, Metas: syncformat.New(), Host: p.vaults, Random: loops.NewRandom(), Sent: s.links},
