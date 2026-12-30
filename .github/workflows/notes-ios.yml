@@ -12,34 +12,64 @@ on:
 permissions:
   contents: read
 
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+  IOS_TARGETS: iossimulator/arm64
+
 jobs:
-  simulator:
-    name: iOS App
+  # `cap sync ios` needs no Mac, and a Linux runner restores the builds of the UI libraries that main saved.
+  page:
+    name: iOS Page
     if: inputs.mobile_ios
-    runs-on: macos-26
-    timeout-minutes: 45
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
-      IOS_TARGETS: iossimulator/arm64
-      SIMULATOR: iPhone 17
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      # The first boot of a simulator takes minutes, so it goes on beside the build.
-      - name: Start a new simulator
-        run: |
-          set -euo pipefail
-          udid=$(xcrun simctl create numen "$SIMULATOR")
-          xcrun simctl boot "$udid"
-          echo "UDID=$udid" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
           cache: npm
           cache-dependency-path: package-lock.json
+
+      - uses: ./.github/actions/install-node-modules
+
+      - uses: ./.github/actions/build-ui
+        with:
+          phone: 'true'
+
+      - name: Build the page
+        working-directory: apps/mobile/notes
+        run: make page
+
+      - name: Copy the page into the iOS project
+        working-directory: apps/mobile/notes/ui
+        run: npx cap sync ios
+
+      # The project reads the Swift sources of the Capacitor plugins from node_modules.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-page
+          path: |
+            apps/mobile/notes/ios/App/App/public
+            apps/mobile/notes/ios/App/App/capacitor.config.json
+            apps/mobile/notes/ios/App/App/config.xml
+            apps/mobile/notes/ios/App/CapApp-SPM/Package.swift
+            node_modules/@capacitor/preferences
+          if-no-files-found: error
+          retention-days: 1
+
+  libraries:
+    name: iOS Libraries
+    if: inputs.mobile_ios
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - id: go
         uses: ./.github/actions/setup-go
@@ -52,25 +82,7 @@ jobs:
         id: speech
         with:
           path: apps/mobile/notes/ios/App/NumenNative/NumenSpeech.xcframework
-          key: ios-speech-xcode-26.6-${{ hashFiles('plugins/engines-speech/native/**', 'apps/mobile/notes/Makefile') }}
-
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/swift-packages
-          key: ios-swift-packages-${{ hashFiles('apps/mobile/notes/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
-
-      - uses: ./.github/actions/install-node-modules
-
-      - uses: ./.github/actions/build-ui
-        with:
-          phone: 'true'
-
-      - name: Build the page
-        working-directory: apps/mobile/notes
-        run: |
-          set -euo pipefail
-          make page
-          cd ui && npx cap sync ios
+          key: ios-speech-${{ env.DEVELOPER_DIR }}-${{ hashFiles('plugins/engines-speech/native/**', 'apps/mobile/notes/Makefile') }}
 
       - name: Build the speech library
         if: steps.speech.outputs.cache-hit != 'true'
@@ -85,6 +97,51 @@ jobs:
           version=$(go list -m -f '{{.Version}}' golang.org/x/mobile)
           go install "golang.org/x/mobile/cmd/gomobile@$version" "golang.org/x/mobile/cmd/gobind@$version"
           PATH="$(go env GOPATH)/bin:$PATH" make ios_core
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-libraries
+          path: apps/mobile/notes/ios/App/NumenNative/*.xcframework
+          if-no-files-found: error
+          retention-days: 1
+
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/save-go-cache
+        with:
+          cache-key: ${{ steps.go.outputs.cache-key }}
+          trim: ${{ job.status == 'success' }}
+
+  app:
+    name: iOS App
+    needs: [page, libraries]
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The first boot of a simulator takes minutes, so it goes on beside the build.
+      - name: Start a new simulator
+        run: |
+          set -euo pipefail
+          udid=$(xcrun simctl create numen "iPhone 17")
+          xcrun simctl boot "$udid"
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-page
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ios-libraries
+          path: apps/mobile/notes/ios/App/NumenNative
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/swift-packages
+          key: ios-swift-packages-${{ hashFiles('apps/mobile/notes/ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
 
       - name: Build the app
         working-directory: apps/mobile/notes/ios/App
@@ -108,9 +165,3 @@ jobs:
           name: ios-test-results
           path: ${{ runner.temp }}/tests.xcresult
           if-no-files-found: ignore
-
-      - if: ${{ !cancelled() }}
-        uses: ./.github/actions/save-go-cache
-        with:
-          cache-key: ${{ steps.go.outputs.cache-key }}
-          trim: ${{ job.status == 'success' }}
