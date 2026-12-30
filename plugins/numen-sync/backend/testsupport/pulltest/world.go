@@ -83,7 +83,7 @@ func NewWorld(t *testing.T) *World {
 		CreateErr: nil, WriteErr: nil,
 	}
 	transfers := &Transfers{Moves: nil, Removals: nil, Placed: nil, MoveErr: nil, RemoveErr: nil, PlaceErr: nil}
-	absent := &Absent{Listed: nil, Put: nil, ListErr: nil, PutErr: nil, EvictErr: nil, CompletedAt: nil}
+	absent := &Absent{Listed: nil, Put: nil, PutCount: 0, ListErr: nil, PutErr: nil, EvictErr: nil, CompletedAt: nil}
 	var link vaultlink.Link
 	link.RemoteVaultID, link.SealedKey = hex.EncodeToString(remote), slices.Clone(key[:])
 	w := &World{

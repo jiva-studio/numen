@@ -106,7 +106,7 @@ func TestReportCompleteList_StatesNothingWhenTheListCannotBeRead(t *testing.T) {
 	}
 }
 
-func TestPutFileList_PutsAnEmptyListOfAbsentFiles(t *testing.T) {
+func TestReportCompleteList_SendsAnEmptyListOfAbsentFiles(t *testing.T) {
 	t.Parallel()
 	absent := &pulltest.Absent{}
 	report := filelist.NewReportCompleteList(filelist.Deps{Host: &listingHost{absent: absent}})

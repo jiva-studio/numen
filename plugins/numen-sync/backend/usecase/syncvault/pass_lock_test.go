@@ -96,7 +96,7 @@ func TestSyncVault_PassesOverAReceivedShareWithTheStepOfReceivedShares(t *testin
 	}
 }
 
-func TestSyncVault_PutsTheFileListOfAConnectedVaultBeforeItsFirstStep(t *testing.T) {
+func TestSyncVault_SendsTheFileListOfAConnectedVaultBeforeItsFirstStep(t *testing.T) {
 	t.Parallel()
 	links, id := newLinkedVault(t, vaultlink.Link{RemoteVaultID: "00"})
 	errOffline := errors.New("the server is away")
@@ -114,7 +114,7 @@ func TestSyncVault_PutsTheFileListOfAConnectedVaultBeforeItsFirstStep(t *testing
 	}
 }
 
-func TestSyncVault_EndsThePassWhenTheFileListIsNotPut(t *testing.T) {
+func TestSyncVault_EndsThePassWhenTheFileListFails(t *testing.T) {
 	t.Parallel()
 	links, id := newLinkedVault(t, vaultlink.Link{RemoteVaultID: "00"})
 	lists, isOpened := &fileLists{err: errors.New("the host is away")}, false
