@@ -548,11 +548,6 @@ func registerVault(cfg container.Config, res *container.Resources, root string) 
 	return registered.Path, nil
 }
 
-// Page is the origin from which the platform serves this application's page:
-// `androidScheme` in capacitor.config.ts, with no port. The core serves on the
-// loopback interface, so requests from the page are cross-origin.
-const Page = "http://localhost"
-
 // startPluginHeader is the header of a call of a plugin service that must not start the plugin. The page reads the
 // status of Numen Sync with it.
 const startPluginHeader = "Numen-Start-Plugin"

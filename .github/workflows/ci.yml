@@ -150,6 +150,12 @@ jobs:
       ui: ${{ fromJSON(needs.changes.outputs.areas).ui }}
       mobile_fe: ${{ fromJSON(needs.changes.outputs.areas).mobile_fe }}
 
+  ios:
+    needs: [changes]
+    uses: ./.github/workflows/notes-ios.yml
+    with:
+      mobile_ios: ${{ fromJSON(needs.changes.outputs.areas).mobile_ios }}
+
   plugins:
     needs: [changes]
     uses: ./.github/workflows/plugins.yml
@@ -185,7 +191,7 @@ jobs:
   ci:
     name: CI
     if: ${{ !cancelled() }}
-    needs: [changes, checks, go, frontend, plugins, docs, e2e]
+    needs: [changes, checks, go, frontend, ios, plugins, docs, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -219,7 +225,7 @@ jobs:
       - id: keys
         env:
           KEYS: ${{ needs.ci.outputs.keys }}
-          AREAS: code legal mutation_tool narrative references staging workflows docs e2e desktop_fe mobile_fe ui atomicfile core structure desktop mobile protocol sdk_go shared_go plugin_dirs plugin_stories plugin_tools plugins_core
+          AREAS: code legal mutation_tool narrative references staging workflows docs e2e desktop_fe mobile_fe mobile_ios ui atomicfile core structure desktop mobile protocol sdk_go shared_go plugin_dirs plugin_stories plugin_tools plugins_core
         run: |
           touch "$RUNNER_TEMP/passed"
           for area in $AREAS; do
@@ -293,6 +299,12 @@ jobs:
         with:
           path: ${{ runner.temp }}/passed
           key: ${{ steps.keys.outputs.mobile_fe }}
+
+      - if: steps.keys.outputs.mobile_ios != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/passed
+          key: ${{ steps.keys.outputs.mobile_ios }}
 
       - if: steps.keys.outputs.ui != ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

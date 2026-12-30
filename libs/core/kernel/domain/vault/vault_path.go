@@ -31,13 +31,15 @@ func getPosixSystemFolders() []string {
 	}
 }
 
-func getPosixTempSubtrees() []string {
+func getPosixUserSubtrees() []string {
 	return []string{
 		"/var/folders",
 		"/private/var/folders",
 		"/var/tmp",
 		"/private/var/tmp",
 		"/dev/shm",
+		"/var/mobile/Containers",
+		"/private/var/mobile/Containers",
 	}
 }
 
@@ -129,7 +131,7 @@ func isSystemFolder(clean string) bool {
 	if hasDrivePrefix(clean) {
 		return isInAnyFolder(clean[2:], getWindowsSystemFolders())
 	}
-	if isBelowAnyFolder(clean, getPosixTempSubtrees()) {
+	if isBelowAnyFolder(clean, getPosixUserSubtrees()) {
 		return false
 	}
 	return isInAnyFolder(clean, getPosixSystemFolders())

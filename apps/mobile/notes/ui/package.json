@@ -14,12 +14,13 @@
     "test:stories": "node ../../../../tools/ci-stories/run.mjs apps/mobile/notes/ui apps/mobile/notes/ui/src",
     "typecheck": "vue-tsc --build . scripts",
     "lint": "eslint --cache --cache-location node_modules/.cache/eslint/ .",
-    "assets": "capacitor-assets generate --android --androidProject ../android && node scripts/fillLauncherBackground.mjs"
+    "assets": "capacitor-assets generate --android --androidProject ../android --ios --iosProject ../ios/App && node scripts/fillLauncherBackground.mjs"
   },
   "dependencies": {
     "@bufbuild/protobuf": "^2.17.0",
     "@capacitor/android": "^8.7.1",
     "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.7.1",
     "@capacitor/preferences": "^8.0.1",
     "@connectrpc/connect": "^2.4.2",
     "@lucide/vue": "^1.94.0",

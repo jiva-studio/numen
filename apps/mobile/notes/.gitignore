@@ -17,5 +17,17 @@ android/app/src/main/assets/public/
 android/app/src/main/assets/capacitor.config.json
 android/app/src/main/assets/capacitor.plugins.json
 
+# The libraries the iOS project links. `make ios_libraries` writes them.
+ios/App/NumenNative/*.xcframework
+
+# What `cap sync ios` copies into the iOS project.
+ios/App/App/public/
+ios/App/App/capacitor.config.json
+ios/App/App/config.xml
+ios/capacitor-cordova-ios-plugins/
+
+.build/
+xcuserdata/
+
 # vue-tsc's own bookkeeping.
 ui/tsconfig.tsbuildinfo

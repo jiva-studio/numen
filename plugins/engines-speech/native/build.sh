@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the library for the targets named as Go names them, such as linux_amd64, into library/ of the plugin, with the
-# license and a link to the source: a shared library for a computer, a static one for Android, which needs
+# license and a link to the source: a shared library for a computer, a static one for iOS and for Android, which needs
 # ANDROID_NDK_HOME.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -13,6 +13,8 @@ for target in "$@"; do
 	case "$target" in
 		android_arm64) triple=aarch64-linux-android kind=staticlib file=libnumen_speech.a ;;
 		android_amd64) triple=x86_64-linux-android kind=staticlib file=libnumen_speech.a ;;
+		ios_arm64) triple=aarch64-apple-ios kind=staticlib file=libnumen_speech.a ;;
+		iossimulator_arm64) triple=aarch64-apple-ios-sim kind=staticlib file=libnumen_speech.a ;;
 		linux_amd64) triple=x86_64-unknown-linux-gnu file=libnumen_speech.so ;;
 		linux_arm64) triple=aarch64-unknown-linux-gnu file=libnumen_speech.so ;;
 		darwin_amd64) triple=x86_64-apple-darwin file=libnumen_speech.dylib ;;

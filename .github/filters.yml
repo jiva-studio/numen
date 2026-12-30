@@ -227,7 +227,7 @@ desktop:
   - '!apps/desktop/notes/ui/**'
   - '!apps/desktop/cards/ui/**'
   - '!**/*.md'
-mobile:
+mobile_files: &mobile_files
   - *go_base
   - apps/mobile/notes/core/**
   - apps/mobile/notes/cmd/**
@@ -296,6 +296,8 @@ mobile:
   - apps/mobile/notes/go.sum
   - apps/mobile/notes/Makefile
   - patches/**
+mobile:
+  - *mobile_files
   - '!**/*.md'
 
 # ---------------------------------------------------------------- Frontend
@@ -330,7 +332,7 @@ desktop_fe:
   - features/**
   - tools/ci-stories/**
   - '!**/*.md'
-mobile_fe:
+mobile_fe_files: &mobile_fe_files
   - *ci_router
   - *node_lock
   - *ts_config
@@ -353,10 +355,21 @@ mobile_fe:
   - plugins/tools-history/manifest.json
   # The phone's Storybook builds the utility styles of the plugins with this file.
   - tools/plugin-stories/.storybook/utilities.ts
+mobile_fe:
+  - *mobile_fe_files
   - '!apps/mobile/notes/core/**'
   - '!apps/mobile/notes/*.go'
   - '!apps/mobile/notes/go.mod'
   - '!apps/mobile/notes/go.sum'
+  - '!**/*.md'
+
+# The iOS app holds the core and the page.
+mobile_ios:
+  - *mobile_files
+  - *mobile_fe_files
+  - .github/workflows/notes-ios.yml
+  - '!apps/mobile/notes/android/**'
+  - '!apps/mobile/notes/fastlane/**'
   - '!**/*.md'
 
 # ---------------------------------------------------------------- Plugins

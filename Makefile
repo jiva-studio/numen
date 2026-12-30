@@ -579,7 +579,7 @@ ifeq ($(shell uname -s),Darwin)
 # A plugin folder goes into the application whole. These are what it holds only for development: the
 # sources of the backend and the frontend, their tests and configuration, and the archive that
 # plugins_package writes into dist. The README and the screenshots stay: the About tab of the plugin draws them.
-PLUGIN_BUNDLE_EXCLUDES := $(foreach pattern,node_modules backend native 'library/android_*' scripts frontend testdata coverage '*.go' go.mod go.sum Makefile package.json package-lock.json tsconfig.json 'vite.config.*' 'vitest.config.*' 'eslint.config.*' '.golangci*.yml' 'dist/*.zip',--exclude $(pattern))
+PLUGIN_BUNDLE_EXCLUDES := $(foreach pattern,node_modules backend native 'library/android_*' 'library/ios*' scripts frontend testdata coverage '*.go' go.mod go.sum Makefile package.json package-lock.json tsconfig.json 'vite.config.*' 'vitest.config.*' 'eslint.config.*' '.golangci*.yml' 'dist/*.zip',--exclude $(pattern))
 define bundle
 	rm -rf "$(1).app"
 	mkdir -p "$(1).app/Contents/MacOS" "$(1).app/Contents/Resources/plugins"

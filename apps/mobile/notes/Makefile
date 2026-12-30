@@ -2,6 +2,8 @@
 #
 # ANDROID_SDK_ROOT must name an SDK holding an NDK and build-tools 35.
 # JAVA_HOME must name a JDK 21.
+#
+# The ios_ targets run on a Mac with Xcode.
 
 ANDROID_NDK_HOME ?= $(ANDROID_SDK_ROOT)/ndk/28.2.13676358
 GOMOBILE ?= $(shell go env GOPATH)/bin/gomobile
@@ -9,7 +11,15 @@ GOMOBILE ?= $(shell go env GOPATH)/bin/gomobile
 # The architectures a phone and an emulator run.
 TARGETS ?= android/arm64,android/amd64
 
+# The architectures an iPhone and the simulator of an Apple silicon Mac run.
+IOS_TARGETS ?= ios/arm64,iossimulator/arm64
+
+# The oldest iOS the core runs on, and App.xcodeproj says the same.
+IOS_VERSION := 18.0
+
 comma := ,
+
+IOS_SPEECH_TARGETS = $(subst /,_,$(subst $(comma), ,$(IOS_TARGETS)))
 
 # The core is bound against this API level, and variables.gradle says the same.
 API ?= 24
@@ -20,7 +30,7 @@ ROOT := $(abspath ../../..)
 LIBC_VERSION = $(shell go list -m -f '{{.Version}}' modernc.org/libc)
 LIBC_PATCHES = $(ROOT)/patches/modernc.org/libc@$(LIBC_VERSION)
 
-.PHONY: core speech libc check_libc interface apk install run clean
+.PHONY: core speech libc check_libc libraries page interface apk install run ios_libraries ios_core ios_speech ios_interface clean
 
 ## core binds the Go core as an Android library.
 # gomobile runs in build/android so that it finds the workspace there; GOWORK would also reach the build of the module
@@ -52,16 +62,22 @@ libc:
 check_libc: libc
 	GOWORK=$(CURDIR)/build/android/go.work go run ./cmd/seccompcheck
 
-## interface builds the libraries the page imports, the plugin frontends it carries, then the page, and copies it into
-## the Android project.
-interface:
-	cd ../../../libs/ui/components && npm run build
-	cd ../../../libs/ui/mobile && npm run build
+## page builds the plugin frontends the page carries, then the page.
+page:
 	cd ../../../plugins/views-plex-graph && npm run build
 	cd ../../../plugins/notes && npm run build
 	cd ../../../plugins/tools-taxonomy && npm run build
 	cd ../../../plugins/tools-history && npm run build
-	cd ui && npm run build && npx cap sync android
+	cd ui && npm run build
+
+## libraries builds the libraries the page and the plugin frontends import.
+libraries:
+	cd ../../../libs/ui/components && npm run build
+	cd ../../../libs/ui/mobile && npm run build
+
+## interface builds the page and what it imports, and copies it into the Android project.
+interface: libraries page
+	cd ui && npx cap sync android
 
 ## apk builds the debug application.
 apk: core interface
@@ -75,6 +91,26 @@ install: apk
 run: install
 	adb shell am start -n md.numen.notes/.MainActivity
 
+## ios_libraries builds the libraries the iOS project links.
+ios_libraries: ios_speech ios_core
+
+## ios_core binds the Go core as a framework for the iOS project. iOS has no FSEvents, so the core watches its files with
+## kqueue.
+ios_core:
+	$(GOMOBILE) bind -target=$(IOS_TARGETS) -iosversion $(IOS_VERSION) -tags "numen_speech_static kqueue" \
+		-trimpath -ldflags="-s -w" -o ios/App/NumenNative/Numen.xcframework $(CURDIR)/core
+
+## ios_speech builds the native library of plugins/engines-speech for each iOS architecture, which the app links.
+ios_speech:
+	IPHONEOS_DEPLOYMENT_TARGET=$(IOS_VERSION) $(ROOT)/plugins/engines-speech/native/build.sh $(IOS_SPEECH_TARGETS)
+	rm -rf ios/App/NumenNative/NumenSpeech.xcframework
+	xcodebuild -create-xcframework -output ios/App/NumenNative/NumenSpeech.xcframework \
+		$(foreach target,$(IOS_SPEECH_TARGETS),-library $(ROOT)/plugins/engines-speech/library/$(target)/libnumen_speech.a)
+
+## ios_interface builds the page and what it imports, and copies it into the iOS project.
+ios_interface: libraries page
+	cd ui && npx cap sync ios
+
 clean:
-	rm -rf build ui/dist android/app/libs/numen.aar android/app/libs/numen-sources.jar
+	rm -rf build ui/dist ios/App/NumenNative/*.xcframework ios/App/App/public android/app/libs/numen.aar android/app/libs/numen-sources.jar
 	cd android && ./gradlew clean

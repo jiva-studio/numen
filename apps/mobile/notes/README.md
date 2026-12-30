@@ -1,13 +1,14 @@
 # Numen Notes for the phone
 
-A phone showing one of its vaults. The core is the one the window uses: `gomobile` binds it as an Android library, the application starts it on the loopback address, and the page calls it using the schema in `libs/shared/protocol`.
+A phone showing one of its vaults. The core is the one the window uses: `gomobile` binds it as an Android library and as an iOS framework, the application starts it on the loopback address, and the page calls it using the schema in `libs/shared/protocol`.
 
 ## What is here
 
 - `core/` — the Go side: `Start(dir)` opens the vault the phone showed last and returns the port it serves on. `Stop()` closes it. The first vault is the folder `vault` under `dir`; every vault the person makes, empty or from a synced vault, is a folder in `vaults` under `dir`. The core opens another vault in place, through `VaultsService.OpenVault`, the way the computer does, and remembers it in `vaults.json`; the index `index.db` holds every vault apart.
-- `ui/` — the npm package `@numen/mobile-notes`: the page, its build and `capacitor.config.ts`, which points Capacitor at `../android`. `npm run build` and `npx cap sync android` run there.
+- `ui/` — the npm package `@numen/mobile-notes`: the page, its build and `capacitor.config.ts`, which points Capacitor at `../android` and `../ios`. `npm run build` and `npx cap sync` run there.
 - `cmd/dev/` — the phone core on a computer for `npm run dev`, built only with the tag `numen_debug`: a key file, the host name and a settings file stand in for what Android gives the core.
 - `android/app/src/main/java/md/numen/notes/NumenCorePlugin.java` — the Capacitor plugin. It passes the core the folder the platform gave the application and passes the port to the page.
+- `ios/App/` — the iOS project. `App/NumenCorePlugin.swift` is the same plugin for iOS, with one class per service of the platform, and `App/CoreHost.swift` holds the core. Xcode takes every file of `App`, `AppTests` and `AppUITests` from the folder, so a new Swift file needs no change of the project. `NumenNative` is the package of the bound core and the speech library, `CapApp-SPM` the package of Capacitor and its plugins, which `cap sync ios` writes.
 - `ui/src/core.ts` — the page's side: it reads the port, then creates a generated client.
 - `ui/src/app/App.vue` — the vault the core opened, named at the top of the Notes tab, where the list of the vaults of the phone opens; the note it shows first, and three tabs: Notes, every note of the vault, listed again when the vault changes; Plex, the plex of the note opened last; Files, every file of the vault, where a large file is downloaded when it is opened and its download can be removed.
 - `ui/scripts/shipPlugins.ts` — the plugin frontends the page package carries (`SHIPPED_PLUGINS` in `ui/vite.config.ts`). The build copies each built plugin to `plugin/<id>/` of the page, where `@numen/plugin-host` fetches it, and builds the host modules (`/sdk/*.js`) the plugin bundles import. A plugin is built before the page: `make interface` builds `libs/ui/components`, then `plugins/views-plex-graph` and `plugins/notes`, then the page.
@@ -21,6 +22,16 @@ export ANDROID_SDK_ROOT=…      # holds ndk/, platforms/android-36 and build-to
 export JAVA_HOME=…             # a JDK 21
 make run                       # binds, builds, installs, opens
 ```
+
+The iOS application needs a Mac with Xcode, Rust with `rustup`, and `gomobile` and `gobind` on `PATH`:
+
+```
+make ios_libraries             # builds the speech library and binds the core
+make ios_interface             # builds the page and copies it into the project
+open ios/App/App.xcodeproj
+```
+
+`IOS_TARGETS=iossimulator/arm64` builds the libraries for the simulator alone. The tests of the scheme `App` run in the simulator with every server on a closed port. CI runs them in `.github/workflows/notes-ios.yml`. A debug build reads the settings file that the environment variable `NUMEN_SETTINGS_FILE` names.
 
 ## Developing in a desktop browser
 
@@ -103,4 +114,4 @@ The list below is run by hand on a real device before the release. Each line say
 6. Low storage: fill the device, open a file larger than the room left. The phone warns and no part of the file is in the vault.
 7. Camera link (#2575): scan the code of a computer. The phone shows the synced vault.
 
-The iOS list is this list, to be run once an iOS project exists.
+The iOS list is this list, to be run once the iOS application keeps the keys of the identity.
