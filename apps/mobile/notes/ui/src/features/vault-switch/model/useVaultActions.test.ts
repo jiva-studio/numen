@@ -1,5 +1,5 @@
 /**
- * What the menu of the open vault offers and does, over the real calls to the core, Numen Sync and Numen Account; each
+ * What the menu of a vault offers and does, over the real calls to the core, Numen Sync and Numen Account; each
  * test sets their answers.
  */
 import { describe, expect, it, vi } from 'vitest'
@@ -37,12 +37,16 @@ interface PhoneSetup {
 
 async function openMenu(setup: PhoneSetup = {}) {
   const { state = 'notConnected', plan = 'active', hasIdentity = true } = setup
+  const shown: { vault: typeof FIRST | typeof GARDEN } = { vault: FIRST }
   const core = {
-    getVaultState: vi.fn<VaultAnswer<'getVaultState'>>(() => GARDEN),
+    getVaultState: vi.fn<VaultAnswer<'getVaultState'>>(() => shown.vault),
     listVaults: vi.fn<VaultAnswer<'listVaults'>>(() => ({
       vaults: [...(setup.vaults ?? [FIRST, GARDEN])],
     })),
-    openVault: vi.fn<VaultAnswer<'openVault'>>(() => ({})),
+    openVault: vi.fn<VaultAnswer<'openVault'>>(({ id }) => {
+      shown.vault = id === GARDEN.id ? GARDEN : FIRST
+      return {}
+    }),
     renameVault: vi.fn<VaultAnswer<'renameVault'>>(() => ({})),
     removeVault: vi.fn<VaultAnswer<'removeVault'>>(() => ({})),
     removeVaultCopy: vi.fn<VaultAnswer<'removeVaultCopy'>>(() => ({})),
@@ -74,18 +78,22 @@ async function openMenu(setup: PhoneSetup = {}) {
     ),
     subscription,
     switcher: useVaultSwitch(vaults, identity, (vault) => opened.push(vault)),
-    getOpenId: () => FIRST.id,
+    getPhone: () => ({
+      hasIdentity,
+      vaultCount: (setup.vaults ?? [FIRST, GARDEN]).length,
+      awayIds: [BOOKS.remoteId],
+    }),
     onRenamed: (vault) => renamed.push(vault),
     onFailure: (failure) => failures.push(failure),
   })
-  await actions.load()
+  await actions.open(FIRST)
   return { actions, core, plugin, opened, renamed, failures }
 }
 
 const readItems = ({ actions }: Awaited<ReturnType<typeof openMenu>>) =>
   actions.items.value.map(({ text }) => text)
 
-describe('the menu of the open vault', () => {
+describe('the menu of a vault', () => {
   it.each<[string, PhoneSetup, readonly string[]]>([
     [
       'a vault that syncs',
@@ -102,7 +110,7 @@ describe('the menu of the open vault', () => {
       ['Rename', 'Turn off sync', 'Remove from this phone'],
     ],
     ['the only vault of the phone', { vaults: [FIRST] }, ['Rename', 'Turn on sync']],
-    ['a vault another person shares', { state: 'received' }, ['Rename']],
+    ['a vault another person shares', { state: 'received' }, ['Rename', 'Remove from this phone']],
     ['a vault whose sync cannot be read', { answers: { ListVaults: NO_NETWORK } }, ['Rename']],
   ])('offers what can be done with %s', async (_name, setup, items) => {
     expect(readItems(await openMenu(setup))).toStrictEqual(items)
@@ -127,7 +135,7 @@ describe('the menu of the open vault', () => {
   ])('says before the removal that the vault %s', async (_name, setup, hint) => {
     const { actions } = await openMenu(setup)
 
-    expect(actions.removal.hint.value).toBe(hint)
+    expect(actions.removal.value.hint).toBe(hint)
   })
 })
 
@@ -135,7 +143,7 @@ describe('an action of the menu', () => {
   it('renames the vault', async () => {
     const { actions, core, renamed, failures } = await openMenu()
 
-    await actions.rename('Allotment')
+    await actions.acts.rename('Allotment')
 
     expect(core.renameVault.mock.calls.map(([{ id, name }]) => ({ id, name }))).toStrictEqual([
       { id: FIRST.id, name: 'Allotment' },
@@ -148,7 +156,7 @@ describe('an action of the menu', () => {
     const { actions, core, renamed, failures } = await openMenu()
     core.renameVault.mockReturnValue({ error: NOTE_ERROR_CODE.ALREADY_EXISTS })
 
-    await actions.rename('Garden')
+    await actions.acts.rename('Garden')
 
     expect(renamed).toStrictEqual([])
     expect(failures).toStrictEqual([
@@ -162,7 +170,7 @@ describe('an action of the menu', () => {
   ] as const)('switches the sync of a vault that is %s', async (state, method) => {
     const { actions, plugin, failures } = await openMenu({ state })
 
-    await actions.switchSync()
+    await actions.acts.switchSync()
 
     expect(plugin.getRequests(method)).toHaveLength(1)
     expect(failures).toStrictEqual([])
@@ -177,7 +185,7 @@ describe('an action of the menu', () => {
       answers: { ConnectVault: NO_NETWORK, StopSyncingVault: NO_NETWORK },
     })
 
-    await actions.switchSync()
+    await actions.acts.switchSync()
 
     expect(failures).toStrictEqual([{ title, reason: 'No network' }])
   })
@@ -185,7 +193,7 @@ describe('an action of the menu', () => {
   it('deletes a vault that does not sync with its folder, after another one is opened', async () => {
     const { actions, core, opened, failures } = await openMenu()
 
-    await actions.remove()
+    await actions.acts.remove()
 
     expect(core.openVault).toHaveBeenCalledBefore(core.removeVault)
     expect(core.removeVault.mock.calls.map(([sent]) => sent)).toMatchObject([
@@ -199,7 +207,7 @@ describe('an action of the menu', () => {
   it('removes a vault that syncs as a copy of the synced one', async () => {
     const { actions, core } = await openMenu({ state: 'connected' })
 
-    await actions.remove()
+    await actions.acts.remove()
 
     expect(core.removeVaultCopy.mock.calls.map(([{ vaultId }]) => vaultId)).toStrictEqual([
       FIRST.id,
@@ -211,7 +219,7 @@ describe('an action of the menu', () => {
     const { actions, core, opened, failures } = await openMenu()
     core.removeVault.mockReturnValue({ error: NOTE_ERROR_CODE.UNREADABLE })
 
-    await actions.remove()
+    await actions.acts.remove()
 
     expect(core.openVault.mock.calls.map(([{ id }]) => id)).toStrictEqual([GARDEN.id, FIRST.id])
     expect(opened).toStrictEqual([])

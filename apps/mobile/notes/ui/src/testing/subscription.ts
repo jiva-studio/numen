@@ -4,7 +4,7 @@ import type { IdentityApi } from '@/entities/identity'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { createPluginFetch } from '@/shared/testing/pluginFetch'
-import { createSubscription } from './settings/phone'
+import { createSubscription, PLANS } from './settings/phone'
 
 /** The answer of Numen Account while the person did not choose the account server. */
 const NOT_CHOSEN = { ...createSubscription('none'), isChosen: false }
@@ -16,6 +16,7 @@ export function createStorySubscription(
 ) {
   const plugin = createPluginFetch({
     GetSubscription: phase === undefined ? NOT_CHOSEN : createSubscription(phase),
+    ListPlans: { plans: PLANS },
   })
   const plugins = createPluginCaller('http://127.0.0.1:41234', 't0ken', plugin.fetch)
   return createSubscriptionApi(plugins, 'test.account.service', {

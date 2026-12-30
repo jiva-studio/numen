@@ -10,6 +10,8 @@ on:
     paths:
       - "apps/landing/**"
       - "legal/**"
+      - "libs/shared/protocol/slots.json"
+      - "plugins/*/manifest.json"
       - "tools/plugin-registry/**"
       - "tools/plugin-audit/**"
       - "tools/plugin-versions/**"
@@ -20,6 +22,8 @@ on:
     paths:
       - "apps/landing/**"
       - "legal/**"
+      - "libs/shared/protocol/slots.json"
+      - "plugins/*/manifest.json"
       - "tools/plugin-registry/**"
       - "tools/plugin-audit/**"
       - "tools/plugin-versions/**"

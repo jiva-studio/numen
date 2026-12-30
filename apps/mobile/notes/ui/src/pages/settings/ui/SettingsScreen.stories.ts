@@ -184,23 +184,15 @@ export const AppearanceTabTransition: Story = {
   },
 }
 
-/** Every vault of this phone with how it syncs, the synced vaults not on it, and New vault at the foot. */
+/** What Numen Sync syncs besides the notes. */
 export const Sync: Story = { args: { start: ['sync'] } }
 
-/** A tap on a vault in the cloud asks to get it onto this phone. */
-export const SyncCloudVault: Story = {
-  args: { start: ['sync'] },
-  play: async ({ canvasElement }) => {
-    const canvas = getCanvas(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: /Work/ }))
-    const turnOn = await within(document.body).findByRole('button', { name: 'Turn on sync' })
-    await waitFor(() => expect(turnOn).toBeVisible())
-  },
-}
+/** Every vault of this phone with how it syncs, the synced vaults not on it, and New vault at the foot. */
+export const Vaults: Story = { args: { start: ['vaults'] } }
 
 /** New vault asks for the name of the vault, then makes it on this phone and syncs it. */
-export const SyncNewVault: Story = {
-  args: { start: ['sync'] },
+export const VaultsNewVault: Story = {
+  args: { start: ['vaults'] },
   play: async ({ canvasElement }) => {
     const canvas = getCanvas(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: 'New vault' }))

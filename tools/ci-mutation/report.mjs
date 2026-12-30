@@ -7,11 +7,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { isAbsolute, join, normalize, relative } from 'node:path'
 import { OUTPUT, root } from './targets.mjs'
 
-/** Outcomes counted as the suite noticing the mutant. */
-const DETECTED = new Set(['Killed', 'Timeout'])
-
-/** Outcomes counted as the suite not noticing it. */
-const UNDETECTED = new Set(['Survived'])
+/** The timeout share at which comparison requires checking individual mutants (#5138). */
+const TIMEOUT_LIMIT_PERCENT = 5
 
 /** The repository path of a report's file. */
 export const getPath = (target, key, mutant) => {
@@ -74,18 +71,34 @@ export const readMutants = (target, reports) => {
   return mutants
 }
 
-/** Counts by outcome, and the share of covered mutants the suite noticed. */
+/** The lower bound counts only kills among covered mutants, including unresolved timeouts. */
+export const getScore = (counts) => {
+  const detected = counts.Killed ?? 0
+  const undetected = counts.Survived ?? 0
+  const timeouts = counts.Timeout ?? 0
+  const total = detected + undetected + timeouts
+  const lowerBound = total === 0 ? null : (100 * detected) / total
+  const efficacy = 100 * timeouts >= TIMEOUT_LIMIT_PERCENT * total ? null : lowerBound
+  return { detected, undetected, total, lowerBound, efficacy }
+}
+
+/** Counts by outcome and the efficacy of the target. */
 export const summarize = (mutants) => {
   const counts = {}
   for (const { status } of mutants) counts[status] = (counts[status] ?? 0) + 1
-  const detected = mutants.filter((one) => DETECTED.has(one.status)).length
-  const undetected = mutants.filter((one) => UNDETECTED.has(one.status)).length
-  const efficacy = detected + undetected === 0 ? null : (100 * detected) / (detected + undetected)
-  return { counts, total: mutants.length, efficacy }
+  const { efficacy, lowerBound } = getScore(counts)
+  return { counts, total: mutants.length, efficacy, lowerBound }
+}
+
+/** A timeout leaves the measured share of kills as a lower bound. */
+export const formatEfficacy = ({ counts, efficacy, lowerBound }) => {
+  if (!counts.Timeout) return efficacy === null ? 'n/a' : `${efficacy.toFixed(1)}%`
+  const bound = `${Math.floor(lowerBound * 10) / 10}%`
+  return efficacy === null ? `not measured (at least ${bound} killed)` : `at least ${bound}`
 }
 
 /** The mutants no test detects. */
-export const getSurvivors = (mutants) => mutants.filter((one) => UNDETECTED.has(one.status))
+export const getSurvivors = (mutants) => mutants.filter((one) => one.status === 'Survived')
 
 /** The report files of every shard of a target. */
 export const listReports = (target, dir = join(root, OUTPUT, 'reports')) => {

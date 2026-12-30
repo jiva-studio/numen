@@ -10,25 +10,21 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { root, OUTPUT } from './targets.mjs'
 import { updateBadgeBranch } from '../shared/badge.mjs'
-
-const DETECTED = new Set(['Killed', 'Timeout'])
-const UNDETECTED = new Set(['Survived'])
+import { getScore } from './report.mjs'
 
 export const calculateMutationScore = (reportsDir = join(root, OUTPUT, 'reports')) => {
   if (!existsSync(reportsDir)) return null
   const files = readdirSync(reportsDir, { recursive: true }).filter((f) => f.endsWith('.json'))
   if (files.length === 0) return null
 
-  let detected = 0
-  let undetected = 0
+  const counts = {}
 
   for (const file of files) {
     try {
       const data = JSON.parse(readFileSync(join(reportsDir, file), 'utf8'))
       for (const f of Object.values(data.files ?? {})) {
         for (const m of f.mutants ?? []) {
-          if (DETECTED.has(m.status)) detected++
-          else if (UNDETECTED.has(m.status)) undetected++
+          counts[m.status] = (counts[m.status] ?? 0) + 1
         }
       }
     } catch {
@@ -36,10 +32,10 @@ export const calculateMutationScore = (reportsDir = join(root, OUTPUT, 'reports'
     }
   }
 
-  const total = detected + undetected
+  const { detected, undetected, total, efficacy } = getScore(counts)
   if (total === 0) return null
-  const efficacy = Math.round((100 * detected) / total)
-  return { detected, undetected, total, efficacy }
+  const round = counts.Timeout ? Math.floor : Math.round
+  return { detected, undetected, total, efficacy: efficacy === null ? null : round(efficacy) }
 }
 
 const main = async () => {
@@ -49,15 +45,21 @@ const main = async () => {
     return
   }
 
-  const color = result.efficacy >= 85 ? 'brightgreen' : result.efficacy >= 70 ? 'yellow' : 'red'
+  const { efficacy, detected, undetected, total } = result
+  const timeouts = total - detected - undetected
+  const color =
+    efficacy === null ? 'lightgrey' : efficacy >= 85 ? 'brightgreen' : efficacy >= 70 ? 'yellow' : 'red'
+  const message = efficacy === null ? 'not measured' : `${timeouts ? '≥' : ''}${efficacy}%`
   const payload = {
     schemaVersion: 1,
     label: 'mutation score',
-    message: `${result.efficacy}%`,
+    message,
     color,
   }
 
-  console.log(`[mutation-badge] Total efficacy: ${result.efficacy}% (${result.detected}/${result.total} detected)`)
+  console.log(
+    `[mutation-badge] Total efficacy: ${message} (${detected}/${total} detected, ${timeouts} timed out)`,
+  )
   await updateBadgeBranch('mutation.json', payload)
 }
 

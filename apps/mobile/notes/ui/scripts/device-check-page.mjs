@@ -202,9 +202,9 @@ const actions = {
   },
 
   async connect(page, vault) {
-    await openSettings(page, 'sync')
+    await openSettings(page, 'vaults')
     const row = page.locator(`${byTestId('remote-vault')}[data-vault-name="${vault}"]`)
-    await waitFor(`the vault ${vault} in the settings of Numen Sync`, () => isShown(row))
+    await waitFor(`the vault ${vault} in the settings`, () => isShown(row))
     await row.click()
     await page.getByRole('button', { name: 'Turn on sync', exact: true }).click()
     const status = page.locator(`${byTestId('phone-vault')}[data-vault-name="${vault}"]`)

@@ -225,12 +225,12 @@ export const createGoArgs = ({ packages, others, report, cache, result, workers,
  * Keys the cache by the paths the run keys its files by, and writes those
  * paths beside it for the merge, which keys the cache by module paths again.
  */
-const keyCacheByRun = (cache, runPaths, runPathsFile) => {
+const keyCacheByRun = (cache, runPaths, runPathsFile, isTargeted) => {
   writeFileSync(runPathsFile, JSON.stringify(runPaths))
   if (existsSync(cache)) {
     writeFileSync(
       cache,
-      JSON.stringify(toGoRunCache(JSON.parse(readFileSync(cache, 'utf8')), runPaths)),
+      JSON.stringify(toGoRunCache(JSON.parse(readFileSync(cache, 'utf8')), runPaths, isTargeted)),
     )
   }
 }
@@ -247,7 +247,7 @@ const runGo = (
     ? getGoFile(target, file)
     : getGoShard(target, shard, patterns, costs)
   if (packages.length === 0) return null
-  if (runPaths) keyCacheByRun(cache, runPaths, runPathsFile)
+  if (runPaths) keyCacheByRun(cache, runPaths, runPathsFile, patterns.length > 0)
   // A mutant is cut off at twice its package's baseline test time.
   const args = createGoArgs({
     packages,

@@ -551,17 +551,15 @@ describe('the home screen', () => {
       health: phone.health,
       usage: usage.api,
       subscription: phone.subscription,
-      sync: phone.sync,
     }
     const home = await mountHome({ menu }, phone)
     expect(usage.countReads()).toBe(0)
     await tap(home, 'button[aria-label="Notebook, switch vault"]')
     expect(usage.countReads()).toBe(1)
     const button = document.querySelector<HTMLButtonElement>(
-      '[role="dialog"] [data-testid="open-usage"]',
+      '[role="dialog"] [data-testid="open-subscription"]',
     )
-    expect(button?.textContent.trim()).toBe('90')
-    expect(button?.getAttribute('aria-label')).toBe('Subscription, 90% used, resets 13 January')
+    expect(button?.textContent).toContain('90% used')
 
     button?.click()
     await flushPromises()
@@ -575,7 +573,9 @@ describe('the home screen', () => {
     await tap(home, 'button[aria-label="Notebook, switch vault"]')
 
     expect(document.querySelector('[role="dialog"] [data-testid="open-settings"]')).not.toBeNull()
-    expect(document.querySelector('[data-testid="open-usage"]')).toBeNull()
+    expect(
+      document.querySelector('[data-testid="open-subscription"]')?.textContent,
+    ).not.toContain('used')
   })
 
   it('answers a message sent from the views above the bar, and the answer opens its chat', async () => {

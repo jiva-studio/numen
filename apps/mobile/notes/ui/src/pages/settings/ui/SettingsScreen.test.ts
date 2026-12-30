@@ -693,9 +693,14 @@ describe('SettingsScreen with an identity without backup that nothing depends on
   })
 })
 
-describe('SettingsScreen syncing the vaults of the phone', () => {
+describe('SettingsScreen with the vaults', () => {
   async function nameNewVault(vaultName: string): Promise<void> {
     await tap('New vault')
+    await typeName(vaultName)
+    await tap(`Create vault “${vaultName}”`)
+  }
+
+  async function typeName(vaultName: string): Promise<void> {
     const name = document.body.querySelector<HTMLInputElement>(
       'input[placeholder="Enter a vault name"]',
     )
@@ -703,11 +708,16 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
     name.value = vaultName
     name.dispatchEvent(new Event('input'))
     await flushPromises()
-    await tap(`Create vault “${vaultName}”`)
   }
 
-  async function openSync(setup: PhoneSetup = {}) {
-    const opened = await openSettings(setup, ['sync'])
+  /** Chooses the removal in the menu of the vault, then confirms it in the sheet that says what is lost. */
+  async function confirmRemoval(): Promise<void> {
+    await tap('Remove from this phone')
+    await tap('Remove from this phone')
+  }
+
+  async function openVaults(setup: PhoneSetup = {}) {
+    const opened = await openSettings(setup, ['vaults'])
     await vi.waitFor(async () => {
       await flushPromises()
       expect(opened.screen.find('[data-vault-name="Reading"]').exists()).toBe(true)
@@ -716,7 +726,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
   }
 
   it('lists every vault of the phone with how it syncs, and the vaults in the cloud not on it', async () => {
-    const { screen } = await openSync()
+    const { screen } = await openVaults()
 
     const phone = screen.findAll('[data-testid="phone-vault"]').map((row) => row.text())
     expect(phone).toEqual([
@@ -732,7 +742,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
   })
 
   it('says "Updating Sync key" only on the vault that waits for its key', async () => {
-    const { screen, plugin } = await openSync()
+    const { screen, plugin } = await openVaults()
 
     ;(await waitForStream(plugin)).send(
       createStatusChange({
@@ -749,28 +759,26 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
     expect(screen.get('[data-vault-name="Recipes"]').text()).toContain('Needs attention')
   })
 
-  it('shows a copy of a synced vault as a vault only on the phone, and does not offer to remove it', async () => {
-    const { screen, plugin } = await openSync()
+  it('shows a copy of a synced vault as a vault only on the phone, which can be deleted', async () => {
+    const vaults = [
+      createWireVault({ id: PHONE_VAULT_ID, state: 'connected' }),
+      createWireVault({ id: RECIPES_ID, state: 'copy' }),
+    ]
+    const { screen, plugin } = await openVaults({ answers: { ListVaults: { vaults } } })
 
-    ;(await waitForStream(plugin)).send(
-      createStatusChange({
-        vaults: [
-          createWireVault({ id: PHONE_VAULT_ID, state: 'connected' }),
-          createWireVault({ id: RECIPES_ID, state: 'copy' }),
-        ],
-      }),
-    )
+    ;(await waitForStream(plugin)).send(createStatusChange({ vaults }))
     await flushPromises()
     const recipes = screen.get('[data-vault-name="Recipes"]')
     await recipes.trigger('click')
     await flushPromises()
 
     expect(recipes.text()).toContain('Offline')
+    expect(document.body.textContent).toContain('Delete vault')
     expect(document.body.textContent).not.toContain('Remove from this phone')
   })
 
   it('turns sync on for a vault of the phone after the sheet confirms it', async () => {
-    const { screen, plugin } = await openSync()
+    const { screen, plugin } = await openVaults()
 
     await screen.get('[data-vault-name="Journal"]').trigger('click')
     await flushPromises()
@@ -782,7 +790,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
   })
 
   it('reports that sync was not turned on, and leaves the vault only on the phone', async () => {
-    const { screen } = await openSync({
+    const { screen } = await openVaults({
       answers: {
         ConnectVault: new PluginRefusal('unavailable', 'the sync server could not be reached', 503),
       },
@@ -800,7 +808,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
   })
 
   it('reports each step of getting, making and removing a vault that did not work', async () => {
-    const { screen, apis } = await openSync()
+    const { screen, apis } = await openVaults()
     const refuse = () => Promise.resolve({ ok: false as const, error: 'the phone is out of space' })
     Object.assign(apis.vaults, {
       createSyncedVault: refuse,
@@ -814,7 +822,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
     await nameNewVault('Seeds')
     await screen.get('[data-testid="phone-vault"][data-vault-name="Recipes"]').trigger('click')
     await flushPromises()
-    await tap('Remove from this phone')
+    await confirmRemoval()
 
     const reason = 'The phone is out of space'
     await vi.waitFor(() =>
@@ -838,7 +846,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
             listVaults: () => Promise.resolve({ ok: false, error: 'the vault index is closed' }),
           },
         },
-        stack: createSettingsPages(['sync']),
+        stack: createSettingsPages(['vaults']),
       },
       attachTo: document.body,
     })
@@ -850,7 +858,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
   })
 
   it('gets a vault in the cloud onto the phone after the sheet confirms it', async () => {
-    const { screen } = await openSync()
+    const { screen } = await openVaults()
 
     await screen.get('[data-testid="remote-vault"][data-vault-name="Reading"]').trigger('click')
     await flushPromises()
@@ -865,11 +873,11 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
   })
 
   it('removes a synced vault from the phone after the sheet asks, and offers it again in the cloud', async () => {
-    const { screen } = await openSync()
+    const { screen } = await openVaults()
 
     await screen.get('[data-testid="phone-vault"][data-vault-name="Recipes"]').trigger('click')
     await flushPromises()
-    await tap('Remove from this phone')
+    await confirmRemoval()
 
     await vi.waitFor(async () => {
       await flushPromises()
@@ -883,11 +891,11 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
   })
 
   it('opens another vault of the phone before it removes the open one', async () => {
-    const { screen, shown } = await openSync()
+    const { screen, shown } = await openVaults()
 
     await screen.get('[data-testid="phone-vault"][data-vault-name="Garden"]').trigger('click')
     await flushPromises()
-    await tap('Remove from this phone')
+    await confirmRemoval()
 
     await vi.waitFor(async () => {
       await flushPromises()
@@ -899,7 +907,7 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
   })
 
   it('makes a new synced vault under the name given at the foot of the page', async () => {
-    const { screen, plugin } = await openSync()
+    const { screen, plugin } = await openVaults()
 
     await nameNewVault('Seeds')
 
@@ -907,6 +915,36 @@ describe('SettingsScreen syncing the vaults of the phone', () => {
       plugin.requests.filter((one) => one.method === 'ConnectVault').map((one) => one.body),
     ).toEqual([{ vaultId: 'vault-seeds', mode: 'new' }])
     expect(screen.find('[data-testid="phone-vault"][data-vault-name="Seeds"]').exists()).toBe(true)
+  })
+
+  it('renames a vault under the name given at the foot of the page', async () => {
+    const { screen, renamed } = await openVaults()
+
+    await screen.get('[data-testid="phone-vault"][data-vault-name="Recipes"]').trigger('click')
+    await flushPromises()
+    await tap('Rename')
+    await typeName('Cooking')
+    await tap('Rename to “Cooking”')
+
+    expect(renamed).toEqual([{ id: RECIPES_ID, name: 'Cooking' }])
+    expect(screen.find('[data-testid="phone-vault"][data-vault-name="Cooking"]').exists()).toBe(true)
+  })
+
+  it('makes a vault only on a phone without an identity', async () => {
+    const { screen, plugin } = await openSettings({ hasIdentity: false }, ['vaults'])
+
+    await nameNewVault('Seeds')
+
+    expect(screen.get('[data-vault-name="Seeds"]').text()).toContain('Offline')
+    expect(plugin.requests.filter((one) => one.method === 'ConnectVault')).toEqual([])
+  })
+
+  it('counts the vaults of the phone and of the cloud on its first page', async () => {
+    const { screen } = await openSettings()
+
+    await vi.waitFor(() =>
+      expect(screen.get('[data-testid="settings-vaults"]').text()).toContain('5'),
+    )
   })
 })
 

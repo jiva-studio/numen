@@ -125,6 +125,7 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
       ],
     }),
     PreviewConnect: { differCount: 0 },
+    ListVaults: () => ({ vaults: status.vaults }),
     ConnectVault: (body: unknown) => status.connect(body),
     GetSubscription: () => subscription,
     GetAccountState: () => ({ hasIdentity: setup.hasIdentity !== false, account: 'invented', isDeleted: account.isDeleted }),
@@ -142,6 +143,7 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
   const storage = createMemoryStorage()
   const opened: string[] = []
   const shown: Vault[] = []
+  const renamed: Vault[] = []
   const settings = createPluginSettings(failingActions.includes('writeSettings'))
   const search = createSearchSettingsApi(createStorySearch())
   const sync = createSyncApi(plugins, SYNC_SERVICE, () => PHONE_VAULT_ID)
@@ -176,6 +178,7 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
     previews: { plex: markRaw(StoryPlexPreview) },
     openLink: (url) => opened.push(url),
     onVaultOpen: (vault) => shown.push(vault),
+    onVaultRename: (vault) => renamed.push(vault),
     legal: { terms: 'https://example.com/terms', privacy: 'https://example.com/privacy' },
     subscriptionsUrl: 'https://example.com/subscriptions',
     ...(setup.camera === undefined ? {} : { camera: setup.camera }),
@@ -186,5 +189,5 @@ export function createSettingsPhone(setup: PhoneSetup = {}) {
       stream.send(createStatusChange({ vaults: status.vaults }))
     })
     .catch(() => undefined)
-  return { apis, opened, shown, plugin, core: identity, deletedHistories: history.deleted }
+  return { apis, opened, shown, renamed, plugin, core: identity, deletedHistories: history.deleted }
 }

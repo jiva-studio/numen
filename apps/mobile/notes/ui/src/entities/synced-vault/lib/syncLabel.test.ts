@@ -2,7 +2,7 @@
  * The words the phone shows for the sync of its vault: the phases of the sync badge of the computer.
  */
 import { describe, expect, it } from 'vitest'
-import { createSyncApi, getSyncLabel, getSyncValue } from '@/entities/synced-vault'
+import { createSyncApi, getSyncValue } from '@/entities/synced-vault'
 import { createPluginCaller } from '@/shared/api/pluginService'
 import { createPluginFetch, waitForStream } from '@/shared/testing/pluginFetch'
 import {
@@ -14,7 +14,7 @@ import {
 
 const NOW = Date.parse('2026-12-21T18:00:00')
 
-async function getLabelsOf(vault: Parameters<typeof createWireVault>[0]) {
+async function getValueOf(vault: Parameters<typeof createWireVault>[0]) {
   const plugin = createPluginFetch()
   const abort = new AbortController()
   const watching = createSyncApi(
@@ -29,10 +29,10 @@ async function getLabelsOf(vault: Parameters<typeof createWireVault>[0]) {
   abort.abort()
   const shown = answer.done === true ? undefined : answer.value.vault
   if (shown === undefined) throw new Error('the stream sent no vault of the phone')
-  return { label: getSyncLabel(shown, NOW), value: getSyncValue(shown, NOW) }
+  return getSyncValue(shown, NOW)
 }
 
-describe('getSyncLabel', () => {
+describe('getSyncValue', () => {
   it.each([
     ['notSyncing', 'Not syncing'],
     ['waiting', 'Connecting…'],
@@ -43,7 +43,7 @@ describe('getSyncLabel', () => {
   ] as const)('says the phase %s as "%s", with no time', async (phase, label) => {
     const vault = { phase, lastSyncedAt: '2026-12-21T09:40:00' }
 
-    expect(await getLabelsOf(vault)).toStrictEqual({ label, value: label })
+    expect(await getValueOf(vault)).toBe(label)
   })
 
   it.each([
@@ -51,13 +51,10 @@ describe('getSyncLabel', () => {
     ['on another day', '2026-12-20T09:40:00', /^(20 Dec|Dec 20), 09:40/],
     ['in an earlier year', '2025-12-20T09:40:00', /^\d+\/\d+\/\d+$/],
   ])('shows when a vault synced %s last finished', async (_when, lastSyncedAt, time) => {
-    const { label, value } = await getLabelsOf({ phase: 'synced', lastSyncedAt })
-
-    expect(value).toMatch(time)
-    expect(label).toBe(`Synced ${value}`)
+    expect(await getValueOf({ phase: 'synced', lastSyncedAt })).toMatch(time)
   })
 
   it('says "Synced" of a synced vault with no time of its last sync', async () => {
-    expect(await getLabelsOf({ phase: 'synced' })).toStrictEqual({ label: 'Synced', value: 'Synced' })
+    expect(await getValueOf({ phase: 'synced' })).toBe('Synced')
   })
 })

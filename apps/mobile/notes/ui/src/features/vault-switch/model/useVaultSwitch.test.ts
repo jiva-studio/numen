@@ -207,20 +207,6 @@ describe('a vault that is chosen or made', () => {
     expect(vaults.isBusy.value).toBe(false)
   })
 
-  it('is made empty at the path the core suggests and opened', async () => {
-    const core = scriptCore()
-    core.getVaultState.mockReturnValue(NEW_VAULT)
-    const { vaults, opened } = await loadVaults(core)
-
-    await vaults.create('Vault')
-
-    expect(core.addVault.mock.calls.map(([{ path, name }]) => ({ path, name }))).toStrictEqual([
-      { path: NEW_VAULT.path, name: 'Vault' },
-    ])
-    expect(getOpenedIds(core)).toStrictEqual([NEW_VAULT.id])
-    expect(opened).toStrictEqual([{ id: NEW_VAULT.id, name: 'Vault' }])
-  })
-
   it('is made of the synced vault chosen in the sheet, connected to it and opened', async () => {
     const core = scriptCore()
     const path = `${VAULTS_FOLDER}/Books`
@@ -259,20 +245,6 @@ describe('a vault that is chosen or made', () => {
     ])
     expect(opened).toStrictEqual([])
     expect(vaults.isBusy.value).toBe(false)
-  })
-
-  it.each([
-    ['addVault', 'Vault not created'],
-    ['openVault', 'Vault “Vault” not opened'],
-  ] as const)('says what did not work when %s fails for a new vault', async (method, title) => {
-    const core = scriptCore()
-    core[method].mockImplementation(failWithClosedIndex)
-    const { vaults, opened, failures } = await loadVaults(core)
-
-    await vaults.create('Vault')
-
-    expect(failures).toStrictEqual([{ title, reason: 'Not possible right now' }])
-    expect(opened).toStrictEqual([])
   })
 
   it('is named when it is a synced vault that is not made on the phone', async () => {

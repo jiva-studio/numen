@@ -1,36 +1,27 @@
 <script setup lang="ts">
 /**
- * The sheets of the open vault, for its "…" in the sheet of vaults: the menu of what can be done with it, and the one that
- * says what is lost before the vault is removed. Rename is emitted, for the field at the foot of the screen to ask the
- * name.
+ * The sheets of one vault: the menu of what can be done with it, and the one that says what is lost before the vault is
+ * removed. The action chosen, or the removal once it is confirmed, is emitted as `act`.
  */
 import { ref } from 'vue'
 import { ActionSheet } from '@numen/mobile-ui'
-import { reportFailure, runInBackground } from '@numen/ui'
 import { t } from '@/shared/lib/t'
 import type { useVaultActions } from '../model/useVaultActions'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ actions: ReturnType<typeof useVaultActions> }>()
 
-const isOpen = defineModel<boolean>('open', { default: false })
-
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ rename: [] }>()
+const emit = defineEmits<{ act: [action: 'rename' | 'sync' | 'remove'] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const isRemoving = ref(false)
-const { name, items, removal } = props.actions
+const { name, items, isOpen, removal } = props.actions
 
 /* -------------------------------- Handlers -------------------------------- */
 function onAct(id: string): void {
-  if (id === 'rename') emit('rename')
-  if (id === 'sync') runInBackground(props.actions.switchSync(), reportFailure)
+  if (id === 'rename' || id === 'sync') emit('act', id)
   if (id === 'remove') isRemoving.value = true
-}
-
-function onRemove(): void {
-  runInBackground(props.actions.remove(), reportFailure)
 }
 </script>
 
@@ -45,11 +36,11 @@ function onRemove(): void {
   <ActionSheet
     v-model:open="isRemoving"
     :title="name"
-    :detail="removal.hint.value"
+    :detail="removal.hint"
     :items="[]"
     :cancel-label="t('common.cancel')"
-    :done-label="removal.text.value"
+    :done-label="removal.text"
     done-tone="alarm"
-    @done="onRemove"
+    @done="emit('act', 'remove')"
   />
 </template>

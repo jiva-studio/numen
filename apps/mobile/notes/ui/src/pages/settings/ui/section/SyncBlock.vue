@@ -1,111 +1,28 @@
 <script setup lang="ts">
-/**
- * The vaults of Numen Sync: every vault of this phone with how it syncs, and the synced vaults of the identity in the
- * cloud that are not on the phone. A tap on a vault of the phone that is not synced turns sync on for it; a tap on a
- * vault in the cloud gets it onto the phone; each asks first in a sheet. A vault of the phone whose sync is not known yet has a spinner in place of it and opens no sheet. A synced vault of the phone is removed from it after
- * its sheet asks.
- */
-import { shallowRef } from 'vue'
-import { ActionSheet, PageNote, SettingsGroup, SwitchRow, ValueRow } from '@numen/mobile-ui'
-import { reportFailure, runInBackground } from '@numen/ui'
-import type { RemoteVault, SyncedData } from '@/entities/synced-vault'
+/** What Numen Sync syncs besides the notes, each kind of data with its switch; without an identity, that one is needed. */
+import { PageNote, SettingsGroup, SwitchRow } from '@numen/mobile-ui'
+import type { SyncedData } from '@/entities/synced-vault'
 import { t } from '@/shared/lib/t'
-import type { PhoneVaultRow, PhoneVaults } from '../../model/usePhoneVaults'
 import type { SyncState } from '../../model/useSyncPage'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{
-  sync: SyncState
-  vaults: PhoneVaults
-  hasNoIdentity: boolean
-  data: SyncedData
-}>()
-
-/* --------------------------------- State ---------------------------------- */
-const phoneAsked = shallowRef<PhoneVaultRow | null>(null)
-const cloudAsked = shallowRef<RemoteVault | null>(null)
-
-/* -------------------------------- Handlers -------------------------------- */
-function onPhoneOpen(vault: PhoneVaultRow): void {
-  if (vault.isSynced === undefined) return
-  phoneAsked.value = vault
-}
-
-function onPhoneDone(vault: PhoneVaultRow): void {
-  phoneAsked.value = null
-  const { act } = props.vaults
-  runInBackground(
-    vault.isSynced ? act.removeFromPhone(vault) : act.turnOnSync(vault.id),
-    reportFailure,
-  )
-}
-
-function onCloudDone(vault: RemoteVault): void {
-  cloudAsked.value = null
-  runInBackground(props.vaults.act.getFromCloud(vault), reportFailure)
-}
+defineProps<{ sync: SyncState; hasNoIdentity: boolean; data: SyncedData }>()
 </script>
 
 <template>
   <PageNote v-if="hasNoIdentity && sync.stage.value === 'noIdentity'" is-intro>
     {{ t('settings.identity.noIdentity') }}
   </PageNote>
-  <template v-else-if="sync.stage.value === 'identity'">
-    <SettingsGroup :title="t('settings.sync.onThisPhone')">
-      <ValueRow
-        v-for="vault in vaults.phone.value"
-        :key="vault.id"
-        :title="vault.name"
-        :value="vault.value"
-        :is-busy="vault.isSynced === undefined"
-        :busy-label="t('vaults.loading')"
-        data-testid="phone-vault"
-        :data-vault-name="vault.name"
-        @open="onPhoneOpen(vault)"
-      />
-    </SettingsGroup>
-    <SettingsGroup v-if="vaults.cloud.value.length > 0" :title="t('settings.sync.inTheCloud')">
-      <ValueRow
-        v-for="vault in vaults.cloud.value"
-        :key="vault.remoteId"
-        :title="vault.name"
-        data-testid="remote-vault"
-        :data-vault-name="vault.name"
-        @open="cloudAsked = vault"
-      />
-    </SettingsGroup>
-    <SettingsGroup v-if="data.rows.value.length > 0" :title="t('settings.sync.syncedData')">
-      <SwitchRow
-        v-for="row in data.rows.value"
-        :key="`${row.owner}/${row.id}`"
-        :model-value="row.isOn"
-        :title="row.title"
-        @update:model-value="data.toggle(row, $event)"
-      />
-    </SettingsGroup>
-  </template>
-
-  <ActionSheet
-    v-if="phoneAsked"
-    open
-    :title="phoneAsked.name"
-    :detail="phoneAsked.detail"
-    :items="[]"
-    :cancel-label="t('common.cancel')"
-    :done-label="phoneAsked.isSynced ? t('settings.sync.removeFromPhone') : t('vaults.turnOnSync')"
-    :done-tone="phoneAsked.isSynced ? 'alarm' : undefined"
-    @update:open="phoneAsked = null"
-    @done="onPhoneDone(phoneAsked)"
-  />
-  <ActionSheet
-    v-if="cloudAsked"
-    open
-    :title="cloudAsked.name"
-    :detail="t('vaults.notOnPhone')"
-    :items="[]"
-    :cancel-label="t('common.cancel')"
-    :done-label="t('vaults.turnOnSync')"
-    @update:open="cloudAsked = null"
-    @done="onCloudDone(cloudAsked)"
-  />
+  <SettingsGroup
+    v-else-if="sync.stage.value === 'identity' && data.rows.value.length > 0"
+    :title="t('settings.sync.syncedData')"
+  >
+    <SwitchRow
+      v-for="row in data.rows.value"
+      :key="`${row.owner}/${row.id}`"
+      :model-value="row.isOn"
+      :title="row.title"
+      @update:model-value="data.toggle(row, $event)"
+    />
+  </SettingsGroup>
 </template>

@@ -62,7 +62,7 @@ import { startShippedPlugins } from './plugins/startShippedPlugins'
 const LIMIT_KEY = 'limit'
 
 /** The domain APIs wired over the single core transport started for the app. */
-interface MobileServices extends Pick<SyncServices, 'sync' | 'syncedData'>, Pick<ReturnType<typeof createSettingsServices>, 'historyData'> {
+interface MobileServices extends Pick<SyncServices, 'sync' | 'syncedData'>, Pick<ReturnType<typeof createSettingsServices>, 'historyData' | 'onVaultRename'> {
   readonly wire: { readonly origin: string; readonly token: string }
   readonly close: () => Promise<void>
   readonly notes: NoteApi
@@ -210,7 +210,7 @@ export async function startMobileApp(): Promise<MobileServices> {
   })
   const loading = startShippedPlugins(phone, pluginSettings.api)
   runInBackground(loading, reportFailure)
-  const settingsServices = createSettingsServices(core, clients, {
+  const settingsServices = createSettingsServices(core, clients, openVault, {
     identity,
     vaults,
     settings: pluginSettings.api,

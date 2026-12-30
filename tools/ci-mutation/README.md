@@ -32,9 +32,13 @@ On Sunday the shards read the cache only to place the files (`NUMEN_MUTATION_FRE
 
 The Go shards read the build cache their module's own CI saves (`go-build-core-ubuntu-latest-`, `go-build-apps/desktop-`, `go-build-apps/mobile/notes-`) and write none.
 
+## Efficacy
+
+The lower bound is the number of kills divided by the sum of kills, survivors and timeouts. A timeout leaves the outcome unresolved. At 5% timeouts or more, the report marks efficacy as unmeasured and shows the lower bound. Below 5%, the lower bound is the score. The badge applies the same rule to the combined counts of all reports. A plugin target with unmeasured efficacy keeps its previous score and measurement date.
+
 ## The issues
 
-Each target has at most one open issue labelled `mutation`, titled `Mutation survivors: <target>`. Every night its body is rewritten with the current survivors and the count of the run before, and a comment names the survivors that are new. The issue closes when efficacy reaches 85% (or no survivor is left). A closed issue is never reopened: when efficacy drops below 85% again, a new issue opens and names the closed one (`Follows #N`). A target with a shard that did not finish keeps its issue unchanged.
+Each target has at most one open issue labelled `mutation`, titled `Mutation survivors: <target>`. Every night its body is rewritten with the current survivors and the count of the run before, and a comment names the survivors that are new. The issue closes when efficacy reaches 85% or when no survivor or timeout is left. A run with unmeasured efficacy and no survivors keeps the issue unchanged. A closed issue is never reopened. A new issue with survivors names the closed one (`Follows #N`). A target with a shard that did not finish keeps its issue unchanged.
 
 A survivor is killed by a stronger or new test: strengthen the test that already covers the line before you add one ([`process.md`](../../.agents/rules/process.md) §5). For the survivor `budget.go:42 CONDITIONALS_BOUNDARY: a > b → a >= b`, a test calls the function with `a == b` and asserts the result; the pull request is `test(flashcards-studio): ...` and changes `budget_test.go` only.
 
@@ -66,7 +70,7 @@ gh run watch <run id>
 gh run download <run id> --name mutation-libs-core-kernel --dir .mutation/run
 ```
 
-`packages` takes Go package patterns relative to the target, split by spaces or commas (`.`, `./usecase/vault`, `./domain/vector/...`), and mutates them in one shard named as the target; empty mutates the whole target in its usual shards. It applies to Go targets only.
+`packages` takes Go package patterns relative to the target, split by spaces or commas (`.`, `./usecase/vault`, `./domain/vector/...`), and mutates them in one shard named as the target; empty mutates the whole target in its usual shards. It applies to Go targets only. A package run measures cached timeouts again.
 
 A run on a ref other than `main`, or of some packages, restores the target's cache and saves none, leaves the issues and the plugin scores as they are, and runs in the concurrency group `mutation-<ref>`, so it neither waits for the nightly nor replaces a run on another branch.
 

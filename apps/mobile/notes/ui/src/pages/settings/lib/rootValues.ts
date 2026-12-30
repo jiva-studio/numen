@@ -12,6 +12,7 @@ export interface RootState {
   readonly identity: PhoneIdentity | null | undefined
   readonly plan: SubscriptionPlan | null | undefined
   readonly themeName: string
+  readonly vaultCount: number
   readonly syncLabel: string | null | undefined
   readonly isSearchOn: boolean | null | undefined
   readonly languageName: string
@@ -36,6 +37,7 @@ export function getRootValues(state: RootState): Readonly<Partial<Record<string,
   return {
     account: state.identity ? shortenFingerprint(state.identity.accountFingerprint) : '',
     subscription: getValue(state.plan, t('settings.subscription.noPlan'), (one) => one.name),
+    vaults: state.vaultCount === 0 ? '' : String(state.vaultCount),
     appearance: state.themeName,
     dictation: state.languageName,
     sync: getValue(state.syncLabel, t('settings.sync.off'), (label) => label),

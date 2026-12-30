@@ -41,12 +41,20 @@ const withReports = (check) => {
 test('a plugin target with every shard reported gets its score', () => {
   withReports((dir) => {
     writeReport(dir, 'plugins-todos-go-1-of-2', ['Killed', 'Survived'])
-    writeReport(dir, 'plugins-todos-go-2-of-2', ['Killed', 'Timeout'])
+    writeReport(dir, 'plugins-todos-go-2-of-2', ['Killed', 'Killed'])
     const targets = [{ name: 'plugins-todos-go', kind: 'go', at: 'plugins/todos', shards: 2 }]
 
     assert.deepEqual(listMutationScores(targets, dir, '2026-11-26T00:00:00Z'), [
       { target: 'plugins-todos-go', mutationScore: 75, measuredAt: '2026-11-26T00:00:00Z' },
     ])
+  })
+})
+
+test('a complete target with excessive timeouts leaves the previous plugin score in place', () => {
+  withReports((dir) => {
+    writeReport(dir, 'plugins-todos', ['Killed', 'Timeout'])
+    const targets = [{ name: 'plugins-todos', kind: 'go', at: 'plugins/todos', shards: 1 }]
+    assert.deepEqual(listMutationScores(targets, dir, '2026-11-26T00:00:00Z'), [])
   })
 })
 

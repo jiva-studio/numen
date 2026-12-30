@@ -33,6 +33,7 @@ const loadPhone = async (
   settings?: PhoneSetup,
 ) => {
   const phone = createStoryPhone(trouble, onPhone)
+  if (trouble.subscription) await phone.subscription.read()
   const vault = shallowRef<Vault>(phone.getVault())
   const lastPath = ref<string | null>(null)
   const plexPath = ref<string | null>(null)
@@ -140,8 +141,8 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
     template: `
       <div data-testid="phone" style="position: relative; block-size: 100dvh; overflow: hidden">
         <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
-          :menu="{ vaults, health, usage, subscription, sync }" :identity="identity" :watch-vault="watch" :device="device" :agent="agent" :plugins="{ kinds: phone.kinds.value, styles: phone.styles, isLoading: false, failure: '', slots: phone.slots, requestedTab }" :requested="requested" :plex-path="plexPath"
-          @focus="lastPath = $event" @vault-opened="onVaultOpened" @vault-renamed="vault = $event" @record="listen">
+          :menu="{ vaults, health, usage, subscription }" :identity="identity" :watch-vault="watch" :device="device" :agent="agent" :plugins="{ kinds: phone.kinds.value, styles: phone.styles, isLoading: false, failure: '', slots: phone.slots, requestedTab }" :requested="requested" :plex-path="plexPath"
+          @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">
           <template #plex="{ showFailure }">
             <PlexTab :key="vault.id" :kinds="phone.kinds.value" :styles="phone.styles" :path="lastPath"
               :shown-path="plexPath" :watch="watch" :plugin-failure="failure" @change="phone.emitVaultChange" @plugin-failed="showFailure" />

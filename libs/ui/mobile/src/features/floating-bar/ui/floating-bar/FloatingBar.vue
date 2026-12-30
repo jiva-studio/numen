@@ -31,7 +31,6 @@ const isComposing = defineModel<boolean>('composing', { default: false })
 
 const emit = defineEmits<{
   'open-avatar': []
-  enter: []
   send: [text: string]
   record: [step: 'start' | 'stop' | 'cancel']
 }>()
@@ -98,7 +97,6 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       :placeholder="words.searchPlaceholder"
       :rest-inset="searchRest"
       :enter-key="words.searchEnterKey"
-      @enter="emit('enter')"
     />
     <MessageField
       v-model="message"
