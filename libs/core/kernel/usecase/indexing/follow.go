@@ -107,11 +107,8 @@ func (f *Watch) Run(ctx context.Context) {
 }
 
 func getVaultChanges(res RefreshResult) VaultChanges {
-	isAsset := func(path string) bool { return slices.Contains(res.RemovedAssets, path) }
-	return VaultChanges{
-		Paths:  slices.DeleteFunc(res.GetChangedPaths(), isAsset),
-		Assets: slices.Concat(res.Assets, res.RemovedAssets),
-	}
+	isAsset := func(path string) bool { return slices.Contains(res.Assets, path) }
+	return VaultChanges{Paths: slices.DeleteFunc(res.GetChangedPaths(), isAsset), Assets: res.Assets}
 }
 
 func mergePaths(failed, paths []string) []string {

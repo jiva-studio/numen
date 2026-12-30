@@ -145,16 +145,14 @@ func NewRefreshFrom(deps RefreshDeps) Refresh {
 }
 
 // RefreshResult is what happened, in the terms a caller acts on: the notes that
-// are now different from what was shown, and the ones that could not be read. RemovedAssets are the files of
-// another kind that left the index; one that was named is in Removed too.
+// are now different from what was shown, and the ones that could not be read. Assets are the files of
+// another kind that changed or left the index; one that was named and left it is in Removed too.
 type RefreshResult struct {
 	Indexed    []string
 	Removed    []string
 	LeftAlone  []string
 	Unreadable []string
 	Assets     []string
-
-	RemovedAssets []string
 }
 
 // GetChangedPaths is every note the caller may need to look at again.
@@ -220,7 +218,8 @@ func (u Refresh) Execute(ctx context.Context, v domain.Vault, paths []string) (R
 		return res, fmt.Errorf("the notes of %s cannot be indexed: %w", v.Name, err)
 	}
 	u.writeLedger(v, recorded)
-	res.RemovedAssets, err = u.removeGone(ctx, v, res)
+	dropped, err := u.removeGone(ctx, v, res)
+	res.Assets = append(res.Assets, dropped...)
 	return res, err
 }
 
