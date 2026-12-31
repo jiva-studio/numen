@@ -2,10 +2,44 @@ package index
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+type sqliteOpenError int
+
+func (c sqliteOpenError) Error() string { return "sqlite open failed" }
+func (c sqliteOpenError) Code() int     { return int(c) }
+
+func TestGetOpenFailureDistinguishesTheCodeAndThePathType(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	file := filepath.Join(dir, "index.db")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name string
+		path string
+		code sqliteOpenError
+		want OpenFailure
+	}{
+		{"cannot open an existing file", file, 14, CannotCreate},
+		{"cannot open a directory", dir, 14, PathIsFolder},
+		{"database error at a directory", dir, 26, NotAnIndex},
+		{"permission error at a directory", dir, 3, OtherOpenFailure},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := fmt.Errorf("opening %s: %w", test.path, test.code)
+			got, ok := GetOpenFailure(test.path, err)
+			if !ok || got == 0 || got != test.want {
+				t.Errorf("GetOpenFailure = %v, %v, want %v, true", got, ok, test.want)
+			}
+		})
+	}
+}
 
 func TestGetOpenFailure(t *testing.T) {
 	t.Parallel()
@@ -44,7 +78,9 @@ func TestGetOpenFailure(t *testing.T) {
 		})
 	}
 
-	if _, ok := GetOpenFailure(dir, errors.New("no result code")); ok {
-		t.Error("an error without a result code was classified")
+	for _, err := range []error{nil, errors.New("no result code")} {
+		if got, ok := GetOpenFailure(dir, err); got != 0 || ok {
+			t.Errorf("GetOpenFailure(%v) = %v, %v, want zero, false", err, got, ok)
+		}
 	}
 }
