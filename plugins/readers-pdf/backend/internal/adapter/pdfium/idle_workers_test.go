@@ -332,11 +332,20 @@ func TestASecondReaderWaitsForThePoolToStart(t *testing.T) {
 		if len(started) != 1 || len(results) != 0 {
 			t.Error("the second reader did not wait for the first startup")
 		}
+		closed := make(chan error, 1)
+		go func() { closed <- workers.Close() }()
+		synctest.Wait()
+		if len(closed) != 0 {
+			t.Error("Close returned before the pool finished starting")
+		}
 		close(release)
 		for range 2 {
 			if err := <-results; !errors.Is(err, failure) {
 				t.Errorf("acquirePool = %v, want the startup error", err)
 			}
+		}
+		if err := <-closed; err != nil {
+			t.Errorf("Close after failed startup: %v", err)
 		}
 	})
 }
