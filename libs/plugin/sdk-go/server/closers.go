@@ -17,11 +17,10 @@ func (c *closers) add(fn func() error) {
 	c.fns = append(c.fns, fn)
 }
 
-func (c *closers) close() error {
+func (c *closers) close() {
 	c.once.Do(func() {
 		for _, fn := range slices.Backward(c.fns) {
 			c.err = errors.Join(c.err, fn())
 		}
 	})
-	return c.err
 }

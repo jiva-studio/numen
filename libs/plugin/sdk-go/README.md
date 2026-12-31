@@ -45,6 +45,8 @@ The SDK is a base module and a feature module in each folder that has a `go.mod`
 
 `server.Run(mount)` runs a launched plugin. The port comes from `-port` or `NUMEN_PLUGIN_PORT`, and the token from `NUMEN_PLUGIN_TOKEN`. The server answers on loopback, writes `NUMEN_READY port=<port>` once it listens, and stops on `Shutdown`, on an OS signal or when standard input closes. `servertest.NewHandler(vars, mount)` is the handler of the mounted plugin for tests; it takes the token from `vars` and reads no flag. `Server.AddCloser(fn)` adds what runs when the server stops.
 
+Shutdown stops admitting calls and cancels the contexts of active calls. The closers run once, last added first, after every handler returns. A linked server or `ServeContext` can report a timeout while a handler is still running. The last handler then runs the closers. `Serve` waits for cleanup before the plugin process exits.
+
 - `SetConfigure` and `SetUpdateConfig` receive the settings of the plugin as a map of text.
 - `server.WithEventHandler(fn)` receives each event the `activationEvents` of the manifest subscribe to. An error the handler returns is the plugin's error for the event.
 - `Server.NewAPI(service)` serves the JSON methods of the plugin's frontend under a service the manifest declares in `services`. `server.Handle(api, "Method", fn)` mounts `POST /<service>/Method`, and `server.Stream` mounts a method that answers with Server-Sent Events. A function fails with `server.NewAPIError(code, message)`, or with a `server.APIError` that has `Params`; the message of an error a person reads is a key of the locale files of the plugin. Any other error is `internal`. `createApi(service)` in `@numen/plugin-sdk` is the client.
