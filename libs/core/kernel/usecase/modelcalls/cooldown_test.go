@@ -1,6 +1,7 @@
 package modelcalls_test
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -122,15 +123,31 @@ func TestAReasonOtherThanAnUnavailableServiceIsNotRetried(t *testing.T) {
 	}
 }
 
-func TestARowSetAsideAfterARetryStartsItsCooldown(t *testing.T) {
+func TestTheFirstRowIsTriedAgainOnEveryCallUntilItRecovers(t *testing.T) {
 	s := newSetup(t, modelcalltest.CompleteOperation)
-	s.world.Provider.FailAlways(addressOne, tryNext(connectiondomain.FailureReasonUnavailable, 0))
-	s.attempt(t)
+	unavailable := tryNext(connectiondomain.FailureReasonUnavailable, 0)
+	s.world.Provider.Fail(addressOne, unavailable, unavailable, unavailable, unavailable)
+	for range 2 {
+		result, err := s.complete(t)
+		if err != nil || result.Text != "answer from "+addressTwo {
+			t.Fatalf("Complete = %v, %v, want the second row", result, err)
+		}
+	}
+	if got := callsToFirst(s); got != 4 {
+		t.Errorf("the first row was called %d times, want one call and one retry for each request", got)
+	}
+	if got := s.world.Notices.List(); len(got) != 1 {
+		t.Errorf("notices = %v, want one during the failure", got)
+	}
 
+	result, err := s.complete(t)
+	if err != nil || result.Text != "answer from "+addressOne {
+		t.Fatalf("Complete = %v, %v, want the first row as soon as it recovers", result, err)
+	}
+	s.world.Provider.Fail(addressOne, unavailable, unavailable)
 	s.attempt(t)
-
-	if got := callsToFirst(s); got != 2 {
-		t.Errorf("the first row was called %d times, want 2 (one call and its retry)", got)
+	if got := s.world.Notices.List(); len(got) != 2 {
+		t.Errorf("notices = %v, want another notice after the recovery", got)
 	}
 }
 
@@ -149,18 +166,25 @@ func TestAnUnavailableConnectionIsAskedAgainWhenThePluginHasNoOther(t *testing.T
 	}
 }
 
-func TestAnUnavailableConnectionIsAskedAfterEveryOtherRowFailed(t *testing.T) {
+func TestAnUnavailableConnectionKeepsTheWaitEvenWhenEveryOtherRowFails(t *testing.T) {
 	s := newSetup(t, modelcalltest.CompleteOperation)
-	s.world.Provider.Fail(addressOne, tryNext(connectiondomain.FailureReasonUnavailable, 0), tryNext(connectiondomain.FailureReasonUnavailable, 0))
+	s.world.Provider.Fail(addressOne, tryNext(connectiondomain.FailureReasonUnavailable, 5*time.Second))
 	s.attempt(t)
 	s.world.Provider.FailAlways(addressTwo, tryNext(connectiondomain.FailureReasonRateLimited, 0))
+	s.world.Clock.Advance(time.Second)
 
-	result, err := s.complete(t)
+	_, err := s.complete(t)
 
-	if err != nil || result.Text != "answer from "+addressOne {
-		t.Errorf("Complete = %v, %v, want the first connection asked after the second failed", result, err)
+	var failed *connectiondomain.AllFailedError
+	if !errors.As(err, &failed) || len(failed.Failures) != 2 || failed.Failures[0].RetryAfter != 4*time.Second {
+		t.Fatalf("err = %v, want the remaining wait of the first row and the failure of the second", err)
 	}
-	if got := len(s.world.Provider.ListCallsTo(addressTwo)); got != 2 {
-		t.Errorf("the second row was called %d times, want 2", got)
+	if got := callsToFirst(s); got != 1 {
+		t.Fatalf("the first row was called %d times, want one call before the wait ends", got)
+	}
+	s.world.Clock.Advance(4 * time.Second)
+	result, err := s.complete(t)
+	if err != nil || result.Text != "answer from "+addressOne {
+		t.Errorf("Complete = %v, %v, want the first connection after its wait", result, err)
 	}
 }
