@@ -41,6 +41,7 @@ import {
   startNoteEditor,
 } from '@/testing/noteEditor'
 import { createStoryUsage } from '@/testing/usage'
+import HomeFoot from '../HomeFoot/HomeFoot.vue'
 import HomeScreen from './HomeScreen.vue'
 
 const NO_TIMER: Timer = { start: () => 0, stop: () => undefined }
@@ -679,7 +680,8 @@ describe('the home screen', () => {
     expect(home.get('.home-foot [role="status"]').text()).toContain('Sow')
     await tap(home, 'button[aria-label="Notebook, switch vault"]')
     expect(document.querySelector('[role="dialog"]')).not.toBeNull()
-    expect(home.find('.home-foot [role="status"]').exists()).toBe(false)
+    expect(home.getComponent(HomeFoot).props('answer')).toBeNull()
+    await vi.waitFor(() => expect(home.find('.home-foot [role="status"]').exists()).toBe(false))
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
