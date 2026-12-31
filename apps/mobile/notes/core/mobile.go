@@ -13,6 +13,7 @@ import (
 	"io"
 	"maps"
 	"mime"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -79,6 +80,7 @@ type runningCore struct {
 	token       string
 	isDown      atomic.Bool
 	streams     *streamCanceler
+	streamPorts *streamPorts
 	stop        context.CancelFunc
 	opened      *editor.Installation
 	server      *http.Server
@@ -107,8 +109,8 @@ func (p mobilePlugins) stop(ctx context.Context) error {
 // server chooses.
 //
 // A server that still runs and still takes connections keeps its port. One whose
-// serve ended, or whose port no longer takes a connection, is closed and opened
-// again on a new port: the phone may take the socket of an application that was
+// serve ended, or one of whose ports no longer takes a connection, is closed and
+// opened again on a new port: the phone may take the socket of an application that was
 // away from the screen a long time.
 //
 // dir is the folder the platform provides for application data. The vault, the
@@ -116,7 +118,7 @@ func (p mobilePlugins) stop(ctx context.Context) error {
 func (c *Core) Start(dir string) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.running != nil && !c.running.isDown.Load() && isAccepting(c.running.port) {
+	if c.running != nil && c.running.isAccepting() {
 		return c.running.port, nil
 	}
 	if err := c.closeServer(); err != nil {
@@ -210,6 +212,8 @@ func (c *Core) startLocalServer(
 	limited = limitFileTextCalls(token, limited)
 	limited = limitPluginDataCalls(token, limited)
 	limited = refuseUnlistedCalls(access.calls, listPluginServices(), limited)
+	ports := &streamPorts{}
+	limited = serveStreamPorts(ports, token, limited)
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
 		Handler:           allowOrigin(c.platform.GetPageOrigin(Page), withStreamCancel(streams, limited)),
@@ -219,6 +223,7 @@ func (c *Core) startLocalServer(
 		port:        listener.port,
 		token:       token,
 		streams:     streams,
+		streamPorts: ports,
 		stop:        stop,
 		opened:      opened,
 		server:      httpServer,
@@ -226,19 +231,29 @@ func (c *Core) startLocalServer(
 		audio:       container.OpenAudioInput(plugins.endpoints),
 	}
 	current := c.running
-	// Start has already returned the port, so a serve that ends on its own
-	// leaves the caller with a port that has no listener. The error is written to
-	// the stream the platform collects, and the port is reported as 0. Stop waits
-	// for the serve to end, so nothing it reports comes after Stop.
-	current.inFlight.Go(func() {
-		err := httpServer.Serve(listener)
+	ports.serve = func(streamListener net.Listener) { current.serve(streamListener, res.ErrorHandler) }
+	current.serve(listener, res.ErrorHandler)
+	return c.running.port, nil
+}
+
+// serve answers the requests of listener. Start has already returned the port, so
+// a serve that ends on its own leaves the caller with a port that has no listener.
+// The error goes to report, and the port is reported as 0. Stop waits for the
+// serve to end, so nothing it reports comes after Stop.
+func (r *runningCore) serve(listener net.Listener, report func(error)) {
+	server := r.server
+	r.inFlight.Go(func() {
+		err := server.Serve(listener)
 		if errors.Is(err, http.ErrServerClosed) {
 			return
 		}
-		current.isDown.Store(true)
-		res.ErrorHandler(err)
+		r.isDown.Store(true)
+		report(err)
 	})
-	return c.running.port, nil
+}
+
+func (r *runningCore) isAccepting() bool {
+	return !r.isDown.Load() && isAccepting(r.port) && r.streamPorts.isAccepting()
 }
 
 func setHomeFolders(dir string) error {
@@ -346,6 +361,9 @@ func (c *Core) closeServer() error {
 	c.running = nil
 	if current.streams != nil {
 		current.streams.cancelAll()
+	}
+	if current.streamPorts != nil {
+		current.streamPorts.close()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()

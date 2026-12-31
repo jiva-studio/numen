@@ -1,4 +1,4 @@
-export { watchVaultChanges } from './api/changes'
+export { createVaultWatch } from './api/changes'
 export { createVaultApi } from './api/vaults'
 export {
   getVaultAvatar,

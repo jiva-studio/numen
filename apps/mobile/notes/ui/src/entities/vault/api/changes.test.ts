@@ -5,9 +5,9 @@
 import { describe, expect, it } from 'vitest'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createMobileClients } from '@/shared/api/clients'
-import { watchVaultChanges } from './changes'
+import { createVaultWatch } from './changes'
 
-describe('watchVaultChanges', () => {
+describe('createVaultWatch', () => {
   it('gives each change of the vault with the notes it names and the notes renamed', async () => {
     const transport = createCoreTransport({
       vault: {
@@ -20,7 +20,7 @@ describe('watchVaultChanges', () => {
     const { vault } = createMobileClients(transport)
 
     const events = []
-    for await (const event of watchVaultChanges(vault, new AbortController().signal))
+    for await (const event of createVaultWatch(vault)(new AbortController().signal))
       events.push(event)
 
     expect(events).toStrictEqual([
@@ -44,7 +44,7 @@ describe('watchVaultChanges', () => {
     const { vault } = createMobileClients(transport)
 
     const events = []
-    for await (const event of watchVaultChanges(vault, new AbortController().signal))
+    for await (const event of createVaultWatch(vault)(new AbortController().signal))
       events.push(event)
 
     expect(events).toStrictEqual([{ paths: [] }, { paths: ['Soup.md'] }, { paths: [] }])
@@ -62,7 +62,7 @@ describe('watchVaultChanges', () => {
     const { vault } = createMobileClients(transport)
 
     const events = []
-    for await (const event of watchVaultChanges(vault, new AbortController().signal)) events.push(event)
+    for await (const event of createVaultWatch(vault)(new AbortController().signal)) events.push(event)
 
     expect(events).toStrictEqual([{ paths: [] }, { paths: [], renamed: [{ from: 'Loaf.md', to: 'Bread.md' }] }])
   })
@@ -82,13 +82,36 @@ describe('watchVaultChanges', () => {
     const { vault } = createMobileClients(transport)
 
     const events = []
-    for await (const event of watchVaultChanges(vault, new AbortController().signal))
+    for await (const event of createVaultWatch(vault)(new AbortController().signal))
       events.push(event)
 
     expect(events).toStrictEqual([
       { paths: ['Bread.md'], renamed: [{ from: 'Loaf.md', to: 'Bread.md' }] },
       { paths: [] },
     ])
+  })
+
+  it('gives a later follower a change that names nothing over the same stream', async () => {
+    let streamCount = 0
+    const transport = createCoreTransport({
+      vault: {
+        async *watchVaultChanges(_request, context) {
+          streamCount += 1
+          yield { paths: ['Soup.md'] }
+          await new Promise((resolve) => context.signal.addEventListener('abort', resolve))
+        },
+      },
+    })
+    const watch = createVaultWatch(createMobileClients(transport).vault)
+    const listening = new AbortController()
+
+    const first = await watch(listening.signal).next()
+    const later = await watch(listening.signal).next()
+    listening.abort()
+
+    expect(first.value).toStrictEqual({ paths: ['Soup.md'] })
+    expect(later.value).toStrictEqual({ paths: [] })
+    expect(streamCount).toBe(1)
   })
 
   it('stops once the signal is aborted', async () => {
@@ -105,7 +128,7 @@ describe('watchVaultChanges', () => {
 
     const seen: string[] = []
     const following = (async () => {
-      for await (const event of watchVaultChanges(vault, listening.signal)) {
+      for await (const event of createVaultWatch(vault)(listening.signal)) {
         seen.push(...(event.paths ?? []))
         listening.abort()
       }

@@ -24,9 +24,9 @@ import type { UsageApi } from '@/entities/usage'
 import { createThemeSource, type ThemeSource } from '@/entities/theme'
 import {
   createVaultApi,
+  createVaultWatch,
   followRenames,
   readOpenVault,
-  watchVaultChanges,
   type Vault,
   type VaultApi,
   type WatchVaultChanges,
@@ -206,7 +206,7 @@ export async function startMobileApp(): Promise<MobileServices> {
       text: createFileTextApi(createFileTextClients(transport)),
       syncStatus: sync,
     },
-    watchVault: (signal) => watchVaultChanges(clients.vault, signal),
+    watchVault: createVaultWatch(clients.vault),
     reportVaultChange: createChangeReporter(phone, focus),
     phone,
     focus,

@@ -71,6 +71,7 @@ function stubCore(phoneState: { identity?: object } = { identity: PHONE_IDENTITY
   let reads = 0
   const waiting: ((response: Response) => void)[] = []
   const answers: Partial<Record<string, () => object>> = {
+    OpenStreamPort: () => ({ port: 45199 }),
     GetVaultState: () => ({ id: 'vault-1', name: 'numen' }),
     ListVaults: () => ({ vaults: [{ id: 'vault-1', name: 'numen', path: '/data/vault' }] }),
     GetIdentity: () => (identity === undefined ? {} : { identity }),
