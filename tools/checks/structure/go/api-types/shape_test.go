@@ -87,7 +87,10 @@ type Payload struct {
 `),
 	})
 	pkgs := load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./...")
-	count := pkgs[0].Types.Scope().Lookup("Count").Type().(*types.Named)
+	count, ok := pkgs[0].Types.Scope().Lookup("Count").Type().(*types.Named)
+	if !ok {
+		t.Fatal("Count is not a named type")
+	}
 	if values := listEnumValues(count); len(values) != 0 {
 		t.Errorf("numeric constants give string values %q, want none", values)
 	}
