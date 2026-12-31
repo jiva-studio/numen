@@ -192,9 +192,8 @@ func TestConfigureFetchesEveryMissingTextOnceTheSettingIsTurnedOn(t *testing.T) 
 
 func TestConfigureReviewsOnlyWhenAutomaticDownloadIsTurnedOn(t *testing.T) {
 	s := newStubbedLinks(t)
-	s.setSettings(fetch.Settings{IsTextDownloadAutomatic: true})
 	s.writeFile(t, CursorFile, `{"feedId":"feed","seq":7}`)
-	s.Configure(t.Context(), func() {})
+	s.Configure(t.Context(), func() { s.setSettings(fetch.Settings{IsTextDownloadAutomatic: true}) })
 	s.wg.Wait()
 	s.Configure(t.Context(), func() {})
 	s.wg.Wait()
@@ -202,6 +201,60 @@ func TestConfigureReviewsOnlyWhenAutomaticDownloadIsTurnedOn(t *testing.T) {
 	want := host.FileChangeCursor{FeedID: "feed", Seq: 7}
 	if len(queries) != 2 || queries[0].Since != want || queries[1].Since != want {
 		t.Errorf("queries = %+v, want both to keep the cursor", queries)
+	}
+}
+
+func TestMissingTextFetchReportsAVaultFailure(t *testing.T) {
+	s := newStubbedLinks(t)
+	s.setSettings(fetch.Settings{IsTextDownloadAutomatic: true})
+	failure := errors.New("vault unavailable")
+	s.space.Vault.SetError("GetVault", failure)
+	if err := s.FetchMissingTexts(t.Context()); !errors.Is(err, failure) {
+		t.Errorf("FetchMissingTexts = %v, want the vault failure", err)
+	}
+	s.StartMissingTextFetch(t.Context(), false)
+	s.wg.Wait()
+	if failures := s.takeFailures(); !slices.Equal(failures, []string{"download the missing texts of the links"}) {
+		t.Errorf("reported %v, want one vault error", failures)
+	}
+}
+
+type recordedBackground struct {
+	run     func(context.Context)
+	reports int
+}
+
+func (b *recordedBackground) start(_ context.Context, run func(context.Context))         { b.run = run }
+func (b *recordedBackground) reportError(string, error)                                  { b.reports++ }
+func (b *recordedBackground) reportBackgroundError(context.Context, string, Link, error) { b.reports++ }
+
+func TestMissingTextFetchReportsOnlyActiveFailures(t *testing.T) {
+	s := newStubbedLinks(t)
+	s.setSettings(fetch.Settings{IsTextDownloadAutomatic: true})
+	work := &recordedBackground{}
+	s.MissingTexts.work = work
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	s.StartMissingTextFetch(t.Context(), false)
+	work.run(t.Context())
+	s.StartMissingTextFetch(t.Context(), false)
+	work.run(canceled)
+	if work.reports != 0 {
+		t.Errorf("reported %d failures for a successful and canceled pass", work.reports)
+	}
+	made := s.create(t, "https://example.com/a")
+	if err := s.fetchMissingText(t.Context(), s.space.Vault, made.Path); err != nil || work.reports != 0 {
+		t.Errorf("successful fetch = %v, reports = %d", err, work.reports)
+	}
+	s.space.Texts.RemoveVersions(made.Path)
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	s.fetcher.onText = func(context.Context) (fetch.Text, error) {
+		stop()
+		return fetch.Text{}, errors.New("failed during cancellation")
+	}
+	if err := s.fetchMissingText(ctx, s.space.Vault, made.Path); !errors.Is(err, context.Canceled) || work.reports != 0 {
+		t.Errorf("canceled fetch = %v, reports = %d", err, work.reports)
 	}
 }
 

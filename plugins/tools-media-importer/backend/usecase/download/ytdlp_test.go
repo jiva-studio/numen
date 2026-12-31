@@ -455,6 +455,9 @@ func TestDownloadWaitsForTheLastSizeRead(t *testing.T) {
 		}}
 		y := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}, CopyMaxSize: 1}, runner, files, fakePaths{})
 		y.copy.sizeCheckInterval = time.Millisecond
+		if args := y.copy.getDownloadArguments("copy", millVideo, fetch.MediaVideo); !slices.Contains(args, "--max-filesize") || !slices.Contains(args, "1") {
+			t.Errorf("download arguments = %v, want a one-byte limit", args)
+		}
 		result := make(chan error, 1)
 		go func() {
 			_, err := y.copy.runDownload(t.Context(), "copy", nil)
@@ -479,6 +482,28 @@ func TestLargestFileSizeReturnsTheDirectoryError(t *testing.T) {
 	if _, err := video.getLargestFileSize("copy"); !errors.Is(err, files.readDirErr) {
 		t.Errorf("getLargestFileSize = %v, want the directory error", err)
 	}
+}
+
+type partialDirectory struct{ *fakeFiles }
+
+func (partialDirectory) ReadDir(string) ([]FileEntry, error) {
+	return []FileEntry{{Name: "copy.part", Size: 2}}, errors.New("incomplete directory listing")
+}
+
+func TestSizeCheckIgnoresAnIncompleteDirectoryListing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := new(clocktest.Fake)
+		video := &videoCopy{files: partialDirectory{newFakeFiles()}, clock: source, maxSize: 1, sizeCheckInterval: time.Second}
+		ctx, stop := context.WithCancelCause(t.Context())
+		defer stop(nil)
+		go video.watchFileSize(ctx, "copy", stop)
+		synctest.Wait()
+		source.Advance(time.Second)
+		synctest.Wait()
+		if cause := context.Cause(ctx); cause != nil {
+			t.Errorf("size check stopped the download with %v", cause)
+		}
+	})
 }
 
 func TestYtDLPDownload(t *testing.T) {
@@ -584,6 +609,24 @@ func TestChooseLanguage(t *testing.T) {
 		automatic bool
 		want      string
 	}{
+		{
+			name:      "manual captions take priority over automatic captions",
+			meta:      fetch.Metadata{Captions: []string{"fr"}, IsAutomatic: []string{"en"}},
+			languages: []string{"en"},
+			automatic: true,
+			want:      "fr",
+		},
+		{
+			name:      "the first preferred track precedes a later match",
+			meta:      fetch.Metadata{Captions: []string{"en", "fr"}},
+			languages: []string{"en", "fr"},
+			want:      "en",
+		},
+		{
+			name: "the first original track precedes a later match",
+			meta: fetch.Metadata{Captions: []string{"ja-orig", "fr-orig"}},
+			want: "ja-orig",
+		},
 		{
 			name:      "matches preferred manual caption",
 			meta:      fetch.Metadata{Language: "de", Captions: []string{"de", "en"}},
@@ -746,16 +789,21 @@ func TestDownloadStopsACopyThatGrowsPastTheLargestCopy(t *testing.T) {
 		runFn: func(ctx context.Context, _, _ []string, _ io.Writer, _ ...string) ([]byte, string, error) {
 			files.size.Store(4096)
 			<-ctx.Done()
-			return nil, "", errors.New("signal: killed")
+			return nil, "download exceeded limit", errors.New("signal: killed")
 		},
 	}
 	y := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}, CopyMaxSize: 1000}, runner, files, fakePaths{})
 	y.copy.sizeCheckInterval = time.Millisecond
 
-	_, err := y.Download(t.Context(), "https://youtu.be/livemill01", fetch.MediaVideo, io.Discard)
+	const target = "https://youtu.be/livemill01"
+	if _, err := y.Download(t.Context(), target, fetch.MediaVideo, io.Discard); !errors.Is(err, fetch.ErrTooLarge) {
+		t.Errorf("Download = %v, want ErrTooLarge", err)
+	}
+	args := y.copy.getDownloadArguments("copy", target, fetch.MediaVideo)
+	output, err := y.copy.runDownload(t.Context(), "copy", args)
 
-	if !errors.Is(err, fetch.ErrTooLarge) {
-		t.Errorf("a download that grew to 4096 bytes past a limit of 1000 returned %v, want %v", err, fetch.ErrTooLarge)
+	if !errors.Is(err, fetch.ErrTooLarge) || output != "download exceeded limit" {
+		t.Errorf("a download that grew to 4096 bytes past a limit of 1000 returned %q, %v", output, err)
 	}
 	if call := runner.calls[0]; !slices.Contains(call, "--max-filesize") || !slices.Contains(call, "1000") {
 		t.Errorf("yt-dlp ran with %v, want --max-filesize 1000", call)
@@ -827,6 +875,8 @@ func TestDownloadReportsACopyYtDLPSkippedForItsSizeAsTooLarge(t *testing.T) {
 
 func TestDownloadWithoutALimitPassesNoMaxFilesize(t *testing.T) {
 	y, runner, _ := newMillVideoFetcher(t)
+	timer := &countingTimer{}
+	y.copy.clock = timer
 
 	if _, err := y.Download(t.Context(), millVideo, fetch.MediaVideo, io.Discard); err != nil {
 		t.Fatalf("Download: %v", err)
@@ -835,6 +885,19 @@ func TestDownloadWithoutALimitPassesNoMaxFilesize(t *testing.T) {
 	if call := runner.calls[len(runner.calls)-1]; slices.Contains(call, "--max-filesize") {
 		t.Errorf("yt-dlp ran with %v, want no --max-filesize without a limit", call)
 	}
+	if timer.calls != 0 {
+		t.Errorf("unlimited download scheduled %d size checks", timer.calls)
+	}
+}
+
+type countingTimer struct {
+	clocktest.Fake
+	calls int
+}
+
+func (c *countingTimer) StartTimer(d time.Duration) <-chan time.Time {
+	c.calls++
+	return c.Fake.StartTimer(d)
 }
 
 func TestCloseDeletesTheSavedInfoFiles(t *testing.T) {

@@ -194,6 +194,7 @@ func (m *MediaCopy) DeleteCopy(ctx context.Context, link Link) error {
 func (m *MediaCopy) deleteUnreferencedCopies(ctx context.Context, link Link) error {
 	store := m.getStore(link.Vault)
 	names, err := folder{store: store}.listCopies(ctx, link.Key)
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="A failed listCopies returns no names."
 	if err != nil || len(names) == 0 {
 		return err
 	}

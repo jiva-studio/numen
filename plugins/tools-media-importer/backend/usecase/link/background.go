@@ -56,6 +56,7 @@ func (b *Background) takeTurn(ctx context.Context) (host.Turn, error) {
 }
 
 func (b *Background) reportBackgroundError(ctx context.Context, work string, link Link, err error) {
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="reportError discards a nil error."
 	if err == nil || ctx.Err() != nil || errors.Is(err, ErrBeingFetched) {
 		return
 	}

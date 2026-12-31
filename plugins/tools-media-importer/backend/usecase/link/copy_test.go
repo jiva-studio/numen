@@ -161,6 +161,18 @@ func TestACopyOfOneByteIsReportedAndStored(t *testing.T) {
 	}
 }
 
+func TestBeginCopyReportsZeroBytesForANewTask(t *testing.T) {
+	s := newStubbedLinks(t)
+	made := s.create(t, "https://example.com/a")
+	task, size, err := s.beginCopy(t.Context(), made, fetch.MediaVideo)
+	if err != nil || task == nil || size != 0 {
+		t.Fatalf("beginCopy = %v, %d, %v, want a new task with zero bytes", task, size, err)
+	}
+	if _, err := s.endCopy(t.Context(), made, fetch.MediaVideo, *task); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestStartMediaCopyOfAnAddressNothingCopiesShowsNoTask(t *testing.T) {
 	s := newStubbedLinks(t)
 	made := s.create(t, "https://example.com/a")

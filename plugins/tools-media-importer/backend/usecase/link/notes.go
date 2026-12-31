@@ -135,6 +135,7 @@ func (n *Notes) findOrCreate(ctx context.Context, vault domain.VaultID, folder, 
 	if err != nil && !errors.Is(err, ErrNotALink) {
 		return Link{}, false, err
 	}
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="A failed read gives an empty address. The parsed address is nonempty."
 	if err != nil || found.Address != parsed {
 		return Link{}, false, &PathTakenError{Path: path, Address: parsed}
 	}

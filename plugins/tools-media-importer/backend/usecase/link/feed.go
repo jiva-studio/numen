@@ -181,6 +181,7 @@ func (m *MissingTexts) fetchMissingTexts(ctx context.Context, isReview bool) err
 func (m *MissingTexts) fetchMissingTextsAt(ctx context.Context, files Files, paths []string) error {
 	isSeen := make(map[string]bool, len(paths))
 	for _, path := range paths {
+		// gomutants:disable-next-line EXPRESSION_REMOVE reason="readLink rejects an empty path before any file read."
 		if path == "" || isSeen[path] {
 			continue
 		}

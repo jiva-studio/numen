@@ -113,7 +113,7 @@ func (v *ytDLP) readInfo(ctx context.Context, pos string) ([]byte, error) {
 		return nil, err
 	}
 
-	// gomutants:disable-next-line EXPRESSION_REMOVE reason="The completed run already used the same runner."
+	// gomutants:disable-next-line EXPRESSION_REMOVE,CONDITIONALS_NEGATION reason="The completed run already used the same runner."
 	if err := v.cacheInfo(pos, output); err != nil && v.runner != nil {
 		v.runner.ReportError("keep the info of "+pos, err)
 	}
@@ -203,6 +203,7 @@ func (v *ytDLP) fetchSubtitles(ctx context.Context, pos string, language string)
 			return err
 		}
 		entries, err := v.files.ReadDir(into)
+		// gomutants:disable-next-line BRANCH_IF reason="ReadDir returns no entries on failure. A missing words file gives the same error."
 		if err != nil {
 			return fetch.ErrNothingDownloaded
 		}

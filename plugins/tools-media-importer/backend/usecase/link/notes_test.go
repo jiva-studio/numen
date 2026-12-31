@@ -72,6 +72,9 @@ func TestFindOrCreateReadsTheNoteAtAConflictingPath(t *testing.T) {
 		t.Errorf("conflicting path = %v, %v, want no note and the missing file error", found, err)
 	}
 	s.space.Vault.SetError("Read", nil)
+	if got, found, err := s.FindOrCreate(t.Context(), "", "links", url); err != nil || !found || got.Path != made.Path {
+		t.Errorf("conflicting link = %+v, %v, %v, want the existing note", got, found, err)
+	}
 	failure := errors.New("disk failure")
 	s.space.Vault.SetError("Read "+made.Path, failure)
 	if _, found, err := s.FindOrCreate(t.Context(), "", "links", url); found || !errors.Is(err, failure) {
@@ -104,19 +107,23 @@ func TestCreateStopsWhenThePlayerPageCannotBeRendered(t *testing.T) {
 	s := newStubbedLinks(t)
 	failure := errors.New("invalid player")
 	s.Notes.pages = rejectedPage{err: failure}
-	_, err := s.Create(t.Context(), "", "links", "https://www.youtube.com/watch?v=tidalmill01")
+	const video = "https://www.youtube.com/watch?v=tidalmill01"
+	if _, written, err := writePage(t.Context(), s.Notes.pages, s.space.Folder, "mill", video); written || !errors.Is(err, failure) {
+		t.Errorf("writePage = %v, %v, want a rendering error and no page", written, err)
+	}
+	_, err := s.Create(t.Context(), "", "links", video)
 	if !errors.Is(err, failure) || len(s.space.Vault.ListPaths()) != 0 {
 		t.Errorf("Create = %v, want the rendering error without a note", err)
 	}
 }
 
-func TestSetAddressPreservesInlineFrontmatter(t *testing.T) {
+func TestSetAddressPreservesAnchoredFrontmatter(t *testing.T) {
 	s := newStubbedLinks(t)
-	made := Link{Path: "links/inline.md"}
-	s.space.Vault.WriteFile(made.Path, "---\n{type: link, url: https://example.com/a}\n---\n")
+	made := Link{Path: "links/anchored.md"}
+	s.space.Vault.WriteFile(made.Path, "---\ntype: link\nurl: &source https://example.com/a\noriginal: *source\n---\n")
 	vault := s.Notes.getVault("")
 	if err := setAddress(t.Context(), vault, made, mediaKey, "x"); err == nil {
-		t.Error("setAddress rewrote inline frontmatter")
+		t.Error("setAddress rewrote anchored frontmatter")
 	}
 }
 
