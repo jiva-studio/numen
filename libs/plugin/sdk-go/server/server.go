@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/logs"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/internal/dispatch"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/internal/processio"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
@@ -72,7 +73,7 @@ type Server struct {
 	lifecycle       *LifecycleServer
 	mux             *http.ServeMux
 	process         *processio.Process
-	calls           calls
+	calls           *dispatch.Dispatcher
 	closers         closers
 }
 
@@ -100,7 +101,7 @@ func NewLinkedHandlerWithOptions(vars map[string]string, mount func(*Server) err
 	if err := mount(s); err != nil {
 		return nil, errors.Join(err, s.Close())
 	}
-	return http.HandlerFunc(s.serveCall), nil
+	return s.calls, nil
 }
 
 // Run starts a server, mounts services, and serves until shutdown.
@@ -147,8 +148,8 @@ func newServer(port int, token string, opts []Option, linked bool) *Server {
 		},
 		shutdownTimeout: 2 * time.Second,
 		mux:             http.NewServeMux(),
-		calls:           calls{active: make(map[*call]struct{}), closed: make(chan struct{})},
 	}
+	s.calls = dispatch.New(s.mux, s.closers.close)
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -198,15 +199,13 @@ func (s *Server) AddCloser(fn func() error) {
 // Close stops accepting calls, cancels their contexts and waits for their handlers to return.
 // It runs the closers once, last added first, and returns their joined errors on every call.
 func (s *Server) Close() error {
-	s.beginClose()
-	<-s.calls.closed
+	<-s.calls.BeginClose()
 	return s.closers.err
 }
 
 func (s *Server) shutdownLinked() error {
-	s.beginClose()
 	select {
-	case <-s.calls.closed:
+	case <-s.calls.BeginClose():
 		return s.closers.err
 	case <-time.After(s.shutdownTimeout):
 		return context.DeadlineExceeded
@@ -294,9 +293,8 @@ func (s *Server) serve(ctx context.Context, waitForClose bool) (err error) {
 	var timedOut bool
 	defer func() {
 		if timedOut && !waitForClose {
-			s.beginClose()
 			select {
-			case <-s.calls.closed:
+			case <-s.calls.BeginClose():
 				err = errors.Join(err, s.closers.err)
 			default:
 			}
@@ -338,7 +336,7 @@ func (s *Server) serve(ctx context.Context, waitForClose bool) (err error) {
 
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.shutdownTimeout)
 	defer cancel()
-	s.stopCalls()
+	s.calls.Stop()
 	if err := httpSrv.Shutdown(shutdownCtx); err != nil {
 		timedOut = errors.Is(err, context.DeadlineExceeded)
 		return fmt.Errorf("shutdown: %w", err)
@@ -352,7 +350,7 @@ func (s *Server) newHTTPServer() *http.Server {
 	protocols.SetHTTP1(true)
 	protocols.SetUnencryptedHTTP2(true)
 	return &http.Server{
-		Handler:           http.HandlerFunc(s.serveCall),
+		Handler:           s.calls,
 		ReadHeaderTimeout: readHeaderTimeout,
 		Protocols:         &protocols,
 	}
