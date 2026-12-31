@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	connectiondomain "github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
@@ -398,6 +399,27 @@ func TestACallCanceledWhileTheProviderWorksReturnsTheCancellationAndSetsNothingA
 	if got := s.world.Notices.List(); len(got) != 0 {
 		t.Errorf("notices = %v after a canceled call", got)
 	}
+}
+
+func TestTheDeadlineOfTheCallEndsAStalledRetry(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newSetup(t, modelcalltest.CompleteOperation)
+		s.world.Provider.Answer(addressOne, func([]byte) ([]byte, error) {
+			s.world.Provider.Block(addressOne)
+			return nil, tryNext(connectiondomain.FailureReasonUnavailable, 0)
+		})
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+
+		_, err := s.callAs(ctx, consumerID, modelcalltest.CompleteOperation)
+
+		if !errors.Is(err, context.DeadlineExceeded) || callsToFirst(s) != 2 || len(s.world.Provider.ListCallsTo(addressTwo)) != 0 {
+			t.Fatalf("calls = %v, err = %v, want the retry to end at the deadline", s.world.Provider.Calls(), err)
+		}
+		if got := s.world.Notices.List(); len(got) != 0 {
+			t.Errorf("notices = %v, want none after the deadline", got)
+		}
+	})
 }
 
 func TestARowWhoseKeyIsMissingIsSkippedAndTheNextRowServes(t *testing.T) {

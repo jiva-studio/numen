@@ -20,6 +20,7 @@ func TestGetCooldownEnd(t *testing.T) {
 		isForever  bool
 	}{
 		{"60 seconds without a wait of the service", saved, connection.FailureReasonRateLimited, 0, 60 * time.Second, false},
+		{"an unavailable service without a wait", saved, connection.FailureReasonUnavailable, 0, 0, false},
 		{"the wait of the service", saved, connection.FailureReasonRateLimited, 5 * time.Second, 5 * time.Second, false},
 		{"a wait of ten minutes", saved, connection.FailureReasonUnavailable, 10 * time.Minute, 10 * time.Minute, false},
 		{"a longer wait is cut to ten minutes", saved, connection.FailureReasonRateLimited, 3 * time.Hour, 10 * time.Minute, false},

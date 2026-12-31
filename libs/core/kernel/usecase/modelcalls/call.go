@@ -14,8 +14,8 @@ import (
 // Call asks the rows of the plugin for the operation, in order, and sends the data frames to send as they
 // arrive. The slot of the connection and the provider are held until the call ends. A row that fails before
 // its first data frame is set aside and the next row is asked. A row that fails after it ends the call with
-// *connection.AllFailedError naming that connection and the reason, and no call is repeated. A
-// connection an earlier call set aside as unavailable is asked after the other rows. It returns the
+// *connection.AllFailedError naming that connection and the reason, and no call is repeated. An
+// unavailable service that gave no wait is tried once more and has its usual place on the next call. It returns the
 // done payload, connection.ErrNoConnection where the plugin has no row for the operation,
 // *connection.AllFailedError where every row failed, *connection.StoppedError where a connection found the
 // request wrong, the error of send where send fails, and the error of the context where the call was
