@@ -96,6 +96,12 @@ const plugged = useHomePlugins(props, pages, { open: openItem, createNote: newNo
 watch(() => props.device.subscriptionRequest, (one) => one && onOpenSettings('subscription'), { immediate: true })
 
 /* -------------------------------- Handlers -------------------------------- */
+function onOpenVaults(): void {
+  permission.dismiss()
+  talk.dismiss()
+  isVaultsOpen.value = true
+}
+
 function onOpenSettings(page = 'root'): void {
   isVaultsOpen.value = false
   pages.stack.push({ kind: 'sync', page })
@@ -200,7 +206,7 @@ function onOpenSettings(page = 'root'): void {
       @search-scope="search.scope.value = $event"
       @search-scroll="search.scrollTop.value = $event"
       @undo-answer="talk.undo(talk.card.value?.agentRun ?? '')"
-      @open-vaults="isVaultsOpen = true"
+      @open-vaults="onOpenVaults"
       @send="agentTalk.send"
       @record="emit('record', $event)"
       @locked="permission.ask"
