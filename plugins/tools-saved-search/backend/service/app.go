@@ -64,6 +64,7 @@ func (a *App) Mount(s *server.Server) error {
 		return nil
 	})
 	registry, err := a.newRegistry(built)
+	// gomutants:disable-next-line BRANCH_IF reason="the two tools have fixed schemas and distinct names in a new registry"
 	if err != nil {
 		return err
 	}
@@ -72,6 +73,7 @@ func (a *App) Mount(s *server.Server) error {
 		return nil
 	})
 	commands, err := newCommands(built)
+	// gomutants:disable-next-line BRANCH_IF reason="the command registry starts empty and receives one command"
 	if err != nil {
 		return err
 	}
@@ -90,6 +92,7 @@ func (a *App) Mount(s *server.Server) error {
 	server.Handle(service, api.MethodListSearchFunctions, func(ctx context.Context, _ api.ListSearchFunctionsRequest) (api.ListSearchFunctionsResponse, error) {
 		return listSearchFunctions(ctx, built)
 	})
+	// gomutants:disable-next-line RETURN_ERROR_NIL reason="the service and its four method names are valid constants"
 	return service.Err()
 }
 
@@ -148,18 +151,22 @@ func (a *App) getNoteSettings() savedsearch.Settings {
 
 func openFromEnv() (Hosts, error) {
 	client, err := host.NewHostFromEnv()
+	// gomutants:disable-next-line BRANCH_IF reason="the search client reads the same endpoint and returns the same missing host error"
 	if err != nil {
 		return Hosts{}, err
 	}
 	search, err := host.NewSearchClientFromEnv()
+	// gomutants:disable-next-line BRANCH_IF reason="the host client already read the same endpoint from the environment"
 	if err != nil {
 		return Hosts{}, err
 	}
 	store, err := host.NewStoreClientFromEnv()
+	// gomutants:disable-next-line BRANCH_IF reason="the host client already read the same endpoint from the environment"
 	if err != nil {
 		return Hosts{}, err
 	}
 	queue, err := host.NewQueueClientFromEnv()
+	// gomutants:disable-next-line BRANCH_IF reason="the host client already read the same endpoint from the environment"
 	if err != nil {
 		return Hosts{}, err
 	}

@@ -171,6 +171,7 @@ func (r *runner) recordFailure(ctx context.Context, one job, name string, failur
 	if err != nil {
 		return resultcache.Record{}
 	}
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="a missing record has a zero computation time"
 	if !hasRecord || record.ComputedAt.IsZero() {
 		record = newEmptyRecord(one.path)
 	}

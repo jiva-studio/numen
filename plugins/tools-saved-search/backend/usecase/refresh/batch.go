@@ -137,6 +137,7 @@ func (b *Batch) RunDue(ctx context.Context, vault domain.VaultID) error {
 	defer unlock()
 	v := b.open(vault)
 	due, err := b.listDueSearches(ctx, vault, v)
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="listDueSearches returns no searches on every error"
 	if err != nil || len(due) == 0 {
 		return err
 	}
@@ -205,6 +206,7 @@ func checkDueSearch(ctx context.Context, v Vault, one search, isWatched bool, se
 	case err != nil:
 		return check
 	case !hasRecord:
+		// gomutants:disable-next-line BRANCH_CASE reason="the missing record has zero computation time and its empty hash differs from the query hash"
 		check.isNew = true
 		return check
 	}

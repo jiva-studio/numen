@@ -21,6 +21,11 @@ func TestGetFileNameOfANoteWithoutIDHashesThePath(t *testing.T) {
 	if got := resultcache.GetFileName("", "Harbor/Gale.md"); got != want {
 		t.Errorf("GetFileName = %q, want %q", got, want)
 	}
+	for _, id := range []string{".private", "a/b", "a\\b", "a:b", "a\x00b"} {
+		if got := resultcache.GetFileName(id, "Harbor/Gale.md"); got != want {
+			t.Errorf("GetFileName(%q) = %q, want %q", id, got, want)
+		}
+	}
 	if resultcache.GetFileName("", "Harbor/Calm.md") == want {
 		t.Error("two paths give one file name")
 	}

@@ -100,6 +100,7 @@ func TestDecodeOfBrokenBytesIsNoRecord(t *testing.T) {
 		"a field of a wrong kind": `{"path": 12, "results": []}`,
 		"not an object":           `["Harbor/Gale.md"]`,
 		"empty":                   ``,
+		"null":                    ` null `,
 		"a record of the old shape": `{"path": "Harbor/Gale.md", "rerankHash": "ab", "limit": 20, "results": [], ` +
 			`"rerankScores": {}}`,
 	} {
@@ -108,5 +109,19 @@ func TestDecodeOfBrokenBytesIsNoRecord(t *testing.T) {
 				t.Errorf("Decode(%q) = %+v, want no record", raw, record)
 			}
 		})
+	}
+}
+
+func TestTheCodecDistinguishesNullFromAnEmptyList(t *testing.T) {
+	codec := recordjson.Codec{}
+	for _, raw := range []string{`{"results":null}`, `{"results":[]}`} {
+		record, ok := codec.Decode([]byte(raw))
+		if !ok {
+			t.Fatalf("Decode(%s) failed", raw)
+		}
+		encoded, err := codec.Encode(record)
+		if err != nil || !strings.Contains(string(encoded), raw[1:len(raw)-1]) {
+			t.Errorf("round trip of %s returned %s, %v", raw, encoded, err)
+		}
 	}
 }

@@ -18,6 +18,7 @@ const (
 
 func newCommands(built *parts) (*command.Registry, error) {
 	commands := command.New()
+	// gomutants:disable-next-line BRANCH_IF reason="the first registration in an empty command registry cannot duplicate an id"
 	if err := commands.Add(commandCreate, newCreateCommand(built)); err != nil {
 		return nil, err
 	}
@@ -38,6 +39,7 @@ func newCreateCommand(built *parts) command.Run {
 		if err != nil {
 			return command.Result{}, newCommandError(err)
 		}
+		// gomutants:disable-next-line INTEGER_INCREMENT,BRANCH_IF reason="the command creates an empty query and its creation returns no query problems"
 		if len(saved.Errors) > 0 {
 			return command.Result{}, &command.FailedError{
 				Message: "error.invalidQuery", Params: map[string]string{"problems": formatProblems(saved)}, Err: nil,

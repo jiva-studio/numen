@@ -53,6 +53,7 @@ func Read(stat domain.FileStat, raw []byte) (Definition, []Problem) {
 		return definition, []Problem{newProblem(problemNotASearch, map[string]string{"type": string(note.Type)})}
 	}
 	doc, err := markdown.Open(raw)
+	// gomutants:disable-next-line BRANCH_IF reason="a parsed search type requires a valid YAML mapping with unique keys"
 	if err != nil {
 		return definition, []Problem{newProblem(problemFrontmatter, nil)}
 	}
@@ -80,6 +81,7 @@ func newProblem(message string, params map[string]string) Problem {
 }
 
 func getTitle(note domain.Note, notePath string) string {
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="a failed string assertion gives an empty title"
 	if title, isText := note.Frontmatter["title"].(string); isText && strings.TrimSpace(title) != "" {
 		return title
 	}
