@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/missingfiles"
 )
 
 type scanFakeFiles struct {
@@ -163,10 +164,12 @@ func newScanFixture() *scanFixture {
 		clock:     &detectFakeClock{now: now},
 	}
 	sf.setCursor(host.FileChangeCursor{FeedID: "feed-1", Seq: 1})
+	vault := &scanFakeHost{files: sf.files, store: sf.store}
 	sf.uc = NewScanLocalChanges(Deps{
-		Host:  &scanFakeHost{files: sf.files, store: sf.store},
-		State: sf.sightings,
-		Clock: sf.clock,
+		Host:    vault,
+		Missing: missingfiles.NewListMissingFiles(vault, nil),
+		State:   sf.sightings,
+		Clock:   sf.clock,
 	})
 	return sf
 }
@@ -751,7 +754,7 @@ func (s *settleSpy) WakeAt(vault domain.VaultID, at time.Time) {
 func TestScanLocalChangesAsksForAWakeWhenAChangeItLeftForLaterSettles(t *testing.T) {
 	sf := newScanFixture()
 	spy := &settleSpy{}
-	sf.uc = NewScanLocalChanges(Deps{Host: &scanFakeHost{files: sf.files, store: sf.store}, State: sf.sightings, Clock: sf.clock, Settle: spy})
+	sf.uc.deps.Settle = spy
 	written := sf.clock.now.Add(-3 * time.Second)
 	sf.sightings.snapshots["Shopping list.md"] = note.FileSnapshot{Hash: "h2", Size: 5, SourceID: 1}
 	sf.files.stats["Shopping list.md"] = domain.FileStat{Hash: "h2", Size: 5, ModTime: written}
@@ -773,7 +776,7 @@ func TestScanLocalChangesAsksForAWakeWhenAChangeItLeftForLaterSettles(t *testing
 func TestScanLocalChangesAsksForAWakeToReadAChangedFileItCouldNotRead(t *testing.T) {
 	sf := newScanFixture()
 	spy := &settleSpy{}
-	sf.uc = NewScanLocalChanges(Deps{Host: &scanFakeHost{files: sf.files, store: sf.store}, State: sf.sightings, Clock: sf.clock, Settle: spy})
+	sf.uc.deps.Settle = spy
 	sf.sightings.snapshots["Shopping list.md"] = note.FileSnapshot{Hash: "h2", Size: 5, SourceID: 1}
 	sf.files.statErr["Shopping list.md"] = errors.New("the file is locked")
 

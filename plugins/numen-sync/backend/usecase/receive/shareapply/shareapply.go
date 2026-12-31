@@ -100,7 +100,7 @@ func (a *Applier) place(ctx context.Context, stored *note.StoredRevision) error 
 	record, isKnown := a.records.Get(rev.FileID)
 	switch note.Decide(local, record.BaseHash, meta.Hash) {
 	case note.Adopt:
-		a.records.Set(newPulledRecord(rev.FileID, meta.Path, meta.Hash, stored.ID))
+		a.records.Set(newPulledRecord(stored, meta))
 		return a.retire(ctx, record, isKnown, meta.Path, stored.Seq)
 	case note.Download:
 		return a.download(ctx, stored, meta, stat, local == "")
@@ -226,8 +226,9 @@ func (a *Applier) readLocal(ctx context.Context, path string) (string, domain.Fi
 	return note.Hash(content), stat, nil
 }
 
-func newPulledRecord(fileID []byte, path, baseHash string, headRev []byte) transfer.FileRecord {
+func newPulledRecord(stored *note.StoredRevision, meta note.Meta) transfer.FileRecord {
 	record := transfer.NewEmptyRecord()
-	record.FileID, record.Path, record.BaseHash, record.HeadRev = fileID, path, baseHash, headRev
+	record.FileID, record.Path, record.BaseHash, record.HeadRev = stored.Revision.FileID, meta.Path, meta.Hash, stored.ID
+	record.Size, record.ModifiedAt = meta.Size, meta.MTime
 	return record
 }

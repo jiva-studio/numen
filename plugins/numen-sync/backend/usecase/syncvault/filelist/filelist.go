@@ -10,14 +10,22 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
+
+// MissingFiles restores the list of cloud files of a received share.
+type MissingFiles interface {
+	Execute(ctx context.Context, id domain.VaultID, records []transfer.FileRecord, seen map[string]note.FileSnapshot) error
+}
 
 // Deps are where the files of a vault are read from.
 type Deps struct {
 	Host      ports.Host
 	Records   ports.Records
+	Links     ports.Links
+	Missing   MissingFiles
 	Sightings ports.Sightings
 }
 
@@ -70,9 +78,11 @@ func (u *ReportCompleteList) Execute(ctx context.Context, id domain.VaultID, at 
 	return absent.CompleteAbsentFiles(ctx, at)
 }
 
-// ExecuteReceived states the time at which a pass that read every change of a received share started. A pass placed every recorded
-// file here, so one that is gone was deleted here, and this device sends no change of a received share.
+// ExecuteReceived restores the list of cloud files after a change of index and states the start time of the complete pass.
 func (u *ReportCompleteList) ExecuteReceived(ctx context.Context, id domain.VaultID, at time.Time) error {
+	if err := u.checkReceivedIndex(ctx, id); err != nil {
+		return err
+	}
 	return u.deps.Host.GetAbsent(id).CompleteAbsentFiles(ctx, at)
 }
 
