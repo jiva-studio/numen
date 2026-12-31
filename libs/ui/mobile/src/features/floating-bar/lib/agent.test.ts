@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { getAgentIcon, getAgentLabel, getAgentTap, getAgentTone, hasWords } from './agent'
+import {
+  getAgentIcon,
+  getAgentLabel,
+  getAgentTap,
+  getAgentTone,
+  hasWords,
+  isTapLocked,
+} from './agent'
 
 const describeButton = (state: Parameters<typeof getAgentIcon>[0]) => ({
   icon: getAgentIcon(state),
@@ -9,6 +16,13 @@ const describeButton = (state: Parameters<typeof getAgentIcon>[0]) => ({
 })
 
 describe('the agent button', () => {
+  it('always allows a recording to stop, even when the other actions are locked', () => {
+    expect(isTapLocked('all', 'stop')).toBe(false)
+    expect(isTapLocked('all', 'open')).toBe(true)
+    expect(isTapLocked('all', 'start')).toBe(true)
+    expect(isTapLocked('all', 'send')).toBe(true)
+  })
+
   it('opens the field at rest, also over a draft', () => {
     const expected = { icon: 'chat', tone: 'glass', tap: 'open', label: 'openLabel' }
     expect(describeButton({ isOpen: false, isRecording: false, hasText: false })).toEqual(expected)

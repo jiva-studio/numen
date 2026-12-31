@@ -24,6 +24,16 @@ describe('the times at which letters start', () => {
     expect(scheduleLetters([1020, 1080, NEW, NEW], 960, 1000)).toEqual([1020, 1080, 1140, 1200])
   })
 
+  it('keeps the first new letter behind a waiting one whose start is already fixed', () => {
+    expect(scheduleLetters([1010, NEW, NEW], 990, 1000)).toEqual([1010, 1070, 1130])
+  })
+
+  it('uses a shorter first step when many letters wait behind a letter that has started', () => {
+    const times = scheduleLetters(Array<number>(20).fill(NEW), 990, 1000)
+    expect(times[0]).toBe(1020)
+    expect(times.at(-1)).toBeCloseTo(1600)
+  })
+
   it('come closer together so that the last letter starts within the longest wait', () => {
     const times = scheduleLetters(Array<number>(100).fill(NEW), -Infinity, 1000)
     expect(times.at(-1)).toBeCloseTo(1600, 0)
