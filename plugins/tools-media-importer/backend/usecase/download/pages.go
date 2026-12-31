@@ -33,6 +33,7 @@ func (p *PageProvider) GetDownloadModel(context.Context, string) fetch.Model {
 func (p *PageProvider) GetMetadata(ctx context.Context, target string) (fetch.Metadata, error) {
 	article, err := p.GetText(ctx, target, fetch.PreferredCaptions{Languages: nil, IsAutomatic: false})
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="All metadata fields have their zero values."
 		return fetch.Metadata{Title: "", Bytes: 0, Length: 0, Language: "", Captions: nil, IsAutomatic: nil}, err
 	}
 	return fetch.Metadata{Title: article.Title, Bytes: 0, Length: 0, Language: "", Captions: nil, IsAutomatic: nil}, nil
@@ -42,20 +43,24 @@ func (p *PageProvider) GetMetadata(ctx context.Context, target string) (fetch.Me
 func (p *PageProvider) GetText(ctx context.Context, target string, _ fetch.PreferredCaptions) (text fetch.Text, err error) {
 	address, err := url.Parse(target)
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="All text fields have their zero values."
 		return fetch.Text{Producer: "", Cues: nil, Prose: "", Title: "", Length: 0}, err
 	}
 	page, err := p.web.Fetch(ctx, target)
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="All text fields have their zero values."
 		return fetch.Text{Producer: "", Cues: nil, Prose: "", Title: "", Length: 0}, err
 	}
 	defer func() { err = errors.Join(err, page.Close()) }()
 
 	read, err := p.web.ReadArticle(page, address)
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="All text fields have their zero values."
 		return fetch.Text{Producer: "", Cues: nil, Prose: "", Title: "", Length: 0}, fetch.ErrNothingDownloaded
 	}
 	prose := strings.TrimSpace(read.Text)
 	if prose == "" {
+		// gomutants:disable-next-line RETURN_ZERO reason="All text fields have their zero values."
 		return fetch.Text{Producer: "", Cues: nil, Prose: "", Title: "", Length: 0}, fetch.ErrNothingDownloaded
 	}
 	return fetch.Text{Producer: "article", Cues: nil, Prose: prose, Title: strings.TrimSpace(read.Title), Length: 0}, nil

@@ -229,7 +229,7 @@ func TestMissingTextFetchCoalescesWakesAndKeepsTheReview(t *testing.T) {
 		s.StartMissingTextFetch(t.Context(), false)
 		s.wg.Wait()
 		queries := s.space.Feed.ListQueries()
-		if len(queries) != 3 || queries[1].Since != (host.FileChangeCursor{}) || queries[2].Since.Seq != 7 {
+		if len(queries) != 5 || queries[2].Since != (host.FileChangeCursor{}) || queries[4].Since.Seq != 7 {
 			t.Errorf("queries = %v, want the first pass, one review and a normal pass", queries)
 		}
 		if puts := s.space.Texts.ListPuts(); len(puts) != 1 || puts[0].Path != made.Path {

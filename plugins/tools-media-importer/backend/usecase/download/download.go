@@ -64,6 +64,7 @@ func (f *Downloader) findPlayer(pos string) (Player, error) {
 func (f *Downloader) GetDownloadModel(ctx context.Context, address string) fetch.Model {
 	delta, err := f.findProvider(address)
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="Empty strings are the zero value of Model."
 		return fetch.Model{Tool: "", Version: "", Producer: ""}
 	}
 	return delta.GetDownloadModel(ctx, address)
@@ -121,6 +122,7 @@ func resolveProgram(named fetch.Tool, tool string, runner Runner) program {
 		}
 	}
 	if runner == nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="Two nil slices give the zero value of program."
 		return program{command: nil, env: nil}
 	}
 	found, err := runner.LookPath(tool)

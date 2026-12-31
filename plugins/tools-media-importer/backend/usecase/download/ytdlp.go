@@ -92,6 +92,7 @@ func (v *ytDLP) readVersion(parent context.Context) string {
 	ctx, cancel := context.WithTimeout(parent, v.probeTimeout)
 	defer cancel()
 	output, err := run(ctx, v.runner, v.command, nil, "--version")
+	// gomutants:disable-next-line BRANCH_IF reason="A failed run returns nil output, which trims to an empty string."
 	if err != nil {
 		return ""
 	}
@@ -112,6 +113,7 @@ func (v *ytDLP) readInfo(ctx context.Context, pos string) ([]byte, error) {
 		return nil, err
 	}
 
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="The completed run already used the same runner."
 	if err := v.cacheInfo(pos, output); err != nil && v.runner != nil {
 		v.runner.ReportError("keep the info of "+pos, err)
 	}
