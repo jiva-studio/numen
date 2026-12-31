@@ -37,7 +37,7 @@ export interface PlexMenuState {
   /** The icon a node is drawn with, and nothing for an ordinary note. */
   getNodeIcon(node: string): Component | null
   openMenu(request: MenuRequest): void
-  dismiss(): void
+  dismiss(reason?: 'graph' | 'explicit'): void
   chooseMenuItem(id: string): void
   /** Creates a note in the vault root and shows it. */
   makeNote(): Promise<void>
@@ -62,6 +62,7 @@ export interface PlexQuickLinkState {
   readonly quickLink: Ref<QuickLinkRequest | null>
   openQuickLink(request: QuickLinkRequest): void
   dismissQuickLink(): void
+  dismissOutdatedQuickLink(nodeIds: ReadonlySet<string> | undefined): void
   confirmQuickLink(titleOrPath: string, isExisting: boolean): Promise<void>
   searchNotes(query: string): Promise<readonly { path: string; title: string }[]>
 }

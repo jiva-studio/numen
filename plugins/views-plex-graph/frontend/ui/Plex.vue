@@ -41,6 +41,7 @@ const props = withDefaults(defineProps<PlexProps>(), {
 const emit = defineEmits<PlexEvents>()
 
 defineExpose({
+  getNodeIds: () => nodeIds.value,
   get isMoving() {
     return isMoving.value
   },
@@ -72,7 +73,7 @@ const { room, isMeasured, options, measures, widen } = useFreeSpace(
 
 const rooms = useWidgetRooms(options, () => widgets.value)
 
-const { frame, waiting, isMoving } = usePlexTransition(
+const { frame, waiting, isMoving, nodeIds } = usePlexTransition(
   () => props.graph,
   () => ({
     options: options.value,

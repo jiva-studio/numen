@@ -7,6 +7,7 @@ import PlexLinkInspectorPopover from './PlexLinkInspectorPopover.vue'
 import PlexQuickLinkPopover from './PlexQuickLinkPopover.vue'
 import { createLine, settle, viewOn, type RelatedNoteInput } from '../fixtures'
 import { createHost } from '../fixtures/host'
+import { NODE_MENU, readLookOf } from '../fixtures/plexTab'
 import { createPlexKind } from '../model/kind'
 import { LONG_PRESS_DELAY } from '../plex/model/interaction/longPress'
 import { t } from '../lib/t'
@@ -28,6 +29,8 @@ const touch = (type: string, x: number, y: number) =>
     cancelable: true,
   })
 
+let resize: (width: number, height: number) => void
+
 beforeEach(() => {
   Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: 5 })
   vi.stubGlobal(
@@ -36,8 +39,11 @@ beforeEach(() => {
       constructor(private readonly took: ResizeObserverCallback) {}
       observe(target: Element) {
         if (!target.classList.contains('plex-frame')) return
-        const contentRect = { width: 1200, height: 800 } as DOMRectReadOnly
-        this.took([{ contentRect } as ResizeObserverEntry], this as unknown as ResizeObserver)
+        resize = (width, height) => {
+          const contentRect = { width, height } as DOMRectReadOnly
+          this.took([{ contentRect } as ResizeObserverEntry], this as unknown as ResizeObserver)
+        }
+        resize(1200, 800)
       }
       disconnect = () => undefined
     },
@@ -84,12 +90,89 @@ describe('a line drawn by a finger on the phone', () => {
   })
 })
 
+describe('a quick link from a related note', () => {
+  async function openQuickLink() {
+    const { host } = createHost({ opening: 'Ontology.md' })
+    const { kind } = createPlexKind(
+      { ...host, look: readLookOf({ animationLength: 0 }) },
+      () => viewOn('Ontology.md', ['Axiom.md']).view,
+      PlexGraphView,
+    )
+    const state = kind.open!('Ontology.md', 'plex:1')
+    const tab = mount(PlexGraphView, { props: { state }, attachTo: document.body })
+    await settle()
+    const from = state.canvas.picture.value!.nodes.find((node) => node.title === 'Axiom')!.id
+    state.quickLink.openQuickLink({ from, relation: 'child', at: { x: 10, y: 10 } })
+    await settle()
+    const input = tab.getComponent(PlexQuickLinkPopover).get('input')
+    await input.setValue('A new theorem')
+    return { tab, state, input }
+  }
+
+  it('keeps the typed title when a new note appears and closes when the source disappears', async () => {
+    const { tab, state } = await openQuickLink()
+    const { view } = state.canvas
+    view.noteGraph.value = viewOn('Ontology.md', ['Axiom.md', 'Category.md']).view.noteGraph.value
+    await settle()
+    expect(tab.getComponent(PlexQuickLinkPopover).get('input').element.value).toBe('A new theorem')
+
+    view.noteGraph.value = viewOn('Ontology.md', ['Category.md']).view.noteGraph.value
+    await settle()
+    expect(tab.findComponent(PlexQuickLinkPopover).exists()).toBe(false)
+    tab.unmount()
+  })
+
+  it('closes on a focus change even when the source is still visible', async () => {
+    const { tab, state } = await openQuickLink()
+    const { view } = state.canvas
+    view.here.value = 'Category.md'
+    view.noteGraph.value = viewOn('Category.md', ['Axiom.md']).view.noteGraph.value
+    await settle()
+    expect(tab.findComponent(PlexQuickLinkPopover).exists()).toBe(false)
+    tab.unmount()
+  })
+
+  it('keeps the title on resize until the source no longer fits', async () => {
+    const { tab, state } = await openQuickLink()
+    resize(1400, 900)
+    await settle()
+    expect(tab.getComponent(PlexQuickLinkPopover).get('input').element.value).toBe('A new theorem')
+
+    resize(160, 100)
+    await settle()
+    expect(state.canvas.picture.value!.nodes).toHaveLength(2)
+    expect(tab.find('.plex-frame__overflow').exists()).toBe(true)
+    expect(tab.findComponent(PlexQuickLinkPopover).exists()).toBe(false)
+    tab.unmount()
+  })
+
+  it('closes when the graph disappears', async () => {
+    const { tab, state } = await openQuickLink()
+    state.canvas.view.noteGraph.value = null
+    await settle()
+    expect(tab.findComponent(PlexQuickLinkPopover).exists()).toBe(false)
+    tab.unmount()
+  })
+
+  it('closes when Escape is pressed in the title field', async () => {
+    const { tab, input } = await openQuickLink()
+    await input.trigger('keydown', { key: 'Escape' })
+    await settle()
+    expect(tab.findComponent(PlexQuickLinkPopover).exists()).toBe(false)
+    tab.unmount()
+  })
+})
+
 describe('the link inspector over a picture that changes', () => {
   it('stays open while its connection is drawn as it was opened, and closes once it is not', async () => {
     const { host } = createHost({ opening: 'Ontology.md' })
     const getNoteConnection = async () => asValue(createLine('Ontology.md', { path: 'Axiom.md' }))
     const { kind } = createPlexKind(
-      { ...host, relations: { ...host.relations, getNoteConnection } },
+      {
+        ...host,
+        slots: { ...host.slots!, getEntries: () => NODE_MENU },
+        relations: { ...host.relations, getNoteConnection },
+      },
       () => viewOn('Ontology.md', ['Axiom.md']).view,
       PlexGraphView,
     )
@@ -103,8 +186,11 @@ describe('the link inspector over a picture that changes', () => {
     const [line] = state.canvas.picture.value!.edges
     await state.inspector.openLinkInspector(`${line!.from} ${line!.to}`, { x: 10, y: 10 })
     await settle()
+    state.menu.openMenu({ node: line!.from, at: { x: 12, y: 14 }, opening: 'pointer' })
+    expect(state.menu.request.value).not.toBeNull()
 
     await show('Axiom.md', 'Category.md')
+    expect(state.menu.request.value).toBeNull()
     expect(tab.findComponent(PlexLinkInspectorPopover).exists()).toBe(true)
 
     await show({ path: 'Axiom.md', label: 'follows from' }, 'Category.md')

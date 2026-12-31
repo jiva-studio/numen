@@ -51,8 +51,8 @@ export function createPlexTab(view: PlexView, deps: PlexTabDeps): PlexTabState {
     getTabKind,
     showCreated: (path) =>
       view.go(deps.look.activateCreated.value || !view.here.value ? path : view.here.value),
-    dismissOthers: () => {
-      quickLink.dismissQuickLink()
+    dismissOthers: (reason) => {
+      if (reason === 'explicit') quickLink.dismissQuickLink()
       inspector.dismissOutdatedLinkInspector()
     },
   })
