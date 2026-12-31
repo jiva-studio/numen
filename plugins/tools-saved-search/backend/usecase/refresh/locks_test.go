@@ -46,6 +46,10 @@ func TestCanceledWaitersDoNotBlockLaterRuns(t *testing.T) {
 			if err := <-done; !errors.Is(err, context.Canceled) {
 				t.Fatalf("canceled waiter returned %v", err)
 			}
+			lock := locks.getVaultLock(unitVault)
+			if !lock.isHeld || len(lock.interactive) != 0 || len(lock.background) != 0 {
+				t.Fatal("canceling a waiter changed the active run or kept a place in the queue")
+			}
 		}
 		release()
 		run, unlock, err := locks.lockBackground(t.Context(), unitVault)

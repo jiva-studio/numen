@@ -22,6 +22,7 @@ func Create(id string, title string, exact bool, definition Definition) ([]byte,
 		return nil, err
 	}
 	if !exact {
+		// gomutants:disable-next-line BRANCH_IF reason="the same writable frontmatter already accepted type and the title is a string"
 		if err := doc.Frontmatter().SetTitle(title); err != nil {
 			return nil, err
 		}

@@ -3,6 +3,9 @@ package service
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"slices"
 	"testing"
 	"testing/synctest"
 
@@ -24,7 +27,19 @@ const (
 	testBody = "---\ntype: search\n---\n```numen-query\nwords(\"tide\")\n```\n"
 )
 
-func newAppForTest(window *testsupport.Window, files *testsupport.Vault, searches *testsupport.Searches) *App {
+type testVault struct {
+	*testsupport.Vault
+	isUnlisted bool
+}
+
+func (v *testVault) ListPathsOfType(ctx context.Context, noteType domain.NoteType) ([]string, error) {
+	if v.isUnlisted {
+		return nil, nil
+	}
+	return v.Vault.ListPathsOfType(ctx, noteType)
+}
+
+func newAppForTest(window *testsupport.Window, files *testVault, searches *testsupport.Searches) *App {
 	store := testsupport.NewFolder()
 	return NewAppOver(Hosts{
 		Open: func(domain.VaultID) refresh.Vault {
@@ -45,8 +60,49 @@ func TestMountAndIndexChangesReportAMissingHost(t *testing.T) {
 	}
 }
 
+func TestMountRegistersThePluginServices(t *testing.T) {
+	t.Setenv(hostcall.HostPortEnv, "1")
+	handler, err := server.NewLinkedHandler(map[string]string{hostcall.PluginTokenEnv: "test"}, NewApp().Mount)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/numen.v1.PluginCommandService/RunCommand", "/numen.v1.PluginToolService/ListTools"} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequestWithContext(t.Context(), http.MethodPost, path, nil))
+		if response.Code != http.StatusUnauthorized {
+			t.Errorf("%s returned %d, want the authentication check of the mounted service", path, response.Code)
+		}
+	}
+}
+
+func TestCloseWaitsForAnInteractiveSearch(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		files, searches := testsupport.NewVault(), testsupport.NewSearches()
+		files.WriteFile(testPath, testBody)
+		release := searches.HoldSearch(`words("tide")`)
+		app := newAppForTest(&testsupport.Window{Vault: domain.Vault{ID: "harbor"}}, &testVault{Vault: files}, searches)
+		s := server.New()
+		if err := app.Mount(s); err != nil {
+			t.Fatal(err)
+		}
+		app.parts.interactive.StartRunNow(t.Context(), "harbor", testPath)
+		synctest.Wait()
+		closed := make(chan error, 1)
+		go func() { closed <- s.Close() }()
+		synctest.Wait()
+		if len(closed) != 0 {
+			t.Error("the plugin closed while the interactive search was running")
+		}
+		release()
+		if err := <-closed; err != nil {
+			t.Fatal(err)
+		}
+		app.Wait()
+	})
+}
+
 func TestIndexChangesReportAReadFailure(t *testing.T) {
-	app := newAppForTest(&testsupport.Window{}, testsupport.NewVault(), testsupport.NewSearches())
+	app := newAppForTest(&testsupport.Window{}, &testVault{Vault: testsupport.NewVault()}, testsupport.NewSearches())
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if err := app.HandleEvent(ctx, "onIndexChanged:harbor"); !errors.Is(err, context.Canceled) {
@@ -57,7 +113,7 @@ func TestIndexChangesReportAReadFailure(t *testing.T) {
 
 func TestCommandsAndResultsRequireTheShownVault(t *testing.T) {
 	failure := errors.New("the window is closed")
-	app := newAppForTest(&testsupport.Window{Err: failure}, testsupport.NewVault(), testsupport.NewSearches())
+	app := newAppForTest(&testsupport.Window{Err: failure}, &testVault{Vault: testsupport.NewVault()}, testsupport.NewSearches())
 	built := app.parts
 	ctx := t.Context()
 	if _, err := newCreateCommand(built)(ctx, command.Request{}); !errors.Is(err, failure) {
@@ -80,7 +136,7 @@ func TestCommandsAndResultsRequireTheShownVault(t *testing.T) {
 func TestWatchReportsTheFirstFailedSendWithoutStartingASearch(t *testing.T) {
 	files, searches := testsupport.NewVault(), testsupport.NewSearches()
 	files.WriteFile(testPath, testBody)
-	app := newAppForTest(&testsupport.Window{Vault: domain.Vault{ID: "harbor"}}, files, searches)
+	app := newAppForTest(&testsupport.Window{Vault: domain.Vault{ID: "harbor"}}, &testVault{Vault: files}, searches)
 	failure := errors.New("the tab closed")
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -98,7 +154,7 @@ func TestWatchReportsTheFailureOfALaterSend(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		files, searches := testsupport.NewVault(), testsupport.NewSearches()
 		files.WriteFile(testPath, testBody)
-		app := newAppForTest(&testsupport.Window{Vault: domain.Vault{ID: "harbor"}}, files, searches)
+		app := newAppForTest(&testsupport.Window{Vault: domain.Vault{ID: "harbor"}}, &testVault{Vault: files, isUnlisted: true}, searches)
 		failure := errors.New("the tab closed")
 		count := 0
 		ctx, cancel := context.WithCancel(t.Context())
@@ -114,6 +170,9 @@ func TestWatchReportsTheFailureOfALaterSend(t *testing.T) {
 		app.Wait()
 		if !errors.Is(err, failure) || count != 2 {
 			t.Errorf("watch = %v after %d sends, want the second send to fail", err, count)
+		}
+		if !slices.Equal(app.parts.batch.ListVaults(), []domain.VaultID{"harbor"}) {
+			t.Error("opening the tab did not start a refresh of the vault")
 		}
 	})
 }

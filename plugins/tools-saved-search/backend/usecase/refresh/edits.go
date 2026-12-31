@@ -21,6 +21,7 @@ type edit struct {
 }
 
 func newEdits() *edits {
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="run ids are compared only for equality and the first id stays nonzero"
 	return &edits{mu: sync.Mutex{}, next: 0, current: map[watchKey]edit{}}
 }
 
@@ -35,6 +36,7 @@ func (e *edits) start(ctx context.Context, key watchKey, isRun bool) (context.Co
 	if isFound {
 		previous.cancel()
 	}
+	// gomutants:disable-next-line INCREMENT_DECREMENT reason="either direction gives distinct nonzero ids until the counter wraps"
 	e.next++
 	id := e.next
 	e.current[key] = edit{id: id, cancel: cancel, isRun: isRun}
@@ -51,6 +53,7 @@ func (e *edits) start(ctx context.Context, key watchKey, isRun bool) (context.Co
 func (e *edits) getRunID(key watchKey) int {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="an absent edit has isRun false"
 	if one, isFound := e.current[key]; isFound && one.isRun {
 		return one.id
 	}
@@ -60,6 +63,7 @@ func (e *edits) getRunID(key watchKey) int {
 func (e *edits) cancelRun(key watchKey, id int) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="an absent edit has isRun false"
 	if one, isFound := e.current[key]; isFound && one.isRun && one.id == id {
 		one.cancel()
 		delete(e.current, key)

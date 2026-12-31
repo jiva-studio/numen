@@ -55,11 +55,13 @@ func (v *View) ReadState(ctx context.Context, vault domain.VaultID, notePath str
 		return State{}, err
 	}
 	problems := want.problems
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="a missing record has no errors and its empty hash differs from every query hash"
 	if len(problems) == 0 && hasRecord && !isChanged(want, record) {
 		problems = record.Errors
 	}
 	return State{
 		Definition: want.definition, Problems: problems, Record: record, HasRecord: hasRecord,
+		// gomutants:disable-next-line EXPRESSION_REMOVE reason="a missing record has an empty hash and every query has a hash"
 		IsStale:   !hasRecord || record.StaleSince != nil || isChanged(want, record),
 		IsRunning: v.IsRunning(vault, notePath),
 	}, nil

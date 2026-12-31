@@ -115,11 +115,13 @@ func (u *UseCase) Create(ctx context.Context, vault domain.VaultID, in CreateInp
 	}
 	notePath := path.Join(strings.Trim(folder, "/"), name+domain.NoteExtension)
 	id, err := ulid.NewGenerator(entropyReader{fill: u.entropy.Fill}).NewID(u.clock.Now())
+	// gomutants:disable-next-line BRANCH_IF reason="the entropy reader always supplies every byte without error"
 	if err != nil {
 		return SavedSearch{}, err
 	}
 	definition := searchnote.Definition{ID: id, Title: title, Query: in.Query}
 	raw, err := searchnote.Create(id, title, exact, definition)
+	// gomutants:disable-next-line BRANCH_IF reason="the generated ULID gives writable frontmatter and the type and title are strings"
 	if err != nil {
 		return SavedSearch{}, err
 	}

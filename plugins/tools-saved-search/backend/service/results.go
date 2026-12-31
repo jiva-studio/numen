@@ -50,6 +50,7 @@ func watchResults(ctx context.Context, built *parts, req api.WatchResultsRequest
 		case <-ctx.Done():
 			return nil
 		case change, isOpen := <-changes:
+			// gomutants:disable-next-line BRANCH_IF reason="the deferred stop closes this watch only after the function returns"
 			if !isOpen {
 				return nil
 			}

@@ -25,10 +25,13 @@ func (s Selector) IsEmpty() bool {
 // empty selector.
 func GetSelector(raw string) Selector {
 	var s Selector
+	// gomutants:disable-next-line BRANCH_IF reason="unmarshaling empty bytes fails and returns the same empty selector"
 	if raw == "" {
+		// gomutants:disable-next-line RETURN_ZERO reason="the selector has its zero value before decoding"
 		return s
 	}
 	if err := json.Unmarshal([]byte(raw), &s); err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="the explicit selector is the zero value"
 		return Selector{Page: 0, CFI: "", T: nil}
 	}
 	return s

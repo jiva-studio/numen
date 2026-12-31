@@ -64,6 +64,7 @@ func (l *vaultLocks) lockBatch(ctx context.Context, vault domain.VaultID) (func(
 func (l *vaultLocks) lockInteractive(ctx context.Context, vault domain.VaultID) (func(), error) {
 	l.mu.Lock()
 	lock := l.getVaultLock(vault)
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="an idle lock has no waiting interactive runs"
 	if !lock.isHeld && len(lock.interactive) == 0 {
 		lock.isHeld = true
 		l.mu.Unlock()
@@ -82,6 +83,7 @@ func (l *vaultLocks) lockBackground(ctx context.Context, vault domain.VaultID) (
 	runCtx, cancel := context.WithCancelCause(ctx)
 	l.mu.Lock()
 	lock := l.getVaultLock(vault)
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="an idle lock has no waiting runs of either kind"
 	if !lock.isHeld && len(lock.interactive) == 0 && len(lock.background) == 0 {
 		lock.isHeld, lock.cancelBackground = true, cancel
 		l.mu.Unlock()
@@ -91,6 +93,7 @@ func (l *vaultLocks) lockBackground(ctx context.Context, vault domain.VaultID) (
 	lock.background = append(lock.background, waiter)
 	l.mu.Unlock()
 	if _, err := l.wait(ctx, lock, waiter); err != nil {
+		// gomutants:disable-next-line STATEMENT_REMOVE reason="the parent context already canceled the child before wait returned"
 		cancel(err)
 		return nil, nil, err
 	}

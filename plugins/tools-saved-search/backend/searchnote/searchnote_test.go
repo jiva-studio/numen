@@ -196,6 +196,19 @@ func TestApplyKeepsTheProseWhenRebuildingTheFence(t *testing.T) {
 	}
 }
 
+func TestApplyPreservesASufficientTildeFenceAndClosesAnOpenBlock(t *testing.T) {
+	for _, test := range []struct{ body, want string }{
+		{"~~~numen-query\nold\n~~~\n", "~~~numen-query\nnew\n~~~\n"},
+		{"```numen-query\nold\n", "```numen-query\nnew\n```\n"},
+	} {
+		header := "---\ntype: search\n---\n"
+		updated, err := searchnote.Apply([]byte(header+test.body), "new")
+		if err != nil || string(updated) != header+test.want {
+			t.Errorf("Apply(%q) = %q, %v, want %q", test.body, updated, err, test.want)
+		}
+	}
+}
+
 func TestApplySeparatesTheNewBlockFromTheBody(t *testing.T) {
 	for body, between := range map[string]string{"": "\n", "Prose": "\n\n", "Prose\n": "\n"} {
 		raw := "---\ntype: search\n---\n" + body
@@ -236,6 +249,14 @@ func TestCreateWritesANoteThatReadReadsBack(t *testing.T) {
 	for _, key := range []string{"rerank", "limit"} {
 		if _, isThere := note.Frontmatter[key]; isThere {
 			t.Errorf("frontmatter = %v, want no %s", note.Frontmatter, key)
+		}
+	}
+}
+
+func TestCreateRejectsAnIDThatBreaksFrontmatter(t *testing.T) {
+	for _, id := range []string{"[broken", "&saved tide"} {
+		if _, err := searchnote.Create(id, "Tides", true, searchnote.Definition{Query: harborQuery}); err == nil {
+			t.Errorf("Create(%q) accepted frontmatter that cannot be written", id)
 		}
 	}
 }

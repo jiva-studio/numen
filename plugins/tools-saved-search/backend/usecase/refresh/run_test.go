@@ -236,6 +236,7 @@ func TestRunBegunResultAndErrors(t *testing.T) {
 	t.Run("notes read error falls back to path hash when lookup fails", func(t *testing.T) {
 		rig := newFakeRig(t, 0)
 		rig.lookup.err = errors.New("lookup failed")
+		rig.lookup.refs[unitPathA] = domain.NoteRef{ID: unitIDA}
 		readErr := errors.New("read failed")
 		rig.notes.readErrs[unitPathA] = readErr
 
@@ -248,7 +249,6 @@ func TestRunBegunResultAndErrors(t *testing.T) {
 			t.Errorf("stored by fallback %s = (%+v, %v), want failure", fallbackName, stored, ok)
 		}
 		rig.lookup.err = nil
-		rig.lookup.refs[unitPathA] = domain.NoteRef{ID: unitIDA}
 		if _, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA); !errors.Is(err, readErr) {
 			t.Fatal(err)
 		}

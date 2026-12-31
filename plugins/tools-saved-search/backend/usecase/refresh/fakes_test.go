@@ -148,7 +148,7 @@ func (l *fakeLookup) GetNotes(_ context.Context, paths []string) (map[string]dom
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.err != nil {
-		return nil, l.err
+		return maps.Clone(l.refs), l.err
 	}
 	out := make(map[string]domain.NoteRef, len(paths))
 	for _, p := range paths {

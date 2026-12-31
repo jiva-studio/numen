@@ -2,6 +2,24 @@ package refresh
 
 import "testing"
 
+func TestClosingOneOfTwoWatchesKeepsTheRun(t *testing.T) {
+	edits := newEdits()
+	watches := &View{watches: newWatchers(), edits: edits}
+	key := watchKey{vault: unitVault, path: unitPathA}
+	_, stopFirst := watches.Watch(unitVault, unitPathA)
+	_, stopSecond := watches.Watch(unitVault, unitPathA)
+	run, end := edits.start(t.Context(), key, true)
+	defer end()
+	stopFirst()
+	if run.Err() != nil {
+		t.Errorf("the first watch canceled the run: %v", run.Err())
+	}
+	stopSecond()
+	if run.Err() == nil {
+		t.Error("the last watch did not cancel the run")
+	}
+}
+
 func TestTheEndOfAnOldEditKeepsTheCurrentRun(t *testing.T) {
 	edits := newEdits()
 	key := watchKey{vault: unitVault, path: unitPathA}

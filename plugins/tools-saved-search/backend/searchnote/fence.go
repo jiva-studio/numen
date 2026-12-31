@@ -54,12 +54,14 @@ func splitLines(body string) []line {
 func readFence(text string) (fence, bool) {
 	trimmed := strings.TrimLeft(text, " ")
 	if len(text)-len(trimmed) > maxFenceIndent || trimmed == "" || (trimmed[0] != '`' && trimmed[0] != '~') {
+		// gomutants:disable-next-line RETURN_ZERO reason="the explicit fence is the zero value"
 		return fence{mark: 0, length: 0, info: ""}, false
 	}
 	mark := trimmed[0]
 	length := len(trimmed) - len(strings.TrimLeft(trimmed, string(mark)))
 	info := strings.TrimSpace(trimmed[length:])
 	if length < minFenceLength || (mark == '`' && strings.Contains(info, "`")) {
+		// gomutants:disable-next-line RETURN_ZERO reason="the explicit fence is the zero value"
 		return fence{mark: 0, length: 0, info: ""}, false
 	}
 	return fence{mark: mark, length: length, info: info}, true
@@ -67,6 +69,7 @@ func readFence(text string) (fence, bool) {
 
 func isClosing(text string, open fence) bool {
 	closing, isFence := readFence(text)
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="a rejected fence has a zero mark and length shorter than any opening fence"
 	return isFence && closing.mark == open.mark && closing.length >= open.length && closing.info == ""
 }
 

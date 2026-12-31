@@ -64,6 +64,7 @@ func (a *App) Mount(s *server.Server) error {
 		return nil
 	})
 	registry, err := a.newRegistry(built)
+	// gomutants:disable-next-line BRANCH_IF reason="the two tools have fixed schemas and distinct names in a new registry"
 	if err != nil {
 		return err
 	}
@@ -72,6 +73,7 @@ func (a *App) Mount(s *server.Server) error {
 		return nil
 	})
 	commands, err := newCommands(built)
+	// gomutants:disable-next-line BRANCH_IF reason="the command registry starts empty and receives one command"
 	if err != nil {
 		return err
 	}

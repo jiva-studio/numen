@@ -91,6 +91,9 @@ func TestRunDueLockListDeleteAndSortPaths(t *testing.T) {
 		defer unlock()
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
+		if _, err := rig.batch.listDueSearches(ctx, unitVault, rig.batch.open(unitVault)); !errors.Is(err, context.Canceled) {
+			t.Errorf("listDueSearches = %v, want context.Canceled", err)
+		}
 		if err := rig.batch.RunDue(ctx, unitVault); !errors.Is(err, context.Canceled) {
 			t.Errorf("RunDue err = %v, want context.Canceled", err)
 		}
@@ -215,6 +218,7 @@ func TestListDueSearchesWatchedPriorityAndCheckDueSearchBranches(t *testing.T) {
 
 	// Notes.Read error returns isDue=true.
 	rig.notes.readErrs[unitPathA] = errors.New("read failed")
+	delete(rig.store.files, unitIDA+".json")
 	gotReadErr := checkDueSearch(t.Context(), v, search{path: unitPathA, name: unitIDA + ".json"}, rig.watchers.isWatched(watchKey{vault: unitVault, path: unitPathA}), settings, now)
 	if !gotReadErr.isDue || gotReadErr.isNew {
 		t.Errorf("checkDueSearch(readErr) = %+v, want due without a known first run", gotReadErr)
@@ -454,13 +458,20 @@ func TestStartRunDueStartRunIfDueStartRunNowAndCheckQuery(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			rig := newFakeRig(t, 0)
 			rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
 			rig.search.onGet = func(ctx context.Context, _ string, _ host.SearchRead, _ int) (host.SearchState, error) {
 				<-ctx.Done()
 				return host.SearchState{}, ctx.Err()
 			}
-			rig.batch.StartRunDue(t.Context(), unitVault)
+			rig.batch.StartRunDue(ctx, unitVault)
 			synctest.Wait()
 			rig.batch.Cancel()
+			synctest.Wait()
+			if len(rig.search.deleted) != 1 {
+				t.Error("the batch did not cancel the running search")
+			}
+			cancel()
 			rig.interactive.Wait()
 			if rig.view.IsRunning(unitVault, unitPathA) || len(rig.search.deleted) != 1 {
 				t.Errorf("running = %v, removed = %v, want a finished run and its search removed", rig.view.IsRunning(unitVault, unitPathA), rig.search.deleted)

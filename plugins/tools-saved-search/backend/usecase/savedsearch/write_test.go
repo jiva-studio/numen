@@ -52,6 +52,7 @@ func (n *notes) Scan(ctx context.Context, paths []string) error {
 }
 
 type runs struct {
+	onCheck  func()
 	checks   []string
 	started  []string
 	problems []resultcache.Problem
@@ -75,6 +76,9 @@ func (r *runs) CheckQuery(_ context.Context, _ domain.VaultID, text string) ([]r
 }
 
 func (r *runs) CheckNoteQuery(ctx context.Context, id domain.VaultID, _ string, text string) ([]resultcache.Problem, error) {
+	if r.onCheck != nil {
+		r.onCheck()
+	}
 	return r.CheckQuery(ctx, id, text)
 }
 
@@ -158,6 +162,11 @@ func TestFirstRunReportsProblemsAndFailuresOfTheRun(t *testing.T) {
 	if err != nil || !slices.Contains(out.Warnings, "the run failed: offline; not ready") {
 		t.Errorf("warnings = %v, err = %v", out.Warnings, err)
 	}
+	runner.record.Errors = []resultcache.Problem{{Line: 1, Column: 1, Message: "bad name"}}
+	out, err = writer.runFirst(t.Context(), vaultID, notePath)
+	if err != nil || !slices.Contains(out.Warnings, "the run failed: the query has problems") {
+		t.Errorf("one problem on the first line gave %v, %v", out.Warnings, err)
+	}
 	runner.record.Errors = nil
 	runner.runErr = errors.New("the search stopped")
 	out, err = writer.runFirst(t.Context(), vaultID, notePath)
@@ -168,6 +177,10 @@ func TestFirstRunReportsProblemsAndFailuresOfTheRun(t *testing.T) {
 	cancel()
 	if _, err := writer.runFirst(ctx, vaultID, notePath); !errors.Is(err, context.Canceled) {
 		t.Errorf("canceled run returned %v", err)
+	}
+	runner.runErr = nil
+	if _, err := writer.runFirst(ctx, vaultID, notePath); err != nil {
+		t.Errorf("a run that already finished returned %v", err)
 	}
 }
 
@@ -224,7 +237,11 @@ func TestWriteDistinguishesAReplacedEditFromACanceledCall(t *testing.T) {
 		t.Errorf("replaced update returned %v", err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
+	defer cancel()
+	runner.onCheck = cancel
+	if _, err := writer.write(ctx, vaultID, notePath, query); !errors.Is(err, context.Canceled) {
+		t.Errorf("canceled check returned %v", err)
+	}
 	if _, err := writer.Write(ctx, vaultID, notePath, query); !errors.Is(err, context.Canceled) {
 		t.Errorf("canceled call returned %v", err)
 	}
