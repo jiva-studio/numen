@@ -265,6 +265,7 @@ func makeIdentity(label string, now time.Time) (madeIdentity, error) {
 	}
 	start := now.Add(-time.Duration(len(getComputerNames())+1) * entrySpacing)
 	made.chain, err = identity.NewChain(root, account, start)
+	// gomutants:disable-next-line BRANCH_IF reason="the recovery key is locally generated and Go 1.26.12 HPKE uses an internal reader that fills every request without error"
 	if err != nil {
 		return madeIdentity{}, err
 	}
