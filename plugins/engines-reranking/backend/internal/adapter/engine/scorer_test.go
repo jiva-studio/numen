@@ -67,6 +67,9 @@ func TestScorePairsBatchesAtMostEightPairs(t *testing.T) {
 	}
 	var sizes []int
 	pass := func(_ context.Context, batch []tokenizer.Encoding) ([]float32, error) {
+		if len(batch) == 0 || len(sizes) >= 2 {
+			t.Fatalf("unexpected batch of %d after %v", len(batch), sizes)
+		}
 		sizes = append(sizes, len(batch))
 		scores := make([]float32, len(batch))
 		for i, pair := range batch {
