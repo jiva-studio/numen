@@ -156,17 +156,32 @@ func (s *syncServerStub) GetSubscription(_ context.Context, _ *connect.Request[a
 func newSyncServerStub(t *testing.T) (*syncServerStub, string) {
 	t.Helper()
 	stub := &syncServerStub{sessionToken: "session-token-123"}
-	interceptor := connect.WithInterceptors(accountprotocol.NewVersionHandlerInterceptor(accountprotocol.Version))
-	mux := http.NewServeMux()
-	mux.Handle(accountv1connect.NewSignInServiceHandler(stub, interceptor))
-	mux.Handle(accountv1connect.NewAccountServiceHandler(stub, interceptor))
-	mux.Handle(accountv1connect.NewSubscriptionServiceHandler(stub, interceptor))
-	server := httptest.NewServer(mux)
+	server := httptest.NewServer(stub.getHandler())
 	t.Cleanup(server.Close)
 	stub.mu.Lock()
 	stub.audience = server.URL
 	stub.mu.Unlock()
 	return stub, server.URL
+}
+
+func (stub *syncServerStub) getHandler() http.Handler {
+	interceptor := connect.WithInterceptors(accountprotocol.NewVersionHandlerInterceptor(accountprotocol.Version))
+	mux := http.NewServeMux()
+	mux.Handle(accountv1connect.NewSignInServiceHandler(stub, interceptor))
+	mux.Handle(accountv1connect.NewAccountServiceHandler(stub, interceptor))
+	mux.Handle(accountv1connect.NewSubscriptionServiceHandler(stub, interceptor))
+	return mux
+}
+
+func createTransport(handler http.Handler) roundTripFunc {
+	return func(request *http.Request) (*http.Response, error) {
+		if request.Body != nil {
+			defer closeQuietly(request.Body)
+		}
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		return recorder.Result(), nil
+	}
 }
 
 func TestRunListDevices_ValidatesFlagsListsDevicesAndHandlesErrors(t *testing.T) {

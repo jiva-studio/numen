@@ -80,6 +80,10 @@ func TestBuildSeedFile_OpensTheKeysOfEveryComputerForItsDevice(t *testing.T) {
 			t.Errorf("%s: its keys do not open for the chain: %v", name, err)
 		}
 	}
+	delete(made.devices, "third")
+	if _, err := buildSeedFile(made); err == nil {
+		t.Error("buildSeedFile accepted a missing device key")
+	}
 }
 
 func TestEncodeQuery_SortsKeysAndEscapesSpaces(t *testing.T) {

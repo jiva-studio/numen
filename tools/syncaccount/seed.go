@@ -160,6 +160,7 @@ func buildSeedFile(made madeIdentity) (seedFile, error) {
 
 func writeSeed(folder string, file seedFile) error {
 	raw, err := json.MarshalIndent(file, "", "  ")
+	// gomutants:disable-next-line BRANCH_IF reason="the seed contains only strings, bytes, slices and maps with string keys, all serializable by json.MarshalIndent"
 	if err != nil {
 		return err
 	}
