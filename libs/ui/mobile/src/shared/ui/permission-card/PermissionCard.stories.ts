@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { Globe, Mic, NotebookPen } from '@lucide/vue'
 import { markRaw } from 'vue'
-import { expect, fn, userEvent, within } from 'storybook/test'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import PermissionCard from './PermissionCard.vue'
 import type { PermissionCardProps } from './PermissionCard.types'
 
@@ -65,7 +65,8 @@ export const APermissionCard: Story = {
 export const WithANote: Story = {
   args: { note: 'Next, the gardener asks for the key of the shed.' },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText('Next, the gardener asks for the key of the shed.')).toBeVisible()
+    const note = within(canvasElement).getByText('Next, the gardener asks for the key of the shed.')
+    await waitFor(() => expect(note).toBeVisible())
   },
 }
 

@@ -45,6 +45,17 @@ async function getFailureLine(
   return (await readLimitLine()) ?? t('common.limitReached')
 }
 
+async function isMicrophoneUndecided(
+  capture: Pick<NumenCorePlugin, 'checkPermissions'>,
+): Promise<boolean> {
+  try {
+    return (await capture.checkPermissions()).microphone === 'prompt'
+  } catch (error) {
+    reportFailure(error)
+    return false
+  }
+}
+
 /**
  * Opens the native microphone and reads the recognition through a core connection. An unavailable connection that
  * gives the time to ask again is one whose speech model is downloading. While `isAllowed` says that speech may not leave
@@ -60,14 +71,7 @@ export function createDictationApi(
     !isAllowed() && isUnavailable(failure) ? NOT_ALLOWED : getFailureLine(failure, readLimitLine)
   const client = createConnectionCallClient(rpc)
   return {
-    async isMicrophoneUndecided(): Promise<boolean> {
-      try {
-        return (await capture.checkPermissions()).microphone === 'prompt'
-      } catch (error) {
-        reportFailure(error)
-        return false
-      }
-    },
+    isMicrophoneUndecided: () => isMicrophoneUndecided(capture),
     async open() {
       try {
         const { sourceId } = await capture.openAudio()

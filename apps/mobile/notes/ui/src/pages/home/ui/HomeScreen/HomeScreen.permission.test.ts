@@ -270,7 +270,7 @@ describe('the first dictation', () => {
 })
 
 describe('the line of the card about the microphone', () => {
-  it('is shown for a dictation while the system has not asked for the microphone', async () => {
+  it('is shown for a dictation while the microphone permission is undecided', async () => {
     const phone = await openHome('undecided', {
       device: { isMicrophoneUndecided: () => Promise.resolve(true) },
     })
@@ -280,7 +280,7 @@ describe('the line of the card about the microphone', () => {
     expect(phone.findCard().text()).toContain(MICROPHONE_NOTE)
   })
 
-  it('is absent for a dictation once the system asked for the microphone', async () => {
+  it('is absent for a dictation with a decided microphone permission', async () => {
     const phone = await openHome('undecided', {
       device: { isMicrophoneUndecided: () => Promise.resolve(false) },
     })
