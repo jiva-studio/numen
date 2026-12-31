@@ -233,6 +233,7 @@ func (x goIndex) getMethods(site goSite, expr ast.Expr, bindings map[*types.Type
 	var methods []goMethod
 	typeParams := parameter.fn.Signature().TypeParams()
 	for _, outer := range x.callers[parameter.fn] {
+		// gomutants:disable-next-line ARITHMETIC_BASE reason="the map size hint leaves the copied and bound entries unchanged"
 		next := make(map[*types.TypeParam]types.Type, len(bindings)+typeParams.Len())
 		maps.Copy(next, bindings)
 		instance := outer.pkg.TypesInfo.Instances[outer.ident]

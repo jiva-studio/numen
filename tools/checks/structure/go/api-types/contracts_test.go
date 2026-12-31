@@ -90,9 +90,12 @@ func Handle[Req, Res any](api *API, method string) {}
 `,
 		"plugins/attic/backend/a.go": `package backend
 import "fixture/sdk/server"
+
+var shared *server.API
+
 func registerOtherService() {
-	api := server.NewAPI("other")
-	server.Handle[int, int](api, "Other")
+	shared = server.NewAPI("other")
+	server.Handle[int, int](shared, "Other")
 }
 `,
 		"plugins/attic/backend/b.go": `package backend
@@ -104,8 +107,26 @@ func mount(name string) {
 	server.Handle[int, int](holder.api, "Field")
 	other := server.NewAPI("other")
 	server.Handle[int, int](other, "OtherLocal")
+	shared = server.NewAPI("current")
+	server.Handle[int, int](shared, "Shared")
 	api := server.NewAPI("archive")
 	server.Handle[int, int](api, "Assigned")
+	api = server.NewAPI("records")
+	server.Handle[int, int](api, "Reassigned")
+	api = other
+	server.Handle[int, int](api, "Alias")
+	api = func() *server.API {
+		api = server.NewAPI("temporary")
+		return api
+	}()
+	server.Handle[int, int](api, "Initializer")
+	register := func() {
+		api := server.NewAPI("nested")
+		server.Handle[int, int](api, "Nested")
+	}
+	register()
+	first, _ := server.NewAPI("first"), server.NewAPI("second")
+	server.Handle[int, int](first, "Multiple")
 	server.Handle[int, int](server.NewAPI("archive"), "Direct")
 	server.Handle[int, int](server.NewAPI(name), "Dynamic")
 	server.Handle[int, int](server.NewAPI(42), "Numeric")
@@ -127,7 +148,8 @@ func mount(name string) {
 		got[method.name] = method.service
 	}
 	want := map[string]string{
-		"Other": "other", "OtherLocal": "other", "Assigned": "archive", "Direct": "archive",
+		"Other": "other", "OtherLocal": "other", "Shared": "current", "Assigned": "archive",
+		"Reassigned": "records", "Alias": "", "Initializer": "", "Nested": "nested", "Multiple": "", "Direct": "archive",
 		"Field": "", "Dynamic": "", "Numeric": "", "Missing": "", "Extra": "",
 		"Foreign": "", "Open": "", "Builtin": "", "Literal": "", "Nil": "",
 	}

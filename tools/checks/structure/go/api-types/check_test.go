@@ -333,6 +333,17 @@ func TestAPITypesRule_RejectsDifferencesBetweenGoAndTypeScript(t *testing.T) {
 	}
 }
 
+func TestReadFrontends_ResolvesPathsFromTheRepositoryRoot(t *testing.T) {
+	root := load.WriteTreeFixture(t, map[string]string{
+		"plugins/shelf/tsconfig.json": `{"include":["src/**/*.ts"]}`,
+		"plugins/shelf/src/index.ts":  "export const title = 'shelf'\n",
+	})
+	frontends := readFrontends(t, root, map[string]string{"shelf": "plugins/shelf"})
+	if got := frontends["shelf"].Files; got != 1 {
+		t.Errorf("shelf frontend files = %d, want 1", got)
+	}
+}
+
 func TestMain(m *testing.M) {
 	os.Exit(load.RunTests(m))
 }
