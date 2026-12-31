@@ -1,10 +1,10 @@
 <script setup lang="ts">
-/** The chats of a vault, or while `query` is typed in the bar the `matches` of it. */
+/** The chats of a vault by day of the last message, or the matches of the query in the bar. */
 import { computed, useTemplateRef } from 'vue'
-import { MessagesSquare, SlidersHorizontal } from '@lucide/vue'
+import { MessagesSquare } from '@lucide/vue'
 import { EmptyState, ListRow, ViewHeader } from '@numen/mobile-ui'
 import { t } from '@/shared/lib/t'
-import type { ChatListRow, getChatMatches } from '../../lib/chatList'
+import type { ChatDay, ChatListRow, getChatMatches } from '../../lib/chatList'
 import type { ChatTarget } from '../../lib/replyLinks'
 import type { useChatArchive } from '../../model/useChatArchive'
 import { useChatListLoading } from '../../model/useChatListLoading'
@@ -12,7 +12,7 @@ import NoChats from './NoChats.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
-  chats: readonly ChatListRow[]
+  days: readonly ChatDay[]
   archive: ReturnType<typeof useChatArchive>
   query: string
   matches: ReturnType<typeof getChatMatches>
@@ -24,7 +24,6 @@ const emit = defineEmits<{
   open: [id: string]
   target: [target: ChatTarget]
   'new-chat': []
-  options: []
   menu: [row: ChatListRow]
 }>()
 
@@ -40,7 +39,7 @@ const failure = computed(() =>
   term.value ? undefined : props.archive.catalogue.error.value?.message,
 )
 const isListEmpty = computed(
-  () => !rows.value.length && (Boolean(term.value) || !props.chats.length),
+  () => !rows.value.length && (Boolean(term.value) || !props.days.length),
 )
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -60,17 +59,7 @@ function onMenu(row: ChatListRow): void {
       :title="t('chat.chats')"
       :new-label="t('chat.newChat')"
       @new="emit('new-chat')"
-    >
-      <button
-        v-if="chats.length > 0"
-        type="button"
-        class="chats-view__options"
-        :aria-label="t('chat.chatOptions')"
-        @click="emit('options')"
-      >
-        <SlidersHorizontal :size="19" aria-hidden="true" />
-      </button>
-    </ViewHeader>
+    />
     <div
       class="chats-view__list"
       :class="{ 'chats-view__list--empty': isListEmpty }"
@@ -96,19 +85,26 @@ function onMenu(row: ChatListRow): void {
         v-if="term && !isSearchPending && !rows.length"
         :title="t('common.noMatches')"
       />
-      <ListRow
-        v-for="chat in term ? [] : chats"
-        :key="chat.id"
-        class="chats-view__row"
-        :title="chat.title"
-        :when="chat.when"
-        :icon="MessagesSquare"
-        @open="onOpen(chat.id)"
-        @contextmenu.prevent="onMenu(chat)"
-        @keydown.shift.f10.prevent="onMenu(chat)"
-      />
+      <section
+        v-for="day in term ? [] : days"
+        :key="day.start"
+        class="chats-view__day"
+        :aria-label="day.name"
+      >
+        <h2 class="chats-view__day-name">{{ day.name }}</h2>
+        <ListRow
+          v-for="chat in day.rows"
+          :key="chat.id"
+          class="chats-view__row"
+          :title="chat.title"
+          :icon="MessagesSquare"
+          @open="onOpen(chat.id)"
+          @contextmenu.prevent="onMenu(chat)"
+          @keydown.shift.f10.prevent="onMenu(chat)"
+        />
+      </section>
       <NoChats
-        v-if="!term && archive.catalogue.page.value && !chats.length && !failure"
+        v-if="!term && archive.catalogue.page.value && !days.length && !failure"
         class="chats-view__note"
         @new-chat="emit('new-chat')"
       />
@@ -132,7 +128,6 @@ function onMenu(row: ChatListRow): void {
   padding-inline: 0.75rem;
 }
 
-.chats-view__options,
 .chats-view__retry {
   border: 0;
   border-radius: var(--numen-radius-sheet-row);
@@ -140,13 +135,6 @@ function onMenu(row: ChatListRow): void {
   color: inherit;
   font: inherit;
   cursor: pointer;
-}
-
-.chats-view__options {
-  display: grid;
-  place-items: center;
-  inline-size: 2.25rem;
-  block-size: 2.25rem;
 }
 
 /* With no chat to list, the message of the list is centred in the space left on the screen. */
@@ -167,6 +155,21 @@ function onMenu(row: ChatListRow): void {
 .chats-view__list {
   display: flex;
   flex-direction: column;
+}
+
+.chats-view__day {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  margin-block-end: 1.25rem;
+}
+
+.chats-view__day-name {
+  margin: 0;
+  padding: 0.5rem var(--numen-sheet-row-pad) 0.25rem;
+  color: var(--numen-hushed);
+  font-size: var(--numen-text-2);
+  font-weight: var(--numen-weight-semibold);
 }
 
 .chats-view__row {
