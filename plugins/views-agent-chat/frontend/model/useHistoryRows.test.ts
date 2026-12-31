@@ -192,7 +192,10 @@ describe('chat search rows', () => {
   })
 
   it('uses the first supplied range on the title or message that matched', async () => {
-    const ranges = [{ start: 0, end: 5 }, { start: 6, end: 10 }]
+    const ranges = [
+      { start: 0, end: 5 },
+      { start: 6, end: 10 },
+    ]
     const title = { chatId: 'one', title: 'Packs at dusk', excerpt: '', ranges }
     const message = {
       chatId: 'two',
@@ -232,7 +235,11 @@ describe('chat search rows', () => {
     )
     rows.query.value = ' wOlF '
     await vi.advanceTimersByTimeAsync(250)
-    expect(rows.items.value[0]?.title).toEqual({ before: 'A ', match: 'Wolf', after: ' and a wolf' })
+    expect(rows.items.value[0]?.title).toEqual({
+      before: 'A ',
+      match: 'Wolf',
+      after: ' and a wolf',
+    })
     expect(rows.items.value[1]?.title).toEqual({ before: 'Notes', match: '', after: '' })
     expect(rows.items.value[1]?.excerpt).toEqual({ before: '', match: 'WOLF', after: ' at dusk' })
     stop()
@@ -268,7 +275,8 @@ describe('chat search rows', () => {
     const delayed = new Promise<void>((resolve) => {
       release = resolve
     })
-    const lookup = vi.fn<ChatSearch>()
+    const lookup = vi
+      .fn<ChatSearch>()
       .mockImplementationOnce(async () => {
         await delayed
         return asValue([{ chatId: 'one', title: 'Wolves', excerpt: '' }])
@@ -288,7 +296,8 @@ describe('chat search rows', () => {
   })
 
   it('reports a search failure and clears it on the next query', async () => {
-    const lookup = vi.fn<ChatSearch>()
+    const lookup = vi
+      .fn<ChatSearch>()
       .mockResolvedValueOnce(asFailure({ error: 'unavailable', message: 'Index unavailable' }))
       .mockResolvedValueOnce(asValue([]))
     const { rows, stop } = createHistory(lookup)
