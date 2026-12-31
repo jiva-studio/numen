@@ -213,8 +213,8 @@ func (c *Core) startLocalServer(
 	limited = limitPluginDataCalls(token, limited)
 	limited = refuseUnlistedCalls(access.calls, listPluginServices(), limited)
 	var current *runningCore
-	ports := loopback.NewPorts(listener.Port, func(added net.Listener) { current.serve(added, res.ErrorHandler) })
-	limited = serveStreamPorts(ports, token, limited)
+	ports := loopback.NewPorts(listener.Port)
+	limited = serveStreamPorts(ports, func(added net.Listener) { current.serve(added, res.ErrorHandler) }, token, limited)
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
 		Handler:           allowOrigin(c.platform.GetPageOrigin(Page), withStreamCancel(streams, limited)),

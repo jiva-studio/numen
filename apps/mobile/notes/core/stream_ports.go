@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 
 	"github.com/jiva-studio/numen/apps/mobile/notes/internal/loopback"
@@ -14,7 +15,7 @@ import (
 // its other calls. The server of the core serves each of these ports with the handler of the port of the page.
 const openStreamPortPath = "/phone/OpenStreamPort"
 
-func serveStreamPorts(ports *loopback.Ports, token string, next http.Handler) http.Handler {
+func serveStreamPorts(ports *loopback.Ports, serve func(net.Listener), token string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != openStreamPortPath || !hasBearerToken(r, token) {
 			next.ServeHTTP(w, r)
@@ -27,10 +28,13 @@ func serveStreamPorts(ports *loopback.Ports, token string, next http.Handler) ht
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		port, err := ports.Open(r.Context(), request.Index)
+		port, opened, err := ports.Open(r.Context(), request.Index)
 		if err != nil {
 			http.Error(w, err.Error(), getStreamPortStatus(err))
 			return
+		}
+		if opened != nil {
+			serve(opened)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(map[string]int{"port": port}); err != nil {

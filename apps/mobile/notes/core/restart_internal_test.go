@@ -191,7 +191,7 @@ func TestStartRestartsAServerWhosePortRefusesConnections(t *testing.T) {
 		t.Fatal(err)
 	}
 	core.mu.Lock()
-	core.running.ports = loopback.NewPorts(deadPort, func(net.Listener) {})
+	core.running.ports = loopback.NewPorts(deadPort)
 	core.mu.Unlock()
 
 	port, err := core.Start(dir)

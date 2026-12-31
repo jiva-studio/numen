@@ -2,7 +2,6 @@ package core
 
 import (
 	"errors"
-	"net"
 	"net/http"
 	"testing"
 
@@ -14,12 +13,12 @@ func TestStartRestartsAServerWhoseStreamPortRefusesConnections(t *testing.T) {
 	dir := t.TempDir()
 	port := startIn(t, core, dir)
 	firstToken := core.Token()
-	ports := loopback.NewPorts(port, func(listener net.Listener) {
-		if err := listener.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	if _, err := ports.Open(t.Context(), 0); err != nil {
+	ports := loopback.NewPorts(port)
+	_, opened, err := ports.Open(t.Context(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := opened.Close(); err != nil {
 		t.Fatal(err)
 	}
 	core.mu.Lock()
@@ -43,8 +42,8 @@ func TestAStoppedCoreOpensNoStreamPort(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	port, err := ports.Open(t.Context(), 0)
-	if port != 0 || !errors.Is(err, loopback.ErrClosed) {
+	port, opened, err := ports.Open(t.Context(), 0)
+	if port != 0 || opened != nil || !errors.Is(err, loopback.ErrClosed) {
 		t.Errorf("Open() after Stop = %d, %v, want 0 and %v", port, err, loopback.ErrClosed)
 	}
 	if got := getStreamPortStatus(err); got != http.StatusServiceUnavailable {

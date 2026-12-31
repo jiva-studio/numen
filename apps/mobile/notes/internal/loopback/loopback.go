@@ -33,7 +33,7 @@ func Listen(ctx context.Context) (Listener, error) {
 // acceptTimeout is how long IsAccepting waits for a port to take a connection.
 const acceptTimeout = time.Second
 
-// IsAccepting says whether a loopback port takes a connection.
+// IsAccepting reports whether a loopback port takes a connection.
 func IsAccepting(port int) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), acceptTimeout)
 	defer cancel()
