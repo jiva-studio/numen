@@ -90,7 +90,7 @@ func Handle[Req, Res any](api *API, method string) {}
 `,
 		"plugins/attic/backend/a.go": `package backend
 import "fixture/sdk/server"
-func mountOther() {
+func registerOtherService() {
 	api := server.NewAPI("other")
 	server.Handle[int, int](api, "Other")
 }
