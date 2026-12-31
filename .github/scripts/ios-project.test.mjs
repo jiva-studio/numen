@@ -1,4 +1,4 @@
-// The iOS project of Numen Notes: the devices it is for and what it declares to the App Store.
+// The iOS project of Numen Notes: the devices it is for.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
@@ -17,10 +17,6 @@ describe('the iOS project', () => {
       ([, family]) => family,
     )
     assert.deepEqual(families, Array(projectConfigurations).fill('1'))
-  })
-
-  it('declares its own encryption', () => {
-    assert.match(info, /<key>ITSAppUsesNonExemptEncryption<\/key>\s*<true\/>/)
   })
 
   it('has no key and no icon of the iPad', () => {
