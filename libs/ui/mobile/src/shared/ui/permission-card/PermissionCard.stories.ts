@@ -76,13 +76,13 @@ const LONG_ROWS: PermissionCardProps['rows'] = [
   { icon: markRaw(Mic), data: 'Голос', receiver: 'Этот телефон или питомник' },
 ]
 
-/** Names too long for one line go on over more lines, and nothing is cut. */
+/** Names too long for one line go on over more lines, nothing is cut, and the policy stays beside the question. */
 export const LongNamesInLargeText: Story = {
   args: {
     title: 'Разрешить садовнику?',
     text: 'Чтобы отвечать, он читает планы ваших грядок.',
     rows: LONG_ROWS,
-    policyLabel: 'Политика конфиденциальности',
+    policyLabel: 'Политика',
     refuseLabel: 'Не сейчас',
     allowLabel: 'Разрешить',
     textScale: 1.4,

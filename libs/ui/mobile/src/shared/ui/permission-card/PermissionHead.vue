@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** The first line of a permission card: its question, and the button of the policy, which wraps under a long one. */
+/** The head of a permission card: its question, over more lines when it is long, and the button of the policy beside it. */
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{ title: string; policyLabel: string }>()
 
@@ -19,15 +19,14 @@ const emit = defineEmits<{ 'open-policy': [] }>()
 <style scoped>
 .permission-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   column-gap: 0.5rem;
   padding: 0.5rem 0.75rem 0 1.125rem;
 }
 
 .permission-head__title {
-  flex: 1 0 auto;
-  max-inline-size: 100%;
+  flex: 1 1 0;
+  min-inline-size: min-content;
   font-weight: var(--numen-weight-semibold);
 }
 
