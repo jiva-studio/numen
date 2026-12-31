@@ -91,6 +91,38 @@ const readOptions = (choice: Awaited<ReturnType<typeof createChat>>['choice']) =
   choice.offered.options.value.map((one) => `${one.agentTitle} · ${one.modelTitle}`)
 
 describe('the agents a chat offers', () => {
+  it('keeps the new reasoning levels when the previous model answers late', async () => {
+    let resolveOld!: (options: readonly ConnectionRowOption[]) => void
+    const old = new Promise<readonly ConnectionRowOption[]>((resolve) => {
+      resolveOld = resolve
+    })
+    const { host } = createAgentConnections(
+      { frames: [] },
+      {
+        rows: [row('c-orchard', 'Orchard agent', { model: 'pear-large', reasoning: 'high' })],
+        listOptions: (connectionId, field, options) => {
+          if (field === 'reasoning') {
+            if (options['model'] === 'pear-large') return old
+            return [{ value: 'short', title: 'Short', group: '' }]
+          }
+          return listOptions(connectionId, field, options)
+        },
+      },
+    )
+    const list = createAgentList(host)
+    await list.reload()
+    const choice = useAgentChoice(host, list)
+    expect(choice.offered.reasoningLevels.value).toStrictEqual([{ id: 'high', title: 'high' }])
+    choice.selectModel(choice.offered.options.value[1]!)
+    await flushPromises()
+    resolveOld([{ value: 'high', title: 'High', group: '' }])
+    await flushPromises()
+    expect(choice.offered.reasoningLevels.value).toStrictEqual([{ id: 'short', title: 'Short' }])
+    expect(choice.selected.reasoningId.value).toBe('')
+    expect(choice.getPreferredRow()?.options).toStrictEqual({ model: 'pear-small' })
+    choice.stopReasoning()
+  })
+
   it('are the rows of the plugin, each with the models of its type and the model of its row first', async () => {
     const { choice } = await createChat([
       row('c-orchard', 'Orchard agent', { model: 'pear-small' }),
@@ -627,6 +659,84 @@ describe('a choice saved before a restart', () => {
 })
 
 describe('a model listing that fails', () => {
+  it('keeps the new model list when an older request fails', async () => {
+    let rejectOld!: (error: Error) => void
+    const old = new Promise<readonly ConnectionRowOption[]>((_, reject) => {
+      rejectOld = reject
+    })
+    const listRowOptions = vi
+      .fn()
+      .mockReturnValueOnce(old)
+      .mockResolvedValue([{ value: 'pear-large', title: 'Pear Large', group: '' }])
+    const host: ConnectionHost = {
+      ...createAgentConnections({ frames: [] }).host,
+      listRows: async () => [row('c-orchard', 'Orchard agent', { model: 'pear-large' })],
+      listRowOptions,
+    }
+    const list = createAgentList(host)
+    const first = list.reload()
+    await flushPromises()
+    await list.listModels()
+    expect(listRowOptions).toHaveBeenCalledTimes(1)
+    await list.reload()
+    rejectOld(new Error('the first request failed'))
+    await first
+    await list.listModels()
+    expect(listRowOptions).toHaveBeenCalledTimes(2)
+    expect(list.agents.value?.[0]?.models[0]?.modelTitle).toBe('Pear Large')
+    expect(list.agents.value?.[0]?.isFailed).toBe(false)
+  })
+
+  it('retries an empty model list among other agents with models', async () => {
+    const { host } = createAgentConnections(
+      { frames: [] },
+      {
+        rows: [row('c-orchard', 'Orchard agent'), row('c-meadow', 'Meadow agent')],
+        listOptions: (connectionId, field, options) =>
+          connectionId === 'c-orchard' ? [] : listOptions(connectionId, field, options),
+      },
+    )
+    const listRows = vi.fn(host.listRows!)
+    const list = createAgentList({ ...host, listRows })
+    await list.reload()
+    await list.listModels()
+    expect(listRows).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the choices of agents without a model field', async () => {
+    const { host } = createAgentConnections({ frames: [] })
+    const listRows = vi.fn(async () => [
+      { ...row('c-meadow', 'Meadow agent', { tone: 'brief' }), fields: [] },
+    ])
+    const connections = { ...host, listRows }
+    const list = createAgentList(connections)
+    await list.reload()
+    const choice = useAgentChoice(connections, list)
+    await choice.listChoices()
+    expect(listRows).toHaveBeenCalledTimes(1)
+    expect(choice.selected.modelId.value).toBe('')
+    expect(choice.selected.canSubmit.value).toBe(true)
+    choice.selectModel(choice.offered.options.value[0]!)
+    expect(choice.getPreferredRow()?.options).toStrictEqual({ tone: 'brief' })
+    choice.stopReasoning()
+  })
+
+  it('keeps a saved model in the list of its own agent alone', async () => {
+    const { choice } = await createChat([
+      row('c-orchard', 'Orchard agent', { model: 'pear-large' }),
+      row('c-meadow', 'Meadow agent', { model: 'clover' }),
+    ])
+    choice.persistence.restoreChoice({ agentId: 'c-meadow', modelId: 'older-clover' })
+    expect(readOptions(choice)).toStrictEqual([
+      'Orchard agent · Pear Large',
+      'Orchard agent · Pear Small',
+      'Meadow agent · Clover',
+      'Meadow agent · older-clover',
+    ])
+    expect(choice.selected.canSubmit.value).toBe(true)
+    expect(choice.getPreferredRow()?.options).toStrictEqual({ model: 'older-clover' })
+  })
+
   it('keeps the choice restored for its agent, and marks the agent as failed, not pending', async () => {
     const saved = await saveWithLanternModel()
 
