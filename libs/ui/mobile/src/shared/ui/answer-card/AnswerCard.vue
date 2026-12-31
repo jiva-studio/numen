@@ -38,7 +38,7 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const heading = computed(() => (props.isRunning ? props.step : props.title))
 const shownText = computed(() => (props.isRunning ? finishMarks(props.text) : props.text))
-const { sheet, limit, isExpanded, onPointerDown, onClick } = useAnswerHeight(() => emit('dismiss'))
+const { limit, isExpanded, onPointerDown, onClick } = useAnswerHeight(() => emit('dismiss'))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onFollow(href: string, press: MouseEvent): void {

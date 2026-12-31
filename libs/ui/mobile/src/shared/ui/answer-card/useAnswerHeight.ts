@@ -34,5 +34,5 @@ export function useAnswerHeight(dismiss: () => void) {
     chosen.value = isExpanded.value ? undefined : '75dvh'
   }
 
-  return { sheet, limit, isExpanded, onPointerDown, onClick }
+  return { limit, isExpanded, onPointerDown, onClick }
 }
