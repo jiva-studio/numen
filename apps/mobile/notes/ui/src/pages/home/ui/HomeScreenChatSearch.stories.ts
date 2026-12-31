@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { getPointerPosition } from '@numen/ui/testing'
+import { getPointerPosition, isBefore } from '@numen/ui/testing'
 import { getButton, openView } from '@/testing/home'
 import { createHistoryAgent } from '@/testing/home/fixtures/historySearch'
+import { lowerKeyboard, raiseKeyboard } from '@/testing/home/fixtures/keyboard'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
 
 const meta: Meta = {
@@ -32,6 +33,24 @@ export const MixedResults: Story = {
     )
     await expect(within(results).queryByRole('radio', { name: 'Files' })).toBeNull()
     await expect(within(results).getAllByText('offline')[0]).toBeVisible()
+  },
+}
+
+export const ResultsStayAboveTheBar: Story = {
+  tags: ['behavior'],
+  beforeEach: () => lowerKeyboard,
+  play: async ({ canvasElement }) => {
+    const bar = canvasElement.querySelector('.floating-bar')
+    const backdrop = canvasElement.querySelector('.home-foot__fade')
+    if (!bar || !backdrop) throw new Error('Missing floating bar')
+    const results = await searchVault(canvasElement)
+    await waitFor(() => expect(isBefore(results, backdrop, 'vertical')).toBe(true))
+
+    raiseKeyboard(canvasElement, 'covers the page')
+    const keyboard = within(canvasElement).getByTestId('keyboard')
+    await waitFor(() => expect(isBefore(bar, keyboard, 'vertical')).toBe(true))
+    await expect(isBefore(results, backdrop, 'vertical')).toBe(true)
+    await expect(within(results).getByText('Work')).toBeVisible()
   },
 }
 
