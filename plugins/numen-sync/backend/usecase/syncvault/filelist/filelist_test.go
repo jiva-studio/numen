@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/pulltest"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/filelist"
@@ -36,6 +37,57 @@ type listingHost struct {
 }
 
 func (h *listingHost) GetAbsent(domain.VaultID) ports.Absent { return h.absent }
+
+type shareFiles struct {
+	syncvaulttest.HostFiles
+	feedID string
+}
+
+func (f *shareFiles) ListFileChanges(_ context.Context, q host.FileChangeQuery) (host.FileChangePage, error) {
+	return host.FileChangePage{Next: host.FileChangeCursor{FeedID: f.feedID}, IsReset: q.Since.FeedID != f.feedID}, nil
+}
+
+type shareHost struct {
+	listingHost
+	files *shareFiles
+}
+
+func (h *shareHost) GetFiles(domain.VaultID) ports.Files { return h.files }
+
+func TestReportCompleteListListsTheCloudFilesOfAReceivedShareAfterIndexLoss(t *testing.T) {
+	t.Parallel()
+	start := time.Date(2026, time.March, 15, 10, 0, 0, 0, time.UTC)
+	harvest := transfer.FileRecord{FileID: []byte{1}, Path: "Harvest.csv", Size: 9, ModifiedAt: start.UnixNano(), BaseHash: note.Hash([]byte("beans,40\n"))}
+	state := &syncvaulttest.State{
+		Link:    vaultlink.Link{Kind: vaultlink.KindReceived},
+		Records: []transfer.FileRecord{harvest, {FileID: []byte{2}, Path: bookPath, BaseHash: note.Hash([]byte("the first edition"))}},
+	}
+	absent := &pulltest.Absent{Listed: []host.AbsentFile{{Path: harvest.Path, Hash: harvest.BaseHash}}}
+	files := &shareFiles{feedID: "old", HostFiles: syncvaulttest.HostFiles{
+		Stats:   map[string]domain.FileStat{bookPath: {Path: bookPath, Hash: note.Hash([]byte("the second edition"))}},
+		StatErr: map[string]error{harvest.Path: host.ErrFileAbsent},
+	}}
+	report := filelist.NewReportCompleteList(filelist.Deps{
+		Host: &shareHost{listingHost: listingHost{absent: absent}, files: files}, Records: state,
+	})
+	if err := report.ExecuteReceived(t.Context(), "garden", start); err != nil {
+		t.Fatal(err)
+	}
+
+	files.feedID = "new"
+	absent.Listed = nil
+	delete(files.StatErr, harvest.Path)
+	for range 2 {
+		if err := report.ExecuteReceived(t.Context(), "garden", start); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	want := host.AbsentFile{Path: harvest.Path, Size: harvest.Size, ModTime: time.Unix(0, harvest.ModifiedAt), Hash: harvest.BaseHash}
+	if !slices.Equal(absent.Put, []host.AbsentFile{want}) {
+		t.Errorf("listed files = %+v, want %+v once", absent.Put, want)
+	}
+}
 
 func TestReportCompleteList_StatesTheTimeOnlyWhenEveryFileIsHereOrListed(t *testing.T) {
 	t.Parallel()
