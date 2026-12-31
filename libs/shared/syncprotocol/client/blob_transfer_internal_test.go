@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
@@ -64,6 +65,16 @@ func TestUploadBlobErrors(t *testing.T) {
 
 func TestGetBlobPart_PrepareReadAndSizeLimitBoundaries(t *testing.T) {
 	t.Parallel()
+
+	client := newStubClient(func(*http.Request) (*http.Response, error) {
+		t.Error("an invalid range reached storage")
+		return nil, errors.New("unexpected request")
+	})
+	for _, one := range []struct{ from, size int64 }{{-1, 1}, {0, 0}, {0, -1}, {0, syncprotocol.MaxBlobSize + 1}} {
+		if _, err := GetBlobPart(t.Context(), client, "https://storage.example.org/blob", one.from, one.size); !errors.Is(err, ErrPartRange) {
+			t.Errorf("from %d, size %d: %v, want ErrPartRange", one.from, one.size, err)
+		}
+	}
 
 	// Invalid URL wraps *url.Error.
 	var urlErr *url.Error
@@ -200,8 +211,8 @@ func TestGetBlobRange_PrepareHeaderTransportAndTakeRangeBody(t *testing.T) {
 		StatusCode: http.StatusInternalServerError,
 		Status:     "500 Internal Server Error",
 		Body:       stubReadCloser{closeFn: func() error { return closeErr }},
-	}, 0); !errors.Is(err, closeErr) {
-		t.Errorf("500 with closeErr: err = %v, want wrapped %v", err, closeErr)
+	}, 0); !errors.Is(err, closeErr) || !errors.As(err, new(StorageError)) {
+		t.Errorf("500 with closeErr: err = %v, want both StorageError and %v", err, closeErr)
 	}
 	if _, err := takeRangeBody(&http.Response{
 		StatusCode: http.StatusInternalServerError,
@@ -209,5 +220,18 @@ func TestGetBlobRange_PrepareHeaderTransportAndTakeRangeBody(t *testing.T) {
 		Body:       http.NoBody,
 	}, 0); err == nil {
 		t.Error("500 with nil closeErr: err = nil, want error")
+	}
+}
+
+func TestStorageErrorReadsOnlyTheFirstSixtyFourKiB(t *testing.T) {
+	t.Parallel()
+	const document = "<Error><Code>Busy</Code></Error>"
+	for _, size := range []int{64 << 10, (64 << 10) + 1} {
+		body := strings.Repeat(" ", size-len(document)) + document
+		response := &http.Response{StatusCode: http.StatusServiceUnavailable, Body: io.NopCloser(strings.NewReader(body))}
+		failure := describeTransferError("download", response)
+		if failure.Status != http.StatusServiceUnavailable || (failure.Code == "Busy") != (size == 64<<10) {
+			t.Errorf("%d bytes: got %v, want status 503 and a code only for a complete document", size, failure)
+		}
 	}
 }

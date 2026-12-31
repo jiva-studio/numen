@@ -147,6 +147,15 @@ func TestWatchChanges_FailsWhenTheFirstMessageIsNotStarted(t *testing.T) {
 	}
 }
 
+func TestWatchChangesRequiresStartedEvenAtACleanEnd(t *testing.T) {
+	t.Parallel()
+	address := serveWatchStub(t, accountprotocol.Version, &watchStub{})
+	opened, err := newWatchClient(address, func() string { return "t" }).WatchChanges(t.Context())
+	if opened != nil || err == nil || errors.Is(err, io.EOF) {
+		t.Errorf("WatchChanges = (%v, %v), want the missing start error", opened, err)
+	}
+}
+
 func TestWatchChanges_MapsAnErrorOfTheOpenToTheErrorsOfThePackage(t *testing.T) {
 	t.Parallel()
 	tests := map[string]struct {

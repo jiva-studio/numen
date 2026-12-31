@@ -212,6 +212,11 @@ func TestCheckRevision_AcceptsAWellFormedRevisionAndATombstone(t *testing.T) {
 	if err := syncprotocol.CheckRevision(newRevision()); err != nil {
 		t.Errorf("a revision: %v", err)
 	}
+	first := newRevision()
+	first.ParentRev = nil
+	if err := syncprotocol.CheckRevision(first); err != nil {
+		t.Errorf("a first revision without a parent: %v", err)
+	}
 	if err := syncprotocol.CheckRevision(newTombstone()); err != nil {
 		t.Errorf("a tombstone: %v", err)
 	}
@@ -232,6 +237,7 @@ func TestCheckRevision_RefusesAShapeThatIsNotTheProtocol(t *testing.T) {
 		"file id of 17 bytes":              func(r *syncv1.Revision) { r.FileId = append(r.GetFileId(), 0) },
 		"no file id":                       func(r *syncv1.Revision) { r.FileId = nil },
 		"parent of 5 bytes":                func(r *syncv1.Revision) { r.ParentRev = r.GetParentRev()[:5] },
+		"parent of one byte":               func(r *syncv1.Revision) { r.ParentRev = r.GetParentRev()[:1] },
 		"no blob":                          func(r *syncv1.Revision) { r.BlobId = nil },
 		"blob id of 15 bytes":              func(r *syncv1.Revision) { r.BlobId = r.GetBlobId()[:15] },
 		"blob hash of 31 bytes":            func(r *syncv1.Revision) { r.BlobHash = r.GetBlobHash()[:31] },

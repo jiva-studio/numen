@@ -96,4 +96,10 @@ func TestGetPartSize_KeepsTheDefaultUpToItsLimitAndGrowsInMebibytesAbove(t *test
 	if got := syncprotocol.GetPartSize(0); got != syncprotocol.DefaultPartSize {
 		t.Errorf("zero size: got %d, want DefaultPartSize (%d)", got, syncprotocol.DefaultPartSize)
 	}
+	if got := syncprotocol.GetPartSize(-1); got != syncprotocol.DefaultPartSize {
+		t.Errorf("negative size: got %d, want the default", got)
+	}
+	if got := syncprotocol.GetPartSize(int64(syncprotocol.DefaultPartSize)*syncprotocol.MaxParts - 1); got != syncprotocol.DefaultPartSize {
+		t.Errorf("one byte below the default limit: got %d, want the default", got)
+	}
 }

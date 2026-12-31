@@ -419,6 +419,21 @@ func TestGetShareReaderChains_AsksForAHundredKeysAtATime(t *testing.T) {
 	}
 }
 
+func TestGetShareReaderChainsSkipsEmptyInputAndRejectsInvalidRequests(t *testing.T) {
+	t.Parallel()
+	stub, address := serveShareStub(t, accountprotocol.Version)
+	client := newShareClient(address)
+	share := bytes.Repeat([]byte{1}, 16)
+	empty, err := client.GetShareReaderChains(t.Context(), share, nil)
+	if err != nil || empty == nil || len(empty.GetChains()) != 0 || len(stub.asked) != 0 {
+		t.Fatalf("empty input = (%v, %v) after %d calls, want an empty response without a request", empty, err, len(stub.asked))
+	}
+	invalid, err := client.GetShareReaderChains(t.Context(), share, [][]byte{{1}})
+	if invalid != nil || !errors.Is(err, syncprotocol.ErrInvalidReaderChainsRequest) || len(stub.asked) != 0 {
+		t.Errorf("invalid input = (%v, %v) after %d calls, want a local validation error", invalid, err, len(stub.asked))
+	}
+}
+
 func TestGetShareReaderChains_ReadsAShareTheCallerDoesNotOwnAsNoShare(t *testing.T) {
 	t.Parallel()
 	stub, address := serveShareStub(t, accountprotocol.Version)

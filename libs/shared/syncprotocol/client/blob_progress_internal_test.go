@@ -78,8 +78,13 @@ func TestProgressTimer_StopPreventsFutureTouchReset(t *testing.T) {
 
 	pt := newProgressTimer(timers, time.Second, cancel)
 	st := timers.timers[0]
+	pt.startDeadline(timers, time.Minute)
+	deadline := timers.timers[1]
 
 	pt.stop()
+	if deadline.stopCount != 1 || deadline.isActive {
+		t.Errorf("the upload deadline remained active after stop")
+	}
 	if st.stopCount != 1 || st.isActive {
 		t.Fatalf("after stop: stopCount=%d isActive=%v, want 1 and false", st.stopCount, st.isActive)
 	}
@@ -308,6 +313,27 @@ func TestProgressTransport_NoBodyAndErrorCleanup(t *testing.T) {
 	}
 }
 
+func TestProgressTransportStopsBothUploadTimersOnFailure(t *testing.T) {
+	t.Parallel()
+	timers := &spyTimers{}
+	failure := errors.New("upload failed")
+	transport := progressTransport{
+		next: roundTripFunc(func(*http.Request) (*http.Response, error) { return nil, failure }),
+		idle: time.Second, timers: timers,
+	}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPut, "https://storage.example.org/blob", http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := transport.RoundTrip(req)
+	if response != nil || !errors.Is(err, failure) {
+		t.Fatalf("upload = (%v, %v), want the transport error", response, err)
+	}
+	if len(timers.timers) != 2 || timers.timers[0].isActive || timers.timers[1].isActive {
+		t.Error("the idle timer and upload deadline must both stop on failure")
+	}
+}
+
 func TestGetUploadDeadline_GrowsWithTheSizeBetweenAMinuteAndAnHour(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -332,9 +358,9 @@ func TestGetDrainTime_GrowsWithTheSizeUpToTwentySeconds(t *testing.T) {
 		want time.Duration
 	}{
 		{-1, 0},
-		{minDrainRate - 1, 0},
-		{minDrainRate, time.Second},
-		{20 * minDrainRate, 20 * time.Second},
+		{8191, 0},
+		{8192, time.Second},
+		{20 * 8192, 20 * time.Second},
 		{64 << 20, 20 * time.Second},
 	} {
 		if got := getDrainTime(tc.size); got != tc.want {
