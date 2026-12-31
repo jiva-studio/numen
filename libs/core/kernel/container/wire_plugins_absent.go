@@ -11,6 +11,7 @@ import (
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/absent"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/healthlist"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 )
 
@@ -24,7 +25,7 @@ func newAbsentExecution(reason plugindomain.UnavailableReason, cause error) *Plu
 			PluginFailures: runtime, ConfigWatcher: runtime, ClientLookup: transport.NewClientLookup(nil),
 		},
 		Watch:     PluginWatch{pluginLifecycle: settings, dependencyReporter: settings, ContentTypeTable: contenttype.Open()},
-		Health:    plugin.NewHealthList(),
+		Health:    healthlist.NewHealthList(),
 		Processes: absent.Processes{},
 	}
 }

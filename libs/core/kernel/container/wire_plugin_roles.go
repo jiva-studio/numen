@@ -4,6 +4,7 @@ import (
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	machineadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/machine"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/healthlist"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/storage"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/toolbridge"
@@ -43,7 +44,7 @@ type PluginSupervision struct {
 	Endpoint         *supervision.Slot[supervision.HostEndpoint]
 	Dependencies     *supervision.Slot[supervision.Dependencies]
 	Storage          *storage.Storage
-	Health           *plugin.HealthList
+	Health           *healthlist.HealthList
 	clock            machineport.Clock
 	libraries        map[string]string
 	account          *identity.Account
@@ -66,7 +67,7 @@ func newPluginRoles(clock PluginClock, target, build string, dirs ...string) (*P
 	services := supervision.NewServices(mode, endpoint.Get, dependencies.Get)
 	services.SetStore(machineadapter.GetStore())
 	sups := supervision.NewSupervisors(errs.Report, services.ClearPlugin)
-	health := plugin.NewHealthList()
+	health := healthlist.NewHealthList()
 	var sink pluginport.HealthSink = health
 	failures := supervision.NewFailures(sups, clock, errs, sink)
 	core := manifest.CoreClaims{SearchFunctions: searchquerydomain.ListFunctionNames(searchquerydomain.GetBuiltinCatalog())}

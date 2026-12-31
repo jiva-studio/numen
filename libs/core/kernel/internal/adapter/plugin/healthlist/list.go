@@ -1,4 +1,5 @@
-package plugin
+// Package healthlist keeps the health reports of the plugins of a running core.
+package healthlist
 
 import (
 	"context"
