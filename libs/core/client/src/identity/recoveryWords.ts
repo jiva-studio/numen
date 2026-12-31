@@ -1,4 +1,4 @@
-import english from '../../../../shared/identity/english.txt?raw'
+import english from './english.txt?raw'
 
 const RECOVERY_WORDS = new Set(english.trim().split(/\s+/))
 

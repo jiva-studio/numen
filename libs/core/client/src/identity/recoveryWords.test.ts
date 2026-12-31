@@ -1,6 +1,20 @@
 /** How the recovery words are read from the text a person typed or pasted. */
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { parseRecoveryWords } from './recoveryWords'
+import { hasKnownRecoveryWords, parseRecoveryWords } from './recoveryWords'
+
+describe('the recovery vocabulary', () => {
+  it('matches the word list embedded in the core', () => {
+    const core = readFileSync(
+      new URL('../../../../shared/identity/english.txt', import.meta.url),
+      'utf8',
+    )
+    const client = readFileSync(new URL('./english.txt', import.meta.url), 'utf8')
+    expect(client.trim().split(/\s+/)).toStrictEqual(core.trim().split(/\s+/))
+    expect(hasKnownRecoveryWords(core.trim().split(/\s+/))).toBe(true)
+    expect(hasKnownRecoveryWords(['unknownword'])).toBe(false)
+  })
+})
 
 const WORDS = ['legal', 'winner', 'thank', 'year']
 

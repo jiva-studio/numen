@@ -142,6 +142,7 @@ export {
   createIdentityClient,
   createLinkClient,
   createWordsAccountClient,
+  hasKnownRecoveryWords,
   parseRecoveryWords,
 } from './identity'
 export {
