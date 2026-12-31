@@ -95,18 +95,6 @@ watch(
 function onLeaveMessage(): void {
   isComposing.value = false
 }
-
-function onChooseRole(role: NoteRole): void {
-  emit('choose-role', role)
-}
-
-function onSend(text: string): void {
-  emit('send', text)
-}
-
-function onRecord(step: 'start' | 'stop' | 'cancel'): void {
-  emit('record', step)
-}
 </script>
 
 <template>
@@ -131,7 +119,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         key="roles"
         :title="textSearch.newNote.title"
         :linked-title="textSearch.newNote.linkedTitle"
-        @choose="onChooseRole"
+        @choose="emit('choose-role', $event)"
       />
       <SearchResults
         v-else-if="isPlexSearch"
@@ -161,7 +149,9 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         @undo="emit('undo-answer')"
       />
     </RiseTransition>
+    <div class="home-foot__fade" aria-hidden="true" />
     <FloatingBar
+      class="home-foot__bar"
       v-model:view="view"
       v-model:query="query"
       v-model:searching="isSearching"
@@ -175,8 +165,8 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       :agent-lock="permission.lock"
       :device="device"
       @open-avatar="emit('open-vaults')"
-      @send="onSend"
-      @record="onRecord"
+      @send="emit('send', $event)"
+      @record="emit('record', $event)"
       @locked="emit('locked', $event)"
     >
       <template v-if="page.kind === 'chat'" #lead>
@@ -200,23 +190,32 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
   z-index: 6;
   inset-inline: 0;
   inset-block-end: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+  display: grid;
+  grid-template-rows: minmax(0, auto) auto;
+  grid-template-columns: minmax(0, 1fr);
   box-sizing: border-box;
   max-block-size: calc(100% - 1.5rem);
-  padding-block-start: var(--numen-float-fade);
-  background: linear-gradient(transparent, var(--numen-surface) 60%);
   pointer-events: none;
 }
 
-.home-foot > * {
+.home-foot__fade,
+.home-foot__bar {
+  grid-area: 2 / 1;
+}
+
+.home-foot__fade {
+  background: linear-gradient(transparent, var(--numen-surface) var(--numen-float-fade));
+}
+
+.home-foot__bar {
+  margin-block-start: var(--numen-float-fade);
   pointer-events: auto;
 }
 
-.home-foot > :not(:last-child) {
+.home-foot > :not(.home-foot__fade, .home-foot__bar) {
   min-block-size: 0;
   margin-inline: 0.75rem;
+  pointer-events: auto;
 }
 
 /* Covers the screen under the card and the bar: a tap there only closes the message. */
