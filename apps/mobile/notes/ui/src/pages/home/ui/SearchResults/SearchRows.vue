@@ -6,8 +6,8 @@ import type { SearchSection } from '../../model/useSearchRows'
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{ sections: readonly SearchSection[]; isSearching: boolean }>()
 defineSlots<{
-  default(props: { row: SearchSection['rows'][number] }): void
-  actions?(): void
+  default: (props: { key: string; row: SearchSection['rows'][number] }) => void
+  actions?: () => void
 }>()
 </script>
 
