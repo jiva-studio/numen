@@ -53,7 +53,15 @@ func (a *Automatic) Update(parent context.Context, isOn bool) {
 // ignores any other event.
 func (a *Automatic) HandleEvent(ctx context.Context, event string) error {
 	vault, ok := host.ReadFilesChangedEvent(event)
-	if !ok || !a.isOn.Load() {
+	if !ok {
+		return nil
+	}
+	return a.Follow(ctx, vault)
+}
+
+// Follow starts the waiting recordings of the vault while automatic transcription is on.
+func (a *Automatic) Follow(ctx context.Context, vault domain.VaultID) error {
+	if !a.isOn.Load() || a.isClosed() {
 		return nil
 	}
 	return a.follower.Execute(ctx, vault)

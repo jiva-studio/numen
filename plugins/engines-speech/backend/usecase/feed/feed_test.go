@@ -141,7 +141,7 @@ func (s *scene) restart(runs *recordedRuns) {
 func newFollower(space *testsupport.Space, lister host.FileChangeLister, runs feed.Runs, report func(string, error)) *feed.Follower {
 	return feed.New(func(domain.VaultID) feed.Vault {
 		return feed.Vault{Feed: lister, Store: space.Folder, Pending: pendingjson.Codec{}}
-	}, runs, report)
+	}, func(context.Context, domain.VaultID) feed.Runs { return runs }, report)
 }
 
 func (s *scene) update(t *testing.T) {
@@ -532,7 +532,7 @@ func TestAPendingFileThatCannotBeEncodedFailsTheUpdate(t *testing.T) {
 	s := newScene(t, ohm)
 	follower := feed.New(func(domain.VaultID) feed.Vault {
 		return feed.Vault{Feed: s.space.Feed, Store: s.space.Folder, Pending: brokenFormat{Codec: pendingjson.Codec{}}}
-	}, s.runs, func(string, error) {})
+	}, func(context.Context, domain.VaultID) feed.Runs { return s.runs }, func(string, error) {})
 
 	if err := follower.Execute(t.Context(), "Lectures"); !errors.Is(err, errFormat) {
 		t.Errorf("Execute = %v, want %v", err, errFormat)

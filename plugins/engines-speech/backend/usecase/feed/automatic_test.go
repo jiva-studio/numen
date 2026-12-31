@@ -246,7 +246,7 @@ func TestAnUpdateCanceledByTheCloseIsNotReported(t *testing.T) {
 	entered := make(chan struct{})
 	s.follower = feed.New(func(domain.VaultID) feed.Vault {
 		return feed.Vault{Feed: s.space.Feed, Store: endlessRead{Folder: s.space.Folder, entered: entered}, Pending: pendingjson.Codec{}}
-	}, s.runs, func(string, error) {})
+	}, func(context.Context, domain.VaultID) feed.Runs { return s.runs }, func(string, error) {})
 	auto := newAutomatic(t, s, func(context.Context) (domain.VaultID, error) { return "Lectures", nil })
 	turnOn(t, auto)
 	<-entered

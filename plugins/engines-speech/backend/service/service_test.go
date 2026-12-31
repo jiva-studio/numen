@@ -286,3 +286,46 @@ func TestFileChangesLeaveBothQueuesUnreadUntilTheModelArrives(t *testing.T) {
 		}
 	})
 }
+
+func TestAWaitingBatchUsesTheRemainingRequestsAndCurrentSettings(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := newWorldWithAudio(t, nil)
+		w.fetchErr = errOffline
+		w.space.Folder.SetFile("requests.json", `{"requests":[{"path":"birds/heron.wav","language":"en"}]}`)
+		w.setFeed("birds/owl.wav")
+		w.background.start(t.Context(), true)
+		synctest.Wait()
+		w.space.Folder.SetFile("requests.json", `{"requests":[]}`)
+		w.background.auto.Update(t.Context(), false)
+		w.fetchErr = nil
+		<-(clock.System{}).StartTimer(time.Minute)
+		synctest.Wait()
+		if reads := w.space.Vault.ListReads(); len(reads) != 0 {
+			t.Errorf("recordings read after cancellation: %v", reads)
+		}
+		if reports := w.queue.ListReports(); len(reports) != 0 {
+			t.Errorf("tasks reported after cancellation: %v", reports)
+		}
+	})
+}
+
+func TestAnUnsupportedLanguageLeavesTheAutomaticRecordingsPending(t *testing.T) {
+	w := newWorldWithAudio(t, nil)
+	w.settings.Apply(map[string]string{hostsettings.SettingLanguage: "la"})
+	w.setFeed(heron)
+	w.background.auto.Update(t.Context(), true)
+	if err := w.handleEvent(t.Context(), "onFilesChanged:Lectures"); err != nil {
+		t.Fatal(err)
+	}
+	if reads := w.space.Vault.ListReads(); len(reads) != 0 {
+		t.Errorf("recordings read without a supported language: %v", reads)
+	}
+	w.settings.Apply(map[string]string{hostsettings.SettingLanguage: "en"})
+	if err := w.handleEvent(t.Context(), "onFilesChanged:Lectures"); err != nil {
+		t.Fatal(err)
+	}
+	w.waitForRuns()
+	if !w.hasTranscript() {
+		t.Error("the recording is missing after the language changed")
+	}
+}

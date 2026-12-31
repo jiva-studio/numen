@@ -69,11 +69,11 @@ func getEvents() []string {
 
 // Follower brings the transcriptions of each vault up to date with its file change feed.
 type Follower struct {
-	open   func(id domain.VaultID) Vault
-	runs   Runs
-	report func(what string, err error)
-	mu     sync.Mutex
-	vaults map[domain.VaultID]*vaultRecordings
+	open    func(id domain.VaultID) Vault
+	getRuns func(ctx context.Context, id domain.VaultID) Runs
+	report  func(what string, err error)
+	mu      sync.Mutex
+	vaults  map[domain.VaultID]*vaultRecordings
 }
 
 // vaultRecordings is what the follower knows of one vault. pending is the recordings whose
@@ -87,10 +87,9 @@ type vaultRecordings struct {
 	started  map[string]*atomic.Bool
 }
 
-// New returns the follower of the vaults open opens, starting the transcriptions through runs. report
-// receives the failure of a start, which is tried again on the next update.
-func New(open func(id domain.VaultID) Vault, runs Runs, report func(what string, err error)) *Follower {
-	return &Follower{open: open, runs: runs, report: report, mu: sync.Mutex{}, vaults: map[domain.VaultID]*vaultRecordings{}}
+// New returns the follower of the vaults open opens. getRuns prepares a batch, returning nil while it must wait.
+func New(open func(id domain.VaultID) Vault, getRuns func(context.Context, domain.VaultID) Runs, report func(what string, err error)) *Follower {
+	return &Follower{open: open, getRuns: getRuns, report: report, mu: sync.Mutex{}, vaults: map[domain.VaultID]*vaultRecordings{}}
 }
 
 func (f *Follower) getVault(id domain.VaultID) *vaultRecordings {
@@ -111,7 +110,7 @@ func (f *Follower) Execute(ctx context.Context, id domain.VaultID) error {
 	one := f.getVault(id)
 	one.mu.Lock()
 	defer one.mu.Unlock()
-	u := update{runs: f.runs, report: f.report, id: id, vault: f.open(id), recordings: one}
+	u := update{runs: nil, report: f.report, id: id, vault: f.open(id), recordings: one}
 	from := changes.Source{Feed: u.vault.Feed, Store: u.vault.Store, CursorFile: CursorFile}
 	if err := one.load(ctx, u.vault, from); err != nil {
 		return err
@@ -120,6 +119,13 @@ func (f *Follower) Execute(ctx context.Context, id domain.VaultID) error {
 		// gomutants:disable-next-line STATEMENT_REMOVE reason="a failed follow keeps its cursor, so the next update replays the same batches, which set and delete by number alone, or the same review, which clears the set first"
 		one.isLoaded = false
 		return fmt.Errorf("follow the file changes: %w", err)
+	}
+	if len(one.pending) == 0 {
+		return nil
+	}
+	u.runs = f.getRuns(ctx, id)
+	if u.runs == nil {
+		return ctx.Err()
 	}
 	return u.startPendingRuns(ctx)
 }
