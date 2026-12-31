@@ -586,6 +586,39 @@ func TestTheBatchQueuesOnlyDueSearchesWithoutAGoodRun(t *testing.T) {
 	}
 }
 
+func TestAReadFailureDoesNotQueueAFirstRun(t *testing.T) {
+	rig := newFakeRig(t, 0)
+	rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
+	rig.store.readErr = errors.New("cache unavailable")
+	due, err := rig.batch.listDueSearches(t.Context(), unitVault, rig.batch.open(unitVault))
+	if err != nil || len(due) != 1 || due[0].path != unitPathA {
+		t.Fatalf("due = %v, err = %v, want the search with the unreadable cache", due, err)
+	}
+	if rig.view.IsRunning(unitVault, unitPathA) {
+		t.Error("the batch queued a first run without reading the cache")
+	}
+}
+
+func TestAnEmptyBatchStopsWaitingForCancellation(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rig := newFakeRig(t, 0)
+		rig.batch.StartRunDue(t.Context(), unitVault)
+		done := make(chan struct{})
+		go func() {
+			rig.interactive.Wait()
+			close(done)
+		}()
+		synctest.Wait()
+		select {
+		case <-done:
+		default:
+			t.Error("the batch still waits for cancellation after finishing its work")
+			rig.batch.Cancel()
+			<-done
+		}
+	})
+}
+
 func TestTheFirstWaitSetsTheWakeTime(t *testing.T) {
 	now := getUnitTime()
 	if got := getEarlierTime(time.Time{}, now); !got.Equal(now) {

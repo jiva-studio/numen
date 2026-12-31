@@ -2,8 +2,18 @@ package refresh
 
 import "testing"
 
+type recordedEdits struct {
+	*edits
+	lastRunID int
+}
+
+func (e *recordedEdits) cancelRun(key watchKey, id int) {
+	e.lastRunID = id
+	e.edits.cancelRun(key, id)
+}
+
 func TestClosingOneOfTwoWatchesKeepsTheRun(t *testing.T) {
-	edits := newEdits()
+	edits := &recordedEdits{edits: newEdits()}
 	watches := &View{watches: newWatchers(), edits: edits}
 	key := watchKey{vault: unitVault, path: unitPathA}
 	_, stopFirst := watches.Watch(unitVault, unitPathA)
@@ -11,6 +21,9 @@ func TestClosingOneOfTwoWatchesKeepsTheRun(t *testing.T) {
 	run, end := edits.start(t.Context(), key, true)
 	defer end()
 	stopFirst()
+	if edits.lastRunID != 0 {
+		t.Errorf("the first watch targeted run %d while another watch was open", edits.lastRunID)
+	}
 	if run.Err() != nil {
 		t.Errorf("the first watch canceled the run: %v", run.Err())
 	}

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"testing"
 	"testing/synctest"
 
@@ -30,10 +29,12 @@ const (
 type testVault struct {
 	*testsupport.Vault
 	isUnlisted bool
+	hasListed  bool
 }
 
 func (v *testVault) ListPathsOfType(ctx context.Context, noteType domain.NoteType) ([]string, error) {
 	if v.isUnlisted {
+		v.hasListed = true
 		return nil, nil
 	}
 	return v.Vault.ListPathsOfType(ctx, noteType)
@@ -62,9 +63,17 @@ func TestMountAndIndexChangesReportAMissingHost(t *testing.T) {
 
 func TestMountRegistersThePluginServices(t *testing.T) {
 	t.Setenv(hostcall.HostPortEnv, "1")
-	handler, err := server.NewLinkedHandler(map[string]string{hostcall.PluginTokenEnv: "test"}, NewApp().Mount)
+	app := NewApp()
+	handler, err := server.NewLinkedHandler(map[string]string{hostcall.PluginTokenEnv: "test"}, app.Mount)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if app.parts == nil || app.parts.hosts.Open == nil || app.parts.hosts.Window == nil || app.parts.hosts.Tasks == nil {
+		t.Fatal("mounting did not connect the plugin to the host")
+	}
+	vault := app.parts.hosts.Open("harbor")
+	if vault.Notes == nil || vault.Lookup == nil || vault.Search == nil || vault.Store == nil || vault.Records == nil {
+		t.Fatal("the plugin cannot read, search or cache the vault")
 	}
 	for _, path := range []string{"/numen.v1.PluginCommandService/RunCommand", "/numen.v1.PluginToolService/ListTools"} {
 		response := httptest.NewRecorder()
@@ -154,24 +163,29 @@ func TestWatchReportsTheFailureOfALaterSend(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		files, searches := testsupport.NewVault(), testsupport.NewSearches()
 		files.WriteFile(testPath, testBody)
-		app := newAppForTest(&testsupport.Window{Vault: domain.Vault{ID: "harbor"}}, &testVault{Vault: files, isUnlisted: true}, searches)
+		vault := &testVault{Vault: files, isUnlisted: true}
+		app := newAppForTest(&testsupport.Window{Vault: domain.Vault{ID: "harbor"}}, vault, searches)
 		failure := errors.New("the tab closed")
 		count := 0
 		ctx, cancel := context.WithCancel(t.Context())
-		defer cancel()
-		err := watchResults(ctx, app.parts, api.WatchResultsRequest{Path: testPath}, func(api.ResultsChange) error {
-			count++
-			if count > 1 {
-				cancel()
-				return failure
-			}
-			return nil
-		})
+		done := make(chan error, 1)
+		go func() {
+			done <- watchResults(ctx, app.parts, api.WatchResultsRequest{Path: testPath}, func(api.ResultsChange) error {
+				count++
+				if count > 1 {
+					return failure
+				}
+				return nil
+			})
+		}()
+		synctest.Wait()
+		cancel()
+		err := <-done
 		app.Wait()
 		if !errors.Is(err, failure) || count != 2 {
 			t.Errorf("watch = %v after %d sends, want the second send to fail", err, count)
 		}
-		if !slices.Equal(app.parts.batch.ListVaults(), []domain.VaultID{"harbor"}) {
+		if !vault.hasListed {
 			t.Error("opening the tab did not start a refresh of the vault")
 		}
 	})
