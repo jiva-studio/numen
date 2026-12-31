@@ -1,11 +1,14 @@
 package server
 
 import (
+	"context"
 	"errors"
+	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
@@ -92,6 +95,45 @@ func TestALinkedHandlerRunsItsClosersWhenTheHostShutsItDown(t *testing.T) {
 
 	if want := []string{"second", "first"}; !slices.Equal(closed, want) {
 		t.Fatalf("closed %v, want %v", closed, want)
+	}
+}
+
+func TestLinkedShutdownWaitsForTheHandler(t *testing.T) {
+	started := make(chan struct{})
+	finished := make(chan struct{})
+	handler, err := NewLinkedHandler(map[string]string{tokenVar: "linked-token"}, func(s *Server) error {
+		s.Register("/block", http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			close(started)
+			<-r.Context().Done()
+			close(finished)
+		}))
+		s.AddCloser(func() error {
+			select {
+			case <-finished:
+				return nil
+			default:
+				return errors.New("the closer ran while the handler was blocked")
+			}
+		})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	web := httptest.NewServer(handler)
+	defer web.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	go handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, http.MethodGet, "/block", nil))
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal("the handler did not start")
+	}
+	client := numenv1connect.NewPluginLifecycleServiceClient(web.Client(), web.URL,
+		connect.WithInterceptors(&bearerAuthInterceptor{token: "linked-token"}))
+	if _, err := client.Shutdown(ctx, connect.NewRequest(&v1.ShutdownRequest{})); err != nil {
+		t.Fatalf("Shutdown: %v", err)
 	}
 }
 
