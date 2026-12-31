@@ -4,11 +4,10 @@
  * view that lists none itself, and with a `newTitle` a button under them that makes a note called so, emitted as `create`.
  */
 import { computed } from 'vue'
-import { ListRow } from '@numen/mobile-ui'
+import { GroupHeading, ListRow } from '@numen/mobile-ui'
 import type { SearchScope } from '@/entities/file'
 import type { ChatTarget } from '@/features/agent-chat'
 import SearchGroups from './SearchGroups.vue'
-import SearchRows from './SearchRows.vue'
 import SearchStatus from './SearchStatus.vue'
 import type { SearchResultsProps } from './SearchResults.types'
 import { NewNoteButton } from '@/features/note-create'
@@ -42,15 +41,6 @@ const isShown = computed<boolean>((wasShown) =>
 )
 
 const hasStatus = computed(() => !hasRows.value && (props.isSearchPending || !showCreate.value))
-
-/* -------------------------------- Handlers -------------------------------- */
-function onOpen(path: string): void {
-  emit('open', path)
-}
-
-function onCreate(): void {
-  emit('create')
-}
 </script>
 
 <template>
@@ -73,27 +63,33 @@ function onCreate(): void {
         :is-pending="isSearchPending"
       />
     </Transition>
-    <SearchRows :sections="sections" is-searching>
-      <template #default="{ row: { file: item, excerpt } }">
-        <ListRow
-          :key="item.path"
-          class="search-match"
-          :title="item.title"
-          :meta="getItemMeta(item, marks, item.path === downloading)"
-          :excerpt="excerpt"
-          :kind="item.kind"
-          is-search-result
-          @open="onOpen(item.path)"
-        />
-      </template>
-    </SearchRows>
+    <TransitionGroup
+      v-for="section in sections"
+      :key="section.title"
+      name="search-row"
+      tag="div"
+      class="search-row-list"
+    >
+      <GroupHeading key="heading" class="search-heading" :title="t(section.title)" />
+      <ListRow
+        v-for="{ file: item, excerpt } in section.rows"
+        :key="`file:${item.path}`"
+        class="search-match"
+        :title="item.title"
+        :meta="getItemMeta(item, marks, item.path === downloading)"
+        :excerpt="excerpt"
+        :kind="item.kind"
+        is-search-result
+        @open="emit('open', item.path)"
+      />
+    </TransitionGroup>
     <template #foot>
       <NewNoteButton
         v-if="showCreate"
         class="search-create"
         :class="{ 'search-create--separated': hasRows }"
         :title="newTitle"
-        @create="onCreate"
+        @create="emit('create')"
       />
     </template>
   </SearchGroups>

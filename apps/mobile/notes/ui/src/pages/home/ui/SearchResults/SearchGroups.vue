@@ -53,19 +53,17 @@ function onScope(id: string): void {
       />
     </template>
     <slot />
-    <section v-if="chats?.length" :aria-label="t('chat.chats')">
-      <GroupHeading class="search-heading" :title="t('chat.chats')" />
-      <ListRow
-        v-for="row in chats"
-        :key="row.target.chatId + '/' + (row.target.messageId ?? '')"
-        :title="row.title"
-        :meta="row.when"
-        :excerpt="row.excerpt"
-        :icon="MessagesSquare"
-        is-search-result
-        @open="emit('target', row.target)"
-      />
-    </section>
+    <GroupHeading v-if="chats?.length" class="search-heading" :title="t('chat.chats')" />
+    <ListRow
+      v-for="row in chats"
+      :key="row.target.chatId + '/' + (row.target.messageId ?? '')"
+      :title="row.title"
+      :meta="row.when"
+      :excerpt="row.excerpt"
+      :icon="MessagesSquare"
+      is-search-result
+      @open="emit('target', row.target)"
+    />
     <template #foot><slot name="foot" /></template>
   </ScrollPane>
 </template>
