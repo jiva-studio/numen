@@ -11,12 +11,21 @@ import (
 func TestSearchPreferenceDoesNotAffectArchiveOrReviveOldResults(t *testing.T) {
 	_, store, clock := createArchive()
 	vaults := archive.NewVaults(func(string) ports.Records { return records.New(store) }, clock)
+	t.Cleanup(func() {
+		if err := vaults.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	first := vaults.GetSearchPreference()
 	if !vaults.CanPublish(first) {
 		t.Fatal("search should be enabled by default")
 	}
 	vaults.Configure(map[string]string{"searchEnabled": "false"})
-	if vaults.CanPublish(first) || vaults.CanPublish(vaults.GetSearchPreference()) {
+	disabled := vaults.GetSearchPreference()
+	if disabled.IsEnabled || disabled.Revision != first.Revision+1 {
+		t.Fatalf("disabled preference: %+v, previous preference: %+v", disabled, first)
+	}
+	if vaults.CanPublish(first) || vaults.CanPublish(disabled) {
 		t.Fatal("disabled search published results")
 	}
 	a := vaults.GetArchive(t.Context(), "writing")
@@ -26,7 +35,11 @@ func TestSearchPreferenceDoesNotAffectArchiveOrReviveOldResults(t *testing.T) {
 		t.Fatalf("archive: %+v, %v", list, err)
 	}
 	vaults.Configure(map[string]string{"searchEnabled": "true"})
-	if vaults.CanPublish(first) || !vaults.CanPublish(vaults.GetSearchPreference()) {
+	enabled := vaults.GetSearchPreference()
+	if enabled.Revision != disabled.Revision+1 {
+		t.Fatalf("enabled preference: %+v, previous preference: %+v", enabled, disabled)
+	}
+	if vaults.CanPublish(first) || !vaults.CanPublish(enabled) {
 		t.Fatal("an earlier search survived a change of consent")
 	}
 }
@@ -34,6 +47,11 @@ func TestSearchPreferenceDoesNotAffectArchiveOrReviveOldResults(t *testing.T) {
 func TestSearchPreferenceKeepsDisabledStateOnPartialConfiguration(t *testing.T) {
 	_, _, clock := createArchive()
 	vaults := archive.NewVaults(func(string) ports.Records { return ports.Records{} }, clock)
+	initial := vaults.GetSearchPreference()
+	vaults.Configure(map[string]string{})
+	if got := vaults.GetSearchPreference(); got != initial {
+		t.Fatalf("partial update changed the enabled preference: %+v", got)
+	}
 	vaults.Configure(map[string]string{"searchEnabled": "false"})
 	disabled := vaults.GetSearchPreference()
 	vaults.Configure(map[string]string{})
@@ -41,7 +59,14 @@ func TestSearchPreferenceKeepsDisabledStateOnPartialConfiguration(t *testing.T) 
 		t.Fatalf("partial update changed the switch: %+v", got)
 	}
 	vaults.Configure(map[string]string{"searchEnabled": "invalid"})
-	if vaults.GetSearchPreference().IsEnabled {
-		t.Fatal("invalid configuration enabled search")
+	if got := vaults.GetSearchPreference(); got != disabled {
+		t.Fatalf("invalid configuration changed the disabled preference: %+v", got)
+	}
+	if err := vaults.Close(); err != nil {
+		t.Fatal(err)
+	}
+	vaults.Configure(map[string]string{"searchEnabled": "true"})
+	if got := vaults.GetSearchPreference(); got != disabled {
+		t.Fatalf("configuration after close changed the preference: %+v", got)
 	}
 }
