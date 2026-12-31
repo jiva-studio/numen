@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/performance"
@@ -66,6 +67,9 @@ func TestScorePairsBatchesAtMostEightPairs(t *testing.T) {
 	}
 	var sizes []int
 	pass := func(_ context.Context, batch []tokenizer.Encoding) ([]float32, error) {
+		if len(batch) == 0 || len(sizes) >= 2 {
+			t.Fatalf("unexpected batch of %d after %v", len(batch), sizes)
+		}
 		sizes = append(sizes, len(batch))
 		scores := make([]float32, len(batch))
 		for i, pair := range batch {
@@ -99,12 +103,104 @@ func TestScorePairsLimitsTheBatchByThePaddedLength(t *testing.T) {
 		}
 		var sizes []int
 		_, err := scorePairs(t.Context(), pairs, 1024, func(_ context.Context, batch []tokenizer.Encoding) ([]float32, error) {
+			if len(batch) == 0 || len(sizes) >= len(tc.want) {
+				t.Fatalf("length %d: unexpected batch of %d after %v", tc.length, len(batch), sizes)
+			}
 			sizes = append(sizes, len(batch))
 			return make([]float32, len(batch)), nil
 		})
 		if err != nil || !slices.Equal(sizes, tc.want) {
 			t.Errorf("length %d: batch sizes = %v, error = %v, want %v", tc.length, sizes, err, tc.want)
 		}
+	}
+}
+
+func TestPadBatchRoundsTheLongestPairToTheNextBucket(t *testing.T) {
+	pool := newPaddingPool()
+	for _, tc := range []struct {
+		length, limit, want int
+	}{
+		{64, 1024, 64}, {65, 1024, 128}, {128, 1024, 128}, {129, 1024, 256},
+		{256, 1024, 256}, {257, 1024, 512}, {512, 1024, 512}, {513, 1024, 1024},
+		{513, 768, 768}, {1024, 1536, 1024}, {1025, 1536, 1536},
+	} {
+		pairs := []tokenizer.Encoding{{IDs: []int{9}}, {IDs: make([]int, tc.length)}}
+		rows, seq, padded := padBatch(pool, pairs, 7, tc.limit)
+		if rows != 2 || seq != tc.want || len(padded.ids) != 2*tc.want {
+			t.Fatalf("length %d, limit %d: got %d rows of %d, want 2 rows of %d", tc.length, tc.limit, rows, seq, tc.want)
+		}
+		if padded.ids[seq-1] != 7 || padded.mask[seq-1] != 0 || padded.mask[seq] != 1 {
+			t.Errorf("length %d: padding crossed the row boundary", tc.length)
+		}
+		pool.Put(padded)
+	}
+}
+
+func TestAttentionBudgetAtTheProfileLimit(t *testing.T) {
+	if !isWithinBudget(8, 512, 512, 8) || isWithinBudget(8, 513, 513, 8) {
+		t.Error("eight pairs fit at 512 tokens and exceed the budget at 513")
+	}
+}
+
+func TestPadBatchClearsThePreviousTokenTypesAndFillsEveryRow(t *testing.T) {
+	pool := newPaddingPool()
+	pairs := []tokenizer.Encoding{
+		{IDs: []int{4, 5, 6}, TypeIDs: []int{0, 1, 1}},
+		{IDs: []int{8, 9}, TypeIDs: []int{1, 1}},
+	}
+	_, seq, first := padBatch(pool, pairs, 7, 512)
+	if !slices.Equal(first.ids[:4], []int64{4, 5, 6, 7}) || !slices.Equal(first.types[:4], []int64{0, 1, 1, 0}) {
+		t.Errorf("first row: ids %v, types %v", first.ids[:4], first.types[:4])
+	}
+	if !slices.Equal(first.ids[seq:seq+3], []int64{8, 9, 7}) || !slices.Equal(first.types[seq:seq+3], []int64{1, 1, 0}) {
+		t.Errorf("second row: ids %v, types %v", first.ids[seq:seq+3], first.types[seq:seq+3])
+	}
+	pool.Put(first)
+	_, _, next := padBatch(pool, []tokenizer.Encoding{{IDs: []int{3}}}, 7, 512)
+	if !slices.Equal(next.mask[:3], []int64{1, 0, 0}) || !slices.Equal(next.types[:3], []int64{0, 0, 0}) {
+		t.Errorf("reused row: mask %v, types %v", next.mask[:3], next.types[:3])
+	}
+}
+
+func TestPadBatchAcceptsAnEmptyPoolAndAReusedRow(t *testing.T) {
+	pool := &sync.Pool{}
+	pairs := []tokenizer.Encoding{{IDs: []int{4}}}
+	_, seq, initial := padBatch(pool, pairs, 7, 512)
+	if len(initial.ids) != seq || initial.ids[0] != 4 {
+		t.Fatalf("empty pool gave %v for a row of %d tokens", initial.ids, seq)
+	}
+	firstID := &initial.ids[0]
+	pool.New = func() any { return initial }
+	_, _, reused := padBatch(pool, pairs, 7, 512)
+	if reused != initial || &reused.ids[0] != firstID {
+		t.Error("a row of the same length lost its backing storage")
+	}
+}
+
+func TestScorePairsBatchesByLengthAndKeepsTiesInDocumentOrder(t *testing.T) {
+	pairs := []tokenizer.Encoding{
+		{IDs: make([]int, 513)}, {IDs: []int{2}}, {IDs: []int{3}}, {IDs: make([]int, 512)},
+	}
+	pairs[0].IDs[0], pairs[3].IDs[0] = 1, 4
+	var batches [][]int
+	scores, err := scorePairs(t.Context(), pairs, 1024, func(_ context.Context, batch []tokenizer.Encoding) ([]float32, error) {
+		ids := make([]int, len(batch))
+		out := make([]float32, len(batch))
+		for i, pair := range batch {
+			ids[i] = pair.IDs[0]
+			out[i] = float32(ids[i])
+		}
+		batches = append(batches, ids)
+		return out, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(batches) != 2 || !slices.Equal(batches[0], []int{2, 3, 4}) || !slices.Equal(batches[1], []int{1}) {
+		t.Errorf("batches = %v, want [[2 3 4] [1]]", batches)
+	}
+	if !slices.Equal(scores, []float32{1, 2, 3, 4}) {
+		t.Errorf("scores = %v, want the document order", scores)
 	}
 }
 

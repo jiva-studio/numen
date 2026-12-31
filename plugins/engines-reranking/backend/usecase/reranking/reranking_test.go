@@ -416,6 +416,10 @@ func TestRerankWithTheWrongNumberOfScoresIsTryNext(t *testing.T) {
 }
 
 func TestCanceledCallDoesNotCancelTheLoad(t *testing.T) {
+	synctest.Test(t, checkCanceledCallKeepsTheLoad)
+}
+
+func checkCanceledCallKeepsTheLoad(t *testing.T) {
 	open := newOpener()
 	open.release = make(chan struct{})
 	open.started = make(chan context.Context, 2)
@@ -590,6 +594,10 @@ func TestRerankReloadsWhenProfileFilesChange(t *testing.T) {
 }
 
 func TestRerankAfterCloseReturnsTryNext(t *testing.T) {
+	synctest.Test(t, checkRerankAfterClose)
+}
+
+func checkRerankAfterClose(t *testing.T) {
 	open := newOpener()
 	r, err := reranking.New(shippedSource{}, open.open, grantTurn, (&reports{}).report)
 	if err != nil {
@@ -622,6 +630,10 @@ func (w watchDoneCtx) Done() <-chan struct{} {
 }
 
 func TestRerankOtherModelIgnoresFailedLoad(t *testing.T) {
+	synctest.Test(t, checkOtherModelAfterFailedLoad)
+}
+
+func checkOtherModelAfterFailedLoad(t *testing.T) {
 	started := make(chan struct{}, 2)
 	release := make(chan struct{})
 	openFn := func(_ context.Context, p profile.Profile) (ports.Scorer, error) {
@@ -684,6 +696,10 @@ func TestRerankOtherModelIgnoresFailedLoad(t *testing.T) {
 }
 
 func TestConcurrentRerankSharesActiveLoad(t *testing.T) {
+	synctest.Test(t, checkConcurrentCallsShareLoad)
+}
+
+func checkConcurrentCallsShareLoad(t *testing.T) {
 	open := newOpener()
 	open.started = make(chan context.Context, 4)
 	open.release = make(chan struct{})
@@ -730,6 +746,10 @@ func TestConcurrentRerankSharesActiveLoad(t *testing.T) {
 }
 
 func TestCloseCancelsAndWaitsForActiveLoad(t *testing.T) {
+	synctest.Test(t, checkCloseCancelsLoad)
+}
+
+func checkCloseCancelsLoad(t *testing.T) {
 	started := make(chan struct{}, 1)
 	var finished atomic.Bool
 	var ctxCanceled atomic.Bool
