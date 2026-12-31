@@ -99,8 +99,9 @@ func TestFormatLimits(t *testing.T) {
 		"audio/wav;format=S16LE;rate=16000;channels=1",
 		"audio/x-raw;format=S16LE;rate=16000;channels=1;broken",
 	} {
-		if _, _, err := parseFormat(format); !errors.Is(err, dictate.ErrUnsupportedFormat) {
-			t.Errorf("invalid format %q: %v", format, err)
+		rate, channels, err := parseFormat(format)
+		if !errors.Is(err, dictate.ErrUnsupportedFormat) || rate != 0 || channels != 0 {
+			t.Errorf("invalid format %q: %d Hz, %d channels, %v", format, rate, channels, err)
 		}
 	}
 }
