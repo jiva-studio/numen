@@ -44,6 +44,7 @@ type HistoryReferences interface {
 
 // HistoryContents removes kept contents.
 type HistoryContents interface {
+	RunLocked(ctx context.Context, run func() error) error
 	RemoveContent(ctx context.Context, hash string) error
 }
 
@@ -101,16 +102,24 @@ func (u *HistoryData) claim(ctx context.Context, v domain.Vault) (func() error, 
 }
 
 func (u *HistoryData) remove(ctx context.Context, v domain.Vault) error {
-	hashes, err := u.entries.ListVaultHashes(ctx, v.ID)
-	if err != nil {
-		return err
-	}
-	if err := u.entries.RemoveVaultEntries(ctx, v.ID); err != nil {
+	var hashes []string
+	if err := u.contents.RunLocked(ctx, func() error {
+		var err error
+		hashes, err = u.entries.ListVaultHashes(ctx, v.ID)
+		if err != nil {
+			return err
+		}
+		return u.entries.RemoveVaultEntries(ctx, v.ID)
+	}); err != nil {
 		return err
 	}
 	if err := u.removeFiles(ctx, v); err != nil {
 		return err
 	}
+	return u.contents.RunLocked(ctx, func() error { return u.removeContents(ctx, hashes) })
+}
+
+func (u *HistoryData) removeContents(ctx context.Context, hashes []string) error {
 	referenced, err := u.references.ListReferencedHashes(ctx)
 	if err != nil {
 		return err

@@ -1,4 +1,4 @@
-package derivedfile
+package fileclaim
 
 import (
 	"errors"
@@ -9,7 +9,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-func acquireFileLock(path string) (func() error, error) {
+// Acquire claims the path across processes until the returned function releases it.
+func Acquire(path string) (func() error, error) {
 	name, err := windows.UTF16PtrFromString(path)
 	if err != nil {
 		return nil, &os.PathError{Op: "open", Path: path, Err: err}

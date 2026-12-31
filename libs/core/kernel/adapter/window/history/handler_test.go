@@ -43,7 +43,7 @@ func openGarden(t *testing.T) (numenv1connect.HistoryServiceClient, domain.Vault
 		t.Fatal(err)
 	}
 	testsupport.CloseAfter(t, db)
-	objects := historyobjects.New(filepath.Join(filepath.Dir(indexPath), "history"))
+	objects := historyobjects.New(filepath.Join(filepath.Dir(indexPath), "history"), testsupport.NewClock())
 	writers := vaultwriter.VaultWriters{
 		Locks: vaultwriter.NewLocks(), History: historylog.NewRecorder(db.Vaults().History(), objects, testsupport.NewClock(), testsupport.NewEntropy(), testsupport.NewHistoryLimits()),
 	}

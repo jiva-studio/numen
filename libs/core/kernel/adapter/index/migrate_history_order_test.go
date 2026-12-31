@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/historylog"
 	historydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/history"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/historyobjects"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/shared/note/ulid"
 )
@@ -56,7 +57,8 @@ func TestEveryEntryOfTheHistoryHasAULIDOfItsTime(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer testsupport.Close(t, db)
-	recorder := historylog.NewRecorder(db.Vaults().History(), nil, clock, testsupport.NewEntropy(), testsupport.NewHistoryLimits())
+	objects := historyobjects.New(filepath.Join(filepath.Dir(path), "history"), clock)
+	recorder := historylog.NewRecorder(db.Vaults().History(), objects, clock, testsupport.NewEntropy(), testsupport.NewHistoryLimits())
 	if err := recorder.Record(ctx, historydomain.Change{Vault: "01KEPT", Kind: historydomain.KindMove, Path: "Ice.md", PathBefore: "Cold.md"}); err != nil {
 		t.Fatal(err)
 	}

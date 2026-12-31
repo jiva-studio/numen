@@ -1,6 +1,6 @@
 //go:build unix
 
-package derivedfile
+package fileclaim
 
 import (
 	"errors"
@@ -10,7 +10,8 @@ import (
 	"syscall"
 )
 
-func acquireFileLock(path string) (func() error, error) {
+// Acquire claims the path across processes until the returned function releases it.
+func Acquire(path string) (func() error, error) {
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o644)
 	if err != nil {
 		return nil, err

@@ -13,19 +13,54 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	historydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/history"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/fileclaim"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
+const claimInterval = 10 * time.Millisecond
+
 // Objects is the folder of the contents.
 type Objects struct {
-	dir string
+	dir   string
+	timer machineport.Timer
 }
 
 // New returns the contents kept under dir.
-func New(dir string) *Objects {
-	return &Objects{dir: dir}
+func New(dir string, timer machineport.Timer) *Objects {
+	return &Objects{dir: dir, timer: timer}
+}
+
+// RunLocked holds the claim shared by every vault and process of the index. A caller takes any
+// vault claim first, then this claim, and opens its index transactions inside run.
+func (o *Objects) RunLocked(ctx context.Context, run func() error) (err error) {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(o.dir, 0o755); err != nil {
+		return fmt.Errorf("open the history folder: %w", err)
+	}
+	path := filepath.Join(o.dir, "objects.claim")
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		release, claimErr := fileclaim.Acquire(path)
+		if claimErr == nil {
+			defer func() { err = errors.Join(err, release()) }()
+			return run()
+		}
+		if !errors.Is(claimErr, vault.ErrClaimed) {
+			return fmt.Errorf("claim the history contents: %w", claimErr)
+		}
+		if err := o.timer.Wait(ctx, claimInterval); err != nil {
+			return err
+		}
+	}
 }
 
 // PutContent keeps the content and returns its hash. A content already kept is written once.

@@ -26,6 +26,7 @@ type EntryAdder interface {
 
 // ContentKeeper keeps a content under its hash.
 type ContentKeeper interface {
+	RunLocked(ctx context.Context, run func() error) error
 	PutContent(ctx context.Context, content []byte) (string, error)
 }
 
@@ -156,6 +157,12 @@ func (u *ReadFiles) addEntries(ctx context.Context, v domain.Vault, name string,
 	if err != nil || len(unknown) == 0 {
 		return err
 	}
+	return u.contents.RunLocked(ctx, func() error {
+		return u.keepEntries(ctx, v.ID, name, file, unknown)
+	})
+}
+
+func (u *ReadFiles) keepEntries(ctx context.Context, vaultID domain.VaultID, name string, file historydomain.File, unknown []historydomain.SharedEntry) error {
 	for _, one := range unknown {
 		for _, hash := range []string{one.Entry.HashBefore, one.Entry.HashAfter} {
 			if content, isHeld := file.Contents[hash]; isHeld {
@@ -165,5 +172,5 @@ func (u *ReadFiles) addEntries(ctx context.Context, v domain.Vault, name string,
 			}
 		}
 	}
-	return u.entries.AddShared(ctx, v.ID, name, unknown)
+	return u.entries.AddShared(ctx, vaultID, name, unknown)
 }
