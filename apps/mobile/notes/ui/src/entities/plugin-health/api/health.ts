@@ -10,16 +10,17 @@ import type { HealthLine } from '../lib/line'
 /** The health items of every plugin over the transport of the core. */
 export const createPluginHealthApi = (transport: Transport) => {
   const health = createHealthWatchClient(createHealthClients(transport))
-  const items = shallowRef<readonly PluginHealthItem[]>([])
+  const report = shallowRef<{ items: readonly PluginHealthItem[]; cleared: readonly string[] }>({
+    items: [],
+    cleared: [],
+  })
   const known = computed(() =>
-    items.value.map(
-      (item): HealthLine => ({
-        id: `${item.pluginId}/${item.key}`,
-        key: item.key,
-        text: getPluginText(item.pluginId, item.text, item.params),
-        severity: item.severity,
-      }),
-    ),
+    report.value.items.map((item): HealthLine => ({
+      id: `${item.pluginId}/${item.key}`,
+      key: item.key,
+      text: getPluginText(item.pluginId, item.text, item.params),
+      severity: item.severity,
+    })),
   )
   let followers = 0
   let following = new AbortController()
@@ -28,7 +29,7 @@ export const createPluginHealthApi = (transport: Transport) => {
     const isStopped = (): boolean => signal.aborted
     while (!isStopped()) {
       try {
-        for await (const next of health.watchHealth(signal)) items.value = next
+        for await (const next of health.watchReports(signal)) report.value = next
       } catch {
         if (isStopped()) return
       }
@@ -39,6 +40,7 @@ export const createPluginHealthApi = (transport: Transport) => {
   return {
     /** The items the core sent last, kept while they are not followed. */
     known,
+    cleared: computed(() => report.value.cleared),
     /**
      * Keeps `known` up to date until the function returned is called. All followers share one stream, which is opened
      * again after a pause when the core ends it or it fails.

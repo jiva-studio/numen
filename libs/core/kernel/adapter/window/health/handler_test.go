@@ -72,8 +72,9 @@ func TestAWindowSeesTheItemAFrontendReportsAndItsClear(t *testing.T) {
 	if !stream.Receive() {
 		t.Fatal(stream.Err())
 	}
-	if got := stream.Msg().GetItems(); len(got) != 1 || got[0].GetKey() != plugin.HealthKeyStart {
-		t.Errorf("list after the clear = %v, want the start item", got)
+	if got := stream.Msg().GetItems(); len(got) != 2 || got[0].GetKey() != plugin.HealthKeyStart ||
+		got[1].GetKey() != "names" || got[1].GetSeverity() != v1.HealthSeverity_HEALTH_SEVERITY_OK {
+		t.Errorf("list after the clear = %v, want the start item and the confirmed clear", got)
 	}
 }
 

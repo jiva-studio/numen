@@ -78,14 +78,23 @@ const readItem = (item: HealthItem): PluginHealthItem => ({
 })
 
 /** The health items over the plugin health service, for a window that reports none. */
-export function createHealthWatchClient(
-  rpc: Pick<HealthRpc, 'watchHealth'>,
-): Pick<HealthClient, 'watchHealth'> {
-  return {
-    watchHealth: async function* (signal) {
-      for await (const update of rpc.watchHealth({}, { signal })) {
-        yield update.items.filter((item) => item.severity !== HealthSeverity.OK).map(readItem)
+export function createHealthWatchClient(rpc: Pick<HealthRpc, 'watchHealth'>) {
+  async function* watchReports(signal: AbortSignal) {
+    for await (const update of rpc.watchHealth({}, { signal })) {
+      const items: PluginHealthItem[] = []
+      const cleared: string[] = []
+      for (const item of update.items) {
+        if (item.severity === HealthSeverity.OK) cleared.push(`${item.pluginId}/${item.key}`)
+        else items.push(readItem(item))
       }
+      yield { items, cleared }
+    }
+  }
+
+  return {
+    watchReports,
+    watchHealth: async function* (signal: AbortSignal) {
+      for await (const report of watchReports(signal)) yield report.items
     },
   }
 }

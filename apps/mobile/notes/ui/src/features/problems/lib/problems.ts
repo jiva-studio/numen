@@ -31,6 +31,7 @@ export interface ProblemSources {
   readonly subscription: Subscription | null | undefined
   readonly isSubscriptionConfirmed: boolean
   readonly health: readonly HealthLine[]
+  readonly clearedHealth?: readonly string[]
 }
 
 /** The key of the health item that says the subscription ended, will end, or is missing. */
