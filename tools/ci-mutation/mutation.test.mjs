@@ -261,9 +261,11 @@ test('the phone keeps the Storybook utilities its Vitest config imports through 
   assert.ok(phone.testdata.includes('libs/plugin/sdk-ts/src'))
 })
 
-test('the editor keeps the plugins folder its test helpers read', () => {
+test('the editor keeps the plugins folder and the translations of its aliased plugin manager', () => {
   const editor = getTargets().find((one) => one.at === 'apps/desktop/notes/ui')
   assert.ok(editor.testdata.includes('plugins'))
+  assert.ok(editor.testdata.includes('libs/plugin/manager/src'))
+  assert.ok(editor.testdata.includes('libs/plugin/manager/locales'))
 })
 
 test('the tree yields the core module and the components package, with what their tests read', () => {

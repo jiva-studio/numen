@@ -5,10 +5,12 @@ export type MessageKey = keyof typeof en
 
 type Texts = Readonly<Record<MessageKey, string>>
 
+// Stryker disable StringLiteral,BooleanLiteral,ObjectLiteral: Vite requires literal glob arguments
 const TEXTS = import.meta.glob<Texts>('../locales/*.json', {
   eager: true,
   import: 'default',
 })
+// Stryker restore StringLiteral,BooleanLiteral,ObjectLiteral
 
 let readLanguage = (): string => 'en'
 

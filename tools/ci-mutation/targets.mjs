@@ -125,7 +125,7 @@ export const nameTargets = (found) => {
  * Folders outside `at` that the tests read, from the relative specifiers in
  * their source: `../../shared/protocol/testdata/templates.json` from a test in `at`
  * keeps `…/protocol/testdata`, and a specifier naming one of `folders` keeps
- * that folder.
+ * that folder. A package's src folder also brings its sibling locales folder.
  */
 export const findTestdata = (at, tests, folders = new Set()) => {
   const kept = new Set()
@@ -133,7 +133,12 @@ export const findTestdata = (at, tests, folders = new Set()) => {
     for (const [, specifier] of source.matchAll(/['"](\.\.?\/[^'"?]+)(?:\?[^'"]*)?['"]/g)) {
       const resolved = normalize(join(dirname(path), specifier)).replace(/\/$/, '')
       if (resolved === at || resolved.startsWith(`${at}/`) || resolved.startsWith('..')) continue
-      kept.add(folders.has(resolved) ? resolved : dirname(resolved))
+      const folder = folders.has(resolved) ? resolved : dirname(resolved)
+      kept.add(folder)
+      if (folder.endsWith('/src')) {
+        const locales = join(dirname(folder), 'locales')
+        if (folders.has(locales)) kept.add(locales)
+      }
     }
   }
   const sorted = [...kept].sort((a, b) => a.localeCompare(b))
