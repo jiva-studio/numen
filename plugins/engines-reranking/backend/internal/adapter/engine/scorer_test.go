@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/performance"
@@ -99,6 +100,9 @@ func TestScorePairsLimitsTheBatchByThePaddedLength(t *testing.T) {
 		}
 		var sizes []int
 		_, err := scorePairs(t.Context(), pairs, 1024, func(_ context.Context, batch []tokenizer.Encoding) ([]float32, error) {
+			if len(batch) == 0 || len(sizes) >= len(tc.want) {
+				t.Fatalf("length %d: unexpected batch of %d after %v", tc.length, len(batch), sizes)
+			}
 			sizes = append(sizes, len(batch))
 			return make([]float32, len(batch)), nil
 		})
@@ -126,6 +130,47 @@ func TestPadBatchRoundsTheLongestPairToTheNextBucket(t *testing.T) {
 			t.Errorf("length %d: padding crossed the row boundary", tc.length)
 		}
 		pool.Put(padded)
+	}
+}
+
+func TestAttentionBudgetAtTheProfileLimit(t *testing.T) {
+	if !isWithinBudget(8, 512, 512, 8) || isWithinBudget(8, 513, 513, 8) {
+		t.Error("eight pairs fit at 512 tokens and exceed the budget at 513")
+	}
+}
+
+func TestPadBatchClearsThePreviousTokenTypesAndFillsEveryRow(t *testing.T) {
+	pool := newPaddingPool()
+	pairs := []tokenizer.Encoding{
+		{IDs: []int{4, 5, 6}, TypeIDs: []int{0, 1, 1}},
+		{IDs: []int{8, 9}, TypeIDs: []int{1, 1}},
+	}
+	_, seq, first := padBatch(pool, pairs, 7, 512)
+	if !slices.Equal(first.ids[:4], []int64{4, 5, 6, 7}) || !slices.Equal(first.types[:4], []int64{0, 1, 1, 0}) {
+		t.Errorf("first row: ids %v, types %v", first.ids[:4], first.types[:4])
+	}
+	if !slices.Equal(first.ids[seq:seq+3], []int64{8, 9, 7}) || !slices.Equal(first.types[seq:seq+3], []int64{1, 1, 0}) {
+		t.Errorf("second row: ids %v, types %v", first.ids[seq:seq+3], first.types[seq:seq+3])
+	}
+	pool.Put(first)
+	_, _, next := padBatch(pool, []tokenizer.Encoding{{IDs: []int{3}}}, 7, 512)
+	if !slices.Equal(next.mask[:3], []int64{1, 0, 0}) || !slices.Equal(next.types[:3], []int64{0, 0, 0}) {
+		t.Errorf("reused row: mask %v, types %v", next.mask[:3], next.types[:3])
+	}
+}
+
+func TestPadBatchAcceptsAnEmptyPoolAndAReusedRow(t *testing.T) {
+	pool := &sync.Pool{}
+	pairs := []tokenizer.Encoding{{IDs: []int{4}}}
+	_, seq, initial := padBatch(pool, pairs, 7, 512)
+	if len(initial.ids) != seq || initial.ids[0] != 4 {
+		t.Fatalf("empty pool gave %v for a row of %d tokens", initial.ids, seq)
+	}
+	firstID := &initial.ids[0]
+	pool.New = func() any { return initial }
+	_, _, reused := padBatch(pool, pairs, 7, 512)
+	if reused != initial || &reused.ids[0] != firstID {
+		t.Error("a row of the same length lost its backing storage")
 	}
 }
 
