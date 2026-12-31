@@ -18,6 +18,7 @@ export function useNotePaths(
   const addresses = computed<readonly string[]>((previous) => {
     const texts = [
       ...talk.chats.value.flatMap(({ turns }) => turns.filter(({ isMine }) => !isMine)),
+      ...(talk.card.value?.previous.filter(({ isMine }) => !isMine) ?? []),
       talk.answers.live.value?.turn,
       talk.card.value,
     ].map((reply) => reply?.text ?? '')

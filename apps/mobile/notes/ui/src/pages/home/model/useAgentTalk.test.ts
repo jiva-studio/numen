@@ -267,7 +267,14 @@ describe('a message sent outside a chat page', () => {
     await opened.send('Yes, add it')
 
     const { card } = opened.talk.talk
-    expect(card.value).toMatchObject({ text: 'Re: Yes, add it', isRunning: false })
+    expect(card.value).toMatchObject({
+      previous: [
+        { isMine: false, text: 'Re: Plan the beds' },
+        { isMine: true, text: 'Yes, add it' },
+      ],
+      text: 'Re: Yes, add it',
+      isRunning: false,
+    })
     opened.talk.openChat(card.value?.chatId ?? '')
     await flushPromises()
 
@@ -317,6 +324,7 @@ describe('a message sent outside a chat page', () => {
     await opened.send('Plan the beds')
     opened.talk.talk.dismiss()
     await opened.send('Yes, add it')
+    expect(opened.talk.talk.card.value).toMatchObject({ previous: [], text: 'Re: Yes, add it' })
     opened.talk.openChat(listChatIds(opened)[0] ?? '')
     await flushPromises()
     opened.stack.pop()
@@ -339,7 +347,7 @@ describe('a message sent outside a chat page', () => {
 
     expect(listChatIds(opened)[1]).not.toBe(first)
     expect(opened.archive.chats.has(first)).toBe(false)
-    expect(opened.talk.talk.card.value).toMatchObject({ text: 'Re: Order peas' })
+    expect(opened.talk.talk.card.value).toMatchObject({ previous: [], text: 'Re: Order peas' })
     expect(opened.errors).toEqual([])
   })
 
@@ -415,6 +423,15 @@ describe('a message sent outside a chat page', () => {
     expect(opened.getQuestions()).toHaveLength(2)
     expect(second === first).toBe(isContinued)
     expect(listEarlier(opened)[1]).toHaveLength(isContinued ? 2 : 0)
+    expect(opened.talk.talk.card.value).toMatchObject({
+      chatId: second,
+      previous: isContinued
+        ? [
+            { isMine: false, text: 'Re: Plan the beds' },
+            { isMine: true, text: 'Yes, add it' },
+          ]
+        : [],
+    })
   })
 
   it('leaves the chat started while the age of the last one was read', async () => {

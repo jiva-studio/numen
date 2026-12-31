@@ -16,14 +16,15 @@ export function createChatsArchive(
   days: Readonly<Partial<Record<string, number>>> = {},
 ): chathistorytest.MemoryArchive {
   const year = new Date(getNow()).getFullYear()
-  let time = FIRST_TIME
-  const archive = chathistorytest.createMemoryArchive(() => time)
+  let time: number | undefined = FIRST_TIME
+  const archive = chathistorytest.createMemoryArchive(() => time ?? getNow())
   // The memory archive takes a turn and its time as it is called, so every chat is there once this returns.
   const seeded = chats.flatMap((chat) => {
     const day = days[chat.id]
     time = day === undefined ? FIRST_TIME : new Date(year, 0, day, 12).getTime()
     return seedChat(archive, chat)
   })
+  time = undefined
   runInBackground(Promise.all(seeded), reportFailure)
   const getTitle = <T extends { readonly chatId: string; readonly title: string }>(summary: T) => ({
     ...summary,

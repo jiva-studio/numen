@@ -66,6 +66,17 @@ describe('an answer card', () => {
     expect(card.get('.answer-card__open').text()).toBe('Open chat')
   })
 
+  it('keeps the conversation and the way to the chat while the next reply is empty', async () => {
+    const card = mount(AnswerCard, {
+      props: { title: 'Numen', text: '', openLabel: 'Open chat', isRunning: true },
+      slots: { before: '<p>Peas</p><p>When?</p>' },
+    })
+    expect(card.get('button').text()).toBe('Open chat')
+    expect(card.text()).toContain('PeasWhen?')
+    await card.setProps({ text: 'In March' })
+    expect(card.text()).toContain('PeasWhen?In March')
+  })
+
   it('shows its title once the agent is done', () => {
     const card = mountCard({ step: 'note write Seeds' })
     expect(card.text()).toContain('Numen')

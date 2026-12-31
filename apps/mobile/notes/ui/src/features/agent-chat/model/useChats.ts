@@ -7,6 +7,7 @@ import {
   getUndoneText,
   setRunUndo,
   type Chat,
+  type ChatTurn,
   type LiveTurn,
   type Reply,
   type ReplyAction,
@@ -20,11 +21,12 @@ import { useChatArchive } from './useChatArchive'
 interface ShownAnswer extends LiveTurn {
   readonly chatId: string
   readonly run: number
+  readonly previous: readonly ChatTurn[]
   readonly agentRun?: string
 }
 
 /** The card above the bar: the answer, what the person can do with it, and the line that says how its undo went. */
-interface Card extends ShownAnswer {
+interface Card extends Omit<ShownAnswer, 'run'> {
   readonly actions: readonly ReplyAction[]
   readonly note?: string | undefined
 }
@@ -54,15 +56,20 @@ export function useChats(options: ChatsOptions) {
 
   const showTurn = (chatId: string, run: number, turn: LiveTurn): void => {
     if (live.value?.run === run) live.value = { chatId, run, turn }
-    if (isShownOn(run)) shown.value = { chatId, run, ...turn }
+    const card = shown.value
+    if (card?.run === run) {
+      const previous = card.chatId === chatId ? card.previous : []
+      shown.value = { chatId, run, previous, ...turn }
+    }
   }
 
   const settle = (chatId: string, run: number, reply: Reply): void => {
     if (live.value?.run === run) live.value = null
-    if (isShownOn(run))
+    if (shown.value?.run === run)
       shown.value = {
         chatId,
         run,
+        previous: shown.value.previous,
         step: '',
         text: getReplyLine(reply),
         isRunning: false,
@@ -70,10 +77,12 @@ export function useChats(options: ChatsOptions) {
       }
   }
 
-  const start = (chatId: string, run: number, isCard: boolean) => {
+  const start = (chatId: string, run: number, isCard: boolean, text: string) => {
     const waiting: LiveTurn = { step: '', text: '', isRunning: true }
     live.value = { chatId, run, turn: waiting }
-    shown.value = isCard ? { chatId, run, ...waiting } : null
+    shown.value = isCard
+      ? { chatId, run, previous: getPrevious(shown.value, chatId, text), ...waiting }
+      : null
   }
   const drop = (run: number): void => {
     if (live.value?.run === run) live.value = null
@@ -139,9 +148,14 @@ function addUndone(
   )
 }
 
+function getPrevious(card: ShownAnswer | null, chatId: string, text: string): readonly ChatTurn[] {
+  if (card?.chatId !== chatId) return []
+  return [...card.previous, { isMine: false, text: card.text }, { isMine: true, text }]
+}
+
 function createCard(answer: ShownAnswer, chats: readonly Chat[]): Card {
-  const { chatId, run, step, text, isRunning, agentRun = '' } = answer
+  const { chatId, previous, step, text, isRunning, agentRun = '' } = answer
   const reply = agentRun === '' ? undefined : findRunReply(chats, agentRun)
   const actions = reply ? getReplyActions(reply) : []
-  return { chatId, run, step, text, isRunning, agentRun, actions, note: reply?.undo?.note }
+  return { chatId, previous, step, text, isRunning, agentRun, actions, note: reply?.undo?.note }
 }

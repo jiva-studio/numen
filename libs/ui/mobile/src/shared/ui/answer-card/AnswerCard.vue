@@ -9,6 +9,7 @@
  * swipe down on the head closes the card. Each of the `actions` is a button of
  * its own under the card. The card is a status region, so a screen reader
  * announces it.
+ * The optional `before` slot holds what the person already saw and the next message, above the arriving answer.
  */
 import { Prose } from '@numen/ui'
 import { computed } from 'vue'
@@ -34,6 +35,8 @@ const emit = defineEmits<{
   act: [id: string]
   follow: [href: string, press: MouseEvent]
 }>()
+
+defineSlots<{ before?: () => unknown }>()
 
 /* --------------------------------- State ---------------------------------- */
 const heading = computed(() => (props.isRunning ? props.step : props.title))
@@ -66,13 +69,15 @@ function onAct(id: string): void {
       <AnswerCardHead
         :heading="heading"
         :is-running="isRunning"
-        :is-waiting="isRunning && !text"
+        :is-waiting="isRunning && !text && !$slots.before"
         :open-label="openLabel"
         @open="emit('open')"
         @dismiss="emit('dismiss')"
       />
-      <div v-if="text" class="answer-card__text">
+      <div v-if="text || $slots.before" class="answer-card__text">
+        <slot name="before" />
         <Prose
+          v-if="text"
           :text="shownText"
           :is-arriving="isRunning"
           :links="links"

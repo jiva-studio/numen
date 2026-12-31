@@ -139,7 +139,7 @@ function onLeaveMessage(): void {
       />
       <ChatAnswer
         v-else-if="answer"
-        key="answer"
+        :key="answer.chatId"
         :answer="answer"
         :files="files"
         @open="emit('open-answer')"
