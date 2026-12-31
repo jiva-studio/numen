@@ -1,8 +1,15 @@
 package testskip
 
 import (
+	"errors"
+	"go/ast"
+	"go/constant"
+	"go/parser"
+	"go/token"
+	"go/types"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -226,8 +233,12 @@ func TestOtherType(t *testing.T) {
 	r.Skip("not a test")
 }
 `,
-		"m/prod.go":               "package m\n\nconst prodIssueReason = \"waits for #321\"\n\nfunc Skip(t interface{ Skip(...any) }) { t.Skip(\"x\") }\n",
-		"m/testdata/data_test.go": "package m\n\nimport \"testing\"\n\nfunc TestData(t *testing.T) { t.Skip(\"x\") }\n",
+		"m/prod.go":                      "package m\n\nconst prodIssueReason = \"waits for #321\"\n\nfunc Skip(t interface{ Skip(...any) }) { t.Skip(\"x\") }\n",
+		"m/testdata/data_test.go":        "package m\n\nimport \"testing\"\n\nfunc TestData(t *testing.T) { t.Skip(\"x\") }\n",
+		"m/.cache/invalid_test.go":       "invalid",
+		"m/node_modules/invalid_test.go": "invalid",
+		"m/nested/go.mod":                "module nested\n",
+		"m/nested/invalid_test.go":       "invalid",
 	})
 	trees, err := listModuleTrees(dir)
 	if err != nil {
@@ -272,6 +283,132 @@ func TestOtherType(t *testing.T) {
 	}
 	if got.typedFiles != 5 {
 		t.Errorf("%d test files type-checked, want 5: plan9 file falls back to AST", got.typedFiles)
+	}
+}
+
+func TestSkipRule_TracksOnlyTheCurrentScope(t *testing.T) {
+	set := token.NewFileSet()
+	file, err := parser.ParseFile(set, "scope_test.go", `package scope
+import (
+	"other"
+	test "testing"
+)
+func check(t *test.T, b *test.B, f *test.F, tb test.TB, x int, m *test.M, r *other.T) {
+	switch any(x).(type) { case int: t.Skip("guarded") }
+	f.Skip("unconditional")
+	r.Skip("other package")
+	m.Skip("other type")
+	x.Skip("other receiver")
+	t.Log("ordinary call")
+	t.Helper()
+	b.SkipNow()
+	tb.Skipf("unconditional")
+	func(inner *test.T) { inner.Skip("unconditional") }(t)
+	inner.Skip("outside the closure")
+	other.T{}.Skip("other receiver")
+}
+`, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := listBareSkips(file, set, nil), []int{8, 14, 15, 16}; !slices.Equal(got, want) {
+		t.Errorf("rejected lines = %v, want %v", got, want)
+	}
+}
+
+func TestSkipRule_RecognizesOnlyUsableTestingImports(t *testing.T) {
+	for source, want := range map[string]string{
+		`import "other"`:        "",
+		`import . "testing"`:    "",
+		`import _ "testing"`:    "",
+		`import "testing"`:      "testing",
+		`import test "testing"`: "test",
+	} {
+		file, err := parser.ParseFile(token.NewFileSet(), "imports.go", "package p\n"+source, parser.ImportsOnly)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := getTestingAlias(file); got != want {
+			t.Errorf("%s gives %q, want %q", source, got, want)
+		}
+	}
+}
+
+func TestSkipRule_ResolvesOnlyStringConstants(t *testing.T) {
+	for _, one := range []struct {
+		expr     ast.Expr
+		value    constant.Value
+		want     string
+		isString bool
+	}{
+		{ast.NewIdent("reason"), constant.MakeString("issue #123"), "issue #123", true},
+		{ast.NewIdent("number"), constant.MakeInt64(123), "", false},
+		{ast.NewIdent("variable"), nil, "", false},
+		{&ast.BasicLit{Kind: token.INT, Value: "42"}, nil, "", false},
+		{&ast.BasicLit{Kind: token.STRING, Value: `"issue \x23123"`}, nil, "issue #123", true},
+		{&ast.BasicLit{Kind: token.STRING, Value: "unquoted"}, nil, "unquoted", true},
+	} {
+		info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
+		if _, isIdent := one.expr.(*ast.Ident); isIdent {
+			info.Types[one.expr] = types.TypeAndValue{Value: one.value}
+		}
+		got, ok := resolveStringConstant(one.expr, info)
+		if got != one.want || ok != one.isString {
+			t.Errorf("constant %v = %q, %v, want %q, %v", one.expr, got, ok, one.want, one.isString)
+		}
+	}
+}
+
+func TestModuleTrees_ReportsMissingAndInvalidWorkspaces(t *testing.T) {
+	if _, err := listModuleTrees(t.TempDir()); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("missing workspace = %v, want os.ErrNotExist", err)
+	}
+	invalid := writeTree(t, map[string]string{"go.work": "invalid"})
+	if _, err := listModuleTrees(invalid); err == nil {
+		t.Error("invalid workspace was accepted")
+	}
+	dir := writeTree(t, map[string]string{"go.work": "go 1.26\nuse (\n\t./z\n\t./a\n)\n"})
+	if got, err := listModuleTrees(dir); err != nil || !slices.Equal(got, []string{"a", "z"}) {
+		t.Errorf("module trees = %v, %v, want a and z in order", got, err)
+	}
+}
+
+func TestSkipRule_ReportsMissingTreesAndInvalidTestFiles(t *testing.T) {
+	root := writeTree(t, map[string]string{"m/broken_test.go": "invalid"})
+	if _, err := listBareTestSkips(root, []string{"missing"}, nil); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("missing module = %v, want os.ErrNotExist", err)
+	}
+	if _, err := listBareTestSkips(root, []string{"m"}, nil); err == nil || !strings.Contains(err.Error(), "broken_test.go") {
+		t.Errorf("invalid test = %v, want an error naming broken_test.go", err)
+	}
+}
+
+func TestSkipRule_IndexesOnlyTypedTestsByCanonicalPath(t *testing.T) {
+	dir := writeTree(t, map[string]string{"m/test_test.go": "package m\n", "m/prod.go": "package m\n"})
+	t.Chdir(dir)
+	if err := os.Symlink("m", "alias"); err != nil {
+		t.Fatal(err)
+	}
+	set := token.NewFileSet()
+	var files []*ast.File
+	for _, name := range []string{"alias/test_test.go", "m/prod.go"} {
+		file, err := parser.ParseFile(set, name, nil, parser.SkipObjectResolution)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, file)
+	}
+	info := new(types.Info)
+	typed := &packages.Package{Syntax: files, Fset: set, TypesInfo: info}
+	index := indexTypedTestFiles([]*packages.Package{
+		nil, {Syntax: files, Fset: set}, {Syntax: files, TypesInfo: info}, typed,
+	})
+	key, err := filepath.EvalSymlinks(filepath.Join(dir, "m", "test_test.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := index[key]; len(index) != 1 || got.file != files[0] || got.info != info || got.fset != set {
+		t.Errorf("index = %v, want only the typed test at %s", index, key)
 	}
 }
 
