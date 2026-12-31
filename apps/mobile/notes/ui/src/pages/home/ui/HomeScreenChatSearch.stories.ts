@@ -41,7 +41,7 @@ export const ResultsStayAboveTheBar: Story = {
   beforeEach: () => lowerKeyboard,
   play: async ({ canvasElement }) => {
     const bar = canvasElement.querySelector('.floating-bar')
-    const backdrop = bar?.parentElement
+    const backdrop = canvasElement.querySelector('.home-foot__fade')
     if (!bar || !backdrop) throw new Error('Missing floating bar')
     const results = await searchVault(canvasElement)
     await waitFor(() => expect(isBefore(results, backdrop, 'vertical')).toBe(true))

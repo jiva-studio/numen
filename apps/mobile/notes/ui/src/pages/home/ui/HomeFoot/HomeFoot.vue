@@ -161,38 +161,38 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         @undo="emit('undo-answer')"
       />
     </RiseTransition>
-    <div class="home-foot__bar">
-      <FloatingBar
-        v-model:view="view"
-        v-model:query="query"
-        v-model:searching="isSearching"
-        v-model:message="message"
-        v-model:composing="isComposing"
-        :views="VIEWS"
-        :avatar="avatar"
-        :words="words"
-        :has-page="page.kind !== 'none'"
-        :is-pinned="page.kind === 'chat'"
-        :agent-lock="permission.lock"
-        :device="device"
-        @open-avatar="emit('open-vaults')"
-        @send="onSend"
-        @record="onRecord"
-        @locked="emit('locked', $event)"
-      >
-        <template v-if="page.kind === 'chat'" #lead>
-          <ChatBack @click="emit('back')" />
-        </template>
-        <template #page>
-          <PageButtons
-            :is-note="page.kind === 'note'"
-            :is-editing="page.isEditing"
-            @back="emit('back')"
-            @edit="emit('edit')"
-          />
-        </template>
-      </FloatingBar>
-    </div>
+    <div class="home-foot__fade" aria-hidden="true" />
+    <FloatingBar
+      class="home-foot__bar"
+      v-model:view="view"
+      v-model:query="query"
+      v-model:searching="isSearching"
+      v-model:message="message"
+      v-model:composing="isComposing"
+      :views="VIEWS"
+      :avatar="avatar"
+      :words="words"
+      :has-page="page.kind !== 'none'"
+      :is-pinned="page.kind === 'chat'"
+      :agent-lock="permission.lock"
+      :device="device"
+      @open-avatar="emit('open-vaults')"
+      @send="onSend"
+      @record="onRecord"
+      @locked="emit('locked', $event)"
+    >
+      <template v-if="page.kind === 'chat'" #lead>
+        <ChatBack @click="emit('back')" />
+      </template>
+      <template #page>
+        <PageButtons
+          :is-note="page.kind === 'note'"
+          :is-editing="page.isEditing"
+          @back="emit('back')"
+          @edit="emit('edit')"
+        />
+      </template>
+    </FloatingBar>
   </div>
 </template>
 
@@ -202,25 +202,29 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
   z-index: 6;
   inset-inline: 0;
   inset-block-end: 0;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: minmax(0, auto) auto;
+  grid-template-columns: minmax(0, 1fr);
   box-sizing: border-box;
   max-block-size: calc(100% - 1.5rem);
   pointer-events: none;
 }
 
+.home-foot__fade,
 .home-foot__bar {
-  display: flow-root;
-  flex: none;
-  padding-block-start: var(--numen-float-fade);
+  grid-area: 2 / 1;
+}
+
+.home-foot__fade {
   background: linear-gradient(transparent, var(--numen-surface) var(--numen-float-fade));
 }
 
-.home-foot__bar > * {
+.home-foot__bar {
+  margin-block-start: var(--numen-float-fade);
   pointer-events: auto;
 }
 
-.home-foot > :not(:last-child) {
+.home-foot > :not(.home-foot__fade, .home-foot__bar) {
   min-block-size: 0;
   margin-inline: 0.75rem;
   pointer-events: auto;
