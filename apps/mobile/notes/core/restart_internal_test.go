@@ -13,6 +13,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/jiva-studio/numen/apps/mobile/notes/internal/loopback"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 )
 
@@ -190,7 +191,7 @@ func TestStartRestartsAServerWhosePortRefusesConnections(t *testing.T) {
 		t.Fatal(err)
 	}
 	core.mu.Lock()
-	core.running.port = deadPort
+	core.running.ports = loopback.NewPorts(deadPort, func(net.Listener) {})
 	core.mu.Unlock()
 
 	port, err := core.Start(dir)
@@ -203,7 +204,7 @@ func TestStartRestartsAServerWhosePortRefusesConnections(t *testing.T) {
 	if token := core.Token(); token == firstToken {
 		t.Errorf("Token() = %q, want the token of the new server", token)
 	}
-	if !isAccepting(port) {
+	if !loopback.IsAccepting(port) {
 		t.Errorf("port %d of the new server takes no connection", port)
 	}
 }

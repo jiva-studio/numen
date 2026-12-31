@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/apps/mobile/notes/internal/corecalls"
+	"github.com/jiva-studio/numen/apps/mobile/notes/internal/loopback"
 	"github.com/jiva-studio/numen/apps/mobile/notes/internal/platform"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/audioinput"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/identityfile"
@@ -76,11 +77,10 @@ func NewCore() *Core { return &Core{} }
 type runningCore struct {
 	lifecycles  []lifecycleCall
 	inFlight    sync.WaitGroup
-	port        int
+	ports       *loopback.Ports
 	token       string
 	isDown      atomic.Bool
 	streams     *streamCanceler
-	streamPorts *streamPorts
 	stop        context.CancelFunc
 	opened      *editor.Installation
 	server      *http.Server
@@ -119,7 +119,7 @@ func (c *Core) Start(dir string) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.running != nil && c.running.isAccepting() {
-		return c.running.port, nil
+		return c.running.ports.Page(), nil
 	}
 	if err := c.closeServer(); err != nil {
 		return 0, err
@@ -182,7 +182,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 		return 0, errors.Join(err, plugins.stop(context.Background()))
 	}
 
-	listener, err := listenLocal(ctx)
+	listener, err := loopback.Listen(ctx)
 	if err != nil {
 		stop()
 		return 0, errors.Join(err, plugins.stop(context.Background()), opened.Close())
@@ -192,7 +192,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 }
 
 func (c *Core) startLocalServer(
-	listener localListener,
+	listener loopback.Listener,
 	stop context.CancelFunc,
 	opened *editor.Installation,
 	plugins mobilePlugins,
@@ -212,48 +212,27 @@ func (c *Core) startLocalServer(
 	limited = limitFileTextCalls(token, limited)
 	limited = limitPluginDataCalls(token, limited)
 	limited = refuseUnlistedCalls(access.calls, listPluginServices(), limited)
-	ports := &streamPorts{}
+	var current *runningCore
+	ports := loopback.NewPorts(listener.Port, func(added net.Listener) { current.serve(added, res.ErrorHandler) })
 	limited = serveStreamPorts(ports, token, limited)
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
 		Handler:           allowOrigin(c.platform.GetPageOrigin(Page), withStreamCancel(streams, limited)),
 	}
-	c.running = &runningCore{
+	current = &runningCore{
 		lifecycles:  collectLifecycles(plugins.lifecycleServices, handler, token),
-		port:        listener.port,
+		ports:       ports,
 		token:       token,
 		streams:     streams,
-		streamPorts: ports,
 		stop:        stop,
 		opened:      opened,
 		server:      httpServer,
 		stopPlugins: plugins.stop,
 		audio:       container.OpenAudioInput(plugins.endpoints),
 	}
-	current := c.running
-	ports.serve = func(streamListener net.Listener) { current.serve(streamListener, res.ErrorHandler) }
+	c.running = current
 	current.serve(listener, res.ErrorHandler)
-	return c.running.port, nil
-}
-
-func (r *runningCore) serve(listener net.Listener, report func(error)) {
-	server := r.server
-	// The caller already has the port, so a serve that ends on its own
-	// leaves it with a port that has no listener. The error is written to
-	// the stream the platform collects, and the port is reported as 0. Stop waits
-	// for the serve to end, so nothing it reports comes after Stop.
-	r.inFlight.Go(func() {
-		err := server.Serve(listener)
-		if errors.Is(err, http.ErrServerClosed) {
-			return
-		}
-		r.isDown.Store(true)
-		report(err)
-	})
-}
-
-func (r *runningCore) isAccepting() bool {
-	return !r.isDown.Load() && isAccepting(r.port) && r.streamPorts.isAccepting()
+	return c.running.ports.Page(), nil
 }
 
 func setHomeFolders(dir string) error {
@@ -362,8 +341,8 @@ func (c *Core) closeServer() error {
 	if current.streams != nil {
 		current.streams.cancelAll()
 	}
-	if current.streamPorts != nil {
-		current.streamPorts.close()
+	if current.ports != nil {
+		current.ports.Close()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
@@ -510,7 +489,7 @@ func (c *Core) Port() int {
 	if c.running == nil || c.running.isDown.Load() {
 		return 0
 	}
-	return c.running.port
+	return c.running.ports.Page()
 }
 
 // speechProviderKey is the setting of the application that names the plugin that recognizes speech.
