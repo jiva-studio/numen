@@ -48,6 +48,51 @@ const getText = (preview: ReturnType<typeof createPreview>['dictation']['preview
   (preview?.parts ?? []).flatMap(({ letters }) => letters.map(({ text }) => text)).join('')
 
 describe('the words a dictation adds', () => {
+  it('keeps the text on either side of an inserted word in separate still stretches', async () => {
+    const { dictation, hear } = createPreview('buy peas')
+    await hear('buy red peas', 0)
+    const { parts, lastId } = dictation.preview.value!
+    const word = parts[1]!
+    expect(parts.map(({ key }) => key)).toEqual([`before-${word.id}`, `word-${word.id}`, 'end'])
+    expect(parts.map(({ isRevised }) => isRevised)).toEqual([false, true, false])
+    expect(parts.map(({ letters }) => letters.map(({ text }) => text).join(''))).toEqual([
+      'buy',
+      ' red',
+      ' peas',
+    ])
+    expect(lastId).toBe(word.id)
+  })
+
+  it('starts a fresh revision exactly when the previous one ends', async () => {
+    const { dictation, hear, advance } = createPreview('buy peas')
+    await hear('buy red peas', 0)
+    const first = dictation.preview.value!.lastId
+    advance(200)
+    await hear('buy ripe peas', 0)
+    expect(dictation.preview.value!.lastId).not.toBe(first)
+  })
+
+  it('keeps the letter that starts at the arrival time in its original place', async () => {
+    const { dictation, hear, advance } = createPreview('')
+    await hear('buy', 0)
+    const first = dictation.preview.value!.parts[0]!.letters
+    advance(60)
+    await hear('buy peas', 0)
+    const [word, next] = dictation.preview.value!.parts
+    expect(word!.letters).toEqual(first)
+    expect(next!.letters[0]!.delay).toBe(120)
+  })
+
+  it('settles a word at the exact end of its last letter', async () => {
+    const { dictation, hear, advance } = createPreview('')
+    await hear('buy', 0)
+    advance(370)
+    await hear('buy peas', 0)
+    expect(getAnimatedWords(dictation.preview.value)).toEqual([
+      { isRevised: false, typed: ' peas' },
+    ])
+  })
+
   it('are typed letter by letter after the text before them', async () => {
     const { dictation, hear } = createPreview('Plan:')
     await hear('Plan: buy peas', 5)
