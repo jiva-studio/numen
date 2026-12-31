@@ -164,12 +164,12 @@ func newSyncServerStub(t *testing.T) (*syncServerStub, string) {
 	return stub, server.URL
 }
 
-func (stub *syncServerStub) getHandler() http.Handler {
+func (s *syncServerStub) getHandler() http.Handler {
 	interceptor := connect.WithInterceptors(accountprotocol.NewVersionHandlerInterceptor(accountprotocol.Version))
 	mux := http.NewServeMux()
-	mux.Handle(accountv1connect.NewSignInServiceHandler(stub, interceptor))
-	mux.Handle(accountv1connect.NewAccountServiceHandler(stub, interceptor))
-	mux.Handle(accountv1connect.NewSubscriptionServiceHandler(stub, interceptor))
+	mux.Handle(accountv1connect.NewSignInServiceHandler(s, interceptor))
+	mux.Handle(accountv1connect.NewAccountServiceHandler(s, interceptor))
+	mux.Handle(accountv1connect.NewSubscriptionServiceHandler(s, interceptor))
 	return mux
 }
 
