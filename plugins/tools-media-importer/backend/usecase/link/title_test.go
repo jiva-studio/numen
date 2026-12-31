@@ -9,6 +9,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
@@ -120,9 +121,10 @@ func TestPageTitleStopsAfterFifteenSeconds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		s := newStubbedLinks(t)
 		s.Notes.getFetcher = func() ports.Fetcher { return waitingMetadata{} }
-		start := time.Now()
+		source := clock.System{}
+		start := source.Now()
 		title := s.getPageTitle(t.Context(), address.URL("https://mills.test/a"))
-		if elapsed := time.Since(start); title != "" || elapsed != 15*time.Second {
+		if elapsed := source.Now().Sub(start); title != "" || elapsed != 15*time.Second {
 			t.Errorf("title = %q after %s, want no title after 15 seconds", title, elapsed)
 		}
 	})
