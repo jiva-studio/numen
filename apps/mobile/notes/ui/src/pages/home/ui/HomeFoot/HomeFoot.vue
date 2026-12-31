@@ -95,18 +95,6 @@ watch(
 function onLeaveMessage(): void {
   isComposing.value = false
 }
-
-function onChooseRole(role: NoteRole): void {
-  emit('choose-role', role)
-}
-
-function onSend(text: string): void {
-  emit('send', text)
-}
-
-function onRecord(step: 'start' | 'stop' | 'cancel'): void {
-  emit('record', step)
-}
 </script>
 
 <template>
@@ -131,7 +119,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         key="roles"
         :title="textSearch.newNote.title"
         :linked-title="textSearch.newNote.linkedTitle"
-        @choose="onChooseRole"
+        @choose="emit('choose-role', $event)"
       />
       <SearchResults
         v-else-if="isPlexSearch"
@@ -177,8 +165,8 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       :agent-lock="permission.lock"
       :device="device"
       @open-avatar="emit('open-vaults')"
-      @send="onSend"
-      @record="onRecord"
+      @send="emit('send', $event)"
+      @record="emit('record', $event)"
       @locked="emit('locked', $event)"
     >
       <template v-if="page.kind === 'chat'" #lead>
