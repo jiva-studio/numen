@@ -73,7 +73,7 @@ func TestReadErrorsPreservePlainErrorsAndRequestIDs(t *testing.T) {
 	}
 }
 
-func TestReadErrorsKeepGeneralRefusalsWithAQuotaDetail(t *testing.T) {
+func TestReadErrorsPreserveAccountErrorsWithAQuotaDetail(t *testing.T) {
 	t.Parallel()
 	for _, one := range []struct {
 		code connect.Code
