@@ -4,12 +4,25 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
 
 const initializeBody = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":` +
 	`{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"orchard","version":"1"}}}`
+
+func TestTheTokenRequiresTheBearerScheme(t *testing.T) {
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/mcp", nil)
+	request.Header.Set("Authorization", "token")
+	response := httptest.NewRecorder()
+	requireToken("token", http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("the request reached the tool handler")
+	})).ServeHTTP(response, request)
+	if response.Code != http.StatusUnauthorized {
+		t.Errorf("status = %d, want 401", response.Code)
+	}
+}
 
 func serveOriginEndpoint(t *testing.T) *Endpoint {
 	t.Helper()

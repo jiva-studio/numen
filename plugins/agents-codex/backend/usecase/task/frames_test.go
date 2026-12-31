@@ -55,20 +55,38 @@ func TestThreadScope(t *testing.T) {
 	}
 }
 
+func TestForgettingOneThreadKeepsTheOtherInOrder(t *testing.T) {
+	var store sessions
+	store.record(t.Context(), "one", "first")
+	store.record(t.Context(), "two", "second")
+	store.forget("one")
+	if store.get("two") != "second" || !slices.Equal(store.order, []string{"two"}) {
+		t.Errorf("remaining thread = %q, order = %v", store.get("two"), store.order)
+	}
+}
+
 func TestForgetVaultRejectsLateThreadAndKeepsOtherVaults(t *testing.T) {
 	runner := &Runner{deps: Dependencies{}, threads: sessions{}}
 	key := getSessionKey("one", "chat", "agent", "model")
 	other := getSessionKey("one-more", "chat", "agent", "model")
 	ctx, finish := runner.threads.begin(t.Context(), "one")
 	defer finish()
+	otherContext, finishOther := runner.threads.begin(t.Context(), "one-more")
 	runner.threads.record(ctx, key, "old")
 	runner.threads.record(t.Context(), other, "keep")
 	if err := runner.ForgetVault(t.Context(), "one"); err != nil {
 		t.Fatal(err)
 	}
 	runner.threads.record(ctx, key, "late")
-	if ctx.Err() == nil || runner.threads.get(key) != "" || runner.threads.get(other) != "keep" {
+	if ctx.Err() == nil || otherContext.Err() != nil || runner.threads.get(key) != "" || runner.threads.get(other) != "keep" {
 		t.Fatal("the deleted vault retained a thread or the other vault lost one")
+	}
+	if !slices.Equal(runner.threads.order, []string{other}) {
+		t.Errorf("thread order = %v, want only the other vault", runner.threads.order)
+	}
+	finishOther()
+	if !errors.Is(otherContext.Err(), context.Canceled) || len(runner.threads.active) != 1 {
+		t.Errorf("finished task: context = %v, active tasks = %d", otherContext.Err(), len(runner.threads.active))
 	}
 }
 
@@ -81,6 +99,26 @@ func TestResumeRequiresMissingThreadBeforeWork(t *testing.T) {
 	if isThreadGone(t.Context(), frames, "connection closed", nil) {
 		t.Fatal("uncertain failure must stop the turn")
 	}
+	if isThreadGone(t.Context(), frames, missing, errors.New("launch failed")) {
+		t.Fatal("a failed launch must stop the retry")
+	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if isThreadGone(canceled, frames, missing, nil) {
+		t.Fatal("a canceled run must stop the retry")
+	}
+	frames.RecordThread("resumed")
+	if isThreadGone(t.Context(), frames, missing, nil) {
+		t.Fatal("an announced thread must stop the retry")
+	}
+	frames = newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return nil })
+	if err := frames.SendText("A partial answer"); err != nil {
+		t.Fatal(err)
+	}
+	if isThreadGone(t.Context(), frames, missing, nil) {
+		t.Fatal("a partial answer must stop the retry")
+	}
+	frames = newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return nil })
 	frames.hasInvokedTool.Store(true)
 	if isThreadGone(t.Context(), frames, missing, nil) {
 		t.Fatal("tool invocation must stop the retry even before the first frame")
@@ -104,6 +142,9 @@ func TestSessionsKeepMostRecentThreadsUpToLimit(t *testing.T) {
 	}
 	// Refresh k0 so it moves to the end of the order and k1 becomes the oldest.
 	store.record(t.Context(), "k0", "t0-updated")
+	if store.get("k1") != "t1" || len(store.order) != limit {
+		t.Fatalf("refresh lost a thread: k1 = %q, order = %v", store.get("k1"), store.order)
+	}
 	store.record(t.Context(), "k-extra", "t-extra")
 
 	if len(store.order) != limit {
@@ -158,6 +199,9 @@ func TestTurnFramesTrackMessagesThoughtsAndToolCalls(t *testing.T) {
 	if err := frames.SendText("hello "); err != nil {
 		t.Fatal(err)
 	}
+	if !frames.isSent {
+		t.Error("the first message did not mark the turn as sent")
+	}
 	if err := frames.SendText("world"); err != nil {
 		t.Fatal(err)
 	}
@@ -201,6 +245,24 @@ func TestTurnFramesTrackMessagesThoughtsAndToolCalls(t *testing.T) {
 	if err := frames.SendToolCall("c3", "custom_tool", `{"path":"b.md"}`); err != nil {
 		t.Fatal(err)
 	}
+	if err := frames.SendText("before the result"); err != nil {
+		t.Fatal(err)
+	}
+	if err := frames.SendToolCall("c4", "note_read", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := frames.SendText("after the call"); err != nil {
+		t.Fatal(err)
+	}
+	if err := frames.SendToolResult("c3", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := frames.SendText("after the result"); err != nil {
+		t.Fatal(err)
+	}
+	if err := frames.SendMessage("separate"); err != nil {
+		t.Fatal(err)
+	}
 
 	want := []string{
 		"msg m1:hello ",
@@ -215,6 +277,12 @@ func TestTurnFramesTrackMessagesThoughtsAndToolCalls(t *testing.T) {
 		"call c2:note_write:TOOL_KIND_EDIT:TOOL_CALL_STATUS_IN_PROGRESS:[]:[]",
 		"update c2:TOOL_CALL_STATUS_FAILED:[]",
 		"call c3:custom_tool:TOOL_KIND_OTHER:TOOL_CALL_STATUS_IN_PROGRESS:[b.md]:[]",
+		"msg m4:before the result",
+		"call c4:Read a note:TOOL_KIND_READ:TOOL_CALL_STATUS_PENDING:[]:[]",
+		"msg m5:after the call",
+		"update c3:TOOL_CALL_STATUS_COMPLETED:[]",
+		"msg m6:after the result",
+		"msg m7:separate",
 	}
 	if !slices.Equal(sent, want) {
 		t.Errorf("sent =\n%v\nwant\n%v", sent, want)
@@ -224,6 +292,32 @@ func TestTurnFramesTrackMessagesThoughtsAndToolCalls(t *testing.T) {
 	sendErr = sinkErr
 	if err := frames.SendMessage("fail"); !errors.Is(err, sinkErr) || !errors.Is(frames.sendErr, sinkErr) {
 		t.Errorf("SendMessage error = %v, sendErr = %v, want %v", err, frames.sendErr, sinkErr)
+	}
+}
+
+type pathOnlyArguments struct{}
+
+func (pathOnlyArguments) ReadSubject([]byte) (string, string) {
+	return "", "a.md"
+}
+
+func TestAListedToolShowsOnlyTheLocationGivenByItsArguments(t *testing.T) {
+	listed := &tools.ToolInfo{Name: "note_read"}
+	content, locations := describeArguments(toolarguments.Codec{}, listed, `{"query":"beds"}`)
+	if !slices.Equal(content, []string{"beds"}) || len(locations) != 0 {
+		t.Errorf("query alone gave content %v and locations %v", content, locations)
+	}
+	content, locations = describeArguments(toolarguments.Codec{}, listed, `{"path":"a.md"}`)
+	if !slices.Equal(content, []string{"a.md"}) || len(locations) != 1 || locations[0].GetPath() != "a.md" || locations[0].GetLine() != 0 {
+		t.Errorf("path gave content %v and locations %v, want a.md without a line number", content, locations)
+	}
+	content, locations = describeArguments(pathOnlyArguments{}, listed, `{"path":"a.md"}`)
+	if content != nil || len(locations) != 1 || locations[0].GetPath() != "a.md" {
+		t.Errorf("path alone gave content %v and locations %v", content, locations)
+	}
+	content, locations = describeArguments(pathOnlyArguments{}, listed, "")
+	if content != nil || locations != nil {
+		t.Errorf("empty input gave content %v and locations %v", content, locations)
 	}
 }
 
@@ -255,6 +349,33 @@ func TestScanOutputCountsReportsAndHandlesLargeLines(t *testing.T) {
 	}
 	if res := scanOutput(strings.NewReader("y"+longest), new(collector)); !errors.Is(res.scanErr, bufio.ErrTooLong) {
 		t.Errorf("scanOutput of a line over the limit = %v, want bufio.ErrTooLong", res.scanErr)
+	}
+}
+
+func TestAClosedSinkStopsReadingAtTheFirstRejectedReport(t *testing.T) {
+	failure := errors.New("closed sink")
+	for _, line := range []string{`{"type":"item.completed","item":{"type":"agent_message","text":"First."}}`, "First."} {
+		frames := newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return failure })
+		result := scanOutput(strings.NewReader(line+"\nSecond.\n"), frames)
+		if !errors.Is(result.sendErr, failure) || result.reports != 1 || !result.hasFailed() {
+			t.Errorf("scanOutput(%q) = %+v, want the first report and its failure", line, result)
+		}
+	}
+}
+
+func TestTheTaskPreservesStopErrorsAndDistinguishesRunCancellation(t *testing.T) {
+	failure := connection.NewStopError(connection.ReasonInvalidRequest)
+	frames := newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return nil })
+	if done, err := endTask(t.Context(), t.Context(), frames, "", failure); done != nil || !errors.Is(err, failure) {
+		t.Errorf("endTask = %v, %v, want the original stop error", done, err)
+	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if done, err := endTask(t.Context(), canceled, frames, "", nil); done != nil || !connection.IsStop(err) {
+		t.Errorf("endTask = %v, %v, want a stop after the run was canceled", done, err)
+	}
+	if err := readFailure(canceled, failure); !errors.Is(err, context.Canceled) {
+		t.Errorf("readFailure = %v, want the caller's cancellation", err)
 	}
 }
 

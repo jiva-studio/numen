@@ -137,6 +137,7 @@ func (c *Completion) getRequestLimit() time.Duration {
 func (c *Completion) getProgramModels(ctx context.Context) ([]agentmodel.Model, error) {
 	program := c.deps.Answerer.FindProgram()
 	if program == "" {
+		// gomutants:disable-next-line INTEGER_DECREMENT reason="NewTryNextError clamps negative waits to zero"
 		return nil, connection.NewTryNextError(connection.ReasonUnavailable, 0)
 	}
 	return c.deps.Models.Get(ctx, []string{program}), nil

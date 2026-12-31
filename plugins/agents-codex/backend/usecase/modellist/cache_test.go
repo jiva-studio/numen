@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
@@ -204,7 +205,6 @@ type gatedSource struct {
 	mu      sync.Mutex
 	calls   int
 	release chan struct{}
-	entered chan struct{}
 	models  []agentmodel.Model
 	stored  []agentmodel.Model
 }
@@ -212,12 +212,9 @@ type gatedSource struct {
 func (g *gatedSource) List(context.Context, []string) ([]agentmodel.Model, error) {
 	g.mu.Lock()
 	g.calls++
-	release, entered := g.release, g.entered
+	release := g.release
 	models := g.models
 	g.mu.Unlock()
-	if entered != nil {
-		entered <- struct{}{}
-	}
 	if release != nil {
 		<-release
 	}
@@ -232,7 +229,7 @@ func (g *gatedSource) getCalls() int {
 	return g.calls
 }
 
-func TestCacheEmptyKeyBackoffAndInFlightDeduplication(t *testing.T) {
+func TestAnEmptyCommandAndAnUnrelatedFailureStillAllowListing(t *testing.T) {
 	now := newFakeClock(time.Unix(1000, 0))
 	src := &gatedSource{models: []agentmodel.Model{{Name: "m-empty"}}}
 	syncCache := NewCache(src, now, false)
@@ -247,34 +244,41 @@ func TestCacheEmptyKeyBackoffAndInFlightDeduplication(t *testing.T) {
 	if got := syncCache.Get(t.Context(), []string{"good-cmd"}); len(got) != 1 || got[0].Name != "m-empty" {
 		t.Fatalf("Get(good-cmd) while bad-cmd is in backoff = %v, want [m-empty]", got)
 	}
+}
 
-	// Async in-flight deduplication and cleanup after completion.
-	release := make(chan struct{})
-	asyncSrc := &gatedSource{
-		release: release, entered: make(chan struct{}, 2),
-		models: []agentmodel.Model{{Name: "listed"}}, stored: []agentmodel.Model{{Name: "stored"}},
-	}
-	asyncCache := NewCache(asyncSrc, now, true)
-	for range 2 {
-		if got := asyncCache.Get(t.Context(), []string{"async-cmd"}); len(got) != 1 || got[0].Name != "stored" {
-			t.Fatalf("Get while Codex lists = %v, want [stored]", got)
+func TestAnAsynchronousCacheSharesOnlyTheListingStillInProgress(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		release := make(chan struct{})
+		source := &gatedSource{
+			release: release,
+			models:  []agentmodel.Model{{Name: "listed"}},
+			stored:  []agentmodel.Model{{Name: "stored"}},
 		}
-	}
+		cache := NewCache(source, newFakeClock(time.Unix(1000, 0)), true)
+		first := []string{"first"}
+		for range 2 {
+			if got := cache.Get(t.Context(), first); len(got) != 1 || got[0].Name != "stored" {
+				t.Errorf("Get while Codex lists = %v, want [stored]", got)
+			}
+		}
+		synctest.Wait()
+		if got := source.getCalls(); got != 1 {
+			t.Errorf("two requests started %d listings, want one", got)
+		}
+		close(release)
+		synctest.Wait()
+		if got := cache.Get(t.Context(), first); len(got) != 1 || got[0].Name != "listed" {
+			t.Errorf("Get after the background listing = %v, want [listed]", got)
+		}
 
-	select {
-	case <-asyncSrc.entered:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the background listing did not start")
-	}
-	if got := asyncSrc.getCalls(); got != 1 {
-		t.Fatalf("concurrent async Get started %d fetches, want 1", got)
-	}
-
-	close(release)
-	waitFor(t, 5*time.Second, asyncCache.hasCached)
-	if got := asyncCache.Get(t.Context(), []string{"async-cmd"}); len(got) != 1 || got[0].Name != "listed" {
-		t.Fatalf("Get after the background listing = %v, want [listed]", got)
-	}
+		cache.Get(t.Context(), []string{"second"})
+		synctest.Wait()
+		cache.Get(t.Context(), first)
+		synctest.Wait()
+		if got := source.getCalls(); got != 3 {
+			t.Errorf("listings after switching commands twice = %d, want three", got)
+		}
+	})
 }
 
 func TestAnAsynchronousCacheWithNoStoredListWaitsForTheProgram(t *testing.T) {

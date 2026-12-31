@@ -20,9 +20,11 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/chathistory"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm/llmtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
@@ -164,10 +166,11 @@ func TestCompleteReturnsTheErrorOfACanceledContext(t *testing.T) {
 	}
 }
 
-// appServerScript is a Codex whose app-server lists two models.
+// appServerScript is a Codex whose app-server lists three visible models.
 const appServerScript = `echo '{"id":1,"result":{}}'` + "\n" +
 	`echo '{"id":2,"result":{"data":[{"model":"gpt-x","displayName":"GPT X","isDefault":true,` +
-	`"supportedReasoningEfforts":[{"reasoningEffort":"low"},{"reasoningEffort":"high"}]},{"model":"gpt-y"},{"model":"hid","hidden":true}]}}'` + "\n" +
+	`"supportedReasoningEfforts":[{"reasoningEffort":"low"},{"reasoningEffort":"high"}]},{"model":"gpt-y"},` +
+	`{"model":"gpt-z","supportedReasoningEfforts":[{"reasoningEffort":"medium"}]},{"model":"hid","hidden":true}]}}'` + "\n" +
 	"while read -r _; do :; done\n"
 
 func TestTheModelsOfCodexAreListedForTheRow(t *testing.T) {
@@ -183,7 +186,7 @@ func TestTheModelsOfCodexAreListedForTheRow(t *testing.T) {
 	for _, one := range models {
 		ids = append(ids, one.Value)
 	}
-	if !slices.Equal(ids, []string{"gpt-x", "gpt-y"}) || models[0].Title != "GPT X" {
+	if !slices.Equal(ids, []string{"gpt-x", "gpt-y", "gpt-z"}) || models[0].Title != "GPT X" || models[1].Title != "gpt-y" {
 		t.Errorf("models = %+v", models)
 	}
 	levels, err := svc.completion.ListReasoningLevels(t.Context(), completeCall(map[string]string{llm.OptionModel: "gpt-x"}))
@@ -197,6 +200,10 @@ func TestTheModelsOfCodexAreListedForTheRow(t *testing.T) {
 	if err != nil || len(none) != 0 {
 		t.Errorf("levels of a model with none = %+v, %v", none, err)
 	}
+	last, err := svc.completion.ListReasoningLevels(t.Context(), completeCall(map[string]string{llm.OptionModel: "gpt-z"}))
+	if err != nil || len(last) != 1 || last[0].Value != "medium" {
+		t.Errorf("levels of the last model = %+v, %v, want medium", last, err)
+	}
 }
 
 func TestListingTheModelsOfAMissingCodexIsUnreachable(t *testing.T) {
@@ -207,6 +214,10 @@ func TestListingTheModelsOfAMissingCodexIsUnreachable(t *testing.T) {
 
 	if _, isTryNext := connection.IsTryNext(err); !isTryNext {
 		t.Errorf("ListModels = %v, want try the next", err)
+	}
+	levels, err := svc.completion.ListReasoningLevels(t.Context(), completeCall(map[string]string{llm.OptionModel: "gpt-x"}))
+	if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 || levels != nil {
+		t.Errorf("ListReasoningLevels = %v, %v, want no levels and immediate fallback", levels, err)
 	}
 }
 
@@ -236,6 +247,44 @@ func TestTheLinkedHandlerServesTheProviderService(t *testing.T) {
 
 	if answer := callModels(t, web.URL); !bytes.Contains(readDoneFrame(t, answer), []byte("GPT X")) {
 		t.Fatalf("the service answered %q", answer)
+	}
+}
+
+func TestDeletingChatHistoryForgetsTheThreadAndClosingStopsTheRunner(t *testing.T) {
+	dir := t.TempDir()
+	svc := newCodex(t, nil, threadScript(t, dir))
+	var plugin *server.Server
+	handler, err := servertest.NewHandler(map[string]string{hostcall.PluginTokenEnv: "tok"}, func(s *server.Server) error {
+		plugin = s
+		return mount(s, svc)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := &acp.TaskRequest{VaultId: "garden", Conversation: "one", Prompt: "beds"}
+	if _, _, err := runTask(t.Context(), svc, taskCall(nil), request); err != nil {
+		t.Fatal(err)
+	}
+	cleanup := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/internal/store/invalidate", nil)
+	cleanup.Header.Set("Authorization", "Bearer tok")
+	cleanup.Header.Set("Numen-Vault", request.GetVaultId())
+	cleanup.Header.Set("Numen-Store-Owner", chathistory.PluginID)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, cleanup)
+	if response.Code != http.StatusNoContent {
+		t.Fatalf("invalidate store = %d, want 204", response.Code)
+	}
+	if _, _, err := runTask(t.Context(), svc, taskCall(nil), request); err != nil {
+		t.Fatal(err)
+	}
+	if turns := readRuns(t, dir, "beds"); len(turns) != 2 || strings.Contains(turns[1], "resume") {
+		t.Errorf("turns = %v, want a new thread after deletion", turns)
+	}
+	if err := plugin.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := runTask(t.Context(), svc, taskCall(nil), request); !connection.IsStop(err) {
+		t.Errorf("task after close = %v, want a stop", err)
 	}
 }
 

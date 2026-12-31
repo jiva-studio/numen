@@ -65,6 +65,7 @@ func (r *Runner) ForgetVault(_ context.Context, vaultID string) error {
 }
 
 func (s *sessions) get(key string) string {
+	// gomutants:disable-next-line BRANCH_IF reason="record rejects an empty key and an absent thread reads as an empty string"
 	if key == "" {
 		return ""
 	}

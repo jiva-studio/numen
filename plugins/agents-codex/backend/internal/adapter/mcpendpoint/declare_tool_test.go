@@ -101,6 +101,12 @@ func TestTheEndpointDeclaresTheSchemasOfATool(t *testing.T) {
 	}
 }
 
+func TestANullSchemaIsNotAnObject(t *testing.T) {
+	if _, isObject := readObject([]byte("null")); isObject {
+		t.Error("null was accepted as an object")
+	}
+}
+
 // annotationCase is a tool with its effect and its required permissions, and the annotations an MCP
 // client is given.
 type annotationCase struct {
@@ -152,6 +158,15 @@ func TestTheEndpointAnnotatesAToolFromItsEffectAndItsPermissions(t *testing.T) {
 }
 
 func TestReadResultMapsToolErrorsAndStructuredFallback(t *testing.T) {
+	singleByte := readResult("pond_read", &tools.CallResponse{
+		Result: &tools.CallResult{Structured: []byte("1")},
+	})
+	if raw, ok := singleByte.StructuredContent.(json.RawMessage); !ok || string(raw) != "1" {
+		t.Errorf("single byte structured content = %v, want 1", singleByte.StructuredContent)
+	}
+	if got := readResult("pond_read", &tools.CallResponse{Result: &tools.CallResult{Text: "ready"}}); got.IsError || getFirstText(got.Content) != "ready" || got.StructuredContent != nil {
+		t.Errorf("text only = %+v, want one message and no structured content", got)
+	}
 	if got := readResult("pond_read", &tools.CallResponse{Error: tools.ErrorCodeUnknownTool}); !got.IsError || getFirstText(got.Content) != "unknown tool: pond_read" {
 		t.Errorf("unknown tool = %+v", got)
 	}

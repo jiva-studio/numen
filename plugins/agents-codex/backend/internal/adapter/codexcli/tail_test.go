@@ -25,8 +25,7 @@ func TestTheStandardErrorKeepsOnlyItsEnd(t *testing.T) {
 	}
 
 	kept := stderr.String()
-
-	if len(kept) != maxStderr || !strings.HasSuffix(kept, "the token was refused") {
-		t.Errorf("kept %d bytes ending in %q, want %d ending in the last line", len(kept), kept[len(kept)-30:], maxStderr)
+	if kept != strings.Repeat("a", maxStderr-len(suffix))+string(suffix) {
+		t.Errorf("kept %d bytes, want the last %d bytes intact", len(kept), maxStderr)
 	}
 }

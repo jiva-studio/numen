@@ -27,6 +27,7 @@ func (Codec) ReadSubject(arguments []byte) (about, path string) {
 
 func readFirstText(parsed map[string]any, keys ...string) string {
 	for _, key := range keys {
+		// gomutants:disable-next-line EXPRESSION_REMOVE reason="a failed string assertion yields an empty value"
 		if value, isText := parsed[key].(string); isText && value != "" {
 			return value
 		}

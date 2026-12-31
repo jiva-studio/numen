@@ -37,7 +37,9 @@ func findCodexIn(places []string, customPath ...string) string {
 		return found
 	}
 	home, err := os.UserHomeDir()
+	// gomutants:disable-next-line BRANCH_IF reason="UserHomeDir returns an empty directory on error"
 	if err != nil {
+		// gomutants:disable-next-line STATEMENT_REMOVE reason="UserHomeDir returns an empty directory on error"
 		home = ""
 	}
 	for _, p := range places {
