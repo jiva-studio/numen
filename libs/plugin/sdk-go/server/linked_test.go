@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/internal/dispatch"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
@@ -138,13 +140,25 @@ func TestLinkedShutdownWaitsForTheHandler(t *testing.T) {
 	}
 }
 
+type shutdownClock struct {
+	clocktest.Fake
+}
+
+func (c *shutdownClock) StartTimer(delay time.Duration) <-chan time.Time {
+	tick := c.Fake.StartTimer(delay)
+	c.Advance(delay)
+	return tick
+}
+
 func TestLinkedShutdownRejectsNewCallsWhileTheHandlerFinishes(t *testing.T) {
+	timer := &shutdownClock{}
 	started := make(chan struct{})
 	release := make(chan struct{})
 	closed := make(chan struct{})
 	unblock := sync.OnceFunc(func() { close(release) })
 	defer unblock()
-	handler, err := NewLinkedHandlerWithOptions(map[string]string{tokenVar: "linked-token"}, func(s *Server) error {
+	handler, err := NewLinkedHandler(map[string]string{tokenVar: "linked-token"}, func(s *Server) error {
+		s.calls = dispatch.New(s.mux, s.closers.close, timer)
 		s.Register("/block", http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
 			close(started)
 			<-release
@@ -154,7 +168,7 @@ func TestLinkedShutdownRejectsNewCallsWhileTheHandlerFinishes(t *testing.T) {
 		}))
 		s.AddCloser(func() error { close(closed); return nil })
 		return nil
-	}, withShutdownTimeout(0))
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,6 +186,9 @@ func TestLinkedShutdownRejectsNewCallsWhileTheHandlerFinishes(t *testing.T) {
 		connect.WithInterceptors(&bearerAuthInterceptor{token: "linked-token"}))
 	if _, err := client.Shutdown(ctx, connect.NewRequest(&v1.ShutdownRequest{})); err == nil {
 		t.Fatal("Shutdown succeeded while the handler was blocked")
+	}
+	if elapsed := timer.Now().Sub(time.Time{}); elapsed != 2*time.Second {
+		t.Fatalf("shutdown waited %v, want 2s", elapsed)
 	}
 	late := httptest.NewRecorder()
 	handler.ServeHTTP(late, httptest.NewRequestWithContext(ctx, http.MethodGet, "/late", nil))

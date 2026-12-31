@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
@@ -13,10 +14,15 @@ type call struct {
 	cancel context.CancelFunc
 }
 
+type timer interface {
+	StartTimer(time.Duration) <-chan time.Time
+}
+
 // Dispatcher serves calls and tracks handlers that are still running after cancellation.
 type Dispatcher struct {
 	handler http.Handler
 	cleanup func()
+	timer   timer
 	mu      sync.Mutex
 	active  map[*call]struct{}
 	stopped bool
@@ -25,10 +31,11 @@ type Dispatcher struct {
 }
 
 // New returns a dispatcher for handler. Its cleanup runs once after shutdown.
-func New(handler http.Handler, cleanup func()) *Dispatcher {
+func New(handler http.Handler, cleanup func(), timer timer) *Dispatcher {
 	return &Dispatcher{
 		handler: handler,
 		cleanup: cleanup,
+		timer:   timer,
 		active:  make(map[*call]struct{}),
 		closed:  make(chan struct{}),
 	}
@@ -100,4 +107,14 @@ func (d *Dispatcher) BeginClose() <-chan struct{} {
 func (d *Dispatcher) finishClose() {
 	d.cleanup()
 	close(d.closed)
+}
+
+// CloseWithin reports whether cleanup finished before the timeout.
+func (d *Dispatcher) CloseWithin(timeout time.Duration) bool {
+	select {
+	case <-d.BeginClose():
+		return true
+	case <-d.timer.StartTimer(timeout):
+		return false
+	}
 }

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/logs"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/internal/dispatch"
@@ -149,7 +150,7 @@ func newServer(port int, token string, opts []Option, linked bool) *Server {
 		shutdownTimeout: 2 * time.Second,
 		mux:             http.NewServeMux(),
 	}
-	s.calls = dispatch.New(s.mux, s.closers.close)
+	s.calls = dispatch.New(s.mux, s.closers.close, clock.System{})
 	for _, opt := range opts {
 		opt(s)
 	}
@@ -204,12 +205,10 @@ func (s *Server) Close() error {
 }
 
 func (s *Server) shutdownLinked() error {
-	select {
-	case <-s.calls.BeginClose():
-		return s.closers.err
-	case <-time.After(s.shutdownTimeout):
+	if !s.calls.CloseWithin(s.shutdownTimeout) {
 		return context.DeadlineExceeded
 	}
+	return s.closers.err
 }
 
 // Register mounts a handler on the server multiplexer as it is: the handler checks the token itself, or
