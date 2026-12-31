@@ -1,10 +1,12 @@
 import {
   ReportedError,
   type Api,
+  type ApiError,
   type CommandRegistration,
   type NoticeHost,
   type PickerHost,
   type PickerItem,
+  type Result,
 } from '@numen/plugin-sdk'
 import type { SetTagsRequest, SetTagsResult, TagList, TagsByPath } from '../../types'
 import { getPickerState } from '../lib/pickerState'
@@ -20,6 +22,16 @@ export interface SetTagsDeps {
   readonly getTags: (path: string) => readonly string[]
   readonly setTags?: (changed: TagsByPath) => void
   readonly beginWrite?: () => (changed?: TagsByPath) => void
+}
+
+function reportWriteError(
+  notices: SetTagsDeps['notices'],
+  written: Result<SetTagsResult, ApiError>,
+): void {
+  const error = written.ok
+    ? getTagWriteError(written.value)
+    : getErrorText(written.error) || t('error.internal')
+  if (error) notices.show(error, 'error')
 }
 
 /**
@@ -46,10 +58,7 @@ export function createSetTags(deps: SetTagsDeps): CommandRegistration {
           paths,
           toggles: [tag],
         })
-        const error = written.ok
-          ? getTagWriteError(written.value)
-          : getErrorText(written.error) || t('error.internal')
-        if (error) deps.notices.show(error, 'error')
+        reportWriteError(deps.notices, written)
         if (!written.ok || writeId < appliedWrite) {
           finishWrite?.()
           return paths.map(deps.getTags)
