@@ -126,7 +126,7 @@ func TestScorePairsStopsOnFailure(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	_, err = scorePairs(ctx, pairs, 512, func(context.Context, []tokenizer.Encoding) ([]float32, error) {
-		t.Error("the cancelled request ran the model")
+		t.Error("the canceled request ran the model")
 		return nil, nil
 	})
 	if !errors.Is(err, context.Canceled) {
