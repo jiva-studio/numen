@@ -16,6 +16,10 @@ func TestARunIsSettledAfterTwoMinutesOfChecks(t *testing.T) {
 		"one minute":   {checks: []time.Duration{0, time.Minute}, want: false},
 		"two minutes":  {checks: []time.Duration{0, time.Minute, 2 * time.Minute}, want: true},
 		"after a stop": {checks: []time.Duration{0, 2 * time.Minute, 8 * time.Minute}, want: false},
+		"5 min pause":  {checks: []time.Duration{0, 5 * time.Minute}, want: true},
+		"over 5 min":   {checks: []time.Duration{0, 5*time.Minute + time.Nanosecond}, want: false},
+		"same moment":  {checks: []time.Duration{0, 2 * time.Minute, 2 * time.Minute}, want: true},
+		"clock back":   {checks: []time.Duration{0, 4 * time.Minute, 4*time.Minute - time.Nanosecond}, want: false},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -27,5 +31,13 @@ func TestARunIsSettledAfterTwoMinutesOfChecks(t *testing.T) {
 				t.Errorf("settled: %t, want %t, %+v", got, tc.want, run)
 			}
 		})
+	}
+}
+
+func TestTheFirstCheckStartsARunAtAnyClockReading(t *testing.T) {
+	// A clock this close to the zero time leaves no long pause after the check that never happened.
+	now := time.Time{}.Add(3 * time.Minute)
+	if (Run{}).AddCheck(now).IsSettled() {
+		t.Error("settled at the first check")
 	}
 }
