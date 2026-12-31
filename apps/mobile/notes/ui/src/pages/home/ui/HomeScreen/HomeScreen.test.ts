@@ -41,7 +41,6 @@ import {
   startNoteEditor,
 } from '@/testing/noteEditor'
 import { createStoryUsage } from '@/testing/usage'
-import HomeFoot from '../HomeFoot/HomeFoot.vue'
 import HomeScreen from './HomeScreen.vue'
 
 const NO_TIMER: Timer = { start: () => 0, stop: () => undefined }
@@ -677,20 +676,20 @@ describe('the home screen', () => {
       } satisfies typeof agent,
     })
     await sendText(home, 'What should I plant?')
-    expect(home.get('.home-foot [role="status"]').text()).toContain('Sow')
+    const answer = '.home-foot .answer-card[role="status"]'
+    expect(home.get(answer).text()).toContain('Sow')
     await tap(home, 'button[aria-label="Notebook, switch vault"]')
     expect(document.querySelector('[role="dialog"]')).not.toBeNull()
-    expect(home.getComponent(HomeFoot).props('answer')).toBeNull()
-    await vi.waitFor(() => expect(home.find('.home-foot [role="status"]').exists()).toBe(false))
+    expect(home.find(answer).exists()).toBe(false)
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
     expect(document.querySelector('[role="dialog"]')).toBeNull()
-    expect(home.find('.home-foot [role="status"]').exists()).toBe(false)
+    expect(home.find(answer).exists()).toBe(false)
     expect(running?.aborted).toBe(false)
     finish()
     await flushPromises()
-    expect(home.find('.home-foot [role="status"]').exists()).toBe(false)
+    expect(home.find(answer).exists()).toBe(false)
 
     const chatId = asked[0]!.chatId
     const saved = await archive.getMessages({ chatId })
