@@ -46,7 +46,7 @@ describe('the words of a dictation', () => {
 })
 
 describe('the last animation', () => {
-  it('keeps the later ending even when it comes first in the text', () => {
+  it('keeps the later ending of the first word', () => {
     const words: TypedWord[] = [
       { id: 1, text: 'one', letters: [], revisedAt: 1100 },
       { id: 2, text: ' two', letters: [], revisedAt: 1000 },
