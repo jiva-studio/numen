@@ -42,6 +42,24 @@ func TestAWatchGetsTheListAtOnceAndAfterEachChange(t *testing.T) {
 	}
 }
 
+func TestOnlyWindowReportsIncludeClearedPluginKeys(t *testing.T) {
+	items := healthlist.NewHealthList()
+	items.Remove(atlasID, "tiles")
+	items.Remove(atlasID, "tiles")
+	items.Remove(gazetteID, plugindomain.HealthKeyConfigure)
+	if got := receiveItems(t, items.Watch(t.Context())); len(got) != 0 {
+		t.Fatalf("active items = %v, want none", got)
+	}
+	reports := items.WatchReports(t.Context())
+	if got := receiveItems(t, reports); len(got) != 1 || got[0].Key != "tiles" || got[0].Severity != plugindomain.HealthOK {
+		t.Fatalf("reports = %v, want one confirmed clear", got)
+	}
+	items.RemovePlugin(atlasID)
+	if got := receiveItems(t, reports); len(got) != 0 {
+		t.Errorf("reports = %v, want none after removing the plugin", got)
+	}
+}
+
 func TestRemovingAPluginKeepsTheItemsOfTheOthers(t *testing.T) {
 	items := healthlist.NewHealthList()
 	items.Set(plugindomain.HealthItem{PluginID: atlasID, Key: "tiles", Severity: plugindomain.HealthWarning, Text: "The tiles are old"})
