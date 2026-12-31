@@ -50,7 +50,8 @@ func (a *App) Mount(s *server.Server) error {
 	if err != nil {
 		return err
 	}
-	a.follower, err = mountClients(s, vaults, texts, store, queue)
+	workers := pdfium.New(func(d time.Duration, f func()) pdfium.Timer { return clock.StartTimer(d, f) })
+	a.follower, err = mountClients(s, vaults, texts, store, queue, workers)
 	// gomutants:disable-next-line RETURN_ERROR_NIL reason="Mounting uses a valid service name and a single registration in an empty command registry."
 	return err
 }
@@ -66,9 +67,8 @@ func (a *App) HandleEvent(ctx context.Context, event string) error {
 }
 
 func mountClients(
-	s *server.Server, vaults *host.Host, texts *host.TextClient, store *host.StoreClient, queue host.Queue,
+	s *server.Server, vaults *host.Host, texts *host.TextClient, store *host.StoreClient, queue host.Queue, workers *pdfium.Workers,
 ) (*extract.Follower, error) {
-	workers := pdfium.New(func(d time.Duration, f func()) pdfium.Timer { return clock.StartTimer(d, f) })
 	s.SetUpdateConfig(func(values map[string]string) { pdfium.Configure(workers, values) })
 	reader := document.NewReader(
 		func(id domain.VaultID) host.FileReader { return vaults.Files.With(id) },
