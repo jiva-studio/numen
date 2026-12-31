@@ -74,7 +74,7 @@ export const TheVaultsWithNoAllowance: Story = {
   },
 }
 
-/** The plan with the used allowance and storage over the vaults; a tap opens the subscription, and Back there the views. */
+/** The allowance is text. The gear opens settings and the subscription opens from there. */
 export const TheVaultsWithUsage: Story = {
   args: { usedPercent: 50 },
   parameters: { trouble: { health: [], subscription: 'active' } },
@@ -82,13 +82,14 @@ export const TheVaultsWithUsage: Story = {
     const body = within(canvasElement.ownerDocument.body)
     await userEvent.click(getButton(canvasElement, 'Notebook, switch vault'))
     const sheet = await body.findByRole('dialog', { name: 'Vaults' })
-    await userEvent.click(
-      await within(sheet).findByRole('button', {
-        name: /50% used/,
-      }),
-    )
+    await userEvent.click(await within(sheet).findByText(/50% used/))
+    await expect(sheet).toBeVisible()
+    await userEvent.click(within(sheet).getByTestId('open-settings'))
     const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByTestId('settings-subscription'))
     await waitFor(() => expect(canvas.getByRole('heading', { name: 'Subscription' })).toBeVisible())
+    await userEvent.click(getButton(canvas.getByTestId('settings-screen'), 'Back'))
+    await waitFor(() => expect(canvas.getByRole('heading', { name: 'Settings' })).toBeVisible())
     await userEvent.click(getButton(canvas.getByTestId('settings-screen'), 'Back'))
     await waitFor(() =>
       expect(canvas.getByRole('region', { name: 'Views' })).not.toHaveAttribute('inert'),
