@@ -26,7 +26,7 @@ interface ShownAnswer extends LiveTurn {
 }
 
 /** The card above the bar: the answer, what the person can do with it, and the line that says how its undo went. */
-interface Card extends ShownAnswer {
+interface Card extends Omit<ShownAnswer, 'run'> {
   readonly actions: readonly ReplyAction[]
   readonly note?: string | undefined
 }
@@ -154,8 +154,8 @@ function getPrevious(card: ShownAnswer | null, chatId: string, text: string): re
 }
 
 function createCard(answer: ShownAnswer, chats: readonly Chat[]): Card {
-  const { agentRun = '' } = answer
+  const { chatId, previous, step, text, isRunning, agentRun = '' } = answer
   const reply = agentRun === '' ? undefined : findRunReply(chats, agentRun)
   const actions = reply ? getReplyActions(reply) : []
-  return { ...answer, agentRun, actions, note: reply?.undo?.note }
+  return { chatId, previous, step, text, isRunning, agentRun, actions, note: reply?.undo?.note }
 }
