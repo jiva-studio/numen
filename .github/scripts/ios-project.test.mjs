@@ -20,7 +20,7 @@ describe('the iOS project', () => {
   })
 
   it('declares its own encryption', () => {
-    assert.match(info, /<key>ITSAppUsesNonExemptEncryption<\/key>\s*<true\/>/)
+    assert.match(info, /<key>ITSAppUsesNonExemptEncryption<\/key>\s*<false\/>/)
   })
 
   it('has no key and no icon of the iPad', () => {

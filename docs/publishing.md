@@ -189,7 +189,7 @@ The page and the libraries come from the jobs of `notes-ios.yml`, with the libra
 
 The build number is the number of minutes since the start of 2026, like the version code of Android, and the runs go one at a time. The version is `<year>.<month>.<run number>`.
 
-The lane ends at the upload. It sends nothing to App Review and gives the build to no tester. `Info.plist` has no `ITSAppUsesNonExemptEncryption`, so App Store Connect asks about encryption for each build, and nobody can install the build until a person answers there.
+The lane ends at the upload. It sends nothing to App Review and gives the build to no tester. `ITSAppUsesNonExemptEncryption` is `false` in `Info.plist`: the app encrypts with standard algorithms and is not available in France, so Apple asks for no documents.
 
 The workflow reads the repository secrets `APPLE_DISTRIBUTION_CERTIFICATE` (a p12 file in base64), `APPLE_DISTRIBUTION_CERTIFICATE_PASSWORD` and `APPLE_NOTES_PROVISIONING_PROFILE` (the profile in base64), and the organization secrets `APPLE_STORE_TEAM_ID`, `APPLE_STORE_CONNECT_API_KEY` (the p8 file, as text or in base64), `APPLE_STORE_CONNECT_API_KEY_ID` and `APPLE_STORE_CONNECT_API_KEY_ISSUER`.
 
