@@ -173,15 +173,26 @@ describe('the menu of a chat', () => {
 })
 
 describe('the list of chats scrolled to its end', () => {
-  it('loads the next page', async () => {
+  it('continues the last day on the next page and starts a heading at local midnight', async () => {
     const archive = await createArchive()
     const cursors: (string | undefined)[] = []
+    const newer = new Date(2026, 3, 14, 10).toISOString()
+    const earlier = new Date(2026, 3, 14, 0, 15).toISOString()
+    const previous = new Date(2026, 3, 13, 23, 45).toISOString()
     const home = await openChats({
       ...archive,
       listChats: async (query) => {
         cursors.push(query.cursor)
         const page = await archive.listChats(query)
-        return page.ok ? asValue({ ...page.value, nextCursor: query.cursor ? '' : 'next' }) : page
+        if (!page.ok) return page
+        const chat = page.value.chats[0]!
+        const chats = query.cursor
+          ? [
+              { ...chat, chatId: 'seeds', title: 'Seeds', lastMessageAt: earlier },
+              { ...chat, chatId: 'soil', title: 'Soil', lastMessageAt: previous },
+            ]
+          : [{ ...chat, lastMessageAt: newer }]
+        return asValue({ ...page.value, chats, nextCursor: query.cursor ? '' : 'next' })
       },
     })
     const list = home.get('.chats-view')
@@ -196,25 +207,27 @@ describe('the list of chats scrolled to its end', () => {
     await flushPromises()
 
     expect(cursors.filter(Boolean)).toEqual(['next'])
+    expect(list.findAll('h2')).toHaveLength(2)
+    expect(list.findAll('.chats-view__row').map((row) => row.text())).toEqual([
+      QUESTION,
+      'Seeds',
+      'Soil',
+    ])
   })
 })
 
-describe('the options of the chats', () => {
-  it('asks for the chats in the order chosen', async () => {
+describe('the order of the chats', () => {
+  it('requests the most recent messages first and offers no sort menu', async () => {
     const archive = await createArchive()
-    const asked: string[] = []
+    const asked: string[][] = []
     const home = await openChats({
       ...archive,
       listChats: (query) => {
-        asked.push(query.sort)
+        asked.push([query.sort, query.order])
         return archive.listChats(query)
       },
     })
-    await home.get('button[aria-label="Chat options"]').trigger('click')
-    await flushPromises()
-    await press('Last change')
-
-    expect(asked.at(-1)).toBe('lastModifiedAt')
-    expect(getSheet()).toBeNull()
+    expect(asked).toEqual([['lastMessageAt', 'desc']])
+    expect(home.find('button[aria-label="Chat options"]').exists()).toBe(false)
   })
 })

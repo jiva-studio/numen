@@ -22,16 +22,16 @@ const createArchive = () =>
   })
 
 describe('the chats', () => {
-  it('shows the title and time without transcript text and opens the chat', async () => {
+  it('shows the title without a date or transcript text and opens the chat', async () => {
     const archive = createArchive()
     const view = mount(ChatsView, { props: { chats: CHATS, archive, ...NO_SEARCH } })
-    expect(view.get('.chats-view__row').text()).toBe('What to plant in MarchYesterday')
+    expect(view.get('.chats-view__row').text()).toBe('What to plant in March')
     expect(view.text()).not.toContain('Peas and kale.')
     await view.get('.chats-view__row').trigger('click')
     expect(view.emitted('open')).toEqual([['march']])
   })
 
-  it('offers only to start a chat while there are none, and the options with the first', async () => {
+  it('offers to start a chat while there are none', async () => {
     const archive = createArchive()
     await archive.catalogue.load()
     const view = mount(ChatsView, { props: { chats: [], archive, ...NO_SEARCH } })
@@ -42,7 +42,7 @@ describe('the chats', () => {
     expect(view.emitted('new-chat')).toHaveLength(1)
 
     await view.setProps({ chats: CHATS })
-    expect(hasOptions()).toBe(true)
+    expect(hasOptions()).toBe(false)
   })
 
   it('lists the matches of a query in place of the chats, and opens the one tapped', async () => {
@@ -57,6 +57,7 @@ describe('the chats', () => {
       },
     })
     expect(view.find('.chats-view__row').exists()).toBe(false)
+    expect(view.find('h2').exists()).toBe(false)
     expect(view.find('input').exists()).toBe(false)
     await view.get('.chats-view__result').trigger('click')
     expect(view.emitted('target')).toEqual([[target]])
