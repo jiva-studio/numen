@@ -85,6 +85,16 @@ func TestCloseReportsAnInterruptedRequest(t *testing.T) {
 	}
 }
 
+func TestClosePreservesTheErrorFromServing(t *testing.T) {
+	failure := errors.New("listener failed")
+	stopped := make(chan struct{})
+	close(stopped)
+	served := &Endpoint{server: new(http.Server), stopped: stopped, limit: shutdownLimit, serveErr: failure}
+	if err := served.Close(t.Context()); !errors.Is(err, failure) {
+		t.Errorf("Close = %v, want the serving error", err)
+	}
+}
+
 func TestTrackConnectionRemovesHijackedAndClosedConnections(t *testing.T) {
 	served, err := serve(t.Context(), nil, nil)
 	if err != nil {
@@ -114,8 +124,8 @@ func TestTrackConnectionRemovesHijackedAndClosedConnections(t *testing.T) {
 		t.Errorf("active count = %d, want 1", got)
 	}
 	served.trackConnection(c1, http.StateHijacked)
-	if got := served.getActiveCount(); got != 0 {
-		t.Errorf("active count after hijack = %d, want 0", got)
+	if got := served.getActiveCount(); got != 0 || len(served.states) != 0 {
+		t.Errorf("active count after hijack = %d, tracked connections = %d, want none", got, len(served.states))
 	}
 	served.trackConnection(c1, http.StateActive)
 	served.trackConnection(c1, http.StateClosed)

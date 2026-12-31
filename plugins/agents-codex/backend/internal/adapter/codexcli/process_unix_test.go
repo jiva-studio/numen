@@ -31,6 +31,15 @@ func TestSuperviseAndWaitForExit(t *testing.T) {
 		t.Errorf("Cancel on non-existent PID = %v, want os.ErrProcessDone", err)
 	}
 
+	failed := exec.CommandContext(t.Context(), writeScript(t, "failed", "exit 3\n"))
+	Supervise(t.Context(), failed)
+	if err := failed.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if err := WaitForExit(failed, func() {}); failed.ProcessState == nil || failed.ProcessState.ExitCode() != 3 || err == nil {
+		t.Errorf("WaitForExit = %v, state = %v, want exit 3", err, failed.ProcessState)
+	}
+
 	running, stop := context.WithCancel(t.Context())
 	defer stop()
 	script := writeScript(t, "sleeper", "sleep 30\n")

@@ -3,12 +3,22 @@ package codexcli
 import (
 	"errors"
 	"io"
+	"io/fs"
 	"os/exec"
+	"path/filepath"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/usecase/task"
 )
+
+func TestLaunchingAMissingProgramReturnsTheStartError(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "missing")
+	proc, err := Launcher{}.Start(t.Context(), task.Command{Path: path})
+	if proc != nil || !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("Start = %v, %v, want a missing executable error", proc, err)
+	}
+}
 
 func TestAStartedProgramReturnsItsOutputItsErrorTextAndItsExitCode(t *testing.T) {
 	script := writeScript(t, "codex", "echo answer\necho 'not signed in' >&2\nexit 2\n")

@@ -260,7 +260,7 @@ func TestRunTaskThreadsRetriesAndErrorPaths(t *testing.T) {
 						`{"type":"item.completed","item":{"type":"agent_message","text":"Second."}}` + "\n",
 				}, nil
 			},
-			// Run 3: turn without conversation that fails with stderr is NOT retried and reports reason as frame.
+			// Run 3: the first turn of a new conversation reports the failure once.
 			func(context.Context, task.Command) (task.Process, error) {
 				return &stubProcess{stderr: "error: thread/resume: no rollout found\n"}, nil
 			},
@@ -285,7 +285,7 @@ func TestRunTaskThreadsRetriesAndErrorPaths(t *testing.T) {
 		t.Fatalf("turn 2 (retry): texts=%q err=%v, want the answer of the new thread alone", retryTexts, err)
 	}
 	var failureFrames []string
-	if _, err := runner.RunTask(t.Context(), call, &contract.TaskRequest{Prompt: "p3"}, func(f *contract.TaskFrame) error {
+	if _, err := runner.RunTask(t.Context(), call, &contract.TaskRequest{Prompt: "p3", Conversation: "conv-2"}, func(f *contract.TaskFrame) error {
 		failureFrames = append(failureFrames, f.GetAgentMessageChunk().GetText())
 		return nil
 	}); !connection.IsStop(err) || !slices.Equal(failureFrames, []string{"thread/resume: no rollout found"}) {
@@ -295,7 +295,7 @@ func TestRunTaskThreadsRetriesAndErrorPaths(t *testing.T) {
 		cmds.specs[0].Thread != "" || !cmds.specs[0].IsKept ||
 		cmds.specs[1].Thread != "thread-1" || !cmds.specs[1].IsKept ||
 		cmds.specs[2].Thread != "" || !cmds.specs[2].IsKept ||
-		cmds.specs[3].Thread != "" || cmds.specs[3].IsKept {
+		cmds.specs[3].Thread != "" || !cmds.specs[3].IsKept {
 		t.Errorf("recorded specs = %+v", cmds.specs)
 	}
 }
@@ -353,6 +353,83 @@ func TestARejectedFrameDoesNotKeepTheThreadForTheNextTurn(t *testing.T) {
 	}
 	if len(commands.specs) != 2 || commands.specs[1].Thread != "" {
 		t.Errorf("turns = %+v, want the second to start without a thread", commands.specs)
+	}
+}
+
+func TestAReportedThreadIsForgottenWhenTheProgramFails(t *testing.T) {
+	commands := &recordingCommands{}
+	launcher := &scriptedLauncher{runs: []func(context.Context, task.Command) (task.Process, error){
+		func(context.Context, task.Command) (task.Process, error) {
+			return &stubProcess{
+				stdout: `{"type":"thread.started","thread_id":"incomplete"}` + "\n",
+				stderr: "error: not signed in\n", waitErr: errors.New("exit 1"),
+			}, nil
+		},
+	}}
+	runner, err := task.New(task.Dependencies{
+		Settings: noSettings{}, Finder: stubFinder{path: "/opt/codex"}, Commands: commands,
+		Launcher: launcher, Arguments: toolarguments.Codec{}, ToolServer: stuckServer{}, Runs: newRuns(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := &contract.TaskRequest{Conversation: "chat", Prompt: "Question"}
+	for range 2 {
+		var messages []string
+		done, err := runner.RunTask(t.Context(), connection.Call{}, request, func(frame *contract.TaskFrame) error {
+			messages = append(messages, frame.GetAgentMessageChunk().GetText())
+			return nil
+		})
+		if done != nil || !connection.IsStop(err) || !slices.Equal(messages, []string{"not signed in"}) {
+			t.Fatalf("RunTask = %v, %v, messages = %q", done, err, messages)
+		}
+	}
+	if len(commands.specs) != 2 || commands.specs[1].Thread != "" {
+		t.Errorf("the second turn must start fresh, got %v", commands.specs)
+	}
+}
+
+type invokingServer struct{}
+
+func (invokingServer) Serve(ctx context.Context, _ []*tools.ToolInfo, invoke task.Invoke) (task.ServedTools, error) {
+	if _, err := invoke(ctx, "note_read", []byte(`{"path":"garden.md"}`)); err != nil {
+		return nil, err
+	}
+	return stuckTools{}, nil
+}
+
+func TestTheRunnerDoesNotRetryAfterAToolCallWithoutAFrame(t *testing.T) {
+	launcher := &scriptedLauncher{runs: []func(context.Context, task.Command) (task.Process, error){
+		func(context.Context, task.Command) (task.Process, error) {
+			return &stubProcess{stdout: `{"type":"thread.started","thread_id":"first"}` + "\n"}, nil
+		},
+		func(context.Context, task.Command) (task.Process, error) {
+			return &stubProcess{stderr: "error: thread/resume: no rollout found\n", waitErr: errors.New("exit 1")}, nil
+		},
+	}}
+	commands := &recordingCommands{}
+	runner, err := task.New(task.Dependencies{
+		Settings: noSettings{}, Finder: stubFinder{path: "/opt/codex"}, Commands: commands, Launcher: launcher,
+		Tools: gardenTools{}, Arguments: toolarguments.Codec{}, ToolServer: invokingServer{}, Runs: newRuns(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := runner.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	request := &contract.TaskRequest{Conversation: "chat", Prompt: "Question"}
+	send := func(*contract.TaskFrame) error { return nil }
+	if _, err := runner.RunTask(t.Context(), connection.Call{}, request, send); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runner.RunTask(t.Context(), connection.Call{}, request, send); !connection.IsStop(err) {
+		t.Errorf("resumed turn = %v, want a stop", err)
+	}
+	if len(commands.specs) != 2 || commands.specs[1].Thread != "first" {
+		t.Errorf("turns = %v, want one attempt to resume", commands.specs)
 	}
 }
 

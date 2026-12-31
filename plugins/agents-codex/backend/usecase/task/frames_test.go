@@ -102,6 +102,16 @@ func TestResumeRequiresMissingThreadBeforeWork(t *testing.T) {
 	if isThreadGone(t.Context(), frames, missing, errors.New("launch failed")) {
 		t.Fatal("a failed launch must stop the retry")
 	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if isThreadGone(canceled, frames, missing, nil) {
+		t.Fatal("a canceled run must stop the retry")
+	}
+	frames.RecordThread("resumed")
+	if isThreadGone(t.Context(), frames, missing, nil) {
+		t.Fatal("an announced thread must stop the retry")
+	}
+	frames = newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return nil })
 	if err := frames.SendText("A partial answer"); err != nil {
 		t.Fatal(err)
 	}
@@ -132,6 +142,9 @@ func TestSessionsKeepMostRecentThreadsUpToLimit(t *testing.T) {
 	}
 	// Refresh k0 so it moves to the end of the order and k1 becomes the oldest.
 	store.record(t.Context(), "k0", "t0-updated")
+	if store.get("k1") != "t1" || len(store.order) != limit {
+		t.Fatalf("refresh lost a thread: k1 = %q, order = %v", store.get("k1"), store.order)
+	}
 	store.record(t.Context(), "k-extra", "t-extra")
 
 	if len(store.order) != limit {
@@ -235,6 +248,12 @@ func TestTurnFramesTrackMessagesThoughtsAndToolCalls(t *testing.T) {
 	if err := frames.SendText("before the result"); err != nil {
 		t.Fatal(err)
 	}
+	if err := frames.SendToolCall("c4", "note_read", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := frames.SendText("after the call"); err != nil {
+		t.Fatal(err)
+	}
 	if err := frames.SendToolResult("c3", false); err != nil {
 		t.Fatal(err)
 	}
@@ -259,9 +278,11 @@ func TestTurnFramesTrackMessagesThoughtsAndToolCalls(t *testing.T) {
 		"update c2:TOOL_CALL_STATUS_FAILED:[]",
 		"call c3:custom_tool:TOOL_KIND_OTHER:TOOL_CALL_STATUS_IN_PROGRESS:[b.md]:[]",
 		"msg m4:before the result",
+		"call c4:Read a note:TOOL_KIND_READ:TOOL_CALL_STATUS_PENDING:[]:[]",
+		"msg m5:after the call",
 		"update c3:TOOL_CALL_STATUS_COMPLETED:[]",
-		"msg m5:after the result",
-		"msg m6:separate",
+		"msg m6:after the result",
+		"msg m7:separate",
 	}
 	if !slices.Equal(sent, want) {
 		t.Errorf("sent =\n%v\nwant\n%v", sent, want)

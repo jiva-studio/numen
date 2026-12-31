@@ -57,6 +57,9 @@ func TestBeginCloseAndDirLifecycle(t *testing.T) {
 
 	cleanSentinel := errors.New("clean failed")
 	r.KeepError(nil)
+	if r.cleanErrs != nil {
+		t.Errorf("keeping a nil error produced %v", r.cleanErrs)
+	}
 	r.KeepError(cleanSentinel)
 	if err := r.Close(); !errors.Is(err, cleanSentinel) {
 		t.Errorf("first Close = %v, want %v", err, cleanSentinel)
@@ -92,8 +95,10 @@ func TestFolderFailuresPreserveTheirCauses(t *testing.T) {
 	if _, err := r.GetDir(); err != nil {
 		t.Fatal(err)
 	}
-	if err := r.Close(); !errors.Is(err, removeErr) {
-		t.Errorf("Close = %v, want the removal error", err)
+	toolErr := errors.New("cannot stop tools")
+	r.KeepError(toolErr)
+	if err := r.Close(); !errors.Is(err, removeErr) || !errors.Is(err, toolErr) {
+		t.Errorf("Close = %v, want the removal and tool errors", err)
 	}
 }
 
