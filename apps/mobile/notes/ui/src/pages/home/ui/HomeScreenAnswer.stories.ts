@@ -4,7 +4,9 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { getPointerPosition, isBefore } from '@numen/ui/testing'
 import { getButton, openNote, openView, sendMessage } from '@/testing/home'
+import { lowerKeyboard, raiseKeyboard } from '@/testing/home/fixtures/keyboard'
 import { createStoryTimer } from '@/testing/home/fixtures/storyTimer'
 import { PHONE_STORY } from '@/testing/home/phoneStory'
 
@@ -57,6 +59,30 @@ export const ALongAnswerCard: Story = {
     await expect(card.clientHeight).toBeGreaterThan(firstHeight)
     await expect(canvas.queryByRole('button', { name: 'Undo' })).toBeNull()
     await expect(canvas.queryByRole('button', { name: 'OK' })).toBeNull()
+  },
+}
+
+export const ExpandedAboveTheKeyboard: Story = {
+  tags: ['behavior'],
+  parameters: { timer: words.timer },
+  beforeEach: () => lowerKeyboard,
+  play: async ({ canvasElement }) => {
+    const card = await askForPlan(canvasElement, 'What is still open before the beta?')
+    await words.runAll()
+    const handle = within(card).getByRole('button', { expanded: false })
+    await userEvent.click(handle)
+    const bar = canvasElement.querySelector('.floating-bar')
+    if (!bar) throw new Error('Missing floating bar')
+    raiseKeyboard(canvasElement, 'covers the page')
+    const keyboard = within(canvasElement).getByTestId('keyboard')
+    await waitFor(() =>
+      expect(getPointerPosition(bar, 0, 1).clientY).toBeLessThanOrEqual(
+        getPointerPosition(keyboard, 0, 0).clientY,
+      ),
+    )
+    await expect(isBefore(card, bar, 'vertical')).toBe(true)
+    await expect(getPointerPosition(card, 0, 0).clientY).toBeGreaterThanOrEqual(0)
+    await expect(handle).toHaveAttribute('aria-expanded', 'true')
   },
 }
 
@@ -126,6 +152,8 @@ export const TheNextAnswer: Story = {
     const canvas = within(canvasElement)
     const card = await sendMessage(canvasElement)
     await waitFor(() => expect(within(card).getByRole('button', { name: 'Undo' })).toBeVisible())
+    const handle = within(card).getByRole('button', { expanded: false })
+    await userEvent.click(handle)
     await userEvent.click(getButton(canvasElement, 'Ask Numen'))
     await userEvent.type(
       canvas.getByRole('textbox', { name: 'Message to Numen' }),
@@ -139,6 +167,8 @@ export const TheNextAnswer: Story = {
     ).toBeInTheDocument()
     await expect(card).toHaveTextContent('Review Anna’s badge mockups')
     await expect(card).toHaveTextContent('What is still open before the beta?')
+    await expect(handle).toBeVisible()
+    await expect(handle).toHaveAttribute('aria-expanded', 'true')
   },
 }
 
