@@ -403,6 +403,10 @@ func TestSkipRule_ReportsMissingTreesAndInvalidTestFiles(t *testing.T) {
 	if _, err := listBareTestSkips(root, []string{"m"}, nil); err == nil || !strings.Contains(err.Error(), "broken_test.go") {
 		t.Errorf("invalid test = %v, want an error naming broken_test.go", err)
 	}
+	lines, isTyped, err := scanTestFile(filepath.Join(root, "m", "broken_test.go"), nil)
+	if err == nil || isTyped || lines != nil {
+		t.Errorf("invalid test = %v, typed = %v, error = %v, want an untyped parse error with no lines", lines, isTyped, err)
+	}
 }
 
 func TestSkipRule_IndexesOnlyTypedTestsByCanonicalPath(t *testing.T) {

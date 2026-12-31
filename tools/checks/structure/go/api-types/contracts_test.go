@@ -171,15 +171,26 @@ func TestContractBindings_ReportInvalidFilesAndManifests(t *testing.T) {
 func TestContractBindings_RequireDeclaredServicesAndSimpleNames(t *testing.T) {
 	const file = "plugins/attic/testdata/contracts.json"
 	services := []string{"", "empty", "path", "dots", "backslash", "valid"}
-	for service, contract := range map[string]string{
+	declared := map[string]string{
 		"": "archive", "unknown": "archive", "empty": "", "path": "archive/client", "dots": "archive.api", "backslash": `folder\api`,
-	} {
-		bindings, findings := validateBindings("attic", file, map[string]string{service: contract, "valid": "archive"}, services)
-		want := []contractBinding{{plugin: "attic", service: "valid", contract: "archive"}}
-		problems := []finding{{place: file, text: "invalid contract binding for " + service}}
-		if !slices.Equal(bindings, want) || !slices.Equal(findings, problems) {
-			t.Errorf("binding %q to %q gives %v and %v, want %v and %v", service, contract, bindings, findings, want, problems)
-		}
+		"valid": "archive",
+	}
+	bindings, findings := validateBindings("attic", file, declared, services)
+	want := []contractBinding{{plugin: "attic", service: "valid", contract: "archive"}}
+	if !slices.Equal(bindings, want) {
+		t.Errorf("bindings = %v, want %v", bindings, want)
+	}
+	slices.SortFunc(findings, func(a, b finding) int { return strings.Compare(a.text, b.text) })
+	problems := []finding{
+		{place: file, text: "invalid contract binding for "},
+		{place: file, text: "invalid contract binding for backslash"},
+		{place: file, text: "invalid contract binding for dots"},
+		{place: file, text: "invalid contract binding for empty"},
+		{place: file, text: "invalid contract binding for path"},
+		{place: file, text: "invalid contract binding for unknown"},
+	}
+	if !slices.Equal(findings, problems) {
+		t.Errorf("findings = %v, want %v", findings, problems)
 	}
 }
 
