@@ -77,6 +77,38 @@ func TestAWindowSeesTheItemAFrontendReportsAndItsClear(t *testing.T) {
 	}
 }
 
+func TestTheWindowSeesAnExplicitClearBeforeAnyProblemWasListed(t *testing.T) {
+	items := pluginadapter.NewHealthList()
+	client := newClient(t, items)
+	const id = "org.example.gazette"
+	const key = "storage-full"
+	if _, err := client.ClearHealth(t.Context(), connect.NewRequest(&v1.ClearHealthRequest{PluginId: id, Key: key})); err != nil {
+		t.Fatal(err)
+	}
+	stream, err := client.WatchHealth(t.Context(), connect.NewRequest(&v1.WatchHealthRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+	if !stream.Receive() {
+		t.Fatal(stream.Err())
+	}
+	got := stream.Msg().GetItems()
+	if len(got) != 1 || got[0].GetPluginId() != id || got[0].GetKey() != key || got[0].GetSeverity() != v1.HealthSeverity_HEALTH_SEVERITY_OK {
+		t.Fatalf("first report = %v, want a clear for %s/%s", got, id, key)
+	}
+	if len(items.ListItems()) != 0 {
+		t.Fatal("the cleared key is still listed as a problem")
+	}
+	items.Set(plugin.HealthItem{PluginID: id, Key: key, Severity: plugin.HealthError, Text: "Full"})
+	if !stream.Receive() {
+		t.Fatal(stream.Err())
+	}
+	if got := stream.Msg().GetItems(); len(got) != 1 || got[0].GetSeverity() != v1.HealthSeverity_HEALTH_SEVERITY_ERROR {
+		t.Errorf("new report = %v, want the problem alone", got)
+	}
+}
+
 func TestAReportThatNamesNoPluginIsRefused(t *testing.T) {
 	client := newClient(t, pluginadapter.NewHealthList())
 
