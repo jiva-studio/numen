@@ -136,6 +136,17 @@ func TestPublicationDisabledDuringSendRevokesReadsAndStopsIndexing(t *testing.T)
 	if worked, err := worker.reconcile(t.Context()); worked || err != nil || index.opens != 1 || index.clears != 1 {
 		t.Fatalf("disabled worker: %v, %v", worked, err)
 	}
+	v.Configure(map[string]string{"searchEnabled": "true"})
+	if _, err := v.ReadSource(t.Context(), "writing", locator); !errors.Is(err, conversation.ErrConflict) {
+		t.Fatalf("old locator after re-enabling search: %v", err)
+	}
+	if index.opens != 2 || index.clears != 1 {
+		t.Fatalf("index after re-enabling search: opens=%d clears=%d", index.opens, index.clears)
+	}
+	locator.Generation = index.generation
+	if got, err := v.ReadSource(t.Context(), "writing", locator); err != nil || got.Text != "Wolves\nDraft outline" {
+		t.Fatalf("new locator after re-enabling search: %+v, %v", got, err)
+	}
 }
 
 func TestSearchChangesDuringDeletionKeepPublicationBlocked(t *testing.T) {
