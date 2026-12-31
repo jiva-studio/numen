@@ -60,4 +60,11 @@ describe('the phone history rows', () => {
     const files = [{ change: undo, first: undo }]
     expect(getRunTitle({ key: 'undo', isSet: true, files })).toBe('Undo, 1 file')
   })
+
+  it('keeps an extension that only starts with md and names a regular run', () => {
+    const file = { ...change, path: 'Garden/Beds.mdx', changeSet: 'run' }
+    const row = { change: file, first: file }
+    expect(getTitle(row)).toBe('Beds.mdx')
+    expect(getRunTitle({ key: 'run', isSet: true, files: [row] })).toBe('Numen changed 1 file')
+  })
 })

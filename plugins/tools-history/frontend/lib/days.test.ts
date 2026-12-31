@@ -58,6 +58,15 @@ describe('the rows of a day', () => {
 })
 
 describe('the files of an agent run', () => {
+  it('keeps the original path of a single move and the final path of a single edit', () => {
+    expect(
+      getFiles([make(2, { kind: 'move', path: 'Beds.md', pathBefore: 'Garden/Beds.md' })]),
+    ).toStrictEqual([['move', 'Garden/Beds.md', 'Beds.md']])
+    expect(getFiles([make(1, { path: 'Seeds.md', pathBefore: 'Other.md' })])).toStrictEqual([
+      ['write', 'Seeds.md', 'Seeds.md'],
+    ])
+  })
+
   it('keeps a deletion separate from the edit of another file in the same run', () => {
     const changes = [
       make(2, { path: 'Seeds.md' }),

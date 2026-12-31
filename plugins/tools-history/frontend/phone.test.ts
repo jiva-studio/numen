@@ -119,6 +119,7 @@ describe('the History plugin on the phone', () => {
     receive()
     await flushPromises()
 
+    expect(wrapper.text()).toContain('History not read')
     const retry = wrapper.findAll('button').find((one) => one.text() === 'Try again')
     await retry!.trigger('click')
     await flushPromises()
