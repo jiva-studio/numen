@@ -7,8 +7,9 @@ import (
 	"testing"
 )
 
-func createSizedChain(t *testing.T, count, size int, isRecovery bool) Chain {
+func createSizedChain(t *testing.T, size int, isRecovery bool) Chain {
 	t.Helper()
+	const count = 900
 	root := make(ed25519.PublicKey, ed25519.PublicKeySize)
 	device := make(ed25519.PublicKey, ed25519.PublicKeySize)
 	device[0] = 1
@@ -46,7 +47,7 @@ func TestChainSizeIncludesTheEncodedCountAtEachLimit(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			for _, size := range []int{test.limit - 1, test.limit, test.limit + 1} {
-				chain := createSizedChain(t, 800, size, test.isRecovery)
+				chain := createSizedChain(t, size, test.isRecovery)
 				err := chain.checkSize()
 				if size <= test.limit && err != nil {
 					t.Errorf("size %d: %v", size, err)
@@ -63,7 +64,7 @@ func TestRecoveryEntryPreservesTheSizeLimitOfTheDevicePrefix(t *testing.T) {
 	t.Parallel()
 	limit := MaxChainBytes - RecoveryReserveBytes
 	for _, size := range []int{limit, limit + 1} {
-		chain := createSizedChain(t, 800, size, false)
+		chain := createSizedChain(t, size, false)
 		chain.entries = append(chain.entries, Entry{Kind: KindAddDevice, Signer: chain.Root().Sign, AddDevice: &AddDevice{}})
 		err := chain.checkSize()
 		if size == limit && err != nil {
