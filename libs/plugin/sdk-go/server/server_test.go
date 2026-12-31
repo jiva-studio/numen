@@ -279,7 +279,7 @@ func TestServerContextCancellation(t *testing.T) {
 
 func TestServerShutdownTimeoutError(t *testing.T) {
 	reqStarted := make(chan struct{})
-	cancelled := make(chan struct{})
+	canceled := make(chan struct{})
 	closed := make(chan struct{})
 	blockReq := make(chan struct{})
 	var closeOnce sync.Once
@@ -300,7 +300,7 @@ func TestServerShutdownTimeoutError(t *testing.T) {
 		close(reqStarted)
 		select {
 		case <-r.Context().Done():
-			close(cancelled)
+			close(canceled)
 		case <-blockReq:
 			return
 		}
@@ -356,7 +356,7 @@ func TestServerShutdownTimeoutError(t *testing.T) {
 	}
 
 	select {
-	case <-cancelled:
+	case <-canceled:
 	case <-time.After(2 * time.Second):
 		t.Fatal("shutdown did not cancel the handler")
 	}

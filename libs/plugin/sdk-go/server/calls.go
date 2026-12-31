@@ -64,7 +64,6 @@ func (s *Server) stopCalls() {
 	}
 }
 
-// beginClose gives the last handler responsibility for cleanup if the shutdown deadline expires.
 func (s *Server) beginClose() {
 	s.stopCalls()
 	s.calls.mu.Lock()
@@ -72,6 +71,7 @@ func (s *Server) beginClose() {
 		s.calls.mu.Unlock()
 		return
 	}
+	// The last handler runs cleanup even if the shutdown deadline expires.
 	s.calls.closing = true
 	isIdle := len(s.calls.active) == 0
 	s.calls.mu.Unlock()
