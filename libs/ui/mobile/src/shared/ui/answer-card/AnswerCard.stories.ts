@@ -102,6 +102,56 @@ export const FarTooLong: Story = {
   },
 }
 
+export const StretchesAndReturns: Story = {
+  tags: ['behavior'],
+  args: { text: MARKDOWN, onDismiss: fn() },
+  play: async ({ canvasElement, args }) => {
+    const card = within(canvasElement).getByRole('status')
+    const handle = within(card).getByRole('button', { expanded: false })
+    const initial = card.clientHeight
+    const drag = (from: number, to: number) =>
+      userEvent.pointer([
+        { keys: '[MouseLeft>]', target: handle, coords: { clientX: 100, clientY: from } },
+        { target: handle, coords: { clientX: 100, clientY: to } },
+        { keys: '[/MouseLeft]', target: handle, coords: { clientX: 100, clientY: to } },
+      ])
+
+    await drag(500, 100)
+    await waitFor(() => expect(card.clientHeight).toBeGreaterThan(initial))
+    await expect(handle).toHaveAttribute('aria-expanded', 'true')
+    await drag(100, 500)
+    await waitFor(() => expect(card.clientHeight).toBe(initial))
+    await expect(args.onDismiss).not.toHaveBeenCalled()
+    await drag(100, 160)
+    await expect(args.onDismiss).toHaveBeenCalledTimes(1)
+  },
+}
+
+export const ChangesHeightOnATap: Story = {
+  tags: ['behavior'],
+  args: { text: MARKDOWN },
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement).getByRole('status')
+    const handle = within(card).getByRole('button', { expanded: false })
+    const initial = card.clientHeight
+    await userEvent.click(handle)
+    await waitFor(() => expect(card.clientHeight).toBeGreaterThan(initial))
+    await userEvent.click(handle)
+    await waitFor(() => expect(card.clientHeight).toBe(initial))
+  },
+}
+
+export const KeepsAShortAnswerAtItsOwnHeight: Story = {
+  tags: ['behavior'],
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement).getByRole('status')
+    const handle = within(card).getByRole('button', { expanded: false })
+    const initial = card.clientHeight
+    await userEvent.click(handle)
+    await expect(card.clientHeight).toBe(initial)
+  },
+}
+
 /** A short reply with its actions under the card. */
 export const WithAnAction: Story = { args: { text: 'Added a row to Seeds', actions: ACTIONS } }
 
