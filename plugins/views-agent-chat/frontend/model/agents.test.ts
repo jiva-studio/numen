@@ -659,6 +659,108 @@ describe('a choice saved before a restart', () => {
 })
 
 describe('a model listing that fails', () => {
+  it('keeps the current models when an older listing succeeds last', async () => {
+    let resolveOld!: (options: readonly ConnectionRowOption[]) => void
+    const old = new Promise<readonly ConnectionRowOption[]>((resolve) => {
+      resolveOld = resolve
+    })
+    const host: ConnectionHost = {
+      ...createAgentConnections({ frames: [] }).host,
+      listRows: async () => [row('c-meadow', 'Meadow agent', { model: 'clover' })],
+      listRowOptions: vi
+        .fn()
+        .mockReturnValueOnce(old)
+        .mockResolvedValue([{ value: 'clover', title: 'New clover', group: '' }]),
+    }
+    const list = createAgentList(host)
+    const first = list.reload()
+    await flushPromises()
+    await list.reload()
+    resolveOld([{ value: 'clover', title: 'Old clover', group: '' }])
+    await first
+    expect(list.agents.value?.[0]?.models[0]?.modelTitle).toBe('New clover')
+  })
+
+  it('retries a single failed agent and stops asking once both answer', async () => {
+    let isOffline = true
+    const { host } = createAgentConnections(
+      { frames: [] },
+      {
+        rows: [row('c-orchard', 'Orchard agent'), row('c-meadow', 'Meadow agent')],
+        listOptions: (connectionId, field, options) => {
+          if (connectionId === 'c-meadow' && isOffline) throw new Error('offline')
+          return listOptions(connectionId, field, options)
+        },
+      },
+    )
+    const listRows = vi.fn(host.listRows!)
+    const list = createAgentList({ ...host, listRows })
+    await list.reload()
+    expect(list.agents.value?.map((agent) => agent.isFailed)).toStrictEqual([false, true])
+    isOffline = false
+    await list.listModels()
+    await list.listModels()
+    expect(listRows).toHaveBeenCalledTimes(2)
+    expect(list.agents.value?.map((agent) => agent.isFailed)).toStrictEqual([false, false])
+  })
+
+  it('keeps a saved model listed once and clears its reasoning when the agent leaves', async () => {
+    const rows = [
+      row('c-orchard', 'Orchard agent', { model: 'pear-large', reasoning: 'low' }),
+      row('c-meadow', 'Meadow agent', { model: 'clover' }),
+    ]
+    const { host } = createAgentConnections({ frames: [] }, { rows, listOptions })
+    const list = createAgentList(host)
+    await list.reload()
+    const choice = useAgentChoice(host, list)
+    choice.persistence.restoreChoice({ agentId: 'c-orchard', modelId: 'pear-small' }, 'high')
+    expect(readOptions(choice).filter((option) => option.endsWith('Pear Small'))).toHaveLength(1)
+    rows.shift()
+    await list.reload()
+    expect(choice.selected.agentId.value).toBe('c-meadow')
+    expect(choice.selected.reasoningId.value).toBe('')
+    expect(choice.getPreferredRow()?.options).toStrictEqual({ model: 'clover' })
+    rows.pop()
+    await list.reload()
+    expect(choice.selected.agentId.value).toBe('')
+    expect(choice.selected.modelId.value).toBe('')
+    expect(choice.selected.canSubmit.value).toBe(false)
+    expect(choice.getPreferredRow()).toBeUndefined()
+  })
+
+  it('keeps an agent without discovery on the default model', async () => {
+    const { host } = createAgentConnections({ frames: [] })
+    const list = createAgentList(host)
+    await list.listModels()
+    const choice = useAgentChoice(host, list)
+    expect(list.agents.value).toBeNull()
+    expect(choice.selected.canSubmit.value).toBe(true)
+    expect(choice.getPreferredRow()).toBeUndefined()
+  })
+
+  it('disables submission for a required empty choice even with another agent available', async () => {
+    const required = {
+      ...row('c-orchard', 'Orchard agent'),
+      fields: [{ key: 'model', title: 'Model', optionsFrom: 'llm.models', isRequired: true }],
+    }
+    const { host } = createAgentConnections(
+      { frames: [] },
+      {
+        rows: [required, row('c-meadow', 'Meadow agent', { model: 'clover' })],
+        listOptions: (id, field, options) =>
+          id === 'c-orchard' ? [] : listOptions(id, field, options),
+      },
+    )
+    const list = createAgentList(host)
+    await list.reload()
+    const choice = useAgentChoice(host, list)
+    expect(choice.selected.agentId.value).toBe('c-meadow')
+    expect(choice.selected.canSubmit.value).toBe(true)
+    choice.persistence.restoreChoice({ agentId: 'c-orchard', modelId: '' })
+    expect(choice.selected.canSubmit.value).toBe(false)
+    expect(choice.getPreferredRow()?.options).toStrictEqual({})
+  })
+
   it('keeps the new model list when an older request fails', async () => {
     let rejectOld!: (error: Error) => void
     const old = new Promise<readonly ConnectionRowOption[]>((_, reject) => {
