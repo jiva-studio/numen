@@ -10,6 +10,43 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 )
 
+func TestEmptyChainHasNoMark(t *testing.T) {
+	t.Parallel()
+	var chain identity.Chain
+	if !chain.GetMark().IsZero() || chain.HasMark(identity.Mark{}) {
+		t.Fatal("the empty chain must have no mark")
+	}
+}
+
+func TestChainRejectsMarksOutsideItsLength(t *testing.T) {
+	t.Parallel()
+	chain := newTeam(t).chain
+	mark := chain.GetMark()
+	for _, length := range []int{-1, 0, chain.Len() + 1} {
+		mark.Length = length
+		if chain.HasMark(mark) {
+			t.Errorf("accepted a mark at length %d", length)
+		}
+	}
+}
+
+func TestParseMarkRequiresAPositiveLengthAndSixteenBytes(t *testing.T) {
+	t.Parallel()
+	const head = "3FA912C077B13FA912C077B13FA912C0"
+	for _, text := range []string{
+		"0-" + head, "-1-" + head, "x-" + head, head, "1-" + head + "00",
+		"1-" + head + "z", "1-" + head[:31] + "z",
+	} {
+		if _, err := identity.ParseMark(text); !errors.Is(err, identity.ErrMalformed) {
+			t.Errorf("ParseMark(%q) = %v, want ErrMalformed", text, err)
+		}
+	}
+	mark, err := identity.ParseMark(" 1 - " + strings.ToLower(head))
+	if err != nil || mark.String() != "1-"+head {
+		t.Fatalf("first mark: %v, %v", mark, err)
+	}
+}
+
 func TestChainMark_HasAtLeastSixteenBytesOfTheHash(t *testing.T) {
 	t.Parallel()
 	m := newTeam(t)

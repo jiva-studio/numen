@@ -38,6 +38,8 @@ func TestBoundaryPins(t *testing.T) {
 			[]pinnedEntry{{true, 2, fill(0x11)}, {false, 3, fill(0xa7)}}, 3, identity.ErrOffBoundary},
 		{"the entry of the revoked device at the boundary as the head", catalogLog(),
 			[]pinnedEntry{{true, 5, fill(0xa7)}}, 5, nil},
+		{"the revoked device above the boundary leaves earlier versions unpinned", catalogLog(),
+			[]pinnedEntry{{true, 6, fill(0x22)}, {false, 5, fill(0x11)}}, 6, nil},
 		{"entries of the active device only, short of the boundary", catalogLog(),
 			[]pinnedEntry{{false, 1, fill(0x11)}, {false, 2, fill(0x22)}}, 2, nil},
 		{"an entry of the revoked device in a log without a boundary", otherLog(),
