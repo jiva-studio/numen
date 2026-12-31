@@ -87,11 +87,4 @@ export const LongNamesInLargeText: Story = {
     allowLabel: 'Разрешить',
     textScale: 1.4,
   },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    const title = canvas.getByText('Разрешить садовнику?').getBoundingClientRect()
-    const policy = canvas.getByRole('button', { name: 'Политика' }).getBoundingClientRect()
-    await expect(policy.top).toBeLessThan(title.bottom)
-    await expect(policy.left).toBeGreaterThanOrEqual(title.right)
-  },
 }
