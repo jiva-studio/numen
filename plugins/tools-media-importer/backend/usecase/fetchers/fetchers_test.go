@@ -97,10 +97,13 @@ func (f *closingFetcher) Close() error {
 func TestCloseReportsBothFailures(t *testing.T) {
 	first := errors.New("first downloader")
 	second := errors.New("second downloader")
-	h := New(func(fetch.Config) ports.Fetcher { return &closingFetcher{} })
-	h.GetFetcher().(*closingFetcher).err = first
+	failures := []error{first, second}
+	h := New(func(fetch.Config) ports.Fetcher {
+		f := &closingFetcher{err: failures[0]}
+		failures = failures[1:]
+		return f
+	})
 	h.UpdateConfig(map[string]string{"copyMaxSizeMb": "20"})
-	h.GetFetcher().(*closingFetcher).err = second
 	if err := h.Close(); !errors.Is(err, first) || !errors.Is(err, second) {
 		t.Errorf("Close = %v, want both downloader errors", err)
 	}

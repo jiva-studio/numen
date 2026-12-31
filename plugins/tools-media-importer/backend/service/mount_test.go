@@ -231,7 +231,7 @@ func TestClosingTheServerCancelsCopiesAndReportsDownloaderErrors(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		req := httptest.NewRequest(http.MethodPost, "/"+api.Service+"/"+api.MethodCopyMedia, strings.NewReader(`{"path":"mill.md"}`))
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/"+api.Service+"/"+api.MethodCopyMedia, strings.NewReader(`{"path":"mill.md"}`))
 		req.Header.Set("Authorization", "Bearer test-token")
 		req.Header.Set("Content-Type", "application/json")
 		res := httptest.NewRecorder()
