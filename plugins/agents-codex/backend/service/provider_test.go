@@ -27,7 +27,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
-	"github.com/jiva-studio/numen/libs/shared/protocol"
 )
 
 const writeTargetVariable = "NUMEN_TEST_WRITE_TARGET"
@@ -261,10 +260,10 @@ func TestDeletingChatHistoryForgetsTheThreadAndClosingStopsTheRunner(t *testing.
 	if _, _, err := runTask(t.Context(), svc, taskCall(nil), request); err != nil {
 		t.Fatal(err)
 	}
-	cleanup := httptest.NewRequestWithContext(t.Context(), http.MethodPost, protocol.InvalidateStore, nil)
+	cleanup := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/internal/store/invalidate", nil)
 	cleanup.Header.Set("Authorization", "Bearer tok")
-	cleanup.Header.Set("Numen-Vault", request.VaultId)
-	cleanup.Header.Set(protocol.StoreOwnerHeader, chathistory.PluginID)
+	cleanup.Header.Set("Numen-Vault", request.GetVaultId())
+	cleanup.Header.Set("Numen-Store-Owner", chathistory.PluginID)
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, cleanup)
 	if response.Code != http.StatusNoContent {
