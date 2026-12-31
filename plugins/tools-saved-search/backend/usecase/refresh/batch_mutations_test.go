@@ -599,23 +599,38 @@ func TestAReadFailureDoesNotQueueAFirstRun(t *testing.T) {
 	}
 }
 
-func TestAnEmptyBatchStopsWaitingForCancellation(t *testing.T) {
+type delayedStop struct {
+	*stopSignal
+	release chan struct{}
+}
+
+func (s *delayedStop) done() <-chan struct{} {
+	<-s.release
+	return s.stopSignal.done()
+}
+
+func TestAnEmptyBatchWaitsForItsCancellationWatcherToExit(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		rig := newFakeRig(t, 0)
+		stop := &delayedStop{stopSignal: &stopSignal{ch: make(chan struct{})}, release: make(chan struct{})}
+		rig.batch.stop = stop
 		rig.batch.StartRunDue(t.Context(), unitVault)
-		done := make(chan struct{})
+		done := make(chan struct{}, 1)
 		go func() {
 			rig.interactive.Wait()
-			close(done)
+			done <- struct{}{}
 		}()
 		synctest.Wait()
-		select {
-		case <-done:
-		default:
+		if len(done) != 0 {
+			t.Error("the batch finished while the cancellation watcher was still running")
+		}
+		close(stop.release)
+		synctest.Wait()
+		if len(done) == 0 {
 			t.Error("the batch still waits for cancellation after finishing its work")
 			rig.batch.Cancel()
-			<-done
 		}
+		<-done
 	})
 }
 

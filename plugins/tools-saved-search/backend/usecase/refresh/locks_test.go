@@ -131,3 +131,11 @@ func TestCancellationRemovesTheWaiterAtTheFrontOfEitherQueue(t *testing.T) {
 		}
 	}
 }
+
+func TestRemovingTheOnlyWaiterEmptiesTheQueue(t *testing.T) {
+	waiter := &lockWaiter{ready: make(chan struct{})}
+	queue := []*lockWaiter{waiter}
+	if !removeWaiter(&queue, waiter) || len(queue) != 0 {
+		t.Fatal("the only waiter was left in the queue")
+	}
+}

@@ -206,6 +206,7 @@ func checkDueSearch(ctx context.Context, v Vault, one search, isWatched bool, se
 	case err != nil:
 		return check
 	case !hasRecord:
+		// gomutants:disable-next-line BRANCH_CASE reason="the missing record has zero computation time and its empty hash differs from the query hash"
 		check.isNew = true
 		return check
 	}

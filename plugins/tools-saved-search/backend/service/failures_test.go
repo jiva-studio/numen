@@ -84,6 +84,19 @@ func TestMountRegistersThePluginServices(t *testing.T) {
 	}
 }
 
+func TestTheFirstCallOpensTheSameClientsThatLaterCallsUse(t *testing.T) {
+	t.Setenv(hostcall.HostPortEnv, "1")
+	app := NewApp()
+	first, err := app.getParts()
+	if err != nil || first == nil {
+		t.Fatalf("the first call returned %v, %v", first, err)
+	}
+	second, err := app.getParts()
+	if err != nil || first != second {
+		t.Errorf("the second call returned %v, %v, want the original clients", second, err)
+	}
+}
+
 func TestCloseWaitsForAnInteractiveSearch(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		files, searches := testsupport.NewVault(), testsupport.NewSearches()
