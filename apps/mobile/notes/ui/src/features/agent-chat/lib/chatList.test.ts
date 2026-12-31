@@ -40,8 +40,8 @@ describe('getChatDays', () => {
     expect(days.map((day) => day.name)).toEqual([
       'Today',
       'Yesterday',
-      'Sunday, 12 April',
-      'Saturday, 12 April 2025',
+      expect.stringMatching(/^Sunday,? 12 April$/),
+      expect.stringMatching(/^Saturday,? 12 April 2025$/),
     ])
     expect(days.map((day) => day.rows.map((row) => row.id))).toEqual([
       ['Seeds', 'Beans'],

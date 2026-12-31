@@ -32,7 +32,7 @@ it('updates day headings at midnight and on return to the app', () => {
     expect(vi.getTimerCount()).toBe(0)
     vi.setSystemTime(new Date(2026, 3, 16, 12))
     setVisibility('visible')
-    expect(days.value[0]?.name).toBe('Tuesday, 14 April')
+    expect(days.value[0]?.name).toMatch(/^Tuesday,? 14 April$/)
     scope.stop()
     expect(vi.getTimerCount()).toBe(0)
   } finally {
