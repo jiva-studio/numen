@@ -109,8 +109,10 @@ func TestMissingSessionPreservesHostError(t *testing.T) {
 	host := audiotest.NewHost(t)
 	stream, err := New(host.NewClient(t)).ReadAudio(t.Context(), "missing")
 	if err == nil {
-		defer stream.Close()
 		_, err = stream.Read(t.Context())
+		if closeErr := stream.Close(); closeErr != nil {
+			t.Fatal(closeErr)
+		}
 	}
 	if !errors.Is(err, dictate.ErrNoAudio) || !errors.Is(err, audio.ErrNoSession) {
 		t.Fatalf("missing session: %v", err)
@@ -122,7 +124,7 @@ func TestReadErrorPreservesCancellationAndHostFailure(t *testing.T) {
 	cancel()
 	err := getReadError(ctx, audio.ErrNotRouted)
 	if !errors.Is(err, context.Canceled) || !errors.Is(err, audio.ErrNotRouted) || errors.Is(err, dictate.ErrNoAudio) {
-		t.Fatalf("cancelled read: %v", err)
+		t.Fatalf("canceled read: %v", err)
 	}
 	err = getReadError(t.Context(), audio.ErrNotRouted)
 	if !errors.Is(err, dictate.ErrNoAudio) || !errors.Is(err, audio.ErrNotRouted) {
