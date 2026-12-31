@@ -11,15 +11,14 @@ func createSizedChain(t *testing.T, size int, isRecovery bool) Chain {
 	t.Helper()
 	const count = 900
 	root := make(ed25519.PublicKey, ed25519.PublicKeySize)
-	device := make(ed25519.PublicKey, ed25519.PublicKeySize)
-	device[0] = 1
+	signer := make(ed25519.PublicKey, ed25519.PublicKeySize)
+	if !isRecovery {
+		signer[0] = 1
+	}
 	entries := make(entryLog, count)
 	entries[0] = Entry{Kind: KindGenesis, Signer: root, Genesis: &Genesis{Recovery: RecoveryPublicKey{Sign: root}}}
 	for i := 1; i < count; i++ {
-		entries[i] = Entry{Kind: KindAddDevice, Signer: device, AddDevice: &AddDevice{}}
-	}
-	if isRecovery {
-		entries[count-1].Signer = root
+		entries[i] = Entry{Kind: KindAddDevice, Signer: signer, AddDevice: &AddDevice{}}
 	}
 	chain := Chain{entries: entries}
 	// Each name is shorter than 128 bytes, so padding leaves its encoded length one byte wide.
