@@ -2,14 +2,16 @@ import type { chathistory } from '@numen/plugin-sdk/contracts'
 import { chataddress } from '@numen/plugin-sdk/contracts'
 import { getDateLocale } from '@numen/ui'
 import type { CollectionHit } from '@/entities/file'
-import { createShortDateFormats, formatShortDate } from '@/shared/lib/shortDate'
-
-export type ChatSort = chathistory.ChatQuery['sort']
 
 export interface ChatListRow {
   readonly id: string
   readonly title: string
-  readonly when: string
+}
+
+export interface ChatDay {
+  readonly start: number
+  readonly name: string
+  readonly rows: readonly ChatListRow[]
 }
 
 export function formatChatDate(instant: string): string {
@@ -18,17 +20,37 @@ export function formatChatDate(instant: string): string {
   )
 }
 
-export function getChatRows(
+function getDayName(start: number, now: number, locale: string): string {
+  const today = new Date(now)
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
+  const isToday = start === today.setHours(0, 0, 0, 0)
+  if (isToday || start === yesterday.getTime()) {
+    const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+    const name = relative.format(isToday ? 0 : -1, 'day')
+    return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1)
+  }
+  return new Intl.DateTimeFormat(locale, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    ...(new Date(start).getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }),
+  }).format(start)
+}
+
+/** The loaded pages in message order, with one heading for each local day. */
+export function getChatDays(
   summaries: readonly chathistory.ChatSummary[],
-  sort: ChatSort,
   now: number,
-): readonly ChatListRow[] {
-  const dateFormats = createShortDateFormats(getDateLocale())
-  return summaries.map((chat) => ({
-    id: chat.chatId,
-    title: chat.title,
-    when: formatShortDate(Date.parse(chat[sort]), now, dateFormats),
-  }))
+  locale: string,
+): readonly ChatDay[] {
+  const days = new Map<number, ChatListRow[]>()
+  for (const { chatId, title, lastMessageAt } of summaries) {
+    const start = new Date(lastMessageAt).setHours(0, 0, 0, 0)
+    const rows = days.get(start) ?? []
+    rows.push({ id: chatId, title })
+    days.set(start, rows)
+  }
+  return [...days].map(([start, rows]) => ({ start, name: getDayName(start, now, locale), rows }))
 }
 
 /** The chats a search found: first those whose title matches, then the messages that do. */

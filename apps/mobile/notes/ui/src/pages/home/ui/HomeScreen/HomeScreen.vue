@@ -128,7 +128,6 @@ function onOpenSettings(page = 'root'): void {
         @search-scope="search.scope.value = $event"
         @search-scroll="search.scrollTop.value = $event"
         @new-chat="agentTalk.newChat"
-        @chat-options="agentTalk.list.value.sheets.isOptionsOpen = true"
         @chat-menu="agentTalk.list.value.sheets.row = $event"
       >
         <slot name="plex" :show-failure="notice.show" />
@@ -229,11 +228,9 @@ function onOpenSettings(page = 'root'): void {
     </template>
   </VaultSheet>
   <ChatActions
-    v-model:options-open="agentTalk.list.value.sheets.isOptionsOpen"
     :row="agentTalk.list.value.sheets.row"
     :archive="talk.archive"
     @close="agentTalk.list.value.sheets.row = undefined"
-    @settings="onOpenSettings('chat-history')"
     @failure="notice.show"
   />
   <AlertToast

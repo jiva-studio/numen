@@ -7,7 +7,7 @@ import { useChats } from '@/features/agent-chat'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import HomeViews from './HomeViews.vue'
 
-const CHATS = [{ id: 'march', title: 'March', when: 'Now', turns: [] }]
+const DAYS = [{ start: 1, name: 'Today', rows: [{ id: 'march', title: 'March' }] }]
 const NOTES = {
   files: [],
   recent: [],
@@ -30,7 +30,7 @@ const { archive } = useChats({
   clock: browserClock,
   storage: createMemoryStorage(),
 })
-const PROPS = { notes: NOTES, chats: { rows: CHATS, archive } }
+const PROPS = { notes: NOTES, chats: { days: DAYS, archive } }
 
 describe('the views of a vault', () => {
   it('draw the plex, the notes and the chats, one in force, and pass on a chat opened', async () => {

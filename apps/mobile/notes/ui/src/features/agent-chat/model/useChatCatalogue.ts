@@ -4,7 +4,7 @@ import type { Chat } from '../lib/chat'
 import { formatChatDate } from '../lib/chatList'
 
 type Query = Omit<chathistory.ChatQuery, 'cursor'>
-const defaultQuery: Query = { sort: 'lastMessageAt', order: 'desc' }
+const query: Query = { sort: 'lastMessageAt', order: 'desc' }
 
 export function useChatCatalogue(
   history: chathistory.ChatHistoryApi,
@@ -13,7 +13,6 @@ export function useChatCatalogue(
 ) {
   const page = shallowRef<chathistory.ChatPage | null>(null)
   const error = shallowRef<chathistory.HistoryError | null>(null)
-  const order = shallowRef<Query>(defaultQuery)
   let listRequest = 0
 
   async function change(chatId: string, title?: string): Promise<boolean> {
@@ -30,11 +29,9 @@ export function useChatCatalogue(
     return true
   }
 
-  async function load(next: Query = order.value): Promise<void> {
-    if (next.sort !== order.value.sort || next.order !== order.value.order) page.value = null
-    order.value = next
+  async function load(): Promise<void> {
     const request = ++listRequest
-    const result = await chathistory.readChats(history, next, page.value?.chats.length ?? 0)
+    const result = await chathistory.readChats(history, query, page.value?.chats.length ?? 0)
     if (request !== listRequest) return
     error.value = result.ok ? null : result.error
     if (!result.ok) return
@@ -51,7 +48,7 @@ export function useChatCatalogue(
     const previous = page.value
     if (!previous?.nextCursor) return
     const request = ++listRequest
-    const result = await history.listChats({ ...order.value, cursor: previous.nextCursor })
+    const result = await history.listChats({ ...query, cursor: previous.nextCursor })
     if (request !== listRequest) return
     if (!result.ok) {
       error.value = result.error
@@ -66,7 +63,6 @@ export function useChatCatalogue(
   return {
     page,
     error,
-    order,
     load,
     loadMore,
     rename: (chatId: string, title: string) => change(chatId, title),
