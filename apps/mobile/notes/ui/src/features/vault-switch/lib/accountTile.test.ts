@@ -24,7 +24,6 @@ describe('the tile of the account', () => {
       title: 'Numen Pro',
       detail: '38% used · 4.2 of 20 GB',
       isUsedUp: false,
-      section: 'subscription',
     })
   })
 

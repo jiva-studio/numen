@@ -20,7 +20,7 @@ export interface AccountTile {
   readonly title: string
   readonly detail: string
   readonly isUsedUp: boolean
-  readonly section: 'account' | 'subscription'
+  readonly section?: 'account'
 }
 
 const isAllowanceUsedUp = (usage: Usage | undefined): boolean => usage !== undefined && usage.percent >= 100
@@ -39,7 +39,6 @@ export function getAccountTile({ identity, subscription, planName, usage }: Acco
     title: paid && planName !== '' ? t('vaults.plan', { name: planName }) : t('vaults.noPlan'),
     detail: [getUsageText(usage), storage].filter((one) => one !== '').join(' · '),
     isUsedUp: isAllowanceUsedUp(usage),
-    section: 'subscription',
   }
 }
 

@@ -17,22 +17,22 @@ const emit = defineEmits<{ 'open-settings': [section?: AccountTile['section']] }
 <template>
   <div class="account-card" :class="{ 'account-card--used-up': tile.isUsedUp }">
     <button
+      v-if="tile.section === 'account'"
       type="button"
       class="account-card__open"
-      :data-testid="tile.section === 'account' ? 'turn-on-sync' : 'open-subscription'"
+      data-testid="turn-on-sync"
       @click="emit('open-settings', tile.section)"
     >
-      <CloudUpload
-        v-if="tile.section === 'account'"
-        class="account-card__icon"
-        :size="20"
-        aria-hidden="true"
-      />
+      <CloudUpload class="account-card__icon" :size="20" aria-hidden="true" />
       <span class="account-card__text">
         <span class="account-card__title">{{ tile.title }}</span>
         <span v-if="tile.detail" class="account-card__detail">{{ tile.detail }}</span>
       </span>
     </button>
+    <div v-else class="account-card__summary" data-testid="account-summary">
+      <span class="account-card__title">{{ tile.title }}</span>
+      <span v-if="tile.detail" class="account-card__detail">{{ tile.detail }}</span>
+    </div>
     <button
       type="button"
       class="account-card__settings"
@@ -72,15 +72,24 @@ const emit = defineEmits<{ 'open-settings': [section?: AccountTile['section']] }
   -webkit-tap-highlight-color: transparent;
 }
 
-.account-card__open {
+.account-card__open,
+.account-card__summary {
   display: flex;
   flex: 1;
-  align-items: center;
-  gap: 0.75rem;
   min-block-size: 3.75rem;
   min-inline-size: 0;
   padding-inline: 0.75rem;
   text-align: start;
+}
+
+.account-card__summary {
+  flex-direction: column;
+  justify-content: center;
+}
+
+.account-card__open {
+  align-items: center;
+  gap: 0.75rem;
 }
 
 .account-card__settings {
@@ -91,13 +100,14 @@ const emit = defineEmits<{ 'open-settings': [section?: AccountTile['section']] }
   inline-size: 2.75rem;
 }
 
-.account-card:active {
+.account-card__open:active,
+.account-card__settings:active {
   background-image: var(--numen-press-layer);
 }
 
 .account-card__open:focus-visible,
 .account-card__settings:focus-visible {
-  outline: none;
+  outline: var(--numen-ring-width) solid var(--numen-ring);
 }
 
 .account-card__icon {
