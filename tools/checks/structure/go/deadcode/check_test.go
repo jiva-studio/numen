@@ -245,8 +245,7 @@ func TestDeadcodeRule_FindsThePlantedFunctions(t *testing.T) {
 	}
 }
 
-// The kept list names a function, every method of a type, or every function of a package, and nothing
-// next to them.
+// The kept list names individual functions and methods.
 func TestIsException_MatchesOnlyTheListedNames(t *testing.T) {
 	const catalog = "github.com/jiva-studio/numen/libs/plugin/catalog/"
 	for _, name := range []string{
@@ -261,6 +260,9 @@ func TestIsException_MatchesOnlyTheListedNames(t *testing.T) {
 	}
 	for _, name := range []string{
 		catalog + "catalog.NewCachedSourceFor",
+		catalog + "catalog.(*CachedSource).Refresh",
+		catalog + "snapshotcache.(*Cache).Clear",
+		catalog + "packagecache.Prune",
 		catalog + "catalog.(*Service).List",
 		catalog + "catalogtest.(*FakeSource).List",
 		catalog + "packagecachex.New",

@@ -145,22 +145,30 @@ func findUnreachableFunctions(t *testing.T, s scope) (dead []load.Finding, missi
 }
 
 func listExceptions() []string {
-	// numen:kept-list #2126 groundwork of the online plugin store (CachedSource, snapshotcache, packagecache), kept on the user's decision of 2026-11-15 until the store lands
+	const catalog = "github.com/jiva-studio/numen/libs/plugin/catalog/"
+	// numen:kept-list #2126 catalog cache functions awaiting the online plugin store
 	return []string{
-		"github.com/jiva-studio/numen/libs/plugin/catalog/catalog.NewCachedSource",
-		"github.com/jiva-studio/numen/libs/plugin/catalog/catalog.(*CachedSource).",
-		"github.com/jiva-studio/numen/libs/plugin/catalog/snapshotcache.",
-		"github.com/jiva-studio/numen/libs/plugin/catalog/packagecache.",
+		catalog + "catalog.NewCachedSource",
+		catalog + "catalog.(*CachedSource).Name",
+		catalog + "catalog.(*CachedSource).List",
+		catalog + "catalog.(*CachedSource).Get",
+		catalog + "snapshotcache.New",
+		catalog + "snapshotcache.(*Cache).Read",
+		catalog + "snapshotcache.(*Cache).Write",
+		catalog + "snapshotcache.newEntryFile",
+		catalog + "snapshotcache.newEntry",
+		catalog + "packagecache.New",
+		catalog + "packagecache.(*Cache).getPath",
+		catalog + "packagecache.(*Cache).Put",
+		catalog + "packagecache.(*Cache).Open",
+		catalog + "packagecache.(*Cache).Remove",
+		catalog + "packagecache.removeIfPresent",
+		catalog + "packagecache.(*checkedReader).Read",
 	}
 }
 
 func isException(name string) bool {
-	return slices.ContainsFunc(listExceptions(), func(entry string) bool {
-		if strings.HasSuffix(entry, ".") {
-			return strings.HasPrefix(name, entry)
-		}
-		return name == entry
-	})
+	return slices.Contains(listExceptions(), name)
 }
 
 func readConfiguration(t *testing.T, s scope, one configuration, patterns, rootPatterns []string, tests []testFile, declared map[string]load.Finding, reached map[string]bool) {
