@@ -46,6 +46,7 @@ function onScope(id: string): void {
       <SegmentedControl
         v-if="segments.length > 2"
         class="search-groups__control"
+        is-content-sized
         :segments="segments"
         :label="t('home.searchSources')"
         :model-value="scope"
