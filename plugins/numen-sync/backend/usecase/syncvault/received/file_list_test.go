@@ -54,9 +54,9 @@ func TestSyncReceivedShares_StatesTheListOfFilesOnlyAfterACompletePull(t *testin
 			startedAt := time.Date(2026, time.March, 15, 10, 0, 0, 0, time.UTC)
 			clock, absent := &syncvaulttest.Clock{Time: startedAt}, &pulltest.Absent{}
 			// Scan.pdf was deleted on this device: it has a record and no file.
+			state := &syncvaulttest.State{Records: []transfer.FileRecord{{FileID: []byte{1}, Path: "Scan.pdf", BaseHash: "the scan"}}}
 			files := filelist.NewReportCompleteList(filelist.Deps{
-				Host:    &pulltest.Host{Absent: absent},
-				Records: &syncvaulttest.State{Records: []transfer.FileRecord{{FileID: []byte{1}, Path: "Scan.pdf", BaseHash: "the scan"}}},
+				Host: &pulltest.Host{Absent: absent, Files: &pulltest.Files{}}, Records: state, Links: state,
 			})
 			pass := received.NewSyncReceivedShares(received.Deps{
 				Receive: &slowShare{clock: clock, result: tc.result, err: tc.pullErr}, Files: files,

@@ -72,7 +72,7 @@ func createRecord(file byte, path, content string) transfer.FileRecord {
 
 func (f *applyFixture) addNote(file, version byte, path, content string) *note.SharedRevision {
 	sum := sha256.Sum256([]byte(content))
-	f.verifier.metas[string(createID(file))] = note.Meta{Path: path, Hash: note.Hash([]byte(content)), Key: make([]byte, 32)}
+	f.verifier.metas[string(createID(file))] = note.Meta{Path: path, Hash: note.Hash([]byte(content)), Size: int64(len(content)), MTime: 10, Key: make([]byte, 32)}
 	f.blobs.byID[content] = []byte(content)
 	return &note.SharedRevision{Stored: &note.StoredRevision{
 		Revision: &note.Revision{FileID: createID(file), FileVersion: uint64(version), BlobID: []byte(content), BlobHash: sum[:]},
@@ -112,6 +112,9 @@ func TestApply_RecordsANoteItMovedOrUpdatedWithoutAConflict(t *testing.T) {
 			}
 
 			record, _ := f.records.Get(createID(1))
+			if record.Size != int64(len("water, salt")) || record.ModifiedAt != 10 {
+				t.Errorf("size = %d and modification time = %d, want the values of the revision", record.Size, record.ModifiedAt)
+			}
 			if record.Path != tc.path || record.BaseHash != note.Hash([]byte("water, salt")) || !bytes.Equal(record.HeadRev, append(createID(1), 2)) {
 				t.Errorf("record = %+v, want the new revision at %s", record, tc.path)
 			}

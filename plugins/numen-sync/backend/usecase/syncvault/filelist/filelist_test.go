@@ -68,7 +68,7 @@ func TestReportCompleteListListsTheCloudFilesOfAReceivedShareAfterIndexLoss(t *t
 		StatErr: map[string]error{harvest.Path: host.ErrFileAbsent},
 	}}
 	report := filelist.NewReportCompleteList(filelist.Deps{
-		Host: &shareHost{listingHost: listingHost{absent: absent}, files: files}, Records: state,
+		Host: &shareHost{listingHost: listingHost{absent: absent}, files: files}, Records: state, Links: state,
 	})
 	if err := report.ExecuteReceived(t.Context(), "garden", start); err != nil {
 		t.Fatal(err)
@@ -77,10 +77,22 @@ func TestReportCompleteListListsTheCloudFilesOfAReceivedShareAfterIndexLoss(t *t
 	files.feedID = "new"
 	absent.Listed = nil
 	delete(files.StatErr, harvest.Path)
-	for range 2 {
-		if err := report.ExecuteReceived(t.Context(), "garden", start); err != nil {
-			t.Fatal(err)
-		}
+	failure := errors.New("the host cannot list the files")
+	absent.PutErr = failure
+	if err := report.ExecuteReceived(t.Context(), "garden", start); !errors.Is(err, failure) {
+		t.Fatalf("ExecuteReceived() = %v, want %v", err, failure)
+	}
+	if len(absent.CompletedAt) != 1 {
+		t.Fatalf("the list was stated complete at %v, want only the first pass", absent.CompletedAt)
+	}
+	absent.PutErr = nil
+	if err := report.ExecuteReceived(t.Context(), "garden", start); err != nil {
+		t.Fatal(err)
+	}
+	// The reader removed the file from the list on this device.
+	absent.Listed = nil
+	if err := report.ExecuteReceived(t.Context(), "garden", start); err != nil {
+		t.Fatal(err)
 	}
 
 	want := host.AbsentFile{Path: harvest.Path, Size: harvest.Size, ModTime: time.Unix(0, harvest.ModifiedAt), Hash: harvest.BaseHash}

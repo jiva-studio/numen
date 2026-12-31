@@ -71,7 +71,7 @@ func (g Passes) NewPrepare(sweep prepare.Sweeper, pull prepare.Puller, recovery 
 
 // NewReportCompleteList returns the step that tells the host when it knows every file of a vault.
 func (g Passes) NewReportCompleteList(sightings ports.Sightings) *filelist.ReportCompleteList {
-	return filelist.NewReportCompleteList(filelist.Deps{Host: g.Host, Records: g.State, Sightings: sightings})
+	return filelist.NewReportCompleteList(filelist.Deps{Host: g.Host, Records: g.State, Links: g.State, Sightings: sightings})
 }
 
 // NewSyncReceivedShares returns the pass over a vault that receives a share, which pulls with receive and tells

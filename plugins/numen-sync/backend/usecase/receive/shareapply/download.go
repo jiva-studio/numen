@@ -34,7 +34,7 @@ func (a *Applier) download(ctx context.Context, stored *note.StoredRevision, met
 		}
 		return err
 	}
-	a.records.Set(newPulledRecord(rev.FileID, meta.Path, meta.Hash, stored.ID))
+	a.records.Set(newPulledRecord(stored, meta))
 	if err := a.deps.Records.WriteRecords(ctx, a.target.VaultID, a.records.List()); err != nil {
 		return err
 	}
