@@ -18,6 +18,22 @@ func TestEmptyChainHasNoMark(t *testing.T) {
 	}
 }
 
+func TestGenesisMarkIsPresentInTheChainAndItsExtension(t *testing.T) {
+	t.Parallel()
+	a := newChain(t)
+	mark := a.chain.GetMark()
+	if mark.IsZero() || mark.Length != 1 || !a.chain.HasMark(mark) {
+		t.Fatalf("genesis mark: %v", mark)
+	}
+	extended, err := appended(a.chain, a.recovery, newDeviceOf(t).Public(), "Phone", epoch())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !extended.HasMark(mark) {
+		t.Fatal("the extension lost its genesis mark")
+	}
+}
+
 func TestChainRejectsMarksOutsideItsLength(t *testing.T) {
 	t.Parallel()
 	chain := newTeam(t).chain
