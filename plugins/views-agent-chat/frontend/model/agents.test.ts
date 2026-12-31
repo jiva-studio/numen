@@ -704,7 +704,7 @@ describe('a model listing that fails', () => {
     expect(list.agents.value?.map((agent) => agent.isFailed)).toStrictEqual([false, false])
   })
 
-  it('keeps a saved model listed once and clears its reasoning when the agent leaves', async () => {
+  it('lists a saved model once and clears its reasoning when the agent is removed', async () => {
     const rows = [
       row('c-orchard', 'Orchard agent', { model: 'pear-large', reasoning: 'low' }),
       row('c-meadow', 'Meadow agent', { model: 'clover' }),
