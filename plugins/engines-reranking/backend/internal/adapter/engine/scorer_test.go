@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"context"
 	"errors"
 	"math"
 	"os"
@@ -48,6 +49,27 @@ func TestReadScoresRejectsMoreThanOneLogit(t *testing.T) {
 func TestReadScoresRejectsLogitsThatDoNotFitTheShape(t *testing.T) {
 	if _, err := readScores([]float32{0.1, 0.2}, []int64{3, 1}); err == nil {
 		t.Error("readScores accepted 2 logits for 3 rows")
+	}
+}
+
+func TestReadScoresRejectsOneExtraLogit(t *testing.T) {
+	if _, err := readScores([]float32{0.1, 0.2}, []int64{1, 1}); err == nil {
+		t.Error("readScores accepted 2 logits for 1 row")
+	}
+}
+
+func TestScorePairsBatchesAtMostEightPairs(t *testing.T) {
+	pairs := make([]tokenizer.Encoding, 9)
+	var sizes []int
+	pass := func(_ context.Context, batch []tokenizer.Encoding) ([]float32, error) {
+		sizes = append(sizes, len(batch))
+		return make([]float32, len(batch)), nil
+	}
+	if _, err := scorePairs(t.Context(), pairs, 512, pass); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(sizes, []int{8, 1}) {
+		t.Errorf("batch sizes = %v, want [8 1]", sizes)
 	}
 }
 
