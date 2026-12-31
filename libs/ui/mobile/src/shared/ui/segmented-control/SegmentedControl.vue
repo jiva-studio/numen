@@ -1,15 +1,18 @@
 <script setup lang="ts">
 /**
- * Two to four choices of one setting side by side on a track, the chosen one on a raised thumb that slides to the
- * segment chosen. The segments share the width equally. It is one radio group: a tap chooses a segment, and the arrow
- * keys move between them and choose as they go. With reduced motion the thumb moves at once.
+ * Two to four choices of one setting side by side on a track. Equal segments have a sliding thumb.
+ * Content-sized segments share the space left after their labels fit. A tap or the arrow keys choose a segment.
  */
 import { computed } from 'vue'
 import { RadioGroupItem, RadioGroupRoot, type AcceptableValue } from 'reka-ui'
 import type { Segment } from './SegmentedControl.types'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ segments: readonly Segment[]; label: string }>()
+const props = defineProps<{
+  segments: readonly Segment[]
+  label: string
+  isContentSized?: boolean
+}>()
 
 const chosen = defineModel<string>({ default: '' })
 
@@ -30,6 +33,7 @@ function onChoose(value: AcceptableValue): void {
 <template>
   <RadioGroupRoot
     class="numen segmented-control"
+    :class="{ 'segmented-control--content': isContentSized }"
     orientation="horizontal"
     loop
     :aria-label="label"
@@ -77,6 +81,17 @@ function onChoose(value: AcceptableValue): void {
   background: var(--numen-raised);
   transform: translateX(calc(var(--at) * 100%));
   transition: transform var(--numen-motion-page) var(--numen-easing-screen);
+}
+
+.segmented-control--content {
+  grid-auto-columns: minmax(0, auto);
+}
+
+.segmented-control--content .segmented-control__thumb {
+  grid-column: calc(var(--at) + 1) / span 1;
+  inset-inline: 0;
+  inline-size: auto;
+  transform: none;
 }
 
 .segmented-control__segment {
