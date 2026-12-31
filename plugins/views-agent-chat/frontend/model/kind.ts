@@ -138,6 +138,9 @@ export function createAgentKind(
     open: openTab,
     getState: saveState,
     getTitle: getAgentTitle,
+    onShow: (state) => {
+      if (state.history) state.history.session.shown.value++
+    },
     onClose: (state, id) => {
       state.agents?.stopReasoning()
       state.conversation.stop()

@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import { asFailure, asValue, NOT_SERVED } from '@numen/plugin-sdk'
 import { chathistory } from '@numen/plugin-sdk/contracts'
 import { reserveChatRun, type Conversation } from '../thread'
@@ -136,6 +137,7 @@ function createHistorySession(
 
   return {
     isArchived: state.isArchived,
+    shown: ref(0),
     restore,
     reserve,
     show: page.show,
