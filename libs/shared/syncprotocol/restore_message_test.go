@@ -99,7 +99,10 @@ func TestCheckRestoreEpoch_RefusesWhatDoesNotVerify(t *testing.T) {
 		{"signature of 63 bytes", public, shortSignature},
 		{"another key", otherKey, newSignedEpoch(key)},
 		{"key of 31 bytes", public[:31], newSignedEpoch(key)},
-		{"no epoch", public, nil},
+	}
+	if err := syncprotocol.CheckRestoreEpoch(public, nil); !errors.Is(err, syncprotocol.ErrInvalidRestoreEpoch) ||
+		err.Error() != "the restore epoch is invalid: it is missing" {
+		t.Errorf("missing epoch = %v, want the missing epoch error", err)
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

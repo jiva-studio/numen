@@ -32,6 +32,9 @@ func (s *restoreStub) GetRestoreEpoch(_ context.Context, req *connect.Request[sy
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.headers = append(s.headers, req.Header().Clone())
+	if s.response == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("restore service unavailable"))
+	}
 	return connect.NewResponse(s.response), nil
 }
 
@@ -71,6 +74,15 @@ func newEpochOf(tb testing.TB, epochSeed byte) (*syncv1.GetRestoreEpochResponse,
 		EpochSignKey: public, Epoch: epoch, EpochSerial: cert.Serial, EpochNotBefore: cert.NotBefore, EpochNotAfter: cert.NotAfter,
 		RootSignature: cert.RootSignature,
 	}, private, rootPublic
+}
+
+func TestRestoreClientKeepsTheServiceErrorAndReturnsNoEpochOrKey(t *testing.T) {
+	t.Parallel()
+	_, client := serveRestoreStub(t, nil)
+	epoch, key, err := client.GetRestoreEpoch(t.Context())
+	if epoch != nil || key != nil || !errors.Is(err, accountprotocol.ErrUnreachable) || connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Errorf("GetRestoreEpoch = (%v, %x, %v), want no epoch or key and the unavailable service error", epoch, key, err)
+	}
 }
 
 func TestRestoreClient_ReturnsTheEpochAndTheKeyWithTheBearerOfTheToken(t *testing.T) {
