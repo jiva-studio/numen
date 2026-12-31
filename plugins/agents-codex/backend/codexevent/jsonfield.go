@@ -4,6 +4,7 @@ import "encoding/json"
 
 func getString(object map[string]any, key string) string {
 	value, ok := object[key].(string)
+	// gomutants:disable-next-line BRANCH_IF reason="a failed string assertion yields the empty string"
 	if !ok {
 		return ""
 	}
@@ -12,6 +13,7 @@ func getString(object map[string]any, key string) string {
 
 func getMap(object map[string]any, key string) map[string]any {
 	value, ok := object[key].(map[string]any)
+	// gomutants:disable-next-line BRANCH_IF reason="a failed map assertion yields a nil map"
 	if !ok {
 		return nil
 	}

@@ -103,8 +103,21 @@ func TestCompleteAnswersAndClassifiesFailures(t *testing.T) {
 	}
 	if _, err := slowComp.Complete(t.Context(), connection.Call{}, req); err == nil {
 		t.Error("Complete timeout succeeded, want try-next error")
-	} else if _, isTryNext := connection.IsTryNext(err); !isTryNext || err.Error() != connection.ReasonUnavailable.String() {
+	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 || err.Error() != connection.ReasonUnavailable.String() {
 		t.Errorf("Complete timeout = %v, want try-next error", err)
+	}
+}
+
+func TestCompleteKeepsTheWaitRequestedByTheProgram(t *testing.T) {
+	failure := connection.NewTryNextError(connection.ReasonRateLimited, 4*time.Second)
+	subject, err := New(Dependencies{Settings: new(requestTimeout), Answerer: stubProgram{err: failure}, Models: noModels{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := &llm.CompleteRequest{Messages: []*llm.Message{{Role: "user", Text: "hi"}}}
+	result, err := subject.Complete(t.Context(), connection.Call{}, request)
+	if result != nil || !errors.Is(err, failure) {
+		t.Errorf("Complete = %v, %v, want the program's rate limit", result, err)
 	}
 }
 

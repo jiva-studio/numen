@@ -26,6 +26,7 @@ func Handle(sink Sink, rawMap map[string]any) error {
 			sink.RecordThread(id)
 		}
 	case "item.started":
+		// gomutants:disable-next-line EXPRESSION_REMOVE reason="a lookup on a nil map yields nil and cannot match the tool call type"
 		if item != nil && item["type"] == "mcp_tool_call" {
 			return sink.SendToolCall(getString(item, "id"), getToolName(item), getToolArguments(item))
 		}
@@ -62,6 +63,7 @@ func getToolArguments(item map[string]any) string {
 		return ""
 	}
 	args, err := json.Marshal(item["arguments"])
+	// gomutants:disable-next-line BRANCH_IF reason="Marshal returns nil on error and string(nil) is empty"
 	if err != nil {
 		return ""
 	}

@@ -12,6 +12,8 @@ func TestTheSubjectOfACallIsItsQueryElseItsPath(t *testing.T) {
 		{`{"file":"Orchard.md","query":"pear trees"}`, "pear trees", "Orchard.md"},
 		{`{"title":"Compost","about":"layers"}`, "layers", ""},
 		{`{"query":"","title":"Seed list"}`, "Seed list", ""},
+		{`{"path":4,"file":"Seeds.md","query":false,"about":"Sowing"}`, "Sowing", "Seeds.md"},
+		{`{"path":"Beds.md","count":1e999}`, "", ""},
 		{`{"count":3}`, "", ""},
 		{`["Garden.md"]`, "", ""},
 		{`{"path":"Garden.md","broken":`, "", ""},

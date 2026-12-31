@@ -183,7 +183,7 @@ func TestTheModelsOfCodexAreListedForTheRow(t *testing.T) {
 	for _, one := range models {
 		ids = append(ids, one.Value)
 	}
-	if !slices.Equal(ids, []string{"gpt-x", "gpt-y"}) || models[0].Title != "GPT X" {
+	if !slices.Equal(ids, []string{"gpt-x", "gpt-y"}) || models[0].Title != "GPT X" || models[1].Title != "gpt-y" {
 		t.Errorf("models = %+v", models)
 	}
 	levels, err := svc.completion.ListReasoningLevels(t.Context(), completeCall(map[string]string{llm.OptionModel: "gpt-x"}))
@@ -207,6 +207,10 @@ func TestListingTheModelsOfAMissingCodexIsUnreachable(t *testing.T) {
 
 	if _, isTryNext := connection.IsTryNext(err); !isTryNext {
 		t.Errorf("ListModels = %v, want try the next", err)
+	}
+	levels, err := svc.completion.ListReasoningLevels(t.Context(), completeCall(map[string]string{llm.OptionModel: "gpt-x"}))
+	if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 || levels != nil {
+		t.Errorf("ListReasoningLevels = %v, %v, want no levels and immediate fallback", levels, err)
 	}
 }
 

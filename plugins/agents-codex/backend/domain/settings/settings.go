@@ -26,7 +26,9 @@ func Apply(current Values, sent map[string]string) Values {
 }
 
 func parseSeconds(value string) time.Duration {
+	// gomutants:disable-next-line INTEGER_DECREMENT reason="ParseFloat uses float64 for both 63 and 64 bits"
 	seconds, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="ParseFloat yields zero or an infinity on error and both are rejected"
 	if err != nil || math.IsNaN(seconds) || seconds <= 0 || math.IsInf(seconds, 0) || seconds >= float64(math.MaxInt64/int64(time.Second)) {
 		return 0
 	}
