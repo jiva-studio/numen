@@ -35,6 +35,21 @@ describe('the rows of a day', () => {
     expect(getKeys([change(2), change(1)])).toStrictEqual(['2'])
   })
 
+  it('keeps consecutive edits apart when the author or file differs', () => {
+    const plugin = { ...change(2), caller: 'md.numen.importers.clip' }
+    const other = { ...change(1), path: 'Garden/Basil.md' }
+    expect(getKeys([change(3), plugin, other])).toStrictEqual(['3', '2', '1'])
+    expect(getKeys([change(3), other])).toStrictEqual(['3', '1'])
+  })
+
+  it('starts a separate row for a move or deletion', () => {
+    const move: HistoryChange = { ...change(2), kind: 'move', pathBefore: 'Tomatoes.md' }
+    const remove: HistoryChange = { ...change(2), kind: 'remove', pathBefore: 'Garden/Tomatoes.md' }
+    expect(getKeys([move, change(1)])).toStrictEqual(['2', '1'])
+    expect(getKeys([change(3), move])).toStrictEqual(['3', '2'])
+    expect(getKeys([change(3), remove])).toStrictEqual(['3', '2'])
+  })
+
   it('keeps two edits apart with a change of an agent run between them', () => {
     const changes = [change(4, 'run'), change(3), change(2, 'run'), change(1)]
 
@@ -43,6 +58,27 @@ describe('the rows of a day', () => {
 })
 
 describe('the files of an agent run', () => {
+  it('keeps the original path of a single move and the final path of a single edit', () => {
+    expect(
+      getFiles([make(2, { kind: 'move', path: 'Beds.md', pathBefore: 'Garden/Beds.md' })]),
+    ).toStrictEqual([['move', 'Garden/Beds.md', 'Beds.md']])
+    expect(getFiles([make(1, { path: 'Seeds.md', pathBefore: 'Other.md' })])).toStrictEqual([
+      ['write', 'Seeds.md', 'Seeds.md'],
+    ])
+  })
+
+  it('keeps a deletion separate from the edit of another file in the same run', () => {
+    const changes = [
+      make(2, { path: 'Seeds.md' }),
+      make(1, { kind: 'remove', path: '.trash/Beds.md', pathBefore: 'Beds.md' }),
+    ]
+
+    expect(getFiles(changes)).toStrictEqual([
+      ['write', 'Seeds.md', 'Seeds.md'],
+      ['remove', 'Beds.md', 'Beds.md'],
+    ])
+  })
+
   it('lists a note that was created, moved and edited once, as created', () => {
     const changes = [
       make(5, { path: 'Garden/Beds.md' }),

@@ -64,6 +64,18 @@ describe('the rows of the history', () => {
     })
   })
 
+  it('shows the id of an unnamed plugin and omits a repeated path', () => {
+    const [item] = groupChanges(
+      [change(1, { caller: 'md.numen.importers.clip', pathBefore: 'Garden/Tomatoes.md' })],
+      FORMAT,
+    )
+
+    expect(item?.kind === 'change' && item.row).toMatchObject({
+      sourceText: 'md.numen.importers.clip',
+      pathBefore: '',
+    })
+  })
+
   it('groups the changes of a run at the place of its newest change', () => {
     const items = groupChanges(
       [
@@ -97,14 +109,17 @@ describe('the source filter', () => {
         callerName: 'Vault tools',
         changeSet: RUN,
       }),
+      change(3, {}),
+      change(4, { caller: 'md.numen.importers.pdf' }),
     ])
 
-    expect(listSourceChoices(plugins).map((one) => one.text)).toStrictEqual([
-      'All sources',
-      'You',
-      'Agent',
-      'Plugins',
-      'Web clipper',
+    expect(listSourceChoices(plugins)).toStrictEqual([
+      { id: 'all', text: 'All sources' },
+      { id: 'person', text: 'You' },
+      { id: 'agent', text: 'Agent' },
+      { id: 'plugin', text: 'Plugins' },
+      { id: 'plugin:md.numen.importers.clip', text: 'Web clipper' },
+      { id: 'plugin:md.numen.importers.pdf', text: 'md.numen.importers.pdf' },
     ])
   })
 
@@ -114,6 +129,9 @@ describe('the source filter', () => {
       caller: 'md.numen.importers.clip',
     })
     expect(parseSourceChoice('agent')).toStrictEqual({ source: 'agent', caller: '' })
+    expect(parseSourceChoice('plugin')).toStrictEqual({ source: 'plugin', caller: '' })
+    expect(parseSourceChoice('person')).toStrictEqual({ source: 'person', caller: '' })
+    expect(parseSourceChoice('unknown')).toStrictEqual({ source: 'all', caller: '' })
     expect(parseSourceChoice('all')).toStrictEqual({ source: 'all', caller: '' })
   })
 })
@@ -124,5 +142,15 @@ describe('the outcome of an undo of a run', () => {
       'Undone: Garden/Basil.md. Kept, changed since: Garden/Peppers.md',
     )
     expect(describeSetOutcome({ undone: [], kept: [] })).toBe('No changes to undo.')
+  })
+
+  it('lists every file when only one outcome applies', () => {
+    const paths = ['Garden/Basil.md', 'Garden/Peppers.md']
+    expect(describeSetOutcome({ undone: paths, kept: [] })).toBe(
+      'Undone: Garden/Basil.md, Garden/Peppers.md',
+    )
+    expect(describeSetOutcome({ undone: [], kept: paths })).toBe(
+      'Kept, changed since: Garden/Basil.md, Garden/Peppers.md',
+    )
   })
 })

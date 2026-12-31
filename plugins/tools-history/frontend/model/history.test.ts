@@ -2,12 +2,16 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   asFailure,
   asValue,
+  ReportedError,
   type HistoryChange,
   type HistoryHost,
   type HistoryQuery,
   type VaultsState,
 } from '@numen/plugin-sdk'
 import { createHistoryView } from './history'
+import { createDayClock } from './dayClock'
+import { createChangePages } from './pages'
+import { createHistoryTimeline } from './timeline'
 
 const PAGE = 2
 
@@ -59,14 +63,175 @@ const createHost = (first: readonly HistoryChange[]) => {
   return { host, queries, receive, watched }
 }
 
-const createVaults = (state: VaultsState) => ({
-  watch: (handler: (state: VaultsState) => void) => {
-    handler(state)
-    return { dispose: () => undefined }
-  },
-})
+const createVaults = (state: VaultsState) => {
+  let update: ((state: VaultsState) => void) | undefined
+  return {
+    watch: (handler: (state: VaultsState) => void) => {
+      update = handler
+      handler(state)
+      return {
+        dispose: () => {
+          update = undefined
+        },
+      }
+    },
+    show: (next: VaultsState) => update?.(next),
+  }
+}
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+describe('the history clock', () => {
+  it('keeps one midnight timer and releases it on stop', () => {
+    vi.useFakeTimers()
+    try {
+      const clock = createDayClock()
+      clock.start()
+      clock.start()
+      expect(vi.getTimerCount()).toBe(1)
+      clock.stop()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('the history pages', () => {
+  it('reads back to the last loaded change and retains the list on a failed refresh', async () => {
+    const { host, queries } = createHost([change(5), change(4), change(3), change(2)])
+    const listChanges = vi.fn<HistoryHost['listChanges']>().mockImplementation(host.listChanges)
+    const pages = createChangePages({ ...host, listChanges }, PAGE)
+    const query = { vaultId: 'garden', source: 'all' as const }
+    await pages.requests.load(query, true)
+    await pages.requests.load(query, false)
+    await pages.requests.refresh(query)
+    expect(queries.map((one) => one.before)).toStrictEqual([0, 4, 0, 4])
+
+    listChanges.mockResolvedValueOnce(asFailure({ error: 'notFound', message: '' }))
+    await pages.requests.refresh(query)
+    expect(pages.failure.value).toBe('The vault is no longer in the list.')
+    expect(pages.loaded.value.map((one) => one.id)).toStrictEqual([5, 4, 3, 2])
+  })
+
+  it('reports a rejected read and permits a later page request', async () => {
+    const { host } = createHost([change(1)])
+    const listChanges = vi.fn<HistoryHost['listChanges']>().mockImplementation(host.listChanges)
+    const pages = createChangePages({ ...host, listChanges }, PAGE)
+    const query = { vaultId: 'garden', source: 'all' as const }
+    await pages.requests.load(query, false)
+    listChanges.mockRejectedValueOnce(new ReportedError('The history service stopped'))
+    await pages.requests.load(query, true).catch(pages.requests.fail)
+    expect(pages.failure.value).toBe('The history service stopped')
+    expect(pages.isLoading.value).toBe(false)
+    await pages.requests.load(query, false)
+    expect(listChanges.mock.calls.map(([query]) => query.before)).toStrictEqual([0, 0, 1])
+  })
+
+  it('waits for a vault and tracks the first request until it finishes', async () => {
+    const { host, queries } = createHost([change(1)])
+    const pages = createChangePages(host, PAGE)
+    const query = { vaultId: '', path: '', source: 'all' as const }
+    expect(pages.isLoading.value).toBe(false)
+    await pages.requests.load(query, true)
+    await pages.requests.refresh(query)
+    expect(queries).toStrictEqual([])
+
+    const read = pages.requests.load({ ...query, vaultId: 'garden' }, true)
+    expect(pages.isLoading.value).toBe(true)
+    await read
+    expect(pages.isLoading.value).toBe(false)
+    expect(pages.loaded.value).toHaveLength(1)
+  })
+
+  it('keeps a newer query when a refresh of the previous list finishes last', async () => {
+    const { host } = createHost([change(3), change(2)])
+    const listChanges = vi.fn<HistoryHost['listChanges']>().mockImplementation(host.listChanges)
+    const pages = createChangePages({ ...host, listChanges }, PAGE)
+    const query = { vaultId: 'garden', path: '', source: 'all' as const }
+    await pages.requests.load(query, true)
+    let finish!: (changes: readonly HistoryChange[]) => void
+    const pending = new Promise<readonly HistoryChange[]>((resolve) => {
+      finish = resolve
+    })
+    listChanges.mockImplementationOnce(async () => asValue(await pending))
+    const refresh = pages.requests.refresh(query)
+    await pages.requests.load({ ...query, path: 'Bed' }, true)
+    finish([change(5), change(4)])
+    await refresh
+    expect(pages.isLoading.value).toBe(false)
+    expect(pages.loaded.value.map((one) => one.id)).toStrictEqual([3, 2])
+  })
+
+  it('does not apply a pending page after the tab closes', async () => {
+    const { host } = createHost([change(1)])
+    const pages = createChangePages(host, PAGE)
+    const read = pages.requests.load({ vaultId: 'garden', source: 'all' }, true)
+    pages.requests.cancel()
+    await read
+    expect(pages.loaded.value).toStrictEqual([])
+  })
+})
+
+describe('the phone history', () => {
+  it('watches the current vault once and changes the watch when the vault changes', async () => {
+    const { host, watched, queries, receive } = createHost([change(1)])
+    const vaults = createVaults({ vaults: [GARDEN, KITCHEN], current: null })
+    const controller = createHistoryTimeline({
+      history: host,
+      vaults,
+      openFile: vi.fn(),
+      pageSize: PAGE,
+    })
+    controller.start()
+    try {
+      expect(controller.view.status.value).toBe('loading')
+      expect(queries).toHaveLength(0)
+      vaults.show({ vaults: [GARDEN, KITCHEN], current: GARDEN })
+      expect(controller.view.status.value).toBe('loading')
+      await settle()
+      vaults.show({ vaults: [GARDEN, KITCHEN], current: GARDEN })
+      expect(queries).toHaveLength(1)
+      expect(queries[0]).toMatchObject({ vaultId: 'garden', source: 'all', path: '', before: 0 })
+      vaults.show({ vaults: [GARDEN, KITCHEN], current: KITCHEN })
+      await settle()
+      expect([...watched.keys()]).toStrictEqual(['kitchen'])
+      expect(controller.view.status.value).toBe('ready')
+      receive([change(2)])
+      await settle()
+      expect(queries.at(-1)).toMatchObject({
+        vaultId: 'kitchen',
+        source: 'all',
+        path: '',
+        before: 0,
+      })
+      controller.view.place.toggleRun(RUN)
+      controller.view.place.toggleRun(RUN)
+      expect(controller.view.place.openRuns.value.size).toBe(0)
+    } finally {
+      controller.stop()
+    }
+    expect(watched.size).toBe(0)
+  })
+
+  it('reports an unavailable history and skips reads without a host', () => {
+    const controller = createHistoryTimeline({
+      history: undefined,
+      vaults: createVaults({ vaults: [GARDEN], current: GARDEN }),
+      openFile: vi.fn(),
+      pageSize: PAGE,
+    })
+    controller.start()
+    try {
+      expect(controller.view.status.value).toBe('unavailable')
+      controller.view.retry()
+      controller.view.loadOlder()
+      expect(controller.view.status.value).toBe('unavailable')
+    } finally {
+      controller.stop()
+    }
+  })
+})
 
 const open = async (
   host: HistoryHost,
@@ -84,6 +249,106 @@ const open = async (
 }
 
 describe('the History tab', () => {
+  it('can close before the first vault appears or while its history is loading', async () => {
+    const { host, queries } = createHost([change(1)])
+    const vaults = createVaults({ vaults: [], current: null })
+    const controller = createHistoryView({ history: host, vaults, format: {}, pageSize: PAGE })
+    controller.stop()
+    controller.start()
+    expect(queries).toHaveLength(0)
+    vaults.show({ vaults: [GARDEN], current: GARDEN })
+    controller.stop()
+    await settle()
+    expect(controller.view.changes.items.value).toStrictEqual([])
+  })
+
+  it('starts empty and keeps the selected vault while it is available', async () => {
+    const { host, queries, watched } = createHost([change(1)])
+    const vaults = createVaults({ vaults: [GARDEN, KITCHEN], current: null })
+    const controller = createHistoryView({ history: host, vaults, format: {}, pageSize: PAGE })
+    const { view } = controller
+
+    expect(view.vaults.choices.value).toStrictEqual([])
+    expect(view.vaults.selected.value).toBe('')
+    expect(view.filter.source.value).toBe('all')
+    expect(view.filter.search.value).toBe('')
+    expect(view.changes.phase.value).toBe('loading')
+    expect(view.changes.items.value).toStrictEqual([])
+    expect(view.changes.failure.value).toBe('')
+    expect(view.changes.hasMore.value).toBe(false)
+
+    controller.start()
+    await settle()
+    expect(view.vaults.choices.value).toStrictEqual([
+      { id: 'garden', text: 'Garden' },
+      { id: 'kitchen', text: 'Kitchen' },
+    ])
+    expect(view.vaults.selected.value).toBe('garden')
+    expect(queries[0]).toMatchObject({ vaultId: 'garden', source: 'all', path: '' })
+    vaults.show({ vaults: [GARDEN, KITCHEN], current: KITCHEN })
+    view.vaults.select('garden')
+    expect(queries).toHaveLength(1)
+    expect(view.vaults.selected.value).toBe('garden')
+
+    vaults.show({ vaults: [KITCHEN], current: KITCHEN })
+    expect(view.vaults.selected.value).toBe('kitchen')
+    expect([...watched.keys()]).toStrictEqual(['kitchen'])
+    controller.stop()
+    expect(watched.size).toBe(0)
+  })
+
+  it('keeps the results of the new vault when the old request finishes last', async () => {
+    const { host } = createHost([])
+    let finish!: (changes: readonly HistoryChange[]) => void
+    const first = new Promise<readonly HistoryChange[]>((resolve) => {
+      finish = resolve
+    })
+    const history: HistoryHost = {
+      ...host,
+      listChanges: async ({ vaultId }) =>
+        asValue(vaultId === 'garden' ? await first : [change(2, { path: 'Kitchen/Pie.md' })]),
+    }
+    const view = await open(history, { vaults: [GARDEN, KITCHEN], current: GARDEN })
+    view.vaults.select('kitchen')
+    await settle()
+    finish([change(3)])
+    await settle()
+
+    expect(view.changes.items.value.map((item) => item.key)).toStrictEqual(['change:2'])
+    expect(view.changes.phase.value).toBe('ready')
+  })
+
+  it('shows the read failure and allows another query', async () => {
+    const { host } = createHost([change(1)])
+    const view = await open({
+      ...host,
+      listChanges: async (query) =>
+        query.path === ''
+          ? asFailure({ error: 'notFound' as const, message: '' })
+          : host.listChanges(query),
+    })
+
+    expect(view.changes.phase.value).toBe('failed')
+    expect(view.changes.failure.value).toBe('The vault is no longer in the list.')
+    view.filter.setSearch('Bed')
+    await settle()
+    expect(view.changes.phase.value).toBe('ready')
+    expect(view.changes.items.value.map((item) => item.key)).toStrictEqual(['change:1'])
+  })
+
+  it('reports a rejected read from the host', async () => {
+    const { host } = createHost([])
+    const view = await open({
+      ...host,
+      listChanges: async () => {
+        throw new ReportedError('History service stopped')
+      },
+    })
+
+    expect(view.changes.phase.value).toBe('failed')
+    expect(view.changes.failure.value).toContain('History service stopped')
+  })
+
   it('shows the changes received from another device, with as many as were loaded', async () => {
     const stored = [change(5), change(4), change(3), change(2), change(1)]
     const { host, receive } = createHost(stored)
@@ -132,6 +397,7 @@ describe('the History tab', () => {
     const view = await open(host)
 
     view.filter.setSource('agent')
+    expect(view.changes.hasMore.value).toBe(false)
     view.changes.loadMore()
     await settle()
 
@@ -204,5 +470,8 @@ describe('the History tab', () => {
     controller.start()
 
     expect(controller.view.changes.phase.value).toBe('unavailable')
+    controller.view.undo.undoChange(1)
+    controller.view.undo.undoChangeSet(RUN)
+    expect(controller.view.undo.results.value.size).toBe(0)
   })
 })
