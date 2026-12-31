@@ -161,36 +161,38 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         @undo="emit('undo-answer')"
       />
     </RiseTransition>
-    <FloatingBar
-      v-model:view="view"
-      v-model:query="query"
-      v-model:searching="isSearching"
-      v-model:message="message"
-      v-model:composing="isComposing"
-      :views="VIEWS"
-      :avatar="avatar"
-      :words="words"
-      :has-page="page.kind !== 'none'"
-      :is-pinned="page.kind === 'chat'"
-      :agent-lock="permission.lock"
-      :device="device"
-      @open-avatar="emit('open-vaults')"
-      @send="onSend"
-      @record="onRecord"
-      @locked="emit('locked', $event)"
-    >
-      <template v-if="page.kind === 'chat'" #lead>
-        <ChatBack @click="emit('back')" />
-      </template>
-      <template #page>
-        <PageButtons
-          :is-note="page.kind === 'note'"
-          :is-editing="page.isEditing"
-          @back="emit('back')"
-          @edit="emit('edit')"
-        />
-      </template>
-    </FloatingBar>
+    <div class="home-foot__bar">
+      <FloatingBar
+        v-model:view="view"
+        v-model:query="query"
+        v-model:searching="isSearching"
+        v-model:message="message"
+        v-model:composing="isComposing"
+        :views="VIEWS"
+        :avatar="avatar"
+        :words="words"
+        :has-page="page.kind !== 'none'"
+        :is-pinned="page.kind === 'chat'"
+        :agent-lock="permission.lock"
+        :device="device"
+        @open-avatar="emit('open-vaults')"
+        @send="onSend"
+        @record="onRecord"
+        @locked="emit('locked', $event)"
+      >
+        <template v-if="page.kind === 'chat'" #lead>
+          <ChatBack @click="emit('back')" />
+        </template>
+        <template #page>
+          <PageButtons
+            :is-note="page.kind === 'note'"
+            :is-editing="page.isEditing"
+            @back="emit('back')"
+            @edit="emit('edit')"
+          />
+        </template>
+      </FloatingBar>
+    </div>
   </div>
 </template>
 
@@ -202,21 +204,26 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
   inset-block-end: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
   box-sizing: border-box;
   max-block-size: calc(100% - 1.5rem);
-  padding-block-start: var(--numen-float-fade);
-  background: linear-gradient(transparent, var(--numen-surface) 60%);
   pointer-events: none;
 }
 
-.home-foot > * {
+.home-foot__bar {
+  display: flow-root;
+  flex: none;
+  padding-block-start: var(--numen-float-fade);
+  background: linear-gradient(transparent, var(--numen-surface) var(--numen-float-fade));
+}
+
+.home-foot__bar > * {
   pointer-events: auto;
 }
 
 .home-foot > :not(:last-child) {
   min-block-size: 0;
   margin-inline: 0.75rem;
+  pointer-events: auto;
 }
 
 /* Covers the screen under the card and the bar: a tap there only closes the message. */
