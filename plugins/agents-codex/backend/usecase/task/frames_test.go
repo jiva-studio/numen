@@ -55,20 +55,38 @@ func TestThreadScope(t *testing.T) {
 	}
 }
 
+func TestForgettingOneThreadKeepsTheOtherInOrder(t *testing.T) {
+	var store sessions
+	store.record(t.Context(), "one", "first")
+	store.record(t.Context(), "two", "second")
+	store.forget("one")
+	if store.get("two") != "second" || !slices.Equal(store.order, []string{"two"}) {
+		t.Errorf("remaining thread = %q, order = %v", store.get("two"), store.order)
+	}
+}
+
 func TestForgetVaultRejectsLateThreadAndKeepsOtherVaults(t *testing.T) {
 	runner := &Runner{deps: Dependencies{}, threads: sessions{}}
 	key := getSessionKey("one", "chat", "agent", "model")
 	other := getSessionKey("one-more", "chat", "agent", "model")
 	ctx, finish := runner.threads.begin(t.Context(), "one")
 	defer finish()
+	otherContext, finishOther := runner.threads.begin(t.Context(), "one-more")
 	runner.threads.record(ctx, key, "old")
 	runner.threads.record(t.Context(), other, "keep")
 	if err := runner.ForgetVault(t.Context(), "one"); err != nil {
 		t.Fatal(err)
 	}
 	runner.threads.record(ctx, key, "late")
-	if ctx.Err() == nil || runner.threads.get(key) != "" || runner.threads.get(other) != "keep" {
+	if ctx.Err() == nil || otherContext.Err() != nil || runner.threads.get(key) != "" || runner.threads.get(other) != "keep" {
 		t.Fatal("the deleted vault retained a thread or the other vault lost one")
+	}
+	if !slices.Equal(runner.threads.order, []string{other}) {
+		t.Errorf("thread order = %v, want only the other vault", runner.threads.order)
+	}
+	finishOther()
+	if !errors.Is(otherContext.Err(), context.Canceled) || len(runner.threads.active) != 1 {
+		t.Errorf("finished task: context = %v, active tasks = %d", otherContext.Err(), len(runner.threads.active))
 	}
 }
 
@@ -158,6 +176,9 @@ func TestTurnFramesTrackMessagesThoughtsAndToolCalls(t *testing.T) {
 	if err := frames.SendText("hello "); err != nil {
 		t.Fatal(err)
 	}
+	if !frames.isSent {
+		t.Error("the first message did not mark the turn as sent")
+	}
 	if err := frames.SendText("world"); err != nil {
 		t.Fatal(err)
 	}
@@ -201,6 +222,18 @@ func TestTurnFramesTrackMessagesThoughtsAndToolCalls(t *testing.T) {
 	if err := frames.SendToolCall("c3", "custom_tool", `{"path":"b.md"}`); err != nil {
 		t.Fatal(err)
 	}
+	if err := frames.SendText("before the result"); err != nil {
+		t.Fatal(err)
+	}
+	if err := frames.SendToolResult("c3", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := frames.SendText("after the result"); err != nil {
+		t.Fatal(err)
+	}
+	if err := frames.SendMessage("separate"); err != nil {
+		t.Fatal(err)
+	}
 
 	want := []string{
 		"msg m1:hello ",
@@ -215,6 +248,10 @@ func TestTurnFramesTrackMessagesThoughtsAndToolCalls(t *testing.T) {
 		"call c2:note_write:TOOL_KIND_EDIT:TOOL_CALL_STATUS_IN_PROGRESS:[]:[]",
 		"update c2:TOOL_CALL_STATUS_FAILED:[]",
 		"call c3:custom_tool:TOOL_KIND_OTHER:TOOL_CALL_STATUS_IN_PROGRESS:[b.md]:[]",
+		"msg m4:before the result",
+		"update c3:TOOL_CALL_STATUS_COMPLETED:[]",
+		"msg m5:after the result",
+		"msg m6:separate",
 	}
 	if !slices.Equal(sent, want) {
 		t.Errorf("sent =\n%v\nwant\n%v", sent, want)
@@ -224,6 +261,32 @@ func TestTurnFramesTrackMessagesThoughtsAndToolCalls(t *testing.T) {
 	sendErr = sinkErr
 	if err := frames.SendMessage("fail"); !errors.Is(err, sinkErr) || !errors.Is(frames.sendErr, sinkErr) {
 		t.Errorf("SendMessage error = %v, sendErr = %v, want %v", err, frames.sendErr, sinkErr)
+	}
+}
+
+type pathOnlyArguments struct{}
+
+func (pathOnlyArguments) ReadSubject([]byte) (string, string) {
+	return "", "a.md"
+}
+
+func TestAListedToolShowsOnlyTheLocationGivenByItsArguments(t *testing.T) {
+	listed := &tools.ToolInfo{Name: "note_read"}
+	content, locations := describeArguments(toolarguments.Codec{}, listed, `{"query":"beds"}`)
+	if !slices.Equal(content, []string{"beds"}) || len(locations) != 0 {
+		t.Errorf("query alone gave content %v and locations %v", content, locations)
+	}
+	content, locations = describeArguments(toolarguments.Codec{}, listed, `{"path":"a.md"}`)
+	if !slices.Equal(content, []string{"a.md"}) || len(locations) != 1 || locations[0].GetPath() != "a.md" || locations[0].GetLine() != 0 {
+		t.Errorf("path gave content %v and locations %v, want a.md without a line number", content, locations)
+	}
+	content, locations = describeArguments(pathOnlyArguments{}, listed, `{"path":"a.md"}`)
+	if content != nil || len(locations) != 1 || locations[0].GetPath() != "a.md" {
+		t.Errorf("path alone gave content %v and locations %v", content, locations)
+	}
+	content, locations = describeArguments(pathOnlyArguments{}, listed, "")
+	if content != nil || locations != nil {
+		t.Errorf("empty input gave content %v and locations %v", content, locations)
 	}
 }
 

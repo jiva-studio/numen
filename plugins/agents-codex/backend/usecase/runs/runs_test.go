@@ -1,9 +1,11 @@
 package runs
 
 import (
+	"context"
 	"errors"
 	"os"
 	"testing"
+	"testing/synctest"
 
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/internal/adapter/tempdir"
 )
@@ -69,20 +71,50 @@ func TestBeginCloseAndDirLifecycle(t *testing.T) {
 	if _, _, err := r.Begin(t.Context()); !errors.Is(err, ErrClosed) {
 		t.Errorf("Begin after Close = %v, want ErrClosed", err)
 	}
+}
 
-	// Close reports an error when os.RemoveAll fails (e.g. "." cannot be removed).
-	r2 := New(newFolders())
-	r2.dir = "."
-	if err := r2.Close(); err == nil {
-		t.Error("Close with dir='.' succeeded, want error")
-	}
+type failingFolders struct {
+	createErr error
+	removeErr error
+}
 
-	// GetDir reports an error when TMPDIR does not exist.
-	r3 := New(newFolders())
-	for _, env := range []string{"TMPDIR", "TMP", "TEMP"} {
-		t.Setenv(env, "/dev/null/nonexistent")
+func (f failingFolders) Create() (string, error) { return "work", f.createErr }
+func (f failingFolders) Remove(string) error     { return f.removeErr }
+
+func TestFolderFailuresPreserveTheirCauses(t *testing.T) {
+	createErr := errors.New("cannot create folder")
+	r := New(failingFolders{createErr: createErr})
+	if dir, err := r.GetDir(); dir != "" || !errors.Is(err, createErr) {
+		t.Errorf("GetDir = %q, %v, want the creation error", dir, err)
 	}
-	if _, err := r3.GetDir(); err == nil {
-		t.Error("GetDir with invalid TMPDIR succeeded, want error")
+	removeErr := errors.New("cannot remove folder")
+	r = New(failingFolders{removeErr: removeErr})
+	if _, err := r.GetDir(); err != nil {
+		t.Fatal(err)
 	}
+	if err := r.Close(); !errors.Is(err, removeErr) {
+		t.Errorf("Close = %v, want the removal error", err)
+	}
+}
+
+func TestCloseWaitsForTheRunAndReportsItsFailureWithoutAFolder(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		r := New(newFolders())
+		ctx, end, err := r.Begin(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		closed := make(chan error, 1)
+		go func() { closed <- r.Close() }()
+		synctest.Wait()
+		if !errors.Is(ctx.Err(), context.Canceled) || len(closed) != 0 {
+			t.Errorf("context = %v, completed closes = %d, want cancellation and a pending close", ctx.Err(), len(closed))
+		}
+		failure := errors.New("cannot stop tools")
+		r.KeepError(failure)
+		end()
+		if err := <-closed; !errors.Is(err, failure) {
+			t.Errorf("Close = %v, want the run's failure", err)
+		}
+	})
 }
