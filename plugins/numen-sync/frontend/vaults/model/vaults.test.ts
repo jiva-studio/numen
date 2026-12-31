@@ -740,6 +740,33 @@ describe('useVaults with the status store of the window', () => {
 
     expect(store.refresh).toHaveBeenCalledTimes(1)
   })
+
+  it('shows that syncing stopped while the cloud list is still on its way', async () => {
+    const client = createClient([createVault({ state: 'connected', remoteId: 'bb22' })])
+    const store = createStore()
+    const model = useVaults({ client, now: () => NOW, store })
+    await model.actions.load()
+    model.actions.askStop(model.state.rows.value[0]!)
+    client.listVaults.mockResolvedValueOnce({ vaults: [createVault()] })
+    let answerCloud = (): void => undefined
+    client.listRemoteVaults.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerCloud = () => resolve({ vaults: [] })
+        }),
+    )
+
+    const stopping = model.actions.confirmStop(false)
+    try {
+      await vi.waitFor(() => expect(client.listRemoteVaults).toHaveBeenCalledTimes(2))
+      expect(model.state.rows.value.filter((row) => row.isSynced)).toStrictEqual([])
+      expect(model.state.freeVaults.value.map((vault) => vault.id)).toStrictEqual(['Test'])
+      expect(store.refresh).toHaveBeenCalledOnce()
+    } finally {
+      answerCloud()
+      await stopping
+    }
+  })
 })
 
 describe('useVaults with reads that overlap', () => {
