@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -212,6 +213,45 @@ func TestGraceTimerIgnoresAProcessGroupThatExited(t *testing.T) {
 	waitErr := cmd.Wait()
 	if cancelErr != nil || closeErr != nil || cmd.ProcessState == nil {
 		t.Fatalf("cancel = %v, close = %v, wait = %v, want a stopped command", cancelErr, closeErr, waitErr)
+	}
+	kill := timer.getKill()
+	if kill == nil {
+		t.Fatal("no kill was scheduled")
+	}
+	kill()
+}
+
+func TestGraceTimerReportsNoFailureWhenItStopsTheGroup(t *testing.T) {
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", "trap '' TERM; echo ready; exec cat")
+	timer := &heldTimer{}
+	setProcessGroup(t.Context(), cmd, timer, func(what string, err error) {
+		t.Errorf("unexpected report after stopping the group: %s: %v", what, err)
+	})
+	input, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	output, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := input.Close(); err != nil {
+			t.Error(err)
+		}
+		if err := cmd.Wait(); err == nil {
+			t.Error("the command exited normally after the kill")
+		}
+	}()
+	var ready [6]byte
+	if _, err := io.ReadFull(output, ready[:]); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Cancel(); err != nil {
+		t.Fatal(err)
 	}
 	kill := timer.getKill()
 	if kill == nil {
