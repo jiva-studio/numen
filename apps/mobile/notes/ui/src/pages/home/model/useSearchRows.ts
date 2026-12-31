@@ -20,6 +20,20 @@ interface SearchRow {
   readonly excerpt?: SearchExcerpt | undefined
 }
 
+export interface SearchSection {
+  readonly title: 'home.allNotes' | 'home.notes' | 'home.files'
+  readonly rows: readonly SearchRow[]
+}
+
+function groupRows({ query, rows }: SearchResult): readonly SearchSection[] {
+  if (!query) return rows.length ? [{ title: 'home.allNotes', rows }] : []
+  const sections: SearchSection[] = [
+    { title: 'home.notes', rows: rows.filter(({ file }) => file.isNote) },
+    { title: 'home.files', rows: rows.filter(({ file }) => !file.isNote) },
+  ]
+  return sections.filter((section) => section.rows.length > 0)
+}
+
 const SCOPES: readonly SearchScope[] = ['all', 'notes', 'files', 'chats']
 
 export function useSearchRows(props: SearchRows, titleLimit?: number) {
@@ -48,7 +62,8 @@ export function useSearchRows(props: SearchRows, titleLimit?: number) {
     return findScopes(props, props.groups.chats.length > 0, previous ?? [])
   })
   const found = computed(() => result.value.rows)
-  return { found, scope, scopes }
+  const sections = computed(() => groupRows(result.value))
+  return { found, sections, scope, scopes }
 }
 
 function findScopes(
