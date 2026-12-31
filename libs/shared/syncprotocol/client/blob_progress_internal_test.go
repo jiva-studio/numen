@@ -326,6 +326,11 @@ func TestProgressTransportStopsBothUploadTimersOnFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	response, err := transport.RoundTrip(req)
+	if response != nil {
+		if closeErr := response.Body.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
+	}
 	if response != nil || !errors.Is(err, failure) {
 		t.Fatalf("upload = (%v, %v), want the transport error", response, err)
 	}

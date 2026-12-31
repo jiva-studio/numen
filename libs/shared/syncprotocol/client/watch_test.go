@@ -156,6 +156,49 @@ func TestWatchChangesRequiresStartedEvenAtACleanEnd(t *testing.T) {
 	}
 }
 
+type watchBody struct {
+	io.Reader
+	closeBody func() error
+}
+
+func (b watchBody) Close() error { return b.closeBody() }
+
+type watchTransport struct {
+	failure error
+}
+
+func (w watchTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	response, err := http.DefaultTransport.RoundTrip(req)
+	if err != nil {
+		return nil, err
+	}
+	body := response.Body
+	response.Body = watchBody{Reader: body, closeBody: func() error {
+		if err := body.Close(); err != nil {
+			return err
+		}
+		if req.Context().Err() == nil {
+			return errors.New("the request was still active")
+		}
+		return w.failure
+	}}
+	return response, nil
+}
+
+func TestWatchCloseCancelsTheRequestAndReportsTheCloseError(t *testing.T) {
+	t.Parallel()
+	address := serveWatchStub(t, accountprotocol.Version, &watchStub{messages: []*syncv1.WatchChangesResponse{startedMessage(1)}})
+	failure := errors.New("close failed")
+	web := &http.Client{Transport: watchTransport{failure: failure}}
+	stream, err := syncclient.NewWatchClient(address, web, func() string { return "t" }).WatchChanges(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := stream.Close(); !errors.Is(err, failure) {
+		t.Errorf("Close = %v, want the failure after cancellation", err)
+	}
+}
+
 func TestWatchChanges_MapsAnErrorOfTheOpenToTheErrorsOfThePackage(t *testing.T) {
 	t.Parallel()
 	tests := map[string]struct {

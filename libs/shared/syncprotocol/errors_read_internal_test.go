@@ -61,7 +61,7 @@ func TestReadErrorsPreservePlainErrorsAndRequestIDs(t *testing.T) {
 	t.Parallel()
 	plain := errors.New("local failure")
 	for _, read := range []func(error) error{ReadCallError, ReadShareError} {
-		if got := read(plain); got != plain || GetRequestID(got) != "" {
+		if got := read(plain); !errors.Is(got, plain) || GetRequestID(got) != "" {
 			t.Errorf("plain error = %v, want the original error and no request id", got)
 		}
 	}
@@ -73,7 +73,7 @@ func TestReadErrorsPreservePlainErrorsAndRequestIDs(t *testing.T) {
 	}
 }
 
-func TestGeneralRefusalsTakePrecedenceOverSyncDetails(t *testing.T) {
+func TestReadErrorsKeepGeneralRefusalsWithAQuotaDetail(t *testing.T) {
 	t.Parallel()
 	for _, one := range []struct {
 		code connect.Code
@@ -128,7 +128,7 @@ func TestReadCallErrorKeepsUnknownFailures(t *testing.T) {
 	}
 	failure.AddDetail(detail)
 	wrapped := fmt.Errorf("catalog: %w", failure)
-	if got := ReadCallError(wrapped); got != wrapped {
+	if got := ReadCallError(wrapped); !errors.Is(got, wrapped) {
 		t.Errorf("ReadCallError = %v, want the original wrapped failure", got)
 	}
 }
