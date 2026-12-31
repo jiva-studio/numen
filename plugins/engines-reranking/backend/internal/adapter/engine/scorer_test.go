@@ -53,8 +53,9 @@ func TestReadScoresRejectsLogitsThatDoNotFitTheShape(t *testing.T) {
 }
 
 func TestReadScoresRejectsOneMissingLogit(t *testing.T) {
-	if _, err := readScores([]float32{0.1}, []int64{2, 1}); err == nil {
-		t.Error("readScores accepted 1 logit for 2 rows")
+	_, err := readScores([]float32{0.1}, []int64{2, 1})
+	if err == nil || !strings.Contains(err.Error(), "2 pairs") {
+		t.Errorf("error = %v, want the number of pairs", err)
 	}
 }
 
