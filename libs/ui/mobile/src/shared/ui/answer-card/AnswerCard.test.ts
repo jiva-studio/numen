@@ -71,7 +71,7 @@ describe('an answer card', () => {
       props: { title: 'Numen', text: '', openLabel: 'Open chat', isRunning: true },
       slots: { before: '<p>Peas</p><p>When?</p>' },
     })
-    expect(card.get('button').text()).toBe('Open chat')
+    expect(card.get('.answer-card__open').text()).toBe('Open chat')
     expect(card.text()).toContain('PeasWhen?')
     await card.setProps({ text: 'In March' })
     expect(card.text()).toContain('PeasWhen?In March')

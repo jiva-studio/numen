@@ -12,7 +12,7 @@
  * The optional `before` slot holds what the person already saw and the next message, above the arriving answer.
  */
 import { Prose } from '@numen/ui'
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { finishMarks } from '@/shared/lib/markdown'
 import type { AnswerCardProps } from './AnswerCard.types'
 import AnswerCardAction from './AnswerCardAction.vue'
@@ -41,7 +41,10 @@ defineSlots<{ before?: () => unknown }>()
 /* --------------------------------- State ---------------------------------- */
 const heading = computed(() => (props.isRunning ? props.step : props.title))
 const shownText = computed(() => (props.isRunning ? finishMarks(props.text) : props.text))
-const { limit, isExpanded, onPointerDown, onClick } = useAnswerHeight(() => emit('dismiss'))
+const { limit, isExpanded, onPointerDown, onClick } = useAnswerHeight(
+  useTemplateRef<HTMLElement>('sheet'),
+  () => emit('dismiss'),
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onFollow(href: string, press: MouseEvent): void {
@@ -58,7 +61,7 @@ function onAct(id: string): void {
     <div class="answer-card__shade" />
     <div ref="sheet" class="answer-card__sheet card-numen" :style="{ '--answer-limit': limit }">
       <button
-        v-if="text"
+        v-if="text || $slots.before"
         type="button"
         class="answer-card__handle"
         :aria-label="title"
@@ -113,6 +116,7 @@ function onAct(id: string): void {
 
 .answer-card__shade,
 .answer-card__sheet {
+  --answer-limit: 50dvh;
   grid-area: 1 / 1;
 }
 
@@ -127,7 +131,7 @@ function onAct(id: string): void {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  max-block-size: clamp(50dvh, var(--answer-limit, 50dvh), 75dvh);
+  max-block-size: clamp(50dvh, var(--answer-limit), 75dvh);
   overflow: hidden;
   box-shadow: none;
 }
