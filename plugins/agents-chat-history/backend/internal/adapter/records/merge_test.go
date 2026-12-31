@@ -156,4 +156,7 @@ func TestMergeRebuildsRevisionsAndSkipsUnreadableChats(t *testing.T) {
 		catalog.Chats[firstChatID].Summary.Revision != 2 || catalog.Chats[secondChatID].Summary.Revision != 3 {
 		t.Fatalf("rebuilt catalog: %+v, %v", catalog, err)
 	}
+	if _, reported := store.reported.Load(thirdChatID); !reported {
+		t.Fatal("the unreadable chat was not reported")
+	}
 }
