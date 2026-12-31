@@ -1,6 +1,7 @@
 import { asFailure, asValue } from '@numen/plugin-sdk'
 import type { chathistory } from '@numen/plugin-sdk/contracts'
 import { effectScope, nextTick, ref } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import type { Conversation } from '../thread'
 import { t } from '../lib/t'
@@ -80,6 +81,101 @@ function createHistory() {
 }
 
 describe('archived agent tabs', () => {
+  it('refreshes the tail only for a changed revision of the open chat', async () => {
+    const { history, api, pending, stop } = createHistory()
+    const read = vi.mocked(api.getMessages)
+    const summary = { ...page.chat, title: 'New title', sourceRevision: 3 }
+    history.session.show({ page })
+    history.catalogue.rows.value = [{ ...summary, chatId: 'other' }]
+    await nextTick()
+    expect(history.title.value).toBe('Wolves')
+    history.catalogue.rows.value = [{ ...summary, sourceRevision: 2 }]
+    await nextTick()
+    expect(history.title.value).toBe('New title')
+    expect(read).not.toHaveBeenCalled()
+    pending.value = true
+    history.catalogue.rows.value = [summary]
+    await nextTick()
+    expect(read).not.toHaveBeenCalled()
+    read.mockResolvedValueOnce(asValue({ ...page, chat: summary }))
+    pending.value = false
+    await flushPromises()
+    expect(read.mock.calls).toStrictEqual([[{ chatId, limit: 20 }]])
+    stop()
+  })
+
+  it('keeps an old page and a focused message during catalogue changes', async () => {
+    const { history, api, stop } = createHistory()
+    const summary = { ...page.chat, title: 'Updated', sourceRevision: 3 }
+    history.session.show({ page: { ...page, hasLater: true } })
+    history.catalogue.rows.value = [summary]
+    await nextTick()
+    expect(history.title.value).toBe('Updated')
+    expect(api.getMessages).not.toHaveBeenCalled()
+    history.session.show({ page, focus: { messageId: 'reply' } })
+    history.catalogue.rows.value = [{ ...summary, sourceRevision: 4 }]
+    await nextTick()
+    expect(history.focus.value?.messageId).toBe('reply')
+    expect(api.getMessages).not.toHaveBeenCalled()
+    stop()
+  })
+
+  it('refreshes a deferred pending reply after the live answer settles', async () => {
+    const { history, api, conversation, pending, stop } = createHistory()
+    const answer = page.messages[0]!
+    pending.value = true
+    history.session.show({
+      page: {
+        ...page,
+        messages: [
+          { ...answer, messageId: 'question', role: 'user', status: 'completed' },
+          { ...answer, status: 'pending', text: '', error: '' },
+        ],
+      },
+      focus: { messageId: 'reply' },
+    })
+    await nextTick()
+    expect(api.getMessages).not.toHaveBeenCalled()
+    pending.value = false
+    await flushPromises()
+    expect(api.getMessages).toHaveBeenCalledWith({ chatId, messageId: 'reply', limit: 20 })
+    expect(conversation.turns.value[0]?.text).toBe('Partial text')
+    expect(history.focus.value?.messageId).toBe('reply')
+    stop()
+  })
+
+  it('rejects foreign openings and ignores openings after disposal', () => {
+    const { history, conversation, stop } = createHistory()
+    expect(history.title.value).toBe('')
+    expect(history.pagination.canLoadEarlier.value).toBe(false)
+    expect(history.pagination.canLoadLater.value).toBe(false)
+    history.session.show({ page: { ...page, chat: { ...page.chat, chatId: 'other' } } })
+    expect(conversation.turns.value).toStrictEqual([])
+    stop()
+    history.session.show({ page })
+    expect(conversation.turns.value).toStrictEqual([])
+  })
+
+  it('blocks concurrent paging and keeps a failed page request visible', async () => {
+    const { history, api, pending, stop } = createHistory()
+    const read = vi.mocked(api.getMessages)
+    await history.pagination.loadEarlier()
+    expect(read).not.toHaveBeenCalled()
+    history.session.show({ page: { ...page, hasEarlier: true, hasLater: true } })
+    pending.value = true
+    await history.pagination.loadLater()
+    expect(read).not.toHaveBeenCalled()
+    pending.value = false
+    read.mockResolvedValueOnce(asFailure({ code: 'permission_denied', message: 'Denied' }))
+    const loading = history.pagination.loadEarlier()
+    await history.pagination.loadLater()
+    await loading
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(history.error.value?.message).toBe('Denied')
+    expect(history.pagination.canLoadLater.value).toBe(true)
+    stop()
+  })
+
   it('marks unanswered questions and keeps partial replies and errors separate', () => {
     const { history, conversation, stop } = createHistory()
     const reply = page.messages[0]!
