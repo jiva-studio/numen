@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   asFailure,
   asValue,
+  ReportedError,
   type HistoryChange,
   type HistoryHost,
   type HistoryQuery,
@@ -59,12 +60,21 @@ const createHost = (first: readonly HistoryChange[]) => {
   return { host, queries, receive, watched }
 }
 
-const createVaults = (state: VaultsState) => ({
-  watch: (handler: (state: VaultsState) => void) => {
-    handler(state)
-    return { dispose: () => undefined }
-  },
-})
+const createVaults = (state: VaultsState) => {
+  let update: ((state: VaultsState) => void) | undefined
+  return {
+    watch: (handler: (state: VaultsState) => void) => {
+      update = handler
+      handler(state)
+      return {
+        dispose: () => {
+          update = undefined
+        },
+      }
+    },
+    show: (next: VaultsState) => update?.(next),
+  }
+}
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -84,6 +94,93 @@ const open = async (
 }
 
 describe('the History tab', () => {
+  it('starts empty and keeps the selected vault while it is available', async () => {
+    const { host, queries, watched } = createHost([change(1)])
+    const vaults = createVaults({ vaults: [GARDEN, KITCHEN], current: null })
+    const controller = createHistoryView({ history: host, vaults, format: {}, pageSize: PAGE })
+    const { view } = controller
+
+    expect(view.vaults.choices.value).toStrictEqual([])
+    expect(view.vaults.selected.value).toBe('')
+    expect(view.filter.source.value).toBe('all')
+    expect(view.filter.search.value).toBe('')
+    expect(view.changes.phase.value).toBe('loading')
+    expect(view.changes.items.value).toStrictEqual([])
+    expect(view.changes.failure.value).toBe('')
+    expect(view.changes.hasMore.value).toBe(false)
+
+    controller.start()
+    await settle()
+    expect(view.vaults.choices.value).toStrictEqual([
+      { id: 'garden', text: 'Garden' },
+      { id: 'kitchen', text: 'Kitchen' },
+    ])
+    expect(view.vaults.selected.value).toBe('garden')
+    expect(queries[0]).toMatchObject({ vaultId: 'garden', source: 'all', path: '' })
+    vaults.show({ vaults: [GARDEN, KITCHEN], current: KITCHEN })
+    view.vaults.select('garden')
+    expect(queries).toHaveLength(1)
+    expect(view.vaults.selected.value).toBe('garden')
+
+    vaults.show({ vaults: [KITCHEN], current: KITCHEN })
+    expect(view.vaults.selected.value).toBe('kitchen')
+    expect([...watched.keys()]).toStrictEqual(['kitchen'])
+    controller.stop()
+    expect(watched.size).toBe(0)
+  })
+
+  it('keeps the results of the new vault when the old request finishes last', async () => {
+    const { host } = createHost([])
+    let finish!: (changes: readonly HistoryChange[]) => void
+    const first = new Promise<readonly HistoryChange[]>((resolve) => {
+      finish = resolve
+    })
+    const history: HistoryHost = {
+      ...host,
+      listChanges: async ({ vaultId }) =>
+        asValue(vaultId === 'garden' ? await first : [change(2, { path: 'Kitchen/Pie.md' })]),
+    }
+    const view = await open(history, { vaults: [GARDEN, KITCHEN], current: GARDEN })
+    view.vaults.select('kitchen')
+    await settle()
+    finish([change(3)])
+    await settle()
+
+    expect(view.changes.items.value.map((item) => item.key)).toStrictEqual(['change:2'])
+    expect(view.changes.phase.value).toBe('ready')
+  })
+
+  it('shows the read failure and allows another query', async () => {
+    const { host } = createHost([change(1)])
+    const view = await open({
+      ...host,
+      listChanges: async (query) =>
+        query.path === ''
+          ? asFailure({ error: 'notFound' as const, message: '' })
+          : host.listChanges(query),
+    })
+
+    expect(view.changes.phase.value).toBe('failed')
+    expect(view.changes.failure.value).toBe('The vault is no longer in the list.')
+    view.filter.setSearch('Bed')
+    await settle()
+    expect(view.changes.phase.value).toBe('ready')
+    expect(view.changes.items.value.map((item) => item.key)).toStrictEqual(['change:1'])
+  })
+
+  it('reports a rejected read from the host', async () => {
+    const { host } = createHost([])
+    const view = await open({
+      ...host,
+      listChanges: async () => {
+        throw new ReportedError('History service stopped')
+      },
+    })
+
+    expect(view.changes.phase.value).toBe('failed')
+    expect(view.changes.failure.value).toContain('History service stopped')
+  })
+
   it('shows the changes received from another device, with as many as were loaded', async () => {
     const stored = [change(5), change(4), change(3), change(2), change(1)]
     const { host, receive } = createHost(stored)
@@ -204,5 +301,8 @@ describe('the History tab', () => {
     controller.start()
 
     expect(controller.view.changes.phase.value).toBe('unavailable')
+    controller.view.undo.undoChange(1)
+    controller.view.undo.undoChangeSet(RUN)
+    expect(controller.view.undo.results.value.size).toBe(0)
   })
 })
