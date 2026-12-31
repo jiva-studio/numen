@@ -176,6 +176,7 @@ func TestProgressResponseBody_ReadAndClose(t *testing.T) {
 	closeErr := errors.New("resp close failed")
 	readErr := errors.New("read failed")
 	step := 0
+	causeReads := 0
 	body := &progressResponseBody{
 		source: stubReadCloser{
 			readFn: func(p []byte) (int, error) {
@@ -197,9 +198,12 @@ func TestProgressResponseBody_ReadAndClose(t *testing.T) {
 			},
 			closeFn: func() error { return closeErr },
 		},
-		timer:    pt,
-		getCause: func() error { return context.Cause(ctx) },
-		cancel:   cancel,
+		timer: pt,
+		getCause: func() error {
+			causeReads++
+			return context.Cause(ctx)
+		},
+		cancel: cancel,
 	}
 
 	buf := make([]byte, 4)
@@ -219,9 +223,15 @@ func TestProgressResponseBody_ReadAndClose(t *testing.T) {
 	if n, err := body.Read(buf); n != 0 || !errors.Is(err, io.EOF) {
 		t.Errorf("step 4: n=%d err=%v, want 0, io.EOF", n, err)
 	}
+	if causeReads != 0 {
+		t.Errorf("successful reads and EOF queried the cancellation cause %d times, want zero", causeReads)
+	}
 	// Step 5: non-EOF error after stall cancel -> returns ErrTransferStalled.
 	if n, err := body.Read(buf); n != 0 || !errors.Is(err, ErrTransferStalled) {
 		t.Errorf("step 5: n=%d err=%v, want 0, ErrTransferStalled", n, err)
+	}
+	if causeReads != 1 {
+		t.Errorf("the read error queried the cancellation cause %d times, want one", causeReads)
 	}
 
 	// Close stops timer, cancels context, and returns source close error.
