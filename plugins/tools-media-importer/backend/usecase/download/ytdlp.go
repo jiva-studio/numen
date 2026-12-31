@@ -323,6 +323,7 @@ func chooseLanguage(meta fetch.Metadata, languages []string, automatic bool) str
 			return tracks[one]
 		}
 	}
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,INTEGER_INCREMENT reason="At index zero the fallback returns the same first track."
 	if one := slices.IndexFunc(tracks, isOriginalTrack); one >= 0 {
 		return tracks[one]
 	}

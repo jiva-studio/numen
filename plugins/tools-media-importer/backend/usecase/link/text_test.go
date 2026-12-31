@@ -129,6 +129,10 @@ func TestReadingTheTextReturnsTheErrorOfTheHost(t *testing.T) {
 		}
 		s.space.Texts.SetError(call, nil)
 	}
+	s.space.Texts.SetError("ListVersions", boom)
+	if has, err := s.hasText(t.Context(), made); has || !errors.Is(err, boom) {
+		t.Errorf("hasText = %v, %v, want false and the list error", has, err)
+	}
 }
 
 func TestReadArticleSelectsTheLiveVersion(t *testing.T) {

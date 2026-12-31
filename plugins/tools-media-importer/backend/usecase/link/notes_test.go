@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/markdown"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/testsupport"
@@ -258,8 +259,8 @@ func TestSetAddressWritesOnlyAChangedNote(t *testing.T) {
 	if err := setAddress(t.Context(), vault, Link{Path: "links/missing.md"}, mediaKey, "x"); !errors.Is(err, host.ErrNotExist) {
 		t.Errorf("setAddress of a missing note = %v, want ErrNotExist", err)
 	}
-	if err := setAddress(t.Context(), vault, Link{Path: "links/unterminated.md"}, mediaKey, "x"); err == nil {
-		t.Error("setAddress of a note with unterminated frontmatter succeeded")
+	if err := setAddress(t.Context(), vault, Link{Path: "links/unterminated.md"}, mediaKey, "x"); !errors.Is(err, markdown.ErrUnterminated) {
+		t.Errorf("setAddress on unterminated frontmatter = %v, want ErrUnterminated", err)
 	}
 	if err := setAddress(t.Context(), vault, made, mediaKey, ""); err != nil {
 		t.Fatal(err)
