@@ -6,7 +6,7 @@ import type { createPlayBillingApi } from '@/features/store-purchase'
 
 type StoreApi = ReturnType<typeof createPlayBillingApi>
 type Answer<Call extends (...args: never[]) => Promise<unknown>> = Awaited<ReturnType<Call>>
-type StoreFailure = Extract<Answer<StoreApi['getPurchases']>, { ok: false }>['error']
+type StoreFailureReason = Extract<Answer<StoreApi['getPurchases']>, { ok: false }>['error']['reason']
 type PlanOffer = Extract<Answer<StoreApi['getOffers']>, { ok: true }>['value'][number]
 
 /** A subscription the store account pays for; `purchasedAt` is in Unix milliseconds. */
@@ -17,7 +17,7 @@ export interface MemoryPurchase {
 }
 
 /** What the person does in the sheet of a purchase, or the failure the plugin rejects the purchase with. */
-type SheetEnd = 'pays' | 'closes' | 'waits' | StoreFailure
+type SheetEnd = 'pays' | 'closes' | 'waits' | StoreFailureReason
 
 type PurchaseEnd =
   | { readonly result: 'purchased'; readonly purchaseToken: string }
@@ -28,7 +28,7 @@ type PurchaseEnd =
 export interface MemoryStoreSetup {
   readonly offers?: readonly PlanOffer[]
   readonly purchases?: readonly MemoryPurchase[]
-  readonly failure?: StoreFailure
+  readonly failure?: StoreFailureReason
 }
 
 const MICROS = 1_000_000
@@ -46,7 +46,7 @@ export const createOffer = (
   currency,
 })
 
-export const rejectWith = (failure: StoreFailure): Promise<never> =>
+export const rejectWith = (failure: StoreFailureReason): Promise<never> =>
   Promise.reject(Object.assign(new Error(failure), { code: failure }))
 
 /** Adds the listener as the `addListener` of a native plugin does. */
@@ -76,7 +76,7 @@ export function createMemoryStore<Order>(sold: readonly PlanOffer[], setup: Memo
     purchases: [...(setup.purchases ?? [])],
     failure: setup.failure,
     /** Rejects only the list of the purchases. */
-    purchasesFailure: undefined as StoreFailure | undefined,
+    purchasesFailure: undefined as StoreFailureReason | undefined,
     dialogEnd: 'pays' as SheetEnd,
   }
   const calls: string[] = []

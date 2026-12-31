@@ -28,7 +28,7 @@ export function createPurchaseRestore(
     const listed = await readPurchases(purchases.store, isDropped)
     if (isDropped()) return
     if (!listed.ok) {
-      restoreNotice.value = { reason: listed.error }
+      restoreNotice.value = listed.error
       return
     }
     for (const purchase of [...listed.value].sort((a, b) => b.purchasedAt - a.purchasedAt)) {

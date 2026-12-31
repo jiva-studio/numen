@@ -13,6 +13,7 @@ import { openSettings, readPlan, tap, tapTestId } from '@/testing/settings/appSc
 import { createSubscription } from '@/testing/settings/phone'
 import {
   createPhoneCore,
+  NO_NETWORK,
   PHONE_IDENTITY,
   STARTED_CORE,
   type PhoneCore,
@@ -468,6 +469,52 @@ describe('an iPhone', () => {
     expect(store.finished).toEqual([])
     await report.answer()
     expect(store.finished).toEqual([getPurchaseId('invented-token-1')])
+  })
+
+  it('shows the error of StoreKit when the App Store gives no plans', async () => {
+    const { app } = await startIPhone({}, ({ plugin }) => {
+      plugin.getOffers = () =>
+        Promise.reject(Object.assign(new Error('StoreKitError.unknown'), { code: 'failed' }))
+    })
+
+    await openSettings('subscription')
+
+    expect(app.text()).toContain("Purchases aren't available right now")
+    expect(app.text()).toContain('StoreKitError.unknown')
+    expect(app.text()).not.toContain("The reason isn't known")
+  })
+
+  it('shows the reason of the account server when its plans cannot be read', async () => {
+    const { app } = await startIPhone({ plans: NO_NETWORK })
+
+    await openSettings('subscription')
+
+    expect(app.text()).toContain("Numen couldn't complete the request")
+    expect(app.text()).toContain(NO_NETWORK.message)
+    expect(app.text()).not.toContain("Purchases aren't available right now")
+  })
+
+  it('keeps the placeholder 20 seconds, then names the call without an answer until it comes', async () => {
+    vi.useFakeTimers({
+      toFake: ['Date', 'setTimeout', 'clearTimeout'],
+      now: new Date('2026-12-23T12:00:00Z'),
+    })
+    const { app, store } = await startIPhone()
+    const answer = store.holdOffers()
+    await openSettings('subscription')
+    vi.advanceTimersByTime(19_999)
+    await flushPromises()
+    expect(has(app, 'plans-placeholder')).toBe(true)
+
+    vi.advanceTimersByTime(1)
+    await flushPromises()
+    expect(has(app, 'plans-placeholder')).toBe(false)
+    expect(app.text()).toContain("The App Store isn't answering")
+    expect(app.text()).toContain("It didn't send the plans and prices. Try again later.")
+
+    answer()
+    await flushPromises()
+    expect(findPlans(app)).toHaveLength(4)
   })
 
   it.each([

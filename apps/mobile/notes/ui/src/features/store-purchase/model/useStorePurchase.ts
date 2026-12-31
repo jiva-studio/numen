@@ -1,4 +1,5 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
+import type { Timer } from '@numen/mobile-ui'
 import type { StoreName, SubscriptionApi } from '@/entities/subscription'
 import type { PurchaseReference } from '../api/store'
 import type { StorePurchases } from '../api/storePurchases'
@@ -11,6 +12,7 @@ import { usePlanOffers } from './usePlanOffers'
 export interface StorePurchaseApis {
   readonly purchases: StorePurchases
   readonly subscription: SubscriptionApi
+  readonly timer: Timer
   readonly getAccount: () => string | undefined
 }
 
@@ -64,7 +66,7 @@ function createPurchaseSteps(
   async function checkAccount(): Promise<boolean> {
     const held = await purchases.reportUnfinished()
     if (!held.ok) {
-      problem.value = { reason: held.error }
+      problem.value = held.error
       return false
     }
     if (purchases.isUnconfirmed.value) return false
@@ -92,7 +94,7 @@ function createPurchaseSteps(
     }
     if (isDropped(order)) return
     const bought = await purchases.store.purchase({ ...storeProduct, purchaserId: prepared.value })
-    if (!bought.ok) problem.value = { reason: bought.error }
+    if (!bought.ok) problem.value = bought.error
     else if (bought.value.result === 'pending') problem.value = { reason: 'pending' }
     else if (bought.value.result === 'purchased') await reportPaid(bought.value.purchase)
   }

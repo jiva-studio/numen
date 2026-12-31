@@ -134,6 +134,18 @@ final class AppStorePluginTests: XCTestCase {
         }
     }
 
+    func testAFailureNamesTheErrorOfStoreKit() async throws {
+        try await stand.session.setSimulatedError(.generic(.unknown), forAPI: .purchase)
+
+        do {
+            _ = try await stand.call(
+                "purchase", ["productId": "numen_plus_monthly", "purchaserId": UUID().uuidString])
+            XCTFail("the purchase did not fail")
+        } catch let rejection as Rejection {
+            XCTAssertEqual(rejection.message, "StoreKitError.unknown")
+        }
+    }
+
     func testAnUnverifiedPurchaseIsNeitherReportedNorFinished() async throws {
         try await stand.session.setSimulatedError(.verification(.invalidSignature), forAPI: .verification)
 

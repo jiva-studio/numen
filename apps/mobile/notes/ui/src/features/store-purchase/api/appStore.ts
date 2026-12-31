@@ -4,10 +4,9 @@
  * managed. A purchase stays unfinished, and is listed as not acknowledged, until `finishPurchase`.
  */
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
-import { asFailure, type Result } from '@numen/result'
 import type { PlanOffer } from '../lib/offeredPlans'
 import { createStop, readAnswer } from './pluginAnswer'
-import type { PurchaseResult, StoreApi, StoreFailure, StorePurchase } from './store'
+import type { PurchaseResult, StoreApi, StorePurchase } from './store'
 
 /** The native half, AppStorePlugin.swift. */
 interface AppStorePlugin {
@@ -37,15 +36,10 @@ export function createAppStoreApi(
   subscriptionsUrl: string,
   plugin: AppStorePlugin = AppStore,
 ): StoreApi {
-  function getOffers(productIds: readonly string[]): Promise<Result<PlanOffer[], StoreFailure>> {
-    // The App Store answers an empty list with no offers, which would say that it sells none of the plans.
-    if (productIds.length === 0) return Promise.resolve(asFailure('failed'))
-    return readAnswer(plugin.getOffers({ productIds }).then(({ offers }) => offers))
-  }
-
   return {
     name: 'appStore',
-    getOffers,
+    getOffers: (productIds) =>
+      readAnswer(plugin.getOffers({ productIds }).then(({ offers }) => offers)),
     purchase: ({ productId, purchaserId }) =>
       readAnswer(plugin.purchase({ productId, purchaserId })),
     getPurchases: () => readAnswer(plugin.getPurchases().then(({ purchases }) => purchases)),

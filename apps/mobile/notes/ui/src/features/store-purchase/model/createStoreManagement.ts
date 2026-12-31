@@ -1,5 +1,5 @@
 import { reportFailure, runInBackground } from '@numen/ui'
-import type { StoreApi } from '../api/store'
+import type { StoreApi, StoreFailure } from '../api/store'
 
 /**
  * Opens the pages of the store of the phone for the product `getProductId` gives, empty while it is not known. Calls
@@ -10,15 +10,17 @@ export function createStoreManagement(
   getProductId: () => string,
   onReturn: () => void,
 ) {
+  const createError = ({ reason, message }: StoreFailure): Error => new Error(message ?? reason)
+
   async function openManagement(): Promise<void> {
     const opened = await store.openManagement(getProductId())
-    if (!opened.ok) throw new Error(opened.error)
+    if (!opened.ok) throw createError(opened.error)
     if (opened.value === 'returned') onReturn()
   }
 
   async function openPaymentMethod(): Promise<void> {
     const opened = await store.openPaymentMethod(getProductId())
-    if (!opened.ok) throw new Error(opened.error)
+    if (!opened.ok) throw createError(opened.error)
   }
 
   return {

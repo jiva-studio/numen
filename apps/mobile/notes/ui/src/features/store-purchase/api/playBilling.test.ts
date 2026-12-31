@@ -21,7 +21,7 @@ const REQUEST: Parameters<PlayBillingPlugin['purchase']>[0] = {
   purchaserId: 'purchaser-1',
 }
 const SUBSCRIPTIONS = 'https://play.google.com/store/account/subscriptions'
-const FAILED = { ok: false, error: 'failed' }
+const FAILED = { ok: false, error: { reason: 'failed' } }
 
 const createRejection = (code: string): Error => Object.assign(new Error(code), { code })
 
@@ -88,11 +88,15 @@ describe('createPlayBillingApi purchase', () => {
     expect(await api.purchase(REQUEST)).toStrictEqual({ ok: true, value: { result: 'cancelled' } })
   })
 
-  it('fails when the phone rejects the call, whatever it says', async () => {
+  it('fails with what the phone says when it rejects the call', async () => {
     const { api, plugin } = createPlugin()
-    plugin.purchase.mockRejectedValue(new Error('"PlayBilling" plugin is not implemented on ios'))
+    const message = '"PlayBilling" plugin is not implemented on ios'
+    plugin.purchase.mockRejectedValue(new Error(message))
 
-    expect(await api.purchase(REQUEST)).toStrictEqual(FAILED)
+    expect(await api.purchase(REQUEST)).toStrictEqual({
+      ok: false,
+      error: { reason: 'failed', message },
+    })
   })
 })
 
@@ -169,7 +173,7 @@ describe('createPlayBillingApi failures', () => {
       plugin.purchase.mockRejectedValue(createRejection(code))
       plugin.getPurchases.mockRejectedValue(createRejection(code))
 
-      const failure = { ok: false, error: code }
+      const failure = { ok: false, error: { reason: code } }
       expect(await api.getOffers(['sync_100gb'])).toStrictEqual(failure)
       expect(await api.purchase(REQUEST)).toStrictEqual(failure)
       expect(await api.getPurchases()).toStrictEqual(failure)
@@ -177,15 +181,16 @@ describe('createPlayBillingApi failures', () => {
   )
 
   it.each([
-    createRejection('UNIMPLEMENTED'),
-    createRejection('toString'),
-    undefined,
-    'noConnection',
-  ])('returns no reason it does not know: %s', async (rejection) => {
+    [createRejection('UNIMPLEMENTED'), { reason: 'failed', message: 'UNIMPLEMENTED' }],
+    [createRejection('toString'), { reason: 'failed', message: 'toString' }],
+    [new Error(''), { reason: 'failed' }],
+    [undefined, { reason: 'failed' }],
+    ['noConnection', { reason: 'failed' }],
+  ])('returns no reason it does not know: %s', async (rejection, error) => {
     const { api, plugin } = createPlugin()
     plugin.getPurchases.mockRejectedValue(rejection)
 
-    expect(await api.getPurchases()).toStrictEqual(FAILED)
+    expect(await api.getPurchases()).toStrictEqual({ ok: false, error })
   })
 })
 
