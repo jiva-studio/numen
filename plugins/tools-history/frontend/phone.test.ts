@@ -209,4 +209,62 @@ describe('the History plugin on the phone', () => {
     expect(pages).toHaveBeenCalledTimes(2)
     expect(wrapper.text()).toContain('Basil')
   })
+
+  it('loads the next page when the scroll reaches half a screen from the end', async () => {
+    const listChanges = vi
+      .fn<HistoryHost['listChanges']>()
+      .mockResolvedValueOnce(asValue([change(101)]))
+      .mockResolvedValueOnce(asValue(Array.from({ length: 100 }, (_, at) => change(101 - at))))
+      .mockResolvedValue(asValue([change(1, { path: 'Garden/Basil.md' })]))
+    const { wrapper, state } = await openPage(createHistory(listChanges))
+    const page = wrapper.get<HTMLElement>('[data-testid="history-page"]')
+    Object.defineProperty(page.element, 'scrollHeight', { value: 900 })
+    Object.defineProperty(page.element, 'clientHeight', { value: 300 })
+
+    page.element.scrollTop = 449
+    await page.trigger('scroll')
+    expect(state.place.scrollTop.value).toBe(449)
+    state.retry()
+    await flushPromises()
+    expect(listChanges).toHaveBeenCalledTimes(2)
+    page.element.scrollTop = 450
+    await page.trigger('scroll')
+    await flushPromises()
+    expect(listChanges).toHaveBeenCalledTimes(3)
+    expect(wrapper.text()).toContain('Basil')
+    expect(state.place.scrollTop.value).toBe(450)
+    wrapper.unmount()
+    const again = mount(PhoneHistory, { props: { state } })
+    expect(again.get<HTMLElement>('[data-testid="history-page"]').element.scrollTop).toBe(450)
+    again.unmount()
+  })
+
+  it('keeps the first visible row in place when another device adds a row above it', async () => {
+    let receive: () => void = vi.fn()
+    const listChanges = vi
+      .fn<HistoryHost['listChanges']>()
+      .mockResolvedValueOnce(asValue([change(1)]))
+      .mockResolvedValue(asValue([change(2, { path: 'Garden/Basil.md' }), change(1)]))
+    const { wrapper } = await openPage({
+      ...createHistory(listChanges),
+      watchChanges: (_vaultId, handler) => {
+        receive = handler
+        return { dispose: () => undefined }
+      },
+    })
+    const page = wrapper.get<HTMLElement>('[data-testid="history-page"]').element
+    const row = wrapper.get('[data-anchor="change:1"]').element
+    page.scrollTop = 40
+    vi.spyOn(page, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 10, 320, 300))
+    vi.spyOn(row, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(0, wrapper.text().includes('Basil') ? 80 : 20, 320, 60),
+    )
+
+    receive()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('Basil')
+    expect(page.scrollTop).toBe(100)
+    wrapper.unmount()
+  })
 })

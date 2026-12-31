@@ -143,4 +143,14 @@ describe('the outcome of an undo of a run', () => {
     )
     expect(describeSetOutcome({ undone: [], kept: [] })).toBe('No changes to undo.')
   })
+
+  it('lists every file when only one outcome applies', () => {
+    const paths = ['Garden/Basil.md', 'Garden/Peppers.md']
+    expect(describeSetOutcome({ undone: paths, kept: [] })).toBe(
+      'Undone: Garden/Basil.md, Garden/Peppers.md',
+    )
+    expect(describeSetOutcome({ undone: [], kept: paths })).toBe(
+      'Kept, changed since: Garden/Basil.md, Garden/Peppers.md',
+    )
+  })
 })
