@@ -1,3 +1,8 @@
+.search-heading {
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.25rem;
+}
+
 .search-row-list {
   overflow: clip;
 }

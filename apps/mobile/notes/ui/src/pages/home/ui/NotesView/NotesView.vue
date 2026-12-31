@@ -11,6 +11,7 @@ import { EmptyState, GroupHeading, ViewHeader } from '@numen/mobile-ui'
 import type { SearchScope, VaultFile } from '@/entities/file'
 import type { ChatTarget } from '@/features/agent-chat'
 import SearchGroups from '../SearchResults/SearchGroups.vue'
+import SearchRows from '../SearchResults/SearchRows.vue'
 import { NewNoteButton } from '@/features/note-create'
 import { t } from '@/shared/lib/t'
 import { findRecent, getItemMeta } from '../../lib/home'
@@ -38,7 +39,7 @@ const marks = computed(() => ({ absent: t('home.absentMeta'), downloading: t('ho
 const { formatDate } = useFileDate()
 const RECENT_COUNT = 4
 
-const { found, scope, scopes } = useSearchRows(props)
+const { found, sections, scope, scopes } = useSearchRows(props)
 const hasQuery = computed(() => props.query.trim() !== '')
 const showCreate = computed(
   () =>
@@ -54,7 +55,6 @@ const recentFiles = computed(() =>
 const listActions = computed(() =>
   hasQuery.value || recentFiles.value.length > 0 ? [] : props.recentActions,
 )
-const listTitle = computed(() => (hasQuery.value ? t('home.notes') : t('home.allNotes')))
 const isVaultEmpty = computed(() => props.files.length === 0 && !hasQuery.value)
 const isNoMatch = computed(
   () =>
@@ -126,7 +126,7 @@ function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: 
       :aria-label="t('home.recent')"
     >
       <div class="notes-view__bar">
-        <GroupHeading class="notes-view__heading" :title="t('home.recent')" />
+        <GroupHeading class="search-heading" :title="t('home.recent')" />
         <component :is="action.component" v-for="action in recentActions" :key="action.key" />
       </div>
       <FileRow
@@ -138,26 +138,18 @@ function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: 
         @open="onOpen"
       />
     </section>
-    <section
-      v-if="found.length > 0"
+    <SearchRows
       class="notes-view__section"
-      :aria-label="listTitle"
+      :sections="sections"
+      :is-searching="hasQuery"
       data-testid="note-list"
     >
-      <div class="notes-view__bar">
-        <GroupHeading class="notes-view__heading" :title="listTitle" />
+      <template #actions>
         <component :is="action.component" v-for="action in listActions" :key="action.key" />
-      </div>
-      <TransitionGroup
-        name="search-row"
-        tag="div"
-        class="search-row-list"
-        :css="hasQuery"
-        :appear="hasQuery"
-      >
+      </template>
+      <template #default="{ row: { file, excerpt } }">
         <FileRow
-          v-for="{ file, excerpt } in found"
-          :key="`file:${file.path}`"
+          :key="file.path"
           class="search-match"
           :file="file"
           v-bind="getRowWords(file)"
@@ -166,8 +158,8 @@ function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: 
           :is-search-result="hasQuery"
           @open="onOpen"
         />
-      </TransitionGroup>
-    </section>
+      </template>
+    </SearchRows>
     <template #foot>
       <NewNoteButton
         v-if="showCreate"
@@ -219,10 +211,5 @@ function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: 
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-}
-
-.notes-view__heading {
-  margin: 0;
-  padding: 0.5rem 0.75rem 0.25rem;
 }
 </style>

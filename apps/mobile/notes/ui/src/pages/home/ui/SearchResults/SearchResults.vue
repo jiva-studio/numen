@@ -8,6 +8,7 @@ import { ListRow } from '@numen/mobile-ui'
 import type { SearchScope } from '@/entities/file'
 import type { ChatTarget } from '@/features/agent-chat'
 import SearchGroups from './SearchGroups.vue'
+import SearchRows from './SearchRows.vue'
 import SearchStatus from './SearchStatus.vue'
 import type { SearchResultsProps } from './SearchResults.types'
 import { NewNoteButton } from '@/features/note-create'
@@ -31,7 +32,7 @@ const emit = defineEmits<{
 const marks = computed(() => ({ absent: t('home.absentMeta'), downloading: t('home.downloading') }))
 const TITLE_COUNT = 6
 
-const { found, scope, scopes } = useSearchRows(props, TITLE_COUNT)
+const { found, sections, scope, scopes } = useSearchRows(props, TITLE_COUNT)
 const hasRows = computed(() => found.value.length || props.groups?.chats.length)
 const showCreate = computed(
   () => props.newTitle && scope.value !== 'chats' && scope.value !== 'files',
@@ -72,19 +73,20 @@ function onCreate(): void {
         :is-pending="isSearchPending"
       />
     </Transition>
-    <TransitionGroup name="search-row" tag="div" class="search-row-list">
-      <ListRow
-        v-for="{ file: item, excerpt } in found"
-        :key="`file:${item.path}`"
-        class="search-match"
-        :title="item.title"
-        :meta="getItemMeta(item, marks, item.path === downloading)"
-        :excerpt="excerpt"
-        :kind="item.kind"
-        is-search-result
-        @open="onOpen(item.path)"
-      />
-    </TransitionGroup>
+    <SearchRows :sections="sections" is-searching>
+      <template #default="{ row: { file: item, excerpt } }">
+        <ListRow
+          :key="item.path"
+          class="search-match"
+          :title="item.title"
+          :meta="getItemMeta(item, marks, item.path === downloading)"
+          :excerpt="excerpt"
+          :kind="item.kind"
+          is-search-result
+          @open="onOpen(item.path)"
+        />
+      </template>
+    </SearchRows>
     <template #foot>
       <NewNoteButton
         v-if="showCreate"

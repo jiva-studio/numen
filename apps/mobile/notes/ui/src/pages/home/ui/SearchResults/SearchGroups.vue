@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ListRow, ScrollPane, SegmentedControl } from '@numen/mobile-ui'
+import { GroupHeading, ListRow, ScrollPane, SegmentedControl } from '@numen/mobile-ui'
 import { MessagesSquare } from '@lucide/vue'
 import type { SearchScope } from '@/entities/file'
 import type { ChatTarget } from '@/features/agent-chat'
@@ -22,7 +22,12 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const LABELS = { all: 'home.allSources', notes: 'home.notes', files: 'home.files', chats: 'chat.chats' } as const
+const LABELS = {
+  all: 'home.allSources',
+  notes: 'home.notes',
+  files: 'home.files',
+  chats: 'chat.chats',
+} as const
 const segments = computed(() => props.scopes.map((id) => ({ id, text: t(LABELS[id]) })))
 const chats = computed(() =>
   props.scope === 'all' || props.scope === 'chats' ? props.groups?.chats : [],
@@ -48,19 +53,24 @@ function onScope(id: string): void {
       />
     </template>
     <slot />
-    <ListRow
-      v-for="row in chats"
-      :key="row.target.chatId + '/' + (row.target.messageId ?? '')"
-      :title="row.title"
-      :meta="row.when"
-      :excerpt="row.excerpt"
-      :icon="MessagesSquare"
-      is-search-result
-      @open="emit('target', row.target)"
-    />
+    <section v-if="chats?.length" :aria-label="t('chat.chats')">
+      <GroupHeading class="search-heading" :title="t('chat.chats')" />
+      <ListRow
+        v-for="row in chats"
+        :key="row.target.chatId + '/' + (row.target.messageId ?? '')"
+        :title="row.title"
+        :meta="row.when"
+        :excerpt="row.excerpt"
+        :icon="MessagesSquare"
+        is-search-result
+        @open="emit('target', row.target)"
+      />
+    </section>
     <template #foot><slot name="foot" /></template>
   </ScrollPane>
 </template>
+
+<style scoped src="../searchRows.css"></style>
 
 <style scoped>
 .search-groups__control {
