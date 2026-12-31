@@ -279,6 +279,8 @@ func TestServerContextCancellation(t *testing.T) {
 
 func TestServerShutdownTimeoutError(t *testing.T) {
 	reqStarted := make(chan struct{})
+	canceled := make(chan struct{})
+	closed := make(chan struct{})
 	blockReq := make(chan struct{})
 	var closeOnce sync.Once
 	defer closeOnce.Do(func() {
@@ -293,8 +295,15 @@ func TestServerShutdownTimeoutError(t *testing.T) {
 		withShutdownTimeout(10*time.Millisecond),
 	)
 
-	s.Register("/block", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	s.AddCloser(func() error { close(closed); return nil })
+	s.Register("/block", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		close(reqStarted)
+		select {
+		case <-r.Context().Done():
+			close(canceled)
+		case <-blockReq:
+			return
+		}
 		<-blockReq
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -346,6 +355,16 @@ func TestServerShutdownTimeoutError(t *testing.T) {
 		t.Fatal("ServeContext did not return within timeout")
 	}
 
+	select {
+	case <-canceled:
+	case <-time.After(2 * time.Second):
+		t.Fatal("shutdown did not cancel the handler")
+	}
+	select {
+	case <-closed:
+		t.Fatal("the closer ran while the handler was blocked")
+	default:
+	}
 	closeOnce.Do(func() {
 		close(blockReq)
 	})
@@ -353,6 +372,11 @@ func TestServerShutdownTimeoutError(t *testing.T) {
 	case <-reqDone:
 	case <-time.After(2 * time.Second):
 		t.Fatal("in-flight request did not complete")
+	}
+	select {
+	case <-closed:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the closer did not run after the handler returned")
 	}
 }
 

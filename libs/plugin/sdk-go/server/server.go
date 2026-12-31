@@ -14,8 +14,10 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/logs"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/internal/dispatch"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/internal/processio"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
@@ -72,6 +74,7 @@ type Server struct {
 	lifecycle       *LifecycleServer
 	mux             *http.ServeMux
 	process         *processio.Process
+	calls           *dispatch.Dispatcher
 	closers         closers
 }
 
@@ -99,7 +102,7 @@ func NewLinkedHandlerWithOptions(vars map[string]string, mount func(*Server) err
 	if err := mount(s); err != nil {
 		return nil, errors.Join(err, s.Close())
 	}
-	return s.mux, nil
+	return s.calls, nil
 }
 
 // Run starts a server, mounts services, and serves until shutdown.
@@ -147,13 +150,14 @@ func newServer(port int, token string, opts []Option, linked bool) *Server {
 		shutdownTimeout: 2 * time.Second,
 		mux:             http.NewServeMux(),
 	}
+	s.calls = dispatch.New(s.mux, s.closers.close, clock.System{})
 	for _, opt := range opts {
 		opt(s)
 	}
 
 	var lifecycleOpts []LifecycleOption
 	if linked {
-		lifecycleOpts = append(lifecycleOpts, WithLifecycleShutdown(s.Close))
+		lifecycleOpts = append(lifecycleOpts, WithLifecycleShutdown(s.shutdownLinked))
 	}
 	s.lifecycle = NewLifecycleServer(make(chan struct{}), lifecycleOpts...)
 
@@ -193,10 +197,18 @@ func (s *Server) AddCloser(fn func() error) {
 	s.closers.add(fn)
 }
 
-// Close runs what AddCloser added, once, last added first. It returns the joined errors of the
-// functions; a later call returns the same result without running them again.
+// Close stops accepting calls, cancels their contexts and waits for their handlers to return.
+// It runs the closers once, last added first, and returns their joined errors on every call.
 func (s *Server) Close() error {
-	return s.closers.close()
+	<-s.calls.BeginClose()
+	return s.closers.err
+}
+
+func (s *Server) shutdownLinked() error {
+	if !s.calls.CloseWithin(s.shutdownTimeout) {
+		return context.DeadlineExceeded
+	}
+	return s.closers.err
 }
 
 // Register mounts a handler on the server multiplexer as it is: the handler checks the token itself, or
@@ -265,14 +277,28 @@ func (s *Server) OpenListener(name string) (net.Listener, error) {
 	return ln, nil
 }
 
-// Serve binds listener and runs the HTTP/2 server until shutdown is triggered.
+// Serve runs the plugin process until shutdown and waits for its closers before returning.
 func (s *Server) Serve() error {
-	return s.ServeContext(context.Background())
+	return s.serve(context.Background(), true)
 }
 
-// ServeContext runs the HTTP/2 server until context cancellation or shutdown is triggered.
-func (s *Server) ServeContext(ctx context.Context) (err error) {
+// ServeContext runs until context cancellation or shutdown. On a shutdown timeout the last
+// handler runs the closers when it returns.
+func (s *Server) ServeContext(ctx context.Context) error {
+	return s.serve(ctx, false)
+}
+
+func (s *Server) serve(ctx context.Context, waitForClose bool) (err error) {
+	var timedOut bool
 	defer func() {
+		if timedOut && !waitForClose {
+			select {
+			case <-s.calls.BeginClose():
+				err = errors.Join(err, s.closers.err)
+			default:
+			}
+			return
+		}
 		err = errors.Join(err, s.Close())
 	}()
 
@@ -309,7 +335,9 @@ func (s *Server) ServeContext(ctx context.Context) (err error) {
 
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.shutdownTimeout)
 	defer cancel()
+	s.calls.Stop()
 	if err := httpSrv.Shutdown(shutdownCtx); err != nil {
+		timedOut = errors.Is(err, context.DeadlineExceeded)
 		return fmt.Errorf("shutdown: %w", err)
 	}
 
@@ -321,7 +349,7 @@ func (s *Server) newHTTPServer() *http.Server {
 	protocols.SetHTTP1(true)
 	protocols.SetUnencryptedHTTP2(true)
 	return &http.Server{
-		Handler:           s.mux,
+		Handler:           s.calls,
 		ReadHeaderTimeout: readHeaderTimeout,
 		Protocols:         &protocols,
 	}

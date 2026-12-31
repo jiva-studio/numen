@@ -1,14 +1,20 @@
 package server
 
 import (
+	"context"
 	"errors"
+	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/internal/dispatch"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
@@ -92,6 +98,113 @@ func TestALinkedHandlerRunsItsClosersWhenTheHostShutsItDown(t *testing.T) {
 
 	if want := []string{"second", "first"}; !slices.Equal(closed, want) {
 		t.Fatalf("closed %v, want %v", closed, want)
+	}
+}
+
+func TestLinkedShutdownWaitsForTheHandler(t *testing.T) {
+	started := make(chan struct{})
+	finished := make(chan struct{})
+	handler, err := NewLinkedHandler(map[string]string{tokenVar: "linked-token"}, func(s *Server) error {
+		s.Register("/block", http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			close(started)
+			<-r.Context().Done()
+			close(finished)
+		}))
+		s.AddCloser(func() error {
+			select {
+			case <-finished:
+				return nil
+			default:
+				return errors.New("the closer ran while the handler was blocked")
+			}
+		})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	web := httptest.NewServer(handler)
+	defer web.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	go handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, http.MethodGet, "/block", nil))
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal("the handler did not start")
+	}
+	client := numenv1connect.NewPluginLifecycleServiceClient(web.Client(), web.URL,
+		connect.WithInterceptors(&bearerAuthInterceptor{token: "linked-token"}))
+	if _, err := client.Shutdown(ctx, connect.NewRequest(&v1.ShutdownRequest{})); err != nil {
+		t.Fatalf("Shutdown: %v", err)
+	}
+}
+
+type shutdownClock struct {
+	clocktest.Fake
+}
+
+func (c *shutdownClock) StartTimer(delay time.Duration) <-chan time.Time {
+	tick := c.Fake.StartTimer(delay)
+	c.Advance(delay)
+	return tick
+}
+
+func TestLinkedShutdownRejectsNewCallsWhileTheHandlerFinishes(t *testing.T) {
+	timer := &shutdownClock{}
+	started := make(chan struct{})
+	release := make(chan struct{})
+	closed := make(chan struct{})
+	unblock := sync.OnceFunc(func() { close(release) })
+	defer unblock()
+	handler, err := NewLinkedHandler(map[string]string{tokenVar: "linked-token"}, func(s *Server) error {
+		s.calls = dispatch.New(s.mux, s.closers.close, timer)
+		s.Register("/block", http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
+			close(started)
+			<-release
+		}))
+		s.Register("/late", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}))
+		s.AddCloser(func() error { close(closed); return nil })
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	web := httptest.NewServer(handler)
+	defer web.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	go handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, http.MethodGet, "/block", nil))
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal("the handler did not start")
+	}
+	client := numenv1connect.NewPluginLifecycleServiceClient(web.Client(), web.URL,
+		connect.WithInterceptors(&bearerAuthInterceptor{token: "linked-token"}))
+	if _, err := client.Shutdown(ctx, connect.NewRequest(&v1.ShutdownRequest{})); err == nil {
+		t.Fatal("Shutdown succeeded while the handler was blocked")
+	}
+	if elapsed := timer.Now().Sub(time.Time{}); elapsed != 2*time.Second {
+		t.Fatalf("shutdown waited %v, want 2s", elapsed)
+	}
+	late := httptest.NewRecorder()
+	handler.ServeHTTP(late, httptest.NewRequestWithContext(ctx, http.MethodGet, "/late", nil))
+	if late.Code != http.StatusServiceUnavailable {
+		t.Fatalf("late call: status %d, want 503", late.Code)
+	}
+	select {
+	case <-closed:
+		t.Fatal("the closer ran while the handler was blocked")
+	default:
+	}
+	unblock()
+	select {
+	case <-closed:
+	case <-ctx.Done():
+		t.Fatal("the closer did not run after the handler returned")
 	}
 }
 
