@@ -151,7 +151,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
       />
       <ChatAnswer
         v-else-if="answer"
-        key="answer"
+        :key="answer.chatId"
         :answer="answer"
         :files="files"
         @open="emit('open-answer')"
