@@ -1,15 +1,15 @@
 <script setup lang="ts">
 /**
  * The card above the floating bar that asks the person for a permission: the question with the button of the policy
- * beside it, why it is asked, and a row for each kind of data with its receiver, which goes to a second line where the
- * row is too narrow for both. The two answers are under the card, and nothing else closes it.
+ * beside it, why it is asked, a row for each kind of data with its receiver under it, and a quieter `note` when it has
+ * one. The two answers are under the card, and nothing else closes it.
  */
 import PermissionCardRow from './PermissionCardRow.vue'
 import PermissionHead from './PermissionHead.vue'
 import type { PermissionCardProps } from './PermissionCard.types'
 
 /* --------------------------------- Props ---------------------------------- */
-defineProps<PermissionCardProps>()
+withDefaults(defineProps<PermissionCardProps>(), { note: '' })
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
@@ -27,6 +27,7 @@ const emit = defineEmits<{
       <dl class="permission-card__rows">
         <PermissionCardRow v-for="row in rows" :key="row.data" v-bind="row" />
       </dl>
+      <p v-if="note" class="permission-card__note">{{ note }}</p>
     </div>
     <div class="permission-card__actions">
       <button
@@ -70,7 +71,14 @@ const emit = defineEmits<{
 
 .permission-card__rows {
   margin: 0;
-  padding: 0.375rem 1.125rem 0.625rem;
+  padding: 0.375rem 1.125rem 0.5rem;
+}
+
+.permission-card__note {
+  margin: 0;
+  padding: 0 1.125rem 0.875rem;
+  color: var(--numen-hushed);
+  font-size: 0.875em;
 }
 
 .permission-card__actions {

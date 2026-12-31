@@ -121,6 +121,7 @@ function onRecord(step: 'start' | 'stop' | 'cancel'): void {
         v-if="permission.isAsking"
         key="permission"
         :receiver="permission.receiver"
+        :has-microphone-prompt="permission.hasMicrophonePrompt"
         @allow="emit('allow-ai')"
         @refuse="emit('refuse-ai')"
         @open-policy="emit('open-policy')"

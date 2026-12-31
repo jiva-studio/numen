@@ -10,10 +10,10 @@ import type { AiPermissionState } from '@/entities/ai-permission'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { POLICY_URL } from '@/testing/aiPermission'
 import { NO_PLUGINS, agent, createStoryPhone } from '@/testing/home'
-import HomeFoot from '../HomeFoot/HomeFoot.vue'
 import HomeScreen from './HomeScreen.vue'
 import type { HomeScreenProps } from './HomeScreen.types'
 
+const MICROPHONE_NOTE = 'Next, the phone asks for the microphone.'
 const QUESTION = 'What do I plant in March?'
 const DEVICE: HomeScreenProps['device'] = {
   timer: { start: () => 0, stop: () => undefined },
@@ -63,7 +63,6 @@ async function openHome(
   })
   await flushPromises()
 
-  const getPermission = () => home.getComponent(HomeFoot).props('permission')
   const getAgentButton = () => home.get('.message-field__agent')
   const tapAgent = async (): Promise<void> => {
     await getAgentButton().trigger('click')
@@ -75,7 +74,6 @@ async function openHome(
     permission: phone.aiPermission,
     tapAgent,
     getAgentButton,
-    getPermission,
     getRecorded: () => home.emitted('record'),
     getAgentLabel: () => getAgentButton().attributes('aria-label'),
     getField: () => home.get<HTMLTextAreaElement>('.message-field__input'),
@@ -93,8 +91,10 @@ async function openHome(
   }
 }
 
-/** Keeps the button down until the press is a hold, then lifts the finger. */
-async function hold(button: DOMWrapper<Element>, fireTimer: () => void): Promise<void> {
+async function hold(
+  button: Omit<DOMWrapper<Element>, 'exists'>,
+  fireTimer: () => void,
+): Promise<void> {
   await button.trigger('pointerdown', { button: 0, pointerId: 1 })
   fireTimer()
   await flushPromises()
@@ -206,7 +206,7 @@ describe('the first dictation', () => {
     expect(phone.getRecorded()).toEqual([['start']])
   })
 
-  it('waits for Allow after a finger held the button, and the next tap is a tap again', async () => {
+  it('waits for Allow after a long press and starts again on the next tap', async () => {
     const { timer, fire } = createHoldTimer()
     const phone = await openHome('undecided', { device: { timer } })
     await hold(phone.getAgentButton(), fire)
@@ -220,7 +220,7 @@ describe('the first dictation', () => {
     expect(phone.getRecorded()).toEqual([['start'], ['start']])
   })
 
-  it('waits for Allow on the microphone beside a written message, which stays', async () => {
+  it('waits for Allow after a tap on the microphone next to Send and keeps the text', async () => {
     const phone = await openHome('undecided')
     await phone.write()
     await phone.home.get('.message-field__more').trigger('click')
@@ -269,28 +269,37 @@ describe('the first dictation', () => {
   })
 })
 
-describe('the question of the system for the microphone', () => {
-  it.each([true, false])('follows Allow of a dictation when it is still to be asked: %s', async (isUndecided) => {
+describe('the line of the card about the microphone', () => {
+  it('is shown for a dictation while the system has not asked for the microphone', async () => {
     const phone = await openHome('undecided', {
-      device: { isMicrophoneUndecided: () => Promise.resolve(isUndecided) },
+      device: { isMicrophoneUndecided: () => Promise.resolve(true) },
     })
     await phone.tapAgent()
     await phone.tapAgent()
 
-    expect(phone.getPermission()).toMatchObject({
-      isAsking: true,
-      hasMicrophonePrompt: isUndecided,
-    })
+    expect(phone.findCard().text()).toContain(MICROPHONE_NOTE)
   })
 
-  it('does not follow Allow of a message', async () => {
+  it('is absent for a dictation once the system asked for the microphone', async () => {
+    const phone = await openHome('undecided', {
+      device: { isMicrophoneUndecided: () => Promise.resolve(false) },
+    })
+    await phone.tapAgent()
+    await phone.tapAgent()
+
+    expect(phone.findCard().exists()).toBe(true)
+    expect(phone.findCard().text()).not.toContain(MICROPHONE_NOTE)
+  })
+
+  it('is absent for a message', async () => {
     const phone = await openHome('undecided', {
       device: { isMicrophoneUndecided: () => Promise.resolve(true) },
     })
     await phone.write()
     await phone.tapAgent()
 
-    expect(phone.getPermission()).toMatchObject({ isAsking: true, hasMicrophonePrompt: false })
+    expect(phone.findCard().exists()).toBe(true)
+    expect(phone.findCard().text()).not.toContain(MICROPHONE_NOTE)
   })
 })
 

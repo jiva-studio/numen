@@ -282,6 +282,7 @@
   "aiPermission.webSearchesReceiver": "Perplexity",
   "aiPermission.speech": "Речь",
   "aiPermission.speechReceiver": "Этот телефон или Deepgram",
+  "aiPermission.microphone": "Затем телефон спросит про микрофон.",
   "aiPermission.policy": "Политика конфиденциальности",
   "aiPermission.refuse": "Не сейчас",
   "aiPermission.allow": "Разрешить",

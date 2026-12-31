@@ -23,7 +23,7 @@ interface AiPermissionOptions {
   readonly getPlace: () => string
   readonly isFieldPinned: () => boolean
   readonly getRefusedDictation: () => object | null | undefined
-  readonly isMicrophoneUndecided: () => Promise<boolean>
+  readonly isMicrophoneUndecided: (() => Promise<boolean>) | undefined
   readonly getModel: () => Promise<Result<ChosenModel, string>>
   readonly send: (text: string) => void
   readonly startDictation: () => void
@@ -57,7 +57,7 @@ export function useAiPermission(options: AiPermissionOptions) {
   async function ask(tap: WaitingTap): Promise<void> {
     if (api.state.value === undefined) await api.load()
     if (api.state.value === 'allowed') return carryOut(tap)
-    hasMicrophonePrompt.value = tap === 'start' && (await options.isMicrophoneUndecided())
+    hasMicrophonePrompt.value = tap === 'start' && (await options.isMicrophoneUndecided?.()) === true
     waiting.value = tap
     await readReceiver()
   }

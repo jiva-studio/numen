@@ -76,7 +76,7 @@ const permission = useAiPermission({
   getPlace: () => getPlace(view.value, pages.stack.top.value),
   isFieldPinned: () => pages.stack.top.value?.kind === 'chat',
   getRefusedDictation: () => props.device.refusedDictation,
-  isMicrophoneUndecided: () => props.device.isMicrophoneUndecided?.() ?? Promise.resolve(false),
+  isMicrophoneUndecided: props.device.isMicrophoneUndecided,
   getModel: agentTalk.getModel,
   send: agentTalk.send,
   startDictation: () => emit('record', 'start'),

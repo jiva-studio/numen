@@ -282,6 +282,7 @@
   "aiPermission.webSearchesReceiver": "Perplexity",
   "aiPermission.speech": "Speech",
   "aiPermission.speechReceiver": "This phone or Deepgram",
+  "aiPermission.microphone": "Next, the phone asks for the microphone.",
   "aiPermission.policy": "Privacy Policy",
   "aiPermission.refuse": "Not now",
   "aiPermission.allow": "Allow",

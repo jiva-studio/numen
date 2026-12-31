@@ -690,9 +690,9 @@ describe('App and a dictation', () => {
     await getButton(app, 'Start dictation').trigger('click')
     await flushPromises()
     expect(plugin.openAudio).not.toHaveBeenCalled()
-    expect(app.getComponent({ name: 'HomeFoot' }).props()).toMatchObject({
-      permission: { isAsking: true, hasMicrophonePrompt: true },
-    })
+    expect(app.get('section[aria-label="Allow the AI agent?"]').text()).toContain(
+      'Next, the phone asks for the microphone.',
+    )
 
     await getButton(app, 'Allow').trigger('click')
     await flushPromises()

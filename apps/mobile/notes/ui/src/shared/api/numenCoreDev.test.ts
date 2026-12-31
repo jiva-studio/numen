@@ -109,7 +109,7 @@ describe('createDevNumenCore microphone', () => {
     await expect(core.openAudio()).rejects.toThrow('The development browser has no native microphone.')
   })
 
-  it('answers that no one asked for the microphone yet', async () => {
+  it('reports the microphone permission as undecided', async () => {
     const { core } = createCore(DEV_CORE_LINE)
 
     await expect(core.checkPermissions()).resolves.toEqual({ microphone: 'prompt' })

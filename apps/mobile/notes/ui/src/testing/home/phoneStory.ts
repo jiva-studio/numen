@@ -3,7 +3,7 @@
  * a note or a chat opened over them, the settings, and the floating bar. The notes, files and vaults come through
  * the real clients, and Plex is the real Plex plugin, started on the phone's plugin host as the app starts it. A story
  * sets the trouble of the core in `trouble`, the vaults on the phone in `onPhone`, the phone behind the settings in `settings`, the recognized sentence in
- * `heard`, the timer the recognized words and the words of a long answer arrive on in `timer`, the agent over the notes of the phone in `createAgent`, and the used percent of the allowance, not known
+ * `heard`, whether the system has still to ask for the microphone in `isMicrophoneUndecided`, the timer the recognized words and the words of a long answer arrive on in `timer`, the agent over the notes of the phone in `createAgent`, and the used percent of the allowance, not known
  * by default and read when the sheet of vaults or the subscription opens, in the control `usedPercent`.
  */
 import type { Meta } from '@storybook/vue3-vite'
@@ -116,6 +116,7 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
       )
       const device = computed(() => ({
         ...phone.device,
+        isMicrophoneUndecided: () => Promise.resolve(parameters['isMicrophoneUndecided'] === true),
         dictation: {
           recognition: recognition.value,
           isRecording: isRecording.value,

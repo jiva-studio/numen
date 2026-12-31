@@ -1,12 +1,15 @@
 <script setup lang="ts">
-/** The question whether the agent may send data to AI companies: each kind of data with the company that receives it. */
+/**
+ * The question whether the agent may send data to AI companies: each kind of data with the company that receives it, and
+ * a line that the system asks for the microphone next with `hasMicrophonePrompt`.
+ */
 import { computed, markRaw } from 'vue'
 import { Globe, MessageCircle, Mic } from '@lucide/vue'
 import { PermissionCard } from '@numen/mobile-ui'
 import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ receiver: string }>()
+const props = defineProps<{ receiver: string; hasMicrophonePrompt: boolean }>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
@@ -36,6 +39,7 @@ const rows = computed(() => [
     :title="t('aiPermission.title')"
     :text="t('aiPermission.text')"
     :rows="rows"
+    :note="hasMicrophonePrompt ? t('aiPermission.microphone') : ''"
     :policy-label="t('aiPermission.policy')"
     :refuse-label="t('aiPermission.refuse')"
     :allow-label="t('aiPermission.allow')"
