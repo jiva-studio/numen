@@ -101,6 +101,30 @@ func (p failedPool) GetInstance(time.Duration) (pdfium.Pdfium, error) {
 
 func (p failedPool) Close() error { return p.err }
 
+func TestCloseClearsTheStalePoolWhileADocumentIsOpen(t *testing.T) {
+	workers := newTestWorkers()
+	workers.pool.startPool = func(webassembly.Config) (pdfium.Pool, error) {
+		return failedPool{}, nil
+	}
+	worker, err := workers.pool.getWorker()
+	if err != nil {
+		t.Fatal(err)
+	}
+	workers.SetWorkers(1, 0)
+	if !workers.pool.isStale {
+		t.Fatal("changing the worker count left the open pool current")
+	}
+	if err := workers.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if workers.pool.isStale || workers.pool.pool != nil {
+		t.Error("Close kept the previous pool or its stale state")
+	}
+	if err := workers.pool.putWorker(worker); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestWarmWorkersReportsFailureToReleaseTheWorker(t *testing.T) {
 	workers := newTestWorkers()
 	failure := errors.New("worker release failed")

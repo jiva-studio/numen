@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -197,6 +198,10 @@ func TestCreateTextWritesTheLayerInATurnOfTheQueue(t *testing.T) {
 }
 
 func TestTheWriterIgnoresARepeatedAndALateRequest(t *testing.T) {
+	synctest.Test(t, checkRepeatedAndLateRequests)
+}
+
+func checkRepeatedAndLateRequests(t *testing.T) {
 	space, queue := newSpaceWith("tiny.pdf", []byte("Alpha")), testsupport.NewQueue()
 	engine := newStubEngine()
 	writer := testsupport.NewWriter(t, testsupport.NewSpaces(space), queue, engine)
@@ -222,6 +227,10 @@ func TestTheWriterIgnoresARepeatedAndALateRequest(t *testing.T) {
 }
 
 func TestCloseStopsAWaitingLayerWithNoFailedTask(t *testing.T) {
+	synctest.Test(t, checkCloseStopsWaitingLayer)
+}
+
+func checkCloseStopsWaitingLayer(t *testing.T) {
 	space, queue := newSpaceWith("tiny.pdf", []byte("Alpha")), testsupport.NewQueue()
 	writer := testsupport.NewWriter(t, testsupport.NewSpaces(space), queue, newStubEngine())
 	queue.Hold()
@@ -229,6 +238,7 @@ func TestCloseStopsAWaitingLayerWithNoFailedTask(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	synctest.Wait()
 	writer.Close()
 
 	if puts, tasks := space.Texts.ListPuts(), queue.ListTasks(); len(puts) != 0 || len(tasks) != 0 {
