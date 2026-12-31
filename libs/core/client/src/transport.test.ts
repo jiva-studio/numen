@@ -59,6 +59,23 @@ describe('the bearer transport', () => {
     )
     expect(authorized).toEqual(['Bearer t0ken'])
   })
+
+  it('sends its requests through the fetch it is given', async () => {
+    const addresses: string[] = []
+    const client = createClient(
+      PluginHealthService,
+      createBearerTransport('http://127.0.0.1:41234', 't0ken', async (input) => {
+        addresses.push(String(input))
+        throw new Error('no answer')
+      }),
+    )
+
+    await expect(
+      client.clearHealth({ pluginId: 'org.example.atlas', key: 'quota' }),
+    ).rejects.toThrow()
+
+    expect(addresses).toEqual(['http://127.0.0.1:41234/numen.v1.PluginHealthService/ClearHealth'])
+  })
 })
 
 describe('the keepalive transport', () => {

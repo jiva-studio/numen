@@ -5,7 +5,8 @@
 import { asFailure, asValue, type Result } from '@numen/result'
 import { getPluginText } from '@numen/plugin-host'
 import { getFailureText } from '@/shared/api/getFailureText'
-import type { PluginCaller } from '@/shared/api/pluginService'
+import type { PluginCaller, PluginFailure } from '@/shared/api/pluginService'
+import { shareStream } from '@/shared/api/shareStream'
 import type { ConnectRequest, RemoteVault, SyncStatus, VaultLink } from '../lib/syncedVault'
 import type { SyncedDataEntry } from '../lib/syncedData'
 import { getConnectProblem } from '../lib/connectProblem'
@@ -31,7 +32,7 @@ export interface SyncApi {
   /** What syncs beside the notes, with its switches on this phone. */
   listSyncedData(): Promise<Result<readonly SyncedDataEntry[], string>>
   setSyncedData(owner: string, id: string, isOn: boolean): Promise<Result<undefined, string>>
-  /** Yields each status until the stream ends; returns why it failed, or null. */
+  /** Yields each status until the stream ends, over one stream for all callers; returns why it failed, or null. */
   watchStatus(signal: AbortSignal): AsyncGenerator<SyncStatus, string | null>
 }
 
@@ -40,6 +41,10 @@ export function createSyncApi(
   service: string,
   getVaultId: () => string,
 ): SyncApi {
+  const followStatus = shareStream<unknown, PluginFailure | null>((signal) =>
+    plugins.stream<object, unknown>(service, 'WatchStatus', {}, signal),
+  )
+
   return {
     async listRemoteVaults() {
       const answer = await plugins.call<object, unknown>(service, 'ListRemoteVaults', {})
@@ -95,11 +100,10 @@ export function createSyncApi(
     },
 
     async *watchStatus(signal) {
-      const stream = plugins.stream<object, unknown>(service, 'WatchStatus', {}, signal)
+      const stream = followStatus(signal)
       for (;;) {
         const next = await stream.next()
-        if (next.done === true)
-          return next.value === null ? null : getFailureText(service, next.value)
+        if (next.done === true) return next.value ? getFailureText(service, next.value) : null
         yield readStatusChange(next.value, getVaultId(), (message, params) =>
           getPluginText(service, message, params),
         )

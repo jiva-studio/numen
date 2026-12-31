@@ -1,43 +1,27 @@
 package core
 
 import (
-	"context"
 	"errors"
-	"fmt"
 	"net"
-	"strconv"
-	"time"
+	"net/http"
 )
 
-// localListener is a listener on a loopback port, and the port.
-type localListener struct {
-	net.Listener
-	port int
+func (r *runningCore) serve(listener net.Listener, report func(error)) {
+	server := r.server
+	// The caller already has the port, so a serve that ends on its own
+	// leaves it with a port that has no listener. The error is written to
+	// the stream the platform collects, and the port is reported as 0. Stop waits
+	// for the serve to end, so nothing it reports comes after Stop.
+	r.inFlight.Go(func() {
+		err := server.Serve(listener)
+		if errors.Is(err, http.ErrServerClosed) {
+			return
+		}
+		r.isDown.Store(true)
+		report(err)
+	})
 }
 
-func listenLocal(ctx context.Context) (localListener, error) {
-	var listenConfig net.ListenConfig
-	listener, err := listenConfig.Listen(ctx, "tcp", "127.0.0.1:0")
-	if err != nil {
-		return localListener{}, err
-	}
-	addr, ok := listener.Addr().(*net.TCPAddr)
-	if !ok {
-		return localListener{}, errors.Join(fmt.Errorf("listening on %s, which is no TCP address", listener.Addr()), listener.Close())
-	}
-	return localListener{Listener: listener, port: addr.Port}, nil
-}
-
-// acceptTimeout is how long Start waits for its own port to take a connection.
-const acceptTimeout = time.Second
-
-func isAccepting(port int) bool {
-	ctx, cancel := context.WithTimeout(context.Background(), acceptTimeout)
-	defer cancel()
-	var dialer net.Dialer
-	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
-	if err != nil {
-		return false
-	}
-	return conn.Close() == nil
+func (r *runningCore) isAccepting() bool {
+	return !r.isDown.Load() && r.ports.IsAccepting()
 }

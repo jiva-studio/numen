@@ -22,10 +22,15 @@ export const createKeepaliveTransport = (): Transport =>
     fetch: (input, init) => globalThis.fetch(input, { ...init, keepalive: true }),
   })
 
-/** Sends requests to the core at `baseUrl`, each with `token` as its bearer credential. */
-export const createBearerTransport = (baseUrl: string, token: string): Transport =>
+/** Sends requests to the core at `baseUrl` through `fetcher`, each with `token` as its bearer credential. */
+export const createBearerTransport = (
+  baseUrl: string,
+  token: string,
+  fetcher?: typeof fetch,
+): Transport =>
   createConnectTransport({
     baseUrl,
+    ...(fetcher ? { fetch: fetcher } : {}),
     interceptors: [
       (next) => (request) => {
         request.header.set('Authorization', `Bearer ${token}`)

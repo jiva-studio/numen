@@ -169,6 +169,20 @@ describe('createSyncApi.watchStatus', () => {
     expect((await watching.next()).done).toBe(true)
   })
 
+  it('follows the status over one stream for every caller', async () => {
+    const { api, plugin } = createApi()
+    const first = api.watchStatus(new AbortController().signal).next()
+    ;(await waitForStream(plugin)).send(
+      createStatusChange({ vaults: [createWireVault({ state: 'connected' })] }),
+    )
+    await first
+
+    const later = await api.watchStatus(new AbortController().signal).next()
+
+    expect(later.done === true ? 'ended' : later.value.vault?.state).toBe('connected')
+    expect(plugin.streams).toHaveLength(1)
+  })
+
   it('reads the status of the vault the phone shows among the vaults of the phone', async () => {
     const { api, plugin } = createApi()
     const watching = api.watchStatus(new AbortController().signal)

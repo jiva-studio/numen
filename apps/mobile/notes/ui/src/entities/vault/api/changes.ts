@@ -1,13 +1,8 @@
 import type { VaultChangeEvent } from '@numen/plugin-host'
 import type { MobileClients } from '@/shared/api/clients'
+import { shareStream } from '@/shared/api/shareStream'
 
-/**
- * The changes of the vault as the core reports them, until `signal` is aborted. The first message of a stream is given
- * even when it is empty, because the changes made while no stream was open are not sent again. A later message that
- * names nothing is the keepalive the core sends every second and is skipped. A message that asks for the vault to be read
- * again ends with a change that names nothing, after the change it names.
- */
-export async function* watchVaultChanges(
+async function* readVaultChanges(
   vault: MobileClients['vault'],
   signal: AbortSignal,
 ): AsyncGenerator<VaultChangeEvent> {
@@ -27,3 +22,16 @@ export async function* watchVaultChanges(
     if (change.isReloadRequired || (isEmpty && isOpening)) yield { paths: [] }
   }
 }
+
+/**
+ * The changes of the vault as the core reports them, for any number of followers over one stream. The first message of a
+ * stream is given even when it is empty, because the changes made while no stream was open are not sent again, and a
+ * follower that comes while the stream is open first gets a change that names nothing. A later message that names nothing
+ * is the keepalive the core sends every second and is skipped. A message that asks for the vault to be read again ends
+ * with a change that names nothing, after the change it names.
+ */
+export const createVaultWatch = (vault: MobileClients['vault']) =>
+  shareStream<VaultChangeEvent, undefined>(
+    (signal) => readVaultChanges(vault, signal),
+    () => ({ paths: [] }),
+  )

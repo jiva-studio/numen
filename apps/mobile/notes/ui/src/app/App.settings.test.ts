@@ -255,7 +255,9 @@ describe('the sections of the settings before the core answers again', () => {
   })
 
   it('lists the vaults of the phone, and says of none that it is only on the phone before its sync is known', async () => {
-    const { core, app } = await startPhone()
+    const core = createPhoneCore()
+    const status = core.hold('WatchStatus')
+    const app = await startApp(core)
     const answers = core.hold()
 
     await openSettings('vaults')
@@ -267,6 +269,7 @@ describe('the sections of the settings before the core answers again', () => {
     expect(listBusyVaults(app)).toEqual(['numen', 'Garden'])
 
     await answers.answer()
+    await status.answer()
     await vi.waitFor(() =>
       expect(readRows(app, 'phone-vault')).toEqual([
         expect.stringContaining('Synced'),

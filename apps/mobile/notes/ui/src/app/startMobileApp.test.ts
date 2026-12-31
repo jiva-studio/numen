@@ -58,6 +58,7 @@ function answerCore(replies: Replies = {}): string[] {
     called.push(method)
     const reply = replies[method] ?? replies[url.split('/').slice(-2).join('/')]
     if (reply !== undefined) return reply()
+    if (method === 'OpenStreamPort') return createJson({ port: 45199 })()
     if (url.endsWith('/WatchVaultChanges')) {
       const signal = init?.signal
       const body = new ReadableStream<Uint8Array>({

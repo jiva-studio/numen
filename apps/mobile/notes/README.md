@@ -1,6 +1,6 @@
 # Numen Notes for the phone
 
-A phone showing one of its vaults. The core is the one the window uses: `gomobile` binds it as an Android library and as an iOS framework, the application starts it on the loopback address, and the page calls it using the schema in `libs/shared/protocol`.
+A phone showing one of its vaults. The core is the one the window uses: `gomobile` binds it as an Android library and as an iOS framework, the application starts it on the loopback address, and the page calls it using the schema in `libs/shared/protocol`. A web view opens at most six connections to one port, so the page sends its streams to further loopback ports, which the core opens on request and serves with the handler and the token of the first one.
 
 ## What is here
 

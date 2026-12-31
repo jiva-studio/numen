@@ -93,6 +93,7 @@ function createHandlers(state: PhoneCoreState): Readonly<Partial<Record<string, 
   let openId = 'vault-1'
   let version = 1
   return {
+    OpenStreamPort: () => ({ port: 45199 }),
     GetVaultState: () => ({ id: openId, name: openId === 'vault-1' ? 'numen' : 'Garden', scan: { isReady: true } }),
     ListVaults: () => ({
       vaults: [

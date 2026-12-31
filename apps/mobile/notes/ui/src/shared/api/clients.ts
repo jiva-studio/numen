@@ -26,6 +26,7 @@ import {
 import type coreCalls from './coreCalls.json'
 import { NumenCore } from './numenCore'
 import { createPluginCaller, type PluginCaller } from './pluginService'
+import { createStreamFetch } from './streamFetch'
 
 type CoreCalls = typeof coreCalls
 
@@ -132,7 +133,7 @@ export async function startCore(): Promise<{
   readonly dir: string
   readonly transport: Transport
   readonly plugins: PluginCaller
-  readonly wire: { readonly origin: string; readonly token: string }
+  readonly wire: { readonly origin: string; readonly token: string; readonly fetch: typeof fetch }
   readonly syncService: string
   readonly accountService: string
   readonly computeService: string
@@ -158,12 +159,13 @@ export async function startCore(): Promise<{
     subscriptionsUrl,
   } = await NumenCore.start()
   const origin = getOrigin(port)
+  const coreFetch = createStreamFetch(origin, token)
   return {
     port,
     dir,
-    transport: createBearerTransport(origin, token),
-    plugins: createPluginCaller(origin, token),
-    wire: { origin, token },
+    transport: createBearerTransport(origin, token, coreFetch),
+    plugins: createPluginCaller(origin, token, coreFetch),
+    wire: { origin, token, fetch: coreFetch },
     syncService,
     accountService,
     computeService,

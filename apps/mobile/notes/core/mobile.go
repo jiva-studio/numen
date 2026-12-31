@@ -13,6 +13,7 @@ import (
 	"io"
 	"maps"
 	"mime"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -24,6 +25,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/apps/mobile/notes/internal/corecalls"
+	"github.com/jiva-studio/numen/apps/mobile/notes/internal/loopback"
 	"github.com/jiva-studio/numen/apps/mobile/notes/internal/platform"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/audioinput"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/identityfile"
@@ -75,7 +77,7 @@ func NewCore() *Core { return &Core{} }
 type runningCore struct {
 	lifecycles  []lifecycleCall
 	inFlight    sync.WaitGroup
-	port        int
+	ports       *loopback.Ports
 	token       string
 	isDown      atomic.Bool
 	streams     *streamCanceler
@@ -107,8 +109,8 @@ func (p mobilePlugins) stop(ctx context.Context) error {
 // server chooses.
 //
 // A server that still runs and still takes connections keeps its port. One whose
-// serve ended, or whose port no longer takes a connection, is closed and opened
-// again on a new port: the phone may take the socket of an application that was
+// serve ended, or one of whose ports no longer takes a connection, is closed and
+// opened again on a new port: the phone may take the socket of an application that was
 // away from the screen a long time.
 //
 // dir is the folder the platform provides for application data. The vault, the
@@ -116,8 +118,8 @@ func (p mobilePlugins) stop(ctx context.Context) error {
 func (c *Core) Start(dir string) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.running != nil && !c.running.isDown.Load() && isAccepting(c.running.port) {
-		return c.running.port, nil
+	if c.running != nil && c.running.isAccepting() {
+		return c.running.ports.Page(), nil
 	}
 	if err := c.closeServer(); err != nil {
 		return 0, err
@@ -180,7 +182,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 		return 0, errors.Join(err, plugins.stop(context.Background()))
 	}
 
-	listener, err := listenLocal(ctx)
+	listener, err := loopback.Listen(ctx)
 	if err != nil {
 		stop()
 		return 0, errors.Join(err, plugins.stop(context.Background()), opened.Close())
@@ -190,7 +192,7 @@ func (c *Core) openAndServe(dir string) (int, error) {
 }
 
 func (c *Core) startLocalServer(
-	listener localListener,
+	listener loopback.Listener,
 	stop context.CancelFunc,
 	opened *editor.Installation,
 	plugins mobilePlugins,
@@ -210,13 +212,16 @@ func (c *Core) startLocalServer(
 	limited = limitFileTextCalls(token, limited)
 	limited = limitPluginDataCalls(token, limited)
 	limited = refuseUnlistedCalls(access.calls, listPluginServices(), limited)
+	var current *runningCore
+	ports := loopback.NewPorts(listener.Port)
+	limited = serveStreamPorts(ports, func(added net.Listener) { current.serve(added, res.ErrorHandler) }, token, limited)
 	httpServer := &http.Server{
 		ReadHeaderTimeout: readHeaderTimeout,
 		Handler:           allowOrigin(c.platform.GetPageOrigin(Page), withStreamCancel(streams, limited)),
 	}
-	c.running = &runningCore{
+	current = &runningCore{
 		lifecycles:  collectLifecycles(plugins.lifecycleServices, handler, token),
-		port:        listener.port,
+		ports:       ports,
 		token:       token,
 		streams:     streams,
 		stop:        stop,
@@ -225,20 +230,9 @@ func (c *Core) startLocalServer(
 		stopPlugins: plugins.stop,
 		audio:       container.OpenAudioInput(plugins.endpoints),
 	}
-	current := c.running
-	// Start has already returned the port, so a serve that ends on its own
-	// leaves the caller with a port that has no listener. The error is written to
-	// the stream the platform collects, and the port is reported as 0. Stop waits
-	// for the serve to end, so nothing it reports comes after Stop.
-	current.inFlight.Go(func() {
-		err := httpServer.Serve(listener)
-		if errors.Is(err, http.ErrServerClosed) {
-			return
-		}
-		current.isDown.Store(true)
-		res.ErrorHandler(err)
-	})
-	return c.running.port, nil
+	c.running = current
+	current.serve(listener, res.ErrorHandler)
+	return c.running.ports.Page(), nil
 }
 
 func setHomeFolders(dir string) error {
@@ -346,6 +340,9 @@ func (c *Core) closeServer() error {
 	c.running = nil
 	if current.streams != nil {
 		current.streams.cancelAll()
+	}
+	if current.ports != nil {
+		current.ports.Close()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
@@ -492,7 +489,7 @@ func (c *Core) Port() int {
 	if c.running == nil || c.running.isDown.Load() {
 		return 0
 	}
-	return c.running.port
+	return c.running.ports.Page()
 }
 
 // speechProviderKey is the setting of the application that names the plugin that recognizes speech.
