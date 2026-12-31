@@ -35,7 +35,20 @@ func TestNewState_JoinsTheRecordToItsChain(t *testing.T) {
 		t.Fatalf("NewState() = %v", err)
 	}
 	if state.Status != identity.StatusActive || state.Chain.Len() != m.chain.Len() {
-		t.Errorf("state = %+v, want an active state over the chain", state)
+		t.Errorf("status = %v, chain length = %d, want an active state over the chain", state.Status, state.Chain.Len())
+	}
+}
+
+func TestNewStateReportsTheErrorOfAnEmptyChain(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	var empty identity.Chain
+	state, err := identity.NewState(m.firstRecord(t), empty)
+	if !errors.Is(err, identity.ErrMalformed) || err.Error() != empty.Verify().Error() {
+		t.Errorf("NewState() = %v, want the error of the empty chain", err)
+	}
+	if state.Status == identity.StatusActive || state.Status == identity.StatusRevoked || state.Chain.Len() != 0 {
+		t.Error("a failed join returned a device state")
 	}
 }
 
@@ -122,6 +135,44 @@ func TestAdopt_KeepsTheKeysWhenTheEpochDidNotGrow(t *testing.T) {
 	}
 }
 
+func TestAdoptAtAcceptsTheNewEntryAtTheClockLimit(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	state, err := identity.NewState(m.firstRecord(t), m.chain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := epoch().Add(identity.MaxClockSkew + time.Hour)
+	extended, err := appended(m.chain, m.first, newDeviceOf(t).Public(), "Tablet", at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rejected, err := state.AdoptAt(extended, epoch())
+	if !errors.Is(err, identity.ErrEntryTime) || rejected.Status != 0 || rejected.Chain.Len() != 0 {
+		t.Fatalf("AdoptAt() = %v, want ErrEntryTime and no new state", err)
+	}
+	if state.Chain.Len() != m.chain.Len() || state.Status != identity.StatusActive {
+		t.Fatal("the rejected entry changed the current state")
+	}
+	next, err := state.AdoptAt(extended, at.Add(-identity.MaxClockSkew))
+	if err != nil || next.Status != identity.StatusActive || next.Chain.Len() != extended.Len() {
+		t.Errorf("AdoptAt() at the clock limit = %v, want the extended chain", err)
+	}
+}
+
+func TestAdoptReportsTheErrorOfAnEmptyChain(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	state, err := identity.NewState(m.firstRecord(t), m.chain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := state.Adopt(identity.Chain{})
+	if !errors.Is(err, identity.ErrMalformed) || next.Status != 0 || next.Chain.Len() != 0 {
+		t.Errorf("Adopt() = %v, want ErrMalformed and no new state", err)
+	}
+}
+
 func TestAdopt_MarksTheDeviceRevokedWhenTheChainRevokesIt(t *testing.T) {
 	t.Parallel()
 	m := newTeam(t)
@@ -136,6 +187,17 @@ func TestAdopt_MarksTheDeviceRevokedWhenTheChainRevokesIt(t *testing.T) {
 	}
 	if string(next.Record.Wrapped.Bytes()) != string(state.Record.Wrapped.Bytes()) {
 		t.Error("a revoked device got other keys")
+	}
+	extended, err := appended(chain, m.first, newDeviceOf(t).Public(), "Tablet", epoch().Add(2*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	later, err := next.Adopt(extended)
+	if err != nil || later.Status != identity.StatusRevoked || later.Chain.Len() != extended.Len() {
+		t.Fatalf("Adopt() after adding another device = %v, want the revoked state over the longer chain", err)
+	}
+	if later.KeyEpoch() != state.KeyEpoch() || string(later.Record.Bytes()) != string(state.Record.Bytes()) {
+		t.Error("the later addition changed the revoked device's record or epoch")
 	}
 }
 
