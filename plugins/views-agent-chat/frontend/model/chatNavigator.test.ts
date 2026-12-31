@@ -87,7 +87,20 @@ describe('opening a saved chat', () => {
   })
 
   it.each([
+    { from: 0, to: 2 },
+    { from: 0, to: message.text.length },
+    { from: 2, to: message.text.length },
+  ])('keeps a range at the message boundaries %j', async (span) => {
+    const { navigator, opened } = createReader()
+    await navigator.open({ chatId, messageId, match: { revision: 4, span } })
+    expect(opened[0]?.focus).toStrictEqual({ messageId, span })
+  })
+
+  it.each([
     { revision: 3, span: { from: 5, to: 10 } },
+    { revision: 4, span: { from: 2.5, to: 5 } },
+    { revision: 4, span: { from: 2, to: 5.5 } },
+    { revision: 4, span: { from: 8, to: 4 } },
     { revision: 4, span: { from: 1, to: 2 } },
     { revision: 4, span: { from: 0, to: 1 } },
     { revision: 4, span: { from: -1, to: 5 } },

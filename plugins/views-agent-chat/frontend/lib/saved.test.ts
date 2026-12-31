@@ -28,4 +28,17 @@ describe('the conversation an agent tab saves', () => {
     expect(parseSavedConversation({ model: { connectionId: 7, modelId: 'm1' } }).model).toBeNull()
     expect(parseSavedConversation({ model: { connectionId: 'c1', modelId: 7 } }).model).toBeNull()
   })
+
+  it('keeps an active chat and its model without a reasoning option', () => {
+    const model = { connectionId: 'c1', modelId: 'm1' }
+    expect(parseSavedConversation({ chatId: 'chat', isArchived: false, model })).toStrictEqual({
+      chatId: 'chat',
+      isArchived: false,
+      question: '',
+      model,
+    })
+    expect(parseSavedConversation({ model: { ...model, reasoningId: 42 } }).model).toStrictEqual(
+      model,
+    )
+  })
 })
