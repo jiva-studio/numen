@@ -3,8 +3,9 @@
  * The answer of the agent while its chat is not on screen: a card above the
  * floating bar. Its head has the title, or a spinner and the step while the
  * agent works, and the button that opens the chat. The text is Markdown whose
- * links are followed. The card grows with it up to half of the screen, then
- * the text scrolls; it stays where the reader left it while more arrives. An
+ * links are followed. The card grows with the text up to half of the screen.
+ * A tap or a drag on the handle raises the limit to three quarters. The text
+ * scrolls and stays where the reader left it while more arrives. An
  * unfinished mark at the end of the arriving text is drawn as finished. A
  * swipe down on the head closes the card. Each of the `actions` is a button of
  * its own under the card. The card is a status region, so a screen reader

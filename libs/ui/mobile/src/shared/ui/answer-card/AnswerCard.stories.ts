@@ -102,6 +102,14 @@ export const FarTooLong: Story = {
   },
 }
 
+function dragHandle(handle: HTMLElement, from: number, to: number) {
+  return userEvent.pointer([
+    { keys: '[MouseLeft>]', target: handle, coords: { clientX: 100, clientY: from } },
+    { target: handle, coords: { clientX: 100, clientY: to } },
+    { keys: '[/MouseLeft]', target: handle, coords: { clientX: 100, clientY: to } },
+  ])
+}
+
 export const StretchesAndReturns: Story = {
   tags: ['behavior'],
   args: { text: MARKDOWN, onDismiss: fn() },
@@ -109,20 +117,13 @@ export const StretchesAndReturns: Story = {
     const card = within(canvasElement).getByRole('status')
     const handle = within(card).getByRole('button', { expanded: false })
     const initial = card.clientHeight
-    const drag = (from: number, to: number) =>
-      userEvent.pointer([
-        { keys: '[MouseLeft>]', target: handle, coords: { clientX: 100, clientY: from } },
-        { target: handle, coords: { clientX: 100, clientY: to } },
-        { keys: '[/MouseLeft]', target: handle, coords: { clientX: 100, clientY: to } },
-      ])
-
-    await drag(500, 100)
+    await dragHandle(handle, 500, 100)
     await waitFor(() => expect(card.clientHeight).toBeGreaterThan(initial))
     await expect(handle).toHaveAttribute('aria-expanded', 'true')
-    await drag(100, 500)
+    await dragHandle(handle, 100, 500)
     await waitFor(() => expect(card.clientHeight).toBe(initial))
     await expect(args.onDismiss).not.toHaveBeenCalled()
-    await drag(100, 160)
+    await dragHandle(handle, 100, 160)
     await expect(args.onDismiss).toHaveBeenCalledTimes(1)
   },
 }
@@ -147,6 +148,9 @@ export const KeepsAShortAnswerAtItsOwnHeight: Story = {
     const card = within(canvasElement).getByRole('status')
     const handle = within(card).getByRole('button', { expanded: false })
     const initial = card.clientHeight
+    await dragHandle(handle, 500, 100)
+    await expect(card.clientHeight).toBe(initial)
+    await expect(handle).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(handle)
     await expect(card.clientHeight).toBe(initial)
   },

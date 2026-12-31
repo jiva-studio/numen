@@ -2,6 +2,7 @@ import { browserClock, usePressDrag, useViewport } from '@numen/ui'
 import { computed, ref, type Ref } from 'vue'
 import { isDismissSwipe } from '@/shared/lib/gesture'
 
+/** Keeps the chosen height of the open answer and follows the handle during a drag. */
 export function useAnswerHeight(sheet: Readonly<Ref<HTMLElement | null>>, dismiss: () => void) {
   const { viewport, measure } = useViewport(sheet)
   const chosen = ref<string>()
@@ -11,9 +12,10 @@ export function useAnswerHeight(sheet: Readonly<Ref<HTMLElement | null>>, dismis
     getThreshold: () => 4,
     getClock: () => browserClock,
     getDropTargetAt: (height, point) => height + startY - point.y,
-    commit(_height, limit, point) {
+    commit(height, limit, point) {
       if (point.y < startY && limit !== null) {
-        chosen.value = `${limit}px`
+        measure()
+        if (viewport.value.height > height) chosen.value = `${limit}px`
       } else if (isDismissSwipe(point.y - startY)) {
         if (isExpanded.value) chosen.value = undefined
         else dismiss()
