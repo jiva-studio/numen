@@ -25,8 +25,8 @@ type notice struct {
 }
 
 // Cooldowns are the connections set aside, by id and revision, and the notices already given for them. An
-// edit changes the revision, so the entry of the old revision no longer matches. A new cooldown of a
-// connection allows a new notice. Cooldowns are kept in memory, so a restart allows the notices again.
+// edit changes the revision, so the entry of the old revision no longer matches. A new cooldown allows
+// a new notice. An unavailable service that gave no wait allows another notice after it answers.
 // Cooldowns are safe for concurrent use.
 type Cooldowns struct {
 	mu      sync.Mutex
@@ -55,8 +55,8 @@ func (c *Cooldowns) Get(id string, revision int, now time.Time) (connection.Fail
 	return entry.reason, true
 }
 
-// Start sets the revision of the connection aside from now for the reason, for as long as
-// connection.GetCooldownEnd says.
+// Start sets the revision aside for a positive wait or until an edit. A failure with no cooldown
+// keeps the notice of the same failure until the service answers.
 func (c *Cooldowns) Start(id string, revision int, reason connection.FailureReason, retryAfter time.Duration, now time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -67,6 +67,9 @@ func (c *Cooldowns) Start(id string, revision int, reason connection.FailureReas
 		}
 	}
 	until, isForever := connection.GetCooldownEnd(id, reason, retryAfter, now)
+	if !isForever && !until.After(now) {
+		return
+	}
 	for given := range c.claimed {
 		if given.version == key {
 			delete(c.claimed, given)
@@ -77,6 +80,13 @@ func (c *Cooldowns) Start(id string, revision int, reason connection.FailureReas
 		waitUntil = now.Add(retryAfter)
 	}
 	c.entries[key] = cooldownEntry{until: until, isForever: isForever, reason: reason, waitUntil: waitUntil}
+}
+
+// RecordAnswer ends the failure of an unavailable service for this revision.
+func (c *Cooldowns) RecordAnswer(id string, revision int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.claimed, notice{version: version{id: id, revision: revision}, reason: connection.FailureReasonUnavailable})
 }
 
 // GetWait returns what is left at now of the wait the service asked for when the revision of the connection was
@@ -109,5 +119,6 @@ type cooldownBook interface {
 	Get(id string, revision int, now time.Time) (connection.FailureReason, bool)
 	GetWait(id string, revision int, now time.Time) time.Duration
 	Start(id string, revision int, reason connection.FailureReason, retryAfter time.Duration, now time.Time)
+	RecordAnswer(id string, revision int)
 	Claim(id string, revision int, reason connection.FailureReason) bool
 }

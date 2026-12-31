@@ -56,7 +56,7 @@ func callRows(ctx context.Context, c *Calls, ask callRequest, do providerCall) (
 	if err != nil {
 		return none, fmt.Errorf("read the rows of %s: %w", ask.callerPluginID, err)
 	}
-	rows = c.putUnavailableLast(putPreferredFirst(rows, ask.preferred))
+	rows = putPreferredFirst(rows, ask.preferred)
 	if len(rows) == 0 {
 		return none, connection.ErrNoConnection
 	}
@@ -102,27 +102,6 @@ func putPreferredFirst(rows []connection.Row, preferred *modelcall.PreferredRow)
 		return []connection.Row{first}
 	}
 	return append([]connection.Row{first}, slices.Delete(slices.Clone(rows), index, index+1)...)
-}
-
-func (c *Calls) putUnavailableLast(rows []connection.Row) []connection.Row {
-	var available, unavailable []connection.Row
-	for _, row := range rows {
-		if c.isUnavailable(row) {
-			unavailable = append(unavailable, row)
-		} else {
-			available = append(available, row)
-		}
-	}
-	return append(available, unavailable...)
-}
-
-func (c *Calls) isUnavailable(row connection.Row) bool {
-	resolved, err := c.resolve(row.ConnectionID)
-	if err != nil {
-		return false
-	}
-	reason, isCooling := c.cooldown.Get(resolved.ID, resolved.Revision, c.clock.Now())
-	return isCooling && reason == connection.FailureReasonUnavailable
 }
 
 // callServices is what a row call takes from Calls: a slot of its connection, the provider, the secrets and the
@@ -196,6 +175,7 @@ func tryResolvedRow(ctx context.Context, c *Calls, row connection.Row, ask callR
 	for tries := 1; ; tries++ {
 		value, err := call.callOnce(ctx)
 		if err == nil {
+			c.cooldown.RecordAnswer(resolved.ID, resolved.Revision)
 			c.handleAnswer(resolved.ID)
 			return rowOutcome{value: value, name: resolved.Name, isDone: true}, false
 		}
@@ -209,7 +189,7 @@ func tryResolvedRow(ctx context.Context, c *Calls, row connection.Row, ask callR
 		if decision.isSkipped || decision.err != nil {
 			return rowOutcome{failure: decision.skip, err: decision.err}, decision.isStale
 		}
-		if tries == 1 && isRetried(decision.reason) {
+		if tries == 1 && decision.reason == connection.FailureReasonUnavailable && decision.retryAfter <= 0 {
 			continue
 		}
 		c.cooldown.Start(resolved.ID, resolved.Revision, decision.reason, decision.retryAfter, c.clock.Now())
@@ -234,7 +214,7 @@ func (c *Calls) checkRow(row connection.Row, operation string) (connection.Resol
 		return resolved, newSkip(resolved.Name, "the type does not serve "+operation), nil
 	}
 	now := c.clock.Now()
-	if reason, isCooling := c.cooldown.Get(resolved.ID, resolved.Revision, now); isCooling && reason != connection.FailureReasonUnavailable {
+	if reason, isCooling := c.cooldown.Get(resolved.ID, resolved.Revision, now); isCooling {
 		return resolved, &connection.Failure{
 			ConnectionName: resolved.Name, Reason: reason.String(), Code: reason, RetryAfter: c.cooldown.GetWait(resolved.ID, resolved.Revision, now),
 		}, nil
@@ -284,10 +264,6 @@ func decideFailure(resolved connection.Resolution, err error) failureDecision {
 		return failureDecision{reason: tryNext.Reason, retryAfter: tryNext.RetryAfter}
 	}
 	return failureDecision{reason: connection.FailureReasonUnavailable}
-}
-
-func isRetried(reason connection.FailureReason) bool {
-	return reason == connection.FailureReasonUnavailable
 }
 
 func (r *rowCall) callOnce(ctx context.Context) ([]byte, error) {

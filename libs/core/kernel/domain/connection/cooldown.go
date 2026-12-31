@@ -3,22 +3,23 @@ package connection
 import "time"
 
 const (
-	// DefaultCooldown is how long a connection is set aside when the service gave no wait.
+	// DefaultCooldown is the wait for a rate limit or a failure of a detected connection with no wait of its own.
 	DefaultCooldown = 60 * time.Second
 	// MaxCooldown is the longest a connection is set aside for a wait the service asked for.
 	MaxCooldown = 10 * time.Minute
 )
 
-// GetCooldownEnd returns when the connection of the id, set aside at now for the reason, is tried again:
-// after retryAfter, at most MaxCooldown, where the service asked for a wait, and after DefaultCooldown
-// where it did not. A rejected key or a payment required sets a connection aside until it is edited, which
-// is isForever; a detected connection cannot be edited, so its cooldown ends in time.
+// GetCooldownEnd returns when the connection can be tried again. An unavailable service that gave no wait
+// can be tried at once. A requested wait lasts at most MaxCooldown. A rejected key or a required payment
+// sets an editable connection aside until it is edited.
 func GetCooldownEnd(id string, reason FailureReason, retryAfter time.Duration, now time.Time) (until time.Time, isForever bool) {
 	switch {
 	case (reason == FailureReasonRejectedKey || reason == FailureReasonPaymentRequired) && !IsDetected(id):
 		return time.Time{}, true
 	case retryAfter > 0:
 		return now.Add(min(retryAfter, MaxCooldown)), false
+	case reason == FailureReasonUnavailable:
+		return now, false
 	default:
 		return now.Add(DefaultCooldown), false
 	}
