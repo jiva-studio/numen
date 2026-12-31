@@ -2,6 +2,7 @@ package celquery
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"cel.dev/cel-go/common"
@@ -106,7 +107,7 @@ func TestTheParserDistinguishesAnUnexpectedTokenFromATrailingOperator(t *testing
 		text := newQueryText(test.text)
 		d := syntaxDiagnosis{text: text, scan: scanText(text)}
 		d.addParserProblem(syntaxError{offset: test.offset, message: "unexpected input 'b'"})
-		all := append(d.problems, d.generic...)
+		all := slices.Concat(d.problems, d.generic)
 		if len(all) != 1 || all[0].Message != test.want {
 			t.Errorf("%q at %d = %+v, want %q", test.text, test.offset, all, test.want)
 		}
