@@ -115,18 +115,17 @@ describe('the history pages', () => {
   })
 
   it('reports a rejected read and permits a later page request', async () => {
-    const { host, queries } = createHost([change(1)])
+    const { host } = createHost([change(1)])
     const listChanges = vi.fn<HistoryHost['listChanges']>().mockImplementation(host.listChanges)
     const pages = createChangePages({ ...host, listChanges }, PAGE)
     const query = { vaultId: 'garden', source: 'all' as const }
     await pages.requests.load(query, false)
-    expect(queries[0]?.before).toBe(0)
     listChanges.mockRejectedValueOnce(new ReportedError('The history service stopped'))
     await pages.requests.load(query, true).catch(pages.requests.fail)
     expect(pages.failure.value).toBe('The history service stopped')
     expect(pages.isLoading.value).toBe(false)
     await pages.requests.load(query, false)
-    expect(queries.map((one) => one.before)).toStrictEqual([0, 0, 1])
+    expect(listChanges.mock.calls.map(([query]) => query.before)).toStrictEqual([0, 0, 1])
   })
 
   it('waits for a vault and tracks the first request until it finishes', async () => {
