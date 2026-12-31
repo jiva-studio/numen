@@ -78,6 +78,8 @@ func TestFilesErrors(t *testing.T) {
 	}
 	if err := f.CopyFile(filepath.Join(t.TempDir(), "missing"), &bytes.Buffer{}); err == nil {
 		t.Error("CopyFile(missing) returned nil error")
+	} else if !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("CopyFile(missing) = %v, want os.ErrNotExist", err)
 	}
 	if err := f.WithTempDir("bad/pattern", func(string) error { return nil }); err == nil {
 		t.Error("WithTempDir(bad pattern) returned nil error")
@@ -90,11 +92,15 @@ func TestFilesErrors(t *testing.T) {
 
 func TestDeleteRemovesTheFileAndIgnoresAMissingFile(t *testing.T) {
 	var f Files
-	name := filepath.Join(t.TempDir(), "numen-info-mill.json")
+	dir := t.TempDir()
+	name := filepath.Join(dir, "numen-info-mill.json")
 	if err := os.WriteFile(name, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
+	if err := f.Delete(dir); err == nil {
+		t.Error("Delete accepted a nonempty directory")
+	}
 	if err := f.Delete(name); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}

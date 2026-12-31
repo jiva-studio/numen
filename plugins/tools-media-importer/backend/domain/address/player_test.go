@@ -22,6 +22,7 @@ func TestGetPlayerURLFramesTheVideoAnAddressNames(t *testing.T) {
 
 func TestGetPlayerURLKnowsNoPlayerForAPageOrAnotherSite(t *testing.T) {
 	for _, link := range []string{
+		"https://youtu.be/%",
 		"https://www.youtube.com/feed/history",
 		"https://www.youtube.com/watch?v=short",
 		"https://www.youtube.com/watch?v=a`bcdefghij",

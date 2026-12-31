@@ -27,6 +27,7 @@ func TrimOverlaps(cues []Cue) []Cue {
 		if i+1 < len(cues) && cues[i].To > cues[i+1].From {
 			cues[i].To = cues[i+1].From
 		}
+		// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="Equal endpoints already give the assigned value."
 		if cues[i].To < cues[i].From {
 			cues[i].To = cues[i].From
 		}

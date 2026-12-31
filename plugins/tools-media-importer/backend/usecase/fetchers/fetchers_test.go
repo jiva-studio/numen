@@ -1,6 +1,7 @@
 package fetchers
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
@@ -85,11 +86,24 @@ func newHolder(isMock bool) *Holder {
 type closingFetcher struct {
 	ports.Fetcher
 	closed int
+	err    error
 }
 
 func (f *closingFetcher) Close() error {
 	f.closed++
-	return nil
+	return f.err
+}
+
+func TestCloseReportsBothFailures(t *testing.T) {
+	first := errors.New("first downloader")
+	second := errors.New("second downloader")
+	h := New(func(fetch.Config) ports.Fetcher { return &closingFetcher{} })
+	h.GetFetcher().(*closingFetcher).err = first
+	h.UpdateConfig(map[string]string{"copyMaxSizeMb": "20"})
+	h.GetFetcher().(*closingFetcher).err = second
+	if err := h.Close(); !errors.Is(err, first) || !errors.Is(err, second) {
+		t.Errorf("Close = %v, want both downloader errors", err)
+	}
 }
 
 func TestCloseClosesTheDownloadersTheSettingsReplaced(t *testing.T) {

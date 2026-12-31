@@ -13,20 +13,24 @@ func TestLookPathPrefersTheProgramTheHostProvisioned(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("NUMEN_YT_DLP", provisioned)
+	t.Setenv("NUMEN_FFMPEG", provisioned)
 
-	got, err := (Runner{}).LookPath("yt-dlp")
-
-	if err != nil || got != provisioned {
-		t.Errorf("LookPath = %q, %v, want %q", got, err, provisioned)
+	for _, name := range []string{"yt-dlp", "ffmpeg"} {
+		got, err := (Runner{}).LookPath(name)
+		if err != nil || got != provisioned {
+			t.Errorf("LookPath(%q) = %q, %v, want %q", name, got, err, provisioned)
+		}
 	}
 }
 
 func TestLookPathIgnoresAProvisionedProgramThatIsNotThere(t *testing.T) {
-	t.Setenv("NUMEN_FFMPEG", filepath.Join(t.TempDir(), "missing"))
 	t.Setenv("PATH", t.TempDir())
 
-	if got, err := (Runner{}).LookPath("ffmpeg"); err == nil {
-		t.Errorf("LookPath = %q, want an error", got)
+	for _, path := range []string{filepath.Join(t.TempDir(), "missing"), t.TempDir()} {
+		t.Setenv("NUMEN_FFMPEG", path)
+		if got, err := (Runner{}).LookPath("ffmpeg"); err == nil {
+			t.Errorf("LookPath with %q = %q, want an error", path, got)
+		}
 	}
 }
 

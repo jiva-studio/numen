@@ -63,6 +63,7 @@ func (t *Tools) BuildRegistry() (*tools.Registry, error) {
 		Instructions: []string{importerUseSentence, importerFetchSentence, importerOwnNotesSentence, importerDownloadSentence},
 		Requires:     []string{host.PermissionLinkOpen},
 	}, t.importURL)
+	// gomutants:disable-next-line BRANCH_IF reason="The static url_import specification and schemas are valid in an empty registry."
 	if err != nil {
 		return nil, err
 	}

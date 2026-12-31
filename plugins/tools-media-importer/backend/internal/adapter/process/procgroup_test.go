@@ -20,7 +20,7 @@ import (
 )
 
 func runTestProgram(ctx context.Context, command []string, arguments ...string) ([]byte, error) {
-	out, combined, err := newTestRunner().Run(ctx, command, nil, nil, arguments...)
+	out, combined, err := NewRunner(nil).Run(ctx, command, nil, nil, arguments...)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, ctxErr

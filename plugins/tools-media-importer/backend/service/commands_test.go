@@ -225,8 +225,9 @@ func TestDownloadMediaOfAStoredCopyAnswersItsSize(t *testing.T) {
 
 func TestTheSizeOfAStoredCopyIsInBytesBelowOneMegabyte(t *testing.T) {
 	for size, want := range map[int64]command.Result{
-		megabyte - 1: {Message: "command.mediaDownloadedBytes", Params: map[string]string{"path": "mill.md", "bytes": "1048575"}},
-		megabyte:     {Message: "command.mediaDownloadedMegabytes", Params: map[string]string{"path": "mill.md", "megabytes": "1"}},
+		megabyte - 1:  {Message: "command.mediaDownloadedBytes", Params: map[string]string{"path": "mill.md", "bytes": "1048575"}},
+		megabyte:      {Message: "command.mediaDownloadedMegabytes", Params: map[string]string{"path": "mill.md", "megabytes": "1"}},
+		11 * megabyte: {Message: "command.mediaDownloadedMegabytes", Params: map[string]string{"path": "mill.md", "megabytes": "11"}},
 	} {
 		if got := newDownloadedResult("mill.md", size); !reflect.DeepEqual(got, want) {
 			t.Errorf("a copy of %d bytes answered %+v, want %+v", size, got, want)

@@ -210,7 +210,7 @@ func TestYtDLPCanHandleAndVersionFallback(t *testing.T) {
 	}
 }
 
-func TestVersionIsKeptOnlyAfterACompletedProbe(t *testing.T) {
+func TestVersionProbeCachesOnlySuccessfulResults(t *testing.T) {
 	calls := 0
 	getVersion := keepVersion(func(ctx context.Context) string {
 		calls++
@@ -475,8 +475,8 @@ func TestDownloadWaitsForTheLastSizeRead(t *testing.T) {
 func TestLargestFileSizeReturnsTheDirectoryError(t *testing.T) {
 	files := newFakeFiles()
 	files.readDirErr = errors.New("cannot read the download folder")
-	copy := &videoCopy{files: files}
-	if _, err := copy.getLargestFileSize("copy"); !errors.Is(err, files.readDirErr) {
+	video := &videoCopy{files: files}
+	if _, err := video.getLargestFileSize("copy"); !errors.Is(err, files.readDirErr) {
 		t.Errorf("getLargestFileSize = %v, want the directory error", err)
 	}
 }

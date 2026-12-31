@@ -31,7 +31,7 @@ func TestReadOfAFileThatIsNoLinkNoteFails(t *testing.T) {
 		s.space.Vault.WriteFile(one.path, one.content)
 		if _, err := s.Read(t.Context(), one.path); !errors.Is(err, one.want) || !errors.Is(err, ErrNotALink) {
 			t.Errorf("%s: Read = %v, want %v", name, err, one.want)
-		} else if one.want == ErrNotALink && errors.Is(err, address.ErrNotAURL) {
+		} else if errors.Is(one.want, ErrNotALink) && errors.Is(err, address.ErrNotAURL) {
 			t.Errorf("%s: expected no address to parse, got %v", name, err)
 		}
 	}
@@ -110,7 +110,7 @@ func TestCreateStopsWhenThePlayerPageCannotBeRendered(t *testing.T) {
 	}
 }
 
-func TestSetAddressLeavesInlineFrontmatterAlone(t *testing.T) {
+func TestSetAddressPreservesInlineFrontmatter(t *testing.T) {
 	s := newStubbedLinks(t)
 	made := Link{Path: "links/inline.md"}
 	s.space.Vault.WriteFile(made.Path, "---\n{type: link, url: https://example.com/a}\n---\n")
