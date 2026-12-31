@@ -152,7 +152,12 @@ describe('the phone history', () => {
       expect(controller.view.status.value).toBe('ready')
       receive([change(2)])
       await settle()
-      expect(queries.at(-1)).toMatchObject({ vaultId: 'kitchen', source: 'all', path: '', before: 0 })
+      expect(queries.at(-1)).toMatchObject({
+        vaultId: 'kitchen',
+        source: 'all',
+        path: '',
+        before: 0,
+      })
       controller.view.place.toggleRun(RUN)
       controller.view.place.toggleRun(RUN)
       expect(controller.view.place.openRuns.value.size).toBe(0)
