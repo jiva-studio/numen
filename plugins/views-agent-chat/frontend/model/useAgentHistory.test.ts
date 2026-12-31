@@ -3,6 +3,7 @@ import type { chathistory } from '@numen/plugin-sdk/contracts'
 import { effectScope, nextTick, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import type { Conversation } from '../thread'
+import { t } from '../lib/t'
 import { useAgentHistory } from './useAgentHistory'
 
 const chatId = 'a0bc98ef-5049-4a38-8ce4-67c774afa801'
@@ -79,6 +80,120 @@ function createHistory() {
 }
 
 describe('archived agent tabs', () => {
+  it('marks unanswered questions and keeps partial replies and errors separate', () => {
+    const { history, conversation, stop } = createHistory()
+    const reply = page.messages[0]!
+    const question = { ...reply, role: 'user' as const, status: 'completed' as const, error: '' }
+    history.session.show({
+      page: {
+        ...page,
+        messages: [
+          { ...question, messageId: 'one', text: 'First' },
+          { ...reply, parentId: 'one', status: 'completed', text: 'Answer', error: '' },
+          { ...question, messageId: 'two', text: 'Second' },
+          { ...reply, parentId: 'two', messageId: 'partial' },
+          { ...reply, messageId: 'error', text: '' },
+          {
+            ...reply,
+            messageId: 'interrupted',
+            status: 'pending',
+            isInterrupted: true,
+            text: '',
+            error: '',
+          },
+          { ...reply, messageId: 'stopped', status: 'interrupted', text: '', error: '' },
+        ],
+      },
+    })
+    expect(conversation.turns.value).toStrictEqual([
+      { id: 'one', voice: 'prompt', state: 'settled', text: 'First' },
+      { id: 'reply', voice: 'response', state: 'settled', text: 'Answer' },
+      { id: 'two', voice: 'prompt', state: 'settled', text: 'Second', isUnanswered: true },
+      {
+        id: 'partial',
+        voice: 'response',
+        state: 'failed',
+        text: 'Partial text',
+        aside: 'Disconnected',
+      },
+      { id: 'error', voice: 'response', state: 'failed', text: 'Disconnected' },
+      { id: 'interrupted', voice: 'response', state: 'failed', text: t('chat.stopped') },
+      { id: 'stopped', voice: 'response', state: 'failed', text: t('chat.stopped') },
+    ])
+    stop()
+  })
+
+  it('loads later messages from the last ID and drops focus with the oldest page', async () => {
+    const { history, api, conversation, stop } = createHistory()
+    const getPage = (id: number) => ({
+      ...page,
+      messages: [{ ...page.messages[0]!, messageId: String(id) }],
+      hasEarlier: id > 1,
+      hasLater: id < 4,
+    })
+    history.session.show({ page: getPage(1), focus: { messageId: '1' } })
+    const read = vi.mocked(api.getMessages)
+    for (const id of [2, 3, 4]) read.mockResolvedValueOnce(asValue(getPage(id)))
+    await history.pagination.loadEarlier()
+    await history.pagination.loadLater()
+    await history.pagination.loadLater()
+    expect(history.focus.value?.messageId).toBe('1')
+    expect(history.pagination.canLoadEarlier.value).toBe(false)
+    await history.pagination.loadLater()
+    await history.pagination.loadLater()
+    expect(read.mock.calls).toStrictEqual([
+      [{ chatId, afterId: '1', limit: 20 }],
+      [{ chatId, afterId: '2', limit: 20 }],
+      [{ chatId, afterId: '3', limit: 20 }],
+    ])
+    expect(conversation.turns.value.map(({ id }) => id)).toStrictEqual(['2', '3', '4'])
+    expect(history.focus.value).toBeUndefined()
+    expect(history.pagination.canLoadEarlier.value).toBe(true)
+    expect(history.pagination.canLoadLater.value).toBe(false)
+    stop()
+  })
+
+  it('ignores overlapping pages and reloads the tail after a revision change', async () => {
+    const { history, api, conversation, stop } = createHistory()
+    const opening = { ...page, hasEarlier: true }
+    history.session.show({ page: opening })
+    const read = vi.mocked(api.getMessages)
+    const tail = { ...page, chat: { ...page.chat, sourceRevision: 3, title: 'Bears' } }
+    read
+      .mockResolvedValueOnce(asValue(opening))
+      .mockResolvedValueOnce(asValue(tail))
+      .mockResolvedValueOnce(asValue(tail))
+    await history.pagination.loadEarlier()
+    expect(conversation.turns.value.map(({ id }) => id)).toStrictEqual(['reply'])
+    await history.pagination.loadEarlier()
+    expect(read.mock.calls).toStrictEqual([
+      [{ chatId, beforeId: 'reply', limit: 20 }],
+      [{ chatId, beforeId: 'reply', limit: 20 }],
+      [{ chatId, limit: 20 }],
+    ])
+    expect(history.title.value).toBe('Bears')
+    expect(history.pagination.canLoadEarlier.value).toBe(false)
+    stop()
+  })
+
+  it('ignores a late response after another opening or tab disposal', async () => {
+    const { history, api, conversation, stop } = createHistory()
+    const read = vi.mocked(api.getMessages)
+    history.session.show({ page: { ...page, hasEarlier: true } })
+    const earlier = history.pagination.loadEarlier()
+    history.session.show({
+      page: { ...page, chat: { ...page.chat, title: 'Bears' }, hasEarlier: true },
+    })
+    await earlier
+    expect(history.title.value).toBe('Bears')
+    const last = history.pagination.loadEarlier()
+    stop()
+    await last
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(history.title.value).toBe('Bears')
+    expect(conversation.turns.value.map(({ id }) => id)).toStrictEqual(['reply'])
+  })
+
   it('restores the partial reply and continues from its answer ID', async () => {
     const { history, api, conversation, stop } = createHistory()
     await history.session.restore({ question: '', model: null, chatId, isArchived: true })
