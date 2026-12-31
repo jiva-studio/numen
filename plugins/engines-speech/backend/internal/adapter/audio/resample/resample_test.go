@@ -2,6 +2,7 @@ package resample_test
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/audio/resample"
@@ -76,8 +77,66 @@ func TestASoundAboveTheBandOfTheLowerRateIsRemoved(t *testing.T) {
 
 func TestASoundAtTheSameRateIsUnchanged(t *testing.T) {
 	sound := createTone(440, 16000, 500)
-	got := convertInParts(sound, 16000, 16000, 160)
-	if len(got) != len(sound) || got[123] != sound[123] {
-		t.Errorf("the sound is changed: %d samples of %d", len(got), len(sound))
+	stream := resample.NewStream(16000, 16000)
+	got := stream.Write(sound)
+	if !slices.Equal(got, sound) {
+		t.Fatalf("Write changed the sound: %d samples of %d", len(got), len(sound))
+	}
+	sound[0] = 1
+	if got[0] != 0 {
+		t.Error("the returned samples share the input buffer")
+	}
+	if tail := stream.Finish(); len(tail) != 0 {
+		t.Errorf("Finish returned %d extra samples", len(tail))
+	}
+}
+
+func TestWriteReleasesSamplesAsSoonAsTheirInputIsComplete(t *testing.T) {
+	for _, one := range []struct {
+		from, to   int
+		lookahead  int
+		firstCount int
+		totalCount int
+	}{
+		{8000, 16000, 16, 2, 34},
+		{48000, 16000, 48, 1, 16},
+	} {
+		stream := resample.NewStream(one.from, one.to)
+		input := make([]float32, one.lookahead)
+		input[0] = 1
+		if early := stream.Write(input); len(early) != 0 {
+			t.Errorf("%d Hz: got %d samples before the last input arrived", one.from, len(early))
+		}
+		first := stream.Write([]float32{0})
+		if len(first) != one.firstCount || first[0] <= 0 {
+			t.Errorf("%d Hz: first samples = %v, want %d starting with the impulse", one.from, first, one.firstCount)
+		}
+		if extra := stream.Write(nil); len(extra) != 0 {
+			t.Errorf("%d Hz: an empty write gave %d samples", one.from, len(extra))
+		}
+		if tail := stream.Finish(); len(first)+len(tail) != one.totalCount {
+			t.Errorf("%d Hz: got %d samples in all, want %d", one.from, len(first)+len(tail), one.totalCount)
+		}
+	}
+}
+
+func TestFinishKeepsOnlyCompleteOutputIntervals(t *testing.T) {
+	for _, one := range []struct {
+		from, to                int
+		inputCount, outputCount int
+	}{
+		{8000, 16000, 0, 0},
+		{8000, 16000, 1, 2},
+		{48000, 16000, 2, 0},
+		{48000, 16000, 3, 1},
+		{44100, 16000, 7, 2},
+	} {
+		stream := resample.NewStream(one.from, one.to)
+		if early := stream.Write(make([]float32, one.inputCount)); len(early) != 0 {
+			t.Errorf("%d Hz: short input gave %d samples before Finish", one.from, len(early))
+		}
+		if got := len(stream.Finish()); got != one.outputCount {
+			t.Errorf("%d samples at %d Hz: got %d, want %d", one.inputCount, one.from, got, one.outputCount)
+		}
 	}
 }
