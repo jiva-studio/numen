@@ -27,7 +27,10 @@ function createPlugin() {
   return { plugin, remove, api: createAppStoreApi(SUBSCRIPTIONS, plugin) }
 }
 
-const rejectWith = (code: string) => () => Promise.reject(Object.assign(new Error(code), { code }))
+const rejectWith =
+  (code: string, message = 'StoreKitError.invented') =>
+  () =>
+    Promise.reject(Object.assign(new Error(message), { code }))
 
 describe('createAppStoreApi', () => {
   it('gives the App Store the product and the purchaser alone', async () => {
@@ -56,11 +59,14 @@ describe('createAppStoreApi', () => {
     expect(await api.getPurchases()).toStrictEqual({ ok: true, value: [PURCHASE] })
   })
 
-  it('fails without asking for the offers of no products', async () => {
+  it('returns the error of StoreKit with a failure that has no reason of its own', async () => {
     const { api, plugin } = createPlugin()
+    plugin.getOffers.mockImplementation(rejectWith('failed', 'StoreKitError.unknown'))
 
-    expect(await api.getOffers([])).toStrictEqual({ ok: false, error: 'failed' })
-    expect(plugin.getOffers).not.toHaveBeenCalled()
+    expect(await api.getOffers(['numen_plus_monthly'])).toStrictEqual({
+      ok: false,
+      error: { reason: 'failed', message: 'StoreKitError.unknown' },
+    })
   })
 
   it('returns "returned" when the sheet of the subscriptions closes', async () => {
@@ -76,15 +82,15 @@ describe('createAppStoreApi', () => {
   })
 
   it.each([
-    ['noConnection', 'noConnection'],
-    ['billingUnavailable', 'billingUnavailable'],
-    ['notOffered', 'notOffered'],
-    ['UNIMPLEMENTED', 'failed'],
-  ])('answers a rejection with %s by %s', async (code, reason) => {
+    ['noConnection', { reason: 'noConnection' }],
+    ['billingUnavailable', { reason: 'billingUnavailable' }],
+    ['notOffered', { reason: 'notOffered' }],
+    ['UNIMPLEMENTED', { reason: 'failed', message: 'StoreKitError.invented' }],
+  ])('answers a rejection with %s by %o', async (code, error) => {
     const { api, plugin } = createPlugin()
     plugin.syncPurchases.mockImplementation(rejectWith(code))
 
-    expect(await api.syncPurchases()).toStrictEqual({ ok: false, error: reason })
+    expect(await api.syncPurchases()).toStrictEqual({ ok: false, error })
   })
 
   it('does not fail when the App Store finishes no purchase', async () => {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Why a restore gave no subscription, in a sheet that closes with OK; the text of Numen Account replaces that of the phone. */
+/** Why a restore gave no subscription, in a sheet that closes with OK; the text of Numen Account or the error of the store replaces that of the phone. */
 import { ActionSheet } from '@numen/mobile-ui'
 import type { StoreName } from '@/entities/subscription'
 import { t } from '@/shared/lib/t'

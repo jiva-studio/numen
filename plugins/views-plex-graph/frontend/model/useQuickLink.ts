@@ -11,12 +11,22 @@ import type { PlexView } from './plexTabState'
 
 export function useQuickLink(view: PlexView, deps: PlexTabDeps, map: NodeIdMap) {
   const quickLink = ref<QuickLinkRequest | null>(null)
+  let openedFocus = ''
   const openQuickLink = (request: QuickLinkRequest) => {
+    openedFocus = view.here.value
     quickLink.value = request
   }
 
   const dismissQuickLink = () => {
     quickLink.value = null
+  }
+
+  const dismissOutdatedQuickLink = (nodeIds: ReadonlySet<string> | undefined) => {
+    const open = quickLink.value
+    if (!open) return
+    if (view.here.value !== openedFocus || (nodeIds && !nodeIds.has(open.from))) {
+      dismissQuickLink()
+    }
   }
 
   const searchNotes = async (
@@ -55,6 +65,7 @@ export function useQuickLink(view: PlexView, deps: PlexTabDeps, map: NodeIdMap) 
     quickLink,
     openQuickLink,
     dismissQuickLink,
+    dismissOutdatedQuickLink,
     searchNotes,
     confirmQuickLink,
   }

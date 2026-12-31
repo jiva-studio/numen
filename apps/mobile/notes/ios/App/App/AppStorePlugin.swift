@@ -1,6 +1,7 @@
 import Capacitor
 import StoreKit
 import UIKit
+import os
 
 /// Sells the subscriptions through the App Store. A purchase stays unfinished until the page calls `finishPurchase`,
 /// which it does after the account server answered. Sends `purchasesChanged` for a purchase no running call waits for,
@@ -19,6 +20,7 @@ final class AppStorePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "openPaymentMethod", returnType: CAPPluginReturnPromise),
     ]
 
+    private static let log = Logger(subsystem: "md.numen.notes", category: "AppStore")
     private static let paymentMethodUrl = "https://apps.apple.com/account/billing"
 
     private let transactions: AppStoreTransactions
@@ -165,8 +167,10 @@ final class AppStorePlugin: CAPPlugin, CAPBridgedPlugin {
             do {
                 call.resolve(try await operation())
             } catch {
-                let code = AppStoreMapping.getFailure(error).rawValue
-                call.reject(code, code)
+                let method = (call.methodName as String?) ?? ""
+                let detail = AppStoreMapping.getDetail(error)
+                Self.log.error("\(method, privacy: .public) failed: \(detail, privacy: .public)")
+                call.reject(detail, AppStoreMapping.getFailure(error).rawValue)
             }
         }
     }

@@ -134,6 +134,18 @@ final class AppStorePluginTests: XCTestCase {
         }
     }
 
+    func testAFailureNamesTheErrorOfStoreKit() async throws {
+        try await stand.session.setSimulatedError(.generic(.unknown), forAPI: .purchase)
+
+        do {
+            _ = try await stand.call(
+                "purchase", ["productId": "numen_plus_monthly", "purchaserId": UUID().uuidString])
+            XCTFail("the purchase did not fail")
+        } catch let rejection as Rejection {
+            XCTAssertEqual(rejection.message, "StoreKitError.unknown")
+        }
+    }
+
     func testAnUnverifiedPurchaseIsNeitherReportedNorFinished() async throws {
         try await stand.session.setSimulatedError(.verification(.invalidSignature), forAPI: .verification)
 
@@ -433,12 +445,15 @@ final class AppStoreLaunchTests: XCTestCase {
         try await waitUntilStore("has finished the renewal") { await getUnfinished().isEmpty }
     }
 
-    /// Finishes the purchase after the App Store has loaded it; one finished during the load stays unfinished.
+    /// Finishes the purchase again while it is listed: one finished while the App Store loads it stays unfinished.
     private func buyAndFinish(_ productId: String) async throws {
-        let bought = try await stand.session.buyProduct(identifier: productId)
+        _ = try await stand.session.buyProduct(identifier: productId)
         try await waitUntilStore("has the purchase") { await getUnfinished().count == 1 }
-        await bought.finish()
-        try await waitUntilStore("has finished the purchase") { await getUnfinished().isEmpty }
+        try await waitUntilStore("has finished the purchase") {
+            let unfinished = await getUnfinished()
+            for transaction in unfinished { await transaction.finish() }
+            return unfinished.isEmpty
+        }
     }
 
     func testThePageCanCallTheAppStore() {

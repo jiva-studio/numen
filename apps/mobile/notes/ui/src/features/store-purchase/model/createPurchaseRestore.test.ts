@@ -170,11 +170,12 @@ describe('a restore from a store that lists no purchase', () => {
   })
 
   it('has the reason of the store when the sync fails', async () => {
-    const { core, notice, restore } = await createSyncedRestore(asFailure('noConnection'))
+    const failure = { reason: 'failed', message: 'StoreKitError.unknown' } as const
+    const { core, notice, restore } = await createSyncedRestore(asFailure(failure))
 
     await restore(isDropped)
 
-    expect(notice.value).toStrictEqual({ reason: 'noConnection' })
+    expect(notice.value).toStrictEqual(failure)
     expect(listRestores(core)).toStrictEqual([])
   })
 

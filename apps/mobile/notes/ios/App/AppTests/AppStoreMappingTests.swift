@@ -21,6 +21,24 @@ final class AppStoreMappingTests: XCTestCase {
         }
     }
 
+    func testTheDetailOfAnErrorHasItsTypeAndItsCode() {
+        let cause = NSError(domain: "AMSErrorDomain", code: 301)
+        let details: [(Error, String)] = [
+            (StoreKitError.unknown, "StoreKitError.unknown"),
+            (Product.PurchaseError.invalidQuantity, "PurchaseError.invalidQuantity"),
+            (
+                StoreKitError.systemError(
+                    NSError(domain: "ASDErrorDomain", code: 500, userInfo: [NSUnderlyingErrorKey: cause])),
+                "StoreKitError.systemError (ASDErrorDomain 500 (AMSErrorDomain 301))"
+            ),
+            (StoreKitError.networkError(URLError(.timedOut)), "StoreKitError.networkError (NSURLErrorDomain -1001)"),
+            (AppStoreFailure.failed, "failed"),
+        ]
+        for (error, detail) in details {
+            XCTAssertEqual(AppStoreMapping.getDetail(error), detail)
+        }
+    }
+
     func testAPriceIsGivenInMillionthsOfItsCurrency() throws {
         let micros = [
             "5.00": 5_000_000, "119.99": 119_990_000, "0.29": 290_000, "79900": 79_900_000_000, "1.2345678": 1_234_568,

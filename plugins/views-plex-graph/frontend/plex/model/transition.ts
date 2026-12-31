@@ -12,6 +12,7 @@ export { browserClock, type Clock }
 
 /** `waiting` holds the nodes of the next arrangement that the frame does not hold yet, which stay mounted, hidden, until the frame holds them: the nodes whose widgets are measured, and the nodes the frame is about to show. */
 export interface PlexTransition {
+  readonly nodeIds: Ref<ReadonlySet<string> | undefined>
   readonly frame: Ref<PlexFrame>
   readonly waiting: Ref<readonly PlacedNode[]>
   readonly isMoving: Ref<boolean>
@@ -105,7 +106,7 @@ export function usePlexTransition(
   let candidates:
     { readonly nodes: readonly PlacedNode[]; readonly ids: ReadonlySet<string> } | undefined
   /** The nodes the current graph and input are shown with, once they are arranged. */
-  let shown: ReadonlySet<string> | undefined
+  const nodeIds = shallowRef<ReadonlySet<string>>()
   const held = shallowRef<readonly string[]>([])
   const gate = createFrameGate(clock)
   /** The room of the shown nodes when they were arranged, to see whether a new room changes any of them. */
@@ -123,6 +124,7 @@ export function usePlexTransition(
     gate.cancel()
     if (!isActive()) return
     const given = input() ?? {}
+    const shown = nodeIds.value
     if (!shown && !holdCandidates(given)) return
     const to = arrangePlex(graph(), {
       ...given,
@@ -133,8 +135,8 @@ export function usePlexTransition(
     const ids = new Set(to.nodes.map((node) => node.id))
     const isStill = shown !== undefined && mover.isAimedAt(to)
     if (!shown) roomMemory.keep(ids, given.room)
-    shown = ids
-    arrangedRooms = serializeRooms(graph(), shown, given.room)
+    nodeIds.value = ids
+    arrangedRooms = serializeRooms(graph(), ids, given.room)
     held.value = [...ids]
     mover.waiting.value = mover.getNotInFrame(to.nodes)
     if (!isStill) mover.run(to)
@@ -142,7 +144,7 @@ export function usePlexTransition(
 
   const arrangeAgain = () => {
     candidates = undefined
-    shown = undefined
+    nodeIds.value = undefined
     arrangedRooms = undefined
     roomMemory.clear()
     arrangeWhenReady()
@@ -150,7 +152,7 @@ export function usePlexTransition(
 
   const arrangeInFrame = () => {
     if (gate.isPending() || !isReady(held.value)) return
-    if (serializeRooms(graph(), shown, input()?.room) === arrangedRooms) return
+    if (serializeRooms(graph(), nodeIds.value, input()?.room) === arrangedRooms) return
     gate.schedule(arrangeWhenReady)
   }
 
@@ -170,7 +172,7 @@ export function usePlexTransition(
     mover.stop()
   })
 
-  return { frame: mover.frame, waiting: mover.waiting, isMoving: mover.isMoving }
+  return { frame: mover.frame, waiting: mover.waiting, isMoving: mover.isMoving, nodeIds }
 }
 
 function getInputSources(input: () => ArrangeInput | undefined) {

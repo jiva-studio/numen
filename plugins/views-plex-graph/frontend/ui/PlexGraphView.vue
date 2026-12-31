@@ -83,7 +83,7 @@ function onShowNode(node: string, how: PlexDestination) {
 }
 
 function onDismissImage() {
-  props.state.menu.dismiss()
+  props.state.menu.dismiss('graph')
 }
 
 function onChooseMenuItem(id: string) {

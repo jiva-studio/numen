@@ -21,7 +21,7 @@ export function useSubscription(
   getAccount: () => string | undefined,
 ) {
   const { store } = purchases
-  const purchase = useStorePurchase({ purchases, subscription: api, getAccount })
+  const purchase = useStorePurchase({ purchases, subscription: api, timer, getAccount })
   const subscription = api.current
   const choice = computed(() => api.known.value?.choice ?? null)
   const plans = computed(() => api.known.value?.plans ?? [])
