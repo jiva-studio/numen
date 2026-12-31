@@ -75,7 +75,11 @@ export const ExpandedAboveTheKeyboard: Story = {
     if (!bar) throw new Error('Missing floating bar')
     raiseKeyboard(canvasElement, 'covers the page')
     const keyboard = within(canvasElement).getByTestId('keyboard')
-    await waitFor(() => expect(isBefore(bar, keyboard, 'vertical')).toBe(true))
+    await waitFor(() =>
+      expect(getPointerPosition(bar, 0, 1).clientY).toBeLessThanOrEqual(
+        getPointerPosition(keyboard, 0, 0).clientY,
+      ),
+    )
     await expect(isBefore(card, bar, 'vertical')).toBe(true)
     await expect(getPointerPosition(card, 0, 0).clientY).toBeGreaterThanOrEqual(0)
     await expect(handle).toHaveAttribute('aria-expanded', 'true')
