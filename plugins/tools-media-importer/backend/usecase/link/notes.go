@@ -70,6 +70,7 @@ func (n *Notes) createNoteAs(ctx context.Context, vault domain.VaultID, folder s
 		return Link{}, err
 	}
 	if title != "" {
+		// gomutants:disable-next-line BRANCH_IF reason="The title is a string written to a new unanchored mapping."
 		if err := doc.Frontmatter().SetTitle(title); err != nil {
 			return Link{}, err
 		}

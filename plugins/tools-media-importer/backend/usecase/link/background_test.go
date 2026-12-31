@@ -105,6 +105,7 @@ func TestABackgroundErrorIsReportedUnlessTheRunWasCanceledOrAnotherRunFetches(t 
 	cancel()
 
 	s.reportBackgroundError(t.Context(), "fetch the text of", made, nil)
+	s.reportError("fetch the text of", nil)
 	s.reportBackgroundError(canceled, "fetch the text of", made, boom)
 	s.reportBackgroundError(t.Context(), "fetch the text of", made, ErrBeingFetched)
 	if got := s.takeFailures(); len(got) != 0 {

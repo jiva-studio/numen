@@ -162,6 +162,7 @@ func (m *MissingTexts) fetchMissingTexts(ctx context.Context, isReview bool) err
 	events := []string{host.EventFileAdded, host.EventNoteFrontmatterChanged}
 	return changes.Follow(ctx, from, events,
 		func(ctx context.Context, batch []host.FileChange) error {
+			// gomutants:disable-next-line INTEGER_INCREMENT reason="An extra empty path is skipped before any read."
 			paths := make([]string, 0, len(batch))
 			for _, change := range batch {
 				paths = append(paths, change.Path)

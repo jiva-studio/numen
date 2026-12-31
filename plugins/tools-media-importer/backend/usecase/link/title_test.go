@@ -1,13 +1,19 @@
 package link
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
 )
 
 func dropAll(t *testing.T, s *stubbedLinks, urls ...string) []string {
@@ -27,7 +33,10 @@ func TestPageTitleNamesTheNote(t *testing.T) {
 	paths := dropAll(t, s, "https://mills.test/a")
 
 	if want := []string{"talks/Tidal mills.md"}; !slices.Equal(paths, want) {
-		t.Errorf("paths = %v, want %v", paths, want)
+		t.Fatalf("paths = %v, want %v", paths, want)
+	}
+	if content, _ := s.space.Vault.ReadContent(paths[0]); strings.Contains(content, "title:") {
+		t.Errorf("the exact file name was repeated in the note: %q", content)
 	}
 }
 
@@ -45,6 +54,7 @@ func TestSameTitleGetsSuffixes(t *testing.T) {
 
 func TestNoTitleFallsBackToTheAddress(t *testing.T) {
 	s := newStubbedLinks(t)
+	s.fetcher.meta = fetch.Metadata{Title: "unavailable"}
 	s.fetcher.metaErr = errors.New("503")
 	name, _, err := domain.CreateFilename("https://mills.test/a")
 	if err != nil {
@@ -56,6 +66,66 @@ func TestNoTitleFallsBackToTheAddress(t *testing.T) {
 	if want := []string{"talks/" + name + domain.NoteExtension}; !slices.Equal(paths, want) {
 		t.Errorf("paths = %v, want %v", paths, want)
 	}
+}
+
+func TestInvalidTitleFallsBackToTheAddress(t *testing.T) {
+	s := newStubbedLinks(t)
+	s.fetcher.meta = fetch.Metadata{Title: "two\nlines"}
+	paths := dropAll(t, s, "https://mills.test/a")
+	name, _, err := domain.CreateFilename("https://mills.test/a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(paths, []string{"talks/" + name + ".md"}) {
+		t.Fatalf("paths = %v, want the address", paths)
+	}
+	if content, _ := s.space.Vault.ReadContent(paths[0]); strings.Contains(content, "title:") {
+		t.Errorf("the note kept the invalid title: %q", content)
+	}
+}
+
+type occupiedNames struct {
+	host.FileWriter
+	attempts int
+}
+
+func (w *occupiedNames) Create(context.Context, string, []byte) error {
+	w.attempts++
+	return host.ErrAlreadyExists
+}
+
+func TestTitledNotesTryTheNameAndTheFirst999Suffixes(t *testing.T) {
+	s := newStubbedLinks(t)
+	occupied := &occupiedNames{}
+	getVault := s.Notes.getVault
+	s.Notes.getVault = func(id domain.VaultID) Vault {
+		vault := getVault(id)
+		vault.Writer = occupied
+		return vault
+	}
+	_, err := s.createTitledNote(t.Context(), "", "talks", "https://mills.test/a", "Tidal mills")
+	if err == nil || occupied.attempts != 1000 {
+		t.Errorf("creation took %d attempts and returned %v, want 1000 attempts and an error", occupied.attempts, err)
+	}
+}
+
+type waitingMetadata struct{ ports.Fetcher }
+
+func (waitingMetadata) GetMetadata(ctx context.Context, _ string) (fetch.Metadata, error) {
+	<-ctx.Done()
+	return fetch.Metadata{}, ctx.Err()
+}
+
+func TestPageTitleStopsAfterFifteenSeconds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newStubbedLinks(t)
+		s.Notes.getFetcher = func() ports.Fetcher { return waitingMetadata{} }
+		start := time.Now()
+		title := s.getPageTitle(t.Context(), address.URL("https://mills.test/a"))
+		if elapsed := time.Since(start); title != "" || elapsed != 15*time.Second {
+			t.Errorf("title = %q after %s, want no title after 15 seconds", title, elapsed)
+		}
+	})
 }
 
 func TestTitleIsSanitized(t *testing.T) {

@@ -129,6 +129,7 @@ func readLink(ctx context.Context, vault Files, path string) (Link, error) {
 	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="markdown.Parse ignores FileStat.Size"
 	note := markdown.Parse(domain.FileStat{Path: path, Kind: "", Size: 0, ModTime: time.Time{}}, raw)
 	value, isText := note.Frontmatter[urlKey].(string)
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="A failed string assertion sets value to the empty string."
 	if note.Type != NoteType || !isText || value == "" {
 		return Link{}, fmt.Errorf("%s: %w", path, ErrNotALink)
 	}
@@ -149,6 +150,7 @@ func newLink(path string, parsed address.URL, raw []byte) Link {
 
 func getText(value any) string {
 	text, isText := value.(string)
+	// gomutants:disable-next-line BRANCH_IF reason="A failed string assertion yields an empty string."
 	if !isText {
 		return ""
 	}

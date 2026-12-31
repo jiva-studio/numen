@@ -31,10 +31,12 @@ func (n *Notes) getPageTitle(ctx context.Context, parsed address.URL) string {
 
 func (n *Notes) createTitledNote(ctx context.Context, vault domain.VaultID, folder string, parsed address.URL, title string) (Link, error) {
 	base, isExact, err := domain.CreateFilename(title)
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="An empty title always produces a filename error."
 	if title == "" || err != nil {
 		base, isExact, err = domain.CreateFilename(string(parsed))
 		title = ""
 	}
+	// gomutants:disable-next-line BRANCH_IF reason="A parsed web address gives a nonempty single-line filename."
 	if err != nil {
 		return Link{}, err
 	}
