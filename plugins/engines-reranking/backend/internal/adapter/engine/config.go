@@ -20,6 +20,7 @@ func getSessionSettings(modelPath, provider string, threadLimit int) onnx.Sessio
 
 func getCacheRoot() string {
 	root, err := cache.GetSharedDir()
+	// gomutants:disable-next-line BRANCH_IF reason="GetSharedDir always returns an empty path with an error."
 	if err != nil {
 		return ""
 	}

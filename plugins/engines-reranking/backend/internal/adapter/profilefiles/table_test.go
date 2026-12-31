@@ -1,6 +1,8 @@
 package profilefiles_test
 
 import (
+	"encoding/json"
+	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -172,7 +174,7 @@ func TestMalformedUserFilesAreReportedAndSkipped(t *testing.T) {
 		{Path: "c-score.json", Data: []byte(`{"id":"owner/z","maxTokens":256,"onnxFile":"m.onnx","score":"softmax"}`)},
 		{Path: "d-half.json", Data: []byte(`[{"id":"owner/ok","maxTokens":256,"onnxFile":"m.onnx"},{"id":"owner/bad","maxTokens":4,"onnxFile":"m.onnx"}]`)},
 		{Path: "e-good.json", Data: []byte(`{"id":"owner/good","maxTokens":256,"onnxFile":"m.onnx"}`)},
-		{Path: "f-wrong-id.json", Data: []byte(`{"id":42,"maxTokens":256,"onnxFile":"m.onnx"}`)},
+		{Path: "f-wrong-id.json", Data: []byte(`{"pooling":"cls","id":42,"maxTokens":256,"onnxFile":"m.onnx"}`)},
 	}
 	reported := map[string]error{}
 
@@ -185,6 +187,10 @@ func TestMalformedUserFilesAreReportedAndSkipped(t *testing.T) {
 	}
 	if len(reported) != 5 {
 		t.Errorf("reported %v, want the five broken files", reported)
+	}
+	var invalidID *json.UnmarshalTypeError
+	if !errors.As(reported["f-wrong-id.json"], &invalidID) || invalidID.Field != "id" {
+		t.Errorf("reported %v, want the invalid model id", reported["f-wrong-id.json"])
 	}
 	for _, id := range []string{"owner/x", "owner/y", "owner/z", "owner/ok", "owner/bad"} {
 		if _, err := table.GetLocal(id); err == nil {

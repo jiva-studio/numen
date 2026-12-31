@@ -97,6 +97,7 @@ func (r *Reranker) getProfile(model string) (profile.Profile, error) {
 		r.report(model, err)
 		return profile.Profile{}, connection.NewStopError(connection.ReasonInvalidRequest)
 	}
+	// gomutants:disable-next-line RETURN_ERROR_NIL reason="GetLocal returns only ErrNoProfile or nil, and ErrNoProfile returns above."
 	return p, err
 }
 

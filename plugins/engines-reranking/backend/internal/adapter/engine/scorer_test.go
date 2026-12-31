@@ -52,24 +52,84 @@ func TestReadScoresRejectsLogitsThatDoNotFitTheShape(t *testing.T) {
 	}
 }
 
-func TestReadScoresRejectsOneExtraLogit(t *testing.T) {
-	if _, err := readScores([]float32{0.1, 0.2}, []int64{1, 1}); err == nil {
-		t.Error("readScores accepted 2 logits for 1 row")
+func TestReadScoresRejectsOneMissingLogit(t *testing.T) {
+	if _, err := readScores([]float32{0.1}, []int64{2, 1}); err == nil {
+		t.Error("readScores accepted 1 logit for 2 rows")
 	}
 }
 
 func TestScorePairsBatchesAtMostEightPairs(t *testing.T) {
 	pairs := make([]tokenizer.Encoding, 9)
+	for i := range pairs {
+		pairs[i].IDs = make([]int, 9-i)
+	}
 	var sizes []int
 	pass := func(_ context.Context, batch []tokenizer.Encoding) ([]float32, error) {
 		sizes = append(sizes, len(batch))
-		return make([]float32, len(batch)), nil
+		scores := make([]float32, len(batch))
+		for i, pair := range batch {
+			scores[i] = float32(len(pair.IDs))
+		}
+		return scores, nil
 	}
-	if _, err := scorePairs(t.Context(), pairs, 512, pass); err != nil {
+	scores, err := scorePairs(t.Context(), pairs, 512, pass)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(sizes, []int{8, 1}) {
 		t.Errorf("batch sizes = %v, want [8 1]", sizes)
+	}
+	if !slices.Equal(scores, []float32{9, 8, 7, 6, 5, 4, 3, 2, 1}) {
+		t.Errorf("scores = %v, want the original document order", scores)
+	}
+}
+
+func TestScorePairsLimitsTheBatchByThePaddedLength(t *testing.T) {
+	for _, tc := range []struct {
+		length int
+		want   []int
+	}{
+		{64, []int{8}}, {128, []int{8}}, {256, []int{8}},
+		{512, []int{8}}, {513, []int{2, 2, 2, 2}}, {1024, []int{2, 2, 2, 2}},
+	} {
+		pairs := make([]tokenizer.Encoding, 8)
+		for i := range pairs {
+			pairs[i].IDs = make([]int, tc.length)
+		}
+		var sizes []int
+		_, err := scorePairs(t.Context(), pairs, 1024, func(_ context.Context, batch []tokenizer.Encoding) ([]float32, error) {
+			sizes = append(sizes, len(batch))
+			return make([]float32, len(batch)), nil
+		})
+		if err != nil || !slices.Equal(sizes, tc.want) {
+			t.Errorf("length %d: batch sizes = %v, error = %v, want %v", tc.length, sizes, err, tc.want)
+		}
+	}
+}
+
+func TestScorePairsStopsOnFailure(t *testing.T) {
+	pairs := []tokenizer.Encoding{{IDs: []int{1}}}
+	failure := errors.New("model failed")
+	_, err := scorePairs(t.Context(), pairs, 512, func(context.Context, []tokenizer.Encoding) ([]float32, error) {
+		return nil, failure
+	})
+	if !errors.Is(err, failure) {
+		t.Errorf("error = %v, want the model failure", err)
+	}
+	_, err = scorePairs(t.Context(), pairs, 512, func(context.Context, []tokenizer.Encoding) ([]float32, error) {
+		return nil, nil
+	})
+	if err == nil {
+		t.Error("a batch with no scores succeeded")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err = scorePairs(ctx, pairs, 512, func(context.Context, []tokenizer.Encoding) ([]float32, error) {
+		t.Error("the cancelled request ran the model")
+		return nil, nil
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("error = %v, want context.Canceled", err)
 	}
 }
 

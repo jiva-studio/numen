@@ -1,6 +1,7 @@
 package profilefiles
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -118,7 +119,12 @@ func TestLoadReportsUnreadableDirectoryAndFile(t *testing.T) {
 	}
 	writeProfile(t, dir, "lantern.json", `{"id":"owner/lantern","maxTokens":256,"onnxFile":"m.onnx"}`)
 	var fileReports []string
-	table, err := (Directory{path: dir}).Load(func(file string, _ error) { fileReports = append(fileReports, file) })
+	table, err := (Directory{path: dir}).Load(func(file string, err error) {
+		fileReports = append(fileReports, file)
+		if !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("reported %v, want the missing file error", err)
+		}
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

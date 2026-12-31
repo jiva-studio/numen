@@ -23,6 +23,7 @@ type Directory struct {
 func GetDefaultDirectory() Directory {
 	dir, err := cache.GetDataDir()
 	if err != nil {
+		// gomutants:disable-next-line RETURN_ZERO reason="An empty path is the zero value of Directory."
 		return Directory{path: ""}
 	}
 	return Directory{path: filepath.Join(dir, profile.ProfilesFolder)}
@@ -37,6 +38,7 @@ func (d Directory) Load(report func(file string, err error)) (*profile.Profiles,
 }
 
 func (d Directory) readFiles(report func(file string, err error)) []File {
+	// gomutants:disable-next-line BRANCH_IF reason="ReadDir on an empty path returns fs.ErrNotExist, which yields no files or report."
 	if d.path == "" {
 		return nil
 	}
@@ -53,6 +55,7 @@ func (d Directory) readFiles(report func(file string, err error)) []File {
 			names = append(names, entry.Name())
 		}
 	}
+	// gomutants:disable-next-line STATEMENT_REMOVE reason="os.ReadDir sorts entries by name and filtering preserves their order."
 	sort.Strings(names)
 	files := make([]File, 0, len(names))
 	for _, name := range names {

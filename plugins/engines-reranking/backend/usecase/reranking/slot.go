@@ -57,6 +57,7 @@ func (s *modelSlot[M]) Acquire(ctx context.Context, key string, open func(ctx co
 		s.mu.Lock()
 		if s.isClosed {
 			s.mu.Unlock()
+			// gomutants:disable-next-line RETURN_ZERO reason="none is the zero value of M, identical to *new(M)."
 			return none, nil, errSlotClosed
 		}
 		if s.loaded != nil && s.loaded.key == key {
@@ -73,10 +74,12 @@ func (s *modelSlot[M]) Acquire(ctx context.Context, key string, open func(ctx co
 
 		select {
 		case <-ctx.Done():
+			// gomutants:disable-next-line RETURN_ZERO reason="none is the zero value of M, identical to *new(M)."
 			return none, nil, ctx.Err()
 		case <-load.done:
 		}
 		if load.key == key && load.err != nil {
+			// gomutants:disable-next-line RETURN_ZERO reason="none is the zero value of M, identical to *new(M)."
 			return none, nil, errNotLoaded
 		}
 	}
