@@ -8,6 +8,7 @@ import { acp } from '@numen/plugin-sdk/contracts'
 import { chathistorytest } from '@numen/plugin-sdk/contracts/testing'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { Timer } from '@numen/mobile-ui'
+import { getNow } from '@numen/ui'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createVaultFile } from '@/entities/file'
 import { createIdentityApi } from '@/entities/identity'
@@ -655,7 +656,7 @@ describe('the home screen', () => {
 
   it('hides the growing answer for the vaults and continues its chat', async () => {
     const asked: Question[] = []
-    const archive = chathistorytest.createMemoryArchive()
+    const archive = chathistorytest.createMemoryArchive(getNow)
     let finish: () => void = () => undefined
     let running: AbortSignal | undefined
     const home = await mountHome({
