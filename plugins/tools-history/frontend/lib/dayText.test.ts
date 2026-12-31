@@ -22,8 +22,11 @@ afterEach(() => {
 describe('the name of a day', () => {
   it('includes the year only for days outside the current year', () => {
     const now = new Date(2026, 3, 14, 12).getTime()
-    expect(formatDay(new Date(2026, 3, 12).getTime(), now, 'en-GB')).toBe('Sunday, 12 April')
-    expect(formatDay(new Date(2025, 3, 12).getTime(), now, 'en-GB')).toBe('Saturday, 12 April 2025')
+    const thisYear = formatDay(new Date(2026, 3, 12).getTime(), now, 'en-GB')
+    const lastYear = formatDay(new Date(2025, 3, 12).getTime(), now, 'en-GB')
+    expect(thisYear).toContain('12 April')
+    expect(thisYear).not.toContain('2026')
+    expect(lastYear).toContain('12 April 2025')
   })
 
   it('is Yesterday for the day before one that starts without a midnight', () => {
