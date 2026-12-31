@@ -624,9 +624,9 @@ describe('the home screen', () => {
     await tap(home, 'button[aria-label="Notebook, switch vault"]')
 
     expect(document.querySelector('[role="dialog"] [data-testid="open-settings"]')).not.toBeNull()
-    expect(
-      document.querySelector('[data-testid="account-summary"]')?.textContent,
-    ).not.toContain('used')
+    expect(document.querySelector('[data-testid="account-summary"]')?.textContent).not.toContain(
+      'used',
+    )
   })
 
   it('answers a message sent from the views above the bar, and the answer opens its chat', async () => {
@@ -637,7 +637,7 @@ describe('the home screen', () => {
 
     expect(home.get('[role="status"]').text()).toContain('Review Anna’s badge mockups')
     expect(isCurrent(home, 'Page')).toBe(false)
-    await tap(home, '[role="status"] button')
+    await tap(home, OPEN_CHAT)
     expect(isCurrent(home, 'Page')).toBe(true)
     expect(home.get('section[aria-label="Page"]').text()).toContain(
       'Add review Anna’s badge mockups',
@@ -1146,7 +1146,9 @@ describe('the undo of an agent run on the home screen', () => {
     home.findAll(`${CHAT_PAGE} button`).find((button) => button.text() === 'Undo')
 
   const findCardButtons = (home: Home) =>
-    home.findAll('.home-foot [role="status"] button').map((button) => button.text())
+    home
+      .findAll('.home-foot [role="status"] button:not([aria-expanded])')
+      .map((button) => button.text())
 
   it('shows Undo and OK on an answer that changed a note, and no action on one that did not', async () => {
     const changes = [writeOf('one', 'Projects/Launch checklist.md')]
@@ -1186,7 +1188,7 @@ describe('the undo of an agent run on the home screen', () => {
     )
     const home = await mountHome({ message: 'Tidy up', agent: core.agent })
     await sendFromTheViews(home)
-    await tap(home, '.home-foot [role="status"] button')
+    await tap(home, OPEN_CHAT)
     const listItems = () => home.findAll(`${CHAT_PAGE} li`).map((item) => item.text())
     expect(listItems()).toEqual(['Atlas draft', 'Launch checklist', 'Undo'])
 
@@ -1232,7 +1234,7 @@ describe('the undo of an agent run on the home screen', () => {
 const SHAKSHUKA = 'Recipes/Shakshuka.md'
 const WEEKLY = 'Meetings/Atlas weekly 12 Jan.m4a'
 const ATLAS = 'Projects/Atlas.md'
-const OPEN_CHAT = '.home-foot [role="status"] button'
+const OPEN_CHAT = '.home-foot [role="status"] .answer-card__open'
 
 async function openFromList(home: Home, path: string): Promise<void> {
   await tap(home, 'button[aria-label="Notes"]')

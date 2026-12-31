@@ -191,7 +191,7 @@ function onLeaveMessage(): void {
   inset-inline: 0;
   inset-block-end: 0;
   display: grid;
-  grid-template-rows: minmax(0, auto) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr);
   box-sizing: border-box;
   max-block-size: calc(100% - 1.5rem);

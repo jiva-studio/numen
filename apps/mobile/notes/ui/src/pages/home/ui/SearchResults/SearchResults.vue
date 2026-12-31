@@ -4,7 +4,7 @@
  * view that lists none itself, and with a `newTitle` a button under them that makes a note called so, emitted as `create`.
  */
 import { computed } from 'vue'
-import { ListRow } from '@numen/mobile-ui'
+import { GroupHeading, ListRow } from '@numen/mobile-ui'
 import type { SearchScope } from '@/entities/file'
 import type { ChatTarget } from '@/features/agent-chat'
 import SearchGroups from './SearchGroups.vue'
@@ -31,7 +31,7 @@ const emit = defineEmits<{
 const marks = computed(() => ({ absent: t('home.absentMeta'), downloading: t('home.downloading') }))
 const TITLE_COUNT = 6
 
-const { found, scope, scopes } = useSearchRows(props, TITLE_COUNT)
+const { found, sections, scope, scopes } = useSearchRows(props, TITLE_COUNT)
 const hasRows = computed(() => found.value.length || props.groups?.chats.length)
 const showCreate = computed(
   () => props.newTitle && scope.value !== 'chats' && scope.value !== 'files',
@@ -41,15 +41,6 @@ const isShown = computed<boolean>((wasShown) =>
 )
 
 const hasStatus = computed(() => !hasRows.value && (props.isSearchPending || !showCreate.value))
-
-/* -------------------------------- Handlers -------------------------------- */
-function onOpen(path: string): void {
-  emit('open', path)
-}
-
-function onCreate(): void {
-  emit('create')
-}
 </script>
 
 <template>
@@ -72,9 +63,16 @@ function onCreate(): void {
         :is-pending="isSearchPending"
       />
     </Transition>
-    <TransitionGroup name="search-row" tag="div" class="search-row-list">
+    <TransitionGroup
+      v-for="section in sections"
+      :key="section.title"
+      name="search-row"
+      tag="div"
+      class="search-row-list"
+    >
+      <GroupHeading key="heading" class="search-heading" :title="t(section.title)" />
       <ListRow
-        v-for="{ file: item, excerpt } in found"
+        v-for="{ file: item, excerpt } in section.rows"
         :key="`file:${item.path}`"
         class="search-match"
         :title="item.title"
@@ -82,7 +80,7 @@ function onCreate(): void {
         :excerpt="excerpt"
         :kind="item.kind"
         is-search-result
-        @open="onOpen(item.path)"
+        @open="emit('open', item.path)"
       />
     </TransitionGroup>
     <template #foot>
@@ -91,7 +89,7 @@ function onCreate(): void {
         class="search-create"
         :class="{ 'search-create--separated': hasRows }"
         :title="newTitle"
-        @create="onCreate"
+        @create="emit('create')"
       />
     </template>
   </SearchGroups>

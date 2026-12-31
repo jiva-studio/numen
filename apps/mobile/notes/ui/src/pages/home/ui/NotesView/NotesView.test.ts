@@ -122,6 +122,40 @@ describe('the notes of a vault', () => {
     expect(view.findAll('.list-row__kind')).toHaveLength(1)
     expect(view.get('.list-row__meta').text()).toBe('Beds')
     expect(view.find('h1').exists()).toBe(false)
+    expect(view.findAll('h2').map((heading) => heading.text())).toEqual(['Notes'])
+  })
+
+  it('labels only the matching groups on the notes page', async () => {
+    const groups = {
+      scope: 'all' as const,
+      scrollTop: 0,
+      chats: [
+        {
+          target: { kind: 'chat' as const, chatId: 'march' },
+          title: 'Peas in March',
+          when: '',
+          excerpt: [],
+        },
+      ],
+    }
+    const view = mount(NotesView, {
+      props: {
+        ...EMPTY,
+        files: FILES,
+        query: 'pea',
+        textHits: new Map([['catalog.pdf', excerpt('Plant peas in early spring.')]]),
+        groups,
+      },
+    })
+    const headings = () => view.findAll('h2').map((heading) => heading.text())
+    expect(headings()).toEqual(['Notes', 'Files', 'Chats'])
+    expect(getTitles(view)).toEqual(['Peas', 'catalog.pdf', 'Peas in March'])
+    await view.setProps({ groups: { ...groups, scope: 'files' } })
+    expect(headings()).toEqual(['Files'])
+    expect(getTitles(view)).toEqual(['catalog.pdf'])
+    await view.setProps({ groups: { ...groups, scope: 'chats' } })
+    expect(headings()).toEqual(['Chats'])
+    expect(getTitles(view)).toEqual(['Peas in March'])
   })
 
   it('shows excerpts with the ranked files whose text matches the query', () => {
@@ -132,7 +166,7 @@ describe('the notes of a vault', () => {
         ['Peas.md', excerpt('Soak the peas overnight.')],
       ]),
     })
-    expect(getTitles(view)).toEqual(['catalog.pdf', 'Peas'])
+    expect(getTitles(view)).toEqual(['Peas', 'catalog.pdf'])
     expect(view.get('[data-path="catalog.pdf"]').text()).toContain('Plant peas in early spring.')
     expect(view.get('[data-path="Peas.md"]').text()).toContain('Soak the peas overnight.')
   })
@@ -155,7 +189,7 @@ describe('the notes of a vault', () => {
         ['catalog.pdf', excerpt('Plant peas in early spring.')],
       ]),
     })
-    expect(getTitles(view)).toEqual(['catalog.pdf', 'Peas'])
+    expect(getTitles(view)).toEqual(['Peas', 'catalog.pdf'])
     expect(view.get('[data-path="catalog.pdf"]').element).toBe(row)
     expect(view.get('[data-path="Peas.md"] .list-row__meta').text()).toBe(
       'Soak the peas overnight.',
@@ -201,6 +235,8 @@ describe('the notes of a vault', () => {
     const view = mountView()
 
     expect(view.findAll('.list-row')).not.toHaveLength(0)
-    expect(view.find('[aria-label="Not downloaded"], [data-testid="drop-download"]').exists()).toBe(false)
+    expect(view.find('[aria-label="Not downloaded"], [data-testid="drop-download"]').exists()).toBe(
+      false,
+    )
   })
 })

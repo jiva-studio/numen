@@ -38,7 +38,7 @@ describe('an answer card', () => {
     const card = mountCard()
     await card.get('strong').trigger('click')
     expect(card.emitted('open')).toBeUndefined()
-    await card.get('button').trigger('click')
+    await card.get('.answer-card__open').trigger('click')
     expect(card.emitted('open')).toHaveLength(1)
   })
 
@@ -63,7 +63,7 @@ describe('an answer card', () => {
     const card = mountCard({ text: '', step: 'note write Seeds', isRunning: true })
     expect(card.find('button').exists()).toBe(false)
     await card.setProps({ text: 'Added' })
-    expect(card.get('button').text()).toBe('Open chat')
+    expect(card.get('.answer-card__open').text()).toBe('Open chat')
   })
 
   it('keeps the conversation and the way to the chat while the next reply is empty', async () => {
@@ -71,7 +71,7 @@ describe('an answer card', () => {
       props: { title: 'Numen', text: '', openLabel: 'Open chat', isRunning: true },
       slots: { before: '<p>Peas</p><p>When?</p>' },
     })
-    expect(card.get('button').text()).toBe('Open chat')
+    expect(card.get('.answer-card__open').text()).toBe('Open chat')
     expect(card.text()).toContain('PeasWhen?')
     await card.setProps({ text: 'In March' })
     expect(card.text()).toContain('PeasWhen?In March')
@@ -81,6 +81,15 @@ describe('an answer card', () => {
     const card = mountCard({ step: 'note write Seeds' })
     expect(card.text()).toContain('Numen')
     expect(card.text()).not.toContain('note write Seeds')
+  })
+
+  it('keeps the chosen height while the answer arrives and starts a new card collapsed', async () => {
+    const card = mountCard({ isRunning: true })
+    const handle = card.get('.answer-card__handle')
+    await handle.trigger('click')
+    await card.setProps({ text: 'A longer answer', isRunning: false })
+    expect(handle.attributes('aria-expanded')).toBe('true')
+    expect(mountCard().get('.answer-card__handle').attributes('aria-expanded')).toBe('false')
   })
 
   it('goes away on a swipe down on its head', async () => {
@@ -108,18 +117,18 @@ describe('an answer card', () => {
         { id: 'ok', text: 'OK', isMain: true },
       ],
     })
-    const buttons = card.findAll('button').slice(1)
+    const buttons = card.findAll('.answer-card__actions button')
     expect(buttons.map((button) => button.text())).toEqual(['Undo', 'OK'])
     for (const button of buttons) await button.trigger('click')
     expect(card.emitted('act')).toEqual([['undo'], ['ok']])
     expect(card.emitted('open')).toBeUndefined()
   })
 
-  it('has only the button of the chat without actions', () => {
+  it('has the resize handle and the chat button without actions', () => {
     expect(
       mountCard()
         .findAll('button')
         .map((button) => button.text()),
-    ).toEqual(['Open chat'])
+    ).toEqual(['', 'Open chat'])
   })
 })
