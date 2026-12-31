@@ -54,7 +54,6 @@ func TestCheckBlobAddress(t *testing.T) {
 		{"public host over https", "https://storage.example.org/blob", false, false},
 		{"public ip over https", "https://1.1.1.1/blob", false, false},
 		{"local loopback over http allowed", "http://127.0.0.1:8080/blob", true, false},
-		{"non-local loopback over http refused", "http://127.0.0.1:8080/blob", false, true},
 		{"non-local localhost over http refused", "http://localhost:8080/blob", false, true},
 		{"local non-loopback over http refused", "http://storage.example.org/blob", true, true},
 		{"local loopback over ftp refused", "ftp://127.0.0.1:8080/blob", true, true},
@@ -85,6 +84,15 @@ func TestCheckBlobAddress(t *testing.T) {
 				t.Errorf("checkBlobAddress(%q, %v) = %v, want nil", tc.rawURL, tc.isLocal, err)
 			}
 		})
+	}
+}
+
+func TestCheckBlobAddressReportsTheSchemeOfAnHTTPAddressFromARemoteServer(t *testing.T) {
+	t.Parallel()
+	address := &url.URL{Scheme: "http", Host: "127.0.0.1:8080", Path: "/blob"}
+	err := checkBlobAddress(address, false)
+	if !errors.Is(err, ErrBlobAddress) || err.Error() != ErrBlobAddress.Error()+`: "http" is not https` {
+		t.Errorf("checkBlobAddress = %v, want the scheme error", err)
 	}
 }
 
@@ -348,6 +356,21 @@ func serveConnectProxy(t *testing.T, targetAddr string, observed *atomic.Pointer
 		t.Fatal(err)
 	}
 	return proxyURL
+}
+
+func TestBlobClientKeepsIdleConnectionsForTheNextTransfer(t *testing.T) {
+	t.Parallel()
+	web := NewBlobHTTPClient("https://sync.example.org", time.Minute)
+	guarded := unwrapGuardTransport(t, web)
+	for _, route := range []http.RoundTripper{guarded.direct, guarded.proxied} {
+		transport := unwrapHTTPTransport(t, route)
+		if transport.MaxIdleConns != 16 || transport.MaxIdleConnsPerHost != 16 {
+			t.Errorf("idle connections = %d total, %d per host, want 16 each", transport.MaxIdleConns, transport.MaxIdleConnsPerHost)
+		}
+		if transport.IdleConnTimeout != 90*time.Second {
+			t.Errorf("idle connection timeout = %s, want 90 seconds", transport.IdleConnTimeout)
+		}
+	}
 }
 
 func TestNewBlobHTTPClient_ReachesPrivateProxyAndSucceeds(t *testing.T) {
