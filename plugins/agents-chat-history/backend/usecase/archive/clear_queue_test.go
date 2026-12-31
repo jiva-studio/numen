@@ -56,7 +56,7 @@ func TestFailedPreparationKeepsLiveTurnsAndPublication(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if err := vaults.PrepareClear(ctx, a.vaultID); !errors.Is(err, context.Canceled) {
-		t.Fatalf("cancelled preparation: %v", err)
+		t.Fatalf("canceled preparation: %v", err)
 	}
 	if len(a.active) != 1 || q.generation != 1 || q.clearStatus != clearNone || a.changed != changed {
 		t.Fatal("failed preparation changed the archive or publication queue")
