@@ -1,6 +1,6 @@
 /**
  * The answer of the agent above the bar of the home screen: a short and a long one, one whose change can be undone, a
- * next message written under it, the next answer in its place, the way from it to its chat, and Undo in the chat.
+ * next message written under it, the conversation continuing in it, the way to its chat, and Undo in the chat.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
@@ -119,7 +119,7 @@ export const BackFromAChatToItsNote: Story = {
   },
 }
 
-/** The next answer takes the place of the one before it, whose Undo and OK slide away behind the card. */
+/** The next message and reply follow the first answer in the same card. Undo and OK belong to the latest reply. */
 export const TheNextAnswer: Story = {
   tags: ['behavior'],
   play: async ({ canvasElement }) => {
@@ -137,7 +137,8 @@ export const TheNextAnswer: Story = {
     await expect(
       await within(card).findByRole('link', { name: 'Launch checklist' }),
     ).toBeInTheDocument()
-    await expect(card).not.toHaveTextContent('Review Anna’s badge mockups')
+    await expect(card).toHaveTextContent('Review Anna’s badge mockups')
+    await expect(card).toHaveTextContent('What is still open before the beta?')
   },
 }
 

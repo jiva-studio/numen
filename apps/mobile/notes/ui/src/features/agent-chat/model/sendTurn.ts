@@ -46,7 +46,7 @@ export interface SendSnapshot {
 }
 
 export interface AnswerDisplay {
-  start(chatId: string, run: number, isCard: boolean): void
+  start(chatId: string, run: number, isCard: boolean, text: string): void
   showTurn(chatId: string, run: number, turn: LiveTurn): void
   settle(chatId: string, run: number, reply: Reply): void
   drop(run: number): void
@@ -170,7 +170,7 @@ export function createTurnSender(
     const run = (runs += 1)
     if (!tasks.claim(requested.chatId, run)) return options.onRejected(text)
     lastChat.remember(requested.chatId)
-    answer.start(requested.chatId, run, requested.isCard)
+    answer.start(requested.chatId, run, requested.isCard, text)
     const selected = archive.opened.value
     const previous = await readPrevious(archive, chats, requested, sentAt)
     const target = previous.ok && !previous.value ? moveToNewChat(requested.chatId, run) : requested
