@@ -91,7 +91,7 @@ describe('returning to chat search', () => {
     expect(document.activeElement).toBe(wrapper.findAll('.agent-history__row')[1]!.element)
   })
 
-  it('searches again on return and focuses the query when the source has gone', async () => {
+  it('focuses the query after a source is removed from the index', async () => {
     const { wrapper, search } = await openSearch()
     await wrapper.get('.agent-history__row').trigger('click')
     await vi.advanceTimersByTimeAsync(0)
