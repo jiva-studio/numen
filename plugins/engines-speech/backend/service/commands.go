@@ -64,10 +64,11 @@ func getRefusalKey(err error) string {
 // automaticRuns starts the transcriptions the follower asks for as work the plugin started on its own.
 type automaticRuns struct {
 	transcriber *transcribe.Transcriber
+	spoken      language.Language
 }
 
 func (r automaticRuns) Start(ctx context.Context, vault domain.VaultID, path string, retry func()) (feed.State, error) {
-	state, err := r.transcriber.StartInBackground(ctx, vault, path, retry)
+	state, err := r.transcriber.StartInBackground(ctx, vault, path, r.spoken, retry)
 	if err != nil {
 		return 0, err
 	}

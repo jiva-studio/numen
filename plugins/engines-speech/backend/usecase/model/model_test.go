@@ -6,9 +6,12 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/language"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/testsupport"
@@ -247,4 +250,65 @@ func TestCloseClosesTheModelAndOpensNoOther(t *testing.T) {
 	if _, _, err := holder.Use(t.Context(), getLanguage(t, "de")); err == nil {
 		t.Error("a model was opened after Close")
 	}
+}
+
+func TestWaitingVaultsShareTheDownloadAndDictationWakesThem(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDevice()
+		d.err = errOffline
+		files := model.NewFiles(d.FetchFile, clock.System{})
+		holder := model.NewHolder(d, files, clock.System{}, func(what string, err error) { t.Errorf("%s: %v", what, err) })
+		defer holder.Close()
+		spoken := getLanguage(t, "ru")
+		resumed := make(chan domain.VaultID, 3)
+		resume := func(_ context.Context, vault domain.VaultID) { resumed <- vault }
+		for _, vault := range []domain.VaultID{"Lectures", "Lectures", "Interviews"} {
+			if files.CheckPending(t.Context(), spoken, vault, resume) {
+				t.Fatal("the offline model is ready")
+			}
+		}
+		synctest.Wait()
+		if count := d.countFetches(spoken.Model); count != 1 {
+			t.Errorf("model downloads while offline: %d", count)
+		}
+		d.err = nil
+		if !files.CheckPending(t.Context(), getLanguage(t, "de"), "Lectures", resume) {
+			t.Error("the German model is blocked by the Russian model")
+		}
+		_, end, err := holder.Use(t.Context(), spoken)
+		if err != nil {
+			t.Fatal(err)
+		}
+		end()
+		synctest.Wait()
+		if len(resumed) != 2 {
+			t.Fatalf("vaults resumed before the retry: %d", len(resumed))
+		}
+		got := []domain.VaultID{<-resumed, <-resumed}
+		slices.Sort(got)
+		if !slices.Equal(got, []domain.VaultID{"Interviews", "Lectures"}) {
+			t.Errorf("vaults resumed: %v", got)
+		}
+	})
+}
+
+func TestClosingStopsRetriesAndCancelsAnUnfinishedDownload(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDevice()
+		d.err = errOffline
+		files := model.NewFiles(d.FetchFile, clock.System{})
+		resume := func(context.Context, domain.VaultID) { t.Error("resumed after closing") }
+		spoken := getLanguage(t, "ru")
+		files.CheckPending(t.Context(), spoken, "Lectures", resume)
+		synctest.Wait()
+		d.err = nil
+		german := getLanguage(t, "de")
+		d.setMissing(german.Model)
+		files.CheckPending(t.Context(), german, "Lectures", resume)
+		files.Close()
+		<-(clock.System{}).StartTimer(time.Hour)
+		if count := d.countFetches(spoken.Model); count != 1 {
+			t.Errorf("downloads after closing: %d", count)
+		}
+	})
 }

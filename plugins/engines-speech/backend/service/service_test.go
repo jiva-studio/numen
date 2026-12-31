@@ -6,9 +6,11 @@ import (
 	"runtime"
 	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/audio/audiotest"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -18,6 +20,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/audio/hostaudio"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/ports"
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/dictate"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/usecase/hostsettings"
 )
 
@@ -52,14 +55,23 @@ func (f shownFiles) GetShownVaultID(ctx context.Context) (domain.VaultID, error)
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
+	return newWorldWithAudio(t, audiotest.NewHost(t))
+}
+
+func newWorldWithAudio(t *testing.T, audio *audiotest.Host) *world {
+	t.Helper()
 	w := &world{
-		services: nil, space: testsupport.NewSpace(lectures), queue: testsupport.NewQueue(), audio: audiotest.NewHost(t),
+		services: nil, space: testsupport.NewSpace(lectures), queue: testsupport.NewQueue(), audio: audio,
 		recognizer: &testsupport.Recognizer{}, hasLibrary: true, fetchErr: nil,
 	}
 	w.space.Vault.SetFile(heron, testsupport.EncodeWAV(16000, 3000))
 	spaces := testsupport.NewSpaces(w.space)
+	var input dictate.Audio
+	if audio != nil {
+		input = hostaudio.New(audio.NewClient(t))
+	}
 	w.services = build(w, hostClients{
-		audio: hostaudio.New(w.audio.NewClient(t)), files: shownFiles{spaces},
+		audio: input, files: shownFiles{spaces},
 		fetchFile: func(_ context.Context, id string) (string, error) { return "/models/" + id, w.fetchErr },
 		getFeed:   func(domain.VaultID) host.FileChangeLister { return w.space.Feed },
 		getStore:  func(domain.VaultID) ports.Folder { return w.space.Folder },
@@ -234,5 +246,86 @@ func TestWhatAPersonAskedForGoesOnWithTheNextStartOfThePlugin(t *testing.T) {
 	w.waitForRuns()
 	if !w.hasTranscript() {
 		t.Errorf("the folder keeps %v", w.space.Folder.ListNames())
+	}
+}
+
+func TestFileChangesLeaveBothQueuesUnreadUntilTheModelArrives(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := newWorldWithAudio(t, nil)
+		w.fetchErr = errOffline
+		w.space.Folder.SetFile("requests.json", `{"requests":[{"path":"birds/heron.wav","language":"en"}]}`)
+		const owl = "birds/owl.wav"
+		w.space.Vault.SetFile(owl, testsupport.EncodeWAV(16000, 5000))
+		w.setFeed(owl)
+		w.background.start(t.Context(), true)
+		synctest.Wait()
+		for range 2 {
+			if err := w.handleEvent(t.Context(), "onFilesChanged:Lectures"); err != nil {
+				t.Fatal(err)
+			}
+			synctest.Wait()
+		}
+		if reads := w.space.Vault.ListReads(); len(reads) != 0 {
+			t.Errorf("recordings read while offline: %v", reads)
+		}
+		if reports := w.queue.ListReports(); len(reports) != 0 {
+			t.Errorf("tasks reported while offline: %v", reports)
+		}
+		w.fetchErr = nil
+		<-(clock.System{}).StartTimer(time.Minute)
+		synctest.Wait()
+		var paths []string
+		for _, put := range w.space.Texts.ListPuts() {
+			if !put.IsPartial {
+				paths = append(paths, put.Path)
+			}
+		}
+		slices.Sort(paths)
+		if !slices.Equal(paths, []string{heron, owl}) {
+			t.Errorf("transcripts after the download: %v", paths)
+		}
+	})
+}
+
+func TestAWaitingBatchUsesTheRemainingRequestsAndCurrentSettings(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := newWorldWithAudio(t, nil)
+		w.fetchErr = errOffline
+		w.space.Folder.SetFile("requests.json", `{"requests":[{"path":"birds/heron.wav","language":"en"}]}`)
+		w.setFeed("birds/owl.wav")
+		w.background.start(t.Context(), true)
+		synctest.Wait()
+		w.space.Folder.SetFile("requests.json", `{"requests":[]}`)
+		w.background.auto.Update(t.Context(), false)
+		w.fetchErr = nil
+		<-(clock.System{}).StartTimer(time.Minute)
+		synctest.Wait()
+		if reads := w.space.Vault.ListReads(); len(reads) != 0 {
+			t.Errorf("recordings read after cancellation: %v", reads)
+		}
+		if reports := w.queue.ListReports(); len(reports) != 0 {
+			t.Errorf("tasks reported after cancellation: %v", reports)
+		}
+	})
+}
+
+func TestAutomaticTranscriptionWaitsForASupportedLanguage(t *testing.T) {
+	w := newWorldWithAudio(t, nil)
+	w.settings.Apply(map[string]string{hostsettings.SettingLanguage: "la"})
+	w.setFeed(heron)
+	w.background.auto.Update(t.Context(), true)
+	if err := w.handleEvent(t.Context(), "onFilesChanged:Lectures"); err != nil {
+		t.Fatal(err)
+	}
+	if reads := w.space.Vault.ListReads(); len(reads) != 0 {
+		t.Errorf("recordings read without a supported language: %v", reads)
+	}
+	w.settings.Apply(map[string]string{hostsettings.SettingLanguage: "en"})
+	if err := w.handleEvent(t.Context(), "onFilesChanged:Lectures"); err != nil {
+		t.Fatal(err)
+	}
+	w.waitForRuns()
+	if !w.hasTranscript() {
+		t.Error("the recording is missing after the language changed")
 	}
 }

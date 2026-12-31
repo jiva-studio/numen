@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 
+	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/language"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/audio/hostaudio"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/audio/recordingsound"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/hostfiles"
@@ -131,7 +132,8 @@ func build(engine model.Engine, clients hostClients) *services {
 	settings, dictations := &hostsettings.Store{}, &priority.Dictations{}
 	time := clock.System{}
 	later := &background{auto: nil, resume: nil, runs: runs.New()}
-	models := model.NewHolder(engine, model.NewFiles(clients.fetchFile, time), time, clients.report)
+	files := model.NewFiles(clients.fetchFile, time)
+	models := model.NewHolder(engine, files, time, clients.report)
 	built := &services{
 		settings: settings, models: models, transcriber: nil, background: later,
 		provider: &provider{
@@ -140,6 +142,15 @@ func build(engine model.Engine, clients hostClients) *services {
 		},
 	}
 	tasks := hosttasks.New(clients.queue, clients.report)
+	resume := func(ctx context.Context, vault domain.VaultID) {
+		err := errors.Join(built.transcriber.Resume(ctx, vault), later.auto.Follow(ctx, vault))
+		if err != nil && ctx.Err() == nil {
+			clients.report("resume the transcriptions of "+string(vault), err)
+		}
+	}
+	checkPending := func(ctx context.Context, spoken language.Language, vault domain.VaultID) bool {
+		return engine.IsAvailable() && files.CheckPending(ctx, spoken, vault, resume)
+	}
 	recognition := recognize.New(recognize.Deps{
 		Files: clients.files,
 		GetVault: func(id domain.VaultID) recognize.Vault {
@@ -151,7 +162,7 @@ func build(engine model.Engine, clients hostClients) *services {
 	built.transcriber = transcribe.New(transcribe.Deps{
 		Files: clients.files, GetTexts: clients.getTexts, Tasks: tasks, Runs: later.runs,
 		Requests:   requests.New(clients.getStore, transcriptjson.Codec{}, clients.report),
-		CheckModel: models.Check,
+		CheckModel: models.Check, CheckPending: checkPending,
 		CheckSound: func(raw []byte) error {
 			_, err := openRecording(raw)
 			return err
@@ -166,7 +177,14 @@ func build(engine model.Engine, clients hostClients) *services {
 	feeds := func(id domain.VaultID) feed.Vault {
 		return feed.Vault{Feed: clients.getFeed(id), Store: clients.getStore(id), Pending: pendingjson.Codec{}}
 	}
-	follower := feed.New(feeds, automaticRuns{transcriber: built.transcriber}, clients.report)
+	getRuns := func(ctx context.Context, vault domain.VaultID) feed.Runs {
+		spoken, err := language.Find(settings.GetLanguage())
+		if err != nil || !checkPending(ctx, spoken, vault) {
+			return nil
+		}
+		return automaticRuns{transcriber: built.transcriber, spoken: spoken}
+	}
+	follower := feed.New(feeds, getRuns, clients.report)
 	later.auto = feed.NewAutomatic(follower, clients.files.GetShownVaultID, clients.report)
 	return built
 }
@@ -190,7 +208,11 @@ func (b *services) mount(s *server.Server) error {
 	}
 	lifetime, stop := context.WithCancel(context.Background())
 	s.SetUpdateConfig(func(values map[string]string) {
+		previous := b.settings.GetLanguage()
 		b.settings.Apply(values)
+		if previous != b.settings.GetLanguage() {
+			b.background.auto.Update(lifetime, false)
+		}
 		b.background.start(lifetime, b.settings.IsAutomatic())
 	})
 	connection.Mount(s, b.provider.newOperations())

@@ -90,6 +90,7 @@ type Deps struct {
 	Runs         Runs
 	Requests     Requests
 	CheckModel   func(ctx context.Context, spoken language.Language) error
+	CheckPending func(ctx context.Context, spoken language.Language, vault domain.VaultID) bool
 	CheckSound   func(raw []byte) error
 	GetLanguage  func() string
 	Transcribe   func(ctx context.Context, job ports.Job) error
@@ -170,13 +171,9 @@ func (t *Transcriber) Create(ctx context.Context, vault domain.VaultID, path str
 
 // StartInBackground transcribes the recording as work the plugin started on its own, which waits for the model and
 // behind the work people asked for. A run that ends with nothing decided calls retry before it ends.
-func (t *Transcriber) StartInBackground(ctx context.Context, vault domain.VaultID, path string, retry func()) (State, error) {
+func (t *Transcriber) StartInBackground(ctx context.Context, vault domain.VaultID, path string, spoken language.Language, retry func()) (State, error) {
 	if t.IsRunning(vault, path) {
 		return StateRunning, nil
-	}
-	spoken, err := language.Find(t.deps.GetLanguage())
-	if err != nil {
-		return 0, err
 	}
 	listing, err := t.deps.GetTexts(vault).ListVersions(ctx, path)
 	if err != nil {
@@ -194,17 +191,27 @@ func (t *Transcriber) Resume(ctx context.Context, vault domain.VaultID) error {
 	if err != nil {
 		return err
 	}
+	ready := map[string]bool{}
 	for path, request := range kept {
+		if t.IsRunning(vault, path) {
+			continue
+		}
 		spoken, err := language.Find(request.Language)
 		if err != nil {
 			t.deps.Requests.Remove(ctx, vault, path)
+			continue
+		}
+		if _, checked := ready[spoken.Model]; !checked {
+			ready[spoken.Model] = t.deps.CheckPending(ctx, spoken, vault)
+		}
+		if !ready[spoken.Model] {
 			continue
 		}
 		if _, err := t.start(ctx, ports.Job{Vault: vault, Path: path, Spoken: spoken, Origin: ports.Resumed}, nil); err != nil {
 			return err
 		}
 	}
-	return nil
+	return ctx.Err()
 }
 
 func (t *Transcriber) checkRecording(ctx context.Context, vault domain.VaultID, path string) (language.Language, error) {

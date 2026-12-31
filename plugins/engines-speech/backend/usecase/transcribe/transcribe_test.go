@@ -129,6 +129,9 @@ func (s *scene) restart(t *testing.T) {
 		Files: shownFiles{spaces}, GetTexts: getTexts, Tasks: tasks, Runs: s.runs,
 		Requests:   requests.New(getFolder, transcriptjson.Codec{}, report),
 		CheckModel: s.shelf.Check,
+		CheckPending: func(ctx context.Context, spoken language.Language, _ domain.VaultID) bool {
+			return s.shelf.Check(ctx, spoken) == nil
+		},
 		CheckSound: func(raw []byte) error {
 			_, err := openRecording(raw)
 			return err
@@ -169,6 +172,15 @@ func (s *scene) transcribe(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-s.ended
+}
+
+func (s *scene) startAutomatic(t *testing.T, path string, retry func()) (transcribe.State, error) {
+	t.Helper()
+	spoken, err := language.Find(s.tag)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s.StartInBackground(t.Context(), lectures, path, spoken, retry)
 }
 
 func (s *scene) getKey(tag string) string {
@@ -347,7 +359,7 @@ func TestAnAutomaticRunSkipsARecordingWithATranscriptOfAnyPlugin(t *testing.T) {
 	for isPartial, want := range map[bool]transcribe.State{false: transcribe.StateDone, true: transcribe.StateStarted} {
 		s := newScene(t)
 		s.space.Texts.SetVersions(heron, "", domain.TextVersion{PluginID: "org.example.other", Key: "abc", Kind: "transcript", IsPartial: isPartial})
-		state, err := s.StartInBackground(t.Context(), lectures, heron, nil)
+		state, err := s.startAutomatic(t, heron, nil)
 		if state != want || err != nil {
 			t.Errorf("with a partial transcript %v the start is %v, %v, want %v", isPartial, state, err, want)
 		}
@@ -379,7 +391,7 @@ func TestTheRecordingsOfAVaultAreReadOneAtATime(t *testing.T) {
 	for i := range recordings {
 		path := fmt.Sprintf("birds/%d.wav", i)
 		s.space.Vault.SetFile(path, testsupport.EncodeWAV(16000, 100+i))
-		if _, err := s.StartInBackground(t.Context(), lectures, path, nil); err != nil {
+		if _, err := s.startAutomatic(t, path, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -428,7 +440,7 @@ func TestAnAutomaticRunWhoseModelIsNotDownloadedIsTriedAgain(t *testing.T) {
 	s := newScene(t)
 	s.shelf.waitErr = errNoModel
 	isRetried := false
-	if _, err := s.StartInBackground(t.Context(), lectures, heron, func() { isRetried = true }); err != nil {
+	if _, err := s.startAutomatic(t, heron, func() { isRetried = true }); err != nil {
 		t.Fatal(err)
 	}
 	<-s.ended
@@ -482,7 +494,7 @@ func TestAFailedRecordingIsTranscribedAgainOnlyWhenAPersonAsks(t *testing.T) {
 	}
 
 	s.shelf.recognizer.OnPiece = nil
-	if _, err := s.StartInBackground(t.Context(), lectures, heron, nil); err != nil {
+	if _, err := s.startAutomatic(t, heron, nil); err != nil {
 		t.Fatal(err)
 	}
 	<-s.ended
@@ -504,7 +516,7 @@ func TestAnAutomaticRunTranscribesARecordingAfterTheHostStoredNoTranscript(t *te
 	s.transcribe(t)
 	s.space.Texts.SetError("PutVersion partial", nil)
 
-	if _, err := s.StartInBackground(t.Context(), lectures, heron, nil); err != nil {
+	if _, err := s.startAutomatic(t, heron, nil); err != nil {
 		t.Fatal(err)
 	}
 	<-s.ended

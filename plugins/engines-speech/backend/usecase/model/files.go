@@ -26,6 +26,7 @@ type Files struct {
 
 	mu      sync.Mutex
 	fetches map[string]*fetch
+	pending map[string]*download
 	wg      sync.WaitGroup
 }
 
@@ -39,15 +40,22 @@ type fetch struct {
 func NewFiles(fetchFile FetchFile, clock ports.Clock) *Files {
 	return &Files{
 		fetch: fetchFile, clock: clock, closing: make(chan struct{}), closeOnce: sync.Once{},
-		mu: sync.Mutex{}, fetches: map[string]*fetch{}, wg: sync.WaitGroup{},
+		mu: sync.Mutex{}, fetches: map[string]*fetch{}, pending: map[string]*download{}, wg: sync.WaitGroup{},
 	}
 }
 
 // Find returns the paths of the files in the order of the ids. Where one is not on this device its download goes on in
 // the background and Find returns ports.ErrModelMissing.
 func (f *Files) Find(ctx context.Context, ids ...string) ([]string, error) {
-	running := f.startFetches(ctx, ids)
-	timeout := f.clock.StartTimer(lookupTime)
+	return waitForFiles(ctx, f.startFetches(ctx, ids), f.clock.StartTimer(lookupTime))
+}
+
+// Wait returns the paths of the files in the order of the ids once all are on this device.
+func (f *Files) Wait(ctx context.Context, ids ...string) ([]string, error) {
+	return waitForFiles(ctx, f.startFetches(ctx, ids), nil)
+}
+
+func waitForFiles(ctx context.Context, running []*fetch, timeout <-chan time.Time) ([]string, error) {
 	for _, one := range running {
 		select {
 		case <-one.done:
@@ -60,22 +68,11 @@ func (f *Files) Find(ctx context.Context, ids ...string) ([]string, error) {
 	return getPaths(running)
 }
 
-// Wait returns the paths of the files in the order of the ids once all are on this device.
-func (f *Files) Wait(ctx context.Context, ids ...string) ([]string, error) {
-	running := f.startFetches(ctx, ids)
-	for _, one := range running {
-		select {
-		case <-one.done:
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-	}
-	return getPaths(running)
-}
-
 // Close ends the downloads and waits for them.
 func (f *Files) Close() {
+	f.mu.Lock()
 	f.closeOnce.Do(func() { close(f.closing) })
+	f.mu.Unlock()
 	f.wg.Wait()
 }
 
@@ -101,6 +98,13 @@ func (f *Files) startFetches(ctx context.Context, ids []string) []*fetch {
 func (f *Files) startFetch(ctx context.Context, id string) *fetch {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	select {
+	case <-f.closing:
+		done := make(chan struct{})
+		close(done)
+		return &fetch{done: done, path: "", err: context.Canceled}
+	default:
+	}
 	// The host knows whether a file is still there, so the path of an earlier call is not kept.
 	if one, isRunning := f.fetches[id]; isRunning {
 		return one
@@ -108,23 +112,31 @@ func (f *Files) startFetch(ctx context.Context, id string) *fetch {
 	one := &fetch{done: make(chan struct{}), path: "", err: nil}
 	f.fetches[id] = one
 	f.wg.Go(func() {
-		fetchCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+		fetchCtx, cancel := f.withClosing(ctx)
 		defer cancel()
-		go func() {
-			select {
-			case <-f.closing:
-				cancel()
-			case <-fetchCtx.Done():
-			}
-		}()
 		one.path, one.err = f.fetch(fetchCtx, id)
 		if one.err != nil {
 			one.err = fmt.Errorf("fetch the speech model %s: %w", id, one.err)
 		}
 		f.mu.Lock()
 		delete(f.fetches, id)
-		f.mu.Unlock()
+		if one.err == nil {
+			f.notifyDownload(id)
+		}
 		close(one.done)
+		f.mu.Unlock()
 	})
 	return one
+}
+
+func (f *Files) withClosing(parent context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(context.WithoutCancel(parent))
+	go func() {
+		select {
+		case <-f.closing:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	return ctx, cancel
 }
