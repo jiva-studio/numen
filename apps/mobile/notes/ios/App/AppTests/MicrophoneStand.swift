@@ -33,6 +33,10 @@ final class MicrophoneStand {
         }
     }
 
+    func checkPermissions() async throws -> String? {
+        try await send("checkPermissions", [:]) { $0.checkPermissions($1) }["microphone"] as? String
+    }
+
     func openAudio() async throws -> String {
         let answer = try await send("openAudio", [:]) { $0.openAudio($1) }
         return try XCTUnwrap(answer["sourceId"] as? String)
@@ -81,7 +85,9 @@ final class InventedInput: MicrophoneInput {
     private let queue = DispatchQueue(label: "invented input")
     private var onBuffer: ((AVAudioPCMBuffer) -> Void)?
     private var starts: [SessionSettings] = []
+    private var requests = 0
 
+    var permission = MicrophonePermission.granted
     var isPermitted = true
     var isAvailable = true
 
@@ -91,10 +97,14 @@ final class InventedInput: MicrophoneInput {
     }
 
     var isRunning: Bool { lock.withLock { onBuffer != nil } }
+    var permissionRequestCount: Int { lock.withLock { requests } }
     /// The audio session at each start of the input.
     var sessionsAtStart: [SessionSettings] { lock.withLock { starts } }
 
+    func getPermission() -> MicrophonePermission { permission }
+
     func requestPermission(_ onAnswer: @escaping (Bool) -> Void) {
+        lock.withLock { requests += 1 }
         let isPermitted = isPermitted
         queue.async { onAnswer(isPermitted) }
     }

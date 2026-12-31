@@ -45,6 +45,7 @@ function createDeferred<T>() {
 function createCapture() {
   const listeners = new Set<{ event: string; listener: (payload: never) => void }>()
   return {
+    checkPermissions: async () => ({ microphone: 'granted' as const }),
     openAudio: vi.fn(async () => ({ sourceId: SOURCE })),
     closeAudio: vi.fn(async (_request: { sourceId: string; shouldDiscard: boolean }) => undefined),
     addListener: async (event: string, listener: (payload: never) => void) => {

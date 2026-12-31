@@ -132,6 +132,7 @@ function getLevel(): number {
         },
         dictationError: dictation.error.value,
         refusedDictation: dictation.refused.value,
+        isMicrophoneUndecided: services.dictation.isMicrophoneUndecided,
         subscriptionRequest: chosenPlan,
       }"
       :plugins="{

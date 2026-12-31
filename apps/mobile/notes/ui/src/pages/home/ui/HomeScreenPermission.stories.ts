@@ -1,4 +1,7 @@
-/** The question for the permission to send data to AI companies: before the first message, and with the services off. */
+/**
+ * The question for the permission to send data to AI companies: before the first message and the
+ * first dictation, and with the services off.
+ */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { getButton, openView } from '@/testing/home'
@@ -25,6 +28,30 @@ export const TheFirstMessage: Story = {
     await expectCard(canvasElement)
     await expect(field).toHaveValue('Move the review to Friday')
     await expect(field).not.toHaveFocus()
+  },
+}
+
+async function startDictation(canvasElement: HTMLElement): Promise<void> {
+  await userEvent.click(getButton(canvasElement, 'Ask Numen'))
+  await userEvent.click(getButton(canvasElement, 'Start dictation'))
+  await expectCard(canvasElement)
+}
+
+/** The first dictation waits for the card, whose last line says that the phone asks for the microphone next. */
+export const TheFirstDictation: Story = {
+  parameters: { trouble: { aiPermission: 'undecided' }, isMicrophoneUndecided: true },
+  play: async ({ canvasElement }) => {
+    await startDictation(canvasElement)
+    await expect(within(canvasElement).getByText('Next, the phone asks for the microphone.')).toBeVisible()
+  },
+}
+
+/** The card has no line about a microphone the system already asked for. */
+export const ADictationWithTheMicrophoneAllowed: Story = {
+  parameters: { trouble: { aiPermission: 'undecided' } },
+  play: async ({ canvasElement }) => {
+    await startDictation(canvasElement)
+    await expect(within(canvasElement).queryByText('Next, the phone asks for the microphone.')).toBeNull()
   },
 }
 

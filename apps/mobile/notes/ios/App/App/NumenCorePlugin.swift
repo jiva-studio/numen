@@ -10,6 +10,7 @@ final class NumenCorePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setDarkMode", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "checkPermissions", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "openAudio", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "closeAudio", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "checkScreenLock", returnType: CAPPluginReturnPromise),
@@ -65,6 +66,11 @@ final class NumenCorePlugin: CAPPlugin, CAPBridgedPlugin {
             self?.bridge?.viewController?.view.window?.overrideUserInterfaceStyle = style
             call.resolve()
         }
+    }
+
+    /// Answers the permission for the microphone and shows no question.
+    @objc override func checkPermissions(_ call: CAPPluginCall) {
+        call.resolve(["microphone": microphone.getPermission().rawValue])
     }
 
     /// Requests microphone access and starts a recording into the core.

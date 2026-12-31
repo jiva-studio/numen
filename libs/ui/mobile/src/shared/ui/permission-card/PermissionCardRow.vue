@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** One kind of data a permission is for, and who receives it, on a second line where one is too narrow for both. */
+/** One kind of data a permission is for, and who receives it on a second line. */
 import type { PermissionRow } from './PermissionCard.types'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -9,39 +9,30 @@ defineProps<PermissionRow>()
 <template>
   <div class="permission-row">
     <component :is="icon" class="permission-row__icon" aria-hidden="true" />
-    <dt class="permission-row__data">{{ data }}</dt>
+    <dt>{{ data }}</dt>
     <dd class="permission-row__receiver">{{ receiver }}</dd>
   </div>
 </template>
 
 <style scoped>
 .permission-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: center;
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  column-gap: 0.875rem;
   align-items: center;
-  column-gap: 0.75rem;
-  box-sizing: border-box;
-  min-block-size: 2.625rem;
-  padding-block: 0.25rem;
+  padding-block: 0.4375rem;
 }
 
 .permission-row__icon {
-  flex: none;
+  grid-row: span 2;
   inline-size: 1.25rem;
   block-size: 1.25rem;
   color: var(--numen-accent);
 }
 
-.permission-row__data {
-  flex: 1 0 auto;
-  max-inline-size: calc(100% - 2rem);
-}
-
 .permission-row__receiver {
   margin: 0;
-  margin-inline-start: auto;
   color: var(--numen-hushed);
-  text-align: end;
+  font-size: 0.875em;
 }
 </style>

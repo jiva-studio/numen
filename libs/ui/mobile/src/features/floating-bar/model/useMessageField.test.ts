@@ -238,13 +238,35 @@ describe('a tap the lock keeps from its action', () => {
     expect(ports.isOpen.value).toBe(true)
   })
 
-  it('leaves the other taps their actions while only the sending is locked', () => {
+  it('opens the field and reports the start of a dictation while the sending is locked', () => {
     const { ports, field } = createField('', false, false, 'send')
     tap(field.agentPress)
     expect(ports.isOpen.value).toBe(true)
-    tap(field.agentPress)
-    expect(ports.record).toHaveBeenCalledExactlyOnceWith('start')
     expect(ports.reportLocked).not.toHaveBeenCalled()
+    tap(field.agentPress)
+    expect(ports.reportLocked).toHaveBeenCalledExactlyOnceWith('start')
+    expect(ports.record).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['agentPress', '', false],
+    ['microphonePress', 'peas', true],
+  ] as const)('reports a finger that holds %s once and ends the hold', (name, text, isOpen) => {
+    const { ports, field, manual } = createField(text, isOpen, false, 'send')
+    pressDown(field[name])
+    manual.fire()
+    lift()
+    tap(field[name])
+    expect(ports.reportLocked).toHaveBeenCalledExactlyOnceWith('start')
+    expect(ports.record).not.toHaveBeenCalled()
+    expect(ports.isOpen.value).toBe(isOpen)
+  })
+
+  it('reports a tap on the microphone next to Send while the sending is locked', () => {
+    const { ports, field } = createField('peas', true, false, 'send')
+    tap(field.microphonePress)
+    expect(ports.reportLocked).toHaveBeenCalledExactlyOnceWith('start')
+    expect(ports.record).not.toHaveBeenCalled()
   })
 
   it.each([

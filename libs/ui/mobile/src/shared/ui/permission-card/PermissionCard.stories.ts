@@ -1,8 +1,8 @@
-/** The question for a permission above the floating bar: short names, names that need a second line, and large text. */
+/** The question for a permission above the floating bar: short names, a note under them, and long names in large text. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { Globe, Mic, NotebookPen } from '@lucide/vue'
 import { markRaw } from 'vue'
-import { expect, fn, userEvent, within } from 'storybook/test'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import PermissionCard from './PermissionCard.vue'
 import type { PermissionCardProps } from './PermissionCard.types'
 
@@ -61,13 +61,22 @@ export const APermissionCard: Story = {
   },
 }
 
+/** A quieter line under the rows says what follows Allow. */
+export const WithANote: Story = {
+  args: { note: 'Next, the gardener asks for the key of the shed.' },
+  play: async ({ canvasElement }) => {
+    const note = within(canvasElement).getByText('Next, the gardener asks for the key of the shed.')
+    await waitFor(() => expect(note).toBeVisible())
+  },
+}
+
 const LONG_ROWS: PermissionCardProps['rows'] = [
   { icon: markRaw(NotebookPen), data: 'Планы и заметки', receiver: 'Питомник через библиотеку' },
   { icon: markRaw(Globe), data: 'Поиск семян', receiver: 'Библиотека семян' },
   { icon: markRaw(Mic), data: 'Голос', receiver: 'Этот телефон или питомник' },
 ]
 
-/** Names too long for one line: the receiver goes to a second line of its row, and nothing is cut. */
+/** Names too long for one line go on over more lines, and nothing is cut. */
 export const LongNamesInLargeText: Story = {
   args: {
     title: 'Разрешить садовнику?',

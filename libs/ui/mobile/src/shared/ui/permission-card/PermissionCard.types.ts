@@ -7,11 +7,12 @@ export interface PermissionRow {
   readonly receiver: string
 }
 
-/** What a permission card says: its question, why it is asked, the data by kind, and the names of its buttons. */
+/** What a permission card says: its question, why it is asked, the data by kind, a note on what follows, and the names of its buttons. */
 export interface PermissionCardProps {
   readonly title: string
   readonly text: string
   readonly rows: readonly PermissionRow[]
+  readonly note?: string
   readonly policyLabel: string
   readonly refuseLabel: string
   readonly allowLabel: string

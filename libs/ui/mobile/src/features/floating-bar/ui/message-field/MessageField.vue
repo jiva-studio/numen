@@ -13,7 +13,7 @@
  * it into the button. A swipe down or Escape closes the field, stops a running
  * dictation and keeps the text as a draft; while the final words of a dictation
  * arrive neither closes it.
- * A tap the `lock` keeps from its action is reported as `locked` and changes nothing; with every tap locked the
+ * A press the `lock` keeps from its action is reported as `locked` and changes nothing; with every tap locked the
  * button is grey.
  * Clear, under a long text, empties it. A pinned field stays open. The `lead`
  * slot is a button at the start of the field, beside Clear under a long text; without it a field of one line has Back

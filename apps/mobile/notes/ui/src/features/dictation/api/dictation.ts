@@ -1,6 +1,7 @@
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf'
 import { createConnectionCallClient, type ConnectionCallFailure } from '@numen/core-client'
 import { asFailure, asValue } from '@numen/result'
+import { reportFailure } from '@numen/ui'
 import { speech } from '@numen/plugin-sdk/contracts'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatError, logCallFailure } from '@/shared/api/errors'
@@ -44,6 +45,17 @@ async function getFailureLine(
   return (await readLimitLine()) ?? t('common.limitReached')
 }
 
+async function isMicrophoneUndecided(
+  capture: Pick<NumenCorePlugin, 'checkPermissions'>,
+): Promise<boolean> {
+  try {
+    return (await capture.checkPermissions()).microphone === 'prompt'
+  } catch (error) {
+    reportFailure(error)
+    return false
+  }
+}
+
 /**
  * Opens the native microphone and reads the recognition through a core connection. An unavailable connection that
  * gives the time to ask again is one whose speech model is downloading. While `isAllowed` says that speech may not leave
@@ -51,7 +63,7 @@ async function getFailureLine(
  */
 export function createDictationApi(
   rpc: MobileClients['connectionCalls'],
-  capture: Pick<NumenCorePlugin, 'openAudio' | 'closeAudio' | 'addListener'>,
+  capture: Pick<NumenCorePlugin, 'openAudio' | 'closeAudio' | 'checkPermissions' | 'addListener'>,
   readLimitLine: ReadLimitLine,
   isAllowed: () => boolean = () => true,
 ) {
@@ -59,6 +71,7 @@ export function createDictationApi(
     !isAllowed() && isUnavailable(failure) ? NOT_ALLOWED : getFailureLine(failure, readLimitLine)
   const client = createConnectionCallClient(rpc)
   return {
+    isMicrophoneUndecided: () => isMicrophoneUndecided(capture),
     async open() {
       try {
         const { sourceId } = await capture.openAudio()

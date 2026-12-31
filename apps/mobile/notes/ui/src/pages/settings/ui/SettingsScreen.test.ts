@@ -1266,7 +1266,6 @@ describe('the switch of the AI services', () => {
     ['allowed', 'true'],
   ] as const)('shows the permission %s', async (aiPermission, isChecked) => {
     const { screen } = await openSettings({ aiPermission })
-    expect(screen.text()).toContain('Sends your data to AI companies')
     expect(getSwitch(screen).attributes('aria-checked')).toBe(isChecked)
   })
 

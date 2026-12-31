@@ -13,7 +13,8 @@ type WaitingTap = Exclude<AgentTap, 'stop'>
 
 /**
  * What the question works with. `getPlace` names what is on the screen, and `isFieldPinned` says that the message field is
- * open for good. `getRefusedDictation` gives a new object for each dictation that needs the permission.
+ * open for good. `getRefusedDictation` gives a new object for each dictation that needs the permission, and
+ * `isMicrophoneUndecided` says that the system has not asked for the microphone yet.
  */
 interface AiPermissionOptions {
   readonly api: AiPermissionApi
@@ -22,6 +23,7 @@ interface AiPermissionOptions {
   readonly getPlace: () => string
   readonly isFieldPinned: () => boolean
   readonly getRefusedDictation: () => object | null | undefined
+  readonly isMicrophoneUndecided: (() => Promise<boolean>) | undefined
   readonly getModel: () => Promise<Result<ChosenModel, string>>
   readonly send: (text: string) => void
   readonly startDictation: () => void
@@ -38,11 +40,13 @@ function getLock(state: AiPermissionState | undefined): AgentLock {
  * The question for the permission to send data to AI companies. The tap that needs it waits while the
  * card is open: "Allow" carries it out, and "Not now" turns the services off, after which each tap on the agent button
  * asks again. Another place on the screen closes the card with nothing decided, and the text stays in the field.
+ * `hasMicrophonePrompt` says that the system asks for the microphone once "Allow" starts the waiting dictation.
  */
 export function useAiPermission(options: AiPermissionOptions) {
   const { api, message, isComposing } = options
   const report = createFailureReporter(options.onFailure)
   const waiting = ref<WaitingTap>()
+  const hasMicrophonePrompt = ref(false)
   const receiver = ref(api.getReceiver(undefined))
 
   async function readReceiver(): Promise<void> {
@@ -53,6 +57,7 @@ export function useAiPermission(options: AiPermissionOptions) {
   async function ask(tap: WaitingTap): Promise<void> {
     if (api.state.value === undefined) await api.load()
     if (api.state.value === 'allowed') return carryOut(tap)
+    hasMicrophonePrompt.value = tap === 'start' && (await options.isMicrophoneUndecided?.()) === true
     waiting.value = tap
     await readReceiver()
   }
@@ -101,6 +106,7 @@ export function useAiPermission(options: AiPermissionOptions) {
       isAsking: waiting.value !== undefined,
       lock: getLock(api.state.value),
       receiver: receiver.value,
+      hasMicrophonePrompt: hasMicrophonePrompt.value,
     })),
     ask: (tap: AgentTap): void => {
       if (tap !== 'stop') runInBackground(ask(tap), reportFailure)

@@ -1,11 +1,13 @@
 /** A row that is on or off: a tap anywhere on it turns it over. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { ref } from 'vue'
+import { markRaw, ref, type Component } from 'vue'
+import { Leaf } from '@lucide/vue'
 import { expect, fn, userEvent, within } from 'storybook/test'
 import SwitchRow from './SwitchRow.vue'
 
 interface Knobs {
   title: string
+  icon?: Component
   detail: string
   isOn: boolean
   onChange?: (isOn: boolean) => void
@@ -20,7 +22,7 @@ const meta: Meta<Knobs> = {
     setup: () => ({ args, isOn: ref(args.isOn) }),
     template: `
       <div style="padding: 1rem; max-inline-size: 24rem">
-        <SwitchRow v-model="isOn" :title="args.title" :detail="args.detail"
+        <SwitchRow v-model="isOn" :title="args.title" :icon="args.icon" :detail="args.detail"
           @update:model-value="args.onChange?.($event)" />
       </div>
     `,
@@ -37,6 +39,14 @@ export const TurnsOnByItsName: Story = {
     await userEvent.click(canvas.getByText('Water at dawn'))
     await expect(args.onChange).toHaveBeenCalledWith(true)
     await expect(canvas.getByRole('switch')).toBeChecked()
+  },
+}
+
+/** An icon before the name, which stays the only name of the switch. */
+export const WithAnIcon: Story = {
+  args: { icon: markRaw(Leaf) },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('switch', { name: 'Water at dawn' })).toBeVisible()
   },
 }
 

@@ -3,7 +3,7 @@
  * `scripts/dev.mjs` passes as `VITE_NUMEN_DEV_CORE`, a screen lock that a desktop browser does not have, and the
  * clipboard for shared text.
  */
-import { WebPlugin } from '@capacitor/core'
+import { WebPlugin, type PermissionState } from '@capacitor/core'
 import type { NumenCorePlugin } from './numenCore'
 
 interface DevCore {
@@ -56,6 +56,10 @@ function readDevCore(line: string | undefined): DevCore {
 }
 
 class DevMicrophone extends WebPlugin {
+  checkPermissions(): Promise<{ microphone: PermissionState }> {
+    return Promise.resolve({ microphone: 'prompt' })
+  }
+
   openAudio(): Promise<never> {
     return Promise.reject(new Error('The development browser has no native microphone.'))
   }
@@ -82,5 +86,5 @@ export function createDevNumenCore(
     setDarkMode: () => answer(() => undefined),
     openFile: () =>
       Promise.reject(new Error('The development browser opens no file in another app.')),
-  } satisfies Omit<NumenCorePlugin, 'openAudio' | 'closeAudio' | 'addListener'>)
+  } satisfies Omit<NumenCorePlugin, 'checkPermissions' | 'openAudio' | 'closeAudio' | 'addListener'>)
 }
