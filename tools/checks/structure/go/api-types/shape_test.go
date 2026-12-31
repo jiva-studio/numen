@@ -26,6 +26,8 @@ const (
 
 type Count int
 
+const Zero Count = 0
+
 type Book struct {
 	Title string 'json:"title"'
 }
@@ -85,6 +87,13 @@ type Payload struct {
 `),
 	})
 	pkgs := load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./...")
+	count, ok := pkgs[0].Types.Scope().Lookup("Count").Type().(*types.Named)
+	if !ok {
+		t.Fatal("Count is not a named type")
+	}
+	if values := listEnumValues(count); len(values) != 0 {
+		t.Errorf("numeric constants give string values %q, want none", values)
+	}
 	text, number, boolean := shape{Kind: kindString}, shape{Kind: kindNumber}, shape{Kind: kindBoolean}
 	book := newObject("title", false)
 	want := map[string]field{
@@ -150,5 +159,12 @@ func TestShapeBuilder_HandlesATypeOutsideAnyPackage(t *testing.T) {
 	label := types.NewNamed(name, types.Typ[types.String], nil)
 	if got := (shapeBuilder{}).getShape(label, nil); got.Kind != kindString || len(got.Values) != 0 {
 		t.Errorf("shape = %+v, want a string without enum values", got)
+	}
+}
+
+func TestJSONTag_IgnoresOtherTagNamespaces(t *testing.T) {
+	name, options, isSkipped := readJSONTag(`yaml:"other,omitempty"`)
+	if name != "" || options != nil || isSkipped {
+		t.Errorf("tag = %q, %v, %v, want no JSON name or options and a visible field", name, options, isSkipped)
 	}
 }
