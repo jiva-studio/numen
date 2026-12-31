@@ -22,6 +22,20 @@ enum AppStoreMapping {
         }
     }
 
+    /// Returns the type and the code of the error, with the error under it in brackets, such as "StoreKitError.unknown".
+    static func getDetail(_ error: Error) -> String {
+        switch error {
+        case let failure as AppStoreFailure: return failure.rawValue
+        case StoreKitError.systemError(let cause): return "StoreKitError.systemError (\(getDetail(cause)))"
+        case StoreKitError.networkError(let cause): return "StoreKitError.networkError (\(getDetail(cause)))"
+        case is StoreKitError, is Product.PurchaseError: return "\(type(of: error)).\(error)"
+        default:
+            let other = error as NSError
+            let cause = other.underlyingErrors.first.map { " (\(getDetail($0)))" } ?? ""
+            return "\(other.domain) \(other.code)\(cause)"
+        }
+    }
+
     /// Returns the price in millionths of its currency.
     static func getPriceMicros(_ price: Decimal) -> Int {
         var exact = price * 1_000_000

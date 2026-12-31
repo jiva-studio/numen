@@ -5,9 +5,15 @@ import type { PlanOffer } from '../lib/offeredPlans'
 
 /**
  * Why the store did not answer: it cannot be reached, it allows no purchases on this phone or for this account, it does
- * not sell the product here, or a reason that is not known.
+ * not sell the product here, or another error.
  */
-export type StoreFailure = 'noConnection' | 'billingUnavailable' | 'notOffered' | 'failed'
+export type StoreFailureReason = 'noConnection' | 'billingUnavailable' | 'notOffered' | 'failed'
+
+/** `message` is the error of the store, given with `failed` when the plugin tells it. */
+export interface StoreFailure {
+  readonly reason: StoreFailureReason
+  readonly message?: string
+}
 
 /** The offer to buy, and the id of the account server that the store keeps with the purchase. */
 export interface PurchaseRequest {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Why a purchase gave no subscription, on a card; the text of Numen Account replaces that of the phone. */
+/** Why a purchase gave no subscription, on a card; the text of Numen Account or the error of the store replaces that of the phone. */
 import { NoticeCard } from '@numen/mobile-ui'
 import type { StoreName } from '@/entities/subscription'
 import { t } from '@/shared/lib/t'

@@ -6,6 +6,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { effectScope, nextTick, shallowRef } from 'vue'
 import { asValue } from '@numen/result'
+import { reportFailure, runInBackground } from '@numen/ui'
+import { createManualTimer } from '@/shared/testing/manualTimer'
+import { PLANS } from '@/testing/settings/phone'
 import { NO_NETWORK } from '@/testing/settings/phoneCore'
 import {
   acceptPurchases,
@@ -33,17 +36,19 @@ const scopes: ReturnType<typeof effectScope>[] = []
 async function startPurchases(...setup: Parameters<typeof createPurchasePhone>) {
   const phone = await createPurchasePhone(...setup)
   const account = shallowRef<string | undefined>('invented-account')
+  const manual = createManualTimer()
   const scope = effectScope()
   scopes.push(scope)
   const purchase = scope.run(() =>
     useStorePurchase({
       purchases: phone.purchases,
       subscription: phone.subscription,
+      timer: manual.timer,
       getAccount: () => account.value,
     }),
   )
   if (purchase === undefined) throw new Error('the scope ran nothing')
-  return { ...phone, account, scope, purchase }
+  return { ...phone, account, scope, purchase, manual }
 }
 
 async function loadPlans(...setup: Parameters<typeof startPurchases>) {
@@ -127,6 +132,79 @@ describe('the offers', () => {
     const { purchase } = await loadPlans({}, { offers: [] })
 
     expect(purchase.notice.value).toStrictEqual({ reason: 'notOffered' })
+  })
+
+  it('have the reason of the account server while its plans were not read, and are loaded once they are', async () => {
+    const phone = await loadPlans({ plans: NO_NETWORK })
+    expect(phone.purchase.notice.value).toStrictEqual(SERVER_FAILED)
+    expect(phone.store.countCalls('getOffers')).toBe(0)
+
+    phone.core.state.plans = { plans: PLANS }
+    await phone.purchase.loadOffers()
+
+    expectPlansOffered(phone)
+  })
+
+  it('have a reason of their own when the account server has no plans', async () => {
+    const { store, purchase } = await loadPlans({ plans: { plans: [] } })
+
+    expect(purchase.notice.value).toStrictEqual({ reason: 'noServerPlans' })
+    expect(store.countCalls('getOffers')).toBe(0)
+  })
+
+  it.each([
+    ['offers', 'offersTimedOut', ({ store }: Phone) => store.holdOffers()],
+    ['purchases', 'purchasesTimedOut', ({ store }: Phone) => store.holdPurchases()],
+    [
+      'plans of the account server',
+      'plansTimedOut',
+      ({ core }: Phone) => {
+        core.state.plans = { plans: PLANS }
+        const held = core.hold('ListPlans')
+        return () => runInBackground(held.answer(), reportFailure)
+      },
+    ],
+  ] as const)('have a reason when the %s do not come in time, until they come', async (what, reason, hold) => {
+    const phone = await startPurchases(what.startsWith('plans') ? { plans: NO_NETWORK } : {})
+    const answer = hold(phone)
+    const loading = phone.purchase.loadOffers()
+    await flushPromises()
+    expect(phone.purchase.notice.value).toBeUndefined()
+
+    phone.manual.fire()
+    expect(phone.purchase.notice.value).toStrictEqual({ reason })
+
+    answer()
+    await loading
+    expectPlansOffered(phone)
+  })
+
+  it('stay when a later load gets no answer in time', async () => {
+    const phone = await loadPlans()
+    const answer = phone.store.holdOffers()
+    const loading = phone.purchase.loadOffers()
+    await flushPromises()
+
+    phone.manual.fire()
+
+    expectPlansOffered(phone)
+    answer()
+    await loading
+  })
+
+  it('leave no timer once they are read, or when the scope stops before the answer', async () => {
+    const { store, purchase, scope, manual } = await loadPlans()
+    expect(manual.pending.size).toBe(0)
+    const answer = store.holdOffers()
+    const loading = purchase.loadOffers()
+    await flushPromises()
+    expect(manual.pending.size).toBe(1)
+
+    scope.stop()
+
+    expect(manual.pending.size).toBe(0)
+    answer()
+    await loading
   })
 
   it('have the reason of the last load, and none after a load that worked', async () => {

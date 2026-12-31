@@ -58,6 +58,30 @@ describe('the card of a purchase', () => {
       "The reason isn't known. Try again later.",
     ],
     [
+      'noServerPlans',
+      IN_APP_STORE,
+      "Purchases aren't available right now",
+      'The Numen server has no plans for the App Store.',
+    ],
+    [
+      'plansTimedOut',
+      IN_APP_STORE,
+      "The Numen server isn't answering",
+      "It didn't send the plans. Try again later.",
+    ],
+    [
+      'offersTimedOut',
+      IN_GOOGLE_PLAY,
+      "Google Play isn't answering",
+      "It didn't send the plans and prices. Try again later.",
+    ],
+    [
+      'purchasesTimedOut',
+      IN_APP_STORE,
+      "The App Store isn't answering",
+      "It didn't send the purchases of your Apple Account. Try again later.",
+    ],
+    [
       'unconfirmed',
       IN_APP_STORE,
       'Paid, waiting for confirmation',

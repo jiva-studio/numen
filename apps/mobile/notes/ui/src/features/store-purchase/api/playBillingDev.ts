@@ -2,9 +2,9 @@
  * rejects as on a phone without it. */
 import { WebPlugin } from '@capacitor/core'
 import type { PlayBillingPlugin } from './playBilling'
-import type { StoreFailure } from './store'
+import type { StoreFailureReason } from './store'
 
-const FAILURE: StoreFailure = 'billingUnavailable'
+const FAILURE: StoreFailureReason = 'billingUnavailable'
 
 const reject = (): Promise<never> =>
   Promise.reject(Object.assign(new Error(FAILURE), { code: FAILURE }))

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { effectScope, shallowRef } from 'vue'
 import type { SubscriptionPlan } from '@/entities/subscription'
+import { createManualTimer } from '@/shared/testing/manualTimer'
 import { returnToApp } from '@/shared/testing/screen'
 import { createPurchasePhone } from '@/testing/settings/purchasePhone'
 import { useOfferRefresh } from './useOfferRefresh'
@@ -15,7 +16,12 @@ async function startRefresh() {
   const plans = shallowRef<readonly SubscriptionPlan[]>(subscription.known.value?.plans ?? [])
   scope = effectScope()
   scope.run(() => {
-    const purchase = useStorePurchase({ purchases, subscription, getAccount: () => 'invented' })
+    const purchase = useStorePurchase({
+      purchases,
+      subscription,
+      timer: createManualTimer().timer,
+      getAccount: () => 'invented',
+    })
     useOfferRefresh(purchase, () => plans.value)
   })
   await flushPromises()

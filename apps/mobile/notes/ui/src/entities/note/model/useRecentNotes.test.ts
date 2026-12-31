@@ -3,33 +3,13 @@ import { describe, expect, it } from 'vitest'
 import { effectScope } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import type { Timer } from '@numen/mobile-ui'
+import { createManualTimer } from '@/shared/testing/manualTimer'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { useRecentNotes, type RecentStorage } from './useRecentNotes'
 
 function createStorage(kept: Record<string, string> = {}) {
   const storage = createMemoryStorage(kept)
   return { storage, items: storage.items }
-}
-
-function createManualTimer() {
-  const pending = new Map<number, () => void>()
-  let last = 0
-  const timer: Timer = {
-    start: (run) => {
-      last += 1
-      pending.set(last, run)
-      return last
-    },
-    stop: (handle) => {
-      pending.delete(handle)
-    },
-  }
-  const fire = (): void => {
-    const runs = [...pending.values()]
-    pending.clear()
-    runs.forEach((run) => run())
-  }
-  return { timer, pending, fire }
 }
 
 function useRecent(vaultId: string, storage: RecentStorage, timer: Timer) {
