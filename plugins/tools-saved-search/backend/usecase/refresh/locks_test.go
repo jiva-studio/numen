@@ -7,7 +7,7 @@ import (
 	"testing/synctest"
 )
 
-func TestABatchHoldsTheVaultUntilItEnds(t *testing.T) {
+func TestTheVaultRunsOnlyOneBatchAtATime(t *testing.T) {
 	locks := newVaultLocks()
 	release, err := locks.lockBatch(t.Context(), unitVault)
 	if err != nil {
@@ -22,7 +22,7 @@ func TestABatchHoldsTheVaultUntilItEnds(t *testing.T) {
 	}
 }
 
-func TestCanceledWaitersLeaveTheOtherRunsInOrder(t *testing.T) {
+func TestCanceledWaitersDoNotBlockLaterRuns(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		locks := newVaultLocks()
 		release, err := locks.lockInteractive(t.Context(), unitVault)

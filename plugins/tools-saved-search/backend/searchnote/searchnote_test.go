@@ -131,7 +131,10 @@ func TestReadReportsANoteWithoutABlock(t *testing.T) {
 func TestReadReportsASecondBlock(t *testing.T) {
 	raw := "---\ntype: search\n---\n```numen-query\nwords(\"gale\")\n```\n\n```numen-query\nwords(\"tide\")\n```\n"
 
-	_, problems := read(raw)
+	definition, problems := read(raw)
+	if definition.Title != "Harbor master- winter storms" {
+		t.Errorf("definition = %+v, want the file name", definition)
+	}
 
 	problem := findProblem(t, problems, "problem.secondBlock")
 	if problem.Line != 1 || problem.Column != 1 {
@@ -145,7 +148,7 @@ func TestReadReportsAnEmptyBlock(t *testing.T) {
 		"blank": "---\ntype: search\n---\n```numen-query\n   \n\n```\n",
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, problems := read(raw); !hasProblem(problems, "problem.emptyBlock") {
+			if definition, problems := read(raw); !hasProblem(problems, "problem.emptyBlock") || definition.Title != "Harbor master- winter storms" {
 				t.Errorf("problems = %+v, want the empty block reported", problems)
 			}
 		})
@@ -154,8 +157,52 @@ func TestReadReportsAnEmptyBlock(t *testing.T) {
 func TestReadRejectsANoteOfAnotherType(t *testing.T) {
 	raw := "---\ntype: deck\n---\n```numen-query\nwords(\"gale\")\n```\n"
 
-	if _, problems := read(raw); findProblem(t, problems, "problem.notASearch").Params["type"] != "deck" {
+	if definition, problems := read(raw); definition.Title != "Harbor master- winter storms" || findProblem(t, problems, "problem.notASearch").Params["type"] != "deck" {
 		t.Errorf("problems = %+v, want the type reported", problems)
+	}
+}
+
+func TestReadUsesTheFileNameForAnEmptyOrNonTextTitle(t *testing.T) {
+	for _, title := range []string{`"   "`, "123"} {
+		definition, problems := read("---\ntype: search\ntitle: " + title + "\n---\n```numen-query\nwords(\"gale\")\n```\n")
+		if len(problems) != 0 || definition.Title != "Harbor master- winter storms" {
+			t.Errorf("title %q gave %+v, %v, want the file name", title, definition, problems)
+		}
+	}
+}
+
+func TestApplyRejectsBrokenFrontmatterAndASecondBlock(t *testing.T) {
+	for _, raw := range []string{"---\n[broken\n---\n", harborNote + "```numen-query\nsecond\n```\n"} {
+		if _, err := searchnote.Apply([]byte(raw), harborQuery); err == nil {
+			t.Errorf("Apply(%q) returned no error", raw)
+		}
+	}
+}
+
+func TestApplyKeepsTheProseWhenRebuildingTheFence(t *testing.T) {
+	for _, body := range []string{"```numen-query\nold\n```\n", "```numen-query\nold\n"} {
+		raw := "---\ntype: search\n---\n" + body
+		if strings.HasSuffix(body, "```\n") {
+			raw += "After the query.\n"
+		}
+		query := "words(\"gale\")\n```"
+		updated, err := searchnote.Apply([]byte(raw), query)
+		if err != nil || !strings.Contains(string(updated), "````numen-query\n"+query+"\n````\n") {
+			t.Errorf("updated = %q, err = %v, want a longer fence", updated, err)
+		}
+		if strings.HasSuffix(raw, "After the query.\n") && !strings.HasSuffix(string(updated), "After the query.\n") {
+			t.Errorf("updated = %q, want the prose after the query", updated)
+		}
+	}
+}
+
+func TestApplySeparatesTheNewBlockFromTheBody(t *testing.T) {
+	for body, between := range map[string]string{"": "\n", "Prose": "\n\n", "Prose\n": "\n"} {
+		raw := "---\ntype: search\n---\n" + body
+		updated, err := searchnote.Apply([]byte(raw), harborQuery)
+		if err != nil || !strings.HasPrefix(string(updated), raw+between+"```numen-query\n") {
+			t.Errorf("updated = %q, err = %v, want %q before the block", updated, err, raw+between)
+		}
 	}
 }
 

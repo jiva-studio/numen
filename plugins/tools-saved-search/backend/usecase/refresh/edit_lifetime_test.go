@@ -28,7 +28,7 @@ func TestTheEndOfAnOldEditKeepsTheCurrentRun(t *testing.T) {
 	}
 }
 
-func TestTheEndOfAWatchLeavesACheckAlone(t *testing.T) {
+func TestClosingTheLastWatchDoesNotCancelAQueryCheck(t *testing.T) {
 	edits := newEdits()
 	key := watchKey{vault: unitVault, path: unitPathA}
 	check, end := edits.start(t.Context(), key, false)
