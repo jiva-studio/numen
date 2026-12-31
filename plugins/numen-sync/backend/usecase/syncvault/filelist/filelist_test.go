@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/pulltest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/missingfiles"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/filelist"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/syncvaulttest"
 )
@@ -67,8 +68,9 @@ func TestReportCompleteListListsTheCloudFilesOfAReceivedShareAfterIndexLoss(t *t
 		Stats:   map[string]domain.FileStat{bookPath: {Path: bookPath, Hash: note.Hash([]byte("the second edition"))}},
 		StatErr: map[string]error{harvest.Path: host.ErrFileAbsent},
 	}}
+	vault := &shareHost{listingHost: listingHost{absent: absent}, files: files}
 	report := filelist.NewReportCompleteList(filelist.Deps{
-		Host: &shareHost{listingHost: listingHost{absent: absent}, files: files}, Records: state, Links: state,
+		Host: vault, Records: state, Links: state, Missing: missingfiles.NewListMissingFiles(vault, nil),
 	})
 	if err := report.ExecuteReceived(t.Context(), "garden", start); err != nil {
 		t.Fatal(err)

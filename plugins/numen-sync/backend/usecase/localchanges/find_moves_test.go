@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/missingfiles"
 )
 
 type findHost struct {
@@ -28,7 +29,8 @@ func newFindFixture() *findFixture {
 	sf, state := newScanFixture(), newDetectFakeState()
 	vault := &findHost{scanFakeHost: scanFakeHost{files: sf.files, store: sf.store}, absent: &detectFakeAbsent{}}
 	detect := NewDetectMoves(DetectDeps{Host: vault, State: state, Clock: sf.clock, Delay: func() time.Duration { return time.Minute }})
-	return &findFixture{scan: sf, state: state, uc: NewFindMoves(NewScanLocalChanges(Deps{Host: vault, State: sf.sightings, Clock: sf.clock}), detect)}
+	scan := NewScanLocalChanges(Deps{Host: vault, State: sf.sightings, Missing: missingfiles.NewListMissingFiles(vault, nil), Clock: sf.clock})
+	return &findFixture{scan: sf, state: state, uc: NewFindMoves(scan, detect)}
 }
 
 func (f *findFixture) add(filePath, content string, modifiedAt time.Time) {

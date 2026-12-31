@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/testsupport/pulltest"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/missingfiles"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/filelist"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/received"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/syncvault/syncvaulttest"
@@ -55,8 +56,9 @@ func TestSyncReceivedShares_StatesTheListOfFilesOnlyAfterACompletePull(t *testin
 			clock, absent := &syncvaulttest.Clock{Time: startedAt}, &pulltest.Absent{}
 			// Scan.pdf was deleted on this device: it has a record and no file.
 			state := &syncvaulttest.State{Records: []transfer.FileRecord{{FileID: []byte{1}, Path: "Scan.pdf", BaseHash: "the scan"}}}
+			vault := &pulltest.Host{Absent: absent, Files: &pulltest.Files{}}
 			files := filelist.NewReportCompleteList(filelist.Deps{
-				Host: &pulltest.Host{Absent: absent, Files: &pulltest.Files{}}, Records: state, Links: state,
+				Host: vault, Records: state, Links: state, Missing: missingfiles.NewListMissingFiles(vault, nil),
 			})
 			pass := received.NewSyncReceivedShares(received.Deps{
 				Receive: &slowShare{clock: clock, result: tc.result, err: tc.pullErr}, Files: files,

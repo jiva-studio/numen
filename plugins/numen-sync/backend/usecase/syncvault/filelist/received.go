@@ -8,7 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/vaultlink"
-	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/missingfiles"
 )
 
 func (u *ReportCompleteList) checkReceivedIndex(ctx context.Context, id domain.VaultID) error {
@@ -41,9 +40,5 @@ func (u *ReportCompleteList) listReceivedFiles(ctx context.Context, id domain.Va
 	if err != nil {
 		return err
 	}
-	missing, err := missingfiles.FindRecords(ctx, u.deps.Host.GetFiles(id), transfer.GetNoteRecords(records), nil)
-	if err != nil {
-		return err
-	}
-	return missingfiles.List(ctx, u.deps.Host.GetAbsent(id), missing, nil)
+	return u.deps.Missing.Execute(ctx, id, transfer.GetNoteRecords(records), nil)
 }

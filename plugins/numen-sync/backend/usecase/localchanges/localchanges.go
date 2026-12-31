@@ -24,13 +24,17 @@ const (
 	unreadableRetry = time.Minute
 )
 
+// MissingFiles lists the cloud files a new index no longer knows.
+type MissingFiles interface {
+	Execute(ctx context.Context, id domain.VaultID, records []transfer.FileRecord, seen map[string]note.FileSnapshot) error
+}
+
 // Deps are what the use case needs. Settle is notified at the time a change it leaves for later is old enough to send,
 // by the rule of note.FileSnapshot.IsSettled, and a minute after a scan that could not read a changed file; it may be nil.
-// Pending holds the removals that wait for an answer.
 type Deps struct {
 	Host    ports.Host
 	State   ports.Sightings
-	Pending ports.PausedStore
+	Missing MissingFiles
 	Clock   ports.Clock
 	Settle  ports.SettleWaker
 }
@@ -96,7 +100,7 @@ func (u *ScanLocalChanges) review(ctx context.Context, in transfer.ScanInput, fr
 	}
 	// The id of the feed is made with the index, which holds the list of the absent files too.
 	if last.FeedID != "" && last.FeedID != end.FeedID {
-		if err := u.listMissingFiles(ctx, in, seen); err != nil {
+		if err := u.deps.Missing.Execute(ctx, in.VaultID, in.Records, seen); err != nil {
 			return err
 		}
 	}

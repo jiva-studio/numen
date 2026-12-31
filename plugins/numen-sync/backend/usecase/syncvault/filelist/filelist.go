@@ -10,15 +10,22 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
+
+// MissingFiles restores the list of cloud files of a received share.
+type MissingFiles interface {
+	Execute(ctx context.Context, id domain.VaultID, records []transfer.FileRecord, seen map[string]note.FileSnapshot) error
+}
 
 // Deps are where the files of a vault are read from.
 type Deps struct {
 	Host      ports.Host
 	Records   ports.Records
 	Links     ports.Links
+	Missing   MissingFiles
 	Sightings ports.Sightings
 }
 

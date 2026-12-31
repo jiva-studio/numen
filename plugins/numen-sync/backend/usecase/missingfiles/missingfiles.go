@@ -8,13 +8,37 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
 )
 
-// FindRecords returns the records of files with a known hash that the vault neither holds nor lists.
-func FindRecords(
+// ListMissingFiles restores the cloud files of a vault after its index changes.
+type ListMissingFiles struct {
+	host    ports.Host
+	pending ports.PausedStore
+}
+
+// NewListMissingFiles takes the removals that wait for an answer. A received share has none.
+func NewListMissingFiles(host ports.Host, pending ports.PausedStore) *ListMissingFiles {
+	return &ListMissingFiles{host: host, pending: pending}
+}
+
+// Execute lists the recorded files that the vault neither holds nor lists, except removals waiting for an answer.
+func (u *ListMissingFiles) Execute(ctx context.Context, id domain.VaultID, records []transfer.FileRecord, seen map[string]note.FileSnapshot) error {
+	missing, err := findRecords(ctx, u.host.GetFiles(id), records, seen)
+	if err != nil || len(missing) == 0 {
+		return err
+	}
+	pausedPaths, err := u.getPausedPaths(ctx, id)
+	if err != nil {
+		return err
+	}
+	return list(ctx, u.host.GetAbsent(id), missing, pausedPaths)
+}
+
+func findRecords(
 	ctx context.Context, files ports.Files, records []transfer.FileRecord, seen map[string]note.FileSnapshot,
 ) ([]transfer.FileRecord, error) {
 	var missing []transfer.FileRecord
@@ -34,8 +58,7 @@ func FindRecords(
 	return missing, nil
 }
 
-// List gives the host the missing files except those whose removal waits for an answer.
-func List(ctx context.Context, absent ports.Absent, missing []transfer.FileRecord, pausedPaths map[string]bool) error {
+func list(ctx context.Context, absent ports.Absent, missing []transfer.FileRecord, pausedPaths map[string]bool) error {
 	var entries []host.AbsentFile
 	for _, record := range missing {
 		if !pausedPaths[record.Path] {
@@ -49,4 +72,22 @@ func List(ctx context.Context, absent ports.Absent, missing []transfer.FileRecor
 		return fmt.Errorf("list the files that are not on this device: %w", err)
 	}
 	return nil
+}
+
+func (u *ListMissingFiles) getPausedPaths(ctx context.Context, id domain.VaultID) (map[string]bool, error) {
+	if u.pending == nil {
+		return nil, nil
+	}
+	paused, err := u.pending.ReadPending(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("read the paused removals: %w", err)
+	}
+	paths := map[string]bool{}
+	if paused == nil || paused.Direction != transfer.DirectionSend {
+		return paths, nil
+	}
+	for _, file := range paused.Files {
+		paths[file.Path] = true
+	}
+	return paths, nil
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/usecase/missingfiles"
 )
 
 type recordingAbsent struct {
@@ -61,9 +62,8 @@ func newLostListFixture(feedID string) *lostListFixture {
 	sf.files.listFn = func(_ context.Context, q host.FileChangeQuery) (host.FileChangePage, error) {
 		return host.FileChangePage{Next: end, IsReset: q.Since.FeedID != feedID || q.Since.Seq == 1}, nil
 	}
-	sf.uc = NewScanLocalChanges(Deps{
-		Host: &listingHost{scanFakeHost: &scanFakeHost{files: sf.files, store: sf.store}, absent: f.absent}, State: sf.sightings, Pending: f.pending, Clock: sf.clock,
-	})
+	vault := &listingHost{scanFakeHost: &scanFakeHost{files: sf.files, store: sf.store}, absent: f.absent}
+	sf.uc = NewScanLocalChanges(Deps{Host: vault, State: sf.sightings, Missing: missingfiles.NewListMissingFiles(vault, f.pending), Clock: sf.clock})
 	return f
 }
 
