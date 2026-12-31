@@ -1,4 +1,4 @@
-import { parseRecoveryWords, type KitProof } from '@/entities/identity'
+import { hasKnownRecoveryWords, parseRecoveryWords, type KitProof } from '@/entities/identity'
 import { t } from '@/shared/lib/t'
 
 const WORDS_IN_PHRASE = 12
@@ -23,9 +23,9 @@ function readPhrase(
 ): ProofReading {
   const count = entered.length
   if (count < WORDS_IN_PHRASE) return getReading(t('proof.wordsSoFar', { count }))
-  return count === WORDS_IN_PHRASE
-    ? getReading(t('proof.wordsRecognized'), false, { words: entered })
-    : getReading(t(wrongCountKey, { count }), true)
+  if (count > WORDS_IN_PHRASE) return getReading(t(wrongCountKey, { count }), true)
+  if (!hasKnownRecoveryWords(entered)) return getReading(t('identity.invalidWords'), true)
+  return getReading(t('proof.wordsRecognized'), false, { words: entered })
 }
 
 function readSheetLine(sheets: readonly (readonly string[])[], at: number): ProofReading | null {

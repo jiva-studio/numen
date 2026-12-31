@@ -1,5 +1,5 @@
 /**
- * What the field of a proof recognizes in the text typed or pasted into it. Every word is invented.
+ * What the field of a proof recognizes in the text typed or pasted into it.
  */
 import { describe, expect, it } from 'vitest'
 import { readProof, readTypedSheets, readWordsOnly } from './readProof'
@@ -7,12 +7,22 @@ import { readProof, readTypedSheets, readWordsOnly } from './readProof'
 const createWords = (prefix: string, count: number): string[] =>
   Array.from({ length: count }, (_, index) => `${prefix}${index + 1}`)
 
-const PHRASE = createWords('w', 12)
+const PHRASE = 'legal winner thank year wave sausage worth useful exact glove honey yellow'.split(' ')
 const SHEET_ONE = createWords('a', 33)
 const SHEET_TWO = createWords('b', 33)
 const SHEET_THREE = createWords('c', 33)
 
 describe('readProof of the 12 words', () => {
+  it.each([readProof, readWordsOnly])('rejects an unknown word in a full phrase', (read) => {
+    const words = [...PHRASE]
+    words[5] = 'unknownword'
+    expect(read(words.join(' '))).toStrictEqual({
+      proof: undefined,
+      note: 'Some words are not valid.',
+      isProblem: true,
+    })
+  })
+
   it('recognizes 12 words on one line', () => {
     const found = readProof(PHRASE.join(' '))
     expect(found.proof).toStrictEqual({ words: PHRASE })
