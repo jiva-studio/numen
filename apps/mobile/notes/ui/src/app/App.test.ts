@@ -34,6 +34,7 @@ const plugin = vi.hoisted(() => {
       for (const one of listeners) if (one.event === event) one.listener(payload)
     },
     getPurchases: async () => ({ purchases: [] }),
+    checkPermissions: vi.fn(async () => ({ microphone: 'granted' })),
     openAudio: vi.fn(async () => ({ sourceId: 'audio-session' })),
     closeAudio: vi.fn(async (_request: { sourceId: string; shouldDiscard: boolean }) => undefined),
     start: vi.fn(async () => ({
@@ -677,6 +678,25 @@ describe('App and a dictation', () => {
     await getButton(app, 'Stop dictation').trigger('click')
     await flushPromises()
     expect(plugin.closeAudio).toHaveBeenCalledExactlyOnceWith(CLOSED)
+    app.unmount()
+  })
+
+  it('asks for the AI services before the microphone, and records after Allow', async () => {
+    plugin.checkPermissions.mockResolvedValueOnce({ microphone: 'prompt' })
+    answerWith({ GetPermission: { state: 'undecided' } })
+    const app = mount(App, { attachTo: document.body })
+    await flushPromises()
+    await getButton(app, 'Ask Numen').trigger('click')
+    await getButton(app, 'Start dictation').trigger('click')
+    await flushPromises()
+    expect(plugin.openAudio).not.toHaveBeenCalled()
+    expect(app.getComponent({ name: 'HomeFoot' }).props()).toMatchObject({
+      permission: { isAsking: true, hasMicrophonePrompt: true },
+    })
+
+    await getButton(app, 'Allow').trigger('click')
+    await flushPromises()
+    expect(plugin.openAudio).toHaveBeenCalledOnce()
     app.unmount()
   })
 

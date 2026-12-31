@@ -6,6 +6,14 @@ final class EngineMicrophoneInput: MicrophoneInput {
 
     private var engine: AVAudioEngine?
 
+    func getPermission() -> MicrophonePermission {
+        switch AVAudioApplication.shared.recordPermission {
+        case .undetermined: .prompt
+        case .granted: .granted
+        default: .denied
+        }
+    }
+
     func requestPermission(_ onAnswer: @escaping (Bool) -> Void) {
         AVAudioApplication.requestRecordPermission(completionHandler: onAnswer)
     }

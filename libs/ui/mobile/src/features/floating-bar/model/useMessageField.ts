@@ -5,6 +5,7 @@ import {
   getAgentTap,
   getAgentTone,
   hasWords,
+  isDictationLocked,
   isTapLocked,
   type AgentLock,
   type AgentState,
@@ -44,8 +45,7 @@ export interface MessageField {
  * text in the field it sends the text. A finger held where a tap opens the field
  * or starts a dictation dictates while it is down, and leaves the field open.
  * The microphone beside the agent button starts a dictation in the same two
- * ways. A tap the lock keeps from its action changes nothing and is reported; a held
- * finger dictates all the same. The caller owns the dictation: it reports a running one and writes the
+ * ways. A press the lock keeps from its action changes nothing and is reported. The caller owns the dictation: it reports a running one and writes the
  * recognized words into the text. A pinned field is never closed. Closing keeps
  * the text as a draft; only clearing it or sending it empties the field. A
  * field that closes or is removed while a dictation runs stops the dictation.
@@ -88,6 +88,8 @@ export function useMessageField(ports: MessageFieldPorts): MessageField {
   }
 
   const startDictation = (): void => {
+    if (isDictationLocked(ports.getLock())) return ports.reportLocked('start')
+    if (!state.value.isOpen) ports.isOpen.value = true
     ports.record('start')
   }
 
@@ -100,10 +102,7 @@ export function useMessageField(ports: MessageFieldPorts): MessageField {
       else if (tap === 'send') sendText()
       else ports.record(tap)
     },
-    onHoldStart: () => {
-      if (!state.value.isOpen) ports.isOpen.value = true
-      startDictation()
-    },
+    onHoldStart: startDictation,
     onHoldEnd: stopDictation,
   })
 

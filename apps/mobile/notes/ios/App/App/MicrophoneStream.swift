@@ -19,6 +19,8 @@ final class MicrophoneStream: @unchecked Sendable {
         self.receiver = receiver
     }
 
+    func getPermission() -> MicrophonePermission { input.getPermission() }
+
     func requestPermission() async -> Bool {
         await withCheckedContinuation { continuation in
             input.requestPermission { continuation.resume(returning: $0) }

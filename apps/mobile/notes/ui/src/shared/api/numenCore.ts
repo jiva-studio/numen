@@ -4,7 +4,7 @@
  * file in another app of the phone, and passes the back of Android on. In a
  * desktop browser under `npm run dev` the dev core replaces it; a release build has no such code.
  */
-import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import { registerPlugin, type PermissionState, type PluginListenerHandle } from '@capacitor/core'
 
 /** The code the native plugin rejects `openFile` with when no app of the phone shows the file. */
 export const NO_APP = 'no-app'
@@ -36,6 +36,9 @@ export interface NumenCorePlugin {
   copySensitiveText(request: { text: string; label: string }): Promise<void>
   /** Shows the file at the absolute `path` in the app of the phone for its kind; rejects with `NO_APP` when none takes it. */
   openFile(request: { path: string }): Promise<void>
+  /** Reads the permission for the microphone without a question of the system: `prompt` until the system asked for it. */
+  checkPermissions(): Promise<{ microphone: PermissionState }>
+  /** Starts a recording; the system asks for the microphone first when it has to. */
   openAudio(): Promise<{ sourceId: string }>
   closeAudio(request: { sourceId: string; shouldDiscard: boolean }): Promise<void>
   /** Puts the app behind the one the person used before, still running. */

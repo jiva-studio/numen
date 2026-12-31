@@ -14,7 +14,8 @@ import type { StartedPlugins } from '../NotePage/NotePage.types'
 
 /**
  * What the home screen takes of the device: its timer, its keyboard, where the recent notes are kept, the dictation with
- * the reason the last one failed and the last one refused without the permission of the AI services, and the last request for the page of the subscription, which opens for each new one.
+ * the reason the last one failed and the last one refused without the permission of the AI services, whether the system
+ * has still to ask for the microphone, and the last request for the page of the subscription, which opens for each new one.
  */
 interface HomeDevice {
   readonly timer: Timer
@@ -23,6 +24,7 @@ interface HomeDevice {
   readonly dictation?: DictationStatus
   readonly dictationError?: string | null
   readonly refusedDictation?: object | null
+  readonly isMicrophoneUndecided?: () => Promise<boolean>
   readonly isSimpleTabTransition?: boolean
   readonly subscriptionRequest?: object | null
 }

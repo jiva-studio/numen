@@ -3,22 +3,33 @@
  * keeps the answer. What reaches the agent is what the screen asks it.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type DOMWrapper } from '@vue/test-utils'
+import type { Timer } from '@numen/mobile-ui'
 import { asValue } from '@numen/result'
 import type { AiPermissionState } from '@/entities/ai-permission'
 import { createMemoryStorage } from '@/shared/testing/memoryStorage'
 import { POLICY_URL } from '@/testing/aiPermission'
 import { NO_PLUGINS, agent, createStoryPhone } from '@/testing/home'
+import HomeFoot from '../HomeFoot/HomeFoot.vue'
 import HomeScreen from './HomeScreen.vue'
+import type { HomeScreenProps } from './HomeScreen.types'
 
 const QUESTION = 'What do I plant in March?'
-const DEVICE = {
+const DEVICE: HomeScreenProps['device'] = {
   timer: { start: () => 0, stop: () => undefined },
   keyboard: { getInset: () => 0, watch: () => () => undefined },
   storage: createMemoryStorage(),
 }
 
-async function openHome(state: AiPermissionState, listModels = agent.listModels) {
+interface HomeSetup {
+  readonly listModels?: typeof agent.listModels
+  readonly device?: Partial<HomeScreenProps['device']>
+}
+
+async function openHome(
+  state: AiPermissionState,
+  { listModels = agent.listModels, device = {} }: HomeSetup = {},
+) {
   const phone = createStoryPhone({ aiPermission: state })
   const asked: string[] = []
   const home = mount(HomeScreen, {
@@ -46,12 +57,13 @@ async function openHome(state: AiPermissionState, listModels = agent.listModels)
         },
       },
       plugins: NO_PLUGINS,
-      device: DEVICE,
+      device: { ...DEVICE, ...device },
     },
     slots: { plex: '<p>the plex</p>' },
   })
   await flushPromises()
 
+  const getPermission = () => home.getComponent(HomeFoot).props('permission')
   const getAgentButton = () => home.get('.message-field__agent')
   const tapAgent = async (): Promise<void> => {
     await getAgentButton().trigger('click')
@@ -62,6 +74,9 @@ async function openHome(state: AiPermissionState, listModels = agent.listModels)
     asked,
     permission: phone.aiPermission,
     tapAgent,
+    getAgentButton,
+    getPermission,
+    getRecorded: () => home.emitted('record'),
     getAgentLabel: () => getAgentButton().attributes('aria-label'),
     getField: () => home.get<HTMLTextAreaElement>('.message-field__input'),
     findCard: () => home.find('section[aria-label="Allow the AI agent?"]'),
@@ -76,6 +91,28 @@ async function openHome(state: AiPermissionState, listModels = agent.listModels)
       await home.get('.message-field__input').setValue(QUESTION)
     },
   }
+}
+
+/** Keeps the button down until the press is a hold, then lifts the finger. */
+async function hold(button: DOMWrapper<Element>, fireTimer: () => void): Promise<void> {
+  await button.trigger('pointerdown', { button: 0, pointerId: 1 })
+  fireTimer()
+  await flushPromises()
+  button.element.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, bubbles: true }))
+  button.element.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }))
+  await flushPromises()
+}
+
+function createHoldTimer() {
+  let latest: () => void = () => undefined
+  const timer: Timer = {
+    start: (run) => {
+      latest = run
+      return 0
+    },
+    stop: () => undefined,
+  }
+  return { timer, fire: () => latest() }
 }
 
 afterEach(() => {
@@ -155,9 +192,111 @@ describe('the agent button while the AI services are off', () => {
   })
 })
 
-describe('a dictation refused without the permission', () => {
-  it('shows the card, and starts again after Allow without another tap', async () => {
+describe('the first dictation', () => {
+  it('waits for Allow after a tap and starts once without another tap', async () => {
     const phone = await openHome('undecided')
+    await phone.tapAgent()
+    expect(phone.findCard().exists()).toBe(false)
+    await phone.tapAgent()
+    expect(phone.findCard().exists()).toBe(true)
+    expect(phone.getRecorded()).toBeUndefined()
+
+    await phone.tap('Allow')
+    expect(phone.findCard().exists()).toBe(false)
+    expect(phone.getRecorded()).toEqual([['start']])
+  })
+
+  it('waits for Allow after a finger held the button, and the next tap is a tap again', async () => {
+    const { timer, fire } = createHoldTimer()
+    const phone = await openHome('undecided', { device: { timer } })
+    await hold(phone.getAgentButton(), fire)
+    expect(phone.findCard().exists()).toBe(true)
+    expect(phone.getRecorded()).toBeUndefined()
+
+    await phone.tap('Allow')
+    expect(phone.getRecorded()).toEqual([['start']])
+    expect(phone.getAgentLabel()).toBe('Start dictation')
+    await phone.tapAgent()
+    expect(phone.getRecorded()).toEqual([['start'], ['start']])
+  })
+
+  it('waits for Allow on the microphone beside a written message, which stays', async () => {
+    const phone = await openHome('undecided')
+    await phone.write()
+    await phone.home.get('.message-field__more').trigger('click')
+    await flushPromises()
+    expect(phone.findCard().exists()).toBe(true)
+    expect(phone.getRecorded()).toBeUndefined()
+
+    await phone.tap('Allow')
+    expect(phone.getRecorded()).toEqual([['start']])
+    expect(phone.asked).toEqual([])
+    expect(phone.getField().element.value).toBe(QUESTION)
+  })
+
+  it('waits for Allow on the page of a chat', async () => {
+    const { timer, fire } = createHoldTimer()
+    const phone = await openHome('undecided', { device: { timer } })
+    await phone.home.get('button[aria-label="Chats"]').trigger('click')
+    await flushPromises()
+    await phone.home.get('.chats-view__row').trigger('click')
+    await flushPromises()
+    await hold(phone.getAgentButton(), fire)
+    expect(phone.findCard().exists()).toBe(true)
+    expect(phone.getRecorded()).toBeUndefined()
+
+    await phone.tap('Allow')
+    expect(phone.getRecorded()).toEqual([['start']])
+  })
+
+  it('never starts after Not now', async () => {
+    const phone = await openHome('undecided')
+    await phone.tapAgent()
+    await phone.tapAgent()
+    await phone.tap('Not now')
+
+    expect(phone.getRecorded()).toBeUndefined()
+    expect(phone.permission.state.value).toBe('off')
+  })
+
+  it('starts at once with the permission given', async () => {
+    const phone = await openHome('allowed')
+    await phone.tapAgent()
+    await phone.tapAgent()
+
+    expect(phone.findCard().exists()).toBe(false)
+    expect(phone.getRecorded()).toEqual([['start']])
+  })
+})
+
+describe('the question of the system for the microphone', () => {
+  it.each([true, false])('follows Allow of a dictation when it is still to be asked: %s', async (isUndecided) => {
+    const phone = await openHome('undecided', {
+      device: { isMicrophoneUndecided: () => Promise.resolve(isUndecided) },
+    })
+    await phone.tapAgent()
+    await phone.tapAgent()
+
+    expect(phone.getPermission()).toMatchObject({
+      isAsking: true,
+      hasMicrophonePrompt: isUndecided,
+    })
+  })
+
+  it('does not follow Allow of a message', async () => {
+    const phone = await openHome('undecided', {
+      device: { isMicrophoneUndecided: () => Promise.resolve(true) },
+    })
+    await phone.write()
+    await phone.tapAgent()
+
+    expect(phone.getPermission()).toMatchObject({ isAsking: true, hasMicrophonePrompt: false })
+  })
+})
+
+describe('a dictation refused while the AI services are off', () => {
+  it('shows the card, and starts again after Allow without another tap', async () => {
+    const phone = await openHome('off')
     await phone.home.setProps({ device: { ...DEVICE, refusedDictation: {} } })
     await flushPromises()
     expect(phone.findCard().exists()).toBe(true)
@@ -170,17 +309,18 @@ describe('a dictation refused without the permission', () => {
 
 describe('the card', () => {
   it('names the company of the chosen model', async () => {
-    const phone = await openHome('undecided', () =>
-      Promise.resolve(
-        asValue([
-          {
-            connectionId: 'test.compute.service/agent',
-            value: 'test.compute.service/agent|anthropic/claude-haiku',
-            title: 'Numen Compute · Claude Haiku',
-          },
-        ]),
-      ),
-    )
+    const phone = await openHome('undecided', {
+      listModels: () =>
+        Promise.resolve(
+          asValue([
+            {
+              connectionId: 'test.compute.service/agent',
+              value: 'test.compute.service/agent|anthropic/claude-haiku',
+              title: 'Numen Compute · Claude Haiku',
+            },
+          ]),
+        ),
+    })
     await phone.write()
     await phone.tapAgent()
 

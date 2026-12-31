@@ -15,14 +15,21 @@ export interface AgentState {
 export type AgentTap = 'open' | 'start' | 'stop' | 'send'
 
 /**
- * Which taps on the agent button only report that they were made, for the caller to ask the person something first:
- * none, the one that sends the text, or all but the one that stops a dictation. With all, the button looks switched off.
+ * What a message field only reports, for the caller to ask the person something first. With `send` it is the tap that
+ * sends the text and each start of a dictation, by a tap or a held finger. With `all` it is every tap on the agent
+ * button but the one that stops a dictation, and the button looks switched off.
  */
 export type AgentLock = 'none' | 'send' | 'all'
 
-/** Whether the lock keeps a tap from its action. */
+/** Whether the lock keeps a tap on the agent button from its action. */
 export function isTapLocked(lock: AgentLock, tap: AgentTap): boolean {
-  return lock === 'all' ? tap !== 'stop' : lock === tap
+  if (lock === 'all') return tap !== 'stop'
+  return lock === 'send' && (tap === 'send' || tap === 'start')
+}
+
+/** Whether the lock keeps a held finger and the microphone beside the agent button from starting a dictation. */
+export function isDictationLocked(lock: AgentLock): boolean {
+  return lock === 'send'
 }
 
 /** The icon of the agent button in a state. */

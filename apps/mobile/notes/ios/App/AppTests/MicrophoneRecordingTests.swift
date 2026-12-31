@@ -7,6 +7,17 @@ import XCTest
 final class MicrophoneRecordingTests: XCTestCase {
     private let stand = MicrophoneStand()
 
+    func testReadingThePermissionAsksNothing() async throws {
+        for permission in [MicrophonePermission.prompt, .granted, .denied] {
+            stand.input.permission = permission
+
+            let answer = try await stand.checkPermissions()
+
+            XCTAssertEqual(answer, permission.rawValue)
+        }
+        XCTAssertEqual(stand.input.permissionRequestCount, 0)
+    }
+
     func testARefusedPermissionIsReportedAsDenied() async throws {
         stand.input.isPermitted = false
 

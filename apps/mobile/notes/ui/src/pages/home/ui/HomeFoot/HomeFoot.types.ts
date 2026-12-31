@@ -34,13 +34,14 @@ interface FootTextSearch {
 }
 
 /**
- * The permission to send data to AI companies: whether the card asks for it, who receives the chats, and which taps on
- * the agent button need it.
+ * The permission to send data to AI companies: whether the card asks for it, who receives the chats, what the message field
+ * has to ask it for, and whether the system asks for the microphone after Allow.
  */
 interface FootPermission {
   readonly isAsking: boolean
   readonly receiver: string
   readonly lock: AgentLock
+  readonly hasMicrophonePrompt: boolean
 }
 
 /** What the foot of the home screen is drawn from. */

@@ -5,6 +5,7 @@
  * services that send data to AI companies.
  */
 import { computed, ref } from 'vue'
+import { Sparkles } from '@lucide/vue'
 import { SettingsGroup, StatusStack, SwitchRow, ValueRow } from '@numen/mobile-ui'
 import type { Problem } from '@/features/problems'
 import { t } from '@/shared/lib/t'
@@ -65,9 +66,8 @@ const cards = computed(() =>
     <SwitchRow
       v-if="group.hasAiSwitch"
       v-model="isAiOn"
+      :icon="Sparkles"
       :title="t('settings.aiServices')"
-      :detail="t('settings.aiServicesDetail')"
-      is-detail-whole
     />
     <ValueRow
       v-for="row in group.rows"
