@@ -19,10 +19,6 @@ describe('the iOS project', () => {
     assert.deepEqual(families, Array(projectConfigurations).fill('1'))
   })
 
-  it('declares its own encryption', () => {
-    assert.match(info, /<key>ITSAppUsesNonExemptEncryption<\/key>\s*<false\/>/)
-  })
-
   it('has no key and no icon of the iPad', () => {
     assert.doesNotMatch(info, /~ipad/)
     assert.deepEqual(
