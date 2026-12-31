@@ -148,6 +148,32 @@ describe('the first message to the agent', () => {
     expect(phone.asked).toEqual([QUESTION, QUESTION])
   })
 
+  it('keeps the waiting message and asks again after the vaults close', async () => {
+    const phone = await openHome('undecided')
+    await phone.write()
+    await phone.tapAgent()
+    expect(phone.findCard().exists()).toBe(true)
+    await phone.home.get('.home-foot__veil').trigger('click')
+    await phone.home.get('button[aria-label="Notebook, switch vault"]').trigger('click')
+    await flushPromises()
+
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+    expect(phone.findCard().exists()).toBe(false)
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(phone.findCard().exists()).toBe(false)
+    expect(phone.permission.state.value).toBe('undecided')
+    expect(phone.asked).toEqual([])
+
+    await phone.tapAgent()
+    expect(phone.getField().element.value).toBe(QUESTION)
+    await phone.tapAgent()
+    expect(phone.findCard().exists()).toBe(true)
+    await phone.tap('Allow')
+    expect(phone.asked).toEqual([QUESTION])
+  })
+
   it('is not sent after Not now, which turns the services off until Allow', async () => {
     const phone = await openHome('undecided')
     await phone.write()
