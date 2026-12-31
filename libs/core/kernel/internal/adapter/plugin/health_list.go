@@ -91,6 +91,10 @@ func (s *HealthList) setLocked(item plugindomain.HealthItem) {
 
 // Remove takes the item of the plugin under the key out of the list.
 func (s *HealthList) Remove(pluginID, key string) {
+	if plugindomain.IsCoreHealthKey(key) {
+		s.removeWhere(func(id healthItemID) bool { return id.pluginID == pluginID && id.key == key })
+		return
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	id := healthItemID{pluginID: pluginID, key: key}

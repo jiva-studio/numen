@@ -323,7 +323,7 @@ func expectMonthlyLimit(ctx context.Context, t *testing.T, p *phone) {
 	select {
 	case items := <-watchHealth(watchCtx, t, p.core, p.port):
 		for _, item := range items {
-			if item.GetPluginId() == computePlugin {
+			if item.GetPluginId() == computePlugin && item.GetSeverity() != v1.HealthSeverity_HEALTH_SEVERITY_OK {
 				texts = append(texts, item.GetKey()+": "+item.GetText()+" "+item.GetParams()["until"])
 			}
 		}

@@ -90,7 +90,11 @@ func TestTheWindowSeesAnExplicitClearBeforeAnyProblemWasListed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer stream.Close()
+	t.Cleanup(func() {
+		if err := stream.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	if !stream.Receive() {
 		t.Fatal(stream.Err())
 	}
