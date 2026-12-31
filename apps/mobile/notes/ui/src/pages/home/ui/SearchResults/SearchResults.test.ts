@@ -10,6 +10,38 @@ const FILES: readonly VaultFile[] = [
 const PROPS = { files: FILES, textHits: new Map(), downloading: '', newTitle: '' }
 
 describe('the results of a search', () => {
+  it('groups the card by source and keeps the order within each group', async () => {
+    const files = [...FILES, { ...FILES[0]!, path: 'Guide.pdf', title: 'Guide', isNote: false }]
+    const chats = [
+      {
+        target: { kind: 'chat' as const, chatId: 'march' },
+        title: 'Planting',
+        when: '',
+        excerpt: [],
+      },
+    ]
+    const groups = { scope: 'all' as const, chats, scrollTop: 0 }
+    const results = mount(SearchResults, {
+      props: {
+        ...PROPS,
+        query: 'pea',
+        files,
+        groups,
+        textHits: new Map([
+          ['Guide.pdf', [{ text: 'Peas in March', isMatch: false }]],
+          ['Beans.md', [{ text: 'Peas and beans', isMatch: false }]],
+          ['Peas.md', [{ text: 'Green peas', isMatch: false }]],
+        ]),
+      },
+    })
+    const rows = () => results.findAll('h2, .list-row__title').map((row) => row.text())
+    expect(rows()).toEqual(['Notes', 'Beans', 'Peas', 'Files', 'Guide', 'Chats', 'Planting'])
+    await results.setProps({ groups: { ...groups, scope: 'notes' } })
+    expect(rows()).toEqual(['Notes', 'Beans', 'Peas'])
+    await results.setProps({ groups: { ...groups, scope: 'chats', chats: [] } })
+    expect(rows()).toEqual([])
+  })
+
   it('limits title matches within the selected source', async () => {
     const notes = Array.from({ length: 6 }, (_, index) => ({
       ...FILES[0]!,
