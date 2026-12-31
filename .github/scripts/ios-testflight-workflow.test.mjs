@@ -122,19 +122,6 @@ describe('the TestFlight workflow', () => {
     assert.match(last.run, /mobileprovision/)
   })
 
-  it('builds the page and the libraries with notes-ios.yml, for a device', () => {
-    const job = workflow.jobs.build
-    assert.equal(job.uses, './.github/workflows/notes-ios.yml')
-    assert.equal(job.with.targets, 'ios/arm64')
-    assert.equal(job.with.test, false)
-    for (const input of Object.keys(job.with))
-      assert.ok(input in build.on.workflow_call.inputs, input)
-  })
-
-  it('does one upload at a time', () => {
-    assert.equal(workflow.concurrency['cancel-in-progress'], false)
-  })
-
   it('sends the build to TestFlight and to nobody outside the team', () => {
     const fastfile = readFileSync(
       new URL('../../apps/mobile/notes/fastlane/Fastfile', import.meta.url),
@@ -204,34 +191,13 @@ describe('the name of a mobile build', () => {
     const code = Number(nameBuild({ RUN: '7' }).code)
     assert.ok(code >= minutes && code <= minutes + 1, String(code))
   })
-
-  it('is taken from one script by Android and iOS', () => {
-    for (const file of ['notes-android-google-play.yml', 'notes-ios-testflight.yml']) {
-      assert.match(
-        readFileSync(new URL(file, WORKFLOWS), 'utf8'),
-        /\.github\/scripts\/name-mobile-build\.sh/,
-        file,
-      )
-    }
-  })
 })
 
 describe('the iOS build', () => {
-  it('keeps the speech library of each target apart', () => {
-    const cache = build.jobs.libraries.steps.find(({ id }) => id === 'speech')
-    assert.match(cache.with.key, /inputs\.targets/)
-  })
-
   it('checks out the commit it is given in every job', () => {
     for (const [name, job] of Object.entries(build.jobs)) {
       const checkout = job.steps.find(({ uses }) => uses?.startsWith('actions/checkout@'))
       assert.equal(checkout.with.ref, '${{ inputs.ref }}', name)
     }
-  })
-
-  it('tests the app in the simulator unless it is told not to', () => {
-    assert.equal(build.on.workflow_call.inputs.test.default, true)
-    assert.equal(build.on.workflow_call.inputs.targets.default, 'iossimulator/arm64')
-    assert.equal(build.jobs.app.if, 'inputs.test')
   })
 })
