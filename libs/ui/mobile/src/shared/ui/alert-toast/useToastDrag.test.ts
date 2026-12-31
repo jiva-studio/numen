@@ -53,7 +53,7 @@ describe('the drag of an alert toast', () => {
     expect(drag.style.value).toEqual(REST)
   })
 
-  it('keeps the final offset of an upward swipe until it leaves', () => {
+  it('keeps the final offset of an upward swipe during dismissal', () => {
     const { drag, press, release } = createDrag()
     press()
     release(5, -40)
