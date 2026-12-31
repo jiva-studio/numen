@@ -6,6 +6,7 @@ type Texts<Key extends string> = Readonly<Record<Key, string>>
 
 const language = ref('en')
 
+// Stryker disable next-line StringLiteral,BooleanLiteral,ObjectLiteral: Vite requires literal glob arguments
 const FILES = import.meta.glob('../../../locales/*.json', { eager: true, import: 'default' })
 
 const hasTexts = (name: unknown): name is string => `../../../locales/${String(name)}.json` in FILES

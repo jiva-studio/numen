@@ -11,11 +11,13 @@ const CORE_TEXTS = {
   id: '',
   locales: {
     en: coreEnglish,
+    // Stryker disable StringLiteral,BooleanLiteral,ObjectLiteral: Vite requires literal glob arguments
     ...import.meta.glob<string>('@numen/core-locales/*.json', {
       eager: true,
       query: '?raw',
       import: 'default',
     }),
+    // Stryker restore StringLiteral,BooleanLiteral,ObjectLiteral
   },
 }
 
