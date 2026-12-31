@@ -126,6 +126,7 @@ func (i *Importer) fetchImportedText(ctx context.Context, made Link, out *Import
 
 func (i *Importer) readImportedText(ctx context.Context, made Link, out *ImportResult) error {
 	text, err := i.texts.ReadArticle(ctx, made)
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="ReadArticle returns empty text with every error."
 	if err != nil || text == "" {
 		return err
 	}

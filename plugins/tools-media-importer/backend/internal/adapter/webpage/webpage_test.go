@@ -135,10 +135,11 @@ func TestFetchTellsAFailedConnectionFromOtherFailures(t *testing.T) {
 		err  error
 		want bool
 	}{
-		"no route":     {&net.OpError{Op: "dial", Net: "tcp", Err: errors.New("no route to host")}, true},
-		"a timeout":    {context.DeadlineExceeded, true},
-		"a cancel":     {&net.OpError{Op: "dial", Net: "tcp", Err: context.Canceled}, false},
-		"another kind": {errors.New("malformed HTTP response"), false},
+		"no route":        {&net.OpError{Op: "dial", Net: "tcp", Err: errors.New("no route to host")}, true},
+		"a timeout":       {context.DeadlineExceeded, true},
+		"private address": {ErrAddressNotPublic, true},
+		"a cancel":        {&net.OpError{Op: "dial", Net: "tcp", Err: context.Canceled}, false},
+		"another kind":    {errors.New("malformed HTTP response"), false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			pages := New()
@@ -487,6 +488,47 @@ func TestGetProxyLetsADirectRequestReachAPublicProxyAddress(t *testing.T) {
 	}
 }
 
+func TestGetProxyChecksTheDestinationAndPreservesProxyErrors(t *testing.T) {
+	proxy := &url.URL{Scheme: "http", Host: "proxy.example:3128"}
+	failure := errors.New("invalid proxy settings")
+	routes := newProxyRoutes(&httpproxy.Config{}, resolveTo(nil))
+	routes.getEnvironmentProxy = func(*url.URL) (*url.URL, error) { return nil, failure }
+	req := &http.Request{URL: &url.URL{Scheme: "https", Host: "example.com"}}
+	if _, err := routes.getProxy(req); !errors.Is(err, failure) {
+		t.Errorf("getProxy = %v, want the proxy configuration error", err)
+	}
+	routes.getEnvironmentProxy = func(*url.URL) (*url.URL, error) { return nil, nil }
+	if got, err := routes.getProxy(req); got != nil || err != nil || routes.isProxy("example.com:443") {
+		t.Errorf("getProxy for a direct request = %v, %v", got, err)
+	}
+	routes.addresses[proxy.Host] = struct{}{}
+	req.URL.Host = proxy.Host
+	if got, err := routes.getProxy(req); got != nil || !errors.Is(err, ErrAddressNotPublic) {
+		t.Errorf("getProxy for a direct request to the proxy = %v, %v, want ErrAddressNotPublic", got, err)
+	}
+	routes.getEnvironmentProxy = func(*url.URL) (*url.URL, error) { return proxy, nil }
+	req.URL.Host = "93.184.216.34"
+	if got, err := routes.getProxy(req); got != proxy || err != nil {
+		t.Errorf("getProxy for a public IP = %v, %v, want %v", got, err, proxy)
+	}
+	req.URL.Host = "127.0.0.1"
+	if got, err := routes.getProxy(req); got != nil || !errors.Is(err, ErrAddressNotPublic) {
+		t.Errorf("getProxy for a loopback IP = %v, %v, want ErrAddressNotPublic", got, err)
+	}
+}
+
+func TestRejectNonPublicAddressPreservesAddressErrors(t *testing.T) {
+	err := rejectNonPublicAddress("tcp", "missing-port", nil)
+	if _, ok := errors.AsType[*net.AddrError](err); !ok || !errors.Is(err, ErrAddressNotPublic) {
+		t.Errorf("missing port = %v, want the address error", err)
+	}
+	err = rejectNonPublicAddress("tcp", "invalid-ip:443", nil)
+	wrapped, ok := err.(interface{ Unwrap() []error })
+	if !ok || len(wrapped.Unwrap()) != 2 || !errors.Is(err, ErrAddressNotPublic) {
+		t.Errorf("invalid IP = %v, want the underlying parse error", err)
+	}
+}
+
 func resolveTo(names map[string]string) lookupNetIPFunc {
 	return func(_ context.Context, _, host string) ([]netip.Addr, error) {
 		raw, ok := names[host]
@@ -608,6 +650,8 @@ func TestFetchRefusesARedirectFromAProxiedPageToANameThatResolvesToAPrivateAddre
 func TestParseProxy(t *testing.T) {
 	cases := map[string]string{
 		"":                          "",
+		"%":                         "",
+		"//proxy.example":           "http:////proxy.example",
 		"proxy.example:3128":        "http://proxy.example:3128",
 		"https://proxy.example":     "https://proxy.example",
 		"socks5://proxy.example:99": "socks5://proxy.example:99",

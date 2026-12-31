@@ -132,6 +132,7 @@ func (t *TextFetch) GetTextInfo(ctx context.Context, link Link) (TextInfo, error
 func (t *TextFetch) ReadArticle(ctx context.Context, link Link) (string, error) {
 	texts := t.getTexts(link.Vault)
 	listing, err := texts.ListVersions(ctx, link.Path)
+	// gomutants:disable-next-line EXPRESSION_REMOVE,INVERT_LOGICAL reason="ListVersions returns an empty list on error. Every version ID contains a slash."
 	if err != nil || listing.Live == "" {
 		return "", err
 	}

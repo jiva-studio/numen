@@ -111,6 +111,7 @@ func (a *App) Mount(s *server.Server, hosted link.Host, open openFetcher) error 
 		return err
 	}
 	registry, err := NewTools(links.importer).BuildRegistry()
+	// gomutants:disable-next-line BRANCH_IF reason="The registry has one valid static tool and fixed input and output schemas."
 	if err != nil {
 		return err
 	}

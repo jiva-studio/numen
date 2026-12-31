@@ -20,6 +20,9 @@ func TestInfoFilesGetsAFileForAnHour(t *testing.T) {
 	if _, ok := files.Get("https://video.example/salt-marsh", readAt); ok {
 		t.Error("Get of an address never put found a file")
 	}
+	if _, ok := files.Get("https://video.example/salt-marsh", time.Time{}); ok {
+		t.Error("Get with a zero clock found an address never put")
+	}
 }
 
 func TestInfoFilesReplacingAFileReturnsItAndTheExpiredFiles(t *testing.T) {
@@ -29,7 +32,7 @@ func TestInfoFilesReplacingAFileReturnsItAndTheExpiredFiles(t *testing.T) {
 	files.Put("https://video.example/tidal-mill", "/cache/tidal-mill-1.info.json", start.Add(40*time.Minute))
 	files.Put("https://video.example/old-harbor", "/cache/old-harbor.info.json", start.Add(50*time.Minute))
 
-	stale := files.Put("https://video.example/tidal-mill", "/cache/tidal-mill-2.info.json", start.Add(80*time.Minute))
+	stale := files.Put("https://video.example/tidal-mill", "/cache/tidal-mill-2.info.json", start.Add(time.Hour))
 
 	slices.Sort(stale)
 	want := []string{"/cache/salt-marsh.info.json", "/cache/tidal-mill-1.info.json"}
@@ -41,6 +44,11 @@ func TestInfoFilesReplacingAFileReturnsItAndTheExpiredFiles(t *testing.T) {
 	}
 	if path, ok := files.Get("https://video.example/old-harbor", start.Add(80*time.Minute)); !ok || path != "/cache/old-harbor.info.json" {
 		t.Errorf("Get of a usable file = %q, %v, want it kept", path, ok)
+	}
+	kept := files.TakeAll()
+	slices.Sort(kept)
+	if !slices.Equal(kept, []string{"/cache/old-harbor.info.json", "/cache/tidal-mill-2.info.json"}) {
+		t.Errorf("the cache kept %v after expiring the old entries", kept)
 	}
 }
 

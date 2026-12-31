@@ -230,3 +230,26 @@ func TestCreateLinksReturnsEachNoteOnceAndTheAddressesThatFailed(t *testing.T) {
 		t.Errorf("CreateLinks with the index away = %v and failed %v", paths, failed)
 	}
 }
+
+func TestCreateLinksContinuesAfterAFailedAddress(t *testing.T) {
+	w := newWorld(t)
+	name, _, err := domain.CreateFilename(articleAddress)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.vault.SetError("Create links/"+name+".md", errors.New("the disk is full"))
+	paths, failed := w.links.CreateLinks(t.Context(), "links", []string{articleAddress, videoAddress})
+	w.links.Close()
+	if len(paths) != 1 || !slices.Equal(failed, []string{articleAddress}) {
+		t.Errorf("paths = %v, failures = %v, want one video and the failed article", paths, failed)
+	}
+}
+
+func TestImportURLReportsAnErrorReadingTheArticle(t *testing.T) {
+	w := newWorld(t)
+	w.texts.SetError("ReadText", errors.New("the text is unavailable"))
+	res := w.importURL(t, link.ImportRequest{URL: articleAddress})
+	if res.Error != "the text is unavailable" || res.HasText || res.Path == "" {
+		t.Errorf("ImportURL = %+v, want a retained note and the read failure", res)
+	}
+}

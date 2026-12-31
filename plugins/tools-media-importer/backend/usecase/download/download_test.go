@@ -142,6 +142,45 @@ func TestEmptyDownloaderRejectsAllOperationsWithNoTool(t *testing.T) {
 	}
 }
 
+type closingProvider struct {
+	Provider
+	err error
+}
+
+func (p closingProvider) Close() error { return p.err }
+
+func TestDownloaderCloseReportsEveryProviderFailure(t *testing.T) {
+	first, second := errors.New("first close"), errors.New("second close")
+	downloader := NewFromProviders([]Provider{
+		closingProvider{err: first}, NewPages(fakeWeb{}), closingProvider{err: second},
+	}, nil)
+	if err := downloader.Close(); !errors.Is(err, first) || !errors.Is(err, second) {
+		t.Errorf("Close = %v, want both failures", err)
+	}
+}
+
+func TestCertificateFailureRecognizesEitherSpelling(t *testing.T) {
+	for _, output := range []string{"CERTIFICATE_VERIFY_FAILED", "Certificate verify failed"} {
+		if !isCertificateFailure(output) {
+			t.Errorf("did not recognize %q", output)
+		}
+	}
+}
+
+type partialPage struct{ fakeWeb }
+
+func (partialPage) ReadArticle(io.Reader, *url.URL) (Article, error) {
+	return Article{Text: "truncated article"}, errors.New("invalid page")
+}
+
+func TestPagesRejectsAPartiallyReadArticle(t *testing.T) {
+	pages := NewPages(partialPage{})
+	text, err := pages.GetText(t.Context(), "https://example.com/post", fetch.PreferredCaptions{})
+	if !errors.Is(err, fetch.ErrNothingDownloaded) || text.Prose != "" || text.Length != 0 {
+		t.Errorf("GetText = %+v, %v, want no text after a read failure", text, err)
+	}
+}
+
 type fakeWeb struct {
 	page     string
 	err      error
@@ -194,11 +233,11 @@ func TestPagesProviderGetsTheArticleText(t *testing.T) {
 	if text.Title != "T" || text.Producer != "article" || text.Length != 0 || !strings.Contains(text.Prose, "Readability body text here.") {
 		t.Errorf("GetText = %+v, want title T, producer article, length 0, and the body text", text)
 	}
-	if _, err := pages.GetText(t.Context(), "://bad-url", fetch.PreferredCaptions{}); err == nil || errors.Is(err, fetch.ErrNothingDownloaded) {
+	if got, err := pages.GetText(t.Context(), "://bad-url", fetch.PreferredCaptions{}); err == nil || errors.Is(err, fetch.ErrNothingDownloaded) || got.Length != 0 {
 		t.Errorf("GetText(bad url) = %v, want URL parse error", err)
 	}
 	fetchErr := errors.New("fetch failed")
-	if _, err := NewPages(fakeWeb{err: fetchErr}).GetText(t.Context(), "https://example.com/post", fetch.PreferredCaptions{}); !errors.Is(err, fetchErr) {
+	if got, err := NewPages(fakeWeb{err: fetchErr}).GetText(t.Context(), "https://example.com/post", fetch.PreferredCaptions{}); !errors.Is(err, fetchErr) || got.Length != 0 {
 		t.Errorf("GetText(fetchErr) = %v, want %v", err, fetchErr)
 	}
 	closeErr := errors.New("close failed")
@@ -209,7 +248,7 @@ func TestPagesProviderGetsTheArticleText(t *testing.T) {
 		t.Errorf("GetText(readErr) = %v, want fetch.ErrNothingDownloaded", err)
 	}
 	empty := fakeWeb{page: "<html><head><title>Empty</title></head><body>   </body></html>"}
-	if _, err := NewPages(empty).GetText(t.Context(), "https://example.com/post", fetch.PreferredCaptions{}); !errors.Is(err, fetch.ErrNothingDownloaded) {
+	if got, err := NewPages(empty).GetText(t.Context(), "https://example.com/post", fetch.PreferredCaptions{}); !errors.Is(err, fetch.ErrNothingDownloaded) || got.Length != 0 {
 		t.Errorf("GetText(empty prose) = %v, want fetch.ErrNothingDownloaded", err)
 	}
 }

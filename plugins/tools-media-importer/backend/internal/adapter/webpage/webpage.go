@@ -110,6 +110,7 @@ func parseProxy(raw string) *url.URL {
 	if err != nil || proxy.Scheme == "" || proxy.Host == "" {
 		proxy, err = url.Parse("http://" + raw)
 	}
+	// gomutants:disable-next-line BRANCH_IF reason="url.Parse returns a nil URL on every error."
 	if err != nil {
 		return nil
 	}

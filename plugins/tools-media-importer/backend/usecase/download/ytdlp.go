@@ -92,6 +92,7 @@ func (v *ytDLP) readVersion(parent context.Context) string {
 	ctx, cancel := context.WithTimeout(parent, v.probeTimeout)
 	defer cancel()
 	output, err := run(ctx, v.runner, v.command, nil, "--version")
+	// gomutants:disable-next-line BRANCH_IF reason="A failed run returns nil output, which trims to an empty string."
 	if err != nil {
 		return ""
 	}
@@ -112,6 +113,7 @@ func (v *ytDLP) readInfo(ctx context.Context, pos string) ([]byte, error) {
 		return nil, err
 	}
 
+	// gomutants:disable-next-line EXPRESSION_REMOVE,CONDITIONALS_NEGATION reason="The completed run already used the same runner."
 	if err := v.cacheInfo(pos, output); err != nil && v.runner != nil {
 		v.runner.ReportError("keep the info of "+pos, err)
 	}
@@ -201,6 +203,7 @@ func (v *ytDLP) fetchSubtitles(ctx context.Context, pos string, language string)
 			return err
 		}
 		entries, err := v.files.ReadDir(into)
+		// gomutants:disable-next-line BRANCH_IF reason="ReadDir returns no entries on failure. A missing words file gives the same error."
 		if err != nil {
 			return fetch.ErrNothingDownloaded
 		}
@@ -320,6 +323,7 @@ func chooseLanguage(meta fetch.Metadata, languages []string, automatic bool) str
 			return tracks[one]
 		}
 	}
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,INTEGER_INCREMENT reason="At index zero the fallback returns the same first track."
 	if one := slices.IndexFunc(tracks, isOriginalTrack); one >= 0 {
 		return tracks[one]
 	}

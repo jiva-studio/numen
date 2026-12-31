@@ -70,6 +70,7 @@ func (n *Notes) createNoteAs(ctx context.Context, vault domain.VaultID, folder s
 		return Link{}, err
 	}
 	if title != "" {
+		// gomutants:disable-next-line BRANCH_IF reason="The title is a string written to a new unanchored mapping."
 		if err := doc.Frontmatter().SetTitle(title); err != nil {
 			return Link{}, err
 		}
@@ -134,6 +135,7 @@ func (n *Notes) findOrCreate(ctx context.Context, vault domain.VaultID, folder, 
 	if err != nil && !errors.Is(err, ErrNotALink) {
 		return Link{}, false, err
 	}
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="A failed read gives an empty address. The parsed address is nonempty."
 	if err != nil || found.Address != parsed {
 		return Link{}, false, &PathTakenError{Path: path, Address: parsed}
 	}

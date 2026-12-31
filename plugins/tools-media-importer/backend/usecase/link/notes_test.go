@@ -1,6 +1,7 @@
 package link
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/markdown"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/testsupport"
@@ -30,11 +32,114 @@ func TestReadOfAFileThatIsNoLinkNoteFails(t *testing.T) {
 		s.space.Vault.WriteFile(one.path, one.content)
 		if _, err := s.Read(t.Context(), one.path); !errors.Is(err, one.want) || !errors.Is(err, ErrNotALink) {
 			t.Errorf("%s: Read = %v, want %v", name, err, one.want)
+		} else if errors.Is(one.want, ErrNotALink) && errors.Is(err, address.ErrNotAURL) {
+			t.Errorf("%s: expected no address to parse, got %v", name, err)
 		}
 	}
 	if _, err := s.Read(t.Context(), "notes/missing.md"); !errors.Is(err, host.ErrNotExist) {
 		t.Errorf("Read of a missing note = %v, want ErrNotExist", err)
 	}
+}
+
+func TestFindOrCreateDistinguishesNewNotesAndErrors(t *testing.T) {
+	s := newStubbedLinks(t)
+	if _, found, err := s.FindOrCreate(t.Context(), "", "links", "invalid"); found || !errors.Is(err, address.ErrNotAURL) {
+		t.Errorf("invalid address = %v, %v, want a parse error and no note", found, err)
+	}
+	failure := errors.New("the disk is full")
+	s.space.Vault.SetError("Create", failure)
+	for _, create := range []func() (Link, bool, error){
+		func() (Link, bool, error) { return s.FindOrCreate(t.Context(), "", "links", "https://example.com/a") },
+		func() (Link, bool, error) { return s.findOrCreateTitled(t.Context(), "links", "https://example.com/a") },
+	} {
+		if _, found, err := create(); found || !errors.Is(err, failure) {
+			t.Errorf("failed creation = %v, %v, want no note and the disk error", found, err)
+		}
+	}
+}
+
+func TestFindOrCreateReadsTheNoteAtAConflictingPath(t *testing.T) {
+	s := newStubbedLinks(t)
+	const url = "https://example.com/one"
+	made := s.create(t, url)
+	getVault := s.Notes.getVault
+	s.Notes.getVault = func(id domain.VaultID) Vault {
+		vault := getVault(id)
+		vault.Files = unindexedFiles{Files: vault.Files}
+		return vault
+	}
+	s.space.Vault.SetError("Read", host.ErrNotExist)
+	if _, found, err := s.FindOrCreate(t.Context(), "", "links", url); found || !errors.Is(err, host.ErrNotExist) {
+		t.Errorf("conflicting path = %v, %v, want no note and the missing file error", found, err)
+	}
+	s.space.Vault.SetError("Read", nil)
+	if got, found, err := s.FindOrCreate(t.Context(), "", "links", url); err != nil || !found || got.Path != made.Path {
+		t.Errorf("conflicting link = %+v, %v, %v, want the existing note", got, found, err)
+	}
+	failure := errors.New("disk failure")
+	s.space.Vault.SetError("Read "+made.Path, failure)
+	if _, found, err := s.FindOrCreate(t.Context(), "", "links", url); found || !errors.Is(err, failure) {
+		t.Errorf("unreadable note = %v, %v, want a read error", found, err)
+	}
+}
+
+func TestFindByAddressSkipsMissingAndInvalidNotes(t *testing.T) {
+	s := newStubbedLinks(t)
+	made := s.create(t, "https://example.com/one")
+	s.space.Vault.WriteFile("a.md", "---\ntype: link\nurl: 42\n---\n")
+	s.space.Vault.WriteFile("b.md", "---\ntype: link\nurl: https://example.com/b\n---\n")
+	s.space.Vault.SetError("Read b.md", host.ErrNotExist)
+	got, found, err := s.FindOrCreate(t.Context(), "", "links", made.URL)
+	if err != nil || !found || got.Path != made.Path {
+		t.Errorf("FindOrCreate = %+v, %v, %v, want %s", got, found, err, made.Path)
+	}
+	failure := errors.New("disk failure")
+	s.space.Vault.SetError("Read b.md", failure)
+	if _, found, err := s.FindOrCreate(t.Context(), "", "links", made.URL); found || !errors.Is(err, failure) {
+		t.Errorf("unreadable indexed note = %v, %v, want the read error", found, err)
+	}
+}
+
+type rejectedPage struct{ err error }
+
+func (p rejectedPage) RenderPlayerPage(string, string) ([]byte, error) { return nil, p.err }
+
+func TestCreateStopsWhenThePlayerPageCannotBeRendered(t *testing.T) {
+	s := newStubbedLinks(t)
+	failure := errors.New("invalid player")
+	s.Notes.pages = rejectedPage{err: failure}
+	const video = "https://www.youtube.com/watch?v=tidalmill01"
+	if _, written, err := writePage(t.Context(), s.Notes.pages, s.space.Folder, "mill", video); written || !errors.Is(err, failure) {
+		t.Errorf("writePage = %v, %v, want a rendering error and no page", written, err)
+	}
+	_, err := s.Create(t.Context(), "", "links", video)
+	if !errors.Is(err, failure) || len(s.space.Vault.ListPaths()) != 0 {
+		t.Errorf("Create = %v, want the rendering error without a note", err)
+	}
+}
+
+func TestSetAddressPreservesAnchoredFrontmatter(t *testing.T) {
+	s := newStubbedLinks(t)
+	made := Link{Path: "links/anchored.md"}
+	s.space.Vault.WriteFile(made.Path, "---\ntype: link\nurl: &source https://example.com/a\noriginal: *source\n---\n")
+	vault := s.Notes.getVault("")
+	if err := setAddress(t.Context(), vault, made, mediaKey, "x"); err == nil {
+		t.Error("setAddress rewrote anchored frontmatter")
+	}
+}
+
+func TestEntropyReaderFillsTheBuffer(t *testing.T) {
+	reader := entropyReader{fill: func(b []byte) { b[0] = 1 }}
+	var data [2]byte
+	if n, err := reader.Read(data[:]); err != nil || n != 2 || data[0] != 1 {
+		t.Errorf("Read = %d, %v, %v, want the supplied entropy", n, err, data)
+	}
+}
+
+type unindexedFiles struct{ Files }
+
+func (unindexedFiles) ListPathsOfType(context.Context, domain.NoteType) ([]string, error) {
+	return nil, nil
 }
 
 func TestReadReturnsTheErrorOfTheVault(t *testing.T) {
@@ -122,9 +227,9 @@ func TestFindOrCreateNamesThePathOfAFileThatIsNotTheNoteOfTheAddress(t *testing.
 			s := newStubbedLinks(t)
 			s.space.Vault.WriteFile(path, content)
 
-			_, _, err := s.FindOrCreate(t.Context(), "", "links", "https://example.com/taken")
+			_, found, err := s.FindOrCreate(t.Context(), "", "links", "https://example.com/taken")
 
-			if err == nil || !strings.Contains(err.Error(), path) {
+			if _, ok := errors.AsType[*PathTakenError](err); !ok || found || !strings.Contains(err.Error(), path) {
 				t.Errorf("FindOrCreate = %v, want an error naming %s", err, path)
 			}
 			if after, _ := s.space.Vault.ReadContent(path); after != content {
@@ -139,7 +244,7 @@ func TestFindOrCreateReturnsTheErrorOfTheIndex(t *testing.T) {
 	boom := errors.New("the index is away")
 	s.space.Vault.SetError("ListPathsOfType", boom)
 
-	if _, _, err := s.FindOrCreate(t.Context(), "", "links", "https://example.com/two"); !errors.Is(err, boom) {
+	if _, found, err := s.FindOrCreate(t.Context(), "", "links", "https://example.com/two"); found || !errors.Is(err, boom) {
 		t.Errorf("FindOrCreate = %v, want %v", err, boom)
 	}
 }
@@ -154,8 +259,8 @@ func TestSetAddressWritesOnlyAChangedNote(t *testing.T) {
 	if err := setAddress(t.Context(), vault, Link{Path: "links/missing.md"}, mediaKey, "x"); !errors.Is(err, host.ErrNotExist) {
 		t.Errorf("setAddress of a missing note = %v, want ErrNotExist", err)
 	}
-	if err := setAddress(t.Context(), vault, Link{Path: "links/unterminated.md"}, mediaKey, "x"); err == nil {
-		t.Error("setAddress of a note with unterminated frontmatter succeeded")
+	if err := setAddress(t.Context(), vault, Link{Path: "links/unterminated.md"}, mediaKey, "x"); !errors.Is(err, markdown.ErrUnterminated) {
+		t.Errorf("setAddress on unterminated frontmatter = %v, want ErrUnterminated", err)
 	}
 	if err := setAddress(t.Context(), vault, made, mediaKey, ""); err != nil {
 		t.Fatal(err)

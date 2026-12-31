@@ -1,18 +1,20 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
@@ -138,8 +140,16 @@ func TestMountRegistersAllRoutesConfigAndLifecycle(t *testing.T) {
 		api.MethodGetLink,
 		api.MethodCopyMedia,
 	} {
-		if status, _ := call(web.URL, http.MethodPost, "/"+api.Service+"/"+method, `{"path":"missing.md"}`); status != http.StatusNotFound {
-			t.Errorf("%s(missing.md) status = %d, want 404", method, status)
+		status, raw := call(web.URL, http.MethodPost, "/"+api.Service+"/"+method, `{"path":"missing.md"}`)
+		var failure server.APIError
+		if err := json.Unmarshal(raw, &failure); err != nil || status != http.StatusNotFound || failure.Code != server.CodeNotFound {
+			t.Errorf("%s(missing.md) = %d %s, want 404 not_found", method, status, raw)
+		}
+	}
+
+	for _, path := range []string{"/numen.v1.PluginCommandService/ListCommandItems", "/numen.v1.PluginToolService/ListTools"} {
+		if status, raw := call(web.URL, http.MethodPost, path, `{}`); status != http.StatusOK {
+			t.Errorf("%s = %d %s, want 200", path, status, raw)
 		}
 	}
 
@@ -177,6 +187,63 @@ func TestMountRegistersAllRoutesConfigAndLifecycle(t *testing.T) {
 
 func openMockDownloader(tools download.Tools, _ fetch.Config) ports.Fetcher {
 	return downloadtest.NewMock(tools.Web)
+}
+
+func TestOpenHostConnectsTheVaultClients(t *testing.T) {
+	hosted := openHostAt(hostcall.Endpoint{BaseURL: "http://localhost", Token: "token"})
+	vault := hosted.GetVault("Mills")
+	if vault.Files == nil || vault.Writer == nil || vault.Feed == nil {
+		t.Errorf("incomplete vault clients: %+v", vault)
+	}
+}
+
+type closingDownloader struct {
+	blockingSites
+	release  chan struct{}
+	finished bool
+	err      error
+}
+
+func (f *closingDownloader) Download(ctx context.Context, _ string, _ fetch.Media, _ io.Writer) (fetch.Copy, error) {
+	select {
+	case <-ctx.Done():
+		f.finished = true
+		return fetch.Copy{}, ctx.Err()
+	case <-f.release:
+		return fetch.Copy{}, errors.New("released by test")
+	}
+}
+
+func (f *closingDownloader) Close() error { return f.err }
+
+func TestClosingTheServerCancelsCopiesAndReportsDownloaderErrors(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		failure := errors.New("closing downloader")
+		downloader := &closingDownloader{blockingSites: blockingSites{canCopy: true}, release: make(chan struct{}), err: failure}
+		defer close(downloader.release)
+		fixture := newFixture(t, downloader)
+		fixture.mills.Vault.WriteFile("mill.md", "---\ntype: link\nurl: "+videoAddress+"\n---\n")
+		var mounted *server.Server
+		handler, err := server.NewLinkedHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": "test-token"}, func(s *server.Server) error {
+			mounted = s
+			return NewApp().Mount(s, fixture.hosted, func(download.Tools, fetch.Config) ports.Fetcher { return downloader })
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/"+api.Service+"/"+api.MethodCopyMedia, strings.NewReader(`{"path":"mill.md"}`))
+		req.Header.Set("Authorization", "Bearer test-token")
+		req.Header.Set("Content-Type", "application/json")
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, req)
+		if res.Code != http.StatusOK {
+			t.Fatalf("CopyMedia = %d %s", res.Code, res.Body)
+		}
+		synctest.Wait()
+		if err := mounted.Close(); !errors.Is(err, failure) || !downloader.finished {
+			t.Errorf("Close = %v, copy finished = %v, want downloader error and a canceled copy", err, downloader.finished)
+		}
+	})
 }
 
 func mustJSON(t *testing.T, v any) string {

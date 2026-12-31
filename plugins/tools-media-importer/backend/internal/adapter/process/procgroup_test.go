@@ -20,7 +20,7 @@ import (
 )
 
 func runTestProgram(ctx context.Context, command []string, arguments ...string) ([]byte, error) {
-	out, combined, err := newTestRunner().Run(ctx, command, nil, nil, arguments...)
+	out, combined, err := NewRunner(nil).Run(ctx, command, nil, nil, arguments...)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, ctxErr
@@ -192,6 +192,32 @@ func TestSetProcessGroup_CancelFinishedProcess(t *testing.T) {
 	if !errors.Is(err, os.ErrProcessDone) {
 		t.Errorf("canceling finished process answered %v, want %v", err, os.ErrProcessDone)
 	}
+}
+
+func TestGraceTimerIgnoresAProcessGroupThatExited(t *testing.T) {
+	cmd := exec.CommandContext(t.Context(), "cat")
+	timer := &heldTimer{}
+	setProcessGroup(t.Context(), cmd, timer, func(what string, err error) {
+		t.Errorf("unexpected report after process exit: %s: %v", what, err)
+	})
+	input, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	cancelErr := cmd.Cancel()
+	closeErr := input.Close()
+	waitErr := cmd.Wait()
+	if cancelErr != nil || closeErr != nil || cmd.ProcessState == nil {
+		t.Fatalf("cancel = %v, close = %v, wait = %v, want a stopped command", cancelErr, closeErr, waitErr)
+	}
+	kill := timer.getKill()
+	if kill == nil {
+		t.Fatal("no kill was scheduled")
+	}
+	kill()
 }
 
 func newTestRunner() Runner {

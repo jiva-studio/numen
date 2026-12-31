@@ -33,6 +33,7 @@ func (Renderer) RenderPlayerPage(link, player string) ([]byte, error) {
 	if err := parsed.Execute(&out, struct {
 		Address string
 		Player  string
+		// gomutants:disable-next-line BRANCH_IF reason="The template reads two string fields and writes to a bytes.Buffer."
 	}{Address: link, Player: player}); err != nil {
 		return nil, err
 	}

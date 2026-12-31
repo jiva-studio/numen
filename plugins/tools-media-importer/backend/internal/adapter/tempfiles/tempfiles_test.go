@@ -3,6 +3,7 @@ package tempfiles
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -14,6 +15,17 @@ import (
 type failingWriter struct{ err error }
 
 func (w failingWriter) Write([]byte) (int, error) { return 0, w.err }
+
+type closingWriter struct{ io.Writer }
+
+func (w closingWriter) ReadFrom(src io.Reader) (int64, error) {
+	closer, ok := src.(io.Closer)
+	if !ok {
+		return 0, errors.New("the source has no Close method")
+	}
+	n, err := io.Copy(w.Writer, src)
+	return n, errors.Join(err, closer.Close())
+}
 
 func TestFilesWriteReadCopyJoinAndTempDir(t *testing.T) {
 	var f Files
@@ -39,6 +51,9 @@ func TestFilesWriteReadCopyJoinAndTempDir(t *testing.T) {
 	writeErr := errors.New("write failed")
 	if err := f.CopyFile(path, failingWriter{err: writeErr}); !errors.Is(err, writeErr) {
 		t.Errorf("CopyFile(failingWriter) = %v, want %v", err, writeErr)
+	}
+	if err := f.CopyFile(path, closingWriter{Writer: io.Discard}); !errors.Is(err, os.ErrClosed) {
+		t.Errorf("CopyFile(closingWriter) = %v, want the error of closing the file twice", err)
 	}
 
 	var createdDir string
@@ -78,6 +93,8 @@ func TestFilesErrors(t *testing.T) {
 	}
 	if err := f.CopyFile(filepath.Join(t.TempDir(), "missing"), &bytes.Buffer{}); err == nil {
 		t.Error("CopyFile(missing) returned nil error")
+	} else if !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("CopyFile(missing) = %v, want os.ErrNotExist", err)
 	}
 	if err := f.WithTempDir("bad/pattern", func(string) error { return nil }); err == nil {
 		t.Error("WithTempDir(bad pattern) returned nil error")
@@ -90,11 +107,15 @@ func TestFilesErrors(t *testing.T) {
 
 func TestDeleteRemovesTheFileAndIgnoresAMissingFile(t *testing.T) {
 	var f Files
-	name := filepath.Join(t.TempDir(), "numen-info-mill.json")
+	dir := t.TempDir()
+	name := filepath.Join(dir, "numen-info-mill.json")
 	if err := os.WriteFile(name, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
+	if err := f.Delete(dir); err == nil {
+		t.Error("Delete accepted a nonempty directory")
+	}
 	if err := f.Delete(name); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}

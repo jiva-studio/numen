@@ -161,6 +161,18 @@ func TestACopyOfOneByteIsReportedAndStored(t *testing.T) {
 	}
 }
 
+func TestBeginCopyReportsZeroBytesForANewTask(t *testing.T) {
+	s := newStubbedLinks(t)
+	made := s.create(t, "https://example.com/a")
+	task, size, err := s.beginCopy(t.Context(), made, fetch.MediaVideo)
+	if err != nil || task == nil || size != 0 {
+		t.Fatalf("beginCopy = %v, %d, %v, want a new task with zero bytes", task, size, err)
+	}
+	if _, err := s.endCopy(t.Context(), made, fetch.MediaVideo, *task); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestStartMediaCopyOfAnAddressNothingCopiesShowsNoTask(t *testing.T) {
 	s := newStubbedLinks(t)
 	made := s.create(t, "https://example.com/a")
@@ -171,6 +183,48 @@ func TestStartMediaCopyOfAnAddressNothingCopiesShowsNoTask(t *testing.T) {
 	}
 	if reports := s.queue.ListReports(); len(reports) != 0 {
 		t.Errorf("the tasks %+v were shown for a copy that never started", reports)
+	}
+}
+
+func TestBackgroundCopiesReportTheDownloadFailure(t *testing.T) {
+	s := newStubbedLinks(t)
+	made := s.create(t, "https://example.com/a")
+	s.fetcher.copyErr = errors.New("the site is away")
+	s.StartCopy(t.Context(), made, fetch.MediaVideo)
+	s.wg.Wait()
+	if _, started, err := s.StartMediaCopy(t.Context(), made, fetch.MediaVideo); !started || err != nil {
+		t.Fatalf("StartMediaCopy = %v, %v, want a started copy", started, err)
+	}
+	s.wg.Wait()
+	if errors := s.takeFailures(); !slices.Equal(errors, []string{"copy the video of " + made.Path, "copy the video of " + made.Path}) {
+		t.Errorf("reported %v, want both copy failures", errors)
+	}
+}
+
+func TestStoreWriterReportsNoBytesOnAChunkFailure(t *testing.T) {
+	failure := errors.New("the disk is full")
+	writer := storeWriter{appendChunk: func([]byte) error { return failure }}
+	if n, err := writer.Write(make([]byte, copyChunk)); n != 0 || !errors.Is(err, failure) {
+		t.Errorf("Write = %d, %v, want no bytes and the disk error", n, err)
+	}
+}
+
+func TestDeleteCopyChecksReferencesAfterAMissingNote(t *testing.T) {
+	s := newStubbedLinks(t)
+	made := s.create(t, "https://example.com/a")
+	if _, err := s.Copy(t.Context(), made, fetch.MediaVideo); err != nil {
+		t.Fatal(err)
+	}
+	shared := s.create(t, "https://example.com/b")
+	content, _ := s.space.Vault.ReadContent(made.Path)
+	s.space.Vault.WriteFile(shared.Path, content)
+	s.space.Vault.WriteFile("a.md", "---\ntype: link\nurl: https://example.com/a\n---\n")
+	s.space.Vault.SetError("Read a.md", host.ErrNotExist)
+	if err := s.DeleteCopy(t.Context(), made); err != nil {
+		t.Fatal(err)
+	}
+	if files := s.listFiles(t); len(files) != 1 {
+		t.Errorf("the shared copy was lost after a missing note: %v", files)
 	}
 }
 

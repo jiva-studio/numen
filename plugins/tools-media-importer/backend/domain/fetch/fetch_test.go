@@ -1,14 +1,27 @@
 package fetch
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestNewDefaultConfig(t *testing.T) {
 	cfg := NewDefaultConfig()
+	if cfg.CopyMaxSize != 0 {
+		t.Errorf("CopyMaxSize = %d, want no limit", cfg.CopyMaxSize)
+	}
 	if cfg.Video.Command != nil || cfg.Video.Arguments != nil || cfg.Video.Environment != nil {
 		t.Errorf("Video = %+v, want zero Tool", cfg.Video)
 	}
 	if cfg.Sound.Command != nil || cfg.Sound.Arguments != nil || cfg.Sound.Environment != nil {
 		t.Errorf("Sound = %+v, want zero Tool", cfg.Sound)
+	}
+}
+
+func TestCertificateErrorPreservesTheProgramFailure(t *testing.T) {
+	failure := errors.New("certificate verification failed")
+	if !errors.Is(&CertificateError{Err: failure}, failure) {
+		t.Error("CertificateError lost the program failure")
 	}
 }
 

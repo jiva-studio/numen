@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/link"
 )
 
@@ -55,7 +57,7 @@ func TestALinkNoteAddedToTheVaultGetsItsTextOnce(t *testing.T) {
 	w.fetchMissingTexts(t)
 	w.vault.WriteFile(millNote, linkNote)
 	w.vault.WriteFile("notes/plain.md", "---\ntype: deck\nurl: "+videoAddress+"\n---\n")
-	w.setChange(1, host.EventFileAdded, millNote, "notes/plain.md", "notes/gone.md", millNote)
+	w.setChange(1, host.EventFileAdded, "", millNote, "notes/plain.md", "notes/gone.md", millNote)
 
 	w.fetchMissingTexts(t)
 	w.fetchMissingTexts(t)
@@ -177,6 +179,56 @@ func TestNothingIsFetchedWhileTheSettingIsOff(t *testing.T) {
 	w.fetchMissingTexts(t)
 	if got := w.listPutPaths(); !slices.Equal(got, []string{millNote}) {
 		t.Errorf("after the setting is on the versions put are of %v, want %s", got, millNote)
+	}
+}
+
+func TestMissingTextsKeepsTheCursorOnAHostError(t *testing.T) {
+	failure := errors.New("the host is down")
+	for _, call := range []string{"GetVault", "ListPathsOfType", "Read", "ListVersions"} {
+		t.Run(call, func(t *testing.T) {
+			w := newAutomaticWorld(t)
+			w.vault.WriteFile(millNote, linkNote)
+			if call == "ListVersions" {
+				w.texts.SetError(call, failure)
+			} else {
+				w.vault.SetError(call, failure)
+			}
+			if err := w.links.FetchMissingTexts(t.Context()); !errors.Is(err, failure) {
+				t.Errorf("FetchMissingTexts = %v, want the host error", err)
+			}
+			if _, err := w.store.Read(t.Context(), link.CursorFile); !errors.Is(err, host.ErrNotExist) {
+				t.Errorf("the cursor moved after the error: %v", err)
+			}
+			if len(w.texts.ListPuts()) != 0 {
+				t.Error("a text was saved after the error")
+			}
+		})
+	}
+}
+
+func TestMissingTextsSkipsAVaultThatIsNotShown(t *testing.T) {
+	w := newAutomaticWorld(t)
+	w.vault.SetError("GetVault", host.ErrNoVault)
+	w.fetchMissingTexts(t)
+	if queries := w.feed.ListQueries(); len(queries) != 0 {
+		t.Errorf("asked for changes with no shown vault: %v", queries)
+	}
+}
+
+func TestTheTextFromAnotherPluginDoesNotReplaceTheArticle(t *testing.T) {
+	w := newAutomaticWorld(t)
+	w.vault.WriteFile(millNote, linkNote)
+	other := w.spaces.Get("Mills")
+	other.Texts = testsupport.NewTexts("another.plugin")
+	_, err := other.Texts.PutVersion(t.Context(), host.TextPut{
+		Path: millNote, Key: "other", SourceProperty: domain.TextSourceProperty{Key: "url", Value: articleAddress},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.fetchMissingTexts(t)
+	if got := w.sites.texts.Load(); got != 1 {
+		t.Errorf("fetched %d articles, want one despite the other plugin's text", got)
 	}
 }
 

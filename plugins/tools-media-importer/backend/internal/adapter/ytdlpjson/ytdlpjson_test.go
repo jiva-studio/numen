@@ -1,6 +1,8 @@
 package ytdlpjson_test
 
 import (
+	"encoding/json"
+	"errors"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/ytdlp"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/ytdlpjson"
 	"slices"
@@ -56,7 +58,7 @@ func TestInfoOfSparseOrInvalidOutputIsReadOrRejected(t *testing.T) {
 	}
 
 	_, err = (ytdlpjson.Output{}).ParseInfo([]byte(`{"duration": "not-a-number"}`))
-	if err == nil || !strings.Contains(err.Error(), "read duration") {
+	if _, ok := errors.AsType[*json.UnmarshalTypeError](err); !ok || !strings.Contains(err.Error(), "read duration") {
 		t.Errorf("ytdlpjson.Output{}.ParseInfo(bad field) = %v, want error naming duration", err)
 	}
 }
@@ -86,7 +88,8 @@ func TestCuesAreReadInOrderWithNoOverlap(t *testing.T) {
 }
 
 func TestCuesOfInvalidJSONAreRejected(t *testing.T) {
-	if _, err := (ytdlpjson.Output{}).ParseCues([]byte(`{bad`)); err == nil {
-		t.Fatal("ytdlpjson.Output{}.ParseCues(invalid JSON) returned nil error")
+	_, err := (ytdlpjson.Output{}).ParseCues([]byte(`{bad`))
+	if _, ok := errors.AsType[*json.SyntaxError](err); !ok {
+		t.Fatalf("ParseCues(invalid JSON) = %v, want a syntax error", err)
 	}
 }

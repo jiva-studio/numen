@@ -6,6 +6,12 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 )
 
+func TestFilesChangedBeforeMountIsIgnored(t *testing.T) {
+	if err := NewApp().HandleEvent(t.Context(), "onFilesChanged:Mills"); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestAFilesChangedEventDownloadsTheMissingCaptionsOfALinkNote(t *testing.T) {
 	s := newMockFixture(t)
 	const note = "links/mill.md"

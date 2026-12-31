@@ -49,6 +49,7 @@ func (m *MediaCopy) IsCopyable(parsed address.URL) bool {
 // note refers to any more is deleted.
 func (m *MediaCopy) Copy(ctx context.Context, link Link, media fetch.Media) (int64, error) {
 	task, size, err := m.beginCopy(ctx, link, media)
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="An error from beginCopy always gives a nil task."
 	if err != nil || task == nil {
 		return size, err
 	}
@@ -69,6 +70,7 @@ func (m *MediaCopy) StartCopy(ctx context.Context, link Link, media fetch.Media)
 // nothing copies what the address publishes. A failure of the copy is current as the error of the task.
 func (m *MediaCopy) StartMediaCopy(ctx context.Context, link Link, media fetch.Media) (int64, bool, error) {
 	task, size, err := m.beginCopy(ctx, link, media)
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="An error from beginCopy always gives a nil task."
 	if err != nil || task == nil {
 		return size, false, err
 	}
@@ -84,6 +86,7 @@ func (m *MediaCopy) beginCopy(ctx context.Context, link Link, media fetch.Media)
 		return nil, 0, ErrBeingFetched
 	}
 	task, size, err := m.prepareCopy(ctx, link, media)
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="An error from prepareCopy always gives a nil task."
 	if err != nil || task == nil {
 		m.claims.release(link)
 	}
@@ -95,6 +98,7 @@ func (m *MediaCopy) prepareCopy(ctx context.Context, link Link, media fetch.Medi
 	if err != nil {
 		return nil, 0, err
 	}
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="A missing copy has zero size and fails the size check."
 	if isKept && kept.Size > 0 {
 		// The copy is kept by the address: the link notes of the address share it, and a note made
 		// again after the first was deleted points at it.
@@ -190,6 +194,7 @@ func (m *MediaCopy) DeleteCopy(ctx context.Context, link Link) error {
 func (m *MediaCopy) deleteUnreferencedCopies(ctx context.Context, link Link) error {
 	store := m.getStore(link.Vault)
 	names, err := folder{store: store}.listCopies(ctx, link.Key)
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="A failed listCopies returns no names."
 	if err != nil || len(names) == 0 {
 		return err
 	}
