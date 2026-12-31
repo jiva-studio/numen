@@ -6,7 +6,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -159,6 +159,10 @@ func setChangedFile(space *testsupport.Space, seq int64, path string) {
 }
 
 func TestAWakeWhileTheFeedIsFollowedFollowsItAgain(t *testing.T) {
+	synctest.Test(t, checkRepeatedWake)
+}
+
+func checkRepeatedWake(t *testing.T) {
 	space, writer := testsupport.NewSpace("vault"), newBlockedWriter()
 	setCursor(t, space, getCursor(3))
 	setChangedFile(space, 3, "tiny.pdf")
@@ -186,6 +190,10 @@ func TestAWakeWhileTheFeedIsFollowedFollowsItAgain(t *testing.T) {
 }
 
 func TestCloseStopsTheFollowingAndALaterWakeStartsNone(t *testing.T) {
+	synctest.Test(t, checkWakeAfterClose)
+}
+
+func checkWakeAfterClose(t *testing.T) {
 	space, writer := testsupport.NewSpace("vault"), newBlockedWriter()
 	setCursor(t, space, getCursor(3))
 	setChangedFile(space, 3, "tiny.pdf")
@@ -261,6 +269,10 @@ func (w heldWriter) WriteMissingText(ctx context.Context, _ extract.Request) err
 }
 
 func TestCloseWaitsForTheRunningFollow(t *testing.T) {
+	synctest.Test(t, checkCloseWaitsForFollow)
+}
+
+func checkCloseWaitsForFollow(t *testing.T) {
 	space := testsupport.NewSpace("vault")
 	writer := heldWriter{started: make(chan struct{}), canceled: make(chan struct{}), release: make(chan struct{})}
 	setCursor(t, space, getCursor(3))
@@ -275,10 +287,11 @@ func TestCloseWaitsForTheRunningFollow(t *testing.T) {
 		close(closed)
 	}()
 	<-writer.canceled
+	synctest.Wait()
 	select {
 	case <-closed:
 		t.Error("Close returned while the follow was running")
-	case <-time.After(50 * time.Millisecond):
+	default:
 	}
 	close(writer.release)
 	<-closed
