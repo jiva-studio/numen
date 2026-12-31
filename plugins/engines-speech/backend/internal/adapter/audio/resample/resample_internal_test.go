@@ -23,6 +23,16 @@ func TestStreamKeepsOnlyInputTheNextSampleCanUse(t *testing.T) {
 	}
 }
 
+func TestEqualRatesKeepNoFilterOrTrailingInput(t *testing.T) {
+	stream := NewStream(16000, 16000)
+	stream.Write([]float32{1, 0, -1})
+	stream.Finish()
+	if stream.reach != 0 || stream.first != 0 || len(stream.weights) != 0 || len(stream.input) != 0 {
+		t.Errorf("equal rates kept a window of reach %d at %d, %d phases and %d samples",
+			stream.reach, stream.first, len(stream.weights), len(stream.input))
+	}
+}
+
 func TestWeightsCoverBothEndsOfTheWindow(t *testing.T) {
 	weights := createWeights(0.5, 1, 16)
 	if len(weights) != 33 {
