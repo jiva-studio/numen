@@ -501,6 +501,11 @@ func TestGetProxyChecksTheDestinationAndPreservesProxyErrors(t *testing.T) {
 	if got, err := routes.getProxy(req); got != nil || err != nil || routes.isProxy("example.com:443") {
 		t.Errorf("getProxy for a direct request = %v, %v", got, err)
 	}
+	routes.addresses[proxy.Host] = struct{}{}
+	req.URL.Host = proxy.Host
+	if got, err := routes.getProxy(req); got != nil || !errors.Is(err, ErrAddressNotPublic) {
+		t.Errorf("getProxy for a direct request to the proxy = %v, %v, want ErrAddressNotPublic", got, err)
+	}
 	routes.getEnvironmentProxy = func(*url.URL) (*url.URL, error) { return proxy, nil }
 	req.URL.Host = "93.184.216.34"
 	if got, err := routes.getProxy(req); got != proxy || err != nil {

@@ -50,6 +50,7 @@ func (Files) ReadDir(dir string) ([]download.FileEntry, error) {
 
 // Delete deletes the named file. A file that is not there is deleted already.
 func (Files) Delete(path string) error {
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="A successful removal returns nil in either branch."
 	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
