@@ -16,6 +16,7 @@ import { finishMarks } from '@/shared/lib/markdown'
 import type { AnswerCardProps } from './AnswerCard.types'
 import AnswerCardAction from './AnswerCardAction.vue'
 import AnswerCardHead from './AnswerCardHead.vue'
+import { useAnswerHeight } from './useAnswerHeight'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<AnswerCardProps>(), {
@@ -37,6 +38,7 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const heading = computed(() => (props.isRunning ? props.step : props.title))
 const shownText = computed(() => (props.isRunning ? finishMarks(props.text) : props.text))
+const { sheet, limit, isExpanded, onPointerDown, onClick } = useAnswerHeight(() => emit('dismiss'))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onFollow(href: string, press: MouseEvent): void {
@@ -51,7 +53,16 @@ function onAct(id: string): void {
 <template>
   <div class="numen answer-card rise-numen" role="status">
     <div class="answer-card__shade" />
-    <div class="answer-card__sheet card-numen">
+    <div ref="sheet" class="answer-card__sheet card-numen" :style="{ '--answer-limit': limit }">
+      <button
+        v-if="text"
+        type="button"
+        class="answer-card__handle"
+        :aria-label="title"
+        :aria-expanded="isExpanded"
+        @pointerdown="onPointerDown"
+        @click="onClick"
+      />
       <AnswerCardHead
         :heading="heading"
         :is-running="isRunning"
@@ -111,9 +122,34 @@ function onAct(id: string): void {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  max-block-size: 50dvh;
+  max-block-size: clamp(50dvh, var(--answer-limit, 50dvh), 75dvh);
   overflow: hidden;
   box-shadow: none;
+}
+
+.answer-card__handle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  block-size: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.answer-card__handle::before {
+  content: '';
+  inline-size: 2.5rem;
+  block-size: 0.25rem;
+  border-radius: var(--numen-radius-pill);
+  background: var(--numen-hushed);
+}
+
+.answer-card__handle:focus-visible {
+  outline: var(--numen-ring-width) solid var(--numen-ring);
+  outline-offset: -0.25rem;
 }
 
 .answer-card__text {
