@@ -208,6 +208,7 @@ describe('the list of chats scrolled to its end', () => {
 
     expect(cursors.filter(Boolean)).toEqual(['next'])
     expect(list.findAll('h2')).toHaveLength(2)
+    expect(list.findAll('section').map((day) => day.findAll('.chats-view__row').length)).toEqual([2, 1])
     expect(list.findAll('.chats-view__row').map((row) => row.text())).toEqual([
       QUESTION,
       'Seeds',

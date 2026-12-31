@@ -28,7 +28,6 @@ const emit = defineEmits<{
   'search-scope': [scope: SearchScope]
   'search-scroll': [offset: number]
   'new-chat': []
-  'chat-options': []
   'chat-menu': [row: ChatListRow]
 }>()
 
@@ -80,7 +79,7 @@ function onOpenChat(id: string): void {
     </template>
     <template #chats>
       <ChatsView
-        :chats="chats.rows"
+        :days="chats.days"
         :archive="chats.archive"
         :query="notes.query"
         :matches="notes.groups?.chats ?? []"
@@ -88,7 +87,6 @@ function onOpenChat(id: string): void {
         @open="onOpenChat"
         @target="emit('open-target', $event)"
         @new-chat="emit('new-chat')"
-        @options="emit('chat-options')"
         @menu="emit('chat-menu', $event)"
       />
     </template>

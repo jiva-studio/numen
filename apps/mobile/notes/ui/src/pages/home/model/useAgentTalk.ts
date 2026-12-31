@@ -6,7 +6,7 @@ import type { VaultFile } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
 import {
   createAgentModel,
-  getChatRows,
+  useChatDays,
   useChats,
   useChatSubscription,
   type Agent,
@@ -77,17 +77,11 @@ export function useAgentTalk(options: AgentTalkOptions) {
   useChatUpdates(options, archive, history)
   watch(() => archive.catalogue.page.value?.revision, options.onChatsChanged)
   const navigation = createChatNavigation(options, talk)
-  /** The sheets over the list of chats: whether its options are open, and the chat whose menu is. */
-  const sheets = shallowReactive<{ isOptionsOpen: boolean; row?: ChatListRow | undefined }>({
-    isOptionsOpen: false,
-  })
+  const sheets = shallowReactive<{ row?: ChatListRow | undefined }>({})
+  const days = useChatDays(archive.catalogue.page)
   const list = computed(() => ({
     sheets,
-    rows: getChatRows(
-      archive.catalogue.page.value?.chats ?? [],
-      archive.catalogue.order.value.sort,
-      getNow(),
-    ),
+    days: days.value,
     archive,
   }))
 

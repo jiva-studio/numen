@@ -5,12 +5,11 @@ import { chathistorytest } from '@numen/plugin-sdk/contracts/testing'
 import { useChatArchive } from '../../model/useChatArchive'
 import ChatsView from './ChatsView.vue'
 
-const CHATS = [
+const DAYS = [
   {
-    id: 'march',
-    title: 'What to plant in March',
-    when: 'Yesterday',
-    turns: [{ isMine: false, text: 'Peas and kale.' }],
+    start: 1,
+    name: 'Yesterday',
+    rows: [{ id: 'march', title: 'What to plant in March' }],
   },
 ]
 
@@ -24,7 +23,8 @@ const createArchive = () =>
 describe('the chats', () => {
   it('shows the title without a date or transcript text and opens the chat', async () => {
     const archive = createArchive()
-    const view = mount(ChatsView, { props: { chats: CHATS, archive, ...NO_SEARCH } })
+    const view = mount(ChatsView, { props: { days: DAYS, archive, ...NO_SEARCH } })
+    expect(view.get('h2').text()).toBe('Yesterday')
     expect(view.get('.chats-view__row').text()).toBe('What to plant in March')
     expect(view.text()).not.toContain('Peas and kale.')
     await view.get('.chats-view__row').trigger('click')
@@ -34,14 +34,14 @@ describe('the chats', () => {
   it('offers to start a chat while there are none', async () => {
     const archive = createArchive()
     await archive.catalogue.load()
-    const view = mount(ChatsView, { props: { chats: [], archive, ...NO_SEARCH } })
+    const view = mount(ChatsView, { props: { days: [], archive, ...NO_SEARCH } })
     await flushPromises()
     const hasOptions = () => view.find('[aria-label="Chat options"]').exists()
     expect(hasOptions()).toBe(false)
     await view.get('.chats-view__note button').trigger('click')
     expect(view.emitted('new-chat')).toHaveLength(1)
 
-    await view.setProps({ chats: CHATS })
+    await view.setProps({ days: DAYS })
     expect(hasOptions()).toBe(false)
   })
 
@@ -50,7 +50,7 @@ describe('the chats', () => {
     const excerpt = [{ text: 'Peas and kale.', isMatch: false }]
     const view = mount(ChatsView, {
       props: {
-        chats: CHATS,
+        days: DAYS,
         archive: createArchive(),
         query: 'peas',
         matches: [{ target, title: 'What to plant in March', when: 'Yesterday', excerpt }],
