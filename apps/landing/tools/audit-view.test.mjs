@@ -3,6 +3,7 @@ import { describe, it } from 'node:test'
 import { renderAudit } from '../src/components/plugins/auditView.ts'
 
 const SOURCE = { repo: 'jiva-studio/numen', path: 'plugins/views-plex-graph' }
+const COMMIT = 'a'.repeat(40)
 
 const record = (fields) => ({
   version: '1.2.0',
@@ -18,6 +19,27 @@ const record = (fields) => ({
 })
 
 describe('Code audit tab', () => {
+  it('marks the artifact as unverified when the build has no verified commit', () => {
+    const html = renderAudit([record({ commit: COMMIT })], '1.2.0', SOURCE)
+    assert.match(html, /Source audited, artifact unverified\./)
+    assert.match(html, /<strong>Passed<\/strong>/)
+  })
+
+  it('warns when the verified build and the newest audit of this version differ', () => {
+    const latest = record({ commit: COMMIT.slice(0, -1) + 'b' })
+    const html = renderAudit([latest, record({ commit: COMMIT })], '1.2.0', SOURCE, COMMIT)
+    assert.match(html, /The verified build comes from a different commit than the audited source\./)
+  })
+
+  it('requires a full commit on both sides to confirm a match', () => {
+    for (const commit of ['', COMMIT.slice(0, 7)]) {
+      const html = renderAudit([record({ commit })], '1.2.0', SOURCE, COMMIT)
+      assert.match(html, /Source audited, artifact unverified\./)
+    }
+    const html = renderAudit([record({ commit: COMMIT })], '1.2.0', SOURCE, COMMIT)
+    assert.doesNotMatch(html, /artifact unverified|different commit/)
+  })
+
   it('shows the newest audit of the plugin version with its model and the share of code read', () => {
     const html = renderAudit(
       [record({ version: '1.3.0', status: 'fail' }), record({}), record({ status: 'warn' })],
@@ -80,9 +102,8 @@ describe('Code audit tab', () => {
   })
 
   it('says no audit was recorded when no record has the plugin version', () => {
-    assert.match(
-      renderAudit([record({ version: '1.0.0' })], '1.2.0', SOURCE),
-      /No automated code audit/,
-    )
+    const html = renderAudit([record({ version: '1.0.0' })], '1.2.0', SOURCE, COMMIT)
+    assert.match(html, /No automated code audit/)
+    assert.doesNotMatch(html, /artifact unverified|different commit/)
   })
 })
