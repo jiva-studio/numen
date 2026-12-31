@@ -95,7 +95,7 @@ func TestTrackConnectionRemovesHijackedAndClosedConnections(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	if len(served.GetToken()) != tokenBytes*2 || served.GetURL() == "" || served.limit != 2*time.Second || served.server.ReadHeaderTimeout != 10*time.Second {
+	if len(served.GetToken()) != 64 || served.GetURL() == "" || served.limit != 2*time.Second || served.server.ReadHeaderTimeout != 10*time.Second || shutdownPoll != 10*time.Millisecond {
 		t.Errorf("endpoint fields: tokenLen=%d url=%q limit=%v headerTimeout=%v", len(served.GetToken()), served.GetURL(), served.limit, served.server.ReadHeaderTimeout)
 	}
 
@@ -119,8 +119,8 @@ func TestTrackConnectionRemovesHijackedAndClosedConnections(t *testing.T) {
 	}
 	served.trackConnection(c1, http.StateActive)
 	served.trackConnection(c1, http.StateClosed)
-	if got := served.getActiveCount(); got != 0 {
-		t.Errorf("active count after close = %d, want 0", got)
+	if got := served.getActiveCount(); got != 0 || len(served.states) != 0 {
+		t.Errorf("active count after close = %d, tracked connections = %d, want none", got, len(served.states))
 	}
 }
 

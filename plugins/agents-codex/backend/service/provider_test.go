@@ -20,11 +20,14 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/chathistory"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm/llmtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
+	"github.com/jiva-studio/numen/libs/shared/protocol"
 )
 
 const writeTargetVariable = "NUMEN_TEST_WRITE_TARGET"
@@ -240,6 +243,44 @@ func TestTheLinkedHandlerServesTheProviderService(t *testing.T) {
 
 	if answer := callModels(t, web.URL); !bytes.Contains(readDoneFrame(t, answer), []byte("GPT X")) {
 		t.Fatalf("the service answered %q", answer)
+	}
+}
+
+func TestDeletingChatHistoryForgetsTheThreadAndClosingStopsTheRunner(t *testing.T) {
+	dir := t.TempDir()
+	svc := newCodex(t, nil, threadScript(t, dir))
+	var plugin *server.Server
+	handler, err := servertest.NewHandler(map[string]string{hostcall.PluginTokenEnv: "tok"}, func(s *server.Server) error {
+		plugin = s
+		return mount(s, svc)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := &acp.TaskRequest{VaultId: "garden", Conversation: "one", Prompt: "beds"}
+	if _, _, err := runTask(t.Context(), svc, taskCall(nil), request); err != nil {
+		t.Fatal(err)
+	}
+	cleanup := httptest.NewRequestWithContext(t.Context(), http.MethodPost, protocol.InvalidateStore, nil)
+	cleanup.Header.Set("Authorization", "Bearer tok")
+	cleanup.Header.Set("Numen-Vault", request.VaultId)
+	cleanup.Header.Set(protocol.StoreOwnerHeader, chathistory.PluginID)
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, cleanup)
+	if response.Code != http.StatusNoContent {
+		t.Fatalf("invalidate store = %d, want 204", response.Code)
+	}
+	if _, _, err := runTask(t.Context(), svc, taskCall(nil), request); err != nil {
+		t.Fatal(err)
+	}
+	if turns := readRuns(t, dir, "beds"); len(turns) != 2 || strings.Contains(turns[1], "resume") {
+		t.Errorf("turns = %v, want a new thread after deletion", turns)
+	}
+	if err := plugin.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := runTask(t.Context(), svc, taskCall(nil), request); !connection.IsStop(err) {
+		t.Errorf("task after close = %v, want a stop", err)
 	}
 }
 

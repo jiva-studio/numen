@@ -163,6 +163,7 @@ func TestListCodexModelsIdFallbackAndEmptyFiltering(t *testing.T) {
 func TestReadCodexAnswerFiltersInterleavedMessages(t *testing.T) {
 	lines := bufio.NewScanner(strings.NewReader(
 		"not-json-line\n" +
+			`{"id":1,"result":{"malformed":true},"error":42}` + "\n" +
 			`{"id":999,"result":{"ignored":true}}` + "\n" +
 			`{"id":1,"result":{"target":true}}` + "\n",
 	))
@@ -238,7 +239,7 @@ func TestReadCodexCacheAndListEdgeCases(t *testing.T) {
 	}
 	cacheFile := filepath.Join(codexDir, "models_cache.json")
 	// Invalid JSON returns nil even when earlier fields parsed.
-	if err := os.WriteFile(cacheFile, []byte(`{"models":[{"slug":"partial","display_name":"Partial","visibility":"show"}],"broken":`), 0o600); err != nil {
+	if err := os.WriteFile(cacheFile, []byte(`{"models":[{"slug":"partial","display_name":42,"visibility":"show"}]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if got := readCodexCache(); got != nil {
@@ -303,6 +304,13 @@ func TestAStoppedProgramIsNotAFailure(t *testing.T) {
 
 func TestStoredModelsAreNoneWithoutAHome(t *testing.T) {
 	isolateWithoutHome(t)
+	t.Chdir(t.TempDir())
+	if err := os.Mkdir(".codex", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(".codex", "models_cache.json"), []byte(`{"models":[{"slug":"local"}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if got := readCodexCache(); got != nil {
 		t.Errorf("readCodexCache without home = %v, want nil", got)
 	}

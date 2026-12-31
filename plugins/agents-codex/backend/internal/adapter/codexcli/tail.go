@@ -15,6 +15,7 @@ func (b *tailBuffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.data = append(b.data, p...)
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="copying the whole slice onto itself at zero excess preserves all bytes"
 	if extra := len(b.data) - maxStderr; extra > 0 {
 		b.data = append(b.data[:0], b.data[extra:]...)
 	}

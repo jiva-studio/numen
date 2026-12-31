@@ -152,6 +152,9 @@ func TestTheEndpointAnnotatesAToolFromItsEffectAndItsPermissions(t *testing.T) {
 }
 
 func TestReadResultMapsToolErrorsAndStructuredFallback(t *testing.T) {
+	if got := readResult("pond_read", &tools.CallResponse{Result: &tools.CallResult{Text: "ready"}}); got.IsError || getFirstText(got.Content) != "ready" || got.StructuredContent != nil {
+		t.Errorf("text only = %+v, want one message and no structured content", got)
+	}
 	if got := readResult("pond_read", &tools.CallResponse{Error: tools.ErrorCodeUnknownTool}); !got.IsError || getFirstText(got.Content) != "unknown tool: pond_read" {
 		t.Errorf("unknown tool = %+v", got)
 	}
