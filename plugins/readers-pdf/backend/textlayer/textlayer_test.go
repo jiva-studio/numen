@@ -1,6 +1,7 @@
 package textlayer_test
 
 import (
+	"encoding/json"
 	"errors"
 	"math"
 	"os"
@@ -30,6 +31,7 @@ func TestGetBoxesReadsTheBoxesOfTheSegmentsARunCovers(t *testing.T) {
 		{Text: "no", Selector: `{"page":0,"boxes":[[0.1,0.1,0.2,0.2]]}`},
 		{Text: "neg", Selector: `{"page":-1,"boxes":[[0.1,0.1,0.2,0.2]]}`},
 		{Text: "bad", Selector: `{"page":1,"boxes":[[0.1,0.2,0.3,0.4]],"x":}`},
+		{Text: "bad", Selector: `{"page":2,"boxes":[[0.1,"bad",0.3,0.4]]}`},
 		{Text: "gamma", Selector: `{"page":3,"boxes":[[0.7,0.7,0.8,0.8]]}`},
 	})
 
@@ -40,7 +42,7 @@ func TestGetBoxesReadsTheBoxesOfTheSegmentsARunCovers(t *testing.T) {
 		t.Errorf("inverted range boxes = %+v, want none", got)
 	}
 
-	boxes := textlayer.GetBoxes(version, pdf.ByteRange{Start: 5, End: 18})
+	boxes := textlayer.GetBoxes(version, pdf.ByteRange{Start: 5, End: 21})
 	want := pdf.HighlightBox{
 		Page:      1,
 		ByteRange: pdf.ByteRange{Start: 5, End: 10},
@@ -48,6 +50,18 @@ func TestGetBoxesReadsTheBoxesOfTheSegmentsARunCovers(t *testing.T) {
 	}
 	if len(boxes) != 1 || boxes[0] != want {
 		t.Errorf("boxes = %+v, want [%+v]", boxes, want)
+	}
+}
+
+func TestPageSelectorReportsInvalidCoordinates(t *testing.T) {
+	_, err := textlayer.ReadPageSelector(`{"page":1,"boxes":[[0,"bad",1,1]]}`)
+	if _, ok := errors.AsType[*json.UnmarshalTypeError](err); !ok {
+		t.Errorf("ReadPageSelector = %v, want the coordinate type error", err)
+	}
+	selector := textlayer.PageSelector{Page: 1, Boxes: [][4]float32{{0, 0, 1, float32(math.NaN())}}}
+	_, err = selector.Encode()
+	if _, ok := errors.AsType[*json.UnsupportedValueError](err); !ok {
+		t.Errorf("Encode = %v, want the unsupported coordinate error", err)
 	}
 }
 
@@ -67,10 +81,11 @@ func TestPageSegmentsSplitBoxesAndSectionsAcrossPages(t *testing.T) {
 		},
 	}
 	boxes := []pdf.HighlightBox{
-		{Page: 0, ByteRange: pdf.ByteRange{Start: 0, End: 0}, Rect: pdf.Rect{MinX: 0.9, MinY: 0.9, MaxX: 1, MaxY: 1}},
+		{Page: 0, ByteRange: pdf.ByteRange{Start: 2, End: 2}, Rect: pdf.Rect{MinX: 0.9, MinY: 0.9, MaxX: 1, MaxY: 1}},
 		{Page: 0, ByteRange: pdf.ByteRange{Start: 0, End: 5}, Rect: pdf.Rect{MinX: 0.1, MinY: 0.2, MaxX: 0.3, MaxY: 0.4}},
 		{Page: 0, ByteRange: pdf.ByteRange{Start: 6, End: 10}, Rect: pdf.Rect{MinX: 0.5, MinY: 0.2, MaxX: 0.7, MaxY: 0.4}},
 		{Page: 1, ByteRange: pdf.ByteRange{Start: 10, End: 15}, Rect: pdf.Rect{MinX: 0.1, MinY: 0.5, MaxX: 0.4, MaxY: 0.6}},
+		{Page: 1, ByteRange: pdf.ByteRange{Start: 23, End: 26}, Rect: pdf.Rect{MinX: 0.1, MinY: 0.5, MaxX: 0.4, MaxY: 0.6}},
 	}
 
 	got, err := textlayer.CutPages(book, 0, 2, boxes)
@@ -134,8 +149,20 @@ func TestGetSegmentsReadsPagesInBatches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(segments) != 20 || len(batches) != 2 || len(batches[0]) != 16 || len(batches[1]) != 4 {
+	if len(segments) != 20 || len(batches) != 2 ||
+		!slices.Equal(batches[0], []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}) ||
+		!slices.Equal(batches[1], []int{16, 17, 18, 19}) {
 		t.Errorf("GetSegments batches = %v (%d segments), want [16, 4]", batches, len(segments))
+	}
+
+	fullBatch := &pdf.Book{Text: text.String()[:16], Pages: pages[:16]}
+	if _, err := textlayer.GetSegments(fullBatch, func(wanted []int) ([]pdf.HighlightBox, error) {
+		if len(wanted) == 0 {
+			t.Error("a full batch was followed by a request for no pages")
+		}
+		return nil, nil
+	}); err != nil {
+		t.Fatal(err)
 	}
 
 	wantErr := errors.New("box read failed")

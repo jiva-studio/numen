@@ -268,7 +268,34 @@ func TestRenderJPEGAtWidthEncodesThePageThatWide(t *testing.T) {
 	if drawn.Bounds().Dx() != 300 {
 		t.Errorf("decoded width = %d, want 300", drawn.Bounds().Dx())
 	}
-	if _, err := scan.RenderJPEGAtWidth(0, 0, 1<<24); err == nil {
-		t.Error("RenderJPEGAtWidth(0, 0) drew a page 0 pixels across")
+	page, err := scan.RenderPageAtWidth(0, 300, 1<<24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want bytes.Buffer
+	if err := jpeg.Encode(&want, page, &jpeg.Options{Quality: 85}); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(encoded, want.Bytes()) {
+		t.Error("the page was not encoded at quality 85")
+	}
+	if _, err := scan.RenderJPEGAtWidth(0, 0, 1<<24); err == nil || err.Error() != "pdf: page 0 cannot be drawn 0 pixels across" {
+		t.Errorf("RenderJPEGAtWidth(0, 0) = %v, want the width error", err)
+	}
+}
+
+func TestRenderJPEGAtWidthReportsAnImageTooWideForJPEG(t *testing.T) {
+	raw := bytes.Replace(fixture(t, "tiny.pdf"), []byte("/MediaBox [0 0 200 200]"), []byte("/MediaBox [0 0 14400 1]"), 1)
+	scan, err := newWorkers(t).OpenBytes(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeAndCheck(t, scan)
+	const width = 65536
+	if _, err := scan.RenderPageAtWidth(0, width, 1<<24); err != nil {
+		t.Fatalf("rendering the page: %v", err)
+	}
+	if encoded, err := scan.RenderJPEGAtWidth(0, width, 1<<24); err == nil || encoded != nil {
+		t.Errorf("RenderJPEGAtWidth = %d bytes, %v, want a JPEG size error", len(encoded), err)
 	}
 }

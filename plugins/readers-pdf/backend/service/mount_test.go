@@ -1,15 +1,19 @@
 package service
 
 import (
+	"context"
 	"errors"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/api"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/usecase/extract"
@@ -21,7 +25,12 @@ func newEnvHandler(t *testing.T, vars map[string]string) (http.Handler, error) {
 	for name, value := range vars {
 		t.Setenv(name, value)
 	}
-	return servertest.NewHandler(vars, NewApp().Mount)
+	app := NewApp()
+	handler, err := servertest.NewHandler(vars, app.Mount)
+	if err == nil && app.follower == nil {
+		t.Error("mounting left the app without a follower for file changes")
+	}
+	return handler, err
 }
 
 func postDocument(t *testing.T, baseURL, token, body string) int {
@@ -65,6 +74,22 @@ func TestTheLinkedHandlerAnswersTheDocumentAPI(t *testing.T) {
 	if status := postDocument(t, web.URL, "linked-token", `{}`); status != http.StatusBadRequest {
 		t.Fatalf("GetDocument with no path = %d, want 400", status)
 	}
+	command, err := http.NewRequestWithContext(t.Context(), http.MethodPost, web.URL+"/numen.v1.PluginCommandService/RunCommand", strings.NewReader(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	command.Header.Set("Content-Type", "application/json")
+	command.Header.Set("Authorization", "Bearer linked-token")
+	result, err := http.DefaultClient.Do(command)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := result.Body.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if result.StatusCode != http.StatusOK {
+		t.Errorf("RunCommand = %d, want 200", result.StatusCode)
+	}
 	pageReq, err := http.NewRequestWithContext(t.Context(), http.MethodGet, web.URL+"/plugin/pages/0", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -90,11 +115,17 @@ func TestServerCloseClosesTheTextWriter(t *testing.T) {
 	spaces := testsupport.NewSpaces(space)
 	writer := testsupport.NewWriter(t, spaces, testsupport.NewQueue(), testsupport.NewWorkers(t))
 	srv := server.New()
-	if err := mount(srv, newReader(t, spaces), writer, extract.NewFollower(writer, nil, nil), func(string, error) {}); err != nil {
+	follower := testsupport.NewFollower(t, spaces, writer, func(what string, err error) { t.Errorf("%s: %v", what, err) })
+	if err := mount(srv, newReader(t, spaces), writer, follower, func(string, error) {}); err != nil {
 		t.Fatalf("mount: %v", err)
 	}
 	if err := srv.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
+	}
+	follower.Wake(t.Context(), "vault")
+	follower.Wait()
+	if queries := space.Feed.ListQueries(); len(queries) != 0 {
+		t.Errorf("the follower asked for %v after server Close", queries)
 	}
 	testsupport.CreateText(t, writer, extract.Request{Vault: "vault", Path: "tiny.pdf"})
 	if puts := space.Texts.ListPuts(); len(puts) != 0 {
@@ -102,9 +133,51 @@ func TestServerCloseClosesTheTextWriter(t *testing.T) {
 	}
 }
 
+type waitingVault struct {
+	canceled chan struct{}
+	release  chan struct{}
+}
+
+func (v waitingVault) GetVault(ctx context.Context) (domain.Vault, error) {
+	<-ctx.Done()
+	close(v.canceled)
+	<-v.release
+	return domain.Vault{}, ctx.Err()
+}
+
+func TestServerCloseCancelsAndWaitsForTheShownVault(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		srv := server.New()
+		shown := waitingVault{canceled: make(chan struct{}), release: make(chan struct{})}
+		followShownVault(srv, shown, nil)
+		synctest.Wait()
+		done := make(chan error, 1)
+		go func() { done <- srv.Close() }()
+		synctest.Wait()
+		if len(done) != 0 {
+			t.Error("Close returned before the vault lookup ended")
+		}
+		select {
+		case <-shown.canceled:
+		default:
+			t.Error("Close did not cancel the vault lookup")
+		}
+		close(shown.release)
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	})
+}
+
 // A linked handler connects to the host at the port set in its variables.
 func TestTheLinkedHandlerReachesTheHostOfItsVariables(t *testing.T) {
-	hostServer := httptest.NewServer(http.NotFoundHandler())
+	asked := make(chan struct{}, 1)
+	hostServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/GetHostVault") {
+			asked <- struct{}{}
+		}
+		http.NotFound(w, r)
+	}))
 	defer hostServer.Close()
 	port := hostServer.URL[strings.LastIndex(hostServer.URL, ":")+1:]
 
@@ -115,6 +188,11 @@ func TestTheLinkedHandlerReachesTheHostOfItsVariables(t *testing.T) {
 	web := httptest.NewServer(handler)
 	defer web.Close()
 
+	select {
+	case <-asked:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the linked handler did not ask for the shown vault at startup")
+	}
 	status := postDocument(t, web.URL, "linked-token", `{"path":"books/tiny.pdf"}`)
 
 	if status != http.StatusNotFound {

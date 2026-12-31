@@ -104,7 +104,7 @@ func TestGetHighlightsNamesTheFailureToReadTheText(t *testing.T) {
 
 func TestGetHighlightsFailsForRangesThatAreNotRangesOfAText(t *testing.T) {
 	reader := newHighlightReader(newSpaceWith("tiny.pdf", nil))
-	tooMany := slices.Repeat([]domain.ByteRange{{Start: 0, End: 1}}, mostSpans+1)
+	tooMany := slices.Repeat([]domain.ByteRange{{Start: 0, End: 1}}, 65)
 	for name, ranges := range map[string][]domain.ByteRange{
 		"none":      nil,
 		"too many":  tooMany,
@@ -117,14 +117,14 @@ func TestGetHighlightsFailsForRangesThatAreNotRangesOfAText(t *testing.T) {
 			t.Errorf("%s checkRanges = (%d, %v), want (0, error)", name, end, checkErr)
 		}
 		_, err := reader.GetHighlights(t.Context(), "", "tiny.pdf", ranges)
-		if failure, ok := errors.AsType[*RangeError](err); !ok || failure == nil {
+		if failure, ok := errors.AsType[*RangeError](err); !ok || failure.Error() == "" {
 			t.Errorf("%s: error %v, want a RangeError", name, err)
 		}
 	}
 
-	places, err := reader.GetHighlights(t.Context(), "", "tiny.pdf", tooMany[:mostSpans])
-	if err != nil || len(places) != mostSpans {
-		t.Errorf("GetHighlights(mostSpans) = %d places, %v; want %d, nil", len(places), err, mostSpans)
+	places, err := reader.GetHighlights(t.Context(), "", "tiny.pdf", tooMany[:64])
+	if err != nil || len(places) != 64 {
+		t.Errorf("GetHighlights(64) = %d places, %v, want 64 places", len(places), err)
 	}
 }
 

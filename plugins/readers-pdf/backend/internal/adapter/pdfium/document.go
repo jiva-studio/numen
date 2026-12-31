@@ -233,6 +233,7 @@ func (w *workerPool) closePoolLocked() {
 		w.reportError("close the worker pool", err)
 	}
 	w.pool = nil
+	// gomutants:disable-next-line STATEMENT_REMOVE reason="The next successful start sets isStale before any document can use the pool."
 	w.isStale = false
 	if w.release != nil {
 		// gomutants:disable-next-line STATEMENT_REMOVE reason="closePoolLocked cancels any pending timer when closing pool"

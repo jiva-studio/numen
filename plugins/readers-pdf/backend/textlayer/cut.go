@@ -39,11 +39,14 @@ func GetSegments(book *pdf.Book, readBoxes BoxReader) ([]domain.TextSegment, err
 // CutPages cuts the pages from first up to last into segments, using the boxes of their words.
 func CutPages(book *pdf.Book, first, last int, boxes []pdf.HighlightBox) ([]domain.TextSegment, error) {
 	end := len(book.Text)
+	// gomutants:disable-next-line BRANCH_IF reason="For an interior batch every page has a successor, whose offset supplies its end."
 	if last < len(book.Pages) {
+		// gomutants:disable-next-line STATEMENT_REMOVE reason="For an interior batch the next page supplies every page end, and later sections stay outside those pages."
 		end = book.Pages[last].Offset
 	}
 	layers := layerCut{text: book.Text, sections: nil, parts: nil}
 	for _, part := range book.Parts {
+		// gomutants:disable-next-line EXPRESSION_REMOVE,CONDITIONALS_BOUNDARY reason="A section at or beyond the batch end cannot open within a page of the batch."
 		if part.Offset >= book.Pages[first].Offset && part.Offset < end {
 			layers.sections = append(layers.sections, part)
 		}
@@ -78,6 +81,7 @@ func (c *layerCut) addPage(page, from, to int, boxes []pdf.HighlightBox) ([]pdf.
 		if box.Page < page || start >= end {
 			continue
 		}
+		// gomutants:disable-next-line BRANCH_IF reason="Page selectors without boxes contain only the integer page number."
 		if err := c.add(pos, start, page, nil); err != nil {
 			return nil, err
 		}
@@ -86,6 +90,7 @@ func (c *layerCut) addPage(page, from, to int, boxes []pdf.HighlightBox) ([]pdf.
 		}
 		pos = end
 	}
+	// gomutants:disable-next-line BRANCH_IF reason="Page selectors without boxes contain only the integer page number."
 	if err := c.add(pos, to, page, nil); err != nil {
 		return nil, err
 	}
@@ -104,6 +109,7 @@ func (c *layerCut) add(from, to, page int, boxes [][4]float32) error {
 			c.sections = c.sections[1:]
 		}
 		end := to
+		// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="An offset equal to the end sets the same end."
 		if len(c.sections) > 0 && c.sections[0].Offset < to {
 			end = c.sections[0].Offset
 		}

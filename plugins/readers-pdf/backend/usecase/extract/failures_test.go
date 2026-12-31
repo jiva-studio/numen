@@ -123,6 +123,9 @@ func TestAnUnreadablePDFIsAFailedTaskAndNoError(t *testing.T) {
 		space, queue := newSpaceWith("a.pdf", []byte("Alpha")), testsupport.NewQueue()
 		var reported []string
 		writer := testsupport.NewReportingWriter(t, testsupport.NewSpaces(space), queue, engine, func(_ string, err error) {
+			if !errors.Is(err, errDisk) {
+				t.Errorf("reported %v, want the underlying disk failure", err)
+			}
 			reported = append(reported, err.Error())
 		})
 
@@ -214,7 +217,7 @@ func TestAFailureToListTheVersionsIsReturned(t *testing.T) {
 
 	err := writer.WriteMissingText(t.Context(), extract.Request{Vault: "vault", Path: "a.pdf"})
 
-	if err == nil || err.Error() != "read the text versions of a.pdf: the disk is full" {
+	if !errors.Is(err, errDisk) || err.Error() != "read the text versions of a.pdf: the disk is full" {
 		t.Errorf("WriteMissingText = %v, want the failure to read the versions", err)
 	}
 	if works, _ := queue.ListWorks(); len(works) != 0 {
@@ -265,34 +268,39 @@ func TestCloseWaitsForTheRunningLayer(t *testing.T) {
 	<-closed
 }
 
-// removedFiles returns the file to the first read and has no file in the next one.
-type removedFiles struct {
+// failedSecondRead returns the file on its first read and an error on the second.
+type failedSecondRead struct {
 	extract.Files
-	isRemoved bool
+	isRead  bool
+	readErr error
 }
 
-func (f *removedFiles) Read(ctx context.Context, path string) ([]byte, domain.FileStat, error) {
-	if f.isRemoved {
-		return nil, domain.FileStat{}, host.ErrNotExist
+func (f *failedSecondRead) Read(ctx context.Context, path string) ([]byte, domain.FileStat, error) {
+	if f.isRead {
+		return nil, domain.FileStat{}, f.readErr
 	}
-	f.isRemoved = true
+	f.isRead = true
 	return f.Files.Read(ctx, path)
 }
 
-func TestAFileRemovedBeforeItsTurnIsNoError(t *testing.T) {
-	space, queue := newSpaceWith("tiny.pdf", []byte("Alpha")), testsupport.NewQueue()
-	files := &removedFiles{Files: space.Vault}
-	writer := extract.NewWriter(
-		func(domain.VaultID) extract.Files { return files },
-		func(domain.VaultID) host.TextVersions { return space.Texts },
-		queue, newStubEngine(), func(what string, err error) { t.Errorf("%s: %v", what, err) })
-	t.Cleanup(writer.Close)
-
-	if err := writer.WriteMissingText(t.Context(), extract.Request{Vault: "vault", Path: "tiny.pdf"}); err != nil {
-		t.Errorf("WriteMissingText = %v, want no error", err)
-	}
-
-	if puts := space.Texts.ListPuts(); len(puts) != 0 {
-		t.Errorf("the versions are %+v, want none", puts)
+func TestAReadFailureAfterTheFirstReadSkipsTheLayer(t *testing.T) {
+	for _, c := range []struct{ readErr, want error }{
+		{host.ErrNotExist, nil},
+		{errDisk, errDisk},
+	} {
+		space, queue := newSpaceWith("tiny.pdf", []byte("Alpha")), testsupport.NewQueue()
+		files := &failedSecondRead{Files: space.Vault, readErr: c.readErr}
+		writer := extract.NewWriter(
+			func(domain.VaultID) extract.Files { return files },
+			func(domain.VaultID) host.TextVersions { return space.Texts },
+			queue, newStubEngine(), func(what string, err error) { t.Errorf("%s: %v", what, err) })
+		t.Cleanup(writer.Close)
+		err := writer.WriteMissingText(t.Context(), extract.Request{Vault: "vault", Path: "tiny.pdf"})
+		if !errors.Is(err, c.want) {
+			t.Errorf("WriteMissingText after %v = %v, want %v", c.readErr, err, c.want)
+		}
+		if puts := space.Texts.ListPuts(); len(puts) != 0 {
+			t.Errorf("the versions are %+v, want none", puts)
+		}
 	}
 }

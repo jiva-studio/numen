@@ -1,11 +1,13 @@
 package pdfium
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/klippa-app/go-pdfium"
@@ -211,6 +213,11 @@ func TestNegativeIdleWorkersKeepNone(t *testing.T) {
 	if idle != 0 {
 		t.Errorf("IdleWorkers of -1 set idle to %d, want 0", idle)
 	}
+	workers.SetWorkers(1, 1)
+	workers.SetWorkers(1, -1)
+	if idle := getIdleCount(workers); idle != 0 {
+		t.Errorf("setting a negative idle count kept %d workers, want none", idle)
+	}
 }
 
 func TestAcquiringDocumentCancelsPendingIdleRelease(t *testing.T) {
@@ -300,6 +307,47 @@ func TestTheSameIdleCountKeepsThePool(t *testing.T) {
 	if !hasPool(workers) {
 		t.Fatal("the pool was closed for an idle count it already had")
 	}
+}
+
+func TestASecondReaderWaitsForThePoolToStart(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		workers := newTestWorkers()
+		failure := errors.New("pool startup failed")
+		release := make(chan struct{})
+		started := make(chan struct{}, 2)
+		workers.pool.startPool = func(webassembly.Config) (pdfium.Pool, error) {
+			started <- struct{}{}
+			<-release
+			return nil, failure
+		}
+		results := make(chan error, 2)
+		read := func() {
+			_, err := workers.pool.acquirePool()
+			results <- err
+		}
+		go read()
+		synctest.Wait()
+		go read()
+		synctest.Wait()
+		if len(started) != 1 || len(results) != 0 {
+			t.Error("the second reader did not wait for the first startup")
+		}
+		closed := make(chan error, 1)
+		go func() { closed <- workers.Close() }()
+		synctest.Wait()
+		if len(closed) != 0 {
+			t.Error("Close returned before the pool finished starting")
+		}
+		close(release)
+		for range 2 {
+			if err := <-results; !errors.Is(err, failure) {
+				t.Errorf("acquirePool = %v, want the startup error", err)
+			}
+		}
+		if err := <-closed; err != nil {
+			t.Errorf("Close after failed startup: %v", err)
+		}
+	})
 }
 
 func TestANewIdleCountDoesNotWaitForThePoolToStart(t *testing.T) {
