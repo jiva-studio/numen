@@ -4,13 +4,17 @@ package tempfiles
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"syscall"
 	"testing"
+
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
 )
 
 func TestAFailedWriteRemovesTheIncompleteFile(t *testing.T) {
@@ -70,13 +74,35 @@ func TestReadDirSkipsTheDirectoryDescriptorClosedDuringTheRead(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("the descriptor directory is a Linux procfs feature")
 	}
-	// Reading this directory lists the descriptor of the directory itself. ReadDir closes it before Info.
-	entries, err := (Files{}).ReadDir("/proc/self/fd")
+	const dir = "/proc/self/fd"
+	open := func() *os.File {
+		t.Helper()
+		file, err := os.Open(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := file.Close(); err != nil && !errors.Is(err, fs.ErrClosed) {
+				t.Error(err)
+			}
+		})
+		return file
+	}
+	// The directory read takes the available descriptor and closes it before Info. Keep a later name open.
+	gap, next := open(), open()
+	for fmt.Sprint(gap.Fd()) >= fmt.Sprint(next.Fd()) {
+		gap, next = next, open()
+	}
+	want := fmt.Sprint(next.Fd())
+	if err := gap.Close(); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := (Files{}).ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) == 0 {
-		t.Error("the open descriptors were left out with the closed one")
+	if !slices.ContainsFunc(entries, func(entry download.FileEntry) bool { return entry.Name == want }) {
+		t.Errorf("the listing stopped before descriptor %s", want)
 	}
 }
 
