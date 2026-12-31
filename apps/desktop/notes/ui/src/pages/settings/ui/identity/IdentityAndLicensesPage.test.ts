@@ -477,6 +477,18 @@ describe('the page "Identity and licenses"', () => {
     expect(generateWords).toHaveBeenCalledTimes(2)
   })
 
+  it('keeps Restore disabled until all twelve words are known', async () => {
+    const { tab, restore } = await createPage()
+    await pressRestore(tab, 'Type the 12 words')
+    const numbered = RECOVERY_WORDS.map((word, index) => `${index + 1}. ${word}`).join(' ')
+    await enterProof(tab, numbered.replace('yellow', 'unknownword'))
+    expect(getDialog(tab).get('[role="alert"]').text()).toBe('Some words are not valid.')
+    expect(getSubmit(tab).attributes('disabled')).toBeDefined()
+    expect(restore).not.toHaveBeenCalled()
+    await enterProof(tab, numbered)
+    expect(getSubmit(tab).attributes('disabled')).toBeUndefined()
+  })
+
   it('restores from the 12 words in any case and spacing and shows the identity', async () => {
     const { tab, create, restore } = await createPage()
     await pressRestore(tab, 'Type the 12 words')

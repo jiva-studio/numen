@@ -12,7 +12,7 @@ interface Knobs {
 
 const onDownload = fn()
 const onCancel = fn()
-const PHRASE = Array.from({ length: 12 }, (_, index) => `word${index + 1}`).join(' ')
+const PHRASE = 'legal winner thank year wave sausage worth useful exact glove honey yellow'
 
 const meta: Meta<Knobs> = {
   title: 'Screens/Desktop/Identity/Recovery kit',
