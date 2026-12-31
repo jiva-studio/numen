@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -144,14 +143,19 @@ func TestSendPaymentRequest_ValidatesURLTransportReadAndStatus(t *testing.T) {
 }
 
 func TestSubscribe_CompletesCheckoutPollsAndHandlesErrors(t *testing.T) {
-	t.Parallel()
-	stub, serverURL := newSyncServerStub(t)
-	var payMu sync.Mutex
+	synctest.Test(t, checkSubscriptionPolling)
+}
+
+func checkSubscriptionPolling(t *testing.T) {
+	const control = "https://control.test"
+	stub := &syncServerStub{audience: "https://account.pay.test"}
+	transport := &http.Client{Transport: createTransport(stub.getHandler())}
+	client := accountclient.NewSubscriptionClient(stub.audience, transport, func() string { return "tok" })
 	var payStatus int
 	var gotCheckout string
 	var gotPeriodEnd int64
 
-	payServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	payment := &http.Client{Transport: createTransport(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var parsedEnd int64
 		if raw := r.URL.Query().Get("period_end"); raw != "" {
 			parsed, err := strconv.ParseInt(raw, 10, 64)
@@ -161,50 +165,32 @@ func TestSubscribe_CompletesCheckoutPollsAndHandlesErrors(t *testing.T) {
 			}
 			parsedEnd = parsed
 		}
-		payMu.Lock()
 		gotCheckout = r.URL.Query().Get("checkout")
 		gotPeriodEnd = parsedEnd
-		status := payStatus
-		payMu.Unlock()
-		if status != 0 {
-			w.WriteHeader(status)
+		if payStatus != 0 {
+			w.WriteHeader(payStatus)
 			return
 		}
 		w.WriteHeader(http.StatusOK)
-	}))
-	defer payServer.Close()
+	}))}
 
-	client := accountclient.NewSubscriptionClient(serverURL, http.DefaultClient, func() string { return "tok" })
-
-	stub.mu.Lock()
 	stub.checkoutErr = connect.NewError(connect.CodeUnavailable, errors.New("checkout down"))
-	stub.mu.Unlock()
-	if err := subscribe(t.Context(), payServer.Client(), client, payServer.URL, "prod_basic"); err == nil || errors.Unwrap(err) == nil {
+	if err := subscribe(t.Context(), payment, client, control, "prod_basic"); err == nil || errors.Unwrap(err) == nil {
 		t.Errorf("subscribe checkout error = %v, want wrapped error", err)
 	}
 
-	stub.mu.Lock()
 	stub.checkoutErr = nil
 	stub.checkoutURL = "https://pay.test/other/123"
-	stub.mu.Unlock()
-	if err := subscribe(t.Context(), payServer.Client(), client, payServer.URL, "prod_basic"); err == nil || !strings.Contains(err.Error(), "/pay?_ptxn=<id>") {
+	if err := subscribe(t.Context(), payment, client, control, "prod_basic"); err == nil || !strings.Contains(err.Error(), "/pay?_ptxn=<id>") {
 		t.Errorf("subscribe URL without a /pay?_ptxn= page = %v, want /pay?_ptxn=<id> error", err)
 	}
 
-	stub.mu.Lock()
 	stub.checkoutURL = "https://pay.test/pay?_ptxn=chk-42"
-	stub.mu.Unlock()
-	payMu.Lock()
 	payStatus = http.StatusInternalServerError
-	payMu.Unlock()
-	if err := subscribe(t.Context(), payServer.Client(), client, payServer.URL, "prod_basic"); err == nil || !strings.Contains(err.Error(), "500") {
+	if err := subscribe(t.Context(), payment, client, control, "prod_basic"); err == nil || !strings.Contains(err.Error(), "500") {
 		t.Errorf("subscribe payment 500 = %v, want 500 error", err)
 	}
-	payMu.Lock()
 	payStatus = 0
-	payMu.Unlock()
-
-	stub.mu.Lock()
 	stub.subCalls = 0
 	stub.subResponses = []subStep{
 		{err: connect.NewError(connect.CodeUnavailable, errors.New("retry"))},
@@ -212,47 +198,32 @@ func TestSubscribe_CompletesCheckoutPollsAndHandlesErrors(t *testing.T) {
 		{resp: &accountv1.GetSubscriptionResponse{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE, Plan: "prod_basic"}},
 		{resp: &accountv1.GetSubscriptionResponse{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_ACTIVE, Plan: "prod_basic"}},
 	}
-	stub.mu.Unlock()
-
-	before := newClock().Now().Add(30 * 24 * time.Hour).Unix()
-	if err := subscribe(t.Context(), payServer.Client(), client, payServer.URL+"/", "prod_basic"); err != nil {
+	start := newClock().Now()
+	if err := subscribe(t.Context(), payment, client, control+"/", "prod_basic"); err != nil {
 		t.Fatalf("subscribe polling = %v, want nil", err)
 	}
-	payMu.Lock()
-	checkout := gotCheckout
-	periodEnd := gotPeriodEnd
-	payMu.Unlock()
-	if checkout != "chk-42" {
-		t.Errorf("checkout = %q, want chk-42", checkout)
+	if gotCheckout != "chk-42" {
+		t.Errorf("checkout = %q, want chk-42", gotCheckout)
 	}
-	if periodEnd < before-5 || periodEnd > before+5 {
-		t.Errorf("period_end = %d, want near %d", periodEnd, before)
+	if want := start.Add(30 * 24 * time.Hour).Unix(); gotPeriodEnd != want {
+		t.Errorf("period_end = %d, want %d", gotPeriodEnd, want)
 	}
-	stub.mu.Lock()
-	calls := stub.subCalls
-	stub.mu.Unlock()
-	if calls != 4 {
-		t.Errorf("GetSubscription calls = %d, want 4", calls)
+	if stub.subCalls != 4 || newClock().Now().Sub(start) != 600*time.Millisecond {
+		t.Errorf("GetSubscription calls = %d after %s, want 4 after 600ms", stub.subCalls, newClock().Now().Sub(start))
 	}
 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	stub.mu.Lock()
 	stub.subCalls = 0
 	stub.subResponses = []subStep{
 		{resp: &accountv1.GetSubscriptionResponse{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE}},
 	}
 	stub.onGetSubscription = cancel
-	stub.mu.Unlock()
-	if err := subscribe(ctx, payServer.Client(), client, payServer.URL, "prod_basic"); !errors.Is(err, context.Canceled) {
+	if err := subscribe(ctx, payment, client, control, "prod_basic"); !errors.Is(err, context.Canceled) {
 		t.Errorf("subscribe canceled = %v, want context.Canceled", err)
 	}
-	stub.mu.Lock()
-	pollCalls := stub.subCalls
-	stub.onGetSubscription = nil
-	stub.mu.Unlock()
-	if pollCalls < 1 {
-		t.Errorf("GetSubscription calls on cancel = %d, want >= 1", pollCalls)
+	if stub.subCalls != 1 {
+		t.Errorf("GetSubscription calls on cancel = %d, want 1", stub.subCalls)
 	}
 }
 

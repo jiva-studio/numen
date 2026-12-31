@@ -85,6 +85,7 @@ func TestBucketFindText_PaginatesFiltersAndReportsErrors(t *testing.T) {
 	var getMode string
 	var sawToken bool
 	var sawHeaders bool
+	var listed int
 
 	served := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
@@ -102,6 +103,15 @@ func TestBucketFindText_PaginatesFiltersAndReportsErrors(t *testing.T) {
 				t.Errorf("max-keys = %q, want 1000", r.URL.Query().Get("max-keys"))
 			}
 			token := r.URL.Query().Get("continuation-token")
+			mu.Lock()
+			listed++
+			isRepeated := listed > 2
+			mu.Unlock()
+			if isRepeated {
+				t.Errorf("unexpected third page request with token %q", token)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
 			if token == "page2" {
 				mu.Lock()
 				sawToken = true
@@ -142,7 +152,13 @@ func TestBucketFindText_PaginatesFiltersAndReportsErrors(t *testing.T) {
 	b := bucket{endpoint: served.URL, name: "numen-sync", region: "us-east-1", access: "a", secret: "s", client: served.Client()}
 	since := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
 
-	read, err := b.findText(t.Context(), []byte("needle"), since)
+	find := func(after time.Time) (int, error) {
+		mu.Lock()
+		listed = 0
+		mu.Unlock()
+		return b.findText(t.Context(), []byte("needle"), after)
+	}
+	read, err := find(since)
 	if err != nil || read != 2 {
 		t.Fatalf("paginated findText = (%d, %v), want (2, nil)", read, err)
 	}
@@ -156,7 +172,7 @@ func TestBucketFindText_PaginatesFiltersAndReportsErrors(t *testing.T) {
 	mu.Lock()
 	getMode = "match"
 	mu.Unlock()
-	read, err = b.findText(t.Context(), []byte("needle"), since)
+	read, err = find(since)
 	if err == nil || read != 1 {
 		t.Errorf("match findText = (%d, %v), want (1, non-nil)", read, err)
 	}
@@ -164,7 +180,7 @@ func TestBucketFindText_PaginatesFiltersAndReportsErrors(t *testing.T) {
 	mu.Lock()
 	getMode = "err"
 	mu.Unlock()
-	read, err = b.findText(t.Context(), []byte("needle"), since)
+	read, err = find(since)
 	if err == nil || read != 1 || !strings.Contains(err.Error(), "502") {
 		t.Errorf("get error findText = (%d, %v), want (1, 502 error)", read, err)
 	}
@@ -172,7 +188,7 @@ func TestBucketFindText_PaginatesFiltersAndReportsErrors(t *testing.T) {
 	getMode = ""
 	listMode = "page2-err"
 	mu.Unlock()
-	read, err = b.findText(t.Context(), []byte("needle"), since)
+	read, err = find(since)
 	if err == nil || read != 1 || !strings.Contains(err.Error(), "500") {
 		t.Errorf("page2 list error findText = (%d, %v), want (1, 500 error)", read, err)
 	}
@@ -180,7 +196,7 @@ func TestBucketFindText_PaginatesFiltersAndReportsErrors(t *testing.T) {
 	mu.Lock()
 	listMode = "page2-badxml"
 	mu.Unlock()
-	read, err = b.findText(t.Context(), []byte("needle"), since)
+	read, err = find(since)
 	var xmlErr *xml.SyntaxError
 	if !errors.As(err, &xmlErr) || read != 1 {
 		t.Errorf("page2 bad xml findText = (%d, %v), want (1, *xml.SyntaxError)", read, err)
@@ -189,7 +205,7 @@ func TestBucketFindText_PaginatesFiltersAndReportsErrors(t *testing.T) {
 	listMode = ""
 	mu.Unlock()
 
-	read, err = b.findText(t.Context(), []byte("needle"), time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC))
+	read, err = find(time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC))
 	if err == nil || read != 0 {
 		t.Errorf("empty since findText = (%d, %v), want (0, non-nil)", read, err)
 	}
