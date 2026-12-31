@@ -132,7 +132,7 @@ function createVaultsReader(client: VaultsClient, isAskedFor: boolean, shown: Va
     },
     apply: async (change: StatusChange): Promise<void> => {
       latest++
-      if (shown.status.value === 'error') {
+      if (shown.status.value !== 'ready') {
         shown.status.value = 'ready'
         shown.error.value = ''
       }
@@ -173,9 +173,9 @@ function followStore(
   },
   load: () => Promise<void>,
 ): () => void {
-  const loading = load()
+  load().catch(() => undefined)
   const stopFollowing = follow(store.change, (change) => {
-    if (change !== undefined) loading.then(() => reader.apply(change)).catch(() => undefined)
+    if (change !== undefined) reader.apply(change).catch(() => undefined)
   })
   const stopListing = repeatLoad(timer, reader.listCloud, false)
   return () => {

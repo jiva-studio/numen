@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { shallowRef } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import { SERVICE } from '../../api/call'
 import { createVaultsClient, type StatusChange, type Vault, type VaultsClient } from '../api/vaults'
 import { useVaults } from './vaults'
@@ -765,6 +766,42 @@ describe('useVaults with the status store of the window', () => {
     } finally {
       answerCloud()
       await stopping
+    }
+  })
+
+  it('keeps the stopped vault after the initial cloud list arrives', async () => {
+    const connected = createVault({ state: 'connected', remoteId: 'bb22' })
+    const client = createClient([connected])
+    const store = createStore()
+    const model = useVaults({ client, now: () => NOW, store })
+    let answerCloud = (): void => undefined
+    client.listRemoteVaults.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerCloud = () => resolve({ vaults: [] })
+        }),
+    )
+    const stop = model.actions.watch()
+    try {
+      await vi.waitFor(() => expect(client.listRemoteVaults).toHaveBeenCalledOnce())
+      store.change.value = {
+        status: await client.getStatus(),
+        phase: 'synced',
+        vaults: [connected],
+      }
+      await Promise.resolve()
+      expect(model.state.status.value).toBe('ready')
+      model.actions.askStop(model.state.rows.value[0]!)
+      client.listVaults.mockResolvedValueOnce({ vaults: [createVault()] })
+      await model.actions.confirmStop(false)
+      expect(model.state.freeVaults.value.map((vault) => vault.id)).toStrictEqual(['Test'])
+      answerCloud()
+      await flushPromises()
+      expect(model.state.cloudVaults.value.map((vault) => vault.name)).toStrictEqual(['Work'])
+      expect(model.state.freeVaults.value.map((vault) => vault.id)).toStrictEqual(['Test'])
+    } finally {
+      answerCloud()
+      stop()
     }
   })
 })
