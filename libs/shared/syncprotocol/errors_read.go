@@ -55,6 +55,7 @@ func ReadCallError(err error) error {
 func readDetail(failure *connect.Error) error {
 	for _, detail := range failure.Details() {
 		value, valueErr := detail.Value()
+		// gomutants:disable-next-line BRANCH_IF reason="an undecodable detail has a nil value which matches no switch case"
 		if valueErr != nil {
 			continue
 		}
@@ -88,6 +89,7 @@ func ReadShareError(err error) error {
 		return err
 	}
 	failure, ok := errors.AsType[*connect.Error](err)
+	// gomutants:disable-next-line BRANCH_IF reason="a nil Connect error has CodeUnknown and ReadCallError returns the same unmapped error"
 	if !ok {
 		return err
 	}
@@ -104,6 +106,7 @@ func ReadShareError(err error) error {
 func readShareDetail(failure *connect.Error) error {
 	for _, detail := range failure.Details() {
 		value, valueErr := detail.Value()
+		// gomutants:disable-next-line BRANCH_IF reason="an undecodable detail has a nil value which matches no switch case"
 		if valueErr != nil {
 			continue
 		}

@@ -73,6 +73,16 @@ func TestReadErrorsPreservePlainErrorsAndRequestIDs(t *testing.T) {
 	}
 }
 
+func TestReadShareErrorReturnsTheWaitOfAWrappedRateLimit(t *testing.T) {
+	t.Parallel()
+	failure := fmt.Errorf("share log: %w", accountprotocol.RateLimitedError{RetryAfter: time.Minute})
+	got := ReadShareError(failure)
+	limit, ok := errors.AsType[accountprotocol.RateLimitedError](got)
+	if !ok || limit.RetryAfter != time.Minute || got.Error() != limit.Error() || !errors.Is(got, failure) {
+		t.Errorf("ReadShareError = %v, want the rate limit with its wait and cause", got)
+	}
+}
+
 func TestReadErrorsPreserveAccountErrorsWithAQuotaDetail(t *testing.T) {
 	t.Parallel()
 	for _, one := range []struct {

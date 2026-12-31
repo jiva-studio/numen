@@ -26,6 +26,7 @@ const (
 )
 
 func getUploadDeadline(size int64) time.Duration {
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,INTEGER_DECREMENT,INTEGER_INCREMENT reason="sizes from minus one to one divide to zero seconds and give the minimum deadline"
 	if size <= 0 {
 		return minUploadDeadline
 	}
@@ -33,6 +34,7 @@ func getUploadDeadline(size int64) time.Duration {
 }
 
 func getDrainTime(size int64) time.Duration {
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="clamping to minus one or one still gives zero seconds for sizes at or below one byte"
 	return min(maxDrainTime, time.Duration(max(size, 0)/minDrainRate)*time.Second)
 }
 

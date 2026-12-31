@@ -122,8 +122,8 @@ func TestCheckShareLogEntry_RefusesAnOwnerBodyOfAMemberChangeOver2KiB(t *testing
 func TestCheckShareLogEntry_RefusesAShapeThatIsNotTheProtocol(t *testing.T) {
 	t.Parallel()
 	for name, change := range map[string]func() *syncv1.ShareLogEntry{
-		"nil entry":        func() *syncv1.ShareLogEntry { return nil },
 		"unspecified kind": func() *syncv1.ShareLogEntry { e := newEntryOfKind(kindUpdate); e.Kind = 0; return e },
+		"unknown kind":     func() *syncv1.ShareLogEntry { e := newEntryOfKind(kindUpdate); e.Kind = kindClose + 1; return e },
 		"short share root": func() *syncv1.ShareLogEntry {
 			e := newEntryOfKind(kindUpdate)
 			e.ShareRootId = e.GetShareRootId()[:15]
@@ -188,6 +188,14 @@ func TestCheckShareLogEntry_RefusesAShapeThatIsNotTheProtocol(t *testing.T) {
 		if err := syncprotocol.CheckShareLogEntry(change()); !errors.Is(err, syncprotocol.ErrInvalidShareLogEntry) {
 			t.Errorf("%s: error = %v, want ErrInvalidShareLogEntry", name, err)
 		}
+	}
+}
+
+func TestCheckShareLogEntryReportsAMissingEntry(t *testing.T) {
+	t.Parallel()
+	err := syncprotocol.CheckShareLogEntry(nil)
+	if !errors.Is(err, syncprotocol.ErrInvalidShareLogEntry) || err.Error() != "the share log entry is invalid: it is missing" {
+		t.Errorf("CheckShareLogEntry(nil) = %v, want a missing entry error", err)
 	}
 }
 
@@ -347,11 +355,19 @@ func TestCheckShareRevision_AcceptsAHeadAndAStrippedHeadOfAFileThatLeft(t *testi
 	}
 }
 
+func TestCheckShareRevisionReportsAMissingChangeBeforeCheckingItsFields(t *testing.T) {
+	t.Parallel()
+	for _, change := range []*syncv1.ShareChange{nil, {}} {
+		err := syncprotocol.CheckShareRevision(change)
+		if !errors.Is(err, syncprotocol.ErrInvalidRevision) || err.Error() != "the revision is invalid: it is missing" {
+			t.Errorf("CheckShareRevision(%v) = %v, want a missing revision error", change, err)
+		}
+	}
+}
+
 func TestCheckShareRevision_RefusesWhatCheckRevisionRefusesAndAMissingHash(t *testing.T) {
 	t.Parallel()
 	for name, change := range map[string]func() *syncv1.ShareChange{
-		"nil":             func() *syncv1.ShareChange { return nil },
-		"no revision":     func() *syncv1.ShareChange { c := newShareChange(false); c.Change = nil; return c },
 		"short blob hash": func() *syncv1.ShareChange { c := newShareChange(false); c.Change.Revision.BlobHash = nil; return c },
 		"no meta hash":    func() *syncv1.ShareChange { c := newShareChange(false); c.EncMetaHash = nil; return c },
 		"short meta hash": func() *syncv1.ShareChange {
