@@ -12,8 +12,9 @@ import (
 )
 
 const (
-	pcm    = "audio/x-raw;format=S16LE;rate=16000;channels=1"
-	reader = "md.numen.compute"
+	pcm         = "audio/x-raw;format=S16LE;rate=16000;channels=1"
+	reader      = "test.reader"
+	otherReader = "test.other-reader"
 )
 
 func startReading(ctx context.Context, t *testing.T, sessions *audiosession.Sessions, id string) (<-chan readResult, <-chan string) {
@@ -80,7 +81,7 @@ func TestChangingTheRouteWakesAnIdleReader(t *testing.T) {
 		id := sessions.Open(pcm)
 		done, _ := startReading(t.Context(), t, sessions, id)
 		synctest.Wait()
-		if err := sessions.Route(id, "md.numen.connections.openai"); err != nil {
+		if err := sessions.Route(id, otherReader); err != nil {
 			t.Fatal(err)
 		}
 		synctest.Wait()
@@ -242,10 +243,10 @@ func TestOnlyThePluginASessionIsRoutedToReadsItAndASessionNotHeldIsNoSession(t *
 	if err := sessions.Read(t.Context(), reader, id, func(audio.Chunk) error { return nil }); err != nil {
 		t.Fatalf("a read of the routed plugin: %v", err)
 	}
-	if err := sessions.Read(t.Context(), "md.numen.connections.openai", id, func(audio.Chunk) error { return nil }); !errors.Is(err, audio.ErrNotRouted) {
+	if err := sessions.Read(t.Context(), otherReader, id, func(audio.Chunk) error { return nil }); !errors.Is(err, audio.ErrNotRouted) {
 		t.Fatalf("a read of another plugin: %v, want not routed", err)
 	}
-	if err := sessions.Route("no-such-session", "md.numen.compute"); !errors.Is(err, audio.ErrNoSession) {
+	if err := sessions.Route("no-such-session", reader); !errors.Is(err, audio.ErrNoSession) {
 		t.Fatalf("err = %v, want no session", err)
 	}
 }
@@ -265,7 +266,7 @@ func TestARouteToAnotherPluginEndsTheReadOfThePluginBefore(t *testing.T) {
 	reading, heard := startReading(t.Context(), t, sessions, id)
 	<-heard
 
-	if err := sessions.Route(id, "md.numen.connections.openai"); err != nil {
+	if err := sessions.Route(id, otherReader); err != nil {
 		t.Fatal(err)
 	}
 	write(t, sessions, id, "tomatoes")
@@ -309,7 +310,7 @@ func TestARouteChangedWhileAChunkIsSentEndsTheReadBeforeTheNextChunk(t *testing.
 
 	err := sessions.Read(t.Context(), reader, id, func(chunk audio.Chunk) error {
 		sent = append(sent, string(chunk.Data))
-		return sessions.Route(id, "md.numen.connections.openai")
+		return sessions.Route(id, otherReader)
 	})
 
 	if !errors.Is(err, audio.ErrNotRouted) || !slices.Equal(sent, []string{"buy "}) {
