@@ -309,7 +309,7 @@ func TestAWaitingBatchUsesTheRemainingRequestsAndCurrentSettings(t *testing.T) {
 	})
 }
 
-func TestAnUnsupportedLanguageLeavesTheAutomaticRecordingsPending(t *testing.T) {
+func TestAutomaticTranscriptionWaitsForASupportedLanguage(t *testing.T) {
 	w := newWorldWithAudio(t, nil)
 	w.settings.Apply(map[string]string{hostsettings.SettingLanguage: "la"})
 	w.setFeed(heron)
