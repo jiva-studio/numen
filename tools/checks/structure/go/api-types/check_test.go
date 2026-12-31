@@ -305,6 +305,9 @@ func TestAPITypesRule_RejectsDifferencesBetweenGoAndTypeScript(t *testing.T) {
 	}
 	var got []string
 	for _, one := range findings {
+		if strings.HasPrefix(one.text, "GetMeter ") && !strings.HasPrefix(one.place, "apps/phone/ui/src/calls.ts:") {
+			t.Errorf("phone call at %q, want the source in apps/phone/ui/src/calls.ts", one.place)
+		}
 		got = append(got, one.text)
 	}
 	slices.Sort(got)

@@ -62,7 +62,7 @@ func TestCompareShapes_ReportsEachDifference(t *testing.T) {
 
 // A frontend with a call the type checker cannot read is not also reported as one that calls nothing.
 func TestCompareAPIs_NamesThePlaceOfEachFinding(t *testing.T) {
-	methods := []servedMethod{{name: "Save", request: shape{Kind: kindString}, response: shape{Kind: kindBoolean}}}
+	methods := []servedMethod{{service: "example.tools", name: "Save", request: shape{Kind: kindString}, response: shape{Kind: kindBoolean}}}
 	served := map[string][]servedMethod{"attic": methods, "shelf": methods, "tools": methods}
 	frontends := map[string]frontend{
 		"attic": {},
@@ -89,5 +89,25 @@ func TestCompareAPIs_NamesThePlaceOfEachFinding(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+func TestPhoneCalls_ReachOnlyPluginsWithoutAFrontend(t *testing.T) {
+	served := map[string][]servedMethod{
+		"attic": {{name: "Read"}},
+		"shelf": {{name: "Read"}},
+		"meter": {{name: "Count"}},
+	}
+	frontends := map[string]frontend{"attic": {Files: 1}}
+	phone := frontend{Calls: []tsCall{{Place: "src/calls.ts:1", Method: "Read"}, {Place: "src/calls.ts:2", Method: "Count"}}}
+	addPhoneCalls(served, frontends, phone, "apps/phone/ui")
+	if len(frontends["attic"].Calls) != 0 {
+		t.Errorf("attic received phone calls despite having a frontend: %+v", frontends["attic"].Calls)
+	}
+	for plugin, method := range map[string]string{"shelf": "Read", "meter": "Count"} {
+		calls := frontends[plugin].Calls
+		if len(calls) != 1 || calls[0].Method != method {
+			t.Errorf("%s calls = %+v, want only %s", plugin, calls, method)
+		}
 	}
 }

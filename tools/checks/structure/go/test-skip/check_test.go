@@ -234,6 +234,7 @@ func TestOtherType(t *testing.T) {
 }
 `,
 		"m/prod.go":                      "package m\n\nconst prodIssueReason = \"waits for #321\"\n\nfunc Skip(t interface{ Skip(...any) }) { t.Skip(\"x\") }\n",
+		"m/sub/guarded_test.go":          "package sub\n",
 		"m/testdata/data_test.go":        "package m\n\nimport \"testing\"\n\nfunc TestData(t *testing.T) { t.Skip(\"x\") }\n",
 		"m/.cache/invalid_test.go":       "invalid",
 		"m/node_modules/invalid_test.go": "invalid",
@@ -278,11 +279,11 @@ func TestOtherType(t *testing.T) {
 			t.Errorf("rejection %d is %q, want it to start with %q", i, got.found[i], line)
 		}
 	}
-	if got.files != 6 {
-		t.Errorf("%d test files read, want 6: testdata is not read", got.files)
+	if got.files != 7 {
+		t.Errorf("%d test files read, want 7 including the subpackage", got.files)
 	}
-	if got.typedFiles != 5 {
-		t.Errorf("%d test files type-checked, want 5: plan9 file falls back to AST", got.typedFiles)
+	if got.typedFiles != 6 {
+		t.Errorf("%d test files type-checked, want 6: plan9 file falls back to AST", got.typedFiles)
 	}
 }
 
@@ -293,7 +294,7 @@ import (
 	"other"
 	test "testing"
 )
-func check(t *test.T, b *test.B, f *test.F, tb test.TB, x int, m *test.M, r *other.T) {
+func check(x int, m *test.M, r *other.T, t *test.T, b *test.B, f *test.F, tb test.TB) {
 	switch any(x).(type) { case int: t.Skip("guarded") }
 	f.Skip("unconditional")
 	r.Skip("other package")
@@ -306,13 +307,34 @@ func check(t *test.T, b *test.B, f *test.F, tb test.TB, x int, m *test.M, r *oth
 	func(inner *test.T) { inner.Skip("unconditional") }(t)
 	inner.Skip("outside the closure")
 	other.T{}.Skip("other receiver")
+	other.T{}.Skip(func(inner *test.T) { inner.Skip("nested") })
 }
 `, parser.SkipObjectResolution)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := listBareSkips(file, set, nil), []int{8, 14, 15, 16}; !slices.Equal(got, want) {
+	if got, want := listBareSkips(file, set, nil), []int{8, 14, 15, 16, 19}; !slices.Equal(got, want) {
 		t.Errorf("rejected lines = %v, want %v", got, want)
+	}
+}
+
+func TestSkipRule_ReportsUntypedFallback(t *testing.T) {
+	dir := writeTree(t, map[string]string{
+		"sample_test.go": "package sample\nimport \"testing\"\nfunc TestSample(t *testing.T) { t.Skip(\"pending\") }\n",
+	})
+	lines, isTyped, err := scanTestFile(filepath.Join(dir, "sample_test.go"), nil)
+	if err != nil || isTyped || !slices.Equal(lines, []int{3}) {
+		t.Fatalf("scan = %v, typed = %v, error = %v, want untyped skip on line 3", lines, isTyped, err)
+	}
+}
+
+func TestSkipRule_RequiresAnIdentifierForTheTestingPackage(t *testing.T) {
+	expr, err := parser.ParseExpr("(testing).T")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if isTestingType(expr, "testing") {
+		t.Error("a parenthesized selector receiver was accepted as a package identifier")
 	}
 }
 
@@ -380,6 +402,10 @@ func TestSkipRule_ReportsMissingTreesAndInvalidTestFiles(t *testing.T) {
 	}
 	if _, err := listBareTestSkips(root, []string{"m"}, nil); err == nil || !strings.Contains(err.Error(), "broken_test.go") {
 		t.Errorf("invalid test = %v, want an error naming broken_test.go", err)
+	}
+	lines, isTyped, err := scanTestFile(filepath.Join(root, "m", "broken_test.go"), nil)
+	if err == nil || isTyped || lines != nil {
+		t.Errorf("invalid test = %v, typed = %v, error = %v, want an untyped parse error with no lines", lines, isTyped, err)
 	}
 }
 
