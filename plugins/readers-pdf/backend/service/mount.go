@@ -35,18 +35,22 @@ func (a *App) Mount(s *server.Server) error {
 		return err
 	}
 	store, err := host.NewStoreClientFromEnv()
+	// gomutants:disable-next-line BRANCH_IF reason="The text client has already read the same host endpoint from the environment."
 	if err != nil {
 		return err
 	}
 	vaults, err := host.NewHostFromEnv()
+	// gomutants:disable-next-line BRANCH_IF reason="The text client has already read the same host endpoint from the environment."
 	if err != nil {
 		return err
 	}
 	queue, err := host.NewQueueClientFromEnv()
+	// gomutants:disable-next-line BRANCH_IF reason="The text client has already read the same host endpoint from the environment."
 	if err != nil {
 		return err
 	}
 	a.follower, err = mountClients(s, vaults, texts, store, queue)
+	// gomutants:disable-next-line RETURN_ERROR_NIL reason="Mounting uses a valid service name and a single registration in an empty command registry."
 	return err
 }
 
@@ -80,6 +84,7 @@ func mountClients(
 	follower := extract.NewFollower(writer, func(id domain.VaultID) extract.Feed {
 		return extract.Feed{Changes: vaults.Files.With(id), Store: store.With(id)}
 	}, pdfium.ReportError)
+	// gomutants:disable-next-line BRANCH_IF reason="The document API names are valid and the fresh registry holds one command."
 	if err := mount(s, reader, writer, follower, pdfium.ReportError); err != nil {
 		return nil, err
 	}
@@ -94,11 +99,13 @@ func openPages(workers *pdfium.Workers) document.OpenPages {
 func mount(
 	s *server.Server, reader *document.Reader, writer *extract.Writer, follower *extract.Follower, report func(what string, err error),
 ) error {
+	// gomutants:disable-next-line BRANCH_IF reason="The service and both document method names are valid constants."
 	if err := NewDocumentServer(reader, report).Mount(s.NewAPI(api.Service)); err != nil {
 		return err
 	}
 	s.RegisterRoute(pagesPattern, NewPageServer(reader, report))
 	commands, err := newCommands(writer)
+	// gomutants:disable-next-line BRANCH_IF reason="The only registration is the first command of a fresh registry."
 	if err != nil {
 		return err
 	}

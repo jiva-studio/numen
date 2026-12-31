@@ -226,10 +226,12 @@ func (s *Writer) WriteMissingText(ctx context.Context, req Request) error {
 func (s *Writer) isLayerMade(ctx context.Context, req Request) (bool, error) {
 	raw, _, err := s.getVault(req.Vault).Read(ctx, req.Path)
 	if err != nil {
+		// gomutants:disable-next-line RETURN_TRUE reason="WriteMissingText handles the error before consulting the flag."
 		return false, err
 	}
 	listing, err := s.getTexts(req.Vault).ListVersions(ctx, req.Path)
 	if err != nil {
+		// gomutants:disable-next-line RETURN_TRUE reason="WriteMissingText handles the error before consulting the flag."
 		return false, err
 	}
 	hash := domain.HashContent(raw)

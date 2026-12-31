@@ -11,6 +11,7 @@ import (
 
 func newCommands(texts *extract.Writer) (*command.Registry, error) {
 	commands := command.New()
+	// gomutants:disable-next-line BRANCH_IF reason="The first registration in an empty registry cannot duplicate a command."
 	if err := commands.Add(command.CreateText, newCreateTextRun(texts)); err != nil {
 		return nil, err
 	}

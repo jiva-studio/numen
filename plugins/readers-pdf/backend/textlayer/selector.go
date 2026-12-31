@@ -31,6 +31,7 @@ func (s PageSelector) Encode() (domain.Selector, error) {
 func ReadPageSelector(raw domain.Selector) (PageSelector, error) {
 	var out PageSelector
 	if raw == "" {
+		// gomutants:disable-next-line RETURN_ZERO reason="out is the zero value of PageSelector."
 		return out, nil
 	}
 	err := json.Unmarshal([]byte(raw), &out)

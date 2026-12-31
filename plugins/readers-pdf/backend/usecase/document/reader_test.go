@@ -64,7 +64,7 @@ func TestDrawPageDrawsNothingForARequestThatWasGivenUp(t *testing.T) {
 	}
 
 	_, renderErr := reader.RenderPage(t.Context(), "", "broken.pdf", 0, 400)
-	if failure, ok := errors.AsType[*RenderError](renderErr); !ok || !errors.Is(failure, pdf.ErrNotPDF) {
+	if failure, ok := errors.AsType[*RenderError](renderErr); !ok || !errors.Is(failure, pdf.ErrNotPDF) || failure.Error() == "" {
 		t.Errorf("RenderPage on broken.pdf = %v, want RenderError wrapping ErrNotPDF", renderErr)
 	}
 
@@ -73,6 +73,14 @@ func TestDrawPageDrawsNothingForARequestThatWasGivenUp(t *testing.T) {
 	joined, ok := closeJoinErr.(interface{ Unwrap() []error })
 	if !errors.Is(closeJoinErr, context.Canceled) || !ok || len(joined.Unwrap()) != 2 || joined.Unwrap()[1] == nil {
 		t.Errorf("drawPage when worker closes = %v, want Canceled joined with the close error", closeJoinErr)
+	}
+}
+
+func TestRenderPageRejectsAnInvalidPageIndex(t *testing.T) {
+	reader := newReader(t, newSpaceWith("tiny.pdf", testsupport.ReadFixture(t, "tiny.pdf")))
+	image, err := reader.RenderPage(t.Context(), "", "tiny.pdf", 2, 400)
+	if _, ok := errors.AsType[*RenderError](err); !ok || image != nil || err.Error() != "pdf: page 2 of 2" {
+		t.Errorf("RenderPage = %d bytes, %v, want the page error", len(image), err)
 	}
 }
 
@@ -106,6 +114,36 @@ type unclosedScan struct{ PageScan }
 func (unclosedScan) GetPageCount() int { return 0 }
 
 func (unclosedScan) Close() error { return errWorker }
+
+type unreadableScan struct{ PageScan }
+
+func (unreadableScan) GetPageCount() int { return 1 }
+
+func (unreadableScan) GetPageSize(int) (float64, float64, error) { return 0, 0, errWorker }
+
+func (unreadableScan) Close() error { return nil }
+
+type emptyScan struct{ unreadableScan }
+
+func (emptyScan) GetPageCount() int { return 0 }
+
+func TestGetPagesReturnsAnEmptyListForADocumentWithoutPages(t *testing.T) {
+	space := newSpaceWith("tiny.pdf", nil)
+	reader := NewReader(func(domain.VaultID) host.FileReader { return space.Vault }, nil, func([]byte) (PageScan, error) { return emptyScan{}, nil })
+	pages, _, err := reader.GetPages(t.Context(), "", "tiny.pdf")
+	if err != nil || pages == nil || len(pages) != 0 {
+		t.Errorf("GetPages = %#v, %v, want an empty list", pages, err)
+	}
+}
+
+func TestGetPagesNamesTheFailureToReadAPageSize(t *testing.T) {
+	space := newSpaceWith("tiny.pdf", nil)
+	reader := NewReader(func(domain.VaultID) host.FileReader { return space.Vault }, nil, func([]byte) (PageScan, error) { return unreadableScan{}, nil })
+	pages, _, err := reader.GetPages(t.Context(), "", "tiny.pdf")
+	if pages != nil || !errors.Is(err, ErrPageSize) || !errors.Is(err, errWorker) {
+		t.Errorf("GetPages = %v, %v, want ErrPageSize wrapping %v", pages, err, errWorker)
+	}
+}
 
 var errWorker = errors.New("the worker is away")
 

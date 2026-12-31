@@ -69,13 +69,16 @@ func checkRanges(ranges []domain.ByteRange) (end int, err error) {
 func readLiveText(ctx context.Context, texts LiveTexts, path string, end int) (domain.VersionText, error) {
 	listing, err := texts.ListVersions(ctx, path)
 	if errors.Is(err, host.ErrNotExist) {
+		// gomutants:disable-next-line RETURN_ZERO reason="An empty Text field gives the zero value of VersionText."
 		return domain.VersionText{Text: ""}, nil
 	}
 	if err != nil {
 		return domain.VersionText{}, err
 	}
 	i := slices.IndexFunc(listing.Versions, func(v domain.TextVersion) bool { return v.GetID() == listing.Live })
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="Every version id contains a slash, so an empty live id always gives a negative index."
 	if listing.Live == "" || i < 0 {
+		// gomutants:disable-next-line RETURN_ZERO reason="An empty Text field gives the zero value of VersionText."
 		return domain.VersionText{Text: ""}, nil
 	}
 	live := listing.Versions[i]

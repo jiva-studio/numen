@@ -114,6 +114,9 @@ func TestStructureReachesFromTheOutlineOrFromNothing(t *testing.T) {
 	for _, c := range tests {
 		t.Run(c.name, func(t *testing.T) {
 			book := read(t, c.file)
+			if c.file == outline && book.Title != "A Document With Parts" {
+				t.Errorf("title = %q, want the document title", book.Title)
+			}
 			if book.Structure != c.want {
 				t.Errorf("structure is %q, want %q", book.Structure, c.want)
 			}

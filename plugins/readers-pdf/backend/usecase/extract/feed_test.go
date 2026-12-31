@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/usecase/extract"
 )
@@ -188,7 +189,12 @@ func TestCloseStopsTheFollowingAndALaterWakeStartsNone(t *testing.T) {
 	space, writer := testsupport.NewSpace("vault"), newBlockedWriter()
 	setCursor(t, space, getCursor(3))
 	setChangedFile(space, 3, "tiny.pdf")
-	follower := newFollower(t, space, writer)
+	follows := 0
+	follower := extract.NewFollower(writer, func(domain.VaultID) extract.Feed {
+		follows++
+		return extract.Feed{Changes: space.Feed, Store: space.Folder}
+	}, func(what string, err error) { t.Errorf("%s: %v", what, err) })
+	t.Cleanup(follower.Close)
 	follower.Wake(t.Context(), "vault")
 	<-writer.requests
 	follower.Wake(t.Context(), "vault")
@@ -197,6 +203,9 @@ func TestCloseStopsTheFollowingAndALaterWakeStartsNone(t *testing.T) {
 	follower.Wake(t.Context(), "vault")
 	follower.Wait()
 
+	if follows != 1 {
+		t.Errorf("following started %d times, want one before Close", follows)
+	}
 	if queries := space.Feed.ListQueries(); len(queries) != 1 {
 		t.Errorf("the feed was asked for %+v, want one query, before Close", queries)
 	}
