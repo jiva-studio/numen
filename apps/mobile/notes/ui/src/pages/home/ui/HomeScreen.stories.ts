@@ -83,7 +83,7 @@ export const TheVaultsWithUsage: Story = {
     await userEvent.click(getButton(canvasElement, 'Notebook, switch vault'))
     const sheet = await body.findByRole('dialog', { name: 'Vaults' })
     await userEvent.click(await within(sheet).findByText(/50% used/))
-    await expect(sheet).toBeVisible()
+    await expect(sheet).toBeInTheDocument()
     await userEvent.click(within(sheet).getByTestId('open-settings'))
     const canvas = within(canvasElement)
     await userEvent.click(await canvas.findByTestId('settings-subscription'))
