@@ -119,6 +119,19 @@ func TestReadStateSelectsProblemsAndStaleFlag(t *testing.T) {
 		}
 	})
 
+	t.Run("a changed query alone makes the cached results stale", func(t *testing.T) {
+		rig := newFakeRig(t, 10)
+		rig.setSearchNote(unitPathA, unitIDA, unitQueryB)
+		rec := newEmptyRecord(unitPathA)
+		rec.QueryHash = resultcache.HashText(unitQueryA)
+		rec.ComputedAt = now
+		rig.setRecord(unitIDA+".json", rec)
+		state, err := rig.view.ReadState(t.Context(), unitVault, unitPathA)
+		if err != nil || !state.IsStale || !state.HasRecord {
+			t.Errorf("state = %+v, err = %v, want stale results from the previous query", state, err)
+		}
+	})
+
 	t.Run("note problems override record errors and zero end position", func(t *testing.T) {
 		rig := newFakeRig(t, 10)
 		rig.notes.files[unitPathA] = []byte("---\nid: " + unitIDA + "\ntype: search\n---\nNo block.\n")

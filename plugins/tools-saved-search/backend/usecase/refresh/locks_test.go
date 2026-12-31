@@ -1,0 +1,107 @@
+package refresh
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"testing/synctest"
+)
+
+func TestABatchHoldsTheVaultUntilItEnds(t *testing.T) {
+	locks := newVaultLocks()
+	release, err := locks.lockBatch(t.Context(), unitVault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if unlock, err := locks.lockBatch(ctx, unitVault); !errors.Is(err, context.Canceled) {
+		unlock()
+		t.Errorf("the second batch entered the vault, err = %v", err)
+	}
+}
+
+func TestCanceledWaitersLeaveTheOtherRunsInOrder(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		locks := newVaultLocks()
+		release, err := locks.lockInteractive(t.Context(), unitVault)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, isBackground := range []bool{false, true} {
+			ctx, cancel := context.WithCancel(t.Context())
+			done := make(chan error, 1)
+			go func() {
+				if isBackground {
+					_, _, err := locks.lockBackground(ctx, unitVault)
+					done <- err
+					return
+				}
+				_, err := locks.lockInteractive(ctx, unitVault)
+				done <- err
+			}()
+			synctest.Wait()
+			cancel()
+			if err := <-done; !errors.Is(err, context.Canceled) {
+				t.Fatalf("canceled waiter returned %v", err)
+			}
+		}
+		release()
+		run, unlock, err := locks.lockBackground(t.Context(), unitVault)
+		if err != nil {
+			t.Fatal(err)
+		}
+		unlock()
+		if !errors.Is(run.Err(), context.Canceled) {
+			t.Errorf("background context after release = %v", run.Err())
+		}
+	})
+}
+
+func TestAQueuedBackgroundRunYieldsToAnInteractiveRun(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		locks := newVaultLocks()
+		release, err := locks.lockInteractive(t.Context(), unitVault)
+		if err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		go func() {
+			run, unlock, err := locks.lockBackground(t.Context(), unitVault)
+			if err != nil {
+				done <- err
+				return
+			}
+			defer unlock()
+			<-run.Done()
+			done <- context.Cause(run)
+		}()
+		synctest.Wait()
+		release()
+		synctest.Wait()
+		unlock, err := locks.lockInteractive(t.Context(), unitVault)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer unlock()
+		if err := <-done; !errors.Is(err, errYielded) {
+			t.Errorf("background run ended with %v, want the interactive run to take its place", err)
+		}
+	})
+}
+
+func TestCancellationAfterAWaiterWasChosenReleasesTheVault(t *testing.T) {
+	locks := newVaultLocks()
+	lock := locks.getVaultLock(unitVault)
+	lock.isHeld = true
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	// The waiter has already left the queue when cancellation wins the select.
+	if _, err := locks.wait(ctx, lock, &lockWaiter{ready: make(chan struct{})}); !errors.Is(err, context.Canceled) {
+		t.Fatal(err)
+	}
+	if lock.isHeld {
+		t.Error("the canceled waiter still holds the vault")
+	}
+}

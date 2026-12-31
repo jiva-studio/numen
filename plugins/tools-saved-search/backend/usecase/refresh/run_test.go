@@ -203,11 +203,12 @@ func TestRunNotifiesWatchersOnBegin(t *testing.T) {
 	changes, stop := rig.view.Watch(unitVault, unitPathA)
 	defer stop()
 
-	if err := rig.batch.RunDue(t.Context(), unitVault); err != nil {
-		t.Fatal(err)
+	rig.interactive.StartRunIfDue(t.Context(), unitVault, unitPathA)
+	rig.interactive.Wait()
+	if len(changes) != 2 {
+		t.Fatalf("watch received %d changes, want the start and the write", len(changes))
 	}
-	first := <-changes
-	second := <-changes
+	first, second := <-changes, <-changes
 	if !first.IsRunning || second.IsRunning || second.ComputedAt.IsZero() {
 		t.Errorf("changes = (%+v, %+v), want running start then completed write", first, second)
 	}
@@ -245,6 +246,14 @@ func TestRunBegunResultAndErrors(t *testing.T) {
 		fallbackName := resultcache.GetFileName("", unitPathA)
 		if stored, ok := rig.readRecord(fallbackName); !ok || stored.Failure != readErr.Error() {
 			t.Errorf("stored by fallback %s = (%+v, %v), want failure", fallbackName, stored, ok)
+		}
+		rig.lookup.err = nil
+		rig.lookup.refs[unitPathA] = domain.NoteRef{ID: unitIDA}
+		if _, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA); !errors.Is(err, readErr) {
+			t.Fatal(err)
+		}
+		if stored, ok := rig.readRecord(unitIDA + ".json"); !ok || stored.Failure != readErr.Error() {
+			t.Errorf("stored by ID = (%+v, %v), want the failure under the known ID", stored, ok)
 		}
 	})
 
@@ -371,6 +380,7 @@ func TestRecordFailureBranches(t *testing.T) {
 		rig := newFakeRig(t, 0)
 		good := newEmptyRecord(unitPathA)
 		good.ComputedAt = now.Add(-time.Hour)
+		good.Results = []resultcache.Result{{Path: "Harbor.md"}}
 		rig.setRecord(unitIDA+".json", good)
 
 		first := rig.runs.recordFailure(t.Context(), rig.interactive.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", errors.New("first"))
@@ -382,6 +392,9 @@ func TestRecordFailureBranches(t *testing.T) {
 		second := rig.runs.recordFailure(t.Context(), rig.interactive.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", errors.New("second"))
 		if second.StaleSince == nil || !second.StaleSince.Equal(now) {
 			t.Errorf("second StaleSince = %v, want preserved %v", second.StaleSince, now)
+		}
+		if len(second.Results) != 1 || second.Results[0].Path != "Harbor.md" {
+			t.Errorf("results after the second failure = %v, want the last good results", second.Results)
 		}
 	})
 

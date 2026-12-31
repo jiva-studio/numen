@@ -8,6 +8,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/resultcache"
 )
@@ -215,16 +216,16 @@ func TestListDueSearchesWatchedPriorityAndCheckDueSearchBranches(t *testing.T) {
 	// Notes.Read error returns isDue=true.
 	rig.notes.readErrs[unitPathA] = errors.New("read failed")
 	gotReadErr := checkDueSearch(t.Context(), v, search{path: unitPathA, name: unitIDA + ".json"}, rig.watchers.isWatched(watchKey{vault: unitVault, path: unitPathA}), settings, now)
-	if !gotReadErr.isDue {
-		t.Errorf("checkDueSearch(readErr) = %+v, want isDue=true", gotReadErr)
+	if !gotReadErr.isDue || gotReadErr.isNew {
+		t.Errorf("checkDueSearch(readErr) = %+v, want due without a known first run", gotReadErr)
 	}
 	delete(rig.notes.readErrs, unitPathA)
 
 	// Store.Read error returns isDue=true.
 	rig.store.readErr = errors.New("store failed")
 	gotStoreErr := checkDueSearch(t.Context(), v, search{path: unitPathA, name: unitIDA + ".json"}, rig.watchers.isWatched(watchKey{vault: unitVault, path: unitPathA}), settings, now)
-	if !gotStoreErr.isDue {
-		t.Errorf("checkDueSearch(storeErr) = %+v, want isDue=true", gotStoreErr)
+	if !gotStoreErr.isDue || gotStoreErr.isNew {
+		t.Errorf("checkDueSearch(storeErr) = %+v, want due without a known first run", gotStoreErr)
 	}
 	rig.store.readErr = nil
 
@@ -240,8 +241,8 @@ func TestListDueSearchesWatchedPriorityAndCheckDueSearchBranches(t *testing.T) {
 	zeroRec.QueryHash = resultcache.HashText(unitQueryA)
 	rig.setRecord(unitIDA+".json", zeroRec)
 	gotZero := checkDueSearch(t.Context(), v, search{path: unitPathA, name: unitIDA + ".json"}, rig.watchers.isWatched(watchKey{vault: unitVault, path: unitPathA}), settings, now)
-	if !gotZero.isNew {
-		t.Errorf("checkDueSearch(zero ComputedAt) = %+v, want isNew=true", gotZero)
+	if !gotZero.isNew || gotZero.isDue {
+		t.Errorf("checkDueSearch(zero ComputedAt) = %+v, want new and fresh", gotZero)
 	}
 }
 
@@ -330,6 +331,13 @@ func TestRunBatchErrorsCancellationAndRunQueuedSearch(t *testing.T) {
 		err := rig.batch.RunDue(t.Context(), unitVault)
 		if !errors.Is(err, wantErr) {
 			t.Errorf("RunDue err = %v, want wrapped %v", err, wantErr)
+		}
+		last := rig.tasks.reports[len(rig.tasks.reports)-1]
+		if last.FailureReason != "error.notRefreshed" || last.Params["paths"] != unitPathA {
+			t.Errorf("last task = %+v, want the failed search path", last)
+		}
+		if got := rig.log.getMessages(); !slices.Contains(got, "saved search: run a due search") {
+			t.Errorf("logs = %v, want the warning about the failed search", got)
 		}
 		if rig.view.IsRunning(unitVault, unitPathA) {
 			t.Error("IsRunning = true after failed batch search, want dequeued")
@@ -442,6 +450,24 @@ func TestStartRunDueStartRunIfDueStartRunNowAndCheckQuery(t *testing.T) {
 		}
 	})
 
+	t.Run("cancel stops a search started by the batch", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			rig := newFakeRig(t, 0)
+			rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
+			rig.search.onGet = func(ctx context.Context, _ string, _ host.SearchRead, _ int) (host.SearchState, error) {
+				<-ctx.Done()
+				return host.SearchState{}, ctx.Err()
+			}
+			rig.batch.StartRunDue(t.Context(), unitVault)
+			synctest.Wait()
+			rig.batch.Cancel()
+			rig.interactive.Wait()
+			if rig.view.IsRunning(unitVault, unitPathA) || len(rig.search.deleted) != 1 {
+				t.Errorf("running = %v, removed = %v, want a finished run and its search removed", rig.view.IsRunning(unitVault, unitPathA), rig.search.deleted)
+			}
+		})
+	})
+
 	t.Run("StartRunIfDue due, not due, lock error, and search error", func(t *testing.T) {
 		rig := newFakeRig(t, 10)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
@@ -525,4 +551,48 @@ func TestStartRunDueStartRunIfDueStartRunNowAndCheckQuery(t *testing.T) {
 			t.Errorf("problems = %+v, want 1 problem", problems)
 		}
 	})
+}
+
+func TestTheBatchQueuesOnlyDueSearchesWithoutAGoodRun(t *testing.T) {
+	rig := newFakeRig(t, 0)
+	rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
+	rig.setSearchNote(unitPathB, unitIDB, unitQueryB)
+	rig.setSearchNote(unitPathC, unitIDC, unitQueryC)
+	fresh := newEmptyRecord(unitPathA)
+	fresh.QueryHash = resultcache.HashText(unitQueryA)
+	rig.setRecord(unitIDA+".json", fresh)
+	changed := newEmptyRecord(unitPathB)
+	changed.QueryHash = resultcache.HashText(unitQueryA)
+	changed.ComputedAt = getUnitTime()
+	rig.setRecord(unitIDB+".json", changed)
+
+	due, err := rig.batch.listDueSearches(t.Context(), unitVault, rig.batch.open(unitVault))
+	if err != nil || len(due) != 2 || due[0].path != unitPathB || due[1].path != unitPathC {
+		t.Fatalf("due = %v, err = %v, want the changed and uncached searches", due, err)
+	}
+	if rig.view.IsRunning(unitVault, unitPathA) || rig.view.IsRunning(unitVault, unitPathB) || !rig.view.IsRunning(unitVault, unitPathC) {
+		t.Error("only the uncached search should be running before its turn")
+	}
+}
+
+func TestTheFirstWaitSetsTheWakeTime(t *testing.T) {
+	now := getUnitTime()
+	if got := getEarlierTime(time.Time{}, now); !got.Equal(now) {
+		t.Errorf("the first wait ends at %v, want %v", got, now)
+	}
+	if got := getEarlierTime(now, now.Add(time.Minute)); !got.Equal(now) {
+		t.Errorf("a later wait moved the wake to %v", got)
+	}
+}
+
+func TestReplacingTheTimerStopsTheOldWake(t *testing.T) {
+	clock := &clocktest.Fake{}
+	timers := newTimers(clock)
+	var runs []string
+	timers.set(unitVault, time.Second, func() { runs = append(runs, "old") })
+	timers.set(unitVault, time.Nanosecond, func() { runs = append(runs, "new") })
+	clock.Advance(time.Second)
+	if !slices.Equal(runs, []string{"new"}) {
+		t.Errorf("runs = %v, want only the new wake", runs)
+	}
 }
