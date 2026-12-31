@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// The size check takes the byte count of each prefix, including the lengths of the entries and the entry count.
 func createSizedChain(t *testing.T, count, size int, isRecovery bool) Chain {
 	t.Helper()
 	root := make(ed25519.PublicKey, ed25519.PublicKeySize)
