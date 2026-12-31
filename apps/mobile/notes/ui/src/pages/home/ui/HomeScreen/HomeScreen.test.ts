@@ -654,6 +654,33 @@ describe('the home screen', () => {
     expect(isCurrent(home, 'Plex')).toBe(true)
   })
 
+  it('keeps the previous reply and the new message in the card while the answer grows', async () => {
+    const archive = chathistorytest.createMemoryArchive(getNow)
+    let finish: () => void = () => undefined
+    const home = await mountHome({
+      agent: {
+        ...agent,
+        createChatHistory: () => archive,
+        ask: async (question, show) => {
+          if (question.text === 'What to plant?') return asValue({ text: 'Peas' })
+          show({ step: '', text: 'In March', isRunning: true })
+          await new Promise<void>((resolve) => (finish = resolve))
+          return asValue({ text: 'In March or April' })
+        },
+      } satisfies typeof agent,
+    })
+    await sendText(home, 'What to plant?')
+    const answer = '.home-foot .answer-card[role="status"]'
+    const card = home.get(answer)
+    expect(card.text()).toContain('Peas')
+    await sendText(home, 'When?')
+    expect(home.get(answer).element).toBe(card.element)
+    expect(card.text()).toMatch(/Peas.*When\?.*In March/su)
+    finish()
+    await flushPromises()
+    expect(card.text()).toMatch(/Peas.*When\?.*In March or April/su)
+  })
+
   it('hides the growing answer for the vaults and continues its chat', async () => {
     const asked: Question[] = []
     const archive = chathistorytest.createMemoryArchive(getNow)

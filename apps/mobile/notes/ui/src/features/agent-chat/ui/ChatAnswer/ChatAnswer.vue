@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { AnswerCard } from '@numen/mobile-ui'
 import type { VaultFile } from '@/entities/file'
 import { t } from '@/shared/lib/t'
+import ChatTurn from '../ChatTurn/ChatTurn.vue'
 import { getActionButtons } from '../../lib/actionButtons'
 import {
   getReplyLinkPieces,
@@ -68,5 +69,28 @@ function onAct(id: string): void {
     @follow="onFollow"
     @dismiss="emit('dismiss')"
     @act="onAct"
-  />
+  >
+    <template v-if="answer.previous.length" #before>
+      <div class="chat-answer__previous">
+        <ChatTurn
+          v-for="(turn, at) in answer.previous"
+          :key="at"
+          :turn="turn"
+          :files="files"
+          :note-paths="answer.notePaths"
+          @open="emit('follow-link', $event)"
+          @follow-chat="emit('follow-chat', $event)"
+        />
+      </div>
+    </template>
+  </AnswerCard>
 </template>
+
+<style scoped>
+.chat-answer__previous {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-block-end: 0.75rem;
+}
+</style>
