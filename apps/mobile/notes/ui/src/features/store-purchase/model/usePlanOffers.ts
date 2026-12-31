@@ -17,7 +17,6 @@ const LOAD_LIMIT_MS = 20_000
 const getFailure = (answer: Result<unknown, PurchaseNotice>): PurchaseNotice | undefined =>
   answer.ok ? undefined : answer.error
 
-/** The products of the known plans. The plans are read again while none has a product in the store of the phone. */
 async function readProducts(
   subscription: SubscriptionApi,
 ): Promise<Result<readonly string[], PurchaseNotice>> {

@@ -494,7 +494,7 @@ describe('an iPhone', () => {
     expect(app.text()).not.toContain("Purchases aren't available right now")
   })
 
-  it('keeps the placeholder 20 seconds, then names the call without an answer until it comes', async () => {
+  it('shows after 20 seconds which call did not answer, and the plans once it answers', async () => {
     vi.useFakeTimers({
       toFake: ['Date', 'setTimeout', 'clearTimeout'],
       now: new Date('2026-12-23T12:00:00Z'),

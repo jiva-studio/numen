@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { effectScope, nextTick, shallowRef } from 'vue'
 import { asValue } from '@numen/result'
+import { reportFailure, runInBackground } from '@numen/ui'
 import { createManualTimer } from '@/shared/testing/manualTimer'
 import { PLANS } from '@/testing/settings/phone'
 import { NO_NETWORK } from '@/testing/settings/phoneCore'
@@ -159,7 +160,8 @@ describe('the offers', () => {
       'plansTimedOut',
       ({ core }: Phone) => {
         core.state.plans = { plans: PLANS }
-        return core.hold('ListPlans').answer
+        const held = core.hold('ListPlans')
+        return () => runInBackground(held.answer(), reportFailure)
       },
     ],
   ] as const)('have a reason when the %s do not come in time, until they come', async (what, reason, hold) => {
@@ -172,7 +174,7 @@ describe('the offers', () => {
     phone.manual.fire()
     expect(phone.purchase.notice.value).toStrictEqual({ reason })
 
-    await answer()
+    answer()
     await loading
     expectPlansOffered(phone)
   })
