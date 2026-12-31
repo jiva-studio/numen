@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/xml"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -191,6 +192,43 @@ func TestBucketFindText_PaginatesFiltersAndReportsErrors(t *testing.T) {
 	read, err = b.findText(t.Context(), []byte("needle"), time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC))
 	if err == nil || read != 0 {
 		t.Errorf("empty since findText = (%d, %v), want (0, non-nil)", read, err)
+	}
+}
+
+func TestBucketReadCountsObjectsBeforeAnErrorOnTheSamePage(t *testing.T) {
+	t.Parallel()
+	failure := errors.New("second object unavailable")
+	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path == "/bucket/second" {
+			return nil, failure
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("opaque"))}, nil
+	})}
+	b := bucket{endpoint: "https://storage.test", name: "bucket", client: client}
+	page := []object{{Key: "first"}, {Key: "second"}}
+	read, err := b.findTextInPage(t.Context(), page, []byte("needle"), time.Time{})
+	if read != 1 || !errors.Is(err, failure) {
+		t.Errorf("read = (%d, %v), want one object and the second object's error", read, err)
+	}
+}
+
+type emptyBytes struct{}
+
+func (emptyBytes) Read(p []byte) (int, error) {
+	clear(p)
+	return len(p), nil
+}
+
+func TestBucketFetchReadsAtMostSixtyFourMiB(t *testing.T) {
+	const limit = 64 * 1024 * 1024
+	client := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		body := io.LimitReader(emptyBytes{}, limit+1)
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(body)}, nil
+	})}
+	b := bucket{endpoint: "https://storage.test", name: "bucket", client: client}
+	body, err := b.get(t.Context(), "large")
+	if err != nil || len(body) != limit {
+		t.Errorf("read = (%d, %v), want 64 MiB", len(body), err)
 	}
 }
 

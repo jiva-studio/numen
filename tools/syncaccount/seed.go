@@ -160,6 +160,7 @@ func buildSeedFile(made madeIdentity) (seedFile, error) {
 
 func writeSeed(folder string, file seedFile) error {
 	raw, err := json.MarshalIndent(file, "", "  ")
+	// gomutants:disable-next-line BRANCH_IF reason="the seed contains only strings, bytes, slices and maps with string keys, all serializable by json.MarshalIndent"
 	if err != nil {
 		return err
 	}
@@ -241,25 +242,30 @@ type madeIdentity struct {
 
 func makeIdentity(label string, now time.Time) (madeIdentity, error) {
 	words, err := identity.NewRecoveryWords(newLabelStream(label + " words"))
+	// gomutants:disable-next-line BRANCH_IF reason="NewRecoveryWords only reads entropy and labelStream always fills the requested buffer without error"
 	if err != nil {
 		return madeIdentity{}, err
 	}
 	root, err := words.DeriveRecoveryKey()
+	// gomutants:disable-next-line BRANCH_IF reason="the only failure is a runtime that rejects X25519, which gives NewAccountKeys the same error on its next call"
 	if err != nil {
 		return madeIdentity{}, err
 	}
 	account, err := identity.NewAccountKeys(newLabelStream(label + " account"))
+	// gomutants:disable-next-line BRANCH_IF reason="labelStream fills both key buffers and the runtime already accepted X25519 for the recovery key"
 	if err != nil {
 		return madeIdentity{}, err
 	}
 	made := madeIdentity{words: words, account: account, devices: map[string]identity.DeviceKey{}, first: identity.Chain{}, chain: identity.Chain{}}
 	for _, name := range getComputerNames() {
+		// gomutants:disable-next-line BRANCH_IF reason="labelStream fills the device seed and the runtime already accepted X25519 for the recovery key"
 		if made.devices[name], err = identity.NewDeviceKey(newLabelStream(label + " device " + name)); err != nil {
 			return madeIdentity{}, err
 		}
 	}
 	start := now.Add(-time.Duration(len(getComputerNames())+1) * entrySpacing)
 	made.chain, err = identity.NewChain(root, account, start)
+	// gomutants:disable-next-line BRANCH_IF reason="the recovery key is locally generated and Go 1.26.12 HPKE uses an internal reader that fills every request without error"
 	if err != nil {
 		return madeIdentity{}, err
 	}

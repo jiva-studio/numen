@@ -14,10 +14,12 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 )
@@ -95,6 +97,15 @@ func TestWriteSeed_CreatesFolderAndIdentityFileWithPermissions(t *testing.T) {
 
 func TestSendPaymentRequest_ValidatesURLTransportReadAndStatus(t *testing.T) {
 	t.Parallel()
+	const limit = 1024
+	message := strings.Repeat("x", limit)
+	oversized := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusBadRequest, Body: io.NopCloser(strings.NewReader(message + "tail"))}, nil
+	})}
+	err := sendPaymentRequest(t.Context(), oversized, "https://pay.test/pay")
+	if err == nil || !strings.HasSuffix(err.Error(), ": "+message) {
+		t.Errorf("payment diagnostic = %v, want exactly the first 1024 bytes", err)
+	}
 
 	if err := sendPaymentRequest(t.Context(), http.DefaultClient, "://bad"); err == nil {
 		t.Error("sendPaymentRequest with invalid URL succeeded, want error")
@@ -203,7 +214,7 @@ func TestSubscribe_CompletesCheckoutPollsAndHandlesErrors(t *testing.T) {
 	}
 	stub.mu.Unlock()
 
-	before := newClock().Now().Add(subscribePeriod).Unix()
+	before := newClock().Now().Add(30 * 24 * time.Hour).Unix()
 	if err := subscribe(t.Context(), payServer.Client(), client, payServer.URL+"/", "prod_basic"); err != nil {
 		t.Fatalf("subscribe polling = %v, want nil", err)
 	}
@@ -352,14 +363,87 @@ func TestRunSeed_SeedsAccountValidatesFlagsAndHandlesErrors(t *testing.T) {
 	if err := os.WriteFile(blocker, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := runSeed(t.Context(), []string{"-label", "a", "-sign-in-server", serverURL, "-out", filepath.Join(blocker, "dir")}, &out); err == nil {
-		t.Error("runSeed with unwritable -out succeeded, want error")
+	out.Reset()
+	var pathErr *os.PathError
+	if err := runSeed(t.Context(), []string{"-label", "a", "-sign-in-server", serverURL, "-out", filepath.Join(blocker, "dir")}, &out); !errors.As(err, &pathErr) || out.Len() != 0 {
+		t.Errorf("runSeed with unwritable -out = (%v, %q), want a path error and no fingerprint", err, &out)
 	}
 
 	writeErr := errors.New("stdout broken")
 	if err := runSeed(t.Context(), []string{"-label", "a", "-sign-in-server", serverURL, "-out", t.TempDir()}, errWriter{err: writeErr}); !errors.Is(err, writeErr) {
 		t.Errorf("runSeed failing writer = %v, want %v", err, writeErr)
 	}
+}
+
+func TestReadCheckoutIDRequiresAPaymentPageAndAnID(t *testing.T) {
+	t.Parallel()
+	for _, address := range []string{"https://pay.test/%", "https://pay.test/other?_ptxn=id", "https://pay.test/pay", "https://pay.test/pay?_ptxn="} {
+		if id, ok := readCheckoutID(address); ok || id != "" {
+			t.Errorf("readCheckoutID(%q) = (%q, %t), want no checkout", address, id, ok)
+		}
+	}
+}
+
+func TestSubscribeStopsPollingAfterTwentySeconds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		stub := &syncServerStub{
+			audience: "https://account.pay.test", checkoutURL: "https://pay.test/pay?_ptxn=id",
+			subResponses: []subStep{{err: connect.NewError(connect.CodeUnavailable, errors.New("offline"))}},
+		}
+		client := &http.Client{Transport: createTransport(stub.getHandler())}
+		subscription := accountclient.NewSubscriptionClient(stub.audience, client, func() string { return "tok" })
+		payment := &http.Client{Transport: createTransport(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}))}
+		ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+		defer cancel()
+		stub.onGetSubscription = func() {
+			stub.mu.Lock()
+			defer stub.mu.Unlock()
+			if stub.subCalls > 102 {
+				cancel()
+			}
+		}
+		start := newClock().Now()
+		err := subscribe(ctx, payment, subscription, "https://control.test", "prod_basic")
+		if !errors.Is(err, accountprotocol.ErrUnreachable) || !strings.Contains(err.Error(), "not active after 20s") {
+			t.Fatalf("subscribe = %v, want the subscription timeout", err)
+		}
+		if elapsed := newClock().Now().Sub(start); elapsed != 20*time.Second+200*time.Millisecond {
+			t.Errorf("elapsed = %v, want the first poll after twenty seconds", elapsed)
+		}
+	})
+}
+
+func TestSeedLimitsEachRequestAndTheWholeCommand(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		stub := &syncServerStub{
+			audience: "https://account.pay.test", checkoutURL: "https://pay.test/pay?_ptxn=id", sessionToken: "session-token",
+		}
+		respond := createTransport(stub.getHandler())
+		original := http.DefaultTransport
+		t.Cleanup(func() { http.DefaultTransport = original })
+		start := newClock().Now()
+		http.DefaultTransport = roundTripFunc(func(request *http.Request) (*http.Response, error) {
+			if request.URL.Path == "/pay" {
+				<-request.Context().Done()
+				return nil, request.Context().Err()
+			}
+			if deadline, ok := request.Context().Deadline(); !ok || deadline.Sub(newClock().Now()) != 30*time.Second {
+				t.Errorf("request deadline = %v, want 30 seconds from its start", deadline)
+			}
+			select {
+			case <-request.Context().Done():
+				return nil, request.Context().Err()
+			case <-time.After(25 * time.Second):
+				return respond(request)
+			}
+		})
+		err := run(t.Context(), []string{"seed", "-label", "test", "-sign-in-server", stub.audience, "-out", t.TempDir(), "-payment", "https://control.test", "-plan", "prod_basic"}, io.Discard)
+		if !errors.Is(err, context.DeadlineExceeded) || newClock().Now().Sub(start) != 2*time.Minute {
+			t.Errorf("seed = (%v, %v), want the command deadline at two minutes", err, newClock().Now().Sub(start))
+		}
+	})
 }
 
 func TestRunAndExecute_DispatchCommandsAndCloseQuietly(t *testing.T) {
