@@ -8,6 +8,7 @@ import { acp } from '@numen/plugin-sdk/contracts'
 import { chathistorytest } from '@numen/plugin-sdk/contracts/testing'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { Timer } from '@numen/mobile-ui'
+import { getNow } from '@numen/ui'
 import { createCoreTransport } from '@numen/core-client/testing'
 import { createVaultFile } from '@/entities/file'
 import { createIdentityApi } from '@/entities/identity'
@@ -651,6 +652,57 @@ describe('the home screen', () => {
     const foot = home.get('.home-foot')
     expect(foot.get('[role="status"]').text()).toContain('Waiting for an answer…')
     expect(isCurrent(home, 'Plex')).toBe(true)
+  })
+
+  it('hides the growing answer for the vaults and continues its chat', async () => {
+    const asked: Question[] = []
+    const archive = chathistorytest.createMemoryArchive(getNow)
+    let finish: () => void = () => undefined
+    let running: AbortSignal | undefined
+    const home = await mountHome({
+      agent: {
+        ...agent,
+        createChatHistory: () => archive,
+        ask: async (question, show, signal) => {
+          asked.push(question)
+          if (asked.length === 1) {
+            running = signal
+            show({ step: '', text: 'Sow', isRunning: true })
+            await new Promise<void>((resolve) => (finish = resolve))
+            show({ step: '', text: 'Sow peas', isRunning: true })
+            return asValue({ text: 'Sow peas' })
+          }
+          return asValue({ text: 'In March' })
+        },
+      } satisfies typeof agent,
+    })
+    await sendText(home, 'What should I plant?')
+    const answer = '.home-foot .answer-card[role="status"]'
+    expect(home.get(answer).text()).toContain('Sow')
+    await tap(home, 'button[aria-label="Notebook, switch vault"]')
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+    expect(home.find(answer).exists()).toBe(false)
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    expect(home.find(answer).exists()).toBe(false)
+    expect(running?.aborted).toBe(false)
+    finish()
+    await flushPromises()
+    expect(home.find(answer).exists()).toBe(false)
+
+    const chatId = asked[0]!.chatId
+    const saved = await archive.getMessages({ chatId })
+    expect(saved).toMatchObject({
+      ok: true,
+      value: {
+        messages: [{ text: 'What should I plant?' }, { text: 'Sow peas', status: 'completed' }],
+      },
+    })
+    await sendText(home, 'When?')
+    expect(asked[1]?.chatId).toBe(chatId)
+    expect(asked[1]?.earlier?.map((one) => one.text)).toEqual(['What should I plant?', 'Sow peas'])
   })
 
   it('sends the new path of the opening note to the agent after a rename in the vault', async () => {
