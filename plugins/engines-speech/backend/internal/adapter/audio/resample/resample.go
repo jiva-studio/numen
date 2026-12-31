@@ -42,6 +42,7 @@ func (s *Stream) Write(sound []float32) []float32 {
 	}
 	s.added += len(sound)
 	s.input = append(s.input, sound...)
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="the window needs at least sixteen future input samples so conversion stops before the unpadded output count"
 	return s.convert(s.added*s.phases/s.step + 1)
 }
 
@@ -50,6 +51,7 @@ func (s *Stream) Finish() []float32 {
 	if s.weights == nil {
 		return nil
 	}
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="the integer part of the last output position is at most added minus one so reach zeros cover the full window"
 	s.input = append(s.input, make([]float32, s.reach+1)...)
 	return s.convert(s.added * s.phases / s.step)
 }
@@ -69,6 +71,7 @@ func (s *Stream) convert(end int) []float32 {
 		}
 		out = append(out, sum)
 	}
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,INTEGER_DECREMENT reason="at zero the append copies the slice onto itself and first advances by zero"
 	if unread := min(s.next*s.step/s.phases-s.reach-s.first, len(s.input)); unread > 0 {
 		s.input = append(s.input[:0], s.input[unread:]...)
 		s.first += unread
