@@ -1,6 +1,8 @@
 package identity_test
 
 import (
+	"bytes"
+	"crypto/rand"
 	"errors"
 	"testing"
 	"time"
@@ -36,6 +38,59 @@ func TestChainVerifyAt_AcceptsAnEntryWithinTheSkew(t *testing.T) {
 
 	if err := chain.VerifyAt(epoch()); err != nil {
 		t.Errorf("VerifyAt() error = %v, want none", err)
+	}
+}
+
+func TestRosterDistinguishesFirstDeviceRestoreAndPairing(t *testing.T) {
+	t.Parallel()
+	a := newChain(t)
+	first, restored, paired := newDevice(t), newDevice(t), newDevice(t)
+	chain, err := appended(a.chain, a.recovery, first.Public(), "Laptop", epoch())
+	if err != nil {
+		t.Fatal(err)
+	}
+	chain, err = appended(chain, a.recovery, restored.Public(), "Phone", epoch().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	chain, err = appended(chain, restored, paired.Public(), "Tablet", epoch().Add(2*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	roster := chain.GetRoster()
+	if roster.IsAddedByRestore(first.Public().Sign) || !roster.IsAddedByRestore(restored.Public().Sign) ||
+		roster.IsAddedByRestore(paired.Public().Sign) || roster.IsAddedByRestore(newDevice(t).Public().Sign) {
+		t.Fatal("only the phone was added by a restore")
+	}
+	additions := roster.ListDeviceAdditions()
+	if len(additions) != 1 || !bytes.Equal(additions[0].By, restored.Public().Sign) ||
+		!bytes.Equal(additions[0].Device, paired.Public().Sign) {
+		t.Fatalf("device additions: %v", additions)
+	}
+}
+
+func TestRosterTracksRevocationsAcrossRotations(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	revoked, keys := m.revokeSecond(t)
+	rotated, _, err := revoked.RotateKeys(m.recovery, keys, rand.Reader, epoch().Add(2*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rotated.Verify(); err != nil {
+		t.Fatal(err)
+	}
+	roster := rotated.GetRoster()
+	since := roster.GetRevokedSince(m.chain)
+	if len(since) != 1 || !bytes.Equal(since[0], m.second.Public().Sign) {
+		t.Fatalf("revocations since pairing: %v", since)
+	}
+	if len(roster.GetRevokedSince(revoked)) != 0 || len(roster.GetRevokedSince(rotated)) != 0 {
+		t.Fatal("rotation introduced a revocation")
+	}
+	if len(roster.ListDeviceAdditions()) != 1 || !roster.IsKnown(m.second.Public().Sign) ||
+		roster.IsActive(m.second.Public().Sign) || !roster.IsActive(m.first.Public().Sign) {
+		t.Fatal("rotation changed the roster")
 	}
 }
 
