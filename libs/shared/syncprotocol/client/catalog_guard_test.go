@@ -49,7 +49,7 @@ func TestGetCatalog_APageThatDoesNotAdvanceTheVersionEndsTheRead(t *testing.T) {
 	if err == nil {
 		t.Fatal("a server that repeats a version was believed")
 	}
-	if got := stub.calls.Load(); got > 2 {
+	if got := stub.calls.Load(); got != 1 {
 		t.Errorf("the read asked %d times, want it to stop at the first page that did not advance", got)
 	}
 }
@@ -69,8 +69,17 @@ func TestGetCatalog_AServerThatNeverEndsIsStoppedAtTheEntryLimit(t *testing.T) {
 	if err == nil || len(entries) != 0 {
 		t.Fatalf("got %d entries and %v, want the limit as an error", len(entries), err)
 	}
-	if got := stub.calls.Load(); got > int64(syncprotocol.MaxCatalogEntries/syncprotocol.MaxPageSize)+1 {
+	if got := stub.calls.Load(); got != int64(syncprotocol.MaxCatalogEntries/syncprotocol.MaxPageSize) {
 		t.Errorf("the read asked %d times", got)
+	}
+}
+
+func TestGetCatalogRejectsAnEmptyPageWithMoreEntries(t *testing.T) {
+	t.Parallel()
+	stub, catalog := serveCatalog(t, func(_ int64, _ uint64) []*syncv1.CatalogEntry { return nil })
+	entries, err := catalog.GetCatalog(t.Context(), 7)
+	if entries != nil || err == nil || stub.calls.Load() != 1 {
+		t.Errorf("empty page = (%v, %v) after %d calls, want an error on the first page", entries, err, stub.calls.Load())
 	}
 }
 
@@ -108,7 +117,7 @@ func TestGetShareLog_APageThatDoesNotAdvanceTheVersionEndsTheRead(t *testing.T) 
 	if err == nil || ctx.Err() != nil {
 		t.Fatalf("GetShareLog = %v (deadline: %v), want an error at the page that repeats the version", err, ctx.Err())
 	}
-	if got := stub.calls.Load(); got > 2 {
+	if got := stub.calls.Load(); got != 1 {
 		t.Errorf("the read asked %d times, want it to stop at the first page that did not advance", got)
 	}
 }
@@ -130,7 +139,7 @@ func TestGetShareLog_AServerThatNeverEndsIsStoppedAtTheEntryLimit(t *testing.T) 
 	if err == nil || ctx.Err() != nil {
 		t.Fatalf("GetShareLog = %v (deadline: %v), want the limit as an error", err, ctx.Err())
 	}
-	if got := stub.calls.Load(); got > int64(syncprotocol.MaxShareLogEntries/syncprotocol.MaxPageSize)+1 {
+	if got := stub.calls.Load(); got != int64(syncprotocol.MaxShareLogEntries/syncprotocol.MaxPageSize) {
 		t.Errorf("the read asked %d times", got)
 	}
 }

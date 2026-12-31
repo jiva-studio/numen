@@ -279,6 +279,17 @@ func TestTheClientsMapServerFailuresToTheErrorsOfThePackage(t *testing.T) {
 	}
 }
 
+func TestCommitRevisionsKeepsTheServerErrorOfAnInvalidRevision(t *testing.T) {
+	t.Parallel()
+	stub, address := serveStub(t, accountprotocol.Version)
+	stub.fail = connect.NewError(connect.CodeInvalidArgument, errors.New("invalid revision"))
+	client := newStubCalls(address, func() string { return "t" }).revision
+	got, err := client.CommitRevisions(t.Context(), []byte{1}, []*syncv1.Revision{{}})
+	if got != nil || !errors.Is(err, syncprotocol.ErrInvalidRevision) || connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("CommitRevisions = (%v, %v), want ErrInvalidRevision wrapping InvalidArgument", got, err)
+	}
+}
+
 func TestGetCatalogReadsEveryPageAndReturnsTheEntriesInOrder(t *testing.T) {
 	t.Parallel()
 	stub, address := serveStub(t, accountprotocol.Version)

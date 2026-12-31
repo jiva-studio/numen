@@ -70,4 +70,12 @@ func TestDecodeCatalogEntry_RefusesBytesThatAreNotAnEntryAndAnEntryOfAWrongSize(
 			t.Errorf("%s: DecodeCatalogEntry = %v, want ErrInvalidCatalogEntry", name, err)
 		}
 	}
+	valid, err := syncprotocol.EncodeCatalogEntry(newCodecEntry())
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, err := syncprotocol.DecodeCatalogEntry(append(valid, 0x80))
+	if entry != nil || !errors.Is(err, syncprotocol.ErrInvalidCatalogEntry) || !errors.Is(err, proto.Error) {
+		t.Errorf("truncated catalog = (%v, %v), want the wrapped decoding failure and no partial result", entry, err)
+	}
 }
