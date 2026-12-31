@@ -8,10 +8,10 @@ import (
 	"testing"
 )
 
-type openErrorCode int
+type sqliteOpenError int
 
-func (c openErrorCode) Error() string { return "sqlite open failed" }
-func (c openErrorCode) Code() int     { return int(c) }
+func (c sqliteOpenError) Error() string { return "sqlite open failed" }
+func (c sqliteOpenError) Code() int     { return int(c) }
 
 func TestGetOpenFailureDistinguishesTheCodeAndThePathType(t *testing.T) {
 	t.Parallel()
@@ -23,7 +23,7 @@ func TestGetOpenFailureDistinguishesTheCodeAndThePathType(t *testing.T) {
 	for _, test := range []struct {
 		name string
 		path string
-		code openErrorCode
+		code sqliteOpenError
 		want OpenFailure
 	}{
 		{"cannot open an existing file", file, 14, CannotCreate},
