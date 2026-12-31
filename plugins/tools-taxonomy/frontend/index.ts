@@ -33,6 +33,7 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
     const setTags = createSetTags({
       api,
       picker,
+      notices: host.ui.notices,
       getTags: tagMap.getTags,
       setTags: tagMap.setTags,
       beginWrite: tagMap.beginWrite,

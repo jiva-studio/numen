@@ -4,7 +4,12 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApi, type CommandNote } from '@numen/plugin-sdk'
-import { createMockPickerHost, type MockPickerHost } from '@numen/plugin-sdk/testing'
+import {
+  createMockNoticeHost,
+  createMockPickerHost,
+  type MockNoticeHost,
+  type MockPickerHost,
+} from '@numen/plugin-sdk/testing'
 import { setLanguage } from '@numen/ui'
 import { getTagColor } from '../../lib/color'
 import { createSetTags } from './createSetTags'
@@ -23,6 +28,7 @@ interface TagList {
 interface NoteTags {
   readonly path: string
   readonly tags: readonly string[]
+  readonly error?: string
 }
 
 interface Sent {
@@ -56,6 +62,7 @@ const answerJson = (value: unknown): Response =>
 
 interface Opened {
   readonly picker: MockPickerHost
+  readonly notices: MockNoticeHost
   readonly sent: Sent[]
   readonly writtenTags: Record<string, readonly string[]>[]
   readonly closed: Promise<void>
@@ -82,9 +89,11 @@ const start = async ({ note, list, writes = [] }: Start): Promise<Opened> => {
     },
   })
   const picker = createMockPickerHost()
+  const notices = createMockNoticeHost()
   const command = createSetTags({
     api,
     picker,
+    notices,
     getTags: (path) => TAGS_BY_PATH[path] ?? [],
     setTags: (changed) => {
       writtenTags.push(changed)
@@ -94,6 +103,7 @@ const start = async ({ note, list, writes = [] }: Start): Promise<Opened> => {
   await vi.waitFor(() => expect(picker.getOpened()).toBeDefined())
   return {
     picker,
+    notices,
     sent,
     writtenTags,
     closed,
@@ -119,6 +129,7 @@ describe('the command Set tags', () => {
     const command = createSetTags({
       api: createApi(SERVICE, { origin: 'http://window', fetch: async () => answerJson({}) }),
       picker: createMockPickerHost(),
+      notices: createMockNoticeHost(),
       getTags: () => [],
     })
 
@@ -435,6 +446,31 @@ describe('a tag made from the typed text', () => {
 })
 
 describe('Set tags error handling and write ordering', () => {
+  it('reports each failed note when creating a tag and shows the result for all selected notes', async () => {
+    const opened = await start({
+      note: createNote(PIER, [QUAY, DOCK]),
+      writes: [
+        [
+          { path: PIER, tags: ['Harbour'] },
+          { path: QUAY, tags: [], error: 'error.noteChanged' },
+          { path: DOCK, tags: [], error: 'error.readOnly' },
+        ],
+      ],
+    })
+
+    await opened.picker.create('Harbour')
+
+    expect(opened.getState('Harbour')).toBe('mixed')
+    expect(opened.writtenTags).toStrictEqual([{ [PIER]: ['Harbour'] }])
+    expect(opened.notices.getShown()).toStrictEqual([
+      {
+        text: `${QUAY}: not saved: the note changed on disk; ${DOCK}: this vault is read only`,
+        severity: 'error',
+      },
+    ])
+    await close(opened)
+  })
+
   it('throws the text of the code when GetTags fails', async () => {
     const api = createApi(SERVICE, {
       origin: 'http://window',
@@ -447,6 +483,7 @@ describe('Set tags error handling and write ordering', () => {
     const command = createSetTags({
       api,
       picker: createMockPickerHost(),
+      notices: createMockNoticeHost(),
       getTags: () => [],
     })
 
@@ -465,15 +502,17 @@ describe('Set tags error handling and write ordering', () => {
         return answerJson({
           notes: [
             { path: QUAY, tags: ['Sea'] },
-            { path: DOCK, tags: ['Sea'], error: 'locked' },
+            { path: DOCK, tags: ['Sea'], error: 'error.fileLocked' },
           ],
         })
       },
     })
     const picker = createMockPickerHost()
+    const notices = createMockNoticeHost()
     const command = createSetTags({
       api,
       picker,
+      notices,
       getTags: (path) => TAGS_BY_PATH[path] ?? [],
       setTags: (changed) => setTagsCalls.push(changed),
       beginWrite: () => (changed) => finishCalls.push(changed),
@@ -486,6 +525,9 @@ describe('Set tags error handling and write ordering', () => {
     expect(finishCalls).toStrictEqual([{ [QUAY]: ['Sea'] }])
     expect(setTagsCalls).toStrictEqual([])
     expect(picker.getItems().find((one) => one.id === 'Port')?.state).toBe('mixed')
+    expect(notices.getShown()).toStrictEqual([
+      { text: `${DOCK}: another program holds the file`, severity: 'error' },
+    ])
 
     picker.close()
     await closed
@@ -495,6 +537,7 @@ describe('Set tags error handling and write ordering', () => {
     const bareCommand = createSetTags({
       api,
       picker: pickerOnly,
+      notices: createMockNoticeHost(),
       getTags: (path) => TAGS_BY_PATH[path] ?? [],
     })
     const bareClosed = Promise.resolve(bareCommand.handler(createNote(QUAY, [DOCK])))
@@ -506,6 +549,7 @@ describe('Set tags error handling and write ordering', () => {
 
   it('discards failed writes and out-of-order older writes without overwriting newer state', async () => {
     const finishCalls: (Record<string, readonly string[]> | undefined)[] = []
+    let tags: readonly string[] = []
     let resolveFirst!: (res: Response) => void
     let setCalls = 0
     const api = createApi(SERVICE, {
@@ -530,11 +574,16 @@ describe('Set tags error handling and write ordering', () => {
       },
     })
     const picker = createMockPickerHost()
+    const notices = createMockNoticeHost()
     const command = createSetTags({
       api,
       picker,
-      getTags: () => [],
-      beginWrite: () => (changed) => finishCalls.push(changed),
+      notices,
+      getTags: () => tags,
+      beginWrite: () => (changed) => {
+        finishCalls.push(changed)
+        if (changed) tags = changed[PIER] ?? []
+      },
     })
     const closed = Promise.resolve(command.handler(createNote(PIER)))
     await vi.waitFor(() => expect(picker.getOpened()).toBeDefined())
@@ -543,10 +592,23 @@ describe('Set tags error handling and write ordering', () => {
     await picker.toggle('Sea')
     resolveFirst(answerJson({ notes: [{ path: PIER, tags: ['Port'] }] }))
     await first
+    expect(notices.getShown()).toStrictEqual([])
 
-    await picker.toggle('Quay')
+    await picker.toggle('Port')
+    await picker.create('Harbour')
 
-    expect(finishCalls).toStrictEqual([{ [PIER]: ['Port', 'Sea'] }, undefined, undefined])
+    expect(finishCalls).toStrictEqual([
+      { [PIER]: ['Port', 'Sea'] },
+      undefined,
+      undefined,
+      undefined,
+    ])
+    expect(picker.getItems().find((one) => one.id === 'Port')?.state).toBe('set')
+    expect(picker.getItems().find((one) => one.id === 'Harbour')?.state).toBe('unset')
+    expect(notices.getShown()).toStrictEqual([
+      { text: 'internal error', severity: 'error' },
+      { text: 'internal error', severity: 'error' },
+    ])
     picker.close()
     await closed
   })

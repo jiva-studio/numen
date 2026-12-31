@@ -7,7 +7,7 @@ import {
 import { getLanguage } from '@numen/ui'
 import type { SetTagsRequest, SetTagsResult, TagMapResponse, TagsByPath } from '../../types'
 import { getTagKey } from '../../lib/tagKey'
-import { getErrorText, t } from '../../lib/t'
+import { getErrorText, getTagWriteError, t } from '../../lib/t'
 
 /** What the command Delete tag reads and writes through. */
 export interface DeleteTagDeps {
@@ -63,10 +63,8 @@ const removeTag = async (
   }
   if (finishWrite) finishWrite(changed)
   else deps.setTags?.(changed)
-  const failures = written.value.notes.flatMap(({ path, error }) =>
-    error ? [`${path}: ${getErrorText({ message: error })}`] : [],
-  )
-  if (failures.length > 0) throw new ReportedError(failures.join('; '))
+  const error = getTagWriteError(written.value)
+  if (error) throw new ReportedError(error)
 }
 
 /**
