@@ -8,7 +8,7 @@
  */
 import { IslandCard } from '@numen/ui'
 import { computed } from 'vue'
-import { getAuditFacts, getAuditView } from './audit'
+import { getAuditFacts, getAuditView, getBuildWarning } from './audit'
 import PluginAuditFacts from './PluginAuditFacts.vue'
 import PluginAuditFinding from './PluginAuditFinding.vue'
 import PluginAuditRecord from './PluginAuditRecord.vue'
@@ -20,6 +20,7 @@ import { t } from './t'
 const props = defineProps<{
   audits: readonly PluginAudit[]
   version: string
+  buildCommit?: string
   isUnavailable?: boolean
 }>()
 
@@ -27,6 +28,7 @@ const props = defineProps<{
 const view = computed(() => getAuditView(props.audits, props.version))
 const facts = computed(() => getAuditFacts(view.value))
 const shown = computed(() => (props.isUnavailable ? null : view.value.shown))
+const warning = computed(() => getBuildWarning(view.value, props.buildCommit ?? ''))
 </script>
 
 <template>
@@ -41,6 +43,9 @@ const shown = computed(() => (props.isUnavailable ? null : view.value.shown))
     <template v-else>
       <p v-if="view.isOtherVersion" class="plugin-audit__row plugin-audit__row--other">
         {{ t('audit.otherVersion', { version: props.version, audited: shown.version }) }}
+      </p>
+      <p v-else-if="warning" class="plugin-audit__row plugin-audit__row--other">
+        {{ warning }}
       </p>
       <PluginAuditFacts :facts="facts" />
     </template>

@@ -76,6 +76,18 @@ const renderText = (text: string): string =>
 
 const getStatusLabel = (status: string): string => EN[`plugin_status_${status}`] ?? status
 
+/** A match requires both the audit and the verified build to name the full commit. */
+function getBuildWarning(auditCommit: string, buildCommit: string): string {
+  const fullCommit = /^[0-9a-f]{40}$/i
+  if (!fullCommit.test(auditCommit) || !fullCommit.test(buildCommit)) {
+    return 'Source audited, artifact unverified.'
+  }
+  if (auditCommit.toLowerCase() !== buildCommit.toLowerCase()) {
+    return 'The verified build comes from a different commit than the audited source.'
+  }
+  return ''
+}
+
 const renderTime = (iso: string): string =>
   `<time datetime="${escapeHtml(iso)}">${escapeHtml(formatDate(iso))}</time>`
 
@@ -101,11 +113,17 @@ const renderFinding = (source: AuditSource, commit: string, finding: FindingGrou
  * The HTML of the Code audit tab for the audit records `records`, newest first: the newest record
  * of `version` with its findings, and the others folded away.
  */
-export function renderAudit(records: AuditRecord[], version: string, source: AuditSource): string {
+export function renderAudit(
+  records: AuditRecord[],
+  version: string,
+  source: AuditSource,
+  buildCommit = '',
+): string {
   const latest = records.find((one) => one.version === version)
   if (!latest) {
     return '<p class="plugin-muted">No automated code audit has been recorded for this plugin yet.</p>'
   }
+  const warning = getBuildWarning(latest.commit, buildCommit)
   const coverage = latest.coverage
   const readShare =
     coverage && coverage.charsTotal > 0
@@ -123,6 +141,9 @@ export function renderAudit(records: AuditRecord[], version: string, source: Aud
     model ? `<span> · Reviewed by ${escapeHtml(model)}</span>` : '',
     readShare === null ? '' : `<span> · read ${readShare}% of the code</span>`,
     '</p>',
+    warning
+      ? `<p class="plugin-audit__summary" data-status="warn"><strong>${escapeHtml(warning)}</strong></p>`
+      : '',
     `<p>${renderText(latest.summary)}</p>`,
     findings.length > 0
       ? `<details class="plugin-audit__fold"><summary>Findings (${findings.length})</summary><ul class="plugin-audit__findings">${findings.map((finding) => renderFinding(source, latest.commit, finding)).join('')}</ul></details>`

@@ -82,6 +82,20 @@ export const getAuditView = (audits: readonly PluginAudit[], version: string): P
   }
 }
 
+/** Only the audit of this version can be compared with its verified build. */
+export function getBuildWarning(view: PluginAuditView, buildCommit: string): string {
+  if (!view.shown || view.isOtherVersion) return ''
+  const auditCommit = view.shown.commit
+  const fullCommit = /^[0-9a-f]{40}$/i
+  if (!fullCommit.test(auditCommit) || !fullCommit.test(buildCommit)) {
+    return t('audit.unverifiedArtifact')
+  }
+  if (auditCommit.toLowerCase() !== buildCommit.toLowerCase()) {
+    return t('audit.differentCommit')
+  }
+  return ''
+}
+
 /** The text cut at its backticks, each piece between a pair marked as code. */
 export const splitAuditText = (text: string): readonly AuditTextPiece[] =>
   text

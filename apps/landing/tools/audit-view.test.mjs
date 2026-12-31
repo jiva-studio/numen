@@ -18,7 +18,7 @@ const record = (fields) => ({
   ...fields,
 })
 
-describe('Code audit tab', () => {
+describe('Build provenance in the Code audit tab', () => {
   it('marks the artifact as unverified when the build has no verified commit', () => {
     const html = renderAudit([record({ commit: COMMIT })], '1.2.0', SOURCE)
     assert.match(html, /Source audited, artifact unverified\./)
@@ -36,10 +36,12 @@ describe('Code audit tab', () => {
       const html = renderAudit([record({ commit })], '1.2.0', SOURCE, COMMIT)
       assert.match(html, /Source audited, artifact unverified\./)
     }
-    const html = renderAudit([record({ commit: COMMIT })], '1.2.0', SOURCE, COMMIT)
+    const html = renderAudit([record({ commit: COMMIT.toUpperCase() })], '1.2.0', SOURCE, COMMIT)
     assert.doesNotMatch(html, /artifact unverified|different commit/)
   })
+})
 
+describe('Code audit tab', () => {
   it('shows the newest audit of the plugin version with its model and the share of code read', () => {
     const html = renderAudit(
       [record({ version: '1.3.0', status: 'fail' }), record({}), record({ status: 'warn' })],

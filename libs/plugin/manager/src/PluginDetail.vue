@@ -203,6 +203,7 @@ function onRunAction(key: string): void {
       <PluginAudit
         v-if="activeTab === 'audit'"
         :audits="props.plugin.audits ?? []"
+        :build-commit="props.plugin.provenance?.commit ?? ''"
         :is-unavailable="props.plugin.isAuditUnavailable ?? false"
         :version="props.plugin.version"
       />
