@@ -8,9 +8,10 @@ const WIDTHS: readonly SheetAction[] = [
   { id: 'thick', text: 'Thick' },
 ]
 
-const mountSheet = (props: Record<string, unknown> = {}) =>
+const mountSheet = (props: Record<string, unknown> = {}, slots: { lead?: string } = {}) =>
   mount(ActionSheet, {
     props: { open: true, title: 'Fence width', items: WIDTHS, cancelLabel: 'Cancel', ...props },
+    slots,
     attachTo: document.body,
   })
 
@@ -77,5 +78,46 @@ describe('an action sheet', () => {
     await flushPromises()
     expect(getButton('Thick')?.getAttribute('aria-current')).toBe('true')
     expect(getButton('Thin')?.getAttribute('aria-current')).toBeNull()
+  })
+
+  it('describes an away option with a lead and passes on a tap without a download icon', async () => {
+    const sheet = mountSheet(
+      {
+        isMenu: true,
+        current: 'local',
+        awayLabel: 'Not on this phone',
+        items: [
+          { id: 'cloud', text: 'Books', isAway: true },
+          { id: 'local', text: 'Garden' },
+        ],
+      },
+      { lead: '<span aria-hidden="true">B</span>' },
+    )
+    await flushPromises()
+
+    const [cloud, local] = document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')
+    expect(cloud?.textContent).toContain('Books')
+    expect(cloud?.querySelector('svg')).toBeNull()
+    const description = document.getElementById(cloud?.getAttribute('aria-describedby') ?? '')
+    expect(description?.textContent).toBe('Not on this phone')
+    expect(local?.hasAttribute('aria-describedby')).toBe(false)
+    expect(local?.getAttribute('aria-current')).toBe('true')
+
+    cloud?.click()
+    await flushPromises()
+    expect(sheet.emitted('act')).toEqual([['cloud']])
+    expect(sheet.emitted('update:open')).toEqual([[false]])
+  })
+
+  it('keeps the download mark on an away option without a lead', async () => {
+    mountSheet({
+      current: 'local',
+      awayLabel: 'Not on this phone',
+      items: [{ id: 'cloud', text: 'Books', isAway: true }],
+    })
+    await flushPromises()
+    expect(getButton('Books')?.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(
+      'Not on this phone',
+    )
   })
 })
