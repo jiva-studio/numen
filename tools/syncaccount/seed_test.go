@@ -19,6 +19,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/shared/accountprotocol"
 	accountclient "github.com/jiva-studio/numen/libs/shared/accountprotocol/client"
 	accountv1 "github.com/jiva-studio/numen/libs/shared/accountprotocol/gen/numen/account/v1"
 )
@@ -387,7 +388,7 @@ func TestSubscribeStopsPollingAfterTwentySeconds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		stub := &syncServerStub{
 			audience: "https://account.pay.test", checkoutURL: "https://pay.test/pay?_ptxn=id",
-			subResponses: []subStep{{resp: &accountv1.GetSubscriptionResponse{Phase: accountv1.SubscriptionPhase_SUBSCRIPTION_PHASE_NONE}}},
+			subResponses: []subStep{{err: connect.NewError(connect.CodeUnavailable, errors.New("offline"))}},
 		}
 		client := &http.Client{Transport: createTransport(stub.getHandler())}
 		subscription := accountclient.NewSubscriptionClient(stub.audience, client, func() string { return "tok" })
@@ -396,9 +397,16 @@ func TestSubscribeStopsPollingAfterTwentySeconds(t *testing.T) {
 		}))}
 		ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 		defer cancel()
+		stub.onGetSubscription = func() {
+			stub.mu.Lock()
+			defer stub.mu.Unlock()
+			if stub.subCalls > 102 {
+				cancel()
+			}
+		}
 		start := newClock().Now()
 		err := subscribe(ctx, payment, subscription, "https://control.test", "prod_basic")
-		if err == nil || !strings.Contains(err.Error(), "not active after 20s") {
+		if !errors.Is(err, accountprotocol.ErrUnreachable) || !strings.Contains(err.Error(), "not active after 20s") {
 			t.Fatalf("subscribe = %v, want the subscription timeout", err)
 		}
 		if elapsed := newClock().Now().Sub(start); elapsed != 20*time.Second+200*time.Millisecond {

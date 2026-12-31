@@ -2,15 +2,54 @@ package main
 
 import (
 	"encoding/base64"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"os/exec"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
 )
+
+func TestCommandsStopWhenKeyDerivationFails(t *testing.T) {
+	if os.Getenv("GODEBUG") != "fips140=only" {
+		command := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestCommandsStopWhenKeyDerivationFails$")
+		command.Env = append(os.Environ(), "GODEBUG=fips140=only")
+		if output, err := command.CombinedOutput(); err != nil {
+			t.Fatalf("key derivation failure: %v\n%s", err, output)
+		}
+		return
+	}
+	words, err := identity.NewRecoveryWords(newLabelStream("test words"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, want := words.DeriveRecoveryKey()
+	if want == nil {
+		t.Fatal("the restricted runtime accepted the key")
+	}
+	original := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = original })
+	http.DefaultTransport = roundTripFunc(func(*http.Request) (*http.Response, error) {
+		t.Error("the command tried to contact the account server after key derivation failed")
+		return nil, errors.New("unexpected request")
+	})
+	const server = "https://account.test"
+	for _, args := range [][]string{
+		{"seed", "-label", "test", "-sign-in-server", server, "-out", t.TempDir()},
+		{"list-devices", "-sign-in-server", server, "-words", strings.Join(words.List(), " ")},
+	} {
+		if err := run(t.Context(), args, io.Discard); err == nil || err.Error() != want.Error() {
+			t.Errorf("%s: %v, want %v", args[0], err, want)
+		}
+	}
+}
 
 func TestMakeIdentity_MakesTheSameWordsForTheSameLabel(t *testing.T) {
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
