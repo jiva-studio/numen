@@ -36,6 +36,25 @@ func TestAWaitIsOverAfterADayOfChecks(t *testing.T) {
 	}
 }
 
+func TestAddCheckRestartsAnEmptyOrBackwardWait(t *testing.T) {
+	start := getStart()
+	for _, test := range []struct {
+		name string
+		wait Wait
+		now  time.Time
+	}{
+		{"missing found date", Wait{SeenAt: start}, start.Add(time.Minute)},
+		{"clock moved back one nanosecond", Wait{FoundAt: start, SeenAt: start}, start.Add(-time.Nanosecond)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			want := Wait{FoundAt: test.now, SeenAt: test.now}
+			if got := test.wait.AddCheck(test.now); got != want {
+				t.Errorf("AddCheck() = %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
 func TestAWaitChangesOnceAnHour(t *testing.T) {
 	wait := Wait{}.AddCheck(getStart())
 	if got := wait.AddCheck(getStart().Add(time.Hour - time.Second)); got != wait {
