@@ -1,6 +1,7 @@
 package profilefiles
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -116,11 +117,32 @@ func TestLoadReportsUnreadableDirectoryAndFile(t *testing.T) {
 	if err := os.Symlink(filepath.Join(dir, "missing.json"), broken); err != nil {
 		t.Fatal(err)
 	}
+	writeProfile(t, dir, "lantern.json", `{"id":"owner/lantern","maxTokens":256,"onnxFile":"m.onnx"}`)
 	var fileReports []string
-	if _, err := (Directory{path: dir}).Load(func(file string, _ error) { fileReports = append(fileReports, file) }); err != nil {
+	table, err := (Directory{path: dir}).Load(func(file string, err error) {
+		fileReports = append(fileReports, file)
+		if !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("reported %v, want the missing file error", err)
+		}
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	if len(fileReports) != 1 || fileReports[0] != broken {
 		t.Errorf("file reports = %v, want [%s]", fileReports, broken)
+	}
+	if _, err := table.GetLocal("owner/lantern"); err != nil {
+		t.Errorf("loading the profile after the unreadable file: %v", err)
+	}
+}
+
+func TestLoadReportsInvalidShippedProfiles(t *testing.T) {
+	original := embeddedProfiles
+	t.Cleanup(func() { embeddedProfiles = original })
+	for _, data := range []string{`[`, `{"id":"owner/lantern","maxTokens":0,"onnxFile":"m.onnx"}`} {
+		embeddedProfiles = []byte(data)
+		if _, err := (Directory{}).Load(func(file string, err error) { t.Errorf("reported %s: %v", file, err) }); err == nil {
+			t.Errorf("Load accepted shipped profiles %s", data)
+		}
 	}
 }

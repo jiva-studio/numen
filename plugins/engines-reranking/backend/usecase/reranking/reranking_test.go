@@ -3,16 +3,17 @@ package reranking_test
 import (
 	"context"
 	"errors"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/domain/profile"
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/internal/adapter/profilefiles"
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/ports"
@@ -349,6 +350,57 @@ func TestCloseClosesTheLoadedModel(t *testing.T) {
 	}
 }
 
+func TestModelStaysOpenWhileARequestWaitsForItsTurn(t *testing.T) {
+	for name, finish := range map[string]func(context.Context, *reranking.Reranker) error{
+		"close": func(_ context.Context, r *reranking.Reranker) error { return r.Close() },
+		"switch": func(ctx context.Context, r *reranking.Reranker) error {
+			_, err := r.Rerank(ctx, callFor(gteID), "q", []string{"d"})
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				open := newOpener()
+				grant := make(chan struct{})
+				queue := func(context.Context, host.Work) (host.Turn, error) {
+					<-grant
+					return stubTurn{}, nil
+				}
+				r, err := reranking.New(shippedSource{}, open.open, queue, (&reports{}).report)
+				if err != nil {
+					t.Fatal(err)
+				}
+				scored := make(chan error, 1)
+				go func() {
+					_, err := r.Rerank(t.Context(), callFor(bgeID), "q", []string{"d"})
+					scored <- err
+				}()
+				synctest.Wait()
+				finished := make(chan error, 1)
+				go func() { finished <- finish(t.Context(), r) }()
+				synctest.Wait()
+				models := open.getScorers()
+				if len(models) != 1 || models[0].getIsClosed() || len(finished) != 0 {
+					t.Error("the model closed or was replaced while a request held it")
+				}
+				close(grant)
+				if err := <-scored; err != nil {
+					t.Error(err)
+				}
+				if err := <-finished; err != nil {
+					t.Error(err)
+				}
+				if len(models) == 1 && !models[0].getIsClosed() {
+					t.Error("the old model stayed open after the request")
+				}
+				if err := r.Close(); err != nil {
+					t.Error(err)
+				}
+			})
+		})
+	}
+}
+
 func TestRerankWithTheWrongNumberOfScoresIsTryNext(t *testing.T) {
 	open := newOpener()
 	open.score = func(string, []string) []float32 { return []float32{0.9} }
@@ -551,6 +603,9 @@ func TestRerankAfterCloseReturnsTryNext(t *testing.T) {
 	}
 	_, err = r.Rerank(t.Context(), callFor(""), "q", []string{"d"})
 	checkFailure(t, err, true, connection.ReasonUnavailable)
+	if err := r.Close(); err != nil {
+		t.Fatalf("Close after a rejected request: %v", err)
+	}
 	if got := len(open.getScorers()); got != 0 {
 		t.Errorf("opened %d models after Close", got)
 	}

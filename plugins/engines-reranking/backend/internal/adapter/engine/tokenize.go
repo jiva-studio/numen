@@ -27,6 +27,7 @@ func loadPairTokenizer(path string, maxTokens int) (*pairTokenizer, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	pad, ok := tokens.GetPadID()
+	// gomutants:disable-next-line BRANCH_IF reason="Both tokenizer implementations return zero when no pad token is present."
 	if !ok {
 		pad = 0
 	}
