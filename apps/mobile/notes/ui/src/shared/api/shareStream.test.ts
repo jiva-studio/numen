@@ -3,7 +3,6 @@ import { shareStream } from './shareStream'
 
 type Read = IteratorResult<string, string>
 
-/** A source of streams that wait for what the test sends; `opened` holds the signal of each stream. */
 function createSource() {
   const opened: AbortSignal[] = []
   let resolve: (read: Read | Promise<Read>) => void

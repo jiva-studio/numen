@@ -12,7 +12,6 @@ interface Share<Event, End> {
   followerCount: number
 }
 
-/** Waits for `pending`, or until `signal` aborts, which gives undefined. */
 async function waitUnlessAborted<T>(
   pending: Promise<T>,
   signal: AbortSignal,

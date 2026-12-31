@@ -236,12 +236,12 @@ func (c *Core) startLocalServer(
 	return c.running.port, nil
 }
 
-// serve answers the requests of listener. Start has already returned the port, so
-// a serve that ends on its own leaves the caller with a port that has no listener.
-// The error goes to report, and the port is reported as 0. Stop waits for the
-// serve to end, so nothing it reports comes after Stop.
 func (r *runningCore) serve(listener net.Listener, report func(error)) {
 	server := r.server
+	// The caller already has the port, so a serve that ends on its own
+	// leaves it with a port that has no listener. The error is written to
+	// the stream the platform collects, and the port is reported as 0. Stop waits
+	// for the serve to end, so nothing it reports comes after Stop.
 	r.inFlight.Go(func() {
 		err := server.Serve(listener)
 		if errors.Is(err, http.ErrServerClosed) {

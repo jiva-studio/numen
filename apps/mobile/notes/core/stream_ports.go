@@ -19,7 +19,8 @@ const openStreamPortPath = "/phone/OpenStreamPort"
 var errStreamPortIndex = errors.New("a port for streams is opened after the ports before it")
 
 // streamPorts holds the loopback ports opened for the streams of the page, in their order. The server of the core
-// serves each one, with the handler of its own port.
+// serves each one with the handler of its own port, and its shutdown closes them. The page names a port by its index: the
+// next index opens a port, and a page that loads again asks from 0 and gets the ports that are open.
 type streamPorts struct {
 	mu       sync.Mutex
 	serve    func(net.Listener)
@@ -27,8 +28,6 @@ type streamPorts struct {
 	isClosed bool
 }
 
-// open returns the port at index and opens it when it is the next one. A page that loads again asks from 0 and gets the
-// ports that are open.
 func (s *streamPorts) open(ctx context.Context, index int) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -50,7 +49,6 @@ func (s *streamPorts) open(ctx context.Context, index int) (int, error) {
 	return listener.port, nil
 }
 
-// close keeps new ports from opening. The shutdown of the server closes the open ones.
 func (s *streamPorts) close() {
 	s.mu.Lock()
 	defer s.mu.Unlock()

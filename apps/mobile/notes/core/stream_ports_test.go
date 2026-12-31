@@ -24,7 +24,7 @@ func (p *phone) openStreamPort(t *testing.T, index int) *phone {
 	return &phone{core: p.core, keys: p.keys, dir: p.dir, port: int(port)}
 }
 
-func (p *phone) sendAs(t *testing.T, method, path, authorization string) *http.Response {
+func (p *phone) sendAs(t *testing.T, method, path, authorization string) (status int, allowedOrigin string) {
 	t.Helper()
 	url := fmt.Sprintf("http://127.0.0.1:%d%s", p.port, path)
 	req, err := http.NewRequestWithContext(t.Context(), method, url, strings.NewReader("{}"))
@@ -43,7 +43,7 @@ func (p *phone) sendAs(t *testing.T, method, path, authorization string) *http.R
 	if err := res.Body.Close(); err != nil {
 		t.Fatal(err)
 	}
-	return res
+	return res.StatusCode, res.Header.Get("Access-Control-Allow-Origin")
 }
 
 func TestAStreamPortHasTheProtectionOfThePortOfTheCore(t *testing.T) {
@@ -63,12 +63,12 @@ func TestAStreamPortHasTheProtectionOfThePortOfTheCore(t *testing.T) {
 			{"a call the phone does not serve", http.MethodPost, "/numen.v1.NoteService/RenameNote", token, http.StatusNotFound},
 			{"a preflight", http.MethodOptions, listFiles, "", http.StatusNoContent},
 		} {
-			res := port.sendAs(t, test.method, test.path, test.authorization)
-			if res.StatusCode != test.want {
-				t.Errorf("%s: %s answered %d, want %d", name, test.name, res.StatusCode, test.want)
+			status, allowedOrigin := port.sendAs(t, test.method, test.path, test.authorization)
+			if status != test.want {
+				t.Errorf("%s: %s answered %d, want %d", name, test.name, status, test.want)
 			}
-			if got := res.Header.Get("Access-Control-Allow-Origin"); got != core.Page {
-				t.Errorf("%s: %s allows the origin %q, want %q", name, test.name, got, core.Page)
+			if allowedOrigin != core.Page {
+				t.Errorf("%s: %s allows the origin %q, want %q", name, test.name, allowedOrigin, core.Page)
 			}
 		}
 	}

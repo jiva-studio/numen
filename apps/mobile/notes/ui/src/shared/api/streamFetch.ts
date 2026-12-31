@@ -22,7 +22,6 @@ function isStreamRequest(init: RequestInit): boolean {
   )
 }
 
-/** The bytes of `body`, read as they are asked for. `onEnd` is called when they end, fail or are cancelled. */
 function followBody(
   body: ReadableStream<Uint8Array<ArrayBuffer>>,
   onEnd: () => void,
@@ -69,14 +68,15 @@ function createPortOpener(origin: string, token: string): (index: number) => Pro
 function createStreamPorts(open: (index: number) => Promise<number>) {
   const ports: StreamPort[] = []
 
-  // The core opens a port only after the ones before it.
-  async function openAfter(previous: StreamPort | undefined, index: number): Promise<number> {
+  async function openPort(index: number): Promise<number> {
+    // The core opens a port only after the ones before it.
+    const previous = ports[index - 1]
     if (previous) await getNumber(previous)
     return open(index)
   }
 
   function getNumber(port: StreamPort): Promise<number> {
-    port.opening ??= openAfter(ports[port.index - 1], port.index).catch((error: unknown) => {
+    port.opening ??= openPort(port.index).catch((error: unknown) => {
       port.opening = undefined
       throw error
     })
