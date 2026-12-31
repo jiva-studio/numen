@@ -4,7 +4,7 @@
  * findings and the earlier audits folded away. The browser replaces the audit the page was built
  * with by the published audit file.
  */
-import { type CatalogPlugin } from './catalog'
+import { isVerifiedBuild, type CatalogPlugin } from './catalog'
 import { getAuditUrl, renderAudit } from './auditView'
 
 interface Props {
@@ -13,6 +13,7 @@ interface Props {
 
 const { plugin } = Astro.props
 const source = { repo: plugin.source.repo, path: plugin.source.path }
+const buildCommit = isVerifiedBuild(plugin) ? plugin.provenance?.commit : undefined
 ---
 
 <div class="plugin-audit">
@@ -27,7 +28,8 @@ const source = { repo: plugin.source.repo, path: plugin.source.path }
     data-audit-url={getAuditUrl(plugin.id)}
     data-audit-version={plugin.version}
     data-audit-source={JSON.stringify(source)}
-    set:html={renderAudit(plugin.audit?.records ?? [], plugin.version, source)}
+    data-audit-build-commit={buildCommit}
+    set:html={renderAudit(plugin.audit?.records ?? [], plugin.version, source, buildCommit)}
   />
 </div>
 
@@ -36,13 +38,18 @@ const source = { repo: plugin.source.repo, path: plugin.source.path }
 
   // The CDN keeps the file for a month; no-cache asks it whether the file changed.
   for (const element of document.querySelectorAll<HTMLElement>('[data-audit-url]')) {
-    const { auditUrl, auditVersion, auditSource } = element.dataset
+    const { auditUrl, auditVersion, auditSource, auditBuildCommit } = element.dataset
     if (!auditUrl || !auditVersion || !auditSource) continue
     fetch(auditUrl, { cache: 'no-cache' })
       .then((response) => (response.ok ? response.json() : null))
       .then((file) => {
         if (file && Array.isArray(file.records)) {
-          element.innerHTML = renderAudit(file.records, auditVersion, JSON.parse(auditSource))
+          element.innerHTML = renderAudit(
+            file.records,
+            auditVersion,
+            JSON.parse(auditSource),
+            auditBuildCommit,
+          )
         }
       })
       // Without the file the page keeps the audit it was built with.

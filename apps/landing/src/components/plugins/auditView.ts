@@ -76,6 +76,17 @@ const renderText = (text: string): string =>
 
 const getStatusLabel = (status: string): string => EN[`plugin_status_${status}`] ?? status
 
+function getBuildWarning(auditCommit: string, buildCommit: string): string {
+  const fullCommit = /^[0-9a-f]{40}$/i
+  if (!fullCommit.test(auditCommit) || !fullCommit.test(buildCommit)) {
+    return 'Source audited, artifact unverified.'
+  }
+  if (auditCommit.toLowerCase() !== buildCommit.toLowerCase()) {
+    return 'The verified build comes from a different commit than the audited source.'
+  }
+  return ''
+}
+
 const renderTime = (iso: string): string =>
   `<time datetime="${escapeHtml(iso)}">${escapeHtml(formatDate(iso))}</time>`
 
@@ -97,21 +108,40 @@ const renderFinding = (source: AuditSource, commit: string, finding: FindingGrou
   return `<li data-severity="${escapeHtml(finding.severity)}"><span class="plugin-audit__severity">${SEVERITY_LABELS[finding.severity]}</span><span>${renderText(finding.message)}${explanation}</span>${link}</li>`
 }
 
-/**
- * The HTML of the Code audit tab for the audit records `records`, newest first: the newest record
- * of `version` with its findings, and the others folded away.
- */
-export function renderAudit(records: AuditRecord[], version: string, source: AuditSource): string {
-  const latest = records.find((one) => one.version === version)
-  if (!latest) {
-    return '<p class="plugin-muted">No automated code audit has been recorded for this plugin yet.</p>'
-  }
+function renderSummary(latest: AuditRecord, buildCommit: string): string {
+  const warning = getBuildWarning(latest.commit, buildCommit)
   const coverage = latest.coverage
   const readShare =
     coverage && coverage.charsTotal > 0
       ? Math.round((100 * coverage.charsRead) / coverage.charsTotal)
       : null
   const model = latest.modelName ?? latest.model
+  return [
+    `<p class="plugin-audit__summary" data-status="${escapeHtml(latest.status)}"><strong>${escapeHtml(getStatusLabel(latest.status))}</strong> · ${renderTime(latest.auditedAt)}`,
+    model ? `<span> · Reviewed by ${escapeHtml(model)}</span>` : '',
+    readShare === null ? '' : `<span> · read ${readShare}% of the code</span>`,
+    '</p>',
+    warning
+      ? `<p class="plugin-audit__summary" data-status="warn"><strong>${escapeHtml(warning)}</strong></p>`
+      : '',
+    `<p>${renderText(latest.summary)}</p>`,
+  ].join('')
+}
+
+/**
+ * The Code audit tab shows the newest record of `version`, with the others folded away.
+ * A match requires both the audit and the verified build to name the full commit.
+ */
+export function renderAudit(
+  records: AuditRecord[],
+  version: string,
+  source: AuditSource,
+  buildCommit = '',
+): string {
+  const latest = records.find((one) => one.version === version)
+  if (!latest) {
+    return '<p class="plugin-muted">No automated code audit has been recorded for this plugin yet.</p>'
+  }
   const findings = groupFindings(
     [...(latest.findings ?? [])].sort(
       (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
@@ -119,11 +149,7 @@ export function renderAudit(records: AuditRecord[], version: string, source: Aud
   )
   const earlier = records.filter((one) => one !== latest)
   return [
-    `<p class="plugin-audit__summary" data-status="${escapeHtml(latest.status)}"><strong>${escapeHtml(getStatusLabel(latest.status))}</strong> · ${renderTime(latest.auditedAt)}`,
-    model ? `<span> · Reviewed by ${escapeHtml(model)}</span>` : '',
-    readShare === null ? '' : `<span> · read ${readShare}% of the code</span>`,
-    '</p>',
-    `<p>${renderText(latest.summary)}</p>`,
+    renderSummary(latest, buildCommit),
     findings.length > 0
       ? `<details class="plugin-audit__fold"><summary>Findings (${findings.length})</summary><ul class="plugin-audit__findings">${findings.map((finding) => renderFinding(source, latest.commit, finding)).join('')}</ul></details>`
       : '',

@@ -7,6 +7,7 @@ import { createMockListing, createMockPluginInfo } from './testing/listing'
 
 type Wrapper = Omit<DOMWrapper<Element>, 'exists'>
 
+const COMMIT = 'a'.repeat(40)
 const PASSED = createMockAudit('2.0.0', {
   auditedAt: '2026-12-05T10:00:00Z',
   summary: 'Reads books with `pdftotext` and opens no network connection.',
@@ -47,10 +48,18 @@ const openAudit = async (
   version: string,
   audits: readonly PluginAudit[],
   isAuditUnavailable = false,
+  buildCommit?: string,
 ) => {
   const wrapper = mount(PluginDetail, {
     props: {
-      plugin: { ...managePdf(version), audits, isAuditUnavailable },
+      plugin: {
+        ...managePdf(version),
+        audits,
+        isAuditUnavailable,
+        provenance: buildCommit
+          ? { commit: buildCommit, commitUrl: 'https://example.org/commit' }
+          : null,
+      },
       isEnabled: true,
       dataFileCount: 0,
       problem: '',
@@ -73,6 +82,26 @@ const getAside = (island: Wrapper): string =>
   island.get('header').text().replace(island.get('h3').text(), '').trim()
 
 describe('the Code audit tab', () => {
+  it('warns that the artifact is unverified even when the source audit passed', async () => {
+    const panel = await openAudit('2.0.0', [{ ...PASSED, commit: COMMIT }])
+    const latest = getIsland(panel, 'Latest audit')
+    expect(getAside(latest)).toBe('Passed')
+    expect(latest.text()).toContain('Source audited, artifact unverified.')
+  })
+
+  it('compares the full commit of the installed version with the verified build', async () => {
+    const audit = { ...PASSED, commit: COMMIT.slice(0, -1) + 'b' }
+    const panel = await openAudit('2.0.0', [audit, WARNED], false, COMMIT)
+    expect(getIsland(panel, 'Latest audit').text()).toContain(
+      'The verified build comes from a different commit than the audited source.',
+    )
+  })
+
+  it('shows no build warning when the full commits match', async () => {
+    const panel = await openAudit('2.0.0', [{ ...PASSED, commit: COMMIT }], false, COMMIT)
+    expect(panel.text()).not.toMatch(/artifact unverified|different commit/)
+  })
+
   it('shows the result of the audit of the installed version in the header and its facts as rows', async () => {
     const panel = await openAudit('2.0.0', [PASSED, WARNED])
     const latest = getIsland(panel, 'Latest audit')
@@ -94,6 +123,7 @@ describe('the Code audit tab', () => {
     const panel = await openAudit('1.0.0', [
       createMockAudit('1.0.0', { commit: '', reviewer: '', charsRead: 0, charsTotal: 0 }),
     ])
+    expect(panel.text()).toContain('Source audited, artifact unverified.')
 
     expect(
       getIsland(panel, 'Latest audit')
@@ -140,8 +170,9 @@ describe('the Code audit tab', () => {
   })
 
   it('says in the first row of the latest audit that the installed version is not audited yet', async () => {
-    const panel = await openAudit('3.0.0', [PASSED, WARNED])
+    const panel = await openAudit('3.0.0', [PASSED, WARNED], false, COMMIT)
     const latest = getIsland(panel, 'Latest audit')
+    expect(latest.text()).not.toMatch(/artifact unverified|different commit/)
 
     expect(latest.findAll('p')[0]?.text()).toBe(
       'Version 3.0.0 is not audited yet. The latest audit is of version 2.0.0.',

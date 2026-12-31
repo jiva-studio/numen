@@ -121,6 +121,8 @@
   "audit.severity.info": "Note",
   "audit.none": "No automated code audit has been recorded for this plugin yet.",
   "audit.unavailable": "The code audits of this plugin could not be read.",
+  "audit.unverifiedArtifact": "Source audited, artifact unverified.",
+  "audit.differentCommit": "The verified build comes from a different commit than the audited source.",
   "audit.otherVersion": "Version {version} is not audited yet. The latest audit is of version {audited}.",
   "audit.latest": "Latest audit",
   "audit.summary": "Summary",
