@@ -10,8 +10,10 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/performance"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/api"
@@ -107,6 +109,39 @@ func TestTheLinkedHandlerAnswersTheDocumentAPI(t *testing.T) {
 	}
 	if _, err := newEnvHandler(t, map[string]string{"NUMEN_PLUGIN_TOKEN": "linked-token"}); !errors.Is(err, hostcall.ErrNoHost) {
 		t.Fatalf("Mount without host port = %v, want ErrNoHost", err)
+	}
+}
+
+func TestConfigureChangesTheMountedWorkerLimit(t *testing.T) {
+	hostServer := httptest.NewServer(http.NotFoundHandler())
+	defer hostServer.Close()
+	endpoint := hostcall.Endpoint{BaseURL: hostServer.URL, Token: "test"}
+	workers := testsupport.NewWorkers(t)
+	workers.SetWorkers(1, 1)
+	srv := server.New()
+	defer func() {
+		if err := srv.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	if _, err := mountClients(srv, host.NewHost(endpoint), host.NewTextClient(endpoint),
+		host.NewStoreClient(endpoint), testsupport.NewQueue(), workers); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []struct {
+		threads string
+		want    int
+	}{
+		{threads: "4", want: 4},
+		{threads: "1", want: 1},
+	} {
+		ok, err := srv.Lifecycle().ApplyConfig(t.Context(), map[string]string{performance.ThreadsKey: change.threads})
+		if err != nil || !ok {
+			t.Fatalf("Configure(%s) = %v, %v", change.threads, ok, err)
+		}
+		if got := workers.GetWorkers(); got != change.want {
+			t.Errorf("Configure(%s) left %d workers, want %d", change.threads, got, change.want)
+		}
 	}
 }
 
