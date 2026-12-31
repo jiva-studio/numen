@@ -166,10 +166,11 @@ func TestCompleteReturnsTheErrorOfACanceledContext(t *testing.T) {
 	}
 }
 
-// appServerScript is a Codex whose app-server lists two models.
+// appServerScript is a Codex whose app-server lists three visible models.
 const appServerScript = `echo '{"id":1,"result":{}}'` + "\n" +
 	`echo '{"id":2,"result":{"data":[{"model":"gpt-x","displayName":"GPT X","isDefault":true,` +
-	`"supportedReasoningEfforts":[{"reasoningEffort":"low"},{"reasoningEffort":"high"}]},{"model":"gpt-y"},{"model":"hid","hidden":true}]}}'` + "\n" +
+	`"supportedReasoningEfforts":[{"reasoningEffort":"low"},{"reasoningEffort":"high"}]},{"model":"gpt-y"},` +
+	`{"model":"gpt-z","supportedReasoningEfforts":[{"reasoningEffort":"medium"}]},{"model":"hid","hidden":true}]}}'` + "\n" +
 	"while read -r _; do :; done\n"
 
 func TestTheModelsOfCodexAreListedForTheRow(t *testing.T) {
@@ -185,7 +186,7 @@ func TestTheModelsOfCodexAreListedForTheRow(t *testing.T) {
 	for _, one := range models {
 		ids = append(ids, one.Value)
 	}
-	if !slices.Equal(ids, []string{"gpt-x", "gpt-y"}) || models[0].Title != "GPT X" || models[1].Title != "gpt-y" {
+	if !slices.Equal(ids, []string{"gpt-x", "gpt-y", "gpt-z"}) || models[0].Title != "GPT X" || models[1].Title != "gpt-y" {
 		t.Errorf("models = %+v", models)
 	}
 	levels, err := svc.completion.ListReasoningLevels(t.Context(), completeCall(map[string]string{llm.OptionModel: "gpt-x"}))
@@ -198,6 +199,10 @@ func TestTheModelsOfCodexAreListedForTheRow(t *testing.T) {
 	none, err := svc.completion.ListReasoningLevels(t.Context(), completeCall(map[string]string{llm.OptionModel: "gpt-y"}))
 	if err != nil || len(none) != 0 {
 		t.Errorf("levels of a model with none = %+v, %v", none, err)
+	}
+	last, err := svc.completion.ListReasoningLevels(t.Context(), completeCall(map[string]string{llm.OptionModel: "gpt-z"}))
+	if err != nil || len(last) != 1 || last[0].Value != "medium" {
+		t.Errorf("levels of the last model = %+v, %v, want medium", last, err)
 	}
 }
 
