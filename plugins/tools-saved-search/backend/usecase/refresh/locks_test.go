@@ -110,24 +110,29 @@ func TestCancellationAfterAWaiterWasChosenReleasesTheVault(t *testing.T) {
 	}
 }
 
-func TestCancellationRemovesTheWaiterAtTheFrontOfEitherQueue(t *testing.T) {
+func TestCancellationKeepsTheFirstWaiterInEitherQueue(t *testing.T) {
 	locks := newVaultLocks()
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	for _, isBackground := range []bool{false, true} {
 		waiter := &lockWaiter{ready: make(chan struct{})}
-		next := &lockWaiter{ready: make(chan struct{})}
+		first := &lockWaiter{ready: make(chan struct{})}
 		lock := &vaultLock{isHeld: true}
 		queue := &lock.interactive
 		if isBackground {
 			queue = &lock.background
 		}
-		*queue = []*lockWaiter{waiter, next}
+		*queue = []*lockWaiter{first, waiter}
 		if _, err := locks.wait(ctx, lock, waiter); !errors.Is(err, context.Canceled) {
 			t.Fatal(err)
 		}
-		if len(*queue) != 1 || (*queue)[0] != next {
-			t.Fatal("canceling the first waiter did not leave the next one in place")
+		if len(*queue) != 1 || (*queue)[0] != first {
+			t.Fatal("canceling the second waiter changed the first waiter's place")
+		}
+		select {
+		case <-first.ready:
+			t.Fatal("the canceled waiter gave away the active run's lock")
+		default:
 		}
 	}
 }
