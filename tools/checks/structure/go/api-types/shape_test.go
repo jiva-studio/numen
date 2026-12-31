@@ -144,3 +144,11 @@ func TestShapeBuilder_FollowsABoundTypeParameterThroughAtMost64Types(t *testing.
 		}
 	}
 }
+
+func TestShapeBuilder_HandlesATypeOutsideAnyPackage(t *testing.T) {
+	name := types.NewTypeName(token.NoPos, nil, "Label", nil)
+	label := types.NewNamed(name, types.Typ[types.String], nil)
+	if got := (shapeBuilder{}).getShape(label, nil); got.Kind != kindString || len(got.Values) != 0 {
+		t.Errorf("shape = %+v, want a string without enum values", got)
+	}
+}

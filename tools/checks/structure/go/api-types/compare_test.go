@@ -62,7 +62,7 @@ func TestCompareShapes_ReportsEachDifference(t *testing.T) {
 
 // A frontend with a call the type checker cannot read is not also reported as one that calls nothing.
 func TestCompareAPIs_NamesThePlaceOfEachFinding(t *testing.T) {
-	methods := []servedMethod{{name: "Save", request: shape{Kind: kindString}, response: shape{Kind: kindBoolean}}}
+	methods := []servedMethod{{service: "example.tools", name: "Save", request: shape{Kind: kindString}, response: shape{Kind: kindBoolean}}}
 	served := map[string][]servedMethod{"attic": methods, "shelf": methods, "tools": methods}
 	frontends := map[string]frontend{
 		"attic": {},

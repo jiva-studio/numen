@@ -17,6 +17,7 @@ func (*Server) NewAPI(service string) *API { return &API{} }
 `
 	files["plugins/attic/manifest.json"] = `{"services":["example.attic","example.other"]}`
 	files["plugins/attic/testdata/contracts.json"] = `{"example.attic":"archive"}`
+	files["plugins/shelf/testdata/contracts.json"] = "{}"
 	files["plugins/attic/backend/service/mount.go"] = writeGoSource(`package service
 
 import (
@@ -31,6 +32,7 @@ func read(context.Context, Request) (Response, error) { return Response{}, nil }
 func Mount(s *server.Server) {
 	api := s.NewAPI("example.attic")
 	server.Handle(api, "Read", read)
+	server.Handle(api, "Write", read)
 	api = s.NewAPI("example.other")
 	server.Handle(api, "Other", read)
 }
@@ -51,7 +53,7 @@ export const other = (api: ContractApi) =>
 	findings, _ := runAPITypes(t, load.LoadFixture(t, dir), l)
 	var got []string
 	for _, item := range findings {
-		if strings.Contains(item.place, "src/contracts/archive/") {
+		if strings.Contains(item.place, "src/contracts/archive/") || strings.HasSuffix(item.place, "testdata/contracts.json") {
 			got = append(got, item.text)
 		}
 	}
@@ -59,6 +61,8 @@ export const other = (api: ContractApi) =>
 	want := []string{
 		"Read request.vaultId: Go has a string, TypeScript has a number",
 		"Read response.sourceRevision: Go has a number, TypeScript has a string",
+		"expected a nonempty service-to-contract map",
+		"the SDK contract does not call Write",
 		"the frontend calls Other, which the backend does not serve",
 	}
 	if !slices.Equal(got, want) {
@@ -112,6 +116,7 @@ func mount(name string) {
 	server.Handle[int, int](new(server.API), "Builtin")
 	server.Handle[int, int](func(string) *server.API { return nil }("archive"), "Literal")
 	server.Handle[int, int](nil, "Nil")
+	func() {}()
 }
 `,
 	})
