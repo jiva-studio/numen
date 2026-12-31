@@ -6,12 +6,16 @@ const pair = (previous: string, next: string) => pairWords(splitWords(previous),
 describe('the words of a text', () => {
   it('hold the blank before them, and a blank at the end is apart', () => {
     expect(splitWords('buy  ripe peas ')).toEqual(['buy', '  ripe', ' peas', ' '])
+    expect(splitWords('  buy   ripe\tpeas  ')).toEqual(['  buy', '   ripe', '\tpeas', '  '])
     expect(splitWords('')).toEqual([])
   })
 
   it('are the same in another case or with other punctuation', () => {
     expect(isSameWord(' peas', ' Peas,')).toBe(true)
     expect(isSameWord('peas', 'pears')).toBe(false)
+    expect(isSameWord('Straße', 'Strasse')).toBe(false)
+    expect(isSameWord('cafe\u0301', 'cafe')).toBe(false)
+    expect(isSameWord(' 2.', '2')).toBe(true)
   })
 
   it('are longer when letters are added at the end, whatever mark the shorter one had', () => {
@@ -21,6 +25,38 @@ describe('the words of a text', () => {
 })
 
 describe('the pairs of two texts', () => {
+  it('keeps both ends around a replacement with an extra word', () => {
+    expect(pair('one two three four', 'one red blue three four')).toStrictEqual([
+      0,
+      1,
+      undefined,
+      2,
+      3,
+    ])
+    expect(pair('one red blue three four', 'one two three four')).toStrictEqual([0, 1, 3, 4])
+  })
+
+  it('keeps the first occurrence of a repeated word before an insertion', () => {
+    expect(pair('red red', 'red blue red red')).toStrictEqual([0, undefined, undefined, 1])
+    expect(pair('red red', 'red red red')).toStrictEqual([0, 1, undefined])
+    expect(pair('red red red', 'red red')).toStrictEqual([0, 1])
+  })
+
+  it('keeps the earlier word of the new text when two words exchange places', () => {
+    expect(pair('one two three four', 'one three two four')).toStrictEqual([0, 2, undefined, 3])
+  })
+
+  it('matches a common middle after unequal edits on both sides', () => {
+    expect(pair('a b c d e', 'x y b c z')).toStrictEqual([0, undefined, 1, 2, 3])
+    expect(pair('x y b c z', 'a b c d e')).toStrictEqual([0, 2, 3, 4, undefined])
+    expect(pair('a b c d', 'x c b z')).toStrictEqual([0, 2, 3, undefined])
+  })
+
+  it('leaves no pairs for an empty next text', () => {
+    expect(pair('one two', '')).toStrictEqual([])
+    expect(pair('', '')).toStrictEqual([])
+  })
+
   it('put a word that replaces another one in its place', () => {
     expect(pair('buy ripe peas', 'buy red peas')).toEqual([0, 1, 2])
   })
