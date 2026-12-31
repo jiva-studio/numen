@@ -255,12 +255,16 @@ func TestSetAddressWritesOnlyAChangedNote(t *testing.T) {
 	vault := Vault{Files: s.space.Vault, Writer: s.space.Vault}
 	boom := errors.New("the disk is full")
 	s.space.Vault.WriteFile("links/unterminated.md", "---\ntype: link\n")
+	s.space.Vault.WriteFile("links/broken.md", "---\ntype: link\nurl: [\n---\n")
 
 	if err := setAddress(t.Context(), vault, Link{Path: "links/missing.md"}, mediaKey, "x"); !errors.Is(err, host.ErrNotExist) {
 		t.Errorf("setAddress of a missing note = %v, want ErrNotExist", err)
 	}
 	if err := setAddress(t.Context(), vault, Link{Path: "links/unterminated.md"}, mediaKey, "x"); !errors.Is(err, markdown.ErrUnterminated) {
 		t.Errorf("setAddress on unterminated frontmatter = %v, want ErrUnterminated", err)
+	}
+	if err := setAddress(t.Context(), vault, Link{Path: "links/broken.md"}, mediaKey, "x"); !errors.Is(err, markdown.ErrUnreadable) {
+		t.Errorf("setAddress on malformed frontmatter = %v, want ErrUnreadable", err)
 	}
 	if err := setAddress(t.Context(), vault, made, mediaKey, ""); err != nil {
 		t.Fatal(err)

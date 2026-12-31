@@ -24,6 +24,7 @@ type Info struct {
 func TrimOverlaps(cues []Cue) []Cue {
 	sort.SliceStable(cues, func(i, j int) bool { return cues[i].From < cues[j].From })
 	for i := range cues {
+		// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="Equal endpoints already give the assigned value."
 		if i+1 < len(cues) && cues[i].To > cues[i+1].From {
 			cues[i].To = cues[i+1].From
 		}
