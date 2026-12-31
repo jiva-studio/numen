@@ -31,6 +31,14 @@ func TestCompilationUsesTheGrantedCacheDirectory(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "wazero")); err != nil {
 		t.Errorf("the granted cache directory has no compiled module folder: %v", err)
 	}
+	t.Setenv(cache.EnvCacheDir, "")
+	compilation = newCompilationCache()
+	if compilation == nil {
+		t.Fatal("the plugin did not create a memory cache without a directory")
+	}
+	if err := compilation.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestNewWorkersWarmUpBeforeTheFirstDocument(t *testing.T) {
@@ -67,8 +75,46 @@ func TestWarmWorkersReportsOneFailedStartup(t *testing.T) {
 	}
 	workers.WarmWorkers()
 	workers.WarmWorkers()
+	if workers.GetWorkers() < 1 {
+		t.Error("the pool lost its worker limit after warm-up")
+	}
 	if reports != 1 {
 		t.Errorf("reported %d failures, want one", reports)
+	}
+}
+
+type failedWorker struct {
+	pdfium.Pdfium
+	err error
+}
+
+func (w failedWorker) Close() error { return w.err }
+
+type failedPool struct {
+	pdfium.Pool
+	err error
+}
+
+func (p failedPool) GetInstance(time.Duration) (pdfium.Pdfium, error) {
+	return failedWorker{err: p.err}, nil
+}
+
+func (p failedPool) Close() error { return p.err }
+
+func TestWarmWorkersReportsFailureToReleaseTheWorker(t *testing.T) {
+	workers := newTestWorkers()
+	failure := errors.New("worker release failed")
+	workers.pool.startPool = func(webassembly.Config) (pdfium.Pool, error) {
+		return failedPool{err: failure}, nil
+	}
+	var reported error
+	workers.pool.report = func(_ string, err error) { reported = err }
+	workers.WarmWorkers()
+	if !errors.Is(reported, failure) {
+		t.Errorf("reported %v, want the worker release failure", reported)
+	}
+	if err := workers.Close(); !errors.Is(err, failure) {
+		t.Errorf("Close = %v, want the pool close failure", err)
 	}
 }
 

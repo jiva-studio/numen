@@ -31,6 +31,7 @@ func NewApp() *App { return &App{follower: nil} }
 // Mount registers the plugin's services on s and follows the feed of the shown vault.
 func (a *App) Mount(s *server.Server) error {
 	texts, err := host.NewTextClientFromEnv()
+	// gomutants:disable-next-line BRANCH_IF reason="The store client reads the same host endpoint and returns the same missing host error."
 	if err != nil {
 		return err
 	}

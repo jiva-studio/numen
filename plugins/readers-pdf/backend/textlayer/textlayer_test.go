@@ -155,6 +155,16 @@ func TestGetSegmentsReadsPagesInBatches(t *testing.T) {
 		t.Errorf("GetSegments batches = %v (%d segments), want [16, 4]", batches, len(segments))
 	}
 
+	fullBatch := &pdf.Book{Text: text.String()[:16], Pages: pages[:16]}
+	if _, err := textlayer.GetSegments(fullBatch, func(wanted []int) ([]pdf.HighlightBox, error) {
+		if len(wanted) == 0 {
+			t.Error("a full batch was followed by a request for no pages")
+		}
+		return nil, nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
 	wantErr := errors.New("box read failed")
 	if _, err := textlayer.GetSegments(book, func([]int) ([]pdf.HighlightBox, error) {
 		return nil, wantErr

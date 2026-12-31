@@ -123,6 +123,9 @@ func TestAnUnreadablePDFIsAFailedTaskAndNoError(t *testing.T) {
 		space, queue := newSpaceWith("a.pdf", []byte("Alpha")), testsupport.NewQueue()
 		var reported []string
 		writer := testsupport.NewReportingWriter(t, testsupport.NewSpaces(space), queue, engine, func(_ string, err error) {
+			if !errors.Is(err, errDisk) {
+				t.Errorf("reported %v, want the underlying disk failure", err)
+			}
 			reported = append(reported, err.Error())
 		})
 

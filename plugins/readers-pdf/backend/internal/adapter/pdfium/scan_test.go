@@ -283,3 +283,19 @@ func TestRenderJPEGAtWidthEncodesThePageThatWide(t *testing.T) {
 		t.Errorf("RenderJPEGAtWidth(0, 0) = %v, want the width error", err)
 	}
 }
+
+func TestRenderJPEGAtWidthReportsAnImageTooWideForJPEG(t *testing.T) {
+	raw := bytes.Replace(fixture(t, "tiny.pdf"), []byte("/MediaBox [0 0 200 200]"), []byte("/MediaBox [0 0 14400 1]"), 1)
+	scan, err := newWorkers(t).OpenBytes(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeAndCheck(t, scan)
+	const width = 65536
+	if _, err := scan.RenderPageAtWidth(0, width, 1<<24); err != nil {
+		t.Fatalf("rendering the page: %v", err)
+	}
+	if encoded, err := scan.RenderJPEGAtWidth(0, width, 1<<24); err == nil || encoded != nil {
+		t.Errorf("RenderJPEGAtWidth = %d bytes, %v, want a JPEG size error", len(encoded), err)
+	}
+}
