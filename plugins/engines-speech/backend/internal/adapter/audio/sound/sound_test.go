@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/adapter/audio/sound"
@@ -152,6 +153,97 @@ func TestARecordingAtARateNoRecordingIsMadeAtIsRefused(t *testing.T) {
 		binary.LittleEndian.PutUint32(raw[24:], rate)
 		if _, err := sound.Open(raw); errors.Is(err, sound.ErrDamaged) != isRefused {
 			t.Errorf("at the rate %d the recording is opened with %v", rate, err)
+		}
+	}
+}
+
+func TestWAVReadsPastAnOddSizedChunkAndDropsAnIncompleteFrame(t *testing.T) {
+	data := make([]byte, 0, 4*32+2)
+	for range 32 {
+		data = append(data, 0, 0x40, 0, 0)
+	}
+	data = append(data, 0, 0x40)
+	raw := encodeWAV(1, 2, 16, nil, data)
+	raw = slices.Insert(raw, 12, []byte("JUNK\x03\x00\x00\x00abc\x00")...)
+	stream, err := sound.Open(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stream.GetDuration() != 2 {
+		t.Errorf("duration: %d ms, want 2", stream.GetDuration())
+	}
+	samples := readAll(t, stream)
+	if len(samples) != 32 {
+		t.Fatalf("got %d samples, want 32", len(samples))
+	}
+	for i, sample := range samples {
+		if sample != 0.25 {
+			t.Fatalf("sample %d: %v, want 0.25", i, sample)
+		}
+	}
+}
+
+func TestWAVRejectsShortAndUnsupportedFormats(t *testing.T) {
+	short := encodeWAV(1, 1, 16, nil, nil)
+	binary.LittleEndian.PutUint32(short[16:], 15)
+	for name, raw := range map[string][]byte{
+		"short format":      short,
+		"16 bit floats":     encodeWAV(3, 1, 16, nil, nil),
+		"short extension":   encodeWAV(0xFFFE, 1, 16, make([]byte, 9), nil),
+		"unknown extension": encodeWAV(0xFFFE, 1, 16, make([]byte, 10), nil),
+	} {
+		if _, err := sound.Open(raw); !errors.Is(err, sound.ErrDamaged) {
+			t.Errorf("%s: %v, want ErrDamaged", name, err)
+		}
+	}
+}
+
+func TestWAVUsesTheEncodingOfAnOrdinaryHeaderWithExtraBytes(t *testing.T) {
+	extra := make([]byte, 10)
+	raw := encodeWAV(1, 1, 16, extra, []byte{0, 0x40})
+	stream, err := sound.Open(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := readAll(t, stream); !slices.Equal(got, []float32{0.5}) {
+		t.Errorf("samples: %v, want one sample of 0.5", got)
+	}
+}
+
+func TestWAVReadsAcrossBlocksAndReturnsTheLastPartialReadBeforeEOF(t *testing.T) {
+	raw := []byte(testsupport.EncodeWAV(16000, 300))
+	stream, err := sound.Open(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count, err := stream.Read(nil); count != 0 || err != nil {
+		t.Fatalf("empty read: %d, %v", count, err)
+	}
+	out := make([]float32, 5000)
+	count, err := stream.Read(out)
+	if count != 4800 || err != nil {
+		t.Fatalf("first read: %d, %v", count, err)
+	}
+	for i, sample := range out[:count] {
+		want := float32(int16(binary.LittleEndian.Uint16(raw[44+2*i:]))) / 32768
+		if sample != want {
+			t.Fatalf("sample %d: %v, want %v", i, sample, want)
+		}
+	}
+	if count, err := stream.Read(out); count != 0 || !errors.Is(err, io.EOF) {
+		t.Errorf("read after the last sample: %d, %v", count, err)
+	}
+}
+
+func TestContainerSignaturesRequireTheWholeHeader(t *testing.T) {
+	for _, raw := range []string{"RIFF", "RIFF\x00\x00\x00\x00WAV", "RIFF\x00\x00\x00\x00WEBP", "ID", "\xFF", "\xFF\xDF", "\x00\x00\x00\x00fty"} {
+		if _, err := sound.Open([]byte(raw)); !errors.Is(err, sound.ErrUnknownFormat) {
+			t.Errorf("%q: %v, want ErrUnknownFormat", raw, err)
+		}
+	}
+	for _, raw := range []string{"\xFF\xE0", "\x00\x00\x00\x00ftyp"} {
+		if _, err := sound.Open([]byte(raw)); !errors.Is(err, sound.ErrDamaged) {
+			t.Errorf("%q: %v, want ErrDamaged", raw, err)
 		}
 	}
 }
