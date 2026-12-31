@@ -156,6 +156,14 @@ func TestWatchChangesRequiresStartedEvenAtACleanEnd(t *testing.T) {
 	}
 }
 
+func TestWatchChangesRejectsAnInvalidServerAddress(t *testing.T) {
+	t.Parallel()
+	stream, err := newWatchClient("://bad", func() string { return "t" }).WatchChanges(t.Context())
+	if err == nil || stream != nil {
+		t.Errorf("WatchChanges = (%v, %v), want an address error", stream, err)
+	}
+}
+
 type watchBody struct {
 	io.Reader
 	closeBody func() error

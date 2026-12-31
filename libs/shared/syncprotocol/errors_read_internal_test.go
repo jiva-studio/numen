@@ -82,6 +82,7 @@ func TestReadErrorsPreserveAccountErrorsWithAQuotaDetail(t *testing.T) {
 		{connect.CodeUnauthenticated, accountprotocol.ErrUnauthenticated},
 		{connect.CodeUnavailable, accountprotocol.ErrUnreachable},
 		{connect.CodeFailedPrecondition, accountprotocol.ErrUpdateRequired},
+		{connect.CodeNotFound, accountprotocol.ErrUpdateRequired},
 		{connect.CodeResourceExhausted, accountprotocol.RateLimitedError{RetryAfter: time.Second}},
 	} {
 		failure := connect.NewError(one.code, one.want)
@@ -93,7 +94,7 @@ func TestReadErrorsPreserveAccountErrorsWithAQuotaDetail(t *testing.T) {
 		failure.AddDetail(detail)
 		for _, read := range []func(error) error{ReadCallError, ReadShareError} {
 			got := read(failure)
-			if !errors.Is(got, one.want) || errors.As(got, new(QuotaExceededError)) || connect.CodeOf(got) != one.code {
+			if !errors.Is(got, one.want) || errors.As(got, new(QuotaExceededError)) || errors.Is(got, ErrNoShare) || connect.CodeOf(got) != one.code {
 				t.Errorf("%v = %v, want the general refusal with its code", one.code, got)
 			}
 		}

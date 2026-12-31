@@ -139,7 +139,7 @@ func TestGetShareLog_AServerThatNeverEndsIsStoppedAtTheEntryLimit(t *testing.T) 
 	if err == nil || ctx.Err() != nil {
 		t.Fatalf("GetShareLog = %v (deadline: %v), want the limit as an error", err, ctx.Err())
 	}
-	if got := stub.calls.Load(); got > int64(syncprotocol.MaxShareLogEntries/syncprotocol.MaxPageSize)+1 {
+	if got := stub.calls.Load(); got != int64(syncprotocol.MaxShareLogEntries/syncprotocol.MaxPageSize) {
 		t.Errorf("the read asked %d times", got)
 	}
 }

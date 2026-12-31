@@ -225,6 +225,10 @@ func TestGetBlobRange_PrepareHeaderTransportAndTakeRangeBody(t *testing.T) {
 
 func TestStorageErrorReadsOnlyTheFirstSixtyFourKiB(t *testing.T) {
 	t.Parallel()
+	empty := describeTransferError("download", &http.Response{StatusCode: http.StatusServiceUnavailable})
+	if empty.Status != http.StatusServiceUnavailable || empty.Operation != "download" {
+		t.Errorf("missing body: got %v, want the operation and status", empty)
+	}
 	const document = "<Error><Code>Busy</Code></Error>"
 	for _, size := range []int{64 << 10, (64 << 10) + 1} {
 		body := strings.Repeat(" ", size-len(document)) + document

@@ -345,6 +345,7 @@ func TestGetUploadDeadline_GrowsWithTheSizeBetweenAMinuteAndAnHour(t *testing.T)
 		size int64
 		want time.Duration
 	}{
+		{-(64 << 10), time.Minute},
 		{0, time.Minute},
 		{minUploadRate - 1, time.Minute},
 		{64 << 20, time.Minute + 1024*time.Second},
@@ -353,6 +354,36 @@ func TestGetUploadDeadline_GrowsWithTheSizeBetweenAMinuteAndAnHour(t *testing.T)
 		if got := getUploadDeadline(tc.size); got != tc.want {
 			t.Errorf("getUploadDeadline(%d) = %v, want %v", tc.size, got, tc.want)
 		}
+	}
+}
+
+func TestProgressTransportReportsAStalledResponseRead(t *testing.T) {
+	t.Parallel()
+	timers := &spyTimers{}
+	transport := progressTransport{
+		next: roundTripFunc(func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: http.StatusOK, Body: stubReadCloser{readFn: func([]byte) (int, error) {
+				return 0, context.Canceled
+			}}}, nil
+		}),
+		idle: time.Second, timers: timers,
+	}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://storage.example.org/blob", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := transport.RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := response.Body.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	timers.timers[0].callback()
+	if _, err := response.Body.Read(make([]byte, 1)); !errors.Is(err, ErrTransferStalled) {
+		t.Errorf("Read = %v, want ErrTransferStalled", err)
 	}
 }
 

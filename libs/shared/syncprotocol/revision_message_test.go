@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
@@ -263,8 +264,8 @@ func TestCheckRevision_RefusesAShapeThatIsNotTheProtocol(t *testing.T) {
 			t.Errorf("%s: error = %v, want ErrInvalidRevision", name, err)
 		}
 	}
-	if err := syncprotocol.CheckRevision(nil); !errors.Is(err, syncprotocol.ErrInvalidRevision) {
-		t.Errorf("nil revision: error = %v, want ErrInvalidRevision", err)
+	if err := syncprotocol.CheckRevision(nil); !errors.Is(err, syncprotocol.ErrInvalidRevision) || !strings.Contains(err.Error(), "it is missing") {
+		t.Errorf("nil revision: error = %v, want the missing revision error", err)
 	}
 }
 
@@ -303,8 +304,8 @@ func TestCheckCatalogEntry_RefusesAShapeThatIsNotTheProtocol(t *testing.T) {
 			t.Errorf("%s: error = %v, want ErrInvalidCatalogEntry", name, err)
 		}
 	}
-	if err := syncprotocol.CheckCatalogEntry(nil); !errors.Is(err, syncprotocol.ErrInvalidCatalogEntry) {
-		t.Errorf("nil entry: error = %v, want ErrInvalidCatalogEntry", err)
+	if err := syncprotocol.CheckCatalogEntry(nil); !errors.Is(err, syncprotocol.ErrInvalidCatalogEntry) || !strings.Contains(err.Error(), "it is missing") {
+		t.Errorf("nil entry: error = %v, want the missing entry error", err)
 	}
 }
 
