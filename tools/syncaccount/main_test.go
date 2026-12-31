@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"io"
@@ -47,6 +48,36 @@ func TestCommandsStopWhenKeyDerivationFails(t *testing.T) {
 	} {
 		if err := run(t.Context(), args, io.Discard); err == nil || err.Error() != want.Error() {
 			t.Errorf("%s: %v, want %v", args[0], err, want)
+		}
+	}
+}
+
+type failingEntropy struct {
+	source io.Reader
+	reads  int
+	err    error
+}
+
+func (r *failingEntropy) Read(p []byte) (int, error) {
+	// The runtime can make a separate one-byte read before asking for a key.
+	if len(p) > 1 {
+		if r.reads == 0 {
+			return 0, r.err
+		}
+		r.reads--
+	}
+	return r.source.Read(p)
+}
+
+func TestMakeIdentityReportsChainAndDeviceErrors(t *testing.T) {
+	t.Setenv("GODEBUG", "cryptocustomrand=1")
+	original := rand.Reader
+	t.Cleanup(func() { rand.Reader = original })
+	failure := errors.New("entropy unavailable")
+	for _, reads := range []int{0, 1} {
+		rand.Reader = &failingEntropy{source: original, reads: reads, err: failure}
+		if _, err := makeIdentity("test", newClock().Now()); !errors.Is(err, failure) {
+			t.Errorf("failure after %d successful key reads: %v, want %v", reads, err, failure)
 		}
 	}
 }
