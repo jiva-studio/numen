@@ -190,12 +190,12 @@ func TestRunTaskThreadsRetriesAndErrorPaths(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if found, err := missingRunner.DetectConnections(t.Context(), connection.Call{}); err != nil || len(found) != 0 {
+	if found, err := missingRunner.DetectConnections(t.Context(), connection.Call{}); err != nil || found == nil || len(found) != 0 {
 		t.Errorf("DetectConnections missing = (%v, %v)", found, err)
 	}
 	if _, err := missingRunner.RunTask(t.Context(), connection.Call{}, &contract.TaskRequest{Prompt: "hi"}, func(*contract.TaskFrame) error { return nil }); err == nil {
 		t.Error("RunTask with missing program succeeded")
-	} else if _, isTryNext := connection.IsTryNext(err); !isTryNext || err.Error() != connection.ReasonUnavailable.String() {
+	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 || err.Error() != connection.ReasonUnavailable.String() {
 		t.Errorf("RunTask missing program = %v, want TryNextError", err)
 	}
 
@@ -262,7 +262,7 @@ func TestRunTaskThreadsRetriesAndErrorPaths(t *testing.T) {
 			},
 			// Run 3: turn without conversation that fails with stderr is NOT retried and reports reason as frame.
 			func(context.Context, task.Command) (task.Process, error) {
-				return &stubProcess{stderr: "error: no output failure\n"}, nil
+				return &stubProcess{stderr: "error: thread/resume: no rollout found\n"}, nil
 			},
 		},
 	}
@@ -288,7 +288,7 @@ func TestRunTaskThreadsRetriesAndErrorPaths(t *testing.T) {
 	if _, err := runner.RunTask(t.Context(), call, &contract.TaskRequest{Prompt: "p3"}, func(f *contract.TaskFrame) error {
 		failureFrames = append(failureFrames, f.GetAgentMessageChunk().GetText())
 		return nil
-	}); !connection.IsStop(err) || !slices.Equal(failureFrames, []string{"no output failure"}) {
+	}); !connection.IsStop(err) || !slices.Equal(failureFrames, []string{"thread/resume: no rollout found"}) {
 		t.Fatalf("turn 3 (no retry): frames=%q err=%v", failureFrames, err)
 	}
 	if len(cmds.specs) != 4 ||
@@ -304,6 +304,7 @@ func TestTheErrorOfSendingAFrameEndsTheTask(t *testing.T) {
 	errClosed := errors.New("chat closed")
 	for name, process := range map[string]*stubProcess{
 		"the answer":              {stdout: `{"type":"item.completed","item":{"type":"agent_message","text":"Raised beds."}}` + "\n"},
+		"plain output":            {stdout: "Raised beds.\n"},
 		"the reason of a failure": {stderr: "error: not signed in\n", waitErr: errors.New("exit 1")},
 	} {
 		launcher := &scriptedLauncher{runs: []func(context.Context, task.Command) (task.Process, error){
@@ -323,6 +324,57 @@ func TestTheErrorOfSendingAFrameEndsTheTask(t *testing.T) {
 		if done != nil || !errors.Is(err, errClosed) {
 			t.Errorf("%s: RunTask = %v, %v, want %v", name, done, err, errClosed)
 		}
+	}
+}
+
+func TestARejectedFrameDoesNotKeepTheThreadForTheNextTurn(t *testing.T) {
+	commands := &recordingCommands{}
+	launcher := &scriptedLauncher{
+		runs: []func(context.Context, task.Command) (task.Process, error){
+			func(context.Context, task.Command) (task.Process, error) {
+				return &stubProcess{stdout: `{"type":"thread.started","thread_id":"first"}` + "\nanswer\n"}, nil
+			},
+		},
+	}
+	runner, err := task.New(task.Dependencies{
+		Settings: noSettings{}, Finder: stubFinder{path: "/opt/codex"}, Commands: commands,
+		Launcher: launcher, Arguments: toolarguments.Codec{}, ToolServer: stuckServer{}, Runs: newRuns(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := &contract.TaskRequest{Conversation: "chat", Prompt: "Question?"}
+	closed := errors.New("chat closed")
+	if _, err := runner.RunTask(t.Context(), connection.Call{}, request, func(*contract.TaskFrame) error { return closed }); !errors.Is(err, closed) {
+		t.Fatalf("first turn = %v, want the closed chat error", err)
+	}
+	if _, err := runner.RunTask(t.Context(), connection.Call{}, request, func(*contract.TaskFrame) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if len(commands.specs) != 2 || commands.specs[1].Thread != "" {
+		t.Errorf("turns = %+v, want the second to start without a thread", commands.specs)
+	}
+}
+
+func TestAnswerReturnsCommandAndReleaseErrors(t *testing.T) {
+	failure := errors.New("cannot prepare the command")
+	commands := &recordingCommands{answerErr: failure}
+	launcher := &scriptedLauncher{}
+	runner, err := task.New(task.Dependencies{
+		Settings: noSettings{}, Finder: stubFinder{path: "/opt/codex"}, Commands: commands,
+		Launcher: launcher, Arguments: toolarguments.Codec{}, ToolServer: stuckServer{}, Runs: newRuns(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runner.Answer(t.Context(), connection.Call{}, "", "hi"); !errors.Is(err, failure) || len(launcher.commands) != 0 {
+		t.Errorf("Answer = %v after %d launches, want the preparation error before launch", err, len(launcher.commands))
+	}
+	commands.answerErr = nil
+	releaseErr := errors.New("cannot release the command")
+	commands.onRelease = func() error { return releaseErr }
+	if _, err := runner.Answer(t.Context(), connection.Call{}, "", "hi"); !errors.Is(err, releaseErr) {
+		t.Errorf("Answer = %v, want the release error", err)
 	}
 }
 
@@ -391,6 +443,8 @@ func TestAnswerAndRunProgramBranches(t *testing.T) {
 	}
 	if _, err := runner.Answer(t.Context(), connection.Call{}, "", "prompt"); err == nil {
 		t.Error("Answer 3 (startErr) succeeded, want error")
+	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 {
+		t.Errorf("Answer 3 (startErr) = %v, want immediate fallback", err)
 	}
 	if released != 4 {
 		t.Errorf("released = %d, want 4", released)

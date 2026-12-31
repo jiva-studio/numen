@@ -99,6 +99,16 @@ func TestResumeRequiresMissingThreadBeforeWork(t *testing.T) {
 	if isThreadGone(t.Context(), frames, "connection closed", nil) {
 		t.Fatal("uncertain failure must stop the turn")
 	}
+	if isThreadGone(t.Context(), frames, missing, errors.New("launch failed")) {
+		t.Fatal("a failed launch must stop the retry")
+	}
+	if err := frames.SendText("A partial answer"); err != nil {
+		t.Fatal(err)
+	}
+	if isThreadGone(t.Context(), frames, missing, nil) {
+		t.Fatal("a partial answer must stop the retry")
+	}
+	frames = newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return nil })
 	frames.hasInvokedTool.Store(true)
 	if isThreadGone(t.Context(), frames, missing, nil) {
 		t.Fatal("tool invocation must stop the retry even before the first frame")
@@ -318,6 +328,33 @@ func TestScanOutputCountsReportsAndHandlesLargeLines(t *testing.T) {
 	}
 	if res := scanOutput(strings.NewReader("y"+longest), new(collector)); !errors.Is(res.scanErr, bufio.ErrTooLong) {
 		t.Errorf("scanOutput of a line over the limit = %v, want bufio.ErrTooLong", res.scanErr)
+	}
+}
+
+func TestAClosedSinkStopsReadingAtTheFirstRejectedReport(t *testing.T) {
+	failure := errors.New("closed sink")
+	for _, line := range []string{`{"type":"item.completed","item":{"type":"agent_message","text":"First."}}`, "First."} {
+		frames := newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return failure })
+		result := scanOutput(strings.NewReader(line+"\nSecond.\n"), frames)
+		if !errors.Is(result.sendErr, failure) || result.reports != 1 || !result.hasFailed() {
+			t.Errorf("scanOutput(%q) = %+v, want the first report and its failure", line, result)
+		}
+	}
+}
+
+func TestTheTaskPreservesStopErrorsAndDistinguishesRunCancellation(t *testing.T) {
+	failure := connection.NewStopError(connection.ReasonInvalidRequest)
+	frames := newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return nil })
+	if done, err := endTask(t.Context(), t.Context(), frames, "", failure); done != nil || !errors.Is(err, failure) {
+		t.Errorf("endTask = %v, %v, want the original stop error", done, err)
+	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if done, err := endTask(t.Context(), canceled, frames, "", nil); done != nil || !connection.IsStop(err) {
+		t.Errorf("endTask = %v, %v, want a stop after the run was canceled", done, err)
+	}
+	if err := readFailure(canceled, failure); !errors.Is(err, context.Canceled) {
+		t.Errorf("readFailure = %v, want the caller's cancellation", err)
 	}
 }
 
