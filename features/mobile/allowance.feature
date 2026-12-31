@@ -21,18 +21,20 @@ Feature: Used allowance on the phone
         | 74   | does not warn |
         | 75   | warns         |
 
-    Scenario: The used allowance opens the subscription
+    Scenario: The subscription opens from the settings
       Given the phone has an identity
       And 50 percent of the allowance is used
       And the list of vaults is open on the phone
-      When the person opens the used allowance
+      When the person opens the settings on the phone
+      And the person opens the subscription in the settings
       Then the phone shows the subscription
 
     Scenario: The person goes back from the subscription to the settings
       Given the phone has an identity
       And 50 percent of the allowance is used
       And the list of vaults is open on the phone
-      And the person opens the used allowance
+      And the person opens the settings on the phone
+      And the person opens the subscription in the settings
       When the person goes back
       Then the phone shows the settings
 

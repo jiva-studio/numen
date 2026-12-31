@@ -115,8 +115,8 @@ async function openVaults(app: VueWrapper): Promise<void> {
   await flushPromises()
 }
 
-const findUsageButton = () =>
-  document.querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="open-subscription"]')
+const findAccountSummary = () =>
+  document.querySelector('[role="dialog"] [data-testid="account-summary"]')
 
 function closeApps(): void {
   for (const app of mounted.splice(0)) app.unmount()
@@ -158,6 +158,6 @@ describe('the used allowance in the application', () => {
     expect(core.countReads()).toBe(2)
     await openVaults(restarted)
 
-    expect(findUsageButton()?.textContent).toContain('42% used')
+    expect(findAccountSummary()?.textContent).toContain('42% used')
   })
 })

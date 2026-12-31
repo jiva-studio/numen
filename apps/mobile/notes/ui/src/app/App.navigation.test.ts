@@ -131,11 +131,11 @@ afterEach(() => {
 })
 
 describe.each(WAYS)('going back with $way', ({ goBack }) => {
-  it('leads from the subscription opened on the home screen to the home screen', async () => {
+  it('leads from the settings opened with the gear to the home screen', async () => {
     const { app } = await startPhone()
     await tap(/, switch vault$/)
-    await tapTestId('open-subscription')
-    expect(getScreen(app)).toBe('Subscription')
+    await tapTestId('open-settings')
+    expect(getScreen(app)).toBe('Settings')
 
     await goBack()
 

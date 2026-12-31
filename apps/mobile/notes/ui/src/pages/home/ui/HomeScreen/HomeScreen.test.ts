@@ -590,7 +590,7 @@ describe('the home screen', () => {
     expect(home.get('[data-testid="sync-screen"]').attributes('data-page')).toBe('account')
   })
 
-  it('shows the used allowance in the sheet of vaults and opens the subscription from it', async () => {
+  it('shows the used allowance as text and opens settings with the gear', async () => {
     const phone = createStoryPhone()
     const usage = createStoryUsage(() => ({ percent: 90, resetsAt: '2027-01-13T12:00:00Z' }))
     const menu = {
@@ -603,16 +603,20 @@ describe('the home screen', () => {
     expect(usage.countReads()).toBe(0)
     await tap(home, 'button[aria-label="Notebook, switch vault"]')
     expect(usage.countReads()).toBe(1)
-    const button = document.querySelector<HTMLButtonElement>(
-      '[role="dialog"] [data-testid="open-subscription"]',
+    const summary = document.querySelector<HTMLElement>(
+      '[role="dialog"] [data-testid="account-summary"]',
     )
-    expect(button?.textContent).toContain('90% used')
+    expect(summary?.textContent).toContain('90% used')
+    expect(summary?.closest('button, [role="button"]')).toBeNull()
+    summary?.click()
+    await flushPromises()
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull()
 
-    button?.click()
+    document.querySelector<HTMLButtonElement>('[data-testid="open-settings"]')?.click()
     await flushPromises()
 
     expect(document.querySelector('[role="dialog"]')).toBeNull()
-    expect(home.get('[data-testid="sync-screen"]').attributes('data-page')).toBe('subscription')
+    expect(home.get('[data-testid="sync-screen"]').attributes('data-page')).toBe('root')
   })
 
   it('shows no allowance in the sheet of vaults while its usage is not known', async () => {
@@ -620,7 +624,7 @@ describe('the home screen', () => {
     await tap(home, 'button[aria-label="Notebook, switch vault"]')
 
     expect(document.querySelector('[role="dialog"] [data-testid="open-settings"]')).not.toBeNull()
-    expect(document.querySelector('[data-testid="open-subscription"]')?.textContent).not.toContain(
+    expect(document.querySelector('[data-testid="account-summary"]')?.textContent).not.toContain(
       'used',
     )
   })
