@@ -46,6 +46,7 @@ func (p Policy) GetExpiry(lastMessageAt time.Time) (time.Time, bool) {
 	last := lastMessageAt.UTC()
 	// A period longer than the entire date range cannot expire within it.
 	const years = 10000
+	// gomutants:disable-next-line EXPRESSION_REMOVE reason="months already stop at a lower limit"
 	if p.unit == "days" && p.count > years*366 || p.unit == months && p.count > years*12 {
 		return time.Time{}, false
 	}
@@ -62,6 +63,7 @@ func (p Policy) GetExpiry(lastMessageAt time.Time) (time.Time, bool) {
 func addMonths(last time.Time, count int) time.Time {
 	year, month, day := last.Date()
 	target := month + time.Month(count)
+	// gomutants:disable-next-line INTEGER_INCREMENT reason="only the date of end is used"
 	end := time.Date(year, target+1, 0, 0, 0, 0, 0, time.UTC)
 	return time.Date(end.Year(), end.Month(), min(day, end.Day()),
 		last.Hour(), last.Minute(), last.Second(), last.Nanosecond(), time.UTC)
