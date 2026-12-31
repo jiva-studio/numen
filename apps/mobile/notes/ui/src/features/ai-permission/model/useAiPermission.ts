@@ -91,11 +91,9 @@ export function useAiPermission(options: AiPermissionOptions) {
     if (!answer.ok) report(t('settings.aiServices'), answer.error)
   }
 
-  function dismiss(): void {
+  watch(options.getPlace, () => {
     waiting.value = undefined
-  }
-
-  watch(options.getPlace, dismiss)
+  })
   watch(options.getRefusedDictation, (refused) => {
     if (refused) runInBackground(ask('start'), reportFailure)
   })
@@ -113,7 +111,6 @@ export function useAiPermission(options: AiPermissionOptions) {
     ask: (tap: AgentTap): void => {
       if (tap !== 'stop') runInBackground(ask(tap), reportFailure)
     },
-    dismiss,
     allow: (): void => runInBackground(allow(), reportFailure),
     refuse: (): void => runInBackground(refuse(), reportFailure),
   }

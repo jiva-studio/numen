@@ -73,7 +73,7 @@ const permission = useAiPermission({
   api: props.agent.permission,
   message,
   isComposing,
-  getPlace: () => getPlace(view.value, pages.stack.top.value),
+  getPlace: () => isVaultsOpen.value ? 'vaults' : getPlace(view.value, pages.stack.top.value),
   isFieldPinned: () => pages.stack.top.value?.kind === 'chat',
   getRefusedDictation: () => props.device.refusedDictation,
   isMicrophoneUndecided: props.device.isMicrophoneUndecided,
@@ -93,15 +93,10 @@ const footPage = computed(() => getFootPage(pages.stack.top.value, items.note.is
 /* --------------------------------- Hooks ---------------------------------- */
 useAndroidBack(pages.stack, goBack)
 const plugged = useHomePlugins(props, pages, { open: openItem, createNote: newNote.ask })
+watch(isVaultsOpen, (open) => open && talk.dismiss())
 watch(() => props.device.subscriptionRequest, (one) => one && onOpenSettings('subscription'), { immediate: true })
 
 /* -------------------------------- Handlers -------------------------------- */
-function onOpenVaults(): void {
-  permission.dismiss()
-  talk.dismiss()
-  isVaultsOpen.value = true
-}
-
 function onOpenSettings(page = 'root'): void {
   isVaultsOpen.value = false
   pages.stack.push({ kind: 'sync', page })
@@ -206,7 +201,7 @@ function onOpenSettings(page = 'root'): void {
       @search-scope="search.scope.value = $event"
       @search-scroll="search.scrollTop.value = $event"
       @undo-answer="talk.undo(talk.card.value?.agentRun ?? '')"
-      @open-vaults="onOpenVaults"
+      @open-vaults="isVaultsOpen = true"
       @send="agentTalk.send"
       @record="emit('record', $event)"
       @locked="permission.ask"
