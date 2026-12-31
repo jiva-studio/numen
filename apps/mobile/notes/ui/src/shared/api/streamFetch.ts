@@ -70,8 +70,7 @@ function createStreamPorts(open: (index: number) => Promise<number>) {
 
   async function openPort(index: number): Promise<number> {
     // The core opens a port only after the ones before it.
-    const previous = ports[index - 1]
-    if (previous) await getNumber(previous)
+    if (index > 0) await getNumber(ports[index - 1])
     return open(index)
   }
 
