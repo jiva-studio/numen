@@ -95,6 +95,31 @@ func TestIsPreferredOver_LowerHashWinsBetweenRecoveryEntries(t *testing.T) {
 	}
 }
 
+func TestAdoptPreservesTheCurrentStateWhenThePreferredChainLacksTheNewEpoch(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	original, err := identity.NewState(m.firstRecord(t), m.chain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	revoked, _ := m.revokeSecond(t)
+	current, err := original.Adopt(revoked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	preferred, err := appended(m.chain, m.recovery, newDeviceOf(t).Public(), "Tablet", epoch().Add(2*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := current.Adopt(preferred)
+	if !errors.Is(err, identity.ErrUnwrap) || next.Status != 0 || next.Chain.Len() != 0 {
+		t.Fatalf("Adopt() = %v, want ErrUnwrap and no new state", err)
+	}
+	if current.Status != identity.StatusActive || current.KeyEpoch() != 1 || current.Chain.Len() != revoked.Len() {
+		t.Error("the failed adoption changed the current state")
+	}
+}
+
 func TestAdopt_ForkWithoutDeviceRejected(t *testing.T) {
 	t.Parallel()
 	x := newTakeover(t)
@@ -111,7 +136,11 @@ func TestAdopt_ForkWithoutDeviceRejected(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := state.Adopt(x.recovery); !errors.Is(err, identity.ErrDeviceVoided) {
-		t.Errorf("Adopt() = %v, want ErrDeviceVoided", err)
+	next, err := state.Adopt(x.recovery)
+	if !errors.Is(err, identity.ErrDeviceVoided) || !errors.Is(err, identity.ErrMalformed) {
+		t.Errorf("Adopt() = %v, want ErrDeviceVoided with its cause", err)
+	}
+	if next.Status != 0 || next.Chain.Len() != 0 {
+		t.Error("a device missing from the preferred chain received a state")
 	}
 }
