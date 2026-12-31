@@ -27,12 +27,11 @@ export interface SearchSection {
 
 function groupRows({ query, rows }: SearchResult): readonly SearchSection[] {
   if (!query) return rows.length ? [{ title: 'home.allNotes', rows }] : []
-  const notes = rows.filter(({ file }) => file.isNote)
-  const files = rows.filter(({ file }) => !file.isNote)
-  const sections: SearchSection[] = []
-  if (notes.length) sections.push({ title: 'home.notes', rows: notes })
-  if (files.length) sections.push({ title: 'home.files', rows: files })
-  return sections
+  const sections: SearchSection[] = [
+    { title: 'home.notes', rows: rows.filter(({ file }) => file.isNote) },
+    { title: 'home.files', rows: rows.filter(({ file }) => !file.isNote) },
+  ]
+  return sections.filter((section) => section.rows.length > 0)
 }
 
 const SCOPES: readonly SearchScope[] = ['all', 'notes', 'files', 'chats']

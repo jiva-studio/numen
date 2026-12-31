@@ -64,11 +64,6 @@ const isNoMatch = computed(
     !showCreate.value,
 )
 
-/* -------------------------------- Handlers -------------------------------- */
-function onScroll(offset: number): void {
-  if (hasQuery.value) emit('scroll', offset)
-}
-
 /* -------------------------------- Helpers --------------------------------- */
 function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: string } {
   const isDownloading = file.path === props.downloading
@@ -89,7 +84,7 @@ function getRowWords(file: VaultFile): { meta?: string; detail?: string; when?: 
     :scope="scope"
     :scopes="scopes"
     :groups="hasQuery ? groups : undefined"
-    @scroll="onScroll"
+    @scroll="hasQuery && emit('scroll', $event)"
     @scope="emit('scope', $event)"
     @target="emit('target', $event)"
   >
