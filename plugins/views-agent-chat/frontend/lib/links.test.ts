@@ -145,5 +145,8 @@ describe('parseVaultFileLink', () => {
     expect(parseVaultFileLink('')).toBeNull()
     expect(parseVaultFileLink('   ')).toBeNull()
     expect(parseVaultFileLink('numen:?a=1')).toBeNull()
+    expect(parseVaultFileLink('numen:#section')).toBeNull()
+    expect(parseVaultFileLink('numen:notes/100%')).toBeNull()
+    expect(parseVaultFileLink('numen:notes/a.md?view=full#section')).toBe('notes/a.md')
   })
 })
