@@ -2,14 +2,15 @@
 /**
  * One item of an action sheet: an action, a full-width button in the accent or alarm colour, or an option row with its
  * quieter line under its words where it has one. An option with a lead (an avatar) names a thing, so its words are
- * stronger. The current option has a ground, and a check too when it has no lead; one not on the device yet carries a
- * download mark.
+ * stronger. The current option has a ground, and a check too when it has no lead. An away option with a lead
+ * gives its status as the button's description. An away option without a lead carries a download mark.
  */
 import { Check, CloudDownload } from '@lucide/vue'
+import { computed, useId } from 'vue'
 import type { SheetAction, SheetLead } from './ActionSheet.types'
 
 /* --------------------------------- Props ---------------------------------- */
-withDefaults(
+const props = withDefaults(
   defineProps<{
     item: SheetAction
     isOption: boolean
@@ -22,6 +23,10 @@ withDefaults(
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{ act: [] }>()
+
+/* --------------------------------- State ---------------------------------- */
+const awayId = useId()
+const hasAwayLead = computed(() => props.item.isAway === true && props.lead !== undefined)
 </script>
 
 <template>
@@ -42,6 +47,7 @@ const emit = defineEmits<{ act: [] }>()
           }
     "
     :aria-current="isCurrent ? 'true' : undefined"
+    :aria-describedby="hasAwayLead && awayLabel ? awayId : undefined"
     @click="emit('act')"
   >
     <component :is="lead" v-if="lead" :item="item" />
@@ -50,6 +56,7 @@ const emit = defineEmits<{ act: [] }>()
       <span v-if="isOption && item.detail" class="sheet-option__detail">{{ item.detail }}</span>
     </span>
     <Check v-if="isCurrent && !lead" class="sheet-option__check" :size="20" aria-hidden="true" />
+    <span v-else-if="hasAwayLead" :id="awayId" hidden>{{ awayLabel }}</span>
     <CloudDownload
       v-else-if="item.isAway"
       class="sheet-option__away"

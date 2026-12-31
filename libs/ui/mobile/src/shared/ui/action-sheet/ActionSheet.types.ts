@@ -38,7 +38,7 @@ export interface ActionSheetProps {
 
 /**
  * A thing a menu sheet offers to choose, drawn as an avatar with its initial, a name and a quieter line. The current
- * one carries a mark; one that is not on the device yet has an outlined avatar and a download mark.
+ * one carries a mark. An outlined avatar marks a choice that is not on the device yet.
  */
 export interface SheetChoice {
   readonly id: string
