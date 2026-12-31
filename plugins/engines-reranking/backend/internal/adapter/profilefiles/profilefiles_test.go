@@ -141,8 +141,9 @@ func TestLoadReportsInvalidShippedProfiles(t *testing.T) {
 	t.Cleanup(func() { embeddedProfiles = original })
 	for _, data := range []string{`[`, `{"id":"owner/lantern","maxTokens":0,"onnxFile":"m.onnx"}`} {
 		embeddedProfiles = []byte(data)
-		if _, err := (Directory{}).Load(func(file string, err error) { t.Errorf("reported %s: %v", file, err) }); err == nil {
-			t.Errorf("Load accepted shipped profiles %s", data)
+		_, err := (Directory{}).Load(func(file string, err error) { t.Errorf("reported %s: %v", file, err) })
+		if errors.Unwrap(err) == nil {
+			t.Errorf("Load returned %v for %s, want the underlying profile error", err, data)
 		}
 	}
 }
