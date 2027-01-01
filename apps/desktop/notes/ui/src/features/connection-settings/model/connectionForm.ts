@@ -24,7 +24,6 @@ import {
   getStoredSecretKeys,
   isStoredKeyLost,
 } from '@/entities/connection'
-import { t } from '@/shared/lib/t'
 
 /** What the form is made from and where it saves. */
 export interface ConnectionFormInput {
@@ -41,6 +40,7 @@ export interface ConnectionFormState {
   name: string
   values: Record<string, ConnectionValue>
   secrets: Record<string, string>
+  hasSubmitted: boolean
   problem: string
   isSaving: boolean
 }
@@ -50,6 +50,7 @@ export interface ConnectionFormView {
   readonly type: ConnectionTypeInfo | undefined
   readonly fields: readonly ConnectionFieldInfo[]
   readonly storedKeys: readonly string[]
+  readonly missingFields: readonly string[]
   readonly isKeyLost: boolean
 }
 
@@ -60,6 +61,7 @@ function createState(input: ConnectionFormInput): ConnectionFormState {
     name: stored?.name ?? '',
     values: createInitialValues(input.listTypes(), stored),
     secrets: {},
+    hasSubmitted: false,
     problem: '',
     isSaving: false,
   })
@@ -69,13 +71,17 @@ function createView(input: ConnectionFormInput, state: ConnectionFormState) {
   return computed<ConnectionFormView>(() => {
     const type = input.listTypes().find((one) => one.id === state.typeId)
     if (!type) {
-      return { type, fields: [], storedKeys: [], isKeyLost: false }
+      return { type, fields: [], storedKeys: [], missingFields: [], isKeyLost: false }
     }
     const stored = input.getConnection()
+    const storedKeys = getStoredSecretKeys(type, stored, state.values)
     return {
       type,
       fields: getEditableFields(type),
-      storedKeys: getStoredSecretKeys(type, stored, state.values),
+      storedKeys,
+      missingFields: state.hasSubmitted
+        ? getMissingFields(type, state.values, state.secrets, storedKeys)
+        : [],
       isKeyLost: isStoredKeyLost(type, stored, state.values),
     }
   })
@@ -91,6 +97,7 @@ function createActions(
     const target = input.listTypes().find((one) => one.id === id)
     state.values = target ? createFieldValues(target) : {}
     state.secrets = {}
+    state.hasSubmitted = false
     state.problem = ''
   }
 
@@ -115,16 +122,12 @@ function createActions(
 
   /** Sends the form. Resolves to the saved connection, or to none; the reason is in `problem`. */
   const save = async (): Promise<ConnectionInfo | null> => {
-    const { type, storedKeys } = view()
-    if (!type || state.isSaving) return null
-    const missing = getMissingFields(type, state.values, state.secrets, storedKeys)
-    if (missing.length > 0) {
-      const titles = type.fields.filter((one) => missing.includes(one.key)).map((one) => one.title)
-      state.problem = `${t('connections.required')} ${titles.join(', ')}`
-      return null
-    }
-    state.isSaving = true
+    if (state.isSaving) return null
     state.problem = ''
+    state.hasSubmitted = true
+    const { type, missingFields } = view()
+    if (!type || missingFields.length > 0) return null
+    state.isSaving = true
     const answer = await send(type)
     state.isSaving = false
     if (!answer.ok) state.problem = answer.error

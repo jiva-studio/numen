@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createIdentityStore, type LinkInfo } from '@/entities/identity'
+import { formatError } from '@/shared/api/errors'
 import { createFakeCamera } from '@/testing/fakeCamera'
 import {
   click,
@@ -203,7 +204,48 @@ describe('the dialog that joins an identity', () => {
     await click(findButton(/^Paste link$/))
     await enterText(textInputs()[0] as HTMLInputElement, 'nonsense')
     await click(findButton(/^Use link$/))
-    expect(getScreen().get('[role="alert"]').text()).toBe('This text is not the link of a QR code.')
+    const input = textInputs()[0]!
+    const message = getScreen().get('[role="alert"]')
+    expect(message.text()).toBe('This text is not the link of a QR code.')
+    expect(input.value).toBe('nonsense')
+    expect(input.getAttribute('aria-invalid')).toBe('true')
+    expect(input.getAttribute('aria-describedby')).toBe(message.attributes('id'))
+    await enterText(input, 'numen://link?v=1')
+    expect(input.hasAttribute('aria-invalid')).toBe(false)
+    expect(getScreen().find('[role="alert"]').exists()).toBe(false)
+  })
+
+  it('keeps the pasted link and retries it after a network failure', async () => {
+    const link = createLinkInfo({ role: 'joiner', phase: 'waitingForAccept', mode: 'scan' })
+    const failure = new Error('Network unavailable')
+    const startLink = vi.fn()
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValueOnce(await ok(link))
+    await mountWithLink(link, { startLink })
+    const input = textInputs()[0]!
+    expect(input.value).toBe('numen://link?v=1')
+    expect(input.hasAttribute('aria-invalid')).toBe(false)
+    expect(getScreen().get('[role="status"]').text()).toBe(formatError(failure))
+    await click(findButton(/^Use link$/))
+    expect(startLink).toHaveBeenCalledTimes(2)
+    expect(startLink).toHaveBeenLastCalledWith('joiner', 'scan', 'numen://link?v=1')
+    expect(getScreen().text()).toContain(link.deviceName)
+  })
+
+  it('does not mark an edited link invalid when an earlier request fails', async () => {
+    let fail: () => void = () => undefined
+    const startLink = () =>
+      new Promise<Awaited<ReturnType<IdentityCalls['startLink']>>>((resolve) => {
+        fail = () => resolve({ ok: false, error: { error: 'linkTextInvalid', message: 'x' } })
+      })
+    await mountWithLink(createLinkInfo(), { startLink })
+    const input = textInputs()[0]!
+    await enterText(input, 'numen://link?v=2')
+    fail()
+    await flushPromises()
+    expect(input.value).toBe('numen://link?v=2')
+    expect(input.hasAttribute('aria-invalid')).toBe(false)
+    expect(getScreen().find('[role="alert"]').exists()).toBe(false)
   })
 
   it('asks the new device to join the identity and passes the answer on', async () => {

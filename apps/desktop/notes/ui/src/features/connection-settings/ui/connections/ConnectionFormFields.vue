@@ -66,6 +66,7 @@ function getValue(field: ConnectionFieldInfo): ConnectionValue | undefined {
       :key="`${type.id}:${field.key}`"
       :field="field"
       :value="getValue(field)"
+      :problem="view.missingFields.includes(field.key) ? t('connections.required') : ''"
       :is-stored="field.type === CONNECTION_FIELD_TYPE.secret && view.storedKeys.includes(field.key)"
       @update="(value) => onUpdate(field, value)"
     />

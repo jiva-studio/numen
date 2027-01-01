@@ -83,9 +83,10 @@ export const CameraReady: Story = {
     await expect(await canvas.findByText('Scan the code shown on your other device.')).toBeVisible()
     await expect(canvas.queryByRole('textbox')).toBeNull()
     await expect(canvas.getByRole('button', { name: 'Paste link' })).toBeVisible()
-    await waitFor(() => expect(args.calls.start).toHaveBeenCalledWith('joiner', 'scan', QR_TEXT), {
-      timeout: 10_000,
-    })
+    await waitFor(
+      () => expect(args.calls.start).toHaveBeenCalledWith('joiner', 'scan', QR_TEXT, expect.any(Function)),
+      { timeout: 10_000 },
+    )
   },
 }
 
@@ -101,7 +102,7 @@ export const CameraDenied: Story = {
 
 /** The core refuses the text: the reason stays under the field. */
 export const Refused: Story = {
-  args: { calls: createRefusal('This text is not the link of a QR code.') },
+  args: { calls: createRefusal('This text is not the link of a QR code.', true) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement.ownerDocument.body)
     await submitText(canvas, 'nonsense')

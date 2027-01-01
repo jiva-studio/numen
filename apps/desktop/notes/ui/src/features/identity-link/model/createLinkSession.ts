@@ -2,15 +2,27 @@
  * The device link dialog shows the current link and the last problem. A host starts on open.
  * Closing the dialog cancels an active link.
  */
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { runInBackground } from '@numen/ui'
 import type { Result } from '@numen/result'
 import { createLinkPoll, type LinkInfo, type LinkMode, type LinkRole } from '@/entities/identity'
 import type { LinkCalls } from '../lib/types'
 
+function createLinkProblem() {
+  const problem = reactive({
+    message: '',
+    invalidText: undefined as string | undefined,
+    clear(): void {
+      problem.message = ''
+      problem.invalidText = undefined
+    },
+  })
+  return problem
+}
+
 export function createLinkSession(getCalls: () => LinkCalls, role: LinkRole, stallMs?: number) {
   const link = ref<LinkInfo | undefined>(undefined)
-  const problem = ref('')
+  const problem = createLinkProblem()
   const isBusy = ref(false)
   const isStalled = ref(false)
   let lastMode: LinkMode = 'show'
@@ -26,7 +38,7 @@ export function createLinkSession(getCalls: () => LinkCalls, role: LinkRole, sta
       link.value = info
     },
     onStartError: (error) => {
-      problem.value = error
+      problem.message = error
     },
     onStalled: () => {
       isStalled.value = true
@@ -41,10 +53,14 @@ export function createLinkSession(getCalls: () => LinkCalls, role: LinkRole, sta
     const started = generation
     link.value = undefined
     isStalled.value = false
-    problem.value = ''
+    problem.clear()
     isBusy.value = true
     try {
-      await poll.start(() => getCalls().start(role, mode, scannedText))
+      await poll.start(() =>
+        getCalls().start(role, mode, scannedText, () => {
+          if (!isDisposed && started === generation) problem.invalidText = scannedText
+        }),
+      )
     } finally {
       if (started === generation) isBusy.value = false
     }
@@ -56,7 +72,7 @@ export function createLinkSession(getCalls: () => LinkCalls, role: LinkRole, sta
     try {
       const answer = await call()
       if (isDisposed || started !== generation) return
-      problem.value = answer.ok ? '' : answer.error
+      problem.message = answer.ok ? '' : answer.error
     } finally {
       if (!isDisposed && started === generation) isBusy.value = false
     }

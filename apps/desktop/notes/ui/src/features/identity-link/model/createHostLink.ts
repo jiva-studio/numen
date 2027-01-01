@@ -30,7 +30,7 @@ export function createHostLink(options: HostLinkOptions) {
   const state = computed<HostState>(() => ({
     view: view.value,
     link: session.link.value,
-    problem: session.problem.value,
+    problem: session.problem.message,
     isBusy: session.isBusy.value,
     extra:
       view.value === 'qr' || view.value === 'preparing'

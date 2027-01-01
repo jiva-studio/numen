@@ -26,7 +26,7 @@ export function useLinkActions(
       role,
       isScanning: role === 'joiner',
       isStalled: session.isStalled.value,
-      hasProblem: session.problem.value !== '',
+      hasProblem: session.problem.message !== '',
     }),
   )
   const run = (work: Promise<void>): void => runInBackground(work, ignore)

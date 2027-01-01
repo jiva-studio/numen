@@ -83,7 +83,7 @@ describe('createLinkSession', () => {
         Promise.resolve({ ok: false, error: { error: 'linkTextInvalid', message: 'x' } }),
     })
     await session.start('scan', 'x')
-    expect(session.problem.value).toBe('This text is not the link of a QR code.')
+    expect(session.problem.message).toBe('This text is not the link of a QR code.')
   })
 
   it('cancels an active link when the dialog closes', async () => {

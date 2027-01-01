@@ -5,7 +5,7 @@
  * when the form opens, whether or not a key is stored; the stored key is never shown.
  */
 import { computed, useId } from 'vue'
-import { NumberField, Select, Switch, type SelectChoice } from '@numen/ui'
+import { FieldMessage, NumberField, Select, Switch, type SelectChoice } from '@numen/ui'
 import { CONNECTION_FIELD_TYPE, type ConnectionFieldInfo, type ConnectionValue } from '@/entities/connection'
 import { t } from '@/shared/lib/t'
 
@@ -13,6 +13,7 @@ import { t } from '@/shared/lib/t'
 const props = defineProps<{
   field: ConnectionFieldInfo
   value: ConnectionValue | undefined
+  problem: string
   isStored?: boolean
 }>()
 
@@ -24,6 +25,10 @@ const emit = defineEmits<{
 const SECRET_MASK = '••••••••'
 
 const id = useId()
+const messageId = useId()
+const errorAttrs = computed(() =>
+  props.problem ? { 'aria-invalid': true, 'aria-describedby': messageId } : {},
+)
 const choices = computed<readonly SelectChoice[]>(() =>
   props.field.options.map((one) => ({ id: one.value, text: one.title })),
 )
@@ -43,11 +48,13 @@ function onInput(event: Event): void {
       v-if="field.type === CONNECTION_FIELD_TYPE.boolean"
       :model-value="value === true"
       :aria-label="field.title"
+      v-bind="errorAttrs"
       @update:model-value="(next) => emit('update', next)"
     />
     <NumberField
       v-else-if="field.type === CONNECTION_FIELD_TYPE.number"
       :id="id"
+      v-bind="errorAttrs"
       :model-value="typeof value === 'number' ? value : null"
       :min="field.min ?? Number.MIN_SAFE_INTEGER"
       :max="field.max ?? Number.MAX_SAFE_INTEGER"
@@ -56,6 +63,9 @@ function onInput(event: Event): void {
     />
     <Select
       v-else-if="field.type === CONNECTION_FIELD_TYPE.enum"
+      :id="id"
+      :problem="problem"
+      :aria-describedby="problem ? messageId : undefined"
       :model-value="text"
       :choices="choices"
       :name="field.title"
@@ -67,6 +77,7 @@ function onInput(event: Event): void {
     <div v-else-if="field.type === CONNECTION_FIELD_TYPE.secret" class="connection-field__secret">
       <input
         :id="id"
+        v-bind="errorAttrs"
         class="connection-field__input"
         type="password"
         autocomplete="off"
@@ -78,6 +89,7 @@ function onInput(event: Event): void {
     <input
       v-else
       :id="id"
+      v-bind="errorAttrs"
       class="connection-field__input"
       :class="{ 'connection-field__input--address': field.isAddress }"
       type="text"
@@ -86,6 +98,7 @@ function onInput(event: Event): void {
       @input="onInput"
     />
 
+    <FieldMessage :id="messageId" :text="problem" is-error />
   </div>
 </template>
 
@@ -132,4 +145,7 @@ function onInput(event: Event): void {
   outline: var(--numen-stroke) solid var(--numen-accent);
 }
 
+.connection-field__input[aria-invalid='true'] {
+  border-color: var(--numen-alarm);
+}
 </style>

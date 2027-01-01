@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** What a link of a new device draws in each view after the scan: a status, its own name and fingerprint, the account, the end. */
 import { computed } from 'vue'
-import { ErrorState } from '@numen/ui'
+import { ErrorState, Toast } from '@numen/ui'
 import type { LinkInfo } from '@/entities/identity'
 import type { Fact } from '../../lib/types'
 import { getLinkReason } from '../../lib/linkReason'
@@ -67,9 +67,7 @@ const isOwnShown = computed(() => isOwnFactsView(props.view))
       :message="getLinkReason(link?.reason)"
     />
     <LinkStatus v-else :title="t('link.linkingTitle')" :detail="t('link.linkingDetail')" />
-    <p v-if="problem !== '' && view !== 'refused'" role="alert" class="link-progress__problem">
-      {{ problem }}
-    </p>
+    <Toast v-if="problem && view !== 'refused' && view !== 'failed' && view !== 'stalled'" :text="problem" />
   </div>
 </template>
 
@@ -78,10 +76,5 @@ const isOwnShown = computed(() => isOwnFactsView(props.view))
   display: flex;
   flex-direction: column;
   gap: var(--numen-inset-wide);
-}
-
-.link-progress__problem {
-  margin: 0;
-  color: var(--numen-alarm);
 }
 </style>

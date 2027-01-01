@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** A labelled input in the style of the fields of the identity dialogs, with room at its right for a button. */
 import { useId } from 'vue'
+import { FieldMessage } from '@numen/ui'
 import type { LinkFieldProps } from './LinkField.types'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -10,6 +11,7 @@ const emit = defineEmits<{ (e: 'update:modelValue', value: string): void }>()
 
 /* --------------------------------- State ---------------------------------- */
 const inputId = useId()
+const messageId = useId()
 
 /* -------------------------------- Handlers -------------------------------- */
 function onInput(event: Event): void {
@@ -24,6 +26,8 @@ function onInput(event: Event): void {
       <input
         :id="inputId"
         :aria-label="isLabelHidden ? label : undefined"
+        :aria-invalid="problem ? true : undefined"
+        :aria-describedby="problem ? messageId : undefined"
         class="link-field__input"
         :class="{ 'link-field__input--mono': isMono }"
         type="text"
@@ -39,6 +43,7 @@ function onInput(event: Event): void {
       />
       <slot />
     </div>
+    <FieldMessage :id="messageId" :text="problem ?? ''" is-error />
   </div>
 </template>
 
@@ -81,5 +86,9 @@ function onInput(event: Event): void {
 
 .link-field__input:focus {
   outline: var(--numen-stroke) solid var(--numen-accent);
+}
+
+.link-field__input[aria-invalid='true'] {
+  border-color: var(--numen-alarm);
 }
 </style>

@@ -290,7 +290,35 @@ describe('the Add dialog', () => {
     await click(findButton(/^save$/i))
 
     expect(installation.connections.edits.create).not.toHaveBeenCalled()
-    expect(dialog().querySelector('[role="alert"]')?.textContent).toContain('API key')
+    const key = maskedInputs(dialog())[0]!
+    const error = dialog().querySelector('[role="alert"]')
+    expect(error?.textContent).toBe('Required.')
+    expect(key.getAttribute('aria-invalid')).toBe('true')
+    expect(key.getAttribute('aria-describedby')).toBe(error?.id)
+    await enterText(key, 'sk-secret-1')
+    expect(dialog().querySelector('[role="alert"]')).toBeNull()
+    expect(key.hasAttribute('aria-invalid')).toBe(false)
+    dispose(wrapper)
+  })
+
+  it('keeps the other field error while one missing value is corrected', async () => {
+    const required = type('sample/required', 'Required fields', [
+      field({ key: 'baseUrl', title: 'Address', isAddress: true, isRequired: true }),
+      field({ key: 'apiKey', title: 'API key', type: 'secret', isRequired: true }),
+    ])
+    const { wrapper } = mountPage([], [required])
+    await flushPromises()
+    await click(findButton(/add connection/i))
+    const address = textInputs(dialog())[1]!
+    const key = maskedInputs(dialog())[0]!
+    expect(dialog().querySelector('[role="alert"]')).toBeNull()
+    await click(findButton(/^save$/i))
+    expect(address.getAttribute('aria-invalid')).toBe('true')
+    expect(key.getAttribute('aria-invalid')).toBe('true')
+    await enterText(address, 'https://service.example/v1')
+    expect(address.hasAttribute('aria-invalid')).toBe(false)
+    expect(key.getAttribute('aria-invalid')).toBe('true')
+    expect(dialog().querySelectorAll('[role="alert"]')).toHaveLength(1)
     dispose(wrapper)
   })
 
@@ -315,20 +343,29 @@ describe('the Add dialog', () => {
     dispose(wrapper)
   })
 
-  it('keeps the dialog open and shows the reason when the core refuses', async () => {
-    const createConnection = vi.fn(() =>
-      Promise.resolve(asFailure('Another connection has this name.')),
-    )
+  it('keeps the draft and retries after a failed save', async () => {
+    const createConnection = vi.fn()
+      .mockResolvedValueOnce(asFailure('Connection unavailable.'))
+      .mockResolvedValueOnce(asValue(connection()))
     const { wrapper } = mountPage([], [SERVICE], { create: createConnection })
     await flushPromises()
     await click(findButton(/add connection/i))
-    await enterText(maskedInputs(dialog())[0]!, 'sk-secret-1')
+    const name = textInputs(dialog())[0]!
+    const key = maskedInputs(dialog())[0]!
+    await enterText(name, 'Work')
+    await enterText(key, 'sk-secret-1')
 
     await click(findButton(/^save$/i))
 
-    expect(dialog().querySelector('[role="alert"]')?.textContent).toBe(
-      'Another connection has this name.',
-    )
+    expect(getRoot().querySelector('[role="status"]')?.textContent).toBe('Connection unavailable.')
+    expect(name.value).toBe('Work')
+    expect(key.value).toBe('sk-secret-1')
+    expect(key.hasAttribute('aria-invalid')).toBe(false)
+    expect(dialog().querySelector('[role="alert"]')).toBeNull()
+    await click(findButton(/^save$/i))
+    expect(createConnection).toHaveBeenCalledTimes(2)
+    expect(createConnection.mock.calls[1]).toStrictEqual(createConnection.mock.calls[0])
+    expect(getRoot().querySelector('[role="dialog"]')).toBeNull()
     dispose(wrapper)
   })
 
