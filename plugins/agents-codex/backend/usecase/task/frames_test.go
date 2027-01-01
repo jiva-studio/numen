@@ -33,20 +33,20 @@ func TestTheFailureMessageIsTheErrorTheProgramWroteElseItsLastLine(t *testing.T)
 
 func TestThreadScope(t *testing.T) {
 	var store sessions
-	key := getSessionKey("vault", "chat", "agent", "model")
+	key := getSessionKey("vault", "chat", "agent", "codex", "model")
 	store.record(t.Context(), key, "thread")
 	for _, other := range []string{
-		getSessionKey("other", "chat", "agent", "model"),
-		getSessionKey("vault", "other", "agent", "model"),
-		getSessionKey("vault", "chat", "other", "model"),
-		getSessionKey("vault", "chat", "agent", "other"),
-		getSessionKey("vault", "", "agent", "model"),
+		getSessionKey("other", "chat", "agent", "codex", "model"),
+		getSessionKey("vault", "other", "agent", "codex", "model"),
+		getSessionKey("vault", "chat", "other", "codex", "model"),
+		getSessionKey("vault", "chat", "agent", "codex", "other"),
+		getSessionKey("vault", "", "agent", "codex", "model"),
 	} {
 		if got := store.get(other); got != "" {
 			t.Fatalf("another scope retrieved %q", got)
 		}
 	}
-	if got := store.get(getSessionKey("vault", "chat", "agent", "model")); got != "thread" {
+	if got := store.get(getSessionKey("vault", "chat", "agent", "codex", "model")); got != "thread" {
 		t.Fatalf("thread = %q, want thread", got)
 	}
 	store.forget(key)
@@ -67,8 +67,8 @@ func TestForgettingOneThreadKeepsTheOtherInOrder(t *testing.T) {
 
 func TestForgetVaultRejectsLateThreadAndKeepsOtherVaults(t *testing.T) {
 	runner := &Runner{deps: Dependencies{}, threads: sessions{}}
-	key := getSessionKey("one", "chat", "agent", "model")
-	other := getSessionKey("one-more", "chat", "agent", "model")
+	key := getSessionKey("one", "chat", "agent", "codex", "model")
+	other := getSessionKey("one-more", "chat", "agent", "codex", "model")
 	ctx, finish := runner.threads.begin(t.Context(), "one")
 	defer finish()
 	otherContext, finishOther := runner.threads.begin(t.Context(), "one-more")

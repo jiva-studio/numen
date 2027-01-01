@@ -11,11 +11,11 @@ import (
 // maxSessions is how many conversations the plugin keeps the thread of.
 const maxSessions = 64
 
-func getSessionKey(vaultID, conversationID, connectionID, model string) string {
+func getSessionKey(vaultID, conversationID, connectionID, program, model string) string {
 	if conversationID == "" {
 		return ""
 	}
-	return strconv.Quote(vaultID) + strconv.Quote(conversationID) + strconv.Quote(connectionID) + strconv.Quote(model)
+	return strconv.Quote(vaultID) + strconv.Quote(conversationID) + strconv.Quote(connectionID) + strconv.Quote(program) + strconv.Quote(model)
 }
 
 // sessions keeps the thread of the program each conversation continues, the most recently recorded ones
@@ -44,7 +44,7 @@ func (s *sessions) begin(ctx context.Context, vaultID string) (context.Context, 
 }
 
 // ForgetVault cancels active tasks and drops their local thread associations.
-func (r *Runner) ForgetVault(_ context.Context, vaultID string) error {
+func (r *Runner) ForgetVault(ctx context.Context, vaultID string) error {
 	s := &r.threads
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -61,7 +61,7 @@ func (r *Runner) ForgetVault(_ context.Context, vaultID string) error {
 		delete(s.byKey, key)
 		return true
 	})
-	return nil
+	return r.deps.Bindings.ForgetVault(ctx, vaultID)
 }
 
 func (s *sessions) get(key string) string {

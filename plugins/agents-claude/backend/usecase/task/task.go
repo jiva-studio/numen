@@ -7,6 +7,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -37,6 +38,7 @@ type Settings interface {
 
 // Dependencies are what a Runner needs. Without Tools, a task is served no tool.
 type Dependencies struct {
+	Bindings    *contract.SessionStore
 	Settings    Settings
 	Finder      ports.ProgramFinder
 	Reasoning   Reasoning
@@ -100,40 +102,81 @@ func (r *Runner) RunTask(
 	if err != nil {
 		return nil, readFailure(ctx, connection.NewStopError(connection.ReasonUnavailable))
 	}
-	tooling, err := r.serveTools(runCtx, listed, request, call.ConnectionID)
+	frames := newTurn(indexTools(listed), r.deps.Arguments, send)
+	tooling, err := r.serveTools(runCtx, listed, request, call.ConnectionID, frames)
 	if err != nil {
 		return nil, readFailure(ctx, connection.NewStopError(connection.ReasonUnavailable))
 	}
 	served, configFile, servers := tooling.served, tooling.configFile, tooling.servers
 	defer r.releaseTools(ctx, served, configFile)
 
-	key := ""
-	if request.GetConversation() != "" {
-		key = request.GetConversation() + "\x00" + call.ConnectionID
-	}
 	values := r.deps.Settings.Get()
 	modelName, level := r.chooseModel(call)
-	args := arguments.Build(arguments.Options{
+	binding, err := r.deps.Bindings.Begin(runCtx, request, call, program, modelName)
+	if err != nil {
+		return nil, err
+	}
+	key, session := "", binding.GetSessionID()
+	if request.GetSavedTurn() == nil && request.GetConversation() != "" {
+		key = strconv.Quote(request.GetVaultId()) + strconv.Quote(request.GetConversation()) + strconv.Quote(call.ConnectionID) + strconv.Quote(program) + strconv.Quote(modelName)
+		session = r.deps.Sessions.Get(key)
+		r.deps.Sessions.Set(key, "")
+	}
+	var sessionID string
+	defer func() { r.deps.Runs.KeepError(binding.Finish(runCtx, sessionID)) }()
+	options := arguments.Options{
 		Instructions: writeInstructions(listed), Model: modelName, Reasoning: level, Configuration: configFile,
-		Session: r.deps.Sessions.Get(key), Turns: 0, Tools: listNames(listed), Servers: servers, MayReadHooks: values.MayReadHooks,
-	})
-	frames := newTurn(indexTools(listed), r.deps.Arguments, send)
-	reason, err := r.runProgram(runCtx, program, args, writePrompt(request), frames, stream.Options{
-		Record: func(session string) { r.deps.Sessions.Set(key, session) }, ExpectsVault: configFile != "",
-	})
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return nil, ctxErr
+		Session: session, Turns: 0, Tools: listNames(listed), Servers: servers, MayReadHooks: values.MayReadHooks,
+	}
+	done, err := r.runSession(runCtx, program, options, request, frames)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if err == nil && done.GetStopReason() == contract.StopReason_STOP_REASON_END_TURN {
+		sessionID = frames.session
+		r.deps.Sessions.Set(key, sessionID)
+	}
+	return done, err
+}
+
+func (r *Runner) runSession(ctx context.Context, program string, options arguments.Options, request *contract.TaskRequest, frames *turn) (*contract.TaskDone, error) {
+	prompt := writePrompt(request)
+	if options.Session == "" {
+		prompt = writeHistoryPrompt(request, prompt)
+	}
+	streamOptions := stream.Options{
+		Record: func(id string) { frames.session = id }, ExpectsVault: options.Configuration != "",
+	}
+	reason, err := r.runProgram(ctx, program, arguments.Build(options), prompt, frames, streamOptions)
+	if err == nil && isSessionMissing(ctx, options.Session, reason, frames) {
+		options.Session = ""
+		reason, err = r.runProgram(ctx, program, arguments.Build(options), writeHistoryPrompt(request, prompt), frames, streamOptions)
 	}
 	if frames.sendErr != nil {
 		return nil, frames.sendErr
 	}
-	if err != nil {
-		return nil, readFailure(ctx, err)
-	}
-	if runCtx.Err() != nil {
+	if ctx.Err() != nil {
 		return nil, connection.NewStopError(connection.ReasonUnavailable)
 	}
+	if err != nil {
+		if frames.hasInvokedTool.Load() || frames.isSent {
+			return nil, connection.NewStopError(connection.ReasonUnavailable)
+		}
+		return nil, readFailure(ctx, err)
+	}
 	return endTurn(frames, reason)
+}
+
+func isSessionMissing(ctx context.Context, session, reason string, frames *turn) bool {
+	return session != "" && reason == "No conversation found with session ID: "+session &&
+		ctx.Err() == nil && frames.session == "" && !frames.isSent && !frames.hasInvokedTool.Load()
+}
+
+func writeHistoryPrompt(request *contract.TaskRequest, prompt string) string {
+	if history := contract.GetHistoryPrompt(request); history != "" {
+		return history + "\n" + prompt
+	}
+	return prompt
 }
 
 func endTurn(frames *turn, reason string) (*contract.TaskDone, error) {
@@ -270,13 +313,14 @@ type toolAccess struct {
 }
 
 func (r *Runner) serveTools(
-	ctx context.Context, listed []*tools.ToolInfo, request *contract.TaskRequest, connectionID string,
+	ctx context.Context, listed []*tools.ToolInfo, request *contract.TaskRequest, connectionID string, frames *turn,
 ) (toolAccess, error) {
 	if len(listed) == 0 {
 		return toolAccess{}, nil
 	}
 	toolContext, vaultID := maps.Clone(request.GetToolContext()), request.GetVaultId()
 	served, err := r.deps.ToolServer.Serve(ctx, listed, func(ctx context.Context, name string, arguments []byte) (*tools.CallResponse, error) {
+		frames.hasInvokedTool.Store(true)
 		return r.deps.Tools.InvokeTool(ctx, tools.Call{Name: name, Arguments: arguments, Context: toolContext, VaultID: vaultID, ConnectionID: connectionID})
 	})
 	if err != nil {
@@ -287,6 +331,12 @@ func (r *Runner) serveTools(
 		return toolAccess{}, errors.Join(err, served.Close(context.WithoutCancel(ctx)))
 	}
 	return toolAccess{served: served, configFile: configFile, servers: servers}, nil
+}
+
+// ForgetVault removes the session associations of the vault.
+func (r *Runner) ForgetVault(ctx context.Context, vaultID string) error {
+	r.deps.Sessions.ForgetVault(vaultID)
+	return r.deps.Bindings.ForgetVault(ctx, vaultID)
 }
 
 // Close ends every run, waits for it, refuses further runs and removes the folder of the runs. It returns

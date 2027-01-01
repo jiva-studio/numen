@@ -3,6 +3,8 @@ package sessionstore
 
 import (
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 )
 
@@ -27,7 +29,7 @@ func (s *Store) Get(key string) string {
 }
 
 func (s *Store) Set(key, session string) {
-	if key == "" || session == "" {
+	if key == "" {
 		return
 	}
 	s.mu.Lock()
@@ -36,6 +38,10 @@ func (s *Store) Set(key, session string) {
 		s.byKey = map[string]string{}
 	}
 	s.order = slices.DeleteFunc(s.order, func(one string) bool { return one == key })
+	if session == "" {
+		delete(s.byKey, key)
+		return
+	}
 	s.order = append(s.order, key)
 	s.byKey[key] = session
 	for len(s.order) > maxSessions {
@@ -46,3 +52,16 @@ func (s *Store) Set(key, session string) {
 
 // New returns an empty store.
 func New() *Store { return &Store{mu: sync.Mutex{}, byKey: nil, order: nil} }
+
+func (s *Store) ForgetVault(vaultID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	prefix := strconv.Quote(vaultID)
+	s.order = slices.DeleteFunc(s.order, func(key string) bool {
+		if !strings.HasPrefix(key, prefix) {
+			return false
+		}
+		delete(s.byKey, key)
+		return true
+	})
+}

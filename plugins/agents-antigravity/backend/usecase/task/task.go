@@ -9,6 +9,7 @@ import (
 	"io"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -30,9 +31,10 @@ const (
 )
 
 var (
-	errNotInstalled  = errors.New("antigravity is not installed")
-	errNoOutput      = errors.New("the program ended without output")
-	errEmptyResponse = errors.New("the program ended the answer with no text")
+	errNotInstalled        = errors.New("antigravity is not installed")
+	errMissingConversation = errors.New("conversation not found")
+	errNoOutput            = errors.New("the program ended without output")
+	errEmptyResponse       = errors.New("the program ended the answer with no text")
 )
 
 // Settings is what the runner reads of the settings of the plugin.
@@ -42,6 +44,7 @@ type Settings interface {
 
 // Dependencies are what a Runner needs. Without Tools, a task is served no tool.
 type Dependencies struct {
+	Bindings   *contract.SessionStore
 	Settings   Settings
 	Program    Program
 	Models     Models
@@ -97,7 +100,8 @@ func (r *Runner) RunTask(
 	if err != nil {
 		return nil, readFailure(ctx, connection.NewStopError(connection.ReasonUnavailable))
 	}
-	served, err := r.serveTools(runCtx, listed, request, call.ConnectionID)
+	frames := newTurn(indexTools(listed), r.deps.Arguments, send)
+	served, err := r.serveTools(runCtx, listed, request, call.ConnectionID, frames)
 	if err != nil {
 		return nil, readFailure(ctx, connection.NewStopError(connection.ReasonUnavailable))
 	}
@@ -109,30 +113,68 @@ func (r *Runner) RunTask(
 		defer r.releaseTools(ctx, served)
 		run.ToolsURL, run.ToolsToken = served.GetURL(), served.GetToken()
 	}
-	key := ""
-	if request.GetConversation() != "" {
-		key = request.GetConversation() + "\x00" + call.ConnectionID
-	}
-	run.Session = r.sessions.get(key)
-	command, err := r.deps.Program.MakeTaskCommand(program, run)
+	binding, err := r.deps.Bindings.Begin(runCtx, request, call, program, run.Model)
 	if err != nil {
-		return nil, readFailure(ctx, connection.NewStopError(connection.ReasonUnavailable))
+		return nil, err
 	}
-	frames := newTurn(indexTools(listed), r.deps.Arguments, send)
-	reason, err := r.runProgram(runCtx, command, frames, func(session string) { r.sessions.set(key, session) })
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return nil, ctxErr
+	key := ""
+	run.Session = binding.GetSessionID()
+	if request.GetSavedTurn() == nil && request.GetConversation() != "" {
+		key = strconv.Quote(request.GetVaultId()) + strconv.Quote(request.GetConversation()) + strconv.Quote(call.ConnectionID) + strconv.Quote(program) + strconv.Quote(run.Model)
+		run.Session = r.sessions.get(key)
+		r.sessions.set(key, "")
+	}
+	var sessionID string
+	defer func() { r.deps.Runs.KeepError(binding.Finish(runCtx, sessionID)) }()
+	if run.Session == "" {
+		run.Prompt = writeHistoryPrompt(request, run.Prompt)
+	}
+	done, err := r.runSession(runCtx, program, run, request, frames)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if err == nil {
+		sessionID = frames.session
+		r.sessions.set(key, sessionID)
+	}
+	return done, err
+}
+
+func writeHistoryPrompt(request *contract.TaskRequest, prompt string) string {
+	if history := contract.GetHistoryPrompt(request); history != "" {
+		return history + "\n" + prompt
+	}
+	return prompt
+}
+
+func (r *Runner) runSession(ctx context.Context, program string, run Run, request *contract.TaskRequest, frames *turn) (*contract.TaskDone, error) {
+	reason, err := r.runTurn(ctx, program, run, frames)
+	if run.Session != "" && errors.Is(err, errMissingConversation) && ctx.Err() == nil && !frames.hasInvokedTool.Load() {
+		run.Session = ""
+		run.Prompt = writeHistoryPrompt(request, run.Prompt)
+		reason, err = r.runTurn(ctx, program, run, frames)
 	}
 	if frames.sendErr != nil {
 		return nil, frames.sendErr
 	}
-	if err != nil {
-		return nil, readFailure(ctx, err)
-	}
-	if runCtx.Err() != nil {
+	if ctx.Err() != nil {
 		return nil, connection.NewStopError(connection.ReasonUnavailable)
 	}
+	if err != nil {
+		if frames.hasInvokedTool.Load() {
+			return nil, connection.NewStopError(connection.ReasonUnavailable)
+		}
+		return nil, readFailure(ctx, err)
+	}
 	return endTurn(frames, reason)
+}
+
+func (r *Runner) runTurn(ctx context.Context, program string, run Run, frames *turn) (string, error) {
+	command, err := r.deps.Program.MakeTaskCommand(program, run)
+	if err != nil {
+		return "", connection.NewStopError(connection.ReasonUnavailable)
+	}
+	return r.runProgram(ctx, command, frames, func(session string) { frames.session = session })
 }
 
 func endTurn(frames *turn, reason string) (*contract.TaskDone, error) {
@@ -242,6 +284,9 @@ func (r *Runner) runProgram(ctx context.Context, command Command, out output, re
 		return "", nil
 	default:
 	}
+	if waitErr != nil && !read.isWritten && read.scanErr == nil && strings.EqualFold(strings.TrimSpace(proc.Stderr()), errMissingConversation.Error()) {
+		return "", errMissingConversation
+	}
 	return getRunReason(sink, read, waitErr, proc.Stderr()), nil
 }
 
@@ -299,14 +344,21 @@ func (r *Runner) listTools(ctx context.Context) ([]*tools.ToolInfo, error) {
 	return listed.Tools, nil
 }
 
-func (r *Runner) serveTools(ctx context.Context, listed []*tools.ToolInfo, request *contract.TaskRequest, connectionID string) (ServedTools, error) {
+func (r *Runner) serveTools(ctx context.Context, listed []*tools.ToolInfo, request *contract.TaskRequest, connectionID string, frames *turn) (ServedTools, error) {
 	if len(listed) == 0 {
 		return nil, nil
 	}
 	toolContext, vaultID := maps.Clone(request.GetToolContext()), request.GetVaultId()
 	return r.deps.ToolServer.Serve(ctx, listed, func(ctx context.Context, name string, arguments []byte) (*tools.CallResponse, error) {
+		frames.hasInvokedTool.Store(true)
 		return r.deps.Tools.InvokeTool(ctx, tools.Call{Name: name, Arguments: arguments, Context: toolContext, VaultID: vaultID, ConnectionID: connectionID})
 	})
+}
+
+// ForgetVault removes the session associations of the vault.
+func (r *Runner) ForgetVault(ctx context.Context, vaultID string) error {
+	r.sessions.forgetVault(vaultID)
+	return r.deps.Bindings.ForgetVault(ctx, vaultID)
 }
 
 // Close ends every run, waits for it and refuses further runs. It returns the errors of ending the

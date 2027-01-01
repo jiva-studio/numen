@@ -647,3 +647,65 @@ func TestATaskStopsWhenTheHostDoesNotListItsToolsInTenSeconds(t *testing.T) {
 		}
 	})
 }
+
+type savedSessions struct{ data []byte }
+
+func (s *savedSessions) ReadCache(context.Context, string) ([]byte, bool, error) {
+	return s.data, s.data != nil, nil
+}
+
+func (s *savedSessions) WriteCache(_ context.Context, _ string, data []byte) error {
+	s.data = data
+	return nil
+}
+
+func createSavedRequest(parent, answer string) *contract.TaskRequest {
+	return &contract.TaskRequest{
+		Conversation: "chat", VaultId: "vault", Prompt: "new question",
+		SavedTurn: &contract.SavedTurn{ParentId: parent, AnswerId: answer},
+		History: []*contract.HistoryMessage{
+			{Role: contract.HistoryRole_HISTORY_ROLE_PERSON, Text: "previous question"},
+			{Role: contract.HistoryRole_HISTORY_ROLE_AGENT, Text: "previous answer"},
+		},
+	}
+}
+
+func TestResumeASavedThreadAfterRestart(t *testing.T) {
+	cache := &savedSessions{}
+	commands := &recordingCommands{}
+	launcher := &scriptedLauncher{runs: []func(context.Context, task.Command) (task.Process, error){
+		func(context.Context, task.Command) (task.Process, error) {
+			return &stubProcess{stdout: `{"type":"thread.started","thread_id":"thread-1"}` + "\n"}, nil
+		},
+		func(context.Context, task.Command) (task.Process, error) {
+			return &stubProcess{stdout: `{"type":"thread.started","thread_id":"thread-1"}` + "\n"}, nil
+		},
+		func(context.Context, task.Command) (task.Process, error) {
+			return &stubProcess{stderr: "error: thread/resume: no rollout found", waitErr: errors.New("exit 1")}, nil
+		},
+		func(context.Context, task.Command) (task.Process, error) {
+			return &stubProcess{stdout: `{"type":"thread.started","thread_id":"thread-2"}` + "\n"}, nil
+		},
+	}}
+	for _, request := range []*contract.TaskRequest{createSavedRequest("", "one"), createSavedRequest("one", "two"), createSavedRequest("two", "three")} {
+		runner, err := task.New(task.Dependencies{
+			Bindings: contract.NewSessionStore(func(string) contract.SessionCache { return cache }),
+			Settings: noSettings{}, Finder: stubFinder{path: "/opt/codex"}, Commands: commands, Launcher: launcher,
+			Arguments: toolarguments.Codec{}, ToolServer: stuckServer{}, Runs: newRuns(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = runner.RunTask(t.Context(), connection.Call{ConnectionID: "conn"}, request, func(*contract.TaskFrame) error { return nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := runner.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(commands.specs) != 4 || commands.specs[1].Thread != "thread-1" || commands.specs[1].Prompt != "new question" ||
+		commands.specs[2].Thread != "thread-1" || commands.specs[3].Thread != "" || !strings.Contains(commands.specs[3].Prompt, "previous answer") {
+		t.Fatalf("runs = %+v", commands.specs)
+	}
+}

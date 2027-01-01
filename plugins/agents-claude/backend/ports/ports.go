@@ -65,4 +65,5 @@ type Sessions interface {
 	Get(key string) string
 	// Set records the session of the conversation.
 	Set(key, session string)
+	ForgetVault(vaultID string)
 }

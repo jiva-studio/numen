@@ -529,8 +529,70 @@ func TestAnAnswerThatFailsReturnsTheErrorTheProgramWrote(t *testing.T) {
 	}
 }
 
+func (*memorySessions) ForgetVault(string) {}
+
 type memorySessions struct{ byKey map[string]string }
 
 func (m *memorySessions) Get(key string) string { return m.byKey[key] }
 
 func (m *memorySessions) Set(key, session string) { m.byKey[key] = session }
+
+type savedSessions struct{ data []byte }
+
+func (s *savedSessions) ReadCache(context.Context, string) ([]byte, bool, error) {
+	return s.data, s.data != nil, nil
+}
+
+func (s *savedSessions) WriteCache(_ context.Context, _ string, data []byte) error {
+	s.data = data
+	return nil
+}
+
+func createSavedRequest(parent, answer string) *contract.TaskRequest {
+	return &contract.TaskRequest{
+		Conversation: "chat", VaultId: "vault", Prompt: "new question",
+		SavedTurn: &contract.SavedTurn{ParentId: parent, AnswerId: answer},
+		History: []*contract.HistoryMessage{
+			{Role: contract.HistoryRole_HISTORY_ROLE_PERSON, Text: "previous question"},
+			{Role: contract.HistoryRole_HISTORY_ROLE_AGENT, Text: "previous answer"},
+		},
+	}
+}
+
+type recordedLauncher struct {
+	calls []ports.Launch
+}
+
+func (l *recordedLauncher) Launch(_ context.Context, args ports.Launch) (ports.Process, error) {
+	l.calls = append(l.calls, args)
+	if len(l.calls) == 3 {
+		return &stubProcess{output: io.NopCloser(strings.NewReader("")), stderr: "Error: No conversation found with session ID: session-1", waitErr: errors.New("exit 1")}, nil
+	}
+	return &stubProcess{output: io.NopCloser(strings.NewReader(`{"type":"system","subtype":"init","session_id":"session-1"}` + "\n"))}, nil
+}
+
+func TestResumeASavedSessionAfterRestart(t *testing.T) {
+	cache := &savedSessions{}
+	launcher := &recordedLauncher{}
+	for _, request := range []*contract.TaskRequest{createSavedRequest("", "one"), createSavedRequest("one", "two"), createSavedRequest("two", "three")} {
+		deps := newValidDeps()
+		deps.Launcher = launcher
+		deps.Bindings = contract.NewSessionStore(func(string) contract.SessionCache { return cache })
+		runner, err := New(deps)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = runner.RunTask(t.Context(), connection.Call{ConnectionID: "conn"}, request, func(*contract.TaskFrame) error { return nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := runner.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	calls := launcher.calls
+	if len(calls) != 4 || !slices.Contains(calls[1].Args, "session-1") || calls[1].Input != "new question" ||
+		!slices.Contains(calls[2].Args, "session-1") || slices.Contains(calls[3].Args, "--resume") || !strings.Contains(calls[3].Input, "previous answer") {
+		t.Fatalf("runs = %+v", calls)
+	}
+}
