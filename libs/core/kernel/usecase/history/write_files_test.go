@@ -90,7 +90,7 @@ func TestWritingHistoryKeepsTheNewestChangeAtTheSizeLimit(t *testing.T) {
 	}
 }
 
-func TestWritingHistoryPreservesTheEntryWhenItsContentsAreGone(t *testing.T) {
+func TestWriteStoresEntryWithoutContent(t *testing.T) {
 	d := openDevice(t)
 	d.write(t.Context(), t, "Beds/Tomatoes.md", "Water at noon.\n")
 	d.trim(t, 0)
@@ -148,7 +148,7 @@ func (f failingHistoryWrite) Write(context.Context, domain.Vault, string, io.Rea
 	return f.failure
 }
 
-func TestFailedHistoryWriteLeavesTheEntryForTheNextAttempt(t *testing.T) {
+func TestWriteRetriesEntryAfterDiskFailure(t *testing.T) {
 	d := openDevice(t)
 	d.write(t.Context(), t, "Beds/Tomatoes.md", "Water at noon.\n")
 	failure := errors.New("disk full")
