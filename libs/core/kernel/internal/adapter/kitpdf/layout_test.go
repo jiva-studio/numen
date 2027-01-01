@@ -47,7 +47,7 @@ func getPDFText(text string) string {
 	encoded.WriteString("\xfe\xff")
 	for _, unit := range utf16.Encode([]rune(text)) {
 		encoded.WriteByte(byte(unit >> 8))
-		encoded.WriteByte(byte(unit))
+		encoded.WriteByte(byte(unit & 0xff))
 	}
 	return encoded.String()
 }
