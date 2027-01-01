@@ -66,13 +66,33 @@ func TestVectors_FileHas45Cases(t *testing.T) {
 
 func TestCombine_PassesTheOfficialVectors(t *testing.T) {
 	t.Parallel()
-	for _, v := range readVectors(t) {
+	expectedErrors := map[int]error{
+		2:  slip39.ErrChecksum,
+		3:  slip39.ErrPadding,
+		5:  slip39.ErrNotEnoughShares,
+		6:  slip39.ErrMixedSets,
+		7:  slip39.ErrMixedSets,
+		8:  slip39.ErrMixedSets,
+		9:  slip39.ErrMixedSets,
+		13: slip39.ErrDigest,
+		21: slip39.ErrChecksum,
+		22: slip39.ErrPadding,
+		24: slip39.ErrNotEnoughShares,
+		25: slip39.ErrMixedSets,
+		26: slip39.ErrMixedSets,
+		32: slip39.ErrDigest,
+		39: slip39.ErrWordCount,
+	}
+	for i, v := range readVectors(t) {
 		t.Run(v.Title, func(t *testing.T) {
 			t.Parallel()
 			secret, err := combineMnemonics(v.Mnemonics, vectorPassphrase)
+			if want, ok := expectedErrors[i+1]; ok && !errors.Is(err, want) {
+				t.Errorf("error = %v, want %v", err, want)
+			}
 			if v.Secret == "" {
 				if err == nil {
-					t.Fatalf("the mnemonics restore %x, want a refusal", secret)
+					t.Fatalf("the mnemonics restore %x, want an error", secret)
 				}
 				return
 			}
@@ -81,41 +101,6 @@ func TestCombine_PassesTheOfficialVectors(t *testing.T) {
 			}
 			if got := hex.EncodeToString(secret); got != v.Secret {
 				t.Errorf("secret = %s, want %s", got, v.Secret)
-			}
-		})
-	}
-}
-
-func TestCombine_ReportsTheCauseOfOfficialVectorFailures(t *testing.T) {
-	t.Parallel()
-	vectors := readVectors(t)
-	tests := []struct {
-		number int
-		want   error
-	}{
-		{2, slip39.ErrChecksum},
-		{3, slip39.ErrPadding},
-		{5, slip39.ErrNotEnoughShares},
-		{6, slip39.ErrMixedSets},
-		{7, slip39.ErrMixedSets},
-		{8, slip39.ErrMixedSets},
-		{9, slip39.ErrMixedSets},
-		{13, slip39.ErrDigest},
-		{21, slip39.ErrChecksum},
-		{22, slip39.ErrPadding},
-		{24, slip39.ErrNotEnoughShares},
-		{25, slip39.ErrMixedSets},
-		{26, slip39.ErrMixedSets},
-		{32, slip39.ErrDigest},
-		{39, slip39.ErrWordCount},
-	}
-	for _, tt := range tests {
-		v := vectors[tt.number-1]
-		t.Run(v.Title, func(t *testing.T) {
-			t.Parallel()
-			_, err := combineMnemonics(v.Mnemonics, vectorPassphrase)
-			if !errors.Is(err, tt.want) {
-				t.Errorf("error = %v, want %v", err, tt.want)
 			}
 		})
 	}
