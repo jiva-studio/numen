@@ -30,4 +30,17 @@ describe('the error state of a pane', () => {
 
     expect(view.get('button').text()).toBe('Retry')
   })
+
+  it('offers a retry only where a label is given', async () => {
+    const view = mount(ErrorState, { props: { message: 'The list could not load.' } })
+
+    expect(view.find('button').exists()).toBe(false)
+    await view.setProps({ retryLabel: 'Try again' })
+    const retry = view.get('button')
+    expect(retry.text()).toBe('Try again')
+    expect(retry.attributes('type')).toBe('button')
+    await retry.trigger('click')
+
+    expect(view.emitted('retry')).toEqual([[]])
+  })
 })
