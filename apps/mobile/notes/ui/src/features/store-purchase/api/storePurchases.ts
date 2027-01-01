@@ -32,6 +32,8 @@ export interface StorePurchases {
    * reported again: the caller gets that answer.
    */
   report(purchase: PurchaseReference): Promise<ReportResult>
+  /** Reports a purchase whose plan changes later, finishes it in the store and reads the subscription; calls no listener. */
+  reportChange(purchase: PurchaseReference): Promise<void>
   /**
    * Returns the purchases the store lists. An acknowledged one whose report still runs is returned after the subscription
    * was read again.
@@ -83,6 +85,9 @@ async function sendPrepare(
     ? asValue(answer.value.purchaserId)
     : asFailure(getFailureText(service, answer.error))
 }
+
+const callReport = (plugins: PluginCaller, service: string, purchase: ServedPurchase) =>
+  plugins.call<object, { error?: StorePurchaseError }>(service, 'ReportStorePurchase', purchase)
 
 async function sendRestore(
   plugins: PluginCaller,
@@ -173,11 +178,7 @@ export function createStorePurchases({
     purchaseId,
     purchaseToken,
   }: PurchaseReference): Promise<ReportResult> {
-    const answer = await plugins.call<object, { error?: StorePurchaseError }>(
-      service,
-      'ReportStorePurchase',
-      { store: store.name, purchaseToken },
-    )
+    const answer = await callReport(plugins, service, { store: store.name, purchaseToken })
     const isFinal = answer.ok && answer.value.error !== 'unknownPurchase'
     setUnconfirmed(purchaseId, !isFinal)
     if (!answer.ok) return asFailure(getFailureText(service, answer.error))
@@ -193,6 +194,12 @@ export function createStorePurchases({
     const sent = sendReport(purchase).finally(() => running.delete(purchaseId))
     running.set(purchaseId, sent)
     return sent
+  }
+
+  async function reportChange({ purchaseId, purchaseToken }: PurchaseReference): Promise<void> {
+    const answer = await callReport(plugins, service, { store: store.name, purchaseToken })
+    if (answer.ok && answer.value.error !== 'unknownPurchase') await store.finishPurchase(purchaseId)
+    await readAgain()
   }
 
   async function restore({ purchaseId, purchaseToken }: PurchaseReference): Promise<RestoreResult> {
@@ -220,6 +227,7 @@ export function createStorePurchases({
     isUnconfirmed: computed(() => unconfirmed.value.size > 0),
     prepare: (planId) => sendPrepare(plugins, service, { plan: planId, store: store.name }),
     report,
+    reportChange,
     getPurchases: () => getSettledPurchases(store, running),
     async reportUnfinished() {
       const known = unconfirmed.value

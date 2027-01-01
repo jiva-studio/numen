@@ -38,7 +38,7 @@ export const MAX_ON_WEBSITE = {
 }
 
 /** A purchase the account server has not confirmed. */
-export const PAID = { purchaseToken: 'invented-paid', isAcknowledged: false, purchasedAt: 0 }
+export const PAID = { productId: 'plus', purchaseToken: 'invented-paid', isAcknowledged: false, purchasedAt: 0 }
 /** A purchase the account server confirmed, for this identity or for another one. */
 export const PAID_BEFORE = { ...PAID, isAcknowledged: true }
 

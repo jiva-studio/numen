@@ -2,6 +2,7 @@
 import type { Result } from '@numen/result'
 import type { StoreName } from '@/entities/subscription'
 import type { PlanOffer } from '../lib/offeredPlans'
+import type { PlanChange, PlanStart } from '../lib/planChange'
 
 /**
  * Why the store did not answer: it cannot be reached, it allows no purchases on this phone or for this account, it does
@@ -15,11 +16,22 @@ export interface StoreFailure {
   readonly message?: string
 }
 
-/** The offer to buy, and the id of the account server that the store keeps with the purchase. */
+/** The paid purchase a new one takes the place of. */
+interface ReplacedPurchase {
+  readonly productId: string
+  readonly purchaseToken: string
+  readonly change: PlanChange
+}
+
+/**
+ * The offer to buy, and the id of the account server that the store keeps with the purchase. `replaced` is given for a
+ * change of the plan.
+ */
 export interface PurchaseRequest {
   readonly productId: string
   readonly basePlanId: string
   readonly purchaserId: string
+  readonly replaced?: ReplacedPurchase
 }
 
 /**
@@ -31,8 +43,13 @@ export interface PurchaseReference {
   readonly purchaseToken: string
 }
 
-/** A paid subscription of the store account, one on hold too; `purchasedAt` is in Unix milliseconds. */
+/**
+ * A paid subscription of the store account, one on hold too; `purchasedAt` is in Unix milliseconds. `nextProductId` is
+ * the product it renews as, given when that is another one.
+ */
 export interface StorePurchase extends PurchaseReference {
+  readonly productId: string
+  readonly nextProductId?: string
   readonly isAcknowledged: boolean
   readonly purchasedAt: number
 }
@@ -55,7 +72,11 @@ export interface StoreApi {
   readonly name: StoreName
   /** Leaves out a product the store does not return. */
   getOffers(productIds: readonly string[]): Promise<Result<PlanOffer[], StoreFailure>>
+  /**
+   * Opens the sheet of the store. A change that starts `atPeriodEnd` resolves with the purchase that runs until then.
+   */
   purchase(request: PurchaseRequest): Promise<Result<PurchaseResult, StoreFailure>>
+  getPlanStart(change: PlanChange): PlanStart
   getPurchases(): Promise<Result<StorePurchase[], StoreFailure>>
   /** Asks the store again for the purchases of its account. The store may ask for a password. */
   syncPurchases(): Promise<Result<undefined, StoreFailure>>

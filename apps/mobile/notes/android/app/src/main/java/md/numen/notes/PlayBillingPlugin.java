@@ -12,6 +12,9 @@ import com.android.billingclient.api.BillingClient.BillingResponseCode;
 import com.android.billingclient.api.BillingClient.ProductType;
 import com.android.billingclient.api.BillingClientStateListener;
 import com.android.billingclient.api.BillingFlowParams;
+import com.android.billingclient.api.BillingFlowParams.ProductDetailsParams;
+import com.android.billingclient.api.BillingFlowParams.ProductDetailsParams.SubscriptionProductReplacementParams;
+import com.android.billingclient.api.BillingFlowParams.SubscriptionUpdateParams;
 import com.android.billingclient.api.BillingResult;
 import com.android.billingclient.api.PendingPurchasesParams;
 import com.android.billingclient.api.ProductDetails;
@@ -32,6 +35,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 import md.numen.notes.PlayBillingMapping.Failure;
 import md.numen.notes.PlayBillingMapping.FailureReason;
+import md.numen.notes.PlayBillingMapping.Replacement;
 
 /**
  * PlayBillingPlugin sells the subscriptions through Google Play: it reads the prices, opens the dialog of Google and
@@ -84,7 +88,10 @@ public class PlayBillingPlugin extends Plugin {
         });
     }
 
-    /** Opens the dialog of Google for a base plan and answers when the person has paid or closed it. */
+    /**
+     * Opens the dialog of Google for a base plan and answers when the person has paid or closed it. With an old purchase
+     * token the new purchase replaces that one.
+     */
     @PluginMethod
     public void purchase(PluginCall call) {
         mainThread.post(() -> {
@@ -94,6 +101,10 @@ public class PlayBillingPlugin extends Plugin {
             if (productId.isEmpty() || basePlanId.isEmpty() || purchaserId.isEmpty()) {
                 reject(call, new Failure(
                         FailureReason.FAILED, "the product, the base plan or the purchaser is missing"));
+                return;
+            }
+            if (isReplacing(call) && readReplacement(call) == null) {
+                reject(call, new Failure(FailureReason.FAILED, "the replaced product or the mode is missing"));
                 return;
             }
             if (runningPurchase != null) {
@@ -123,6 +134,7 @@ public class PlayBillingPlugin extends Plugin {
                 for (PlayBillingMapping.StorePurchase paid :
                         PlayBillingMapping.getPaidPurchases(createStorePurchases(found))) {
                     JSObject purchase = new JSObject();
+                    purchase.put("productId", paid.productIds().get(0));
                     purchase.put("purchaseToken", paid.purchaseToken());
                     purchase.put("isAcknowledged", paid.isAcknowledged());
                     purchase.put("purchasedAt", paid.purchasedAt());
@@ -241,18 +253,41 @@ public class PlayBillingPlugin extends Plugin {
             reject(call, new Failure(FailureReason.FAILED, "the app is in the background"));
             return;
         }
-        BillingFlowParams params = BillingFlowParams.newBuilder()
-                .setProductDetailsParamsList(List.of(BillingFlowParams.ProductDetailsParams.newBuilder()
-                        .setProductDetails(products.get(0))
-                        .setOfferToken(offerToken)
-                        .build()))
-                .setObfuscatedAccountId(purchaserId)
-                .build();
+        BillingFlowParams params =
+                createFlowParams(products.get(0), offerToken, purchaserId, readReplacement(call));
         isDialogOpen = true;
         BillingResult result = client.launchBillingFlow(getActivity(), params);
         if (result.getResponseCode() != BillingResponseCode.OK) {
             applyUpdate(result, null);
         }
+    }
+
+    private static BillingFlowParams createFlowParams(
+            ProductDetails product, String offerToken, String purchaserId, Replacement replacement) {
+        ProductDetailsParams.Builder item =
+                ProductDetailsParams.newBuilder().setProductDetails(product).setOfferToken(offerToken);
+        BillingFlowParams.Builder params = BillingFlowParams.newBuilder().setObfuscatedAccountId(purchaserId);
+        if (replacement != null) {
+            item.setSubscriptionProductReplacementParams(SubscriptionProductReplacementParams.newBuilder()
+                    .setOldProductId(replacement.productId())
+                    .setReplacementMode(replacement.mode())
+                    .build());
+            params.setSubscriptionUpdateParams(SubscriptionUpdateParams.newBuilder()
+                    .setOldPurchaseToken(replacement.purchaseToken())
+                    .build());
+        }
+        return params.setProductDetailsParamsList(List.of(item.build())).build();
+    }
+
+    private static boolean isReplacing(PluginCall call) {
+        return !call.getString("oldPurchaseToken", "").isEmpty();
+    }
+
+    private static Replacement readReplacement(PluginCall call) {
+        return PlayBillingMapping.getReplacement(
+                call.getString("oldPurchaseToken", ""),
+                call.getString("oldProductId", ""),
+                call.getString("replacementMode", ""));
     }
 
     /** Applies a report of Google: the refusal of launchBillingFlow or a call of the purchases listener. */

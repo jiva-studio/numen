@@ -154,6 +154,8 @@ struct Purchase {
     let purchaserId: String
     let isAcknowledged: Bool?
     let purchasedAt: Int?
+    let listedProductId: String?
+    let nextProductId: String?
     let signed: [String: Any]
 
     var productId: String? { signed["productId"] as? String }
@@ -165,6 +167,8 @@ struct Purchase {
         purchaserId = try XCTUnwrap(fields["purchaserId"] as? String)
         isAcknowledged = fields["isAcknowledged"] as? Bool
         purchasedAt = fields["purchasedAt"] as? Int
+        listedProductId = fields["productId"] as? String
+        nextProductId = fields["nextProductId"] as? String
         let parts = token.split(separator: ".")
         XCTAssertEqual(parts.count, 3, "the token is not signed")
         var payload = String(parts[1]).replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")

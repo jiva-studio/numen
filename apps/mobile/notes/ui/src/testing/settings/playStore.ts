@@ -3,7 +3,14 @@
  * and the subscriptions the Google account pays for. The tokens and the prices are invented.
  */
 import type { createPlayBillingApi } from '@/features/store-purchase'
-import { createMemoryStore, createOffer, rejectWith, type MemoryStoreSetup } from './memoryStore'
+import {
+  createMemoryStore,
+  createOffer,
+  rejectWith,
+  type MemoryPurchase,
+  type MemoryStoreSetup,
+  type PlanChangeEnd,
+} from './memoryStore'
 
 type PlayBillingPlugin = NonNullable<Parameters<typeof createPlayBillingApi>[1]>
 type PlayRequest = Parameters<PlayBillingPlugin['purchase']>[0]
@@ -21,13 +28,34 @@ export const PLAY_OFFERS: readonly PlanOffer[] = [
   createOffer('light', 'monthly', 6),
 ]
 
+/**
+ * Google replaces the purchase the order names, and sells a second subscription without one. Between the base plans of
+ * one product it takes no mode with a proration.
+ */
+function replacePurchase(
+  { productId, oldPurchaseToken, oldProductId, replacementMode }: PlayRequest,
+  purchases: readonly MemoryPurchase[],
+  purchaseToken: string,
+): PlanChangeEnd | 'failed' | undefined {
+  if (oldPurchaseToken === undefined) return undefined
+  const replaced = purchases.find((one) => one.purchaseToken === oldPurchaseToken)
+  if (!replaced || replaced.productId !== oldProductId) return 'failed'
+  if (productId === oldProductId && replacementMode !== 'withoutProration') return 'failed'
+  const bought = { productId, purchaseToken, isAcknowledged: false, purchasedAt: 0 }
+  return { purchases: [...purchases.filter((one) => one !== replaced), bought], purchaseToken }
+}
+
 /** The offers with the yearly plans in francs. */
 export const MIXED_OFFERS: readonly PlanOffer[] = PLAY_OFFERS.map((one) =>
   one.basePlanId === 'yearly' ? { ...one, price: one.price.replace('€', 'CHF'), currency: 'CHF' } : one,
 )
 
 export function createPlayStore(setup: MemoryStoreSetup = {}) {
-  const { answers, settle, ...memory } = createMemoryStore<PlayRequest>(PLAY_OFFERS, setup)
+  const { answers, settle, ...memory } = createMemoryStore<PlayRequest>(
+    PLAY_OFFERS,
+    setup,
+    replacePurchase,
+  )
 
   const plugin: PlayBillingPlugin = {
     getOffers: async ({ productIds }) => {

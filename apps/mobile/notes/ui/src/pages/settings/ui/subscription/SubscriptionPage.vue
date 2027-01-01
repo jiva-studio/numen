@@ -4,15 +4,15 @@
  * the plans with the prices of the store, or, on a phone without an identity, the row that starts the creation of one.
  * With one: its plan, the date it renews or ends, unless its payment failed, and the space used. One bought in the store
  * of the phone, unless another person pays it, has rows that open its page there: renewing a cancelled one, updating the
- * payment method after a failed payment, managing it, and cancelling it, which asks first. Nothing is changed in the app.
+ * payment method after a failed payment, managing it, and cancelling it, which asks first. While it is active, or
+ * cancelled and still running, a row opens the plans it can be changed to.
  * A subscription bought elsewhere has the row that cancels it alone, whose sheet says where to cancel: the stores forbid
  * leading to another way to pay. Always: the terms and the privacy policy, which open in the browser.
  * While it is not known whether there is a subscription, cards of the final size with skeletons stand in place of the
  * plan and of the rows under it, and what arrives after them fades in. The usage of the allowance is read when the page
  * opens, and shown with and without a subscription; until it is known its card has skeletons, except on a phone without
  * an identity, which has no allowance.
- * Changing the plan is not wired, so its row stays hidden; the page of plans is kept for it. Without a subscription, or
- * after it expired, a row restores a purchase, and a sheet gives the reason when nothing was restored; on a phone
+ * Without a subscription, or after it expired, a row restores a purchase, and a sheet gives the reason when nothing was restored; on a phone
  * without an identity the row opens the page of the identity. The row is hidden while the store cannot be reached.
  */
 import { computed, ref } from 'vue'
@@ -48,7 +48,7 @@ const isPaymentFailed = computed(
 )
 const isCancelAsked = ref(false)
 const isElsewhere = computed(() => props.sub.managedIn.value === 'elsewhere')
-const isPlanChoiceShown = false
+const { canChangePlan } = props.sub.state
 const planName = computed(() => props.sub.plan.value?.name ?? '')
 const { storeName, isBusy, isPaidForOtherIdentity, notice, restore } = props.sub.purchase
 const { notice: restoreNotice } = restore
@@ -137,7 +137,7 @@ function onUpdatePaymentMethod(): void {
       @open="onManage"
     />
     <ValueRow
-      v-else-if="isPlanChoiceShown"
+      v-if="canChangePlan"
       :title="t('settings.subscription.changePlan')"
       @open="emit('open', 'plans')"
     />

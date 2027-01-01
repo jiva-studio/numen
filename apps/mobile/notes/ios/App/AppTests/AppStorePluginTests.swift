@@ -308,6 +308,14 @@ final class AppStorePluginTests: XCTestCase {
         XCTAssertEqual(listed.map(\.id), [bought.id])
     }
 
+    func testADowngradeKeepsThePlanAndNamesTheNextOne() async throws {
+        try await checkLaterChange(from: "numen_max_monthly", to: "numen_light_monthly")
+    }
+
+    func testTheOtherPeriodOfAPlanStartsAtTheRenewal() async throws {
+        try await checkLaterChange(from: "numen_plus_monthly", to: "numen_plus_yearly")
+    }
+
     // MARK: Outside the app
 
     func testAPurchaseMadeOutsideTheAppIsReportedWithoutAnId() async throws {
@@ -375,6 +383,24 @@ final class AppStorePluginTests: XCTestCase {
     }
 
     private static let subscriptionsPage = ["subscriptionsUrl": "https://apps.apple.com/account/subscriptions"]
+
+    private func checkLaterChange(from productId: String, to nextProductId: String) async throws {
+        let bought = try await stand.purchase(productId)
+        try await stand.finish(bought)
+
+        let changed = try await stand.purchase(nextProductId)
+
+        XCTAssertEqual(changed.id, bought.id)
+        try await stand.finish(changed)
+        let listed = try await stand.waitForPurchases("lists the next plan") {
+            $0.map(\.nextProductId) == [nextProductId]
+        }
+        XCTAssertEqual(listed.map(\.id), [bought.id])
+        XCTAssertEqual(listed.map(\.listedProductId), [productId])
+        XCTAssertEqual(listed.map(\.isAcknowledged), [true])
+        await stand.deliverEvents()
+        XCTAssertEqual(stand.changeCount, 0)
+    }
 
     private func checkFailedPayment(
         hasGracePeriod: Bool, state: Product.SubscriptionInfo.RenewalState

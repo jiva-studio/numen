@@ -454,6 +454,8 @@
   "settings.subscription.subscribe": "Оформить подписку",
   "settings.subscription.switchQuestion": "Перейти на {name}?",
   "settings.subscription.switchTo": "Перейти на {name}",
+  "settings.subscription.changeStart": "{start, select, atOnce {Новый тариф начнёт действовать сразу.} chargedAtPeriodEnd {Новая цена начнёт действовать {date}.} other {Новый тариф начнёт действовать {date}.}}",
+  "settings.subscription.startsOn": "Начнёт действовать {date}",
   "settings.subscription.renews": "Продлевается",
   "settings.subscription.ends": "Заканчивается",
   "settings.subscription.wontRenew": "Не продлевается",

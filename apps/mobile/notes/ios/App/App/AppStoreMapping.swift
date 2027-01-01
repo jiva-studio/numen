@@ -70,11 +70,22 @@ enum AppStoreMapping {
         ]
     }
 
+    /// Returns the product the subscription renews as, nil when that is the current one or it does not renew.
+    static func getNextProductId(_ renewal: VerificationResult<Product.SubscriptionInfo.RenewalInfo>) -> String? {
+        guard case .verified(let info) = renewal, info.willAutoRenew, info.autoRenewPreference != info.currentProductID
+        else { return nil }
+        return info.autoRenewPreference
+    }
+
     /// Returns a `StorePurchase`.
-    static func createPurchase(_ transaction: Transaction, token: String, isAcknowledged: Bool) -> [String: Any] {
-        createReference(transaction, token: token).merging([
-            "isAcknowledged": isAcknowledged,
-            "purchasedAt": Int(transaction.purchaseDate.timeIntervalSince1970 * 1000),
-        ]) { $1 }
+    static func createPurchase(
+        _ transaction: Transaction, token: String, isAcknowledged: Bool, nextProductId: String?
+    ) -> [String: Any] {
+        var purchase = createReference(transaction, token: token)
+        purchase["productId"] = transaction.productID
+        purchase["isAcknowledged"] = isAcknowledged
+        purchase["purchasedAt"] = Int(transaction.purchaseDate.timeIntervalSince1970 * 1000)
+        purchase["nextProductId"] = nextProductId
+        return purchase
     }
 }

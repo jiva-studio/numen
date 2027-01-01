@@ -2,12 +2,13 @@
  * The last known subscription of the identity in Numen Account with the plans and the choice of the account server,
  * which `load` reads again, also when the person is back from the store, the period the plans are shown for, the purchase
  * of a plan, and the pages of the store of the phone, where the person manages a subscription whose `managedIn` is
- * "phoneStore": one they bought there themselves. `subscription` is undefined while it is not known whether there is one,
+ * "phoneStore": one they bought there themselves. `canChangePlan` is whether the store can sell another plan in place of
+ * the running one. `subscription` is undefined while it is not known whether there is one,
  * and null when there is none, as on a phone without an identity.
  */
 import { computed, ref, watch } from 'vue'
 import { isChargedAgain } from '@/entities/subscription'
-import { createStoreManagement, useStorePurchase } from '@/features/store-purchase'
+import { createStoreManagement, getRunningPlan, useStorePurchase } from '@/features/store-purchase'
 import type { SettingsApis } from './settingsApis'
 import { useSubscriptionRefresh } from './useSubscriptionRefresh'
 
@@ -34,6 +35,7 @@ export function useSubscription(
     if (subscription.value.store === store.name) return 'phoneStore'
     return isChargedAgain(subscription.value) ? 'elsewhere' : 'nowhere'
   })
+  const canChangePlan = computed(() => getRunningPlan(api.known.value, store.name) !== undefined)
   const isYearly = ref(false)
   const problem = ref('')
 
@@ -58,7 +60,7 @@ export function useSubscription(
   }
 
   return {
-    state: { subscription, choice, plans, isYearly, problem, chosenPlan },
+    state: { subscription, choice, plans, isYearly, problem, chosenPlan, canChangePlan },
     hasNoIdentity: api.hasNoIdentity,
     plan,
     isBuying,

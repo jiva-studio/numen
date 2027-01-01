@@ -1,10 +1,12 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
 import type { StoreName, SubscriptionApi } from '@/entities/subscription'
-import type { PurchaseReference } from '../api/store'
+import type { PurchaseReference, StorePurchase } from '../api/store'
 import type { StorePurchases } from '../api/storePurchases'
 import type { OfferedPlan } from '../lib/offeredPlans'
+import { getRunningPlan } from '../lib/planChange'
 import { createPurchaseRestore } from './createPurchaseRestore'
+import { findReplacedPurchase, type ReplacedPurchase } from './findReplacedPurchase'
 import type { PurchaseNotice } from './purchaseNotice'
 import { usePlanOffers } from './usePlanOffers'
 
@@ -27,7 +29,7 @@ export interface StorePurchaseState {
   readonly notice: Readonly<Ref<PurchaseNotice | undefined>>
   readonly isPaidForOtherIdentity: Readonly<Ref<boolean>>
   readonly isBusy: Readonly<Ref<boolean>>
-  /** Buys the plan. */
+  /** Buys the plan, in place of the running one when the identity has one it can change. */
   start(plan: OfferedPlan): Promise<void>
   /** Reads the offers and the purchases of the store account, and asks the account server only about an unconfirmed one. */
   loadOffers(): Promise<void>
@@ -43,9 +45,10 @@ export interface StorePurchaseState {
   }
 }
 
-/** A plan to buy, and the identity it was chosen for. */
+/** A plan to buy, the plan it was chosen in place of, if any, and the identity it was chosen for. */
 interface PlanOrder {
   readonly plan: OfferedPlan
+  readonly currentId: string | undefined
   readonly account: string | undefined
 }
 
@@ -54,7 +57,8 @@ function createPurchaseSteps(
   {
     problem,
     hasOtherPurchase,
-  }: Pick<ReturnType<typeof usePlanOffers>, 'problem' | 'hasOtherPurchase'>,
+    refreshPurchases,
+  }: Pick<ReturnType<typeof usePlanOffers>, 'problem' | 'hasOtherPurchase' | 'refreshPurchases'>,
   isDropped: (order: PlanOrder) => boolean,
 ) {
   function hasSubscription(): boolean {
@@ -62,18 +66,11 @@ function createPurchaseSteps(
     return known !== undefined && known !== null && known.state !== 'expired'
   }
 
-  /** Whether the store account pays for nothing, so a purchase cannot be refused or paid twice. */
-  async function checkAccount(): Promise<boolean> {
+  /** The purchases of the store account once the server answered about each, undefined while it cannot be told. */
+  async function listConfirmed(): Promise<readonly StorePurchase[] | undefined> {
     const held = await purchases.reportUnfinished()
-    if (!held.ok) {
-      problem.value = held.error
-      return false
-    }
-    if (purchases.isUnconfirmed.value) return false
-    if (held.value.length === 0) return true
-    await subscription.read()
-    hasOtherPurchase.value = true
-    return false
+    if (!held.ok) problem.value = held.error
+    return held.ok && !purchases.isUnconfirmed.value ? held.value : undefined
   }
 
   async function reportPaid(purchase: PurchaseReference): Promise<void> {
@@ -83,23 +80,56 @@ function createPurchaseSteps(
     if (reported.ok && reported.value === 'otherIdentity') hasOtherPurchase.value = true
   }
 
-  async function purchasePlan(order: PlanOrder): Promise<void> {
+  async function reportBought(
+    purchase: PurchaseReference,
+    replaced: ReplacedPurchase | undefined,
+  ): Promise<void> {
+    if (!replaced || purchases.store.getPlanStart(replaced.change) !== 'atPeriodEnd') {
+      await reportPaid(purchase)
+      return
+    }
+    await purchases.reportChange(purchase)
+    await refreshPurchases()
+  }
+
+  async function purchasePlan(order: PlanOrder, replaced?: ReplacedPurchase): Promise<void> {
     const { id, storeProduct } = order.plan
     if (storeProduct === null || isDropped(order)) return
     const prepared = await purchases.prepare(id)
     if (!prepared.ok) {
       await subscription.read()
-      if (!hasSubscription()) problem.value = { reason: 'serverFailed', message: prepared.error }
+      if (replaced || !hasSubscription()) problem.value = { reason: 'serverFailed', message: prepared.error }
       return
     }
     if (isDropped(order)) return
-    const bought = await purchases.store.purchase({ ...storeProduct, purchaserId: prepared.value })
+    const bought = await purchases.store.purchase({
+      ...storeProduct,
+      purchaserId: prepared.value,
+      ...(replaced ? { replaced } : {}),
+    })
     if (!bought.ok) problem.value = bought.error
     else if (bought.value.result === 'pending') problem.value = { reason: 'pending' }
-    else if (bought.value.result === 'purchased') await reportPaid(bought.value.purchase)
+    else if (bought.value.result === 'purchased') await reportBought(bought.value.purchase, replaced)
   }
 
-  return { checkAccount, purchasePlan }
+  async function buy(order: PlanOrder): Promise<void> {
+    const listed = await listConfirmed()
+    if (!listed) return
+    const { plan, currentId } = order
+    if (currentId !== undefined) {
+      const change = { plan, currentId, listed }
+      const replaced = await findReplacedPurchase(change, subscription, purchases.store.name)
+      if (!replaced.ok) problem.value = replaced.error
+      else if (replaced.value) await purchasePlan(order, replaced.value)
+    } else if (listed.length === 0) {
+      await purchasePlan(order)
+    } else {
+      await subscription.read()
+      hasOtherPurchase.value = true
+    }
+  }
+
+  return { buy }
 }
 
 /**
@@ -133,8 +163,14 @@ export function useStorePurchase(apis: StorePurchaseApis): StorePurchaseState {
 
   async function startOrder(order: PlanOrder): Promise<void> {
     clearNotices()
-    if (await purchaseSteps.checkAccount()) await purchaseSteps.purchasePlan(order)
+    await purchaseSteps.buy(order)
   }
+
+  const createOrder = (plan: OfferedPlan): PlanOrder => ({
+    plan,
+    currentId: getRunningPlan(apis.subscription.known.value, apis.purchases.store.name)?.id,
+    account: apis.getAccount(),
+  })
 
   async function restore(): Promise<void> {
     const account = apis.getAccount()
@@ -156,7 +192,7 @@ export function useStorePurchase(apis: StorePurchaseApis): StorePurchaseState {
     notice,
     isPaidForOtherIdentity,
     isBusy,
-    start: (plan) => run(() => startOrder({ plan, account: apis.getAccount() })),
+    start: (plan) => run(() => startOrder(createOrder(plan))),
     loadOffers,
     restore: {
       notice: restoreNotice,

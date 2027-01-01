@@ -130,7 +130,7 @@ async function restartPhone(state: Partial<PhoneCoreState> = {}) {
   return { core, app: await startApp(core) }
 }
 
-const STORE_ROW = /^(Update payment method|Renew .+|Manage in the store|Cancel subscription)$/
+const STORE_ROW = /^(Update payment method|Renew .+|Change plan|Manage in the store|Cancel subscription)$/
 const ALL_SUBSCRIPTIONS = 'https://play.google.com/store/account/subscriptions'
 const APPLE_SUBSCRIPTIONS = 'https://apps.apple.com/account/subscriptions'
 const PLUS_IN_GOOGLE_PLAY = `${ALL_SUBSCRIPTIONS}?sku=plus&package=md.numen.notes`
@@ -410,8 +410,8 @@ describe('the kept subscription and another identity', () => {
 
 describe('a subscription bought in Google Play', () => {
   it.each([
-    ['active', ['Manage in the store', 'Cancel subscription']],
-    ['cancelled', ['Renew Plus', 'Manage in the store']],
+    ['active', ['Change plan', 'Manage in the store', 'Cancel subscription']],
+    ['cancelled', ['Renew Plus', 'Change plan', 'Manage in the store']],
     ['paymentFailed', ['Update payment method', 'Manage in the store', 'Cancel subscription']],
     ['onHold', ['Update payment method', 'Manage in the store', 'Cancel subscription']],
   ] as const)(
@@ -420,7 +420,7 @@ describe('a subscription bought in Google Play', () => {
       const { app } = await openSubscription({ subscription: createPlaySubscription(state) })
       expect(listStoreRows(app)).toEqual(rows)
 
-      const opening = rows.filter((row) => row !== 'Cancel subscription')
+      const opening = rows.filter((row) => row !== 'Cancel subscription' && row !== 'Change plan')
       for (const row of opening) await tap(row)
 
       expect(openedLinks).toEqual(opening.map(() => PLUS_IN_GOOGLE_PLAY))
@@ -523,8 +523,8 @@ describe('a subscription bought in the App Store on an iPhone', () => {
   beforeEach(startAsIPhone)
 
   it.each([
-    ['active', ['Manage in the store', 'Cancel subscription'], [MANAGEMENT]],
-    ['cancelled', ['Renew Plus', 'Manage in the store'], [MANAGEMENT, MANAGEMENT]],
+    ['active', ['Change plan', 'Manage in the store', 'Cancel subscription'], [MANAGEMENT]],
+    ['cancelled', ['Renew Plus', 'Change plan', 'Manage in the store'], [MANAGEMENT, MANAGEMENT]],
     [
       'paymentFailed',
       ['Update payment method', 'Manage in the store', 'Cancel subscription'],
@@ -541,7 +541,8 @@ describe('a subscription bought in the App Store on an iPhone', () => {
       const { app } = await openSubscription({ subscription: createAppStoreSubscription(state) })
       expect(listStoreRows(app)).toEqual(rows)
 
-      for (const row of rows.filter((one) => one !== 'Cancel subscription')) await tap(row)
+      const opening = rows.filter((row) => row !== 'Cancel subscription' && row !== 'Change plan')
+      for (const row of opening) await tap(row)
 
       expect(openedInAppStore).toEqual(opened)
       expect(openedLinks).toEqual([])
@@ -581,7 +582,7 @@ describe('a subscription bought in the App Store on an iPhone', () => {
     await flushPromises()
 
     expect(countReads()).toBe(1)
-    expect(listStoreRows(app)).toEqual(['Renew Plus', 'Manage in the store'])
+    expect(listStoreRows(app)).toEqual(['Renew Plus', 'Change plan', 'Manage in the store'])
     await wait(10_000)
     expect(countReads()).toBe(2)
   })
@@ -684,7 +685,7 @@ describe('a return to the app from Google Play', () => {
     await returnToApp()
 
     expect(countReads()).toBe(1)
-    expect(listStoreRows(app)).toEqual(['Renew Plus', 'Manage in the store'])
+    expect(listStoreRows(app)).toEqual(['Renew Plus', 'Change plan', 'Manage in the store'])
   })
 
   it('reads nothing more once the settings are closed', async () => {

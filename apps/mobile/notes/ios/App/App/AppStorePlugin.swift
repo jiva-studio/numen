@@ -50,7 +50,8 @@ final class AppStorePlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// Opens the purchase sheet and answers when the person has paid or closed it, or has to wait for an approval.
+    /// Opens the purchase sheet and answers when the person has paid or closed it, or has to wait for an approval. For a
+    /// plan that starts at the next renewal the purchase it answers with is the one that runs until then.
     @objc func purchase(_ call: CAPPluginCall) {
         let productId = call.getString("productId", "")
         let purchaserId = UUID(uuidString: call.getString("purchaserId", ""))
@@ -124,21 +125,22 @@ final class AppStorePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private static func listPurchases() async -> [[String: Any]] {
-        var paid: [VerificationResult<Transaction>] = []
+        var paid: [Product.SubscriptionInfo.Status] = []
         for await (_, statuses) in Product.SubscriptionInfo.Status.all {
-            paid += statuses.filter { AppStoreMapping.isPaid($0.state) }.map(\.transaction)
+            paid += statuses.filter { AppStoreMapping.isPaid($0.state) }
         }
         // Read after the statuses: the App Store can load a purchase between the two.
         var unreported: Set<UInt64> = []
         for await case .verified(let transaction) in Transaction.unfinished where transaction.reason == .purchase {
             unreported.insert(transaction.originalID)
         }
-        return paid.compactMap { result in
-            guard case .verified(let transaction) = result, transaction.ownershipType == .purchased else { return nil }
+        return paid.compactMap { status in
+            guard case .verified(let transaction) = status.transaction, transaction.ownershipType == .purchased else { return nil }
             return AppStoreMapping.createPurchase(
                 transaction,
-                token: result.jwsRepresentation,
-                isAcknowledged: !unreported.contains(transaction.originalID))
+                token: status.transaction.jwsRepresentation,
+                isAcknowledged: !unreported.contains(transaction.originalID),
+                nextProductId: AppStoreMapping.getNextProductId(status.renewalInfo))
         }
     }
 

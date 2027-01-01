@@ -7,6 +7,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { createSubscription } from '@/testing/settings/phone'
 import { createPlaySubscription } from '@/testing/settings/playSubscription'
 import { MIXED_OFFERS } from '@/testing/settings/playStore'
+import { PAID_BEFORE } from '@/testing/settings/purchasePhone'
 import { getCanvas, SETTINGS_STORY, type SettingsKnobs } from '@/testing/settings/settingsStory'
 
 const meta: Meta<SettingsKnobs> = { title: 'Screens/Phone/Subscription/Purchase', ...SETTINGS_STORY }
@@ -53,7 +54,7 @@ export const RestoreFromOtherIdentity: Story = {
   args: {
     setup: {
       subscription,
-      play: { purchases: [{ purchaseToken: 'invented-paid', isAcknowledged: true, purchasedAt: 0 }] },
+      play: { purchases: [PAID_BEFORE] },
     },
     start: ['subscription'],
   },

@@ -42,6 +42,8 @@ export function createAppStoreApi(
       readAnswer(plugin.getOffers({ productIds }).then(({ offers }) => offers)),
     purchase: ({ productId, purchaserId }) =>
       readAnswer(plugin.purchase({ productId, purchaserId })),
+    // The period of a plan is not part of its level in the subscription group.
+    getPlanStart: ({ tier }) => (tier === 'higher' ? 'atOnce' : 'atPeriodEnd'),
     getPurchases: () => readAnswer(plugin.getPurchases().then(({ purchases }) => purchases)),
     syncPurchases: () => readAnswer(plugin.syncPurchases().then(() => undefined)),
     async finishPurchase(purchaseId) {

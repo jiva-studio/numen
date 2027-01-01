@@ -16,7 +16,9 @@ export function useAskedPlan(
   const chosenPlan = computed(() => {
     const choice = chosen.value
     if (choice === null || !canBuy.value) return undefined
-    return offers.value?.find((one) => one.storeProduct?.productId === choice.productId)
+    return offers.value?.find(
+      (one) => one.standing === undefined && one.storeProduct?.productId === choice.productId,
+    )
   })
   watch(
     chosenPlan,

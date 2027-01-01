@@ -12,6 +12,7 @@ import {
   rejectWith,
   type MemoryPurchase,
   type MemoryStoreSetup,
+  type PlanChangeEnd,
 } from './memoryStore'
 
 type AppStorePlugin = NonNullable<Parameters<typeof createAppStoreApi>[1]>
@@ -34,6 +35,30 @@ const APP_OFFERS: readonly PlanOffer[] = [
   createOffer('numen_light_monthly', '', 6),
 ]
 
+/** The levels of the subscription group, the highest first. */
+const LEVELS = ['ultra', 'max', 'plus', 'light']
+
+const getLevel = (productId: string): number =>
+  LEVELS.findIndex((level) => productId.startsWith(`numen_${level}_`))
+
+/**
+ * The Apple Account has one subscription of the group, whose purchase stays the same: a higher level replaces its product
+ * at once, and any other one is what it renews as, which answers with the transaction that runs.
+ */
+function changeProduct(
+  { productId }: AppStoreRequest,
+  purchases: readonly MemoryPurchase[],
+): PlanChangeEnd | undefined {
+  const [running, ...others] = purchases
+  if (!running) return undefined
+  const { purchaseToken, purchasedAt } = running
+  const changed =
+    getLevel(productId) < getLevel(running.productId)
+      ? { productId, purchaseToken, purchasedAt, isAcknowledged: false }
+      : { ...running, nextProductId: productId }
+  return { purchases: [changed, ...others], purchaseToken }
+}
+
 export const getPurchaseId = (purchaseToken: string): string => `id-of-${purchaseToken}`
 
 /** `openLink` opens an address outside the app. */
@@ -41,7 +66,11 @@ export function createAppStore(
   setup: MemoryStoreSetup = {},
   openLink: (url: string) => void = () => undefined,
 ) {
-  const { answers, settle, ...memory } = createMemoryStore<AppStoreRequest>(APP_OFFERS, setup)
+  const { answers, settle, ...memory } = createMemoryStore<AppStoreRequest>(
+    APP_OFFERS,
+    setup,
+    changeProduct,
+  )
   const { state, calls } = memory
   const choiceListeners = new Set<(event: PlanChoiceEvent) => void>()
   /** The purchases a sync adds to the listed ones. */
