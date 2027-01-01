@@ -11,7 +11,6 @@ interface Knobs {
   step: string
   isRunning: boolean
   actions: readonly AnswerAction[]
-  onOpen?: () => void
   onDismiss?: () => void
 }
 
@@ -43,8 +42,8 @@ const meta: Meta<Knobs> = {
       <div style="position: relative; block-size: 100vh; background: var(--numen-surface)">
         <div style="position: absolute; inset-inline: 0.75rem; inset-block-end: var(--numen-float-above)">
           <AnswerCard v-if="isShown" title="Numen" :text="args.text" :step="args.step" :is-running="args.isRunning"
-            :actions="args.actions" open-label="Open chat"
-            @open="args.onOpen?.()" @dismiss="onDismiss" />
+            :actions="args.actions"
+            @dismiss="onDismiss" />
         </div>
       </div>
     `,
@@ -115,12 +114,11 @@ export const StretchesAndReturns: Story = {
   args: { text: MARKDOWN, onDismiss: fn() },
   play: async ({ canvasElement, args }) => {
     const card = within(canvasElement).getByRole('status')
-    const handle = within(card).getByRole('button', { expanded: false })
+    const handle = within(card).getByRole('separator')
     const initial = card.clientHeight
     await dragHandle(handle, 500, 100)
     await waitFor(() => expect(card.clientHeight).toBeGreaterThan(initial))
-    await expect(handle).toHaveAttribute('aria-expanded', 'true')
-    await dragHandle(handle, 100, 500)
+    await dragHandle(handle, 100, 100 + card.clientHeight - initial)
     await waitFor(() => expect(card.clientHeight).toBe(initial))
     await expect(args.onDismiss).not.toHaveBeenCalled()
     await dragHandle(handle, 100, 160)
@@ -128,31 +126,26 @@ export const StretchesAndReturns: Story = {
   },
 }
 
-export const ChangesHeightOnATap: Story = {
+export const KeepsItsHeightOnATap: Story = {
   tags: ['behavior'],
   args: { text: MARKDOWN },
   play: async ({ canvasElement }) => {
     const card = within(canvasElement).getByRole('status')
-    const handle = within(card).getByRole('button', { expanded: false })
+    const handle = within(card).getByRole('separator')
     const initial = card.clientHeight
     await userEvent.click(handle)
-    await waitFor(() => expect(card.clientHeight).toBeGreaterThan(initial))
-    await userEvent.click(handle)
-    await waitFor(() => expect(card.clientHeight).toBe(initial))
+    await expect(card.clientHeight).toBe(initial)
   },
 }
 
-export const KeepsAShortAnswerAtItsOwnHeight: Story = {
+export const StretchesAShortAnswer: Story = {
   tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const card = within(canvasElement).getByRole('status')
-    const handle = within(card).getByRole('button', { expanded: false })
+    const handle = within(card).getByRole('separator')
     const initial = card.clientHeight
     await dragHandle(handle, 500, 100)
-    await expect(card.clientHeight).toBe(initial)
-    await expect(handle).toHaveAttribute('aria-expanded', 'false')
-    await userEvent.click(handle)
-    await expect(card.clientHeight).toBe(initial)
+    await waitFor(() => expect(card.clientHeight).toBeGreaterThan(initial))
   },
 }
 
@@ -167,20 +160,19 @@ export const ALongOneWithAnAction: Story = {
 /** Cyrillic. */
 export const OtherScripts: Story = { args: { text: RUSSIAN } }
 
-/** A swipe down on the head puts the card away without opening it. */
+/** A swipe down on the handle puts the card away. */
 export const GoesAwayOnASwipeDown: Story = {
   tags: ['behavior'],
-  args: { onOpen: fn(), onDismiss: fn() },
+  args: { onDismiss: fn() },
   play: async ({ canvasElement, args }) => {
     const card = within(canvasElement).getByRole('status')
-    const head = within(card).getByText('Numen')
+    const head = within(card).getByRole('separator')
     await userEvent.pointer([
       { keys: '[MouseLeft>]', target: head, coords: { clientX: 100, clientY: 100 } },
       { target: head, coords: { clientX: 100, clientY: 160 } },
       { keys: '[/MouseLeft]', target: head, coords: { clientX: 100, clientY: 160 } },
     ])
     await expect(args.onDismiss).toHaveBeenCalledTimes(1)
-    await expect(args.onOpen).not.toHaveBeenCalled()
     await waitFor(() => expect(within(canvasElement).queryByRole('status')).toBeNull())
   },
 }
@@ -198,7 +190,7 @@ export const ActionsGoAway: Story = {
     setup: () => ({ actions: ref(ACTIONS) }),
     template: `
       <div style="padding: 1.5rem">
-        <AnswerCard title="Numen" text="Added a row to Seeds" open-label="Open chat" :actions="actions" @act="actions = []" />
+        <AnswerCard title="Numen" text="Added a row to Seeds" :actions="actions" @act="actions = []" />
       </div>
     `,
   }),

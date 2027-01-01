@@ -42,7 +42,7 @@ export const AnAnswerCard: Story = {
 }
 
 /**
- * A long answer arrives in the card: its Markdown is drawn, the card grows up to half of the screen, and the text
+ * A long answer arrives in the card: its Markdown is drawn, the card keeps its opening height, and the text
  * stays at its start until the person scrolls it. It changed no note, so the card has no buttons under it.
  */
 export const ALongAnswerCard: Story = {
@@ -56,7 +56,7 @@ export const ALongAnswerCard: Story = {
     await expect(
       await within(card).findByRole('heading', { name: 'What to do first' }),
     ).toBeInTheDocument()
-    await expect(card.clientHeight).toBeGreaterThan(firstHeight)
+    await expect(card.clientHeight).toBe(firstHeight)
     await expect(canvas.queryByRole('button', { name: 'Undo' })).toBeNull()
     await expect(canvas.queryByRole('button', { name: 'OK' })).toBeNull()
   },
@@ -69,8 +69,16 @@ export const ExpandedAboveTheKeyboard: Story = {
   play: async ({ canvasElement }) => {
     const card = await askForPlan(canvasElement, 'What is still open before the beta?')
     await words.runAll()
-    const handle = within(card).getByRole('button', { expanded: false })
-    await userEvent.click(handle)
+    const handle = within(card).getByRole('separator')
+    const start = getPointerPosition(handle)
+    const end = { ...start, clientY: start.clientY - 120 }
+    const initial = card.clientHeight
+    await userEvent.pointer([
+      { keys: '[MouseLeft>]', target: handle, coords: start },
+      { target: handle, coords: end },
+      { keys: '[/MouseLeft]', target: handle, coords: end },
+    ])
+    await waitFor(() => expect(card.clientHeight).toBeGreaterThan(initial))
     const bar = canvasElement.querySelector('.floating-bar')
     if (!bar) throw new Error('Missing floating bar')
     raiseKeyboard(canvasElement, 'covers the page')
@@ -82,7 +90,6 @@ export const ExpandedAboveTheKeyboard: Story = {
     )
     await expect(isBefore(card, bar, 'vertical')).toBe(true)
     await expect(getPointerPosition(card, 0, 0).clientY).toBeGreaterThanOrEqual(0)
-    await expect(handle).toHaveAttribute('aria-expanded', 'true')
   },
 }
 
@@ -113,13 +120,13 @@ export const ALongMessageUnderAnAnswer: Story = {
   },
 }
 
-/** The button in the card of an answer opens the chat the answer belongs to. */
+/** The question appears in both the conversation and its page heading. */
 export const OpensTheChatOfAnAnswer: Story = {
   tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const answer = await sendMessage(canvasElement)
-    await userEvent.click(within(answer).getByRole('button', { name: 'Open chat' }))
+    await sendMessage(canvasElement)
+    await userEvent.click(getButton(canvasElement, 'Chats'))
     const page = await canvas.findByRole('region', { name: 'Page' })
     await waitFor(() =>
       expect(within(page).getAllByText('Add review Anna’s badge mockups')).toHaveLength(2),
@@ -133,8 +140,8 @@ export const BackFromAChatToItsNote: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await openNote(canvasElement)
-    const answer = await sendMessage(canvasElement)
-    await userEvent.click(within(answer).getByRole('button', { name: 'Open chat' }))
+    await sendMessage(canvasElement)
+    await userEvent.click(getButton(canvasElement, 'Chats'))
     await waitFor(() => expect(canvas.queryByRole('button', { name: 'Edit' })).toBeNull())
     await userEvent.click(getButton(canvasElement, 'Back'))
 
@@ -152,8 +159,6 @@ export const TheNextAnswer: Story = {
     const canvas = within(canvasElement)
     const card = await sendMessage(canvasElement)
     await waitFor(() => expect(within(card).getByRole('button', { name: 'Undo' })).toBeVisible())
-    const handle = within(card).getByRole('button', { expanded: false })
-    await userEvent.click(handle)
     await userEvent.click(getButton(canvasElement, 'Ask Numen'))
     await userEvent.type(
       canvas.getByRole('textbox', { name: 'Message to Numen' }),
@@ -167,8 +172,7 @@ export const TheNextAnswer: Story = {
     ).toBeInTheDocument()
     await expect(card).toHaveTextContent('Review Anna’s badge mockups')
     await expect(card).toHaveTextContent('What is still open before the beta?')
-    await expect(handle).toBeVisible()
-    await expect(handle).toHaveAttribute('aria-expanded', 'true')
+    await expect(within(card).getByRole('separator')).toBeVisible()
   },
 }
 

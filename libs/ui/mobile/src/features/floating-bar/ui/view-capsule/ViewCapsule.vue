@@ -17,7 +17,7 @@ const props = defineProps<{
 
 const view = defineModel<string>({ default: '' })
 
-const emit = defineEmits<{ open: [] }>()
+const emit = defineEmits<{ open: []; choose: [id: string] }>()
 
 const markerOffset = computed(() => {
   const index = props.views.findIndex((one) => one.id === view.value)
@@ -29,6 +29,7 @@ function onOpen(): void {
 }
 
 function onChoose(id: string): void {
+  emit('choose', id)
   view.value = id
 }
 </script>

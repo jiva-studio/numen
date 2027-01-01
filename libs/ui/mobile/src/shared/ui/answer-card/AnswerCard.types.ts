@@ -17,7 +17,7 @@ export interface AnswerCardProps {
   links?: InstanceType<typeof Prose>['$props']['links']
   unresolved?: readonly string[]
   step?: string
+  note?: string
   isRunning?: boolean
-  openLabel: string
   actions?: readonly AnswerAction[]
 }

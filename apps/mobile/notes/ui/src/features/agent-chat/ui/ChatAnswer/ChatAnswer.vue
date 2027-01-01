@@ -22,7 +22,6 @@ const props = defineProps<{
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
-  open: []
   'follow-link': [path: string]
   'follow-chat': [href: string]
   dismiss: []
@@ -57,15 +56,14 @@ function onAct(id: string): void {
 
 <template>
   <AnswerCard
-    :title="answer.note ?? t('chat.agent')"
+    :title="t('chat.agent')"
     :text="answer.text"
     :links="links"
     :unresolved="unresolvedLinks"
     :step="step"
+    :note="answer.note ?? ''"
     :is-running="answer.isRunning"
-    :open-label="t('chat.openChat')"
     :actions="buttons"
-    @open="emit('open')"
     @follow="onFollow"
     @dismiss="emit('dismiss')"
     @act="onAct"
