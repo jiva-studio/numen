@@ -26,6 +26,7 @@ import { COMPUTE_LIMIT } from '@/testing/home'
 import { createSettingsPages } from '@/testing/settings/pages'
 import { createSettingsPhone, createSubscription, type PhoneSetup } from '@/testing/settings/phone'
 import { RECIPES_ID } from '@/testing/settings/phoneVaults'
+import { createPlaySubscription } from '@/testing/settings/playSubscription'
 import { readPlan } from '@/testing/settings/appScreen'
 import SettingsScreen from './SettingsScreen.vue'
 
@@ -1079,7 +1080,10 @@ describe('SettingsScreen with the subscription', () => {
   })
 
   it('says what each plan gives and its storage, and marks the current plan', async () => {
-    const { screen } = await openSettings({}, ['subscription', 'plans'])
+    const { screen } = await openSettings({ subscription: createPlaySubscription('active') }, [
+      'subscription',
+      'plans',
+    ])
     const rows = screen.findAll('[data-testid="plan"]').map((row) => row.text())
 
     expect(rows).toHaveLength(4)
