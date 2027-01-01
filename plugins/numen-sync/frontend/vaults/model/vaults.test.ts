@@ -3,6 +3,7 @@ import { shallowRef } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { SERVICE } from '../../api/call'
 import { createVaultsClient, type StatusChange, type Vault, type VaultsClient } from '../api/vaults'
+import { createStatusStore } from './statusStore'
 import { useVaults } from './vaults'
 import { createApi, NOT_STARTED, ReportedError } from '@numen/plugin-sdk'
 import { NO_TRANSFER } from '../../testing/vaultFixture'
@@ -740,6 +741,51 @@ describe('useVaults with the status store of the window', () => {
     await model.actions.confirmStop(false)
 
     expect(store.refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the stopped vault when the previous stream answers during the local read', async () => {
+    const connected = createVault({ state: 'connected', remoteId: 'bb22' })
+    const client = createClient([connected])
+    const status = await client.getStatus()
+    const replies: ((change: StatusChange) => void)[] = []
+    const store = createStatusStore({
+      client: {
+        async *watchStatus() {
+          yield await new Promise<StatusChange>((resolve) => replies.push(resolve))
+          return null
+        },
+      },
+      visibility: { isVisible: () => true, onChange: () => () => undefined },
+    })
+    const model = useVaults({ client, now: () => NOW, store })
+    store.start()
+    const stop = model.actions.watch()
+    let answerLocal = (): void => undefined
+    try {
+      await vi.waitFor(() => expect(model.state.status.value).toBe('ready'))
+      model.actions.askStop(model.state.rows.value[0]!)
+      client.listVaults.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answerLocal = () => resolve({ vaults: [createVault()] })
+          }),
+      )
+
+      const stopping = model.actions.confirmStop(false)
+      await vi.waitFor(() => expect(client.listVaults).toHaveBeenCalledTimes(2))
+      replies[0]?.({ status, phase: 'synced', vaults: [connected] })
+      await flushPromises()
+      answerLocal()
+      await stopping
+
+      expect(model.state.freeVaults.value.map((vault) => vault.id)).toStrictEqual(['Test'])
+      expect(model.state.rows.value.some((row) => row.isSynced)).toBe(false)
+    } finally {
+      stop()
+      store.stop()
+      answerLocal()
+      replies[1]?.({ status, phase: 'none', vaults: [createVault()] })
+    }
   })
 
   it('shows that syncing stopped while the cloud list is still on its way', async () => {
