@@ -22,6 +22,11 @@ type heldStarter interface {
 	ReleaseOwn(pluginID, token string, holder plugindomain.Holder)
 }
 
+type keeperRequirements interface {
+	requirementReader
+	IsMet(requirement string) bool
+}
+
 // Keeper keeps the processes of the plugins whose manifest asks to stay running and that asked the host to keep them
 // (the field kept of their settings): it holds a lease on each,
 // starts it, and starts it again once for each exit of a process that was up, also an exit that comes before
@@ -32,7 +37,7 @@ type Keeper struct {
 	mode     hostState
 	sups     *supervision.Supervisors
 	starter  heldStarter
-	requires *Requirements
+	requires keeperRequirements
 	stopper  pluginStopper
 	report   func(error)
 
@@ -51,7 +56,7 @@ type KeeperDeps struct {
 	Mode         hostState
 	Supervisors  *supervision.Supervisors
 	Activation   heldStarter
-	Requirements *Requirements
+	Requirements keeperRequirements
 	Stopper      pluginStopper
 	Report       func(error)
 }

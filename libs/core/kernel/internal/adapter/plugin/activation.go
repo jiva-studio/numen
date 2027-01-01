@@ -56,6 +56,11 @@ type processStopper interface {
 	StopProcess(ctx context.Context, pluginID, token string) error
 }
 
+// requirementReader reports the first unmet requirement for an activation.
+type requirementReader interface {
+	GetUnmet(backend manifest.Backend, kind string) string
+}
+
 // Activation starts the process of a plugin when something asks for it, counts the callers that
 // hold it, and says which plugin a caller is.
 type Activation struct {
@@ -69,7 +74,7 @@ type Activation struct {
 	config     configPusher
 	stopper    processStopper
 	clock      machineport.Clock
-	requires   *Requirements
+	requires   requirementReader
 	starts     *sharedStarts
 
 	handleStart atomic.Pointer[func(pluginID string)]
@@ -89,7 +94,7 @@ type ActivationDeps struct {
 	Config       configPusher
 	Stopper      processStopper
 	Clock        machineport.Clock
-	Requirements *Requirements
+	Requirements requirementReader
 }
 
 // NewActivation creates the activation of the plugins with none running.
