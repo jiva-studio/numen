@@ -3,7 +3,14 @@ import { effectScope, nextTick, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { Timer } from '@numen/mobile-ui'
-import type { FileApi, SearchExcerpt, SearchScope, TextSearchHits } from '@/entities/file'
+import type {
+  CollectionHit,
+  FileApi,
+  SearchExcerpt,
+  SearchScope,
+  SourceHits,
+  TextSearchHits,
+} from '@/entities/file'
 import type { ActionFailure } from '@/shared/lib/actionFailure'
 import { useTextSearch } from './useTextSearch'
 
@@ -85,6 +92,148 @@ const settle = async () => {
 }
 
 const excerpt = (text: string): SearchExcerpt => [{ text, isMatch: false }]
+
+const message: CollectionHit = {
+  pluginId: 'history',
+  collection: 'chats',
+  groupId: 'draft',
+  sourceId: 'one',
+  title: 'Article',
+  at: '2026-12-01T10:00:00Z',
+  excerpt: excerpt('Silver reeds'),
+}
+
+function createSearch(findSources: NonNullable<FileApi['findSources']>) {
+  const query = ref('')
+  const scope = ref<SearchScope>('all')
+  const held = createHeldTimer()
+  const effects = effectScope()
+  const failures: ActionFailure[] = []
+  const text = effects.run(() =>
+    useTextSearch({
+      query,
+      scope,
+      timer: held.timer,
+      onFailure: (failure) => failures.push(failure),
+      search: { findText: () => Promise.resolve(asValue(new Map())), findSources },
+    }),
+  )!
+  return { text, query, scope, held, effects, failures }
+}
+
+describe('search results from collections', () => {
+  it.each(['words', 'meaning'] as const)(
+    'keeps the word match when %s answers first',
+    async (first) => {
+      const other = { ...message, sourceId: 'two' }
+      const byMeaning = { ...message, excerpt: excerpt('Pale plants') }
+      const { text, query, held, effects } = createSearch(async (_query, _signal, mode) => {
+        if (mode !== first) await Promise.resolve()
+        const collections = mode === 'words' ? [message] : [byMeaning, other]
+        return asValue({ files: new Map(), collections })
+      })
+      query.value = 'reeds'
+      await nextTick()
+      held.runAll()
+      await flushPromises()
+      expect(text.collections.value).toStrictEqual([message, other])
+      effects.stop()
+    },
+  )
+
+  it('hides the previous hits immediately when the query or the scope changes', async () => {
+    const { text, query, scope, held, effects } = createSearch(() =>
+      Promise.resolve(asValue({ files: new Map(), collections: [message] })),
+    )
+    expect(text.isPending.value).toBe(false)
+    query.value = 'reeds'
+    expect(text.isPending.value).toBe(true)
+    await nextTick()
+    held.runAll()
+    await flushPromises()
+    expect(text.collections.value).toStrictEqual([message])
+    scope.value = 'chats'
+    expect(text.collections.value).toStrictEqual([])
+    expect(text.isPending.value).toBe(true)
+    await flushPromises()
+    expect(text.collections.value).toStrictEqual([message])
+    query.value = 'heron'
+    expect(text.collections.value).toStrictEqual([])
+    expect(text.isPending.value).toBe(true)
+    query.value = ''
+    expect(text.isPending.value).toBe(false)
+    effects.stop()
+  })
+
+  it('does not let a late answer change the results or the pending flag of a newer search', async () => {
+    let resolveFirst!: (value: Result<SourceHits>) => void
+    const first = new Promise<Result<SourceHits>>((resolve) => {
+      resolveFirst = resolve
+    })
+    const { text, query, held, effects, failures } = createSearch((words) =>
+      words === 'reeds' ? first : Promise.resolve(asValue({ files: new Map(), collections: [] })),
+    )
+    query.value = 'reeds'
+    await nextTick()
+    held.runAll()
+    query.value = 'heron'
+    await nextTick()
+    resolveFirst(asValue({ files: new Map(), collections: [message] }))
+    await flushPromises()
+    expect(text.isPending.value).toBe(true)
+    expect(text.collections.value).toStrictEqual([])
+    expect(failures).toStrictEqual([])
+    held.runAll()
+    await flushPromises()
+    expect(text.isPending.value).toBe(false)
+    effects.stop()
+  })
+
+  it('keeps the previous results on a failed refresh and replaces them on success', async () => {
+    let searchCount = 0
+    const { text, query, held, effects, failures } = createSearch((_query, _signal, mode) => {
+      if (mode === 'words') searchCount++
+      if (searchCount === 2 && mode === 'meaning') return Promise.resolve(asFailure('Offline'))
+      const collections = searchCount === 1 ? [message] : []
+      return Promise.resolve(asValue({ files: new Map(), collections }))
+    })
+    query.value = 'reeds'
+    await nextTick()
+    held.runAll()
+    await flushPromises()
+    text.askAgain()
+    held.runAll()
+    await flushPromises()
+    expect(text.collections.value).toStrictEqual([message])
+    expect(failures).toHaveLength(1)
+    text.askAgain()
+    held.runAll()
+    await flushPromises()
+    expect(text.collections.value).toStrictEqual([])
+    expect(text.isPending.value).toBe(false)
+    effects.stop()
+  })
+
+  it('clears saved replies when the search field is emptied', async () => {
+    const { text, query, held, effects } = createSearch(() =>
+      Promise.resolve(asValue({ files: new Map(), collections: [message] })),
+    )
+    query.value = 'reeds'
+    await nextTick()
+    held.runAll()
+    await flushPromises()
+    query.value = ''
+    await nextTick()
+    text.askAgain()
+    expect(held.count()).toBe(0)
+    query.value = 'reeds'
+    await nextTick()
+    expect(held.count()).toBe(1)
+    expect(text.collections.value).toStrictEqual([])
+    expect(text.isPending.value).toBe(true)
+    effects.stop()
+  })
+})
 
 describe('useTextSearch', () => {
   it('keeps a nonempty excerpt when the word search answers late and spaces change', async () => {
