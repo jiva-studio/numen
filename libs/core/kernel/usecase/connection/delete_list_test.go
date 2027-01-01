@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	connectiondomain "github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection/connectiontest"
 )
 
@@ -38,6 +39,48 @@ func TestDeleteOfAnUnknownConnectionIsNotFound(t *testing.T) {
 	f := newFixture(t)
 	if _, err := f.connection.Delete.Execute(t.Context(), "c0000000f"); !errors.Is(err, connectiondomain.ErrNotFound) {
 		t.Errorf("err = %v, want connectiondomain.ErrNotFound", err)
+	}
+}
+
+func TestDeleteRejectsFailedUsageLookupAndRemovesUnavailableConnection(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	old := retiredConnection()
+	f.repository.connections = []connectiondomain.Connection{old}
+	f.uses.failList = errDisk
+	uses, err := f.connection.Delete.Execute(t.Context(), old.ID)
+	if !errors.Is(err, errDisk) || uses != nil || len(f.listStoredConnections(t)) != 1 || len(f.uses.removed) != 0 {
+		t.Errorf("failed lookup returned %v, %v, connections = %v, removed = %v", uses, err, f.repository.connections, f.uses.removed)
+	}
+	f.uses.failList = nil
+	uses, err = f.connection.Delete.Execute(t.Context(), old.ID)
+	if err != nil || len(uses) != 0 || len(f.listStoredConnections(t)) != 0 || !slices.Equal(f.uses.removed, []string{old.ID}) {
+		t.Errorf("delete returned %v, %v, connections = %v, removed = %v", uses, err, f.repository.connections, f.uses.removed)
+	}
+}
+
+func TestListReturnsReadErrorsWithoutPartialResults(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.createOpenRouter(t, "First")
+	f.createOpenRouter(t, "Second")
+	f.repository.failRead = errDisk
+	entries, err := f.connection.List.Execute(t.Context())
+	if !errors.Is(err, errDisk) || entries != nil {
+		t.Errorf("failed repository read returned %v, %v", entries, err)
+	}
+	f.repository.failRead = nil
+	f.uses.failList = errDisk
+	entries, err = f.connection.List.Execute(t.Context())
+	if !errors.Is(err, errDisk) || entries != nil {
+		t.Errorf("failed usage lookup returned %v, %v", entries, err)
+	}
+	f.uses.failList = nil
+	keys := failingKeys{memoryKeys: f.keys}
+	deps := connection.NewDeps(f.repository, f.types, keys, f.uses, testsupport.NoDetection{})
+	entries, err = connection.NewList(deps).Execute(t.Context())
+	if !errors.Is(err, connectiondomain.ErrKeyStore) || !errors.Is(err, errDisk) || entries != nil {
+		t.Errorf("failed key lookup returned %v, %v", entries, err)
 	}
 }
 

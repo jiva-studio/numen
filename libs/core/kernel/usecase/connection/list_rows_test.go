@@ -1,6 +1,7 @@
 package connection_test
 
 import (
+	"errors"
 	"reflect"
 	"testing"
 
@@ -17,13 +18,33 @@ const (
 )
 
 // fixedRowSettings is the setting of rows of the chat as the person left it.
-type fixedRowSettings struct{ setting connectiondomain.RowSetting }
+type fixedRowSettings struct {
+	setting connectiondomain.RowSetting
+	err     error
+}
 
 func (s fixedRowSettings) ReadRowSetting(pluginID, operation string) (connectiondomain.RowSetting, error) {
 	if pluginID != chatPluginID || operation != taskOp {
 		return connectiondomain.RowSetting{}, nil
 	}
-	return s.setting, nil
+	return s.setting, s.err
+}
+
+func TestListRowsReturnsErrorsFromSettingsAndDiscovery(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	deps := connection.NewDeps(f.repository, f.types, f.keys, f.uses, testsupport.NoDetection{})
+	settings := fixedRowSettings{setting: connectiondomain.RowSetting{IsDiscovering: true}, err: errDisk}
+	rows, err := connection.NewListRows(deps, settings).Execute(chatPluginID, taskOp)
+	if !errors.Is(err, errDisk) || rows != nil {
+		t.Errorf("failed settings read returned %v, %v", rows, err)
+	}
+	settings.err = nil
+	f.repository.failRead = errDisk
+	rows, err = connection.NewListRows(deps, settings).Execute(chatPluginID, taskOp)
+	if !errors.Is(err, errDisk) || rows != nil {
+		t.Errorf("failed discovery returned %v, %v", rows, err)
+	}
 }
 
 func agentType(pluginID, id string, isAvailable bool, operations ...string) connectiondomain.Type {

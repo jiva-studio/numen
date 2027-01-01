@@ -3,6 +3,7 @@ package connection_test
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	connectiondomain "github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
@@ -46,6 +47,36 @@ func TestUpdateAddsOneToTheRevisionForAKeyWriteAlone(t *testing.T) {
 	}
 	if !hasValueContaining(f.keys.values, ":sk-or-2") || hasValueContaining(f.keys.values, ":sk-or-1") {
 		t.Errorf("key store = %v", f.keys.values)
+	}
+}
+
+func TestUpdateRetainsNameWhenOnlyFieldsChange(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	created := f.createOpenRouter(t, "Work")
+	updated, err := f.connection.Update.Execute(t.Context(), connection.UpdateRequest{
+		ID: created.ID, Revision: created.Revision, Fields: map[string]any{"parallelRequests": 8},
+	})
+	if err != nil || updated.Name != created.Name || updated.Revision != 2 {
+		t.Errorf("updated = %+v, err = %v", updated, err)
+	}
+}
+
+func TestUpdateRejectsInvalidNameAndUnknownSecretFieldBeforeWriting(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	created := f.createOpenRouter(t, "Work")
+	for _, request := range []connection.UpdateRequest{
+		{ID: created.ID, Revision: created.Revision, Name: strings.Repeat("a", connectiondomain.MaxNameLength+1)},
+		{ID: created.ID, Revision: created.Revision, Secrets: map[string]string{"unexpected": "value"}},
+	} {
+		if _, err := f.connection.Update.Execute(t.Context(), request); !errors.Is(err, connectiondomain.ErrInvalidField) {
+			t.Errorf("update returned %v, want ErrInvalidField", err)
+		}
+	}
+	stored := f.listStoredConnections(t)
+	if len(stored) != 1 || stored[0].Name != created.Name || stored[0].Revision != created.Revision {
+		t.Errorf("connections after invalid requests = %+v", stored)
 	}
 }
 

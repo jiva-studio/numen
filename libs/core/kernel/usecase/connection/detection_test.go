@@ -28,6 +28,7 @@ const (
 type answeredDetection struct {
 	mu        sync.Mutex
 	isAsked   bool
+	pending   []string
 	refreshes int
 	asked     []string
 }
@@ -46,7 +47,7 @@ func (d *answeredDetection) ListDetected() []connectiondomain.Connection {
 func (d *answeredDetection) IsPending(typeID string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return typeID == kiteTypeID && !d.isAsked
+	return !d.isAsked && (typeID == kiteTypeID || slices.Contains(d.pending, typeID))
 }
 
 func (d *answeredDetection) Detect(pluginID string) {
@@ -216,6 +217,24 @@ func TestListRowsDiscoversTheDetectedConnectionsAfterTheStoredOnes(t *testing.T)
 	}
 	if !reflect.DeepEqual(rows, want) || !slices.Equal(detection.listAskedPlugins(), []string{agentsPluginID}) {
 		t.Errorf("rows = %v, asked = %v, want Heron and then Kite agent after one question", rows, detection.listAskedPlugins())
+	}
+}
+
+func TestListRowsAsksEachAvailableProviderOnceForTheRequestedOperation(t *testing.T) {
+	t.Parallel()
+	types := fixedTypes{types: []connectiondomain.Type{
+		detectingType(agentsPluginID, "kite", true),
+		detectingType(agentsPluginID, "heron", true),
+		detectingType("org.example.gone", "wren", false),
+		agentType("org.example.models", "chat", true, chatOp),
+	}}
+	detection := &answeredDetection{pending: []string{
+		agentsPluginID + "/heron", "org.example.gone/wren", "org.example.models/chat",
+	}}
+	deps := connection.NewDeps(&memoryRepository{}, types, nil, &memoryUses{}, detection)
+	rows, err := connection.NewListRows(deps, fixedRowSettings{setting: connectiondomain.RowSetting{IsDiscovering: true}}).Execute(chatPluginID, taskOp)
+	if err != nil || len(rows) != 1 || rows[0].ConnectionID != kiteID || !slices.Equal(detection.listAskedPlugins(), []string{agentsPluginID}) {
+		t.Errorf("rows = %v, err = %v, asked = %v, want one question for Kite and Heron", rows, err, detection.listAskedPlugins())
 	}
 }
 

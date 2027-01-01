@@ -125,6 +125,38 @@ func TestListOptionsAnswersAStoredListWithoutOpeningTheProvider(t *testing.T) {
 	}
 }
 
+func TestOptionListsDistinguishConnectionsFieldsAndOperationsAcrossRestarts(t *testing.T) {
+	t.Parallel()
+	s := newOptionsSetup(t)
+	first := s.entry
+	second := s.world.AddServer(t, "Second", "https://two.test/v1", "sk-two")
+	s.mustListModels(t)
+	if _, err := s.listModels(t.Context(), modelcalltest.ChatOperation); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.listReasoningLevels(t.Context(), "model-1"); err != nil {
+		t.Fatal(err)
+	}
+	s.entry = second
+	s.mustListModels(t)
+	if calls := s.countCalls(); calls != 4 {
+		t.Fatalf("provider calls = %d, want four independent requests", calls)
+	}
+	s.options = s.restart()
+	s.mustListModels(t)
+	s.entry = first
+	s.mustListModels(t)
+	if _, err := s.listModels(t.Context(), modelcalltest.ChatOperation); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.listReasoningLevels(t.Context(), "model-1"); err != nil {
+		t.Fatal(err)
+	}
+	if calls := s.countCalls(); calls != 4 {
+		t.Errorf("provider calls after restart = %d, want the original four", calls)
+	}
+}
+
 func TestListOptionsAsksTheProviderWhenNoListIsStored(t *testing.T) {
 	for name, between := range map[string]func(*testing.T, *optionsSetup){
 		"for a connection that changed": func(t *testing.T, s *optionsSetup) {

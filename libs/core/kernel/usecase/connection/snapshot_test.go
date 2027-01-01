@@ -61,6 +61,53 @@ func TestResolveAddsTheFixedValueOfTheTypeAndNumbersAsText(t *testing.T) {
 	}
 }
 
+func TestResolveExcludesStoredSecretFieldsAndFormatsNumericValues(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	created := f.createOpenRouter(t, "Work")
+	f.repository.connections[0].Fields = map[string]any{
+		"apiKey": "invalid stored value", "parallelRequests": 3.125,
+	}
+	resolved, err := f.connection.Resolve.Execute(created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, present := resolved.Fields["apiKey"]; present || resolved.Fields["parallelRequests"] != "3.125" {
+		t.Errorf("resolved fields = %v, want the numeric field alone with the fixed address", resolved.Fields)
+	}
+}
+
+func TestResolveUsesDefaultForInvalidParallelRequestLimits(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	created := f.createOpenRouter(t, "Work")
+	for _, value := range []any{0, -1, 1.5, "8", nil} {
+		f.repository.connections[0].Fields = map[string]any{"parallelRequests": value}
+		resolved, err := f.connection.Resolve.Execute(created.ID)
+		if err != nil || resolved.ParallelRequests != 4 {
+			t.Errorf("limit %v resolved to %d, %v, want 4", value, resolved.ParallelRequests, err)
+		}
+	}
+}
+
+func TestResolveAndReadSecretsReturnRepositoryErrors(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	created := f.createOpenRouter(t, "Work")
+	resolved, err := f.connection.Resolve.Execute(created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.repository.failRead = errDisk
+	if _, err := f.connection.Resolve.Execute(created.ID); !errors.Is(err, errDisk) {
+		t.Errorf("Resolve returned %v, want the repository error", err)
+	}
+	secrets, err := f.connection.ReadSecrets.Execute(t.Context(), resolved)
+	if !errors.Is(err, errDisk) || secrets != nil {
+		t.Errorf("ReadSecrets returned %v, %v, want only the repository error", secrets, err)
+	}
+}
+
 func TestResolveOmitsAStoredFieldTheTypeDoesNotDeclare(t *testing.T) {
 	f := newFixture(t)
 	created := f.createOpenRouter(t, "Work")
