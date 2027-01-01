@@ -51,6 +51,7 @@ type runner struct {
 	clock   ports.Clock
 	records *sync.Mutex
 	watches runWatch
+	tasks   *refreshTasks
 }
 
 func (r *runner) run(ctx context.Context, one job) (resultcache.Record, error) {
@@ -85,6 +86,11 @@ func (r *runner) runBegun(ctx context.Context, one job) (resultcache.Record, err
 		return written, err
 	}
 	written, err = r.write(ctx, one.vault, name, newRecord(one.path, want, result, getNow(r.clock)))
+	if err == nil && !one.isBackground {
+		if clearErr := r.tasks.clear(context.WithoutCancel(ctx), one.vaultID, one.path); clearErr != nil {
+			r.log.Debug("saved search: clear the failed refresh", "vault", one.vaultID, "path", one.path, "error", clearErr)
+		}
+	}
 	return written, err
 }
 
@@ -162,7 +168,7 @@ func (r *runner) recordProblems(ctx context.Context, one job, name string, want 
 }
 
 func (r *runner) recordFailure(ctx context.Context, one job, name string, failure error) resultcache.Record {
-	if ctx.Err() != nil || errors.Is(failure, host.ErrNotExist) {
+	if ctx.Err() != nil || errors.Is(failure, context.Canceled) || errors.Is(failure, host.ErrNotExist) {
 		return resultcache.Record{}
 	}
 	r.records.Lock()
