@@ -23,7 +23,7 @@ func TestConfigureWithoutCooldownRunsTheStaleSearch(t *testing.T) {
 	events := f.watchFirstRun(t)
 	addWinterNote(f)
 	f.clock.Advance(time.Minute)
-	f.handleIndexChange(t)
+	f.handleFilesChanged(t)
 	if res := f.getResults(t, stormsPath); !res.IsStale {
 		t.Fatalf("response = %+v, want the search stale within the cooldown", res)
 	}

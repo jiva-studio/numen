@@ -36,8 +36,17 @@ func (c *SubscriptionAPI) CreateCheckout(ctx context.Context, plan, requestID st
 	})
 }
 
-// ListPlans returns the plans the server sells, ascending by quota.
-func (c *SubscriptionAPI) ListPlans(ctx context.Context) ([]accountprotocol.Plan, error) {
+// ListPlans reads the public catalog without a session or the plans of the signed-in account.
+func (c *SubscriptionAPI) ListPlans(ctx context.Context, isPublic bool) ([]accountprotocol.Plan, error) {
+	if isPublic {
+		address, err := c.account.server.getAddress()
+		if err != nil {
+			return nil, err
+		}
+		client := accountclient.NewSubscriptionClient(address, c.account.server.getRPC(), func() string { return "" })
+		plans, err := client.ListPlans(ctx)
+		return plans, readError(err)
+	}
 	return callSubscription(ctx, c, func(client *accountclient.SubscriptionClient) ([]accountprotocol.Plan, error) {
 		return client.ListPlans(ctx)
 	})

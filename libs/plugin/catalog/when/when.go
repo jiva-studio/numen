@@ -63,9 +63,9 @@ type Condition struct {
 
 var errNotCondition = errors.New("the expression gives no true or false")
 
-func newEnvironment() (*cel.Env, error) {
-	options := make([]cel.EnvOption, 0, len(listVariables()))
-	for _, one := range listVariables() {
+func newEnvironment(variables []variable) (*cel.Env, error) {
+	options := make([]cel.EnvOption, 0, len(variables))
+	for _, one := range variables {
 		options = append(options, cel.Variable(one.name, one.kind.getType()))
 	}
 	return cel.NewEnv(options...)
@@ -88,7 +88,17 @@ type cacheEntry struct {
 
 // NewConditions makes a Conditions that has read no condition.
 func NewConditions() *Conditions {
-	return &Conditions{getEnvironment: sync.OnceValues(newEnvironment), compiled: map[string]cacheEntry{}}
+	return newConditions(listVariables())
+}
+
+// NewActivationConditions reads the conditions of backend requirements over the application and the activation.
+func NewActivationConditions() *Conditions {
+	return newConditions([]variable{{name: "app.target", kind: kindString}, {name: "activation.kind", kind: kindString}})
+}
+
+func newConditions(variables []variable) *Conditions {
+	environment := sync.OnceValues(func() (*cel.Env, error) { return newEnvironment(variables) })
+	return &Conditions{getEnvironment: environment, compiled: map[string]cacheEntry{}}
 }
 
 // Parse reads the condition as the package's Parse does, and returns the condition read before for a
@@ -169,6 +179,18 @@ func (c Condition) hasVariablePrefix(prefix string) bool {
 // makes the condition Unknown where its value decides it. A condition that fails to evaluate,
 // such as over a setting config does not hold, is False: it fails closed.
 func (c Condition) Evaluate(values map[string]any) Result {
+	return c.evaluate(values, False)
+}
+
+// EvaluateActivation returns Unknown when a fact is absent or evaluating the condition fails.
+func (c Condition) EvaluateActivation(target, kind string) Result {
+	if target == "" || kind == "" {
+		return Unknown
+	}
+	return c.evaluate(map[string]any{"app.target": target, "activation.kind": kind}, Unknown)
+}
+
+func (c Condition) evaluate(values map[string]any, onError Result) Result {
 	if c.program == nil {
 		return True
 	}
@@ -184,14 +206,14 @@ func (c Condition) Evaluate(values map[string]any) Result {
 	partial, err := cel.PartialVars(activation, unknown...)
 	// gomutants:disable-next-line BRANCH_IF reason="PartialVars fails only on nil or non-map bindings, and the activation is always a non-nil map"
 	if err != nil {
-		return False
+		return onError
 	}
 	out, _, err := c.program.Eval(partial)
 	switch {
 	case out != nil && types.IsUnknown(out):
 		return Unknown
 	case err != nil:
-		return False
+		return onError
 	case out.Value() == true:
 		return True
 	}

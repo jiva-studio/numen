@@ -141,13 +141,8 @@ func getActions(actions []subscription.Action) []api.Action {
 	return wire
 }
 
-// ListPlans returns the plans the server sells, ascending by quota and then by period. A device with no identity gets ErrNoIdentity
-// and the server is not asked.
+// ListPlans returns the plans the server sells, ascending by quota and then by period.
 func (s *Subscription) ListPlans(ctx context.Context, _ api.ListPlansRequest) (api.ListPlansResponse, error) {
-	if _, err := s.identity.GetPublicIdentity(ctx); err != nil {
-		// gomutants:disable-next-line RETURN_ZERO reason="a response with no plans is the zero response"
-		return api.ListPlansResponse{Plans: nil}, err
-	}
 	plans, err := s.list.Execute(ctx)
 	if err != nil {
 		// gomutants:disable-next-line RETURN_ZERO reason="a response with no plans is the zero response"

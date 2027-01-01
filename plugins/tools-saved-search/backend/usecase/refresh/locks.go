@@ -23,6 +23,7 @@ type vaultLock struct {
 	background       []*lockWaiter
 	cancelBackground context.CancelCauseFunc
 	batch            chan struct{}
+	feed             chan struct{}
 }
 
 type lockWaiter struct {
@@ -43,7 +44,10 @@ func (l *vaultLocks) list() []domain.VaultID {
 func (l *vaultLocks) getVaultLock(vault domain.VaultID) *vaultLock {
 	lock, isKnown := l.locks[vault]
 	if !isKnown {
-		lock = &vaultLock{isHeld: false, interactive: nil, background: nil, cancelBackground: nil, batch: make(chan struct{}, 1)}
+		lock = &vaultLock{
+			isHeld: false, interactive: nil, background: nil, cancelBackground: nil,
+			batch: make(chan struct{}, 1), feed: make(chan struct{}, 1),
+		}
 		l.locks[vault] = lock
 	}
 	return lock
@@ -53,9 +57,20 @@ func (l *vaultLocks) lockBatch(ctx context.Context, vault domain.VaultID) (func(
 	l.mu.Lock()
 	batch := l.getVaultLock(vault).batch
 	l.mu.Unlock()
+	return lockQueue(ctx, batch)
+}
+
+func (l *vaultLocks) lockFeed(ctx context.Context, vault domain.VaultID) (func(), error) {
+	l.mu.Lock()
+	feed := l.getVaultLock(vault).feed
+	l.mu.Unlock()
+	return lockQueue(ctx, feed)
+}
+
+func lockQueue(ctx context.Context, queue chan struct{}) (func(), error) {
 	select {
-	case batch <- struct{}{}:
-		return func() { <-batch }, nil
+	case queue <- struct{}{}:
+		return func() { <-queue }, nil
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}

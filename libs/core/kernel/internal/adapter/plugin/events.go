@@ -134,7 +134,7 @@ func (e *Events) listActivatedBy(event string) []string {
 	readConfig := sync.OnceValue(e.readWhenConfig)
 	candidates := make([]string, 0)
 	for _, p := range e.listDeclaringPlugins(event, types, isFiltered) {
-		if e.isAnyConditionTrue(p.Manifest.ActivationEvents.ListMatching(event, types, isFiltered), readConfig) && e.requires.GetUnmet(p.Manifest.Backend) == "" {
+		if e.isAnyConditionTrue(p.Manifest.ActivationEvents.ListMatching(event, types, isFiltered), readConfig) && e.requires.GetUnmet(p.Manifest.Backend, activationBackground) == "" {
 			candidates = append(candidates, p.Manifest.ID)
 		}
 	}
@@ -178,7 +178,7 @@ func (e *Events) TriggerEvent(ctx context.Context, event string) ([]string, erro
 	var errs []error
 	for _, id := range candidates {
 		holder := plugindomain.GetHolder(ctx, plugindomain.Purpose{Text: describeEvent(event)})
-		endpoint, err := e.activator.EnsureActive(withoutProvisioning(ctx), id, holder)
+		endpoint, err := e.activator.EnsureActive(withBackgroundActivation(ctx), id, holder)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("activate plugin %s on %s: %w", id, event, err))
 			continue

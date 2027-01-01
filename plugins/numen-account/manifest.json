@@ -14,7 +14,9 @@
   "backend": {
     "entrypoint": "bin/numen-account",
     "lifecycle": "persistent",
-    "requires": ["identity"]
+    "requires": [
+      { "name": "identity", "when": "app.target != 'mobile.notes' || activation.kind != 'call'" }
+    ]
   },
   "settings": [
     {

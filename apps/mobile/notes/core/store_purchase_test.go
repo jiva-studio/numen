@@ -6,9 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strings"
+	"sync/atomic"
 	"testing"
-	"time"
 
 	"connectrpc.com/connect"
 
@@ -24,6 +23,26 @@ const accountPlugin = "md.numen.account"
 // purchaseStub is the subscription service of an account server that gives every reported purchase to its account.
 type purchaseStub struct {
 	accountv1connect.UnimplementedSubscriptionServiceHandler
+}
+
+type planCatalog struct {
+	accountv1connect.UnimplementedSubscriptionServiceHandler
+	publicReads  atomic.Int32
+	accountReads atomic.Int32
+}
+
+func (c *planCatalog) ListPlans(
+	_ context.Context, request *connect.Request[accountv1.ListPlansRequest],
+) (*connect.Response[accountv1.ListPlansResponse], error) {
+	switch request.Header().Get("Authorization") {
+	case "":
+		c.publicReads.Add(1)
+	case "Bearer account-session":
+		c.accountReads.Add(1)
+	default:
+		return nil, connect.NewError(connect.CodeUnauthenticated, fmt.Errorf("unexpected bearer"))
+	}
+	return connect.NewResponse(&accountv1.ListPlansResponse{Plans: []*accountv1.Plan{{Id: "plus", Name: "Plus"}}}), nil
 }
 
 func (purchaseStub) ReportStorePurchase(
@@ -49,6 +68,33 @@ func startAccountStandIn(t *testing.T, mount func(mux *http.ServeMux)) string {
 	return web.URL
 }
 
+func TestThePhoneReadsPlansBeforeCreatingAnIdentity(t *testing.T) {
+	catalog := &planCatalog{}
+	server := startAccountStandIn(t, func(mux *http.ServeMux) {
+		mux.Handle(accountv1connect.NewSubscriptionServiceHandler(catalog))
+	})
+	dir := t.TempDir()
+	writeSettingsFile(t, dir, fmt.Sprintf(`{"v":1,%q:{"server":%q}}`, accountPlugin, server))
+	p := startPhone(t, dir, newMemoryKeyVault())
+	path := "/" + p.core.GetServiceName("account") + "/"
+	plans := p.ask(t, path+"ListPlans", map[string]any{})
+	if len(asList(t, plans["plans"])) != 1 || catalog.publicReads.Load() != 1 || p.getAccountFingerprint(t) != "" {
+		t.Fatalf("reading the plans gave %v, want the public catalog and no identity", plans)
+	}
+
+	p.ask(t, path+"GetOrCreateIdentity", map[string]any{})
+	if p.getAccountFingerprint(t) == "" {
+		t.Fatal("the phone has no identity after GetOrCreateIdentity")
+	}
+	if catalog.accountReads.Load() != 0 {
+		t.Fatal("the phone asked for the plans on its own")
+	}
+	p.ask(t, path+"ListPlans", map[string]any{})
+	if catalog.accountReads.Load() != 1 {
+		t.Error("the phone did not ask for the plans with its session")
+	}
+}
+
 // The app was installed again, so nothing on the phone says that its person chose the account server.
 func TestAPhoneThatNeverChoseTheAccountServerReportsAPaidPurchase(t *testing.T) {
 	server := startAccountStandIn(t, func(mux *http.ServeMux) {
@@ -59,16 +105,8 @@ func TestAPhoneThatNeverChoseTheAccountServerReportsAPaidPurchase(t *testing.T) 
 	p := startPhone(t, dir, newMemoryKeyVault())
 	createIdentity(t, p)
 
-	// The host meets the requirement identity of the account plugin after CreateIdentity answers, so a call before that
-	// is refused.
 	path := "/" + p.core.GetServiceName("account") + "/ReportStorePurchase"
 	purchase := map[string]any{"store": "googlePlay", "purchaseToken": "invented-token"}
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
-	defer cancel()
-	waitFor(ctx, t, "the account plugin to see the identity", func() bool {
-		status, body := p.send(t, path, purchase, true)
-		return status != http.StatusServiceUnavailable || !strings.Contains(string(body), "requirement_unmet")
-	})
 	answer := p.ask(t, path, purchase)
 
 	if subscription := asMap(t, answer["subscription"]); subscription["phase"] != "active" || subscription["plan"] != "plus" {

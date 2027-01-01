@@ -457,10 +457,17 @@ message ManifestBackend {
   // starts as an onDemand backend does and no activation event starts it. Absent is "onDemand". A persistent backend
   // sets no idle_stop_seconds.
   string lifecycle = 4;
-  // requires names host conditions the process runs under. The host starts the process only while every
-  // one holds, stops it when one stops holding, and answers a call that would start it with a failure of code
-  // requirement_unmet. "identity" holds while this device has an identity or is restoring or joining one.
-  repeated string requires = 5;
+  reserved 5;
+  // requires names host conditions for starting this backend.
+  repeated ManifestBackendRequirement requires = 6;
+}
+
+// ManifestBackendRequirement names a host condition and when it applies.
+message ManifestBackendRequirement {
+  // name is "identity" for the condition that the device has an identity or is restoring or joining one.
+  string name = 1;
+  // when is a CEL expression over app.target and activation.kind. Empty means always.
+  string when = 2;
 }
 
 // ManifestFrontend declares that the plugin has a frontend. The bundle is dist/index.js and the

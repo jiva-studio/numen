@@ -10,6 +10,7 @@ import (
 	sessiondomain "github.com/jiva-studio/numen/plugins/numen-account/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/ports"
+	"github.com/jiva-studio/numen/plugins/numen-account/backend/usecase/choice"
 	usecase "github.com/jiva-studio/numen/plugins/numen-account/backend/usecase/subscription"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/wire/subscriptionwire"
 )
@@ -17,13 +18,15 @@ import (
 // shelf is the plans the server sells.
 type shelf struct {
 	ports.Subscriptions
-	plans []subscription.Plan
-	err   error
-	asked int
+	plans    []subscription.Plan
+	err      error
+	asked    int
+	isPublic bool
 }
 
-func (s *shelf) ListPlans(context.Context) ([]subscription.Plan, error) {
+func (s *shelf) ListPlans(_ context.Context, isPublic bool) ([]subscription.Plan, error) {
 	s.asked++
+	s.isPublic = isPublic
 	return s.plans, s.err
 }
 
@@ -59,13 +62,17 @@ func TestListPlans_ReturnsTheFailureOfTheServerWithNoPlans(t *testing.T) {
 	}
 }
 
-func TestListPlans_AsksNoServerWhenThisDeviceHasNoIdentity(t *testing.T) {
+func TestListPlans_ReadsThePublicCatalogWithoutAnIdentity(t *testing.T) {
 	plans := &shelf{}
+	id := identity{err: sessiondomain.ErrNoIdentity}
+	choose := choice.NewChoose(choice.Deps{Identity: id})
+	list := usecase.NewListPlans(usecase.Deps{Subscriptions: plans, Choose: choose})
+	methods := subscriptionwire.New(id, subscriptionwire.UseCases{List: list})
 
-	_, err := newPlanMethods(identity{err: sessiondomain.ErrNoIdentity}, plans).ListPlans(t.Context(), api.ListPlansRequest{})
+	_, err := methods.ListPlans(t.Context(), api.ListPlansRequest{})
 
-	if !errors.Is(err, sessiondomain.ErrNoIdentity) || plans.asked != 0 {
-		t.Errorf("ListPlans = %v after %d calls, want ErrNoIdentity and no call", err, plans.asked)
+	if err != nil || plans.asked != 1 || !plans.isPublic {
+		t.Errorf("ListPlans = %v after %d calls, public = %v, want one public read", err, plans.asked, plans.isPublic)
 	}
 }
 

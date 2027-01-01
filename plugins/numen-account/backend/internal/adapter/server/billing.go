@@ -13,7 +13,7 @@ import (
 
 type subscriptionClient interface {
 	GetSubscription(ctx context.Context) (accountprotocol.Subscription, error)
-	ListPlans(ctx context.Context) ([]accountprotocol.Plan, error)
+	ListPlans(ctx context.Context, isPublic bool) ([]accountprotocol.Plan, error)
 	ChangePlan(ctx context.Context, plan, requestID string) (accountprotocol.Subscription, error)
 	LinkSubscription(ctx context.Context, licenseKey string) (accountprotocol.Subscription, error)
 	UnlinkSubscription(ctx context.Context, requestID string) (accountprotocol.Subscription, error)
@@ -40,8 +40,8 @@ func (b *SubscriptionAccess) GetSubscription(ctx context.Context) (domain.State,
 }
 
 // ListPlans reads a plan with no period as a monthly plan and drops the products of a store this version does not know.
-func (b *SubscriptionAccess) ListPlans(ctx context.Context) ([]domain.Plan, error) {
-	read, err := b.client.ListPlans(ctx)
+func (b *SubscriptionAccess) ListPlans(ctx context.Context, isPublic bool) ([]domain.Plan, error) {
+	read, err := b.client.ListPlans(ctx, isPublic)
 	if err != nil {
 		return nil, err
 	}

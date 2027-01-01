@@ -38,7 +38,7 @@ func getKeys(t *testing.T, raw []byte) []string {
 func TestGetResultsReturnsTheCacheWithoutSearching(t *testing.T) {
 	f := newFixture(t, 10)
 	f.addStormsNote()
-	f.handleIndexChange(t)
+	f.handleFilesChanged(t)
 	starts := f.getStartCount()
 
 	res := f.getResults(t, stormsPath)
@@ -84,7 +84,7 @@ func TestGetResultsKeepsTheRangeTheParamsAndTheSuggestionOfAProblem(t *testing.T
 		{Line: 2, Column: 4, Message: "searchQuery.unknownFunction", Params: map[string]string{"name": "meanin"}, Suggestion: "meaning"},
 	}})
 	f.addStormsNote()
-	f.handleIndexChange(t)
+	f.handleFilesChanged(t)
 
 	res := f.getResults(t, stormsPath)
 
@@ -103,7 +103,7 @@ func TestGetResultsKeepsTheParamsOfAWarning(t *testing.T) {
 	answer.Warnings = []host.SearchWarning{{Message: "searchQuery.tooManyPassages", Params: map[string]string{"count": "10000"}}}
 	f.searches.SetAnswer(stormsQuery, answer)
 	f.addStormsNote()
-	f.handleIndexChange(t)
+	f.handleFilesChanged(t)
 
 	res := f.getResults(t, stormsPath)
 
@@ -116,11 +116,12 @@ func TestGetResultsKeepsTheParamsOfAWarning(t *testing.T) {
 func TestGetResultsShowsTheFailureOfTheLastRunWithTheLastGoodResults(t *testing.T) {
 	f := newFixture(t, 0)
 	f.addStormsNote()
-	f.handleIndexChange(t)
+	f.handleFilesChanged(t)
 
 	f.search.setFailure(errors.New("the core did not answer"))
+	f.feed.add(host.EventFileIndexed, 1, "Harbor/Gale.md", "changed")
 	f.clock.Advance(time.Minute)
-	f.handleIndexChange(t)
+	f.handleFilesChanged(t)
 
 	res := f.getResults(t, stormsPath)
 	if res.ComputedAt != "2026-11-14T09:30:00Z" || res.FailedAt != "2026-11-14T09:31:00Z" || !strings.Contains(res.Failure, "the core did not answer") {
@@ -162,7 +163,7 @@ func TestGetResultsWithoutAShownVaultFailsThePrecondition(t *testing.T) {
 func TestGetResultsMatchesTheFixture(t *testing.T) {
 	f := newFixture(t, 10)
 	f.addStormsNote()
-	f.handleIndexChange(t)
+	f.handleFilesChanged(t)
 	want, err := os.ReadFile(fixtureDir + "/GetResults.response.json")
 	if err != nil {
 		t.Fatal(err)
@@ -203,7 +204,7 @@ func TestGetResultsMatchesTheFixture(t *testing.T) {
 func TestWatchResultsSendsTheStateFirstAndThenEachChange(t *testing.T) {
 	f := newFixture(t, 0)
 	f.addStormsNote()
-	f.handleIndexChange(t)
+	f.handleFilesChanged(t)
 	want, err := os.ReadFile(fixtureDir + "/WatchResults.response.json")
 	if err != nil {
 		t.Fatal(err)
@@ -220,8 +221,9 @@ func TestWatchResultsSendsTheStateFirstAndThenEachChange(t *testing.T) {
 	}
 
 	f.searches.SetAnswer(stormsQuery, getStormsAnswer(mooringsText))
+	f.feed.add(host.EventFileIndexed, 1, "Harbor/Gale.md", "changed")
 	f.clock.Advance(time.Minute)
-	if err := f.app.HandleEvent(t.Context(), indexChangedEvent); err != nil {
+	if err := f.app.HandleEvent(t.Context(), filesChangedEvent); err != nil {
 		t.Fatal(err)
 	}
 
@@ -248,7 +250,7 @@ func TestWatchResultsOfAMissingNoteEndsWithNotFound(t *testing.T) {
 func TestUpdateSearchWritesTheNote(t *testing.T) {
 	f := newFixture(t, 10)
 	f.addStormsNote()
-	f.handleIndexChange(t)
+	f.handleFilesChanged(t)
 
 	var res api.UpdateSearchResponse
 	failure := f.call(t, api.MethodUpdateSearch, api.UpdateSearchRequest{Path: stormsPath, Query: wordsQuery}, &res)

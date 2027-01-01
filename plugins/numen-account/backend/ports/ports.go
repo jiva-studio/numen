@@ -52,7 +52,7 @@ type Jitter interface {
 // Subscriptions is the subscription of the account on the server.
 type Subscriptions interface {
 	GetSubscription(ctx context.Context) (subscription.State, error)
-	ListPlans(ctx context.Context) ([]subscription.Plan, error)
+	ListPlans(ctx context.Context, isPublic bool) ([]subscription.Plan, error)
 	ChangePlan(ctx context.Context, plan, requestID string) (subscription.State, error)
 	LinkSubscription(ctx context.Context, licenseKey string) (subscription.State, error)
 	UnlinkSubscription(ctx context.Context, requestID string) (subscription.State, error)

@@ -96,18 +96,17 @@ func (a *App) Mount(s *server.Server) error {
 	return service.Err()
 }
 
-// HandleEvent marks the saved searches of a vault whose index changed stale and starts the run of the ones
-// that are due in the background. Every other event is ignored.
+// HandleEvent follows the vault's file changes and starts the due searches in the background.
 func (a *App) HandleEvent(ctx context.Context, event string) error {
-	vault, isIndexChange := host.ReadIndexChangedEvent(event)
-	if !isIndexChange {
+	vault, isChange := host.ReadFilesChangedEvent(event)
+	if !isChange {
 		return nil
 	}
 	built, err := a.getParts()
 	if err != nil {
 		return err
 	}
-	if err := built.batch.MarkStale(ctx, vault); err != nil {
+	if err := built.batch.Follow(ctx, vault); err != nil {
 		return err
 	}
 	built.batch.StartRunDue(context.WithoutCancel(ctx), vault)
@@ -172,7 +171,12 @@ func openFromEnv() (Hosts, error) {
 	}
 	open := func(id domain.VaultID) refresh.Vault {
 		vault := client.With(id)
-		return refresh.Vault{Notes: noteFiles{vault.Files, vault.Files, vault.Notes}, Lookup: vault.Notes, Search: search.With(id), Store: store.With(id), Records: recordjson.Codec{}}
+		index := search.With(id)
+		return refresh.Vault{
+			Feed: vault.Files, IndexStates: recordjson.IndexCodec{}, GetEmbeddingState: index.GetEmbeddingState, Search: index,
+			Notes: noteFiles{vault.Files, vault.Files, vault.Notes}, Lookup: vault.Notes,
+			Store: store.With(id), Records: recordjson.Codec{},
+		}
 	}
 	return Hosts{Open: open, Window: client.Vaults, Tasks: queue}, nil
 }

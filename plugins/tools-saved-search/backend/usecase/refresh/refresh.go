@@ -9,9 +9,11 @@
 package refresh
 
 import (
+	"context"
 	"sync"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/ports"
 )
@@ -30,11 +32,14 @@ type Change struct {
 
 // Vault is what a run reads and writes of one vault.
 type Vault struct {
-	Notes   ports.Notes
-	Lookup  ports.NoteLookup
-	Search  ports.Search
-	Store   ports.Store
-	Records ports.Records
+	Feed              host.FileChangeLister
+	IndexStates       ports.IndexStates
+	GetEmbeddingState func(context.Context) (host.EmbeddingState, error)
+	Notes             ports.Notes
+	Lookup            ports.NoteLookup
+	Search            ports.Search
+	Store             ports.Store
+	Records           ports.Records
 }
 
 // Dependencies are the vaults the runs open, the task list of the host, the log of the runs in the
@@ -50,12 +55,13 @@ type Dependencies struct {
 // process over the dependencies, with the settings at the time of each run. The three share the order of
 // the runs of each vault and the watches of the notes.
 func New(dependencies Dependencies, settings func() Settings, clock ports.Clock) (*Batch, *Interactive, *View) {
-	locks, watches, edits, records, started := newVaultLocks(), newWatchers(), newEdits(), &sync.Mutex{}, &sync.WaitGroup{}
+	locks, watches, edits, started := newVaultLocks(), newWatchers(), newEdits(), &sync.WaitGroup{}
+	records := &recordLock{Mutex: sync.Mutex{}, generations: map[domain.VaultID]uint64{}}
 	tasks := &refreshTasks{mu: sync.Mutex{}, host: dependencies.Tasks, vaults: make(map[domain.VaultID]*refreshTask)}
 	runs := &runner{log: dependencies.Log, clock: clock, records: records, watches: watches, tasks: tasks}
 	batch := &Batch{
 		open: dependencies.Open, tasks: tasks, log: dependencies.Log, getSettings: settings, clock: clock,
-		records: records, started: started, locks: locks, watches: watches, timers: newTimers(dependencies.Timer), runs: runs,
+		started: started, locks: locks, watches: watches, timers: newTimers(dependencies.Timer), runs: runs,
 		stop: &stopSignal{ch: make(chan struct{}), once: sync.Once{}},
 	}
 	interactive := &Interactive{

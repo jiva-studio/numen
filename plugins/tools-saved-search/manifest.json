@@ -44,7 +44,7 @@
     ]
   },
   "permissions": ["vault:read", "vault:write", "index:read"],
-  "activationEvents": [{ "event": "onIndexChanged" }],
+  "activationEvents": [{ "event": "onFilesChanged" }],
   "services": ["md.numen.tools.saved.search"],
   "settings": [
     {

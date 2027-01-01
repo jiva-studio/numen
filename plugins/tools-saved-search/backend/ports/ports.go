@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/indexstate"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/resultcache"
 )
 
@@ -45,6 +46,12 @@ type Store interface {
 type Records interface {
 	Encode(record resultcache.Record) ([]byte, error)
 	Decode(raw []byte) (resultcache.Record, bool)
+}
+
+// IndexStates reads and writes the indexed sources of a vault.
+type IndexStates interface {
+	Encode(state indexstate.State) ([]byte, error)
+	Decode(raw []byte) (indexstate.State, bool)
 }
 
 // Tasks reports the refresh to the host.

@@ -28,5 +28,5 @@ func NewServingLookups(lookups Lookups, requires *Requirements) ServingLookups {
 // requires, so that a call to it starts its process. It starts nothing.
 func (s ServingLookups) CanServe(pluginID string) bool {
 	p, ok := s.GetPlugin(pluginID)
-	return ok && s.requires.GetUnmet(p.Manifest.Backend) == ""
+	return ok && s.requires.GetUnmet(p.Manifest.Backend, activationCall) == ""
 }

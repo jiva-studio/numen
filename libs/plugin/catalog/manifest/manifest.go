@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/jiva-studio/numen/libs/plugin/catalog/when"
 )
 
 // PermissionConnectionsUse is the start of the permission connections:use:<operation>, which allows
@@ -118,7 +120,13 @@ type Backend struct {
 	Entrypoint      string
 	IdleStopSeconds int
 	Lifecycle       string
-	Requires        []string
+	Requires        []BackendRequirement
+}
+
+// BackendRequirement names a host condition and when it applies. An empty When always applies.
+type BackendRequirement struct {
+	Name string
+	When string
 }
 
 const (
@@ -198,17 +206,21 @@ func IsKnownRequirement(requirement string) bool {
 
 // HasRequirement reports whether the backend requires the condition.
 func (b Backend) HasRequirement(requirement string) bool {
-	return slices.Contains(b.Requires, requirement)
+	return slices.ContainsFunc(b.Requires, func(one BackendRequirement) bool { return one.Name == requirement })
 }
 
 func (b Backend) listRequirementIssues() []error {
 	var issues []error
+	conditions := when.NewActivationConditions()
 	for i, requirement := range b.Requires {
 		switch {
-		case !IsKnownRequirement(requirement):
-			issues = append(issues, fmt.Errorf("%w: unknown requirement %q", ErrInvalidBackend, requirement))
-		case slices.Contains(b.Requires[:i], requirement):
-			issues = append(issues, fmt.Errorf("%w: requirement %q is listed twice", ErrInvalidBackend, requirement))
+		case !IsKnownRequirement(requirement.Name):
+			issues = append(issues, fmt.Errorf("%w: unknown requirement %q", ErrInvalidBackend, requirement.Name))
+		case slices.ContainsFunc(b.Requires[:i], func(one BackendRequirement) bool { return one.Name == requirement.Name }):
+			issues = append(issues, fmt.Errorf("%w: requirement %q is listed twice", ErrInvalidBackend, requirement.Name))
+		}
+		if _, err := conditions.Parse(requirement.When); err != nil {
+			issues = append(issues, fmt.Errorf("%w: requirement %q: when: %w", ErrInvalidBackend, requirement.Name, err))
 		}
 	}
 	return issues

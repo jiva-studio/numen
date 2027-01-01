@@ -51,7 +51,7 @@ func TestGetParts_ReportsASuspendedPlugin(t *testing.T) {
 func TestGetParts_ReportsAPluginWhoseBackendRequiresAConditionThatDoesNotHold(t *testing.T) {
 	host := &manifestHost{
 		plugins: []manifest.DiscoveredPlugin{
-			{Manifest: manifest.Manifest{ID: "md.numen.compute", Backend: manifest.Backend{Entrypoint: "bin/compute", Requires: []string{"identity"}}}},
+			{Manifest: manifest.Manifest{ID: "md.numen.compute", Backend: manifest.Backend{Entrypoint: "bin/compute", Requires: []manifest.BackendRequirement{{Name: "identity"}}}}},
 		},
 		unmet: map[string]bool{"md.numen.compute": true},
 	}
