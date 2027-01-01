@@ -34,6 +34,7 @@ import type {
   TabKindRegistration,
   TaskHost,
   VaultChangeEvent,
+  VaultAttachments,
   VaultFiles,
   VaultNotes,
   VaultRelations,
@@ -139,6 +140,7 @@ interface ContextVaultHost {
   readonly getNotes: () => VaultNotes | undefined
   readonly getRelations: () => VaultRelations | undefined
   readonly getFiles: () => VaultFiles | undefined
+  readonly getAttachments?: () => VaultAttachments | undefined
   readonly getBuffers: () => WindowBuffers | undefined
   readonly getVaults: () => VaultsHost | undefined
   readonly getTexts: (pluginId: string) => VaultTexts | undefined

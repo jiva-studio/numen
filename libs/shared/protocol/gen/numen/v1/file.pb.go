@@ -1468,6 +1468,209 @@ func (x *WriteTextFileResponse) GetIsIndexOutdated() bool {
 	return false
 }
 
+type ReadFileBytesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The path relative to the root of the vault.
+	Path          string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadFileBytesRequest) Reset() {
+	*x = ReadFileBytesRequest{}
+	mi := &file_numen_v1_file_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadFileBytesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadFileBytesRequest) ProtoMessage() {}
+
+func (x *ReadFileBytesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_file_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadFileBytesRequest.ProtoReflect.Descriptor instead.
+func (*ReadFileBytesRequest) Descriptor() ([]byte, []int) {
+	return file_numen_v1_file_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *ReadFileBytesRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+type ReadFileBytesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Error         ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	Content       []byte                 `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadFileBytesResponse) Reset() {
+	*x = ReadFileBytesResponse{}
+	mi := &file_numen_v1_file_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadFileBytesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadFileBytesResponse) ProtoMessage() {}
+
+func (x *ReadFileBytesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_file_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadFileBytesResponse.ProtoReflect.Descriptor instead.
+func (*ReadFileBytesResponse) Descriptor() ([]byte, []int) {
+	return file_numen_v1_file_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ReadFileBytesResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+func (x *ReadFileBytesResponse) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+type CreateFileBytesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The path relative to the root of the vault.
+	Path          string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Content       []byte `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateFileBytesRequest) Reset() {
+	*x = CreateFileBytesRequest{}
+	mi := &file_numen_v1_file_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateFileBytesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateFileBytesRequest) ProtoMessage() {}
+
+func (x *CreateFileBytesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_file_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateFileBytesRequest.ProtoReflect.Descriptor instead.
+func (*CreateFileBytesRequest) Descriptor() ([]byte, []int) {
+	return file_numen_v1_file_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *CreateFileBytesRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *CreateFileBytesRequest) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+type CreateFileBytesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Error ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	// The file was created, but the index did not follow.
+	IsIndexOutdated bool `protobuf:"varint,2,opt,name=is_index_outdated,json=isIndexOutdated,proto3" json:"is_index_outdated,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *CreateFileBytesResponse) Reset() {
+	*x = CreateFileBytesResponse{}
+	mi := &file_numen_v1_file_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateFileBytesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateFileBytesResponse) ProtoMessage() {}
+
+func (x *CreateFileBytesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_file_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateFileBytesResponse.ProtoReflect.Descriptor instead.
+func (*CreateFileBytesResponse) Descriptor() ([]byte, []int) {
+	return file_numen_v1_file_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *CreateFileBytesResponse) GetError() ErrorCode {
+	if x != nil {
+		return x.Error
+	}
+	return ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+func (x *CreateFileBytesResponse) GetIsIndexOutdated() bool {
+	if x != nil {
+		return x.IsIndexOutdated
+	}
+	return false
+}
+
 var File_numen_v1_file_proto protoreflect.FileDescriptor
 
 const file_numen_v1_file_proto_rawDesc = "" +
@@ -1576,7 +1779,18 @@ const file_numen_v1_file_proto_rawDesc = "" +
 	"\tfile_stat\x18\x02 \x01(\v2\x12.numen.v1.FileStatH\x00R\bfileStat\x88\x01\x01\x12*\n" +
 	"\x11is_index_outdated\x18\x03 \x01(\bR\x0fisIndexOutdatedB\f\n" +
 	"\n" +
-	"_file_stat2\xe3\x06\n" +
+	"_file_stat\"*\n" +
+	"\x14ReadFileBytesRequest\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\"\\\n" +
+	"\x15ReadFileBytesResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x18\n" +
+	"\acontent\x18\x02 \x01(\fR\acontent\"F\n" +
+	"\x16CreateFileBytesRequest\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x18\n" +
+	"\acontent\x18\x02 \x01(\fR\acontent\"p\n" +
+	"\x17CreateFileBytesResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12*\n" +
+	"\x11is_index_outdated\x18\x02 \x01(\bR\x0fisIndexOutdated2\x8d\b\n" +
 	"\vFileService\x12D\n" +
 	"\tListFiles\x12\x1a.numen.v1.ListFilesRequest\x1a\x1b.numen.v1.ListFilesResponse\x12P\n" +
 	"\rListFileKinds\x12\x1e.numen.v1.ListFileKindsRequest\x1a\x1f.numen.v1.ListFileKindsResponse\x12A\n" +
@@ -1590,7 +1804,9 @@ const file_numen_v1_file_proto_rawDesc = "" +
 	"\fDropDownload\x12\x1d.numen.v1.DropDownloadRequest\x1a\x1e.numen.v1.DropDownloadResponse\x12b\n" +
 	"\x13GetDownloadProgress\x12$.numen.v1.GetDownloadProgressRequest\x1a%.numen.v1.GetDownloadProgressResponse\x12M\n" +
 	"\fReadTextFile\x12\x1d.numen.v1.ReadTextFileRequest\x1a\x1e.numen.v1.ReadTextFileResponse\x12P\n" +
-	"\rWriteTextFile\x12\x1e.numen.v1.WriteTextFileRequest\x1a\x1f.numen.v1.WriteTextFileResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"\rWriteTextFile\x12\x1e.numen.v1.WriteTextFileRequest\x1a\x1f.numen.v1.WriteTextFileResponse\x12P\n" +
+	"\rReadFileBytes\x12\x1e.numen.v1.ReadFileBytesRequest\x1a\x1f.numen.v1.ReadFileBytesResponse\x12V\n" +
+	"\x0fCreateFileBytes\x12 .numen.v1.CreateFileBytesRequest\x1a!.numen.v1.CreateFileBytesResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_file_proto_rawDescOnce sync.Once
@@ -1604,7 +1820,7 @@ func file_numen_v1_file_proto_rawDescGZIP() []byte {
 	return file_numen_v1_file_proto_rawDescData
 }
 
-var file_numen_v1_file_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_numen_v1_file_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_numen_v1_file_proto_goTypes = []any{
 	(*ListFilesRequest)(nil),            // 0: numen.v1.ListFilesRequest
 	(*ListFilesResponse)(nil),           // 1: numen.v1.ListFilesResponse
@@ -1631,56 +1847,66 @@ var file_numen_v1_file_proto_goTypes = []any{
 	(*ReadTextFileResponse)(nil),        // 22: numen.v1.ReadTextFileResponse
 	(*WriteTextFileRequest)(nil),        // 23: numen.v1.WriteTextFileRequest
 	(*WriteTextFileResponse)(nil),       // 24: numen.v1.WriteTextFileResponse
-	nil,                                 // 25: numen.v1.FetchFileResponse.ParamsEntry
-	nil,                                 // 26: numen.v1.DropDownloadResponse.ParamsEntry
-	(*structpb.Struct)(nil),             // 27: google.protobuf.Struct
-	(ErrorCode)(0),                      // 28: numen.v1.ErrorCode
-	(*FileStat)(nil),                    // 29: numen.v1.FileStat
+	(*ReadFileBytesRequest)(nil),        // 25: numen.v1.ReadFileBytesRequest
+	(*ReadFileBytesResponse)(nil),       // 26: numen.v1.ReadFileBytesResponse
+	(*CreateFileBytesRequest)(nil),      // 27: numen.v1.CreateFileBytesRequest
+	(*CreateFileBytesResponse)(nil),     // 28: numen.v1.CreateFileBytesResponse
+	nil,                                 // 29: numen.v1.FetchFileResponse.ParamsEntry
+	nil,                                 // 30: numen.v1.DropDownloadResponse.ParamsEntry
+	(*structpb.Struct)(nil),             // 31: google.protobuf.Struct
+	(ErrorCode)(0),                      // 32: numen.v1.ErrorCode
+	(*FileStat)(nil),                    // 33: numen.v1.FileStat
 }
 var file_numen_v1_file_proto_depIdxs = []int32{
 	2,  // 0: numen.v1.ListFilesResponse.entries:type_name -> numen.v1.Entry
 	5,  // 1: numen.v1.ListFileKindsResponse.kinds:type_name -> numen.v1.FileKind
-	27, // 2: numen.v1.FileKind.properties:type_name -> google.protobuf.Struct
+	31, // 2: numen.v1.FileKind.properties:type_name -> google.protobuf.Struct
 	8,  // 3: numen.v1.MoveFileResponse.move_result:type_name -> numen.v1.MoveResult
-	28, // 4: numen.v1.MoveFileResponse.error:type_name -> numen.v1.ErrorCode
-	28, // 5: numen.v1.RemoveFileResponse.error:type_name -> numen.v1.ErrorCode
-	28, // 6: numen.v1.CreateFolderResponse.error:type_name -> numen.v1.ErrorCode
-	28, // 7: numen.v1.FetchFileResponse.error:type_name -> numen.v1.ErrorCode
-	25, // 8: numen.v1.FetchFileResponse.params:type_name -> numen.v1.FetchFileResponse.ParamsEntry
-	28, // 9: numen.v1.DropDownloadResponse.error:type_name -> numen.v1.ErrorCode
-	26, // 10: numen.v1.DropDownloadResponse.params:type_name -> numen.v1.DropDownloadResponse.ParamsEntry
-	28, // 11: numen.v1.ReadTextFileResponse.error:type_name -> numen.v1.ErrorCode
-	29, // 12: numen.v1.ReadTextFileResponse.file_stat:type_name -> numen.v1.FileStat
-	29, // 13: numen.v1.WriteTextFileRequest.baseline:type_name -> numen.v1.FileStat
-	28, // 14: numen.v1.WriteTextFileResponse.error:type_name -> numen.v1.ErrorCode
-	29, // 15: numen.v1.WriteTextFileResponse.file_stat:type_name -> numen.v1.FileStat
-	0,  // 16: numen.v1.FileService.ListFiles:input_type -> numen.v1.ListFilesRequest
-	3,  // 17: numen.v1.FileService.ListFileKinds:input_type -> numen.v1.ListFileKindsRequest
-	6,  // 18: numen.v1.FileService.MoveFile:input_type -> numen.v1.MoveFileRequest
-	9,  // 19: numen.v1.FileService.RemoveFile:input_type -> numen.v1.RemoveFileRequest
-	10, // 20: numen.v1.FileService.EmptyTrash:input_type -> numen.v1.EmptyTrashRequest
-	13, // 21: numen.v1.FileService.CreateFolder:input_type -> numen.v1.CreateFolderRequest
-	15, // 22: numen.v1.FileService.FetchFile:input_type -> numen.v1.FetchFileRequest
-	17, // 23: numen.v1.FileService.DropDownload:input_type -> numen.v1.DropDownloadRequest
-	19, // 24: numen.v1.FileService.GetDownloadProgress:input_type -> numen.v1.GetDownloadProgressRequest
-	21, // 25: numen.v1.FileService.ReadTextFile:input_type -> numen.v1.ReadTextFileRequest
-	23, // 26: numen.v1.FileService.WriteTextFile:input_type -> numen.v1.WriteTextFileRequest
-	1,  // 27: numen.v1.FileService.ListFiles:output_type -> numen.v1.ListFilesResponse
-	4,  // 28: numen.v1.FileService.ListFileKinds:output_type -> numen.v1.ListFileKindsResponse
-	7,  // 29: numen.v1.FileService.MoveFile:output_type -> numen.v1.MoveFileResponse
-	12, // 30: numen.v1.FileService.RemoveFile:output_type -> numen.v1.RemoveFileResponse
-	11, // 31: numen.v1.FileService.EmptyTrash:output_type -> numen.v1.EmptyTrashResponse
-	14, // 32: numen.v1.FileService.CreateFolder:output_type -> numen.v1.CreateFolderResponse
-	16, // 33: numen.v1.FileService.FetchFile:output_type -> numen.v1.FetchFileResponse
-	18, // 34: numen.v1.FileService.DropDownload:output_type -> numen.v1.DropDownloadResponse
-	20, // 35: numen.v1.FileService.GetDownloadProgress:output_type -> numen.v1.GetDownloadProgressResponse
-	22, // 36: numen.v1.FileService.ReadTextFile:output_type -> numen.v1.ReadTextFileResponse
-	24, // 37: numen.v1.FileService.WriteTextFile:output_type -> numen.v1.WriteTextFileResponse
-	27, // [27:38] is the sub-list for method output_type
-	16, // [16:27] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	32, // 4: numen.v1.MoveFileResponse.error:type_name -> numen.v1.ErrorCode
+	32, // 5: numen.v1.RemoveFileResponse.error:type_name -> numen.v1.ErrorCode
+	32, // 6: numen.v1.CreateFolderResponse.error:type_name -> numen.v1.ErrorCode
+	32, // 7: numen.v1.FetchFileResponse.error:type_name -> numen.v1.ErrorCode
+	29, // 8: numen.v1.FetchFileResponse.params:type_name -> numen.v1.FetchFileResponse.ParamsEntry
+	32, // 9: numen.v1.DropDownloadResponse.error:type_name -> numen.v1.ErrorCode
+	30, // 10: numen.v1.DropDownloadResponse.params:type_name -> numen.v1.DropDownloadResponse.ParamsEntry
+	32, // 11: numen.v1.ReadTextFileResponse.error:type_name -> numen.v1.ErrorCode
+	33, // 12: numen.v1.ReadTextFileResponse.file_stat:type_name -> numen.v1.FileStat
+	33, // 13: numen.v1.WriteTextFileRequest.baseline:type_name -> numen.v1.FileStat
+	32, // 14: numen.v1.WriteTextFileResponse.error:type_name -> numen.v1.ErrorCode
+	33, // 15: numen.v1.WriteTextFileResponse.file_stat:type_name -> numen.v1.FileStat
+	32, // 16: numen.v1.ReadFileBytesResponse.error:type_name -> numen.v1.ErrorCode
+	32, // 17: numen.v1.CreateFileBytesResponse.error:type_name -> numen.v1.ErrorCode
+	0,  // 18: numen.v1.FileService.ListFiles:input_type -> numen.v1.ListFilesRequest
+	3,  // 19: numen.v1.FileService.ListFileKinds:input_type -> numen.v1.ListFileKindsRequest
+	6,  // 20: numen.v1.FileService.MoveFile:input_type -> numen.v1.MoveFileRequest
+	9,  // 21: numen.v1.FileService.RemoveFile:input_type -> numen.v1.RemoveFileRequest
+	10, // 22: numen.v1.FileService.EmptyTrash:input_type -> numen.v1.EmptyTrashRequest
+	13, // 23: numen.v1.FileService.CreateFolder:input_type -> numen.v1.CreateFolderRequest
+	15, // 24: numen.v1.FileService.FetchFile:input_type -> numen.v1.FetchFileRequest
+	17, // 25: numen.v1.FileService.DropDownload:input_type -> numen.v1.DropDownloadRequest
+	19, // 26: numen.v1.FileService.GetDownloadProgress:input_type -> numen.v1.GetDownloadProgressRequest
+	21, // 27: numen.v1.FileService.ReadTextFile:input_type -> numen.v1.ReadTextFileRequest
+	23, // 28: numen.v1.FileService.WriteTextFile:input_type -> numen.v1.WriteTextFileRequest
+	25, // 29: numen.v1.FileService.ReadFileBytes:input_type -> numen.v1.ReadFileBytesRequest
+	27, // 30: numen.v1.FileService.CreateFileBytes:input_type -> numen.v1.CreateFileBytesRequest
+	1,  // 31: numen.v1.FileService.ListFiles:output_type -> numen.v1.ListFilesResponse
+	4,  // 32: numen.v1.FileService.ListFileKinds:output_type -> numen.v1.ListFileKindsResponse
+	7,  // 33: numen.v1.FileService.MoveFile:output_type -> numen.v1.MoveFileResponse
+	12, // 34: numen.v1.FileService.RemoveFile:output_type -> numen.v1.RemoveFileResponse
+	11, // 35: numen.v1.FileService.EmptyTrash:output_type -> numen.v1.EmptyTrashResponse
+	14, // 36: numen.v1.FileService.CreateFolder:output_type -> numen.v1.CreateFolderResponse
+	16, // 37: numen.v1.FileService.FetchFile:output_type -> numen.v1.FetchFileResponse
+	18, // 38: numen.v1.FileService.DropDownload:output_type -> numen.v1.DropDownloadResponse
+	20, // 39: numen.v1.FileService.GetDownloadProgress:output_type -> numen.v1.GetDownloadProgressResponse
+	22, // 40: numen.v1.FileService.ReadTextFile:output_type -> numen.v1.ReadTextFileResponse
+	24, // 41: numen.v1.FileService.WriteTextFile:output_type -> numen.v1.WriteTextFileResponse
+	26, // 42: numen.v1.FileService.ReadFileBytes:output_type -> numen.v1.ReadFileBytesResponse
+	28, // 43: numen.v1.FileService.CreateFileBytes:output_type -> numen.v1.CreateFileBytesResponse
+	31, // [31:44] is the sub-list for method output_type
+	18, // [18:31] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_file_proto_init() }
@@ -1699,7 +1925,7 @@ func file_numen_v1_file_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_file_proto_rawDesc), len(file_numen_v1_file_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   27,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

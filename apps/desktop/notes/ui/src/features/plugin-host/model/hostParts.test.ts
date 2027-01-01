@@ -250,6 +250,7 @@ describe('the search menu, host parts, host port and row change subscriber', () 
         notes: {} as never,
         relations: {} as never,
         files: {} as never,
+        attachments: {} as never,
         buffers: {} as never,
         commands: commands as never,
         vaults: {} as never,

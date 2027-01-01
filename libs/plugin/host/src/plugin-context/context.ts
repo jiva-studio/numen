@@ -146,6 +146,7 @@ function createVault(pluginId: string, host: PluginContextHost, add: Track): Plu
     notes: vault.getNotes(),
     relations: vault.getRelations(),
     files: trackFiles(vault.getFiles(), add),
+    attachments: trackFiles(vault.getAttachments?.(), add),
     texts: vault.getTexts(pluginId),
     buffers: buffers && createBuffers(pluginId, buffers, add),
     vaults: trackVaults(vault.getVaults(), add),

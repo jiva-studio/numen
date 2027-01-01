@@ -1,4 +1,5 @@
 export { createFileApi } from './api/files'
+export { createPhoneVaultAttachments } from './api/attachments'
 export {
   createVaultFile,
   getFileTitle,

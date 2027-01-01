@@ -30,7 +30,7 @@ func newListHandler(open window, readers vaultport.VaultReaders) *filewindow.Han
 			file.NewListFileKinds(fileKinds, choose, tabKinds{}, notesOnly{}, nil), nil,
 		),
 		filewindow.NewChanges(open, open, nil, nil, nil, nil),
-		nil, nil,
+		nil, nil, nil,
 	)
 }
 

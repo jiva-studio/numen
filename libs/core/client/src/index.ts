@@ -70,6 +70,7 @@ export {
   createPluginCatalog,
 } from './catalog'
 export { type Manifest, parseManifest } from './manifest'
+export { createAttachmentClient } from './attachments'
 export {
   resolveTextLinks,
   type ResolvedTextLink,

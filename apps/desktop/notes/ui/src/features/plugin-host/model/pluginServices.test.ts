@@ -472,7 +472,12 @@ describe('createWorkspaceService, createVaultAccess and createWindowService', ()
     expect(writers.get('command')).toHaveBeenCalledWith('cannot open', 'error')
 
     const createUntitledNote = vi.fn(async () => 'New.md')
-    const api = createAnsweredApi({})
+    const api = createAnsweredApi({
+      files: {
+        readFileBytes: () => ({ content: new Uint8Array([255, 0]) }),
+        createFileBytes: () => ({}),
+      },
+    })
     const access = createVaultAccess({
       notes: api.vault.note,
       files: api.vault.file,
@@ -488,6 +493,14 @@ describe('createWorkspaceService, createVaultAccess and createWindowService', ()
       invoking: { getTarget: () => ({}) as never, runCommand: async () => undefined },
     })
     expect(await access.notes.createUntitledNote()).toBe('New.md')
+    expect(await access.attachments.readBytes('one.png')).toEqual({
+      ok: true,
+      value: new Uint8Array([255, 0]),
+    })
+    expect(await access.attachments.createBytes('two.png', new Uint8Array([128]))).toEqual({
+      ok: true,
+      value: 'two.png',
+    })
 
     const writeWindowMessage = vi.fn()
     const windowService = createWindowService({

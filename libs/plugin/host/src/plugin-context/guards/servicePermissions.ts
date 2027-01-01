@@ -252,6 +252,12 @@ export const SERVICE_RULES: RulesOf<GuardedParts> = {
       writeText: requirePermissionsAsync(WRITE),
       watchDownloads: requirePermissions(READ),
     },
+    attachments: {
+      list: requirePermissionsAsync(READ),
+      readBytes: requirePermissionsAsync(READ),
+      createBytes: requirePermissionsAsync(WRITE),
+      watchDownloads: requirePermissions(READ),
+    },
     texts: {
       readLiveText: requirePermissionsAsync(READ),
       createEdit: requirePermissionsResult(WRITE),

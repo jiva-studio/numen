@@ -103,6 +103,7 @@ export {
   type TextLink,
   type TextRange,
   type VaultChangeEvent,
+  type VaultAttachments,
   type VaultFiles,
   type VaultNotes,
   type VaultRelations,

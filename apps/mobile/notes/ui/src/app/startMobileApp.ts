@@ -2,7 +2,7 @@ import { shallowRef, type ShallowRef } from 'vue'
 import { browserKeyboard, browserTimer, type Keyboard, type Timer } from '@numen/mobile-ui'
 import { createRelations, type VaultChangeEvent } from '@numen/plugin-host'
 import { reportFailure, runInBackground } from '@numen/ui'
-import { createFileApi, type FileApi } from '@/entities/file'
+import { createFileApi, createPhoneVaultAttachments, type FileApi } from '@/entities/file'
 import type { IdentityApi } from '@/entities/identity'
 import {
   createNoteApi,
@@ -192,6 +192,7 @@ export async function startMobileApp(): Promise<MobileServices> {
       focus.requested.value = { isNewNote: true }
     }),
     notes: createPhoneVaultNotes(clients.notes, notes, clients.search),
+    attachments: createPhoneVaultAttachments(clients.files),
     relations: createRelations(clients.notes, () => Promise.resolve([])),
     tabs,
     settings: pluginSettings,

@@ -2,7 +2,7 @@
  * The calls of the file service: what a folder holds, which file is which, and what moves or
  * leaves the vault.
  */
-import { createDownloadClient, findErrorCode } from '@numen/core-client'
+import { createAttachmentClient, createDownloadClient, findErrorCode } from '@numen/core-client'
 import { asFailure, asValue, ReportedError, type ErrorCode, type Result } from '@numen/result'
 import type { WindowClients } from '@/shared/api/clients'
 import { mapMoveResult, mapNoteType } from '@/shared/api/wire'
@@ -12,6 +12,7 @@ import { mapEntry } from './fileWords'
 
 /** The calls of the file service over `files`. */
 export const createFileApi = (files: WindowClients['files']) => ({
+  ...createAttachmentClient(files),
   /** A file or folder moved out of the vault into the trash, from which it can be restored. */
   removeFile: async (path: string): Promise<RemoveResult> => {
     const answer = await files.removeFile({ path })

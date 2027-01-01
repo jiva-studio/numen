@@ -46,7 +46,7 @@ func listWithAbsentFile(t *testing.T, isServed func(provider string) bool) map[s
 			file.NewListFileKinds(file.NewGetFileKinds(readers, nil), choose, tabKinds{}, notesOnly{}, nil), nil,
 		),
 		filewindow.NewChanges(window{vault: v}, window{vault: v}, nil, nil, nil, nil),
-		nil, nil,
+		nil, nil, nil,
 	)
 
 	answer, err := handler.ListFiles(t.Context(), connect.NewRequest(&v1.ListFilesRequest{}))

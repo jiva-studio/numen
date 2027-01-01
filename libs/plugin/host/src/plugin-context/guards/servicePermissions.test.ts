@@ -21,6 +21,7 @@ import {
   type PluginWork,
   type SlotHost,
   type TaskHost,
+  type VaultAttachments,
   type VaultFiles,
   type VaultNotes,
   type VaultRelations,
@@ -88,6 +89,7 @@ function createHost(
       getNotes: () => vault.notes,
       getRelations: () => vault.relations,
       getFiles: () => vault.files,
+      getAttachments: () => vault.attachments,
       getTexts: () => vault.texts,
       getBuffers: () => vault.buffers,
       getVaults: () => vault.vaults,
@@ -214,6 +216,8 @@ describe('the services of a plugin context', () => {
       MEMBERS.find((one) => label(one.path) === path)?.rule.permissions
 
     expect(needs('vault.files.readText')).toStrictEqual(['vault:read'])
+    expect(needs('vault.attachments.readBytes')).toStrictEqual(['vault:read'])
+    expect(needs('vault.attachments.createBytes')).toStrictEqual(['vault:write'])
     expect(needs('vault.files.writeText')).toStrictEqual(['vault:write'])
     expect(needs('vault.notes.writeBody')).toStrictEqual(['vault:write'])
     expect(Object.keys(SERVICE_RULES.vault.notes)).not.toContain('write')
@@ -292,6 +296,7 @@ describe('the services of a plugin context', () => {
     expectTypeOf<keyof Rules['vault']['notes']>().toEqualTypeOf<keyof VaultNotes>()
     expectTypeOf<keyof Rules['vault']['relations']>().toEqualTypeOf<keyof VaultRelations>()
     expectTypeOf<keyof Rules['vault']['files']>().toEqualTypeOf<keyof VaultFiles>()
+    expectTypeOf<keyof Rules['vault']['attachments']>().toEqualTypeOf<keyof VaultAttachments>()
     expectTypeOf<keyof Rules['vault']['texts']>().toEqualTypeOf<keyof VaultTexts>()
     expectTypeOf<keyof Rules['vault']['buffers']>().toEqualTypeOf<keyof BufferHost>()
     expectTypeOf<keyof Rules['vault']['vaults']>().toEqualTypeOf<keyof VaultsHost>()

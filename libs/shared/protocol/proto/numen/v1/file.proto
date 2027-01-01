@@ -60,6 +60,12 @@ service FileService {
   // since the baseline returns NOT_FOUND and is not created. No baseline keeps every version found, or
   // makes the file. A file that changes at every attempt returns CONFLICT. A note is written as it is given.
   rpc WriteTextFile(WriteTextFileRequest) returns (WriteTextFileResponse);
+
+  // ReadFileBytes returns the bytes of a file of the shown vault. A file listed as absent is fetched first.
+  rpc ReadFileBytes(ReadFileBytesRequest) returns (ReadFileBytesResponse);
+
+  // CreateFileBytes makes a new file in the shown vault. A path already in use answers ALREADY_EXISTS.
+  rpc CreateFileBytes(CreateFileBytesRequest) returns (CreateFileBytesResponse);
 }
 
 message ListFilesRequest {
@@ -286,4 +292,26 @@ message WriteTextFileResponse {
   optional FileStat file_stat = 2;
   // The text is on disk, but the index did not follow it.
   bool is_index_outdated = 3;
+}
+
+message ReadFileBytesRequest {
+  // The path relative to the root of the vault.
+  string path = 1;
+}
+
+message ReadFileBytesResponse {
+  ErrorCode error = 1;
+  bytes content = 2;
+}
+
+message CreateFileBytesRequest {
+  // The path relative to the root of the vault.
+  string path = 1;
+  bytes content = 2;
+}
+
+message CreateFileBytesResponse {
+  ErrorCode error = 1;
+  // The file was created, but the index did not follow.
+  bool is_index_outdated = 2;
 }

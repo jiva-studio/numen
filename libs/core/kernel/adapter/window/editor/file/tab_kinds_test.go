@@ -57,7 +57,7 @@ func newHandler(t *testing.T, notes map[string]string, kinds tabKinds) *filewind
 			file.NewListFileKinds(fileKinds, choose, kinds, notesOnly{}, nil), nil,
 		),
 		filewindow.NewChanges(open, open, nil, nil, nil, nil),
-		nil, nil,
+		nil, nil, nil,
 	)
 }
 
