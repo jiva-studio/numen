@@ -97,7 +97,7 @@ function getQuestionText({ price, start, isYearly: isForYear }: OfferedPlan): st
       :segments="periods"
     />
     <PlansPlaceholder v-if="!offers" :count="awaitedCount" data-testid="plans-placeholder" />
-    <SettingsGroup v-else :title="isChange ? t('settings.subscription.changePlan') : t('settings.subscription.choosePlan')">
+    <SettingsGroup v-else :title="isChange ? '' : t('settings.subscription.choosePlan')">
       <ValueRow
         v-for="plan in shown"
         :key="plan.id"
