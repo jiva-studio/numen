@@ -162,3 +162,40 @@ func TestTheCacheIsBoundedByCountAndSize(t *testing.T) {
 		t.Fatalf("oversized session = %v", err)
 	}
 }
+
+func TestSavedSessionsStayInTheirOwnVault(t *testing.T) {
+	vaults := map[string]*cacheFile{"vault": {}, "other": {}}
+	store := NewSessionStore(func(id string) SessionCache { return vaults[id] })
+	if err := beginTurn(t, store, createRequest("", "one")).Finish(t.Context(), "session"); err != nil {
+		t.Fatal(err)
+	}
+	next := createRequest("one", "two")
+	next.VaultId = "other"
+	if got := beginTurn(t, store, next).GetSessionID(); got != "" {
+		t.Fatalf("session from another vault = %q", got)
+	}
+	if err := store.ForgetVault(t.Context(), "other"); err != nil {
+		t.Fatal(err)
+	}
+	if got := beginTurn(t, store, createRequest("one", "two")).GetSessionID(); got != "session" {
+		t.Fatalf("original session = %q", got)
+	}
+}
+
+func TestFreshSessionPromptKeepsOnlyWholeTurns(t *testing.T) {
+	request := createRequest("one", "two")
+	request.History = []*HistoryMessage{
+		{Role: HistoryRole_HISTORY_ROLE_PERSON, Text: strings.Repeat("x", 256<<10)},
+		{Role: HistoryRole_HISTORY_ROLE_AGENT, Text: "old"},
+		{Role: HistoryRole_HISTORY_ROLE_PERSON, Text: "question"},
+		{Role: HistoryRole_HISTORY_ROLE_AGENT, Text: "answer"},
+	}
+	prompt := GetHistoryPrompt(request)
+	if !strings.HasSuffix(prompt, "Person: \"question\"\nAgent: \"answer\"\n") || strings.Contains(prompt, "old") {
+		t.Fatalf("unexpected history of %d bytes", len(prompt))
+	}
+	request.SavedTurn = nil
+	if GetHistoryPrompt(request) != "" {
+		t.Fatal("an unsaved chat supplied a saved history")
+	}
+}
