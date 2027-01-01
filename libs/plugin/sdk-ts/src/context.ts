@@ -32,7 +32,13 @@ import type {
   ViewRegistration,
 } from './views'
 import type { VaultsHost, WindowHost } from './window'
-import type { VaultFiles, VaultNotes, VaultRelations, WorkspaceHost } from './workspace'
+import type {
+  VaultAttachments,
+  VaultFiles,
+  VaultNotes,
+  VaultRelations,
+  WorkspaceHost,
+} from './workspace'
 
 // PluginLifecycle declares the activation and teardown hooks.
 export interface PluginLifecycle {
@@ -129,6 +135,7 @@ export interface PluginVault {
   readonly notes?: VaultNotes
   readonly relations?: VaultRelations
   readonly files?: VaultFiles
+  readonly attachments?: VaultAttachments
   readonly texts?: VaultTexts
   readonly buffers?: BufferHost
   readonly vaults?: VaultsHost

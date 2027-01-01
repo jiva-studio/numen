@@ -64,6 +64,7 @@ export type {
   WorkspaceIcons,
   WorkspaceHost,
   VaultEntry,
+  VaultAttachments,
   VaultFiles,
   FileText,
   FileFailure,
