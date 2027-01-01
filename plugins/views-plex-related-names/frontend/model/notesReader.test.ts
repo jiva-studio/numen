@@ -310,7 +310,7 @@ describe('the reader while views come and go', () => {
     expect(getReads(PEAR)).toHaveLength(1)
   })
 
-  it('drops a pending change when the last view leaves and another opens the same note', async () => {
+  it('drops a pending change when the last view closes and another opens the same note', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const { reader, answer, emit, settle, getReads } = createRig()
     const lease = reader.acquire(PEAR)
