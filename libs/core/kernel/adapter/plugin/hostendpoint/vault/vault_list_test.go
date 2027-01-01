@@ -98,7 +98,7 @@ func TestVaultListReportsMissingFoldersAndRejectsForeignManagers(t *testing.T) {
 	handler := vaultsCalls{&calls{auth: holder{id: "mirror"}, source: source}}
 	ctx := t.Context()
 	got, err := handler.ListVaults(ctx, connect.NewRequest(&v1.ListVaultsRequest{}))
-	if err != nil || len(got.Msg.Vaults) != 2 || !got.Msg.Vaults[0].IsMissing || got.Msg.Vaults[1].IsMissing || got.Msg.Vaults[0].ManagedBy != "other" {
+	if err != nil || len(got.Msg.GetVaults()) != 2 || !got.Msg.GetVaults()[0].GetIsMissing() || got.Msg.GetVaults()[1].GetIsMissing() || got.Msg.GetVaults()[0].GetManagedBy() != "other" {
 		t.Fatalf("list = %v, %v", got, err)
 	}
 	if _, err := handler.AddVault(ctx, connect.NewRequest(&v1.AddVaultRequest{ManagedBy: "other"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
@@ -111,7 +111,7 @@ func TestVaultListReportsMissingFoldersAndRejectsForeignManagers(t *testing.T) {
 		t.Errorf("trash request = %v, id %q", err, list.id)
 	}
 	removed, err := handler.RemoveVault(ctx, connect.NewRequest(&v1.RemoveVaultRequest{Id: "mine"}))
-	if err != nil || removed.Msg.Path != "/local" || list.id != "mine" {
+	if err != nil || removed.Msg.GetPath() != "/local" || list.id != "mine" {
 		t.Errorf("removed = %v, %v, id %q", removed, err, list.id)
 	}
 }
@@ -131,12 +131,12 @@ func TestVaultOperationsReturnTheUpdatedEntryOrTheWindowError(t *testing.T) {
 		t.Errorf("rename = %v, %v", renamed, err)
 	}
 	unknown, err := handler.OpenVault(ctx, connect.NewRequest(&v1.OpenVaultRequest{Id: "unknown"}))
-	if err != nil || unknown.Msg.Error != v1.ErrorCode_ERROR_CODE_NOT_FOUND || list.id != "" {
+	if err != nil || unknown.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND || list.id != "" {
 		t.Errorf("unknown = %v, %v, id %q", unknown, err, list.id)
 	}
 	list.err = fmt.Errorf("Unsaved draft: %w", plugin.ErrUnsavedChanges)
 	rejected, err := handler.OpenVault(ctx, connect.NewRequest(&v1.OpenVaultRequest{Id: "v1"}))
-	if err != nil || rejected.Msg.Error != v1.ErrorCode_ERROR_CODE_UNSAVED || rejected.Msg.Detail != list.err.Error() || list.id != "v1" {
+	if err != nil || rejected.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSAVED || rejected.Msg.GetDetail() != list.err.Error() || list.id != "v1" {
 		t.Errorf("open = %v, %v, id %q", rejected, err, list.id)
 	}
 	list.err = domain.ErrUnavailable
@@ -159,7 +159,7 @@ func TestVaultListRequiresAnAuthenticatedCallerAndAList(t *testing.T) {
 		t.Errorf("open with no list = %v", err)
 	}
 	got, err := handler.ListVaults(t.Context(), connect.NewRequest(&v1.ListVaultsRequest{}))
-	if err != nil || len(got.Msg.Vaults) != 0 {
+	if err != nil || len(got.Msg.GetVaults()) != 0 {
 		t.Errorf("list with no vault = %v, %v", got, err)
 	}
 }

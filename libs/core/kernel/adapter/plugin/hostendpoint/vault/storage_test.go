@@ -40,16 +40,16 @@ func TestCacheOperationsUseTheAuthenticatedPluginAndReportFailures(t *testing.T)
 	handler := cacheCalls{createFileCalls(getCaller(), &Access{Storage: store}).calls}
 	ctx := t.Context()
 	written, err := handler.WriteCache(ctx, connect.NewRequest(&v1.WriteCacheRequest{Name: "index", Content: []byte("cached")}))
-	if err != nil || written.Msg.Error != 0 || store.pluginID != getCaller().id || store.name != "index" || string(store.content) != "cached" {
+	if err != nil || written.Msg.GetError() != 0 || store.pluginID != getCaller().id || store.name != "index" || string(store.content) != "cached" {
 		t.Errorf("write = %v, %v, store = %+v", written, err, store)
 	}
 	read, err := handler.ReadCache(ctx, connect.NewRequest(&v1.ReadCacheRequest{Name: "index"}))
-	if err != nil || !read.Msg.IsFound || string(read.Msg.Content) != "cached" {
+	if err != nil || !read.Msg.GetIsFound() || string(read.Msg.GetContent()) != "cached" {
 		t.Errorf("read = %v, %v", read, err)
 	}
 	store.err = fs.ErrNotExist
 	read, err = handler.ReadCache(ctx, connect.NewRequest(&v1.ReadCacheRequest{Name: "index"}))
-	if err != nil || read.Msg.Error != v1.ErrorCode_ERROR_CODE_NOT_FOUND || read.Msg.IsFound || len(read.Msg.Content) != 0 {
+	if err != nil || read.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND || read.Msg.GetIsFound() || len(read.Msg.GetContent()) != 0 {
 		t.Errorf("failed read = %v, %v", read, err)
 	}
 	handler.auth = stranger{}
@@ -90,20 +90,20 @@ func TestAbsentFilesRoundTripMetadataAndCompletionTime(t *testing.T) {
 	ctx := t.Context()
 	file := &v1.HostAbsentFile{Path: "a.md", Size: 12, Hash: "hash", ModifiedUnixMs: 1234}
 	written, err := handler.PutAbsentFiles(ctx, connect.NewRequest(&v1.PutAbsentFilesRequest{Files: []*v1.HostAbsentFile{file}}))
-	if err != nil || written.Msg.Error != 0 || absent.pluginID != getCaller().id || len(absent.files) != 1 || absent.files[0].Mtime.UnixMilli() != 1234 {
+	if err != nil || written.Msg.GetError() != 0 || absent.pluginID != getCaller().id || len(absent.files) != 1 || absent.files[0].Mtime.UnixMilli() != 1234 {
 		t.Errorf("put = %v, %v, files = %+v", written, err, absent.files)
 	}
 	page, err := handler.ListAbsentFiles(ctx, connect.NewRequest(&v1.ListAbsentFilesRequest{}))
-	if err != nil || len(page.Msg.Files) != 1 || page.Msg.Files[0].Path != file.Path || page.Msg.Files[0].Hash != file.Hash || page.Msg.Files[0].Size != file.Size || page.Msg.Files[0].ModifiedUnixMs != file.ModifiedUnixMs {
+	if err != nil || len(page.Msg.GetFiles()) != 1 || page.Msg.GetFiles()[0].GetPath() != file.GetPath() || page.Msg.GetFiles()[0].GetHash() != file.GetHash() || page.Msg.GetFiles()[0].GetSize() != file.GetSize() || page.Msg.GetFiles()[0].GetModifiedUnixMs() != file.GetModifiedUnixMs() {
 		t.Errorf("list = %v, %v", page, err)
 	}
 	complete, err := handler.CompleteAbsentFiles(ctx, connect.NewRequest(&v1.CompleteAbsentFilesRequest{CompleteUnixMs: 4321}))
-	if err != nil || complete.Msg.Error != 0 || absent.at.UnixMilli() != 4321 || absent.pluginID != getCaller().id {
+	if err != nil || complete.Msg.GetError() != 0 || absent.at.UnixMilli() != 4321 || absent.pluginID != getCaller().id {
 		t.Errorf("completion = %v, %v, at %v", complete, err, absent.at)
 	}
 	absent.err = vaultdomain.ErrFileAbsent
 	page, err = handler.ListAbsentFiles(ctx, connect.NewRequest(&v1.ListAbsentFilesRequest{}))
-	if err != nil || page.Msg.Error != v1.ErrorCode_ERROR_CODE_FILE_ABSENT || len(page.Msg.Files) != 0 {
+	if err != nil || page.Msg.GetError() != v1.ErrorCode_ERROR_CODE_FILE_ABSENT || len(page.Msg.GetFiles()) != 0 {
 		t.Errorf("failed listing = %v, %v", page, err)
 	}
 }
@@ -113,12 +113,12 @@ func TestAbsentFileServiceDistinguishesNoVaultAndNoProvider(t *testing.T) {
 	ctx := t.Context()
 	handler := absentCalls{createFileCalls(getCaller(), nil).calls}
 	page, err := handler.ListAbsentFiles(ctx, connect.NewRequest(&v1.ListAbsentFilesRequest{}))
-	if err != nil || page.Msg.Error != noVault {
+	if err != nil || page.Msg.GetError() != noVault {
 		t.Errorf("missing vault = %v, %v", page, err)
 	}
 	handler.source = shownAccess{access: &Access{}}
 	page, err = handler.ListAbsentFiles(ctx, connect.NewRequest(&v1.ListAbsentFilesRequest{}))
-	if err != nil || page.Msg.Error != 0 || len(page.Msg.Files) != 0 {
+	if err != nil || page.Msg.GetError() != 0 || len(page.Msg.GetFiles()) != 0 {
 		t.Errorf("empty vault = %v, %v", page, err)
 	}
 	if _, err := handler.FillFile(ctx, connect.NewRequest(&v1.FillFileRequest{})); connect.CodeOf(err) != connect.CodeUnimplemented || !errors.Is(err, errNoAbsentFiles) {
@@ -153,29 +153,27 @@ func TestFileReadRespectsRequestedRangeAndReportsErrors(t *testing.T) {
 	handler := createFileCalls(getCaller(), &Access{Files: reader})
 	ctx := t.Context()
 	stat, err := handler.StatFile(ctx, connect.NewRequest(&v1.StatFileRequest{Path: "a.md"}))
-	if err != nil || !stat.Msg.Stat.GetIsNote() || stat.Msg.Stat.GetHash() != "hash" {
+	if err != nil || !stat.Msg.GetStat().GetIsNote() || stat.Msg.GetStat().GetHash() != "hash" {
 		t.Errorf("stat = %v, %v", stat, err)
 	}
 	read, err := handler.ReadFile(ctx, connect.NewRequest(&v1.ReadFileRequest{Path: "a.md"}))
-	if err != nil || string(read.Msg.Content) != "data" || read.Msg.Stat.GetPath() != "a.md" {
+	if err != nil || string(read.Msg.GetContent()) != "data" || read.Msg.GetStat().GetPath() != "a.md" {
 		t.Errorf("read = %v, %v", read, err)
 	}
 	length := int64(math.MaxInt64)
 	read, err = handler.ReadFile(ctx, connect.NewRequest(&v1.ReadFileRequest{Path: "a.md", Start: 1, Length: &length}))
-	if err != nil || read.Msg.Start != 1 || string(read.Msg.Content) != "at" || reader.length != math.MaxInt32 {
+	if err != nil || read.Msg.GetStart() != 1 || string(read.Msg.GetContent()) != "at" || reader.length != math.MaxInt32 {
 		t.Errorf("range = %v, %v, length %d", read, err, reader.length)
 	}
-	for _, req := range []*v1.ReadFileRequest{{Start: -1, Length: &length}, {Length: new(int64)}} {
-		if req.Start == 0 {
-			*req.Length = -1
-		}
+	negative := int64(-1)
+	for _, req := range []*v1.ReadFileRequest{{Start: -1, Length: &length}, {Length: &negative}} {
 		if _, err := handler.ReadFile(ctx, connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Errorf("invalid range = %v", err)
 		}
 	}
 	reader.err = edit.ErrStale
 	read, err = handler.ReadFile(ctx, connect.NewRequest(&v1.ReadFileRequest{Path: "a.md"}))
-	if err != nil || read.Msg.Error != v1.ErrorCode_ERROR_CODE_CONFLICT || len(read.Msg.Content) != 0 {
+	if err != nil || read.Msg.GetError() != v1.ErrorCode_ERROR_CODE_CONFLICT || len(read.Msg.GetContent()) != 0 {
 		t.Errorf("failed read = %v, %v", read, err)
 	}
 }

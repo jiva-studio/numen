@@ -53,8 +53,8 @@ func TestFrontmatterReportsEachWriteAndRejectsInvalidValues(t *testing.T) {
 	if err != nil || len(edits.writes) != 3 || edits.writes[0].Values["title"] != "Alpha" || edits.writes[0].Baseline.Version != 2 {
 		t.Fatalf("writes = %+v, err = %v", edits.writes, err)
 	}
-	results := got.Msg.Results
-	if len(results) != 3 || results[0].Stat.GetVersion() != 3 || results[1].Error != v1.ErrorCode_ERROR_CODE_CONFLICT || results[2].Error != v1.ErrorCode_ERROR_CODE_NOT_ATTEMPTED {
+	results := got.Msg.GetResults()
+	if len(results) != 3 || results[0].GetStat().GetVersion() != 3 || results[1].GetError() != v1.ErrorCode_ERROR_CODE_CONFLICT || results[2].GetError() != v1.ErrorCode_ERROR_CODE_NOT_ATTEMPTED {
 		t.Errorf("write results = %v", results)
 	}
 	edits.err = errors.New("index failed")
@@ -75,8 +75,8 @@ func TestLinkAdditionsPreserveTargetAndPerNoteErrors(t *testing.T) {
 	if err != nil || len(edits.added) != 3 || edits.added[0].Link.Target.Value != "Beta" || edits.added[0].Link.Role != domain.RoleParent || edits.added[0].Link.Label != "parent" {
 		t.Fatalf("additions = %+v, err = %v", edits.added, err)
 	}
-	results := got.Msg.Results
-	if len(results) != 3 || results[0].Stat.GetVersion() != 3 || results[1].Error != v1.ErrorCode_ERROR_CODE_CONFLICT || results[2].Error != v1.ErrorCode_ERROR_CODE_NOT_ATTEMPTED {
+	results := got.Msg.GetResults()
+	if len(results) != 3 || results[0].GetStat().GetVersion() != 3 || results[1].GetError() != v1.ErrorCode_ERROR_CODE_CONFLICT || results[2].GetError() != v1.ErrorCode_ERROR_CODE_NOT_ATTEMPTED {
 		t.Errorf("add results = %v", results)
 	}
 }

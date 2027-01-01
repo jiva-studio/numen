@@ -65,12 +65,12 @@ func TestHostVaultReportsVisibilityAndIndexState(t *testing.T) {
 	ctx := t.Context()
 	req := connect.NewRequest(&v1.GetHostVaultRequest{})
 	got, err := handler.GetHostVault(ctx, req)
-	if err != nil || got.Msg.Error != noVault {
+	if err != nil || got.Msg.GetError() != noVault {
 		t.Errorf("hidden vault = %v, %v", got, err)
 	}
 	sw.id = "v1"
 	got, err = handler.GetHostVault(ctx, req)
-	if err != nil || got.Msg.Id != "v1" || got.Msg.Name != "Notes" || got.Msg.Path != "/notes" {
+	if err != nil || got.Msg.GetId() != "v1" || got.Msg.GetName() != "Notes" || got.Msg.GetPath() != "/notes" {
 		t.Errorf("active vault = %v, %v", got, err)
 	}
 	for status, want := range map[plugin.IndexStatus]v1.HostIndexState{
@@ -80,13 +80,13 @@ func TestHostVaultReportsVisibilityAndIndexState(t *testing.T) {
 	} {
 		sw.state = plugin.IndexState{Status: status, Reason: "test"}
 		index, err := handler.IndexVault(ctx, connect.NewRequest(&v1.IndexVaultRequest{}))
-		if err != nil || index.Msg.State != want || index.Msg.Reason != "test" {
+		if err != nil || index.Msg.GetState() != want || index.Msg.GetReason() != "test" {
 			t.Errorf("index status %v = %v, %v", status, index, err)
 		}
 	}
 	sw.err = plugin.ErrNoVault
 	index, err := handler.IndexVault(ctx, connect.NewRequest(&v1.IndexVaultRequest{}))
-	if err != nil || index.Msg.Error != noVault {
+	if err != nil || index.Msg.GetError() != noVault {
 		t.Errorf("index failed = %v, %v", index, err)
 	}
 }
@@ -95,7 +95,7 @@ func TestVaultRouterRejectsAnUnknownProcedure(t *testing.T) {
 	t.Parallel()
 	mux := http.NewServeMux()
 	Mount(mux, getCaller(), shownAccess{})
-	req := httptest.NewRequest(http.MethodPost, "/numen.v1.HostVaultService/Unknown", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/numen.v1.HostVaultService/Unknown", nil)
 	response := httptest.NewRecorder()
 	mux.ServeHTTP(response, req)
 	if response.Code != http.StatusNotFound {
