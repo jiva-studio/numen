@@ -100,8 +100,26 @@ func TestOneFailingSearchDoesNotStopTheOthers(t *testing.T) {
 	if len(reports) == 0 || reports[len(reports)-1].FailureReason != "error.notRefreshed" {
 		t.Errorf("reports = %+v, want the failure in the task", reports)
 	}
-	if got := w.tasks.ListFinished(); len(got) != 1 {
-		t.Errorf("finished = %v, want the task finished", got)
+	if got := w.tasks.ListFinished(); len(got) != 0 {
+		t.Errorf("finished = %v, want the failed refresh to stay visible", got)
+	}
+}
+
+func TestSuccessfulRefreshClearsTheFailedTask(t *testing.T) {
+	w := newWorld(t, 0)
+	w.vault.SetReadError(stormsPath, errors.New("the disk is busy"))
+	if err := w.batch.RunDue(t.Context(), testVault); err == nil {
+		t.Fatal("the first refresh succeeded")
+	}
+	reports := w.tasks.ListReports()
+	failed := reports[len(reports)-1]
+	if failed.FailureReason != "error.notRefreshed" || failed.Params["paths"] != stormsPath {
+		t.Fatalf("failed task = %+v", failed)
+	}
+	w.vault.SetReadError(stormsPath, nil)
+	w.runDueSearches(t)
+	if got := w.tasks.ListFinished(); len(got) != 1 || got[0] != failed.ID {
+		t.Fatalf("finished = %v, want only %q after recovery", got, failed.ID)
 	}
 }
 
