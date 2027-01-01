@@ -1,4 +1,4 @@
-package pluginhealth
+package supervision
 
 import (
 	"context"
@@ -13,11 +13,15 @@ import (
 // an idle stop keeps the items, and only clearing a plugin removes them. It is safe to use from
 // several goroutines.
 type HealthList struct {
-	mu      sync.Mutex
+	mu sync.Mutex
+	healthItems
+	waiting []healthWatcher
+}
+
+type healthItems struct {
 	items   map[healthItemID]plugindomain.HealthItem
 	order   []healthItemID
 	cleared []healthItemID
-	waiting []healthWatcher
 }
 
 type healthWatcher struct {
@@ -35,7 +39,7 @@ type healthItemID struct {
 
 // NewHealthList returns an empty list.
 func NewHealthList() *HealthList {
-	return &HealthList{items: map[healthItemID]plugindomain.HealthItem{}}
+	return &HealthList{healthItems: healthItems{items: map[healthItemID]plugindomain.HealthItem{}}}
 }
 
 // Set puts the item in the list, or replaces the one of the plugin under its key. Items are listed in
@@ -65,7 +69,7 @@ func (s *HealthList) SetWithin(item plugindomain.HealthItem, maxKeys int) bool {
 	return true
 }
 
-func (s *HealthList) listOwnLocked(pluginID string) []plugindomain.HealthItem {
+func (s *healthItems) listOwnLocked(pluginID string) []plugindomain.HealthItem {
 	var own []plugindomain.HealthItem
 	for _, id := range s.order {
 		if id.pluginID == pluginID && !plugindomain.IsCoreHealthKey(id.key) {
@@ -168,7 +172,7 @@ func (s *HealthList) removeWhere(isRemoved func(healthItemID) bool) {
 	s.notifyLocked()
 }
 
-func (s *HealthList) listItemsLocked() []plugindomain.HealthItem {
+func (s *healthItems) listItemsLocked() []plugindomain.HealthItem {
 	out := make([]plugindomain.HealthItem, 0, len(s.order))
 	for _, id := range s.order {
 		out = append(out, plugindomain.CloneHealthItem(s.items[id]))
@@ -176,7 +180,7 @@ func (s *HealthList) listItemsLocked() []plugindomain.HealthItem {
 	return out
 }
 
-func (s *HealthList) snapshotLocked(includeClears bool) []plugindomain.HealthItem {
+func (s *healthItems) snapshotLocked(includeClears bool) []plugindomain.HealthItem {
 	list := s.listItemsLocked()
 	if includeClears {
 		for _, id := range s.cleared {

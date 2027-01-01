@@ -10,8 +10,8 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/contenttype"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/absent"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 )
 
 func newAbsentExecution(reason plugindomain.UnavailableReason, cause error) *PluginExecution {
@@ -24,7 +24,7 @@ func newAbsentExecution(reason plugindomain.UnavailableReason, cause error) *Plu
 			PluginFailures: runtime, ConfigWatcher: runtime, ClientLookup: transport.NewClientLookup(nil),
 		},
 		Watch:     PluginWatch{pluginLifecycle: settings, dependencyReporter: settings, ContentTypeTable: contenttype.Open()},
-		Health:    pluginhealth.NewHealthList(),
+		Health:    supervision.NewHealthList(),
 		Processes: absent.Processes{},
 	}
 }

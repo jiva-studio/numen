@@ -1,4 +1,4 @@
-package pluginhealth_test
+package supervision_test
 
 import (
 	"context"
@@ -6,7 +6,12 @@ import (
 	"time"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
+)
+
+const (
+	atlasID   = "org.example.atlas"
+	gazetteID = "org.example.gazette"
 )
 
 func receiveItems(t *testing.T, watch <-chan []plugindomain.HealthItem) []plugindomain.HealthItem {
@@ -21,7 +26,7 @@ func receiveItems(t *testing.T, watch <-chan []plugindomain.HealthItem) []plugin
 }
 
 func TestAWatchGetsTheListAtOnceAndAfterEachChange(t *testing.T) {
-	items := pluginhealth.NewHealthList()
+	items := supervision.NewHealthList()
 	items.Set(plugindomain.HealthItem{PluginID: atlasID, Key: "tiles", Severity: plugindomain.HealthWarning, Text: "The tiles are old"})
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -38,7 +43,7 @@ func TestAWatchGetsTheListAtOnceAndAfterEachChange(t *testing.T) {
 }
 
 func TestOnlyWindowReportsIncludeClearedPluginKeys(t *testing.T) {
-	items := pluginhealth.NewHealthList()
+	items := supervision.NewHealthList()
 	items.Remove(atlasID, "tiles")
 	items.Remove(atlasID, "tiles")
 	items.Remove(gazetteID, plugindomain.HealthKeyConfigure)
@@ -56,7 +61,7 @@ func TestOnlyWindowReportsIncludeClearedPluginKeys(t *testing.T) {
 }
 
 func TestRemovingAPluginKeepsTheItemsOfTheOthers(t *testing.T) {
-	items := pluginhealth.NewHealthList()
+	items := supervision.NewHealthList()
 	items.Set(plugindomain.HealthItem{PluginID: atlasID, Key: "tiles", Severity: plugindomain.HealthWarning, Text: "The tiles are old"})
 	items.Set(plugindomain.HealthItem{PluginID: atlasID, Key: plugindomain.HealthKeyStart, Severity: plugindomain.HealthError, Text: "Failed to start"})
 	items.Set(plugindomain.HealthItem{PluginID: gazetteID, Key: "names", Severity: plugindomain.HealthError, Text: "The names are missing"})
@@ -74,7 +79,7 @@ func TestRemovingAPluginKeepsTheItemsOfTheOthers(t *testing.T) {
 }
 
 func TestAWatchGetsTheListAgainWhenOnlyAParamOfAnItemChanges(t *testing.T) {
-	items := pluginhealth.NewHealthList()
+	items := supervision.NewHealthList()
 	item := plugindomain.HealthItem{
 		PluginID: atlasID, Key: "upload", Severity: plugindomain.HealthWarning, Text: "health.upload", Params: map[string]string{"count": "3"},
 	}
