@@ -1,14 +1,16 @@
 <script setup lang="ts">
 /** A field for a passphrase: the text is hidden and the browser is set not to keep it. */
 import { useId } from 'vue'
+import { FieldMessage } from '@numen/ui'
 
 /* --------------------------------- Props ---------------------------------- */
-defineProps<{ label: string; value: string; isDisabled: boolean; isInvalid?: boolean }>()
+defineProps<{ label: string; value: string; isDisabled: boolean; problem?: string }>()
 
 const emit = defineEmits<{ (e: 'change', value: string): void }>()
 
 /* --------------------------------- State ---------------------------------- */
 const id = useId()
+const problemId = useId()
 
 /* -------------------------------- Handlers -------------------------------- */
 function onInput(event: Event): void {
@@ -29,9 +31,11 @@ function onInput(event: Event): void {
       spellcheck="false"
       :value="value"
       :disabled="isDisabled"
-      :aria-invalid="isInvalid || undefined"
+      :aria-invalid="problem ? true : undefined"
+      :aria-describedby="problem ? problemId : undefined"
       @input="onInput"
     />
+    <FieldMessage v-if="problem" :id="problemId" :text="problem" is-error />
   </div>
 </template>
 

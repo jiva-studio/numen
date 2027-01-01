@@ -4,7 +4,7 @@
  * file protected by a passphrase, which the passphrase dialog asks.
  */
 import { FileKey } from '@lucide/vue'
-import { EmptyBlock, IslandCard } from '@numen/ui'
+import { EmptyBlock, FieldMessage, IslandCard } from '@numen/ui'
 import { t } from '@/shared/lib/t'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -35,7 +35,7 @@ const emit = defineEmits<{ (e: 'plaintext'): void; (e: 'passphrase'): void }>()
           {{ t('keyFile.protect') }}
         </button>
       </div>
-      <p v-if="problem !== ''" role="alert" class="key-file-start__problem">{{ problem }}</p>
+      <FieldMessage :text="problem" class="key-file-start__problem" is-error />
     </EmptyBlock>
   </IslandCard>
 </template>
@@ -76,9 +76,6 @@ const emit = defineEmits<{ (e: 'plaintext'): void; (e: 'passphrase'): void }>()
 }
 
 .key-file-start__problem {
-  margin: 0;
   margin-block-start: 0.5rem;
-  color: var(--numen-alarm);
-  font-size: var(--numen-text-2);
 }
 </style>
