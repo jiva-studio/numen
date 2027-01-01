@@ -3,27 +3,13 @@
  * The plugin list of the settings tab under the heading of the first level: the plugin manager
  * drawn over the installation's plugins, the catalog and the enabled settings.
  */
-import {
-  PluginsList as PluginsListView,
-  PluginSearch,
-  SettingsPage,
-  type PluginHealth,
-} from '@numen/plugin-manager'
+import { PluginsList as PluginsListView, PluginSearch, SettingsPage } from '@numen/plugin-manager'
 import { usePluginsList } from '../../model/usePluginsList'
-import type { InstallationSettings } from '@/features/plugin-settings'
-import type { CatalogEntry } from '@/entities/plugin'
-import type { PluginInfo } from '@/entities/settings'
+import type { PluginsListProps } from './PluginsList.types'
 import { t } from '@/shared/lib/t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
-const props = defineProps<{
-  settings: Pick<InstallationSettings, 'getSetting' | 'write'>
-  catalog: readonly CatalogEntry[]
-  query: string
-  plugins: readonly PluginInfo[]
-  health?: Readonly<Record<string, readonly PluginHealth[]>>
-  paidProducts?: readonly string[]
-}>()
+const props = defineProps<PluginsListProps>()
 
 const emit = defineEmits<{
   (e: 'select-plugin', pluginId: string): void
@@ -59,6 +45,7 @@ function onSelectPlugin(pluginId: string): void {
       <PluginsListView
         :query="searchQuery"
         :plugins="managed"
+        :has-shortcuts="props.hasShortcuts === true"
         :enabled="enabled"
         :health="props.health ?? {}"
         :paid-products="props.paidProducts ?? []"

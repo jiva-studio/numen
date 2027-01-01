@@ -17,6 +17,7 @@ type RunAppKey = (command: string, values: Readonly<Record<string, string>>) => 
 export interface KeyContext {
   readonly target?: CommandTarget | undefined
   readonly runApp?: RunAppKey | undefined
+  readonly canRunUser?: ((binding: Keybinding) => boolean) | undefined
 }
 
 export interface ShortcutParts {
@@ -55,6 +56,7 @@ export function createShortcutHandler(parts: ShortcutParts) {
     const context = getContext(deps, target)
     const available = new Map(parts.getAvailableCommands().map((one) => [one.id, one]))
     const canRun = (binding: Keybinding): boolean => {
+      if (binding.isUser && keyContext.canRunUser) return keyContext.canRunUser(binding)
       if (getCommandOwner(binding.command) === APP_COMMAND_OWNER) return true
       if (isSharedCommand(binding.command)) {
         return (deps.commands.getHandlerDeclarations() ?? []).some(
@@ -70,7 +72,10 @@ export function createShortcutHandler(parts: ShortcutParts) {
     }
     const binding = keybindings.match(event, context, canRun)
     if (!binding) return false
-    if (getCommandOwner(binding.command) === APP_COMMAND_OWNER) {
+    if (
+      getCommandOwner(binding.command) === APP_COMMAND_OWNER ||
+      (binding.isUser && keyContext.canRunUser && !available.has(binding.command))
+    ) {
       if (!runApp) return false
       runApp(binding.command, binding.values)
       return true

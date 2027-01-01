@@ -82,6 +82,34 @@ function getEventCode(event: KeyboardEvent): string {
   return getCode(event.key.toLowerCase()) ?? ''
 }
 
+/** A physical chord has one spelling on the platform, including explicit Ctrl and Meta. */
+export function getPhysicalChord(parsed: ParsedKey, isMac: boolean): string {
+  const ctrl = parsed.ctrl || (parsed.mod && !isMac)
+  const meta = parsed.meta || (parsed.mod && isMac)
+  return [ctrl && 'ctrl', meta && 'meta', parsed.alt && 'alt', parsed.shift && 'shift', parsed.code]
+    .filter(Boolean)
+    .join('+')
+}
+
+function getKeyName(code: string): string {
+  const letter = /^(?:Key|Digit)([A-Z0-9])$/.exec(code)?.[1]
+  const name = letter ?? Object.keys(CODES).find((key) => CODES[key] === code) ?? code
+  return name.toLowerCase()
+}
+
+/** Reads a shortcut by its physical key in the same notation as the manifest. */
+export function getKeyFromEvent(event: KeyboardEvent, isMac: boolean): string | undefined {
+  const modifiers = [
+    (isMac ? event.metaKey : event.ctrlKey) && 'mod',
+    isMac && event.ctrlKey && 'ctrl',
+    !isMac && event.metaKey && 'meta',
+    event.altKey && 'alt',
+    event.shiftKey && 'shift',
+  ]
+  const key = [...modifiers, getKeyName(getEventCode(event))].filter(Boolean).join('+')
+  return parseKey(key) ? key : undefined
+}
+
 /**
  * Whether the event is the chord: its physical key, with exactly the modifiers the chord needs held,
  * where `mod` is Meta if `isMac` and Ctrl if not.

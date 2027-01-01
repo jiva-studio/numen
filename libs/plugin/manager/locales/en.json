@@ -42,6 +42,8 @@
   "pages.appearance.detail": "Theme, light or dark, and sizes",
   "pages.editor.name": "Editor",
   "pages.editor.detail": "Font, line height, line numbers and wrapping",
+  "pages.shortcuts.name": "Keyboard shortcuts",
+  "pages.shortcuts.detail": "Shortcuts for application and plugin commands",
   "pages.search.name": "Search",
   "pages.search.detail": "Reranking, limits and results",
   "pages.connections.name": "Connections",

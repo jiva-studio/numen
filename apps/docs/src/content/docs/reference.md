@@ -108,6 +108,12 @@ Two things are not settings and are not in here: which files count as notes, and
 | `mergeSeconds` | a number | seconds within which saves of one note make one version. From 0 to 3600. |
 | `maxNoteSize` | a number | most megabytes of a note whose versions are kept. From 1 to 100. |
 
+### `app.shortcuts`
+
+| | | |
+| --- | --- | --- |
+| `bindings` | a list of shortcuts | shortcuts for application and plugin commands. |
+
 ### `app.speech`
 
 | | | |

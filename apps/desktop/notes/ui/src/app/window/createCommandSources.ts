@@ -11,25 +11,32 @@ import {
   type usePluginCommands,
 } from '@/features/plugin-commands'
 import type { Command } from '@/entities/command'
-import type { CommandDeps, CommandTarget } from '@/shared/model/command'
+import { getBindingKeys, type CommandDeps, type CommandTarget } from '@/shared/model/command'
+import { getUserAgent } from './getUserAgent'
 
 /** What the commands the palettes list are taken from. */
 export interface CommandSourcesDeps {
   readonly appCommands: readonly Command[]
   readonly settingPalette: { readonly getCommands: () => readonly Command[] }
   readonly commandDeclarations: DeclaredCommands
-  readonly pluginHost: Pick<PluginHost, 'commands'>
+  readonly pluginHost: Pick<PluginHost, 'commands' | 'keybindings'>
   readonly plugin: Pick<
     ReturnType<typeof usePluginCommands>,
-    'getPaletteEntries' | 'getCommandNote'
+    'getPaletteEntries' | 'getShortcutEntries' | 'getCommandNote'
   >
   readonly getTarget: () => CommandTarget
   readonly commandDeps: CommandDeps
 }
 
 export function createCommandSources(deps: CommandSourcesDeps) {
+  const getAppCommands = () =>
+    deps.appCommands.map((row) => {
+      const { keys: _keys, ...command } = row
+      const key = deps.pluginHost.keybindings.getKeyFor(row.id)
+      return { ...command, ...getBindingKeys(key, getUserAgent()) }
+    })
   const paletteCommands = createPaletteCommandList({
-    getAppCommands: () => deps.appCommands,
+    getAppCommands,
     getSettingCommands: deps.settingPalette.getCommands,
     declaredCommands: deps.commandDeclarations,
     getPluginEntries: deps.plugin.getPaletteEntries,
@@ -41,5 +48,7 @@ export function createCommandSources(deps: CommandSourcesDeps) {
     runApp: createAppItemRunner(deps.commandDeps),
     getCommandNote: deps.plugin.getCommandNote,
   })
-  return { paletteCommands, items }
+  const listShortcutCommands = () =>
+    paletteCommands.listShortcutCommands(deps.plugin.getShortcutEntries())
+  return { paletteCommands, items, listShortcutCommands }
 }

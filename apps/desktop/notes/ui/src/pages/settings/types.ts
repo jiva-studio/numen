@@ -7,6 +7,7 @@
  */
 import type { Ref } from 'vue'
 import type { ProcessHost } from '@numen/plugin-host'
+import type { ShortcutSettings } from '@/features/hotkeys'
 import type { AuditAnswer, CatalogEntry, PluginHealthItem, ReportAnswer } from '@/entities/plugin'
 import type { InstallationConnections } from '@/features/connection-settings'
 import type {
@@ -26,6 +27,7 @@ import type { PluginInfo, PluginSettingGroupInfo, PluginSettingInfo } from '@/en
 
 /** What this installation is configured as, as the window already holds it. */
 export interface Installation {
+  readonly shortcuts?: ShortcutSettings | undefined
   readonly settings: InstallationSettings
   readonly plugin: InstallationPlugin
   readonly connections: InstallationConnections

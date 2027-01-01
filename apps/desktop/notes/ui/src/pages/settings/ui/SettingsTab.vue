@@ -11,6 +11,7 @@ import { useIdentityPage } from '../model/useIdentityPage'
 import { useSettingsTab } from '../model/useSettingsTab'
 import SystemDetail from './SystemDetail.vue'
 import { ConnectionsPage } from '@/features/connection-settings'
+import { ShortcutsPage } from '@/features/hotkeys'
 import IdentityAndLicensesPage from './identity/IdentityAndLicensesPage.vue'
 import { AvailablePluginDetail, PluginsList, PluginDetail } from './plugins'
 
@@ -59,6 +60,11 @@ const {
           @back="goBack"
           @open-connections="selectPlugin('connections')"
         />
+        <ShortcutsPage
+          v-else-if="selectedPluginId === 'shortcuts' && installation.shortcuts"
+          :settings="installation.shortcuts"
+          @back="goBack"
+        />
         <ConnectionsPage
           v-else-if="selectedPluginId === 'connections'"
           :connections="installation.connections"
@@ -91,6 +97,7 @@ const {
         />
         <PluginsList
           v-else
+          :has-shortcuts="installation.shortcuts !== undefined"
           :settings="installation.settings"
           :catalog="installation.plugin.catalog.value"
           :query="initialSearchQuery"

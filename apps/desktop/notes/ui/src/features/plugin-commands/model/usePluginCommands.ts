@@ -12,7 +12,12 @@ import type {
 import type { WelcomeAction } from '@numen/workbench'
 import { createNamedIcon, win } from '@numen/ui'
 import { type Command } from '@/entities/command'
-import { findShortcutKeys, type CommandRegistry, type CommandTarget } from '@/shared/model/command'
+import {
+  findShortcutKeys,
+  getBindingKeys,
+  type CommandRegistry,
+  type CommandTarget,
+} from '@/shared/model/command'
 import type { FileKind } from '@/entities/file'
 import {
   createEmptyWhenContext,
@@ -66,30 +71,38 @@ export function usePluginCommands(
   /** How a plugin's command is drawn: its keystroke and its icon, where it declares them. */
   const getPluginLooks = (cmd: PluginPaletteCommand) => {
     const key = pluginHost?.keybindings.getKeyFor(cmd.id)
-    const keys = key ? findShortcutKeys(key, win.navigator.userAgent) : undefined
+    const agent = win.navigator.userAgent
+    const standard = key?.startsWith('mod+') ? findShortcutKeys(key, agent) : undefined
     return {
-      ...(keys ? { keys } : {}),
+      ...(standard ? { keys: standard } : getBindingKeys(key, agent)),
       ...(cmd.icon ? { icon: createNamedIcon(cmd.icon) } : {}),
     }
   }
-  /**
-   * The commands the plugins declare, as the palette lists them, each available where its condition
-   * holds, and over the note in front where the condition reads target.isNote.
-   */
+  const createCommandRow = (cmd: PluginPaletteCommand): Command => ({
+    id: cmd.id,
+    text: cmd.title,
+    group: getWhenGroup(context.whenReader.getCondition(cmd.when)),
+    when: cmd.when ?? '',
+    isAvailable: (target) => isWhenAvailable(cmd.when, target),
+  })
+
+  /** The commands the plugins declare, with the prompts the palette offers for each. */
   const getPaletteEntries = (): readonly Command[] => [
     ...getPluginCommands().map((cmd): Command => ({
-      id: cmd.id,
-      text: cmd.title,
+      ...createCommandRow(cmd),
       ...getPluginLooks(cmd),
-      group: getWhenGroup(context.whenReader.getCondition(cmd.when)),
-      ...(cmd.when ? { when: cmd.when } : {}),
       ...(pluginHost?.commands.hasCommandItems(cmd.id) ? { input: 'items' as const } : {}),
       ...getConfirmation(cmd, {
         hasItems: pluginHost?.commands.hasCommandItems(cmd.id) === true,
         hasArguments: false,
       }),
-      isAvailable: (target: CommandTarget) => isWhenAvailable(cmd.when, target),
     })),
+    ...getSharedEntries(),
+  ]
+
+  /** Listing shortcuts reads declarations without starting a plugin to ask for its items. */
+  const getShortcutEntries = (): readonly Command[] => [
+    ...getPluginCommands().map(createCommandRow),
     ...getSharedEntries(),
   ]
 
@@ -130,6 +143,7 @@ export function usePluginCommands(
 
   return {
     getPaletteEntries,
+    getShortcutEntries,
     getCommandNote,
     pluginWays,
   }

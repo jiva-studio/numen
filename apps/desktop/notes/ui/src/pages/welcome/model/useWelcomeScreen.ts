@@ -14,6 +14,7 @@ import {
 import {
   COMMAND,
   createRowKeys,
+  getBindingKeys,
   findIcon,
   type CommandDeps,
   type CommandTarget,
@@ -35,19 +36,25 @@ export interface WelcomeScreenProps {
   pluginWays: readonly WelcomeAction[]
   runCommand: (id: string, target: CommandTarget) => void
   agent: string
+  getKeyFor?: ((id: string) => string | undefined) | undefined
   openCurrentVault?: (() => void) | undefined
 }
 
+function getFooter(props: WelcomeScreenProps) {
+  const icon = findIcon(COMMAND.createVault)
+  const keys = props.getKeyFor
+    ? getBindingKeys(props.getKeyFor(COMMAND.createVault), props.agent)
+    : createRowKeys(COMMAND.createVault, props.agent)
+  return {
+    text: t('commands.createVault'),
+    detail: t('welcome.chooseFolder'),
+    ...(icon ? { icon } : {}),
+    ...keys,
+  }
+}
+
 export function useWelcomeScreen(props: WelcomeScreenProps) {
-  const adding = computed(() => {
-    const icon = findIcon(COMMAND.createVault)
-    return {
-      text: t('commands.createVault'),
-      detail: t('welcome.chooseFolder'),
-      ...(icon ? { icon } : {}),
-      ...createRowKeys(COMMAND.createVault, props.agent),
-    }
-  })
+  const adding = computed(() => getFooter(props))
 
   const ways = computed(() => {
     const target = props.getTarget()
@@ -55,6 +62,7 @@ export function useWelcomeScreen(props: WelcomeScreenProps) {
       { vault: target.vault.id, isReady: target.isReady },
       props.agent,
       props.pluginWays,
+      props.getKeyFor,
     ).map((one) => {
       const icon = one.icon ?? findIcon(one.id)
       return { ...one, ...(icon ? { icon } : {}) }

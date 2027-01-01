@@ -12,20 +12,23 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
-// Sections are the sections of the shell whose settings the declaration lists one by one, editor, history and speech: the
+// Sections are the sections of the shell whose settings the declaration lists one by one: the
 // value of each key of a section by the name below it. The declaration gives each its type, its bounds and its
 // default; a setting without a default is absent until it is set. The history section gives sizes in megabytes, the age in days and the merge window in seconds.
 type Sections map[string]map[string]any
 
 const (
-	editorSection  = "editor"
-	historySection = "history"
-	speechSection  = "speech"
-	megabyte       = 1 << 20
-	day            = 24 * time.Hour
+	editorSection    = "editor"
+	historySection   = "history"
+	speechSection    = "speech"
+	shortcutsSection = "shortcuts"
+	megabyte         = 1 << 20
+	day              = 24 * time.Hour
 )
 
-func getListedSections() []string { return []string{editorSection, historySection, speechSection} }
+func getListedSections() []string {
+	return []string{editorSection, historySection, shortcutsSection, speechSection}
+}
 
 func (d *AppDeclaration) createSections() Sections {
 	s := Sections{}

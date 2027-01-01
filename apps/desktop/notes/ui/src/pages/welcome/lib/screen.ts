@@ -4,15 +4,10 @@
  * The screen renders these rows and decides nothing, so a test can query what a
  * window on a vault, or on none, presents to the user.
  */
-import { formatBytes, getKeyChord } from '@numen/ui'
-import {
-  getCommandKeyChord,
-  type CloudVaultRow,
-  type VaultRow,
-  type WelcomeAction,
-} from '@numen/workbench'
+import { formatBytes } from '@numen/ui'
+import { type CloudVaultRow, type VaultRow, type WelcomeAction } from '@numen/workbench'
 import { getCloudRowId, type CloudVault, type VaultList } from '@/entities/vault'
-import { createRowKeys, COMMAND, COMMANDS_ROW } from '@/shared/model/command'
+import { createRowKeys, getBindingKeys, COMMAND, COMMANDS_ROW } from '@/shared/model/command'
 import { t } from '@/shared/lib/t'
 
 /** What the welcome screen is drawn over. */
@@ -34,11 +29,14 @@ export const createWelcomeActions = (
   currentVault: CurrentVault,
   agent: string,
   contributed: readonly WelcomeAction[] = [],
+  getKeyFor?: (id: string) => string | undefined,
 ): readonly WelcomeAction[] => {
+  const getKeys = (id: string) =>
+    getKeyFor ? getBindingKeys(getKeyFor(id), agent) : createRowKeys(id, agent)
   const settings: WelcomeAction = {
     id: COMMAND.openSettings,
     text: t('common.settings'),
-    ...createRowKeys(COMMAND.openSettings, agent),
+    ...getKeys(COMMAND.openSettings),
   }
   if (currentVault.vault === '') return [settings]
   const note: readonly WelcomeAction[] = currentVault.isReady
@@ -46,13 +44,13 @@ export const createWelcomeActions = (
         {
           id: COMMAND.createNote,
           text: t('commands.createNote'),
-          ...createRowKeys(COMMAND.createNote, agent),
+          ...getKeys(COMMAND.createNote),
         },
       ]
     : []
   return [
-    { id: COMMAND.searchVault, text: t('palette.search'), keys: getCommandKeyChord(agent) },
-    { id: COMMANDS, text: t('commands.showCommands'), keys: getKeyChord('p', agent) },
+    { id: COMMAND.searchVault, text: t('palette.search'), ...getKeys(COMMAND.searchVault) },
+    { id: COMMANDS, text: t('commands.showCommands'), ...getKeys(COMMAND.openCommands) },
     ...note,
     ...contributed,
     settings,

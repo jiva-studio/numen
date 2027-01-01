@@ -332,6 +332,7 @@ const kindOfDeclared = (one) => {
   if (one.type === 'number' || one.type === 'range') return 'a number'
   if (one.type === 'list') return 'a list of text'
   if (one.type === 'launchRules') return 'a list of rules'
+  if (one.type === 'keybindings') return 'a list of shortcuts'
   return 'text'
 }
 

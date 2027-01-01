@@ -32,6 +32,9 @@ const SettingTypeSlots = "slots"
 // SettingTypeLaunchRules is the type of a setting that holds rules that set environment variables of the application at its start when their conditions hold: a list of { id, description, enabled, when, set }.
 const SettingTypeLaunchRules = "launchRules"
 
+// SettingTypeKeybindings is the type of a setting that holds the application shortcuts chosen by the user as a list of { owner, command, key, values, when }.
+const SettingTypeKeybindings = "keybindings"
+
 // listSettingTypes gives the types a setting may have, in the order vocabulary.json lists them.
 func listSettingTypes() []string {
 	return []string{
@@ -45,6 +48,7 @@ func listSettingTypes() []string {
 		SettingTypeList,
 		SettingTypeSlots,
 		SettingTypeLaunchRules,
+		SettingTypeKeybindings,
 	}
 }
 

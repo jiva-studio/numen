@@ -16,6 +16,22 @@ const { getFileKinds } = createAnsweredApi({}).vault.file
 const RUNS: RunSupport = { canRun: () => true, reportCannotRun: () => undefined }
 
 describe('the palette entry of a command a plugin declares', () => {
+  it('lists a shortcut candidate without asking the plugin to start', () => {
+    const host = {
+      commands: {
+        hasCommandItems: vi.fn(),
+        getPaletteCommands: () => [{ id: 'md.tree:tree.open', title: 'Open file tree' }],
+      },
+    } as unknown as PluginHost
+    const commands = usePluginCommands(
+      createCommandRegistry(),
+      createCommandNoteReader({ readFileKinds: getFileKinds }),
+      host,
+    )
+    expect(commands.getShortcutEntries().map((one) => one.id)).toEqual(['md.tree:tree.open'])
+    expect(host.commands.hasCommandItems).not.toHaveBeenCalled()
+  })
+
   it('is drawn with the icon the manifest names', () => {
     const host = {
       commands: {

@@ -22,6 +22,45 @@ const bind = (key: string, command: string, extra: Partial<KeybindingSource> = {
 })
 
 describe('the keybinding registry', () => {
+  it('prefers a user choice only where that command is available', () => {
+    const { registry } = create()
+    registry.register('app', [bind('mod+p', 'app:commands.open')])
+    registry.register('org.example.ledger', [bind('mod+l', 'ledger.open')])
+    registry.setUserBindings([
+      { owner: 'org.example.ledger', command: 'org.example.ledger:ledger.open', key: 'ctrl+p' },
+    ])
+    expect(registry.match(CTRL_P, {})?.command).toBe('org.example.ledger:ledger.open')
+    expect(registry.match(CTRL_P, {}, (one) => one.owner === 'app')?.command).toBe(
+      'app:commands.open',
+    )
+    expect(registry.getKeyFor('app:commands.open')).toBeUndefined()
+    expect(registry.getKeyFor('org.example.ledger:ledger.open')).toBe('ctrl+p')
+    registry.unregister('org.example.ledger')
+    expect(registry.match(CTRL_P, {})?.command).toBe('app:commands.open')
+  })
+
+  it('replaces one run of a command and restores the default when the choice is cleared', () => {
+    const { registry } = create()
+    const values = { kind: 'files' }
+    registry.register('org.example.tree', [
+      bind('mod+p', 'app:file.reveal', { values, when: 'window.isVaultOpen' }),
+      bind('mod+l', 'app:file.reveal', { values: { kind: 'plex' } }),
+    ])
+    registry.setUserBindings([
+      {
+        owner: 'org.example.tree',
+        key: '',
+        command: 'app:file.reveal',
+        values,
+        when: 'window.isVaultOpen',
+      },
+    ])
+    expect(registry.match(CTRL_P, { 'window.isVaultOpen': true })).toBeUndefined()
+    expect(registry.getKeyFor('app:file.reveal', { kind: 'plex' })).toBe('mod+l')
+    registry.setUserBindings([])
+    expect(registry.match(CTRL_P, { 'window.isVaultOpen': true })?.values).toEqual(values)
+  })
+
   it('matches the event of a key to the entry that holds it, with its owner and the full command id', () => {
     const { registry } = create()
     registry.register('org.example.ledger', [bind('mod+p', 'ledger.open', { values: { a: 'b' } })])
@@ -139,7 +178,9 @@ describe('the keybinding registry', () => {
         isMac: () => false,
         whenReader: createWhenReader(),
       })
-      expect(() => silent.register('org.example.ledger', [bind('hyper+p', 'ledger.open')])).not.toThrow()
+      expect(() =>
+        silent.register('org.example.ledger', [bind('hyper+p', 'ledger.open')]),
+      ).not.toThrow()
     })
 
     it('leave out a keybinding that canRun refuses, so a weaker one can win', () => {
@@ -230,8 +271,12 @@ describe('the keybinding registry', () => {
 
     it('uses the plugin id for the same shared command with different values', () => {
       const { registry } = create()
-      registry.register('org.example.b', [bind('mod+p', 'app:file.open', { values: { kind: 'b' } })])
-      registry.register('org.example.a', [bind('mod+p', 'app:file.open', { values: { kind: 'a' } })])
+      registry.register('org.example.b', [
+        bind('mod+p', 'app:file.open', { values: { kind: 'b' } }),
+      ])
+      registry.register('org.example.a', [
+        bind('mod+p', 'app:file.open', { values: { kind: 'a' } }),
+      ])
       expect(registry.match(CTRL_P, {})?.values).toEqual({ kind: 'a' })
     })
 

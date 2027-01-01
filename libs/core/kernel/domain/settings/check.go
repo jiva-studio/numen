@@ -168,14 +168,8 @@ func CheckDeclared(declared manifest.Setting, registries Registries, value any) 
 		return nil
 	}
 	switch declared.Type {
-	case manifest.SettingTypeBoolean:
-		if _, isBool := value.(bool); !isBool {
-			return ErrExpectedBoolean
-		}
-	case manifest.SettingTypeString, manifest.SettingTypeFile:
-		if _, isText := value.(string); !isText {
-			return ErrExpectedString
-		}
+	case manifest.SettingTypeBoolean, manifest.SettingTypeString, manifest.SettingTypeFile:
+		return checkScalar(declared.Type, value)
 	case manifest.SettingTypeNumber, manifest.SettingTypeRange:
 		return checkNumber(declared, value)
 	case manifest.SettingTypeEnum:
@@ -188,6 +182,21 @@ func CheckDeclared(declared manifest.Setting, registries Registries, value any) 
 		return checkSlotLayout(value)
 	case manifest.SettingTypeLaunchRules:
 		return checkLaunchRules(value)
+	case manifest.SettingTypeKeybindings:
+		return checkKeybindings(declared.Key, value)
+	}
+	return nil
+}
+
+func checkScalar(kind string, value any) error {
+	if kind == manifest.SettingTypeBoolean {
+		if _, isBool := value.(bool); !isBool {
+			return ErrExpectedBoolean
+		}
+		return nil
+	}
+	if _, isText := value.(string); !isText {
+		return ErrExpectedString
 	}
 	return nil
 }

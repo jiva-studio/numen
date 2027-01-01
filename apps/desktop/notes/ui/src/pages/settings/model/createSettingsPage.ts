@@ -3,6 +3,7 @@
  */
 import type { Component, Ref } from 'vue'
 import type { CommandsHost } from '@numen/plugin-host'
+import type { ShortcutSettings } from '@/features/hotkeys'
 import type { createWindowAppearance } from '@/features/settings-commands'
 import {
   createPluginRetry,
@@ -74,6 +75,7 @@ interface SettingsPageApi {
 
 /** What the settings tab reads of the plugins: the views they draw in it, the slots, and their health. */
 interface SettingsPagePlugins {
+  readonly shortcuts?: ShortcutSettings | undefined
   readonly getSettingsViews: InstallationPlugin['getSettingsViews']
   readonly getSlotGroups?: SlotGroupsReader
   readonly getSlotPoint?: SlotPointReader | undefined
@@ -111,6 +113,7 @@ interface InstallationPluginDeps {
 }
 
 interface SettingsTabConfigDeps {
+  readonly shortcuts?: ShortcutSettings | undefined
   settings: InstallationSettingsDeps
   plugin: InstallationPluginDeps
   connections: ConnectionStore
@@ -283,6 +286,7 @@ function createInstallationIdentity(
 
 function createSettingsTabConfig(deps: SettingsTabConfigDeps): Installation {
   return {
+    shortcuts: deps.shortcuts,
     settings: createInstallationSettings(deps.settings),
     plugin: {
       ...createInstallationPlugin(deps.plugin),
@@ -340,6 +344,7 @@ export function createSettingsPage(
     pane,
     windowTabs.handle,
     createSettingsTabConfig({
+      shortcuts: plugins.shortcuts,
       settings: { appearance, rest, getPlatform, reportError },
       plugin: {
         api,

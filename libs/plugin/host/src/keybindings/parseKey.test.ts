@@ -1,5 +1,27 @@
 import { describe, expect, it } from 'vitest'
-import { isKeyEvent, parseKey } from './parseKey'
+import { getKeyFromEvent, isKeyEvent, parseKey } from './parseKey'
+
+describe('recording a shortcut', () => {
+  it('records the physical letter and the platform modifier', () => {
+    const event = new KeyboardEvent('keydown', {
+      code: 'KeyA',
+      key: 'ф',
+      metaKey: true,
+      shiftKey: true,
+    })
+    expect(getKeyFromEvent(event, true)).toBe('mod+shift+a')
+    expect(getKeyFromEvent(event, false)).toBe('meta+shift+a')
+  })
+
+  it('records keys that are not letters and ignores a modifier alone', () => {
+    expect(
+      getKeyFromEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft', ctrlKey: true }), false),
+    ).toBe('mod+left')
+    expect(
+      getKeyFromEvent(new KeyboardEvent('keydown', { code: 'ControlLeft', ctrlKey: true }), false),
+    ).toBeUndefined()
+  })
+})
 
 const press = (init: KeyboardEventInit) => new KeyboardEvent('keydown', init)
 

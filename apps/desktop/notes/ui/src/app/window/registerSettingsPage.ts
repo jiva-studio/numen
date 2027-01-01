@@ -4,6 +4,7 @@
 import type { Ref } from 'vue'
 import type { CommandsHost, PluginHost } from '@numen/plugin-host'
 import type { WindowTabs } from '@/entities/tab'
+import type { ShortcutSettings } from '@/features/hotkeys'
 import { createSettingsPage } from '@/pages/settings'
 import type { createWindowSettings } from '@/features/settings-commands'
 import type { PluginHealthItem } from '@/entities/plugin'
@@ -18,6 +19,7 @@ type SettingsPageFoundation = Pick<
 
 /** What the settings page of the window is made from. */
 export interface SettingsPageDeps {
+  readonly shortcuts?: ShortcutSettings | undefined
   readonly foundation: SettingsPageFoundation
   readonly windowSettings: Pick<ReturnType<typeof createWindowSettings>, 'appearance'>
   readonly windowTabs: WindowTabs
@@ -61,6 +63,7 @@ export function registerSettingsPage(deps: SettingsPageDeps): void {
     windowTabs,
     getPlatform: () => frame.platform.value,
     plugins: {
+      shortcuts: deps.shortcuts,
       getSettingsViews: plugins.host.registered.getSettingsViews,
       ...(plugins.getSlotGroups ? { getSlotGroups: plugins.getSlotGroups } : {}),
       getSlotPoint: plugins.getSlotPoint,
