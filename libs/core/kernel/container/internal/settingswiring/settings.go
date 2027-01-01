@@ -24,6 +24,12 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
+// PluginInfos lists plugins with their applied settings or the values in the settings file.
+type PluginInfos interface {
+	settingsusecase.PluginInfos
+	settingsusecase.PluginStates
+}
+
 // Parts wires the settings, setting change events and themes of an installation.
 type Parts struct {
 	SettingsPath  string
@@ -34,11 +40,11 @@ type Parts struct {
 	Feeds         settingevents.Feeds
 
 	PluginChanges   *settingsusecase.PluginChanges
-	Infos           themefiles.PluginHost
+	Infos           pluginmanifest.PluginLister
+	PluginThemes    themefiles.PluginThemes
 	Declarations    SettingDeclarer
 	ConnectionTypes connectionport.Types
-	PluginInfos     settingsusecase.PluginInfos
-	PluginStates    settingsusecase.PluginStates
+	PluginInfos     PluginInfos
 	Checks          settingsusecase.PluginSettings
 	Detection       connectionport.DetectedConnections
 	HandleError     func(error)
@@ -82,9 +88,8 @@ func getOptionRegistry(c Parts) settingsadapter.RegistryOptions {
 
 func getThemeRegistry(c Parts) settingsadapter.RegistryOptions {
 	folder := themefiles.NewFolder(func() (themefiles.Files, error) { return openThemeFiles(c) }, c.HandleError)
-	plugins := themefiles.NewPluginThemes(c.Infos)
 	return settingsadapter.BuildThemeRegistry(func() []themedomain.Theme {
-		return themedomain.ListThemes(folder.ListPresets(), plugins.ListThemes(), folder.ListOwnThemes())
+		return themedomain.ListThemes(folder.ListPresets(), c.PluginThemes.ListThemes(), folder.ListOwnThemes())
 	})
 }
 
@@ -201,7 +206,7 @@ func CreateThemeService(c Parts, interfaceScale, textScale float64, warn func(te
 	), err
 }
 func getThemeSources(c Parts, files themefiles.Files) themeusecase.Sources {
-	return themeusecase.Sources{Presets: files, Own: files, Plugins: themefiles.NewPluginThemes(c.Infos)}
+	return themeusecase.Sources{Presets: files, Own: files, Plugins: c.PluginThemes}
 }
 
 func openThemeFiles(c Parts) (themefiles.Files, error) {
@@ -246,8 +251,8 @@ func GetWhenConfig(settingsDeps Parts, plugins pluginmanifest.PluginLister) plug
 
 func OpenGetSettings(s Parts) *settingsusecase.Get {
 	var listPlugins settingsusecase.PluginInfosAt
-	if s.PluginStates != nil {
-		listPlugins = s.PluginStates.GetPluginInfosAt
+	if s.PluginInfos != nil {
+		listPlugins = s.PluginInfos.GetPluginInfosAt
 	}
 	return settingsusecase.NewGet(CreateSettingsStore(s).ReadJSON, CreateSettingsStore(s).GetPath, listPlugins, newListAppSettings(s).Execute, s.SettingsFiles.GetDeclaration().GetAppSettingGroups)
 }

@@ -224,4 +224,11 @@ func TestAThemeOfALinkedPluginIsListedAndRead(t *testing.T) {
 	if err != nil || answer.Msg.GetCss() != nightCSS {
 		t.Errorf("css = %q, error = %v", answer.Msg.GetCss(), err)
 	}
+
+	cfg.Preferences.configuration.SetSettings(map[string]map[string]any{themesPluginID: {"enabled": false}})
+	answer, err = service.ReadTheme(t.Context(),
+		connect.NewRequest(&v1.ReadThemeRequest{Name: "plugin:" + themesPluginID + "/night"}))
+	if err != nil || answer.Msg.GetCss() != "" {
+		t.Errorf("disabled linked theme css = %q, error = %v, want an empty answer", answer.Msg.GetCss(), err)
+	}
 }
