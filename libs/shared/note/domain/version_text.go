@@ -22,8 +22,8 @@ type TextSegment struct {
 // LineConfidence describes the recognized prefix of a segment in UTF-8 bytes.
 // A nil confidence means the source gave no score.
 type LineConfidence struct {
-	Length int     `json:"length"`
-	Score  float32 `json:"score"`
+	Length int
+	Score  float32
 }
 
 // IsValidFor reports whether the score covers a nonempty run of whole characters.

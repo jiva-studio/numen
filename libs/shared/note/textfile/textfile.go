@@ -20,10 +20,15 @@ var (
 
 // line is one segment as a line of the file holds it.
 type line struct {
-	Text           string                 `json:"text"`
-	Heading        string                 `json:"heading,omitempty"`
-	Selector       json.RawMessage        `json:"selector,omitempty"`
-	LineConfidence *domain.LineConfidence `json:"lineConfidence,omitempty"`
+	Text           string          `json:"text"`
+	Heading        string          `json:"heading,omitempty"`
+	Selector       json.RawMessage `json:"selector,omitempty"`
+	LineConfidence *lineConfidence `json:"lineConfidence,omitempty"`
+}
+
+type lineConfidence struct {
+	Length int     `json:"length"`
+	Score  float32 `json:"score"`
 }
 
 // Encode is the segments as the lines of a version file, each ending in a
@@ -34,7 +39,7 @@ func Encode(segments []domain.TextSegment) ([]byte, error) {
 		if !s.LineConfidence.IsValidFor(s.Text) {
 			return nil, fmt.Errorf("segment %d: %w", i, ErrInvalidConfidence)
 		}
-		one := line{Text: s.Text, Heading: s.Heading, LineConfidence: s.LineConfidence}
+		one := line{Text: s.Text, Heading: s.Heading, LineConfidence: (*lineConfidence)(s.LineConfidence)}
 		if s.Selector != "" {
 			if !json.Valid([]byte(s.Selector)) {
 				return nil, fmt.Errorf("segment %d: %w", i, ErrInvalidSelector)
@@ -67,10 +72,11 @@ func Decode(raw []byte) ([]domain.TextSegment, error) {
 		if err := json.Unmarshal(text, &one); err != nil {
 			return nil, fmt.Errorf("textfile: line %d: %w", number, err)
 		}
-		if !one.LineConfidence.IsValidFor(one.Text) {
+		confidence := (*domain.LineConfidence)(one.LineConfidence)
+		if !confidence.IsValidFor(one.Text) {
 			return nil, fmt.Errorf("textfile: line %d: %w", number, ErrInvalidConfidence)
 		}
-		segment := domain.TextSegment{Text: one.Text, Heading: one.Heading, LineConfidence: one.LineConfidence}
+		segment := domain.TextSegment{Text: one.Text, Heading: one.Heading, LineConfidence: confidence}
 		// gomutants:disable-next-line EXPRESSION_REMOVE,CONDITIONALS_BOUNDARY,INTEGER_DECREMENT reason="converting an empty slice to domain.Selector yields the same empty string"
 		if len(one.Selector) > 0 && !bytes.Equal(one.Selector, []byte("null")) {
 			segment.Selector = domain.Selector(one.Selector)

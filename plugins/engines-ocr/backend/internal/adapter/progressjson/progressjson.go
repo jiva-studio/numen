@@ -20,10 +20,15 @@ type record struct {
 }
 
 type part struct {
-	Text           string                 `json:"text"`
-	Rects          [][4]float32           `json:"rects,omitempty"`
-	Section        string                 `json:"section,omitempty"`
-	LineConfidence *domain.LineConfidence `json:"lineConfidence,omitempty"`
+	Text           string          `json:"text"`
+	Rects          [][4]float32    `json:"rects,omitempty"`
+	Section        string          `json:"section,omitempty"`
+	LineConfidence *lineConfidence `json:"lineConfidence,omitempty"`
+}
+
+type lineConfidence struct {
+	Length int     `json:"length"`
+	Score  float32 `json:"score"`
 }
 
 // pageSelector locates a segment on a page of the recognized file (W3C Web Annotation selector).
@@ -62,7 +67,10 @@ func fromParts(page []part) []progress.Part {
 	}
 	out := make([]progress.Part, len(page))
 	for i, one := range page {
-		out[i] = progress.Part(one)
+		out[i] = progress.Part{
+			Text: one.Text, Rects: one.Rects, Section: one.Section,
+			LineConfidence: (*domain.LineConfidence)(one.LineConfidence),
+		}
 	}
 	return out
 }
@@ -88,7 +96,10 @@ func toParts(page []progress.Part) []part {
 	}
 	out := make([]part, len(page))
 	for i, one := range page {
-		out[i] = part(one)
+		out[i] = part{
+			Text: one.Text, Rects: one.Rects, Section: one.Section,
+			LineConfidence: (*lineConfidence)(one.LineConfidence),
+		}
 	}
 	return out
 }
