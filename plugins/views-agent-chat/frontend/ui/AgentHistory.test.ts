@@ -18,7 +18,6 @@ async function openSearch(otherTab = false) {
   const connections = createAgentConnections({ frames: [] })
   const hits: ChatHit[] = []
   const search = vi.fn<ChatSearch>(async () => asValue(hits))
-  let openTab: (path: string) => string
   const { kind } = createAgentKind(
     {
       ...createHost().host,
@@ -42,7 +41,7 @@ async function openSearch(otherTab = false) {
   )
   const state = scope.run(() => kind.open!('', 'source'))!
   let opened: AgentTabState | undefined
-  openTab = (path) => {
+  function openTab(path: string): string {
     if (kind.getAddress!(state) === path) {
       kind.onShow!(state, 'source')
       return 'source'
