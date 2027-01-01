@@ -314,6 +314,7 @@
   "settings.sections.account.title": "Account",
   "settings.sections.subscription.title": "Subscription",
   "settings.sections.appearance.title": "Appearance",
+  "settings.sections.editor.title": "Editor",
   "settings.sections.plex.title": "Plex",
   "settings.sections.sync.title": "Sync",
   "settings.sections.search.title": "Semantic search",

@@ -20,6 +20,7 @@ type phonePlugins struct {
 	plex    string
 	search  string
 	history string
+	editors []string
 }
 
 // settingKeys names the settings the window of the phone reads and writes: the keys of each plugin, by plugin id, and those
@@ -45,6 +46,9 @@ func newPhoneSettingKeys(ids phonePlugins) settingKeys {
 	}
 	if ids.history != "" {
 		keys[ids.history] = []string{"searchEnabled", "toolsEnabled"}
+	}
+	for _, id := range ids.editors {
+		keys[id] = []string{"enabled"}
 	}
 	return keys
 }

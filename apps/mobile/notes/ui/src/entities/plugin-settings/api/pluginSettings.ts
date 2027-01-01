@@ -70,12 +70,15 @@ const readSetting = (served: ServedSetting): DeclaredSetting => ({
   value: readJson(served.valueJson),
 })
 
-const readPlugin = (served: ServedPlugin): DeclaringPlugin => ({
-  id: served.id,
-  name: served.name,
-  capabilities: served.capabilities,
-  settings: served.settings.map(readSetting),
-})
+function readPlugin(served: ServedPlugin, values: SettingValue | undefined): DeclaringPlugin {
+  const settings = served.settings.map(readSetting)
+  const stored = values && typeof values === 'object' ? Reflect.get(values, served.id) : undefined
+  const enabled = stored && typeof stored === 'object' ? Reflect.get(stored, 'enabled') : undefined
+  if (typeof enabled === 'boolean') {
+    settings.push({ key: 'enabled', type: 'boolean', title: served.name, value: enabled })
+  }
+  return { id: served.id, name: served.name, capabilities: served.capabilities, settings }
+}
 
 function getPath(name: string): string[] {
   const cut = name.lastIndexOf('/')
@@ -106,7 +109,8 @@ export function createPluginSettingsApi(clients: Pick<SettingsClients, 'settings
           answer.app.length > 0
             ? [{ id: APP, name: '', settings: answer.app.map(readSetting) }]
             : []
-        return asValue([...answer.plugins.map(readPlugin), ...app])
+        const values = readJson(answer.settingsJson)
+        return asValue([...answer.plugins.map((plugin) => readPlugin(plugin, values)), ...app])
       } catch (error) {
         return asFailure(formatError(error))
       }

@@ -59,6 +59,23 @@ function createSettingsCore() {
 afterEach(() => setLanguage('en'))
 
 describe('createPluginSettingsApi', () => {
+  it('reads a disabled editor plugin from the host settings after a restart', async () => {
+    const transport = createCoreTransport({
+      settingsService: {
+        getSettings: () => ({
+          version: 1n,
+          settingsJson: JSON.stringify({ [SYNC]: { enabled: false } }),
+          plugins: [{ id: SYNC, name: 'Survey' }],
+        }),
+      },
+    })
+    const api = createPluginSettingsApi({ settings: createSettingsRpc(transport) })
+    const result = await api.read()
+    expect(result.ok && result.value[0]?.settings).toMatchObject([
+      { key: 'enabled', type: 'boolean', value: false },
+    ])
+  })
+
   it('gives a failure the core reports for a plugin in the current language', async () => {
     const core = createSettingsCore()
     await core.api.read()

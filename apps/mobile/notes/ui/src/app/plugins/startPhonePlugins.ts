@@ -22,6 +22,8 @@ export async function startPhonePlugins(
   })
   await loader.trackPlugins(ids)
   await loader.start()
-  for (const id of ids) await loader.activation.startPlugin(id)
+  for (const id of ids) {
+    if (phone.loading.status.state.isEnabled(id)) await loader.activation.startPlugin(id)
+  }
   return loader
 }
