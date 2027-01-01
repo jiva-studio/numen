@@ -12,7 +12,10 @@ const question = {
   model: { connectionId: 'agent', value: 'heron', title: 'Heron' },
 }
 const offline = asFailure({ code: 'unavailable', message: 'Lost acknowledgement' })
-const denied = asFailure({ code: 'failed_precondition', message: 'The chat changed' })
+const denied = {
+  ok: false,
+  error: { code: 'failed_precondition', message: 'The chat changed' },
+} as const
 const duplicate = asFailure(t('chat.chatAlreadyStarted'))
 const reply = asValue({ text: 'Peas' })
 
