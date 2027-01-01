@@ -39,12 +39,12 @@ import (
 	agentsservice "github.com/jiva-studio/numen/plugins/agents-numen/backend/service"
 	vaulttools "github.com/jiva-studio/numen/plugins/agents-tools-vault"
 	vaulttoolsservice "github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/service"
-	"github.com/jiva-studio/numen/plugins/editor-callouts"
-	"github.com/jiva-studio/numen/plugins/editor-embeds"
-	"github.com/jiva-studio/numen/plugins/editor-images"
-	"github.com/jiva-studio/numen/plugins/editor-math"
-	"github.com/jiva-studio/numen/plugins/editor-mermaid"
-	"github.com/jiva-studio/numen/plugins/editor-tables"
+	editorcallouts "github.com/jiva-studio/numen/plugins/editor-callouts"
+	editorembeds "github.com/jiva-studio/numen/plugins/editor-embeds"
+	editorimages "github.com/jiva-studio/numen/plugins/editor-images"
+	editormath "github.com/jiva-studio/numen/plugins/editor-math"
+	editormermaid "github.com/jiva-studio/numen/plugins/editor-mermaid"
+	editortables "github.com/jiva-studio/numen/plugins/editor-tables"
 	embeddings "github.com/jiva-studio/numen/plugins/engines-embeddings"
 	enginesspeech "github.com/jiva-studio/numen/plugins/engines-speech"
 	speechservice "github.com/jiva-studio/numen/plugins/engines-speech/backend/service"
@@ -589,24 +589,4 @@ func allowOrigin(origin string, next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
-}
-
-func readPhonePlugins() (phonePlugins, error) {
-	syncID, syncErr := readPluginID(numensync.Manifest)
-	agentID, agentErr := readPluginID(agentsnumen.Manifest)
-	plexID, plexErr := readPluginID(plexgraph.Manifest)
-	searchID, searchErr := readPluginID(embeddings.Manifest)
-	historyID, historyErr := readPluginID(chathistory.Manifest)
-	plugins := phonePlugins{sync: syncID, agent: agentID, plex: plexID, search: searchID, history: historyID}
-	for _, manifest := range [][]byte{
-		editortables.Manifest, editorimages.Manifest, editormermaid.Manifest,
-		editormath.Manifest, editorcallouts.Manifest, editorembeds.Manifest,
-	} {
-		id, err := readPluginID(manifest)
-		if err != nil {
-			return phonePlugins{}, err
-		}
-		plugins.editors = append(plugins.editors, id)
-	}
-	return plugins, errors.Join(syncErr, agentErr, plexErr, searchErr, historyErr)
 }

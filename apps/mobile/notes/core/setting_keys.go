@@ -2,10 +2,22 @@ package core
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	chathistory "github.com/jiva-studio/numen/plugins/agents-chat-history"
+	agentsnumen "github.com/jiva-studio/numen/plugins/agents-numen"
+	editorcallouts "github.com/jiva-studio/numen/plugins/editor-callouts"
+	editorembeds "github.com/jiva-studio/numen/plugins/editor-embeds"
+	editorimages "github.com/jiva-studio/numen/plugins/editor-images"
+	editormath "github.com/jiva-studio/numen/plugins/editor-math"
+	editormermaid "github.com/jiva-studio/numen/plugins/editor-mermaid"
+	editortables "github.com/jiva-studio/numen/plugins/editor-tables"
+	embeddings "github.com/jiva-studio/numen/plugins/engines-embeddings"
+	numensync "github.com/jiva-studio/numen/plugins/numen-sync"
+	plexgraph "github.com/jiva-studio/numen/plugins/views-plex-graph"
 )
 
 // languageSetting is the setting of the core whose declaration lists the languages the settings screen offers. The
@@ -113,4 +125,24 @@ func (k settingKeys) filterPlugins(plugins []*v1.PluginInfo) []*v1.PluginInfo {
 
 func (k settingKeys) filterDeclarations(owner string, settings []*v1.PluginSetting) []*v1.PluginSetting {
 	return slices.DeleteFunc(settings, func(one *v1.PluginSetting) bool { return !slices.Contains(k[owner], one.GetKey()) })
+}
+
+func readPhonePlugins() (phonePlugins, error) {
+	syncID, syncErr := readPluginID(numensync.Manifest)
+	agentID, agentErr := readPluginID(agentsnumen.Manifest)
+	plexID, plexErr := readPluginID(plexgraph.Manifest)
+	searchID, searchErr := readPluginID(embeddings.Manifest)
+	historyID, historyErr := readPluginID(chathistory.Manifest)
+	plugins := phonePlugins{sync: syncID, agent: agentID, plex: plexID, search: searchID, history: historyID}
+	for _, manifest := range [][]byte{
+		editortables.Manifest, editorimages.Manifest, editormermaid.Manifest,
+		editormath.Manifest, editorcallouts.Manifest, editorembeds.Manifest,
+	} {
+		id, err := readPluginID(manifest)
+		if err != nil {
+			return phonePlugins{}, err
+		}
+		plugins.editors = append(plugins.editors, id)
+	}
+	return plugins, errors.Join(syncErr, agentErr, plexErr, searchErr, historyErr)
 }
