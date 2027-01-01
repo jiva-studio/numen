@@ -50,8 +50,7 @@ func TestOpenAtReturnsDirectoryReadError(t *testing.T) {
 	files := NewFiles()
 	file := files.GetDeclaration().CreateDefaultFile()
 	err := files.OpenAt(t.TempDir(), &file)
-	var pathError *os.PathError
-	if !errors.As(err, &pathError) {
+	if _, ok := errors.AsType[*os.PathError](err); !ok {
 		t.Errorf("OpenAt(directory) = %v, want a path error", err)
 	}
 }
