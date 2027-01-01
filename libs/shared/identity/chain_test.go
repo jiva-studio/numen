@@ -130,6 +130,16 @@ func TestAppendDevice_AcceptsADeviceAddedBeforeAsSigner(t *testing.T) {
 	}
 }
 
+func TestAppendDevice_RefusesTheRecoveryIdentityAsADevice(t *testing.T) {
+	t.Parallel()
+	a := newChain(t)
+	root := a.chain.Root()
+	device := identity.DevicePublicKey{Sign: root.Sign, Box: root.Box}
+	if _, err := a.chain.AppendDevice(a.recovery, device, "Laptop", epoch()); !errors.Is(err, identity.ErrDuplicateDevice) {
+		t.Errorf("AppendDevice() error = %v, want ErrDuplicateDevice", err)
+	}
+}
+
 func TestAppendDevice_RefusesTheSameDeviceTwice(t *testing.T) {
 	t.Parallel()
 	a := newChain(t)

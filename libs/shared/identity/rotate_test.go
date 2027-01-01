@@ -2,11 +2,51 @@ package identity_test
 
 import (
 	"crypto/rand"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
 )
+
+func TestRotateKeys_RequiresAnAccountGenesis(t *testing.T) {
+	t.Parallel()
+	a := newChain(t)
+	var empty identity.Chain
+	_, _, err := empty.RotateKeys(a.recovery, a.keys, rand.Reader, epoch())
+	if !errors.Is(err, identity.ErrMalformed) {
+		t.Errorf("RotateKeys() error = %v, want ErrMalformed", err)
+	}
+}
+
+func TestRotateKeys_ReportsTheRandomSourceFailure(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	broken := errors.New("no entropy")
+	_, _, err := m.chain.RotateKeys(m.recovery, m.keys, failingReader{err: broken}, epoch())
+	if !errors.Is(err, broken) {
+		t.Errorf("RotateKeys() error = %v, want the reader failure", err)
+	}
+}
+
+func TestRotateKeys_AllowsConsecutiveRotations(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	chain, keys, err := m.chain.RotateKeys(m.recovery, m.keys, rand.Reader, epoch().Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	chain, _, err = chain.RotateKeys(m.recovery, keys, rand.Reader, epoch().Add(2*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := chain.GetKeyHistory().Epoch(); got != 2 {
+		t.Errorf("epoch = %d, want 2", got)
+	}
+	if got := chain.GetRoster().GetRevokedSince(m.chain); len(got) != 0 {
+		t.Errorf("revocations = %x, want none", got)
+	}
+}
 
 func TestRotateKeys_StartsTheNextEpochForEveryActiveDeviceAndRemovesNone(t *testing.T) {
 	t.Parallel()
