@@ -230,7 +230,10 @@ func TestDataVersionChecksPreserveTheGenerationUntilTheConnectionChanges(t *test
 			t.Error("an unchanged data version invalidated the cache")
 		}
 	}
-	tracker := cache.version.(*dataVersionTracker)
+	tracker, ok := cache.version.(*dataVersionTracker)
+	if !ok || tracker.conn == nil {
+		t.Fatal("data version checks did not pin a SQLite connection")
+	}
 	if err := tracker.conn.Close(); err != nil {
 		t.Fatal(err)
 	}
