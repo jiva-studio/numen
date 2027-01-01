@@ -163,6 +163,7 @@ function onAct(id: string): void {
 }
 
 .answer-card__text {
+  --numen-prose-size: var(--numen-phone-text);
   min-block-size: 0;
   padding: 0.625rem 1.125rem 0;
   overflow-y: auto;
