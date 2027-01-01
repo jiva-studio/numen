@@ -37,7 +37,6 @@ export interface SubscriptionApi {
   readonly current: Readonly<Ref<Subscription | null | undefined>>
   readonly isConfirmed: Readonly<Ref<boolean>>
   readonly hasNoIdentity: Readonly<Ref<boolean>>
-  /** The plans available to this phone, including the public list before it has an identity. */
   readonly plans: Readonly<Ref<readonly SubscriptionPlan[]>>
   /**
    * Reads the subscription and the plans of the identity of the phone into `known` and returns why a part could not be

@@ -10,9 +10,9 @@ import { computed, ref, watch } from 'vue'
 import { isChargedAgain } from '@/entities/subscription'
 import { createStoreManagement, getRunningPlan, useStorePurchase } from '@/features/store-purchase'
 import type { SettingsApis } from './settingsApis'
+import type { SyncState } from './useSyncPage'
 import { useSubscriptionRefresh } from './useSubscriptionRefresh'
 
-/** `getAccount` returns the fingerprint of the identity of the phone now, undefined without one. */
 export function useSubscription(
   {
     subscription: api,
@@ -20,11 +20,11 @@ export function useSubscription(
     chosenPlan,
     timer,
   }: Pick<SettingsApis, 'subscription' | 'purchases' | 'chosenPlan' | 'timer'>,
-  getAccount: () => string | undefined,
-  reloadIdentity: () => Promise<void>,
+  sync: SyncState,
 ) {
   const { store } = purchases
-  const purchase = useStorePurchase({ purchases, subscription: api, timer, getAccount, reloadIdentity })
+  const getAccount = () => sync.phoneIdentity.value?.accountFingerprint
+  const purchase = useStorePurchase({ purchases, subscription: api, timer, getAccount, reloadIdentity: sync.steps.reloadIdentity })
   const subscription = api.current
   const choice = computed(() => api.known.value?.choice ?? null)
   const plans = api.plans
