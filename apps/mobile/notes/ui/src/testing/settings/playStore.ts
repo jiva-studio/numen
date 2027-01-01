@@ -1,6 +1,7 @@
 /**
  * Google Play in memory in place of the native plugin PlayBilling: the plans it sells in euros, the dialog of a purchase
- * and the subscriptions the Google account pays for. The tokens and the prices are invented.
+ * and the subscriptions the Google account pays for. An order that names no purchase to replace sells a second one, and
+ * between the base plans of one product no mode with a proration is taken. The tokens and the prices are invented.
  */
 import type { createPlayBillingApi } from '@/features/store-purchase'
 import {
@@ -28,10 +29,6 @@ export const PLAY_OFFERS: readonly PlanOffer[] = [
   createOffer('light', 'monthly', 6),
 ]
 
-/**
- * Google replaces the purchase the order names, and sells a second subscription without one. Between the base plans of
- * one product it takes no mode with a proration.
- */
 function replacePurchase(
   { productId, oldPurchaseToken, oldProductId, replacementMode }: PlayRequest,
   purchases: readonly MemoryPurchase[],

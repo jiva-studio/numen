@@ -113,7 +113,7 @@ describe('the report of a change that starts later', () => {
     const listener = vi.fn()
     purchases.watchConfirmed(listener)
 
-    await purchases.reportChange(BOUGHT)
+    await purchases.plans.reportChange(BOUGHT)
 
     expect(listReports(core)).toHaveLength(1)
     expect(finished).toStrictEqual(['invented-id'])
@@ -125,7 +125,7 @@ describe('the report of a change that starts later', () => {
     const { core, finished, purchases } = await createChangingTokenPhone()
     failReports(core)
 
-    await purchases.reportChange(BOUGHT)
+    await purchases.plans.reportChange(BOUGHT)
 
     expect(purchases.isUnconfirmed.value).toBe(false)
     expect(finished).toStrictEqual([])
@@ -230,7 +230,7 @@ describe('a purchase whose token differs between two reads', () => {
   it('is sent with the name of its store and the token of the call', async () => {
     const { core, purchases } = await createChangingTokenPhone()
 
-    await purchases.prepare('plus-month')
+    await purchases.plans.prepare('plus-month')
     await purchases.report(BOUGHT)
     await purchases.restore(BOUGHT)
 

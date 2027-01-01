@@ -58,16 +58,6 @@ describe('createAppStoreApi', () => {
     })
   })
 
-  it.each([
-    ['higher', 'atOnce'],
-    ['same', 'atPeriodEnd'],
-    ['lower', 'atPeriodEnd'],
-  ] as const)('starts a plan of a %s tier %s', (tier, start) => {
-    const { api } = createPlugin()
-
-    expect(api.getPlanStart({ tier, isSamePeriod: false })).toBe(start)
-  })
-
   it('returns the purchases of the Apple Account', async () => {
     const { api } = createPlugin()
 

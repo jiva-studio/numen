@@ -59,13 +59,20 @@ const addPurchaseId = <T extends { readonly purchaseToken: string }>(purchase: T
   purchaseId: purchase.purchaseToken,
 })
 
-function createPlayRequest({ replaced, ...offer }: PurchaseRequest): PlayPurchaseRequest {
-  if (!replaced) return offer
+function createPlayRequest({
+  productId,
+  basePlanId,
+  purchaserId,
+  replaced,
+}: PurchaseRequest): PlayPurchaseRequest {
+  if (!replaced) return { productId, basePlanId, purchaserId }
   return {
-    ...offer,
+    productId,
+    basePlanId,
+    purchaserId,
     oldPurchaseToken: replaced.purchaseToken,
     oldProductId: replaced.productId,
-    replacementMode: getReplacementMode(offer.productId, replaced),
+    replacementMode: getReplacementMode(productId, replaced),
   }
 }
 
@@ -108,7 +115,6 @@ export function createPlayBillingApi(
             : answer,
         ),
       ),
-    getPlanStart: ({ tier }) => (tier === 'same' ? 'chargedAtPeriodEnd' : 'atOnce'),
     getPurchases: () =>
       readAnswer(plugin.getPurchases().then(({ purchases }) => purchases.map(addPurchaseId))),
     // getPurchases reads the current purchases of the Google account.

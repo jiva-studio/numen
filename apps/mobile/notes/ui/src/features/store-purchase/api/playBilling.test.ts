@@ -127,18 +127,6 @@ describe('createPlayBillingApi purchase', () => {
   })
 })
 
-describe('createPlayBillingApi getPlanStart', () => {
-  it.each([
-    ['higher', 'atOnce'],
-    ['lower', 'atOnce'],
-    ['same', 'chargedAtPeriodEnd'],
-  ] as const)('starts a plan of a %s tier %s', (tier, start) => {
-    const { api } = createPlugin()
-
-    expect(api.getPlanStart({ tier, isSamePeriod: false })).toBe(start)
-  })
-})
-
 describe('createPlayBillingApi getPurchases', () => {
   it('returns the purchases of the Google account with their tokens as ids', async () => {
     const { api } = createPlugin()

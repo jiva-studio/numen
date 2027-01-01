@@ -23,11 +23,11 @@ export async function findReplacedPurchase(
   subscription: SubscriptionApi,
   storeName: StoreName,
 ): Promise<Result<ReplacedPurchase | undefined, PurchaseNotice>> {
-  const getRunning = () => getRunningPlan(subscription.known.value, storeName)
+  const getCurrentPlan = () => getRunningPlan(subscription.known.value, storeName)
   const findPaid = () =>
-    listed.find((one) => one.productId === getRunning()?.storeProduct?.productId)
+    listed.find((one) => one.productId === getCurrentPlan()?.storeProduct?.productId)
   if (!findPaid()) await subscription.read()
-  const current = getRunning()
+  const current = getCurrentPlan()
   if (current?.id !== currentId) return asValue(undefined)
   const paid = findPaid()
   if (!paid) return asFailure({ reason: 'noSubscriptionFound' })

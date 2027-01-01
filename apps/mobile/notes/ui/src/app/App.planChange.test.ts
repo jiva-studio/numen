@@ -1,5 +1,5 @@
 /**
- * The change of the plan of a running subscription in the whole application, in Google Play and in the App Store. The
+ * The change of the plan of a running subscription, Plus by the month, in the whole application, in Google Play and in the App Store. The
  * native half, the stores (`playStore.ts`, `appStore.ts`) and the core behind `fetch` are stood in for.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -62,7 +62,6 @@ async function openPlans(core: ReturnType<typeof createPhoneCore>): Promise<VueW
   return app
 }
 
-/** The plans of a phone with Plus by the month, bought in Google Play. */
 async function openInPlay(
   state: State = 'active',
   purchases: readonly MemoryPurchase[] = [PAID_BEFORE],
@@ -77,7 +76,6 @@ async function openInPlay(
   return { core, store, app: await openPlans(core) }
 }
 
-/** The plans of an iPhone with Plus by the month, bought in the App Store. */
 async function openInAppStore(state: State = 'active', bought = 'plus-month') {
   phone.platform = 'ios'
   const store = createAppStore({

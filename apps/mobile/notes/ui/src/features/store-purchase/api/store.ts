@@ -2,7 +2,7 @@
 import type { Result } from '@numen/result'
 import type { StoreName } from '@/entities/subscription'
 import type { PlanOffer } from '../lib/offeredPlans'
-import type { PlanChange, PlanStart } from '../lib/planChange'
+import type { PlanChange } from '../lib/planChange'
 
 /**
  * Why the store did not answer: it cannot be reached, it allows no purchases on this phone or for this account, it does
@@ -73,10 +73,9 @@ export interface StoreApi {
   /** Leaves out a product the store does not return. */
   getOffers(productIds: readonly string[]): Promise<Result<PlanOffer[], StoreFailure>>
   /**
-   * Opens the sheet of the store. A change that starts `atPeriodEnd` resolves with the purchase that runs until then.
+   * Opens the sheet of the store. A change that starts at the end of the period resolves with the purchase that runs until then.
    */
   purchase(request: PurchaseRequest): Promise<Result<PurchaseResult, StoreFailure>>
-  getPlanStart(change: PlanChange): PlanStart
   getPurchases(): Promise<Result<StorePurchase[], StoreFailure>>
   /** Asks the store again for the purchases of its account. The store may ask for a password. */
   syncPurchases(): Promise<Result<undefined, StoreFailure>>

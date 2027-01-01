@@ -1,10 +1,10 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
 import type { StoreName, SubscriptionApi } from '@/entities/subscription'
-import type { PurchaseReference, StorePurchase } from '../api/store'
+import type { PurchaseReference, PurchaseRequest, StorePurchase } from '../api/store'
 import type { StorePurchases } from '../api/storePurchases'
 import type { OfferedPlan } from '../lib/offeredPlans'
-import { getRunningPlan } from '../lib/planChange'
+import { getPlanStart, getRunningPlan } from '../lib/planChange'
 import { createPurchaseRestore } from './createPurchaseRestore'
 import { findReplacedPurchase, type ReplacedPurchase } from './findReplacedPurchase'
 import type { PurchaseNotice } from './purchaseNotice'
@@ -66,8 +66,7 @@ function createPurchaseSteps(
     return known !== undefined && known !== null && known.state !== 'expired'
   }
 
-  /** The purchases of the store account once the server answered about each, undefined while it cannot be told. */
-  async function listConfirmed(): Promise<readonly StorePurchase[] | undefined> {
+  async function readPurchases(): Promise<readonly StorePurchase[] | undefined> {
     const held = await purchases.reportUnfinished()
     if (!held.ok) problem.value = held.error
     return held.ok && !purchases.isUnconfirmed.value ? held.value : undefined
@@ -84,36 +83,39 @@ function createPurchaseSteps(
     purchase: PurchaseReference,
     replaced: ReplacedPurchase | undefined,
   ): Promise<void> {
-    if (!replaced || purchases.store.getPlanStart(replaced.change) !== 'atPeriodEnd') {
+    if (!replaced || getPlanStart(purchases.store.name, replaced.change) !== 'atPeriodEnd') {
       await reportPaid(purchase)
       return
     }
-    await purchases.reportChange(purchase)
+    await purchases.plans.reportChange(purchase)
     await refreshPurchases()
   }
 
   async function purchasePlan(order: PlanOrder, replaced?: ReplacedPurchase): Promise<void> {
     const { id, storeProduct } = order.plan
     if (storeProduct === null || isDropped(order)) return
-    const prepared = await purchases.prepare(id)
+    const prepared = await purchases.plans.prepare(id)
     if (!prepared.ok) {
       await subscription.read()
-      if (replaced || !hasSubscription()) problem.value = { reason: 'serverFailed', message: prepared.error }
+      if (replaced || !hasSubscription()) {
+        problem.value = { reason: 'serverFailed', message: prepared.error }
+      }
       return
     }
     if (isDropped(order)) return
-    const bought = await purchases.store.purchase({
-      ...storeProduct,
-      purchaserId: prepared.value,
-      ...(replaced ? { replaced } : {}),
-    })
-    if (!bought.ok) problem.value = bought.error
-    else if (bought.value.result === 'pending') problem.value = { reason: 'pending' }
-    else if (bought.value.result === 'purchased') await reportBought(bought.value.purchase, replaced)
+    const offer = { ...storeProduct, purchaserId: prepared.value }
+    await openStore(replaced ? { ...offer, replaced } : offer)
   }
 
-  async function buy(order: PlanOrder): Promise<void> {
-    const listed = await listConfirmed()
+  async function openStore(request: PurchaseRequest): Promise<void> {
+    const bought = await purchases.store.purchase(request)
+    if (!bought.ok) problem.value = bought.error
+    else if (bought.value.result === 'pending') problem.value = { reason: 'pending' }
+    else if (bought.value.result === 'purchased') await reportBought(bought.value.purchase, request.replaced)
+  }
+
+  async function purchaseOrder(order: PlanOrder): Promise<void> {
+    const listed = await readPurchases()
     if (!listed) return
     const { plan, currentId } = order
     if (currentId !== undefined) {
@@ -129,7 +131,7 @@ function createPurchaseSteps(
     }
   }
 
-  return { buy }
+  return { purchaseOrder }
 }
 
 /**
@@ -163,7 +165,7 @@ export function useStorePurchase(apis: StorePurchaseApis): StorePurchaseState {
 
   async function startOrder(order: PlanOrder): Promise<void> {
     clearNotices()
-    await purchaseSteps.buy(order)
+    await purchaseSteps.purchaseOrder(order)
   }
 
   const createOrder = (plan: OfferedPlan): PlanOrder => ({

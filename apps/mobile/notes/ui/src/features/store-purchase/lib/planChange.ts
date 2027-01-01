@@ -12,6 +12,15 @@ export interface PlanChange {
  */
 export type PlanStart = 'atOnce' | 'atPeriodEnd' | 'chargedAtPeriodEnd'
 
+/** The App Store ranks a plan by its tier alone: the other period of a plan waits for the renewal as a lower one does. */
+const PLAN_STARTS: Readonly<Record<StoreName, Readonly<Record<PlanChange['tier'], PlanStart>>>> = {
+  appStore: { higher: 'atOnce', same: 'atPeriodEnd', lower: 'atPeriodEnd' },
+  googlePlay: { higher: 'atOnce', same: 'chargedAtPeriodEnd', lower: 'atOnce' },
+}
+
+export const getPlanStart = (store: StoreName, { tier }: PlanChange): PlanStart =>
+  PLAN_STARTS[store][tier]
+
 /**
  * The plan the person can change in the store: of a subscription they bought there themselves, active or cancelled and
  * still running. Undefined when there is none, or while its product is not known.

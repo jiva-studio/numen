@@ -55,12 +55,6 @@ const shownNotice = computed(() =>
     : notice.value,
 )
 const askedName = computed(() => asked.value?.name ?? '')
-const askedDetail = computed(() => {
-  if (!asked.value) return ''
-  const { price, start } = asked.value
-  const renewal = t('settings.subscription.autoRenew', { price, period: asked.value.isYearly ? 'year' : 'month' })
-  return start ? `${t('settings.subscription.changeStart', { start, date: date.value })} ${renewal}` : renewal
-})
 
 /* --------------------------------- Hooks ---------------------------------- */
 useOfferRefresh(props.sub.purchase, () => props.sub.state.plans.value)
@@ -86,6 +80,11 @@ function getDetail(plan: OfferedPlan): string {
   if (plan.standing === 'current') return t('settings.subscription.currentPlan')
   if (plan.standing === 'next') return t('settings.subscription.startsOn', { date: date.value })
   return t('settings.subscription.planDetail', { multiple: plan.usageMultiple, size: formatBytes(plan.quotaBytes) })
+}
+
+function getQuestionText({ price, start, isYearly: isForYear }: OfferedPlan): string {
+  const renewal = t('settings.subscription.autoRenew', { price, period: isForYear ? 'year' : 'month' })
+  return start ? `${t('settings.subscription.changeStart', { start, date: date.value })} ${renewal}` : renewal
 }
 </script>
 
@@ -119,7 +118,7 @@ function getDetail(plan: OfferedPlan): string {
     v-if="asked"
     open
     :title="isChange ? t('settings.subscription.switchQuestion', { name: askedName }) : askedName"
-    :detail="askedDetail"
+    :detail="getQuestionText(asked)"
     :items="[]"
     :cancel-label="t('common.cancel')"
     :done-label="isChange ? t('settings.subscription.switchTo', { name: askedName }) : t('settings.subscription.subscribe')"

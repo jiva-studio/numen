@@ -135,7 +135,8 @@ final class AppStorePlugin: CAPPlugin, CAPBridgedPlugin {
             unreported.insert(transaction.originalID)
         }
         return paid.compactMap { status in
-            guard case .verified(let transaction) = status.transaction, transaction.ownershipType == .purchased else { return nil }
+            guard case .verified(let transaction) = status.transaction, transaction.ownershipType == .purchased
+            else { return nil }
             return AppStoreMapping.createPurchase(
                 transaction,
                 token: status.transaction.jwsRepresentation,

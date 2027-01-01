@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Subscription, SubscriptionPlan } from '@/entities/subscription'
-import { getPlanChange, getRunningPlan } from './planChange'
+import { getPlanChange, getPlanStart, getRunningPlan } from './planChange'
 
 const GB = 2 ** 30
 
@@ -63,5 +63,18 @@ describe('getPlanChange', () => {
     ['lower', 2 * GB, false, true],
   ] as const)('is to a %s tier for a plan of %i bytes', (tier, quotaBytes, isYearly, isSamePeriod) => {
     expect(getPlanChange(PLUS, createPlan('other', quotaBytes, isYearly))).toEqual({ tier, isSamePeriod })
+  })
+})
+
+describe('getPlanStart', () => {
+  it.each([
+    ['appStore', 'higher', 'atOnce'],
+    ['appStore', 'same', 'atPeriodEnd'],
+    ['appStore', 'lower', 'atPeriodEnd'],
+    ['googlePlay', 'higher', 'atOnce'],
+    ['googlePlay', 'same', 'chargedAtPeriodEnd'],
+    ['googlePlay', 'lower', 'atOnce'],
+  ] as const)('in the store %s is for a %s tier %s', (store, tier, start) => {
+    expect(getPlanStart(store, { tier, isSamePeriod: false })).toBe(start)
   })
 })

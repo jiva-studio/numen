@@ -24,16 +24,18 @@ type RestoreResult = Result<StoreRestoreError | undefined, string>
 export interface StorePurchases {
   readonly store: StoreApi
   readonly isUnconfirmed: Readonly<Ref<boolean>>
-  /** Chooses the account server and returns the id to give to the store with a purchase of the plan. */
-  prepare(planId: string): Promise<Result<string, string>>
+  readonly plans: {
+    /** Chooses the account server and returns the id to give to the store with a purchase of the plan. */
+    prepare(planId: string): Promise<Result<string, string>>
+    /** Reports a purchase whose plan changes later, finishes it in the store and reads the subscription; calls no listener. */
+    reportChange(purchase: PurchaseReference): Promise<void>
+  }
   /**
    * Reports a paid purchase, finishes it in the store unless the server does not know it yet, and, when the server gave
    * it to an identity, reads the subscription and the usage again. A purchase whose report waits for its answer is not
    * reported again: the caller gets that answer.
    */
   report(purchase: PurchaseReference): Promise<ReportResult>
-  /** Reports a purchase whose plan changes later, finishes it in the store and reads the subscription; calls no listener. */
-  reportChange(purchase: PurchaseReference): Promise<void>
   /**
    * Returns the purchases the store lists. An acknowledged one whose report still runs is returned after the subscription
    * was read again.
@@ -225,9 +227,11 @@ export function createStorePurchases({
   return {
     store,
     isUnconfirmed: computed(() => unconfirmed.value.size > 0),
-    prepare: (planId) => sendPrepare(plugins, service, { plan: planId, store: store.name }),
+    plans: {
+      prepare: (planId) => sendPrepare(plugins, service, { plan: planId, store: store.name }),
+      reportChange,
+    },
     report,
-    reportChange,
     getPurchases: () => getSettledPurchases(store, running),
     async reportUnfinished() {
       const known = unconfirmed.value

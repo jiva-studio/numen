@@ -1,7 +1,8 @@
 /**
  * The App Store in memory in place of the native plugin AppStore: the plans it sells in euros, the sheet of a purchase, the
  * subscriptions the Apple Account pays for and the sheet that manages them. A purchase is unfinished until the page
- * finishes it. The tokens and the prices are invented.
+ * finishes it. It stays the same when its plan changes: a higher plan replaces its product at once, and any other one is
+ * what it renews as. The tokens and the prices are invented.
  */
 import type { createAppStoreApi } from '@/features/store-purchase'
 import {
@@ -41,22 +42,18 @@ const LEVELS = ['ultra', 'max', 'plus', 'light']
 const getLevel = (productId: string): number =>
   LEVELS.findIndex((level) => productId.startsWith(`numen_${level}_`))
 
-/**
- * The Apple Account has one subscription of the group, whose purchase stays the same: a higher level replaces its product
- * at once, and any other one is what it renews as, which answers with the transaction that runs.
- */
 function changeProduct(
   { productId }: AppStoreRequest,
   purchases: readonly MemoryPurchase[],
 ): PlanChangeEnd | undefined {
-  const [running, ...others] = purchases
+  const running = purchases.at(0)
   if (!running) return undefined
   const { purchaseToken, purchasedAt } = running
   const changed =
     getLevel(productId) < getLevel(running.productId)
       ? { productId, purchaseToken, purchasedAt, isAcknowledged: false }
       : { ...running, nextProductId: productId }
-  return { purchases: [changed, ...others], purchaseToken }
+  return { purchases: [changed, ...purchases.slice(1)], purchaseToken }
 }
 
 export const getPurchaseId = (purchaseToken: string): string => `id-of-${purchaseToken}`

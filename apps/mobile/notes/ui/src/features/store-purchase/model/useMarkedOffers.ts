@@ -1,9 +1,14 @@
 import { computed, ref, shallowRef, type Ref } from 'vue'
-import type { SubscriptionApi } from '@/entities/subscription'
+import type { SubscriptionApi, SubscriptionPlan } from '@/entities/subscription'
 import type { StorePurchase } from '../api/store'
 import type { StorePurchases } from '../api/storePurchases'
-import { getOfferedPlans, markPlanChanges, type PlanOffer } from '../lib/offeredPlans'
-import { getRunningPlan } from '../lib/planChange'
+import {
+  getOfferedPlans,
+  markPlanChanges,
+  type OfferedPlan,
+  type PlanOffer,
+} from '../lib/offeredPlans'
+import { getPlanStart, getRunningPlan } from '../lib/planChange'
 
 /**
  * The offers as the page shows them, over the purchases the store lists: as changes of the running plan when the
@@ -19,18 +24,22 @@ export function useMarkedOffers(
   const listed = shallowRef<readonly StorePurchase[]>([])
   const hasOtherPurchase = ref(false)
   const running = computed(() => getRunningPlan(known.value, store.name))
-  const offers = computed(() => {
-    if (!loaded.value) return undefined
-    const offered = getOfferedPlans(known.value?.plans ?? [], loaded.value)
-    const current = running.value
-    if (!current) return offered
+  const offered = computed(() => loaded.value && getOfferedPlans(known.value?.plans ?? [], loaded.value))
+  const offers = computed(() =>
+    offered.value && running.value ? markOffers(offered.value, running.value) : offered.value,
+  )
+
+  function markOffers(
+    plans: readonly OfferedPlan[],
+    current: SubscriptionPlan,
+  ): readonly OfferedPlan[] {
     const paid = listed.value.find((one) => one.productId === current.storeProduct?.productId)
-    return markPlanChanges(offered, {
+    return markPlanChanges(plans, {
       current,
       nextProductId: paid?.nextProductId,
-      getStart: (change) => store.getPlanStart(change),
+      getStart: (change) => getPlanStart(store.name, change),
     })
-  })
+  }
 
   function applyPurchases(found: readonly StorePurchase[]): void {
     listed.value = found
