@@ -56,6 +56,7 @@ export const previewCompartment = new Compartment()
 export const editableCompartment = new Compartment()
 export const changeCompartment = new Compartment()
 export const extensionsCompartment = new Compartment()
+export const proseCompartment = new Compartment()
 export const wrapCompartment = new Compartment()
 export const lineNumbersCompartment = new Compartment()
 export const tabSizeCompartment = new Compartment()
@@ -68,6 +69,7 @@ export interface Settings {
   readonly describedBy?: string | undefined
   readonly change?: EditorChange | null | undefined
   readonly extensions?: Extension | undefined
+  readonly prose?: Extension | undefined
   readonly softWrap?: boolean | undefined
   readonly lineNumbers?: boolean | undefined
   readonly tabSize?: number | undefined
@@ -205,7 +207,7 @@ export const setup = (settings: Settings = {}): Extension => [
   tabCapture,
   restoreTabCapture,
   keymap.of([saveKeyBinding, escapeKeyBinding, ...defaultKeymap, ...historyKeymap, tabKeyBinding]),
-  createProseExtension(),
+  proseCompartment.of(settings.prose ?? createProseExtension()),
   syntaxHighlighting(highlighting),
   theme,
   placeholder(settings.placeholder ?? ''),

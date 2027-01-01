@@ -283,6 +283,7 @@ export const theme = EditorView.theme({
     margin: '0',
   },
 
+  '.cm-render-error': { whiteSpace: 'pre-wrap' },
   '.cm-picture img': {
     display: 'block',
     maxWidth: '100%',

@@ -1,8 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markdown } from '@codemirror/lang-markdown'
 import { ensureSyntaxTree } from '@codemirror/language'
-import { Compartment, EditorSelection, EditorState, type ChangeSpec } from '@codemirror/state'
+import {
+  Compartment,
+  EditorSelection,
+  EditorState,
+  StateEffect,
+  type ChangeSpec,
+} from '@codemirror/state'
 import { GFM, type MarkdownConfig } from '@lezer/markdown'
+import { getGrid, moveBlock } from '../table/grid'
+import { createHandlers } from './handlers'
+import { RegisteredWidget } from './registeredWidget'
 import { LANGUAGES } from '../../lib/config/languages'
 import { wholeLines } from './live'
 import { blockMarks } from './marks'
@@ -123,10 +132,6 @@ describe('the marks of whole lines', () => {
         return apply(s, { from: pos, to: pos + TABLE.length })
       },
     ],
-    [
-      'a caret entering a table',
-      (s: EditorState) => apply(s, undefined, s.doc.toString().indexOf('| 1 |') + 2),
-    ],
     ['a rule added', (s: EditorState) => apply(s, { from: 5, insert: '\n\n***' })],
     [
       'a rule removed',
@@ -144,16 +149,15 @@ describe('the marks of whole lines', () => {
     expectRebuiltEqual(next)
   })
 
-  it('are drawn again when a caret leaves a table', () => {
+  it('keep the same table when a caret enters and leaves it', () => {
     const inside = create(doc, doc.indexOf('| 1 |') + 2)
     expectRebuiltEqual(inside)
-    const before = getRules(inside)
     const next = apply(inside, undefined, 1)
-    expect(isRedrawn(before, getRules(next))).toBe(true)
+    expect(next.field(wholeLines).marks).toBe(inside.field(wholeLines).marks)
     expectRebuiltEqual(next)
-    expect(describeMarks(next, 'field').length).toBeGreaterThan(
-      describeMarks(inside, 'field').length,
-    )
+    const back = apply(next, undefined, doc.indexOf('| 1 |') + 2)
+    expect(back.field(wholeLines).marks).toBe(inside.field(wholeLines).marks)
+    expectRebuiltEqual(back)
   })
 
   it('are drawn again when a change merges two tables', () => {
@@ -205,6 +209,32 @@ const getStandingMarks = (state: EditorState): Standing[] => {
 describe('the marks of whole lines retained in the state', () => {
   const RULE = 'a\n\n---\n\nb\n\nelse'
   const INTRO = 'intro\n\n| a | b |\n|---|---|\n| c | d |\n\nelse'
+
+  it('lets the registered table keep its cells when text before it moves them', () => {
+    const owner = {
+      id: 'grid',
+      pluginId: 'md.example',
+      widgets: [
+        {
+          node: 'Table',
+          display: 'block' as const,
+          create: getGrid,
+          map: moveBlock,
+          isPersistent: true,
+        },
+      ],
+    }
+    const { state } = createLinesState(INTRO, INTRO.indexOf('c |'))
+    const handlers = createHandlers([owner], vi.fn())
+    const decorated = state.update({ effects: StateEffect.appendConfig.of(handlers ?? []) }).state
+    const [before] = getStandingMarks(decorated)
+    expect(before?.deco.spec.widget).toBeInstanceOf(RegisteredWidget)
+    const [after] = getStandingMarks(apply(decorated, { from: 0, insert: 'x' }))
+    const grid = (after?.deco.spec.widget as RegisteredWidget).widget as {
+      table?: { from: number }
+    }
+    expect(grid.table?.from).toBe(INTRO.indexOf('| a |') + 1)
+  })
 
   it('carry on unchanged when text is typed before a rule', () => {
     const { state } = createLinesState(RULE)

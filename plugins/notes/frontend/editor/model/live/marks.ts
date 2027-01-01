@@ -11,6 +11,9 @@ import { Decoration, type DecorationSet, type WidgetType } from '@codemirror/vie
 import type { SyntaxNode, SyntaxNodeRef } from '@lezer/common'
 import { findChild } from '../../lib/extensions/address'
 import { getGrid } from '../table/grid'
+import { findHandler, hasBlockHandlers, type Match } from './handlers'
+import { RegisteredWidget } from './registeredWidget'
+import { RenderWidget } from './renderer'
 import {
   BULLET,
   HEADING,
@@ -49,9 +52,10 @@ const getParent = (node: SyntaxNodeRef): SyntaxNode => node.node.parent as Synta
 
 /** A node drawn as whole lines. */
 export interface BlockNode {
-  readonly name: 'Table' | 'HorizontalRule'
+  readonly name: string
   readonly from: number
   readonly to: number
+  readonly isPersistent?: boolean
 }
 
 /**
@@ -70,6 +74,8 @@ class MarkBuilder {
   links: readonly Wikilink[] = []
   private readonly doc: Text
   private readonly blocks: boolean
+  private readonly hasBlocks: boolean
+  private readonly replaced: MarkSpan[] = []
 
   constructor(
     private readonly state: EditorState,
@@ -77,6 +83,7 @@ class MarkBuilder {
   ) {
     this.doc = state.doc
     this.blocks = pass === 'blocks'
+    this.hasBlocks = this.blocks && hasBlockHandlers(state)
   }
 
   private isOutsideSelection(node: SyntaxNodeRef): boolean {
@@ -122,11 +129,40 @@ class MarkBuilder {
         return false
 
       case 'Table':
-        if (!this.isOutsideSelection(node)) return !this.blocks
         if (this.blocks) this.found.push(this.block(node, getGrid(this.state, node.node)))
         return false
     }
     return null
+  }
+
+  private createWidget(node: SyntaxNode, match: Match): WidgetType | undefined {
+    const { handler, owner, input, fail } = match
+    if ('render' in handler) return new RenderWidget(owner, handler, input)
+    try {
+      return new RegisteredWidget(owner, handler, handler.create(this.state, node))
+    } catch (error) {
+      fail(owner, error)
+      return undefined
+    }
+  }
+
+  private takeHandler(node: SyntaxNodeRef, match: Match): boolean {
+    const { handler } = match
+    const block = handler.display === 'block'
+    if (!this.blocks) this.replaced.push({ from: node.from, to: node.to })
+    if (this.blocks !== block) return false
+    if (!('isPersistent' in handler && handler.isPersistent) && !this.isOutsideSelection(node))
+      return false
+    const widget = this.createWidget(node.node, match)
+    if (widget) this.found.push(Decoration.replace({ widget, block }).range(node.from, node.to))
+    return false
+  }
+
+  drawLinks(): void {
+    for (const link of this.links) {
+      if (this.replaced.some((span) => link.at < span.to && link.to > span.from)) continue
+      this.found.push(...drawWikilink(link, isLinkSelected(this.state, link)))
+    }
   }
 
   takeLine(node: SyntaxNodeRef): boolean | null {
@@ -246,9 +282,11 @@ class MarkBuilder {
   }
 
   enter(node: SyntaxNodeRef): boolean {
+    const match = findHandler(this.state, node)
+    if (match) return this.takeHandler(node, match)
     const asBlock = this.takeBlock(node)
     if (asBlock !== null) return asBlock
-    if (this.blocks) return BLOCK_CONTAINERS.has(node.name)
+    if (this.blocks) return this.hasBlocks || BLOCK_CONTAINERS.has(node.name)
     if (LINK_NODES.has(node.name) && isWithin(this.links, node.from, node.to)) return false
 
     return this.takeText(node)
@@ -259,15 +297,13 @@ const build = (state: EditorState, span: MarkSpan, pass: 'blocks' | 'getMarks'):
   const builder = new MarkBuilder(state, pass)
   if (pass === 'getMarks') {
     builder.links = findDrawnWikilinks(state, span.from, span.to)
-    for (const link of builder.links) {
-      builder.found.push(...drawWikilink(link, isLinkSelected(state, link)))
-    }
   }
   syntaxTree(state).iterate({
     from: span.from,
     to: span.to,
     enter: (node) => builder.enter(node),
   })
+  builder.drawLinks()
 
   return Decoration.set(builder.found, true)
 }
@@ -283,14 +319,31 @@ export const blockMarks = (state: EditorState) =>
 /** The tables and rules of the document, in order, with the stretch each one is written in. */
 export const findBlocks = (state: EditorState): BlockNode[] => {
   const found: BlockNode[] = []
+  const hasBlocks = hasBlockHandlers(state)
   syntaxTree(state).iterate({
     enter: (node) => {
-      if (node.name === 'Table' || node.name === 'HorizontalRule') {
+      const match = findHandler(state, node)
+      if (match) {
+        const { handler } = match
+        if (handler.display === 'block')
+          found.push({
+            name: node.name,
+            from: node.from,
+            to: node.to,
+            isPersistent: 'isPersistent' in handler && handler.isPersistent === true,
+          })
+        return false
+      }
+      if (node.name === 'Table') {
+        found.push({ name: node.name, from: node.from, to: node.to, isPersistent: true })
+        return false
+      }
+      if (node.name === 'HorizontalRule') {
         found.push({ name: node.name, from: node.from, to: node.to })
         // Stryker disable next-line BooleanLiteral: true descends into a Table or HorizontalRule, which has no Table or HorizontalRule below it
         return false
       }
-      return BLOCK_CONTAINERS.has(node.name)
+      return hasBlocks || BLOCK_CONTAINERS.has(node.name)
     },
   })
   return found

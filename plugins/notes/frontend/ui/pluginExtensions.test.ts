@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import { EditorView } from '@codemirror/view'
+import { EditorView, WidgetType } from '@codemirror/view'
 import { StateField, type Extension } from '@codemirror/state'
+import { syntaxTree } from '@codemirror/language'
+import type { MarkdownConfig } from '@lezer/markdown'
 import type { EditorExtensionEntry, EditorExtensionHost } from '@numen/plugin-sdk'
 import MarkdownNoteEditor from './MarkdownNoteEditor.vue'
 import { createEditorSettingsContext } from '../testing/editorSettings'
@@ -53,11 +55,242 @@ const mountEditor = (environment: NoteEditorEnvironment) =>
     attachTo: document.body,
   })
 
+const mountNote = (environment: NoteEditorEnvironment, modelValue: string) => {
+  const wrapper = mount(MarkdownNoteEditor, {
+    props: { modelValue, path: 'a.md', environment },
+    attachTo: document.body,
+  })
+  const view = EditorView.findFromDOM(wrapper.element as HTMLElement)
+  if (!view) throw new Error('the editor drew no view')
+  return { wrapper, view }
+}
+
+const diagram = (id: string): EditorExtensionEntry => ({
+  pluginId: 'md.example',
+  id,
+  renderers: [
+    {
+      node: 'FencedCode',
+      language: 'diagram',
+      display: 'block',
+      render: (input, element) => {
+        element.dataset.diagram = id
+        element.textContent = id + input.text
+      },
+    },
+  ],
+})
+
 afterEach(() => {
   document.body.innerHTML = ''
 })
 
 describe('the extensions other plugins add to the editor', () => {
+  it('uses the first matching renderer and hands the block to the next without reparsing', async () => {
+    const body = 'intro\n\n```diagram\nA\n```'
+    const first = diagram('one')
+    const second = diagram('two')
+    const host = createHost([first, second])
+    const { view, wrapper } = mountNote(host.environment, body)
+    expect(view.contentDOM.textContent).toContain('oneA')
+    const tree = syntaxTree(view.state)
+    host.set([second])
+    await nextTick()
+    expect(view.contentDOM.textContent).toContain('twoA')
+    expect(syntaxTree(view.state)).toBe(tree)
+    host.set([])
+    await nextTick()
+    expect(view.contentDOM.textContent).toContain('diagram')
+    expect(view.state.doc.toString()).toBe(body)
+    wrapper.unmount()
+  })
+
+  it('lets a focused widget finish editing before its owner leaves', async () => {
+    const onBlur = vi.fn()
+    class Field extends WidgetType {
+      toDOM() {
+        const field = document.createElement('input')
+        field.addEventListener('blur', onBlur)
+        return field
+      }
+    }
+    const field: EditorExtensionEntry = {
+      pluginId: 'md.example',
+      id: 'field',
+      widgets: [{ node: 'FencedCode', display: 'block', create: () => new Field() }],
+    }
+    const host = createHost([field])
+    const { view, wrapper } = mountNote(host.environment, 'intro\n\n```diagram\nA\n```')
+    view.contentDOM.querySelector('input')?.focus()
+    host.set([field, diagram('one')])
+    expect(onBlur).not.toHaveBeenCalled()
+    host.set([])
+    expect(onBlur).toHaveBeenCalledTimes(1)
+    await nextTick()
+    expect(view.contentDOM.querySelector('input')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('opens the source when a person clicks a rendered block', () => {
+    const host = createHost([diagram('one')])
+    const { view, wrapper } = mountNote(host.environment, 'intro\n\n```diagram\nA\n```')
+    const block = view.contentDOM.querySelector<HTMLElement>('[data-diagram]')
+    expect(block?.textContent).toBe('oneA')
+    block?.click()
+    expect(view.contentDOM.textContent).toContain('diagram')
+    wrapper.unmount()
+  })
+
+  it('draws the contents of a fenced block in a quote with blank lines and indentation', () => {
+    const body = 'intro\n\n> ```Diagram title\n> A\n>\n>   B\n> ```'
+    const host = createHost([diagram('one')])
+    const { view, wrapper } = mountNote(host.environment, body)
+    expect(view.contentDOM.querySelector('[data-diagram]')?.textContent).toBe('oneA\n\n  B')
+    expect(view.state.doc.toString()).toBe(body)
+    wrapper.unmount()
+  })
+
+  it('cancels the old render when a new handler takes its place', async () => {
+    const dispose = vi.fn()
+    let complete: (() => void) | undefined
+    let signal: AbortSignal | undefined
+    const slow: EditorExtensionEntry = {
+      pluginId: 'md.example',
+      id: 'slow',
+      renderers: [
+        {
+          node: 'FencedCode',
+          display: 'block',
+          render: (_input, element, abort) => {
+            signal = abort
+            return new Promise((resolve) => {
+              complete = () => {
+                element.textContent = 'late'
+                resolve({ dispose })
+              }
+            })
+          },
+        },
+      ],
+    }
+    const host = createHost([slow])
+    const { view, wrapper } = mountNote(host.environment, 'intro\n\n```diagram\nA\n```')
+    host.set([diagram('fast')])
+    await nextTick()
+    expect(signal?.aborted).toBe(true)
+    complete?.()
+    await flushPromises()
+    expect(view.contentDOM.textContent).toContain('fastA')
+    expect(view.contentDOM.textContent).not.toContain('late')
+    wrapper.unmount()
+    expect(dispose).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the source and error of one failed block and keeps the next one', async () => {
+    const host = createHost([
+      {
+        pluginId: 'md.example',
+        id: 'diagram',
+        renderers: [
+          {
+            node: 'FencedCode',
+            display: 'block',
+            render: async (input, element) => {
+              if (input.text === 'bad') throw new Error('Bad diagram')
+              element.textContent = 'drawn'
+            },
+          },
+        ],
+      },
+    ])
+    const body = 'intro\n\n```diagram\nbad\n```\n\n```diagram\ngood\n```'
+    const { view, wrapper } = mountNote(host.environment, body)
+    await flushPromises()
+    expect(view.contentDOM.textContent).toContain('```diagram\nbad\n```')
+    expect(view.contentDOM.textContent).toContain('Bad diagram')
+    expect(view.contentDOM.textContent).toContain('drawn')
+    expect(host.fail).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('reserves an embedded note for its handler and leaves the image to the next one', () => {
+    const host = createHost([
+      {
+        pluginId: 'md.example',
+        id: 'images',
+        renderers: [
+          {
+            node: 'Image',
+            display: 'inline',
+            matches: (input) => !input.source.startsWith('![['),
+            render: (_input, element) => {
+              element.textContent = 'image'
+            },
+          },
+          {
+            node: 'Image',
+            display: 'block',
+            matches: (input) => input.source.startsWith('![['),
+            render: (_input, element) => {
+              element.textContent = 'embedded'
+            },
+          },
+        ],
+      },
+    ])
+    const { view, wrapper } = mountNote(host.environment, 'intro\n\n![[Note]]\n\n![a](p.png)')
+    expect(view.contentDOM.textContent).toContain('embedded')
+    expect(view.contentDOM.textContent).toContain('image')
+    expect(view.contentDOM.querySelector('.cm-wikilink')).toBeNull()
+    wrapper.unmount()
+  })
+
+  it('keeps the first rule of a given name and applies the next when the first leaves', async () => {
+    const createSyntax = (node: string): MarkdownConfig => ({
+      defineNodes: [node],
+      parseInline: [
+        {
+          name: 'Dollar',
+          before: 'Emphasis',
+          parse: (context, next, pos) =>
+            next === 36 ? context.addElement(context.elt(node, pos, pos + 1)) : -1,
+        },
+      ],
+    })
+    const first = { pluginId: 'md.one', id: 'one', syntax: createSyntax('One') }
+    const second = { pluginId: 'md.two', id: 'two', syntax: createSyntax('Two') }
+    const host = createHost([first, second])
+    const { view, wrapper } = mountNote(host.environment, 'a $ b')
+    expect(syntaxTree(view.state).toString()).toContain('One')
+    view.dispatch({ changes: { from: 0, insert: 'x' }, selection: { anchor: 1 } })
+    host.set([second])
+    await nextTick()
+    expect(syntaxTree(view.state).toString()).toContain('Two')
+    expect(view.state.selection.main.head).toBe(1)
+    expect(view.state.doc.toString()).toBe('xa $ b')
+    wrapper.unmount()
+  })
+
+  it('leaves the grammar usable when a rule removes a base parser or refers to a missing one', async () => {
+    const host = createHost([
+      {
+        pluginId: 'md.example',
+        id: 'remove',
+        syntax: { remove: ['Emphasis'] },
+      },
+      {
+        pluginId: 'md.example',
+        id: 'missing',
+        syntax: { parseInline: [{ name: 'Dollar', before: 'Other', parse: () => -1 }] },
+      },
+    ])
+    const { view, wrapper } = mountNote(host.environment, '*a*')
+    expect(syntaxTree(view.state).toString()).toContain('Emphasis')
+    await flushPromises()
+    expect(host.fail).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
   it('draws no widget while no plugin adds an extension', async () => {
     const host = createHost()
     const wrapper = mountEditor(host.environment)

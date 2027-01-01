@@ -19,6 +19,7 @@ const props = withDefaults(defineProps<EditorProps>(), {
   placeholder: () => t('editor.placeholder'),
   change: null,
   extensions: () => [],
+  prose: undefined,
   isSoftWrap: true,
   hasLineNumbers: false,
   tabSize: 2,

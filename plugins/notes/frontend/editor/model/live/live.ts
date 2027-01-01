@@ -15,6 +15,8 @@ import {
   type WidgetType,
 } from '@codemirror/view'
 import { moveBlock } from '../table/grid'
+import { hasChangedHandlers } from './handlers'
+import { RegisteredWidget } from './registeredWidget'
 import { type BlockNode, blockMarks, findBlocks, getMarks } from './marks'
 import { getWikilinkMarks } from '../../lib/live/wikilinks'
 import { isSelected } from '../../lib/live/selection'
@@ -84,7 +86,9 @@ const isUnchanged = (was: Blocks, nodes: readonly BlockNode[], tr: Transaction) 
       tr.changes.mapPos(before.to, -1) === node.to &&
       !isTouched(before, ranges, 0) &&
       !isTouched(node, ranges, 2) &&
-      isSelected(tr.startState, before.from, before.to) === isSelected(tr.state, node.from, node.to)
+      (node.isPersistent ||
+        isSelected(tr.startState, before.from, before.to) ===
+          isSelected(tr.state, node.from, node.to))
     )
   })
 }
@@ -95,7 +99,10 @@ const mapBlocks = (was: Blocks, nodes: readonly BlockNode[], tr: Transaction): B
   const moved: Range<Decoration>[] = []
   was.marks.map(tr.changes).between(0, tr.state.doc.length, (from, to, mark) => {
     const spec = mark.spec as { widget: WidgetType }
-    const widget = moveBlock(spec.widget, tr.changes)
+    const widget =
+      spec.widget instanceof RegisteredWidget
+        ? spec.widget.map(tr.changes)
+        : moveBlock(spec.widget, tr.changes)
     moved.push(
       widget === spec.widget
         ? mark.range(from, to)
@@ -110,6 +117,7 @@ const mapBlocks = (was: Blocks, nodes: readonly BlockNode[], tr: Transaction): B
 export const wholeLines = StateField.define<Blocks>({
   create: createBlocks,
   update: (was, tr) => {
+    if (hasChangedHandlers(tr.startState, tr.state)) return createBlocks(tr.state)
     const isSameTree = syntaxTree(tr.startState) === syntaxTree(tr.state)
     const isSameMode = tr.startState.readOnly === tr.state.readOnly
     if (!tr.docChanged && !tr.selection && isSameTree && isSameMode) return was
@@ -128,6 +136,17 @@ export const wholeLines = StateField.define<Blocks>({
 const filterReplacing = (marks: DecorationSet): DecorationSet =>
   marks.update({ filter: (_from, _to, mark) => isReplacing(mark) })
 
+// A parse can finish in a transaction that changes neither the document nor the selection.
+function shouldRedraw(update: ViewUpdate): boolean {
+  return (
+    update.docChanged ||
+    update.selectionSet ||
+    hasChangedHandlers(update.startState, update.state) ||
+    update.startState.readOnly !== update.state.readOnly ||
+    syntaxTree(update.startState) !== syntaxTree(update.state)
+  )
+}
+
 export const live = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet
@@ -143,20 +162,11 @@ export const live = ViewPlugin.fromClass(
     }
 
     update(update: ViewUpdate) {
-      // A parse completes in chunks, and the transaction announcing a chunk
-      // changes neither the document nor the selection, so the syntax tree
-      // comparison below detects it.
-      const afresh =
-        update.docChanged ||
-        update.selectionSet ||
-        update.startState.readOnly !== update.state.readOnly ||
-        syntaxTree(update.startState) !== syntaxTree(update.state)
-
       // The visible lines, compared with the wider span the current marks were
       // drawn for. A viewport inside that span is already drawn.
       const observed = onScreen(update.view)
       if (
-        !afresh &&
+        !shouldRedraw(update) &&
         this.span &&
         observed &&
         observed.from >= this.span.from &&

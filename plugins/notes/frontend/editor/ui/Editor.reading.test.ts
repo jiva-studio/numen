@@ -43,17 +43,23 @@ const MARKS = [
   { name: 'the brackets of a wikilink', doc: 'see [[Atlas]] now', at: 'Atlas', mark: '[[' },
   { name: 'the address of a link', doc: 'go [there](note.md) now', at: 'there', mark: 'note.md' },
   { name: 'the mark of a quotation', doc: 'up\n\n> calm', at: 'calm', mark: '>' },
-  {
-    name: 'the source of a table',
-    doc: 'up\n\n| a | b |\n| - | - |\n| 1 | 2 |',
-    at: 'a |',
-    mark: '|',
-  },
   { name: 'the dashes of a rule', doc: 'up\n\n---\n\ndown', at: '--\n', mark: '---' },
   { name: 'the source of a picture', doc: 'see ![tide](tide.png)', at: 'tide]', mark: 'tide.png' },
 ]
 
 describe('a note that is read', () => {
+  it('keeps a table at the start of the note when the reader starts editing', async () => {
+    const body = '| a | b |\n| - | - |\n| 1 | 2 |'
+    const { wrapper, view } = mountEditor(body)
+    select(view, body.indexOf('1'))
+    await wrapper.setProps({ isReadonly: false })
+    const cell = view.contentDOM.querySelector<HTMLElement>('.cm-cell[data-from]')
+    expect(cell?.getAttribute('contenteditable')).toBe('plaintext-only')
+    cell?.focus()
+    cell?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(view.contentDOM.querySelector('.cm-table')).not.toBeNull()
+    expect(view.state.doc.toString()).toBe(body)
+  })
   it('shows its first heading without the hashes from the start, and with them once it is editable', async () => {
     const { wrapper, view } = mountEditor('# Entropy\n\nheat')
     expect(readPage(view)).toBe('Entropy\n\nheat')

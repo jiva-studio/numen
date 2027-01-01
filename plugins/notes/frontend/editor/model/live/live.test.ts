@@ -212,8 +212,8 @@ describe('a table', () => {
     expect(deco?.to).toBe(TABLE.trimEnd().length)
   })
 
-  it('is shown as it is written where the caret remains in it', () => {
-    expect(widgets(TABLE, 3)).toHaveLength(0)
+  it('keeps the table when the caret is in it', () => {
+    expect(widgets(TABLE, 3)).toHaveLength(1)
   })
 })
 
@@ -292,8 +292,8 @@ describe('whole lines', () => {
     expect(classes(TABLE)).not.toContain('cm-strong')
   })
 
-  it('give the words inside a table their marks where the caret remains in it', () => {
-    expect(classes(TABLE, 3)).toContain('cm-strong')
+  it('leave the cell text to the table when the caret is in it', () => {
+    expect(classes(TABLE, 3)).not.toContain('cm-strong')
   })
 })
 

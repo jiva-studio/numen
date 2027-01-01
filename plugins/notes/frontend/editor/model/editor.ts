@@ -7,8 +7,10 @@ import type { Extension } from '@codemirror/state'
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import type { EditorChange } from '../lib/change/change'
+import { createProseExtension } from '../lib/config/prose'
 import {
   extensionsCompartment,
+  proseCompartment,
   previewCompartment,
   createEditableExtension,
   editableCompartment,
@@ -35,6 +37,7 @@ export interface EditorProps {
   change?: EditorChange | null | undefined
   resolve?: ((address: string) => string) | undefined
   extensions?: Extension | undefined
+  prose?: Extension | undefined
   isSoftWrap?: boolean | undefined
   hasLineNumbers?: boolean | undefined
   tabSize?: number | undefined
@@ -105,10 +108,13 @@ function watchConfiguration(
       getView()?.dispatch({ effects: changeCompartment.reconfigure(showChange(change ?? null)) }),
   )
 
-  watch(
-    () => props.extensions,
-    (more) => getView()?.dispatch({ effects: extensionsCompartment.reconfigure(more ?? []) }),
-  )
+  watch([() => props.extensions, () => props.prose], ([more, prose], [previous, oldProse]) => {
+    const effects = []
+    if (more !== previous) effects.push(extensionsCompartment.reconfigure(more ?? []))
+    if (prose !== oldProse)
+      effects.push(proseCompartment.reconfigure(prose ?? createProseExtension()))
+    getView()?.dispatch({ effects })
+  })
 
   watch(readers.readSoftWrap, (softWrap) =>
     getView()?.dispatch({
@@ -192,6 +198,7 @@ export function useEditor(options: EditorStateOptions) {
             describedBy: options.keysId,
             change: options.props.change,
             extensions: options.props.extensions,
+            prose: options.props.prose,
             softWrap: readers.readSoftWrap(),
             lineNumbers: readers.readLineNumbers(),
             tabSize: readers.readTabSize(),
