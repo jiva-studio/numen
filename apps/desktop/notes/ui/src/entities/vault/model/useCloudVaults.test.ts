@@ -93,6 +93,27 @@ describe('createRemoteVaults', () => {
 })
 
 describe('useCloudVaults', () => {
+  it('keeps the last list through a dropped refresh and removes it on a successful empty reply', async () => {
+    const list = vi
+      .fn<RemoteVaultClient['listRemoteVaults']>()
+      .mockResolvedValueOnce({
+        ok: true,
+        value: [
+          { remoteId: 'aa11', name: 'Books', sizeBytes: 2048, vaultId: '' },
+          { remoteId: 'bb22', name: 'Garden', sizeBytes: 4096, vaultId: 'local-2' },
+        ],
+      })
+      .mockRejectedValueOnce(new Error('connection reset'))
+      .mockResolvedValueOnce({ ok: true, value: [] })
+    const cloud = useCloudVaults(createRemoteVaults(createClient(list)))
+
+    await cloud.refresh()
+    await cloud.refresh()
+    expect(cloud.fresh.value.map((vault) => vault.name)).toStrictEqual(['Books'])
+    await cloud.refresh()
+    expect(cloud.all.value).toStrictEqual([])
+  })
+
   it('keeps the reason the provider gives for not listing the cloud vaults', async () => {
     const cloud = useCloudVaults(createRemoteVaults(createClient(async () => REFUSED)))
 

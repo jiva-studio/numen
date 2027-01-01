@@ -119,6 +119,16 @@ func TestAProviderThatIsNotAvailableIsAnEmptyListAndNoError(t *testing.T) {
 	}
 }
 
+func TestATemporaryListingFailureIsUnavailable(t *testing.T) {
+	f := newFixture(t)
+	f.provider.listFailure = errors.New("connection reset")
+
+	_, err := f.client.ListRemoteVaults(t.Context(), connect.NewRequest(&v1.RemoteVaultServiceListRemoteVaultsRequest{}))
+	if connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Errorf("the call returned %v, want unavailable", err)
+	}
+}
+
 func TestAProviderThatRefusesToListIsAFailedPreconditionWithItsKeyAndParams(t *testing.T) {
 	f := newFixture(t)
 	f.provider.listFailure = vaultdomain.RemoteListRefusedError{Reason: "error.restricted", Params: map[string]string{"reason": "abuse"}}

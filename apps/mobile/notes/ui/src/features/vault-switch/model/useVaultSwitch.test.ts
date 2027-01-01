@@ -192,6 +192,37 @@ describe('the list of the vaults', () => {
     expect(vaults.listing.syncProblem.value).toBe('The cloud vaults could not be listed')
     expect(vaults.listing.vaults.value).toHaveLength(2)
   })
+
+  it('keeps the cloud list when switching local vaults and the new sheet loses its request', async () => {
+    const core = scriptCore()
+    const clients = createScriptedVaultClients(core)
+    const api = createVaultApi(clients, '/data')
+    const identity = createIdentityApi(clients.identity)
+    const first = useVaultSwitch(api, identity, () => undefined)
+    core.listRemoteVaults.mockReturnValueOnce({ vaults: [BOOKS, SYNCED_GARDEN] })
+    await first.listing.load()
+    core.getVaultState.mockReturnValue(GARDEN)
+    await first.choose(GARDEN.id)
+
+    const second = useVaultSwitch(api, identity, () => undefined)
+    core.listRemoteVaults.mockImplementationOnce(failWithClosedIndex)
+    await second.listing.load()
+    expect(second.listing.synced.value.away).toStrictEqual([{ remoteId: BOOKS.remoteId, name: BOOKS.name }])
+    expect(second.listing.synced.value.syncingIds).toStrictEqual([GARDEN.id])
+    await second.listing.load()
+    expect(second.listing.synced.value.away).toStrictEqual([])
+  })
+
+  it('drops the old cloud list when another account cannot list its vaults', async () => {
+    const core = scriptCore()
+    core.listRemoteVaults.mockReturnValueOnce({ vaults: [BOOKS] })
+    const { vaults } = await loadVaults(core)
+    core.getIdentity.mockReturnValue({ identity: createWireIdentity({ accountFingerprint: 'other' }) })
+    core.listRemoteVaults.mockImplementation(failWithClosedIndex)
+
+    await vaults.listing.load()
+    expect(vaults.listing.synced.value.away).toStrictEqual([])
+  })
 })
 
 describe('a vault that is chosen or made', () => {
