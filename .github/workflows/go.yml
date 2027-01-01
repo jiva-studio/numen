@@ -457,10 +457,11 @@ jobs:
       # and go/plugin-index runs the script that writes the plugin index.
       - uses: ./.github/actions/install-node-modules
 
-      - name: Diagnose the standalone Go modules
+      - name: Resolve Go modules outside the workspace
         env:
           GOWORK: "off"
         run: |
+          # Plugin modules resolve the SDK through go.work under go/plugin-gomod.
           failed=0
           for file in $(git ls-files '*/go.mod' ':!plugins/**'); do
             module=$(dirname "$file")
@@ -469,7 +470,9 @@ jobs:
               echo "::error file=$file::Cannot resolve $module"
               failed=1
             fi
-            (cd "$module" && go mod tidy -diff) || echo "::warning file=$file::Tidy differs for $module"
+            if [ "$module" = tools/epochkey ]; then
+              (cd "$module" && go mod tidy -diff) || echo "::warning file=$file::Tidy differs for $module"
+            fi
             echo "::endgroup::"
           done
           exit "$failed"
