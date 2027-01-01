@@ -2,11 +2,14 @@
 --
 -- There is a recipe for every reader, because what took the text out is part of
 -- what produced the offsets, and a vault holds files of more than one format.
--- The recipes arrive as a JSON array so that this stays one statement whatever
--- their number.
+-- A reader ending in a slash accepts all sizes of its cut.
 SELECT path
 FROM sources
 WHERE vault_id = ? AND kind = ?
-  AND (recipe IS NULL OR recipe NOT IN (SELECT value FROM json_each(?)))
+  AND NOT EXISTS (
+      SELECT 1 FROM json_each(?) AS accepted
+      WHERE recipe = accepted.value
+         OR (substr(accepted.value, -1) = '/' AND substr(recipe, 1, length(accepted.value)) = accepted.value)
+  )
 ORDER BY path
 LIMIT ?;

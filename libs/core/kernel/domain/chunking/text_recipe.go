@@ -6,6 +6,11 @@ import "fmt"
 // part of every recipe of such a cut, and changes when the text or the offsets a version gives do.
 const textVersionReader = "text-version-1"
 
+// GetNoteReaders names the two algorithms that can cut a note at any model size.
+func GetNoteReaders() []string {
+	return []string{noteCutReader + "/", textVersionReader + "/"}
+}
+
 // GetTextVersionRecipe names how a live text version is cut into chunks at sizes, so that sources cut by
 // another recipe are cut again.
 func GetTextVersionRecipe(sizes Sizes) string {

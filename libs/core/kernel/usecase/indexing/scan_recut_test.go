@@ -45,17 +45,6 @@ func scanAtBacklog(db *scanIndex, tokens int, backlog indexing.ScanSources) inde
 	return scan
 }
 
-// forbiddenBacklog fails the test when it is asked which sources were cut by another recipe.
-type forbiddenBacklog struct {
-	indexing.ScanSources
-	t *testing.T
-}
-
-func (b forbiddenBacklog) GetSourcesWithOtherRecipe(context.Context, domain.VaultID, domain.SourceKind, []string, int) ([]string, error) {
-	b.t.Error("a scan that does not know the chunk size asked for the paths to cut again")
-	return nil, nil
-}
-
 // emptyBacklog names no note cut by another recipe.
 type emptyBacklog struct {
 	indexing.ScanSources
@@ -83,7 +72,7 @@ func runScan(t *testing.T, scan indexing.Scan, v domain.Vault) vaultreading.Scan
 	return res
 }
 
-func TestScanRecutsNotesOfThePreviousRecipeAndKeepsTheirByteRanges(t *testing.T) {
+func TestScanIndexesNumericAndCodePassagesOnce(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	const prefix = "---\ntitle: Архив\n---\n  "
@@ -97,26 +86,23 @@ func TestScanRecutsNotesOfThePreviousRecipeAndKeepsTheirByteRanges(t *testing.T)
 		files[path] = prefix + body + "\n"
 	}
 	v, db := vaulttest.NewVault(t, files), openIndex(t)
-	scan := scanAt(db, 512)
+	scan := scanAt(db, 0)
 	runScan(t, scan, v)
 	reader, err := (vaultreader.Readers{}).Open(v)
 	if err != nil {
 		t.Fatal(err)
 	}
-	previous := scan.Cut
-	previous.Legibility = chunking.Legibility{Alphabetic: chunking.DefaultAlphabetic, Dirty: chunking.DefaultDirty}
 	for path, raw := range files {
 		ref, err := reader.StatFile(ctx, path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		old := previous.Execute([]domain.Note{markdown.Parse(ref, []byte(raw))})
-		old[0].Recipe = "note-cut-1/large=-1+40/small=50+10/limit=1024"
-		if err := db.Notes().Repository().Save(ctx, v.ID, old); err != nil {
+		stale := domain.NoteChunks{Note: markdown.Parse(ref, []byte(raw)), Recipe: "other-reader"}
+		if err := db.Notes().Repository().Save(ctx, v.ID, []domain.NoteChunks{stale}); err != nil {
 			t.Fatal(err)
 		}
 		if got := searchNotes(t, db, v, notes[path]); len(got) != 0 {
-			t.Fatalf("old index already found %q in %v", notes[path], got)
+			t.Fatalf("index already found %q in %v", notes[path], got)
 		}
 	}
 	if res := runScan(t, scan, v); res.Indexed != len(notes) {
@@ -177,12 +163,12 @@ func TestAScanWithNoCheckGivenReadsNoUnchangedNoteWhateverItsSize(t *testing.T) 
 	}
 }
 
-func TestAScanWithoutAChunkSizeNeitherAsksForRecutPathsNorReadsAnyNote(t *testing.T) {
+func TestAScanWithoutAChunkSizeKeepsNotesCutByTheCurrentReader(t *testing.T) {
 	t.Parallel()
 	v, db := newOrchardVault(t), openIndex(t)
 	runScan(t, scanAt(db, 512), v)
 
-	scan := scanAtBacklog(db, 0, forbiddenBacklog{ScanSources: db.Chunks().Sources(), t: t})
+	scan := scanAt(db, 0)
 	if res := runScan(t, scan, v); res.Indexed != 0 || res.Unchanged != 3 {
 		t.Errorf("indexed %d, unchanged %d; want 0 and 3", res.Indexed, res.Unchanged)
 	}
