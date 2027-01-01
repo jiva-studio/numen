@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
@@ -26,6 +27,36 @@ const (
 	requiringEvent   = "onCommand:run"
 )
 
+func TestRequirements_OnlyPhoneCallsCanStartWithoutAnIdentity(t *testing.T) {
+	backend := catalogmanifest.Backend{Requires: []catalogmanifest.BackendRequirement{{
+		Name: catalogmanifest.RequirementIdentity, When: "app.target != 'mobile.notes' || activation.kind != 'call'",
+	}}}
+	for _, one := range []struct{ target, kind, want string }{
+		{"mobile.notes", "call", ""},
+		{"mobile.notes", "background", catalogmanifest.RequirementIdentity},
+		{"desktop.notes", "call", catalogmanifest.RequirementIdentity},
+		{"", "call", catalogmanifest.RequirementIdentity},
+		{"mobile.notes", "", catalogmanifest.RequirementIdentity},
+	} {
+		requirements := plugin.NewRequirements(one.target)
+		if got := requirements.GetUnmet(backend, one.kind); got != one.want {
+			t.Errorf("target %q kind %q: unmet = %q, want %q", one.target, one.kind, got, one.want)
+		}
+	}
+}
+
+func TestRequirements_AnUnevaluableConditionKeepsTheRequirement(t *testing.T) {
+	requirements := plugin.NewRequirements("mobile.notes")
+	for _, condition := range []string{"window.isVaultOpen", "app.target.matches(activation.kind)"} {
+		backend := catalogmanifest.Backend{Requires: []catalogmanifest.BackendRequirement{{
+			Name: catalogmanifest.RequirementIdentity, When: condition,
+		}}}
+		if got := requirements.GetUnmet(backend, "["); got != catalogmanifest.RequirementIdentity {
+			t.Errorf("unmet = %q for %q, want the identity requirement", got, condition)
+		}
+	}
+}
+
 type requiringHost struct{ keptHost }
 
 func newRequiringHost(t *testing.T) requiringHost {
@@ -33,7 +64,7 @@ func newRequiringHost(t *testing.T) requiringHost {
 	clock := testsupport.NewClock()
 	host := newEventHostWithClock(t, clock, map[string]catalogmanifest.Manifest{
 		requiringPlugin: {
-			Backend:          catalogmanifest.Backend{Lifecycle: catalogmanifest.LifecyclePersistent, Requires: []string{catalogmanifest.RequirementIdentity}},
+			Backend:          catalogmanifest.Backend{Lifecycle: catalogmanifest.LifecyclePersistent, Requires: []catalogmanifest.BackendRequirement{{Name: catalogmanifest.RequirementIdentity}}},
 			Services:         []string{requiringService},
 			ActivationEvents: []catalogmanifest.ActivationEvent{{Event: requiringEvent}},
 		},

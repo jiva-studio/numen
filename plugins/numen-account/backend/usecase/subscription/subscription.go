@@ -4,7 +4,9 @@ package subscription
 
 import (
 	"context"
+	"errors"
 
+	"github.com/jiva-studio/numen/plugins/numen-account/backend/domain/session"
 	domain "github.com/jiva-studio/numen/plugins/numen-account/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/numen-account/backend/ports"
 )
@@ -59,7 +61,7 @@ func (u *CreateCheckout) Execute(ctx context.Context, plan, requestID string) (s
 	return u.shop.CreateCheckout(ctx, plan, requestID)
 }
 
-// ListPlans asks the server for the plans it sells. Opening the plans chooses the account server on this device.
+// ListPlans asks the server for the plans it sells. Opening the plans chooses the account server for an existing identity.
 type ListPlans struct{ deps Deps }
 
 // NewListPlans returns the use case over the dependencies.
@@ -67,10 +69,12 @@ func NewListPlans(deps Deps) *ListPlans { return &ListPlans{deps: deps} }
 
 // Execute returns the plans in the order of the server, ascending by quota.
 func (u *ListPlans) Execute(ctx context.Context) ([]domain.Plan, error) {
-	if err := choose(ctx, u.deps.Choose); err != nil {
+	err := choose(ctx, u.deps.Choose)
+	isPublic := errors.Is(err, session.ErrNoIdentity)
+	if err != nil && !isPublic {
 		return nil, err
 	}
-	return u.deps.Subscriptions.ListPlans(ctx)
+	return u.deps.Subscriptions.ListPlans(ctx, isPublic)
 }
 
 // ChangePlan moves the active subscription to another plan.

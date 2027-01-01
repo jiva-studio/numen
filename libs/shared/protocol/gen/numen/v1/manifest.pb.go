@@ -2472,10 +2472,8 @@ type ManifestBackend struct {
 	// starts as an onDemand backend does and no activation event starts it. Absent is "onDemand". A persistent backend
 	// sets no idle_stop_seconds.
 	Lifecycle string `protobuf:"bytes,4,opt,name=lifecycle,proto3" json:"lifecycle,omitempty"`
-	// requires names host conditions the process runs under. The host starts the process only while every
-	// one holds, stops it when one stops holding, and answers a call that would start it with a failure of code
-	// requirement_unmet. "identity" holds while this device has an identity or is restoring or joining one.
-	Requires      []string `protobuf:"bytes,5,rep,name=requires,proto3" json:"requires,omitempty"`
+	// requires names host conditions for starting this backend.
+	Requires      []*ManifestBackendRequirement `protobuf:"bytes,6,rep,name=requires,proto3" json:"requires,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2531,11 +2529,66 @@ func (x *ManifestBackend) GetLifecycle() string {
 	return ""
 }
 
-func (x *ManifestBackend) GetRequires() []string {
+func (x *ManifestBackend) GetRequires() []*ManifestBackendRequirement {
 	if x != nil {
 		return x.Requires
 	}
 	return nil
+}
+
+// ManifestBackendRequirement names a host condition and when it applies.
+type ManifestBackendRequirement struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// name is "identity" for the condition that the device has an identity or is restoring or joining one.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// when is a CEL expression over app.target and activation.kind. Empty means always.
+	When          string `protobuf:"bytes,2,opt,name=when,proto3" json:"when,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ManifestBackendRequirement) Reset() {
+	*x = ManifestBackendRequirement{}
+	mi := &file_numen_v1_manifest_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ManifestBackendRequirement) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ManifestBackendRequirement) ProtoMessage() {}
+
+func (x *ManifestBackendRequirement) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_manifest_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ManifestBackendRequirement.ProtoReflect.Descriptor instead.
+func (*ManifestBackendRequirement) Descriptor() ([]byte, []int) {
+	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ManifestBackendRequirement) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ManifestBackendRequirement) GetWhen() string {
+	if x != nil {
+		return x.When
+	}
+	return ""
 }
 
 // ManifestFrontend declares that the plugin has a frontend. The bundle is dist/index.js and the
@@ -2548,7 +2601,7 @@ type ManifestFrontend struct {
 
 func (x *ManifestFrontend) Reset() {
 	*x = ManifestFrontend{}
-	mi := &file_numen_v1_manifest_proto_msgTypes[28]
+	mi := &file_numen_v1_manifest_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2560,7 +2613,7 @@ func (x *ManifestFrontend) String() string {
 func (*ManifestFrontend) ProtoMessage() {}
 
 func (x *ManifestFrontend) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_manifest_proto_msgTypes[28]
+	mi := &file_numen_v1_manifest_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2573,7 +2626,7 @@ func (x *ManifestFrontend) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManifestFrontend.ProtoReflect.Descriptor instead.
 func (*ManifestFrontend) Descriptor() ([]byte, []int) {
-	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{28}
+	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{29}
 }
 
 // ManifestSettingOption is one value an enum setting holds. A list of options
@@ -2594,7 +2647,7 @@ type ManifestSettingOption struct {
 
 func (x *ManifestSettingOption) Reset() {
 	*x = ManifestSettingOption{}
-	mi := &file_numen_v1_manifest_proto_msgTypes[29]
+	mi := &file_numen_v1_manifest_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2606,7 +2659,7 @@ func (x *ManifestSettingOption) String() string {
 func (*ManifestSettingOption) ProtoMessage() {}
 
 func (x *ManifestSettingOption) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_manifest_proto_msgTypes[29]
+	mi := &file_numen_v1_manifest_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2619,7 +2672,7 @@ func (x *ManifestSettingOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManifestSettingOption.ProtoReflect.Descriptor instead.
 func (*ManifestSettingOption) Descriptor() ([]byte, []int) {
-	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{29}
+	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ManifestSettingOption) GetValue() string {
@@ -2669,7 +2722,7 @@ type ManifestOptionsBy struct {
 
 func (x *ManifestOptionsBy) Reset() {
 	*x = ManifestOptionsBy{}
-	mi := &file_numen_v1_manifest_proto_msgTypes[30]
+	mi := &file_numen_v1_manifest_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2681,7 +2734,7 @@ func (x *ManifestOptionsBy) String() string {
 func (*ManifestOptionsBy) ProtoMessage() {}
 
 func (x *ManifestOptionsBy) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_manifest_proto_msgTypes[30]
+	mi := &file_numen_v1_manifest_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2694,7 +2747,7 @@ func (x *ManifestOptionsBy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManifestOptionsBy.ProtoReflect.Descriptor instead.
 func (*ManifestOptionsBy) Descriptor() ([]byte, []int) {
-	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{30}
+	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ManifestOptionsBy) GetSetting() string {
@@ -2721,7 +2774,7 @@ type ManifestCondition struct {
 
 func (x *ManifestCondition) Reset() {
 	*x = ManifestCondition{}
-	mi := &file_numen_v1_manifest_proto_msgTypes[31]
+	mi := &file_numen_v1_manifest_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2733,7 +2786,7 @@ func (x *ManifestCondition) String() string {
 func (*ManifestCondition) ProtoMessage() {}
 
 func (x *ManifestCondition) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_manifest_proto_msgTypes[31]
+	mi := &file_numen_v1_manifest_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2746,7 +2799,7 @@ func (x *ManifestCondition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManifestCondition.ProtoReflect.Descriptor instead.
 func (*ManifestCondition) Descriptor() ([]byte, []int) {
-	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{31}
+	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ManifestCondition) GetSetting() string {
@@ -2807,7 +2860,7 @@ type ManifestSetting struct {
 
 func (x *ManifestSetting) Reset() {
 	*x = ManifestSetting{}
-	mi := &file_numen_v1_manifest_proto_msgTypes[32]
+	mi := &file_numen_v1_manifest_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2819,7 +2872,7 @@ func (x *ManifestSetting) String() string {
 func (*ManifestSetting) ProtoMessage() {}
 
 func (x *ManifestSetting) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_manifest_proto_msgTypes[32]
+	mi := &file_numen_v1_manifest_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2832,7 +2885,7 @@ func (x *ManifestSetting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManifestSetting.ProtoReflect.Descriptor instead.
 func (*ManifestSetting) Descriptor() ([]byte, []int) {
-	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{32}
+	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ManifestSetting) GetKey() string {
@@ -3004,7 +3057,7 @@ type ManifestNoteType struct {
 
 func (x *ManifestNoteType) Reset() {
 	*x = ManifestNoteType{}
-	mi := &file_numen_v1_manifest_proto_msgTypes[33]
+	mi := &file_numen_v1_manifest_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3016,7 +3069,7 @@ func (x *ManifestNoteType) String() string {
 func (*ManifestNoteType) ProtoMessage() {}
 
 func (x *ManifestNoteType) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_manifest_proto_msgTypes[33]
+	mi := &file_numen_v1_manifest_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3029,7 +3082,7 @@ func (x *ManifestNoteType) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManifestNoteType.ProtoReflect.Descriptor instead.
 func (*ManifestNoteType) Descriptor() ([]byte, []int) {
-	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{33}
+	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ManifestNoteType) GetType() string {
@@ -3079,7 +3132,7 @@ type ManifestCommandArgument struct {
 
 func (x *ManifestCommandArgument) Reset() {
 	*x = ManifestCommandArgument{}
-	mi := &file_numen_v1_manifest_proto_msgTypes[34]
+	mi := &file_numen_v1_manifest_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3091,7 +3144,7 @@ func (x *ManifestCommandArgument) String() string {
 func (*ManifestCommandArgument) ProtoMessage() {}
 
 func (x *ManifestCommandArgument) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_manifest_proto_msgTypes[34]
+	mi := &file_numen_v1_manifest_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3104,7 +3157,7 @@ func (x *ManifestCommandArgument) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManifestCommandArgument.ProtoReflect.Descriptor instead.
 func (*ManifestCommandArgument) Descriptor() ([]byte, []int) {
-	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{34}
+	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ManifestCommandArgument) GetName() string {
@@ -3151,7 +3204,7 @@ type ManifestCommandAnswers struct {
 
 func (x *ManifestCommandAnswers) Reset() {
 	*x = ManifestCommandAnswers{}
-	mi := &file_numen_v1_manifest_proto_msgTypes[35]
+	mi := &file_numen_v1_manifest_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3163,7 +3216,7 @@ func (x *ManifestCommandAnswers) String() string {
 func (*ManifestCommandAnswers) ProtoMessage() {}
 
 func (x *ManifestCommandAnswers) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_manifest_proto_msgTypes[35]
+	mi := &file_numen_v1_manifest_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3176,7 +3229,7 @@ func (x *ManifestCommandAnswers) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManifestCommandAnswers.ProtoReflect.Descriptor instead.
 func (*ManifestCommandAnswers) Descriptor() ([]byte, []int) {
-	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{35}
+	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ManifestCommandAnswers) GetKeeps() string {
@@ -3220,7 +3273,7 @@ type ManifestCommandWarns struct {
 
 func (x *ManifestCommandWarns) Reset() {
 	*x = ManifestCommandWarns{}
-	mi := &file_numen_v1_manifest_proto_msgTypes[36]
+	mi := &file_numen_v1_manifest_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3232,7 +3285,7 @@ func (x *ManifestCommandWarns) String() string {
 func (*ManifestCommandWarns) ProtoMessage() {}
 
 func (x *ManifestCommandWarns) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_manifest_proto_msgTypes[36]
+	mi := &file_numen_v1_manifest_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3245,7 +3298,7 @@ func (x *ManifestCommandWarns) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManifestCommandWarns.ProtoReflect.Descriptor instead.
 func (*ManifestCommandWarns) Descriptor() ([]byte, []int) {
-	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{36}
+	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ManifestCommandWarns) GetAction() string {
@@ -3291,7 +3344,7 @@ type ManifestCommand struct {
 
 func (x *ManifestCommand) Reset() {
 	*x = ManifestCommand{}
-	mi := &file_numen_v1_manifest_proto_msgTypes[37]
+	mi := &file_numen_v1_manifest_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3303,7 +3356,7 @@ func (x *ManifestCommand) String() string {
 func (*ManifestCommand) ProtoMessage() {}
 
 func (x *ManifestCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_manifest_proto_msgTypes[37]
+	mi := &file_numen_v1_manifest_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3316,7 +3369,7 @@ func (x *ManifestCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManifestCommand.ProtoReflect.Descriptor instead.
 func (*ManifestCommand) Descriptor() ([]byte, []int) {
-	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{37}
+	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ManifestCommand) GetId() string {
@@ -3386,7 +3439,7 @@ type ManifestReader struct {
 
 func (x *ManifestReader) Reset() {
 	*x = ManifestReader{}
-	mi := &file_numen_v1_manifest_proto_msgTypes[38]
+	mi := &file_numen_v1_manifest_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3398,7 +3451,7 @@ func (x *ManifestReader) String() string {
 func (*ManifestReader) ProtoMessage() {}
 
 func (x *ManifestReader) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_manifest_proto_msgTypes[38]
+	mi := &file_numen_v1_manifest_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3411,7 +3464,7 @@ func (x *ManifestReader) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManifestReader.ProtoReflect.Descriptor instead.
 func (*ManifestReader) Descriptor() ([]byte, []int) {
-	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{38}
+	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ManifestReader) GetId() string {
@@ -3446,7 +3499,7 @@ type ManifestSettingGroup struct {
 
 func (x *ManifestSettingGroup) Reset() {
 	*x = ManifestSettingGroup{}
-	mi := &file_numen_v1_manifest_proto_msgTypes[39]
+	mi := &file_numen_v1_manifest_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3458,7 +3511,7 @@ func (x *ManifestSettingGroup) String() string {
 func (*ManifestSettingGroup) ProtoMessage() {}
 
 func (x *ManifestSettingGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_manifest_proto_msgTypes[39]
+	mi := &file_numen_v1_manifest_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3471,7 +3524,7 @@ func (x *ManifestSettingGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManifestSettingGroup.ProtoReflect.Descriptor instead.
 func (*ManifestSettingGroup) Descriptor() ([]byte, []int) {
-	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{39}
+	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ManifestSettingGroup) GetId() string {
@@ -3502,7 +3555,7 @@ type ManifestSettingsView struct {
 
 func (x *ManifestSettingsView) Reset() {
 	*x = ManifestSettingsView{}
-	mi := &file_numen_v1_manifest_proto_msgTypes[40]
+	mi := &file_numen_v1_manifest_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3514,7 +3567,7 @@ func (x *ManifestSettingsView) String() string {
 func (*ManifestSettingsView) ProtoMessage() {}
 
 func (x *ManifestSettingsView) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_manifest_proto_msgTypes[40]
+	mi := &file_numen_v1_manifest_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3527,7 +3580,7 @@ func (x *ManifestSettingsView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManifestSettingsView.ProtoReflect.Descriptor instead.
 func (*ManifestSettingsView) Descriptor() ([]byte, []int) {
-	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{40}
+	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ManifestSettingsView) GetId() string {
@@ -3572,7 +3625,7 @@ type ManifestLegalDocument struct {
 
 func (x *ManifestLegalDocument) Reset() {
 	*x = ManifestLegalDocument{}
-	mi := &file_numen_v1_manifest_proto_msgTypes[41]
+	mi := &file_numen_v1_manifest_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3584,7 +3637,7 @@ func (x *ManifestLegalDocument) String() string {
 func (*ManifestLegalDocument) ProtoMessage() {}
 
 func (x *ManifestLegalDocument) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_manifest_proto_msgTypes[41]
+	mi := &file_numen_v1_manifest_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3597,7 +3650,7 @@ func (x *ManifestLegalDocument) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManifestLegalDocument.ProtoReflect.Descriptor instead.
 func (*ManifestLegalDocument) Descriptor() ([]byte, []int) {
-	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{41}
+	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ManifestLegalDocument) GetId() string {
@@ -3632,7 +3685,7 @@ type ManifestSettingsTab struct {
 
 func (x *ManifestSettingsTab) Reset() {
 	*x = ManifestSettingsTab{}
-	mi := &file_numen_v1_manifest_proto_msgTypes[42]
+	mi := &file_numen_v1_manifest_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3644,7 +3697,7 @@ func (x *ManifestSettingsTab) String() string {
 func (*ManifestSettingsTab) ProtoMessage() {}
 
 func (x *ManifestSettingsTab) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_manifest_proto_msgTypes[42]
+	mi := &file_numen_v1_manifest_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3657,7 +3710,7 @@ func (x *ManifestSettingsTab) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManifestSettingsTab.ProtoReflect.Descriptor instead.
 func (*ManifestSettingsTab) Descriptor() ([]byte, []int) {
-	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{42}
+	return file_numen_v1_manifest_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ManifestSettingsTab) GetId() string {
@@ -3901,14 +3954,17 @@ const file_numen_v1_manifest_proto_rawDesc = "" +
 	"\x0earchive_member\x18\x04 \x01(\tR\rarchiveMember\x12#\n" +
 	"\rmember_sha256\x18\x05 \x01(\tR\fmemberSha256\x12\x1f\n" +
 	"\vsource_urls\x18\x06 \x03(\tR\n" +
-	"sourceUrls\"\x97\x01\n" +
+	"sourceUrls\"\xc3\x01\n" +
 	"\x0fManifestBackend\x12\x1e\n" +
 	"\n" +
 	"entrypoint\x18\x02 \x01(\tR\n" +
 	"entrypoint\x12*\n" +
 	"\x11idle_stop_seconds\x18\x03 \x01(\x05R\x0fidleStopSeconds\x12\x1c\n" +
-	"\tlifecycle\x18\x04 \x01(\tR\tlifecycle\x12\x1a\n" +
-	"\brequires\x18\x05 \x03(\tR\brequires\"\x12\n" +
+	"\tlifecycle\x18\x04 \x01(\tR\tlifecycle\x12@\n" +
+	"\brequires\x18\x06 \x03(\v2$.numen.v1.ManifestBackendRequirementR\brequiresJ\x04\b\x05\x10\x06\"D\n" +
+	"\x1aManifestBackendRequirement\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04when\x18\x02 \x01(\tR\x04when\"\x12\n" +
 	"\x10ManifestFrontend\"\x93\x01\n" +
 	"\x15ManifestSettingOption\x12\x14\n" +
 	"\x05value\x18\x01 \x01(\tR\x05value\x12\x14\n" +
@@ -4023,76 +4079,77 @@ func file_numen_v1_manifest_proto_rawDescGZIP() []byte {
 	return file_numen_v1_manifest_proto_rawDescData
 }
 
-var file_numen_v1_manifest_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
+var file_numen_v1_manifest_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
 var file_numen_v1_manifest_proto_goTypes = []any{
-	(*Manifest)(nil),                  // 0: numen.v1.Manifest
-	(*ManifestVaultData)(nil),         // 1: numen.v1.ManifestVaultData
-	(*ManifestActivationEvent)(nil),   // 2: numen.v1.ManifestActivationEvent
-	(*ManifestCompute)(nil),           // 3: numen.v1.ManifestCompute
-	(*ManifestContributes)(nil),       // 4: numen.v1.ManifestContributes
-	(*ManifestEditor)(nil),            // 5: numen.v1.ManifestEditor
-	(*ManifestEditorExtension)(nil),   // 6: numen.v1.ManifestEditorExtension
-	(*ManifestLicenseProvider)(nil),   // 7: numen.v1.ManifestLicenseProvider
-	(*ManifestLicense)(nil),           // 8: numen.v1.ManifestLicense
-	(*ManifestSearchFunctions)(nil),   // 9: numen.v1.ManifestSearchFunctions
-	(*ManifestSearchFunction)(nil),    // 10: numen.v1.ManifestSearchFunction
-	(*ManifestSearchFunctionArg)(nil), // 11: numen.v1.ManifestSearchFunctionArg
-	(*ManifestDropHandler)(nil),       // 12: numen.v1.ManifestDropHandler
-	(*ManifestKeybinding)(nil),        // 13: numen.v1.ManifestKeybinding
-	(*ManifestConnectionType)(nil),    // 14: numen.v1.ManifestConnectionType
-	(*ManifestOperation)(nil),         // 15: numen.v1.ManifestOperation
-	(*ManifestConnectionField)(nil),   // 16: numen.v1.ManifestConnectionField
-	(*ManifestTextKind)(nil),          // 17: numen.v1.ManifestTextKind
-	(*ManifestListener)(nil),          // 18: numen.v1.ManifestListener
-	(*ManifestSlotPoint)(nil),         // 19: numen.v1.ManifestSlotPoint
-	(*ManifestSlotEntry)(nil),         // 20: numen.v1.ManifestSlotEntry
-	(*ManifestHandler)(nil),           // 21: numen.v1.ManifestHandler
-	(*ManifestTrigger)(nil),           // 22: numen.v1.ManifestTrigger
-	(*ManifestTheme)(nil),             // 23: numen.v1.ManifestTheme
-	(*ManifestTabKind)(nil),           // 24: numen.v1.ManifestTabKind
-	(*ManifestDependency)(nil),        // 25: numen.v1.ManifestDependency
-	(*ManifestDependencySource)(nil),  // 26: numen.v1.ManifestDependencySource
-	(*ManifestBackend)(nil),           // 27: numen.v1.ManifestBackend
-	(*ManifestFrontend)(nil),          // 28: numen.v1.ManifestFrontend
-	(*ManifestSettingOption)(nil),     // 29: numen.v1.ManifestSettingOption
-	(*ManifestOptionsBy)(nil),         // 30: numen.v1.ManifestOptionsBy
-	(*ManifestCondition)(nil),         // 31: numen.v1.ManifestCondition
-	(*ManifestSetting)(nil),           // 32: numen.v1.ManifestSetting
-	(*ManifestNoteType)(nil),          // 33: numen.v1.ManifestNoteType
-	(*ManifestCommandArgument)(nil),   // 34: numen.v1.ManifestCommandArgument
-	(*ManifestCommandAnswers)(nil),    // 35: numen.v1.ManifestCommandAnswers
-	(*ManifestCommandWarns)(nil),      // 36: numen.v1.ManifestCommandWarns
-	(*ManifestCommand)(nil),           // 37: numen.v1.ManifestCommand
-	(*ManifestReader)(nil),            // 38: numen.v1.ManifestReader
-	(*ManifestSettingGroup)(nil),      // 39: numen.v1.ManifestSettingGroup
-	(*ManifestSettingsView)(nil),      // 40: numen.v1.ManifestSettingsView
-	(*ManifestLegalDocument)(nil),     // 41: numen.v1.ManifestLegalDocument
-	(*ManifestSettingsTab)(nil),       // 42: numen.v1.ManifestSettingsTab
-	nil,                               // 43: numen.v1.ManifestKeybinding.ValuesEntry
-	nil,                               // 44: numen.v1.ManifestSlotEntry.ValuesEntry
-	nil,                               // 45: numen.v1.ManifestDependency.MetadataEntry
-	nil,                               // 46: numen.v1.ManifestOptionsBy.OptionsEntry
-	(*structpb.Value)(nil),            // 47: google.protobuf.Value
-	(*structpb.ListValue)(nil),        // 48: google.protobuf.ListValue
+	(*Manifest)(nil),                   // 0: numen.v1.Manifest
+	(*ManifestVaultData)(nil),          // 1: numen.v1.ManifestVaultData
+	(*ManifestActivationEvent)(nil),    // 2: numen.v1.ManifestActivationEvent
+	(*ManifestCompute)(nil),            // 3: numen.v1.ManifestCompute
+	(*ManifestContributes)(nil),        // 4: numen.v1.ManifestContributes
+	(*ManifestEditor)(nil),             // 5: numen.v1.ManifestEditor
+	(*ManifestEditorExtension)(nil),    // 6: numen.v1.ManifestEditorExtension
+	(*ManifestLicenseProvider)(nil),    // 7: numen.v1.ManifestLicenseProvider
+	(*ManifestLicense)(nil),            // 8: numen.v1.ManifestLicense
+	(*ManifestSearchFunctions)(nil),    // 9: numen.v1.ManifestSearchFunctions
+	(*ManifestSearchFunction)(nil),     // 10: numen.v1.ManifestSearchFunction
+	(*ManifestSearchFunctionArg)(nil),  // 11: numen.v1.ManifestSearchFunctionArg
+	(*ManifestDropHandler)(nil),        // 12: numen.v1.ManifestDropHandler
+	(*ManifestKeybinding)(nil),         // 13: numen.v1.ManifestKeybinding
+	(*ManifestConnectionType)(nil),     // 14: numen.v1.ManifestConnectionType
+	(*ManifestOperation)(nil),          // 15: numen.v1.ManifestOperation
+	(*ManifestConnectionField)(nil),    // 16: numen.v1.ManifestConnectionField
+	(*ManifestTextKind)(nil),           // 17: numen.v1.ManifestTextKind
+	(*ManifestListener)(nil),           // 18: numen.v1.ManifestListener
+	(*ManifestSlotPoint)(nil),          // 19: numen.v1.ManifestSlotPoint
+	(*ManifestSlotEntry)(nil),          // 20: numen.v1.ManifestSlotEntry
+	(*ManifestHandler)(nil),            // 21: numen.v1.ManifestHandler
+	(*ManifestTrigger)(nil),            // 22: numen.v1.ManifestTrigger
+	(*ManifestTheme)(nil),              // 23: numen.v1.ManifestTheme
+	(*ManifestTabKind)(nil),            // 24: numen.v1.ManifestTabKind
+	(*ManifestDependency)(nil),         // 25: numen.v1.ManifestDependency
+	(*ManifestDependencySource)(nil),   // 26: numen.v1.ManifestDependencySource
+	(*ManifestBackend)(nil),            // 27: numen.v1.ManifestBackend
+	(*ManifestBackendRequirement)(nil), // 28: numen.v1.ManifestBackendRequirement
+	(*ManifestFrontend)(nil),           // 29: numen.v1.ManifestFrontend
+	(*ManifestSettingOption)(nil),      // 30: numen.v1.ManifestSettingOption
+	(*ManifestOptionsBy)(nil),          // 31: numen.v1.ManifestOptionsBy
+	(*ManifestCondition)(nil),          // 32: numen.v1.ManifestCondition
+	(*ManifestSetting)(nil),            // 33: numen.v1.ManifestSetting
+	(*ManifestNoteType)(nil),           // 34: numen.v1.ManifestNoteType
+	(*ManifestCommandArgument)(nil),    // 35: numen.v1.ManifestCommandArgument
+	(*ManifestCommandAnswers)(nil),     // 36: numen.v1.ManifestCommandAnswers
+	(*ManifestCommandWarns)(nil),       // 37: numen.v1.ManifestCommandWarns
+	(*ManifestCommand)(nil),            // 38: numen.v1.ManifestCommand
+	(*ManifestReader)(nil),             // 39: numen.v1.ManifestReader
+	(*ManifestSettingGroup)(nil),       // 40: numen.v1.ManifestSettingGroup
+	(*ManifestSettingsView)(nil),       // 41: numen.v1.ManifestSettingsView
+	(*ManifestLegalDocument)(nil),      // 42: numen.v1.ManifestLegalDocument
+	(*ManifestSettingsTab)(nil),        // 43: numen.v1.ManifestSettingsTab
+	nil,                                // 44: numen.v1.ManifestKeybinding.ValuesEntry
+	nil,                                // 45: numen.v1.ManifestSlotEntry.ValuesEntry
+	nil,                                // 46: numen.v1.ManifestDependency.MetadataEntry
+	nil,                                // 47: numen.v1.ManifestOptionsBy.OptionsEntry
+	(*structpb.Value)(nil),             // 48: google.protobuf.Value
+	(*structpb.ListValue)(nil),         // 49: google.protobuf.ListValue
 }
 var file_numen_v1_manifest_proto_depIdxs = []int32{
 	2,  // 0: numen.v1.Manifest.activation_events:type_name -> numen.v1.ManifestActivationEvent
 	25, // 1: numen.v1.Manifest.dependencies:type_name -> numen.v1.ManifestDependency
 	27, // 2: numen.v1.Manifest.backend:type_name -> numen.v1.ManifestBackend
-	28, // 3: numen.v1.Manifest.frontend:type_name -> numen.v1.ManifestFrontend
-	32, // 4: numen.v1.Manifest.settings:type_name -> numen.v1.ManifestSetting
-	40, // 5: numen.v1.Manifest.settings_views:type_name -> numen.v1.ManifestSettingsView
-	42, // 6: numen.v1.Manifest.settings_tabs:type_name -> numen.v1.ManifestSettingsTab
-	39, // 7: numen.v1.Manifest.setting_groups:type_name -> numen.v1.ManifestSettingGroup
+	29, // 3: numen.v1.Manifest.frontend:type_name -> numen.v1.ManifestFrontend
+	33, // 4: numen.v1.Manifest.settings:type_name -> numen.v1.ManifestSetting
+	41, // 5: numen.v1.Manifest.settings_views:type_name -> numen.v1.ManifestSettingsView
+	43, // 6: numen.v1.Manifest.settings_tabs:type_name -> numen.v1.ManifestSettingsTab
+	40, // 7: numen.v1.Manifest.setting_groups:type_name -> numen.v1.ManifestSettingGroup
 	4,  // 8: numen.v1.Manifest.contributes:type_name -> numen.v1.ManifestContributes
 	3,  // 9: numen.v1.Manifest.compute:type_name -> numen.v1.ManifestCompute
-	41, // 10: numen.v1.Manifest.legal:type_name -> numen.v1.ManifestLegalDocument
+	42, // 10: numen.v1.Manifest.legal:type_name -> numen.v1.ManifestLegalDocument
 	1,  // 11: numen.v1.Manifest.vault_data:type_name -> numen.v1.ManifestVaultData
 	24, // 12: numen.v1.ManifestContributes.tab_kinds:type_name -> numen.v1.ManifestTabKind
 	23, // 13: numen.v1.ManifestContributes.themes:type_name -> numen.v1.ManifestTheme
-	38, // 14: numen.v1.ManifestContributes.readers:type_name -> numen.v1.ManifestReader
-	33, // 15: numen.v1.ManifestContributes.note_types:type_name -> numen.v1.ManifestNoteType
-	37, // 16: numen.v1.ManifestContributes.commands:type_name -> numen.v1.ManifestCommand
+	39, // 14: numen.v1.ManifestContributes.readers:type_name -> numen.v1.ManifestReader
+	34, // 15: numen.v1.ManifestContributes.note_types:type_name -> numen.v1.ManifestNoteType
+	38, // 16: numen.v1.ManifestContributes.commands:type_name -> numen.v1.ManifestCommand
 	20, // 17: numen.v1.ManifestContributes.slots:type_name -> numen.v1.ManifestSlotEntry
 	19, // 18: numen.v1.ManifestContributes.slot_points:type_name -> numen.v1.ManifestSlotPoint
 	21, // 19: numen.v1.ManifestContributes.handlers:type_name -> numen.v1.ManifestHandler
@@ -4110,29 +4167,30 @@ var file_numen_v1_manifest_proto_depIdxs = []int32{
 	7,  // 31: numen.v1.ManifestLicense.providers:type_name -> numen.v1.ManifestLicenseProvider
 	10, // 32: numen.v1.ManifestSearchFunctions.functions:type_name -> numen.v1.ManifestSearchFunction
 	11, // 33: numen.v1.ManifestSearchFunction.args:type_name -> numen.v1.ManifestSearchFunctionArg
-	43, // 34: numen.v1.ManifestKeybinding.values:type_name -> numen.v1.ManifestKeybinding.ValuesEntry
+	44, // 34: numen.v1.ManifestKeybinding.values:type_name -> numen.v1.ManifestKeybinding.ValuesEntry
 	16, // 35: numen.v1.ManifestConnectionType.fields:type_name -> numen.v1.ManifestConnectionField
 	16, // 36: numen.v1.ManifestConnectionType.row_fields:type_name -> numen.v1.ManifestConnectionField
-	47, // 37: numen.v1.ManifestConnectionField.default:type_name -> google.protobuf.Value
-	48, // 38: numen.v1.ManifestConnectionField.options:type_name -> google.protobuf.ListValue
-	44, // 39: numen.v1.ManifestSlotEntry.values:type_name -> numen.v1.ManifestSlotEntry.ValuesEntry
-	45, // 40: numen.v1.ManifestDependency.metadata:type_name -> numen.v1.ManifestDependency.MetadataEntry
+	48, // 37: numen.v1.ManifestConnectionField.default:type_name -> google.protobuf.Value
+	49, // 38: numen.v1.ManifestConnectionField.options:type_name -> google.protobuf.ListValue
+	45, // 39: numen.v1.ManifestSlotEntry.values:type_name -> numen.v1.ManifestSlotEntry.ValuesEntry
+	46, // 40: numen.v1.ManifestDependency.metadata:type_name -> numen.v1.ManifestDependency.MetadataEntry
 	26, // 41: numen.v1.ManifestDependency.sources:type_name -> numen.v1.ManifestDependencySource
-	46, // 42: numen.v1.ManifestOptionsBy.options:type_name -> numen.v1.ManifestOptionsBy.OptionsEntry
-	47, // 43: numen.v1.ManifestSetting.default:type_name -> google.protobuf.Value
-	48, // 44: numen.v1.ManifestSetting.options:type_name -> google.protobuf.ListValue
-	30, // 45: numen.v1.ManifestSetting.options_by:type_name -> numen.v1.ManifestOptionsBy
-	31, // 46: numen.v1.ManifestSetting.when:type_name -> numen.v1.ManifestCondition
-	48, // 47: numen.v1.ManifestNoteType.headings:type_name -> google.protobuf.ListValue
-	34, // 48: numen.v1.ManifestCommand.arguments:type_name -> numen.v1.ManifestCommandArgument
-	35, // 49: numen.v1.ManifestCommand.answers:type_name -> numen.v1.ManifestCommandAnswers
-	36, // 50: numen.v1.ManifestCommand.warns:type_name -> numen.v1.ManifestCommandWarns
-	48, // 51: numen.v1.ManifestOptionsBy.OptionsEntry.value:type_name -> google.protobuf.ListValue
-	52, // [52:52] is the sub-list for method output_type
-	52, // [52:52] is the sub-list for method input_type
-	52, // [52:52] is the sub-list for extension type_name
-	52, // [52:52] is the sub-list for extension extendee
-	0,  // [0:52] is the sub-list for field type_name
+	28, // 42: numen.v1.ManifestBackend.requires:type_name -> numen.v1.ManifestBackendRequirement
+	47, // 43: numen.v1.ManifestOptionsBy.options:type_name -> numen.v1.ManifestOptionsBy.OptionsEntry
+	48, // 44: numen.v1.ManifestSetting.default:type_name -> google.protobuf.Value
+	49, // 45: numen.v1.ManifestSetting.options:type_name -> google.protobuf.ListValue
+	31, // 46: numen.v1.ManifestSetting.options_by:type_name -> numen.v1.ManifestOptionsBy
+	32, // 47: numen.v1.ManifestSetting.when:type_name -> numen.v1.ManifestCondition
+	49, // 48: numen.v1.ManifestNoteType.headings:type_name -> google.protobuf.ListValue
+	35, // 49: numen.v1.ManifestCommand.arguments:type_name -> numen.v1.ManifestCommandArgument
+	36, // 50: numen.v1.ManifestCommand.answers:type_name -> numen.v1.ManifestCommandAnswers
+	37, // 51: numen.v1.ManifestCommand.warns:type_name -> numen.v1.ManifestCommandWarns
+	49, // 52: numen.v1.ManifestOptionsBy.OptionsEntry.value:type_name -> google.protobuf.ListValue
+	53, // [53:53] is the sub-list for method output_type
+	53, // [53:53] is the sub-list for method input_type
+	53, // [53:53] is the sub-list for extension type_name
+	53, // [53:53] is the sub-list for extension extendee
+	0,  // [0:53] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_manifest_proto_init() }
@@ -4148,15 +4206,15 @@ func file_numen_v1_manifest_proto_init() {
 		(*ManifestSlotEntry_View)(nil),
 		(*ManifestSlotEntry_Submenu)(nil),
 	}
-	file_numen_v1_manifest_proto_msgTypes[32].OneofWrappers = []any{}
 	file_numen_v1_manifest_proto_msgTypes[33].OneofWrappers = []any{}
+	file_numen_v1_manifest_proto_msgTypes[34].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_manifest_proto_rawDesc), len(file_numen_v1_manifest_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   47,
+			NumMessages:   48,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

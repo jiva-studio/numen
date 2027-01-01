@@ -417,7 +417,7 @@ func TestAPluginThatRequiresTheIdentityServesOnADeviceWithOne(t *testing.T) {
 	if err := keys.SetKey(t.Context(), "identity", "the identity of this device"); err != nil {
 		t.Fatal(err)
 	}
-	writePlugin(t, `{"id":"org.example.atlas","name":"Atlas","version":"1.0.0","backend":{"entrypoint":"bin/atlas","requires":["identity"]}}`)
+	writePlugin(t, `{"id":"org.example.atlas","name":"Atlas","version":"1.0.0","backend":{"entrypoint":"bin/atlas","requires":[{"name":"identity"}]}}`)
 
 	services := NewPluginServices(TargetNotes, "")
 	stopPlugins(t, services)

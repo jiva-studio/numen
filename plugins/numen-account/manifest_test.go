@@ -26,14 +26,19 @@ func TestManifestRunsWithTheIdentityAndIsOnByDefault(t *testing.T) {
 	var manifest struct {
 		IsOffByDefault *bool `json:"isOffByDefault"`
 		Backend        struct {
-			Lifecycle string   `json:"lifecycle"`
-			Requires  []string `json:"requires"`
+			Lifecycle string `json:"lifecycle"`
+			Requires  []struct {
+				Name string `json:"name"`
+				When string `json:"when"`
+			} `json:"requires"`
 		} `json:"backend"`
 	}
 	if err := json.Unmarshal(account.Manifest, &manifest); err != nil {
 		t.Fatal(err)
 	}
-	if manifest.IsOffByDefault != nil || manifest.Backend.Lifecycle != "persistent" || !slices.Equal(manifest.Backend.Requires, []string{"identity"}) {
+	requires := manifest.Backend.Requires
+	if manifest.IsOffByDefault != nil || manifest.Backend.Lifecycle != "persistent" || len(requires) != 1 ||
+		requires[0].Name != "identity" || requires[0].When != "app.target != 'mobile.notes' || activation.kind != 'call'" {
 		t.Errorf("manifest = %+v, want a persistent backend that requires the identity and no isOffByDefault", manifest)
 	}
 }
