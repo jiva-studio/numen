@@ -5,11 +5,21 @@
   "protocol": 1,
   "description": "plugin.description",
   "capabilities": [],
-  "targets": [
-    "desktop.notes",
-    "mobile.notes"
-  ],
+  "targets": ["desktop.notes", "mobile.notes"],
   "contributes": {
+    "commands": [
+      {
+        "id": "image.insert",
+        "title": "command.insert",
+        "icon": "image-plus",
+        "when": "target.isNote"
+      },
+      {
+        "id": "image.findUnused",
+        "title": "command.unused",
+        "icon": "image"
+      }
+    ],
     "editor": {
       "extensions": [
         {
@@ -22,9 +32,6 @@
     "feature": "plugin.feature",
     "category": "views"
   },
-  "permissions": [
-    "vault:read",
-    "vault:write"
-  ],
+  "permissions": ["vault:read", "vault:write"],
   "frontend": {}
 }

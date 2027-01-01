@@ -1,0 +1,47 @@
+import { definePlugin, type HostServices, type PluginContext } from '@numen/plugin-sdk'
+import { findUnusedImages } from './api/unused'
+import { t } from './lib/t'
+import { createInsertion } from './ui/insertion'
+import { createPictures } from './ui/picture'
+
+function registerUnusedCommand(plugin: PluginContext, host: HostServices): void {
+  const { attachments, notes } = host.vault
+  if (!attachments || !notes) return
+  plugin.register.addCommand({
+    id: 'image.findUnused',
+    handler: async () => {
+      try {
+        const paths = await findUnusedImages(attachments, notes)
+        host.ui.notices.show(paths.length ? paths.join('\n') : t('unused.empty'))
+      } catch {
+        host.ui.notices.show(t('error.scan'), 'error')
+      }
+    },
+  })
+}
+
+export function activate(plugin: PluginContext, host: HostServices): void {
+  const { attachments, vaults } = host.vault
+  const { renderer, refresh } = createPictures(attachments)
+  const canWrite = plugin.identity.hasPermission?.('vault:write') !== false
+  const insertion =
+    attachments && canWrite
+      ? createInsertion({ files: attachments, vaults, notices: host.ui.notices })
+      : undefined
+  plugin.register.addEditorExtension?.({
+    id: 'images',
+    renderers: [renderer],
+    ...(insertion && { extension: insertion.extension }),
+  })
+  host.events.onVaultChange((event) => refresh(event.vaultPath ? undefined : event.paths))
+  attachments?.watchDownloads?.(refresh)
+  if (insertion) {
+    plugin.register.addCommand({
+      id: 'image.insert',
+      handler: (note) => insertion.choose(note.path),
+    })
+  }
+  registerUnusedCommand(plugin, host)
+}
+
+export default definePlugin({ activate })

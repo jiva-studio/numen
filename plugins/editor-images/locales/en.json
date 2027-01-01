@@ -1,4 +1,10 @@
 {
   "plugin.description": "Show images and add them to notes",
-  "plugin.feature": "Images"
+  "plugin.feature": "Images",
+  "command.insert": "Insert image",
+  "command.unused": "Find images not linked from notes",
+  "unused.empty": "Every image has a link from a note.",
+  "error.read": "The image could not be read.",
+  "error.write": "The image could not be added to the note.",
+  "error.scan": "The vault could not be checked for unused images."
 }
