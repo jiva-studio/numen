@@ -132,7 +132,7 @@ func TestAScanReportsANoteMovedAndEditedWhileTheAppWasOffAsMovedAndChanged(t *te
 	runScan(t, scanner(vaultreader.Readers{}, db), v)
 
 	changes := listChangesAfter(t, db, v, after)
-	want := []string{"science/Entropy.md file.changed", "science/Entropy.md file.moved"}
+	want := []string{"science/Entropy.md file.changed", "science/Entropy.md file.indexed", "science/Entropy.md file.moved"}
 	if got := getChangeLines(changes); !slices.Equal(got, want) {
 		t.Fatalf("the feed holds %v, want %v", got, want)
 	}
@@ -228,7 +228,7 @@ func TestAScanReportsANoteMovedAndEditedToTheSameSizeAndTimeAsMovedAndChanged(t 
 	runScan(t, scanner(vaultreader.Readers{}, db), v)
 
 	changes := listChangesAfter(t, db, v, after)
-	want := []string{"science/Entropy.md file.changed", "science/Entropy.md file.moved"}
+	want := []string{"science/Entropy.md file.changed", "science/Entropy.md file.indexed", "science/Entropy.md file.moved"}
 	if got := getChangeLines(changes); !slices.Equal(got, want) {
 		t.Fatalf("the feed holds %v, want %v", got, want)
 	}
@@ -260,7 +260,7 @@ func TestARefreshReindexesANoteMovedAndEditedToTheSameSizeAndTime(t *testing.T) 
 	}
 
 	changes := listChangesAfter(t, db, v, after)
-	want := []string{"science/Entropy.md file.changed", "science/Entropy.md file.moved"}
+	want := []string{"science/Entropy.md file.changed", "science/Entropy.md file.indexed", "science/Entropy.md file.moved"}
 	if got := getChangeLines(changes); !slices.Equal(got, want) {
 		t.Fatalf("the feed holds %v, want %v", got, want)
 	}

@@ -8,6 +8,9 @@ const EventFileAdded = "file.added"
 // EventFileChanged is the event raised when the content of a file of the vault changes.
 const EventFileChanged = "file.changed"
 
+// EventFileIndexed is the event raised when the index holds the chunks, words and any required vectors of a file for the current search model.
+const EventFileIndexed = "file.indexed"
+
 // EventFileMoved is the event raised when a file of the vault gets another path and keeps its content.
 const EventFileMoved = "file.moved"
 

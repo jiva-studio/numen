@@ -17,7 +17,7 @@ var ErrInvalidQuery = errors.New("invalid file change query")
 func GetEvents() []string {
 	return []string{
 		manifest.EventFileAdded, manifest.EventFileChanged, manifest.EventFileMoved,
-		manifest.EventFileRemoved, manifest.EventNoteFrontmatterChanged,
+		manifest.EventFileRemoved, manifest.EventFileIndexed, manifest.EventNoteFrontmatterChanged,
 	}
 }
 

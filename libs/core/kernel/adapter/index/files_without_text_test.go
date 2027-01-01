@@ -206,7 +206,7 @@ func TestPDFTextAddedLaterIsChunked(t *testing.T) {
 	if res.Extracted != 1 || len(chunksOf(t, f.db, f.v, "books/river.pdf")) == 0 {
 		t.Errorf("the text supplied for the PDF was not cut: %+v", res)
 	}
-	if got := getEvents(listChanges(t, f.db, f.v, head.Cursor.Seq)); len(got) != 0 {
+	if got := getEvents(listChanges(t, f.db, f.v, head.Cursor.Seq)); !slices.Equal(got, []string{"books/river.pdf file.indexed"}) {
 		t.Errorf("cutting the text supplied for the PDF stored the changes %v", got)
 	}
 }

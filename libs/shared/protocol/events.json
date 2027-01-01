@@ -7,6 +7,11 @@
       "isTrigger": true
     },
     { "name": "file.changed", "about": "the content of a file of the vault changes", "isTrigger": true },
+    {
+      "name": "file.indexed",
+      "about": "the index holds the chunks, words and any required vectors of a file for the current search model",
+      "isTrigger": false
+    },
     { "name": "file.moved", "about": "a file of the vault gets another path and keeps its content", "isTrigger": false },
     { "name": "file.removed", "about": "a file is removed from the vault", "isTrigger": false },
     {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/changefeed"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 )
@@ -50,14 +51,27 @@ func (d *VectorIndex) ApplyMinChunkLength(ctx context.Context, length int, recip
 	d.applied.mu.Lock()
 	defer d.applied.mu.Unlock()
 	before := d.minimum.Swap(int64(length))
-	if length == 0 || (before == int64(length) && d.applied.recipe == recipe) {
-		d.applied.recipe = recipe
+	if before == int64(length) && d.applied.recipe == recipe {
 		return 0, nil
 	}
-	removed, err := d.deleteShortVectors(ctx, length, recipe)
-	if err != nil {
-		d.minimum.Swap(before)
-		return 0, err
+	var removed int64
+	if length > 0 {
+		var err error
+		removed, err = d.deleteShortVectors(ctx, length, recipe)
+		if err != nil {
+			d.minimum.Swap(before)
+			return 0, err
+		}
+	}
+	if d.feed != nil {
+		d.feed.SetSearchModel(changefeed.SearchModel{Recipe: recipe, Minimum: length})
+	}
+	if d.feed != nil && d.applied.recipe != "" {
+		if err := d.feed.RecheckIndexed(ctx, d.write); err != nil {
+			d.minimum.Swap(before)
+			d.feed.SetSearchModel(changefeed.SearchModel{Recipe: d.applied.recipe, Minimum: int(before)})
+			return 0, err
+		}
 	}
 	d.applied.recipe = recipe
 	return removed, nil

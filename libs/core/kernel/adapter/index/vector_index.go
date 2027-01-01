@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"sync"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/changefeed"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
 )
 
@@ -12,6 +13,7 @@ import (
 // takes the write pool.
 type VectorIndex struct {
 	write   *sql.DB
+	feed    *changefeed.Changes
 	minimum *chunk.Minimum
 	applied *appliedMinimum
 }

@@ -2,9 +2,11 @@ package chunk
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // Vector is one chunk's embedding in both stored representations.
@@ -54,14 +56,64 @@ func (r *Repository) SaveVectorsInBatches(ctx context.Context, vectors []Vector,
 }
 
 func (r *Repository) saveBatch(ctx context.Context, vectors []Vector) error {
-	return sqlwrite.RunInTransaction(ctx, r.db, func(tx *sqlwrite.Transaction) error {
-		for _, v := range vectors {
-			if err := saveVector(ctx, tx, v); err != nil {
-				return err
-			}
+	var changed []domain.VaultID
+	err := sqlwrite.RunInTransaction(ctx, r.db, func(tx *sqlwrite.Transaction) error {
+		written, err := r.writeVectors(ctx, tx, vectors)
+		if err != nil || len(written) == 0 {
+			changed = nil
+			return err
 		}
-		return nil
+		changed, err = r.recordIndexedFiles(ctx, tx, written)
+		return err
 	})
+	if err != nil {
+		return err
+	}
+	for _, vault := range changed {
+		r.feed.Publish(vault)
+	}
+	return nil
+}
+
+func (r *Repository) writeVectors(ctx context.Context, tx *sqlwrite.Transaction, vectors []Vector) ([]int64, error) {
+	var recipe string
+	if r.feed != nil {
+		recipe = r.feed.GetSearchModel().Recipe
+	}
+	var written []int64
+	for _, v := range vectors {
+		current, err := isCurrentChunk(ctx, tx, v)
+		if err != nil {
+			return nil, err
+		}
+		if !current {
+			continue
+		}
+		if err := saveVector(ctx, tx, v); err != nil {
+			return nil, err
+		}
+		if recipe != "" && recipe == v.Recipe {
+			written = append(written, v.Chunk)
+		}
+	}
+	return written, nil
+}
+
+func (r *Repository) recordIndexedFiles(ctx context.Context, tx *sqlwrite.Transaction, written []int64) (_ []domain.VaultID, err error) {
+	ids, err := json.Marshal(written)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := tx.QueryContext(ctx, getStatement("vector_sources"), string(ids))
+	if err != nil {
+		return nil, fmt.Errorf("read sources of stored vectors: %w", err)
+	}
+	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
+	changed, err := r.feed.RecordIndexedFiles(ctx, tx, rows)
+	if err != nil {
+		return nil, err
+	}
+	return changed, rows.Err()
 }
 
 func deleteOrphanVectors(ctx context.Context, tx *sqlwrite.Transaction, texts []string) error {
@@ -85,13 +137,6 @@ func isCurrentChunk(ctx context.Context, tx *sqlwrite.Transaction, v Vector) (bo
 }
 
 func saveVector(ctx context.Context, tx *sqlwrite.Transaction, v Vector) error {
-	current, err := isCurrentChunk(ctx, tx, v)
-	if err != nil {
-		return err
-	}
-	if !current {
-		return nil
-	}
 	// The coarse index takes no conflict clause, so a row that is being
 	// replaced is removed first.
 	if err := exec(ctx, tx, "delete_vec", v.Chunk); err != nil {

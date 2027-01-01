@@ -421,6 +421,26 @@ func TestReadFrontmatter(t *testing.T) {
 	}
 }
 
+func TestListFileChangesAcceptsIndexedFiles(t *testing.T) {
+	head := filechange.Head{Cursor: filechange.Cursor{FeedID: "garden", Seq: 2}}
+	uc := query.NewListFileChanges(stubFeed{
+		head: head,
+		changes: []filechange.Change{
+			{SourceID: 7, Path: "river.md", Event: "file.indexed", Seq: 2},
+		},
+	})
+	page, err := uc.Execute(t.Context(), getTestVault(), filechange.Query{
+		Events: []string{"file.indexed", "file.removed"},
+		Since:  filechange.Cursor{FeedID: "garden", Seq: 1},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Changes) != 1 || page.Changes[0].SourceID != 7 || page.Next != head.Cursor {
+		t.Fatalf("unexpected page: %+v", page)
+	}
+}
+
 func TestListFileChanges(t *testing.T) {
 	validEvents := []string{manifest.EventFileAdded}
 	head := filechange.Head{Cursor: filechange.Cursor{FeedID: "f1", Seq: 10}, TrimmedSeq: 2}
