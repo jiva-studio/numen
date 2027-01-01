@@ -57,15 +57,32 @@ func combineMnemonics(mnemonics []string, passphrase string) ([]byte, error) {
 	return slip39.Combine(shares, []byte(passphrase))
 }
 
-func TestVectors_FileHas45Cases(t *testing.T) {
+func TestOfficialVectors(t *testing.T) {
 	t.Parallel()
-	if got := len(readVectors(t)); got != 45 {
-		t.Fatalf("testdata/vectors.json has %d cases, want 45", got)
+	vectors := readVectors(t)
+	if len(vectors) != 45 {
+		t.Fatalf("testdata/vectors.json has %d cases, want 45", len(vectors))
 	}
+	t.Run("Combine", func(t *testing.T) {
+		t.Parallel()
+		checkCombineVectors(t, vectors)
+	})
+	t.Run("Extendable", func(t *testing.T) {
+		t.Parallel()
+		checkExtendableVector(t, vectors[41])
+	})
+	t.Run("Threshold", func(t *testing.T) {
+		t.Parallel()
+		checkThresholdVector(t, vectors[16])
+	})
+	t.Run("MnemonicOf33Words", func(t *testing.T) {
+		t.Parallel()
+		checkMnemonic(t, strings.Fields(vectors[22].Mnemonics[0]))
+	})
 }
 
-func TestCombine_PassesTheOfficialVectors(t *testing.T) {
-	t.Parallel()
+func checkCombineVectors(t *testing.T, vectors []vector) {
+	t.Helper()
 	expectedErrors := map[int]error{
 		2:  slip39.ErrChecksum,
 		3:  slip39.ErrPadding,
@@ -83,7 +100,7 @@ func TestCombine_PassesTheOfficialVectors(t *testing.T) {
 		32: slip39.ErrDigest,
 		39: slip39.ErrWordCount,
 	}
-	for i, v := range readVectors(t) {
+	for i, v := range vectors {
 		t.Run(v.Title, func(t *testing.T) {
 			t.Parallel()
 			secret, err := combineMnemonics(v.Mnemonics, vectorPassphrase)
@@ -106,9 +123,8 @@ func TestCombine_PassesTheOfficialVectors(t *testing.T) {
 	}
 }
 
-func TestParseShare_ReadsTheFieldsOfAnExtendableVector(t *testing.T) {
-	t.Parallel()
-	v := readVectors(t)[41]
+func checkExtendableVector(t *testing.T, v vector) {
+	t.Helper()
 	share, err := slip39.ParseShare(strings.Fields(v.Mnemonics[0]))
 	if err != nil {
 		t.Fatal(err)
@@ -124,9 +140,8 @@ func TestParseShare_ReadsTheFieldsOfAnExtendableVector(t *testing.T) {
 	}
 }
 
-func TestParseShare_ReadsTheFieldsOfAThresholdVector(t *testing.T) {
-	t.Parallel()
-	v := readVectors(t)[16]
+func checkThresholdVector(t *testing.T, v vector) {
+	t.Helper()
 	for _, mnemonic := range v.Mnemonics {
 		share, err := slip39.ParseShare(strings.Fields(mnemonic))
 		if err != nil {
