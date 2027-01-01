@@ -1,9 +1,13 @@
 package vaultwriter
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // The lock map is never pruned, so what bounds it is what can be a key. A key
@@ -28,5 +32,52 @@ func TestEverySpellingOfAVaultRootIsTheOneLock(t *testing.T) {
 		if got := locks.getLock(spelling); got != want {
 			t.Errorf("%q is locked under a second lock of its own", spelling)
 		}
+	}
+}
+
+func TestLocksReturnErrorsWithoutAcquiringTheVault(t *testing.T) {
+	t.Parallel()
+	v := domain.Vault{Path: t.TempDir()}
+	empty := VaultWriters{}
+	for _, acquire := range []func(context.Context, domain.Vault) (func(), error){empty.Lock, empty.LockMove, empty.ExcludeMoves} {
+		release, err := acquire(t.Context(), v)
+		if release != nil || !errors.Is(err, ErrNoLocks) {
+			t.Errorf("acquiring without locks returned a release function or the wrong error: %v", err)
+		}
+	}
+	writers := VaultWriters{Locks: NewLocks()}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	for _, acquire := range []func(context.Context, domain.Vault) (func(), error){writers.Lock, writers.LockMove, writers.ExcludeMoves} {
+		release, err := acquire(ctx, v)
+		if release != nil || !errors.Is(err, context.Canceled) {
+			t.Errorf("acquiring after cancellation returned a release function or the wrong error: %v", err)
+		}
+	}
+}
+
+func TestMoveLocksShareOneUnitAndExcludeAllMoves(t *testing.T) {
+	t.Parallel()
+	v := domain.Vault{Path: t.TempDir()}
+	writers := VaultWriters{Locks: NewLocks()}
+	moves := writers.Locks.getLock(v.Path).moves
+	release, err := writers.LockMove(t.Context(), v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !moves.TryAcquire(maxMoves - 1) {
+		release()
+		t.Fatal("a move reserved more than one unit")
+	}
+	moves.Release(maxMoves - 1)
+	release()
+	exclude, err := writers.ExcludeMoves(t.Context(), v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer exclude()
+	if moves.TryAcquire(1) {
+		moves.Release(1)
+		t.Error("a move was allowed during exclusion")
 	}
 }
