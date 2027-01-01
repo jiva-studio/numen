@@ -7,13 +7,18 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 type candidatePlaces struct {
-	stubChunkPlaces
+	stubVectorQueries
 	err      error
 	requests [][]domain.ChunkID
+}
+
+func (p *candidatePlaces) ListSmallChunks(context.Context, domain.VaultID, []domain.ChunkID) ([]source.SmallChunk, error) {
+	return nil, p.err
 }
 
 func (p *candidatePlaces) GetEnclosingResults(_ context.Context, _ domain.VaultID, ids []domain.ChunkID) ([]domain.SearchResult, error) {
