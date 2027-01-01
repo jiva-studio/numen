@@ -15,10 +15,11 @@ function revealSource(view: EditorView, element: HTMLElement, length: number): v
   view.focus()
 }
 
+// CodeMirror can reuse the same element for a new, equal widget.
+const disposals = new WeakMap<HTMLElement, () => void>()
+
 /** Each call owns its output until CodeMirror removes the widget. */
 export class RenderWidget extends WidgetType {
-  private readonly dispose = new WeakMap<HTMLElement, () => void>()
-
   constructor(
     readonly owner: EditorExtensionEntry,
     readonly renderer: EditorRenderer,
@@ -44,7 +45,7 @@ export class RenderWidget extends WidgetType {
     let result: Disposable | undefined
     const onClick = () => revealSource(view, element, this.input.source.length)
     element.addEventListener('click', onClick)
-    this.dispose.set(element, () => {
+    disposals.set(element, () => {
       controller.abort()
       element.removeEventListener('click', onClick)
       result?.dispose()
@@ -78,7 +79,8 @@ export class RenderWidget extends WidgetType {
   }
 
   override destroy(element: HTMLElement): void {
-    this.dispose.get(element)?.()
-    this.dispose.delete(element)
+    const dispose = disposals.get(element)
+    disposals.delete(element)
+    dispose?.()
   }
 }

@@ -16,32 +16,45 @@ function showLocalImage(
   let url: string | undefined
   let isDisposed = false
   let isReading = false
+  let needsRefresh = false
   const release = () => {
     if (url) URL.revokeObjectURL(url)
     url = undefined
   }
   const load = async () => {
-    if (isDisposed || signal.aborted || isReading) return
-    isReading = true
-    try {
-      const result = await files.readBytes(path)
-      if (isDisposed || signal.aborted) return
-      if (!result.ok) throw new Error(t('error.read'))
-      release()
-      const bytes = new Uint8Array(result.value)
-      url = URL.createObjectURL(new Blob([bytes], { type: getImageType(path) ?? '' }))
-      picture.src = url
-    } finally {
-      isReading = false
-    }
+    const result = await files.readBytes(path)
+    if (isDisposed || signal.aborted || needsRefresh) return
+    if (!result.ok) throw new Error(t('error.read'))
+    release()
+    const bytes = new Uint8Array(result.value)
+    url = URL.createObjectURL(new Blob([bytes], { type: getImageType(path) ?? '' }))
+    picture.src = url
   }
-  const refresh = () =>
-    runInBackground(load(), () => {
-      if (isDisposed || signal.aborted) return
-      release()
-      picture.removeAttribute('src')
-      picture.classList.add('cm-picture-lost')
-    })
+  const refresh = () => {
+    if (isDisposed || signal.aborted) return
+    if (isReading) {
+      needsRefresh = true
+      return
+    }
+    isReading = true
+    needsRefresh = false
+    const finish = () => {
+      isReading = false
+      if (needsRefresh) refresh()
+    }
+    runInBackground(
+      load().then(finish, (error: unknown) => {
+        if (!needsRefresh && !isDisposed && !signal.aborted) throw error
+        finish()
+      }),
+      () => {
+        isReading = false
+        release()
+        picture.removeAttribute('src')
+        picture.classList.add('cm-picture-lost')
+      },
+    )
+  }
   const listeners = refreshes.get(path) ?? new Set<Refresh>()
   listeners.add(refresh)
   refreshes.set(path, listeners)

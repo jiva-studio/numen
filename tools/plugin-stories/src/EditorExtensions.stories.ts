@@ -241,6 +241,36 @@ export const ChecksTaskInCallout: Story = {
   },
 }
 
+/** The source of a broken diagram and formula stays editable alongside the other blocks. */
+export const RepairsInvalidSource: Story = {
+  tags: ['behavior'],
+  play: async ({ canvasElement, loaded }) => {
+    if (!('__vitest_browser__' in window)) return
+    const editor = getEditor(canvasElement)
+    await checkExtensions(editor)
+    const original = loaded.host.readBody()
+    const broken = original
+      .replace('flowchart LR', 'unknown diagram')
+      .replace('d = (d_1 + d_2) / 2', '\\frac{1}{')
+    loaded.state.updateBody(broken)
+    await waitFor(
+      async () => {
+        const errors = editor.querySelectorAll('.cm-render-error')
+        await expect(errors).toHaveLength(2)
+        await expect(errors[0]).toHaveTextContent('unknown diagram')
+        await expect(errors[1]).toHaveTextContent('\\frac{1}{')
+        await expect(editor.querySelectorAll('.katex')).toHaveLength(1)
+        await expect(editor.querySelector('.cm-table td')).toHaveTextContent('North shore')
+      },
+      { timeout: 10000 },
+    )
+    await expect(loaded.host.readBody()).toBe(broken)
+    loaded.state.updateBody(original)
+    await checkExtensions(editor)
+    await expect(editor.querySelector('.cm-render-error')).toBeNull()
+  },
+}
+
 /** Clicking a rendered image, diagram or formula opens its source for editing. */
 export const EditsRenderedSource: Story = {
   tags: ['behavior'],

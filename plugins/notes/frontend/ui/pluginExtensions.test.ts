@@ -13,6 +13,7 @@ import {
   type NoteEditorEnvironment,
 } from '../model/createNoteEditorEnvironment'
 import { createPluginExtensions } from '../model/pluginExtensions'
+import { RenderWidget } from '../editor/model/live/renderer'
 
 const NOTE = 'first line\nsecond line\n\nelsewhere'
 
@@ -147,6 +148,33 @@ describe('the extensions other plugins add to the editor', () => {
     const { view, wrapper } = mountNote(host.environment, body)
     expect(view.contentDOM.querySelector('[data-diagram]')?.textContent).toBe('oneA\n\n  B')
     expect(view.state.doc.toString()).toBe(body)
+    wrapper.unmount()
+  })
+
+  it('releases the rendered element once after CodeMirror reuses it for an equal widget', async () => {
+    const { view, wrapper } = mountNote(createHost().environment, NOTE)
+    const owner = diagram('one')
+    const dispose = vi.fn()
+    const renderer = {
+      node: 'Image',
+      display: 'inline' as const,
+      render: () => ({ dispose }),
+    }
+    const input = {
+      path: 'a.md',
+      source: '![Lake](lake.png)',
+      text: '![Lake](lake.png)',
+      isReadOnly: false,
+      language: '',
+    }
+    const first = new RenderWidget(owner, renderer, input)
+    const next = new RenderWidget(owner, renderer, input)
+    const element = first.toDOM(view)
+    await flushPromises()
+    expect(next.eq(first)).toBe(true)
+    next.destroy(element)
+    first.destroy(element)
+    expect(dispose).toHaveBeenCalledTimes(1)
     wrapper.unmount()
   })
 
