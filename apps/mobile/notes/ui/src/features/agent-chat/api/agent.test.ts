@@ -4,6 +4,7 @@
  * health items it is given.
  */
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { create, fromBinary, toBinary, type MessageInitShape } from '@bufbuild/protobuf'
 import {
   createBearerTransport,
@@ -13,7 +14,8 @@ import {
 import { createCoreTransport, type CoreAnswers } from '@numen/core-client/testing'
 import { acp } from '@numen/plugin-sdk/contracts'
 import { createAgentClients } from '@/shared/api/clients'
-import { formatErrorCode } from '@/shared/api/errors'
+import { formatErrorCode, setFailureLog } from '@/shared/api/errors'
+import { t } from '@/shared/lib/t'
 import type { AgentScreenContext, LiveTurn } from '../lib/chat'
 import { createAgentApi } from './agent'
 
@@ -21,12 +23,14 @@ type CallRequest = Parameters<NonNullable<NonNullable<CoreAnswers['connectionCal
 type UndoChangeSet = NonNullable<NonNullable<CoreAnswers['history']>['undoChangeSet']>
 type UndoRequest = Parameters<UndoChangeSet>[0]
 
-// The values of ErrorCode, FailureReason and HealthSeverity of numen.v1, which a window reads through @numen/core-client
+// The values of Priority, ErrorCode, FailureReason and HealthSeverity of numen.v1, which a window reads through @numen/core-client
 // only.
+const INTERACTIVE = 1
 const NO_CONNECTION = 21
-const NOT_FOUND = 2
+const NOT_FOUND = 1
 const ALL_FAILED = 22
 const STOPPED = 23
+const REJECTED_KEY = 1
 const PAYMENT_REQUIRED = 2
 const RATE_LIMITED = 3
 const UNAVAILABLE = 4
@@ -52,6 +56,7 @@ const LIMITED = {
 }
 
 const HERON = { connectionId: 'numen-agent', value: 'example/heron', title: 'Heron' }
+const QUESTION = { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON }
 
 const toFrame = (update: MessageInitShape<typeof acp.TaskFrameSchema>['update']) => ({
   frame: {
@@ -92,6 +97,7 @@ function createAgentCore(
 ) {
   const calls: CallRequest[] = []
   const undos: UndoRequest[] = []
+  const listChanges = vi.fn(() => ({ error: NOT_FOUND }))
   const transport = createCoreTransport({
     connectionCalls: {
       call: async function* (request) {
@@ -103,6 +109,7 @@ function createAgentCore(
       },
       listRows: () => ({
         rows: [
+          { connectionId: 'other', fields: [] },
           {
             connectionId: 'numen-agent',
             connectionName: 'Numen agent',
@@ -128,6 +135,7 @@ function createAgentCore(
       },
     },
     history: {
+      listChanges,
       undoChangeSet: (request, context) => {
         undos.push(request)
         return undoChangeSet(request, context)
@@ -147,6 +155,7 @@ function createAgentCore(
   return {
     calls,
     undos,
+    listChanges,
     agent: createAgentApi(createAgentClients(transport), readLimitLine),
   }
 }
@@ -154,15 +163,14 @@ function createAgentCore(
 describe('the agent of the core', () => {
   it('runs the task of the shell for the chat and the vault, with the model chosen', async () => {
     const core = createAgentCore([DONE])
-    await core.agent.ask(
-      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON },
-      () => undefined,
-    )
+    const earlier = acp.createEarlierTurn('What is planted?', 'Beans')
+    await core.agent.ask({ ...QUESTION, earlier }, () => undefined)
 
     const [call] = core.calls
     expect(call).toMatchObject({
       pluginId: 'app',
       operation: 'acp.task',
+      priority: INTERACTIVE,
       preferredRow: {
         connectionId: 'numen-agent',
         options: { model: 'example/heron' },
@@ -171,9 +179,10 @@ describe('the agent of the core', () => {
     })
     expect(fromBinary(acp.TaskRequestSchema, call!.payload)).toMatchObject({
       prompt: 'Add peas',
+      history: earlier,
       conversation: 'march',
       vaultId: 'garden',
-      toolContext: {},
+      toolContext: { 'app/chatId': 'march' },
     })
   })
 
@@ -195,6 +204,85 @@ describe('the agent of the core', () => {
       contextNotes: [],
       toolContext: { 'app/screen': '{"kind":"plex","notePath":"Beds/Compost.md"}' },
     })
+  })
+
+  it.each([
+    ['  ', '  Second'],
+    ['First', 'First\n\nSecond'],
+    [' First ', ' First \n\nSecond'],
+  ])('separates consecutive messages after %j', async (first, text) => {
+    const core = createAgentCore([
+      toFrame({ case: 'agentMessageChunk', value: { messageId: 'one', text: first } }),
+      toFrame({ case: 'agentMessageChunk', value: { messageId: 'two', text: 'Second' } }),
+      DONE,
+    ])
+    expect(await core.agent.ask(QUESTION, () => undefined)).toStrictEqual({
+      ok: true,
+      value: { text },
+    })
+  })
+
+  it('ignores progress updates until the write completes and measures the first visible text', async () => {
+    const update = (status: acp.ToolCallStatus) =>
+      toFrame({ case: 'toolCallUpdate', value: { toolCallId: 'one', status } })
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(100)
+    onTestFinished(() => clock.mockRestore())
+    const core = createAgentCore(
+      [
+        toFrame({ case: 'toolCall', value: WRITE }),
+        update(acp.ToolCallStatus.IN_PROGRESS),
+        update(acp.ToolCallStatus.COMPLETED),
+        toFrame({ case: 'agentMessageChunk', value: { text: ' ' } }),
+        toFrame({ case: 'agentMessageChunk', value: { text: 'Done' } }),
+        DONE,
+      ],
+      (index) => clock.mockReturnValue(110 + index * 10),
+    )
+    await core.agent.ask(QUESTION, () => undefined)
+    expect(performance.getEntriesByName('numen.agent.first-write-duration')).toMatchObject([
+      { startTime: 110, duration: 20 },
+    ])
+    expect(performance.getEntriesByName('numen.agent.post-tool-first-text')).toMatchObject([
+      { startTime: 130, duration: 20 },
+    ])
+  })
+
+  it('records the end of a failed tool before measuring the next text', async () => {
+    const update = (toolCallId: string, status: acp.ToolCallStatus) =>
+      toFrame({ case: 'toolCallUpdate', value: { toolCallId, status } })
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(100)
+    onTestFinished(() => clock.mockRestore())
+    const core = createAgentCore(
+      [
+        toFrame({ case: 'toolCall', value: WRITE }),
+        update('one', acp.ToolCallStatus.COMPLETED),
+        toFrame({ case: 'toolCall', value: READ }),
+        update('two', acp.ToolCallStatus.FAILED),
+        toFrame({ case: 'agentMessageChunk', value: { text: 'Done' } }),
+        DONE,
+      ],
+      (index) => clock.mockReturnValue(110 + index * 10),
+    )
+    await core.agent.ask(QUESTION, () => undefined)
+    expect(performance.getEntriesByName('numen.agent.post-tool-first-text')).toMatchObject([
+      { startTime: 140, duration: 10 },
+    ])
+  })
+
+  it('skips the change history for a completed read', async () => {
+    const core = createAgentCore([
+      toFrame({ case: 'toolCall', value: READ }),
+      toFrame({
+        case: 'toolCallUpdate',
+        value: { toolCallId: 'two', status: acp.ToolCallStatus.COMPLETED },
+      }),
+      DONE,
+    ])
+    expect(await core.agent.ask(QUESTION, () => undefined)).toStrictEqual({
+      ok: true,
+      value: { text: '' },
+    })
+    expect(core.listChanges).not.toHaveBeenCalled()
   })
 
   const SCREENS: readonly AgentScreenContext[] = [
@@ -465,6 +553,79 @@ describe('the agent of the core', () => {
     expect(reply).toStrictEqual({ ok: false, error: 'No connection answers the agent' })
   })
 
+  it('reports a stopped task without a row failure as a partial reply', async () => {
+    const core = createAgentCore([
+      toFrame({ case: 'agentMessageChunk', value: { text: 'Added' } }),
+      { frame: { case: 'failure', value: { error: STOPPED, detail: '', failures: [] } } },
+    ])
+    expect(await core.agent.ask(QUESTION, () => undefined)).toStrictEqual({
+      ok: true,
+      value: { text: 'Added', isStopped: true },
+    })
+  })
+
+  it('keeps the text of a canceled task', async () => {
+    const core = createAgentCore([
+      toFrame({ case: 'agentMessageChunk', value: { text: 'Added' } }),
+      {
+        frame: {
+          case: 'done',
+          value: toBinary(
+            acp.TaskDoneSchema,
+            create(acp.TaskDoneSchema, { stopReason: acp.StopReason.CANCELED }),
+          ),
+        },
+      },
+    ])
+    expect(await core.agent.ask(QUESTION, () => undefined)).toStrictEqual({
+      ok: true,
+      value: { text: 'Added', isStopped: true },
+    })
+  })
+
+  it('clears the live reply when the stream fails before its terminal frame', async () => {
+    const core = createAgentCore([toFrame({ case: 'agentMessageChunk', value: { text: 'Added' } })])
+    const show = vi.fn()
+    expect(await core.agent.ask(QUESTION, show)).toMatchObject({ ok: false })
+    expect(show).toHaveBeenLastCalledWith({ text: '', step: '', isRunning: false })
+  })
+
+  it('logs the row failure and uses the last reason for the message', async () => {
+    const log = vi.fn()
+    setFailureLog(log)
+    onTestFinished(() => setFailureLog(() => undefined))
+    const core = createAgentCore([
+      {
+        frame: {
+          case: 'failure',
+          value: {
+            error: ALL_FAILED,
+            detail: '',
+            failures: [
+              { connectionName: 'First', reason: 'offline', code: UNAVAILABLE },
+              { connectionName: 'Second', reason: 'signed out', code: REJECTED_KEY },
+            ],
+          },
+        },
+      },
+    ])
+    expect(await core.agent.ask(QUESTION, () => undefined)).toStrictEqual({
+      ok: false,
+      error: t('chat.notSignedIn'),
+    })
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('offline; signed out'))
+  })
+
+  it('uses the default error for a failure without a row reason', async () => {
+    const core = createAgentCore([
+      { frame: { case: 'failure', value: { error: ALL_FAILED, detail: '', failures: [] } } },
+    ])
+    expect(await core.agent.ask(QUESTION, () => undefined)).toStrictEqual({
+      ok: false,
+      error: t('chat.notStarted'),
+    })
+  })
+
   it('says that the model did not answer when the row gives a reason of its own', async () => {
     const core = createAgentCore([
       {
@@ -633,6 +794,41 @@ describe('the agent of the core', () => {
     expect(await core.agent.listModels()).toStrictEqual({
       ok: true,
       value: [HERON, { connectionId: 'numen-agent', value: 'example/wren', title: 'Wren' }],
+    })
+  })
+
+  it('reports a missing model row separately from a failed connection to the core', async () => {
+    const log = vi.fn()
+    setFailureLog(log)
+    onTestFinished(() => setFailureLog(() => undefined))
+    const transport = createCoreTransport({
+      connectionCalls: {
+        listRows: () => ({
+          rows: [
+            {
+              connectionId: HERON.connectionId,
+              fields: [{ key: 'model', optionsFrom: 'llm.models' }],
+            },
+          ],
+        }),
+        listRowOptions: () => ({ error: NOT_FOUND }),
+      },
+    })
+    const agent = createAgentApi(createAgentClients(transport), async () => undefined)
+    expect(await agent.listModels()).toStrictEqual({ ok: false, error: t('chat.notStarted') })
+    expect(log).toHaveBeenCalledWith(formatErrorCode(NO_CONNECTION))
+
+    const offline = createCoreTransport({
+      connectionCalls: {
+        listRows: () => {
+          throw new ConnectError('offline', Code.Unavailable)
+        },
+      },
+    })
+    const unavailable = createAgentApi(createAgentClients(offline), async () => undefined)
+    expect(await unavailable.listModels()).toStrictEqual({
+      ok: false,
+      error: 'Numen is busy; try again',
     })
   })
 })
