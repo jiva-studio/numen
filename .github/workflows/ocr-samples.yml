@@ -2,6 +2,7 @@ name: Measure OCR line scores
 on:
   push:
     branches: [ci/4863-ocr-samples]
+    paths: [plugins/engines-ocr/backend/internal/adapter/engine/recognition_samples_test.go]
 permissions:
   contents: read
 jobs:
