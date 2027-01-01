@@ -53,11 +53,14 @@ function checkEditorPermission(
 ): void {
   const { id, extension, syntax, renderers, widgets } = registration
   requireDeclaredEditorExtension(target, id)
-  const canEdit = extension !== undefined || widgets !== undefined
-  if (canEdit || !target.manifest?.permissions?.includes(WRITE)) {
-    checkPermission(target, canEdit ? WRITE : READ, 'addEditorExtension')
+  if (extension !== undefined || widgets !== undefined) {
+    checkPermission(target, WRITE, 'addEditorExtension')
+    return
   }
-  if (!canEdit && !renderers?.length && !syntax) {
+  if (!target.manifest?.permissions?.includes(WRITE)) {
+    checkPermission(target, READ, 'addEditorExtension')
+  }
+  if (!renderers?.length && !syntax) {
     throw new Error(`Plugin "${target.pluginId}" registers an empty editor extension "${id}"`)
   }
 }
