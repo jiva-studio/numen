@@ -120,9 +120,9 @@ func TestProcessDetailsEnforceTheByteAndRowLimitsBeforePublishing(t *testing.T) 
 		_, err := endpoint.ReportDetails(t.Context(), req)
 		return err
 	}
-	rows := make([]*v1.ProcessDetail, 16)
-	for i := range rows {
-		rows[i] = &v1.ProcessDetail{Label: strconv.Itoa(i), Value: strings.Repeat("é", 48)}
+	rows := make([]*v1.ProcessDetail, 0, 16)
+	for i := range 16 {
+		rows = append(rows, &v1.ProcessDetail{Label: strconv.Itoa(i), Value: strings.Repeat("é", 48)})
 	}
 	if err := report(1, rows); err != nil || published != len(rows) {
 		t.Fatalf("valid report: error = %v, published = %d", err, published)
