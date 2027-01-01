@@ -48,6 +48,17 @@ func TestReaderKeepsTheFirstErrorAfterAnInvalidLength(t *testing.T) {
 	}
 }
 
+func TestReaderPreservesAnEarlierErrorWithUnconsumedBytes(t *testing.T) {
+	t.Parallel()
+	r := reader{b: []byte{1, 'a'}, err: ErrUnsupportedVersion}
+	if got := r.sized(); got != nil {
+		t.Errorf("field after the failure = %v, want nil", got)
+	}
+	if !errors.Is(r.err, ErrUnsupportedVersion) || !bytes.Equal(r.b, []byte{1, 'a'}) {
+		t.Errorf("error = %v, remaining bytes = %v", r.err, r.b)
+	}
+}
+
 func TestReaderRejectsAFieldMissingAtTheEndOfTheInput(t *testing.T) {
 	t.Parallel()
 	r := reader{b: []byte{1}}

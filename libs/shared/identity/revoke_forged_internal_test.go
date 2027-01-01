@@ -70,6 +70,30 @@ func (f forgery) newOtherState(tb testing.TB) State {
 	return state
 }
 
+func TestRoster_RefusesIncompleteDeviceEntries(t *testing.T) {
+	t.Parallel()
+	f := newForgery(t)
+	devices := f.chain.GetRoster().devices
+	device := f.other.Public()
+	short := device
+	short.Sign = short.Sign[:len(short.Sign)-1]
+	tests := []struct {
+		name  string
+		entry Entry
+		want  error
+	}{
+		{"missing addition", Entry{Kind: KindAddDevice}, ErrMalformed},
+		{"missing revocation", Entry{Kind: KindRevokeDevice}, ErrMalformed},
+		{"control character in name", Entry{Kind: KindAddDevice, AddDevice: &AddDevice{Device: device, Name: "Phone\n"}}, ErrDeviceName},
+		{"short signing key", Entry{Kind: KindAddDevice, AddDevice: &AddDevice{Device: short, Name: "Phone"}}, ErrMalformed},
+	}
+	for _, tt := range tests {
+		if err := devices.verify(tt.entry, len(f.chain.entries)); !errors.Is(err, tt.want) {
+			t.Errorf("%s: error = %v, want %v", tt.name, err, tt.want)
+		}
+	}
+}
+
 func TestRoster_RefusesMalformedRotationEntries(t *testing.T) {
 	t.Parallel()
 	f := newForgery(t)
@@ -119,6 +143,10 @@ func TestVerify_RefusesARevokeWhoseWrappedSetIsNotTheActiveDevices(t *testing.T)
 	t.Parallel()
 	f := newForgery(t)
 	cases := map[string]func(*Entry){
+		"short device payload": func(e *Entry) {
+			e.Revoke.Wrapped = slices.Clone(e.Revoke.Wrapped)
+			e.Revoke.Wrapped[0].Wrapped.sealed = e.Revoke.Wrapped[0].Wrapped.sealed[:wrappedSize-1]
+		},
 		"a device missing": func(e *Entry) { e.Revoke.Wrapped = e.Revoke.Wrapped[:1] },
 		"a device twice":   func(e *Entry) { e.Revoke.Wrapped = []DeviceWrap{e.Revoke.Wrapped[0], e.Revoke.Wrapped[0]} },
 		"the revoked device included": func(e *Entry) {
@@ -129,6 +157,24 @@ func TestVerify_RefusesARevokeWhoseWrappedSetIsNotTheActiveDevices(t *testing.T)
 	for name, change := range cases {
 		if err := f.resign(change).Verify(); !errors.Is(err, ErrWrappedSet) {
 			t.Errorf("%s: error = %v, want ErrWrappedSet", name, err)
+		}
+	}
+}
+
+func TestVerify_RefusesIncompleteRecoveryDataInARevoke(t *testing.T) {
+	t.Parallel()
+	f := newForgery(t)
+	cases := map[string]func(*Entry){
+		"short recovery payload": func(e *Entry) {
+			e.Revoke.WrappedForRecovery.sealed = e.Revoke.WrappedForRecovery.sealed[:wrappedSize-1]
+		},
+		"short key history": func(e *Entry) {
+			e.Revoke.PreviousKeys = e.Revoke.PreviousKeys[:previousKeysSize-1]
+		},
+	}
+	for name, change := range cases {
+		if err := f.resign(change).Verify(); !errors.Is(err, ErrMalformed) {
+			t.Errorf("%s: error = %v, want ErrMalformed", name, err)
 		}
 	}
 }
