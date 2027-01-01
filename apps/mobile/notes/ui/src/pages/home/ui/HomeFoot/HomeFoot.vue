@@ -95,6 +95,14 @@ watch(
 function onLeaveMessage(): void {
   isComposing.value = false
 }
+
+function onChooseView(id: string): void {
+  if (id === 'chats' && props.answer) {
+    emit('open-answer')
+    return
+  }
+  view.value = id
+}
 </script>
 
 <template>
@@ -142,7 +150,6 @@ function onLeaveMessage(): void {
         :key="answer.chatId"
         :answer="answer"
         :files="files"
-        @open="emit('open-answer')"
         @follow-link="emit('follow-link', $event)"
         @follow-chat="emit('follow-chat', $event)"
         @dismiss="emit('dismiss-answer')"
@@ -152,7 +159,8 @@ function onLeaveMessage(): void {
     <div class="home-foot__fade" aria-hidden="true" />
     <FloatingBar
       class="home-foot__bar"
-      v-model:view="view"
+      :view="view"
+      @choose-view="onChooseView"
       v-model:query="query"
       v-model:searching="isSearching"
       v-model:message="message"

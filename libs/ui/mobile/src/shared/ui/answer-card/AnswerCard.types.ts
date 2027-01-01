@@ -18,6 +18,5 @@ export interface AnswerCardProps {
   unresolved?: readonly string[]
   step?: string
   isRunning?: boolean
-  openLabel: string
   actions?: readonly AnswerAction[]
 }

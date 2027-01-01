@@ -1,33 +1,53 @@
-import { browserClock, usePressDrag, useViewport } from '@numen/ui'
+import { browserClock, measureRect, usePressDrag } from '@numen/ui'
 import { computed, ref, type Ref } from 'vue'
-import { isDismissSwipe } from '@/shared/lib/gesture'
+
+const DISMISS_DISTANCE = 48
 
 /** Keeps the chosen height of the open answer and follows the handle during a drag. */
 export function useAnswerHeight(sheet: Readonly<Ref<HTMLElement | null>>, dismiss: () => void) {
-  const { viewport, measure } = useViewport(sheet)
-  const chosen = ref<string>()
+  const chosen = ref<number>()
+  let minimum = 0
   let startY = 0
-  const { at, startPress } = usePressDrag<number, number>({
+  const { at, startPress, abort } = usePressDrag<number, number>({
     getThreshold: () => 4,
     getClock: () => browserClock,
-    getDropTargetAt: (height, point) => height + startY - point.y,
-    commit(_height, limit, point) {
-      if (point.y < startY && limit !== null) {
-        chosen.value = `${limit}px`
-      } else if (isDismissSwipe(point.y - startY)) {
-        if (chosen.value !== undefined) chosen.value = undefined
-        else dismiss()
+    getDropTargetAt: (height, point) => height - (point.y - startY),
+    move() {
+      if (at.value !== null && at.value <= minimum - DISMISS_DISTANCE) {
+        abort()
+        close()
       }
     },
+    commit(_height, next) {
+      if (next === null) return
+      if (next <= minimum - DISMISS_DISTANCE) {
+        close()
+        return
+      }
+      chosen.value = next > minimum ? next : undefined
+    },
   })
-  const limit = computed(() => (at.value === null ? chosen.value : `${at.value}px`))
+  const limit = computed(() => {
+    const height = at.value ?? chosen.value
+    if (height === undefined) return undefined
+    const resisted = height < minimum ? minimum - (minimum - height) / 2 : height
+    return `${resisted}px`
+  })
+  const isMoving = computed(() => at.value !== null)
+
+  function close(): void {
+    chosen.value = minimum - DISMISS_DISTANCE
+    dismiss()
+  }
 
   function onPointerDown(event: PointerEvent): void {
     if (event.button !== 0 || !event.isPrimary) return
-    measure()
+    const height = measureRect(sheet.value)?.height
+    if (!height) return
+    if (chosen.value === undefined) minimum = height
     startY = event.clientY
-    startPress(viewport.value.height, event)
+    startPress(height, event)
   }
 
-  return { limit, onPointerDown }
+  return { limit, isMoving, onPointerDown }
 }

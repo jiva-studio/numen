@@ -120,13 +120,13 @@ export const ALongMessageUnderAnAnswer: Story = {
   },
 }
 
-/** The button in the card of an answer opens the chat the answer belongs to. */
+/** The Chats view opens the chat of the answer. */
 export const OpensTheChatOfAnAnswer: Story = {
   tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const answer = await sendMessage(canvasElement)
-    await userEvent.click(within(answer).getByRole('button', { name: 'Open chat' }))
+    await sendMessage(canvasElement)
+    await userEvent.click(getButton(canvasElement, 'Chats'))
     const page = await canvas.findByRole('region', { name: 'Page' })
     await waitFor(() =>
       expect(within(page).getAllByText('Add review Anna’s badge mockups')).toHaveLength(2),
@@ -140,8 +140,8 @@ export const BackFromAChatToItsNote: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await openNote(canvasElement)
-    const answer = await sendMessage(canvasElement)
-    await userEvent.click(within(answer).getByRole('button', { name: 'Open chat' }))
+    await sendMessage(canvasElement)
+    await userEvent.click(getButton(canvasElement, 'Chats'))
     await waitFor(() => expect(canvas.queryByRole('button', { name: 'Edit' })).toBeNull())
     await userEvent.click(getButton(canvasElement, 'Back'))
 
