@@ -1,0 +1,40 @@
+name: Generate OCR protocol
+on:
+  push:
+    branches: [ci/4863-ocr-generator]
+permissions:
+  contents: read
+jobs:
+  protocol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: libs/shared/protocol/go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+      - uses: bufbuild/buf-action@37ac33d8960807670a6e9719080e885197b09cc6
+        with:
+          version: 1.72.0
+          setup_only: true
+      - uses: ./.github/actions/install-node-modules
+      - working-directory: libs/shared/protocol
+        run: |
+          set -euo pipefail
+          go install tool
+          buf lint
+          buf generate
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ocr-protocol
+          path: |
+            libs/shared/protocol/gen/numen/v1/textsegment.pb.go
+            libs/shared/protocol/src/numen/v1/textsegment_pb.ts
+          if-no-files-found: error
+          retention-days: 1
