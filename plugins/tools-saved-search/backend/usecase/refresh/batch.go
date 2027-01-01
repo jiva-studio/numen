@@ -49,8 +49,9 @@ type wakeTimer interface {
 	set(vault domain.VaultID, delay time.Duration, run func())
 }
 
-// batchRun runs one saved search.
+// batchRun updates the files of the searches it invalidates and runs.
 type batchRun interface {
+	markStale(ctx context.Context, vault domain.VaultID, v Vault, searches []search) error
 	run(ctx context.Context, one job) (resultcache.Record, error)
 }
 
@@ -90,7 +91,6 @@ type Batch struct {
 	log         ports.Log
 	getSettings func() Settings
 	clock       ports.Clock
-	records     *recordLock
 	started     *sync.WaitGroup
 	locks       batchLock
 	watches     batchWatch
@@ -107,24 +107,7 @@ func (b *Batch) MarkStale(ctx context.Context, vault domain.VaultID) error {
 	if err != nil {
 		return err
 	}
-	now := getNow(b.clock)
-	b.records.Lock()
-	defer b.records.Unlock()
-	b.records.generations[vault]++
-	for _, one := range searches {
-		record, hasRecord, err := readRecord(ctx, v, one.name)
-		if err != nil {
-			return err
-		}
-		if !hasRecord || record.StaleSince != nil {
-			continue
-		}
-		record.StaleSince = &now
-		if err := writeRecord(ctx, v, one.name, record); err != nil {
-			return err
-		}
-	}
-	return nil
+	return b.runs.markStale(ctx, vault, v, searches)
 }
 
 // RunDue deletes the caches of notes that are no longer saved searches of the vault and runs, one after

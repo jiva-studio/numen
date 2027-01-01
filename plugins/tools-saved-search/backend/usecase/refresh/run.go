@@ -149,6 +149,27 @@ func (r *runner) findFileName(ctx context.Context, one job) string {
 	return resultcache.GetFileName(refs[one.path].ID, one.path)
 }
 
+func (r *runner) markStale(ctx context.Context, vault domain.VaultID, v Vault, searches []search) error {
+	now := getNow(r.clock)
+	r.records.Lock()
+	defer r.records.Unlock()
+	r.records.generations[vault]++
+	for _, one := range searches {
+		record, hasRecord, err := readRecord(ctx, v, one.name)
+		if err != nil {
+			return err
+		}
+		if !hasRecord || record.StaleSince != nil {
+			continue
+		}
+		record.StaleSince = &now
+		if err := writeRecord(ctx, v, one.name, record); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (r *runner) write(ctx context.Context, one job, name string, record resultcache.Record, generation uint64) (resultcache.Record, error) {
 	r.records.Lock()
 	defer r.records.Unlock()
