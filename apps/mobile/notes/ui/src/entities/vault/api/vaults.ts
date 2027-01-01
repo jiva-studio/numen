@@ -132,7 +132,7 @@ export function createVaultApi(
   dir: string,
   getServer: () => string | undefined = () => '',
 ): VaultApi {
-  const synced = createSyncedListing(clients.remoteVaults, getServer)
+  const cloudVaults = createSyncedListing(clients.remoteVaults, getServer)
   const vaultsFolder = `${dir.replace(/\/+$/, '')}/vaults`
   async function suggestPath(name: string): Promise<Result<string, string>> {
     const suggested = await clients.remoteVaults.suggestVaultPath(name, vaultsFolder)
@@ -154,7 +154,7 @@ export function createVaultApi(
         return listed.vaults.map((one): Vault => ({ id: one.id, name: one.name }))
       }),
 
-    synced,
+    synced: cloudVaults,
 
     async openVault(id) {
       const opened = await answer(() => clients.vaults.openVault({ id }), formatCallClause)
@@ -175,7 +175,7 @@ export function createVaultApi(
     async createSyncedVault(vault) {
       const path = await suggestPath(vault.name)
       if (!path.ok) return path
-      return synced.open(vault.remoteId, path.value)
+      return cloudVaults.open(vault.remoteId, path.value)
     },
 
     async renameVault(id, name) {
