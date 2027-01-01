@@ -551,8 +551,8 @@ func TestStartRunDueStartRunIfDueStartRunNowAndCheckQuery(t *testing.T) {
 
 	t.Run("CheckQuery returns converted search problems", func(t *testing.T) {
 		rig := newFakeRig(t, 0)
-		rig.search.onGet = func(_ context.Context, _ string, _ host.SearchRead, _ int) (host.SearchState, error) {
-			return host.SearchState{Errors: []host.SearchProblem{{Line: 1, Column: 4, Message: "bad syntax"}}}, nil
+		rig.search.onCheck = func(_ context.Context, _ string) ([]host.SearchProblem, error) {
+			return []host.SearchProblem{{Line: 1, Column: 4, Message: "bad syntax"}}, nil
 		}
 		problems, err := rig.interactive.CheckQuery(t.Context(), unitVault, "bad")
 		if err != nil {
@@ -560,6 +560,9 @@ func TestStartRunDueStartRunIfDueStartRunNowAndCheckQuery(t *testing.T) {
 		}
 		if len(problems) != 1 || problems[0].Message != "bad syntax" {
 			t.Errorf("problems = %+v, want 1 problem", problems)
+		}
+		if len(rig.search.started) != 0 {
+			t.Errorf("checks started searches: %+v", rig.search.started)
 		}
 	})
 }

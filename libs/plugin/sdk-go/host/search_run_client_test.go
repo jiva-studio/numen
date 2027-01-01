@@ -26,6 +26,7 @@ type runHost struct {
 	start   *v1.StartSearchRequest
 	get     *v1.GetSearchRequest
 	removed string
+	checked string
 }
 
 func (h *runHost) StartSearch(_ context.Context, req *connect.Request[v1.StartSearchRequest]) (*connect.Response[v1.StartSearchResponse], error) {
@@ -52,6 +53,14 @@ func (h *runHost) GetSearch(_ context.Context, req *connect.Request[v1.GetSearch
 func (h *runHost) DeleteSearch(_ context.Context, req *connect.Request[v1.DeleteSearchRequest]) (*connect.Response[v1.DeleteSearchResponse], error) {
 	h.removed = req.Msg.GetId()
 	return connect.NewResponse(&v1.DeleteSearchResponse{Error: h.code}), nil
+}
+
+func (h *runHost) CheckSearchQuery(_ context.Context, req *connect.Request[v1.CheckSearchQueryRequest]) (*connect.Response[v1.CheckSearchQueryResponse], error) {
+	h.checked = req.Msg.GetQuery()
+	return connect.NewResponse(&v1.CheckSearchQueryResponse{Error: h.code, Errors: []*v1.SearchProblem{{
+		Line: 2, Column: 4, EndLine: 2, EndColumn: 9, Message: "searchQuery.unknownFunction",
+		Params: map[string]string{"name": "meanin"}, Suggestion: "meaning",
+	}}}), nil
 }
 
 func (h *runHost) ListSearchFunctions(context.Context, *connect.Request[v1.ListSearchFunctionsRequest]) (*connect.Response[v1.ListSearchFunctionsResponse], error) {
@@ -107,6 +116,24 @@ func TestASearchClientStartsReadsAndRemovesASearch(t *testing.T) {
 		functions.Functions[0].Summary != "passages close in meaning" ||
 		!slices.Equal(functions.Functions[0].Signatures, []string{"meaning(string) -> SearchResults"}) {
 		t.Errorf("functions %+v (%v)", functions, err)
+	}
+}
+
+func TestTheSearchClientChecksAQueryAndKeepsProblemPositions(t *testing.T) {
+	h := &runHost{}
+	c := dialRuns(t, h)
+	query := "words(\"a\") &&\n  (meanin(\"b\"))"
+	got, err := c.CheckSearchQuery(t.Context(), query)
+	want := []host.SearchProblem{{
+		Line: 2, Column: 4, EndLine: 2, EndColumn: 9, Message: "searchQuery.unknownFunction",
+		Params: map[string]string{"name": "meanin"}, Suggestion: "meaning",
+	}}
+	if err != nil || h.checked != query || h.start != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("check: %+v, %v, query %q, started %+v", got, err, h.checked, h.start)
+	}
+	c = dialRuns(t, &runHost{code: v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE})
+	if got, err := c.CheckSearchQuery(t.Context(), query); !errors.Is(err, host.ErrNoSearchSource) || len(got) != 0 {
+		t.Errorf("without a search source: %+v, %v", got, err)
 	}
 }
 

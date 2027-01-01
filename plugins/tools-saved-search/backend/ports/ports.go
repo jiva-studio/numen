@@ -12,6 +12,7 @@ import (
 
 // Search runs queries of the search language over the index of one vault.
 type Search interface {
+	CheckSearchQuery(ctx context.Context, query string) ([]host.SearchProblem, error)
 	StartSearch(ctx context.Context, start host.SearchStart) (string, error)
 	GetSearch(ctx context.Context, id string, read host.SearchRead) (host.SearchState, error)
 	DeleteSearch(ctx context.Context, id string) error

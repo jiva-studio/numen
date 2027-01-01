@@ -224,8 +224,16 @@ type fakeSearch struct {
 	startErr  error
 	deleteErr error
 	onStart   func(ctx context.Context, start host.SearchStart) (string, error)
+	onCheck   func(ctx context.Context, query string) ([]host.SearchProblem, error)
 	onGet     func(ctx context.Context, id string, read host.SearchRead, call int) (host.SearchState, error)
 	getCalls  int
+}
+
+func (s *fakeSearch) CheckSearchQuery(ctx context.Context, query string) ([]host.SearchProblem, error) {
+	if s.onCheck != nil {
+		return s.onCheck(ctx, query)
+	}
+	return nil, ctx.Err()
 }
 
 func (s *fakeSearch) StartSearch(ctx context.Context, start host.SearchStart) (string, error) {

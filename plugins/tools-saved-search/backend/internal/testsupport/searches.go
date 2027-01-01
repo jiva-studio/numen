@@ -17,6 +17,8 @@ type Searches struct {
 	listErr   error
 	answers   map[string]host.SearchState
 	held      map[string]chan struct{}
+	checks    map[string]heldCheck
+	problems  map[string][]host.SearchProblem
 	running   map[string]string
 	started   []host.SearchStart
 	removed   []string
@@ -25,8 +27,47 @@ type Searches struct {
 func NewSearches() *Searches {
 	return &Searches{
 		mu: sync.Mutex{}, functions: host.SearchFunctions{}, listErr: nil, answers: map[string]host.SearchState{},
-		held: map[string]chan struct{}{}, running: map[string]string{}, started: nil, removed: nil,
+		held: map[string]chan struct{}{}, checks: map[string]heldCheck{}, problems: map[string][]host.SearchProblem{},
+		running: map[string]string{}, started: nil, removed: nil,
 	}
+}
+
+type heldCheck struct {
+	started chan struct{}
+	release chan struct{}
+}
+
+// HoldCheck signals the first check of the query and holds checks until release or cancellation.
+func (s *Searches) HoldCheck(query string) (<-chan struct{}, func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	check := heldCheck{started: make(chan struct{}, 1), release: make(chan struct{})}
+	s.checks[query] = check
+	return check.started, sync.OnceFunc(func() { close(check.release) })
+}
+
+func (s *Searches) SetProblems(query string, problems []host.SearchProblem) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.problems[query] = problems
+}
+
+func (s *Searches) CheckSearchQuery(ctx context.Context, query string) ([]host.SearchProblem, error) {
+	s.mu.Lock()
+	check, held := s.checks[query]
+	problems := slices.Clone(s.problems[query])
+	s.mu.Unlock()
+	if held {
+		select {
+		case check.started <- struct{}{}:
+		default:
+		}
+		select {
+		case <-check.release:
+		case <-ctx.Done():
+		}
+	}
+	return problems, ctx.Err()
 }
 
 // SetFunctions sets what ListSearchFunctions returns.

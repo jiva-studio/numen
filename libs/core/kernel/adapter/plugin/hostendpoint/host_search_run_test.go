@@ -81,7 +81,8 @@ func TestTheSearchCallsNeedIndexRead(t *testing.T) {
 	_, getErr := client.GetSearch(ctx, connect.NewRequest(&v1.GetSearchRequest{Id: "x"}))
 	_, removeErr := client.DeleteSearch(ctx, connect.NewRequest(&v1.DeleteSearchRequest{Id: "x"}))
 	_, listErr := client.ListSearchFunctions(ctx, connect.NewRequest(&v1.ListSearchFunctionsRequest{}))
-	for name, err := range map[string]error{"start": startErr, "get": getErr, "remove": removeErr, "list": listErr} {
+	_, checkErr := client.CheckSearchQuery(ctx, connect.NewRequest(&v1.CheckSearchQueryRequest{Query: `words("tide")`}))
+	for name, err := range map[string]error{"start": startErr, "get": getErr, "remove": removeErr, "list": listErr, "check": checkErr} {
 		if readCode(t, err) != connect.CodePermissionDenied {
 			t.Errorf("%s: %v, want PermissionDenied", name, err)
 		}
@@ -154,6 +155,37 @@ func TestAProblemOverARangeArrivesWithItsEnd(t *testing.T) {
 	}
 }
 
+type queryProblemParser struct{}
+
+func (queryProblemParser) ParseQuery(string, searchquery.Catalog) (searchquery.RawNode, error) {
+	return searchquery.RawNode{}, &searchquery.ParseError{Problems: []searchquery.Problem{{
+		Position: searchquery.Position{Line: 2, Column: 4}, End: searchquery.Position{Line: 2, Column: 9},
+		Message: "searchQuery.unknownFunction", Params: map[string]string{"name": "meanin"}, Suggestion: "meaning",
+	}}}
+}
+
+func TestCheckSearchQueryReportsTheProblemWithoutAVaultOrASearch(t *testing.T) {
+	fakeCallers, q := newRunCallers(t)
+	fakeCallers.vault = nil
+	find := searchqueryusecase.NewFindSearchResults(searchqueryusecase.FindSearchResultsDeps{
+		Parser: queryProblemParser{}, Clock: testsupport.NewClock(),
+	})
+	fakeCallers.search.Runs.Check = searchqueryusecase.NewCheckSearchQuery(find)
+	client := newSearchRunClient(t, fakeCallers, "token-a")
+	got, err := client.CheckSearchQuery(t.Context(), connect.NewRequest(&v1.CheckSearchQueryRequest{Query: "words(\"a\") &&\n  (meanin(\"b\"))"}))
+	if err != nil || got.Msg.GetError() != 0 || len(got.Msg.GetErrors()) != 1 {
+		t.Fatalf("check: %v, %v", got, err)
+	}
+	p := got.Msg.GetErrors()[0]
+	if p.GetLine() != 2 || p.GetColumn() != 4 || p.GetEndLine() != 2 || p.GetEndColumn() != 9 ||
+		p.GetMessage() != "searchQuery.unknownFunction" || p.GetParams()["name"] != "meanin" || p.GetSuggestion() != "meaning" {
+		t.Errorf("problem: %+v", p)
+	}
+	if len(q.vaults) != 0 {
+		t.Error("checking the query started a search")
+	}
+}
+
 func TestListSearchFunctionsListsTheLanguage(t *testing.T) {
 	fakeCallers, _ := newRunCallers(t)
 	client := newSearchRunClient(t, fakeCallers, "token-a")
@@ -179,5 +211,25 @@ func TestAHostWithoutSearchesAnswersNoModel(t *testing.T) {
 	got, err := client.StartSearch(t.Context(), connect.NewRequest(&v1.StartSearchRequest{Query: `words("tide")`}))
 	if err != nil || got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE {
 		t.Fatalf("start %v (%v), want NO_SEARCH_SOURCE", got.Msg, err)
+	}
+	check, err := client.CheckSearchQuery(t.Context(), connect.NewRequest(&v1.CheckSearchQueryRequest{Query: `words("tide")`}))
+	if err != nil || check.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE {
+		t.Fatalf("check %v (%v), want NO_SEARCH_SOURCE", check, err)
+	}
+}
+
+func TestSearchCallsWithoutAVaultStillCheckThePluginToken(t *testing.T) {
+	fakeCallers, _ := newRunCallers(t)
+	fakeCallers.vault = nil
+	client := newSearchRunClient(t, fakeCallers, "token-a")
+	ctx := t.Context()
+	start, err := client.StartSearch(ctx, connect.NewRequest(&v1.StartSearchRequest{Query: `words("tide")`}))
+	if err != nil || start.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_VAULT {
+		t.Fatalf("start %v (%v), want NO_VAULT", start, err)
+	}
+	unknown := newSearchRunClient(t, fakeCallers, "token-unknown")
+	_, err = unknown.CheckSearchQuery(ctx, connect.NewRequest(&v1.CheckSearchQueryRequest{Query: `words("tide")`}))
+	if readCode(t, err) != connect.CodeUnauthenticated {
+		t.Errorf("check with an unknown token: %v", err)
 	}
 }

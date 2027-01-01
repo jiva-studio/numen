@@ -145,6 +145,7 @@ func newFixture(t *testing.T, refreshMinutes int) *fixture {
 	searches.SetAnswer(stormsQuery, getStormsAnswer(mooringText))
 	searches.SetAnswer(wordsQuery, host.SearchState{Results: []host.SearchResult{passage("Harbor/Gale.md", "Gale", galeText, 1)}, ScoreKind: "words"})
 	searches.SetAnswer(brokenQuery, getBrokenAnswer())
+	searches.SetProblems(brokenQuery, getBrokenAnswer().Errors)
 	vault := testsupport.NewVault()
 	vault.WriteFile("Notes/Tides.md", "---\ntitle: Tide Tables\n---\nThe tide at the quay.")
 	fake := new(clocktest.Fake)

@@ -15,6 +15,7 @@ type Deps struct {
 	Policy      searchrun.Policy
 	Generations IndexGenerations
 	Run         RunQuery
+	Check       QueryCheck
 	Names       PluginNames
 	GetCatalog  func() searchquery.Catalog
 	MaxResults  int
@@ -27,6 +28,7 @@ type SearchRuns struct {
 	Get       *GetSearch
 	Remove    *DeleteSearch
 	Functions *ListSearchFunctions
+	Check     QueryCheck
 }
 
 // NewSearchRuns creates the use cases of the searches over deps.
@@ -39,5 +41,6 @@ func NewSearchRuns(deps Deps) SearchRuns {
 		Get:       &GetSearch{kept: kept, generations: deps.Generations},
 		Remove:    &DeleteSearch{kept: kept},
 		Functions: &ListSearchFunctions{getCatalog: deps.GetCatalog},
+		Check:     deps.Check,
 	}
 }
