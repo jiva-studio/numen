@@ -122,11 +122,11 @@ func TestChain_RefusesADeviceEntryAfterTheRecoveryKeyUsedTheReserve(t *testing.T
 
 func TestParseChain_RefusesMoreThanTheHardLimitBeforeReadingIt(t *testing.T) {
 	t.Parallel()
-	full, err := fillChain(t)
-	if !errors.Is(err, identity.ErrChainTooLong) {
-		t.Fatal(err)
+	atLimit := make([]byte, identity.MaxChainBytes)
+	if _, err := identity.ParseChain(atLimit); !errors.Is(err, identity.ErrMalformed) {
+		t.Errorf("at the limit: got %v, want ErrMalformed for an empty chain", err)
 	}
-	oversized := append(full.chain.Bytes(), make([]byte, identity.MaxChainBytes)...)
+	oversized := append(atLimit, 0)
 	if _, err := identity.ParseChain(oversized); !errors.Is(err, identity.ErrChainTooLong) {
 		t.Errorf("error = %v, want ErrChainTooLong", err)
 	}
