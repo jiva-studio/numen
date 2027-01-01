@@ -1,6 +1,7 @@
 package note_test
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
@@ -198,22 +199,32 @@ func TestListLinksOf_AndBacklinksAnswerForSeveralNotes(t *testing.T) {
 	seedVault(t, note.NewRepository(db))
 	uncached := note.NewQueryReads(db)
 	cached := uncached.WithCache(note.NewCache())
+	paths := []string{"alpha.md", "sub/beta.md", "missing.md"}
+	wantLinks := make(map[string][]domain.ResolvedLink)
+	wantBacklinks := make(map[string][]domain.ResolvedLink)
+	for _, path := range paths[:2] {
+		wantLinks[path] = listLinks(t, db, vaultOne, path)
+		wantBacklinks[path] = listBacklinks(t, db, vaultOne, path)
+		if len(wantLinks[path]) == 0 || len(wantBacklinks[path]) == 0 {
+			t.Fatalf("expected links and backlinks for %s", path)
+		}
+	}
 
 	for _, qr := range []*note.QueryReads{uncached, cached, cached} {
 		if links, err := qr.ListLinksOf(t.Context(), vaultOne, nil); err != nil || len(links) != 0 {
 			t.Fatalf("ListLinksOf(nil) = %v, %v", links, err)
 		}
-		links, err := qr.ListLinksOf(t.Context(), vaultOne, []string{"alpha.md", "sub/beta.md", "missing.md"})
-		if err != nil || len(links["alpha.md"]) == 0 || len(links["sub/beta.md"]) == 0 {
-			t.Fatalf("ListLinksOf = %+v, %v", links, err)
+		links, err := qr.ListLinksOf(t.Context(), vaultOne, paths)
+		if err != nil || !maps.EqualFunc(links, wantLinks, slices.Equal) {
+			t.Fatalf("ListLinksOf = %+v, %v, want %+v", links, err, wantLinks)
 		}
 
 		if bl, err := qr.ListBacklinksOf(t.Context(), vaultOne, nil); err != nil || len(bl) != 0 {
 			t.Fatalf("ListBacklinksOf(nil) = %v, %v", bl, err)
 		}
-		bl, err := qr.ListBacklinksOf(t.Context(), vaultOne, []string{"alpha.md", "sub/beta.md", "missing.md"})
-		if err != nil || len(bl["alpha.md"]) == 0 || len(bl["sub/beta.md"]) == 0 {
-			t.Fatalf("ListBacklinksOf = %+v, %v", bl, err)
+		bl, err := qr.ListBacklinksOf(t.Context(), vaultOne, paths)
+		if err != nil || !maps.EqualFunc(bl, wantBacklinks, slices.Equal) {
+			t.Fatalf("ListBacklinksOf = %+v, %v, want %+v", bl, err, wantBacklinks)
 		}
 	}
 }

@@ -1,6 +1,7 @@
 package note_test
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
@@ -297,9 +298,27 @@ func TestListLinks_ReturnsTheLinksOfTheNote(t *testing.T) {
 func TestResolveLinks_FindsNotesByNameAndIdentifier(t *testing.T) {
 	for name, q := range openSeededQueries(t) {
 		t.Run(name, func(t *testing.T) {
-			resolved, err := q.ResolveLinks(t.Context(), vaultOne, "alpha.md", []string{"beta", "beta", "note://note-beta", "note://note-missing", "ghost"})
-			if err != nil || resolved["beta"].To != "sub/beta.md" || resolved["note://note-beta"].To != "sub/beta.md" {
-				t.Fatalf("ResolveLinks = %+v, %v", resolved, err)
+			addresses := []string{"beta", "beta", "note://note-beta", "note://note-other-vault", "note://note-missing", "ghost", "https://example.com"}
+			resolved, err := q.ResolveLinks(t.Context(), vaultOne, "alpha.md", addresses)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := map[string]domain.ResolvedLink{
+				"beta": {
+					Link: domain.Link{Target: domain.Address{Scheme: domain.SchemeName, Value: "beta"}},
+					From: "alpha.md", To: "sub/beta.md", ToVault: vaultOne,
+				},
+				"note://note-beta": {
+					Link: domain.Link{Target: domain.Address{Scheme: domain.SchemeNote, Value: "note-beta"}},
+					From: "alpha.md", To: "sub/beta.md", ToVault: vaultOne,
+				},
+				"note://note-other-vault": {
+					Link: domain.Link{Target: domain.Address{Scheme: domain.SchemeNote, Value: "note-other-vault"}},
+					From: "alpha.md", To: "other.md", ToVault: vaultTwo,
+				},
+			}
+			if !maps.Equal(resolved, want) {
+				t.Errorf("ResolveLinks = %+v, want %+v", resolved, want)
 			}
 		})
 	}
