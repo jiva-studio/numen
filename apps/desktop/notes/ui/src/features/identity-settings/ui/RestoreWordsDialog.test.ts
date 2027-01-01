@@ -84,6 +84,7 @@ describe('the restore dialogs', () => {
       mountProofDialog(WHOLE, 'The words belong to another identity.')
 
       expect(getBody().get('[role="alert"]').text()).toBe('The words belong to another identity.')
+      expect(getBody().find('[aria-invalid="true"]').exists()).toBe(false)
     })
 
     it('hold the fields and the button while the restore runs', () => {

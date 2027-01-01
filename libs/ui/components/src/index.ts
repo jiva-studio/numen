@@ -56,6 +56,7 @@ export { Toast } from './shared/ui/toast'
 export { createNamedIcon } from './shared/ui/named-icon'
 export { LoadingIndicator } from './shared/ui/loading-indicator'
 export { ErrorState } from './shared/ui/error-state'
+export { FieldMessage } from './shared/ui/field-message'
 export { EmptyBlock } from './shared/ui/empty-block'
 export {
   CardAction,

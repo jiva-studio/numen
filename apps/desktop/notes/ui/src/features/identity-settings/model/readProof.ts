@@ -9,6 +9,7 @@ export interface ProofReading {
   readonly proof: KitProof | undefined
   readonly note: string
   readonly isProblem: boolean
+  readonly problemPosition?: number
 }
 
 const getReading = (note: string, isProblem = false, proof?: KitProof): ProofReading => ({
@@ -45,7 +46,7 @@ function readSheetLine(sheets: readonly (readonly string[])[], at: number): Proo
 function readSheets(sheets: readonly (readonly string[])[]): ProofReading {
   for (let at = 0; at < sheets.length; at += 1) {
     const found = readSheetLine(sheets, at)
-    if (found) return found
+    if (found) return found.isProblem ? { ...found, problemPosition: at } : found
   }
   if (sheets.length > SHEETS_NEEDED) return getReading(t('proof.tooManySheets'), true)
   if (sheets.length < SHEETS_NEEDED) {
@@ -84,6 +85,12 @@ export function readWordsOnly(text: string): ProofReading {
 
 /** What two typed sheets prove: the words of one sheet in each field. */
 export function readTypedSheets(first: string, second: string): ProofReading {
-  const lines = [first, second].map(parseRecoveryWords).filter((line) => line.length > 0)
-  return lines.length === 0 ? getReading('') : readSheets(lines)
+  const firstSheet = parseRecoveryWords(first)
+  const lines = [firstSheet, parseRecoveryWords(second)].filter((line) => line.length > 0)
+  if (lines.length === 0) return getReading('')
+  const reading = readSheets(lines)
+  if (reading.isProblem && firstSheet.length === 0) {
+    return { ...reading, problemPosition: 1 }
+  }
+  return reading
 }

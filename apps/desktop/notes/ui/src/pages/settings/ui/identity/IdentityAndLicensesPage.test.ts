@@ -792,6 +792,19 @@ describe('the restore from sheets on the page "Identity and licenses"', () => {
     expect(tab.html()).toContain(IDENTITY.accountFingerprint)
   })
 
+  it('marks the repeated sheet and links its field to the message', async () => {
+    const { tab } = await createPage()
+    await openSheets(tab)
+    await typeSheets(tab, SHEET_ONE.join(' '), SHEET_ONE.join(' '))
+    const first = getSheetField(tab, 1)
+    const second = getSheetField(tab, 2)
+    expect(first.attributes('aria-invalid')).toBeUndefined()
+    expect(second.attributes('aria-invalid')).toBe('true')
+    expect(second.attributes('aria-describedby')).toBe(getTypedNote(tab).attributes('id'))
+    await getSheetField(tab, 2).setValue(SHEET_THREE.join(' '))
+    expect(second.attributes('aria-invalid')).toBeUndefined()
+  })
+
   it('shows the refusal of the core for sheets of another identity', async () => {
     const { tab, identity } = await createPage(undefined, undefined, {
       restoreFromKit: asFailure('The sheets belong to another identity.'),

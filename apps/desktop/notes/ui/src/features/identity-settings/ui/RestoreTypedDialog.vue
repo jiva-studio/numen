@@ -4,7 +4,7 @@
  * each field. It is the way on a machine with no camera.
  */
 import { computed, useId } from 'vue'
-import { Button } from '@numen/ui'
+import { Button, FieldMessage } from '@numen/ui'
 import type { ProofReading } from '../model/readProof'
 import { t } from '@/shared/lib/t'
 import IdentityDialog from './IdentityDialog.vue'
@@ -55,18 +55,10 @@ function onInput(position: 0 | 1, event: Event): void {
       :aria-label="t('restore.sheet', { sheet: position + 1 })"
       :placeholder="t('restore.sheet', { sheet: position + 1 })"
       :aria-describedby="note !== '' ? noteId : undefined"
-      :aria-invalid="isProblem || undefined"
+      :aria-invalid="reading.problemPosition === position || undefined"
       @input="onInput(position, $event)"
     />
-    <p
-      v-if="note !== ''"
-      :id="noteId"
-      class="typed-note"
-      :class="{ 'typed-note--problem': isProblem }"
-      :role="isProblem ? 'alert' : 'status'"
-    >
-      {{ note }}
-    </p>
+    <FieldMessage :id="noteId" class="typed-note" :text="note" :is-error="isProblem" />
     <template #actions>
       <Button type="button" variant="ghost" :disabled="isBusy" @click="emit('cancel')">
         {{ t('common.cancel') }}
@@ -105,15 +97,5 @@ function onInput(position: 0 | 1, event: Event): void {
 
 .typed-sheet[aria-invalid='true'] {
   border-color: var(--numen-alarm);
-}
-
-.typed-note {
-  margin: 0;
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
-}
-
-.typed-note--problem {
-  color: var(--numen-alarm);
 }
 </style>
