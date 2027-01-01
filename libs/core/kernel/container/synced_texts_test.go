@@ -358,6 +358,7 @@ func TestLineConfidenceSynchronizesWithTheTextFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	computer.index(t)
 	phone := openPhone(t, getSharedFiles())
 	phone.receive(t, computer)
 	phone.index(t)
