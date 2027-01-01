@@ -65,7 +65,7 @@ func TestUndoStopsBeforeWritingWhenPreparationFails(t *testing.T) {
 		{"missing entropy", &undoStorage{}, "run", ulid.ErrNoEntropy},
 	} {
 		deps := tc.store.getDeps()
-		if tc.want == ulid.ErrNoEntropy {
+		if errors.Is(tc.want, ulid.ErrNoEntropy) {
 			deps.Entropy = nil
 		}
 		out, err := NewUndoChangeSet(deps).Execute(t.Context(), domain.Vault{ID: "v1"}, tc.run)
