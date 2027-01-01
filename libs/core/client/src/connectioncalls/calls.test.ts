@@ -197,6 +197,11 @@ describe('createConnectionCallClient', () => {
       [FailureReason.RATE_LIMITED, 'rateLimited'],
       [FailureReason.INVALID_REQUEST, 'invalidRequest'],
       [FailureReason.UNAVAILABLE, 'unavailable'],
+      [FailureReason.MODEL_DOWNLOADING, 'modelDownloading'],
+      [FailureReason.MODEL_DOWNLOAD_FAILED, 'modelDownloadFailed'],
+      [FailureReason.MODEL_DOWNLOAD_NETWORK, 'modelDownloadNetwork'],
+      [FailureReason.MODEL_DOWNLOAD_STORAGE, 'modelDownloadStorage'],
+      [FailureReason.MODEL_DOWNLOAD_NO_SPACE, 'modelDownloadNoSpace'],
     ]
     for (const [code, expected] of codes) {
       const failure = create(CallFailureSchema, {

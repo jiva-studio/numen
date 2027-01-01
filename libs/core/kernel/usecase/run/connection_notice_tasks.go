@@ -38,7 +38,8 @@ func getSetAsideText(reason connection.FailureReason) string {
 		return "task.connectionAnswered.rateLimited"
 	case connection.FailureReasonInvalidRequest:
 		return "task.connectionAnswered.invalidRequest"
-	case connection.FailureReasonUnavailable:
+	case connection.FailureReasonUnavailable, connection.FailureReasonModelDownloading, connection.FailureReasonModelDownloadFailed,
+		connection.FailureReasonModelDownloadNetwork, connection.FailureReasonModelDownloadStorage, connection.FailureReasonModelDownloadNoSpace:
 		return "task.connectionAnswered.unavailable"
 	}
 	return "task.connectionAnswered.unavailable"

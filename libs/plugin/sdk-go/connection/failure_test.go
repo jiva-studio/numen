@@ -52,11 +52,16 @@ func TestAPlainErrorIsNeitherFailure(t *testing.T) {
 
 func TestAFailureErrorTextNamesTheReasonAndNoServiceText(t *testing.T) {
 	for reason, want := range map[Reason]string{
-		ReasonRejectedKey:     "key rejected",
-		ReasonPaymentRequired: "payment required",
-		ReasonRateLimited:     "rate limited",
-		ReasonUnavailable:     "unavailable",
-		ReasonInvalidRequest:  "invalid request",
+		ReasonRejectedKey:          "key rejected",
+		ReasonPaymentRequired:      "payment required",
+		ReasonRateLimited:          "rate limited",
+		ReasonUnavailable:          "unavailable",
+		ReasonInvalidRequest:       "invalid request",
+		ReasonModelDownloading:     "model downloading",
+		ReasonModelDownloadFailed:  "model download failed",
+		ReasonModelDownloadNetwork: "model download failed on the network",
+		ReasonModelDownloadStorage: "model could not be written",
+		ReasonModelDownloadNoSpace: "not enough space for the model",
 	} {
 		if got := NewStopError(reason).Error(); got != want {
 			t.Errorf("NewStopError(%d).Error() = %q, want %q", reason, got, want)

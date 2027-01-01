@@ -146,6 +146,16 @@ func writeReason(reason Reason) v1.FailureReason {
 		return v1.FailureReason_FAILURE_REASON_RATE_LIMITED
 	case ReasonInvalidRequest:
 		return v1.FailureReason_FAILURE_REASON_INVALID_REQUEST
+	case ReasonModelDownloading:
+		return v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOADING
+	case ReasonModelDownloadFailed:
+		return v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_FAILED
+	case ReasonModelDownloadNetwork:
+		return v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_NETWORK
+	case ReasonModelDownloadStorage:
+		return v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_STORAGE
+	case ReasonModelDownloadNoSpace:
+		return v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_NO_SPACE
 	case ReasonUnavailable:
 		return v1.FailureReason_FAILURE_REASON_UNAVAILABLE
 	}
@@ -162,6 +172,16 @@ func readReason(reason v1.FailureReason) Reason {
 		return ReasonRateLimited
 	case v1.FailureReason_FAILURE_REASON_INVALID_REQUEST:
 		return ReasonInvalidRequest
+	case v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOADING:
+		return ReasonModelDownloading
+	case v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_FAILED:
+		return ReasonModelDownloadFailed
+	case v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_NETWORK:
+		return ReasonModelDownloadNetwork
+	case v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_STORAGE:
+		return ReasonModelDownloadStorage
+	case v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_NO_SPACE:
+		return ReasonModelDownloadNoSpace
 	case v1.FailureReason_FAILURE_REASON_UNAVAILABLE, v1.FailureReason_FAILURE_REASON_UNSPECIFIED:
 	}
 	return ReasonUnavailable

@@ -18,7 +18,7 @@ func GetCooldownEnd(id string, reason FailureReason, retryAfter time.Duration, n
 		return time.Time{}, true
 	case retryAfter > 0:
 		return now.Add(min(retryAfter, MaxCooldown)), false
-	case reason == FailureReasonUnavailable:
+	case reason == FailureReasonUnavailable || reason.IsModelDownload():
 		return now, false
 	default:
 		return now.Add(DefaultCooldown), false

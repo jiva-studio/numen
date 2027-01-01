@@ -53,7 +53,7 @@ func getRefusalKey(err error) string {
 	switch {
 	case errors.Is(err, language.ErrUnsupported):
 		return "error.unsupportedLanguage"
-	case errors.Is(err, ports.ErrModelMissing):
+	case errors.Is(err, ports.ErrModelMissing), errors.Is(err, ports.ErrNoModel):
 		return "error.modelNotDownloaded"
 	case errors.Is(err, sound.ErrUnknownFormat), errors.Is(err, sound.ErrDamaged):
 		return "error.unreadableRecording"

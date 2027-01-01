@@ -34,11 +34,16 @@ func TestEveryPriorityOfTheSchemaIsReadAsThePortOne(t *testing.T) {
 
 func TestEveryFailureReasonOfTheSchemaIsProducedFromTheCodeOfAFailure(t *testing.T) {
 	testsupport.CheckProduced(t, map[v1.FailureReason]connection.FailureReason{
-		v1.FailureReason_FAILURE_REASON_UNAVAILABLE:      connection.FailureReasonUnavailable,
-		v1.FailureReason_FAILURE_REASON_REJECTED_KEY:     connection.FailureReasonRejectedKey,
-		v1.FailureReason_FAILURE_REASON_PAYMENT_REQUIRED: connection.FailureReasonPaymentRequired,
-		v1.FailureReason_FAILURE_REASON_RATE_LIMITED:     connection.FailureReasonRateLimited,
-		v1.FailureReason_FAILURE_REASON_INVALID_REQUEST:  connection.FailureReasonInvalidRequest,
+		v1.FailureReason_FAILURE_REASON_UNAVAILABLE:             connection.FailureReasonUnavailable,
+		v1.FailureReason_FAILURE_REASON_REJECTED_KEY:            connection.FailureReasonRejectedKey,
+		v1.FailureReason_FAILURE_REASON_PAYMENT_REQUIRED:        connection.FailureReasonPaymentRequired,
+		v1.FailureReason_FAILURE_REASON_RATE_LIMITED:            connection.FailureReasonRateLimited,
+		v1.FailureReason_FAILURE_REASON_INVALID_REQUEST:         connection.FailureReasonInvalidRequest,
+		v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOADING:       connection.FailureReasonModelDownloading,
+		v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_FAILED:   connection.FailureReasonModelDownloadFailed,
+		v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_NETWORK:  connection.FailureReasonModelDownloadNetwork,
+		v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_STORAGE:  connection.FailureReasonModelDownloadStorage,
+		v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_NO_SPACE: connection.FailureReasonModelDownloadNoSpace,
 	}, func(reason connection.FailureReason) v1.FailureReason {
 		served, _ := ConvertCallFailureToWire(t.Context(), &connection.AllFailedError{
 			Failures: []connection.Failure{{ConnectionName: "Harbor", Reason: "words of the reason", Code: reason}},

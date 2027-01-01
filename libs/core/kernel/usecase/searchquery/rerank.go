@@ -107,7 +107,8 @@ func getRerankMessage(code connection.FailureReason, reason string) string {
 		return "searchQuery.rerankFailed.rateLimited"
 	case connection.FailureReasonInvalidRequest:
 		return "searchQuery.rerankFailed.invalidRequest"
-	case connection.FailureReasonUnavailable:
+	case connection.FailureReasonUnavailable, connection.FailureReasonModelDownloading, connection.FailureReasonModelDownloadFailed,
+		connection.FailureReasonModelDownloadNetwork, connection.FailureReasonModelDownloadStorage, connection.FailureReasonModelDownloadNoSpace:
 	}
 	switch reason {
 	case connection.SkippedKeyMissing:

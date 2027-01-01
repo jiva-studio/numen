@@ -21,6 +21,59 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// DependencyFailure identifies the failed part of a download without exposing URLs or paths.
+type DependencyFailure int32
+
+const (
+	DependencyFailure_DEPENDENCY_FAILURE_UNSPECIFIED DependencyFailure = 0
+	DependencyFailure_DEPENDENCY_FAILURE_NETWORK     DependencyFailure = 1
+	DependencyFailure_DEPENDENCY_FAILURE_STORAGE     DependencyFailure = 2
+	DependencyFailure_DEPENDENCY_FAILURE_NO_SPACE    DependencyFailure = 3
+)
+
+// Enum value maps for DependencyFailure.
+var (
+	DependencyFailure_name = map[int32]string{
+		0: "DEPENDENCY_FAILURE_UNSPECIFIED",
+		1: "DEPENDENCY_FAILURE_NETWORK",
+		2: "DEPENDENCY_FAILURE_STORAGE",
+		3: "DEPENDENCY_FAILURE_NO_SPACE",
+	}
+	DependencyFailure_value = map[string]int32{
+		"DEPENDENCY_FAILURE_UNSPECIFIED": 0,
+		"DEPENDENCY_FAILURE_NETWORK":     1,
+		"DEPENDENCY_FAILURE_STORAGE":     2,
+		"DEPENDENCY_FAILURE_NO_SPACE":    3,
+	}
+)
+
+func (x DependencyFailure) Enum() *DependencyFailure {
+	p := new(DependencyFailure)
+	*p = x
+	return p
+}
+
+func (x DependencyFailure) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DependencyFailure) Descriptor() protoreflect.EnumDescriptor {
+	return file_numen_v1_hostdependency_proto_enumTypes[0].Descriptor()
+}
+
+func (DependencyFailure) Type() protoreflect.EnumType {
+	return &file_numen_v1_hostdependency_proto_enumTypes[0]
+}
+
+func (x DependencyFailure) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DependencyFailure.Descriptor instead.
+func (DependencyFailure) EnumDescriptor() ([]byte, []int) {
+	return file_numen_v1_hostdependency_proto_rawDescGZIP(), []int{0}
+}
+
 type FetchModelFileRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Url   string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
@@ -183,7 +236,8 @@ type FetchDependencyResponse struct {
 	Path   string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	Detail string                 `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
 	// error is ERROR_CODE_NOT_FOUND for an id that the manifest does not declare as a model.
-	Error         ErrorCode `protobuf:"varint,3,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	Error         ErrorCode         `protobuf:"varint,3,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	Failure       DependencyFailure `protobuf:"varint,4,opt,name=failure,proto3,enum=numen.v1.DependencyFailure" json:"failure,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -239,6 +293,13 @@ func (x *FetchDependencyResponse) GetError() ErrorCode {
 	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
+func (x *FetchDependencyResponse) GetFailure() DependencyFailure {
+	if x != nil {
+		return x.Failure
+	}
+	return DependencyFailure_DEPENDENCY_FAILURE_UNSPECIFIED
+}
+
 var File_numen_v1_hostdependency_proto protoreflect.FileDescriptor
 
 const file_numen_v1_hostdependency_proto_rawDesc = "" +
@@ -252,11 +313,17 @@ const file_numen_v1_hostdependency_proto_rawDesc = "" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\x12)\n" +
 	"\x05error\x18\x03 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"(\n" +
 	"\x16FetchDependencyRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"p\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xa7\x01\n" +
 	"\x17FetchDependencyResponse\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
 	"\x06detail\x18\x02 \x01(\tR\x06detail\x12)\n" +
-	"\x05error\x18\x03 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error2\xc4\x01\n" +
+	"\x05error\x18\x03 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x125\n" +
+	"\afailure\x18\x04 \x01(\x0e2\x1b.numen.v1.DependencyFailureR\afailure*\x98\x01\n" +
+	"\x11DependencyFailure\x12\"\n" +
+	"\x1eDEPENDENCY_FAILURE_UNSPECIFIED\x10\x00\x12\x1e\n" +
+	"\x1aDEPENDENCY_FAILURE_NETWORK\x10\x01\x12\x1e\n" +
+	"\x1aDEPENDENCY_FAILURE_STORAGE\x10\x02\x12\x1f\n" +
+	"\x1bDEPENDENCY_FAILURE_NO_SPACE\x10\x032\xc4\x01\n" +
 	"\x15HostDependencyService\x12S\n" +
 	"\x0eFetchModelFile\x12\x1f.numen.v1.FetchModelFileRequest\x1a .numen.v1.FetchModelFileResponse\x12V\n" +
 	"\x0fFetchDependency\x12 .numen.v1.FetchDependencyRequest\x1a!.numen.v1.FetchDependencyResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
@@ -273,26 +340,29 @@ func file_numen_v1_hostdependency_proto_rawDescGZIP() []byte {
 	return file_numen_v1_hostdependency_proto_rawDescData
 }
 
+var file_numen_v1_hostdependency_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_numen_v1_hostdependency_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_numen_v1_hostdependency_proto_goTypes = []any{
-	(*FetchModelFileRequest)(nil),   // 0: numen.v1.FetchModelFileRequest
-	(*FetchModelFileResponse)(nil),  // 1: numen.v1.FetchModelFileResponse
-	(*FetchDependencyRequest)(nil),  // 2: numen.v1.FetchDependencyRequest
-	(*FetchDependencyResponse)(nil), // 3: numen.v1.FetchDependencyResponse
-	(ErrorCode)(0),                  // 4: numen.v1.ErrorCode
+	(DependencyFailure)(0),          // 0: numen.v1.DependencyFailure
+	(*FetchModelFileRequest)(nil),   // 1: numen.v1.FetchModelFileRequest
+	(*FetchModelFileResponse)(nil),  // 2: numen.v1.FetchModelFileResponse
+	(*FetchDependencyRequest)(nil),  // 3: numen.v1.FetchDependencyRequest
+	(*FetchDependencyResponse)(nil), // 4: numen.v1.FetchDependencyResponse
+	(ErrorCode)(0),                  // 5: numen.v1.ErrorCode
 }
 var file_numen_v1_hostdependency_proto_depIdxs = []int32{
-	4, // 0: numen.v1.FetchModelFileResponse.error:type_name -> numen.v1.ErrorCode
-	4, // 1: numen.v1.FetchDependencyResponse.error:type_name -> numen.v1.ErrorCode
-	0, // 2: numen.v1.HostDependencyService.FetchModelFile:input_type -> numen.v1.FetchModelFileRequest
-	2, // 3: numen.v1.HostDependencyService.FetchDependency:input_type -> numen.v1.FetchDependencyRequest
-	1, // 4: numen.v1.HostDependencyService.FetchModelFile:output_type -> numen.v1.FetchModelFileResponse
-	3, // 5: numen.v1.HostDependencyService.FetchDependency:output_type -> numen.v1.FetchDependencyResponse
-	4, // [4:6] is the sub-list for method output_type
-	2, // [2:4] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	5, // 0: numen.v1.FetchModelFileResponse.error:type_name -> numen.v1.ErrorCode
+	5, // 1: numen.v1.FetchDependencyResponse.error:type_name -> numen.v1.ErrorCode
+	0, // 2: numen.v1.FetchDependencyResponse.failure:type_name -> numen.v1.DependencyFailure
+	1, // 3: numen.v1.HostDependencyService.FetchModelFile:input_type -> numen.v1.FetchModelFileRequest
+	3, // 4: numen.v1.HostDependencyService.FetchDependency:input_type -> numen.v1.FetchDependencyRequest
+	2, // 5: numen.v1.HostDependencyService.FetchModelFile:output_type -> numen.v1.FetchModelFileResponse
+	4, // 6: numen.v1.HostDependencyService.FetchDependency:output_type -> numen.v1.FetchDependencyResponse
+	5, // [5:7] is the sub-list for method output_type
+	3, // [3:5] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_hostdependency_proto_init() }
@@ -306,13 +376,14 @@ func file_numen_v1_hostdependency_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_hostdependency_proto_rawDesc), len(file_numen_v1_hostdependency_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_numen_v1_hostdependency_proto_goTypes,
 		DependencyIndexes: file_numen_v1_hostdependency_proto_depIdxs,
+		EnumInfos:         file_numen_v1_hostdependency_proto_enumTypes,
 		MessageInfos:      file_numen_v1_hostdependency_proto_msgTypes,
 	}.Build()
 	File_numen_v1_hostdependency_proto = out.File

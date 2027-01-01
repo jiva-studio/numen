@@ -123,6 +123,19 @@ func TestAReasonOtherThanAnUnavailableServiceIsNotRetried(t *testing.T) {
 	}
 }
 
+func TestTheNextCallRetriesAModelDownloadAfterTheOtherRowAnswered(t *testing.T) {
+	s := newSetup(t, modelcalltest.CompleteOperation)
+	s.world.Provider.Fail(addressOne, tryNext(connectiondomain.FailureReasonModelDownloadNetwork, 0))
+	first, err := s.complete(t)
+	if err != nil || first.Text != "answer from "+addressTwo || callsToFirst(s) != 1 {
+		t.Fatalf("first call = %v, %v after %d calls to the first row", first, err, callsToFirst(s))
+	}
+	second, err := s.complete(t)
+	if err != nil || second.Text != "answer from "+addressOne || callsToFirst(s) != 2 {
+		t.Errorf("second call = %v, %v after %d calls to the first row", second, err, callsToFirst(s))
+	}
+}
+
 func TestTheFirstRowIsTriedAgainOnEveryCallUntilItRecovers(t *testing.T) {
 	s := newSetup(t, modelcalltest.CompleteOperation)
 	unavailable := tryNext(connectiondomain.FailureReasonUnavailable, 0)

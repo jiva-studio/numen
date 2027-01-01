@@ -147,10 +147,22 @@ func TestADictationThatCannotRunHereGoesToTheNextConnectionWithItsSoundUnread(t 
 		"a language with no model": {func(*world) *contract.DictateRequest {
 			return &contract.DictateRequest{SourceId: "kitchen", Language: "la"}
 		}, connection.ReasonInvalidRequest, time.Second},
-		"a model that is missing": {func(w *world) *contract.DictateRequest {
+		"a failed download": {func(w *world) *contract.DictateRequest {
 			w.fetchErr = errOffline
 			return &contract.DictateRequest{SourceId: "kitchen"}
-		}, connection.ReasonUnavailable, time.Second},
+		}, connection.ReasonModelDownloadFailed, 0},
+		"network failure": {func(w *world) *contract.DictateRequest {
+			w.fetchErr = host.ErrDependencyNetwork
+			return &contract.DictateRequest{SourceId: "kitchen"}
+		}, connection.ReasonModelDownloadNetwork, 0},
+		"disk full": {func(w *world) *contract.DictateRequest {
+			w.fetchErr = host.ErrDependencyNoSpace
+			return &contract.DictateRequest{SourceId: "kitchen"}
+		}, connection.ReasonModelDownloadNoSpace, 0},
+		"write error": {func(w *world) *contract.DictateRequest {
+			w.fetchErr = host.ErrDependencyStorage
+			return &contract.DictateRequest{SourceId: "kitchen"}
+		}, connection.ReasonModelDownloadStorage, 0},
 		"no library": {func(w *world) *contract.DictateRequest {
 			w.hasLibrary = false
 			return &contract.DictateRequest{SourceId: "kitchen"}

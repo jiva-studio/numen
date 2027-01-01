@@ -169,6 +169,16 @@ func readReason(reason v1.FailureReason) connection.FailureReason {
 		return connection.FailureReasonRateLimited
 	case v1.FailureReason_FAILURE_REASON_INVALID_REQUEST:
 		return connection.FailureReasonInvalidRequest
+	case v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOADING:
+		return connection.FailureReasonModelDownloading
+	case v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_FAILED:
+		return connection.FailureReasonModelDownloadFailed
+	case v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_NETWORK:
+		return connection.FailureReasonModelDownloadNetwork
+	case v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_STORAGE:
+		return connection.FailureReasonModelDownloadStorage
+	case v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_NO_SPACE:
+		return connection.FailureReasonModelDownloadNoSpace
 	case v1.FailureReason_FAILURE_REASON_UNAVAILABLE, v1.FailureReason_FAILURE_REASON_UNSPECIFIED:
 		return connection.FailureReasonUnavailable
 	}

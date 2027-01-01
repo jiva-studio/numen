@@ -15,6 +15,11 @@ const (
 	ReasonPaymentRequired
 	ReasonRateLimited
 	ReasonInvalidRequest
+	ReasonModelDownloading
+	ReasonModelDownloadFailed
+	ReasonModelDownloadNetwork
+	ReasonModelDownloadStorage
+	ReasonModelDownloadNoSpace
 )
 
 // String returns the words the person reads for the reason.
@@ -30,6 +35,16 @@ func (r Reason) String() string {
 		return "invalid request"
 	case ReasonUnavailable:
 		return "unavailable"
+	case ReasonModelDownloading:
+		return "model downloading"
+	case ReasonModelDownloadFailed:
+		return "model download failed"
+	case ReasonModelDownloadNetwork:
+		return "model download failed on the network"
+	case ReasonModelDownloadStorage:
+		return "model could not be written"
+	case ReasonModelDownloadNoSpace:
+		return "not enough space for the model"
 	}
 	return "unavailable"
 }

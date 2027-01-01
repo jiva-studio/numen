@@ -24,28 +24,29 @@ type Files struct {
 	closing   chan struct{}
 	closeOnce sync.Once
 
-	mu      sync.Mutex
-	fetches map[string]*fetch
-	pending map[string]*download
-	wg      sync.WaitGroup
+	mu       sync.Mutex
+	fetches  map[string]*fetch
+	failures map[string]error
+	pending  map[string]*download
+	wg       sync.WaitGroup
 }
 
 type fetch struct {
-	done chan struct{}
-	path string
-	err  error
+	done     chan struct{}
+	path     string
+	err      error
+	previous error
 }
 
 // NewFiles returns the files fetch returns. Close ends the downloads.
 func NewFiles(fetchFile FetchFile, clock ports.Clock) *Files {
 	return &Files{
 		fetch: fetchFile, clock: clock, closing: make(chan struct{}), closeOnce: sync.Once{},
-		mu: sync.Mutex{}, fetches: map[string]*fetch{}, pending: map[string]*download{}, wg: sync.WaitGroup{},
+		mu: sync.Mutex{}, fetches: map[string]*fetch{}, failures: map[string]error{}, pending: map[string]*download{}, wg: sync.WaitGroup{},
 	}
 }
 
-// Find returns the paths of the files in the order of the ids. Where one is not on this device its download goes on in
-// the background and Find returns ports.ErrModelMissing.
+// Find returns the files in order, ErrModelMissing while downloading or ErrNoModel after a failed download.
 func (f *Files) Find(ctx context.Context, ids ...string) ([]string, error) {
 	return waitForFiles(ctx, f.startFetches(ctx, ids), f.clock.StartTimer(lookupTime))
 }
@@ -60,12 +61,12 @@ func waitForFiles(ctx context.Context, running []*fetch, timeout <-chan time.Tim
 		select {
 		case <-one.done:
 		case <-timeout:
-			return nil, ports.ErrModelMissing
+			return getPaths(ctx, running)
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
 	}
-	return getPaths(running)
+	return getPaths(ctx, running)
 }
 
 // Close ends the downloads and waits for them.
@@ -76,13 +77,30 @@ func (f *Files) Close() {
 	f.wg.Wait()
 }
 
-func getPaths(ended []*fetch) ([]string, error) {
-	paths := make([]string, 0, len(ended))
-	for _, one := range ended {
-		if one.err != nil {
-			return nil, errors.Join(ports.ErrModelMissing, one.err)
+func getPaths(ctx context.Context, running []*fetch) ([]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	paths := make([]string, 0, len(running))
+	var previous error
+	for _, one := range running {
+		select {
+		case <-one.done:
+			if one.err != nil {
+				return nil, one.err
+			}
+			paths = append(paths, one.path)
+		default:
+			if previous == nil {
+				previous = one.previous
+			}
 		}
-		paths = append(paths, one.path)
+	}
+	if previous != nil {
+		return nil, previous
+	}
+	if len(paths) < len(running) {
+		return nil, ports.ErrModelMissing
 	}
 	return paths, nil
 }
@@ -109,19 +127,22 @@ func (f *Files) startFetch(ctx context.Context, id string) *fetch {
 	if one, isRunning := f.fetches[id]; isRunning {
 		return one
 	}
-	one := &fetch{done: make(chan struct{}), path: "", err: nil}
+	one := &fetch{done: make(chan struct{}), path: "", err: nil, previous: f.failures[id]}
 	f.fetches[id] = one
 	f.wg.Go(func() {
 		fetchCtx, cancel := f.withClosing(ctx)
 		defer cancel()
 		one.path, one.err = f.fetch(fetchCtx, id)
-		if one.err != nil {
-			one.err = fmt.Errorf("fetch the speech model %s: %w", id, one.err)
+		if one.err != nil && !errors.Is(one.err, context.Canceled) {
+			one.err = fmt.Errorf("fetch the speech model %s: %w: %w", id, ports.ErrNoModel, one.err)
 		}
 		f.mu.Lock()
 		delete(f.fetches, id)
 		if one.err == nil {
+			delete(f.failures, id)
 			f.notifyDownload(id)
+		} else if errors.Is(one.err, ports.ErrNoModel) {
+			f.failures[id] = one.err
 		}
 		close(one.done)
 		f.mu.Unlock()

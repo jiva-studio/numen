@@ -130,6 +130,16 @@ func convertFailureReasonToWire(reason connection.FailureReason) v1.FailureReaso
 		return v1.FailureReason_FAILURE_REASON_RATE_LIMITED
 	case connection.FailureReasonInvalidRequest:
 		return v1.FailureReason_FAILURE_REASON_INVALID_REQUEST
+	case connection.FailureReasonModelDownloading:
+		return v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOADING
+	case connection.FailureReasonModelDownloadFailed:
+		return v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_FAILED
+	case connection.FailureReasonModelDownloadNetwork:
+		return v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_NETWORK
+	case connection.FailureReasonModelDownloadStorage:
+		return v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_STORAGE
+	case connection.FailureReasonModelDownloadNoSpace:
+		return v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_NO_SPACE
 	case connection.FailureReasonUnavailable:
 		return v1.FailureReason_FAILURE_REASON_UNAVAILABLE
 	}

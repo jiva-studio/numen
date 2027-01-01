@@ -61,7 +61,16 @@ export interface ConnectionCallRequest {
  * has `unavailable`.
  */
 export type ConnectionCallFailureCode =
-  'unavailable' | 'rejectedKey' | 'paymentRequired' | 'rateLimited' | 'invalidRequest'
+  | 'unavailable'
+  | 'rejectedKey'
+  | 'paymentRequired'
+  | 'rateLimited'
+  | 'invalidRequest'
+  | 'modelDownloading'
+  | 'modelDownloadFailed'
+  | 'modelDownloadNetwork'
+  | 'modelDownloadStorage'
+  | 'modelDownloadNoSpace'
 
 /** One row of a plugin that did not answer: `code` is why, `reason` the technical text of it, `retryAfterMs` when to ask again. */
 export interface ConnectionCallRowFailure {
@@ -153,6 +162,16 @@ const readFailureCode = (code: FailureReason): ConnectionCallFailureCode => {
       return 'rateLimited'
     case FailureReason.INVALID_REQUEST:
       return 'invalidRequest'
+    case FailureReason.MODEL_DOWNLOADING:
+      return 'modelDownloading'
+    case FailureReason.MODEL_DOWNLOAD_FAILED:
+      return 'modelDownloadFailed'
+    case FailureReason.MODEL_DOWNLOAD_NETWORK:
+      return 'modelDownloadNetwork'
+    case FailureReason.MODEL_DOWNLOAD_STORAGE:
+      return 'modelDownloadStorage'
+    case FailureReason.MODEL_DOWNLOAD_NO_SPACE:
+      return 'modelDownloadNoSpace'
     case FailureReason.UNAVAILABLE:
     case FailureReason.UNSPECIFIED:
       return 'unavailable'

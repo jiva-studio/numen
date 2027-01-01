@@ -2,8 +2,8 @@
 // @generated from file numen/v1/hostdependency.proto (package numen.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { ErrorCode } from "./shared_pb.js";
 import { file_numen_v1_shared } from "./shared_pb.js";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/hostdependency.proto.
  */
 export const file_numen_v1_hostdependency: GenFile = /*@__PURE__*/
-  fileDesc("Ch1udW1lbi92MS9ob3N0ZGVwZW5kZW5jeS5wcm90bxIIbnVtZW4udjEiNAoVRmV0Y2hNb2RlbEZpbGVSZXF1ZXN0EgsKA3VybBgBIAEoCRIOCgZzaGEyNTYYAiABKAkiWgoWRmV0Y2hNb2RlbEZpbGVSZXNwb25zZRIMCgRwYXRoGAEgASgJEg4KBmRldGFpbBgCIAEoCRIiCgVlcnJvchgDIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIkChZGZXRjaERlcGVuZGVuY3lSZXF1ZXN0EgoKAmlkGAEgASgJIlsKF0ZldGNoRGVwZW5kZW5jeVJlc3BvbnNlEgwKBHBhdGgYASABKAkSDgoGZGV0YWlsGAIgASgJEiIKBWVycm9yGAMgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlMsQBChVIb3N0RGVwZW5kZW5jeVNlcnZpY2USUwoORmV0Y2hNb2RlbEZpbGUSHy5udW1lbi52MS5GZXRjaE1vZGVsRmlsZVJlcXVlc3QaIC5udW1lbi52MS5GZXRjaE1vZGVsRmlsZVJlc3BvbnNlElYKD0ZldGNoRGVwZW5kZW5jeRIgLm51bWVuLnYxLkZldGNoRGVwZW5kZW5jeVJlcXVlc3QaIS5udW1lbi52MS5GZXRjaERlcGVuZGVuY3lSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM", [file_numen_v1_shared]);
+  fileDesc("Ch1udW1lbi92MS9ob3N0ZGVwZW5kZW5jeS5wcm90bxIIbnVtZW4udjEiNAoVRmV0Y2hNb2RlbEZpbGVSZXF1ZXN0EgsKA3VybBgBIAEoCRIOCgZzaGEyNTYYAiABKAkiWgoWRmV0Y2hNb2RlbEZpbGVSZXNwb25zZRIMCgRwYXRoGAEgASgJEg4KBmRldGFpbBgCIAEoCRIiCgVlcnJvchgDIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSIkChZGZXRjaERlcGVuZGVuY3lSZXF1ZXN0EgoKAmlkGAEgASgJIokBChdGZXRjaERlcGVuZGVuY3lSZXNwb25zZRIMCgRwYXRoGAEgASgJEg4KBmRldGFpbBgCIAEoCRIiCgVlcnJvchgDIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIsCgdmYWlsdXJlGAQgASgOMhsubnVtZW4udjEuRGVwZW5kZW5jeUZhaWx1cmUqmAEKEURlcGVuZGVuY3lGYWlsdXJlEiIKHkRFUEVOREVOQ1lfRkFJTFVSRV9VTlNQRUNJRklFRBAAEh4KGkRFUEVOREVOQ1lfRkFJTFVSRV9ORVRXT1JLEAESHgoaREVQRU5ERU5DWV9GQUlMVVJFX1NUT1JBR0UQAhIfChtERVBFTkRFTkNZX0ZBSUxVUkVfTk9fU1BBQ0UQAzLEAQoVSG9zdERlcGVuZGVuY3lTZXJ2aWNlElMKDkZldGNoTW9kZWxGaWxlEh8ubnVtZW4udjEuRmV0Y2hNb2RlbEZpbGVSZXF1ZXN0GiAubnVtZW4udjEuRmV0Y2hNb2RlbEZpbGVSZXNwb25zZRJWCg9GZXRjaERlcGVuZGVuY3kSIC5udW1lbi52MS5GZXRjaERlcGVuZGVuY3lSZXF1ZXN0GiEubnVtZW4udjEuRmV0Y2hEZXBlbmRlbmN5UmVzcG9uc2VCSFpGZ2l0aHViLmNvbS9qaXZhLXN0dWRpby9udW1lbi9saWJzL3NoYXJlZC9wcm90b2NvbC9nZW4vbnVtZW4vdjE7bnVtZW52MWIGcHJvdG8z", [file_numen_v1_shared]);
 
 /**
  * @generated from message numen.v1.FetchModelFileRequest
@@ -102,6 +102,11 @@ export type FetchDependencyResponse = Message<"numen.v1.FetchDependencyResponse"
    * @generated from field: numen.v1.ErrorCode error = 3;
    */
   error: ErrorCode;
+
+  /**
+   * @generated from field: numen.v1.DependencyFailure failure = 4;
+   */
+  failure: DependencyFailure;
 };
 
 /**
@@ -110,6 +115,39 @@ export type FetchDependencyResponse = Message<"numen.v1.FetchDependencyResponse"
  */
 export const FetchDependencyResponseSchema: GenMessage<FetchDependencyResponse> = /*@__PURE__*/
   messageDesc(file_numen_v1_hostdependency, 3);
+
+/**
+ * DependencyFailure identifies the failed part of a download without exposing URLs or paths.
+ *
+ * @generated from enum numen.v1.DependencyFailure
+ */
+export enum DependencyFailure {
+  /**
+   * @generated from enum value: DEPENDENCY_FAILURE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: DEPENDENCY_FAILURE_NETWORK = 1;
+   */
+  NETWORK = 1,
+
+  /**
+   * @generated from enum value: DEPENDENCY_FAILURE_STORAGE = 2;
+   */
+  STORAGE = 2,
+
+  /**
+   * @generated from enum value: DEPENDENCY_FAILURE_NO_SPACE = 3;
+   */
+  NO_SPACE = 3,
+}
+
+/**
+ * Describes the enum numen.v1.DependencyFailure.
+ */
+export const DependencyFailureSchema: GenEnum<DependencyFailure> = /*@__PURE__*/
+  enumDesc(file_numen_v1_hostdependency, 0);
 
 /**
  * HostDependencyService provisions files that a plugin selects while running.
