@@ -100,14 +100,13 @@ const emit = defineEmits<{ 'open-settings': [section?: AccountTile['section']] }
   inline-size: 2.75rem;
 }
 
-.account-card__open:active,
-.account-card__settings:active {
+.account-card__open:active {
   background-image: var(--numen-press-layer);
 }
 
 .account-card__open:focus-visible,
 .account-card__settings:focus-visible {
-  outline: var(--numen-ring-width) solid var(--numen-ring);
+  outline: none;
 }
 
 .account-card__icon {
