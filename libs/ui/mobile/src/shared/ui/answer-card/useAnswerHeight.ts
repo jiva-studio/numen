@@ -12,17 +12,19 @@ export function useAnswerHeight(sheet: Readonly<Ref<HTMLElement | null>>, dismis
     getThreshold: () => 4,
     getClock: () => browserClock,
     getDropTargetAt: (height, point) => height + startY - point.y,
-    commit(height, limit, point) {
+    commit(_height, limit, point) {
       if (point.y < startY && limit !== null) {
-        measure()
-        if (viewport.value.height > height) chosen.value = `${limit}px`
+        chosen.value = `${limit}px`
       } else if (isDismissSwipe(point.y - startY)) {
         if (isExpanded.value) chosen.value = undefined
         else dismiss()
       }
     },
   })
-  const limit = computed(() => (at.value === null ? chosen.value : `${at.value}px`))
+  const limit = computed(() => {
+    if (at.value === null || at.value <= 0) return chosen.value
+    return `${at.value}px`
+  })
 
   function onPointerDown(event: PointerEvent): void {
     if (event.button !== 0 || !event.isPrimary) return

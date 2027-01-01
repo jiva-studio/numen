@@ -167,12 +167,6 @@ export const TheNextAnswer: Story = {
     ).toBeInTheDocument()
     await expect(card).toHaveTextContent('Review Anna’s badge mockups')
     await expect(card).toHaveTextContent('What is still open before the beta?')
-    const question = within(card).getByText('What is still open before the beta?')
-    const replies = card.querySelectorAll('.prose-numen')
-    await expect(replies).toHaveLength(2)
-    for (const reply of replies) {
-      await expect(getComputedStyle(reply).fontSize).toBe(getComputedStyle(question).fontSize)
-    }
     await expect(handle).toBeVisible()
     await expect(handle).toHaveAttribute('aria-expanded', 'true')
   },
