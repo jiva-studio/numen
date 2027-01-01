@@ -141,6 +141,23 @@ func createLongLines(count, runes int, fill string) []string {
 	return lines
 }
 
+func TestStartDetailReservesSpaceForTheSeparatorAndNewestRune(t *testing.T) {
+	for _, tc := range []struct {
+		room int
+		want string
+	}{
+		{1, ""},
+		{2, "\n\n…字"},
+		{3, "\n\n語語字"},
+	} {
+		cause := strings.Repeat("e", startDetailRunes-2-tc.room)
+		got := fitStartDetail(cause, []string{"older", "語語字"})
+		if got != cause+tc.want {
+			t.Errorf("room = %d, suffix = %q, want %q", tc.room, strings.TrimPrefix(got, cause), tc.want)
+		}
+	}
+}
+
 func TestTheStartDetailKeepsTheErrorAndTheNewestLinesWithinTheLimit(t *testing.T) {
 	asciiCause := strings.Repeat("e", 98)
 	cyrillicCause := strings.Repeat("е", 98)

@@ -1,17 +1,102 @@
 package supervision
 
 import (
+	"context"
+	"errors"
+	"io"
+	"os"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/process"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
-type countingCloser struct{ closes int }
+type countingCloser struct {
+	closes int
+	err    error
+}
 
 func (c *countingCloser) Close() error {
 	c.closes++
-	return nil
+	return c.err
+}
+
+func TestClosingPipesCollectsFailuresAndIgnoresAlreadyClosedPipes(t *testing.T) {
+	first, second := errors.New("first failed"), errors.New("second failed")
+	processes := &Processes{}
+	processes.HoldStdin("p", 1, &countingCloser{err: first})
+	processes.HoldStdin("p", 2, &countingCloser{err: second})
+	processes.HoldStdin("q", 1, &countingCloser{err: os.ErrClosed})
+	err := processes.CloseAllStdins()
+	if !errors.Is(err, first) || !errors.Is(err, second) || errors.Is(err, os.ErrClosed) || processes.CountStdins() != 0 {
+		t.Errorf("error = %v, pipes = %d", err, processes.CountStdins())
+	}
+	if err := processes.CloseAllStdins(); err != nil {
+		t.Errorf("second close: %v", err)
+	}
+}
+
+func TestClosingOnePipeReportsFailureOnlyOnce(t *testing.T) {
+	failure := errors.New("pipe failed")
+	var reports []error
+	processes := &Processes{report: func(err error) { reports = append(reports, err) }}
+	processes.HoldStdin("p", 1, &countingCloser{err: failure})
+	processes.HoldStdin("p", 2, &countingCloser{err: os.ErrClosed})
+	processes.CloseStdin("p", 1)
+	processes.CloseStdin("p", 1)
+	processes.CloseStdin("p", 2)
+	if len(reports) != 1 || !errors.Is(reports[0], failure) || processes.CountStdins() != 0 {
+		t.Errorf("reports = %v, pipes = %d", reports, processes.CountStdins())
+	}
+}
+
+func TestFailedLaunchInvalidatesTheTokenWithoutRecordingAStart(t *testing.T) {
+	var dropped []string
+	sups := NewSupervisors(func(error) {}, func(id string) { dropped = append(dropped, id) })
+	plug := manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: mapsID}}
+	sup := sups.Register(plug)
+	start := sup.SetActivating(plugin.Holder{})
+	processes := NewProcesses(sups, testsupport.NewClock(), func(error) {}, nil, nil, nil)
+	recorder := &outputRecorder{}
+	processes.Output.Set(recorder.Record)
+	failure := errors.New("launch failed")
+	var token string
+	processes.SetLauncher(func(_ context.Context, _ manifest.DiscoveredPlugin, _ int, value string) (*os.Process, io.ReadCloser, error) {
+		token = value
+		assertCaller(t, sups, token, mapsID)
+		return nil, nil, failure
+	})
+	endpoint, err := processes.Start(t.Context(), Launch{Plugin: plug, Start: start}, sup)
+	if !errors.Is(err, failure) || token == "" || !IsNoEndpoint(endpoint) || len(recorder.List()) != 0 || len(dropped) != 1 {
+		t.Errorf("endpoint = %+v, error = %v, logs = %v, dropped = %v", endpoint, err, recorder.List(), dropped)
+	}
+	assertCaller(t, sups, token, "")
+}
+
+func TestListenerValidationReportsTheMissingListener(t *testing.T) {
+	m := manifest.Manifest{}
+	m.Contributes.Listeners = manifest.Listeners{{Name: "first"}, {Name: "second"}}
+	err := checkReportedListeners(m, map[string]int{"first": 4100})
+	if !errors.Is(err, ErrListenerNotReported) || !strings.Contains(err.Error(), "second") {
+		t.Errorf("error = %v", err)
+	}
+	if err := checkReportedListeners(m, map[string]int{"first": 4100, "second": 4200}); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestActivationPolicyPreservesAnExplicitDeadline(t *testing.T) {
+	processes := &Processes{}
+	processes.SetActivationPolicy(lifecycle.ActivationPolicy{Timeout: 3 * time.Second})
+	if got := processes.GetActivationTimeout(); got != 3*time.Second {
+		t.Errorf("timeout = %v", got)
+	}
 }
 
 func TestCloseStdinClosesOnlyThePipeOfTheGivenProcess(t *testing.T) {

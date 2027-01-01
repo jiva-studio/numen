@@ -2,6 +2,7 @@ package supervision_test
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
@@ -22,6 +23,52 @@ func receiveItems(t *testing.T, watch <-chan []plugindomain.HealthItem) []plugin
 	case <-time.After(time.Second):
 		t.Fatal("no list arrived")
 		return nil
+	}
+}
+
+func TestHealthAdmissionReplacesOnlyTheReportingPluginsWarning(t *testing.T) {
+	items := supervision.NewHealthList()
+	items.Set(plugindomain.HealthItem{PluginID: atlasID, Key: plugindomain.HealthKeyStart, Severity: plugindomain.HealthError})
+	items.Set(plugindomain.HealthItem{PluginID: gazetteID, Key: "tiles", Severity: plugindomain.HealthWarning})
+	warning := plugindomain.HealthItem{PluginID: atlasID, Key: "tiles", Severity: plugindomain.HealthWarning}
+	if !items.SetWithin(warning, 1) {
+		t.Fatal("the first warning was rejected")
+	}
+	warning.Key = "other"
+	if items.SetWithin(warning, 1) {
+		t.Error("an extra warning was admitted")
+	}
+	warning.Severity = plugindomain.HealthError
+	if !items.SetWithin(warning, 1) {
+		t.Error("the error was rejected")
+	}
+	got := items.ListItems()
+	if len(got) != 3 || got[0].Key != plugindomain.HealthKeyStart || got[1].PluginID != gazetteID ||
+		got[1].Key != "tiles" || got[2].PluginID != atlasID || got[2].Key != "other" {
+		t.Errorf("items = %+v", got)
+	}
+}
+
+func TestHealthReportsRetainTheLatestClearsAndForgetReactivatedKeys(t *testing.T) {
+	items := supervision.NewHealthList()
+	for i := range 257 {
+		items.Remove(atlasID, "key-"+strconv.Itoa(i))
+	}
+	reports := items.WatchReports(t.Context())
+	got := receiveItems(t, reports)
+	if len(got) != 256 || got[0].Key != "key-1" || got[255].Key != "key-256" {
+		t.Fatalf("clears = %v", got)
+	}
+	item := plugindomain.HealthItem{PluginID: atlasID, Key: "key-1", Severity: plugindomain.HealthWarning}
+	items.Set(item)
+	items.Set(item)
+	got = receiveItems(t, reports)
+	if len(got) != 256 || got[0].Severity != plugindomain.HealthWarning || got[1].Key != "key-2" {
+		t.Errorf("reports = %v", got)
+	}
+	items.RemoveAll()
+	if got := receiveItems(t, reports); len(got) != 0 {
+		t.Errorf("reports = %v", got)
 	}
 }
 
