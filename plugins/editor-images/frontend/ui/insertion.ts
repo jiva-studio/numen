@@ -105,7 +105,9 @@ class Insertion {
       links.push(createLink(written.value))
     }
     if (!links.length || !isCurrent()) return
-    const insert = links.join('\n')
+    const line = this.view.state.doc.lineAt(target.from)
+    const needsBreak = target.from === line.from && target.to < line.to
+    const insert = links.join('\n') + (needsBreak ? '\n' : '')
     this.view.dispatch({
       changes: { from: target.from, to: target.to, insert },
       selection: { anchor: target.from + insert.length },
