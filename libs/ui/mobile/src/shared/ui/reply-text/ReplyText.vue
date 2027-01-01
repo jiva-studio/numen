@@ -55,13 +55,17 @@ function hasFocus(): boolean {
 
 <style scoped>
 .reply-text {
-  --numen-prose-size: var(--numen-phone-text);
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
   color: var(--numen-answer-fg);
   font-size: var(--numen-phone-text);
   line-height: var(--numen-line-height-loose);
+}
+
+.reply-text > :deep(.prose-numen) {
+  font-size: var(--numen-phone-text);
+  line-height: var(--numen-line-height-relaxed);
 }
 
 .reply-text:focus {

@@ -12,6 +12,7 @@
  * announces it.
  * The optional `before` slot holds what the person already saw and the next message, above the arriving answer.
  */
+import { ChevronDown, ChevronUp } from '@lucide/vue'
 import { Prose } from '@numen/ui'
 import { computed, useTemplateRef } from 'vue'
 import { finishMarks } from '@/shared/lib/markdown'
@@ -60,7 +61,12 @@ function onAct(id: string): void {
 <template>
   <div class="numen answer-card rise-numen" role="status">
     <div class="answer-card__shade" />
-    <div ref="sheet" class="answer-card__sheet card-numen" :style="{ '--answer-limit': limit }">
+    <div
+      ref="sheet"
+      class="answer-card__sheet card-numen"
+      :class="{ 'answer-card__sheet--resized': limit !== undefined }"
+      :style="{ blockSize: limit }"
+    >
       <button
         v-if="text || $slots.before"
         type="button"
@@ -69,7 +75,10 @@ function onAct(id: string): void {
         :aria-expanded="isExpanded"
         @pointerdown="onPointerDown"
         @click="onClick"
-      />
+      >
+        <ChevronDown v-if="isExpanded" :size="20" aria-hidden="true" />
+        <ChevronUp v-else :size="20" aria-hidden="true" />
+      </button>
       <AnswerCardHead
         :heading="heading"
         :is-running="isRunning"
@@ -117,7 +126,6 @@ function onAct(id: string): void {
 
 .answer-card__shade,
 .answer-card__sheet {
-  --answer-limit: 50dvh;
   grid-area: 1 / 1;
 }
 
@@ -132,29 +140,30 @@ function onAct(id: string): void {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  max-block-size: clamp(50dvh, var(--answer-limit), 75dvh);
+  max-block-size: 50dvh;
   overflow: hidden;
   box-shadow: none;
+}
+
+.answer-card__sheet--resized {
+  max-block-size: 75dvh;
 }
 
 .answer-card__handle {
   display: grid;
   flex: none;
   place-items: center;
-  block-size: 1.5rem;
+  block-size: 2.25rem;
   padding: 0;
   border: 0;
   background: transparent;
+  color: var(--numen-hushed);
   cursor: ns-resize;
   touch-action: none;
 }
 
-.answer-card__handle::before {
-  content: '';
-  inline-size: 2.5rem;
-  block-size: 0.25rem;
-  border-radius: var(--numen-radius-pill);
-  background: var(--numen-hushed);
+.answer-card__handle:active {
+  color: var(--numen-ink);
 }
 
 .answer-card__handle:focus-visible {
@@ -163,13 +172,17 @@ function onAct(id: string): void {
 }
 
 .answer-card__text {
-  --numen-prose-size: var(--numen-phone-text);
   min-block-size: 0;
   padding: 0.625rem 1.125rem 0;
   overflow-y: auto;
   overflow-wrap: anywhere;
   overscroll-behavior: contain;
   line-height: var(--numen-line-height-loose);
+}
+
+.answer-card__text > :deep(.prose-numen) {
+  font-size: var(--numen-phone-text);
+  line-height: var(--numen-line-height-relaxed);
 }
 
 /* The text fades out at the bottom too; at its end the fade lies below the last line. */
