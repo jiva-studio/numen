@@ -54,7 +54,7 @@ func (c *idleClock) Schedule(_ time.Duration, fn func()) func() bool {
 	}
 }
 
-func TestAnIdleCallbackLeavesTheModelInUseAndItsReplacementOpen(t *testing.T) {
+func TestIdleCallbackKeepsTheActiveModelAndItsReplacementOpen(t *testing.T) {
 	d := newDevice()
 	clock := &idleClock{}
 	holder := model.NewHolder(d, model.NewFiles(d.FetchFile, clock), clock, func(what string, err error) { t.Errorf("%s: %v", what, err) })
@@ -149,7 +149,7 @@ func TestClosingDuringALookupPreventsTheModelFromOpening(t *testing.T) {
 	}
 }
 
-func TestAnOpenFailureLeavesNoModelToReuse(t *testing.T) {
+func TestFailedOpenDiscardsThePreviousModel(t *testing.T) {
 	d := newDevice()
 	clock := &clocktest.Fake{}
 	files := model.NewFiles(func(ctx context.Context, id string) (string, error) {
