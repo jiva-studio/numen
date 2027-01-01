@@ -2,6 +2,7 @@ package search_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -11,6 +12,7 @@ import (
 
 // recordingFinder returns a search with fixed search results and records the requests.
 type recordingFinder struct {
+	err    error
 	found  []domain.SearchResult
 	vaults []domain.VaultID
 	query  []string
@@ -21,7 +23,38 @@ func (f *recordingFinder) Execute(_ context.Context, v domain.Vault, query strin
 	f.vaults = append(f.vaults, v.ID)
 	f.query = append(f.query, query)
 	f.params = append(f.params, p)
-	return f.found, nil
+	return f.found, f.err
+}
+
+func TestSearchTextPropagatesFinderFailureAndScope(t *testing.T) {
+	failure := errors.New("index unavailable")
+	finder := &recordingFinder{err: failure}
+	got, err := search.NewSearchText(finder).Execute(t.Context(), getMarshVault(), search.SearchResultQuery{
+		Query: "heron", Limit: 2, ResultsPerSource: 5, PluginPrefix: "/plugin/chat/", ExcludePrefix: "archive/",
+	})
+	if got != nil || !errors.Is(err, failure) || len(finder.params) != 1 {
+		t.Fatalf("results: %v, error: %v, requests: %v", got, err, finder.params)
+	}
+	p := finder.params[0]
+	if p.PluginPrefix != "/plugin/chat/" || p.ExcludePrefix != "archive/" || p.Each != 2 {
+		t.Fatalf("search scope: %+v", p)
+	}
+}
+
+func TestSearchTextTrimsPartialRunesAtBothExcerptEdges(t *testing.T) {
+	middle := strings.Repeat("b", 1196)
+	text := strings.Repeat("a", 300) + "😀" + middle + "😀" + strings.Repeat("c", 500)
+	finder := &recordingFinder{found: []domain.SearchResult{
+		{Text: text, MatchOffset: 601},
+		{Text: text, MatchOffset: len(text) + 301},
+	}}
+	got, err := search.NewSearchText(finder).Execute(t.Context(), getMarshVault(), search.SearchResultQuery{Query: "b"})
+	if err != nil || len(got) != 2 {
+		t.Fatalf("results: %v, error: %v", got, err)
+	}
+	if got[0].Text != middle || got[1].Text != "" {
+		t.Fatalf("excerpt lengths: %d and %d, want %d and 0", len(got[0].Text), len(got[1].Text), len(middle))
+	}
 }
 
 func getMarshVault() domain.Vault { return domain.Vault{ID: "v-marsh", Name: "Marsh"} }

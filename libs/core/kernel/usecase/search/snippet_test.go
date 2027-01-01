@@ -10,6 +10,61 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
+func TestSpansRespectDigitBoundariesAndSurrogatePairs(t *testing.T) {
+	const text = "😀abc2 2abc ABC abc2"
+	for _, tc := range []struct {
+		query string
+		want  []domain.UnitRange
+	}{
+		{"abc end", []domain.UnitRange{{Start: 12, End: 15}}},
+		{"abc", []domain.UnitRange{{Start: 2, End: 5}, {Start: 12, End: 15}, {Start: 16, End: 19}}},
+		{"abc2", []domain.UnitRange{{Start: 2, End: 6}, {Start: 16, End: 20}}},
+	} {
+		if got := findSpans(text, tc.query); !slices.Equal(got, tc.want) {
+			t.Errorf("%q spans: %v, want %v", tc.query, got, tc.want)
+		}
+	}
+}
+
+func TestSnippetClipsHighlightsAtTheWindowEdge(t *testing.T) {
+	spans := []domain.UnitRange{{Start: 90, End: 95}, {Start: 269, End: 275}, {Start: 280, End: 290}}
+	text, got := getTextAround(strings.Repeat("x", 400), spans, 300)
+	want := []domain.UnitRange{{Start: 61, End: 66}, {Start: 240, End: 241}}
+	if text != "…"+strings.Repeat("x", 240)+"…" || !slices.Equal(got, want) {
+		t.Fatalf("snippet: %q, spans: %v, want %v", text, got, want)
+	}
+}
+
+func TestSnippetIncludesBothCharactersAtSplitSurrogatePairs(t *testing.T) {
+	middle := "😀" + strings.Repeat("x", 238) + "😀"
+	text := strings.Repeat("x", 39) + middle + strings.Repeat("x", 40)
+	got, spans := getTextAround(text, nil, 100)
+	if got != "…"+middle+"…" || len(spans) != 0 {
+		t.Fatalf("snippet: %q, spans: %v", got, spans)
+	}
+}
+
+func TestReadAroundExtendsBothEdgesToWholeRunes(t *testing.T) {
+	middle := "😀" + strings.Repeat("x", 2*reach-4) + "😀"
+	text := "a" + middle + "b"
+	got, offset := readAround(text, 1+reach+2)
+	if got != middle || offset != reach+2 {
+		t.Fatalf("read %d bytes at offset %d, want %d bytes at %d", len(got), offset, len(middle), reach+2)
+	}
+}
+
+func TestReadAroundHandlesOffsetsAtAndPastTheEnd(t *testing.T) {
+	const text = "river"
+	got, offset := readAround(text, len(text))
+	if got != text || offset != len(text) {
+		t.Fatalf("at end: %q at %d", got, offset)
+	}
+	got, offset = readAround(text, len(text)+1)
+	if got != "" || offset != 0 {
+		t.Fatalf("past end: %q at %d", got, offset)
+	}
+}
+
 func TestSpansFindsMatchedWordsInResult(t *testing.T) {
 	for _, c := range []struct {
 		name  string

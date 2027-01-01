@@ -14,7 +14,9 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
+	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
@@ -156,6 +158,105 @@ func TestReadDropsAResultOfASourceTheVaultNoLongerContains(t *testing.T) {
 	}
 	if len(out) != 1 || out[0].ChunkID != "2" {
 		t.Fatalf("got %+v, want the one passage of the source still there", out)
+	}
+}
+
+func TestPluginPassagesRequireTextAndTheCurrentHash(t *testing.T) {
+	const path = "/plugin/example/texts/group/item"
+	metadata := source.PluginText{Text: "first\nsecond", Title: "Journal", Author: "Sam", WrittenAt: time.Unix(123, 0)}
+	of := sourceTexts{readPlugin: func(path, hash string) (source.PluginText, error) {
+		return metadata, nil
+	}}
+	found := []domain.SearchResult{
+		{Kind: domain.KindPlugin, Path: path, FileHash: "current", Length: 5},
+		{Kind: domain.KindPlugin, Path: path, FileHash: "old", Length: 5},
+		{Kind: domain.KindPlugin, Path: path, FileHash: "current", Start: 6},
+		{Kind: domain.KindPlugin, Path: path, FileHash: "current", Start: 6, Length: 20},
+	}
+	fill := resultFill{found: found, filled: make([]domain.SearchResult, len(found)), keep: make([]bool, len(found))}
+	if err := fillSource(t.Context(), of, path, []int{0, 1, 2, 3}, fill); err != nil {
+		t.Fatal(err)
+	}
+	if !fill.keep[0] || fill.keep[1] || fill.keep[2] || !fill.keep[3] {
+		t.Fatalf("visible passages: %v", fill.keep)
+	}
+	got := fill.filled[3]
+	if got.Text != "second" || got.MatchLine != 1 || got.Title != metadata.Title ||
+		got.Author != metadata.Author || !got.WrittenAt.Equal(metadata.WrittenAt) {
+		t.Fatalf("second passage: %+v", got)
+	}
+}
+
+func TestReadCountsLinesAfterCompleteFrontMatter(t *testing.T) {
+	const header = "\ufeff---\r\ntitle: River\r\n---\r\n"
+	const body = "first\r\nsecond\r\nthird"
+	vault := &fakeVault{content: map[string]string{"river.md": header + body}, calls: map[string]int{}}
+	u := Search{readers: fakeVaultReaders{reader: vault}, texts: noTextReaders{}}
+	found, err := u.read(t.Context(), domain.Vault{ID: "v"}, []domain.SearchResult{
+		{Path: "river.md", Start: len(header), Length: len(body), MatchOffset: len("first\r\n")},
+		{Path: "river.md", Start: len(header), Length: len(body), MatchOffset: len(body) + 1},
+	})
+	if err != nil || len(found) != 2 || found[0].MatchLine != 1 || found[1].MatchLine != 2 {
+		t.Fatalf("results: %+v, error: %v", found, err)
+	}
+}
+
+func TestProseOffsetRequiresCompleteSeparatorLines(t *testing.T) {
+	for _, tc := range []struct {
+		text string
+		want int
+	}{
+		{"---", 0},
+		{"---\ntitle: River\n---extra\nfirst", 0},
+		{"title: River\n---\nfirst", 0},
+		{"---\n---", len("---\n---")},
+		{"---\ntitle: River\n---\nfirst", len("---\ntitle: River\n---\n")},
+	} {
+		if got := countProseOpens(tc.text); got != tc.want {
+			t.Errorf("%q: prose starts at %d, want %d", tc.text, got, tc.want)
+		}
+	}
+}
+
+func TestMatchOffsetPrefersIndexPositionThenEarliestQueryTerm(t *testing.T) {
+	hit := domain.SearchResult{Text: "The RIVER flows past the bridge", MatchOffset: 8}
+	const query = "missing bridge river"
+	if got := getMatchOffset(hit, query); got != 8 {
+		t.Fatalf("index position: %d, want 8", got)
+	}
+	hit.MatchOffset = 0
+	if got := getMatchOffset(hit, query); got != 4 {
+		t.Fatalf("first match: %d, want 4", got)
+	}
+	if got := getMatchOffset(hit, "missing"); got != 0 {
+		t.Fatalf("no matching words: %d, want 0", got)
+	}
+}
+
+type failingVersionReader struct {
+	textport.Texts
+	err error
+}
+
+func (r failingVersionReader) GetVersionText(context.Context, string, domain.TextVersionID) (domain.VersionText, error) {
+	return domain.VersionText{}, r.err
+}
+
+func TestReadSkipsMissingVersionsAndReportsStorageErrors(t *testing.T) {
+	failure := errors.New("storage unavailable")
+	for _, tc := range []struct {
+		reader textport.Texts
+		want   error
+	}{
+		{nil, errUnreadable},
+		{failingVersionReader{err: textdomain.ErrNoText}, errUnreadable},
+		{failingVersionReader{err: failure}, failure},
+	} {
+		reader := sourceTexts{texts: tc.reader}
+		_, _, err := reader.getText(t.Context(), "talk.mp3", "v1")
+		if !errors.Is(err, tc.want) {
+			t.Errorf("read error: %v, want %v", err, tc.want)
+		}
 	}
 }
 

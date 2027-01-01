@@ -27,6 +27,18 @@ func collapse(fused []domain.SearchResult, rankings []ParticipantResults, each, 
 	return passagePlaces(nil).collapse(fused, rankings, Parameters{Each: each, Limit: limit})
 }
 
+func TestMergeOrdersEqualRanksByPathThenChunkAndPreservesFirstResult(t *testing.T) {
+	got := merge(
+		ParticipantResults{Results: []domain.SearchResult{{ChunkID: "shared", Path: "z.md", Title: "First"}, {ChunkID: "a", Path: "b.md"}}},
+		ParticipantResults{Results: []domain.SearchResult{{ChunkID: "shared", Path: "z.md", Title: "Second"}, {ChunkID: "c", Path: "a.md"}}},
+		ParticipantResults{Results: []domain.SearchResult{{ChunkID: "shared", Path: "z.md"}, {ChunkID: "b", Path: "a.md"}}},
+	)
+	want := []domain.ChunkID{"shared", "b", "c", "a"}
+	if !slices.Equal(chunksIn(got), want) || got[0].Title != "First" {
+		t.Fatalf("merged results: %+v, want %v with first title", got, want)
+	}
+}
+
 func TestTheFusedOrderIsTheSumOfReciprocalRanks(t *testing.T) {
 	// The formula is pinned here, because everything above it is unchanged by a
 	// merge that ranks differently and nothing else notices.
