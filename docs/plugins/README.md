@@ -280,6 +280,30 @@ export default definePlugin({
 })
 ```
 
+### Markdown editor extensions
+
+Declare an id in `contributes.editor.extensions` and register it when the frontend starts. Notes takes the first matching renderer or widget in registration order. A renderer can draw a fenced language with `vault:read`.
+
+```ts
+plugin.register.addEditorExtension?.({
+  id: 'sample',
+  renderers: [{
+    node: 'FencedCode',
+    language: 'sample',
+    display: 'block',
+    render(input, element) {
+      element.textContent = input.text
+    },
+  }],
+})
+```
+
+The renderer receives the full Markdown in `input.source`, the contents of a fence in `input.text`, the note path and the read-only state. Use `canRender` to distinguish uses of one node. Each invocation gets its own element and abort signal. Return a disposable for resources such as object URLs. A failed render shows the source and the error in that block.
+
+Use `syntax` for Lezer rules, `widgets` for interactive nodes and `extension` for CodeMirror behavior. A widget with `isPersistent` stays visible while the selection touches it. Its `map` can update stored positions when the document changes. Widgets and CodeMirror behavior require `vault:write`. Disposing the registration updates open editors.
+
+An image renderer can read a vault file with `host.vault.attachments?.readBytes(path)`. The `createBytes` operation requires `vault:write` and reserves a new path. For a nested editor, resolve the target with `host.vault.resolveNote(from, name)` and mount `NOTE_EDITOR` with its path. The optional `createNoteView` callback can expose a section of the shared note.
+
 ### Settings Views
 
 `plugin.register.addSettingsView({ id, component })` registers the Vue component the settings page mounts for the `settingsViews` entry with the same id. A view of the settings form takes the props `pluginId` and `values`, the current value of every declared setting by key. It emits `update:setting` with a key and a value, and the host writes that value to the setting `<key>` in the object named by `<pluginId>`. A view of the `identity` page takes only `pluginId`: it gets no `values`, and its `update:setting` is not heard. `createMockPluginContext` records registrations for `getRegisteredSettingsViews()`.
