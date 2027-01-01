@@ -6,7 +6,6 @@ import (
 	"io"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"testing/iotest"
 
@@ -88,16 +87,7 @@ func TestSplit_Writes20WordsForA128BitSecret(t *testing.T) {
 	}
 }
 
-var generateTwoOfThree = sync.OnceValues(func() ([]slip39.Share, error) {
-	return slip39.Split(repeating(0x33), secretOf(32), 2, 3)
-})
-
-func readTwoOfThree(tb testing.TB) []slip39.Share {
-	tb.Helper()
-	shares, err := generateTwoOfThree()
-	if err != nil {
-		tb.Fatal(err)
-	}
+func cloneShares(shares []slip39.Share) []slip39.Share {
 	copies := slices.Clone(shares)
 	for i := range copies {
 		copies[i].Value = slices.Clone(shares[i].Value)
@@ -105,36 +95,63 @@ func readTwoOfThree(tb testing.TB) []slip39.Share {
 	return copies
 }
 
-func TestCombine_RestoresTheSecretFromAnyTwoOfThree(t *testing.T) {
+func TestCombine_TwoOfThree(t *testing.T) {
 	t.Parallel()
 	secret := secretOf(32)
-	shares := readTwoOfThree(t)
-	for _, pair := range [][2]int{{0, 1}, {0, 2}, {1, 2}, {2, 1}} {
-		got := mustCombine(t, []slip39.Share{shares[pair[0]], shares[pair[1]]})
-		if !bytes.Equal(got, secret) {
-			t.Errorf("shares %v restore %x, want %x", pair, got, secret)
+	original := mustSplit(t, repeating(0x33), secret, 2, 3)
+
+	t.Run("RestoresTheSecretFromAnyTwoOfThree", func(t *testing.T) {
+		t.Parallel()
+		shares := cloneShares(original)
+		for _, pair := range [][2]int{{0, 1}, {0, 2}, {1, 2}, {2, 1}} {
+			got := mustCombine(t, []slip39.Share{shares[pair[0]], shares[pair[1]]})
+			if !bytes.Equal(got, secret) {
+				t.Errorf("shares %v restore %x, want %x", pair, got, secret)
+			}
 		}
-	}
-}
+	})
 
-func TestCombine_RefusesOneShareOfTwoOfThree(t *testing.T) {
-	t.Parallel()
-	shares := readTwoOfThree(t)
-	if _, err := slip39.Combine(shares[:1], nil); !errors.Is(err, slip39.ErrNotEnoughShares) {
-		t.Errorf("error = %v, want ErrNotEnoughShares", err)
-	}
-	if _, err := slip39.Combine(nil, nil); err == nil {
-		t.Error("no shares restore a secret")
-	}
-}
+	t.Run("RefusesOneShareOfTwoOfThree", func(t *testing.T) {
+		t.Parallel()
+		shares := cloneShares(original)
+		if _, err := slip39.Combine(shares[:1], nil); !errors.Is(err, slip39.ErrNotEnoughShares) {
+			t.Errorf("error = %v, want ErrNotEnoughShares", err)
+		}
+		if _, err := slip39.Combine(nil, nil); err == nil {
+			t.Error("no shares restore a secret")
+		}
+	})
 
-func TestCombine_RefusesTheSameShareTwice(t *testing.T) {
-	t.Parallel()
-	shares := readTwoOfThree(t)
-	_, err := slip39.Combine([]slip39.Share{shares[1], shares[1]}, nil)
-	if !errors.Is(err, slip39.ErrDuplicateMember) {
-		t.Errorf("error = %v, want ErrDuplicateMember", err)
-	}
+	t.Run("RefusesTheSameShareTwice", func(t *testing.T) {
+		t.Parallel()
+		shares := cloneShares(original)
+		_, err := slip39.Combine([]slip39.Share{shares[1], shares[1]}, nil)
+		if !errors.Is(err, slip39.ErrDuplicateMember) {
+			t.Errorf("error = %v, want ErrDuplicateMember", err)
+		}
+	})
+
+	t.Run("RefusesAShareWithAChangedValueByDigest", func(t *testing.T) {
+		t.Parallel()
+		shares := cloneShares(original)
+		changed := shares[1]
+		changed.Value[0] ^= 0x01
+		if _, err := slip39.Combine([]slip39.Share{shares[0], changed}, nil); !errors.Is(err, slip39.ErrDigest) {
+			t.Errorf("error = %v, want ErrDigest", err)
+		}
+	})
+
+	t.Run("UsesThePassphrase", func(t *testing.T) {
+		t.Parallel()
+		shares := cloneShares(original)
+		got, err := slip39.Combine(shares[:2], []byte("other"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Equal(got, secret) {
+			t.Error("another passphrase restores the secret")
+		}
+	})
 }
 
 func TestCombine_RefusesSharesOfTwoSplits(t *testing.T) {
@@ -145,29 +162,6 @@ func TestCombine_RefusesSharesOfTwoSplits(t *testing.T) {
 	_, err := slip39.Combine([]slip39.Share{first[0], second[1]}, nil)
 	if !errors.Is(err, slip39.ErrMixedSets) {
 		t.Errorf("error = %v, want ErrMixedSets", err)
-	}
-}
-
-func TestCombine_RefusesAShareWithAChangedValueByDigest(t *testing.T) {
-	t.Parallel()
-	shares := readTwoOfThree(t)
-	changed := shares[1]
-	changed.Value[0] ^= 0x01
-	if _, err := slip39.Combine([]slip39.Share{shares[0], changed}, nil); !errors.Is(err, slip39.ErrDigest) {
-		t.Errorf("error = %v, want ErrDigest", err)
-	}
-}
-
-func TestCombine_UsesThePassphrase(t *testing.T) {
-	t.Parallel()
-	secret := secretOf(32)
-	shares := readTwoOfThree(t)
-	got, err := slip39.Combine(shares[:2], []byte("other"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if bytes.Equal(got, secret) {
-		t.Error("another passphrase restores the secret")
 	}
 }
 
