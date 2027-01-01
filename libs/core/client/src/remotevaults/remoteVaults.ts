@@ -77,14 +77,15 @@ const readVault = (vault: ProtoRemoteVault): RemoteVault => ({
   vaultId: vault.vaultId,
 })
 
-const readFailure = (thrown: unknown): RemoteVaultFailure => {
+const readFailure = (thrown: unknown, isListing = false): RemoteVaultFailure => {
   const failure = ConnectError.from(thrown)
   const message = formatErrorMessage(thrown)
+  if (isListing && failure.code === Code.Unavailable) return { error: 'unavailable', message }
   switch (failure.code) {
     case Code.InvalidArgument:
       return { error: 'invalidPath', message }
-    case Code.FailedPrecondition:
     case Code.Unavailable:
+    case Code.FailedPrecondition:
       return { error: 'unavailable', message, reason: readProviderReason(failure) }
     default:
       return { error: 'failed', message }
@@ -123,8 +124,13 @@ const answer = async <T>(call: () => Promise<T>): Promise<Result<T, RemoteVaultF
 
 /** The remote vaults managed through a RemoteVaultService client. */
 export const createRemoteVaultClient = (calls: RemoteVaultCalls): RemoteVaultRpc => ({
-  listRemoteVaults: async () =>
-    answer(async () => (await calls.listRemoteVaults({})).vaults.map(readVault)),
+  listRemoteVaults: async () => {
+    try {
+      return asValue((await calls.listRemoteVaults({})).vaults.map(readVault))
+    } catch (thrown) {
+      return asFailure(readFailure(thrown, true))
+    }
+  },
   suggestVaultPath: async (name, folder) =>
     answer(async () => {
       const suggestion = await calls.suggestVaultPath({ name, folder: folder ?? '' })

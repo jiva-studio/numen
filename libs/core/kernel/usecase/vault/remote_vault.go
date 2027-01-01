@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -27,20 +28,23 @@ func NewListRemoteVaults(provider RemoteVaultProvider) *ListRemoteVaults {
 	return &ListRemoteVaults{provider: provider}
 }
 
-// Execute returns the remote vaults. No provider, a provider that is off and a provider that fails give an
-// empty list: a remote vault is an offer, and none to offer is not a failure. A provider that refuses to list
-// gives an empty list and its vaultdomain.RemoteListRefusedError, so the reason can be shown.
+// Execute returns the remote vaults. An absent or disabled provider offers an empty list.
+// A failed listing returns its error, including the reason of a provider refusal.
 func (u *ListRemoteVaults) Execute(ctx context.Context) ([]vaultdomain.RemoteVault, error) {
 	listed, err := u.provider.ListRemoteVaults(ctx)
-	if err != nil || listed == nil {
-		return []vaultdomain.RemoteVault{}, getRefusal(err)
+	if err == nil && listed != nil {
+		return listed, nil
 	}
-	return listed, nil
-}
-
-func getRefusal(err error) error {
+	if unavailable, ok := errors.AsType[*plugindomain.UnavailableError](err); ok {
+		switch unavailable.Reason {
+		case plugindomain.NotInstalled, plugindomain.Disabled, plugindomain.RequirementUnmet, plugindomain.WithoutBackend:
+			return []vaultdomain.RemoteVault{}, nil
+		case plugindomain.Failed, plugindomain.NotStarted:
+			return []vaultdomain.RemoteVault{}, err
+		}
+	}
 	if refused, ok := errors.AsType[vaultdomain.RemoteListRefusedError](err); ok {
-		return refused
+		return []vaultdomain.RemoteVault{}, refused
 	}
-	return nil
+	return []vaultdomain.RemoteVault{}, err
 }

@@ -47,6 +47,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/downloadwire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/errorwire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/invitewire"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/providerwire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/settingswire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/sharewire"
 )
@@ -190,7 +191,8 @@ func (r *runtime) start(ctx context.Context, addresses loops.Addresses) (*Backen
 	c.Hints = cloud.NewSubscriptionHints(snapshot)
 	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: c.Watch, SignIns: signIn.GetSignIns(), Host: p.vaults, Links: s.links, Waker: r.wakes, Snapshot: c.Hints,
 		Chain: p.client, Clock: p.clock, Jitter: jitter.NewSystem()})
-	s.checked = signIns.NewIdentityCheck(signIn, push, snapshot)
+	cloudVaults := providerwire.NewCloudVaults(func() bool { return ctx.Err() != nil })
+	s.checked = signIns.NewIdentityCheck(signIn, push, snapshot, cloudVaults)
 	deps, wired := r.newSyncDeps(p, serverSide, c, s, chosen, choose), r.newPassDeps(p, c, s)
 	wired.Pull.Downloads = wired.Downloads.NewDownloads()
 	pass := assembly.NewSyncVault(deps, wired)
@@ -201,6 +203,7 @@ func (r *runtime) start(ctx context.Context, addresses loops.Addresses) (*Backen
 	downloadUses := assembly.NewDownloadUses(groups.Fetch{Stage: wired.Pull.Downloads, Revisions: wired.Pull.Revisions, Format: wired.Pull.Format, Openers: wired.Pull.Openers, Blobs: wired.Pull.Blobs,
 		Crypto: p.identity, Host: p.vaults, State: s.links, Shares: deps.Shares.NewReadShares(), Identity: p.identity, Chain: c.Account}, p.vaults, s.links, blobseal.GetReceivedBytes)
 	backend := NewBackend(deps).WithDeletions(s.removals, wired.Deletions.NewResolveDeletions()).WithTransfers(s.links, s.links).WithFailures(rounds).WithUnsent(syncvault.NewUnsent(pass))
+	backend.cloudVaults = cloudVaults
 	backend.Downloads = downloadwire.New(downloadUses.Fetch, downloadUses.Drop, downloadUses.List, downloadUses.Progress)
 	switching := syncdata.Deps{Host: p.vaults, Data: p.vaults, Switches: r.choices.GetSwitches(), Waker: r.wakes}
 	backend.Data = datawire.New(syncdata.NewListEntries(switching), syncdata.NewSetEntry(switching))

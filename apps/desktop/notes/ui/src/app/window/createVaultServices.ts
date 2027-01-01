@@ -3,13 +3,14 @@
  * streams, the vaults, and the renames and changes of the vault the streams report.
  */
 import type { VaultChangeEvent } from '@numen/plugin-host'
+import type { SettingsStore } from '@/entities/settings'
 import type { createTabNavigation, FileOpeners, WindowTabs } from '@/entities/tab'
-import { reportFailure, runInBackground } from '@numen/ui'
-import { useCloudVaults, useVaults, watchCloudVaults } from '@/entities/vault'
+import { useVaults } from '@/entities/vault'
 import { createCommandNotes, createNotes } from '@/features/command-palette'
 import { createNoteEditors } from '@/features/file-conflict'
 import { createFocusHandlers } from '@/features/focus-requests'
 import { createVaultChangeHandlers } from '@/features/vault-changes'
+import { createCloudListing } from '@/features/vault-commands'
 import { useWindowStreams } from '@/features/window-streams'
 import { createEmitter } from '@/shared/api/emitter'
 import type { PathRename } from '@/shared/lib/paths'
@@ -23,16 +24,15 @@ export interface VaultServicesDeps {
   readonly windowTabs: WindowTabs
   readonly tabOpeners: FileOpeners
   readonly navigation: ReturnType<typeof createTabNavigation>
+  readonly settings: SettingsStore
 }
 
 export function createVaultServices(deps: VaultServicesDeps) {
   const { api, log, windowTabs, tabOpeners, navigation } = deps
   const { vault } = api
   const writeMessage = log.getWriter('command')
-  const cloud = useCloudVaults(vault.remoteVaults)
-  runInBackground(cloud.refresh(), reportFailure)
-  watchCloudVaults(() => runInBackground(cloud.refresh(), reportFailure))
-  const vaults = { ...useVaults({ listVaults: vault.listVaults, log }), cloud }
+  const catalog = createCloudListing(vault.remoteVaults, api.configuration.identity, deps.settings)
+  const vaults = { ...useVaults({ listVaults: vault.listVaults, log }), cloud: catalog.cloud }
   const noteEditors = createNoteEditors({
     api: {
       notes: vault.note,
@@ -49,7 +49,7 @@ export function createVaultServices(deps: VaultServicesDeps) {
   }
   const renameEmitter = createEmitter<readonly PathRename[]>()
   const vaultChanges = createEmitter<VaultChangeEvent>()
-  const window = useWindowStreams(
+  const streams = useWindowStreams(
     {
       ...vault.vaultState,
       ...api.window.focus,
@@ -70,6 +70,13 @@ export function createVaultServices(deps: VaultServicesDeps) {
       ...createFocusHandlers({ navigation, tabOpeners, windowTabs, writeMessage }),
     },
   )
+  const window = {
+    ...streams,
+    close: () => {
+      catalog.close()
+      streams.close()
+    },
+  }
   return {
     editing,
     notes: createCommandNotes(editing.reached, windowTabs),

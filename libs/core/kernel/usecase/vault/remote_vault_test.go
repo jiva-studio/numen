@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultfolder"
@@ -285,10 +286,12 @@ func TestRemoteVaultsAreListedFromTheProvider(t *testing.T) {
 	}
 }
 
-func TestListRemoteVaults_ProviderFailsOrOffersNothing_ReturnsEmptyList(t *testing.T) {
+func TestListRemoteVaults_ProviderIsOffOrOffersNothing_ReturnsEmptyList(t *testing.T) {
 	cases := map[string]*fakeProvider{
-		"failure": {listFailure: errors.New("the plugin is not installed"), listed: []vaultdomain.RemoteVault{{RemoteID: "r-1"}}},
-		"nothing": {},
+		"missing":     {listFailure: &plugindomain.UnavailableError{Reason: plugindomain.NotInstalled}},
+		"disabled":    {listFailure: &plugindomain.UnavailableError{Reason: plugindomain.Disabled}},
+		"no identity": {listFailure: &plugindomain.UnavailableError{Reason: plugindomain.RequirementUnmet}},
+		"nothing":     {},
 	}
 
 	for name, provider := range cases {
@@ -297,6 +300,15 @@ func TestListRemoteVaults_ProviderFailsOrOffersNothing_ReturnsEmptyList(t *testi
 		if err != nil || got == nil || len(got) != 0 {
 			t.Errorf("%s: the list is %#v and the error %v, want an empty list and no error", name, got, err)
 		}
+	}
+}
+
+func TestListRemoteVaults_ProviderFailureDoesNotReturnPartialResults(t *testing.T) {
+	failure := &plugindomain.UnavailableError{Reason: plugindomain.Failed}
+	provider := &fakeProvider{listFailure: failure, listed: []vaultdomain.RemoteVault{{RemoteID: "r-1"}}}
+	got, err := vaults.NewListRemoteVaults(provider).Execute(t.Context())
+	if !errors.Is(err, failure) || len(got) != 0 {
+		t.Errorf("the list is %#v and the error %v, want no vaults and the provider failure", got, err)
 	}
 }
 

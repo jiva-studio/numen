@@ -263,6 +263,7 @@ describe('the vault services of the window', () => {
 
     const vault = createVaultServices({
       api,
+      settings: base.foundation.rest,
       log: base.foundation.log,
       windowTabs: base.tabs.windowTabs,
       tabOpeners: base.tabs.tabOpeners,

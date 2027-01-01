@@ -145,24 +145,37 @@ function createDictation(
   return createDictationApi(clients.connectionCalls, NumenCore, readLimitLine, isAllowed)
 }
 
+function createVaultServices(
+  clients: ReturnType<typeof createMobileClients>,
+  core: Awaited<ReturnType<typeof startCore>>,
+) {
+  const pluginSettings = createPluginSettingValues(
+    createPluginSettingsApi(createSettingsClients(core.transport)),
+  )
+  const vaults = createVaultApi(clients, core.dir, () => pluginSettings.getProviderScope('vault.provider'))
+  pluginSettings.watchProvider('vault.provider', () => vaults.synced.clear())
+  return { vaults, pluginSettings }
+}
+
 /** Starts the native core once, wires the domain APIs over its single transport and starts the shipped plugins. */
 export async function startMobileApp(): Promise<MobileServices> {
   const core = await startCore()
-  const { transport, wire, dir } = core
+  const { transport, wire } = core
   const clients = createMobileClients(transport)
-  const { identity, storage, usage, subscription, purchases } = createIdentityApis(clients, core)
   const health = createPluginHealthApi(transport)
   const readLimitLine = () => health.readHealthText(core.computeService, LIMIT_KEY)
-  const vaults = createVaultApi(clients, dir)
+  const { vaults, pluginSettings } = createVaultServices(clients, core)
+  const { identity, storage, usage, subscription, purchases } = createIdentityApis(
+    clients,
+    core,
+    () => vaults.synced.clear(),
+  )
   const openVault = shallowRef<Vault>(await readOpenVault(vaults))
   const agent = createMobileAgent(core, () => openVault.value.id, readLimitLine)
   const themes = await readThemes(transport)
   const notes = createNoteApi(clients.notes)
   const focus = createFocus()
   const pluginFailures = createPluginFailureReporter(focus.showFailure)
-  const pluginSettings = createPluginSettingValues(
-    createPluginSettingsApi(createSettingsClients(transport)),
-  )
   const tabs = createPluginTabServices(transport, () => openVault.value)
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({

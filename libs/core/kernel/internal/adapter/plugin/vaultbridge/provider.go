@@ -41,7 +41,7 @@ func (p *Provider) ListRemoteVaults(ctx context.Context) ([]vaultdomain.RemoteVa
 	var listed []vaultdomain.RemoteVault
 	err := call(ctx, p, "lease.listRemoteVaults", func(client numenv1connect.VaultProviderServiceClient) error {
 		answer, err := client.ListRemoteVaults(ctx, connect.NewRequest(&v1.ListRemoteVaultsRequest{}))
-		if failure, ok := errors.AsType[*connect.Error](err); ok && failure.Code() == connect.CodeFailedPrecondition {
+		if failure, ok := errors.AsType[*connect.Error](err); ok && isListRefusal(failure.Code()) {
 			return vaultdomain.RemoteListRefusedError{Reason: failure.Message(), Params: errorparams.GetParams(err)}
 		}
 		if err != nil {
@@ -55,6 +55,10 @@ func (p *Provider) ListRemoteVaults(ctx context.Context) ([]vaultdomain.RemoteVa
 		return nil
 	})
 	return listed, err
+}
+
+func isListRefusal(code connect.Code) bool {
+	return code == connect.CodeFailedPrecondition || code == connect.CodePermissionDenied || code == connect.CodeUnauthenticated
 }
 
 // ConnectRemoteVault asks the plugin to connect the remote vault to the vault of this device.

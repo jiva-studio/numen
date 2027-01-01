@@ -59,7 +59,7 @@ func (h *Handler) ListRemoteVaults(
 		return nil, errorparams.NewError(connect.CodeFailedPrecondition, refused.Reason, refused.Params)
 	}
 	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("the remote vault list is unavailable"))
 	}
 	out := &v1.RemoteVaultServiceListRemoteVaultsResponse{Vaults: make([]*v1.RemoteVault, 0, len(listed))}
 	for _, one := range listed {

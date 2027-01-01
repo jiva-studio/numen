@@ -27,7 +27,11 @@ export function createPhoneVaults() {
       return Promise.resolve(open ? asValue(open) : asFailure('no vault is open'))
     },
     listVaults: () => Promise.resolve(asValue([...vaults])),
-    listSyncedVaults: () => Promise.resolve(asValue({ away: [], syncingIds: [] })),
+    synced: {
+      list: () => Promise.resolve(asValue({ away: [], syncingIds: [] })),
+      getCatalog: () => undefined,
+      clear: () => undefined,
+    },
     openVault: (id) => {
       openId = id
       return Promise.resolve(asValue(undefined))

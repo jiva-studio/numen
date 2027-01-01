@@ -90,7 +90,7 @@ export function createWindowBase(deps: WindowBaseDeps) {
   })
   const { windowTabs, tabOpeners } = tabs
   const navigation = createTabNavigation({ tabOpeners, windowTabs, tabSync: tabs.tabSync })
-  const vault = createVaultServices({ api, log, windowTabs, tabOpeners, navigation })
+  const vault = createVaultServices({ api, log, windowTabs, tabOpeners, navigation, settings: rest })
   const { editing, notes, window, vaults } = vault
   const navigator = createNoteNavigator({
     navigation,

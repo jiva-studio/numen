@@ -12,8 +12,8 @@ import { VAULT_ERROR_CODES } from './vaults'
 
 /** What the window asks of the cloud vaults. A failure carries the sentence the person reads. */
 export interface RemoteVaults {
-  /** The cloud vaults; none where the cloud is off or out of reach, and a failure with the reason where the provider refuses. */
-  list(): Promise<Result<readonly CloudVault[]>>
+  /** The cloud vaults, a provider refusal, or a temporary failure of the request. */
+  list(): Promise<Result<readonly CloudVault[]> & { readonly isRefused?: boolean }>
   suggestPath(name: string, folder?: string): Promise<Result<VaultPlace>>
   /** Starts getting the vault into `path` and answers with the id of the local vault. */
   open(remoteId: string, path: string): Promise<Result<string>>
@@ -26,8 +26,6 @@ interface Failed {
 
 /** The capability of the plugin that keeps the cloud vaults. */
 const VAULT_PROVIDER = 'vault.provider'
-
-const NOT_LISTED: Result<readonly CloudVault[]> = { ok: true, value: [] }
 
 const describeFailure = ({ code, message, reason }: RemoteVaultFailure): string => {
   const provided = reason && getProviderText(VAULT_PROVIDER, reason.text, reason.params)
@@ -56,9 +54,9 @@ export const createRemoteVaults = (client: WindowClients['remoteVaults']): Remot
     try {
       const answer = await client.listRemoteVaults()
       if (answer.ok) return { ok: true, value: answer.value }
-      return answer.error.error === 'unavailable' ? asFailed(answer) : NOT_LISTED
-    } catch {
-      return NOT_LISTED
+      return { ...asFailed(answer), isRefused: answer.error.reason !== undefined }
+    } catch (error) {
+      return { ok: false, error: formatError(error) }
     }
   },
   suggestPath: (name, folder) =>

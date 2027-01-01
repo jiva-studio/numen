@@ -37,9 +37,9 @@ func TestJoinRemoteVaults_NamesTheLocalVaultOfAConnectedRemoteVault(t *testing.T
 	}
 }
 
-func TestIgnoreNotSetUp_DropsNoIdentityAndSyncNotChosenOnly(t *testing.T) {
+func TestIgnoreNotSetUp_DropsOnlyMissingConfiguration(t *testing.T) {
 	t.Parallel()
-	for _, err := range []error{sessiondomain.ErrNoIdentity, fmt.Errorf("list: %w", sessiondomain.ErrSyncNotChosen)} {
+	for _, err := range []error{sessiondomain.ErrNoServer, sessiondomain.ErrNoIdentity, fmt.Errorf("list: %w", sessiondomain.ErrSyncNotChosen)} {
 		if got := IgnoreNotSetUp(err); got != nil {
 			t.Errorf("IgnoreNotSetUp(%v) = %v, want none", err, got)
 		}
@@ -48,32 +48,6 @@ func TestIgnoreNotSetUp_DropsNoIdentityAndSyncNotChosenOnly(t *testing.T) {
 		if got := IgnoreNotSetUp(err); !errors.Is(got, err) {
 			t.Errorf("IgnoreNotSetUp(%v) = %v, want the error", err, got)
 		}
-	}
-}
-
-func TestIsOffline_MatchesAnUnavailableFailureOnly(t *testing.T) {
-	t.Parallel()
-	if !IsOffline(server.NewAPIError(server.CodeUnavailable, "The sync server cannot be reached.")) {
-		t.Error("an unavailable failure is not offline")
-	}
-	if IsOffline(server.NewAPIError(server.CodeFailedPrecondition, "Sign in again.")) {
-		t.Error("a refused sign-in is offline")
-	}
-}
-
-func TestGetListFailure_ReturnsTheTextOfTheFailure(t *testing.T) {
-	t.Parallel()
-	err := GetListFailure(server.NewAPIError(server.CodeInternal, "The sync server answered with an error."))
-
-	if err == nil || err.Error() != "failed_precondition: The sync server answered with an error." {
-		t.Fatalf("GetListFailure = %v, want a failed precondition with the text of the failure", err)
-	}
-}
-
-func TestGetListFailure_ReturnsNoneForACloudOutOfReach(t *testing.T) {
-	t.Parallel()
-	if err := GetListFailure(server.NewAPIError(server.CodeUnavailable, "The sync server cannot be reached.")); err != nil {
-		t.Fatalf("GetListFailure = %v, want none", err)
 	}
 }
 
@@ -173,12 +147,5 @@ func TestNewDropError_ReturnsTheFailureOfAnUnknownCodeWithItsText(t *testing.T) 
 
 	if err == nil || err.Error() != "failed_precondition: The drop failed." {
 		t.Errorf("NewDropError = %v, want a failed precondition with the text", err)
-	}
-}
-
-func TestIsOffline_ReturnsFalseForAnErrorOfNoBackendFailure(t *testing.T) {
-	t.Parallel()
-	if IsOffline(errors.New("the vault is locked")) {
-		t.Error("an error of no backend failure is offline")
 	}
 }

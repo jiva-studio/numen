@@ -66,7 +66,7 @@ describe('createVaultApi', () => {
   it('lists the synced vaults that are not on the phone and the vaults of the phone that sync', async () => {
     const vaults = createVaults({ listRemoteVaults: () => ({ vaults: [BOOKS, SYNCED_GARDEN] }) })
 
-    expect(await vaults.listSyncedVaults()).toStrictEqual({
+    expect(await vaults.synced.list('account')).toStrictEqual({
       ok: true,
       value: { away: [{ remoteId: 'remote-Books', name: 'Books' }], syncingIds: [GARDEN.id] },
     })
@@ -75,7 +75,7 @@ describe('createVaultApi', () => {
   it('gives the text of the failure when the synced vaults are not listed', async () => {
     const vaults = createVaults({ listRemoteVaults: failWithClosedIndex })
 
-    const listed = await vaults.listSyncedVaults()
+    const listed = await vaults.synced.list('account')
 
     expect(listed.ok ? '' : listed.error).toBe('not possible right now')
   })

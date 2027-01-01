@@ -32,10 +32,12 @@ export function createIdentityApis(
     readonly computeService: string
     readonly subscriptionsUrl: string
   },
+  onIdentityChange: () => void,
 ) {
   const storage = createDevicePreferences()
   const store = createStoreApi(core.subscriptionsUrl)
   const identity = createIdentityApi(clients.identity, () => {
+    onIdentityChange()
     usage.reloadForIdentity()
     subscription.reloadForIdentity()
   })
