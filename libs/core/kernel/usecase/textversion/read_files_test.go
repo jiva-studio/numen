@@ -306,7 +306,7 @@ func TestAPartialTextStaysOnTheDeviceUntilItIsWhole(t *testing.T) {
 	}
 }
 
-func TestRemoveDataReportsTheVaultOnlyAfterEveryTextIsGone(t *testing.T) {
+func TestRemoveData_ReportsOnlyAfterSuccessfulCleanup(t *testing.T) {
 	t.Parallel()
 	for _, operation := range []string{"open reader", "get versions under", "list paths", "open files", "open writer", "delete file", "remove version", "list files"} {
 		s, broken := newFaultyScene(t)

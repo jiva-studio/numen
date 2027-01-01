@@ -311,7 +311,7 @@ func TestReplacingAVersionKeepsItsCreationTimeAndOnlyItsRequestedSegments(t *tes
 	}
 }
 
-func TestInvalidKeptSegmentCountsLeaveTheExistingVersionIntact(t *testing.T) {
+func TestPutVersion_RejectsInvalidSegmentCounts(t *testing.T) {
 	s := newScene(t)
 	s.recordScan(t)
 	s.putPage(t, "first")
