@@ -82,7 +82,7 @@ export function usePluginCommands(
     id: cmd.id,
     text: cmd.title,
     group: getWhenGroup(context.whenReader.getCondition(cmd.when)),
-    ...(cmd.when ? { when: cmd.when } : {}),
+    when: cmd.when ?? '',
     isAvailable: (target) => isWhenAvailable(cmd.when, target),
   })
 
