@@ -186,13 +186,13 @@ export function createKeybindingRegistry(deps: KeybindingRegistryDeps): Keybindi
     },
     match: (event, context, canRun) => {
       const isMacNow = isMac()
-      const matches = (one: Keybinding) =>
+      const isMatch = (one: Keybinding) =>
         isKeyEvent(one.parsed, event, isMacNow) &&
         one.condition.evaluate(context) &&
         (canRun?.(one) ?? true)
-      const chosen = user.value.find(matches)
+      const chosen = user.value.find(isMatch)
       if (chosen) return chosen
-      const candidates = suggested.value.filter(matches)
+      const candidates = suggested.value.filter(isMatch)
       const winner = candidates.reduce<Keybinding | undefined>(
         (best, one) => (best === undefined || isStronger(one, best) ? one : best),
         undefined,

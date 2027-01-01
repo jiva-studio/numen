@@ -107,6 +107,7 @@ function onInput(event: Event): void {
 </template>
 
 <style scoped src="@/shared/ui/settingInput.css"></style>
+
 <style scoped>
 .connection-field {
   display: flex;

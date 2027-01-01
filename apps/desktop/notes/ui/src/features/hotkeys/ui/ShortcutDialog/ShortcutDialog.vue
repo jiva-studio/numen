@@ -13,14 +13,14 @@ const emit = defineEmits<{ (e: 'close'): void }>()
 const { key, text, conflictNames, onCapture } = useShortcutDialog(props.settings, () => props.entry)
 
 /* -------------------------------- Handlers -------------------------------- */
-function onSave(): void {
+async function onSave(): Promise<void> {
   if (!key.value) return
-  void props.settings.assign(props.entry, key.value)
+  await props.settings.assign(props.entry, key.value)
   emit('close')
 }
 
-function onReset(): void {
-  void props.settings.reset(props.entry)
+async function onReset(): Promise<void> {
+  await props.settings.reset(props.entry)
   emit('close')
 }
 </script>
@@ -57,6 +57,7 @@ function onReset(): void {
 </template>
 
 <style scoped src="@/shared/ui/settingInput.css"></style>
+
 <style scoped>
 .settings-input::placeholder {
   color: var(--numen-hushed);

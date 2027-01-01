@@ -6,4 +6,4 @@ export {
   type KeybindingRegistry,
   type KeybindingSource,
 } from './keybindingRegistry'
-export { getKeyFromEvent, getPhysicalChord, parseKey, type ParsedKey } from './parseKey'
+export { getKeyFromEvent, getPhysicalChord, parseKey } from './parseKey'

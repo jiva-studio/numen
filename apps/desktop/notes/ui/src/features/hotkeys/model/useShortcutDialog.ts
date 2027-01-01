@@ -6,9 +6,9 @@ import type { ShortcutSettings } from './createShortcutSettings'
 
 export function useShortcutDialog(settings: ShortcutSettings, getEntry: () => ShortcutRow) {
   const key = ref('')
-  const text = computed(() => getShortcutText(key.value, settings.isMac()))
+  const text = computed(() => getShortcutText(key.value, settings.isMac.value))
   const conflicts = computed(() =>
-    getConflicts(settings.rows.value, getEntry(), key.value, settings.isMac()),
+    getConflicts(settings.rows.value, getEntry(), key.value, settings.isMac.value),
   )
   const conflictNames = computed(() => conflicts.value.map((one) => one.title).join(', '))
   const onCapture = (event: KeyboardEvent) => {
@@ -16,7 +16,7 @@ export function useShortcutDialog(settings: ShortcutSettings, getEntry: () => Sh
     event.preventDefault()
     if (event.isComposing || event.repeat) return
     if (!event.ctrlKey && !event.altKey && !event.metaKey && !/^F\d+$/.test(event.code)) return
-    const chord = getKeyFromEvent(event, settings.isMac())
+    const chord = getKeyFromEvent(event, settings.isMac.value)
     if (chord) key.value = chord
   }
   return { key, text, conflictNames, onCapture }

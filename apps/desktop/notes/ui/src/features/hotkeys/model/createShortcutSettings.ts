@@ -26,7 +26,8 @@ export interface ShortcutSettingsDeps {
 
 /** The window applies confirmed choices only to commands it can currently list. */
 export function createShortcutSettings(deps: ShortcutSettingsDeps) {
-  const { settings, registry, isMac } = deps
+  const { settings, registry } = deps
+  const isMac = computed(deps.isMac)
   const entries = computed(() =>
     listShortcutEntries({
       commands: deps.listCommands(),
@@ -42,8 +43,8 @@ export function createShortcutSettings(deps: ShortcutSettingsDeps) {
   const byId = computed(() => new Map(entries.value.map((one) => [one.id, one])))
   const choices = computed(() => readChoices(settings.read.getCommittedSetting(PATH)))
   const active = computed(() => choices.value.filter((one) => byId.value.has(getKeybindingId(one))))
-  watch(active, registry.setUserBindings, { immediate: true, flush: 'sync' })
-  const rows = computed(() => getRows(entries.value, active.value, isMac()))
+  watch(active, (sources) => registry.setUserBindings(sources), { immediate: true, flush: 'sync' })
+  const rows = computed(() => getRows(entries.value, active.value, isMac.value))
   const write = (next: readonly UserKeybinding[]) =>
     settings.write.writeSetting(
       PATH,
@@ -65,9 +66,9 @@ export function createShortcutSettings(deps: ShortcutSettingsDeps) {
       return entry.command?.isAvailable(deps.getTarget(), deps.runs) ?? true
     },
     assign: (entry: ShortcutEntry, key: string) =>
-      write(assignShortcut(readChoices(settings.read.getSetting(PATH)), entry, key, isMac())),
+      write(assignShortcut(readChoices(settings.read.getSetting(PATH)), entry, key, isMac.value)),
     reset: (entry: ShortcutEntry) =>
-      write(resetShortcut(readChoices(settings.read.getSetting(PATH)), entry, isMac())),
+      write(resetShortcut(readChoices(settings.read.getSetting(PATH)), entry, isMac.value)),
   }
 }
 

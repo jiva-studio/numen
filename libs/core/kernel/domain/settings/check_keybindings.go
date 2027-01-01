@@ -29,14 +29,14 @@ func checkKeybinding(item any) error {
 	if !isObject {
 		return fmt.Errorf("%w: a shortcut expects an object", ErrWrongType)
 	}
-	owner, _ := choice["owner"].(string)
+	owner, isOwner := choice["owner"].(string)
 	key, isText := choice["key"].(string)
-	if !isText || !isShortcutOwner(owner) {
+	if !isOwner || !isText || !isShortcutOwner(owner) {
 		return fmt.Errorf("%w: a shortcut expects an owner and a key", ErrInvalidListItem)
 	}
-	command, _ := choice["command"].(string)
+	command, isCommand := choice["command"].(string)
 	provider, name, found := strings.Cut(command, ":")
-	if !found || !isShortcutOwner(provider) || strings.TrimSpace(name) == "" {
+	if !isCommand || !found || !isShortcutOwner(provider) || strings.TrimSpace(name) == "" {
 		return fmt.Errorf("%w: a shortcut expects a full command id", ErrInvalidListItem)
 	}
 	condition, isText := choice["when"].(string)

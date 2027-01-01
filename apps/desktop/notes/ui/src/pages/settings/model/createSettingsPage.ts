@@ -75,6 +75,7 @@ interface SettingsPageApi {
 
 /** What the settings tab reads of the plugins: the views they draw in it, the slots, and their health. */
 interface SettingsPagePlugins {
+  readonly shortcuts?: ShortcutSettings | undefined
   readonly getSettingsViews: InstallationPlugin['getSettingsViews']
   readonly getSlotGroups?: SlotGroupsReader
   readonly getSlotPoint?: SlotPointReader | undefined
@@ -82,7 +83,6 @@ interface SettingsPagePlugins {
 }
 
 export interface SettingsPageDeps {
-  readonly shortcuts?: ShortcutSettings | undefined
   api: SettingsPageApi
   rest: SettingsStore
   connections: ConnectionStore
@@ -313,17 +313,7 @@ function createSettingsTabConfig(deps: SettingsTabConfigDeps): Installation {
 
 /** The settings tab of a window: the page that edits numen.json, as a kind of tab. */
 export function createSettingsPage(
-  {
-    rest,
-    connections,
-    appearance,
-    log,
-    windowTabs,
-    getPlatform,
-    plugins,
-    api,
-    shortcuts,
-  }: SettingsPageDeps,
+  { rest, connections, appearance, log, windowTabs, getPlatform, plugins, api }: SettingsPageDeps,
   pane: Component,
 ) {
   const getPluginName = (pluginId: string): string =>
@@ -354,7 +344,7 @@ export function createSettingsPage(
     pane,
     windowTabs.handle,
     createSettingsTabConfig({
-      shortcuts,
+      shortcuts: plugins.shortcuts,
       settings: { appearance, rest, getPlatform, reportError },
       plugin: {
         api,

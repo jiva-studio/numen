@@ -15,26 +15,33 @@ export interface ShortcutRow extends ShortcutEntry {
 const isRecord = (value: JsonValue | undefined): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-export function readChoices(value: JsonValue | undefined): readonly UserKeybinding[] {
-  if (!Array.isArray(value)) return []
-  return value.flatMap((item: JsonValue) => {
-    if (!isRecord(item)) return []
-    const { owner, command, key, values, when } = item
-    if (typeof owner !== 'string' || typeof command !== 'string' || typeof key !== 'string')
-      return []
-    if (key && !parseKey(key)) return []
-    if (when !== undefined && typeof when !== 'string') return []
-    if (values !== undefined && !isRecord(values)) return []
-    const args: Record<string, string> = {}
-    for (const [name, arg] of Object.entries(values ?? {})) {
-      if (typeof arg !== 'string') return []
-      args[name] = arg
-    }
-    return [{ owner, command, key, ...(when ? { when } : {}), ...(values ? { values: args } : {}) }]
-  })
+function readValues(value: JsonValue | undefined): Record<string, string> | undefined {
+  if (value === undefined) return {}
+  if (!isRecord(value)) return undefined
+  const args: Record<string, string> = {}
+  for (const [name, arg] of Object.entries(value)) {
+    if (typeof arg !== 'string') return undefined
+    args[name] = arg
+  }
+  return args
 }
 
-export function getChord(key: string, isMac: boolean): string {
+function readChoice(item: JsonValue): UserKeybinding[] {
+  if (!isRecord(item)) return []
+  const { owner, command, key, when } = item
+  if (typeof owner !== 'string' || typeof command !== 'string' || typeof key !== 'string') return []
+  if (key && !parseKey(key)) return []
+  if (when !== undefined && typeof when !== 'string') return []
+  const values = readValues(item.values)
+  if (!values) return []
+  return [{ owner, command, key, when, values }]
+}
+
+export function readChoices(value: JsonValue | undefined): readonly UserKeybinding[] {
+  return Array.isArray(value) ? value.flatMap(readChoice) : []
+}
+
+function getChord(key: string, isMac: boolean): string {
   const parsed = parseKey(key)
   return parsed ? getPhysicalChord(parsed, isMac) : ''
 }
