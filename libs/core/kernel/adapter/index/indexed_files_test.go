@@ -57,3 +57,26 @@ func TestAFileIsIndexedByWordsWithoutAModel(t *testing.T) {
 		t.Fatalf("indexed files: %v", got)
 	}
 }
+
+func TestAFileWithStoredVectorsIsIndexedAgainWhenItsModelReturns(t *testing.T) {
+	db := openDB(t)
+	ctx := t.Context()
+	index := db.Chunks().VectorIndex()
+	fit(t, db, otherRecipe)
+	if _, err := index.ApplyMinChunkLength(ctx, 0, otherRecipe); err != nil {
+		t.Fatal(err)
+	}
+	embedPieces(t, db, otherRecipe)
+	fit(t, db, "new-model")
+	if _, err := index.ApplyMinChunkLength(ctx, 0, "new-model"); err != nil {
+		t.Fatal(err)
+	}
+	before := getFeedHead(t, db, getFirstVault()).Cursor.Seq
+	fit(t, db, otherRecipe)
+	if _, err := index.ApplyMinChunkLength(ctx, 0, otherRecipe); err != nil {
+		t.Fatal(err)
+	}
+	if got := listIndexedFiles(t, db, before); len(got) != 1 || got[0].Path != "library/pages.epub" {
+		t.Fatalf("indexed files after restoring the model: %v", got)
+	}
+}

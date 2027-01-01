@@ -62,7 +62,7 @@ func TestAFileChangedTwiceHasOneRowForEachEvent(t *testing.T) {
 	saveNoteWithFrontmatter(t, db, v, "notes/river.md", map[string]any{"tags": "delta"}, "River runs")
 	saveNoteWithFrontmatter(t, db, v, "notes/river.md", map[string]any{"tags": "sea"}, "River runs on")
 
-	want := []string{"notes/river.md file.added", "notes/river.md file.changed", "notes/river.md note.frontmatterChanged"}
+	want := []string{"notes/river.md file.added", "notes/river.md file.changed", "notes/river.md file.indexed", "notes/river.md note.frontmatterChanged"}
 	got := getEvents(listChanges(t, db, v, 0))
 	slices.Sort(got)
 	if !slices.Equal(got, want) {
@@ -83,15 +83,15 @@ func TestTheChangesOfAVaultAreNumberedInTheOrderTheyWereStored(t *testing.T) {
 	for _, one := range changes {
 		seqs = append(seqs, one.Seq)
 	}
-	if !slices.Equal(seqs, []int64{1, 2, 3}) {
-		t.Errorf("the first vault's changes are numbered %v, want [1 2 3]", seqs)
+	if !slices.Equal(seqs, []int64{1, 3, 4, 5, 6}) {
+		t.Errorf("the first vault's changes are numbered %v, want [1 3 4 5 6]", seqs)
 	}
-	want := []string{"a.md file.added", "b.md file.added", "a.md file.changed"}
+	want := []string{"a.md file.added", "b.md file.added", "b.md file.indexed", "a.md file.changed", "a.md file.indexed"}
 	if got := getEvents(changes); !slices.Equal(got, want) {
 		t.Errorf("the changes are %v, want %v", got, want)
 	}
-	if head := getFeedHead(t, db, getSecond()); head.Cursor.Seq != 1 {
-		t.Errorf("the second vault's feed is at %d, want 1", head.Cursor.Seq)
+	if head := getFeedHead(t, db, getSecond()); head.Cursor.Seq != 2 {
+		t.Errorf("the second vault's feed is at %d, want 2", head.Cursor.Seq)
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 // was committed. A watcher reads the head of the feed to learn whether it moved.
 type Changes struct {
 	mu        sync.Mutex
+	model     SearchModel
 	next      int
 	watchers  map[int]changeWatcher
 	onPublish []func()

@@ -77,7 +77,7 @@ func (r *Repository) Save(
 			return err
 		}
 		for _, one := range notes {
-			isChanged, err := saveNote(ctx, tx, vault, one)
+			isChanged, err := r.saveNote(ctx, tx, vault, one)
 			if err != nil {
 				return fmt.Errorf("%s: %w", one.Note.FileStat.Path, err)
 			}
@@ -95,7 +95,7 @@ func (r *Repository) Save(
 	return nil
 }
 
-func saveNote(
+func (r *Repository) saveNote(
 	ctx context.Context, tx *sqlwrite.Transaction, vault int64, indexed domain.NoteChunks,
 ) (isFrontmatterChanged bool, err error) {
 	n := indexed.Note
@@ -120,7 +120,10 @@ func saveNote(
 			return false, err
 		}
 	}
-	return isFrontmatterChanged, saveNoteParts(ctx, tx, vault, row, indexed)
+	if err := saveNoteParts(ctx, tx, vault, row, indexed); err != nil {
+		return false, err
+	}
+	return isFrontmatterChanged, r.feed.RecordIndexed(ctx, tx, vault, row)
 }
 
 func saveNoteParts(ctx context.Context, tx *sqlwrite.Transaction, vault, row int64, indexed domain.NoteChunks) error {

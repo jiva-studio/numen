@@ -67,7 +67,7 @@ func (s ChunkStore) Vectors() *chunk.Vectors { return chunk.NewVectors(s.read, s
 
 // VectorIndex returns the maintenance operations of the vector store of this index.
 func (s ChunkStore) VectorIndex() *VectorIndex {
-	return &VectorIndex{write: s.write, minimum: s.minimum, applied: s.applied}
+	return &VectorIndex{write: s.write, feed: s.feed, minimum: s.minimum, applied: s.applied}
 }
 
 // Sources is the source and vector ports over the chunk tables. It writes and reads both, through the pool each half

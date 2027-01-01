@@ -18,7 +18,7 @@ func TestFeedWatcherReadsTheCommittedChanges(t *testing.T) {
 
 	saveNoteWithFrontmatter(t, db, v, "notes/river.md", nil, "River")
 
-	if len(seen) != 1 || !slices.Equal(seen[0], []string{"notes/river.md file.added"}) {
+	if len(seen) != 1 || !slices.Equal(seen[0], []string{"notes/river.md file.added", "notes/river.md file.indexed"}) {
 		t.Errorf("the watcher read %v", seen)
 	}
 	if unwatched != 0 {

@@ -169,7 +169,13 @@ func (r *Repository) SaveExtraction(ctx context.Context, vaultID domain.VaultID,
 		if err != nil {
 			return err
 		}
-		return Replace(ctx, tx, source, vault, chunks)
+		if err := Replace(ctx, tx, source, vault, chunks); err != nil {
+			return err
+		}
+		if s.Kind == string(domain.KindPlugin) {
+			return nil
+		}
+		return r.feed.RecordIndexed(ctx, tx, vault, source)
 	}
 	if s.Kind == string(domain.KindPlugin) {
 		return sqlwrite.RunInTransaction(ctx, r.db, save)
@@ -197,7 +203,7 @@ func (r *Repository) SaveName(ctx context.Context, vaultID domain.VaultID, s Sou
 // its chunks, in a transaction of its own. The source is already recorded or
 // there is nothing to replace the chunks of.
 func (r *Repository) ReplaceChunks(ctx context.Context, vaultID domain.VaultID, kind, path string, chunks []Chunk) error {
-	return sqlwrite.RunInTransaction(ctx, r.db, func(tx *sqlwrite.Transaction) error {
+	return r.writeFeed(ctx, vaultID, func(tx *sqlwrite.Transaction) error {
 		vault, err := getVaultRow(ctx, tx, vaultID)
 		if err != nil {
 			return err
@@ -212,7 +218,10 @@ func (r *Repository) ReplaceChunks(ctx context.Context, vaultID domain.VaultID, 
 		if err := Replace(ctx, tx, source, vault, chunks); err != nil {
 			return err
 		}
-		return nil
+		if kind == string(domain.KindPlugin) {
+			return nil
+		}
+		return r.feed.RecordIndexed(ctx, tx, vault, source)
 	})
 }
 
