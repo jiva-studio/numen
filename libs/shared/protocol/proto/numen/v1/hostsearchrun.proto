@@ -29,6 +29,19 @@ service HostSearchRunService {
 
   // ListSearchFunctions is the functions, variables and stages of the search language.
   rpc ListSearchFunctions(ListSearchFunctionsRequest) returns (ListSearchFunctionsResponse);
+
+  // CheckSearchQuery parses and checks a query against the current catalog without starting a search.
+  rpc CheckSearchQuery(CheckSearchQueryRequest) returns (CheckSearchQueryResponse);
+}
+
+message CheckSearchQueryRequest {
+  string query = 1;
+}
+
+message CheckSearchQueryResponse {
+  ErrorCode error = 1;
+  // Empty when the query passes the checks of the language.
+  repeated SearchProblem errors = 2;
 }
 
 message StartSearchRequest {
