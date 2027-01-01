@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
@@ -65,6 +66,70 @@ func TestReadFilesMakesTheArrivedTextLive(t *testing.T) {
 	readArrivedFiles(t, phone, read)
 	if changed := phone.listener.take(); len(changed) != 0 {
 		t.Errorf("a second reading reported %v", changed)
+	}
+}
+
+func TestReadFilesDropsTheRecordOfANowDamagedText(t *testing.T) {
+	t.Parallel()
+	s := newScene(t)
+	s.recordScan(t)
+	s.runEntry(t, ocr)
+	s.listener.take()
+	s.writeTextFile(t, s.stores.ListFiles(t)[0], []byte("damaged"))
+	read := s.newReadFiles()
+	if skipped := readArrivedFiles(t, s, read); len(skipped) != 1 || !errors.Is(skipped[0], textdomain.ErrDamagedFile) {
+		t.Fatalf("skipped = %v, want the damaged file", skipped)
+	}
+	if records, changed := s.stores.ListRecords(t, ""), s.listener.take(); len(records) != 0 || !slices.Equal(changed, []string{scanPath}) {
+		t.Errorf("records = %v, changed = %v", records, changed)
+	}
+}
+
+func TestReadFilesStopsBeforeDroppingRecordsWhenAListFails(t *testing.T) {
+	t.Parallel()
+	for _, operation := range []string{"open reader", "get versions under", "open files", "list files", "open writer", "remove version"} {
+		s, broken := newFaultyScene(t)
+		s.recordScan(t)
+		s.runEntry(t, ocr)
+		s.listener.take()
+		if err := os.Remove(s.getTextPath(s.stores.ListFiles(t)[0])); err != nil {
+			t.Fatal(err)
+		}
+		broken.fail(operation)
+		if _, err := s.newReadFiles().Execute(t.Context(), s.vault); !errors.Is(err, errBroken) {
+			t.Errorf("%s: error = %v, want the store failure", operation, err)
+		}
+		if records, changed := s.stores.ListRecords(t, ""), s.listener.take(); len(records) != 1 || len(changed) != 0 {
+			t.Errorf("%s: records = %v, changes = %v", operation, records, changed)
+		}
+	}
+}
+
+func TestReadFilesReadsOnlyFilesWithChangedStats(t *testing.T) {
+	t.Parallel()
+	s, broken := newFaultyScene(t)
+	s.recordScan(t)
+	s.runEntry(t, ocr)
+	name := s.stores.ListFiles(t)[0]
+	read := s.newReadFiles()
+	broken.fail("read record")
+	if skipped := readArrivedFiles(t, s, read); len(skipped) != 0 {
+		t.Fatalf("unchanged file skipped: %v", skipped)
+	}
+	changed := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+	if err := os.Chtimes(s.getTextPath(name), changed, changed); err != nil {
+		t.Fatal(err)
+	}
+	if skipped := readArrivedFiles(t, s, read); len(skipped) != 1 || !errors.Is(skipped[0], errBroken) {
+		t.Fatalf("changed file skipped: %v, want the read error", skipped)
+	}
+	if records := s.stores.ListRecords(t, ""); len(records) != 1 {
+		t.Fatalf("records after a temporary read failure = %v", records)
+	}
+	broken.clear()
+	readArrivedFiles(t, s, read)
+	if records := s.stores.ListRecords(t, ""); len(records) != 1 || !records[0].FileTime.Equal(changed) {
+		t.Errorf("records after retry = %v, want the new modification time", records)
 	}
 }
 
@@ -238,6 +303,29 @@ func TestAPartialTextStaysOnTheDeviceUntilItIsWhole(t *testing.T) {
 	s.put(t, plugin.TextPut{IsPartial: true, Segments: pages[:1]})
 	if _, words := s.getLiveVersion(t); words != "one two" {
 		t.Errorf("a new partial text replaced the whole one with %q", words)
+	}
+}
+
+func TestRemoveData_ReportsOnlyAfterSuccessfulCleanup(t *testing.T) {
+	t.Parallel()
+	for _, operation := range []string{"open reader", "get versions under", "list paths", "open files", "open writer", "delete file", "remove version", "list files"} {
+		s, broken := newFaultyScene(t)
+		s.recordScan(t)
+		s.runEntry(t, ocr)
+		reported := false
+		changes := textversion.NewChanges(s.versions.Texts, func(domain.VaultID) { reported = true })
+		data := textversion.NewTextData(s.versions.Texts, changes)
+		broken.fail(operation)
+		if err := data.RemoveData(t.Context(), s.vault); !errors.Is(err, errBroken) || reported {
+			t.Errorf("%s: error = %v, reported = %v", operation, err, reported)
+		}
+		broken.clear()
+		if err := data.RemoveData(t.Context(), s.vault); err != nil || !reported {
+			t.Errorf("%s: retry error = %v, reported = %v", operation, err, reported)
+		}
+		if records, files := s.stores.ListRecords(t, ""), s.stores.ListFiles(t); len(records) != 0 || len(files) != 0 {
+			t.Errorf("%s: records = %v, files = %v after retry", operation, records, files)
+		}
 	}
 }
 

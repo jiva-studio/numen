@@ -237,6 +237,26 @@ func TestALookupReadsAFileReplacedAtTheSamePath(t *testing.T) {
 	l.checkAccesses(t, 2)
 }
 
+func TestTheHashCacheUsesTheExactBoundsOfTheModificationTimeWindow(t *testing.T) {
+	for _, step := range []struct {
+		offset time.Duration
+		opens  int
+	}{
+		{-2*time.Second - time.Nanosecond, 0},
+		{-2 * time.Second, 1},
+		{2*time.Second - time.Nanosecond, 1},
+		{2 * time.Second, 0},
+	} {
+		l := newLookup(t)
+		l.saveHash(t, text.ContentHash{
+			Path: atlasPath, Hash: domain.HashContent(getAtlasContent()), Size: int64(len(getAtlasContent())),
+			ModTime: getAtlasTime(), FileID: 4242, HashTime: getAtlasTime().Add(-step.offset),
+		})
+		l.getHash(t)
+		l.checkAccesses(t, step.opens)
+	}
+}
+
 func TestARecordWithoutAHashTimeIsCheckedByContent(t *testing.T) {
 	l := newLookup(t)
 	l.saveHash(t, text.ContentHash{
