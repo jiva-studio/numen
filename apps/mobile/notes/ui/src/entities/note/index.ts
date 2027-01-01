@@ -11,6 +11,5 @@ export { useRecentNotes, type RecentStorage } from './model/useRecentNotes'
 type NoteSession = ReturnType<typeof createOpenNote> & { readonly release: () => void }
 
 export interface NoteApi extends NoteFiles {
-  /** Acquires the same note as any mounted view of this path in the current vault. */
   readonly openNote?: (path: string) => NoteSession
 }
