@@ -1,15 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { markdown } from '@codemirror/lang-markdown'
 import { ensureSyntaxTree } from '@codemirror/language'
-import {
-  Compartment,
-  EditorSelection,
-  EditorState,
-  StateEffect,
-  type ChangeSpec,
-} from '@codemirror/state'
+import { Compartment, EditorSelection, EditorState, type ChangeSpec } from '@codemirror/state'
 import { GFM, type MarkdownConfig } from '@lezer/markdown'
-import { getGrid, moveBlock } from '../table/grid'
+import { WidgetType } from '@codemirror/view'
 import { createHandlers } from './handlers'
 import { RegisteredWidget } from './registeredWidget'
 import { LANGUAGES } from '../../lib/config/languages'
@@ -20,9 +14,40 @@ import { Rule } from './widgets'
 const TABLE = '| a | b |\n|---|---|\n| 1 | 2 |'
 const OTHER = '| c | d |\n|---|---|\n| 3 | 4 |'
 
+class TestBlock extends WidgetType {
+  constructor(readonly from: number) {
+    super()
+  }
+
+  toDOM() {
+    return document.createElement('div')
+  }
+}
+
+const handlers =
+  createHandlers(
+    [
+      {
+        id: 'blocks',
+        pluginId: 'md.example',
+        widgets: [
+          {
+            node: 'Table',
+            display: 'block',
+            create: (_state, node) => new TestBlock(node.from),
+            map: (widget, changes) =>
+              widget instanceof TestBlock ? new TestBlock(changes.mapPos(widget.from, 1)) : widget,
+            isPersistent: true,
+          },
+        ],
+      },
+    ],
+    vi.fn(),
+  ) ?? []
+
 const create = (doc: string, caret = doc.length) => {
   const empty = EditorState.create({
-    extensions: [markdown({ extensions: GFM, codeLanguages: LANGUAGES }), wholeLines],
+    extensions: [markdown({ extensions: GFM, codeLanguages: LANGUAGES }), handlers, wholeLines],
   })
   const state = empty.update({
     changes: { from: 0, insert: doc },
@@ -36,13 +61,15 @@ const describeMarks = (state: EditorState, source: 'field' | 'full') => {
   const activeSet = source === 'field' ? state.field(wholeLines).marks : blockMarks(state)
   const found: unknown[] = []
   activeSet.between(0, state.doc.length, (from, to, mark) => {
-    const widget = mark.spec.widget as { table?: unknown; isWritable?: boolean } | undefined
+    const widget = mark.spec.widget as WidgetType | undefined
     found.push({
       from,
       to,
       kind: widget?.constructor.name,
-      table: widget?.table,
-      isWritable: widget?.isWritable,
+      position:
+        widget instanceof RegisteredWidget && widget.widget instanceof TestBlock
+          ? widget.widget.from
+          : undefined,
     })
   })
   return found
@@ -102,11 +129,8 @@ describe('the marks of whole lines', () => {
 
   it('keep the position of a table that typing above it has moved', () => {
     const next = apply(create(doc, 3), { from: 3, insert: 'xyz' })
-    const [grid] = describeMarks(next, 'field') as {
-      table: { from: number; head: { from: number }[] }
-    }[]
-    expect(grid?.table.from).toBe(next.doc.toString().indexOf('| a |'))
-    expect(grid?.table.head[0]?.from).toBe(next.doc.toString().indexOf('a |'))
+    const [block] = describeMarks(next, 'field') as { position: number }[]
+    expect(block?.position).toBe(next.doc.toString().indexOf('| a |'))
   })
 
   it('are not drawn again for a caret that moves between paragraphs', () => {
@@ -184,6 +208,7 @@ const createLinesState = (doc: string, caret = doc.length) => {
     selection: { anchor: caret },
     extensions: [
       language.of(markdown({ extensions: GFM })),
+      handlers,
       EditorState.allowMultipleSelections.of(true),
       wholeLines,
     ],
@@ -209,32 +234,6 @@ const getStandingMarks = (state: EditorState): Standing[] => {
 describe('the marks of whole lines retained in the state', () => {
   const RULE = 'a\n\n---\n\nb\n\nelse'
   const INTRO = 'intro\n\n| a | b |\n|---|---|\n| c | d |\n\nelse'
-
-  it('lets the registered table keep its cells when text before it moves them', () => {
-    const owner = {
-      id: 'grid',
-      pluginId: 'md.example',
-      widgets: [
-        {
-          node: 'Table',
-          display: 'block' as const,
-          create: getGrid,
-          map: moveBlock,
-          isPersistent: true,
-        },
-      ],
-    }
-    const { state } = createLinesState(INTRO, INTRO.indexOf('c |'))
-    const handlers = createHandlers([owner], vi.fn())
-    const decorated = state.update({ effects: StateEffect.appendConfig.of(handlers ?? []) }).state
-    const [before] = getStandingMarks(decorated)
-    expect(before?.deco.spec.widget).toBeInstanceOf(RegisteredWidget)
-    const [after] = getStandingMarks(apply(decorated, { from: 0, insert: 'x' }))
-    const grid = (after?.deco.spec.widget as RegisteredWidget).widget as {
-      table?: { from: number }
-    }
-    expect(grid.table?.from).toBe(INTRO.indexOf('| a |') + 1)
-  })
 
   it('carry on unchanged when text is typed before a rule', () => {
     const { state } = createLinesState(RULE)
@@ -267,8 +266,8 @@ describe('the marks of whole lines retained in the state', () => {
     const { state } = createLinesState(INTRO)
     const [was] = getStandingMarks(state)
     const [now] = getStandingMarks(state.update({ changes: { from: 0, insert: 'x' } }).state)
-    const table = (now?.deco.spec.widget as { table: { from: number } }).table
-    expect(table.from).toBe((was?.from ?? 0) + 1)
+    const block = (now?.deco.spec.widget as RegisteredWidget).widget as TestBlock
+    expect(block.from).toBe((was?.from ?? 0) + 1)
     expect(now?.from).toBe((was?.from ?? 0) + 1)
     expect(now?.deco.spec.block).toBe(true)
   })

@@ -102,8 +102,8 @@ describe('the markdown the editor is written in', () => {
     return found
   }
 
-  it('reads a table', () => {
-    expect(getNames(parseProse('| a | b |\n|---|---|\n| c | d |\n'))).toContain('Table')
+  it('keeps the table source without its extension', () => {
+    expect(getNames(parseProse('| a | b |\n|---|---|\n| c | d |\n'))).not.toContain('Table')
   })
 
   it('reads a fenced block in the language named after the fence', async () => {

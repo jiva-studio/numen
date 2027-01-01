@@ -9,7 +9,7 @@
  * - `--editor-room-above` and `--editor-room-below`, how much of the editor the
  *   embedder draws over: the caret is scrolled clear of it, and the text ends
  *   above the second;
- * - `--editor-block-gutter`, the space on either side of a table, a rule
+ * - `--editor-block-gutter`, the space on either side of a rule
  *   and a fenced block.
  */
 import { EditorView } from '@codemirror/view'
@@ -20,11 +20,8 @@ export const theme = EditorView.theme({
     '--editor-link': 'var(--numen-ring)',
     '--editor-marker': 'var(--numen-edge-label)',
     '--editor-code-bg': 'var(--numen-code-bg)',
-    '--editor-head-bg': 'var(--numen-table-head-bg)',
     '--editor-mono':
       "ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace",
-    '--editor-cell-padding': '4px 8px',
-    '--editor-grow': '16px',
     '--editor-block-gap': '0.6em',
     /* The space above the first line. */
     '--editor-room': '0.5rem',
@@ -284,68 +281,10 @@ export const theme = EditorView.theme({
   },
 
   '.cm-render-error': { whiteSpace: 'pre-wrap' },
-  '.cm-picture img': {
-    display: 'block',
-    maxWidth: '100%',
-    borderRadius: 'var(--numen-radius)',
-  },
   /* A stretch something other than the reader is about to change. The words
      that arrive in it fade up on the product's own keyframes. */
   '.cm-changing': {
     backgroundColor: 'var(--numen-highlight)',
     borderRadius: 'var(--numen-radius)',
   },
-
-  '.cm-picture-lost': {
-    height: '2em',
-    border: '1px dashed var(--numen-rule)',
-    borderRadius: 'var(--numen-radius)',
-  },
-
-  /* A table is drawn where its pipes were, and typed into cell by cell. The
-     two edges it can grow along carry the button that grows it. */
-  '.cm-table': {
-    display: 'grid',
-    gridTemplateColumns: 'minmax(0, 1fr) var(--editor-grow)',
-    gridTemplateRows: 'auto var(--editor-grow)',
-    gap: '2px',
-    padding: 'var(--editor-block-gap) var(--editor-block-gutter, 0)',
-  },
-  '.cm-table table': {
-    gridColumn: '1',
-    gridRow: '1',
-    borderCollapse: 'collapse',
-    width: '100%',
-    fontSize: '1em',
-  },
-  '.cm-add-column, .cm-add-row': {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    border: '1px solid transparent',
-    borderRadius: 'var(--numen-radius)',
-    background: 'transparent',
-    color: 'var(--editor-marker)',
-    cursor: 'pointer',
-    font: 'inherit',
-    lineHeight: '1',
-    opacity: '0',
-    padding: '0',
-    transition: 'opacity var(--numen-motion-hover) var(--numen-easing)',
-  },
-  '.cm-add-column': { gridColumn: '2', gridRow: '1' },
-  '.cm-add-row': { gridColumn: '1', gridRow: '2' },
-  '.cm-table:hover .cm-add-column, .cm-table:hover .cm-add-row': { opacity: '1' },
-  '.cm-add-column:hover, .cm-add-row:hover': {
-    borderColor: 'var(--numen-rule)',
-    color: 'var(--numen-ink)',
-  },
-  '.cm-table th, .cm-table td': {
-    border: '1px solid var(--numen-rule)',
-    padding: 'var(--editor-cell-padding)',
-    textAlign: 'start',
-    verticalAlign: 'top',
-  },
-  '.cm-table th': { backgroundColor: 'var(--editor-head-bg)', fontWeight: '600' },
-  '.cm-table .cm-cell:focus': { outline: 'none' },
 })

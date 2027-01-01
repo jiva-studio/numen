@@ -4,7 +4,6 @@ import type { EditorExtensionEntry } from '@numen/plugin-sdk'
 import {
   Autolink,
   Strikethrough,
-  Table,
   TaskList,
   parser,
   type MarkdownConfig,
@@ -74,10 +73,9 @@ export function selectSyntax(
       onError(entry, error)
     }
   }
-  if (!claimed.has('Table')) syntax.push(Table)
   return { active, syntax }
 }
 
 /** Markdown, with the code of a fence read in the language the fence names. */
-export const createProseExtension = (syntax: readonly MarkdownExtension[] = [Table]): Extension =>
+export const createProseExtension = (syntax: readonly MarkdownExtension[] = []): Extension =>
   markdown({ extensions: [...base, ...syntax], codeLanguages: LANGUAGES })

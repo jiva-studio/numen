@@ -1,6 +1,6 @@
 /**
  * What the editor looks like while it is being typed into. What it does to the
- * text is asserted in `live.test.ts`, `table.test.ts` and `change.test.ts`.
+ * text is asserted in `live.test.ts` and `change.test.ts`.
  */
 import { getPointerPosition } from '@numen/ui/testing'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
@@ -12,7 +12,7 @@ import { EditorSelection } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import Editor from './Editor.vue'
 import type { EditorChange } from '../lib/change/change'
-import { MARKED_UP, TABLE } from '../fixtures/markdown'
+import { MARKED_UP } from '../fixtures/markdown'
 import { ARABIC, DEVANAGARI, LINK, LONG, RUSSIAN, UNBREAKABLE } from '../fixtures/prose'
 
 const meta = {
@@ -49,7 +49,7 @@ const renderEditor =
     template: `<Editor :model-value="text" v-bind="props" class="h-screen bg-surface" />`,
   })
 
-/** One of everything: headings, marks, lists, a rule, a table, code and maths. */
+/** One of everything: headings, marks, lists, a rule, and code. */
 export const Playground: Story = {
   render: renderEditor(MARKED_UP),
 }
@@ -187,78 +187,6 @@ const MOD = /Mac/.test(navigator.platform) ? 'Meta' : 'Control'
 
 const source = (canvas: HTMLElement) =>
   canvas.querySelector<HTMLElement>('[data-source]')?.textContent ?? ''
-
-const cells = (canvas: HTMLElement) => [
-  ...canvas.querySelectorAll<HTMLElement>('.cm-table .cm-cell'),
-]
-
-/** A table with somewhere to put the caret that is not in it. */
-const TABLED = `${TABLE}\nSomething well away from the table.\n`
-
-const asATable = async (canvas: HTMLElement) => {
-  canvas.querySelector<HTMLElement>('.cm-content')?.focus()
-  await userEvent.keyboard(`{${MOD}>}{End}{/${MOD}}`)
-  await waitFor(() => expect(cells(canvas).length).toBeGreaterThan(0))
-}
-
-/**
- * A table typed into. The cells are the table, so what happens to one of them
- * is what happens to the markdown behind it.
- */
-export const TableTypedInto: Story = {
-  tags: ['behavior'],
-  render: renderWithSource(TABLED),
-  play: async ({ canvasElement }) => {
-    await asATable(canvasElement)
-
-    // The markdown renders as a table, not as three lines.
-    const head = canvasElement.querySelectorAll('.cm-table thead .cm-cell')
-    const body = canvasElement.querySelectorAll('.cm-table tbody tr')
-    await expect(head).toHaveLength(3)
-    await expect(body).toHaveLength(2)
-
-    // A cell that is written somewhere is a cell that can be typed into.
-    const first = cells(canvasElement)[0] as HTMLElement
-    await expect(first.getAttribute('contenteditable')).toBe('plaintext-only')
-
-    // Tab walks from one cell to the next and not leaving the table.
-    first.focus()
-    await userEvent.tab()
-    await expect(document.activeElement).toBe(cells(canvasElement)[1])
-
-    // Typing writes back to that cell only. The browser performs the typing: the
-    // cell takes text input only from a real keystroke.
-    const context = await import('vitest/browser')
-    await context.userEvent.fill(cells(canvasElement)[3] as HTMLElement, 'Enthalpy')
-
-    await waitFor(() => expect(source(canvasElement)).toContain('| Enthalpy | parent | 1865 |'))
-    await expect(source(canvasElement)).toContain('| Temperature | child | 1848 |')
-  },
-}
-
-/** A table grown by the buttons along the two edges it can grow along. */
-export const TableGrown: Story = {
-  tags: ['behavior'],
-  render: renderWithSource(TABLED),
-  play: async ({ canvasElement }) => {
-    await asATable(canvasElement)
-    const was = source(canvasElement)
-
-    await userEvent.click(canvasElement.querySelector('.cm-add-column') as HTMLElement)
-    await waitFor(() =>
-      expect(canvasElement.querySelectorAll('.cm-table thead .cm-cell')).toHaveLength(4),
-    )
-
-    await userEvent.click(canvasElement.querySelector('.cm-add-row') as HTMLElement)
-    await waitFor(() =>
-      expect(canvasElement.querySelectorAll('.cm-table tbody tr')).toHaveLength(3),
-    )
-
-    // The markdown behind it grew with it, and what was in it is still there.
-    await expect(source(canvasElement)).not.toBe(was)
-    await expect(source(canvasElement)).toContain('Temperature')
-  },
-}
 
 /*
  * Three fenced blocks: two in languages the editor supports and one in a

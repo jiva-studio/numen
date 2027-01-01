@@ -213,7 +213,7 @@ describe('the extensions other plugins add to the editor', () => {
     wrapper.unmount()
   })
 
-  it('reserves an embedded note for its handler and leaves the image to the next one', () => {
+  it('reserves an embedded note for its handler and leaves the image to the next one', async () => {
     const host = createHost([
       {
         pluginId: 'md.example',
@@ -242,6 +242,10 @@ describe('the extensions other plugins add to the editor', () => {
     expect(view.contentDOM.textContent).toContain('embedded')
     expect(view.contentDOM.textContent).toContain('image')
     expect(view.contentDOM.querySelector('.cm-wikilink')).toBeNull()
+    host.set([])
+    await nextTick()
+    expect(view.contentDOM.textContent).toContain('![[Note]]')
+    expect(view.contentDOM.textContent).toContain('![a](p.png)')
     wrapper.unmount()
   })
 

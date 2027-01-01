@@ -9,8 +9,6 @@ import { syntaxTree } from '@codemirror/language'
 import type { EditorState, Range, Text } from '@codemirror/state'
 import { Decoration, type DecorationSet, type WidgetType } from '@codemirror/view'
 import type { SyntaxNode, SyntaxNodeRef } from '@lezer/common'
-import { findChild } from '../../lib/extensions/address'
-import { getGrid } from '../table/grid'
 import { findHandler, hasBlockHandlers, type Match } from './handlers'
 import { RegisteredWidget } from './registeredWidget'
 import { RenderWidget } from './renderer'
@@ -24,7 +22,7 @@ import {
   CARET_ONLY,
 } from '../../lib/live/styles'
 import { isSelected } from '../../lib/live/selection'
-import { Bullet, Picture, Rule } from './widgets'
+import { Bullet, Rule } from './widgets'
 import {
   drawWikilink,
   findDrawnWikilinks,
@@ -36,7 +34,7 @@ import type { Wikilink } from '../../lib/extensions/wikilink'
 /** The nodes the markdown parser makes of the inner brackets of a wikilink. */
 const LINK_NODES = new Set(['Link', 'LinkMark', 'LinkLabel', 'URL', 'LinkTitle'])
 
-/** The block nodes that hold other blocks; a Table or a HorizontalRule is allowed only in these. */
+/** The block nodes that can hold a horizontal rule. */
 const BLOCK_CONTAINERS = new Set([
   'Document',
   'Blockquote',
@@ -44,9 +42,6 @@ const BLOCK_CONTAINERS = new Set([
   'OrderedList',
   'ListItem',
 ])
-
-/** The nodes that show other text in place of their address. */
-const ADDRESSED = new Set(['Link', 'Image'])
 
 const getParent = (node: SyntaxNodeRef): SyntaxNode => node.node.parent as SyntaxNode
 
@@ -122,17 +117,9 @@ class MarkBuilder {
   }
 
   takeBlock(node: SyntaxNodeRef): boolean | null {
-    switch (node.name) {
-      case 'HorizontalRule':
-        if (this.blocks && this.isOutsideSelection(node))
-          this.found.push(this.block(node, new Rule()))
-        return false
-
-      case 'Table':
-        if (this.blocks) this.found.push(this.block(node, getGrid(this.state, node.node)))
-        return false
-    }
-    return null
+    if (node.name !== 'HorizontalRule') return null
+    if (this.blocks && this.isOutsideSelection(node)) this.found.push(this.block(node, new Rule()))
+    return false
   }
 
   private createWidget(node: SyntaxNode, match: Match): WidgetType | undefined {
@@ -205,19 +192,6 @@ class MarkBuilder {
     return null
   }
 
-  takeImage(node: SyntaxNodeRef): boolean | null {
-    if (node.name !== 'Image') return null
-
-    const address = findChild(node.node, 'URL')
-    if (!address || !this.isOutsideSelection(node)) return true
-    this.found.push(
-      Decoration.replace({
-        widget: new Picture(this.doc.sliceString(address.from, address.to)),
-      }).range(node.from, node.to),
-    )
-    return false
-  }
-
   private isCodeMarkHidden(node: SyntaxNodeRef): boolean {
     return getParent(node).name === 'InlineCode'
       ? !this.isParentSelected(node)
@@ -225,7 +199,7 @@ class MarkBuilder {
   }
 
   getShyState(node: SyntaxNodeRef): boolean | null {
-    if (node.name === 'URL' && !ADDRESSED.has(getParent(node).name)) {
+    if (node.name === 'URL' && getParent(node).name !== 'Link') {
       const isMarked = getParent(node).name === 'Autolink'
       this.found.push(
         mark(isMarked ? 'cm-address' : 'cm-link cm-address').range(node.from, node.to),
@@ -273,7 +247,6 @@ class MarkBuilder {
     return (
       this.takeLine(node) ??
       this.takeWidget(node) ??
-      this.takeImage(node) ??
       this.getShyState(node) ??
       this.isSpacedMark(node) ??
       this.takeInline(node) ??
@@ -287,6 +260,11 @@ class MarkBuilder {
     const asBlock = this.takeBlock(node)
     if (asBlock !== null) return asBlock
     if (this.blocks) return this.hasBlocks || BLOCK_CONTAINERS.has(node.name)
+    // Keep the full Markdown of an image visible without a renderer.
+    if (node.name === 'Image') {
+      this.replaced.push({ from: node.from, to: node.to })
+      return false
+    }
     if (LINK_NODES.has(node.name) && isWithin(this.links, node.from, node.to)) return false
 
     return this.takeText(node)
@@ -312,11 +290,11 @@ const build = (state: EditorState, span: MarkSpan, pass: 'blocks' | 'getMarks'):
 export const getMarks = (state: EditorState, from: number, to: number) =>
   build(state, { from, to }, 'getMarks')
 
-/** What is drawn in place of whole lines: a rule, a table. */
+/** What is drawn in place of whole lines. */
 export const blockMarks = (state: EditorState) =>
   build(state, { from: 0, to: state.doc.length }, 'blocks')
 
-/** The tables and rules of the document, in order, with the stretch each one is written in. */
+/** The blocks of the document, in order, with the stretch each one is written in. */
 export const findBlocks = (state: EditorState): BlockNode[] => {
   const found: BlockNode[] = []
   const hasBlocks = hasBlockHandlers(state)
@@ -334,13 +312,8 @@ export const findBlocks = (state: EditorState): BlockNode[] => {
           })
         return false
       }
-      if (node.name === 'Table') {
-        found.push({ name: node.name, from: node.from, to: node.to, isPersistent: true })
-        return false
-      }
       if (node.name === 'HorizontalRule') {
         found.push({ name: node.name, from: node.from, to: node.to })
-        // Stryker disable next-line BooleanLiteral: true descends into a Table or HorizontalRule, which has no Table or HorizontalRule below it
         return false
       }
       return hasBlocks || BLOCK_CONTAINERS.has(node.name)

@@ -14,7 +14,6 @@ import {
   type ViewUpdate,
   type WidgetType,
 } from '@codemirror/view'
-import { moveBlock } from '../table/grid'
 import { hasChangedHandlers } from './handlers'
 import { RegisteredWidget } from './registeredWidget'
 import { type BlockNode, blockMarks, findBlocks, getMarks } from './marks'
@@ -48,7 +47,7 @@ const getDrawnRange = (view: EditorView) => {
   }
 }
 
-/** The marks of the whole lines, and the tables and rules they stand for. */
+/** The marks of the whole lines and the blocks they stand for. */
 interface Blocks {
   readonly marks: DecorationSet
   readonly nodes: readonly BlockNode[]
@@ -100,9 +99,7 @@ const mapBlocks = (was: Blocks, nodes: readonly BlockNode[], tr: Transaction): B
   was.marks.map(tr.changes).between(0, tr.state.doc.length, (from, to, mark) => {
     const spec = mark.spec as { widget: WidgetType }
     const widget =
-      spec.widget instanceof RegisteredWidget
-        ? spec.widget.map(tr.changes)
-        : moveBlock(spec.widget, tr.changes)
+      spec.widget instanceof RegisteredWidget ? spec.widget.map(tr.changes) : spec.widget
     moved.push(
       widget === spec.widget
         ? mark.range(from, to)
