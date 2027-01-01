@@ -1,11 +1,14 @@
 package refresh_test
 
 import (
+	"context"
 	"errors"
+	"log/slog"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/usecase/refresh"
 )
 
@@ -145,6 +148,114 @@ func TestManualRecoveryClearsOnlyTheSearchThatRecovered(t *testing.T) {
 	w.runDueSearches(t)
 	if got := w.tasks.ListFinished(); len(got) != 1 || got[0] != taskID {
 		t.Fatalf("finished = %v, want the error cleared after removing the last failed search", got)
+	}
+}
+
+func TestProblemsInTheSearchResultKeepTheTaskUntilAValidRun(t *testing.T) {
+	w := newWorld(t, 0)
+	w.vault.WriteFile(stormsPath, formatSearchNote(stormsID, brokenQuery))
+	w.runDueSearches(t)
+	first := w.tasks.ListReports()
+	if first[len(first)-1].FailureReason != "error.notRefreshed" {
+		t.Fatalf("first failure = %+v", first)
+	}
+	w.runDueSearches(t)
+	reports := w.tasks.ListReports()
+	last := reports[len(reports)-1]
+	if len(reports) <= len(first) || last.ID != taskID || last.FailureReason != "error.notRefreshed" || last.Params["paths"] != stormsPath {
+		t.Fatalf("failed task = %+v", last)
+	}
+	if got := w.tasks.ListFinished(); len(got) != 0 {
+		t.Fatalf("finished on a repeated failure: %v", got)
+	}
+	w.vault.WriteFile(stormsPath, formatSearchNote(stormsID, stormsQuery))
+	if _, err := w.interactive.RunNow(t.Context(), testVault, stormsPath); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.tasks.ListFinished(); len(got) != 1 || got[0] != taskID {
+		t.Fatalf("finished after repair = %v", got)
+	}
+}
+
+func TestTheRefreshTasksOfTwoVaultsRecoverIndependently(t *testing.T) {
+	first, second := newWorld(t, 0), newWorld(t, 0)
+	const other domain.VaultID = "other-vault"
+	openFirst, openSecond := first.getOpener(t), second.getOpener(t)
+	batch, interactive, _ := refresh.New(refresh.Dependencies{
+		Open: func(id domain.VaultID) refresh.Vault {
+			if id == other {
+				return openSecond(testVault)
+			}
+			return openFirst(id)
+		},
+		Tasks: first.tasks, Log: slog.Default(), Timer: first.clock,
+	}, first.getSettings, first.clock)
+	first.vault.SetReadError(stormsPath, errors.New("first disk busy"))
+	second.vault.SetReadError(stormsPath, errors.New("second disk busy"))
+	for _, id := range []domain.VaultID{testVault, other} {
+		if err := batch.RunDue(t.Context(), id); err == nil {
+			t.Fatalf("refresh of %q succeeded", id)
+		}
+	}
+	reports := first.tasks.ListReports()
+	last := reports[len(reports)-1]
+	if last.ID == taskID || last.FailureReason == "" || last.Params["paths"] != stormsPath {
+		t.Fatalf("second task = %+v", last)
+	}
+	first.vault.SetReadError(stormsPath, nil)
+	if _, err := interactive.RunNow(t.Context(), testVault, stormsPath); err != nil {
+		t.Fatal(err)
+	}
+	if got := first.tasks.ListFinished(); len(got) != 1 || got[0] != taskID {
+		t.Fatalf("finished = %v, want only the first vault", got)
+	}
+	second.vault.Remove(stormsPath)
+	if err := batch.RunDue(t.Context(), other); err != nil {
+		t.Fatal(err)
+	}
+	if got := first.tasks.ListFinished(); len(got) != 2 || got[1] != last.ID {
+		t.Fatalf("finished = %v, want both vaults", got)
+	}
+}
+
+func TestCanceledRefreshLeavesNoNewFailure(t *testing.T) {
+	w := newWorld(t, 0)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	w.host.setHook(cancel)
+	if err := w.batch.RunDue(ctx, testVault); !errors.Is(err, context.Canceled) {
+		t.Fatalf("RunDue = %v", err)
+	}
+	for _, report := range w.tasks.ListReports() {
+		if report.FailureReason != "" {
+			t.Fatalf("canceled task = %+v", report)
+		}
+	}
+	if got := w.tasks.ListFinished(); len(got) != 1 || got[0] != taskID {
+		t.Fatalf("finished = %v", got)
+	}
+}
+
+func TestCanceledRetryKeepsThePreviousFailure(t *testing.T) {
+	w := newWorld(t, 0)
+	w.host.setFailure(errors.New("search stopped"))
+	if err := w.batch.RunDue(t.Context(), testVault); err == nil {
+		t.Fatal("the first refresh succeeded")
+	}
+	w.host.setFailure(nil)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	w.host.setHook(cancel)
+	if err := w.batch.RunDue(ctx, testVault); !errors.Is(err, context.Canceled) {
+		t.Fatalf("retry = %v", err)
+	}
+	reports := w.tasks.ListReports()
+	last := reports[len(reports)-1]
+	if last.ID != taskID || last.FailureReason != "error.notRefreshed" || last.Params["paths"] != stormsPath {
+		t.Fatalf("task after canceled retry = %+v", last)
+	}
+	if got := w.tasks.ListFinished(); len(got) != 0 {
+		t.Fatalf("finished = %v, want the previous failure retained", got)
 	}
 }
 

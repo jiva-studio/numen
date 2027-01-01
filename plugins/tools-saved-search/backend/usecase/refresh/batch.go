@@ -53,6 +53,15 @@ type batchRun interface {
 	run(ctx context.Context, one job) (resultcache.Record, error)
 }
 
+// batchTasks tracks one refresh task for each vault.
+type batchTasks interface {
+	start(ctx context.Context, vault domain.VaultID, count int) error
+	advance(ctx context.Context, vault domain.VaultID)
+	report(ctx context.Context, vault domain.VaultID, path string, record resultcache.Record, failure error)
+	finish(ctx context.Context, vault domain.VaultID) error
+	clearRemovedSearches(ctx context.Context, vault domain.VaultID, searches []search) error
+}
+
 // batchStop cancels every background run of the batch when closed.
 type batchStop interface {
 	cancel()
@@ -76,7 +85,7 @@ func (s *stopSignal) done() <-chan struct{} {
 // the background and as one task of the plugin.
 type Batch struct {
 	open        func(id domain.VaultID) Vault
-	tasks       *refreshTasks
+	tasks       batchTasks
 	log         ports.Log
 	getSettings func() Settings
 	clock       ports.Clock
@@ -163,7 +172,7 @@ func (b *Batch) listDueSearches(ctx context.Context, vault domain.VaultID, v Vau
 	if err := deleteOtherFiles(ctx, v, searches); err != nil {
 		return nil, err
 	}
-	if err := b.tasks.removeMissing(ctx, vault, searches); err != nil {
+	if err := b.tasks.clearRemovedSearches(ctx, vault, searches); err != nil {
 		return nil, err
 	}
 	settings, now := b.getSettings(), getNow(b.clock)
@@ -264,7 +273,6 @@ func (b *Batch) runBatch(ctx context.Context, vault domain.VaultID, v Vault, due
 			failures = append(failures, fmt.Errorf("%s: %w", one.path, runErr))
 			b.log.Warn("saved search: run a due search", "vault", vault, "path", one.path, "error", runErr)
 		}
-		reportErr = errors.Join(reportErr, b.tasks.report(ctx, vault, one.path, next, runErr))
 	}
 	return errors.Join(errors.Join(failures...), reportErr)
 }
@@ -278,15 +286,17 @@ func (b *Batch) runQueuedSearch(ctx context.Context, vault domain.VaultID, v Vau
 	}
 	defer unlock()
 	if !checkDueSearch(runCtx, v, one, b.watches.isWatched(key), b.getSettings(), getNow(b.clock)).isDue {
+		b.tasks.advance(ctx, vault)
 		b.watches.dequeue(key)
 		return false, nil
 	}
 	b.watches.queue(key)
 	batch := job{vaultID: vault, vault: v, path: one.path, priority: host.SearchPriorityBackground, isBackground: true}
-	_, err = b.runs.run(runCtx, batch)
+	record, err := b.runs.run(runCtx, batch)
 	if ctx.Err() == nil && errors.Is(context.Cause(runCtx), errYielded) {
 		return true, nil
 	}
+	b.tasks.report(ctx, vault, one.path, record, err)
 	b.watches.dequeue(key)
 	return false, err
 }

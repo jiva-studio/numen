@@ -10,6 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/resultcache"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/ports"
 )
 
@@ -24,6 +25,7 @@ type refreshTask struct {
 	task      host.Task
 	failed    map[string]bool
 	isRunning bool
+	reportErr error
 }
 
 func (t *refreshTasks) start(ctx context.Context, vault domain.VaultID, count int) error {
@@ -31,28 +33,45 @@ func (t *refreshTasks) start(ctx context.Context, vault domain.VaultID, count in
 	defer t.mu.Unlock()
 	state := t.vaults[vault]
 	if state == nil {
-		state = &refreshTask{failed: make(map[string]bool)}
+		state = &refreshTask{task: host.Task{}, failed: make(map[string]bool), isRunning: false, reportErr: nil}
 		t.vaults[vault] = state
 	}
-	state.isRunning = true
+	state.isRunning, state.reportErr = true, nil
 	state.task = host.Task{
 		ID: "saved-search-refresh:" + string(vault), Title: taskTitle, Unit: host.UnitThings, TotalCount: int64(count),
 	}
-	return t.publish(ctx, vault, state)
+	return t.host.ReportTask(ctx, state.task)
 }
 
-func (t *refreshTasks) report(ctx context.Context, vault domain.VaultID, path string, count int, failure error) error {
+func (t *refreshTasks) advance(ctx context.Context, vault domain.VaultID) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if state := t.vaults[vault]; state != nil && ctx.Err() == nil {
+		t.reportProgress(ctx, state)
+	}
+}
+
+func (t *refreshTasks) report(ctx context.Context, vault domain.VaultID, path string, record resultcache.Record, failure error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	state := t.vaults[vault]
-	state.task.CompletedCount = int64(count)
-	switch {
-	case failure == nil || errors.Is(failure, host.ErrNotExist):
-		delete(state.failed, path)
-	case ctx.Err() == nil && !errors.Is(failure, context.Canceled):
-		state.failed[path] = true
+	if state == nil || ctx.Err() != nil || errors.Is(failure, context.Canceled) {
+		return
 	}
-	return t.publish(ctx, vault, state)
+	switch {
+	case errors.Is(failure, host.ErrNotExist):
+		delete(state.failed, path)
+	case failure != nil || record.Failure != "":
+		state.failed[path] = true
+	default:
+		delete(state.failed, path)
+	}
+	t.reportProgress(ctx, state)
+}
+
+func (t *refreshTasks) reportProgress(ctx context.Context, state *refreshTask) {
+	state.task.CompletedCount++
+	state.reportErr = errors.Join(state.reportErr, t.host.ReportTask(ctx, state.task))
 }
 
 func (t *refreshTasks) finish(ctx context.Context, vault domain.VaultID) error {
@@ -60,10 +79,7 @@ func (t *refreshTasks) finish(ctx context.Context, vault domain.VaultID) error {
 	defer t.mu.Unlock()
 	state := t.vaults[vault]
 	state.isRunning = false
-	if len(state.failed) > 0 && state.task.FailureReason != "" && state.task.CompletedCount == state.task.TotalCount {
-		return nil
-	}
-	return t.publish(ctx, vault, state)
+	return errors.Join(state.reportErr, t.publish(ctx, vault, state))
 }
 
 func (t *refreshTasks) clear(ctx context.Context, vault domain.VaultID, path string) error {
@@ -77,7 +93,7 @@ func (t *refreshTasks) clear(ctx context.Context, vault domain.VaultID, path str
 	return t.publish(ctx, vault, state)
 }
 
-func (t *refreshTasks) removeMissing(ctx context.Context, vault domain.VaultID, searches []search) error {
+func (t *refreshTasks) clearRemovedSearches(ctx context.Context, vault domain.VaultID, searches []search) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	state := t.vaults[vault]
@@ -97,14 +113,17 @@ func (t *refreshTasks) removeMissing(ctx context.Context, vault domain.VaultID, 
 }
 
 func (t *refreshTasks) publish(ctx context.Context, vault domain.VaultID, state *refreshTask) error {
-	if len(state.failed) == 0 && !state.isRunning {
+	if state.isRunning {
+		return nil
+	}
+	if len(state.failed) == 0 {
+		if err := t.host.FinishTask(ctx, state.task.ID); err != nil {
+			return err
+		}
 		delete(t.vaults, vault)
-		return t.host.FinishTask(ctx, state.task.ID)
+		return nil
 	}
-	state.task.FailureReason, state.task.Params = "", nil
-	if len(state.failed) > 0 {
-		state.task.FailureReason = "error.notRefreshed"
-		state.task.Params = map[string]string{"paths": strings.Join(slices.Sorted(maps.Keys(state.failed)), ", ")}
-	}
+	state.task.FailureReason = "error.notRefreshed"
+	state.task.Params = map[string]string{"paths": strings.Join(slices.Sorted(maps.Keys(state.failed)), ", ")}
 	return t.host.ReportTask(ctx, state.task)
 }
