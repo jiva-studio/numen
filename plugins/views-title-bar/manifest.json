@@ -40,6 +40,26 @@
       ]
     },
     {
+      "key": "vaultPosition",
+      "type": "enum",
+      "title": "setting.vaultPosition",
+      "description": "setting.vaultPosition.description",
+      "details": "setting.vaultPosition.details",
+      "default": "center",
+      "options": [
+        {
+          "value": "center",
+          "title": "setting.vaultPosition.center",
+          "detail": "setting.vaultPosition.center.detail"
+        },
+        {
+          "value": "left",
+          "title": "setting.vaultPosition.left",
+          "detail": "setting.vaultPosition.left.detail"
+        }
+      ]
+    },
+    {
       "key": "hideInFullscreen",
       "type": "boolean",
       "title": "setting.hideInFullscreen",

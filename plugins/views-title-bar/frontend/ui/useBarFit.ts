@@ -1,12 +1,11 @@
 /**
- * What the bar draws of its slots in the room it has: the widths of the entries as they were last
- * drawn, the room of the start area, and the fit of the two over them.
+ * The bar fits the entries by their last measured widths. getReserved includes
+ * the room for the window buttons and the title.
  */
 import { computed, onBeforeUnmount, onMounted, onUpdated, shallowRef, type Ref } from 'vue'
 import { useViewport } from '@numen/ui'
 import type { SlotItem } from '@numen/plugin-sdk'
 import { fitBar } from '../lib/fit'
-import { TITLE_MIN_WIDTH } from '../lib/layout'
 
 /** One slot of the bar, and the prefix that makes the keys of its entries unique in the bar. */
 export interface BarRow {
@@ -50,7 +49,7 @@ export function useBarFit(
   let observer: ResizeObserver | undefined
 
   const room = computed(() =>
-    viewport.value.width > 0 ? viewport.value.width - getReserved() - TITLE_MIN_WIDTH : null,
+    viewport.value.width > 0 ? viewport.value.width - getReserved() : null,
   )
 
   const fit = computed(() => {
@@ -64,6 +63,16 @@ export function useBarFit(
     const buttonWidth =
       measured.flat().find((one) => one.kind === 'command' && one.width > 0)?.width ?? 0
     return fitBar(measured, room.value, moreWidth.value || buttonWidth)
+  })
+
+  const overflow = computed<readonly SlotItem[]>(() => {
+    const overflowKeys = new Set(fit.value.overflow)
+    return rows().flatMap(({ prefix, entries }, index) => [
+      ...(index > 0 ? [{ kind: 'separator', key: `${prefix}#start` } as const] : []),
+      ...entries.filter(
+        (entry) => entry.kind === 'separator' || overflowKeys.has(getFitKey(prefix, entry)),
+      ),
+    ])
   })
 
   /** Reads the widths of the entries drawn now; the hidden ones keep the width they had. */
@@ -83,5 +92,5 @@ export function useBarFit(
   onUpdated(measure)
   onBeforeUnmount(() => observer?.disconnect())
 
-  return { fit }
+  return { fit, overflow }
 }

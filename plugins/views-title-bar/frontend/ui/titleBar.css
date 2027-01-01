@@ -130,6 +130,12 @@
   white-space: nowrap;
 }
 
+.title-bar__title--left {
+  flex: 0 1 auto;
+  max-inline-size: var(--title-bar-left-title-max);
+  text-align: start;
+}
+
 /* The title as a button is as wide as its text, so the room beside it still drags the window. */
 .title-bar__title--trigger {
   height: 100%;

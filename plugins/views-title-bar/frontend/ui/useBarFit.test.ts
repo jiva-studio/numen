@@ -105,7 +105,7 @@ describe('useBarFit', () => {
         const { fit } = useBarFit(
           start,
           () => rows.value,
-          () => 0,
+          () => TITLE_MIN_WIDTH,
         )
         return { start, fit, rows, showMore, tick }
       },

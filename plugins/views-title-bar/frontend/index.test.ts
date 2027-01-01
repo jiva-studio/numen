@@ -112,6 +112,13 @@ describe('the plugin', () => {
     expect(setting?.options.map((one) => one.value)).toStrictEqual(['mac', 'windows', 'none'])
   })
 
+  it('offers Center and Left for the vault name with Center as the default', () => {
+    const setting = manifest.settings.find((one) => one.key === 'vaultPosition')
+
+    expect(setting).toMatchObject({ type: 'enum', default: 'center' })
+    expect(setting?.options.map((one) => one.value)).toStrictEqual(['center', 'left'])
+  })
+
   it('offers Right and None except on macOS, and Left everywhere', () => {
     const options = manifest.settings.find((one) => one.key === 'buttons')?.options ?? []
 
@@ -479,6 +486,21 @@ describe('the window buttons by the setting', () => {
       expect(bar.find('[data-title-bar]').attributes('data-controls')).toBe('native-mac')
       expect(bar.find('[data-mac-buttons-inset]').exists()).toBe(true)
     }
+  })
+})
+
+describe('the setting vaultPosition', () => {
+  it('places the vault at the left and moves it back when the setting changes', async () => {
+    const { bar, context, host } = mountBar({ settings: { vaultPosition: 'left' } })
+    await setVaults(host)
+
+    expect(bar.get('[data-title-bar-lead] [data-title]').text()).toBe('Orchard notes')
+    expect(bar.get('[data-title-bar-middle]').text()).toBe('numen')
+
+    context.setSetting('vaultPosition', 'center')
+    await nextTick()
+
+    expect(bar.get('[data-title-bar-middle] [data-title]').text()).toBe('numen — Orchard notes')
   })
 })
 

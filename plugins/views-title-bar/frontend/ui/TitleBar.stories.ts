@@ -129,6 +129,14 @@ export const LongVaultName: Story = {
   },
 }
 
+export const VaultAtLeft: Story = {
+  args: { vaultPosition: 'left', commands: ALL },
+}
+
+export const LongVaultNameAtLeft: Story = {
+  args: { vaultPosition: 'left', vaults: named(LONG) },
+}
+
 /** A vault named in a script that is not Latin. */
 export const NotLatin: Story = {
   args: { vaults: named(RUSSIAN) },

@@ -418,6 +418,7 @@ The settings of the plugin Title bar.
 | | | |
 | --- | --- | --- |
 | `buttons` | text | where the bar draws the window buttons. macOS always draws them on the left. One of `mac`, `windows`, `none`. |
+| `vaultPosition` | text | in the middle, the bar shows the application and the vault. At the left, it shows the vault before the commands and keeps the application in the middle. One of `center`, `left`. |
 | `hideInFullscreen` | yes or no | hide the bar while the window is full screen. |
 | `slots` | text | choose which entries of each slot are shown, and in what order. |
 <!-- END AUTOGEN -->
