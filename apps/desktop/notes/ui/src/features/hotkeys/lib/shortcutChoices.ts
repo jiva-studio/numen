@@ -86,7 +86,7 @@ export function getConflicts(
   )
 }
 
-/** A reassignment takes the chosen chord from all of the rows that display it. */
+/** A reassignment replaces choices for the same physical chord and condition. */
 export function assignShortcut(
   choices: readonly UserKeybinding[],
   entry: ShortcutEntry,

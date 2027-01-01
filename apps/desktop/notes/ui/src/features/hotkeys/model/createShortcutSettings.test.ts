@@ -53,6 +53,18 @@ function create() {
   registry.register(owner, [
     { command: 'open', key: 'mod+shift+e', when: 'window.isVaultOpen' },
     { command: 'open', key: 'mod+shift+f', when: '!window.isVaultOpen' },
+    {
+      command: 'app:file.reveal',
+      key: 'mod+alt+e',
+      values: { kind: 'files' },
+      when: 'target.isNote',
+    },
+    {
+      command: 'app:file.reveal',
+      key: 'mod+alt+g',
+      values: { kind: 'graph' },
+      when: 'target.isNote',
+    },
   ])
   const shortcuts = createShortcutSettings({
     registry,
@@ -62,6 +74,16 @@ function create() {
       command('app:vault.search', 'Search'),
       command('app:note.rename', 'Rename'),
       command('org.example.tree:open', 'Open'),
+      {
+        ...command('app:file.reveal#kind=files', 'Files'),
+        command: 'app:file.reveal',
+        values: { kind: 'files' },
+      },
+      {
+        ...command('app:file.reveal#kind=graph', 'Graph'),
+        command: 'app:file.reveal',
+        values: { kind: 'graph' },
+      },
     ],
     getTarget: () => ({}) as CommandTarget,
     runs: { canRun: () => true, reportCannotRun: vi.fn() },
@@ -70,6 +92,17 @@ function create() {
 }
 
 describe('the shortcuts of the window', () => {
+  it('changes only the selected run when two shortcuts pass different values', async () => {
+    const { registry, shortcuts } = create()
+    const files = shortcuts.rows.value.find((one) => one.title === 'Files')
+    if (!files) throw new Error('missing command')
+    await shortcuts.assign(files, 'mod+alt+b')
+    expect(registry.getKeyFor('app:file.reveal', { kind: 'files' })).toBe('mod+alt+b')
+    expect(registry.getKeyFor('app:file.reveal', { kind: 'graph' })).toBe('mod+alt+g')
+    await shortcuts.reset(files)
+    expect(registry.getKeyFor('app:file.reveal', { kind: 'files' })).toBe('mod+alt+e')
+  })
+
   it('assigns a command without a default and restores the displaced shortcut on reset', async () => {
     const { registry, shortcuts } = create()
     const rename = shortcuts.rows.value.find((one) => one.title === 'Rename')

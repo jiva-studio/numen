@@ -1,22 +1,5 @@
-import { parseKey } from '@numen/plugin-host'
-import type { Keystroke } from '@numen/ui'
+import { getShortcutCap } from '@/shared/model/command'
 import type { ShortcutRow } from './shortcutChoices'
-
-function getShortcutCap(key: string, isMac: boolean): Keystroke {
-  const parsed = parseKey(key)
-  if (!parsed) return { icons: [], letter: key }
-  const icons: Keystroke['icons'][number][] = []
-  if (parsed.ctrl || (parsed.mod && !isMac)) icons.push('control')
-  if (parsed.meta || (parsed.mod && isMac)) icons.push('command')
-  if (parsed.alt) icons.push('option')
-  if (parsed.shift) icons.push('shift')
-  return { icons, letter: getLetter(key) }
-}
-
-function getLetter(key: string): string {
-  const letter = key.split('+').at(-1)?.trim() ?? ''
-  return letter.length === 1 ? letter.toUpperCase() : letter
-}
 
 export function getShortcutText(key: string, isMac: boolean): string {
   if (!key) return ''

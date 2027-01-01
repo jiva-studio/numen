@@ -52,7 +52,7 @@ export function createShortcutSettings(deps: ShortcutSettingsDeps) {
         owner: one.owner,
         command: one.command,
         key: one.key,
-        ...(one.values ? { values: one.values } : {}),
+        ...(one.values && Object.keys(one.values).length ? { values: one.values } : {}),
         ...(one.when ? { when: one.when } : {}),
       })),
     )

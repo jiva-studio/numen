@@ -10,19 +10,11 @@ const props = defineProps<{ entry: ShortcutRow; settings: ShortcutSettings }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { key, text, conflictNames, onCapture } = useShortcutDialog(props.settings, () => props.entry)
-
-/* -------------------------------- Handlers -------------------------------- */
-async function onSave(): Promise<void> {
-  if (!key.value) return
-  await props.settings.assign(props.entry, key.value)
-  emit('close')
-}
-
-async function onReset(): Promise<void> {
-  await props.settings.reset(props.entry)
-  emit('close')
-}
+const { key, text, conflictNames, onCapture, onSave, onReset } = useShortcutDialog(
+  props.settings,
+  () => props.entry,
+  () => emit('close'),
+)
 </script>
 
 <template>

@@ -82,6 +82,7 @@ export function createPluginPalette(deps: PluginPaletteDeps) {
   return {
     sources,
     pluginWays: plugin.pluginWays,
+    getKeyFor: pluginHost.keybindings.getKeyFor,
     plugin: {
       lists: paletteLists,
       getCommands: () => sources.paletteCommands.listCommands(),

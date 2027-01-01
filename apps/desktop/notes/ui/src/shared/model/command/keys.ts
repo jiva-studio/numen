@@ -2,8 +2,29 @@
  * The keys drawn beside a command: those of the application come from its keybindings, those of a
  * plugin from the key the host holds for its command. Control and Command are equivalent.
  */
-import { APP_KEYBINDINGS } from '@numen/plugin-host'
+import { APP_KEYBINDINGS, parseKey } from '@numen/plugin-host'
 import { getKeyChord, type Keystroke } from '@numen/ui'
+
+export function getShortcutCap(key: string, isMac: boolean): Keystroke {
+  const parsed = parseKey(key)
+  if (!parsed) return { icons: [], letter: key }
+  const icons: Keystroke['icons'][number][] = []
+  if (parsed.ctrl || (parsed.mod && !isMac)) icons.push('control')
+  if (parsed.meta || (parsed.mod && isMac)) icons.push('command')
+  if (parsed.alt) icons.push('option')
+  if (parsed.shift) icons.push('shift')
+  return { icons, letter: getLetter(key) }
+}
+
+function getLetter(key: string): string {
+  const letter = key.split('+').at(-1)?.trim() ?? ''
+  return letter.length === 1 ? letter.toUpperCase() : letter
+}
+
+export function getBindingKeys(key: string | undefined, agent: string): { keys?: Keystroke } {
+  if (!key) return {}
+  return { keys: getShortcutCap(key, getKeyChord('', agent).icons[0] === 'command') }
+}
 
 /** The keys that hold the window's modifier in a key a plugin declares, such as `mod+shift+x`. */
 const MODIFIERS: ReadonlySet<string> = new Set(['mod', 'ctrl', 'control', 'cmd'])

@@ -57,6 +57,25 @@ function isEnabled(catalog: ShortcutCatalog, owner: string): boolean {
   return owner === APP_COMMAND_OWNER || catalog.isEnabled(owner)
 }
 
+function createDefaultEntry(
+  catalog: ShortcutCatalog,
+  binding: Keybinding,
+  command: Command | undefined,
+  entries: ReadonlyMap<string, ShortcutEntry>,
+): ShortcutEntry {
+  const source = getDefaultSource(binding)
+  const id = getKeybindingId(source)
+  const defaults = [...(entries.get(id)?.defaults ?? []), binding.key]
+  return {
+    id,
+    source,
+    defaults,
+    title: command?.text ?? catalog.paletteTitle,
+    owner: catalog.getOwner(binding.owner),
+    ...(command ? { command } : {}),
+  }
+}
+
 function listDefaultEntries(catalog: ShortcutCatalog) {
   const entries = new Map<string, ShortcutEntry>()
   const covered = new Set<string>()
@@ -66,17 +85,8 @@ function listDefaultEntries(catalog: ShortcutCatalog) {
     const command = findCommand(binding, catalog.commands)
     if (!command && binding.command !== COMMAND.openCommands) continue
     if (command) covered.add(command.id)
-    const source = getDefaultSource(binding)
-    const id = getKeybindingId(source)
-    const defaults = [...(entries.get(id)?.defaults ?? []), binding.key]
-    entries.set(id, {
-      id,
-      source,
-      defaults,
-      title: command?.text ?? catalog.paletteTitle,
-      owner: catalog.getOwner(binding.owner),
-      ...(command ? { command } : {}),
-    })
+    const entry = createDefaultEntry(catalog, binding, command, entries)
+    entries.set(entry.id, entry)
   }
   return { entries, covered }
 }
