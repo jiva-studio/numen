@@ -215,3 +215,46 @@ func TestChat_RefusesNoText(t *testing.T) {
 		t.Errorf("chat without text: %v", err)
 	}
 }
+
+func TestChatRejectsAnUnknownFlagBeforeSendingTheQuestion(t *testing.T) {
+	s := newSession(t)
+	serve := startServe(t, nil, nil)
+	err := s.ask(serve, io.Discard, "chat", "--unknown", "How are the bees?")
+	if err == nil || err.Error() != "usage: numen chat [--row <connection>] <text>" {
+		t.Errorf("chat returned %v, want the usage", err)
+	}
+	if asked := serve.listAskedCalls(); len(asked) != 0 {
+		t.Errorf("chat sent %d questions after a flag error", len(asked))
+	}
+}
+
+func TestChatReturnsTheCodecError(t *testing.T) {
+	serve := startServe(t, []string{"Calm."}, nil)
+	deps := stubSession{
+		Socket: serve.socket,
+		Chat: cli.Chat{
+			Operation:    "bees.chat",
+			EncodeText:   func(string) ([]byte, error) { return nil, errRefused },
+			DecodeAnswer: func([]byte) (string, error) { return "", errRefused },
+		},
+	}
+	out, err := runWithDeps(deps, "chat", "How are the bees?")
+	if !errors.Is(err, errRefused) || out != "" || len(serve.listAskedCalls()) != 0 {
+		t.Errorf("chat with a failed encoder printed %q, error %v, sent %d questions", out, err, len(serve.listAskedCalls()))
+	}
+	deps.Chat.EncodeText = func(text string) ([]byte, error) { return []byte(text), nil }
+	out, err = runWithDeps(deps, "chat", "How are the bees?")
+	if !errors.Is(err, errRefused) || out != "" || len(serve.listAskedCalls()) != 1 {
+		t.Errorf("chat with a failed decoder printed %q, error %v, sent %d questions", out, err, len(serve.listAskedCalls()))
+	}
+}
+
+func TestChatReturnsTheConnectionError(t *testing.T) {
+	s := newSession(t)
+	serve := &runningServe{socket: getSocketPath(t)}
+	var out bytes.Buffer
+	err := s.ask(serve, &out, "chat", "How are the bees?")
+	if err == nil || !strings.Contains(err.Error(), "no numen serve answers on the socket") || out.Len() != 0 {
+		t.Errorf("chat printed %q, error %v", out.String(), err)
+	}
+}
