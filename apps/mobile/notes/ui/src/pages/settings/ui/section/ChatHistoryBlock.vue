@@ -72,7 +72,6 @@ function onDelete(): void {
   <ActionSheet
     v-model:open="isChoosing"
     :title="t('settings.chats.keepChats')"
-    :detail="t('settings.chats.thisVault')"
     :items="periods"
     :current="choice"
     :cancel-label="t('common.cancel')"

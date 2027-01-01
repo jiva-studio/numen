@@ -36,10 +36,7 @@ function onApply(): void {
 <template>
   <section class="settings-card" :aria-label="t('retention.keepChats')">
     <div class="retention__row">
-      <div class="retention__label">
-        <span class="retention__name">{{ t('retention.keepChats') }}</span>
-        <span class="retention__detail">{{ t('retention.thisVault') }}</span>
-      </div>
+      <span class="retention__name">{{ t('retention.keepChats') }}</span>
       <Select
         :model-value="choice"
         :choices="listPeriodChoices()"
@@ -80,21 +77,9 @@ function onApply(): void {
   padding-block: var(--settings-row-pad);
 }
 
-.retention__label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.125rem;
-  min-inline-size: 0;
-}
-
 .retention__name {
   color: var(--numen-ink);
   font-weight: var(--numen-weight-medium);
-}
-
-.retention__detail {
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
 }
 
 .retention__problem {
