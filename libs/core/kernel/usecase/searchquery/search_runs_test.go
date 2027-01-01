@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -20,6 +21,25 @@ const (
 	owner = "md.numen.agents.tools.vault"
 	other = "md.numen.tools.saved.search"
 )
+
+func TestSearchTaskIdentifiesTheRunningQuery(t *testing.T) {
+	t.Parallel()
+	w := newRunWorld(t, searchrundomain.DefaultPolicy())
+	query := strings.Repeat("я", 81)
+	q := w.hold(query)
+	id := w.start(t, owner, query)
+	<-w.index.started
+	tasks := w.tasks.list()
+	page, err := w.runs.Get.Execute(t.Context(), searchquery.Read{Owner: owner, ID: id})
+	close(q.release)
+	w.readFinalPage(t, owner, id)
+	if err != nil || page.Record.Step != searchrundomain.StepCandidates {
+		t.Errorf("running search = %+v, %v, want candidates step", page.Record, err)
+	}
+	if len(tasks) != 1 || tasks[0].ID != "search "+string(id) || tasks[0].About != strings.Repeat("я", 80)+"…" {
+		t.Errorf("tasks = %+v, want the search and its shortened query", tasks)
+	}
+}
 
 func TestAStartReturnsBeforeTheSearchEndsAndAReadWaitsForTheEnd(t *testing.T) {
 	t.Parallel()
