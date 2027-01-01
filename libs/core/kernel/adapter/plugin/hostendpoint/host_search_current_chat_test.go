@@ -17,6 +17,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	sourcedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
@@ -116,6 +117,36 @@ func TestSearchOfTheCurrentChatBeforeItsQuestionIsPublished(t *testing.T) {
 	if got := chats.search.textQueries; len(got) != 1 || got[0].ExcludePrefix != "/plugin/md.numen.history/chats/active/question" {
 		t.Errorf("searched %+v, want the current question left out", got)
 	}
+}
+
+func TestSearchOfTheCurrentChatDiscardsResultsWhenTheCollectionClosesDuringSearch(t *testing.T) {
+	chats := newPublishedChats(t)
+	chats.publishQuestion(t, chats.setEnabled(t, true))
+	host := newSearchCallers(&closingChatSearch{sources: chats.sources})
+	callers := host.asCallers()
+	callers.Lent = NewServices(func() Lent {
+		return Lent{Vault: host.vault, Search: host.search, Collections: chats.sources}
+	})
+	endpoint := &searchTextEndpoint{searchEndpoint: searchEndpoint{endpoint: &Endpoint{callers: callers}}}
+	req := connect.NewRequest(&v1.SearchTextRequest{
+		Query: "herons", Kinds: []string{"collection"},
+		CollectionFilter: &v1.CollectionFilter{PluginId: "md.numen.history", Collection: "chats", OnlyGroupId: "active", BeforeRunId: "run"},
+	})
+	req.Header().Set("Authorization", "Bearer token-a")
+	got, err := endpoint.SearchText(t.Context(), req)
+	if err != nil || got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_DISABLED || len(got.Msg.GetResults()) != 0 {
+		t.Errorf("search = %v, error = %v", got, err)
+	}
+}
+
+type closingChatSearch struct {
+	recordingSearch
+	sources *pluginindex.PluginSources
+}
+
+func (s *closingChatSearch) SearchText(ctx context.Context, v domain.Vault, _ plugin.SearchResultQuery) ([]domain.SearchResult, error) {
+	_, err := s.sources.SetEnabled(ctx, v, "md.numen.history", "chats", false)
+	return []domain.SearchResult{{Text: "previously visible"}}, err
 }
 
 func TestSearchOfTheCurrentChatWithItsCollectionTurnedOff(t *testing.T) {

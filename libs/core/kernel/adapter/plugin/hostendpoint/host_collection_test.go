@@ -23,6 +23,28 @@ func (collectionManifests) IsCollectionProvider(pluginID string) bool {
 	return pluginID == "md.numen.a"
 }
 
+func TestCollectionServiceRequiresAnAvailableVaultAndCollectionIndex(t *testing.T) {
+	host := newCallers()
+	host.vault = vaultOf(newMemoryVault(nil))
+	callers := host.asCallers()
+	callers.Manifests = collectionManifests{}
+	endpoint := &collectionEndpoint{endpoint: &Endpoint{callers: callers}}
+	req := connect.NewRequest(&v1.SetCollectionEnabledRequest{Collection: "texts", Enabled: true})
+	req.Header().Set("Authorization", "Bearer token-a")
+	req.Header().Set(vault.Header, "v1")
+	if _, err := endpoint.SetCollectionEnabled(t.Context(), req); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Errorf("without a collection index: %v", err)
+	}
+	callers.Lent = NewServices(func() Lent {
+		return Lent{Collections: pluginindex.NewPluginSources(nil, nil, nil, func() chunking.CutNotes {
+			return chunking.NewCutNotes(0)
+		}, nil)}
+	})
+	if _, err := endpoint.SetCollectionEnabled(t.Context(), req); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Errorf("without a vault: %v", err)
+	}
+}
+
 func TestCollectionServiceRequiresItsOwnerAndNamedVault(t *testing.T) {
 	host := newCallers()
 	host.vault = vaultOf(newMemoryVault(nil))

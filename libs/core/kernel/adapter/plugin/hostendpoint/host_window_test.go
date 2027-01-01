@@ -122,6 +122,15 @@ func newWindowClient(t *testing.T, window WindowControl, token string) (numenv1c
 	return numenv1connect.NewHostWindowServiceClient(http.DefaultClient, url, connect.WithInterceptors(transport.CreateAuthInterceptor(token))), fakeCallers
 }
 
+func TestHostWindowPreservesCancellationWhenTheWindowFails(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	code, err := mapWindowError(ctx, errors.New("window closed"))
+	if code != 0 || connect.CodeOf(err) != connect.CodeCanceled || !errors.Is(err, context.Canceled) {
+		t.Errorf("code = %v, error = %v", code, err)
+	}
+}
+
 func TestHostWindowFocusesANoteAndChecksThePermission(t *testing.T) {
 	window := &recordingWindow{}
 	client, fakeCallers := newWindowClient(t, window, "token-a")

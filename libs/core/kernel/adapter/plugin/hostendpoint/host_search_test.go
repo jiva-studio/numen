@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	sourcedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 )
 
@@ -227,6 +228,32 @@ func TestHostSearchNamesTheVaultOfTheHeaderAndRefusesAnUnknownOne(t *testing.T) 
 	}
 }
 
+func TestHostSearchWithholdsFailedIndexAndEmbeddingResults(t *testing.T) {
+	host := newSearchCallers(&recordingSearch{err: plugin.ErrEmbeddingFailed})
+	client := newSearchClient(t, host, "token-a")
+	ctx := t.Context()
+	state, err := client.GetEmbeddingState(ctx, connect.NewRequest(&v1.GetEmbeddingStateRequest{}))
+	if err != nil || state.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNAVAILABLE || state.Msg.GetIsReady() {
+		t.Errorf("embedding state = %v, error = %v", state, err)
+	}
+	embedded, err := client.EmbedTexts(ctx, connect.NewRequest(&v1.EmbedTextsRequest{Texts: []string{"a"}}))
+	if err != nil || embedded.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNAVAILABLE || len(embedded.Msg.GetVectors()) != 0 {
+		t.Errorf("vectors = %v, error = %v", embedded, err)
+	}
+	best, err := client.GetBestSimilarity(ctx, connect.NewRequest(&v1.GetBestSimilarityRequest{}))
+	if err != nil || best.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNAVAILABLE || best.Msg.GetSimilarity() != 0 {
+		t.Errorf("similarity = %v, error = %v", best, err)
+	}
+	floor, err := client.GetSearchFloor(ctx, connect.NewRequest(&v1.GetSearchFloorRequest{}))
+	if err != nil || floor.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNAVAILABLE || floor.Msg.GetFloor() != 0 {
+		t.Errorf("floor = %v, error = %v", floor, err)
+	}
+	stats, err := newTextSearchClient(t, host, "token-a").GetIndexStats(ctx, connect.NewRequest(&v1.GetIndexStatsRequest{}))
+	if err != nil || stats.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNAVAILABLE {
+		t.Errorf("stats = %v, error = %v", stats, err)
+	}
+}
+
 func TestHostSearchAnswersACodeForWhatItCannotServe(t *testing.T) {
 	ctx := t.Context()
 
@@ -255,6 +282,7 @@ func TestHostSearchAnswersACodeForWhatItCannotServe(t *testing.T) {
 		{"a limit exceeded", plugin.ErrLimitExceeded, v1.ErrorCode_ERROR_CODE_LIMIT_EXCEEDED},
 		{"an embedding failure", plugin.ErrEmbeddingFailed, v1.ErrorCode_ERROR_CODE_UNAVAILABLE},
 		{"an invalid query", plugin.ErrInvalidQuery, v1.ErrorCode_ERROR_CODE_INVALID},
+		{"an unavailable plugin source", sourcedomain.ErrPluginSourceUnavailable, v1.ErrorCode_ERROR_CODE_INVALID},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			client := newSearchClient(t, newSearchCallers(&recordingSearch{err: tc.err}), "token-a")

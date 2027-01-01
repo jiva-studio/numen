@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -102,6 +104,42 @@ type detailReportFunc func(id, token string, revision uint64, rows []plugin.Proc
 
 func (f detailReportFunc) SetDetails(id, token string, revision uint64, rows []plugin.ProcessDetail) bool {
 	return f(id, token, revision, rows)
+}
+
+func TestProcessDetailsEnforceTheByteAndRowLimitsBeforePublishing(t *testing.T) {
+	callers := newCallers().asCallers()
+	var published int
+	callers.Processes = ProcessUseCases{Details: detailReportFunc(func(_ string, _ string, _ uint64, rows []plugin.ProcessDetail) bool {
+		published = len(rows)
+		return true
+	})}
+	endpoint := processEndpoint{endpoint: &Endpoint{callers: callers}}
+	report := func(revision uint64, rows []*v1.ProcessDetail) error {
+		req := connect.NewRequest(&v1.ReportDetailsRequest{Details: rows, Revision: revision})
+		req.Header().Set("Authorization", "Bearer token-a")
+		_, err := endpoint.ReportDetails(t.Context(), req)
+		return err
+	}
+	rows := make([]*v1.ProcessDetail, 0, 16)
+	for i := range 16 {
+		rows = append(rows, &v1.ProcessDetail{Label: strconv.Itoa(i), Value: strings.Repeat("é", 48)})
+	}
+	if err := report(1, rows); err != nil || published != len(rows) {
+		t.Fatalf("valid report: error = %v, published = %d", err, published)
+	}
+	if err := report(0, rows[:1]); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("missing revision: %v", err)
+	}
+	tooLong := strings.Repeat("é", 48) + "x"
+	for _, invalid := range [][]*v1.ProcessDetail{
+		append(rows, &v1.ProcessDetail{Label: "extra", Value: "x"}),
+		{{Label: "", Value: "x"}}, {{Label: "x", Value: ""}},
+		{{Label: tooLong, Value: "x"}}, {{Label: "x", Value: tooLong}},
+	} {
+		if err := report(2, invalid); connect.CodeOf(err) != connect.CodeInvalidArgument || published != len(rows) {
+			t.Errorf("invalid report: error = %v, published = %d", err, published)
+		}
+	}
 }
 
 func TestInvalidDetailReportsPreserveTheRunningDetails(t *testing.T) {

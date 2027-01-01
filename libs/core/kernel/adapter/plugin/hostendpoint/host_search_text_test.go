@@ -34,6 +34,82 @@ func (s *recordingSearch) FindNearestChunks(_ context.Context, v domain.Vault, _
 	return nil, s.err
 }
 
+type nearestSearch struct {
+	recordingSearch
+	query sourcedomain.NearestQuery
+}
+
+func (s *nearestSearch) FindNearestChunks(_ context.Context, _ domain.Vault, query sourcedomain.NearestQuery) ([]searchsource.Match, error) {
+	s.query = query
+	return []searchsource.Match{{ChunkID: "c1", Score: 0.75}}, s.err
+}
+
+func TestHostSearchNearestChunksPreservesScopeAndMatches(t *testing.T) {
+	search := &nearestSearch{}
+	client := newSearchClient(t, newSearchCallers(search), "token-a")
+	req := &v1.FindNearestChunksRequest{
+		Place: &v1.SearchPlace{Recipe: "r"}, Vector: []float32{1, 0}, Kinds: []string{"note", "file"},
+		Limit: 3, Floor: 0.5, PathPrefix: "books/", PluginPrefix: "/plugin/a/", ExcludePrefix: "/plugin/a/b/",
+	}
+	got, err := client.FindNearestChunks(t.Context(), connect.NewRequest(req))
+	if err != nil || len(got.Msg.GetMatches()) != 1 || got.Msg.GetMatches()[0].GetChunkId() != "c1" || got.Msg.GetMatches()[0].GetScore() != 0.75 {
+		t.Fatalf("matches = %v, error = %v", got, err)
+	}
+	q := search.query
+	if q.Recipe != "r" || q.Limit != 3 || q.Floor != 0.5 || q.PathPrefix != req.GetPathPrefix() ||
+		q.PluginPrefix != req.GetPluginPrefix() || q.ExcludePrefix != req.GetExcludePrefix() ||
+		!slices.Equal(q.Vector, req.GetVector()) || !slices.Equal(q.Kinds, []domain.SourceKind{domain.KindNote, domain.KindFile}) {
+		t.Errorf("query = %+v", q)
+	}
+}
+
+func TestHostSearchNearestChunksRejectsInvalidKindsAndWithholdsFailedResults(t *testing.T) {
+	search := &nearestSearch{}
+	client := newSearchClient(t, newSearchCallers(search), "token-a")
+	_, err := client.FindNearestChunks(t.Context(), connect.NewRequest(&v1.FindNearestChunksRequest{Kinds: []string{"unknown"}, Limit: 3}))
+	if connect.CodeOf(err) != connect.CodeInvalidArgument || search.query.Limit != 0 {
+		t.Errorf("invalid kind: error = %v, query = %+v", err, search.query)
+	}
+	search.err = plugin.ErrRecipeMismatch
+	got, err := client.FindNearestChunks(t.Context(), connect.NewRequest(&v1.FindNearestChunksRequest{}))
+	if err != nil || got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_RECIPE_MISMATCH || len(got.Msg.GetMatches()) != 0 {
+		t.Errorf("failed search = %v, error = %v", got, err)
+	}
+}
+
+func TestHostSearchTextRejectsInvalidCollectionScopesBeforeSearching(t *testing.T) {
+	search := &recordingSearch{}
+	client := newTextSearchClient(t, newSearchCallers(search), "token-a")
+	filter := &v1.CollectionFilter{PluginId: "md.numen.history", Collection: "chats", OnlyGroupId: "active", BeforeRunId: "run"}
+	for _, msg := range []*v1.SearchTextRequest{
+		{Kinds: []string{"collection"}},
+		{Kinds: []string{"collection", "note"}, CollectionFilter: filter},
+		{Kinds: []string{"collection"}, CollectionFilter: &v1.CollectionFilter{PluginId: "md.numen.history", Collection: "chats", BeforeRunId: "run"}},
+		{Kinds: []string{"note"}, CollectionFilter: filter},
+	} {
+		_, err := client.SearchText(t.Context(), connect.NewRequest(msg))
+		if connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("request = %v, error = %v", msg, err)
+		}
+	}
+	got, err := client.SearchText(t.Context(), connect.NewRequest(&v1.SearchTextRequest{Kinds: []string{"collection"}, CollectionFilter: filter}))
+	if err != nil || got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_INVALID || len(search.textQueries) != 0 {
+		t.Errorf("missing collection service: response = %v, error = %v, queries = %v", got, err, search.textQueries)
+	}
+}
+
+func TestHostSearchTextWritesCollectionTargetsWithoutFilePaths(t *testing.T) {
+	found, err := writeSearchResults([]domain.SearchResult{{Path: "/plugin/md.numen.history/chats/active/question", Author: "Alice"}})
+	if err != nil || len(found) != 1 {
+		t.Fatalf("results = %v, error = %v", found, err)
+	}
+	target := found[0].GetTarget()
+	if found[0].GetPath() != "" || target.GetPluginId() != "md.numen.history" || target.GetCollection() != "chats" ||
+		target.GetGroupId() != "active" || target.GetSourceId() != "question" || target.GetAuthor() != "Alice" {
+		t.Errorf("result = %v", found[0])
+	}
+}
+
 func TestHostSearchTextReturnPlacesAndCheckPermission(t *testing.T) {
 	search := &recordingSearch{}
 	fakeCallers := newSearchCallers(search)
