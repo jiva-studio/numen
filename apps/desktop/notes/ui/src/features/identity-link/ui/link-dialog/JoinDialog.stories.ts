@@ -83,9 +83,10 @@ export const CameraReady: Story = {
     await expect(await canvas.findByText('Scan the code shown on your other device.')).toBeVisible()
     await expect(canvas.queryByRole('textbox')).toBeNull()
     await expect(canvas.getByRole('button', { name: 'Paste link' })).toBeVisible()
-    await waitFor(() => expect(args.calls.start).toHaveBeenCalledWith('joiner', 'scan', QR_TEXT), {
-      timeout: 10_000,
-    })
+    await waitFor(
+      () => expect(args.calls.start).toHaveBeenCalledWith('joiner', 'scan', QR_TEXT, expect.any(Function)),
+      { timeout: 10_000 },
+    )
   },
 }
 

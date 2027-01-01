@@ -221,7 +221,11 @@ export const RequiredValueIsAsked: Story = {
   play: async ({ canvasElement }) => {
     const dialog = await openDialog(canvasElement)
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }))
-    await expect(dialog.getByRole('alert')).toHaveTextContent('API key')
+    const key = dialog.getByLabelText('API key')
+    const message = dialog.getByRole('alert')
+    await expect(message).toHaveTextContent('Required.')
+    await expect(key).toHaveAttribute('aria-invalid', 'true')
+    await expect(key).toHaveAttribute('aria-describedby', message.id)
   },
 }
 
