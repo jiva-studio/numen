@@ -73,7 +73,7 @@ func TestMessageReadsRejectInvalidOrMissingAnchors(t *testing.T) {
 	}
 }
 
-func TestTheDefaultPageHoldsTheLatestTwentyMessages(t *testing.T) {
+func TestDefaultPageReturnsTheLatestTwentyMessages(t *testing.T) {
 	a, _, _ := createArchive()
 	var parent string
 	for n := range 11 {
