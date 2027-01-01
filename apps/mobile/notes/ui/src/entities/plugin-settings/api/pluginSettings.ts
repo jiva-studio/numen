@@ -74,11 +74,10 @@ function readPlugin(served: ServedPlugin, values: SettingValue | undefined): Dec
   const settings = served.settings.map(readSetting)
   const stored = values && typeof values === 'object' ? Reflect.get(values, served.id) : undefined
   const saved = stored && typeof stored === 'object' ? Reflect.get(stored, 'enabled') : undefined
-  const index = settings.findIndex((setting) => setting.key === 'enabled')
-  const declared = settings[index]
+  const declared = settings.find((setting) => setting.key === 'enabled')
   const value = typeof saved === 'boolean' ? saved : declared?.value
   const enabled = typeof value === 'boolean' ? value : !served.isOffByDefault
-  if (declared) settings[index] = { ...declared, value: enabled }
+  if (declared) settings[settings.indexOf(declared)] = { ...declared, value: enabled }
   else settings.push({ key: 'enabled', type: 'boolean', title: served.name, value: enabled })
   return { id: served.id, name: served.name, capabilities: served.capabilities, settings }
 }
