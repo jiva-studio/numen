@@ -115,23 +115,24 @@ export const KeepsCellEdits: Story = {
     const original = loaded.host.readBody()
     const cell = editor.querySelector<HTMLElement>('.cm-table td')
     if (!cell) throw new Error('The first cell is missing')
-    await browser.fill(cell, 'West shore')
-    await waitFor(() => expect(loaded.host.readBody()).toContain('| West shore | 1.2 | 08:00 |'))
+    cell.focus()
+    await browser.keyboard('{End}x')
+    await waitFor(() => expect(loaded.host.readBody()).toContain('| North shorex | 1.2 | 08:00 |'))
     const tables = getEditorPluginId('tables')
     await loaded.activation.deactivatePlugin(tables)
     await waitFor(async () => {
       await expect(editor.querySelector('.cm-table')).toBeNull()
-      await expect(editor).toHaveTextContent('| West shore | 1.2 | 08:00 |')
+      await expect(editor).toHaveTextContent('| North shorex | 1.2 | 08:00 |')
     })
     editor.focus()
     const isMac = /Mac|iPhone|iPad/u.test(navigator.platform)
     await browser.keyboard(isMac ? '{Meta>}z{/Meta}' : '{Control>}z{/Control}')
     await waitFor(() => expect(loaded.host.readBody()).toBe(original))
     await browser.keyboard(isMac ? '{Meta>}{Shift>}z{/Shift}{/Meta}' : '{Control>}y{/Control}')
-    await waitFor(() => expect(loaded.host.readBody()).toContain('| West shore | 1.2 | 08:00 |'))
+    await waitFor(() => expect(loaded.host.readBody()).toContain('| North shorex | 1.2 | 08:00 |'))
     await loaded.activation.startPlugin(tables)
     await waitFor(() =>
-      expect(editor.querySelector('.cm-table td')).toHaveTextContent('West shore'),
+      expect(editor.querySelector('.cm-table td')).toHaveTextContent('North shorex'),
     )
     const images = getEditorPluginId('images')
     await loaded.activation.deactivatePlugin(images)
@@ -144,7 +145,7 @@ export const KeepsCellEdits: Story = {
       await expect(
         editor.querySelector<HTMLImageElement>('.cm-picture img')?.naturalWidth,
       ).toBeGreaterThan(0)
-      await expect(editor.querySelector('.cm-table td')).toHaveTextContent('West shore')
+      await expect(editor.querySelector('.cm-table td')).toHaveTextContent('North shorex')
     })
   },
 }
