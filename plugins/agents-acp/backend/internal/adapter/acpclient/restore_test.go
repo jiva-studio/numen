@@ -16,7 +16,7 @@ func tryRestore(t *testing.T, lines ...string) (*Session, *stubProcess, error) {
 	t.Helper()
 	proc := &stubProcess{dir: "/work", recvFn: makeLineQueue(lines...)}
 	launcher := &stubLauncher{launchFn: func(context.Context, string, []string) (ports.Process, error) { return proc, nil }}
-	session, err := openSession(t.Context(), launcher, new(clocktest.Fake), acp.Start{Command: []string{"agent"}, ResumeID: "s1"})
+	session, err := openSession(t.Context(), launcher, new(clocktest.Fake), acp.Start{Command: []string{"agent"}, ResumeID: "s1", ResumeModel: "selected"})
 	return session, proc, err
 }
 
@@ -83,6 +83,25 @@ func TestOnlyAMissingSessionMayStartANewOne(t *testing.T) {
 		id, resumed := session.GetReference()
 		if proc.sentCount() != 3 || id != "new" || resumed || strings.Contains(string(proc.sentAt(2)), "sessionId") {
 			t.Fatalf("id = %q, resumed = %v, count = %d", id, resumed, proc.sentCount())
+		}
+	}
+}
+
+func TestRestoredModelWithoutAListing(t *testing.T) {
+	for _, test := range []struct{ result, current string }{
+		{`{}`, "selected"},
+		{`{"models":{"currentModelId":"other"}}`, "other"},
+		{`{"models":{"availableModels":[{"modelId":"other"}]}}`, ""},
+	} {
+		session, proc, err := tryRestore(t,
+			`{"jsonrpc":"2.0","id":1,"result":{"agentCapabilities":{"sessionCapabilities":{"resume":{}}}}}`,
+			`{"jsonrpc":"2.0","id":2,"result":`+test.result+`}`,
+		)
+		if err != nil || session.GetListing().Current != test.current {
+			t.Fatalf("restored model for %s = %v, error = %v", test.result, session.GetListing(), err)
+		}
+		if err := session.SetModel(t.Context(), "selected"); (err == nil) != (test.current == "selected") || proc.sentCount() != 2 {
+			t.Fatalf("model update for %s = %v, count = %d", test.result, err, proc.sentCount())
 		}
 	}
 }

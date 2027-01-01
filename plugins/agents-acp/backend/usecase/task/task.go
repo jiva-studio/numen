@@ -94,7 +94,7 @@ func (r *Runner) RunTask(
 		return nil, readFailure(ctx, err)
 	}
 	if current.isNew {
-		if err := r.open(ctx, current.entry.value, agent, binding.GetSessionID()); err != nil {
+		if err := r.open(ctx, current.entry.value, agent, binding.GetSessionID(), call.Options[llm.OptionModel]); err != nil {
 			r.pool.release(ctx, current.entry, current.isKept, true)
 			return nil, readFailure(ctx, err)
 		}
@@ -155,7 +155,7 @@ func (r *Runner) runTurn(
 	return &contract.TaskDone{StopReason: writeStopReason(reason)}, reason != acp.StopEndTurn, nil
 }
 
-func (r *Runner) open(ctx context.Context, conv *conversation, agent agents.Agent, sessionID string) error {
+func (r *Runner) open(ctx context.Context, conv *conversation, agent agents.Agent, sessionID, model string) error {
 	if r.tools != nil {
 		listing, cancel := context.WithTimeout(ctx, listLimit)
 		listed, err := r.tools.ListTools(listing)
@@ -178,7 +178,7 @@ func (r *Runner) open(ctx context.Context, conv *conversation, agent agents.Agen
 	opening, cancel := context.WithTimeout(ctx, r.getOpenLimit())
 	defer cancel()
 	session, err := r.sessions.OpenSession(opening, acp.Start{
-		Command: agent.Command, Servers: servers, Log: r.log, ResumeID: sessionID,
+		Command: agent.Command, Servers: servers, Log: r.log, ResumeID: sessionID, ResumeModel: model,
 	})
 	if err != nil {
 		failure := connection.NewTryNextError(connection.ReasonUnavailable, 0)

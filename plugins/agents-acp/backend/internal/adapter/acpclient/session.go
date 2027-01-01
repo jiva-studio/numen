@@ -98,6 +98,9 @@ func openSession(ctx context.Context, launcher ports.Launcher, timer ports.Timer
 	if err := s.open(ctx, start); err != nil {
 		return nil, errors.Join(err, s.stop())
 	}
+	if s.isResumed && s.choice.current == "" && len(s.choice.models) == 0 {
+		s.choice.current = start.ResumeModel
+	}
 	return s, nil
 }
 

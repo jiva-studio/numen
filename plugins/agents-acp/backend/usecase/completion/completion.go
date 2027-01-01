@@ -98,7 +98,7 @@ func (c *Completion) Complete(
 }
 
 func (c *Completion) answer(ctx context.Context, agent agents.Agent, call connection.Call, texts []string) (text string, err error) {
-	session, err := c.deps.Sessions.OpenSession(ctx, acp.Start{Command: agent.Command, Servers: nil, Log: nil, ResumeID: ""})
+	session, err := c.deps.Sessions.OpenSession(ctx, acp.Start{Command: agent.Command, Servers: nil, Log: nil, ResumeID: "", ResumeModel: ""})
 	if err != nil {
 		return "", err
 	}
