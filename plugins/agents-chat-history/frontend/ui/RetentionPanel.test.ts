@@ -22,6 +22,7 @@ const getSelect = (panel: VueWrapper) =>
   panel.get<HTMLButtonElement>('button[aria-label="Keep chats"]')
 
 const getDialog = () => document.querySelector('[role="alertdialog"]')
+const getNotice = () => document.querySelector('[role="status"][aria-live="polite"]')?.textContent
 
 async function choose(panel: VueWrapper, period: string): Promise<void> {
   await getSelect(panel).trigger('click')
@@ -97,7 +98,7 @@ describe('RetentionPanel', () => {
     await choose(panel, '1 month')
     expect(getDialog()).toBeNull()
     expect(getSelect(panel).text()).toBe('Forever')
-    expect(panel.get('[role="alert"]').text()).toBe('Setting not saved: chat or message not found')
+    expect(getNotice()).toBe('Setting not saved: chat or message not found')
     expect(confirm).not.toHaveBeenCalled()
   })
 
@@ -107,7 +108,8 @@ describe('RetentionPanel', () => {
     await choose(panel, '1 month')
     await press('Apply')
     expect(getSelect(panel).text()).toBe('Forever')
-    expect(panel.get('[role="alert"]').text()).toBe('Setting not saved: chat changed')
+    expect(getNotice()).toBe('Setting not saved: chat changed')
+    expect(panel.find('[role="alert"]').exists()).toBe(false)
   })
 
   it('keeps the last known period when both saving and reading it back fail', async () => {
@@ -120,7 +122,7 @@ describe('RetentionPanel', () => {
     await choose(panel, '1 month')
     await press('Apply')
     expect(getSelect(panel).text()).toBe('Forever')
-    expect(panel.get('[role="alert"]').text()).toBe('Setting not saved: chat changed')
+    expect(getNotice()).toBe('Setting not saved: chat changed')
   })
 
   it('shows the stored period when the save fails after the period was stored', async () => {
@@ -137,7 +139,7 @@ describe('RetentionPanel', () => {
     await choose(panel, '1 month')
     await press('Apply')
     expect(getSelect(panel).text()).toBe('1 month')
-    expect(panel.find('[role="alert"]').exists()).toBe(true)
+    expect(getNotice()).toBe('Setting not saved: the chat archive could not be read or saved')
   })
 
   it('reads the setting again on Retry after it could not be read', async () => {
@@ -150,10 +152,10 @@ describe('RetentionPanel', () => {
     mounted.push(panel)
     await flushPromises()
     expect(getSelect(panel).element.disabled).toBe(true)
-    expect(panel.get('[role="alert"]').text()).toBe('Setting not loaded: Numen is busy; try again')
+    expect(getNotice()).toBe('Setting not loaded: Numen is busy; try again')
 
     await press('Retry')
-    expect(panel.find('[role="alert"]').exists()).toBe(false)
+    expect(getNotice()).toBe('')
     expect(getSelect(panel).text()).toBe('Forever')
   })
 })
