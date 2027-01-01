@@ -12,9 +12,9 @@
  * announces it.
  * The optional `before` slot holds what the person already saw and the next message, above the arriving answer.
  */
-import { Check, Copy, MessageCircle } from '@lucide/vue'
+import { MessagesSquare } from '@lucide/vue'
 import { Prose, Spinner } from '@numen/ui'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { finishMarks } from '@/shared/lib/markdown'
 import type { AnswerCardProps } from './AnswerCard.types'
 import AnswerCardAction from './AnswerCardAction.vue'
@@ -41,22 +41,12 @@ defineSlots<{ before?: () => unknown }>()
 
 /* --------------------------------- State ---------------------------------- */
 const shownText = computed(() => (props.isRunning ? finishMarks(props.text) : props.text))
-const isCopied = ref(false)
 const { limit, onPointerDown } = useAnswerHeight(
   useTemplateRef<HTMLElement>('sheet'),
   () => emit('dismiss'),
 )
 
-/* --------------------------------- Hooks ---------------------------------- */
-watch(() => props.text, () => { isCopied.value = false })
-
 /* -------------------------------- Handlers -------------------------------- */
-async function onCopy(): Promise<void> {
-  if (!props.text) return
-  await navigator.clipboard.writeText(props.text)
-  isCopied.value = true
-}
-
 function onFollow(href: string, press: MouseEvent): void {
   emit('follow', href, press)
 }
@@ -76,25 +66,19 @@ function onAct(id: string): void {
         :aria-label="title"
         @pointerdown="onPointerDown"
       />
-      <button
-        type="button"
-        class="answer-card__tool answer-card__copy"
-        :disabled="!text"
-        :aria-label="isCopied ? 'Copied' : 'Copy answer'"
-        @click="onCopy"
-      >
-        <Check v-if="isCopied" :size="18" aria-hidden="true" />
-        <Copy v-else :size="18" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        class="answer-card__tool answer-card__open"
-        :aria-label="openLabel"
-        @click="emit('open')"
-      >
-        <MessageCircle :size="18" aria-hidden="true" />
-        <span>{{ openLabel }}</span>
-      </button>
+      <div class="answer-card__tools">
+        <button
+          type="button"
+          class="answer-card__open"
+          :aria-label="openLabel"
+          @click="emit('open')"
+        >
+          <span class="answer-card__badge">
+            <MessagesSquare :size="18" aria-hidden="true" />
+            <span>{{ openLabel }}</span>
+          </span>
+        </button>
+      </div>
       <div class="answer-card__text">
         <slot name="before" />
         <Prose
@@ -181,53 +165,66 @@ function onAct(id: string): void {
   background: var(--numen-hushed);
 }
 
-.answer-card__tool {
-  position: absolute;
-  z-index: 2;
-  inset-block-start: 0;
+.answer-card__tools {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: -0.75rem;
+  padding-inline: 1.125rem;
+}
+
+.answer-card__open {
   display: flex;
   align-items: center;
   justify-content: center;
   min-inline-size: 2.75rem;
   block-size: 2.75rem;
   box-sizing: border-box;
-  gap: 0.375rem;
-  padding: 0 0 1.25rem;
+  padding: 0;
   border: 0;
   background: transparent;
-  color: var(--numen-hushed);
+  color: var(--numen-ink);
   font: inherit;
   font-size: 0.875rem;
+  font-weight: var(--numen-weight-semibold);
   cursor: pointer;
 }
 
-.answer-card__tool:active {
-  color: var(--numen-ink);
+.answer-card__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  block-size: 1.875rem;
+  padding-inline: 0.75rem;
+  border-radius: var(--numen-radius-pill);
+  background: var(--numen-phone-sheet-button);
 }
 
-.answer-card__open {
-  inset-inline-end: 1.125rem;
+.answer-card__open:active .answer-card__badge {
+  background-image: var(--numen-press-layer);
 }
 
-.answer-card__copy {
-  display: none;
-  inset-inline-start: 0.5rem;
-}
-
-:global([data-answer-tools="pair"] .answer-card__copy) {
-  display: flex;
-}
-
-:global([data-answer-tools="pair"] .answer-card__open) {
-  inset-inline-end: 0.5rem;
-}
-
-:global([data-answer-tools="pair"] .answer-card__open span) {
+.answer-card__badge svg {
   display: none;
 }
 
-/* The text fades out under the handle as it scrolls. */
-.answer-card__handle::after {
+:global([data-answer-tools="icon"] .answer-card__badge) {
+  inline-size: 1.875rem;
+  padding: 0;
+}
+
+:global([data-answer-tools="icon"] .answer-card__badge svg) {
+  display: block;
+}
+
+:global([data-answer-tools="icon"] .answer-card__badge span) {
+  display: none;
+}
+
+/* The text fades under the top controls as it scrolls. */
+.answer-card__tools::after {
   content: '';
   position: absolute;
   inset-inline: 0;

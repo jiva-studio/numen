@@ -176,9 +176,9 @@ export const TheNextAnswer: Story = {
   },
 }
 
-export const CopyAndOpenChat: Story = {
+export const OpenChatIcon: Story = {
   ...TheNextAnswer,
-  parameters: { answerTools: 'pair' },
+  parameters: { answerTools: 'icon' },
 }
 
 const openSyncChat = async (canvasElement: HTMLElement) => {
