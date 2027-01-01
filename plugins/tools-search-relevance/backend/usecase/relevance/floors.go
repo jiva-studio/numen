@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/domain/calibration"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/utf8text"
@@ -51,9 +52,9 @@ type ProbeResult struct {
 	DoesPass       bool
 }
 
-// Host is the part of the host the floors work through: the search index, the notes of the vault and
-// the records the plugin keeps in its own folder.
+// Host gives the floors the file feed, search index, notes and records of each vault.
 type Host struct {
+	OpenFeed func(domain.VaultID) changes.Source
 	Search   func(domain.VaultID) Search
 	GetVault func(domain.VaultID) host.NoteLookup
 	Store    func(domain.VaultID) Records
@@ -75,12 +76,13 @@ type Floors struct {
 	host       Host
 	calibrator Calibrator
 
-	mu sync.Mutex
+	mu     sync.Mutex
+	feedMu sync.Mutex
 }
 
 // New returns the floors over the host, measuring a vault with the calibrator.
 func New(h Host, calibrator Calibrator) *Floors {
-	return &Floors{host: h, calibrator: calibrator, mu: sync.Mutex{}}
+	return &Floors{host: h, calibrator: calibrator, mu: sync.Mutex{}, feedMu: sync.Mutex{}}
 }
 
 // scope is the search, the notes and the records of one vault.
@@ -280,46 +282,35 @@ func (f *Floors) Probe(ctx context.Context, vault domain.VaultID, query string) 
 func (f *Floors) Apply(ctx context.Context, vault domain.VaultID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	s := f.open(vault)
-	embedding, err := s.search.Index.GetEmbeddingState(ctx)
-	if errors.Is(err, host.ErrNoSearchSource) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("read the embedding state: %w", err)
-	}
-	record, _, err := s.records.Read(ctx, embedding.Recipe)
-	if err != nil {
-		return err
-	}
-	record.Recipe = embedding.Recipe
-	return apply(ctx, s, record)
+	return f.update(ctx, f.open(vault), false)
 }
 
-// Ensure makes the host apply the floor of the vault, in automatic mode: where the vault is embedded
-// and nothing is kept for the model in use, the vault is measured, and where a record exists the host
-// is made to apply what it stands for. A vault that is not embedded is left as it is, and so is a vault with too few
-// notes to measure, which is measured again at the next call. Calling it again changes nothing that is done.
+// Ensure applies a kept floor even while vectors are pending. A measurement needs a ready index and
+// enough notes. A vault with too few notes is tried again at the next call.
 func (f *Floors) Ensure(ctx context.Context, vault domain.VaultID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	s := f.open(vault)
+	return f.update(ctx, f.open(vault), true)
+}
+
+func (f *Floors) update(ctx context.Context, s scope, shouldMeasure bool) error {
 	embedding, err := s.search.Index.GetEmbeddingState(ctx)
 	if errors.Is(err, host.ErrNoSearchSource) {
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("read the embedding state: %w", err)
-	}
-	if !embedding.IsReady {
-		return nil
 	}
 	record, found, err := s.records.Read(ctx, embedding.Recipe)
 	if err != nil {
 		return err
 	}
-	if found && (record.IsManual || record.Calibration != nil) {
+	if !shouldMeasure || found && (record.IsManual || record.Calibration != nil) {
+		record.Recipe = embedding.Recipe
 		return apply(ctx, s, record)
+	}
+	if !embedding.IsReady {
+		return nil
 	}
 	outcome, measured, err := f.calibrator.Calibrate(ctx, s.search.Index, s.notes, embedding)
 	// gomutants:disable-next-line EXPRESSION_REMOVE reason="Failed calibration always returns a zero outcome."

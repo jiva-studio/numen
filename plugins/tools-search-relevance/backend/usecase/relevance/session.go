@@ -38,7 +38,7 @@ func NewSession() *Session {
 
 // StartOver validates the hosts and starts the calibration over them with the calibrator.
 func (c *Session) StartOver(hosts Hosts, calibrator Calibrator) error {
-	if hosts.Floors.Search == nil || hosts.Floors.GetVault == nil || hosts.Floors.Store == nil || hosts.Queue == nil {
+	if hosts.Floors.Search == nil || hosts.Floors.GetVault == nil || hosts.Floors.Store == nil || hosts.Floors.OpenFeed == nil || hosts.Queue == nil {
 		return errIncompleteHost
 	}
 	c.Start(New(hosts.Floors, calibrator), hosts.Queue)
@@ -104,26 +104,24 @@ func (c *Session) getParts() (*Floors, host.Queue) {
 	return c.floors, c.queue
 }
 
-// HandleEvent measures the vault when the host reports that its index changed, applies the kept floor when
-// it reports that files changed, and ignores any other event. A vault that is measured, or whose floor a person set, is not measured again: an event the host
-// repeats changes nothing.
+// HandleEvent follows the feed of the vault and applies changes to its manual floor.
 func (c *Session) HandleEvent(ctx context.Context, event string) error {
 	floors, queue := c.getParts()
 	if floors == nil {
 		return nil
 	}
-	if vault, isFilesChanged := host.ReadFilesChangedEvent(event); isFilesChanged {
-		return floors.Apply(ctx, vault)
-	}
-	vault, isIndexChanged := host.ReadIndexChangedEvent(event)
-	if !isIndexChanged {
+	vault, isFilesChanged := host.ReadFilesChangedEvent(event)
+	if !isFilesChanged {
 		return nil
 	}
-	if err := floors.Ensure(ctx, vault); err != nil {
-		return c.reportFailure(ctx, queue, err)
+	finish := func(ctx context.Context) error {
+		if err := queue.FinishTask(ctx, calibratingTask); err != nil {
+			return fmt.Errorf("finish the task of the calibration: %w", err)
+		}
+		return nil
 	}
-	if err := queue.FinishTask(ctx, calibratingTask); err != nil {
-		return fmt.Errorf("finish the task of the calibration: %w", err)
+	if err := floors.follow(ctx, vault, finish); err != nil {
+		return c.reportFailure(ctx, queue, err)
 	}
 	return nil
 }

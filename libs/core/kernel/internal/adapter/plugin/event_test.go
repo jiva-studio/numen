@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -32,7 +31,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	catalogmanifest "github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 )
 
 // eventRecorder serves numen.v1.PluginEventService and records every event it receives.
@@ -164,15 +162,8 @@ func TestTriggerEventStartsOnlyPluginsDeclaringTheEvent(t *testing.T) {
 	}
 }
 
-func TestToolsSearchRelevanceRunsOnIndexChangedAndEvictsWhenIdle(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "..", "plugins", "tools-search-relevance", "manifest.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	parsed, err := manifestjson.Read(strings.NewReader(string(raw)))
-	if err != nil {
-		t.Fatal(err)
-	}
+func TestToolsSearchRelevanceRunsOnFilesChangedAndEvictsWhenIdle(t *testing.T) {
+	parsed := readShippedManifest(t, "tools-search-relevance")
 	clock := testsupport.NewClock()
 	recorder := &eventRecorder{}
 	host := newEventHostWithClock(t, clock,
@@ -180,7 +171,7 @@ func TestToolsSearchRelevanceRunsOnIndexChangedAndEvictsWhenIdle(t *testing.T) {
 		map[string]int{parsed.ID: servePlugin(t, recorder)},
 	)
 
-	for _, event := range []string{"onCommand:run", catalogmanifest.ActivationEventIndexChanged + ":"} {
+	for _, event := range []string{"onCommand:run", indexChangedEvent, catalogmanifest.ActivationEventFilesChanged + ":"} {
 		activated, triggerErr := host.Management.Events.TriggerEvent(t.Context(), event)
 		if triggerErr != nil {
 			t.Fatalf("TriggerEvent(%q) failed: %v", event, triggerErr)
@@ -193,18 +184,14 @@ func TestToolsSearchRelevanceRunsOnIndexChangedAndEvictsWhenIdle(t *testing.T) {
 		t.Fatalf("status after the undeclared events = %+v (ok=%v), want inactive", status, ok)
 	}
 
-	activated, err := host.Management.Events.TriggerEvent(t.Context(), indexChangedEvent)
-	if err != nil {
-		t.Fatalf("TriggerEvent(%q) failed: %v", indexChangedEvent, err)
-	}
-	if !slices.Equal(activated, []string{parsed.ID}) {
-		t.Fatalf("activated %v, want [%s]", activated, parsed.ID)
-	}
+	addFile(t, host, "text/markdown")
 	if status, ok := host.Management.Registry.GetPluginStatus(parsed.ID); !ok || !status.IsActive {
-		t.Fatalf("status after search source ready = %+v (ok=%v), want active", status, ok)
+		t.Fatalf("status after a file change = %+v (ok=%v), want active", status, ok)
 	}
-	if got := recorder.getEvents(); !slices.Equal(got, []string{indexChangedEvent}) {
-		t.Fatalf("received events %v, want [%s]", got, indexChangedEvent)
+	addFile(t, host, "application/json")
+	event := protocol.GetFilesChangedEvent(changedVault)
+	if got, want := recorder.getEvents(), []string{event, event}; !slices.Equal(got, want) {
+		t.Fatalf("received events %v, want %v", got, want)
 	}
 
 	clock.Advance(supervision.IdleThreshold + time.Second)

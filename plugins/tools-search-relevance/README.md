@@ -28,10 +28,12 @@ Open **Search relevance** in the settings of this plugin.
 
 Changing the model selects the threshold for the new model. If the embedding model is not running, the panel shows the error and you can try again.
 
+The plugin follows indexed files and removals for each vault. It waits for the vectors and uses the saved measurement for the current model when it has one. A new file can bring a small vault above the minimum sample size. A manual threshold received from another device takes effect even when no file was indexed.
+
 ## When the Plugin Is Off
 
 Numen uses the last threshold the plugin set. Without one it uses the starting value of the model, and without that, 0.30. Turning the plugin on again restores your manual threshold and the last measurement.
 
 ## For Plugin Authors
 
-The plugin has the permissions `index:read`, `search:policy` and `vault:read`. It reads the note titles through the vault calls and the embedding state through `HostSearchService`, embeds titles and queries with the model in use, has the host compare the title vectors with the passages of other notes (`SampleSimilarities`), and stores the floor it chooses with `SetSearchFloor`. The host stores one floor for each vault and recipe and applies it to every search. The plugin keeps its records in its folder of the vault's store: `manual-<recipe>.json` is a manual threshold, which the manifest declares as data of the vault, and `floor-<recipe>.json` a measurement, which each device makes for itself. The window calls the plugin through `SearchRelevanceService`.
+The plugin has the permissions `index:read`, `search:policy` and `vault:read`. It reads the note titles through the vault calls and the embedding state through `HostSearchService`, embeds titles and queries with the model in use, has the host compare the title vectors with the passages of other notes (`SampleSimilarities`), and stores the floor it chooses with `SetSearchFloor`. The host stores one floor for each vault and recipe and applies it to every search. The plugin keeps its records in its folder of the vault's store: `manual-<recipe>.json` is a manual threshold, which the manifest declares as data of the vault, and `floor-<recipe>.json` a measurement, which each device makes for itself. The local `calibration.cursor` records the position in the file change feed. The window calls the plugin through `SearchRelevanceService`.

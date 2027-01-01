@@ -3,6 +3,7 @@ package hostclient
 
 import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/relevance"
@@ -21,6 +22,9 @@ func OpenFromEnv(newRecords func(relevance.Folder) relevance.Records) (relevance
 	notes := func(id domain.VaultID) host.NoteLookup { return client.Notes.With(id) }
 	return relevance.Hosts{
 		Floors: relevance.Host{
+			OpenFeed: func(id domain.VaultID) changes.Source {
+				return changes.Source{Feed: client.Files.With(id), Store: store.With(id), CursorFile: "calibration.cursor"}
+			},
 			Search: func(id domain.VaultID) relevance.Search {
 				on := search.With(id)
 				return relevance.Search{Index: on, Policy: on}

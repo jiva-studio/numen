@@ -6,10 +6,7 @@
   "description": "plugin.description",
   "targets": ["desktop.notes"],
   "contributes": { "category": "tools", "icon": "sliders-horizontal" },
-  "activationEvents": [
-    { "event": "onIndexChanged" },
-    { "event": "onFilesChanged:application/json" }
-  ],
+  "activationEvents": [{ "event": "onFilesChanged" }],
   "vaultData": [
     {
       "id": "threshold",
