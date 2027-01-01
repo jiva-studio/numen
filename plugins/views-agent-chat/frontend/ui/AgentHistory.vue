@@ -3,6 +3,7 @@ import { computed, useTemplateRef, watch } from 'vue'
 import { Button, reportFailure, runInBackground } from '@numen/ui'
 import { X } from '@lucide/vue'
 import type { useAgentHistory } from '../model/useAgentHistory'
+import type { SearchPosition } from '../model/useHistoryReturn'
 import type { ChatTarget } from '../types'
 import { useHistoryRows } from '../model/useHistoryRows'
 import HistoryExcerpt from './HistoryExcerpt.vue'
@@ -14,22 +15,37 @@ const props = defineProps<{
   history: ReturnType<typeof useAgentHistory>
   agentTitle: string
   isSearching: boolean
+  position: SearchPosition | undefined
 }>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
   close: []
+  select: [position: SearchPosition]
   menu: [event: MouseEvent, chat: { chatId: string; title: string }]
 }>()
 
 /* --------------------------------- State ---------------------------------- */
 const input = useTemplateRef<HTMLInputElement>('input')
+const section = useTemplateRef<HTMLElement>('section')
+const buttons = useTemplateRef<HTMLButtonElement[]>('buttons')
 const { catalogue } = props.history
-const { query, term, items, isPending, status } = useHistoryRows(props.history)
+const { query, term, items, isPending, status } = useHistoryRows(
+  props.history,
+  props.position?.query,
+)
 const rows = computed(() => (props.isSearching ? items.value : items.value.slice(0, 10)))
 
 /* --------------------------------- Hooks ---------------------------------- */
 watch(props.history.chatId, () => emit('close'))
+
+watch(
+  isPending,
+  (pending) => {
+    if (!pending && props.position && query.value === props.position.query) restore(props.position)
+  },
+  { flush: 'post' },
+)
 
 watch(
   input,
@@ -51,13 +67,32 @@ function onClear() {
 }
 
 function onSelect(target: ChatTarget) {
+  const { chatId, messageId } = target
+  emit('select', {
+    target: messageId ? { chatId, messageId } : { chatId },
+    query: query.value,
+    scrollTop: section.value?.parentElement?.scrollTop ?? 0,
+  })
   runInBackground(props.history.actions.open(target), reportFailure)
-  if (target.chatId === props.history.chatId.value) emit('close')
+}
+
+/* -------------------------------- Helpers --------------------------------- */
+function getKey(target: ChatTarget) {
+  return target.chatId + '/' + (target.messageId ?? '')
+}
+
+function restore(position: SearchPosition) {
+  const row = buttons.value?.find((button) => button.dataset.target === getKey(position.target))
+  const area = section.value?.parentElement
+  if (!row || !area) return input.value?.focus()
+  area.scrollTop = position.scrollTop
+  row.focus({ preventScroll: true })
 }
 </script>
 
 <template>
   <section
+    ref="section"
     class="agent-history"
     :class="{ 'agent-history--search': isSearching }"
     :aria-label="isSearching ? t('history.searchChats') : t('history.recentChats')"
@@ -96,7 +131,9 @@ function onSelect(target: ChatTarget) {
     <div class="agent-history__rows" :aria-busy="isPending">
       <button
         v-for="row in rows"
-        :key="row.target.chatId + '/' + (row.target.messageId ?? '')"
+        :key="getKey(row.target)"
+        ref="buttons"
+        :data-target="getKey(row.target)"
         class="agent-history__row ring-numen rounded-node"
         type="button"
         @click="onSelect(row.target)"

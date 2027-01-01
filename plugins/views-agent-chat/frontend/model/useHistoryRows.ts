@@ -35,8 +35,8 @@ function getExcerpt(text: string, query: string, range?: TextRange) {
   }
 }
 
-export function useHistoryRows(history: History) {
-  const query = ref('')
+export function useHistoryRows(history: History, initialQuery = '') {
+  const query = ref(initialQuery)
   const term = computed(() => query.value.trim())
   const hits = shallowRef<readonly ChatHit[]>([])
   const isPending = ref(false)
@@ -61,27 +61,31 @@ export function useHistoryRows(history: History) {
     }))
   })
 
-  watch([term, catalogue.rows], ([text], [previous], onCleanup) => {
-    if (text !== previous) {
-      hits.value = []
-      error.value = undefined
-      isPending.value = !!text
-    }
-    if (!text) return
-    let isCurrent = true
-    async function readMatches() {
-      const result = await history.actions.search(text)
-      if (!isCurrent) return
-      isPending.value = false
-      hits.value = result.ok ? result.value : []
-      error.value = result.ok ? undefined : result.error
-    }
-    const timer = setTimeout(() => runInBackground(readMatches(), reportFailure), 250)
-    onCleanup(() => {
-      clearTimeout(timer)
-      isCurrent = false
-    })
-  })
+  watch(
+    [term, catalogue.rows, history.session.shown],
+    ([text, , shown], [previous, , lastShown], onCleanup) => {
+      if (text !== previous || shown !== lastShown) {
+        hits.value = []
+        error.value = undefined
+        isPending.value = !!text
+      }
+      if (!text) return
+      let isCurrent = true
+      async function readMatches() {
+        const result = await history.actions.search(text)
+        if (!isCurrent) return
+        isPending.value = false
+        hits.value = result.ok ? result.value : []
+        error.value = result.ok ? undefined : result.error
+      }
+      const timer = setTimeout(() => runInBackground(readMatches(), reportFailure), 250)
+      onCleanup(() => {
+        clearTimeout(timer)
+        isCurrent = false
+      })
+    },
+    { immediate: true },
+  )
 
   const status = computed(() => {
     if (isPending.value || catalogue.isLoading.value) return ''

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 /* --------------------------------- Props ---------------------------------- */
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { Button } from '@numen/ui'
 import { Plus, Search } from '@lucide/vue'
 import AgentHistory from './AgentHistory.vue'
 import AgentHistoryMenu from './AgentHistoryMenu.vue'
 import { useHistoryActions } from '../model/useHistoryActions'
+import { useHistoryReturn } from '../model/useHistoryReturn'
 import Agent from './Agent.vue'
 import type { AgentModelOption, ComposerChoices, ComposerWords } from '../message-composer'
 import type { Turn } from '../types'
@@ -20,8 +21,10 @@ const composerWords = computed<Partial<ComposerWords>>(() => ({
 }))
 
 /* --------------------------------- State ---------------------------------- */
-const isSearching = ref(false)
 const history = computed(() => props.state.history)
+const { isSearching, position, revision, onSelect, onClose, onReturn } = useHistoryReturn(
+  props.state.history,
+)
 const actions = useHistoryActions(props.state.history)
 const isWelcome = computed(() => !!history.value && !props.state.addresses.turns.value.length)
 const agentTitle = computed(() => {
@@ -48,7 +51,7 @@ function onUpdateQuestion(text: string) {
 }
 
 function onSubmit(text: string) {
-  isSearching.value = false
+  onClose()
   props.state.draft.send(text)
 }
 
@@ -78,7 +81,7 @@ function onOpenChoices() {
 </script>
 
 <template>
-  <div class="agent-tab" @contextmenu="actions.onMenu($event)">
+  <div class="agent-tab" @contextmenu="actions.onMenu($event)" @keydown.esc="onReturn">
     <div
       v-if="history && !isSearching"
       class="agent-tab__toolbar"
@@ -142,11 +145,14 @@ function onOpenChoices() {
     >
       <template v-if="history && (isWelcome || isSearching)" #welcome>
         <AgentHistory
+          :key="revision"
           :history="history"
           :agent-title="agentTitle"
           :is-searching="isSearching"
+          :position="position"
           @menu="actions.onMenu"
-          @close="isSearching = false"
+          @select="onSelect"
+          @close="onClose"
         />
       </template>
       <template #silence>{{ t('chat.noMessages') }}</template>
