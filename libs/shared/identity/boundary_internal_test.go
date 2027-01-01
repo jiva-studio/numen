@@ -8,6 +8,27 @@ import (
 	"time"
 )
 
+func TestBoundaryPinsRequireAnEarlierEntryInTheSameLog(t *testing.T) {
+	t.Parallel()
+	f := newForgery(t)
+	boundary := LogPosition{Log: []byte("notes"), Version: 5, Hash: [32]byte{0xa7}}
+	chain := f.resign(func(e *Entry) { e.Revoke.Boundaries = []LogPosition{boundary} })
+	if err := chain.Verify(); err != nil {
+		t.Fatal(err)
+	}
+	roster := chain.GetRoster()
+	for _, version := range []uint64{boundary.Version - 1, boundary.Version} {
+		pins := roster.NewBoundaryPins(boundary.Log)
+		if err := pins.Pin(f.revoked.Sign, version, boundary.Hash); err != nil {
+			t.Fatalf("version %d: Pin() = %v", version, err)
+		}
+		_, pinned := pins.pins[pin{version: boundary.Version, hash: boundary.Hash}]
+		if pinned != (version < boundary.Version) {
+			t.Errorf("version %d: pinned = %v", version, pinned)
+		}
+	}
+}
+
 func TestVerify_RefusesSignedBoundariesThatAreNotStrictlyAscendingByLog(t *testing.T) {
 	t.Parallel()
 	f := newForgery(t)

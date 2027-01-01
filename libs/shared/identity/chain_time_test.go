@@ -41,6 +41,25 @@ func TestChainVerifyAt_AcceptsAnEntryWithinTheSkew(t *testing.T) {
 	}
 }
 
+func TestParseChainPreservesTheExactTimeOfEachDeviceAddition(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	parsed, err := identity.ParseChain(m.chain.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	active := parsed.GetRoster().ListActive()
+	want := []time.Time{epoch(), epoch().Add(time.Minute)}
+	if len(active) != len(want) {
+		t.Fatalf("active devices = %d, want %d", len(active), len(want))
+	}
+	for i, device := range active {
+		if device.AddedAt != want[i] {
+			t.Errorf("%s added at %s, want %s", device.Name, device.AddedAt.Format(time.RFC3339Nano), want[i].Format(time.RFC3339Nano))
+		}
+	}
+}
+
 func TestRosterDistinguishesFirstDeviceRestoreAndPairing(t *testing.T) {
 	t.Parallel()
 	a := newChain(t)
