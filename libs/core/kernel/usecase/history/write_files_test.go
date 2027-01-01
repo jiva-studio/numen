@@ -1,0 +1,201 @@
+package history_test
+
+import (
+	"context"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	historydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/history"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	historyusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/history"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
+)
+
+func (d device) currentFile(t *testing.T) (historydomain.FileState, historydomain.File) {
+	t.Helper()
+	states, err := d.writeDeps.States.ListFiles(t.Context(), d.vault.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, state := range states {
+		if !state.IsCurrent {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(d.vault.Path, ".numen", state.Name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		file, err := d.writeDeps.Format.DecodeFile(t.Context(), data, historydomain.MaxSharedContentSize)
+		if err != nil || state.Size != int64(len(data)) {
+			t.Fatalf("file %s: size %d, recorded %d, error %v", state.Name, len(data), state.Size, err)
+		}
+		return state, file
+	}
+	t.Fatalf("no current file among %+v", states)
+	return historydomain.FileState{}, historydomain.File{}
+}
+
+func TestWritingHistoryAppendsToTheCurrentFileAndReportsEachWrite(t *testing.T) {
+	d := openDevice(t)
+	var reports []domain.VaultID
+	d.writeDeps.Report = func(id domain.VaultID) { reports = append(reports, id) }
+	d.writeFiles = historyusecase.NewWriteFiles(d.writeDeps)
+	d.write(t.Context(), t, "Beds/Tomatoes.md", "Water at noon.\n")
+	d.flush(t)
+	first, _ := d.currentFile(t)
+	d.clock.Advance(time.Minute)
+	d.write(t.Context(), t, "Beds/Tomatoes.md", "Water at night.\n")
+	d.flush(t)
+	d.flush(t)
+
+	state, file := d.currentFile(t)
+	if state.Name != first.Name || len(file.Entries) != 2 || len(file.Contents) != 3 {
+		t.Fatalf("expected two changes in %s, got %+v with %d entries and %d contents", first.Name, state, len(file.Entries), len(file.Contents))
+	}
+	if !state.LastTime.Equal(file.Entries[1].Entry.Time) || !state.LastTime.After(first.LastTime) {
+		t.Errorf("last time %v, entries %+v", state.LastTime, file.Entries)
+	}
+	if len(reports) != 2 || reports[0] != d.vault.ID || reports[1] != d.vault.ID {
+		t.Errorf("reported vaults %v, want two writes of %s", reports, d.vault.ID)
+	}
+}
+
+func TestWritingHistoryKeepsTheNewestChangeAtTheSizeLimit(t *testing.T) {
+	d := openDevice(t)
+	d.write(t.Context(), t, "Beds/Tomatoes.md", "Water at noon.\n")
+	d.clock.Advance(time.Minute)
+	d.write(t.Context(), t, "Beds/Peppers.md", "Water at night.\n")
+	latest := d.fileEntries(t, "Beds/Peppers.md")[0]
+	size, err := d.objects.GetContentSize(t.Context(), latest.HashAfter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An entry takes an estimated 300 bytes in addition to its contents.
+	d.limits.Limits.Size = 300 + size
+
+	d.flush(t)
+
+	_, file := d.currentFile(t)
+	if len(file.Entries) != 1 || file.Entries[0].Entry.Path != latest.Path || len(file.Contents) != 1 {
+		t.Fatalf("history at the limit = %+v, want only %s", file, latest.Path)
+	}
+	pending, err := d.writeDeps.Entries.ListUnwritten(t.Context(), d.vault.ID, d.clock.Now())
+	if err != nil || len(pending) != 0 {
+		t.Errorf("unwritten entries = %+v, %v, want none", pending, err)
+	}
+}
+
+func TestWriteStoresEntryWithoutContent(t *testing.T) {
+	d := openDevice(t)
+	d.write(t.Context(), t, "Beds/Tomatoes.md", "Water at noon.\n")
+	d.historyFixture.trim(t, 0)
+
+	d.flush(t)
+
+	_, file := d.currentFile(t)
+	if len(file.Entries) != 1 || len(file.Contents) != 0 {
+		t.Errorf("saved history = %+v, want the entry alone", file)
+	}
+}
+
+func TestWritingHistoryStartsANewFileWhenTheCurrentOneCannotBeRead(t *testing.T) {
+	for _, reason := range []string{"missing", "damaged", "newer"} {
+		t.Run(reason, func(t *testing.T) {
+			d := openDevice(t)
+			d.write(t.Context(), t, "Beds/Tomatoes.md", "Water at noon.\n")
+			d.flush(t)
+			first, _ := d.currentFile(t)
+			path := filepath.Join(d.vault.Path, ".numen", first.Name)
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch reason {
+			case "missing":
+				if err := os.Remove(path); err != nil {
+					t.Fatal(err)
+				}
+			case "damaged":
+				d.put(t, filepath.Base(path), []byte("not a database"))
+			case "newer":
+				data[63] = historydomain.FileVersion + 1
+				d.put(t, filepath.Base(path), data)
+			}
+			d.clock.Set(first.LastTime.Add(-time.Hour))
+			d.write(t.Context(), t, "Beds/Peppers.md", "Water at night.\n")
+
+			d.flush(t)
+
+			state, file := d.currentFile(t)
+			if state.Name == first.Name || len(file.Entries) != 1 || file.Entries[0].Entry.Time.Before(first.LastTime) {
+				t.Fatalf("current file after %s = %+v, entries %+v", reason, state, file.Entries)
+			}
+		})
+	}
+}
+
+type failingHistoryWrite struct {
+	historyusecase.Files
+	failure error
+}
+
+func (f failingHistoryWrite) Write(context.Context, domain.Vault, string, io.Reader) error {
+	return f.failure
+}
+
+func TestWriteRetriesEntryAfterDiskFailure(t *testing.T) {
+	d := openDevice(t)
+	d.write(t.Context(), t, "Beds/Tomatoes.md", "Water at noon.\n")
+	failure := errors.New("disk full")
+	d.writeDeps.Files = failingHistoryWrite{Files: d.writeDeps.Files, failure: failure}
+	d.writeDeps.Report = func(domain.VaultID) { t.Error("reported a write that failed") }
+	writer := historyusecase.NewWriteFiles(d.writeDeps)
+
+	if err := writer.Execute(t.Context(), d.vault, true); !errors.Is(err, failure) {
+		t.Fatalf("write = %v, want %v", err, failure)
+	}
+	if files := d.listFiles(t); len(files) != 0 {
+		t.Fatalf("files after a failed write = %v", files)
+	}
+	d.flush(t)
+	_, file := d.currentFile(t)
+	if len(file.Entries) != 1 {
+		t.Errorf("retry wrote %d entries, want one", len(file.Entries))
+	}
+}
+
+type unavailableHistoryLock struct{ failure error }
+
+func (l unavailableHistoryLock) Claim(context.Context, domain.Vault, string) (func() error, error) {
+	return nil, l.failure
+}
+
+func TestHistoryWriteWaitsForTheVaultAndReportsOtherLockFailures(t *testing.T) {
+	d := openDevice(t)
+	failure := errors.New("could not lock the folder")
+	d.writeDeps.Lock = historyusecase.NewFilesLock(unavailableHistoryLock{failure: failure})
+	if err := historyusecase.NewWriteFiles(d.writeDeps).Execute(t.Context(), d.vault, true); err != nil {
+		t.Fatalf("an empty history asked for a lock: %v", err)
+	}
+	d.write(t.Context(), t, "Beds/Tomatoes.md", "Water at noon.\n")
+	for _, reason := range []error{vault.ErrClaimed, edit.ErrNotExist} {
+		d.writeDeps.Lock = historyusecase.NewFilesLock(unavailableHistoryLock{failure: reason})
+		if err := historyusecase.NewWriteFiles(d.writeDeps).Execute(t.Context(), d.vault, true); err != nil {
+			t.Fatalf("unavailable vault %v: %v", reason, err)
+		}
+	}
+	d.writeDeps.Lock = historyusecase.NewFilesLock(unavailableHistoryLock{failure: failure})
+	if err := historyusecase.NewWriteFiles(d.writeDeps).Execute(t.Context(), d.vault, true); !errors.Is(err, failure) {
+		t.Errorf("lock failure = %v, want %v", err, failure)
+	}
+	d.flush(t)
+	_, file := d.currentFile(t)
+	if len(file.Entries) != 1 {
+		t.Errorf("saved %d entries, want the deferred one", len(file.Entries))
+	}
+}
