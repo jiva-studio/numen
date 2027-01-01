@@ -167,8 +167,10 @@ func TestFileReadRespectsRequestedRangeAndReportsErrors(t *testing.T) {
 	}
 	negative := int64(-1)
 	for _, req := range []*v1.ReadFileRequest{{Start: -1, Length: &length}, {Length: &negative}} {
-		if _, err := handler.ReadFile(ctx, connect.NewRequest(req)); connect.CodeOf(err) != connect.CodeInvalidArgument {
-			t.Errorf("invalid range = %v", err)
+		reader.length = 0
+		response, err := handler.ReadFile(ctx, connect.NewRequest(req))
+		if response != nil || connect.CodeOf(errors.Unwrap(err)) != connect.CodeInvalidArgument || reader.length != 0 {
+			t.Errorf("invalid range = %v, %v, read length = %d", response, err, reader.length)
 		}
 	}
 	reader.err = edit.ErrStale
