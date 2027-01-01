@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
+	"io"
 	"net/url"
 	"strings"
 	"testing"
@@ -148,6 +149,55 @@ func TestParseLinkPayload_RefusesWhatIsNotAVersionOneLink(t *testing.T) {
 	for name, text := range cases {
 		if _, err := identity.ParseLinkPayload(text); !errors.Is(err, identity.ErrLinkPayload) {
 			t.Errorf("%s: error = %v, want ErrLinkPayload", name, err)
+		}
+	}
+}
+
+func TestParseLinkPayloadRejectsDuplicateAndMissingFields(t *testing.T) {
+	t.Parallel()
+	payload := identity.LinkPayload{Version: 1, Channel: linkChannelID(), Server: "https://sync.example.org"}
+	query, err := url.ParseQuery(strings.TrimPrefix(payload.Text(), "numen://link?"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"c", "k", "s", "h"} {
+		value := query.Get(name)
+		query.Add(name, value)
+		if _, err := identity.ParseLinkPayload("numen://link?" + query.Encode()); !errors.Is(err, identity.ErrLinkPayload) {
+			t.Errorf("duplicate field %q: error = %v", name, err)
+		}
+		query.Del(name)
+		got, err := identity.ParseLinkPayload("numen://link?" + query.Encode())
+		if name == "h" {
+			if err != nil || got.Server != "" {
+				t.Errorf("optional server: %q, error = %v", got.Server, err)
+			}
+		} else if !errors.Is(err, identity.ErrLinkPayload) {
+			t.Errorf("missing field %q: error = %v", name, err)
+		}
+		query.Set(name, value)
+	}
+}
+
+func TestLinkCreationRejectsInvalidMetadataBeforeReading(t *testing.T) {
+	t.Parallel()
+	reader := failingReader{err: errors.New("unexpected read")}
+	display, payload, err := identity.NewLinkDisplayer(reader, linkChannelID(), "https://sync.example.org/path")
+	if display != nil || payload != (identity.LinkPayload{}) || !errors.Is(err, identity.ErrLinkPayload) {
+		t.Fatalf("invalid server: display present = %v, error = %v", display != nil, err)
+	}
+	scanner, first, err := identity.NewLinkScanner(reader, identity.LinkPayload{Version: 2})
+	if scanner != nil || first != nil || !errors.Is(err, identity.ErrLinkPayload) {
+		t.Fatalf("invalid version: scanner present = %v, message length = %d, error = %v", scanner != nil, len(first), err)
+	}
+}
+
+func TestLinkCreationReturnsTheOriginalShortReadError(t *testing.T) {
+	t.Parallel()
+	for _, length := range []int{31, 47} {
+		display, payload, err := identity.NewLinkDisplayer(fixedBytes(1, length), linkChannelID(), "")
+		if display != nil || payload != (identity.LinkPayload{}) || !errors.Is(err, io.ErrUnexpectedEOF) {
+			t.Errorf("%d bytes: display present = %v, error = %v", length, display != nil, err)
 		}
 	}
 }

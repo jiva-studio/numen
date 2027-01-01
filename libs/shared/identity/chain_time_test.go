@@ -10,6 +10,28 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 )
 
+func TestDeviceHistoryPreservesNamesAndMonotonicTimesAfterReload(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	const name = "Планшет 📱"
+	chain, err := appended(m.chain, m.first, newDeviceOf(t).Public(), name, epoch().Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := identity.ParseChain(chain.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	devices := reloaded.GetRoster().ListActive()
+	if len(devices) != 3 || devices[2].Name != name || devices[2].AddedAt != epoch().Add(time.Minute) {
+		t.Fatalf("reloaded devices: %+v", devices)
+	}
+	additions := reloaded.GetRoster().ListDeviceAdditions()
+	if len(additions) != 2 || additions[1].At != devices[2].AddedAt || !bytes.Equal(additions[1].Device, devices[2].Public.Sign) {
+		t.Fatalf("reloaded additions: %+v", additions)
+	}
+}
+
 func TestChainVerifyAt_RejectsAnEntryFarAfterTheClockOfTheAdopter(t *testing.T) {
 	t.Parallel()
 	a := newChain(t)
