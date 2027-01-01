@@ -232,11 +232,9 @@ export function useVaults(options: UseVaultsOptions) {
     error,
     hasVault,
   })
-  const { read } = reader
-
   async function load(): Promise<void> {
     try {
-      await read()
+      await reader.read()
       knownRowCount.value = Math.min(Math.max(rows.value.length, 1), MAX_SKELETON_ROWS)
       error.value = ''
       status.value = 'ready'
@@ -247,13 +245,12 @@ export function useVaults(options: UseVaultsOptions) {
     }
   }
 
-  /** Loads now, then follows the store, or loads again after each wait without one, until the returned function stops it. */
   const watch = (): (() => void) =>
     store === undefined ? repeatLoad(timer, load) : followStore(store, timer, reader, load)
   const readAfterChange = (): Promise<void> => {
     // A status from before the change can arrive while the local list is in flight.
     store?.refresh()
-    return read()
+    return reader.read()
   }
   const connection = createVaultConnection({
     client,
