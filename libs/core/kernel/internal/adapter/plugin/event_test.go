@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -32,7 +31,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	catalogmanifest "github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 )
 
 // eventRecorder serves numen.v1.PluginEventService and records every event it receives.
@@ -165,14 +163,7 @@ func TestTriggerEventStartsOnlyPluginsDeclaringTheEvent(t *testing.T) {
 }
 
 func TestToolsSearchRelevanceRunsOnFilesChangedAndEvictsWhenIdle(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "..", "plugins", "tools-search-relevance", "manifest.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	parsed, err := manifestjson.Read(strings.NewReader(string(raw)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	parsed := readShippedManifest(t, "tools-search-relevance")
 	clock := testsupport.NewClock()
 	recorder := &eventRecorder{}
 	host := newEventHostWithClock(t, clock,
@@ -193,19 +184,14 @@ func TestToolsSearchRelevanceRunsOnFilesChangedAndEvictsWhenIdle(t *testing.T) {
 		t.Fatalf("status after the undeclared events = %+v (ok=%v), want inactive", status, ok)
 	}
 
-	filesChangedEvent := protocol.GetFilesChangedEvent("vault-1")
-	activated, err := host.Management.Events.TriggerEvent(t.Context(), filesChangedEvent)
-	if err != nil {
-		t.Fatalf("TriggerEvent(%q) failed: %v", filesChangedEvent, err)
-	}
-	if !slices.Equal(activated, []string{parsed.ID}) {
-		t.Fatalf("activated %v, want [%s]", activated, parsed.ID)
-	}
+	addFile(t, host, "text/markdown")
 	if status, ok := host.Management.Registry.GetPluginStatus(parsed.ID); !ok || !status.IsActive {
 		t.Fatalf("status after a file change = %+v (ok=%v), want active", status, ok)
 	}
-	if got := recorder.getEvents(); !slices.Equal(got, []string{filesChangedEvent}) {
-		t.Fatalf("received events %v, want [%s]", got, filesChangedEvent)
+	addFile(t, host, "application/json")
+	event := protocol.GetFilesChangedEvent(changedVault)
+	if got, want := recorder.getEvents(), []string{event, event}; !slices.Equal(got, want) {
+		t.Fatalf("received events %v, want %v", got, want)
 	}
 
 	clock.Advance(supervision.IdleThreshold + time.Second)
