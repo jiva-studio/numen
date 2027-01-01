@@ -21,7 +21,7 @@ type index struct {
 // IndexCodec is the JSON form of the indexed sources of a vault.
 type IndexCodec struct{}
 
-// Encode returns the bytes of the index state.
+// Encode uses the source numbers as keys and keeps the model recipe once per vault.
 func (IndexCodec) Encode(state indexstate.State) ([]byte, error) {
 	files := make(map[int64]indexedFile, len(state.Files))
 	for id, file := range state.Files {
