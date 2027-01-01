@@ -33,6 +33,7 @@ const { storeName, offers, notice, isPaidForOtherIdentity, isBusy } = props.sub.
 const plans = computed(() => offers.value ?? [])
 const asked = useAskedPlan(props.sub.purchase, chosenPlan)
 const date = computed(() => formatSubscriptionDate(props.sub.state.subscription.value?.date ?? ''))
+const listTitle = computed(() => (isChange.value ? '' : t('settings.subscription.choosePlan')))
 const shown = computed(() => plans.value.filter((one) => one.isYearly === isYearly.value))
 const awaitedCount = computed(
   () => props.sub.state.plans.value.filter((one) => one.storeProduct && one.isYearly === isYearly.value).length,
@@ -96,8 +97,8 @@ function getQuestionText({ price, start, isYearly: isForYear }: OfferedPlan): st
       :label="t('settings.subscription.billingPeriod')"
       :segments="periods"
     />
-    <PlansPlaceholder v-if="!offers" :count="awaitedCount" data-testid="plans-placeholder" />
-    <SettingsGroup v-else :title="isChange ? '' : t('settings.subscription.choosePlan')">
+    <PlansPlaceholder v-if="!offers" :title="listTitle" :count="awaitedCount" data-testid="plans-placeholder" />
+    <SettingsGroup v-else :title="listTitle">
       <ValueRow
         v-for="plan in shown"
         :key="plan.id"
