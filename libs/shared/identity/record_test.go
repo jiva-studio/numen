@@ -100,8 +100,18 @@ func TestParseRecord_RefusesWrappedKeysThatTheDeviceCannotOpen(t *testing.T) {
 		t.Fatal(err)
 	}
 	record.Wrapped = wrapped
-	if _, err := identity.ParseRecord(record.Bytes()); !errors.Is(err, identity.ErrMalformed) {
-		t.Errorf("error = %v, want ErrMalformed", err)
+	if _, err := identity.ParseRecord(record.Bytes()); !errors.Is(err, identity.ErrMalformed) || !errors.Is(err, identity.ErrUnwrap) {
+		t.Errorf("error = %v, want ErrMalformed with ErrUnwrap", err)
+	}
+}
+
+func TestParseRecord_RejectsAnEmptyWrappedField(t *testing.T) {
+	t.Parallel()
+	record, _ := newRecord(t)
+	record.Wrapped = identity.WrappedAccountKeys{}
+	_, err := identity.ParseRecord(record.Bytes())
+	if !errors.Is(err, identity.ErrMalformed) || !strings.Contains(err.Error(), "wrapped account keys have 0 bytes") {
+		t.Errorf("ParseRecord() error = %v, want the wrapped field length error", err)
 	}
 }
 

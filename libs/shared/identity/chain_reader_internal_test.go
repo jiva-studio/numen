@@ -2,7 +2,9 @@ package identity
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
+	"math"
 	"testing"
 )
 
@@ -43,6 +45,44 @@ func TestReaderKeepsTheFirstErrorAfterAnInvalidLength(t *testing.T) {
 		if !bytes.Equal(r.b, raw) {
 			t.Errorf("%s: the reader consumed bytes after the failure", name)
 		}
+	}
+}
+
+func TestReaderRejectsAFieldMissingAtTheEndOfTheInput(t *testing.T) {
+	t.Parallel()
+	r := reader{b: []byte{1}}
+	if got := r.sized(); got != nil || !errors.Is(r.err, ErrMalformed) || r.done() {
+		t.Errorf("missing field = %v, error = %v, done = %t", got, r.err, r.done())
+	}
+}
+
+func TestReadRevokeChecksTheEpochBeforeConvertingIt(t *testing.T) {
+	t.Parallel()
+	rest := appendRevoke(nil, KindRotateKeys, &Revoke{})[1:]
+	for _, epoch := range []uint64{math.MaxUint32, math.MaxUint32 + 1} {
+		r := reader{b: append(binary.AppendUvarint(nil, epoch), rest...)}
+		revoke := readRevoke(&r, KindRotateKeys)
+		if epoch == math.MaxUint32 {
+			if !r.done() || revoke.Epoch != math.MaxUint32 {
+				t.Errorf("largest epoch = %d, error = %v", revoke.Epoch, r.err)
+			}
+		} else if !errors.Is(r.err, ErrMalformed) {
+			t.Errorf("overflowing epoch: error = %v, want ErrMalformed", r.err)
+		}
+	}
+}
+
+func TestReadRevokeRejectsCountsLargerThanTheRemainingInput(t *testing.T) {
+	t.Parallel()
+	rotation := appendRevoke(nil, KindRotateKeys, &Revoke{})
+	rotation[len(rotation)-1] = 1
+	r := reader{b: rotation}
+	if got := readRevoke(&r, KindRotateKeys); !errors.Is(r.err, ErrMalformed) || len(got.Wrapped) != 0 {
+		t.Errorf("missing device: error = %v, device count = %d", r.err, len(got.Wrapped))
+	}
+	r = reader{b: []byte{1}}
+	if got := readBoundaries(&r); !errors.Is(r.err, ErrMalformed) || len(got) != 0 {
+		t.Errorf("missing boundary: error = %v, boundary count = %d", r.err, len(got))
 	}
 }
 

@@ -52,6 +52,7 @@ func TestParseMarkRequiresAPositiveLengthAndSixteenBytes(t *testing.T) {
 	for _, text := range []string{
 		"0-" + head, "-1-" + head, "x-" + head, head, "1-" + head + "00",
 		"1-" + head + "z", "1-" + head[:31] + "z",
+		strings.Repeat("9", 32) + "-" + head,
 	} {
 		if _, err := identity.ParseMark(text); !errors.Is(err, identity.ErrMalformed) {
 			t.Errorf("ParseMark(%q) = %v, want ErrMalformed", text, err)
