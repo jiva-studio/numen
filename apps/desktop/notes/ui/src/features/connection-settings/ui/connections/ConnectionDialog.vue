@@ -7,7 +7,7 @@
  * as one types. A saved connection is announced with `saved` before the dialog closes.
  */
 import { computed } from 'vue'
-import { Dialog, Select, type SelectChoice } from '@numen/ui'
+import { Dialog, Select, Toast, type SelectChoice } from '@numen/ui'
 import type {
   ConnectionChange,
   ConnectionDraft,
@@ -90,9 +90,7 @@ function onDelete(): void {
     />
     <p v-else class="connection-dialog__hint">{{ t('connections.noTypes') }}</p>
 
-    <p v-if="form.state.problem !== ''" role="alert" class="connection-dialog__problem">
-      {{ form.state.problem }}
-    </p>
+    <Toast v-if="form.state.problem" :text="form.state.problem" />
 
     <template #actions>
       <ConnectionDialogActions
@@ -119,17 +117,9 @@ function onDelete(): void {
   font-weight: var(--numen-weight-medium);
 }
 
-.connection-dialog__hint,
-.connection-dialog__problem {
+.connection-dialog__hint {
   margin: 0;
   font-size: var(--numen-text-2);
-}
-
-.connection-dialog__hint {
   color: var(--numen-hushed);
-}
-
-.connection-dialog__problem {
-  color: var(--numen-alarm);
 }
 </style>

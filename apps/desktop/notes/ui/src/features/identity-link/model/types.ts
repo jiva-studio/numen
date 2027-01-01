@@ -21,6 +21,7 @@ export interface JoinState {
   readonly hint: string
   readonly link: LinkInfo | undefined
   readonly problem: string
+  readonly isInvalidText: boolean
   readonly isBusy: boolean
   readonly phase: ScanPhase
   readonly attempt: number

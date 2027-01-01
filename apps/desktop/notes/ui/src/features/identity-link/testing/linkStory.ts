@@ -44,9 +44,12 @@ export const createCalls = (link: LinkInfo): LinkCalls => ({
   cancel: fn(() => ok(undefined)),
 })
 
-export const createRefusal = (text: string): LinkCalls =>
+export const createRefusal = (text: string, isInvalidText = false): LinkCalls =>
   Object.assign({}, createCalls(createInfo()), {
-    start: fn(() => Promise.resolve({ ok: false as const, error: text })),
+    start: fn<LinkCalls['start']>((_role, _mode, _text, onInvalidText) => {
+      if (isInvalidText) onInvalidText?.()
+      return Promise.resolve({ ok: false as const, error: text })
+    }),
   })
 
 const CELL = 8

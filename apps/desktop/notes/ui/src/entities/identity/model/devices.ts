@@ -55,8 +55,17 @@ export function createDeviceStore(
   const { run: ask } = remote
 
   const link = {
-    start: (role: LinkRole, mode: LinkMode, text: string): Promise<Result<LinkInfo, string>> =>
-      ask(() => api.link.startLink(role, mode, text)),
+    start: (
+      role: LinkRole,
+      mode: LinkMode,
+      text: string,
+      onInvalidText?: () => void,
+    ): Promise<Result<LinkInfo, string>> =>
+      ask(() => api.link.startLink(role, mode, text), {
+        onFailure: (failure) => {
+          if (failure.error === 'linkTextInvalid') onInvalidText?.()
+        },
+      }),
     get: (): Promise<Result<LinkInfo, string>> => ask(() => api.link.getLink()),
     decide: (approve: boolean) => ask(() => api.link.decideLink(approve)),
     confirmJoin: (approve: boolean) => ask(() => api.link.confirmJoin(approve)),

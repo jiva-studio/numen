@@ -182,6 +182,20 @@ describe('the dialog that links a new device', () => {
     expect(findButton(/^Try again$/)).toBeTruthy()
   })
 
+  it('keeps the device and the approval step after a failed answer', async () => {
+    const link = createLinkInfo({ phase: 'confirmPeer', peerName: 'Phone' })
+    const decideLink = vi.fn()
+      .mockRejectedValueOnce(new Error('Network unavailable'))
+      .mockResolvedValueOnce(await ok(undefined))
+    await mountDialog(link, { decideLink })
+    await click(findButton(/^Link device$/))
+    expect(getScreen().get('[role="status"]').text()).toContain('Network unavailable')
+    expect(getScreen().text()).toContain('Phone')
+    await click(findButton(/^Link device$/))
+    expect(decideLink).toHaveBeenCalledTimes(2)
+    expect(getScreen().find('[role="status"]').exists()).toBe(false)
+  })
+
   it('cancels the link and notifies the page when it closes', async () => {
     const cancelLink = vi.fn(() => ok(undefined))
     const dialog = await mountDialog(createLinkInfo(), { cancelLink })

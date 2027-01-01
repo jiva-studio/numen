@@ -25,6 +25,11 @@ export function createJoinLink(options: JoinLinkOptions) {
   const { view } = actions
   const isPasting = computed(() => scan.phase.value === 'paste')
   const isRetrying = computed(() => session.problem.value !== '')
+  const isInvalidText = computed(() => session.invalidText.value !== undefined)
+  const problem = computed(() => {
+    if (isPasting.value && isInvalidText.value && session.invalidText.value !== text.value) return ''
+    return session.problem.value
+  })
   const stopWatching = watch(
     () => session.link.value?.phase,
     (phase) => {
@@ -36,7 +41,8 @@ export function createJoinLink(options: JoinLinkOptions) {
     view: view.value,
     hint: getHint(),
     link: session.link.value,
-    problem: session.problem.value,
+    problem: problem.value,
+    isInvalidText: isInvalidText.value,
     isBusy: session.isBusy.value,
     phase: scan.phase.value,
     attempt: scan.attempt.value,
@@ -59,6 +65,8 @@ export function createJoinLink(options: JoinLinkOptions) {
 
   function setText(next: string): void {
     text.value = next
+    session.problem.value = ''
+    session.invalidText.value = undefined
   }
 
   function pressExtra(): void {
@@ -67,6 +75,7 @@ export function createJoinLink(options: JoinLinkOptions) {
       return
     }
     session.problem.value = ''
+    session.invalidText.value = undefined
     scan.restart()
   }
 

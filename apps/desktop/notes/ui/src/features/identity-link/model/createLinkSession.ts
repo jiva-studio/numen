@@ -11,6 +11,7 @@ import type { LinkCalls } from '../lib/types'
 export function createLinkSession(getCalls: () => LinkCalls, role: LinkRole, stallMs?: number) {
   const link = ref<LinkInfo | undefined>(undefined)
   const problem = ref('')
+  const invalidText = ref<string>()
   const isBusy = ref(false)
   const isStalled = ref(false)
   let lastMode: LinkMode = 'show'
@@ -42,9 +43,14 @@ export function createLinkSession(getCalls: () => LinkCalls, role: LinkRole, sta
     link.value = undefined
     isStalled.value = false
     problem.value = ''
+    invalidText.value = undefined
     isBusy.value = true
     try {
-      await poll.start(() => getCalls().start(role, mode, scannedText))
+      await poll.start(() =>
+        getCalls().start(role, mode, scannedText, () => {
+          if (!isDisposed && started === generation) invalidText.value = scannedText
+        }),
+      )
     } finally {
       if (started === generation) isBusy.value = false
     }
@@ -79,6 +85,7 @@ export function createLinkSession(getCalls: () => LinkCalls, role: LinkRole, sta
   return {
     link,
     problem,
+    invalidText,
     isBusy,
     isStalled: computed(() => isStalled.value),
     lifetime: { open, dispose },

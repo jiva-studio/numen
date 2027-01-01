@@ -40,6 +40,7 @@ const emit = defineEmits<{
       v-if="state.view === 'scan'"
       :model-value="state.text"
       :problem="state.problem"
+      :is-invalid-text="state.isInvalidText"
       :phase="state.phase"
       :attempt="state.attempt"
       v-bind="camera === undefined ? {} : { camera }"

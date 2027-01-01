@@ -2,11 +2,10 @@
 /**
  * The body of the dialog of a device that has the account, one size in every view. A stage of a fixed height holds
  * the QR code (a spinner in its frame until the code arrives), then the new device to approve, then the check of the
- * end; the two steps stay under it. A failure covers the stage and the steps, and a problem takes the place of the
- * steps, so neither moves anything.
+ * end; the two steps stay under it. A failure covers the stage and the steps.
  */
 import { computed } from 'vue'
-import { ErrorState } from '@numen/ui'
+import { ErrorState, Toast } from '@numen/ui'
 import type { LinkInfo } from '@/entities/identity'
 import { isQrView, type LinkView } from '../../lib/phases'
 import { getLinkFailure } from '../../lib/failure'
@@ -24,7 +23,6 @@ const props = defineProps<{
 
 /* --------------------------------- State ---------------------------------- */
 const failure = computed(() => getLinkFailure(props.view, props.link, props.problem))
-const isProblemShown = computed(() => failure.value === undefined && props.problem !== '')
 const isPeerShown = computed(() => props.view === 'peer' || props.view === 'linking')
 </script>
 
@@ -41,10 +39,10 @@ const isPeerShown = computed(() => props.view === 'peer' || props.view === 'link
     </div>
     <LinkSteps
       class="host-link__steps"
-      :class="{ 'host-link__steps--hidden': failure !== undefined || isProblemShown }"
+      :class="{ 'host-link__steps--hidden': failure !== undefined }"
       :view="view"
     />
-    <p v-if="isProblemShown" role="alert" class="host-link__problem">{{ problem }}</p>
+    <Toast v-if="!failure && problem" :text="problem" />
     <ErrorState
       v-if="failure"
       class="host-link__failure"
@@ -77,16 +75,6 @@ const isPeerShown = computed(() => props.view === 'peer' || props.view === 'link
 
 .host-link__steps--hidden {
   visibility: hidden;
-}
-
-.host-link__problem {
-  display: -webkit-box;
-  grid-area: 2 / 1;
-  margin: 0;
-  overflow: hidden;
-  color: var(--numen-alarm);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
 .host-link__failure {

@@ -5,7 +5,7 @@
  * the frame of the scanner, the same frame the recovery kit scan has.
  */
 import { computed } from 'vue'
-import { QrScanner, type ScannerCamera } from '@numen/ui'
+import { FieldMessage, QrScanner, Toast, type ScannerCamera } from '@numen/ui'
 import { t } from '@/shared/lib/t'
 import LinkField from './LinkField.vue'
 
@@ -13,6 +13,7 @@ import LinkField from './LinkField.vue'
 defineProps<{
   modelValue: string
   problem: string
+  isInvalidText: boolean
   phase: 'camera' | 'paste'
   attempt: number
   camera?: ScannerCamera
@@ -50,12 +51,14 @@ const scannerWords = computed(() => ({
       <LinkField
         :model-value="modelValue"
         :label="t('link.fromOtherDevice')"
+        :problem="isInvalidText ? problem : ''"
         is-label-hidden
         is-mono
         @update:model-value="emit('update:modelValue', $event)"
       />
     </template>
-    <p v-if="problem !== ''" role="alert" class="link-scan__problem">{{ problem }}</p>
+    <FieldMessage v-if="phase === 'camera' && isInvalidText" :text="problem" is-error />
+    <Toast v-if="!isInvalidText && problem" :text="problem" />
   </div>
 </template>
 
@@ -64,10 +67,5 @@ const scannerWords = computed(() => ({
   display: flex;
   flex-direction: column;
   gap: var(--numen-inset);
-}
-
-.link-scan__problem {
-  margin: 0;
-  color: var(--numen-alarm);
 }
 </style>

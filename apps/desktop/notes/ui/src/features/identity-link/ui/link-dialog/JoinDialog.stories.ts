@@ -101,7 +101,7 @@ export const CameraDenied: Story = {
 
 /** The core refuses the text: the reason stays under the field. */
 export const Refused: Story = {
-  args: { calls: createRefusal('This text is not the link of a QR code.') },
+  args: { calls: createRefusal('This text is not the link of a QR code.', true) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement.ownerDocument.body)
     await submitText(canvas, 'nonsense')
