@@ -9,7 +9,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/usecase/refresh"
 )
 
-const taskID = "saved-search-refresh"
+const taskID = "saved-search-refresh:" + string(testVault)
 
 func addGalesNote(w *world) {
 	w.vault.WriteFile(galesPath, formatSearchNote(galesID, galesQuery))
@@ -120,6 +120,31 @@ func TestSuccessfulRefreshClearsTheFailedTask(t *testing.T) {
 	w.runDueSearches(t)
 	if got := w.tasks.ListFinished(); len(got) != 1 || got[0] != failed.ID {
 		t.Fatalf("finished = %v, want only %q after recovery", got, failed.ID)
+	}
+}
+
+func TestManualRecoveryClearsOnlyTheSearchThatRecovered(t *testing.T) {
+	w := newWorld(t, 0)
+	addGalesNote(w)
+	for _, path := range []string{stormsPath, galesPath} {
+		w.vault.SetReadError(path, errors.New("the disk is busy"))
+	}
+	if err := w.batch.RunDue(t.Context(), testVault); err == nil {
+		t.Fatal("the first refresh succeeded")
+	}
+	w.vault.SetReadError(stormsPath, nil)
+	if _, err := w.interactive.RunNow(t.Context(), testVault, stormsPath); err != nil {
+		t.Fatal(err)
+	}
+	reports := w.tasks.ListReports()
+	last := reports[len(reports)-1]
+	if last.ID != taskID || last.Params["paths"] != galesPath || len(w.tasks.ListFinished()) != 0 {
+		t.Fatalf("after manual recovery: %+v, finished %v", last, w.tasks.ListFinished())
+	}
+	w.vault.Remove(galesPath)
+	w.runDueSearches(t)
+	if got := w.tasks.ListFinished(); len(got) != 1 || got[0] != taskID {
+		t.Fatalf("finished = %v, want the error cleared after removing the last failed search", got)
 	}
 }
 

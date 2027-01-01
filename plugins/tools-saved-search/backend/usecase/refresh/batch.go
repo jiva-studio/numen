@@ -16,10 +16,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/searchnote"
 )
 
-const (
-	taskID    = "saved-search-refresh"
-	taskTitle = "task.refresh"
-)
+const taskTitle = "task.refresh"
 
 // ErrNotASearch is what a note gets that is not of type search.
 var ErrNotASearch = searchnote.ErrNotASearch
@@ -79,7 +76,7 @@ func (s *stopSignal) done() <-chan struct{} {
 // the background and as one task of the plugin.
 type Batch struct {
 	open        func(id domain.VaultID) Vault
-	tasks       ports.Tasks
+	tasks       *refreshTasks
 	log         ports.Log
 	getSettings func() Settings
 	clock       ports.Clock
@@ -166,6 +163,9 @@ func (b *Batch) listDueSearches(ctx context.Context, vault domain.VaultID, v Vau
 	if err := deleteOtherFiles(ctx, v, searches); err != nil {
 		return nil, err
 	}
+	if err := b.tasks.removeMissing(ctx, vault, searches); err != nil {
+		return nil, err
+	}
 	settings, now := b.getSettings(), getNow(b.clock)
 	var due, watched []search
 	var wakeAt time.Time
@@ -239,13 +239,9 @@ func (b *Batch) schedule(ctx context.Context, vault domain.VaultID, wakeAt time.
 }
 
 func (b *Batch) runBatch(ctx context.Context, vault domain.VaultID, v Vault, due []search) (err error) {
-	task := host.Task{
-		ID: taskID, Title: taskTitle, Detail: "", CompletedCount: 0, TotalCount: int64(len(due)), Unit: host.UnitThings,
-		FailureReason: "", IsUserStarted: false,
-	}
-	reportErr := b.tasks.ReportTask(ctx, task)
+	reportErr := b.tasks.start(ctx, vault, len(due))
 	defer func() {
-		err = errors.Join(err, b.tasks.FinishTask(context.WithoutCancel(ctx), taskID))
+		err = errors.Join(err, b.tasks.finish(context.WithoutCancel(ctx), vault))
 	}()
 	next := 0
 	defer func() {
@@ -254,7 +250,6 @@ func (b *Batch) runBatch(ctx context.Context, vault domain.VaultID, v Vault, due
 		}
 	}()
 	var failures []error
-	var failedPaths []string
 	for next < len(due) {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -267,12 +262,9 @@ func (b *Batch) runBatch(ctx context.Context, vault domain.VaultID, v Vault, due
 		next++
 		if runErr != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", one.path, runErr))
-			failedPaths = append(failedPaths, one.path)
 			b.log.Warn("saved search: run a due search", "vault", vault, "path", one.path, "error", runErr)
-			task.FailureReason, task.Params = "error.notRefreshed", map[string]string{"paths": strings.Join(failedPaths, ", ")}
 		}
-		task.CompletedCount = int64(next)
-		reportErr = errors.Join(reportErr, b.tasks.ReportTask(ctx, task))
+		reportErr = errors.Join(reportErr, b.tasks.report(ctx, vault, one.path, next, runErr))
 	}
 	return errors.Join(errors.Join(failures...), reportErr)
 }

@@ -51,9 +51,10 @@ type Dependencies struct {
 // the runs of each vault and the watches of the notes.
 func New(dependencies Dependencies, settings func() Settings, clock ports.Clock) (*Batch, *Interactive, *View) {
 	locks, watches, edits, records, started := newVaultLocks(), newWatchers(), newEdits(), &sync.Mutex{}, &sync.WaitGroup{}
-	runs := &runner{log: dependencies.Log, clock: clock, records: records, watches: watches}
+	tasks := &refreshTasks{host: dependencies.Tasks, vaults: make(map[domain.VaultID]*refreshTask)}
+	runs := &runner{log: dependencies.Log, clock: clock, records: records, watches: watches, tasks: tasks}
 	batch := &Batch{
-		open: dependencies.Open, tasks: dependencies.Tasks, log: dependencies.Log, getSettings: settings, clock: clock,
+		open: dependencies.Open, tasks: tasks, log: dependencies.Log, getSettings: settings, clock: clock,
 		records: records, started: started, locks: locks, watches: watches, timers: newTimers(dependencies.Timer), runs: runs,
 		stop: &stopSignal{ch: make(chan struct{}), once: sync.Once{}},
 	}
