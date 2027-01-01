@@ -212,4 +212,24 @@ func TestAHostWithoutSearchesAnswersNoModel(t *testing.T) {
 	if err != nil || got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE {
 		t.Fatalf("start %v (%v), want NO_SEARCH_SOURCE", got.Msg, err)
 	}
+	check, err := client.CheckSearchQuery(t.Context(), connect.NewRequest(&v1.CheckSearchQueryRequest{Query: `words("tide")`}))
+	if err != nil || check.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE {
+		t.Fatalf("check %v (%v), want NO_SEARCH_SOURCE", check, err)
+	}
+}
+
+func TestSearchCallsWithoutAVaultStillCheckThePluginToken(t *testing.T) {
+	fakeCallers, _ := newRunCallers(t)
+	fakeCallers.vault = nil
+	client := newSearchRunClient(t, fakeCallers, "token-a")
+	ctx := t.Context()
+	start, err := client.StartSearch(ctx, connect.NewRequest(&v1.StartSearchRequest{Query: `words("tide")`}))
+	if err != nil || start.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_VAULT {
+		t.Fatalf("start %v (%v), want NO_VAULT", start, err)
+	}
+	unknown := newSearchRunClient(t, fakeCallers, "token-unknown")
+	_, err = unknown.CheckSearchQuery(ctx, connect.NewRequest(&v1.CheckSearchQueryRequest{Query: `words("tide")`}))
+	if readCode(t, err) != connect.CodeUnauthenticated {
+		t.Errorf("check with an unknown token: %v", err)
+	}
 }
