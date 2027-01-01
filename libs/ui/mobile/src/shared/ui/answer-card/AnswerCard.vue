@@ -4,7 +4,7 @@
  * floating bar. Its head has the title, or a spinner and the step while the
  * agent works, and the button that opens the chat. The text is Markdown whose
  * links are followed. The card grows with the text up to half of the screen.
- * A tap or a drag on the handle raises the limit to three quarters. The text
+ * A tap expands the card to three quarters of the screen. A drag sets its height. The text
  * scrolls and stays where the reader left it while more arrives. An
  * unfinished mark at the end of the arriving text is drawn as finished. A
  * swipe down on the head closes the card. Each of the `actions` is a button of
@@ -12,7 +12,6 @@
  * announces it.
  * The optional `before` slot holds what the person already saw and the next message, above the arriving answer.
  */
-import { ChevronDown, ChevronUp } from '@lucide/vue'
 import { Prose } from '@numen/ui'
 import { computed, useTemplateRef } from 'vue'
 import { finishMarks } from '@/shared/lib/markdown'
@@ -75,10 +74,7 @@ function onAct(id: string): void {
         :aria-expanded="isExpanded"
         @pointerdown="onPointerDown"
         @click="onClick"
-      >
-        <ChevronDown v-if="isExpanded" :size="20" aria-hidden="true" />
-        <ChevronUp v-else :size="20" aria-hidden="true" />
-      </button>
+      />
       <AnswerCardHead
         :heading="heading"
         :is-running="isRunning"
@@ -160,6 +156,14 @@ function onAct(id: string): void {
   color: var(--numen-hushed);
   cursor: ns-resize;
   touch-action: none;
+}
+
+.answer-card__handle::before {
+  content: '';
+  inline-size: 2.5rem;
+  block-size: 0.25rem;
+  border-radius: var(--numen-radius-pill);
+  background: currentColor;
 }
 
 .answer-card__handle:active {
