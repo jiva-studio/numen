@@ -70,7 +70,7 @@ func (u CutNotes) cut(n domain.Note, headings []domain.Heading, profile domain.N
 	sizes := u.getSizes()
 	body := n.Body
 
-	out := CutChunks(body, getPartStarts(headings), sizes, u.Legibility.ForTrustedText(),
+	out := CutChunks(body, getPartStarts(headings), sizes, u.Legibility,
 		func(c Chunk, isLarge bool) domain.Chunk {
 			text := c.ExtractText(body)
 			if isLarge {

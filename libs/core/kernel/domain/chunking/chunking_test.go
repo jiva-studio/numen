@@ -32,6 +32,7 @@ func TestSplit(t *testing.T) {
 		text      string
 		parts     []domain.PartStart
 		sizes     Sizes
+		reads     Legibility
 		wantLarge int
 		wantSmall int
 		locations []string
@@ -95,8 +96,9 @@ func TestSplit(t *testing.T) {
 			locations: []string{""},
 		},
 		{
-			name:      "a division of noise is not produced",
+			name:      "an explicit policy filters a division of noise",
 			text:      latin + "\n" + noise,
+			reads:     Legibility{Alphabetic: DefaultAlphabetic, Dirty: DefaultDirty},
 			parts:     []domain.PartStart{{Title: "Prose", Offset: 0}, {Title: "Epigraph", Offset: len(latin) + 1}},
 			wantLarge: 1,
 			wantSmall: 1,
@@ -113,7 +115,7 @@ func TestSplit(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			out := Cut(test.text, test.parts, test.sizes, Legibility{})
+			out := Cut(test.text, test.parts, test.sizes, test.reads)
 
 			if len(out) != test.wantLarge {
 				t.Errorf("large chunks: got %d, want %d", len(out), test.wantLarge)
@@ -241,7 +243,7 @@ func TestSplitIsPure(t *testing.T) {
 
 // TestCutNothing covers the texts that carry no words.
 func TestSplitNothing(t *testing.T) {
-	for _, text := range []string{"", "   \n\t\n  ", noise} {
+	for _, text := range []string{"", "   \n\t\n  "} {
 		if out := Cut(text, nil, Sizes{}, Legibility{}); out != nil {
 			t.Errorf("Cut(%q) produced %d chunks", text, len(out))
 		}

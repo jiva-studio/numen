@@ -447,6 +447,35 @@ func TestIndexRecordsAFileWithNoTextSourceWithoutChunks(t *testing.T) {
 	}
 }
 
+func TestFileTextSearchPreservesByteRanges(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	v := libraryfake.GetFirst()
+	index, shelf := openBookIndex(t), libraryfake.NewLibrary()
+	shelf.Put(bookPath, domain.KindFile, []byte("page image"), 1)
+	run, texts := newIndexWithTexts(libraryfake.Vaults{v.ID: shelf}, index)
+	const prefix = "\u3000"
+	parts := []domain.TextSegment{
+		{Text: prefix},
+		{Heading: "Year", Text: "1986\n", LineConfidence: &domain.LineConfidence{Length: 4, Score: 0}},
+		{Heading: "Identifier", Text: "93800124\n"},
+		{Heading: "Code", Text: "x:=f(42);\n", LineConfidence: &domain.LineConfidence{Length: 9, Score: 0.875}},
+	}
+	texts.put(v, bookPath, bookReader, "recognition", parts)
+	if _, err := run.Execute(ctx, v); err != nil {
+		t.Fatal(err)
+	}
+	offset := len(prefix)
+	for _, part := range parts[1:] {
+		word := strings.TrimSpace(part.Text)
+		found := index.findWord(ctx, t, v, word)
+		if len(found) != 1 || found[0].Path != bookPath || found[0].Start != offset || found[0].Length != len(word) {
+			t.Errorf("search for %q returned %+v, want %s at byte %d for %d bytes", word, found, bookPath, offset, len(word))
+		}
+		offset += len(part.Text)
+	}
+}
+
 func TestFileTextAddedLaterIsChunked(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
