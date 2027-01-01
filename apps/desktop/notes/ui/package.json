@@ -16,7 +16,7 @@
     "test:stories": "node ../../../../tools/ci-stories/run.mjs apps/desktop/notes/ui apps/desktop/notes/ui/src"
   },
   "dependencies": {
-    "@lucide/vue": "^1.94.0",
+    "@lucide/vue": "^1.96.0",
     "@numen/core-client": "*",
     "@numen/plugin-host": "*",
     "@numen/plugin-manager": "*",
@@ -26,8 +26,8 @@
     "vue": "^3.5.48"
   },
   "devDependencies": {
-    "@storybook/addon-vitest": "^11.0.3",
-    "@storybook/vue3-vite": "^11.0.3",
+    "@storybook/addon-vitest": "^11.1.0",
+    "@storybook/vue3-vite": "^11.1.0",
     "@vitejs/plugin-vue": "^6.1.2",
     "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "^5.0.3",
@@ -39,9 +39,9 @@
     "playwright": "^1.66.1",
     "storybook": "^11.0.3",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.76.0",
+    "typescript-eslint": "^8.77.0",
     "uqr": "^0.1.2",
-    "vite": "^8.4.5",
+    "vite": "^8.4.6",
     "vitest": "^5.0.3",
     "vue-tsc": "^3.4.4"
   }
