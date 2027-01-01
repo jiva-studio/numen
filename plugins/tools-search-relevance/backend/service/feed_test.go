@@ -2,9 +2,11 @@ package service_test
 
 import (
 	"errors"
+	"net/http"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/api"
 )
 
 func TestAWriteAloneDoesNotStartCalibration(t *testing.T) {
@@ -53,6 +55,21 @@ func TestTheLastIndexedFileStartsCalibrationWhenTheVectorsAreReady(t *testing.T)
 	}
 }
 
+func TestAManualFloorIsKeptWhileVectorsArePending(t *testing.T) {
+	f := newFixture(t, 0.4)
+	f.search.State.IsReady = false
+	if status, failure := f.call(t, api.MethodSetFloor, api.SetFloorRequest{IsManual: true, Floor: 0.7}, &api.SetFloorResponse{}); status != http.StatusOK {
+		t.Fatal(failure)
+	}
+	if err := f.search.SetSearchFloor(t.Context(), modelRecipe, 0); err != nil {
+		t.Fatal(err)
+	}
+	f.deliverChanges(t)
+	if stored, _ := f.search.GetStoredFloor(modelRecipe); stored != 0.7 || len(f.search.EmbeddedBatches) != 0 {
+		t.Errorf("floor = %v, measurements = %d, want 0.7 and none", stored, len(f.search.EmbeddedBatches))
+	}
+}
+
 func TestResetAndModelChangesReuseMeasurementsByRecipe(t *testing.T) {
 	f := newFixture(t, 0.4)
 	f.deliverChanges(t)
@@ -69,7 +86,7 @@ func TestResetAndModelChangesReuseMeasurementsByRecipe(t *testing.T) {
 	}
 }
 
-func TestAFeedReadFailureLeavesTheChangeForTheNextDelivery(t *testing.T) {
+func TestRetryAfterAFeedReadFailure(t *testing.T) {
 	f := newFixture(t, 0.4)
 	f.feed.ReadErr = host.ErrPermissionDenied
 	if err := f.app.HandleEvent(t.Context(), filesChangedEvent); !errors.Is(err, f.feed.ReadErr) {

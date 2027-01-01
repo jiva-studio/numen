@@ -31,7 +31,7 @@ func newVaultStub(hint float64) vaultStub {
 
 func newHost(getVault func(domain.VaultID) vaultStub) relevance.Host {
 	return relevance.Host{
-		Feed: func(id domain.VaultID) changes.Source { return testsupport.NewFeed(getVault(id).folder).Source() },
+		OpenFeed: func(id domain.VaultID) changes.Source { return testsupport.NewFeed(getVault(id).folder).Source() },
 		Search: func(id domain.VaultID) relevance.Search {
 			search := getVault(id).search
 			return relevance.Search{Index: search, Policy: search}

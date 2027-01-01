@@ -56,7 +56,7 @@ func newFloorsHost(t *testing.T, search *testsupport.Search, feed *testsupport.F
 		}
 	}
 	return relevance.Host{
-		Feed: func(id domain.VaultID) changes.Source {
+		OpenFeed: func(id domain.VaultID) changes.Source {
 			checkVault(id)
 			return feed.Source()
 		},
@@ -257,7 +257,7 @@ func TestAnEventForAnotherVaultMeasuresThatVault(t *testing.T) {
 	opened := map[domain.VaultID]bool{}
 	app := service.NewAppOver(service.Hosts{
 		Floors: relevance.Host{
-			Feed: func(id domain.VaultID) changes.Source {
+			OpenFeed: func(id domain.VaultID) changes.Source {
 				opened[id] = true
 				return feed.Source()
 			},
