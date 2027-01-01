@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 )
 
-func TestSizeComparisonsPreserveTheBoundWhenTheLiteralComesFirst(t *testing.T) {
+func TestSizeComparisonsReverseTheOperatorForALeftLiteral(t *testing.T) {
 	for query, want := range map[string]searchquery.Comparison{
 		"10 <= size": searchquery.ComparisonGreaterOrEqual,
 		"10 > size":  searchquery.ComparisonLess,
