@@ -73,10 +73,13 @@ const readSetting = (served: ServedSetting): DeclaredSetting => ({
 function readPlugin(served: ServedPlugin, values: SettingValue | undefined): DeclaringPlugin {
   const settings = served.settings.map(readSetting)
   const stored = values && typeof values === 'object' ? Reflect.get(values, served.id) : undefined
-  const enabled = stored && typeof stored === 'object' ? Reflect.get(stored, 'enabled') : undefined
-  if (typeof enabled === 'boolean') {
-    settings.push({ key: 'enabled', type: 'boolean', title: served.name, value: enabled })
-  }
+  const saved = stored && typeof stored === 'object' ? Reflect.get(stored, 'enabled') : undefined
+  const index = settings.findIndex((setting) => setting.key === 'enabled')
+  const declared = settings[index]
+  const value = typeof saved === 'boolean' ? saved : declared?.value
+  const enabled = typeof value === 'boolean' ? value : !served.isOffByDefault
+  if (declared) settings[index] = { ...declared, value: enabled }
+  else settings.push({ key: 'enabled', type: 'boolean', title: served.name, value: enabled })
   return { id: served.id, name: served.name, capabilities: served.capabilities, settings }
 }
 
@@ -86,7 +89,9 @@ function getPath(name: string): string[] {
   return owner === APP ? [owner, ...key.split('.')] : [owner, key]
 }
 
-export function createPluginSettingsApi(clients: Pick<SettingsClients, 'settings'>): PluginSettingsApi {
+export function createPluginSettingsApi(
+  clients: Pick<SettingsClients, 'settings'>,
+): PluginSettingsApi {
   // The core reports its tasks and failures before the settings are read, and also when they cannot be.
   setTexts([])
 
