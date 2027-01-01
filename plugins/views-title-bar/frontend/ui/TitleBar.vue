@@ -5,12 +5,13 @@
  * list of vaults. When the room is short, the commands go into the menu button and the views are
  * hidden from the end of the bar.
  */
-import { computed, shallowRef, useTemplateRef } from 'vue'
+import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 import { Cloud, Ellipsis, Folder } from '@lucide/vue'
 import { SearchableListPopup } from '@numen/ui'
-import { SLOT, type SlotItem } from '@numen/plugin-sdk'
+import { SLOT } from '@numen/plugin-sdk'
 import { CORNER_INSET, getControls, getControlsRoom } from '../lib/frame'
 import { getTitleParts } from '../lib/title'
+import { TITLE_LEFT_MAX_WIDTH, TITLE_MIN_WIDTH } from '../lib/layout'
 import { t } from '../lib/t'
 import { useVaultList } from '../model/useVaultList'
 import MacButtonsInset from './frame/MacButtonsInset.vue'
@@ -29,6 +30,7 @@ import type { TitleBarProps } from './TitleBar.types'
 const props = withDefaults(defineProps<TitleBarProps>(), {
   platform: 'windows',
   buttons: 'windows',
+  vaultPosition: 'center',
   isMaximized: false,
   isFullscreen: false,
   vaults: () => ({ vaults: [], current: null }),
@@ -59,28 +61,27 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const controls = computed(() => getControls(props.platform, props.buttons))
 const start = useTemplateRef<HTMLElement>('start')
-const title = computed(() => getTitleParts(props.appName, props.vaults.current?.name ?? ''))
+const title = computed(() =>
+  getTitleParts(props.appName, props.vaults.current?.name ?? '', props.vaultPosition),
+)
+const isVaultAtLeft = computed(
+  () => props.vaultPosition === 'left' && props.vaults.current !== null,
+)
 
 const rows = computed<readonly BarRow[]>(() => [
   { prefix: SLOT.titleBarCommands, entries: props.commands },
   { prefix: SLOT.titleBarStatus, entries: props.status },
 ])
 const room = computed(() => getControlsRoom(controls.value, props.isFullscreen))
-const { fit } = useBarFit(
+const { fit, overflow } = useBarFit(
   start,
   () => rows.value,
-  () => room.value.lead + room.value.trail,
+  () =>
+    room.value.lead +
+    room.value.trail +
+    (props.vaultPosition === 'left' ? TITLE_LEFT_MAX_WIDTH : TITLE_MIN_WIDTH),
 )
 const { onKeydown, onFocusin } = useToolbarFocus(start)
-const overflow = computed<readonly SlotItem[]>(() => {
-  const overflowKeys = new Set(fit.value.overflow)
-  return rows.value.flatMap(({ prefix, entries }, index) => [
-    ...(index > 0 ? [{ kind: 'separator', key: `${prefix}#start` } as const] : []),
-    ...entries.filter(
-      (entry) => entry.kind === 'separator' || overflowKeys.has(getFitKey(prefix, entry)),
-    ),
-  ])
-})
 
 const trigger = shallowRef<HTMLElement | null>(null)
 const localIds = computed(() => new Set(props.vaults.vaults.map(({ id }) => id)))
@@ -94,6 +95,9 @@ const { hasVaults, isListOpen, popup, emojis, toggle, select, close } = useVault
   onCreate: () => emit('create-vault'),
   onSwitch: (id) => emit('switch-vault', id),
 })
+
+/* --------------------------------- Hooks ---------------------------------- */
+watch(() => props.vaultPosition, close)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onDoubleClick(event: MouseEvent): void {
@@ -123,6 +127,7 @@ function onRunCommand(
       '--title-bar-lead': `${room.lead}px`,
       '--title-bar-trail': `${room.trail}px`,
       '--title-bar-corner-inset': CORNER_INSET,
+      '--title-bar-left-title-max': `${TITLE_LEFT_MAX_WIDTH}px`,
     }"
     @dblclick="onDoubleClick"
   >
@@ -151,6 +156,15 @@ function onRunCommand(
       @focusin="onFocusin"
     >
       <div class="title-bar__lead" data-title-bar-lead>
+        <TitleBarTitle
+          v-if="isVaultAtLeft"
+          class="title-bar__title--left"
+          :title="title"
+          :has-vaults="hasVaults"
+          :is-list-open="isListOpen"
+          @toggle="toggle"
+          @trigger-change="(el) => (trigger = el)"
+        />
         <TitleBarSlot
           :name="SLOT.titleBarCommands"
           :entries="commands"
@@ -176,12 +190,14 @@ function onRunCommand(
 
       <div class="title-bar__middle" data-title-bar-middle>
         <TitleBarTitle
+          v-if="vaultPosition === 'center'"
           :title="title"
           :has-vaults="hasVaults"
           :is-list-open="isListOpen"
           @toggle="toggle"
           @trigger-change="(el) => (trigger = el)"
         />
+        <span v-else class="title-bar__title" data-title-bar-app>{{ appName }}</span>
       </div>
 
       <div class="title-bar__trail" data-title-bar-trail>

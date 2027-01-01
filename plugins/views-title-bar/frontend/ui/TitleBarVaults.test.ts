@@ -83,6 +83,30 @@ describe('the title with vaults', () => {
 })
 
 describe('opening the list', () => {
+  it('opens from the left and switches to the chosen vault', async () => {
+    const wrapper = mountBar()
+    await wrapper.setProps({ vaultPosition: 'left' })
+    await open(wrapper)
+
+    expect(getFrame()).not.toBeNull()
+    getOptions()[1]!.click()
+    await nextTick()
+
+    expect(wrapper.emitted('switch-vault')).toStrictEqual([['greenhouse']])
+  })
+
+  it('closes the list when the vault moves back to the middle', async () => {
+    const wrapper = mountBar()
+    await wrapper.setProps({ vaultPosition: 'left' })
+    await open(wrapper)
+    expect(getFrame()).not.toBeNull()
+
+    await wrapper.setProps({ vaultPosition: 'center' })
+
+    expect(getFrame()).toBeNull()
+    expect(getTrigger(wrapper).attributes('aria-expanded')).toBe('false')
+  })
+
   it('opens on a press of the title and puts the keyboard on the search field', async () => {
     const wrapper = mountBar()
 

@@ -3,6 +3,7 @@ import { within } from 'storybook/test'
 import { h, markRaw, type FunctionalComponent } from 'vue'
 import { FilePlus, FolderTree, Search, Settings, Waypoints } from '@lucide/vue'
 import type { AppInfo, SlotItem, VaultsState } from '@numen/plugin-sdk'
+import type { VaultPosition } from '../lib/title'
 import { buildCommand, buildSeparator, view } from './entries'
 
 export interface Knobs {
@@ -10,6 +11,7 @@ export interface Knobs {
   vaults: VaultsState
   platform: AppInfo['platform']
   buttons: 'windows' | 'mac'
+  vaultPosition: VaultPosition
   isMaximized: boolean
   commands: readonly SlotItem[]
   status: readonly SlotItem[]

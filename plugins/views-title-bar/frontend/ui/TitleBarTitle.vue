@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The centered title of the title bar: a vault-switcher button when vaults exist, or plain text.
+ * The title of the title bar: a vault-switcher button when vaults exist, or plain text.
  */
 import { useTemplateRef, watch } from 'vue'
 import type { TitleParts } from '../lib/title'
@@ -49,14 +49,14 @@ function onToggle(): void {
     style="--wails-draggable: no-drag"
     @click="onToggle"
   >
-    <span>{{ title.app }}</span>
+    <span v-if="title.app">{{ title.app }}</span>
     <span v-if="title.emoji" class="title-bar__emoji" aria-hidden="true">
       {{ title.emoji }}
     </span>
     <span>{{ title.vault }}</span>
   </button>
   <span v-else class="title-bar__title" data-title>
-    <span>{{ title.app }}</span>
+    <span v-if="title.app">{{ title.app }}</span>
     <span v-if="title.emoji" class="title-bar__emoji" aria-hidden="true">
       {{ title.emoji }}
     </span>

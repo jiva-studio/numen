@@ -17,6 +17,7 @@ import {
   readButtonsSetting,
   readHideInFullscreenSetting,
 } from './lib/frame'
+import { readVaultPositionSetting, VAULT_POSITION_SETTING } from './lib/title'
 import { useTitleBarHosts } from './model/useTitleBarHosts'
 import TitleBar from './ui/TitleBar.vue'
 
@@ -36,6 +37,12 @@ export function createTitleBarView(
   const buttons = shallowRef(readButtonsSetting(plugin.settings.get(BUTTONS_SETTING)))
   plugin.settings.onChange(BUTTONS_SETTING, (value) => {
     buttons.value = readButtonsSetting(value)
+  })
+  const vaultPosition = shallowRef(
+    readVaultPositionSetting(plugin.settings.get(VAULT_POSITION_SETTING)),
+  )
+  plugin.settings.onChange(VAULT_POSITION_SETTING, (value) => {
+    vaultPosition.value = readVaultPositionSetting(value)
   })
   const hideInFullscreen = shallowRef(
     readHideInFullscreenSetting(plugin.settings.get(HIDE_IN_FULLSCREEN_SETTING)),
@@ -61,6 +68,7 @@ export function createTitleBarView(
               appName: plugin.identity.app.name,
               platform: plugin.identity.app.platform,
               buttons: buttons.value,
+              vaultPosition: vaultPosition.value,
               isMaximized: hosts.window.value.isMaximized,
               isFullscreen: hosts.window.value.isFullscreen,
               vaults: hosts.vaults.value,

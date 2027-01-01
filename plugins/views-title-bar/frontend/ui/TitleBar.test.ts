@@ -4,11 +4,13 @@ import { nextTick } from 'vue'
 import { type AppInfo, type CommandItem, type SlotItem } from '@numen/plugin-sdk'
 import TitleBar from './TitleBar.vue'
 import { getControlsRoom } from '../lib/frame'
-import { TITLE_MIN_WIDTH } from '../lib/layout'
+import { TITLE_LEFT_MAX_WIDTH, TITLE_MIN_WIDTH } from '../lib/layout'
+import type { VaultPosition } from '../lib/title'
 import { buildCommand, buildSeparator, submenu, view } from '../testing/entries'
 
 interface Options {
   vaultName?: string
+  vaultPosition?: VaultPosition
   platform?: AppInfo['platform']
   buttons?: 'windows' | 'mac' | 'none'
   isMaximized?: boolean
@@ -95,6 +97,39 @@ describe('the place of the title', () => {
     expect(wrapper.find('[data-title-bar-middle] [data-title]').exists()).toBe(true)
     expect(wrapper.find('[data-title-bar-lead] [data-title-bar-command]').exists()).toBe(true)
     expect(wrapper.find('[data-title-bar-trail] [data-label-view]').exists()).toBe(true)
+  })
+
+  it('moves the vault before the commands and back to the middle', async () => {
+    const wrapper = mountBar({ vaultPosition: 'left', commands: [buildCommand('a')] })
+    const lead = wrapper.get('[data-title-bar-lead]')
+    const middle = wrapper.get('[data-title-bar-middle]')
+
+    expect(cells(wrapper)).toStrictEqual([
+      'data-title-bar-lead',
+      'data-title-bar-middle',
+      'data-title-bar-trail',
+    ])
+    const title = lead.get('[data-title]')
+    expect(title.text()).toBe('Orchard notes')
+    const command = lead.get('[data-title-bar-command]')
+    expect(
+      title.element.compareDocumentPosition(command.element) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(middle.find('[data-title]').exists()).toBe(false)
+    expect(middle.get('[data-title-bar-app]').text()).toBe('numen')
+    expect(middle.find('button').exists()).toBe(false)
+
+    await wrapper.setProps({ vaultPosition: 'center' })
+
+    expect(lead.find('[data-title]').exists()).toBe(false)
+    expect(middle.get('[data-title]').text()).toBe('numen — Orchard notes')
+  })
+
+  it('shows only the application in the middle when no vault is open at the left', () => {
+    const wrapper = mountBar({ vaultName: '', vaultPosition: 'left' })
+
+    expect(wrapper.find('[data-title-bar-lead] [data-title]').exists()).toBe(false)
+    expect(wrapper.get('[data-title-bar-middle] [data-title-bar-app]').text()).toBe('numen')
   })
 
   it('is in the middle cell whether or not the buttons are drawn', async () => {
@@ -263,9 +298,11 @@ describe('the entries that do not fit', () => {
   const VIEW_WIDTH = 64
   let callbacks: ResizeObserverCallback[] = []
   let slotWidth = 0
+  let buttonWidth = BUTTON_WIDTH
 
   beforeEach(() => {
     callbacks = []
+    buttonWidth = BUTTON_WIDTH
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -289,7 +326,7 @@ describe('the entries that do not fit', () => {
       if (this.hasAttribute('data-title-bar-view')) return VIEW_WIDTH
       if (this.hasAttribute('data-title-bar-gap')) return 0
       return this.hasAttribute('data-title-bar-entry') || this.hasAttribute('data-title-bar-more')
-        ? BUTTON_WIDTH
+        ? buttonWidth
         : 0
     })
   })
@@ -336,6 +373,18 @@ describe('the entries that do not fit', () => {
 
   it('shows the first commands and a menu button when some do not fit', async () => {
     const wrapper = await mountOverflowingBar(3 * BUTTON_WIDTH)
+
+    expect(shownIds(wrapper)).toStrictEqual(['a', 'b'])
+    expect(wrapper.find('[data-title-bar-more]').exists()).toBe(true)
+  })
+
+  it('moves one more command into the menu when the vault moves to the left', async () => {
+    buttonWidth = TITLE_LEFT_MAX_WIDTH - TITLE_MIN_WIDTH
+    const wrapper = await mountOverflowingBar(4 * buttonWidth)
+    expect(shownIds(wrapper)).toStrictEqual(['a', 'b', 'c'])
+
+    await wrapper.setProps({ vaultPosition: 'left' })
+    await settle(wrapper)
 
     expect(shownIds(wrapper)).toStrictEqual(['a', 'b'])
     expect(wrapper.find('[data-title-bar-more]').exists()).toBe(true)
