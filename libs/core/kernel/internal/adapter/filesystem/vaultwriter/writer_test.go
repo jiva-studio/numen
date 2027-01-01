@@ -607,8 +607,17 @@ func TestWritingAHardLinkedNoteKeepsTheLink(t *testing.T) {
 		t.Skipf("the filesystem makes no hard links here: %v", err)
 	}
 
-	if _, err := w.Write(ctx, "Rivers.md", []byte("# Rivers\n\nThe delta.\n"), domain.FileStat{}); err != nil {
+	content := []byte("# Rivers\n\nThe delta.\n")
+	result, err := w.Write(ctx, "Rivers.md", content, domain.FileStat{})
+	if err != nil {
 		t.Fatal(err)
+	}
+	info, err := os.Stat(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Stat.Hash != domain.HashContent(content) || result.Stat.Size != info.Size() || !result.Stat.ModTime.Equal(info.ModTime()) {
+		t.Errorf("hard link write returned %+v, want the saved content hash, size and modification time", result.Stat)
 	}
 
 	body, err := os.ReadFile(other)
@@ -617,6 +626,52 @@ func TestWritingAHardLinkedNoteKeepsTheLink(t *testing.T) {
 	}
 	if string(body) != "# Rivers\n\nThe delta.\n" {
 		t.Errorf("the other name of the note still holds %q", body)
+	}
+}
+
+func TestWriterOpenersRejectMissingVaults(t *testing.T) {
+	t.Parallel()
+	writers := vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}
+	v := domain.Vault{Path: filepath.Join(t.TempDir(), "absent")}
+	_, note := writers.OpenNoteWriter(v)
+	_, file := writers.OpenFileWriter(v)
+	_, folder := writers.OpenFolderWriter(v)
+	_, move := writers.OpenFileMover(v)
+	_, trash := writers.OpenTrashEmptier(v)
+	for name, err := range map[string]error{"note": note, "file": file, "folder": folder, "move": move, "trash": trash} {
+		if !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%s opener returned %v, want fs.ErrNotExist", name, err)
+		}
+	}
+	if err := writers.CreateFile(t.Context(), v, "notes.md", []byte("first")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("CreateFile returned %v, want fs.ErrNotExist", err)
+	}
+}
+
+func TestCanceledWriterOperationsPreserveFileContents(t *testing.T) {
+	t.Parallel()
+	w, root := openWriter(t)
+	vaulttest.PlaceFile(t, root, "Note.md")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, writeErr := w.Write(ctx, "Note.md", []byte("new"), domain.FileStat{})
+	for name, err := range map[string]error{
+		"write":      writeErr,
+		"replace":    w.Replace(ctx, "Note.md", strings.NewReader("new"), domain.FileStat{}),
+		"create":     w.Create(ctx, "New.md", []byte("new")),
+		"import":     w.Import(ctx, "New.md", strings.NewReader("new")),
+		"remove":     w.RemoveUnchanged(ctx, "Note.md", domain.FileStat{}),
+		"move check": w.CheckMoveTarget(ctx, "Note.md", "New.md"),
+	} {
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("%s returned %v, want context.Canceled", name, err)
+		}
+	}
+	if got := readFile(t, filepath.Join(root, "Note.md")); got != "theirs" {
+		t.Errorf("original file = %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(root, "New.md")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("new file stat = %v, want fs.ErrNotExist", err)
 	}
 }
 

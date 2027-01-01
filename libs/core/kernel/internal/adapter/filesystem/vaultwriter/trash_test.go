@@ -1,6 +1,7 @@
 package vaultwriter_test
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -20,6 +21,42 @@ func placeTrashed(t *testing.T, root string, paths ...string) {
 		if err := os.WriteFile(full, []byte("# Entropy\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func TestClearTrashStopsAtCancellationBeforeDeletingAFile(t *testing.T) {
+	t.Parallel()
+	for _, check := range []int{1, 2, 3} {
+		w, root := openWriter(t)
+		placeTrashed(t, root, ".trash/folder/Note.md")
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		canceling := &cancelAfterChecks{Context: ctx, cancel: cancel, cancelOnCheck: check}
+		undeleted, err := w.ClearTrash(canceling)
+		if !errors.Is(err, context.Canceled) || len(undeleted) != 0 {
+			t.Errorf("cancellation at check %d returned %v, %v", check, undeleted, err)
+		}
+		if got := readFile(t, filepath.Join(root, ".trash", "folder", "Note.md")); got != "# Entropy\n" {
+			t.Errorf("file after cancellation at check %d = %q", check, got)
+		}
+	}
+}
+
+func TestClearTrashReturnsErrorsForMissingRootAndRegularTrashFile(t *testing.T) {
+	t.Parallel()
+	w, root := openWriter(t)
+	placeTrashed(t, root, ".trash")
+	if _, err := w.ClearTrash(t.Context()); err == nil {
+		t.Error("cleared a regular file as a trash folder")
+	}
+	if got := readFile(t, filepath.Join(root, ".trash")); got != "# Entropy\n" {
+		t.Errorf("regular file after clearing trash = %q", got)
+	}
+	if err := os.Rename(root, filepath.Join(t.TempDir(), "moved")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.ClearTrash(t.Context()); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("clearing a missing root returned %v, want fs.ErrNotExist", err)
 	}
 }
 
