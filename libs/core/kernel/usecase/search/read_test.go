@@ -164,7 +164,10 @@ func TestReadDropsAResultOfASourceTheVaultNoLongerContains(t *testing.T) {
 func TestPluginPassagesRequireTextAndTheCurrentHash(t *testing.T) {
 	const path = "/plugin/example/texts/group/item"
 	metadata := source.PluginText{Text: "first\nsecond", Title: "Journal", Author: "Sam", WrittenAt: time.Unix(123, 0)}
-	of := sourceTexts{readPlugin: func(path, hash string) (source.PluginText, error) {
+	of := sourceTexts{readPlugin: func(requestedPath, hash string) (source.PluginText, error) {
+		if requestedPath != path || hash != "current" {
+			t.Fatalf("plugin read for %q at %q, want %q at current", requestedPath, hash, path)
+		}
 		return metadata, nil
 	}}
 	found := []domain.SearchResult{
