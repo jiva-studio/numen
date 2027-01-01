@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createIdentityStore, type LinkInfo } from '@/entities/identity'
+import { formatError } from '@/shared/api/errors'
 import { createFakeCamera } from '@/testing/fakeCamera'
 import {
   click,
@@ -216,14 +217,15 @@ describe('the dialog that joins an identity', () => {
 
   it('keeps the pasted link and retries it after a network failure', async () => {
     const link = createLinkInfo({ role: 'joiner', phase: 'waitingForAccept', mode: 'scan' })
+    const failure = new Error('Network unavailable')
     const startLink = vi.fn()
-      .mockRejectedValueOnce(new Error('Network unavailable'))
+      .mockRejectedValueOnce(failure)
       .mockResolvedValueOnce(await ok(link))
     await mountWithLink(link, { startLink })
     const input = textInputs()[0]!
     expect(input.value).toBe('numen://link?v=1')
     expect(input.hasAttribute('aria-invalid')).toBe(false)
-    expect(getScreen().get('[role="status"]').text()).toContain('Network unavailable')
+    expect(getScreen().get('[role="status"]').text()).toBe(formatError(failure))
     await click(findButton(/^Use link$/))
     expect(startLink).toHaveBeenCalledTimes(2)
     expect(startLink).toHaveBeenLastCalledWith('joiner', 'scan', 'numen://link?v=1')
