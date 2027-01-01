@@ -39,6 +39,11 @@ func TestQueryLogRecordsOneEntryForACompletedRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer func() {
+		if err := rows.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
 	if !rows.Next() || len(entries) != 0 {
 		t.Fatal("the query must return its row before logging the duration")
 	}
