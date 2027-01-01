@@ -69,8 +69,7 @@ export function useSubscription(
     plan,
     isBuying,
     isManagedHere,
-    isCancelledElsewhere,
-    management,
+    management: { ...management, isCancelledElsewhere },
     purchase,
     load,
   }

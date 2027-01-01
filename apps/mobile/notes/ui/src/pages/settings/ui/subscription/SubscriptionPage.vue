@@ -148,7 +148,7 @@ function onUpdatePaymentMethod(): void {
     />
   </SettingsGroup>
   <CancelElsewhere
-    v-else-if="sub.isCancelledElsewhere.value"
+    v-else-if="sub.management.isCancelledElsewhere.value"
     :is-named="storeName === 'googlePlay' && current?.store === 'appStore'"
   />
 
