@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createCoreTransport } from '@numen/core-client/testing'
-import { AnswerCard, FloatingBar } from '@numen/mobile-ui'
+import { FloatingBar } from '@numen/mobile-ui'
 import { asValue } from '@numen/result'
 import { createNoteApi } from '@/entities/note'
 import { createMobileClients } from '@/shared/api/clients'
@@ -72,7 +72,7 @@ describe('a link by the identifier of a note', () => {
   ])('shows the title and opens the note on $place', async ({ root, isChatOpen }) => {
     const home = await askAgent()
     if (isChatOpen) {
-      home.getComponent(AnswerCard).vm.$emit('open')
+      await home.get('button[aria-label="Chats"]').trigger('click')
       await flushPromises()
     }
     const links = home.get(root).findAll('a')

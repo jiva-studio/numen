@@ -56,11 +56,12 @@ function onAct(id: string): void {
 
 <template>
   <AnswerCard
-    :title="answer.note ?? t('chat.agent')"
+    :title="t('chat.agent')"
     :text="answer.text"
     :links="links"
     :unresolved="unresolvedLinks"
     :step="step"
+    :note="answer.note ?? ''"
     :is-running="answer.isRunning"
     :actions="buttons"
     @follow="onFollow"

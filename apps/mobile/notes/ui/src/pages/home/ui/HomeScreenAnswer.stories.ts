@@ -120,7 +120,7 @@ export const ALongMessageUnderAnAnswer: Story = {
   },
 }
 
-/** The Chats view opens the chat of the answer. */
+/** The question appears in both the conversation and its page heading. */
 export const OpensTheChatOfAnAnswer: Story = {
   tags: ['behavior'],
   play: async ({ canvasElement }) => {

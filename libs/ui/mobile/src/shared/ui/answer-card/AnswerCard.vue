@@ -80,6 +80,7 @@ function onAct(id: string): void {
           <Spinner />
           <span>{{ step }}</span>
         </p>
+        <p v-else-if="note" class="answer-card__step">{{ note }}</p>
       </div>
     </div>
     <Transition name="answer-card-actions">
