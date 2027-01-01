@@ -151,12 +151,16 @@ function reportConflict(winner: Keybinding, others: readonly Keybinding[], repor
   )
 }
 
+interface KeybindingHints {
+  readonly user: readonly Keybinding[]
+  readonly suggested: readonly Keybinding[]
+  readonly isMac: boolean
+}
+
 function getHint(
   command: string,
   values: Readonly<Record<string, string>>,
-  user: readonly Keybinding[],
-  suggested: readonly Keybinding[],
-  isMac: boolean,
+  { user, suggested, isMac }: KeybindingHints,
 ): string | undefined {
   const key = getValuesKey(values)
   const isRun = (one: Keybinding) => one.command === command && getValuesKey(one.values) === key
@@ -221,6 +225,6 @@ export function createKeybindingRegistry(deps: KeybindingRegistryDeps): Keybindi
       return winner
     },
     getKeyFor: (command, values = {}) =>
-      getHint(command, values, user.value, suggested.value, isMac()),
+      getHint(command, values, { user: user.value, suggested: suggested.value, isMac: isMac() }),
   }
 }
