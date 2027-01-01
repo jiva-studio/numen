@@ -485,18 +485,33 @@ describe('a subscription bought in Google Play', () => {
   })
 })
 
-describe('a subscription with no row of a store', () => {
+describe('a subscription that is not managed on this phone', () => {
+  const ELSEWHERE = 'Cancel it where you bought it.'
+
   it.each([
-    ['bought on the website', { ...createSubscription('active'), store: 'website' }],
+    ['bought on the website', { ...createSubscription('active'), store: 'website' }, ELSEWHERE],
     [
       'of the website whose payment failed',
       { ...createPlaySubscription('onHold'), store: 'website' },
+      ELSEWHERE,
     ],
-    ['bought in the App Store', { ...createSubscription('active'), store: 'appStore' }],
-    ['of a store the phone does not know', { ...createSubscription('active'), store: 'other' }],
-    ['of a server that sends no store', createSubscription('active')],
+    ['bought in the App Store', createAppStoreSubscription('active'), 'On your iPhone, open Settings'],
+    ['of a store the phone does not know', { ...createSubscription('active'), store: 'other' }, ELSEWHERE],
+    ['of a server that sends no store', createSubscription('active'), ELSEWHERE],
+  ])('and is one %s says where to cancel it', async (_kind, subscription, place) => {
+    const { app } = await openSubscription({ subscription })
+    expect(listStoreRows(app)).toEqual(['Cancel subscription'])
+
+    await tap('Cancel subscription')
+
+    expect(readSheet()).toContain(place)
+    expect(openedLinks).toEqual([])
+  })
+
+  it.each([
     ['that another person pays', { ...createPlaySubscription('active'), role: 'member' }],
-  ])('is one %s, and its plan is shown', async (_kind, subscription) => {
+    ['cancelled in the App Store', createAppStoreSubscription('cancelled')],
+  ])('and is one %s has no row, and its plan is shown', async (_kind, subscription) => {
     const { app } = await openSubscription({ subscription })
 
     expect(readPlan(app)).toBe('Plus')
@@ -576,25 +591,29 @@ describe('a subscription bought in the App Store on an iPhone', () => {
 })
 
 describe('a subscription of another store on an iPhone', () => {
+  const CANCEL = ['Cancel subscription']
+
   beforeEach(startAsIPhone)
 
   it.each([
-    ['active in Google Play', createPlaySubscription('active')],
-    ['cancelled in Google Play', createPlaySubscription('cancelled')],
-    ['of Google Play whose payment failed', createPlaySubscription('paymentFailed')],
-    ['of Google Play on hold', createPlaySubscription('onHold')],
-    ['bought on the website', { ...createSubscription('active'), store: 'website' }],
+    ['active in Google Play', createPlaySubscription('active'), CANCEL],
+    ['cancelled in Google Play', createPlaySubscription('cancelled'), []],
+    ['of Google Play whose payment failed', createPlaySubscription('paymentFailed'), CANCEL],
+    ['of Google Play on hold', createPlaySubscription('onHold'), CANCEL],
+    ['bought on the website', { ...createSubscription('active'), store: 'website' }, CANCEL],
     [
       'of the App Store that another person pays',
       { ...createAppStoreSubscription('active'), role: 'member' },
+      [],
     ],
-  ])('that is %s shows its plan, storage and usage, and no store', async (_kind, subscription) => {
+  ])('that is %s shows its plan, storage and usage, and no store', async (_kind, subscription, rows) => {
     const { app } = await openSubscription({ subscription })
 
     expect(readPlan(app)).toBe('Plus')
     expect(app.text()).toContain('12.4 GB of 20 GB')
     expect(app.get('[data-testid="usage"]').text()).toContain('42%')
-    expect(listStoreRows(app)).toEqual([])
+    expect(listStoreRows(app)).toEqual(rows)
+    for (const row of rows) await tap(row)
     expect(has(app, 'restore-purchases')).toBe(false)
     expect(document.body.textContent).not.toMatch(/Google|Play Store|in the store|website/i)
   })

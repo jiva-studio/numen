@@ -5,7 +5,7 @@
  * With one: its plan, the date it renews or ends, unless its payment failed, and the space used. One bought in the store
  * of the phone, unless another person pays it, has rows that open its page there: renewing a cancelled one, updating the
  * payment method after a failed payment, managing it, and cancelling it, which asks first. Nothing is changed in the app.
- * A subscription bought elsewhere has no such row, and the page does not say where it is managed: the stores forbid
+ * A subscription bought elsewhere has the row that cancels it alone, whose sheet says where to cancel: the stores forbid
  * leading to another way to pay. Always: the terms and the privacy policy, which open in the browser.
  * While it is not known whether there is a subscription, cards of the final size with skeletons stand in place of the
  * plan and of the rows under it, and what arrives after them fades in. The usage of the allowance is read when the page
@@ -23,6 +23,7 @@ import { useUsage, type UsageApi } from '@/entities/usage'
 import { isStoreUnavailable, RestoreNoticeSheet } from '@/features/store-purchase'
 import { t } from '@/shared/lib/t'
 import type { SubscriptionState } from '../../model/useSubscription'
+import CancelElsewhere from './CancelElsewhere.vue'
 import SubscriptionPlaceholder from './SubscriptionPlaceholder.vue'
 import SubscriptionPlans from './SubscriptionPlans.vue'
 import UsageCard from './UsageCard.vue'
@@ -146,6 +147,10 @@ function onUpdatePaymentMethod(): void {
       @open="isCancelAsked = true"
     />
   </SettingsGroup>
+  <CancelElsewhere
+    v-else-if="sub.isCancelledElsewhere.value"
+    :is-named="storeName === 'googlePlay' && current?.store === 'appStore'"
+  />
 
   <SettingsGroup v-if="isRestoreShown" :class="{ 'subscription-page__arrived': isAwaited }">
     <ValueRow

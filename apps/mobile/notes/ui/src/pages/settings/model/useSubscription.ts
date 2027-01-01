@@ -6,6 +6,7 @@
  * is none, as on a phone without an identity.
  */
 import { computed, ref, watch } from 'vue'
+import { isChargedAgain } from '@/entities/subscription'
 import { createStoreManagement, useStorePurchase } from '@/features/store-purchase'
 import type { SettingsApis } from './settingsApis'
 import { useSubscriptionRefresh } from './useSubscriptionRefresh'
@@ -29,6 +30,15 @@ export function useSubscription(
   const isBuying = computed(() => subscription.value === null || subscription.value?.state === 'expired')
   const isManagedHere = computed(
     () => subscription.value?.store === store.name && choice.value?.role !== 'member',
+  )
+  /** Whether it is charged again and can be cancelled only where it was bought, which is not the store of this phone. */
+  const isCancelledElsewhere = computed(
+    () =>
+      subscription.value !== null &&
+      subscription.value !== undefined &&
+      isChargedAgain(subscription.value) &&
+      subscription.value.store !== store.name &&
+      choice.value?.role !== 'member',
   )
   const isYearly = ref(false)
   const problem = ref('')
@@ -59,6 +69,7 @@ export function useSubscription(
     plan,
     isBuying,
     isManagedHere,
+    isCancelledElsewhere,
     management,
     purchase,
     load,

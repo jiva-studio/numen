@@ -469,6 +469,8 @@
   "settings.subscription.cancelQuestion": "Отменить подписку?",
   "settings.subscription.cancelText": "Ваши хранилища будут синхронизироваться до {date}. Затем хранилища в облаке станут доступны только для чтения. На ваших устройствах ничего не удалится.",
   "settings.subscription.cancelTextOnHold": "Хранилища в облаке доступны только для чтения. На ваших устройствах ничего не удалится.",
+  "settings.subscription.cancelInAppStore": "Вы купили её в App Store. На iPhone откройте «Настройки», нажмите на своё имя, затем «Подписки» и выберите Numen Notes.",
+  "settings.subscription.cancelElsewhere": "На этом телефоне её отменить нельзя. Отмените её там, где купили.",
   "settings.subscription.keep": "Сохранить подписку",
   "settings.subscription.manageInStore": "Управлять в магазине",
   "settings.subscription.restorePurchases": "Восстановить покупки",
