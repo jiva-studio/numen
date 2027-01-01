@@ -29,11 +29,13 @@ func TestAChangeCarriesTheHashSizeAndModificationTimeOfItsSource(t *testing.T) {
 
 	changes := listChanges(t, db, v, 0)
 
-	if len(changes) != 1 {
-		t.Fatalf("the feed holds %+v, want one change", changes)
+	if len(changes) != 2 {
+		t.Fatalf("the feed holds %+v, want the addition and indexing", changes)
 	}
-	if got := changes[0]; got.Hash != hash || got.Size != 5 || got.ModifiedAt != modifiedAt.UnixNano() {
-		t.Errorf("the change has hash %q, size %d, modified at %d, want %q, 5, %d", got.Hash, got.Size, got.ModifiedAt, hash, modifiedAt.UnixNano())
+	for _, got := range changes {
+		if got.Hash != hash || got.Size != 5 || got.ModifiedAt != modifiedAt.UnixNano() {
+			t.Errorf("the change has hash %q, size %d, modified at %d, want %q, 5, %d", got.Hash, got.Size, got.ModifiedAt, hash, modifiedAt.UnixNano())
+		}
 	}
 }
 
@@ -60,8 +62,13 @@ func TestAChangeOfASourceWithoutAHashHasAnEmptyHash(t *testing.T) {
 
 	changes := listChanges(t, db, v, 0)
 
-	if len(changes) != 1 || changes[0].Hash != "" || changes[0].Size != 5 {
-		t.Errorf("the feed holds %+v, want an empty hash and size 5", changes)
+	if len(changes) != 2 {
+		t.Fatalf("the feed holds %+v, want the addition and indexing", changes)
+	}
+	for _, one := range changes {
+		if one.Hash != "" || one.Size != 5 {
+			t.Errorf("the feed holds %+v, want an empty hash and size 5", one)
+		}
 	}
 }
 

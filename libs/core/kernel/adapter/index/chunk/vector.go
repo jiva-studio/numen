@@ -104,7 +104,11 @@ func (r *Repository) recordIndexedFiles(ctx context.Context, tx *sqlwrite.Transa
 	if err != nil {
 		return nil, fmt.Errorf("read sources of stored vectors: %w", err)
 	}
-	return r.feed.RecordIndexedFiles(ctx, tx, rows)
+	changed, err := r.feed.RecordIndexedFiles(ctx, tx, rows)
+	if err != nil {
+		return nil, err
+	}
+	return changed, rows.Err()
 }
 
 func deleteOrphanVectors(ctx context.Context, tx *sqlwrite.Transaction, texts []string) error {

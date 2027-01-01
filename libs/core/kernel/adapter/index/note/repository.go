@@ -123,6 +123,10 @@ func (r *Repository) saveNote(
 	if err := saveNoteParts(ctx, tx, vault, row, indexed); err != nil {
 		return false, err
 	}
+	if before.ID == row && before.Hash == n.FileStat.Hash && before.Size == n.FileStat.Size &&
+		before.ModifiedAt == chunk.ConvertTimeToNanos(n.FileStat.ModTime) && !isFrontmatterChanged {
+		return false, nil
+	}
 	return isFrontmatterChanged, r.feed.RecordIndexed(ctx, tx, vault, row)
 }
 

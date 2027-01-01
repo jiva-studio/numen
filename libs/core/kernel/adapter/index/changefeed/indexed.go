@@ -38,7 +38,10 @@ func (c *Changes) RecheckIndexed(ctx context.Context, db *sql.DB) error {
 			return fmt.Errorf("read sources for the new model: %w", err)
 		}
 		vaults, err = c.RecordIndexedFiles(ctx, tx, rows)
-		return err
+		if err != nil {
+			return err
+		}
+		return rows.Err()
 	})
 	if err != nil {
 		return err

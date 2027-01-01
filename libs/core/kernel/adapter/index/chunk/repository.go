@@ -172,7 +172,7 @@ func (r *Repository) SaveExtraction(ctx context.Context, vaultID domain.VaultID,
 		if err := Replace(ctx, tx, source, vault, chunks); err != nil {
 			return err
 		}
-		if s.Kind == string(domain.KindPlugin) {
+		if s.Kind == string(domain.KindPlugin) || len(chunks) == 0 {
 			return nil
 		}
 		return r.feed.RecordIndexed(ctx, tx, vault, source)
@@ -218,7 +218,7 @@ func (r *Repository) ReplaceChunks(ctx context.Context, vaultID domain.VaultID, 
 		if err := Replace(ctx, tx, source, vault, chunks); err != nil {
 			return err
 		}
-		if kind == string(domain.KindPlugin) {
+		if kind == string(domain.KindPlugin) || len(chunks) == 0 {
 			return nil
 		}
 		return r.feed.RecordIndexed(ctx, tx, vault, source)
