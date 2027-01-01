@@ -137,6 +137,63 @@ func TestAConnectionWhosePluginStartsSlowlyIsListedOnTheFirstCall(t *testing.T) 
 	})
 }
 
+func TestTheListingIncludesTheModelsReadBeforeTheCatalogTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 70*time.Second)
+		defer cancel()
+		connections := []conversation.ChatConnection{
+			{ID: "c-meadow", Name: "Meadow", ModelField: "model"},
+			{ID: "c-harbor", Name: "Harbor", ModelField: "model"},
+			{ID: "c-hill", Name: "Hill", ModelField: "model"},
+			{ID: "c-beach", Name: "Beach", ModelField: "model"},
+			{ID: "c-forest", Name: "Forest", ModelField: "model"},
+		}
+		source := &fakeModels{
+			connections: connections,
+			models:      map[string][]conversation.ModelOption{},
+			delays:      map[string]time.Duration{},
+		}
+		for _, one := range connections {
+			source.models[one.ID] = []conversation.ModelOption{{ID: "wren-2", Title: "Wren 2"}}
+			source.delays[one.ID] = 40 * time.Second
+		}
+		lister, err := models.NewLister(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		listing, err := lister.ListOptions(ctx)
+
+		if err != nil || ctx.Err() != nil || !listing.IsPartial || len(listing.Options) != 4 {
+			t.Fatalf("listing = %+v, err = %v, caller = %v, want four models before the caller's deadline", listing, err, ctx.Err())
+		}
+		for i, option := range listing.Options {
+			if want := connections[i].ID + "|wren-2"; option.Value != want {
+				t.Errorf("model %d = %q, want %q", i, option.Value, want)
+			}
+		}
+	})
+}
+
+func TestTheCatalogTimeoutWithoutAnyModelIsAListingFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		lister, err := models.NewLister(&fakeModels{
+			connections: []conversation.ChatConnection{{ID: "c-meadow", Name: "Meadow", ModelField: "model"}},
+			models:      map[string][]conversation.ModelOption{"c-meadow": {{ID: "wren-2"}}},
+			delays:      map[string]time.Duration{"c-meadow": 2 * time.Minute},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_, err = lister.ListOptions(t.Context())
+
+		if !errors.Is(err, models.ErrNotListed) || !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("err = %v, want the listing failure with its deadline", err)
+		}
+	})
+}
+
 func TestAListingInWhichEveryConnectionFailedIsTheFailureOfEach(t *testing.T) {
 	lister, err := models.NewLister(&fakeModels{
 		connections: []conversation.ChatConnection{
