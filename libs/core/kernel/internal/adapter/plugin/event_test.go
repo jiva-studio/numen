@@ -164,7 +164,7 @@ func TestTriggerEventStartsOnlyPluginsDeclaringTheEvent(t *testing.T) {
 	}
 }
 
-func TestToolsSearchRelevanceRunsOnIndexChangedAndEvictsWhenIdle(t *testing.T) {
+func TestToolsSearchRelevanceRunsOnFilesChangedAndEvictsWhenIdle(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "..", "..", "plugins", "tools-search-relevance", "manifest.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -180,7 +180,7 @@ func TestToolsSearchRelevanceRunsOnIndexChangedAndEvictsWhenIdle(t *testing.T) {
 		map[string]int{parsed.ID: servePlugin(t, recorder)},
 	)
 
-	for _, event := range []string{"onCommand:run", catalogmanifest.ActivationEventIndexChanged + ":"} {
+	for _, event := range []string{"onCommand:run", indexChangedEvent, catalogmanifest.ActivationEventFilesChanged + ":"} {
 		activated, triggerErr := host.Management.Events.TriggerEvent(t.Context(), event)
 		if triggerErr != nil {
 			t.Fatalf("TriggerEvent(%q) failed: %v", event, triggerErr)
@@ -193,18 +193,19 @@ func TestToolsSearchRelevanceRunsOnIndexChangedAndEvictsWhenIdle(t *testing.T) {
 		t.Fatalf("status after the undeclared events = %+v (ok=%v), want inactive", status, ok)
 	}
 
-	activated, err := host.Management.Events.TriggerEvent(t.Context(), indexChangedEvent)
+	filesChangedEvent := protocol.GetFilesChangedEvent("vault-1")
+	activated, err := host.Management.Events.TriggerEvent(t.Context(), filesChangedEvent)
 	if err != nil {
-		t.Fatalf("TriggerEvent(%q) failed: %v", indexChangedEvent, err)
+		t.Fatalf("TriggerEvent(%q) failed: %v", filesChangedEvent, err)
 	}
 	if !slices.Equal(activated, []string{parsed.ID}) {
 		t.Fatalf("activated %v, want [%s]", activated, parsed.ID)
 	}
 	if status, ok := host.Management.Registry.GetPluginStatus(parsed.ID); !ok || !status.IsActive {
-		t.Fatalf("status after search source ready = %+v (ok=%v), want active", status, ok)
+		t.Fatalf("status after a file change = %+v (ok=%v), want active", status, ok)
 	}
-	if got := recorder.getEvents(); !slices.Equal(got, []string{indexChangedEvent}) {
-		t.Fatalf("received events %v, want [%s]", got, indexChangedEvent)
+	if got := recorder.getEvents(); !slices.Equal(got, []string{filesChangedEvent}) {
+		t.Fatalf("received events %v, want [%s]", got, filesChangedEvent)
 	}
 
 	clock.Advance(supervision.IdleThreshold + time.Second)
