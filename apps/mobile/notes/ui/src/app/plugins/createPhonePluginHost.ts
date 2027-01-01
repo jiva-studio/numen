@@ -45,14 +45,18 @@ const readSlotEntries = (manifests: ReadonlyMap<string, SlotManifest>) =>
     readManifestSlotEntries(pluginId, manifest, createNamedIcon),
   )
 
-interface PhonePluginHostDeps {
+export interface PhoneVault {
   readonly noteBuffer?: NoteBuffer
   readonly resolveLink?: (from: string, address: string) => Promise<string>
-  readonly workspace: WorkspaceHost
-  readonly commands: CommandsHost
   readonly notes: VaultNotes
   readonly attachments?: VaultAttachments
   readonly relations: VaultRelations
+}
+
+interface PhonePluginHostDeps {
+  readonly vault: PhoneVault
+  readonly workspace: WorkspaceHost
+  readonly commands: CommandsHost
   readonly tabs: {
     readonly history: HistoryHost
     readonly vaults: VaultsHost
@@ -92,7 +96,7 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
       }),
     },
     commands: NO_COMMANDS,
-    kinds: { ...NO_KINDS, registerKind, getNoteBuffer: () => deps.noteBuffer },
+    kinds: { ...NO_KINDS, registerKind, getNoteBuffer: () => deps.vault.noteBuffer },
     tabs: {
       ...NO_TABS,
       openTab: (kind) => {
@@ -103,10 +107,10 @@ export function createPhonePluginHost(deps: PhonePluginHostDeps) {
     slots: { ...NO_SLOTS, getSlotEntries: readSlotEntries },
     vault: {
       ...NO_VAULT,
-      resolveLink: deps.resolveLink ?? NO_VAULT.resolveLink,
-      getNotes: () => deps.notes,
-      getAttachments: () => deps.attachments,
-      getRelations: () => deps.relations,
+      resolveLink: deps.vault.resolveLink ?? NO_VAULT.resolveLink,
+      getNotes: () => deps.vault.notes,
+      getAttachments: () => deps.vault.attachments,
+      getRelations: () => deps.vault.relations,
       getHistory: () => deps.tabs.history,
       getVaults: () => deps.tabs.vaults,
     },

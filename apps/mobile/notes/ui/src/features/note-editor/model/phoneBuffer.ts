@@ -58,8 +58,28 @@ function createEntry(notes: NoteFiles, path: string, timer: Timer) {
 
 type Entry = ReturnType<typeof createEntry>
 
-/** A mounted note view keeps one open note per path in the current vault. */
-export function createPhoneNoteBuffer(notes: NoteFiles, timer: Timer, getVault: () => string) {
+function createPageOpener(
+  open: (id: string, path: string) => Entry,
+  close: (id: string) => Promise<boolean>,
+) {
+  let pageCount = 0
+  return (path: string) => {
+    const id = `page:${++pageCount}`
+    const entry = open(id, path)
+    let firstRead = true
+    return {
+      ...entry.note,
+      read: () => {
+        if (!firstRead) return entry.read()
+        firstRead = false
+        return entry.opening
+      },
+      release: () => runInBackground(close(id), reportFailure),
+    }
+  }
+}
+
+function createNoteStore(notes: NoteFiles, timer: Timer, getVault: () => string) {
   const entries = shallowReactive(new Map<string, Entry>())
   const members = new Map<string, Entry>()
 
@@ -106,23 +126,43 @@ export function createPhoneNoteBuffer(notes: NoteFiles, timer: Timer, getVault: 
     return true
   }
 
-  let pageCount = 0
-  function openNote(path: string) {
-    const id = `page:${++pageCount}`
-    const entry = open(id, path)
-    let firstRead = true
-    return {
-      ...entry.note,
-      read: () => {
-        if (!firstRead) return entry.read()
-        firstRead = false
-        return entry.opening
-      },
-      release: () => runInBackground(close(id), reportFailure),
+  function onChange(event: VaultChangeEvent): void {
+    const paths = event.paths ?? []
+    for (const [key, entry] of [...members]) {
+      if (key !== `${getVault()}/${entry.target.value}`) continue
+      const previous = entry.target.value
+      followRenames({ paths, renamed: event.renamed }, [entry.target])
+      if (previous !== entry.target.value) {
+        members.delete(key)
+        members.set(`${getVault()}/${entry.target.value}`, entry)
+      }
+      if (
+        paths.length === 0 ||
+        paths.includes(entry.target.value) ||
+        previous !== entry.target.value
+      )
+        runInBackground(entry.note.refresh(), reportFailure)
     }
   }
 
-  const buffer: NoteBuffer = {
+  return {
+    entries,
+    open,
+    close,
+    discard,
+    openNote: createPageOpener(open, close),
+    onChange,
+    flush: async () => {
+      await Promise.all(
+        [...members.values()].filter((entry) => entry.note.hasEdits()).map((entry) => entry.save()),
+      )
+    },
+  }
+}
+
+function bindNoteBuffer(store: ReturnType<typeof createNoteStore>): NoteBuffer {
+  const { entries, open, close, discard } = store
+  return {
     open,
     close,
     discard,
@@ -157,34 +197,15 @@ export function createPhoneNoteBuffer(notes: NoteFiles, timer: Timer, getVault: 
     },
     getErrorMessage: (id) => entries.get(id)?.error.value ?? '',
   }
+}
 
-  function onChange(event: VaultChangeEvent): void {
-    const paths = event.paths ?? []
-    for (const [key, entry] of [...members]) {
-      if (key !== `${getVault()}/${entry.target.value}`) continue
-      const previous = entry.target.value
-      followRenames({ paths, renamed: event.renamed }, [entry.target])
-      if (previous !== entry.target.value) {
-        members.delete(key)
-        members.set(`${getVault()}/${entry.target.value}`, entry)
-      }
-      if (
-        paths.length === 0 ||
-        paths.includes(entry.target.value) ||
-        previous !== entry.target.value
-      )
-        runInBackground(entry.note.refresh(), reportFailure)
-    }
-  }
-
+/** A mounted note view keeps one open note per path in the current vault. */
+export function createPhoneNoteBuffer(notes: NoteFiles, timer: Timer, getVault: () => string) {
+  const store = createNoteStore(notes, timer, getVault)
   return {
-    buffer,
-    openNote,
-    onChange,
-    flush: async () => {
-      await Promise.all(
-        [...members.values()].filter((entry) => entry.note.hasEdits()).map((entry) => entry.save()),
-      )
-    },
+    buffer: bindNoteBuffer(store),
+    openNote: store.openNote,
+    onChange: store.onChange,
+    flush: store.flush,
   }
 }

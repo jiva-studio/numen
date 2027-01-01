@@ -139,9 +139,11 @@ async function startPlex(
     commands: createNoteCommands(() => {
       asked.newNotes += 1
     }),
-    notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes), clients.search),
-    attachments: createPhoneVaultAttachments(clients.files),
-    relations: createRelations(clients.notes, async () => []),
+    vault: {
+      notes: createPhoneVaultNotes(clients.notes, createNoteApi(clients.notes), clients.search),
+      attachments: createPhoneVaultAttachments(clients.files),
+      relations: createRelations(clients.notes, async () => []),
+    },
     tabs: createPluginTabServices(transport, () => ({
       id: 'garden',
       name: 'Garden',
