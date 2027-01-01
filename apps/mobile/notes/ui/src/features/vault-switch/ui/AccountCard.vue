@@ -107,7 +107,7 @@ const emit = defineEmits<{ 'open-settings': [section?: AccountTile['section']] }
 
 .account-card__open:focus-visible,
 .account-card__settings:focus-visible {
-  outline: var(--numen-ring-width) solid var(--numen-ring);
+  outline: none;
 }
 
 .account-card__icon {
