@@ -4,6 +4,7 @@
  * kit with a sheet on each line. A line under the field says what was recognized, or what is wrong.
  */
 import { computed, useId } from 'vue'
+import { FieldMessage } from '@numen/ui'
 import type { ProofReading } from '../model/readProof'
 import { t } from '@/shared/lib/t'
 
@@ -45,18 +46,10 @@ function onInput(event: Event): void {
       :placeholder="placeholder ?? t('proof.placeholder')"
       :aria-label="t('proof.field')"
       :aria-describedby="note !== '' ? noteId : undefined"
-      :aria-invalid="isProblem || undefined"
+      :aria-invalid="reading.isProblem || undefined"
       @input="onInput"
     />
-    <p
-      v-if="note !== ''"
-      :id="noteId"
-      class="proof-field__note"
-      :class="{ 'proof-field__note--problem': isProblem }"
-      :role="isProblem ? 'alert' : 'status'"
-    >
-      {{ note }}
-    </p>
+    <FieldMessage :id="noteId" class="proof-field__note" :text="note" :is-error="isProblem" />
   </div>
 </template>
 
@@ -98,16 +91,5 @@ function onInput(event: Event): void {
 /* With no note yet, the field keeps the room of one, so the dialog does not grow on the first word. */
 .proof-field--quiet {
   padding-block-end: calc(0.5rem + var(--numen-text-2) * var(--numen-line-height));
-}
-
-.proof-field__note {
-  margin: 0;
-  line-height: var(--numen-line-height);
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
-}
-
-.proof-field__note--problem {
-  color: var(--numen-alarm);
 }
 </style>
