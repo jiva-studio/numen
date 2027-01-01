@@ -14,6 +14,7 @@ const meta: Meta = {
     async ({ parameters }) => {
       const host = createEditorHost(
         parameters.frame.place === 'phone' ? 'mobile.notes' : 'desktop.notes',
+        { hasCopies: parameters.hasCopies === true, hasTasks: parameters.hasTasks === true },
       )
       return { host, ...(await host.openNote()) }
     },
@@ -22,9 +23,14 @@ const meta: Meta = {
     components: { EditorPane: loaded.pane },
     setup() {
       onBeforeUnmount(() => loaded.host.close())
-      return { state: loaded.state }
+      return { state: loaded.state, original: loaded.original }
     },
-    template: '<EditorPane :state="state" />',
+    template: loaded.original
+      ? `<div style="display:grid;grid-template-columns:1fr 1fr;height:100%;min-height:0">
+          <EditorPane :state="state" />
+          <EditorPane :state="original" />
+        </div>`
+      : '<EditorPane :state="state" />',
   }),
 }
 
@@ -143,24 +149,136 @@ export const KeepsCellEdits: Story = {
   },
 }
 
-/** Typing in the embedded section changes the survey log alone. */
+/** An embedded section, a full copy and the open original share the log. */
 export const EditsTheLog: Story = {
+  tags: ['behavior'],
+  parameters: { hasCopies: true },
+  play: async ({ canvasElement, loaded }) => {
+    if (!('__vitest_browser__' in window)) return
+    const { userEvent: browser } = await import('vitest/browser')
+    const editor = getEditor(canvasElement)
+    await checkExtensions(editor)
+    const getCopies = () => editor.querySelectorAll<HTMLElement>('.cm-embed .cm-content')
+    const getOriginal = () =>
+      canvasElement
+        .querySelectorAll('.plugin-pane-wrapper')[1]
+        ?.shadowRoot?.querySelector('.cm-content')
+    await waitFor(async () => {
+      await expect(getCopies()).toHaveLength(2)
+      await expect(getCopies()[1]).toHaveTextContent('The depth gauge is in the boat.')
+      await expect(getOriginal()).toHaveTextContent('The depth gauge is in the boat.')
+    })
+    const embedded = getCopies()[0]
+    if (!embedded) throw new Error('The survey log is missing')
+    const before = loaded.host.readBody()
+    const log = loaded.host.readNoteBody('Survey log.md')
+    const undo = /Mac|iPhone|iPad/u.test(navigator.platform)
+      ? '{Meta>}z{/Meta}'
+      : '{Control>}z{/Control}'
+    embedded.focus()
+    await browser.keyboard('{End}')
+    await browser.keyboard('x')
+    await waitFor(async () => {
+      await expect(loaded.host.readNoteBody('Survey log.md')).toContain('x')
+      await expect(getCopies()[1]).toHaveTextContent('x')
+      await expect(getOriginal()).toHaveTextContent('x')
+    })
+    await expect(loaded.host.readNoteBody('Survey log.md')).toContain(
+      'The depth gauge is in the boat.',
+    )
+    await expect(loaded.host.readBody()).toBe(before)
+    editor.focus()
+    await browser.keyboard('{End}')
+    await browser.keyboard('y')
+    await waitFor(() => expect(loaded.host.readBody()).toContain('Lake surveyy'))
+    await browser.keyboard(undo)
+    await waitFor(() => expect(loaded.host.readBody()).toBe(before))
+    await expect(loaded.host.readNoteBody('Survey log.md')).toContain('x')
+    embedded.focus()
+    await browser.keyboard(undo)
+    await waitFor(async () => {
+      await expect(loaded.host.readNoteBody('Survey log.md')).toBe(log)
+      await expect(getCopies()[1]).not.toHaveTextContent('x')
+      await expect(getOriginal()).not.toHaveTextContent('x')
+    })
+    await expect(loaded.host.readBody()).toBe(before)
+  },
+}
+
+/** The task stays editable inside the callout and keeps its state across folding. */
+export const ChecksTaskInCallout: Story = {
+  tags: ['behavior'],
+  parameters: { hasTasks: true },
+  play: async ({ canvasElement, loaded }) => {
+    if (!('__vitest_browser__' in window)) return
+    const editor = getEditor(canvasElement)
+    await checkExtensions(editor)
+    const getTitle = () => {
+      const title = editor.querySelector<HTMLElement>('.cm-callout-title')
+      if (!title) throw new Error('The callout is missing')
+      return title
+    }
+    const getBox = () => editor.querySelector<HTMLInputElement>('.cm-todo-box')
+    await expect(getBox()).toBeNull()
+    getTitle().click()
+    await waitFor(() => expect(getBox()).toBeEnabled())
+    const box = getBox()
+    if (!box) throw new Error('The task is missing')
+    const before = loaded.host.readBody()
+    box.click()
+    await waitFor(async () => {
+      await expect(getBox()).toBeChecked()
+      await expect(loaded.host.readBody()).toBe(
+        before.replace('> - [ ] Collect a sample', '> - [x] Collect a sample'),
+      )
+    })
+    getTitle().click()
+    await waitFor(() => expect(getBox()).toBeNull())
+    getTitle().click()
+    await waitFor(() => expect(getBox()).toBeChecked())
+    await expect(editor.querySelector('.cm-table td')).toHaveTextContent('North shore')
+  },
+}
+
+/** Clicking a rendered image, diagram or formula opens its source for editing. */
+export const EditsRenderedSource: Story = {
   tags: ['behavior'],
   play: async ({ canvasElement, loaded }) => {
     if (!('__vitest_browser__' in window)) return
     const { userEvent: browser } = await import('vitest/browser')
     const editor = getEditor(canvasElement)
     await checkExtensions(editor)
-    const embedded = editor.querySelector<HTMLElement>('.cm-embed .cm-content')
-    if (!embedded) throw new Error('The survey log is missing')
-    const before = loaded.host.readBody()
-    embedded.focus()
-    await browser.keyboard('{End}')
-    await browser.keyboard('x')
-    await waitFor(() => expect(loaded.host.readNoteBody('Survey log.md')).toContain('x'))
-    await expect(loaded.host.readNoteBody('Survey log.md')).toContain(
-      'The depth gauge is in the boat.',
+    const image = editor.querySelector<HTMLImageElement>('.cm-picture img')
+    if (!image) throw new Error('The image is missing')
+    image.click()
+    await waitFor(() => expect(editor).toHaveTextContent('![The lake at sunrise](lake.png)'))
+    await browser.keyboard('{Home}{ArrowRight}{ArrowRight}View of ')
+    await waitFor(() =>
+      expect(loaded.host.readBody()).toContain('![View of The lake at sunrise](lake.png)'),
     )
-    await expect(loaded.host.readBody()).toBe(before)
+    const diagram = editor.querySelector<SVGElement>('svg[id^="numen-mermaid-"]')
+    if (!diagram) throw new Error('The diagram is missing')
+    diagram.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await waitFor(() => expect(editor).toHaveTextContent('Shore --> Pier'))
+    await browser.keyboard('{End}2')
+    await waitFor(() => expect(loaded.host.readBody()).toContain('Shore --> Pier2'))
+    const formula = editor.querySelector<HTMLElement>('.katex')
+    if (!formula) throw new Error('The formula is missing')
+    formula.click()
+    await waitFor(() => expect(editor).toHaveTextContent('$d = (d_1 + d_2) / 2$'))
+    await browser.keyboard('{End}{ArrowLeft}{ArrowLeft}{Backspace}3')
+    await waitFor(() => expect(loaded.host.readBody()).toContain('$d = (d_1 + d_2) / 3$'))
+    await browser.keyboard('{ArrowDown}')
+    await waitFor(
+      async () => {
+        await expect(editor.querySelectorAll('.katex')).toHaveLength(2)
+        await expect(editor.querySelector('.cm-picture img')).toHaveAttribute(
+          'alt',
+          'View of The lake at sunrise',
+        )
+        await expect(editor.querySelector('svg[id^="numen-mermaid-"]')).toHaveTextContent('Pier2')
+      },
+      { timeout: 10000 },
+    )
   },
 }
