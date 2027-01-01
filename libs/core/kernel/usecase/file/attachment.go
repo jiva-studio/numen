@@ -25,15 +25,15 @@ func (u *ReadAttachment) Execute(ctx context.Context, v domain.Vault, path strin
 	if err := checkAttachmentPath(path); err != nil {
 		return nil, err
 	}
-	held, err := u.read.Execute(ctx, v, path)
+	file, err := u.read.Execute(ctx, v, path)
 	if !errors.Is(err, vault.ErrFileAbsent) || u.fetch == nil {
-		return held.Content, err
+		return file.Content, err
 	}
 	if err := u.fetch.Execute(ctx, v, path); err != nil {
 		return nil, err
 	}
-	held, err = u.read.Execute(ctx, v, path)
-	return held.Content, err
+	file, err = u.read.Execute(ctx, v, path)
+	return file.Content, err
 }
 
 // CreateAttachment reserves a write until the file and its index update are complete.

@@ -30,11 +30,11 @@ func NewAttachments(
 func (h *Attachments) ReadFileBytes(
 	ctx context.Context, r *connect.Request[v1.ReadFileBytesRequest],
 ) (*connect.Response[v1.ReadFileBytesResponse], error) {
-	showing, err := getShownVault(h.vault)
+	shownVault, err := getShownVault(h.vault)
 	if err != nil {
 		return nil, err
 	}
-	content, err := h.read.Execute(ctx, showing, r.Msg.GetPath())
+	content, err := h.read.Execute(ctx, shownVault, r.Msg.GetPath())
 	if err != nil {
 		code, ok := getFileErrorCode(err)
 		if failure, known := getDownloadError(err); !ok && known {
@@ -51,11 +51,11 @@ func (h *Attachments) ReadFileBytes(
 func (h *Attachments) CreateFileBytes(
 	ctx context.Context, r *connect.Request[v1.CreateFileBytesRequest],
 ) (*connect.Response[v1.CreateFileBytesResponse], error) {
-	showing, err := getShownVault(h.vault)
+	shownVault, err := getShownVault(h.vault)
 	if err != nil {
 		return nil, err
 	}
-	err = h.create.Execute(ctx, showing, r.Msg.GetPath(), r.Msg.GetContent())
+	err = h.create.Execute(ctx, shownVault, r.Msg.GetPath(), r.Msg.GetContent())
 	isOutdated := errors.Is(err, edit.ErrIndexOutdated)
 	h.reportIndex(isOutdated, err)
 	if err == nil || isOutdated {
