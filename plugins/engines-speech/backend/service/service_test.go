@@ -60,6 +60,13 @@ func newWorld(t *testing.T) *world {
 
 func newWorldWithAudio(t *testing.T, audio *audiotest.Host) *world {
 	t.Helper()
+	w := createWorld(t, audio)
+	t.Cleanup(w.close)
+	return w
+}
+
+func createWorld(t *testing.T, audio *audiotest.Host) *world {
+	t.Helper()
 	w := &world{
 		services: nil, space: testsupport.NewSpace(lectures), queue: testsupport.NewQueue(), audio: audio,
 		recognizer: &testsupport.Recognizer{}, hasLibrary: true, fetchErr: nil,
@@ -78,7 +85,6 @@ func newWorldWithAudio(t *testing.T, audio *audiotest.Host) *world {
 		getTexts:  func(domain.VaultID) host.TextVersions { return w.space.Texts },
 		queue:     w.queue, report: func(what string, err error) { t.Logf("%s: %v", what, err) },
 	})
-	t.Cleanup(w.close)
 	w.settings.Apply(map[string]string{hostsettings.SettingProvider: hostsettings.PluginID, hostsettings.SettingLanguage: "ru"})
 	return w
 }
