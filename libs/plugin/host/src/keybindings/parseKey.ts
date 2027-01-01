@@ -91,11 +91,14 @@ export function getPhysicalChord(parsed: ParsedKey, isMac: boolean): string {
     .join('+')
 }
 
-/** Reads a shortcut by its physical key in the same notation as the manifest. */
-export function getKeyFromEvent(event: KeyboardEvent, isMac: boolean): string | undefined {
-  const code = getEventCode(event)
+function getKeyName(code: string): string {
   const letter = /^(?:Key|Digit)([A-Z0-9])$/.exec(code)?.[1]
   const name = letter ?? Object.keys(CODES).find((key) => CODES[key] === code) ?? code
+  return name.toLowerCase()
+}
+
+/** Reads a shortcut by its physical key in the same notation as the manifest. */
+export function getKeyFromEvent(event: KeyboardEvent, isMac: boolean): string | undefined {
   const modifiers = [
     (isMac ? event.metaKey : event.ctrlKey) && 'mod',
     isMac && event.ctrlKey && 'ctrl',
@@ -103,7 +106,7 @@ export function getKeyFromEvent(event: KeyboardEvent, isMac: boolean): string | 
     event.altKey && 'alt',
     event.shiftKey && 'shift',
   ]
-  const key = [...modifiers, name.toLowerCase()].filter(Boolean).join('+')
+  const key = [...modifiers, getKeyName(getEventCode(event))].filter(Boolean).join('+')
   return parseKey(key) ? key : undefined
 }
 
