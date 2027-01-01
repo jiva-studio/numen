@@ -33,7 +33,10 @@ export function createChatContext(history: Pick<ChatHistoryApi, 'getMessages'>):
       if (known.chatId === chatId && known.answerId === parentId) return asValue(known.messages)
       const page = await history.getMessages({ chatId, limit: MESSAGE_LIMIT })
       if (!page.ok) return page
-      const messages = listEarlierMessages(page.value.messages)
+      const end = page.value.messages.findIndex(
+        (message) => message.role === 'assistant' && message.messageId === parentId,
+      )
+      const messages = listEarlierMessages(page.value.messages.slice(0, end + 1))
       known = { chatId, answerId: parentId, messages }
       return asValue(messages)
     },

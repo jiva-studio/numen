@@ -133,7 +133,7 @@ async function prepareTurn(
   if (!reserved.ok) return reserved
   const writer = reserved.value
   return asValue({
-    question: { ...question, runId: writer.runId, earlier: writer.earlier },
+    question: { ...question, runId: writer.runId, earlier: writer.earlier, savedTurn: writer.savedTurn },
     writer,
   })
 }

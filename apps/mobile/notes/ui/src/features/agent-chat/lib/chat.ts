@@ -148,6 +148,7 @@ interface Question {
   readonly earlier?: readonly acp.EarlierMessage[]
   readonly chatId: string
   readonly runId?: string
+  readonly savedTurn?: Pick<acp.SavedTurn, 'parentId' | 'answerId'>
   readonly vaultId: string
   readonly model: AgentModel
   readonly screen?: AgentScreenContext

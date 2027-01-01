@@ -132,6 +132,7 @@ function getTaskFrames(options: ConversationOptions, request: QuestionRequest) {
       },
       vaultId: options.vault ?? '',
       history: [...earlier],
+      ...(run ? { savedTurn: { parentId: run.parentId, answerId: run.answerId } } : {}),
     },
     { signal: flight.signal, priority: 'interactive', ...preferred },
   )

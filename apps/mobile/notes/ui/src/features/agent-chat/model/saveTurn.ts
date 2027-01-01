@@ -113,5 +113,6 @@ function createTurnWriter(
     return saved
   }
 
-  return { runId, questionId, answerId, earlier, remember, finish, getText: () => text }
+  const savedTurn = { parentId: start.parentId, answerId }
+  return { runId, questionId, answerId, savedTurn, earlier, remember, finish, getText: () => text }
 }

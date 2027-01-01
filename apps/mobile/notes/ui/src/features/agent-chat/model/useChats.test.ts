@@ -169,6 +169,10 @@ describe('useChats', () => {
       { role: acp.HistoryRole.PERSON, text: 'What to plant?' },
       { role: acp.HistoryRole.AGENT, text: 'Kale' },
     ])
+    expect(agent.questions[0]?.savedTurn).toEqual({
+      parentId: talk.chats.value[0]?.turns[1]?.messageId,
+      answerId: talk.chats.value[0]?.turns[3]?.messageId,
+    })
     expect(talk.card.value).toBeNull()
   })
 

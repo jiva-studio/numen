@@ -85,7 +85,10 @@ describe('the earlier messages of a question', () => {
 
     await tab.ask('one')
     expect(tab.listSent()).toEqual([])
+    const first = tab.calls[0]?.request.savedTurn
+    expect(first).toMatchObject({ parentId: '', answerId: expect.any(String) })
     await tab.ask('two')
+    expect(tab.calls[1]?.request.savedTurn).toMatchObject({ parentId: first?.answerId })
     await tab.ask('three')
 
     expect(tab.listSent()).toEqual([
@@ -176,6 +179,7 @@ describe('the earlier messages of a question', () => {
     await tab.ask('two')
 
     expect(tab.listSent()).toEqual(['person: one', 'agent: Answer to one'])
+    expect(tab.calls[1]?.request.savedTurn).toBeUndefined()
   })
 
   it('hold nothing of a deleted chat', async () => {

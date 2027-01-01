@@ -11,6 +11,7 @@ export interface ChatRun {
   readonly runId: string
   readonly questionId: string
   readonly answerId: string
+  readonly parentId: string
   readonly earlier: readonly acp.EarlierMessage[]
   append(text: string): void
   finish(status: chathistory.TurnOutcome, error: string): Promise<Saved>
@@ -89,5 +90,5 @@ function createChatRun(
     return saved
   }
 
-  return { chatId, runId, questionId, answerId, earlier, append, finish }
+  return { chatId, runId, questionId, answerId, parentId: start.parentId, earlier, append, finish }
 }

@@ -203,6 +203,7 @@ export function createAgentApi(clients: AgentClients, readLimitLine: ReadLimitLi
         history: [...(question.earlier ?? [])],
         conversation: question.chatId,
         vaultId: question.vaultId,
+        ...(question.savedTurn ? { savedTurn: question.savedTurn } : {}),
         toolContext: {
           [CHAT_CONTEXT]: question.chatId,
           [RUN_CONTEXT]: question.runId ?? crypto.randomUUID(),
