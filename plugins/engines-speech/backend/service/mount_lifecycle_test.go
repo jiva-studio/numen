@@ -8,6 +8,7 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
@@ -127,7 +128,7 @@ func TestApplicationReturnsTheErrorFromTheVaultEvent(t *testing.T) {
 	}
 }
 
-func TestUnavailableLibraryLeavesBothQueuesPending(t *testing.T) {
+func TestBothQueuesWaitForTheLibrary(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := newWorldWithAudio(t, nil)
 		w.hasLibrary = false
@@ -149,7 +150,7 @@ func TestUnavailableLibraryLeavesBothQueuesPending(t *testing.T) {
 	})
 }
 
-func TestAutomaticRunClearsItsPendingEntryOnCompletion(t *testing.T) {
+func TestTheNextEventClearsACompletedRecordingFromTheQueue(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w := newWorldWithAudio(t, nil)
 		w.setFeed(heron)
@@ -158,8 +159,37 @@ func TestAutomaticRunClearsItsPendingEntryOnCompletion(t *testing.T) {
 		if !w.hasTranscript() {
 			t.Fatal("the recording did not finish")
 		}
+		if err := w.handleEvent(t.Context(), "onFilesChanged:Lectures"); err != nil {
+			t.Fatal(err)
+		}
 		if file := w.space.Folder.GetFile(feed.PendingFile); file != `{"version":1,"files":{}}` {
 			t.Errorf("the pending file after completion is %s", file)
+		}
+	})
+}
+
+func TestChangeDuringRecognitionTriggersASecondFeedPass(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w := newWorldWithAudio(t, nil)
+		release := w.queue.Hold()
+		w.setFeed(heron)
+		w.background.start(t.Context(), true)
+		synctest.Wait()
+		if !w.transcriber.IsRunning(lectures, heron) {
+			t.Fatal("the recording did not start")
+		}
+		cursor := host.FileChangeCursor{FeedID: "feed", Seq: 100}
+		w.space.Feed.SetPage(cursor, host.FileChangePage{
+			Changes: []host.FileChange{{SourceID: 1, Path: heron, Event: host.EventFileChanged, Seq: 101}},
+			Next:    host.FileChangeCursor{FeedID: "feed", Seq: 101},
+		})
+		if err := w.handleEvent(t.Context(), "onFilesChanged:Lectures"); err != nil {
+			t.Fatal(err)
+		}
+		release()
+		synctest.Wait()
+		if file := w.space.Folder.GetFile(feed.PendingFile); file != `{"version":1,"files":{}}` {
+			t.Errorf("the changed recording stayed pending after the run: %s", file)
 		}
 	})
 }
