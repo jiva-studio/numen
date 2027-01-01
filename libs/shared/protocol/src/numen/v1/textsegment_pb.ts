@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/textsegment.proto.
  */
 export const file_numen_v1_textsegment: GenFile = /*@__PURE__*/
-  fileDesc("ChpudW1lbi92MS90ZXh0c2VnbWVudC5wcm90bxIIbnVtZW4udjEiPgoLVGV4dFNlZ21lbnQSDAoEdGV4dBgBIAEoCRIPCgdoZWFkaW5nGAIgASgJEhAKCHNlbGVjdG9yGAMgASgJQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw");
+  fileDesc("ChpudW1lbi92MS90ZXh0c2VnbWVudC5wcm90bxIIbnVtZW4udjEidQoLVGV4dFNlZ21lbnQSDAoEdGV4dBgBIAEoCRIPCgdoZWFkaW5nGAIgASgJEhAKCHNlbGVjdG9yGAMgASgJEjUKD2xpbmVfY29uZmlkZW5jZRgEIAEoCzIcLm51bWVuLnYxLlRleHRMaW5lQ29uZmlkZW5jZSIzChJUZXh0TGluZUNvbmZpZGVuY2USDgoGbGVuZ3RoGAEgASgNEg0KBXNjb3JlGAIgASgCQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw");
 
 /**
  * TextSegment is one segment of a text.
@@ -39,6 +39,13 @@ export type TextSegment = Message<"numen.v1.TextSegment"> & {
    * @generated from field: string selector = 3;
    */
   selector: string;
+
+  /**
+   * Confidence of the recognized line, absent when the source has no score.
+   *
+   * @generated from field: numen.v1.TextLineConfidence line_confidence = 4;
+   */
+  lineConfidence?: TextLineConfidence | undefined;
 };
 
 /**
@@ -47,4 +54,29 @@ export type TextSegment = Message<"numen.v1.TextSegment"> & {
  */
 export const TextSegmentSchema: GenMessage<TextSegment> = /*@__PURE__*/
   messageDesc(file_numen_v1_textsegment, 0);
+
+/**
+ * TextLineConfidence describes the recognized prefix of a segment, excluding
+ * separators added when the source joins lines. Length is in UTF-8 bytes.
+ *
+ * @generated from message numen.v1.TextLineConfidence
+ */
+export type TextLineConfidence = Message<"numen.v1.TextLineConfidence"> & {
+  /**
+   * @generated from field: uint32 length = 1;
+   */
+  length: number;
+
+  /**
+   * @generated from field: float score = 2;
+   */
+  score: number;
+};
+
+/**
+ * Describes the message numen.v1.TextLineConfidence.
+ * Use `create(TextLineConfidenceSchema)` to create a new message.
+ */
+export const TextLineConfidenceSchema: GenMessage<TextLineConfidence> = /*@__PURE__*/
+  messageDesc(file_numen_v1_textsegment, 1);
 

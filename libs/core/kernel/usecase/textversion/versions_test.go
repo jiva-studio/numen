@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -402,6 +403,48 @@ func TestAVersionWhoseContentNoFileHasWaitsForIt(t *testing.T) {
 
 	s.files[restored] = content
 	s.requireLiveText(t, restored, "scanned")
+}
+
+func TestLineConfidenceSurvivesPartialVersionsAndClearsOnEdit(t *testing.T) {
+	s := newScene(t)
+	ctx := t.Context()
+	first := s.getScanPut("年 ")
+	first.IsPartial = true
+	first.Segments[0].LineConfidence = &domain.LineConfidence{Length: len("年"), Score: 0}
+	if _, err := s.versions.PutVersion(ctx, s.vault, ocr, first); err != nil {
+		t.Fatal(err)
+	}
+	whole := s.getScanPut("1986\n\n")
+	whole.KeptSegmentCount = 1
+	whole.Segments[0].LineConfidence = &domain.LineConfidence{Length: 4, Score: 0.875}
+	version, err := s.versions.PutVersion(ctx, s.vault, ocr, whole)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := s.versions.Texts.GetTextPage(ctx, s.vault, scanPath, version.GetID(), "")
+	if err != nil || !reflect.DeepEqual(page.Segments, append(first.Segments, whole.Segments...)) {
+		t.Fatalf("combined segments = %+v, error = %v", page.Segments, err)
+	}
+	edited := slices.Clone(page.Segments)
+	edited[1].Text = "1987\n\n"
+	edit, err := s.versions.CreateEdit(ctx, s.vault, textdomain.Edit{
+		PluginID: player, Path: scanPath, Source: version.GetID(), Segments: edited,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if edited[1].LineConfidence == nil {
+		t.Error("the edit modified the caller's segments")
+	}
+	saved, err := s.versions.Texts.GetTextPage(ctx, s.vault, scanPath, edit.GetID(), "")
+	if err != nil || len(saved.Segments) != 2 || saved.Segments[1].Text != edited[1].Text {
+		t.Fatalf("saved edit = %+v, error = %v", saved.Segments, err)
+	}
+	for _, segment := range saved.Segments {
+		if segment.LineConfidence != nil {
+			t.Error("the edit retained a recognition score")
+		}
+	}
 }
 
 func TestATextGrowsWhileItsFileIsRenamed(t *testing.T) {

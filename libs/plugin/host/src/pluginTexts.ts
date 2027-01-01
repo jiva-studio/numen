@@ -35,6 +35,9 @@ const readSegment = (one: TextSegmentMessage): TextSegment => {
     text: one.text,
     ...(one.heading === '' ? {} : { heading: one.heading }),
     ...(selector === undefined ? {} : { selector }),
+    ...(one.lineConfidence === undefined
+      ? {}
+      : { lineConfidence: { length: one.lineConfidence.length, score: one.lineConfidence.score } }),
   }
 }
 

@@ -27,6 +27,7 @@ type TextVersionID = notesdomain.TextVersionID
 type TextKind = notesdomain.TextKind
 type TextSourceProperty = notesdomain.TextSourceProperty
 type TextSegment = notesdomain.TextSegment
+type LineConfidence = notesdomain.LineConfidence
 
 // Selector locates a segment of a text version in its file, as a JSON object. The key page is the PDF
 // page counted from 1, cfi the EPUB canonical fragment identifier, and t the span of a recording,

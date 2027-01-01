@@ -30,12 +30,14 @@ const (
 // is empty for none. The host stores it as is and returns it with search hits.
 // The SDK documents its keys.
 type TextSegment struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
-	Heading       string                 `protobuf:"bytes,2,opt,name=heading,proto3" json:"heading,omitempty"`
-	Selector      string                 `protobuf:"bytes,3,opt,name=selector,proto3" json:"selector,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Text     string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	Heading  string                 `protobuf:"bytes,2,opt,name=heading,proto3" json:"heading,omitempty"`
+	Selector string                 `protobuf:"bytes,3,opt,name=selector,proto3" json:"selector,omitempty"`
+	// Confidence of the recognized line, absent when the source has no score.
+	LineConfidence *TextLineConfidence `protobuf:"bytes,4,opt,name=line_confidence,json=lineConfidence,proto3" json:"line_confidence,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *TextSegment) Reset() {
@@ -89,15 +91,80 @@ func (x *TextSegment) GetSelector() string {
 	return ""
 }
 
+func (x *TextSegment) GetLineConfidence() *TextLineConfidence {
+	if x != nil {
+		return x.LineConfidence
+	}
+	return nil
+}
+
+// TextLineConfidence describes the recognized prefix of a segment, excluding
+// separators added when the source joins lines. Length is in UTF-8 bytes.
+type TextLineConfidence struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Length        uint32                 `protobuf:"varint,1,opt,name=length,proto3" json:"length,omitempty"`
+	Score         float32                `protobuf:"fixed32,2,opt,name=score,proto3" json:"score,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TextLineConfidence) Reset() {
+	*x = TextLineConfidence{}
+	mi := &file_numen_v1_textsegment_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TextLineConfidence) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TextLineConfidence) ProtoMessage() {}
+
+func (x *TextLineConfidence) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_textsegment_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TextLineConfidence.ProtoReflect.Descriptor instead.
+func (*TextLineConfidence) Descriptor() ([]byte, []int) {
+	return file_numen_v1_textsegment_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *TextLineConfidence) GetLength() uint32 {
+	if x != nil {
+		return x.Length
+	}
+	return 0
+}
+
+func (x *TextLineConfidence) GetScore() float32 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
 var File_numen_v1_textsegment_proto protoreflect.FileDescriptor
 
 const file_numen_v1_textsegment_proto_rawDesc = "" +
 	"\n" +
-	"\x1anumen/v1/textsegment.proto\x12\bnumen.v1\"W\n" +
+	"\x1anumen/v1/textsegment.proto\x12\bnumen.v1\"\x9e\x01\n" +
 	"\vTextSegment\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x18\n" +
 	"\aheading\x18\x02 \x01(\tR\aheading\x12\x1a\n" +
-	"\bselector\x18\x03 \x01(\tR\bselectorBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"\bselector\x18\x03 \x01(\tR\bselector\x12E\n" +
+	"\x0fline_confidence\x18\x04 \x01(\v2\x1c.numen.v1.TextLineConfidenceR\x0elineConfidence\"B\n" +
+	"\x12TextLineConfidence\x12\x16\n" +
+	"\x06length\x18\x01 \x01(\rR\x06length\x12\x14\n" +
+	"\x05score\x18\x02 \x01(\x02R\x05scoreBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_textsegment_proto_rawDescOnce sync.Once
@@ -111,16 +178,18 @@ func file_numen_v1_textsegment_proto_rawDescGZIP() []byte {
 	return file_numen_v1_textsegment_proto_rawDescData
 }
 
-var file_numen_v1_textsegment_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
+var file_numen_v1_textsegment_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_numen_v1_textsegment_proto_goTypes = []any{
-	(*TextSegment)(nil), // 0: numen.v1.TextSegment
+	(*TextSegment)(nil),        // 0: numen.v1.TextSegment
+	(*TextLineConfidence)(nil), // 1: numen.v1.TextLineConfidence
 }
 var file_numen_v1_textsegment_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	1, // 0: numen.v1.TextSegment.line_confidence:type_name -> numen.v1.TextLineConfidence
+	1, // [1:1] is the sub-list for method output_type
+	1, // [1:1] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_textsegment_proto_init() }
@@ -134,7 +203,7 @@ func file_numen_v1_textsegment_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_textsegment_proto_rawDesc), len(file_numen_v1_textsegment_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   1,
+			NumMessages:   2,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

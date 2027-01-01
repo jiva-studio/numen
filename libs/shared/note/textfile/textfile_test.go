@@ -43,6 +43,34 @@ func TestDecodeReadsWhatEncodeWrote(t *testing.T) {
 	}
 }
 
+func TestLineConfidenceDistinguishesZeroFromAnAbsentScore(t *testing.T) {
+	segments := []domain.TextSegment{
+		{Text: "年 ", Selector: `{"page":1}`, LineConfidence: &domain.LineConfidence{Length: len("年"), Score: 0}},
+		{Text: "1986\n\n", LineConfidence: &domain.LineConfidence{Length: 4, Score: 0.875}},
+		{Text: "no score"},
+	}
+	raw, err := textfile.Encode(segments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := textfile.Decode(raw)
+	if err != nil || !reflect.DeepEqual(got, segments) {
+		t.Fatalf("decoded %+v, error = %v, want %+v", got, err, segments)
+	}
+}
+
+func TestTextFileRejectsInvalidLineConfidence(t *testing.T) {
+	for _, c := range []domain.LineConfidence{{Length: 0}, {Length: 1}, {Length: 4}, {Length: 3, Score: -1}, {Length: 3, Score: 2}} {
+		if _, err := textfile.Encode([]domain.TextSegment{{Text: "年", LineConfidence: &c}}); !errors.Is(err, textfile.ErrInvalidConfidence) {
+			t.Errorf("encoding %+v: %v", c, err)
+		}
+	}
+	raw := []byte(`{"text":"年","lineConfidence":{"length":1,"score":0}}`)
+	if _, err := textfile.Decode(raw); !errors.Is(err, textfile.ErrInvalidConfidence) {
+		t.Errorf("decoding an incomplete rune: %v", err)
+	}
+}
+
 func TestEncodeRejectsASelectorThatIsNotJSON(t *testing.T) {
 	_, err := textfile.Encode([]domain.TextSegment{{Text: "a", Selector: "page 3"}})
 	if !errors.Is(err, textfile.ErrInvalidSelector) {

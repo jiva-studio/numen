@@ -18,6 +18,17 @@ func TestWriteSegmentsCarriesTextHeadingAndSelector(t *testing.T) {
 	}
 }
 
+func TestSegmentsRoundTripAnExplicitZeroScore(t *testing.T) {
+	segments := []domain.TextSegment{
+		{Text: "one ", LineConfidence: &domain.LineConfidence{Length: 3, Score: 0}},
+		{Text: "two"},
+	}
+	got := textwire.ReadSegments(textwire.WriteSegments(segments))
+	if len(got) != 2 || got[0].LineConfidence == nil || *got[0].LineConfidence != *segments[0].LineConfidence || got[1].LineConfidence != nil {
+		t.Errorf("round trip = %+v", got)
+	}
+}
+
 func TestWriteVersionCarriesTheSourceKindAndPartialState(t *testing.T) {
 	got := textwire.WriteVersion(domain.TextVersion{
 		Path: "a.mp3", PluginID: "p.x", Key: "k", Source: "q.y/s", Kind: "transcript", InputHash: "s", TextHash: "h", IsPartial: true,
