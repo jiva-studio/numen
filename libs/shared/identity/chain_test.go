@@ -134,7 +134,7 @@ func TestAppendDevice_RefusesTheRecoveryIdentityAsADevice(t *testing.T) {
 	t.Parallel()
 	a := newChain(t)
 	root := a.chain.Root()
-	device := identity.DevicePublicKey{Sign: root.Sign, Box: root.Box}
+	device := identity.DevicePublicKey(root)
 	if _, err := a.chain.AppendDevice(a.recovery, device, "Laptop", epoch()); !errors.Is(err, identity.ErrDuplicateDevice) {
 		t.Errorf("AppendDevice() error = %v, want ErrDuplicateDevice", err)
 	}
