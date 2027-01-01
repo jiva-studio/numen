@@ -8,6 +8,7 @@ import (
 	"io"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -17,7 +18,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/acpclient"
@@ -343,7 +343,7 @@ func TestRestoringAnIdleConversationSendsOnlyTheNextQuestion(t *testing.T) {
 		runner, err := New(Dependencies{
 			Sessions: launcher, LookPath: okLookPath, ToolServer: &stubToolServer{},
 			Clock: clk, Settings: stubSettings{}, Arguments: toolarguments.Codec{},
-			Bindings: contract.NewSessionStore(func(string) host.CacheStore { return cache }),
+			Bindings: contract.NewSessionStore(func(string) contract.SessionCache { return cache }),
 		})
 		if err != nil {
 			t.Fatal(err)

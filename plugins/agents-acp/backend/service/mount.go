@@ -29,7 +29,7 @@ func Mount(s *server.Server) error {
 	if endpoint, err := hostcall.ReadEnv(); err == nil {
 		listed = tools.NewClient(endpoint)
 		cache := host.NewHost(endpoint).Cache
-		bindings = contract.NewSessionStore(func(vaultID string) host.CacheStore {
+		bindings = contract.NewSessionStore(func(vaultID string) contract.SessionCache {
 			return cache.With(domain.VaultID(vaultID))
 		})
 	}

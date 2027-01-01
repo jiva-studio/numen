@@ -8,7 +8,6 @@ import (
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 )
 
 var errSessionTooLarge = errors.New("the saved session exceeds the cache limit")
@@ -19,10 +18,16 @@ const (
 	maxCacheSize = 256 << 10
 )
 
+// SessionCache is the local cache of one plugin in one vault.
+type SessionCache interface {
+	ReadCache(ctx context.Context, name string) ([]byte, bool, error)
+	WriteCache(ctx context.Context, name string, content []byte) error
+}
+
 // SessionStore associates a provider's sessions with the last completed answer of each saved chat.
 // The host gives each plugin a private cache per vault on this installation.
 type SessionStore struct {
-	cache  func(string) host.CacheStore
+	cache  func(string) SessionCache
 	mu     sync.Mutex
 	active map[chatKey]*SessionTurn
 }
@@ -49,7 +54,7 @@ type SessionTurn struct {
 }
 
 // NewSessionStore creates a store using the plugin's own cache for each named vault.
-func NewSessionStore(cache func(vaultID string) host.CacheStore) *SessionStore {
+func NewSessionStore(cache func(vaultID string) SessionCache) *SessionStore {
 	return &SessionStore{cache: cache, mu: sync.Mutex{}, active: make(map[chatKey]*SessionTurn)}
 }
 
@@ -79,7 +84,7 @@ func (s *SessionStore) Begin(ctx context.Context, request *TaskRequest, call con
 		if err := writeBindings(ctx, cache, slices.Delete(entries, i, i+1)); err != nil {
 			return nil, connection.NewStopError(connection.ReasonUnavailable)
 		}
-		if previous.matches(saved.GetParentId(), next) {
+		if previous.isMatch(saved.GetParentId(), next) {
 			turn.id = previous.Session
 		}
 		break
@@ -93,7 +98,7 @@ func canSave(key chatKey, saved *SavedTurn, call connection.Call, agent string) 
 		saved.GetAnswerId() != "" && saved.GetAnswerId() != saved.GetParentId()
 }
 
-func (b binding) matches(parentID string, next binding) bool {
+func (b binding) isMatch(parentID string, next binding) bool {
 	return parentID != "" && b.Answer == parentID && b.Connection == next.Connection &&
 		b.Agent == next.Agent && b.Model == next.Model
 }
@@ -150,7 +155,7 @@ func (s *SessionStore) ForgetVault(ctx context.Context, vaultID string) error {
 	return s.cache(vaultID).WriteCache(ctx, sessionCache, nil)
 }
 
-func readBindings(ctx context.Context, cache host.CacheStore) ([]binding, error) {
+func readBindings(ctx context.Context, cache SessionCache) ([]binding, error) {
 	raw, found, err := cache.ReadCache(ctx, sessionCache)
 	if err != nil || !found || len(raw) == 0 || len(raw) > maxCacheSize {
 		return nil, err
@@ -162,7 +167,7 @@ func readBindings(ctx context.Context, cache host.CacheStore) ([]binding, error)
 	return entries, nil
 }
 
-func writeBindings(ctx context.Context, cache host.CacheStore, entries []binding) error {
+func writeBindings(ctx context.Context, cache SessionCache, entries []binding) error {
 	data, err := json.Marshal(entries)
 	if err != nil {
 		return err

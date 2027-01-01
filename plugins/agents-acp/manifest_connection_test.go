@@ -103,10 +103,10 @@ func TestOneRequestRunsAtATimeAndAtMostEight(t *testing.T) {
 }
 
 // The plugin serves its connection types and nothing else: it is no agent provider of the host.
-func TestManifestDeclaresTheProviderServiceAlone(t *testing.T) {
+func TestManifestDeclaresProviderAndStoreCleanup(t *testing.T) {
 	shape := readConnectionShape(t)
-	if !slices.Equal(shape.Services, []string{"numen.v1.ProviderService"}) || len(shape.Capabilities) != 0 {
-		t.Errorf("services = %v, capabilities = %v, want the provider service alone", shape.Services, shape.Capabilities)
+	if !slices.Equal(shape.Services, []string{"numen.v1.ProviderService"}) || !slices.Equal(shape.Capabilities, []string{"store.cleanup"}) {
+		t.Errorf("services = %v, capabilities = %v, want the provider service and store cleanup", shape.Services, shape.Capabilities)
 	}
 }
 

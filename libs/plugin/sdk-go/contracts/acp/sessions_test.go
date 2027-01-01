@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 )
 
 type cacheFile struct {
@@ -33,7 +32,7 @@ func (c *cacheFile) WriteCache(_ context.Context, _ string, data []byte) error {
 }
 
 func createStore(cache *cacheFile) *SessionStore {
-	return NewSessionStore(func(string) host.CacheStore { return cache })
+	return NewSessionStore(func(string) SessionCache { return cache })
 }
 
 func createRequest(parent, answer string) *TaskRequest {
