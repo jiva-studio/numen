@@ -27,6 +27,7 @@ const Lifetime = 10 * time.Minute
 type Model struct {
 	Value          string   `json:"value"`
 	DisplayName    string   `json:"displayName"`
+	ResolvedModel  string   `json:"resolvedModel,omitempty"`
 	SupportsEffort bool     `json:"supportsEffort"`
 	EffortLevels   []string `json:"supportedEffortLevels"`
 }
@@ -44,9 +45,9 @@ func (m Model) GetLevels() []reasoning.Level {
 // GetFallback returns the models listed when the program does not answer.
 func GetFallback() []Model {
 	return []Model{
-		{Value: "sonnet", DisplayName: "Sonnet", SupportsEffort: false, EffortLevels: nil},
-		{Value: "opus", DisplayName: "Opus", SupportsEffort: false, EffortLevels: nil},
-		{Value: "haiku", DisplayName: "Haiku", SupportsEffort: false, EffortLevels: nil},
+		{Value: "sonnet", DisplayName: "Sonnet", ResolvedModel: "", SupportsEffort: false, EffortLevels: nil},
+		{Value: "opus", DisplayName: "Opus", ResolvedModel: "", SupportsEffort: false, EffortLevels: nil},
+		{Value: "haiku", DisplayName: "Haiku", ResolvedModel: "", SupportsEffort: false, EffortLevels: nil},
 	}
 }
 

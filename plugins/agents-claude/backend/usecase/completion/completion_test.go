@@ -3,6 +3,8 @@ package completion
 import (
 	"context"
 	"errors"
+	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -144,6 +146,61 @@ type stubModels struct {
 
 func (m stubModels) List(context.Context, string, []string, []string) ([]model.Model, bool) {
 	return m.items, !m.isFallback
+}
+
+func TestDefaultModelTitleFromClaudeCodeInitializeResponse(t *testing.T) {
+	raw, err := os.ReadFile("../../model/testdata/initialize-response.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := model.Parse(strings.NewReader(string(raw)), "r1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	subject, err := New(Dependencies{
+		Settings: new(stubSettings), Answerer: slowProgram{}, Models: stubModels{items: items},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := subject.ListModels(t.Context(), connection.Call{}, connection.OptionsQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed.Options) != len(items) {
+		t.Fatalf("model count = %d, want %d", len(listed.Options), len(items))
+	}
+	for i, option := range listed.Options {
+		title := items[i].DisplayName
+		if items[i].Value == model.DefaultName {
+			title = "Default · Sonnet 5.5"
+		}
+		if option.Value != items[i].Value || option.Title != title {
+			t.Errorf("option %d = %+v, want value %q and title %q", i, option, items[i].Value, title)
+		}
+	}
+}
+
+func TestDefaultModelTitleWithoutANameInTheCatalog(t *testing.T) {
+	for _, items := range [][]model.Model{
+		{{Value: model.DefaultName, DisplayName: "Default (recommended)"}, {Value: "sonnet", DisplayName: "Sonnet"}},
+		{{Value: model.DefaultName, DisplayName: "Default (recommended)", ResolvedModel: "custom"}, {Value: "sonnet", DisplayName: "Sonnet", ResolvedModel: "other"}},
+		{{Value: model.DefaultName, DisplayName: "Default (recommended)", ResolvedModel: "custom"}, {Value: "alias", ResolvedModel: "custom"}},
+	} {
+		subject, err := New(Dependencies{
+			Settings: new(stubSettings), Answerer: slowProgram{}, Models: stubModels{items: items},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		listed, err := subject.ListModels(t.Context(), connection.Call{}, connection.OptionsQuery{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(listed.Options) != len(items) || listed.Options[0].Title != "Default (recommended)" {
+			t.Errorf("title for %v = %+v", items, listed.Options)
+		}
+	}
 }
 
 func TestAListOfFallbackModelsIsPartial(t *testing.T) {

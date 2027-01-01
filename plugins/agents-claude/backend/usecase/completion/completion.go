@@ -102,13 +102,26 @@ func (c *Completion) ListModels(ctx context.Context, _ connection.Call, _ connec
 	}
 	models := make([]connection.Option, 0, len(programModels))
 	for _, one := range programModels {
-		title := one.DisplayName
-		if title == "" {
-			title = one.Value
-		}
-		models = append(models, connection.Option{Value: one.Value, Title: title})
+		models = append(models, connection.Option{Value: one.Value, Title: getModelTitle(one, programModels)})
 	}
 	return connection.ListedOptions{Options: models, IsPartial: !isListed}, nil
+}
+
+func getModelTitle(option model.Model, models []model.Model) string {
+	title := option.DisplayName
+	if title == "" {
+		title = option.Value
+	}
+	if option.Value != model.DefaultName || option.ResolvedModel == "" {
+		return title
+	}
+	for _, candidate := range models {
+		name := strings.TrimSpace(candidate.DisplayName)
+		if candidate.Value != model.DefaultName && candidate.ResolvedModel == option.ResolvedModel && name != "" {
+			return "Default · " + name
+		}
+	}
+	return title
 }
 
 // ListReasoningLevels lists the levels of reasoning the model of the call takes, none for a model that
