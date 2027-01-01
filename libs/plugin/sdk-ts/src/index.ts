@@ -206,6 +206,9 @@ export type {
 export type { DroppedData, DropRegistration, DropHost, DropRegistry } from './drops'
 export { editorNotePath } from './editorExtensions'
 export type {
+  EditorRenderInput,
+  EditorRenderer,
+  EditorWidget,
   EditorExtensionRegistration,
   EditorExtensionEntry,
   EditorExtensionHost,
