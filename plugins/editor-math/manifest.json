@@ -5,10 +5,7 @@
   "protocol": 1,
   "description": "plugin.description",
   "capabilities": [],
-  "targets": [
-    "desktop.notes",
-    "mobile.notes"
-  ],
+  "targets": ["desktop.notes", "mobile.notes"],
   "contributes": {
     "editor": {
       "extensions": [
@@ -22,8 +19,6 @@
     "feature": "plugin.feature",
     "category": "editor"
   },
-  "permissions": [
-    "vault:read"
-  ],
+  "permissions": ["vault:read"],
   "frontend": {}
 }
