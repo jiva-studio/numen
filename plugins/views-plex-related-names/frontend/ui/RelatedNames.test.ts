@@ -4,7 +4,6 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { RelatedName } from '../types'
 import RelatedNames from './RelatedNames.vue'
 
-/** The icon catalog loads on demand. Vue draws the icons once the lookup promises settle. */
 async function settleIcons(): Promise<void> {
   await vi.dynamicImportSettled()
   await flushPromises()
