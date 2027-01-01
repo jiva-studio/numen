@@ -30,7 +30,7 @@ func findResult(t *testing.T, found []domain.SearchResult, path string) domain.S
 func (c corpus) addVault(t *testing.T, notes map[string]string) domain.Vault {
 	t.Helper()
 	v := vaulttest.NewVault(t, notes)
-	scan := indexing.NewScan(vaultreader.Readers{}, c.db.Vaults().Repository(), c.db.Notes().Repository(), c.db.Notes().Queries(), c.db.Maintenance(), nil)
+	scan := indexing.NewScan(vaultreader.Readers{}, c.db.Vaults().Repository(), c.db.Notes().Repository(), c.db.Notes().Queries(), c.db.Maintenance(), c.db.Chunks().Sources())
 	if _, err := scan.Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}

@@ -11,10 +11,12 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/markdown"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 )
@@ -43,17 +45,6 @@ func scanAtBacklog(db *scanIndex, tokens int, backlog indexing.ScanSources) inde
 	return scan
 }
 
-// forbiddenBacklog fails the test when it is asked which sources were cut by another recipe.
-type forbiddenBacklog struct {
-	indexing.ScanSources
-	t *testing.T
-}
-
-func (b forbiddenBacklog) GetSourcesWithOtherRecipe(context.Context, domain.VaultID, domain.SourceKind, []string, int) ([]string, error) {
-	b.t.Error("a scan that does not know the chunk size asked for the paths to cut again")
-	return nil, nil
-}
-
 // emptyBacklog names no note cut by another recipe.
 type emptyBacklog struct {
 	indexing.ScanSources
@@ -79,6 +70,56 @@ func runScan(t *testing.T, scan indexing.Scan, v domain.Vault) vaultreading.Scan
 		t.Fatal(err)
 	}
 	return res
+}
+
+func TestScanIndexesNumericAndCodePassagesOnce(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	const prefix = "---\ntitle: Архив\n---\n  "
+	notes := map[string]string{
+		"year.md": "1986",
+		"id.md":   "93800124",
+		"code.md": "x:=f(42);",
+	}
+	files := make(map[string]string, len(notes))
+	for path, body := range notes {
+		files[path] = prefix + body + "\n"
+	}
+	v, db := vaulttest.NewVault(t, files), openIndex(t)
+	scan := scanAt(db, 0)
+	runScan(t, scan, v)
+	reader, err := (vaultreader.Readers{}).Open(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, raw := range files {
+		ref, err := reader.StatFile(ctx, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stale := domain.NoteChunks{Note: markdown.Parse(ref, []byte(raw)), Recipe: "other-reader"}
+		if err := db.Notes().Repository().Save(ctx, v.ID, []domain.NoteChunks{stale}); err != nil {
+			t.Fatal(err)
+		}
+		if got := searchNotes(t, db, v, notes[path]); len(got) != 0 {
+			t.Fatalf("index already found %q in %v", notes[path], got)
+		}
+	}
+	if res := runScan(t, scan, v); res.Indexed != len(notes) {
+		t.Fatalf("recut %d notes, want %d", res.Indexed, len(notes))
+	}
+	if res := runScan(t, scan, v); res.Indexed != 0 || res.Unchanged != len(notes) {
+		t.Fatalf("second scan: %+v", res)
+	}
+	for path, body := range notes {
+		found, err := db.Chunks().Search().FindLexical(ctx, v.ID, source.LexicalQuery{Text: body, Limit: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(found) != 1 || found[0].Path != path || found[0].Start != len(prefix) || found[0].Length != len(body) {
+			t.Errorf("search for %q returned %+v, want %s at byte %d for %d bytes", body, found, path, len(prefix), len(body))
+		}
+	}
 }
 
 func TestAScanChunksEveryNoteOfAnotherChunkSizeAndNoNoteOnTheNextScan(t *testing.T) {
@@ -122,12 +163,12 @@ func TestAScanWithNoCheckGivenReadsNoUnchangedNoteWhateverItsSize(t *testing.T) 
 	}
 }
 
-func TestAScanWithoutAChunkSizeNeitherAsksForRecutPathsNorReadsAnyNote(t *testing.T) {
+func TestScanSkipsSizeChangesWithoutAModel(t *testing.T) {
 	t.Parallel()
 	v, db := newOrchardVault(t), openIndex(t)
 	runScan(t, scanAt(db, 512), v)
 
-	scan := scanAtBacklog(db, 0, forbiddenBacklog{ScanSources: db.Chunks().Sources(), t: t})
+	scan := scanAt(db, 0)
 	if res := runScan(t, scan, v); res.Indexed != 0 || res.Unchanged != 3 {
 		t.Errorf("indexed %d, unchanged %d; want 0 and 3", res.Indexed, res.Unchanged)
 	}

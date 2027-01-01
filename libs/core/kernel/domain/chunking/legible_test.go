@@ -1,6 +1,10 @@
 package chunking
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+)
 
 // A CJK paragraph carries no spaces, so it is one word from end to end. The
 // sentence punctuation inside it is not OCR noise, and the defaults must not
@@ -23,6 +27,13 @@ func TestMixedScriptNoiseStaysDirty(t *testing.T) {
 	defaults := Legibility{}.resolve()
 	if isLegible(noisy, defaults) {
 		t.Errorf("%q passed the thresholds", noisy)
+	}
+}
+
+func TestFileVersionsKeepTheNoiseChecks(t *testing.T) {
+	doc := domain.NewVersionText(domain.TextVersion{Kind: "recognition"}, []domain.TextSegment{{Text: noise}})
+	if chunks := CutVersion(doc, Sizes{}, Legibility{}); len(chunks) != 0 {
+		t.Errorf("a noisy version produced %+v", chunks)
 	}
 }
 

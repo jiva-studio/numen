@@ -71,8 +71,7 @@ func (u Scan) ScanWithProgress(ctx context.Context, v domain.Vault, onProgress f
 }
 
 // Execute traverses the vault once.
-// Only files whose size or modification time differ from what the index holds
-// are read and parsed, which keeps a scan of an unchanged vault cheap.
+// A scan reads changed files and notes that need a new cut.
 // One walk of a vault runs at a time among the scans sharing its turns. A walk
 // writes in groups, so its copy of a note lands last however early it was read.
 func (u Scan) Execute(ctx context.Context, v domain.Vault) (vaultreading.ScanResult, error) {
@@ -162,10 +161,13 @@ func (u Scan) readWalk(ctx context.Context, v domain.Vault) (vaultWalk, error) {
 }
 
 func (u Scan) getRecutPaths(ctx context.Context, v domain.Vault) (map[string]bool, error) {
-	if !u.ShouldRecut {
+	if u.ShouldRebuildIndex {
 		return nil, nil
 	}
-	recipes := []string{u.Cut.Recipe(), chunking.GetTextVersionRecipe(u.Cut.Sizes)}
+	recipes := chunking.GetNoteReaders()
+	if u.ShouldRecut {
+		recipes = []string{u.Cut.Recipe(), chunking.GetTextVersionRecipe(u.Cut.Sizes)}
+	}
 	paths, err := u.sources.GetSourcesWithOtherRecipe(ctx, v.ID, domain.KindNote, recipes, math.MaxInt32)
 	if err != nil {
 		return nil, fmt.Errorf("the notes of %s chunked with another method cannot be read: %w", v.Name, err)

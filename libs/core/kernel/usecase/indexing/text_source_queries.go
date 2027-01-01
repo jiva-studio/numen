@@ -26,5 +26,6 @@ type RemovalLookup interface {
 // SourceBacklog answers which sources of one kind still need their text cut.
 type SourceBacklog interface {
 	GetUnchunkedSources(ctx context.Context, vaultID domain.VaultID, kind domain.SourceKind, limit int) ([]string, error)
+	// A recipe ending in a slash accepts all sizes of that reader.
 	GetSourcesWithOtherRecipe(ctx context.Context, vaultID domain.VaultID, kind domain.SourceKind, recipes []string, limit int) ([]string, error)
 }
