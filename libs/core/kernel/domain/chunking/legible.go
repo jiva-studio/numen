@@ -6,14 +6,6 @@ import (
 	"unicode/utf8"
 )
 
-// ForTrustedText keeps an explicit policy and skips both quality checks by default.
-func (l Legibility) ForTrustedText() Legibility {
-	if l == (Legibility{}) {
-		return Legibility{Alphabetic: -1, Dirty: -1}
-	}
-	return l
-}
-
 func isLegible(chunk string, reads Legibility) bool {
 	if reads.Alphabetic < 0 && reads.Dirty < 0 {
 		return strings.TrimSpace(chunk) != ""

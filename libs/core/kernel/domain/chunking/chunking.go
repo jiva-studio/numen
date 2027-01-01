@@ -71,8 +71,8 @@ type Sizes struct {
 	Limit int
 }
 
-// Legibility is what makes a chunk legible enough to index. A zero field takes
-// its default, and a negative one disables the threshold.
+// Legibility is an optional pair of thresholds. The zero value disables both.
+// An explicit policy uses the default for a zero field and disables a negative one.
 type Legibility struct {
 	Alphabetic float64
 
@@ -340,6 +340,9 @@ func (s Sizes) Resolve() Sizes {
 }
 
 func (l Legibility) resolve() Legibility {
+	if l == (Legibility{}) {
+		return Legibility{Alphabetic: -1, Dirty: -1}
+	}
 	if l.Alphabetic == 0 {
 		l.Alphabetic = DefaultAlphabetic
 	}

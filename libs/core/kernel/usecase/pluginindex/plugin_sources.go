@@ -217,7 +217,7 @@ func publishText(ctx context.Context, u *PluginSources, v domain.Vault, update P
 	doc := domain.NewVersionText(domain.TextVersion{}, []domain.TextSegment{{Text: text.Text}})
 	src := getSource(u.clock, path, update.Hash, text.Text)
 	src.Recipe = recipe
-	extraction := domain.SourceChunks{Source: src, Chunks: chunking.CutVersion(doc, cut.Sizes, cut.Legibility.ForTrustedText())}
+	extraction := domain.SourceChunks{Source: src, Chunks: chunking.CutVersion(doc, cut.Sizes, cut.Legibility)}
 	err = u.commit(ctx, v.ID, update, func() error {
 		return u.index.SaveExtraction(ctx, v.ID, extraction)
 	})

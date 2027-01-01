@@ -8,7 +8,7 @@ import (
 )
 
 func BenchmarkIsLegible(b *testing.B) {
-	thresholds := Legibility{}.resolve()
+	thresholds := Legibility{Alphabetic: DefaultAlphabetic, Dirty: DefaultDirty}
 	smallText := line(50)
 	largeText := line(200)
 	multilingualText := strings.Repeat(latin+" "+cyrillic+" "+sanskrit+" ", 5)
