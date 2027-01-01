@@ -45,9 +45,9 @@ func (m Model) GetLevels() []reasoning.Level {
 // GetFallback returns the models listed when the program does not answer.
 func GetFallback() []Model {
 	return []Model{
-		{Value: "sonnet", DisplayName: "Sonnet", SupportsEffort: false, EffortLevels: nil},
-		{Value: "opus", DisplayName: "Opus", SupportsEffort: false, EffortLevels: nil},
-		{Value: "haiku", DisplayName: "Haiku", SupportsEffort: false, EffortLevels: nil},
+		{Value: "sonnet", DisplayName: "Sonnet", ResolvedModel: "", SupportsEffort: false, EffortLevels: nil},
+		{Value: "opus", DisplayName: "Opus", ResolvedModel: "", SupportsEffort: false, EffortLevels: nil},
+		{Value: "haiku", DisplayName: "Haiku", ResolvedModel: "", SupportsEffort: false, EffortLevels: nil},
 	}
 }
 
