@@ -10,11 +10,12 @@
  * announces it.
  * The optional `before` slot holds what the person already saw and the next message, above the arriving answer.
  */
-import { Prose, Spinner } from '@numen/ui'
+import { Prose } from '@numen/ui'
 import { computed, useTemplateRef } from 'vue'
 import { finishMarks } from '@/shared/lib/markdown'
 import type { AnswerCardProps } from './AnswerCard.types'
 import AnswerCardAction from './AnswerCardAction.vue'
+import AnswerCardStep from './AnswerCardStep.vue'
 import { useAnswerHeight } from './useAnswerHeight'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -76,11 +77,8 @@ function onAct(id: string): void {
           :unresolved="unresolved"
           @follow="onFollow"
         />
-        <p v-if="isRunning" class="answer-card__step">
-          <Spinner />
-          <span>{{ step }}</span>
-        </p>
-        <p v-else-if="note" class="answer-card__step">{{ note }}</p>
+        <AnswerCardStep v-if="isRunning" :text="step" :is-running="true" />
+        <AnswerCardStep v-else-if="note" :text="note" :is-running="false" />
       </div>
     </div>
     <Transition name="answer-card-actions">
@@ -202,15 +200,6 @@ function onAct(id: string): void {
 .answer-card__text > :deep(.prose-numen) {
   font-size: var(--numen-phone-text);
   line-height: var(--numen-line-height-relaxed);
-}
-
-.answer-card__step {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0.75rem 0 0;
-  color: var(--numen-hushed);
-  font-size: 0.9375rem;
 }
 
 /* The text fades out at the bottom too; at its end the fade lies below the last line. */
