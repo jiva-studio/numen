@@ -3,8 +3,9 @@ import type { Timer } from '@numen/mobile-ui'
 import { asFailure, asValue, type Result } from '@numen/result'
 import type { SubscriptionApi } from '@/entities/subscription'
 import type { StorePurchases } from '../api/storePurchases'
-import { getOfferedPlans, type PlanOffer } from '../lib/offeredPlans'
+import type { PlanOffer } from '../lib/offeredPlans'
 import type { PurchaseNotice, TimeoutReason } from './purchaseNotice'
+import { useMarkedOffers } from './useMarkedOffers'
 
 interface PlanOfferApis {
   readonly purchases: StorePurchases
@@ -34,7 +35,8 @@ async function readProducts(
 
 /**
  * The plans the store sells and what the page shows without them. `problem` is why the last purchase failed, and
- * `hasOtherPurchase` is true while the store lists a purchase of another identity; the steps of a purchase write both.
+ * `hasOtherPurchase` is true while the store lists a purchase that is not known to be of this identity; the steps of a
+ * purchase write both. `refreshPurchases` reads only the purchases of the store.
  * `loadOffers` does nothing while `isBusy` is true. When no offers are known 20 seconds after its start, the notice names
  * the call that did not answer; a later answer still replaces it.
  */
@@ -45,9 +47,8 @@ export function usePlanOffers(
   const loaded = shallowRef<readonly PlanOffer[]>()
   const failure = ref<PurchaseNotice>()
   const problem = ref<PurchaseNotice>()
-  const hasOtherPurchase = ref(false)
-  const plans = computed(() => subscription.known.value?.plans ?? [])
-  const offers = computed(() => loaded.value && getOfferedPlans(plans.value, loaded.value))
+  const marked = useMarkedOffers(purchases, subscription, loaded)
+  const { offers, hasOtherPurchase, isPaidForOther, refreshPurchases } = marked
   let loads = 0
   let limit: number | undefined
   let awaited: TimeoutReason = 'purchasesTimedOut'
@@ -89,12 +90,7 @@ export function usePlanOffers(
     loaded.value = found.ok ? found.value : []
     failure.value = getFailure(found) ?? getFailure(listed)
     problem.value = undefined
-    if (listed.ok) {
-      // The server can refuse a purchase for another identity before the store lists it as acknowledged.
-      hasOtherPurchase.value = listed.value.some(
-        (one) => one.isAcknowledged || hasOtherPurchase.value,
-      )
-    }
+    if (listed.ok) marked.applyPurchases(listed.value)
   }
 
   function clearOffers(): void {
@@ -109,10 +105,10 @@ export function usePlanOffers(
     if (purchases.isUnconfirmed.value) return { reason: 'unconfirmed' }
     if (problem.value) return problem.value
     if (failure.value) return failure.value
-    if (hasOtherPurchase.value) return undefined
+    if (isPaidForOther.value) return undefined
     return offers.value?.length === 0 ? { reason: 'notOffered' } : undefined
   })
-  const isPaidForOtherIdentity = computed(() => hasOtherPurchase.value && !notice.value)
+  const isPaidForOtherIdentity = computed(() => isPaidForOther.value && !notice.value)
   onScopeDispose(stopLimit)
 
   return {
@@ -122,6 +118,7 @@ export function usePlanOffers(
     problem,
     hasOtherPurchase,
     loadOffers,
+    refreshPurchases,
     clearOffers,
   }
 }

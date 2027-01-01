@@ -2,8 +2,9 @@
 /**
  * The plans Numen Account sells, for a month or for a year: the period is chosen in a segmented control above the
  * list, the yearly one with its saving, and the prices change in place. Each plan says what it gives in a month; the
- * current plan is marked and not offered. A tap on another asks first, in a sheet that says the price, that the
- * subscription renews by itself and how to cancel it; its button starts the purchase, and no plan takes a tap while one
+ * current plan, and the one that follows it at the end of the period, are marked and not offered. A tap on another asks
+ * first, in a sheet that says when a change takes effect, the price, that the subscription renews by itself and how to
+ * cancel it; its button starts the purchase, and no plan takes a tap while one
  * runs. A plan chosen on the page of the app in the store is asked about in the same way, once it can be bought. The
  * prices are of the store: a placeholder stands for the plans until they are known, and a card says why none can be
  * bought, unless the phone cannot buy at all. A store account that already pays for another identity is offered no plans.
@@ -11,6 +12,7 @@
 import { computed, watch } from 'vue'
 import { ActionSheet, SegmentedControl, SettingsGroup, ValueRow } from '@numen/mobile-ui'
 import { formatBytes, reportFailure, runInBackground } from '@numen/ui'
+import { formatSubscriptionDate } from '@/entities/subscription'
 import {
   PurchaseNoticeCard,
   useAskedPlan,
@@ -26,11 +28,12 @@ import PlansPlaceholder from './PlansPlaceholder.vue'
 const props = defineProps<{ sub: SubscriptionState }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { isYearly, chosenPlan } = props.sub.state
+const { isYearly, chosenPlan, canChangePlan: isChange } = props.sub.state
 const { storeName, offers, notice, isPaidForOtherIdentity, isBusy } = props.sub.purchase
 const plans = computed(() => offers.value ?? [])
 const asked = useAskedPlan(props.sub.purchase, chosenPlan)
-const isChange = computed(() => props.sub.state.subscription.value?.state === 'active')
+const date = computed(() => formatSubscriptionDate(props.sub.state.subscription.value?.date ?? ''))
+const listTitle = computed(() => (isChange.value ? '' : t('settings.subscription.choosePlan')))
 const shown = computed(() => plans.value.filter((one) => one.isYearly === isYearly.value))
 const awaitedCount = computed(
   () => props.sub.state.plans.value.filter((one) => one.storeProduct && one.isYearly === isYearly.value).length,
@@ -74,8 +77,15 @@ function onSubscribe(): void {
 }
 
 /* -------------------------------- Helpers --------------------------------- */
-function isCurrent(plan: OfferedPlan): boolean {
-  return isChange.value && plan.id === props.sub.plan.value?.id
+function getDetail(plan: OfferedPlan): string {
+  if (plan.standing === 'current') return t('settings.subscription.currentPlan')
+  if (plan.standing === 'next') return t('settings.subscription.startsOn', { date: date.value })
+  return t('settings.subscription.planDetail', { multiple: plan.usageMultiple, size: formatBytes(plan.quotaBytes) })
+}
+
+function getQuestionText({ price, start, isYearly: isForYear }: OfferedPlan): string {
+  const renewal = t('settings.subscription.autoRenew', { price, period: isForYear ? 'year' : 'month' })
+  return start ? `${t('settings.subscription.changeStart', { start, date: date.value })} ${renewal}` : renewal
 }
 </script>
 
@@ -87,16 +97,17 @@ function isCurrent(plan: OfferedPlan): boolean {
       :label="t('settings.subscription.billingPeriod')"
       :segments="periods"
     />
-    <PlansPlaceholder v-if="!offers" :count="awaitedCount" data-testid="plans-placeholder" />
-    <SettingsGroup v-else :title="isChange ? t('settings.subscription.changePlan') : t('settings.subscription.choosePlan')">
+    <PlansPlaceholder v-if="!offers" :title="listTitle" :count="awaitedCount" data-testid="plans-placeholder" />
+    <SettingsGroup v-else :title="listTitle">
       <ValueRow
         v-for="plan in shown"
         :key="plan.id"
         :title="plan.name"
-        :detail="isCurrent(plan) ? t('settings.subscription.currentPlan') : t('settings.subscription.planDetail', { multiple: plan.usageMultiple, size: formatBytes(plan.quotaBytes) })"
+        :detail="getDetail(plan)"
         :value="plan.price"
         :value-detail="plan.isYearly ? t('settings.subscription.perYear') : t('settings.subscription.perMonth')"
-        :is-static="isCurrent(plan)"
+        is-choice
+        :is-static="plan.standing !== undefined"
         :aria-disabled="isBusy || undefined"
         data-testid="plan"
         @open="onChoose(plan)"
@@ -109,9 +120,7 @@ function isCurrent(plan: OfferedPlan): boolean {
     v-if="asked"
     open
     :title="isChange ? t('settings.subscription.switchQuestion', { name: askedName }) : askedName"
-    :detail="
-      t('settings.subscription.autoRenew', { price: asked.price, period: asked.isYearly ? 'year' : 'month' })
-    "
+    :detail="getQuestionText(asked)"
     :items="[]"
     :cancel-label="t('common.cancel')"
     :done-label="isChange ? t('settings.subscription.switchTo', { name: askedName }) : t('settings.subscription.subscribe')"

@@ -4,12 +4,14 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
 import com.android.billingclient.api.BillingClient.BillingResponseCode;
+import com.android.billingclient.api.BillingFlowParams.ProductDetailsParams.SubscriptionProductReplacementParams.ReplacementMode;
 import com.android.billingclient.api.Purchase.PurchaseState;
 import java.util.List;
 import md.numen.notes.PlayBillingMapping.Answer;
 import md.numen.notes.PlayBillingMapping.FailureReason;
 import md.numen.notes.PlayBillingMapping.PlanOffer;
 import md.numen.notes.PlayBillingMapping.PurchaseUpdate;
+import md.numen.notes.PlayBillingMapping.Replacement;
 import md.numen.notes.PlayBillingMapping.StoreOffer;
 import md.numen.notes.PlayBillingMapping.StorePrice;
 import md.numen.notes.PlayBillingMapping.StorePurchase;
@@ -94,6 +96,27 @@ public class PlayBillingMappingTest {
                 createBasePlan(PRODUCT, "monthly", MONTHLY), createTrial(PRODUCT, "yearly", FREE, YEARLY));
 
         assertNull(PlayBillingMapping.getOfferToken(offers, PRODUCT, "yearly"));
+    }
+
+    private static void assertReplacementMode(int expected, String name) {
+        assertEquals(
+                new Replacement("running", PRODUCT, expected),
+                PlayBillingMapping.getReplacement("running", PRODUCT, name));
+    }
+
+    @Test
+    public void replacementHasTheModeThePageNames() {
+        assertReplacementMode(ReplacementMode.CHARGE_PRORATED_PRICE, "chargeProratedPrice");
+        assertReplacementMode(ReplacementMode.WITH_TIME_PRORATION, "withTimeProration");
+        assertReplacementMode(ReplacementMode.WITHOUT_PRORATION, "withoutProration");
+    }
+
+    @Test
+    public void incompleteReplacementIsNone() {
+        assertNull(PlayBillingMapping.getReplacement("", PRODUCT, "withTimeProration"));
+        assertNull(PlayBillingMapping.getReplacement("running", "", "withTimeProration"));
+        assertNull(PlayBillingMapping.getReplacement("running", PRODUCT, ""));
+        assertNull(PlayBillingMapping.getReplacement("running", PRODUCT, "deferred"));
     }
 
     @Test

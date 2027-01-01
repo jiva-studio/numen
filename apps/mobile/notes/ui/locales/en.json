@@ -454,6 +454,8 @@
   "settings.subscription.subscribe": "Subscribe",
   "settings.subscription.switchQuestion": "Switch to {name}?",
   "settings.subscription.switchTo": "Switch to {name}",
+  "settings.subscription.changeStart": "{start, select, atOnce {The new plan starts at once.} chargedAtPeriodEnd {You pay the new price from {date}.} other {The new plan starts on {date}.}}",
+  "settings.subscription.startsOn": "Starts on {date}",
   "settings.subscription.renews": "Renews",
   "settings.subscription.ends": "Ends",
   "settings.subscription.renewPlan": "Renew {name}",

@@ -107,6 +107,31 @@ describe('a confirmed purchase', () => {
   })
 })
 
+describe('the report of a change that starts later', () => {
+  it('finishes the purchase and reads the subscription, and calls no listener', async () => {
+    const { core, finished, purchases, subscription } = await createChangingTokenPhone()
+    const listener = vi.fn()
+    purchases.watchConfirmed(listener)
+
+    await purchases.plans.reportChange(BOUGHT)
+
+    expect(listReports(core)).toHaveLength(1)
+    expect(finished).toStrictEqual(['invented-id'])
+    expect(subscription.current.value?.planId).toBe('plus-month')
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('without an answer leaves nothing unconfirmed: the store has made the change', async () => {
+    const { core, finished, purchases } = await createChangingTokenPhone()
+    failReports(core)
+
+    await purchases.plans.reportChange(BOUGHT)
+
+    expect(purchases.isUnconfirmed.value).toBe(false)
+    expect(finished).toStrictEqual([])
+  })
+})
+
 describe('the purchases Google lists', () => {
   it('are each reported while the account server has not confirmed them', async () => {
     const second = { ...PAID, purchaseToken: 'invented-second' }
@@ -184,6 +209,7 @@ async function createChangingTokenPhone() {
     getPurchases: async () => {
       reads += 1
       const purchase = {
+        productId: 'numen_plus_monthly',
         purchaseId: 'invented-id',
         purchaseToken: `invented-read-${String(reads)}`,
         isAcknowledged: finished.includes('invented-id'),
@@ -204,7 +230,7 @@ describe('a purchase whose token differs between two reads', () => {
   it('is sent with the name of its store and the token of the call', async () => {
     const { core, purchases } = await createChangingTokenPhone()
 
-    await purchases.prepare('plus-month')
+    await purchases.plans.prepare('plus-month')
     await purchases.report(BOUGHT)
     await purchases.restore(BOUGHT)
 

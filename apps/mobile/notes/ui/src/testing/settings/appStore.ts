@@ -1,7 +1,8 @@
 /**
  * The App Store in memory in place of the native plugin AppStore: the plans it sells in euros, the sheet of a purchase, the
  * subscriptions the Apple Account pays for and the sheet that manages them. A purchase is unfinished until the page
- * finishes it. The tokens and the prices are invented.
+ * finishes it. It stays the same when its plan changes: a higher plan replaces its product at once, and any other one is
+ * what it renews as. The tokens and the prices are invented.
  */
 import type { createAppStoreApi } from '@/features/store-purchase'
 import {
@@ -12,6 +13,7 @@ import {
   rejectWith,
   type MemoryPurchase,
   type MemoryStoreSetup,
+  type PlanChangeEnd,
 } from './memoryStore'
 
 type AppStorePlugin = NonNullable<Parameters<typeof createAppStoreApi>[1]>
@@ -34,6 +36,26 @@ const APP_OFFERS: readonly PlanOffer[] = [
   createOffer('numen_light_monthly', '', 6),
 ]
 
+/** The levels of the subscription group, the highest first. */
+const LEVELS = ['ultra', 'max', 'plus', 'light']
+
+const getLevel = (productId: string): number =>
+  LEVELS.findIndex((level) => productId.startsWith(`numen_${level}_`))
+
+function changeProduct(
+  { productId }: AppStoreRequest,
+  purchases: readonly MemoryPurchase[],
+): PlanChangeEnd | undefined {
+  const running = purchases.at(0)
+  if (!running) return undefined
+  const { purchaseToken, purchasedAt } = running
+  const changed =
+    getLevel(productId) < getLevel(running.productId)
+      ? { productId, purchaseToken, purchasedAt, isAcknowledged: false }
+      : { ...running, nextProductId: productId }
+  return { purchases: [changed, ...purchases.slice(1)], purchaseToken }
+}
+
 export const getPurchaseId = (purchaseToken: string): string => `id-of-${purchaseToken}`
 
 /** `openLink` opens an address outside the app. */
@@ -41,7 +63,11 @@ export function createAppStore(
   setup: MemoryStoreSetup = {},
   openLink: (url: string) => void = () => undefined,
 ) {
-  const { answers, settle, ...memory } = createMemoryStore<AppStoreRequest>(APP_OFFERS, setup)
+  const { answers, settle, ...memory } = createMemoryStore<AppStoreRequest>(
+    APP_OFFERS,
+    setup,
+    changeProduct,
+  )
   const { state, calls } = memory
   const choiceListeners = new Set<(event: PlanChoiceEvent) => void>()
   /** The purchases a sync adds to the listed ones. */

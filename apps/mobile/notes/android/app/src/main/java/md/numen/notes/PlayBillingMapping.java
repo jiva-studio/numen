@@ -1,6 +1,7 @@
 package md.numen.notes;
 
 import com.android.billingclient.api.BillingClient.BillingResponseCode;
+import com.android.billingclient.api.BillingFlowParams.ProductDetailsParams.SubscriptionProductReplacementParams.ReplacementMode;
 import com.android.billingclient.api.Purchase.PurchaseState;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,9 @@ final class PlayBillingMapping {
             boolean isAcknowledged,
             boolean isSuspended,
             long purchasedAt) {}
+
+    /** Replacement is the purchase a new one takes the place of; mode is a ReplacementMode. */
+    record Replacement(String purchaseToken, String productId, int mode) {}
 
     /** Answer is what a report of Google means for the running purchase call; NONE leaves the call as it is. */
     enum Answer { NONE, PURCHASED, CANCELLED, FAILED }
@@ -94,6 +98,24 @@ final class PlayBillingMapping {
             }
         }
         return null;
+    }
+
+    /** Returns the replacement the page asked for, or null when a part of it is missing or its mode is not known. */
+    static Replacement getReplacement(String purchaseToken, String productId, String modeName) {
+        int mode = getReplacementMode(modeName);
+        if (purchaseToken.isEmpty() || productId.isEmpty() || mode == ReplacementMode.UNKNOWN_REPLACEMENT_MODE) {
+            return null;
+        }
+        return new Replacement(purchaseToken, productId, mode);
+    }
+
+    private static int getReplacementMode(String name) {
+        return switch (name) {
+            case "chargeProratedPrice" -> ReplacementMode.CHARGE_PRORATED_PRICE;
+            case "withTimeProration" -> ReplacementMode.WITH_TIME_PRORATION;
+            case "withoutProration" -> ReplacementMode.WITHOUT_PRORATION;
+            default -> ReplacementMode.UNKNOWN_REPLACEMENT_MODE;
+        };
     }
 
     /** Returns the purchases in the state PURCHASED, suspended ones too. */

@@ -53,6 +53,7 @@ export function useSettingsScreen(
     apis.purchases.watchConfirmed(() => {
       if (!subscription.plan.value || subscription.isBuying.value || nav.page.value === 'thanks')
         return
+      if (nav.page.value === 'plans') nav.back()
       nav.open('subscription')
       nav.open('thanks')
     }),

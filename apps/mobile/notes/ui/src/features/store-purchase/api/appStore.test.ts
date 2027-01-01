@@ -6,7 +6,7 @@ type AppStorePlugin = NonNullable<Parameters<typeof createAppStoreApi>[1]>
 
 const SUBSCRIPTIONS = 'https://apps.apple.com/account/subscriptions'
 const REFERENCE = { purchaseId: '1000', purchaseToken: 'signed-1', purchaserId: 'purchaser-1' }
-const PURCHASE = { ...REFERENCE, isAcknowledged: false, purchasedAt: 1_000 }
+const PURCHASE = { ...REFERENCE, productId: 'numen_plus_monthly', isAcknowledged: false, purchasedAt: 1_000 }
 
 function createPlugin() {
   const remove = vi.fn(() => Promise.resolve())
@@ -41,6 +41,11 @@ describe('createAppStoreApi', () => {
       productId: 'numen_plus_monthly',
       basePlanId: '',
       purchaserId: 'purchaser-1',
+      replaced: {
+        productId: 'numen_light_monthly',
+        purchaseToken: 'signed-0',
+        change: { tier: 'higher', isSamePeriod: true },
+      },
     })
 
     expect(bought).toStrictEqual({

@@ -13,8 +13,19 @@ type PlayPurchaseResult =
   | { readonly result: 'purchased'; readonly purchaseToken: string }
   | { readonly result: 'cancelled' }
 
+/** How Google replaces a purchase, by the names PlayBillingMapping.java reads. */
+type ReplacementMode = 'chargeProratedPrice' | 'withTimeProration' | 'withoutProration'
+
+/** The last three are given together: the purchase Google replaces. */
+interface PlayPurchaseRequest extends Omit<PurchaseRequest, 'replaced'> {
+  readonly oldPurchaseToken?: string
+  readonly oldProductId?: string
+  readonly replacementMode?: ReplacementMode
+}
+
 /** A paid subscription of the Google account, one on hold too; `purchasedAt` is in Unix milliseconds. */
 interface PlayPurchase {
+  readonly productId: string
   readonly purchaseToken: string
   readonly isAcknowledged: boolean
   readonly purchasedAt: number
@@ -24,7 +35,7 @@ export interface PlayBillingPlugin {
   /** Leaves out a product Google does not return. */
   getOffers(request: { productIds: readonly string[] }): Promise<{ offers: PlanOffer[] }>
   /** Rejects while another purchase runs. */
-  purchase(request: PurchaseRequest): Promise<PlayPurchaseResult>
+  purchase(request: PlayPurchaseRequest): Promise<PlayPurchaseResult>
   getPurchases(): Promise<{ purchases: PlayPurchase[] }>
   /** Tells of a purchase that no running `purchase` waits for. */
   addListener(event: 'purchasesChanged', listener: () => void): Promise<PluginListenerHandle>
@@ -48,6 +59,33 @@ const addPurchaseId = <T extends { readonly purchaseToken: string }>(purchase: T
   purchaseId: purchase.purchaseToken,
 })
 
+function createPlayRequest({
+  productId,
+  basePlanId,
+  purchaserId,
+  replaced,
+}: PurchaseRequest): PlayPurchaseRequest {
+  if (!replaced) return { productId, basePlanId, purchaserId }
+  return {
+    productId,
+    basePlanId,
+    purchaserId,
+    oldPurchaseToken: replaced.purchaseToken,
+    oldProductId: replaced.productId,
+    replacementMode: getReplacementMode(productId, replaced),
+  }
+}
+
+function getReplacementMode(
+  productId: string,
+  { productId: oldProductId, change }: NonNullable<PurchaseRequest['replaced']>,
+): ReplacementMode {
+  // Between the base plans of one product Google takes only this mode and the one that charges the full price at once.
+  if (productId === oldProductId) return 'withoutProration'
+  // Google takes this mode only when the price for the same time goes up.
+  return change.tier === 'higher' && change.isSamePeriod ? 'chargeProratedPrice' : 'withTimeProration'
+}
+
 function getManageAddress(subscriptionsUrl: string, productId: string): string {
   if (productId === '') return subscriptionsUrl
   return `${subscriptionsUrl}?sku=${encodeURIComponent(productId)}&package=md.numen.notes`
@@ -68,7 +106,7 @@ export function createPlayBillingApi(
       readAnswer(plugin.getOffers({ productIds }).then(({ offers }) => offers)),
     purchase: (request) =>
       readAnswer(
-        plugin.purchase(request).then((answer) =>
+        plugin.purchase(createPlayRequest(request)).then((answer) =>
           answer.result === 'purchased'
             ? {
                 result: answer.result,

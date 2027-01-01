@@ -11,6 +11,7 @@ const OFFER: PlanOffer = {
   currency: 'EUR',
 }
 const PURCHASE = {
+  productId: 'sync_100gb',
   purchaseToken: 'token-1',
   isAcknowledged: false,
   purchasedAt: 1_700_000_000_000,
@@ -81,6 +82,32 @@ describe('createPlayBillingApi purchase', () => {
     })
     expect(plugin.purchase).toHaveBeenCalledExactlyOnceWith(REQUEST)
   })
+
+  it.each([
+    ['a higher plan of the same period', 'sync_1tb', 'higher', true, 'chargeProratedPrice'],
+    ['a higher plan of the other period', 'sync_1tb', 'higher', false, 'withTimeProration'],
+    ['a lower plan', 'sync_10gb', 'lower', true, 'withTimeProration'],
+    ['the other period of the same plan', 'sync_100gb', 'same', false, 'withoutProration'],
+  ] as const)(
+    'names the purchase Google replaces and how for %s',
+    async (_plan, productId, tier, isSamePeriod, replacementMode) => {
+      const { api, plugin } = createPlugin()
+      const offer = { productId, basePlanId: 'yearly', purchaserId: 'purchaser-1' }
+      const change = { tier, isSamePeriod }
+
+      await api.purchase({
+        ...offer,
+        replaced: { productId: 'sync_100gb', purchaseToken: 'token-1', change },
+      })
+
+      expect(plugin.purchase).toHaveBeenCalledExactlyOnceWith({
+        ...offer,
+        oldPurchaseToken: 'token-1',
+        oldProductId: 'sync_100gb',
+        replacementMode,
+      })
+    },
+  )
 
   it('returns a cancelled purchase as an answer, not as a failure', async () => {
     const { api } = createPlugin()

@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 import { createSubscription } from '@/testing/settings/phone'
 import { createAppStoreSubscription, createPlaySubscription } from '@/testing/settings/playSubscription'
+import { PAID_BEFORE } from '@/testing/settings/purchasePhone'
 import { getCanvas, SETTINGS_STORY, type SettingsKnobs } from '@/testing/settings/settingsStory'
 
 const meta: Meta<SettingsKnobs> = { title: 'Screens/Phone/Subscription/Subscription page', ...SETTINGS_STORY }
@@ -17,10 +18,22 @@ const LIGHT = {
   quotaBytes: 2 * 2 ** 30,
   usedBytes: 0.6 * 2 ** 30,
 }
+
+async function askAboutPlan(canvasElement: HTMLElement, name: string, start: RegExp): Promise<void> {
+  const row = await getCanvas(canvasElement).findByRole('button', { name: new RegExp(`^${name}`) })
+  await userEvent.click(row)
+  const sheet = await within(document.body).findByRole('dialog')
+  await waitFor(() => expect(sheet).toBeVisible())
+  await expect(sheet).toHaveTextContent(start)
+  await expect(within(sheet).getByRole('button', { name: `Switch to ${name}` })).toBeVisible()
+}
+
 const HALF_USED = { percent: 50, resetsAt: '2027-01-13T12:00:00Z' }
 
-/** A subscription: its plan, the date it renews, the space used, and what can be done with it. */
-export const Subscription: Story = { args: { start: ['subscription'] } }
+/** A subscription bought on this phone: its plan, the date it renews, the space used, and what can be done with it. */
+export const Subscription: Story = {
+  args: { setup: { subscription: createPlaySubscription('active') }, start: ['subscription'] },
+}
 
 /** A subscription bought in another store: the sheet says where to cancel it, and names no store. */
 export const SubscriptionOfAnotherStore: Story = {
@@ -40,7 +53,7 @@ export const SubscriptionNone: Story = {
   args: { setup: { subscription: createSubscription('none') }, start: ['subscription'] },
 }
 
-/** The page of plans, which nothing opens yet: Monthly and Yearly, and the plans with their prices. */
+/** The page of plans without a subscription: Monthly and Yearly, and the plans with their prices. */
 export const SubscriptionPlans: Story = {
   args: { setup: { subscription: createSubscription('none') }, start: ['subscription', 'plans'] },
 }
@@ -68,14 +81,40 @@ export const SubscriptionChoose: Story = {
   },
 }
 
-/** Another plan of a subscription: the current one is marked, and a switch asks first. */
+/** The plans of an active subscription: the current one is marked. */
 export const SubscriptionChangePlan: Story = {
-  args: { start: ['subscription', 'plans'] },
-  play: async ({ canvasElement }) => {
-    const canvas = getCanvas(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: /Max/ }))
-    const sheet = within(document.body)
-    await waitFor(() => expect(sheet.getByRole('button', { name: /Switch to Max/ })).toBeVisible())
+  args: { setup: { subscription: createPlaySubscription('active') }, start: ['subscription', 'plans'] },
+}
+
+/** A higher plan in Google Play: the sheet asks first and says that it starts at once. */
+export const SubscriptionChangeAtOnce: Story = {
+  args: { setup: { subscription: createPlaySubscription('active') }, start: ['subscription', 'plans'] },
+  play: ({ canvasElement }) => askAboutPlan(canvasElement, 'Max', /The new plan starts at once/),
+}
+
+/** A lower plan in the App Store, for a cancelled subscription: the sheet has the date it starts on. */
+export const SubscriptionChangeLater: Story = {
+  args: {
+    setup: { subscription: createAppStoreSubscription('cancelled'), storeName: 'appStore' },
+    start: ['subscription', 'plans'],
+  },
+  play: ({ canvasElement }) =>
+    askAboutPlan(canvasElement, 'Light', /The new plan starts on 12\/03\/2027/),
+}
+
+/** A lower plan chosen in the App Store: the current one runs until the date, and the chosen one has the day it starts. */
+export const SubscriptionChangeChosen: Story = {
+  args: {
+    setup: {
+      subscription: createAppStoreSubscription('active'),
+      storeName: 'appStore',
+      play: {
+        purchases: [
+          { ...PAID_BEFORE, productId: 'numen_plus_yearly', nextProductId: 'numen_light_yearly' },
+        ],
+      },
+    },
+    start: ['subscription', 'plans'],
   },
 }
 
@@ -90,7 +129,7 @@ export const SubscriptionCancel: Story = {
   },
 }
 
-/** Cancelled in Google Play: it stays active until its date and does not renew. */
+/** Cancelled in Google Play: it runs until its date, and can be renewed or changed to another plan. */
 export const SubscriptionCancelled: Story = {
   args: { setup: { subscription: createPlaySubscription('cancelled') }, start: ['subscription'] },
 }
