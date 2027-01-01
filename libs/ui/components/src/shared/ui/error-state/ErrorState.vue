@@ -1,8 +1,12 @@
 <script setup lang="ts">
-/** The state of a pane that cannot show its content: an icon, an optional heading and the message. */
+/** A pane that could not load its content shows a message, an optional heading and a retry when offered. */
 import { TriangleAlert } from '@lucide/vue'
+import { Button } from '../button'
 
-defineProps<{ message: string; heading?: string }>()
+/* ----------------------------- Props & Emits ------------------------------ */
+defineProps<{ message: string; heading?: string; retryLabel?: string }>()
+
+const emit = defineEmits<{ retry: [] }>()
 </script>
 
 <template>
@@ -11,6 +15,15 @@ defineProps<{ message: string; heading?: string }>()
       <TriangleAlert class="error-state__icon" aria-hidden="true" />
       <h3 v-if="heading" class="error-state__heading">{{ heading }}</h3>
       <p class="error-state__message">{{ message }}</p>
+      <Button
+        v-if="retryLabel"
+        type="button"
+        variant="ghost"
+        class="error-state__retry"
+        @click="emit('retry')"
+      >
+        {{ retryLabel }}
+      </Button>
       <slot />
     </div>
   </div>
@@ -61,5 +74,18 @@ defineProps<{ message: string; heading?: string }>()
   font-size: var(--numen-text-2);
   line-height: var(--numen-line-height);
   overflow-wrap: anywhere;
+}
+
+.error-state__retry {
+  block-size: auto;
+  padding: 0;
+  background: none;
+  color: var(--numen-accent);
+}
+
+.error-state__retry:hover,
+.error-state__retry:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 </style>

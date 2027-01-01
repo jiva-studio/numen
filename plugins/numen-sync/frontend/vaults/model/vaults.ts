@@ -118,13 +118,12 @@ function createVaultsReader(client: VaultsClient, isAskedFor: boolean, shown: Va
     }
   })
   return {
-    read: async (onLocalRead?: () => void): Promise<void> => {
+    read: async (): Promise<void> => {
       const turn = ++latest
       const id = ++listing
       try {
         const read = await readVaults(client, isAskedFor, shown.hasVault.value)
         if (turn === latest) showVaults(shown, read)
-        onLocalRead?.()
         showListed(id, read.canListCloud ? await readCloud(client) : NOT_LISTED)
       } catch (failure) {
         if (turn === latest) throw failure
@@ -223,21 +222,12 @@ export function useVaults(options: UseVaultsOptions) {
   const canGetFromCloud = computed(
     () => hasIdentity.value && isReachable.value && cloudVaults.value.length > 0,
   )
-  const reader = createVaultsReader(client, isAskedFor, {
-    hasIdentity,
-    isReachable,
-    vaults,
-    remote,
-    cloudFailure,
-    status,
-    error,
-    hasVault,
-  })
-  const { read } = reader
+  const shown = { hasIdentity, isReachable, vaults, remote, cloudFailure, status, error, hasVault }
+  const reader = createVaultsReader(client, isAskedFor, shown)
 
   async function load(): Promise<void> {
     try {
-      await read()
+      await reader.read()
       knownRowCount.value = Math.min(Math.max(rows.value.length, 1), MAX_SKELETON_ROWS)
       error.value = ''
       status.value = 'ready'
@@ -248,10 +238,13 @@ export function useVaults(options: UseVaultsOptions) {
     }
   }
 
-  /** Loads now, then follows the store, or loads again after each wait without one, until the returned function stops it. */
   const watch = (): (() => void) =>
     store === undefined ? repeatLoad(timer, load) : followStore(store, timer, reader, load)
-  const readAfterChange = (): Promise<void> => read(() => store?.refresh())
+  const readAfterChange = (): Promise<void> => {
+    // A status from before the change can arrive while the local list is in flight.
+    store?.refresh()
+    return reader.read()
+  }
   const connection = createVaultConnection({
     client,
     error,

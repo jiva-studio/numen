@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { type VueWrapper } from '@vue/test-utils'
+import { ErrorState } from '@numen/ui'
 import { WelcomePage } from '@numen/workbench'
 import { WorkspaceLayout, getPanes, type TabMenu, type Workspace } from '@numen/workbench'
 import { BootstrapFailure } from '@/features/app-start'
@@ -59,7 +60,11 @@ describe('the window holding no tab', () => {
 
     expect(listCards().join(' ')).toContain('Vault list unavailable')
     expect(window.findComponent(WelcomePage).exists()).toBe(false)
-    const retry = window.getComponent(BootstrapFailure).get('button')
+    const failure = window.getComponent(BootstrapFailure).getComponent(ErrorState)
+    expect(failure.attributes('role')).toBe('alert')
+    expect(failure.text()).toContain('Could not load the workspace')
+    const retry = failure.get('button')
+    expect(retry.text()).toBe('Retry')
 
     vaultState.listable = true
     await retry.trigger('click')
