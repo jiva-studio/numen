@@ -18,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/identitywire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/invitewire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/lifecyclewire"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/providerwire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/sharewire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/subscriptionwire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/vaultwire"
@@ -28,7 +29,7 @@ type Backend struct {
 	Lifecycle      *lifecyclewire.Lifecycle
 	listing        listvaults.Deps
 	catalogs       groups.Catalogs
-	cloudVaults    *cloudVaults
+	cloudVaults    *providerwire.CloudVaults
 	Vaults         *vaultwire.Vaults
 	Downloads      *downloadwire.Downloads
 	Data           *datawire.Data

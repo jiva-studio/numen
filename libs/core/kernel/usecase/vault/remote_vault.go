@@ -39,6 +39,8 @@ func (u *ListRemoteVaults) Execute(ctx context.Context) ([]vaultdomain.RemoteVau
 		switch unavailable.Reason {
 		case plugindomain.NotInstalled, plugindomain.Disabled, plugindomain.RequirementUnmet, plugindomain.WithoutBackend:
 			return []vaultdomain.RemoteVault{}, nil
+		case plugindomain.Failed, plugindomain.NotStarted:
+			return []vaultdomain.RemoteVault{}, err
 		}
 	}
 	if refused, ok := errors.AsType[vaultdomain.RemoteListRefusedError](err); ok {

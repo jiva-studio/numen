@@ -33,14 +33,14 @@ export function useVaultListing(api: VaultApi, identity: IdentityApi) {
     try {
       const found = await identity.getIdentity()
       if (!found.ok) {
-        api.clearSyncedVaults?.()
+        api.synced.clear()
         synced.value = NONE_SYNCED
         syncProblem.value = found.error
         return
       }
       phoneIdentity.value = found.value
       if (found.value === undefined) {
-        api.clearSyncedVaults?.()
+        api.synced.clear()
         syncProblem.value = ''
         synced.value = NONE_SYNCED
         return
@@ -49,11 +49,11 @@ export function useVaultListing(api: VaultApi, identity: IdentityApi) {
         found.value.accountFingerprint,
         found.value.deviceFingerprint,
       ])
-      synced.value = api.getKnownSyncedVaults?.(account) ?? NONE_SYNCED
-      const offered = await api.listSyncedVaults(account)
+      synced.value = api.synced.getKnown(account) ?? NONE_SYNCED
+      const offered = await api.synced.list(account)
       if (offered.ok) synced.value = offered.value
       else {
-        synced.value = api.getKnownSyncedVaults?.(account) ?? NONE_SYNCED
+        synced.value = api.synced.getKnown(account) ?? NONE_SYNCED
         logFailure(offered.error)
       }
       syncProblem.value = offered.ok ? '' : t('problems.syncProblemReason')

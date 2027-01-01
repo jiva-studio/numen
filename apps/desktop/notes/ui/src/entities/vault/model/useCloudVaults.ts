@@ -21,6 +21,12 @@ export function useCloudVaults(
     problem.value = ''
   }
 
+  const updateList = (listed: Awaited<ReturnType<RemoteVaults['list']>>) => {
+    if (listed.ok) known.value = listed.value
+    else if (listed.isRefused) known.value = []
+    problem.value = !listed.ok && listed.isRefused ? listed.error : ''
+  }
+
   const readList = async (): Promise<void> => {
     const request = generation
     const current = readScope ? await readScope() : ''
@@ -35,9 +41,7 @@ export function useCloudVaults(
       return
     }
     if (request !== generation) return
-    if (listed.ok) known.value = listed.value
-    else if (listed.isRefused) known.value = []
-    problem.value = !listed.ok && listed.isRefused ? listed.error : ''
+    updateList(listed)
   }
 
   const takeAskedAgain = (): boolean => {

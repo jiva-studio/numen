@@ -24,10 +24,11 @@ export interface VaultApi {
   getOpenVault(): Promise<Result<Vault, string>>
   listVaults(): Promise<Result<readonly Vault[], string>>
   /** The synced vaults of the identity and the vaults of the phone that sync; none while Numen Sync is not connected. */
-  listSyncedVaults(account?: string): Promise<Result<SyncedVaults, string>>
-  /** The last list of this account on the current server, if it is still available. */
-  getKnownSyncedVaults?(account: string): SyncedVaults | undefined
-  clearSyncedVaults?(): void
+  readonly synced: {
+    list(account: string): Promise<Result<SyncedVaults, string>>
+    getKnown(account: string): SyncedVaults | undefined
+    clear(): void
+  }
   openVault(id: string): Promise<Result<undefined, string>>
   /** Makes an empty vault in a new folder of the phone and returns its id. */
   createVault(name: string): Promise<Result<string, string>>

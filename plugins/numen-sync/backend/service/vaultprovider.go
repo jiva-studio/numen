@@ -25,41 +25,10 @@ func (p vaultProvider) ListRemoteVaults(ctx context.Context) ([]vaultprovider.Re
 	if err != nil {
 		return nil, err
 	}
-	if err := backend.checkCloudAccess(ctx); err != nil {
-		backend.cloudVaults.DropAccount()
-		if providerwire.IgnoreNotSetUp(err) == nil {
-			return []vaultprovider.RemoteVault{}, nil
-		}
-		return nil, providerwire.NewActionError(p.runtime.failures.Describe(ctx, api.MethodListRemoteVaults, err))
-	}
-	generation := backend.cloudVaults.begin()
-	remote, err := p.readCloudVaults(ctx, backend, generation)
-	if err != nil {
-		return nil, providerwire.NewActionError(err)
-	}
-	if len(remote) == 0 {
-		return []vaultprovider.RemoteVault{}, nil
-	}
-	local, err := backend.Vaults.ListVaults(ctx, api.ListVaultsRequest{})
-	if err != nil {
-		return nil, providerwire.NewActionError(p.runtime.failures.Describe(ctx, api.MethodListVaults, err))
-	}
-	if err := backend.checkCloudAccess(ctx); err != nil {
-		backend.cloudVaults.DropAccount()
-		return nil, providerwire.NewActionError(p.runtime.failures.Describe(ctx, api.MethodListRemoteVaults, err))
-	}
-	if current, ok := p.runtime.session.Get(); !ok || current != backend || !backend.cloudVaults.isCurrent(generation) {
-		return nil, context.Canceled
-	}
-	return providerwire.JoinRemoteVaults(remote, local.Vaults), nil
-}
-
-func (p vaultProvider) readCloudVaults(ctx context.Context, b *Backend, generation uint64) ([]api.RemoteVault, error) {
-	listed, err := b.Vaults.ReadRemoteVaults(ctx, api.ListRemoteVaultsRequest{})
-	if err = providerwire.IgnoreNotSetUp(err); err != nil {
-		err = p.runtime.failures.Describe(ctx, api.MethodListRemoteVaults, err)
-	}
-	return b.cloudVaults.finish(generation, listed.Vaults, err)
+	return backend.cloudVaults.List(ctx, providerwire.CloudListing{
+		Identity: backend.catalogs.Log.Identity, Status: backend.listing.Status,
+		Vaults: backend.Vaults, Failures: p.runtime.failures,
+	})
 }
 
 // ConnectRemoteVault connects the empty local vault to the cloud vault and starts the download, as the command to get a vault from the cloud does.

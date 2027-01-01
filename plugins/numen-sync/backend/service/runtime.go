@@ -47,6 +47,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/downloadwire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/errorwire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/invitewire"
+	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/providerwire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/settingswire"
 	"github.com/jiva-studio/numen/plugins/numen-sync/backend/wire/sharewire"
 )
@@ -190,7 +191,7 @@ func (r *runtime) start(ctx context.Context, addresses loops.Addresses) (*Backen
 	c.Hints = cloud.NewSubscriptionHints(snapshot)
 	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: c.Watch, SignIns: signIn.GetSignIns(), Host: p.vaults, Links: s.links, Waker: r.wakes, Snapshot: c.Hints,
 		Chain: p.client, Clock: p.clock, Jitter: jitter.NewSystem()})
-	cloudVaults := newCloudVaults()
+	cloudVaults := providerwire.NewCloudVaults(func() bool { return ctx.Err() != nil })
 	s.checked = signIns.NewIdentityCheck(signIn, push, snapshot, cloudVaults)
 	deps, wired := r.newSyncDeps(p, serverSide, c, s, chosen, choose), r.newPassDeps(p, c, s)
 	wired.Pull.Downloads = wired.Downloads.NewDownloads()

@@ -57,7 +57,6 @@ async function answer<T>(
   }
 }
 
-/** The synced listing belongs to the core transport and survives a change of the open vault. */
 function createSyncedListing(
   remote: VaultClients['remoteVaults'],
   getServer: () => string | undefined,
@@ -66,7 +65,7 @@ function createSyncedListing(
   let scope = ''
   let generation = 0
 
-  function clearSyncedVaults(): void {
+  function clear(): void {
     generation++
     known = undefined
     scope = ''
@@ -77,14 +76,14 @@ function createSyncedListing(
     return account && server !== undefined ? JSON.stringify([account, server]) : ''
   }
 
-  function getKnownSyncedVaults(account: string): SyncedVaults | undefined {
+  function getKnown(account: string): SyncedVaults | undefined {
     return getScope(account) === scope ? known : undefined
   }
 
-  async function listSyncedVaults(account = ''): Promise<Result<SyncedVaults, string>> {
+  async function list(account: string): Promise<Result<SyncedVaults, string>> {
     const current = getScope(account)
-    if (scope !== current) clearSyncedVaults()
-    if (account && !current) return asValue({ away: [], syncingIds: [] })
+    if (scope !== current) clear()
+    if (!current) return asValue({ away: [], syncingIds: [] })
     scope = current
     const request = ++generation
     const listed = await remote.listRemoteVaults()
@@ -92,11 +91,11 @@ function createSyncedListing(
       return asFailure(t('problems.syncProblemReason'))
     }
     if (current !== getScope(account)) {
-      clearSyncedVaults()
+      clear()
       return asFailure(t('problems.syncProblemReason'))
     }
     if (!listed.ok) {
-      if (listed.error.reason) clearSyncedVaults()
+      if (listed.error.reason) clear()
       return asFailure(formatRemoteFailure(listed.error))
     }
     const value = {
@@ -105,11 +104,11 @@ function createSyncedListing(
         .map((one): SyncedVault => ({ remoteId: one.remoteId, name: one.name })),
       syncingIds: listed.value.filter((one) => one.vaultId !== '').map((one) => one.vaultId),
     }
-    if (scope) known = value
+    known = value
     return asValue(value)
   }
 
-  return { listSyncedVaults, getKnownSyncedVaults, clearSyncedVaults }
+  return { list, getKnown, clear }
 }
 
 /** The calls of the vaults over `clients`. A refusal of the provider of the synced vaults is given in its own words. */
@@ -139,7 +138,7 @@ export function createVaultApi(
         return listed.vaults.map((one): Vault => ({ id: one.id, name: one.name }))
       }),
 
-    ...createSyncedListing(clients.remoteVaults, getServer),
+    synced: createSyncedListing(clients.remoteVaults, getServer),
 
     async openVault(id) {
       const opened = await answer(() => clients.vaults.openVault({ id }), formatCallClause)

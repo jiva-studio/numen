@@ -73,6 +73,7 @@ const readSetting = (served: ServedSetting): DeclaredSetting => ({
 const readPlugin = (served: ServedPlugin): DeclaringPlugin => ({
   id: served.id,
   name: served.name,
+  capabilities: served.capabilities,
   settings: served.settings.map(readSetting),
 })
 

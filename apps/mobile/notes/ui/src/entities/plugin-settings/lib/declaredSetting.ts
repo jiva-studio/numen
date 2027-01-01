@@ -28,5 +28,6 @@ export interface DeclaredSetting {
 export interface DeclaringPlugin {
   readonly id: string
   readonly name: string
+  readonly capabilities?: readonly string[]
   readonly settings: readonly DeclaredSetting[]
 }
