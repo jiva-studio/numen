@@ -222,16 +222,9 @@ export function useVaults(options: UseVaultsOptions) {
   const canGetFromCloud = computed(
     () => hasIdentity.value && isReachable.value && cloudVaults.value.length > 0,
   )
-  const reader = createVaultsReader(client, isAskedFor, {
-    hasIdentity,
-    isReachable,
-    vaults,
-    remote,
-    cloudFailure,
-    status,
-    error,
-    hasVault,
-  })
+  const shown = { hasIdentity, isReachable, vaults, remote, cloudFailure, status, error, hasVault }
+  const reader = createVaultsReader(client, isAskedFor, shown)
+
   async function load(): Promise<void> {
     try {
       await reader.read()
