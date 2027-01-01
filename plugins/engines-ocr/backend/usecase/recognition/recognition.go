@@ -116,8 +116,8 @@ type Request struct {
 	Mode          settings.RecognizeMode
 }
 
-func (r Request) shouldCheckLayer() bool {
-	return !r.IsUserStarted && r.Mode == settings.ModeWhenNoTextLayer && scan.IsPDF(r.Path)
+func (req Request) shouldCheckLayer() bool {
+	return !req.IsUserStarted && req.Mode == settings.ModeWhenNoTextLayer && scan.IsPDF(req.Path)
 }
 
 // Result distinguishes an empty recognition from a PDF skipped because it has text.
