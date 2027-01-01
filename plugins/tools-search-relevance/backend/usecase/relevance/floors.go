@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/domain/calibration"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/utf8text"
@@ -54,6 +55,7 @@ type ProbeResult struct {
 // Host is the part of the host the floors work through: the search index, the notes of the vault and
 // the records the plugin keeps in its own folder.
 type Host struct {
+	Feed     func(domain.VaultID) changes.Source
 	Search   func(domain.VaultID) Search
 	GetVault func(domain.VaultID) host.NoteLookup
 	Store    func(domain.VaultID) Records

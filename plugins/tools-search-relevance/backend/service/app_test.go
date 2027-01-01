@@ -13,6 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/process/processtest"
@@ -29,7 +30,7 @@ const (
 	token       = "plugin-token"
 	modelRecipe = testsupport.ModelRecipe
 
-	indexChangedEvent = "onIndexChanged:physics"
+	filesChangedEvent = "onFilesChanged:physics"
 )
 
 func getMeasuredAt() time.Time {
@@ -38,6 +39,7 @@ func getMeasuredAt() time.Time {
 
 // fixture is a plugin over a host that shows an embedded vault of 25 notes.
 type fixture struct {
+	feed      *testsupport.Feed
 	app       *service.App
 	search    *testsupport.Search
 	queue     *testsupport.Tasks
@@ -45,15 +47,19 @@ type fixture struct {
 	web       *httptest.Server
 }
 
-func newFloorsHost(t *testing.T, search *testsupport.Search) relevance.Host {
+func newFloorsHost(t *testing.T, search *testsupport.Search, feed *testsupport.Feed) relevance.Host {
 	t.Helper()
-	notes, folder := testsupport.NewNotes(25), testsupport.NewFolder()
+	notes := testsupport.NewNotes(25)
 	checkVault := func(id domain.VaultID) {
 		if id != "" && id != "physics" {
 			t.Errorf("the vault %q was opened, want the shown one", id)
 		}
 	}
 	return relevance.Host{
+		Feed: func(id domain.VaultID) changes.Source {
+			checkVault(id)
+			return feed.Source()
+		},
 		Search: func(id domain.VaultID) relevance.Search {
 			checkVault(id)
 			return relevance.Search{Index: search, Policy: search}
@@ -64,7 +70,7 @@ func newFloorsHost(t *testing.T, search *testsupport.Search) relevance.Host {
 		},
 		Store: func(id domain.VaultID) relevance.Records {
 			checkVault(id)
-			return floorrecords.New(folder)
+			return floorrecords.New(feed.Folder)
 		},
 	}
 }
@@ -72,10 +78,12 @@ func newFloorsHost(t *testing.T, search *testsupport.Search) relevance.Host {
 func newFixture(t *testing.T, hint float64) *fixture {
 	t.Helper()
 	search := testsupport.NewSearch(hint)
+	feed := testsupport.NewFeed(testsupport.NewFolder())
+	feed.Events = []string{host.EventFileIndexed}
 	queue := &testsupport.Tasks{}
 	processes := processtest.NewHost(t)
 	app := service.NewAppOver(service.Hosts{
-		Floors: newFloorsHost(t, search),
+		Floors: newFloorsHost(t, search, feed),
 		Queue:  queue,
 	}, newFakeClock(getMeasuredAt()), processes.NewClient(t))
 
@@ -85,7 +93,7 @@ func newFixture(t *testing.T, hint float64) *fixture {
 	}
 	web := httptest.NewServer(handler)
 	t.Cleanup(web.Close)
-	return &fixture{app: app, search: search, queue: queue, processes: processes, web: web}
+	return &fixture{app: app, search: search, queue: queue, processes: processes, web: web, feed: feed}
 }
 
 func (f *fixture) call(t *testing.T, method string, req, res any) (int, server.APIError) {
@@ -209,11 +217,11 @@ func TestACallWithoutTheTokenOfTheHostIsRefused(t *testing.T) {
 	}
 }
 
-func TestAnIndexChangedEventMeasuresTheVaultOnceHoweverOftenItRepeats(t *testing.T) {
+func TestAnIndexedFileMeasuresTheVaultOnceHoweverOftenItRepeats(t *testing.T) {
 	ctx := t.Context()
 	f := newFixture(t, 0.4)
 	for range 3 {
-		if err := f.app.HandleEvent(ctx, indexChangedEvent); err != nil {
+		if err := f.app.HandleEvent(ctx, filesChangedEvent); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -228,23 +236,31 @@ func TestAnIndexChangedEventMeasuresTheVaultOnceHoweverOftenItRepeats(t *testing
 	}
 }
 
-func TestAnEventOtherThanIndexChangedMeasuresNothing(t *testing.T) {
+func TestOtherEventsMeasureNothing(t *testing.T) {
 	f := newFixture(t, 0.4)
 
-	if err := f.app.HandleEvent(t.Context(), "onVaultOpened:physics"); err != nil {
-		t.Fatal(err)
+	for _, event := range []string{"onVaultOpened:physics", "onIndexChanged:physics"} {
+		if err := f.app.HandleEvent(t.Context(), event); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	if _, found := f.search.GetStoredFloor(modelRecipe); found || len(f.search.EmbeddedBatches) != 0 {
-		t.Error("an event other than index changed measured the vault")
+		t.Error("an event outside the file change feed measured the vault")
 	}
 }
 
 func TestAnEventForAnotherVaultMeasuresThatVault(t *testing.T) {
 	search := testsupport.NewSearch(0.4)
+	feed := testsupport.NewFeed(testsupport.NewFolder())
+	feed.Events = []string{host.EventFileIndexed}
 	opened := map[domain.VaultID]bool{}
 	app := service.NewAppOver(service.Hosts{
 		Floors: relevance.Host{
+			Feed: func(id domain.VaultID) changes.Source {
+				opened[id] = true
+				return feed.Source()
+			},
 			Search: func(id domain.VaultID) relevance.Search {
 				opened[id] = true
 				return relevance.Search{Index: search, Policy: search}
@@ -264,7 +280,7 @@ func TestAnEventForAnotherVaultMeasuresThatVault(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := app.HandleEvent(t.Context(), "onIndexChanged:chemistry"); err != nil {
+	if err := app.HandleEvent(t.Context(), "onFilesChanged:chemistry"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -281,7 +297,7 @@ func TestAFailedMeasurementIsListedAsATaskAndAFinishedOneRemovesIt(t *testing.T)
 	f := newFixture(t, 0.4)
 
 	f.search.EmbedErr = host.ErrEmbeddingFailed
-	if err := f.app.HandleEvent(ctx, indexChangedEvent); !errors.Is(err, host.ErrEmbeddingFailed) {
+	if err := f.app.HandleEvent(ctx, filesChangedEvent); !errors.Is(err, host.ErrEmbeddingFailed) {
 		t.Fatalf("got %v, want the failure of the model", err)
 	}
 	tasks := f.queue.Shown
@@ -290,7 +306,7 @@ func TestAFailedMeasurementIsListedAsATaskAndAFinishedOneRemovesIt(t *testing.T)
 	}
 
 	f.search.EmbedErr = nil
-	if err := f.app.HandleEvent(ctx, indexChangedEvent); err != nil {
+	if err := f.app.HandleEvent(ctx, filesChangedEvent); err != nil {
 		t.Fatal(err)
 	}
 	if tasks := f.queue.Shown; len(tasks) != 0 {
@@ -299,7 +315,7 @@ func TestAFailedMeasurementIsListedAsATaskAndAFinishedOneRemovesIt(t *testing.T)
 
 	canceledCtx, cancel := context.WithCancel(ctx)
 	cancel()
-	if err := f.app.HandleEvent(canceledCtx, indexChangedEvent); !errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "report the task") {
+	if err := f.app.HandleEvent(canceledCtx, filesChangedEvent); !errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "report the task") {
 		t.Errorf("canceled event gave %v, want context.Canceled and no report of a task", err)
 	}
 	if tasks := f.queue.Shown; len(tasks) != 0 {
@@ -333,7 +349,9 @@ func TestMountAndEventReportingValidateDependenciesAndQueueErrors(t *testing.T) 
 	}
 
 	search := testsupport.NewSearch(0.4)
-	floors := newFloorsHost(t, search)
+	feed := testsupport.NewFeed(testsupport.NewFolder())
+	feed.Events = []string{host.EventFileIndexed}
+	floors := newFloorsHost(t, search, feed)
 	queue := &testsupport.Tasks{}
 	clk := newFakeClock(getMeasuredAt())
 
@@ -345,6 +363,7 @@ func TestMountAndEventReportingValidateDependenciesAndQueueErrors(t *testing.T) 
 		{"missing vault", service.Hosts{Floors: relevance.Host{Search: floors.Search, Store: floors.Store}, Queue: queue}},
 		{"missing store", service.Hosts{Floors: relevance.Host{Search: floors.Search, GetVault: floors.GetVault}, Queue: queue}},
 		{"missing queue", service.Hosts{Floors: floors}},
+		{"missing feed", service.Hosts{Floors: relevance.Host{Search: floors.Search, GetVault: floors.GetVault, Store: floors.Store}, Queue: queue}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			app := service.NewAppOver(tc.hosts, clk, nil)
@@ -365,7 +384,7 @@ func TestMountAndEventReportingValidateDependenciesAndQueueErrors(t *testing.T) 
 		t.Fatal(err)
 	}
 	search.EmbedErr = host.ErrEmbeddingFailed
-	err := appReportFail.HandleEvent(t.Context(), indexChangedEvent)
+	err := appReportFail.HandleEvent(t.Context(), filesChangedEvent)
 	if !errors.Is(err, host.ErrEmbeddingFailed) || !errors.Is(err, errReport) {
 		t.Errorf("HandleEvent with failing ReportTask gave %v, want both errors", err)
 	}
@@ -378,14 +397,14 @@ func TestMountAndEventReportingValidateDependenciesAndQueueErrors(t *testing.T) 
 	if _, err := servertest.NewHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": token}, appFinishFail.Mount); err != nil {
 		t.Fatal(err)
 	}
-	if err := appFinishFail.HandleEvent(t.Context(), indexChangedEvent); !errors.Is(err, errFinish) {
+	if err := appFinishFail.HandleEvent(t.Context(), filesChangedEvent); !errors.Is(err, errFinish) {
 		t.Errorf("HandleEvent with failing FinishTask gave %v, want errFinish", err)
 	}
 }
 
 func TestAnEventBeforeTheAppIsMountedIsIgnored(t *testing.T) {
 	app := service.NewApp()
-	if err := app.HandleEvent(t.Context(), indexChangedEvent); err != nil {
+	if err := app.HandleEvent(t.Context(), filesChangedEvent); err != nil {
 		t.Errorf("got %v, want the event ignored", err)
 	}
 }
@@ -399,7 +418,7 @@ func newFakeClock(start time.Time) *clocktest.Fake {
 func TestAnEventReleasesTheProcessOnceItIsHandled(t *testing.T) {
 	f := newFixture(t, 0.4)
 
-	if err := f.app.HandleEvent(t.Context(), indexChangedEvent); err != nil {
+	if err := f.app.HandleEvent(t.Context(), filesChangedEvent); err != nil {
 		t.Fatal(err)
 	}
 
@@ -412,7 +431,7 @@ func TestAnEventThatFailsReleasesTheProcessToo(t *testing.T) {
 	f := newFixture(t, 0.4)
 	f.search.EmbedErr = host.ErrEmbeddingFailed
 
-	if err := f.app.HandleEvent(t.Context(), indexChangedEvent); err == nil {
+	if err := f.app.HandleEvent(t.Context(), filesChangedEvent); err == nil {
 		t.Fatal("the measurement succeeded without embeddings")
 	}
 

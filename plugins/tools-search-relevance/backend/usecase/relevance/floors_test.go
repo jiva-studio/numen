@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/domain/calibration"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/internal/adapter/floorrecords"
@@ -30,6 +31,7 @@ func newVaultStub(hint float64) vaultStub {
 
 func newHost(getVault func(domain.VaultID) vaultStub) relevance.Host {
 	return relevance.Host{
+		Feed: func(id domain.VaultID) changes.Source { return testsupport.NewFeed(getVault(id).folder).Source() },
 		Search: func(id domain.VaultID) relevance.Search {
 			search := getVault(id).search
 			return relevance.Search{Index: search, Policy: search}

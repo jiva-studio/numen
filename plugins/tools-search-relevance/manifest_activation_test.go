@@ -5,9 +5,8 @@ import (
 	"testing"
 )
 
-// The plugin wakes when an indexing pass changed the index and when a threshold of another device arrived, whatever its
-// settings, and on no other event.
-func TestManifestActivatesOnIndexAndRecordChanges(t *testing.T) {
+// The feed and incoming manual floors share the file change notification.
+func TestManifestActivatesOnFileChanges(t *testing.T) {
 	var manifest struct {
 		ActivationEvents []struct {
 			Event string `json:"event"`
@@ -17,7 +16,7 @@ func TestManifestActivatesOnIndexAndRecordChanges(t *testing.T) {
 	if err := json.Unmarshal(Manifest, &manifest); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"onIndexChanged", "onFilesChanged:application/json"}
+	want := []string{"onFilesChanged"}
 	if len(manifest.ActivationEvents) != len(want) {
 		t.Fatalf("the activation events are %+v, want %v", manifest.ActivationEvents, want)
 	}
