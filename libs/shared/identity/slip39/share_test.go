@@ -106,8 +106,9 @@ func TestParseShare_RefusesAWordOfTheBIP39ListThatIsNotInTheSLIP39List(t *testin
 func TestParseShare_RefusesOneChangedWordByChecksum(t *testing.T) {
 	t.Parallel()
 	list := readWordList(t)
+	original := validMnemonic(t)
 	for at := range 33 {
-		words := validMnemonic(t)
+		words := slices.Clone(original)
 		words[at] = differentWord(t, list, words[at])
 		if _, err := slip39.ParseShare(words); !errors.Is(err, slip39.ErrChecksum) {
 			t.Errorf("word %d changed: error = %v, want ErrChecksum", at+1, err)
@@ -130,19 +131,23 @@ func TestShare_PrintsAPlaceholderInsteadOfTheValue(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := fmt.Sprintf("%v", share); got != "[slip39 share]" {
-		t.Errorf("%%v = %q, want [slip39 share]", got)
+	plain := fmt.Sprintf("%v", share)
+	if plain != "[slip39 share]" {
+		t.Errorf("%%v = %q, want [slip39 share]", plain)
 	}
-	if got := fmt.Sprintf("%#v", share); got != "[slip39 share]" {
-		t.Errorf("%%#v = %q, want [slip39 share]", got)
+	detailed := fmt.Sprintf("%#v", share)
+	if detailed != "[slip39 share]" {
+		t.Errorf("%%#v = %q, want [slip39 share]", detailed)
 	}
-	for _, text := range []string{fmt.Sprintf("%+v", share), fmt.Sprintf("%#v", share), fmt.Sprint(share)} {
-		for _, word := range share.Words() {
+	words := share.Words()
+	value := fmt.Sprint(share.Value)
+	for _, text := range []string{fmt.Sprintf("%+v", share), detailed, fmt.Sprint(share)} {
+		for _, word := range words {
 			if strings.Contains(text, " "+word+" ") {
 				t.Errorf("%q prints the word %q", text, word)
 			}
 		}
-		if strings.Contains(text, fmt.Sprint(share.Value)) {
+		if strings.Contains(text, value) {
 			t.Errorf("%q prints the value", text)
 		}
 	}
