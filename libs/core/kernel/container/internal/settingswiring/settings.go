@@ -34,7 +34,7 @@ type Parts struct {
 	Feeds         settingevents.Feeds
 
 	PluginChanges   *settingsusecase.PluginChanges
-	Infos           themefiles.PluginHost
+	PluginThemes    themefiles.PluginThemes
 	Declarations    SettingDeclarer
 	ConnectionTypes connectionport.Types
 	PluginInfos     settingsusecase.PluginInfos
@@ -82,9 +82,8 @@ func getOptionRegistry(c Parts) settingsadapter.RegistryOptions {
 
 func getThemeRegistry(c Parts) settingsadapter.RegistryOptions {
 	folder := themefiles.NewFolder(func() (themefiles.Files, error) { return openThemeFiles(c) }, c.HandleError)
-	plugins := themefiles.NewPluginThemes(c.Infos)
 	return settingsadapter.BuildThemeRegistry(func() []themedomain.Theme {
-		return themedomain.ListThemes(folder.ListPresets(), plugins.ListThemes(), folder.ListOwnThemes())
+		return themedomain.ListThemes(folder.ListPresets(), c.PluginThemes.ListThemes(), folder.ListOwnThemes())
 	})
 }
 
@@ -201,7 +200,7 @@ func CreateThemeService(c Parts, interfaceScale, textScale float64, warn func(te
 	), err
 }
 func getThemeSources(c Parts, files themefiles.Files) themeusecase.Sources {
-	return themeusecase.Sources{Presets: files, Own: files, Plugins: themefiles.NewPluginThemes(c.Infos)}
+	return themeusecase.Sources{Presets: files, Own: files, Plugins: c.PluginThemes}
 }
 
 func openThemeFiles(c Parts) (themefiles.Files, error) {

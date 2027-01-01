@@ -55,12 +55,6 @@ type installedPlugins interface {
 	ListPlugins() []manifest.DiscoveredPlugin
 }
 
-// linkedPlugins is the installed plugins, with the files of those linked into the binary.
-type linkedPlugins struct {
-	installedPlugins
-	*themefiles.LinkedFiles
-}
-
 // pluginResolver supplies the plugin lookups used during host assembly and the answer whether a call to a plugin starts
 // its process.
 type pluginResolver interface {
@@ -112,12 +106,18 @@ type pluginInfos interface {
 	settingsusecase.PluginStates
 }
 
+// connectionViews reads the types and operation titles from the same registry of connections.
+type connectionViews interface {
+	connectionport.Types
+	connection.OperationTitles
+}
+
 // pluginViews are the parts of the host that the settings take as they are, and that stay unset where the host runs
 // nothing: the settings then accept every plugin value and list no plugin, and no connection type exists. A host that sets
 // Enabled follows the setting changes.
 type pluginViews struct {
-	Types        connectionport.Types
-	Operations   connection.OperationTitles
+	Connections  connectionViews
+	LinkedFiles  *themefiles.LinkedFiles
 	Declarations license.Declarations
 	Infos        pluginInfos
 	Checks       settingsusecase.PluginSettings
@@ -180,7 +180,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 		Runtime: pluginRuntime{
 			Starter:            management.Activation,
 			pluginRetrier:      management.Retry,
-			Listing:            linkedPlugins{installedPlugins: management.Registry, LinkedFiles: management.linkedFiles},
+			Listing:            management.Registry,
 			Resolver:           plugin.NewServingLookups(management.Registry, management.Requirements),
 			Manifests:          pluginmanifest.Open(management.Registry, plugin.NewServingLookups(management.Registry, management.Requirements), roles.Failures),
 			pluginEventEmitter: management.Events,
@@ -213,7 +213,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 			Announcer: enabled,
 		}).Execute,
 		views: pluginViews{
-			Types: types, Operations: types,
+			Connections: types, LinkedFiles: management.linkedFiles,
 			Declarations: management.Registry, Infos: management.Registry, Checks: management.Settings, Enabled: enabled,
 		},
 		SetStorage: func(cacheRoot, dataRoot string) {

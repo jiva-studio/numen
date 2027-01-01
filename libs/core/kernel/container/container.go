@@ -30,6 +30,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
@@ -205,9 +206,9 @@ func createSettingsWiring(c Config, exec *PluginExecution, prefs *PluginPreferen
 		SettingsFiles:   res.settingFiles,
 		Feeds:           settingevents.Feeds{File: res.settingEvents, Host: prefs.views.Enabled},
 		PluginChanges:   &res.subscriptions.Changes,
-		Infos:           runtime.Listing,
+		PluginThemes:    themefiles.NewPluginThemes(runtime.Listing, prefs.views.LinkedFiles),
 		Declarations:    prefs.configuration.pluginSettingDeclarer,
-		ConnectionTypes: prefs.views.Types,
+		ConnectionTypes: prefs.views.Connections,
 		PluginInfos:     prefs.views.Infos,
 		PluginStates:    prefs.views.Infos,
 		Checks:          prefs.views.Checks,
@@ -278,7 +279,7 @@ func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEnd
 func newPluginInstall(c Config, prefs *PluginPreferences, endpoints *PluginEndpoints, res *Resources) pluginInstall {
 	prefs = getPluginPreferences(prefs)
 	return pluginInstall{
-		Licenses: prefs.views.Declarations, Configuration: prefs.configuration, OperationTitles: prefs.views.Operations,
+		Licenses: prefs.views.Declarations, Configuration: prefs.configuration, OperationTitles: prefs.views.Connections,
 		PluginCachePath: c.PluginCachePath,
 		ServiceDir:      c.ServiceDir,
 		SafeMode:        c.SafeMode,
