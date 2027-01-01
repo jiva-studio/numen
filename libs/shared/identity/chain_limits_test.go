@@ -126,7 +126,7 @@ func TestParseChain_RefusesMoreThanTheHardLimitBeforeReadingIt(t *testing.T) {
 	if _, err := identity.ParseChain(atLimit); !errors.Is(err, identity.ErrMalformed) {
 		t.Errorf("at the limit: got %v, want ErrMalformed for an empty chain", err)
 	}
-	oversized := append(atLimit, 0)
+	oversized := make([]byte, identity.MaxChainBytes+1)
 	if _, err := identity.ParseChain(oversized); !errors.Is(err, identity.ErrChainTooLong) {
 		t.Errorf("error = %v, want ErrChainTooLong", err)
 	}

@@ -37,7 +37,7 @@ func TestReaderKeepsTheFirstErrorAfterAnInvalidLength(t *testing.T) {
 		if got := r.byte(); got != 0 {
 			t.Errorf("%s: byte after the failure = %d", name, got)
 		}
-		if got := r.uvarint(); got != 0 || r.err != first || r.done() {
+		if got := r.uvarint(); got != 0 || !errors.Is(r.err, first) || r.done() {
 			t.Errorf("%s: length = %d, error = %v after the failure", name, got, r.err)
 		}
 		if !bytes.Equal(r.b, raw) {
