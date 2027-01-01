@@ -101,7 +101,7 @@ func (r *Runner) RunTask(
 	}
 	done, isBroken, err := r.runTurn(ctx, current.entry.value, call, request, send)
 	if err == nil && done.GetStopReason() == contract.StopReason_STOP_REASON_END_TURN {
-		sessionID, _ = current.entry.value.session.GetReference()
+		sessionID, _ = getReference(current.entry.value.session)
 	}
 	r.pool.release(ctx, current.entry, current.isKept, isBroken)
 	return done, err
@@ -113,12 +113,19 @@ func (r *Runner) acquire(ctx context.Context, request *contract.TaskRequest, cal
 	if err != nil || current.isNew || request.GetSavedTurn() == nil {
 		return current, err
 	}
-	id, _ := current.entry.value.session.GetReference()
+	id, _ := getReference(current.entry.value.session)
 	if sessionID != "" && sessionID == id {
 		return current, nil
 	}
 	r.pool.release(ctx, current.entry, current.isKept, true)
 	return r.pool.acquire(ctx, key, newConversation)
+}
+
+func getReference(session ports.Session) (string, bool) {
+	if reference, ok := session.(ports.SessionReference); ok {
+		return reference.GetReference()
+	}
+	return "", false
 }
 
 func getSessionKey(request *contract.TaskRequest, call connection.Call, agent agents.Agent) string {
@@ -187,7 +194,7 @@ func (r *Runner) open(ctx context.Context, conv *conversation, agent agents.Agen
 		}
 		return errors.Join(failure, closeServedTools(ctx, served))
 	}
-	_, conv.isPrompted = session.GetReference()
+	_, conv.isPrompted = getReference(session)
 	return conv.setSession(ctx, session, served)
 }
 

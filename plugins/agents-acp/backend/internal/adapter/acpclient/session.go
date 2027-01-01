@@ -52,19 +52,16 @@ var (
 // reported for the call. It rejects every other request once, which lets the turn go on. A failed program
 // is reported by the first line of its error output that starts with "error:", else by its last line.
 type Session struct {
-	link           link
-	lifecycle      ports.Lifecycle
-	timer          ports.Timer
-	program        string
-	id             string
-	isResumed      bool
-	canResume      bool
-	canLoad        bool
-	canClose       bool
-	hasHTTPServers bool
-	choice         choice
-	updates        updateReader
-	end            programEnd
+	link      link
+	lifecycle ports.Lifecycle
+	timer     ports.Timer
+	program   string
+	id        string
+	isResumed bool
+	canClose  bool
+	choice    choice
+	updates   updateReader
+	end       programEnd
 }
 
 // updateReader reads the messages of the agent that carry the updates of a turn and the requests for permission.
@@ -85,17 +82,18 @@ func openSession(ctx context.Context, launcher ports.Launcher, timer ports.Timer
 	}
 	s := &Session{
 		link: newWire(proc), lifecycle: proc, timer: timer, program: program, id: "", isResumed: false,
-		canResume: false, canLoad: false, canClose: false, hasHTTPServers: false,
-		choice:  choice{models: nil, current: "", modelOption: "", thoughtOption: "", thoughtLevels: nil, thoughtCurrent: ""},
-		updates: newUpdates(program, start.Log), end: &endLatch{once: sync.Once{}, err: nil, isStopped: atomic.Bool{}},
+		canClose: false,
+		choice:   choice{models: nil, current: "", modelOption: "", thoughtOption: "", thoughtLevels: nil, thoughtCurrent: ""},
+		updates:  newUpdates(program, start.Log), end: &endLatch{once: sync.Once{}, err: nil, isStopped: atomic.Bool{}},
 	}
-	if err := s.initialize(ctx); err != nil {
+	caps, err := s.initialize(ctx)
+	if err != nil {
 		return nil, errors.Join(err, s.stop())
 	}
-	if len(start.Servers) > 0 && !s.hasHTTPServers {
+	if len(start.Servers) > 0 && !caps.hasHTTPServers {
 		return nil, errors.Join(fmt.Errorf("%w: %s", errNoHTTPServers, program), s.stop())
 	}
-	if err := s.open(ctx, start); err != nil {
+	if err := s.open(ctx, start, caps); err != nil {
 		return nil, errors.Join(err, s.stop())
 	}
 	if s.isResumed && s.choice.current == "" && len(s.choice.models) == 0 {

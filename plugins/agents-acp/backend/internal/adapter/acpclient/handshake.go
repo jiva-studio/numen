@@ -20,7 +20,13 @@ func hasCapability(value json.RawMessage) bool {
 	return len(value) > 0 && string(value) != jsonNull && string(value) != "false"
 }
 
-func (s *Session) initialize(ctx context.Context) error {
+type capabilities struct {
+	hasHTTPServers bool
+	canResume      bool
+	canLoad        bool
+}
+
+func (s *Session) initialize(ctx context.Context) (capabilities, error) {
 	result, err := s.call(ctx, "initialize", map[string]any{
 		"protocolVersion": protocolVersion,
 		"clientCapabilities": map[string]any{
@@ -30,7 +36,7 @@ func (s *Session) initialize(ctx context.Context) error {
 		"clientInfo": map[string]any{keyName: "numen", "title": "Numen", "version": "1.0.0"},
 	}, nil)
 	if err != nil {
-		return err
+		return capabilities{}, err
 	}
 	var reply struct {
 		AgentCapabilities struct {
@@ -45,19 +51,20 @@ func (s *Session) initialize(ctx context.Context) error {
 		} `json:"agentCapabilities"`
 	}
 	if err := json.Unmarshal(result, &reply); err != nil {
-		return fmt.Errorf("read the initialize reply of %s: %w", s.program, err)
+		return capabilities{}, fmt.Errorf("read the initialize reply of %s: %w", s.program, err)
 	}
-	s.canLoad = reply.AgentCapabilities.LoadSession
-	s.canResume = hasCapability(reply.AgentCapabilities.SessionCapabilities.Resume)
 	s.canClose = hasCapability(reply.AgentCapabilities.SessionCapabilities.Close)
-	s.hasHTTPServers = reply.AgentCapabilities.MCPCapabilities.HTTP
-	return nil
+	return capabilities{
+		canLoad:        reply.AgentCapabilities.LoadSession,
+		canResume:      hasCapability(reply.AgentCapabilities.SessionCapabilities.Resume),
+		hasHTTPServers: reply.AgentCapabilities.MCPCapabilities.HTTP,
+	}, nil
 }
 
-func (s *Session) open(ctx context.Context, start acp.Start) error {
+func (s *Session) open(ctx context.Context, start acp.Start, caps capabilities) error {
 	params := map[string]any{"cwd": s.lifecycle.Dir(), "mcpServers": listServers(start.Servers)}
-	if start.ResumeID != "" && (s.canResume || s.canLoad) {
-		err := s.resume(ctx, params, start.ResumeID)
+	if start.ResumeID != "" && (caps.canResume || caps.canLoad) {
+		err := resume(ctx, s, params, start.ResumeID, caps.canResume)
 		if !errors.Is(err, errMissingSession) || ctx.Err() != nil {
 			return err
 		}
@@ -67,12 +74,12 @@ func (s *Session) open(ctx context.Context, start acp.Start) error {
 	if err != nil {
 		return err
 	}
-	return s.readSession(result, "")
+	return readSession(s, result, "")
 }
 
-func (s *Session) resume(ctx context.Context, params map[string]any, resumeID string) error {
+func resume(ctx context.Context, s *Session, params map[string]any, resumeID string, canResume bool) error {
 	method := methodLoad
-	if s.canResume {
+	if canResume {
 		method = methodResume
 	}
 	params[keySessionID] = resumeID
@@ -81,10 +88,10 @@ func (s *Session) resume(ctx context.Context, params map[string]any, resumeID st
 	if err != nil {
 		return err
 	}
-	return s.readSession(result, resumeID)
+	return readSession(s, result, resumeID)
 }
 
-func (s *Session) readSession(result json.RawMessage, resumeID string) error {
+func readSession(s *Session, result json.RawMessage, resumeID string) error {
 	var reply struct {
 		SessionID     string         `json:"sessionId"`
 		ConfigOptions []configOption `json:"configOptions"`

@@ -115,7 +115,8 @@ func (p *stubACPProcess) Send(line []byte) error {
 	}
 	switch msg.Method {
 	case "initialize":
-		p.out <- []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"protocolVersion":1,"agentCapabilities":{"sessionCapabilities":{"resume":%t},"mcpCapabilities":{"http":true}}}}`, msg.ID, p.canResume))
+		p.out <- []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"protocolVersion":1,`+
+			`"agentCapabilities":{"sessionCapabilities":{"resume":%t},"mcpCapabilities":{"http":true}}}}`, msg.ID, p.canResume))
 	case "session/resume":
 		var input struct {
 			SessionID string `json:"sessionId"`

@@ -49,12 +49,11 @@ type pool[T closer] struct {
 	clock     Clock
 	mu        sync.Mutex
 	kept      map[string]*entry[T]
-	isClosed  bool
 	closeErrs error
 }
 
 func newPool[T closer](clock Clock) *pool[T] {
-	return &pool[T]{clock: clock, mu: sync.Mutex{}, kept: map[string]*entry[T]{}, isClosed: false, closeErrs: nil}
+	return &pool[T]{clock: clock, mu: sync.Mutex{}, kept: map[string]*entry[T]{}, closeErrs: nil}
 }
 
 func (p *pool[T]) keepError(err error) {
@@ -88,7 +87,7 @@ func (p *pool[T]) acquire(ctx context.Context, key string, create func() T) (lea
 	}
 	for {
 		p.mu.Lock()
-		if p.isClosed {
+		if p.kept == nil {
 			p.mu.Unlock()
 			return lease[T]{}, errClosed
 		}
@@ -198,9 +197,8 @@ func (p *pool[T]) forget(ctx context.Context, prefix string) error {
 
 func (p *pool[T]) close(ctx context.Context) error {
 	p.mu.Lock()
-	p.isClosed = true
 	kept := p.kept
-	p.kept = map[string]*entry[T]{}
+	p.kept = nil
 	var idle, running []*entry[T]
 	for _, one := range kept {
 		one.isGone = true
