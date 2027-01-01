@@ -13,10 +13,11 @@ const (
 	methodResume = "session/resume"
 	methodLoad   = "session/load"
 	methodNew    = "session/new"
+	jsonNull     = "null"
 )
 
 func hasCapability(value json.RawMessage) bool {
-	return len(value) > 0 && string(value) != "null" && string(value) != "false"
+	return len(value) > 0 && string(value) != jsonNull && string(value) != "false"
 }
 
 func (s *Session) initialize(ctx context.Context) error {
@@ -56,16 +57,7 @@ func (s *Session) initialize(ctx context.Context) error {
 func (s *Session) open(ctx context.Context, start acp.Start) error {
 	params := map[string]any{"cwd": s.lifecycle.Dir(), "mcpServers": listServers(start.Servers)}
 	if start.ResumeID != "" && (s.canResume || s.canLoad) {
-		method := methodLoad
-		if s.canResume {
-			method = methodResume
-		}
-		params[keySessionID] = start.ResumeID
-		// A load replays the previous turn before it returns. Only a prompt has an update handler.
-		result, err := s.call(ctx, method, params, nil)
-		if err == nil {
-			return s.readSession(result, start.ResumeID)
-		}
+		err := s.resume(ctx, params, start.ResumeID)
 		if !errors.Is(err, errMissingSession) || ctx.Err() != nil {
 			return err
 		}
@@ -76,6 +68,20 @@ func (s *Session) open(ctx context.Context, start acp.Start) error {
 		return err
 	}
 	return s.readSession(result, "")
+}
+
+func (s *Session) resume(ctx context.Context, params map[string]any, resumeID string) error {
+	method := methodLoad
+	if s.canResume {
+		method = methodResume
+	}
+	params[keySessionID] = resumeID
+	// A load replays the previous turn before it returns. Only a prompt has an update handler.
+	result, err := s.call(ctx, method, params, nil)
+	if err != nil {
+		return err
+	}
+	return s.readSession(result, resumeID)
 }
 
 func (s *Session) readSession(result json.RawMessage, resumeID string) error {
@@ -93,7 +99,7 @@ func (s *Session) readSession(result json.RawMessage, resumeID string) error {
 	if err := json.Unmarshal(result, &reply); err != nil {
 		return fmt.Errorf("read the session of %s: %w", s.program, err)
 	}
-	if string(result) == "null" {
+	if string(result) == jsonNull {
 		return fmt.Errorf("%s returned no session", s.program)
 	}
 	if resumeID != "" {

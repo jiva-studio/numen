@@ -107,16 +107,16 @@ func (s *Session) handleMessage(msg rpcMessage, targetID, method string, handler
 	if msg.Method == "session/update" {
 		return false, nil, s.readUpdate(msg.Params, handler)
 	}
-	if msg.Method == "" && string(msg.ID) == targetID {
-		if msg.Error != nil {
-			if (method == methodResume || method == methodLoad) && msg.Error.Code == resourceNotFound {
-				return true, nil, errMissingSession
-			}
-			return true, nil, fmt.Errorf("%s answered %s with: %s", s.program, method, msg.Error.Message)
-		}
+	if msg.Method != "" || string(msg.ID) != targetID {
+		return false, nil, nil
+	}
+	if msg.Error == nil {
 		return true, msg.Result, nil
 	}
-	return false, nil, nil
+	if (method == methodResume || method == methodLoad) && msg.Error.Code == resourceNotFound {
+		return true, nil, errMissingSession
+	}
+	return true, nil, fmt.Errorf("%s answered %s with: %s", s.program, method, msg.Error.Message)
 }
 
 func (s *Session) answerRequest(request rpcMessage, handler acp.Handler) error {

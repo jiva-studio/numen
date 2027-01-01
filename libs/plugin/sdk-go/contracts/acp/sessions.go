@@ -161,10 +161,10 @@ func readBindings(ctx context.Context, cache SessionCache) ([]binding, error) {
 		return nil, err
 	}
 	var entries []binding
-	if json.Unmarshal(raw, &entries) != nil || len(entries) > maxBindings {
-		return nil, nil
+	if json.Unmarshal(raw, &entries) == nil && len(entries) <= maxBindings {
+		return entries, nil
 	}
-	return entries, nil
+	return nil, nil
 }
 
 func writeBindings(ctx context.Context, cache SessionCache, entries []binding) error {

@@ -1,6 +1,7 @@
 package acp
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -18,8 +19,7 @@ func GetHistoryPrompt(request *TaskRequest) string {
 	}
 	history := request.GetHistory()
 	start := len(history)
-	for index := len(history) - 1; index >= 0; index-- {
-		message := history[index]
+	for index, message := range slices.Backward(history) {
 		remaining -= len(message.GetText())
 		if remaining < 0 {
 			break

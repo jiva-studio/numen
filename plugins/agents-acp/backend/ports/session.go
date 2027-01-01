@@ -8,6 +8,7 @@ import (
 
 // Session is an open session with an agent program started for it alone.
 type Session interface {
+	SessionLifecycle
 	// GetReference returns the agent's session ID and whether the agent restored it.
 	GetReference() (id string, isResumed bool)
 	// SetModel makes the agent answer with the model. An empty model or the current one changes nothing.
@@ -17,6 +18,10 @@ type Session interface {
 	// Prompt sends the texts as one turn, passes each update of the turn to handler, and returns the stop
 	// reason of the program. A turn whose context ends is canceled in the program.
 	Prompt(ctx context.Context, texts []string, handler acp.Handler) (acp.StopReason, error)
+}
+
+// SessionLifecycle ends an open session or stops its program.
+type SessionLifecycle interface {
 	// Close ends the session, then the program.
 	Close(ctx context.Context) error
 	// Stop ends the program without ending the session first.
