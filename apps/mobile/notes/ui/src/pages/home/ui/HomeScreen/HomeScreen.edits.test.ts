@@ -142,7 +142,7 @@ const LEAVING = [
   { way: 'goes back', leave: goBack },
   { way: 'opens another note', leave: openCookingNote },
   { way: 'opens the note of a link in an answer', leave: (home: Home) => tap(home, `${ANSWER} a`) },
-  { way: 'opens the chat of an answer', leave: (home: Home) => tap(home, `${ANSWER} .answer-card__open`) },
+  { way: 'opens the chat of an answer', leave: (home: Home) => tap(home, 'button[aria-label="Chats"]') },
   { way: 'puts the app away', leave: hideApp },
 ]
 

@@ -33,6 +33,7 @@ const isComposing = defineModel<boolean>('composing', { default: false })
 
 const emit = defineEmits<{
   'open-avatar': []
+  'choose-view': [id: string]
   send: [text: string]
   record: [step: 'start' | 'stop' | 'cancel']
   locked: [tap: AgentTap]
@@ -90,6 +91,7 @@ function onLocked(tap: AgentTap): void {
         :avatar="avatar"
         :label="words.views"
         @open="onOpenAvatar"
+        @choose="emit('choose-view', $event)"
       />
     </div>
     <BarInput

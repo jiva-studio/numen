@@ -7,7 +7,6 @@ const mountCard = (props: Partial<InstanceType<typeof AnswerCard>['$props']> = {
     props: {
       title: 'Numen',
       text: 'Added a row to **Seeds**',
-      openLabel: 'Open chat',
       ...props,
     },
   })
@@ -34,12 +33,10 @@ describe('an answer card', () => {
     expect(card.get('li').text()).toBe('**Support')
   })
 
-  it('opens the chat by its button and not by a tap on the text', async () => {
+  it('keeps the card open on a tap on the text', async () => {
     const card = mountCard()
     await card.get('strong').trigger('click')
     expect(card.emitted('open')).toBeUndefined()
-    await card.get('.answer-card__open').trigger('click')
-    expect(card.emitted('open')).toHaveLength(1)
   })
 
   it('follows a link in the text and does not open', async () => {
@@ -59,27 +56,26 @@ describe('an answer card', () => {
     expect(card.text()).not.toContain('Numen')
   })
 
-  it('offers the chat once the first words of the answer arrive', async () => {
+  it('shows the first words of the answer as they arrive', async () => {
     const card = mountCard({ text: '', step: 'note write Seeds', isRunning: true })
     expect(card.find('button').exists()).toBe(false)
     await card.setProps({ text: 'Added' })
-    expect(card.get('.answer-card__open').text()).toBe('Open chat')
+    expect(card.text()).toContain('Added')
   })
 
-  it('keeps the conversation and the way to the chat while the next reply is empty', async () => {
+  it('keeps the conversation while the next reply is empty', async () => {
     const card = mount(AnswerCard, {
-      props: { title: 'Numen', text: '', openLabel: 'Open chat', isRunning: true },
+      props: { title: 'Numen', text: '', isRunning: true },
       slots: { before: '<p>Peas</p><p>When?</p>' },
     })
-    expect(card.get('.answer-card__open').text()).toBe('Open chat')
     expect(card.text()).toContain('PeasWhen?')
     await card.setProps({ text: 'In March' })
     expect(card.text()).toContain('PeasWhen?In March')
   })
 
-  it('shows its title once the agent is done', () => {
+  it('hides the step once the agent is done', () => {
     const card = mountCard({ step: 'note write Seeds' })
-    expect(card.text()).toContain('Numen')
+    expect(card.text()).toContain('Added a row to Seeds')
     expect(card.text()).not.toContain('note write Seeds')
   })
 
@@ -92,7 +88,7 @@ describe('an answer card', () => {
 
   it('goes away on a swipe down on its head', async () => {
     const card = mountCard()
-    const head = card.get('.answer-card__head')
+    const head = card.get('.answer-card__handle')
     await head.trigger('pointerdown', pointer(100))
     await head.trigger('pointerup', pointer(140))
     expect(card.emitted('dismiss')).toHaveLength(1)
@@ -100,7 +96,7 @@ describe('an answer card', () => {
 
   it('stays on a short move and on a scroll of its text', async () => {
     const card = mountCard()
-    const head = card.get('.answer-card__head')
+    const head = card.get('.answer-card__handle')
     await head.trigger('pointerdown', pointer(100))
     await head.trigger('pointerup', pointer(110))
     await card.get('strong').trigger('pointerdown', pointer(100))
@@ -122,9 +118,9 @@ describe('an answer card', () => {
     expect(card.emitted('open')).toBeUndefined()
   })
 
-  it('has the resize handle and the chat button without actions', () => {
+  it('has the resize handle without actions', () => {
     const card = mountCard()
     expect(card.get('[role="separator"]').attributes('aria-label')).toBe('Numen')
-    expect(card.get('button').text()).toBe('Open chat')
+    expect(card.find('button').exists()).toBe(false)
   })
 })

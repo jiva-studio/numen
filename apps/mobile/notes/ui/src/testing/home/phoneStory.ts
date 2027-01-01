@@ -137,7 +137,6 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
       }
       return {
         ...phone,
-        answerTools: parameters['answerTools'],
         device,
         usage,
         message,
@@ -151,7 +150,7 @@ export const PHONE_STORY: Omit<Meta<PhoneKnobs>, 'title'> = {
       }
     },
     template: `
-      <div data-testid="phone" :data-answer-tools="answerTools" style="position: relative; block-size: 100dvh; overflow: hidden">
+      <div data-testid="phone" style="position: relative; block-size: 100dvh; overflow: hidden">
         <HomeScreen :key="vault.id" v-model:message="message" :vault="vault" :notes="notes" :files="files"
           :menu="{ vaults, health, usage, subscription }" :identity="identity" :watch-vault="watch" :device="device" :agent="agent" :plugins="{ kinds: phone.kinds.value, styles: phone.styles, isLoading: false, failure: '', slots: phone.slots, requestedTab }" :requested="requested" :plex-path="lastPath"
           @focus="lastPath = $event" @vault-opened="onVaultOpened" @record="listen">

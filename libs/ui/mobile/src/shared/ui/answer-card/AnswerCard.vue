@@ -12,7 +12,6 @@
  * announces it.
  * The optional `before` slot holds what the person already saw and the next message, above the arriving answer.
  */
-import { MessagesSquare } from '@lucide/vue'
 import { Prose, Spinner } from '@numen/ui'
 import { computed, useTemplateRef } from 'vue'
 import { finishMarks } from '@/shared/lib/markdown'
@@ -31,7 +30,6 @@ const props = withDefaults(defineProps<AnswerCardProps>(), {
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<{
-  open: []
   dismiss: []
   act: [id: string]
   follow: [href: string, press: MouseEvent]
@@ -71,19 +69,6 @@ function onAct(id: string): void {
         :aria-label="title"
         @pointerdown="onPointerDown"
       />
-      <div class="answer-card__tools">
-        <button
-          type="button"
-          class="answer-card__open"
-          :aria-label="openLabel"
-          @click="emit('open')"
-        >
-          <span class="answer-card__badge">
-            <MessagesSquare :size="18" aria-hidden="true" />
-            <span>{{ openLabel }}</span>
-          </span>
-        </button>
-      </div>
       <div class="answer-card__text">
         <slot name="before" />
         <Prose
@@ -157,7 +142,7 @@ function onAct(id: string): void {
   z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 2.75rem minmax(0, 1fr);
+  grid-template-rows: 1.5rem minmax(0, 1fr);
   box-sizing: border-box;
   block-size: clamp(50dvh, var(--answer-limit), 75dvh);
   max-block-size: 100%;
@@ -186,68 +171,8 @@ function onAct(id: string): void {
   background: var(--numen-hushed);
 }
 
-.answer-card__tools {
-  grid-area: 1 / 1;
-  position: relative;
-  z-index: 1;
-  display: flex;
-  justify-content: flex-end;
-  margin-block-start: 0;
-  padding-inline: 1.125rem;
-  pointer-events: none;
-}
-
-.answer-card__open {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-inline-size: 2.75rem;
-  block-size: 2.75rem;
-  box-sizing: border-box;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--numen-ink);
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: var(--numen-weight-semibold);
-  cursor: pointer;
-  pointer-events: auto;
-}
-
-.answer-card__badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  block-size: 1.75rem;
-  padding-inline: 0.625rem;
-  border-radius: var(--numen-radius-pill);
-  background: var(--numen-phone-sheet-button);
-}
-
-.answer-card__open:active .answer-card__badge {
-  background-image: var(--numen-press-layer);
-}
-
-.answer-card__badge svg {
-  display: none;
-}
-
-:global([data-answer-tools="icon"] .answer-card__badge) {
-  inline-size: 1.75rem;
-  padding: 0;
-}
-
-:global([data-answer-tools="icon"] .answer-card__badge svg) {
-  display: block;
-}
-
-:global([data-answer-tools="icon"] .answer-card__badge span) {
-  display: none;
-}
-
-/* The text fades under the top controls as it scrolls. */
-.answer-card__tools::after {
+/* The text fades under the handle as it scrolls. */
+.answer-card__handle::after {
   content: '';
   position: absolute;
   inset-inline: 0;

@@ -1155,12 +1155,12 @@ describe('the undo of an agent run on the home screen', () => {
     const core = createAgentOfTheCore(changes, () => ({}))
     const home = await mountHome({ message: 'Add tomato seeds', agent: core.agent })
     await sendFromTheViews(home)
-    expect(findCardButtons(home)).toEqual(['Open chat', 'Undo', 'OK'])
+    expect(findCardButtons(home)).toEqual(['Undo', 'OK'])
 
     changes.length = 0
     await home.setProps({ message: 'When do peas go out?' })
     await sendFromTheViews(home)
-    expect(findCardButtons(home)).toEqual(['Open chat'])
+    expect(findCardButtons(home)).toEqual([])
   })
 
   it('lists in the chat the notes a run changed, the deleted ones first, until the run is undone', async () => {
@@ -1234,7 +1234,7 @@ describe('the undo of an agent run on the home screen', () => {
 const SHAKSHUKA = 'Recipes/Shakshuka.md'
 const WEEKLY = 'Meetings/Atlas weekly 12 Jan.m4a'
 const ATLAS = 'Projects/Atlas.md'
-const OPEN_CHAT = '.home-foot [role="status"] .answer-card__open'
+const OPEN_CHAT = 'button[aria-label="Chats"]'
 
 async function openFromList(home: Home, path: string): Promise<void> {
   await tap(home, 'button[aria-label="Notes"]')
