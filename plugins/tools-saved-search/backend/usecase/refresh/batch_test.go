@@ -218,7 +218,7 @@ func TestTheRefreshTasksOfTwoVaultsRecoverIndependently(t *testing.T) {
 	}
 }
 
-func TestCanceledRefreshLeavesNoNewFailure(t *testing.T) {
+func TestCanceledRefreshDoesNotReportFailure(t *testing.T) {
 	w := newWorld(t, 0)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
