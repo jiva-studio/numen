@@ -77,7 +77,7 @@ function onAct(id: string): void {
           :unresolved="unresolved"
           @follow="onFollow"
         />
-        <AnswerCardStep v-if="isRunning" :text="step" :is-running="true" />
+        <AnswerCardStep v-if="isRunning" :text="step" is-running />
         <AnswerCardStep v-else-if="note" :text="note" :is-running="false" />
       </div>
     </div>
