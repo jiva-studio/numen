@@ -86,7 +86,7 @@ function createHost(
   return createTestContextHost({
     ...overrides,
     vault: {
-      ...(vault.resolveNote && { resolveLink: vault.resolveNote }),
+      resolveLink: vault.resolveNote as NonNullable<PluginVault['resolveNote']>,
       getNotes: () => vault.notes,
       getRelations: () => vault.relations,
       getFiles: () => vault.files,
