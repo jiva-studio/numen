@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
 func TestIsFieldCovered_MatchesFieldAndParentSections(t *testing.T) {
@@ -35,6 +36,10 @@ func TestReplaceRange_IgnoresInvalidRange(t *testing.T) {
 		from, to int
 		want     string
 	}{
+		{0, 0, "XYabcdef"},
+		{3, 3, "abcXYdef"},
+		{0, 6, "XY"},
+		{6, 6, "abcdefXY"},
 		{-1, 2, "abcdef"},
 		{4, 2, "abcdef"},
 		{2, 10, "abcdef"},
@@ -75,6 +80,13 @@ func TestNilFiles_HasDefaultsAndRefusesSave(t *testing.T) {
 	if err := files.Save(filepath.Join(t.TempDir(), "s.json"), nil); !errors.Is(err, ErrNoFiles) {
 		t.Errorf("Save = %v, want ErrNoFiles", err)
 	}
+	if err := files.OpenAt(filepath.Join(t.TempDir(), "s.json"), nil); !errors.Is(err, ErrNoFiles) {
+		t.Errorf("OpenAt = %v, want ErrNoFiles", err)
+	}
+	version, err := files.SaveVersioned(filepath.Join(t.TempDir(), "s.json"), nil)
+	if version != 0 || !errors.Is(err, ErrNoFiles) {
+		t.Errorf("SaveVersioned = %d, %v, want zero and ErrNoFiles", version, err)
+	}
 }
 
 func TestFiles_LogLevelOutsideRangeIsDefault(t *testing.T) {
@@ -85,12 +97,35 @@ func TestFiles_LogLevelOutsideRangeIsDefault(t *testing.T) {
 	}
 	for _, one := range []struct{ set, want logs.Level }{
 		{logs.LevelDebug, logs.LevelDebug},
+		{logs.LevelError, logs.LevelError},
 		{logs.Level(999), logs.DefaultLevel},
 	} {
 		files.setLogLevel(one.set)
 		if got := files.GetLogLevel(); got != one.want {
 			t.Errorf("level %v is read back as %v, want %v", one.set, got, one.want)
 		}
+	}
+}
+
+func TestSaveVersionedIncrementsOnlyAfterSuccessfulWrites(t *testing.T) {
+	t.Parallel()
+	files := NewFiles()
+	path := filepath.Join(t.TempDir(), "config", "numen.json")
+	for _, want := range []uint64{1, 2} {
+		file := files.GetDeclaration().CreateDefaultFile()
+		version, err := files.SaveVersioned(path, &file, Setting{At: []string{"app", "appearance", "mode"}, Written: "dark"})
+		if err != nil || version != want || files.GetVersion() != want || file.Appearance.Mode != "dark" {
+			t.Fatalf("save = %d, %v, current version %d, mode %q, want version %d and dark mode",
+				version, err, files.GetVersion(), file.Appearance.Mode, want)
+		}
+	}
+	file := files.GetDeclaration().CreateDefaultFile()
+	version, err := files.SaveVersioned(path, &file, Setting{At: []string{"app", "appearance", "mode"}, Written: 7})
+	if !errors.Is(err, settingsdomain.ErrNotASetting) || !errors.Is(err, settingsdomain.ErrWrongType) || version != 0 || files.GetVersion() != 2 {
+		t.Errorf("invalid save = %d, %v, current version %d, want zero, an error and version 2", version, err, files.GetVersion())
+	}
+	if err := files.OpenAt(path, &file); err != nil || file.Appearance.Mode != "dark" {
+		t.Errorf("mode after failed save = %q, %v, want dark", file.Appearance.Mode, err)
 	}
 }
 

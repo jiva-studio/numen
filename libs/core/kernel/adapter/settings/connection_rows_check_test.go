@@ -118,6 +118,35 @@ func TestOnlyTheRowsThatFailOnReadAreLeftOutWithANotice(t *testing.T) {
 	}
 }
 
+func TestConnectionFilteringContinuesAfterUnrelatedAndAbsentSettings(t *testing.T) {
+	t.Parallel()
+	cfg, err := openAt(write(t, fmt.Sprintf(rowsFile, `[
+		{"connection":"c00000000","model":"missing"},
+		{"connection":"c1f0a9e20","model":"available"}
+	]`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	declared := func(owner string) ([]manifest.Setting, bool) {
+		if owner != rowsPluginID {
+			return declaredSettings(owner)
+		}
+		return []manifest.Setting{
+			{Key: "label", Type: "string", Title: "Label"},
+			{Key: "optional", Type: "connections", Title: "Optional", Operations: []string{"llm.embed"}},
+			{Key: "connections", Type: "connections", Title: "Connections", Operations: []string{"llm.complete"}},
+		}, true
+	}
+	settings.NewCheck(declared, nil).DropInvalid(&cfg)
+	rows := listRowsInForce(t, cfg)
+	if len(rows) != 1 || rows[0]["model"] != "available" {
+		t.Errorf("rows = %v, want only the available model", rows)
+	}
+	if !hasNotice(cfg.Header.Notices, rowsPluginID+".connections", "row 1") {
+		t.Errorf("notices = %v, want the missing connection at row 1", cfg.Header.Notices)
+	}
+}
+
 func TestRowsBeyondMaxAreLeftOutOnRead(t *testing.T) {
 	t.Parallel()
 	cfg := openRows(t, `[
