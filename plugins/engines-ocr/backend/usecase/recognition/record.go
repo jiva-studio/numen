@@ -8,6 +8,7 @@ import (
 	"sort"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/progress"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
 )
@@ -70,13 +71,28 @@ func newBlockParts(bounds image.Rectangle, block scan.Block) []progress.Part {
 			to = clampSpan(boxes[i+1].Range.Start, len(block.Text))
 		}
 		if to > from {
-			out = append(out, progress.Part{Text: block.Text[from:to], Rects: [][4]float32{getFractions(bounds, box.Rect)}, Section: ""})
+			text := block.Text[from:to]
+			out = append(out, progress.Part{
+				Text: text, Rects: [][4]float32{getFractions(bounds, box.Rect)}, Section: "",
+				LineConfidence: getLineConfidence(box, from, text),
+			})
 		}
 	}
 	if len(out) == 0 {
-		return []progress.Part{{Text: block.Text, Rects: nil, Section: ""}}
+		return []progress.Part{{Text: block.Text, Rects: nil, Section: "", LineConfidence: nil}}
 	}
 	return out
+}
+
+func getLineConfidence(box scan.Box, start int, text string) *domain.LineConfidence {
+	if box.Score == nil || box.Range.Start != start {
+		return nil
+	}
+	confidence := &domain.LineConfidence{Length: box.Range.End - start, Score: *box.Score}
+	if !confidence.IsValidFor(text) {
+		return nil
+	}
+	return confidence
 }
 
 func clampSpan(offset, length int) int {

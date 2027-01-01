@@ -14,7 +14,7 @@ func getTextSegments(format RecordFormat, rec *progress.Record, index int) ([]do
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, domain.TextSegment{Text: one.Text, Heading: one.Section, Selector: selector})
+		out = append(out, domain.TextSegment{Text: one.Text, Heading: one.Section, Selector: selector, LineConfidence: one.LineConfidence})
 	}
 	return out, nil
 }

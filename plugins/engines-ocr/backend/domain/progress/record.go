@@ -30,9 +30,10 @@ type Record struct {
 
 // Part is one run of a page's text and the rectangles it was read from, in fractions of the page.
 type Part struct {
-	Text    string
-	Rects   [][4]float32
-	Section string
+	Text           string
+	Rects          [][4]float32
+	Section        string
+	LineConfidence *domain.LineConfidence
 }
 
 // GetRecordName is the name of the file that keeps the record of the file at path.

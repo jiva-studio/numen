@@ -20,9 +20,10 @@ type record struct {
 }
 
 type part struct {
-	Text    string       `json:"text"`
-	Rects   [][4]float32 `json:"rects,omitempty"`
-	Section string       `json:"section,omitempty"`
+	Text           string                 `json:"text"`
+	Rects          [][4]float32           `json:"rects,omitempty"`
+	Section        string                 `json:"section,omitempty"`
+	LineConfidence *domain.LineConfidence `json:"lineConfidence,omitempty"`
 }
 
 // pageSelector locates a segment on a page of the recognized file (W3C Web Annotation selector).
