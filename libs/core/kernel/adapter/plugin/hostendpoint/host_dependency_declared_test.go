@@ -1,15 +1,20 @@
 package hostendpoint
 
 import (
+	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
+	"syscall"
 	"testing"
 
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/provision"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugindependency"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -19,6 +24,22 @@ import (
 )
 
 type declaredModels map[string]manifest.Manifest
+
+func TestDependencyFailuresKeepTheirCause(t *testing.T) {
+	for name, test := range map[string]struct {
+		err  error
+		want v1.DependencyFailure
+	}{
+		"no network":    {&net.DNSError{Err: "offline"}, v1.DependencyFailure_DEPENDENCY_FAILURE_NETWORK},
+		"write refused": {&os.PathError{Op: "write", Path: "model", Err: os.ErrPermission}, v1.DependencyFailure_DEPENDENCY_FAILURE_STORAGE},
+		"disk full":     {&os.PathError{Op: "write", Path: "model", Err: syscall.ENOSPC}, v1.DependencyFailure_DEPENDENCY_FAILURE_NO_SPACE},
+		"other error":   {errors.New("download failed"), v1.DependencyFailure_DEPENDENCY_FAILURE_UNSPECIFIED},
+	} {
+		if got := convert.ConvertDependencyFailureToWire(fmt.Errorf("fetch model: %w", test.err)); got != test.want {
+			t.Errorf("%s: got %v, want %v", name, got, test.want)
+		}
+	}
+}
 
 func (d declaredModels) FindModelDependency(pluginID, id string) (manifest.DependencyRequirement, bool) {
 	m, ok := d[pluginID]

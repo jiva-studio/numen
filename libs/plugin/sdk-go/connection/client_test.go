@@ -287,11 +287,16 @@ func TestEveryPriorityOfTheSchemaIsNumberedFromOne(t *testing.T) {
 
 func TestEveryFailureReasonOfTheSchemaIsReadAsTheCodeOfAFailure(t *testing.T) {
 	want := map[v1.FailureReason]Reason{
-		v1.FailureReason_FAILURE_REASON_UNAVAILABLE:      ReasonUnavailable,
-		v1.FailureReason_FAILURE_REASON_REJECTED_KEY:     ReasonRejectedKey,
-		v1.FailureReason_FAILURE_REASON_PAYMENT_REQUIRED: ReasonPaymentRequired,
-		v1.FailureReason_FAILURE_REASON_RATE_LIMITED:     ReasonRateLimited,
-		v1.FailureReason_FAILURE_REASON_INVALID_REQUEST:  ReasonInvalidRequest,
+		v1.FailureReason_FAILURE_REASON_UNAVAILABLE:             ReasonUnavailable,
+		v1.FailureReason_FAILURE_REASON_REJECTED_KEY:            ReasonRejectedKey,
+		v1.FailureReason_FAILURE_REASON_PAYMENT_REQUIRED:        ReasonPaymentRequired,
+		v1.FailureReason_FAILURE_REASON_RATE_LIMITED:            ReasonRateLimited,
+		v1.FailureReason_FAILURE_REASON_INVALID_REQUEST:         ReasonInvalidRequest,
+		v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOADING:       ReasonModelDownloading,
+		v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_FAILED:   ReasonModelDownloadFailed,
+		v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_NETWORK:  ReasonModelDownloadNetwork,
+		v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_STORAGE:  ReasonModelDownloadStorage,
+		v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_NO_SPACE: ReasonModelDownloadNoSpace,
 	}
 	schematest.CheckHandled(t, func(code v1.FailureReason) bool {
 		err := readFailure(&v1.CallFailure{

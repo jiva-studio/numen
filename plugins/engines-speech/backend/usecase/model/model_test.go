@@ -150,12 +150,12 @@ func TestOneDownloadRunsForAllWhoWaitForAModel(t *testing.T) {
 	}
 }
 
-func TestAFailedDownloadIsMissingAndIsTriedAgain(t *testing.T) {
+func TestAFailedDownloadReportsItsCauseAndIsTriedAgain(t *testing.T) {
 	d := newDevice()
 	d.err = errOffline
 	holder, _ := newHolder(t, d)
 	russian := getLanguage(t, "ru")
-	if err := holder.Wait(t.Context(), russian); !errors.Is(err, ports.ErrModelMissing) || !errors.Is(err, errOffline) {
+	if err := holder.Wait(t.Context(), russian); !errors.Is(err, ports.ErrNoModel) || !errors.Is(err, errOffline) || errors.Is(err, ports.ErrModelMissing) {
 		t.Fatalf("the failed download returned %v", err)
 	}
 	d.mu.Lock()
@@ -164,6 +164,69 @@ func TestAFailedDownloadIsMissingAndIsTriedAgain(t *testing.T) {
 	if err := holder.Wait(t.Context(), russian); err != nil {
 		t.Errorf("the second try returned %v", err)
 	}
+}
+
+func TestALateDownloadFailureIsReportedUntilTheRetrySucceeds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		first := make(chan struct{})
+		retry := make(chan struct{})
+		attempts := 0
+		files := model.NewFiles(func(ctx context.Context, id string) (string, error) {
+			attempts++
+			if attempts == 3 {
+				<-ctx.Done()
+				return "", ctx.Err()
+			}
+			if attempts == 1 {
+				select {
+				case <-first:
+					return "", errOffline
+				case <-ctx.Done():
+					return "", ctx.Err()
+				}
+			}
+			select {
+			case <-retry:
+				return id, nil
+			case <-ctx.Done():
+				return "", ctx.Err()
+			}
+		}, clock.System{})
+		defer files.Close()
+		if _, err := files.Find(t.Context(), "model"); !errors.Is(err, ports.ErrModelMissing) {
+			t.Fatalf("first lookup = %v, want a download in progress", err)
+		}
+		close(first)
+		synctest.Wait()
+		if _, err := files.Find(t.Context(), "model"); !errors.Is(err, ports.ErrNoModel) || !errors.Is(err, errOffline) {
+			t.Fatalf("second lookup = %v, want the failed download", err)
+		}
+		synctest.Wait()
+		if attempts != 2 {
+			t.Fatalf("started %d downloads, want two", attempts)
+		}
+		close(retry)
+		synctest.Wait()
+		if _, err := files.Find(t.Context(), "model"); !errors.Is(err, ports.ErrModelMissing) || errors.Is(err, errOffline) {
+			t.Fatalf("after the successful retry = %v, want only a new download in progress", err)
+		}
+	})
+}
+
+func TestASecondFileCanFailWhileTheFirstIsDownloading(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		files := model.NewFiles(func(ctx context.Context, id string) (string, error) {
+			if id == "detector" {
+				return "", errOffline
+			}
+			<-ctx.Done()
+			return "", ctx.Err()
+		}, clock.System{})
+		defer files.Close()
+		if _, err := files.Find(t.Context(), "model", "detector"); !errors.Is(err, ports.ErrNoModel) || !errors.Is(err, errOffline) {
+			t.Fatalf("lookup = %v, want the failed detector", err)
+		}
+	})
 }
 
 func TestAComputerWithoutTheLibraryDownloadsNothing(t *testing.T) {

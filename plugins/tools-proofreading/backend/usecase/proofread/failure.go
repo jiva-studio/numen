@@ -67,7 +67,8 @@ func getReasonKey(reason connection.Reason) string {
 		return "error.connectionsFailed.rateLimited"
 	case connection.ReasonInvalidRequest:
 		return "error.connectionsFailed.invalidRequest"
-	case connection.ReasonUnavailable:
+	case connection.ReasonUnavailable, connection.ReasonModelDownloading, connection.ReasonModelDownloadFailed,
+		connection.ReasonModelDownloadNetwork, connection.ReasonModelDownloadStorage, connection.ReasonModelDownloadNoSpace:
 	}
 	return "error.connectionsFailed.unavailable"
 }

@@ -243,10 +243,21 @@ const getStopKey = (reason: acp.StopReason) => {
   }
 }
 
+function describeFailure({ code, connectionName }: ConnectionError['failures'][number]): string {
+  switch (code) {
+    case 'modelDownloading':
+    case 'modelDownloadFailed':
+    case 'modelDownloadNetwork':
+    case 'modelDownloadStorage':
+    case 'modelDownloadNoSpace':
+      return t('chat.failed.unavailable', { name: connectionName })
+    default:
+      return t(`chat.failed.${code}`, { name: connectionName })
+  }
+}
+
 const describeFailures = ({ failures }: ConnectionError): string =>
-  failures.length === 0
-    ? t('chat.unreachable')
-    : failures.map((one) => t(`chat.failed.${one.code}`, { name: one.connectionName })).join('; ')
+  failures.length === 0 ? t('chat.unreachable') : failures.map(describeFailure).join('; ')
 
 function putFailure(
   answer: Answer,

@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/speech"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/language"
 	"github.com/jiva-studio/numen/plugins/engines-speech/backend/domain/speech"
@@ -18,8 +19,7 @@ import (
 // detectedName is the name of the one connection a device with the speech library has.
 const detectedName = "On this device"
 
-// retryAfter is short: the language of the next dictation may be another one, and a download ends within minutes. An
-// unavailable answer with it is a model that is downloading.
+// retryAfter is the wait before a new dictation can check the model.
 const retryAfter = time.Second
 
 // provider answers speech.dictate and connections.detected.
@@ -63,9 +63,24 @@ func (p *provider) Dictate(ctx context.Context, _ connection.Call, request *cont
 	case errors.Is(err, language.ErrUnsupported), errors.Is(err, dictate.ErrUnsupportedFormat):
 		return connection.NewTryNextError(connection.ReasonInvalidRequest, retryAfter)
 	case errors.Is(err, ports.ErrModelMissing):
-		return connection.NewTryNextError(connection.ReasonUnavailable, retryAfter)
+		return connection.NewTryNextError(connection.ReasonModelDownloading, retryAfter)
+	case errors.Is(err, ports.ErrNoModel):
+		return connection.NewTryNextError(getDownloadReason(err), 0)
 	case errors.Is(err, dictate.ErrNoAudio):
 		return connection.NewStopError(connection.ReasonInvalidRequest)
 	}
 	return connection.NewTryNextError(connection.ReasonUnavailable, 0)
+}
+
+func getDownloadReason(err error) connection.Reason {
+	switch {
+	case errors.Is(err, host.ErrDependencyNoSpace):
+		return connection.ReasonModelDownloadNoSpace
+	case errors.Is(err, host.ErrDependencyStorage):
+		return connection.ReasonModelDownloadStorage
+	case errors.Is(err, host.ErrDependencyNetwork):
+		return connection.ReasonModelDownloadNetwork
+	default:
+		return connection.ReasonModelDownloadFailed
+	}
 }

@@ -63,7 +63,23 @@ const (
 	FailureReasonPaymentRequired
 	FailureReasonRateLimited
 	FailureReasonInvalidRequest
+	FailureReasonModelDownloading
+	FailureReasonModelDownloadFailed
+	FailureReasonModelDownloadNetwork
+	FailureReasonModelDownloadStorage
+	FailureReasonModelDownloadNoSpace
 )
+
+// IsModelDownload reports whether the failure concerns acquiring a model.
+func (r FailureReason) IsModelDownload() bool {
+	switch r {
+	case FailureReasonModelDownloading, FailureReasonModelDownloadFailed, FailureReasonModelDownloadNetwork,
+		FailureReasonModelDownloadStorage, FailureReasonModelDownloadNoSpace:
+		return true
+	default:
+		return false
+	}
+}
 
 // String returns the words the person reads for the reason.
 func (r FailureReason) String() string {
@@ -78,6 +94,16 @@ func (r FailureReason) String() string {
 		return "invalid request"
 	case FailureReasonUnavailable:
 		return "unavailable"
+	case FailureReasonModelDownloading:
+		return "model downloading"
+	case FailureReasonModelDownloadFailed:
+		return "model download failed"
+	case FailureReasonModelDownloadNetwork:
+		return "model download failed on the network"
+	case FailureReasonModelDownloadStorage:
+		return "model could not be written"
+	case FailureReasonModelDownloadNoSpace:
+		return "not enough space for the model"
 	}
 	return "unavailable"
 }

@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugindependency"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
@@ -61,6 +62,7 @@ func (e *dependencyEndpoint) FetchDependency(
 	case err != nil:
 		response.Error = v1.ErrorCode_ERROR_CODE_INTERNAL
 		response.Detail = err.Error()
+		response.Failure = convert.ConvertDependencyFailureToWire(err)
 	default:
 		response.Path = file
 	}

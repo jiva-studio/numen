@@ -86,7 +86,12 @@ func (c *Cooldowns) Start(id string, revision int, reason connection.FailureReas
 func (c *Cooldowns) RecordAnswer(id string, revision int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	delete(c.claimed, notice{version: version{id: id, revision: revision}, reason: connection.FailureReasonUnavailable})
+	key := version{id: id, revision: revision}
+	for given := range c.claimed {
+		if given.version == key && (given.reason == connection.FailureReasonUnavailable || given.reason.IsModelDownload()) {
+			delete(c.claimed, given)
+		}
+	}
 }
 
 // GetWait returns what is left at now of the wait the service asked for when the revision of the connection was

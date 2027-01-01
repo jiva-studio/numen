@@ -18,6 +18,11 @@ type ConnectionFailureCode =
   | 'paymentRequired'
   | 'rateLimited'
   | 'invalidRequest'
+  | 'modelDownloading'
+  | 'modelDownloadFailed'
+  | 'modelDownloadNetwork'
+  | 'modelDownloadStorage'
+  | 'modelDownloadNoSpace'
 
 // ConnectionFailure is one row that did not answer: the name of its connection, the reason in the words
 // the person reads and the reason as a code.

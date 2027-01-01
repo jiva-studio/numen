@@ -17,6 +17,13 @@ type DependencyClient struct {
 	rpc numenv1connect.HostDependencyServiceClient
 }
 
+// Dependency failures carry the kind of a failed download alongside the host's diagnostic.
+var (
+	ErrDependencyNetwork = errors.New("the dependency download failed on the network")
+	ErrDependencyStorage = errors.New("the dependency could not be written")
+	ErrDependencyNoSpace = errors.New("there is no space for the dependency")
+)
+
 func NewDependencyClient(endpoint hostcall.Endpoint) *DependencyClient {
 	return &DependencyClient{rpc: numenv1connect.NewHostDependencyServiceClient(transport.GetHTTPClient(), endpoint.BaseURL, transport.BuildOptions(endpoint)...)}
 }
@@ -36,7 +43,24 @@ func (c *DependencyClient) FetchDependency(ctx context.Context, id string) (stri
 	if err != nil {
 		return "", err
 	}
-	return getFetchedPath(res.Msg.GetPath(), res.Msg.GetError(), res.Msg.GetDetail())
+	path, err := getFetchedPath(res.Msg.GetPath(), res.Msg.GetError(), res.Msg.GetDetail())
+	if err != nil {
+		return "", errors.Join(getDependencyError(res.Msg.GetFailure()), err)
+	}
+	return path, nil
+}
+
+func getDependencyError(failure v1.DependencyFailure) error {
+	switch failure {
+	case v1.DependencyFailure_DEPENDENCY_FAILURE_NETWORK:
+		return ErrDependencyNetwork
+	case v1.DependencyFailure_DEPENDENCY_FAILURE_STORAGE:
+		return ErrDependencyStorage
+	case v1.DependencyFailure_DEPENDENCY_FAILURE_NO_SPACE:
+		return ErrDependencyNoSpace
+	default:
+		return nil
+	}
 }
 
 func getFetchedPath(path string, code v1.ErrorCode, detail string) (string, error) {

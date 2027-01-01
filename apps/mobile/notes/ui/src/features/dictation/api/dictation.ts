@@ -30,9 +30,33 @@ type ReadLimitLine = () => Promise<string | undefined>
 const isUnavailable = ({ error, failures }: ConnectionCallFailure): boolean =>
   error !== 'noConnection' && failures.at(-1)?.code === 'unavailable'
 
-const isModelMissing = ({ failures }: ConnectionCallFailure): boolean =>
-  failures.every((one) => one.code === 'unavailable') &&
-  failures.some((one) => one.retryAfterMs !== undefined)
+function getModelFailure(failure: ConnectionCallFailure): string | undefined {
+  let message: string | undefined
+  for (const { code } of failure.failures) {
+    switch (code) {
+      case 'modelDownloading':
+        message ??= t('dictation.modelDownloading')
+        break
+      case 'modelDownloadNetwork':
+        message = t('dictation.modelDownloadNetwork')
+        break
+      case 'modelDownloadStorage':
+        message = t('dictation.modelDownloadStorage')
+        break
+      case 'modelDownloadNoSpace':
+        message = t('dictation.modelDownloadNoSpace')
+        break
+      case 'modelDownloadFailed':
+        message = t('dictation.modelDownloadFailed')
+        break
+      case 'unavailable':
+        break
+      default:
+        return undefined
+    }
+  }
+  return message
+}
 
 async function getFailureLine(
   failure: ConnectionCallFailure,
@@ -40,8 +64,9 @@ async function getFailureLine(
 ): Promise<string> {
   if (failure.error === 'noConnection') return t('dictation.noConnection')
   logCallFailure(failure)
-  if (isModelMissing(failure)) return t('dictation.modelDownloading')
-  if (failure.failures.at(-1)?.code !== 'rateLimited') return t('dictation.notStarted')
+  if (failure.failures.at(-1)?.code !== 'rateLimited') {
+    return getModelFailure(failure) ?? t('dictation.notStarted')
+  }
   return (await readLimitLine()) ?? t('common.limitReached')
 }
 
@@ -57,8 +82,8 @@ async function isMicrophoneUndecided(
 }
 
 /**
- * Opens the native microphone and reads the recognition through a core connection. An unavailable connection that
- * gives the time to ask again is one whose speech model is downloading. While `isAllowed` says that speech may not leave
+ * Opens the native microphone and reads the recognition through a core connection. The provider reports the state of
+ * the download. While `isAllowed` says that speech may not leave
  * the phone, a recognition with no connection available fails with `NOT_ALLOWED`.
  */
 export function createDictationApi(
@@ -119,9 +144,7 @@ export function createDictationApi(
         for (;;) {
           const next = await frames.next()
           if (next.done)
-            return next.value.ok
-              ? asValue(null)
-              : asFailure(await getFailure(next.value.error))
+            return next.value.ok ? asValue(null) : asFailure(await getFailure(next.value.error))
           const { text, isFinal, openText } = fromBinary(speech.DictateFrameSchema, next.value)
           onFrame({ text, isFinal, openText })
         }

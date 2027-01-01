@@ -21,11 +21,16 @@ func TestEveryFailureKindOfTheSchemaIsReadAsAFailure(t *testing.T) {
 
 func TestEveryReasonOfTheSchemaIsReadAsItsReason(t *testing.T) {
 	expected := map[v1.FailureReason]connection.FailureReason{
-		v1.FailureReason_FAILURE_REASON_REJECTED_KEY:     connection.FailureReasonRejectedKey,
-		v1.FailureReason_FAILURE_REASON_PAYMENT_REQUIRED: connection.FailureReasonPaymentRequired,
-		v1.FailureReason_FAILURE_REASON_RATE_LIMITED:     connection.FailureReasonRateLimited,
-		v1.FailureReason_FAILURE_REASON_UNAVAILABLE:      connection.FailureReasonUnavailable,
-		v1.FailureReason_FAILURE_REASON_INVALID_REQUEST:  connection.FailureReasonInvalidRequest,
+		v1.FailureReason_FAILURE_REASON_REJECTED_KEY:            connection.FailureReasonRejectedKey,
+		v1.FailureReason_FAILURE_REASON_PAYMENT_REQUIRED:        connection.FailureReasonPaymentRequired,
+		v1.FailureReason_FAILURE_REASON_RATE_LIMITED:            connection.FailureReasonRateLimited,
+		v1.FailureReason_FAILURE_REASON_UNAVAILABLE:             connection.FailureReasonUnavailable,
+		v1.FailureReason_FAILURE_REASON_INVALID_REQUEST:         connection.FailureReasonInvalidRequest,
+		v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOADING:       connection.FailureReasonModelDownloading,
+		v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_FAILED:   connection.FailureReasonModelDownloadFailed,
+		v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_NETWORK:  connection.FailureReasonModelDownloadNetwork,
+		v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_STORAGE:  connection.FailureReasonModelDownloadStorage,
+		v1.FailureReason_FAILURE_REASON_MODEL_DOWNLOAD_NO_SPACE: connection.FailureReasonModelDownloadNoSpace,
 	}
 	for number := range v1.FailureReason_name {
 		reason := v1.FailureReason(number)

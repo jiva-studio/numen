@@ -2,6 +2,7 @@ package host_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -51,6 +52,9 @@ func (declaredDependencyHost) FetchDependency(_ context.Context, req *connect.Re
 		return connect.NewResponse(&v1.FetchDependencyResponse{Error: v1.ErrorCode_ERROR_CODE_INTERNAL, Detail: "unexpected request"}), nil
 	}
 	if req.Msg.GetId() != "speech-encoder" {
+		if req.Msg.GetId() == "offline-model" {
+			return connect.NewResponse(&v1.FetchDependencyResponse{Error: v1.ErrorCode_ERROR_CODE_INTERNAL, Failure: v1.DependencyFailure_DEPENDENCY_FAILURE_NETWORK, Detail: "fetch failed"}), nil
+		}
 		return connect.NewResponse(&v1.FetchDependencyResponse{Error: v1.ErrorCode_ERROR_CODE_NOT_FOUND, Detail: "the plugin declares no model " + req.Msg.GetId()}), nil
 	}
 	return connect.NewResponse(&v1.FetchDependencyResponse{Path: "/models/speech-encoder.onnx"}), nil
@@ -69,5 +73,8 @@ func TestDependencyClientFetchesADeclaredModelByItsID(t *testing.T) {
 	file, err := client.FetchDependency(t.Context(), "absent-model")
 	if err == nil || err.Error() != "the plugin declares no model absent-model" || file != "" {
 		t.Errorf("absent-model = %q, %v, want the detail of the host", file, err)
+	}
+	if file, err := client.FetchDependency(t.Context(), "offline-model"); file != "" || !errors.Is(err, host.ErrDependencyNetwork) {
+		t.Errorf("offline model = %q, %v, want a network error", file, err)
 	}
 }

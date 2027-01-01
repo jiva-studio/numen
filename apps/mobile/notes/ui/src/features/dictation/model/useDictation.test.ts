@@ -28,6 +28,11 @@ const REJECTED_KEY = 1
 const RATE_LIMITED = 3
 /** The reason a connection gives when it cannot answer now: FAILURE_REASON_UNAVAILABLE. */
 const UNAVAILABLE = 4
+const MODEL_DOWNLOADING = 6
+const MODEL_DOWNLOAD_FAILED = 7
+const MODEL_DOWNLOAD_NETWORK = 8
+const MODEL_DOWNLOAD_STORAGE = 9
+const MODEL_DOWNLOAD_NO_SPACE = 10
 
 const scopes: ReturnType<typeof effectScope>[] = []
 afterEach(() => {
@@ -323,7 +328,12 @@ describe('dictating into the phone message', () => {
                 value: {
                   error: WIRE_ERROR_CODE.ALL_FAILED,
                   failures: [
-                    { connectionName: 'On this device', reason: 'no model', code: UNAVAILABLE, retryAfterMs: 5000n },
+                    {
+                      connectionName: 'On this device',
+                      reason: 'no model',
+                      code: MODEL_DOWNLOADING,
+                      retryAfterMs: 5000n,
+                    },
                     { connectionName: 'Numen Compute', reason: 'not allowed', code: UNAVAILABLE },
                   ],
                 },
@@ -388,7 +398,7 @@ describe('dictating into the phone message', () => {
                   {
                     connectionName: 'On this device',
                     reason: 'no model',
-                    code: UNAVAILABLE,
+                    code: MODEL_DOWNLOADING,
                     retryAfterMs: 5000n,
                   },
                   ...others,
@@ -404,6 +414,46 @@ describe('dictating into the phone message', () => {
 
     expect(field.error.value).toBe('The model is downloading')
   })
+
+  it.each([
+    [MODEL_DOWNLOAD_FAILED, 'Could not download the speech model. Try again.'],
+    [
+      MODEL_DOWNLOAD_NETWORK,
+      'Could not download the speech model. Check your network connection and try again.',
+    ],
+    [
+      MODEL_DOWNLOAD_STORAGE,
+      'Could not save the speech model. Check storage access and try again.',
+    ],
+    [MODEL_DOWNLOAD_NO_SPACE, 'Could not download the speech model. Free up space and try again.'],
+    [UNAVAILABLE, 'Could not start dictation.'],
+  ] as const)(
+    'shows the provider reason for code %i independently of its retry delay',
+    async (code, expected) => {
+      const field = createField({
+        connectionCalls: {
+          async *call() {
+            yield {
+              frame: {
+                case: 'failure',
+                value: {
+                  error: WIRE_ERROR_CODE.ALL_FAILED,
+                  failures: [
+                    { connectionName: 'Harbor', reason: 'unavailable', code, retryAfterMs: 5000n },
+                  ],
+                },
+              },
+            }
+          },
+        },
+      })
+      field.record('start')
+      await flushPromises()
+      expect(field.error.value).toBe(expected)
+      expect(field.capture.closeAudio).toHaveBeenCalledOnce()
+      expect(field.message.value).toBe('Buy ')
+    },
+  )
 
   it.each([
     [
@@ -423,6 +473,11 @@ describe('dictating into the phone message', () => {
                 value: {
                   error: WIRE_ERROR_CODE.ALL_FAILED,
                   failures: [
+                    {
+                      connectionName: 'On this device',
+                      reason: 'no model',
+                      code: MODEL_DOWNLOAD_NETWORK,
+                    },
                     { connectionName: 'Numen Compute', reason: 'limit', code: RATE_LIMITED },
                   ],
                 },
