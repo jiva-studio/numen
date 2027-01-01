@@ -96,7 +96,7 @@ func TestCreateReturnsAWarningOfTheRunAsAnEnglishSentence(t *testing.T) {
 	}
 }
 
-func TestAProblemDuringTheRunLeavesTheSavedQueryInTheNote(t *testing.T) {
+func TestSavedNoteRetainsTheQueryAfterASearchFailure(t *testing.T) {
 	f := newFixture(t, 10)
 	f.searches.SetAnswer(stormsQuery, host.SearchState{Errors: []host.SearchProblem{{Message: "the search source is unavailable"}}})
 	created, failure := f.callTool(t, testVault, "saved_search_create", mustJSON(t, map[string]any{"title": "Storms", "query": stormsQuery}))
