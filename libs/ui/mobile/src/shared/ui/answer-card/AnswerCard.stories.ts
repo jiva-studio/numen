@@ -118,6 +118,7 @@ export const StretchesAndReturns: Story = {
     const initial = card.clientHeight
     await dragHandle(handle, 500, 100)
     await waitFor(() => expect(card.clientHeight).toBeGreaterThan(initial))
+    await Promise.allSettled(card.getAnimations({ subtree: true }).map((motion) => motion.finished))
     await dragHandle(handle, 100, 100 + card.clientHeight - initial)
     await waitFor(() => expect(card.clientHeight).toBe(initial))
     await expect(args.onDismiss).not.toHaveBeenCalled()
