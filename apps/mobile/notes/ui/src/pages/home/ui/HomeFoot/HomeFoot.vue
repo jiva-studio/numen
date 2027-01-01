@@ -101,6 +101,7 @@ function onChooseView(id: string): void {
     emit('open-answer')
     return
   }
+  if (props.page.kind !== 'none') emit('back')
   view.value = id
 }
 </script>
@@ -168,7 +169,7 @@ function onChooseView(id: string): void {
       :views="VIEWS"
       :avatar="avatar"
       :words="words"
-      :has-page="page.kind !== 'none'"
+      :has-page="page.kind !== 'none' && (!answer || page.kind === 'chat')"
       :is-pinned="page.kind === 'chat'"
       :agent-lock="permission.lock"
       :device="device"
