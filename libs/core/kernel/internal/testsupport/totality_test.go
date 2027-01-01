@@ -13,6 +13,7 @@ func getWalkedMessages() map[protoreflect.FullName]string {
 	return map[protoreflect.FullName]string{
 		"numen.v1.CatalogIncompatibility": "adapter/window/catalog: written by newWireIncompatibility",
 		"numen.v1.CatalogState":           "adapter/window/catalog: written by newWireState",
+		"numen.v1.DependencyFailure":      "internal/adapterlib/wire/convert: written by ConvertDependencyFailureToWire, plugin/sdk-go/host: read by getDependencyError",
 		"numen.v1.DeviceRemoval":          "adapter/window/identity: written by getRemovalCode",
 		"numen.v1.ErrorCode":              "unified error code across all services; walked by wire and adapter tests",
 		"numen.v1.FlushResult":            "internal/adapterlib/wire: read by left",
