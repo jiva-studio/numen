@@ -1,7 +1,5 @@
 import { definePlugin, type EditorRenderer, type PluginContext } from '@numen/plugin-sdk'
 
-let sequence = 0
-
 const renderDiagram: EditorRenderer['render'] = async (input, element, signal) => {
   const { default: mermaid } = await import('mermaid')
   if (signal.aborted) return
@@ -16,7 +14,7 @@ const renderDiagram: EditorRenderer['render'] = async (input, element, signal) =
       .marker { fill: var(--numen-ink); stroke: var(--numen-ink); }
     `,
   })
-  const { svg } = await mermaid.render(`numen-mermaid-${++sequence}`, input.text)
+  const { svg } = await mermaid.render(`numen-mermaid-${crypto.randomUUID()}`, input.text)
   if (signal.aborted) return
   const diagram = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
   if (diagram.localName !== 'svg') throw new Error('Invalid SVG')

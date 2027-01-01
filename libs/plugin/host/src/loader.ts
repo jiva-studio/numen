@@ -1,7 +1,7 @@
 /**
  * Loads plugin frontends: each module is fetched from the window, activated with a context
  * created by the host, and deactivated according to its `enabled` setting. The plugins of the window
- * slots start with the window; every other plugin starts on the first use of what it contributes.
+ * slots and editor extensions start with the window. Other plugins start on first use.
  * Callers that start a plugin while its start goes on join that start, and the plugin counts as
  * starting until the last of them ends.
  */
