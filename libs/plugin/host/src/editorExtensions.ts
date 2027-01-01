@@ -32,7 +32,7 @@ export function createEditorExtensionRegistry(
           `Plugin "${pluginId}" registers the editor extension "${registration.id}" twice`,
         )
       }
-      const entry = { pluginId, id: registration.id, extension: registration.extension }
+      const entry = { ...registration, pluginId }
       held.push(entry)
       try {
         notify()

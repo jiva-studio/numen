@@ -13,6 +13,44 @@ function createRegisteringHost() {
 }
 
 describe('an editor extension registration', () => {
+  it('lets a reader draw a block without granting write access', () => {
+    const { host, registered } = createRegisteringHost()
+    const manifest = createMockManifest('md.numen.sample', {
+      permissions: ['vault:read'],
+      editorExtensions: ['diagram'],
+    })
+    const context = createPluginParts('md.numen.sample', host, manifest)
+    const renderer = {
+      node: 'FencedCode',
+      language: 'diagram',
+      display: 'block' as const,
+      render: vi.fn(),
+    }
+    context.plugin.register.addEditorExtension?.({ id: 'diagram', renderers: [renderer] })
+    renderer.language = 'other'
+    expect(registered).toHaveBeenCalledWith('md.numen.sample', {
+      id: 'diagram',
+      renderers: [expect.objectContaining({ language: 'diagram' })],
+    })
+  })
+
+  it('requires write access when a registration also edits the document', () => {
+    const { host, registered } = createRegisteringHost()
+    const manifest = createMockManifest('md.numen.sample', {
+      permissions: ['vault:read'],
+      editorExtensions: ['diagram'],
+    })
+    const context = createPluginParts('md.numen.sample', host, manifest)
+    expect(() =>
+      context.plugin.register.addEditorExtension?.({
+        id: 'diagram',
+        renderers: [{ node: 'FencedCode', display: 'block', render: vi.fn() }],
+        extension: [],
+      }),
+    ).toThrow('vault:write')
+    expect(registered).not.toHaveBeenCalled()
+  })
+
   it('fails for an id the manifest does not declare, naming the plugin and the id', () => {
     const { host, registered } = createRegisteringHost()
     const manifest = createMockManifest('md.numen.sample', {

@@ -87,7 +87,7 @@ export interface PluginRegistrations {
   addView(registration: ViewRegistration): Disposable
   // Declares the data dragged in from outside the window the plugin takes, where the host offers drops.
   dropHandler?(registration: DropRegistration): Disposable
-  // Adds the CodeMirror extension the manifest declares under the same id in
+  // Adds the editor extension the manifest declares under the same id in
   // `contributes.editor.extensions` to the note editor, where the host offers one. An id the manifest
   // does not declare throws.
   addEditorExtension?(registration: EditorExtensionRegistration): Disposable

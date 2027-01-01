@@ -182,9 +182,8 @@ export const SERVICE_RULES: RulesOf<GuardedParts> = {
       requirePermissions(READ),
       'dropped data is user content, and the handler receives it and the folder it was dropped into',
     ),
-    addEditorExtension: explain(
-      requirePermissions(WRITE),
-      'it runs in the editor of every open note and can change the document',
+    addEditorExtension: requireNothing(
+      'the registration check requires vault:read for renderers and vault:write for widgets and CodeMirror extensions',
     ),
   },
   settings: {
