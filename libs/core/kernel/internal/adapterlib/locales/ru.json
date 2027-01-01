@@ -154,7 +154,7 @@
   "setting.appearance.language.en": "English",
   "setting.appearance.language.ru": "Русский",
   "setting.appearance.tabsPosition": "Положение вкладок",
-  "setting.appearance.tabsPosition.description": "Показывать вкладки над содержимым каждой панели или под ним во всех окнах.",
+  "setting.appearance.tabsPosition.description": "Вкладки сверху или снизу каждой панели во всех окнах.",
   "setting.appearance.tabsPosition.top": "Сверху",
   "setting.appearance.tabsPosition.bottom": "Снизу",
   "setting.appearance.interfaceScale": "Размер интерфейса",

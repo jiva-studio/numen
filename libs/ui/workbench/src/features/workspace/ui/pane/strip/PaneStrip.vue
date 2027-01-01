@@ -33,7 +33,11 @@ defineExpose({ reach })
 /* ---------------------------------- State --------------------------------- */
 const workspace = inject(WORKSPACE_CONTEXT)
 
-const edge = computed(() => workspace?.value.getStripEdge(props.pane.id) ?? NO_STRIP_EDGE)
+const edge = computed(() =>
+  workspace?.value.tabsPosition === 'top'
+    ? workspace.value.getStripEdge(props.pane.id)
+    : NO_STRIP_EDGE,
+)
 
 const edgeStyle = computed(() =>
   edge.value.isDraggable

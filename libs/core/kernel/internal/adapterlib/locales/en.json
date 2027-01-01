@@ -154,7 +154,7 @@
   "setting.appearance.language.en": "English",
   "setting.appearance.language.ru": "Русский",
   "setting.appearance.tabsPosition": "Tab bar position",
-  "setting.appearance.tabsPosition.description": "Show tabs above or below the content of every pane in all windows.",
+  "setting.appearance.tabsPosition.description": "Tabs go above or below each pane's content in all windows.",
   "setting.appearance.tabsPosition.top": "Top",
   "setting.appearance.tabsPosition.bottom": "Bottom",
   "setting.appearance.interfaceScale": "Interface size",

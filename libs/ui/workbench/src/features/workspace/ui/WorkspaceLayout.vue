@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, provide, useTemplateRef, type VNode } from 'vue'
-import { browserClock } from '@numen/ui'
-import { DragPreview, Menu } from '@numen/ui'
+import { browserClock, DragPreview, Menu } from '@numen/ui'
 import { WorkspaceBranch } from './branch'
 import { WorkspacePane } from './pane'
 import WorkspaceOverlay from './WorkspaceOverlay.vue'
@@ -16,7 +15,6 @@ import { type NodeId, type Tab, type TabId, type Workspace } from '../lib/node'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<WorkspaceLayoutProps>(), {
-  tabsPosition: 'top',
   edge: 22,
   threshold: 4,
   minimum: 220,
@@ -77,13 +75,8 @@ provide(
   WORKSPACE_CONTEXT,
   computed<WorkspaceContext>(() => ({
     findTab,
-    tabsPosition: props.tabsPosition,
-    getStripEdge: (pane: NodeId) =>
-      getStripEdge(
-        topPanes.value,
-        props.tabsPosition === 'top' ? props.windowEdge : undefined,
-        pane,
-      ),
+    tabsPosition: props.tabsPosition ?? 'top',
+    getStripEdge: (pane: NodeId) => getStripEdge(topPanes.value, props.windowEdge, pane),
     focus: workspace.value.focus,
     minimum: props.minimum,
     handleLabel: props.handleLabel,

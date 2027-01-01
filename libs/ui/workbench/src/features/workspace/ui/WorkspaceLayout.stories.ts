@@ -132,10 +132,14 @@ export const TabsAtBottom: Story = {
   args: { tabsPosition: 'bottom' },
   play: async ({ canvasElement }) => {
     for (const pane of ['main', 'aside']) {
-      const area = within(getPane(canvasElement, pane) as HTMLElement)
-      const strip = area.getByRole('tablist').getBoundingClientRect()
-      const content = area.getByRole('tabpanel').getBoundingClientRect()
-      await expect(strip.top).toBeGreaterThanOrEqual(content.bottom)
+      const area = getPane(canvasElement, pane)
+      const { clientX, clientY } = getPointerPosition(area, 0.5, 1)
+      const hit = document.elementFromPoint(clientX, clientY - 4)
+      await expect(
+        within(area as HTMLElement)
+          .getByRole('tablist')
+          .contains(hit),
+      ).toBe(true)
     }
   },
 }

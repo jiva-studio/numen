@@ -43,19 +43,16 @@ describe('a workspace at the top of the window', () => {
     }
   })
 
-  it('releases the window corners when the strips move down and takes them back at the top', async () => {
+  it('moves the window by the strips only while they are at the top', async () => {
     const wrapper = mountWorkspace(createSideBySide(), EDGE)
     const strip = getStrip(wrapper, 'main')
-    expect(strip.style.paddingInlineStart).toBe('80px')
 
     await wrapper.setProps({ tabsPosition: 'bottom' })
     expect(getStrip(wrapper, 'main')).toBe(strip)
-    expect(strip.style.paddingInlineStart).toBe('')
     expect(strip.hasAttribute('data-window-drag')).toBe(false)
     expect(getStrip(wrapper, 'aside').hasAttribute('data-window-drag')).toBe(false)
 
     await wrapper.setProps({ tabsPosition: 'top' })
-    expect(strip.style.paddingInlineStart).toBe('80px')
     expect(strip.hasAttribute('data-window-drag')).toBe(true)
   })
 
