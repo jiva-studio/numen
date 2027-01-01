@@ -12,12 +12,11 @@
  * announces it.
  * The optional `before` slot holds what the person already saw and the next message, above the arriving answer.
  */
-import { Prose } from '@numen/ui'
+import { Prose, Spinner } from '@numen/ui'
 import { computed, useTemplateRef } from 'vue'
 import { finishMarks } from '@/shared/lib/markdown'
 import type { AnswerCardProps } from './AnswerCard.types'
 import AnswerCardAction from './AnswerCardAction.vue'
-import AnswerCardHead from './AnswerCardHead.vue'
 import { useAnswerHeight } from './useAnswerHeight'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -40,7 +39,6 @@ const emit = defineEmits<{
 defineSlots<{ before?: () => unknown }>()
 
 /* --------------------------------- State ---------------------------------- */
-const heading = computed(() => (props.isRunning ? props.step : props.title))
 const shownText = computed(() => (props.isRunning ? finishMarks(props.text) : props.text))
 const { limit, onPointerDown } = useAnswerHeight(
   useTemplateRef<HTMLElement>('sheet'),
@@ -67,15 +65,7 @@ function onAct(id: string): void {
         :aria-label="title"
         @pointerdown="onPointerDown"
       />
-      <AnswerCardHead
-        :heading="heading"
-        :is-running="isRunning"
-        :is-waiting="isRunning && !text && !$slots.before"
-        :open-label="openLabel"
-        @open="emit('open')"
-        @dismiss="emit('dismiss')"
-      />
-      <div v-if="text || $slots.before" class="answer-card__text">
+      <div class="answer-card__text">
         <slot name="before" />
         <Prose
           v-if="text"
@@ -85,6 +75,10 @@ function onAct(id: string): void {
           :unresolved="unresolved"
           @follow="onFollow"
         />
+        <p v-if="isRunning" class="answer-card__step">
+          <Spinner />
+          <span>{{ step }}</span>
+        </p>
       </div>
     </div>
     <Transition name="answer-card-actions">
@@ -167,6 +161,15 @@ function onAct(id: string): void {
 .answer-card__text > :deep(.prose-numen) {
   font-size: var(--numen-phone-text);
   line-height: var(--numen-line-height-relaxed);
+}
+
+.answer-card__step {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  color: var(--numen-hushed);
+  font-size: 0.9375rem;
 }
 
 /* The text fades out at the bottom too; at its end the fade lies below the last line. */
