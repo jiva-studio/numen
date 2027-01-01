@@ -37,3 +37,7 @@ jobs:
           name: shortcuts
           path: apps/desktop/notes/ui/preview/*.png
           if-no-files-found: error
+      - name: Test shortcut handling
+        run: |
+          npm test --prefix libs/plugin/host -- keybindings
+          npm run test:unit --prefix apps/desktop/notes/ui -- features/hotkeys pages/welcome features/plugin-commands app/window/createWindow.parts

@@ -22,8 +22,13 @@ try {
     await page.getByRole('button', { name: 'Переназначить' }).click()
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await page.getByRole('button', { name: /Открыть чат/ }).click()
+    await page.getByRole('button', { name: 'Сбросить' }).waitFor()
+    await save('reset')
     await page.getByRole('button', { name: 'Сбросить' }).click()
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    await page.getByRole('searchbox').fill('Ctrl+Shift+E')
+    await page.getByRole('button', { name: /Открыть дерево файлов/ }).waitFor()
+    await save('search')
     await page.close()
   }
 } finally {
