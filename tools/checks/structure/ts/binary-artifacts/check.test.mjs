@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { findBinaryArtifacts, findWrappersWithoutDownload, readDistributionVersion } from "./check.mjs";
+import { findBinaryArtifacts, findWrappersWithoutDownload } from "./check.mjs";
+import { readDistributionVersion } from "./gradleWrapper.mjs";
+import { restoreDownload } from "./fix.mjs";
 
 const CHECKS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const JAR = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x08, 0x08, 0x00, 0x00]);
@@ -94,7 +97,7 @@ describe("a gradlew that downloads its jar", () => {
   });
 
   it("fails a gradlew written again from Gradle's template", () => {
-    assert.deepEqual(getGaps(() => ""), ["gradlew does not download gradle-wrapper.jar; run ./gradlew wrapper to write the download back"]);
+    assert.deepEqual(getGaps(() => ""), ["gradlew does not download gradle-wrapper.jar; run node tools/checks/structure/ts/binary-artifacts/fix.mjs"]);
   });
 
   it("fails a download of another version than the properties name", () => {
@@ -134,6 +137,51 @@ describe("a gradlew that downloads its jar", () => {
       "gradlew.bat runs a jar that is not in git; remove it",
       "no gradlew",
     ]);
+  });
+});
+
+describe("restoring the download after a Gradle bump", () => {
+  const digest = createHash("sha256").update(JAR).digest("hex");
+  const request = async (url) => {
+    if (url === "https://services.gradle.org/distributions/gradle-8.14.8-wrapper.jar.sha256") return new Response(digest + "\n");
+    if (url === "https://raw.githubusercontent.com/gradle/gradle/v8.14.8/gradle/wrapper/gradle-wrapper.jar") return new Response(JAR);
+    throw new Error(`Unexpected URL ${url}`);
+  };
+
+  it("restores the download in a plain wrapper and replaces an old pin once", async () => {
+    const plain = writeGradlew(() => "");
+    const gradlew = await restoreDownload(plain, PROPERTIES, request);
+    assert.deepEqual(getSymbols([createWrapper({ gradlew })]), []);
+    assert.ok(gradlew.includes(`WRAPPER_SHA256=${digest}`));
+    assert.equal(gradlew.replace(/# BEGIN gradle-wrapper.jar download\n[\s\S]*?# END gradle-wrapper.jar download\n\n/, ""), plain);
+    assert.equal(await restoreDownload(gradlew, PROPERTIES, request), gradlew);
+    assert.equal(await restoreDownload(gradlew.replace("v8.14.8", "v8.14.7").replace(digest, SHA), PROPERTIES, request), gradlew);
+  });
+
+  it("restores the repository wrapper from the plain script and the selected version", async () => {
+    const dir = path.join(CHECKS_DIR, "../../apps/mobile/notes/android");
+    const gradlew = fs.readFileSync(path.join(dir, "gradlew"), "utf8");
+    const properties = fs.readFileSync(path.join(dir, "gradle/wrapper/gradle-wrapper.properties"), "utf8");
+    const plain = gradlew.replace(/# BEGIN gradle-wrapper.jar download\n[\s\S]*?# END gradle-wrapper.jar download\n\n/, "");
+    const restored = await restoreDownload(plain, properties, async (url) => new Response(url.endsWith(".sha256") ? digest : JAR));
+    assert.deepEqual(getSymbols([createWrapper({ gradlew: restored, properties })]), []);
+    assert.equal(restored, gradlew.replace(/WRAPPER_SHA256=\w+/, `WRAPPER_SHA256=${digest}`));
+  });
+
+  it("rejects a missing anchor, ambiguous download or invalid version before fetching", async () => {
+    const plain = writeGradlew(() => "");
+    const unexpected = () => assert.fail("Unexpected fetch");
+    await assert.rejects(restoreDownload(plain.replace("CLASSPATH=", ""), PROPERTIES, unexpected), /CLASSPATH/);
+    await assert.rejects(restoreDownload(plain.replace("CLASSPATH=", "CLASSPATH=\nCLASSPATH="), PROPERTIES, unexpected), /CLASSPATH/);
+    await assert.rejects(restoreDownload(plain + "# BEGIN gradle-wrapper.jar download\n", PROPERTIES, unexpected), /complete/);
+    await assert.rejects(restoreDownload(plain, PROPERTIES.replace("8.14.8", "8.14.8;exit"), unexpected), /version/);
+  });
+
+  it("rejects an unavailable checksum, malformed pin or different jar", async () => {
+    const plain = writeGradlew(() => "");
+    await assert.rejects(restoreDownload(plain, PROPERTIES, async () => new Response(null, { status: 404 })), /HTTP 404/);
+    await assert.rejects(restoreDownload(plain, PROPERTIES, async () => new Response("invalid")), /Invalid Gradle wrapper SHA-256/);
+    await assert.rejects(restoreDownload(plain, PROPERTIES, async (url) => url.endsWith(".sha256") ? request(url) : new Response(ELF)), /mismatch/);
   });
 });
 

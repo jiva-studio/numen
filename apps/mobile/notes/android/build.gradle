@@ -76,11 +76,9 @@ allprojects {
     }
 }
 
-// gradle-wrapper.jar stays out of git, so gradlew downloads it and checks its SHA-256. The wrapper
-// task, which Dependabot runs to bump Gradle, writes gradlew from Gradle's template; this writes the
-// download back in for the new version and removes gradlew.bat, which cannot download the jar. The
-// Gradle that runs the task generates its own jar, not the jar of the version it writes, so the pin
-// is Gradle's published checksum of that version, and the downloaded jar must match it.
+// gradle-wrapper.jar stays out of git. The wrapper task restores its download in gradlew and removes
+// gradlew.bat. Dependabot runs the task with an empty build file. The fix for ts/binary-artifacts
+// uses the same template. The pin is Gradle's published checksum for the target version.
 tasks.named('wrapper').configure {
     doLast { wrapper ->
         def version = wrapper.gradleVersion
@@ -93,24 +91,8 @@ tasks.named('wrapper').configure {
         wrapper.jarFile.bytes = jar
         def begin = '# BEGIN gradle-wrapper.jar download\n'
         def end = '# END gradle-wrapper.jar download\n'
-        def download = begin + [
-            'WRAPPER_JAR=$APP_HOME/gradle/wrapper/gradle-wrapper.jar',
-            'if [ ! -f "$WRAPPER_JAR" ] ; then',
-            "    WRAPPER_URL=${url}",
-            "    WRAPPER_SHA256=${sha256}",
-            '    curl -fsSL "$WRAPPER_URL" -o "$WRAPPER_JAR.tmp" || die "ERROR: failed to download $WRAPPER_URL"',
-            '    if command -v sha256sum >/dev/null 2>&1 ; then',
-            '        WRAPPER_DIGEST=$( sha256sum "$WRAPPER_JAR.tmp" )',
-            '    else',
-            '        WRAPPER_DIGEST=$( shasum -a 256 "$WRAPPER_JAR.tmp" )',
-            '    fi',
-            '    if [ "${WRAPPER_DIGEST%% *}" != "$WRAPPER_SHA256" ] ; then',
-            '        rm -f "$WRAPPER_JAR.tmp"',
-            '        die "ERROR: checksum mismatch for $WRAPPER_URL"',
-            '    fi',
-            '    mv "$WRAPPER_JAR.tmp" "$WRAPPER_JAR"',
-            'fi',
-        ].join('\n') + '\n' + end + '\n'
+        def download = file("gradle/wrapper/download.sh.in").getText("UTF-8")
+            .replace("@URL@", url).replace("@SHA256@", sha256) + '\n'
         wrapper.batchScript.delete()
         def script = wrapper.scriptFile
         def text = script.text
