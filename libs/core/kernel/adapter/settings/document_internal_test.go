@@ -2,6 +2,9 @@ package settings
 
 import (
 	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -20,6 +23,46 @@ func TestStorePath_ReplacesScalarOnThePath(t *testing.T) {
 
 	if got, found := lookupPath(object, []string{"a", "b", "c"}); !found || got != 42 {
 		t.Errorf("lookupPath after storePath = %v, %v, want 42", got, found)
+	}
+}
+
+func TestOpenAtPreservesJSONErrorsAndLocations(t *testing.T) {
+	t.Parallel()
+	files := NewFiles()
+	path := filepath.Join(t.TempDir(), "numen.json")
+	for input, cause := range map[string]any{
+		`{"app":}`:        new(*json.SyntaxError),
+		`{"v":"invalid"}`: new(*json.UnmarshalTypeError),
+	} {
+		if err := os.WriteFile(path, []byte(input), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		file := files.GetDeclaration().CreateDefaultFile()
+		err := files.OpenAt(path, &file)
+		if !errors.As(err, cause) || !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), "byte") {
+			t.Errorf("OpenAt(%q) = %v, want %T with the file and byte location", input, err, cause)
+		}
+	}
+}
+
+func TestOpenAtReturnsDirectoryReadError(t *testing.T) {
+	t.Parallel()
+	files := NewFiles()
+	file := files.GetDeclaration().CreateDefaultFile()
+	err := files.OpenAt(t.TempDir(), &file)
+	if _, ok := errors.AsType[*os.PathError](err); !ok {
+		t.Errorf("OpenAt(directory) = %v, want a path error", err)
+	}
+}
+
+func TestFileRejectsNullPluginAndRetainsValidSettings(t *testing.T) {
+	t.Parallel()
+	var file File
+	if err := json.Unmarshal([]byte(`{"org.invalid":null,"org.valid":{"enabled":true}}`), &file); err != nil {
+		t.Fatal(err)
+	}
+	if len(file.Header.Notices) != 1 || len(file.Plugins) != 1 || file.Plugins["org.valid"]["enabled"] != true {
+		t.Errorf("notices = %v, plugins = %v", file.Header.Notices, file.Plugins)
 	}
 }
 
