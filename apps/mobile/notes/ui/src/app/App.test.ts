@@ -254,18 +254,24 @@ describe('App startup and page wiring', () => {
   it('edits a table in the phone note and saves its Markdown with the editor plugins active', async () => {
     const extensions = PLUGIN_IDS.filter((id) => id.startsWith('md.numen.editor.'))
     vi.stubEnv('VITE_NUMEN_PLUGINS', JSON.stringify([NOTES_PLUGIN, ...extensions]))
-    const body = '# Supplies\n\n| Item | Count |\n| --- | --- |\n| Salt | 2 |'
+    const original = '# Supplies\n\n| Item | Count |\n| --- | --- |\n| Salt | 2 |'
+    let body = original
     const core = answerWith({
       GetOpeningNote: { note: { path: 'Cooking.md' } },
       ListFiles: { entries: [note('Cooking.md')] },
-      ReadNote: { body },
-      WriteNote: {},
+      ReadNote: () => ({ body }),
+      WriteNote: (request) => {
+        body = String(request.body)
+        return {}
+      },
     })
     const app = mount(App, { attachTo: document.body })
     onTestFinished(() => app.unmount())
     await flushPromises()
     await tap(app, '[data-testid="note-list"] [data-testid="file-row"][data-path="Cooking.md"]')
-    await vi.waitFor(() => expect(getTextElement(app).querySelector('td')?.textContent).toBe('Salt'))
+    await vi.waitFor(() =>
+      expect(getTextElement(app).querySelector('td')?.textContent).toBe('Salt'),
+    )
     await tap(app, '[data-testid="edit"]')
     const cell = getTextElement(app).querySelector('td[contenteditable]')
     if (!cell) throw new Error('The cell is missing')
@@ -274,9 +280,11 @@ describe('App startup and page wiring', () => {
     await flushPromises()
     await tap(app, '[data-testid="edit"]')
     expect(core.getBodies('WriteNote')).toMatchObject([
-      { path: 'Cooking.md', body: body.replace('Salt', 'Pepper') },
+      { path: 'Cooking.md', body: original.replace('Salt', 'Pepper') },
     ])
-    expect(getTextElement(app).querySelector('td')?.textContent).toBe('Pepper')
+    await vi.waitFor(() =>
+      expect(getTextElement(app).querySelector('td')?.textContent).toBe('Pepper'),
+    )
   })
 
   it('opens a note chosen from the list and keeps what the person writes', async () => {
