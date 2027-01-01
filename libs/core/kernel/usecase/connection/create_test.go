@@ -51,6 +51,42 @@ func TestCreateStoresNoSecretThatIsEmpty(t *testing.T) {
 	}
 }
 
+func TestCreateReturnsReadAndIDErrorsBeforeWriting(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	deps := connection.NewDeps(f.repository, f.types, f.keys, f.uses, testsupport.NoDetection{})
+	create := connection.NewCreate(deps, func() (string, error) { return "", errDisk })
+	request := connection.CreateRequest{TypeID: openRouterID, Name: "Work", Secrets: map[string]string{"apiKey": "k"}}
+	f.repository.failRead = errDisk
+	if _, err := f.connection.Create.Execute(t.Context(), request); !errors.Is(err, errDisk) {
+		t.Errorf("failed read returned %v", err)
+	}
+	f.repository.failRead = nil
+	if _, err := create.Execute(t.Context(), request); !errors.Is(err, errDisk) {
+		t.Errorf("failed ID generation returned %v", err)
+	}
+	if len(f.listStoredConnections(t)) != 0 || len(f.keys.listNames()) != 0 {
+		t.Errorf("connections = %v, key names = %v", f.repository.connections, f.keys.listNames())
+	}
+}
+
+func TestConnectionWritesNotifySettingsReadersOnlyAfterSuccess(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	refresher := &answeredDetection{}
+	deps := connection.NewDeps(f.repository, f.types, f.keys, f.uses, testsupport.NoDetection{}).AddSettingRefresher(refresher)
+	create := connection.NewCreate(deps, func() (string, error) { return "c00000001", nil })
+	request := connection.CreateRequest{TypeID: compatibleID, Name: "Work", Fields: map[string]any{"baseUrl": "https://example.test/v1"}}
+	f.repository.failWrite = errDisk
+	if _, err := create.Execute(t.Context(), request); !errors.Is(err, errDisk) || refresher.refreshes != 0 {
+		t.Errorf("failed write returned %v, refreshes = %d", err, refresher.refreshes)
+	}
+	f.repository.failWrite = nil
+	if _, err := create.Execute(t.Context(), request); err != nil || refresher.refreshes != 1 {
+		t.Errorf("successful write returned %v, refreshes = %d", err, refresher.refreshes)
+	}
+}
+
 func TestCreateMakesANameFromTheTitleOfTheTypeAndANumber(t *testing.T) {
 	f := newFixture(t)
 

@@ -87,6 +87,23 @@ func TestAnOutdatedListStaysWhenTheProviderFails(t *testing.T) {
 	})
 }
 
+func TestOutdatedOptionListRetriesAfterARefreshFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := newOptionsSetup(t)
+		s.mustListModels(t)
+		s.configs.set(modelcalltest.ProviderPluginID, "new configuration")
+		s.world.Provider.Fail(address, &connectiondomain.TryNextError{Reason: connectiondomain.FailureReasonUnavailable})
+		s.mustListModels(t)
+		synctest.Wait()
+		s.mustListModels(t)
+		synctest.Wait()
+		s.mustListModels(t)
+		if calls := s.countCalls(); calls != 3 {
+			t.Errorf("provider calls = %d, want the initial listing, failed refresh and successful retry", calls)
+		}
+	})
+}
+
 func TestAListOfAProviderWithAGrantIsReadAgainOnceTheConnectionsItReachesChange(t *testing.T) {
 	s := newOptionsSetup(t)
 	s.grants.set(modelcalltest.ProviderPluginID, "c0000wren@1")

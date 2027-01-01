@@ -92,11 +92,33 @@ func TestUpdateReportsAPluginThatCannotBeConfiguredAndKeepsTheChange(t *testing.
 	if err != nil {
 		t.Errorf("err = %v, want none: the plugin is configured on its next start", err)
 	}
-	if len(f.configured.reported) != 1 || !strings.Contains(f.configured.reported[0].Error(), "embeddings did not answer") {
+	if len(f.configured.reported) != 1 || !errors.Is(f.configured.reported[0], f.configured.fail) ||
+		!strings.Contains(f.configured.reported[0].Error(), work.ID) {
 		t.Errorf("reported = %v", f.configured.reported)
 	}
 	if stored := f.listStoredConnections(t); stored[0].Name != "Work 2" {
 		t.Errorf("the change was not kept: %+v", stored)
+	}
+}
+
+func TestRefreshPluginsReturnsErrorsFromListingUsesAndCancellationDuringRefresh(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	work := f.createOpenRouter(t, "Work")
+	f.uses.use(work.ID, embeddings())
+	deps := connection.NewDeps(f.repository, f.types, f.keys, f.uses, nil).AddPluginConfiguration(f.configured, f.configured.report)
+	refresh := connection.NewRefreshPlugins(deps)
+	f.uses.failList = errDisk
+	if err := refresh.Execute(t.Context(), work.ID); !errors.Is(err, errDisk) || len(f.configured.refreshed) != 0 {
+		t.Errorf("failed listing returned %v, refreshed = %v", err, f.configured.refreshed)
+	}
+	f.uses.failList = nil
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	f.configured.cancel = cancel
+	f.configured.fail = errDisk
+	if err := refresh.Execute(ctx, work.ID); !errors.Is(err, context.Canceled) || len(f.configured.reported) != 0 {
+		t.Errorf("canceled refresh returned %v, reported = %v", err, f.configured.reported)
 	}
 }
 

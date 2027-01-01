@@ -31,13 +31,14 @@ var errDisk = errors.New("the disk is full")
 type memoryRepository struct {
 	mu          sync.Mutex
 	connections []connectiondomain.Connection
+	failRead    error
 	failWrite   error
 }
 
 func (r *memoryRepository) ListConnections() ([]connectiondomain.Connection, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return slices.Clone(r.connections), nil
+	return slices.Clone(r.connections), r.failRead
 }
 
 func (r *memoryRepository) ChangeConnections(change func([]connectiondomain.Connection) ([]connectiondomain.Connection, error)) error {
@@ -218,6 +219,7 @@ type memoryConfiguration struct {
 	mu        sync.Mutex
 	refreshed [][]string
 	fail      error
+	cancel    context.CancelFunc
 	reported  []error
 }
 
@@ -225,6 +227,9 @@ func (c *memoryConfiguration) Refresh(_ context.Context, pluginIDs ...string) er
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.refreshed = append(c.refreshed, pluginIDs)
+	if c.cancel != nil {
+		c.cancel()
+	}
 	return c.fail
 }
 
@@ -236,6 +241,7 @@ type memoryUses struct {
 	mu         sync.Mutex
 	uses       map[string][]connectiondomain.Use
 	removed    []string
+	failList   error
 	failRemove error
 	grants     []connectiondomain.Grant
 }
@@ -243,7 +249,7 @@ type memoryUses struct {
 func (u *memoryUses) ListUses(connectionID string) ([]connectiondomain.Use, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	return slices.Clone(u.uses[connectionID]), nil
+	return slices.Clone(u.uses[connectionID]), u.failList
 }
 
 func (u *memoryUses) RemoveRows(connectionID string) error {
