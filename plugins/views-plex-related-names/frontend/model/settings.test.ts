@@ -33,6 +33,13 @@ describe('the setting showRelationArrows', () => {
     context.setSetting('showRelationArrows', true)
     expect(settings.showRelationArrows.value).toBe(true)
   })
+
+  it('returns to the default when a stored change has no boolean value', () => {
+    const context = createContext({ showRelationArrows: false })
+    const settings = readSettings(context)
+    context.setSetting('showRelationArrows', 0)
+    expect(settings.showRelationArrows.value).toBe(true)
+  })
 })
 
 describe('the setting namesPerNote', () => {
@@ -55,5 +62,8 @@ describe('the setting namesPerNote', () => {
 
     context.setSetting('namesPerNote', 20)
     expect(settings.namesPerNote.value).toBe(12)
+
+    context.setSetting('namesPerNote', '2')
+    expect(settings.namesPerNote.value).toBe(6)
   })
 })

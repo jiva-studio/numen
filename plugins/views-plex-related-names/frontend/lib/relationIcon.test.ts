@@ -32,8 +32,12 @@ describe('getRelationIcon', () => {
     expect(getRelationIcon('reference')).toBe('arrow-left-right')
   })
 
-  it('ignores a direction for a relation that is not a reference', () => {
-    expect(getRelationIcon('child', 'outgoing')).toBe('arrow-down')
-    expect(getRelationIcon('parent', 'incoming')).toBe('arrow-up')
-  })
+  it.each(['outgoing', 'incoming', 'both'] as const)(
+    'keeps the tree arrows when the link direction is %s',
+    (direction) => {
+      expect(getRelationIcon('child', direction)).toBe('arrow-down')
+      expect(getRelationIcon('parent', direction)).toBe('arrow-up')
+      expect(getRelationIcon('jump', direction)).toBe('arrow-left')
+    },
+  )
 })
