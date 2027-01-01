@@ -39,7 +39,7 @@ defineSlots<{ before?: () => unknown }>()
 
 /* --------------------------------- State ---------------------------------- */
 const shownText = computed(() => (props.isRunning ? finishMarks(props.text) : props.text))
-const { limit, opacity, isMoving, onPointerDown } = useAnswerHeight(
+const { limit, isMoving, onPointerDown } = useAnswerHeight(
   useTemplateRef<HTMLElement>('sheet'),
   () => emit('dismiss'),
 )
@@ -58,7 +58,6 @@ function onAct(id: string): void {
   <div
     class="numen answer-card"
     :class="{ 'answer-card--moving': isMoving }"
-    :style="{ opacity }"
     role="status"
   >
     <div class="answer-card__shade" />
@@ -108,24 +107,28 @@ function onAct(id: string): void {
   color: var(--numen-ink);
   font-size: var(--numen-phone-text);
   transform-origin: 85% 100%;
-  transition: opacity var(--numen-motion) var(--numen-easing);
 }
 
-.answer-card--moving,
 .answer-card--moving .answer-card__sheet {
   transition: none;
 }
 
 .answer-card.sink-numen {
-  animation: answer-card-dismiss var(--numen-motion) ease-out both;
-}
-
-.answer-card.sink-numen .answer-card__sheet {
-  block-size: 0;
+  pointer-events: none;
+  animation: answer-card-dismiss 200ms ease-in both;
 }
 
 @keyframes answer-card-dismiss {
+  from {
+    clip-path: inset(0);
+  }
+
+  65% {
+    opacity: 1;
+  }
+
   to {
+    clip-path: inset(100% 0 0);
     opacity: 0;
   }
 }
