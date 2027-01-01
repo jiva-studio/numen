@@ -457,6 +457,29 @@ jobs:
       # and go/plugin-index runs the script that writes the plugin index.
       - uses: ./.github/actions/install-node-modules
 
+      - name: Resolve Go modules outside the workspace
+        env:
+          GOWORK: "off"
+        run: |
+          # Plugin modules resolve the SDK through go.work under go/plugin-gomod.
+          files=$(git ls-files 'go.mod' '*/go.mod' ':!plugins/**')
+          test -n "$files"
+          failed=0
+          while IFS= read -r file; do
+            module=$(dirname "$file")
+            echo "::group::$module"
+            patterns=(./...)
+            if grep -Eq '^[[:space:]]*tool[[:space:]]' "$file"; then
+              patterns+=(tool)
+            fi
+            if ! (cd "$module" && go list -mod=readonly -deps -test "${patterns[@]}" >/dev/null); then
+              echo "::error file=$file::Cannot resolve $module"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done <<< "$files"
+          exit "$failed"
+
       - name: Run the Go checks
         run: make checks TAGS=go CHANGED="$CHANGED"
 

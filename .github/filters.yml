@@ -148,6 +148,7 @@ structure:
   - docs/plugins/README.md
   - '**/*.go'
   - '**/go.mod'
+  - '**/go.sum'
   - '**/Makefile'
   - '**/buf.gen.yaml'
   - .gitattributes
