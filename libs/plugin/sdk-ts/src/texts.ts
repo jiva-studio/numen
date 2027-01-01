@@ -16,7 +16,6 @@ export interface TextSegment {
   readonly text: string
   readonly heading?: string
   readonly selector?: Selector
-  /** Recognition score and the byte length of the recognized prefix, before separators. */
   readonly lineConfidence?: { readonly length: number; readonly score: number }
 }
 
