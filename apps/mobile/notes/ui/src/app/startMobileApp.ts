@@ -150,19 +150,34 @@ export async function startMobileApp(): Promise<MobileServices> {
   const core = await startCore()
   const { transport, wire, dir } = core
   const clients = createMobileClients(transport)
-  const { identity, storage, usage, subscription, purchases } = createIdentityApis(clients, core)
   const health = createPluginHealthApi(transport)
   const readLimitLine = () => health.readHealthText(core.computeService, LIMIT_KEY)
-  const vaults = createVaultApi(clients, dir)
+  const pluginSettings = createPluginSettingValues(
+    createPluginSettingsApi(createSettingsClients(transport)),
+  )
+  const getSyncServer = () => {
+    const plugin = 'md.numen.sync'
+    if (pluginSettings.getSetting(plugin, 'enabled') === false) return undefined
+    return JSON.stringify([
+      pluginSettings.getSetting(plugin, 'server'),
+      pluginSettings.getSetting(plugin, 'signInServer'),
+    ])
+  }
+  const vaults = createVaultApi(clients, dir, getSyncServer)
+  const { identity, storage, usage, subscription, purchases } = createIdentityApis(
+    clients,
+    core,
+    () => vaults.clearSyncedVaults?.(),
+  )
+  for (const key of ['enabled', 'server', 'signInServer']) {
+    pluginSettings.watchSetting('md.numen.sync', key, () => vaults.clearSyncedVaults?.())
+  }
   const openVault = shallowRef<Vault>(await readOpenVault(vaults))
   const agent = createMobileAgent(core, () => openVault.value.id, readLimitLine)
   const themes = await readThemes(transport)
   const notes = createNoteApi(clients.notes)
   const focus = createFocus()
   const pluginFailures = createPluginFailureReporter(focus.showFailure)
-  const pluginSettings = createPluginSettingValues(
-    createPluginSettingsApi(createSettingsClients(transport)),
-  )
   const tabs = createPluginTabServices(transport, () => openVault.value)
   const phone = createPhonePluginHost({
     workspace: createPhoneWorkspace({

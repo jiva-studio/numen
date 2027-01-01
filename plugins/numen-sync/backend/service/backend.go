@@ -28,6 +28,7 @@ type Backend struct {
 	Lifecycle      *lifecyclewire.Lifecycle
 	listing        listvaults.Deps
 	catalogs       groups.Catalogs
+	cloudVaults    *cloudVaults
 	Vaults         *vaultwire.Vaults
 	Downloads      *downloadwire.Downloads
 	Data           *datawire.Data
@@ -43,7 +44,7 @@ func NewBackend(deps assembly.Deps) *Backend {
 	heads := listheads.NewListHeads(listheads.Deps{Keys: catalog.NewListVaultKeys(deps.Catalogs.NewCatalogDeps()), Heads: deps.Keys.NewListVaultHeads()})
 	listing, shares := deps.VaultList.NewListing(), deps.Shares.NewShareUses(deps.VaultList.Host)
 	return &Backend{
-		Lifecycle: lifecyclewire.New(), Downloads: nil, Data: nil, Invites: nil, listing: listing, catalogs: deps.Catalogs,
+		Lifecycle: lifecyclewire.New(), Downloads: nil, Data: nil, Invites: nil, listing: listing, catalogs: deps.Catalogs, cloudVaults: nil,
 		Vaults: vaultwire.New(
 			vaultwire.NewVaultList(deps.VaultList.NewVaultListUses(listing)),
 			vaultwire.NewConnections(deps.Catalogs.NewConnectionUses(heads)),

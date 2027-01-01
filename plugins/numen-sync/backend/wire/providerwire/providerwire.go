@@ -75,30 +75,12 @@ func getRPCCode(code server.ErrorCode) rpcerror.Code {
 	return rpcerror.Internal
 }
 
-// IgnoreNotSetUp returns err, or none when it is a device that has no identity or did not choose Numen Sync.
+// IgnoreNotSetUp returns err, or none when there is no server, identity or choice of Numen Sync.
 func IgnoreNotSetUp(err error) error {
-	if errors.Is(err, sessiondomain.ErrNoIdentity) || errors.Is(err, sessiondomain.ErrSyncNotChosen) {
+	if errors.Is(err, sessiondomain.ErrNoServer) || errors.Is(err, sessiondomain.ErrNoIdentity) || errors.Is(err, sessiondomain.ErrSyncNotChosen) {
 		return nil
 	}
 	return err
-}
-
-// IsOffline reports whether the failure of a backend method is a cloud out of reach: no server, an unreachable or a busy server.
-func IsOffline(err error) bool {
-	failure, ok := errors.AsType[*server.APIError](err)
-	return ok && failure.Code == server.CodeUnavailable
-}
-
-// GetListFailure returns the failure the core reads as the reason the cloud vaults are not listed: none for a cloud out
-// of reach, else a failed precondition with the key and the params of err.
-func GetListFailure(err error) error {
-	if IsOffline(err) {
-		return nil
-	}
-	if failure, ok := errors.AsType[*server.APIError](err); ok {
-		return newKeyError(rpcerror.FailedPrecondition, failure)
-	}
-	return rpcerror.New(rpcerror.FailedPrecondition, err)
 }
 
 // JoinRemoteVaults lists the cloud vaults, each with the local vault that is connected to it.

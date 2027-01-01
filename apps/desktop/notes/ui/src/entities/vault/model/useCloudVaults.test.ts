@@ -48,6 +48,7 @@ describe('createRemoteVaults', () => {
     expect(await remote.list()).toStrictEqual({
       ok: false,
       error: 'Laptop was removed from the account.',
+      isRefused: true,
     })
   })
 
@@ -81,18 +82,33 @@ describe('createRemoteVaults', () => {
     })
   })
 
-  it('answers no cloud vaults, without a failure, when the call itself fails', async () => {
+  it('reports a dropped request as a failure', async () => {
     const remote = createRemoteVaults(
       createClient(async () => {
         throw new Error('connection reset')
       }),
     )
 
-    expect(await remote.list()).toStrictEqual({ ok: true, value: [] })
+    expect(await remote.list()).toMatchObject({ ok: false })
   })
 })
 
 describe('useCloudVaults', () => {
+  it('discards a delayed reply when the account or server changes during a refresh', async () => {
+    let scope = 'first'
+    const list = vi.fn<RemoteVaultClient['listRemoteVaults']>().mockImplementation(async () => {
+      scope = 'other'
+      return {
+        ok: true,
+        value: [{ remoteId: 'aa11', name: 'Books', sizeBytes: 2048, vaultId: '' }],
+      }
+    })
+    const cloud = useCloudVaults(createRemoteVaults(createClient(list)), async () => scope)
+
+    await cloud.refresh()
+    expect(cloud.all.value).toStrictEqual([])
+  })
+
   it('keeps the last list through a dropped refresh and removes it on a successful empty reply', async () => {
     const list = vi
       .fn<RemoteVaultClient['listRemoteVaults']>()
@@ -115,8 +131,16 @@ describe('useCloudVaults', () => {
   })
 
   it('keeps the reason the provider gives for not listing the cloud vaults', async () => {
-    const cloud = useCloudVaults(createRemoteVaults(createClient(async () => REFUSED)))
+    const list = vi
+      .fn<RemoteVaultClient['listRemoteVaults']>()
+      .mockResolvedValueOnce({
+        ok: true,
+        value: [{ remoteId: 'aa11', name: 'Books', sizeBytes: 2048, vaultId: '' }],
+      })
+      .mockResolvedValueOnce(REFUSED)
+    const cloud = useCloudVaults(createRemoteVaults(createClient(list)))
 
+    await cloud.refresh()
     await cloud.refresh()
 
     expect(cloud.all.value).toStrictEqual([])

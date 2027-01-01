@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/vaultprovider"
@@ -14,23 +15,51 @@ type vaultProvider struct{ runtime *runtime }
 
 func newVaultProvider(r *runtime) vaultProvider { return vaultProvider{runtime: r} }
 
-// ListRemoteVaults returns the cloud vaults of the account. A cloud out of reach (no server, an unreachable or busy server)
-// and a device that has no identity or did not choose Numen Sync give none; any other failure is refused with the key of its text.
+// ListRemoteVaults returns the cloud vaults of the account. No configured server, no identity and no choice of
+// Numen Sync give an empty list. A temporarily unreachable server reports an unavailable listing.
 func (p vaultProvider) ListRemoteVaults(ctx context.Context) ([]vaultprovider.RemoteVault, error) {
-	remote, err := handle(ctx, p.runtime, api.MethodListRemoteVaults, func(b *Backend) (api.ListRemoteVaultsResponse, error) {
-		listed, err := b.Vaults.ReadRemoteVaults(ctx, api.ListRemoteVaultsRequest{})
-		return listed, providerwire.IgnoreNotSetUp(err)
-	})
-	if err != nil {
-		return []vaultprovider.RemoteVault{}, providerwire.GetListFailure(err)
+	backend, err := p.runtime.getBackend()
+	if errors.Is(err, errNotConfigured) {
+		return []vaultprovider.RemoteVault{}, nil
 	}
-	local, err := handle(ctx, p.runtime, api.MethodListVaults, func(b *Backend) (api.ListVaultsResponse, error) {
-		return b.Vaults.ListVaults(ctx, api.ListVaultsRequest{})
-	})
 	if err != nil {
-		return nil, providerwire.NewError(err)
+		return nil, err
 	}
-	return providerwire.JoinRemoteVaults(remote.Vaults, local.Vaults), nil
+	if err := backend.checkCloudAccess(ctx); err != nil {
+		backend.cloudVaults.DropAccount()
+		if providerwire.IgnoreNotSetUp(err) == nil {
+			return []vaultprovider.RemoteVault{}, nil
+		}
+		return nil, providerwire.NewActionError(p.runtime.failures.Describe(ctx, api.MethodListRemoteVaults, err))
+	}
+	generation := backend.cloudVaults.begin()
+	remote, err := p.readCloudVaults(ctx, backend, generation)
+	if err != nil {
+		return nil, providerwire.NewActionError(err)
+	}
+	if len(remote) == 0 {
+		return []vaultprovider.RemoteVault{}, nil
+	}
+	local, err := backend.Vaults.ListVaults(ctx, api.ListVaultsRequest{})
+	if err != nil {
+		return nil, providerwire.NewActionError(p.runtime.failures.Describe(ctx, api.MethodListVaults, err))
+	}
+	if err := backend.checkCloudAccess(ctx); err != nil {
+		backend.cloudVaults.DropAccount()
+		return nil, providerwire.NewActionError(p.runtime.failures.Describe(ctx, api.MethodListRemoteVaults, err))
+	}
+	if current, ok := p.runtime.session.Get(); !ok || current != backend || !backend.cloudVaults.isCurrent(generation) {
+		return nil, context.Canceled
+	}
+	return providerwire.JoinRemoteVaults(remote, local.Vaults), nil
+}
+
+func (p vaultProvider) readCloudVaults(ctx context.Context, b *Backend, generation uint64) ([]api.RemoteVault, error) {
+	listed, err := b.Vaults.ReadRemoteVaults(ctx, api.ListRemoteVaultsRequest{})
+	if err = providerwire.IgnoreNotSetUp(err); err != nil {
+		err = p.runtime.failures.Describe(ctx, api.MethodListRemoteVaults, err)
+	}
+	return b.cloudVaults.finish(generation, listed.Vaults, err)
 }
 
 // ConnectRemoteVault connects the empty local vault to the cloud vault and starts the download, as the command to get a vault from the cloud does.

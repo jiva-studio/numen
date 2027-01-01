@@ -9,7 +9,7 @@ import { asFailure, asValue, type Result } from '@numen/result'
 import type { MobileClients } from '@/shared/api/clients'
 import { formatCallClause, formatCodeClause, formatError, logFailure } from '@/shared/api/errors'
 import { t, type TextKey } from '@/shared/lib/t'
-import type { SyncedVault, Vault, VaultApi } from '../lib/vault'
+import type { SyncedVault, SyncedVaults, Vault, VaultApi } from '../lib/vault'
 
 /** The capability of the plugin that keeps the synced vaults. */
 const VAULT_PROVIDER = 'vault.provider'
@@ -57,8 +57,67 @@ async function answer<T>(
   }
 }
 
+/** The synced listing belongs to the core transport and survives a change of the open vault. */
+function createSyncedListing(
+  remote: VaultClients['remoteVaults'],
+  getServer: () => string | undefined,
+) {
+  let known: SyncedVaults | undefined
+  let scope = ''
+  let generation = 0
+
+  function clearSyncedVaults(): void {
+    generation++
+    known = undefined
+    scope = ''
+  }
+
+  function getScope(account: string): string {
+    const server = getServer()
+    return account && server !== undefined ? JSON.stringify([account, server]) : ''
+  }
+
+  function getKnownSyncedVaults(account: string): SyncedVaults | undefined {
+    return getScope(account) === scope ? known : undefined
+  }
+
+  async function listSyncedVaults(account = ''): Promise<Result<SyncedVaults, string>> {
+    const current = getScope(account)
+    if (scope !== current) clearSyncedVaults()
+    if (account && !current) return asValue({ away: [], syncingIds: [] })
+    scope = current
+    const request = ++generation
+    const listed = await remote.listRemoteVaults()
+    if (request !== generation) {
+      return asFailure(t('problems.syncProblemReason'))
+    }
+    if (current !== getScope(account)) {
+      clearSyncedVaults()
+      return asFailure(t('problems.syncProblemReason'))
+    }
+    if (!listed.ok) {
+      if (listed.error.reason) clearSyncedVaults()
+      return asFailure(formatRemoteFailure(listed.error))
+    }
+    const value = {
+      away: listed.value
+        .filter((one) => one.vaultId === '')
+        .map((one): SyncedVault => ({ remoteId: one.remoteId, name: one.name })),
+      syncingIds: listed.value.filter((one) => one.vaultId !== '').map((one) => one.vaultId),
+    }
+    if (scope) known = value
+    return asValue(value)
+  }
+
+  return { listSyncedVaults, getKnownSyncedVaults, clearSyncedVaults }
+}
+
 /** The calls of the vaults over `clients`. A refusal of the provider of the synced vaults is given in its own words. */
-export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
+export function createVaultApi(
+  clients: VaultClients,
+  dir: string,
+  getServer: () => string | undefined = () => '',
+): VaultApi {
   const vaultsFolder = `${dir.replace(/\/+$/, '')}/vaults`
   async function suggestPath(name: string): Promise<Result<string, string>> {
     const suggested = await clients.remoteVaults.suggestVaultPath(name, vaultsFolder)
@@ -80,16 +139,7 @@ export function createVaultApi(clients: VaultClients, dir: string): VaultApi {
         return listed.vaults.map((one): Vault => ({ id: one.id, name: one.name }))
       }),
 
-    async listSyncedVaults() {
-      const listed = await clients.remoteVaults.listRemoteVaults()
-      if (!listed.ok) return asFailure(formatRemoteFailure(listed.error))
-      return asValue({
-        away: listed.value
-          .filter((one) => one.vaultId === '')
-          .map((one): SyncedVault => ({ remoteId: one.remoteId, name: one.name })),
-        syncingIds: listed.value.filter((one) => one.vaultId !== '').map((one) => one.vaultId),
-      })
-    },
+    ...createSyncedListing(clients.remoteVaults, getServer),
 
     async openVault(id) {
       const opened = await answer(() => clients.vaults.openVault({ id }), formatCallClause)

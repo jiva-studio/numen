@@ -206,6 +206,20 @@ describe('createRemoteVaultClient', () => {
     })
   })
 
+  it('keeps a dropped listing distinct from a provider refusal', async () => {
+    const client = createRemoteVaultClient(
+      createCalls({
+        listRemoteVaults: () =>
+          Promise.reject(new ConnectError('connection reset', Code.Unavailable)),
+      }),
+    )
+
+    expect(await client.listRemoteVaults()).toStrictEqual({
+      ok: false,
+      error: { error: 'unavailable', message: 'Numen is busy; try again' },
+    })
+  })
+
   it('returns a refused listing as unavailable with the key and the params of the provider', async () => {
     const refusal = new ConnectError('error.restricted', Code.FailedPrecondition, undefined, [
       {

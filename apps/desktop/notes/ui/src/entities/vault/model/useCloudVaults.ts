@@ -3,16 +3,41 @@ import { computed, shallowRef } from 'vue'
 import type { RemoteVaults } from '../api/remoteVaults'
 import { selectNewCloudVaults, type CloudVault } from '../lib/cloudVault'
 
-export function useCloudVaults(remote: Pick<RemoteVaults, 'list'>) {
+export function useCloudVaults(
+  remote: Pick<RemoteVaults, 'list'>,
+  readScope?: () => Promise<string | undefined>,
+) {
   const known = shallowRef<readonly CloudVault[]>([])
   const problem = shallowRef('')
   let isRefreshing = false
   let isAskedAgain = false
+  let generation = 0
+  let scope: string | undefined
+
+  const invalidate = () => {
+    generation++
+    scope = undefined
+    known.value = []
+    problem.value = ''
+  }
 
   const readList = async (): Promise<void> => {
+    const request = generation
+    const current = readScope ? await readScope() : ''
+    if (request !== generation) return
+    if (current !== scope) known.value = []
+    scope = current
+    if (current === undefined) return
     const listed = await remote.list()
-    known.value = listed.ok ? listed.value : []
-    problem.value = listed.ok ? '' : listed.error
+    if (request !== generation) return
+    if (readScope && current !== (await readScope())) {
+      invalidate()
+      return
+    }
+    if (request !== generation) return
+    if (listed.ok) known.value = listed.value
+    else if (listed.isRefused) known.value = []
+    problem.value = !listed.ok && listed.isRefused ? listed.error : ''
   }
 
   const takeAskedAgain = (): boolean => {
@@ -43,6 +68,7 @@ export function useCloudVaults(remote: Pick<RemoteVaults, 'list'>) {
     /** Why the last list holds no vault: the reason the provider refused to list, empty when it did not refuse. */
     problem,
     refresh,
+    invalidate,
   }
 }
 

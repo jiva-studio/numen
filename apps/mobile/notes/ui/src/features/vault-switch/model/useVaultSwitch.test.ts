@@ -4,6 +4,7 @@
  * sent to it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Code, ConnectError } from '@connectrpc/connect'
 import { asFailure } from '@numen/result'
 import { WIRE_ERROR_CODE } from '@numen/core-client'
 import { setPluginLocales } from '@numen/plugin-host'
@@ -26,6 +27,9 @@ import { getVaultSections } from '../lib/sections'
 import { useVaultSwitch } from './useVaultSwitch'
 
 const IDENTITY = createWireIdentity()
+const dropListing = (): never => {
+  throw new ConnectError('connection reset', Code.Unavailable)
+}
 const NOT_CONNECTED = 'the vault is not connected to a synced vault'
 const NEW_VAULT = { id: 'vault-3', name: 'Vault', path: `${VAULTS_FOLDER}/Vault 2` }
 
@@ -185,7 +189,7 @@ describe('the list of the vaults', () => {
     core.listRemoteVaults.mockReturnValueOnce({ vaults: [BOOKS] })
     const { vaults } = await loadVaults(core)
 
-    core.listRemoteVaults.mockImplementation(failWithClosedIndex)
+    core.listRemoteVaults.mockImplementation(dropListing)
     await vaults.listing.load()
 
     expect(vaults.listing.synced.value.away).toHaveLength(1)
@@ -205,9 +209,11 @@ describe('the list of the vaults', () => {
     await first.choose(GARDEN.id)
 
     const second = useVaultSwitch(api, identity, () => undefined)
-    core.listRemoteVaults.mockImplementationOnce(failWithClosedIndex)
+    core.listRemoteVaults.mockImplementationOnce(dropListing)
     await second.listing.load()
-    expect(second.listing.synced.value.away).toStrictEqual([{ remoteId: BOOKS.remoteId, name: BOOKS.name }])
+    expect(second.listing.synced.value.away).toStrictEqual([
+      { remoteId: BOOKS.remoteId, name: BOOKS.name },
+    ])
     expect(second.listing.synced.value.syncingIds).toStrictEqual([GARDEN.id])
     await second.listing.load()
     expect(second.listing.synced.value.away).toStrictEqual([])
@@ -217,11 +223,44 @@ describe('the list of the vaults', () => {
     const core = scriptCore()
     core.listRemoteVaults.mockReturnValueOnce({ vaults: [BOOKS] })
     const { vaults } = await loadVaults(core)
-    core.getIdentity.mockReturnValue({ identity: createWireIdentity({ accountFingerprint: 'other' }) })
-    core.listRemoteVaults.mockImplementation(failWithClosedIndex)
+    core.getIdentity.mockReturnValue({
+      identity: createWireIdentity({ accountFingerprint: 'other' }),
+    })
+    core.listRemoteVaults.mockImplementation(dropListing)
 
     await vaults.listing.load()
     expect(vaults.listing.synced.value.away).toStrictEqual([])
+  })
+
+  it('clears the previous account on an explicit refusal', async () => {
+    const core = scriptCore()
+    core.listRemoteVaults.mockReturnValueOnce({ vaults: [BOOKS] })
+    const { vaults } = await loadVaults(core)
+    core.listRemoteVaults.mockImplementationOnce(() => {
+      throw new ConnectError('error.deviceRemoved', Code.FailedPrecondition)
+    })
+    await vaults.listing.load()
+    expect(vaults.listing.synced.value.away).toStrictEqual([])
+    core.listRemoteVaults.mockImplementationOnce(dropListing)
+    await vaults.listing.load()
+    expect(vaults.listing.synced.value.away).toStrictEqual([])
+  })
+
+  it('ignores a reply from a server that changed during the refresh', async () => {
+    const core = scriptCore()
+    const clients = createScriptedVaultClients(core)
+    let server = 'a'
+    const api = createVaultApi(clients, '/data', () => server)
+    const identity = createIdentityApi(clients.identity)
+    const { listing } = useVaultSwitch(api, identity, () => undefined)
+    core.listRemoteVaults.mockReturnValueOnce({ vaults: [BOOKS] })
+    await listing.load()
+    core.listRemoteVaults.mockImplementationOnce(() => {
+      server = 'b'
+      return { vaults: [BOOKS] }
+    })
+    await listing.load()
+    expect(listing.synced.value.away).toStrictEqual([])
   })
 })
 
