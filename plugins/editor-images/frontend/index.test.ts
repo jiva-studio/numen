@@ -1,6 +1,8 @@
-import { asValue, type VaultAttachments } from '@numen/plugin-sdk'
+import { Compartment, EditorState } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
+import { asValue, editorNotePath, type VaultAttachments } from '@numen/plugin-sdk'
 import { createMockHostServices, createMockPluginContext } from '@numen/plugin-sdk/testing'
-import { expect, it, vi } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import { activate } from './index'
 
 const files: VaultAttachments = {
@@ -8,6 +10,44 @@ const files: VaultAttachments = {
   readBytes: async () => asValue(new Uint8Array()),
   createBytes: vi.fn(),
 }
+
+it('inserts the chosen file at the phone caret only while editing a note', async () => {
+  const plugin = createMockPluginContext({ target: 'mobile.notes' })
+  const createBytes = vi.fn((path: string) => Promise.resolve(asValue(path)))
+  activate(plugin, createMockHostServices({ attachments: { ...files, createBytes } }))
+  const mode = new Compartment()
+  const view = new EditorView({
+    parent: document.body,
+    doc: 'Lake',
+    selection: { anchor: 4 },
+    extensions: [
+      editorNotePath.of('Survey/Day.md'),
+      mode.of(EditorState.readOnly.of(true)),
+      plugin.getRegisteredEditorExtensions()[0]?.extension ?? [],
+    ],
+  })
+  const pick = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (
+    this: HTMLInputElement,
+  ) {
+    const file = new File(['png'], 'lake.png', { type: 'image/png' })
+    Object.defineProperty(file, 'arrayBuffer', { value: () => Promise.resolve(new ArrayBuffer(3)) })
+    Object.defineProperty(this, 'files', { value: [file] })
+    this.dispatchEvent(new Event('change'))
+  })
+  onTestFinished(() => {
+    pick.mockRestore()
+    view.destroy()
+  })
+  expect(view.dom.querySelector('.cm-image-insert')).toBeNull()
+  view.dispatch({ effects: mode.reconfigure(EditorState.readOnly.of(false)) })
+  const button = view.dom.querySelector<HTMLButtonElement>('.cm-image-insert')
+  expect(button?.getAttribute('aria-label')).toBe('Insert image')
+  button?.click()
+  await vi.waitFor(() => expect(view.state.doc.toString()).toBe('Lake![lake.png](lake.png)'))
+  expect(createBytes).toHaveBeenCalledWith('Survey/lake.png', new Uint8Array(3))
+  view.dispatch({ effects: mode.reconfigure(EditorState.readOnly.of(true)) })
+  expect(view.dom.querySelector('.cm-image-insert')).toBeNull()
+})
 
 it('keeps drawing available when the plugin only has read access', () => {
   const plugin = createMockPluginContext()

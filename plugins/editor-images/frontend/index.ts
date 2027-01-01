@@ -26,7 +26,12 @@ export function activate(plugin: PluginContext, host: HostServices): void {
   const canWrite = plugin.identity.hasPermission?.('vault:write') !== false
   const insertion =
     attachments && canWrite
-      ? createInsertion({ files: attachments, vaults, notices: host.ui.notices })
+      ? createInsertion({
+          files: attachments,
+          vaults,
+          notices: host.ui.notices,
+          isPhone: plugin.identity.target === 'mobile.notes',
+        })
       : undefined
   plugin.register.addEditorExtension?.({
     id: 'images',

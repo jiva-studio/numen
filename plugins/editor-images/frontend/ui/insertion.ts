@@ -11,6 +11,7 @@ import { saveImage } from '../api/store'
 import { createLink } from '../lib/paths'
 import { t } from '../lib/t'
 import { pickImages, readTransfer } from './transfer'
+import { createImagePicker } from './imagePicker'
 
 interface Target {
   readonly note: string
@@ -20,6 +21,7 @@ interface Target {
 }
 
 interface Services {
+  readonly isPhone: boolean
   readonly files: VaultAttachments
   readonly vaults?: VaultsHost | undefined
   readonly notices: NoticeHost
@@ -179,5 +181,6 @@ export function createInsertion(services: Services) {
     const editor = [...editors].find((one) => one.path === path)
     editor?.choose()
   }
-  return { extension, choose }
+  const picker = createImagePicker((view) => view.plugin(extension)?.editor.choose())
+  return { extension: services.isPhone ? [extension, picker] : extension, choose }
 }
