@@ -70,6 +70,40 @@ func (f forgery) newOtherState(tb testing.TB) State {
 	return state
 }
 
+func TestRoster_RefusesMalformedRotationEntries(t *testing.T) {
+	t.Parallel()
+	f := newForgery(t)
+	devices := f.chain.GetRoster().devices
+	tests := []struct {
+		name   string
+		revoke *Revoke
+		want   error
+	}{
+		{"missing rotation", nil, ErrMalformed},
+		{"device to remove", &Revoke{Device: f.other.Public().Sign}, ErrMalformed},
+		{"log boundary", &Revoke{Boundaries: []LogPosition{{Log: []byte("notes"), Version: 1}}}, ErrMalformed},
+		{"repeated epoch", &Revoke{Epoch: devices.epoch}, ErrBrokenLink},
+	}
+	for _, tt := range tests {
+		entry := Entry{Kind: KindRotateKeys, Signer: devices.root, Revoke: tt.revoke}
+		if err := devices.verify(entry, len(f.chain.entries)); !errors.Is(err, tt.want) {
+			t.Errorf("%s: error = %v, want %v", tt.name, err, tt.want)
+		}
+	}
+}
+
+func TestVerify_RefusesARotationSignedByADevice(t *testing.T) {
+	t.Parallel()
+	f := newForgery(t)
+	chain := f.resign(func(e *Entry) {
+		e.Kind = KindRotateKeys
+		e.Revoke.Device = nil
+	})
+	if err := chain.Verify(); !errors.Is(err, ErrUnknownSigner) {
+		t.Errorf("Verify() error = %v, want ErrUnknownSigner", err)
+	}
+}
+
 func TestVerify_RefusesARevokeThatDoesNotRaiseTheEpochByOne(t *testing.T) {
 	t.Parallel()
 	f := newForgery(t)

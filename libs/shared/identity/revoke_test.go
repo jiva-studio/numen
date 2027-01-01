@@ -167,6 +167,26 @@ func TestRevokeDevice_RoundTripsThroughBytes(t *testing.T) {
 	}
 }
 
+func TestRevokeDevice_RequiresAnAccountGenesis(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	var empty identity.Chain
+	_, _, err := empty.RevokeDevice(m.first, m.firstKeys, m.second.Public().Sign, nil, rand.Reader, epoch())
+	if !errors.Is(err, identity.ErrMalformed) {
+		t.Errorf("RevokeDevice() error = %v, want ErrMalformed", err)
+	}
+}
+
+func TestRevokeDevice_ReportsTheRandomSourceFailure(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	broken := errors.New("no entropy")
+	_, _, err := m.chain.RevokeDevice(m.first, m.firstKeys, m.second.Public().Sign, nil, failingReader{err: broken}, epoch())
+	if !errors.Is(err, broken) {
+		t.Errorf("RevokeDevice() error = %v, want the reader failure", err)
+	}
+}
+
 func TestRevokeDevice_RefusesToRevokeTheSigner(t *testing.T) {
 	t.Parallel()
 	m := newTeam(t)
