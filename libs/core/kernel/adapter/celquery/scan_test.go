@@ -8,7 +8,7 @@ import (
 
 func TestAQueryTextReturnsPositionsAndRunesByOffset(t *testing.T) {
 	text := newQueryText("ab\ncd  \n")
-	for offset, want := range map[int]searchquery.Position{0: {Line: 1, Column: 1}, 3: {Line: 2, Column: 1}} {
+	for offset, want := range map[int]searchquery.Position{0: {Line: 1, Column: 1}, 3: {Line: 2, Column: 1}, 8: {Line: 3, Column: 1}} {
 		if got := text.getPosition(offset); got != want {
 			t.Errorf("getPosition(%d) = %+v, want %+v", offset, got, want)
 		}
@@ -55,6 +55,40 @@ func TestScanTextFindsAnUnclosedTripleQuote(t *testing.T) {
 	for text, want := range map[string]bool{`"""`: true, `""`: false, `""x`: false} {
 		if got := isTripleQuote([]rune(text), 0); got != want {
 			t.Errorf("isTripleQuote(%s) = %v, want %v", text, got, want)
+		}
+	}
+}
+
+func TestOnlyMatchingUnescapedQuotesEndAString(t *testing.T) {
+	for _, text := range []string{
+		`"a\"(b)"(`,
+		`"""a\"""(b)"""(`,
+		`"""a'''(b)"""(`,
+		`"""(b)"""(`,
+	} {
+		scan := scanText(newQueryText(text))
+		if len(scan.unclosedQuotes) != 0 || len(scan.closeParens) != 0 || len(scan.openParens) != 1 || scan.openParens[0] != len(text)-1 {
+			t.Errorf("%q = %+v, want only the final parenthesis", text, scan)
+		}
+	}
+}
+
+func TestAnUnclosedTripleStringConsumesTheRestOfTheQuery(t *testing.T) {
+	runes := []rune(`"""a(`)
+	var scan textScan
+	if end := scan.skipTripleString(runes, 0); end != len(runes) || len(scan.unclosedQuotes) != 1 || scan.unclosedQuotes[0] != 0 {
+		t.Errorf("end = %d, scan = %+v", end, scan)
+	}
+}
+
+func TestAFunctionNameCanStartAtTheFirstRune(t *testing.T) {
+	for text, offset := range map[string]int{"f(": 1, "f (": 2, " (": 1, "(": 0} {
+		want := 0
+		if text == " (" {
+			want = offset
+		}
+		if got := newQueryText(text).findNameStart(offset); got != want {
+			t.Errorf("findNameStart(%q) = %d, want %d", text, got, want)
 		}
 	}
 }
