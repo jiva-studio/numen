@@ -391,13 +391,16 @@ func TestParseShare_ReadsTheWordsOfAnyShare(t *testing.T) {
 	list := readWordList(t)
 	rapid.Check(t, func(t *rapid.T) {
 		size := rapid.SampledFrom([]int{16, 32}).Draw(t, "size")
-		secret := rapid.SliceOfN(rapid.Byte(), size, size).Draw(t, "secret")
-		stream := rapid.SliceOfN(rapid.Byte(), 4096, 4096).Draw(t, "stream")
-		shares, err := slip39.Split(bytes.NewReader(stream), secret, 2, 3)
-		if err != nil {
-			t.Fatal(err)
+		share := slip39.Share{
+			Identifier:        rapid.Uint16Range(0, 0x7fff).Draw(t, "identifier"),
+			Extendable:        true,
+			IterationExponent: 1,
+			GroupThreshold:    1,
+			GroupCount:        1,
+			MemberIndex:       rapid.Uint8Range(0, 2).Draw(t, "member"),
+			MemberThreshold:   2,
+			Value:             rapid.SliceOfN(rapid.Byte(), size, size).Draw(t, "value"),
 		}
-		share := rapid.SampledFrom(shares).Draw(t, "share")
 		words := share.Words()
 		parsed, err := slip39.ParseShare(words)
 		if err != nil {
