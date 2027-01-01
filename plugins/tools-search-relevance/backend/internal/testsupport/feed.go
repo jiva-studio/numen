@@ -17,7 +17,7 @@ type Feed struct {
 }
 
 func NewFeed(folder *Folder) *Feed {
-	return &Feed{ID: "first", Folder: folder}
+	return &Feed{ID: "first", Events: nil, Folder: folder, ReadErr: nil}
 }
 
 func (f *Feed) Source() changes.Source {

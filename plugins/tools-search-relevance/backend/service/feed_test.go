@@ -55,7 +55,7 @@ func TestTheLastIndexedFileStartsCalibrationWhenTheVectorsAreReady(t *testing.T)
 	}
 }
 
-func TestAManualFloorIsKeptWhileVectorsArePending(t *testing.T) {
+func TestApplyManualFloorBeforeEmbeddingFinishes(t *testing.T) {
 	f := newFixture(t, 0.4)
 	f.search.State.IsReady = false
 	if status, failure := f.call(t, api.MethodSetFloor, api.SetFloorRequest{IsManual: true, Floor: 0.7}, &api.SetFloorResponse{}); status != http.StatusOK {
