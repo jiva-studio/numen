@@ -11,6 +11,14 @@ import (
 
 const keybindingManifestHead = `{"id":"a.b","name":"A","version":"1.0.0","backend":{"entrypoint":"bin/a"},"contributes":{"commands":[{"id":"deck.create","title":"Create","arguments":[{"name":"deck-title","title":"Title","type":"string","required":false}]}],"keybindings":`
 
+func TestPluginCannotDeclareTheApplicationShortcutsSetting(t *testing.T) {
+	t.Parallel()
+	declared := manifest.Settings{{Key: "shortcuts", Type: manifest.SettingTypeKeybindings, Title: "Shortcuts"}}
+	if err := errors.Join(declared.ListIssues()...); !errors.Is(err, manifest.ErrInvalidSettingType) {
+		t.Fatalf("the setting gave %v, want ErrInvalidSettingType", err)
+	}
+}
+
 func TestReadManifest_Keybindings(t *testing.T) {
 	cases := map[string]struct {
 		keybindings string

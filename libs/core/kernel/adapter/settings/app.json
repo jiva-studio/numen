@@ -494,6 +494,12 @@
       "step": 1
     },
     {
+      "key": "shortcuts.bindings",
+      "type": "keybindings",
+      "title": "setting.shortcuts.bindings",
+      "description": "setting.shortcuts.bindings.description"
+    },
+    {
       "key": "speech.provider",
       "group": "speech",
       "type": "enum",

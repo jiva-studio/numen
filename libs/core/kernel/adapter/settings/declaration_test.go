@@ -39,14 +39,21 @@ func TestTheDeclarationOfTheShellBreaksNoRuleOfAManifest(t *testing.T) {
 		t.Fatal("the shell declares nothing")
 	}
 	// The key of a shell setting is a path joined by dots; a manifest key of a plugin is one segment.
+	pluginSettings := make([]any, 0, len(declared))
 	for _, one := range declared {
 		setting, isObject := one.(map[string]any)
 		key, isText := setting["key"].(string)
 		if !isObject || !isText {
 			t.Fatalf("a setting of the shell has no key: %v", one)
 		}
+		if key == "shortcuts.bindings" && setting["type"] == manifest.SettingTypeKeybindings {
+			// The user assigns shortcuts only in the application settings.
+			continue
+		}
 		setting["key"] = strings.ReplaceAll(key, ".", "")
+		pluginSettings = append(pluginSettings, setting)
 	}
+	declaration["settings"] = pluginSettings
 	declaration["id"], declaration["name"], declaration["version"] = "md.numen.app", "App", "1.0.0"
 	holder, err := json.Marshal(declaration)
 	if err != nil {

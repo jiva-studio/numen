@@ -19,6 +19,10 @@
     {
       "name": "launchRules",
       "about": "holds rules that set environment variables of the application at its start when their conditions hold: a list of { id, description, enabled, when, set }"
+    },
+    {
+      "name": "keybindings",
+      "about": "holds the application shortcuts chosen by the user as a list of { owner, command, key, values, when }"
     }
   ],
   "permissions": [

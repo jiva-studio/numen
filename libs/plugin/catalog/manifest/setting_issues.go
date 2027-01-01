@@ -43,7 +43,7 @@ func listSettingIssues(key string, s Setting) []error {
 	if strings.TrimSpace(s.Title) == "" {
 		issues = append(issues, fmt.Errorf("%w: %s", ErrEmptySettingTitle, key))
 	}
-	if !slices.Contains(listSettingTypes(), s.Type) {
+	if !slices.Contains(listSettingTypes(), s.Type) || s.Type == SettingTypeKeybindings {
 		issues = append(issues, fmt.Errorf("%w: %q for %s", ErrInvalidSettingType, s.Type, key))
 	}
 	if s.Type == SettingTypeEnum && len(s.Options) == 0 && s.OptionsBy == nil && s.OptionsFrom == "" {

@@ -22,6 +22,8 @@ export const SETTING_TYPE = {
   slots: 'slots',
   // A setting that holds rules that set environment variables of the application at its start when their conditions hold: a list of { id, description, enabled, when, set }.
   launchRules: 'launchRules',
+  // A setting that holds the application shortcuts chosen by the user as a list of { owner, command, key, values, when }.
+  keybindings: 'keybindings',
 } as const
 
 // SettingType is one of the values of SETTING_TYPE.

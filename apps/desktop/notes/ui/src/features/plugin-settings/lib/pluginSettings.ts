@@ -13,6 +13,7 @@ export function isRowSetting(setting: PluginSettingInfo): boolean {
     setting.type !== SETTING_TYPE.connections &&
     setting.type !== SETTING_TYPE.slots &&
     setting.type !== SETTING_TYPE.launchRules &&
+    setting.type !== SETTING_TYPE.keybindings &&
     !isListSetting(setting)
   )
 }

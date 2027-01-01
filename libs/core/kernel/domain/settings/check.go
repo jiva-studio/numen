@@ -188,6 +188,11 @@ func CheckDeclared(declared manifest.Setting, registries Registries, value any) 
 		return checkSlotLayout(value)
 	case manifest.SettingTypeLaunchRules:
 		return checkLaunchRules(value)
+	case manifest.SettingTypeKeybindings:
+		if declared.Key != "shortcuts.bindings" {
+			return ErrUndeclared
+		}
+		return checkKeybindings(value)
 	}
 	return nil
 }

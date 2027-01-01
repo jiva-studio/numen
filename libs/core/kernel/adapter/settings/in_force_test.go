@@ -37,6 +37,7 @@ func TestEverySettingOfTheShellInTheFileIsInForce(t *testing.T) {
 		"vaults":{"folder":"/srv/vaults"},
 		"history":{"size":200,"days":30,"mergeSeconds":60,"maxNoteSize":4},
 		"speech":{"provider":"md.numen.compute","language":"ru"},
+		"shortcuts":{"bindings":[{"owner":"app","command":"app:file.open#note","key":"mod+shift+g"}]},
 		"launch":{"rules":[{"id":"ubuntu-unprivileged-userns","enabled":false}]}}}`)
 	want := map[string]any{
 		"appearance.theme":                  "mine:sea",
@@ -74,6 +75,7 @@ func TestEverySettingOfTheShellInTheFileIsInForce(t *testing.T) {
 		"history.maxNoteSize":               4.0,
 		"speech.provider":                   "md.numen.compute",
 		"speech.language":                   "ru",
+		"shortcuts.bindings":                []any{map[string]any{"owner": "app", "command": "app:file.open#note", "key": "mod+shift+g"}},
 		"launch.rules":                      []any{map[string]any{"id": "ubuntu-unprivileged-userns", "enabled": false}},
 	}
 	for _, declared := range settings.NewAppDeclaration().GetAppDeclaration() {
