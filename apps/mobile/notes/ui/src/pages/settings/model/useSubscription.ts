@@ -10,9 +10,9 @@ import { computed, ref, watch } from 'vue'
 import { isChargedAgain } from '@/entities/subscription'
 import { createStoreManagement, getRunningPlan, useStorePurchase } from '@/features/store-purchase'
 import type { SettingsApis } from './settingsApis'
+import type { SyncState } from './useSyncPage'
 import { useSubscriptionRefresh } from './useSubscriptionRefresh'
 
-/** `getAccount` returns the fingerprint of the identity of the phone now, undefined without one. */
 export function useSubscription(
   {
     subscription: api,
@@ -20,13 +20,14 @@ export function useSubscription(
     chosenPlan,
     timer,
   }: Pick<SettingsApis, 'subscription' | 'purchases' | 'chosenPlan' | 'timer'>,
-  getAccount: () => string | undefined,
+  sync: SyncState,
 ) {
   const { store } = purchases
-  const purchase = useStorePurchase({ purchases, subscription: api, timer, getAccount })
+  const getAccount = () => sync.phoneIdentity.value?.accountFingerprint
+  const purchase = useStorePurchase({ purchases, subscription: api, timer, getAccount, reloadIdentity: sync.steps.reloadIdentity })
   const subscription = api.current
   const choice = computed(() => api.known.value?.choice ?? null)
-  const plans = computed(() => api.known.value?.plans ?? [])
+  const plans = api.plans
   /** Whether the identity has no plan in force: it never had one, or the subscription expired. */
   const isBuying = computed(() => subscription.value === null || subscription.value?.state === 'expired')
   /** Where it is managed: the store of this phone, elsewhere while it is charged again, or nowhere the person can. */

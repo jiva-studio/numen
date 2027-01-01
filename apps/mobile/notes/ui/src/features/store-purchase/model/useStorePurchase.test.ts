@@ -45,6 +45,7 @@ async function startPurchases(...setup: Parameters<typeof createPurchasePhone>) 
       subscription: phone.subscription,
       timer: manual.timer,
       getAccount: () => account.value,
+      reloadIdentity: async () => undefined,
     }),
   )
   if (purchase === undefined) throw new Error('the scope ran nothing')

@@ -141,7 +141,7 @@ describe('the kept subscription', () => {
     expect(restarted.known.value).toBeUndefined()
   })
 
-  it('knows that a phone without an identity has none and asks no server', async () => {
+  it('reads only the public plans on a phone without an identity', async () => {
     const phone = createPhone({ GetSubscription: ACTIVE, ListPlans: { plans: [PLUS] } })
     phone.identity = asValue(undefined)
     const api = phone.start()
@@ -150,7 +150,25 @@ describe('the kept subscription', () => {
     expect(await api.read()).toBe('')
 
     expect(api.hasNoIdentity.value).toBe(true)
-    expect(phone.plugin.requests).toHaveLength(0)
+    expect(api.known.value).toBeUndefined()
+    expect(api.plans.value.map((one) => one.id)).toStrictEqual(['plus-year'])
+    expect(phone.plugin.getRequests('ListPlans')).toHaveLength(1)
+    expect(phone.plugin.getRequests('GetSubscription')).toHaveLength(0)
+  })
+
+  it('drops a public list that arrives after the phone acquires an identity', async () => {
+    const phone = createPhone({
+      ListPlans: () => {
+        phone.identity = asValue(GARDENER)
+        return { plans: [PLUS] }
+      },
+    })
+    phone.identity = asValue(undefined)
+    const api = phone.start()
+    await api.read()
+    expect(api.known.value).toBeUndefined()
+    expect(api.plans.value).toEqual([])
+    expect(api.hasNoIdentity.value).toBe(false)
   })
 })
 

@@ -56,6 +56,7 @@ type Body = Readonly<Record<string, unknown>>
 
 export interface PhoneCoreState {
   identity: Identity | undefined
+  identityFailure?: Failure
   subscription: object | Failure
   plans: object | Failure
   storePurchase: { readonly prepare: () => object; readonly report: (purchaseToken: string) => object }
@@ -143,6 +144,11 @@ function createHandlers(state: PhoneCoreState): Readonly<Partial<Record<string, 
     }),
     GetIndexStats: () => ({ vectorCount: '12', chunkCount: '12' }),
     'test.sync.service/ListRemoteVaults': () => state.remoteVaults,
+    'test.account.service/GetOrCreateIdentity': (body) => {
+      if (state.identityFailure) return state.identityFailure
+      if (!body.isReadOnly && !state.identity) state.identity = { ...PHONE_IDENTITY, isBackedUp: false }
+      return { isBackedUp: state.identity?.isBackedUp ?? false }
+    },
     'test.account.service/GetSubscription': () => state.subscription,
     'test.account.service/ListPlans': () => state.plans,
     'test.account.service/PrepareStorePurchase': () => state.storePurchase.prepare(),

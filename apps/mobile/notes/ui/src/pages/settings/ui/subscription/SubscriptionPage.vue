@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The page of the subscription, as Numen Account reads it. Without one, or after it expired: what Numen Sync gives and
- * the plans with the prices of the store, or, on a phone without an identity, the row that starts the creation of one.
+ * the plans with the prices of the store. The first purchase creates the identity of a phone that still has none.
  * With one: its plan, the date it renews or ends, unless its payment failed, and the space used. One bought in the store
  * of the phone, unless another person pays it, has rows that open its page there: renewing a cancelled one, updating the
  * payment method after a failed payment, managing it, and cancelling it, which asks first. While it is active, or
@@ -35,7 +35,7 @@ const props = defineProps<{
 }>()
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{ open: [page: string]; create: []; 'open-link': [url: string] }>()
+const emit = defineEmits<{ open: [page: string]; 'open-link': [url: string] }>()
 
 /* --------------------------------- State ---------------------------------- */
 const current = computed(() => props.sub.state.subscription.value)
@@ -115,12 +115,7 @@ function onUpdatePaymentMethod(): void {
   <UsageCard v-if="used || !sub.hasNoIdentity.value" :usage="used" />
 
   <SubscriptionPlaceholder v-if="!isKnown" card="actions" />
-  <template v-else-if="isBuying">
-    <SettingsGroup v-if="sub.hasNoIdentity.value">
-      <ValueRow :title="t('settings.identity.create')" @open="emit('create')" />
-    </SettingsGroup>
-    <SubscriptionPlans v-else :sub="sub" />
-  </template>
+  <SubscriptionPlans v-else-if="isBuying" :sub="sub" />
   <SettingsGroup
     v-else-if="sub.managedIn.value === 'phoneStore'"
     :class="{ 'subscription-page__arrived': isAwaited }"

@@ -17,14 +17,14 @@ import { getPlanStart, getRunningPlan } from '../lib/planChange'
  */
 export function useMarkedOffers(
   purchases: StorePurchases,
-  { known }: SubscriptionApi,
+  { known, plans }: SubscriptionApi,
   loaded: Readonly<Ref<readonly PlanOffer[] | undefined>>,
 ) {
   const { store } = purchases
   const listed = shallowRef<readonly StorePurchase[]>([])
   const hasOtherPurchase = ref(false)
   const running = computed(() => getRunningPlan(known.value, store.name))
-  const offered = computed(() => loaded.value && getOfferedPlans(known.value?.plans ?? [], loaded.value))
+  const offered = computed(() => loaded.value && getOfferedPlans(plans.value, loaded.value))
   const offers = computed(() =>
     offered.value && running.value ? markOffers(offered.value, running.value) : offered.value,
   )

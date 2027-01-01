@@ -22,7 +22,7 @@ async function readProducts(
   subscription: SubscriptionApi,
 ): Promise<Result<readonly string[], PurchaseNotice>> {
   const listProducts = (): readonly string[] => {
-    const plans = subscription.known.value?.plans ?? []
+    const plans = subscription.plans.value
     return [...new Set(plans.flatMap((one) => one.storeProduct?.productId ?? []))]
   }
   if (listProducts().length > 0) return asValue(listProducts())
@@ -80,6 +80,7 @@ export function usePlanOffers(
     if (purchases.isUnconfirmed.value) await purchases.reportUnfinished()
     setAwaited('plansTimedOut')
     const products = await readProducts(subscription)
+    if (own !== loads) return
     setAwaited('offersTimedOut')
     const listing = purchases.getPurchases()
     const found = products.ok ? await purchases.store.getOffers(products.value) : products

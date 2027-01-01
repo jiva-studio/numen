@@ -21,6 +21,7 @@ async function startRefresh() {
       subscription,
       timer: createManualTimer().timer,
       getAccount: () => 'invented',
+      reloadIdentity: async () => undefined,
     })
     useOfferRefresh(purchase, () => plans.value)
   })

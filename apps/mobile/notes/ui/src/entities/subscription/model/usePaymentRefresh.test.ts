@@ -44,6 +44,7 @@ function openScreen(state: Subscription['state']) {
     current,
     isConfirmed: ref(true),
     hasNoIdentity: ref(false),
+    plans: ref([]),
     read: () => Promise.resolve(''),
     refresh,
     reloadForIdentity: () => undefined,

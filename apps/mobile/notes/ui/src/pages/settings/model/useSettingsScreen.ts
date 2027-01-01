@@ -45,7 +45,7 @@ export function useSettingsScreen(
   nav.onBack(() => {
     phoneVaults.names.naming.value = null
   })
-  const subscription = useSubscription(apis, () => sync.phoneIdentity.value?.accountFingerprint)
+  const subscription = useSubscription(apis, sync)
   nav.onBack(() => {
     if (nav.page.value === 'subscription') apis.chosenPlan.value = null
   })

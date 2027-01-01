@@ -1,6 +1,7 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
 import type { StoreName, SubscriptionApi } from '@/entities/subscription'
+import { t } from '@/shared/lib/t'
 import type { PurchaseReference, PurchaseRequest, StorePurchase } from '../api/store'
 import type { StorePurchases } from '../api/storePurchases'
 import type { OfferedPlan } from '../lib/offeredPlans'
@@ -16,6 +17,7 @@ export interface StorePurchaseApis {
   readonly subscription: SubscriptionApi
   readonly timer: Timer
   readonly getAccount: () => string | undefined
+  readonly reloadIdentity: () => Promise<void>
 }
 
 /**
@@ -52,8 +54,23 @@ interface PlanOrder {
   readonly account: string | undefined
 }
 
+async function getPurchaseAccount(
+  { purchases, reloadIdentity, getAccount }: StorePurchaseApis,
+  problem: Ref<PurchaseNotice | undefined>,
+): Promise<string | undefined> {
+  const created = await purchases.plans.getOrCreateIdentity()
+  if (!created.ok) {
+    problem.value = { reason: 'serverFailed', message: created.error }
+    return undefined
+  }
+  await reloadIdentity()
+  const account = getAccount()
+  if (!account) problem.value = { reason: 'serverFailed', message: t('identity.notCreated') }
+  return account
+}
+
 function createPurchaseSteps(
-  { purchases, subscription }: StorePurchaseApis,
+  apis: StorePurchaseApis,
   {
     problem,
     hasOtherPurchase,
@@ -61,6 +78,8 @@ function createPurchaseSteps(
   }: Pick<ReturnType<typeof usePlanOffers>, 'problem' | 'hasOtherPurchase' | 'refreshPurchases'>,
   isDropped: (order: PlanOrder) => boolean,
 ) {
+  const { purchases, subscription } = apis
+
   function hasSubscription(): boolean {
     const known = subscription.known.value?.subscription
     return known !== undefined && known !== null && known.state !== 'expired'
@@ -116,7 +135,7 @@ function createPurchaseSteps(
 
   async function purchaseOrder(order: PlanOrder): Promise<void> {
     const listed = await readPurchases()
-    if (!listed) return
+    if (!listed || isDropped(order)) return
     const { plan, currentId } = order
     if (currentId !== undefined) {
       const change = { plan, currentId, listed }
@@ -124,7 +143,8 @@ function createPurchaseSteps(
       if (!replaced.ok) problem.value = replaced.error
       else if (replaced.value) await purchasePlan(order, replaced.value)
     } else if (listed.length === 0) {
-      await purchasePlan(order)
+      const account = order.account ?? (await getPurchaseAccount(apis, problem))
+      if (account) await purchasePlan({ ...order, account })
     } else {
       await subscription.read()
       hasOtherPurchase.value = true
