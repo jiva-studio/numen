@@ -76,6 +76,16 @@ describe('createChatContext', () => {
     })
   })
 
+  it('stops at the requested answer when the archive already has later turns', async () => {
+    const archive = createMemoryArchive()
+    const first = await saveTurn(archive, 'one')
+    await saveTurn(archive, 'two')
+
+    expect(await createChatContext(archive).read(chatId, first)).toMatchObject({
+      value: [person('Question one'), agent('Answer one')],
+    })
+  })
+
   it.each(['stopped', 'interrupted', 'failed'] as const)(
     'keeps the question of a turn that was %s and leaves out its answer',
     async (status) => {

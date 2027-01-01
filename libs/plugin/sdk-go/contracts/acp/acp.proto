@@ -25,6 +25,16 @@ message TaskRequest {
   // question, and each answer that was completed. Tool calls, reasoning, screen content, attached notes and
   // unfinished answers are left out. Empty is a conversation that starts, or a caller that keeps no history.
   repeated HistoryMessage history = 6;
+  // saved_turn is present only after the caller reserved the turn in Chat History.
+  SavedTurn saved_turn = 7;
+}
+
+// SavedTurn identifies answers in Numen's chat archive.
+message SavedTurn {
+  // parent_id names the preceding answer. It is empty on the first turn.
+  string parent_id = 1;
+  // answer_id names the answer reserved for this turn.
+  string answer_id = 2;
 }
 
 enum HistoryRole {

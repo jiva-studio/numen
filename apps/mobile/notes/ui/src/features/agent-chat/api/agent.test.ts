@@ -407,12 +407,16 @@ describe('the agent of the core', () => {
     const core = createAgentCore([DONE])
     const runId = '11111111-1111-4111-8111-111111111111'
     await core.agent.ask(
-      { text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON, runId },
+      {
+        text: 'Add peas', chatId: 'march', vaultId: 'garden', model: HERON, runId,
+        savedTurn: { parentId: 'previous', answerId: 'current' },
+      },
       () => undefined,
     )
     const request = fromBinary(acp.TaskRequestSchema, core.calls[0]!.payload)
     expect(request.toolContext['app/run']).toBe(runId)
     expect(request.toolContext['app/chatId']).toBe('march')
+    expect(request.savedTurn).toMatchObject({ parentId: 'previous', answerId: 'current' })
   })
 
   it('names each question by a run of its own', async () => {
