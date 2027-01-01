@@ -23,8 +23,9 @@ var errBroken = errors.New("the disk is unreadable")
 // faults is the operations of the stores and the vault that fail with errBroken. An operation is failed
 // for every path, or for one path as "<operation> <path>".
 type faults struct {
-	mu      sync.Mutex
-	failing map[string]bool
+	mu               sync.Mutex
+	failing          map[string]bool
+	beforeReadRecord func(context.Context, string) error
 }
 
 func (f *faults) fail(operations ...string) {
@@ -214,6 +215,11 @@ type textFiles struct {
 func (f textFiles) ReadTextRecord(ctx context.Context, name string) (textdomain.Record, error) {
 	if err := f.faults.check("read record", name); err != nil {
 		return textdomain.Record{}, err
+	}
+	if f.faults.beforeReadRecord != nil {
+		if err := f.faults.beforeReadRecord(ctx, name); err != nil {
+			return textdomain.Record{}, err
+		}
 	}
 	return f.TextFiles.ReadTextRecord(ctx, name)
 }

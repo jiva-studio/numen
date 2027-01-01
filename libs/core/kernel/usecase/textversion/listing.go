@@ -20,6 +20,12 @@ type live struct {
 	readers vaultport.VaultReaders
 }
 
+type liveMatch struct {
+	version          domain.TextVersion
+	hasLive          bool
+	isPartialMissing bool
+}
+
 func (u live) find(
 	ctx context.Context, v domain.Vault, path string, versions []domain.TextVersion, contentHash string,
 ) (domain.TextVersion, bool, error) {
@@ -30,15 +36,26 @@ func (u live) find(
 	if err != nil {
 		return domain.TextVersion{}, false, err
 	}
+	match, err := u.checkFiles(ctx, v, versions, contentHash, properties)
+	return match.version, match.hasLive, err
+}
+
+func (u live) checkFiles(
+	ctx context.Context, v domain.Vault, versions []domain.TextVersion, contentHash string, properties map[string]any,
+) (liveMatch, error) {
 	files, err := u.files.Open(v)
 	if err != nil {
-		return domain.TextVersion{}, false, err
+		return liveMatch{}, err
 	}
-	found, ok := domain.FindLiveVersion(versions, contentHash, properties, func(version domain.TextVersion) bool {
+	var match liveMatch
+	match.version, match.hasLive = domain.FindLiveVersion(versions, contentHash, properties, func(version domain.TextVersion) bool {
 		record, err := files.ReadTextRecord(ctx, version.File)
+		if version.IsPartial && errors.Is(err, text.ErrNoText) {
+			match.isPartialMissing = true
+		}
 		return err == nil && record.Version.TextHash == version.TextHash
 	})
-	return found, ok, nil
+	return match, nil
 }
 
 func (u live) readSourceProperties(
@@ -92,26 +109,32 @@ func (u *Texts) ListFileVersions(ctx context.Context, v domain.Vault, path strin
 // ListTargetVersions lists the versions of the file at the path as the when variable target.versions
 // holds them, each marked valid where its source chain still matches the file, and the live one.
 func (u *Texts) ListTargetVersions(ctx context.Context, v domain.Vault, path string) ([]plugin.TargetVersion, error) {
-	versions, contentHash, err := u.records.listFileVersions(ctx, v, path)
-	if err != nil || len(versions) == 0 {
-		return []plugin.TargetVersion{}, err
+	for attempt := 0; ; attempt++ {
+		versions, contentHash, err := u.records.listFileVersions(ctx, v, path)
+		if err != nil || len(versions) == 0 {
+			return []plugin.TargetVersion{}, err
+		}
+		properties, err := u.live.readSourceProperties(ctx, v, path, versions)
+		if err != nil {
+			return nil, err
+		}
+		match, err := u.live.checkFiles(ctx, v, versions, contentHash, properties)
+		if err != nil {
+			return nil, err
+		}
+		// A new batch can replace the partial file between the index read and the file check.
+		if attempt == 0 && match.isPartialMissing {
+			continue
+		}
+		out := make([]plugin.TargetVersion, 0, len(versions))
+		for _, one := range versions {
+			out = append(out, plugin.TargetVersion{
+				Kind: string(one.Kind), PluginID: one.PluginID, IsLive: match.hasLive && one.GetID() == match.version.GetID(),
+				IsValid: domain.IsChainValid(versions, one.GetID(), contentHash, properties),
+			})
+		}
+		return out, nil
 	}
-	properties, err := u.live.readSourceProperties(ctx, v, path, versions)
-	if err != nil {
-		return nil, err
-	}
-	live, hasLive, err := u.live.find(ctx, v, path, versions, contentHash)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]plugin.TargetVersion, 0, len(versions))
-	for _, one := range versions {
-		out = append(out, plugin.TargetVersion{
-			Kind: string(one.Kind), PluginID: one.PluginID, IsLive: hasLive && one.GetID() == live.GetID(),
-			IsValid: domain.IsChainValid(versions, one.GetID(), contentHash, properties),
-		})
-	}
-	return out, nil
 }
 
 // IsTextSource reports whether the index keeps the text of the file: it has text versions. So does a file that
