@@ -278,19 +278,52 @@ func TestParseChain_RefusesBytesAfterTheEntries(t *testing.T) {
 
 func TestParseChain_RefusesAnotherVersion(t *testing.T) {
 	t.Parallel()
-	entries, _ := threeEntries(t)
-	entries[0][0] = 0x02
-	if _, err := identity.ParseChain(join(entries)); !errors.Is(err, identity.ErrUnsupportedVersion) {
-		t.Errorf("error = %v, want ErrUnsupportedVersion", err)
+	for _, version := range []byte{0, 2} {
+		if _, err := identity.ParseChain(join([][]byte{{version}})); !errors.Is(err, identity.ErrUnsupportedVersion) {
+			t.Errorf("version %d: got %v, want ErrUnsupportedVersion", version, err)
+		}
 	}
 }
 
 func TestParseChain_RejectsNoEntriesAndTruncatedBytes(t *testing.T) {
 	t.Parallel()
 	a := newChain(t)
-	for name, b := range map[string][]byte{"no bytes": nil, "no entries": {0}, "cut chain": a.chain.Bytes()[:40]} {
-		if _, err := identity.ParseChain(b); !errors.Is(err, identity.ErrMalformed) {
-			t.Errorf("%s: error = %v, want ErrMalformed", name, err)
+	for _, test := range []struct {
+		name   string
+		data   []byte
+		detail string
+	}{
+		{"no bytes", nil, "the entry count"},
+		{"no entries", []byte{0}, "the entry count"},
+		{"truncated count", []byte{0x80}, "the entry count"},
+		{"count exceeds the input", []byte{2}, "the entry count"},
+		{"count equals the input size", []byte{1}, "data is cut short"},
+		{"truncated size", []byte{1, 0x80}, "data is cut short"},
+		{"missing entry", []byte{1, 0}, "data is cut short"},
+		{"truncated entry", join([][]byte{{1}}), "data is cut short"},
+		{"cut chain", a.chain.Bytes()[:40], "data is cut short"},
+	} {
+		if _, err := identity.ParseChain(test.data); !errors.Is(err, identity.ErrMalformed) || !strings.Contains(err.Error(), test.detail) {
+			t.Errorf("%s: got %v, want ErrMalformed with %q", test.name, err, test.detail)
+		}
+	}
+}
+
+func TestParseChainRejectsUnknownEntryKindsAndExtraEntryBytes(t *testing.T) {
+	t.Parallel()
+	entry := split(t, newChain(t).chain.Bytes())[0]
+	unknown := bytes.Clone(entry)
+	unknown[1] = 0xff
+	for _, test := range []struct {
+		entry  []byte
+		detail string
+	}{
+		{unknown, "entry kind"},
+		{append(bytes.Clone(entry), 0), "bytes after an entry"},
+	} {
+		_, err := identity.ParseChain(join([][]byte{test.entry}))
+		if !errors.Is(err, identity.ErrMalformed) || !strings.Contains(err.Error(), test.detail) {
+			t.Errorf("got %v, want ErrMalformed with %q", err, test.detail)
 		}
 	}
 }
