@@ -8,6 +8,7 @@ import type { StoreName, SubscriptionApi } from '@/entities/subscription'
 import type { UsageApi } from '@/entities/usage'
 import { getFailureText } from '@/shared/api/getFailureText'
 import type { PluginCaller } from '@/shared/api/pluginService'
+import { getOrCreateIdentity } from './identity'
 import type { PurchaseReference, StoreApi, StoreFailure, StorePurchase } from './store'
 
 /** Why the server did not give the subscription of a paid purchase to the identity. */
@@ -25,6 +26,8 @@ export interface StorePurchases {
   readonly store: StoreApi
   readonly isUnconfirmed: Readonly<Ref<boolean>>
   readonly plans: {
+    /** Creates the identity of the phone if it has none, when the person confirms a purchase. */
+    getOrCreateIdentity(): Promise<Result<undefined, string>>
     /** Chooses the account server and returns the id to give to the store with a purchase of the plan. */
     prepare(planId: string): Promise<Result<string, string>>
     /** Reports a purchase whose plan changes later, finishes it in the store and reads the subscription; calls no listener. */
@@ -228,6 +231,7 @@ export function createStorePurchases({
     store,
     isUnconfirmed: computed(() => unconfirmed.value.size > 0),
     plans: {
+      getOrCreateIdentity: () => getOrCreateIdentity(plugins, service),
       prepare: (planId) => sendPrepare(plugins, service, { plan: planId, store: store.name }),
       reportChange,
     },

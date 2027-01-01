@@ -106,10 +106,14 @@ export function useSyncPage(
     stage.value = current.value ? 'identity' : 'noIdentity'
   }
 
-  async function open(): Promise<void> {
+  async function reloadIdentity(): Promise<void> {
     const found = await readIdentity(known.identity, apis.identity)
     problem.value = found.ok ? '' : found.error
     if (RESTING.includes(stage.value)) leaveStep()
+  }
+
+  async function open(): Promise<void> {
+    await reloadIdentity()
     if (current.value) await connect.load()
   }
 
@@ -148,6 +152,7 @@ export function useSyncPage(
     steps: {
       startCreate,
       reload: open,
+      reloadIdentity,
       finishCreate,
       confirmWords,
       ...createRestoreSteps({

@@ -21,12 +21,13 @@ export function useSubscription(
     timer,
   }: Pick<SettingsApis, 'subscription' | 'purchases' | 'chosenPlan' | 'timer'>,
   getAccount: () => string | undefined,
+  reloadIdentity: () => Promise<void>,
 ) {
   const { store } = purchases
-  const purchase = useStorePurchase({ purchases, subscription: api, timer, getAccount })
+  const purchase = useStorePurchase({ purchases, subscription: api, timer, getAccount, reloadIdentity })
   const subscription = api.current
   const choice = computed(() => api.known.value?.choice ?? null)
-  const plans = computed(() => api.known.value?.plans ?? [])
+  const plans = api.plans
   /** Whether the identity has no plan in force: it never had one, or the subscription expired. */
   const isBuying = computed(() => subscription.value === null || subscription.value?.state === 'expired')
   /** Where it is managed: the store of this phone, elsewhere while it is charged again, or nowhere the person can. */

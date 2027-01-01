@@ -7,7 +7,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type * as Capacitor from '@capacitor/core'
-import { COMPUTER_WORDS } from '@/shared/testing/identityWire'
 import { returnToApp, setVisibility } from '@/shared/testing/screen'
 import { openSettings, readPlan, tap, tapTestId } from '@/testing/settings/appScreen'
 import { createSubscription } from '@/testing/settings/phone'
@@ -265,15 +264,55 @@ describeInEachStore('the plans', ({ noConnection, noPlans, otherStore }) => {
     expect(app.text()).not.toMatch(otherStore)
   })
 
-  it('are not shown on a phone without an identity, whose row shows the words of a new one at once', async () => {
-    const { app } = await openSubscription({ identity: undefined })
-    expect(findPlans(app)).toHaveLength(0)
+  it('shows prices without an identity and creates one only when the person subscribes', async () => {
+    const { app, core, store } = await openSubscription({ identity: undefined })
+    expect(listPlans(app)).toContainEqual(expect.stringMatching(/^Plus.*14,00 €per month$/))
+    expect(core.countCalls('GetSubscription')).toBe(0)
+    await tap(/^Plus/)
+    expect(core.countCalls('GetOrCreateIdentity')).toBe(0)
+    expect(store.requests).toEqual([])
+    await tap('Subscribe')
+    expect(core.getRequests('GetOrCreateIdentity')).toEqual([{ isReadOnly: false }])
+    expect(core.state.identity?.isBackedUp).toBe(false)
+    expect(has(app, 'recovery-words')).toBe(false)
+    expect(store.requests).toHaveLength(1)
+    expect(has(app, 'subscription-thanks')).toBe(true)
+  })
 
-    await tap(/^Create identity/)
+  it('keeps the identity after the store closes and uses it on the next attempt', async () => {
+    const { core, store } = await openSubscription({ identity: undefined })
+    store.state.dialogEnd = 'closes'
+    await subscribeToPlus()
+    expect(core.state.identity?.isBackedUp).toBe(false)
+    expect(listReports(core)).toEqual([])
+    store.state.dialogEnd = 'pays'
+    await subscribeToPlus()
+    expect(core.countCalls('GetOrCreateIdentity')).toBe(1)
+    expect(listReports(core)).toHaveLength(1)
+  })
 
-    expect(has(app, 'recovery-words')).toBe(true)
+  it('shows the reason and leaves the store closed when identity creation fails', async () => {
+    const { app, core, store } = await openSubscription({
+      identity: undefined,
+      identityFailure: NO_NETWORK,
+    })
+    await subscribeToPlus()
+    expect(app.text()).toContain(NO_NETWORK.message)
+    expect(core.state.identity).toBeUndefined()
+    expect(core.countCalls('PrepareStorePurchase')).toBe(0)
+    expect(store.requests).toEqual([])
+  })
+
+  it('does not open the store when the settings close while the identity is being created', async () => {
+    const { core, store } = await openSubscription({ identity: undefined })
+    const created = core.hold('GetOrCreateIdentity')
+    await subscribeToPlus()
+    expect(created.countWaiting()).toBe(1)
     await tap('Back')
-    expect(has(app, 'restore-purchases')).toBe(true)
+    await tap('Back')
+    await created.answer()
+    expect(core.countCalls('PrepareStorePurchase')).toBe(0)
+    expect(store.requests).toEqual([])
   })
 
   it('are not shown on a phone without an identity, and Restore purchases opens the Account page', async () => {
@@ -284,6 +323,7 @@ describeInEachStore('the plans', ({ noConnection, noPlans, otherStore }) => {
 
     expect(has(app, 'restore-from-words')).toBe(true)
     expect(listRestores(core)).toEqual([])
+    expect(core.countCalls('GetOrCreateIdentity')).toBe(0)
   })
 })
 
@@ -672,17 +712,13 @@ describe('a plan chosen on the page of the app in the App Store', () => {
     expect(readSheet()).toBe('')
   })
 
-  it('opens the question once the phone has an identity', async () => {
-    const { app, store } = await startIPhone({ identity: undefined })
+  it('asks about a plan from the App Store without creating an identity', async () => {
+    const { core, store } = await startIPhone({ identity: undefined })
     await choosePlan(store)
-    expect(readSheet()).toBe('')
-
-    await restorePurchases()
-    await tap(/^Restore from words/)
-    await app.get('textarea').setValue(COMPUTER_WORDS.join(' '))
-    await tap('Restore')
-    await tap('Back')
-
     expect(readSheet()).toContain(QUESTION)
+    expect(core.state.identity).toBeUndefined()
+    await tap('Cancel')
+    expect(core.countCalls('GetOrCreateIdentity')).toBe(0)
+    expect(store.requests).toEqual([])
   })
 })

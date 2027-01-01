@@ -127,7 +127,6 @@ function onWrite(name: string, value: SettingValue): void {
       :legal="apis.legal"
       :usage="apis.usage"
       @open="emit('open', $event)"
-      @create="emit('create')"
       @open-link="apis.openLink"
     />
     <VaultsBlock v-else-if="block === 'vaults'" :vaults="screen.phoneVaults" />
