@@ -358,10 +358,8 @@ func TestLineConfidenceSynchronizesWithTheTextFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	computer.index(t)
 	phone := openPhone(t, getSharedFiles())
 	phone.receive(t, computer)
-	phone.index(t)
 	page, err := phone.parts.TextVersions.Texts.GetTextPage(ctx, phone.vault, tidesPath, version.GetID(), "")
 	if err != nil || !reflect.DeepEqual(page.Segments, put.Segments) {
 		t.Fatalf("phone segments = %+v, error = %v", page.Segments, err)
