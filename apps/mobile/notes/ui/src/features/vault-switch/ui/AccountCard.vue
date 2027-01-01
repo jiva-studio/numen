@@ -100,8 +100,7 @@ const emit = defineEmits<{ 'open-settings': [section?: AccountTile['section']] }
   inline-size: 2.75rem;
 }
 
-.account-card__open:active,
-.account-card__settings:active {
+.account-card__open:active {
   background-image: var(--numen-press-layer);
 }
 
