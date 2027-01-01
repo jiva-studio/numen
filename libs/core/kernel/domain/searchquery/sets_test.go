@@ -9,6 +9,39 @@ func newSetNormalizer(maxConditions int) *normalizer {
 	return &normalizer{limits: Limits{MaxConditions: maxConditions}, zone: time.UTC}
 }
 
+func TestNormalizeKeepsDistinctTypedPropertyOperandsAndIgnoresTheirPositions(t *testing.T) {
+	values := []Value{
+		{Kind: ValueInt, Int: 0}, {Kind: ValueInt, Int: 1},
+		{Kind: ValueDouble, Double: 0}, {Kind: ValueDouble, Double: 1.5},
+		{Kind: ValueBool, Bool: false}, {Kind: ValueBool, Bool: true},
+		{Kind: ValueString, Text: ""}, {Kind: ValueString, Text: "sea"},
+		{Kind: ValueNull},
+		{Kind: ValueDate, Text: "2026-01-01"}, {Kind: ValueDate, Text: "2026-01-02"},
+	}
+	raw := RawNode{Operator: OperatorOr}
+	for i, value := range values {
+		value.Position = Position{Line: i + 1, Column: 2}
+		raw.Children = append(raw.Children, RawNode{Leaf: RawLeaf{
+			Kind: LeafSet, Function: FunctionProperty, Key: "value", Operands: []Value{value},
+		}})
+	}
+	duplicate := raw.Children[0]
+	duplicate.Leaf.Operands = []Value{{Kind: ValueInt, Position: Position{Line: 20, Column: 4}}}
+	raw.Children = append(raw.Children, duplicate)
+	q, err := Normalize(raw, nil, DefaultLimits(), time.UTC)
+	if err != nil || len(q.Sets) != len(values) {
+		t.Fatalf("sets = %+v, error = %v", q.Sets, err)
+	}
+	for i, set := range q.Sets {
+		if q.Root.Children[i].Leaf.SetIndex != i || set.Operands[0].Position != (Position{}) {
+			t.Errorf("set %d = %+v, leaf = %+v", i, set, q.Root.Children[i])
+		}
+	}
+	if q.Root.Children[len(values)].Leaf.SetIndex != 0 {
+		t.Error("the repeated operand did not share the first set")
+	}
+}
+
 func TestAddSetReportsAnEmptyHeadingAndAnEmptyKey(t *testing.T) {
 	for name, raw := range map[string]RawLeaf{
 		"heading": {Function: FunctionHasHeading, Text: "  "},

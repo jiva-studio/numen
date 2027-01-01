@@ -33,6 +33,28 @@ func TestSuggestNameFindsAFunctionWithinHalfTheLengthOfTheName(t *testing.T) {
 	}
 }
 
+func TestSuggestionsRespectTheDistanceBoundaryAndCatalogOrder(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		names []string
+		want  string
+	}{
+		{"ab", []string{"ac"}, ""},
+		{"abcd", []string{"abxy"}, ""},
+		{"abcde", []string{"abcxy"}, "abcxy"},
+		{"abcdefghi", []string{"abcxyzghi"}, ""},
+		{"sea", []string{"see", "set"}, "see"},
+		{"月火水", []string{"火月水"}, "火月水"},
+		{"月火", []string{"火月"}, ""},
+		{"", []string{"a"}, ""},
+	} {
+		got, ok := suggestFrom(tc.name, tc.names)
+		if got != tc.want || ok != (tc.want != "") {
+			t.Errorf("%q: suggestion = %q, ok = %v, want %q", tc.name, got, ok, tc.want)
+		}
+	}
+}
+
 func TestSuggestStageFindsOnlyAStage(t *testing.T) {
 	if got, ok := SuggestStage("reran", getSuggestionCatalog()); !ok || got != "rerank" {
 		t.Errorf("SuggestStage(reran) = (%q, %v), want (rerank, true)", got, ok)

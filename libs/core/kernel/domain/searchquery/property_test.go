@@ -14,6 +14,12 @@ func TestCompareWholeToFractionOrdersNumbersNoIntegerEquals(t *testing.T) {
 		{1, math.NaN(), 1},
 		{1, maxInt64AsFloat, -1},
 		{1, -maxInt64AsFloat * 2, 1},
+		{math.MinInt64, -maxInt64AsFloat, 0},
+		{math.MaxInt64, maxInt64AsFloat, -1},
+		{-5, -5.5, 1},
+		{-5, -4.5, -1},
+		{0, -0.1, 1},
+		{0, 0.1, -1},
 		{5, 5.0, 0},
 		{5, 4.9, 1},
 	} {

@@ -58,6 +58,38 @@ func TestGetScopesJoinsTheScopesOfAConditionThatOccursTwice(t *testing.T) {
 	}
 }
 
+func TestScopeDoesNotNarrowAnAlternativeWithAnUnrestrictedOccurrence(t *testing.T) {
+	condition := newLeaf(Leaf{Kind: LeafWords, ConditionIndex: 0})
+	constrained := newGroup(OperatorAnd, condition, newLeaf(Leaf{Kind: LeafPathPrefix, Prefix: "notes/"}))
+	q := Query{Conditions: []Condition{{IsPositive: true}}, Root: newGroup(OperatorOr, constrained, condition)}
+	scopes := GetScopes(q, nil)
+	if len(scopes) != 1 || !scopes[0].IsEveryDocument() || len(scopes[0].PathPrefixes) != 0 {
+		t.Errorf("scopes = %+v, want every document", scopes)
+	}
+}
+
+func TestScopeUsesOnlyPositiveDocumentConstraints(t *testing.T) {
+	negative := newLeaf(Leaf{Kind: LeafFunction, CallIndex: 0})
+	negative.IsNegated = true
+	q := Query{
+		Conditions: []Condition{{Text: "draft", IsPositive: true}},
+		Root: newGroup(OperatorAnd,
+			newLeaf(Leaf{Kind: LeafWords, ConditionIndex: 0}),
+			newGroup(OperatorOr, newLeaf(Leaf{Kind: LeafPathPrefix, Prefix: "notes/"}), newLeaf(Leaf{Kind: LeafKindIn, Kinds: []string{"pdf"}})),
+			newLeaf(Leaf{Kind: LeafKindIn, Kinds: []string{"note", "pdf"}}),
+			negative, newLeaf(Leaf{Kind: LeafFunction, CallIndex: 1}),
+		),
+	}
+	s := GetDocumentScope(q, FoundPaths{0: {"notes/hidden.md"}})
+	if s.IsWithinPaths || len(s.Paths) != 0 || len(s.PathPrefixes) != 0 || len(s.SourceKinds) != 0 {
+		t.Errorf("scope = %+v, want no index restriction", s)
+	}
+	s = GetDocumentScope(q, FoundPaths{1: {}})
+	if !s.IsWithinPaths || len(s.Paths) != 0 {
+		t.Errorf("scope = %+v, want a known empty set of paths", s)
+	}
+}
+
 func TestGetDocumentScopeIntersectsTheFoundPathsOfTwoCalls(t *testing.T) {
 	scope := GetDocumentScope(Query{
 		Root: newGroup(
