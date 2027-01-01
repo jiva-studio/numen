@@ -10,7 +10,13 @@ import { createEditorTokens } from '@/features/editor-tokens'
 import { closeWindow } from '@/entities/window'
 import { createLayoutStart, createPluginStart, createWindowBootstrap } from '@/features/app-start'
 import type { createWindowPalette } from '@/features/command-palette'
-import { createAppKeyRunner, createKeyHandler, useAppHotkeys } from '@/features/hotkeys'
+import {
+  createAppKeyRunner,
+  createKeyHandler,
+  createShortcutSettings,
+  useAppHotkeys,
+  type ShortcutSettings,
+} from '@/features/hotkeys'
 import type {
   CommandItemLists,
   createPluginCommandPort,
@@ -30,6 +36,7 @@ import type { WindowApi } from './createWindowApi'
 
 /** What the keys of the window reach. */
 interface WindowKeysDeps {
+  readonly shortcuts: ShortcutSettings
   readonly windowTabs: Pick<WindowTabs, 'panes'>
   readonly getTarget: () => CommandTarget
   readonly palette: Pick<ReturnType<typeof createWindowPalette>, 'paletteSwitch' | 'runs'>
@@ -43,6 +50,7 @@ function createWindowKeys(deps: WindowKeysDeps): void {
       windowTabs,
       getTarget,
       handleShortcut: pluginCommands.handleShortcut,
+      canRunUser: deps.shortcuts.canRun,
       isModalOpen,
       runApp: createAppKeyRunner({
         toggleSearch: palette.paletteSwitch.toggleSearch,
@@ -123,7 +131,16 @@ export interface WindowControlsDeps {
 /** Registers the settings page of the window and the keys the person presses in it. */
 export function registerWindowControls(deps: WindowControlsDeps): void {
   const { windowTabs, plugins, palettes } = deps
+  const shortcuts = createShortcutSettings({
+    registry: plugins.pluginHost.keybindings.registry,
+    settings: deps.foundation.rest,
+    listCommands: palettes.pluginPalette.sources.paletteCommands.listCommands,
+    isMac: () => deps.foundation.frame.platform.value === 'darwin',
+    getTarget: deps.getTarget,
+    runs: palettes.commandDeps.runSupport,
+  })
   registerSettingsPage({
+    shortcuts,
     foundation: deps.foundation,
     windowSettings: deps.windowSettings,
     windowTabs,
@@ -136,6 +153,7 @@ export function registerWindowControls(deps: WindowControlsDeps): void {
     },
   })
   createWindowKeys({
+    shortcuts,
     windowTabs,
     getTarget: deps.getTarget,
     palette: palettes.palette,

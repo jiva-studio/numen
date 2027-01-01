@@ -2,15 +2,17 @@
  * The keys of a window: the keybindings of the application and of the plugins, as they are matched
  * against a key event. An owner registers its keybindings and unregisters them with itself.
  *
- * Among the keybindings of one key whose condition holds, the winner is the one whose condition reads
+ * A user choice wins where its command is available. Among the defaults of a key whose condition holds,
+ * the winner is the one whose condition reads
  * the most variables (a condition of none, or an empty one, reads none), then one of the application
  * over one of a plugin. Application bindings keep their declaration order. Plugin bindings take the
  * lowest full command id, then the lowest plugin id. A different run under an equally specific
  * condition is a conflict, reported once.
  */
+import { computed, shallowRef } from 'vue'
 import type { WhenCondition, WhenValues, WhenReader } from '../when'
 import { APP_COMMAND_OWNER, formatCommandId } from '../commandId'
-import { isKeyEvent, parseKey, type ParsedKey } from './parseKey'
+import { getPhysicalChord, isKeyEvent, parseKey, type ParsedKey } from './parseKey'
 
 /** A keybinding as a manifest or the application declares it. */
 export interface KeybindingSource {
@@ -20,8 +22,14 @@ export interface KeybindingSource {
   readonly when?: string | undefined
 }
 
+/** A user choice replaces the shortcuts of this run. An empty key removes them. */
+export interface UserKeybinding extends KeybindingSource {
+  readonly owner: string
+}
+
 /** A keybinding as the registry holds it: the key read once, and the id of the command in full. */
 export interface Keybinding {
+  readonly isUser?: true
   readonly owner: string
   readonly key: string
   readonly parsed: ParsedKey
@@ -41,6 +49,8 @@ export interface KeybindingRegistry {
   /** Registers the keybindings of the owner, in place of those it registered before. */
   register(owner: string, sources: readonly KeybindingSource[]): void
   unregister(owner: string): void
+  listDefaults(): readonly Keybinding[]
+  setUserBindings(sources: readonly UserKeybinding[]): void
   /**
    * The keybinding the event runs, or undefined. Only a keybinding whose condition holds over the
    * context, and that `canRun` accepts if given, is a candidate. It changes nothing: the caller decides
@@ -59,6 +69,16 @@ export interface KeybindingRegistry {
 
 const getValuesKey = (values: Readonly<Record<string, string>>): string =>
   JSON.stringify(Object.entries(values).sort(([a], [b]) => a.localeCompare(b)))
+
+/** The same command may have different owners, arguments and conditions. */
+export function getKeybindingId(source: UserKeybinding): string {
+  return JSON.stringify([
+    source.owner,
+    source.command,
+    getValuesKey(source.values ?? {}),
+    source.when ?? '',
+  ])
+}
 
 const isSameRun = (a: Keybinding, b: Keybinding): boolean =>
   a.command === b.command && getValuesKey(a.values) === getValuesKey(b.values)
@@ -133,27 +153,46 @@ function reportConflict(winner: Keybinding, others: readonly Keybinding[], repor
 
 export function createKeybindingRegistry(deps: KeybindingRegistryDeps): KeybindingRegistry {
   const { isMac, whenReader } = deps
-  let keybindings: readonly Keybinding[] = []
+  const defaults = shallowRef<readonly Keybinding[]>([])
+  const overrides = shallowRef<readonly UserKeybinding[]>([])
   const report = createReport(deps.report)
+  const user = computed(() =>
+    overrides.value.flatMap((source) => {
+      if (!source.key) return []
+      const binding = readKeybinding(source.owner, source, { whenReader, report })
+      return binding ? [{ ...binding, isUser: true as const }] : []
+    }),
+  )
+  const suggested = computed(() => {
+    const replaced = new Set(overrides.value.map(getKeybindingId))
+    return defaults.value.filter((one) => !replaced.has(getKeybindingId(one)))
+  })
 
   return {
     register: (owner, sources) => {
       const added = sources.flatMap(
         (source) => readKeybinding(owner, source, { whenReader, report }) ?? [],
       )
-      keybindings = [...keybindings.filter((one) => one.owner !== owner), ...added]
+      defaults.value = [...defaults.value.filter((one) => one.owner !== owner), ...added]
     },
     unregister: (owner) => {
-      keybindings = keybindings.filter((one) => one.owner !== owner)
+      defaults.value = defaults.value.filter((one) => one.owner !== owner)
+      overrides.value = overrides.value.filter((one) => one.owner !== owner)
+    },
+    listDefaults: () => defaults.value,
+    setUserBindings: (sources) => {
+      if (JSON.stringify(sources) === JSON.stringify(overrides.value)) return
+      overrides.value = sources
     },
     match: (event, context, canRun) => {
       const isMacNow = isMac()
-      const candidates = keybindings.filter(
-        (one) =>
-          isKeyEvent(one.parsed, event, isMacNow) &&
-          one.condition.evaluate(context) &&
-          (canRun?.(one) ?? true),
-      )
+      const matches = (one: Keybinding) =>
+        isKeyEvent(one.parsed, event, isMacNow) &&
+        one.condition.evaluate(context) &&
+        (canRun?.(one) ?? true)
+      const chosen = user.value.find(matches)
+      if (chosen) return chosen
+      const candidates = suggested.value.filter(matches)
       const winner = candidates.reduce<Keybinding | undefined>(
         (best, one) => (best === undefined || isStronger(one, best) ? one : best),
         undefined,
@@ -163,8 +202,17 @@ export function createKeybindingRegistry(deps: KeybindingRegistryDeps): Keybindi
     },
     getKeyFor: (command, values = {}) => {
       const key = getValuesKey(values)
-      return keybindings.find((one) => one.command === command && getValuesKey(one.values) === key)
-        ?.key
+      const isRun = (one: Keybinding) => one.command === command && getValuesKey(one.values) === key
+      const choice = user.value.find(isRun)
+      if (choice) return choice.key
+      const isMacNow = isMac()
+      const isTaken = (one: Keybinding) =>
+        user.value.some(
+          (other) =>
+            one.when === other.when &&
+            getPhysicalChord(one.parsed, isMacNow) === getPhysicalChord(other.parsed, isMacNow),
+        )
+      return suggested.value.find((one) => isRun(one) && !isTaken(one))?.key
     },
   }
 }

@@ -49,6 +49,18 @@ const listNames = (wrapper: ReturnType<typeof mountList>) =>
   wrapper.findAllComponents(PluginRow).map((row) => row.props('plugin').name)
 
 describe('PluginsList', () => {
+  it('offers keyboard shortcuts between Editor and Search when the window supports them', async () => {
+    const wrapper = mountList({ hasShortcuts: true })
+    const rows = wrapper.findAll('.navigation-row')
+    expect(rows.map((one) => one.attributes('aria-label')).slice(2, 5)).toEqual([
+      'Editor',
+      'Keyboard shortcuts',
+      'Search',
+    ])
+    await wrapper.get('button[aria-label="Keyboard shortcuts"]').trigger('click')
+    expect(wrapper.emitted('select-plugin')).toStrictEqual([['shortcuts']])
+  })
+
   it('marks the row "Identity and licenses" with each paid product and no other row', () => {
     const wrapper = mountList({ paidProducts: ['Numen Sync', 'Numen Voice'] })
 

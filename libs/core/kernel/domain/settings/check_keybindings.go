@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -9,15 +8,10 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/when"
 )
 
-type shortcut struct {
-	Owner   string            `json:"owner"`
-	Command string            `json:"command"`
-	Key     *string           `json:"key"`
-	When    string            `json:"when"`
-	Values  map[string]string `json:"values"`
-}
-
-func checkKeybindings(value any) error {
+func checkKeybindings(key string, value any) error {
+	if key != "shortcuts.bindings" {
+		return ErrUndeclared
+	}
 	items, isList := value.([]any)
 	if !isList {
 		return fmt.Errorf("%w: expected a list of shortcuts", ErrWrongType)
@@ -31,26 +25,49 @@ func checkKeybindings(value any) error {
 }
 
 func checkKeybinding(item any) error {
-	raw, err := json.Marshal(item)
-	if err != nil {
-		return fmt.Errorf("%w: %w", ErrWrongType, err)
+	choice, isObject := item.(map[string]any)
+	if !isObject {
+		return fmt.Errorf("%w: a shortcut expects an object", ErrWrongType)
 	}
-	var choice shortcut
-	if err := json.Unmarshal(raw, &choice); err != nil {
-		return fmt.Errorf("%w: %w", ErrWrongType, err)
-	}
-	if choice.Key == nil || !isShortcutOwner(choice.Owner) {
+	owner, _ := choice["owner"].(string)
+	key, isText := choice["key"].(string)
+	if !isText || !isShortcutOwner(owner) {
 		return fmt.Errorf("%w: a shortcut expects an owner and a key", ErrInvalidListItem)
 	}
-	owner, name, found := strings.Cut(choice.Command, ":")
-	if !found || !isShortcutOwner(owner) || strings.TrimSpace(name) == "" {
+	command, _ := choice["command"].(string)
+	provider, name, found := strings.Cut(command, ":")
+	if !found || !isShortcutOwner(provider) || strings.TrimSpace(name) == "" {
 		return fmt.Errorf("%w: a shortcut expects a full command id", ErrInvalidListItem)
 	}
-	if err := checkShortcutKey(*choice.Key, choice.When); err != nil {
+	condition, isText := choice["when"].(string)
+	if !isText && choice["when"] != nil {
+		return ErrExpectedString
+	}
+	if err := checkShortcutKey(key, condition); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidListItem, err)
 	}
-	if owner == AppOwner {
-		if issues := manifest.ListAppValueIssues(choice.Command, choice.Values); len(issues) > 0 {
+	return checkShortcutValues(command, choice["values"])
+}
+
+func checkShortcutValues(command string, value any) error {
+	if value == nil {
+		return nil
+	}
+	fields, isObject := value.(map[string]any)
+	if !isObject {
+		return fmt.Errorf("%w: shortcut values expect an object", ErrWrongType)
+	}
+	values := make(map[string]string, len(fields))
+	for name, field := range fields {
+		text, isText := field.(string)
+		if !isText {
+			return ErrExpectedString
+		}
+		values[name] = text
+	}
+	if strings.HasPrefix(command, AppOwner+":") {
+		issues := manifest.ListAppValueIssues(command, values)
+		if len(issues) > 0 {
 			return fmt.Errorf("%w: %w", ErrInvalidListItem, issues[0])
 		}
 	}

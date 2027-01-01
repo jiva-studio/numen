@@ -256,7 +256,7 @@
   "setting.speech.provider.description": "Превращает диктовку и записи в текст.",
   "setting.speech.provider.details": "Превращает диктовку и записи в текст. Если выбранный вариант не справится, это сделает другой.",
   "setting.shortcuts.bindings": "Горячие клавиши",
-  "setting.shortcuts.bindings.description": "Пользовательские сочетания клавиш для команд приложения и плагинов. Пустое поле key снимает назначение.",
+  "setting.shortcuts.bindings.description": "Сочетания клавиш для команд приложения и плагинов.",
   "setting.speech.language": "Язык диктовки",
   "setting.speech.language.description": "Язык, на котором говорят в диктовке и в записях.",
   "group.interface": "Интерфейс",

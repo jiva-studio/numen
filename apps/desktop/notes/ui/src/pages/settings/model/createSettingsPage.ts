@@ -3,6 +3,7 @@
  */
 import type { Component, Ref } from 'vue'
 import type { CommandsHost } from '@numen/plugin-host'
+import type { ShortcutSettings } from '@/features/hotkeys'
 import type { createWindowAppearance } from '@/features/settings-commands'
 import {
   createPluginRetry,
@@ -81,6 +82,7 @@ interface SettingsPagePlugins {
 }
 
 export interface SettingsPageDeps {
+  readonly shortcuts?: ShortcutSettings | undefined
   api: SettingsPageApi
   rest: SettingsStore
   connections: ConnectionStore
@@ -111,6 +113,7 @@ interface InstallationPluginDeps {
 }
 
 interface SettingsTabConfigDeps {
+  readonly shortcuts?: ShortcutSettings | undefined
   settings: InstallationSettingsDeps
   plugin: InstallationPluginDeps
   connections: ConnectionStore
@@ -283,6 +286,7 @@ function createInstallationIdentity(
 
 function createSettingsTabConfig(deps: SettingsTabConfigDeps): Installation {
   return {
+    shortcuts: deps.shortcuts,
     settings: createInstallationSettings(deps.settings),
     plugin: {
       ...createInstallationPlugin(deps.plugin),
@@ -309,7 +313,17 @@ function createSettingsTabConfig(deps: SettingsTabConfigDeps): Installation {
 
 /** The settings tab of a window: the page that edits numen.json, as a kind of tab. */
 export function createSettingsPage(
-  { rest, connections, appearance, log, windowTabs, getPlatform, plugins, api }: SettingsPageDeps,
+  {
+    rest,
+    connections,
+    appearance,
+    log,
+    windowTabs,
+    getPlatform,
+    plugins,
+    api,
+    shortcuts,
+  }: SettingsPageDeps,
   pane: Component,
 ) {
   const getPluginName = (pluginId: string): string =>
@@ -340,6 +354,7 @@ export function createSettingsPage(
     pane,
     windowTabs.handle,
     createSettingsTabConfig({
+      shortcuts,
       settings: { appearance, rest, getPlatform, reportError },
       plugin: {
         api,

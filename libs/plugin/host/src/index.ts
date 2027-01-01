@@ -29,6 +29,15 @@ export { createPluginTexts } from './pluginTexts'
 export { getPluginText, getProviderText, setPluginLocales } from './manifestTexts'
 export { APP_COMMAND_OWNER, formatCommandId, getCommandOwner } from './commandId'
 export {
+  getKeybindingId,
+  getKeyFromEvent,
+  getPhysicalChord,
+  parseKey,
+  type Keybinding,
+  type KeybindingRegistry,
+  type UserKeybinding,
+} from './keybindings'
+export {
   APP_KEYBINDINGS,
   SHARED_COMMANDS,
   SLOT,

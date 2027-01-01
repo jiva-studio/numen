@@ -22,6 +22,7 @@ const props = defineProps<{
   health?: Readonly<Record<string, readonly PluginHealth[]>>
   paidProducts?: readonly string[]
   query: string
+  hasShortcuts?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -44,7 +45,15 @@ const troubledPlugins = computed(() =>
   }),
 )
 const paidProducts = computed(() => props.paidProducts ?? [])
-const PAGES = ['system', 'appearance', 'editor', 'search', 'connections', 'identity'] as const
+const pages = computed(() => [
+  'system',
+  'appearance',
+  'editor',
+  ...(props.hasShortcuts ? ['shortcuts'] : []),
+  'search',
+  'connections',
+  'identity',
+])
 
 /* -------------------------------- Handlers -------------------------------- */
 function onSelectPlugin(pluginId: string): void {
@@ -88,7 +97,7 @@ function getReasonId(pluginId: string): string {
     <IslandCard v-if="searchQuery === ''" :title="t('list.application')">
       <div class="plugins-list__rows">
         <NavigationRow
-          v-for="page in PAGES"
+          v-for="page in pages"
           :key="page"
           :name="t(`pages.${page}.name`)"
           :detail="t(`pages.${page}.detail`)"

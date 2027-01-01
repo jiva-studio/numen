@@ -6,7 +6,11 @@
  */
 import { computed, useId } from 'vue'
 import { FieldMessage, NumberField, Select, Switch, type SelectChoice } from '@numen/ui'
-import { CONNECTION_FIELD_TYPE, type ConnectionFieldInfo, type ConnectionValue } from '@/entities/connection'
+import {
+  CONNECTION_FIELD_TYPE,
+  type ConnectionFieldInfo,
+  type ConnectionValue,
+} from '@/entities/connection'
 import { t } from '@/shared/lib/t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -78,7 +82,7 @@ function onInput(event: Event): void {
       <input
         :id="id"
         v-bind="errorAttrs"
-        class="connection-field__input"
+        class="settings-input"
         type="password"
         autocomplete="off"
         :placeholder="isStored ? SECRET_MASK : ''"
@@ -90,7 +94,7 @@ function onInput(event: Event): void {
       v-else
       :id="id"
       v-bind="errorAttrs"
-      class="connection-field__input"
+      class="settings-input"
       :class="{ 'connection-field__input--address': field.isAddress }"
       type="text"
       autocomplete="off"
@@ -102,6 +106,7 @@ function onInput(event: Event): void {
   </div>
 </template>
 
+<style scoped src="@/shared/ui/settingInput.css"></style>
 <style scoped>
 .connection-field {
   display: flex;
@@ -123,29 +128,7 @@ function onInput(event: Event): void {
   inline-size: 100%;
 }
 
-.connection-field__input {
-  box-sizing: border-box;
-  inline-size: 100%;
-  min-inline-size: 0;
-  block-size: var(--numen-action-size);
-  padding: 0.25rem 0.625rem;
-  background-color: var(--numen-field-bg);
-  border: var(--numen-stroke) solid var(--numen-field-border);
-  border-radius: var(--numen-radius);
-  color: var(--numen-ink);
-  font-family: inherit;
-  font-size: var(--numen-text-2);
-}
-
 .connection-field__input--address {
   font-family: var(--numen-font-mono);
-}
-
-.connection-field__input:focus {
-  outline: var(--numen-stroke) solid var(--numen-accent);
-}
-
-.connection-field__input[aria-invalid='true'] {
-  border-color: var(--numen-alarm);
 }
 </style>

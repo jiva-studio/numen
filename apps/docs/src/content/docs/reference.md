@@ -112,7 +112,7 @@ Two things are not settings and are not in here: which files count as notes, and
 
 | | | |
 | --- | --- | --- |
-| `bindings` | a list of shortcuts | user shortcuts for application and plugin commands. An empty key removes the shortcut. |
+| `bindings` | a list of shortcuts | shortcuts for application and plugin commands. |
 
 ### `app.speech`
 

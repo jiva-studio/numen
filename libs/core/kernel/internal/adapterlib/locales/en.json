@@ -256,7 +256,7 @@
   "setting.speech.provider.description": "Turns dictation and recordings into text.",
   "setting.speech.provider.details": "Turns dictation and recordings into text. When the chosen one cannot, another one does.",
   "setting.shortcuts.bindings": "Keyboard shortcuts",
-  "setting.shortcuts.bindings.description": "User shortcuts for application and plugin commands. An empty key removes the shortcut.",
+  "setting.shortcuts.bindings.description": "Shortcuts for application and plugin commands.",
   "setting.speech.language": "Dictation language",
   "setting.speech.language.description": "The language spoken in dictation and in recordings.",
   "group.interface": "Interface",

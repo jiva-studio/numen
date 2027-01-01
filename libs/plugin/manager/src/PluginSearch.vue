@@ -8,6 +8,7 @@ import { Tooltip, useTooltip } from '@numen/ui'
 import { t } from './t'
 
 /* ----------------------------- Props & Emits ------------------------------ */
+const props = defineProps<{ label?: string; placeholder?: string }>()
 const query = defineModel<string>({ default: '' })
 
 /* --------------------------------- State ---------------------------------- */
@@ -28,9 +29,9 @@ function onClear(): void {
       ref="input"
       v-model="query"
       type="search"
-      :placeholder="t('search.placeholder')"
+      :placeholder="props.placeholder ?? t('search.placeholder')"
       class="plugin-search__input"
-      :aria-label="t('search.label')"
+      :aria-label="props.label ?? t('search.label')"
       @keydown.esc="onClear"
     />
     <button

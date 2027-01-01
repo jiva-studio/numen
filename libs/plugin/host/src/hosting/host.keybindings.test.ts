@@ -62,6 +62,19 @@ function create(
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('the keys of the plugins', () => {
+  it('passes a user shortcut for a backend command to the window only where it is available', () => {
+    const { host } = create()
+    const runApp = vi.fn()
+    host.keybindings.registry.setUserBindings([
+      { owner: 'org.example.ledger', command: 'org.example.ledger:backend', key: 'mod+l' },
+    ])
+    const press = (canRunUser: () => boolean) =>
+      host.commands.handleShortcut(CTRL_L, async () => NOTE, { target: TARGET, runApp, canRunUser })
+    expect(press(() => false)).toBe(false)
+    expect(press(() => true)).toBe(true)
+    expect(runApp).toHaveBeenCalledExactlyOnceWith('org.example.ledger:backend', {})
+  })
+
   it('run the command of the plugin with the values of the keybinding', async () => {
     const { host, handler } = create()
     host.keybindings.registerKeybindings('org.example.ledger', [
@@ -352,6 +365,8 @@ describe('the keys of the plugins', () => {
       keybindings: {
         register: vi.fn(),
         unregister: vi.fn(),
+        listDefaults: () => [],
+        setUserBindings: vi.fn(),
         getKeyFor: () => undefined,
         match: () => ({
           owner: 'binding.owner.plugin',

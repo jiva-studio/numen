@@ -3,6 +3,7 @@
  * declare.
  */
 import { COMMAND, type CommandTarget, type Values } from '@/shared/model/command'
+import type { Keybinding } from '@numen/plugin-host'
 import type { WindowTabs } from '@/entities/tab'
 
 /** What a key bound to a command of the application reaches. */
@@ -22,7 +23,9 @@ export interface KeyHandlerParts {
     event: KeyboardEvent,
     getTarget: () => CommandTarget,
     runApp: (command: string, values: Values) => void,
+    canRunUser?: (binding: Keybinding) => boolean,
   ) => boolean
+  readonly canRunUser?: (binding: Keybinding) => boolean
   readonly runApp: (command: string, values: Values) => void
   readonly isModalOpen: () => boolean
 }
@@ -44,6 +47,7 @@ export function createKeyHandler(parts: KeyHandlerParts): (event: KeyboardEvent)
   return (event: KeyboardEvent) => {
     if (event.defaultPrevented || parts.isModalOpen()) return
     if (windowTabs.panes.onKeyPress(event)) return event.preventDefault()
-    if (parts.handleShortcut(event, parts.getTarget, parts.runApp)) event.preventDefault()
+    if (parts.handleShortcut(event, parts.getTarget, parts.runApp, parts.canRunUser))
+      event.preventDefault()
   }
 }

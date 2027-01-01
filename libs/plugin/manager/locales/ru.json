@@ -42,6 +42,8 @@
   "pages.appearance.detail": "Тема, светлый или тёмный режим и размеры",
   "pages.editor.name": "Редактор",
   "pages.editor.detail": "Шрифт, высота строки, номера строк и перенос",
+  "pages.shortcuts.name": "Горячие клавиши",
+  "pages.shortcuts.detail": "Сочетания клавиш для команд приложения и плагинов",
   "pages.search.name": "Поиск",
   "pages.search.detail": "Переранжирование, лимиты и результаты",
   "pages.connections.name": "Подключения",

@@ -21,6 +21,7 @@ const props = defineProps<{
   catalog: readonly CatalogEntry[]
   query: string
   plugins: readonly PluginInfo[]
+  hasShortcuts?: boolean
   health?: Readonly<Record<string, readonly PluginHealth[]>>
   paidProducts?: readonly string[]
 }>()
@@ -59,6 +60,7 @@ function onSelectPlugin(pluginId: string): void {
       <PluginsListView
         :query="searchQuery"
         :plugins="managed"
+        :has-shortcuts="props.hasShortcuts === true"
         :enabled="enabled"
         :health="props.health ?? {}"
         :paid-products="props.paidProducts ?? []"
