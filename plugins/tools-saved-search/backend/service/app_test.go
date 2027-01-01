@@ -154,7 +154,7 @@ func newFixture(t *testing.T, refreshMinutes int) *fixture {
 	current := settings.NewStore()
 	current.Update(map[string]string{"refreshMinutes": fmt.Sprint(refreshMinutes)})
 	f := &fixture{
-		feed: newFileFeed(),
+		feed:  newFileFeed(),
 		vault: vault, store: testsupport.NewFolder(), window: &testsupport.Window{Vault: domain.Vault{ID: testVault}},
 		searches: searches, search: &failingSearch{Searches: searches}, tasks: &testsupport.Tasks{}, clock: fake, settings: current,
 	}
@@ -163,7 +163,10 @@ func newFixture(t *testing.T, refreshMinutes int) *fixture {
 			if id != testVault {
 				t.Errorf("the vault %q was opened, want %q", id, testVault)
 			}
-			return refresh.Vault{Feed: f.feed, GetEmbeddingState: f.feed.getEmbeddingState, Notes: f.vault, Lookup: f.vault, Search: f.search, Store: f.store, Records: recordjson.Codec{}}
+			return refresh.Vault{
+				Feed: f.feed, GetEmbeddingState: f.feed.getEmbeddingState,
+				Notes: f.vault, Lookup: f.vault, Search: f.search, Store: f.store, Records: recordjson.Codec{},
+			}
 		},
 		Window: f.window, Tasks: f.tasks,
 	}, current, fake)

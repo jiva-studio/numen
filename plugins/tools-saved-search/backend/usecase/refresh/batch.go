@@ -30,6 +30,7 @@ type search struct {
 // batchLock holds a vault for one batch, and for one search of a batch after the interactive runs of the
 // vault that wait; it lists the vaults it has held.
 type batchLock interface {
+	lockFeed(ctx context.Context, vault domain.VaultID) (func(), error)
 	lockBatch(ctx context.Context, vault domain.VaultID) (func(), error)
 	lockBackground(ctx context.Context, vault domain.VaultID) (context.Context, func(), error)
 	list() []domain.VaultID
@@ -89,7 +90,7 @@ type Batch struct {
 	log         ports.Log
 	getSettings func() Settings
 	clock       ports.Clock
-	records     *sync.Mutex
+	records     *recordLock
 	started     *sync.WaitGroup
 	locks       batchLock
 	watches     batchWatch
@@ -109,6 +110,7 @@ func (b *Batch) MarkStale(ctx context.Context, vault domain.VaultID) error {
 	now := getNow(b.clock)
 	b.records.Lock()
 	defer b.records.Unlock()
+	b.records.generations[vault]++
 	for _, one := range searches {
 		record, hasRecord, err := readRecord(ctx, v, one.name)
 		if err != nil {

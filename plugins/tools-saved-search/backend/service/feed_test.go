@@ -26,6 +26,9 @@ func (f *fileFeed) add(event string, id int64, path, hash string) {
 }
 
 func (f *fileFeed) getEmbeddingState(ctx context.Context) (host.EmbeddingState, error) {
+	if f.recipe == "" {
+		return host.EmbeddingState{}, host.ErrNoSearchSource
+	}
 	return host.EmbeddingState{Recipe: f.recipe}, ctx.Err()
 }
 

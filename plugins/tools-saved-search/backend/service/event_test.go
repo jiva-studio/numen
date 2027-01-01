@@ -58,6 +58,61 @@ func TestAReindexedFileWithTheSameTextRefreshesTheSearch(t *testing.T) {
 	}
 }
 
+func TestChangesDuringTheFirstRunStayPending(t *testing.T) {
+	f := newFixture(t, 0)
+	f.addStormsNote()
+	started := make(chan struct{})
+	release := f.searches.HoldSearch(stormsQuery)
+	defer release()
+	f.search.setHooks(sync.OnceFunc(func() { close(started) }), nil)
+	if err := f.app.HandleEvent(t.Context(), filesChangedEvent); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the first search did not start")
+	}
+	addWinterNote(f)
+	if err := f.app.HandleEvent(t.Context(), filesChangedEvent); err != nil {
+		t.Fatal(err)
+	}
+	release()
+	f.app.Wait()
+	if got := f.getStartCount(); got != 2 {
+		t.Errorf("searches = %d, want a second run for the file indexed during the first", got)
+	}
+}
+
+func TestARepeatedBatchAfterLosingTheCursorDoesNotRunTheSearchAgain(t *testing.T) {
+	f := newFixture(t, 0)
+	f.addStormsNote()
+	f.handleFilesChanged(t)
+	cursor, err := f.store.Read(t.Context(), "search.cursor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addWinterNote(f)
+	f.handleFilesChanged(t)
+	if err := f.store.Write(t.Context(), "search.cursor", cursor); err != nil {
+		t.Fatal(err)
+	}
+	f.handleFilesChanged(t)
+	if got := f.getStartCount(); got != 2 {
+		t.Errorf("searches = %d, want a single run per indexed file", got)
+	}
+}
+
+func TestAWordSearchWorksWithoutAnEmbeddingModel(t *testing.T) {
+	f := newFixture(t, 0)
+	f.feed.recipe = ""
+	f.vault.WriteFile(stormsPath, formatSearchNote(stormsID, wordsQuery))
+	f.handleFilesChanged(t)
+	if got := f.getStartCount(); got != 1 {
+		t.Errorf("searches = %d, want one word search", got)
+	}
+}
+
 func TestResetComparesTheIndexedFilesAndTheModel(t *testing.T) {
 	f := newFixture(t, 0)
 	f.addStormsNote()

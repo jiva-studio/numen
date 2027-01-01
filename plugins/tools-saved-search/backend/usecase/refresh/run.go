@@ -49,9 +49,21 @@ type runWatch interface {
 type runner struct {
 	log     ports.Log
 	clock   ports.Clock
-	records *sync.Mutex
+	records *recordLock
 	watches runWatch
 	tasks   *refreshTasks
+}
+
+// recordLock orders invalidation and writes. Each vault has at most one run in flight.
+type recordLock struct {
+	sync.Mutex
+	generations map[domain.VaultID]uint64
+}
+
+func (l *recordLock) getGeneration(vault domain.VaultID) uint64 {
+	l.Lock()
+	defer l.Unlock()
+	return l.generations[vault]
 }
 
 func (r *runner) run(ctx context.Context, one job) (resultcache.Record, error) {
@@ -76,6 +88,7 @@ func (r *runner) runBegun(ctx context.Context, one job) (resultcache.Record, err
 		return written, err
 	}
 	start := host.SearchStart{Query: want.definition.Query, Priority: one.priority, IsBackground: one.isBackground}
+	generation := r.records.getGeneration(one.vaultID)
 	result, err := r.runSearch(ctx, one.vault.Search, start)
 	switch {
 	case err != nil:
@@ -85,7 +98,7 @@ func (r *runner) runBegun(ctx context.Context, one job) (resultcache.Record, err
 		written, err = r.recordProblems(ctx, one, name, want, convertSearchProblems(result.state.Errors))
 		return written, err
 	}
-	written, err = r.write(ctx, one.vault, name, newRecord(one.path, want, result, getNow(r.clock)))
+	written, err = r.write(ctx, one, name, newRecord(one.path, want, result, getNow(r.clock)), generation)
 	if err == nil && !one.isBackground {
 		if clearErr := r.tasks.clear(context.WithoutCancel(ctx), one.vaultID, one.path); clearErr != nil {
 			r.log.Debug("saved search: clear the failed refresh", "vault", one.vaultID, "path", one.path, "error", clearErr)
@@ -136,10 +149,13 @@ func (r *runner) findFileName(ctx context.Context, one job) string {
 	return resultcache.GetFileName(refs[one.path].ID, one.path)
 }
 
-func (r *runner) write(ctx context.Context, vault Vault, name string, record resultcache.Record) (resultcache.Record, error) {
+func (r *runner) write(ctx context.Context, one job, name string, record resultcache.Record, generation uint64) (resultcache.Record, error) {
 	r.records.Lock()
 	defer r.records.Unlock()
-	if err := writeRecord(ctx, vault, name, record); err != nil {
+	if r.records.generations[one.vaultID] != generation {
+		record.StaleSince = &record.ComputedAt
+	}
+	if err := writeRecord(ctx, one.vault, name, record); err != nil {
 		return resultcache.Record{}, err
 	}
 	return record, nil
