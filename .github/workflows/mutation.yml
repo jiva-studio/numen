@@ -177,7 +177,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
           PACKAGES: ${{ matrix.packages }}
           GO_BUILD_CACHE: ${{ steps.go-cache-path.outputs.build }}
-          NUMEN_MUTATION_FRESH: ${{ github.event.schedule == '23 1 * * 0' }}
+          NUMEN_MUTATION_FRESH: ${{ github.event.schedule == '23 1 * * 0' || (github.event_name == 'workflow_dispatch' && inputs.target == 'plugins-views-plex-related-names') }}
           VITE_CONFIG_NATIVE_IGNORE_WARNING: 'true'
         run: |
           started=$(mktemp)
