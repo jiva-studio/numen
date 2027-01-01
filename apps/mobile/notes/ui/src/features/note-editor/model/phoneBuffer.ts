@@ -1,7 +1,7 @@
 import { ref, shallowReactive } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
 import type { NoteBuffer, VaultChangeEvent } from '@numen/plugin-host'
-import { asFailure } from '@numen/result'
+import { asFailure, type Result } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { createOpenNote, type NoteApi } from '@/entities/note'
 import { followRenames } from '@/entities/vault'
@@ -27,20 +27,24 @@ function createEntry(notes: NoteFiles, path: string, timer: Timer) {
   }
 
   const saver = createPauseSaver(timer, () => runInBackground(save(), reportFailure))
-  const read = async () => {
+  const read = async (): Promise<Result<null>> => {
     try {
       const result = await note.read()
       error.value = result.ok ? '' : result.error
+      return result
     } catch (failure) {
       error.value = formatCallClause(failure)
+      return asFailure(error.value)
     }
   }
-  runInBackground(read(), reportFailure)
+  const opening = read()
 
   return {
     ids,
     target,
     note,
+    opening,
+    read,
     error,
     saver,
     save,
@@ -59,8 +63,9 @@ export function createPhoneNoteBuffer(notes: NoteFiles, timer: Timer, getVault: 
   const entries = shallowReactive(new Map<string, Entry>())
   const members = new Map<string, Entry>()
 
-  function open(id: string, path: string): void {
-    if (entries.has(id)) return
+  function open(id: string, path: string): Entry {
+    const existing = entries.get(id)
+    if (existing) return existing
     const vault = getVault()
     const key = `${vault}/${path}`
     const scoped: NoteFiles = {
@@ -77,6 +82,7 @@ export function createPhoneNoteBuffer(notes: NoteFiles, timer: Timer, getVault: 
     members.set(key, entry)
     entries.set(id, entry)
     entry.ids.add(id)
+    return entry
   }
 
   function discard(id: string): void {
@@ -94,10 +100,26 @@ export function createPhoneNoteBuffer(notes: NoteFiles, timer: Timer, getVault: 
     if (!entry) return true
     if (entry.ids.size === 1 && entry.note.hasEdits()) {
       await entry.save()
-      if (entry.note.hasEdits()) return false
+      if (entry.ids.size === 1 && entry.note.hasEdits()) return false
     }
     discard(id)
     return true
+  }
+
+  let pageCount = 0
+  function openNote(path: string) {
+    const id = `page:${++pageCount}`
+    const entry = open(id, path)
+    let firstRead = true
+    return {
+      ...entry.note,
+      read: () => {
+        if (!firstRead) return entry.read()
+        firstRead = false
+        return entry.opening
+      },
+      release: () => runInBackground(close(id), reportFailure),
+    }
   }
 
   const buffer: NoteBuffer = {
@@ -116,10 +138,12 @@ export function createPhoneNoteBuffer(notes: NoteFiles, timer: Timer, getVault: 
     take: (id) => {
       const entry = entries.get(id)
       if (!entry) return
-      const path = entry.target.value
-      const ids = [...entry.ids]
-      for (const member of ids) discard(member)
-      for (const member of ids) open(member, path)
+      runInBackground(
+        entry.note.take().then((result) => {
+          entry.error.value = result.ok ? '' : result.error
+        }),
+        reportFailure,
+      )
     },
     hasUnsavedText: (id) => entries.get(id)?.note.hasEdits() ?? false,
     getOpenNote: (id) => {
@@ -155,6 +179,7 @@ export function createPhoneNoteBuffer(notes: NoteFiles, timer: Timer, getVault: 
 
   return {
     buffer,
+    openNote,
     onChange,
     flush: async () => {
       await Promise.all(

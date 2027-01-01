@@ -28,6 +28,11 @@ export function createEditedText() {
     hasEdits,
     hasUnansweredText: (): boolean => unansweredText !== null,
     getBaseline: (): NoteBaseline => ({ prose: coreProse, stamp: coreStamp }),
+    replace: (read: NoteRead) => {
+      unansweredText = null
+      setCoreText(read.prose, read.stamp)
+      prose.value = read.prose
+    },
     isChanged: (read: NoteRead): boolean => !isSameText(read.prose, coreProse),
     /**
      * Shows a text read again, unless there are edits. The text shown stays when only the line break the core ends a

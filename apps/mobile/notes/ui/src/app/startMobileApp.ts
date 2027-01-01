@@ -236,7 +236,7 @@ export async function startMobileApp(): Promise<MobileServices> {
       const loader = await loading.catch(() => undefined)
       await loader?.close()
     },
-    notes,
+    notes: { ...notes, openNote: noteViews.openNote },
     files: {
       ...createFileApi(clients, core.chatHistoryService),
       text: createFileTextApi(createFileTextClients(transport)),

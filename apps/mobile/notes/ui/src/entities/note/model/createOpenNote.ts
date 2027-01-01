@@ -65,6 +65,16 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>) {
     return answer
   }
 
+  async function take(): Promise<Result<null>> {
+    return runAfterLastCall(async () => {
+      const answer = await notes.readNote(toValue(path))
+      if (!answer.ok) return answer
+      text.replace(answer.value)
+      hasRead = true
+      return asValue(null)
+    })
+  }
+
   async function readAgain(): Promise<void> {
     const answer = await readCurrent()
     if (answer.ok && text.isChanged(answer.value)) await write(false)
@@ -130,6 +140,7 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>) {
     hasEdits: text.hasEdits,
     isReading,
     read,
+    take,
     refresh,
     keep,
     keepExisting,

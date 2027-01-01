@@ -1,4 +1,17 @@
 import type { Result } from '@numen/result'
+import type { Ref } from 'vue'
+
+export interface NoteSession {
+  readonly prose: Ref<string>
+  readonly isReading: Ref<boolean>
+  hasEdits(): boolean
+  read(): Promise<Result<null>>
+  refresh(): Promise<void>
+  keep(): Promise<Result<null>>
+  keepExisting(): Promise<Result<null>>
+  keepEdits(): Promise<Result<null>>
+  release(): void
+}
 
 /** The file a note was read from or written to, as the core last saw it. */
 export interface NoteStamp {
@@ -41,6 +54,8 @@ export interface NoteLink {
 
 /** The calls of the note service, in the window's own types. */
 export interface NoteApi {
+  /** Acquires the same note as any mounted view of this path in the current vault. */
+  openNote?(path: string): NoteSession
   /** The note the vault opens on, and null while it has none. */
   getOpeningPath(): Promise<string | null>
   readNote(path: string): Promise<Result<NoteRead> | MissingNote>

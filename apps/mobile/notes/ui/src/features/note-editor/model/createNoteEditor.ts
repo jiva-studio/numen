@@ -1,4 +1,4 @@
-import type { MaybeRef } from 'vue'
+import { toValue, type MaybeRef } from 'vue'
 import type { Timer } from '@numen/mobile-ui'
 import { asFailure, type Result } from '@numen/result'
 import { reportFailure, runInBackground } from '@numen/ui'
@@ -9,7 +9,7 @@ import { t } from '@/shared/lib/t'
 import { createPauseSaver } from './createPauseSaver'
 
 export interface NoteEditorOptions {
-  readonly notes: Pick<NoteApi, 'readNote' | 'writeNote'>
+  readonly notes: Pick<NoteApi, 'readNote' | 'writeNote' | 'openNote'>
   readonly path: MaybeRef<string>
   readonly timer: Timer
   readonly onRead?: (prose: string) => void
@@ -24,7 +24,8 @@ export interface NoteEditorOptions {
  * an error of that write is not reported, and the edits stay for the next one. After `stop` no such write starts.
  */
 export function createNoteEditor(options: NoteEditorOptions) {
-  const note = createOpenNote(options.notes, options.path)
+  const session = options.notes.openNote?.(toValue(options.path))
+  const note = session ?? createOpenNote(options.notes, options.path)
   const { prose, isReading } = note
   const reportFailed = createFailureReporter(options.onFailure)
 
@@ -86,7 +87,10 @@ export function createNoteEditor(options: NoteEditorOptions) {
     refresh: () => runInBackground(refreshNote(), reportFailure),
     saveEdits,
     save: () => runInBackground(writeNote(), reportFailure),
-    stop: pauseSaver.stop,
+    stop: () => {
+      pauseSaver.stop()
+      session?.release()
+    },
   }
 }
 

@@ -11,11 +11,15 @@ export interface Reference {
   readonly chain: readonly string[]
 }
 
+interface Mount {
+  observer?: ResizeObserver
+  view?: MountedView
+}
+
+const mounts = new WeakMap<HTMLElement, Mount>()
+
 export class EmbeddedNote extends WidgetType {
   private readonly isReadOnly = shallowRef(false)
-  private readonly mounted = new WeakMap<HTMLElement, MountedView>()
-  private readonly observers = new WeakMap<HTMLElement, ResizeObserver>()
-  private readonly active = new WeakSet<HTMLElement>()
 
   constructor(
     readonly host: HostServices,
@@ -40,7 +44,8 @@ export class EmbeddedNote extends WidgetType {
   private async mount(element: HTMLElement): Promise<void> {
     const { name, section, chain } = this.reference
     const path = await this.host.vault.resolveNote?.(chain.at(-1) ?? '', name)
-    if (!this.active.has(element)) return
+    const mount = mounts.get(element)
+    if (!mount) return
     if (!path) {
       element.textContent = `${t('embed.missing')} — ${name}`
       return
@@ -49,33 +54,34 @@ export class EmbeddedNote extends WidgetType {
       element.textContent = `${t('embed.cycle')} — ${name}`
       return
     }
-    const mounted = this.host.ui.mountView(NOTE_EDITOR, element, {
+    mount.view = this.host.ui.mountView(NOTE_EDITOR, element, {
       path,
       project: (note) => projectNote(note, section, chain, this.isReadOnly),
     })
-    this.mounted.set(element, mounted)
   }
 
   toDOM(view: EditorView): HTMLElement {
     const element = doc.createElement('div')
     element.className = 'cm-embed'
     element.contentEditable = 'false'
-    this.active.add(element)
+    const mount: Mount = {}
+    mounts.set(element, mount)
     if (typeof ResizeObserver !== 'undefined') {
       const observer = new ResizeObserver(() => view.requestMeasure())
       observer.observe(element)
-      this.observers.set(element, observer)
+      mount.observer = observer
     }
     this.mount(element).catch(() => {
-      if (this.active.has(element))
+      if (mounts.has(element))
         element.textContent = `${t('embed.missing')} — ${this.reference.name}`
     })
     return element
   }
 
   override destroy(element: HTMLElement): void {
-    this.active.delete(element)
-    this.observers.get(element)?.disconnect()
-    this.mounted.get(element)?.dispose()
+    const mount = mounts.get(element)
+    mounts.delete(element)
+    mount?.observer?.disconnect()
+    mount?.view?.dispose()
   }
 }
