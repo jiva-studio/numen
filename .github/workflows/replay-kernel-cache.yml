@@ -1,0 +1,92 @@
+name: Replay kernel cache merge
+on:
+  push:
+    branches: [diagnostics/2522-cache-replay]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          path: patch
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: d6cd75688f36e9410a6a79f1d50d6e3bfd1a3d4e
+          persist-credentials: false
+          path: source
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: merged-cache-libs-core-kernel
+          path: source/.mutation/cache
+          run-id: 52878441247
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: cache-libs-core-kernel-*-of-48
+          path: source/.mutation/shards
+          merge-multiple: true
+          run-id: 53144900041
+          github-token: ${{ github.token }}
+      - name: Compare both versions with the same three complete shard inputs
+        working-directory: source
+        run: |
+          set -euo pipefail
+          node --version
+          node -p "require('node:v8').getHeapStatistics().heap_size_limit"
+          cp tools/ci-mutation/cache.mjs tools/ci-mutation/original.mjs
+          cp ../patch/tools/ci-mutation/cache.mjs tools/ci-mutation/cache.mjs
+          mkdir -p .mutation/sample
+          cp .mutation/shards/libs-core-kernel-{1,2,48}-of-48.*.json .mutation/sample/
+          cp .mutation/cache/libs-core-kernel.gomutants.json .mutation/original.json
+          cp .mutation/original.json .mutation/updated.json
+          node --input-type=module <<'JS'
+          import {getTarget} from './tools/ci-mutation/targets.mjs'
+          import {writeMergedCache as original} from './tools/ci-mutation/original.mjs'
+          import {writeMergedCache as updated} from './tools/ci-mutation/cache.mjs'
+          const target = getTarget('libs-core-kernel')
+          original(target, '.mutation/sample', '.mutation/original.json')
+          updated(target, '.mutation/sample', '.mutation/updated.json')
+          JS
+          cmp .mutation/original.json .mutation/updated.json
+          echo 'Byte-identical sample output'
+      - name: Measure the archived shard profiles
+        working-directory: source
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync, readdirSync, statSync} from 'node:fs'
+          import assert from 'node:assert/strict'
+          const paths = readdirSync('.mutation/shards').filter(name => name.endsWith('.gomutants.json'))
+          assert.equal(paths.length, 48)
+          let bytes = 0
+          let profiles = 0
+          let entries = 0
+          for (const name of paths) {
+            const path = '.mutation/shards/' + name
+            bytes += statSync(path).size
+            const data = JSON.parse(readFileSync(path, 'utf8'))
+            profiles += Buffer.byteLength(data.coverage_profile ?? '')
+            entries += data.entries.length
+          }
+          console.log({shards: paths.length, bytes, profiles, entries})
+          JS
+      - name: Merge the shards under the normal Node heap limit
+        working-directory: source
+        run: |
+          /usr/bin/time -v node tools/ci-mutation/cache.mjs libs-core-kernel .mutation/shards
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs'
+          import assert from 'node:assert/strict'
+          const cache = JSON.parse(readFileSync('.mutation/cache/libs-core-kernel.gomutants.json', 'utf8'))
+          assert.ok(cache.entries.length > 0)
+          assert.equal(cache.coverage_key, undefined)
+          assert.equal(cache.coverage_profile, undefined)
+          console.log({mergedEntries: cache.entries.length})
+          JS
+      - name: Run the mutation tool tests
+        working-directory: patch
+        run: node --test tools/ci-mutation/*.test.mjs
