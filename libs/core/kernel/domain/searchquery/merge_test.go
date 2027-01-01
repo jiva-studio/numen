@@ -2,6 +2,23 @@ package searchquery
 
 import "testing"
 
+func TestMergePreservesAnEnclosingRangeAndUsesTheEarliestRoundedTie(t *testing.T) {
+	results := []SearchResult{
+		{Start: 35, Length: 10, Score: new(0.8004), Text: "later", Chunks: []ChunkRange{{Start: 35, Length: 10}}},
+		{Start: 20, Length: 100, Score: new(0.8001), Text: "earlier", Chunks: []ChunkRange{{Start: 20, Length: 100}}},
+		{Start: 130, Length: 5, Text: "gap", Chunks: []ChunkRange{{Start: 130, Length: 5}}},
+		{Start: 146, Length: 4, Text: "separate", Chunks: []ChunkRange{{Start: 146, Length: 4}}},
+	}
+	merged := Merge(results, 10)
+	if len(merged) != 2 || merged[0].Start != 20 || merged[0].Length != 115 || merged[0].Text != "earlier" ||
+		len(merged[0].Chunks) != 3 || merged[1].Text != "separate" {
+		t.Errorf("merged = %+v", merged)
+	}
+	if results[0].Start != 35 || results[1].Start != 20 {
+		t.Errorf("input order changed: %+v", results)
+	}
+}
+
 func TestMergeKeepsTheTextOfTheBestChunkAndTheHighestScores(t *testing.T) {
 	results := []SearchResult{
 		{

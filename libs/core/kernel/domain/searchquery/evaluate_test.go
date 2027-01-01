@@ -26,6 +26,22 @@ func TestEvaluateReturnsTheScoresOfMeaningAndOfWords(t *testing.T) {
 	}
 }
 
+func TestEvaluateKeepsAMeaningAtTheFloorAndANegatedTie(t *testing.T) {
+	conditions := []Condition{{IsMeaning: true, IsPositive: true}, {IsMeaning: true}}
+	root := newGroup(OperatorAnd, newLeaf(Leaf{Kind: LeafMeaning}), Node{
+		Operator: OperatorLeaf, IsNegated: true, Leaf: Leaf{Kind: LeafMeaning, ConditionIndex: 1},
+	})
+	scores := []ConditionScore{{Similarity: new(0.5)}, {Similarity: new(0.5)}}
+	got := Evaluate(root, conditions, scores, 0.5, Document{})
+	if !got.IsMatch || got.MeaningScore == nil || *got.MeaningScore != 0.5 {
+		t.Errorf("equal scores at the floor = %+v", got)
+	}
+	scores[0].Similarity = nil
+	if got := Evaluate(root, conditions, scores, 0.5, Document{}); got.IsMatch {
+		t.Errorf("missing score = %+v", got)
+	}
+}
+
 func TestEvaluateMatchesNoNodeItCannotRead(t *testing.T) {
 	for name, node := range map[string]Node{
 		"an operator Normalize removes":       {Operator: OperatorNot},
