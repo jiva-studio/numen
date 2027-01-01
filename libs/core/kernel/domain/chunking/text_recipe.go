@@ -9,7 +9,16 @@ const textVersionReader = "text-version-1"
 // GetTextVersionRecipe names how a live text version is cut into chunks at sizes, so that sources cut by
 // another recipe are cut again.
 func GetTextVersionRecipe(sizes Sizes) string {
+	return getTextRecipe(textVersionReader, sizes)
+}
+
+// GetCollectionRecipe names the cut of text published by a plugin collection.
+func GetCollectionRecipe(sizes Sizes) string {
+	return getTextRecipe("collection-1", sizes)
+}
+
+func getTextRecipe(reader string, sizes Sizes) string {
 	s := sizes.Resolve()
 	return fmt.Sprintf("%s/large=%d+%d/small=%d+%d/limit=%d",
-		textVersionReader, s.Large, s.LargeOverlap, s.Small, s.SmallOverlap, s.Limit)
+		reader, s.Large, s.LargeOverlap, s.Small, s.SmallOverlap, s.Limit)
 }

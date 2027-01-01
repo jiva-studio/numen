@@ -10,7 +10,7 @@ import (
 )
 
 // CutNotes cuts notes into the headings and chunks the index keeps. A zero
-// Sizes and Legibility take the chunking defaults.
+// Sizes takes the chunking defaults. A zero Legibility keeps the note's words.
 type CutNotes struct {
 	Sizes       Sizes
 	Legibility  Legibility
@@ -34,7 +34,7 @@ func NewCutNotes(maxTokens int) CutNotes {
 
 // noteCutReader names the algorithm that cuts a note. It changes with the algorithm, so that notes cut
 // by the old one are cut again.
-const noteCutReader = "note-cut-1"
+const noteCutReader = "note-cut-2"
 
 // Recipe names how this cut turns a note into chunks: the sizes it cuts at.
 func (u CutNotes) Recipe() string {
@@ -70,7 +70,7 @@ func (u CutNotes) cut(n domain.Note, headings []domain.Heading, profile domain.N
 	sizes := u.getSizes()
 	body := n.Body
 
-	out := CutChunks(body, getPartStarts(headings), sizes, u.Legibility,
+	out := CutChunks(body, getPartStarts(headings), sizes, u.Legibility.ForTrustedText(),
 		func(c Chunk, isLarge bool) domain.Chunk {
 			text := c.ExtractText(body)
 			if isLarge {
@@ -79,7 +79,7 @@ func (u CutNotes) cut(n domain.Note, headings []domain.Heading, profile domain.N
 			}
 			return domain.Chunk{Start: pos + c.Start, Length: c.Length, Location: c.Location, Text: text}
 		})
-	if len(out) == 0 {
+	if len(out) == 0 && strings.TrimSpace(n.Title) != "" {
 		// A note of a title and no words is answered by its title.
 		out = append(out, domain.Chunk{Start: pos, Length: len(body), Text: n.Title})
 	}

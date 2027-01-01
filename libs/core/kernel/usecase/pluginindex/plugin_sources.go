@@ -92,7 +92,7 @@ func (u *PluginSources) SetEnabled(ctx context.Context, v domain.Vault, owner, c
 		u.active[scope] = collectionState{}
 		return 0, u.removeUnder(ctx, v.ID, path)
 	}
-	recipe := chunking.GetTextVersionRecipe(u.cut().Sizes)
+	recipe := chunking.GetCollectionRecipe(u.cut().Sizes)
 	if state := u.active[scope]; state.generation != 0 && state.recipe == recipe {
 		ready, err := state.hasIndex(ctx, u.index, scope)
 		if err != nil {
@@ -204,7 +204,7 @@ func publishText(ctx context.Context, u *PluginSources, v domain.Vault, update P
 		return source.ErrPluginSourceUnavailable
 	}
 	cut := u.cut()
-	recipe := chunking.GetTextVersionRecipe(cut.Sizes)
+	recipe := chunking.GetCollectionRecipe(cut.Sizes)
 	if unchanged, err := u.isUnchanged(ctx, v.ID, path, update.Hash, recipe); err != nil {
 		return err
 	} else if unchanged {
@@ -217,7 +217,7 @@ func publishText(ctx context.Context, u *PluginSources, v domain.Vault, update P
 	doc := domain.NewVersionText(domain.TextVersion{}, []domain.TextSegment{{Text: text.Text}})
 	src := getSource(u.clock, path, update.Hash, text.Text)
 	src.Recipe = recipe
-	extraction := domain.SourceChunks{Source: src, Chunks: chunking.CutVersion(doc, cut.Sizes, cut.Legibility)}
+	extraction := domain.SourceChunks{Source: src, Chunks: chunking.CutVersion(doc, cut.Sizes, cut.Legibility.ForTrustedText())}
 	err = u.commit(ctx, v.ID, update, func() error {
 		return u.index.SaveExtraction(ctx, v.ID, extraction)
 	})

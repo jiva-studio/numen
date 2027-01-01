@@ -9,6 +9,21 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
+func TestNotesKeepCJKPunctuationAndSkipBlankText(t *testing.T) {
+	const paragraph = "这是一个测试。这是另一个句子，用于验证全角标点！这样的文本真的可以通过吗？「当然可以」『没问题』、很好〜"
+	notes := []domain.Note{
+		{Body: paragraph, FileStat: domain.FileStat{Size: int64(len(paragraph))}},
+		{Body: " \t\n\u3000", Title: " "},
+	}
+	got := (CutNotes{}).Execute(notes)
+	if chunks := got[0].Chunks; len(chunks) != 1 || len(chunks[0].Small) != 1 || chunks[0].Small[0].Text != paragraph {
+		t.Errorf("CJK chunks = %+v", chunks)
+	}
+	if len(got[1].Chunks) != 0 {
+		t.Errorf("a blank note produced %+v", got[1].Chunks)
+	}
+}
+
 func TestNoteRecipeDiffersBetweenChunkSizes(t *testing.T) {
 	small, large := NewCutNotes(256).Recipe(), NewCutNotes(512).Recipe()
 	if small == large {

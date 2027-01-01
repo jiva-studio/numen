@@ -11,10 +11,12 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/markdown"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 )
@@ -79,6 +81,59 @@ func runScan(t *testing.T, scan indexing.Scan, v domain.Vault) vaultreading.Scan
 		t.Fatal(err)
 	}
 	return res
+}
+
+func TestScanRecutsNotesOfThePreviousRecipeAndKeepsTheirByteRanges(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	const prefix = "---\ntitle: Архив\n---\n  "
+	notes := map[string]string{
+		"year.md": "1986",
+		"id.md":   "93800124",
+		"code.md": "x:=f(42);",
+	}
+	files := make(map[string]string, len(notes))
+	for path, body := range notes {
+		files[path] = prefix + body + "\n"
+	}
+	v, db := vaulttest.NewVault(t, files), openIndex(t)
+	scan := scanAt(db, 512)
+	runScan(t, scan, v)
+	reader, err := (vaultreader.Readers{}).Open(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := scan.Cut
+	previous.Legibility = chunking.Legibility{Alphabetic: chunking.DefaultAlphabetic, Dirty: chunking.DefaultDirty}
+	for path, raw := range files {
+		ref, err := reader.StatFile(ctx, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		old := previous.Execute([]domain.Note{markdown.Parse(ref, []byte(raw))})
+		old[0].Recipe = "note-cut-1/large=-1+40/small=50+10/limit=1024"
+		if err := db.Notes().Repository().Save(ctx, v.ID, old); err != nil {
+			t.Fatal(err)
+		}
+		if got := searchNotes(t, db, v, notes[path]); len(got) != 0 {
+			t.Fatalf("old index already found %q in %v", notes[path], got)
+		}
+	}
+	if res := runScan(t, scan, v); res.Indexed != len(notes) {
+		t.Fatalf("recut %d notes, want %d", res.Indexed, len(notes))
+	}
+	if res := runScan(t, scan, v); res.Indexed != 0 || res.Unchanged != len(notes) {
+		t.Fatalf("second scan: %+v", res)
+	}
+	for path, body := range notes {
+		found, err := db.Chunks().Search().FindLexical(ctx, v.ID, source.LexicalQuery{Text: body, Limit: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(found) != 1 || found[0].Path != path || found[0].Start != len(prefix) || found[0].Length != len(body) {
+			t.Errorf("search for %q returned %+v, want %s at byte %d for %d bytes", body, found, path, len(prefix), len(body))
+		}
+	}
 }
 
 func TestAScanChunksEveryNoteOfAnotherChunkSizeAndNoNoteOnTheNextScan(t *testing.T) {
