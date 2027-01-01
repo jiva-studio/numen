@@ -1,11 +1,14 @@
 /** The names of one side of a node, with the arrow of each relation drawn before the text. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { RelatedName } from '../types'
 import RelatedNames from './RelatedNames.vue'
 
-/** The icons of the shared set load on first use, slowly on a busy machine. */
-const ICON_TIMEOUT_MS = 30_000
+/** The icon catalog loads on demand. Vue draws the icons once the lookup promises settle. */
+async function settleIcons(): Promise<void> {
+  await vi.dynamicImportSettled()
+  await flushPromises()
+}
 
 const createName = (
   title: string,
@@ -63,19 +66,16 @@ describe('the names with the arrows on', () => {
   it('draws one arrow in each name, of the icon of its relation', async () => {
     const wrapper = show({ names: NAMES, hasArrows: true })
 
-    await vi.waitFor(
-      () => expect(getButtons(wrapper).map((one) => getIconName(one.element))).toStrictEqual(ICONS),
-      { timeout: ICON_TIMEOUT_MS },
-    )
+    await settleIcons()
+    expect(getButtons(wrapper).map((one) => getIconName(one.element))).toStrictEqual(ICONS)
     expect(wrapper.findAll('svg')).toHaveLength(NAMES.length)
   })
 
   it('draws the arrow before the text of the name', async () => {
     const wrapper = show({ names: [createName('Grafting', 'jump')], hasArrows: true })
 
-    await vi.waitFor(() => expect(wrapper.find('button svg').exists()).toBe(true), {
-      timeout: ICON_TIMEOUT_MS,
-    })
+    await settleIcons()
+    expect(wrapper.find('button svg').exists()).toBe(true)
     const button = wrapper.get('button').element
 
     expect(button.firstElementChild?.tagName.toLowerCase()).toBe('svg')
@@ -85,9 +85,8 @@ describe('the names with the arrows on', () => {
   it('hides the arrow from assistive technology and keeps the label of the name', async () => {
     const wrapper = show({ names: [createName('Grafting', 'jump')], hasArrows: true })
 
-    await vi.waitFor(() => expect(wrapper.find('button svg').exists()).toBe(true), {
-      timeout: ICON_TIMEOUT_MS,
-    })
+    await settleIcons()
+    expect(wrapper.find('button svg').exists()).toBe(true)
 
     expect(wrapper.get('button svg').attributes('aria-hidden')).toBe('true')
     expect(wrapper.get('button').attributes('aria-label')).toBe('Grafting, jump of Pear rows')
@@ -105,8 +104,7 @@ describe('the names with the arrows on', () => {
 describe('the names with the arrows off', () => {
   it('draws no arrow', async () => {
     const wrapper = show({ names: NAMES, hasArrows: false })
-    await new Promise((resolve) => setTimeout(resolve, 0))
-    await wrapper.vm.$nextTick()
+    await settleIcons()
 
     expect(wrapper.findAll('svg')).toHaveLength(0)
     expect(getButtons(wrapper).map((one) => one.text())).toStrictEqual(

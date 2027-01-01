@@ -488,10 +488,11 @@ describe('the views of the nodes of a plex', () => {
   })
 })
 
-/** The icons of the shared set load on first use, slowly on a busy machine. */
-const ICON_TIMEOUT_MS = 30_000
-
-const getArrowCount = (wrapper: VueWrapper) => wrapper.findAll('button svg').length
+async function countArrows(wrapper: VueWrapper): Promise<number> {
+  await vi.dynamicImportSettled()
+  await flushPromises()
+  return wrapper.findAll('button svg').length
+}
 
 describe('the setting Show the relation arrows', () => {
   const REFERENCES: Record<string, readonly Neighbor[]> = {
@@ -506,36 +507,33 @@ describe('the setting Show the relation arrows', () => {
     const { show } = setup(REFERENCES)
     const wrapper = await show('related', PEAR)
 
-    await vi.waitFor(() => expect(getArrowCount(wrapper)).toBe(3), { timeout: ICON_TIMEOUT_MS })
+    expect(await countArrows(wrapper)).toBe(3)
   })
 
   it('draws an arrow before each parent above a node', async () => {
     const { show } = setup()
     const wrapper = await show('parents', PEAR)
 
-    await vi.waitFor(() => expect(getArrowCount(wrapper)).toBe(2), { timeout: ICON_TIMEOUT_MS })
+    expect(await countArrows(wrapper)).toBe(2)
   })
 
   it('draws no arrow while it is off, and still names each note', async () => {
     const { show } = setup(REFERENCES, { showRelationArrows: false })
     const wrapper = await show('related', PEAR)
-    await flushPromises()
-
-    expect(getArrowCount(wrapper)).toBe(0)
+    expect(await countArrows(wrapper)).toBe(0)
     expect(getNames(wrapper)).toStrictEqual(['Rootstock list', 'Grafting', 'Pollination'])
   })
 
   it('takes the arrows away when it is turned off, and brings them back when it is turned on', async () => {
     const { context, show } = setup(REFERENCES)
     const wrapper = await show('related', PEAR)
-    await vi.waitFor(() => expect(getArrowCount(wrapper)).toBe(3), { timeout: ICON_TIMEOUT_MS })
+    expect(await countArrows(wrapper)).toBe(3)
 
     context.setSetting('showRelationArrows', false)
-    await flushPromises()
-    expect(getArrowCount(wrapper)).toBe(0)
+    expect(await countArrows(wrapper)).toBe(0)
 
     context.setSetting('showRelationArrows', true)
-    await vi.waitFor(() => expect(getArrowCount(wrapper)).toBe(3), { timeout: ICON_TIMEOUT_MS })
+    expect(await countArrows(wrapper)).toBe(3)
   })
 
   it('shows the plex the note of a name that is chosen, with the arrows on or off', async () => {
