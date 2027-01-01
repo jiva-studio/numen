@@ -27,22 +27,24 @@ export function createPaletteCommandList(sources: PaletteCommandSources) {
     ...sources.getAppCommands(),
     ...declaredCommands.paletteCommands.value,
   ]
-  const listPluginCommands = (): readonly Command[] => {
+  const listPluginCommands = (entries: readonly Command[]): readonly Command[] => {
     const order = new Map(
       (declaredCommands.commands.value ?? []).map((one, at) => [getPaletteId(one), at]),
     )
     const getPosition = (command: Command): number => order.get(command.id) ?? order.size
-    return [...declaredCommands.paletteCommands.value, ...sources.getPluginEntries()].sort(
+    return [...declaredCommands.paletteCommands.value, ...entries].sort(
       (one, other) => getPosition(one) - getPosition(other) || one.id.localeCompare(other.id),
     )
   }
+  const listCommands = (entries: readonly Command[]): readonly Command[] => [
+    ...sources.getAppCommands(),
+    ...sources.getSettingCommands(),
+    ...listPluginCommands(entries),
+    ...createSlotPaletteCommands(declaredCommands.slots.value, declaredCommands.whenContext),
+  ]
   return {
     listAppCommands,
-    listCommands: (): readonly Command[] => [
-      ...sources.getAppCommands(),
-      ...sources.getSettingCommands(),
-      ...listPluginCommands(),
-      ...createSlotPaletteCommands(declaredCommands.slots.value, declaredCommands.whenContext),
-    ],
+    listCommands: () => listCommands(sources.getPluginEntries()),
+    listShortcutCommands: listCommands,
   }
 }

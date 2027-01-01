@@ -40,18 +40,21 @@ export interface WelcomeScreenProps {
   openCurrentVault?: (() => void) | undefined
 }
 
+function getFooter(props: WelcomeScreenProps) {
+  const icon = findIcon(COMMAND.createVault)
+  const keys = props.getKeyFor
+    ? getBindingKeys(props.getKeyFor(COMMAND.createVault), props.agent)
+    : createRowKeys(COMMAND.createVault, props.agent)
+  return {
+    text: t('commands.createVault'),
+    detail: t('welcome.chooseFolder'),
+    ...(icon ? { icon } : {}),
+    ...keys,
+  }
+}
+
 export function useWelcomeScreen(props: WelcomeScreenProps) {
-  const adding = computed(() => {
-    const icon = findIcon(COMMAND.createVault)
-    return {
-      text: t('commands.createVault'),
-      detail: t('welcome.chooseFolder'),
-      ...(icon ? { icon } : {}),
-      ...(props.getKeyFor
-        ? getBindingKeys(props.getKeyFor(COMMAND.createVault), props.agent)
-        : createRowKeys(COMMAND.createVault, props.agent)),
-    }
-  })
+  const adding = computed(() => getFooter(props))
 
   const ways = computed(() => {
     const target = props.getTarget()

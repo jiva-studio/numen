@@ -15,7 +15,7 @@ export interface ShortcutEntry {
   readonly owner: string
   readonly source: UserKeybinding
   readonly defaults: readonly string[]
-  readonly command?: Command
+  readonly command: Command | undefined
 }
 
 export interface ShortcutCatalog {
@@ -72,7 +72,7 @@ function createDefaultEntry(
     defaults,
     title: command?.text ?? catalog.paletteTitle,
     owner: catalog.getOwner(binding.owner),
-    ...(command ? { command } : {}),
+    command,
   }
 }
 
