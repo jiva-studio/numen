@@ -134,7 +134,7 @@ export function registerWindowControls(deps: WindowControlsDeps): void {
   const shortcuts = createShortcutSettings({
     registry: plugins.pluginHost.keybindings.registry,
     settings: deps.foundation.rest,
-    listCommands: palettes.pluginPalette.sources.paletteCommands.listCommands,
+    listCommands: palettes.pluginPalette.sources.listShortcutCommands,
     isMac: () => deps.foundation.frame.platform.value === 'darwin',
     getTarget: deps.getTarget,
     runs: palettes.commandDeps.runSupport,

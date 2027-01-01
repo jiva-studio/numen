@@ -151,6 +151,30 @@ function reportConflict(winner: Keybinding, others: readonly Keybinding[], repor
   )
 }
 
+interface KeybindingHints {
+  readonly user: readonly Keybinding[]
+  readonly suggested: readonly Keybinding[]
+  readonly isMac: boolean
+}
+
+function getHint(
+  command: string,
+  values: Readonly<Record<string, string>>,
+  { user, suggested, isMac }: KeybindingHints,
+): string | undefined {
+  const key = getValuesKey(values)
+  const isRun = (one: Keybinding) => one.command === command && getValuesKey(one.values) === key
+  const choice = user.find(isRun)
+  if (choice) return choice.key
+  const isTaken = (one: Keybinding) =>
+    user.some(
+      (other) =>
+        one.when === other.when &&
+        getPhysicalChord(one.parsed, isMac) === getPhysicalChord(other.parsed, isMac),
+    )
+  return suggested.find((one) => isRun(one) && !isTaken(one))?.key
+}
+
 export function createKeybindingRegistry(deps: KeybindingRegistryDeps): KeybindingRegistry {
   const { isMac, whenReader } = deps
   const defaults = shallowRef<readonly Keybinding[]>([])
@@ -200,19 +224,7 @@ export function createKeybindingRegistry(deps: KeybindingRegistryDeps): Keybindi
       if (winner) reportConflict(winner, candidates, report)
       return winner
     },
-    getKeyFor: (command, values = {}) => {
-      const key = getValuesKey(values)
-      const isRun = (one: Keybinding) => one.command === command && getValuesKey(one.values) === key
-      const choice = user.value.find(isRun)
-      if (choice) return choice.key
-      const isMacNow = isMac()
-      const isTaken = (one: Keybinding) =>
-        user.value.some(
-          (other) =>
-            one.when === other.when &&
-            getPhysicalChord(one.parsed, isMacNow) === getPhysicalChord(other.parsed, isMacNow),
-        )
-      return suggested.value.find((one) => isRun(one) && !isTaken(one))?.key
-    },
+    getKeyFor: (command, values = {}) =>
+      getHint(command, values, { user: user.value, suggested: suggested.value, isMac: isMac() }),
   }
 }

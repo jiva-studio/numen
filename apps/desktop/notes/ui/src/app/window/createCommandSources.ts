@@ -22,7 +22,7 @@ export interface CommandSourcesDeps {
   readonly pluginHost: Pick<PluginHost, 'commands' | 'keybindings'>
   readonly plugin: Pick<
     ReturnType<typeof usePluginCommands>,
-    'getPaletteEntries' | 'getCommandNote'
+    'getPaletteEntries' | 'getShortcutEntries' | 'getCommandNote'
   >
   readonly getTarget: () => CommandTarget
   readonly commandDeps: CommandDeps
@@ -48,5 +48,7 @@ export function createCommandSources(deps: CommandSourcesDeps) {
     runApp: createAppItemRunner(deps.commandDeps),
     getCommandNote: deps.plugin.getCommandNote,
   })
-  return { paletteCommands, items }
+  const listShortcutCommands = () =>
+    paletteCommands.listShortcutCommands(deps.plugin.getShortcutEntries())
+  return { paletteCommands, items, listShortcutCommands }
 }
