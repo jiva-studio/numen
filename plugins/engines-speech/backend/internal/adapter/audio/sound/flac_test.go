@@ -90,3 +90,16 @@ func TestFLACReportsDamageAfterTheLastReadableBlock(t *testing.T) {
 		t.Errorf("read across the damaged block: %d samples, %v", count, err)
 	}
 }
+
+func TestFLACPreservesTheFrameError(t *testing.T) {
+	raw := encodeStereoFLAC(t)
+	raw[42] = 0
+	stream, err := sound.Open(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	count, err := stream.Read(make([]float32, 32))
+	if count != 0 || !errors.Is(err, sound.ErrDamaged) || !errors.Is(err, frame.ErrInvalidSync) {
+		t.Errorf("damaged frame: %d samples, %v", count, err)
+	}
+}

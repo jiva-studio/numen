@@ -224,8 +224,12 @@ func TestWAVReadsAcrossBlocksAndReturnsTheLastPartialReadBeforeEOF(t *testing.T)
 	if count != 4800 || err != nil {
 		t.Fatalf("first read: %d, %v", count, err)
 	}
+	samples := make([]int16, count)
+	if _, err := binary.Decode(raw[44:], binary.LittleEndian, samples); err != nil {
+		t.Fatal(err)
+	}
 	for i, sample := range out[:count] {
-		want := float32(int16(binary.LittleEndian.Uint16(raw[44+2*i:]))) / 32768
+		want := float32(samples[i]) / 32768
 		if sample != want {
 			t.Fatalf("sample %d: %v, want %v", i, sample, want)
 		}
@@ -236,14 +240,30 @@ func TestWAVReadsAcrossBlocksAndReturnsTheLastPartialReadBeforeEOF(t *testing.T)
 }
 
 func TestContainerSignaturesRequireTheWholeHeader(t *testing.T) {
-	for _, raw := range []string{"RIFF", "RIFF\x00\x00\x00\x00WAV", "RIFF\x00\x00\x00\x00WEBP", "ID", "\xFF", "\xFF\xDF", "\x00\x00\x00\x00fty"} {
+	for _, raw := range []string{
+		"RIFF", "RIFF\x00\x00\x00\x00WAV", "RIFF\x00\x00\x00\x00WEBP", "JUNK\x00\x00\x00\x00WAVE",
+		"ID", "\xFF", "\xFF\xDF", "\xFF\x00", "\x00\x00\x00\x00fty",
+	} {
 		if _, err := sound.Open([]byte(raw)); !errors.Is(err, sound.ErrUnknownFormat) {
 			t.Errorf("%q: %v, want ErrUnknownFormat", raw, err)
 		}
 	}
-	for _, raw := range []string{"\xFF\xE0", "\x00\x00\x00\x00ftyp"} {
+	for _, raw := range []string{"\xFF\xE0", "\xFF\xE1", "\x00\x00\x00\x00ftyp"} {
 		if _, err := sound.Open([]byte(raw)); !errors.Is(err, sound.ErrDamaged) {
 			t.Errorf("%q: %v, want ErrDamaged", raw, err)
 		}
+	}
+}
+
+func TestM4AEndsAtThePresentationDuration(t *testing.T) {
+	stream, err := sound.Open(readClip(t, "scientists.m4a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stream.GetDuration() != 5640 {
+		t.Fatalf("duration: %d ms, want 5640", stream.GetDuration())
+	}
+	if count := len(readAll(t, stream)); count != 90240 {
+		t.Errorf("samples: %d, want 90240", count)
 	}
 }
