@@ -233,6 +233,8 @@ export const writeMergedCache = (target, dir, path) => {
   const outputs = listShards(target.name)
     .map((shard) => {
       const data = readJson(join(dir, getCacheFile(target, shard.name)))
+      // Each Go coverage profile belongs to one shard. Release it before reading the next cache.
+      if (target.kind === 'go' && data) delete data.coverage_profile
       const runPaths = readJson(join(dir, getRunPathsFile(shard.name)))
       return {
         index: Number(shard.shard.split('/')[0]),
