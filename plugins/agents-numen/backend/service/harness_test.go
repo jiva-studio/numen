@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
@@ -21,9 +23,11 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools/toolstest"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/hosttools"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/ports"
+	"github.com/jiva-studio/numen/plugins/agents-numen/backend/usecase/models"
 )
 
 const hostToken = "host-token"
@@ -278,6 +282,51 @@ func TestTheModelsOfTheAgentAreTheModelsOfEveryChatConnection(t *testing.T) {
 	if bytes.Index(done, []byte("Meadow · Wren 2")) > bytes.Index(done, []byte("Harbor · Gull 7B")) {
 		t.Errorf("the listing %q is not in the order of the connections", done)
 	}
+}
+
+type slowCatalogs struct{}
+
+func (slowCatalogs) ListConnections(context.Context) ([]conversation.ChatConnection, error) {
+	return []conversation.ChatConnection{
+		{ID: "c-meadow", Name: "Meadow", ModelField: "model"},
+		{ID: "c-harbor", Name: "Harbor", ModelField: "model"},
+		{ID: "c-hill", Name: "Hill", ModelField: "model"},
+		{ID: "c-beach", Name: "Beach", ModelField: "model"},
+		{ID: "c-forest", Name: "Forest", ModelField: "model"},
+	}, nil
+}
+
+func (slowCatalogs) ListModels(ctx context.Context, _ conversation.ChatConnection) ([]conversation.ModelOption, error) {
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(40 * time.Second):
+		return []conversation.ModelOption{{ID: "wren-2", Title: "Wren 2"}}, nil
+	}
+}
+
+func TestTheProviderAnswersBeforeTheCoreStopsWaitingForModels(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		lister, err := models.NewLister(slowCatalogs{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		provider := llm.Provide(nil, llm.Roles{Models: modelOptions{lister: lister}})
+		path, handler := connection.NewHandler(provider, nil)
+		ctx, cancel := context.WithTimeout(t.Context(), 70*time.Second)
+		defer cancel()
+		message := []byte(`{"operation":"llm.models","call":{"type":"numen"}}`)
+		envelope := binary.BigEndian.AppendUint32([]byte{0}, checkedint.ClampUint32(len(message)))
+		request := httptest.NewRequestWithContext(ctx, http.MethodPost, path+"Call", bytes.NewReader(append(envelope, message...)))
+		request.Header.Set("Content-Type", "application/connect+json")
+		response := httptest.NewRecorder()
+
+		handler.ServeHTTP(response, request)
+
+		if ctx.Err() != nil || !bytes.Contains(response.Body.Bytes(), []byte(`"done":`)) {
+			t.Fatalf("response = %q, caller = %v, want the model list before the deadline", response.Body, ctx.Err())
+		}
+	})
 }
 
 type failingConnections struct {
