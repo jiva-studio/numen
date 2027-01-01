@@ -58,31 +58,11 @@ func (r *Repository) SaveVectorsInBatches(ctx context.Context, vectors []Vector,
 func (r *Repository) saveBatch(ctx context.Context, vectors []Vector) error {
 	var changed []domain.VaultID
 	err := sqlwrite.RunInTransaction(ctx, r.db, func(tx *sqlwrite.Transaction) error {
-		changed = nil
-		var recipe string
-		if r.feed != nil {
-			recipe = r.feed.GetSearchModel().Recipe
+		written, err := r.writeVectors(ctx, tx, vectors)
+		if err != nil || len(written) == 0 {
+			changed = nil
+			return err
 		}
-		var written []int64
-		for _, v := range vectors {
-			current, err := isCurrentChunk(ctx, tx, v)
-			if err != nil {
-				return err
-			}
-			if !current {
-				continue
-			}
-			if err := saveVector(ctx, tx, v); err != nil {
-				return err
-			}
-			if recipe != "" && recipe == v.Recipe {
-				written = append(written, v.Chunk)
-			}
-		}
-		if len(written) == 0 {
-			return nil
-		}
-		var err error
 		changed, err = r.recordIndexedFiles(ctx, tx, written)
 		return err
 	})
@@ -93,6 +73,30 @@ func (r *Repository) saveBatch(ctx context.Context, vectors []Vector) error {
 		r.feed.Publish(vault)
 	}
 	return nil
+}
+
+func (r *Repository) writeVectors(ctx context.Context, tx *sqlwrite.Transaction, vectors []Vector) ([]int64, error) {
+	var recipe string
+	if r.feed != nil {
+		recipe = r.feed.GetSearchModel().Recipe
+	}
+	var written []int64
+	for _, v := range vectors {
+		current, err := isCurrentChunk(ctx, tx, v)
+		if err != nil {
+			return nil, err
+		}
+		if !current {
+			continue
+		}
+		if err := saveVector(ctx, tx, v); err != nil {
+			return nil, err
+		}
+		if recipe != "" && recipe == v.Recipe {
+			written = append(written, v.Chunk)
+		}
+	}
+	return written, nil
 }
 
 func (r *Repository) recordIndexedFiles(ctx context.Context, tx *sqlwrite.Transaction, written []int64) (_ []domain.VaultID, err error) {

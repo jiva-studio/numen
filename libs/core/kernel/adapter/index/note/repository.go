@@ -123,11 +123,15 @@ func (r *Repository) saveNote(
 	if err := saveNoteParts(ctx, tx, vault, row, indexed); err != nil {
 		return false, err
 	}
-	if before.ID == row && before.Hash == n.FileStat.Hash && before.Size == n.FileStat.Size &&
-		before.ModifiedAt == chunk.ConvertTimeToNanos(n.FileStat.ModTime) && !isFrontmatterChanged {
+	if !isFrontmatterChanged && isSameSource(before, row, n.FileStat) {
 		return false, nil
 	}
 	return isFrontmatterChanged, r.feed.RecordIndexed(ctx, tx, vault, row)
+}
+
+func isSameSource(before changefeed.State, row int64, file domain.FileStat) bool {
+	return before.ID == row && before.Hash == file.Hash && before.Size == file.Size &&
+		before.ModifiedAt == chunk.ConvertTimeToNanos(file.ModTime)
 }
 
 func saveNoteParts(ctx context.Context, tx *sqlwrite.Transaction, vault, row int64, indexed domain.NoteChunks) error {

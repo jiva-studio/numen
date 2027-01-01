@@ -65,12 +65,12 @@ func (d *VectorIndex) ApplyMinChunkLength(ctx context.Context, length int, recip
 	}
 	if d.feed != nil {
 		d.feed.SetSearchModel(changefeed.SearchModel{Recipe: recipe, Minimum: length})
-		if d.applied.recipe != "" {
-			if err := d.feed.RecheckIndexed(ctx, d.write); err != nil {
-				d.minimum.Swap(before)
-				d.feed.SetSearchModel(changefeed.SearchModel{Recipe: d.applied.recipe, Minimum: int(before)})
-				return 0, err
-			}
+	}
+	if d.feed != nil && d.applied.recipe != "" {
+		if err := d.feed.RecheckIndexed(ctx, d.write); err != nil {
+			d.minimum.Swap(before)
+			d.feed.SetSearchModel(changefeed.SearchModel{Recipe: d.applied.recipe, Minimum: int(before)})
+			return 0, err
 		}
 	}
 	d.applied.recipe = recipe
