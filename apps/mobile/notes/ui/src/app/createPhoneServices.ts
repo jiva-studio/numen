@@ -49,6 +49,7 @@ export function createPhoneServices({ core, clients, openVault, pluginSettings }
   const { transport, wire } = core
   const notes = createNoteApi(clients.notes)
   const noteViews = createPhoneNoteBuffer(notes, browserTimer, () => openVault.value.id)
+  const mountedNotes = { ...notes, openNote: noteViews.openNote }
   const stopHidden = watchScreenHidden(() => runInBackground(noteViews.flush(), reportFailure))
   const focus = createFocus()
   const pluginFailures = createPluginFailureReporter(focus.showFailure)
@@ -89,7 +90,7 @@ export function createPhoneServices({ core, clients, openVault, pluginSettings }
       const loader = await loading.catch(() => undefined)
       await loader?.close()
     },
-    notes: { ...notes, openNote: noteViews.openNote },
+    notes: mountedNotes,
     phone,
     focus,
     requestedTab: tabs.requested,

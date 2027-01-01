@@ -38,7 +38,7 @@ export function createNoteEditor(options: NoteEditorOptions) {
   }
 
   async function readNote(): Promise<void> {
-    const answer = await runCall(note.read)
+    const answer = await runCall(() => note.read())
     if (answer.ok) {
       options.onRead?.(prose.value)
       return
@@ -48,7 +48,10 @@ export function createNoteEditor(options: NoteEditorOptions) {
   }
 
   const pauseSaver = createPauseSaver(options.timer, () =>
-    runInBackground(runCall(note.keepExisting), reportFailure),
+    runInBackground(
+      runCall(() => note.keepExisting()),
+      reportFailure,
+    ),
   )
 
   async function refreshNote(): Promise<void> {
@@ -58,7 +61,7 @@ export function createNoteEditor(options: NoteEditorOptions) {
 
   async function writeNote(): Promise<void> {
     pauseSaver.clear()
-    const answer = await runCall(note.keep)
+    const answer = await runCall(() => note.keep())
     if (!answer.ok) {
       reportFailed(t('note.notSaved'), answer.error)
       return
@@ -69,7 +72,7 @@ export function createNoteEditor(options: NoteEditorOptions) {
   /** Writes the edits and leaves the sheet open; resolves to false once the error of a failed write is reported. */
   async function saveEdits(): Promise<boolean> {
     pauseSaver.clear()
-    const answer = await runCall(note.keepEdits)
+    const answer = await runCall(() => note.keepEdits())
     if (!answer.ok) reportFailed(t('note.notSaved'), answer.error)
     return answer.ok
   }

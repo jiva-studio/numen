@@ -27,9 +27,9 @@ function createEntry(notes: NoteFiles, path: string, timer: Timer) {
   }
 
   const saver = createPauseSaver(timer, () => runInBackground(save(), reportFailure))
-  const read = async (): Promise<Result<null>> => {
+  const read = async (options?: { discardEdits: true }): Promise<Result<null>> => {
     try {
-      const result = await note.read()
+      const result = await note.read(options)
       error.value = result.ok ? '' : result.error
       return result
     } catch (failure) {
@@ -43,8 +43,7 @@ function createEntry(notes: NoteFiles, path: string, timer: Timer) {
     ids,
     target,
     note,
-    opening,
-    read,
+    reader: { opening, read },
     error,
     saver,
     save,
@@ -58,6 +57,10 @@ function createEntry(notes: NoteFiles, path: string, timer: Timer) {
 
 type Entry = ReturnType<typeof createEntry>
 
+function shouldSaveOnClose(entry: Entry): boolean {
+  return entry.ids.size === 1 && entry.note.hasEdits()
+}
+
 function createPageOpener(
   open: (id: string, path: string) => Entry,
   close: (id: string) => Promise<boolean>,
@@ -69,10 +72,10 @@ function createPageOpener(
     let firstRead = true
     return {
       ...entry.note,
-      read: () => {
-        if (!firstRead) return entry.read()
+      read: (options?: { discardEdits: true }) => {
+        if (!firstRead || options) return entry.reader.read(options)
         firstRead = false
-        return entry.opening
+        return entry.reader.opening
       },
       release: () => runInBackground(close(id), reportFailure),
     }
@@ -118,9 +121,9 @@ function createNoteStore(notes: NoteFiles, timer: Timer, getVault: () => string)
   async function close(id: string): Promise<boolean> {
     const entry = entries.get(id)
     if (!entry) return true
-    if (entry.ids.size === 1 && entry.note.hasEdits()) {
+    if (shouldSaveOnClose(entry)) {
       await entry.save()
-      if (entry.ids.size === 1 && entry.note.hasEdits()) return false
+      if (shouldSaveOnClose(entry)) return false
     }
     discard(id)
     return true
@@ -178,12 +181,7 @@ function bindNoteBuffer(store: ReturnType<typeof createNoteStore>): NoteBuffer {
     take: (id) => {
       const entry = entries.get(id)
       if (!entry) return
-      runInBackground(
-        entry.note.take().then((result) => {
-          entry.error.value = result.ok ? '' : result.error
-        }),
-        reportFailure,
-      )
+      runInBackground(entry.reader.read({ discardEdits: true }), reportFailure)
     },
     hasUnsavedText: (id) => entries.get(id)?.note.hasEdits() ?? false,
     getOpenNote: (id) => {

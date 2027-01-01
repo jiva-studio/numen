@@ -20,10 +20,10 @@ function readAttachment(entry: FileEntry) {
 
 /** The files the phone offers a plugin for reading and creating attachments. */
 export function createPhoneVaultAttachments(files: MobileClients['files']): VaultAttachments {
-  const { readBytes, createBytes } = createAttachmentClient(files)
+  const client = createAttachmentClient(files)
   return {
-    readBytes,
-    createBytes,
+    readBytes: (path) => client.readBytes(path),
+    createBytes: (path, content) => client.createBytes(path, content),
     list: async (folder) => (await files.listFiles({ path: folder })).entries.map(readAttachment),
   }
 }

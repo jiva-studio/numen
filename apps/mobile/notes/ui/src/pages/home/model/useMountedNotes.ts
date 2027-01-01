@@ -15,7 +15,7 @@ export function useMountedNotes(notes: NoteText): NoteText {
     isMounted = false
   })
   return {
-    ...(notes.openNote && { openNote: notes.openNote }),
+    openNote: notes.openNote,
     readNote: async (path) => (isMounted ? notes.readNote(path) : asFailure(t('note.vaultClosed'))),
     writeNote: async (path, prose, baseline) =>
       isMounted ? notes.writeNote(path, prose, baseline) : asFailure(t('note.vaultClosed')),

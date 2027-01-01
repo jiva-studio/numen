@@ -57,22 +57,12 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>) {
   let isWriting = false
   let isRefreshPending = false
 
-  async function readCurrent(): Promise<Result<NoteRead>> {
+  async function readCurrent(discardEdits = false): Promise<Result<NoteRead>> {
     const answer = await notes.readNote(toValue(path))
     if (!answer.ok) return answer
-    text.applyRead(answer.value)
+    text.applyRead(answer.value, discardEdits)
     hasRead = true
     return answer
-  }
-
-  async function take(): Promise<Result<null>> {
-    return runAfterLastCall(async () => {
-      const answer = await notes.readNote(toValue(path))
-      if (!answer.ok) return answer
-      text.replace(answer.value)
-      hasRead = true
-      return asValue(null)
-    })
   }
 
   async function readAgain(): Promise<void> {
@@ -81,11 +71,11 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>) {
   }
 
   /** Reads the note into `prose`, then again when it changed while it was being read. */
-  async function read(): Promise<Result<null>> {
+  async function read(options?: { discardEdits: true }): Promise<Result<null>> {
     isReading.value = true
     let answer: Result<NoteRead>
     try {
-      answer = await runAfterLastCall(readCurrent)
+      answer = await runAfterLastCall(() => readCurrent(options?.discardEdits))
     } finally {
       isReading.value = false
     }
@@ -140,7 +130,6 @@ export function createOpenNote(notes: NoteFiles, path: MaybeRef<string>) {
     hasEdits: text.hasEdits,
     isReading,
     read,
-    take,
     refresh,
     keep,
     keepExisting,
