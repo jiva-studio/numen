@@ -16,6 +16,12 @@ const plugins = new Map(
 
 export const pluginIds = [...plugins.keys()]
 
+export function getEditorPluginId(name: string): string {
+  const manifest = manifests[`../../../../plugins/editor-${name}/manifest.json`]
+  if (!manifest) throw new Error(`Missing editor plugin ${name}`)
+  return manifest.id
+}
+
 /** The loader asks for the same manifests and modules it loads in a window. */
 export const editorPlugins: Pick<PluginLoaderDeps, 'fetch' | 'importModule'> = {
   fetch: (input) => {

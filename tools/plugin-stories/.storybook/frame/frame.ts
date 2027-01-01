@@ -33,6 +33,7 @@ export interface Frame {
   readonly selected?: string
   readonly files?: boolean
   readonly title?: string
+  readonly isPhoneEditor?: boolean
   readonly platform?: 'mac' | 'windows'
 }
 

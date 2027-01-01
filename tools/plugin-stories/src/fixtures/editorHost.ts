@@ -12,20 +12,21 @@ import {
   type AnyTabKind,
 } from '@numen/plugin-host'
 import { editorPlugins, pluginIds } from './editorPlugins'
+import { createEditorAttachments } from './editorAttachments'
 import survey from './Lake survey.md?raw'
 import log from './Survey log.md?raw'
-import lake from './lake.png?url'
 
 const path = 'Lake survey.md'
 
-export function createEditorHost() {
+export function createEditorHost(target: 'desktop.notes' | 'mobile.notes' = 'desktop.notes') {
   const notes = new Map([
-    [path, survey.replace('lake.png', lake)],
+    [path, survey],
     ['Survey log.md', log],
   ])
+  const attachments = createEditorAttachments()
   let editor: AnyTabKind | undefined
   const host = createPluginHost({
-    window: { ...NO_WINDOW, target: 'desktop.notes' },
+    window: { ...NO_WINDOW, target },
     plugins: {
       ...NO_PLUGINS,
       getEditorSettings: () => ({ lineNumbers: false, softWrap: true }),
@@ -33,7 +34,7 @@ export function createEditorHost() {
     commands: NO_COMMANDS,
     slots: NO_SLOTS,
     tabs: NO_TABS,
-    vault: NO_VAULT,
+    vault: { ...NO_VAULT, getAttachments: () => attachments },
     work: NO_WORK,
     kinds: {
       ...NO_KINDS,
@@ -63,7 +64,7 @@ export function createEditorHost() {
     const [failure] = loader.status.getFailedPlugins()
     if (failure) throw failure.error
     if (!editor) throw new Error('Notes did not register an editor')
-    return { pane: editor.pane, state: editor.open(path, 'survey') }
+    return { pane: editor.pane, state: editor.open(path, 'survey'), activation: loader.activation }
   }
 
   return { openNote, close: loader.close, readBody: () => notes.get(path) }
