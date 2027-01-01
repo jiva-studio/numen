@@ -36,7 +36,7 @@ export interface WelcomeScreenProps {
   pluginWays: readonly WelcomeAction[]
   runCommand: (id: string, target: CommandTarget) => void
   agent: string
-  getKeyFor?: (id: string) => string | undefined
+  getKeyFor?: ((id: string) => string | undefined) | undefined
   openCurrentVault?: (() => void) | undefined
 }
 
