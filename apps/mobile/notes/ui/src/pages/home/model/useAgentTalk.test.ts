@@ -41,6 +41,8 @@ async function openTalk(options: TalkOptions = {}) {
   }
   const ask = vi.fn(options.ask ?? agent.ask)
   const archive = options.archive ?? chathistorytest.createMemoryArchive(getNow)
+  const listChats = vi.fn(archive.listChats)
+  const onChatsChanged = vi.fn()
   const storage = options.storage ?? createMemoryStorage()
   const listModels = vi.fn(options.listModels ?? agent.listModels)
   const saveNote = vi.fn(() => Promise.resolve(true))
@@ -54,12 +56,17 @@ async function openTalk(options: TalkOptions = {}) {
       defineComponent({
         setup() {
           talk = useAgentTalk({
-            agent: { ...agent, ask, listModels, createChatHistory: () => archive },
+            agent: {
+              ...agent,
+              ask,
+              listModels,
+              createChatHistory: () => ({ ...archive, listChats }),
+            },
             timer: { start: () => 0, stop: () => undefined },
             storage,
             onError: (reason) => errors.push(reason),
             openFile: () => undefined,
-            onChatsChanged: () => undefined,
+            onChatsChanged,
             vaultId: options.vaultId ?? 'garden',
             identity: { ...createStoryPhone().identity, getIdentity },
             stack,
@@ -87,6 +94,8 @@ async function openTalk(options: TalkOptions = {}) {
     message,
     errors,
     phone,
+    listChats,
+    onChatsChanged,
     listModels,
     saveNote,
     leaveNote,
@@ -516,6 +525,7 @@ describe('a message sent outside a chat page', () => {
     await opened.send('Yes, add it')
 
     expect(opened.message.value).toBe('Yes, add it')
+    expect(opened.errors).toEqual([])
     expect(opened.getQuestions()).toHaveLength(1)
     expect(opened.talk.talk.card.value?.isRunning).toBe(true)
     await held.finish()
@@ -547,6 +557,145 @@ describe('a message on a phone without an identity', () => {
   })
 })
 
+describe('chat catalogue updates on the home screen', () => {
+  it('marks a new chat as current while its first catalogue entry is unavailable', async () => {
+    const held = createHeldAgent()
+    const opened = await openTalk({ ask: held.ask })
+    opened.listChats.mockResolvedValueOnce(asValue({ chats: [], revision: 1, nextCursor: '' }))
+    await opened.send('Plan the beds')
+    expect(opened.talk.talk.chats.value[0]?.when).toBe('Now')
+    await held.finish()
+  })
+
+  it('notifies search when the revision changes and stays quiet on a reread', async () => {
+    const { archive, onChatsChanged, talk } = await openTalk()
+    onChatsChanged.mockClear()
+    await addTurn(archive, 'other-device', 'Order peas')
+    expect(onChatsChanged).toHaveBeenCalled()
+
+    onChatsChanged.mockClear()
+    await talk.talk.archive.catalogue.load()
+    await flushPromises()
+    expect(onChatsChanged).not.toHaveBeenCalled()
+  })
+
+  it('shows catalogue errors only on the chat page and clears them after recovery', async () => {
+    const { talk, listChats, errors } = await openTalk()
+    const { catalogue } = talk.talk.archive
+    listChats.mockResolvedValueOnce(asFailure({ code: 'unavailable', message: 'No history' }))
+    await catalogue.load()
+    await flushPromises()
+    expect(errors).toEqual([])
+
+    talk.newChat()
+    await flushPromises()
+    listChats.mockResolvedValueOnce(asFailure({ code: 'unavailable', message: 'Read failed' }))
+    await catalogue.load()
+    await flushPromises()
+    expect(errors).toEqual(['Read failed'])
+
+    await catalogue.load()
+    await flushPromises()
+    expect(catalogue.error.value).toBeNull()
+    expect(errors).toEqual(['Read failed'])
+  })
+
+  it('refreshes the catalogue only when leaving the chat pages', async () => {
+    const { talk, stack, listChats } = await openTalk()
+    listChats.mockClear()
+    stack.push(NOTE_PAGE)
+    await flushPromises()
+    talk.newChat()
+    await flushPromises()
+    talk.newChat()
+    await flushPromises()
+    expect(listChats).not.toHaveBeenCalled()
+
+    stack.pop()
+    await flushPromises()
+    expect(listChats).not.toHaveBeenCalled()
+    stack.pop()
+    await flushPromises()
+    expect(listChats).toHaveBeenCalledOnce()
+    stack.pop()
+    await flushPromises()
+    expect(listChats).toHaveBeenCalledOnce()
+  })
+})
+
+describe('chat navigation on the home screen', () => {
+  it('reads a chat opened by the stack only when it is absent from the screen', async () => {
+    const { archive, stack, talk } = await openTalk()
+    await addTurn(archive, 'first', 'Plan the beds')
+    await addTurn(archive, 'second', 'Order peas')
+    stack.push({ kind: 'chat', id: 'first' })
+    await flushPromises()
+    expect(talk.talk.chats.value[0]?.id).toBe('first')
+
+    stack.push({ kind: 'chat', id: 'second' })
+    await flushPromises()
+    expect(talk.talk.chats.value[0]?.id).toBe('second')
+    stack.push(NOTE_PAGE)
+    await flushPromises()
+    stack.pop()
+    await flushPromises()
+    expect(archive.reads).toEqual([
+      { chatId: 'first', limit: 20 },
+      { chatId: 'second', limit: 20 },
+    ])
+  })
+
+  it('loads the requested chat even when a different empty chat is open', async () => {
+    const { archive, stack, talk } = await openTalk()
+    await addTurn(archive, 'other-device', 'Order peas')
+    talk.newChat()
+    await flushPromises()
+    const chatId = talk.talk.chats.value[0]?.id
+    expect(stack.top.value).toMatchObject({
+      kind: 'chat',
+      id: chatId,
+      target: { kind: 'chat', chatId },
+    })
+    expect(archive.reads).toEqual([])
+
+    talk.openChat('other-device')
+    await flushPromises()
+    expect(stack.top.value).toMatchObject({
+      kind: 'chat',
+      id: 'other-device',
+      target: { kind: 'chat', chatId: 'other-device' },
+    })
+    expect(talk.talk.chats.value[0]?.turns.map((turn) => turn.text)).toEqual([
+      'Order peas',
+      'Re: Order peas',
+    ])
+  })
+
+  it('keeps a live answer on screen without reading its pending turn from the archive', async () => {
+    const held = createHeldAgent()
+    const opened = await openTalk({ ask: held.ask })
+    await opened.send('Plan the beds')
+    const [chatId = ''] = listChatIds(opened)
+    opened.archive.reads.length = 0
+    opened.talk.openChat(chatId)
+    await flushPromises()
+    expect(opened.stack.top.value).toMatchObject({ kind: 'chat', id: chatId })
+    expect(opened.archive.reads).toEqual([])
+    expect(opened.talk.talk.answers.live.value?.chatId).toBe(chatId)
+    await held.finish()
+  })
+
+  it('refreshes a completed chat when the card opens it', async () => {
+    const opened = await openWords()
+    await opened.send('Plan the beds')
+    const [chatId = ''] = listChatIds(opened)
+    await addTurn(opened.archive, chatId, 'Order peas')
+    opened.talk.openChat(chatId)
+    await flushPromises()
+    expect(opened.talk.talk.chats.value[0]?.turns.at(-1)?.text).toBe('Re: Order peas')
+  })
+})
+
 describe('the models of the agent', () => {
   it('are listed at the start on a phone with an identity', async () => {
     const { listModels } = await openTalk()
@@ -565,5 +714,24 @@ describe('the models of the agent', () => {
     await flushPromises()
 
     expect(listModels).toHaveBeenCalledOnce()
+  })
+
+  it('checks identity again only when leaving Numen Sync', async () => {
+    const { stack, getIdentity } = await openTalk({ hasIdentity: false })
+    getIdentity.mockClear()
+    stack.push(NOTE_PAGE)
+    await flushPromises()
+    stack.push({ kind: 'sync', page: 'root' })
+    await flushPromises()
+    stack.push({ kind: 'sync', page: 'identity' })
+    await flushPromises()
+    expect(getIdentity).not.toHaveBeenCalled()
+
+    stack.pop()
+    await flushPromises()
+    expect(getIdentity).not.toHaveBeenCalled()
+    stack.pop()
+    await flushPromises()
+    expect(getIdentity).toHaveBeenCalledOnce()
   })
 })
