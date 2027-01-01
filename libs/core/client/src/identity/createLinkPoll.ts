@@ -44,6 +44,7 @@ async function readLink<T>(read: ReadLink<T>): Promise<Result<T, string>> {
 function createReader<T extends Link>(options: LinkPollOptions<T>, stop: () => Promise<void>) {
   const controller = new AbortController()
   const { signal } = controller
+  const isStopped = (): boolean => signal.aborted
   const wait = options.wait ?? waitForRead
   const limit = options.stallMs ?? CHANNEL_LIMIT_MS
   let failures = 0
@@ -51,7 +52,7 @@ function createReader<T extends Link>(options: LinkPollOptions<T>, stop: () => P
   let lastRead = 0
   let lastApplied = 0
 
-  function stall(error?: string): void {
+  function reportStall(error?: string): void {
     stop().catch(() => undefined)
     options.onStalled(error)
   }
@@ -59,7 +60,7 @@ function createReader<T extends Link>(options: LinkPollOptions<T>, stop: () => P
   function apply(answer: Result<T, string>): void {
     if (!answer.ok) {
       failures += 1
-      if (failures === FAILURE_LIMIT) stall(answer.error)
+      if (failures === FAILURE_LIMIT) reportStall(answer.error)
       return
     }
     failures = 0
@@ -67,26 +68,26 @@ function createReader<T extends Link>(options: LinkPollOptions<T>, stop: () => P
     if (isEnded(info)) controller.abort()
     options.onInfo(info)
     channelWaitMs = info.phase === 'waitingForChannel' ? channelWaitMs + READ_INTERVAL_MS : 0
-    if (!signal.aborted && channelWaitMs >= limit) stall()
+    if (!isStopped() && channelWaitMs >= limit) reportStall()
   }
 
   async function readOnce(): Promise<void> {
-    if (signal.aborted) return
+    if (isStopped()) return
     const number = ++lastRead
     const answer = await readLink(options.read)
-    if (signal.aborted || number < lastApplied) return
+    if (isStopped() || number < lastApplied) return
     lastApplied = number
     apply(answer)
   }
 
   async function run(): Promise<void> {
     try {
-      while (!signal.aborted) {
+      while (!isStopped()) {
         await wait(READ_INTERVAL_MS, signal)
         await readOnce()
       }
     } catch (error) {
-      if (!signal.aborted) stall(formatErrorMessage(error))
+      if (!isStopped()) reportStall(formatErrorMessage(error))
     }
   }
 
@@ -94,7 +95,7 @@ function createReader<T extends Link>(options: LinkPollOptions<T>, stop: () => P
     run,
     readOnce,
     finish(): boolean {
-      if (signal.aborted) return false
+      if (isStopped()) return false
       controller.abort()
       return true
     },
