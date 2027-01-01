@@ -68,14 +68,14 @@ func TestQueryLogDistinguishesFailedQueriesFromEmptyResults(t *testing.T) {
 	t.Parallel()
 	var entries []logs.Entry
 	conn := tracedConn{
-		clock: queryClockFunc(time.Now),
+		clock: queryClockFunc(func() time.Time { return time.Time{} }),
 		handleQuery: func(entry logs.Entry) {
 			entries = append(entries, entry)
 		},
 	}
-	conn.record(time.Now(), " -- comment only\n ", nil, nil)
-	conn.record(time.Now(), "SELECT 1", nil, sql.ErrNoRows)
-	conn.record(time.Now(), "SELECT 2", nil, errBroken)
+	conn.record(time.Time{}, " -- comment only\n ", nil, nil)
+	conn.record(time.Time{}, "SELECT 1", nil, sql.ErrNoRows)
+	conn.record(time.Time{}, "SELECT 2", nil, errBroken)
 	if len(entries) != 2 {
 		t.Fatalf("got %d entries", len(entries))
 	}
@@ -104,13 +104,13 @@ func TestQueryLogKeepsTheFirstReadErrorAndRecordsOnlyOnce(t *testing.T) {
 		rows := tracedRows{
 			rows: traceRows{nextError: nextError, closeError: closeError},
 			conn: &tracedConn{
-				clock: queryClockFunc(time.Now),
+				clock: queryClockFunc(func() time.Time { return time.Time{} }),
 				handleQuery: func(entry logs.Entry) {
 					entries = append(entries, entry)
 				},
 			},
 			query: "SELECT 1",
-			start: time.Now(),
+			start: time.Time{},
 		}
 		if err := rows.Next(nil); !errors.Is(err, nextError) {
 			t.Fatalf("read error: %v", err)
