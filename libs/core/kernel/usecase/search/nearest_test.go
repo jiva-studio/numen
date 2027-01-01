@@ -97,6 +97,32 @@ func TestANearestSearchAsksTheCoarsePassForSeveralTimesTheLimit(t *testing.T) {
 	}
 }
 
+func TestNearestSearchPassesPrefixesAndSkipsEmptyVectorReads(t *testing.T) {
+	f := &nearestFake{}
+	q := newNearestQuery(3)
+	q.PluginPrefix = "/plugin/chat/"
+	q.ExcludePrefix = "archive/"
+	got, err := search.NewFindNearest(f).Execute(t.Context(), nearestVault, q)
+	if err != nil || len(got) != 0 || len(f.coarse) != 1 || len(f.stored) != 0 {
+		t.Fatalf("matches: %v, error: %v, coarse: %v, stored: %v", got, err, f.coarse, f.stored)
+	}
+	if f.coarse[0].PluginPrefix != q.PluginPrefix || f.coarse[0].ExcludePrefix != q.ExcludePrefix {
+		t.Fatalf("coarse query: %+v", f.coarse[0])
+	}
+}
+
+func TestBestSimilarityUsesTheRequestedRecipeAndCandidateLimit(t *testing.T) {
+	f := &nearestFake{}
+	f.holdsSimilarity("river", 1)
+	got, err := search.NewGetBestSimilarity(f).Execute(t.Context(), nearestVault, "model-v2", newVector(1))
+	if err != nil || math.Abs(got-1) > 0.01 || len(f.coarse) != 1 || len(f.stored) != 1 {
+		t.Fatalf("similarity: %v, error: %v, coarse: %v, stored: %v", got, err, f.coarse, f.stored)
+	}
+	if f.coarse[0].Recipe != "model-v2" || f.coarse[0].Limit != 8 || f.stored[0].Recipe != "model-v2" {
+		t.Fatalf("coarse: %v, stored: %v", f.coarse, f.stored)
+	}
+}
+
 func TestANearestSearchReturnsAtMostTheLimitAndPassesTheKinds(t *testing.T) {
 	f := &nearestFake{}
 	for i := range 5 {
