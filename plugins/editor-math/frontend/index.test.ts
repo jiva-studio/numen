@@ -2,6 +2,7 @@ import { parser } from '@lezer/markdown'
 import { createMockPluginContext } from '@numen/plugin-sdk/testing'
 import { describe, expect, it } from 'vitest'
 import { activate } from './index'
+import { createFontSheet } from './lib/fonts'
 
 function getTree(text: string) {
   const plugin = createMockPluginContext()
@@ -12,6 +13,17 @@ function getTree(text: string) {
 }
 
 describe('math in a note', () => {
+  it('shares the formula fonts across shadow roots until the last formula is removed', () => {
+    const useFonts = createFontSheet()
+    const css = '@font-face{font-family:KaTeX_Main;src:url(data:font/woff2;base64,AA==)}'
+    const first = useFonts(document, css + '.katex{color:inherit}')
+    const second = useFonts(document, css)
+    first.dispose()
+    expect(document.head.textContent).toBe(css)
+    second.dispose()
+    expect(document.head.textContent).toBe('')
+  })
+
   it('recognizes a formula between words', () => {
     expect(getTree('The value is $x^2$ today.')).toContain('MathInline')
   })

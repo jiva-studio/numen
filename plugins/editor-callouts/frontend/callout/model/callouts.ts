@@ -1,5 +1,5 @@
 import { syntaxTree } from '@codemirror/language'
-import { StateEffect, StateField, type EditorState, type Range } from '@codemirror/state'
+import { Prec, StateEffect, StateField, type EditorState, type Range } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view'
 import { doc } from '@numen/ui'
 import { editorLivePreview } from '@numen/plugin-sdk'
@@ -115,7 +115,7 @@ export const calloutState = StateField.define<Callouts>({
     return drawCallouts(tr.state, toggled)
   },
   provide: (field) => [
-    EditorView.decorations.from(field, (state) => state.marks),
+    Prec.high(EditorView.decorations.from(field, (state) => state.marks)),
     EditorView.atomicRanges.of((view) => view.state.field(field).hidden),
   ],
 })

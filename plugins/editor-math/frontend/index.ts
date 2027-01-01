@@ -1,7 +1,9 @@
 import { definePlugin, type EditorRenderer, type PluginContext } from '@numen/plugin-sdk'
 import { mathSyntax } from './lib/syntax'
+import { createFontSheet } from './lib/fonts'
 
 function createRenderer(
+  useFonts: ReturnType<typeof createFontSheet>,
   node: string,
   display: EditorRenderer['display'],
   language = '',
@@ -22,18 +24,20 @@ function createRenderer(
       styles.textContent = css.default
       katex.default.render(formula, element, { displayMode: display === 'block', trust: false })
       element.append(styles)
+      return useFonts(element.ownerDocument, css.default)
     },
   }
 }
 
 export function activate(plugin: PluginContext): void {
+  const useFonts = createFontSheet()
   plugin.register.addEditorExtension?.({
     id: 'math',
     syntax: mathSyntax,
     renderers: [
-      createRenderer('MathInline', 'inline'),
-      createRenderer('MathDisplay', 'block'),
-      createRenderer('FencedCode', 'block', 'math'),
+      createRenderer(useFonts, 'MathInline', 'inline'),
+      createRenderer(useFonts, 'MathDisplay', 'block'),
+      createRenderer(useFonts, 'FencedCode', 'block', 'math'),
     ],
   })
 }
