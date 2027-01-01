@@ -41,7 +41,7 @@ func (MockRecognizer) Recognize(ctx context.Context, page image.Image) ([]Block,
 		Text:      MockText,
 		IsHeading: false,
 		Depth:     0,
-		Boxes:     []Box{{Rect: rect, Range: ByteRange{Start: 0, End: len(MockText)}}},
+		Boxes:     []Box{{Rect: rect, Range: ByteRange{Start: 0, End: len(MockText)}, Score: nil}},
 	}}, nil
 }
 

@@ -52,7 +52,9 @@ func (h *textHost) ListTextVersions(_ context.Context, req *connect.Request[v1.L
 func (h *textHost) ReadText(_ context.Context, req *connect.Request[v1.ReadTextRequest]) (*connect.Response[v1.ReadTextResponse], error) {
 	h.vaults = append(h.vaults, req.Header().Get("Numen-Vault"))
 	if req.Msg.GetPageToken() == "" {
-		return connect.NewResponse(&v1.ReadTextResponse{Segments: []*v1.TextSegment{{Text: "one ", Selector: `{"t":[1.5,2]}`}}, NextPageToken: "1"}), nil
+		return connect.NewResponse(&v1.ReadTextResponse{Segments: []*v1.TextSegment{{
+			Text: "one ", Selector: `{"t":[1.5,2]}`, LineConfidence: &v1.TextLineConfidence{Length: 3, Score: 0},
+		}}, NextPageToken: "1"}), nil
 	}
 	return connect.NewResponse(&v1.ReadTextResponse{Segments: []*v1.TextSegment{{Text: "two"}}}), nil
 }
@@ -73,7 +75,7 @@ func TestTextClientSavesListsAndReadsThroughTheHost(t *testing.T) {
 
 	version, err := client.PutVersion(ctx, host.TextPut{
 		Path: "a.pdf", Key: "k", Source: "q/x", Kind: "transcript", InputHash: "i", KeptSegmentCount: 3, IsPartial: true,
-		Segments: []domain.TextSegment{{Text: "Kepler ", Heading: "Orbits", Selector: `{"t":[1.5,2]}`}},
+		Segments: []domain.TextSegment{{Text: "Kepler ", Heading: "Orbits", Selector: `{"t":[1.5,2]}`, LineConfidence: &domain.LineConfidence{Length: 6, Score: 0.5}}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -89,6 +91,9 @@ func TestTextClientSavesListsAndReadsThroughTheHost(t *testing.T) {
 	if version.GetID() != "p/k" || version.Kind != "transcript" || !version.IsPartial || !version.CreateTime.Equal(time.UnixMilli(1_700_000_000_000)) {
 		t.Fatalf("version %+v", version)
 	}
+	if got := segments[0].GetLineConfidence(); got == nil || got.GetLength() != 6 || got.GetScore() != 0.5 {
+		t.Errorf("the host received confidence %v", got)
+	}
 
 	listing, err := client.ListVersions(ctx, "a.pdf")
 	if err != nil || listing.Live != "p/k" || len(listing.Versions) != 1 {
@@ -97,6 +102,10 @@ func TestTextClientSavesListsAndReadsThroughTheHost(t *testing.T) {
 	text, err := host.ReadWholeText(ctx, client, listing.Versions[0])
 	if err != nil || text.Text != "one two" || text.GetSelector(0) != `{"t":[1.5,2]}` {
 		t.Fatalf("read %q (%v)", text.Text, err)
+	}
+	parts := text.GetSegments()
+	if got := parts[0].LineConfidence; got == nil || got.Length != 3 || got.Score != 0 || parts[1].LineConfidence != nil {
+		t.Errorf("confidence of the two segments = %+v", parts)
 	}
 }
 

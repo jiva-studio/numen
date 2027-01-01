@@ -25,6 +25,30 @@ func newRiverScene(t *testing.T) *scene {
 	return s
 }
 
+func TestGetTextRangeLimitsConfidenceToTheRecognizedBytes(t *testing.T) {
+	s := newScene(t)
+	ctx := t.Context()
+	put := s.getScanPut("年末\n\n")
+	put.Segments[0].LineConfidence = &domain.LineConfidence{Length: len("年末"), Score: 0.75}
+	version, err := s.versions.PutVersion(ctx, s.vault, ocr, put)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, start := range []int{len("年"), len("年末")} {
+		got, err := s.versions.Texts.GetTextRange(ctx, s.vault, scanPath, version.GetID(), start, 0)
+		if err != nil || len(got.Segments) != 1 {
+			t.Fatalf("range at %d = %+v, error = %v", start, got, err)
+		}
+		score := got.Segments[0].LineConfidence
+		if start == len("年") && (score == nil || score.Length != len("末") || score.Score != 0.75) {
+			t.Errorf("confidence of the second character = %+v", score)
+		}
+		if start == len("年末") && score != nil {
+			t.Error("the separator has a recognition score")
+		}
+	}
+}
+
 func TestGetTextRangeReturnsTheSegmentsLimitedToTheRange(t *testing.T) {
 	for name, tc := range map[string]struct {
 		start, length int

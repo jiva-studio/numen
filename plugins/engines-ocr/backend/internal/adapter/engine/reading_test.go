@@ -370,6 +370,9 @@ func TestABoxIsAddressedFromThePage(t *testing.T) {
 	if got, want := blocks[0].Boxes[0].Rect, image.Rect(53, 65, 90, 130); got != want {
 		t.Errorf("box = %v, want %v", got, want)
 	}
+	if score := blocks[0].Boxes[0].Score; score == nil || *score != 0.9 {
+		t.Errorf("score = %v, want 0.9", score)
+	}
 }
 
 func TestAPageOfOnePartThatCouldNotBeReadIsAFailure(t *testing.T) {

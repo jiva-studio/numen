@@ -15,4 +15,13 @@ message TextSegment {
   string text = 1;
   string heading = 2;
   string selector = 3;
+  // Confidence of the recognized line, absent when the source has no score.
+  TextLineConfidence line_confidence = 4;
+}
+
+// TextLineConfidence describes the recognized prefix of a segment, excluding
+// separators added when the source joins lines. Length is in UTF-8 bytes.
+message TextLineConfidence {
+  uint32 length = 1;
+  float score = 2;
 }

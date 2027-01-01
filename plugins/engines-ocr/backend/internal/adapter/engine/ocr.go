@@ -198,7 +198,7 @@ func writeLine(line []Line) (string, []Box) {
 			out.WriteString(" ")
 		}
 		pos := out.Len()
-		lineBoxes = append(lineBoxes, Box{Rect: one.Box, Range: ByteRange{Start: pos, End: pos + len(text)}})
+		lineBoxes = append(lineBoxes, Box{Rect: one.Box, Range: ByteRange{Start: pos, End: pos + len(text)}, Score: &one.Score})
 		out.WriteString(text)
 	}
 	return out.String(), lineBoxes

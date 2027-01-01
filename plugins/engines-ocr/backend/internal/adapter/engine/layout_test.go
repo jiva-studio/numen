@@ -120,15 +120,18 @@ func TestAJoinedWordPreservesTheHyphenBoxShorterByTheHyphen(t *testing.T) {
 	// wrote less the mark that was taken out of it.
 	for _, hyphen := range []string{"-", "‐", "‑", "\u00ad"} {
 		t.Run(hyphen, func(t *testing.T) {
-			text, spans := Assemble([]Line{
-				line(0, 0, 100, 20, "Viśvakoṣa"+hyphen),
-				line(0, 40, 200, 60, "ṭīkā follows"),
-			})
+			first := line(0, 0, 100, 20, "Viśvakoṣa"+hyphen)
+			second := line(0, 40, 200, 60, "ṭīkā follows")
+			first.Score, second.Score = 0, 0.875
+			text, spans := Assemble([]Line{first, second})
 			if text != "Viśvakoṣaṭīkā follows" {
 				t.Fatalf("assembled %q", text)
 			}
 			if len(spans) != 2 {
 				t.Fatalf("wrote %d spans, want 2", len(spans))
+			}
+			if spans[0].Score == nil || *spans[0].Score != 0 || spans[1].Score == nil || *spans[1].Score != 0.875 {
+				t.Errorf("line scores = %v, %v, want 0 and 0.875", spans[0].Score, spans[1].Score)
 			}
 			if got := text[spans[0].Range.Start:spans[0].Range.End]; got != "Viśvakoṣa" {
 				t.Errorf("the first box reads %q", got)

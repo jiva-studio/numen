@@ -16,6 +16,7 @@ export interface TextSegment {
   readonly text: string
   readonly heading?: string
   readonly selector?: Selector
+  readonly lineConfidence?: { readonly length: number; readonly score: number }
 }
 
 // TextVersionId names a version among the versions of one file: the plugin id and its key, joined

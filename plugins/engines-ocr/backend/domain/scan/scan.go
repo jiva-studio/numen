@@ -22,6 +22,7 @@ type ByteRange struct {
 type Box struct {
 	Rect  image.Rectangle
 	Range ByteRange
+	Score *float32
 }
 
 // Block is one region of a page, written out.

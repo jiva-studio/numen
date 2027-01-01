@@ -54,6 +54,11 @@ func (u *Versions) PutVersion(ctx context.Context, v domain.Vault, pluginID stri
 	if !u.plugins.IsEnabled(pluginID) {
 		return domain.TextVersion{}, fmt.Errorf("%w: %s", text.ErrNotTextPlugin, pluginID)
 	}
+	for i, segment := range params.Segments {
+		if !segment.LineConfidence.IsValidFor(segment.Text) {
+			return domain.TextVersion{}, fmt.Errorf("%w: invalid line confidence in segment %d", text.ErrInvalidVersion, i)
+		}
+	}
 	return u.saveVersion(ctx, v, newVersion{
 		version: domain.TextVersion{
 			Path: params.Path, PluginID: pluginID, Key: params.Key, Source: params.Source,
@@ -259,7 +264,11 @@ func (u *Versions) CreateEdit(ctx context.Context, v domain.Vault, edit text.Edi
 		return domain.TextVersion{}, fmt.Errorf("%w: version %s of %s", text.ErrNoText, edit.Source, edit.Path)
 	}
 	source := versions[i]
-	return u.saveVersion(ctx, v, newVersion{segments: edit.Segments, version: domain.TextVersion{
+	segments := slices.Clone(edit.Segments)
+	for i := range segments {
+		segments[i].LineConfidence = nil
+	}
+	return u.saveVersion(ctx, v, newVersion{segments: segments, version: domain.TextVersion{
 		Path: edit.Path, PluginID: edit.PluginID, Key: editPrefix + strconv.FormatInt(u.clock.Now().UnixNano(), 36),
 		Source: source.GetID(), Kind: source.Kind, InputHash: source.TextHash,
 	}})

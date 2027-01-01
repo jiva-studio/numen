@@ -37,7 +37,12 @@ describe('the text versions a plugin view reads', () => {
           version,
           segments: [
             { text: 'Good morning.\n', heading: '', selector: '{"t":[0,1.5]}' },
-            { text: 'With heading.\n', heading: 'Intro', selector: '' },
+            {
+              text: 'With heading.\n',
+              heading: 'Intro',
+              selector: '',
+              lineConfidence: { length: 13, score: 0 },
+            },
             { text: 'Bad json.\n', heading: '', selector: '{not-json' },
             { text: 'Null selector.\n', heading: '', selector: 'null' },
             { text: 'Primitive selector.\n', heading: '', selector: '42' },
@@ -54,7 +59,7 @@ describe('the text versions a plugin view reads', () => {
     expect(live?.version.kind).toBe('transcript')
     expect(live?.segments).toStrictEqual([
       { text: 'Good morning.\n', selector: { t: [0, 1.5] } },
-      { text: 'With heading.\n', heading: 'Intro' },
+      { text: 'With heading.\n', heading: 'Intro', lineConfidence: { length: 13, score: 0 } },
       { text: 'Bad json.\n' },
       { text: 'Null selector.\n' },
       { text: 'Primitive selector.\n' },

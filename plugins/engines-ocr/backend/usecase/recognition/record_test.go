@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/progress"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/testsupport"
@@ -43,6 +44,41 @@ func TestNewPageSplitsBlocksByBox(t *testing.T) {
 	}
 	if parts[2].Rects[0] != [4]float32{0, 0.5, 1, 0.75} || len(parts[3].Rects) != 0 {
 		t.Errorf("the second line is %+v and the caption %+v", parts[2], parts[3])
+	}
+}
+
+func TestLineConfidenceSurvivesResumingRecognition(t *testing.T) {
+	zero, score := float32(0), float32(0.875)
+	block := scan.Block{Text: "年末 1986", Boxes: []scan.Box{
+		{Rect: image.Rect(0, 0, 50, 25), Range: scan.ByteRange{Start: 0, End: len("年末")}, Score: &zero},
+		{Rect: image.Rect(0, 25, 50, 50), Range: scan.ByteRange{Start: len("年末 "), End: len("年末 1986")}, Score: &score},
+	}}
+	parts := newPage(image.Rect(0, 0, 100, 100), []scan.Block{block})
+	codec := progressjson.Codec{}
+	raw, err := codec.EncodeRecord(&progress.Record{PageCount: 2, Pages: [][]progress.Part{parts}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, err := codec.ParseRecord(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := getText(codec, rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	segments := text.GetSegments()
+	if len(segments) != 2 || segments[0].Text != "年末 " || segments[1].Text != "1986\n\n" {
+		t.Fatalf("segments = %+v", segments)
+	}
+	for i, want := range []struct {
+		length int
+		score  float32
+	}{{len("年末"), 0}, {len("1986"), 0.875}} {
+		line := segments[i].LineConfidence
+		if line == nil || line.Length != want.length || line.Score != want.score || segments[i].Selector == "" {
+			t.Errorf("segment %d confidence = %+v, selector = %q", i, line, segments[i].Selector)
+		}
 	}
 }
 

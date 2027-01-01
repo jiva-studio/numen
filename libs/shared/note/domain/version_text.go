@@ -2,6 +2,7 @@ package domain
 
 import (
 	"sort"
+	"unicode/utf8"
 )
 
 // Selector locates a segment in the file its text was made from, as JSON text
@@ -12,9 +13,33 @@ type Selector string
 // TextSegment is one segment of a version's text. Heading is the heading the
 // segment opens, and empty for a segment inside one.
 type TextSegment struct {
-	Text     string
-	Heading  string
-	Selector Selector
+	Text           string
+	Heading        string
+	Selector       Selector
+	LineConfidence *LineConfidence
+}
+
+// LineConfidence describes the recognized prefix of a segment in UTF-8 bytes.
+// A nil confidence means the source gave no score.
+type LineConfidence struct {
+	Length int
+	Score  float32
+}
+
+// IsValidFor reports whether the score covers a nonempty run of whole characters.
+func (c *LineConfidence) IsValidFor(text string) bool {
+	if c == nil {
+		return true
+	}
+	return c.Score >= 0 && c.Score <= 1 && c.Length > 0 && c.Length <= len(text) &&
+		(c.Length == len(text) || utf8.RuneStart(text[c.Length]))
+}
+
+func (c *LineConfidence) getRange(start, end int) *LineConfidence {
+	if c == nil || start >= c.Length {
+		return nil
+	}
+	return &LineConfidence{Length: min(end, c.Length) - start, Score: c.Score}
 }
 
 // VersionText is a version's text as one string, and the segments it was given
@@ -99,7 +124,9 @@ func (t VersionText) GetSegmentsIn(rangeStart, rangeEnd int) []TextSegment {
 		if start >= end {
 			continue
 		}
-		s.Text = s.Text[start-t.offsets[i] : end-t.offsets[i]]
+		from, to := start-t.offsets[i], end-t.offsets[i]
+		s.Text = s.Text[from:to]
+		s.LineConfidence = s.LineConfidence.getRange(from, to)
 		out = append(out, s)
 	}
 	return out

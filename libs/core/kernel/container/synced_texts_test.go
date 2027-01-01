@@ -339,6 +339,33 @@ func (d *syncedDevice) listTexts(t *testing.T) []string {
 	return textstore.NewStores(d.db.DB, d.vault).ListFiles(t)
 }
 
+func TestLineConfidenceSynchronizesWithTheTextFile(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	computer := openSyncedDevice(t, shoreModel{t: t}, getSharedFiles())
+	computer.index(t)
+	stores := textstore.NewStores(computer.db.DB, computer.vault)
+	texts := textversiontest.NewVersionsOfAnyPlugin(stores.Versions, stores.Files, stores.Readers, stores.Clock)
+	content := getSharedFiles()[tidesPath]
+	put := plugin.TextPut{
+		Path: tidesPath, Key: "pages", Kind: "recognition", InputHash: domain.HashContent([]byte(content)), InputSize: int64(len(content)),
+		Segments: []domain.TextSegment{
+			{Text: "First ", Selector: `{"page":1}`, LineConfidence: &domain.LineConfidence{Length: 5, Score: 0}},
+			{Text: "Second\n\n", Selector: `{"page":1}`, LineConfidence: &domain.LineConfidence{Length: 6, Score: 0.875}},
+		},
+	}
+	version, err := texts.PutVersion(ctx, computer.vault, bookReader, put)
+	if err != nil {
+		t.Fatal(err)
+	}
+	phone := openPhone(t, getSharedFiles())
+	phone.receive(t, computer)
+	page, err := phone.parts.TextVersions.Texts.GetTextPage(ctx, phone.vault, tidesPath, version.GetID(), "")
+	if err != nil || !reflect.DeepEqual(page.Segments, put.Segments) {
+		t.Fatalf("phone segments = %+v, error = %v", page.Segments, err)
+	}
+}
+
 func TestTheTextsOfAComputerAreFoundOnAPhoneWithoutAReader(t *testing.T) {
 	t.Parallel()
 	for _, one := range []struct {
