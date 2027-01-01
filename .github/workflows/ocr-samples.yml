@@ -1,0 +1,75 @@
+name: Measure OCR line scores
+on:
+  push:
+    branches: [ci/4863-ocr-samples]
+permissions:
+  contents: read
+jobs:
+  measures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: plugins/engines-ocr/go.mod
+          cache: false
+      - name: Prepare project fixtures and reference lines
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils python3-pil fonts-dejavu-core
+          mkdir -p "$RUNNER_TEMP/samples"
+          for pdf in tests/e2e/desktop/fixtures/*.pdf plugins/engines-ocr/backend/internal/adapter/document/testdata/scan.pdf; do
+            page="$RUNNER_TEMP/samples/$(basename "$pdf" .pdf)"
+            pdftoppm -singlefile -png -r 300 "$pdf" "$page"
+            pdftotext -layout -f 1 -l 1 "$pdf" "$page.txt"
+          done
+          /usr/bin/python3 - <<'PY'
+          import os, pathlib, random
+          from PIL import Image, ImageDraw, ImageFont, ImageFilter
+          samples = pathlib.Path(os.environ['RUNNER_TEMP']) / 'samples'
+          rng = random.Random(4863)
+          for i, text in enumerate(['1986','93800124','x:=f(42);','The words of a scanned document','Год рождения 1986','1970-01-01','987/65-A','wo¤rda wo§rdb wo¥rdc']):
+              image = Image.new('L', (1000, 150), 255)
+              ImageDraw.Draw(image).text((30, 40), text, fill=0, font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 42))
+              variants = {'clean': image, 'blur': image.filter(ImageFilter.GaussianBlur(3)), 'faint': image.point(lambda v: 200+v//5)}
+              for name, sample in variants.items():
+                  path = samples / f'line-{i}-{name}'
+                  sample.save(path.with_suffix('.png'))
+                  path.with_suffix('.txt').write_text(text)
+          for i in range(6):
+              image = Image.new('L', (1000, 150), 255)
+              draw = ImageDraw.Draw(image)
+              for _ in range(80):
+                  x, y = rng.randrange(1000), rng.randrange(35, 105)
+                  draw.line((x, y, x + rng.randrange(-15, 15), y + rng.randrange(15, 32)), fill=0, width=3)
+              image.save(samples / f'line-noise-{i}.png')
+              (samples / f'line-noise-{i}.txt').write_text('')
+          PY
+      - name: Fetch the runtime and default models declared by the plugin
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, subprocess, tarfile
+          dependencies = {d['id']: d for d in json.load(open('plugins/engines-ocr/manifest.json'))['dependencies']}
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          for key, name in [('onnxruntime','runtime.tgz'), ('pp-doclayout','pp-doclayout.onnx'), ('pp-ocr-det','pp-ocr-det.onnx'), ('rec-pp-ocrv6-tiny','pp-ocr-rec.onnx')]:
+              entry = dependencies[key]
+              if key == 'onnxruntime':
+                  entry = next(source for source in entry['sources'] if source['platform'] == 'linux/amd64')
+              path = root / name
+              for url in entry['sourceUrls']:
+                  if subprocess.call(['curl','--fail','--location','--retry','2','--max-time','100','-sS',url,'-o',path]) == 0 and hashlib.sha256(path.read_bytes()).hexdigest() == entry['checksumSha256']:
+                      break
+              else:
+                  raise RuntimeError(f'Cannot fetch verified {key}')
+              if key == 'onnxruntime':
+                  with tarfile.open(path) as tar:
+                      data = next(tar.extractfile(f).read() for f in tar if f.isfile() and 'libonnxruntime.so.' in f.name)
+                  assert hashlib.sha256(data).hexdigest() == entry['memberSha256']
+                  (root / 'libonnxruntime.so').write_bytes(data)
+          PY
+      - name: Run the project recognizer
+        working-directory: plugins/engines-ocr
+        run: go test -v ./backend/internal/adapter/engine -run '^TestMeasureLineScores$' -count=1
