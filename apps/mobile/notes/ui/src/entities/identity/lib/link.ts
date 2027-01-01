@@ -31,7 +31,3 @@ export interface PhoneLink {
   readonly accountFingerprint: string
   readonly reason: LinkReason | undefined
 }
-
-/** Whether the link is over: linked, or failed. */
-export const isLinkEnded = (link: PhoneLink): boolean =>
-  link.phase === 'linked' || link.phase === 'failed'

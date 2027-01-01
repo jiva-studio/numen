@@ -1,6 +1,5 @@
 /** The session of a link reads the link the core holds and passes the answers of the person on, against the real store. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { runInBackground } from '@numen/ui'
 import { createIdentityStore, type LinkRole } from '@/entities/identity'
 import {
   createIdentityClient,
@@ -35,22 +34,6 @@ describe('createLinkSession', () => {
     expect(startLink).toHaveBeenCalledWith('host', 'show', '')
   })
 
-  it('reports a link that waits 15 seconds for its channel as stalled and cancels it', async () => {
-    const waiting = createLinkInfo({ phase: 'waitingForChannel', qrText: '' })
-    const cancelLink = vi.fn(() => ok(undefined))
-    const { session } = openSession({
-      startLink: () => ok(waiting),
-      getLink: () => ok(waiting),
-      cancelLink,
-    })
-    await session.start('show')
-    await vi.advanceTimersByTimeAsync(14000)
-    expect(session.isStalled.value).toBe(false)
-    await vi.advanceTimersByTimeAsync(1500)
-    expect(session.isStalled.value).toBe(true)
-    expect(cancelLink).toHaveBeenCalledOnce()
-  })
-
   it('starts the same link again on retry', async () => {
     const startLink = vi.fn(() => ok(createLinkInfo()))
     const { session } = openSession({ startLink, getLink: () => ok(createLinkInfo()) })
@@ -60,22 +43,38 @@ describe('createLinkSession', () => {
     expect(startLink).toHaveBeenLastCalledWith('joiner', 'scan', 'numen://x')
   })
 
-  it('starts a link and reads it again every half second until it ends', async () => {
-    const getLink = vi.fn(() => ok(createLinkInfo()))
-    const { session } = openSession({ startLink: () => ok(createLinkInfo()), getLink })
+  it('waits for the stalled link to be cancelled once before retrying', async () => {
+    const waiting = createLinkInfo({ phase: 'waitingForChannel', qrText: '' })
+    let release: () => void = () => undefined
+    const cancelled = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const cancelLink = vi.fn(async () => {
+      await cancelled
+      return ok(undefined)
+    })
+    const startLink = vi.fn(() => ok(waiting))
+    const { session } = openSession({ startLink, getLink: () => ok(waiting), cancelLink })
     await session.start('show')
-    await vi.advanceTimersByTimeAsync(1500)
-    expect(getLink).toHaveBeenCalledTimes(3)
-    expect(session.link.value?.qrText).toBe(createLinkInfo().qrText)
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(session.isStalled.value).toBe(true)
+    const retry = session.retry()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(cancelLink).toHaveBeenCalledOnce()
+    expect(startLink).toHaveBeenCalledOnce()
+    release()
+    await retry
+    expect(startLink).toHaveBeenCalledTimes(2)
+    expect(session.isStalled.value).toBe(false)
   })
 
-  it('stops reading once the link failed', async () => {
+  it('shows the failure of the link', async () => {
     const failed = createLinkInfo({ phase: 'failed', reason: 'declined' })
     const getLink = vi.fn(() => ok(failed))
     const { session } = openSession({ startLink: () => ok(createLinkInfo()), getLink })
     await session.start('show')
-    await vi.advanceTimersByTimeAsync(2000)
-    expect(getLink).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(session.link.value).toStrictEqual(failed)
   })
 
   it('shows the refusal of a start and holds no link', async () => {
@@ -178,35 +177,11 @@ describe('createLinkSession', () => {
     expect(getLink).toHaveBeenCalledTimes(2)
   })
 
-  it('drops an answer to an older read when a newer one came', async () => {
-    const resolvers: Array<(info: ReturnType<typeof createLinkInfo>) => void> = []
-    const getLink = vi.fn(
-      () =>
-        new Promise<{ ok: true; value: ReturnType<typeof createLinkInfo> }>((resolve) =>
-          resolvers.push((value) => resolve({ ok: true as const, value })),
-        ),
-    )
-    const { session } = openSession({ startLink: () => ok(createLinkInfo()), getLink })
-    await session.start('show')
-    await vi.advanceTimersByTimeAsync(500)
-    runInBackground(session.answers.decide(true), () => undefined)
-    await vi.advanceTimersByTimeAsync(0)
-    expect(resolvers).toHaveLength(2)
-    resolvers[1]?.(createLinkInfo({ phase: 'confirmPeer' }))
-    await vi.advanceTimersByTimeAsync(0)
-    resolvers[0]?.(createLinkInfo({ phase: 'waitingForChannel' }))
-    await vi.advanceTimersByTimeAsync(0)
-    expect(session.link.value?.phase).toBe('confirmPeer')
-  })
-
-  it('reports the link as stalled and stops reading after the reads keep failing', async () => {
+  it('shows the stalled state after the reads keep failing', async () => {
     const getLink = vi.fn(() => Promise.reject<never>(new Error('down')))
     const { session } = openSession({ startLink: () => ok(createLinkInfo()), getLink })
     await session.start('show')
-    await vi.advanceTimersByTimeAsync(10_000)
+    await vi.advanceTimersByTimeAsync(3000)
     expect(session.isStalled.value).toBe(true)
-    const reads = getLink.mock.calls.length
-    await vi.advanceTimersByTimeAsync(5000)
-    expect(getLink.mock.calls.length).toBe(reads)
   })
 })

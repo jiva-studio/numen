@@ -10,6 +10,8 @@ import type { PhoneLink } from '../lib/link'
 import { runChange } from './change'
 import { describeFailure, runCall } from './failure'
 
+export { createLinkPoll } from '@numen/core-client'
+
 export interface LinkApi {
   /** Starts the link of a new device: the phone shows its QR code once the account server gave the link a channel. */
   showCode(): Promise<Result<PhoneLink, string>>
