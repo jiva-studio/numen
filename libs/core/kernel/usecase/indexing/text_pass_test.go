@@ -143,11 +143,11 @@ func TestDiscoveryReportsReadAndWriteFailuresBeforeRemovingOldFiles(t *testing.T
 	}
 }
 
-func TestDiscoveryKeepsOnlyRecognizedNotesAndCutsOnlyTheirOldRecipes(t *testing.T) {
+func TestDiscoverySelectsRecognizedNotesWithOldRecipes(t *testing.T) {
 	index := &textPassIndex{
 		recognized: []source.Text{{FileStat: domain.FileStat{Path: "known.md"}}, {FileStat: domain.FileStat{Path: "gone.md"}}},
-		stats: map[string]domain.FileStat{"known.md": {Path: "known.md"}, "plain.md": {Path: "plain.md"}},
-		other: []string{"known.md", "plain.md", "gone.md"},
+		stats:      map[string]domain.FileStat{"known.md": {Path: "known.md"}, "plain.md": {Path: "plain.md"}},
+		other:      []string{"known.md", "plain.md", "gone.md"},
 	}
 	v := libraryfake.GetFirst()
 	stats, err := (discoverer{records: index}).readNoteStats(t.Context(), v)
@@ -184,7 +184,7 @@ func TestDiscoveryDistinguishesTouchedFilesFromChangedContent(t *testing.T) {
 	}
 }
 
-func TestCuttingRereadsOnlyNotesWhoseVersionWasIndexed(t *testing.T) {
+func TestTextPassRereadsOnlyNotesWhoseVersionWasIndexed(t *testing.T) {
 	shelf := libraryfake.NewLibrary()
 	shelf.Put("note.md", domain.KindNote, []byte("note"), 1)
 	for _, producer := range []string{"", "ocr/scan"} {
@@ -205,7 +205,7 @@ func TestCuttingRereadsOnlyNotesWhoseVersionWasIndexed(t *testing.T) {
 	}
 }
 
-func TestCuttingSkipsRepeatedAndExcludedSourcesAcrossQueries(t *testing.T) {
+func TestTextPassSkipsRepeatedAndExcludedSourcesAcrossQueries(t *testing.T) {
 	shelf := libraryfake.NewLibrary()
 	shelf.Put("book.pdf", domain.KindFile, []byte("book"), 1)
 	shelf.Put("skip.pdf", domain.KindFile, []byte("skip"), 1)
@@ -224,7 +224,7 @@ func TestCuttingSkipsRepeatedAndExcludedSourcesAcrossQueries(t *testing.T) {
 	}
 }
 
-func TestCuttingDistinguishesVanishingFilesFromUnreadableFiles(t *testing.T) {
+func TestTextPassDistinguishesVanishingFilesFromUnreadableFiles(t *testing.T) {
 	shelf := libraryfake.NewLibrary()
 	shelf.Put("book.pdf", domain.KindFile, []byte("book"), 1)
 	failure := errors.New("cannot read")

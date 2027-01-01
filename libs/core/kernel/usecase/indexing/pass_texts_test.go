@@ -59,7 +59,7 @@ func TestTextPassReportsFailureToOpenTheVaultWithoutStartingTheWalk(t *testing.T
 	}
 }
 
-func TestCuttingOneSourceReportsTheFailureAtItsPath(t *testing.T) {
+func TestTextPassReportsThePathOfTheFailedSource(t *testing.T) {
 	s := newSession(false)
 	p, _ := newTextPass(s, s.steps)
 	failure := errors.New("cannot open vault")

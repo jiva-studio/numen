@@ -74,7 +74,7 @@ func TestMoveFollowerSkipsTheIndexWithoutBothSidesOfAMove(t *testing.T) {
 	follower := moveFollower{keys: index, mover: index}
 	v := libraryfake.GetFirst()
 	for _, tc := range []struct {
-		gone []string
+		gone  []string
 		added []domain.FileStat
 	}{
 		{gone: []string{"old.pdf"}},
