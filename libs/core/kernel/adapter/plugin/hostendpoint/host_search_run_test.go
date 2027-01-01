@@ -132,6 +132,54 @@ func TestASearchRoundTripsItsStateAndAnotherPluginCannotReadIt(t *testing.T) {
 	}
 }
 
+func TestSearchPagesRejectAnInvalidTokenAndContinueFromTheReturnedToken(t *testing.T) {
+	fakeCallers, _ := newRunCallers(t)
+	client := newSearchRunClient(t, fakeCallers, "token-a")
+	ctx := t.Context()
+	started, err := client.StartSearch(ctx, connect.NewRequest(&v1.StartSearchRequest{Query: `words("tide")`}))
+	if err != nil || started.Msg.GetId() == "" {
+		t.Fatalf("start = %v, error = %v", started, err)
+	}
+	id := started.Msg.GetId()
+	first, err := client.GetSearch(ctx, connect.NewRequest(&v1.GetSearchRequest{Id: id, WaitMs: 30000, PageSize: 1}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := first.Msg.GetSearch()
+	if page.GetNextPageToken() == "" || len(page.GetResults()) != 1 || page.GetResults()[0].GetPath() != "books/Tides.pdf" {
+		t.Fatalf("first page = %v", page)
+	}
+	bad, err := client.GetSearch(ctx, connect.NewRequest(&v1.GetSearchRequest{Id: id, PageToken: "invalid"}))
+	if err != nil || bad.Msg.GetError() != v1.ErrorCode_ERROR_CODE_INVALID || bad.Msg.GetSearch() != nil {
+		t.Errorf("invalid token: response = %v, error = %v", bad, err)
+	}
+	next, err := client.GetSearch(ctx, connect.NewRequest(&v1.GetSearchRequest{Id: id, PageSize: 1, PageToken: page.GetNextPageToken()}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := next.Msg.GetSearch()
+	if last.GetNextPageToken() != "" || len(last.GetResults()) != 1 || last.GetResults()[0].GetPath() != "notes/Sea.md" {
+		t.Errorf("last page = %v", last)
+	}
+}
+
+func TestSearchRunOperationsHandleAnUnavailableService(t *testing.T) {
+	client := newSearchRunClient(t, newSearchCallers(nil), "token-a")
+	ctx := t.Context()
+	get, err := client.GetSearch(ctx, connect.NewRequest(&v1.GetSearchRequest{Id: "a"}))
+	if err != nil || get.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE {
+		t.Errorf("get = %v, error = %v", get, err)
+	}
+	remove, err := client.DeleteSearch(ctx, connect.NewRequest(&v1.DeleteSearchRequest{Id: "a"}))
+	if err != nil || remove.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE {
+		t.Errorf("delete = %v, error = %v", remove, err)
+	}
+	list, err := client.ListSearchFunctions(ctx, connect.NewRequest(&v1.ListSearchFunctionsRequest{}))
+	if err != nil || list.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE {
+		t.Errorf("list = %v, error = %v", list, err)
+	}
+}
+
 func TestAProblemOverARangeArrivesWithItsEnd(t *testing.T) {
 	problem := searchquery.Problem{
 		Position: searchquery.Position{Line: 1, Column: 17}, End: searchquery.Position{Line: 1, Column: 22},

@@ -145,6 +145,69 @@ func TestAHostShowingNoVaultAnswersNoVaultForTheStore(t *testing.T) {
 	}
 }
 
+func TestStoreOperationsReturnNoVaultWhenNothingIsOpen(t *testing.T) {
+	h := newStoreHost(t)
+	h.vault.mu.Lock()
+	h.vault.vault = nil
+	h.vault.mu.Unlock()
+	client := h.newClient("token-a")
+	ctx := t.Context()
+	list, err := client.ListStoreFiles(ctx, connect.NewRequest(&v1.ListStoreFilesRequest{}))
+	if err != nil || list.Msg.GetError() != noStoreVault || len(list.Msg.GetFiles()) != 0 {
+		t.Errorf("list = %v, error = %v", list, err)
+	}
+	appendFile, err := client.AppendStoreFile(ctx, connect.NewRequest(&v1.AppendStoreFileRequest{Name: "a"}))
+	if err != nil || appendFile.Msg.GetError() != noStoreVault {
+		t.Errorf("append = %v, error = %v", appendFile, err)
+	}
+	write, err := client.WriteStoreFile(ctx, connect.NewRequest(&v1.WriteStoreFileRequest{Name: "a"}))
+	if err != nil || write.Msg.GetError() != noStoreVault {
+		t.Errorf("write = %v, error = %v", write, err)
+	}
+	remove, err := client.DeleteStoreFile(ctx, connect.NewRequest(&v1.DeleteStoreFileRequest{Name: "a"}))
+	if err != nil || remove.Msg.GetError() != noStoreVault {
+		t.Errorf("delete = %v, error = %v", remove, err)
+	}
+	rename, err := client.RenameStoreFile(ctx, connect.NewRequest(&v1.RenameStoreFileRequest{From: "a", To: "b"}))
+	if err != nil || rename.Msg.GetError() != noStoreVault {
+		t.Errorf("rename = %v, error = %v", rename, err)
+	}
+}
+
+func TestStoreOperationsRejectAnUnknownVaultBeforeOpeningTheFolder(t *testing.T) {
+	h := newStoreHost(t)
+	client := h.newClient("token-a")
+	ctx := t.Context()
+	list := connect.NewRequest(&v1.ListStoreFilesRequest{})
+	list.Header().Set("Numen-Vault", "unknown")
+	if _, err := client.ListStoreFiles(ctx, list); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("list: error = %v", err)
+	}
+	write := connect.NewRequest(&v1.WriteStoreFileRequest{Name: "a", Content: []byte("content")})
+	write.Header().Set("Numen-Vault", "unknown")
+	if _, err := client.WriteStoreFile(ctx, write); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("write: error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(h.vault.storeRoot, ".numen", "md.numen.a", "a")); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("file in the shown vault: %v", err)
+	}
+}
+
+func TestStoreOperationsSurfaceFolderFailures(t *testing.T) {
+	h := newStoreHost(t)
+	h.vault.mu.Lock()
+	h.vault.storeRoot = ""
+	h.vault.mu.Unlock()
+	client := h.newClient("token-a")
+	ctx := t.Context()
+	if _, err := client.ListStoreFiles(ctx, connect.NewRequest(&v1.ListStoreFilesRequest{})); connect.CodeOf(err) != connect.CodeInternal {
+		t.Errorf("list: error = %v", err)
+	}
+	if _, err := client.WriteStoreFile(ctx, connect.NewRequest(&v1.WriteStoreFileRequest{Name: "a"})); connect.CodeOf(err) != connect.CodeInternal {
+		t.Errorf("write: error = %v", err)
+	}
+}
+
 func TestStoreWriteReplacesAndDeleteRemovesFile(t *testing.T) {
 	h := newStoreHost(t)
 	client := h.newClient("token-a")
