@@ -19,7 +19,7 @@ export function useProblems(
   readonly sources: ComputedRef<ProblemSources>
   readonly problems: ComputedRef<readonly Problem[]>
 } {
-  const { lines } = usePluginHealth(apis.health)
+  const { lines, cleared } = usePluginHealth(apis.health)
   const sources = computed<ProblemSources>(() => {
     const sync = getSync()
     return {
@@ -29,6 +29,7 @@ export function useProblems(
       subscription: apis.subscription.current.value,
       isSubscriptionConfirmed: apis.subscription.isConfirmed.value,
       health: lines.value,
+      clearedHealth: cleared.value,
     }
   })
   return { sources, problems: computed(() => getProblems(sources.value)) }

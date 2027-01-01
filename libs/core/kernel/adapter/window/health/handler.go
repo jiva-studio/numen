@@ -20,7 +20,7 @@ import (
 
 // Items is the health items of every plugin.
 type Items interface {
-	Watch(ctx context.Context) <-chan []plugin.HealthItem
+	WatchReports(ctx context.Context) <-chan []plugin.HealthItem
 }
 
 // Report puts a health item in the list as the plugin's. It returns plugin.ErrInvalidHealth for an item
@@ -90,7 +90,7 @@ func (h *Handler) WatchHealth(
 	ctx context.Context, _ *connect.Request[v1.WatchHealthRequest], out *connect.ServerStream[v1.WatchHealthResponse],
 ) error {
 	return watchstream.RunWatch(ctx, out, watchstream.ResendInterval, watchstream.GetLastOrEmpty, func(ctx context.Context, send func(*v1.WatchHealthResponse) error) error {
-		watch := h.items.Watch(ctx)
+		watch := h.items.WatchReports(ctx)
 		for {
 			select {
 			case <-ctx.Done():

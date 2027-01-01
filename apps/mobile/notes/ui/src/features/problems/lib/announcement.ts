@@ -30,7 +30,9 @@ function getProblemEvent(problem: Problem, health: readonly HealthLine[]): strin
 
 function isOver(event: string, sources: ProblemSources, seen: readonly string[]): boolean {
   if (event === SYNC_PROBLEM) return sources.identity !== null && !sources.syncProblem
-  if (event !== SUBSCRIPTION_ENDED && event !== SUBSCRIPTION_PAYMENT) return seen.includes(event)
+  if (event !== SUBSCRIPTION_ENDED && event !== SUBSCRIPTION_PAYMENT) {
+    return seen.includes(event) || sources.clearedHealth?.includes(event) === true
+  }
   return (
     sources.subscription !== undefined && (sources.isSubscriptionConfirmed || seen.includes(event))
   )

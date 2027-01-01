@@ -43,7 +43,7 @@ type PluginSupervision struct {
 	Endpoint         *supervision.Slot[supervision.HostEndpoint]
 	Dependencies     *supervision.Slot[supervision.Dependencies]
 	Storage          *storage.Storage
-	Health           *plugin.HealthList
+	Health           *supervision.HealthList
 	clock            machineport.Clock
 	libraries        map[string]string
 	account          *identity.Account
@@ -66,7 +66,7 @@ func newPluginRoles(clock PluginClock, target, build string, dirs ...string) (*P
 	services := supervision.NewServices(mode, endpoint.Get, dependencies.Get)
 	services.SetStore(machineadapter.GetStore())
 	sups := supervision.NewSupervisors(errs.Report, services.ClearPlugin)
-	health := plugin.NewHealthList()
+	health := supervision.NewHealthList()
 	var sink pluginport.HealthSink = health
 	failures := supervision.NewFailures(sups, clock, errs, sink)
 	core := manifest.CoreClaims{SearchFunctions: searchquerydomain.ListFunctionNames(searchquerydomain.GetBuiltinCatalog())}

@@ -11,7 +11,11 @@ const LIMIT = {
   text: 'Monthly limit reached until 1 January 2027',
 }
 
-function createHealthCore(items: readonly (typeof LIMIT & { params?: Record<string, string> })[]) {
+const HEALTH_OK = 1
+
+function createHealthCore(
+  items: readonly (typeof LIMIT & { params?: Record<string, string>; severity?: number })[],
+) {
   const streams: AbortSignal[] = []
   const transport = createCoreTransport({
     pluginHealth: {
@@ -31,6 +35,22 @@ afterEach(() => {
 })
 
 describe('the text of a health item', () => {
+  it('passes a confirmed clear to announcements and keeps it out of the problems list', async () => {
+    const core = createHealthCore([
+      { ...LIMIT, severity: HEALTH_OK, text: '' },
+      { ...LIMIT, key: 'network' },
+    ])
+    const stop = core.api.followHealthLines()
+    try {
+      await expect
+        .poll(() => core.api.known.value.map((line) => line.key))
+        .toStrictEqual(['network'])
+      expect(core.api.cleared.value).toStrictEqual(['org.example.compute/limit'])
+    } finally {
+      stop()
+    }
+  })
+
   it('is the sentence of the key in the current language', async () => {
     setPluginLocales(
       [

@@ -54,6 +54,18 @@ function listTitles(launches: readonly (readonly ProblemSources[])[]): readonly 
 }
 
 describe('the announcement of a problem', () => {
+  it('announces a returned problem after its plugin confirmed the clear at startup', () => {
+    const full = { ...NOTHING, health: [FULL] }
+    const cleared = { ...NOTHING, clearedHealth: [FULL.id] }
+    expect(listTitles([[full], [NOT_READ, cleared, full]])).toStrictEqual([FULL.text, FULL.text])
+  })
+
+  it('keeps the announcement of a different problem with the same key', () => {
+    const full = { ...NOTHING, health: [FULL] }
+    const cleared = { ...NOTHING, clearedHealth: ['org.example.other/' + FULL.key] }
+    expect(listTitles([[full], [NOT_READ, cleared, full]])).toStrictEqual([FULL.text])
+  })
+
   it('is made once while the problem lasts, also over several launches', () => {
     const launch = [
       NOT_READ,
