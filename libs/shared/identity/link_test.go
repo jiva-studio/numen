@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -97,6 +98,18 @@ func TestLinkPayload_TextHasTheFrozenShape(t *testing.T) {
 	}
 }
 
+func TestParseLinkPayload_PreservesTheQueryEscapeError(t *testing.T) {
+	t.Parallel()
+	payload := identity.LinkPayload{Version: 1, Channel: linkChannelID()}
+	_, err := identity.ParseLinkPayload(payload.Text() + "&h=%ZZ")
+	if !errors.Is(err, identity.ErrLinkPayload) {
+		t.Fatalf("ParseLinkPayload() error = %v, want ErrLinkPayload", err)
+	}
+	if escape, ok := errors.AsType[url.EscapeError](err); !ok || escape != "%ZZ" {
+		t.Errorf("ParseLinkPayload() error = %v, want the invalid escape %%ZZ", err)
+	}
+}
+
 func TestParseLinkPayload_RefusesWhatIsNotAVersionOneLink(t *testing.T) {
 	t.Parallel()
 	_, payload, err := identity.NewLinkDisplayer(rand.Reader, linkChannelID(), "")
@@ -117,7 +130,6 @@ func TestParseLinkPayload_RefusesWhatIsNotAVersionOneLink(t *testing.T) {
 		"no version":                             strings.Replace(good, "v=1&", "", 1),
 		"extra field":                            good + "&x=1",
 		"duplicate version":                      good + "&v=1",
-		"invalid query escape":                   good + "&h=%ZZ",
 		"short secret":                           before("&s=") + "&s=" + enc.EncodeToString(make([]byte, 15)),
 		"long secret":                            before("&s=") + "&s=" + enc.EncodeToString(make([]byte, 17)),
 		"short channel":                          strings.Replace(good, "c="+enc.EncodeToString(payload.Channel[:]), "c="+enc.EncodeToString(make([]byte, 15)), 1),
