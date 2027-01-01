@@ -5,6 +5,9 @@ import { createMockHostServices, createMockPluginContext } from '@numen/plugin-s
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { activate } from './index'
 
+Range.prototype.getClientRects = () => Object.assign([], { item: () => null })
+Range.prototype.getBoundingClientRect = () => new DOMRect()
+
 const files: VaultAttachments = {
   list: async () => [],
   readBytes: async () => asValue(new Uint8Array()),
