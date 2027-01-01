@@ -113,8 +113,8 @@ func TestReferenceReadsReturnCancellationBeforeAndAfterVaultLookup(t *testing.T)
 		if types, err := q.GetTypes(ctx, vaultOne, paths); !errors.Is(err, context.Canceled) || types != nil {
 			t.Errorf("%s GetTypes = %v, %v", stage, types, err)
 		}
-		if _, err := q.GetOpeningNote(t.Context(), vaultOne); err != nil {
-			t.Fatal(err)
+		if _, found, err := q.GetOpeningNote(t.Context(), vaultOne); err != nil || !found {
+			t.Fatalf("opening note found = %v, err = %v", found, err)
 		}
 	}
 	if _, err := q.GetHeadings(ctx, vaultOne, paths); !errors.Is(err, context.Canceled) {
