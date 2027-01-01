@@ -94,7 +94,9 @@ func TestAbsentFilesRoundTripMetadataAndCompletionTime(t *testing.T) {
 		t.Errorf("put = %v, %v, files = %+v", written, err, absent.files)
 	}
 	page, err := handler.ListAbsentFiles(ctx, connect.NewRequest(&v1.ListAbsentFilesRequest{}))
-	if err != nil || len(page.Msg.GetFiles()) != 1 || page.Msg.GetFiles()[0].GetPath() != file.GetPath() || page.Msg.GetFiles()[0].GetHash() != file.GetHash() || page.Msg.GetFiles()[0].GetSize() != file.GetSize() || page.Msg.GetFiles()[0].GetModifiedUnixMs() != file.GetModifiedUnixMs() {
+	if err != nil || len(page.Msg.GetFiles()) != 1 || page.Msg.GetFiles()[0].GetPath() != file.GetPath() ||
+		page.Msg.GetFiles()[0].GetHash() != file.GetHash() || page.Msg.GetFiles()[0].GetSize() != file.GetSize() ||
+		page.Msg.GetFiles()[0].GetModifiedUnixMs() != file.GetModifiedUnixMs() {
 		t.Errorf("list = %v, %v", page, err)
 	}
 	complete, err := handler.CompleteAbsentFiles(ctx, connect.NewRequest(&v1.CompleteAbsentFilesRequest{CompleteUnixMs: 4321}))

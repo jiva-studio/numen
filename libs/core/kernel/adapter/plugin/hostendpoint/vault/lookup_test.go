@@ -173,12 +173,16 @@ func TestMetadataPagesPreserveTheCursorAndRejectInvalidQueries(t *testing.T) {
 	ctx := t.Context()
 	req := connect.NewRequest(&v1.ReadFrontmatterRequest{PageToken: "before.md", PageSize: 5, Keys: []string{"title"}})
 	page, err := handler.ReadFrontmatter(ctx, req)
-	if err != nil || len(page.Msg.GetNotes()) != 1 || string(page.Msg.GetNotes()[0].GetValues()) != "{\"title\":\"Alpha\"}" || page.Msg.GetNextPageToken() != "a.md" || page.Msg.GetCursor().GetSeq() != 9 || index.frontmatterQuery.After != "before.md" || index.frontmatterQuery.Limit != 5 {
+	if err != nil || len(page.Msg.GetNotes()) != 1 || string(page.Msg.GetNotes()[0].GetValues()) != "{\"title\":\"Alpha\"}" ||
+		page.Msg.GetNextPageToken() != "a.md" || page.Msg.GetCursor().GetSeq() != 9 ||
+		index.frontmatterQuery.After != "before.md" || index.frontmatterQuery.Limit != 5 {
 		t.Errorf("frontmatter = %v, %v, query = %+v", page, err, index.frontmatterQuery)
 	}
 	changes := connect.NewRequest(&v1.ListFileChangesRequest{Since: &v1.FileChangeCursor{FeedId: "feed", Seq: 9}, Limit: 8})
 	feed, err := handler.ListFileChanges(ctx, changes)
-	if err != nil || len(feed.Msg.GetChanges()) != 1 || feed.Msg.GetChanges()[0].GetSourceId() != 4 || feed.Msg.GetChanges()[0].GetMtime() != 123 || feed.Msg.GetNext().GetSeq() != 11 || !feed.Msg.GetHasMore() || index.changeQuery.Since.Seq != 9 || index.changeQuery.Limit != 8 {
+	if err != nil || len(feed.Msg.GetChanges()) != 1 || feed.Msg.GetChanges()[0].GetSourceId() != 4 ||
+		feed.Msg.GetChanges()[0].GetMtime() != 123 || feed.Msg.GetNext().GetSeq() != 11 ||
+		!feed.Msg.GetHasMore() || index.changeQuery.Since.Seq != 9 || index.changeQuery.Limit != 8 {
 		t.Errorf("changes = %v, %v, query = %+v", feed, err, index.changeQuery)
 	}
 	index.err = frontmatter.ErrInvalidQuery
