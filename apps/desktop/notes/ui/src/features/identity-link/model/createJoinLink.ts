@@ -65,8 +65,7 @@ export function createJoinLink(options: JoinLinkOptions) {
 
   function setText(next: string): void {
     text.value = next
-    session.problem.message = ''
-    session.problem.invalidText = undefined
+    session.problem.clear()
   }
 
   function pressExtra(): void {
@@ -74,8 +73,7 @@ export function createJoinLink(options: JoinLinkOptions) {
       scan.showPaste()
       return
     }
-    session.problem.message = ''
-    session.problem.invalidText = undefined
+    session.problem.clear()
     scan.restart()
   }
 

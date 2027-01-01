@@ -8,12 +8,21 @@ import type { Result } from '@numen/result'
 import { createLinkPoll, type LinkInfo, type LinkMode, type LinkRole } from '@/entities/identity'
 import type { LinkCalls } from '../lib/types'
 
+function createLinkProblem() {
+  const problem = reactive({
+    message: '',
+    invalidText: undefined as string | undefined,
+    clear(): void {
+      problem.message = ''
+      problem.invalidText = undefined
+    },
+  })
+  return problem
+}
+
 export function createLinkSession(getCalls: () => LinkCalls, role: LinkRole, stallMs?: number) {
   const link = ref<LinkInfo | undefined>(undefined)
-  const problem = reactive<{ message: string; invalidText: string | undefined }>({
-    message: '',
-    invalidText: undefined,
-  })
+  const problem = createLinkProblem()
   const isBusy = ref(false)
   const isStalled = ref(false)
   let lastMode: LinkMode = 'show'
@@ -44,8 +53,7 @@ export function createLinkSession(getCalls: () => LinkCalls, role: LinkRole, sta
     const started = generation
     link.value = undefined
     isStalled.value = false
-    problem.message = ''
-    problem.invalidText = undefined
+    problem.clear()
     isBusy.value = true
     try {
       await poll.start(() =>
