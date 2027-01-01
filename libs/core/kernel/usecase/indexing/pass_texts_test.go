@@ -43,6 +43,54 @@ func newTextPass(s *session, index TextIndexer) (*pass, *passReports) {
 	return s.worker.newPass(s.run, false), reports
 }
 
+func TestTextPassReportsFailureToOpenTheVaultWithoutStartingTheWalk(t *testing.T) {
+	s := newSession(false)
+	p, reports := newTextPass(s, s.steps)
+	failure := errors.New("cannot open vault")
+	s.worker.reading = func(context.Context, searchsourceport.Source, domain.Vault, bool) (ReadWholeVault, error) {
+		return ReadWholeVault{}, failure
+	}
+	if stopped := p.indexTexts(t.Context()); stopped {
+		t.Error("opening failure was reported as a wake")
+	}
+	task := findTask(t, s.events, work.IndexingTexts)
+	if task == nil || task.Error != textsFailed || !errors.Is(task.Cause, failure) || len(reports.texts) != 0 {
+		t.Errorf("task = %+v, reports = %v", task, reports.texts)
+	}
+}
+
+func TestTextPassReportsThePathOfTheFailedSource(t *testing.T) {
+	s := newSession(false)
+	p, _ := newTextPass(s, s.steps)
+	failure := errors.New("cannot open vault")
+	s.worker.reading = func(context.Context, searchsourceport.Source, domain.Vault, bool) (ReadWholeVault, error) {
+		return ReadWholeVault{}, failure
+	}
+	p.cutSource(t.Context(), s.v, "book.pdf")
+	task := findTask(t, s.events, work.IndexingTexts)
+	if task == nil || task.About != "book.pdf" || task.Error != textsFailed || !errors.Is(task.Cause, failure) {
+		t.Errorf("task = %+v", task)
+	}
+}
+
+func TestVectorProgressAccountsForNewSkipsWithoutLosingCompletedWork(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		plan vectorPlan
+		res  vaultreading.EmbedResult
+		want int64
+	}{
+		{"unknown total", vectorPlan{}, vaultreading.EmbedResult{Embedded: 2}, 0},
+		{"previous skips only", vectorPlan{pending: 8, skipped: 3}, vaultreading.EmbedResult{Embedded: 2, Skipped: 2}, 8},
+		{"new skips", vectorPlan{pending: 8, skipped: 3}, vaultreading.EmbedResult{Embedded: 2, Skipped: 5}, 6},
+		{"more work than planned", vectorPlan{pending: 3}, vaultreading.EmbedResult{Embedded: 4}, 4},
+	} {
+		if got := tc.plan.getTotal(tc.res); got != tc.want {
+			t.Errorf("%s: total = %d, want %d", tc.name, got, tc.want)
+		}
+	}
+}
+
 func TestTextProgressCountsAllFourOutcomesAndReportsTheCompletedPass(t *testing.T) {
 	s := newSession(false)
 	result := vaultreading.IndexResult{
