@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
@@ -51,6 +52,18 @@ func TestParsePendingRestore_RoundTripWithAndWithoutAMark(t *testing.T) {
 		}
 		if !bytes.Equal(got.Public().Sign, want.Public().Sign) || !bytes.Equal(parsed.Device.Public().Sign, pending.Device.Public().Sign) {
 			t.Error("the recovery key or the device key changed")
+		}
+	}
+}
+
+func TestParsePendingRestorePreservesTheFirstReadError(t *testing.T) {
+	t.Parallel()
+	pending := newPendingRestore(t, identity.Mark{Length: 128})
+	raw := pending.Bytes()
+	for _, size := range []int{0, 1, 32, 64, 65, 66, len(raw) - 1} {
+		_, err := identity.ParsePendingRestore(raw[:size])
+		if !errors.Is(err, identity.ErrMalformed) || !strings.Contains(err.Error(), "data is cut short") {
+			t.Errorf("prefix of %d bytes: error = %v, want the short read error", size, err)
 		}
 	}
 }

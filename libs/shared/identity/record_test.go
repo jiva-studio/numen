@@ -71,6 +71,24 @@ func TestParseRecord_RejectsAnotherVersionAndTruncatedBytes(t *testing.T) {
 }
 
 // The key store of the desktop keeps at most 2560 bytes of a value (libs/core/kernel/adapter/keychain).
+func TestParseRecordDistinguishesTruncatedFieldsFromPartialRecoveryData(t *testing.T) {
+	t.Parallel()
+	record, _ := newRecord(t)
+	raw := record.Bytes()
+	for _, size := range []int{0, 1, 32, 33, len(raw) - 1} {
+		_, err := identity.ParseRecord(raw[:size])
+		if !errors.Is(err, identity.ErrMalformed) || !strings.Contains(err.Error(), "data is cut short") {
+			t.Errorf("prefix of %d bytes: error = %v, want the short read error", size, err)
+		}
+	}
+	for _, size := range []int{1, 15, 17} {
+		_, err := identity.ParseRecord(append(bytes.Clone(raw), make([]byte, size)...))
+		if !errors.Is(err, identity.ErrMalformed) || !strings.Contains(err.Error(), "bytes after the record") {
+			t.Errorf("extra %d bytes: error = %v, want the trailing data error", size, err)
+		}
+	}
+}
+
 func TestRecord_FitsTheKeyStoreWithRoomToSpare(t *testing.T) {
 	t.Parallel()
 	record, _ := newRecord(t)

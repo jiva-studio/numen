@@ -71,6 +71,9 @@ func TestNewKit_MakesThreeSheetsOf33WordsInOrder(t *testing.T) {
 func TestNewKit_NamesTheKitByFourUpperCaseHexDigits(t *testing.T) {
 	t.Parallel()
 	kit := newKit(t, 0x21, abandonWords(t))
+	if kit.ID != "2121" {
+		t.Errorf("kit id = %q, want 2121 for the first two bytes of the stream", kit.ID)
+	}
 	if !kitIDFormat.MatchString(kit.ID) {
 		t.Errorf("kit id = %q, want 4 upper-case hex digits", kit.ID)
 	}
@@ -83,8 +86,9 @@ func TestNewKit_NamesTheKitByFourUpperCaseHexDigits(t *testing.T) {
 func TestNewKit_FailsWhenTheRandomSourceFails(t *testing.T) {
 	t.Parallel()
 	secret := abandonWords(t).DeriveRecoverySecret()
-	if _, err := identity.NewKit(iotest.ErrReader(errors.New("no entropy")), secret); err == nil {
-		t.Error("NewKit ignores a failing random source")
+	failure := errors.New("no entropy")
+	if _, err := identity.NewKit(iotest.ErrReader(failure), secret); !errors.Is(err, failure) {
+		t.Errorf("NewKit error = %v, want the random source error", err)
 	}
 }
 
@@ -122,16 +126,21 @@ func TestRestoreSecret_RefusesSheetsOfTwoKits(t *testing.T) {
 	words := abandonWords(t)
 	first := newKit(t, 0x21, words)
 	second := newKit(t, 0x93, words)
-	_, err := identity.RestoreSecret([]identity.Sheet{first.Sheets[0], second.Sheets[1]})
-	if !errors.Is(err, identity.ErrSheetInvalid) {
-		t.Fatalf("error = %v, want ErrSheetInvalid", err)
-	}
-	var sheetErr *identity.SheetError
-	if !errors.As(err, &sheetErr) {
-		t.Fatalf("error %v does not carry a *SheetError", err)
-	}
-	if sheetErr.Position < 1 || sheetErr.Position > 2 {
-		t.Errorf("position = %d, want 1 or 2", sheetErr.Position)
+	for _, sheets := range [][]identity.Sheet{
+		{first.Sheets[0], second.Sheets[1]},
+		{first.Sheets[0], first.Sheets[1], second.Sheets[2]},
+	} {
+		secret, err := identity.RestoreSecret(sheets)
+		if !errors.Is(err, identity.ErrSheetInvalid) || !errors.Is(err, slip39.ErrMixedSets) {
+			t.Fatalf("error = %v, want ErrSheetInvalid with ErrMixedSets", err)
+		}
+		var sheetErr *identity.SheetError
+		if !errors.As(err, &sheetErr) || sheetErr.Position != len(sheets) {
+			t.Errorf("error = %v, want the sheet at position %d", err, len(sheets))
+		}
+		if secret != (identity.RecoverySecret{}) {
+			t.Error("a failed restore returned a secret")
+		}
 	}
 }
 
@@ -171,11 +180,11 @@ func TestSheetAndSecret_PrintPlaceholdersWithoutWords(t *testing.T) {
 	words := abandonWords(t)
 	kit := newKit(t, 0x21, words)
 	secret := words.DeriveRecoverySecret()
-	if got := secret.String(); got != "[recovery secret]" {
-		t.Errorf("secret String = %q", got)
+	if secret.String() != "[recovery secret]" || secret.GoString() != secret.String() {
+		t.Error("expected the recovery secret placeholder for both formats")
 	}
-	if got := kit.Sheets[0].String(); got != "[recovery sheet]" {
-		t.Errorf("sheet String = %q", got)
+	if kit.Sheets[0].String() != "[recovery sheet]" || kit.Sheets[0].GoString() != kit.Sheets[0].String() {
+		t.Error("expected the recovery sheet placeholder for both formats")
 	}
 	for _, text := range []string{
 		fmt.Sprintf("%v", kit.Sheets[0]), fmt.Sprintf("%+v", kit.Sheets[0]), fmt.Sprintf("%#v", kit.Sheets[0]),
