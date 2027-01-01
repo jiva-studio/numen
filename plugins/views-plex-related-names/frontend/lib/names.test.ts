@@ -122,4 +122,11 @@ describe('listNames', () => {
       'Grafting, jump from Pear rows',
     ])
   })
+
+  it('describes a relation between notes with no title', () => {
+    const graph = createGraph([{ ...relate('Orchard plan', 'parent'), title: '' }])
+    const [name] = listNames({ ...graph, focus: { ...graph.focus, title: '' } }, 'above', 6)
+
+    expect(name?.label).toBe('Untitled, parent of Untitled')
+  })
 })

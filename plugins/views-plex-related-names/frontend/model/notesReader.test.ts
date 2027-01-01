@@ -220,16 +220,18 @@ describe('the reader of the related notes', () => {
 
   it('handles missing answer entries and clears isReading so a later acquire reads again', async () => {
     const listRelatedNotes = vi.fn(async () => [] as NoteGraph[])
+    const reportFailure = vi.fn()
     const reader = createNotesReader({
       notes: { listRelatedNotes },
       events: { onVaultChange: () => ({ dispose: () => undefined }) },
-      reportFailure: () => undefined,
+      reportFailure,
     })
 
     const first = reader.acquire(PEAR)
     await flushPromises()
     expect(first.noteGraph.value).toBeNull()
     expect(first.isLoaded.value).toBe(true)
+    expect(reportFailure).not.toHaveBeenCalled()
 
     reader.acquire(PEAR)
     await flushPromises()
@@ -308,7 +310,7 @@ describe('the reader while views come and go', () => {
     expect(getReads(PEAR)).toHaveLength(1)
   })
 
-  it('drops a change that is waiting when the last view that used the note is gone', async () => {
+  it('drops a pending change when the last view leaves and another opens the same note', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const { reader, answer, emit, settle, getReads } = createRig()
     const lease = reader.acquire(PEAR)
@@ -316,9 +318,11 @@ describe('the reader while views come and go', () => {
 
     await emit({ paths: [PEAR] })
     lease.release()
+    reader.acquire(PEAR)
+    await answer(PEAR, ['notes/Compost.md'])
     await settle()
 
-    expect(getReads(PEAR)).toHaveLength(1)
+    expect(getReads(PEAR)).toHaveLength(2)
   })
 
   it('keeps no entry for a note that was released twice', async () => {
@@ -448,6 +452,7 @@ describe('the reader while the vault changes', () => {
 
     await emit({ paths: [PEAR] })
     reader.dispose()
+    expect(vi.getTimerCount()).toBe(0)
     await settle()
 
     expect(handlers.size).toBe(0)
@@ -628,6 +633,24 @@ describe('the reads of the notes that views ask for in one tick', () => {
     reader.acquire(QUINCE)
 
     expect(calls).toHaveLength(0)
+  })
+
+  it('batches the next views together when they open during the first flush', async () => {
+    const { reader, calls } = createRig()
+    reader.acquire(PEAR)
+    queueMicrotask(() => {
+      reader.acquire(QUINCE)
+    })
+    reader.acquire(MEDLAR)
+    queueMicrotask(() => {
+      reader.acquire(BEYOND)
+    })
+    await flushPromises()
+
+    expect(calls.map((one) => one.paths)).toStrictEqual([
+      [PEAR, MEDLAR],
+      [QUINCE, BEYOND],
+    ])
   })
 
   it('reads the notes that views ask for in two ticks with two calls', async () => {
