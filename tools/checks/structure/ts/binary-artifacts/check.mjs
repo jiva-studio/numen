@@ -3,6 +3,7 @@ import path from "node:path";
 import { parse } from "unbash";
 import { runTool } from "../../../../shared/tools.mjs";
 import { REPO_ROOT, failOnFindings, requireMatches } from "../../../lib/graph.mjs";
+import { readDistributionVersion, SHA256, URL_PREFIX, URL_SUFFIX } from "./gradleWrapper.mjs";
 
 /** The extensions OpenSSF Scorecard's Binary-Artifacts check counts as binaries. */
 const BINARY_EXTENSIONS = new Set([
@@ -45,28 +46,6 @@ export function findBinaryArtifacts(files) {
     })
     .map(({ file }) => ({ file, line: 1, symbol: "a binary is committed; build or download it instead" }));
 }
-
-/** The Gradle version a gradle-wrapper.properties names in its distributionUrl. */
-export function readDistributionVersion(properties) {
-  const entries = new Map(
-    properties
-      .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line && !line.startsWith("#") && line.includes("="))
-      .map((line) => [line.slice(0, line.indexOf("=")).trim(), line.slice(line.indexOf("=") + 1).trim().replaceAll("\\", "")]),
-  );
-  const url = entries.get("distributionUrl");
-  if (!url) return null;
-  const name = path.posix.basename(new URL(url).pathname);
-  for (const type of ["-bin.zip", "-all.zip"]) {
-    if (name.startsWith("gradle-") && name.endsWith(type)) return name.slice("gradle-".length, -type.length);
-  }
-  return null;
-}
-
-const URL_PREFIX = "https://raw.githubusercontent.com/gradle/gradle/v";
-const URL_SUFFIX = "/gradle/wrapper/gradle-wrapper.jar";
-const SHA256 = /^[0-9a-f]{64}$/;
 
 /** The fields of a node of unbash, with those it parses on first read (getters of its class). */
 function readFields(node) {
@@ -155,7 +134,7 @@ export function findDownloadGaps(gradlew, version) {
       target: readOption(command, "-o", assignments),
     }))
     .filter((one) => one.url && one.target);
-  if (downloads.length === 0) return ["gradlew does not download gradle-wrapper.jar; run ./gradlew wrapper to write the download back"];
+  if (downloads.length === 0) return ["gradlew does not download gradle-wrapper.jar; run node tools/checks/structure/ts/binary-artifacts/fix.mjs"];
 
   const gaps = [];
   const [download] = downloads;

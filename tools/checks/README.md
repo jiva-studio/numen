@@ -52,6 +52,8 @@ make checks_selftest                 # the planted-violation tests (takes the sa
 
 `CHANGED=1` runs only the checks whose paths the branch changed, plus the fixture tests of checks whose own code changed. CI uses it on pull requests; a manual run runs everything.
 
+Dependabot runs Gradle's wrapper task with an empty build file. When CI reports a missing download in `gradlew`, run `node tools/checks/structure/ts/binary-artifacts/fix.mjs` from the repository root on the update branch and commit the resulting `gradlew`. The command reads the version from `gradle-wrapper.properties`, verifies the release jar against Gradle's published SHA-256 and restores the download block without executing the wrapper. CI checks the script with `ts/binary-artifacts`.
+
 ## Invariants Checked
 
 Each verifier has an id, a scope (`libs`, `plugins` or `apps`) and a module. A verifier module is one check folder of the registry; `make checks LIST=1` prints the folders. The check that only runs the ESLint configuration of a package (`plugin-frontend-slices`) repeats the lint target of that package; `--without-lint` leaves it out. A check does not repeat what a package's own lint target or `go test` runs in CI: the depguard rules, the lint of the libraries, windows and plugins are those targets'.
