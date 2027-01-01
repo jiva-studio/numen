@@ -30,6 +30,7 @@ import {
   rectangularSelection,
 } from '@codemirror/view'
 import { t } from '../../lib/t'
+import { editorLivePreview } from '@numen/plugin-sdk'
 import { follow } from '../lib/extensions/follow'
 import { createPageTooltips } from './pageTooltips'
 import { escapeKeyBinding, restoreTabCapture, tabCapture, tabKeyBinding } from './tabCapture'
@@ -79,7 +80,7 @@ export interface Settings {
 const links: Extension = [follow, reading]
 
 export const createPreviewExtension = (isOn: boolean): Extension =>
-  isOn ? [wholeLines, live, links] : [sourceWikilinks]
+  isOn ? [wholeLines, live, links] : [editorLivePreview.of(false), sourceWikilinks]
 
 export const showChange = (change: EditorChange | null): Extension => pendingChange.of(change)
 

@@ -74,3 +74,8 @@ export interface EditorExtensionRegistry extends EditorExtensionHost {
 export const editorNotePath = Facet.define<string, string>({
   combine: (values) => values[0] ?? '',
 })
+
+// An extension drawing its own decorations follows the editor's preview mode.
+export const editorLivePreview = Facet.define<boolean, boolean>({
+  combine: (values) => values[0] ?? true,
+})

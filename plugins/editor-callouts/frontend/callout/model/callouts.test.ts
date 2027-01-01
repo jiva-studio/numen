@@ -1,5 +1,6 @@
 import { markdown } from '@codemirror/lang-markdown'
 import { EditorState } from '@codemirror/state'
+import { editorLivePreview } from '@numen/plugin-sdk'
 import { describe, expect, it } from 'vitest'
 import { calloutState } from './callouts'
 
@@ -24,5 +25,13 @@ describe('callouts in a note', () => {
 
   it('leaves a normal quote alone', () => {
     expect(openNote('> Text').field(calloutState).marks.size).toBe(0)
+  })
+
+  it('shows the complete text of a folded quote in source mode', () => {
+    const state = EditorState.create({
+      doc: '> [!note]- Title\n> Body',
+      extensions: [markdown(), calloutState, editorLivePreview.of(false)],
+    })
+    expect(state.field(calloutState).marks.size).toBe(0)
   })
 })

@@ -205,7 +205,7 @@ export type {
   WindowHost,
 } from './window'
 export type { DroppedData, DropRegistration, DropHost, DropRegistry } from './drops'
-export { editorNotePath } from './editorExtensions'
+export { editorLivePreview, editorNotePath } from './editorExtensions'
 export type {
   EditorRenderInput,
   EditorRenderer,

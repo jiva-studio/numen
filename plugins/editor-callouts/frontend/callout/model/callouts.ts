@@ -2,6 +2,7 @@ import { syntaxTree } from '@codemirror/language'
 import { StateEffect, StateField, type EditorState, type Range } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view'
 import { doc } from '@numen/ui'
+import { editorLivePreview } from '@numen/plugin-sdk'
 import { readHeader } from '../lib/header'
 
 const toggle = StateEffect.define<number>({ map: (position, changes) => changes.mapPos(position) })
@@ -46,6 +47,9 @@ interface Callouts {
 }
 
 function drawCallouts(state: EditorState, toggled: ReadonlySet<number>): Callouts {
+  if (!state.facet(editorLivePreview)) {
+    return { marks: Decoration.none, hidden: Decoration.none, toggled }
+  }
   const marks: Range<Decoration>[] = []
   const hidden: Range<Decoration>[] = []
   const active = new Set<number>()
@@ -84,6 +88,15 @@ function drawCallouts(state: EditorState, toggled: ReadonlySet<number>): Callout
 export const calloutState = StateField.define<Callouts>({
   create: (state) => drawCallouts(state, new Set()),
   update: (before, tr) => {
+    if (
+      !tr.docChanged &&
+      !tr.selection &&
+      !tr.effects.some((effect) => effect.is(toggle)) &&
+      tr.startState.readOnly === tr.state.readOnly &&
+      tr.startState.facet(editorLivePreview) === tr.state.facet(editorLivePreview) &&
+      syntaxTree(tr.startState) === syntaxTree(tr.state)
+    )
+      return before
     const toggled = new Set([...before.toggled].map((pos) => tr.changes.mapPos(pos, 1)))
     for (const effect of tr.effects) {
       if (!effect.is(toggle)) continue
