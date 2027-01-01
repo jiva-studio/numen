@@ -42,7 +42,7 @@ export const AnAnswerCard: Story = {
 }
 
 /**
- * A long answer arrives in the card: its Markdown is drawn, the card keeps its opening height, and the text
+ * A long answer arrives in the card: its Markdown is drawn, the card grows up to half the screen, and the text
  * stays at its start until the person scrolls it. It changed no note, so the card has no buttons under it.
  */
 export const ALongAnswerCard: Story = {
@@ -56,7 +56,8 @@ export const ALongAnswerCard: Story = {
     await expect(
       await within(card).findByRole('heading', { name: 'What to do first' }),
     ).toBeInTheDocument()
-    await expect(card.clientHeight).toBe(firstHeight)
+    await expect(card.clientHeight).toBeGreaterThan(firstHeight)
+    await waitFor(() => expect(within(card).getByRole('separator')).toBeVisible())
     await expect(canvas.queryByRole('button', { name: 'Undo' })).toBeNull()
     await expect(canvas.queryByRole('button', { name: 'OK' })).toBeNull()
   },
@@ -69,7 +70,8 @@ export const ExpandedAboveTheKeyboard: Story = {
   play: async ({ canvasElement }) => {
     const card = await askForPlan(canvasElement, 'What is still open before the beta?')
     await words.runAll()
-    const handle = within(card).getByRole('separator')
+    const handle = await within(card).findByRole('separator')
+    await waitFor(() => expect(handle).toBeVisible())
     const start = getPointerPosition(handle)
     const end = { ...start, clientY: start.clientY - 120 }
     const initial = card.clientHeight
@@ -172,7 +174,7 @@ export const TheNextAnswer: Story = {
     ).toBeInTheDocument()
     await expect(card).toHaveTextContent('Review Anna’s badge mockups')
     await expect(card).toHaveTextContent('What is still open before the beta?')
-    await expect(within(card).getByRole('separator')).toBeVisible()
+    await waitFor(() => expect(within(card).getByRole('separator')).toBeVisible())
   },
 }
 

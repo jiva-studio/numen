@@ -1,10 +1,12 @@
-import { browserClock, measureRect, usePressDrag } from '@numen/ui'
+import { browserClock, measureRect, useFreeSpace, usePressDrag, useWholeViewport } from '@numen/ui'
 import { computed, ref, type Ref } from 'vue'
 
 const DISMISS_DISTANCE = 48
 
 /** Keeps the chosen height of the open answer and follows the handle during a drag. */
 export function useAnswerHeight(sheet: Readonly<Ref<HTMLElement | null>>, dismiss: () => void) {
+  const { viewport } = useWholeViewport(sheet)
+  const { room } = useFreeSpace()
   const chosen = ref<number>()
   let minimum = 0
   let startY = 0
@@ -34,6 +36,10 @@ export function useAnswerHeight(sheet: Readonly<Ref<HTMLElement | null>>, dismis
     return `${resisted}px`
   })
   const isMoving = computed(() => at.value !== null)
+  const canResize = computed(() =>
+    isMoving.value || chosen.value !== undefined ||
+    (room.value.height > 0 && viewport.value.height >= room.value.height / 2 - 1),
+  )
 
   function close(): void {
     chosen.value = minimum - DISMISS_DISTANCE
@@ -49,5 +55,5 @@ export function useAnswerHeight(sheet: Readonly<Ref<HTMLElement | null>>, dismis
     startPress(height, event)
   }
 
-  return { limit, isMoving, onPointerDown }
+  return { limit, isMoving, canResize, onPointerDown }
 }

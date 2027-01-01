@@ -109,12 +109,18 @@ function dragHandle(handle: HTMLElement, from: number, to: number) {
   ])
 }
 
+async function getHandle(card: HTMLElement) {
+  const handle = await within(card).findByRole('separator')
+  await waitFor(() => expect(handle).toBeVisible())
+  return handle
+}
+
 export const StretchesAndReturns: Story = {
   tags: ['behavior'],
   args: { text: MARKDOWN, onDismiss: fn() },
   play: async ({ canvasElement, args }) => {
     const card = within(canvasElement).getByRole('status')
-    const handle = within(card).getByRole('separator')
+    const handle = await getHandle(card)
     const initial = card.clientHeight
     await dragHandle(handle, 500, 100)
     await waitFor(() => expect(card.clientHeight).toBeGreaterThan(initial))
@@ -132,21 +138,18 @@ export const KeepsItsHeightOnATap: Story = {
   args: { text: MARKDOWN },
   play: async ({ canvasElement }) => {
     const card = within(canvasElement).getByRole('status')
-    const handle = within(card).getByRole('separator')
+    const handle = await getHandle(card)
     const initial = card.clientHeight
     await userEvent.click(handle)
     await expect(card.clientHeight).toBe(initial)
   },
 }
 
-export const StretchesAShortAnswer: Story = {
+export const ShortAnswerWithoutHandle: Story = {
   tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const card = within(canvasElement).getByRole('status')
-    const handle = within(card).getByRole('separator')
-    const initial = card.clientHeight
-    await dragHandle(handle, 500, 100)
-    await waitFor(() => expect(card.clientHeight).toBeGreaterThan(initial))
+    await expect(within(card).queryByRole('separator')).toBeNull()
   },
 }
 
@@ -164,10 +167,10 @@ export const OtherScripts: Story = { args: { text: RUSSIAN } }
 /** A swipe down on the handle puts the card away. */
 export const GoesAwayOnASwipeDown: Story = {
   tags: ['behavior'],
-  args: { onDismiss: fn() },
+  args: { text: MARKDOWN, onDismiss: fn() },
   play: async ({ canvasElement, args }) => {
     const card = within(canvasElement).getByRole('status')
-    const head = within(card).getByRole('separator')
+    const head = await getHandle(card)
     await userEvent.pointer([
       { keys: '[MouseLeft>]', target: head, coords: { clientX: 100, clientY: 100 } },
       { target: head, coords: { clientX: 100, clientY: 160 } },

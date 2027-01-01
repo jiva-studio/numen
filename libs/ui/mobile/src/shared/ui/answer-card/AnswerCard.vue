@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The answer of the agent while its chat is not on screen: a card above the
- * floating bar. The card opens at half the screen height.
+ * floating bar. The card grows with the reply up to half the screen height.
  * Dragging the handle raises it to at most three quarters. The text
  * scrolls and stays where the reader left it while more arrives. An
  * unfinished mark at the end of the arriving text is drawn as finished. A
@@ -34,11 +34,12 @@ const emit = defineEmits<{
   follow: [href: string, press: MouseEvent]
 }>()
 
-defineSlots<{ before?: () => unknown }>()
+const slots = defineSlots<{ before?: () => unknown }>()
 
 /* --------------------------------- State ---------------------------------- */
 const shownText = computed(() => (props.isRunning ? finishMarks(props.text) : props.text))
-const { limit, isMoving, onPointerDown } = useAnswerHeight(
+const isWaiting = computed(() => props.isRunning && !props.text.trim() && !slots.before)
+const { limit, isMoving, canResize, onPointerDown } = useAnswerHeight(
   useTemplateRef<HTMLElement>('sheet'),
   () => emit('dismiss'),
 )
@@ -60,17 +61,26 @@ function onAct(id: string): void {
     role="status"
   >
     <div class="answer-card__shade" />
-    <div ref="sheet" class="answer-card__sheet card-numen" :style="{ '--answer-limit': limit }">
+    <div
+      ref="sheet"
+      class="answer-card__sheet card-numen"
+      :class="{ 'answer-card__sheet--resized': limit !== undefined }"
+      :style="{ blockSize: limit }"
+    >
       <div
+        v-if="!isWaiting && canResize"
         role="separator"
         class="answer-card__handle"
         :aria-label="title"
         @pointerdown="onPointerDown"
       />
-      <div class="answer-card__text">
+      <div
+        class="answer-card__text"
+        :class="{ 'answer-card__waiting': isWaiting, 'answer-card__text--running': isRunning }"
+      >
         <slot name="before" />
         <Prose
-          v-if="text"
+          v-if="text && !isWaiting"
           :text="shownText"
           :is-arriving="isRunning"
           :links="links"
@@ -132,7 +142,6 @@ function onAct(id: string): void {
 
 .answer-card__shade,
 .answer-card__sheet {
-  --answer-limit: 50dvh;
   grid-area: 1 / 1;
 }
 
@@ -148,11 +157,14 @@ function onAct(id: string): void {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1.5rem minmax(0, 1fr);
   box-sizing: border-box;
-  block-size: min(var(--answer-limit), 75dvh);
-  max-block-size: 100%;
+  max-block-size: 50dvh;
   overflow: hidden;
   box-shadow: none;
   transition: block-size var(--numen-motion) var(--numen-easing);
+}
+
+.answer-card__sheet--resized {
+  max-block-size: 75dvh;
 }
 
 .answer-card__handle {
@@ -174,6 +186,14 @@ function onAct(id: string): void {
   block-size: 0.25rem;
   border-radius: var(--numen-radius-pill);
   background: var(--numen-hushed);
+  animation: answer-card-handle-in var(--numen-motion) var(--numen-easing);
+}
+
+@keyframes answer-card-handle-in {
+  from {
+    opacity: 0;
+    transform: scaleX(0.5);
+  }
 }
 
 /* The text fades under the handle as it scrolls. */
@@ -181,8 +201,8 @@ function onAct(id: string): void {
   content: '';
   position: absolute;
   inset-inline: 0;
-  inset-block-start: 100%;
-  block-size: 1.25rem;
+  inset-block-start: calc(100% - 0.125rem);
+  block-size: 0.375rem;
   background: linear-gradient(var(--numen-raised), transparent);
   pointer-events: none;
 }
@@ -190,7 +210,8 @@ function onAct(id: string): void {
 .answer-card__text {
   grid-area: 2 / 1;
   min-block-size: 0;
-  padding: 1.25rem 1.125rem 0;
+  margin-block-start: -0.125rem;
+  padding: 0 1.125rem;
   overflow-y: auto;
   overflow-wrap: anywhere;
   overscroll-behavior: contain;
@@ -202,8 +223,16 @@ function onAct(id: string): void {
   line-height: var(--numen-line-height-relaxed);
 }
 
+.answer-card__waiting {
+  grid-area: 1 / 1 / -1;
+  display: flex;
+  align-items: center;
+  block-size: var(--numen-float-size);
+  margin: 0;
+}
+
 /* The text fades out at the bottom too; at its end the fade lies below the last line. */
-.answer-card__text::after {
+.answer-card__text:not(.answer-card__waiting)::after {
   content: '';
   position: sticky;
   inset-block-end: 0;
@@ -211,6 +240,10 @@ function onAct(id: string): void {
   block-size: 1.25rem;
   background: linear-gradient(transparent, var(--numen-raised));
   pointer-events: none;
+}
+
+.answer-card__text--running::after {
+  margin-block-start: -1.25rem;
 }
 
 /* The buttons lie over the shadow of the card and under the card itself, so they slide out from behind it. */
@@ -237,6 +270,10 @@ function onAct(id: string): void {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .answer-card__handle::before {
+    animation: none;
+  }
+
   .answer-card,
   .answer-card__sheet {
     transition: none;

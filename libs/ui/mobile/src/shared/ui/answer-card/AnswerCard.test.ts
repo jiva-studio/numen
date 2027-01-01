@@ -1,5 +1,6 @@
+import { browserViewport } from '@numen/ui'
 import { mount } from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import AnswerCard from './AnswerCard.vue'
 
@@ -14,6 +15,18 @@ const mountCard = (props: Partial<InstanceType<typeof AnswerCard>['$props']> = {
 
 const pointer = (clientY: number) => ({ clientY, button: 0 })
 
+function mountAtLimit() {
+  vi.spyOn(browserViewport, 'watchFreeSpace').mockImplementation((report) => {
+    report({ width: 320, height: 800 })
+    return vi.fn()
+  })
+  vi.spyOn(browserViewport, 'watchWhole').mockImplementation((_sheet, report) => {
+    report({ width: 320, height: 400 })
+    return vi.fn()
+  })
+  return mountCard({ text: 'Peas go out in March. '.repeat(40) })
+}
+
 function pressHandle(card: ReturnType<typeof mountCard>) {
   const sheet = card.get('.answer-card__sheet').element
   vi.spyOn(sheet, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 320, 400))
@@ -27,6 +40,8 @@ function pressHandle(card: ReturnType<typeof mountCard>) {
 }
 
 describe('an answer card', () => {
+  afterEach(() => vi.restoreAllMocks())
+
   it('is a status region for screen readers', () => {
     expect(mountCard().attributes('role')).toBe('status')
   })
@@ -71,8 +86,12 @@ describe('an answer card', () => {
 
   it('shows the first words of the answer as they arrive', async () => {
     const card = mountCard({ text: '', step: 'note write Seeds', isRunning: true })
+    const step = card.get('.answer-card__step').element
+    expect(card.find('.answer-card__handle').exists()).toBe(false)
     expect(card.find('button').exists()).toBe(false)
     await card.setProps({ text: 'Added' })
+    expect(card.get('.answer-card__step').element).toBe(step)
+    expect(card.find('.answer-card__handle').exists()).toBe(false)
     expect(card.text()).toContain('Added')
   })
 
@@ -92,15 +111,17 @@ describe('an answer card', () => {
     expect(card.text()).not.toContain('note write Seeds')
   })
 
-  it('keeps the handle while the answer arrives', async () => {
-    const card = mountCard({ isRunning: true })
+  it('keeps the handle while the answer arrives at the height limit', async () => {
+    const card = mountAtLimit()
+    await card.setProps({ isRunning: true })
     const handle = card.get('.answer-card__handle')
-    await card.setProps({ text: 'A longer answer', isRunning: false })
+    await card.setProps({ text: 'A longer answer '.repeat(60), isRunning: false })
     expect(card.get('.answer-card__handle').element).toBe(handle.element)
   })
 
   it('dismisses once at the swipe threshold while the pointer is still down', async () => {
-    const card = mountCard()
+    const card = mountAtLimit()
+    await nextTick()
     const drag = pressHandle(card)
     await drag('pointermove', 147)
     expect(card.emitted('dismiss')).toBeUndefined()
@@ -111,7 +132,8 @@ describe('an answer card', () => {
   })
 
   it('stays on a short move and on a scroll of its text', async () => {
-    const card = mountCard()
+    const card = mountAtLimit()
+    await card.setProps({ text: '**Peas** go out in March. '.repeat(40) })
     const drag = pressHandle(card)
     await drag('pointermove', 140)
     await drag('pointerup', 140)
@@ -134,8 +156,9 @@ describe('an answer card', () => {
     expect(card.emitted('open')).toBeUndefined()
   })
 
-  it('has the resize handle without actions', () => {
-    const card = mountCard()
+  it('has the resize handle without actions at the height limit', async () => {
+    const card = mountAtLimit()
+    await nextTick()
     expect(card.get('[role="separator"]').attributes('aria-label')).toBe('Numen')
     expect(card.find('button').exists()).toBe(false)
   })
