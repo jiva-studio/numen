@@ -128,10 +128,20 @@ describe('the ways into the vault', () => {
 })
 
 describe('the keystroke drawn on a way', () => {
+  it('shows the current shortcut and drops a removed key', () => {
+    const ways = createWelcomeActions(createCurrentVault(), APPLE, [], (id) =>
+      id === COMMAND.searchVault ? 'mod+alt+f' : undefined,
+    )
+    expect(ways.find((one) => one.id === COMMAND.searchVault)?.keys).toEqual({
+      icons: ['command', 'option'],
+      letter: 'F',
+    })
+    expect(ways.find((one) => one.id === COMMANDS)?.keys).toBeUndefined()
+  })
+
   const getKeys = (id: string, agent = APPLE) =>
-    createWelcomeActions(createCurrentVault(), agent, CONTRIBUTED).find(
-      (one) => one.id === id,
-    )?.keys
+    createWelcomeActions(createCurrentVault(), agent, CONTRIBUTED).find((one) => one.id === id)
+      ?.keys
 
   it('is the one the table binds to that command', () => {
     expect(getKeys(COMMAND.createNote)).toStrictEqual(createRowKeys(COMMAND.createNote, APPLE).keys)

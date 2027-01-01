@@ -17,7 +17,6 @@ type RunAppKey = (command: string, values: Readonly<Record<string, string>>) => 
 export interface KeyContext {
   readonly target?: CommandTarget | undefined
   readonly runApp?: RunAppKey | undefined
-  /** The window also lists commands it runs through the core. */
   readonly canRunUser?: ((binding: Keybinding) => boolean) | undefined
 }
 

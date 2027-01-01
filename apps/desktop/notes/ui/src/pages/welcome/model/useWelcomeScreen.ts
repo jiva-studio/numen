@@ -14,6 +14,7 @@ import {
 import {
   COMMAND,
   createRowKeys,
+  getBindingKeys,
   findIcon,
   type CommandDeps,
   type CommandTarget,
@@ -35,6 +36,7 @@ export interface WelcomeScreenProps {
   pluginWays: readonly WelcomeAction[]
   runCommand: (id: string, target: CommandTarget) => void
   agent: string
+  getKeyFor?: (id: string) => string | undefined
   openCurrentVault?: (() => void) | undefined
 }
 
@@ -45,7 +47,9 @@ export function useWelcomeScreen(props: WelcomeScreenProps) {
       text: t('commands.createVault'),
       detail: t('welcome.chooseFolder'),
       ...(icon ? { icon } : {}),
-      ...createRowKeys(COMMAND.createVault, props.agent),
+      ...(props.getKeyFor
+        ? getBindingKeys(props.getKeyFor(COMMAND.createVault), props.agent)
+        : createRowKeys(COMMAND.createVault, props.agent)),
     }
   })
 
@@ -55,6 +59,7 @@ export function useWelcomeScreen(props: WelcomeScreenProps) {
       { vault: target.vault.id, isReady: target.isReady },
       props.agent,
       props.pluginWays,
+      props.getKeyFor,
     ).map((one) => {
       const icon = one.icon ?? findIcon(one.id)
       return { ...one, ...(icon ? { icon } : {}) }

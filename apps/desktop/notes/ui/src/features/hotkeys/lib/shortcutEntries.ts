@@ -53,32 +53,51 @@ function findCommand(binding: Keybinding, commands: readonly Command[]): Command
   })
 }
 
-/** The command list includes commands with no shortcut and keeps distinct conditional runs. */
-export function listShortcutEntries(catalog: ShortcutCatalog): readonly ShortcutEntry[] {
+function isEnabled(catalog: ShortcutCatalog, owner: string): boolean {
+  return owner === APP_COMMAND_OWNER || catalog.isEnabled(owner)
+}
+
+function createDefaultEntry(
+  catalog: ShortcutCatalog,
+  binding: Keybinding,
+  command: Command | undefined,
+  entries: ReadonlyMap<string, ShortcutEntry>,
+): ShortcutEntry {
+  const source = getDefaultSource(binding)
+  const id = getKeybindingId(source)
+  const defaults = [...(entries.get(id)?.defaults ?? []), binding.key]
+  return {
+    id,
+    source,
+    defaults,
+    title: command?.text ?? catalog.paletteTitle,
+    owner: catalog.getOwner(binding.owner),
+    ...(command ? { command } : {}),
+  }
+}
+
+function listDefaultEntries(catalog: ShortcutCatalog) {
   const entries = new Map<string, ShortcutEntry>()
   const covered = new Set<string>()
-  const isEnabled = (owner: string) => owner === APP_COMMAND_OWNER || catalog.isEnabled(owner)
   for (const binding of catalog.defaults) {
-    if (!isEnabled(binding.owner) || !isEnabled(getCommandOwner(binding.command))) continue
+    if (!isEnabled(catalog, binding.owner) || !isEnabled(catalog, getCommandOwner(binding.command)))
+      continue
     const command = findCommand(binding, catalog.commands)
     if (!command && binding.command !== COMMAND.openCommands) continue
     if (command) covered.add(command.id)
-    const source = getDefaultSource(binding)
-    const id = getKeybindingId(source)
-    const defaults = [...(entries.get(id)?.defaults ?? []), binding.key]
-    entries.set(id, {
-      id,
-      source,
-      defaults,
-      title: command?.text ?? catalog.paletteTitle,
-      owner: catalog.getOwner(binding.owner),
-      ...(command ? { command } : {}),
-    })
+    const entry = createDefaultEntry(catalog, binding, command, entries)
+    entries.set(entry.id, entry)
   }
+  return { entries, covered }
+}
+
+/** The command list includes commands with no shortcut and keeps distinct conditional runs. */
+export function listShortcutEntries(catalog: ShortcutCatalog): readonly ShortcutEntry[] {
+  const { entries, covered } = listDefaultEntries(catalog)
   for (const command of catalog.commands) {
     if (covered.has(command.id) || command.id.startsWith(SETTING_COMMAND_PREFIX)) continue
     const source = getSource(command)
-    if (!isEnabled(source.owner)) continue
+    if (!isEnabled(catalog, source.owner)) continue
     const id = getKeybindingId(source)
     entries.set(id, {
       id,

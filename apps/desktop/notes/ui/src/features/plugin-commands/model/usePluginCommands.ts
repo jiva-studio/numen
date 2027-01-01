@@ -12,7 +12,7 @@ import type {
 import type { WelcomeAction } from '@numen/workbench'
 import { createNamedIcon, win } from '@numen/ui'
 import { type Command } from '@/entities/command'
-import { findShortcutKeys, type CommandRegistry, type CommandTarget } from '@/shared/model/command'
+import { getBindingKeys, type CommandRegistry, type CommandTarget } from '@/shared/model/command'
 import type { FileKind } from '@/entities/file'
 import {
   createEmptyWhenContext,
@@ -66,9 +66,8 @@ export function usePluginCommands(
   /** How a plugin's command is drawn: its keystroke and its icon, where it declares them. */
   const getPluginLooks = (cmd: PluginPaletteCommand) => {
     const key = pluginHost?.keybindings.getKeyFor(cmd.id)
-    const keys = key ? findShortcutKeys(key, win.navigator.userAgent) : undefined
     return {
-      ...(keys ? { keys } : {}),
+      ...getBindingKeys(key, win.navigator.userAgent),
       ...(cmd.icon ? { icon: createNamedIcon(cmd.icon) } : {}),
     }
   }

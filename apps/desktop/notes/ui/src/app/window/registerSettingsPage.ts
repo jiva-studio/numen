@@ -42,7 +42,6 @@ export function registerSettingsPage(deps: SettingsPageDeps): void {
   const isPluginEnabled = (pluginId: string): boolean =>
     foundation.rest.read.getCommittedSetting([pluginId, 'enabled']) !== false
   const settingsPage = createSettingsPage({
-    shortcuts: deps.shortcuts,
     api: {
       settings: api.configuration.settings,
       license: api.configuration.license,
@@ -64,6 +63,7 @@ export function registerSettingsPage(deps: SettingsPageDeps): void {
     windowTabs,
     getPlatform: () => frame.platform.value,
     plugins: {
+      shortcuts: deps.shortcuts,
       getSettingsViews: plugins.host.registered.getSettingsViews,
       ...(plugins.getSlotGroups ? { getSlotGroups: plugins.getSlotGroups } : {}),
       getSlotPoint: plugins.getSlotPoint,
