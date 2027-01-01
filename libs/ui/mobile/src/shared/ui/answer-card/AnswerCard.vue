@@ -214,15 +214,15 @@ function onAct(id: string): void {
   inset-inline-start: 0.5rem;
 }
 
-:global([data-answer-tools="pair"]) .answer-card__copy {
+:global([data-answer-tools="pair"] .answer-card__copy) {
   display: flex;
 }
 
-:global([data-answer-tools="pair"]) .answer-card__open {
+:global([data-answer-tools="pair"] .answer-card__open) {
   inset-inline-end: 0.5rem;
 }
 
-:global([data-answer-tools="pair"]) .answer-card__open span {
+:global([data-answer-tools="pair"] .answer-card__open span) {
   display: none;
 }
 
