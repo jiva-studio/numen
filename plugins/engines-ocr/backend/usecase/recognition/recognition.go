@@ -320,6 +320,22 @@ type reach struct {
 	format RecordFormat
 }
 
+func (r *Recognition) getWork(ctx context.Context, req Request, task host.Task, rec *progress.Record) host.Work {
+	notifyWaiting := func() {
+		if req.shouldCheckLayer() {
+			return
+		}
+		if rec != nil {
+			task.CompletedCount, task.TotalCount = int64(len(rec.Pages)), int64(rec.PageCount)
+		}
+		// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="Stderr logging of waiting task failure does not affect recognition state."
+		if err := r.host.Queue.ReportTask(ctx, task); err != nil {
+			r.reportError("show the task "+task.ID, err)
+		}
+	}
+	return host.Work{IsUserStarted: req.IsUserStarted, NotifyWaiting: notifyWaiting}
+}
+
 func (r *Recognition) recognize(ctx context.Context, on reach, req Request, task *host.Task) (res Result, err error) {
 	raw, _, err := on.vault.Read(ctx, req.Path)
 	if err != nil {
@@ -337,19 +353,7 @@ func (r *Recognition) recognize(ctx context.Context, on reach, req Request, task
 		rec.Failure = ""
 	}
 	r.host.Documents.Prepare(func(err error) { r.reportError("prepare the documents", err) })
-	turn, err := host.InferenceQueue(r.host.Queue.EnqueueWork).Acquire(ctx, host.Work{IsUserStarted: req.IsUserStarted, NotifyWaiting: func() {
-		if req.shouldCheckLayer() {
-			return
-		}
-		queuedTask := *task
-		if rec != nil {
-			queuedTask.CompletedCount, queuedTask.TotalCount = int64(len(rec.Pages)), int64(rec.PageCount)
-		}
-		// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="Stderr logging of waiting task failure does not affect recognition state."
-		if err := r.host.Queue.ReportTask(ctx, queuedTask); err != nil {
-			r.reportError("show the task "+queuedTask.ID, err)
-		}
-	}})
+	turn, err := host.InferenceQueue(r.host.Queue.EnqueueWork).Acquire(ctx, r.getWork(ctx, req, *task, rec))
 	if err != nil {
 		return Result{}, fmt.Errorf("wait for a turn to recognize %s: %w", req.Path, err)
 	}
