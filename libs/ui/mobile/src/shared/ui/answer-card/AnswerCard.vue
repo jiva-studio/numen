@@ -41,7 +41,7 @@ defineSlots<{ before?: () => unknown }>()
 
 /* --------------------------------- State ---------------------------------- */
 const shownText = computed(() => (props.isRunning ? finishMarks(props.text) : props.text))
-const { limit, onPointerDown } = useAnswerHeight(
+const { limit, offset, isMoving, onPointerDown } = useAnswerHeight(
   useTemplateRef<HTMLElement>('sheet'),
   () => emit('dismiss'),
 )
@@ -57,7 +57,12 @@ function onAct(id: string): void {
 </script>
 
 <template>
-  <div class="numen answer-card rise-numen" role="status">
+  <div
+    class="numen answer-card rise-numen"
+    :class="{ 'answer-card--moving': isMoving }"
+    :style="{ translate: offset }"
+    role="status"
+  >
     <div class="answer-card__shade" />
     <div ref="sheet" class="answer-card__sheet card-numen" :style="{ '--answer-limit': limit }">
       <div
@@ -118,6 +123,22 @@ function onAct(id: string): void {
   color: var(--numen-ink);
   font-size: var(--numen-phone-text);
   transform-origin: 85% 100%;
+  transition: translate var(--numen-motion) ease-out;
+}
+
+.answer-card--moving {
+  transition: none;
+}
+
+.answer-card.sink-numen {
+  animation: answer-card-dismiss var(--numen-motion) ease-out both;
+}
+
+@keyframes answer-card-dismiss {
+  to {
+    transform: translateY(100%);
+    opacity: 0;
+  }
 }
 
 .answer-card__shade,
@@ -134,8 +155,9 @@ function onAct(id: string): void {
 .answer-card__sheet {
   position: relative;
   z-index: 1;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 2.75rem minmax(0, 1fr);
   box-sizing: border-box;
   block-size: clamp(50dvh, var(--answer-limit), 75dvh);
   max-block-size: 100%;
@@ -144,12 +166,11 @@ function onAct(id: string): void {
 }
 
 .answer-card__handle {
+  grid-area: 1 / 1;
   position: relative;
   z-index: 1;
   display: grid;
-  flex: none;
   place-items: center;
-  block-size: 1.5rem;
   padding: 0;
   border: 0;
   background: transparent;
@@ -166,13 +187,14 @@ function onAct(id: string): void {
 }
 
 .answer-card__tools {
+  grid-area: 1 / 1;
   position: relative;
   z-index: 1;
-  flex: none;
   display: flex;
   justify-content: flex-end;
-  margin-block-start: -0.75rem;
+  margin-block-start: 0;
   padding-inline: 1.125rem;
+  pointer-events: none;
 }
 
 .answer-card__open {
@@ -190,14 +212,15 @@ function onAct(id: string): void {
   font-size: 0.875rem;
   font-weight: var(--numen-weight-semibold);
   cursor: pointer;
+  pointer-events: auto;
 }
 
 .answer-card__badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  block-size: 1.875rem;
-  padding-inline: 0.75rem;
+  block-size: 1.75rem;
+  padding-inline: 0.625rem;
   border-radius: var(--numen-radius-pill);
   background: var(--numen-phone-sheet-button);
 }
@@ -211,7 +234,7 @@ function onAct(id: string): void {
 }
 
 :global([data-answer-tools="icon"] .answer-card__badge) {
-  inline-size: 1.875rem;
+  inline-size: 1.75rem;
   padding: 0;
 }
 
@@ -235,6 +258,7 @@ function onAct(id: string): void {
 }
 
 .answer-card__text {
+  grid-area: 2 / 1;
   min-block-size: 0;
   padding: 1.25rem 1.125rem 0;
   overflow-y: auto;
@@ -292,6 +316,14 @@ function onAct(id: string): void {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .answer-card {
+    transition: none;
+  }
+
+  .answer-card.sink-numen {
+    animation: none;
+  }
+
   .answer-card-actions-enter-active,
   .answer-card-actions-leave-active {
     transition: none;
