@@ -29,3 +29,16 @@ describe('the icon of a value row', () => {
     expect(row.find('svg').exists()).toBe(false)
   })
 })
+
+describe('the chevron of a value row', () => {
+  it.each([
+    ['a row that opens a page', {}, true],
+    ['a row of a list to choose from', { isChoice: true }, false],
+  ])('of %s', async (_kind, props, isShown) => {
+    const row = mount(ValueRow, { props: { title: 'Plus', ...props } })
+
+    expect(row.find('.value-row__chevron').exists()).toBe(isShown)
+    await row.trigger('click')
+    expect(row.emitted('open')).toHaveLength(1)
+  })
+})

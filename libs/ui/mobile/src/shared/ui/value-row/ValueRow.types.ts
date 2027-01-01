@@ -8,6 +8,7 @@ export interface ValueRowProps {
   value?: string
   valueDetail?: string
   isStatic?: boolean
+  isChoice?: boolean
   isMono?: boolean
   isDetailWrapped?: boolean
   isBusy?: boolean

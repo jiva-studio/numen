@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * A row of a settings group that holds a value: an icon when it has one, its name, a quieter line under it, and the value at its end. A row
- * that opens what changes the value is a button with a chevron; a row that only shows it is not. A value in a fixed-width face is a code, such as a fingerprint.
+ * that opens what changes the value is a button with a chevron; one of a list to choose from (`isChoice`) is a button without
+ * it, and a row that only shows its value is no button. A value in a fixed-width face is a code, such as a fingerprint.
  * With `valueDetail` the end of the row has two lines as its start does: the value, and a quieter line under it.
  * A line longer than the row is cut, unless `isDetailWrapped` gives the quieter one as many lines as it needs.
  * A busy row turns a spinner in the place of its value and chevron.
@@ -16,6 +17,7 @@ withDefaults(defineProps<ValueRowProps>(), {
   value: '',
   valueDetail: '',
   isStatic: false,
+  isChoice: false,
   isMono: false,
   isDetailWrapped: false,
   isBusy: false,
@@ -60,7 +62,7 @@ const emit = defineEmits<{ open: [] }>()
       {{ value }}
     </span>
     <ChevronRight
-      v-if="!isStatic && !isBusy"
+      v-if="!isStatic && !isChoice && !isBusy"
       class="value-row__chevron"
       :size="18"
       aria-hidden="true"

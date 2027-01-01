@@ -105,6 +105,7 @@ function getQuestionText({ price, start, isYearly: isForYear }: OfferedPlan): st
         :detail="getDetail(plan)"
         :value="plan.price"
         :value-detail="plan.isYearly ? t('settings.subscription.perYear') : t('settings.subscription.perMonth')"
+        is-choice
         :is-static="plan.standing !== undefined"
         :aria-disabled="isBusy || undefined"
         data-testid="plan"
