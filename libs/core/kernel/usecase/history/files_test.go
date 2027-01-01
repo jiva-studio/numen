@@ -22,6 +22,7 @@ import (
 type device struct {
 	historyFixture
 	writeFiles *historyusecase.WriteFiles
+	writeDeps  historyusecase.WriteFilesDeps
 	read       *historyusecase.ReadFiles
 	trim       *historyusecase.TrimFiles
 	drop       *historyusecase.DropFile
@@ -40,14 +41,16 @@ func openDevice(t *testing.T) device {
 	format := historyfile.Codec{}
 	states := f.db.Vaults().HistoryFiles()
 	ignore := func(domain.VaultID) {}
+	writeDeps := historyusecase.WriteFilesDeps{
+		Lock: lock, Files: files, Format: format, States: states, Entries: states, Contents: f.objects,
+		Clock: f.clock, Entropy: testsupport.GetMachineEntropy(), Limits: limits, Report: ignore,
+	}
 	return device{
 		historyFixture: f,
 		limits:         limits,
 		skipped:        &[]error{},
-		writeFiles: historyusecase.NewWriteFiles(historyusecase.WriteFilesDeps{
-			Lock: lock, Files: files, Format: format, States: states, Entries: states, Contents: f.objects,
-			Clock: f.clock, Entropy: testsupport.GetMachineEntropy(), Limits: limits, Report: ignore,
-		}),
+		writeDeps:      writeDeps,
+		writeFiles:     historyusecase.NewWriteFiles(writeDeps),
 		read: historyusecase.NewReadFiles(historyusecase.ReadFilesDeps{
 			Lock: lock, Files: files, Format: format, States: states, Entries: states, Contents: f.objects,
 			Clock: f.clock, Limits: limits,
