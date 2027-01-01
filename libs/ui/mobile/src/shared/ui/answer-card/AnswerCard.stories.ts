@@ -115,11 +115,10 @@ export const StretchesAndReturns: Story = {
   args: { text: MARKDOWN, onDismiss: fn() },
   play: async ({ canvasElement, args }) => {
     const card = within(canvasElement).getByRole('status')
-    const handle = within(card).getByRole('button', { expanded: false })
+    const handle = within(card).getByRole('separator')
     const initial = card.clientHeight
     await dragHandle(handle, 500, 100)
     await waitFor(() => expect(card.clientHeight).toBeGreaterThan(initial))
-    await expect(handle).toHaveAttribute('aria-expanded', 'true')
     await dragHandle(handle, 100, 500)
     await waitFor(() => expect(card.clientHeight).toBe(initial))
     await expect(args.onDismiss).not.toHaveBeenCalled()
@@ -128,25 +127,26 @@ export const StretchesAndReturns: Story = {
   },
 }
 
-export const ChangesHeightOnATap: Story = {
+export const KeepsItsHeightOnATap: Story = {
   tags: ['behavior'],
   args: { text: MARKDOWN },
   play: async ({ canvasElement }) => {
     const card = within(canvasElement).getByRole('status')
-    const handle = within(card).getByRole('button', { expanded: false })
+    const handle = within(card).getByRole('separator')
     const initial = card.clientHeight
     await userEvent.click(handle)
-    await waitFor(() => expect(card.clientHeight).toBeGreaterThan(initial))
-    await userEvent.click(handle)
-    await waitFor(() => expect(card.clientHeight).toBe(initial))
+    await expect(card.clientHeight).toBe(initial)
   },
 }
 
-export const KeepsAShortAnswerAtItsOwnHeight: Story = {
+export const StretchesAShortAnswer: Story = {
   tags: ['behavior'],
   play: async ({ canvasElement }) => {
     const card = within(canvasElement).getByRole('status')
-    await expect(within(card).queryByRole('button', { expanded: false })).toBeNull()
+    const handle = within(card).getByRole('separator')
+    const initial = card.clientHeight
+    await dragHandle(handle, 500, 100)
+    await waitFor(() => expect(card.clientHeight).toBeGreaterThan(initial))
   },
 }
 

@@ -6,9 +6,8 @@ import { isDismissSwipe } from '@/shared/lib/gesture'
 export function useAnswerHeight(sheet: Readonly<Ref<HTMLElement | null>>, dismiss: () => void) {
   const { viewport, measure } = useViewport(sheet)
   const chosen = ref<string>()
-  const isExpanded = computed(() => chosen.value !== undefined)
   let startY = 0
-  const { dragging, at, startPress } = usePressDrag<number, number>({
+  const { at, startPress } = usePressDrag<number, number>({
     getThreshold: () => 4,
     getClock: () => browserClock,
     getDropTargetAt: (height, point) => height + startY - point.y,
@@ -16,7 +15,7 @@ export function useAnswerHeight(sheet: Readonly<Ref<HTMLElement | null>>, dismis
       if (point.y < startY && limit !== null) {
         chosen.value = `${limit}px`
       } else if (isDismissSwipe(point.y - startY)) {
-        if (isExpanded.value) chosen.value = undefined
+        if (chosen.value !== undefined) chosen.value = undefined
         else dismiss()
       }
     },
@@ -30,10 +29,5 @@ export function useAnswerHeight(sheet: Readonly<Ref<HTMLElement | null>>, dismis
     startPress(viewport.value.height, event)
   }
 
-  function onClick(event: MouseEvent): void {
-    if (event.detail && dragging.value?.hasMoved) return
-    chosen.value = isExpanded.value ? undefined : '75dvh'
-  }
-
-  return { limit, isExpanded, onPointerDown, onClick }
+  return { limit, onPointerDown }
 }
