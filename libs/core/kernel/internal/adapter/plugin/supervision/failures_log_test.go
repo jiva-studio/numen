@@ -1,7 +1,9 @@
 package supervision
 
 import (
+	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -20,6 +22,53 @@ func (failureHealth) Set(plugin.HealthItem) {}
 func (failureHealth) Remove(string, string) {}
 func (failureHealth) RemovePlugin(string)   {}
 func (failureHealth) RemoveAll()            {}
+
+func TestActivationFailureIsReportedOnceUntilCleared(t *testing.T) {
+	sups := NewSupervisors(func(error) {}, func(string) {})
+	sups.Register(manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: mapsID}})
+	health := NewHealthList()
+	failures := NewFailures(sups, failureClock{}, &errsink.Sink{}, health)
+	var observed, cleared []string
+	failures.SetOnFailure(func(f plugin.Failure) { observed = append(observed, f.Detail) })
+	failures.SetOnFailureCleared(func(id string) { cleared = append(cleared, id) })
+	if failure := failures.RecordActivationFailure("unknown", "Unknown", errors.New("missing")); failure != nil {
+		t.Errorf("unknown plugin = %+v", failure)
+	}
+	if first := failures.RecordActivationFailure(mapsID, "Maps", errors.New("first")); first == nil {
+		t.Fatal("missing failure")
+	}
+	if second := failures.RecordActivationFailure(mapsID, "Maps", errors.New("second")); second != nil {
+		t.Errorf("duplicate = %+v", second)
+	}
+	item := failures.Get(mapsID, "Maps")
+	if item == nil || item.Detail != "second" || !failures.IsPluginSuspended(mapsID) || !slices.Equal(observed, []string{"first"}) {
+		t.Errorf("failure = %+v, observed = %v", item, observed)
+	}
+	if list := health.ListItems(); len(list) != 1 || list[0].Key != plugin.HealthKeyStart || list[0].Detail != "first" {
+		t.Errorf("health = %+v", list)
+	}
+	failures.ClearFailure(mapsID)
+	failures.ClearFailure(mapsID)
+	if failures.Get(mapsID, "Maps") != nil || failures.IsPluginSuspended(mapsID) || len(health.ListItems()) != 0 || !slices.Equal(cleared, []string{mapsID}) {
+		t.Errorf("cleared = %v, health = %+v", cleared, health.ListItems())
+	}
+}
+
+func TestCanceledAndSupersededActivationsDoNotSuspendThePlugin(t *testing.T) {
+	sups := NewSupervisors(func(error) {}, func(string) {})
+	sup := sups.Register(manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: mapsID}})
+	health := NewHealthList()
+	failures := NewFailures(sups, failureClock{}, &errsink.Sink{}, health)
+	first := sup.SetActivating(plugin.Holder{})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	failures.FailActivation(ctx, mapsID, "Maps", sup, first, context.Canceled)
+	next := sup.SetActivating(plugin.Holder{})
+	failures.FailActivation(t.Context(), mapsID, "Maps", sup, first, errors.New("late failure"))
+	if !isActivatingFor(sup, next) || failures.IsPluginSuspended(mapsID) || len(health.ListItems()) != 0 {
+		t.Errorf("state = %v, health = %+v", sup.GetState(), health.ListItems())
+	}
+}
 
 func TestRecordedActivationFailureNotifiesReporter(t *testing.T) {
 	sups := NewSupervisors(func(error) {}, func(string) {})

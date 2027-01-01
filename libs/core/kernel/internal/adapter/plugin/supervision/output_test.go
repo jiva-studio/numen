@@ -76,6 +76,23 @@ func TestProcessOutputIsRecordedWithPluginID(t *testing.T) {
 	}
 }
 
+func TestOutputSkipsBlankLinesAndTruncatesOnlyTheOversizedLine(t *testing.T) {
+	rec := &outputRecorder{}
+	line := strings.Repeat("a", 8191)
+	raw := "  \n" + line + "\n" + line + "tail\n" + "  valid \xff text  \nlast"
+	forwardOutput(strings.NewReader(raw), rec.Record, "p", domainlogs.LevelInfo, nil)
+	want := []string{line, line + "t... [truncated]", "valid � text", "last"}
+	got := rec.List()
+	if len(got) != len(want) {
+		t.Fatalf("entries = %d, want %d", len(got), len(want))
+	}
+	for i, entry := range got {
+		if entry.Message != want[i] {
+			t.Errorf("line %d has %d bytes, want %d", i, len(entry.Message), len(want[i]))
+		}
+	}
+}
+
 func TestLongOutputLineIsTruncated(t *testing.T) {
 	rec := &outputRecorder{}
 	forwardOutput(strings.NewReader(strings.Repeat("x", 3*maxOutputLineBytes)+"\nnext\n"), rec.Record, "p", domainlogs.LevelInfo, nil)
