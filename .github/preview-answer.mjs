@@ -62,7 +62,7 @@ async function check(engine) {
     await card.evaluate(element => {
       window.closingFrames = []
       element.addEventListener('animationstart', event => {
-        if (event.animationName !== 'answer-card-dismiss') return
+        if (event.target !== element || !event.animationName.startsWith('answer-card-dismiss')) return
         const animation = element.getAnimations().find(item => item.animationName === event.animationName)
         animation.pause()
         for (const time of [0, 50, 100, 150, 190, 200]) {
