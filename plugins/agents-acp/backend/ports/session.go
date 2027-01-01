@@ -21,6 +21,11 @@ type Session interface {
 	Stop() error
 }
 
+// SessionReference identifies the provider session that a saved chat can resume.
+type SessionReference interface {
+	GetReference() (id string, isResumed bool)
+}
+
 // Sessions opens sessions with agent programs.
 type Sessions interface {
 	// OpenSession starts the program the start names and opens a session with it. The program outlives ctx,

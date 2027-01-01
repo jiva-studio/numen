@@ -2,6 +2,7 @@
   "id": "md.numen.agents.acp",
   "name": "ACP Agents",
   "version": "0.0.0",
+  "capabilities": ["store.cleanup"],
   "protocol": 1,
   "description": "plugin.description",
   "targets": ["desktop.notes", "desktop.cards"],

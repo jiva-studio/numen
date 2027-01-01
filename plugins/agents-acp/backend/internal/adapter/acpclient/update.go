@@ -163,7 +163,7 @@ func cutServerPrefix(name string) (string, bool) {
 }
 
 func isValue(raw json.RawMessage) bool {
-	return len(raw) > 0 && string(raw) != "null"
+	return len(raw) > 0 && string(raw) != jsonNull
 }
 
 func (u *updates) readUpdate(sessionID string, params json.RawMessage, handler acp.Handler) error {

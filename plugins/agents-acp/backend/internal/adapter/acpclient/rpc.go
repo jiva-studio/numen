@@ -36,6 +36,10 @@ type rpcError struct {
 	Message string `json:"message"`
 }
 
+const resourceNotFound = -32002
+
+var errMissingSession = errors.New("the agent no longer has the session")
+
 func (s *Session) call(ctx context.Context, method string, params any, handler acp.Handler) (json.RawMessage, error) {
 	id := s.link.nextRequestID()
 	if err := s.link.send(rpcRequest{JSONRPC: "", ID: json.RawMessage(id), Method: method, Params: params, Result: nil, Error: nil}); err != nil {
@@ -103,13 +107,16 @@ func (s *Session) handleMessage(msg rpcMessage, targetID, method string, handler
 	if msg.Method == "session/update" {
 		return false, nil, s.readUpdate(msg.Params, handler)
 	}
-	if msg.Method == "" && string(msg.ID) == targetID {
-		if msg.Error != nil {
-			return true, nil, fmt.Errorf("%s answered %s with: %s", s.program, method, msg.Error.Message)
-		}
+	if msg.Method != "" || string(msg.ID) != targetID {
+		return false, nil, nil
+	}
+	if msg.Error == nil {
 		return true, msg.Result, nil
 	}
-	return false, nil, nil
+	if (method == methodResume || method == methodLoad) && msg.Error.Code == resourceNotFound {
+		return true, nil, errMissingSession
+	}
+	return true, nil, fmt.Errorf("%s answered %s with: %s", s.program, method, msg.Error.Message)
 }
 
 func (s *Session) answerRequest(request rpcMessage, handler acp.Handler) error {

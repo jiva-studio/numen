@@ -36,7 +36,7 @@ func (c *Client) OpenSession(ctx context.Context, start acp.Start) (ports.Sessio
 // ListModels opens a session with the program the command starts, reads the models and the reasoning
 // levels it reports, and closes the session. A session that fails to close fails the read.
 func (c *Client) ListModels(ctx context.Context, command []string) (listing acp.SessionModels, err error) {
-	session, err := openSession(ctx, c.launcher, c.timer, acp.Start{Command: command, Servers: nil, Log: nil})
+	session, err := openSession(ctx, c.launcher, c.timer, acp.Start{Command: command, Servers: nil, Log: nil, ResumeID: "", ResumeModel: ""})
 	if err != nil {
 		return acp.SessionModels{}, err
 	}

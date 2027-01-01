@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -48,12 +49,11 @@ type pool[T closer] struct {
 	clock     Clock
 	mu        sync.Mutex
 	kept      map[string]*entry[T]
-	isClosed  bool
 	closeErrs error
 }
 
 func newPool[T closer](clock Clock) *pool[T] {
-	return &pool[T]{clock: clock, mu: sync.Mutex{}, kept: map[string]*entry[T]{}, isClosed: false, closeErrs: nil}
+	return &pool[T]{clock: clock, mu: sync.Mutex{}, kept: map[string]*entry[T]{}, closeErrs: nil}
 }
 
 func (p *pool[T]) keepError(err error) {
@@ -87,7 +87,7 @@ func (p *pool[T]) acquire(ctx context.Context, key string, create func() T) (lea
 	}
 	for {
 		p.mu.Lock()
-		if p.isClosed {
+		if p.kept == nil {
 			p.mu.Unlock()
 			return lease[T]{}, errClosed
 		}
@@ -177,11 +177,28 @@ func (p *pool[T]) closeIdleConversations(ctx context.Context) error {
 	return err
 }
 
+func (p *pool[T]) forget(ctx context.Context, prefix string) error {
+	p.mu.Lock()
+	var forgotten []*entry[T]
+	for key, one := range p.kept {
+		if strings.HasPrefix(key, prefix) {
+			delete(p.kept, key)
+			one.isGone = true
+			forgotten = append(forgotten, one)
+		}
+	}
+	p.mu.Unlock()
+	var err error
+	for _, one := range forgotten {
+		err = errors.Join(err, one.value.close(ctx, true))
+	}
+	return err
+}
+
 func (p *pool[T]) close(ctx context.Context) error {
 	p.mu.Lock()
-	p.isClosed = true
 	kept := p.kept
-	p.kept = map[string]*entry[T]{}
+	p.kept = nil
 	var idle, running []*entry[T]
 	for _, one := range kept {
 		one.isGone = true
