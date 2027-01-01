@@ -128,7 +128,7 @@ func (r *Runner) RunTask(
 		Instructions: writeInstructions(listed), Model: modelName, Reasoning: level, Configuration: configFile,
 		Session: session, Turns: 0, Tools: listNames(listed), Servers: servers, MayReadHooks: values.MayReadHooks,
 	}
-	done, err := r.runSession(runCtx, program, options, request, frames)
+	done, err := runSession(runCtx, r, program, options, request, frames)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}
@@ -139,7 +139,7 @@ func (r *Runner) RunTask(
 	return done, err
 }
 
-func (r *Runner) runSession(ctx context.Context, program string, options arguments.Options, request *contract.TaskRequest, frames *turn) (*contract.TaskDone, error) {
+func runSession(ctx context.Context, r *Runner, program string, options arguments.Options, request *contract.TaskRequest, frames *turn) (*contract.TaskDone, error) {
 	prompt := writePrompt(request)
 	if options.Session == "" {
 		prompt = writeHistoryPrompt(request, prompt)

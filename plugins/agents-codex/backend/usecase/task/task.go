@@ -63,7 +63,7 @@ func New(deps Dependencies) (*Runner, error) {
 		deps.Runs == nil {
 		return nil, errors.New("task: every dependency but the tools is required")
 	}
-	return &Runner{deps: deps, threads: sessions{mu: sync.Mutex{}, byKey: nil, order: nil, active: nil}}, nil
+	return &Runner{deps: deps, threads: sessions{mu: sync.Mutex{}, order: nil, active: nil}}, nil
 }
 
 var _ contract.Runner = (*Runner)(nil)

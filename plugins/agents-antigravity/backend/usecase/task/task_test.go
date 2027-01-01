@@ -602,7 +602,8 @@ func TestResumeASavedConversationAfterRestart(t *testing.T) {
 	}
 	calls := program.calls
 	if len(calls) != 5 || calls[1].Session != "session-1" || calls[1].Prompt != "new question" ||
-		calls[2].Session != "session-1" || calls[3].Session != "" || !strings.Contains(calls[3].Prompt, "previous answer") || calls[4].Session != "" || !strings.Contains(calls[4].Prompt, "previous answer") {
+		calls[2].Session != "session-1" || calls[3].Session != "" || !strings.Contains(calls[3].Prompt, "previous answer") ||
+		calls[4].Session != "" || !strings.Contains(calls[4].Prompt, "previous answer") {
 		t.Fatalf("runs = %+v", calls)
 	}
 }

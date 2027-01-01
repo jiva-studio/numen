@@ -148,11 +148,11 @@ func writeHistoryPrompt(request *contract.TaskRequest, prompt string) string {
 }
 
 func (r *Runner) runSession(ctx context.Context, program string, run Run, request *contract.TaskRequest, frames *turn) (*contract.TaskDone, error) {
-	reason, err := r.runTurn(ctx, program, run, frames)
+	reason, err := runTurn(ctx, r, program, run, frames)
 	if run.Session != "" && errors.Is(err, errMissingConversation) && ctx.Err() == nil && !frames.hasInvokedTool.Load() {
 		run.Session = ""
 		run.Prompt = writeHistoryPrompt(request, run.Prompt)
-		reason, err = r.runTurn(ctx, program, run, frames)
+		reason, err = runTurn(ctx, r, program, run, frames)
 	}
 	if frames.sendErr != nil {
 		return nil, frames.sendErr
@@ -169,7 +169,7 @@ func (r *Runner) runSession(ctx context.Context, program string, run Run, reques
 	return endTurn(frames, reason)
 }
 
-func (r *Runner) runTurn(ctx context.Context, program string, run Run, frames *turn) (string, error) {
+func runTurn(ctx context.Context, r *Runner, program string, run Run, frames *turn) (string, error) {
 	command, err := r.deps.Program.MakeTaskCommand(program, run)
 	if err != nil {
 		return "", connection.NewStopError(connection.ReasonUnavailable)
@@ -284,7 +284,7 @@ func (r *Runner) runProgram(ctx context.Context, command Command, out output, re
 		return "", nil
 	default:
 	}
-	if waitErr != nil && !read.isWritten && read.scanErr == nil && strings.EqualFold(strings.TrimSpace(proc.Stderr()), errMissingConversation.Error()) {
+	if isMissingConversation(read, waitErr, proc.Stderr()) {
 		return "", errMissingConversation
 	}
 	return getRunReason(sink, read, waitErr, proc.Stderr()), nil
@@ -295,6 +295,10 @@ type readResult struct {
 	isWritten bool
 	scanErr   error
 	handleErr error
+}
+
+func isMissingConversation(read readResult, waitErr error, stderr string) bool {
+	return waitErr != nil && !read.isWritten && read.scanErr == nil && strings.EqualFold(strings.TrimSpace(stderr), errMissingConversation.Error())
 }
 
 func readOutput(stdout io.Reader, sink *runSink) readResult {

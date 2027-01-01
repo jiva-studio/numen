@@ -60,7 +60,7 @@ func TestForgettingOneThreadKeepsTheOtherInOrder(t *testing.T) {
 	store.record(t.Context(), "one", "first")
 	store.record(t.Context(), "two", "second")
 	store.forget("one")
-	if store.get("two") != "second" || !slices.Equal(store.order, []string{"two"}) {
+	if store.get("two") != "second" || !slices.Equal(store.order, []thread{{key: "two", id: "second"}}) {
 		t.Errorf("remaining thread = %q, order = %v", store.get("two"), store.order)
 	}
 }
@@ -81,7 +81,7 @@ func TestForgetVaultRejectsLateThreadAndKeepsOtherVaults(t *testing.T) {
 	if ctx.Err() == nil || otherContext.Err() != nil || runner.threads.get(key) != "" || runner.threads.get(other) != "keep" {
 		t.Fatal("the deleted vault retained a thread or the other vault lost one")
 	}
-	if !slices.Equal(runner.threads.order, []string{other}) {
+	if !slices.Equal(runner.threads.order, []thread{{key: other, id: "keep"}}) {
 		t.Errorf("thread order = %v, want only the other vault", runner.threads.order)
 	}
 	finishOther()
