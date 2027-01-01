@@ -4,7 +4,7 @@ import AnswerCard from './AnswerCard.vue'
 
 const meta: Meta = {
   title: 'Components/Phone/Messages/Answer growth',
-  tags: ['!test'],
+  tags: ['behavior'],
 }
 
 export default meta
