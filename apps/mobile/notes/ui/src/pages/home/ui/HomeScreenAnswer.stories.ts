@@ -176,6 +176,11 @@ export const TheNextAnswer: Story = {
   },
 }
 
+export const CopyAndOpenChat: Story = {
+  ...TheNextAnswer,
+  parameters: { answerTools: 'pair' },
+}
+
 const openSyncChat = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement)
   await openView(canvasElement, 'Chats')

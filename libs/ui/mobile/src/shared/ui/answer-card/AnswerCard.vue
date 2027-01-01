@@ -12,8 +12,9 @@
  * announces it.
  * The optional `before` slot holds what the person already saw and the next message, above the arriving answer.
  */
+import { Check, Copy, MessageCircle } from '@lucide/vue'
 import { Prose, Spinner } from '@numen/ui'
-import { computed, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { finishMarks } from '@/shared/lib/markdown'
 import type { AnswerCardProps } from './AnswerCard.types'
 import AnswerCardAction from './AnswerCardAction.vue'
@@ -40,12 +41,22 @@ defineSlots<{ before?: () => unknown }>()
 
 /* --------------------------------- State ---------------------------------- */
 const shownText = computed(() => (props.isRunning ? finishMarks(props.text) : props.text))
+const isCopied = ref(false)
 const { limit, onPointerDown } = useAnswerHeight(
   useTemplateRef<HTMLElement>('sheet'),
   () => emit('dismiss'),
 )
 
+/* --------------------------------- Hooks ---------------------------------- */
+watch(() => props.text, () => { isCopied.value = false })
+
 /* -------------------------------- Handlers -------------------------------- */
+async function onCopy(): Promise<void> {
+  if (!props.text) return
+  await navigator.clipboard.writeText(props.text)
+  isCopied.value = true
+}
+
 function onFollow(href: string, press: MouseEvent): void {
   emit('follow', href, press)
 }
@@ -65,6 +76,25 @@ function onAct(id: string): void {
         :aria-label="title"
         @pointerdown="onPointerDown"
       />
+      <button
+        type="button"
+        class="answer-card__tool answer-card__copy"
+        :disabled="!text"
+        :aria-label="isCopied ? 'Copied' : 'Copy answer'"
+        @click="onCopy"
+      >
+        <Check v-if="isCopied" :size="18" aria-hidden="true" />
+        <Copy v-else :size="18" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        class="answer-card__tool answer-card__open"
+        :aria-label="openLabel"
+        @click="emit('open')"
+      >
+        <MessageCircle :size="18" aria-hidden="true" />
+        <span>{{ openLabel }}</span>
+      </button>
       <div class="answer-card__text">
         <slot name="before" />
         <Prose
@@ -130,6 +160,8 @@ function onAct(id: string): void {
 }
 
 .answer-card__handle {
+  position: relative;
+  z-index: 1;
   display: grid;
   flex: none;
   place-items: center;
@@ -149,9 +181,65 @@ function onAct(id: string): void {
   background: var(--numen-hushed);
 }
 
+.answer-card__tool {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 2.75rem;
+  block-size: 2.75rem;
+  box-sizing: border-box;
+  gap: 0.375rem;
+  padding: 0 0 1.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--numen-hushed);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.answer-card__tool:active {
+  color: var(--numen-ink);
+}
+
+.answer-card__open {
+  inset-inline-end: 1.125rem;
+}
+
+.answer-card__copy {
+  display: none;
+  inset-inline-start: 0.5rem;
+}
+
+:global([data-answer-tools="pair"]) .answer-card__copy {
+  display: flex;
+}
+
+:global([data-answer-tools="pair"]) .answer-card__open {
+  inset-inline-end: 0.5rem;
+}
+
+:global([data-answer-tools="pair"]) .answer-card__open span {
+  display: none;
+}
+
+/* The text fades out under the handle as it scrolls. */
+.answer-card__handle::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 100%;
+  block-size: 1.25rem;
+  background: linear-gradient(var(--numen-raised), transparent);
+  pointer-events: none;
+}
+
 .answer-card__text {
   min-block-size: 0;
-  padding: 0.625rem 1.125rem 0;
+  padding: 1.25rem 1.125rem 0;
   overflow-y: auto;
   overflow-wrap: anywhere;
   overscroll-behavior: contain;
