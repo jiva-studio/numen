@@ -76,6 +76,20 @@ func TestWriteFrontmatterSetsAListAndKeepsTheOtherKeysAndTheBodyAsTheyWere(t *te
 	}
 }
 
+func TestWriteFrontmatterAcceptsAListOfDecodedStrings(t *testing.T) {
+	t.Parallel()
+	c := openChangeFixture(t, map[string]string{"River.md": riverNote})
+	results, err := c.writeFrontmatter().Execute(t.Context(), c.vault, []note.FrontmatterWrite{
+		{Path: "River.md", Values: map[string]any{"tags": []any{"lake", "river"}}},
+	})
+	if err != nil || len(results) != 1 || results[0].Err != nil {
+		t.Fatalf("results = %+v, error = %v", results, err)
+	}
+	if got := c.read(t, "River.md"); !strings.Contains(got, "  - lake\n  - river\n") {
+		t.Errorf("note = %q", got)
+	}
+}
+
 func TestWriteFrontmatterWritesATextANumberAndABooleanAsTheirOwnTypes(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"River.md": riverNote})
