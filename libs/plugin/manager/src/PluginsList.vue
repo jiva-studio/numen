@@ -45,15 +45,18 @@ const troubledPlugins = computed(() =>
   }),
 )
 const paidProducts = computed(() => props.paidProducts ?? [])
-const pages = computed(() => [
-  'system',
-  'appearance',
-  'editor',
-  ...(props.hasShortcuts ? ['shortcuts'] : []),
-  'search',
-  'connections',
-  'identity',
-])
+const pages = computed(
+  () =>
+    [
+      'system',
+      'appearance',
+      'editor',
+      ...(props.hasShortcuts ? (['shortcuts'] as const) : []),
+      'search',
+      'connections',
+      'identity',
+    ] as const,
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onSelectPlugin(pluginId: string): void {
