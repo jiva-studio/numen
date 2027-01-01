@@ -32,6 +32,10 @@ type testVault struct {
 	hasListed  bool
 }
 
+func (v *testVault) ListFileChanges(ctx context.Context, _ host.FileChangeQuery) (host.FileChangePage, error) {
+	return host.FileChangePage{}, ctx.Err()
+}
+
 func (v *testVault) ListPathsOfType(ctx context.Context, noteType domain.NoteType) ([]string, error) {
 	if v.isUnlisted {
 		v.hasListed = true
@@ -44,7 +48,7 @@ func newAppForTest(window *testsupport.Window, files *testVault, searches *tests
 	store := testsupport.NewFolder()
 	return NewAppOver(Hosts{
 		Open: func(domain.VaultID) refresh.Vault {
-			return refresh.Vault{Notes: files, Lookup: files, Search: searches, Store: store, Records: recordjson.Codec{}}
+			return refresh.Vault{Feed: files, IndexStates: recordjson.IndexCodec{}, Notes: files, Lookup: files, Search: searches, Store: store, Records: recordjson.Codec{}}
 		},
 		Window: window, Tasks: &testsupport.Tasks{},
 	}, settings.NewStore(), &clocktest.Fake{})
@@ -56,7 +60,7 @@ func TestMountAndIndexChangesReportAMissingHost(t *testing.T) {
 	if err := app.Mount(server.New()); !errors.Is(err, hostcall.ErrNoHost) {
 		t.Errorf("Mount = %v, want the missing host error", err)
 	}
-	if err := app.HandleEvent(t.Context(), "onIndexChanged:harbor"); !errors.Is(err, hostcall.ErrNoHost) {
+	if err := app.HandleEvent(t.Context(), "onFilesChanged:harbor"); !errors.Is(err, hostcall.ErrNoHost) {
 		t.Errorf("HandleEvent = %v, want the missing host error", err)
 	}
 }
@@ -127,7 +131,7 @@ func TestIndexChangesReportAReadFailure(t *testing.T) {
 	app := newAppForTest(&testsupport.Window{}, &testVault{Vault: testsupport.NewVault()}, testsupport.NewSearches())
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := app.HandleEvent(ctx, "onIndexChanged:harbor"); !errors.Is(err, context.Canceled) {
+	if err := app.HandleEvent(ctx, "onFilesChanged:harbor"); !errors.Is(err, context.Canceled) {
 		t.Errorf("HandleEvent = %v, want the canceled read", err)
 	}
 	app.Wait()
