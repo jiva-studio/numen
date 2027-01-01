@@ -31,9 +31,18 @@ message FetchDependencyRequest {
   string id = 1;
 }
 
+// DependencyFailure identifies the failed part of a download without exposing URLs or paths.
+enum DependencyFailure {
+  DEPENDENCY_FAILURE_UNSPECIFIED = 0;
+  DEPENDENCY_FAILURE_NETWORK = 1;
+  DEPENDENCY_FAILURE_STORAGE = 2;
+  DEPENDENCY_FAILURE_NO_SPACE = 3;
+}
+
 message FetchDependencyResponse {
   string path = 1;
   string detail = 2;
   // error is ERROR_CODE_NOT_FOUND for an id that the manifest does not declare as a model.
   ErrorCode error = 3;
+  DependencyFailure failure = 4;
 }
