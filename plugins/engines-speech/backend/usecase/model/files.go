@@ -120,7 +120,7 @@ func (f *Files) startFetch(ctx context.Context, id string) *fetch {
 	case <-f.closing:
 		done := make(chan struct{})
 		close(done)
-		return &fetch{done: done, path: "", err: context.Canceled}
+		return &fetch{done: done, path: "", err: context.Canceled, previous: nil}
 	default:
 	}
 	// The host knows whether a file is still there, so the path of an earlier call is not kept.

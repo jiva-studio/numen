@@ -152,30 +152,18 @@ const readErrorCode = (code: ErrorCode): ConnectionCallErrorCode => {
   }
 }
 
-const readFailureCode = (code: FailureReason): ConnectionCallFailureCode => {
-  switch (code) {
-    case FailureReason.REJECTED_KEY:
-      return 'rejectedKey'
-    case FailureReason.PAYMENT_REQUIRED:
-      return 'paymentRequired'
-    case FailureReason.RATE_LIMITED:
-      return 'rateLimited'
-    case FailureReason.INVALID_REQUEST:
-      return 'invalidRequest'
-    case FailureReason.MODEL_DOWNLOADING:
-      return 'modelDownloading'
-    case FailureReason.MODEL_DOWNLOAD_FAILED:
-      return 'modelDownloadFailed'
-    case FailureReason.MODEL_DOWNLOAD_NETWORK:
-      return 'modelDownloadNetwork'
-    case FailureReason.MODEL_DOWNLOAD_STORAGE:
-      return 'modelDownloadStorage'
-    case FailureReason.MODEL_DOWNLOAD_NO_SPACE:
-      return 'modelDownloadNoSpace'
-    case FailureReason.UNAVAILABLE:
-    case FailureReason.UNSPECIFIED:
-      return 'unavailable'
-  }
+const FAILURE_CODES: Readonly<Record<FailureReason, ConnectionCallFailureCode>> = {
+  [FailureReason.UNSPECIFIED]: 'unavailable',
+  [FailureReason.UNAVAILABLE]: 'unavailable',
+  [FailureReason.REJECTED_KEY]: 'rejectedKey',
+  [FailureReason.PAYMENT_REQUIRED]: 'paymentRequired',
+  [FailureReason.RATE_LIMITED]: 'rateLimited',
+  [FailureReason.INVALID_REQUEST]: 'invalidRequest',
+  [FailureReason.MODEL_DOWNLOADING]: 'modelDownloading',
+  [FailureReason.MODEL_DOWNLOAD_FAILED]: 'modelDownloadFailed',
+  [FailureReason.MODEL_DOWNLOAD_NETWORK]: 'modelDownloadNetwork',
+  [FailureReason.MODEL_DOWNLOAD_STORAGE]: 'modelDownloadStorage',
+  [FailureReason.MODEL_DOWNLOAD_NO_SPACE]: 'modelDownloadNoSpace',
 }
 
 const readFailure = (failure: CallFailure): ConnectionCallFailure => ({
@@ -184,7 +172,7 @@ const readFailure = (failure: CallFailure): ConnectionCallFailure => ({
   failures: failure.failures.map((one) => ({
     connectionName: one.connectionName,
     reason: one.reason,
-    code: readFailureCode(one.code),
+    code: FAILURE_CODES[one.code],
     ...(one.retryAfterMs > 0n ? { retryAfterMs: Number(one.retryAfterMs) } : {}),
   })),
 })
