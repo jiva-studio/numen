@@ -137,10 +137,11 @@ func TestKeeperReleaseReturnsOnlyItsOwnLease(t *testing.T) {
 	}
 	set.sups.SetEndpoint("reader", transport.Endpoint{Token: "current"})
 	k.Release(t.Context(), "reader")
-	sup.ActivateInProcess(useLease(plugindomain.Holder{Who: "window"}), time.Now())
+	at := time.Unix(0, 0)
+	sup.ActivateInProcess(useLease(plugindomain.Holder{Who: "window"}), at)
 	k.Release(t.Context(), "reader")
 	lease := lifecycle.Lease{Kind: lifecycle.OwnLease, Holder: newPersistentHolder()}
-	if !sup.Acquire(lease, time.Now()) {
+	if !sup.Acquire(lease, at) {
 		t.Fatal("could not acquire the keeper lease")
 	}
 	k.Release(t.Context(), "reader")
