@@ -30,6 +30,43 @@ func TestCacheWithDataVersionNilOptionsAreSafe(t *testing.T) {
 	}
 }
 
+func TestGraphCacheServesRepeatedReadsAndSkipsUnknownVaults(t *testing.T) {
+	t.Parallel()
+	db := openNoteDB(t)
+	seedVault(t, note.NewRepository(db))
+	cache := note.NewCache()
+	reads := note.NewQueryReads(db).WithCache(cache)
+	queries := note.NewQueries(db).WithCache(cache)
+	ctx := t.Context()
+	paths := []string{"alpha.md", "missing.md"}
+	links, err := reads.ListLinksOf(ctx, unknownVault, paths)
+	if err != nil || len(links) != 0 {
+		t.Fatalf("unknown vault = %v, %v", links, err)
+	}
+	links, err = reads.ListLinksOf(ctx, vaultOne, paths)
+	if err != nil || len(links["alpha.md"]) == 0 {
+		t.Fatalf("first read = %v, %v", links, err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	links, err = reads.ListLinksOf(ctx, vaultOne, paths)
+	if err != nil || len(links["alpha.md"]) == 0 {
+		t.Errorf("cached links = %v, %v", links, err)
+	}
+	notes, err := queries.GetNotes(ctx, vaultOne, paths)
+	if err != nil || len(notes) != 1 || notes["alpha.md"].ID != "note-alpha" {
+		t.Errorf("cached notes = %v, %v", notes, err)
+	}
+	heads, err := queries.GetHeads(ctx, vaultOne, paths)
+	if err != nil || len(heads) != 1 || heads["alpha.md"].Values["count"] != 42 {
+		t.Errorf("cached heads = %v, %v", heads, err)
+	}
+	if _, err := reads.ListLinksOf(ctx, unknownVault, paths); err == nil {
+		t.Error("an unknown vault was cached as a loaded graph")
+	}
+}
+
 func TestCacheWithDataVersionReturnsErrorWhenVersionQueryFails(t *testing.T) {
 	ctx := t.Context()
 	path := indexfile.GetPath(t)
