@@ -1,7 +1,7 @@
 ---
 title: "How to Find Old Notes in a Crowded Knowledge Graph"
 description: "You remember the idea but forgot the title. Follow one clue through Numen Plex, compare it with Obsidian’s local graph, and see how TheBrain-style links work in Markdown."
-publishedAt: 2026-12-24
+publishedAt: 2027-01-01
 author: "Jiva Studio"
 tags:
   - workflow
