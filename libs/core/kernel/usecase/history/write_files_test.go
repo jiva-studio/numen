@@ -93,7 +93,7 @@ func TestWritingHistoryKeepsTheNewestChangeAtTheSizeLimit(t *testing.T) {
 func TestWriteStoresEntryWithoutContent(t *testing.T) {
 	d := openDevice(t)
 	d.write(t.Context(), t, "Beds/Tomatoes.md", "Water at noon.\n")
-	d.trim(t, 0)
+	d.historyFixture.trim(t, 0)
 
 	d.flush(t)
 
