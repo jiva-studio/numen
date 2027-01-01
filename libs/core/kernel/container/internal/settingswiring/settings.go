@@ -24,6 +24,12 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
+// PluginInfos lists plugins with their applied settings or the values in the settings file.
+type PluginInfos interface {
+	settingsusecase.PluginInfos
+	settingsusecase.PluginStates
+}
+
 // Parts wires the settings, setting change events and themes of an installation.
 type Parts struct {
 	SettingsPath  string
@@ -34,11 +40,11 @@ type Parts struct {
 	Feeds         settingevents.Feeds
 
 	PluginChanges   *settingsusecase.PluginChanges
+	Infos           pluginmanifest.PluginLister
 	PluginThemes    themefiles.PluginThemes
 	Declarations    SettingDeclarer
 	ConnectionTypes connectionport.Types
-	PluginInfos     settingsusecase.PluginInfos
-	PluginStates    settingsusecase.PluginStates
+	PluginInfos     PluginInfos
 	Checks          settingsusecase.PluginSettings
 	Detection       connectionport.DetectedConnections
 	HandleError     func(error)
@@ -245,8 +251,8 @@ func GetWhenConfig(settingsDeps Parts, plugins pluginmanifest.PluginLister) plug
 
 func OpenGetSettings(s Parts) *settingsusecase.Get {
 	var listPlugins settingsusecase.PluginInfosAt
-	if s.PluginStates != nil {
-		listPlugins = s.PluginStates.GetPluginInfosAt
+	if s.PluginInfos != nil {
+		listPlugins = s.PluginInfos.GetPluginInfosAt
 	}
 	return settingsusecase.NewGet(CreateSettingsStore(s).ReadJSON, CreateSettingsStore(s).GetPath, listPlugins, newListAppSettings(s).Execute, s.SettingsFiles.GetDeclaration().GetAppSettingGroups)
 }

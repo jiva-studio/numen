@@ -4,6 +4,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/audiosession"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/searchwiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
@@ -99,13 +100,6 @@ type PluginWatch struct {
 	contenttypeport.ContentTypeTable
 }
 
-// pluginInfos lists the plugins with the values of their settings as the host applied them, or as a state of the
-// settings file holds them.
-type pluginInfos interface {
-	settingsusecase.PluginInfos
-	settingsusecase.PluginStates
-}
-
 // connectionViews reads the types and operation titles from the same registry of connections.
 type connectionViews interface {
 	connectionport.Types
@@ -119,7 +113,7 @@ type pluginViews struct {
 	Connections  connectionViews
 	LinkedFiles  *themefiles.LinkedFiles
 	Declarations license.Declarations
-	Infos        pluginInfos
+	Infos        settingswiring.PluginInfos
 	Checks       settingsusecase.PluginSettings
 	Enabled      *settingevents.EnabledPlugins
 }
