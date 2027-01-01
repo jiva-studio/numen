@@ -60,25 +60,33 @@ async function check(engine) {
     assert.ok(Math.abs(restored.height - initial.height) < 2)
     const close = await press()
     await card.evaluate(element => {
-      const frames = []
-      window.closingFrames = frames
-      function record() {
-        if (!element.isConnected) return
-        const box = element.getBoundingClientRect()
-        const style = getComputedStyle(element)
-        frames.push({bottom:box.bottom, clip:style.clipPath, opacity:Number(style.opacity)})
-        requestAnimationFrame(record)
-      }
-      record()
+      window.closingFrames = []
+      element.addEventListener('animationstart', event => {
+        if (event.animationName !== 'answer-card-dismiss') return
+        const animation = element.getAnimations().find(item => item.animationName === event.animationName)
+        animation.pause()
+        for (const time of [0, 50, 100, 150, 190, 200]) {
+          animation.currentTime = time
+          const box = element.getBoundingClientRect()
+          const style = getComputedStyle(element)
+          window.closingFrames.push({time, bottom:box.bottom, clip:style.clipPath, opacity:Number(style.opacity)})
+        }
+        animation.currentTime = 0
+        animation.play()
+      })
     })
     await close(52)
     await card.waitFor({state: 'detached'})
     const frames = await page.evaluate(() => window.closingFrames)
     console.log(engine.name(), 'closing', JSON.stringify(frames))
-    assert.ok(frames.length >= 3)
+    assert.equal(frames.length, 6)
     assert.ok(frames.every(frame => Math.abs(frame.bottom - initial.bottom) < 1.5))
-    assert.ok(frames.some(frame => frame.opacity === 1 && frame.clip.includes('%') && !frame.clip.startsWith('inset(100%')))
-    assert.ok(frames.some(frame => frame.opacity > 0 && frame.opacity < 1))
+    assert.equal(frames[2].opacity, 1)
+    assert.ok(frames[3].opacity > 0 && frames[3].opacity < 1)
+    assert.equal(frames[5].opacity, 0)
+    const edges = frames.map(frame => parseFloat(frame.clip.slice(6)))
+    assert.ok(edges.every((edge, i) => i === 0 || edge > edges[i-1]))
+    assert.equal(edges[5],100)
     await mouse.up()
     console.log(engine.name(), 'dismissed')
     await page.goto(base + story.replace('the-next-answer','a-long-answer-card-with-undo'))
