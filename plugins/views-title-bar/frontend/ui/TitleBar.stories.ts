@@ -23,6 +23,7 @@ import {
 } from '../testing/bar'
 import { buildCommand, buildSeparator, submenu, view } from '../testing/entries'
 import { LONG, RUSSIAN } from './fixtures'
+import { TITLE_LEFT_MAX_WIDTH } from '../lib/layout'
 
 /** A view of the status slot with its popover open, placed below it as the tasks plugin places it. */
 const POPOVER: FunctionalComponent = markRaw(() =>
@@ -53,12 +54,14 @@ const meta: Meta<Knobs> = {
   argTypes: {
     platform: { control: 'inline-radio', options: ['windows', 'linux', 'darwin'] },
     buttons: { control: 'inline-radio', options: ['windows', 'mac'] },
+    vaultPosition: { control: 'inline-radio', options: ['center', 'left'] },
     isMaximized: { control: 'boolean' },
   },
   args: {
     appName: 'numen',
     vaults: { vaults: [ORCHARD], current: ORCHARD },
     platform: 'windows',
+    vaultPosition: 'center',
     isMaximized: false,
     commands: THREE,
     status: [TASKS],
@@ -135,6 +138,11 @@ export const VaultAtLeft: Story = {
 
 export const LongVaultNameAtLeft: Story = {
   args: { vaultPosition: 'left', vaults: named(LONG) },
+  play: async ({ canvasElement }) => {
+    const title = getTitle(canvasElement)
+    await expect(title.offsetWidth).toBeLessThanOrEqual(TITLE_LEFT_MAX_WIDTH)
+    await expect(title.scrollWidth).toBeGreaterThan(title.clientWidth)
+  },
 }
 
 /** A vault named in a script that is not Latin. */
