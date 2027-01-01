@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import AnswerCard from './AnswerCard.vue'
 
 const mountCard = (props: Partial<InstanceType<typeof AnswerCard>['$props']> = {}) =>
@@ -11,7 +11,7 @@ const mountCard = (props: Partial<InstanceType<typeof AnswerCard>['$props']> = {
     },
   })
 
-const pointer = (clientY: number) => ({ clientY, button: 0 })
+const pointer = (clientY: number) => ({ clientY, button: 0, isPrimary: true })
 
 describe('an answer card', () => {
   it('is a status region for screen readers', () => {
@@ -86,19 +86,28 @@ describe('an answer card', () => {
     expect(card.get('.answer-card__handle').element).toBe(handle.element)
   })
 
-  it('goes away on a swipe down on its head', async () => {
+  it('dismisses once at the swipe threshold while the pointer is still down', async () => {
     const card = mountCard()
+    const sheet = card.get('.answer-card__sheet').element
+    vi.spyOn(sheet, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 320, 400))
     const head = card.get('.answer-card__handle')
     await head.trigger('pointerdown', pointer(100))
-    await head.trigger('pointerup', pointer(140))
+    await head.trigger('pointermove', pointer(147))
+    expect(card.emitted('dismiss')).toBeUndefined()
+    await head.trigger('pointermove', pointer(148))
+    expect(card.emitted('dismiss')).toHaveLength(1)
+    await head.trigger('pointerup', pointer(160))
     expect(card.emitted('dismiss')).toHaveLength(1)
   })
 
   it('stays on a short move and on a scroll of its text', async () => {
     const card = mountCard()
+    const sheet = card.get('.answer-card__sheet').element
+    vi.spyOn(sheet, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 320, 400))
     const head = card.get('.answer-card__handle')
     await head.trigger('pointerdown', pointer(100))
-    await head.trigger('pointerup', pointer(110))
+    await head.trigger('pointermove', pointer(140))
+    await head.trigger('pointerup', pointer(140))
     await card.get('strong').trigger('pointerdown', pointer(100))
     await card.get('strong').trigger('pointerup', pointer(140))
     expect(card.emitted('dismiss')).toBeUndefined()

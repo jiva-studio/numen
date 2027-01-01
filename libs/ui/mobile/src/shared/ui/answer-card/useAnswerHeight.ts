@@ -8,36 +8,37 @@ export function useAnswerHeight(sheet: Readonly<Ref<HTMLElement | null>>, dismis
   const chosen = ref<number>()
   let minimum = 0
   let startY = 0
-  const { at, dragging, startPress, abort } = usePressDrag<number, number>({
+  const { at, startPress, abort } = usePressDrag<number, number>({
     getThreshold: () => 4,
     getClock: () => browserClock,
-    getDropTargetAt: (_height, point) => point.y - startY,
-    move(height, point) {
-      if (height - (point.y - startY) > minimum - DISMISS_DISTANCE) return
-      chosen.value = minimum - DISMISS_DISTANCE / 2
-      abort()
-      dismiss()
+    getDropTargetAt: (height, point) => height - (point.y - startY),
+    move() {
+      if (at.value !== null && at.value <= minimum - DISMISS_DISTANCE) {
+        abort()
+        close()
+      }
     },
-    commit(height, distance) {
-      if (distance === null) return
-      const next = height - distance
+    commit(_height, next) {
+      if (next === null) return
       if (next <= minimum - DISMISS_DISTANCE) {
-        chosen.value = minimum - DISMISS_DISTANCE / 2
-        dismiss()
+        close()
         return
       }
       chosen.value = next > minimum ? next : undefined
     },
   })
   const limit = computed(() => {
-    if (!dragging.value || at.value === null) {
-      return chosen.value === undefined ? undefined : `${chosen.value}px`
-    }
-    const height = dragging.value.item - at.value
+    const height = at.value ?? chosen.value
+    if (height === undefined) return undefined
     const resisted = height < minimum ? minimum - (minimum - height) / 2 : height
     return `${resisted}px`
   })
   const isMoving = computed(() => at.value !== null)
+
+  function close(): void {
+    chosen.value = minimum - DISMISS_DISTANCE
+    dismiss()
+  }
 
   function onPointerDown(event: PointerEvent): void {
     if (event.button !== 0 || !event.isPrimary) return

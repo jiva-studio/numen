@@ -30,6 +30,9 @@ jobs:
       - name: Build the mobile app stories
         working-directory: apps/mobile/notes/ui
         run: npm exec -- storybook build --output-dir storybook-static --quiet
+      - name: Check the answer card
+        working-directory: libs/ui/mobile
+        run: npm run test:unit -- AnswerCard.test.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: phone-storybook
