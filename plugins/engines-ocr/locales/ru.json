@@ -39,8 +39,11 @@
   "setting.dpi.300": "300 dpi",
   "setting.dpi.400": "400 dpi",
   "setting.dpi.600": "600 dpi",
-  "setting.recognizeAutomatically": "Распознавать автоматически",
-  "setting.recognizeAutomatically.description": "Распознавать все PDF и изображения в хранилище, у которых нет текста",
+  "setting.recognizeMode": "Автоматическое распознавание",
+  "setting.recognizeMode.description": "Выберите, какие новые и изменённые файлы распознавать. Ручной запуск доступен всегда.",
+  "setting.recognizeMode.off": "Выключено",
+  "setting.recognizeMode.whenNoTextLayer": "Изображения и PDF без текстового слоя",
+  "setting.recognizeMode.always": "Все изображения и PDF",
   "process.layout": "Разметка страницы",
   "process.detection": "Поиск текста",
   "process.recognition": "Распознавание текста"

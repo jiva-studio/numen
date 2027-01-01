@@ -9,23 +9,23 @@
   "activationEvents": [
     {
       "event": "onFilesChanged:application/pdf",
-      "when": "config.md.numen.engines.ocr.recognizeAutomatically == true"
+      "when": "config.md.numen.engines.ocr.recognizeMode in ['whenNoTextLayer', 'always']"
     },
     {
       "event": "onFilesChanged:image/png",
-      "when": "config.md.numen.engines.ocr.recognizeAutomatically == true"
+      "when": "config.md.numen.engines.ocr.recognizeMode in ['whenNoTextLayer', 'always']"
     },
     {
       "event": "onFilesChanged:image/jpeg",
-      "when": "config.md.numen.engines.ocr.recognizeAutomatically == true"
+      "when": "config.md.numen.engines.ocr.recognizeMode in ['whenNoTextLayer', 'always']"
     },
     {
       "event": "onFilesChanged:image/gif",
-      "when": "config.md.numen.engines.ocr.recognizeAutomatically == true"
+      "when": "config.md.numen.engines.ocr.recognizeMode in ['whenNoTextLayer', 'always']"
     },
     {
       "event": "onFilesChanged:image/webp",
-      "when": "config.md.numen.engines.ocr.recognizeAutomatically == true"
+      "when": "config.md.numen.engines.ocr.recognizeMode in ['whenNoTextLayer', 'always']"
     }
   ],
   "contributes": {
@@ -350,11 +350,16 @@
       ]
     },
     {
-      "key": "recognizeAutomatically",
-      "type": "boolean",
-      "title": "setting.recognizeAutomatically",
-      "description": "setting.recognizeAutomatically.description",
-      "default": false
+      "key": "recognizeMode",
+      "type": "enum",
+      "title": "setting.recognizeMode",
+      "description": "setting.recognizeMode.description",
+      "default": "off",
+      "options": [
+        { "value": "off", "title": "setting.recognizeMode.off" },
+        { "value": "whenNoTextLayer", "title": "setting.recognizeMode.whenNoTextLayer" },
+        { "value": "always", "title": "setting.recognizeMode.always" }
+      ]
     }
   ]
 }

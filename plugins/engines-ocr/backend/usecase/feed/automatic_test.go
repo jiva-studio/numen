@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
 
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/feed"
 )
@@ -19,7 +20,7 @@ func getNoVault(context.Context) (domain.VaultID, error) { return "", errNoVault
 
 func turnOn(t *testing.T, auto *feed.Automatic) {
 	t.Helper()
-	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+	auto.UpdateSettings(t.Context(), map[string]string{settings.SettingRecognizeMode: "always"})
 }
 
 func newAutomatic(t *testing.T, s *scene, shown func(context.Context) (domain.VaultID, error)) *feed.Automatic {
@@ -31,14 +32,18 @@ func TestAnEventIsFollowedOnlyWhileTheSettingIsOn(t *testing.T) {
 	s := newScene(t, ohm)
 	auto := newAutomatic(t, s, getNoVault)
 	defer auto.Close()
-	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "false"})
-
-	if err := auto.HandleEvent(t.Context(), filesChanged); err != nil {
-		t.Fatal(err)
+	for _, mode := range []string{"", "off", "unexpected"} {
+		auto.UpdateSettings(t.Context(), map[string]string{settings.SettingRecognizeMode: mode})
+		if err := auto.HandleEvent(t.Context(), filesChanged); err != nil {
+			t.Fatal(err)
+		}
 	}
 	s.checkStartedPaths(t)
+	if got := s.space.Feed.ListQueries(); len(got) != 0 {
+		t.Errorf("disabled recognition read the feed %+v", got)
+	}
 
-	turnOn(t, auto)
+	auto.UpdateSettings(t.Context(), map[string]string{settings.SettingRecognizeMode: "whenNoTextLayer"})
 	if err := auto.HandleEvent(t.Context(), "onIndexChanged:Physics"); err != nil {
 		t.Fatal(err)
 	}

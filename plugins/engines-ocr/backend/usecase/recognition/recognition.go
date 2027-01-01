@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/progress"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
 )
 
@@ -112,13 +113,18 @@ type Request struct {
 	Vault         domain.VaultID
 	Path          string
 	IsUserStarted bool
+	Mode          settings.RecognizeMode
 }
 
-// Result is the outcome of one recognition. IsEmpty is set for a file from which the recognizer
-// extracted no text.
+func (r Request) shouldCheckLayer() bool {
+	return !r.IsUserStarted && r.Mode == settings.ModeWhenNoTextLayer && scan.IsPDF(r.Path)
+}
+
+// Result distinguishes an empty recognition from a PDF skipped because it has text.
 type Result struct {
-	Pages   int
-	IsEmpty bool
+	Pages     int
+	IsEmpty   bool
+	IsSkipped bool
 }
 
 // Start claims the file and recognizes it in the background under ctx, and returns false when
@@ -133,9 +139,11 @@ func (r *Recognition) Start(ctx context.Context, req Request) (<-chan struct{}, 
 	if err != nil {
 		return nil, false, err
 	}
-	if err := r.host.Queue.ReportTask(ctx, newTask(req)); err != nil {
-		r.release(key)
-		return nil, false, err
+	if !req.shouldCheckLayer() {
+		if err := r.host.Queue.ReportTask(ctx, newTask(req)); err != nil {
+			r.release(key)
+			return nil, false, err
+		}
 	}
 	runEnd := make(chan struct{})
 	go func() {
@@ -244,6 +252,9 @@ func (r *Recognition) runRecognition(ctx context.Context, req Request, release f
 	task := newTask(req)
 	res, err := r.recognize(ctx, on, req, &task)
 	release()
+	if res.IsSkipped && err == nil {
+		return res, nil
+	}
 	bg := context.WithoutCancel(ctx)
 	if (err != nil || res.IsEmpty) && isMissing(bg, on.vault, req.Path) {
 		r.reportError("delete the progress of "+req.Path, on.store.Delete(bg, progress.GetRecordName(req.Path)))
@@ -327,6 +338,9 @@ func (r *Recognition) recognize(ctx context.Context, on reach, req Request, task
 	}
 	r.host.Documents.Prepare(func(err error) { r.reportError("prepare the documents", err) })
 	turn, err := host.InferenceQueue(r.host.Queue.EnqueueWork).Acquire(ctx, host.Work{IsUserStarted: req.IsUserStarted, NotifyWaiting: func() {
+		if req.shouldCheckLayer() {
+			return
+		}
 		queuedTask := *task
 		if rec != nil {
 			queuedTask.CompletedCount, queuedTask.TotalCount = int64(len(rec.Pages)), int64(rec.PageCount)
@@ -346,6 +360,9 @@ func (r *Recognition) recognize(ctx context.Context, on reach, req Request, task
 	}
 	// gomutants:disable-next-line STATEMENT_REMOVE reason="Document implementations opened by Reader return nil on Close."
 	defer func() { err = errors.Join(err, doc.Close()) }()
+	if req.shouldCheckLayer() && doc.HasTextLayer() {
+		return Result{Pages: 0, IsEmpty: false, IsSkipped: true}, nil
+	}
 	recognizer, err := r.open(ctx)
 	if err != nil {
 		return Result{}, fmt.Errorf("open the recognizer: %w", err)
@@ -438,7 +455,7 @@ func putVersion(ctx context.Context, on reach, rec *progress.Record, inputSize i
 		if err := writeRecord(ctx, store, on.format, empty); err != nil {
 			return Result{}, err
 		}
-		return Result{Pages: rec.PageCount, IsEmpty: true}, nil
+		return Result{Pages: rec.PageCount, IsEmpty: true, IsSkipped: false}, nil
 	}
 	_, err = on.texts.PutVersion(ctx, host.TextPut{
 		Path: rec.Path, Key: VersionKey, Source: "", Kind: progress.TextKind, InputHash: rec.InputHash, InputSize: inputSize,
@@ -450,5 +467,5 @@ func putVersion(ctx context.Context, on reach, rec *progress.Record, inputSize i
 	if err := store.Delete(ctx, progress.GetRecordName(rec.Path)); err != nil {
 		return Result{}, err
 	}
-	return Result{Pages: rec.PageCount, IsEmpty: false}, nil
+	return Result{Pages: rec.PageCount, IsEmpty: false, IsSkipped: false}, nil
 }

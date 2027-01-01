@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
 )
 
 // The states a start reports.
@@ -84,16 +85,17 @@ func (l *Launcher) Close() {
 // Create starts the recognition of a file of the vault that a person or an agent asked for, unless one
 // runs or the file is recognized.
 func (l *Launcher) Create(ctx context.Context, vault domain.VaultID, path string) (Outcome, error) {
-	return l.create(ctx, vault, path, true)
+	return l.create(ctx, Request{Vault: vault, Path: path, IsUserStarted: true, Mode: settings.ModeAlways})
 }
 
 // CreateInBackground starts the recognition of a file of the vault as Create does, as work the plugin
 // started on its own, which waits behind the work people asked for.
-func (l *Launcher) CreateInBackground(ctx context.Context, vault domain.VaultID, path string) (Outcome, error) {
-	return l.create(ctx, vault, path, false)
+func (l *Launcher) CreateInBackground(ctx context.Context, vault domain.VaultID, path string, mode settings.RecognizeMode) (Outcome, error) {
+	return l.create(ctx, Request{Vault: vault, Path: path, IsUserStarted: false, Mode: mode})
 }
 
-func (l *Launcher) create(ctx context.Context, vault domain.VaultID, path string, isUserStarted bool) (Outcome, error) {
+func (l *Launcher) create(ctx context.Context, req Request) (Outcome, error) {
+	vault, path := req.Vault, req.Path
 	if vault == "" {
 		return Outcome{}, errNoVault
 	}
@@ -122,7 +124,7 @@ func (l *Launcher) create(ctx context.Context, vault domain.VaultID, path string
 		out.State, out.Version = StateDone, string(version.GetID())
 		return out, nil
 	}
-	out.State, err = l.start(ctx, vault, path, isUserStarted)
+	out.State, err = l.start(ctx, req)
 	if err != nil {
 		return Outcome{}, err
 	}
@@ -159,7 +161,7 @@ func (l *Launcher) StartFile(ctx context.Context, path string) error {
 	if _, err := l.recognitions.StatFile(ctx, vault, path); err != nil {
 		return err
 	}
-	state, err := l.start(ctx, vault, path, true)
+	state, err := l.start(ctx, Request{Vault: vault, Path: path, IsUserStarted: true, Mode: settings.ModeAlways})
 	if err != nil {
 		return err
 	}
@@ -169,7 +171,8 @@ func (l *Launcher) StartFile(ctx context.Context, path string) error {
 	return nil
 }
 
-func (l *Launcher) start(ctx context.Context, vault domain.VaultID, path string, isUserStarted bool) (string, error) {
+func (l *Launcher) start(ctx context.Context, req Request) (string, error) {
+	vault, path := req.Vault, req.Path
 	key := string(vault) + "\x00" + path
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -177,7 +180,7 @@ func (l *Launcher) start(ctx context.Context, vault domain.VaultID, path string,
 		return "", errors.New("the plugin is stopping")
 	}
 	runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	runEnd, isStarted, err := l.recognitions.Start(runCtx, Request{Vault: vault, Path: path, IsUserStarted: isUserStarted})
+	runEnd, isStarted, err := l.recognitions.Start(runCtx, req)
 	if err != nil || !isStarted {
 		cancel()
 		if err != nil {

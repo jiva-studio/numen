@@ -41,7 +41,7 @@ func TestTheMountedPluginRecognizesAScanAgainThatChangedDuringItsRun(t *testing.
 			t.Error(err)
 		}
 	})
-	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
+	auto.UpdateSettings(t.Context(), map[string]string{settings.SettingRecognizeMode: "always"})
 	s.waitUntilStarted(t)
 	const edition = "%PDF the second edition"
 	s.space.Vault.SetFile(scanPath, edition)
@@ -69,14 +69,14 @@ func TestTheRunsOfTheFeedReportTheStateOfTheLauncher(t *testing.T) {
 	s := newToolFixture(t)
 	runs := launchRuns{launcher: s.launcher}
 
-	if _, err := runs.Start(t.Context(), "Physics", "books/missing.pdf"); err == nil {
+	if _, err := runs.Start(t.Context(), "Physics", "books/missing.pdf", settings.ModeAlways); err == nil {
 		t.Error("the start of a file that is not there succeeded")
 	}
-	if state, err := runs.Start(t.Context(), "Physics", scanPath); err != nil || state != feed.StateStarted {
+	if state, err := runs.Start(t.Context(), "Physics", scanPath, settings.ModeAlways); err != nil || state != feed.StateStarted {
 		t.Fatalf("the first start = %v, %v, want started", state, err)
 	}
 	s.waitUntilStarted(t)
-	if state, err := runs.Start(t.Context(), "Physics", scanPath); err != nil || state != feed.StateRunning {
+	if state, err := runs.Start(t.Context(), "Physics", scanPath, settings.ModeAlways); err != nil || state != feed.StateRunning {
 		t.Errorf("a start during the run = %v, %v, want running", state, err)
 	}
 	if isRunning, err := runs.IsRunning(t.Context(), "Physics", scanPath); err != nil || !isRunning {
@@ -89,7 +89,7 @@ func TestTheRunsOfTheFeedReportTheStateOfTheLauncher(t *testing.T) {
 	}
 	version := domain.TextVersion{Path: scanPath, PluginID: PluginID, Key: recognition.VersionKey}
 	s.space.Texts.SetVersions(scanPath, version.GetID(), version)
-	if state, err := runs.Start(t.Context(), "Physics", scanPath); err != nil || state != feed.StateDone {
+	if state, err := runs.Start(t.Context(), "Physics", scanPath, settings.ModeAlways); err != nil || state != feed.StateDone {
 		t.Errorf("a start over the live recognition = %v, %v, want done", state, err)
 	}
 }

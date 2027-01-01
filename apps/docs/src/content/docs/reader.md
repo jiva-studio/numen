@@ -5,7 +5,7 @@ description: How a scan of paper becomes text you can search, and the settings t
 
 A PDF that is scans of paper has no text. The Document OCR plugin reads its pages here, on your machine: three small models, one that divides a page into its parts, one that finds the lines in a part, one that reads the text of a line. Nothing is uploaded and no sign-up is involved.
 
-It reads a scan when you ask: **Recognise the text with Document OCR** in the [commands](/commands/), under **File**, or the [agent](/agent/) asked to read it. With **Recognize automatically** on, off by default, it also reads by itself every `.pdf`, `.png`, `.jpg`, `.jpeg`, `.gif` or `.webp` whose pages contain no text and that has no text yet.
+It reads a scan when you ask: **Recognise the text with Document OCR** in the [commands](/commands/), under **File**, or the [agent](/agent/) asked to read it. **Automatic recognition** applies to new and changed PDFs and images. It is off by default.
 
 The result is stored inside the vault's own `.numen/` folder, in `.numen/texts/`, one file per document.
 
@@ -21,7 +21,7 @@ The settings are the Document OCR plugin's, on its page in the [settings](/setti
 | `dpi`                    | the resolution a page is rendered at before it is read: 150, 200, 300, 400 or 600. The default is 300. Raising it reads finer print but takes longer. |
 | `customModelPath`        | a recognition model of your own, as an ONNX file, read when `model` is `custom`.                                                                      |
 | `customDictPath`         | the character dictionary that model uses.                                                                                                             |
-| `recognizeAutomatically` | whether every PDF and image in the vault that has no text is read without asking. Off by default.                                                     |
+| `recognizeMode` | `off` by default, `whenNoTextLayer` for images and PDFs without text on any page, or `always` for every supported file. |
 
 Changing one of them takes effect the next time the plugin reads a page.
 
