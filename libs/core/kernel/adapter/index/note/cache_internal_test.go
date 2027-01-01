@@ -1,12 +1,15 @@
 package note
 
 import (
+	"context"
 	"database/sql"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/frontmatter"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -24,6 +27,9 @@ func TestCacheNilReceiverGuards(t *testing.T) {
 	}
 	if _, ok := c.getVaultRow(v); ok {
 		t.Fatalf("nil getVaultRow should be false")
+	}
+	if err := c.Close(); err != nil {
+		t.Errorf("closing a nil cache returned %v", err)
 	}
 	c.setVaultRow(0, v, 1)
 
@@ -55,6 +61,215 @@ func TestCacheNilReceiverGuards(t *testing.T) {
 		t.Fatalf("nil splitHeads = (%d, %v, %v, %v)", split.generation, split.cached, split.missing, err)
 	}
 	c.setHeads(0, v, paths, nil)
+}
+
+func TestCacheRejectsResultsFromAnEarlierGeneration(t *testing.T) {
+	t.Parallel()
+	cache := NewCache()
+	vault := domain.VaultID("v1")
+	paths := []string{"a.md"}
+	before := cache.getGeneration()
+	cache.Invalidate()
+	current := cache.getGeneration()
+	if current == before {
+		t.Fatal("invalidation did not advance the generation")
+	}
+	cache.setVaultRow(current, vault, 7)
+	cache.setNotes(before, vault, paths, map[string]domain.NoteRef{"a.md": {Title: "old"}})
+	cache.setTypes(before, vault, paths, map[string]domain.NoteType{"a.md": "article"})
+	cache.setHeads(before, vault, paths, map[string]frontmatter.Head{"a.md": {Type: "article"}})
+	cache.setBacklinksOf(before, vault, paths, map[string][]domain.ResolvedLink{"a.md": {{From: "old.md"}}})
+	cache.setNamed(before, vault, []string{"a"}, map[string][]string{"a": paths})
+	setVaultGraph(cache, before, vault, 99, vaultGraph{})
+	if row, found := cache.getVaultRow(vault); !found || row != 7 || cache.isVaultGraphLoaded(vault) {
+		t.Errorf("row = %d, found = %v, graph loaded = %v", row, found, cache.isVaultGraphLoaded(vault))
+	}
+	if gen, notes, missing := cache.splitNotes(vault, paths); gen != current || len(notes) != 0 || !slices.Equal(missing, paths) {
+		t.Errorf("notes: generation %d, result %v, missing %v", gen, notes, missing)
+	}
+	if gen, types, missing := cache.splitTypes(vault, paths); gen != current || len(types) != 0 || !slices.Equal(missing, paths) {
+		t.Errorf("types: generation %d, result %v, missing %v", gen, types, missing)
+	}
+	if gen, links, missing := cache.splitBacklinksOf(vault, paths); gen != current || len(links) != 0 || !slices.Equal(missing, paths) {
+		t.Errorf("backlinks: generation %d, result %v, missing %v", gen, links, missing)
+	}
+	if heads, err := cache.splitHeads(vault, paths); err != nil || heads.generation != current || len(heads.cached) != 0 || !slices.Equal(heads.missing, paths) {
+		t.Errorf("heads = %+v, %v", heads, err)
+	}
+	named := map[string][]string{}
+	cache.copyNamedInto(vault, []string{"a"}, named)
+	if len(named) != 0 {
+		t.Errorf("names from the earlier generation = %v", named)
+	}
+}
+
+func TestCacheStoresIndependentCopiesOfDecodedHeads(t *testing.T) {
+	t.Parallel()
+	cache := NewCache()
+	vault := domain.VaultID("v1")
+	heads := map[string]frontmatter.Head{"a.md": {Values: map[string]any{"score": 1}}}
+	cache.setHeads(cache.getGeneration(), vault, []string{"a.md"}, heads)
+	heads["a.md"].Values["score"] = 2
+	got, err := cache.splitHeads(vault, []string{"a.md"})
+	if err != nil || got.cached["a.md"].Values["score"] != 1 {
+		t.Errorf("cached heads = %v, %v, want the original score", got.cached, err)
+	}
+}
+
+func TestGraphCacheReusesTheVaultRowAndRetainsNamedCandidates(t *testing.T) {
+	t.Parallel()
+	cache := NewCache()
+	vault := domain.VaultID("v1")
+	gen := cache.getGeneration()
+	cache.setVaultRow(gen, vault, 7)
+	if row, found, err := getGraphVault(t.Context(), cache, nil, gen, vault); err != nil || !found || row != 7 {
+		t.Errorf("cached vault = %d, %v, %v", row, found, err)
+	}
+	setVaultGraph(cache, gen, vault, 7, vaultGraph{named: map[string][]string{"alpha": {"Alpha.md"}}})
+	if err := cache.ensureGraphLoaded(t.Context(), nil, vault); err != nil {
+		t.Fatal(err)
+	}
+	names := map[string][]string{}
+	cache.copyNamedInto(vault, []string{"alpha"}, names)
+	if !slices.Equal(names["alpha"], []string{"Alpha.md"}) {
+		t.Errorf("cached candidates = %v", names)
+	}
+}
+
+func TestCachedCandidatesMergeExactAndExtensionPathsWithoutDuplicates(t *testing.T) {
+	t.Parallel()
+	const name = "notes/Alpha"
+	folded := domain.NormalizeName(domain.LinkName(name))
+	paths := map[string]string{name: folded, name + ".md": folded}
+	for _, candidates := range [][]string{
+		{"a/Alpha.md"}, {"a/Alpha.md", name}, {"a/Alpha.md", name + ".md"},
+		{"a/Alpha.md", name, name + ".md"},
+	} {
+		original := slices.Clone(candidates)
+		got := lookupCandidatesInMemory(name, paths, map[string][]string{folded: candidates})
+		want := []string{"a/Alpha.md", name, name + ".md"}
+		if !slices.Equal(got, want) || !slices.Equal(candidates, original) {
+			t.Errorf("candidates = %v, original = %v, want %v and unchanged input", got, candidates, want)
+		}
+	}
+	if got := lookupCandidatesInMemory(name, nil, nil); len(got) != 0 {
+		t.Errorf("candidates without a matching path = %v", got)
+	}
+}
+
+func TestCachedBacklinksRequireMatchingIdentifiersOrFoldedNames(t *testing.T) {
+	t.Parallel()
+	for _, example := range []struct {
+		target domain.Address
+		id     string
+		folded string
+		want   bool
+	}{
+		{domain.Address{Scheme: domain.SchemeNote, Value: "a"}, "a", "other", true},
+		{domain.Address{Scheme: domain.SchemeNote, Value: "a"}, "b", "alpha", false},
+		{domain.Address{Scheme: domain.SchemeNote}, "", "alpha", false},
+		{domain.Address{Scheme: domain.SchemeName, Value: "Alpha"}, "", "alpha", true},
+		{domain.Address{Scheme: domain.SchemeName, Value: "Alpha"}, "", "other", false},
+		{domain.Address{Scheme: "https", Value: "Alpha"}, "", "alpha", false},
+	} {
+		link := domain.ResolvedLink{Link: domain.Link{Target: example.target}}
+		if got := isBacklinkMatch(link, "alpha", example.id, example.folded); got != example.want {
+			t.Errorf("target = %v, id = %q, folded = %q, match = %v, want %v", example.target, example.id, example.folded, got, example.want)
+		}
+	}
+}
+
+func TestGraphLoaderReturnsErrorsForUnavailableTablesAndCanceledResolution(t *testing.T) {
+	t.Parallel()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	testsupport.CloseAfter(t, db)
+	cache := NewCache()
+	if err := cache.ensureGraphLoaded(t.Context(), db, "v1"); err == nil || cache.isVaultGraphLoaded("v1") {
+		t.Errorf("graph load without a vault table returned %v", err)
+	}
+	cache.setVaultRow(cache.getGeneration(), "v1", 1)
+	if err := cache.ensureGraphLoaded(t.Context(), db, "v1"); err == nil || cache.isVaultGraphLoaded("v1") {
+		t.Errorf("graph load without note tables returned %v", err)
+	}
+	if _, err := loadVaultLinks(t.Context(), db, 1); err == nil {
+		t.Error("link load without a links table succeeded")
+	}
+	if identified, err := loadIdentifiedNotes(t.Context(), db, nil); err != nil || identified == nil || len(identified) != 0 {
+		t.Errorf("loadIdentifiedNotes with no identifiers = %v, %v", identified, err)
+	}
+	if _, err := loadIdentifiedNotes(t.Context(), db, []string{"a"}); err == nil {
+		t.Error("identifier lookup without tables succeeded")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	resolver := vaultLinkResolver{}
+	if _, err := resolver.resolve(ctx, []string{"a.md"}, nil); !errors.Is(err, context.Canceled) {
+		t.Errorf("canceled link resolution returned %v", err)
+	}
+}
+
+func TestDataVersionChecksPreserveTheGenerationUntilTheConnectionChanges(t *testing.T) {
+	t.Parallel()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	testsupport.CloseAfter(t, db)
+	db.SetMaxOpenConns(1)
+	cache := NewCache(WithDataVersion(db))
+	testsupport.CloseAfter(t, cache)
+	gen := cache.getGeneration()
+	for range 2 {
+		if err := syncCacheDataVersion(t.Context(), cache); err != nil {
+			t.Fatal(err)
+		}
+		if cache.getGeneration() != gen {
+			t.Error("an unchanged data version invalidated the cache")
+		}
+	}
+	tracker, ok := cache.version.(*dataVersionTracker)
+	if !ok || tracker.conn == nil {
+		t.Fatal("data version checks did not pin a SQLite connection")
+	}
+	if err := tracker.conn.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := syncCacheDataVersion(t.Context(), cache); !errors.Is(err, sql.ErrConnDone) || cache.getGeneration() == gen {
+		t.Errorf("closed connection returned %v, generation %d", err, cache.getGeneration())
+	}
+	if err := syncCacheDataVersion(t.Context(), cache); err != nil {
+		t.Fatalf("retry with a new connection: %v", err)
+	}
+	if err := cache.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := syncCacheDataVersion(t.Context(), cache); !errors.Is(err, sql.ErrConnDone) {
+		t.Errorf("closed cache returned %v", err)
+	}
+}
+
+func TestDataVersionChecksReturnCancellationAndConnectionErrors(t *testing.T) {
+	t.Parallel()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	cache := NewCache(WithDataVersion(db))
+	testsupport.CloseAfter(t, cache)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := cache.ensureGraphLoaded(ctx, nil, "v1"); !errors.Is(err, context.Canceled) {
+		t.Errorf("canceled graph load returned %v", err)
+	}
+	if err := cache.ensureGraphLoaded(t.Context(), nil, "v1"); err == nil {
+		t.Error("a closed database supplied a data version")
+	}
 }
 
 func TestCacheVaultRowLinksBacklinksAndNamed(t *testing.T) {
