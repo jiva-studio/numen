@@ -163,7 +163,7 @@ func TestAScanWithNoCheckGivenReadsNoUnchangedNoteWhateverItsSize(t *testing.T) 
 	}
 }
 
-func TestAScanWithoutAChunkSizeKeepsNotesCutByTheCurrentReader(t *testing.T) {
+func TestScanSkipsSizeChangesWithoutAModel(t *testing.T) {
 	t.Parallel()
 	v, db := newOrchardVault(t), openIndex(t)
 	runScan(t, scanAt(db, 512), v)
