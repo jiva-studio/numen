@@ -5,6 +5,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
+	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/acpclient"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/logging"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/mcpendpoint"
@@ -25,6 +26,7 @@ type machine struct {
 	timer    clock.System
 	tools    task.Tools
 	clock    cache.Clock
+	bindings *contract.SessionStore
 }
 
 type agentServer struct {
@@ -41,7 +43,7 @@ func newAgentServer(on machine) (*agentServer, error) {
 	answers, compErr := completion.New(completion.Dependencies{Settings: values, Sessions: client, Listings: lister, LookPath: on.lookPath})
 	tasks, taskErr := task.New(task.Dependencies{
 		Sessions: client, LookPath: on.lookPath, Tools: on.tools, ToolServer: mcpendpoint.Server{}, Arguments: toolarguments.Codec{},
-		Clock: on.clock, Settings: values, Log: logging.Log{},
+		Clock: on.clock, Settings: values, Log: logging.Log{}, Bindings: on.bindings,
 	})
 	if err := errors.Join(listErr, compErr, taskErr); err != nil {
 		return nil, err

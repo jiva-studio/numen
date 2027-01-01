@@ -3,10 +3,21 @@ package acpclient
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
 )
+
+const (
+	methodResume = "session/resume"
+	methodLoad   = "session/load"
+	methodNew    = "session/new"
+)
+
+func hasCapability(value json.RawMessage) bool {
+	return len(value) > 0 && string(value) != "null" && string(value) != "false"
+}
 
 func (s *Session) initialize(ctx context.Context) error {
 	result, err := s.call(ctx, "initialize", map[string]any{
@@ -22,8 +33,10 @@ func (s *Session) initialize(ctx context.Context) error {
 	}
 	var reply struct {
 		AgentCapabilities struct {
+			LoadSession         bool `json:"loadSession"`
 			SessionCapabilities struct {
-				Close json.RawMessage `json:"close"`
+				Close  json.RawMessage `json:"close"`
+				Resume json.RawMessage `json:"resume"`
 			} `json:"sessionCapabilities"`
 			MCPCapabilities struct {
 				HTTP bool `json:"http"`
@@ -33,18 +46,39 @@ func (s *Session) initialize(ctx context.Context) error {
 	if err := json.Unmarshal(result, &reply); err != nil {
 		return fmt.Errorf("read the initialize reply of %s: %w", s.program, err)
 	}
-	closing := string(reply.AgentCapabilities.SessionCapabilities.Close)
-	s.canClose = closing != "" && closing != "null" && closing != "false"
+	s.canLoad = reply.AgentCapabilities.LoadSession
+	s.canResume = hasCapability(reply.AgentCapabilities.SessionCapabilities.Resume)
+	s.canClose = hasCapability(reply.AgentCapabilities.SessionCapabilities.Close)
 	s.hasHTTPServers = reply.AgentCapabilities.MCPCapabilities.HTTP
 	return nil
 }
 
-func (s *Session) create(ctx context.Context, start acp.Start) error {
+func (s *Session) open(ctx context.Context, start acp.Start) error {
 	params := map[string]any{"cwd": s.lifecycle.Dir(), "mcpServers": listServers(start.Servers)}
-	result, err := s.call(ctx, "session/new", params, nil)
+	if start.ResumeID != "" && (s.canResume || s.canLoad) {
+		method := methodLoad
+		if s.canResume {
+			method = methodResume
+		}
+		params[keySessionID] = start.ResumeID
+		// A load replays the previous turn before it returns. Only a prompt has an update handler.
+		result, err := s.call(ctx, method, params, nil)
+		if err == nil {
+			return s.readSession(result, start.ResumeID)
+		}
+		if !errors.Is(err, errMissingSession) || ctx.Err() != nil {
+			return err
+		}
+		delete(params, keySessionID)
+	}
+	result, err := s.call(ctx, methodNew, params, nil)
 	if err != nil {
 		return err
 	}
+	return s.readSession(result, "")
+}
+
+func (s *Session) readSession(result json.RawMessage, resumeID string) error {
 	var reply struct {
 		SessionID     string         `json:"sessionId"`
 		ConfigOptions []configOption `json:"configOptions"`
@@ -59,10 +93,20 @@ func (s *Session) create(ctx context.Context, start acp.Start) error {
 	if err := json.Unmarshal(result, &reply); err != nil {
 		return fmt.Errorf("read the session of %s: %w", s.program, err)
 	}
+	if string(result) == "null" {
+		return fmt.Errorf("%s returned no session", s.program)
+	}
+	if resumeID != "" {
+		if reply.SessionID != "" && reply.SessionID != resumeID {
+			return fmt.Errorf("%s restored a different session", s.program)
+		}
+		reply.SessionID = resumeID
+	}
 	if reply.SessionID == "" {
 		return fmt.Errorf("%s opened a session with no id", s.program)
 	}
 	s.id = reply.SessionID
+	s.isResumed = resumeID != ""
 	s.choice.readConfigOptions(reply.ConfigOptions)
 	if s.choice.modelOption == "" && reply.Models != nil {
 		s.choice.current = reply.Models.CurrentModelID

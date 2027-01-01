@@ -57,6 +57,9 @@ type Session struct {
 	timer          ports.Timer
 	program        string
 	id             string
+	isResumed      bool
+	canResume      bool
+	canLoad        bool
 	canClose       bool
 	hasHTTPServers bool
 	choice         choice
@@ -81,7 +84,8 @@ func openSession(ctx context.Context, launcher ports.Launcher, timer ports.Timer
 		return nil, err
 	}
 	s := &Session{
-		link: newWire(proc), lifecycle: proc, timer: timer, program: program, id: "", canClose: false, hasHTTPServers: false,
+		link: newWire(proc), lifecycle: proc, timer: timer, program: program, id: "", isResumed: false,
+		canResume: false, canLoad: false, canClose: false, hasHTTPServers: false,
 		choice:  choice{models: nil, current: "", modelOption: "", thoughtOption: "", thoughtLevels: nil, thoughtCurrent: ""},
 		updates: newUpdates(program, start.Log), end: &endLatch{once: sync.Once{}, err: nil, isStopped: atomic.Bool{}},
 	}
@@ -91,11 +95,14 @@ func openSession(ctx context.Context, launcher ports.Launcher, timer ports.Timer
 	if len(start.Servers) > 0 && !s.hasHTTPServers {
 		return nil, errors.Join(fmt.Errorf("%w: %s", errNoHTTPServers, program), s.stop())
 	}
-	if err := s.create(ctx, start); err != nil {
+	if err := s.open(ctx, start); err != nil {
 		return nil, errors.Join(err, s.stop())
 	}
 	return s, nil
 }
+
+// GetReference returns the session and whether this process restored it.
+func (s *Session) GetReference() (string, bool) { return s.id, s.isResumed }
 
 // GetListing returns the models the agent reported for the session, and the levels of the current one.
 func (s *Session) GetListing() acp.SessionModels {

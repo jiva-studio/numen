@@ -53,6 +53,8 @@ type stubSession struct {
 	deadline     time.Time
 }
 
+func (s *stubSession) GetReference() (string, bool) { return "", false }
+
 func (s *stubSession) SetModel(ctx context.Context, model string) error {
 	if err := ctx.Err(); err != nil {
 		return err

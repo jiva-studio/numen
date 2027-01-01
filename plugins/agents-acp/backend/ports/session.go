@@ -8,6 +8,8 @@ import (
 
 // Session is an open session with an agent program started for it alone.
 type Session interface {
+	// GetReference returns the agent's session ID and whether the agent restored it.
+	GetReference() (id string, isResumed bool)
 	// SetModel makes the agent answer with the model. An empty model or the current one changes nothing.
 	SetModel(ctx context.Context, model string) error
 	// SetReasoning makes the agent think at the level. A level the agent does not report changes nothing.

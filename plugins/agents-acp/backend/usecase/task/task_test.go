@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/acpclient"
@@ -79,6 +80,8 @@ func (s *stubToolServer) Serve(_ context.Context, listed []*tools.ToolInfo, invo
 }
 
 type stubACPProcess struct {
+	canResume    bool
+	resumeID     string
 	out          chan []byte
 	closed       chan struct{}
 	closeErr     error
@@ -112,7 +115,16 @@ func (p *stubACPProcess) Send(line []byte) error {
 	}
 	switch msg.Method {
 	case "initialize":
-		p.out <- []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"protocolVersion":1,"agentCapabilities":{"mcpCapabilities":{"http":true}}}}`, msg.ID))
+		p.out <- []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"protocolVersion":1,"agentCapabilities":{"sessionCapabilities":{"resume":%t},"mcpCapabilities":{"http":true}}}}`, msg.ID, p.canResume))
+	case "session/resume":
+		var input struct {
+			SessionID string `json:"sessionId"`
+		}
+		if err := json.Unmarshal(msg.Params, &input); err != nil {
+			return err
+		}
+		p.resumeID = input.SessionID
+		p.out <- []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":%s}`, msg.ID, p.sessionRes))
 	case "session/new":
 		p.out <- []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":%s}`, msg.ID, p.sessionRes))
 	case "session/set_config_option":
@@ -302,6 +314,72 @@ func TestRunTaskProgramLookupErrors(t *testing.T) {
 	}
 }
 
+type savedSessions struct{ data []byte }
+
+func (s *savedSessions) ReadCache(context.Context, string) ([]byte, bool, error) {
+	return s.data, s.data != nil, nil
+}
+
+func (s *savedSessions) WriteCache(_ context.Context, _ string, data []byte) error {
+	s.data = data
+	return nil
+}
+
+func TestRestoringAnIdleConversationSendsOnlyTheNextQuestion(t *testing.T) {
+	for _, canResume := range []bool{true, false} {
+		clk := newFakeClock()
+		cache := &savedSessions{}
+		var process *stubACPProcess
+		var prompts []string
+		launcher := &stubLauncher{fn: func(context.Context, string, []string) (ports.Process, error) {
+			process = newStubACPProcess()
+			process.canResume = canResume
+			process.onPrompt = func(p *stubACPProcess, id int, params json.RawMessage) {
+				prompts = append(prompts, string(params))
+				p.out <- []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"stopReason":"end_turn"}}`, id))
+			}
+			return process, nil
+		}}
+		runner, err := New(Dependencies{
+			Sessions: launcher, LookPath: okLookPath, ToolServer: &stubToolServer{},
+			Clock: clk, Settings: stubSettings{}, Arguments: toolarguments.Codec{},
+			Bindings: contract.NewSessionStore(func(string) host.CacheStore { return cache }),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		call := connection.Call{Type: "acp", ConnectionID: "connection", Fields: map[string]string{"program": "agent"}}
+		request := &contract.TaskRequest{VaultId: "vault", Conversation: "chat", Prompt: "first", SavedTurn: &contract.SavedTurn{AnswerId: "one"}}
+		send := func(*contract.TaskFrame) error { return nil }
+		if _, err := runner.RunTask(t.Context(), call, request, send); err != nil {
+			t.Fatal(err)
+		}
+		clk.advance(idleLimit)
+		if err := runner.CloseIdle(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		request = &contract.TaskRequest{VaultId: "vault", Conversation: "chat", Prompt: "second",
+			SavedTurn: &contract.SavedTurn{ParentId: "one", AnswerId: "two"},
+			History:   []*contract.HistoryMessage{{Role: contract.HistoryRole_HISTORY_ROLE_PERSON, Text: "first"}},
+		}
+		if _, err := runner.RunTask(t.Context(), call, request, send); err != nil {
+			t.Fatal(err)
+		}
+		if len(prompts) != 2 || !strings.Contains(prompts[1], "second") {
+			t.Fatalf("prompts = %q", prompts)
+		}
+		if canResume && (process.resumeID != "s1" || strings.Contains(prompts[1], "first")) {
+			t.Fatalf("resume ID = %q, prompt = %q", process.resumeID, prompts[1])
+		}
+		if !canResume && (process.resumeID != "" || !strings.Contains(prompts[1], "first")) {
+			t.Fatalf("fresh session prompt = %q", prompts[1])
+		}
+		if err := runner.Close(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestRunTaskHappyPathToolsScopeAndSessionReuse(t *testing.T) {
 	host := &stubToolsHost{
 		listed: []*tools.ToolInfo{
@@ -378,7 +456,7 @@ func TestRunTaskHappyPathToolsScopeAndSessionReuse(t *testing.T) {
 	}
 
 	// Second turn on same conversation reuses the session (launcher called only once).
-	if _, err := r.RunTask(t.Context(), call, &contract.TaskRequest{Conversation: "chat-1", Prompt: "second"}, func(*contract.TaskFrame) error { return nil }); err != nil {
+	if _, err := r.RunTask(t.Context(), call, &contract.TaskRequest{Conversation: "chat-1", VaultId: "vault-1", Prompt: "second"}, func(*contract.TaskFrame) error { return nil }); err != nil {
 		t.Fatalf("second RunTask = %v", err)
 	}
 	if got := launcher.calls.Load(); got != 1 {

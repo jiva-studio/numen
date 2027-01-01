@@ -91,6 +91,9 @@ func (c *conversation) writePrompt(request *contract.TaskRequest) []string {
 	var texts []string
 	if !c.isPrompted {
 		texts = append(texts, c.instructions)
+		if history := contract.GetHistoryPrompt(request); history != "" {
+			texts = append(texts, history)
+		}
 	}
 	for _, note := range request.GetContextNotes() {
 		texts = append(texts, writeNote(note))

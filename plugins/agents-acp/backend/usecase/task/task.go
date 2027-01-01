@@ -5,6 +5,7 @@ package task
 import (
 	"context"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
@@ -28,6 +29,7 @@ const (
 // writes no warning.
 type Dependencies struct {
 	Sessions   ports.Sessions
+	Bindings   *contract.SessionStore
 	LookPath   func(program string) (string, error)
 	Tools      Tools
 	ToolServer ToolServer
@@ -40,6 +42,7 @@ type Dependencies struct {
 // Runner carries out the tasks of the connections and keeps the sessions of their conversations.
 type Runner struct {
 	sessions   ports.Sessions
+	bindings   *contract.SessionStore
 	lookPath   func(program string) (string, error)
 	tools      Tools
 	toolServer ToolServer
@@ -55,7 +58,7 @@ func New(deps Dependencies) (*Runner, error) {
 		return nil, errors.New("task: a session opener, a tool server, an arguments reader, a clock and the settings are required")
 	}
 	return &Runner{
-		sessions: deps.Sessions,
+		sessions: deps.Sessions, bindings: deps.Bindings,
 		lookPath: deps.LookPath, tools: deps.Tools, toolServer: deps.ToolServer, arguments: deps.Arguments,
 		settings: deps.Settings, log: deps.Log, pool: newPool[*conversation](deps.Clock),
 	}, nil
@@ -78,24 +81,53 @@ func (r *Runner) RunTask(
 	if err != nil {
 		return nil, connection.NewTryNextError(connection.ReasonUnavailable, 0)
 	}
-	key := ""
-	if request.GetConversation() != "" {
-		key = request.GetConversation() + "\x00" + call.ConnectionID + "\x00" + agent.GetKey()
+	binding, err := r.bindings.Begin(ctx, request, call, agent.GetKey(), call.Options[llm.OptionModel])
+	if err != nil {
+		return nil, err
 	}
-	poolEntryLease, err := r.pool.acquire(ctx, key, newConversation)
-	poolEntry, isNew, isKept := poolEntryLease.entry, poolEntryLease.isNew, poolEntryLease.isKept
+	sessionID := ""
+	defer func() {
+		r.pool.keepError(binding.Finish(ctx, sessionID))
+	}()
+	current, err := r.acquire(ctx, request, call, agent, binding.GetSessionID())
 	if err != nil {
 		return nil, readFailure(ctx, err)
 	}
-	if isNew {
-		if err := r.open(ctx, poolEntry.value, agent); err != nil {
-			r.pool.release(ctx, poolEntry, isKept, true)
+	if current.isNew {
+		if err := r.open(ctx, current.entry.value, agent, binding.GetSessionID()); err != nil {
+			r.pool.release(ctx, current.entry, current.isKept, true)
 			return nil, readFailure(ctx, err)
 		}
 	}
-	done, isBroken, err := r.runTurn(ctx, poolEntry.value, call, request, send)
-	r.pool.release(ctx, poolEntry, isKept, isBroken)
+	done, isBroken, err := r.runTurn(ctx, current.entry.value, call, request, send)
+	if err == nil && done.GetStopReason() == contract.StopReason_STOP_REASON_END_TURN {
+		sessionID, _ = current.entry.value.session.GetReference()
+	}
+	r.pool.release(ctx, current.entry, current.isKept, isBroken)
 	return done, err
+}
+
+func (r *Runner) acquire(ctx context.Context, request *contract.TaskRequest, call connection.Call, agent agents.Agent, sessionID string) (lease[*conversation], error) {
+	key := getSessionKey(request, call, agent)
+	current, err := r.pool.acquire(ctx, key, newConversation)
+	if err != nil || current.isNew || request.GetSavedTurn() == nil {
+		return current, err
+	}
+	id, _ := current.entry.value.session.GetReference()
+	if sessionID != "" && sessionID == id {
+		return current, nil
+	}
+	r.pool.release(ctx, current.entry, current.isKept, true)
+	return r.pool.acquire(ctx, key, newConversation)
+}
+
+func getSessionKey(request *contract.TaskRequest, call connection.Call, agent agents.Agent) string {
+	if request.GetConversation() == "" {
+		return ""
+	}
+	return strconv.Quote(request.GetVaultId()) + strconv.Quote(request.GetConversation()) +
+		strconv.Quote(call.ConnectionID) + strconv.Quote(agent.GetKey()) +
+		strconv.Quote(call.Options[llm.OptionModel]) + strconv.FormatBool(request.GetSavedTurn() != nil)
 }
 
 func (r *Runner) runTurn(
@@ -112,7 +144,7 @@ func (r *Runner) runTurn(
 	reason, err := session.Prompt(ctx, conv.writePrompt(request), newTurn(conv.listed, r.arguments, send))
 	conv.isPrompted = true
 	if ctxErr := ctx.Err(); ctxErr != nil {
-		return nil, err != nil, ctxErr
+		return nil, true, ctxErr
 	}
 	if failed, isSendError := errors.AsType[*sendError](err); isSendError {
 		return nil, true, failed.err
@@ -120,10 +152,10 @@ func (r *Runner) runTurn(
 	if err != nil {
 		return nil, true, connection.NewStopError(connection.ReasonUnavailable)
 	}
-	return &contract.TaskDone{StopReason: writeStopReason(reason)}, false, nil
+	return &contract.TaskDone{StopReason: writeStopReason(reason)}, reason != acp.StopEndTurn, nil
 }
 
-func (r *Runner) open(ctx context.Context, conv *conversation, agent agents.Agent) error {
+func (r *Runner) open(ctx context.Context, conv *conversation, agent agents.Agent, sessionID string) error {
 	if r.tools != nil {
 		listing, cancel := context.WithTimeout(ctx, listLimit)
 		listed, err := r.tools.ListTools(listing)
@@ -146,11 +178,16 @@ func (r *Runner) open(ctx context.Context, conv *conversation, agent agents.Agen
 	opening, cancel := context.WithTimeout(ctx, r.getOpenLimit())
 	defer cancel()
 	session, err := r.sessions.OpenSession(opening, acp.Start{
-		Command: agent.Command, Servers: servers, Log: r.log,
+		Command: agent.Command, Servers: servers, Log: r.log, ResumeID: sessionID,
 	})
 	if err != nil {
-		return errors.Join(connection.NewTryNextError(connection.ReasonUnavailable, 0), closeServedTools(ctx, served))
+		failure := connection.NewTryNextError(connection.ReasonUnavailable, 0)
+		if sessionID != "" {
+			failure = connection.NewStopError(connection.ReasonUnavailable)
+		}
+		return errors.Join(failure, closeServedTools(ctx, served))
 	}
+	_, conv.isPrompted = session.GetReference()
 	return conv.setSession(ctx, session, served)
 }
 
@@ -180,6 +217,11 @@ func (r *Runner) getOpenLimit() time.Duration {
 		return limit
 	}
 	return defaultOpenLimit
+}
+
+// ForgetVault ends the conversations of the vault and invalidates their saved bindings.
+func (r *Runner) ForgetVault(ctx context.Context, vaultID string) error {
+	return errors.Join(r.bindings.ForgetVault(ctx, vaultID), r.pool.forget(ctx, strconv.Quote(vaultID)))
 }
 
 // CloseIdle closes the sessions that have gone unused for 30 minutes, and returns the errors of closing

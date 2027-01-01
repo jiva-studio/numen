@@ -15,9 +15,10 @@ type Log interface {
 // Start is what a session is opened with: the command of the program, the MCP servers of the session and the
 // log of its warnings. Without a log, the session writes no warning.
 type Start struct {
-	Command []string
-	Servers []Server
-	Log     Log
+	Command  []string
+	Servers  []Server
+	Log      Log
+	ResumeID string
 }
 
 // Handler receives the updates of a turn and decides the permission requests of the agent.

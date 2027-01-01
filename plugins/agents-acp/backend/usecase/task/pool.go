@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -173,6 +174,24 @@ func (p *pool[T]) closeIdleConversations(ctx context.Context) error {
 	err := p.takeErrors()
 	for _, one := range idle {
 		err = errors.Join(err, closeEntry(ctx, one))
+	}
+	return err
+}
+
+func (p *pool[T]) forget(ctx context.Context, prefix string) error {
+	p.mu.Lock()
+	var forgotten []*entry[T]
+	for key, one := range p.kept {
+		if strings.HasPrefix(key, prefix) {
+			delete(p.kept, key)
+			one.isGone = true
+			forgotten = append(forgotten, one)
+		}
+	}
+	p.mu.Unlock()
+	var err error
+	for _, one := range forgotten {
+		err = errors.Join(err, one.value.close(ctx, true))
 	}
 	return err
 }
