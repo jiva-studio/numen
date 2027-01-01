@@ -3,7 +3,7 @@ import { Prec, StateEffect, StateField, type EditorState, type Range } from '@co
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view'
 import { doc } from '@numen/ui'
 import { editorLivePreview } from '@numen/plugin-sdk'
-import { readHeader } from '../lib/header'
+import { readHeader, type Header } from '../lib/header'
 
 const toggle = StateEffect.define<number>({ map: (position, changes) => changes.mapPos(position) })
 
@@ -46,18 +46,13 @@ interface Callouts {
   readonly hidden: DecorationSet
 }
 
-function drawTitle(
-  state: EditorState,
-  from: number,
-  to: number,
-  label: string,
-  isFoldable: boolean,
-  isClosed: boolean,
-) {
+function drawTitle(state: EditorState, from: number, header: Header, isClosed: boolean) {
+  const to = from + header.marker.length
   const isEditing =
     !state.readOnly && state.selection.ranges.some((range) => range.from <= to && range.to >= from)
   if (isEditing && !isClosed) return
-  const widget = new Title(label, isFoldable, isClosed)
+  const label = to === state.doc.lineAt(from).to ? `${header.icon} ${header.name}` : header.icon
+  const widget = new Title(label, header.isFoldable, isClosed)
   return Decoration.replace({ widget }).range(from, to)
 }
 
@@ -80,9 +75,7 @@ function drawCallouts(state: EditorState, toggled: ReadonlySet<number>): Callout
       const isFoldable = header.isFoldable && node.to > line.to
       if (toggled.has(line.from)) active.add(line.from)
       const isClosed = isFoldable && header.isClosed !== toggled.has(line.from)
-      const end = from + header.marker.length
-      const label = end === line.to ? `${header.icon} ${header.name}` : header.icon
-      const title = drawTitle(state, from, end, label, isFoldable, isClosed)
+      const title = drawTitle(state, from, { ...header, isFoldable }, isClosed)
       if (title) marks.push(title)
       marks.push(Decoration.line({ class: 'cm-callout' }).range(line.from))
       if (isClosed) {
