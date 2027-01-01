@@ -15,6 +15,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/provision"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugindependency"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
@@ -34,7 +35,7 @@ func TestDependencyFailuresKeepTheirCause(t *testing.T) {
 		"disk full":     {&os.PathError{Op: "write", Path: "model", Err: syscall.ENOSPC}, v1.DependencyFailure_DEPENDENCY_FAILURE_NO_SPACE},
 		"other error":   {errors.New("download failed"), v1.DependencyFailure_DEPENDENCY_FAILURE_UNSPECIFIED},
 	} {
-		if got := getDependencyFailure(fmt.Errorf("fetch model: %w", test.err)); got != test.want {
+		if got := convert.ConvertDependencyFailureToWire(fmt.Errorf("fetch model: %w", test.err)); got != test.want {
 			t.Errorf("%s: got %v, want %v", name, got, test.want)
 		}
 	}
