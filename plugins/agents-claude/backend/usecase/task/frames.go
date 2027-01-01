@@ -2,6 +2,7 @@ package task
 
 import (
 	"strconv"
+	"sync/atomic"
 
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
@@ -29,19 +30,22 @@ type shownCall struct {
 // path is sent as the diff of an update, again after each previewChunk characters of its arguments. The
 // reasoning of the model is sent as thought chunks.
 type turn struct {
-	listed       map[string]*tools.ToolInfo
-	codec        Arguments
-	send         func(*contract.TaskFrame) error
-	calls        map[string]*shownCall
-	message      int
-	isAfterChunk bool
-	sendErr      error
+	listed         map[string]*tools.ToolInfo
+	codec          Arguments
+	send           func(*contract.TaskFrame) error
+	calls          map[string]*shownCall
+	message        int
+	isSent         bool
+	session        string
+	hasInvokedTool atomic.Bool
+	isAfterChunk   bool
+	sendErr        error
 }
 
 var _ stream.Sink = (*turn)(nil)
 
 func newTurn(listed map[string]*tools.ToolInfo, codec Arguments, send func(*contract.TaskFrame) error) *turn {
-	return &turn{listed: listed, codec: codec, send: send, calls: map[string]*shownCall{}, message: 1, isAfterChunk: false, sendErr: nil}
+	return &turn{listed: listed, codec: codec, send: send, calls: map[string]*shownCall{}, message: 1, isSent: false, session: "", hasInvokedTool: atomic.Bool{}, isAfterChunk: false, sendErr: nil}
 }
 
 // SendText sends a piece of the answer as a chunk of the current message.
@@ -140,6 +144,7 @@ func (t *turn) SendToolResult(id string, isFailed bool) error {
 }
 
 func (t *turn) sendFrame(frame *contract.TaskFrame) error {
+	t.isSent = true
 	if err := t.send(frame); err != nil {
 		t.sendErr = err
 		return err

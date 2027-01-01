@@ -1,6 +1,7 @@
 package service
 
 import (
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/internal/adapter/executable"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/internal/adapter/mcpendpoint"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/internal/adapter/process"
@@ -26,6 +27,7 @@ type agent struct {
 // parts are what differs between the plugin process, a host that links the plugin in, and a test.
 // Tools is nil where the plugin has no host to list the tools on.
 type parts struct {
+	bindings    *acp.SessionStore
 	environment ports.Environment
 	tools       task.Tools
 }
@@ -38,6 +40,7 @@ func newAgent(p parts) (*agent, error) {
 		return nil, err
 	}
 	tasks, err := task.New(task.Dependencies{
+		Bindings: p.bindings,
 		Settings: values, Finder: executable.Finder{}, Reasoning: models, Launcher: process.Launcher{},
 		ToolConfig: toolconfig.Files{}, Environment: p.environment, Tools: p.tools, ToolServer: mcpendpoint.Server{}, Arguments: toolarguments.Codec{},
 		Runs: runs.New(tempdir.Folders{Pattern: "numen-claude-*"}), Sessions: sessionstore.New(),

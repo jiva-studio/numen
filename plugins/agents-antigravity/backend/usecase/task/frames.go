@@ -2,6 +2,7 @@ package task
 
 import (
 	"strconv"
+	"sync/atomic"
 
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
@@ -13,18 +14,20 @@ import (
 // the title of the listing, the kind of its effect, what it is about and the vault path it works on; any
 // other call shows its name.
 type turn struct {
-	listed       map[string]*tools.ToolInfo
-	codec        Arguments
-	send         func(*contract.TaskFrame) error
-	open         []string
-	calls        int
-	message      int
-	isAfterChunk bool
-	sendErr      error
+	listed         map[string]*tools.ToolInfo
+	codec          Arguments
+	send           func(*contract.TaskFrame) error
+	open           []string
+	calls          int
+	message        int
+	session        string
+	hasInvokedTool atomic.Bool
+	isAfterChunk   bool
+	sendErr        error
 }
 
 func newTurn(listed map[string]*tools.ToolInfo, codec Arguments, send func(*contract.TaskFrame) error) *turn {
-	return &turn{listed: listed, codec: codec, send: send, open: nil, calls: 0, message: 1, isAfterChunk: false, sendErr: nil}
+	return &turn{listed: listed, codec: codec, send: send, open: nil, calls: 0, message: 1, session: "", hasInvokedTool: atomic.Bool{}, isAfterChunk: false, sendErr: nil}
 }
 
 // SendText sends a piece of the answer as a chunk of the current message.

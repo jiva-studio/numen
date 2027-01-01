@@ -1,6 +1,7 @@
 package service
 
 import (
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/internal/adapter/antigravity"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/internal/adapter/mcpendpoint"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/internal/adapter/process"
@@ -22,7 +23,8 @@ type agent struct {
 // parts are what differs between the plugin process, a host that links the plugin in, and a test.
 // Tools is nil where the plugin has no host to list the tools on.
 type parts struct {
-	tools task.Tools
+	bindings *acp.SessionStore
+	tools    task.Tools
 }
 
 func newAgent(p parts) (*agent, error) {
@@ -30,6 +32,7 @@ func newAgent(p parts) (*agent, error) {
 	cli := antigravity.New(process.Supervisor{})
 	models := catalog.New(cli)
 	tasks, err := task.New(task.Dependencies{
+		Bindings: p.bindings,
 		Settings: values, Program: cli, Models: models, Launcher: process.Launcher{},
 		Tools: p.tools, ToolServer: mcpendpoint.Server{}, Arguments: toolarguments.Codec{}, Runs: runs.New(),
 	})

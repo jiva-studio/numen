@@ -2,6 +2,8 @@ package task
 
 import (
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 )
 
@@ -26,7 +28,7 @@ func (s *sessions) get(key string) string {
 }
 
 func (s *sessions) set(key, session string) {
-	if key == "" || session == "" {
+	if key == "" {
 		return
 	}
 	s.mu.Lock()
@@ -35,10 +37,27 @@ func (s *sessions) set(key, session string) {
 		s.byKey = map[string]string{}
 	}
 	s.order = slices.DeleteFunc(s.order, func(one string) bool { return one == key })
+	if session == "" {
+		delete(s.byKey, key)
+		return
+	}
 	s.order = append(s.order, key)
 	s.byKey[key] = session
 	for len(s.order) > maxSessions {
 		delete(s.byKey, s.order[0])
 		s.order = s.order[1:]
 	}
+}
+
+func (s *sessions) forgetVault(vaultID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	prefix := strconv.Quote(vaultID)
+	s.order = slices.DeleteFunc(s.order, func(key string) bool {
+		if !strings.HasPrefix(key, prefix) {
+			return false
+		}
+		delete(s.byKey, key)
+		return true
+	})
 }

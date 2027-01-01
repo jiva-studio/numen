@@ -33,20 +33,20 @@ func TestTheFailureMessageIsTheErrorTheProgramWroteElseItsLastLine(t *testing.T)
 
 func TestThreadScope(t *testing.T) {
 	var store sessions
-	key := getSessionKey("vault", "chat", "agent", "model")
+	key := getSessionKey("vault", "chat", "agent", "codex", "model")
 	store.record(t.Context(), key, "thread")
 	for _, other := range []string{
-		getSessionKey("other", "chat", "agent", "model"),
-		getSessionKey("vault", "other", "agent", "model"),
-		getSessionKey("vault", "chat", "other", "model"),
-		getSessionKey("vault", "chat", "agent", "other"),
-		getSessionKey("vault", "", "agent", "model"),
+		getSessionKey("other", "chat", "agent", "codex", "model"),
+		getSessionKey("vault", "other", "agent", "codex", "model"),
+		getSessionKey("vault", "chat", "other", "codex", "model"),
+		getSessionKey("vault", "chat", "agent", "codex", "other"),
+		getSessionKey("vault", "", "agent", "codex", "model"),
 	} {
 		if got := store.get(other); got != "" {
 			t.Fatalf("another scope retrieved %q", got)
 		}
 	}
-	if got := store.get(getSessionKey("vault", "chat", "agent", "model")); got != "thread" {
+	if got := store.get(getSessionKey("vault", "chat", "agent", "codex", "model")); got != "thread" {
 		t.Fatalf("thread = %q, want thread", got)
 	}
 	store.forget(key)
@@ -60,15 +60,15 @@ func TestForgettingOneThreadKeepsTheOtherInOrder(t *testing.T) {
 	store.record(t.Context(), "one", "first")
 	store.record(t.Context(), "two", "second")
 	store.forget("one")
-	if store.get("two") != "second" || !slices.Equal(store.order, []string{"two"}) {
+	if store.get("two") != "second" || !slices.Equal(store.order, []thread{{key: "two", id: "second"}}) {
 		t.Errorf("remaining thread = %q, order = %v", store.get("two"), store.order)
 	}
 }
 
 func TestForgetVaultRejectsLateThreadAndKeepsOtherVaults(t *testing.T) {
 	runner := &Runner{deps: Dependencies{}, threads: sessions{}}
-	key := getSessionKey("one", "chat", "agent", "model")
-	other := getSessionKey("one-more", "chat", "agent", "model")
+	key := getSessionKey("one", "chat", "agent", "codex", "model")
+	other := getSessionKey("one-more", "chat", "agent", "codex", "model")
 	ctx, finish := runner.threads.begin(t.Context(), "one")
 	defer finish()
 	otherContext, finishOther := runner.threads.begin(t.Context(), "one-more")
@@ -81,7 +81,7 @@ func TestForgetVaultRejectsLateThreadAndKeepsOtherVaults(t *testing.T) {
 	if ctx.Err() == nil || otherContext.Err() != nil || runner.threads.get(key) != "" || runner.threads.get(other) != "keep" {
 		t.Fatal("the deleted vault retained a thread or the other vault lost one")
 	}
-	if !slices.Equal(runner.threads.order, []string{other}) {
+	if !slices.Equal(runner.threads.order, []thread{{key: other, id: "keep"}}) {
 		t.Errorf("thread order = %v, want only the other vault", runner.threads.order)
 	}
 	finishOther()

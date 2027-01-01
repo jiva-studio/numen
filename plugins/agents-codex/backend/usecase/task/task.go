@@ -40,6 +40,7 @@ type Settings interface {
 
 // Dependencies are what a Runner needs. Without Tools, a task is served no tool.
 type Dependencies struct {
+	Bindings   *contract.SessionStore
 	Settings   Settings
 	Finder     Finder
 	Commands   Commands
@@ -62,7 +63,7 @@ func New(deps Dependencies) (*Runner, error) {
 		deps.Runs == nil {
 		return nil, errors.New("task: every dependency but the tools is required")
 	}
-	return &Runner{deps: deps, threads: sessions{mu: sync.Mutex{}, byKey: nil, order: nil, active: nil}}, nil
+	return &Runner{deps: deps, threads: sessions{mu: sync.Mutex{}, order: nil, active: nil}}, nil
 }
 
 var _ contract.Runner = (*Runner)(nil)
@@ -109,28 +110,44 @@ func (r *Runner) runTask(ctx, runCtx context.Context, program string, call conne
 		return nil, readFailure(ctx, connection.NewStopError(connection.ReasonUnavailable))
 	}
 	defer releaseTools(ctx, r.deps.Runs, served)
-	key := getSessionKey(request.GetVaultId(), request.GetConversation(), call.ConnectionID, call.Options[llm.OptionModel])
+	model := call.Options[llm.OptionModel]
+	binding, err := r.deps.Bindings.Begin(runCtx, request, call, program, model)
+	if err != nil {
+		return nil, err
+	}
+	key, thread := "", binding.GetSessionID()
+	if request.GetSavedTurn() == nil {
+		key = getSessionKey(request.GetVaultId(), request.GetConversation(), call.ConnectionID, program, model)
+		thread = r.threads.get(key)
+	}
+	var sessionID string
+	defer func() { r.deps.Runs.KeepError(binding.Finish(runCtx, sessionID)) }()
 	spec := Spec{
 		Program: program, Prompt: writePrompt(writeInstructions(listed), request),
 		Model: call.Options[llm.OptionModel], Reasoning: call.Options[llm.OptionReasoning], ToolsURL: "",
-		Thread: r.threads.get(key), IsKept: key != "",
+		Thread: thread, IsKept: request.GetConversation() != "",
 	}
-	return r.runSession(ctx, runCtx, key, spec, served, frames)
-}
-
-func (r *Runner) runSession(ctx, runCtx context.Context, key string, spec Spec, served ServedTools, frames *turn) (*contract.TaskDone, error) {
-	reason, err := runTurn(runCtx, r, spec, served, frames)
-	if spec.Thread != "" && isThreadGone(runCtx, frames, reason, err) {
-		spec.Thread = ""
-		reason, err = runTurn(runCtx, r, spec, served, frames)
-	}
-	done, err := endTask(ctx, runCtx, frames, reason, err)
+	done, err := r.runSession(ctx, runCtx, spec, served, frames, request)
 	if err != nil || frames.thread == "" {
 		r.threads.forget(key)
 	} else {
+		sessionID = frames.thread
 		r.threads.record(ctx, key, frames.thread)
 	}
 	return done, err
+}
+
+func (r *Runner) runSession(ctx, runCtx context.Context, spec Spec, served ServedTools, frames *turn, request *contract.TaskRequest) (*contract.TaskDone, error) {
+	if spec.Thread == "" {
+		spec.Prompt = joinParagraphs(contract.GetHistoryPrompt(request), spec.Prompt)
+	}
+	reason, err := runTurn(runCtx, r, spec, served, frames)
+	if spec.Thread != "" && isThreadGone(runCtx, frames, reason, err) {
+		spec.Thread = ""
+		spec.Prompt = joinParagraphs(contract.GetHistoryPrompt(request), spec.Prompt)
+		reason, err = runTurn(runCtx, r, spec, served, frames)
+	}
+	return endTask(ctx, runCtx, frames, reason, err)
 }
 
 func isThreadGone(runCtx context.Context, frames *turn, reason string, err error) bool {
@@ -162,6 +179,9 @@ func endTask(ctx, runCtx context.Context, frames *turn, reason string, err error
 	}
 	switch {
 	case err != nil:
+		if frames.hasInvokedTool.Load() || frames.isSent {
+			return nil, connection.NewStopError(connection.ReasonUnavailable)
+		}
 		return nil, readFailure(ctx, err)
 	case runCtx.Err() != nil:
 		return nil, connection.NewStopError(connection.ReasonUnavailable)

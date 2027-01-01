@@ -11,20 +11,24 @@ import (
 // maxSessions is how many conversations the plugin keeps the thread of.
 const maxSessions = 64
 
-func getSessionKey(vaultID, conversationID, connectionID, model string) string {
+func getSessionKey(vaultID, conversationID, connectionID, program, model string) string {
 	if conversationID == "" {
 		return ""
 	}
-	return strconv.Quote(vaultID) + strconv.Quote(conversationID) + strconv.Quote(connectionID) + strconv.Quote(model)
+	return strconv.Quote(vaultID) + strconv.Quote(conversationID) + strconv.Quote(connectionID) + strconv.Quote(program) + strconv.Quote(model)
 }
 
 // sessions keeps the thread of the program each conversation continues, the most recently recorded ones
 // up to maxSessions.
 type sessions struct {
 	mu     sync.Mutex
-	byKey  map[string]string
-	order  []string
+	order  []thread
 	active map[*context.CancelFunc]string
+}
+
+type thread struct {
+	key string
+	id  string
 }
 
 func (s *sessions) begin(ctx context.Context, vaultID string) (context.Context, func()) {
@@ -44,7 +48,7 @@ func (s *sessions) begin(ctx context.Context, vaultID string) (context.Context, 
 }
 
 // ForgetVault cancels active tasks and drops their local thread associations.
-func (r *Runner) ForgetVault(_ context.Context, vaultID string) error {
+func (r *Runner) ForgetVault(ctx context.Context, vaultID string) error {
 	s := &r.threads
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -54,14 +58,8 @@ func (r *Runner) ForgetVault(_ context.Context, vaultID string) error {
 		}
 	}
 	prefix := strconv.Quote(vaultID)
-	s.order = slices.DeleteFunc(s.order, func(key string) bool {
-		if !strings.HasPrefix(key, prefix) {
-			return false
-		}
-		delete(s.byKey, key)
-		return true
-	})
-	return nil
+	s.order = slices.DeleteFunc(s.order, func(one thread) bool { return strings.HasPrefix(one.key, prefix) })
+	return r.deps.Bindings.ForgetVault(ctx, vaultID)
 }
 
 func (s *sessions) get(key string) string {
@@ -71,14 +69,18 @@ func (s *sessions) get(key string) string {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.byKey[key]
+	for _, one := range s.order {
+		if one.key == key {
+			return one.id
+		}
+	}
+	return ""
 }
 
 func (s *sessions) forget(key string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	delete(s.byKey, key)
-	s.order = slices.DeleteFunc(s.order, func(one string) bool { return one == key })
+	s.order = slices.DeleteFunc(s.order, func(one thread) bool { return one.key == key })
 }
 
 func (s *sessions) record(ctx context.Context, key, session string) {
@@ -90,14 +92,9 @@ func (s *sessions) record(ctx context.Context, key, session string) {
 	if ctx.Err() != nil {
 		return
 	}
-	if s.byKey == nil {
-		s.byKey = map[string]string{}
-	}
-	s.order = slices.DeleteFunc(s.order, func(one string) bool { return one == key })
-	s.order = append(s.order, key)
-	s.byKey[key] = session
+	s.order = slices.DeleteFunc(s.order, func(one thread) bool { return one.key == key })
+	s.order = append(s.order, thread{key: key, id: session})
 	for len(s.order) > maxSessions {
-		delete(s.byKey, s.order[0])
 		s.order = s.order[1:]
 	}
 }
