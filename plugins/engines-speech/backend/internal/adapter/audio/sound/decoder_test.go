@@ -7,8 +7,6 @@ import (
 	"slices"
 	"testing"
 	"testing/iotest"
-
-	"github.com/jiva-studio/numen/plugins/engines-speech/backend/internal/testsupport"
 )
 
 func TestInt16DecoderMixesEachFrameAndIgnoresTrailingBytes(t *testing.T) {
@@ -39,11 +37,8 @@ func TestInt16DecoderPreservesTheReadFailure(t *testing.T) {
 }
 
 func TestM4ASkipsAWholeBlockAndStopsAtTheRecordingLength(t *testing.T) {
-	data := make([]byte, 2*4096)
-	for _, sample := range []int16{0, 8192, 16384, -16384} {
-		data = testsupport.AppendSample(data, sample)
-	}
-	data = append(data, make([]byte, 2*4096)...)
+	data := make([]byte, 2*4096+8+2*4096)
+	copy(data[2*4096:], []byte{0, 0, 0, 0x20, 0, 0x40, 0, 0xC0})
 	decoder := m4aDecoder{
 		source: newInt16Decoder(bytes.NewReader(data), "M4A", 1),
 		skip:   4097,
