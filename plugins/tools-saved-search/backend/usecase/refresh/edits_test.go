@@ -77,9 +77,8 @@ func TestTheEndOfTheLastWatchOfANoteRemovesTheSearchOfItsEdit(t *testing.T) {
 
 func TestANewEditOfANoteCancelsTheCheckOfThePreviousEdit(t *testing.T) {
 	w := newWorld(t, 0)
-	release := w.searches.HoldSearch(stormsQuery)
+	started, release := w.searches.HoldCheck(stormsQuery)
 	defer release()
-	started := w.signalStarts()
 	checked := make(chan error, 1)
 
 	go func() {
@@ -101,13 +100,20 @@ func TestANewEditOfANoteCancelsTheCheckOfThePreviousEdit(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the check of the first edit still runs")
 	}
-	w.awaitRemovedCount(t, 1)
+	release()
+	if err := <-superseding; err != nil {
+		t.Errorf("the newer check answered %v", err)
+	}
+	if len(w.searches.ListStarted()) != 0 || len(w.searches.ListRemoved()) != 0 {
+		t.Error("checking the edits started or removed a search")
+	}
 }
 
 func TestAnEditOfAnotherNoteKeepsTheCheckRunning(t *testing.T) {
 	w := newWorld(t, 0)
 	addGalesNote(w)
-	release := w.searches.HoldSearch(stormsQuery)
+	checking, release := w.searches.HoldCheck(stormsQuery)
+	defer release()
 	started := w.signalStarts()
 	checked := make(chan error, 1)
 
@@ -115,7 +121,7 @@ func TestAnEditOfAnotherNoteKeepsTheCheckRunning(t *testing.T) {
 		_, err := w.interactive.CheckNoteQuery(t.Context(), testVault, stormsPath, stormsQuery)
 		checked <- err
 	}()
-	awaitStart(t, started)
+	awaitStart(t, checking)
 	w.interactive.StartRunNow(t.Context(), testVault, galesPath)
 	awaitStart(t, started)
 	release()
@@ -141,7 +147,8 @@ func TestAnEditIsRunningFromItsCheckToTheEndOfItsRun(t *testing.T) {
 	w := newWorld(t, 0)
 	changes, stop := w.view.Watch(testVault, stormsPath)
 	defer stop()
-	release := w.searches.HoldSearch(stormsQuery)
+	checking, release := w.searches.HoldCheck(stormsQuery)
+	defer release()
 	started := w.signalStarts()
 	checked := make(chan error, 1)
 
@@ -149,7 +156,7 @@ func TestAnEditIsRunningFromItsCheckToTheEndOfItsRun(t *testing.T) {
 		_, err := w.interactive.CheckNoteQuery(t.Context(), testVault, stormsPath, stormsQuery)
 		checked <- err
 	}()
-	awaitStart(t, started)
+	awaitStart(t, checking)
 	select {
 	case first := <-changes:
 		if !first.IsRunning {
@@ -179,7 +186,7 @@ func TestAnEditIsRunningFromItsCheckToTheEndOfItsRun(t *testing.T) {
 
 func TestARunOfAnOlderEditKeepsTheCheckOfANewerEdit(t *testing.T) {
 	w := newWorld(t, 0)
-	release := w.searches.HoldSearch(stormsQuery)
+	checking, release := w.searches.HoldCheck(stormsQuery)
 	defer release()
 	started := w.signalStarts()
 	checked := make(chan error, 1)
@@ -188,7 +195,7 @@ func TestARunOfAnOlderEditKeepsTheCheckOfANewerEdit(t *testing.T) {
 		_, err := w.interactive.CheckNoteQuery(t.Context(), testVault, stormsPath, stormsQuery)
 		checked <- err
 	}()
-	awaitStart(t, started)
+	awaitStart(t, checking)
 	w.interactive.StartRunNow(t.Context(), testVault, stormsPath)
 	awaitStart(t, started)
 	release()

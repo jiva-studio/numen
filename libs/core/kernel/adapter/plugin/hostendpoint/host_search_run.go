@@ -114,6 +114,24 @@ func (e *searchRunEndpoint) DeleteSearch(
 	return connect.NewResponse(&v1.DeleteSearchResponse{Error: code}), err
 }
 
+func (e *searchRunEndpoint) CheckSearchQuery(
+	ctx context.Context, req *connect.Request[v1.CheckSearchQueryRequest],
+) (*connect.Response[v1.CheckSearchQueryResponse], error) {
+	call, err := e.beginUnscoped(req.Header())
+	if err != nil {
+		return nil, err
+	}
+	if call.getUnscopedRunErrorCode() != 0 || call.search.Runs.Check == nil {
+		return connect.NewResponse(&v1.CheckSearchQueryResponse{Error: v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE}), nil
+	}
+	problems, err := call.search.Runs.Check.Execute(ctx, req.Msg.GetQuery())
+	code, err := answerRun(ctx, err)
+	if err != nil || code != 0 {
+		return connect.NewResponse(&v1.CheckSearchQueryResponse{Error: code}), err
+	}
+	return connect.NewResponse(&v1.CheckSearchQueryResponse{Errors: writeSearchProblems(problems)}), nil
+}
+
 func (e *searchRunEndpoint) ListSearchFunctions(
 	_ context.Context, req *connect.Request[v1.ListSearchFunctionsRequest],
 ) (*connect.Response[v1.ListSearchFunctionsResponse], error) {

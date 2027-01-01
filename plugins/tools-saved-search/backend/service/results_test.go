@@ -1,7 +1,6 @@
 package service_test
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -291,7 +290,11 @@ func TestUpdateSearchRunsTheSearchInteractivelyWithinTheCooldown(t *testing.T) {
 	if res := f.getResults(t, stormsPath); len(res.Results) != 1 || res.ComputedAt != "2026-11-14T09:31:00Z" || res.IsStale {
 		t.Errorf("response = %+v, want one result computed after the edit", res)
 	}
-	for _, start := range f.searches.ListStarted()[before:] {
+	starts := f.searches.ListStarted()[before:]
+	if len(starts) != 1 {
+		t.Fatalf("started searches for the edit: %+v, want one", starts)
+	}
+	for _, start := range starts {
 		if start.Query != wordsQuery || start.IsBackground || start.Priority != host.SearchPriorityInteractive {
 			t.Errorf("start = %+v, want the new query, interactive, shown as a task of the core", start)
 		}
@@ -338,25 +341,18 @@ func TestUpdateSearchOfAMissingNoteIsNotFound(t *testing.T) {
 func TestUpdateSearchReplacedByANewerOneBeforeItsCheckEndsWritesNothingAndAnswersNoProblem(t *testing.T) {
 	f := newFixture(t, 10)
 	f.addStormsNote()
-	release := f.searches.HoldSearch(wordsQuery)
+	checking, release := f.searches.HoldCheck(wordsQuery)
 	defer release()
-	before := f.getStartCount()
 	first := make(chan server.APIError, 1)
 	var firstResponse api.UpdateSearchResponse
 
 	go func() {
 		first <- f.call(t, api.MethodUpdateSearch, api.UpdateSearchRequest{Path: stormsPath, Query: wordsQuery}, &firstResponse)
 	}()
-	waiting, stopWaiting := context.WithTimeout(t.Context(), 5*time.Second)
-	defer stopWaiting()
-	ticker := time.NewTicker(10 * time.Millisecond)
-	defer ticker.Stop()
-	for f.getStartCount() == before {
-		select {
-		case <-waiting.Done():
-			t.Fatal("the check of the first change did not start")
-		case <-ticker.C:
-		}
+	select {
+	case <-checking:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the check of the first change did not start")
 	}
 	if failure := f.call(t, api.MethodUpdateSearch, api.UpdateSearchRequest{Path: stormsPath, Query: brokenQuery}, &api.UpdateSearchResponse{}); failure.Code != "" {
 		t.Fatal(failure)

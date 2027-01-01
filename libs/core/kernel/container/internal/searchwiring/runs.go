@@ -23,6 +23,7 @@ func NewSearchRuns(
 		Policy:      searchrundomain.DefaultPolicy(),
 		Generations: generations,
 		Run:         find.Execute,
+		Check:       queryusecase.NewCheckSearchQuery(find),
 		Names:       getPluginName,
 		GetCatalog:  GetSearchCatalog(manifests),
 		MaxResults:  find.Limits.MaxLimit,

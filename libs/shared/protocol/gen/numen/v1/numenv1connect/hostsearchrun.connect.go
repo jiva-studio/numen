@@ -45,6 +45,9 @@ const (
 	// HostSearchRunServiceListSearchFunctionsProcedure is the fully-qualified name of the
 	// HostSearchRunService's ListSearchFunctions RPC.
 	HostSearchRunServiceListSearchFunctionsProcedure = "/numen.v1.HostSearchRunService/ListSearchFunctions"
+	// HostSearchRunServiceCheckSearchQueryProcedure is the fully-qualified name of the
+	// HostSearchRunService's CheckSearchQuery RPC.
+	HostSearchRunServiceCheckSearchQueryProcedure = "/numen.v1.HostSearchRunService/CheckSearchQuery"
 )
 
 // HostSearchRunServiceClient is a client for the numen.v1.HostSearchRunService service.
@@ -61,6 +64,8 @@ type HostSearchRunServiceClient interface {
 	DeleteSearch(context.Context, *connect.Request[v1.DeleteSearchRequest]) (*connect.Response[v1.DeleteSearchResponse], error)
 	// ListSearchFunctions is the functions, variables and stages of the search language.
 	ListSearchFunctions(context.Context, *connect.Request[v1.ListSearchFunctionsRequest]) (*connect.Response[v1.ListSearchFunctionsResponse], error)
+	// CheckSearchQuery parses and checks a query against the current catalog without starting a search.
+	CheckSearchQuery(context.Context, *connect.Request[v1.CheckSearchQueryRequest]) (*connect.Response[v1.CheckSearchQueryResponse], error)
 }
 
 // NewHostSearchRunServiceClient constructs a client for the numen.v1.HostSearchRunService service.
@@ -98,6 +103,12 @@ func NewHostSearchRunServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithSchema(hostSearchRunServiceMethods.ByName("ListSearchFunctions")),
 			connect.WithClientOptions(opts...),
 		),
+		checkSearchQuery: connect.NewClient[v1.CheckSearchQueryRequest, v1.CheckSearchQueryResponse](
+			httpClient,
+			baseURL+HostSearchRunServiceCheckSearchQueryProcedure,
+			connect.WithSchema(hostSearchRunServiceMethods.ByName("CheckSearchQuery")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -107,6 +118,7 @@ type hostSearchRunServiceClient struct {
 	getSearch           *connect.Client[v1.GetSearchRequest, v1.GetSearchResponse]
 	deleteSearch        *connect.Client[v1.DeleteSearchRequest, v1.DeleteSearchResponse]
 	listSearchFunctions *connect.Client[v1.ListSearchFunctionsRequest, v1.ListSearchFunctionsResponse]
+	checkSearchQuery    *connect.Client[v1.CheckSearchQueryRequest, v1.CheckSearchQueryResponse]
 }
 
 // StartSearch calls numen.v1.HostSearchRunService.StartSearch.
@@ -129,6 +141,11 @@ func (c *hostSearchRunServiceClient) ListSearchFunctions(ctx context.Context, re
 	return c.listSearchFunctions.CallUnary(ctx, req)
 }
 
+// CheckSearchQuery calls numen.v1.HostSearchRunService.CheckSearchQuery.
+func (c *hostSearchRunServiceClient) CheckSearchQuery(ctx context.Context, req *connect.Request[v1.CheckSearchQueryRequest]) (*connect.Response[v1.CheckSearchQueryResponse], error) {
+	return c.checkSearchQuery.CallUnary(ctx, req)
+}
+
 // HostSearchRunServiceHandler is an implementation of the numen.v1.HostSearchRunService service.
 type HostSearchRunServiceHandler interface {
 	// StartSearch starts a query of the search language over the vault and returns its id at once. An equal
@@ -143,6 +160,8 @@ type HostSearchRunServiceHandler interface {
 	DeleteSearch(context.Context, *connect.Request[v1.DeleteSearchRequest]) (*connect.Response[v1.DeleteSearchResponse], error)
 	// ListSearchFunctions is the functions, variables and stages of the search language.
 	ListSearchFunctions(context.Context, *connect.Request[v1.ListSearchFunctionsRequest]) (*connect.Response[v1.ListSearchFunctionsResponse], error)
+	// CheckSearchQuery parses and checks a query against the current catalog without starting a search.
+	CheckSearchQuery(context.Context, *connect.Request[v1.CheckSearchQueryRequest]) (*connect.Response[v1.CheckSearchQueryResponse], error)
 }
 
 // NewHostSearchRunServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -176,6 +195,12 @@ func NewHostSearchRunServiceHandler(svc HostSearchRunServiceHandler, opts ...con
 		connect.WithSchema(hostSearchRunServiceMethods.ByName("ListSearchFunctions")),
 		connect.WithHandlerOptions(opts...),
 	)
+	hostSearchRunServiceCheckSearchQueryHandler := connect.NewUnaryHandler(
+		HostSearchRunServiceCheckSearchQueryProcedure,
+		svc.CheckSearchQuery,
+		connect.WithSchema(hostSearchRunServiceMethods.ByName("CheckSearchQuery")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/numen.v1.HostSearchRunService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case HostSearchRunServiceStartSearchProcedure:
@@ -186,6 +211,8 @@ func NewHostSearchRunServiceHandler(svc HostSearchRunServiceHandler, opts ...con
 			hostSearchRunServiceDeleteSearchHandler.ServeHTTP(w, r)
 		case HostSearchRunServiceListSearchFunctionsProcedure:
 			hostSearchRunServiceListSearchFunctionsHandler.ServeHTTP(w, r)
+		case HostSearchRunServiceCheckSearchQueryProcedure:
+			hostSearchRunServiceCheckSearchQueryHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -209,4 +236,8 @@ func (UnimplementedHostSearchRunServiceHandler) DeleteSearch(context.Context, *c
 
 func (UnimplementedHostSearchRunServiceHandler) ListSearchFunctions(context.Context, *connect.Request[v1.ListSearchFunctionsRequest]) (*connect.Response[v1.ListSearchFunctionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostSearchRunService.ListSearchFunctions is not implemented"))
+}
+
+func (UnimplementedHostSearchRunServiceHandler) CheckSearchQuery(context.Context, *connect.Request[v1.CheckSearchQueryRequest]) (*connect.Response[v1.CheckSearchQueryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("numen.v1.HostSearchRunService.CheckSearchQuery is not implemented"))
 }

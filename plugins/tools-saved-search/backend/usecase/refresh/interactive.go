@@ -32,7 +32,6 @@ type interactiveEdit interface {
 type interactiveRun interface {
 	run(ctx context.Context, one job) (resultcache.Record, error)
 	runBegun(ctx context.Context, one job) (resultcache.Record, error)
-	runSearch(ctx context.Context, search ports.Search, start host.SearchStart) (found, error)
 	findFileName(ctx context.Context, one job) string
 }
 
@@ -115,15 +114,16 @@ func (i *Interactive) StartRunNow(ctx context.Context, vault domain.VaultID, not
 	})
 }
 
-// CheckQuery runs the query on the core as an interactive search and returns its problems, counted from
-// the first line of the query; none when the query is valid and its providers answered.
+// CheckQuery returns the problems of the language, counted from the first line of the query.
 func (i *Interactive) CheckQuery(ctx context.Context, vault domain.VaultID, query string) ([]resultcache.Problem, error) {
-	start := host.SearchStart{Query: query, Priority: host.SearchPriorityInteractive, IsBackground: false}
-	result, err := i.runs.runSearch(ctx, i.open(vault).Search, start)
+	problems, err := i.open(vault).Search.CheckSearchQuery(ctx, query)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, ctxErr
+	}
 	if err != nil {
 		return nil, err
 	}
-	return convertSearchProblems(result.state.Errors), nil
+	return convertSearchProblems(problems), nil
 }
 
 // CheckNoteQuery is CheckQuery for an edit of the note at notePath, and the note is running while it

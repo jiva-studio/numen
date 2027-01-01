@@ -162,14 +162,30 @@ func (c *SearchClient) GetSearch(ctx context.Context, id string, read SearchRead
 	return readSearchState(res.Msg.GetSearch()), nil
 }
 
-func readSearchState(s *v1.SearchState) SearchState {
-	problems := make([]SearchProblem, len(s.GetErrors()))
-	for i, p := range s.GetErrors() {
+// CheckSearchQuery checks the query against the current catalog without starting a search.
+func (c *SearchClient) CheckSearchQuery(ctx context.Context, query string) ([]SearchProblem, error) {
+	res, err := c.runs.CheckSearchQuery(ctx, newSearchRequest(c, &v1.CheckSearchQueryRequest{Query: query}))
+	if err != nil {
+		return nil, readSearchCallError(err)
+	}
+	if err := readSearchError(res.Msg.GetError()); err != nil {
+		return nil, err
+	}
+	return readSearchProblems(res.Msg.GetErrors()), nil
+}
+
+func readSearchProblems(items []*v1.SearchProblem) []SearchProblem {
+	problems := make([]SearchProblem, len(items))
+	for i, p := range items {
 		problems[i] = SearchProblem{
 			Line: int(p.GetLine()), Column: int(p.GetColumn()), EndLine: int(p.GetEndLine()), EndColumn: int(p.GetEndColumn()),
 			Message: p.GetMessage(), Params: p.GetParams(), Suggestion: p.GetSuggestion(),
 		}
 	}
+	return problems
+}
+
+func readSearchState(s *v1.SearchState) SearchState {
 	warnings := make([]SearchWarning, len(s.GetWarnings()))
 	for i, w := range s.GetWarnings() {
 		warnings[i] = SearchWarning{Message: w.GetMessage(), Params: w.GetParams()}
@@ -180,7 +196,7 @@ func readSearchState(s *v1.SearchState) SearchState {
 	}
 	return SearchState{
 		ID: s.GetId(), IsRunning: s.GetIsRunning(), IsPartial: s.GetIsPartial(), IsStale: s.GetIsStale(),
-		Step: s.GetProgress().GetStep(), Results: readSearchResults(s.GetResults()), Errors: problems,
+		Step: s.GetProgress().GetStep(), Results: readSearchResults(s.GetResults()), Errors: readSearchProblems(s.GetErrors()),
 		Warnings: warnings, NextPageToken: s.GetNextPageToken(), TotalResults: int(s.GetTotalResults()),
 		Reranks: reranks, ScoreKind: s.GetScoreKind(), Floor: s.GetFloor(), IndexGeneration: s.GetIndexGeneration(),
 	}

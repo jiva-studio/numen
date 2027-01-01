@@ -96,6 +96,21 @@ func TestCreateReturnsAWarningOfTheRunAsAnEnglishSentence(t *testing.T) {
 	}
 }
 
+func TestAProblemDuringTheRunLeavesTheSavedQueryInTheNote(t *testing.T) {
+	f := newFixture(t, 10)
+	f.searches.SetAnswer(stormsQuery, host.SearchState{Errors: []host.SearchProblem{{Message: "the search source is unavailable"}}})
+	created, failure := f.callTool(t, testVault, "saved_search_create", mustJSON(t, map[string]any{"title": "Storms", "query": stormsQuery}))
+	if failure != "" || created["path"] != "Storms.md" || f.getStartCount() != 1 {
+		t.Fatalf("create: %+v, %s, searches: %d", created, failure, f.getStartCount())
+	}
+	if warnings, ok := created["warnings"].([]any); !ok || len(warnings) == 0 {
+		t.Errorf("run problems: %+v", created)
+	}
+	if content, _ := f.vault.ReadContent("Storms.md"); !strings.Contains(content, stormsQuery) {
+		t.Errorf("saved note: %q", content)
+	}
+}
+
 func TestCreateWritesASearchNoteThatUpdateChanges(t *testing.T) {
 	f := newFixture(t, 10)
 
@@ -148,8 +163,8 @@ func TestCreateAndUpdateRunInteractiveSearchesTheCoreShows(t *testing.T) {
 	}
 
 	started := f.searches.ListStarted()
-	if len(started) == 0 {
-		t.Fatal("no search started")
+	if len(started) != 2 || started[0].Query != stormsQuery || started[1].Query != wordsQuery {
+		t.Fatalf("started searches: %+v, want one per save", started)
 	}
 	for _, start := range started {
 		if start.IsBackground || start.Priority != host.SearchPriorityInteractive {
@@ -235,6 +250,9 @@ func TestCreateRejectsAQueryTheCoreReportsAndWritesNothing(t *testing.T) {
 	if _, isThere := f.vault.ReadContent("Winter storms.md"); isThere || out["path"] != nil {
 		t.Errorf("output = %v, want no note written", out)
 	}
+	if f.getStartCount() != 0 {
+		t.Error("creating a note with a broken query started a search")
+	}
 }
 
 func TestCreateRejectsAPathThatExists(t *testing.T) {
@@ -295,6 +313,9 @@ func TestUpdateRejectsAQueryTheCoreReportsAndChangesNothing(t *testing.T) {
 	}
 	if after, _ := f.vault.ReadContent(stormsPath); after != before {
 		t.Errorf("note = %q, want it unchanged", after)
+	}
+	if f.getStartCount() != 0 {
+		t.Error("updating a note with a broken query started a search")
 	}
 }
 
