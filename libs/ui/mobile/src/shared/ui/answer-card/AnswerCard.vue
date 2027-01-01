@@ -4,7 +4,7 @@
  * floating bar. Its head has the title, or a spinner and the step while the
  * agent works, and the button that opens the chat. The text is Markdown whose
  * links are followed. The card grows with the text up to half of the screen.
- * A tap expands the card to three quarters of the screen. A drag sets its height. The text
+ * A tap or a drag on the handle raises the limit to three quarters. The text
  * scrolls and stays where the reader left it while more arrives. An
  * unfinished mark at the end of the arriving text is drawn as finished. A
  * swipe down on the head closes the card. Each of the `actions` is a button of
@@ -15,6 +15,7 @@
 import { Prose } from '@numen/ui'
 import { computed, useTemplateRef } from 'vue'
 import { finishMarks } from '@/shared/lib/markdown'
+import { useScrollEdges } from '../scroll-pane'
 import type { AnswerCardProps } from './AnswerCard.types'
 import AnswerCardAction from './AnswerCardAction.vue'
 import AnswerCardHead from './AnswerCardHead.vue'
@@ -42,6 +43,10 @@ defineSlots<{ before?: () => unknown }>()
 /* --------------------------------- State ---------------------------------- */
 const heading = computed(() => (props.isRunning ? props.step : props.title))
 const shownText = computed(() => (props.isRunning ? finishMarks(props.text) : props.text))
+const { edges, updateEdges } = useScrollEdges(
+  useTemplateRef<HTMLElement>('text'),
+  useTemplateRef<HTMLElement>('content'),
+)
 const { limit, isExpanded, onPointerDown, onClick } = useAnswerHeight(
   useTemplateRef<HTMLElement>('sheet'),
   () => emit('dismiss'),
@@ -60,14 +65,10 @@ function onAct(id: string): void {
 <template>
   <div class="numen answer-card rise-numen" role="status">
     <div class="answer-card__shade" />
-    <div
-      ref="sheet"
-      class="answer-card__sheet card-numen"
-      :class="{ 'answer-card__sheet--resized': limit !== undefined }"
-      :style="{ blockSize: limit }"
-    >
+    <div ref="sheet" class="answer-card__sheet card-numen" :style="{ '--answer-limit': limit }">
       <button
         v-if="text || $slots.before"
+        v-show="limit !== undefined || edges.hasEarlier || edges.hasLater"
         type="button"
         class="answer-card__handle"
         :aria-label="title"
@@ -83,16 +84,19 @@ function onAct(id: string): void {
         @open="emit('open')"
         @dismiss="emit('dismiss')"
       />
-      <div v-if="text || $slots.before" class="answer-card__text">
-        <slot name="before" />
-        <Prose
-          v-if="text"
-          :text="shownText"
-          :is-arriving="isRunning"
-          :links="links"
-          :unresolved="unresolved"
-          @follow="onFollow"
-        />
+      <div v-if="text || $slots.before" ref="text" class="answer-card__text" @scroll="updateEdges">
+        <div ref="content">
+          <slot name="before" />
+          <Prose
+            v-if="text"
+            class="answer-card__prose"
+            :text="shownText"
+            :is-arriving="isRunning"
+            :links="links"
+            :unresolved="unresolved"
+            @follow="onFollow"
+          />
+        </div>
       </div>
     </div>
     <Transition name="answer-card-actions">
@@ -122,6 +126,7 @@ function onAct(id: string): void {
 
 .answer-card__shade,
 .answer-card__sheet {
+  --answer-limit: 50dvh;
   grid-area: 1 / 1;
 }
 
@@ -136,24 +141,19 @@ function onAct(id: string): void {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  max-block-size: 50dvh;
+  max-block-size: clamp(50dvh, var(--answer-limit), 75dvh);
   overflow: hidden;
   box-shadow: none;
-}
-
-.answer-card__sheet--resized {
-  max-block-size: 75dvh;
 }
 
 .answer-card__handle {
   display: grid;
   flex: none;
   place-items: center;
-  block-size: 2.25rem;
+  block-size: 1.5rem;
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--numen-hushed);
   cursor: ns-resize;
   touch-action: none;
 }
@@ -163,11 +163,7 @@ function onAct(id: string): void {
   inline-size: 2.5rem;
   block-size: 0.25rem;
   border-radius: var(--numen-radius-pill);
-  background: currentColor;
-}
-
-.answer-card__handle:active {
-  color: var(--numen-ink);
+  background: var(--numen-hushed);
 }
 
 .answer-card__handle:focus-visible {
@@ -184,7 +180,7 @@ function onAct(id: string): void {
   line-height: var(--numen-line-height-loose);
 }
 
-.answer-card__text > :deep(.prose-numen) {
+.answer-card__prose {
   font-size: var(--numen-phone-text);
   line-height: var(--numen-line-height-relaxed);
 }
