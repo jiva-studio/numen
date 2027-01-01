@@ -77,8 +77,9 @@ func TestNewRecoveryWords_ReturnsTwelveParsableWords(t *testing.T) {
 
 func TestNewRecoveryWords_FailsWhenTheRandomSourceFails(t *testing.T) {
 	t.Parallel()
-	if _, err := identity.NewRecoveryWords(iotest.ErrReader(errors.New("no entropy"))); err == nil {
-		t.Error("NewRecoveryWords with a failing source returned no error")
+	failure := errors.New("no entropy")
+	if _, err := identity.NewRecoveryWords(iotest.ErrReader(failure)); !errors.Is(err, failure) {
+		t.Errorf("NewRecoveryWords error = %v, want the random source error", err)
 	}
 	if _, err := identity.NewRecoveryWords(bytes.NewReader(make([]byte, 15))); err == nil {
 		t.Error("NewRecoveryWords with 15 bytes returned no error")
@@ -126,7 +127,7 @@ func TestParseRecoveryWords_NamesThePositionAndNotTheWord(t *testing.T) {
 	if !errors.Is(err, identity.ErrUnknownWord) {
 		t.Fatalf("error = %v, want ErrUnknownWord", err)
 	}
-	if !strings.Contains(err.Error(), "4") {
+	if !strings.Contains(err.Error(), "word 4:") {
 		t.Errorf("error %q does not name the position 4", err)
 	}
 	if strings.Contains(err.Error(), "numen") {

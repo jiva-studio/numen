@@ -51,6 +51,7 @@ func TestParseMarkRequiresAPositiveLengthAndSixteenBytes(t *testing.T) {
 	const head = "3FA912C077B13FA912C077B13FA912C0"
 	for _, text := range []string{
 		"0-" + head, "-1-" + head, "x-" + head, head, "1-" + head + "00",
+		"1-" + head + "zz", "1-" + head + "f",
 		"1-" + head + "z", "1-" + head[:31] + "z",
 		strings.Repeat("9", 32) + "-" + head,
 	} {
