@@ -141,6 +141,7 @@ export {
   createDevicesClient,
   createIdentityClient,
   createLinkClient,
+  createLinkPoll,
   createWordsAccountClient,
   hasKnownRecoveryWords,
   parseRecoveryWords,

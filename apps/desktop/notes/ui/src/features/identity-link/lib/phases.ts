@@ -1,10 +1,5 @@
 import type { LinkInfo, LinkPhase, LinkRole } from '@/entities/identity'
 
-const ENDED: ReadonlySet<LinkPhase> = new Set(['linked', 'failed'])
-
-/** Whether the link is over, so nothing more is read from the core. */
-export const isEnded = (link: LinkInfo): boolean => ENDED.has(link.phase)
-
 /** What the link dialog draws: one view for each state a person can be in. */
 export type LinkView =
   | 'scan'

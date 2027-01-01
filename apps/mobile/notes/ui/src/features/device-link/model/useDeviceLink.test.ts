@@ -131,17 +131,23 @@ describe('useDeviceLink on the phone that has the identity', () => {
     expect(link.problem.value).toBe('The new device was declined.')
   })
 
-  it('cancels the link and says the account server is unavailable when the channel does not come in 15 seconds', async () => {
-    const { cancelLink, reads, link } = openHost()
+  it('says the account server is unavailable when the channel stalls', async () => {
+    const { reads, link } = openHost()
     await link.showCode()
 
-    await reads.read(29)
-    expect(cancelLink).not.toHaveBeenCalled()
-    await reads.read()
+    await reads.read(30)
 
     expect(link.problem.value).toBe('The account server is unavailable. Try again later.')
     expect(link.link.value).toBeUndefined()
-    expect(cancelLink).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the last read error and clears the link when the reader stops', async () => {
+    const { getLink, reads, link } = openHost()
+    await link.showCode()
+    getLink.mockReturnValue({ error: WIRE_ERROR_CODE.LINK_TEXT_INVALID })
+    await reads.read(6)
+    expect(link.problem.value).toBe('This code is not a link of Numen.')
+    expect(link.link.value).toBeUndefined()
   })
 
   it('cancels the link in the core when the screen that started it goes away', async () => {

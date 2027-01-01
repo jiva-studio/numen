@@ -1,10 +1,10 @@
 export { createIdentityApi, type IdentityApi } from './api/identity'
 export { parseRecoveryWords } from './api/recoveryWords'
 export type { PhoneDevice } from './lib/devices'
-export type { LinkApi } from './api/link'
+export { createLinkPoll, type LinkApi } from './api/link'
 export { formatRecoveryWords, type PhoneIdentity, type WordAnswer } from './lib/identity'
 export { takeFailedRemovals } from './lib/removals'
-export { isLinkEnded, type LinkReason, type PhoneLink } from './lib/link'
+export type { LinkReason, PhoneLink } from './lib/link'
 export {
   createDevicesState,
   readSeenAt,
