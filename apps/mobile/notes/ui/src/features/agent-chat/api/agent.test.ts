@@ -27,7 +27,7 @@ type UndoRequest = Parameters<UndoChangeSet>[0]
 // only.
 const INTERACTIVE = 1
 const NO_CONNECTION = 21
-const NOT_FOUND = 2
+const NOT_FOUND = 1
 const ALL_FAILED = 22
 const STOPPED = 23
 const REJECTED_KEY = 1
