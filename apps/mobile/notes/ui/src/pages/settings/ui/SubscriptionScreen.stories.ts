@@ -22,7 +22,7 @@ const HALF_USED = { percent: 50, resetsAt: '2027-01-13T12:00:00Z' }
 /** A subscription: its plan, the date it renews, the space used, and what can be done with it. */
 export const Subscription: Story = { args: { start: ['subscription'] } }
 
-/** A subscription bought on an iPhone, on a phone with Android: the sheet says where to cancel it. */
+/** A subscription bought in another store: the sheet says where to cancel it, and names no store. */
 export const SubscriptionOfAnotherStore: Story = {
   args: { setup: { subscription: createAppStoreSubscription('active') }, start: ['subscription'] },
   play: async ({ canvasElement }) => {
@@ -31,7 +31,7 @@ export const SubscriptionOfAnotherStore: Story = {
     )
     const sheet = await within(document.body).findByRole('dialog')
     await waitFor(() => expect(sheet).toBeVisible())
-    await expect(sheet).toHaveTextContent('On your iPhone, open Settings')
+    await expect(sheet).toHaveTextContent('Cancel it where you bought it.')
   },
 }
 

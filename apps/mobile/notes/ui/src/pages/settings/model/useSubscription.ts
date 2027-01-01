@@ -1,9 +1,9 @@
 /**
  * The last known subscription of the identity in Numen Account with the plans and the choice of the account server,
  * which `load` reads again, also when the person is back from the store, the period the plans are shown for, the purchase
- * of a plan, and the pages of the store of the phone, where the person manages a subscription with `managedIn` "phoneStore": one
- * they bought there themselves. `subscription` is undefined while it is not known whether there is one, and null when there
- * is none, as on a phone without an identity.
+ * of a plan, and the pages of the store of the phone, where the person manages a subscription whose `managedIn` is
+ * "phoneStore": one they bought there themselves. `subscription` is undefined while it is not known whether there is one,
+ * and null when there is none, as on a phone without an identity.
  */
 import { computed, ref, watch } from 'vue'
 import { isChargedAgain } from '@/entities/subscription'

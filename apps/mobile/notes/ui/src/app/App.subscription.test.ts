@@ -486,25 +486,22 @@ describe('a subscription bought in Google Play', () => {
 })
 
 describe('a subscription that is not managed on this phone', () => {
-  const ELSEWHERE = 'Cancel it where you bought it.'
-
   it.each([
-    ['bought on the website', { ...createSubscription('active'), store: 'website' }, ELSEWHERE],
+    ['bought on the website', { ...createSubscription('active'), store: 'website' }],
     [
       'of the website whose payment failed',
       { ...createPlaySubscription('onHold'), store: 'website' },
-      ELSEWHERE,
     ],
-    ['bought in the App Store', createAppStoreSubscription('active'), 'On your iPhone, open Settings'],
-    ['of a store the phone does not know', { ...createSubscription('active'), store: 'other' }, ELSEWHERE],
-    ['of a server that sends no store', createSubscription('active'), ELSEWHERE],
-  ])('and is one %s says where to cancel it', async (_kind, subscription, place) => {
+    ['bought in the App Store', createAppStoreSubscription('active')],
+    ['of a store the phone does not know', { ...createSubscription('active'), store: 'other' }],
+    ['of a server that sends no store', createSubscription('active')],
+  ])('and is one %s says where to cancel it', async (_kind, subscription) => {
     const { app } = await openSubscription({ subscription })
     expect(listStoreRows(app)).toEqual(['Cancel subscription'])
 
     await tap('Cancel subscription')
 
-    expect(readSheet()).toContain(place)
+    expect(readSheet()).toContain('Cancel it where you bought it.')
     expect(openedLinks).toEqual([])
   })
 

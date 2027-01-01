@@ -23,7 +23,6 @@ import { useUsage, type UsageApi } from '@/entities/usage'
 import { isStoreUnavailable, RestoreNoticeSheet } from '@/features/store-purchase'
 import { t } from '@/shared/lib/t'
 import type { SubscriptionState } from '../../model/useSubscription'
-import CancelElsewhere from './CancelElsewhere.vue'
 import SubscriptionPlaceholder from './SubscriptionPlaceholder.vue'
 import SubscriptionPlans from './SubscriptionPlans.vue'
 import UsageCard from './UsageCard.vue'
@@ -48,6 +47,7 @@ const isPaymentFailed = computed(
   () => current.value?.state === 'paymentFailed' || current.value?.state === 'onHold',
 )
 const isCancelAsked = ref(false)
+const isElsewhere = computed(() => props.sub.managedIn.value === 'elsewhere')
 const isPlanChoiceShown = false
 const planName = computed(() => props.sub.plan.value?.name ?? '')
 const { storeName, isBusy, isPaidForOtherIdentity, notice, restore } = props.sub.purchase
@@ -66,6 +66,7 @@ const storage = computed(() =>
   }),
 )
 const cancelText = computed(() => {
+  if (isElsewhere.value) return t('settings.subscription.cancelElsewhere')
   const isDated = current.value?.state !== 'onHold' && date.value !== ''
   return isDated
     ? t('settings.subscription.cancelText', { date: date.value })
@@ -147,10 +148,9 @@ function onUpdatePaymentMethod(): void {
       @open="isCancelAsked = true"
     />
   </SettingsGroup>
-  <CancelElsewhere
-    v-else-if="sub.managedIn.value === 'elsewhere'"
-    :is-named="storeName === 'googlePlay' && current?.store === 'appStore'"
-  />
+  <SettingsGroup v-else-if="isElsewhere">
+    <ValueRow :title="t('settings.subscription.cancel')" @open="isCancelAsked = true" />
+  </SettingsGroup>
 
   <SettingsGroup v-if="isRestoreShown" :class="{ 'subscription-page__arrived': isAwaited }">
     <ValueRow
@@ -184,8 +184,8 @@ function onUpdatePaymentMethod(): void {
     :title="t('settings.subscription.cancelQuestion')"
     :detail="cancelText"
     :items="[]"
-    :cancel-label="t('settings.subscription.keep')"
-    :done-label="t('settings.subscription.cancel')"
+    :cancel-label="isElsewhere ? t('common.ok') : t('settings.subscription.keep')"
+    :done-label="isElsewhere ? '' : t('settings.subscription.cancel')"
     done-tone="alarm"
     @done="onManage"
   />
