@@ -56,7 +56,7 @@ function onAct(id: string): void {
 
 <template>
   <div
-    class="numen answer-card rise-numen"
+    class="numen answer-card"
     :class="{ 'answer-card--moving': isMoving }"
     :style="{ opacity }"
     role="status"

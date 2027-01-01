@@ -24,6 +24,7 @@ async function check(engine) {
     })
     await page.waitForTimeout(400)
     const initial = await sample()
+    console.log(engine.name(), 'initial', initial)
     const mouse = page.mouse
     const press = async () => {
       const box = await handle.boundingBox()
