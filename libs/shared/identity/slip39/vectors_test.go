@@ -4,8 +4,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/identity/slip39"
@@ -19,28 +21,36 @@ type vector struct {
 	Secret    string
 }
 
-func readVectors(t *testing.T) []vector {
-	t.Helper()
+var loadVectors = sync.OnceValues(func() ([]vector, error) {
 	raw, err := os.ReadFile("testdata/vectors.json")
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	var rows [][]json.RawMessage
 	if err := json.Unmarshal(raw, &rows); err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
 	vectors := make([]vector, 0, len(rows))
 	for i, row := range rows {
 		if len(row) < 3 {
-			t.Fatalf("row %d has %d columns, want at least 3", i, len(row))
+			return nil, fmt.Errorf("row %d has %d columns, want at least 3", i, len(row))
 		}
 		var v vector
 		for column, into := range []any{&v.Title, &v.Mnemonics, &v.Secret} {
 			if err := json.Unmarshal(row[column], into); err != nil {
-				t.Fatalf("row %d column %d: %v", i, column, err)
+				return nil, fmt.Errorf("row %d column %d: %w", i, column, err)
 			}
 		}
 		vectors = append(vectors, v)
+	}
+	return vectors, nil
+})
+
+func readVectors(t *testing.T) []vector {
+	t.Helper()
+	vectors, err := loadVectors()
+	if err != nil {
+		t.Fatal(err)
 	}
 	return vectors
 }
