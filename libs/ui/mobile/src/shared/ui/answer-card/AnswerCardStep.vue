@@ -6,7 +6,7 @@ defineProps<{ text: string; isRunning: boolean }>()
 </script>
 
 <template>
-  <p class="answer-card__step">
+  <p class="answer-card__step" :class="{ 'answer-card__step--running': isRunning }">
     <Spinner v-if="isRunning" />
     <span>{{ text }}</span>
   </p>
@@ -19,6 +19,18 @@ defineProps<{ text: string; isRunning: boolean }>()
   gap: 0.5rem;
   margin: 0.75rem 0 0;
   color: var(--numen-hushed);
-  font-size: 0.9375rem;
+  font-size: var(--numen-phone-text);
+}
+
+.answer-card__step span {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.answer-card__step--running {
+  min-block-size: var(--numen-float-size);
+  margin: 0;
 }
 </style>
