@@ -25,17 +25,7 @@ export function getFolder(path: string): string {
   return path.slice(0, Math.max(0, path.lastIndexOf('/')))
 }
 
-export function resolvePath(note: string, address: string): Result<string, 'invalid'> {
-  const raw = address.split(/[?#]/u)[0] ?? ''
-  let path: string
-  try {
-    path = decodeURIComponent(raw)
-  } catch {
-    return asFailure('invalid')
-  }
-  if (!path || /[\\\u0000:]/u.test(path) || path.startsWith('//')) {
-    return asFailure('invalid')
-  }
+function resolveSegments(note: string, path: string): Result<string, 'invalid'> {
   const parts = path.startsWith('/') ? [] : note.split('/').slice(0, -1)
   for (const segment of path.split('/')) {
     if (!segment || segment === '.') continue
@@ -48,6 +38,20 @@ export function resolvePath(note: string, address: string): Result<string, 'inva
   return parts.length ? asValue(parts.join('/')) : asFailure('invalid')
 }
 
+export function resolvePath(note: string, address: string): Result<string, 'invalid'> {
+  const raw = address.split(/[?#]/u)[0] ?? ''
+  let path: string
+  try {
+    path = decodeURIComponent(raw)
+  } catch {
+    return asFailure('invalid')
+  }
+  if (!path || path.includes('\0') || /[\\:]/u.test(path) || path.startsWith('//')) {
+    return asFailure('invalid')
+  }
+  return resolveSegments(note, path)
+}
+
 export function createLink(name: string): string {
   const label = name.replace(/[\\[\]]/gu, '\\$&')
   const address = encodeURIComponent(name).replace(/[()]/gu, (char) =>
@@ -57,7 +61,10 @@ export function createLink(name: string): string {
 }
 
 export function createName(name: string, type: string, attempt: number): string {
-  const safe = name.replace(/[\\/:*?"<>|\u0000-\u001f]/gu, '-').trim()
+  const safe = Array.from(name, (char) => (char.charCodeAt(0) < 32 ? '-' : char))
+    .join('')
+    .replace(/[\\/:*?"<>|]/gu, '-')
+    .trim()
   const suffix = [...imageTypes].find(([, mime]) => mime === type)?.[0] ?? 'png'
   const file = safe && getImageType(safe) ? safe : `image.${suffix}`
   const dot = file.lastIndexOf('.')
