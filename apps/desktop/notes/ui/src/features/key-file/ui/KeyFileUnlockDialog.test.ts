@@ -26,6 +26,9 @@ describe('KeyFileUnlockDialog', () => {
 
     expect(opened.emitted('unlock')).toEqual([['moon river']])
     expect(getScreen().text()).toContain('does not open your keys')
+    const field = getScreen().get('input[type="password"]')
+    expect(field.attributes('aria-invalid')).toBe('true')
+    expect(field.attributes('aria-describedby')).toBe(getScreen().get('[role="alert"]').attributes('id'))
   })
 
   it('sends nothing while the field is empty', async () => {

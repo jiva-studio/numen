@@ -35,10 +35,9 @@ function onSubmit(): void {
       :label="t('keyFile.passphrase')"
       :value="passphrase"
       :is-disabled="isBusy"
-      :is-invalid="problem !== ''"
+      :problem="problem"
       @change="(value) => (passphrase = value)"
     />
-    <p v-if="problem !== ''" role="alert" class="key-file-unlock__problem">{{ problem }}</p>
     <template #actions>
       <Button type="button" variant="ghost" :disabled="isBusy" @click="emit('cancel')">
         {{ t('keyFile.notNow') }}
@@ -50,10 +49,3 @@ function onSubmit(): void {
   </Dialog>
 </template>
 
-<style scoped>
-.key-file-unlock__problem {
-  margin: 0.5rem 0 0;
-  color: var(--numen-alarm);
-  font-size: var(--numen-text-2);
-}
-</style>
