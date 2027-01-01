@@ -3,6 +3,7 @@
  * folder in `vaults` under `dir`, the folder of the core: the one folder the core takes new vaults in.
  */
 import { Code, ConnectError } from '@connectrpc/connect'
+import { shallowRef } from 'vue'
 import { NOTE_ERROR_CODE, type RemoteVaultFailure } from '@numen/core-client'
 import { getProviderText } from '@numen/plugin-host'
 import { asFailure, asValue, type Result } from '@numen/result'
@@ -61,13 +62,13 @@ function createSyncedListing(
   remote: VaultClients['remoteVaults'],
   getServer: () => string | undefined,
 ) {
-  let known: SyncedVaults | undefined
+  const known = shallowRef<SyncedVaults>()
   let scope = ''
   let generation = 0
 
   function clear(): void {
     generation++
-    known = undefined
+    known.value = undefined
     scope = ''
   }
 
@@ -76,8 +77,8 @@ function createSyncedListing(
     return account && server !== undefined ? JSON.stringify([account, server]) : ''
   }
 
-  function getKnown(account: string): SyncedVaults | undefined {
-    return getScope(account) === scope ? known : undefined
+  function getCatalog(account: string): SyncedVaults | undefined {
+    return getScope(account) === scope ? known.value : undefined
   }
 
   async function list(account: string): Promise<Result<SyncedVaults, string>> {
@@ -104,11 +105,25 @@ function createSyncedListing(
         .map((one): SyncedVault => ({ remoteId: one.remoteId, name: one.name })),
       syncingIds: listed.value.filter((one) => one.vaultId !== '').map((one) => one.vaultId),
     }
-    known = value
+    known.value = value
     return asValue(value)
   }
 
-  return { list, getKnown, clear }
+  async function open(remoteId: string, path: string): Promise<Result<string, string>> {
+    const request = generation
+    const opened = await remote.openRemoteVault(remoteId, path)
+    if (!opened.ok) return asFailure(formatRemoteFailure(opened.error))
+    const previous = known.value
+    if (!previous || request !== generation) return opened
+    generation++
+    known.value = {
+      away: previous.away.filter((one) => one.remoteId !== remoteId),
+      syncingIds: [...new Set([...previous.syncingIds, opened.value])],
+    }
+    return opened
+  }
+
+  return { list, getCatalog, clear, open }
 }
 
 /** The calls of the vaults over `clients`. A refusal of the provider of the synced vaults is given in its own words. */
@@ -117,6 +132,7 @@ export function createVaultApi(
   dir: string,
   getServer: () => string | undefined = () => '',
 ): VaultApi {
+  const synced = createSyncedListing(clients.remoteVaults, getServer)
   const vaultsFolder = `${dir.replace(/\/+$/, '')}/vaults`
   async function suggestPath(name: string): Promise<Result<string, string>> {
     const suggested = await clients.remoteVaults.suggestVaultPath(name, vaultsFolder)
@@ -138,7 +154,7 @@ export function createVaultApi(
         return listed.vaults.map((one): Vault => ({ id: one.id, name: one.name }))
       }),
 
-    synced: createSyncedListing(clients.remoteVaults, getServer),
+    synced,
 
     async openVault(id) {
       const opened = await answer(() => clients.vaults.openVault({ id }), formatCallClause)
@@ -159,8 +175,7 @@ export function createVaultApi(
     async createSyncedVault(vault) {
       const path = await suggestPath(vault.name)
       if (!path.ok) return path
-      const opened = await clients.remoteVaults.openRemoteVault(vault.remoteId, path.value)
-      return opened.ok ? opened : asFailure(formatRemoteFailure(opened.error))
+      return synced.open(vault.remoteId, path.value)
     },
 
     async renameVault(id, name) {

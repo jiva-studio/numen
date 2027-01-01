@@ -153,7 +153,7 @@ function createVaultServices(
     createPluginSettingsApi(createSettingsClients(core.transport)),
   )
   const vaults = createVaultApi(clients, core.dir, () => pluginSettings.getProviderScope('vault.provider'))
-  pluginSettings.watchProvider('vault.provider', vaults.synced.clear)
+  pluginSettings.watchProvider('vault.provider', () => vaults.synced.clear())
   return { vaults, pluginSettings }
 }
 
@@ -165,7 +165,11 @@ export async function startMobileApp(): Promise<MobileServices> {
   const health = createPluginHealthApi(transport)
   const readLimitLine = () => health.readHealthText(core.computeService, LIMIT_KEY)
   const { vaults, pluginSettings } = createVaultServices(clients, core)
-  const { identity, storage, usage, subscription, purchases } = createIdentityApis(clients, core, vaults.synced.clear)
+  const { identity, storage, usage, subscription, purchases } = createIdentityApis(
+    clients,
+    core,
+    () => vaults.synced.clear(),
+  )
   const openVault = shallowRef<Vault>(await readOpenVault(vaults))
   const agent = createMobileAgent(core, () => openVault.value.id, readLimitLine)
   const themes = await readThemes(transport)

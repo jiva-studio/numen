@@ -29,7 +29,7 @@ export function createPhoneVaults() {
     listVaults: () => Promise.resolve(asValue([...vaults])),
     synced: {
       list: () => Promise.resolve(asValue({ away: [], syncingIds: [] })),
-      getKnown: () => undefined,
+      getCatalog: () => undefined,
       clear: () => undefined,
     },
     openVault: (id) => {

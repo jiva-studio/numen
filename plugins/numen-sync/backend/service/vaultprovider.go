@@ -25,7 +25,7 @@ func (p vaultProvider) ListRemoteVaults(ctx context.Context) ([]vaultprovider.Re
 	if err != nil {
 		return nil, err
 	}
-	return backend.cloudVaults.List(ctx, providerwire.CloudListing{
+	return backend.cloudVaults.List(ctx, providerwire.CatalogSources{
 		Identity: backend.catalogs.Log.Identity, Status: backend.listing.Status,
 		Vaults: backend.Vaults, Failures: p.runtime.failures,
 	})

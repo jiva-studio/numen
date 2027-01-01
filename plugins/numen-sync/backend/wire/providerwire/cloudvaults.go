@@ -68,8 +68,8 @@ func (c *CloudVaults) finish(generation uint64, listed []api.RemoteVault, err er
 	return nil, err
 }
 
-// CloudListing is what listing the cloud vaults uses of the active session.
-type CloudListing struct {
+// CatalogSources are the dependencies for the cloud vaults of the active session.
+type CatalogSources struct {
 	Identity ports.Identity
 	Status   listvaults.Status
 	Vaults   interface {
@@ -79,7 +79,7 @@ type CloudListing struct {
 	Failures *errorwire.Failures
 }
 
-func (b CloudListing) checkCloudAccess(ctx context.Context) error {
+func (b CatalogSources) checkCloudAccess(ctx context.Context) error {
 	public, err := b.Identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return err
@@ -102,7 +102,7 @@ func (b CloudListing) checkCloudAccess(ctx context.Context) error {
 
 // List returns the catalog joined to the current local links, with the account and choice checked on both sides
 // of the read.
-func (c *CloudVaults) List(ctx context.Context, b CloudListing) ([]vaultprovider.RemoteVault, error) {
+func (c *CloudVaults) List(ctx context.Context, b CatalogSources) ([]vaultprovider.RemoteVault, error) {
 	if err := b.checkCloudAccess(ctx); err != nil {
 		c.DropAccount()
 		if IgnoreNotSetUp(err) == nil {

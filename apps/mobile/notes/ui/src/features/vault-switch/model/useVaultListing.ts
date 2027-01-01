@@ -1,4 +1,4 @@
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import type { IdentityApi, PhoneIdentity } from '@/entities/identity'
 import type { SyncedVaults, Vault, VaultApi } from '@/entities/vault'
 import { logFailure } from '@/shared/api/errors'
@@ -8,8 +8,12 @@ const NONE_SYNCED: SyncedVaults = { away: [], syncingIds: [] }
 
 export function useVaultListing(api: VaultApi, identity: IdentityApi) {
   const vaults = shallowRef<readonly Vault[]>([])
-  const synced = shallowRef<SyncedVaults>(NONE_SYNCED)
   const phoneIdentity = shallowRef<PhoneIdentity | undefined | null>(null)
+  const account = computed(() => {
+    const current = phoneIdentity.value
+    return current ? JSON.stringify([current.accountFingerprint, current.deviceFingerprint]) : ''
+  })
+  const synced = computed(() => api.synced.getCatalog(account.value) ?? NONE_SYNCED)
   const localProblem = ref('')
   const syncProblem = ref('')
   const isLoadingLocal = ref(true)
@@ -34,7 +38,7 @@ export function useVaultListing(api: VaultApi, identity: IdentityApi) {
       const found = await identity.getIdentity()
       if (!found.ok) {
         api.synced.clear()
-        synced.value = NONE_SYNCED
+        phoneIdentity.value = null
         syncProblem.value = found.error
         return
       }
@@ -42,20 +46,10 @@ export function useVaultListing(api: VaultApi, identity: IdentityApi) {
       if (found.value === undefined) {
         api.synced.clear()
         syncProblem.value = ''
-        synced.value = NONE_SYNCED
         return
       }
-      const account = JSON.stringify([
-        found.value.accountFingerprint,
-        found.value.deviceFingerprint,
-      ])
-      synced.value = api.synced.getKnown(account) ?? NONE_SYNCED
-      const offered = await api.synced.list(account)
-      if (offered.ok) synced.value = offered.value
-      else {
-        synced.value = api.synced.getKnown(account) ?? NONE_SYNCED
-        logFailure(offered.error)
-      }
+      const offered = await api.synced.list(account.value)
+      if (!offered.ok) logFailure(offered.error)
       syncProblem.value = offered.ok ? '' : t('problems.syncProblemReason')
     } finally {
       isLoadingSync.value = false

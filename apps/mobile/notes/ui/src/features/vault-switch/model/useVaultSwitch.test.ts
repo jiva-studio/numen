@@ -301,6 +301,10 @@ describe('a vault that is chosen or made', () => {
     ).toStrictEqual([{ remoteId: BOOKS.remoteId, path }])
     expect(getOpenedIds(core)).toStrictEqual([NEW_VAULT.id])
     expect(opened).toStrictEqual([{ id: NEW_VAULT.id, name: 'Books' }])
+    core.listRemoteVaults.mockImplementationOnce(dropListing)
+    await vaults.listing.load()
+    expect(vaults.listing.synced.value.away).toStrictEqual([])
+    expect(vaults.listing.synced.value.syncingIds).toStrictEqual([NEW_VAULT.id])
   })
 
   it('leaves the open vault and says why when the core does not open it', async () => {

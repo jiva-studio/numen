@@ -31,8 +31,8 @@ export function createVaultServices(deps: VaultServicesDeps) {
   const { api, log, windowTabs, tabOpeners, navigation } = deps
   const { vault } = api
   const writeMessage = log.getWriter('command')
-  const listing = createCloudListing(vault.remoteVaults, api.configuration.identity, deps.settings)
-  const vaults = { ...useVaults({ listVaults: vault.listVaults, log }), cloud: listing.cloud }
+  const catalog = createCloudListing(vault.remoteVaults, api.configuration.identity, deps.settings)
+  const vaults = { ...useVaults({ listVaults: vault.listVaults, log }), cloud: catalog.cloud }
   const noteEditors = createNoteEditors({
     api: {
       notes: vault.note,
@@ -73,7 +73,7 @@ export function createVaultServices(deps: VaultServicesDeps) {
   const window = {
     ...streams,
     close: () => {
-      listing.close()
+      catalog.close()
       streams.close()
     },
   }

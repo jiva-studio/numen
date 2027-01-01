@@ -23,10 +23,9 @@ export interface SyncedVaults {
 export interface VaultApi {
   getOpenVault(): Promise<Result<Vault, string>>
   listVaults(): Promise<Result<readonly Vault[], string>>
-  /** The synced vaults of the identity and the vaults of the phone that sync; none while Numen Sync is not connected. */
   readonly synced: {
     list(account: string): Promise<Result<SyncedVaults, string>>
-    getKnown(account: string): SyncedVaults | undefined
+    getCatalog(account: string): SyncedVaults | undefined
     clear(): void
   }
   openVault(id: string): Promise<Result<undefined, string>>
