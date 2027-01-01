@@ -4,8 +4,9 @@
  *
  * Among the keybindings of one key whose condition holds, the winner is the one whose condition reads
  * the most variables (a condition of none, or an empty one, reads none), then one of the application
- * over one of a plugin, then the one registered first. Another keybinding whose condition reads as many
- * variables as the winner's, and that runs another command, is a conflict, reported once.
+ * over one of a plugin. Application bindings keep their declaration order. Plugin bindings take the
+ * lowest full command id, then the lowest plugin id. A different run under an equally specific
+ * condition is a conflict, reported once.
  */
 import type { WhenCondition, WhenValues, WhenReader } from '../when'
 import { APP_COMMAND_OWNER, formatCommandId } from '../commandId'
@@ -67,7 +68,10 @@ const getSpecificity = (one: Keybinding): number => one.condition.names.length
 function isStronger(a: Keybinding, b: Keybinding): boolean {
   const byCondition = getSpecificity(a) - getSpecificity(b)
   if (byCondition !== 0) return byCondition > 0
-  return a.owner === APP_COMMAND_OWNER && b.owner !== APP_COMMAND_OWNER
+  if (a.owner === APP_COMMAND_OWNER) return b.owner !== APP_COMMAND_OWNER
+  if (b.owner === APP_COMMAND_OWNER) return false
+  if (a.command !== b.command) return a.command < b.command
+  return a.owner < b.owner
 }
 
 type Report = (owner: string, message: string) => void
@@ -117,7 +121,10 @@ function reportConflict(winner: Keybinding, others: readonly Keybinding[], repor
     (one) => getSpecificity(one) === getSpecificity(winner) && !isSameRun(one, winner),
   )
   if (rivals.length === 0) return
-  const names = rivals.map((one) => `${one.command} (${one.owner})`).join(', ')
+  const names = rivals
+    .map((one) => `${one.command} (${one.owner})`)
+    .sort()
+    .join(', ')
   report(
     winner.owner,
     `keybindings: the key "${winner.key}" is bound to ${winner.command} and to ${names} under conditions of the same width; ${winner.command} wins`,

@@ -196,11 +196,11 @@ describe('the keybinding registry', () => {
       expect(report).toHaveBeenCalledWith('app', expect.stringContaining('mod+p'))
     })
 
-    it('is won by the one registered first between two plugins or two app bindings, and lists all rivals in the report', () => {
+    it.each(['abc', 'cba'])('reports the same plugin conflict in order %s', (order) => {
       const { registry, report } = create()
-      registry.register('org.example.a', [bind('mod+p', 'a.open')])
-      registry.register('org.example.b', [bind('mod+p', 'b.open')])
-      registry.register('org.example.c', [bind('mod+p', 'c.open')])
+      for (const id of order) {
+        registry.register(`org.example.${id}`, [bind('mod+p', `${id}.open`)])
+      }
 
       expect(registry.match(CTRL_P, {})?.command).toBe('org.example.a:a.open')
       registry.match(CTRL_P, {})
@@ -210,13 +210,44 @@ describe('the keybinding registry', () => {
         'org.example.a',
         'keybindings: the key "mod+p" is bound to org.example.a:a.open and to org.example.b:b.open (org.example.b), org.example.c:c.open (org.example.c) under conditions of the same width; org.example.a:a.open wins',
       )
+    })
 
-      const appBoth = create()
-      appBoth.registry.register('app', [
-        bind('mod+p', 'app:commands.open'),
+    it('keeps the first application binding when two application bindings match', () => {
+      const { registry } = create()
+      registry.register('app', [
         bind('mod+p', 'app:vault.search'),
+        bind('mod+p', 'app:commands.open'),
       ])
-      expect(appBoth.registry.match(CTRL_P, {})?.command).toBe('app:commands.open')
+      expect(registry.match(CTRL_P, {})?.command).toBe('app:vault.search')
+    })
+
+    it('uses the full command id even when the owner ids have the opposite order', () => {
+      const { registry } = create()
+      registry.register('org.example.a', [bind('mod+p', 'app:vault.search')])
+      registry.register('org.example.b', [bind('mod+p', 'app:commands.open')])
+      expect(registry.match(CTRL_P, {})?.command).toBe('app:commands.open')
+    })
+
+    it('uses the plugin id for the same shared command with different values', () => {
+      const { registry } = create()
+      registry.register('org.example.b', [bind('mod+p', 'app:file.open', { values: { kind: 'b' } })])
+      registry.register('org.example.a', [bind('mod+p', 'app:file.open', { values: { kind: 'a' } })])
+      expect(registry.match(CTRL_P, {})?.values).toEqual({ kind: 'a' })
+    })
+
+    it('picks the remaining command on stop and restores the winner on restart', () => {
+      const { registry, report } = create()
+      const first = bind('mod+p', 'a.open')
+      registry.register('org.example.a', [first])
+      registry.register('org.example.b', [bind('mod+p', 'b.open')])
+      expect(registry.match(CTRL_P, {})?.command).toBe('org.example.a:a.open')
+
+      registry.unregister('org.example.a')
+      expect(registry.match(CTRL_P, {})?.command).toBe('org.example.b:b.open')
+
+      registry.register('org.example.a', [first])
+      expect(registry.match(CTRL_P, {})?.command).toBe('org.example.a:a.open')
+      expect(report).toHaveBeenCalledOnce()
     })
 
     it('is no conflict when the other condition does not hold', () => {
